@@ -7,6 +7,7 @@ const FORM: &str = "application/x-www-form-urlencoded";
 const JSON: &str = "application/json";
 
 const CONNECTION_ID: &str = "connection_id";
+const OBJECTS: &str = "objects";
 const NOT_FOR_HANDLERS: [&str; 4] = ["_", "token", "access_token", CONNECTION_ID];
 
 #[derive(Debug, Default)]
@@ -19,22 +20,49 @@ impl Arguments {
     pub fn read(query: &str, headers: &HeaderMap, body: &[u8]) -> Result<Self, ApiError> {
         let mut arguments = Self::default();
 
-        arguments.take_pairs(query.as_bytes());
+        arguments.take_pairs(query.as_bytes(), typed);
 
         if is_kind(headers, FORM) {
-            arguments.take_pairs(body);
-        } else if is_json(headers) && !body.trim_ascii().is_empty() {
-            match serde_json::from_slice(body) {
-                Ok(Value::Object(fields)) => arguments.params.extend(fields),
-                Ok(Value::Null) => {}
-                Ok(_) | Err(_) => return Err(ApiError::UnreadableArguments),
-            }
+            arguments.take_pairs(body, typed);
         }
+
+        arguments.take_json(headers, body)?;
 
         Ok(arguments)
     }
 
-    fn take_pairs(&mut self, encoded: &[u8]) {
+    pub fn read_objects(query: &str, headers: &HeaderMap, body: &[u8]) -> Result<Self, ApiError> {
+        let mut arguments = Self::default();
+
+        arguments.take_pairs(query.as_bytes(), object);
+
+        if is_kind(headers, FORM) {
+            arguments.take_pairs(body, object);
+        }
+
+        let objects = Value::Object(std::mem::take(&mut arguments.params));
+
+        arguments.params.insert(OBJECTS.to_owned(), objects);
+        arguments.take_json(headers, body)?;
+
+        Ok(arguments)
+    }
+
+    fn take_json(&mut self, headers: &HeaderMap, body: &[u8]) -> Result<(), ApiError> {
+        if !is_json(headers) || body.trim_ascii().is_empty() {
+            return Ok(());
+        }
+
+        match serde_json::from_slice(body) {
+            Ok(Value::Object(fields)) => self.params.extend(fields),
+            Ok(Value::Null) => {}
+            Ok(_) | Err(_) => return Err(ApiError::UnreadableArguments),
+        }
+
+        Ok(())
+    }
+
+    fn take_pairs(&mut self, encoded: &[u8], read: impl Fn(&str, &str) -> (String, Value)) {
         for (key, value) in form_urlencoded::parse(encoded) {
             let value = value.trim();
 
@@ -46,14 +74,28 @@ impl Arguments {
                 continue;
             }
 
-            let (name, value) = match key.rsplit_once(':') {
-                Some((name, hint)) => (name, hinted(value, hint)),
-                None => (key.as_ref(), Value::from(value)),
-            };
+            let (name, value) = read(&key, value);
 
-            self.params.insert(name.to_owned(), value);
+            self.params.insert(name, value);
         }
     }
+}
+
+fn typed(key: &str, value: &str) -> (String, Value) {
+    match key.rsplit_once(':') {
+        Some((name, hint)) => (name.to_owned(), hinted(value, hint)),
+        None => (key.to_owned(), Value::from(value)),
+    }
+}
+
+fn object(name: &str, fields: &str) -> (String, Value) {
+    let wanted = if fields.is_empty() {
+        Value::Null
+    } else {
+        Value::from(fields)
+    };
+
+    (name.to_owned(), wanted)
 }
 
 pub fn is_json(headers: &HeaderMap) -> bool {
@@ -143,6 +185,40 @@ mod tests {
 
         assert_eq!(read.connection_id, Some(12));
         assert_eq!(Value::Object(read.params), json!({"x": "1"}));
+    }
+
+    #[test]
+    fn objects_are_named_by_the_keys_of_the_query() {
+        let read = |query, kind: &str, body: &str| {
+            let headers = HeaderMap::from_iter([(header::CONTENT_TYPE, kind.parse().unwrap())]);
+
+            Arguments::read_objects(query, &headers, body.as_bytes()).unwrap()
+        };
+
+        let query = "webhooks&fan=&toolhead=position,status&temperature_sensor%20a:b=x\
+            &connection_id=7&token=t";
+        let named = read(query, "", "");
+        let formed = read("fan=speed", FORM, "fan&extruder=target");
+        let sent = read("fan", JSON, r#"{"objects": {"toolhead": null}}"#);
+
+        assert_eq!(named.connection_id, Some(7));
+        assert_eq!(
+            Value::Object(named.params),
+            json!({"objects": {
+                "webhooks": null,
+                "fan": null,
+                "toolhead": "position,status",
+                "temperature_sensor a:b": "x"
+            }})
+        );
+        assert_eq!(
+            Value::Object(formed.params),
+            json!({"objects": {"fan": null, "extruder": "target"}})
+        );
+        assert_eq!(
+            Value::Object(sent.params),
+            json!({"objects": {"toolhead": null}})
+        );
     }
 
     #[test]

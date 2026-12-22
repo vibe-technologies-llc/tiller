@@ -6475,6 +6475,7 @@ dependencies = [
  "tiller-files",
  "tiller-klippy",
  "tiller-protocol",
+ "tiller-sim",
  "tiller-store",
  "tokio",
  "tokio-tungstenite 0.30.0",

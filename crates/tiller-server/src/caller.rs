@@ -8,6 +8,7 @@ use axum::{
 use crate::{
     ApiError, App, Context,
     access::{Purpose, Visitor},
+    answered::answering,
 };
 
 pub struct Caller {
@@ -25,10 +26,13 @@ impl Caller {
     }
 
     pub fn into_context(self) -> Context {
+        let (_, answered) = answering();
+
         Context {
             app: self.app,
             visitor: self.visitor,
             connection: None,
+            answered,
         }
     }
 }

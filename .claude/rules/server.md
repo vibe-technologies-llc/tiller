@@ -18,7 +18,9 @@ paths:
   They take a `Caller`, which gives up the `App` only through `Caller::admitted`, asking `Access::admit` with a
   method name of their own (`server.files.upload`, `server.files.download`). A wildcard route that means a
   registered method calls it through `Context::call`.
-- **`App` is a cheap clone** holding what components share.
+- **`App` is a cheap clone** holding what components share: `app.klippy()` is the link to Klipper, `app.print()`
+  knows whether a print is on. It starts the link, so it is made inside a tokio runtime. Without `klippy.socket`
+  the link looks at `/tmp/klippy_uds`, so a test always sets one.
 - **Every queue is bounded.** A WebSocket client that stops reading is disconnected; it never slows
   Klipper's reader or another client.
 - **`Limits` holds every bound**, so a test can shrink them. Replies wait for room in a connection's queue;
@@ -64,8 +66,34 @@ only for a parameter typed `Value`, which gets what was sent.
 - **`origin.rs` stands before every route.** A request with an `Origin` that is neither our own host nor in
   `server.allowed_origins` is refused with 403, plain HTTP included: a form on any page can post to a printer
   without asking CORS first. No `Origin` passes, since slicers and apps send none.
-- **A GET changes nothing.** An `<img>` on a foreign page sends no `Origin` and cannot be told apart.
+- **A GET changes nothing.** An `<img>` on a foreign page sends no `Origin` and cannot be told apart. Under
+  `/printer` only `info`, `objects/list`, `objects/query`, `gcode/help` and `query_endstops/status` answer one, and
+  a POST as well. Everything else there is POST alone, what is passed through included, since we cannot know what
+  it does. Moonraker takes a GET for some of it; clients that send one get a 405.
 - **A credential is a `Secret`**, which does not print. Parameters and error texts are not logged.
+
+## The printer
+
+- **`print.rs` is the one place that says whether a print is on**, and which file. `print().refuse_if_on()` stands in
+  front of whatever safety.md refuses, `print().holds(path)` answers for a file or a folder above it. What Klipper
+  has not told yet counts as a print. A start of ours counts from the call on, not from the status that shows it a
+  quarter of a second later; check and mark are one step, so of two starts at once one is refused.
+- **`print.start` is refused while a print is on**, by us: Klipper's `SD busy` waits behind the command being
+  printed, and would become a late start if the print ended with it.
+- **A file name reaches Klipper quoted**, as a `RelativePath` in `gcodes`. Klipper splits commands at a newline before
+  it looks at quotes, so control characters are refused. An empty name would shut the printer down.
+- **`printer.gcode.restart` and `printer.gcode.firmware_restart` are ours**, or passing them through would go around
+  the refusal. A script a person typed is not looked into, `RESTART` included, nor is what goes over the bridge.
+- **What Klipper lists and we do not know is passed through**, looked up at each call by a resolver
+  (`resolve_at_call_time`), after our own names. Never the three endpoints the link itself depends on, nor a call with
+  a `response_template`: both would put strangers' messages into the link.
+- **A subscription is one task per connection** (`following.rs`). A newer one takes the turn, after which the older
+  cannot send. It waits for `Context::answered`, so the first update never overtakes the reply. Without
+  Klipper a subscription is refused and the one before stays.
+- **`announcements.rs` turns the link's events into notifications**, and gives way after each line of output: a stop
+  amid a thousand scripts is two thousand lines at once, and clients that read would be dropped for not reading.
+- **`/klippysocket` is a connection of its own to Klipper**, untouched both ways. It passes the same gate
+  (`Purpose::Bridge`) and takes one of the connections `Limits` allows.
 
 ## Configuration
 

@@ -1,12 +1,15 @@
-use std::sync::Arc;
+use std::{path::Path, sync::Arc};
 
 use tiller_config::{Config, ConfigFile};
+use tiller_klippy::Klippy;
 use tiller_protocol::Notification;
 
 use crate::{
-    Access, Connections, Limits, RegistryError, access::Purpose, components, files::FileWork,
-    registry::Registry,
+    Access, Connections, Limits, PrintWatch, RegistryError, access::Purpose, components,
+    files::FileWork, registry::Registry,
 };
+
+const DEFAULT_KLIPPY_SOCKET: &str = "/tmp/klippy_uds";
 
 #[derive(Clone)]
 pub struct App(Arc<Shared>);
@@ -18,6 +21,8 @@ struct Shared {
     access: Access,
     connections: Arc<Connections>,
     files: FileWork,
+    klippy: Klippy,
+    print: PrintWatch,
 }
 
 impl App {
@@ -33,8 +38,12 @@ impl App {
         components::register(&mut registry)?;
 
         let file = file.into();
+        let socket = file.config.klippy.socket.as_deref();
+        let klippy = Klippy::start(socket.unwrap_or(Path::new(DEFAULT_KLIPPY_SOCKET)));
 
         Ok(Self(Arc::new(Shared {
+            print: PrintWatch::new(klippy.clone()),
+            klippy,
             files: FileWork::new(&file.config.files, limits.long_file_work),
             file,
             registry,
@@ -70,6 +79,14 @@ impl App {
 
     pub fn files(&self) -> &FileWork {
         &self.0.files
+    }
+
+    pub fn klippy(&self) -> &Klippy {
+        &self.0.klippy
+    }
+
+    pub fn print(&self) -> &PrintWatch {
+        &self.0.print
     }
 
     pub fn notify(&self, notification: &Notification) {

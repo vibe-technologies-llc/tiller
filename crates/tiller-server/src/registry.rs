@@ -4,7 +4,7 @@ use serde::{Serialize, de::DeserializeOwned};
 use serde_json::{Map, Value};
 use thiserror::Error;
 
-use crate::{ApiError, Connection, Context, params};
+use crate::{ApiError, App, Connection, Context, params};
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 pub enum Verb {
@@ -46,6 +46,8 @@ type Answer = Pin<Box<dyn Future<Output = Result<Value, ApiError>> + Send>>;
 
 pub type Handler = Arc<dyn Fn(Context, Map<String, Value>) -> Answer + Send + Sync>;
 
+pub type Resolver = fn(&App, &str) -> Option<Handler>;
+
 #[derive(Clone)]
 pub struct Endpoint {
     pub method: &'static str,
@@ -66,6 +68,7 @@ pub enum RegistryError {
 pub struct Registry {
     by_method: HashMap<&'static str, Endpoint>,
     by_route: HashMap<Route, &'static str>,
+    resolvers: Vec<Resolver>,
 }
 
 impl Registry {
@@ -128,6 +131,21 @@ impl Registry {
         })
     }
 
+    pub fn serve_also_at(
+        &mut self,
+        method: &'static str,
+        route: Route,
+    ) -> Result<(), RegistryError> {
+        match self.by_route.insert(route, method) {
+            Some(_) => Err(RegistryError::RouteTaken(route)),
+            None => Ok(()),
+        }
+    }
+
+    pub fn resolve_at_call_time(&mut self, resolver: Resolver) {
+        self.resolvers.push(resolver);
+    }
+
     fn insert(&mut self, endpoint: Endpoint) -> Result<(), RegistryError> {
         let Endpoint { method, route, .. } = endpoint;
 
@@ -135,10 +153,8 @@ impl Registry {
             return Err(RegistryError::MethodTaken(method));
         }
 
-        if let Some(route) = route
-            && self.by_route.insert(route, method).is_some()
-        {
-            return Err(RegistryError::RouteTaken(route));
+        if let Some(route) = route {
+            self.serve_also_at(method, route)?;
         }
 
         self.by_method.insert(method, endpoint);
@@ -146,11 +162,19 @@ impl Registry {
         Ok(())
     }
 
-    pub fn endpoints(&self) -> impl Iterator<Item = &Endpoint> {
-        self.by_method.values()
+    pub fn routes(&self) -> impl Iterator<Item = (Route, &'static str)> {
+        self.by_route
+            .iter()
+            .map(|(route, method)| (*route, *method))
     }
 
     pub fn find(&self, method: &str) -> Result<&Endpoint, ApiError> {
         self.by_method.get(method).ok_or(ApiError::MethodNotFound)
+    }
+
+    pub fn resolve(&self, app: &App, method: &str) -> Option<Handler> {
+        self.resolvers
+            .iter()
+            .find_map(|resolver| resolver(app, method))
     }
 }

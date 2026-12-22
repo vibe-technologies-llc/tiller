@@ -94,6 +94,7 @@ impl Visitor {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Purpose<'a> {
     Connect,
+    Bridge,
     Identify,
     Listen,
     Call(&'a str),

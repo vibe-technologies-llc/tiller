@@ -27,6 +27,8 @@ use tokio_tungstenite::{
 
 const PATIENCE: Duration = Duration::from_secs(10);
 
+const NO_KLIPPER: &str = "/nonexistent/klippy.sock";
+
 const SLOW: &str = "server.test.slow";
 const NOTE: &str = "server.test.note";
 const ECHO: &str = "server.test.echo";
@@ -69,6 +71,7 @@ impl Server {
         let data = tempfile::tempdir().unwrap();
 
         file.config.files.data = Some(data.path().to_owned());
+        file.config.klippy.socket = Some(NO_KLIPPER.into());
 
         let gate = Arc::new(Semaphore::new(0));
         let notes = Arc::new(Mutex::new(Vec::new()));
@@ -860,7 +863,7 @@ async fn server_config_tells_defaults_from_what_was_written() {
     let result = &reply["result"];
 
     assert_eq!(result["config"]["server"]["port"], 7200);
-    assert_eq!(result["config"]["klippy"]["socket"], Value::Null);
+    assert_eq!(result["config"]["server"]["web_port"], Value::Null);
     assert_eq!(result["orig"], json!({"server": {"port": "7200"}}));
     assert_eq!(
         result["files"],

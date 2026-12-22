@@ -38,6 +38,7 @@ impl Printer {
 
         config.files.data = Some(home.path().join("data"));
         config.files.klipper = Some(home.path().join("klipper"));
+        config.klippy.socket = Some(home.path().join("nobody.sock"));
 
         let app = App::assemble(config, Registry::default(), limits).unwrap();
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();

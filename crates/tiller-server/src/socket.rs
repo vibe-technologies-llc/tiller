@@ -22,6 +22,7 @@ use tokio::{
 use crate::{
     ApiError, App, Connection, Context, Limits,
     access::{Purpose, Visitor},
+    answered::{Answering, answering},
     connection::{Frame, Open},
     detached::start_in_turn,
     rpc,
@@ -100,18 +101,26 @@ where
             Message::Ping(_) | Message::Pong(_) | Message::Close(_) => continue,
         };
 
+        let (answering, answered) = answering();
+
         let context = Context {
             app: app.clone(),
             visitor: connection.visitor(),
             connection: Some(connection.clone()),
+            answered,
         };
 
-        start_in_turn(answer(context, connection.clone(), message)).await;
+        start_in_turn(answer(context, connection.clone(), message, answering)).await;
         yield_now().await;
     }
 }
 
-async fn answer(context: Context, connection: Arc<Connection>, message: Bytes) {
+async fn answer(
+    context: Context,
+    connection: Arc<Connection>,
+    message: Bytes,
+    _answering: Answering,
+) {
     if let Some(reply) = rpc::answer(&context, &message).await {
         connection.reply(reply).await;
     }

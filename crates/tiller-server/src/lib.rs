@@ -1,4 +1,6 @@
 mod access;
+mod announcements;
+mod answered;
 mod api_error;
 mod app;
 mod arguments;
@@ -9,11 +11,14 @@ mod context;
 mod detached;
 mod error;
 mod files;
+mod following;
 mod http;
+mod klippy_socket;
 mod limits;
 mod multipart;
 mod origin;
 mod params;
+mod print;
 mod registry;
 mod rpc;
 mod serve;
@@ -32,6 +37,7 @@ pub use self::{
     limits::Limits,
     multipart::MultipartError,
     params::{ParamsError, Wanted},
-    registry::{Endpoint, Handler, Registry, RegistryError, Route, Verb},
+    print::{CurrentPrint, PrintStage, PrintWatch},
+    registry::{Endpoint, Handler, Registry, RegistryError, Resolver, Route, Verb},
     serve::serve,
 };

@@ -10,7 +10,7 @@ use tiller_files::FilesError;
 use tiller_klippy::KlippyError;
 use tiller_store::StoreError;
 
-use crate::{multipart::MultipartError, params::ParamsError};
+use crate::{CurrentPrint, multipart::MultipartError, params::ParamsError};
 
 #[derive(Debug, Error)]
 pub enum ApiError {
@@ -50,6 +50,14 @@ pub enum ApiError {
     InvalidClientType(String),
     #[error("Connection already identified: {name}")]
     AlreadyIdentified { name: String },
+    #[error("No connection associated with subscription request")]
+    NobodyToSubscribe,
+    #[error("Streams of klipper's are only sent over /klippysocket")]
+    StreamOutsideTheBridge,
+    #[error("Refused during a print: {0}")]
+    PrintIsOn(CurrentPrint),
+    #[error("{0:?} cannot be the name of a file to print")]
+    UnprintableName(String),
     #[error("Too many requests at once")]
     TooManyCalls,
     #[error("Maximum Number of Websocket Connections Reached")]
@@ -80,6 +88,10 @@ impl ApiError {
             | Self::FormFieldNotText(_)
             | Self::SecondFile
             | Self::FilenameOmitted
+            | Self::NobodyToSubscribe
+            | Self::StreamOutsideTheBridge
+            | Self::PrintIsOn(_)
+            | Self::UnprintableName(_)
             | Self::Klippy(KlippyError::Refused { .. }) => StatusCode::BAD_REQUEST,
 
             Self::Form(error) => status_of_form(error),

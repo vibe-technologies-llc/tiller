@@ -9,8 +9,8 @@ A printer is a heater and motors in someone's home. These hold over convenience 
   Reconnecting only reads: identify, list, subscribe. Calls in flight are told they were lost.
 - **Refused during a print** (`printing` or `paused`): updates, reboot, shutdown, restarting Klipper or
   its service, restoring a store, switching off a power device marked `locked_while_printing`. The
-  server decides, not the button. The emergency stop, cancelling and `FIRMWARE_RESTART` after a
-  shutdown stay allowed.
+  server decides, not the button, through `print().refuse_if_on()`. So is starting
+  another print. The emergency stop, cancelling and `FIRMWARE_RESTART` after a shutdown stay allowed.
 - **A dangerous press is confirmed**: cancel, restart, reboot, power off, delete. The question names the
   thing ("Cancel benchy.gcode?"). Pause, resume and stop are not asked about.
 - **Klipper is the authority on limits.** An app greys out what `toolhead` says cannot be done, but

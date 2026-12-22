@@ -54,7 +54,7 @@ async fn answer_one(context: &Context, request: Value) -> Option<Value> {
 }
 
 async fn call(context: &Context, method: &str, params: Option<Value>) -> Result<Value, RpcError> {
-    context.app.registry().find(method)?;
+    context.handler_of(method)?;
 
     let params = match params {
         None | Some(Value::Null) => Map::new(),

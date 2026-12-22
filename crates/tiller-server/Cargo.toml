@@ -34,6 +34,7 @@ tracing-subscriber.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
+tiller-sim.workspace = true
 tokio-tungstenite.workspace = true
 
 [lints]

@@ -33,6 +33,24 @@ impl Call for RunGcode {
 }
 
 #[derive(Clone, Copy, Debug, Default, Serialize)]
+pub struct GetGcodeHelp {}
+
+impl Call for GetGcodeHelp {
+    const METHOD: &'static str = "printer.gcode.help";
+
+    type Reply = BTreeMap<String, String>;
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize)]
+pub struct QueryEndstops {}
+
+impl Call for QueryEndstops {
+    const METHOD: &'static str = "printer.query_endstops.status";
+
+    type Reply = BTreeMap<String, String>;
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize)]
 pub struct ListObjects {}
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
@@ -44,6 +62,17 @@ impl Call for ListObjects {
     const METHOD: &'static str = "printer.objects.list";
 
     type Reply = ObjectList;
+}
+
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct QueryObjects {
+    pub objects: ObjectSelection,
+}
+
+impl Call for QueryObjects {
+    const METHOD: &'static str = "printer.objects.query";
+
+    type Reply = ObjectStatus;
 }
 
 #[derive(Clone, Debug, Default, Serialize)]

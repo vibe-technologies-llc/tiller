@@ -1,4 +1,5 @@
 mod files;
+mod printer;
 mod server;
 
 use axum::Router;
@@ -7,7 +8,7 @@ use crate::{App, Registry, RegistryError};
 
 type Registration = fn(&mut Registry) -> Result<(), RegistryError>;
 
-const REGISTRATIONS: [Registration; 2] = [files::register, server::register];
+const REGISTRATIONS: [Registration; 3] = [files::register, printer::register, server::register];
 
 pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
     REGISTRATIONS

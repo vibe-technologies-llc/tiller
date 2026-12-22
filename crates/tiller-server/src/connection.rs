@@ -19,7 +19,7 @@ use tokio::sync::{
     watch,
 };
 
-use crate::{ApiError, Limits, access::Visitor};
+use crate::{ApiError, Limits, access::Visitor, following::Following};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Client {
@@ -42,6 +42,7 @@ pub struct Connection {
     running: Arc<Semaphore>,
     unread: Arc<Semaphore>,
     dropped: Notify,
+    following: Following,
 }
 
 impl Connection {
@@ -77,6 +78,10 @@ impl Connection {
             text: written(notification),
             unread: None,
         });
+    }
+
+    pub(crate) fn following(&self) -> &Following {
+        &self.following
     }
 
     pub(crate) fn claim(&self, method: &str) -> Result<Option<OwnedSemaphorePermit>, ApiError> {
@@ -207,6 +212,7 @@ impl Connections {
             running: Arc::new(Semaphore::new(limits.running_per_connection)),
             unread: Arc::new(Semaphore::new(limits.unread_replies)),
             dropped: Notify::new(),
+            following: Following::default(),
         });
 
         self.change(|open| {
@@ -238,6 +244,7 @@ pub(crate) struct Open {
 
 impl Drop for Open {
     fn drop(&mut self) {
+        self.connection.following.end();
         self.connections.change(|open| {
             open.remove(&self.connection.id);
         });

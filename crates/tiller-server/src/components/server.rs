@@ -15,12 +15,11 @@ use tiller_protocol::{
 
 use crate::{
     ApiError, Client, Connection, Context, Purpose, Registry, RegistryError, Route, Secret,
+    params::NoParams,
 };
 
+const COMPONENTS: [&str; 4] = ["file_manager", "klippy_apis", "klippy_connection", "server"];
 const API_VERSION: [u32; 3] = [1, 5, 0];
-
-#[derive(Deserialize)]
-struct NoParams {}
 
 #[derive(Deserialize)]
 struct Introduction {
@@ -49,10 +48,12 @@ pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
 }
 
 async fn info(context: Context, _params: NoParams) -> Result<ServerInfo, ApiError> {
+    let klippy_state = context.app.klippy().read(|snapshot| snapshot.state);
+
     Ok(ServerInfo {
-        klippy_connected: false,
-        klippy_state: KlippyState::Disconnected,
-        components: vec!["server".to_owned(), "file_manager".to_owned()],
+        klippy_connected: klippy_state != KlippyState::Disconnected,
+        klippy_state,
+        components: COMPONENTS.map(str::to_owned).to_vec(),
         failed_components: Vec::new(),
         registered_directories: context.app.files().root_names(),
         warnings: Vec::new(),

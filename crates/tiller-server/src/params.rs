@@ -1,7 +1,7 @@
 use std::fmt::{self, Display, Formatter};
 
 use serde::{
-    Deserializer,
+    Deserialize, Deserializer,
     de::{
         DeserializeOwned, Error, IntoDeserializer, Visitor,
         value::{MapDeserializer, SeqDeserializer},
@@ -9,6 +9,9 @@ use serde::{
     forward_to_deserialize_any,
 };
 use serde_json::{Map, Value};
+
+#[derive(Deserialize)]
+pub struct NoParams {}
 
 #[derive(Debug, thiserror::Error)]
 pub enum ParamsError {
@@ -303,7 +306,6 @@ impl<'de> Deserializer<'de> for Argument {
 mod tests {
     use std::collections::BTreeMap;
 
-    use serde::Deserialize;
     use serde_json::json;
 
     use super::*;

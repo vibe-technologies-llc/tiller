@@ -51,18 +51,19 @@ fn main() -> ExitCode {
 
 fn run(arguments: &Arguments) -> Result<(), ServerError> {
     let file = ConfigFile::load(&arguments.config)?;
-    let address = SocketAddr::new(file.config.server.address, file.config.server.port);
-    let app = App::new(file)?;
     let runtime = Runtime::new().map_err(ServerError::Runtime)?;
 
-    let served = runtime.block_on(listen(app, address));
+    let served = runtime.block_on(listen(file));
 
     runtime.shutdown_timeout(PATIENCE_WITH_BLOCKING_WORK);
 
     served
 }
 
-async fn listen(app: App, address: SocketAddr) -> Result<(), ServerError> {
+async fn listen(file: ConfigFile) -> Result<(), ServerError> {
+    let address = SocketAddr::new(file.config.server.address, file.config.server.port);
+    let app = App::new(file)?;
+
     let mut terminate = signal(SignalKind::terminate()).map_err(ServerError::Signals)?;
     let mut interrupt = signal(SignalKind::interrupt()).map_err(ServerError::Signals)?;
 

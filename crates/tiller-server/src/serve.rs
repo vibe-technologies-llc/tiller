@@ -3,7 +3,7 @@ use std::{future::Future, net::SocketAddr};
 use axum::serve::ListenerExt as _;
 use tokio::{net::TcpListener, task::spawn_blocking, time::sleep};
 
-use crate::{App, ServerError, router};
+use crate::{App, ServerError, announcements::announce, router};
 
 pub async fn serve(
     app: App,
@@ -42,6 +42,7 @@ pub async fn serve(
 
     tokio::select! {
         served = orderly => served,
+        never = announce(&app) => match never {},
 
         () = out_of_patience => {
             tracing::warn!("stopping with requests unanswered");
