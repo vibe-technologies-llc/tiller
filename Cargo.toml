@@ -58,6 +58,7 @@ axum = {
 }
 clap = { version = "4.6.10", features = ["derive"] }
 console_error_panic_hook = "0.1.7"
+form_urlencoded = "1.2.3"
 futures-util = { version = "0.3.34", default-features = false, features = ["sink", "std"] }
 gpui = {
     git = "https://github.com/zed-industries/gpui",
@@ -91,7 +92,6 @@ toml = {
     default-features = false,
     features = ["display", "parse", "serde", "std"]
 }
-tower = { version = "0.5.3", default-features = false, features = ["util"] }
 tracing = "0.1.45"
 tracing-subscriber = {
     version = "0.3.24",

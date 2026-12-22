@@ -1,12 +1,11 @@
 use std::{
-    fs, io,
     net::{IpAddr, Ipv6Addr},
     path::{Path, PathBuf},
 };
 
 use serde::{Deserialize, Serialize};
 
-use crate::ConfigError;
+use crate::{ConfigError, ConfigFile, OriginPattern};
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
@@ -23,6 +22,7 @@ pub struct ServerSection {
     pub address: IpAddr,
     pub port: u16,
     pub web_port: Option<u16>,
+    pub allowed_origins: Vec<OriginPattern>,
 }
 
 impl Default for ServerSection {
@@ -31,6 +31,7 @@ impl Default for ServerSection {
             address: IpAddr::V6(Ipv6Addr::UNSPECIFIED),
             port: 7125,
             web_port: None,
+            allowed_origins: Vec::new(),
         }
     }
 }
@@ -81,27 +82,14 @@ impl Default for PurgeSection {
 
 impl Config {
     pub fn load(path: &Path) -> Result<Self, ConfigError> {
-        let text = match fs::read_to_string(path) {
-            Ok(text) => text,
-            Err(source) if source.kind() == io::ErrorKind::NotFound => return Ok(Self::default()),
-
-            Err(source) => {
-                return Err(ConfigError::Read {
-                    path: path.to_owned(),
-                    source,
-                });
-            }
-        };
-
-        toml::from_str(&text).map_err(|source| ConfigError::Parse {
-            path: path.to_owned(),
-            source,
-        })
+        ConfigFile::load(path).map(|file| file.config)
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
 
     #[test]

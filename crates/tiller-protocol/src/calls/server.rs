@@ -1,4 +1,7 @@
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 
 use crate::{Call, KlippyState};
 
@@ -66,4 +69,40 @@ impl Call for Identify {
     const METHOD: &'static str = "server.connection.identify";
 
     type Reply = Identified;
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize)]
+pub struct GetWebsocketId {}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+pub struct WebsocketId {
+    pub websocket_id: u64,
+}
+
+impl Call for GetWebsocketId {
+    const METHOD: &'static str = "server.websocket.id";
+
+    type Reply = WebsocketId;
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize)]
+pub struct GetServerConfig {}
+
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+pub struct ServerConfig {
+    pub config: Map<String, Value>,
+    pub orig: BTreeMap<String, BTreeMap<String, String>>,
+    pub files: Vec<ConfigFileSections>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+pub struct ConfigFileSections {
+    pub filename: String,
+    pub sections: Vec<String>,
+}
+
+impl Call for GetServerConfig {
+    const METHOD: &'static str = "server.config";
+
+    type Reply = ServerConfig;
 }

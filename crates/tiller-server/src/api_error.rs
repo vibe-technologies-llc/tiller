@@ -1,20 +1,50 @@
 use axum::{
     Json,
+    extract::rejection::BytesRejection,
     http::StatusCode,
     response::{IntoResponse, Response},
 };
 use serde_json::json;
 use thiserror::Error;
 use tiller_klippy::KlippyError;
-use tiller_protocol::{ErrorCode, RpcError};
 use tiller_store::StoreError;
+
+use crate::params::ParamsError;
 
 #[derive(Debug, Error)]
 pub enum ApiError {
+    #[error("Not Found")]
+    PathNotFound,
+    #[error("Method Not Allowed")]
+    VerbNotAllowed,
     #[error("Method not found")]
     MethodNotFound,
-    #[error("Invalid parameters: {0}")]
-    InvalidParams(#[from] serde_json::Error),
+    #[error("Method not found for transport HTTP")]
+    ConnectionNeeded,
+    #[error(transparent)]
+    Params(#[from] ParamsError),
+    #[error("Error Parsing Request Arguments. Is the Content-Type correct?")]
+    UnreadableArguments,
+    #[error("Invalid content type, application/json required")]
+    JsonRequired,
+    #[error(transparent)]
+    Body(#[from] BytesRejection),
+    #[error("Unauthorized")]
+    Unauthorized,
+    #[error("Cross origin requests not allowed")]
+    ForeignOrigin,
+    #[error("Invalid Client Type: {0}")]
+    InvalidClientType(String),
+    #[error("Connection already identified: {name}")]
+    AlreadyIdentified { name: String },
+    #[error("Too many requests at once")]
+    TooManyCalls,
+    #[error("Maximum Number of Websocket Connections Reached")]
+    TooManyConnections,
+    #[error("Internal Server Error")]
+    HandlerPanicked,
+    #[error("Internal Server Error")]
+    UnwritableReply(#[source] serde_json::Error),
     #[error(transparent)]
     Klippy(#[from] KlippyError),
     #[error(transparent)]
@@ -24,32 +54,27 @@ pub enum ApiError {
 impl ApiError {
     pub fn status(&self) -> StatusCode {
         match self {
-            Self::MethodNotFound => StatusCode::NOT_FOUND,
-
-            Self::InvalidParams(_) | Self::Klippy(KlippyError::Refused { .. }) => {
-                StatusCode::BAD_REQUEST
+            Self::PathNotFound | Self::MethodNotFound | Self::ConnectionNeeded => {
+                StatusCode::NOT_FOUND
             }
 
-            Self::Klippy(_) => StatusCode::SERVICE_UNAVAILABLE,
-            Self::Store(_) => StatusCode::INTERNAL_SERVER_ERROR,
-        }
-    }
-}
+            Self::Params(_)
+            | Self::UnreadableArguments
+            | Self::JsonRequired
+            | Self::InvalidClientType(_)
+            | Self::AlreadyIdentified { .. }
+            | Self::Klippy(KlippyError::Refused { .. }) => StatusCode::BAD_REQUEST,
 
-impl From<ApiError> for RpcError {
-    fn from(error: ApiError) -> Self {
-        let code = match &error {
-            ApiError::MethodNotFound => ErrorCode::METHOD_NOT_FOUND,
-            ApiError::InvalidParams(_) => ErrorCode::INVALID_PARAMS,
-
-            ApiError::Klippy(_) | ApiError::Store(_) => {
-                ErrorCode(i64::from(error.status().as_u16()))
+            Self::HandlerPanicked | Self::UnwritableReply(_) | Self::Store(_) => {
+                StatusCode::INTERNAL_SERVER_ERROR
             }
-        };
 
-        Self {
-            code,
-            message: error.to_string(),
+            Self::VerbNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
+            Self::Body(rejection) => rejection.status(),
+            Self::Unauthorized => StatusCode::UNAUTHORIZED,
+            Self::ForeignOrigin => StatusCode::FORBIDDEN,
+            Self::TooManyCalls => StatusCode::TOO_MANY_REQUESTS,
+            Self::TooManyConnections | Self::Klippy(_) => StatusCode::SERVICE_UNAVAILABLE,
         }
     }
 }

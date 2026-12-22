@@ -4,7 +4,7 @@ use serde::{Serialize, de::DeserializeOwned};
 use serde_json::{Map, Value};
 use thiserror::Error;
 
-use crate::{ApiError, App};
+use crate::{ApiError, Connection, Context, params};
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 pub enum Verb {
@@ -19,14 +19,38 @@ pub struct Route {
     pub path: &'static str,
 }
 
+impl Route {
+    pub const fn get(path: &'static str) -> Self {
+        Self {
+            verb: Verb::Get,
+            path,
+        }
+    }
+
+    pub const fn post(path: &'static str) -> Self {
+        Self {
+            verb: Verb::Post,
+            path,
+        }
+    }
+
+    pub const fn delete(path: &'static str) -> Self {
+        Self {
+            verb: Verb::Delete,
+            path,
+        }
+    }
+}
+
 type Answer = Pin<Box<dyn Future<Output = Result<Value, ApiError>> + Send>>;
 
-pub type Handler = Arc<dyn Fn(App, Value) -> Answer + Send + Sync>;
+pub type Handler = Arc<dyn Fn(Context, Map<String, Value>) -> Answer + Send + Sync>;
 
 #[derive(Clone)]
 pub struct Endpoint {
     pub method: &'static str,
     pub route: Option<Route>,
+    pub connections_only: bool,
     pub handler: Handler,
 }
 
@@ -54,9 +78,59 @@ impl Registry {
     where
         P: DeserializeOwned + Send + 'static,
         R: Serialize,
-        F: Fn(App, P) -> Fut + Clone + Send + Sync + 'static,
+        F: Fn(Context, P) -> Fut + Clone + Send + Sync + 'static,
         Fut: Future<Output = Result<R, ApiError>> + Send + 'static,
     {
+        self.insert(Endpoint {
+            method,
+            route,
+            connections_only: false,
+            handler: Arc::new(move |context, params| {
+                let handler = handler.clone();
+
+                Box::pin(async move {
+                    let reply = handler(context, params::read(params)?).await?;
+
+                    serde_json::to_value(reply).map_err(ApiError::UnwritableReply)
+                })
+            }),
+        })
+    }
+
+    pub fn add_for_connections<P, R, F, Fut>(
+        &mut self,
+        method: &'static str,
+        handler: F,
+    ) -> Result<(), RegistryError>
+    where
+        P: DeserializeOwned + Send + 'static,
+        R: Serialize,
+        F: Fn(Context, Arc<Connection>, P) -> Fut + Clone + Send + Sync + 'static,
+        Fut: Future<Output = Result<R, ApiError>> + Send + 'static,
+    {
+        self.insert(Endpoint {
+            method,
+            route: None,
+            connections_only: true,
+            handler: Arc::new(move |context, params| {
+                let handler = handler.clone();
+
+                Box::pin(async move {
+                    let connection = context
+                        .connection
+                        .clone()
+                        .ok_or(ApiError::ConnectionNeeded)?;
+                    let reply = handler(context, connection, params::read(params)?).await?;
+
+                    serde_json::to_value(reply).map_err(ApiError::UnwritableReply)
+                })
+            }),
+        })
+    }
+
+    fn insert(&mut self, endpoint: Endpoint) -> Result<(), RegistryError> {
+        let Endpoint { method, route, .. } = endpoint;
+
         if self.by_method.contains_key(method) {
             return Err(RegistryError::MethodTaken(method));
         }
@@ -67,25 +141,7 @@ impl Registry {
             return Err(RegistryError::RouteTaken(route));
         }
 
-        let handler: Handler = Arc::new(move |app, params| {
-            let handler = handler.clone();
-
-            Box::pin(async move {
-                let params = serde_json::from_value(or_no_params(params))?;
-                let reply = handler(app, params).await?;
-
-                Ok(serde_json::to_value(reply)?)
-            })
-        });
-
-        self.by_method.insert(
-            method,
-            Endpoint {
-                method,
-                route,
-                handler,
-            },
-        );
+        self.by_method.insert(method, endpoint);
 
         Ok(())
     }
@@ -94,17 +150,7 @@ impl Registry {
         self.by_method.values()
     }
 
-    pub async fn call(&self, app: App, method: &str, params: Value) -> Result<Value, ApiError> {
-        let endpoint = self.by_method.get(method).ok_or(ApiError::MethodNotFound)?;
-
-        (endpoint.handler)(app, params).await
-    }
-}
-
-fn or_no_params(params: Value) -> Value {
-    if params.is_null() {
-        Value::Object(Map::new())
-    } else {
-        params
+    pub fn find(&self, method: &str) -> Result<&Endpoint, ApiError> {
+        self.by_method.get(method).ok_or(ApiError::MethodNotFound)
     }
 }

@@ -1,10 +1,16 @@
-use std::{error::Error as _, net::SocketAddr, path::PathBuf, process::ExitCode};
+use std::{error::Error as _, net::SocketAddr, path::PathBuf, process::ExitCode, time::Duration};
 
 use clap::Parser;
-use tiller_config::Config;
-use tiller_server::{App, ServerError, router};
-use tokio::net::TcpListener;
+use tiller_config::ConfigFile;
+use tiller_server::{App, ServerError, serve};
+use tokio::{
+    net::TcpListener,
+    runtime::Runtime,
+    signal::unix::{SignalKind, signal},
+};
 use tracing_subscriber::EnvFilter;
+
+const PATIENCE_WITH_BLOCKING_WORK: Duration = Duration::from_secs(5);
 
 #[derive(Debug, Parser)]
 #[command(
@@ -44,23 +50,35 @@ fn main() -> ExitCode {
 }
 
 fn run(arguments: &Arguments) -> Result<(), ServerError> {
-    let config = Config::load(&arguments.config)?;
-    let address = SocketAddr::new(config.server.address, config.server.port);
-    let app = App::new(config)?;
+    let file = ConfigFile::load(&arguments.config)?;
+    let address = SocketAddr::new(file.config.server.address, file.config.server.port);
+    let app = App::new(file)?;
+    let runtime = Runtime::new().map_err(ServerError::Runtime)?;
 
-    tokio::runtime::Runtime::new()
-        .map_err(ServerError::Runtime)?
-        .block_on(serve(app, address))
+    let served = runtime.block_on(listen(app, address));
+
+    runtime.shutdown_timeout(PATIENCE_WITH_BLOCKING_WORK);
+
+    served
 }
 
-async fn serve(app: App, address: SocketAddr) -> Result<(), ServerError> {
+async fn listen(app: App, address: SocketAddr) -> Result<(), ServerError> {
+    let mut terminate = signal(SignalKind::terminate()).map_err(ServerError::Signals)?;
+    let mut interrupt = signal(SignalKind::interrupt()).map_err(ServerError::Signals)?;
+
     let listener = TcpListener::bind(address)
         .await
         .map_err(|source| ServerError::Listen { address, source })?;
 
     tracing::info!(%address, "listening");
 
-    axum::serve(listener, router(app))
-        .await
-        .map_err(ServerError::Serve)
+    serve(app, listener, async move {
+        tokio::select! {
+            _ = terminate.recv() => {}
+            _ = interrupt.recv() => {}
+        }
+
+        tracing::info!("stopping");
+    })
+    .await
 }

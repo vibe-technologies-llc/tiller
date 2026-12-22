@@ -12,7 +12,10 @@ path = "src/main.rs"
 [dependencies]
 axum.workspace = true
 clap.workspace = true
+form_urlencoded.workspace = true
+futures-util.workspace = true
 mime_guess.workspace = true
+parking_lot.workspace = true
 rust-embed.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -26,7 +29,8 @@ tracing.workspace = true
 tracing-subscriber.workspace = true
 
 [dev-dependencies]
-tower.workspace = true
+tempfile.workspace = true
+tokio-tungstenite.workspace = true
 
 [lints]
 workspace = true

@@ -1,16 +1,30 @@
-use std::collections::BTreeMap;
+use std::{net::SocketAddr, sync::Arc};
 
 use axum::{
     Json, Router,
-    extract::{Query, State},
+    body::Bytes,
+    extract::{ConnectInfo, DefaultBodyLimit, RawQuery, State, rejection::BytesRejection},
+    http::{HeaderMap, header},
+    middleware,
+    response::{IntoResponse as _, Response},
     routing::{MethodRouter, delete, get, post},
 };
-use serde_json::{Value, json};
+use serde_json::Map;
+use tiller_protocol::WEBSOCKET_PATH;
 
-use crate::{ApiError, App, Verb, web};
+use crate::{
+    ApiError, App, Context, Verb,
+    access::Visitor,
+    arguments::{Arguments, is_json},
+    origin, rpc, socket, web,
+};
+
+const JSON_RPC_PATH: &str = "/server/jsonrpc";
 
 pub fn router(app: App) -> Router {
-    let mut router = Router::new();
+    let mut router = Router::new()
+        .route(WEBSOCKET_PATH, get(socket::upgrade))
+        .route(JSON_RPC_PATH, post(json_rpc));
 
     for endpoint in app.registry().endpoints() {
         if let Some(route) = endpoint.route {
@@ -18,14 +32,34 @@ pub fn router(app: App) -> Router {
         }
     }
 
-    router.fallback(web::asset).with_state(app)
+    router
+        .fallback(web::asset)
+        .method_not_allowed_fallback(async || ApiError::VerbNotAllowed)
+        .layer(DefaultBodyLimit::max(app.limits().request_bytes))
+        .layer(middleware::from_fn_with_state(app.clone(), origin::guard))
+        .with_state(app)
 }
 
 fn serve(verb: Verb, method: &'static str) -> MethodRouter<App> {
-    let answer = move |State(app): State<App>, Query(query): Query<BTreeMap<String, Value>>| async move {
-        let result = app.call(method, json!(query)).await?;
+    let answer = async move |State(app): State<App>,
+                             ConnectInfo(address): ConnectInfo<SocketAddr>,
+                             RawQuery(query): RawQuery,
+                             headers: HeaderMap,
+                             body: Result<Bytes, BytesRejection>| {
+        let query = query.unwrap_or_default();
+        let arguments = Arguments::read(&query, &headers, &body?)?;
 
-        Ok::<_, ApiError>(Json(json!({"result": result})))
+        let context = Context {
+            visitor: Arc::new(Visitor::new(address, headers, &query)),
+            connection: arguments
+                .connection_id
+                .and_then(|id| app.connections().get(id)),
+            app,
+        };
+
+        let result = context.call(method, arguments.params).await?;
+
+        Ok::<_, ApiError>(Json(Map::from_iter([("result".to_owned(), result)])))
     };
 
     match verb {
@@ -35,40 +69,25 @@ fn serve(verb: Verb, method: &'static str) -> MethodRouter<App> {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use axum::{
-        body::{Body, to_bytes},
-        http::{Request, StatusCode},
+async fn json_rpc(
+    State(app): State<App>,
+    ConnectInfo(address): ConnectInfo<SocketAddr>,
+    RawQuery(query): RawQuery,
+    headers: HeaderMap,
+    body: Result<Bytes, BytesRejection>,
+) -> Result<Response, ApiError> {
+    if !is_json(&headers) {
+        return Err(ApiError::JsonRequired);
+    }
+
+    let context = Context {
+        app,
+        visitor: Arc::new(Visitor::new(address, headers, &query.unwrap_or_default())),
+        connection: None,
     };
-    use tiller_config::Config;
-    use tower::ServiceExt as _;
 
-    use super::*;
-
-    async fn ask(path: &str) -> (StatusCode, Value) {
-        let router = router(App::new(Config::default()).unwrap());
-        let request = Request::get(path).body(Body::empty()).unwrap();
-
-        let response = router.oneshot(request).await.unwrap();
-        let status = response.status();
-        let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
-
-        (status, serde_json::from_slice(&body).unwrap_or_default())
-    }
-
-    #[tokio::test]
-    async fn a_reply_is_wrapped_in_a_result_as_moonraker_wraps_it() {
-        let (status, body) = ask("/server/info").await;
-
-        assert_eq!(status, StatusCode::OK);
-        assert_eq!(body["result"]["klippy_state"], "disconnected");
-    }
-
-    #[tokio::test]
-    async fn an_unknown_api_path_is_not_answered_with_the_web_app() {
-        let (status, _) = ask("/server/nothing").await;
-
-        assert_eq!(status, StatusCode::NOT_FOUND);
-    }
+    Ok(match rpc::answer(&context, &body?).await {
+        Some(reply) => ([(header::CONTENT_TYPE, "application/json")], reply).into_response(),
+        None => ().into_response(),
+    })
 }

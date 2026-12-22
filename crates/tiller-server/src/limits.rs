@@ -1,0 +1,28 @@
+use std::time::Duration;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Limits {
+    pub connections: usize,
+    pub running_per_connection: usize,
+    pub unread_replies: usize,
+    pub unread_notifications: usize,
+    pub request_bytes: usize,
+    pub ping_every: Duration,
+    pub silence: Duration,
+    pub farewell: Duration,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Self {
+            connections: 50,
+            running_per_connection: 1024,
+            unread_replies: 256,
+            unread_notifications: 1024,
+            request_bytes: 10 * 1024 * 1024,
+            ping_every: Duration::from_secs(10),
+            silence: Duration::from_secs(30),
+            farewell: Duration::from_secs(2),
+        }
+    }
+}

@@ -17,7 +17,9 @@ Klipper.
 - **HTTP answers `{"result": …}`**, errors `{"error": {"code", "message"}}` with the same status.
   Arguments come from the body and the query, the body winning; `name:int`, `name:bool`, `name:float`
   and `name:json` hint a query value's type.
-- **JSON-RPC errors** use the standard codes where one fits, and the HTTP status otherwise.
+- **JSON-RPC errors** carry the HTTP status as their code, except 404, which is -32601, and 401, which is
+  -32602. A bad argument is therefore 400; -32602 with "Invalid params:" means `params` was no object. A call
+  without an `id` is still told when it fails.
 - **`server.info` answers a Moonraker version and API version** that clients check before using a
   feature. `components` lists only what is built and running, since clients turn pages on by it.
 - **A field we do not have is left out or null as Moonraker would**, never invented.

@@ -1,28 +1,54 @@
-use serde::Deserialize;
+use std::sync::Arc;
+
+use serde::{
+    Deserialize,
+    de::{IntoDeserializer as _, value},
+};
+use tiller_config::ConfigFile;
 use tiller_protocol::{
     Call, KlippyState,
-    calls::server::{GetServerInfo, ServerInfo},
+    calls::server::{
+        ClientKind, ConfigFileSections, GetServerConfig, GetServerInfo, GetWebsocketId, Identified,
+        Identify, ServerConfig, ServerInfo, WebsocketId,
+    },
 };
 
-use crate::{ApiError, App, Registry, RegistryError, Route, Verb};
+use crate::{
+    ApiError, Client, Connection, Context, Purpose, Registry, RegistryError, Route, Secret,
+};
 
 const API_VERSION: [u32; 3] = [1, 5, 0];
 
 #[derive(Deserialize)]
 struct NoParams {}
 
+#[derive(Deserialize)]
+struct Introduction {
+    client_name: String,
+    version: String,
+    #[serde(rename = "type")]
+    kind: String,
+    url: String,
+    access_token: Option<String>,
+    api_key: Option<String>,
+}
+
 pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
     registry.add(
         GetServerInfo::METHOD,
-        Some(Route {
-            verb: Verb::Get,
-            path: "/server/info",
-        }),
+        Some(Route::get("/server/info")),
         info,
-    )
+    )?;
+    registry.add(
+        GetServerConfig::METHOD,
+        Some(Route::get("/server/config")),
+        config,
+    )?;
+    registry.add_for_connections(GetWebsocketId::METHOD, websocket_id)?;
+    registry.add_for_connections(Identify::METHOD, identify)
 }
 
-async fn info(_app: App, _params: NoParams) -> Result<ServerInfo, ApiError> {
+async fn info(context: Context, _params: NoParams) -> Result<ServerInfo, ApiError> {
     Ok(ServerInfo {
         klippy_connected: false,
         klippy_state: KlippyState::Disconnected,
@@ -30,9 +56,83 @@ async fn info(_app: App, _params: NoParams) -> Result<ServerInfo, ApiError> {
         failed_components: Vec::new(),
         registered_directories: Vec::new(),
         warnings: Vec::new(),
-        websocket_count: 0,
+        websocket_count: context.app.connections().count(),
         moonraker_version: concat!("tiller-", env!("CARGO_PKG_VERSION")).to_owned(),
         api_version: API_VERSION.to_vec(),
         api_version_string: API_VERSION.map(|part| part.to_string()).join("."),
     })
+}
+
+async fn config(context: Context, _params: NoParams) -> Result<ServerConfig, ApiError> {
+    let file = context.app.config_file();
+
+    let config = serde_json::to_value(&file.config)
+        .and_then(serde_json::from_value)
+        .map_err(ApiError::UnwritableReply)?;
+
+    Ok(ServerConfig {
+        config,
+        orig: file.written.clone(),
+        files: sections_of(file).into_iter().collect(),
+    })
+}
+
+fn sections_of(file: &ConfigFile) -> Option<ConfigFileSections> {
+    let filename = file.path.as_ref()?.file_name()?;
+
+    Some(ConfigFileSections {
+        filename: filename.to_string_lossy().into_owned(),
+        sections: file.written.keys().cloned().collect(),
+    })
+}
+
+async fn websocket_id(
+    _context: Context,
+    connection: Arc<Connection>,
+    _params: NoParams,
+) -> Result<WebsocketId, ApiError> {
+    Ok(WebsocketId {
+        websocket_id: connection.id(),
+    })
+}
+
+async fn identify(
+    context: Context,
+    connection: Arc<Connection>,
+    introduction: Introduction,
+) -> Result<Identified, ApiError> {
+    let visitor = connection.visitor().presenting(
+        introduction.access_token.map(Secret::new),
+        introduction.api_key.map(Secret::new),
+    );
+
+    context.app.access().admit(&visitor, Purpose::Identify)?;
+
+    let client = Client {
+        name: introduction.client_name,
+        version: introduction.version,
+        kind: kind_of_client(&introduction.kind)?,
+        url: introduction.url,
+    };
+
+    tracing::info!(
+        id = connection.id(),
+        name = client.name,
+        version = client.version,
+        kind = ?client.kind,
+        "a client introduced itself"
+    );
+
+    connection.identify(client, visitor)?;
+
+    Ok(Identified {
+        connection_id: connection.id(),
+    })
+}
+
+fn kind_of_client(kind: &str) -> Result<ClientKind, ApiError> {
+    let kind = kind.to_lowercase();
+
+    ClientKind::deserialize(kind.as_str().into_deserializer())
+        .map_err(|_: value::Error| ApiError::InvalidClientType(kind.clone()))
 }

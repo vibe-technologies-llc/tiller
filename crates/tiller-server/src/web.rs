@@ -4,8 +4,18 @@ use axum::{
 };
 use rust_embed::RustEmbed;
 
+use crate::ApiError;
+
 const INDEX: &str = "index.html";
-const API_PREFIXES: [&str; 5] = ["access/", "api/", "machine/", "printer/", "server/"];
+const API_PREFIXES: [&str; 7] = [
+    "access/",
+    "api/",
+    "klippysocket",
+    "machine/",
+    "printer/",
+    "server/",
+    "tiller/",
+];
 
 #[derive(RustEmbed)]
 #[folder = "../../dist/web"]
@@ -16,7 +26,7 @@ pub async fn asset(uri: Uri) -> Response {
     let path = uri.path().trim_start_matches('/');
 
     if API_PREFIXES.iter().any(|prefix| path.starts_with(prefix)) {
-        return StatusCode::NOT_FOUND.into_response();
+        return ApiError::PathNotFound.into_response();
     }
 
     file(path)

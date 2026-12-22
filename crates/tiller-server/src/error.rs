@@ -13,6 +13,8 @@ pub enum ServerError {
     Registry(#[from] RegistryError),
     #[error("the runtime could not start")]
     Runtime(#[source] io::Error),
+    #[error("the signals to stop could not be watched")]
+    Signals(#[source] io::Error),
     #[error("could not listen on {address}")]
     Listen {
         address: SocketAddr,
