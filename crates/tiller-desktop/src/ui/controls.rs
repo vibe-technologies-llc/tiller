@@ -1,0 +1,222 @@
+use gpui::{
+    App, Context, Entity, FocusHandle, IntoElement, Render, SharedString, Task, Window, div,
+    prelude::*, px,
+};
+use tiller_client::{Action, Offer, Question};
+
+use crate::{
+    connection::{Answer, Connection, Feed, Watch},
+    ui::{
+        overlays::Overlays,
+        parts::button::{Button, Look},
+        skin::Skin,
+    },
+};
+
+#[derive(Clone)]
+pub struct Controls {
+    pub connection: Entity<Connection>,
+    pub overlays: Entity<Overlays>,
+}
+
+type OnSent = Box<dyn Fn(Answer, &mut App)>;
+
+pub struct ActionButton {
+    controls: Controls,
+    action: Action,
+    look: Look,
+    refused: Watch<Option<SharedString>>,
+    waiting: Option<Task<()>>,
+}
+
+struct Confirmation {
+    controls: Controls,
+    action: Action,
+    question: Question,
+    refused: Watch<Option<SharedString>>,
+    no: FocusHandle,
+    on_sent: OnSent,
+}
+
+impl Controls {
+    pub fn press(
+        &self,
+        action: &Action,
+        on_sent: impl Fn(Answer, &mut App) + 'static,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        match self.connection.read(cx).offer(action) {
+            Offer::Ask(question) => {
+                self.ask(action.clone(), question, Box::new(on_sent), window, cx);
+            }
+
+            Offer::Ready | Offer::Refused(_) => self.send(action, &on_sent, cx),
+        }
+    }
+
+    fn send(&self, action: &Action, on_sent: &dyn Fn(Answer, &mut App), cx: &mut App) {
+        let answer = self
+            .connection
+            .update(cx, |connection, cx| connection.press(action, cx));
+
+        if let Some(answer) = answer {
+            on_sent(answer, cx);
+        }
+    }
+
+    fn ask(
+        &self,
+        action: Action,
+        question: Question,
+        on_sent: OnSent,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let title = question.title.clone();
+        let asked = cx.new(|cx| Confirmation {
+            controls: self.clone(),
+            refused: refusal_of(&self.connection, action.clone(), cx),
+            action,
+            question,
+            no: cx.focus_handle().tab_stop(true),
+            on_sent,
+        });
+        let no = asked.read(cx).no.clone();
+
+        self.overlays.update(cx, |overlays, cx| {
+            overlays.open(title, asked, &no, window, cx);
+        });
+    }
+}
+
+impl Confirmation {
+    fn answer_yes(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let offer = self.controls.connection.read(cx).offer(&self.action);
+
+        match offer {
+            Offer::Ask(question) if question != self.question => {
+                let title = question.title.clone();
+                let (view, no) = (cx.entity(), self.no.clone());
+
+                self.question = question;
+                self.controls.overlays.update(cx, |overlays, cx| {
+                    overlays.open(title, view, &no, window, cx);
+                });
+                cx.notify();
+            }
+
+            Offer::Ask(_) | Offer::Ready | Offer::Refused(_) => {
+                self.controls
+                    .overlays
+                    .update(cx, |overlays, cx| overlays.close(window, cx));
+                self.controls.send(&self.action, &self.on_sent, cx);
+            }
+        }
+    }
+}
+
+impl Render for Confirmation {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let overlays = self.controls.overlays.clone();
+        let asked = cx.entity();
+
+        let no = Button::new("no", self.question.no.clone())
+            .focus(&self.no)
+            .on_press(move |window, cx| {
+                overlays.update(cx, |overlays, cx| overlays.close(window, cx));
+            });
+        let yes = Button::new("yes", self.question.yes.clone())
+            .look(Look::Danger)
+            .refused(self.refused.get().clone())
+            .on_press(move |window, cx| {
+                asked.update(cx, |asked, cx| asked.answer_yes(window, cx));
+            });
+
+        question_body(&self.question.consequence, no, yes, Skin::of(cx))
+    }
+}
+
+pub fn question_body(consequence: &str, no: Button, yes: Button, skin: Skin) -> impl IntoElement {
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(12.0))
+        .child(div().text_color(skin.muted).child(consequence.to_owned()))
+        .child(
+            div()
+                .flex()
+                .flex_wrap()
+                .justify_end()
+                .gap(px(8.0))
+                .pt(px(8.0))
+                .child(no)
+                .child(yes),
+        )
+}
+
+impl ActionButton {
+    pub fn new(controls: Controls, action: Action, look: Look, cx: &mut Context<Self>) -> Self {
+        Self {
+            refused: refusal_of(&controls.connection, action.clone(), cx),
+            controls,
+            action,
+            look,
+            waiting: None,
+        }
+    }
+
+    fn press(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let button = cx.weak_entity();
+        let on_sent = move |answer: Answer, cx: &mut App| {
+            let _the_button_may_be_gone = button.update(cx, |button, cx| {
+                button.wait_for(answer, cx);
+            });
+        };
+        let (controls, action) = (self.controls.clone(), self.action.clone());
+
+        window.defer(cx, move |window, cx| {
+            controls.press(&action, on_sent, window, cx);
+        });
+    }
+
+    fn wait_for(&mut self, answer: Answer, cx: &mut Context<Self>) {
+        self.waiting = Some(cx.spawn(async move |this, cx| {
+            let _any_answer_ends_the_wait = answer.recv().await;
+
+            let _the_button_may_be_gone = this.update(cx, |button, cx| {
+                button.waiting = None;
+                cx.notify();
+            });
+        }));
+
+        cx.notify();
+    }
+}
+
+impl Render for ActionButton {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let button = cx.entity();
+
+        Button::new("action", self.action.label())
+            .look(self.look)
+            .refused(self.refused.get().clone())
+            .busy(self.waiting.is_some())
+            .on_press(move |window, cx| {
+                button.update(cx, |button, cx| button.press(window, cx));
+            })
+    }
+}
+
+pub fn refusal_of<V: 'static>(
+    connection: &Entity<Connection>,
+    action: Action,
+    cx: &mut Context<V>,
+) -> Watch<Option<SharedString>> {
+    Watch::new(connection, Feed::Printer, cx, move |session| {
+        session
+            .offer(&action)
+            .reason()
+            .map(|reason| reason.to_string().into())
+    })
+}

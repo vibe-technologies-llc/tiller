@@ -1,4 +1,6 @@
-use gpui::{App, IntoElement, RenderOnce, Role, SharedString, Window, div, prelude::*, px, relative};
+use gpui::{
+    App, IntoElement, RenderOnce, Role, SharedString, Window, div, prelude::*, px, relative,
+};
 use tiller_client::Tone;
 
 use crate::ui::skin::Skin;

@@ -11,9 +11,8 @@ paths:
   one module with a version for each, and the app works without it.
 - GPUI owns the main thread. `tiller-link` runs on a thread of its own with a small `tokio` runtime.
   Never block the main thread.
-- **One entity holds a printer's `Link`**, and views observe it. A task awaits `Updates::next` and
-  notifies the entity; drawing reads the session through `Link::read`. A view's own state (a field being
-  typed, a scroll) stays in the view.
+- **`Desk` is the app's one model**: the saved printers, the page, and the `Connection` to the printer shown.
+  Only one printer is followed at a time.
 - **The link and the app share the `Session` behind a short lock**; neither owns it alone. Kept by the app,
   the opening, the pings and the frame to write next would wait for a window that is busy or hidden. Kept by
   the link's thread, every view would draw from a copy and a press would take a round trip to learn it is not
@@ -22,7 +21,52 @@ paths:
   Take what is needed out of the closure and press afterwards.
 - `close_and_wait` on quitting, so an emergency stop pressed just before still leaves. It blocks for
   `Timing::farewell` at most. `check_now` when the window is focused.
-- A view that changes with every temperature is an entity of its own, so a reading does not redraw the
-  window.
 - Colours come from `Skin`, made from the theme; no literal colour in a view.
-- Tests use `#[gpui::test]` with gpui's `test-support`.
+
+# Following the printer
+
+Every page is built this way.
+
+- **`Connection` is the entity that holds a printer's `Link`.** It is notified only when the `Standing` of the
+  socket changes. What the printer reports goes out as the event `Heard(Changes)`.
+- **A view keeps a `Watch` for each thing it draws**: `Watch::new(&connection, feed, cx, |session| value)` looks
+  again when its `Feed` is touched, and redraws the view only if the value differs. Look up what is shown, already
+  formatted: a reading that rounds to the same text then costs nothing.
+- **`Feed::Object(name)` for one printer object, `Feed::Printer` for the rest.** What moves with every temperature is
+  an entity of its own, as `HeaterReadout` is in the header.
+- **The navigation and the page are drawn `cached`.** Notifying a view redraws its ancestors too, so without the cache
+  a temperature in the header would redraw the page beside it. `a_temperature_does_not_redraw_the_page` holds it.
+- **A view's own state** (a field being typed, a scroll) stays in the view.
+- **An action is an `ActionButton`, or goes through `Controls::press`**, which asks the action's `Question` and asks
+  again if it changed meanwhile. A press returns an `Answer`, which a button waits on; the refusal itself becomes a
+  toast in one place, so a page never shows it.
+
+# The window
+
+- **The emergency stop is outside every dialog.** Its button is in the header, which no backdrop covers, and
+  `StopNow` is bound without a context and handled by the app, not by a view that would need the focus.
+- **`Overlays` holds the one dialog and the toasts.** Tab goes round the dialog and the header, Escape closes, and
+  focus returns to where it was. A dialog opens on its harmless answer.
+- **What cannot be pressed takes a reason** (`refused`), shown to the pointer and on focus. It stays reachable by
+  keyboard, or nobody there would learn why.
+- **The parts are in `ui/parts`**, each in every state on `--page parts`. A new one is added there.
+- **Icons are `assets/icons/*.svg`**, the same strokes as the website's. gpui paints an SVG only with a text colour set.
+- **The system draws the title bar where it can.** `ui/frame.rs` draws ours when the window reports
+  `Decorations::Client`, as on GNOME's Wayland; `--own-decorations` asks for it.
+- **Keys are in `ui/keys.rs`, a table for macOS and one for the rest.** `KeyBinding::new` panics on `secondary-`.
+- **`SMALLEST` is 720 by 560.** Below 1000 wide the navigation is icons over short words; below 1100 the job has a
+  row of its own.
+
+# What is remembered
+
+- `tiller/desktop.toml` in the platform's configuration folder, with a `version`. A new shape raises it and reads the
+  older ones; `a_file_of_the_first_version_is_read_whole_and_written_back_the_same` stays.
+- **A file that is newer or cannot be read is never written over.** The app says so and works without remembering.
+- No password or API key goes into it.
+
+# Tests
+
+- `#[gpui::test]` with gpui's `test-support`. `ui/shell/tests/server.rs` is a scripted server on localhost that can go
+  away and come back.
+- **`run_until_parked` draws nothing**: use `run_until_parked_with_frame`. A click by Enter needs the key's release too.
+- gpui's timers stand still until `advance_clock`; the link's own run in real time.

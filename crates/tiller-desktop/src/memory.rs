@@ -142,8 +142,11 @@ mod tests {
         let (mut memory, _) = Memory::open(Ok(path.clone()));
 
         memory.preferences.page = Page::Files;
+
         let slow = memory.draft().unwrap();
+
         memory.preferences.page = Page::Queue;
+
         let quick = memory.draft().unwrap();
 
         quick.save().unwrap();

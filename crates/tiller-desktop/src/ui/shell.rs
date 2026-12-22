@@ -1,83 +1,503 @@
-use gpui::{Context, FontWeight, IntoElement, Render, Window, div, prelude::*, px};
-use tiller_client::Page;
+#[cfg(test)]
+mod tests;
 
-use crate::ui::{fonts::SANS, skin::Skin};
+use std::time::Duration;
+
+use gpui::{
+    AnyElement, AnyView, Context, Entity, FocusHandle, Focusable as _, FontWeight, IntoElement,
+    Pixels, Render, Size, StyleRefinement, Subscription, Window, WindowBounds, div, prelude::*, px,
+    size,
+};
+use tiller_client::{Notice, format};
+
+use crate::{
+    connection::Connection,
+    desk::Desk,
+    preferences::WindowSize,
+    ui::{
+        adding::{Adding, AddingEvent},
+        banner::Banner,
+        controls::Controls,
+        dialogs::{ask_before_removing, ask_for_a_name, ask_for_a_printer},
+        fonts::SANS,
+        frame::frame,
+        header::Header,
+        keys,
+        navigation::{Navigation, Shown},
+        overlays::Overlays,
+        pages::PageArea,
+        parts::{
+            button::{Button, Look},
+            empty::Empty,
+            icon::{Glyph, Icon},
+            menu::{Menu, MenuItem, Trigger},
+        },
+        showcase::Showcase,
+        skin::Skin,
+    },
+};
+
+pub const SMALLEST: Size<Pixels> = size(px(720.0), px(560.0));
+pub const USUAL: Size<Pixels> = size(px(1280.0), px(820.0));
+
+const APP: &str = "tiller";
+const MOST_STOPS: usize = 256;
+const RESIZING_SETTLES_AFTER: Duration = Duration::from_millis(200);
 
 pub struct Shell {
-    page: Page,
-    skin: Skin,
+    desk: Entity<Desk>,
+    overlays: Entity<Overlays>,
+    navigation: Entity<Navigation>,
+    printers: Entity<Menu>,
+    following: Option<Following>,
+    page: Option<Entity<PageArea>>,
+    welcome: Option<Entity<Adding>>,
+    shows_parts: bool,
+    title: String,
+    root: FocusHandle,
+    resizing: gpui::Task<()>,
+}
+
+struct Following {
+    connection: Entity<Connection>,
+    header: Entity<Header>,
+    _refusals: Subscription,
 }
 
 impl Shell {
-    pub fn new(page: Page) -> Self {
-        Self {
-            page,
-            skin: Skin::from(&tiller_theme::default_theme()),
+    pub fn new(
+        desk: Entity<Desk>,
+        shown: Shown,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let overlays = cx.new(|_| Overlays::new());
+        let navigation = cx.new(|cx| Navigation::new(desk.clone(), cx));
+        let root = cx.focus_handle();
+        let named = desk.clone();
+        let printers = cx.new(|cx| {
+            Menu::new(
+                "Printers",
+                Trigger::Bare,
+                move |_, cx| printer_name(&named, cx),
+                window,
+                cx,
+            )
+        });
+
+        cx.observe_in(&desk, window, |shell, _, window, cx| {
+            shell.follow(window, cx);
+        })
+        .detach();
+        cx.observe(&overlays, |_, _, cx| cx.notify()).detach();
+        cx.subscribe(&desk, |shell, _, notice: &Notice, cx| {
+            shell.tell(notice.clone(), cx);
+        })
+        .detach();
+        cx.observe_window_bounds(window, Self::resized).detach();
+        cx.observe_window_activation(window, |shell, window, cx| {
+            if window.is_window_active() {
+                shell.check_now(cx);
+            }
+        })
+        .detach();
+        cx.on_focus_lost(window, |shell, window, cx| {
+            window.focus(&shell.root, cx);
+        })
+        .detach();
+
+        for notice in desk.update(cx, |desk, _| desk.take_untold()) {
+            overlays.update(cx, |overlays, cx| overlays.tell(notice, cx));
+        }
+
+        let mut shell = Self {
+            desk,
+            overlays,
+            navigation,
+            printers,
+            following: None,
+            page: None,
+            welcome: None,
+            shows_parts: shown == Shown::Parts,
+            title: String::new(),
+            root: root.clone(),
+            resizing: gpui::Task::ready(()),
+        };
+
+        window.focus(&root, cx);
+        shell.follow(window, cx);
+        shell
+    }
+
+    fn follow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.offer_the_printers(cx);
+
+        let desk = self.desk.read(cx);
+        let connection = desk.connection().cloned();
+        let has_printers = !desk.printers().is_empty();
+
+        if has_printers || self.shows_parts {
+            self.welcome = None;
+        } else if self.welcome.is_none() {
+            self.welcome = Some(self.welcome(window, cx));
+        }
+
+        let is_the_same = match (&self.following, &connection) {
+            (Some(following), Some(connection)) => following.connection == *connection,
+            (None, None) => true,
+            _ => false,
+        };
+
+        if !is_the_same || (self.shows_parts && self.page.is_none()) {
+            self.follow_another(connection, window, cx);
+        }
+
+        cx.notify();
+    }
+
+    fn follow_another(
+        &mut self,
+        connection: Option<Entity<Connection>>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let controls = connection.map(|connection| Controls {
+            connection,
+            overlays: self.overlays.clone(),
+        });
+        let parts = std::mem::take(&mut self.shows_parts).then(|| {
+            let (controls, overlays) = (controls.clone(), self.overlays.clone());
+
+            AnyView::from(cx.new(|cx| Showcase::new(controls, overlays, window, cx)))
+        });
+        let banner = controls.clone().map(|controls| {
+            let desk = self.desk.clone();
+
+            cx.new(|cx| Banner::new(desk, controls, cx))
+        });
+
+        self.page = (parts.is_some() || banner.is_some())
+            .then(|| cx.new(|cx| PageArea::new(&self.desk, banner, parts, cx)));
+        self.following = controls.map(|controls| self.follow_one(controls.connection, cx));
+    }
+
+    fn follow_one(&self, connection: Entity<Connection>, cx: &mut Context<Self>) -> Following {
+        let (desk, printers) = (self.desk.clone(), self.printers.clone());
+        let refusals = cx.subscribe(&connection, |shell, _, notice: &Notice, cx| {
+            shell.tell(notice.clone(), cx);
+        });
+
+        Following {
+            header: cx.new(|cx| Header::new(desk, connection.clone(), printers, cx)),
+            connection,
+            _refusals: refusals,
         }
     }
 
-    fn sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let skin = self.skin;
+    fn welcome(&self, window: &mut Window, cx: &mut Context<Self>) -> Entity<Adding> {
+        let form = cx.new(|cx| Adding::new(self.desk.clone(), false, window, cx));
 
+        cx.subscribe_in(&form, window, |shell, _, _: &AddingEvent, window, cx| {
+            window.focus(&shell.root, cx);
+        })
+        .detach();
+        window.focus(&form.focus_handle(cx), cx);
+        form
+    }
+
+    fn offer_the_printers(&self, cx: &mut Context<Self>) {
+        let (desk, overlays) = (&self.desk, &self.overlays);
+        let known = desk.read(cx);
+        let shown = known.shown().cloned();
+
+        let mut items: Vec<_> = known
+            .printers()
+            .iter()
+            .map(|printer| {
+                let desk = desk.clone();
+                let address = printer.address.0.clone();
+
+                MenuItem::new(printer.name.clone(), move |_, cx| {
+                    desk.update(cx, |desk, cx| desk.show(address.clone(), cx));
+                })
+                .icon(Icon::Printer)
+                .current(Some(printer) == shown.as_ref())
+            })
+            .collect();
+
+        let (adding, around) = (desk.clone(), overlays.clone());
+
+        items.push(
+            MenuItem::new("Add a printer", move |window, cx| {
+                ask_for_a_printer(&adding, &around, window, cx);
+            })
+            .icon(Icon::Plus)
+            .starting_a_group(),
+        );
+
+        if let Some(shown) = shown {
+            let (renaming, around, printer) = (desk.clone(), overlays.clone(), shown.clone());
+
+            items.push(
+                MenuItem::new(format!("Rename {}", shown.name), move |window, cx| {
+                    ask_for_a_name(&renaming, &around, &printer, window, cx);
+                })
+                .icon(Icon::Pencil),
+            );
+
+            let (removing, around, printer) = (desk.clone(), overlays.clone(), shown.clone());
+
+            items.push(
+                MenuItem::new(format!("Remove {}", shown.name), move |window, cx| {
+                    ask_before_removing(&removing, &around, &printer, window, cx);
+                })
+                .icon(Icon::Bin),
+            );
+        }
+
+        self.printers.update(cx, |menu, cx| menu.offer(items, cx));
+    }
+
+    fn tell(&self, notice: Notice, cx: &mut Context<Self>) {
+        self.overlays
+            .update(cx, |overlays, cx| overlays.tell(notice, cx));
+    }
+
+    #[cfg(test)]
+    fn controls(&self) -> Option<Controls> {
+        self.following.as_ref().map(|following| Controls {
+            connection: following.connection.clone(),
+            overlays: self.overlays.clone(),
+        })
+    }
+
+    fn check_now(&self, cx: &Context<Self>) {
+        if let Some(following) = &self.following {
+            following.connection.read(cx).check_now();
+        }
+    }
+
+    fn resized(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        cx.notify();
+
+        let (bounds, is_maximised) = match window.window_bounds() {
+            WindowBounds::Windowed(bounds) => (bounds, false),
+            WindowBounds::Maximized(bounds) => (bounds, true),
+            WindowBounds::Fullscreen(_) => return,
+        };
+
+        let resized = WindowSize {
+            width: bounds.size.width.into(),
+            height: bounds.size.height.into(),
+            is_maximised,
+        };
+
+        self.resizing = cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(RESIZING_SETTLES_AFTER).await;
+
+            let _the_window_may_be_gone = this.update(cx, |shell, cx| {
+                shell
+                    .desk
+                    .update(cx, |desk, cx| desk.window_resized(resized, cx));
+            });
+        });
+    }
+
+    fn move_focus(&self, is_forward: bool, window: &mut Window, cx: &mut Context<Self>) {
+        for _ in 0..MOST_STOPS {
+            if is_forward {
+                window.focus_next(cx);
+            } else {
+                window.focus_prev(cx);
+            }
+
+            let overlays = self.overlays.read(cx);
+            let is_in_the_header = self.following.as_ref().is_some_and(|following| {
+                following.header.read(cx).focus.contains_focused(window, cx)
+            });
+
+            if !overlays.is_open() || overlays.holds_focus(window, cx) || is_in_the_header {
+                return;
+            }
+        }
+    }
+
+    fn titled(&mut self, window: &mut Window, cx: &Context<Self>) {
+        let name = self
+            .desk
+            .read(cx)
+            .shown()
+            .map_or(APP, |printer| &printer.name);
+        let title = match &self.following {
+            Some(following) => following
+                .connection
+                .read(cx)
+                .read(|session| session.title(name)),
+            None => APP.to_owned(),
+        };
+
+        if title != self.title {
+            window.set_window_title(&title);
+            self.title = title;
+        }
+    }
+
+    fn first_start(form: &Entity<Adding>, skin: Skin) -> AnyElement {
         div()
+            .id("welcome")
+            .size_full()
+            .overflow_y_scroll()
             .flex()
             .flex_col()
-            .gap(px(2.0))
-            .w(px(208.0))
-            .px(px(8.0))
-            .py(px(16.0))
-            .border_r_1()
-            .border_color(skin.border)
-            .bg(skin.panel)
-            .children(Page::ALL.map(|page| {
-                let is_shown = page == self.page;
-
+            .items_center()
+            .p(px(24.0))
+            .child(
                 div()
-                    .id(page.slug())
-                    .px(px(12.0))
-                    .py(px(8.0))
-                    .rounded(px(6.0))
-                    .cursor_pointer()
-                    .text_color(if is_shown { skin.accent } else { skin.muted })
-                    .when(is_shown, |link| link.bg(skin.raised))
-                    .hover(|link| link.bg(skin.hover))
-                    .child(page.title())
-                    .on_click(cx.listener(move |shell, _, _, cx| {
-                        shell.page = page;
-                        cx.notify();
-                    }))
-            }))
+                    .flex()
+                    .flex_col()
+                    .flex_none()
+                    .my_auto()
+                    .gap(px(12.0))
+                    .w_full()
+                    .max_w(px(480.0))
+                    .child(Glyph::new(Icon::Printer).size(px(32.0)).colour(skin.accent))
+                    .child(
+                        div()
+                            .text_size(px(22.0))
+                            .line_height(px(29.0))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child("Where is your printer?"),
+                    )
+                    .child(div().text_color(skin.muted).pb(px(8.0)).child(
+                        "tiller needs the address of the computer that runs Klipper, the same one \
+                         you would open in a browser. tillerd or Moonraker has to run there.",
+                    ))
+                    .child(form.clone()),
+            )
+            .into_any_element()
     }
-}
 
-impl Render for Shell {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let skin = self.skin;
+    fn not_started(&self, cx: &Context<Self>) -> AnyElement {
+        let desk = self.desk.clone();
+        let words = desk
+            .read(cx)
+            .problem()
+            .map_or_default(|problem| format::sentence(&problem.to_string()));
+
+        div()
+            .size_full()
+            .p(px(24.0))
+            .child(
+                Empty::new(Icon::Warning, "The connection could not be started", words).child(
+                    Button::new("start-again", "Try again")
+                        .look(Look::Primary)
+                        .on_press(move |_, cx| desk.update(cx, Desk::connect)),
+                ),
+            )
+            .into_any_element()
+    }
+
+    fn around(
+        &self,
+        page: &Entity<PageArea>,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let whole = || StyleRefinement::default().size_full();
+        let dialog = self.overlays.update(cx, |overlays, cx| {
+            overlays.dialog(cx).map(IntoElement::into_any_element)
+        });
 
         div()
             .size_full()
             .flex()
-            .bg(skin.ground)
-            .text_color(skin.text)
-            .font_family(SANS)
-            .text_size(px(14.0))
-            .child(self.sidebar(cx))
+            .flex_col()
+            .children(
+                self.following
+                    .as_ref()
+                    .map(|following| following.header.clone()),
+            )
             .child(
                 div()
+                    .relative()
+                    .flex()
                     .flex_1()
-                    .p(px(24.0))
+                    .min_h_0()
                     .child(
                         div()
-                            .text_size(px(20.0))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child(self.page.title()),
+                            .flex_none()
+                            .h_full()
+                            .w(px(Navigation::width(window)))
+                            .child(AnyView::from(self.navigation.clone()).cached(whole())),
                     )
                     .child(
                         div()
-                            .mt(px(16.0))
-                            .text_color(skin.muted)
-                            .child(format!("{} is not built yet.", self.page.title())),
-                    ),
+                            .flex_1()
+                            .min_w_0()
+                            .h_full()
+                            .child(AnyView::from(page.clone()).cached(whole())),
+                    )
+                    .children(dialog),
             )
+            .into_any_element()
     }
+}
+
+impl Render for Shell {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.titled(window, cx);
+
+        let skin = Skin::of(cx);
+        let content = match (&self.welcome, &self.page) {
+            (Some(form), _) => Self::first_start(form, skin),
+            (None, Some(page)) => self.around(page, window, cx),
+            (None, None) => self.not_started(cx),
+        };
+
+        let content = div()
+            .relative()
+            .size_full()
+            .bg(skin.ground)
+            .child(content)
+            .child(self.overlays.clone())
+            .into_any_element();
+
+        frame(&self.title, content, window, cx)
+            .track_focus(&self.root)
+            .text_color(skin.text)
+            .font_family(SANS)
+            .text_size(px(14.0))
+            .line_height(px(21.0))
+            .on_action(cx.listener(|shell, _: &keys::FocusNext, window, cx| {
+                shell.move_focus(true, window, cx);
+            }))
+            .on_action(cx.listener(|shell, _: &keys::FocusPrevious, window, cx| {
+                shell.move_focus(false, window, cx);
+            }))
+    }
+}
+
+fn printer_name(desk: &Entity<Desk>, cx: &gpui::App) -> AnyElement {
+    let name = desk
+        .read(cx)
+        .shown()
+        .map_or_default(|printer| printer.name.clone());
+
+    div()
+        .flex()
+        .items_center()
+        .gap(px(4.0))
+        .min_w_0()
+        .h(px(26.0))
+        .px(px(8.0))
+        .child(
+            div()
+                .min_w_0()
+                .truncate()
+                .text_size(px(15.0))
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(name),
+        )
+        .child(Glyph::new(Icon::Down).size(px(16.0)))
+        .into_any_element()
 }

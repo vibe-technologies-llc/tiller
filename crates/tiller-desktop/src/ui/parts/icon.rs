@@ -1,4 +1,4 @@
-use gpui::{App, IntoElement, Pixels, RenderOnce, Rgba, Window, px, prelude::*, svg};
+use gpui::{App, IntoElement, Pixels, RenderOnce, Rgba, Window, prelude::*, px, svg};
 use tiller_client::Page;
 
 const USUAL_SIZE: Pixels = px(20.0);

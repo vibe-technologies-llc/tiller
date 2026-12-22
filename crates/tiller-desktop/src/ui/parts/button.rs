@@ -6,7 +6,8 @@ use gpui::{
 use crate::ui::{
     parts::{
         icon::{Glyph, Icon},
-        tooltip::{Tooltip, reason_below},
+        reach::Reach,
+        tooltip::Tooltip,
     },
     skin::Skin,
 };
@@ -54,11 +55,7 @@ impl Button {
         }
     }
 
-    pub fn icon_only(
-        id: impl Into<ElementId>,
-        label: impl Into<SharedString>,
-        icon: Icon,
-    ) -> Self {
+    pub fn icon_only(id: impl Into<ElementId>, label: impl Into<SharedString>, icon: Icon) -> Self {
         Self {
             face: Face::Icon(icon),
             look: Look::Bare,
@@ -147,20 +144,13 @@ impl Button {
 impl RenderOnce for Button {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let skin = Skin::of(cx);
-        let focus = self.focus.clone().unwrap_or_else(|| {
-            let kept = window.use_keyed_state(self.id.clone(), cx, |_, cx| {
-                cx.focus_handle().tab_stop(true)
-            });
-
-            kept.read(cx).clone()
-        });
-
-        let is_reached_by_keyboard = focus.is_focused(window) && window.last_input_was_keyboard();
-        let told_by_focus = self
-            .refused
-            .clone()
-            .filter(|_| is_reached_by_keyboard)
-            .map(|reason| reason_below(reason, skin));
+        let mut reach = Reach::of(
+            &self.id,
+            self.focus.as_ref(),
+            self.refused.as_ref(),
+            window,
+            cx,
+        );
         let told_by_pointer = match (&self.refused, self.face) {
             (Some(reason), _) => Some(reason.clone()),
             (None, Face::Icon(_)) => Some(self.label.clone()),
@@ -171,7 +161,7 @@ impl RenderOnce for Button {
         let button = div()
             .id(self.id.clone())
             .debug_selector(|| name)
-            .track_focus(&focus)
+            .track_focus(&reach.focus)
             .role(Role::Button)
             .aria_label(self.label.clone())
             .relative()
@@ -212,9 +202,9 @@ impl RenderOnce for Button {
             .when_some(told_by_pointer, |button, words| {
                 button.tooltip(Tooltip::build(words, None))
             })
-            .children(told_by_focus)
+            .children(reach.told.take())
             .map(|button| match (self.refused, self.on_press) {
-                (Some(reason), _) => button.aria_disabled(true).aria_description(reason),
+                (Some(reason), _) => reach.explain(button, reason),
                 (None, Some(press)) => button.on_click(move |_, window, cx| press(window, cx)),
                 (None, None) => button,
             })

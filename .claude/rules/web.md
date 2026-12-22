@@ -52,4 +52,5 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
 - **A button that is off stays focusable**, `aria-disabled` with a reason that a press shows, never `disabled`.
 - **Leptos writes a true boolean attribute without a value and leaves out a false one**: select `[data-on]`, not
   `[data-on="true"]`. ARIA states are written as the words `"true"` and `"false"`.
-- **Icons live in `parts/icon.rs`**, drawn on one grid with one stroke weight.
+- **Icons live in `parts/icon.rs`**, drawn on one grid with one stroke weight. The desktop app has the same strokes in
+  `assets/icons`: change both.

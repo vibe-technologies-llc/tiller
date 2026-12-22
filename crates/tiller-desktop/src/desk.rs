@@ -1,6 +1,6 @@
 use std::{future::ready, sync::Arc, time::Duration};
 
-use gpui::{AppContext as _, Context, Entity, EventEmitter, Subscription, Task};
+use gpui::{App, AppContext as _, Context, Entity, EventEmitter, Subscription, Task};
 use tiller_client::{Notice, Page, format};
 use tiller_link::{Address, LinkError};
 
@@ -9,6 +9,7 @@ use crate::{
     error::DesktopError,
     memory::Memory,
     preferences::{SavedAddress, SavedPrinter, WindowSize},
+    ui::StopNow,
 };
 
 const SAVED_AFTER: Duration = Duration::from_millis(400);
@@ -26,13 +27,16 @@ pub struct Desk {
 impl EventEmitter<Notice> for Desk {}
 
 impl Desk {
-    pub fn new(
-        (memory, unread): (Memory, Option<DesktopError>),
-        cx: &mut Context<Self>,
-    ) -> Self {
+    pub fn new((memory, unread): (Memory, Option<DesktopError>), cx: &mut Context<Self>) -> Self {
         let quitting = cx.on_app_quit(|desk, cx| {
             desk.leave(cx);
             ready(())
+        });
+
+        let stopping = cx.weak_entity();
+
+        App::on_action(cx, move |_: &StopNow, cx| {
+            let _the_app_may_be_closing = stopping.update(cx, |desk, cx| desk.emergency_stop(cx));
         });
 
         let mut desk = Self {
@@ -123,8 +127,9 @@ impl Desk {
         if self.page() != page {
             self.memory.preferences.page = page;
             self.save(cx);
-            cx.notify();
         }
+
+        cx.notify();
     }
 
     pub fn window_resized(&mut self, size: WindowSize, cx: &mut Context<Self>) {
@@ -156,8 +161,7 @@ impl Desk {
             if let Some(address) = address {
                 match open_a_link(&address) {
                     Ok(opened) => {
-                        self.connection =
-                            Some(cx.new(|cx| Connection::new(opened, address, cx)));
+                        self.connection = Some(cx.new(|cx| Connection::new(opened, address, cx)));
                     }
 
                     Err(problem) => self.problem = Some(Arc::new(problem)),
@@ -199,6 +203,9 @@ impl Desk {
 fn settings_problem(problem: &DesktopError) -> Notice {
     Notice {
         title: "Settings are not remembered".to_owned(),
-        words: format!("{} {NOT_REMEMBERED}", format::sentence(&problem.to_string())),
+        words: format!(
+            "{} {NOT_REMEMBERED}",
+            format::sentence(&problem.to_string())
+        ),
     }
 }

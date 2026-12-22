@@ -21,7 +21,9 @@ pub enum DesktopError {
         #[source]
         source: toml::de::Error,
     },
-    #[error("{path} was written by a newer tiller: its version is {found}, this one reads up to {supported}")]
+    #[error(
+        "{path} was written by a newer tiller: its version is {found}, this one reads up to {supported}"
+    )]
     NewerSettings {
         path: PathBuf,
         found: u32,

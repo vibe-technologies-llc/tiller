@@ -40,7 +40,9 @@ impl RenderOnce for Tabs {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let skin = Skin::of(cx);
         let focus = window
-            .use_keyed_state(self.id.clone(), cx, |_, cx| cx.focus_handle().tab_stop(true))
+            .use_keyed_state(self.id.clone(), cx, |_, cx| {
+                cx.focus_handle().tab_stop(true)
+            })
             .read(cx)
             .clone();
 
@@ -49,32 +51,40 @@ impl RenderOnce for Tabs {
         let by_key = Rc::clone(&self.on_select);
         let on_select = self.on_select;
 
-        let tabs = self.names.into_iter().enumerate().map(move |(index, name)| {
-            let is_selected = index == selected;
-            let on_select = Rc::clone(&on_select);
-            let selector = name.to_string();
+        let tabs = self
+            .names
+            .into_iter()
+            .enumerate()
+            .map(move |(index, name)| {
+                let is_selected = index == selected;
+                let on_select = Rc::clone(&on_select);
+                let selector = name.to_string();
 
-            div()
-                .id(index)
-                .debug_selector(|| selector)
-                .role(Role::Tab)
-                .aria_label(name.clone())
-                .aria_selected(is_selected)
-                .flex()
-                .items_center()
-                .h(px(40.0))
-                .px(px(12.0))
-                .rounded(px(6.0))
-                .border_b_2()
-                .border_color(if is_selected { skin.accent } else { skin.clear() })
-                .text_color(if is_selected { skin.accent } else { skin.muted })
-                .whitespace_nowrap()
-                .cursor_pointer()
-                .hover(|tab| tab.text_color(if is_selected { skin.accent } else { skin.text }))
-                .when(is_selected && is_reached_by_keyboard, |tab| skin.ring(tab))
-                .on_click(move |_, window, cx| on_select(index, window, cx))
-                .child(name)
-        });
+                div()
+                    .id(index)
+                    .debug_selector(|| selector)
+                    .role(Role::Tab)
+                    .aria_label(name.clone())
+                    .aria_selected(is_selected)
+                    .flex()
+                    .items_center()
+                    .h(px(40.0))
+                    .px(px(12.0))
+                    .rounded(px(6.0))
+                    .border_b_2()
+                    .border_color(if is_selected {
+                        skin.accent
+                    } else {
+                        skin.clear()
+                    })
+                    .text_color(if is_selected { skin.accent } else { skin.muted })
+                    .whitespace_nowrap()
+                    .cursor_pointer()
+                    .hover(|tab| tab.text_color(if is_selected { skin.accent } else { skin.text }))
+                    .when(is_selected && is_reached_by_keyboard, |tab| skin.ring(tab))
+                    .on_click(move |_, window, cx| on_select(index, window, cx))
+                    .child(name)
+            });
 
         div()
             .id(self.id)

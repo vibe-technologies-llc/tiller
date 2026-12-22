@@ -1,4 +1,5 @@
 use thiserror::Error;
+use tiller_client::format;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Error)]
 pub enum LinkError {
@@ -20,25 +21,6 @@ pub enum LinkError {
 
 impl LinkError {
     pub fn sentence(self) -> String {
-        let words = self.to_string();
-        let mut characters = words.chars();
-
-        characters.next().map_or_else(String::new, |first| {
-            first
-                .to_uppercase()
-                .chain(characters)
-                .chain(['.'])
-                .collect()
-        })
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_problem_reads_as_a_sentence() {
-        assert_eq!(LinkError::Silent.sentence(), "The server fell silent.");
+        format::sentence(&self.to_string())
     }
 }

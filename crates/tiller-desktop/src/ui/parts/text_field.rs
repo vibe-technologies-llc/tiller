@@ -3,7 +3,7 @@ mod line;
 use std::{ops::Range, time::Duration};
 
 use gpui::{
-    App, Bounds, ClipboardItem, Context, CursorStyle, EntityInputHandler, EventEmitter,
+    Action, App, Bounds, ClipboardItem, Context, CursorStyle, EntityInputHandler, EventEmitter,
     FocusHandle, Focusable, IntoElement, MouseButton, MouseDownEvent, Pixels, Point, Render, Role,
     ShapedLine, SharedString, Task, UTF16Selection, Window, div, point, prelude::*, px,
 };
@@ -167,13 +167,7 @@ impl TextField {
         cx.emit(TextFieldEvent::Changed);
     }
 
-    fn go(
-        &mut self,
-        motion: Motion,
-        anchor: Anchor,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    fn go(&mut self, motion: Motion, anchor: Anchor, window: &mut Window, cx: &mut Context<Self>) {
         self.edit.go(motion, anchor);
         self.touched(window, cx);
     }
@@ -221,13 +215,13 @@ impl TextField {
         }
     }
 
-    fn from_utf16(&self, range: &Range<usize>) -> Range<usize> {
+    fn in_bytes(&self, range: &Range<usize>) -> Range<usize> {
         let content = self.edit.content();
 
         bytes_of(content, range.start)..bytes_of(content, range.end)
     }
 
-    fn to_utf16(&self, range: &Range<usize>) -> Range<usize> {
+    fn in_utf16(&self, range: &Range<usize>) -> Range<usize> {
         let content = self.edit.content();
 
         units_of(content, range.start)..units_of(content, range.end)
@@ -235,10 +229,24 @@ impl TextField {
 
     fn target(&self, range: Option<Range<usize>>) -> Range<usize> {
         range
-            .map(|range| self.from_utf16(&range))
+            .map(|range| self.in_bytes(&range))
             .or_else(|| self.marked.clone())
             .unwrap_or_else(|| self.edit.selection())
     }
+}
+
+fn moving<A: Action>(
+    motion: Motion,
+    cx: &Context<TextField>,
+) -> impl Fn(&A, &mut Window, &mut App) + 'static {
+    cx.listener(move |field, _: &A, window, cx| field.go(motion, Anchor::Collapse, window, cx))
+}
+
+fn selecting<A: Action>(
+    motion: Motion,
+    cx: &Context<TextField>,
+) -> impl Fn(&A, &mut Window, &mut App) + 'static {
+    cx.listener(move |field, _: &A, window, cx| field.go(motion, Anchor::Extend, window, cx))
 }
 
 impl Render for TextField {
@@ -267,42 +275,18 @@ impl Render for TextField {
             .when(self.lettering == Lettering::Figures, |field| {
                 field.font_family(crate::ui::fonts::MONO)
             })
-            .on_action(cx.listener(|field, _: &keys::Left, window, cx| {
-                field.go(Motion::Left, Anchor::Collapse, window, cx);
-            }))
-            .on_action(cx.listener(|field, _: &keys::Right, window, cx| {
-                field.go(Motion::Right, Anchor::Collapse, window, cx);
-            }))
-            .on_action(cx.listener(|field, _: &keys::WordLeft, window, cx| {
-                field.go(Motion::WordLeft, Anchor::Collapse, window, cx);
-            }))
-            .on_action(cx.listener(|field, _: &keys::WordRight, window, cx| {
-                field.go(Motion::WordRight, Anchor::Collapse, window, cx);
-            }))
-            .on_action(cx.listener(|field, _: &keys::Start, window, cx| {
-                field.go(Motion::Start, Anchor::Collapse, window, cx);
-            }))
-            .on_action(cx.listener(|field, _: &keys::End, window, cx| {
-                field.go(Motion::End, Anchor::Collapse, window, cx);
-            }))
-            .on_action(cx.listener(|field, _: &keys::SelectLeft, window, cx| {
-                field.go(Motion::Left, Anchor::Extend, window, cx);
-            }))
-            .on_action(cx.listener(|field, _: &keys::SelectRight, window, cx| {
-                field.go(Motion::Right, Anchor::Extend, window, cx);
-            }))
-            .on_action(cx.listener(|field, _: &keys::SelectWordLeft, window, cx| {
-                field.go(Motion::WordLeft, Anchor::Extend, window, cx);
-            }))
-            .on_action(cx.listener(|field, _: &keys::SelectWordRight, window, cx| {
-                field.go(Motion::WordRight, Anchor::Extend, window, cx);
-            }))
-            .on_action(cx.listener(|field, _: &keys::SelectToStart, window, cx| {
-                field.go(Motion::Start, Anchor::Extend, window, cx);
-            }))
-            .on_action(cx.listener(|field, _: &keys::SelectToEnd, window, cx| {
-                field.go(Motion::End, Anchor::Extend, window, cx);
-            }))
+            .on_action(moving::<keys::Left>(Motion::Left, cx))
+            .on_action(moving::<keys::Right>(Motion::Right, cx))
+            .on_action(moving::<keys::WordLeft>(Motion::WordLeft, cx))
+            .on_action(moving::<keys::WordRight>(Motion::WordRight, cx))
+            .on_action(moving::<keys::Start>(Motion::Start, cx))
+            .on_action(moving::<keys::End>(Motion::End, cx))
+            .on_action(selecting::<keys::SelectLeft>(Motion::Left, cx))
+            .on_action(selecting::<keys::SelectRight>(Motion::Right, cx))
+            .on_action(selecting::<keys::SelectWordLeft>(Motion::WordLeft, cx))
+            .on_action(selecting::<keys::SelectWordRight>(Motion::WordRight, cx))
+            .on_action(selecting::<keys::SelectToStart>(Motion::Start, cx))
+            .on_action(selecting::<keys::SelectToEnd>(Motion::End, cx))
             .on_action(cx.listener(|field, _: &keys::SelectAll, window, cx| {
                 field.edit.select_all();
                 field.touched(window, cx);
@@ -362,9 +346,9 @@ impl EntityInputHandler for TextField {
         _: &mut Window,
         _: &mut Context<Self>,
     ) -> Option<String> {
-        let range = self.from_utf16(&range);
+        let range = self.in_bytes(&range);
 
-        adjusted.replace(self.to_utf16(&range));
+        adjusted.replace(self.in_utf16(&range));
         self.edit.content().get(range).map(str::to_owned)
     }
 
@@ -375,13 +359,13 @@ impl EntityInputHandler for TextField {
         _: &mut Context<Self>,
     ) -> Option<UTF16Selection> {
         Some(UTF16Selection {
-            range: self.to_utf16(&self.edit.selection()),
+            range: self.in_utf16(&self.edit.selection()),
             reversed: self.edit.is_reversed(),
         })
     }
 
     fn marked_text_range(&self, _: &mut Window, _: &mut Context<Self>) -> Option<Range<usize>> {
-        self.marked.as_ref().map(|marked| self.to_utf16(marked))
+        self.marked.as_ref().map(|marked| self.in_utf16(marked))
     }
 
     fn unmark_text(&mut self, _: &mut Window, _: &mut Context<Self>) {
@@ -452,7 +436,7 @@ impl EntityInputHandler for TextField {
         _: &mut Context<Self>,
     ) -> Option<Bounds<Pixels>> {
         let painted = self.painted.as_ref()?;
-        let range = self.from_utf16(&range);
+        let range = self.in_bytes(&range);
         let left = bounds.left() + painted.starts_at;
 
         Some(Bounds::from_corners(

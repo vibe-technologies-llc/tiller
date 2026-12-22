@@ -4,7 +4,7 @@ use gpui::{
 };
 
 use crate::ui::{
-    parts::tooltip::{Tooltip, reason_below},
+    parts::{reach::Reach, tooltip::Tooltip},
     skin::Skin,
 };
 
@@ -48,17 +48,7 @@ impl RenderOnce for Switch {
         let skin = Skin::of(cx);
         let is_on = self.is_on;
         let is_refused = self.refused.is_some();
-        let focus = window
-            .use_keyed_state(self.id.clone(), cx, |_, cx| cx.focus_handle().tab_stop(true))
-            .read(cx)
-            .clone();
-
-        let is_reached_by_keyboard = focus.is_focused(window) && window.last_input_was_keyboard();
-        let told_by_focus = self
-            .refused
-            .clone()
-            .filter(|_| is_reached_by_keyboard)
-            .map(|reason| reason_below(reason, skin));
+        let mut reach = Reach::of(&self.id, None, self.refused.as_ref(), window, cx);
 
         let (rim, fill, knob) = match (is_refused, is_on) {
             (true, _) => (skin.border, skin.clear(), skin.muted),
@@ -70,7 +60,7 @@ impl RenderOnce for Switch {
         div()
             .id(self.id)
             .debug_selector(|| name)
-            .track_focus(&focus)
+            .track_focus(&reach.focus)
             .role(Role::Switch)
             .aria_label(self.label.clone())
             .aria_toggled(if is_on { Toggled::True } else { Toggled::False })
@@ -108,12 +98,13 @@ impl RenderOnce for Switch {
                             .bg(knob),
                     ),
             )
-            .children(told_by_focus)
+            .children(reach.told.take())
             .map(|switch| match self.refused {
-                Some(reason) => switch
-                    .aria_disabled(true)
-                    .aria_description(reason.clone())
-                    .tooltip(Tooltip::build(reason, None)),
+                Some(reason) => {
+                    let switch = switch.tooltip(Tooltip::build(reason.clone(), None));
+
+                    reach.explain(switch, reason)
+                }
 
                 None => switch
                     .cursor_pointer()

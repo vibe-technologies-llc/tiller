@@ -19,11 +19,7 @@ pub struct Empty {
 }
 
 impl Empty {
-    pub fn new(
-        icon: Icon,
-        title: impl Into<SharedString>,
-        words: impl Into<SharedString>,
-    ) -> Self {
+    pub fn new(icon: Icon, title: impl Into<SharedString>, words: impl Into<SharedString>) -> Self {
         Self {
             icon,
             title: title.into(),

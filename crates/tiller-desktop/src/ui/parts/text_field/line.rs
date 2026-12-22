@@ -2,9 +2,9 @@ use std::{ops::Range, panic::Location};
 
 use gpui::{
     App, Bounds, ContentMask, DispatchPhase, Element, ElementId, ElementInputHandler, Entity, Font,
-    GlobalElementId, Hsla, InspectorElementId, IntoElement, LayoutId, MouseButton, MouseMoveEvent,
-    MouseUpEvent, PaintQuad, Pixels, Point, ShapedLine, Style, TextAlign, TextRun, UnderlineStyle,
-    Window, fill, point, px, relative, size,
+    GlobalElementId, Hsla, InspectorElementId, LayoutId, MouseButton, MouseMoveEvent, MouseUpEvent,
+    PaintQuad, Pixels, Point, ShapedLine, Style, TextAlign, TextRun, UnderlineStyle, Window, fill,
+    point, px, relative, size,
 };
 
 use super::{Lettering, Painted, TextField};
@@ -55,14 +55,6 @@ impl Line {
     }
 }
 
-impl IntoElement for Line {
-    type Element = Self;
-
-    fn into_element(self) -> Self {
-        self
-    }
-}
-
 impl Element for Line {
     type RequestLayoutState = ();
     type PrepaintState = Option<Drawing>;
@@ -106,6 +98,7 @@ impl Element for Line {
         let field = self.field.read(cx);
         let content = field.edit.content();
         let is_empty = content.is_empty();
+
         let (text, colour) = if is_empty {
             (field.placeholder.clone(), skin.muted.into())
         } else {
@@ -124,11 +117,13 @@ impl Element for Line {
 
         let caret_at = line.x_for_index(field.edit.cursor());
         let room = bounds.size.width - ROOM_AT_THE_END;
+
         let scrolled_by = scrolled_to_show(caret_at, line.width, room, field.scrolled_by);
         let inset = match field.lettering {
             Lettering::Words => px(0.0),
             Lettering::Figures => (room - line.width).max(px(0.0)),
         };
+
         let origin = point(bounds.left() + inset - scrolled_by, bounds.top());
 
         let selected = field.edit.selection();
@@ -187,10 +182,14 @@ impl Element for Line {
                 window.paint_quad(selection);
             }
 
-            let painted =
-                drawing
-                    .line
-                    .paint(drawing.origin, line_height, TextAlign::Left, None, window, cx);
+            let painted = drawing.line.paint(
+                drawing.origin,
+                line_height,
+                TextAlign::Left,
+                None,
+                window,
+                cx,
+            );
 
             if let Err(problem) = painted {
                 eprintln!("tiller: a field's text could not be painted: {problem:#}");

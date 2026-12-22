@@ -1,0 +1,509 @@
+use gpui::{
+    AnyElement, App, Context, Entity, FocusHandle, IntoElement, Render, Window, div, prelude::*, px,
+};
+use tiller_client::{Action, Notice, Scale, Tone, format};
+
+use crate::ui::{
+    controls::{ActionButton, Controls, question_body},
+    fonts::MONO,
+    overlays::Overlays,
+    parts::{
+        button::{Button, Look},
+        card::Card,
+        empty::Empty,
+        icon::{Glyph, Icon},
+        labelled::Labelled,
+        list::{Chosen, List},
+        menu::{Menu, MenuItem, Trigger},
+        number_field::{NumberField, Settled},
+        progress::Progress,
+        slider::Slider,
+        switch::Switch,
+        tabs::Tabs,
+        text_field::TextField,
+    },
+    skin::Skin,
+};
+
+const NOZZLE: Scale = Scale {
+    lowest: 0.0,
+    highest: 300.0,
+    step: 5.0,
+    decimals: 0,
+};
+const OFFSET: Scale = Scale {
+    lowest: -2.0,
+    highest: 2.0,
+    step: 0.05,
+    decimals: 3,
+};
+const PERCENT: Scale = Scale {
+    lowest: 0.0,
+    highest: 100.0,
+    step: 1.0,
+    decimals: 0,
+};
+const REFUSED: &str = "Not during a print";
+const LONG_LIST: usize = 5000;
+const TWO_COLUMNS_FROM: f32 = 1100.0;
+
+pub struct Showcase {
+    overlays: Entity<Overlays>,
+    actions: Vec<Entity<ActionButton>>,
+    texts: [Entity<TextField>; 3],
+    numbers: Vec<Entity<NumberField>>,
+    sliders: [Entity<Slider>; 2],
+    menu: Entity<Menu>,
+    list: Entity<List>,
+    is_sensing: bool,
+    is_lit: bool,
+    tab: usize,
+    said: String,
+}
+
+struct Example {
+    overlays: Entity<Overlays>,
+    no: FocusHandle,
+}
+
+impl Showcase {
+    pub fn new(
+        controls: Option<Controls>,
+        overlays: Entity<Overlays>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let actions = controls
+            .into_iter()
+            .flat_map(|controls| {
+                [
+                    (Action::Pause, Look::Plain),
+                    (Action::Resume, Look::Plain),
+                    (Action::Cancel, Look::Danger),
+                ]
+                .map(|(action, look)| (controls.clone(), action, look))
+            })
+            .map(|(controls, action, look)| {
+                cx.new(|cx| ActionButton::new(controls, action, look, cx))
+            })
+            .collect();
+
+        let menu = cx.new(|cx| {
+            Menu::new(
+                "File",
+                Trigger::Button,
+                |_, _| {
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.0))
+                        .child("Menu")
+                        .child(Glyph::new(Icon::Down))
+                        .into_any_element()
+                },
+                window,
+                cx,
+            )
+        });
+        let showcase = cx.weak_entity();
+
+        menu.update(cx, |menu, cx| {
+            let item = |label: &'static str| {
+                let showcase = showcase.clone();
+
+                MenuItem::new(label, move |_, cx| {
+                    let _the_page_may_be_gone = showcase.update(cx, |showcase, cx| {
+                        showcase.said = format!("Chosen: {label}");
+                        cx.notify();
+                    });
+                })
+            };
+
+            menu.offer(
+                vec![
+                    item("Rename").icon(Icon::Pencil),
+                    item("Move").current(true),
+                    item("Delete").icon(Icon::Bin).starting_a_group(),
+                ],
+                cx,
+            );
+        });
+
+        let list = cx.new(|cx| List::new("Files", LONG_LIST, file_row, cx));
+
+        cx.subscribe(&list, |showcase, _, Chosen(index), cx| {
+            showcase.said = format!("Chosen: row {}", index + 1);
+            cx.notify();
+        })
+        .detach();
+
+        Self {
+            overlays,
+            actions,
+            texts: Self::texts(window, cx),
+            numbers: Self::numbers(window, cx),
+            sliders: Self::sliders(cx),
+            menu,
+            list,
+            is_sensing: true,
+            is_lit: false,
+            tab: 0,
+            said: "Nothing chosen yet".to_owned(),
+        }
+    }
+
+    fn texts(window: &mut Window, cx: &mut Context<Self>) -> [Entity<TextField>; 3] {
+        ["", "Voron 2.4 in the workshop", "a b"].map(|text| {
+            cx.new(|cx| {
+                let mut field = TextField::new("Printer", "voron.local", window, cx);
+
+                field.set_text(text.to_owned(), cx);
+                field
+            })
+        })
+    }
+
+    fn numbers(window: &mut Window, cx: &mut Context<Self>) -> Vec<Entity<NumberField>> {
+        [
+            ("Nozzle", 215.0, NOZZLE, "°C", None),
+            ("Z offset", -0.05, OFFSET, "mm", None),
+            ("Bed", 60.0, NOZZLE, "°C", Some(REFUSED)),
+        ]
+        .into_iter()
+        .map(|(label, value, scale, unit, refused)| {
+            let field = cx.new(|cx| {
+                let mut field = NumberField::new(label, value, scale, unit, window, cx);
+
+                field.refuse(refused.map(Into::into), cx);
+                field
+            });
+
+            cx.subscribe(&field, move |showcase, _, Settled(value), cx| {
+                showcase.said = format!("{label}: {} {unit}", scale.show(*value));
+                cx.notify();
+            })
+            .detach();
+            field
+        })
+        .collect()
+    }
+
+    fn sliders(cx: &mut Context<Self>) -> [Entity<Slider>; 2] {
+        let showcase = cx.weak_entity();
+        let released = move |value, _: &mut Window, cx: &mut App| {
+            let _the_page_may_be_gone = showcase.update(cx, |showcase, cx| {
+                showcase.sliders[0].update(cx, |slider, cx| slider.report(value, cx));
+            });
+            None
+        };
+
+        [
+            cx.new(|cx| Slider::new("Part fan", 40.0, PERCENT, "%", released, cx)),
+            cx.new(|cx| {
+                Slider::new("Chamber fan", 70.0, PERCENT, "%", |_, _, _| None, cx)
+                    .refused("Klipper controls this by itself")
+            }),
+        ]
+    }
+
+    fn buttons(&self) -> Card {
+        Card::new("Buttons")
+            .tool(Button::icon_only("refresh", "Refresh", Icon::Restart).on_press(|_, _| {}))
+            .child(
+                cluster()
+                    .child(Button::new("plain", "Plain").on_press(|_, _| {}))
+                    .child(
+                        Button::new("primary", "Primary")
+                            .look(Look::Primary)
+                            .on_press(|_, _| {}),
+                    )
+                    .child(
+                        Button::new("danger", "Danger")
+                            .look(Look::Danger)
+                            .on_press(|_, _| {}),
+                    )
+                    .child(
+                        Button::new("bare", "Bare")
+                            .look(Look::Bare)
+                            .on_press(|_, _| {}),
+                    )
+                    .child(
+                        Button::new("with-icon", "With an icon")
+                            .icon(Icon::Restart)
+                            .on_press(|_, _| {}),
+                    ),
+            )
+            .child(
+                cluster()
+                    .child(Button::new("plain-off", "Plain").refused(Some(REFUSED)))
+                    .child(
+                        Button::new("primary-off", "Primary")
+                            .look(Look::Primary)
+                            .refused(Some(REFUSED)),
+                    )
+                    .child(
+                        Button::new("danger-off", "Danger")
+                            .look(Look::Danger)
+                            .refused(Some(REFUSED)),
+                    )
+                    .child(Button::new("busy", "Busy").busy(true).on_press(|_, _| {}))
+                    .child(
+                        Button::icon_only("close-off", "Close", Icon::Close).refused(Some(REFUSED)),
+                    ),
+            )
+            .child(cluster().children(self.actions.iter().cloned()))
+    }
+
+    fn fields(&self) -> [Card; 2] {
+        let [empty, filled, wrong] = &self.texts;
+
+        [
+            Card::new("Text")
+                .child(Labelled::new("Empty", empty).help("A name or an IP address."))
+                .child(Labelled::new("Filled", filled))
+                .child(
+                    Labelled::new("With a problem", wrong)
+                        .problem(Some("This is not an address of a printer.")),
+                ),
+            Card::new("Numbers")
+                .children(self.numbers.iter().cloned())
+                .children(self.sliders.iter().cloned()),
+        ]
+    }
+
+    fn choices(&self, skin: Skin, cx: &mut Context<Self>) -> Card {
+        let turned = |turn: fn(&mut Self, bool)| {
+            let showcase = cx.entity();
+
+            move |is_on: bool, _: &mut Window, cx: &mut App| {
+                showcase.update(cx, |showcase, cx| {
+                    turn(showcase, is_on);
+                    cx.notify();
+                });
+            }
+        };
+        let selecting = cx.entity();
+
+        Card::new("Choices")
+            .child(Switch::new(
+                "sensor",
+                "Filament sensor",
+                self.is_sensing,
+                turned(|showcase, is_on| showcase.is_sensing = is_on),
+            ))
+            .child(Switch::new(
+                "light",
+                "Light",
+                self.is_lit,
+                turned(|showcase, is_on| showcase.is_lit = is_on),
+            ))
+            .child(Switch::new("power", "Power", true, |_, _, _| {}).refused(Some(REFUSED)))
+            .child(Tabs::new(
+                "tabs",
+                "Files",
+                ["G-code", "Configuration", "Logs"],
+                self.tab,
+                move |index, _, cx| {
+                    selecting.update(cx, |showcase, cx| {
+                        showcase.tab = index;
+                        cx.notify();
+                    });
+                },
+            ))
+            .child(format!("Panel {}", self.tab + 1))
+            .child(
+                cluster()
+                    .child(self.menu.clone())
+                    .child(div().text_color(skin.muted).child(self.said.clone())),
+            )
+    }
+
+    fn overlays(&self) -> Card {
+        let toasting = self.overlays.clone();
+        let asking = self.overlays.clone();
+
+        Card::new("Dialog and toast").child(
+            cluster()
+                .child(
+                    Button::new("open-dialog", "Open a dialog").on_press(move |window, cx| {
+                        let example = cx.new(|cx| Example {
+                            overlays: asking.clone(),
+                            no: cx.focus_handle().tab_stop(true),
+                        });
+                        let first = example.read(cx).no.clone();
+
+                        asking.update(cx, |overlays, cx| {
+                            overlays.open("Delete benchy.gcode?", example, &first, window, cx);
+                        });
+                    }),
+                )
+                .child(
+                    Button::new("refuse", "Refuse something").on_press(move |_, cx| {
+                        toasting.update(cx, |overlays, cx| {
+                            overlays.tell(
+                                Notice {
+                                    title: "Move X was refused".to_owned(),
+                                    words: "Must home axis first: 260.000 10.000 5.000 [0.000]"
+                                        .to_owned(),
+                                },
+                                cx,
+                            );
+                        });
+                    }),
+                ),
+        )
+    }
+}
+
+impl Render for Showcase {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let skin = Skin::of(cx);
+        let [texts, numbers] = self.fields();
+        let choices = self.choices(skin, cx);
+
+        let left = column()
+            .child(self.buttons())
+            .child(texts)
+            .child(numbers)
+            .child(self.overlays());
+        let right = column()
+            .child(choices)
+            .child(
+                Card::new("List, five thousand rows")
+                    .child(div().h(px(240.0)).child(self.list.clone())),
+            )
+            .child(progresses())
+            .child(icons(skin))
+            .child(
+                Card::new("Empty state").child(
+                    Empty::new(
+                        Icon::Files,
+                        "No files yet",
+                        "Send one from the slicer, or drop it here.",
+                    )
+                    .child(
+                        Button::new("upload", "Upload")
+                            .look(Look::Primary)
+                            .on_press(|_, _| {}),
+                    ),
+                ),
+            );
+        let is_wide = window.viewport_size().width >= px(TWO_COLUMNS_FROM);
+
+        div()
+            .flex()
+            .when(!is_wide, Styled::flex_col)
+            .items_start()
+            .gap(px(20.0))
+            .child(left.when(!is_wide, |column| column.w_full().flex_none()))
+            .child(right.when(!is_wide, |column| column.w_full().flex_none()))
+    }
+}
+
+impl Render for Example {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let close = |overlays: Entity<Overlays>| {
+            move |window: &mut Window, cx: &mut App| {
+                overlays.update(cx, |overlays, cx| overlays.close(window, cx));
+            }
+        };
+
+        question_body(
+            "The file is gone for good.",
+            Button::new("no", "Keep it")
+                .focus(&self.no)
+                .on_press(close(self.overlays.clone())),
+            Button::new("yes", "Delete")
+                .look(Look::Danger)
+                .on_press(close(self.overlays.clone())),
+            Skin::of(cx),
+        )
+    }
+}
+
+fn column() -> gpui::Div {
+    div().flex().flex_col().flex_1().min_w_0().gap(px(20.0))
+}
+
+fn cluster() -> gpui::Div {
+    div().flex().flex_wrap().items_center().gap(px(8.0))
+}
+
+fn progresses() -> Card {
+    let bars = [
+        (Tone::Quiet, 0.0),
+        (Tone::Good, 0.42),
+        (Tone::Warning, 0.42),
+        (Tone::Danger, 0.8),
+        (Tone::Good, 1.0),
+    ];
+
+    Card::new("Progress").children(
+        bars.into_iter()
+            .enumerate()
+            .map(|(index, (tone, fraction))| {
+                div()
+                    .id(index)
+                    .flex()
+                    .items_center()
+                    .gap(px(12.0))
+                    .child(Progress::new("Print", fraction, tone))
+                    .child(
+                        div()
+                            .flex_none()
+                            .w(px(64.0))
+                            .text_right()
+                            .font_family(MONO)
+                            .child(format::progress(fraction)),
+                    )
+            }),
+    )
+}
+
+fn icons(skin: Skin) -> Card {
+    Card::new("Icons").child(
+        div()
+            .flex()
+            .flex_wrap()
+            .gap(px(12.0))
+            .children(Icon::ALL.map(|icon| {
+                div()
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .gap(px(4.0))
+                    .w(px(76.0))
+                    .text_size(px(12.0))
+                    .child(Glyph::new(icon).size(px(24.0)))
+                    .child(div().text_color(skin.muted).child(icon.name()))
+            })),
+    )
+}
+
+fn file_row(index: usize, is_selected: bool, _: &mut Window, cx: &mut App) -> AnyElement {
+    let skin = Skin::of(cx);
+    let ink = if is_selected { skin.accent } else { skin.muted };
+
+    div()
+        .flex()
+        .flex_1()
+        .min_w_0()
+        .items_center()
+        .gap(px(12.0))
+        .child(Glyph::new(Icon::Files).colour(ink))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .truncate()
+                .child(format!("bracket_with_two_shelves_v{}.gcode", index + 1)),
+        )
+        .child(
+            div()
+                .flex_none()
+                .font_family(MONO)
+                .text_color(skin.muted)
+                .child("15.2 g"),
+        )
+        .into_any_element()
+}

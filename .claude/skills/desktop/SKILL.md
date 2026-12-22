@@ -11,4 +11,24 @@ description: Run, drive or screenshot the tiller desktop app in a display of its
 2. Screenshot: `DISPLAY=:77 import -window root shot.png`, then look at it.
 3. Drive it: `DISPLAY=:77 xdotool mousemove 60 90 click 1`, and `xdotool type` after focusing the window.
 
+`DISPLAY_SIZE=760x620` sets the size of the display. The window takes its own from
+`FOLDER/config/tiller/desktop.toml`, which also saves typing an address:
+
+```toml
+version = 1
+[window]
+width = 720.0
+height = 560.0
+[[printers]]
+name = "Bench"
+address = "127.0.0.1:17311"
+```
+
+- **A printer to follow** is `tiller-sim` behind `tillerd`, as the `website` skill sets them up. Every state is
+  real there: `POST /printer/emergency_stop` shuts down, `/printer/restart` then gives an error, and
+  `tiller-sim --speed 0.25` makes a firmware restart last long enough to see Klipper starting.
+- `--page parts` shows every part in every state.
+- Clicks are relative to the display, the window is centred in it: `xdotool mousemove --window ID X Y click 1`.
+- `--own-decorations` shows our title bar only on Wayland; a bare X server has none to replace.
+
 Modifiers do not reach the window on this display. Test key combinations with `#[gpui::test]`.

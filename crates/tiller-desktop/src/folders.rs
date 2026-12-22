@@ -32,7 +32,8 @@ fn config_folder(named: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
 }
 
 fn absolute(path: Option<OsString>) -> Option<PathBuf> {
-    path.map(PathBuf::from).filter(|path| Path::is_absolute(path))
+    path.map(PathBuf::from)
+        .filter(|path| Path::is_absolute(path))
 }
 
 #[cfg(all(test, target_os = "linux"))]

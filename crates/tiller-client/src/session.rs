@@ -718,7 +718,7 @@ impl Session {
 
         let lost = self.printer.forget();
 
-        if lost.is_known() {
+        if self.remembered.is_none() && lost.has_something_to_show() {
             self.remembered = Some(Remembered {
                 printer: lost,
                 since: self.now,

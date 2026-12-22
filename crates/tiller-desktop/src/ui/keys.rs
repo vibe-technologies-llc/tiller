@@ -42,14 +42,72 @@ actions!(
 
 actions!(
     choosing,
-    [Previous, Next, PreviousPage, NextPage, First, Last, Choose, Dismiss]
+    [
+        Previous,
+        Next,
+        PreviousPage,
+        NextPage,
+        First,
+        Last,
+        Choose,
+        Dismiss
+    ]
 );
+
+struct Chords {
+    quit: &'static str,
+    select_all: &'static str,
+    copy: &'static str,
+    cut: &'static str,
+    paste: &'static str,
+    undo: &'static str,
+    redo: &'static str,
+    word_left: &'static str,
+    word_right: &'static str,
+    select_word_left: &'static str,
+    select_word_right: &'static str,
+    delete_word_back: &'static str,
+    delete_word_forward: &'static str,
+}
+
+const ON_A_MAC: Chords = Chords {
+    quit: "cmd-q",
+    select_all: "cmd-a",
+    copy: "cmd-c",
+    cut: "cmd-x",
+    paste: "cmd-v",
+    undo: "cmd-z",
+    redo: "cmd-shift-z",
+    word_left: "alt-left",
+    word_right: "alt-right",
+    select_word_left: "alt-shift-left",
+    select_word_right: "alt-shift-right",
+    delete_word_back: "alt-backspace",
+    delete_word_forward: "alt-delete",
+};
+
+const ELSEWHERE: Chords = Chords {
+    quit: "ctrl-q",
+    select_all: "ctrl-a",
+    copy: "ctrl-c",
+    cut: "ctrl-x",
+    paste: "ctrl-v",
+    undo: "ctrl-z",
+    redo: "ctrl-shift-z",
+    word_left: "ctrl-left",
+    word_right: "ctrl-right",
+    select_word_left: "ctrl-shift-left",
+    select_word_right: "ctrl-shift-right",
+    delete_word_back: "ctrl-backspace",
+    delete_word_forward: "ctrl-delete",
+};
 
 pub fn bind_keys(cx: &mut App) {
     let is_mac = cx.platform_info().os == OperatingSystem::Mac;
+    let chords = if is_mac { ON_A_MAC } else { ELSEWHERE };
 
     cx.bind_keys([
-        KeyBinding::new("secondary-q", Quit, None),
+        KeyBinding::new(chords.quit, Quit, None),
         KeyBinding::new(STOP, StopNow, None),
         KeyBinding::new("tab", FocusNext, None),
         KeyBinding::new("shift-tab", FocusPrevious, None),
@@ -80,14 +138,14 @@ pub fn bind_keys(cx: &mut App) {
         ]);
     }
 
-    cx.bind_keys(typing(if is_mac { "alt" } else { "ctrl" }));
+    cx.bind_keys(typing(&chords));
 
     if is_mac {
         cx.bind_keys(typing_on_a_mac());
     }
 }
 
-fn typing(word: &str) -> Vec<KeyBinding> {
+fn typing(chords: &Chords) -> Vec<KeyBinding> {
     let inside = Some(TEXT_FIELD);
 
     vec![
@@ -99,23 +157,22 @@ fn typing(word: &str) -> Vec<KeyBinding> {
         KeyBinding::new("shift-right", SelectRight, inside),
         KeyBinding::new("shift-home", SelectToStart, inside),
         KeyBinding::new("shift-end", SelectToEnd, inside),
-        KeyBinding::new(&format!("{word}-left"), WordLeft, inside),
-        KeyBinding::new(&format!("{word}-right"), WordRight, inside),
-        KeyBinding::new(&format!("{word}-shift-left"), SelectWordLeft, inside),
-        KeyBinding::new(&format!("{word}-shift-right"), SelectWordRight, inside),
         KeyBinding::new("backspace", DeleteBack, inside),
         KeyBinding::new("shift-backspace", DeleteBack, inside),
         KeyBinding::new("delete", DeleteForward, inside),
-        KeyBinding::new(&format!("{word}-backspace"), DeleteWordBack, inside),
-        KeyBinding::new(&format!("{word}-delete"), DeleteWordForward, inside),
-        KeyBinding::new("secondary-a", SelectAll, inside),
-        KeyBinding::new("secondary-c", Copy, inside),
-        KeyBinding::new("secondary-x", Cut, inside),
-        KeyBinding::new("secondary-v", Paste, inside),
-        KeyBinding::new("secondary-z", Undo, inside),
-        KeyBinding::new("secondary-shift-z", Redo, inside),
-        KeyBinding::new("secondary-y", Redo, inside),
         KeyBinding::new("enter", Submit, inside),
+        KeyBinding::new(chords.select_all, SelectAll, inside),
+        KeyBinding::new(chords.copy, Copy, inside),
+        KeyBinding::new(chords.cut, Cut, inside),
+        KeyBinding::new(chords.paste, Paste, inside),
+        KeyBinding::new(chords.undo, Undo, inside),
+        KeyBinding::new(chords.redo, Redo, inside),
+        KeyBinding::new(chords.word_left, WordLeft, inside),
+        KeyBinding::new(chords.word_right, WordRight, inside),
+        KeyBinding::new(chords.select_word_left, SelectWordLeft, inside),
+        KeyBinding::new(chords.select_word_right, SelectWordRight, inside),
+        KeyBinding::new(chords.delete_word_back, DeleteWordBack, inside),
+        KeyBinding::new(chords.delete_word_forward, DeleteWordForward, inside),
     ]
 }
 

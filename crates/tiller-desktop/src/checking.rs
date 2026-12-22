@@ -25,7 +25,7 @@ pub async fn check(address: Address, cx: &AsyncApp) -> Verdict {
     let impatient = Arc::clone(&link);
     let background = cx.background_executor().clone();
 
-    let _giving_up = cx.background_spawn(async move {
+    let _giving_up = cx.background_executor().spawn(async move {
         background.timer(PATIENCE).await;
         impatient.close();
     });
@@ -60,8 +60,7 @@ fn judge(link: &Link) -> Option<Verdict> {
         Phase::Refused => Some(Verdict::TurnsAway {
             words: session
                 .refusal()
-                .map(|refusal| refusal.message.trim().to_owned())
-                .unwrap_or_default(),
+                .map_or_default(|refusal| refusal.message.trim().to_owned()),
         }),
     })
 }

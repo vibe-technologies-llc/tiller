@@ -530,6 +530,40 @@ fn what_was_known_outlives_the_connection_and_every_failed_attempt() {
 }
 
 #[test]
+fn a_klipper_in_error_does_not_replace_what_was_known() {
+    let lost_at = START + seconds(5);
+    let says_so = json!({
+        "jsonrpc": "2.0",
+        "method": "notify_status_update",
+        "params": [
+            {
+                "webhooks": {"state": "error", "state_message": "mcu is shut down"},
+                "configfile": {"warnings": []}
+            },
+            1.0
+        ]
+    })
+    .to_string();
+    let mut read_before = live_session();
+    let mut never_read = session();
+
+    read_before.tick(lost_at);
+    read_before.closed();
+
+    for session in [&mut read_before, &mut never_read] {
+        session.opened(lost_at + seconds(2));
+        session.received(lost_at + seconds(2), &says_so).unwrap();
+        session.closed();
+    }
+
+    let known = read_before.known();
+
+    assert_eq!(known.old_since, Some(lost_at));
+    assert_eq!(known.printer.heaters().len(), 1);
+    assert_eq!(never_read.known().old_since, None);
+}
+
+#[test]
 fn a_printer_that_was_never_read_leaves_nothing_old_behind() {
     let mut session = session();
 

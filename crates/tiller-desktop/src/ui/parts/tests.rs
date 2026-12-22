@@ -1,0 +1,215 @@
+use std::{cell::RefCell, rc::Rc};
+
+use gpui::{
+    Bounds, Entity, Focusable as _, Modifiers, MouseButton, Pixels, Render, TestAppContext,
+    VisualTestContext, point, px,
+};
+use tiller_client::Scale;
+
+use super::{
+    list::{Chosen, List},
+    number_field::{NumberField, Settled},
+    slider::Slider,
+    text_field::TextField,
+};
+use crate::ui::prepare;
+
+const PERCENT: Scale = Scale {
+    lowest: 0.0,
+    highest: 100.0,
+    step: 5.0,
+    decimals: 0,
+};
+
+fn command(key: &str) -> String {
+    let held = if cfg!(target_os = "macos") {
+        "cmd"
+    } else {
+        "ctrl"
+    };
+
+    format!("{held}-{key}")
+}
+
+fn show<V: Render>(
+    cx: &mut TestAppContext,
+    build: impl FnOnce(&mut gpui::Window, &mut gpui::Context<V>) -> V + 'static,
+) -> (Entity<V>, VisualTestContext) {
+    cx.update(prepare);
+
+    let (view, window) = cx.add_window_view(build);
+
+    window.run_until_parked_with_frame();
+    (view, window)
+}
+
+fn typing(cx: &mut TestAppContext) -> (Entity<TextField>, VisualTestContext) {
+    let (field, mut window) = show(cx, |window, cx| TextField::new("Name", "", window, cx));
+
+    window.update(|window, cx| window.focus(&field.focus_handle(cx), cx));
+    window.run_until_parked_with_frame();
+    (field, window)
+}
+
+fn text(field: &Entity<TextField>, window: &VisualTestContext) -> String {
+    window.read(|cx| field.read(cx).text().to_owned())
+}
+
+#[gpui::test]
+fn typing_replaces_the_selection_and_can_be_undone(cx: &mut TestAppContext) {
+    let (field, mut window) = typing(cx);
+
+    window.simulate_input("benchy");
+    window.simulate_keystrokes("shift-left shift-left");
+    window.simulate_input("ż");
+
+    assert_eq!(text(&field, &window), "bencż");
+
+    window.simulate_keystrokes("backspace");
+
+    assert_eq!(text(&field, &window), "benc");
+
+    window.simulate_keystrokes(&command("z"));
+
+    assert_eq!(text(&field, &window), "bencż");
+
+    window.simulate_keystrokes(&command("shift-z"));
+
+    assert_eq!(text(&field, &window), "benc");
+}
+
+#[gpui::test]
+fn text_is_cut_and_pasted_as_one_line(cx: &mut TestAppContext) {
+    let (field, mut window) = typing(cx);
+
+    window.simulate_input("shed");
+    window.simulate_keystrokes(&command("a"));
+    window.simulate_keystrokes(&command("x"));
+
+    assert_eq!(text(&field, &window), "");
+
+    window.simulate_keystrokes(&command("v"));
+    window.simulate_keystrokes(&command("v"));
+
+    assert_eq!(text(&field, &window), "shedshed");
+
+    window.update(|_, cx| {
+        cx.write_to_clipboard(gpui::ClipboardItem::new_string("one\ntwo".to_owned()));
+    });
+    window.simulate_keystrokes(&command("a"));
+    window.simulate_keystrokes(&command("v"));
+
+    assert!(!text(&field, &window).contains('\n'));
+}
+
+#[gpui::test]
+fn a_number_steps_by_key_and_is_told_only_when_it_fits(cx: &mut TestAppContext) {
+    let (field, mut window) = show(cx, |window, cx| {
+        NumberField::new("Fan", 95.0, PERCENT, "%", window, cx)
+    });
+    let told = Rc::new(RefCell::new(Vec::new()));
+    let heard = Rc::clone(&told);
+
+    window.update(|window, cx| {
+        cx.subscribe(&field, move |_, Settled(value), _| {
+            heard.borrow_mut().push(*value);
+        })
+        .detach();
+        window.focus(&field.focus_handle(cx), cx);
+    });
+    window.run_until_parked_with_frame();
+    window.simulate_keystrokes("up up down");
+
+    assert_eq!(*told.borrow(), [100.0, 100.0, 95.0]);
+
+    window.simulate_keystrokes(&command("a"));
+    window.simulate_input("250");
+    window.simulate_keystrokes("enter");
+
+    assert_eq!(told.borrow().len(), 3);
+
+    window.simulate_keystrokes(&command("a"));
+    window.simulate_input("40");
+
+    assert_eq!(told.borrow().len(), 3);
+
+    window.simulate_keystrokes("enter");
+
+    assert_eq!(told.borrow().last(), Some(&40.0));
+}
+
+#[gpui::test]
+fn a_slider_sends_once_when_it_is_let_go(cx: &mut TestAppContext) {
+    let sent = Rc::new(RefCell::new(Vec::new()));
+    let kept = Rc::clone(&sent);
+    let (_, mut window) = show(cx, move |_, cx| {
+        Slider::new(
+            "Fan",
+            0.0,
+            PERCENT,
+            "%",
+            move |value, _, _| {
+                kept.borrow_mut().push(value);
+                None
+            },
+            cx,
+        )
+    });
+    let track: Bounds<Pixels> = window.debug_bounds("Fan").unwrap();
+    let nothing_held = Modifiers::default();
+
+    window.simulate_mouse_down(track.center(), MouseButton::Left, nothing_held);
+
+    for past_the_middle in [10.0, 40.0, 5000.0] {
+        window.simulate_mouse_move(
+            track.center() + point(px(past_the_middle), px(0.0)),
+            MouseButton::Left,
+            nothing_held,
+        );
+    }
+
+    window.run_until_parked_with_frame();
+
+    assert!(sent.borrow().is_empty());
+
+    window.simulate_mouse_up(
+        track.center() + point(px(5000.0), px(0.0)),
+        MouseButton::Left,
+        nothing_held,
+    );
+    window.run_until_parked_with_frame();
+
+    assert_eq!(*sent.borrow(), [100.0]);
+}
+
+#[gpui::test]
+fn a_long_list_draws_few_rows_and_is_walked_by_key(cx: &mut TestAppContext) {
+    let drawn = Rc::new(RefCell::new(0));
+    let counted = Rc::clone(&drawn);
+    let (list, mut window) = show(cx, move |_, cx| {
+        List::new(
+            "Files",
+            5000,
+            move |index, _, _, _| {
+                *counted.borrow_mut() += 1;
+                gpui::IntoElement::into_any_element(index.to_string())
+            },
+            cx,
+        )
+    });
+    let chosen = Rc::new(RefCell::new(Vec::new()));
+    let heard = Rc::clone(&chosen);
+
+    window.update(|window, cx| {
+        cx.subscribe(&list, move |_, Chosen(index), _| {
+            heard.borrow_mut().push(*index);
+        })
+        .detach();
+        window.focus(&list.focus_handle(cx), cx);
+    });
+    window.run_until_parked_with_frame();
+    window.simulate_keystrokes("down down enter end enter");
+
+    assert_eq!(*chosen.borrow(), [1, 4999]);
+    assert!(*drawn.borrow() < 500, "{} rows", drawn.borrow());
+}

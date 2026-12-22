@@ -90,6 +90,18 @@ pub fn size(bytes: u64) -> String {
     )
 }
 
+pub fn sentence(words: &str) -> String {
+    let mut characters = words.chars();
+
+    characters.next().map_or_else(String::new, |first| {
+        first
+            .to_uppercase()
+            .chain(characters)
+            .chain(['.'])
+            .collect()
+    })
+}
+
 pub fn percentage(fraction: f64) -> String {
     with_unit(Some(fraction * 100.0), 0, "%")
 }
@@ -230,5 +242,14 @@ mod tests {
         for (moment, text) in moments {
             assert_eq!(relative(seconds(moment), now), text);
         }
+    }
+
+    #[test]
+    fn a_problem_reads_as_a_sentence() {
+        assert_eq!(
+            sentence("the server fell silent"),
+            "The server fell silent."
+        );
+        assert_eq!(sentence(""), "");
     }
 }

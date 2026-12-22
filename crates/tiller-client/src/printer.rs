@@ -156,8 +156,8 @@ impl Printer {
         self.is_paused() || self.job.is_active()
     }
 
-    pub(crate) fn is_known(&self) -> bool {
-        self.status.names().next().is_some()
+    pub(crate) fn has_something_to_show(&self) -> bool {
+        !self.heaters.is_empty() || self.has_a_job()
     }
 
     pub(crate) fn set_klippy(&mut self, klippy: Klippy) -> bool {
