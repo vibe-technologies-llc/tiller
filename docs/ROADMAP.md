@@ -18,12 +18,12 @@ what has to land first. Sections are in the order to work through them, and so a
 
 ## Foundations
 
-- **[L] Printer endpoints.** `printer.*`: info, objects, subscriptions
-  per connection, scripts, print control, restarts, the emergency stop, `query_endstops`, and any other
-  endpoint Klipper lists, passed through, which needs registry names known only at run time.
-  `/printer/objects/*` reads its query its own way (`?webhooks&toolhead=position`), and nothing changes on a
-  GET. The refusals of `safety.md`. **Done when** a subscribed client sees a
-  simulated print from start to end.
+- **[S] Files and the running print.** `Files` can hold one file and `print()` knows which is being printed, but nothing
+  joins them, so the file being printed can be replaced or deleted. An upload with `print=true` starts the print through
+  the same path as `print.start`, or says why not. **Done when** a simulated print keeps its file, and OrcaSlicer's
+  "upload and print" prints.
+- **[S] Printer endpoints on a real Klipper.** Only the simulator has been tried. **Done when**, with the owner present,
+  Mainsail and KlipperScreen run a print through `tillerd`.
 - **[S] What the simulator does not know yet.** `SAVE_CONFIG`, `SET_VELOCITY_LIMIT`, `SET_PRESSURE_ADVANCE`,
   `RESPOND` and `M118`, `M114`, `M115` and adaptive meshing. **Done when** a page that uses one can be worked on
   without a printer.
@@ -42,16 +42,16 @@ what has to land first. Sections are in the order to work through them, and so a
   when** one uploaded from Cura is listed as a G-code file.
 - **[S] A log behind `moonraker.log`.** The route answers 404, since `tillerd` writes no file. **Done when** it serves
   the journal's lines of `tillerd`, or a bounded file where there is no journal.
-- **[S] [needs: printer endpoints] Klipper's folders from Klipper.** `info` names its source and its log; `[files]`
+- **[S] Klipper's folders from Klipper.** `info` names its source and its log; `[files]`
   assumes `~/klipper` and `logs/klippy.log`. **Done when** an installation elsewhere works unconfigured.
 - **[M] The database.** `server.database.*` over `Store`: namespaces, nested keys, listing,
   backups, compaction, protected namespaces. **Done when** Mainsail keeps its settings across a restart.
-- **[M] [needs: printer endpoints, the database] History.** Every job with its metadata, totals, reset,
+- **[M] [needs: the database] History.** Every job with its metadata, totals, reset,
   `notify_history_changed`; a job cut off by a crash is closed at the next start. **Done when** a simulated print
   is listed with its duration, filament and outcome.
 - **[M] [needs: history] The job queue.** `server.job_queue.*`, transition delay, pausing, loading the next print.
   **Done when** three queued files print one after another in the simulator.
-- **[S] [needs: printer endpoints] Temperature and console stores.** `server.temperature_store` and
+- **[S] Temperature and console stores.** `server.temperature_store` and
   `server.gcode_store`, sized by configuration. **Done when** a client that just connected draws twenty minutes of
   curve.
 - **[M] Uploads from slicers that speak OctoPrint.** `/api/version`, `/api/files/local`,
@@ -69,7 +69,7 @@ what has to land first. Sections are in the order to work through them, and so a
 
 ## Purging and Klipper macros
 
-- **[M] [needs: printer endpoints] First-layer bounds for the macro.** Before starting a print, `tillerd` leaves
+- **[M] First-layer bounds for the macro.** Before starting a print, `tillerd` leaves
   the file's name, bounds and the `[purge]` settings in the macro's variables as `purge.md` describes, and starts the
   print anyway if the macro is not installed. `[purge]` is checked against the macro's own ranges when it is loaded,
   since a value outside them ends the print. **Done when** an unlabelled file is
@@ -173,9 +173,9 @@ what has to land first. Sections are in the order to work through them, and so a
 
 - **[M] [needs: history] Spoolman.** The active spool, use reported by length, the proxy, a picker in the apps.
   **Done when** a simulated print takes its filament off a spool.
-- **[M] [needs: printer endpoints] Notices.** Webhooks, ntfy, Discord, Telegram, Matrix and e-mail on print
+- **[M] Notices.** Webhooks, ntfy, Discord, Telegram, Matrix and e-mail on print
   events, with a camera picture. **Done when** each is tested against a pretend service.
-- **[M] [needs: printer endpoints] MQTT.** Status out, API in, Home Assistant discovery. **Done when** a broker in
+- **[M] MQTT.** Status out, API in, Home Assistant discovery. **Done when** a broker in
   a test sees a print.
 - **[S] Sensors and lights.** `server.sensors.*` and WLED. **Done when** a pretend strip
   follows a print's state.
@@ -185,7 +185,7 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[M] [needs: history, webcams] Bring everything along.** `tillerd import` reads history, database, webcams and
   users from a running Moonraker over its API, and turns `moonraker.conf` into `tiller.toml`, saying what it
   could not carry. **Done when** a recorded Moonraker is imported twice with the same result.
-- **[S] [needs: printer endpoints] Klipper's side of the setup.** Say in words what `printer.cfg` lacks
+- **[S] Klipper's side of the setup.** Say in words what `printer.cfg` lacks
   (`virtual_sdcard`, `pause_resume`, `display_status`) and offer to add it. **Done when** a bare configuration is
   explained.
 
@@ -199,7 +199,7 @@ what has to land first. Sections are in the order to work through them, and so a
   release. **Done when** CI builds both and each opens a window.
 - **[S] [needs: Windows and macOS builds] The link on Windows and macOS.** `tiller-link` has only been type-checked
   for them. **Done when** CI runs its tests on both.
-- **[S] [needs: printer endpoints] On a Pi.** Memory and load of `tillerd` during a print on a Raspberry Pi 3.
+- **[S] On a Pi.** Memory and load of `tillerd` during a print on a Raspberry Pi 3.
   **Done when** the numbers are in the README and lower than Moonraker's.
 - **[M] Fuzz what comes from outside.** Socket frames, JSON-RPC, G-code, thumbnails,
   `RelativePath`, themes. **Done when** each target runs for ten minutes clean.
