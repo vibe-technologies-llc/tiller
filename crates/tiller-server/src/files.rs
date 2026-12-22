@@ -1,5 +1,6 @@
 use std::{error::Error as _, sync::Arc};
 
+use parking_lot::Mutex;
 use tiller_config::FilesSection;
 use tiller_files::{Access, Files, FilesError, Reserved, Root, Usage};
 use tokio::{sync::Semaphore, task::spawn_blocking};
@@ -27,6 +28,7 @@ pub enum Pace {
 pub struct FileWork {
     files: Arc<Files>,
     long: Arc<Semaphore>,
+    warnings: Mutex<Vec<String>>,
 }
 
 impl FileWork {
@@ -55,11 +57,22 @@ impl FileWork {
         Self {
             files: Arc::new(Files::open(roots, reserved, usage)),
             long: Arc::new(Semaphore::new(long_at_once)),
+            warnings: Mutex::default(),
         }
     }
 
     pub fn all(&self) -> &Arc<Files> {
         &self.files
+    }
+
+    pub(crate) fn warn(&self, error: &FilesError) {
+        tracing::warn!(%error, cause = error.source(), "changes made elsewhere go unnoticed");
+
+        self.warnings.lock().push(error.to_string());
+    }
+
+    pub(crate) fn warnings(&self) -> Vec<String> {
+        self.warnings.lock().clone()
     }
 
     pub(crate) fn root_names(&self) -> Vec<String> {

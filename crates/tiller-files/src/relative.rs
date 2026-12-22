@@ -3,7 +3,7 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
-use crate::FilesError;
+use crate::{FilesError, known::moved_along};
 
 const LONGEST_NAME: usize = 255;
 const LONGEST_PATH: usize = 4096;
@@ -62,6 +62,20 @@ impl RelativePath {
     #[must_use]
     pub fn join(&self, below: &Self) -> Self {
         Self(self.0.join(&below.0))
+    }
+
+    pub fn moved_along(&self, from: &Self, to: &Self) -> Option<Self> {
+        self.0
+            .starts_with(&from.0)
+            .then(|| Self(moved_along(&self.0, &from.0, &to.0)))
+    }
+
+    pub(crate) fn from_real(inside: &Path) -> Self {
+        Self(inside.to_owned())
+    }
+
+    pub(crate) fn with_extension(&self, extension: &str) -> Self {
+        Self(self.0.with_extension(extension))
     }
 
     pub(crate) fn parent(&self) -> Option<Self> {

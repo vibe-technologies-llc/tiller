@@ -64,12 +64,13 @@ async fn change(
 
 #[tokio::test]
 async fn reading_answers_as_documented_over_both_ways_in() {
-    let printer = Printer::start().await;
+    let printer = Printer::start_over(&[
+        ("gcodes/test_dir/A-Wing.gcode", "G28"),
+        ("gcodes/calicat.gcode", "G28"),
+        ("config/printer.cfg", "[mcu]"),
+    ])
+    .await;
     let mut client = printer.connect().await;
-
-    printer.put("gcodes/test_dir/A-Wing.gcode", "G28");
-    printer.put("gcodes/calicat.gcode", "G28");
-    printer.put("config/printer.cfg", "[mcu]");
 
     let entry = json!({"modified": 1.5, "size": 4096, "permissions": "rw"});
     let named = |key: &str| {
@@ -98,8 +99,8 @@ async fn reading_answers_as_documented_over_both_ways_in() {
         (
             "server.files.get_directory",
             "/server/files/directory",
-            json!({"path": "gcodes", "extended": true}),
-            "?path=gcodes&extended=true",
+            json!({"path": "gcodes"}),
+            "?path=gcodes",
             json!({
                 "dirs": named("dirname"),
                 "files": named("filename"),
@@ -154,6 +155,8 @@ async fn every_change_answers_as_documented_and_is_announced_once() {
     });
 
     printer.put("gcodes/my_file.gcode", "G28");
+
+    assert_eq!(client.changed().await["action"], "create_file");
 
     let created = change(
         &printer,
@@ -221,6 +224,8 @@ async fn every_change_answers_as_documented_and_is_announced_once() {
     assert_eq!(printer.names("gcodes"), Vec::<String>::new());
 
     printer.put("gcodes/socket.gcode", "G28");
+
+    assert_eq!(client.changed().await["action"], "create_file");
 
     let id = client
         .send(

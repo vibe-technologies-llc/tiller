@@ -10,7 +10,10 @@ use std::{
 };
 
 use rustix::{
-    fs::{AtFlags, CWD, Dir, FileType, Mode, OFlags, Stat, fstat, openat, statat, syncfs},
+    fs::{
+        AtFlags, CWD, Dir, FileType, Mode, OFlags, Stat, fstat, openat, renameat, statat, syncfs,
+        unlinkat,
+    },
     io::Errno,
 };
 
@@ -112,6 +115,14 @@ impl Handle {
             Err(Errno::NOENT) => Ok(None),
             Err(error) => Err(error.into()),
         }
+    }
+
+    pub fn rename(&self, name: &str, to: &Self, new_name: &str) -> io::Result<()> {
+        Ok(renameat(self, name, to, new_name)?)
+    }
+
+    pub fn unlink(&self, name: &str, flags: AtFlags) -> io::Result<()> {
+        Ok(unlinkat(self, name, flags)?)
     }
 
     pub fn sync(&self) -> io::Result<()> {

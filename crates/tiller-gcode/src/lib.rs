@@ -4,6 +4,7 @@ mod first_layer;
 mod image;
 mod lines;
 mod metadata;
+mod miniature;
 mod motion;
 mod moves;
 mod notes;
@@ -18,6 +19,7 @@ pub use self::{
     bounds::Bounds,
     error::GcodeError,
     metadata::{Metadata, ParsingError},
+    miniature::miniature_of,
     object::PrintObject,
     summary::{GcodeSummary, read_metadata},
     thumbnail::{ImageFormat, Thumbnail},

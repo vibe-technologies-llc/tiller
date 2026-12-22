@@ -11,6 +11,7 @@ use crate::{
     Access, Action, Address, Change, Files, FilesError,
     files::Found,
     handle::{Handle, kind},
+    ours::Step,
     scratch::{FOR_EVERYONE, Scratch, is_scratch},
     spot::Spot,
 };
@@ -61,7 +62,7 @@ impl Files {
             let _unheld = self.unheld(&[&from, &into])?;
 
             copied
-                .become_the(&into)
+                .become_the(&into, self)
                 .map_err(|error| refused(error, &into.address, source))?;
 
             self.remove(&from, kind(&stat))?;
@@ -133,7 +134,7 @@ impl Files {
         let _unheld = self.unheld(&[into])?;
 
         copied
-            .become_the(into)
+            .become_the(into, self)
             .map_err(FilesError::at(into.address.to_string()))?;
 
         Ok(self.changed(action, into, None))
@@ -152,7 +153,7 @@ impl Files {
         let copied = self.folder_beside(from, source, &into.folder)?;
 
         copied
-            .become_the(into)
+            .become_the(into, self)
             .map_err(|error| refused(error, &into.address, source))?;
 
         Ok(self.changed(Action::CreateFolder, into, None))
@@ -179,7 +180,12 @@ impl Files {
     fn moved_in_place(&self, from: &Spot, into: &Spot) -> Result<bool, FilesError> {
         let _unheld = self.unheld(&[from, into])?;
 
-        match into.take_over(&from.folder, &from.name) {
+        let step = Step::Moved {
+            from: from.real(),
+            to: into.real(),
+        };
+
+        match self.as_ours(step, || into.take_over(&from.folder, &from.name)) {
             Ok(()) => {
                 let _ = from.folder.sync();
                 let _ = into.folder.sync();

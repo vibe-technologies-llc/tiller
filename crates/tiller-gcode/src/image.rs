@@ -7,7 +7,7 @@ const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
 const JPEG_SIGNATURE: &[u8] = b"\xff\xd8\xff";
 const QOI_SIGNATURE: &[u8] = b"qoif";
 const LONGEST_SIDE: u32 = 4096;
-const MOST_CONVERTED_PIXELS: u32 = 1024 * 1024;
+pub const MOST_CONVERTED_PIXELS: u32 = 1024 * 1024;
 
 pub fn validate(bytes: Vec<u8>) -> Option<Thumbnail> {
     let (format, size) = if bytes.starts_with(PNG_SIGNATURE) {

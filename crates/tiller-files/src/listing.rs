@@ -10,8 +10,9 @@ use crate::{
     standing::Standing,
 };
 
-const GCODE_ROOT: &str = "gcodes";
-const GCODE_EXTENSIONS: [&str; 5] = ["gcode", "g", "gco", "ufp", "nc"];
+pub(crate) const GCODE_ROOT: &str = "gcodes";
+pub(crate) const GCODE_EXTENSIONS: [&str; 5] = ["gcode", "g", "gco", "ufp", "nc"];
+const PACKAGED_GCODE: &str = "ufp";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Entry {
@@ -52,7 +53,21 @@ pub fn is_gcode(path: &RelativePath) -> bool {
         })
 }
 
+pub fn is_readable_gcode(path: &RelativePath) -> bool {
+    is_gcode(path)
+        && path
+            .as_path()
+            .extension()
+            .is_some_and(|extension| !extension.eq_ignore_ascii_case(PACKAGED_GCODE))
+}
+
 impl Files {
+    pub fn look_at_root(&self, name: &str) -> Result<ItemInfo, FilesError> {
+        Ok(self
+            .folder(&Address::new(name, RelativePath::default()))?
+            .info())
+    }
+
     pub fn list_folder(&self, address: &Address) -> Result<Listing, FilesError> {
         let folder = self.folder(address)?;
 

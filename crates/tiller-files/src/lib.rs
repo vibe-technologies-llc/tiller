@@ -4,18 +4,25 @@ mod change;
 mod download;
 mod error;
 mod files;
+mod gcode;
 mod handle;
 mod hold;
 mod item;
+mod known;
 mod listing;
+mod ours;
+mod picture;
 mod pour;
 mod relative;
 mod relocate;
 mod root;
 mod scratch;
+mod settling;
 mod spot;
 mod standing;
+mod unsettled;
 mod upload;
+mod watch;
 
 pub use self::{
     address::Address,
@@ -24,10 +31,13 @@ pub use self::{
     download::Download,
     error::FilesError,
     files::Files,
+    gcode::{FileVersion, GcodeReading},
     hold::{InUse, Usage},
     item::{DiskUse, ItemInfo, Permissions},
-    listing::{Entry, ListedFile, Listing, is_gcode},
+    listing::{Entry, ListedFile, Listing, is_gcode, is_readable_gcode},
+    picture::Picture,
     relative::RelativePath,
     root::{Access, Reserved, Root},
     upload::{Destination, Received, Upload},
+    watch::{Noticed, WatchLimits, Watching},
 };

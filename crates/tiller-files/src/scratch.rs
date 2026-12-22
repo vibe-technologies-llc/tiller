@@ -13,6 +13,7 @@ use rustix::fs::{AtFlags, FileType, Mode, mkdirat, renameat, symlinkat, unlinkat
 use crate::{
     Access, Files, FilesError,
     handle::{Handle, kind},
+    ours::Step,
     spot::Spot,
 };
 
@@ -45,12 +46,22 @@ impl Scratch {
         &self.name
     }
 
-    pub fn become_the(mut self, spot: &Spot) -> io::Result<()> {
-        spot.take_over(&self.folder, &self.name)?;
+    pub fn become_the(mut self, spot: &Spot, files: &Files) -> io::Result<()> {
+        files.as_ours(Step::Placed(spot.real()), || {
+            spot.take_over(&self.folder, &self.name)
+        })?;
 
         self.settled = true;
 
         let _ = spot.folder.sync();
+
+        Ok(())
+    }
+
+    pub fn take_the_name(mut self, name: &OsStr) -> io::Result<()> {
+        renameat(&self.folder, &self.name, &self.folder, name)?;
+
+        self.settled = true;
 
         Ok(())
     }

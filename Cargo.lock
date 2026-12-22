@@ -6822,13 +6822,17 @@ dependencies = [
 name = "tiller-files"
 version = "0.1.0"
 dependencies = [
+ "base64 0.23.1",
  "flate2",
  "jiff",
  "parking_lot 0.13.0",
+ "png",
  "rustix",
+ "serde",
  "sha2 0.11.3",
  "tempfile",
  "thiserror 2.0.21",
+ "tiller-gcode",
  "zip",
 ]
 
@@ -6948,6 +6952,7 @@ dependencies = [
  "thiserror 2.0.21",
  "tiller-config",
  "tiller-files",
+ "tiller-gcode",
  "tiller-klippy",
  "tiller-machine",
  "tiller-protocol",
@@ -6957,6 +6962,7 @@ dependencies = [
  "tokio-tungstenite 0.30.0",
  "tracing",
  "tracing-subscriber",
+ "uuid",
 ]
 
 [[package]]

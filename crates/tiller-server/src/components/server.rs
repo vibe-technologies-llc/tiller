@@ -14,7 +14,7 @@ use tiller_protocol::{
 };
 
 use crate::{
-    ApiError, Client, Connection, Context, Moment, Purpose, Registry, RegistryError, Route,
+    ApiError, App, Client, Connection, Context, Moment, Purpose, Registry, RegistryError, Route,
     params::NoParams,
 };
 
@@ -56,6 +56,13 @@ pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
     registry.add_for_connections(Identify::METHOD, identify)
 }
 
+fn warnings(app: &App) -> Vec<String> {
+    let mut warnings = app.host().warnings();
+
+    warnings.extend(app.files().warnings());
+    warnings
+}
+
 async fn info(context: Context, _params: NoParams) -> Result<ServerInfo, ApiError> {
     let klippy_state = context.app.klippy().read(|snapshot| snapshot.state);
 
@@ -65,7 +72,7 @@ async fn info(context: Context, _params: NoParams) -> Result<ServerInfo, ApiErro
         components: COMPONENTS.map(str::to_owned).to_vec(),
         failed_components: Vec::new(),
         registered_directories: context.app.files().root_names(),
-        warnings: context.app.host().warnings(),
+        warnings: warnings(&context.app),
         websocket_count: context.app.connections().count(),
         moonraker_version: concat!("tiller-", env!("CARGO_PKG_VERSION")).to_owned(),
         api_version: API_VERSION.to_vec(),

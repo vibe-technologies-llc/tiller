@@ -3,6 +3,7 @@ paths:
   - "crates/tiller-files/**"
   - "crates/tiller-gcode/**"
   - "crates/tiller-server/src/files.rs"
+  - "crates/tiller-server/src/gcodes.rs"
   - "crates/tiller-server/src/components/files*"
   - "crates/tiller-server/src/components/files/**"
 ---
@@ -36,8 +37,8 @@ paths:
   later field may still say it goes elsewhere, and it is refused at the end.
 - **A new name has no control characters**, since names end up in G-code commands. Old ones can still be read and
   deleted.
-- **Every change goes through `announce`** in `components/files/announce.rs`, on the thread that made it, once it is
-  on disk. What notices changes made elsewhere must go through it too, and is where one of ours is recognised.
+- **Every change goes through `announce`** in `components/files/announce.rs`, on the thread that made it or noticed it,
+  once it is on disk. `metadata::follow` comes after it, and a reply waits for that.
 - **A file from a root never runs as our website**: always an attachment, `nosniff`, and a policy that allows nothing.
 - **An upload's fields come in any order**; Mainsail sends the file before saying where it goes. So it starts in the
   best folder known and is copied over if that turns out to be another disk.
@@ -55,7 +56,36 @@ paths:
 - **Metadata differs from Moonraker's on purpose** where Moonraker drops or misreads what is there: every
   filament of BambuStudio is added up, its bed temperature is that of the chosen plate, an empty list is
   left out, a purge or the final lift is not the print's height.
-- **What the caller adds to `Metadata`**: size, times, uuid, job, file name, and `thumbnails` with their
-  paths. Moonraker also makes a 32x32 PNG of the largest image when a file has none that size.
+- **What the server adds to `Metadata`**: size, times, uuid, file name, and `thumbnails` with their paths. `job_id` and
+  `print_start_time` are null until there is a history.
 - A QOI comes out as PNG, up to 1024x1024; a larger one stays QOI.
 - Everything in a G-code file is untrusted: counts and sizes are capped before anything is allocated.
+
+## Metadata and images
+
+- **What is stored is always checked against the file.** A record counts only while its `GcodeStamp` (size, time and
+  `READER`) is the file's. Nothing is remembered beside the store. A parser that reads more raises `READER` in
+  `components/files/metadata.rs`, and every file is read again.
+- **Record and images change together, inside one `store.write` turn that looks at the disk again**, so a reading and a
+  deletion cannot pass each other. Images are staged before the turn and renamed in it.
+- **An image's name comes from the G-code's own path and its checked size**: `.thumbs/<stem>-<w>x<h>.<ext>`, beside the
+  file. Without a 32x32 one we make it, padded to a square; Moonraker's can be narrower than its name says.
+- A move carries the record, uuid included, and renames the images. A copy is read anew.
+- **`Turns` lets two files be read at a time**, the newest request first, the look-over last. When the line is full the
+  look-over reads the file later.
+- **`metadata::look_over`** drops records whose file is gone, reads what has none, and then sends one `root_update`. It
+  runs at the start, after a restore, when a folder arrives, and when an extended listing meets an unread file.
+- What cannot be stored or written is still answered. A `.ufp`, an empty file and anything else have no metadata: 404.
+
+## Changes made elsewhere
+
+- **`Known` is what clients have been told is there.** `Files::watch` waits for quiet (250 ms, at most 2 s), then compares
+  the disk to it and tells the difference, so events only say where to look.
+- **Our own changes are silent because they update `Known`.** Every system call that changes a root runs in `as_ours`
+  with the `Step` it takes, which the watcher cannot come between. One outside `as_ours` is announced twice.
+- A move is recognised by inode, and by an arrival event or an equal size and time, since inodes are reused. A folder is
+  told as one, what came with it is not.
+- A file still being written waits until it is closed, or silent for a minute.
+- **Losing events is normal**: an overflow or too much unsettled compares everything. Running out of watches or items, or
+  a root that vanishes, is told once in `server.info`'s `warnings`; the rest stays watched.
+- Only writable roots are watched, never `.thumbs`, `.git`, scratches or reserved folders.

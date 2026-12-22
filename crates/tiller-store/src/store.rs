@@ -40,10 +40,10 @@ pub struct Compacted {
 
 #[derive(Debug)]
 pub struct Store {
-    database: Database,
+    pub(crate) database: Database,
     folder: PathBuf,
     backups: BackupFolder,
-    bounds: Bounds,
+    pub(crate) bounds: Bounds,
 }
 
 impl Store {

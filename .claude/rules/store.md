@@ -13,7 +13,7 @@ exposes; everything with a shape of its own gets its own table in `schema.rs`.
 - `about/schema` holds the version. `Store::open` upgrades an older file in one transaction and refuses
   a newer one untouched.
 - **A change of shape raises `SCHEMA` and ships its step and a test that opens the older shape.** A
-  committed step is never edited.
+  committed step is never edited. Steps are listed in `STEPS`, and `SCHEMA` is how many there are.
 - A key or namespace may be any text an outsider sends; it is data, never part of a path.
 - A write is one transaction. Nothing is acknowledged before it is committed.
 - **The file and its backups are their owner's alone** (0600), since they hold password hashes and signing keys. An
@@ -22,6 +22,8 @@ exposes; everything with a shape of its own gets its own table in `schema.rs`.
 - **`Store::open` takes the data folder** and keeps `tiller.redb` in it. A store that cannot be read stops the start
   and is left as it is. Every page is checked on opening, since `redb` may panic later on a damaged one, and its
   cache is ours to set: by default it grows to 1 GiB.
+
+- `gcode_files` maps a path in `gcodes` to the file's stamp, uuid and metadata as JSON (files.md).
 
 ## Items
 
@@ -48,5 +50,5 @@ exposes; everything with a shape of its own gets its own table in `schema.rs`.
   not restored. `BackupName` is the only way an outside name gets there; a link in there is no backup.
 - A backup is written from one read transaction into a new file and renamed into place.
 - **Restoring works on a copy**, checked and brought to this schema, then replaces every table in one transaction. The
-  store stays open. What a component remembers of it is stale afterwards: `Access` reads its
-  users again in the same turn (`follow_a_restore`).
+  store stays open. What a component remembers of it is stale afterwards: `Access` reads its users again in the same
+  turn (`follow_a_restore`), and the restore asks for `gcodes().look_over()`.

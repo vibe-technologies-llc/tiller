@@ -22,7 +22,8 @@ paths:
 | Website bindings | `wasm-bindgen`, `wasm-bindgen-cli-support` | One exact version for both, so no tool is installed |
 | Desktop UI | `gpui`, `gpui_platform` | From git, pinned by `rev`, both at the same one |
 | Thumbnails | `png`, `qoi` | Pure Rust, only to turn a QOI into a PNG; `image` carries far more |
-| Files relative to a handle, netlink, CAN, V4L2 | `rustix` | Pure Rust system calls. `cap-std` refuses the links between roots we follow |
+| Files relative to a handle, inotify, netlink, CAN, V4L2 | `rustix` | Pure Rust system calls. `cap-std` refuses the links between roots we follow |
+| A file's `uuid` | `uuid` | Random ones only; Moonraker's clients expect its form |
 | Archives | `zip` over `flate2` with `rust_backend` | `flate2` is named by `tiller-files` only to choose its backend |
 | D-Bus | `zbus` with `tokio` | Pure Rust. The `dbus` crate binds `libdbus` |
 | Local time in names | `jiff` | Pure Rust, reads the system's own zone |

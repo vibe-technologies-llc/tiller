@@ -90,7 +90,7 @@ impl Files {
         let _unheld = self.unheld(&[&into])?;
 
         scratch
-            .become_the(&into)
+            .become_the(&into, self)
             .map_err(FilesError::at(destination.to_string()))?;
 
         Ok(self.changed(Action::CreateFile, &into, None))

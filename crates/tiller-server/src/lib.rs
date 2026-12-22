@@ -12,6 +12,7 @@ mod detached;
 mod error;
 mod files;
 mod following;
+mod gcodes;
 mod host;
 mod hosts;
 mod http;
@@ -26,6 +27,7 @@ mod rpc;
 mod serve;
 mod socket;
 mod store;
+mod turns;
 mod web;
 
 pub use self::{
@@ -36,6 +38,7 @@ pub use self::{
     context::Context,
     error::ServerError,
     files::FileWork,
+    gcodes::GcodeWork,
     host::Host,
     http::router,
     limits::Limits,

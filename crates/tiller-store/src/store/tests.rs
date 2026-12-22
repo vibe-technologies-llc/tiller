@@ -5,6 +5,7 @@ use serde_json::json;
 use tempfile::TempDir;
 
 use super::*;
+use crate::{GcodeFile, GcodeStamp, SCHEMA, schema::GCODE_FILES};
 
 struct Bench {
     store: Store,
@@ -86,6 +87,103 @@ fn mark_as_newer(folder: &Path) {
         .insert(SCHEMA_KEY, SCHEMA + 1)
         .unwrap();
     write.commit().unwrap();
+}
+
+fn gcode_file(uuid: u128) -> GcodeFile {
+    GcodeFile {
+        stamp: GcodeStamp {
+            reader: 1,
+            size: 5,
+            modified: 1_706_359_465.494_722_8,
+        },
+        uuid,
+        json: br#"{"slicer":"Cura"}"#.to_vec(),
+    }
+}
+
+#[test]
+fn a_store_and_a_backup_from_before_gcode_files_were_kept_are_brought_along() {
+    let home = tempfile::tempdir().unwrap();
+    let theme = KeyPath::dotted("theme").unwrap();
+
+    write_as_schema_1(&home.path().join(FILE));
+    fs::create_dir_all(home.path().join(BACKUPS)).unwrap();
+    write_as_schema_1(&home.path().join(BACKUPS).join("old.db"));
+
+    let store = Store::open(home.path(), Bounds::default()).unwrap();
+
+    let schema = |store: &Store| {
+        let about = store.database.begin_read().unwrap().open_table(ABOUT);
+
+        about.unwrap().get(SCHEMA_KEY).unwrap().unwrap().value()
+    };
+
+    assert_eq!(schema(&store), SCHEMA);
+    assert_eq!(store.get(&named("mainsail"), &theme).unwrap(), "dark");
+    assert_eq!(store.gcode_stamps().unwrap(), []);
+
+    store
+        .keep_gcode_files(&[("a.gcode".to_owned(), Some(gcode_file(1)))])
+        .unwrap();
+    store.restore(&backup("old.db")).unwrap();
+
+    assert_eq!(schema(&store), SCHEMA);
+    assert_eq!(store.get(&named("mainsail"), &theme).unwrap(), "dark");
+    assert_eq!(store.gcode_stamps().unwrap(), []);
+}
+
+#[test]
+fn gcode_files_are_found_by_path_and_by_folder_and_go_into_backups() {
+    let bench = Bench::new();
+    let paths = ["a", "a/b.gcode", "a/b/c.gcode", "a-b.gcode", "a0", "ab/c"];
+
+    let kept = paths
+        .iter()
+        .zip(0..)
+        .map(|(path, uuid)| ((*path).to_owned(), Some(gcode_file(uuid))))
+        .collect::<Vec<_>>();
+
+    bench.store.keep_gcode_files(&kept).unwrap();
+    bench.store.back_up(&backup("one.db")).unwrap();
+
+    let below = |path: &str| {
+        bench
+            .store
+            .gcode_files_at_or_below(path)
+            .unwrap()
+            .into_iter()
+            .map(|(path, _)| path)
+            .collect::<Vec<_>>()
+    };
+
+    assert_eq!(
+        bench.store.gcode_files(["a0", "none", "a"]).unwrap(),
+        [Some(gcode_file(4)), None, Some(gcode_file(0))]
+    );
+    assert_eq!(below("a"), ["a", "a/b.gcode", "a/b/c.gcode"]);
+    assert_eq!(below("a/b"), ["a/b/c.gcode"]);
+    assert_eq!(bench.store.gcode_stamps().unwrap().len(), paths.len());
+
+    bench
+        .store
+        .keep_gcode_files(&[
+            ("a".to_owned(), None),
+            ("none".to_owned(), None),
+            ("a0".to_owned(), Some(gcode_file(9))),
+        ])
+        .unwrap();
+
+    assert_eq!(
+        bench.store.gcode_files(["a", "a0"]).unwrap(),
+        [None, Some(gcode_file(9))]
+    );
+
+    bench.store.restore(&backup("one.db")).unwrap();
+
+    assert_eq!(
+        bench.store.gcode_files(["a", "a0"]).unwrap(),
+        [Some(gcode_file(0)), Some(gcode_file(4))]
+    );
 }
 
 #[test]
@@ -728,7 +826,7 @@ fn a_backup_that_knows_no_users_leaves_the_present_ones() {
 
     let restored = bench.store.restore(&backup("older.db")).unwrap();
 
-    assert_eq!(restored.tables, ["items"]);
+    assert_eq!(restored.tables, ["items", "gcode_files"]);
     assert_eq!(bench.get("mainsail", "theme").unwrap(), "dark");
     assert_eq!(bench.store.users().unwrap(), [user("ada", Some(1))]);
     assert_eq!(bench.store.api_key().unwrap().as_deref(), Some("key"));
@@ -760,4 +858,32 @@ fn no_secret_of_a_user_is_printed() {
     assert!(printed.contains("ada"));
     assert!(!printed.contains("hash of"));
     assert!(!printed.contains("77, 77"));
+}
+
+#[test]
+fn a_store_that_knew_users_but_no_gcode_files_keeps_its_users() {
+    let home = tempfile::tempdir().unwrap();
+    let ada = [("ada".to_owned(), user("ada", Some(1)).signing_key)];
+
+    {
+        let store = Store::open(home.path(), Bounds::default()).unwrap();
+
+        store.put_user(&user("ada", Some(1))).unwrap();
+
+        let write = store.database.begin_write().unwrap();
+
+        assert!(write.delete_table(GCODE_FILES).unwrap());
+
+        write
+            .open_table(ABOUT)
+            .unwrap()
+            .insert(SCHEMA_KEY, 2)
+            .unwrap();
+        write.commit().unwrap();
+    }
+
+    let store = Store::open(home.path(), Bounds::default()).unwrap();
+
+    assert_eq!(keys_of(&store), ada);
+    assert_eq!(store.gcode_stamps().unwrap(), []);
 }

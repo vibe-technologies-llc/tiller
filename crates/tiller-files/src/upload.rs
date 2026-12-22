@@ -12,6 +12,7 @@ use crate::{
     Access, Action, Address, Change, Files, FilesError, RelativePath,
     change::make_folder,
     handle::{Handle, kind},
+    ours::Step,
     scratch::Scratch,
     spot::Spot,
 };
@@ -97,17 +98,19 @@ impl Files {
                     spot.writable(|address| FilesError::DestinationReadOnly(address.root.clone()))
                 })
                 .and_then(Spot::fit_for_something_new)
-                .and_then(|spot| match make_folder(&spot) {
-                    Ok(()) => Ok(Some(spot)),
-                    Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => Ok(None),
-                    Err(error) => Err(FilesError::at(reached.to_string())(error)),
+                .and_then(|spot| {
+                    match self.as_ours(Step::Placed(spot.real()), || make_folder(&spot)) {
+                        Ok(()) => Ok(Some(spot)),
+                        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => Ok(None),
+                        Err(error) => Err(FilesError::at(reached.to_string())(error)),
+                    }
                 });
 
             match made_one {
                 Ok(spot) => made.extend(spot),
 
                 Err(error) => {
-                    unmake(&made);
+                    self.unmake(&made);
 
                     return Err(error);
                 }
@@ -115,6 +118,14 @@ impl Files {
         }
 
         Ok(made)
+    }
+
+    fn unmake(&self, folders: &[Spot]) {
+        for folder in folders.iter().rev() {
+            let _ = self.as_ours(Step::Removed(folder.real()), || {
+                folder.unlink(AtFlags::REMOVEDIR)
+            });
+        }
     }
 }
 
@@ -165,7 +176,7 @@ impl Upload {
             }),
 
             Err(error) => {
-                unmake(&made);
+                files.unmake(&made);
 
                 Err(error)
             }
@@ -227,7 +238,7 @@ impl Upload {
 
         let _unheld = files.unheld(&[&into]).map_err(as_an_upload)?;
 
-        settling.become_the(&into).map_err(failed())?;
+        settling.become_the(&into, &files).map_err(failed())?;
 
         Ok(files.changed(Action::CreateFile, &into, None))
     }
@@ -256,10 +267,4 @@ fn in_hex(bytes: &[u8]) -> String {
 
         text
     })
-}
-
-fn unmake(folders: &[Spot]) {
-    for folder in folders.iter().rev() {
-        let _ = folder.unlink(AtFlags::REMOVEDIR);
-    }
 }

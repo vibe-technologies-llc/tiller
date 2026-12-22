@@ -5,13 +5,14 @@ use std::{
     sync::{Arc, atomic::AtomicU64},
 };
 
-use parking_lot::Mutex;
+use parking_lot::{Mutex, RwLock};
 use rustix::fs::{FileType, fstatvfs};
 
 use crate::{
-    Access, Address, FilesError, RelativePath, Reserved, Root, Usage,
+    Access, Address, FilesError, ItemInfo, RelativePath, Reserved, Root, Usage,
     handle::{Handle, is_endless, is_missing, kind},
     hold::InHand,
+    known::Known,
     scratch::{is_scratch, name_of_this_run},
     spot::Spot,
     standing::Standing,
@@ -27,6 +28,8 @@ pub struct Files {
     left_free: u64,
     pub(crate) usage: Arc<dyn Usage>,
     pub(crate) in_hand: Mutex<InHand>,
+    pub(crate) known: Mutex<Option<Known>>,
+    pub(crate) telling: RwLock<()>,
     pub(crate) run: String,
     pub(crate) scratches: AtomicU64,
 }
@@ -34,6 +37,12 @@ pub struct Files {
 pub(crate) struct Found {
     pub handle: Handle,
     pub access: Access,
+}
+
+impl Found {
+    pub fn info(&self) -> ItemInfo {
+        ItemInfo::of(self.handle.stat(), self.access.into())
+    }
 }
 
 impl Files {
@@ -54,6 +63,8 @@ impl Files {
             left_free: LEFT_FREE,
             usage,
             in_hand: Mutex::default(),
+            known: Mutex::default(),
+            telling: RwLock::default(),
             run: name_of_this_run(),
             scratches: AtomicU64::default(),
         }

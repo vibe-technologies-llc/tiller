@@ -1,9 +1,9 @@
 use std::{future::Future, net::SocketAddr};
 
 use axum::serve::ListenerExt as _;
-use tokio::{net::TcpListener, task::spawn_blocking, time::sleep};
+use tokio::{net::TcpListener, time::sleep};
 
-use crate::{App, ServerError, announcements::announce, host, router};
+use crate::{App, ServerError, announcements::announce, components, host, router};
 
 pub async fn serve(
     app: App,
@@ -15,10 +15,6 @@ pub async fn serve(
             tracing::debug!(%error, "a connection stays buffered");
         }
     });
-
-    let sweeping = app.clone();
-
-    spawn_blocking(move || sweeping.files().sweep());
 
     let stopping = app.clone();
     let service = router(app.clone()).into_make_service_with_connect_info::<SocketAddr>();
@@ -44,6 +40,7 @@ pub async fn serve(
         served = orderly => served,
         never = announce(&app) => match never {},
         never = host::watch(&app) => match never {},
+        never = components::run(&app) => match never {},
 
         () = out_of_patience => {
             tracing::warn!("stopping with requests unanswered");

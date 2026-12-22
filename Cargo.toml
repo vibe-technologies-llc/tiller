@@ -128,6 +128,7 @@ tracing-subscriber = {
 }
 unicode-segmentation = "1.14.0"
 uniffi = { version = "0.33.0", default-features = false }
+uuid = { version = "1.29.3", default-features = false, features = ["std", "v4"] }
 wasm-bindgen = "=0.2.130"
 wasm-bindgen-cli-support = "=0.2.130"
 web-sys = "0.3.107"

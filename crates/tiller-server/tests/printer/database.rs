@@ -114,7 +114,7 @@ async fn the_documented_calls_work_over_http() {
         (
             200,
             json!({"result": {
-                "restored_tables": ["items", "users", "access"],
+                "restored_tables": ["items", "gcode_files", "users", "access"],
                 "restored_namespaces": ["test"]
             }})
         )

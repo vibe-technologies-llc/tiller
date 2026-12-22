@@ -43,6 +43,10 @@ pub enum ApiError {
     FilenameOmitted,
     #[error(transparent)]
     Files(#[from] FilesError),
+    #[error("Metadata not available for <{0}>")]
+    MetadataMissing(String),
+    #[error("File {0} is not a valid gcode file")]
+    NotGcode(String),
     #[error(transparent)]
     Access(#[from] AccessError),
     #[error(
@@ -87,9 +91,10 @@ pub enum ApiError {
 impl ApiError {
     pub fn status(&self) -> StatusCode {
         match self {
-            Self::PathNotFound | Self::MethodNotFound | Self::ConnectionNeeded => {
-                StatusCode::NOT_FOUND
-            }
+            Self::PathNotFound
+            | Self::MethodNotFound
+            | Self::ConnectionNeeded
+            | Self::MetadataMissing(_) => StatusCode::NOT_FOUND,
 
             Self::Params(_)
             | Self::UnreadableArguments
@@ -100,6 +105,7 @@ impl ApiError {
             | Self::FormFieldNotText(_)
             | Self::SecondFile
             | Self::FilenameOmitted
+            | Self::NotGcode(_)
             | Self::NobodyToSubscribe
             | Self::StreamOutsideTheBridge
             | Self::PrintIsOn(_)
@@ -148,9 +154,12 @@ fn status_of_files(error: &FilesError) -> StatusCode {
         FilesError::FolderReadOnly | FilesError::NotDeletable(_) => StatusCode::METHOD_NOT_ALLOWED,
         FilesError::ChecksumMismatch { .. } => StatusCode::UNPROCESSABLE_ENTITY,
 
-        FilesError::NoRoom | FilesError::Archive(_) | FilesError::Io { .. } => {
-            StatusCode::INTERNAL_SERVER_ERROR
-        }
+        FilesError::NoRoom
+        | FilesError::Archive(_)
+        | FilesError::OutOfWatches { .. }
+        | FilesError::TooMuchToWatch { .. }
+        | FilesError::Unwatchable(_)
+        | FilesError::Io { .. } => StatusCode::INTERNAL_SERVER_ERROR,
 
         FilesError::Escapes(_)
         | FilesError::TooLong

@@ -3,7 +3,8 @@ use std::io;
 use rustix::fs::{AtFlags, FileType, mkdirat};
 
 use crate::{
-    Address, Files, FilesError, ItemInfo, handle::kind, scratch::FOR_EVERYONE, spot::Spot,
+    Address, Files, FilesError, ItemInfo, handle::kind, ours::Step, scratch::FOR_EVERYONE,
+    spot::Spot,
 };
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
@@ -43,10 +44,11 @@ impl Files {
             .writable(|_| FilesError::FolderReadOnly)?
             .fit_for_something_new()?;
 
-        make_folder(&spot).map_err(|error| match error.kind() {
-            io::ErrorKind::AlreadyExists => FilesError::AlreadyExists(address.to_string()),
-            _ => FilesError::at(address.to_string())(error),
-        })?;
+        self.as_ours(Step::Placed(spot.real()), || make_folder(&spot))
+            .map_err(|error| match error.kind() {
+                io::ErrorKind::AlreadyExists => FilesError::AlreadyExists(address.to_string()),
+                _ => FilesError::at(address.to_string())(error),
+            })?;
 
         Ok(self.changed(Action::CreateFolder, &spot, None))
     }
@@ -65,7 +67,7 @@ impl Files {
 
         let _unheld = self.unheld(&[&spot])?;
 
-        spot.unlink(AtFlags::empty())
+        self.as_ours(Step::Removed(spot.real()), || spot.unlink(AtFlags::empty()))
             .map_err(FilesError::at(address.to_string()))?;
 
         Ok(Change::removing(Action::DeleteFile, address))
@@ -94,11 +96,13 @@ impl Files {
         } else {
             let _unheld = self.unheld(&[&spot])?;
 
-            spot.unlink(AtFlags::REMOVEDIR)
-                .map_err(|error| match error.kind() {
-                    io::ErrorKind::DirectoryNotEmpty => FilesError::NotEmpty(address.to_string()),
-                    _ => FilesError::at(address.to_string())(error),
-                })?;
+            self.as_ours(Step::Removed(spot.real()), || {
+                spot.unlink(AtFlags::REMOVEDIR)
+            })
+            .map_err(|error| match error.kind() {
+                io::ErrorKind::DirectoryNotEmpty => FilesError::NotEmpty(address.to_string()),
+                _ => FilesError::at(address.to_string())(error),
+            })?;
         }
 
         Ok(Change::removing(Action::DeleteFolder, address))
@@ -110,7 +114,8 @@ impl Files {
         let doomed = {
             let _unheld = self.unheld(&[spot])?;
 
-            self.set_aside(spot, kind).map_err(failed())?
+            self.as_ours(Step::Removed(spot.real()), || self.set_aside(spot, kind))
+                .map_err(failed())?
         };
 
         let leftover = doomed.name().to_owned();

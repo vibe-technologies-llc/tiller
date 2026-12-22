@@ -1,16 +1,24 @@
-use std::{fs, net::SocketAddr, path::PathBuf, time::Duration};
+use std::{
+    fs,
+    net::SocketAddr,
+    path::{Path, PathBuf},
+    time::Duration,
+};
 
 use futures_util::{SinkExt as _, StreamExt as _};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use tiller_config::Config;
 use tiller_protocol::objects::{JobState, PRINT_STATS};
-use tiller_server::{App, Limits, Registry, serve};
+use tiller_server::{App, Limits, Registry, ServerError, serve};
 use tiller_sim::{Arrival, Simulator};
+use tiller_store::{Bounds, Store};
 use tokio::{
     io::{AsyncReadExt as _, AsyncWriteExt as _},
     net::{TcpListener, TcpStream},
-    time::timeout,
+    sync::oneshot,
+    task::JoinHandle,
+    time::{sleep, timeout},
 };
 use tokio_tungstenite::{WebSocketStream, client_async, tungstenite::Message};
 
@@ -25,6 +33,8 @@ pub struct Printer {
     pub address: SocketAddr,
     pub home: TempDir,
     klipper: Option<Simulator>,
+    stop: oneshot::Sender<()>,
+    serving: JoinHandle<Result<(), ServerError>>,
 }
 
 impl Printer {
@@ -51,13 +61,22 @@ impl Printer {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
 
-        tokio::spawn(serve(app.clone(), listener, std::future::pending()));
+        let (stop, stopped) = oneshot::channel();
+        let serving = tokio::spawn(serve(app.clone(), listener, async {
+            let _ = stopped.await;
+        }));
+
+        timeout(PATIENCE, app.gcodes().until_looked_over())
+            .await
+            .unwrap();
 
         Self {
             app,
             address,
             home,
             klipper: None,
+            stop,
+            serving,
         }
     }
 
@@ -75,6 +94,40 @@ impl Printer {
 
         printer.sees_job(JobState::Standby).await;
         printer
+    }
+
+    pub async fn start_over(files: &[(&str, &str)]) -> Self {
+        let home = tempfile::tempdir().unwrap();
+
+        for (path, contents) in files {
+            write_below(&home.path().join("data"), path, contents);
+        }
+
+        Self::start_in(home, Limits::default()).await
+    }
+
+    pub async fn stopped(self) -> TempDir {
+        let Self {
+            app,
+            home,
+            stop,
+            serving,
+            ..
+        } = self;
+
+        stop.send(()).unwrap();
+        timeout(PATIENCE, serving).await.unwrap().unwrap().unwrap();
+        drop(app);
+
+        timeout(PATIENCE, async {
+            while Store::open(&home.path().join("data"), Bounds::default()).is_err() {
+                sleep(Duration::from_millis(1)).await;
+            }
+        })
+        .await
+        .unwrap();
+
+        home
     }
 
     pub fn klipper(&self) -> &Simulator {
@@ -110,10 +163,7 @@ impl Printer {
     }
 
     pub fn put(&self, path: &str, contents: impl AsRef<[u8]>) {
-        let path = self.at(path);
-
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(path, contents).unwrap();
+        write_below(&self.home.path().join("data"), path, contents);
     }
 
     pub fn text(&self, path: &str) -> String {
@@ -195,6 +245,13 @@ impl Printer {
         )
         .await
     }
+}
+
+fn write_below(folder: &Path, path: &str, contents: impl AsRef<[u8]>) {
+    let path = folder.join(path);
+
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(path, contents).unwrap();
 }
 
 #[derive(Default)]

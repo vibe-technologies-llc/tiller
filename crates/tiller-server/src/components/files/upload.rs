@@ -13,7 +13,7 @@ use tiller_protocol::{
 };
 use tokio::time::timeout;
 
-use super::{DEFAULT_ROOT, announce::announce, download::NOT_IN_A_PATH};
+use super::{DEFAULT_ROOT, announce::announce, download::NOT_IN_A_PATH, metadata::follow};
 use crate::{
     ApiError, App, Context,
     caller::Caller,
@@ -102,6 +102,8 @@ pub async fn upload(caller: Caller, headers: HeaderMap, body: Body) -> Result<Re
             Ok(announce(&listeners, received.file))
         })
         .await?;
+
+    follow(&app, &created).await;
 
     let location = location(&headers, &created.item.root, &created.item.path);
     let is_started = is_printable

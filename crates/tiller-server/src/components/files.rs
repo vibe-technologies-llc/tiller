@@ -1,27 +1,37 @@
 mod announce;
 mod download;
+mod metadata;
 mod upload;
+mod watch;
 
-use std::{sync::Arc, time::SystemTime};
+use std::{convert::Infallible, sync::Arc, time::SystemTime};
 
 use axum::{
     Router,
     routing::{get, post},
 };
-use tiller_files::{Address, Change, Entry, Files, FilesError, RelativePath, default_archive_name};
+use tiller_files::{
+    Address, Change, Entry, FileVersion, Files, FilesError, Listing, RelativePath,
+    default_archive_name, is_readable_gcode,
+};
 use tiller_protocol::{
     Call,
     calls::files::{
         CopyFile, CreateDirectory, DeleteDirectory, DeleteFile, Directory, DirectoryEntry,
-        DiskUsage, FileAction, FileChange, FileEntry, FileRoot, GetDirectory, ListFiles, ListRoots,
-        ListedFile, MoveFile, RootInfo, ZipFiles, Zipped,
+        DiskUsage, FileAction, FileChange, FileEntry, FileRoot, GcodeDetails, GcodeMetadata,
+        GetDirectory, GetMetadata, ListFiles, ListRoots, ListThumbnails, ListedFile, MoveFile,
+        RootInfo, ScanMetadata, ThumbnailDetails, ZipFiles, Zipped,
     },
 };
 
-use self::announce::{announce, permissions};
+use self::{
+    announce::{announce, permissions},
+    metadata::{Reading, follow, gcode_at, kept_in_folder},
+};
 use crate::{
     ApiError, App, Context, Registry, RegistryError, Route,
     files::{GCODES, Pace},
+    turns::Urgency,
 };
 
 const DEFAULT_ROOT: &str = GCODES;
@@ -68,7 +78,29 @@ pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
         Some(Route::post("/server/files/zip")),
         zip_files,
     )?;
+    registry.add(
+        GetMetadata::METHOD,
+        Some(Route::get("/server/files/metadata")),
+        metadata,
+    )?;
+    registry.add(
+        ScanMetadata::METHOD,
+        Some(Route::post("/server/files/metascan")),
+        scan_metadata,
+    )?;
+    registry.add(
+        ListThumbnails::METHOD,
+        Some(Route::get("/server/files/thumbnails")),
+        thumbnails,
+    )?;
     registry.add(DeleteFile::METHOD, None, delete_file)
+}
+
+pub async fn run(app: &App) -> Infallible {
+    tokio::select! {
+        never = watch::watch(app) => never,
+        never = metadata::look_over(app) => never,
+    }
 }
 
 pub fn transfers() -> Router<App> {
@@ -83,6 +115,18 @@ pub fn transfers() -> Router<App> {
 }
 
 async fn change(
+    app: &App,
+    pace: Pace,
+    work: impl FnOnce(&Arc<Files>) -> Result<Change, FilesError> + Send + 'static,
+) -> Result<FileChange, ApiError> {
+    let change = change_without_gcodes(app, pace, work).await?;
+
+    follow(app, &change).await;
+
+    Ok(change)
+}
+
+async fn change_without_gcodes(
     app: &App,
     pace: Pace,
     work: impl FnOnce(&Arc<Files>) -> Result<Change, FilesError> + Send + 'static,
@@ -132,12 +176,19 @@ async fn roots(context: Context, _asked: ListRoots) -> Result<Vec<FileRoot>, Api
 
 async fn directory(context: Context, asked: GetDirectory) -> Result<Directory, ApiError> {
     let address = Address::parse(asked.path.as_deref().unwrap_or(DEFAULT_ROOT))?;
+    let folder = address.clone();
 
     let listing = context
         .app
         .files()
         .run(Pace::Quick, move |files| files.list_folder(&address))
         .await?;
+
+    let details = if asked.extended && folder.root == GCODES {
+        details_of_listed(&context.app, folder.path, &listing).await
+    } else {
+        vec![None; listing.files.len()]
+    };
 
     Ok(Directory {
         dirs: listing
@@ -153,11 +204,13 @@ async fn directory(context: Context, asked: GetDirectory) -> Result<Directory, A
         files: listing
             .files
             .into_iter()
-            .map(|Entry { name, info }| FileEntry {
+            .zip(details)
+            .map(|(Entry { name, info }, gcode)| FileEntry {
                 modified: info.modified,
                 size: info.size,
                 permissions: permissions(info.permissions),
                 filename: name,
+                gcode,
             })
             .collect(),
         disk_usage: DiskUsage {
@@ -172,13 +225,86 @@ async fn directory(context: Context, asked: GetDirectory) -> Result<Directory, A
     })
 }
 
+async fn details_of_listed(
+    app: &App,
+    folder: RelativePath,
+    listing: &Listing,
+) -> Vec<Option<Box<GcodeDetails>>> {
+    let versions = listing.files.iter().map(|Entry { name, info }| {
+        let version = FileVersion {
+            size: info.size,
+            modified: info.modified,
+        };
+
+        (name.clone(), version)
+    });
+
+    let details = kept_in_folder(app, folder, versions.collect()).await;
+
+    let is_one_unread = listing.files.iter().zip(&details).any(|(file, details)| {
+        details.is_none()
+            && file.info.size > 0
+            && RelativePath::parse(&file.name).is_ok_and(|name| is_readable_gcode(&name))
+    });
+
+    if is_one_unread {
+        app.gcodes().look_over();
+    }
+
+    details
+}
+
+async fn metadata(context: Context, asked: GetMetadata) -> Result<GcodeMetadata, ApiError> {
+    let path = RelativePath::parse(&asked.filename)?;
+
+    gcode_at(
+        &context.app,
+        &path,
+        Reading::IfChanged,
+        Urgency::SomeoneWaits,
+    )
+    .await?
+    .map(metadata::Gcode::into_metadata)
+    .ok_or(ApiError::MetadataMissing(asked.filename))
+}
+
+async fn scan_metadata(context: Context, asked: ScanMetadata) -> Result<GcodeMetadata, ApiError> {
+    let path = RelativePath::parse(&asked.filename)?;
+
+    if !is_readable_gcode(&path) {
+        return Err(ApiError::NotGcode(asked.filename));
+    }
+
+    gcode_at(&context.app, &path, Reading::Again, Urgency::SomeoneWaits)
+        .await?
+        .map(metadata::Gcode::into_metadata)
+        .ok_or(ApiError::MetadataMissing(asked.filename))
+}
+
+async fn thumbnails(
+    context: Context,
+    asked: ListThumbnails,
+) -> Result<Vec<ThumbnailDetails>, ApiError> {
+    let path = RelativePath::parse(&asked.filename)?;
+
+    let gcode = gcode_at(
+        &context.app,
+        &path,
+        Reading::IfChanged,
+        Urgency::SomeoneWaits,
+    )
+    .await?;
+
+    Ok(gcode.map_or_default(|gcode| gcode.thumbnails()))
+}
+
 async fn create_directory(
     context: Context,
     asked: CreateDirectory,
 ) -> Result<FileChange, ApiError> {
     let address = Address::parse(&asked.path)?;
 
-    change(&context.app, Pace::Quick, move |files| {
+    change_without_gcodes(&context.app, Pace::Quick, move |files| {
         files.create_folder(&address)
     })
     .await

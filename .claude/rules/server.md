@@ -21,7 +21,7 @@ paths:
 - **`App` is a cheap clone** holding what components share: `app.klippy()` is the link to Klipper, `app.print()`
   knows whether a print is on. It starts the link, so it is made inside a tokio runtime. Without `klippy.socket`
   the link looks at `/tmp/klippy_uds`, and without `files.data` the store is made in `~/printer_data`, so a test
-  always sets both, and `files.klipper`.
+  always sets both, and `files.klipper`. `gcodes().until_looked_over()` waits for the files to be settled.
 - **`app.host()` is the computer `tillerd` runs on** (`machine.md`). `App::new` alone looks at the real one;
   `App::assemble` takes `Machine::absent()`, which knows nothing, samples nothing and has no D-Bus, and a test about
   the host brings its own through `App::assemble_on`. So no test can reach the owner's services.
@@ -35,6 +35,8 @@ paths:
 - **Blocking work** (files, `redb`, hashing) runs in `spawn_blocking`.
 - **Files are worked on through `FileWork::run`**, which moves it off the runtime. `Pace::Long` (copying, zipping)
   waits for one of `Limits::long_file_work` turns, so it cannot use up the threads everything else needs.
+- **What a component does without being asked** runs in `components::run`, which `serve` polls beside the server, so it
+  ends with it.
 - **The store is worked on through `app.store()`**, `read` or `write`, off the runtime. They get their turn in the order
   they asked, so a client's saves land as sent; a handler therefore asks before any other `await`. Whatever needs
   the store to itself (compacting, backups) is a `write` too.

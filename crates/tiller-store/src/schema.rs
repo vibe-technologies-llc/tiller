@@ -3,19 +3,20 @@ use redb::{
     WriteTransaction,
 };
 
-use crate::StoreError;
+use crate::{StoreError, gcode_file::GcodeRow};
 
-pub const SCHEMA: u32 = 2;
+pub const SCHEMA: u32 = 3;
 
 pub(crate) const ABOUT: TableDefinition<&str, u32> = TableDefinition::new("about");
 pub(crate) const SCHEMA_KEY: &str = "schema";
 pub(crate) const ITEMS: TableDefinition<(&str, &str), &[u8]> = TableDefinition::new("items");
 pub(crate) const USERS: TableDefinition<&str, &[u8]> = TableDefinition::new("users");
 pub(crate) const ACCESS: TableDefinition<&str, &str> = TableDefinition::new("access");
+pub(crate) const GCODE_FILES: TableDefinition<&str, GcodeRow> = TableDefinition::new("gcode_files");
 
 type Step = fn(&WriteTransaction) -> Result<(), StoreError>;
 
-const STEPS: [Step; SCHEMA as usize] = [make_items, make_accounts];
+const STEPS: [Step; SCHEMA as usize] = [make_items, make_accounts, make_gcode_files];
 
 pub(crate) fn upgrade(write: &WriteTransaction, found: u32) -> Result<(), StoreError> {
     STEPS
@@ -37,6 +38,12 @@ fn make_accounts(write: &WriteTransaction) -> Result<(), StoreError> {
     Ok(())
 }
 
+fn make_gcode_files(write: &WriteTransaction) -> Result<(), StoreError> {
+    write.open_table(GCODE_FILES)?;
+
+    Ok(())
+}
+
 pub(crate) fn replace_all_but_about(
     to: &WriteTransaction,
     from: &ReadTransaction,
@@ -52,7 +59,10 @@ pub(crate) fn replace_all_but_accounts(
     to: &WriteTransaction,
     from: &ReadTransaction,
 ) -> Result<Vec<String>, StoreError> {
-    Ok(vec![replace(to, from, ITEMS)?])
+    Ok(vec![
+        replace(to, from, ITEMS)?,
+        replace(to, from, GCODE_FILES)?,
+    ])
 }
 
 fn replace<K: Key + 'static, V: Value + 'static>(

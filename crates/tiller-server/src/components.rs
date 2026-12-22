@@ -5,6 +5,8 @@ mod machine;
 mod printer;
 mod server;
 
+use std::convert::Infallible;
+
 use axum::Router;
 
 use crate::{App, Registry, RegistryError};
@@ -28,4 +30,8 @@ pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
 
 pub fn transfers() -> Router<App> {
     files::transfers()
+}
+
+pub async fn run(app: &App) -> Infallible {
+    files::run(app).await
 }

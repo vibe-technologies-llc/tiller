@@ -54,6 +54,12 @@ pub enum FilesError {
         expected: String,
         calculated: String,
     },
+    #[error("only the changes in {watched} folders are noticed, no more can be watched")]
+    OutOfWatches { watched: usize },
+    #[error("there is more than the {limit} files and folders changes are noticed in")]
+    TooMuchToWatch { limit: usize },
+    #[error("changes made elsewhere cannot be noticed")]
+    Unwatchable(#[source] io::Error),
     #[error("there is not enough room left on the disk")]
     NoRoom,
     #[error("tillerd has no permission to do this with {}", .0.display())]
