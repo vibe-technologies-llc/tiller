@@ -17,7 +17,7 @@
   narrowest item.
 - **Modules are `name.rs` beside `name/`**, never `mod.rs`. A crate's `lib.rs` holds only `mod` and
   `pub use`.
-- **Unbuilt paths return an error that names what is missing** (`GcodeError::MetadataNotBuilt`). No
+- **Unbuilt paths return an error that names what is missing** (a `NotBuilt` variant). No
   `todo!()`, `unimplemented!()` or panic stands in for one.
 - **Time is passed in.** Logic takes the current moment as an argument, so tests never sleep.
 - **Tests run under `cargo nextest`.** A test names the behaviour it holds, as a sentence.

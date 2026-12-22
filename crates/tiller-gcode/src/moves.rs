@@ -1,0 +1,188 @@
+use crate::{
+    first_layer::{Feature, FirstLayer},
+    motion::{Command, Motion},
+    number,
+};
+
+const LAYERS_WITH_A_HEIGHT: usize = 2;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Mark {
+    NextLayer { index: Option<u32> },
+    Feature(Feature),
+    LayerTop(f64),
+    LayerHeight(f64),
+}
+
+impl Mark {
+    fn parse(comment: &str) -> Option<Self> {
+        if matches!(comment, "LAYER_CHANGE" | "CHANGE_LAYER") {
+            return Some(Self::NextLayer { index: None });
+        }
+
+        let after = |prefix: &str| comment.strip_prefix(prefix).map(str::trim);
+
+        if let Some(name) = after("TYPE:")
+            .or_else(|| after("FEATURE:"))
+            .or_else(|| after("feature "))
+        {
+            return Some(Self::Feature(feature(name)));
+        }
+
+        if let Some(height) = after("Z:").or_else(|| after("Z_HEIGHT:")) {
+            return number::leading(height).map(Self::LayerTop);
+        }
+
+        if let Some(height) = after("HEIGHT:") {
+            return number::leading(height).map(Self::LayerHeight);
+        }
+
+        Self::numbered_layer(comment)
+    }
+
+    fn numbered_layer(comment: &str) -> Option<Self> {
+        if let Some(index) = comment.strip_prefix("LAYER:") {
+            return Some(Self::NextLayer {
+                index: number::leading_integer(index),
+            });
+        }
+
+        let from_zero = comment
+            .strip_prefix("--- layer ")
+            .or_else(|| comment.strip_prefix("<layer "))
+            .and_then(number::leading_integer);
+
+        let from_one = || {
+            let (index, _) = comment.strip_prefix("layer ")?.split_once(", Z")?;
+
+            index.parse::<u32>().ok()?.checked_sub(1)
+        };
+
+        from_zero
+            .or_else(from_one)
+            .map(|index| Self::NextLayer { index: Some(index) })
+    }
+}
+
+fn feature(name: &str) -> Feature {
+    let is_named = |prefix: &str| {
+        name.get(..prefix.len())
+            .is_some_and(|start| start.eq_ignore_ascii_case(prefix))
+    };
+
+    if is_named("skirt") {
+        Feature::Skirt
+    } else if name.eq_ignore_ascii_case("custom") {
+        Feature::StartCode
+    } else {
+        Feature::Part
+    }
+}
+
+#[derive(Debug, Default)]
+pub struct Temperatures {
+    pub extruder: Option<f64>,
+    pub bed: Option<f64>,
+    pub chamber: Option<f64>,
+}
+
+#[derive(Debug, Default)]
+pub struct Moves {
+    motion: Motion,
+    feature: Feature,
+    layer_index: Option<u32>,
+    layer_heights: [Option<f64>; LAYERS_WITH_A_HEIGHT],
+    highest_printed: Option<f64>,
+    highest_marked: Option<f64>,
+    pub waited_for: Temperatures,
+    pub first_layer: FirstLayer,
+}
+
+impl Moves {
+    pub fn read_command(&mut self, command: &Command) {
+        self.read_temperature(command);
+
+        let Some(stroke) = self.motion.apply(command) else {
+            return;
+        };
+
+        if self.feature != Feature::StartCode {
+            self.highest_printed = higher(self.highest_printed, stroke.height);
+        }
+
+        self.first_layer.draw(&stroke, self.feature);
+    }
+
+    fn read_temperature(&mut self, command: &Command) {
+        let target = match (command.letter, command.number) {
+            (b'M', 109) => &mut self.waited_for.extruder,
+            (b'M', 190) => &mut self.waited_for.bed,
+            (b'M', 191) => &mut self.waited_for.chamber,
+            _ => return,
+        };
+
+        *target = target.or_else(|| command.value(b'S').filter(|degrees| *degrees > 0.0));
+    }
+
+    pub fn read_comment(&mut self, comment: &str) {
+        match Mark::parse(comment) {
+            Some(Mark::NextLayer { index }) => {
+                self.layer_index = index;
+                self.first_layer.next_layer();
+            }
+
+            Some(Mark::Feature(feature)) => self.feature = feature,
+
+            Some(Mark::LayerTop(top)) => {
+                self.highest_marked = higher(self.highest_marked, Some(top));
+            }
+
+            Some(Mark::LayerHeight(height)) => {
+                let layer = self
+                    .layer_index
+                    .and_then(|index| self.layer_heights.get_mut(usize::try_from(index).ok()?));
+
+                if let Some(layer) = layer {
+                    layer.get_or_insert(height);
+                }
+            }
+
+            None => {}
+        }
+    }
+
+    pub fn skip(&mut self) {
+        self.motion.lose_position();
+        self.first_layer.give_up();
+        self.feature = Feature::Part;
+        self.layer_index = None;
+        self.highest_printed = None;
+        self.highest_marked = None;
+    }
+
+    pub fn after_a_skip(&self) -> Self {
+        let mut moves = Self {
+            motion: self.motion.clone(),
+            ..Self::default()
+        };
+
+        moves.skip();
+        moves
+    }
+
+    pub fn highest(&self) -> Option<f64> {
+        self.highest_marked.or(self.highest_printed)
+    }
+
+    pub fn layers_counted_from_marks(&self) -> Option<u32> {
+        self.layer_index?.checked_add(1)
+    }
+
+    pub fn marked_layer_height(&self, index: usize) -> Option<f64> {
+        *self.layer_heights.get(index)?
+    }
+}
+
+fn higher(one: Option<f64>, other: Option<f64>) -> Option<f64> {
+    one.into_iter().chain(other).reduce(f64::max)
+}

@@ -21,6 +21,7 @@ paths:
 | Website | `leptos`, client-side only | Rust, so it shares `tiller-client` with the desktop app |
 | Website bindings | `wasm-bindgen`, `wasm-bindgen-cli-support` | One exact version for both, so no tool is installed |
 | Desktop UI | `gpui`, `gpui_platform` | From git, pinned by `rev`, both at the same one |
+| Thumbnails | `png`, `qoi` | Pure Rust, only to turn a QOI into a PNG; `image` carries far more |
 | Outgoing TLS | `rustls` with `ring` | `graviola` needs AES instructions a Pi 4 lacks; `aws-lc` is a heavier C build |
 
 - A `gpui` bump is its own commit, with gpui's recommended `[patch.crates-io]` entries kept in step.

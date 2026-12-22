@@ -18,6 +18,12 @@ files.
   otherwise from the first layer's bounds, which `tillerd` reads from the file and leaves in the
   macro's variables just before it starts a print. A variable names the file it was measured from, so
   a stale one is never used. With neither, it purges at the front edge of the bed.
+- **The first layer's bounds are the part's**: outlines of labelled objects when every one has them,
+  otherwise extruding moves without the start code and the skirt. Slicers that call a brim a skirt
+  (PrusaSlicer, Cura) are told apart by their settings, and a brim counts as part. Without layer marks a
+  layer ends where the nozzle prints higher, and a lone line narrower than 5 mm before that is a purge.
+- **No bounds rather than wrong ones**: unlabelled parts printed one after another, or a first layer longer
+  than is read, give none, and the macro purges at the bed's edge.
 - **Settings are `[purge]` in `tiller.toml`**, written into the macro's variables; a parameter on the
   call wins over them. Amounts are lengths of filament and flows in mm³/s, so a nozzle or filament
   change needs no retuning; the feed rate follows from them.
