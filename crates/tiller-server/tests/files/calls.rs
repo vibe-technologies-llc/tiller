@@ -1,4 +1,4 @@
-use std::fs;
+use std::{collections::BTreeSet, fs};
 
 use serde_json::{Value, json};
 use tiller_files::Address;
@@ -10,8 +10,8 @@ fn assert_shaped_like(reply: &Value, documented: &Value) {
     match (reply, documented) {
         (Value::Object(reply), Value::Object(documented)) => {
             assert_eq!(
-                reply.keys().collect::<Vec<_>>(),
-                documented.keys().collect::<Vec<_>>()
+                reply.keys().collect::<BTreeSet<_>>(),
+                documented.keys().collect::<BTreeSet<_>>()
             );
 
             for (key, value) in documented {

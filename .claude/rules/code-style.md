@@ -21,3 +21,5 @@
   `todo!()`, `unimplemented!()` or panic stands in for one.
 - **Time is passed in.** Logic takes the current moment as an argument, so tests never sleep.
 - **Tests run under `cargo nextest`.** A test names the behaviour it holds, as a sentence.
+- **The keys of a JSON object have no order.** gpui turns on `serde_json`'s `preserve_order`, so the same test sees
+  them sorted under `-p` and as sent under `--workspace`, which is what CI runs. Compare values or sets, not lists.

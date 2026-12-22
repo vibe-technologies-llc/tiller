@@ -30,11 +30,20 @@ what has to land first. Sections are in the order to work through them, and so a
 
 ## Files and jobs
 
-- **[L] The file manager.** `tiller-files` has paths and roots only. `server.files.*`: list, directories, upload,
-  download, move, copy, delete, zip, `notify_filelist_changed`, disk use, watching for changes made elsewhere.
-  Metadata from `read_metadata`, completed with size, times, uuid and the images written to `.thumbs`, a 32x32 PNG
-  among them even when the file has none. The file being printed is held. **Done when** OrcaSlicer uploads and
-  starts a print, and an edit over SSH shows up by itself.
+- **[M] [needs: the database] The file manager's metadata.** `server.files.*` lists, moves and transfers. Still
+  missing: metadata from `read_metadata`, completed with size, times, uuid and the images written to `.thumbs`, a
+  32x32 PNG among them even when the file has none; `metadata`, `metascan`, `thumbnails`; noticing changes made
+  elsewhere. **Done when** an edit over SSH shows up by itself, once, and a listing of ten thousand files is quick.
+- **[S] [decision] Links out of the roots.** Installers link `mainsail.cfg` and KAMP's macros into `config` from folders
+  beside it, and those links are refused. Recommended: `[files] linked`, a list of folders such links may lead to,
+  read only, empty by default, with the refusal naming the setting. **Done when** the owner has chosen and it is filed
+  as work.
+- **[S] Uploads of `.ufp` packages.** Cura's format, unpacked into its G-code and picture as Moonraker does. **Done
+  when** one uploaded from Cura is listed as a G-code file.
+- **[S] A log behind `moonraker.log`.** The route answers 404, since `tillerd` writes no file. **Done when** it serves
+  the journal's lines of `tillerd`, or a bounded file where there is no journal.
+- **[S] [needs: printer endpoints] Klipper's folders from Klipper.** `info` names its source and its log; `[files]`
+  assumes `~/klipper` and `logs/klippy.log`. **Done when** an installation elsewhere works unconfigured.
 - **[M] The database.** `server.database.*` over `Store`: namespaces, nested keys, listing,
   backups, compaction, protected namespaces. **Done when** Mainsail keeps its settings across a restart.
 - **[M] [needs: printer endpoints, the database] History.** Every job with its metadata, totals, reset,
@@ -45,7 +54,7 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[S] [needs: printer endpoints] Temperature and console stores.** `server.temperature_store` and
   `server.gcode_store`, sized by configuration. **Done when** a client that just connected draws twenty minutes of
   curve.
-- **[M] [needs: the file manager] Uploads from slicers that speak OctoPrint.** `/api/version`, `/api/files/local`,
+- **[M] Uploads from slicers that speak OctoPrint.** `/api/version`, `/api/files/local`,
   `/api/job`, `/api/printer`. **Done when** PrusaSlicer's test button is green and its upload starts.
 - **[M] Cancelling one object.** Add object definitions to files whose slicer left only
   comments, streamed. **Done when** a Cura file without labels can have one object cancelled.
@@ -55,7 +64,7 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[S] Metadata against real files.** Only OrcaSlicer's own output has been read; the other fixtures were written
   from Moonraker's patterns. Slice one model in each of Cura, PrusaSlicer, SuperSlicer, BambuStudio, Simplify3D,
   ideaMaker, KiriMoto and IceSL. **Done when** each gives what Moonraker gives, or a rule says why not.
-- **[L] [needs: the file manager] Time-lapse.** Frames on layer change, `ffmpeg` run as a program, the `timelapse`
+- **[L] Time-lapse.** Frames on layer change, `ffmpeg` run as a program, the `timelapse`
   root. **Done when** a simulated print yields a video.
 
 ## Purging and Klipper macros
@@ -71,7 +80,7 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[M] Parking near the part and an adaptive mesh.** `TILLER_PARK` waits for the last
   degrees close to where the purge starts; `TILLER_MESH` probes only the part's area, over Klipper's own
   adaptive mesh. **Done when** both render safely for the same printers as the purge.
-- **[M] [needs: the file manager] Installing the macros.** Put the files in place, add the `[include]`, show the
+- **[M] Installing the macros.** Put the files in place, add the `[include]`, show the
   one line for `PRINT_START`, notice an older or edited copy, and offer to move from KAMP's settings. **Done
   when** a fresh Klipper configuration purges after two presses.
 
@@ -94,7 +103,7 @@ what has to land first. Sections are in the order to work through them, and so a
   it alone.
 - **[M] [needs: both shells] Console.** Coloured output, history, completion from `gcode/help`, filters. In both.
   **Done when** a macro is found by typing part of it.
-- **[L] [needs: both shells, the file manager] Files.** Folders, sorting, columns, search, thumbnails, upload by
+- **[L] [needs: both shells, the file manager's metadata] Files.** Folders, sorting, columns, search, thumbnails, upload by
   dropping, move, rename, delete, print, add to the queue; the configuration files with an editor that knows
   Klipper's syntax. In both. **Done when** `printer.cfg` can be edited and Klipper restarted from it.
 - **[M] [needs: both shells, history] History and statistics.** The list, its filters, totals, charts, reprinting.
@@ -192,5 +201,5 @@ what has to land first. Sections are in the order to work through them, and so a
   for them. **Done when** CI runs its tests on both.
 - **[S] [needs: printer endpoints] On a Pi.** Memory and load of `tillerd` during a print on a Raspberry Pi 3.
   **Done when** the numbers are in the README and lower than Moonraker's.
-- **[M] [needs: the file manager] Fuzz what comes from outside.** Socket frames, JSON-RPC, G-code, thumbnails,
+- **[M] Fuzz what comes from outside.** Socket frames, JSON-RPC, G-code, thumbnails,
   `RelativePath`, themes. **Done when** each target runs for ten minutes clean.
