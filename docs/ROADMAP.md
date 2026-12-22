@@ -34,11 +34,7 @@ what has to land first. Sections are in the order to work through them, and so a
   `/printer/objects/*` reads its query its own way (`?webhooks&toolhead=position`), and nothing changes on a
   GET. The refusals of `safety.md`. **Done when** a subscribed client sees a
   simulated print from start to end.
-- **[M] The session in full.** `Session` in `tiller-client` ignores replies. Match them to calls, run the
-  opening sequence (identify, info, list, subscribe), keep temperature history and the console, tell what
-  changed, and say why an action is not offered. **Done when** a recorded conversation with a server is
-  replayed into it and the printer reads right at every step.
-- **[M] [needs: the session in full] The link of the native apps.** `tiller-link` holds an address and a
+- **[M] The link of the native apps.** `tiller-link` holds an address and a
   backoff. Add the WebSocket on `tokio`, a silence limit, reconnecting and dropping what was not sent. **Done
   when** a session follows `tillerd` through a restart.
 
@@ -90,12 +86,17 @@ what has to land first. Sections are in the order to work through them, and so a
 
 ## The apps
 
-- **[L] [needs: the session in full] The website's shell.** The socket, routes, the sidebar and its phone form,
+- **[L] The website's shell.** The socket, routes, the sidebar and its phone form,
   the emergency stop on every page, being offline, dialogs, toasts, the components pages are made of. **Done
   when** it follows a simulated printer on a phone's width and on a desktop's.
 - **[L] [needs: the link of the native apps] The desktop app's shell.** The same in GPUI, with printers added by
   address, remembered, and the text field and components pages are made of. **Done when** it follows a simulated
   printer and comes back after the server restarts.
+- **[S] A refused jog leaves the printer in relative mode.** `Script::after` in `tiller-client` saves the state,
+  sends `G91`, moves and restores; Klipper stops a script at the first refusal, so `G91` stays on and the next typed
+  `G1` goes somewhere else. **Done when** a jog refused by the simulator leaves `absolute_coordinates` as it was.
+- **[S] Output pins and lights in the session.** `tiller-client` reads fans and heaters but not `output_pin`, `led`
+  and their kin. Typed views and actions for them. **Done when** a pin is set and a light coloured in a session test.
 - **[L] [needs: both shells] Dashboard.** Job with thumbnail, progress, layers and times; temperatures with a
   chart, targets and presets; moving and homing; extruder, speed, flow, live Z offset; fans and outputs; macros;
   cameras. Laid out by its owner. In both. **Done when** a print can be started, tuned, paused and cancelled from
