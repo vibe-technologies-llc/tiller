@@ -21,7 +21,7 @@ impl Future for Call {
     fn poll(mut self: Pin<&mut Self>, context: &mut Context) -> Poll<Reply> {
         let reply = ready!(Pin::new(&mut self.reply).poll(context));
 
-        Poll::Ready(reply.unwrap_or(Err(KlippyError::Disconnected)))
+        Poll::Ready(reply.unwrap_or(Err(KlippyError::HungUp)))
     }
 }
 

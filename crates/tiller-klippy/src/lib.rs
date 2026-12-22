@@ -26,5 +26,5 @@ pub use self::{
     remote_methods::RemoteMethod,
     snapshot::Snapshot,
     socket::{SocketReader, SocketWriter},
-    subscription::Subscription,
+    subscription::{Hold, Subscription},
 };

@@ -104,6 +104,13 @@ impl Board {
                 .is_some_and(|state| state == "ready")
     }
 
+    pub fn reach(&self) -> Reach {
+        match self.stage {
+            Stage::Away => Reach::BeforeReady,
+            Stage::Listing(reach) | Stage::Following(reach) => reach,
+        }
+    }
+
     pub fn is_subscribing(&self) -> bool {
         self.asked.is_some()
     }

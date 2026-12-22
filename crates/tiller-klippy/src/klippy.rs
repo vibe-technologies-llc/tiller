@@ -1,5 +1,6 @@
 use std::{path::PathBuf, sync::Arc};
 
+use serde::Serialize;
 use serde_json::{Map, Value};
 use tiller_protocol::{
     StatusTree,
@@ -8,9 +9,20 @@ use tiller_protocol::{
 use tokio::{sync::watch, task::AbortHandle};
 
 use crate::{
-    Bridge, Call, Events, KlippyError, RemoteMethod, Snapshot, Subscription, calls::Priority,
-    connection::keep_connected, link::Link, socket::connect, subscription::Slot,
+    Bridge, Call, Events, KlippyError, RemoteMethod, Snapshot, Subscription,
+    board::NoParams,
+    calls::Priority,
+    connection::keep_connected,
+    link::Link,
+    selection::Selection,
+    socket::connect,
+    subscription::{Hold, Slot},
 };
+
+#[derive(Debug, Serialize)]
+struct Query {
+    objects: Selection,
+}
 
 #[derive(Debug)]
 struct Keeper(AbortHandle);
@@ -42,8 +54,17 @@ impl Klippy {
         self.send(method, params, Priority::InTurn)
     }
 
+    pub async fn query(&self, objects: ObjectSelection) -> Result<ObjectStatus, KlippyError> {
+        let query = Query {
+            objects: self.link.within_reach(objects),
+        };
+        let status = self.send("objects/query", &query, Priority::InTurn).await?;
+
+        Ok(serde_json::from_value(status)?)
+    }
+
     pub fn emergency_stop(&self) -> Call {
-        self.send("emergency_stop", &Map::new(), Priority::EmergencyStop)
+        self.send("emergency_stop", &NoParams {}, Priority::EmergencyStop)
     }
 
     pub fn watch(&self) -> watch::Receiver<Snapshot> {
@@ -62,8 +83,22 @@ impl Klippy {
     }
 
     pub async fn subscribe(&self, objects: ObjectSelection) -> Subscription {
+        let mut subscription = self.enter(objects);
+
+        subscription.initial = subscription.next().await;
+        subscription
+    }
+
+    pub fn hold(&self, objects: ObjectSelection) -> Hold {
+        Hold {
+            _subscription: self.enter(objects),
+        }
+    }
+
+    fn enter(&self, objects: ObjectSelection) -> Subscription {
         let slot = Arc::<Slot>::default();
-        let mut subscription = Subscription {
+
+        Subscription {
             id: self.link.enter(objects, Arc::clone(&slot)),
             klippy: self.clone(),
             slot,
@@ -71,10 +106,7 @@ impl Klippy {
                 eventtime: 0.0,
                 status: StatusTree::default(),
             },
-        };
-
-        subscription.initial = subscription.next().await;
-        subscription
+        }
     }
 
     pub fn register_remote_method(&self, name: &str) -> Result<RemoteMethod, KlippyError> {
@@ -99,7 +131,7 @@ impl Klippy {
         Ok(Bridge { reader, writer })
     }
 
-    fn send(&self, method: &str, params: &Map<String, Value>, priority: Priority) -> Call {
+    fn send(&self, method: &str, params: &impl Serialize, priority: Priority) -> Call {
         let (id, reply) = self.link.calls.call(method, params, priority);
 
         Call {

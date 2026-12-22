@@ -287,3 +287,51 @@ async fn many_come_and_go_at_once_while_klipper_talks() {
         .until(|simulator| simulator.subscriptions() == [objects(json!({"webhooks": null}))])
         .await;
 }
+
+#[tokio::test(start_paused = true)]
+async fn what_is_held_is_in_the_snapshot_without_anybody_reading() {
+    let bench = Bench::start(Arrival::Ready);
+    let hold = bench.klippy.hold(objects(json!({"fan": ["speed"]})));
+
+    reaches(&bench.klippy, KlippyState::Ready).await;
+
+    let speed = bench.klippy.read(|snapshot| {
+        snapshot
+            .status
+            .raw("fan")
+            .map(|fan| fan["speed"] == json!(0.0))
+    });
+
+    assert_eq!(speed, Some(true));
+
+    drop(hold);
+    bench
+        .simulator
+        .until(|simulator| simulator.subscriptions() == [objects(json!({"webhooks": null}))])
+        .await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_query_keeps_to_what_klipper_has_loaded() {
+    let bench = Bench::start(Arrival::Starting);
+    let wanted = objects(json!({"webhooks": ["state"], "extruder": ["target"]}));
+
+    reaches(&bench.klippy, KlippyState::Startup).await;
+
+    let early = bench.klippy.query(wanted.clone()).await.unwrap();
+
+    bench.simulator.finish_startup().unwrap();
+    bench.advance(0.25);
+    reaches(&bench.klippy, KlippyState::Ready).await;
+
+    let ready = bench.klippy.query(wanted).await.unwrap();
+
+    assert_eq!(
+        early.status,
+        status(json!({"webhooks": {"state": "startup"}}))
+    );
+    assert_eq!(
+        ready.status,
+        status(json!({"webhooks": {"state": "ready"}, "extruder": {"target": 0.0}}))
+    );
+}

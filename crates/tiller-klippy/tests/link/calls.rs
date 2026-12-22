@@ -141,7 +141,7 @@ async fn a_call_in_flight_is_told_that_klipper_went_away_and_is_not_repeated() {
         .await;
     bench.simulator.drop_connections();
 
-    assert!(matches!(heating.await, Err(KlippyError::Disconnected)));
+    assert!(matches!(heating.await, Err(KlippyError::HungUp)));
 
     bench.settle_after_reconnecting().await;
 

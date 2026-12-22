@@ -26,7 +26,8 @@ listener or call.
   own, or an update read after it would be overwritten by the older answer.
 - **`call` queues at once**, before it is awaited, so two calls keep their order. Dropping it takes back what is not
   written yet. The stop has a queue of its own, ahead of the other and without a limit, and dropping its call does
-  not take it back. Everything queued or unanswered ends in `Disconnected` when Klipper goes.
+  not take it back. When Klipper goes, what was not sent ends in `Disconnected`, what was sent
+  and not answered in `HungUp`.
 - **Locks are taken in the order snapshot, board, calls.** Whoever holds a borrowed `Snapshot` (inside `read`, or
   from `watch`) stalls the reader and must not `subscribe`; calling and stopping are safe. Copy out what is needed.
 - **Before `ready` only `webhooks`, `configfile` and `gcode` are subscribed to**, whatever was asked: `get_status` of
@@ -36,6 +37,8 @@ listener or call.
 - **`subscribe` never fails.** While Klipper is away its initial status is empty; everything follows as an update
   once Klipper is ready. After a restart a subscriber gets its whole status again, with null for what is gone. The
   snapshot's status is empty while Klipper is away, so a print that ended with it is not taken for a running one.
+- **`hold` keeps objects in the snapshot** with nobody reading updates; **`query`** asks once, and like a subscription
+  only for what is safe before `ready`.
 - **A slow subscriber has its updates merged into one**: the newest value is all a status is for, and the size stays
   that of the status. Output and state changes cannot be merged; `Events` keeps 1024 and answers `Missed` with the
   count, after which the state is in the snapshot. Events and status are separate queues, with no order between them.
@@ -64,7 +67,7 @@ added to the simulator, never mocked in the test.
 - Klipper's surprises, kept: a move is answered when queued, not when made; an unknown command is output and
   no error; a last line without a newline is not printed; a shutdown leaves the targets and turns a print
   to `paused`; after a shutdown `RESTART` ends in `error` and only `FIRMWARE_RESTART` helps; `gcode_move.speed`
-  is in mm/min.
+  is in mm/min; `SDCARD_PRINT_FILE` with an empty name is an internal error and shuts the printer down.
 - Before `ready` only `gcode`, `webhooks` and `configfile` exist, and no `pause_resume/*`, as in a Klipper whose
   configuration has not loaded. A restart is 1 s without a socket, then 2 s of `startup`.
 - Not as in Klipper: a query is answered at once rather than at the next quarter second, moves have no

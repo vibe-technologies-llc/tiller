@@ -284,6 +284,23 @@ async fn only_gcode_files_inside_the_folder_can_be_opened() {
 }
 
 #[tokio::test]
+async fn printing_a_file_without_a_name_takes_klipper_down() {
+    let bench = Bench::ready();
+    let mut client = bench.connect().await;
+
+    let refused = client.script("SDCARD_PRINT_FILE FILENAME=\"\"").await;
+
+    assert_eq!(
+        refused,
+        Err("Internal error on command:\"SDCARD_PRINT_FILE\"".to_owned())
+    );
+    assert_eq!(
+        bench.simulator.status().raw("webhooks").unwrap()["state"],
+        json!("shutdown")
+    );
+}
+
+#[tokio::test]
 async fn the_print_is_the_same_however_the_time_is_cut() {
     let whole = Bench::ready();
     let pieces = Bench::ready();

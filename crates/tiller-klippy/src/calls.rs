@@ -2,7 +2,7 @@ use std::collections::{HashMap, VecDeque};
 
 use parking_lot::Mutex;
 use serde::Serialize;
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 use tokio::sync::{Notify, oneshot};
 
 use crate::KlippyError;
@@ -83,7 +83,7 @@ impl Calls {
     pub fn call(
         &self,
         method: &str,
-        params: &Map<String, Value>,
+        params: &impl Serialize,
         priority: Priority,
     ) -> (u64, oneshot::Receiver<Reply>) {
         let (sender, receiver) = oneshot::channel();
@@ -154,6 +154,8 @@ impl Calls {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::Map;
+
     use super::*;
 
     fn methods(calls: &Calls) -> Vec<String> {
@@ -176,7 +178,7 @@ mod tests {
     #[test]
     fn a_stop_is_written_before_everything_that_waits_even_when_the_queue_is_full() {
         let calls = opened();
-        let nothing = Map::new();
+        let nothing = Map::<String, Value>::new();
 
         let mut waiting: Vec<_> = (0..MOST_WAITING)
             .map(|_| calls.call("gcode/script", &nothing, Priority::InTurn))
@@ -201,8 +203,16 @@ mod tests {
     fn a_stop_is_written_even_if_nobody_waits_for_its_answer() {
         let calls = opened();
 
-        let (script, _) = calls.call("gcode/script", &Map::new(), Priority::InTurn);
-        let (stop, _) = calls.call("emergency_stop", &Map::new(), Priority::EmergencyStop);
+        let (script, _) = calls.call(
+            "gcode/script",
+            &Map::<String, Value>::new(),
+            Priority::InTurn,
+        );
+        let (stop, _) = calls.call(
+            "emergency_stop",
+            &Map::<String, Value>::new(),
+            Priority::EmergencyStop,
+        );
 
         calls.give_up(script);
         calls.give_up(stop);
@@ -214,8 +224,16 @@ mod tests {
     fn nothing_queued_outlives_the_connection() {
         let calls = opened();
 
-        let (_, mut script) = calls.call("gcode/script", &Map::new(), Priority::InTurn);
-        let (_, mut stop) = calls.call("emergency_stop", &Map::new(), Priority::EmergencyStop);
+        let (_, mut script) = calls.call(
+            "gcode/script",
+            &Map::<String, Value>::new(),
+            Priority::InTurn,
+        );
+        let (_, mut stop) = calls.call(
+            "emergency_stop",
+            &Map::<String, Value>::new(),
+            Priority::EmergencyStop,
+        );
 
         calls.close();
         calls.open();

@@ -44,6 +44,12 @@ impl Slot {
 }
 
 #[derive(Debug)]
+#[must_use = "the objects leave the snapshot when it is dropped"]
+pub struct Hold {
+    pub(crate) _subscription: Subscription,
+}
+
+#[derive(Debug)]
 pub struct Subscription {
     pub(crate) klippy: Klippy,
     pub(crate) id: u64,

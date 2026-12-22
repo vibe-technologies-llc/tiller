@@ -19,6 +19,13 @@ impl Klippy {
         self.forget_file();
 
         let named = command.required("FILENAME")?;
+
+        if named.is_empty() {
+            return Err(Refusal::Internal {
+                command: command.name().to_owned(),
+            });
+        }
+
         let filename = named.strip_prefix('/').unwrap_or(named);
         let size = self.sd.open(filename)?;
 

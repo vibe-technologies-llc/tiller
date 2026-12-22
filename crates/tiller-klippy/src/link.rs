@@ -55,6 +55,10 @@ impl Link {
             .add(Selection::from(objects), slot, &snapshot, &self.calls)
     }
 
+    pub fn within_reach(&self, objects: ObjectSelection) -> Selection {
+        Selection::from(objects).within(self.board.lock().reach())
+    }
+
     pub fn leave(&self, subscriber: u64) {
         self.board.lock().remove(subscriber, &self.calls);
     }
