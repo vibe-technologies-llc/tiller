@@ -1,5 +1,9 @@
-use gpui::{Rgba, rgb};
+use gpui::{App, BoxShadow, Global, Rgba, Styled, px, rgb};
+use tiller_client::Tone;
 use tiller_theme::{Colour, Theme};
+
+const BACKDROP: f32 = 0.8;
+const SELECTION: f32 = 0.35;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Skin {
@@ -11,6 +15,60 @@ pub struct Skin {
     pub text: Rgba,
     pub muted: Rgba,
     pub accent: Rgba,
+    pub accent_ink: Rgba,
+    pub good: Rgba,
+    pub warning: Rgba,
+    pub danger: Rgba,
+    pub heat: Rgba,
+}
+
+impl Global for Skin {}
+
+impl Skin {
+    pub fn of(cx: &App) -> Self {
+        *cx.global::<Self>()
+    }
+
+    pub fn tone(self, tone: Tone) -> Rgba {
+        match tone {
+            Tone::Quiet => self.muted,
+            Tone::Good => self.good,
+            Tone::Warning => self.warning,
+            Tone::Danger => self.danger,
+        }
+    }
+
+    pub fn backdrop(self) -> Rgba {
+        Rgba {
+            a: BACKDROP,
+            ..self.ground
+        }
+    }
+
+    pub fn selection(self) -> Rgba {
+        Rgba {
+            a: SELECTION,
+            ..self.accent
+        }
+    }
+
+    pub fn clear(self) -> Rgba {
+        Rgba {
+            a: 0.0,
+            ..self.panel
+        }
+    }
+
+    pub fn ring<S: Styled>(self, focused: S) -> S {
+        self.ring_in(self.accent, focused)
+    }
+
+    pub fn ring_in<S: Styled>(self, colour: Rgba, focused: S) -> S {
+        focused.shadow(vec![
+            BoxShadow::new(px(0.0), px(0.0), colour.into()).spread_radius(px(4.0)),
+            BoxShadow::new(px(0.0), px(0.0), self.ground.into()).spread_radius(px(2.0)),
+        ])
+    }
 }
 
 impl From<&Theme> for Skin {
@@ -27,6 +85,11 @@ impl From<&Theme> for Skin {
             text: paint(palette.text),
             muted: paint(palette.muted),
             accent: paint(palette.accent),
+            accent_ink: paint(palette.accent_ink),
+            good: paint(palette.good),
+            warning: paint(palette.warning),
+            danger: paint(palette.danger),
+            heat: paint(palette.heat),
         }
     }
 }

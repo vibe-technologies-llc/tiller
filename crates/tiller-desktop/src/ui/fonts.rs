@@ -3,6 +3,7 @@ use std::borrow::Cow;
 use gpui::App;
 
 pub const SANS: &str = "IBM Plex Sans";
+pub const MONO: &str = "Lilex";
 
 const FONTS: [&[u8]; 4] = [
     include_bytes!("../../../../assets/fonts/IBMPlexSans-Regular.ttf"),

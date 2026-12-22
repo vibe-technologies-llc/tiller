@@ -10,12 +10,27 @@ name = "tiller"
 path = "src/main.rs"
 
 [dependencies]
+async-channel.workspace = true
 clap.workspace = true
 gpui.workspace = true
 gpui_platform.workspace = true
+parking_lot.workspace = true
+serde.workspace = true
 thiserror.workspace = true
 tiller-client.workspace = true
+tiller-link.workspace = true
+tiller-protocol.workspace = true
 tiller-theme.workspace = true
+toml.workspace = true
+unicode-segmentation.workspace = true
+
+[dev-dependencies]
+futures-util.workspace = true
+gpui = { workspace = true, features = ["test-support"] }
+serde_json.workspace = true
+tempfile.workspace = true
+tokio.workspace = true
+tokio-tungstenite.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 gpui = { workspace = true, features = ["wayland", "x11"] }

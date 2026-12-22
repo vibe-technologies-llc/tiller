@@ -1,0 +1,222 @@
+use gpui::{
+    App, Div, ElementId, FocusHandle, IntoElement, RenderOnce, Role, SharedString, Stateful,
+    Window, div, prelude::*, px,
+};
+
+use crate::ui::{
+    parts::{
+        icon::{Glyph, Icon},
+        tooltip::{Tooltip, reason_below},
+    },
+    skin::Skin,
+};
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Look {
+    #[default]
+    Plain,
+    Primary,
+    Danger,
+    Bare,
+}
+
+type OnPress = Box<dyn Fn(&mut Window, &mut App)>;
+
+#[derive(IntoElement)]
+pub struct Button {
+    id: ElementId,
+    label: SharedString,
+    face: Face,
+    look: Look,
+    refused: Option<SharedString>,
+    is_busy: bool,
+    focus: Option<FocusHandle>,
+    on_press: Option<OnPress>,
+}
+
+#[derive(Clone, Copy)]
+enum Face {
+    Words(Option<Icon>),
+    Icon(Icon),
+}
+
+impl Button {
+    pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self {
+        Self {
+            id: id.into(),
+            label: label.into(),
+            face: Face::Words(None),
+            look: Look::default(),
+            refused: None,
+            is_busy: false,
+            focus: None,
+            on_press: None,
+        }
+    }
+
+    pub fn icon_only(
+        id: impl Into<ElementId>,
+        label: impl Into<SharedString>,
+        icon: Icon,
+    ) -> Self {
+        Self {
+            face: Face::Icon(icon),
+            look: Look::Bare,
+            ..Self::new(id, label)
+        }
+    }
+
+    pub fn icon(self, icon: Icon) -> Self {
+        Self {
+            face: Face::Words(Some(icon)),
+            ..self
+        }
+    }
+
+    pub fn look(self, look: Look) -> Self {
+        Self { look, ..self }
+    }
+
+    pub fn refused(self, reason: Option<impl Into<SharedString>>) -> Self {
+        Self {
+            refused: reason.map(Into::into),
+            ..self
+        }
+    }
+
+    pub fn busy(self, is_busy: bool) -> Self {
+        Self { is_busy, ..self }
+    }
+
+    pub fn focus(self, focus: &FocusHandle) -> Self {
+        Self {
+            focus: Some(focus.clone()),
+            ..self
+        }
+    }
+
+    pub fn on_press(self, press: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+        Self {
+            on_press: Some(Box::new(press)),
+            ..self
+        }
+    }
+
+    fn dressed(&self, button: Stateful<Div>, skin: Skin) -> Stateful<Div> {
+        let is_icon = matches!(self.face, Face::Icon(_));
+
+        if self.refused.is_some() {
+            return button
+                .text_color(skin.muted)
+                .border_color(if self.look == Look::Bare {
+                    skin.clear()
+                } else {
+                    skin.border
+                });
+        }
+
+        let button = button.cursor_pointer();
+
+        match self.look {
+            Look::Plain => button
+                .bg(skin.raised)
+                .border_color(skin.border)
+                .text_color(skin.text)
+                .hover(|button| button.bg(skin.hover)),
+
+            Look::Primary => button
+                .bg(skin.accent)
+                .border_color(skin.accent)
+                .text_color(skin.accent_ink)
+                .font_weight(gpui::FontWeight::SEMIBOLD)
+                .hover(|button| button.border_color(skin.text)),
+
+            Look::Danger => button
+                .border_color(skin.danger)
+                .text_color(skin.danger)
+                .hover(|button| button.bg(skin.hover)),
+
+            Look::Bare => button
+                .border_color(skin.clear())
+                .text_color(if is_icon { skin.text } else { skin.accent })
+                .hover(|button| button.bg(skin.hover)),
+        }
+    }
+}
+
+impl RenderOnce for Button {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let skin = Skin::of(cx);
+        let focus = self.focus.clone().unwrap_or_else(|| {
+            let kept = window.use_keyed_state(self.id.clone(), cx, |_, cx| {
+                cx.focus_handle().tab_stop(true)
+            });
+
+            kept.read(cx).clone()
+        });
+
+        let is_reached_by_keyboard = focus.is_focused(window) && window.last_input_was_keyboard();
+        let told_by_focus = self
+            .refused
+            .clone()
+            .filter(|_| is_reached_by_keyboard)
+            .map(|reason| reason_below(reason, skin));
+        let told_by_pointer = match (&self.refused, self.face) {
+            (Some(reason), _) => Some(reason.clone()),
+            (None, Face::Icon(_)) => Some(self.label.clone()),
+            (None, Face::Words(_)) => None,
+        };
+
+        let name = self.label.to_string();
+        let button = div()
+            .id(self.id.clone())
+            .debug_selector(|| name)
+            .track_focus(&focus)
+            .role(Role::Button)
+            .aria_label(self.label.clone())
+            .relative()
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .gap(px(8.0))
+            .h(px(36.0))
+            .rounded(px(6.0))
+            .border_1()
+            .whitespace_nowrap()
+            .focus_visible(|button| skin.ring(button));
+
+        let button = self.dressed(button, skin);
+        let button = match self.face {
+            Face::Words(icon) => button
+                .px(px(14.0))
+                .children(icon.map(Glyph::new))
+                .child(self.label.clone()),
+
+            Face::Icon(icon) => button.w(px(36.0)).child(Glyph::new(icon)),
+        };
+
+        button
+            .when(self.is_busy, |button| {
+                button.child(
+                    div()
+                        .size(px(6.0))
+                        .rounded_full()
+                        .bg(if self.look == Look::Primary {
+                            skin.accent_ink
+                        } else {
+                            skin.accent
+                        }),
+                )
+            })
+            .when_some(told_by_pointer, |button, words| {
+                button.tooltip(Tooltip::build(words, None))
+            })
+            .children(told_by_focus)
+            .map(|button| match (self.refused, self.on_press) {
+                (Some(reason), _) => button.aria_disabled(true).aria_description(reason),
+                (None, Some(press)) => button.on_click(move |_, window, cx| press(window, cx)),
+                (None, None) => button,
+            })
+    }
+}

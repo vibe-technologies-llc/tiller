@@ -1,0 +1,194 @@
+use std::path::Path;
+
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use tiller_client::Page;
+use tiller_link::{Address, LinkError};
+
+use crate::error::DesktopError;
+
+const SUPPORTED: u32 = 1;
+
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+pub struct Preferences {
+    #[serde(
+        default,
+        deserialize_with = "page_of_a_slug",
+        serialize_with = "slug_of_a_page"
+    )]
+    pub page: Page,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shown: Option<SavedAddress>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub window: Option<WindowSize>,
+    #[serde(default)]
+    pub printers: Vec<SavedPrinter>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+pub struct SavedPrinter {
+    pub name: String,
+    pub address: SavedAddress,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(try_from = "String", into = "String")]
+pub struct SavedAddress(pub Address);
+
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize, Serialize)]
+pub struct WindowSize {
+    pub width: f32,
+    pub height: f32,
+    #[serde(default)]
+    pub is_maximised: bool,
+}
+
+#[derive(Deserialize)]
+struct Stamp {
+    version: u32,
+}
+
+#[derive(Serialize)]
+struct Stamped<'a> {
+    version: u32,
+    #[serde(flatten)]
+    preferences: &'a Preferences,
+}
+
+impl TryFrom<String> for SavedAddress {
+    type Error = LinkError;
+
+    fn try_from(text: String) -> Result<Self, LinkError> {
+        text.parse().map(Self)
+    }
+}
+
+impl From<SavedAddress> for String {
+    fn from(SavedAddress(address): SavedAddress) -> Self {
+        address.to_string()
+    }
+}
+
+impl Preferences {
+    pub fn read(text: &str, path: &Path) -> Result<Self, DesktopError> {
+        let not_understood = |source| DesktopError::SettingsNotUnderstood {
+            path: path.to_owned(),
+            source,
+        };
+        let Stamp { version } = toml::from_str(text).map_err(not_understood)?;
+
+        if version > SUPPORTED {
+            return Err(DesktopError::NewerSettings {
+                path: path.to_owned(),
+                found: version,
+                supported: SUPPORTED,
+            });
+        }
+
+        toml::from_str(text).map_err(not_understood)
+    }
+
+    pub fn write(&self) -> Result<String, DesktopError> {
+        Ok(toml::to_string(&Stamped {
+            version: SUPPORTED,
+            preferences: self,
+        })?)
+    }
+
+    pub fn printer_at(&self, address: &Address) -> Option<&SavedPrinter> {
+        self.printers
+            .iter()
+            .find(|printer| printer.address.0 == *address)
+    }
+
+    pub fn shown_printer(&self) -> Option<&SavedPrinter> {
+        self.shown
+            .as_ref()
+            .and_then(|SavedAddress(address)| self.printer_at(address))
+            .or(self.printers.first())
+    }
+}
+
+fn page_of_a_slug<'de, D: Deserializer<'de>>(source: D) -> Result<Page, D::Error> {
+    let slug = String::deserialize(source)?;
+
+    Ok(Page::from_slug(&slug).unwrap_or_default())
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)]
+fn slug_of_a_page<S: Serializer>(page: &Page, target: S) -> Result<S::Ok, S::Error> {
+    target.serialize_str(page.slug())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const FIRST_VERSION: &str = r#"
+version = 1
+page = "bed-mesh"
+shown = "https://prints.example:443/voron"
+
+[window]
+width = 1440.0
+height = 900.0
+is_maximised = true
+
+[[printers]]
+name = "Bench"
+address = "bench.local:7125"
+
+[[printers]]
+name = "Voron"
+address = "https://prints.example/voron"
+"#;
+
+    fn read(text: &str) -> Result<Preferences, DesktopError> {
+        Preferences::read(text, Path::new("desktop.toml"))
+    }
+
+    #[test]
+    fn a_file_of_the_first_version_is_read_whole_and_written_back_the_same() {
+        let read_once = read(FIRST_VERSION).unwrap();
+        let read_again = read(&read_once.write().unwrap()).unwrap();
+
+        assert_eq!(read_once.page, Page::BedMesh);
+        assert_eq!(read_once.shown_printer().unwrap().name, "Voron");
+        assert!(read_once.window.unwrap().is_maximised);
+        assert_eq!(read_again, read_once);
+    }
+
+    #[test]
+    fn what_is_missing_or_unknown_falls_back_without_losing_the_printers() {
+        let sparse = read(
+            "version = 1\npage = \"telescope\"\n[[printers]]\nname = \"A\"\naddress = \"a.local\"\n",
+        )
+        .unwrap();
+
+        assert_eq!(sparse.page, Page::Dashboard);
+        assert_eq!(sparse.shown_printer().unwrap().name, "A");
+    }
+
+    #[test]
+    fn a_newer_file_and_one_that_is_not_ours_are_told_apart() {
+        assert!(matches!(
+            read("version = 2\n[[printers]]\nname = 4\n"),
+            Err(DesktopError::NewerSettings {
+                found: 2,
+                supported: 1,
+                ..
+            })
+        ));
+
+        for text in [
+            "",
+            "page = \"files\"",
+            "version = 1\nprinters = 3",
+            "version = 1\n[[printers]]\nname = \"A\"\naddress = \"a b\"",
+        ] {
+            assert!(
+                matches!(read(text), Err(DesktopError::SettingsNotUnderstood { .. })),
+                "{text:?}"
+            );
+        }
+    }
+}

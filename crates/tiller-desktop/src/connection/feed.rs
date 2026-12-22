@@ -1,0 +1,65 @@
+use tiller_client::{Changes, Topic};
+use tiller_protocol::objects;
+
+const MEANT_FOR_EVERY_VIEW: [Topic; 3] = [Topic::Phase, Topic::Klippy, Topic::PrintedFile];
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Feed {
+    Printer,
+    Object(String),
+}
+
+impl Feed {
+    pub fn is_touched_by(&self, changes: &Changes) -> bool {
+        let is_everyones = changes.touches(objects::CONFIGFILE)
+            || MEANT_FOR_EVERY_VIEW
+                .into_iter()
+                .any(|topic| changes.is_about(topic));
+
+        match self {
+            Self::Printer => is_everyones || !changes.objects.is_empty(),
+            Self::Object(name) => is_everyones || changes.touches(name),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn moved(objects: &[&str]) -> Changes {
+        Changes {
+            objects: objects.iter().map(ToString::to_string).collect(),
+            ..Changes::default()
+        }
+    }
+
+    fn about(topic: Topic) -> Changes {
+        Changes {
+            topics: [topic].into(),
+            ..Changes::default()
+        }
+    }
+
+    #[test]
+    fn a_temperature_wakes_its_own_views_and_no_others() {
+        let changes = moved(&["extruder"]);
+
+        assert!(Feed::Object("extruder".to_owned()).is_touched_by(&changes));
+        assert!(Feed::Printer.is_touched_by(&changes));
+        assert!(!Feed::Object("heater_bed".to_owned()).is_touched_by(&changes));
+    }
+
+    #[test]
+    fn what_changes_every_answer_wakes_every_view_of_the_printer() {
+        let bed = Feed::Object("heater_bed".to_owned());
+
+        for topic in MEANT_FOR_EVERY_VIEW {
+            assert!(bed.is_touched_by(&about(topic)), "{topic:?}");
+        }
+
+        assert!(bed.is_touched_by(&moved(&["configfile"])));
+        assert!(!bed.is_touched_by(&about(Topic::Temperatures)));
+        assert!(!Feed::Printer.is_touched_by(&about(Topic::Console)));
+    }
+}
