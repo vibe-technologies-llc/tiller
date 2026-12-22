@@ -18,12 +18,13 @@ what has to land first. Sections are in the order to work through them, and so a
 
 ## Foundations
 
-- **[S] Files and the running print.** `Files` can hold one file and `print()` knows which is being printed, but nothing
-  joins them, so the file being printed can be replaced or deleted. An upload with `print=true` starts the print through
-  the same path as `print.start`, or says why not. **Done when** a simulated print keeps its file, and OrcaSlicer's
-  "upload and print" prints.
+- **[S] A dropped link during a print.** Until `tillerd` is connected to Klipper again, `print()` knows of no print, so
+  the file being printed is unprotected and what `safety.md` refuses is allowed. A print that was on when the link
+  dropped counts as one until Klipper says otherwise, or its process is known to be gone. **Done when** a simulated
+  print keeps its file and refuses a reboot while the link is cut and `tillerd` restarts.
 - **[S] Printer endpoints on a real Klipper.** Only the simulator has been tried. **Done when**, with the owner present,
-  Mainsail and KlipperScreen run a print through `tillerd`.
+  Mainsail and KlipperScreen run a print through `tillerd`, and
+  OrcaSlicer's "upload and print" prints.
 - **[S] What the simulator does not know yet.** `SAVE_CONFIG`, `SET_VELOCITY_LIMIT`, `SET_PRESSURE_ADVANCE`,
   `RESPOND` and `M118`, `M114`, `M115` and adaptive meshing. **Done when** a page that uses one can be worked on
   without a printer.
