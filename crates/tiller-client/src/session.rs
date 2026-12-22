@@ -70,9 +70,22 @@ pub struct Session {
     host: Option<PrinterInfo>,
     refusal: Option<RpcError>,
     printer: Printer,
+    remembered: Option<Remembered>,
+    hostname: Option<String>,
     asked_about: Option<AskedFile>,
     temperatures: TemperatureHistory,
     console: Console,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Known<'a> {
+    pub printer: &'a Printer,
+    pub old_since: Option<Duration>,
+}
+
+struct Remembered {
+    printer: Printer,
+    since: Duration,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -133,6 +146,8 @@ impl Session {
             host: None,
             refusal: None,
             printer: Printer::default(),
+            remembered: None,
+            hostname: None,
             asked_about: None,
             temperatures: TemperatureHistory::new(options.history),
             console: Console::new(options.console_entries),
@@ -146,6 +161,24 @@ impl Session {
 
     pub fn printer(&self) -> &Printer {
         &self.printer
+    }
+
+    pub fn known(&self) -> Known<'_> {
+        match &self.remembered {
+            Some(remembered) => Known {
+                printer: &remembered.printer,
+                old_since: Some(remembered.since),
+            },
+
+            None => Known {
+                printer: &self.printer,
+                old_since: None,
+            },
+        }
+    }
+
+    pub fn hostname(&self) -> Option<&str> {
+        self.hostname.as_deref()
     }
 
     pub fn temperatures(&self) -> &TemperatureHistory {
@@ -461,7 +494,7 @@ impl Session {
                     && info.state != KlippyState::Ready
                 {
                     self.set_klippy(info.state, info.state_message.clone());
-                    self.host = Some(info);
+                    self.meet(info);
                 }
             }
 
@@ -563,7 +596,7 @@ impl Session {
                 let state = info.state;
 
                 self.set_klippy(state, info.state_message.clone());
-                self.host = Some(info);
+                self.meet(info);
 
                 if matches!(state, KlippyState::Ready | KlippyState::Shutdown) {
                     self.ask(&ListObjects {}, Step::ListObjects);
@@ -595,7 +628,21 @@ impl Session {
         self.ask(&SubscribeObjects { objects }, Step::Subscribe);
     }
 
+    fn meet(&mut self, host: PrinterInfo) {
+        if !host.hostname.is_empty() {
+            self.hostname = Some(host.hostname.clone());
+        }
+
+        self.host = Some(host);
+    }
+
     fn go_live(&mut self) {
+        if let Some(Remembered { printer, .. }) = self.remembered.take() {
+            let gone = printer.status().names().map(str::to_owned);
+
+            self.changes.objects.extend(gone);
+        }
+
         self.enter(Phase::Live);
         self.ask(&GetTemperatureStore::default(), Step::TemperatureStore);
 
@@ -668,7 +715,16 @@ impl Session {
         }
 
         self.asked_about = None;
-        self.printer.forget();
+
+        let lost = self.printer.forget();
+
+        if lost.is_known() {
+            self.remembered = Some(Remembered {
+                printer: lost,
+                since: self.now,
+            });
+        }
+
         self.set_klippy(KlippyState::Disconnected, String::new());
     }
 }

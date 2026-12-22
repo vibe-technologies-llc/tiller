@@ -8,11 +8,38 @@ use wasm_bindgen_cli_support::Bindgen;
 use crate::{error::XtaskError, run::run};
 
 const OUTPUT: &str = "dist/web";
-const WASM: &str = "target/wasm32-unknown-unknown/web/tiller_web.wasm";
+const WASM_BUILDS: &str = "target/wasm32-unknown-unknown";
+const WASM_FILE: &str = "tiller_web.wasm";
+const DEBUG: &str = "debug";
 const PAGE_FILES: [&str; 2] = ["index.html", "tiller.css"];
 const FONTS: &str = "assets/fonts";
 
-pub fn build() -> Result<(), XtaskError> {
+struct Build {
+    profile: &'static str,
+    folder: &'static str,
+}
+
+impl Build {
+    fn named(name: Option<&str>) -> Result<Self, XtaskError> {
+        match name {
+            None => Ok(Self {
+                profile: "web",
+                folder: "web",
+            }),
+
+            Some(DEBUG) => Ok(Self {
+                profile: "dev",
+                folder: DEBUG,
+            }),
+
+            Some(name) => Err(XtaskError::UnknownBuild(name.to_owned())),
+        }
+    }
+}
+
+pub fn build(name: Option<&str>) -> Result<(), XtaskError> {
+    let Build { profile, folder } = Build::named(name)?;
+
     run(
         "cargo",
         &[
@@ -22,7 +49,7 @@ pub fn build() -> Result<(), XtaskError> {
             "--target",
             "wasm32-unknown-unknown",
             "--profile",
-            "web",
+            profile,
             "--target-dir",
             "target",
         ],
@@ -37,7 +64,7 @@ pub fn build() -> Result<(), XtaskError> {
     })?;
 
     Bindgen::new()
-        .input_path(WASM)
+        .input_path(Path::new(WASM_BUILDS).join(folder).join(WASM_FILE))
         .web(true)
         .and_then(|bindgen| bindgen.typescript(false).generate(output))
         .map_err(XtaskError::Bindings)?;

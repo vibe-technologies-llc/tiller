@@ -11,9 +11,34 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 console_error_panic_hook.workspace = true
 leptos.workspace = true
+thiserror.workspace = true
 tiller-client.workspace = true
+tiller-protocol.workspace = true
 tiller-theme.workspace = true
 wasm-bindgen.workspace = true
+web-sys = {
+    workspace = true,
+    features = [
+        "CloseEvent",
+        "Document",
+        "DomRect",
+        "Element",
+        "EventTarget",
+        "FocusEvent",
+        "History",
+        "HtmlCollection",
+        "HtmlElement",
+        "KeyboardEvent",
+        "Location",
+        "MessageEvent",
+        "MouseEvent",
+        "Node",
+        "Performance",
+        "PointerEvent",
+        "WebSocket",
+        "Window"
+    ]
+}
 
 [lints]
 workspace = true

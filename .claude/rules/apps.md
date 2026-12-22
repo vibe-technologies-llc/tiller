@@ -50,6 +50,11 @@ the time since the Unix epoch; the console shows it beside the server's own.
   lowercase while object names keep the owner's spelling: read them with `StatusTree::setting`.
 - **`Printer`'s views are kept, not computed on reading.** A new one is refreshed in `Printer::merge` for
   the objects it depends on.
+- **`known()` is what a header draws**: the live printer or, once the connection or Klipper is gone, the last one
+  with `old_since`. It is for showing only; `printer()` and `offer` never answer from it.
+- **`summary()` puts the state in words**: a tone, a headline, Klipper's words, our advice and the restarts to
+  offer, the one Klipper's message asks for first. `title()` is the window's. `Notice` words a refusal and `Scale`
+  holds a number to its limits and steps.
 - **`StatusTree` sorts its objects by name.** `serde_json::Map` keeps the order it was given only where some
   crate in the build asks for `preserve_order`, as gpui does, so a list made from one differs between apps.
 - **`crates/tiller-client/fixtures/conversation.jsonl`** is the conversation the core is tested against:
@@ -71,6 +76,7 @@ transport and keeps to the same rules.
   short. Anything heard counts as life; a ping goes out only after a quiet spell.
 - **The wait starts over only after a connection that lasted** `settled_after`, or a server that lets everyone
   in and drops them would be tried twice a second.
+- **`Backoff` is in `tiller-client`**, shared with the website.
 - **`check_now` never cuts an attempt short.** It ends a wait, or makes a connection prove itself within
   `Timing::probe`.
 - **A redirect is reported, not followed**: the session sends its credential to whoever answers.

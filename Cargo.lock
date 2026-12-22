@@ -6521,9 +6521,12 @@ version = "0.1.0"
 dependencies = [
  "console_error_panic_hook",
  "leptos",
+ "thiserror 2.0.21",
  "tiller-client",
+ "tiller-protocol",
  "tiller-theme",
  "wasm-bindgen",
+ "web-sys",
 ]
 
 [[package]]

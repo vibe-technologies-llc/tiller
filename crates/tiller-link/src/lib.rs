@@ -1,5 +1,4 @@
 mod address;
-mod backoff;
 mod connect;
 mod error;
 mod link;
@@ -14,7 +13,6 @@ mod vigil;
 
 pub use self::{
     address::Address,
-    backoff::Backoff,
     error::LinkError,
     link::Link,
     options::{LinkOptions, Timing},

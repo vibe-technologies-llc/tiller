@@ -100,6 +100,12 @@ pub fn progress(fraction: f64) -> String {
     with_unit(Some(tenths / 10.0), 1, "%")
 }
 
+pub fn whole_progress(fraction: f64) -> String {
+    let whole = (fraction.clamp(0.0, 1.0) * 100.0 + 1e-6).floor();
+
+    with_unit(Some(whole), 0, "%")
+}
+
 pub fn relative(moment: Duration, now: Duration) -> String {
     let past = now.checked_sub(moment);
     let distance = past.unwrap_or_else(|| moment.saturating_sub(now));
@@ -132,7 +138,7 @@ fn with_unit(value: Option<f64>, decimals: usize, unit: &str) -> String {
     }
 }
 
-fn fixed(value: f64, decimals: usize) -> String {
+pub(crate) fn fixed(value: f64, decimals: usize) -> String {
     if !value.is_finite() {
         return UNKNOWN.to_owned();
     }
@@ -203,6 +209,9 @@ mod tests {
         assert_eq!(progress(0.9999), "99.9 %");
         assert_eq!(progress(1.0), "100.0 %");
         assert_eq!(progress(f64::NAN), "–");
+        assert_eq!(whole_progress(0.29), "29 %");
+        assert_eq!(whole_progress(0.999), "99 %");
+        assert_eq!(whole_progress(1.0), "100 %");
     }
 
     #[test]

@@ -1,0 +1,324 @@
+use leptos::prelude::*;
+use tiller_client::{Action, Notice, Scale, Tone};
+
+use crate::{
+    controls::ActionButton,
+    parts::{
+        button::{Button, IconButton, Look},
+        card::Card,
+        dialog::Dialog,
+        empty::Empty,
+        icon::{Glyph, Icon},
+        list::{List, Row},
+        menu::{Menu, MenuDeed, MenuItem},
+        number_field::NumberField,
+        progress::Progress,
+        slider::Slider,
+        switch::Switch,
+        tabs::Tabs,
+        toast::Toasts,
+    },
+};
+
+const NOZZLE: Scale = Scale {
+    lowest: 0.0,
+    highest: 300.0,
+    step: 5.0,
+    decimals: 0,
+};
+const OFFSET: Scale = Scale {
+    lowest: -2.0,
+    highest: 2.0,
+    step: 0.05,
+    decimals: 3,
+};
+const PERCENT: Scale = Scale {
+    lowest: 0.0,
+    highest: 100.0,
+    step: 1.0,
+    decimals: 0,
+};
+const REFUSED: &str = "Not during a print";
+
+#[component]
+pub fn Showcase() -> impl IntoView {
+    view! {
+        <h1>"Parts"</h1>
+        <div class="showcase">
+            <Buttons />
+            <Fields />
+            <Choices />
+            <Lists />
+            <Progresses />
+            <Overlays />
+            <Icons />
+            <Card title="Empty state">
+                <Empty
+                    icon=Icon::Files
+                    title="No files yet"
+                    words="Send one from the slicer, or drop it here."
+                >
+                    <Button label="Upload" look=Look::Primary on_press=|()| {} />
+                </Empty>
+            </Card>
+        </div>
+    }
+}
+
+#[component]
+fn Buttons() -> impl IntoView {
+    view! {
+        <Card
+            title="Buttons"
+            tools=|| view! { <IconButton label="Refresh" icon=Icon::Restart on_press=|()| {} /> }
+        >
+            <div class="cluster">
+                <Button label="Plain" on_press=|()| {} />
+                <Button label="Primary" look=Look::Primary on_press=|()| {} />
+                <Button label="Danger" look=Look::Danger on_press=|()| {} />
+                <Button label="Bare" look=Look::Bare on_press=|()| {} />
+                <Button label="With an icon" icon=Icon::Restart on_press=|()| {} />
+            </div>
+            <div class="cluster">
+                <Button label="Plain" refused=REFUSED.to_owned() on_press=|()| {} />
+                <Button
+                    label="Primary"
+                    look=Look::Primary
+                    refused=REFUSED.to_owned()
+                    on_press=|()| {}
+                />
+                <Button
+                    label="Danger"
+                    look=Look::Danger
+                    refused=REFUSED.to_owned()
+                    on_press=|()| {}
+                />
+                <Button label="Busy" is_busy=true on_press=|()| {} />
+                <IconButton
+                    label="Close"
+                    icon=Icon::Close
+                    refused=REFUSED.to_owned()
+                    on_press=|()| {}
+                />
+            </div>
+            <div class="cluster">
+                <ActionButton action=Action::Pause />
+                <ActionButton action=Action::Resume />
+                <ActionButton action=Action::Cancel look=Look::Danger />
+            </div>
+        </Card>
+    }
+}
+
+#[component]
+fn Fields() -> impl IntoView {
+    let target = RwSignal::new(215.0);
+    let offset = RwSignal::new(-0.05);
+    let fan = RwSignal::new(40.0);
+
+    view! {
+        <Card title="Numbers">
+            <NumberField
+                label="Nozzle"
+                value=target
+                scale=NOZZLE
+                unit="°C"
+                on_change=move |value| target.set(value)
+            />
+            <NumberField
+                label="Z offset"
+                value=offset
+                scale=OFFSET
+                unit="mm"
+                on_change=move |value| offset.set(value)
+            />
+            <NumberField
+                label="Bed"
+                value=60.0
+                scale=NOZZLE
+                unit="°C"
+                refused=REFUSED.to_owned()
+                on_change=|_| {}
+            />
+            <Slider
+                label="Part fan"
+                value=fan
+                scale=PERCENT
+                unit="%"
+                on_release=move |value| {
+                    fan.set(value);
+                    None
+                }
+            />
+            <Slider
+                label="Chamber fan"
+                value=70.0
+                scale=PERCENT
+                unit="%"
+                refused="Klipper controls this by itself".to_owned()
+                on_release=|_| None
+            />
+        </Card>
+    }
+}
+
+#[component]
+fn Choices() -> impl IntoView {
+    let is_on = RwSignal::new(true);
+    let is_off = RwSignal::new(false);
+    let selected = RwSignal::new(0);
+    let chosen = RwSignal::new("Nothing chosen yet".to_owned());
+
+    let items = ["Rename", "Move", "Delete"]
+        .into_iter()
+        .enumerate()
+        .map(|(index, label)| MenuItem {
+            label: label.to_owned(),
+            icon: None,
+            does: MenuDeed::Choose(index),
+            is_current: index == 1,
+        })
+        .collect::<Vec<_>>();
+
+    view! {
+        <Card title="Choices">
+            <Switch label="Filament sensor" is_on on_turn=move |on| is_on.set(on) />
+            <Switch label="Light" is_on=is_off on_turn=move |on| is_off.set(on) />
+            <Switch
+                label="Power"
+                is_on=true
+                refused=REFUSED.to_owned()
+                on_turn=|_| {}
+            />
+            <Tabs
+                label="Files"
+                names=vec!["G-code".to_owned(), "Configuration".to_owned(), "Logs".to_owned()]
+                selected
+                panel=|index| view! { <p>"Panel " {index + 1}</p> }.into_any()
+            />
+            <div class="cluster">
+                <Menu
+                    label="File"
+                    class="button"
+                    items
+                    on_choose=move |index| chosen.set(format!("Chosen: {}", index + 1))
+                >
+                    <span>"Menu"</span>
+                    <Glyph icon=Icon::Down />
+                </Menu>
+                <span class="quiet">{chosen}</span>
+            </div>
+        </Card>
+    }
+}
+
+#[component]
+fn Lists() -> impl IntoView {
+    let selected = RwSignal::new(0);
+
+    let rows = [
+        ("benchy.gcode", "1 h 05 min", "15.2 g"),
+        (
+            "a_rather_long_name_for_a_bracket_that_holds_two_shelves_v12.gcode",
+            "9 h 40 min",
+            "212.0 g",
+        ),
+        ("hook_x4.gcode", "33 min 20 s", "27.3 g"),
+    ]
+    .into_iter()
+    .enumerate()
+    .map(|(index, (name, time, weight))| {
+        view! {
+            <Row
+                title=name
+                icon=Icon::Files
+                words=time.to_owned()
+                value=weight.to_owned()
+                is_selected=move || selected.get() == index
+                on_press=move |()| selected.set(index)
+            />
+        }
+    })
+    .collect_view();
+
+    view! {
+        <Card title="List">
+            <List label="Files">
+                {rows} <Row title="A row that cannot be pressed" value="48.3 °C".to_owned() />
+            </List>
+        </Card>
+    }
+}
+
+#[component]
+fn Progresses() -> impl IntoView {
+    let bars = [
+        (Tone::Quiet, 0.0, "0.0 %"),
+        (Tone::Good, 0.42, "42.0 %"),
+        (Tone::Warning, 0.42, "42.0 %"),
+        (Tone::Danger, 0.8, "80.0 %"),
+        (Tone::Good, 1.0, "100.0 %"),
+    ]
+    .map(|(tone, fraction, shown)| {
+        view! { <Progress label="Print" fraction shown tone=Signal::stored(tone) /> }
+    });
+
+    view! { <Card title="Progress">{bars}</Card> }
+}
+
+#[component]
+fn Overlays() -> impl IntoView {
+    let toasts = expect_context::<Toasts>();
+    let is_open = RwSignal::new(false);
+
+    let refuse = move |()| {
+        toasts.show(Notice {
+            title: "Move X was refused".to_owned(),
+            words: "Must home axis first: 260.000 10.000 5.000 [0.000]".to_owned(),
+        });
+    };
+
+    view! {
+        <Card title="Dialog and toast">
+            <div class="cluster">
+                <Button label="Open a dialog" on_press=move |()| is_open.set(true) />
+                <Button label="Refuse something" on_press=refuse />
+            </div>
+            <Show when=move || is_open.get()>
+                <Dialog title="Delete benchy.gcode?" on_close=move |()| is_open.set(false)>
+                    <p>"The file is gone for good."</p>
+                    <div class="dialog-buttons">
+                        <Button
+                            label="Keep it"
+                            is_first=true
+                            on_press=move |()| is_open.set(false)
+                        />
+                        <Button
+                            label="Delete"
+                            look=Look::Danger
+                            on_press=move |()| is_open.set(false)
+                        />
+                    </div>
+                </Dialog>
+            </Show>
+        </Card>
+    }
+}
+
+#[component]
+fn Icons() -> impl IntoView {
+    let icons = Icon::ALL.map(|icon| {
+        view! {
+            <li>
+                <Glyph icon />
+                <span>{format!("{icon:?}")}</span>
+            </li>
+        }
+    });
+
+    view! {
+        <Card title="Icons">
+            <ul class="icon-sheet">{icons}</ul>
+        </Card>
+    }
+}

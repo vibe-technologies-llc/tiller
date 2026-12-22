@@ -43,7 +43,7 @@ fn run(mut arguments: impl Iterator<Item = String>) -> Result<(), XtaskError> {
 
     match command.as_str() {
         "check" => check::check(),
-        "web" => web::build(),
+        "web" => web::build(arguments.next().as_deref()),
         "comments" => look_for_comments(&arguments.map(PathBuf::from).collect::<Vec<_>>()),
         _ => Err(XtaskError::UnknownCommand(command)),
     }

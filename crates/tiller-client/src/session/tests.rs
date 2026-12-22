@@ -55,7 +55,8 @@ impl Server {
             }),
             "printer.info" => json!({
                 "state": self.klippy,
-                "state_message": format!("Klipper says {}", self.klippy)
+                "state_message": format!("Klipper says {}", self.klippy),
+                "hostname": "shed"
             }),
             "printer.objects.list" => json!({"objects": ["toolhead", "extruder"]}),
             "printer.objects.subscribe" => json!({
@@ -497,6 +498,67 @@ fn a_file_printed_a_second_time_is_looked_up_again() {
         server.asked,
         ["server.files.metadata", "server.files.metadata"]
     );
+}
+
+#[test]
+fn what_was_known_outlives_the_connection_and_every_failed_attempt() {
+    let mut session = live_session();
+    let lost_at = START + seconds(5);
+
+    session.tick(lost_at);
+    session.closed();
+    session.opened(lost_at + seconds(60));
+    session.closed();
+
+    let known = session.known();
+
+    assert_eq!(known.old_since, Some(lost_at));
+    assert_eq!(known.printer.heaters().len(), 1);
+    assert_eq!(session.hostname(), Some("shed"));
+    assert_eq!(session.printer().heaters(), []);
+    assert_eq!(
+        session.offer(&Action::Home(Homing::All)),
+        Offer::Refused(Reason::NotConnected)
+    );
+
+    session.take_changes();
+    session.opened(lost_at + seconds(90));
+    Server::new().converse(&mut session, lost_at + seconds(90));
+
+    assert_eq!(session.known().old_since, None);
+    assert!(session.take_changes().touches("extruder"));
+}
+
+#[test]
+fn a_printer_that_was_never_read_leaves_nothing_old_behind() {
+    let mut session = session();
+
+    session.opened(START);
+    session.closed();
+
+    assert_eq!(session.known().old_since, None);
+    assert_eq!(session.hostname(), None);
+}
+
+#[test]
+fn the_restart_klipper_asks_for_is_offered_first() {
+    let ask_for = |command: &str| {
+        let mut session = live_session();
+        let update = json!({
+            "jsonrpc": "2.0",
+            "method": "notify_status_update",
+            "params": [
+                {"webhooks": {"state": "error", "state_message": format!("use {command:?}")}},
+                1.0
+            ]
+        });
+
+        session.received(START, &update.to_string()).unwrap();
+        session.summary().remedies[0].clone()
+    };
+
+    assert_eq!(ask_for("RESTART"), Action::RestartKlipper);
+    assert_eq!(ask_for("FIRMWARE_RESTART"), Action::RestartFirmware);
 }
 
 #[test]

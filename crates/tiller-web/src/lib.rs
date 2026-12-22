@@ -1,5 +1,16 @@
 mod app;
+mod banner;
+mod browser;
+mod controls;
+pub mod error;
+mod header;
+pub mod link;
+mod navigation;
 mod pages;
+pub mod parts;
+mod routes;
+#[cfg(debug_assertions)]
+mod showcase;
 
 use leptos::mount::mount_to_body;
 use wasm_bindgen::prelude::wasm_bindgen;

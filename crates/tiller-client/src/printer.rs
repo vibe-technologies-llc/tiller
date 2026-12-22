@@ -7,6 +7,8 @@ mod names;
 mod parts;
 mod thermal;
 
+use std::mem;
+
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 use tiller_protocol::{
@@ -150,6 +152,14 @@ impl Printer {
         self.is_paused || self.job.state == JobState::Paused
     }
 
+    pub fn has_a_job(&self) -> bool {
+        self.is_paused() || self.job.is_active()
+    }
+
+    pub(crate) fn is_known(&self) -> bool {
+        self.status.names().next().is_some()
+    }
+
     pub(crate) fn set_klippy(&mut self, klippy: Klippy) -> bool {
         let is_new = self.klippy != klippy;
 
@@ -162,11 +172,13 @@ impl Printer {
         self.job = Job::read(&self.status, self.metadata.as_ref());
     }
 
-    pub(crate) fn forget(&mut self) {
-        *self = Self {
+    pub(crate) fn forget(&mut self) -> Self {
+        let blank = Self {
             klippy: self.klippy.clone(),
             ..Self::default()
         };
+
+        mem::replace(self, blank)
     }
 
     pub(crate) fn replace(&mut self, status: StatusTree) {

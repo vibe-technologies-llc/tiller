@@ -3,7 +3,7 @@ use std::time::Duration;
 use serde_json::Value;
 use tiller_client::{
     Action, CallError, ConsoleKind, Homing, Layer, MacroArgument, Phase, Session, SessionOptions,
-    Topic, format,
+    Tone, Topic, format,
 };
 use tiller_protocol::{
     KlippyState,
@@ -101,6 +101,13 @@ fn waits_while_klipper_starts(replay: &mut Replay) {
             .message
             .starts_with("Printer is not ready")
     );
+
+    let summary = replay.session.summary();
+
+    assert_eq!(summary.headline, "Klipper is starting");
+    assert!(summary.words.starts_with("Printer is not ready"));
+    assert!(summary.is_trouble);
+    assert_eq!(summary.remedies, []);
 }
 
 fn heats_and_homes(replay: &mut Replay) {
@@ -144,6 +151,8 @@ fn prints_and_pauses(replay: &mut Replay) {
     replay.until("the print is half way");
     reads_half_way(&replay.session);
 
+    assert_eq!(replay.session.title("shed"), "50 % · Printing · shed");
+
     replay.press(&Action::ExcludeObject {
         name: "HOOK_2".to_owned(),
     });
@@ -151,6 +160,8 @@ fn prints_and_pauses(replay: &mut Replay) {
     replay.until("the print is paused");
 
     assert!(replay.session.printer().is_paused());
+    assert_eq!(replay.session.title("shed"), "50 % · Paused · shed");
+    assert_eq!(replay.session.summary().tone, Tone::Warning);
     assert!(replay.session.printer().printed_objects()[1].is_excluded);
 }
 
@@ -198,12 +209,26 @@ fn stops_and_comes_back(replay: &mut Replay) {
             .starts_with("Shutdown due to webhooks request")
     );
 
+    let summary = replay.session.summary();
+
+    assert_eq!(summary.headline, "Klipper has shut down");
+    assert_eq!(
+        summary.words,
+        replay.session.printer().klippy().message.trim()
+    );
+    assert_eq!(
+        summary.remedies,
+        [Action::RestartFirmware, Action::RestartKlipper]
+    );
+
     replay.press(&Action::RestartFirmware);
     replay.until("klipper is away");
 
     assert_eq!(replay.session.phase(), Phase::Waiting);
     assert!(replay.session.printer().status().is_empty());
     assert_eq!(replay.session.printer().heaters(), []);
+    assert_eq!(replay.session.known().printer.heaters().len(), 3);
+    assert!(replay.session.known().old_since.is_some());
 
     replay.until("the printer is back");
 
@@ -215,6 +240,8 @@ fn stops_and_comes_back(replay: &mut Replay) {
 
     assert_eq!(replay.session.phase(), Phase::Live);
     assert_eq!(replay.session.printer().job().state, JobState::Standby);
+    assert_eq!(replay.session.known().old_since, None);
+    assert_eq!(replay.session.title("shed"), "Ready · shed");
     assert_eq!(readings.len(), 2);
 }
 

@@ -1,0 +1,125 @@
+use leptos::{ev, prelude::*};
+use tiller_client::Page;
+use wasm_bindgen::{JsCast as _, JsValue};
+use web_sys::{Element, MouseEvent};
+
+const HOME: &str = "/";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Route {
+    Page(Page),
+    #[cfg(debug_assertions)]
+    Parts,
+    Unknown,
+}
+
+#[derive(Clone, Copy)]
+pub struct Router(RwSignal<Route>);
+
+impl Route {
+    pub fn of(path: &str) -> Self {
+        let slug = path.trim_matches('/');
+
+        #[cfg(debug_assertions)]
+        if slug == "parts" {
+            return Self::Parts;
+        }
+
+        if slug.is_empty() {
+            Self::Page(Page::default())
+        } else {
+            Page::from_slug(slug).map_or(Self::Unknown, Self::Page)
+        }
+    }
+
+    pub fn path_to(page: Page) -> String {
+        if page == Page::default() {
+            HOME.to_owned()
+        } else {
+            format!("/{}", page.slug())
+        }
+    }
+}
+
+impl Router {
+    pub fn start() -> Self {
+        let router = Self(RwSignal::new(here()));
+
+        let clicks = window_event_listener(ev::click, move |event| {
+            if let Some(path) = path_to_follow(&event) {
+                event.prevent_default();
+                router.go(&path);
+            }
+        });
+        let moves = window_event_listener(ev::popstate, move |_| router.0.set(here()));
+
+        on_cleanup(move || {
+            clicks.remove();
+            moves.remove();
+        });
+
+        router
+    }
+
+    pub fn route(self) -> Route {
+        self.0.get()
+    }
+
+    pub fn is_at(self, page: Page) -> bool {
+        self.route() == Route::Page(page)
+    }
+
+    fn go(self, path: &str) {
+        let is_somewhere_else = location()
+            .pathname()
+            .is_ok_and(|current| current.as_str() != path);
+
+        if is_somewhere_else && let Ok(history) = window().history() {
+            let _the_page_changes_either_way =
+                history.push_state_with_url(&JsValue::NULL, "", Some(path));
+        }
+
+        self.0.set(Route::of(path));
+    }
+}
+
+fn here() -> Route {
+    location()
+        .pathname()
+        .map_or(Route::Unknown, |path| Route::of(&path))
+}
+
+fn path_to_follow(event: &MouseEvent) -> Option<String> {
+    let has_modifier = event.ctrl_key() || event.meta_key() || event.shift_key() || event.alt_key();
+
+    if event.default_prevented() || event.button() != 0 || has_modifier {
+        return None;
+    }
+
+    let target: Element = event.target()?.dyn_into().ok()?;
+    let link = target.closest("a[href]").ok()??;
+    let path = link.get_attribute("href")?;
+
+    (path.starts_with('/') && Route::of(&path) != Route::Unknown).then_some(path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_page_has_a_path_of_its_own_that_leads_back_to_it() {
+        for page in Page::ALL {
+            assert_eq!(Route::of(&Route::path_to(page)), Route::Page(page));
+        }
+
+        assert_eq!(Route::of("/dashboard"), Route::Page(Page::Dashboard));
+        assert_eq!(Route::of("/console/"), Route::Page(Page::Console));
+    }
+
+    #[test]
+    fn what_the_server_serves_itself_is_left_to_the_browser() {
+        assert_eq!(Route::of("/server/files/gcodes/a.gcode"), Route::Unknown);
+        assert_eq!(Route::of("/files/a"), Route::Unknown);
+    }
+}

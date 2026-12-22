@@ -1,12 +1,13 @@
 use std::sync::Arc;
 
+use tiller_client::Backoff;
 use tokio::{
     select,
     time::{Instant, sleep},
 };
 
 use crate::{
-    Address, Backoff, LinkError, Standing, Timing,
+    Address, LinkError, Standing, Timing,
     connect::connect,
     shared::{Shared, moment},
     talk::talk,

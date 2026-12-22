@@ -27,6 +27,8 @@ impl Page {
         Self::Settings,
     ];
 
+    pub const MOST_USED: [Self; 4] = [Self::Dashboard, Self::Files, Self::Console, Self::Cameras];
+
     pub fn title(self) -> &'static str {
         match self {
             Self::Dashboard => "Dashboard",

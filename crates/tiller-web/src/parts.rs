@@ -1,0 +1,33 @@
+pub mod button;
+pub mod card;
+pub mod dialog;
+pub mod empty;
+pub mod icon;
+pub mod list;
+pub mod menu;
+pub mod number_field;
+pub mod progress;
+pub mod slider;
+pub mod switch;
+pub mod tabs;
+pub mod toast;
+pub mod tooltip;
+
+use std::sync::atomic::{AtomicU32, Ordering};
+
+use tiller_client::Tone;
+
+static LAST_ID: AtomicU32 = AtomicU32::new(0);
+
+fn fresh_id(kind: &str) -> String {
+    format!("{kind}-{}", LAST_ID.fetch_add(1, Ordering::Relaxed))
+}
+
+pub fn toned(tone: Tone) -> &'static str {
+    match tone {
+        Tone::Quiet => "quiet",
+        Tone::Good => "good",
+        Tone::Warning => "warning",
+        Tone::Danger => "danger",
+    }
+}

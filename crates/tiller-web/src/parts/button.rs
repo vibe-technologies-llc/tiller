@@ -1,0 +1,119 @@
+use leptos::prelude::*;
+
+use super::{
+    fresh_id,
+    icon::{Glyph, Icon},
+    tooltip::Tipped,
+};
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Look {
+    #[default]
+    Plain,
+    Primary,
+    Danger,
+    Bare,
+}
+
+impl Look {
+    fn class(self) -> &'static str {
+        match self {
+            Self::Plain => "button",
+            Self::Primary => "button primary",
+            Self::Danger => "button danger",
+            Self::Bare => "button bare",
+        }
+    }
+}
+
+#[component]
+pub fn Button(
+    #[prop(into)] label: Signal<String>,
+    #[prop(optional)] look: Look,
+    #[prop(default = None, into)] icon: Option<Icon>,
+    #[prop(optional, into)] refused: Signal<Option<String>>,
+    #[prop(optional)] is_first: bool,
+    #[prop(optional, into)] is_busy: Signal<bool>,
+    #[prop(into)] on_press: Callback<()>,
+) -> impl IntoView {
+    let reason_id = fresh_id("reason");
+    let described_by = reason_id.clone();
+
+    view! {
+        <Tipped
+            text=refused
+            id=reason_id
+            children=move |tip| {
+                let press = move |_| {
+                    if refused.read_untracked().is_some() {
+                        tip.show();
+                    } else if !is_busy.get_untracked() {
+                        on_press.run(());
+                    }
+                };
+
+                view! {
+                    <button
+                        type="button"
+                        class=look.class()
+                        aria-disabled=move || refused.read().is_some().then_some("true")
+                        aria-busy=move || is_busy.get().then_some("true")
+                        aria-describedby=move || {
+                            refused.read().is_some().then(|| described_by.clone())
+                        }
+                        data-focus-first=is_first
+                        on:click=press
+                    >
+                        {icon.map(|icon| view! { <Glyph icon /> })}
+                        <span>{label}</span>
+                    </button>
+                }
+                    .into_any()
+            }
+        />
+    }
+}
+
+#[component]
+pub fn IconButton(
+    #[prop(into)] label: Signal<String>,
+    #[prop(into)] icon: Signal<Icon>,
+    #[prop(optional, into)] refused: Signal<Option<String>>,
+    #[prop(into)] on_press: Callback<()>,
+) -> impl IntoView {
+    let tip_id = fresh_id("tip");
+    let described_by = tip_id.clone();
+    let text = Signal::derive(move || Some(refused.get().unwrap_or_else(|| label.get())));
+
+    view! {
+        <Tipped
+            text
+            id=tip_id
+            children=move |tip| {
+                let press = move |_| {
+                    if refused.read_untracked().is_some() {
+                        tip.show();
+                    } else {
+                        on_press.run(());
+                    }
+                };
+
+                view! {
+                    <button
+                        type="button"
+                        class="icon-button"
+                        aria-label=label
+                        aria-disabled=move || refused.read().is_some().then_some("true")
+                        aria-describedby=move || {
+                            refused.read().is_some().then(|| described_by.clone())
+                        }
+                        on:click=press
+                    >
+                        <Glyph icon />
+                    </button>
+                }
+                    .into_any()
+            }
+        />
+    }
+}

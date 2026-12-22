@@ -1,0 +1,353 @@
+mod feeds;
+mod keeper;
+mod socket;
+
+use std::{collections::HashMap, time::Duration};
+
+use leptos::prelude::*;
+use tiller_client::{
+    Action, Answer, CallId, Notice, Offer, Phase, Session, SessionError, SessionOptions, Ticket,
+};
+use tiller_protocol::{
+    WEBSOCKET_PATH,
+    calls::{
+        printer::Acknowledged,
+        server::{ClientKind, GetServerInfo},
+    },
+};
+
+pub use self::{feeds::Feed, keeper::Standing};
+use self::{
+    feeds::{Feeds, announce},
+    keeper::{Duty, Keeper},
+    socket::{Socket, SocketEvent},
+};
+use crate::{
+    browser::{roll, since_the_epoch, socket_url, uptime},
+    error::LinkError,
+    parts::toast::Toasts,
+};
+
+const NAME: &str = "tiller";
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+const LOOK_AT_THE_BUFFER_AGAIN: Duration = Duration::from_millis(10);
+const SHORTEST_NAP: Duration = Duration::from_millis(1);
+const RETURNING: [&str; 3] = ["online", "pageshow", "visibilitychange"];
+
+pub type Sent = Ticket<Acknowledged>;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Outcome {
+    Nothing,
+    Waiting,
+    Done,
+    Refused,
+}
+
+#[derive(Clone, Copy)]
+pub struct Link {
+    line: StoredValue<Line, LocalStorage>,
+    standing: RwSignal<Standing>,
+    toasts: Toasts,
+}
+
+pub fn expect_link() -> Link {
+    expect_context()
+}
+
+struct Line {
+    session: Session,
+    keeper: Keeper,
+    socket: Option<Socket>,
+    feeds: Feeds,
+    pressed: HashMap<CallId, String>,
+    timer: Option<TimeoutHandle>,
+}
+
+impl Link {
+    pub fn start(toasts: Toasts) -> Self {
+        let idle = Line {
+            session: Session::new(SessionOptions::new(NAME, VERSION, ClientKind::Web)),
+            keeper: Keeper::new(),
+            socket: None,
+            feeds: Feeds::default(),
+            pressed: HashMap::new(),
+            timer: None,
+        };
+
+        let link = Self {
+            standing: RwSignal::new(idle.keeper.standing()),
+            line: StoredValue::new_local(idle),
+            toasts,
+        };
+
+        for event in RETURNING {
+            let listener = window_event_listener_untyped(event, move |_| {
+                if !document().hidden() {
+                    link.check_now();
+                }
+            });
+
+            on_cleanup(move || listener.remove());
+        }
+
+        link.turn(|_| ());
+        link
+    }
+
+    pub fn standing(self) -> Signal<Standing> {
+        self.standing.into()
+    }
+
+    pub fn follow<T>(
+        self,
+        feed: Feed,
+        read: impl Fn(&Session) -> T + Send + Sync + 'static,
+    ) -> Memo<T>
+    where
+        T: PartialEq + Send + Sync + 'static,
+    {
+        let trigger = self
+            .line
+            .try_update_value(|line| line.feeds.trigger(feed))
+            .unwrap_or_default();
+
+        Memo::new(move |_| {
+            trigger.track();
+            self.read(&read)
+        })
+    }
+
+    pub fn outcome(self, sent: Signal<Option<Sent>>) -> Memo<Outcome> {
+        self.follow(Feed::Answers, move |_| {
+            sent.with(|sent| match sent.as_ref().map(Ticket::outcome) {
+                None => Outcome::Nothing,
+                Some(None) => Outcome::Waiting,
+                Some(Some(Ok(_))) => Outcome::Done,
+                Some(Some(Err(_))) => Outcome::Refused,
+            })
+        })
+    }
+
+    pub fn read<T>(self, look: impl FnOnce(&Session) -> T) -> T {
+        self.line.with_value(|line| look(&line.session))
+    }
+
+    pub fn offer(self, action: &Action) -> Offer {
+        self.read(|session| session.offer(action))
+    }
+
+    pub fn press(self, action: &Action) -> Option<Sent> {
+        self.send(action.label(), |session, now| session.press(now, action))
+    }
+
+    pub fn emergency_stop(self) -> Option<Sent> {
+        let label = Action::EmergencyStop.label();
+
+        self.turn(|line| {
+            let stopped = line.session.emergency_stop();
+
+            if stopped.is_ok() {
+                line.write_one_past_the_buffer();
+            }
+
+            line.remember(label, stopped)
+        })
+        .map_err(|notice| self.toasts.show(notice))
+        .ok()
+    }
+
+    pub fn check_now(self) {
+        self.turn(|line| {
+            if line.keeper.doubted(uptime()) == Some(Duty::Probe) {
+                line.probe();
+            }
+        });
+    }
+
+    fn send(
+        self,
+        label: String,
+        call: impl FnOnce(&mut Session, Duration) -> Result<Sent, SessionError>,
+    ) -> Option<Sent> {
+        self.turn(|line| {
+            let sent = call(&mut line.session, since_the_epoch());
+
+            line.remember(label, sent)
+        })
+        .map_err(|notice| self.toasts.show(notice))
+        .ok()
+    }
+
+    fn turn<T>(self, change: impl FnOnce(&mut Line) -> T) -> T {
+        let mut line = self.line.write_value();
+
+        let result = change(&mut line);
+
+        line.go_on(self);
+
+        let changes = line.session.take_changes();
+        let touched = line.feeds.touched_by(&changes);
+        let refusals = line.refusals(&changes.answers);
+        let standing = line.keeper.standing();
+
+        drop(line);
+
+        if self.standing.get_untracked() != standing {
+            self.standing.set(standing);
+        }
+
+        for refusal in refusals {
+            self.toasts.show(refusal);
+        }
+
+        announce(touched);
+        result
+    }
+
+    fn told(self, event: SocketEvent) {
+        self.turn(|line| match event {
+            SocketEvent::Opened => {
+                line.keeper.opened(uptime());
+                line.session.opened(since_the_epoch());
+            }
+
+            SocketEvent::Heard(text) => {
+                line.keeper.heard(uptime());
+
+                let _what_cannot_be_read_changes_nothing =
+                    line.session.received(since_the_epoch(), &text);
+            }
+
+            SocketEvent::Ended(problem) => {
+                line.end(if line.session.phase() == Phase::Offline {
+                    LinkError::Unreachable
+                } else {
+                    problem
+                });
+            }
+        });
+    }
+}
+
+impl Line {
+    fn go_on(&mut self, link: Link) {
+        while let Some(duty) = self.keeper.take_duty(uptime()) {
+            match duty {
+                Duty::Connect => {
+                    let url = socket_url(WEBSOCKET_PATH);
+
+                    match Socket::open(&url, move |event| link.told(event)) {
+                        Ok(socket) => self.socket = Some(socket),
+                        Err(problem) => self.end(problem),
+                    }
+                }
+
+                Duty::Probe => self.probe(),
+                Duty::GiveUp(problem) => self.end(problem),
+            }
+        }
+
+        let now = since_the_epoch();
+
+        if self.session.next_tick().is_some_and(|due| due <= now) {
+            self.session.tick(now);
+        }
+
+        let is_all_gone = self.write();
+
+        self.keeper.wrote(uptime(), is_all_gone);
+        self.sleep(link, is_all_gone);
+    }
+
+    fn probe(&mut self) {
+        let _nobody_waits_for_this_answer = self.session.call(&GetServerInfo {});
+    }
+
+    fn write(&mut self) -> bool {
+        let Some(socket) = self.socket.as_ref().filter(|socket| socket.is_open()) else {
+            return true;
+        };
+
+        while socket.has_sent_everything() {
+            let Some(frame) = self.session.next_frame() else {
+                return true;
+            };
+
+            if let Err(problem) = socket.send(&frame) {
+                self.end(problem);
+                return true;
+            }
+        }
+
+        false
+    }
+
+    fn write_one_past_the_buffer(&mut self) {
+        let Some(socket) = self.socket.as_ref().filter(|socket| socket.is_open()) else {
+            return;
+        };
+
+        if let Some(frame) = self.session.next_frame()
+            && let Err(problem) = socket.send(&frame)
+        {
+            self.end(problem);
+        }
+    }
+
+    fn end(&mut self, problem: LinkError) {
+        self.socket = None;
+        self.session.closed();
+        self.keeper.ended(uptime(), problem, roll());
+    }
+
+    fn sleep(&mut self, link: Link, is_all_gone: bool) {
+        if let Some(timer) = self.timer.take() {
+            timer.clear();
+        }
+
+        let until_duty = self.keeper.next_duty().saturating_sub(uptime());
+        let until_tick = self
+            .session
+            .next_tick()
+            .map(|due| due.saturating_sub(since_the_epoch()));
+        let until_written = (!is_all_gone).then_some(LOOK_AT_THE_BUFFER_AGAIN);
+
+        let nap = [Some(until_duty), until_tick, until_written]
+            .into_iter()
+            .flatten()
+            .min()
+            .unwrap_or(until_duty)
+            .max(SHORTEST_NAP);
+
+        self.timer = set_timeout_with_handle(move || link.turn(|_| ()), nap).ok();
+    }
+
+    fn remember(
+        &mut self,
+        label: String,
+        sent: Result<Sent, SessionError>,
+    ) -> Result<Sent, Notice> {
+        match sent {
+            Ok(ticket) => {
+                self.pressed.insert(ticket.id(), label);
+
+                Ok(ticket)
+            }
+
+            Err(error) => Err(Notice::not_sent(&label, &error)),
+        }
+    }
+
+    fn refusals(&mut self, answers: &[Answer]) -> Vec<Notice> {
+        answers
+            .iter()
+            .filter_map(|answer| {
+                let pressed = self.pressed.remove(&answer.call)?;
+                let problem = answer.problem.as_ref()?;
+
+                Some(Notice::of_a_problem(&pressed, problem))
+            })
+            .collect()
+    }
+}

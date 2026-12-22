@@ -15,8 +15,41 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
   are at least 44 px there.
 - **Colours come from the theme's CSS variables**, never written in `tiller.css`. The one exception is
   `body`'s background, seen before the wasm has run.
+- **`cargo xtask web debug`** builds with debug assertions, which adds `/parts`: every part in every state. A new
+  part goes there too.
 - **No JavaScript of our own** beyond the four lines in `index.html`, and nothing loaded from another
   host: a printer's network may have no internet.
 - **Size matters on a Pi's Wi-Fi.** The `web` profile optimises for size; a dependency that adds more
   than 50 KB to the wasm needs a reason.
 - `cargo clippy -p tiller-web --target wasm32-unknown-unknown` is the lint that counts.
+
+# Following the printer
+
+`Link` holds the `Session` and its socket, outside the signals. Views never hold a copy of the session.
+
+- **A view reads through `link.follow(feed, read)`**: a memo that runs `read` over the session when `feed` was
+  touched, and wakes what draws it only when the result differs. So `read` returns the little that is shown,
+  best already formatted, and one temperature changes one text node. `Feed::Object` for one Klipper object,
+  `Printer` for anything of the printer, `Topic` for the rest, `Answers` for calls.
+- **`link.press(&action)` sends**, and a refusal becomes a toast by itself. A button for an `Action` is an
+  `ActionButton`: it greys out with the reason, asks the `Question`, and shows that it waits. An answer given
+  to a question that has changed meanwhile is not taken; it is asked anew.
+- **One frame at a time, only while `bufferedAmount` is zero.** What was given to `send` can neither be overtaken
+  nor taken back, so the rest waits in the session. The emergency stop alone is written past that.
+- **`Keeper` decides, `Link` does.** Waits, deadlines and probes are a state machine without a browser, tested
+  natively. A browser offers no ping, so a quiet server is asked for `server.info`.
+- **A hidden tab's timers sleep.** A late timer therefore asks for a sign of life before it gives up, and
+  `visibilitychange`, `pageshow` and `online` check at once.
+- **A refused handshake looks like an unreachable server**: a browser does not tell the status.
+
+# The shell and its parts
+
+- **Links are plain `<a href>`.** `Router` catches the clicks it can serve and leaves modified ones to the browser.
+  It is ours because ten flat pages do not need `leptos_router`.
+- **Dialogs are drawn into `#dialogs`**, and what lies in `.behind-dialogs` turns `inert`, which keeps focus in.
+  The header stays outside both: the emergency stop works over an open question. A dialog focuses its safe
+  answer and gives focus back to what opened it.
+- **A button that is off stays focusable**, `aria-disabled` with a reason that a press shows, never `disabled`.
+- **Leptos writes a true boolean attribute without a value and leaves out a false one**: select `[data-on]`, not
+  `[data-on="true"]`. ARIA states are written as the words `"true"` and `"false"`.
+- **Icons live in `parts/icon.rs`**, drawn on one grid with one stroke weight.

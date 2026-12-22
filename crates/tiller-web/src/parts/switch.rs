@@ -1,0 +1,51 @@
+use leptos::prelude::*;
+
+use super::{fresh_id, tooltip::Tipped};
+
+#[component]
+pub fn Switch(
+    #[prop(into)] label: Signal<String>,
+    #[prop(into)] is_on: Signal<bool>,
+    #[prop(optional, into)] refused: Signal<Option<String>>,
+    #[prop(into)] on_turn: Callback<bool>,
+) -> impl IntoView {
+    let reason_id = fresh_id("reason");
+    let described_by = reason_id.clone();
+
+    view! {
+        <Tipped
+            text=refused
+            id=reason_id
+            children=move |tip| {
+                let press = move |_| {
+                    if refused.read_untracked().is_some() {
+                        tip.show();
+                    } else {
+                        on_turn.run(!is_on.get_untracked());
+                    }
+                };
+
+                view! {
+                    <button
+                        type="button"
+                        class="switch"
+                        role="switch"
+                        aria-checked=move || if is_on.get() { "true" } else { "false" }
+                        aria-disabled=move || refused.read().is_some().then_some("true")
+                        aria-describedby=move || {
+                            refused.read().is_some().then(|| described_by.clone())
+                        }
+                        on:click=press
+                    >
+                        <span>{label}</span>
+                        <span class="switch-state" aria-hidden="true">
+                            {move || if is_on.get() { "on" } else { "off" }}
+                        </span>
+                        <span class="switch-track" aria-hidden="true"></span>
+                    </button>
+                }
+                    .into_any()
+            }
+        />
+    }
+}

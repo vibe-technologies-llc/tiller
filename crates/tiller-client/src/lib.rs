@@ -1,27 +1,35 @@
 mod action;
+mod backoff;
 mod changes;
 mod console;
 mod error;
 pub mod format;
 mod history;
+mod notice;
 mod options;
 mod page;
 mod printer;
+mod scale;
 mod session;
+mod summary;
 mod ticket;
 
 pub use self::{
     action::{Action, Axis, Homing, MacroArgument, Offer, Question, Reason},
+    backoff::Backoff,
     changes::{Answer, Changes, Topic},
     console::{Console, ConsoleEntry, ConsoleKind},
     error::SessionError,
     history::{Reading, TemperatureHistory},
+    notice::Notice,
     options::{Credential, SessionOptions},
     page::Page,
     printer::{
         ExtruderLimits, Fan, FilamentSensor, Heater, Job, Klippy, Layer, Macro, MacroParameter,
         PrintedObject, Printer, Sensor, TimeLeft,
     },
-    session::{Phase, Session},
+    scale::{Misfit, Scale},
+    session::{Known, Phase, Session},
+    summary::{Summary, Tone},
     ticket::{CallError, CallId, Ticket},
 };
