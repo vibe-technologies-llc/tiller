@@ -78,6 +78,13 @@ Every app speaks the Moonraker API, so it also works against a stock Moonraker.
 
 The website needs the `wasm32-unknown-unknown` target; `wasm-bindgen` comes with `xtask`.
 
+## Skills
+
+| Skill | For |
+|---|---|
+| `website` | Build, serve and screenshot the website in a headless Firefox |
+| `desktop` | Run, drive and screenshot the desktop app in a display of its own |
+
 ## Rules files
 
 | File | Covers |
