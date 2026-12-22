@@ -67,14 +67,15 @@ what has to land first. Sections are in the order to work through them, and so a
 
 ## Purging and Klipper macros
 
-- **[L] Adaptive purging.** Our own alternative to KAMP: `TILLER_PURGE` in `klipper/tiller-purge.cfg` as
-  `purge.md` describes, as a line or a blob, with its tests against described printers. **Done when** every
-  rendered purge stays on the bed, off the part, and extrudes the amount asked for.
-- **[M] [needs: adaptive purging, printer endpoints] First-layer bounds for the macro.** Before
-  starting a print, `tillerd` leaves the file's name, bounds and the `[purge]` settings in the macro's
-  variables, and starts the print anyway if the macro is not installed. **Done when** an unlabelled file is
+- **[M] [needs: printer endpoints] First-layer bounds for the macro.** Before starting a print, `tillerd` leaves
+  the file's name, bounds and the `[purge]` settings in the macro's variables as `purge.md` describes, and starts the
+  print anyway if the macro is not installed. `[purge]` is checked against the macro's own ranges when it is loaded,
+  since a value outside them ends the print. **Done when** an unlabelled file is
   purged beside its part.
-- **[M] [needs: adaptive purging] Parking near the part and an adaptive mesh.** `TILLER_PARK` waits for the last
+- **[S] Purging on a real Klipper.** `TILLER_PURGE` has only met our own model of Klipper's checks. Run it in
+  Klipper's batch mode, then on a printer with its owner present. **Done when** a line and a blob print cleanly on a
+  rectangular bed and on a delta.
+- **[M] Parking near the part and an adaptive mesh.** `TILLER_PARK` waits for the last
   degrees close to where the purge starts; `TILLER_MESH` probes only the part's area, over Klipper's own
   adaptive mesh. **Done when** both render safely for the same printers as the purge.
 - **[M] [needs: the file manager] Installing the macros.** Put the files in place, add the `[include]`, show the
