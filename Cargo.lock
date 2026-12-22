@@ -6361,8 +6361,14 @@ dependencies = [
 name = "tiller-klippy"
 version = "0.1.0"
 dependencies = [
+ "parking_lot 0.13.0",
+ "serde",
  "serde_json",
+ "tempfile",
  "thiserror 2.0.21",
+ "tiller-protocol",
+ "tiller-sim",
+ "tokio",
 ]
 
 [[package]]

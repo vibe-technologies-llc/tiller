@@ -1,17 +1,8 @@
-use serde_json::Value;
-
 use crate::KlippyError;
 
 pub const TERMINATOR: u8 = 0x03;
 
 const LONGEST_MESSAGE: usize = 64 * 1024 * 1024;
-
-pub fn frame(message: &Value) -> Vec<u8> {
-    let mut bytes = message.to_string().into_bytes();
-
-    bytes.push(TERMINATOR);
-    bytes
-}
 
 #[derive(Debug, Default)]
 pub struct FrameReader {
@@ -19,7 +10,7 @@ pub struct FrameReader {
 }
 
 impl FrameReader {
-    pub fn feed(&mut self, bytes: &[u8]) -> Result<Vec<Value>, KlippyError> {
+    pub fn feed(&mut self, bytes: &[u8]) -> Result<Vec<Vec<u8>>, KlippyError> {
         let mut messages = Vec::new();
         let mut rest = bytes;
 
@@ -27,8 +18,7 @@ impl FrameReader {
             self.unread.extend_from_slice(&rest[..end]);
             rest = &rest[end + 1..];
 
-            messages.push(serde_json::from_slice(&self.unread)?);
-            self.unread.clear();
+            messages.push(std::mem::take(&mut self.unread));
         }
 
         if self.unread.len() + rest.len() > LONGEST_MESSAGE {
@@ -45,14 +35,15 @@ impl FrameReader {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
-
     use super::*;
 
     #[test]
     fn messages_are_whole_however_the_socket_cuts_them() {
-        let sent = [json!({"id": 1}), json!({"id": 2, "text": "°C"})];
-        let bytes: Vec<u8> = sent.iter().flat_map(frame).collect();
+        let sent = [r#"{"id": 1}"#, r#"{"id": 2, "text": "°C"}"#];
+        let bytes: Vec<u8> = sent
+            .iter()
+            .flat_map(|message| message.bytes().chain([TERMINATOR]))
+            .collect();
 
         for size in 1..=bytes.len() {
             let mut reader = FrameReader::default();
@@ -62,7 +53,19 @@ mod tests {
                 read.extend(reader.feed(piece).unwrap());
             }
 
-            assert_eq!(read, sent, "in pieces of {size}");
+            assert_eq!(read, sent.map(str::as_bytes), "in pieces of {size}");
         }
+    }
+
+    #[test]
+    fn a_message_that_never_ends_is_given_up_on() {
+        let mut reader = FrameReader::default();
+
+        reader.feed(&vec![b' '; LONGEST_MESSAGE]).unwrap();
+
+        assert!(matches!(
+            reader.feed(b" "),
+            Err(KlippyError::MessageTooLong { .. })
+        ));
     }
 }

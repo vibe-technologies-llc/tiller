@@ -3,7 +3,7 @@ mod requests;
 use std::{collections::BTreeMap, path::PathBuf, time::Duration};
 
 use serde_json::{Map, Value};
-use tiller_protocol::{KlippyState, StatusTree};
+use tiller_protocol::{KlippyState, StatusTree, calls::printer::ObjectSelection};
 
 use crate::{
     connection::{Connection, ConnectionId, Fields, with_params},
@@ -96,6 +96,13 @@ impl SimulatedPrinter {
 
     pub fn scripts(&self) -> &[String] {
         &self.scripts
+    }
+
+    pub fn subscriptions(&self) -> Vec<ObjectSelection> {
+        self.connections
+            .values()
+            .filter_map(|known| Some(known.subscription.as_ref()?.query.selection().clone()))
+            .collect()
     }
 
     pub fn status(&self) -> StatusTree {

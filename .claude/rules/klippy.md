@@ -10,11 +10,42 @@ paths:
   out of order; an object without an `id` is an update shaped by the `response_template` we subscribed
   with.
 - Klipper refuses a request with `{"error": {"error", "message"}}`; the message is for the person.
-- After connecting: `info` until the state is `ready`, `objects/list`, then one subscription holding the
-  union of what every client asked for, and `gcode/subscribe_output`. Klipper forgets all of it on a
+- After connecting: `info`, `gcode/subscribe_output`, the remote methods, `list_endpoints`, `objects/list`,
+  `objects/subscribe`. The last three are done again when Klipper turns `ready`. Klipper forgets all of it on a
   restart, so it is done again.
 - `gcode/script` answers when the script is finished, which for a heat-up is minutes. It has no timeout,
   and nothing waits behind it.
+
+## The link
+
+`Klippy` is a cloneable handle on one connection, kept by a task that ends with the last handle, subscription,
+listener or call.
+
+- **`Link` is the state machine**: bytes in, requests queued in `Calls`, no socket and no clock. `connection.rs`
+  moves the bytes. A reply to one of the link's own requests is dealt with where it is read, never in a task of its
+  own, or an update read after it would be overwritten by the older answer.
+- **`call` queues at once**, before it is awaited, so two calls keep their order. Dropping it takes back what is not
+  written yet. The stop has a queue of its own, ahead of the other and without a limit, and dropping its call does
+  not take it back. Everything queued or unanswered ends in `Disconnected` when Klipper goes.
+- **Locks are taken in the order snapshot, board, calls.** Whoever holds a borrowed `Snapshot` (inside `read`, or
+  from `watch`) stalls the reader and must not `subscribe`; calling and stopping are safe. Copy out what is needed.
+- **Before `ready` only `webhooks`, `configfile` and `gcode` are subscribed to**, whatever was asked: `get_status` of
+  a half-loaded object can take Klipper down. A stop during startup stays that way until the restart.
+- **`Ready` is announced together with the full status**, so whoever hears it finds the printer's objects there. The
+  state always comes from `webhooks`, never from `info`.
+- **`subscribe` never fails.** While Klipper is away its initial status is empty; everything follows as an update
+  once Klipper is ready. After a restart a subscriber gets its whole status again, with null for what is gone. The
+  snapshot's status is empty while Klipper is away, so a print that ended with it is not taken for a running one.
+- **A slow subscriber has its updates merged into one**: the newest value is all a status is for, and the size stays
+  that of the status. Output and state changes cannot be merged; `Events` keeps 1024 and answers `Missed` with the
+  count, after which the state is in the snapshot. Events and status are separate queues, with no order between them.
+- Python writes `NaN` and `Infinity` into its JSON; they are read as null. A message that still cannot be read, or a
+  refusal of one of the link's own requests, ends the connection, which is then made again.
+- `bridge` is a second connection, untouched in both directions, for `/klippysocket`.
+- Tests run on tokio's paused clock (`start_paused = true`), so waiting to reconnect takes no time. Waiting for a
+  state the simulator has not been advanced to spins until nextest ends it.
+
+## The simulator
 
 `tiller-sim` is that socket with a pretend printer behind it: heaters that warm, moves that take time, a
 file that prints. It answers in Klipper's own shapes and words. It is a library so tests start one in

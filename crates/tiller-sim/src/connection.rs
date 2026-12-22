@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use serde_json::{Map, Value};
+use tiller_protocol::calls::printer::ObjectSelection;
 
 use crate::refusal::Refusal;
 
@@ -57,7 +58,7 @@ impl Subscription {
 }
 
 #[derive(Clone, Debug)]
-pub struct Query(BTreeMap<String, Option<Vec<String>>>);
+pub struct Query(ObjectSelection);
 
 impl Query {
     pub fn parse(objects: &Fields) -> Result<Self, Refusal> {
@@ -90,6 +91,10 @@ impl Query {
                 (name.clone(), answer)
             })
             .collect()
+    }
+
+    pub fn selection(&self) -> &ObjectSelection {
+        &self.0
     }
 
     pub fn objects(&self) -> impl Iterator<Item = &str> {

@@ -9,7 +9,7 @@ use std::{
 
 use parking_lot::Mutex;
 use serde_json::{Map, Value};
-use tiller_protocol::StatusTree;
+use tiller_protocol::{StatusTree, calls::printer::ObjectSelection};
 use tokio::{runtime::Handle, sync::Notify, task::JoinHandle};
 
 use crate::{
@@ -68,6 +68,10 @@ impl Simulator {
 
     pub fn scripts(&self) -> Vec<String> {
         self.read(|socket| socket.printer.scripts().to_vec())
+    }
+
+    pub fn subscriptions(&self) -> Vec<ObjectSelection> {
+        self.read(|socket| socket.printer.subscriptions())
     }
 
     pub fn connection_count(&self) -> usize {

@@ -1,7 +1,30 @@
+mod backoff;
+mod board;
+mod bridge;
+mod call;
+mod calls;
+mod changes;
+mod connection;
 mod error;
+mod events;
 mod frame;
+mod klippy;
+mod link;
+mod message;
+mod remote_methods;
+mod selection;
+mod snapshot;
+mod socket;
+mod subscription;
 
 pub use self::{
+    bridge::Bridge,
+    call::Call,
     error::KlippyError,
-    frame::{FrameReader, TERMINATOR, frame},
+    events::{Events, KlippyEvent},
+    klippy::Klippy,
+    remote_methods::RemoteMethod,
+    snapshot::Snapshot,
+    socket::{SocketReader, SocketWriter},
+    subscription::Subscription,
 };
