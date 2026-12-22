@@ -21,7 +21,8 @@ cargo run -p tiller-server
 cargo run -p tiller-desktop
 ```
 
-The website is then at `http://localhost:7125`.
+The website is then at `http://localhost:7125`. Without a configuration, `tillerd` looks for Klipper at
+`/tmp/klippy_uds` and keeps its files and its store in `~/printer_data`; `--config FILE` names others.
 
 ## Checking
 
