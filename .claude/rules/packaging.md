@@ -50,7 +50,7 @@ embedded, the macros, the systemd unit) and **`tiller`** (the desktop app, its e
 
 ## CI
 
-`ci.yml` runs on every push to `main` and every pull request: the same steps as `cargo xtask check`, then
+`ci.yml` runs on every push to `master` and every pull request: the same steps as `cargo xtask check`, then
 the website and the desktop app on Windows. `macos.yml` builds it on macOS by itself, since that runner can
 take hours to come and a waiting job holds back every later run of its workflow. `packages.yml` builds every package on
 a `v*` tag or by hand, installs each in a clean container and, on a tag, attaches them to the release. Arch has no
