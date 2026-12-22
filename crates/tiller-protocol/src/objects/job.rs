@@ -53,3 +53,26 @@ pub struct DisplayStatus {
     pub progress: f64,
     pub message: Option<String>,
 }
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(default)]
+pub struct PauseResume {
+    pub is_paused: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+#[serde(default)]
+pub struct ExcludeObject {
+    pub objects: Vec<ObjectDefinition>,
+    pub excluded_objects: Vec<String>,
+    pub current_object: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+pub struct ObjectDefinition {
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub center: Option<Vec<f64>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub polygon: Option<Vec<Vec<f64>>>,
+}

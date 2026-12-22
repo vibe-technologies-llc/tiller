@@ -106,3 +106,88 @@ impl Call for GetServerConfig {
 
     type Reply = ServerConfig;
 }
+
+#[derive(Clone, Copy, Debug, Default, Serialize)]
+pub struct GetTemperatureStore {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub include_monitors: Option<bool>,
+}
+
+pub type TemperatureStore = BTreeMap<String, StoredSensor>;
+
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+pub struct StoredSensor {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub temperatures: Option<Vec<Option<f64>>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub targets: Option<Vec<Option<f64>>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub powers: Option<Vec<Option<f64>>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub speeds: Option<Vec<Option<f64>>>,
+}
+
+impl Call for GetTemperatureStore {
+    const METHOD: &'static str = "server.temperature_store";
+
+    type Reply = TemperatureStore;
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize)]
+pub struct GetGcodeStore {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub count: Option<usize>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+pub struct GcodeStore {
+    pub gcode_store: Vec<StoredGcode>,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+pub struct StoredGcode {
+    pub message: String,
+    pub time: f64,
+    #[serde(rename = "type")]
+    pub origin: GcodeOrigin,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum GcodeOrigin {
+    Command,
+    Response,
+}
+
+impl Call for GetGcodeStore {
+    const METHOD: &'static str = "server.gcode_store";
+
+    type Reply = GcodeStore;
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct GetFileMetadata {
+    pub filename: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+#[serde(default)]
+pub struct FileMetadata {
+    pub filename: String,
+    pub size: Option<u64>,
+    pub gcode_start_byte: Option<u64>,
+    pub gcode_end_byte: Option<u64>,
+    pub estimated_time: Option<f64>,
+    pub object_height: Option<f64>,
+    pub first_layer_height: Option<f64>,
+    pub layer_height: Option<f64>,
+    pub layer_count: Option<u32>,
+    pub filament_total: Option<f64>,
+    pub filament_weight_total: Option<f64>,
+}
+
+impl Call for GetFileMetadata {
+    const METHOD: &'static str = "server.files.metadata";
+
+    type Reply = FileMetadata;
+}

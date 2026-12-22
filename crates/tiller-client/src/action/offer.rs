@@ -1,0 +1,146 @@
+use std::fmt;
+
+use super::Axis;
+use crate::format;
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Offer {
+    Ready,
+    Ask(Question),
+    Refused(Reason),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Question {
+    pub title: String,
+    pub consequence: String,
+    pub yes: String,
+    pub no: String,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Reason {
+    NotConnected,
+    RefusedByServer,
+    StillReading,
+    KlipperNotRunning,
+    KlipperStarting,
+    KlipperShutDown,
+    KlipperInError,
+    Printing,
+    PrintInTheWay,
+    NothingPrinting,
+    AlreadyPaused,
+    NotPaused,
+    AlreadyExcluded,
+    NotHomed(Axis),
+    NoExtruder,
+    TooCold { coldest: Option<f64> },
+    TooHot { highest: f64 },
+    TooLow { lowest: f64 },
+    TooFar { axis: Axis, from: f64, to: f64 },
+    TooLong { longest: f64 },
+    NotSettable,
+    NotInConfiguration(&'static str),
+    NotFound(String),
+    NotAFraction,
+    NotAboveZero,
+    NotANumber,
+    UnfitText(String),
+}
+
+impl Offer {
+    pub fn is_offered(&self) -> bool {
+        !matches!(self, Self::Refused(_))
+    }
+
+    pub fn question(&self) -> Option<&Question> {
+        match self {
+            Self::Ask(question) => Some(question),
+            Self::Ready | Self::Refused(_) => None,
+        }
+    }
+
+    pub fn reason(&self) -> Option<&Reason> {
+        match self {
+            Self::Refused(reason) => Some(reason),
+            Self::Ready | Self::Ask(_) => None,
+        }
+    }
+}
+
+impl fmt::Display for Reason {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let words = match self {
+            Self::NotConnected => "Not connected to the printer",
+            Self::RefusedByServer => "The server refuses to answer",
+            Self::StillReading => "Still reading the printer",
+            Self::KlipperNotRunning => "Klipper is not running",
+            Self::KlipperStarting => "Klipper is starting",
+            Self::KlipperShutDown => "Klipper has shut down. Restart it first",
+            Self::KlipperInError => "Klipper reports an error. Restart it once that is fixed",
+            Self::Printing => "Not during a print",
+            Self::PrintInTheWay => "The nozzle would run into the paused print",
+            Self::NothingPrinting => "Nothing is being printed",
+            Self::AlreadyPaused => "The print is already paused",
+            Self::NotPaused => "The print is not paused",
+            Self::AlreadyExcluded => "Already left out",
+            Self::NoExtruder => "The printer has no extruder",
+            Self::NotSettable => "Klipper controls this by itself",
+            Self::NotAFraction => "Between 0 and 100 %",
+            Self::NotAboveZero => "Must be more than zero",
+            Self::NotANumber => "Not a number",
+            Self::TooCold { coldest: None } => "The extruder is too cold",
+
+            Self::NotHomed(axis) => return write!(formatter, "Home {axis} first"),
+
+            Self::TooCold {
+                coldest: Some(coldest),
+            } => {
+                return write!(
+                    formatter,
+                    "The extruder is colder than {}",
+                    format::target(Some(*coldest))
+                );
+            }
+
+            Self::TooHot { highest } => {
+                return write!(formatter, "At most {}", format::target(Some(*highest)));
+            }
+
+            Self::TooLow { lowest } => {
+                return write!(
+                    formatter,
+                    "At least {}, or off",
+                    format::target(Some(*lowest))
+                );
+            }
+
+            Self::TooFar { axis, from, to } => {
+                return write!(
+                    formatter,
+                    "{axis} goes from {} to {}",
+                    format::position(*from),
+                    format::length(*to)
+                );
+            }
+
+            Self::TooLong { longest } => {
+                return write!(formatter, "At most {} at once", format::length(*longest));
+            }
+
+            Self::NotInConfiguration(section) => {
+                return write!(formatter, "Klipper's configuration has no [{section}]");
+            }
+
+            Self::NotFound(name) => return write!(formatter, "The printer has no {name}"),
+            Self::UnfitText(text) if text.is_empty() => "Nothing was given",
+
+            Self::UnfitText(text) => {
+                return write!(formatter, "{text:?} cannot be put into G-code");
+            }
+        };
+
+        formatter.write_str(words)
+    }
+}

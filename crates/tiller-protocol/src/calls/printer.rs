@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Call, StatusTree};
+use crate::{Call, KlippyState, StatusTree};
 
 pub type ObjectSelection = BTreeMap<String, Option<Vec<String>>>;
 
@@ -61,4 +61,96 @@ impl Call for SubscribeObjects {
     const METHOD: &'static str = "printer.objects.subscribe";
 
     type Reply = ObjectStatus;
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize)]
+pub struct GetPrinterInfo {}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+pub struct PrinterInfo {
+    pub state: KlippyState,
+    #[serde(default)]
+    pub state_message: String,
+    #[serde(default)]
+    pub hostname: String,
+    #[serde(default)]
+    pub klipper_path: String,
+    #[serde(default)]
+    pub python_path: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub process_id: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub user_id: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group_id: Option<i64>,
+    #[serde(default)]
+    pub log_file: String,
+    #[serde(default)]
+    pub config_file: String,
+    #[serde(default)]
+    pub software_version: String,
+    #[serde(default)]
+    pub cpu_info: String,
+}
+
+impl Call for GetPrinterInfo {
+    const METHOD: &'static str = "printer.info";
+
+    type Reply = PrinterInfo;
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct StartPrint {
+    pub filename: String,
+}
+
+impl Call for StartPrint {
+    const METHOD: &'static str = "printer.print.start";
+
+    type Reply = Acknowledged;
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize)]
+pub struct PausePrint {}
+
+impl Call for PausePrint {
+    const METHOD: &'static str = "printer.print.pause";
+
+    type Reply = Acknowledged;
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize)]
+pub struct ResumePrint {}
+
+impl Call for ResumePrint {
+    const METHOD: &'static str = "printer.print.resume";
+
+    type Reply = Acknowledged;
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize)]
+pub struct CancelPrint {}
+
+impl Call for CancelPrint {
+    const METHOD: &'static str = "printer.print.cancel";
+
+    type Reply = Acknowledged;
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize)]
+pub struct RestartKlipper {}
+
+impl Call for RestartKlipper {
+    const METHOD: &'static str = "printer.restart";
+
+    type Reply = Acknowledged;
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize)]
+pub struct RestartFirmware {}
+
+impl Call for RestartFirmware {
+    const METHOD: &'static str = "printer.firmware_restart";
+
+    type Reply = Acknowledged;
 }

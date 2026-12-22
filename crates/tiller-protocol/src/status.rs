@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Map, Value};
 
+use crate::objects::CONFIGFILE;
+
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 #[serde(transparent)]
 pub struct StatusTree(Map<String, Value>);
@@ -30,6 +32,12 @@ impl StatusTree {
         T::deserialize(self.0.get(object)?).ok()
     }
 
+    pub fn setting<T: DeserializeOwned>(&self, object: &str) -> Option<T> {
+        let settings = self.0.get(CONFIGFILE)?.get("settings")?;
+
+        T::deserialize(settings.get(object.to_lowercase())?).ok()
+    }
+
     pub fn names(&self) -> impl Iterator<Item = &str> {
         self.0.keys().map(String::as_str)
     }
@@ -54,6 +62,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::objects::HeaterSettings;
 
     fn tree(value: Value) -> StatusTree {
         serde_json::from_value(value).unwrap()
@@ -83,5 +92,17 @@ mod tests {
         status.merge(tree(json!({"beacon model": {"last": [1, 2]}})));
 
         assert_eq!(status.raw("beacon model"), Some(&json!({"last": [1, 2]})));
+    }
+
+    #[test]
+    fn the_settings_of_an_object_are_found_however_its_name_is_written() {
+        let status = tree(json!({
+            "heater_generic Chamber": {"temperature": 30.0},
+            "configfile": {"settings": {"heater_generic chamber": {"max_temp": 80}}}
+        }));
+
+        let settings: HeaterSettings = status.setting("heater_generic Chamber").unwrap();
+
+        assert_eq!(settings.max_temp, Some(80.0));
     }
 }

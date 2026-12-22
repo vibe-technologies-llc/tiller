@@ -1,0 +1,516 @@
+use serde_json::json;
+use tiller_protocol::calls::server::ClientKind;
+
+use super::*;
+use crate::{Axis, Credential, Homing, Reason};
+
+const START: Duration = Duration::from_secs(1_700_000_000);
+
+struct Server {
+    klippy: &'static str,
+    lacks: Vec<&'static str>,
+    refuses: Vec<&'static str>,
+    asked: Vec<String>,
+}
+
+impl Server {
+    fn new() -> Self {
+        Self {
+            klippy: "ready",
+            lacks: Vec::new(),
+            refuses: Vec::new(),
+            asked: Vec::new(),
+        }
+    }
+
+    fn converse(&mut self, session: &mut Session, now: Duration) {
+        while let Some(frame) = session.next_frame() {
+            let request: Request = serde_json::from_str(&frame).unwrap();
+            let method = request.method.as_str();
+
+            let answer = if self.lacks.contains(&method) {
+                json!({"error": {"code": -32601, "message": "Method not found"}})
+            } else if self.refuses.contains(&method) {
+                json!({"error": {"code": 401, "message": "Unauthorized"}})
+            } else {
+                json!({"result": self.result(method)})
+            };
+            let mut answer = answer;
+
+            answer["jsonrpc"] = json!("2.0");
+            answer["id"] = serde_json::to_value(&request.id).unwrap();
+
+            self.asked.push(method.to_owned());
+            session.received(now, &answer.to_string()).unwrap();
+        }
+    }
+
+    fn result(&self, method: &str) -> Value {
+        match method {
+            "server.connection.identify" => json!({"connection_id": 1}),
+            "server.info" => json!({
+                "klippy_connected": true,
+                "klippy_state": self.klippy,
+                "moonraker_version": "v0.9.3"
+            }),
+            "printer.info" => json!({
+                "state": self.klippy,
+                "state_message": format!("Klipper says {}", self.klippy)
+            }),
+            "printer.objects.list" => json!({"objects": ["toolhead", "extruder"]}),
+            "printer.objects.subscribe" => json!({
+                "eventtime": 1.0,
+                "status": {
+                    "toolhead": {"homed_axes": "", "extruder": "extruder"},
+                    "extruder": {"temperature": 20.0, "target": 0.0, "power": 0.0}
+                }
+            }),
+            "server.temperature_store" => json!({}),
+            "server.gcode_store" => json!({"gcode_store": []}),
+            _ => json!("ok"),
+        }
+    }
+}
+
+fn seconds(count: u64) -> Duration {
+    Duration::from_secs(count)
+}
+
+fn session() -> Session {
+    Session::new(SessionOptions::new(
+        "tiller-test",
+        "0.1.0",
+        ClientKind::Other,
+    ))
+}
+
+fn live_session() -> Session {
+    let mut session = session();
+
+    session.opened(START);
+    Server::new().converse(&mut session, START);
+    session.take_changes();
+
+    assert_eq!(session.phase(), Phase::Live);
+
+    session
+}
+
+fn method(frame: &str) -> String {
+    serde_json::from_str::<Request>(frame).unwrap().method
+}
+
+fn notify(session: &mut Session, now: Duration, method: &str) {
+    let frame = json!({"jsonrpc": "2.0", "method": method}).to_string();
+
+    session.received(now, &frame).unwrap();
+}
+
+#[test]
+fn a_command_waiting_when_the_link_drops_is_never_sent_later() {
+    let mut session = live_session();
+
+    let homing = session.press(START, &Action::Home(Homing::All)).unwrap();
+
+    session.closed();
+
+    let outcome = homing.outcome().unwrap();
+    let changes = session.take_changes();
+
+    assert!(matches!(outcome, Err(CallError::Lost)));
+    assert_eq!(changes.answers[0].call, homing.id());
+    assert!(changes.is_about(Topic::Phase));
+
+    let mut server = Server::new();
+
+    session.opened(START + seconds(5));
+    server.converse(&mut session, START + seconds(5));
+
+    assert_eq!(session.phase(), Phase::Live);
+    assert!(!server.asked.iter().any(|asked| asked == RunGcode::METHOD));
+}
+
+#[test]
+fn an_answer_that_comes_after_a_reconnect_settles_nothing() {
+    let mut session = live_session();
+
+    let homing = session.press(START, &Action::Home(Homing::All)).unwrap();
+    let frame: Request = serde_json::from_str(&session.next_frame().unwrap()).unwrap();
+    let late = json!({"jsonrpc": "2.0", "result": "ok", "id": frame.id}).to_string();
+
+    session.closed();
+    session.opened(START);
+    session.received(START, &late).unwrap();
+
+    assert!(matches!(homing.outcome(), Some(Err(CallError::Lost))));
+}
+
+#[test]
+fn nothing_is_sent_while_offline() {
+    let mut session = session();
+
+    let called = session.call(&GetPrinterInfo {});
+    let pressed = session.press(START, &Action::EmergencyStop);
+
+    assert!(matches!(called, Err(SessionError::NotConnected)));
+    assert!(matches!(
+        pressed,
+        Err(SessionError::NotOffered(Reason::NotConnected))
+    ));
+    assert_eq!(session.next_frame(), None);
+}
+
+#[test]
+fn the_stop_goes_ahead_of_everything_queued() {
+    let mut session = live_session();
+
+    session.press(START, &Action::Home(Homing::All)).unwrap();
+    session.send_typed(START, "G4 P1000").unwrap();
+    session.press(START, &Action::EmergencyStop).unwrap();
+    session.press(START, &Action::EmergencyStop).unwrap();
+    session.call(&EmergencyStop {}).unwrap();
+
+    let sent: Vec<_> = std::iter::from_fn(|| session.next_frame())
+        .map(|frame| method(&frame))
+        .collect();
+
+    assert_eq!(
+        sent,
+        [
+            EmergencyStop::METHOD,
+            EmergencyStop::METHOD,
+            EmergencyStop::METHOD,
+            RunGcode::METHOD,
+            RunGcode::METHOD,
+        ]
+    );
+}
+
+#[test]
+fn the_stop_does_not_wait_for_the_printer_to_be_read() {
+    let mut session = session();
+
+    session.opened(START);
+    session.emergency_stop().unwrap();
+
+    assert_eq!(
+        method(&session.next_frame().unwrap()),
+        EmergencyStop::METHOD
+    );
+}
+
+#[test]
+fn a_typed_m112_stops_at_once_and_other_text_goes_as_it_was_written() {
+    let mut session = live_session();
+
+    for (typed, sent) in [
+        ("m112 ; now", EmergencyStop::METHOD),
+        ("G28\nM112", EmergencyStop::METHOD),
+        ("M117 M112", RunGcode::METHOD),
+        ("; M112", RunGcode::METHOD),
+    ] {
+        session.send_typed(START, typed).unwrap();
+
+        assert_eq!(method(&session.next_frame().unwrap()), sent, "{typed:?}");
+        assert_eq!(session.console().entries().next_back().unwrap().text, typed);
+    }
+}
+
+#[test]
+fn a_restart_of_klipper_reads_the_printer_again_and_forgets_the_old_one() {
+    let mut session = live_session();
+    let mut server = Server::new();
+
+    notify(&mut session, START, "notify_klippy_disconnected");
+
+    assert_eq!(session.phase(), Phase::Waiting);
+    assert_eq!(session.printer().klippy().state, KlippyState::Disconnected);
+    assert_eq!(session.printer().heaters(), []);
+    assert!(session.take_changes().touches(objects::EXTRUDER));
+
+    server.klippy = "startup";
+    session.tick(START + POLL);
+    server.converse(&mut session, START + POLL);
+
+    assert_eq!(server.asked, ["server.info", "printer.info"]);
+    assert_eq!(session.printer().klippy().message, "Klipper says startup");
+
+    server.klippy = "ready";
+    notify(&mut session, START + POLL, "notify_klippy_ready");
+    server.converse(&mut session, START + POLL);
+
+    assert_eq!(session.phase(), Phase::Live);
+    assert_eq!(session.printer().heaters().len(), 1);
+}
+
+#[test]
+fn klipper_in_error_is_asked_every_two_seconds_and_no_more_often() {
+    let mut session = session();
+    let mut server = Server::new();
+
+    server.klippy = "error";
+    session.opened(START);
+    server.converse(&mut session, START);
+    server.asked.clear();
+
+    assert_eq!(session.phase(), Phase::Waiting);
+    assert_eq!(session.next_tick(), Some(START + POLL));
+
+    session.tick(START + seconds(1));
+
+    assert_eq!(session.next_frame(), None);
+
+    session.tick(START + seconds(2));
+    server.converse(&mut session, START + seconds(2));
+
+    assert_eq!(server.asked, ["server.info", "printer.info"]);
+    assert_eq!(session.next_tick(), Some(START + seconds(4)));
+}
+
+#[test]
+fn a_printer_that_was_stopped_before_we_came_is_read_all_the_same() {
+    let mut session = session();
+    let mut server = Server::new();
+
+    server.klippy = "shutdown";
+    session.opened(START);
+    server.converse(&mut session, START);
+
+    assert_eq!(session.phase(), Phase::Live);
+    assert_eq!(session.printer().klippy().message, "Klipper says shutdown");
+    assert_eq!(session.printer().heaters().len(), 1);
+    assert_eq!(
+        session.offer(&Action::Home(Homing::All)),
+        Offer::Refused(Reason::KlipperShutDown)
+    );
+}
+
+#[test]
+fn a_server_without_the_optional_methods_still_shows_its_printer() {
+    let methods = [
+        "server.connection.identify",
+        "server.info",
+        "printer.info",
+        "printer.objects.list",
+        "server.temperature_store",
+        "server.gcode_store",
+        "server.files.metadata",
+    ];
+
+    for lacking in methods
+        .map(|method| vec![method])
+        .into_iter()
+        .chain([methods.to_vec()])
+    {
+        let mut session = session();
+        let mut server = Server::new();
+
+        server.lacks.clone_from(&lacking);
+        session.opened(START);
+        server.converse(&mut session, START);
+        session.tick(START + seconds(1));
+
+        let readings = session.temperatures().readings(objects::EXTRUDER).unwrap();
+
+        assert_eq!(session.phase(), Phase::Live, "{lacking:?}");
+        assert_eq!(session.printer().klippy().state, KlippyState::Ready);
+        assert_eq!(readings.len(), 2);
+        assert!(session.offer(&Action::Home(Homing::All)).is_offered());
+    }
+}
+
+#[test]
+fn a_server_that_refuses_us_says_why_and_is_asked_again() {
+    let mut session = session();
+    let mut server = Server::new();
+
+    server.refuses = vec!["server.connection.identify", "server.info"];
+    session.opened(START);
+    server.converse(&mut session, START);
+
+    assert_eq!(session.phase(), Phase::Refused);
+    assert_eq!(session.refusal().unwrap().message, "Unauthorized");
+
+    server.refuses.clear();
+    session.tick(START + POLL);
+    server.converse(&mut session, START + POLL);
+
+    assert_eq!(session.phase(), Phase::Live);
+    assert_eq!(session.refusal(), None);
+}
+
+#[test]
+fn a_step_nobody_answers_is_begun_again() {
+    let mut session = session();
+    let mut server = Server::new();
+
+    session.opened(START);
+    session.next_frame();
+    session.tick(START + LONGEST_STEP);
+    server.converse(&mut session, START + LONGEST_STEP);
+
+    assert_eq!(session.phase(), Phase::Live);
+}
+
+#[test]
+fn a_clock_set_back_does_not_stop_the_asking() {
+    let mut session = session();
+    let mut server = Server::new();
+
+    server.klippy = "startup";
+    session.opened(START);
+    server.converse(&mut session, START);
+    session.tick(seconds(10));
+
+    assert_eq!(method(&session.next_frame().unwrap()), "server.info");
+}
+
+#[test]
+fn a_caller_gets_the_reply_typed_or_the_reason_there_is_none() {
+    let mut session = live_session();
+    let mut server = Server::new();
+
+    let info = session.call(&GetPrinterInfo {}).unwrap();
+    let list = session.call(&ListObjects {}).unwrap();
+
+    assert!(info.is_waiting());
+
+    server.lacks = vec!["printer.objects.list"];
+    server.converse(&mut session, START);
+
+    let changes = session.take_changes();
+    let info = info.outcome().unwrap().as_ref().unwrap();
+    let problem = list.outcome().unwrap().as_ref().unwrap_err();
+
+    assert_eq!(info.state, KlippyState::Ready);
+    assert_eq!(problem.to_string(), "Method not found");
+    assert_eq!(changes.answers.len(), 2);
+    assert_eq!(changes.answers[1].call, list.id());
+    assert_eq!(changes.answers[1].method, ListObjects::METHOD);
+}
+
+#[test]
+fn an_answer_nobody_holds_a_ticket_for_is_still_told() {
+    let mut session = live_session();
+
+    drop(session.call(&GetPrinterInfo {}).unwrap());
+    Server::new().converse(&mut session, START);
+
+    assert_eq!(session.take_changes().answers.len(), 1);
+}
+
+#[test]
+fn a_reply_in_another_shape_is_a_problem_of_its_own() {
+    let mut session = live_session();
+
+    let ticket = session.call(&ListObjects {}).unwrap();
+    let frame: Request = serde_json::from_str(&session.next_frame().unwrap()).unwrap();
+    let odd = json!({"jsonrpc": "2.0", "result": [1, 2], "id": frame.id}).to_string();
+
+    session.received(START, &odd).unwrap();
+
+    assert!(matches!(
+        ticket.outcome(),
+        Some(Err(CallError::Unexpected {
+            method: "printer.objects.list",
+            ..
+        }))
+    ));
+}
+
+#[test]
+fn a_frame_that_cannot_be_read_changes_nothing() {
+    let mut session = live_session();
+
+    let refused = session.received(START, "{not json");
+
+    assert!(matches!(refused, Err(SessionError::Unreadable(_))));
+    assert_eq!(session.phase(), Phase::Live);
+    assert!(session.take_changes().is_empty());
+}
+
+#[test]
+fn what_is_not_offered_is_not_sent() {
+    let mut session = live_session();
+
+    let jogged = session.press(
+        START,
+        &Action::Jog {
+            axis: Axis::X,
+            millimetres: 10.0,
+            speed: 50.0,
+        },
+    );
+
+    assert!(matches!(
+        jogged,
+        Err(SessionError::NotOffered(Reason::NotHomed(Axis::X)))
+    ));
+    assert_eq!(session.next_frame(), None);
+}
+
+#[test]
+fn temperatures_are_sampled_every_second_whoever_wakes_the_session() {
+    let mut session = live_session();
+
+    session
+        .received(
+            START + seconds(3),
+            &json!({
+                "jsonrpc": "2.0",
+                "method": "notify_status_update",
+                "params": [{"extruder": {"temperature": 30.0}}, 4.0]
+            })
+            .to_string(),
+        )
+        .unwrap();
+    session.tick(START + seconds(4));
+
+    let temperatures: Vec<_> = session
+        .temperatures()
+        .readings(objects::EXTRUDER)
+        .unwrap()
+        .filter_map(|reading| reading.temperature)
+        .collect();
+
+    assert_eq!(temperatures, [20.0, 20.0, 20.0, 20.0, 30.0]);
+    assert_eq!(session.next_tick(), Some(START + seconds(5)));
+}
+
+#[test]
+fn a_file_printed_a_second_time_is_looked_up_again() {
+    let mut session = live_session();
+    let mut server = Server::new();
+
+    for state in ["printing", "complete", "printing", "paused", "printing"] {
+        let update = json!({
+            "jsonrpc": "2.0",
+            "method": "notify_status_update",
+            "params": [{"print_stats": {"filename": "a.gcode", "state": state}}, 1.0]
+        });
+
+        session.received(START, &update.to_string()).unwrap();
+        server.converse(&mut session, START);
+    }
+
+    assert_eq!(
+        server.asked,
+        ["server.files.metadata", "server.files.metadata"]
+    );
+}
+
+#[test]
+fn no_credential_is_ever_printed() {
+    let mut options = SessionOptions::new("tiller-test", "0.1.0", ClientKind::Web);
+
+    options.credential = Some(Credential::ApiKey("hunter2".to_owned()));
+
+    let shown = format!("{options:?}");
+    let mut session = Session::new(options);
+
+    session.opened(START);
+
+    assert!(!shown.contains("hunter2"));
+    assert!(!format!("{session:?}").contains("hunter2"));
+    assert!(session.next_frame().unwrap().contains("hunter2"));
+}

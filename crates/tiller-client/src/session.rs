@@ -1,25 +1,145 @@
-use std::{collections::VecDeque, mem};
+mod pending;
 
-use tiller_protocol::{Call, Id, Incoming, KlippyState, Notification, Request};
+use std::{collections::VecDeque, fmt, mem, time::Duration};
 
-use crate::{Printer, SessionError};
+use serde::de::DeserializeOwned;
+use serde_json::Value;
+use tiller_protocol::{
+    Call, ErrorCode, Id, Incoming, KlippyState, Notification, Request, Response, RpcError,
+    calls::{
+        printer::{
+            Acknowledged, CancelPrint, EmergencyStop, GetPrinterInfo, ListObjects, ObjectSelection,
+            PausePrint, PrinterInfo, RestartFirmware, RestartKlipper, ResumePrint, RunGcode,
+            StartPrint, SubscribeObjects,
+        },
+        server::{GetFileMetadata, GetGcodeStore, GetServerInfo, GetTemperatureStore, ServerInfo},
+    },
+    objects,
+};
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+use self::pending::{Pending, PendingCalls, Step};
+use crate::{
+    Action, Answer, CallError, CallId, Changes, Console, Klippy, Offer, Printer, SessionError,
+    SessionOptions, TemperatureHistory, Ticket, Topic,
+    action::Order,
+    ticket::{Settle, issue},
+};
+
+const POLL: Duration = Duration::from_secs(2);
+const LONGEST_STEP: Duration = Duration::from_secs(30);
+const STOP_AS_GCODE: &str = "M112";
+
+const USUAL_OBJECTS: [&str; 16] = [
+    objects::WEBHOOKS,
+    objects::CONFIGFILE,
+    objects::TOOLHEAD,
+    objects::GCODE_MOVE,
+    objects::MOTION_REPORT,
+    objects::HEATERS,
+    objects::EXTRUDER,
+    objects::HEATER_BED,
+    objects::FAN,
+    objects::PRINT_STATS,
+    objects::VIRTUAL_SDCARD,
+    objects::DISPLAY_STATUS,
+    objects::PAUSE_RESUME,
+    objects::EXCLUDE_OBJECT,
+    objects::BED_MESH,
+    "idle_timeout",
+];
+
+#[derive(Clone, Copy, Debug, Default, Hash, PartialEq, Eq)]
 pub enum Phase {
     #[default]
     Offline,
-    Connected,
+    Opening,
+    Refused,
+    Waiting,
+    Live,
 }
 
-#[derive(Debug, Default)]
 pub struct Session {
+    options: SessionOptions,
     phase: Phase,
-    printer: Printer,
+    now: Duration,
+    retry: Option<Retry>,
     outgoing: VecDeque<String>,
-    last_id: i64,
+    pending: PendingCalls,
+    changes: Changes,
+    server: Option<ServerInfo>,
+    host: Option<PrinterInfo>,
+    refusal: Option<RpcError>,
+    printer: Printer,
+    asked_about: Option<AskedFile>,
+    temperatures: TemperatureHistory,
+    console: Console,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Retry {
+    since: Duration,
+    after: Duration,
+}
+
+struct AskedFile {
+    name: String,
+    was_active: bool,
+}
+
+enum Heard<T> {
+    Told(T),
+    NotServed,
+    Refused(RpcError),
+}
+
+impl Phase {
+    pub fn headline(self) -> &'static str {
+        match self {
+            Self::Offline => "Not connected",
+            Self::Opening => "Reading the printer",
+            Self::Refused => "The server refuses to answer",
+            Self::Waiting => "Waiting for Klipper",
+            Self::Live => "Connected",
+        }
+    }
+}
+
+impl Retry {
+    fn is_due(self, now: Duration) -> bool {
+        now < self.since || now >= self.since + self.after
+    }
+}
+
+impl fmt::Debug for Session {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("Session")
+            .field("phase", &self.phase)
+            .field("klippy", self.printer.klippy())
+            .finish_non_exhaustive()
+    }
 }
 
 impl Session {
+    pub fn new(options: SessionOptions) -> Self {
+        Self {
+            phase: Phase::default(),
+            now: Duration::ZERO,
+            retry: None,
+            outgoing: VecDeque::new(),
+            pending: PendingCalls::default(),
+            changes: Changes::default(),
+            server: None,
+            host: None,
+            refusal: None,
+            printer: Printer::default(),
+            asked_about: None,
+            temperatures: TemperatureHistory::new(options.history),
+            console: Console::new(options.console_entries),
+            options,
+        }
+    }
+
     pub fn phase(&self) -> Phase {
         self.phase
     }
@@ -28,104 +148,552 @@ impl Session {
         &self.printer
     }
 
-    pub fn opened(&mut self) {
-        self.phase = Phase::Connected;
+    pub fn temperatures(&self) -> &TemperatureHistory {
+        &self.temperatures
+    }
+
+    pub fn console(&self) -> &Console {
+        &self.console
+    }
+
+    pub fn server(&self) -> Option<&ServerInfo> {
+        self.server.as_ref()
+    }
+
+    pub fn host(&self) -> Option<&PrinterInfo> {
+        self.host.as_ref()
+    }
+
+    pub fn refusal(&self) -> Option<&RpcError> {
+        self.refusal.as_ref()
+    }
+
+    pub fn has_component(&self, component: &str) -> bool {
+        self.server
+            .as_ref()
+            .is_some_and(|server| server.components.iter().any(|known| known == component))
+    }
+
+    pub fn opened(&mut self, now: Duration) {
+        self.closed();
+        self.now = now;
+        self.enter(Phase::Opening);
+        self.ask(&self.options.identify(), Step::Identify);
     }
 
     pub fn closed(&mut self) {
-        self.phase = Phase::Offline;
         self.outgoing.clear();
-        self.printer.set_klippy(KlippyState::Disconnected);
-    }
+        self.retry = None;
+        self.server = None;
+        self.host = None;
+        self.refusal = None;
 
-    pub fn call<C: Call>(&mut self, call: &C) -> Result<Id, SessionError> {
-        if self.phase == Phase::Offline {
-            return Err(SessionError::NotConnected);
+        for (id, pending) in self.pending.take_all() {
+            if let Pending::Caller(caller) = pending {
+                self.settle(id, caller, Err(CallError::Lost));
+            }
         }
 
-        self.last_id += 1;
-
-        let id = Id::Number(self.last_id);
-        let request = Request::of(call, id.clone()).map_err(SessionError::Unwritable)?;
-        let frame = serde_json::to_string(&request).map_err(SessionError::Unwritable)?;
-
-        self.outgoing.push_back(frame);
-
-        Ok(id)
+        self.enter(Phase::Offline);
+        self.lose_klipper();
     }
 
-    pub fn take_outgoing(&mut self) -> VecDeque<String> {
-        mem::take(&mut self.outgoing)
-    }
+    pub fn received(&mut self, now: Duration, text: &str) -> Result<(), SessionError> {
+        self.advance(now);
 
-    pub fn received(&mut self, text: &str) -> Result<(), SessionError> {
         match Incoming::parse(text)? {
             Incoming::Notification(notification) => self.notified(notification),
-            Incoming::Response(_) => {}
+            Incoming::Response(response) => self.answered(response),
         }
 
         Ok(())
     }
 
-    fn notified(&mut self, notification: Notification) {
-        match notification {
-            Notification::KlippyReady => self.printer.set_klippy(KlippyState::Ready),
-            Notification::KlippyShutdown => self.printer.set_klippy(KlippyState::Shutdown),
-            Notification::KlippyDisconnected => self.printer.set_klippy(KlippyState::Disconnected),
-            Notification::StatusUpdate { status, .. } => self.printer.merge(status),
-            Notification::GcodeResponse { .. } | Notification::Unrecognised { .. } => {}
+    pub fn tick(&mut self, now: Duration) {
+        self.advance(now);
+
+        if self.retry.is_some_and(|retry| retry.is_due(now)) {
+            self.look_for_klipper();
         }
     }
+
+    pub fn next_tick(&self) -> Option<Duration> {
+        let retry = self.retry.map(|retry| retry.since + retry.after);
+        let reading = match self.phase {
+            Phase::Live => self.temperatures.next_due(),
+            _ => None,
+        };
+
+        retry.into_iter().chain(reading).min()
+    }
+
+    pub fn next_frame(&mut self) -> Option<String> {
+        self.outgoing.pop_front()
+    }
+
+    pub fn take_changes(&mut self) -> Changes {
+        mem::take(&mut self.changes)
+    }
+
+    pub fn call<C: Call>(&mut self, call: &C) -> Result<Ticket<C::Reply>, SessionError>
+    where
+        C::Reply: Send + Sync + 'static,
+    {
+        if self.phase == Phase::Offline {
+            return Err(SessionError::NotConnected);
+        }
+
+        let id = self.send(call).map_err(SessionError::Unwritable)?;
+        let (ticket, caller) = issue(CallId(id), C::METHOD);
+
+        self.pending.insert(id, Pending::Caller(caller));
+
+        Ok(ticket)
+    }
+
+    pub fn emergency_stop(&mut self) -> Result<Ticket<Acknowledged>, SessionError> {
+        self.call(&EmergencyStop {})
+    }
+
+    pub fn offer(&self, action: &Action) -> Offer {
+        action.offer(self.phase, &self.printer)
+    }
+
+    pub fn press(
+        &mut self,
+        now: Duration,
+        action: &Action,
+    ) -> Result<Ticket<Acknowledged>, SessionError> {
+        if let Offer::Refused(reason) = self.offer(action) {
+            return Err(SessionError::NotOffered(reason));
+        }
+
+        match action
+            .order(&self.printer)
+            .map_err(SessionError::NotOffered)?
+        {
+            Order::EmergencyStop => self.emergency_stop(),
+            Order::Gcode(script) => self.run(now, script),
+            Order::Pause => self.call(&PausePrint {}),
+            Order::Resume => self.call(&ResumePrint {}),
+            Order::Cancel => self.call(&CancelPrint {}),
+            Order::Start { file } => self.call(&StartPrint { filename: file }),
+            Order::RestartKlipper => self.call(&RestartKlipper {}),
+            Order::RestartFirmware => self.call(&RestartFirmware {}),
+        }
+    }
+
+    pub fn send_typed(
+        &mut self,
+        now: Duration,
+        text: &str,
+    ) -> Result<Ticket<Acknowledged>, SessionError> {
+        if !asks_for_a_stop(text) {
+            return self.run(now, text.to_owned());
+        }
+
+        let ticket = self.emergency_stop()?;
+
+        self.console.command(now, text);
+        self.changes.note(Topic::Console);
+
+        Ok(ticket)
+    }
+
+    fn run(&mut self, now: Duration, script: String) -> Result<Ticket<Acknowledged>, SessionError> {
+        let call = RunGcode { script };
+        let ticket = self.call(&call)?;
+
+        self.console.command(now, &call.script);
+        self.changes.note(Topic::Console);
+
+        Ok(ticket)
+    }
+
+    fn send<C: Call>(&mut self, call: &C) -> Result<i64, serde_json::Error> {
+        let id = self.pending.next_id();
+        let frame = serde_json::to_string(&Request::of(call, Id::Number(id))?)?;
+
+        if C::METHOD == EmergencyStop::METHOD {
+            self.outgoing.push_front(frame);
+        } else {
+            self.outgoing.push_back(frame);
+        }
+
+        Ok(id)
+    }
+
+    fn ask<C: Call>(&mut self, call: &C, step: Step) {
+        if let Ok(id) = self.send(call) {
+            self.pending.insert(id, Pending::Own(step));
+        }
+    }
+
+    fn advance(&mut self, now: Duration) {
+        self.now = now;
+
+        if self.phase == Phase::Live && self.temperatures.record(now, || self.printer.readings()) {
+            self.changes.note(Topic::Temperatures);
+        }
+    }
+
+    fn enter(&mut self, phase: Phase) {
+        if self.phase != phase {
+            self.changes.note(Topic::Phase);
+        }
+
+        self.phase = phase;
+        self.retry = match phase {
+            Phase::Offline | Phase::Live => None,
+            Phase::Opening => Some(self.retry_after(LONGEST_STEP)),
+            Phase::Waiting | Phase::Refused => Some(self.retry_after(POLL)),
+        };
+
+        if phase == Phase::Live {
+            self.temperatures.resume(self.now);
+        } else {
+            self.temperatures.interrupt();
+        }
+    }
+
+    fn retry_after(&self, after: Duration) -> Retry {
+        Retry {
+            since: self.now,
+            after,
+        }
+    }
+
+    fn answered(&mut self, response: Response) {
+        let Some(Id::Number(id)) = response.id else {
+            return;
+        };
+
+        match self.pending.take(id) {
+            Some(Pending::Caller(caller)) => {
+                self.settle(
+                    id,
+                    caller,
+                    response.into_result().map_err(CallError::Refused),
+                );
+            }
+
+            Some(Pending::Own(step)) => self.took(step, response.into_result()),
+            None => {}
+        }
+    }
+
+    fn settle(&mut self, id: i64, caller: Box<dyn Settle>, answer: Result<Value, CallError>) {
+        let method = caller.method();
+        let problem = caller.settle(answer);
+
+        self.changes.answers.push(Answer {
+            call: CallId(id),
+            method,
+            problem,
+        });
+    }
+
+    fn notified(&mut self, notification: Notification) {
+        match notification {
+            Notification::KlippyReady => {
+                self.enter(Phase::Opening);
+                self.look_for_klipper();
+            }
+
+            Notification::KlippyShutdown => {
+                let told = self.printer.webhooks();
+                let message = told
+                    .filter(|told| told.state == KlippyState::Shutdown)
+                    .map(|told| told.message);
+
+                self.set_klippy(KlippyState::Shutdown, message.unwrap_or_default());
+                self.ask(&GetPrinterInfo {}, Step::ReasonKlipperIsNotReady);
+            }
+
+            Notification::KlippyDisconnected => {
+                self.pending.forget_own();
+                self.lose_klipper();
+                self.enter(Phase::Waiting);
+            }
+
+            Notification::StatusUpdate { status, .. } => {
+                self.changes
+                    .objects
+                    .extend(status.names().map(str::to_owned));
+
+                let tells_of_klipper = status.raw(objects::WEBHOOKS).is_some();
+
+                self.printer.merge(status);
+
+                if tells_of_klipper {
+                    self.believe_webhooks();
+                }
+
+                self.follow_the_file();
+            }
+
+            Notification::GcodeResponse { line } => {
+                self.console.response(self.now, &line);
+                self.changes.note(Topic::Console);
+            }
+
+            Notification::Unrecognised { .. } => {}
+        }
+    }
+
+    fn look_for_klipper(&mut self) {
+        self.pending.forget_own();
+        self.retry = Some(self.retry_after(match self.phase {
+            Phase::Opening => LONGEST_STEP,
+            _ => POLL,
+        }));
+        self.ask(&GetServerInfo {}, Step::ServerInfo);
+    }
+
+    fn took(&mut self, step: Step, answer: Result<Value, RpcError>) {
+        match step {
+            Step::Identify => self.look_for_klipper(),
+            Step::ServerInfo => self.took_server_info(heard::<GetServerInfo>(answer)),
+            Step::PrinterInfo => self.took_printer_info(heard::<GetPrinterInfo>(answer)),
+
+            Step::ReasonKlipperIsNotReady => {
+                if let Heard::Told(info) = heard::<GetPrinterInfo>(answer)
+                    && info.state != KlippyState::Ready
+                {
+                    self.set_klippy(info.state, info.state_message.clone());
+                    self.host = Some(info);
+                }
+            }
+
+            Step::ListObjects => match heard::<ListObjects>(answer) {
+                Heard::Told(list) => self.subscribe(list.objects),
+                Heard::NotServed => self.subscribe(USUAL_OBJECTS.map(str::to_owned).into()),
+                Heard::Refused(_) => self.enter(Phase::Waiting),
+            },
+
+            Step::Subscribe => match heard::<SubscribeObjects>(answer) {
+                Heard::Told(subscribed) => {
+                    let known = self.printer.status().names().map(str::to_owned);
+
+                    self.changes.objects.extend(known);
+                    self.changes
+                        .objects
+                        .extend(subscribed.status.names().map(str::to_owned));
+                    self.asked_about = None;
+                    self.printer.replace(subscribed.status);
+                    self.believe_webhooks();
+                    self.go_live();
+                }
+
+                Heard::NotServed => self.go_live(),
+                Heard::Refused(_) => self.enter(Phase::Waiting),
+            },
+
+            Step::TemperatureStore => {
+                if let Heard::Told(store) = heard::<GetTemperatureStore>(answer) {
+                    self.temperatures.seed(self.now, &store);
+                    self.changes.note(Topic::Temperatures);
+                }
+            }
+
+            Step::GcodeStore => {
+                if let Heard::Told(store) = heard::<GetGcodeStore>(answer) {
+                    self.console.seed(store.gcode_store);
+                    self.changes.note(Topic::Console);
+                }
+            }
+
+            Step::Metadata { file } => {
+                if let Heard::Told(metadata) = heard::<GetFileMetadata>(answer)
+                    && self.printer.job().file == file
+                {
+                    self.printer.set_metadata(Some(metadata));
+                    self.changes.note(Topic::PrintedFile);
+                }
+            }
+        }
+    }
+
+    fn took_server_info(&mut self, heard: Heard<ServerInfo>) {
+        let info = match heard {
+            Heard::Told(info) => info,
+
+            Heard::NotServed => {
+                self.read_the_printer();
+                return;
+            }
+
+            Heard::Refused(refusal) => {
+                self.refusal = Some(refusal);
+                self.enter(Phase::Refused);
+                return;
+            }
+        };
+
+        let state = info.klippy_state;
+        let is_connected = info.klippy_connected;
+
+        self.refusal = None;
+        self.server = Some(info);
+
+        if matches!(state, KlippyState::Ready | KlippyState::Shutdown) {
+            self.read_the_printer();
+            return;
+        }
+
+        if state != self.printer.klippy().state {
+            self.set_klippy(state, String::new());
+        }
+
+        self.enter(Phase::Waiting);
+
+        if is_connected {
+            self.ask(&GetPrinterInfo {}, Step::ReasonKlipperIsNotReady);
+        }
+    }
+
+    fn read_the_printer(&mut self) {
+        self.enter(Phase::Opening);
+        self.ask(&GetPrinterInfo {}, Step::PrinterInfo);
+    }
+
+    fn took_printer_info(&mut self, heard: Heard<PrinterInfo>) {
+        match heard {
+            Heard::Told(info) => {
+                let state = info.state;
+
+                self.set_klippy(state, info.state_message.clone());
+                self.host = Some(info);
+
+                if matches!(state, KlippyState::Ready | KlippyState::Shutdown) {
+                    self.ask(&ListObjects {}, Step::ListObjects);
+                } else {
+                    self.enter(Phase::Waiting);
+                }
+            }
+
+            Heard::NotServed => {
+                let state = self
+                    .server
+                    .as_ref()
+                    .map_or(KlippyState::Ready, |server| server.klippy_state);
+
+                self.set_klippy(state, String::new());
+                self.ask(&ListObjects {}, Step::ListObjects);
+            }
+
+            Heard::Refused(_) => {
+                self.lose_klipper();
+                self.enter(Phase::Waiting);
+            }
+        }
+    }
+
+    fn subscribe(&mut self, names: Vec<String>) {
+        let objects: ObjectSelection = names.into_iter().map(|name| (name, None)).collect();
+
+        self.ask(&SubscribeObjects { objects }, Step::Subscribe);
+    }
+
+    fn go_live(&mut self) {
+        self.enter(Phase::Live);
+        self.ask(&GetTemperatureStore::default(), Step::TemperatureStore);
+
+        self.console.store_asked();
+        self.ask(
+            &GetGcodeStore {
+                count: Some(self.console.capacity()),
+            },
+            Step::GcodeStore,
+        );
+
+        self.advance(self.now);
+        self.follow_the_file();
+    }
+
+    fn follow_the_file(&mut self) {
+        let job = self.printer.job();
+        let is_active = job.is_active();
+        let name = job.file.clone();
+
+        let is_another = self
+            .asked_about
+            .as_ref()
+            .is_none_or(|asked| asked.name != name);
+        let has_started = self
+            .asked_about
+            .as_mut()
+            .is_some_and(|asked| !mem::replace(&mut asked.was_active, is_active) && is_active);
+
+        if is_another && self.printer.metadata().is_some() {
+            self.printer.set_metadata(None);
+            self.changes.note(Topic::PrintedFile);
+        }
+
+        if self.phase != Phase::Live || name.is_empty() {
+            self.asked_about = None;
+        } else if is_another || has_started {
+            self.asked_about = Some(AskedFile {
+                name: name.clone(),
+                was_active: is_active,
+            });
+            self.ask(
+                &GetFileMetadata {
+                    filename: name.clone(),
+                },
+                Step::Metadata { file: name },
+            );
+        }
+    }
+
+    fn believe_webhooks(&mut self) {
+        if let Some(told) = self.printer.webhooks() {
+            self.set_klippy(told.state, told.message);
+        }
+    }
+
+    fn set_klippy(&mut self, state: KlippyState, message: String) {
+        if self.printer.set_klippy(Klippy { state, message }) {
+            self.changes.note(Topic::Klippy);
+        }
+    }
+
+    fn lose_klipper(&mut self) {
+        let known = self.printer.status().names().map(str::to_owned);
+
+        self.changes.objects.extend(known);
+
+        if self.printer.metadata().is_some() {
+            self.changes.note(Topic::PrintedFile);
+        }
+
+        self.asked_about = None;
+        self.printer.forget();
+        self.set_klippy(KlippyState::Disconnected, String::new());
+    }
+}
+
+fn heard<C: Call>(answer: Result<Value, RpcError>) -> Heard<C::Reply>
+where
+    C::Reply: DeserializeOwned,
+{
+    match answer {
+        Ok(value) => serde_json::from_value(value).map_or(Heard::NotServed, Heard::Told),
+        Err(error) if error.code == ErrorCode::METHOD_NOT_FOUND => Heard::NotServed,
+        Err(error) => Heard::Refused(error),
+    }
+}
+
+fn asks_for_a_stop(text: &str) -> bool {
+    text.lines().any(|line| {
+        let command = line.split(';').next().unwrap_or_default().trim();
+
+        command
+            .split_whitespace()
+            .next()
+            .is_some_and(|word| word.eq_ignore_ascii_case(STOP_AS_GCODE))
+    })
 }
 
 #[cfg(test)]
-mod tests {
-    use tiller_protocol::{calls::printer::RunGcode, objects};
-
-    use super::*;
-
-    fn home() -> RunGcode {
-        RunGcode {
-            script: "G28".to_owned(),
-        }
-    }
-
-    #[test]
-    fn a_command_waiting_when_the_link_drops_is_never_sent_later() {
-        let mut session = Session::default();
-
-        session.opened();
-        session.call(&home()).unwrap();
-        session.closed();
-        session.opened();
-
-        assert!(session.take_outgoing().is_empty());
-    }
-
-    #[test]
-    fn a_command_is_refused_while_offline() {
-        let mut session = Session::default();
-
-        assert!(matches!(
-            session.call(&home()),
-            Err(SessionError::NotConnected)
-        ));
-    }
-
-    #[test]
-    fn a_status_update_reaches_the_printer() {
-        let mut session = Session::default();
-
-        session.opened();
-        session
-            .received(
-                r#"{"jsonrpc":"2.0","method":"notify_status_update","params":[{"extruder":{"temperature":214.8,"target":215.0}},3.5]}"#,
-            )
-            .unwrap();
-
-        let extruder = session.printer().heater(objects::EXTRUDER).unwrap();
-
-        assert!((extruder.temperature - 214.8).abs() < f64::EPSILON);
-        assert!(extruder.is_heating());
-    }
-}
+mod tests;

@@ -1,44 +1,317 @@
+mod fan;
+mod filament;
+mod job;
+mod klippy;
+mod macros;
+mod names;
+mod parts;
+mod thermal;
+
+use serde::de::DeserializeOwned;
+use serde_json::Value;
 use tiller_protocol::{
-    KlippyState, StatusTree,
-    objects::{self, Heater, PrintStats, Toolhead},
+    StatusTree,
+    calls::server::FileMetadata,
+    objects::{
+        self, BedMesh, GcodeMove, Heaters, JobState, MotionReport, PauseResume, Toolhead, Webhooks,
+    },
 };
+
+pub use self::{
+    fan::Fan,
+    filament::FilamentSensor,
+    job::{Job, Layer, TimeLeft},
+    klippy::Klippy,
+    macros::{Macro, MacroParameter},
+    parts::PrintedObject,
+    thermal::{ExtruderLimits, Heater, Sensor},
+};
+use crate::Reading;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Printer {
-    klippy: KlippyState,
+    klippy: Klippy,
     status: StatusTree,
+    metadata: Option<FileMetadata>,
+    heaters: Vec<Heater>,
+    sensors: Vec<Sensor>,
+    fans: Vec<Fan>,
+    filament_sensors: Vec<FilamentSensor>,
+    macros: Vec<Macro>,
+    printed_objects: Vec<PrintedObject>,
+    toolhead: Toolhead,
+    gcode_move: GcodeMove,
+    motion: MotionReport,
+    bed_mesh: BedMesh,
+    job: Job,
+    is_paused: bool,
 }
 
 impl Printer {
-    pub fn klippy(&self) -> KlippyState {
-        self.klippy
+    pub fn klippy(&self) -> &Klippy {
+        &self.klippy
     }
 
     pub fn status(&self) -> &StatusTree {
         &self.status
     }
 
-    pub fn job(&self) -> PrintStats {
-        self.status.read(objects::PRINT_STATS).unwrap_or_default()
+    pub fn raw(&self, object: &str) -> Option<&Value> {
+        self.status.raw(object)
     }
 
-    pub fn toolhead(&self) -> Toolhead {
-        self.status.read(objects::TOOLHEAD).unwrap_or_default()
+    pub fn has(&self, object: &str) -> bool {
+        self.status.raw(object).is_some()
     }
 
-    pub fn heater(&self, name: &str) -> Option<Heater> {
-        self.status.read(name)
+    pub fn heaters(&self) -> &[Heater] {
+        &self.heaters
     }
 
-    pub(crate) fn set_klippy(&mut self, state: KlippyState) {
-        self.klippy = state;
+    pub fn heater(&self, object: &str) -> Option<&Heater> {
+        self.heaters.iter().find(|heater| heater.object == object)
+    }
 
-        if state == KlippyState::Disconnected {
-            self.status.clear();
-        }
+    pub fn active_extruder(&self) -> Option<&Heater> {
+        self.heater(&self.toolhead.extruder)
+    }
+
+    pub fn sensors(&self) -> &[Sensor] {
+        &self.sensors
+    }
+
+    pub fn sensor(&self, object: &str) -> Option<&Sensor> {
+        self.sensors.iter().find(|sensor| sensor.object == object)
+    }
+
+    pub fn fans(&self) -> &[Fan] {
+        &self.fans
+    }
+
+    pub fn fan(&self, object: &str) -> Option<&Fan> {
+        self.fans.iter().find(|fan| fan.object == object)
+    }
+
+    pub fn filament_sensors(&self) -> &[FilamentSensor] {
+        &self.filament_sensors
+    }
+
+    pub fn macros(&self) -> &[Macro] {
+        &self.macros
+    }
+
+    pub fn find_macro(&self, name: &str) -> Option<&Macro> {
+        self.macros
+            .iter()
+            .find(|known| known.name.eq_ignore_ascii_case(name))
+    }
+
+    pub fn printed_objects(&self) -> &[PrintedObject] {
+        &self.printed_objects
+    }
+
+    pub fn toolhead(&self) -> &Toolhead {
+        &self.toolhead
+    }
+
+    pub fn motion(&self) -> &MotionReport {
+        &self.motion
+    }
+
+    pub fn gcode_move(&self) -> &GcodeMove {
+        &self.gcode_move
+    }
+
+    pub fn speed_factor(&self) -> f64 {
+        self.gcode_move.speed_factor
+    }
+
+    pub fn flow(&self) -> f64 {
+        self.gcode_move.extrude_factor
+    }
+
+    pub fn z_offset(&self) -> f64 {
+        self.gcode_move.homing_origin[2]
+    }
+
+    pub fn bed_mesh(&self) -> &BedMesh {
+        &self.bed_mesh
+    }
+
+    pub fn job(&self) -> &Job {
+        &self.job
+    }
+
+    pub fn metadata(&self) -> Option<&FileMetadata> {
+        self.metadata.as_ref()
+    }
+
+    pub fn is_paused(&self) -> bool {
+        self.is_paused || self.job.state == JobState::Paused
+    }
+
+    pub(crate) fn set_klippy(&mut self, klippy: Klippy) -> bool {
+        let is_new = self.klippy != klippy;
+
+        self.klippy = klippy;
+        is_new
+    }
+
+    pub(crate) fn set_metadata(&mut self, metadata: Option<FileMetadata>) {
+        self.metadata = metadata;
+        self.job = Job::read(&self.status, self.metadata.as_ref());
+    }
+
+    pub(crate) fn forget(&mut self) {
+        *self = Self {
+            klippy: self.klippy.clone(),
+            ..Self::default()
+        };
+    }
+
+    pub(crate) fn replace(&mut self, status: StatusTree) {
+        self.forget();
+        self.status = status;
+        self.read_all();
     }
 
     pub(crate) fn merge(&mut self, delta: StatusTree) {
+        let changed: Vec<_> = delta.names().map(str::to_owned).collect();
+        let reshapes = changed.iter().any(|name| {
+            matches!(name.as_str(), objects::CONFIGFILE | objects::HEATERS) || !self.has(name)
+        });
+
         self.status.merge(delta);
+
+        if reshapes {
+            self.read_all();
+        } else {
+            for object in &changed {
+                self.read_object(object);
+            }
+
+            if changed.iter().any(|object| Job::depends_on(object)) {
+                self.job = Job::read(&self.status, self.metadata.as_ref());
+            }
+        }
+    }
+
+    pub(crate) fn webhooks(&self) -> Option<Klippy> {
+        let webhooks: Webhooks = self.status.read(objects::WEBHOOKS)?;
+
+        Some(Klippy {
+            state: webhooks.state,
+            message: webhooks.state_message,
+        })
+    }
+
+    pub(crate) fn readings(&self) -> Vec<(&str, Reading)> {
+        let heaters = self
+            .heaters
+            .iter()
+            .map(|heater| (heater.object.as_str(), heater.reading()));
+        let sensors = self.sensors.iter().map(|sensor| {
+            let output = self.fan(&sensor.object).map(|fan| fan.speed);
+
+            (sensor.object.as_str(), sensor.reading(output))
+        });
+
+        heaters.chain(sensors).collect()
+    }
+
+    fn read_all(&mut self) {
+        let status = &self.status;
+        let sensors: Heaters = status.read(objects::HEATERS).unwrap_or_default();
+
+        self.heaters = collect(status, Heater::is_one, Heater::read);
+        self.sensors = collect(
+            status,
+            |object| Sensor::is_one(object, &sensors),
+            Sensor::read,
+        );
+        self.fans = collect(status, Fan::is_one, Fan::read);
+        self.filament_sensors = collect(status, FilamentSensor::is_one, FilamentSensor::read);
+        self.macros = collect(status, Macro::is_one, Macro::read);
+
+        self.heaters
+            .sort_by(|left, right| left.rank().cmp(&right.rank()));
+        self.fans
+            .sort_by(|left, right| left.rank().cmp(&right.rank()));
+        self.macros
+            .sort_by_cached_key(|known| known.name.to_lowercase());
+
+        for object in [
+            objects::TOOLHEAD,
+            objects::GCODE_MOVE,
+            objects::MOTION_REPORT,
+            objects::BED_MESH,
+            objects::EXCLUDE_OBJECT,
+            objects::PAUSE_RESUME,
+        ] {
+            self.read_object(object);
+        }
+
+        self.job = Job::read(&self.status, self.metadata.as_ref());
+    }
+
+    fn read_object(&mut self, object: &str) {
+        match object {
+            objects::TOOLHEAD => self.toolhead = self.read(object),
+            objects::GCODE_MOVE => self.gcode_move = self.read(object),
+            objects::MOTION_REPORT => self.motion = self.read(object),
+            objects::BED_MESH => self.bed_mesh = self.read(object),
+            objects::EXCLUDE_OBJECT => self.printed_objects = PrintedObject::all(&self.status),
+            objects::PAUSE_RESUME => self.is_paused = self.read::<PauseResume>(object).is_paused,
+            _ => self.read_listed(object),
+        }
+    }
+
+    fn read_listed(&mut self, object: &str) {
+        let status = &self.status;
+
+        renew(
+            &mut self.heaters,
+            |known| known.object == object,
+            || Heater::read(status, object),
+        );
+        renew(
+            &mut self.sensors,
+            |known| known.object == object,
+            || Sensor::read(status, object),
+        );
+        renew(
+            &mut self.fans,
+            |known| known.object == object,
+            || Fan::read(status, object),
+        );
+        renew(
+            &mut self.filament_sensors,
+            |known| known.object == object,
+            || FilamentSensor::read(status, object),
+        );
+    }
+
+    fn read<T: DeserializeOwned + Default>(&self, object: &str) -> T {
+        self.status.read(object).unwrap_or_default()
+    }
+}
+
+fn collect<T>(
+    status: &StatusTree,
+    is_one: impl Fn(&str) -> bool,
+    read: impl Fn(&StatusTree, &str) -> Option<T>,
+) -> Vec<T> {
+    status
+        .names()
+        .filter(|object| is_one(object))
+        .filter_map(|object| read(status, object))
+        .collect()
+}
+
+fn renew<T>(known: &mut [T], is_it: impl Fn(&T) -> bool, read: impl Fn() -> Option<T>) {
+    if let Some(entry) = known.iter_mut().find(|entry| is_it(entry))
+        && let Some(fresh) = read()
+    {
+        *entry = fresh;
     }
 }

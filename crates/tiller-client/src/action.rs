@@ -1,0 +1,537 @@
+mod offer;
+mod script;
+
+use std::fmt;
+
+use tiller_protocol::{
+    KlippyState,
+    objects::{self, JobState},
+};
+
+pub use self::offer::{Offer, Question, Reason};
+use self::script::Script;
+use crate::{Phase, Printer};
+
+const MILLIMETRES_A_MINUTE: f64 = 60.0;
+const FULL_FAN: f64 = 255.0;
+const PERCENT: f64 = 100.0;
+const RELATIVE_AXES: &str = "G91";
+const RELATIVE_EXTRUDER: &str = "M83";
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Action {
+    EmergencyStop,
+    SetTemperature {
+        object: String,
+        celsius: f64,
+    },
+    Home(Homing),
+    Jog {
+        axis: Axis,
+        millimetres: f64,
+        speed: f64,
+    },
+    Extrude {
+        millimetres: f64,
+        speed: f64,
+    },
+    Retract {
+        millimetres: f64,
+        speed: f64,
+    },
+    SetFan {
+        object: String,
+        speed: f64,
+    },
+    SetSpeed(f64),
+    SetFlow(f64),
+    SetZOffset(f64),
+    AdjustZOffset(f64),
+    RunMacro {
+        name: String,
+        arguments: Vec<MacroArgument>,
+    },
+    Pause,
+    Resume,
+    Cancel,
+    Start {
+        file: String,
+    },
+    ExcludeObject {
+        name: String,
+    },
+    RestartKlipper,
+    RestartFirmware,
+}
+
+#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
+pub enum Axis {
+    X,
+    Y,
+    Z,
+}
+
+#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
+pub enum Homing {
+    All,
+    One(Axis),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MacroArgument {
+    pub name: String,
+    pub value: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Order {
+    EmergencyStop,
+    Gcode(String),
+    Pause,
+    Resume,
+    Cancel,
+    Start { file: String },
+    RestartKlipper,
+    RestartFirmware,
+}
+
+impl Axis {
+    pub const ALL: [Self; 3] = [Self::X, Self::Y, Self::Z];
+
+    pub fn is_homed(self, printer: &Printer) -> bool {
+        printer
+            .toolhead()
+            .homed_axes
+            .contains(self.letter().to_ascii_lowercase())
+    }
+
+    fn letter(self) -> char {
+        match self {
+            Self::X => 'X',
+            Self::Y => 'Y',
+            Self::Z => 'Z',
+        }
+    }
+
+    fn index(self) -> usize {
+        match self {
+            Self::X => 0,
+            Self::Y => 1,
+            Self::Z => 2,
+        }
+    }
+}
+
+impl fmt::Display for Axis {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}", self.letter())
+    }
+}
+
+impl Action {
+    pub fn label(&self) -> String {
+        match self {
+            Self::EmergencyStop => "Emergency stop".to_owned(),
+            Self::SetTemperature { .. } => "Set temperature".to_owned(),
+            Self::Home(Homing::All) => "Home all".to_owned(),
+            Self::Home(Homing::One(axis)) => format!("Home {axis}"),
+            Self::Jog { axis, .. } => format!("Move {axis}"),
+            Self::Extrude { .. } => "Extrude".to_owned(),
+            Self::Retract { .. } => "Retract".to_owned(),
+            Self::SetFan { .. } => "Set fan".to_owned(),
+            Self::SetSpeed(_) => "Set speed".to_owned(),
+            Self::SetFlow(_) => "Set flow".to_owned(),
+            Self::SetZOffset(_) => "Set Z offset".to_owned(),
+            Self::AdjustZOffset(_) => "Adjust Z offset".to_owned(),
+            Self::RunMacro { name, .. } => name.clone(),
+            Self::Pause => "Pause".to_owned(),
+            Self::Resume => "Resume".to_owned(),
+            Self::Cancel => "Cancel print".to_owned(),
+            Self::Start { .. } => "Print".to_owned(),
+            Self::ExcludeObject { .. } => "Leave out".to_owned(),
+            Self::RestartKlipper => "Restart Klipper".to_owned(),
+            Self::RestartFirmware => "Restart firmware".to_owned(),
+        }
+    }
+
+    pub(crate) fn offer(&self, phase: Phase, printer: &Printer) -> Offer {
+        let order = self
+            .may_be_sent(phase, printer)
+            .and_then(|()| self.order(printer));
+
+        match (order, self.question(printer)) {
+            (Err(reason), _) => Offer::Refused(reason),
+            (Ok(_), Some(question)) => Offer::Ask(question),
+            (Ok(_), None) => Offer::Ready,
+        }
+    }
+
+    pub(crate) fn order(&self, printer: &Printer) -> Result<Order, Reason> {
+        Ok(match self {
+            Self::EmergencyStop => Order::EmergencyStop,
+            Self::Pause => Order::Pause,
+            Self::Resume => Order::Resume,
+            Self::Cancel => Order::Cancel,
+            Self::RestartKlipper => Order::RestartKlipper,
+            Self::RestartFirmware => Order::RestartFirmware,
+
+            Self::Start { file } => Order::Start {
+                file: script::checked_file(file)?,
+            },
+
+            Self::SetTemperature { object, celsius } => {
+                Order::Gcode(set_temperature(printer, object, *celsius)?)
+            }
+
+            Self::Home(homing) => Order::Gcode(match homing {
+                Homing::All => "G28".to_owned(),
+                Homing::One(axis) => format!("G28 {axis}"),
+            }),
+
+            Self::Jog {
+                axis,
+                millimetres,
+                speed,
+            } => {
+                within_reach(printer, *axis, *millimetres)?;
+                relative_move(RELATIVE_AXES, axis.letter(), *millimetres, *speed)?
+            }
+
+            Self::Extrude { millimetres, speed } => {
+                fits_the_extruder(printer, *millimetres)?;
+                relative_move(RELATIVE_EXTRUDER, 'E', *millimetres, *speed)?
+            }
+
+            Self::Retract { millimetres, speed } => {
+                fits_the_extruder(printer, *millimetres)?;
+                relative_move(RELATIVE_EXTRUDER, 'E', -millimetres, *speed)?
+            }
+
+            Self::SetFan { object, speed } => Order::Gcode(set_fan(printer, object, *speed)?),
+            Self::SetSpeed(factor) => percentage("M220", *factor)?,
+            Self::SetFlow(factor) => percentage("M221", *factor)?,
+            Self::SetZOffset(millimetres) => z_offset(printer, "Z", *millimetres)?,
+            Self::AdjustZOffset(millimetres) => z_offset(printer, "Z_ADJUST", *millimetres)?,
+
+            Self::RunMacro { name, arguments } => {
+                let known = printer
+                    .find_macro(name)
+                    .ok_or_else(|| Reason::NotFound(name.clone()))?;
+                let arguments = arguments
+                    .iter()
+                    .map(|argument| (argument.name.as_str(), argument.value.as_str()));
+
+                Order::Gcode(script::macro_call(&known.name, arguments)?)
+            }
+
+            Self::ExcludeObject { name } => Order::Gcode(
+                Script::command("EXCLUDE_OBJECT")
+                    .name("NAME", name)?
+                    .finish(),
+            ),
+        })
+    }
+
+    fn may_be_sent(&self, phase: Phase, printer: &Printer) -> Result<(), Reason> {
+        if phase == Phase::Offline {
+            return Err(Reason::NotConnected);
+        }
+
+        if *self == Self::EmergencyStop {
+            return Ok(());
+        }
+
+        match phase {
+            Phase::Offline => return Err(Reason::NotConnected),
+            Phase::Refused => return Err(Reason::RefusedByServer),
+            Phase::Opening => return Err(Reason::StillReading),
+            Phase::Waiting | Phase::Live => {}
+        }
+
+        let may_restart = matches!(self, Self::RestartKlipper | Self::RestartFirmware);
+
+        match printer.klippy().state {
+            KlippyState::Disconnected => return Err(Reason::KlipperNotRunning),
+            KlippyState::Startup => return Err(Reason::KlipperStarting),
+            KlippyState::Shutdown | KlippyState::Error if may_restart => return Ok(()),
+            KlippyState::Shutdown => return Err(Reason::KlipperShutDown),
+            KlippyState::Error => return Err(Reason::KlipperInError),
+            KlippyState::Ready if phase != Phase::Live => return Err(Reason::StillReading),
+            KlippyState::Ready => {}
+        }
+
+        self.fits_the_job(printer)
+    }
+
+    fn fits_the_job(&self, printer: &Printer) -> Result<(), Reason> {
+        let state = printer.job().state;
+        let is_active = state.is_active() || printer.is_paused();
+        let refuse_if = |is_so: bool, reason: Reason| if is_so { Err(reason) } else { Ok(()) };
+        let needs = |section: &'static str| {
+            refuse_if(!printer.has(section), Reason::NotInConfiguration(section))
+        };
+
+        match self {
+            Self::RestartKlipper | Self::RestartFirmware => refuse_if(is_active, Reason::Printing),
+
+            Self::Start { .. } => {
+                needs(objects::VIRTUAL_SDCARD)?;
+                refuse_if(is_active, Reason::Printing)
+            }
+
+            Self::Home(homing) => {
+                let lowers_the_nozzle = matches!(homing, Homing::All | Homing::One(Axis::Z));
+
+                refuse_if(state == JobState::Printing, Reason::Printing)?;
+                refuse_if(is_active && lowers_the_nozzle, Reason::PrintInTheWay)
+            }
+
+            Self::Jog { .. } | Self::Extrude { .. } | Self::Retract { .. } => {
+                refuse_if(state == JobState::Printing, Reason::Printing)
+            }
+
+            Self::Pause => {
+                needs(objects::PAUSE_RESUME)?;
+                refuse_if(printer.is_paused(), Reason::AlreadyPaused)?;
+                refuse_if(state != JobState::Printing, Reason::NothingPrinting)
+            }
+
+            Self::Resume => {
+                needs(objects::PAUSE_RESUME)?;
+                refuse_if(!is_active, Reason::NothingPrinting)?;
+                refuse_if(!printer.is_paused(), Reason::NotPaused)
+            }
+
+            Self::Cancel => {
+                needs(objects::PAUSE_RESUME)?;
+                refuse_if(!is_active, Reason::NothingPrinting)
+            }
+
+            Self::ExcludeObject { name } => {
+                needs(objects::EXCLUDE_OBJECT)?;
+                refuse_if(!is_active, Reason::NothingPrinting)?;
+
+                let part = printer
+                    .printed_objects()
+                    .iter()
+                    .find(|part| part.name == *name)
+                    .ok_or_else(|| Reason::NotFound(name.clone()))?;
+
+                refuse_if(part.is_excluded, Reason::AlreadyExcluded)
+            }
+
+            Self::EmergencyStop
+            | Self::SetTemperature { .. }
+            | Self::SetFan { .. }
+            | Self::SetSpeed(_)
+            | Self::SetFlow(_)
+            | Self::SetZOffset(_)
+            | Self::AdjustZOffset(_)
+            | Self::RunMacro { .. } => Ok(()),
+        }
+    }
+
+    fn question(&self, printer: &Printer) -> Option<Question> {
+        let (title, consequence, yes, no) = match self {
+            Self::Cancel => (
+                format!("Cancel {}?", printed(printer)),
+                "The print ends here and cannot be taken up again.",
+                "Cancel print",
+                "Keep printing",
+            ),
+
+            Self::ExcludeObject { name } => (
+                format!("Leave out {name}?"),
+                "The rest of it is not printed. This cannot be undone.",
+                "Leave out",
+                "Keep it",
+            ),
+
+            Self::RestartKlipper => (
+                "Restart Klipper?".to_owned(),
+                "Heaters and motors go off, and the printer has to be homed again.",
+                "Restart",
+                "Back",
+            ),
+
+            Self::RestartFirmware => (
+                "Restart Klipper and its boards?".to_owned(),
+                "Heaters and motors go off, and the printer has to be homed again.",
+                "Restart",
+                "Back",
+            ),
+
+            _ => return None,
+        };
+
+        Some(Question {
+            title,
+            consequence: consequence.to_owned(),
+            yes: yes.to_owned(),
+            no: no.to_owned(),
+        })
+    }
+}
+
+fn printed(printer: &Printer) -> &str {
+    match printer.job().name() {
+        "" => "the print",
+        name => name,
+    }
+}
+
+fn set_temperature(printer: &Printer, object: &str, celsius: f64) -> Result<String, Reason> {
+    let not_found = || Reason::NotFound(object.to_owned());
+    let short_name = object.split_whitespace().last().ok_or_else(not_found)?;
+
+    let (script, lowest, highest) = if let Some(heater) = printer.heater(object) {
+        let script = Script::command("SET_HEATER_TEMPERATURE").name("HEATER", short_name)?;
+
+        (script, heater.lowest, heater.highest)
+    } else {
+        let sensor = printer.sensor(object).ok_or_else(not_found)?;
+
+        if !sensor.has_target() {
+            return Err(Reason::NotSettable);
+        }
+
+        let script =
+            Script::command("SET_TEMPERATURE_FAN_TARGET").name("TEMPERATURE_FAN", short_name)?;
+
+        (script, sensor.lowest, sensor.highest)
+    };
+
+    let script = script.number("TARGET", celsius)?;
+    let lowest = lowest.unwrap_or_default();
+    let is_off = celsius == 0.0;
+
+    if !is_off && celsius < lowest {
+        return Err(Reason::TooLow { lowest });
+    }
+
+    match highest {
+        Some(highest) if celsius > highest => Err(Reason::TooHot { highest }),
+        _ => Ok(script.finish()),
+    }
+}
+
+fn set_fan(printer: &Printer, object: &str, speed: f64) -> Result<String, Reason> {
+    let fan = printer
+        .fan(object)
+        .ok_or_else(|| Reason::NotFound(object.to_owned()))?;
+
+    if !fan.is_settable() {
+        return Err(Reason::NotSettable);
+    }
+
+    if speed.is_nan() {
+        return Err(Reason::NotANumber);
+    }
+
+    if !(0.0..=1.0).contains(&speed) {
+        return Err(Reason::NotAFraction);
+    }
+
+    if fan.is_part_fan() {
+        return Ok(Script::command("M106")
+            .letter('S', speed * FULL_FAN)?
+            .finish());
+    }
+
+    let short_name = object.split_whitespace().last().unwrap_or(object);
+
+    Ok(Script::command("SET_FAN_SPEED")
+        .name("FAN", short_name)?
+        .number("SPEED", speed)?
+        .finish())
+}
+
+fn percentage(command: &'static str, factor: f64) -> Result<Order, Reason> {
+    let script = Script::command(command).letter('S', factor * PERCENT)?;
+
+    above_zero(factor)?;
+
+    Ok(Order::Gcode(script.finish()))
+}
+
+fn z_offset(printer: &Printer, key: &str, millimetres: f64) -> Result<Order, Reason> {
+    let script = Script::command("SET_GCODE_OFFSET").number(key, millimetres)?;
+    let script = if Axis::Z.is_homed(printer) {
+        script.number("MOVE", 1.0)?
+    } else {
+        script
+    };
+
+    Ok(Order::Gcode(script.finish()))
+}
+
+fn relative_move(
+    mode: &'static str,
+    letter: char,
+    millimetres: f64,
+    speed: f64,
+) -> Result<Order, Reason> {
+    let script = Script::command("G1")
+        .letter(letter, millimetres)?
+        .letter('F', speed * MILLIMETRES_A_MINUTE)?;
+
+    above_zero(speed)?;
+
+    Ok(Order::Gcode(script.after(mode)))
+}
+
+fn within_reach(printer: &Printer, axis: Axis, millimetres: f64) -> Result<(), Reason> {
+    if !millimetres.is_finite() {
+        return Err(Reason::NotANumber);
+    }
+
+    if !axis.is_homed(printer) {
+        return Err(Reason::NotHomed(axis));
+    }
+
+    let toolhead = printer.toolhead();
+    let from = toolhead.axis_minimum[axis.index()];
+    let to = toolhead.axis_maximum[axis.index()];
+    let destination = toolhead.position[axis.index()] + millimetres;
+
+    if destination < from || destination > to {
+        return Err(Reason::TooFar { axis, from, to });
+    }
+
+    Ok(())
+}
+
+fn fits_the_extruder(printer: &Printer, millimetres: f64) -> Result<(), Reason> {
+    let limits = printer
+        .active_extruder()
+        .and_then(|heater| heater.extruder)
+        .ok_or(Reason::NoExtruder)?;
+
+    if !millimetres.is_finite() {
+        return Err(Reason::NotANumber);
+    }
+
+    above_zero(millimetres)?;
+
+    if !limits.can_extrude {
+        return Err(Reason::TooCold {
+            coldest: limits.coldest,
+        });
+    }
+
+    match limits.longest {
+        Some(longest) if millimetres > longest => Err(Reason::TooLong { longest }),
+        _ => Ok(()),
+    }
+}
+
+fn above_zero(value: f64) -> Result<(), Reason> {
+    if value > 0.0 {
+        Ok(())
+    } else {
+        Err(Reason::NotAboveZero)
+    }
+}
+
+#[cfg(test)]
+mod tests;

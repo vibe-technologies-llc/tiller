@@ -6,7 +6,7 @@ A printer is a heater and motors in someone's home. These hold over convenience 
   `tillerd` it is written to Klipper without waiting for any other call; on the socket Klipper takes it
   out of order. It asks no question and has no cooldown. Its button is on every page.
 - **Nothing is replayed.** `Session::closed` empties what was not sent. A person presses again.
-  Reconnecting only reads: identify, list, subscribe.
+  Reconnecting only reads: identify, list, subscribe. Calls in flight are told they were lost.
 - **Refused during a print** (`printing` or `paused`): updates, reboot, shutdown, restarting Klipper or
   its service, restoring a store, switching off a power device marked `locked_while_printing`. The
   server decides, not the button. The emergency stop, cancelling and `FIRMWARE_RESTART` after a
@@ -15,6 +15,7 @@ A printer is a heater and motors in someone's home. These hold over convenience 
   thing ("Cancel benchy.gcode?"). Pause, resume and stop are not asked about.
 - **Klipper is the authority on limits.** An app greys out what `toolhead` says cannot be done, but
   never relies on it: a refusal from Klipper is shown in its own words.
+- **Paused is not idle.** Homing Z, or all axes, is refused: the nozzle would run into the print.
 - **Text from a person goes to Klipper as they wrote it.** A script we build ourselves takes numbers
   from typed values, never from formatted input, and finite ones only.
 - **A print outlives us.** Nothing in `klipper/` calls `tillerd` and waits, and `tillerd` going away

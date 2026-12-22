@@ -1,0 +1,225 @@
+use std::time::Duration;
+
+pub const UNKNOWN: &str = "–";
+pub const OFF: &str = "off";
+
+const MINUTE: u64 = 60;
+const HOUR: u64 = 60 * MINUTE;
+const DAY: u64 = 24 * HOUR;
+const MONTH: u64 = 30 * DAY;
+const YEAR: u64 = 365 * DAY;
+
+const THOUSAND: f64 = 1000.0;
+const SIZE_UNITS: [&str; 4] = ["kB", "MB", "GB", "TB"];
+
+pub fn temperature(celsius: Option<f64>) -> String {
+    with_unit(celsius, 1, "°C")
+}
+
+pub fn target(celsius: Option<f64>) -> String {
+    match celsius {
+        Some(celsius) if celsius <= 0.0 => OFF.to_owned(),
+        celsius => with_unit(celsius, 0, "°C"),
+    }
+}
+
+pub fn duration(span: Duration) -> String {
+    let seconds = span.as_secs();
+
+    match seconds {
+        DAY.. => format!("{} d {:02} h", seconds / DAY, seconds % DAY / HOUR),
+        HOUR.. => format!("{} h {:02} min", seconds / HOUR, seconds % HOUR / MINUTE),
+        MINUTE.. => format!("{} min {:02} s", seconds / MINUTE, seconds % MINUTE),
+        _ => format!("{seconds} s"),
+    }
+}
+
+pub fn time_left(span: Option<Duration>) -> String {
+    span.map_or_else(|| UNKNOWN.to_owned(), duration)
+}
+
+pub fn position(millimetres: f64) -> String {
+    fixed(millimetres, 2)
+}
+
+pub fn offset(millimetres: f64) -> String {
+    let shown = fixed(millimetres, 3);
+    let sign = if millimetres > 0.0 && shown != fixed(0.0, 3) {
+        "+"
+    } else {
+        ""
+    };
+
+    format!("{sign}{shown} mm")
+}
+
+pub fn length(millimetres: f64) -> String {
+    if millimetres.abs() < THOUSAND {
+        with_unit(Some(millimetres), 1, "mm")
+    } else {
+        with_unit(Some(millimetres / THOUSAND), 2, "m")
+    }
+}
+
+pub fn weight(grams: f64) -> String {
+    if grams.abs() < THOUSAND {
+        with_unit(Some(grams), 1, "g")
+    } else {
+        with_unit(Some(grams / THOUSAND), 2, "kg")
+    }
+}
+
+pub fn size(bytes: u64) -> String {
+    if bytes < 1000 {
+        return format!("{bytes} B");
+    }
+
+    let mut scaled = bytes;
+    let mut unit = 0;
+
+    while scaled >= 1_000_000 && unit + 1 < SIZE_UNITS.len() {
+        scaled /= 1000;
+        unit += 1;
+    }
+
+    format!(
+        "{}.{} {}",
+        scaled / 1000,
+        scaled % 1000 / 100,
+        SIZE_UNITS[unit]
+    )
+}
+
+pub fn percentage(fraction: f64) -> String {
+    with_unit(Some(fraction * 100.0), 0, "%")
+}
+
+pub fn progress(fraction: f64) -> String {
+    let tenths = (fraction.clamp(0.0, 1.0) * THOUSAND + 1e-6).floor();
+
+    with_unit(Some(tenths / 10.0), 1, "%")
+}
+
+pub fn relative(moment: Duration, now: Duration) -> String {
+    let past = now.checked_sub(moment);
+    let distance = past.unwrap_or_else(|| moment.saturating_sub(now));
+
+    match (counted(distance.as_secs()), past) {
+        (Some(span), Some(_)) => format!("{span} ago"),
+        (Some(span), None) => format!("in {span}"),
+        (None, _) => "just now".to_owned(),
+    }
+}
+
+fn counted(seconds: u64) -> Option<String> {
+    let (count, unit) = match seconds {
+        YEAR.. => (seconds / YEAR, "year"),
+        MONTH.. => (seconds / MONTH, "month"),
+        DAY.. => (seconds / DAY, "day"),
+        HOUR.. => (seconds / HOUR, "hour"),
+        MINUTE.. => (seconds / MINUTE, "minute"),
+        _ => return None,
+    };
+    let plural = if count == 1 { "" } else { "s" };
+
+    Some(format!("{count} {unit}{plural}"))
+}
+
+fn with_unit(value: Option<f64>, decimals: usize, unit: &str) -> String {
+    match value {
+        Some(value) if value.is_finite() => format!("{} {unit}", fixed(value, decimals)),
+        _ => UNKNOWN.to_owned(),
+    }
+}
+
+fn fixed(value: f64, decimals: usize) -> String {
+    if !value.is_finite() {
+        return UNKNOWN.to_owned();
+    }
+
+    let text = format!("{value:.decimals$}");
+
+    match text.strip_prefix('-') {
+        Some(size) if size.chars().all(|digit| matches!(digit, '0' | '.')) => size.to_owned(),
+        _ => text,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn seconds(count: u64) -> Duration {
+        Duration::from_secs(count)
+    }
+
+    #[test]
+    fn temperatures_keep_one_decimal_and_a_target_of_zero_is_off() {
+        assert_eq!(temperature(Some(214.96)), "215.0 °C");
+        assert_eq!(temperature(Some(-0.04)), "0.0 °C");
+        assert_eq!(temperature(None), "–");
+        assert_eq!(temperature(Some(f64::NAN)), "–");
+        assert_eq!(target(Some(215.0)), "215 °C");
+        assert_eq!(target(Some(0.0)), "off");
+    }
+
+    #[test]
+    fn durations_show_the_two_largest_units_and_the_smaller_one_in_two_digits() {
+        let shown = [
+            (9, "9 s"),
+            (69, "1 min 09 s"),
+            (3_900, "1 h 05 min"),
+            (97_200, "1 d 03 h"),
+        ];
+
+        for (span, text) in shown {
+            assert_eq!(duration(seconds(span)), text);
+        }
+
+        assert_eq!(time_left(None), "–");
+    }
+
+    #[test]
+    fn lengths_weights_and_sizes_change_unit_at_a_thousand() {
+        assert_eq!(position(-0.001), "0.00");
+        assert_eq!(offset(0.05), "+0.050 mm");
+        assert_eq!(offset(-0.125), "-0.125 mm");
+        assert_eq!(offset(0.0001), "0.000 mm");
+        assert_eq!(length(215.04), "215.0 mm");
+        assert_eq!(length(9_159.55), "9.16 m");
+        assert_eq!(weight(27.32), "27.3 g");
+        assert_eq!(weight(1_250.0), "1.25 kg");
+        assert_eq!(size(512), "512 B");
+        assert_eq!(size(1_000), "1.0 kB");
+        assert_eq!(size(1_629_418), "1.6 MB");
+        assert_eq!(size(31_900_000_000), "31.9 GB");
+        assert_eq!(size(u64::MAX), "18446744.0 TB");
+    }
+
+    #[test]
+    fn progress_reaches_a_hundred_only_at_the_end() {
+        assert_eq!(percentage(1.2), "120 %");
+        assert_eq!(progress(0.29), "29.0 %");
+        assert_eq!(progress(0.9999), "99.9 %");
+        assert_eq!(progress(1.0), "100.0 %");
+        assert_eq!(progress(f64::NAN), "–");
+    }
+
+    #[test]
+    fn moments_read_as_people_say_them() {
+        let now = seconds(100 * DAY);
+        let moments = [
+            (100 * DAY, "just now"),
+            (100 * DAY - MINUTE, "1 minute ago"),
+            (100 * DAY - 5 * HOUR, "5 hours ago"),
+            (97 * DAY, "3 days ago"),
+            (35 * DAY, "2 months ago"),
+            (100 * DAY + 20, "just now"),
+            (100 * DAY + 2 * HOUR, "in 2 hours"),
+        ];
+
+        for (moment, text) in moments {
+            assert_eq!(relative(seconds(moment), now), text);
+        }
+    }
+}
