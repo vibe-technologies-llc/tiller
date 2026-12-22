@@ -1,0 +1,133 @@
+use std::{
+    collections::BTreeMap, convert::Infallible, future::pending, io, path::Path, sync::Arc,
+    time::Duration,
+};
+
+use parking_lot::Mutex;
+use tiller_machine::{
+    Address, AllowedServices, Answer, Camera, Kernel, PowerAction, Service, ServiceAction,
+    ServiceManager, Unit,
+};
+use tiller_protocol::calls::machine::{CanNode, ServiceState, V4l2Mode};
+
+#[derive(Clone, Default)]
+pub struct PretendKernel {
+    pub spent: Arc<Mutex<Duration>>,
+}
+
+impl Kernel for PretendKernel {
+    fn architecture(&self) -> String {
+        "aarch64".to_owned()
+    }
+
+    fn user(&self) -> u32 {
+        1000
+    }
+
+    fn time_on_processors(&self) -> Duration {
+        *self.spent.lock()
+    }
+
+    fn addresses(&self) -> Vec<Address> {
+        let address = |interface, ip: &str, is_link_local| Address {
+            interface,
+            ip: ip.parse().unwrap(),
+            is_link_local,
+        };
+
+        vec![
+            address(3, "192.168.1.127", false),
+            address(3, "fe80::1", true),
+            address(2, "10.0.0.1", false),
+        ]
+    }
+
+    fn can_bitrates(&self) -> BTreeMap<u32, u32> {
+        BTreeMap::from([(4, 500_000)])
+    }
+
+    fn camera(&self, device: &Path) -> Option<Camera> {
+        let capabilities = match device.file_name()?.to_str()? {
+            "video0" => 0x0420_0001,
+            "video1" => 0x04a0_0000,
+            _ => return None,
+        };
+
+        Some(Camera {
+            name: "HD Webcam".to_owned(),
+            driver: "uvcvideo".to_owned(),
+            bus: "usb-1.1".to_owned(),
+            version: "6.1.21".to_owned(),
+            capabilities,
+            modes: vec![V4l2Mode {
+                format: "MJPG".to_owned(),
+                description: "Motion-JPEG".to_owned(),
+                flags: vec!["COMPRESSED".to_owned()],
+                resolutions: vec!["1920x1080".to_owned()],
+            }],
+        })
+    }
+
+    fn unassigned_can_nodes(&self, interface: u32) -> io::Result<Vec<CanNode>> {
+        assert_eq!(interface, 4);
+
+        Ok(vec![CanNode {
+            uuid: "11aabbccdd22".to_owned(),
+            application: "Klipper".to_owned(),
+        }])
+    }
+}
+
+#[derive(Clone, Default)]
+pub struct PretendManager {
+    pub units: Vec<&'static str>,
+    pub inside: &'static str,
+    pub done: Arc<Mutex<Vec<String>>>,
+}
+
+impl ServiceManager for PretendManager {
+    fn loaded<'a>(&'a self, allowed: &'a AllowedServices) -> Answer<'a, Vec<Unit>> {
+        Box::pin(async {
+            Ok(self
+                .units
+                .iter()
+                .filter(|name| allowed.kind_of(name).is_some())
+                .map(|name| Unit {
+                    name: (*name).to_owned(),
+                    state: ServiceState {
+                        active_state: "active".to_owned(),
+                        sub_state: "running".to_owned(),
+                    },
+                })
+                .collect())
+        })
+    }
+
+    fn follow<'a>(
+        &'a self,
+        _allowed: &'a AllowedServices,
+        _tell: &'a (dyn Fn(Unit) + Send + Sync),
+    ) -> Answer<'a, Infallible> {
+        Box::pin(pending())
+    }
+
+    fn act<'a>(&'a self, action: ServiceAction, service: &'a Service) -> Answer<'a, ()> {
+        self.done.lock().push(format!("{action} {}", service.name));
+
+        Box::pin(async { Ok(()) })
+    }
+
+    fn power(&self, action: PowerAction) -> Answer<'_, ()> {
+        self.done.lock().push(action.to_string());
+
+        Box::pin(async { Ok(()) })
+    }
+
+    fn may_power(&self) -> Answer<'_, bool> {
+        Box::pin(async { Ok(self.inside.is_empty()) })
+    }
+
+    fn virtualization(&self) -> Answer<'_, String> {
+        Box::pin(async { Ok(self.inside.to_owned()) })
+    }
+}

@@ -26,4 +26,6 @@ pub enum ConfigError {
     HostPattern { pattern: String },
     #[error("\"{network}\" is neither an address nor a network such as `192.168.1.0/24`")]
     Network { network: String },
+    #[error("\"{name}\" cannot be the name of a service")]
+    ServiceName { name: String },
 }

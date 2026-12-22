@@ -21,6 +21,7 @@ pub struct Limits {
     pub silence: Duration,
     pub farewell: Duration,
     pub start_answer: Duration,
+    pub sample_every: Duration,
 }
 
 impl Default for Limits {
@@ -43,6 +44,7 @@ impl Default for Limits {
             silence: Duration::from_secs(30),
             farewell: Duration::from_secs(2),
             start_answer: Duration::from_secs(2),
+            sample_every: Duration::from_secs(1),
         }
     }
 }

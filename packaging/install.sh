@@ -14,6 +14,7 @@ case $part in
     server)
         install -Dm755 "$built/tillerd" "$root/usr/bin/tillerd"
         install -Dm644 packaging/tillerd@.service "$root/usr/lib/systemd/system/tillerd@.service"
+        install -Dm644 packaging/tillerd.rules "$root/usr/share/polkit-1/rules.d/tillerd.rules"
         install -Dm644 packaging/tiller.toml "$root/etc/tiller/tiller.toml"
         install -d "$root/usr/share/tiller"
 

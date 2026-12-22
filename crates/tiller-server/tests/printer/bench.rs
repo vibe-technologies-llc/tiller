@@ -7,11 +7,12 @@ use serde_json::{Value, json};
 use tempfile::TempDir;
 use tiller_config::Config;
 use tiller_klippy::Snapshot;
+use tiller_machine::Machine;
 use tiller_protocol::{
     KlippyState, StatusTree,
     objects::{JobState, PRINT_STATS, PrintStats},
 };
-use tiller_server::{App, Limits, Registry, serve};
+use tiller_server::{App, Host, Limits, Registry, serve};
 use tiller_sim::{Arrival, Simulator};
 use tiller_store::{Bounds, Store};
 use tokio::{
@@ -55,14 +56,18 @@ impl Bench {
 
         fill(&Store::open(&folder.path().join("data"), Bounds::default()).unwrap());
 
-        Self::start_in(folder, Arrival::Ready, Limits::default()).await
+        Self::start_in(folder, no_computer(), Arrival::Ready, Limits::default()).await
     }
 
     pub async fn start(arrival: Arrival, limits: Limits) -> Self {
-        Self::start_in(tempfile::tempdir().unwrap(), arrival, limits).await
+        Self::start_on(no_computer(), arrival, limits).await
     }
 
-    async fn start_in(folder: TempDir, arrival: Arrival, limits: Limits) -> Self {
+    pub async fn start_on(host: Host, arrival: Arrival, limits: Limits) -> Self {
+        Self::start_in(tempfile::tempdir().unwrap(), host, arrival, limits).await
+    }
+
+    async fn start_in(folder: TempDir, host: Host, arrival: Arrival, limits: Limits) -> Self {
         let socket = folder.path().join("klippy.sock");
         let gcodes = folder.path().join("gcodes");
 
@@ -75,7 +80,7 @@ impl Bench {
         config.klippy.socket = Some(socket.clone());
 
         let simulator = Simulator::start(socket, gcodes, arrival).unwrap();
-        let app = App::assemble(config, Registry::default(), limits).unwrap();
+        let app = App::assemble_on(host, config, Registry::default(), limits).unwrap();
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
         let served = app.clone();
@@ -368,4 +373,8 @@ pub fn job_of(status: &StatusTree) -> JobState {
         .read::<PrintStats>(PRINT_STATS)
         .unwrap_or_default()
         .state
+}
+
+fn no_computer() -> Host {
+    Host::new(Machine::absent())
 }

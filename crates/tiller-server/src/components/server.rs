@@ -18,12 +18,14 @@ use crate::{
     params::NoParams,
 };
 
-const COMPONENTS: [&str; 6] = [
+const COMPONENTS: [&str; 8] = [
     "authorization",
     "database",
     "file_manager",
     "klippy_apis",
     "klippy_connection",
+    "machine",
+    "proc_stats",
     "server",
 ];
 const API_VERSION: [u32; 3] = [1, 5, 0];
@@ -63,7 +65,7 @@ async fn info(context: Context, _params: NoParams) -> Result<ServerInfo, ApiErro
         components: COMPONENTS.map(str::to_owned).to_vec(),
         failed_components: Vec::new(),
         registered_directories: context.app.files().root_names(),
-        warnings: Vec::new(),
+        warnings: context.app.host().warnings(),
         websocket_count: context.app.connections().count(),
         moonraker_version: concat!("tiller-", env!("CARGO_PKG_VERSION")).to_owned(),
         api_version: API_VERSION.to_vec(),

@@ -1,0 +1,88 @@
+var streamers = [
+    "camera-streamer",
+    "crowsnest",
+    "go2rtc",
+    "mediamtx",
+    "mjpg-streamer",
+    "ustreamer",
+    "webcamd"
+];
+
+var powerActions = [
+    "org.freedesktop.login1.power-off",
+    "org.freedesktop.login1.power-off-multiple-sessions",
+    "org.freedesktop.login1.reboot",
+    "org.freedesktop.login1.reboot-multiple-sessions"
+];
+
+function read(path) {
+    try {
+        return polkit.spawn(["/usr/bin/cat", path]);
+    } catch (unreadable) {
+        return "";
+    }
+}
+
+function tillerUnitOf(subject) {
+    var unit = subject.system_unit;
+
+    if (unit === undefined) {
+        var groups = read("/proc/" + subject.pid + "/cgroup");
+        var found = /^0::\/system\.slice\/system-tillerd\.slice\/([^\/\n]+)$/m.exec(groups);
+
+        unit = found ? found[1] : "";
+    }
+
+    return /^tillerd@[^\/@]+\.service$/.test(unit) ? unit : null;
+}
+
+function servicesNamedByTheOwner() {
+    var written = read("/etc/tiller/tiller.toml").replace(/^\s*#.*$/gm, "");
+    var section = /^\s*\[machine\]\s*$([\s\S]*?)(?=^\s*\[[^\]\n]*\]\s*$|$(?![\s\S]))/m.exec(written);
+    var list = section && /^\s*services\s*=\s*\[([^\]]*)\]/m.exec(section[1]);
+    var names = (list && list[1].replace(/#.*$/gm, "").match(/"[^"\n]*"|'[^'\n]*'/g)) || [];
+
+    return names.map(function(name) {
+        return name.slice(1, -1).replace(/\.service$/, "");
+    });
+}
+
+function mayManage(name, verb, own) {
+    if (name + ".service" === own) {
+        return verb === "restart";
+    }
+
+    if (["start", "stop", "restart"].indexOf(verb) < 0) {
+        return false;
+    }
+
+    return /^klipper([-_0-9][-_0-9A-Za-z]*)?$/.test(name)
+        || streamers.indexOf(name) >= 0
+        || servicesNamedByTheOwner().indexOf(name) >= 0;
+}
+
+polkit.addRule(function(action, subject) {
+    var isPower = powerActions.indexOf(action.id) >= 0;
+
+    if (!isPower && action.id !== "org.freedesktop.systemd1.manage-units") {
+        return polkit.Result.NOT_HANDLED;
+    }
+
+    var own = tillerUnitOf(subject);
+
+    if (own === null) {
+        return polkit.Result.NOT_HANDLED;
+    }
+
+    if (isPower) {
+        return polkit.Result.YES;
+    }
+
+    var unit = /^(.+)\.service$/.exec(action.lookup("unit") || "");
+
+    if (unit && mayManage(unit[1], action.lookup("verb"), own)) {
+        return polkit.Result.YES;
+    }
+
+    return polkit.Result.NOT_HANDLED;
+});

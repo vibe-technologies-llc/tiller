@@ -38,6 +38,12 @@ embedded, the macros, the systemd unit) and **`tiller`** (the desktop app, its e
   `ProtectHome` or `ProtectSystem=strict` (the folders are in a home), no `PrivateDevices` (GPIO and
   cameras). `CAP_NET_BIND_SERVICE` allows port 80; `NoNewPrivileges` rules out `sudo`, so host actions
   go through D-Bus and polkit.
+- **`tillerd.rules` is the polkit rule**, in `/usr/share/polkit-1/rules.d`, so the owner's own rules in `/etc` come
+  first. It allows the *service* `tillerd@<user>`, never the user: another process of the same person gets nothing. It
+  allows start, stop and restart of the services on `tillerd`'s own list, a restart of `tillerd` itself, power off
+  and reboot. The services the owner named are read out of `/etc/tiller/tiller.toml`, which is root's. A polkit without
+  `subject.system_unit` is answered from the process's control group, anchored at the system slice. The rule is
+  written in ES5, and polkit is recommended, not required, by the packages.
 - `/etc/tiller/tiller.toml` is a configuration file to every package manager: an update keeps the
   owner's edits.
 - **An update does not restart `tillerd`**; removing the package stops it.

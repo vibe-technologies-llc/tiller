@@ -1,3 +1,31 @@
+mod cpu;
+mod distribution;
 mod error;
+mod kernel;
+mod machine;
+mod manager;
+mod network;
+mod sampler;
+mod sd_card;
+mod serial;
+mod services;
+mod systemd;
+mod throttling;
+mod tree;
+mod usb;
+mod usb_ids;
+mod user;
+mod video;
+mod virtualization;
+mod warning;
 
-pub use self::error::MachineError;
+pub use self::{
+    error::MachineError,
+    kernel::{Address, Camera, Kernel, NoKernel, RunningKernel},
+    machine::{Machine, Moment},
+    manager::{Answer, NoServiceManager, ServiceManager, Unit},
+    sampler::Load,
+    services::{AllowedServices, Deed, PowerAction, Service, ServiceAction, ServiceKind},
+    systemd::Systemd,
+    warning::HostWarning,
+};

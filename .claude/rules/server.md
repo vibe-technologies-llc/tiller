@@ -22,6 +22,9 @@ paths:
   knows whether a print is on. It starts the link, so it is made inside a tokio runtime. Without `klippy.socket`
   the link looks at `/tmp/klippy_uds`, and without `files.data` the store is made in `~/printer_data`, so a test
   always sets both, and `files.klipper`.
+- **`app.host()` is the computer `tillerd` runs on** (`machine.md`). `App::new` alone looks at the real one;
+  `App::assemble` takes `Machine::absent()`, which knows nothing, samples nothing and has no D-Bus, and a test about
+  the host brings its own through `App::assemble_on`. So no test can reach the owner's services.
 - **Every queue is bounded.** A WebSocket client that stops reading is disconnected; it never slows
   Klipper's reader or another client.
 - **`Limits` holds every bound**, so a test can shrink them. Replies wait for room in a connection's queue;

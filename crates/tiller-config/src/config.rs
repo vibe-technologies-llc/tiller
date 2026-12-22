@@ -6,7 +6,7 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-use crate::{ConfigError, ConfigFile, HostPattern, Network, OriginPattern};
+use crate::{ConfigError, ConfigFile, HostPattern, Network, OriginPattern, ServiceName};
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
@@ -15,6 +15,7 @@ pub struct Config {
     pub access: AccessSection,
     pub klippy: KlippySection,
     pub files: FilesSection,
+    pub machine: MachineSection,
     pub purge: PurgeSection,
 }
 
@@ -85,6 +86,12 @@ fn at_home(folder: &str) -> Option<PathBuf> {
     env::home_dir()
         .filter(|home| home.is_absolute())
         .map(|home| home.join(folder))
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct MachineSection {
+    pub services: Vec<ServiceName>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]

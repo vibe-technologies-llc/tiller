@@ -4,7 +4,11 @@ use thiserror::Error;
 
 use crate::{
     StatusTree,
-    calls::{access::Username, files::FileChange},
+    calls::{
+        access::Username,
+        files::FileChange,
+        machine::{ProcStatUpdate, ServiceStates, Throttled},
+    },
 };
 
 #[derive(Clone, Debug, PartialEq)]
@@ -18,6 +22,9 @@ pub enum Notification {
     UserCreated { user: Username },
     UserDeleted { user: Username },
     UserLoggedOut { user: Username },
+    ProcStatUpdate { stats: ProcStatUpdate },
+    CpuThrottled { state: Throttled },
+    ServiceStateChanged { services: ServiceStates },
     Unrecognised { method: String, params: Value },
 }
 
@@ -43,6 +50,9 @@ const FILELIST_CHANGED: &str = "notify_filelist_changed";
 const USER_CREATED: &str = "notify_user_created";
 const USER_DELETED: &str = "notify_user_deleted";
 const USER_LOGGED_OUT: &str = "notify_user_logged_out";
+const PROC_STAT_UPDATE: &str = "notify_proc_stat_update";
+const CPU_THROTTLED: &str = "notify_cpu_throttled";
+const SERVICE_STATE_CHANGED: &str = "notify_service_state_changed";
 
 impl Notification {
     pub fn read(method: &str, params: Value) -> Result<Self, NotificationError> {
@@ -76,6 +86,18 @@ impl Notification {
                 user: argument(method, &params, 0)?,
             },
 
+            PROC_STAT_UPDATE => Self::ProcStatUpdate {
+                stats: argument(method, &params, 0)?,
+            },
+
+            CPU_THROTTLED => Self::CpuThrottled {
+                state: argument(method, &params, 0)?,
+            },
+
+            SERVICE_STATE_CHANGED => Self::ServiceStateChanged {
+                services: argument(method, &params, 0)?,
+            },
+
             _ => Self::Unrecognised {
                 method: method.to_owned(),
                 params,
@@ -94,6 +116,9 @@ impl Notification {
             Self::UserCreated { .. } => USER_CREATED,
             Self::UserDeleted { .. } => USER_DELETED,
             Self::UserLoggedOut { .. } => USER_LOGGED_OUT,
+            Self::ProcStatUpdate { .. } => PROC_STAT_UPDATE,
+            Self::CpuThrottled { .. } => CPU_THROTTLED,
+            Self::ServiceStateChanged { .. } => SERVICE_STATE_CHANGED,
             Self::Unrecognised { method, .. } => method,
         }
     }
@@ -109,6 +134,9 @@ impl Notification {
             | Self::UserDeleted { user }
             | Self::UserLoggedOut { user } => json!([user]),
 
+            Self::ProcStatUpdate { stats } => json!([stats]),
+            Self::CpuThrottled { state } => json!([state]),
+            Self::ServiceStateChanged { services } => json!([services]),
             Self::Unrecognised { params, .. } => params.clone(),
         }
     }

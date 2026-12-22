@@ -6,8 +6,9 @@
   or come in, and `RegistryError`, a mistake in our own wiring.
 - One variant per failure, named for what went wrong, carrying typed data: `NewerSchema { found,
   supported }`. Never a catch-all holding a message (`Other(String)`).
-- The one string that is a payload is Klipper's own words, in `KlippyError::Refused`: they reach the
-  person unchanged, since "Must home axis first" is the answer.
+- The strings that are a payload are the words of whoever refused: Klipper's in `KlippyError::Refused`,
+  systemd's in `MachineError::Refused`. They reach the person unchanged, since "Must home axis first" is
+  the answer.
 - A source is kept with `#[source]` or `#[from]`, so the binaries can print the whole chain.
 - Display strings are lowercase, have no full stop and do not repeat the source's text. The ones a
   Moonraker client sees use Moonraker's words.

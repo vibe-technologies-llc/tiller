@@ -474,6 +474,9 @@ impl Session {
             | Notification::UserCreated { .. }
             | Notification::UserDeleted { .. }
             | Notification::UserLoggedOut { .. }
+            | Notification::ProcStatUpdate { .. }
+            | Notification::CpuThrottled { .. }
+            | Notification::ServiceStateChanged { .. }
             | Notification::Unrecognised { .. } => {}
         }
     }

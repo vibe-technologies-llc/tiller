@@ -2,11 +2,12 @@ use std::{path::Path, sync::Arc};
 
 use tiller_config::{Config, ConfigFile};
 use tiller_klippy::Klippy;
+use tiller_machine::Machine;
 use tiller_protocol::Notification;
 
 use crate::{
-    Access, Connections, Limits, PrintWatch, ServerError, StoreWork, access::Purpose, components,
-    files::FileWork, registry::Registry, store,
+    Access, Connections, Host, Limits, PrintWatch, ServerError, StoreWork, access::Purpose,
+    components, files::FileWork, registry::Registry, store,
 };
 
 const DEFAULT_KLIPPY_SOCKET: &str = "/tmp/klippy_uds";
@@ -22,16 +23,29 @@ struct Shared {
     connections: Arc<Connections>,
     files: FileWork,
     store: StoreWork,
+    host: Host,
     klippy: Klippy,
     print: Arc<PrintWatch>,
 }
 
 impl App {
     pub fn new(file: impl Into<ConfigFile>) -> Result<Self, ServerError> {
-        Self::assemble(file, Registry::default(), Limits::default())
+        let file = file.into();
+        let host = Host::this_computer(&file.config.machine);
+
+        Self::assemble_on(host, file, Registry::default(), Limits::default())
     }
 
     pub fn assemble(
+        file: impl Into<ConfigFile>,
+        registry: Registry,
+        limits: Limits,
+    ) -> Result<Self, ServerError> {
+        Self::assemble_on(Host::new(Machine::absent()), file, registry, limits)
+    }
+
+    pub fn assemble_on(
+        host: Host,
         file: impl Into<ConfigFile>,
         mut registry: Registry,
         limits: Limits,
@@ -50,6 +64,7 @@ impl App {
         Ok(Self(Arc::new(Shared {
             klippy,
             files: FileWork::new(&file.config.files, limits.long_file_work, print.clone()),
+            host,
             print,
             store: StoreWork::new(store, limits.store_readers),
             file,
@@ -90,6 +105,10 @@ impl App {
 
     pub fn store(&self) -> &StoreWork {
         &self.0.store
+    }
+
+    pub fn host(&self) -> &Host {
+        &self.0.host
     }
 
     pub fn klippy(&self) -> &Klippy {

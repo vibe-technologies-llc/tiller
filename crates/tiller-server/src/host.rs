@@ -1,0 +1,167 @@
+use std::{
+    convert::Infallible,
+    future::pending,
+    time::{Duration, Instant},
+};
+
+use parking_lot::Mutex;
+use tiller_config::{MachineSection, ServiceName};
+use tiller_machine::{Load, Machine, MachineError, Moment, Unit};
+use tiller_protocol::{
+    KlippyState, Notification,
+    calls::machine::{ProcStatUpdate, ServiceStates},
+};
+use tokio::time::{MissedTickBehavior, interval, sleep};
+
+use crate::App;
+
+const SAMPLES_BETWEEN_THROTTLE_CHECKS: u32 = 10;
+const BEFORE_FOLLOWING_AGAIN: Duration = Duration::from_secs(10);
+
+pub struct Host {
+    machine: Machine,
+    started: Instant,
+}
+
+impl Host {
+    pub fn new(machine: Machine) -> Self {
+        Self {
+            machine,
+            started: Instant::now(),
+        }
+    }
+
+    pub(crate) fn this_computer(section: &MachineSection) -> Self {
+        let named = section
+            .services
+            .iter()
+            .map(ServiceName::as_str)
+            .map(str::to_owned)
+            .collect();
+        let started = Instant::now();
+
+        Self {
+            machine: Machine::this_computer(named, Moment::now(started)),
+            started,
+        }
+    }
+
+    pub fn machine(&self) -> &Machine {
+        &self.machine
+    }
+
+    pub fn now(&self) -> Moment {
+        Moment::now(self.started)
+    }
+
+    pub fn warnings(&self) -> Vec<String> {
+        self.machine
+            .warnings()
+            .iter()
+            .map(ToString::to_string)
+            .collect()
+    }
+}
+
+pub async fn find_klippers_unit(app: &App) -> Result<(), MachineError> {
+    let process = app.klippy().read(|snapshot| {
+        let info = snapshot.info.as_ref()?;
+
+        (snapshot.state != KlippyState::Disconnected)
+            .then_some(info.process_id)
+            .flatten()
+    });
+
+    match process.and_then(|process| u32::try_from(process).ok()) {
+        Some(process) => app.host().machine().klipper_runs_as(process).await,
+        None => Ok(()),
+    }
+}
+
+pub async fn watch(app: &App) -> Infallible {
+    if !app.host().machine().is_here() {
+        pending::<()>().await;
+    }
+
+    tokio::select! {
+        never = tell_the_load(app) => never,
+        never = tell_of_services(app) => never,
+    }
+}
+
+async fn tell_the_load(app: &App) -> Infallible {
+    let machine = app.host().machine();
+    let connections = app.connections();
+    let mut throttled = None;
+
+    loop {
+        if let Err(error) = machine.look_for_trouble().await {
+            tracing::warn!(%error, "this computer was not looked over");
+        }
+
+        connections.somebody().await;
+
+        let mut ticks = interval(app.limits().sample_every);
+        let mut samples = 0_u32;
+
+        ticks.set_missed_tick_behavior(MissedTickBehavior::Delay);
+        ticks.tick().await;
+
+        while connections.count() > 0 {
+            if samples.is_multiple_of(SAMPLES_BETWEEN_THROTTLE_CHECKS)
+                && let Ok(Some(now)) = machine.throttled().await
+                && throttled.as_ref() != Some(&now)
+            {
+                let is_worth_telling = throttled.is_some() || now.bits != 0;
+
+                throttled = Some(now.clone());
+
+                if is_worth_telling {
+                    app.notify(&Notification::CpuThrottled { state: now });
+                }
+            }
+
+            ticks.tick().await;
+            samples = samples.wrapping_add(1);
+
+            match machine.sample(app.host().now()).await {
+                Ok(load) => app.notify(&Notification::ProcStatUpdate {
+                    stats: update(load, connections.count()),
+                }),
+                Err(error) => tracing::warn!(%error, "the load was not read"),
+            }
+        }
+    }
+}
+
+fn update(load: Load, websocket_connections: usize) -> ProcStatUpdate {
+    ProcStatUpdate {
+        moonraker_stats: load.process,
+        cpu_temp: load.temperature,
+        network: load.network,
+        system_cpu_usage: load.processors,
+        system_memory: load.memory,
+        websocket_connections,
+    }
+}
+
+async fn tell_of_services(app: &App) -> Infallible {
+    let known = Mutex::new(ServiceStates::new());
+
+    let tell = |unit: Unit| {
+        let before = known.lock().insert(unit.name.clone(), unit.state.clone());
+
+        if before.is_some_and(|before| before != unit.state) {
+            app.notify(&Notification::ServiceStateChanged {
+                services: ServiceStates::from([(unit.name, unit.state)]),
+            });
+        }
+    };
+
+    loop {
+        let Err(error) = app.host().machine().follow_services(&tell).await;
+
+        tracing::debug!(%error, "services are not followed");
+        sleep(BEFORE_FOLLOWING_AGAIN).await;
+    }
+}

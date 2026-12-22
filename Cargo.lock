@@ -6881,8 +6881,17 @@ dependencies = [
 name = "tiller-machine"
 version = "0.1.0"
 dependencies = [
+ "futures-util",
+ "parking_lot 0.13.0",
+ "rustix",
+ "serde",
+ "serde_json",
  "tempfile",
  "thiserror 2.0.21",
+ "tiller-protocol",
+ "tokio",
+ "tracing",
+ "zbus 6.8.0",
 ]
 
 [[package]]
@@ -6940,6 +6949,7 @@ dependencies = [
  "tiller-config",
  "tiller-files",
  "tiller-klippy",
+ "tiller-machine",
  "tiller-protocol",
  "tiller-sim",
  "tiller-store",

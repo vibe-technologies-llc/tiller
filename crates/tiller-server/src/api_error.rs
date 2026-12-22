@@ -8,6 +8,7 @@ use serde_json::json;
 use thiserror::Error;
 use tiller_files::FilesError;
 use tiller_klippy::KlippyError;
+use tiller_machine::MachineError;
 use tiller_store::StoreError;
 
 use crate::{AccessError, CurrentPrint, multipart::MultipartError, params::ParamsError};
@@ -78,6 +79,8 @@ pub enum ApiError {
     #[error(transparent)]
     Klippy(#[from] KlippyError),
     #[error(transparent)]
+    Machine(#[from] MachineError),
+    #[error(transparent)]
     Store(#[from] StoreError),
 }
 
@@ -105,6 +108,7 @@ impl ApiError {
 
             Self::Form(error) => status_of_form(error),
             Self::Files(error) => status_of_files(error),
+            Self::Machine(error) => status_of_machine(error),
 
             Self::Store(error) => status_of_store(error),
 
@@ -197,6 +201,26 @@ fn status_of_store(error: &StoreError) -> StatusCode {
         | StoreError::Compact(_)
         | StoreError::Value(_)
         | StoreError::Io { .. } => StatusCode::INTERNAL_SERVER_ERROR,
+    }
+}
+
+fn status_of_machine(error: &MachineError) -> StatusCode {
+    match error {
+        MachineError::NotAllowed(_)
+        | MachineError::NotInstalled(_)
+        | MachineError::OwnService(_)
+        | MachineError::InsideContainer { .. }
+        | MachineError::UnknownCanInterface(_) => StatusCode::BAD_REQUEST,
+
+        MachineError::NotPermitted { .. } => StatusCode::FORBIDDEN,
+
+        MachineError::NoServiceManager
+        | MachineError::Unreachable(_)
+        | MachineError::TookTooLong => StatusCode::SERVICE_UNAVAILABLE,
+
+        MachineError::Refused { .. } | MachineError::CanBus { .. } | MachineError::BrokenOff => {
+            StatusCode::INTERNAL_SERVER_ERROR
+        }
     }
 }
 

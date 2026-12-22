@@ -101,6 +101,7 @@ The website needs the `wasm32-unknown-unknown` target; `wasm-bindgen` comes with
 | `server.md` | Registry, components, connections, configuration |
 | `store.md` | Tables, schema, migrations |
 | `files.md` | Roots, paths, uploads, metadata |
+| `machine.md` | The host: what is read where, services, power, polkit |
 | `klippy.md` | Klipper's socket and the simulator |
 | `purge.md` | Adaptive purging: the macro, the numbers, what it must never do |
 | `apps.md` | What every app shares, and how they stay alike |

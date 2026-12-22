@@ -36,6 +36,7 @@ The native desktop app for printers that speak the Moonraker API.
 
 %package -n tiller-server
 Summary:        Serves a Klipper printer to every tiller app
+Recommends:     polkit
 
 %description -n tiller-server
 tillerd runs beside Klipper, speaks the Moonraker API and serves the website.
@@ -67,6 +68,7 @@ fi
 %license %{_licensedir}/tiller-server/*
 %{_bindir}/tillerd
 %{_unitdir}/tillerd@.service
+%{_datadir}/polkit-1/rules.d/tillerd.rules
 %{_datadir}/tiller/
 %dir %{_sysconfdir}/tiller
 %config(noreplace) %{_sysconfdir}/tiller/tiller.toml

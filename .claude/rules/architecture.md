@@ -9,6 +9,7 @@ paths:
 ```
 tiller-protocol <- tiller-client <- tiller-link
                 <- tiller-klippy
+                <- tiller-machine
                 <- tiller-sim
 tiller-gcode    <- tiller-files
 tiller-macros   = klipper/*.cfg, embedded; nothing below it

@@ -189,6 +189,12 @@ impl Connections {
         let _ = closing.wait_for(|closing| *closing).await;
     }
 
+    pub(crate) async fn somebody(&self) {
+        let mut count = self.count.subscribe();
+
+        let _ = count.wait_for(|count| *count > 0).await;
+    }
+
     pub(crate) async fn all_closed(&self) {
         let mut count = self.count.subscribe();
 

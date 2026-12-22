@@ -59,7 +59,7 @@ printf '/etc/tiller/tiller.toml\n' >"$stage/DEBIAN/conffiles"
 for script in postinst prerm postrm; do
     install -m755 "packaging/debian/server.$script" "$stage/DEBIAN/$script"
 done
-seal tiller-server net "$(shared_library_dependencies "$built/tillerd")" '' \
+seal tiller-server net "$(shared_library_dependencies "$built/tillerd")" 'polkitd' \
     'Serves a Klipper printer to every tiller app' \
     'tillerd runs beside Klipper, speaks the Moonraker API and serves the website.'
 

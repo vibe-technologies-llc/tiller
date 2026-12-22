@@ -12,6 +12,7 @@ mod detached;
 mod error;
 mod files;
 mod following;
+mod host;
 mod hosts;
 mod http;
 mod klippy_socket;
@@ -35,6 +36,7 @@ pub use self::{
     context::Context,
     error::ServerError,
     files::FileWork,
+    host::Host,
     http::router,
     limits::Limits,
     multipart::MultipartError,
