@@ -18,13 +18,7 @@ what has to land first. Sections are in the order to work through them, and so a
 
 ## Foundations
 
-- **[L] A printer to pretend with.** `tiller-sim` prints one line and stops. Serve Klipper's socket: `info`,
-  `objects/list`, `objects/query`, `objects/subscribe`, `gcode/script`, `gcode/help`,
-  `gcode/subscribe_output`, `gcode/restart`, `gcode/firmware_restart`, `emergency_stop`, `pause_resume/*`,
-  `register_remote_method`. Heaters that warm, homing, moves, a print that advances through a file, shutdown
-  and restart. A library with its own clock for tests, and the binary in real time. **Done when** a test
-  heats, homes, prints and stops it over the socket without sleeping.
-- **[L] [needs: a printer to pretend with] The link to Klipper.** `tiller-klippy` only frames messages. Connect,
+- **[L] The link to Klipper.** `tiller-klippy` only frames messages. Connect,
   follow `info` to `ready`, match replies by id, hold one subscription for the union of what is asked, hand out
   updates, reconnect. The emergency stop never waits. **Done when** the simulator is restarted under it and
   every subscriber goes on without asking again.
@@ -34,6 +28,9 @@ what has to land first. Sections are in the order to work through them, and so a
   `/printer/objects/*` reads its query its own way (`?webhooks&toolhead=position`), and nothing changes on a
   GET. The refusals of `safety.md`. **Done when** a subscribed client sees a
   simulated print from start to end.
+- **[S] What the simulator does not know yet.** `SAVE_CONFIG`, `SET_VELOCITY_LIMIT`, `SET_PRESSURE_ADVANCE`,
+  `RESPOND` and `M118`, `M114`, `M115` and adaptive meshing. **Done when** a page that uses one can be worked on
+  without a printer.
 - **[M] The link of the native apps.** `tiller-link` holds an address and a
   backoff. Add the WebSocket on `tokio`, a silence limit, reconnecting and dropping what was not sent. **Done
   when** a session follows `tillerd` through a restart.

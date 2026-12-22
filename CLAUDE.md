@@ -72,7 +72,7 @@ Every app speaks the Moonraker API, so it also works against a stock Moonraker.
 | Format | `rust-formatter .` (check: `rust-formatter --check .`) |
 | No-comment check | `cargo xtask comments` |
 | Build the website into `dist/web` | `cargo xtask web` |
-| Pretend printer | `cargo run -p tiller-sim -- --socket /tmp/tiller-sim.sock` |
+| Pretend printer | `cargo run -p tiller-sim -- --socket /tmp/tiller-sim.sock --gcodes <folder>` |
 | Server | `cargo run -p tiller-server -- --config tiller.toml` |
 | Desktop app | `cargo run -p tiller-desktop -- --page dashboard` |
 
