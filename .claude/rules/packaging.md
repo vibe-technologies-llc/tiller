@@ -29,5 +29,6 @@ embedded, the macros, the systemd unit) and **`tiller`** (the desktop app, its e
 ## CI
 
 `ci.yml` runs on every push to `main` and every pull request: the same steps as `cargo xtask check`, then
-the website. `release.yml` builds every package on a `v*` tag and attaches them to the release. Actions
-are pinned by commit. No secret is needed by either.
+the website and the desktop app on Windows. `macos.yml` builds it on macOS by itself, since that runner can
+take hours to come and a waiting job holds back every later run of its workflow. `release.yml` builds every package on a `v*` tag and attaches them to the release. Actions
+are pinned by commit. No secret is needed by any of them.
