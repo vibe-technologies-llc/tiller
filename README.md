@@ -24,6 +24,21 @@ cargo run -p tiller-desktop
 The website is then at `http://localhost:7125`. Without a configuration, `tillerd` looks for Klipper at
 `/tmp/klippy_uds` and keeps its files and its store in `~/printer_data`; `--config FILE` names others.
 
+Whoever is on the same network comes in without a password. These settings change that, and open the door to a
+proxy or to a name of your own:
+
+```toml
+[server]
+allowed_hosts = ["printer.example.com"]
+
+[access]
+force_logins = true
+trusted_networks = ["192.168.1.0/24"]
+trusted_proxies = ["192.168.1.2"]
+```
+
+`force_logins` asks everybody to sign in once there is a user.
+
 ## Checking
 
 ```sh

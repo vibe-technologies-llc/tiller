@@ -20,4 +20,10 @@ pub enum ConfigError {
         "\"{pattern}\" is not a pattern of origins: a `*` may stand for a port or a subdomain, but not end a domain"
     )]
     OriginPattern { pattern: String },
+    #[error(
+        "\"{pattern}\" is not the name of a host: `printer.example.com` and `*.example.com` are, without a scheme or a port"
+    )]
+    HostPattern { pattern: String },
+    #[error("\"{network}\" is neither an address nor a network such as `192.168.1.0/24`")]
+    Network { network: String },
 }

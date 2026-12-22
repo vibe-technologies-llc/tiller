@@ -71,6 +71,7 @@ impl Bench {
         let mut config = Config::default();
 
         config.files.data = Some(folder.path().join("data"));
+        config.files.klipper = Some(folder.path().join("klipper"));
         config.klippy.socket = Some(socket.clone());
 
         let simulator = Simulator::start(socket, gcodes, arrival).unwrap();

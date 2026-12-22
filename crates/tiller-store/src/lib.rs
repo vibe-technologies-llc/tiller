@@ -12,5 +12,5 @@ pub use self::{
     error::StoreError,
     key::{KeyPath, Namespace},
     schema::SCHEMA,
-    store::{Compacted, Store},
+    store::{Compacted, SigningKey, Store, User},
 };

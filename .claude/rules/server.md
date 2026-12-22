@@ -21,7 +21,7 @@ paths:
 - **`App` is a cheap clone** holding what components share: `app.klippy()` is the link to Klipper, `app.print()`
   knows whether a print is on. It starts the link, so it is made inside a tokio runtime. Without `klippy.socket`
   the link looks at `/tmp/klippy_uds`, and without `files.data` the store is made in `~/printer_data`, so a test
-  always sets both.
+  always sets both, and `files.klipper`.
 - **Every queue is bounded.** A WebSocket client that stops reading is disconnected; it never slows
   Klipper's reader or another client.
 - **`Limits` holds every bound**, so a test can shrink them. Replies wait for room in a connection's queue;
@@ -65,8 +65,28 @@ only for a parameter typed `Value`, which gets what was sent.
 ## Who may come in
 
 - **`Access::admit` is the one gate**: connecting, identifying, hearing notifications and every call go through
-  it with a `Visitor` (address, headers, credentials from header, query or `identify`) and a `Purpose`. It
-  allows everything for now. The website itself is not behind it.
+  it with a `Visitor` and a `Purpose`. The website itself is not behind it. Signing in, `access.refresh_jwt`,
+  `access.info` and an `identify` that brings a credential are open to a stranger; whatever else is refused is a 401,
+  `-32602` over JSON-RPC, as in Moonraker.
+- **A `Visitor` is judged once**, by `Access::visitor`, when the request or the connection comes in, so a one-shot
+  token is spent once and an expiring token ends no open connection. In Moonraker's order: access token, one-shot
+  token, API key, forced logins, trusted network. A wrong access token or API key is refused even at home.
+- **`admit` hashes nothing, waits for nothing and takes no time**: it stands before the emergency stop. The stop is let
+  through from a trusted address whatever stale credential came along, unless logins are forced. Passwords are
+  hashed in two lines, for those already inside and for strangers, so strangers never fill the owner's.
+- **Rights end at once.** Each user signs with a key of their own, kept in the store. Signing out drops it, deleting
+  drops the user, and `admit` looks it up at every call, notification and status update; the bridge is closed. A new
+  API key leaves open connections alone, as documented. A restore has everybody judged again.
+- **Sign-ins are slowed per address** (an IPv6 /64), never per user, or a stranger could lock the owner out. An unknown
+  user costs the same hashing and hears the same words as a wrong password.
+- **`X-Forwarded-For` counts only from `access.trusted_proxies`**, loopback by default, read from the right. From
+  anybody else it does not change the address, and takes away the trust their network would have given.
+- **A stranger's WebSocket takes one of `Limits::strangers` places** until they sign in, so strangers cannot use up
+  `Limits::connections`.
+- **`hosts.rs` refuses a `Host` that is not ours**, before anything else: a rebound DNS name passes the same-origin
+  test. Ours are addresses, single words, `.local` names, this host's name and `server.allowed_hosts`.
+- **Differs from Moonraker on purpose**: a failed sign-in is a 401 with the same words for every cause, and pictures
+  under `/server/files` need admission too. LDAP is not there.
 - **`origin.rs` stands before every route.** A request with an `Origin` that is neither our own host nor in
   `server.allowed_origins` is refused with 403, plain HTTP included: a form on any page can post to a printer
   without asking CORS first. No `Origin` passes, since slicers and apps send none.

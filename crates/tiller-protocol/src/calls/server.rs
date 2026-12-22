@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::{Call, KlippyState};
+use crate::{Call, KlippyState, Secret};
 
 #[derive(Clone, Copy, Debug, Default, Serialize)]
 pub struct GetServerInfo {}
@@ -43,9 +43,9 @@ pub struct Identify {
     pub kind: ClientKind,
     pub url: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub access_token: Option<String>,
+    pub access_token: Option<Secret>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub api_key: Option<String>,
+    pub api_key: Option<Secret>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]

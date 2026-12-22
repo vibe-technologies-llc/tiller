@@ -16,6 +16,8 @@ exposes; everything with a shape of its own gets its own table in `schema.rs`.
   committed step is never edited.
 - A key or namespace may be any text an outsider sends; it is data, never part of a path.
 - A write is one transaction. Nothing is acknowledged before it is committed.
+- **The file and its backups are their owner's alone** (0600), since they hold password hashes and signing keys. An
+  older store is closed to others on opening.
 - Nothing is deleted by age unless the owner configured it.
 - **`Store::open` takes the data folder** and keeps `tiller.redb` in it. A store that cannot be read stops the start
   and is left as it is. Every page is checked on opening, since `redb` may panic later on a damaged one, and its
@@ -32,6 +34,13 @@ exposes; everything with a shape of its own gets its own table in `schema.rs`.
 - `Bounds` holds the size of a row and the number of namespaces. Namespaces are listed by leaping from one to the
   first key after it.
 
+## Users
+
+- `users` holds a row per user: the Argon2 hash, and the seed their tokens are signed with while they are signed in.
+  `access` holds the API key. No database call reaches either.
+- **Restoring never brings an ended session back**: a signing key out of a backup is kept only if it is the one in use
+  now. A backup older than these tables leaves the users and the API key as they are.
+
 ## Backups
 
 - **A new table goes into `replace_all_but_about`**, or backups lose it. A test compares the two.
@@ -39,4 +48,5 @@ exposes; everything with a shape of its own gets its own table in `schema.rs`.
   not restored. `BackupName` is the only way an outside name gets there; a link in there is no backup.
 - A backup is written from one read transaction into a new file and renamed into place.
 - **Restoring works on a copy**, checked and brought to this schema, then replaces every table in one transaction. The
-  store stays open. What a component remembers of it is stale afterwards; none remembers anything yet.
+  store stays open. What a component remembers of it is stale afterwards: `Access` reads its
+  users again in the same turn (`follow_a_restore`).

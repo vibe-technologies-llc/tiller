@@ -2,7 +2,10 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use thiserror::Error;
 
-use crate::{StatusTree, calls::files::FileChange};
+use crate::{
+    StatusTree,
+    calls::{access::Username, files::FileChange},
+};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Notification {
@@ -12,6 +15,9 @@ pub enum Notification {
     StatusUpdate { status: StatusTree, eventtime: f64 },
     GcodeResponse { line: String },
     FileListChanged { change: FileChange },
+    UserCreated { user: Username },
+    UserDeleted { user: Username },
+    UserLoggedOut { user: Username },
     Unrecognised { method: String, params: Value },
 }
 
@@ -34,6 +40,9 @@ const KLIPPY_DISCONNECTED: &str = "notify_klippy_disconnected";
 const STATUS_UPDATE: &str = "notify_status_update";
 const GCODE_RESPONSE: &str = "notify_gcode_response";
 const FILELIST_CHANGED: &str = "notify_filelist_changed";
+const USER_CREATED: &str = "notify_user_created";
+const USER_DELETED: &str = "notify_user_deleted";
+const USER_LOGGED_OUT: &str = "notify_user_logged_out";
 
 impl Notification {
     pub fn read(method: &str, params: Value) -> Result<Self, NotificationError> {
@@ -55,6 +64,18 @@ impl Notification {
                 change: argument(method, &params, 0)?,
             },
 
+            USER_CREATED => Self::UserCreated {
+                user: argument(method, &params, 0)?,
+            },
+
+            USER_DELETED => Self::UserDeleted {
+                user: argument(method, &params, 0)?,
+            },
+
+            USER_LOGGED_OUT => Self::UserLoggedOut {
+                user: argument(method, &params, 0)?,
+            },
+
             _ => Self::Unrecognised {
                 method: method.to_owned(),
                 params,
@@ -70,6 +91,9 @@ impl Notification {
             Self::StatusUpdate { .. } => STATUS_UPDATE,
             Self::GcodeResponse { .. } => GCODE_RESPONSE,
             Self::FileListChanged { .. } => FILELIST_CHANGED,
+            Self::UserCreated { .. } => USER_CREATED,
+            Self::UserDeleted { .. } => USER_DELETED,
+            Self::UserLoggedOut { .. } => USER_LOGGED_OUT,
             Self::Unrecognised { method, .. } => method,
         }
     }
@@ -80,6 +104,11 @@ impl Notification {
             Self::StatusUpdate { status, eventtime } => json!([status, eventtime]),
             Self::GcodeResponse { line } => json!([line]),
             Self::FileListChanged { change } => json!([change]),
+
+            Self::UserCreated { user }
+            | Self::UserDeleted { user }
+            | Self::UserLoggedOut { user } => json!([user]),
+
             Self::Unrecognised { params, .. } => params.clone(),
         }
     }

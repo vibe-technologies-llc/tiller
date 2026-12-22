@@ -1,6 +1,9 @@
 use std::{fmt, time::Duration};
 
-use tiller_protocol::calls::server::{ClientKind, Identify};
+use tiller_protocol::{
+    Secret,
+    calls::server::{ClientKind, Identify},
+};
 
 const TWENTY_MINUTES: Duration = Duration::from_mins(20);
 const CONSOLE_ENTRIES: usize = 1000;
@@ -46,8 +49,8 @@ impl SessionOptions {
 
     pub(crate) fn identify(&self) -> Identify {
         let (access_token, api_key) = match self.credential.clone() {
-            Some(Credential::AccessToken(token)) => (Some(token), None),
-            Some(Credential::ApiKey(key)) => (None, Some(key)),
+            Some(Credential::AccessToken(token)) => (Some(Secret::new(token)), None),
+            Some(Credential::ApiKey(key)) => (None, Some(Secret::new(key))),
             None => (None, None),
         };
 

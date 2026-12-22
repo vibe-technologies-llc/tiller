@@ -75,6 +75,7 @@ impl Server {
         let mut file = file.into();
 
         file.config.files.data = Some(data.path().to_owned());
+        file.config.files.klipper = Some(data.path().join("klipper"));
         file.config.klippy.socket = Some(NO_KLIPPER.into());
 
         let gate = Arc::new(Semaphore::new(0));
@@ -806,8 +807,8 @@ async fn a_client_introduces_itself_once_and_is_remembered() {
         "version": "0.0.1",
         "type": "toaster",
         "url": "http://moontest.example",
-        "access_token": "token",
-        "api_key": null
+        "access_token": null,
+        "api_key": ""
     });
 
     let odd = client
@@ -844,7 +845,6 @@ async fn a_client_introduces_itself_once_and_is_remembered() {
     assert_eq!(remembered.name, "moontest");
     assert_eq!(remembered.version, "0.0.1");
     assert_eq!(remembered.url, "http://moontest.example");
-    assert!(connection.visitor().credentials.access_token.is_some());
 }
 
 #[tokio::test]
@@ -961,6 +961,7 @@ async fn a_store_that_cannot_be_opened_stops_the_start_and_is_left_alone() {
     let mut config = Config::default();
 
     config.files.data = Some(data.path().to_owned());
+    config.files.klipper = Some(data.path().join("klipper"));
     config.klippy.socket = Some(NO_KLIPPER.into());
 
     std::fs::write(&path, "not a store").unwrap();

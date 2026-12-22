@@ -7,7 +7,7 @@ use axum::{
 
 use crate::{
     ApiError, App, Context,
-    access::{Purpose, Visitor},
+    access::{Moment, Purpose, Visitor},
     answered::answering,
 };
 
@@ -44,9 +44,13 @@ impl FromRequestParts<App> for Caller {
         let ConnectInfo(address) = ConnectInfo::from_request_parts(parts, app).await?;
         let query = parts.uri.query().unwrap_or_default();
 
+        let visitor = app
+            .access()
+            .visitor(address, &parts.headers, query, Moment::now());
+
         Ok(Self {
             app: app.clone(),
-            visitor: Arc::new(Visitor::new(address, parts.headers.clone(), query)),
+            visitor: Arc::new(visitor),
         })
     }
 }

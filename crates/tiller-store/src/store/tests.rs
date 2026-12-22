@@ -597,3 +597,167 @@ fn a_copy_of_the_running_store_can_be_restored() {
 
     assert_eq!(bench.get("a", "x").unwrap(), 1);
 }
+
+fn user(name: &str, key: Option<u8>) -> User {
+    User {
+        name: name.to_owned(),
+        password_hash: format!("hash of {name}"),
+        created_on: 1_618_876_783.891_671_6,
+        signing_key: key.map(|byte| SigningKey {
+            id: format!("key {byte}"),
+            seed: [byte; 32],
+        }),
+    }
+}
+
+fn keys_of(store: &Store) -> Vec<(String, Option<SigningKey>)> {
+    store
+        .users()
+        .unwrap()
+        .into_iter()
+        .map(|user| (user.name, user.signing_key))
+        .collect()
+}
+
+fn write_as_schema_1(path: &Path) {
+    let about: TableDefinition<&str, u32> = TableDefinition::new("about");
+    let items: TableDefinition<(&str, &str), &[u8]> = TableDefinition::new("items");
+
+    let database = Database::create(path).unwrap();
+    let write = database.begin_write().unwrap();
+
+    write
+        .open_table(about)
+        .unwrap()
+        .insert("schema", 1)
+        .unwrap();
+    write
+        .open_table(items)
+        .unwrap()
+        .insert(("mainsail", "theme"), br#""dark""#.as_slice())
+        .unwrap();
+    write.commit().unwrap();
+}
+
+#[test]
+fn a_store_from_before_there_were_users_is_upgraded_and_keeps_its_items() {
+    let home = tempfile::tempdir().unwrap();
+
+    write_as_schema_1(&home.path().join(FILE));
+
+    let store = Store::open(home.path(), Bounds::default()).unwrap();
+
+    assert_eq!(
+        store
+            .get(&named("mainsail"), &KeyPath::dotted("theme").unwrap())
+            .unwrap(),
+        "dark"
+    );
+    assert_eq!(store.users().unwrap(), []);
+    assert_eq!(store.api_key().unwrap(), None);
+
+    store.put_user(&user("ada", None)).unwrap();
+    drop(store);
+
+    let store = Store::open(home.path(), Bounds::default()).unwrap();
+
+    assert_eq!(store.users().unwrap(), [user("ada", None)]);
+}
+
+#[test]
+fn users_and_the_api_key_are_there_after_reopening() {
+    let Bench { store, home } = Bench::new();
+
+    store.put_user(&user("bob", None)).unwrap();
+    store.put_user(&user("ada", None)).unwrap();
+    store.put_user(&user("ada", Some(1))).unwrap();
+    store.put_user(&user("gone", None)).unwrap();
+    store.remove_user("gone").unwrap();
+    store.put_api_key("old").unwrap();
+    store.put_api_key("key").unwrap();
+    drop(store);
+
+    let store = Store::open(home.path(), Bounds::default()).unwrap();
+
+    assert_eq!(
+        store.users().unwrap(),
+        [user("ada", Some(1)), user("bob", None)]
+    );
+    assert_eq!(store.api_key().unwrap().as_deref(), Some("key"));
+}
+
+#[test]
+fn a_restored_backup_brings_users_back_but_no_session_that_had_ended() {
+    let Bench { store, home: _home } = Bench::new();
+
+    store.put_api_key("then").unwrap();
+    store.put_user(&user("stayed", Some(1))).unwrap();
+    store.put_user(&user("signed out", Some(2))).unwrap();
+    store.put_user(&user("signed in anew", Some(3))).unwrap();
+    store.put_user(&user("deleted", Some(4))).unwrap();
+    store.back_up(&backup("one.db")).unwrap();
+
+    store.put_api_key("now").unwrap();
+    store.put_user(&user("signed out", None)).unwrap();
+    store.put_user(&user("signed in anew", Some(5))).unwrap();
+    store.remove_user("deleted").unwrap();
+    store.put_user(&user("newer", Some(6))).unwrap();
+    store.restore(&backup("one.db")).unwrap();
+
+    assert_eq!(
+        keys_of(&store),
+        [
+            ("deleted".to_owned(), None),
+            ("signed in anew".to_owned(), None),
+            ("signed out".to_owned(), None),
+            ("stayed".to_owned(), user("stayed", Some(1)).signing_key),
+        ]
+    );
+    assert_eq!(store.api_key().unwrap().as_deref(), Some("then"));
+}
+
+#[test]
+fn a_backup_that_knows_no_users_leaves_the_present_ones() {
+    let bench = Bench::new();
+
+    bench.put("mainsail", "theme", json!("light")).unwrap();
+    bench.store.put_user(&user("ada", Some(1))).unwrap();
+    bench.store.put_api_key("key").unwrap();
+    bench.store.back_up(&backup("folder.db")).unwrap();
+    write_as_schema_1(&bench.backup_path("older.db"));
+
+    let restored = bench.store.restore(&backup("older.db")).unwrap();
+
+    assert_eq!(restored.tables, ["items"]);
+    assert_eq!(bench.get("mainsail", "theme").unwrap(), "dark");
+    assert_eq!(bench.store.users().unwrap(), [user("ada", Some(1))]);
+    assert_eq!(bench.store.api_key().unwrap().as_deref(), Some("key"));
+}
+
+#[test]
+fn the_store_and_its_backups_are_readable_by_their_owner_alone() {
+    let home = tempfile::tempdir().unwrap();
+    let file = home.path().join(FILE);
+    let permissions = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
+
+    write_as_schema_1(&file);
+    fs::set_permissions(&file, fs::Permissions::from_mode(0o644)).unwrap();
+
+    let store = Store::open(home.path(), Bounds::default()).unwrap();
+    let made = store.back_up(&backup("one.db")).unwrap();
+    let fresh = Bench::new();
+
+    assert_eq!(permissions(&file), 0o600);
+    assert_eq!(permissions(&made), 0o600);
+    assert_eq!(permissions(&fresh.home.path().join(FILE)), 0o600);
+    assert!(!store.is_open_to_others());
+}
+
+#[test]
+fn no_secret_of_a_user_is_printed() {
+    let printed = format!("{:?}", user("ada", Some(77)));
+
+    assert!(printed.contains("ada"));
+    assert!(!printed.contains("hash of"));
+    assert!(!printed.contains("77, 77"));
+}

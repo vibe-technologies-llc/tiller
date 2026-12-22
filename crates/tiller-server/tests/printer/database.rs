@@ -113,7 +113,10 @@ async fn the_documented_calls_work_over_http() {
         restored,
         (
             200,
-            json!({"result": {"restored_tables": ["items"], "restored_namespaces": ["test"]}})
+            json!({"result": {
+                "restored_tables": ["items", "users", "access"],
+                "restored_namespaces": ["test"]
+            }})
         )
     );
     assert_eq!(bench.get(item).await, (200, some_count));

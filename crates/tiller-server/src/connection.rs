@@ -7,7 +7,7 @@ use std::{
 };
 
 use axum::extract::ws::Utf8Bytes;
-use parking_lot::RwLock;
+use parking_lot::{Mutex, RwLock};
 use serde_json::{Value, json};
 use tiller_protocol::{
     Call as _, Notification,
@@ -43,6 +43,12 @@ pub struct Connection {
     unread: Arc<Semaphore>,
     dropped: Notify,
     following: Following,
+    place: Mutex<Option<Place>>,
+}
+
+pub(crate) struct Place {
+    is_a_strangers: bool,
+    _slot: OwnedSemaphorePermit,
 }
 
 impl Connection {
@@ -58,7 +64,7 @@ impl Connection {
         self.visitor.read().clone()
     }
 
-    pub fn identify(&self, client: Client, visitor: Visitor) -> Result<(), ApiError> {
+    pub fn identify(&self, client: Client) -> Result<(), ApiError> {
         let mut known = self.client.write();
 
         if let Some(known) = &*known {
@@ -68,7 +74,6 @@ impl Connection {
         }
 
         *known = Some(client);
-        *self.visitor.write() = Arc::new(visitor);
 
         Ok(())
     }
@@ -131,6 +136,7 @@ pub struct Connections {
     last_id: AtomicU64,
     open: RwLock<BTreeMap<u64, Arc<Connection>>>,
     slots: Arc<Semaphore>,
+    slots_of_strangers: Arc<Semaphore>,
     count: watch::Sender<usize>,
     closing: watch::Sender<bool>,
 }
@@ -141,6 +147,7 @@ impl Connections {
             last_id: AtomicU64::default(),
             open: RwLock::default(),
             slots: Arc::new(Semaphore::new(limits.connections)),
+            slots_of_strangers: Arc::new(Semaphore::new(limits.strangers)),
             count: watch::Sender::default(),
             closing: watch::Sender::default(),
             limits,
@@ -188,17 +195,44 @@ impl Connections {
         let _ = count.wait_for(|count| *count == 0).await;
     }
 
-    pub(crate) fn reserve(&self) -> Result<OwnedSemaphorePermit, ApiError> {
-        self.slots
+    pub(crate) fn reserve(&self, is_admitted: bool) -> Result<Place, ApiError> {
+        let slots = if is_admitted {
+            &self.slots
+        } else {
+            &self.slots_of_strangers
+        };
+
+        let slot = slots
             .clone()
             .try_acquire_owned()
-            .map_err(|_| ApiError::TooManyConnections)
+            .map_err(|_| ApiError::TooManyConnections)?;
+
+        Ok(Place {
+            is_a_strangers: !is_admitted,
+            _slot: slot,
+        })
+    }
+
+    pub(crate) fn welcome(
+        &self,
+        connection: &Connection,
+        visitor: Visitor,
+    ) -> Result<(), ApiError> {
+        if let Some(place) = &mut *connection.place.lock()
+            && place.is_a_strangers
+        {
+            *place = self.reserve(true)?;
+        }
+
+        *connection.visitor.write() = Arc::new(visitor);
+
+        Ok(())
     }
 
     pub(crate) fn open(
         self: &Arc<Self>,
         visitor: Visitor,
-        slot: OwnedSemaphorePermit,
+        place: Place,
     ) -> (Open, mpsc::Receiver<Frame>) {
         let limits = &self.limits;
         let queue = limits.unread_replies + limits.unread_notifications;
@@ -213,6 +247,7 @@ impl Connections {
             unread: Arc::new(Semaphore::new(limits.unread_replies)),
             dropped: Notify::new(),
             following: Following::default(),
+            place: Mutex::new(Some(place)),
         });
 
         self.change(|open| {
@@ -222,7 +257,6 @@ impl Connections {
         let open = Open {
             connection,
             connections: self.clone(),
-            _slot: slot,
         };
 
         (open, frames)
@@ -239,12 +273,12 @@ impl Connections {
 pub(crate) struct Open {
     pub connection: Arc<Connection>,
     connections: Arc<Connections>,
-    _slot: OwnedSemaphorePermit,
 }
 
 impl Drop for Open {
     fn drop(&mut self) {
         self.connection.following.end();
+        self.connection.place.lock().take();
         self.connections.change(|open| {
             open.remove(&self.connection.id);
         });
@@ -264,17 +298,15 @@ fn written(notification: &Notification) -> Utf8Bytes {
 
 #[cfg(test)]
 mod tests {
-    use axum::http::HeaderMap;
     use futures_util::FutureExt as _;
 
     use super::*;
 
     fn connect(limits: Limits) -> (Open, mpsc::Receiver<Frame>) {
         let connections = Arc::new(Connections::new(limits));
-        let visitor = Visitor::new("[::1]:9".parse().unwrap(), HeaderMap::new(), "");
-        let slot = connections.reserve().unwrap();
+        let place = connections.reserve(true).unwrap();
 
-        connections.open(visitor, slot)
+        connections.open(Visitor::nobody(), place)
     }
 
     #[tokio::test]

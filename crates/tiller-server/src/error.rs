@@ -16,6 +16,8 @@ pub enum ServerError {
     NoDataFolder,
     #[error("the store cannot be used")]
     Store(#[from] StoreError),
+    #[error("the system gave no random bytes to make a key of")]
+    Randomness(#[source] getrandom::Error),
     #[error("the runtime could not start")]
     Runtime(#[source] io::Error),
     #[error("the signals to stop could not be watched")]

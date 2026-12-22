@@ -1,95 +1,57 @@
-use std::{
-    fmt::{self, Debug, Formatter},
-    net::{IpAddr, SocketAddr},
+mod attempts;
+mod error;
+mod moment;
+mod one_shot;
+mod passwords;
+mod random;
+mod roster;
+mod tokens;
+mod visitor;
+
+use std::{net::SocketAddr, time::SystemTime};
+
+use axum::http::HeaderMap;
+use parking_lot::{Mutex, RwLock};
+use tiller_config::AccessSection;
+use tiller_protocol::{
+    Call as _, Secret,
+    calls::{
+        access::{GetAccessInfo, LogIn, RefreshToken, UserInfo},
+        printer::EmergencyStop,
+        server::Identify,
+    },
 };
+use tiller_store::{Store, User};
+use tokio::sync::watch;
 
-use axum::http::{HeaderMap, header};
+use self::{
+    attempts::Attempts,
+    one_shot::OneShotTokens,
+    passwords::{Line, Passwords},
+    roster::Roster,
+    tokens::{Signer, TokenKind},
+    visitor::{Credentials, Guest, Pass, whereabouts},
+};
+pub use self::{
+    error::{AccessError, Refusal},
+    moment::Moment,
+    visitor::Visitor,
+};
+use crate::{ApiError, Limits, ServerError};
 
-use crate::ApiError;
+pub const SOURCE: &str = "moonraker";
 
-#[derive(Clone, PartialEq, Eq)]
-pub struct Secret(String);
+const OPEN_TO_ALL: [&str; 4] = [
+    GetAccessInfo::METHOD,
+    Identify::METHOD,
+    LogIn::METHOD,
+    RefreshToken::METHOD,
+];
 
-impl Secret {
-    pub fn new(text: impl Into<String>) -> Self {
-        Self(text.into())
-    }
+const TRUSTED_USER: &str = "_TRUSTED_USER_";
+const API_KEY_USER: &str = "_API_KEY_USER_";
 
-    pub fn reveal(&self) -> &str {
-        &self.0
-    }
-}
-
-impl Debug for Secret {
-    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
-        formatter.write_str("Secret")
-    }
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Credentials {
-    pub access_token: Option<Secret>,
-    pub api_key: Option<Secret>,
-    pub one_shot_token: Option<Secret>,
-}
-
-impl Credentials {
-    fn sent_with(headers: &HeaderMap, query: &str) -> Self {
-        let header = |name| headers.get(name).and_then(|value| value.to_str().ok());
-
-        let argument = |name| {
-            form_urlencoded::parse(query.as_bytes())
-                .filter(|(key, _)| key == name)
-                .last()
-                .map(|(_, value)| Secret::new(value))
-        };
-
-        let access_token = match header(header::AUTHORIZATION.as_str()) {
-            Some(authorization) => authorization.strip_prefix("Bearer ").map(Secret::new),
-            None => header("x-access-token")
-                .map(Secret::new)
-                .or_else(|| argument("access_token")),
-        };
-
-        Self {
-            access_token,
-            api_key: header("x-api-key").map(Secret::new),
-            one_shot_token: argument("token"),
-        }
-    }
-}
-
-#[derive(Clone)]
-pub struct Visitor {
-    pub address: IpAddr,
-    pub headers: HeaderMap,
-    pub credentials: Credentials,
-}
-
-impl Visitor {
-    pub fn new(address: SocketAddr, headers: HeaderMap, query: &str) -> Self {
-        Self {
-            address: address.ip().to_canonical(),
-            credentials: Credentials::sent_with(&headers, query),
-            headers,
-        }
-    }
-
-    #[must_use]
-    pub fn presenting(&self, access_token: Option<Secret>, api_key: Option<Secret>) -> Self {
-        let mut visitor = self.clone();
-
-        if access_token.is_some() || api_key.is_some() {
-            visitor.credentials = Credentials {
-                access_token,
-                api_key,
-                one_shot_token: None,
-            };
-        }
-
-        visitor
-    }
-}
+const LONGEST_NAME: usize = 255;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Purpose<'a> {
@@ -100,57 +62,531 @@ pub enum Purpose<'a> {
     Call(&'a str),
 }
 
-#[derive(Debug, Default)]
-pub struct Access {}
+#[derive(Debug)]
+pub struct Session {
+    pub username: String,
+    pub access_token: Secret,
+    pub refresh_token: Secret,
+    pass: Pass,
+}
+
+pub struct Verified {
+    name: String,
+    password_hash: String,
+}
+
+pub struct Access {
+    rules: AccessSection,
+    roster: RwLock<Roster>,
+    one_shot_tokens: Mutex<OneShotTokens>,
+    attempts: Mutex<Attempts>,
+    passwords: Passwords,
+    ended: watch::Sender<()>,
+}
 
 impl Access {
-    #[allow(clippy::unnecessary_wraps, clippy::unused_self)]
-    pub fn admit(&self, _visitor: &Visitor, _purpose: Purpose<'_>) -> Result<(), ApiError> {
+    pub(crate) fn open(
+        rules: AccessSection,
+        store: &Store,
+        limits: &Limits,
+    ) -> Result<Self, ServerError> {
+        let api_key = if let Some(key) = store.api_key()? {
+            key
+        } else {
+            let key = random::hex_key().map_err(ServerError::Randomness)?;
+
+            store.put_api_key(&key)?;
+            key
+        };
+
+        Ok(Self {
+            rules,
+            roster: RwLock::new(Roster::read(store, Secret::new(api_key), 0)?),
+            one_shot_tokens: Mutex::new(OneShotTokens::new(limits.one_shot_tokens)),
+            attempts: Mutex::default(),
+            passwords: Passwords::new(limits.hashing_per_line, limits.strangers_signing_in),
+            ended: watch::Sender::default(),
+        })
+    }
+
+    pub fn visitor(
+        &self,
+        peer: SocketAddr,
+        headers: &HeaderMap,
+        query: &str,
+        now: Moment,
+    ) -> Visitor {
+        let whereabouts = whereabouts(peer, headers, &self.rules.trusted_proxies);
+        let mut visitor = Visitor {
+            whereabouts,
+            standing: Err(Refusal::Unknown),
+        };
+
+        visitor.standing = self.judge(&visitor, &Credentials::sent_with(headers, query), now);
+        visitor
+    }
+
+    pub fn introduce(
+        &self,
+        visitor: &Visitor,
+        access_token: Option<Secret>,
+        api_key: Option<Secret>,
+        now: Moment,
+    ) -> Visitor {
+        let credentials = Credentials::introduced_with(access_token, api_key);
+
+        if credentials.are_none() {
+            return visitor.clone();
+        }
+
+        Visitor {
+            standing: self.judge(visitor, &credentials, now),
+            ..visitor.clone()
+        }
+    }
+
+    pub fn admit(&self, visitor: &Visitor, purpose: Purpose<'_>) -> Result<(), AccessError> {
+        let needs_nobody_to_be_known = match purpose {
+            Purpose::Connect => true,
+            Purpose::Call(EmergencyStop::METHOD) => self.trusts_where_it_is(visitor).is_ok(),
+            Purpose::Call(method) => OPEN_TO_ALL.contains(&method),
+            Purpose::Bridge | Purpose::Identify | Purpose::Listen => false,
+        };
+
+        if needs_nobody_to_be_known || self.still_holds(visitor, visitor.pass()?) {
+            Ok(())
+        } else {
+            Err(Refusal::Unknown.into())
+        }
+    }
+
+    pub async fn no_longer_admits(&self, visitor: &Visitor, purpose: Purpose<'_>) {
+        let mut ended = self.ended.subscribe();
+
+        while self.admit(visitor, purpose).is_ok() {
+            let _ = ended.changed().await;
+        }
+    }
+
+    pub fn is_trusted(&self, visitor: &Visitor) -> bool {
+        visitor.whereabouts.is_the_callers_own
+            && self
+                .rules
+                .trusted_networks
+                .iter()
+                .any(|network| network.contains(visitor.address()))
+    }
+
+    pub fn needs_a_login(&self) -> bool {
+        self.rules.force_logins && !self.roster.read().is_empty()
+    }
+
+    pub fn users(&self) -> Vec<UserInfo> {
+        self.roster
+            .read()
+            .accounts()
+            .map(|account| described(&account.user))
+            .collect()
+    }
+
+    pub fn user_behind(&self, visitor: &Visitor) -> Result<UserInfo, AccessError> {
+        let pass = visitor.pass()?;
+
+        let reserved = |name: &str| UserInfo {
+            username: name.to_owned(),
+            source: SOURCE.to_owned(),
+            created_on: None,
+        };
+
+        match &pass.guest {
+            Guest::Trusted => Ok(reserved(TRUSTED_USER)),
+            Guest::KeyHolder(_) => Ok(reserved(API_KEY_USER)),
+
+            Guest::User { name, .. } => self
+                .roster
+                .read()
+                .find(name)
+                .map(|account| described(&account.user))
+                .ok_or(AccessError::Refused(Refusal::Unknown)),
+        }
+    }
+
+    pub fn name_of(&self, visitor: &Visitor) -> Result<String, AccessError> {
+        let name = self.user_behind(visitor)?.username;
+
+        if is_reserved(&name) {
+            Err(AccessError::NobodySignedIn)
+        } else {
+            Ok(name)
+        }
+    }
+
+    pub fn api_key(&self) -> Secret {
+        self.roster.read().api_key().clone()
+    }
+
+    pub fn issue_one_shot_token(
+        &self,
+        visitor: &Visitor,
+        now: Moment,
+    ) -> Result<Secret, AccessError> {
+        let pass = visitor.pass()?.clone();
+
+        self.one_shot_tokens
+            .lock()
+            .issue(pass, visitor.address(), now.steady)
+    }
+
+    pub fn refresh(
+        &self,
+        refresh_token: &Secret,
+        now: Moment,
+    ) -> Result<(String, Secret), AccessError> {
+        let roster = self.roster.read();
+
+        let name = tokens::user_of(refresh_token, TokenKind::Refresh, now.clock, |name| {
+            roster.signer_of(name)
+        })
+        .ok_or(AccessError::InvalidRefreshToken)?;
+
+        let signer = roster
+            .signer_of(&name)
+            .ok_or(AccessError::InvalidRefreshToken)?;
+        let token = signer.token(&name, TokenKind::Access, now.clock);
+
+        Ok((name, token))
+    }
+
+    pub async fn verify(
+        &self,
+        visitor: &Visitor,
+        name: String,
+        password: Secret,
+        now: Moment,
+    ) -> Result<Verified, AccessError> {
+        let address = visitor.address();
+
+        self.attempts
+            .lock()
+            .begin(address, now.steady)
+            .map_err(|left| AccessError::SlowDown {
+                seconds: left.as_millis().div_ceil(1000),
+            })?;
+
+        let password_hash = self
+            .roster
+            .read()
+            .find(&name)
+            .map(|account| account.user.password_hash.clone());
+
+        let matches = self
+            .passwords
+            .matches(self.line_of(visitor), password, password_hash.clone())
+            .await?;
+
+        let Some(password_hash) = password_hash.filter(|_| matches) else {
+            tracing::warn!(%address, "somebody gave a wrong password");
+
+            return Err(AccessError::WrongCredentials);
+        };
+
+        self.attempts.lock().succeeded(address);
+
+        Ok(Verified {
+            name,
+            password_hash,
+        })
+    }
+
+    pub async fn hash(&self, visitor: &Visitor, password: Secret) -> Result<String, AccessError> {
+        self.passwords.hash(self.line_of(visitor), password).await
+    }
+
+    pub fn sign_in(
+        &self,
+        store: &mut Store,
+        verified: &Verified,
+        now: SystemTime,
+    ) -> Result<Session, ApiError> {
+        let mut user = self.unchanged_since(verified)?;
+
+        if user.signing_key.is_none() {
+            user.signing_key = Some(Signer::make()?);
+            self.keep(store, user)?;
+        }
+
+        self.session_of(&verified.name, now)
+    }
+
+    pub fn may_be_created(&self, name: &str) -> Result<(), AccessError> {
+        if name.trim().is_empty() || name.len() > LONGEST_NAME || name.contains(char::is_control) {
+            return Err(AccessError::UnfitUsername {
+                longest: LONGEST_NAME,
+            });
+        }
+
+        if is_reserved(name) {
+            return Err(AccessError::ReservedUser(name.to_owned()));
+        }
+
+        match self.roster.read().find(name) {
+            Some(_) => Err(AccessError::UserExists(name.to_owned())),
+            None => Ok(()),
+        }
+    }
+
+    pub fn create(
+        &self,
+        store: &mut Store,
+        name: &str,
+        password_hash: String,
+        now: SystemTime,
+    ) -> Result<Session, ApiError> {
+        self.may_be_created(name)?;
+        self.keep(
+            store,
+            User {
+                name: name.to_owned(),
+                password_hash,
+                created_on: now
+                    .duration_since(SystemTime::UNIX_EPOCH)
+                    .unwrap_or_default()
+                    .as_secs_f64(),
+                signing_key: Some(Signer::make()?),
+            },
+        )?;
+
+        self.session_of(name, now)
+    }
+
+    pub fn change_password(
+        &self,
+        store: &mut Store,
+        verified: &Verified,
+        password_hash: String,
+    ) -> Result<(), ApiError> {
+        let user = self.unchanged_since(verified)?;
+
+        self.keep(
+            store,
+            User {
+                password_hash,
+                ..user
+            },
+        )
+    }
+
+    pub fn sign_out(
+        &self,
+        store: &mut Store,
+        name: &str,
+        tell: impl FnOnce(),
+    ) -> Result<(), ApiError> {
+        let mut user = self.stored(name)?;
+
+        user.signing_key = None;
+        store.put_user(&user)?;
+        tell();
+        self.roster.write().put(user);
+        self.ended.send_replace(());
+
         Ok(())
+    }
+
+    pub fn delete(
+        &self,
+        store: &mut Store,
+        name: &str,
+        tell: impl FnOnce(),
+    ) -> Result<(), ApiError> {
+        if is_reserved(name) {
+            return Err(AccessError::ReservedUser(name.to_owned()).into());
+        }
+
+        self.stored(name)?;
+        store.remove_user(name)?;
+        tell();
+        self.roster.write().remove(name);
+        self.ended.send_replace(());
+
+        Ok(())
+    }
+
+    pub fn renew_api_key(&self, store: &mut Store) -> Result<Secret, ApiError> {
+        let key = random::hex_key().map_err(AccessError::from)?;
+
+        store.put_api_key(&key)?;
+        self.roster.write().renew_api_key(Secret::new(&key));
+
+        Ok(Secret::new(key))
+    }
+
+    pub fn follow_a_restore(&self, store: &mut Store) -> Result<(), ApiError> {
+        let restores = self.roster.read().restores() + 1;
+        let api_key = store.api_key()?.map(Secret::new);
+
+        let api_key = match api_key {
+            Some(key) => key,
+            None => self.renew_api_key(store)?,
+        };
+
+        let roster = Roster::read(store, api_key, restores)?;
+
+        *self.roster.write() = roster;
+        self.ended.send_replace(());
+
+        Ok(())
+    }
+
+    fn judge(
+        &self,
+        visitor: &Visitor,
+        credentials: &Credentials,
+        now: Moment,
+    ) -> Result<Pass, Refusal> {
+        if let Some(token) = &credentials.access_token {
+            let roster = self.roster.read();
+
+            return tokens::user_of(token, TokenKind::Access, now.clock, |name| {
+                roster.signer_of(name)
+            })
+            .and_then(|name| roster.guest_of(name))
+            .map(|guest| Pass {
+                guest,
+                restores: roster.restores(),
+            })
+            .ok_or(Refusal::InvalidToken);
+        }
+
+        if let Some(token) = &credentials.one_shot_token {
+            let pass = self
+                .one_shot_tokens
+                .lock()
+                .redeem(token, visitor.address(), now.steady);
+
+            if let Some(pass) = pass {
+                return Ok(pass);
+            }
+        }
+
+        let guest = match &credentials.api_key {
+            Some(key) if self.roster.read().is_the_api_key(key) => Guest::KeyHolder(key.clone()),
+            Some(_) => return Err(Refusal::InvalidApiKey),
+
+            None => {
+                self.trusts_where_it_is(visitor)?;
+                Guest::Trusted
+            }
+        };
+
+        Ok(Pass {
+            guest,
+            restores: self.roster.read().restores(),
+        })
+    }
+
+    fn trusts_where_it_is(&self, visitor: &Visitor) -> Result<(), Refusal> {
+        if self.needs_a_login() {
+            return Err(Refusal::LoginsForced);
+        }
+
+        if self.is_trusted(visitor) {
+            Ok(())
+        } else {
+            Err(Refusal::Unknown)
+        }
+    }
+
+    fn still_holds(&self, visitor: &Visitor, pass: &Pass) -> bool {
+        let was_restored_since = pass.restores != self.roster.read().restores();
+
+        match &pass.guest {
+            Guest::Trusted => !was_restored_since || self.trusts_where_it_is(visitor).is_ok(),
+
+            Guest::KeyHolder(key) => !was_restored_since || self.roster.read().is_the_api_key(key),
+
+            Guest::User { name, key_id } => self
+                .roster
+                .read()
+                .signer_of(name)
+                .is_some_and(|signer| signer.id() == key_id),
+        }
+    }
+
+    fn line_of(&self, visitor: &Visitor) -> Line {
+        let is_known = self.is_trusted(visitor)
+            || visitor
+                .pass()
+                .is_ok_and(|pass| self.still_holds(visitor, pass));
+
+        if is_known {
+            Line::Known
+        } else {
+            Line::Strangers
+        }
+    }
+
+    fn unchanged_since(&self, verified: &Verified) -> Result<User, AccessError> {
+        self.roster
+            .read()
+            .find(&verified.name)
+            .map(|account| account.user.clone())
+            .filter(|user| user.password_hash == verified.password_hash)
+            .ok_or(AccessError::WrongCredentials)
+    }
+
+    fn stored(&self, name: &str) -> Result<User, AccessError> {
+        self.roster
+            .read()
+            .find(name)
+            .map(|account| account.user.clone())
+            .ok_or_else(|| AccessError::UserMissing(name.to_owned()))
+    }
+
+    fn keep(&self, store: &mut Store, user: User) -> Result<(), ApiError> {
+        store.put_user(&user)?;
+        self.roster.write().put(user);
+
+        Ok(())
+    }
+
+    fn session_of(&self, name: &str, now: SystemTime) -> Result<Session, ApiError> {
+        let roster = self.roster.read();
+
+        let guest = roster.guest_of(name.to_owned());
+        let signer = roster.signer_of(name);
+
+        let (guest, signer) = guest.zip(signer).ok_or(AccessError::WrongCredentials)?;
+
+        Ok(Session {
+            username: name.to_owned(),
+            access_token: signer.token(name, TokenKind::Access, now),
+            refresh_token: signer.token(name, TokenKind::Refresh, now),
+            pass: Pass {
+                guest,
+                restores: roster.restores(),
+            },
+        })
+    }
+}
+
+impl Session {
+    pub fn visitor(&self, before: &Visitor) -> Visitor {
+        before.holding(self.pass.clone())
+    }
+}
+
+fn is_reserved(name: &str) -> bool {
+    [TRUSTED_USER, API_KEY_USER].contains(&name)
+}
+
+fn described(user: &User) -> UserInfo {
+    UserInfo {
+        username: user.name.clone(),
+        source: SOURCE.to_owned(),
+        created_on: Some(user.created_on),
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn visitor(address: &str, headers: &[(&'static str, &str)], query: &str) -> Visitor {
-        let headers = headers
-            .iter()
-            .map(|(name, value)| (name.parse().unwrap(), value.parse().unwrap()))
-            .collect();
-
-        Visitor::new(address.parse().unwrap(), headers, query)
-    }
-
-    #[test]
-    fn credentials_are_found_where_moonraker_looks_for_them() {
-        let bearer = visitor("[::1]:9", &[("authorization", "Bearer jwt")], "token=once");
-        let header = visitor("[::1]:9", &[("x-access-token", "jwt")], "access_token=no");
-        let query = visitor("[::1]:9", &[("x-api-key", "key")], "access_token=jwt");
-
-        assert_eq!(
-            bearer.credentials,
-            Credentials {
-                access_token: Some(Secret::new("jwt")),
-                api_key: None,
-                one_shot_token: Some(Secret::new("once")),
-            }
-        );
-        assert_eq!(header.credentials.access_token, Some(Secret::new("jwt")));
-        assert_eq!(query.credentials.access_token, Some(Secret::new("jwt")));
-        assert_eq!(query.credentials.api_key, Some(Secret::new("key")));
-    }
-
-    #[test]
-    fn an_ipv4_visitor_on_an_ipv6_socket_keeps_an_ipv4_address() {
-        let visitor = visitor("[::ffff:192.168.1.7]:9", &[], "");
-
-        assert_eq!(visitor.address, IpAddr::from([192, 168, 1, 7]));
-    }
-
-    #[test]
-    fn a_secret_is_not_printed() {
-        assert!(!format!("{:?}", Secret::new("hunter2")).contains("hunter2"));
-    }
-}
+mod tests;

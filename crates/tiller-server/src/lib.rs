@@ -12,6 +12,7 @@ mod detached;
 mod error;
 mod files;
 mod following;
+mod hosts;
 mod http;
 mod klippy_socket;
 mod limits;
@@ -27,7 +28,7 @@ mod store;
 mod web;
 
 pub use self::{
-    access::{Access, Credentials, Purpose, Secret, Visitor},
+    access::{Access, AccessError, Moment, Purpose, Refusal, Session, Verified, Visitor},
     api_error::ApiError,
     app::App,
     connection::{Client, Connection, Connections},

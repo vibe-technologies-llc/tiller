@@ -1,6 +1,7 @@
 use std::{
-    fs::{self, File},
+    fs::{self, File, OpenOptions, Permissions},
     io,
+    os::unix::fs::{OpenOptionsExt as _, PermissionsExt as _},
     path::{Path, PathBuf},
     time::SystemTime,
 };
@@ -10,6 +11,7 @@ use jiff::{Timestamp, tz::TimeZone};
 use crate::StoreError;
 
 const LONGEST_NAME: usize = 255;
+const OWNER_ALONE: u32 = 0o600;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct BackupName(String);
@@ -130,10 +132,15 @@ pub(crate) struct Staged(PathBuf);
 
 impl Staged {
     pub fn at(path: PathBuf) -> Result<Self, StoreError> {
-        match fs::remove_file(&path) {
-            Err(error) if error.kind() != io::ErrorKind::NotFound => Err(failed_at(&path)(error)),
-            _ => Ok(Self(path)),
+        if let Err(error) = fs::remove_file(&path)
+            && error.kind() != io::ErrorKind::NotFound
+        {
+            return Err(failed_at(&path)(error));
         }
+
+        created_private(&path)?;
+
+        Ok(Self(path))
     }
 
     pub fn path(&self) -> &Path {
@@ -142,7 +149,10 @@ impl Staged {
 
     pub fn fill_from(&self, original: &Path) -> Result<(), StoreError> {
         let mut source = File::open(original).map_err(failed_at(original))?;
-        let mut copy = File::create_new(&self.0).map_err(failed_at(&self.0))?;
+        let mut copy = OpenOptions::new()
+            .write(true)
+            .open(&self.0)
+            .map_err(failed_at(&self.0))?;
 
         io::copy(&mut source, &mut copy).map_err(failed_at(&self.0))?;
 
@@ -154,6 +164,28 @@ impl Drop for Staged {
     fn drop(&mut self) {
         let _ = fs::remove_file(&self.0);
     }
+}
+
+pub(crate) fn made_private(path: &Path) -> Result<(), StoreError> {
+    match created_private(path) {
+        Err(StoreError::Io { source, .. }) if source.kind() == io::ErrorKind::AlreadyExists => {
+            let _ = fs::set_permissions(path, Permissions::from_mode(OWNER_ALONE));
+
+            Ok(())
+        }
+
+        created => created,
+    }
+}
+
+fn created_private(path: &Path) -> Result<(), StoreError> {
+    OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(OWNER_ALONE)
+        .open(path)
+        .map(drop)
+        .map_err(failed_at(path))
 }
 
 pub(crate) fn failed_at(path: &Path) -> impl FnOnce(io::Error) -> StoreError {

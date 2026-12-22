@@ -6,7 +6,7 @@ use axum::{
 };
 use tiller_config::OriginPattern;
 
-use crate::{ApiError, App};
+use crate::{ApiError, App, hosts};
 
 const METHODS: HeaderValue = HeaderValue::from_static("GET, POST, PUT, DELETE, OPTIONS");
 const HEADERS: HeaderValue = HeaderValue::from_static(
@@ -19,6 +19,12 @@ const ALLOWS_PRIVATE_NETWORK: &str = "access-control-allow-private-network";
 
 pub async fn guard(State(app): State<App>, request: Request, next: Next) -> Response {
     let headers = request.headers();
+
+    if let Err(refused) = hosts::refuse_unknown(headers, &app.config().server.allowed_hosts) {
+        tracing::warn!(error = %refused, "refused a request");
+
+        return refused.into_response();
+    }
 
     let Some(origin) = headers.get(header::ORIGIN).cloned() else {
         return next.run(request).await;

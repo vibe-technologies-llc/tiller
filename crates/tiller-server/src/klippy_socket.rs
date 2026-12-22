@@ -15,7 +15,7 @@ use tokio::time::{Instant, MissedTickBehavior, interval_at, timeout};
 
 use crate::{
     ApiError, App, Limits,
-    access::{Purpose, Visitor},
+    access::{Moment, Purpose, Visitor},
 };
 
 #[derive(Debug)]
@@ -23,6 +23,7 @@ enum Ending {
     ClientLeft,
     KlipperLeft,
     ShuttingDown,
+    NoLongerAdmitted,
 }
 
 pub async fn upgrade(
@@ -32,11 +33,14 @@ pub async fn upgrade(
     headers: HeaderMap,
     upgrade: WebSocketUpgrade,
 ) -> Result<Response, ApiError> {
-    let visitor = Visitor::new(address, headers, &query.unwrap_or_default());
+    let query = query.unwrap_or_default();
+    let visitor = app
+        .access()
+        .visitor(address, &headers, &query, Moment::now());
 
     app.access().admit(&visitor, Purpose::Bridge)?;
 
-    let slot = app.connections().reserve()?;
+    let slot = app.connections().reserve(true)?;
     let bridge = app.klippy().bridge().await?;
     let longest = app.limits().request_bytes;
 
@@ -44,12 +48,12 @@ pub async fn upgrade(
         .max_message_size(longest)
         .max_frame_size(longest)
         .on_upgrade(async move |socket| {
-            serve(&app, bridge, socket).await;
+            serve(&app, &visitor, bridge, socket).await;
             drop(slot);
         }))
 }
 
-async fn serve(app: &App, bridge: Bridge, socket: WebSocket) {
+async fn serve(app: &App, visitor: &Visitor, bridge: Bridge, socket: WebSocket) {
     let limits = app.limits();
     let (mut sink, mut stream) = socket.split();
 
@@ -59,6 +63,10 @@ async fn serve(app: &App, bridge: Bridge, socket: WebSocket) {
         ending = to_klipper(limits, &mut stream, bridge.writer) => ending,
         ending = to_client(limits, bridge.reader, &mut sink) => ending,
         () = app.connections().closing() => Ending::ShuttingDown,
+
+        () = app.access().no_longer_admits(visitor, Purpose::Bridge) => {
+            Ending::NoLongerAdmitted
+        }
     };
 
     tracing::info!(?ending, "a bridge to klipper closed");
@@ -67,6 +75,7 @@ async fn serve(app: &App, bridge: Bridge, socket: WebSocket) {
         Ending::ClientLeft => return,
         Ending::KlipperLeft => "Klippy Disconnected",
         Ending::ShuttingDown => "Server Shutdown",
+        Ending::NoLongerAdmitted => "Unauthorized",
     };
     let farewell = Message::Close(Some(CloseFrame {
         code: close_code::AWAY,

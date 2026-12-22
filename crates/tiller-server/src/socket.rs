@@ -21,7 +21,7 @@ use tokio::{
 
 use crate::{
     ApiError, App, Connection, Context, Limits,
-    access::{Purpose, Visitor},
+    access::{Moment, Purpose},
     answered::{Answering, answering},
     connection::{Frame, Open},
     detached::start_in_turn,
@@ -43,18 +43,22 @@ pub async fn upgrade(
     headers: HeaderMap,
     upgrade: WebSocketUpgrade,
 ) -> Result<Response, ApiError> {
-    let visitor = Visitor::new(address, headers, &query.unwrap_or_default());
+    let query = query.unwrap_or_default();
+    let visitor = app
+        .access()
+        .visitor(address, &headers, &query, Moment::now());
 
     app.access().admit(&visitor, Purpose::Connect)?;
 
-    let slot = app.connections().reserve()?;
+    let is_admitted = app.access().admit(&visitor, Purpose::Listen).is_ok();
+    let place = app.connections().reserve(is_admitted)?;
     let longest = app.limits().request_bytes;
 
     Ok(upgrade
         .max_message_size(longest)
         .max_frame_size(longest)
         .on_upgrade(async move |socket| {
-            let (open, frames) = app.connections().open(visitor, slot);
+            let (open, frames) = app.connections().open(visitor, place);
 
             serve(&app, &open, frames, socket).await;
         }))
@@ -64,7 +68,7 @@ async fn serve(app: &App, open: &Open, mut frames: Receiver<Frame>, socket: WebS
     let connection = &open.connection;
     let limits = app.limits();
     let id = connection.id();
-    let address = connection.visitor().address;
+    let address = connection.visitor().address();
 
     tracing::info!(id, %address, "a client connected");
 

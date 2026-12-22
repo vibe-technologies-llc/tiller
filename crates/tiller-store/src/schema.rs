@@ -5,13 +5,50 @@ use redb::{
 
 use crate::StoreError;
 
-pub const SCHEMA: u32 = 1;
+pub const SCHEMA: u32 = 2;
 
 pub(crate) const ABOUT: TableDefinition<&str, u32> = TableDefinition::new("about");
 pub(crate) const SCHEMA_KEY: &str = "schema";
 pub(crate) const ITEMS: TableDefinition<(&str, &str), &[u8]> = TableDefinition::new("items");
+pub(crate) const USERS: TableDefinition<&str, &[u8]> = TableDefinition::new("users");
+pub(crate) const ACCESS: TableDefinition<&str, &str> = TableDefinition::new("access");
+
+type Step = fn(&WriteTransaction) -> Result<(), StoreError>;
+
+const STEPS: [Step; SCHEMA as usize] = [make_items, make_accounts];
+
+pub(crate) fn upgrade(write: &WriteTransaction, found: u32) -> Result<(), StoreError> {
+    STEPS
+        .iter()
+        .skip(found as usize)
+        .try_for_each(|step| step(write))
+}
+
+fn make_items(write: &WriteTransaction) -> Result<(), StoreError> {
+    write.open_table(ITEMS)?;
+
+    Ok(())
+}
+
+fn make_accounts(write: &WriteTransaction) -> Result<(), StoreError> {
+    write.open_table(USERS)?;
+    write.open_table(ACCESS)?;
+
+    Ok(())
+}
 
 pub(crate) fn replace_all_but_about(
+    to: &WriteTransaction,
+    from: &ReadTransaction,
+) -> Result<Vec<String>, StoreError> {
+    let mut tables = replace_all_but_accounts(to, from)?;
+
+    tables.extend([replace(to, from, USERS)?, replace(to, from, ACCESS)?]);
+
+    Ok(tables)
+}
+
+pub(crate) fn replace_all_but_accounts(
     to: &WriteTransaction,
     from: &ReadTransaction,
 ) -> Result<Vec<String>, StoreError> {

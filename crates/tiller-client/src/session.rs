@@ -470,7 +470,11 @@ impl Session {
                 self.changes.note(Topic::Console);
             }
 
-            Notification::FileListChanged { .. } | Notification::Unrecognised { .. } => {}
+            Notification::FileListChanged { .. }
+            | Notification::UserCreated { .. }
+            | Notification::UserDeleted { .. }
+            | Notification::UserLoggedOut { .. }
+            | Notification::Unrecognised { .. } => {}
         }
     }
 

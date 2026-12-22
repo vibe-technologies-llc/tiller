@@ -4,6 +4,7 @@ mod klippy;
 mod notification;
 pub mod objects;
 mod rpc;
+mod secret;
 mod status;
 
 pub use self::{
@@ -11,6 +12,7 @@ pub use self::{
     klippy::KlippyState,
     notification::{Notification, NotificationError},
     rpc::{ErrorCode, Id, Incoming, IncomingError, JsonRpc, Outcome, Request, Response, RpcError},
+    secret::Secret,
     status::StatusTree,
 };
 

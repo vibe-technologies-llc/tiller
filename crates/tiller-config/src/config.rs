@@ -6,12 +6,13 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-use crate::{ConfigError, ConfigFile, OriginPattern};
+use crate::{ConfigError, ConfigFile, HostPattern, Network, OriginPattern};
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
     pub server: ServerSection,
+    pub access: AccessSection,
     pub klippy: KlippySection,
     pub files: FilesSection,
     pub purge: PurgeSection,
@@ -24,6 +25,7 @@ pub struct ServerSection {
     pub port: u16,
     pub web_port: Option<u16>,
     pub allowed_origins: Vec<OriginPattern>,
+    pub allowed_hosts: Vec<HostPattern>,
 }
 
 impl Default for ServerSection {
@@ -33,6 +35,25 @@ impl Default for ServerSection {
             port: 7125,
             web_port: None,
             allowed_origins: Vec::new(),
+            allowed_hosts: Vec::new(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct AccessSection {
+    pub trusted_networks: Vec<Network>,
+    pub trusted_proxies: Vec<Network>,
+    pub force_logins: bool,
+}
+
+impl Default for AccessSection {
+    fn default() -> Self {
+        Self {
+            trusted_networks: Network::at_home(),
+            trusted_proxies: Network::this_machine(),
+            force_logins: false,
         }
     }
 }

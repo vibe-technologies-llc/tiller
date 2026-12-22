@@ -5,6 +5,7 @@ use tiller_store::Bounds;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Limits {
     pub connections: usize,
+    pub strangers: usize,
     pub running_per_connection: usize,
     pub unread_replies: usize,
     pub unread_notifications: usize,
@@ -13,6 +14,9 @@ pub struct Limits {
     pub long_file_work: usize,
     pub store: Bounds,
     pub store_readers: u32,
+    pub one_shot_tokens: usize,
+    pub hashing_per_line: usize,
+    pub strangers_signing_in: usize,
     pub ping_every: Duration,
     pub silence: Duration,
     pub farewell: Duration,
@@ -23,6 +27,7 @@ impl Default for Limits {
     fn default() -> Self {
         Self {
             connections: 50,
+            strangers: 10,
             running_per_connection: 1024,
             unread_replies: 256,
             unread_notifications: 1024,
@@ -31,6 +36,9 @@ impl Default for Limits {
             long_file_work: 4,
             store: Bounds::default(),
             store_readers: 4,
+            one_shot_tokens: 1024,
+            hashing_per_line: 1,
+            strangers_signing_in: 16,
             ping_every: Duration::from_secs(10),
             silence: Duration::from_secs(30),
             farewell: Duration::from_secs(2),

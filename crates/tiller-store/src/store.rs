@@ -1,24 +1,33 @@
+mod accounts;
+
 use std::{
     fs,
+    os::unix::fs::PermissionsExt as _,
     path::{Path, PathBuf},
 };
 
 use redb::{
-    Builder, CompactionMode, Database, ReadableDatabase as _, ReadableTable, TableError,
-    WriteTransaction,
+    Builder, CompactionMode, Database, Key, ReadableDatabase as _, ReadableTable, TableDefinition,
+    TableError, WriteTransaction,
 };
 use serde_json::{Map, Value};
 
+pub use self::accounts::{SigningKey, User};
 use crate::{
     BackupName, Bounds, KeyPath, Namespace, Restored, StoreError,
-    backup::{BackupFolder, Staged, failed_at},
+    backup::{BackupFolder, Staged, failed_at, made_private},
     nested::{self, NotAnObject},
-    schema::{ABOUT, ITEMS, SCHEMA, SCHEMA_KEY, replace_all_but_about},
+    schema::{
+        ABOUT, ITEMS, SCHEMA, SCHEMA_KEY, USERS, replace_all_but_about, replace_all_but_accounts,
+        upgrade,
+    },
 };
 
 const FILE: &str = "tiller.redb";
 const FILE_BEING_RESTORED: &str = "tiller.redb.restoring";
 const BACKUPS: &str = "backup/database";
+
+const OPEN_TO_OTHERS: u32 = 0o077;
 
 const CACHE_BYTES: usize = 16 * 1024 * 1024;
 const DEEPEST: usize = 100;
@@ -43,6 +52,8 @@ impl Store {
 
         let path = folder.join(FILE);
 
+        made_private(&path)?;
+
         let database = careful()
             .create(&path)
             .map_err(|source| StoreError::Open { path, source })?;
@@ -55,6 +66,11 @@ impl Store {
             backups: BackupFolder::new(folder.join(BACKUPS)),
             bounds,
         })
+    }
+
+    pub fn is_open_to_others(&self) -> bool {
+        fs::metadata(self.folder.join(FILE))
+            .is_ok_and(|found| found.permissions().mode() & OPEN_TO_OTHERS != 0)
     }
 
     pub fn namespaces(&self) -> Result<Vec<String>, StoreError> {
@@ -180,7 +196,7 @@ impl Store {
         let copy = careful().create(staged.path()).map_err(unopened)?;
 
         settle_schema(&copy)?;
-        copy_items(&self.database, &copy)?;
+        copy_everything(&self.database, &copy)?;
         copy.close().map_err(unopened)?;
 
         self.backups.keep(&staged, name)
@@ -213,14 +229,40 @@ impl Store {
             return Err(StoreError::BackupOfSomethingElse(told_apart()));
         }
 
+        let knows_accounts = has_table(&backup, USERS)?;
+
         settle_schema(&backup)?;
 
-        let tables = copy_items(&backup, &self.database)?;
+        let tables = if knows_accounts {
+            self.replace_everything_with(&backup)?
+        } else {
+            self.replace_all_but_accounts_with(&backup)?
+        };
 
         Ok(Restored {
             tables,
             namespaces: self.namespaces()?,
         })
+    }
+
+    fn replace_everything_with(&self, backup: &Database) -> Result<Vec<String>, StoreError> {
+        let write = self.database.begin_write()?;
+        let in_use = accounts::signing_keys_in(&write)?;
+        let tables = replace_all_but_about(&write, &backup.begin_read()?)?;
+
+        accounts::drop_signing_keys_not_in(&write, &in_use)?;
+        write.commit()?;
+
+        Ok(tables)
+    }
+
+    fn replace_all_but_accounts_with(&self, backup: &Database) -> Result<Vec<String>, StoreError> {
+        let write = self.database.begin_write()?;
+        let tables = replace_all_but_accounts(&write, &backup.begin_read()?)?;
+
+        write.commit()?;
+
+        Ok(tables)
     }
 
     fn make_room_for(
@@ -286,29 +328,20 @@ fn careful() -> Builder {
 fn settle_schema(database: &Database) -> Result<(), StoreError> {
     let write = database.begin_write()?;
 
-    {
-        let mut about = write.open_table(ABOUT)?;
+    let found = write
+        .open_table(ABOUT)?
+        .get(SCHEMA_KEY)?
+        .map_or(0, |schema| schema.value());
 
-        let found = about.get(SCHEMA_KEY)?.map(|schema| schema.value());
-
-        write.open_table(ITEMS)?;
-
-        match found {
-            Some(found) if found > SCHEMA => {
-                return Err(StoreError::NewerSchema {
-                    found,
-                    supported: SCHEMA,
-                });
-            }
-
-            Some(_) => {}
-
-            None => {
-                about.insert(SCHEMA_KEY, SCHEMA)?;
-            }
-        }
+    if found > SCHEMA {
+        return Err(StoreError::NewerSchema {
+            found,
+            supported: SCHEMA,
+        });
     }
 
+    upgrade(&write, found)?;
+    write.open_table(ABOUT)?.insert(SCHEMA_KEY, SCHEMA)?;
     write.commit()?;
 
     Ok(())
@@ -322,14 +355,24 @@ fn has_a_schema(database: &Database) -> Result<bool, StoreError> {
     }
 }
 
-fn copy_items(from: &Database, to: &Database) -> Result<Vec<String>, StoreError> {
+fn has_table<K: Key + 'static, V: redb::Value + 'static>(
+    database: &Database,
+    table: TableDefinition<K, V>,
+) -> Result<bool, StoreError> {
+    match database.begin_read()?.open_table(table) {
+        Ok(_) => Ok(true),
+        Err(TableError::TableDoesNotExist(_)) => Ok(false),
+        Err(error) => Err(error.into()),
+    }
+}
+
+fn copy_everything(from: &Database, to: &Database) -> Result<(), StoreError> {
     let write = to.begin_write()?;
 
-    let tables = replace_all_but_about(&write, &from.begin_read()?)?;
-
+    replace_all_but_about(&write, &from.begin_read()?)?;
     write.commit()?;
 
-    Ok(tables)
+    Ok(())
 }
 
 fn record_in(

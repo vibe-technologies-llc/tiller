@@ -235,6 +235,8 @@ async fn restore(context: Context, asked: RestoreDatabase) -> Result<DatabaseRes
 
             let restored = store.restore(&name)?;
 
+            app.access().follow_a_restore(store)?;
+
             tracing::info!(backup = name.as_str(), "restored the store");
 
             Ok(DatabaseRestored {

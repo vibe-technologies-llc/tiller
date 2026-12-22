@@ -12,20 +12,8 @@ use crate::{ApiError, ServerError};
 pub struct StoreWork(Arc<RwLock<Store>>);
 
 impl StoreWork {
-    pub(crate) fn open(
-        section: &FilesSection,
-        bounds: Bounds,
-        readers: u32,
-    ) -> Result<Self, ServerError> {
-        let folder = section.data_folder().ok_or(ServerError::NoDataFolder)?;
-        let folder = path::absolute(&folder).map_err(|source| StoreError::Io {
-            path: folder,
-            source,
-        })?;
-
-        let store = Store::open(&folder, bounds)?;
-
-        Ok(Self(Arc::new(RwLock::with_max_readers(store, readers))))
+    pub(crate) fn new(store: Store, readers: u32) -> Self {
+        Self(Arc::new(RwLock::with_max_readers(store, readers)))
     }
 
     pub(crate) async fn read<T, F>(&self, work: F) -> Result<T, ApiError>
@@ -47,6 +35,25 @@ impl StoreWork {
 
         off_the_runtime(move || work(&mut store)).await
     }
+}
+
+pub fn open(section: &FilesSection, bounds: Bounds) -> Result<Store, ServerError> {
+    let folder = section.data_folder().ok_or(ServerError::NoDataFolder)?;
+    let folder = path::absolute(&folder).map_err(|source| StoreError::Io {
+        path: folder,
+        source,
+    })?;
+
+    let store = Store::open(&folder, bounds)?;
+
+    if store.is_open_to_others() {
+        tracing::warn!(
+            folder = %folder.display(),
+            "others on this machine can read the store, password hashes and keys included"
+        );
+    }
+
+    Ok(store)
 }
 
 async fn off_the_runtime<T, F>(work: F) -> Result<T, ApiError>

@@ -10,7 +10,7 @@ use tiller_files::FilesError;
 use tiller_klippy::KlippyError;
 use tiller_store::StoreError;
 
-use crate::{CurrentPrint, multipart::MultipartError, params::ParamsError};
+use crate::{AccessError, CurrentPrint, multipart::MultipartError, params::ParamsError};
 
 #[derive(Debug, Error)]
 pub enum ApiError {
@@ -42,8 +42,13 @@ pub enum ApiError {
     FilenameOmitted,
     #[error(transparent)]
     Files(#[from] FilesError),
-    #[error("Unauthorized")]
-    Unauthorized,
+    #[error(transparent)]
+    Access(#[from] AccessError),
+    #[error(
+        "this server is not known as \"{0}\"; if that name is yours, add it to `allowed_hosts` \
+         under `[server]` in tiller.toml"
+    )]
+    UnknownHost(String),
     #[error("Cross origin requests not allowed")]
     ForeignOrigin,
     #[error("Invalid Client Type: {0}")]
@@ -107,11 +112,12 @@ impl ApiError {
 
             Self::VerbNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
             Self::Body(rejection) => rejection.status(),
-            Self::Unauthorized => StatusCode::UNAUTHORIZED,
+            Self::Access(error) => error.status(),
 
-            Self::ForeignOrigin | Self::NamespaceForbidden(_) | Self::NamespaceProtected(_) => {
-                StatusCode::FORBIDDEN
-            }
+            Self::UnknownHost(_)
+            | Self::ForeignOrigin
+            | Self::NamespaceForbidden(_)
+            | Self::NamespaceProtected(_) => StatusCode::FORBIDDEN,
 
             Self::TooManyCalls => StatusCode::TOO_MANY_REQUESTS,
             Self::TooManyConnections | Self::Klippy(_) => StatusCode::SERVICE_UNAVAILABLE,

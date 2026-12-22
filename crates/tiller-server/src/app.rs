@@ -6,7 +6,7 @@ use tiller_protocol::Notification;
 
 use crate::{
     Access, Connections, Limits, PrintWatch, ServerError, StoreWork, access::Purpose, components,
-    files::FileWork, registry::Registry,
+    files::FileWork, registry::Registry, store,
 };
 
 const DEFAULT_KLIPPY_SOCKET: &str = "/tmp/klippy_uds";
@@ -39,7 +39,9 @@ impl App {
         components::register(&mut registry)?;
 
         let file = file.into();
-        let store = StoreWork::open(&file.config.files, limits.store, limits.store_readers)?;
+        let store = store::open(&file.config.files, limits.store)?;
+
+        let access = Access::open(file.config.access.clone(), &store, &limits)?;
         let socket = file.config.klippy.socket.as_deref();
         let klippy = Klippy::start(socket.unwrap_or(Path::new(DEFAULT_KLIPPY_SOCKET)));
 
@@ -49,10 +51,10 @@ impl App {
             klippy,
             files: FileWork::new(&file.config.files, limits.long_file_work, print.clone()),
             print,
-            store,
+            store: StoreWork::new(store, limits.store_readers),
             file,
             registry,
-            access: Access::default(),
+            access,
             connections: Arc::new(Connections::new(limits.clone())),
             limits,
         })))

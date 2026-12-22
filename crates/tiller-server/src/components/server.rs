@@ -6,7 +6,7 @@ use serde::{
 };
 use tiller_config::ConfigFile;
 use tiller_protocol::{
-    Call, KlippyState,
+    Call, KlippyState, Secret,
     calls::server::{
         ClientKind, ConfigFileSections, GetServerConfig, GetServerInfo, GetWebsocketId, Identified,
         Identify, ServerConfig, ServerInfo, WebsocketId,
@@ -14,11 +14,12 @@ use tiller_protocol::{
 };
 
 use crate::{
-    ApiError, Client, Connection, Context, Purpose, Registry, RegistryError, Route, Secret,
+    ApiError, Client, Connection, Context, Moment, Purpose, Registry, RegistryError, Route,
     params::NoParams,
 };
 
-const COMPONENTS: [&str; 5] = [
+const COMPONENTS: [&str; 6] = [
+    "authorization",
     "database",
     "file_manager",
     "klippy_apis",
@@ -34,8 +35,8 @@ struct Introduction {
     #[serde(rename = "type")]
     kind: String,
     url: String,
-    access_token: Option<String>,
-    api_key: Option<String>,
+    access_token: Option<Secret>,
+    api_key: Option<Secret>,
 }
 
 pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
@@ -108,9 +109,11 @@ async fn identify(
     connection: Arc<Connection>,
     introduction: Introduction,
 ) -> Result<Identified, ApiError> {
-    let visitor = connection.visitor().presenting(
-        introduction.access_token.map(Secret::new),
-        introduction.api_key.map(Secret::new),
+    let visitor = context.app.access().introduce(
+        &connection.visitor(),
+        introduction.access_token,
+        introduction.api_key,
+        Moment::now(),
     );
 
     context.app.access().admit(&visitor, Purpose::Identify)?;
@@ -130,7 +133,8 @@ async fn identify(
         "a client introduced itself"
     );
 
-    connection.identify(client, visitor)?;
+    connection.identify(client)?;
+    context.app.connections().welcome(&connection, visitor)?;
 
     Ok(Identified {
         connection_id: connection.id(),

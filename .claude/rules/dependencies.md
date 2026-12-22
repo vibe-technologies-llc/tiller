@@ -26,6 +26,10 @@ paths:
 | Archives | `zip` over `flate2` with `rust_backend` | `flate2` is named by `tiller-files` only to choose its backend |
 | Local time in names | `jiff` | Pure Rust, reads the system's own zone |
 | Multipart forms | our own `multipart.rs` | `multer`, under `axum`'s, holds a part's head in memory however long it is |
+| Password hashes | `argon2` | Pure Rust |
+| Tokens | our own `tokens.rs` over `ed25519-dalek` | One algorithm, so nothing to be talked out of; `jsonwebtoken` brings many |
+| Comparing secrets | `subtle` | In constant time |
+| Randomness | `getrandom` | The system's own, no generator between |
 | Outgoing TLS | `rustls` with `ring` | `graviola` needs AES instructions a Pi 4 lacks; `aws-lc` is a heavier C build |
 | Whom outgoing TLS trusts | `webpki-roots` | The same on every system, with nothing Unix-only |
 

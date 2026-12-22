@@ -14,7 +14,7 @@ use tiller_protocol::WEBSOCKET_PATH;
 
 use crate::{
     ApiError, App, Context, Verb,
-    access::Visitor,
+    access::Moment,
     answered::answering,
     arguments::{Arguments, is_json},
     components, klippy_socket, origin, rpc, socket, web,
@@ -80,7 +80,10 @@ async fn answer(
     };
 
     let context = Context {
-        visitor: Arc::new(Visitor::new(address, headers, &query)),
+        visitor: Arc::new(
+            app.access()
+                .visitor(address, &headers, &query, Moment::now()),
+        ),
         connection: arguments
             .connection_id
             .and_then(|id| app.connections().get(id)),
@@ -129,9 +132,14 @@ async fn json_rpc(
 
     let (_answering, answered) = answering();
 
+    let query = query.unwrap_or_default();
+    let visitor = app
+        .access()
+        .visitor(address, &headers, &query, Moment::now());
+
     let context = Context {
         app,
-        visitor: Arc::new(Visitor::new(address, headers, &query.unwrap_or_default())),
+        visitor: Arc::new(visitor),
         connection: None,
         answered,
     };
