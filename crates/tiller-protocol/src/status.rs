@@ -1,11 +1,13 @@
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 use crate::objects::CONFIGFILE;
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 #[serde(transparent)]
-pub struct StatusTree(Map<String, Value>);
+pub struct StatusTree(BTreeMap<String, Value>);
 
 impl StatusTree {
     pub fn merge(&mut self, delta: Self) {
@@ -83,6 +85,15 @@ mod tests {
                 "fan": {"speed": 0.5}
             }))
         );
+    }
+
+    #[test]
+    fn names_come_in_the_same_order_however_the_server_sent_them() {
+        let status = tree(json!({"temperature_sensor RPi": {}, "fan": {}, "extruder": {}}));
+
+        let names: Vec<_> = status.names().collect();
+
+        assert_eq!(names, ["extruder", "fan", "temperature_sensor RPi"]);
     }
 
     #[test]

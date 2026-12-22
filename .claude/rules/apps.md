@@ -49,5 +49,7 @@ the time since the Unix epoch; the console shows it beside the server's own.
   lowercase while object names keep the owner's spelling: read them with `StatusTree::setting`.
 - **`Printer`'s views are kept, not computed on reading.** A new one is refreshed in `Printer::merge` for
   the objects it depends on.
+- **`StatusTree` sorts its objects by name.** `serde_json::Map` keeps the order it was given only where some
+  crate in the build asks for `preserve_order`, as gpui does, so a list made from one differs between apps.
 - **`crates/tiller-client/fixtures/conversation.jsonl`** is the conversation the core is tested against:
   `sent` must match what the session sends, `heard` is given to it, `then` names a moment the test checks.
