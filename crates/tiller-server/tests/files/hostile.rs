@@ -11,13 +11,13 @@ async fn no_name_reaches_outside_a_root() {
     let secret = printer.home.path().join("secret");
 
     fs::write(&secret, "secret").unwrap();
-    fs::write(printer.at("tiller.redb"), "secret").unwrap();
     symlink(&secret, printer.at("config/leak")).unwrap();
     symlink(printer.home.path(), printer.at("config/home")).unwrap();
     printer.put("config/.git/config", "secret");
     printer.put("gcodes/a.gcode", "G28");
 
     let long = "a".repeat(5000);
+    let store = fs::read(printer.at("tiller.redb")).unwrap();
 
     for name in [
         "../../secret",
@@ -96,7 +96,7 @@ async fn no_name_reaches_outside_a_root() {
     }
 
     assert_eq!(fs::read_to_string(&secret).unwrap(), "secret");
-    assert_eq!(printer.text("tiller.redb"), "secret");
+    assert_eq!(fs::read(printer.at("tiller.redb")).unwrap(), store);
     assert_eq!(printer.text("config/.git/config"), "secret");
     assert_eq!(printer.names("gcodes"), ["a.gcode"]);
     assert_eq!(printer.names("config"), [".git", "home", "leak2"]);

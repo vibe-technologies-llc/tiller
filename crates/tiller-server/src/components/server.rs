@@ -18,7 +18,13 @@ use crate::{
     params::NoParams,
 };
 
-const COMPONENTS: [&str; 4] = ["file_manager", "klippy_apis", "klippy_connection", "server"];
+const COMPONENTS: [&str; 5] = [
+    "database",
+    "file_manager",
+    "klippy_apis",
+    "klippy_connection",
+    "server",
+];
 const API_VERSION: [u32; 3] = [1, 5, 0];
 
 #[derive(Deserialize)]

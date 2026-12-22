@@ -1,0 +1,599 @@
+use std::{collections::BTreeSet, fs, thread};
+
+use redb::TableHandle as _;
+use serde_json::json;
+use tempfile::TempDir;
+
+use super::*;
+
+struct Bench {
+    store: Store,
+    home: TempDir,
+}
+
+impl Bench {
+    fn new() -> Self {
+        Self::bounded(Bounds::default())
+    }
+
+    fn bounded(bounds: Bounds) -> Self {
+        let home = tempfile::tempdir().unwrap();
+        let store = Store::open(home.path(), bounds).unwrap();
+
+        Self { store, home }
+    }
+
+    fn put(&self, namespace: &str, key: &str, value: impl Into<Value>) -> Result<(), StoreError> {
+        self.store
+            .insert(&named(namespace), &KeyPath::dotted(key)?, &value.into())
+    }
+
+    fn get(&self, namespace: &str, key: &str) -> Result<Value, StoreError> {
+        self.store.get(&named(namespace), &KeyPath::dotted(key)?)
+    }
+
+    fn remove(&self, namespace: &str, key: &str) -> Result<Value, StoreError> {
+        self.store.remove(&named(namespace), &KeyPath::dotted(key)?)
+    }
+
+    fn whole(&self, namespace: &str) -> Value {
+        Value::Object(self.store.whole(&named(namespace)).unwrap())
+    }
+
+    fn backup_path(&self, name: &str) -> PathBuf {
+        self.home.path().join(BACKUPS).join(name)
+    }
+
+    fn leftovers(&self) -> Vec<String> {
+        let in_folder = |folder: PathBuf| {
+            fs::read_dir(folder)
+                .unwrap()
+                .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        };
+
+        in_folder(self.home.path().to_owned())
+            .chain(in_folder(self.home.path().join(BACKUPS)))
+            .filter(|name| name.contains("restoring") || name.contains("part"))
+            .collect()
+    }
+}
+
+fn named(namespace: &str) -> Namespace {
+    Namespace::parse(namespace).unwrap()
+}
+
+fn backup(name: &str) -> BackupName {
+    BackupName::parse(name).unwrap()
+}
+
+fn tables_of(database: &Database) -> BTreeSet<String> {
+    database
+        .begin_read()
+        .unwrap()
+        .list_tables()
+        .unwrap()
+        .map(|table| table.name().to_owned())
+        .collect()
+}
+
+fn mark_as_newer(folder: &Path) {
+    let database = Database::create(folder.join(FILE)).unwrap();
+    let write = database.begin_write().unwrap();
+
+    write
+        .open_table(ABOUT)
+        .unwrap()
+        .insert(SCHEMA_KEY, SCHEMA + 1)
+        .unwrap();
+    write.commit().unwrap();
+}
+
+#[test]
+fn what_was_put_is_there_after_reopening() {
+    let Bench { store, home } = Bench::new();
+    let key = KeyPath::dotted("view.theme").unwrap();
+
+    store
+        .insert(&named("tiller"), &key, &json!("Glacier"))
+        .unwrap();
+    drop(store);
+
+    let store = Store::open(home.path(), Bounds::default()).unwrap();
+
+    assert_eq!(store.get(&named("tiller"), &key).unwrap(), "Glacier");
+}
+
+#[test]
+fn a_store_from_a_newer_tiller_is_refused_untouched() {
+    let Bench { store, home } = Bench::new();
+
+    drop(store);
+    mark_as_newer(home.path());
+
+    assert!(matches!(
+        Store::open(home.path(), Bounds::default()),
+        Err(StoreError::NewerSchema { found, .. }) if found == SCHEMA + 1
+    ));
+    assert!(matches!(
+        Store::open(home.path(), Bounds::default()),
+        Err(StoreError::NewerSchema { found, .. }) if found == SCHEMA + 1
+    ));
+}
+
+#[test]
+fn a_damaged_store_is_refused_and_left_as_it_is() {
+    let bench = Bench::new();
+
+    for index in 0..200 {
+        bench
+            .put("a", &format!("key{index}"), json!("x".repeat(300)))
+            .unwrap();
+    }
+
+    let Bench { store, home } = bench;
+    let path = home.path().join(FILE);
+
+    drop(store);
+
+    let sound = fs::read(&path).unwrap();
+    let mut scribbled = sound.clone();
+
+    for byte in scribbled.iter_mut().skip(4096) {
+        *byte ^= 0x5a;
+    }
+
+    for damaged in [b"not a store at all".to_vec(), scribbled] {
+        fs::write(&path, &damaged).unwrap();
+
+        assert!(matches!(
+            Store::open(home.path(), Bounds::default()),
+            Err(StoreError::Open { .. })
+        ));
+        assert_eq!(fs::read(&path).unwrap(), damaged);
+    }
+
+    fs::write(&path, sound).unwrap();
+
+    assert!(Store::open(home.path(), Bounds::default()).is_ok());
+}
+
+#[test]
+fn a_nested_key_reaches_into_the_record() {
+    let bench = Bench::new();
+
+    bench
+        .put(
+            "client",
+            "settings.console.enable_autocomplete",
+            json!(true),
+        )
+        .unwrap();
+    bench
+        .put("client", "settings.console.height", json!(300))
+        .unwrap();
+    bench
+        .put("client", "theme", json!({"background_color": "black"}))
+        .unwrap();
+
+    assert_eq!(
+        bench
+            .get("client", "settings.console.enable_autocomplete")
+            .unwrap(),
+        true
+    );
+    assert_eq!(
+        bench.get("client", "settings").unwrap(),
+        json!({"console": {"enable_autocomplete": true, "height": 300}})
+    );
+    assert_eq!(
+        bench.whole("client"),
+        json!({
+            "settings": {"console": {"enable_autocomplete": true, "height": 300}},
+            "theme": {"background_color": "black"}
+        })
+    );
+}
+
+#[test]
+fn what_is_missing_is_named() {
+    let bench = Bench::new();
+
+    bench.put("client", "list", json!([1, 2])).unwrap();
+    bench.put("client", "a.b", json!(null)).unwrap();
+
+    for key in ["other", "list.0", "a.c", "a.b.c"] {
+        assert!(
+            matches!(
+                bench.get("client", key),
+                Err(StoreError::KeyMissing { key: named, .. }) if named == key
+            ),
+            "{key}"
+        );
+        assert!(
+            matches!(
+                bench.remove("client", key),
+                Err(StoreError::KeyMissing { .. })
+            ),
+            "{key}"
+        );
+    }
+
+    assert!(matches!(
+        bench.store.whole(&named("nobody")),
+        Err(StoreError::NamespaceMissing(name)) if name == "nobody"
+    ));
+    assert_eq!(bench.get("client", "a.b").unwrap(), Value::Null);
+}
+
+#[test]
+fn a_field_is_only_put_into_an_object() {
+    let bench = Bench::new();
+
+    bench.put("client", "a", json!({"b": 5})).unwrap();
+    bench.put("client", "plain", json!("text")).unwrap();
+
+    let refused = bench.put("client", "a.b.c.d", json!(1)).unwrap_err();
+
+    assert!(matches!(refused, StoreError::NotAnObject { key, .. } if key == "a.b"));
+    assert_eq!(bench.get("client", "a").unwrap(), json!({"b": 5}));
+
+    bench.put("client", "plain.field", json!(1)).unwrap();
+
+    assert_eq!(bench.get("client", "plain").unwrap(), json!({"field": 1}));
+}
+
+#[test]
+fn a_record_goes_with_its_last_field_and_a_namespace_with_its_last_record() {
+    let bench = Bench::new();
+
+    bench.put("client", "a.b", json!(1)).unwrap();
+    bench.put("client", "a.c.d", json!(2)).unwrap();
+
+    assert_eq!(bench.remove("client", "a.b").unwrap(), 1);
+    assert_eq!(bench.get("client", "a").unwrap(), json!({"c": {"d": 2}}));
+    assert_eq!(bench.remove("client", "a.c.d").unwrap(), 2);
+    assert_eq!(bench.get("client", "a").unwrap(), json!({"c": {}}));
+    assert_eq!(bench.remove("client", "a.c").unwrap(), json!({}));
+    assert_eq!(bench.store.namespaces().unwrap(), Vec::<String>::new());
+}
+
+#[test]
+fn namespaces_are_told_apart_whatever_they_are_called() {
+    let bench = Bench::new();
+    let names = ["../x", "a", "a\0", "a\0b", "ab", "b", "ä", "\u{10ffff}"];
+
+    for name in names {
+        bench.put(name, "one", json!(name)).unwrap();
+        bench.put(name, "two", json!(name)).unwrap();
+    }
+
+    let mut sorted = names.map(str::to_owned);
+
+    sorted.sort();
+
+    assert_eq!(bench.store.namespaces().unwrap(), sorted);
+
+    for name in names {
+        assert_eq!(bench.whole(name), json!({"one": name, "two": name}));
+    }
+}
+
+#[test]
+fn there_is_a_bound_to_namespaces_but_not_to_using_the_known_ones() {
+    let bench = Bench::bounded(Bounds {
+        namespaces: 2,
+        ..Bounds::default()
+    });
+
+    bench.put("a", "x", json!(1)).unwrap();
+    bench.put("b", "x", json!(1)).unwrap();
+
+    assert!(matches!(
+        bench.put("c", "x", json!(1)),
+        Err(StoreError::TooManyNamespaces { limit: 2 })
+    ));
+
+    bench.put("a", "y", json!(1)).unwrap();
+    bench.remove("b", "x").unwrap();
+    bench.put("c", "x", json!(1)).unwrap();
+
+    assert_eq!(bench.store.namespaces().unwrap(), ["a", "c"]);
+}
+
+#[test]
+fn a_record_cannot_outgrow_its_bound_piece_by_piece() {
+    let bench = Bench::bounded(Bounds {
+        record_bytes: 90,
+        ..Bounds::default()
+    });
+
+    let piece = "x".repeat(40);
+
+    bench.put("a", "record.one", json!(piece)).unwrap();
+
+    assert!(matches!(
+        bench.put("a", "record.two", json!(piece)),
+        Err(StoreError::RecordTooLarge { record, limit: 90 }) if record == "record"
+    ));
+    assert_eq!(bench.get("a", "record").unwrap(), json!({"one": piece}));
+
+    bench.put("a", "other", json!(piece)).unwrap();
+}
+
+#[test]
+fn nothing_is_stored_too_deep_to_be_read_again() {
+    let bench = Bench::new();
+    let deep = |levels: usize| vec!["a"; levels + 1].join(".");
+
+    let nested = (0..DEEPEST).fold(json!(1), |value, _| json!([value]));
+
+    bench.put("a", &deep(DEEPEST), json!(1)).unwrap();
+    bench.put("b", "a", nested.clone()).unwrap();
+
+    for (key, value) in [
+        (deep(DEEPEST + 1), json!(1)),
+        (deep(2000), json!(1)),
+        (deep(1), nested),
+    ] {
+        assert!(matches!(
+            bench.put("a", &key, value),
+            Err(StoreError::TooDeep { .. })
+        ));
+    }
+
+    assert_eq!(bench.get("a", &deep(DEEPEST)).unwrap(), 1);
+    assert!(bench.whole("b").is_object());
+}
+
+#[test]
+fn a_number_stays_exact_however_often_its_neighbour_is_written() {
+    let bench = Bench::new();
+    let numbers = json!([
+        0.1,
+        100.472_151_721_711_07,
+        231.400_975_164_896_66,
+        98.781_087_023_144_61,
+        127.772_225_608_142_59,
+        u64::MAX
+    ]);
+
+    bench.put("a", "record.numbers", numbers.clone()).unwrap();
+
+    for turn in 0..50 {
+        bench.put("a", "record.turn", json!(turn)).unwrap();
+    }
+
+    assert_eq!(bench.get("a", "record.numbers").unwrap(), numbers);
+}
+
+#[test]
+fn writers_to_one_record_lose_nothing_of_each_other() {
+    let bench = Bench::new();
+
+    thread::scope(|scope| {
+        for writer in 0..8 {
+            let bench = &bench;
+
+            scope.spawn(move || {
+                for turn in 0..10 {
+                    bench
+                        .put("a", &format!("shared.w{writer}.t{turn}"), json!(turn))
+                        .unwrap();
+                }
+            });
+        }
+    });
+
+    let shared = bench.get("a", "shared").unwrap();
+    let turns: usize = shared
+        .as_object()
+        .unwrap()
+        .values()
+        .map(|turns| turns.as_object().unwrap().len())
+        .sum();
+
+    assert_eq!(turns, 80);
+}
+
+#[test]
+fn compacting_gives_back_the_room_and_keeps_the_rest() {
+    let mut bench = Bench::new();
+    let bulk = "x".repeat(10_000);
+
+    bench.put("kept", "a", json!(1)).unwrap();
+
+    for index in 0..200 {
+        bench
+            .put("bulk", &format!("k{index}"), json!(bulk))
+            .unwrap();
+    }
+
+    for index in 0..200 {
+        bench.remove("bulk", &format!("k{index}")).unwrap();
+    }
+
+    let compacted = bench.store.compact().unwrap();
+    let on_disk = fs::metadata(bench.home.path().join(FILE)).unwrap().len();
+
+    assert!(
+        compacted.bytes_after < compacted.bytes_before,
+        "{compacted:?}"
+    );
+    assert_eq!(compacted.bytes_after, on_disk);
+    assert_eq!(bench.whole("kept"), json!({"a": 1}));
+}
+
+#[test]
+fn every_table_goes_into_a_backup() {
+    let bench = Bench::new();
+
+    bench.store.back_up(&backup("all.db")).unwrap();
+
+    let restored = bench.store.restore(&backup("all.db")).unwrap();
+    let copied = restored.tables.into_iter().chain(["about".to_owned()]);
+
+    assert_eq!(
+        tables_of(&bench.store.database),
+        copied.collect::<BTreeSet<_>>()
+    );
+    assert_eq!(
+        tables_of(&Database::open(bench.backup_path("all.db")).unwrap()),
+        tables_of(&bench.store.database)
+    );
+}
+
+#[test]
+fn a_restored_backup_replaces_everything() {
+    let bench = Bench::new();
+
+    bench.put("a", "x.y", json!([1, 2.5, null])).unwrap();
+    bench.put("b", "x", json!("before")).unwrap();
+
+    let path = bench.store.back_up(&backup("one.db")).unwrap();
+
+    bench.put("b", "x", json!("after")).unwrap();
+    bench.put("c", "x", json!(1)).unwrap();
+    bench.remove("a", "x").unwrap();
+
+    let restored = bench.store.restore(&backup("one.db")).unwrap();
+
+    assert_eq!(path, bench.backup_path("one.db"));
+    assert_eq!(restored.namespaces, ["a", "b"]);
+    assert_eq!(bench.whole("a"), json!({"x": {"y": [1, 2.5, null]}}));
+    assert_eq!(bench.whole("b"), json!({"x": "before"}));
+    assert_eq!(bench.store.namespaces().unwrap(), ["a", "b"]);
+    assert_eq!(bench.leftovers(), Vec::<String>::new());
+
+    bench.put("a", "still", json!("writable")).unwrap();
+}
+
+#[test]
+fn a_backup_made_amid_writes_is_one_moment_of_them() {
+    let bench = Bench::new();
+
+    let both = |bench: &Bench, turn: u32| {
+        bench
+            .put("a", "pair", json!({"left": turn, "right": turn}))
+            .unwrap();
+        bench.put("b", "turn", json!(turn)).unwrap();
+    };
+
+    both(&bench, 0);
+
+    thread::scope(|scope| {
+        scope.spawn(|| (1..60).for_each(|turn| both(&bench, turn)));
+
+        for index in 0..5 {
+            bench
+                .store
+                .back_up(&backup(&format!("{index}.db")))
+                .unwrap();
+        }
+    });
+
+    for index in 0..5 {
+        bench
+            .store
+            .restore(&backup(&format!("{index}.db")))
+            .unwrap();
+
+        let pair = bench.get("a", "pair").unwrap();
+        let follower = bench.get("b", "turn").unwrap().as_u64().unwrap();
+        let leader = pair["left"].as_u64().unwrap();
+
+        assert_eq!(pair["left"], pair["right"]);
+        assert!(leader == follower || leader == follower + 1);
+    }
+}
+
+#[test]
+fn a_backup_takes_the_place_of_one_with_its_name_and_can_be_deleted() {
+    let bench = Bench::new();
+
+    bench.put("a", "x", json!(1)).unwrap();
+    bench.store.back_up(&backup("one.db")).unwrap();
+    bench.put("a", "x", json!(2)).unwrap();
+    bench.store.back_up(&backup("one.db")).unwrap();
+    bench.put("a", "x", json!(3)).unwrap();
+
+    assert_eq!(bench.store.backups().unwrap(), [backup("one.db")]);
+
+    bench.store.restore(&backup("one.db")).unwrap();
+
+    assert_eq!(bench.get("a", "x").unwrap(), 2);
+
+    bench.store.delete_backup(&backup("one.db")).unwrap();
+
+    assert_eq!(bench.store.backups().unwrap(), []);
+    assert!(matches!(
+        bench.store.delete_backup(&backup("one.db")),
+        Err(StoreError::BackupMissing(_))
+    ));
+    assert!(matches!(
+        bench.store.restore(&backup("one.db")),
+        Err(StoreError::NothingToRestore(_))
+    ));
+}
+
+#[test]
+fn what_cannot_be_restored_changes_nothing() {
+    let bench = Bench::new();
+
+    bench.put("a", "x", json!(1)).unwrap();
+    bench.store.back_up(&backup("damaged.db")).unwrap();
+
+    let mut damaged = fs::read(bench.backup_path("damaged.db")).unwrap();
+
+    for byte in damaged.iter_mut().skip(4096) {
+        *byte ^= 0x5a;
+    }
+
+    fs::write(bench.backup_path("damaged.db"), damaged).unwrap();
+    fs::write(bench.backup_path("empty.db"), "").unwrap();
+    fs::write(bench.backup_path("sqlite.db"), "SQLite format 3\0").unwrap();
+    drop(Database::create(bench.backup_path("other.db")).unwrap());
+
+    let newer = Bench::new();
+
+    newer.store.back_up(&backup("unused.db")).unwrap();
+    drop(newer.store);
+    mark_as_newer(newer.home.path());
+    fs::copy(newer.home.path().join(FILE), bench.backup_path("newer.db")).unwrap();
+
+    for name in ["damaged.db", "empty.db", "sqlite.db"] {
+        assert!(
+            matches!(
+                bench.store.restore(&backup(name)),
+                Err(StoreError::BackupUnreadable { name: named, .. }) if named == name
+            ),
+            "{name}"
+        );
+    }
+
+    assert!(matches!(
+        bench.store.restore(&backup("other.db")),
+        Err(StoreError::BackupOfSomethingElse(_))
+    ));
+    assert!(matches!(
+        bench.store.restore(&backup("newer.db")),
+        Err(StoreError::NewerSchema { .. })
+    ));
+    assert_eq!(bench.whole("a"), json!({"x": 1}));
+    assert_eq!(bench.leftovers(), Vec::<String>::new());
+}
+
+#[test]
+fn a_copy_of_the_running_store_can_be_restored() {
+    let bench = Bench::new();
+
+    bench.put("a", "x", json!(1)).unwrap();
+    bench.store.back_up(&backup("folder.db")).unwrap();
+
+    let copied = fs::read(bench.home.path().join(FILE)).unwrap();
+
+    fs::write(bench.backup_path("copied.db"), copied).unwrap();
+    bench.put("a", "x", json!(2)).unwrap();
+    bench.store.restore(&backup("copied.db")).unwrap();
+
+    assert_eq!(bench.get("a", "x").unwrap(), 1);
+}

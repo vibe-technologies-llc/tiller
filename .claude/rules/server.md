@@ -20,7 +20,8 @@ paths:
   registered method calls it through `Context::call`.
 - **`App` is a cheap clone** holding what components share: `app.klippy()` is the link to Klipper, `app.print()`
   knows whether a print is on. It starts the link, so it is made inside a tokio runtime. Without `klippy.socket`
-  the link looks at `/tmp/klippy_uds`, so a test always sets one.
+  the link looks at `/tmp/klippy_uds`, and without `files.data` the store is made in `~/printer_data`, so a test
+  always sets both.
 - **Every queue is bounded.** A WebSocket client that stops reading is disconnected; it never slows
   Klipper's reader or another client.
 - **`Limits` holds every bound**, so a test can shrink them. Replies wait for room in a connection's queue;
@@ -31,6 +32,9 @@ paths:
 - **Blocking work** (files, `redb`, hashing) runs in `spawn_blocking`.
 - **Files are worked on through `FileWork::run`**, which moves it off the runtime. `Pace::Long` (copying, zipping)
   waits for one of `Limits::long_file_work` turns, so it cannot use up the threads everything else needs.
+- **The store is worked on through `app.store()`**, `read` or `write`, off the runtime. They get their turn in the order
+  they asked, so a client's saves land as sent; a handler therefore asks before any other `await`. Whatever needs
+  the store to itself (compacting, backups) is a `write` too.
 - **The website is embedded** by `web.rs` from `dist/web` in a release build and read from there while
   developing. An unknown path under an API prefix is a 404, any other gets `index.html`.
 
@@ -98,6 +102,14 @@ only for a parameter typed `Value`, which gets what was sent.
   amid a thousand scripts is two thousand lines at once, and clients that read would be dropped for not reading.
 - **`/klippysocket` is a connection of its own to Klipper**, untouched both ways. It passes the same gate
   (`Purpose::Bridge`) and takes one of the connections `Limits` allows.
+
+## The database
+
+- **`PROTECTED` namespaces are only read from outside, `FORBIDDEN` ones not even listed.** A component that keeps
+  something of its own in a namespace adds it to one of them. `webcams` is open, as in Moonraker.
+- **Compacting, backing up and restoring are refused during a print**, asked once the turn has come.
+- **Differs from Moonraker on purpose**: null is stored, where Moonraker answers that it was and keeps the old value; a
+  protected namespace with nothing in it is missing, not empty; restoring does not restart the server.
 
 ## Configuration
 

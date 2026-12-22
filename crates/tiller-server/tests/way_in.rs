@@ -8,6 +8,7 @@ use tempfile::TempDir;
 use tiller_config::{Config, ConfigFile};
 use tiller_protocol::Notification;
 use tiller_server::{ApiError, App, Context, Limits, Registry, Route, ServerError, serve};
+use tiller_store::{Bounds, Store, StoreError};
 use tokio::{
     io::{AsyncReadExt as _, AsyncWriteExt as _},
     net::{TcpListener, TcpStream},
@@ -58,7 +59,7 @@ struct Server {
     notes: Arc<Mutex<Vec<String>>>,
     stop: oneshot::Sender<()>,
     running: JoinHandle<Result<(), ServerError>>,
-    _data: TempDir,
+    data: TempDir,
 }
 
 impl Server {
@@ -67,8 +68,11 @@ impl Server {
     }
 
     async fn start_with(file: impl Into<ConfigFile>, limits: Limits) -> Self {
+        Self::start_in(tempfile::tempdir().unwrap(), file, limits).await
+    }
+
+    async fn start_in(data: TempDir, file: impl Into<ConfigFile>, limits: Limits) -> Self {
         let mut file = file.into();
-        let data = tempfile::tempdir().unwrap();
 
         file.config.files.data = Some(data.path().to_owned());
         file.config.klippy.socket = Some(NO_KLIPPER.into());
@@ -94,8 +98,32 @@ impl Server {
             notes,
             stop,
             running,
-            _data: data,
+            data,
         }
+    }
+
+    async fn restarted(self) -> Self {
+        let Self {
+            app,
+            stop,
+            running,
+            data,
+            ..
+        } = self;
+
+        stop.send(()).unwrap();
+        timeout(PATIENCE, running).await.unwrap().unwrap().unwrap();
+        drop(app);
+
+        timeout(PATIENCE, async {
+            while Store::open(data.path(), Bounds::default()).is_err() {
+                tokio::time::sleep(Duration::from_millis(1)).await;
+            }
+        })
+        .await
+        .unwrap();
+
+        Self::start_in(data, Config::default(), Limits::default()).await
     }
 
     async fn connect(&self) -> Client {
@@ -901,4 +929,47 @@ async fn stopping_says_goodbye_and_does_not_wait_for_a_slow_call() {
             .unwrap()
             .is_ok()
     );
+}
+
+#[tokio::test]
+async fn what_a_client_stored_is_there_after_a_restart() {
+    let item = json!({"namespace": "mainsail", "key": "uiSettings.theme", "value": "dark"});
+
+    let server = Server::start().await;
+    let mut client = server.connect().await;
+
+    let stored = client.ask("server.database.post_item", item.clone()).await;
+    let server = server.restarted().await;
+    let mut client = server.connect().await;
+
+    let kept = client
+        .ask(
+            "server.database.get_item",
+            json!({"namespace": "mainsail", "key": "uiSettings.theme"}),
+        )
+        .await;
+
+    assert_eq!(stored["result"], item);
+    assert_eq!(kept["result"], item);
+}
+
+#[tokio::test]
+async fn a_store_that_cannot_be_opened_stops_the_start_and_is_left_alone() {
+    let data = tempfile::tempdir().unwrap();
+    let path = data.path().join("tiller.redb");
+
+    let mut config = Config::default();
+
+    config.files.data = Some(data.path().to_owned());
+    config.klippy.socket = Some(NO_KLIPPER.into());
+
+    std::fs::write(&path, "not a store").unwrap();
+
+    let refused = App::new(config).err();
+
+    assert!(matches!(
+        refused,
+        Some(ServerError::Store(StoreError::Open { .. }))
+    ));
+    assert_eq!(std::fs::read(&path).unwrap(), b"not a store");
 }

@@ -1,5 +1,7 @@
 use std::time::Duration;
 
+use tiller_store::Bounds;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Limits {
     pub connections: usize,
@@ -9,6 +11,8 @@ pub struct Limits {
     pub request_bytes: usize,
     pub upload_bytes: u64,
     pub long_file_work: usize,
+    pub store: Bounds,
+    pub store_readers: u32,
     pub ping_every: Duration,
     pub silence: Duration,
     pub farewell: Duration,
@@ -25,6 +29,8 @@ impl Default for Limits {
             request_bytes: 10 * 1024 * 1024,
             upload_bytes: 4 * 1024 * 1024 * 1024,
             long_file_work: 4,
+            store: Bounds::default(),
+            store_readers: 4,
             ping_every: Duration::from_secs(10),
             silence: Duration::from_secs(30),
             farewell: Duration::from_secs(2),

@@ -1,6 +1,8 @@
 ---
 paths:
   - "crates/tiller-store/**"
+  - "crates/tiller-server/src/store.rs"
+  - "crates/tiller-server/src/components/database.rs"
 ---
 
 # The store
@@ -15,3 +17,26 @@ exposes; everything with a shape of its own gets its own table in `schema.rs`.
 - A key or namespace may be any text an outsider sends; it is data, never part of a path.
 - A write is one transaction. Nothing is acknowledged before it is committed.
 - Nothing is deleted by age unless the owner configured it.
+- **`Store::open` takes the data folder** and keeps `tiller.redb` in it. A store that cannot be read stops the start
+  and is left as it is. Every page is checked on opening, since `redb` may panic later on a damaged one, and its
+  cache is ours to set: by default it grows to 1 GiB.
+
+## Items
+
+- **A row is a top-level key** with everything below it, so a nested write reads, changes and writes the row in one
+  transaction. A row whose last field is removed goes too, and a namespace is there as long as it has a row.
+- **`serde_json`'s `float_roundtrip` stays on.** Without it one number in eight changes in its last digit when a row
+  is read, and every write to a neighbouring field would move it on.
+- **Nothing is stored deeper than 100 levels**, a key's parts counted: `serde_json` reads no more than 128, and one
+  such row would make its whole namespace unreadable.
+- `Bounds` holds the size of a row and the number of namespaces. Namespaces are listed by leaping from one to the
+  first key after it.
+
+## Backups
+
+- **A new table goes into `replace_all_but_about`**, or backups lose it. A test compares the two.
+- They are in `backup/database`, Moonraker's folder, so its SQLite files may lie beside ours: listed and deletable, but
+  not restored. `BackupName` is the only way an outside name gets there; a link in there is no backup.
+- A backup is written from one read transaction into a new file and renamed into place.
+- **Restoring works on a copy**, checked and brought to this schema, then replaces every table in one transaction. The
+  store stays open. What a component remembers of it is stale afterwards; none remembers anything yet.

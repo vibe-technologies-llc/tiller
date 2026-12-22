@@ -58,6 +58,10 @@ pub enum ApiError {
     PrintIsOn(CurrentPrint),
     #[error("{0:?} cannot be the name of a file to print")]
     UnprintableName(String),
+    #[error("Read/Write access to namespace '{0}' is forbidden")]
+    NamespaceForbidden(String),
+    #[error("Write access to namespace '{0}' is forbidden")]
+    NamespaceProtected(String),
     #[error("Too many requests at once")]
     TooManyCalls,
     #[error("Maximum Number of Websocket Connections Reached")]
@@ -97,14 +101,18 @@ impl ApiError {
             Self::Form(error) => status_of_form(error),
             Self::Files(error) => status_of_files(error),
 
-            Self::HandlerPanicked | Self::UnwritableReply(_) | Self::Store(_) => {
-                StatusCode::INTERNAL_SERVER_ERROR
-            }
+            Self::Store(error) => status_of_store(error),
+
+            Self::HandlerPanicked | Self::UnwritableReply(_) => StatusCode::INTERNAL_SERVER_ERROR,
 
             Self::VerbNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
             Self::Body(rejection) => rejection.status(),
             Self::Unauthorized => StatusCode::UNAUTHORIZED,
-            Self::ForeignOrigin => StatusCode::FORBIDDEN,
+
+            Self::ForeignOrigin | Self::NamespaceForbidden(_) | Self::NamespaceProtected(_) => {
+                StatusCode::FORBIDDEN
+            }
+
             Self::TooManyCalls => StatusCode::TOO_MANY_REQUESTS,
             Self::TooManyConnections | Self::Klippy(_) => StatusCode::SERVICE_UNAVAILABLE,
         }
@@ -150,6 +158,39 @@ fn status_of_files(error: &FilesError) -> StatusCode {
         | FilesError::SourceReadOnly(_)
         | FilesError::NothingToArchive
         | FilesError::NotPermitted(_) => StatusCode::BAD_REQUEST,
+    }
+}
+
+fn status_of_store(error: &StoreError) -> StatusCode {
+    match error {
+        StoreError::NamespaceMissing(_)
+        | StoreError::KeyMissing { .. }
+        | StoreError::BackupMissing(_) => StatusCode::NOT_FOUND,
+
+        StoreError::NamespaceUnnamed
+        | StoreError::NamespaceTooLong { .. }
+        | StoreError::TooManyNamespaces { .. }
+        | StoreError::InvalidKey(_)
+        | StoreError::KeyTooLong { .. }
+        | StoreError::NotAnObject { .. }
+        | StoreError::TooDeep { .. }
+        | StoreError::InvalidBackupName(_)
+        | StoreError::BackupNameTooLong { .. }
+        | StoreError::NothingToRestore(_)
+        | StoreError::BackupUnreadable { .. }
+        | StoreError::BackupOfSomethingElse(_)
+        | StoreError::NewerSchema { .. } => StatusCode::BAD_REQUEST,
+
+        StoreError::RecordTooLarge { .. } => StatusCode::PAYLOAD_TOO_LARGE,
+
+        StoreError::Open { .. }
+        | StoreError::Transaction(_)
+        | StoreError::Table(_)
+        | StoreError::Storage(_)
+        | StoreError::Commit(_)
+        | StoreError::Compact(_)
+        | StoreError::Value(_)
+        | StoreError::Io { .. } => StatusCode::INTERNAL_SERVER_ERROR,
     }
 }
 

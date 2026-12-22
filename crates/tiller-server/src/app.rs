@@ -5,7 +5,7 @@ use tiller_klippy::Klippy;
 use tiller_protocol::Notification;
 
 use crate::{
-    Access, Connections, Limits, PrintWatch, RegistryError, access::Purpose, components,
+    Access, Connections, Limits, PrintWatch, ServerError, StoreWork, access::Purpose, components,
     files::FileWork, registry::Registry,
 };
 
@@ -21,12 +21,13 @@ struct Shared {
     access: Access,
     connections: Arc<Connections>,
     files: FileWork,
+    store: StoreWork,
     klippy: Klippy,
     print: Arc<PrintWatch>,
 }
 
 impl App {
-    pub fn new(file: impl Into<ConfigFile>) -> Result<Self, RegistryError> {
+    pub fn new(file: impl Into<ConfigFile>) -> Result<Self, ServerError> {
         Self::assemble(file, Registry::default(), Limits::default())
     }
 
@@ -34,10 +35,11 @@ impl App {
         file: impl Into<ConfigFile>,
         mut registry: Registry,
         limits: Limits,
-    ) -> Result<Self, RegistryError> {
+    ) -> Result<Self, ServerError> {
         components::register(&mut registry)?;
 
         let file = file.into();
+        let store = StoreWork::open(&file.config.files, limits.store, limits.store_readers)?;
         let socket = file.config.klippy.socket.as_deref();
         let klippy = Klippy::start(socket.unwrap_or(Path::new(DEFAULT_KLIPPY_SOCKET)));
 
@@ -47,6 +49,7 @@ impl App {
             klippy,
             files: FileWork::new(&file.config.files, limits.long_file_work, print.clone()),
             print,
+            store,
             file,
             registry,
             access: Access::default(),
@@ -81,6 +84,10 @@ impl App {
 
     pub fn files(&self) -> &FileWork {
         &self.0.files
+    }
+
+    pub fn store(&self) -> &StoreWork {
+        &self.0.store
     }
 
     pub fn klippy(&self) -> &Klippy {

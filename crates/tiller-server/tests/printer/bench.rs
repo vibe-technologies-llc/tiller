@@ -13,6 +13,7 @@ use tiller_protocol::{
 };
 use tiller_server::{App, Limits, Registry, serve};
 use tiller_sim::{Arrival, Simulator};
+use tiller_store::{Bounds, Store};
 use tokio::{
     io::{AsyncReadExt as _, AsyncWriteExt as _},
     net::{TcpListener, TcpStream},
@@ -49,8 +50,19 @@ impl Bench {
         bench
     }
 
-    pub async fn start(arrival: Arrival, limits: Limits) -> Self {
+    pub async fn start_with_store(fill: impl FnOnce(&Store)) -> Self {
         let folder = tempfile::tempdir().unwrap();
+
+        fill(&Store::open(&folder.path().join("data"), Bounds::default()).unwrap());
+
+        Self::start_in(folder, Arrival::Ready, Limits::default()).await
+    }
+
+    pub async fn start(arrival: Arrival, limits: Limits) -> Self {
+        Self::start_in(tempfile::tempdir().unwrap(), arrival, limits).await
+    }
+
+    async fn start_in(folder: TempDir, arrival: Arrival, limits: Limits) -> Self {
         let socket = folder.path().join("klippy.sock");
         let gcodes = folder.path().join("gcodes");
 
@@ -58,6 +70,7 @@ impl Bench {
 
         let mut config = Config::default();
 
+        config.files.data = Some(folder.path().join("data"));
         config.klippy.socket = Some(socket.clone());
 
         let simulator = Simulator::start(socket, gcodes, arrival).unwrap();
@@ -161,6 +174,14 @@ impl Bench {
 
     pub async fn get(&self, target: &str) -> (u16, Value) {
         self.http("GET", target, "").await
+    }
+
+    pub fn data(&self, path: &str) -> PathBuf {
+        self.folder.path().join("data").join(path)
+    }
+
+    pub async fn delete(&self, target: &str) -> (u16, Value) {
+        self.http("DELETE", target, "").await
     }
 
     pub async fn post(&self, target: &str, body: &Value) -> (u16, Value) {

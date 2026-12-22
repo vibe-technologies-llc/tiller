@@ -23,6 +23,7 @@ mod registry;
 mod rpc;
 mod serve;
 mod socket;
+mod store;
 mod web;
 
 pub use self::{
@@ -40,4 +41,5 @@ pub use self::{
     print::{CurrentPrint, PrintStage, PrintWatch},
     registry::{Endpoint, Handler, Registry, RegistryError, Resolver, Route, Verb},
     serve::serve,
+    store::StoreWork,
 };

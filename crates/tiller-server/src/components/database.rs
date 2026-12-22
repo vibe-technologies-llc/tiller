@@ -1,0 +1,252 @@
+use std::{path::Path, time::SystemTime};
+
+use serde_json::Value;
+use tiller_protocol::{
+    Call,
+    calls::database::{
+        BackUpDatabase, CompactDatabase, DatabaseBackup, DatabaseCompacted, DatabaseItem,
+        DatabaseList, DatabaseRestored, DeleteDatabaseBackup, DeleteItem, GetItem, ItemKey,
+        ListDatabase, PostItem, RestoreDatabase,
+    },
+};
+use tiller_store::{BackupName, KeyPath, Namespace, StoreError};
+
+use crate::{ApiError, Context, Registry, RegistryError, Route};
+
+const FORBIDDEN: [&str; 3] = ["authorized_users", "database", "simplyprint"];
+const PROTECTED: [&str; 5] = [
+    "announcements",
+    "gcode_metadata",
+    "moonraker",
+    "tiller",
+    "update_manager",
+];
+
+pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
+    registry.add(
+        ListDatabase::METHOD,
+        Some(Route::get("/server/database/list")),
+        list,
+    )?;
+    registry.add(
+        GetItem::METHOD,
+        Some(Route::get("/server/database/item")),
+        get_item,
+    )?;
+    registry.add(
+        PostItem::METHOD,
+        Some(Route::post("/server/database/item")),
+        post_item,
+    )?;
+    registry.add(
+        DeleteItem::METHOD,
+        Some(Route::delete("/server/database/item")),
+        delete_item,
+    )?;
+    registry.add(
+        CompactDatabase::METHOD,
+        Some(Route::post("/server/database/compact")),
+        compact,
+    )?;
+    registry.add(
+        BackUpDatabase::METHOD,
+        Some(Route::post("/server/database/backup")),
+        back_up,
+    )?;
+    registry.add(
+        DeleteDatabaseBackup::METHOD,
+        Some(Route::delete("/server/database/backup")),
+        delete_backup,
+    )?;
+    registry.add(
+        RestoreDatabase::METHOD,
+        Some(Route::post("/server/database/restore")),
+        restore,
+    )
+}
+
+fn readable(name: &str) -> Result<Namespace, ApiError> {
+    let namespace = Namespace::parse(name)?;
+
+    if FORBIDDEN.contains(&name) {
+        return Err(ApiError::NamespaceForbidden(name.to_owned()));
+    }
+
+    Ok(namespace)
+}
+
+fn writable(name: &str) -> Result<Namespace, ApiError> {
+    let namespace = readable(name)?;
+
+    if PROTECTED.contains(&name) {
+        return Err(ApiError::NamespaceProtected(name.to_owned()));
+    }
+
+    Ok(namespace)
+}
+
+fn path_of(key: &ItemKey) -> Result<KeyPath, StoreError> {
+    match key {
+        ItemKey::Dotted(key) => KeyPath::dotted(key),
+        ItemKey::Listed(parts) => KeyPath::listed(parts.clone()),
+    }
+}
+
+async fn list(context: Context, _asked: ListDatabase) -> Result<DatabaseList, ApiError> {
+    context
+        .app
+        .store()
+        .read(|store| {
+            let backups = store.backups()?;
+
+            let mut namespaces = store.namespaces()?;
+
+            namespaces.retain(|name| !FORBIDDEN.contains(&name.as_str()));
+
+            Ok(DatabaseList {
+                namespaces,
+                backups: backups
+                    .iter()
+                    .map(|name| name.as_str().to_owned())
+                    .collect(),
+            })
+        })
+        .await
+}
+
+async fn get_item(context: Context, asked: GetItem) -> Result<DatabaseItem, ApiError> {
+    let namespace = readable(&asked.namespace)?;
+    let key = asked.key.as_ref().map(path_of).transpose()?;
+
+    let value = context
+        .app
+        .store()
+        .read(move |store| {
+            Ok(match key {
+                Some(key) => store.get(&namespace, &key)?,
+                None => Value::Object(store.whole(&namespace)?),
+            })
+        })
+        .await?;
+
+    Ok(DatabaseItem {
+        namespace: asked.namespace,
+        key: asked.key,
+        value,
+    })
+}
+
+async fn post_item(context: Context, asked: PostItem) -> Result<DatabaseItem, ApiError> {
+    let namespace = writable(&asked.namespace)?;
+    let key = path_of(&asked.key)?;
+
+    context
+        .app
+        .store()
+        .write(move |store| {
+            store.insert(&namespace, &key, &asked.value)?;
+
+            Ok(DatabaseItem {
+                namespace: asked.namespace,
+                key: Some(asked.key),
+                value: asked.value,
+            })
+        })
+        .await
+}
+
+async fn delete_item(context: Context, asked: DeleteItem) -> Result<DatabaseItem, ApiError> {
+    let namespace = writable(&asked.namespace)?;
+    let key = path_of(&asked.key)?;
+
+    let value = context
+        .app
+        .store()
+        .write(move |store| Ok(store.remove(&namespace, &key)?))
+        .await?;
+
+    Ok(DatabaseItem {
+        namespace: asked.namespace,
+        key: Some(asked.key),
+        value,
+    })
+}
+
+async fn compact(context: Context, _asked: CompactDatabase) -> Result<DatabaseCompacted, ApiError> {
+    let app = context.app.clone();
+
+    context
+        .app
+        .store()
+        .write(move |store| {
+            app.print().refuse_if_on()?;
+
+            let compacted = store.compact()?;
+
+            Ok(DatabaseCompacted {
+                previous_size: compacted.bytes_before,
+                new_size: compacted.bytes_after,
+            })
+        })
+        .await
+}
+
+async fn back_up(context: Context, asked: BackUpDatabase) -> Result<DatabaseBackup, ApiError> {
+    let app = context.app.clone();
+
+    let name = match asked.filename {
+        Some(name) => BackupName::parse(&name)?,
+        None => BackupName::made_at(SystemTime::now()),
+    };
+
+    context
+        .app
+        .store()
+        .write(move |store| {
+            app.print().refuse_if_on()?;
+
+            Ok(backup_at(&store.back_up(&name)?))
+        })
+        .await
+}
+
+async fn delete_backup(
+    context: Context,
+    asked: DeleteDatabaseBackup,
+) -> Result<DatabaseBackup, ApiError> {
+    let name = BackupName::parse(&asked.filename)?;
+
+    context
+        .app
+        .store()
+        .write(move |store| Ok(backup_at(&store.delete_backup(&name)?)))
+        .await
+}
+
+async fn restore(context: Context, asked: RestoreDatabase) -> Result<DatabaseRestored, ApiError> {
+    let app = context.app.clone();
+    let name = BackupName::parse(&asked.filename)?;
+
+    context
+        .app
+        .store()
+        .write(move |store| {
+            app.print().refuse_if_on()?;
+
+            let restored = store.restore(&name)?;
+
+            tracing::info!(backup = name.as_str(), "restored the store");
+
+            Ok(DatabaseRestored {
+                restored_tables: restored.tables,
+                restored_namespaces: restored.namespaces,
+            })
+        })
+        .await
+}
+
+fn backup_at(path: &Path) -> DatabaseBackup {
+    DatabaseBackup {
+        backup_path: path.display().to_string(),
+    }
+}

@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::{io, path::PathBuf};
 
 use thiserror::Error;
 
@@ -20,8 +20,54 @@ pub enum StoreError {
     Storage(#[from] redb::StorageError),
     #[error("a change could not be committed")]
     Commit(#[from] redb::CommitError),
+    #[error("the store could not be compacted")]
+    Compact(#[from] redb::CompactionError),
     #[error("a stored value is not json")]
     Value(#[from] serde_json::Error),
+    #[error("could not work with {}", path.display())]
+    Io {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
+    #[error("a namespace needs a name")]
+    NamespaceUnnamed,
+    #[error("the name of the namespace is longer than {limit} bytes")]
+    NamespaceTooLong { limit: usize },
+    #[error("Namespace {0} not found")]
+    NamespaceMissing(String),
+    #[error("there are {limit} namespaces already, no more fit")]
+    TooManyNamespaces { limit: usize },
+    #[error("Invalid Key Format: '{0}'")]
+    InvalidKey(String),
+    #[error("the key is longer than {limit} bytes")]
+    KeyTooLong { limit: usize },
+    #[error("Key '{key}' in namespace '{namespace}' not found")]
+    KeyMissing { namespace: String, key: String },
+    #[error(
+        "Item at key '{key}' in namespace '{namespace}' is not a dictionary object, cannot insert"
+    )]
+    NotAnObject { namespace: String, key: String },
+    #[error("the value would be nested deeper than {limit} levels")]
+    TooDeep { limit: usize },
+    #[error("the value stored at '{record}' would be larger than {limit} bytes")]
+    RecordTooLarge { record: String, limit: usize },
+    #[error("Invalid name {0}.")]
+    InvalidBackupName(String),
+    #[error("the name of the backup is longer than {limit} bytes")]
+    BackupNameTooLong { limit: usize },
+    #[error("Backup file {0} does not exist")]
+    BackupMissing(String),
+    #[error("Restoration File {0} does not exist")]
+    NothingToRestore(String),
+    #[error("{name} is damaged or was not made by tiller")]
+    BackupUnreadable {
+        name: String,
+        #[source]
+        source: redb::DatabaseError,
+    },
+    #[error("{0} holds no store of tiller's")]
+    BackupOfSomethingElse(String),
 }
 
 impl From<redb::TransactionError> for StoreError {

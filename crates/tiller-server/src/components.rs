@@ -1,3 +1,4 @@
+mod database;
 mod files;
 mod printer;
 mod server;
@@ -8,7 +9,12 @@ use crate::{App, Registry, RegistryError};
 
 type Registration = fn(&mut Registry) -> Result<(), RegistryError>;
 
-const REGISTRATIONS: [Registration; 3] = [files::register, printer::register, server::register];
+const REGISTRATIONS: [Registration; 4] = [
+    database::register,
+    files::register,
+    printer::register,
+    server::register,
+];
 
 pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
     REGISTRATIONS

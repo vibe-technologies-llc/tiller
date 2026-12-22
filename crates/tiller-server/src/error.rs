@@ -2,6 +2,7 @@ use std::{io, net::SocketAddr};
 
 use thiserror::Error;
 use tiller_config::ConfigError;
+use tiller_store::StoreError;
 
 use crate::RegistryError;
 
@@ -11,6 +12,10 @@ pub enum ServerError {
     Config(#[from] ConfigError),
     #[error("the api could not be put together")]
     Registry(#[from] RegistryError),
+    #[error("there is no home to keep the store in, and `data` under `[files]` names no folder")]
+    NoDataFolder,
+    #[error("the store cannot be used")]
+    Store(#[from] StoreError),
     #[error("the runtime could not start")]
     Runtime(#[source] io::Error),
     #[error("the signals to stop could not be watched")]
