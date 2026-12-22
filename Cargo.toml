@@ -61,6 +61,7 @@ axum = {
 base64 = { version = "0.23.1", default-features = false, features = ["alloc"] }
 clap = { version = "4.6.10", features = ["derive"] }
 console_error_panic_hook = "0.1.7"
+flate2 = { version = "1.1.11", default-features = false, features = ["rust_backend"] }
 form_urlencoded = "1.2.3"
 futures-util = { version = "0.3.34", default-features = false, features = ["sink", "std"] }
 gpui = {
@@ -75,7 +76,14 @@ gpui_platform = {
     default-features = false,
     features = ["font-kit", "image"]
 }
+httpdate = "1.0.4"
+jiff = {
+    version = "1.1.1",
+    default-features = false,
+    features = ["std", "tz-system", "tzdb-zoneinfo"]
+}
 leptos = { version = "0.8.23", default-features = false, features = ["csr"] }
+memchr = "2.8.4"
 mime_guess = { version = "2.0.5", default-features = false }
 minijinja = {
     version = "3.1.0",
@@ -83,14 +91,17 @@ minijinja = {
     features = ["builtins", "debug", "serde"]
 }
 parking_lot = "0.13.0"
+percent-encoding = "2.3.2"
 png = "0.18.1"
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }
 qoi = { version = "0.4.1", default-features = false, features = ["alloc"] }
 rcgen = { version = "0.14.12", default-features = false, features = ["ring"] }
 redb = "5.0.1"
 rust-embed = "8.14.0"
+rustix = { version = "1.1.7", default-features = false, features = ["fs", "std"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
+sha2 = { version = "0.11.3", default-features = false }
 tempfile = "3.27.0"
 thiserror = "2.0.21"
 tokio = {
@@ -116,6 +127,7 @@ wasm-bindgen = "=0.2.130"
 wasm-bindgen-cli-support = "=0.2.130"
 web-sys = "0.3.107"
 webpki-roots = "1.0.12"
+zip = { version = "9.10.1", default-features = false, features = ["deflate-flate2", "jiff-1"] }
 
 [patch.crates-io]
 calloop = {

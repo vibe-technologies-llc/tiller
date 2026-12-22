@@ -28,7 +28,7 @@ Every app speaks the Moonraker API, so it also works against a stock Moonraker.
 | `crates/tiller-klippy` | Client for Klipper's API socket |
 | `crates/tiller-config` | `tiller.toml` |
 | `crates/tiller-store` | What is kept on disk, on `redb` |
-| `crates/tiller-files` | File roots, and the paths into them that outsiders name |
+| `crates/tiller-files` | File roots, and everything done in them: listing, changing, uploads, downloads. Linux only |
 | `crates/tiller-machine` | The host: services, load, devices, power, updates |
 | `crates/tiller-macros` | The files of `klipper/`, embedded, and the tests that render and drive them |
 | `crates/tiller-server` | `tillerd`: the registry of endpoints, HTTP, WebSocket, the components |

@@ -4,7 +4,8 @@ use tiller_config::{Config, ConfigFile};
 use tiller_protocol::Notification;
 
 use crate::{
-    Access, Connections, Limits, RegistryError, access::Purpose, components, registry::Registry,
+    Access, Connections, Limits, RegistryError, access::Purpose, components, files::FileWork,
+    registry::Registry,
 };
 
 #[derive(Clone)]
@@ -16,6 +17,7 @@ struct Shared {
     registry: Registry,
     access: Access,
     connections: Arc<Connections>,
+    files: FileWork,
 }
 
 impl App {
@@ -30,8 +32,11 @@ impl App {
     ) -> Result<Self, RegistryError> {
         components::register(&mut registry)?;
 
+        let file = file.into();
+
         Ok(Self(Arc::new(Shared {
-            file: file.into(),
+            files: FileWork::new(&file.config.files, limits.long_file_work),
+            file,
             registry,
             access: Access::default(),
             connections: Arc::new(Connections::new(limits.clone())),
@@ -61,6 +66,10 @@ impl App {
 
     pub fn connections(&self) -> &Arc<Connections> {
         &self.0.connections
+    }
+
+    pub fn files(&self) -> &FileWork {
+        &self.0.files
     }
 
     pub fn notify(&self, notification: &Notification) {

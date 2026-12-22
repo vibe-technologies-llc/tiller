@@ -22,6 +22,10 @@ paths:
 | Website bindings | `wasm-bindgen`, `wasm-bindgen-cli-support` | One exact version for both, so no tool is installed |
 | Desktop UI | `gpui`, `gpui_platform` | From git, pinned by `rev`, both at the same one |
 | Thumbnails | `png`, `qoi` | Pure Rust, only to turn a QOI into a PNG; `image` carries far more |
+| Files relative to a handle | `rustix` | Pure Rust system calls. `cap-std` refuses the links between roots we follow |
+| Archives | `zip` over `flate2` with `rust_backend` | `flate2` is named by `tiller-files` only to choose its backend |
+| Local time in names | `jiff` | Pure Rust, reads the system's own zone |
+| Multipart forms | our own `multipart.rs` | `multer`, under `axum`'s, holds a part's head in memory however long it is |
 | Outgoing TLS | `rustls` with `ring` | `graviola` needs AES instructions a Pi 4 lacks; `aws-lc` is a heavier C build |
 | Whom outgoing TLS trusts | `webpki-roots` | The same on every system, with nothing Unix-only |
 

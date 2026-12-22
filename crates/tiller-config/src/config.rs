@@ -1,4 +1,5 @@
 use std::{
+    env,
     net::{IpAddr, Ipv6Addr},
     path::{Path, PathBuf},
 };
@@ -46,6 +47,23 @@ pub struct KlippySection {
 #[serde(default, deny_unknown_fields)]
 pub struct FilesSection {
     pub data: Option<PathBuf>,
+    pub klipper: Option<PathBuf>,
+}
+
+impl FilesSection {
+    pub fn data_folder(&self) -> Option<PathBuf> {
+        self.data.clone().or_else(|| at_home("printer_data"))
+    }
+
+    pub fn klipper_folder(&self) -> Option<PathBuf> {
+        self.klipper.clone().or_else(|| at_home("klipper"))
+    }
+}
+
+fn at_home(folder: &str) -> Option<PathBuf> {
+    env::home_dir()
+        .filter(|home| home.is_absolute())
+        .map(|home| home.join(folder))
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
@@ -128,6 +146,20 @@ mod tests {
                 retract_mm: 0.5,
             }
         );
+    }
+
+    #[test]
+    fn files_are_where_the_owner_says_and_otherwise_where_klipper_puts_them() {
+        let said = FilesSection {
+            data: Some("/srv/printer".into()),
+            klipper: Some("/opt/klipper".into()),
+        };
+        let unsaid = FilesSection::default();
+
+        assert_eq!(said.data_folder().unwrap(), Path::new("/srv/printer"));
+        assert_eq!(said.klipper_folder().unwrap(), Path::new("/opt/klipper"));
+        assert!(unsaid.data_folder().unwrap().ends_with("printer_data"));
+        assert!(unsaid.klipper_folder().unwrap().ends_with("klipper"));
     }
 
     #[test]

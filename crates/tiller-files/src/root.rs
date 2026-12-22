@@ -6,6 +6,15 @@ pub enum Access {
     ReadWrite,
 }
 
+impl Access {
+    pub(crate) fn limited_to(self, other: Self) -> Self {
+        match (self, other) {
+            (Self::ReadWrite, Self::ReadWrite) => Self::ReadWrite,
+            _ => Self::ReadOnly,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Root {
     name: String,
@@ -32,5 +41,24 @@ impl Root {
 
     pub fn access(&self) -> Access {
         self.access
+    }
+
+    pub(crate) fn settled_at(self, folder: PathBuf) -> Self {
+        Self { folder, ..self }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Reserved {
+    pub name: String,
+    pub path: PathBuf,
+}
+
+impl Reserved {
+    pub fn new(name: impl Into<String>, path: impl Into<PathBuf>) -> Self {
+        Self {
+            name: name.into(),
+            path: path.into(),
+        }
     }
 }

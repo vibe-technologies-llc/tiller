@@ -13,6 +13,11 @@ paths:
   plain HTTP a connection is there only if the query names it (`connection_id`), as in Moonraker. A handler
   that makes no sense without one goes in with `add_for_connections` and is handed it.
 - **A feature is a file under `components/`** with a `register` function, listed in `components.rs`.
+- **What is not JSON in and out is no `Endpoint`.** Uploads and downloads are plain axum handlers, returned as a
+  `Router<App>` by their component and merged in `components::transfers`, so `origin.rs` stands before them too.
+  They take a `Caller`, which gives up the `App` only through `Caller::admitted`, asking `Access::admit` with a
+  method name of their own (`server.files.upload`, `server.files.download`). A wildcard route that means a
+  registered method calls it through `Context::call`.
 - **`App` is a cheap clone** holding what components share.
 - **Every queue is bounded.** A WebSocket client that stops reading is disconnected; it never slows
   Klipper's reader or another client.
@@ -22,6 +27,8 @@ paths:
 - **`App::notify` tells everyone**, `Connection::notify` one client. Both only queue, so any code may call them.
 - **Klipper being away is normal.** The server starts, serves and says `disconnected` without it.
 - **Blocking work** (files, `redb`, hashing) runs in `spawn_blocking`.
+- **Files are worked on through `FileWork::run`**, which moves it off the runtime. `Pace::Long` (copying, zipping)
+  waits for one of `Limits::long_file_work` turns, so it cannot use up the threads everything else needs.
 - **The website is embedded** by `web.rs` from `dist/web` in a release build and read from there while
   developing. An unknown path under an API prefix is a 404, any other gets `index.html`.
 

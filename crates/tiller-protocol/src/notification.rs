@@ -2,7 +2,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use thiserror::Error;
 
-use crate::StatusTree;
+use crate::{StatusTree, calls::files::FileChange};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Notification {
@@ -11,6 +11,7 @@ pub enum Notification {
     KlippyDisconnected,
     StatusUpdate { status: StatusTree, eventtime: f64 },
     GcodeResponse { line: String },
+    FileListChanged { change: FileChange },
     Unrecognised { method: String, params: Value },
 }
 
@@ -32,6 +33,7 @@ const KLIPPY_SHUTDOWN: &str = "notify_klippy_shutdown";
 const KLIPPY_DISCONNECTED: &str = "notify_klippy_disconnected";
 const STATUS_UPDATE: &str = "notify_status_update";
 const GCODE_RESPONSE: &str = "notify_gcode_response";
+const FILELIST_CHANGED: &str = "notify_filelist_changed";
 
 impl Notification {
     pub fn read(method: &str, params: Value) -> Result<Self, NotificationError> {
@@ -49,6 +51,10 @@ impl Notification {
                 line: argument(method, &params, 0)?,
             },
 
+            FILELIST_CHANGED => Self::FileListChanged {
+                change: argument(method, &params, 0)?,
+            },
+
             _ => Self::Unrecognised {
                 method: method.to_owned(),
                 params,
@@ -63,6 +69,7 @@ impl Notification {
             Self::KlippyDisconnected => KLIPPY_DISCONNECTED,
             Self::StatusUpdate { .. } => STATUS_UPDATE,
             Self::GcodeResponse { .. } => GCODE_RESPONSE,
+            Self::FileListChanged { .. } => FILELIST_CHANGED,
             Self::Unrecognised { method, .. } => method,
         }
     }
@@ -72,6 +79,7 @@ impl Notification {
             Self::KlippyReady | Self::KlippyShutdown | Self::KlippyDisconnected => Value::Null,
             Self::StatusUpdate { status, eventtime } => json!([status, eventtime]),
             Self::GcodeResponse { line } => json!([line]),
+            Self::FileListChanged { change } => json!([change]),
             Self::Unrecognised { params, .. } => params.clone(),
         }
     }

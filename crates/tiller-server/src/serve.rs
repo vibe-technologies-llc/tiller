@@ -1,7 +1,7 @@
 use std::{future::Future, net::SocketAddr};
 
 use axum::serve::ListenerExt as _;
-use tokio::{net::TcpListener, time::sleep};
+use tokio::{net::TcpListener, task::spawn_blocking, time::sleep};
 
 use crate::{App, ServerError, router};
 
@@ -15,6 +15,10 @@ pub async fn serve(
             tracing::debug!(%error, "a connection stays buffered");
         }
     });
+
+    let sweeping = app.clone();
+
+    spawn_blocking(move || sweeping.files().sweep());
 
     let stopping = app.clone();
     let service = router(app.clone()).into_make_service_with_connect_info::<SocketAddr>();

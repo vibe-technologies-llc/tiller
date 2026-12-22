@@ -16,7 +16,7 @@ use crate::{
     ApiError, App, Context, Verb,
     access::Visitor,
     arguments::{Arguments, is_json},
-    origin, rpc, socket, web,
+    components, origin, rpc, socket, web,
 };
 
 const JSON_RPC_PATH: &str = "/server/jsonrpc";
@@ -33,6 +33,7 @@ pub fn router(app: App) -> Router {
     }
 
     router
+        .merge(components::transfers())
         .fallback(web::asset)
         .method_not_allowed_fallback(async || ApiError::VerbNotAllowed)
         .layer(DefaultBodyLimit::max(app.limits().request_bytes))

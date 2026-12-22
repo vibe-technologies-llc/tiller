@@ -1,0 +1,272 @@
+use std::{fs, net::SocketAddr, path::PathBuf, time::Duration};
+
+use futures_util::{SinkExt as _, StreamExt as _};
+use serde_json::{Value, json};
+use tempfile::TempDir;
+use tiller_config::Config;
+use tiller_server::{App, Limits, Registry, serve};
+use tokio::{
+    io::{AsyncReadExt as _, AsyncWriteExt as _},
+    net::{TcpListener, TcpStream},
+    time::timeout,
+};
+use tokio_tungstenite::{WebSocketStream, client_async, tungstenite::Message};
+
+pub const PATIENCE: Duration = Duration::from_secs(20);
+
+pub struct Printer {
+    pub app: App,
+    pub address: SocketAddr,
+    pub home: TempDir,
+}
+
+impl Printer {
+    pub async fn start() -> Self {
+        Self::start_with(Limits::default()).await
+    }
+
+    pub async fn start_with(limits: Limits) -> Self {
+        Self::start_in(tempfile::tempdir().unwrap(), limits).await
+    }
+
+    pub async fn start_in(home: TempDir, limits: Limits) -> Self {
+        for folder in ["data/logs", "klipper/config", "klipper/docs"] {
+            fs::create_dir_all(home.path().join(folder)).unwrap();
+        }
+
+        let mut config = Config::default();
+
+        config.files.data = Some(home.path().join("data"));
+        config.files.klipper = Some(home.path().join("klipper"));
+
+        let app = App::assemble(config, Registry::default(), limits).unwrap();
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+
+        tokio::spawn(serve(app.clone(), listener, std::future::pending()));
+
+        Self { app, address, home }
+    }
+
+    pub fn at(&self, path: &str) -> PathBuf {
+        self.home.path().join("data").join(path)
+    }
+
+    pub fn put(&self, path: &str, contents: impl AsRef<[u8]>) {
+        let path = self.at(path);
+
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, contents).unwrap();
+    }
+
+    pub fn text(&self, path: &str) -> String {
+        fs::read_to_string(self.at(path)).unwrap()
+    }
+
+    pub fn names(&self, path: &str) -> Vec<String> {
+        let mut names = fs::read_dir(self.at(path))
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .collect::<Vec<_>>();
+
+        names.sort();
+
+        names
+    }
+
+    pub async fn stream(&self) -> TcpStream {
+        TcpStream::connect(self.address).await.unwrap()
+    }
+
+    pub async fn connect(&self) -> Client {
+        let (socket, _) = client_async(
+            format!("ws://{}/websocket", self.address),
+            self.stream().await,
+        )
+        .await
+        .unwrap();
+        let mut client = Client { socket, last_id: 0 };
+
+        client.ask("server.info", json!({})).await;
+
+        client
+    }
+
+    pub async fn http(&self, line: &str, headers: &[(&str, &str)], body: &[u8]) -> Reply {
+        let mut request = format!(
+            "{line} HTTP/1.1\r\nhost: printer.local:7125\r\nconnection: close\r\n\
+             content-length: {}\r\n",
+            body.len()
+        );
+
+        for (name, value) in headers {
+            request.extend([name, ": ", value, "\r\n"]);
+        }
+
+        request.push_str("\r\n");
+
+        let mut stream = self.stream().await;
+        let mut answer = Vec::new();
+
+        stream.write_all(request.as_bytes()).await.unwrap();
+        stream.write_all(body).await.unwrap();
+        timeout(PATIENCE, stream.read_to_end(&mut answer))
+            .await
+            .unwrap()
+            .unwrap();
+
+        Reply::read(&answer)
+    }
+
+    pub async fn get(&self, path: &str) -> Reply {
+        self.http(&format!("GET {path}"), &[], b"").await
+    }
+
+    pub async fn json(&self, line: &str, body: Value) -> Reply {
+        let kind = [("content-type", "application/json")];
+
+        self.http(line, &kind, body.to_string().as_bytes()).await
+    }
+
+    pub async fn upload(&self, form: &Form) -> Reply {
+        let body = form.whole();
+
+        self.http(
+            "POST /server/files/upload",
+            &[("content-type", Form::KIND)],
+            &body,
+        )
+        .await
+    }
+}
+
+#[derive(Default)]
+pub struct Form(Vec<u8>);
+
+impl Form {
+    pub const KIND: &str = "multipart/form-data; boundary=----------------------d74496d66958873e";
+    pub const BOUNDARY: &str = "----------------------d74496d66958873e";
+
+    pub fn field(mut self, name: &str, value: &str) -> Self {
+        self.0.extend_from_slice(
+            format!(
+                "--{}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n",
+                Self::BOUNDARY
+            )
+            .as_bytes(),
+        );
+
+        self
+    }
+
+    pub fn file(mut self, name: &str, contents: impl AsRef<[u8]>) -> Self {
+        self.0.extend_from_slice(Self::file_head(name).as_bytes());
+        self.0.extend_from_slice(contents.as_ref());
+        self.0.extend_from_slice(b"\r\n");
+
+        self
+    }
+
+    pub fn file_head(name: &str) -> String {
+        format!(
+            "--{}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{name}\"\r\n\
+             Content-Type: application/octet-stream\r\n\r\n",
+            Self::BOUNDARY
+        )
+    }
+
+    pub fn whole(&self) -> Vec<u8> {
+        [&self.0, format!("--{}--\r\n", Self::BOUNDARY).as_bytes()].concat()
+    }
+}
+
+#[derive(Debug)]
+pub struct Reply {
+    pub status: u16,
+    pub head: String,
+    pub body: Vec<u8>,
+}
+
+impl Reply {
+    fn read(answer: &[u8]) -> Self {
+        let end = answer
+            .windows(4)
+            .position(|window| window == b"\r\n\r\n")
+            .unwrap();
+        let head = String::from_utf8(answer[..end].to_vec()).unwrap();
+
+        Self {
+            status: head.split(' ').nth(1).unwrap().parse().unwrap(),
+            body: answer[end + 4..].to_vec(),
+            head,
+        }
+    }
+
+    pub fn header(&self, name: &str) -> Option<&str> {
+        self.head
+            .lines()
+            .filter_map(|line| line.split_once(": "))
+            .find(|(known, _)| known.eq_ignore_ascii_case(name))
+            .map(|(_, value)| value)
+    }
+
+    pub fn json(&self) -> Value {
+        serde_json::from_slice(&self.body).unwrap()
+    }
+
+    pub fn message(&self) -> String {
+        self.json()["error"]["message"].as_str().unwrap().to_owned()
+    }
+}
+
+pub struct Client {
+    socket: WebSocketStream<TcpStream>,
+    last_id: u64,
+}
+
+impl Client {
+    pub async fn send(&mut self, method: &str, params: Value) -> u64 {
+        self.last_id += 1;
+
+        let call =
+            json!({"jsonrpc": "2.0", "method": method, "params": params, "id": self.last_id});
+
+        self.socket
+            .send(Message::text(call.to_string()))
+            .await
+            .unwrap();
+
+        self.last_id
+    }
+
+    pub async fn receive(&mut self) -> Value {
+        loop {
+            let message = timeout(PATIENCE, self.socket.next()).await.unwrap();
+
+            if let Message::Text(text) = message.unwrap().unwrap() {
+                return serde_json::from_str(&text).unwrap();
+            }
+        }
+    }
+
+    pub async fn ask(&mut self, method: &str, params: Value) -> Value {
+        let id = self.send(method, params).await;
+
+        loop {
+            let message = self.receive().await;
+
+            if message["id"] == id {
+                return message;
+            }
+        }
+    }
+
+    pub async fn changed(&mut self) -> Value {
+        let mut message = self.receive().await;
+
+        assert_eq!(message["method"], "notify_filelist_changed", "{message}");
+        assert_eq!(message["params"].as_array().unwrap().len(), 1);
+
+        message["params"][0].take()
+    }
+}

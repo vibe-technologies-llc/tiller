@@ -1,0 +1,246 @@
+use std::{
+    fmt::{self, Debug, Formatter, Write as _},
+    fs::File,
+    io::Write as _,
+    sync::Arc,
+};
+
+use rustix::fs::{AtFlags, FileType};
+use sha2::{Digest as _, Sha256};
+
+use crate::{
+    Access, Action, Address, Change, Files, FilesError, RelativePath,
+    change::make_folder,
+    handle::{Handle, kind},
+    scratch::Scratch,
+    spot::Spot,
+};
+
+pub struct Upload {
+    files: Arc<Files>,
+    scratch: Scratch,
+    file: File,
+    digest: Sha256,
+    size: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Destination {
+    pub root: String,
+    pub folder: RelativePath,
+    pub name: RelativePath,
+    pub checksum: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Received {
+    pub folders: Vec<Change>,
+    pub file: Change,
+}
+
+impl Files {
+    pub fn receive(
+        self: &Arc<Self>,
+        root: &str,
+        folder: &RelativePath,
+    ) -> Result<Upload, FilesError> {
+        let expected = Address::new(root, folder.clone());
+
+        if self.root(root)?.access() == Access::ReadOnly {
+            return Err(FilesError::DestinationReadOnly(root.to_owned()));
+        }
+
+        let beside = match self.find(&expected)? {
+            Some(found) if found.handle.is_folder() && found.access == Access::ReadWrite => found,
+            _ => self.folder(&Address::new(root, RelativePath::default()))?,
+        };
+
+        let (scratch, file) = self
+            .scratch_file(&beside.handle)
+            .map_err(FilesError::at(expected.to_string()))?;
+
+        Ok(Upload {
+            files: self.clone(),
+            scratch,
+            file,
+            digest: Sha256::new(),
+            size: 0,
+        })
+    }
+
+    fn make_way(&self, top: Address, folder: &RelativePath) -> Result<Vec<Spot>, FilesError> {
+        let mut made = Vec::new();
+        let mut reached = top;
+
+        for name in folder.components() {
+            reached = reached.child(name);
+
+            if self.find(&reached)?.is_some() {
+                continue;
+            }
+
+            let made_one = self
+                .spot(&reached)
+                .and_then(|spot| {
+                    spot.writable(|address| FilesError::DestinationReadOnly(address.root.clone()))
+                })
+                .and_then(Spot::fit_for_something_new)
+                .and_then(|spot| match make_folder(&spot) {
+                    Ok(()) => Ok(Some(spot)),
+                    Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => Ok(None),
+                    Err(error) => Err(FilesError::at(reached.to_string())(error)),
+                });
+
+            match made_one {
+                Ok(spot) => made.extend(spot),
+
+                Err(error) => {
+                    unmake(&made);
+
+                    return Err(error);
+                }
+            }
+        }
+
+        Ok(made)
+    }
+}
+
+impl Upload {
+    pub fn write(&mut self, bytes: &[u8]) -> Result<(), FilesError> {
+        let failed = || FilesError::at("the upload");
+
+        self.files
+            .room_for(bytes.len() as u64, self.scratch.folder())?;
+        self.file.write_all(bytes).map_err(failed())?;
+        self.digest.update(bytes);
+        self.size += bytes.len() as u64;
+
+        Ok(())
+    }
+
+    pub fn finish(self, destination: &Destination) -> Result<Received, FilesError> {
+        let Destination {
+            root,
+            folder,
+            name,
+            checksum,
+        } = destination;
+
+        self.verify(checksum.as_deref())?;
+
+        let top = Address::new(root, RelativePath::default());
+        let address = Address::new(root, folder.join(name));
+
+        if name.is_empty() {
+            return Err(FilesError::UnfitName(String::new()));
+        }
+
+        if self.files.root(root)?.access() == Access::ReadOnly {
+            return Err(FilesError::DestinationReadOnly(root.clone()));
+        }
+
+        let files = self.files.clone();
+        let made = files.make_way(top, folder)?;
+
+        match self.settle(&address) {
+            Ok(file) => Ok(Received {
+                folders: made
+                    .iter()
+                    .map(|spot| files.changed(Action::CreateFolder, spot, None))
+                    .collect(),
+                file,
+            }),
+
+            Err(error) => {
+                unmake(&made);
+
+                Err(error)
+            }
+        }
+    }
+
+    fn verify(&self, checksum: Option<&str>) -> Result<(), FilesError> {
+        let Some(expected) = checksum.map(str::to_lowercase) else {
+            return Ok(());
+        };
+
+        let calculated = in_hex(&self.digest.clone().finalize());
+
+        if expected == calculated {
+            Ok(())
+        } else {
+            Err(FilesError::ChecksumMismatch {
+                expected,
+                calculated,
+            })
+        }
+    }
+
+    fn settle(self, address: &Address) -> Result<Change, FilesError> {
+        let failed = || FilesError::at(address.to_string());
+
+        let files = self.files.clone();
+        let into = files
+            .spot_behind_links(address)?
+            .writable(|address| FilesError::DestinationReadOnly(address.root.clone()))?
+            .fit_for_something_new()?;
+
+        if into
+            .stat()?
+            .is_some_and(|stat| kind(&stat) == FileType::Directory)
+        {
+            return Err(FilesError::AlreadyExists(address.to_string()));
+        }
+
+        self.file.sync_all().map_err(failed())?;
+
+        let settling = if self.scratch.folder().stat().st_dev == into.folder.stat().st_dev {
+            self.scratch
+        } else {
+            let size = self.size;
+            let arrived = self.scratch.folder();
+            let (beside, mut file) = files.scratch_file(&into.folder).map_err(failed())?;
+
+            let again = arrived
+                .open_below(self.scratch.name())
+                .and_then(|scratch: Handle| scratch.read())
+                .map_err(failed())?;
+
+            files.pour(&again, size, &mut file, &into.folder, &address.to_string())?;
+            file.sync_all().map_err(failed())?;
+
+            beside
+        };
+
+        let _unheld = files.unheld(&[&into])?;
+
+        settling.become_the(&into).map_err(failed())?;
+
+        Ok(files.changed(Action::CreateFile, &into, None))
+    }
+}
+
+impl Debug for Upload {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("Upload")
+            .field("scratch", &self.scratch)
+            .field("size", &self.size)
+            .finish_non_exhaustive()
+    }
+}
+
+fn in_hex(bytes: &[u8]) -> String {
+    bytes.iter().fold(String::new(), |mut text, byte| {
+        let _ = write!(text, "{byte:02x}");
+
+        text
+    })
+}
+
+fn unmake(folders: &[Spot]) {
+    for folder in folders.iter().rev() {
+        let _ = folder.unlink(AtFlags::REMOVEDIR);
+    }
+}

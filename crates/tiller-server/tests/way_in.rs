@@ -4,6 +4,7 @@ use futures_util::{SinkExt as _, StreamExt as _};
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use tempfile::TempDir;
 use tiller_config::{Config, ConfigFile};
 use tiller_protocol::Notification;
 use tiller_server::{ApiError, App, Context, Limits, Registry, Route, ServerError, serve};
@@ -55,6 +56,7 @@ struct Server {
     notes: Arc<Mutex<Vec<String>>>,
     stop: oneshot::Sender<()>,
     running: JoinHandle<Result<(), ServerError>>,
+    _data: TempDir,
 }
 
 impl Server {
@@ -63,6 +65,11 @@ impl Server {
     }
 
     async fn start_with(file: impl Into<ConfigFile>, limits: Limits) -> Self {
+        let mut file = file.into();
+        let data = tempfile::tempdir().unwrap();
+
+        file.config.files.data = Some(data.path().to_owned());
+
         let gate = Arc::new(Semaphore::new(0));
         let notes = Arc::new(Mutex::new(Vec::new()));
 
@@ -84,6 +91,7 @@ impl Server {
             notes,
             stop,
             running,
+            _data: data,
         }
     }
 

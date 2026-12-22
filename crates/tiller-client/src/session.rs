@@ -437,7 +437,7 @@ impl Session {
                 self.changes.note(Topic::Console);
             }
 
-            Notification::Unrecognised { .. } => {}
+            Notification::FileListChanged { .. } | Notification::Unrecognised { .. } => {}
         }
     }
 

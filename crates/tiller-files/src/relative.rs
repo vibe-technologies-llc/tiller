@@ -1,12 +1,22 @@
-use std::path::{Component, Path, PathBuf};
+use std::{
+    fmt::{self, Display, Formatter},
+    path::{Component, Path, PathBuf},
+};
 
 use crate::FilesError;
+
+const LONGEST_NAME: usize = 255;
+const LONGEST_PATH: usize = 4096;
 
 #[derive(Clone, Debug, Default, Hash, PartialEq, Eq)]
 pub struct RelativePath(PathBuf);
 
 impl RelativePath {
     pub fn parse(text: &str) -> Result<Self, FilesError> {
+        if text.len() > LONGEST_PATH {
+            return Err(FilesError::TooLong);
+        }
+
         let escapes = || FilesError::Escapes(text.to_owned());
 
         if text.contains(['\0', '\\']) {
@@ -17,6 +27,10 @@ impl RelativePath {
 
         for component in Path::new(text.trim_start_matches('/')).components() {
             match component {
+                Component::Normal(name) if name.len() > LONGEST_NAME => {
+                    return Err(FilesError::TooLong);
+                }
+
                 Component::Normal(name) => path.push(name),
                 Component::CurDir => {}
 
@@ -31,6 +45,45 @@ impl RelativePath {
 
     pub fn as_path(&self) -> &Path {
         &self.0
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.as_os_str().is_empty()
+    }
+
+    pub fn name(&self) -> Option<&str> {
+        self.0.file_name()?.to_str()
+    }
+
+    pub fn components(&self) -> impl Iterator<Item = &str> {
+        self.0.iter().filter_map(|name| name.to_str())
+    }
+
+    #[must_use]
+    pub fn join(&self, below: &Self) -> Self {
+        Self(self.0.join(&below.0))
+    }
+
+    pub(crate) fn parent(&self) -> Option<Self> {
+        self.0.parent().map(|parent| Self(parent.to_owned()))
+    }
+
+    pub(crate) fn child(&self, name: &str) -> Self {
+        Self(self.0.join(name))
+    }
+
+    pub(crate) fn split_first(&self) -> Option<(&str, Self)> {
+        let mut components = self.0.components();
+
+        let first = components.next()?.as_os_str().to_str()?;
+
+        Some((first, Self(components.as_path().to_owned())))
+    }
+}
+
+impl Display for RelativePath {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        self.0.display().fmt(formatter)
     }
 }
 
@@ -53,5 +106,15 @@ mod tests {
         let parsed = RelativePath::parse("//parts/./benchy.gcode/").unwrap();
 
         assert_eq!(parsed.as_path(), Path::new("parts/benchy.gcode"));
+    }
+
+    #[test]
+    fn a_name_no_file_system_takes_is_refused_without_being_repeated() {
+        for text in ["a".repeat(LONGEST_NAME + 1), "a/".repeat(LONGEST_PATH)] {
+            assert!(matches!(
+                RelativePath::parse(&text),
+                Err(FilesError::TooLong)
+            ));
+        }
     }
 }

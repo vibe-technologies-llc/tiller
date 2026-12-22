@@ -1,17 +1,85 @@
 use std::{io, path::PathBuf};
 
 use thiserror::Error;
+use zip::result::ZipError;
 
 #[derive(Debug, Error)]
 pub enum FilesError {
     #[error("{0:?} is not a path inside a root")]
     Escapes(String),
-    #[error("the {root} root is read-only")]
-    ReadOnly { root: String },
+    #[error("the path is longer than a file system takes")]
+    TooLong,
+    #[error("{0:?} cannot be the name of a file")]
+    UnfitName(String),
+    #[error("Invalid root path ({0})")]
+    UnknownRoot(String),
+    #[error("the root {0} itself cannot be changed")]
+    RootItself(String),
+    #[error("the link {0} leads out of the folders served here")]
+    LeadsOut(String),
+    #[error("the link {0} leads nowhere")]
+    LeadsNowhere(String),
+    #[error("Access to .git folders is forbidden")]
+    Git,
+    #[error("Access to file {file} forbidden by reserved path '{reserved}'")]
+    Reserved { file: String, reserved: String },
+    #[error("File currently in use")]
+    InUse,
+    #[error("File {0} does not exist")]
+    Missing(String),
+    #[error("Directory does not exist ({0})")]
+    FolderMissing(String),
+    #[error("Invalid file path: {0}")]
+    NotAFile(String),
+    #[error("{0} exists already")]
+    AlreadyExists(String),
+    #[error("Directory not empty: {0}")]
+    NotEmpty(String),
+    #[error("{0} cannot be put into itself")]
+    IntoItself(String),
+    #[error("Destination path is read-only: {0}")]
+    DestinationReadOnly(String),
+    #[error("Source path is read-only, cannot move: {0}")]
+    SourceReadOnly(String),
+    #[error("Operation Not Supported")]
+    FolderReadOnly,
+    #[error("Path not available for DELETE: {0}")]
+    NotDeletable(String),
+    #[error("At least one file or directory must be specified")]
+    NothingToArchive,
+    #[error("File checksum mismatch: expected {expected}, calculated {calculated}")]
+    ChecksumMismatch {
+        expected: String,
+        calculated: String,
+    },
+    #[error("there is not enough room left on the disk")]
+    NoRoom,
+    #[error("tillerd has no permission to do this with {}", .0.display())]
+    NotPermitted(PathBuf),
+    #[error("the archive could not be written")]
+    Archive(#[source] ZipError),
     #[error("{} could not be reached", path.display())]
     Io {
         path: PathBuf,
         #[source]
         source: io::Error,
     },
+}
+
+impl FilesError {
+    pub(crate) fn at(path: impl Into<PathBuf>) -> impl FnOnce(io::Error) -> Self {
+        move |source| match source.kind() {
+            io::ErrorKind::StorageFull | io::ErrorKind::QuotaExceeded => Self::NoRoom,
+            io::ErrorKind::InvalidFilename => Self::TooLong,
+
+            io::ErrorKind::PermissionDenied | io::ErrorKind::ReadOnlyFilesystem => {
+                Self::NotPermitted(path.into())
+            }
+
+            _ => Self::Io {
+                path: path.into(),
+                source,
+            },
+        }
+    }
 }

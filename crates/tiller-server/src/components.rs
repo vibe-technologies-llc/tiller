@@ -1,13 +1,20 @@
+mod files;
 mod server;
 
-use crate::{Registry, RegistryError};
+use axum::Router;
+
+use crate::{App, Registry, RegistryError};
 
 type Registration = fn(&mut Registry) -> Result<(), RegistryError>;
 
-const REGISTRATIONS: [Registration; 1] = [server::register];
+const REGISTRATIONS: [Registration; 2] = [files::register, server::register];
 
 pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
     REGISTRATIONS
         .into_iter()
         .try_for_each(|register| register(registry))
+}
+
+pub fn transfers() -> Router<App> {
+    files::transfers()
 }

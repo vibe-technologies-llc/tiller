@@ -1,8 +1,8 @@
 # Errors
 
 - Each crate has one public error enum in `src/error.rs`, derived with `thiserror`. `tiller-server`
-  has three more: `ApiError`, what a client is told, `ParamsError`, arguments a handler cannot take, and
-  `RegistryError`, a mistake in our own wiring.
+  has four more: `ApiError`, what a client is told, `ParamsError`, arguments a handler cannot take,
+  `MultipartError`, a form that cannot be read, and `RegistryError`, a mistake in our own wiring.
 - One variant per failure, named for what went wrong, carrying typed data: `NewerSchema { found,
   supported }`. Never a catch-all holding a message (`Other(String)`).
 - The one string that is a payload is Klipper's own words, in `KlippyError::Refused`: they reach the

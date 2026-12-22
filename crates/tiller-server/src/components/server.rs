@@ -52,9 +52,9 @@ async fn info(context: Context, _params: NoParams) -> Result<ServerInfo, ApiErro
     Ok(ServerInfo {
         klippy_connected: false,
         klippy_state: KlippyState::Disconnected,
-        components: vec!["server".to_owned()],
+        components: vec!["server".to_owned(), "file_manager".to_owned()],
         failed_components: Vec::new(),
-        registered_directories: Vec::new(),
+        registered_directories: context.app.files().root_names(),
         warnings: Vec::new(),
         websocket_count: context.app.connections().count(),
         moonraker_version: concat!("tiller-", env!("CARGO_PKG_VERSION")).to_owned(),

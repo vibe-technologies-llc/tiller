@@ -6,10 +6,11 @@ use axum::{
 };
 use serde_json::json;
 use thiserror::Error;
+use tiller_files::FilesError;
 use tiller_klippy::KlippyError;
 use tiller_store::StoreError;
 
-use crate::params::ParamsError;
+use crate::{multipart::MultipartError, params::ParamsError};
 
 #[derive(Debug, Error)]
 pub enum ApiError {
@@ -29,6 +30,18 @@ pub enum ApiError {
     JsonRequired,
     #[error(transparent)]
     Body(#[from] BytesRejection),
+    #[error(transparent)]
+    Form(#[from] MultipartError),
+    #[error("the form field {0} is too long")]
+    FormFieldTooLong(&'static str),
+    #[error("the form field {0} is not text")]
+    FormFieldNotText(&'static str),
+    #[error("one upload carries one file")]
+    SecondFile,
+    #[error("Multipart filename omitted")]
+    FilenameOmitted,
+    #[error(transparent)]
+    Files(#[from] FilesError),
     #[error("Unauthorized")]
     Unauthorized,
     #[error("Cross origin requests not allowed")]
@@ -63,7 +76,14 @@ impl ApiError {
             | Self::JsonRequired
             | Self::InvalidClientType(_)
             | Self::AlreadyIdentified { .. }
+            | Self::FormFieldTooLong(_)
+            | Self::FormFieldNotText(_)
+            | Self::SecondFile
+            | Self::FilenameOmitted
             | Self::Klippy(KlippyError::Refused { .. }) => StatusCode::BAD_REQUEST,
+
+            Self::Form(error) => status_of_form(error),
+            Self::Files(error) => status_of_files(error),
 
             Self::HandlerPanicked | Self::UnwritableReply(_) | Self::Store(_) => {
                 StatusCode::INTERNAL_SERVER_ERROR
@@ -76,6 +96,47 @@ impl ApiError {
             Self::TooManyCalls => StatusCode::TOO_MANY_REQUESTS,
             Self::TooManyConnections | Self::Klippy(_) => StatusCode::SERVICE_UNAVAILABLE,
         }
+    }
+}
+
+fn status_of_form(error: &MultipartError) -> StatusCode {
+    match error {
+        MultipartError::Malformed | MultipartError::CutOff => StatusCode::BAD_REQUEST,
+        MultipartError::Stalled => StatusCode::REQUEST_TIMEOUT,
+        MultipartError::TooLarge { .. } => StatusCode::PAYLOAD_TOO_LARGE,
+    }
+}
+
+fn status_of_files(error: &FilesError) -> StatusCode {
+    match error {
+        FilesError::LeadsOut(_)
+        | FilesError::Git
+        | FilesError::Reserved { .. }
+        | FilesError::InUse => StatusCode::FORBIDDEN,
+
+        FilesError::FolderReadOnly | FilesError::NotDeletable(_) => StatusCode::METHOD_NOT_ALLOWED,
+        FilesError::ChecksumMismatch { .. } => StatusCode::UNPROCESSABLE_ENTITY,
+
+        FilesError::NoRoom | FilesError::Archive(_) | FilesError::Io { .. } => {
+            StatusCode::INTERNAL_SERVER_ERROR
+        }
+
+        FilesError::Escapes(_)
+        | FilesError::TooLong
+        | FilesError::UnfitName(_)
+        | FilesError::UnknownRoot(_)
+        | FilesError::RootItself(_)
+        | FilesError::LeadsNowhere(_)
+        | FilesError::Missing(_)
+        | FilesError::FolderMissing(_)
+        | FilesError::NotAFile(_)
+        | FilesError::AlreadyExists(_)
+        | FilesError::NotEmpty(_)
+        | FilesError::IntoItself(_)
+        | FilesError::DestinationReadOnly(_)
+        | FilesError::SourceReadOnly(_)
+        | FilesError::NothingToArchive
+        | FilesError::NotPermitted(_) => StatusCode::BAD_REQUEST,
     }
 }
 
