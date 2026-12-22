@@ -12,6 +12,7 @@ tiller-protocol <- tiller-client
                 <- tiller-klippy
                 <- tiller-sim
 tiller-gcode    <- tiller-files
+tiller-macros   = klipper/*.cfg, embedded; nothing below it
 tiller-server   = config + files + klippy + machine + protocol + store   (tillerd)
 tiller-web      = client + gcode + theme                                  (wasm)
 tiller-desktop  = client + gcode + link + theme                           (tiller)
@@ -29,6 +30,8 @@ tiller-mobile   = client + gcode + link + theme   -> android/, ios/
   goes on `App` or into an event.
 - **`tiller-files`, `tiller-machine`, `tiller-store` and `tiller-klippy` do not know each other.** The
   server joins them.
+- **`tiller-macros` is apart so that its tests' template engine stays out of every binary**, and what installs
+  the macros gets the very files that were tested.
 - **Unknown printer objects pass through untouched.** `StatusTree` holds the JSON as it came; a typed
   view (`objects::Heater`) is read out of it where one is needed, and a field Klipper adds breaks nothing.
 

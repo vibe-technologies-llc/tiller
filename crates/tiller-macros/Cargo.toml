@@ -1,0 +1,17 @@
+[package]
+name = "tiller-macros"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dev-dependencies]
+minijinja.workspace = true
+parking_lot.workspace = true
+proptest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tiller-config.workspace = true
+
+[lints]
+workspace = true

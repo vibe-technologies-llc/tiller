@@ -3,6 +3,8 @@ paths:
   - "klipper/**"
   - "crates/tiller-gcode/**"
   - "crates/tiller-config/**"
+  - "crates/tiller-macros/**"
+  - "docs/purging.md"
 ---
 
 # Adaptive purging
@@ -28,10 +30,31 @@ files.
   call wins over them. Amounts are lengths of filament and flows in mm³/s, so a nozzle or filament
   change needs no retuning; the feed rate follows from them.
 - **It never leaves the bed or crosses the part.** The front of the part is tried first, then left,
-  right and back; every candidate is held inside `axis_minimum`/`axis_maximum` with a margin. Where none
-  fits it says so in the console and does not purge.
+  right and back; every candidate is held inside `axis_minimum`/`axis_maximum`, or the circle within them, less
+  `bed_margin_mm`. Where none fits it says so in the console and does not purge. An excluded object is still
+  part of the plate. One object without an outline makes the labels incomplete: the measured bounds are used, or
+  the front edge if it is clear of the outlines there are.
 - **It refuses to extrude cold or unhomed** in words, before moving.
 - **It leaves the G-code state as it found it**: `SAVE_GCODE_STATE` and `RESTORE_GCODE_STATE` around
-  everything, extruder mode included.
-- The macro is rendered in tests with a Jinja engine against described printers, and the moves that come
-  out are checked against the bed, the part and the amount of filament.
+  everything, extruder mode included. `M220 S100` and `M221 S100` in between make the flow and the amount those
+  asked for, and are undone by the restore. A move Klipper itself refuses ends the script before the restore.
+- **Everything is decided before the first move**, since Klipper renders the whole template first. Refusals raise,
+  which ends the print; having no room only speaks, and the print goes on.
+- **Coordinates are the G-code's.** The machine's limits are shifted by `position - gcode_position`, so an offset,
+  a tool change or a `G92` moves the bed and not the purge.
+- **Klipper's extruder limits shape it.** A bead stays under `max_extrude_cross_section`, so the default needs no
+  setting raised; a line that gets too long for the bed is folded, ending on the pass nearest the part. A push in
+  one place is cut to `max_extrude_only_distance`. A blob's feed rate is its Z speed, as Klipper takes F over the
+  distance moved.
+- **A delta comes down to `cone_start_z` before it travels**; above it the circle narrows. A rotary delta does not
+  report that height, so it comes all the way down first.
+- **It ends pulled back by `retract_mm`**, with plain E moves, never `G10`/`G11`.
+- **What `tillerd` writes**: the keys of `[purge]` are the names of the variables, one to one, and a test holds the
+  defaults equal. `bounds_minimum` and `bounds_maximum` are `[x,y]`; `bounds_file` is what
+  `print_stats.filename` will say, and is written last.
+- **Only what Jinja2 and `minijinja` agree on goes into a template**: `|float(-1.0)` so that text is refused by both,
+  `namespace` to carry a value out of a loop, `"%.3f"|format()` for every number, no unary minus before `**`, no
+  `break`. A `#` or `;` anywhere would start a comment for Klipper.
+- **Tests** (`crates/tiller-macros/tests/purge`): `klipper.rs` runs the moves as Klipper would, with its refusals;
+  `soundness.rs` holds bed, part, amount, flow and state over random printers; `jinja2.rs` compares with the real
+  Jinja2 and passes with a word on stderr where Python has none.
