@@ -61,7 +61,7 @@ what has to land first. Sections are in the order to work through them, and so a
   `/api/job`, `/api/printer`. **Done when** PrusaSlicer's test button is green and its upload starts.
 - **[M] Cancelling one object.** Add object definitions to files whose slicer left only
   comments, streamed. **Done when** a Cura file without labels can have one object cancelled.
-- **[S] [needs: the host] Mainsail against `tillerd`.** It asks for `machine.*` and
+- **[S] Mainsail against `tillerd`.** It asks for `machine.*` and
   `server.database.list` when it starts, so it has never been tried. **Done when** it loads and stays connected
   through a simulated print.
 - **[S] Metadata against real files.** Only OrcaSlicer's own output has been read; the other fixtures were written
@@ -125,7 +125,7 @@ what has to land first. Sections are in the order to work through them, and so a
   window freezing.
 - **[M] [needs: webcams] Cameras.** MJPEG, snapshots and WebRTC, rotation, several at once. In both.
   **Done when** a camera is seen on the dashboard and full size.
-- **[M] [needs: the host] Machine.** Load, versions, services, devices, logs, updates, endstops. In
+- **[M] Machine.** Load, versions, services, devices, logs, updates, endstops. In
   both. **Done when** an update can be read about, started and followed.
 - **[M] Settings and themes.** Choose, import and edit a theme, presets, units, what is
   confirmed, the dashboard's layout; kept on the server so every app agrees. In both. **Done when** a theme picked
@@ -155,22 +155,29 @@ what has to land first. Sections are in the order to work through them, and so a
 
 ## Host and safety
 
-- **[L] Who may come in.** `Access::admit` lets everyone in. Trusted networks, users, passwords hashed with
-  Argon2, JWT and refresh, API keys, one-shot tokens: Moonraker's `access.*`. Requests naming a host that is not
-  ours are refused, since a rebound DNS name passes the same-origin test. A browser cannot tell a refused WebSocket from a server
-  that is away, so the website asks over HTTP first. **Done when** an unknown address is refused
-  everything but signing in.
-- **[M] The host.** `machine.system_info`, `machine.proc_stats`, services over D-Bus,
-  shutdown and reboot, peripherals, throttling on a Pi. Refused while printing. **Done when** Klipper's service can
-  be restarted from an app and never during a print.
+- **[M] Signing in from the apps.** `access.*` is served, but no app has a page for it. The website asks `access.info`
+  over HTTP first, since a browser cannot tell a refused WebSocket from a server that is away; tokens are renewed before
+  they end. Users, passwords and the API key are managed there too. In both. **Done when** a printer with
+  `force_logins` is used from both apps, and signing out ends every open window.
+- **[S] [decision] Pictures for Mainsail users outside the trusted networks.** `tillerd` wants admission for pictures
+  under `/server/files`, which Moonraker gives to anyone, so a signed-in Mainsail shows none there. Recommended: keep it
+  so. **Done when** the owner has chosen.
+- **[S] Signing in on a slow host.** Argon2 takes 19 MiB and two passes. **Done when** it has been timed on a Raspberry
+  Pi 3 during a print.
+- **[S] The host on a real computer.** The polkit rule, CAN queries, cameras and a Pi's throttling have only met
+  pretenders. **Done when**, with the owner present, an installed `tillerd` restarts Klipper, reboots and lists a CAN
+  board.
+- **[S] Another printer on the same host.** Only the connected Klipper's print is known, so `klipper-2` may be restarted
+  while it prints. **Done when** such a restart is refused, or asked about.
 - **[M] Webcams.** `server.webcams.*`, from configuration and from clients. **Done when**
   Mainsail's camera page works against it.
-- **[M] [needs: the host] Power devices.** GPIO, Klipper pins, HTTP, Tasmota, Shelly, Home Assistant, MQTT; off
+- **[M] Power devices.** GPIO, Klipper pins, HTTP, Tasmota, Shelly, Home Assistant, MQTT; off
   after a print, on before one, locked while printing. **Done when** a pretend relay follows a simulated print.
-- **[L] [needs: the host] Updates.** Klipper and other Git repositories, system packages, tiller itself; shown
+- **[L] Updates.** Klipper and other Git repositories, system packages, tiller itself; shown
   before they are run, rolled back when they fail. **Done when** a repository goes forward and back in a test.
 - **[M] Announcements, extensions and agents.** `server.announcements.*`,
-  `server.extensions.*`, remote methods, `connection.send_event`. **Done when** KlipperScreen and an agent run
+  `server.extensions.*`, remote methods (`shutdown_machine` and
+  `reboot_machine` among them), `connection.send_event`. **Done when** KlipperScreen and an agent run
   against it.
 - **[S] A home proxy's own certificate authority.** `tiller-link` trusts only the public ones, so a printer behind a
   proxy with a certificate of its owner's making is refused. **Done when** an authority added in an app's settings
