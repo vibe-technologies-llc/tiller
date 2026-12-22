@@ -31,7 +31,7 @@ what has to land first. Sections are in the order to work through them, and so a
 
 ## Files and jobs
 
-- **[M] [needs: the database] The file manager's metadata.** `server.files.*` lists, moves and transfers. Still
+- **[M] The file manager's metadata.** `server.files.*` lists, moves and transfers. Still
   missing: metadata from `read_metadata`, completed with size, times, uuid and the images written to `.thumbs`, a
   32x32 PNG among them even when the file has none; `metadata`, `metascan`, `thumbnails`; noticing changes made
   elsewhere. **Done when** an edit over SSH shows up by itself, once, and a listing of ten thousand files is quick.
@@ -45,9 +45,11 @@ what has to land first. Sections are in the order to work through them, and so a
   the journal's lines of `tillerd`, or a bounded file where there is no journal.
 - **[S] Klipper's folders from Klipper.** `info` names its source and its log; `[files]`
   assumes `~/klipper` and `logs/klippy.log`. **Done when** an installation elsewhere works unconfigured.
-- **[M] The database.** `server.database.*` over `Store`: namespaces, nested keys, listing,
-  backups, compaction, protected namespaces. **Done when** Mainsail keeps its settings across a restart.
-- **[M] [needs: the database] History.** Every job with its metadata, totals, reset,
+- **[S] The store after a full disk.** After one failed read or write `redb` refuses everything until it is opened again,
+  so nothing is saved until `tillerd` restarts. **Done when** saving works again by itself once there is room.
+- **[S] Telling clients about a restore.** Connected apps, and components that remember what they read, go on with the
+  old settings. **Done when** a restore makes both read again.
+- **[M] History.** Every job with its metadata, totals, reset,
   `notify_history_changed`; a job cut off by a crash is closed at the next start. **Done when** a simulated print
   is listed with its duration, filament and outcome.
 - **[M] [needs: history] The job queue.** `server.job_queue.*`, transition delay, pausing, loading the next print.
@@ -59,7 +61,7 @@ what has to land first. Sections are in the order to work through them, and so a
   `/api/job`, `/api/printer`. **Done when** PrusaSlicer's test button is green and its upload starts.
 - **[M] Cancelling one object.** Add object definitions to files whose slicer left only
   comments, streamed. **Done when** a Cura file without labels can have one object cancelled.
-- **[S] [needs: the database, the host] Mainsail against `tillerd`.** It asks for `machine.*` and
+- **[S] [needs: the host] Mainsail against `tillerd`.** It asks for `machine.*` and
   `server.database.list` when it starts, so it has never been tried. **Done when** it loads and stays connected
   through a simulated print.
 - **[S] Metadata against real files.** Only OrcaSlicer's own output has been read; the other fixtures were written
