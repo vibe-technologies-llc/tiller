@@ -31,9 +31,6 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[S] What the simulator does not know yet.** `SAVE_CONFIG`, `SET_VELOCITY_LIMIT`, `SET_PRESSURE_ADVANCE`,
   `RESPOND` and `M118`, `M114`, `M115` and adaptive meshing. **Done when** a page that uses one can be worked on
   without a printer.
-- **[M] The link of the native apps.** `tiller-link` holds an address and a
-  backoff. Add the WebSocket on `tokio`, a silence limit, reconnecting and dropping what was not sent. **Done
-  when** a session follows `tillerd` through a restart.
 
 ## Files and jobs
 
@@ -87,7 +84,7 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[L] The website's shell.** The socket, routes, the sidebar and its phone form,
   the emergency stop on every page, being offline, dialogs, toasts, the components pages are made of. **Done
   when** it follows a simulated printer on a phone's width and on a desktop's.
-- **[L] [needs: the link of the native apps] The desktop app's shell.** The same in GPUI, with printers added by
+- **[L] The desktop app's shell.** The same in GPUI, with printers added by
   address, remembered, and the text field and components pages are made of. **Done when** it follows a simulated
   printer and comes back after the server restarts.
 - **[S] A refused jog leaves the printer in relative mode.** `Script::after` in `tiller-client` saves the state,
@@ -130,7 +127,7 @@ what has to land first. Sections are in the order to work through them, and so a
 
 ## The phone apps
 
-- **[L] [needs: the link of the native apps] The native boundary.** `tiller-mobile` lists the pages. Export a
+- **[L] The native boundary.** `tiller-mobile` lists the pages. Export a
   printer to connect to, snapshots of what is shown, every action, and a callback when something changed.
   **Done when** a test drives a simulated print through the exported functions alone.
 - **[L] [needs: the native boundary] The iOS app.** SwiftUI, built from Linux with xtool: printers, dashboard,
@@ -161,6 +158,9 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[M] Announcements, extensions and agents.** `server.announcements.*`,
   `server.extensions.*`, remote methods, `connection.send_event`. **Done when** KlipperScreen and an agent run
   against it.
+- **[S] A home proxy's own certificate authority.** `tiller-link` trusts only the public ones, so a printer behind a
+  proxy with a certificate of its owner's making is refused. **Done when** an authority added in an app's settings
+  lets that printer in and no other.
 - **[S] Being found.** mDNS as `_moonraker._tcp`, so apps list the printer. **Done when** the
   desktop app offers it without an address typed.
 
@@ -192,6 +192,8 @@ what has to land first. Sections are in the order to work through them, and so a
   tag produces them all.
 - **[M] [needs: the desktop app's shell] Windows and macOS builds.** An installer and a disk image, on the same
   release. **Done when** CI builds both and each opens a window.
+- **[S] [needs: Windows and macOS builds] The link on Windows and macOS.** `tiller-link` has only been type-checked
+  for them. **Done when** CI runs its tests on both.
 - **[S] [needs: printer endpoints] On a Pi.** Memory and load of `tillerd` during a print on a Raspberry Pi 3.
   **Done when** the numbers are in the README and lower than Moonraker's.
 - **[M] [needs: the file manager] Fuzz what comes from outside.** Socket frames, JSON-RPC, G-code, thumbnails,
