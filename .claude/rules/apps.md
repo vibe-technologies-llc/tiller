@@ -51,7 +51,8 @@ the time since the Unix epoch; the console shows it beside the server's own.
 - **`Printer`'s views are kept, not computed on reading.** A new one is refreshed in `Printer::merge` for
   the objects it depends on.
 - **`known()` is what a header draws**: the live printer or, once the connection or Klipper is gone, the last one
-  with `old_since`. It stays until the printer is read again: a Klipper in error reports a few objects too. It is for showing only; `printer()` and `offer` never answer from it.
+  with `old_since`. It stays until the printer is read again: a Klipper in error reports a few objects too. It is for
+  showing only; `printer()` and `offer` never answer from it.
 - **`summary()` puts the state in words**: a tone, a headline, Klipper's words, our advice and the restarts to
   offer, the one Klipper's message asks for first. `title()` is the window's. `Notice` words a refusal and `Scale`
   holds a number to its limits and steps.

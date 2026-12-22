@@ -89,44 +89,50 @@ what has to land first. Sections are in the order to work through them, and so a
 
 ## The apps
 
-- **[L] The desktop app's shell.** What the website has, in GPUI, over the same `summary`, `known`, `Notice` and
-  `Scale`, with printers added by address, remembered, and the text field and components pages are made of. **Done when** it follows a simulated
-  printer and comes back after the server restarts.
+- **[S] A key for the emergency stop on the website.** The desktop app has Shift+Esc, from any field and behind any
+  dialog. **Done when** the same key on the website stops the simulator from a text field.
+- **[S] Shared words and icons.** The website draws its own copies of `assets/icons`, and page descriptions, a banner's
+  words, a slider's hold and the pile of toasts are written once for each app. **Done when** all of them come from
+  `tiller-client` or one folder.
+- **[S] An API key or a user for each saved printer.** In the desktop app, kept in the system's
+  secret store, never in `desktop.toml`. **Done when** a printer that asks for a login is followed after a restart.
+- **[S] One window.** A second start of the desktop app raises the open window, and a closed one comes back on macOS.
+  **Done when** both hold.
+- **[S] The desktop app on Windows and macOS, and with an input method.** CI only builds it for both.
+  **Done when** each has been opened, and Japanese typed into a field.
 - **[S] A refused jog leaves the printer in relative mode.** `Script::after` in `tiller-client` saves the state,
   sends `G91`, moves and restores; Klipper stops a script at the first refusal, so `G91` stays on and the next typed
   `G1` goes somewhere else. **Done when** a jog refused by the simulator leaves `absolute_coordinates` as it was.
 - **[S] Output pins and lights in the session.** `tiller-client` reads fans and heaters but not `output_pin`, `led`
   and their kin. Typed views and actions for them. **Done when** a pin is set and a light coloured in a session test.
-- **[S] [needs: the desktop app's shell] A key for the emergency stop.** The same in both apps, hard to press by
-  accident, working whatever has focus. **Done when** both stop the simulator from a text field.
-- **[L] [needs: the desktop app's shell] Dashboard.** Job with thumbnail, progress, layers and times; temperatures with a
+- **[L] Dashboard.** Job with thumbnail, progress, layers and times; temperatures with a
   chart, targets and presets; moving and homing; extruder, speed, flow, live Z offset; fans and outputs; macros;
   cameras. Laid out by its owner. In both. **Done when** a print can be started, tuned, paused and cancelled from
   it alone.
-- **[M] [needs: the desktop app's shell] Console.** Coloured output, history, completion from `gcode/help`, filters. In both.
+- **[M] Console.** Coloured output, history, completion from `gcode/help`, filters. In both.
   **Done when** a macro is found by typing part of it.
-- **[L] [needs: the desktop app's shell, the file manager's metadata] Files.** Folders, sorting, columns, search, thumbnails, upload by
+- **[L] [needs: the file manager's metadata] Files.** Folders, sorting, columns, search, thumbnails, upload by
   dropping, move, rename, delete, print, add to the queue; the configuration files with an editor that knows
   Klipper's syntax. In both. **Done when** `printer.cfg` can be edited and Klipper restarted from it.
-- **[M] [needs: the desktop app's shell, history] History and statistics.** The list, its filters, totals, charts, reprinting.
+- **[M] [needs: history] History and statistics.** The list, its filters, totals, charts, reprinting.
   In both. **Done when** the last month's filament is one look away.
-- **[M] [needs: the desktop app's shell, the job queue] Queue.** Adding, ordering, counts, pausing. In both. **Done when** the
+- **[M] [needs: the job queue] Queue.** Adding, ordering, counts, pausing. In both. **Done when** the
   order can be changed by dragging and by keyboard.
-- **[M] [needs: the desktop app's shell] Bed mesh.** A surface that turns, a flat map, numbers, profiles, calibrating. In
+- **[M] Bed mesh.** A surface that turns, a flat map, numbers, profiles, calibrating. In
   both. **Done when** a corner that is too low is seen without reading a number.
-- **[L] [needs: the desktop app's shell] G-code viewer.** Toolpaths by layer, coloured by feature, speed or tool,
+- **[L] G-code viewer.** Toolpaths by layer, coloured by feature, speed or tool,
   following the print. Decoded once in `tiller-gcode`. In both. **Done when** a 100 MB file opens without the
   window freezing.
-- **[M] [needs: the desktop app's shell, webcams] Cameras.** MJPEG, snapshots and WebRTC, rotation, several at once. In both.
+- **[M] [needs: webcams] Cameras.** MJPEG, snapshots and WebRTC, rotation, several at once. In both.
   **Done when** a camera is seen on the dashboard and full size.
-- **[M] [needs: the desktop app's shell, the host] Machine.** Load, versions, services, devices, logs, updates, endstops. In
+- **[M] [needs: the host] Machine.** Load, versions, services, devices, logs, updates, endstops. In
   both. **Done when** an update can be read about, started and followed.
-- **[M] [needs: the desktop app's shell] Settings and themes.** Choose, import and edit a theme, presets, units, what is
+- **[M] Settings and themes.** Choose, import and edit a theme, presets, units, what is
   confirmed, the dashboard's layout; kept on the server so every app agrees. In both. **Done when** a theme picked
   in one app is offered in the other.
-- **[M] [needs: the desktop app's shell] Several printers.** Switching, an overview of all, finding them on the network. In
+- **[M] Several printers.** Switching, an overview of all, finding them on the network. In
   both. **Done when** two simulated printers are watched side by side.
-- **[M] [needs: the desktop app's shell] Notifications and the tray.** Finished, failed, paused, filament out; the
+- **[M] Notifications and the tray.** Finished, failed, paused, filament out; the
   tray with progress. On Linux, Windows and macOS. **Done when** a finished print is announced with the window
   closed.
 - **[M] Install the website as an app.** A manifest, icons, an offline page. **Done
@@ -199,7 +205,7 @@ what has to land first. Sections are in the order to work through them, and so a
   a tag has produced a release with all of them.
 - **[S] The packages on a real host.** The unit has only run under systemd in a container. **Done when**, with the
   owner present, `tillerd@<user>` serves a printer from an installed package, survives a reboot and an upgrade.
-- **[M] [needs: the desktop app's shell] Windows and macOS builds.** An installer and a disk image, on the same
+- **[M] Windows and macOS builds.** An installer and a disk image, on the same
   release. **Done when** CI builds both and each opens a window.
 - **[S] [needs: Windows and macOS builds] The link on Windows and macOS.** `tiller-link` has only been type-checked
   for them. **Done when** CI runs its tests on both.

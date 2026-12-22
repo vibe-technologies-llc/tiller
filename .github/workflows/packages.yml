@@ -109,7 +109,7 @@ jobs:
     timeout-minutes: 120
     steps:
       - name: Install the build dependencies
-        run: pacman -Syu --noconfirm --needed base-devel clang fontconfig freetype2 git libxcb libxkbcommon libxkbcommon-x11 lld rust rust-wasm vulkan-headers wayland
+        run: pacman -Syu --disable-sandbox --noconfirm --needed base-devel clang fontconfig freetype2 git libxcb libxkbcommon libxkbcommon-x11 lld rust rust-wasm vulkan-headers wayland
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Build the packages
         run: |
@@ -192,8 +192,8 @@ jobs:
           path: assets
       - name: Install and start
         run: |
-          pacman -Syu --noconfirm
-          pacman -U --noconfirm ./assets/*.pkg.tar.*
+          pacman -Syu --disable-sandbox --noconfirm
+          pacman -U --disable-sandbox --noconfirm ./assets/*.pkg.tar.*
           tillerd --version
           tiller --version
           systemd-analyze verify tillerd@nobody.service

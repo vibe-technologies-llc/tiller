@@ -48,5 +48,6 @@ embedded, the macros, the systemd unit) and **`tiller`** (the desktop app, its e
 the website and the desktop app on Windows. `macos.yml` builds it on macOS by itself, since that runner can
 take hours to come and a waiting job holds back every later run of its workflow. `packages.yml` builds every package on
 a `v*` tag or by hand, installs each in a clean container and, on a tag, attaches them to the release. Arch has no
-official `aarch64` image, so a third party's is pinned by digest. Actions are pinned by commit. No secret is needed by
+official `aarch64` image, so a third party's is pinned by digest. `pacman` runs with `--disable-sandbox`, since a
+container may not set up Landlock. Actions are pinned by commit. No secret is needed by
 any of them.
