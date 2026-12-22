@@ -1,0 +1,49 @@
+pkgbase=tiller-git
+pkgname=('tiller-server-git' 'tiller-git')
+pkgver=0.1.0.r0.g0000000
+pkgrel=1
+arch=('x86_64' 'aarch64')
+license=('AGPL-3.0-only' 'OFL-1.1')
+makedepends=('git' 'rust' 'rust-wasm' 'clang' 'pkgconf' 'fontconfig' 'freetype2' 'libxcb' 'libxkbcommon'
+             'libxkbcommon-x11' 'wayland' 'vulkan-headers')
+options=('!lto' '!debug')
+source=("tiller::git+${TILLER_GIT_SOURCE:-file://$(realpath "$startdir/../../..")}")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd tiller
+  local declared
+  declared=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1 | tr - _)
+  printf '%s.r%s.g%s' "$declared" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+build() {
+  cd tiller
+  export RUSTUP_TOOLCHAIN=stable
+  export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-target}"
+  packaging/build.sh
+}
+
+package_tiller-server-git() {
+  pkgdesc='Serves a Klipper printer to every tiller app'
+  depends=('gcc-libs' 'glibc')
+  provides=('tiller-server')
+  conflicts=('tiller-server')
+  backup=('etc/tiller/tiller.toml')
+  install=tiller-server.install
+
+  cd tiller
+  packaging/install.sh server "$pkgdir" "/usr/share/licenses/$pkgname"
+}
+
+package_tiller-git() {
+  pkgdesc='Controls Klipper printers'
+  depends=('gcc-libs' 'glibc' 'libglvnd' 'libxcb' 'libxkbcommon' 'libxkbcommon-x11' 'vulkan-icd-loader'
+           'wayland')
+  optdepends=('vulkan-driver: drawing on the graphics card')
+  provides=('tiller')
+  conflicts=('tiller')
+
+  cd tiller
+  packaging/install.sh desktop "$pkgdir" "/usr/share/licenses/$pkgname"
+}

@@ -1,0 +1,220 @@
+name: Packages
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: packages-${{ github.ref }}
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Check that the tag and the recipes name one version
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+          test -n "$version"
+          test "$(sed -n 's/^Version:[[:space:]]*//p' packaging/fedora/tiller.spec)" = "$version"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            test "$GITHUB_REF_NAME" = "v$version"
+          fi
+
+  deb:
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, architecture: x86_64 }
+          - { runner: ubuntu-24.04-arm, architecture: aarch64 }
+    runs-on: ${{ matrix.runner }}
+    container: debian:bookworm
+    timeout-minutes: 120
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Install the build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential ca-certificates clang curl dpkg-dev git libfontconfig-dev libfreetype-dev libwayland-dev libx11-xcb-dev libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev pkg-config
+      - name: Install stable Rust
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable --target wasm32-unknown-unknown
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Build the packages
+        run: packaging/debian/build.sh assets
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: tiller-deb-${{ matrix.architecture }}
+          path: assets/*.deb
+          if-no-files-found: error
+
+  rpm:
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, architecture: x86_64 }
+          - { runner: ubuntu-24.04-arm, architecture: aarch64 }
+    runs-on: ${{ matrix.runner }}
+    container: fedora:45
+    timeout-minutes: 120
+    steps:
+      - name: Install the build dependencies
+        run: dnf install -y git rpm-build shadow-utils util-linux 'dnf-command(builddep)'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Build the packages
+        run: |
+          dnf builddep -y packaging/fedora/tiller.spec
+          version=$(sed -n 's/^Version:[[:space:]]*//p' packaging/fedora/tiller.spec)
+          useradd --create-home builder
+          mkdir -p /home/builder/rpmbuild/SOURCES
+          git -c safe.directory="$GITHUB_WORKSPACE" archive --format=tar.gz --prefix="tiller-$version/" HEAD -o "/home/builder/rpmbuild/SOURCES/tiller-$version.tar.gz"
+          cp packaging/fedora/tiller.spec /home/builder/tiller.spec
+          chown -R builder:builder /home/builder
+          runuser -u builder -- env HOME=/home/builder rpmbuild -bb /home/builder/tiller.spec
+          mkdir -p assets
+          cp /home/builder/rpmbuild/RPMS/*/*.rpm assets/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: tiller-rpm-${{ matrix.architecture }}
+          path: assets/*.rpm
+          if-no-files-found: error
+
+  arch:
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, architecture: x86_64, image: "archlinux:base-devel" }
+          - runner: ubuntu-24.04-arm
+            architecture: aarch64
+            image: menci/archlinuxarm@sha256:60e7c41ddaf2ff3db0f80cb69b2cf480e3876f78ea29be0083c3cb311162134d
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.image }}
+    timeout-minutes: 120
+    steps:
+      - name: Install the build dependencies
+        run: pacman -Syu --noconfirm --needed base-devel clang fontconfig freetype2 git libxcb libxkbcommon libxkbcommon-x11 lld rust rust-wasm vulkan-headers wayland
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Build the packages
+        run: |
+          useradd --create-home builder
+          cp -r "$GITHUB_WORKSPACE" /home/builder/checkout
+          chown -R builder:builder /home/builder
+          cd /home/builder/checkout/packaging/arch
+          runuser -u builder -- env HOME=/home/builder makepkg -f --noconfirm
+          mkdir -p "$GITHUB_WORKSPACE/assets"
+          cp ./*.pkg.tar.* "$GITHUB_WORKSPACE/assets/"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: tiller-arch-${{ matrix.architecture }}
+          path: assets/*.pkg.tar.*
+          if-no-files-found: error
+
+  install-deb:
+    needs: deb
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["debian:bookworm", "ubuntu:24.04"]
+        architecture: [x86_64, aarch64]
+    runs-on: ${{ matrix.architecture == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    container: ${{ matrix.image }}
+    timeout-minutes: 30
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: tiller-deb-${{ matrix.architecture }}
+          path: assets
+      - name: Install and start
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends systemd ./assets/*.deb
+          tillerd --version
+          tiller --version
+          systemd-analyze verify tillerd@nobody.service
+
+  install-rpm:
+    needs: rpm
+    strategy:
+      fail-fast: false
+      matrix:
+        architecture: [x86_64, aarch64]
+    runs-on: ${{ matrix.architecture == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    container: fedora:45
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: tiller-rpm-${{ matrix.architecture }}
+          path: assets
+      - name: Install and start
+        run: |
+          dnf install -y systemd ./assets/*.rpm
+          tillerd --version
+          tiller --version
+          systemd-analyze verify tillerd@nobody.service
+
+  install-arch:
+    needs: arch
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, architecture: x86_64, image: "archlinux:base-devel" }
+          - runner: ubuntu-24.04-arm
+            architecture: aarch64
+            image: menci/archlinuxarm@sha256:60e7c41ddaf2ff3db0f80cb69b2cf480e3876f78ea29be0083c3cb311162134d
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.image }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: tiller-arch-${{ matrix.architecture }}
+          path: assets
+      - name: Install and start
+        run: |
+          pacman -Syu --noconfirm
+          pacman -U --noconfirm ./assets/*.pkg.tar.*
+          tillerd --version
+          tiller --version
+          systemd-analyze verify tillerd@nobody.service
+
+  attach:
+    needs: [install-deb, install-rpm, install-arch]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: tiller-*
+          path: assets
+          merge-multiple: true
+      - name: Attach the packages to the release
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes ''
+          gh release upload "$GITHUB_REF_NAME" assets/* --clobber

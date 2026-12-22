@@ -1,0 +1,35 @@
+pkgbase=tiller
+pkgname=('tiller-server' 'tiller')
+pkgver=$(sed -n 's/^version = "\(.*\)"$/\1/p' "$startdir/../../Cargo.toml" | head -1 | tr - _)
+pkgrel=1
+arch=('x86_64' 'aarch64')
+license=('AGPL-3.0-only' 'OFL-1.1')
+makedepends=('rust' 'rust-wasm' 'clang' 'pkgconf' 'fontconfig' 'freetype2' 'libxcb' 'libxkbcommon'
+             'libxkbcommon-x11' 'wayland' 'vulkan-headers')
+options=('!lto' '!debug')
+
+build() {
+  cd "$startdir/../.."
+  export RUSTUP_TOOLCHAIN=stable
+  packaging/build.sh
+}
+
+package_tiller-server() {
+  pkgdesc='Serves a Klipper printer to every tiller app'
+  depends=('gcc-libs' 'glibc')
+  backup=('etc/tiller/tiller.toml')
+  install=tiller-server.install
+
+  cd "$startdir/../.."
+  packaging/install.sh server "$pkgdir" "/usr/share/licenses/$pkgname"
+}
+
+package_tiller() {
+  pkgdesc='Controls Klipper printers'
+  depends=('gcc-libs' 'glibc' 'libglvnd' 'libxcb' 'libxkbcommon' 'libxkbcommon-x11' 'vulkan-icd-loader'
+           'wayland')
+  optdepends=('vulkan-driver: drawing on the graphics card')
+
+  cd "$startdir/../.."
+  packaging/install.sh desktop "$pkgdir" "/usr/share/licenses/$pkgname"
+}

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=tiller
+GenericName=3D printer control
+Comment=Controls Klipper printers
+Exec=tiller
+Icon=tiller
+Terminal=false
+Categories=Utility;
+Keywords=3d;printer;klipper;
+StartupWMClass=tiller
