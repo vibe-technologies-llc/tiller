@@ -44,13 +44,10 @@ what has to land first. Sections are in the order to work through them, and so a
 
 ## Files and jobs
 
-- **[L] Metadata.** `read_metadata` returns `MetadataNotBuilt`. Read PrusaSlicer, SuperSlicer, OrcaSlicer,
-  BambuStudio, Cura, Simplify3D, ideaMaker and KiriMoto: times, layers, heights, filament, temperatures,
-  thumbnails (PNG, JPEG, QOI), object names, and the bounds of the first layer. **Done when** a file of each
-  gives what Moonraker gives, in constant memory.
-- **[L] [needs: metadata] The file manager.** `tiller-files` has paths and roots only. `server.files.*`: list,
-  directories, upload, download, move, copy, delete, zip, metadata, thumbnails, `notify_filelist_changed`, disk
-  use, watching for changes made elsewhere. The file being printed is held. **Done when** OrcaSlicer uploads and
+- **[L] The file manager.** `tiller-files` has paths and roots only. `server.files.*`: list, directories, upload,
+  download, move, copy, delete, zip, `notify_filelist_changed`, disk use, watching for changes made elsewhere.
+  Metadata from `read_metadata`, completed with size, times, uuid and the images written to `.thumbs`, a 32x32 PNG
+  among them even when the file has none. The file being printed is held. **Done when** OrcaSlicer uploads and
   starts a print, and an edit over SSH shows up by itself.
 - **[M] The database.** `server.database.*` over `Store`: namespaces, nested keys, listing,
   backups, compaction, protected namespaces. **Done when** Mainsail keeps its settings across a restart.
@@ -64,11 +61,14 @@ what has to land first. Sections are in the order to work through them, and so a
   curve.
 - **[M] [needs: the file manager] Uploads from slicers that speak OctoPrint.** `/api/version`, `/api/files/local`,
   `/api/job`, `/api/printer`. **Done when** PrusaSlicer's test button is green and its upload starts.
-- **[M] [needs: metadata] Cancelling one object.** Add object definitions to files whose slicer left only
+- **[M] Cancelling one object.** Add object definitions to files whose slicer left only
   comments, streamed. **Done when** a Cura file without labels can have one object cancelled.
 - **[S] [needs: the database, the host] Mainsail against `tillerd`.** It asks for `machine.*` and
   `server.database.list` when it starts, so it has never been tried. **Done when** it loads and stays connected
   through a simulated print.
+- **[S] Metadata against real files.** Only OrcaSlicer's own output has been read; the other fixtures were written
+  from Moonraker's patterns. Slice one model in each of Cura, PrusaSlicer, SuperSlicer, BambuStudio, Simplify3D,
+  ideaMaker, KiriMoto and IceSL. **Done when** each gives what Moonraker gives, or a rule says why not.
 - **[L] [needs: the file manager] Time-lapse.** Frames on layer change, `ffmpeg` run as a program, the `timelapse`
   root. **Done when** a simulated print yields a video.
 
@@ -77,7 +77,7 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[L] Adaptive purging.** Our own alternative to KAMP: `TILLER_PURGE` in `klipper/tiller-purge.cfg` as
   `purge.md` describes, as a line or a blob, with its tests against described printers. **Done when** every
   rendered purge stays on the bed, off the part, and extrudes the amount asked for.
-- **[M] [needs: adaptive purging, metadata, printer endpoints] First-layer bounds for the macro.** Before
+- **[M] [needs: adaptive purging, printer endpoints] First-layer bounds for the macro.** Before
   starting a print, `tillerd` leaves the file's name, bounds and the `[purge]` settings in the macro's
   variables, and starts the print anyway if the macro is not installed. **Done when** an unlabelled file is
   purged beside its part.
@@ -111,7 +111,7 @@ what has to land first. Sections are in the order to work through them, and so a
   order can be changed by dragging and by keyboard.
 - **[M] [needs: both shells] Bed mesh.** A surface that turns, a flat map, numbers, profiles, calibrating. In
   both. **Done when** a corner that is too low is seen without reading a number.
-- **[L] [needs: both shells, metadata] G-code viewer.** Toolpaths by layer, coloured by feature, speed or tool,
+- **[L] [needs: both shells] G-code viewer.** Toolpaths by layer, coloured by feature, speed or tool,
   following the print. Decoded once in `tiller-gcode`. In both. **Done when** a 100 MB file opens without the
   window freezing.
 - **[M] [needs: both shells, webcams] Cameras.** MJPEG, snapshots and WebRTC, rotation, several at once. In both.
