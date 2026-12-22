@@ -18,11 +18,7 @@ what has to land first. Sections are in the order to work through them, and so a
 
 ## Foundations
 
-- **[L] The link to Klipper.** `tiller-klippy` only frames messages. Connect,
-  follow `info` to `ready`, match replies by id, hold one subscription for the union of what is asked, hand out
-  updates, reconnect. The emergency stop never waits. **Done when** the simulator is restarted under it and
-  every subscriber goes on without asking again.
-- **[L] [needs: the link to Klipper] Printer endpoints.** `printer.*`: info, objects, subscriptions
+- **[L] Printer endpoints.** `printer.*`: info, objects, subscriptions
   per connection, scripts, print control, restarts, the emergency stop, `query_endstops`, and any other
   endpoint Klipper lists, passed through, which needs registry names known only at run time.
   `/printer/objects/*` reads its query its own way (`?webhooks&toolhead=position`), and nothing changes on a
