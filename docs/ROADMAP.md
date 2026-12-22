@@ -31,10 +31,6 @@ what has to land first. Sections are in the order to work through them, and so a
 
 ## Files and jobs
 
-- **[M] The file manager's metadata.** `server.files.*` lists, moves and transfers. Still
-  missing: metadata from `read_metadata`, completed with size, times, uuid and the images written to `.thumbs`, a
-  32x32 PNG among them even when the file has none; `metadata`, `metascan`, `thumbnails`; noticing changes made
-  elsewhere. **Done when** an edit over SSH shows up by itself, once, and a listing of ten thousand files is quick.
 - **[S] [decision] Links out of the roots.** Installers link `mainsail.cfg` and KAMP's macros into `config` from folders
   beside it, and those links are refused. Recommended: `[files] linked`, a list of folders such links may lead to,
   read only, empty by default, with the refusal naming the setting. **Done when** the owner has chosen and it is filed
@@ -47,11 +43,13 @@ what has to land first. Sections are in the order to work through them, and so a
   assumes `~/klipper` and `logs/klippy.log`. **Done when** an installation elsewhere works unconfigured.
 - **[S] The store after a full disk.** After one failed read or write `redb` refuses everything until it is opened again,
   so nothing is saved until `tillerd` restarts. **Done when** saving works again by itself once there is room.
-- **[S] Telling clients about a restore.** Connected apps, and components that remember what they read, go on with the
-  old settings. **Done when** a restore makes both read again.
+- **[S] Telling clients about a restore.** G-code metadata and users are read again, but connected apps go on with the
+  old settings. **Done when** a restore makes them read again.
 - **[M] History.** Every job with its metadata, totals, reset,
   `notify_history_changed`; a job cut off by a crash is closed at the next start. **Done when** a simulated print
   is listed with its duration, filament and outcome.
+- **[S] [needs: history] Print times in metadata.** `job_id` and `print_start_time` are always null. **Done when** a
+  printed file shows its last job.
 - **[M] [needs: history] The job queue.** `server.job_queue.*`, transition delay, pausing, loading the next print.
   **Done when** three queued files print one after another in the simulator.
 - **[S] Temperature and console stores.** `server.temperature_store` and
@@ -111,7 +109,7 @@ what has to land first. Sections are in the order to work through them, and so a
   it alone.
 - **[M] Console.** Coloured output, history, completion from `gcode/help`, filters. In both.
   **Done when** a macro is found by typing part of it.
-- **[L] [needs: the file manager's metadata] Files.** Folders, sorting, columns, search, thumbnails, upload by
+- **[L] Files.** Folders, sorting, columns, search, thumbnails, upload by
   dropping, move, rename, delete, print, add to the queue; the configuration files with an editor that knows
   Klipper's syntax. In both. **Done when** `printer.cfg` can be edited and Klipper restarted from it.
 - **[M] [needs: history] History and statistics.** The list, its filters, totals, charts, reprinting.
