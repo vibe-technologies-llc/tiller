@@ -1,79 +1,416 @@
-use serde_json::json;
-use tiller_protocol::StatusTree;
+mod requests;
 
-const AMBIENT: f64 = 22.0;
+use std::{collections::BTreeMap, path::PathBuf, time::Duration};
 
-#[derive(Clone, Debug)]
+use serde_json::{Map, Value};
+use tiller_protocol::{KlippyState, StatusTree};
+
+use crate::{
+    connection::{Connection, ConnectionId, Fields, with_params},
+    klippy::{Asker, Departure, Event, Klippy},
+    plant::{Plant, Powers, SENSOR_PERIOD},
+    refusal::Refusal,
+    request::{Request, answer},
+};
+
+const STATUS_PERIOD: Duration = SENSOR_PERIOD;
+const DOWN_FOR: Duration = Duration::from_secs(1);
+const STARTS_FOR: Duration = Duration::from_secs(2);
+
+const MCU_STILL_SHUT_DOWN: &str = "Can not update MCU 'mcu' config as it is shutdown";
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum Arrival {
+    #[default]
+    Ready,
+    Starting,
+    Failed(String),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Effect {
+    Send {
+        connection: ConnectionId,
+        message: Value,
+    },
+    Vanish,
+    Appear,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Host {
+    pub process: u32,
+    pub user: u32,
+    pub group: u32,
+}
+
+#[derive(Debug)]
+enum Presence {
+    Here(Box<Klippy>),
+    Away { back_at: Option<Duration> },
+}
+
+#[derive(Debug)]
+struct Startup {
+    ends_at: Duration,
+    arrival: Arrival,
+}
+
+#[derive(Debug)]
 pub struct SimulatedPrinter {
-    status: StatusTree,
+    now: Duration,
+    next_tick: Duration,
+    gcodes: PathBuf,
+    host: Host,
+    plant: Plant,
+    presence: Presence,
+    startup: Option<Startup>,
+    connections: BTreeMap<ConnectionId, Connection>,
+    scripts: Vec<String>,
+    effects: Vec<Effect>,
 }
 
 impl SimulatedPrinter {
-    pub fn status(&self) -> &StatusTree {
-        &self.status
+    pub fn new(gcodes: PathBuf, host: Host, arrival: Arrival) -> Self {
+        let mut printer = Self {
+            now: Duration::ZERO,
+            next_tick: STATUS_PERIOD,
+            gcodes,
+            host,
+            plant: Plant::default(),
+            presence: Presence::Away { back_at: None },
+            startup: None,
+            connections: BTreeMap::new(),
+            scripts: Vec::new(),
+            effects: Vec::new(),
+        };
+
+        printer.appear(arrival);
+        printer.effects.clear();
+        printer
     }
-}
 
-impl Default for SimulatedPrinter {
-    fn default() -> Self {
-        let mut status = StatusTree::default();
+    pub fn now(&self) -> Duration {
+        self.now
+    }
 
-        status.insert(
-            "toolhead",
-            json!({
-                "homed_axes": "",
-                "position": [0.0, 0.0, 0.0, 0.0],
-                "axis_minimum": [0.0, 0.0, -2.0, 0.0],
-                "axis_maximum": [235.0, 235.0, 250.0, 0.0],
-                "extruder": "extruder",
-                "max_velocity": 300.0,
-                "max_accel": 5000.0
-            }),
-        );
+    pub fn scripts(&self) -> &[String] {
+        &self.scripts
+    }
 
-        for heater in ["extruder", "heater_bed"] {
-            status.insert(
-                heater,
-                json!({"temperature": AMBIENT, "target": 0.0, "power": 0.0}),
-            );
+    pub fn status(&self) -> StatusTree {
+        let Presence::Here(klippy) = &self.presence else {
+            return StatusTree::default();
+        };
+
+        klippy
+            .object_names()
+            .into_iter()
+            .filter_map(|name| {
+                let status = klippy.object(&name)?;
+
+                Some((name, status))
+            })
+            .collect()
+    }
+
+    pub fn take_effects(&mut self) -> Vec<Effect> {
+        std::mem::take(&mut self.effects)
+    }
+
+    pub fn advance(&mut self, elapsed: Duration) {
+        let end = self.now + elapsed;
+
+        while self.now < end {
+            let mut next = end.min(self.next_tick);
+
+            for moment in [self.wakes_at(), self.arrives_at()].into_iter().flatten() {
+                next = next.min(moment.max(self.now));
+            }
+
+            self.spend(next.saturating_sub(self.now));
+
+            if self.now == self.next_tick {
+                self.next_tick += STATUS_PERIOD;
+                self.read_sensors();
+                self.settle();
+                self.send_updates();
+            } else {
+                self.settle();
+            }
+        }
+    }
+
+    pub fn opened(&mut self, connection: ConnectionId) {
+        self.connections.insert(connection, Connection::default());
+    }
+
+    pub fn closed(&mut self, connection: ConnectionId) {
+        self.connections.remove(&connection);
+    }
+
+    pub fn receive(&mut self, connection: ConnectionId, message: &[u8]) {
+        let Some(request) = Request::read(message) else {
+            return;
+        };
+        let asker = Asker::Request {
+            connection,
+            id: request.id.clone(),
+        };
+
+        match self.handle(connection, &request, asker) {
+            Ok(None) => {}
+            Ok(Some(result)) => self.send_answer(connection, request.id, Ok(result)),
+            Err(refusal) => self.send_answer(connection, request.id, Err(refusal)),
         }
 
-        status.insert(
-            "print_stats",
-            json!({
-                "filename": "",
-                "total_duration": 0.0,
-                "print_duration": 0.0,
-                "filament_used": 0.0,
-                "state": "standby",
-                "message": "",
-                "info": {"total_layer": null, "current_layer": null}
-            }),
-        );
+        self.settle();
+    }
 
-        Self { status }
+    pub fn call_remote_method(&mut self, method: &str, params: &Fields) -> bool {
+        let calls: Vec<Effect> = self
+            .connections
+            .iter()
+            .filter_map(|(connection, known)| {
+                Some(Effect::Send {
+                    connection: *connection,
+                    message: with_params(known.remote_methods.get(method)?, params.clone()),
+                })
+            })
+            .collect();
+        let has_listener = !calls.is_empty();
+
+        self.effects.extend(calls);
+        has_listener
+    }
+
+    pub fn set_filament(&mut self, has_filament: bool) {
+        self.plant.has_filament = has_filament;
+
+        if let Some(klippy) = self.klippy() {
+            klippy.note_filament(has_filament);
+        }
+
+        self.settle();
+    }
+
+    pub fn shut_down(&mut self, reason: &str) {
+        if let Some(klippy) = self.klippy() {
+            klippy.shut_down(reason);
+        }
+
+        self.settle();
+    }
+
+    pub fn finish_startup(&mut self, arrival: Arrival) {
+        self.startup = None;
+
+        if arrival == Arrival::Ready {
+            self.plant.is_mcu_halted = false;
+        }
+
+        if let Some(klippy) = self.klippy() {
+            match arrival {
+                Arrival::Ready => klippy.become_ready(),
+                Arrival::Starting => {}
+                Arrival::Failed(reason) => klippy.fail(&reason),
+            }
+        }
+
+        self.settle();
+    }
+
+    pub fn vanish(&mut self) {
+        if matches!(self.presence, Presence::Here(_)) {
+            self.effects.push(Effect::Vanish);
+        }
+
+        self.presence = Presence::Away { back_at: None };
+        self.startup = None;
+        self.connections.clear();
+    }
+
+    pub fn appear(&mut self, arrival: Arrival) {
+        self.vanish();
+        self.presence = Presence::Here(Box::new(Klippy::starting(
+            self.now,
+            &self.plant,
+            &self.gcodes,
+        )));
+        self.effects.push(Effect::Appear);
+        self.finish_startup(arrival);
+    }
+
+    fn klippy(&mut self) -> Option<&mut Klippy> {
+        match &mut self.presence {
+            Presence::Here(klippy) => Some(klippy),
+            Presence::Away { .. } => None,
+        }
+    }
+
+    fn wakes_at(&self) -> Option<Duration> {
+        match &self.presence {
+            Presence::Here(klippy) => klippy.wakes_at(),
+            Presence::Away { back_at } => *back_at,
+        }
+    }
+
+    fn arrives_at(&self) -> Option<Duration> {
+        self.startup.as_ref().map(|startup| startup.ends_at)
+    }
+
+    fn spend(&mut self, elapsed: Duration) {
+        self.now += elapsed;
+
+        if let Some(klippy) = self.klippy() {
+            klippy.spend(elapsed);
+        }
+    }
+
+    fn read_sensors(&mut self) {
+        let powers = self
+            .klippy()
+            .map_or_else(Powers::default, |klippy| klippy.powers());
+
+        self.plant.spend_sensor_period(powers);
+
+        if let Presence::Here(klippy) = &mut self.presence {
+            klippy.read_sensors(&self.plant);
+        }
+    }
+
+    fn settle(&mut self) {
+        if let Some(startup) = self.startup.take_if(|startup| startup.ends_at <= self.now) {
+            self.finish_startup(startup.arrival);
+            return;
+        }
+
+        match &mut self.presence {
+            Presence::Here(klippy) => {
+                klippy.settle();
+
+                let events = klippy.take_events();
+
+                self.handle_events(events);
+            }
+
+            Presence::Away {
+                back_at: Some(moment),
+            } if *moment <= self.now => self.return_from_restart(),
+
+            Presence::Away { .. } => {}
+        }
+    }
+
+    fn return_from_restart(&mut self) {
+        let arrival = if self.plant.is_mcu_halted {
+            Arrival::Failed(MCU_STILL_SHUT_DOWN.to_owned())
+        } else {
+            Arrival::Ready
+        };
+
+        self.appear(Arrival::Starting);
+        self.startup = Some(Startup {
+            ends_at: self.now + STARTS_FOR,
+            arrival,
+        });
+    }
+
+    fn handle_events(&mut self, events: Vec<Event>) {
+        for event in events {
+            match event {
+                Event::Output(line) => self.send_output(&line),
+
+                Event::Answer {
+                    asker: Asker::Request { connection, id },
+                    outcome,
+                } => self.send_answer(connection, id, outcome),
+
+                Event::Answer { .. } => {}
+                Event::Left(departure) => self.leave(departure),
+            }
+        }
+    }
+
+    fn leave(&mut self, departure: Departure) {
+        let is_shut_down = self
+            .klippy()
+            .is_some_and(|klippy| klippy.state() == KlippyState::Shutdown);
+
+        self.plant.is_mcu_halted = match departure {
+            Departure::Restart => self.plant.is_mcu_halted || is_shut_down,
+            Departure::FirmwareRestart => false,
+        };
+        self.vanish();
+        self.presence = Presence::Away {
+            back_at: Some(self.now + DOWN_FOR),
+        };
+    }
+
+    fn send_answer(
+        &mut self,
+        connection: ConnectionId,
+        id: Value,
+        outcome: Result<Value, Refusal>,
+    ) {
+        if self.connections.contains_key(&connection)
+            && let Some(message) = answer(id, outcome)
+        {
+            self.effects.push(Effect::Send {
+                connection,
+                message,
+            });
+        }
+    }
+
+    fn send_output(&mut self, line: &str) {
+        for (connection, known) in &self.connections {
+            if let Some(template) = &known.output {
+                let params = Map::from_iter([("response".to_owned(), line.into())]);
+
+                self.effects.push(Effect::Send {
+                    connection: *connection,
+                    message: with_params(template, params),
+                });
+            }
+        }
+    }
+
+    fn send_updates(&mut self) {
+        let Presence::Here(klippy) = &self.presence else {
+            return;
+        };
+        let now = self.now.as_secs_f64();
+        let mut objects: BTreeMap<String, Fields> = BTreeMap::new();
+
+        for (connection, known) in &mut self.connections {
+            let Some(subscription) = &mut known.subscription else {
+                continue;
+            };
+
+            for name in subscription.query.objects() {
+                if !objects.contains_key(name) {
+                    objects.insert(name.to_owned(), fields_of(klippy, name));
+                }
+            }
+
+            let current = subscription
+                .query
+                .answer(|name| objects.get(name).cloned().unwrap_or_default());
+
+            if let Some(message) = subscription.update(now, current) {
+                self.effects.push(Effect::Send {
+                    connection: *connection,
+                    message,
+                });
+            }
+        }
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use tiller_protocol::objects::{EXTRUDER, Heater, PRINT_STATS, PrintStats, TOOLHEAD, Toolhead};
-
-    use super::*;
-
-    #[test]
-    fn a_fresh_printer_reads_through_the_protocol_types() {
-        let printer = SimulatedPrinter::default();
-        let status = printer.status();
-
-        assert!(!status.read::<Heater>(EXTRUDER).unwrap().is_heating());
-        assert!(!status.read::<Toolhead>(TOOLHEAD).unwrap().is_homed());
-        assert!(
-            !status
-                .read::<PrintStats>(PRINT_STATS)
-                .unwrap()
-                .state
-                .is_active()
-        );
+fn fields_of(klippy: &Klippy, name: &str) -> Fields {
+    match klippy.object(name) {
+        Some(Value::Object(fields)) => fields,
+        _ => Map::new(),
     }
 }

@@ -1,0 +1,153 @@
+use crate::{
+    motion::Motion,
+    position::{Axis, EXTRUDER_AXIS, Position, difference, travel},
+    refusal::Refusal,
+};
+
+pub const AXIS_MINIMUM: Position = [0.0, 0.0, -2.0, 0.0];
+pub const AXIS_MAXIMUM: Position = [235.0, 235.0, 250.0, 0.0];
+pub const ENDSTOPS: [f64; 3] = [0.0, 0.0, 0.0];
+
+pub const MAX_VELOCITY: f64 = 300.0;
+pub const MAX_ACCEL: f64 = 5000.0;
+pub const MAX_Z_VELOCITY: f64 = 15.0;
+pub const MAX_EXTRUDE_ONLY_VELOCITY: f64 = 120.0;
+pub const MAX_EXTRUDE_ONLY_DISTANCE: f64 = 50.0;
+pub const HOMING_SPEEDS: [f64; 3] = [50.0, 50.0, 10.0];
+
+const HOMING_RETRACT_SECONDS: f64 = 1.0;
+const SMALLEST_MOVE: f64 = 0.000_000_001;
+
+#[derive(Clone, Debug, Default)]
+pub struct Toolhead {
+    commanded: Position,
+    is_homed: [bool; 3],
+    is_enabled: [bool; 4],
+    pub motion: Motion,
+}
+
+impl Toolhead {
+    pub fn commanded(&self) -> Position {
+        self.commanded
+    }
+
+    pub fn homed_axes(&self) -> String {
+        Axis::ALL
+            .into_iter()
+            .filter(|axis| self.is_homed[axis.index()])
+            .map(Axis::name)
+            .collect()
+    }
+
+    pub fn is_homed(&self, axis: Axis) -> bool {
+        self.is_homed[axis.index()]
+    }
+
+    pub fn is_enabled(&self) -> [bool; 4] {
+        self.is_enabled
+    }
+
+    pub fn turn_motors_off(&mut self) {
+        self.is_homed = [false; 3];
+        self.is_enabled = [false; 4];
+    }
+
+    pub fn is_at_endstop(&self, axis: Axis) -> bool {
+        self.is_homed(axis) && self.motion.position()[axis.index()] <= ENDSTOPS[axis.index()]
+    }
+
+    pub fn move_to(
+        &mut self,
+        target: Position,
+        speed: f64,
+        can_extrude: bool,
+    ) -> Result<(), Refusal> {
+        let step = difference(target, self.commanded);
+        let distance = travel(self.commanded, target);
+        let extruded = step[EXTRUDER_AXIS];
+        let is_extrude_only = distance < SMALLEST_MOVE;
+
+        if is_extrude_only && extruded == 0.0 {
+            return Ok(());
+        }
+
+        if !is_extrude_only {
+            self.check_limits(target, step)?;
+        }
+
+        if extruded != 0.0 {
+            check_extrusion(extruded, is_extrude_only || extruded < 0.0, can_extrude)?;
+        }
+
+        let seconds = if is_extrude_only {
+            extruded.abs() / speed.min(MAX_EXTRUDE_ONLY_VELOCITY)
+        } else {
+            let along = distance / speed.min(MAX_VELOCITY);
+
+            along.max(step[Axis::Z.index()].abs() / MAX_Z_VELOCITY)
+        };
+
+        for (enabled, moved) in self.is_enabled.iter_mut().zip(step) {
+            *enabled |= moved != 0.0;
+        }
+
+        self.motion.push(self.commanded, target, seconds);
+        self.commanded = target;
+
+        Ok(())
+    }
+
+    pub fn dwell(&mut self, seconds: f64) {
+        self.motion.push(self.commanded, self.commanded, seconds);
+    }
+
+    pub fn seek_endstop(&mut self, axis: Axis) {
+        let index = axis.index();
+        let mut found = self.commanded;
+
+        found[index] = ENDSTOPS[index];
+
+        let seconds = travel(self.commanded, found) / HOMING_SPEEDS[index] + HOMING_RETRACT_SECONDS;
+
+        self.motion.push(self.commanded, found, seconds);
+        self.commanded = found;
+        self.is_enabled[index] = true;
+    }
+
+    pub fn note_homed(&mut self, axis: Axis) {
+        self.is_homed[axis.index()] = true;
+    }
+
+    fn check_limits(&self, target: Position, step: Position) -> Result<(), Refusal> {
+        for index in Axis::ALL.map(Axis::index) {
+            if step[index] == 0.0 {
+                continue;
+            }
+
+            if !self.is_homed[index] {
+                return Err(Refusal::NotHomed { target });
+            }
+
+            if !(AXIS_MINIMUM[index]..=AXIS_MAXIMUM[index]).contains(&target[index]) {
+                return Err(Refusal::OutOfRange { target });
+            }
+        }
+
+        Ok(())
+    }
+}
+
+fn check_extrusion(length: f64, is_alone: bool, can_extrude: bool) -> Result<(), Refusal> {
+    if !can_extrude {
+        return Err(Refusal::TooColdToExtrude);
+    }
+
+    if is_alone && length.abs() > MAX_EXTRUDE_ONLY_DISTANCE {
+        return Err(Refusal::ExtrudeTooLong {
+            length,
+            longest: MAX_EXTRUDE_ONLY_DISTANCE,
+        });
+    }
+
+    Ok(())
+}

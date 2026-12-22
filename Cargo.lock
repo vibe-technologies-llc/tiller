@@ -6256,9 +6256,12 @@ name = "tiller-sim"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "parking_lot 0.13.0",
  "serde_json",
+ "tempfile",
  "thiserror 2.0.21",
  "tiller-protocol",
+ "tokio",
 ]
 
 [[package]]

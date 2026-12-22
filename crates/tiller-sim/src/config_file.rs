@@ -1,0 +1,173 @@
+use std::{collections::BTreeMap, path::Path};
+
+use serde_json::{Map, Value, json};
+
+use crate::{
+    heater::{COLDEST, COLDEST_EXTRUSION, HOTTEST_BED, HOTTEST_EXTRUDER},
+    idle::IDLE_TIMEOUT,
+    macros::Macros,
+    mesh::{MESH_MAXIMUM, MESH_MINIMUM, POINTS_BETWEEN_PROBES, PROBES_PER_AXIS},
+    toolhead::{
+        AXIS_MAXIMUM, AXIS_MINIMUM, ENDSTOPS, HOMING_SPEEDS, MAX_ACCEL, MAX_EXTRUDE_ONLY_DISTANCE,
+        MAX_EXTRUDE_ONLY_VELOCITY, MAX_VELOCITY, MAX_Z_VELOCITY,
+    },
+};
+
+#[derive(Clone, Debug)]
+pub struct ConfigFile {
+    raw: Value,
+    settings: Value,
+    pending: BTreeMap<String, Option<Value>>,
+}
+
+impl ConfigFile {
+    pub fn new(gcodes: &Path) -> Self {
+        let mut sections = sections(gcodes);
+
+        for (name, options) in Macros::sections() {
+            sections.insert(name, options);
+        }
+
+        let raw: Map<String, Value> = sections
+            .iter()
+            .map(|(name, options)| (name.clone(), as_written(options)))
+            .collect();
+        let settings: Map<String, Value> = sections
+            .into_iter()
+            .map(|(name, options)| (name.to_lowercase(), options))
+            .collect();
+
+        Self {
+            raw: Value::Object(raw),
+            settings: Value::Object(settings),
+            pending: BTreeMap::new(),
+        }
+    }
+
+    pub fn change(&mut self, section: String, options: Option<Value>) {
+        self.pending.insert(section, options);
+    }
+
+    pub fn status(&self) -> Value {
+        json!({
+            "config": self.raw,
+            "settings": self.settings,
+            "warnings": [],
+            "save_config_pending": !self.pending.is_empty(),
+            "save_config_pending_items": self.pending
+        })
+    }
+}
+
+fn sections(gcodes: &Path) -> Map<String, Value> {
+    let sections = json!({
+        "printer": {
+            "kinematics": "corexy",
+            "max_velocity": MAX_VELOCITY,
+            "max_accel": MAX_ACCEL,
+            "max_z_velocity": MAX_Z_VELOCITY,
+            "minimum_cruise_ratio": 0.5,
+            "square_corner_velocity": 5.0
+        },
+        "mcu": {"serial": "/dev/serial/by-id/usb-Klipper_simulated-if00"},
+        "stepper_x": stepper(0),
+        "stepper_y": stepper(1),
+        "stepper_z": stepper(2),
+        "extruder": {
+            "nozzle_diameter": 0.4,
+            "filament_diameter": 1.75,
+            "min_temp": COLDEST,
+            "max_temp": HOTTEST_EXTRUDER,
+            "min_extrude_temp": COLDEST_EXTRUSION,
+            "max_power": 1.0,
+            "max_extrude_only_distance": MAX_EXTRUDE_ONLY_DISTANCE,
+            "max_extrude_only_velocity": MAX_EXTRUDE_ONLY_VELOCITY,
+            "pressure_advance": 0.04,
+            "pressure_advance_smooth_time": 0.04,
+            "control": "pid",
+            "sensor_type": "ATC Semitec 104GT-2"
+        },
+        "heater_bed": {
+            "min_temp": COLDEST,
+            "max_temp": HOTTEST_BED,
+            "max_power": 1.0,
+            "control": "pid",
+            "sensor_type": "Generic 3950"
+        },
+        "temperature_sensor chamber": {
+            "sensor_type": "Generic 3950",
+            "min_temp": COLDEST,
+            "max_temp": 100.0
+        },
+        "fan": {"pin": "PA8", "max_power": 1.0, "off_below": 0.0},
+        "fan_generic exhaust": {"pin": "PA9", "max_power": 1.0, "off_below": 0.0},
+        "heater_fan hotend_fan": {
+            "pin": "PA10",
+            "heater": ["extruder"],
+            "heater_temp": 50.0,
+            "fan_speed": 1.0,
+            "max_power": 1.0,
+            "off_below": 0.0
+        },
+        "output_pin caselight": {"pin": "PB1", "pwm": true, "scale": 1.0, "value": 0.0},
+        "filament_switch_sensor runout": {
+            "switch_pin": "^PC1",
+            "pause_on_runout": true,
+            "pause_delay": 0.5,
+            "event_delay": 3.0
+        },
+        "virtual_sdcard": {"path": gcodes.display().to_string()},
+        "pause_resume": {"recover_velocity": 50.0},
+        "display_status": {},
+        "exclude_object": {},
+        "idle_timeout": {"timeout": IDLE_TIMEOUT.as_secs_f64()},
+        "bed_mesh": {
+            "speed": 50.0,
+            "horizontal_move_z": 5.0,
+            "mesh_min": MESH_MINIMUM,
+            "mesh_max": MESH_MAXIMUM,
+            "probe_count": [PROBES_PER_AXIS, PROBES_PER_AXIS],
+            "mesh_pps": [POINTS_BETWEEN_PROBES, POINTS_BETWEEN_PROBES],
+            "algorithm": "bicubic"
+        }
+    });
+
+    match sections {
+        Value::Object(sections) => sections,
+        _ => Map::new(),
+    }
+}
+
+fn stepper(axis: usize) -> Value {
+    json!({
+        "position_min": AXIS_MINIMUM[axis],
+        "position_max": AXIS_MAXIMUM[axis],
+        "position_endstop": ENDSTOPS[axis],
+        "homing_speed": HOMING_SPEEDS[axis]
+    })
+}
+
+fn as_written(options: &Value) -> Value {
+    options.as_object().map_or(Value::Null, |options| {
+        options
+            .iter()
+            .map(|(option, value)| (option.clone(), Value::String(text_of(value))))
+            .collect()
+    })
+}
+
+fn text_of(value: &Value) -> String {
+    match value {
+        Value::String(text) => text.clone(),
+        Value::Bool(true) => "True".to_owned(),
+        Value::Bool(false) => "False".to_owned(),
+
+        Value::Array(items) => {
+            let items: Vec<String> = items.iter().map(text_of).collect();
+
+            items.join(", ")
+        }
+
+        other => other.to_string(),
+    }
+}
