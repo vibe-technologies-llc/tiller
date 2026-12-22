@@ -1,2 +1,34 @@
 # tiller
-Frontend for Klipper/Moonraker
+
+Runs Klipper 3D printers. One Rust project in place of Moonraker and Mainsail:
+
+- **`tillerd`**, a server beside Klipper that speaks Moonraker's API, so slicers, KlipperScreen and
+  phone apps that know Moonraker keep working.
+- **A website**, served by `tillerd` itself, for any browser on any device.
+- **`tiller`**, a native desktop app for Linux, Windows and macOS.
+- **Android and iOS apps** on the same core.
+- **Adaptive purging** for Klipper: the nozzle is primed right beside the part.
+
+Tiller is at its very beginning. [`docs/ROADMAP.md`](docs/ROADMAP.md) lists what is still to be built.
+
+## Try it without a printer
+
+Needs current stable Rust, the `wasm32-unknown-unknown` target and `cargo-nextest`.
+
+```sh
+cargo xtask web
+cargo run -p tiller-server
+cargo run -p tiller-desktop
+```
+
+The website is then at `http://localhost:7125`.
+
+## Checking
+
+```sh
+cargo xtask check
+```
+
+## Licence
+
+AGPL-3.0-only.

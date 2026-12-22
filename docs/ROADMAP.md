@@ -1,0 +1,197 @@
+# Roadmap
+
+Open work only. A finished entry is deleted in the commit that finishes it, after what it established has
+moved into `CLAUDE.md`, a rules file or the code.
+
+## Entry format
+
+    - **[M] [needs: what comes first] Title.** Body, ending in **Done when** ...
+
+| Size | Means |
+|---|---|
+| `[S]` | One function or call site and its test |
+| `[M]` | One module or a few files, with tests |
+| `[L]` | Crosses crates, or needs a design settled first |
+
+`[decision]` marks an entry for the owner to rule on; it carries a recommendation. `[needs: ...]` names
+what has to land first. Sections are in the order to work through them, and so are the entries in one.
+
+## Foundations
+
+- **[L] A printer to pretend with.** `tiller-sim` prints one line and stops. Serve Klipper's socket: `info`,
+  `objects/list`, `objects/query`, `objects/subscribe`, `gcode/script`, `gcode/help`,
+  `gcode/subscribe_output`, `gcode/restart`, `gcode/firmware_restart`, `emergency_stop`, `pause_resume/*`,
+  `register_remote_method`. Heaters that warm, homing, moves, a print that advances through a file, shutdown
+  and restart. A library with its own clock for tests, and the binary in real time. **Done when** a test
+  heats, homes, prints and stops it over the socket without sleeping.
+- **[L] [needs: a printer to pretend with] The link to Klipper.** `tiller-klippy` only frames messages. Connect,
+  follow `info` to `ready`, match replies by id, hold one subscription for the union of what is asked, hand out
+  updates, reconnect. The emergency stop never waits. **Done when** the simulator is restarted under it and
+  every subscriber goes on without asking again.
+- **[L] The way in.** `tillerd` answers a GET with a query and nothing else. Serve JSON-RPC over `/websocket` and
+  `POST /server/jsonrpc`, bodies in JSON and form, the query's type hints, `server.connection.identify`,
+  `server.websocket.id`, notifications to every client through a bounded queue, and Moonraker's error codes.
+  **Done when** Mainsail loads against it and stays connected.
+- **[L] [needs: the link to Klipper, the way in] Printer endpoints.** `printer.*`: info, objects, subscriptions
+  per connection, scripts, print control, restarts, the emergency stop, `query_endstops`, and any other
+  endpoint Klipper lists, passed through. The refusals of `safety.md`. **Done when** a subscribed client sees a
+  simulated print from start to end.
+- **[M] The session in full.** `Session` in `tiller-client` ignores replies. Match them to calls, run the
+  opening sequence (identify, info, list, subscribe), keep temperature history and the console, tell what
+  changed, and say why an action is not offered. **Done when** a recorded conversation with a server is
+  replayed into it and the printer reads right at every step.
+- **[M] [needs: the session in full] The link of the native apps.** `tiller-link` holds an address and a
+  backoff. Add the WebSocket on `tokio`, a silence limit, reconnecting and dropping what was not sent. **Done
+  when** a session follows `tillerd` through a restart.
+
+## Files and jobs
+
+- **[L] Metadata.** `read_metadata` returns `MetadataNotBuilt`. Read PrusaSlicer, SuperSlicer, OrcaSlicer,
+  BambuStudio, Cura, Simplify3D, ideaMaker and KiriMoto: times, layers, heights, filament, temperatures,
+  thumbnails (PNG, JPEG, QOI), object names, and the bounds of the first layer. **Done when** a file of each
+  gives what Moonraker gives, in constant memory.
+- **[L] [needs: metadata] The file manager.** `tiller-files` has paths and roots only. `server.files.*`: list,
+  directories, upload, download, move, copy, delete, zip, metadata, thumbnails, `notify_filelist_changed`, disk
+  use, watching for changes made elsewhere. The file being printed is held. **Done when** OrcaSlicer uploads and
+  starts a print, and an edit over SSH shows up by itself.
+- **[M] [needs: the way in] The database.** `server.database.*` over `Store`: namespaces, nested keys, listing,
+  backups, compaction, protected namespaces. **Done when** Mainsail keeps its settings across a restart.
+- **[M] [needs: printer endpoints, the database] History.** Every job with its metadata, totals, reset,
+  `notify_history_changed`; a job cut off by a crash is closed at the next start. **Done when** a simulated print
+  is listed with its duration, filament and outcome.
+- **[M] [needs: history] The job queue.** `server.job_queue.*`, transition delay, pausing, loading the next print.
+  **Done when** three queued files print one after another in the simulator.
+- **[S] [needs: printer endpoints] Temperature and console stores.** `server.temperature_store` and
+  `server.gcode_store`, sized by configuration. **Done when** a client that just connected draws twenty minutes of
+  curve.
+- **[M] [needs: the file manager] Uploads from slicers that speak OctoPrint.** `/api/version`, `/api/files/local`,
+  `/api/job`, `/api/printer`. **Done when** PrusaSlicer's test button is green and its upload starts.
+- **[M] [needs: metadata] Cancelling one object.** Add object definitions to files whose slicer left only
+  comments, streamed. **Done when** a Cura file without labels can have one object cancelled.
+- **[L] [needs: the file manager] Time-lapse.** Frames on layer change, `ffmpeg` run as a program, the `timelapse`
+  root. **Done when** a simulated print yields a video.
+
+## Purging and Klipper macros
+
+- **[L] Adaptive purging.** Our own alternative to KAMP: `TILLER_PURGE` in `klipper/tiller-purge.cfg` as
+  `purge.md` describes, as a line or a blob, with its tests against described printers. **Done when** every
+  rendered purge stays on the bed, off the part, and extrudes the amount asked for.
+- **[M] [needs: adaptive purging, metadata, printer endpoints] First-layer bounds for the macro.** Before
+  starting a print, `tillerd` leaves the file's name, bounds and the `[purge]` settings in the macro's
+  variables, and starts the print anyway if the macro is not installed. **Done when** an unlabelled file is
+  purged beside its part.
+- **[M] [needs: adaptive purging] Parking near the part and an adaptive mesh.** `TILLER_PARK` waits for the last
+  degrees close to where the purge starts; `TILLER_MESH` probes only the part's area, over Klipper's own
+  adaptive mesh. **Done when** both render safely for the same printers as the purge.
+- **[M] [needs: the file manager] Installing the macros.** Put the files in place, add the `[include]`, show the
+  one line for `PRINT_START`, notice an older or edited copy, and offer to move from KAMP's settings. **Done
+  when** a fresh Klipper configuration purges after two presses.
+
+## The apps
+
+- **[L] [needs: the session in full] The website's shell.** The socket, routes, the sidebar and its phone form,
+  the emergency stop on every page, being offline, dialogs, toasts, the components pages are made of. **Done
+  when** it follows a simulated printer on a phone's width and on a desktop's.
+- **[L] [needs: the link of the native apps] The desktop app's shell.** The same in GPUI, with printers added by
+  address, remembered, and the text field and components pages are made of. **Done when** it follows a simulated
+  printer and comes back after the server restarts.
+- **[L] [needs: both shells] Dashboard.** Job with thumbnail, progress, layers and times; temperatures with a
+  chart, targets and presets; moving and homing; extruder, speed, flow, live Z offset; fans and outputs; macros;
+  cameras. Laid out by its owner. In both. **Done when** a print can be started, tuned, paused and cancelled from
+  it alone.
+- **[M] [needs: both shells] Console.** Coloured output, history, completion from `gcode/help`, filters. In both.
+  **Done when** a macro is found by typing part of it.
+- **[L] [needs: both shells, the file manager] Files.** Folders, sorting, columns, search, thumbnails, upload by
+  dropping, move, rename, delete, print, add to the queue; the configuration files with an editor that knows
+  Klipper's syntax. In both. **Done when** `printer.cfg` can be edited and Klipper restarted from it.
+- **[M] [needs: both shells, history] History and statistics.** The list, its filters, totals, charts, reprinting.
+  In both. **Done when** the last month's filament is one look away.
+- **[M] [needs: both shells, the job queue] Queue.** Adding, ordering, counts, pausing. In both. **Done when** the
+  order can be changed by dragging and by keyboard.
+- **[M] [needs: both shells] Bed mesh.** A surface that turns, a flat map, numbers, profiles, calibrating. In
+  both. **Done when** a corner that is too low is seen without reading a number.
+- **[L] [needs: both shells, metadata] G-code viewer.** Toolpaths by layer, coloured by feature, speed or tool,
+  following the print. Decoded once in `tiller-gcode`. In both. **Done when** a 100 MB file opens without the
+  window freezing.
+- **[M] [needs: both shells, webcams] Cameras.** MJPEG, snapshots and WebRTC, rotation, several at once. In both.
+  **Done when** a camera is seen on the dashboard and full size.
+- **[M] [needs: both shells, the host] Machine.** Load, versions, services, devices, logs, updates, endstops. In
+  both. **Done when** an update can be read about, started and followed.
+- **[M] [needs: both shells] Settings and themes.** Choose, import and edit a theme, presets, units, what is
+  confirmed, the dashboard's layout; kept on the server so every app agrees. In both. **Done when** a theme picked
+  in one app is offered in the other.
+- **[M] [needs: both shells] Several printers.** Switching, an overview of all, finding them on the network. In
+  both. **Done when** two simulated printers are watched side by side.
+- **[M] [needs: the desktop app's shell] Notifications and the tray.** Finished, failed, paused, filament out; the
+  tray with progress. On Linux, Windows and macOS. **Done when** a finished print is announced with the window
+  closed.
+- **[M] [needs: the website's shell] Install the website as an app.** A manifest, icons, an offline page. **Done
+  when** a phone opens it from its home screen without a browser bar.
+
+## The phone apps
+
+- **[L] [needs: the link of the native apps] The native boundary.** `tiller-mobile` lists the pages. Export a
+  printer to connect to, snapshots of what is shown, every action, and a callback when something changed.
+  **Done when** a test drives a simulated print through the exported functions alone.
+- **[L] [needs: the native boundary] The iOS app.** SwiftUI, built from Linux with xtool: printers, dashboard,
+  files, console, cameras, the emergency stop. **Done when** it installs on a phone and runs a simulated print.
+- **[L] [needs: the native boundary] The Android app.** The same in Compose. **Done when** a release APK runs a
+  simulated print in the emulator.
+- **[M] [needs: the iOS app, the Android app] A print on the lock screen.** A Live Activity on iOS, an ongoing
+  notification on Android. **Done when** progress is seen without unlocking.
+- **[M] [decision] Pushes while the app is closed.** They need a relay that holds Apple's and Google's keys.
+  Recommended: `tillerd` posts to an `ntfy`-compatible address of the owner's choosing first, and a relay of our
+  own later. **Done when** the owner has chosen and it is filed as work.
+
+## Host and safety
+
+- **[L] [needs: the way in] Who may come in.** Trusted networks, users, passwords hashed with Argon2, JWT and
+  refresh, API keys, one-shot tokens, CORS. Moonraker's `access.*`. **Done when** an unknown address is refused
+  everything but signing in.
+- **[M] [needs: the way in] The host.** `machine.system_info`, `machine.proc_stats`, services over D-Bus,
+  shutdown and reboot, peripherals, throttling on a Pi. Refused while printing. **Done when** Klipper's service can
+  be restarted from an app and never during a print.
+- **[M] [needs: the way in] Webcams.** `server.webcams.*`, from configuration and from clients. **Done when**
+  Mainsail's camera page works against it.
+- **[M] [needs: the host] Power devices.** GPIO, Klipper pins, HTTP, Tasmota, Shelly, Home Assistant, MQTT; off
+  after a print, on before one, locked while printing. **Done when** a pretend relay follows a simulated print.
+- **[L] [needs: the host] Updates.** Klipper and other Git repositories, system packages, tiller itself; shown
+  before they are run, rolled back when they fail. **Done when** a repository goes forward and back in a test.
+- **[M] [needs: the way in] Announcements, extensions and agents.** `server.announcements.*`,
+  `server.extensions.*`, remote methods, `connection.send_event`. **Done when** KlipperScreen and an agent run
+  against it.
+- **[S] [needs: the way in] Being found.** mDNS as `_moonraker._tcp`, so apps list the printer. **Done when** the
+  desktop app offers it without an address typed.
+
+## Other services
+
+- **[M] [needs: history] Spoolman.** The active spool, use reported by length, the proxy, a picker in the apps.
+  **Done when** a simulated print takes its filament off a spool.
+- **[M] [needs: printer endpoints] Notices.** Webhooks, ntfy, Discord, Telegram, Matrix and e-mail on print
+  events, with a camera picture. **Done when** each is tested against a pretend service.
+- **[M] [needs: printer endpoints] MQTT.** Status out, API in, Home Assistant discovery. **Done when** a broker in
+  a test sees a print.
+- **[S] [needs: the way in] Sensors and lights.** `server.sensors.*` and WLED. **Done when** a pretend strip
+  follows a print's state.
+
+## Coming from Moonraker
+
+- **[M] [needs: history, webcams] Bring everything along.** `tillerd import` reads history, database, webcams and
+  users from a running Moonraker over its API, and turns `moonraker.conf` into `tiller.toml`, saying what it
+  could not carry. **Done when** a recorded Moonraker is imported twice with the same result.
+- **[S] [needs: printer endpoints] Klipper's side of the setup.** Say in words what `printer.cfg` lacks
+  (`virtual_sdcard`, `pause_resume`, `display_status`) and offer to add it. **Done when** a bare configuration is
+  explained.
+
+## Shipping
+
+- **[L] Packages.** `tiller-server` and `tiller` for Debian and Ubuntu, Fedora and Arch, on `x86_64` and `aarch64`,
+  as `packaging.md` describes. **Done when** each installs in a clean container and `tillerd` starts.
+- **[M] [needs: packages] Releases.** `release.yml` builds every package on a tag and attaches them. **Done when** a
+  tag produces them all.
+- **[M] [needs: the desktop app's shell] Windows and macOS builds.** An installer and a disk image, on the same
+  release. **Done when** CI builds both and each opens a window.
+- **[S] [needs: printer endpoints] On a Pi.** Memory and load of `tillerd` during a print on a Raspberry Pi 3.
+  **Done when** the numbers are in the README and lower than Moonraker's.
+- **[M] [needs: the file manager] Fuzz what comes from outside.** Socket frames, JSON-RPC, G-code, thumbnails,
+  `RelativePath`, themes. **Done when** each target runs for ten minutes clean.

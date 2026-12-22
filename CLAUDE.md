@@ -1,0 +1,102 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+Tiller runs Klipper 3D printers. It replaces Moonraker and Mainsail with one Rust project:
+
+- **`tillerd`** runs beside Klipper on the printer's host. It speaks Moonraker's API, so slicers,
+  KlipperScreen, phone apps and Mainsail itself keep working against it.
+- **`tiller`** is the native desktop app, GPUI, for Linux, Windows and macOS.
+- **The phone apps** for Android and iOS, Compose and SwiftUI over the same Rust core.
+- **The web app** is the same pages as a website, for any browser on any device, with nothing to
+  install. `tillerd` serves it itself; there is no nginx.
+- **Macros** shipped for Klipper, first of them adaptive purging, our own answer to KAMP.
+
+Every app speaks the Moonraker API, so it also works against a stock Moonraker.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `crates/tiller-protocol` | The wire: JSON-RPC, calls and their replies, notifications, printer objects. Builds for wasm |
+| `crates/tiller-gcode` | Metadata, thumbnails, bounds and toolpaths out of G-code. Builds for wasm |
+| `crates/tiller-theme` | Colour tokens, the built-in themes, theme files. Builds for wasm |
+| `crates/tiller-client` | What every app shares: the session, the printer as known, pages, formatting. Builds for wasm |
+| `crates/tiller-link` | The WebSocket under a session, with reconnecting, for the desktop and phone apps |
+| `crates/tiller-klippy` | Client for Klipper's API socket |
+| `crates/tiller-config` | `tiller.toml` |
+| `crates/tiller-store` | What is kept on disk, on `redb` |
+| `crates/tiller-files` | File roots, and the paths into them that outsiders name |
+| `crates/tiller-machine` | The host: services, load, devices, power, updates |
+| `crates/tiller-server` | `tillerd`: the registry of endpoints, HTTP, WebSocket, the components |
+| `crates/tiller-web` | The website, Leptos compiled to wasm |
+| `crates/tiller-desktop` | `tiller`, the GPUI app |
+| `crates/tiller-mobile` | The phone apps' native boundary, through UniFFI |
+| `crates/tiller-bindgen` | Writes the Kotlin and Swift bindings for it |
+| `android/`, `ios/` | The phone apps, not started |
+| `crates/tiller-sim` | `tiller-sim`, a pretend Klipper for tests and for working without a printer |
+| `klipper/` | Macros installed into Klipper's configuration |
+| `packaging/` | Debian/Ubuntu, Fedora and Arch packages, the systemd unit |
+| `xtask/` | `cargo xtask`: the checks and the web build |
+| `docs/ROADMAP.md` | Open work |
+
+## Invariants
+
+1. **A print never depends on tiller.** Klipper reads the file itself; `tillerd` may crash, restart or
+   update in the middle of a print and the print goes on. `.claude/rules/safety.md`.
+2. **The emergency stop is always sent**, ahead of everything queued, with no question asked.
+   `.claude/rules/safety.md`.
+3. **A command never fires late.** What could not be sent is dropped, never replayed after a
+   reconnect. `.claude/rules/safety.md`.
+4. **Nothing disruptive runs during a print**: updates, reboots, service restarts are refused.
+   `.claude/rules/safety.md`.
+5. **A Moonraker client cannot tell the difference.** Method names, paths, shapes and error codes are
+   Moonraker's. `.claude/rules/moonraker-api.md`.
+6. **What an outsider names stays inside its root.** `.claude/rules/files.md`.
+7. **What is stored is migrated, never discarded.** `.claude/rules/store.md`.
+8. **Every app shows the same thing**, because state, words and numbers come from `tiller-client`.
+   `.claude/rules/apps.md`.
+9. **No test or development run touches a real printer.** `tiller-sim` stands in for one.
+
+## Commands
+
+| Task | Command |
+|---|---|
+| Everything a push needs | `cargo xtask check` |
+| Build | `cargo build --workspace` |
+| Test | `cargo nextest run --workspace` |
+| One crate's tests | `cargo nextest run -p tiller-protocol` |
+| Lint | `cargo clippy --workspace --all-targets -- -D warnings` |
+| Format | `rust-formatter .` (check: `rust-formatter --check .`) |
+| No-comment check | `cargo xtask comments` |
+| Build the website into `dist/web` | `cargo xtask web` |
+| Pretend printer | `cargo run -p tiller-sim -- --socket /tmp/tiller-sim.sock` |
+| Server | `cargo run -p tiller-server -- --config tiller.toml` |
+| Desktop app | `cargo run -p tiller-desktop -- --page dashboard` |
+
+The website needs the `wasm32-unknown-unknown` target; `wasm-bindgen` comes with `xtask`.
+
+## Rules files
+
+| File | Covers |
+|---|---|
+| `code-style.md` | No comments, imports, paragraphs, lints (always loaded) |
+| `errors.md` | One enum per crate, one variant per failure (always loaded) |
+| `roadmap.md` | How `docs/ROADMAP.md` is kept (always loaded) |
+| `safety.md` | What may be sent to a printer, and when (always loaded) |
+| `architecture.md` | Which crate may depend on which, and where a thing belongs |
+| `dependencies.md` | Versions, pure Rust, the choices already made |
+| `moonraker-api.md` | Compatibility: names, shapes, codes, where the reference is |
+| `server.md` | Registry, components, connections, configuration |
+| `store.md` | Tables, schema, migrations |
+| `files.md` | Roots, paths, uploads, metadata |
+| `klippy.md` | Klipper's socket and the simulator |
+| `purge.md` | Adaptive purging: the macro, the numbers, what it must never do |
+| `apps.md` | What every app shares, and how they stay alike |
+| `web.md` | Leptos, the build, how it is served |
+| `desktop.md` | GPUI, the pin, threads |
+| `mobile.md` | The phone apps, their native boundary, notifications |
+| `look.md` | Theme tokens, the default look, theme files |
+| `packaging.md` | The packages, the systemd unit, CI |

@@ -1,0 +1,136 @@
+use serde::de::DeserializeOwned;
+use serde_json::{Value, json};
+use thiserror::Error;
+
+use crate::StatusTree;
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Notification {
+    KlippyReady,
+    KlippyShutdown,
+    KlippyDisconnected,
+    StatusUpdate { status: StatusTree, eventtime: f64 },
+    GcodeResponse { line: String },
+    Unrecognised { method: String, params: Value },
+}
+
+#[derive(Debug, Error)]
+pub enum NotificationError {
+    #[error("{method} carries no argument {index}")]
+    MissingArgument { method: String, index: usize },
+    #[error("{method} carries an argument {index} of another shape")]
+    WrongArgument {
+        method: String,
+        index: usize,
+        #[source]
+        source: serde_json::Error,
+    },
+}
+
+const KLIPPY_READY: &str = "notify_klippy_ready";
+const KLIPPY_SHUTDOWN: &str = "notify_klippy_shutdown";
+const KLIPPY_DISCONNECTED: &str = "notify_klippy_disconnected";
+const STATUS_UPDATE: &str = "notify_status_update";
+const GCODE_RESPONSE: &str = "notify_gcode_response";
+
+impl Notification {
+    pub fn read(method: &str, params: Value) -> Result<Self, NotificationError> {
+        Ok(match method {
+            KLIPPY_READY => Self::KlippyReady,
+            KLIPPY_SHUTDOWN => Self::KlippyShutdown,
+            KLIPPY_DISCONNECTED => Self::KlippyDisconnected,
+
+            STATUS_UPDATE => Self::StatusUpdate {
+                status: argument(method, &params, 0)?,
+                eventtime: argument(method, &params, 1)?,
+            },
+
+            GCODE_RESPONSE => Self::GcodeResponse {
+                line: argument(method, &params, 0)?,
+            },
+
+            _ => Self::Unrecognised {
+                method: method.to_owned(),
+                params,
+            },
+        })
+    }
+
+    pub fn method(&self) -> &str {
+        match self {
+            Self::KlippyReady => KLIPPY_READY,
+            Self::KlippyShutdown => KLIPPY_SHUTDOWN,
+            Self::KlippyDisconnected => KLIPPY_DISCONNECTED,
+            Self::StatusUpdate { .. } => STATUS_UPDATE,
+            Self::GcodeResponse { .. } => GCODE_RESPONSE,
+            Self::Unrecognised { method, .. } => method,
+        }
+    }
+
+    pub fn params(&self) -> Value {
+        match self {
+            Self::KlippyReady | Self::KlippyShutdown | Self::KlippyDisconnected => Value::Null,
+            Self::StatusUpdate { status, eventtime } => json!([status, eventtime]),
+            Self::GcodeResponse { line } => json!([line]),
+            Self::Unrecognised { params, .. } => params.clone(),
+        }
+    }
+}
+
+fn argument<T: DeserializeOwned>(
+    method: &str,
+    params: &Value,
+    index: usize,
+) -> Result<T, NotificationError> {
+    let value = params
+        .get(index)
+        .ok_or_else(|| NotificationError::MissingArgument {
+            method: method.to_owned(),
+            index,
+        })?;
+
+    T::deserialize(value).map_err(|source| NotificationError::WrongArgument {
+        method: method.to_owned(),
+        index,
+        source,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_notification_survives_the_wire() {
+        let sent = [
+            Notification::KlippyReady,
+            Notification::GcodeResponse {
+                line: "// probe at 1,2".to_owned(),
+            },
+            Notification::StatusUpdate {
+                status: serde_json::from_value(json!({"fan": {"speed": 1.0}})).unwrap(),
+                eventtime: 12.5,
+            },
+            Notification::Unrecognised {
+                method: "notify_timelapse_event".to_owned(),
+                params: json!([{"action": "render"}]),
+            },
+        ];
+
+        for notification in sent {
+            let read = Notification::read(notification.method(), notification.params()).unwrap();
+
+            assert_eq!(read, notification);
+        }
+    }
+
+    #[test]
+    fn a_status_update_without_a_time_is_refused_by_name() {
+        let refused = Notification::read(STATUS_UPDATE, json!([{}])).unwrap_err();
+
+        assert!(matches!(
+            refused,
+            NotificationError::MissingArgument { index: 1, .. }
+        ));
+    }
+}

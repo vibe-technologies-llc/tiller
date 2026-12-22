@@ -1,0 +1,137 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "xtask"]
+default-members = [
+    "crates/tiller-client",
+    "crates/tiller-config",
+    "crates/tiller-desktop",
+    "crates/tiller-files",
+    "crates/tiller-gcode",
+    "crates/tiller-klippy",
+    "crates/tiller-link",
+    "crates/tiller-machine",
+    "crates/tiller-protocol",
+    "crates/tiller-server",
+    "crates/tiller-sim",
+    "crates/tiller-store",
+    "crates/tiller-theme"
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-only"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+dead_code = "deny"
+unused_variables = "deny"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+must_use_candidate = "allow"
+
+[workspace.dependencies]
+tiller-client.path = "crates/tiller-client"
+tiller-config.path = "crates/tiller-config"
+tiller-files.path = "crates/tiller-files"
+tiller-gcode.path = "crates/tiller-gcode"
+tiller-klippy.path = "crates/tiller-klippy"
+tiller-link.path = "crates/tiller-link"
+tiller-machine.path = "crates/tiller-machine"
+tiller-protocol.path = "crates/tiller-protocol"
+tiller-server.path = "crates/tiller-server"
+tiller-sim.path = "crates/tiller-sim"
+tiller-store.path = "crates/tiller-store"
+tiller-theme.path = "crates/tiller-theme"
+
+anyhow = "1.0.105"
+async-channel = "2.5.0"
+axum = {
+    version = "0.8.9",
+    default-features = false,
+    features = ["http1", "json", "query", "tokio", "ws"]
+}
+clap = { version = "4.6.10", features = ["derive"] }
+console_error_panic_hook = "0.1.7"
+futures-util = { version = "0.3.34", default-features = false, features = ["sink", "std"] }
+gpui = {
+    git = "https://github.com/zed-industries/gpui",
+    rev = "3a887c8b1ecff68d0783a5383626f877ffda44fb",
+    default-features = false,
+    features = ["font-kit"]
+}
+gpui_platform = {
+    git = "https://github.com/zed-industries/gpui",
+    rev = "3a887c8b1ecff68d0783a5383626f877ffda44fb",
+    default-features = false,
+    features = ["font-kit", "image"]
+}
+leptos = { version = "0.8.23", default-features = false, features = ["csr"] }
+mime_guess = { version = "2.0.5", default-features = false }
+parking_lot = "0.13.0"
+redb = "5.0.1"
+rust-embed = "8.14.0"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+tempfile = "3.27.0"
+thiserror = "2.0.21"
+tokio = {
+    version = "1.55.0",
+    default-features = false,
+    features = ["fs", "io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"]
+}
+tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["connect"] }
+toml = {
+    version = "1.2.3",
+    default-features = false,
+    features = ["display", "parse", "serde", "std"]
+}
+tower = { version = "0.5.3", default-features = false, features = ["util"] }
+tracing = "0.1.45"
+tracing-subscriber = {
+    version = "0.3.24",
+    default-features = false,
+    features = ["ansi", "env-filter", "fmt"]
+}
+uniffi = { version = "0.33.0", default-features = false }
+wasm-bindgen = "=0.2.130"
+wasm-bindgen-cli-support = "=0.2.130"
+web-sys = "0.3.107"
+
+[patch.crates-io]
+calloop = {
+    git = "https://github.com/zed-industries/calloop",
+    rev = "3759371fee14c40066d64777e2a36b6ffcc22590"
+}
+khronos-egl = {
+    git = "https://github.com/zed-industries/khronos-egl",
+    rev = "42214b36347b108fd9630ca6254b96dde59e04fe"
+}
+
+[profile.dev]
+debug = "line-tables-only"
+split-debuginfo = "unpacked"
+
+[profile.dev.package."*"]
+debug = false
+opt-level = 2
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+
+[profile.mobile]
+inherits = "release"
+panic = "unwind"
+
+[profile.web]
+inherits = "release"
+opt-level = "z"
+lto = "fat"
+panic = "abort"

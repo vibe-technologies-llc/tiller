@@ -1,0 +1,22 @@
+---
+paths:
+  - "crates/tiller-theme/**"
+  - "crates/tiller-web/**"
+  - "crates/tiller-desktop/**"
+---
+
+# The look
+
+Cold, dark, blue: a quiet instrument in a workshop. **Glacier** is the default, and the owner's standing
+preference is dark, cold themes with a blue accent.
+
+- **Blue is for what can be acted on or is selected**, and nothing else. State has colours of its own:
+  `good`, `warning`, `danger`; `heat` is for heaters and `cool` for fans and cooling.
+- Depth is `ground`, `panel`, `raised`, `hover`, each a step lighter, with one-pixel `border`s. No
+  shadows, no gradients, small radii.
+- IBM Plex Sans for words, Lilex for every number, both in `assets/fonts` with their licences.
+- **A theme is a TOML file** naming a scheme and the tokens of `Palette`. A new token goes into every
+  built-in theme, and older files without it keep loading with a value derived from the ones they have.
+- Every ink reads at 4.5:1 on every surface it is drawn on;
+  `every_ink_reads_on_every_surface_it_is_drawn_on` holds the built-in themes to it.
+- Chart lines take their colours from the theme, told apart by name beside the line too.

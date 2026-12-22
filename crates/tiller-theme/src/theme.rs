@@ -1,0 +1,78 @@
+use std::fmt::Write as _;
+
+use serde::{Deserialize, Serialize};
+
+use crate::{Colour, ThemeError};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Scheme {
+    Dark,
+    Light,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+pub struct Palette {
+    pub ground: Colour,
+    pub panel: Colour,
+    pub raised: Colour,
+    pub hover: Colour,
+    pub border: Colour,
+    pub text: Colour,
+    pub muted: Colour,
+    pub accent: Colour,
+    pub accent_ink: Colour,
+    pub good: Colour,
+    pub warning: Colour,
+    pub danger: Colour,
+    pub heat: Colour,
+    pub cool: Colour,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+pub struct Theme {
+    pub name: String,
+    pub scheme: Scheme,
+    pub palette: Palette,
+}
+
+impl Theme {
+    pub fn from_toml(text: &str) -> Result<Self, ThemeError> {
+        Ok(toml::from_str(text)?)
+    }
+
+    pub fn css_variables(&self) -> String {
+        let scheme = match self.scheme {
+            Scheme::Dark => "dark",
+            Scheme::Light => "light",
+        };
+        let mut css = format!("color-scheme:{scheme};");
+
+        for (name, colour) in self.palette.tokens() {
+            let _ = write!(css, "--{name}:{colour};");
+        }
+
+        css
+    }
+}
+
+impl Palette {
+    pub fn tokens(&self) -> [(&'static str, Colour); 14] {
+        [
+            ("ground", self.ground),
+            ("panel", self.panel),
+            ("raised", self.raised),
+            ("hover", self.hover),
+            ("border", self.border),
+            ("text", self.text),
+            ("muted", self.muted),
+            ("accent", self.accent),
+            ("accent-ink", self.accent_ink),
+            ("good", self.good),
+            ("warning", self.warning),
+            ("danger", self.danger),
+            ("heat", self.heat),
+            ("cool", self.cool),
+        ]
+    }
+}

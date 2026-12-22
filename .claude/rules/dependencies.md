@@ -1,0 +1,27 @@
+---
+paths:
+  - "**/Cargo.toml"
+  - "Cargo.lock"
+---
+
+# Dependencies
+
+- Declared once in the root `[workspace.dependencies]` with a full three-part version, looked up on
+  crates.io when added, and `default-features = false` when the defaults carry more than is used.
+  Members use `name.workspace = true`. Cargo warns about a dependency nothing uses: remove it.
+- No `authors`, `repository` or `homepage` field, and no personal detail in a manifest.
+- **Raspberry Pis are the main target of `tillerd`**, so everything it links builds for `aarch64`
+  without the crypto extensions a Pi 4 lacks, and `[profile.dev]` never sets `target-cpu`.
+- **Pure Rust first.** Choices made:
+
+| Need | Crate | Why |
+|---|---|---|
+| HTTP and WebSocket server | `axum` | On `tokio`, which the server uses anyway |
+| Storage | `redb` | Pure Rust and transactional. `rusqlite` would build C SQLite |
+| Website | `leptos`, client-side only | Rust, so it shares `tiller-client` with the desktop app |
+| Website bindings | `wasm-bindgen`, `wasm-bindgen-cli-support` | One exact version for both, so no tool is installed |
+| Desktop UI | `gpui`, `gpui_platform` | From git, pinned by `rev`, both at the same one |
+| Outgoing TLS | `rustls` with `ring` | `graviola` needs AES instructions a Pi 4 lacks; `aws-lc` is a heavier C build |
+
+- A `gpui` bump is its own commit, with gpui's recommended `[patch.crates-io]` entries kept in step.
+- `cargo tree -p tiller-server -i aws-lc-sys` must find nothing; likewise `openssl-sys`.

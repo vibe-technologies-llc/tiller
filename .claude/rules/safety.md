@@ -1,0 +1,23 @@
+# Safety
+
+A printer is a heater and motors in someone's home. These hold over convenience everywhere.
+
+- **The emergency stop has its own way out.** In an app it goes ahead of everything queued; in
+  `tillerd` it is written to Klipper without waiting for any other call; on the socket Klipper takes it
+  out of order. It asks no question and has no cooldown. Its button is on every page.
+- **Nothing is replayed.** `Session::closed` empties what was not sent. A person presses again.
+  Reconnecting only reads: identify, list, subscribe.
+- **Refused during a print** (`printing` or `paused`): updates, reboot, shutdown, restarting Klipper or
+  its service, restoring a store, switching off a power device marked `locked_while_printing`. The
+  server decides, not the button. The emergency stop, cancelling and `FIRMWARE_RESTART` after a
+  shutdown stay allowed.
+- **A dangerous press is confirmed**: cancel, restart, reboot, power off, delete. The question names the
+  thing ("Cancel benchy.gcode?"). Pause, resume and stop are not asked about.
+- **Klipper is the authority on limits.** An app greys out what `toolhead` says cannot be done, but
+  never relies on it: a refusal from Klipper is shown in its own words.
+- **Text from a person goes to Klipper as they wrote it.** A script we build ourselves takes numbers
+  from typed values, never from formatted input, and finite ones only.
+- **A print outlives us.** Nothing in `klipper/` calls `tillerd` and waits, and `tillerd` going away
+  leaves every heater and motor as it was.
+- **Only `tiller-sim` in tests and development.** Never point a build at a printer on the network
+  unless the owner asks for exactly that, in that session.

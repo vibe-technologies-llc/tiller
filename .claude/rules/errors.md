@@ -1,0 +1,12 @@
+# Errors
+
+- Each crate has one public error enum in `src/error.rs`, derived with `thiserror`. `tiller-server`
+  has two more: `ApiError`, what a client is told, and `RegistryError`, a mistake in our own wiring.
+- One variant per failure, named for what went wrong, carrying typed data: `NewerSchema { found,
+  supported }`. Never a catch-all holding a message (`Other(String)`).
+- The one string that is a payload is Klipper's own words, in `KlippyError::Refused`: they reach the
+  person unchanged, since "Must home axis first" is the answer.
+- A source is kept with `#[source]` or `#[from]`, so the binaries can print the whole chain.
+- Display strings are lowercase, have no full stop and do not repeat the source's text. The ones a
+  Moonraker client sees use Moonraker's words.
+- No error or `Debug` output carries a token, an API key or a password.
