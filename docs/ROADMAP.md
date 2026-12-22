@@ -28,13 +28,11 @@ what has to land first. Sections are in the order to work through them, and so a
   follow `info` to `ready`, match replies by id, hold one subscription for the union of what is asked, hand out
   updates, reconnect. The emergency stop never waits. **Done when** the simulator is restarted under it and
   every subscriber goes on without asking again.
-- **[L] The way in.** `tillerd` answers a GET with a query and nothing else. Serve JSON-RPC over `/websocket` and
-  `POST /server/jsonrpc`, bodies in JSON and form, the query's type hints, `server.connection.identify`,
-  `server.websocket.id`, notifications to every client through a bounded queue, and Moonraker's error codes.
-  **Done when** Mainsail loads against it and stays connected.
-- **[L] [needs: the link to Klipper, the way in] Printer endpoints.** `printer.*`: info, objects, subscriptions
+- **[L] [needs: the link to Klipper] Printer endpoints.** `printer.*`: info, objects, subscriptions
   per connection, scripts, print control, restarts, the emergency stop, `query_endstops`, and any other
-  endpoint Klipper lists, passed through. The refusals of `safety.md`. **Done when** a subscribed client sees a
+  endpoint Klipper lists, passed through, which needs registry names known only at run time.
+  `/printer/objects/*` reads its query its own way (`?webhooks&toolhead=position`), and nothing changes on a
+  GET. The refusals of `safety.md`. **Done when** a subscribed client sees a
   simulated print from start to end.
 - **[M] The session in full.** `Session` in `tiller-client` ignores replies. Match them to calls, run the
   opening sequence (identify, info, list, subscribe), keep temperature history and the console, tell what
@@ -54,7 +52,7 @@ what has to land first. Sections are in the order to work through them, and so a
   directories, upload, download, move, copy, delete, zip, metadata, thumbnails, `notify_filelist_changed`, disk
   use, watching for changes made elsewhere. The file being printed is held. **Done when** OrcaSlicer uploads and
   starts a print, and an edit over SSH shows up by itself.
-- **[M] [needs: the way in] The database.** `server.database.*` over `Store`: namespaces, nested keys, listing,
+- **[M] The database.** `server.database.*` over `Store`: namespaces, nested keys, listing,
   backups, compaction, protected namespaces. **Done when** Mainsail keeps its settings across a restart.
 - **[M] [needs: printer endpoints, the database] History.** Every job with its metadata, totals, reset,
   `notify_history_changed`; a job cut off by a crash is closed at the next start. **Done when** a simulated print
@@ -68,6 +66,9 @@ what has to land first. Sections are in the order to work through them, and so a
   `/api/job`, `/api/printer`. **Done when** PrusaSlicer's test button is green and its upload starts.
 - **[M] [needs: metadata] Cancelling one object.** Add object definitions to files whose slicer left only
   comments, streamed. **Done when** a Cura file without labels can have one object cancelled.
+- **[S] [needs: the database, the host] Mainsail against `tillerd`.** It asks for `machine.*` and
+  `server.database.list` when it starts, so it has never been tried. **Done when** it loads and stays connected
+  through a simulated print.
 - **[L] [needs: the file manager] Time-lapse.** Frames on layer change, `ffmpeg` run as a program, the `timelapse`
   root. **Done when** a simulated print yields a video.
 
@@ -145,22 +146,23 @@ what has to land first. Sections are in the order to work through them, and so a
 
 ## Host and safety
 
-- **[L] [needs: the way in] Who may come in.** Trusted networks, users, passwords hashed with Argon2, JWT and
-  refresh, API keys, one-shot tokens, CORS. Moonraker's `access.*`. **Done when** an unknown address is refused
+- **[L] Who may come in.** `Access::admit` lets everyone in. Trusted networks, users, passwords hashed with
+  Argon2, JWT and refresh, API keys, one-shot tokens: Moonraker's `access.*`. Requests naming a host that is not
+  ours are refused, since a rebound DNS name passes the same-origin test. **Done when** an unknown address is refused
   everything but signing in.
-- **[M] [needs: the way in] The host.** `machine.system_info`, `machine.proc_stats`, services over D-Bus,
+- **[M] The host.** `machine.system_info`, `machine.proc_stats`, services over D-Bus,
   shutdown and reboot, peripherals, throttling on a Pi. Refused while printing. **Done when** Klipper's service can
   be restarted from an app and never during a print.
-- **[M] [needs: the way in] Webcams.** `server.webcams.*`, from configuration and from clients. **Done when**
+- **[M] Webcams.** `server.webcams.*`, from configuration and from clients. **Done when**
   Mainsail's camera page works against it.
 - **[M] [needs: the host] Power devices.** GPIO, Klipper pins, HTTP, Tasmota, Shelly, Home Assistant, MQTT; off
   after a print, on before one, locked while printing. **Done when** a pretend relay follows a simulated print.
 - **[L] [needs: the host] Updates.** Klipper and other Git repositories, system packages, tiller itself; shown
   before they are run, rolled back when they fail. **Done when** a repository goes forward and back in a test.
-- **[M] [needs: the way in] Announcements, extensions and agents.** `server.announcements.*`,
+- **[M] Announcements, extensions and agents.** `server.announcements.*`,
   `server.extensions.*`, remote methods, `connection.send_event`. **Done when** KlipperScreen and an agent run
   against it.
-- **[S] [needs: the way in] Being found.** mDNS as `_moonraker._tcp`, so apps list the printer. **Done when** the
+- **[S] Being found.** mDNS as `_moonraker._tcp`, so apps list the printer. **Done when** the
   desktop app offers it without an address typed.
 
 ## Other services
@@ -171,7 +173,7 @@ what has to land first. Sections are in the order to work through them, and so a
   events, with a camera picture. **Done when** each is tested against a pretend service.
 - **[M] [needs: printer endpoints] MQTT.** Status out, API in, Home Assistant discovery. **Done when** a broker in
   a test sees a print.
-- **[S] [needs: the way in] Sensors and lights.** `server.sensors.*` and WLED. **Done when** a pretend strip
+- **[S] Sensors and lights.** `server.sensors.*` and WLED. **Done when** a pretend strip
   follows a print's state.
 
 ## Coming from Moonraker
