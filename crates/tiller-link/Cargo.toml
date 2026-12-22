@@ -6,8 +6,20 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+async-channel.workspace = true
+futures-util.workspace = true
+parking_lot.workspace = true
 thiserror.workspace = true
+tiller-client.workspace = true
 tiller-protocol.workspace = true
+tokio.workspace = true
+tokio-rustls.workspace = true
+tokio-tungstenite.workspace = true
+webpki-roots.workspace = true
+
+[dev-dependencies]
+rcgen.workspace = true
+serde_json.workspace = true
 
 [lints]
 workspace = true

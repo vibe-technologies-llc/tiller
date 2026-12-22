@@ -23,6 +23,9 @@ paths:
 | Desktop UI | `gpui`, `gpui_platform` | From git, pinned by `rev`, both at the same one |
 | Thumbnails | `png`, `qoi` | Pure Rust, only to turn a QOI into a PNG; `image` carries far more |
 | Outgoing TLS | `rustls` with `ring` | `graviola` needs AES instructions a Pi 4 lacks; `aws-lc` is a heavier C build |
+| Whom outgoing TLS trusts | `webpki-roots` | The same on every system, with nothing Unix-only |
 
 - A `gpui` bump is its own commit, with gpui's recommended `[patch.crates-io]` entries kept in step.
+- **`rustls` deprecates its `ring` provider** for lacking post-quantum key exchange. `trust.rs` in
+  `tiller-link` is the one place that names it, behind an `#[expect(deprecated)]`.
 - `cargo tree -p tiller-server -i aws-lc-sys` must find nothing; likewise `openssl-sys`.

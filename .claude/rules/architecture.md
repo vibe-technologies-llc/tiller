@@ -7,8 +7,7 @@ paths:
 # Architecture
 
 ```
-tiller-protocol <- tiller-client
-                <- tiller-link
+tiller-protocol <- tiller-client <- tiller-link
                 <- tiller-klippy
                 <- tiller-sim
 tiller-gcode    <- tiller-files

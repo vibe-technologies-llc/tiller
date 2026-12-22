@@ -1,24 +1,55 @@
-use std::{fmt, str::FromStr};
+use std::{fmt, net::Ipv6Addr, str::FromStr};
 
 use tiller_protocol::{DEFAULT_PORT, WEBSOCKET_PATH};
 
 use crate::LinkError;
 
+const HTTP_PORT: u16 = 80;
+const HTTPS_PORT: u16 = 443;
+
 #[derive(Clone, Debug, Hash, PartialEq, Eq)]
 pub struct Address {
+    is_secure: bool,
     host: String,
     port: u16,
+    prefix: String,
 }
 
 impl Address {
     pub fn websocket(&self) -> String {
-        format!("ws://{self}{WEBSOCKET_PATH}")
+        let scheme = if self.is_secure { "wss" } else { "ws" };
+
+        format!(
+            "{scheme}://{}:{}{}{WEBSOCKET_PATH}",
+            self.host, self.port, self.prefix
+        )
+    }
+
+    pub fn is_secure(&self) -> bool {
+        self.is_secure
+    }
+
+    pub fn host(&self) -> &str {
+        self.host
+            .strip_prefix('[')
+            .and_then(|host| host.strip_suffix(']'))
+            .unwrap_or(&self.host)
+    }
+
+    pub fn port(&self) -> u16 {
+        self.port
     }
 }
 
 impl fmt::Display for Address {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "{}:{}", self.host, self.port)
+        if self.is_secure {
+            formatter.write_str("https://")?;
+        } else if !self.prefix.is_empty() {
+            formatter.write_str("http://")?;
+        }
+
+        write!(formatter, "{}:{}{}", self.host, self.port, self.prefix)
     }
 }
 
@@ -26,36 +57,68 @@ impl FromStr for Address {
     type Err = LinkError;
 
     fn from_str(text: &str) -> Result<Self, LinkError> {
-        let refused = || LinkError::NotAnAddress(text.to_owned());
-        let named = text
-            .trim()
-            .trim_start_matches("http://")
-            .trim_end_matches('/');
-
-        let (host, port) = match named.rsplit_once(':') {
-            Some((host, port)) if !port.contains(']') => {
-                (host, port.parse().map_err(|_| refused())?)
-            }
-
-            _ => (named, DEFAULT_PORT),
-        };
-        let is_ipv6 = host.starts_with('[') && host.ends_with(']');
-
-        let is_written_like_a_host = host.chars().all(|character| {
-            character.is_ascii_alphanumeric()
-                || matches!(character, '.' | '-' | '_')
-                || (is_ipv6 && matches!(character, '[' | ']' | ':'))
-        });
-
-        if host.is_empty() || !is_written_like_a_host {
-            return Err(refused());
-        }
-
-        Ok(Self {
-            host: host.to_owned(),
-            port,
-        })
+        read(text.trim()).ok_or_else(|| LinkError::NotAnAddress(text.to_owned()))
     }
+}
+
+fn read(text: &str) -> Option<Address> {
+    let (scheme, named) = match text.split_once("://") {
+        Some((scheme, named)) => (Some(scheme.to_ascii_lowercase()), named),
+        None => (None, text),
+    };
+    let is_secure = match scheme.as_deref() {
+        None | Some("http" | "ws") => false,
+        Some("https" | "wss") => true,
+        Some(_) => return None,
+    };
+
+    let (authority, path) = named
+        .find('/')
+        .map_or((named, ""), |start| named.split_at(start));
+    let path = path.trim_end_matches('/');
+    let prefix = path.strip_suffix(WEBSOCKET_PATH).unwrap_or(path);
+
+    if !is_a_path(prefix) || (scheme.is_none() && !prefix.is_empty()) {
+        return None;
+    }
+
+    let (host, port) = match authority.rsplit_once(':') {
+        Some((host, port)) if !port.contains(']') => (host, read_port(port)?),
+        _ if is_secure => (authority, HTTPS_PORT),
+        _ if !prefix.is_empty() => (authority, HTTP_PORT),
+        _ => (authority, DEFAULT_PORT),
+    };
+
+    is_a_host(host).then(|| Address {
+        is_secure,
+        host: host.to_owned(),
+        port,
+        prefix: prefix.to_owned(),
+    })
+}
+
+fn read_port(text: &str) -> Option<u16> {
+    let is_digits = text.bytes().all(|byte| byte.is_ascii_digit());
+
+    text.parse().ok().filter(|port| is_digits && *port != 0)
+}
+
+fn is_a_host(host: &str) -> bool {
+    if let Some(inside) = host.strip_prefix('[') {
+        return inside
+            .strip_suffix(']')
+            .is_some_and(|address| address.parse::<Ipv6Addr>().is_ok());
+    }
+
+    !host.is_empty()
+        && host
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b".-_".contains(&byte))
+}
+
+fn is_a_path(path: &str) -> bool {
+    path.bytes()
+        .all(|byte| byte.is_ascii_alphanumeric() || b"/-._~%!$&'()*+,;=:@".contains(&byte))
 }
 
 #[cfg(test)]
@@ -70,6 +133,10 @@ mod tests {
             ("10.0.0.4:7130", "ws://10.0.0.4:7130/websocket"),
             ("[fe80::1]", "ws://[fe80::1]:7125/websocket"),
             ("[fe80::1]:80", "ws://[fe80::1]:80/websocket"),
+            (
+                "ws://voron.local:7125/websocket",
+                "ws://voron.local:7125/websocket",
+            ),
         ];
 
         for (text, socket) in typed {
@@ -78,8 +145,64 @@ mod tests {
     }
 
     #[test]
+    fn a_printer_behind_a_proxy_keeps_its_scheme_and_path() {
+        let typed = [
+            (
+                "https://prints.example",
+                "wss://prints.example:443/websocket",
+            ),
+            (
+                "HTTPS://prints.example:8443/voron/",
+                "wss://prints.example:8443/voron/websocket",
+            ),
+            (
+                "wss://prints.example/voron/websocket",
+                "wss://prints.example:443/voron/websocket",
+            ),
+            (
+                "http://prints.example/farm/voron",
+                "ws://prints.example:80/farm/voron/websocket",
+            ),
+        ];
+
+        for (text, socket) in typed {
+            assert_eq!(text.parse::<Address>().unwrap().websocket(), socket);
+        }
+    }
+
+    #[test]
+    fn an_address_reads_back_as_it_is_shown() {
+        for text in [
+            "voron.local",
+            "[fe80::1]:80",
+            "https://prints.example",
+            "https://prints.example:7125/voron",
+            "http://prints.example/voron",
+        ] {
+            let address: Address = text.parse().unwrap();
+
+            assert_eq!(address.to_string().parse::<Address>().unwrap(), address);
+        }
+    }
+
+    #[test]
     fn what_is_not_a_host_is_refused() {
-        for text in ["", "a b", "voron:", "voron:99999", "host/path", "fe80::1"] {
+        for text in [
+            "",
+            "a b",
+            "voron:",
+            "voron:0",
+            "voron:+80",
+            "voron:99999",
+            "host/path",
+            "fe80::1",
+            "[voron]",
+            "https://",
+            "ftp://voron",
+            "https://owner:secret@voron",
+            "https://voron/a?b",
+            "https://voron/a b",
+        ] {
             assert!(text.parse::<Address>().is_err(), "{text:?}");
         }
     }

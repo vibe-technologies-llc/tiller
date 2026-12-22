@@ -1,0 +1,106 @@
+use tiller_client::{Session, SessionOptions};
+use tiller_protocol::calls::server::ClientKind;
+use tokio::io::{DuplexStream, duplex};
+use tokio_tungstenite::tungstenite::protocol::Role;
+
+use super::*;
+
+const SMALLER_THAN_ONE_FRAME: usize = 16;
+
+fn shared() -> Shared {
+    let options = SessionOptions::new("test", "0", ClientKind::Desktop);
+
+    Shared::new(Session::new(options)).0
+}
+
+async fn pipe() -> (WebSocketStream<DuplexStream>, WebSocketStream<DuplexStream>) {
+    let (ours, theirs) = duplex(SMALLER_THAN_ONE_FRAME);
+
+    (
+        WebSocketStream::from_raw_socket(ours, Role::Client, None).await,
+        WebSocketStream::from_raw_socket(theirs, Role::Server, None).await,
+    )
+}
+
+async fn frames_until_closed(mut server: WebSocketStream<DuplexStream>) -> Vec<String> {
+    let mut frames = Vec::new();
+
+    while let Some(Ok(message)) = server.next().await {
+        if let Message::Text(text) = message {
+            frames.push(text.to_string());
+        }
+    }
+
+    frames
+}
+
+fn type_a_line(shared: &Shared, line: &str) {
+    shared
+        .change(|session, now| session.send_typed(now, line))
+        .unwrap();
+}
+
+#[tokio::test]
+async fn the_emergency_stop_overtakes_what_waits_behind_a_slow_connection() {
+    let shared = shared();
+    let address = "voron.local".parse().unwrap();
+    let timing = Timing::default();
+    let (ours, theirs) = pipe().await;
+
+    shared.opened();
+
+    for line in ["G28", "G1 X10", "G1 X20"] {
+        type_a_line(&shared, line);
+    }
+
+    let talking = talk(&shared, ours, &address, &timing);
+    let pressing = async {
+        yield_now().await;
+        type_a_line(&shared, "M112");
+        shared.close();
+        frames_until_closed(theirs).await
+    };
+
+    let (_, frames) = tokio::join!(talking, pressing);
+
+    assert_eq!(frames.len(), 5);
+    assert!(frames[0].contains("server.connection.identify"));
+    assert!(frames[1].contains("printer.emergency_stop"));
+    assert!(frames[2].contains("G28"));
+}
+
+#[tokio::test]
+async fn a_server_that_takes_nothing_is_given_up() {
+    let shared = shared();
+    let address = "voron.local".parse().unwrap();
+    let timing = Timing {
+        silence: Duration::from_millis(50),
+        ..Timing::default()
+    };
+    let (ours, theirs) = pipe().await;
+    let (_unread, mut speaking) = {
+        let (sink, stream) = theirs.split();
+
+        (stream, sink)
+    };
+
+    shared.opened();
+
+    let chatter = async {
+        loop {
+            let notice = r#"{"jsonrpc":"2.0","method":"notify_proc_stat_update","params":[]}"#;
+
+            if speaking.send(Message::text(notice)).await.is_err() {
+                pending::<()>().await;
+            }
+
+            yield_now().await;
+        }
+    };
+    let problem = select! {
+        problem = talk(&shared, ours, &address, &timing) => problem,
+        () = chatter => unreachable!("the chatter never ends"),
+    };
+
+    assert!(matches!(problem, LinkError::NotReading));
+}

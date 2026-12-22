@@ -1,6 +1,7 @@
 ---
 paths:
   - "crates/tiller-client/**"
+  - "crates/tiller-link/**"
   - "crates/tiller-web/**"
   - "crates/tiller-desktop/**"
   - "crates/tiller-mobile/**"
@@ -53,3 +54,25 @@ the time since the Unix epoch; the console shows it beside the server's own.
   crate in the build asks for `preserve_order`, as gpui does, so a list made from one differs between apps.
 - **`crates/tiller-client/fixtures/conversation.jsonl`** is the conversation the core is tested against:
   `sent` must match what the session sends, `heard` is given to it, `then` names a moment the test checks.
+
+# The link
+
+`Link` in `tiller-link` runs a `Session` over a WebSocket on a thread of its own. The website has its own
+transport and keeps to the same rules.
+
+- **`Updates` carries a wake, not the news.** The channel holds one, and `next` then collects everything that
+  changed since. An app that is slow to draw misses nothing and never holds up the socket.
+- **`Standing` is about the socket, `Phase` about the conversation.** `Waiting` tells the problem and the moment
+  of the next attempt; `Connecting` keeps the last problem, so a screen does not flicker between the two.
+- **Unsent bytes die with the connection.** The socket has a zero linger: otherwise the system would go on
+  delivering commands to a printer minutes after the app called them lost. Only closing on request writes out
+  what was pressed, then waits for the server's goodbye for as long as `Timing::farewell`.
+- **`Timing::silence` bounds how late a command can arrive** when the network stalls and recovers, so it is kept
+  short. Anything heard counts as life; a ping goes out only after a quiet spell.
+- **The wait starts over only after a connection that lasted** `settled_after`, or a server that lets everyone
+  in and drops them would be tried twice a second.
+- **`check_now` never cuts an attempt short.** It ends a wait, or makes a connection prove itself within
+  `Timing::probe`.
+- **A redirect is reported, not followed**: the session sends its credential to whoever answers.
+- **An address without a scheme takes no path**, since `http` and `https` would be equally likely. With a path the
+  port is the scheme's own; without one `http` means Moonraker's 7125.
