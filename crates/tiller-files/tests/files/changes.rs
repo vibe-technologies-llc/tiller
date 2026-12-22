@@ -2,10 +2,14 @@ use std::{
     fs::{self, File},
     os::unix::fs::symlink,
     path::Path,
+    sync::{Arc, OnceLock, Weak},
     time::{Duration, SystemTime},
 };
 
-use tiller_files::{Access, Action, Files, FilesError, ItemInfo, Permissions, RelativePath, Root};
+use parking_lot::Mutex;
+use tiller_files::{
+    Access, Action, Files, FilesError, InUse, ItemInfo, Permissions, RelativePath, Root, Usage,
+};
 
 use crate::house::{House, address, another_disk, destination};
 
@@ -252,6 +256,7 @@ fn a_move_to_another_disk_carries_everything_over() {
             Root::new("config", elsewhere.path(), Access::ReadWrite),
         ],
         [],
+        house.printing.clone(),
     );
 
     house.put("gcodes/parts/deep/a.gcode", "a");
@@ -336,7 +341,7 @@ fn the_file_being_printed_and_the_folders_above_it_stay_where_they_are() {
     house.put(printed, "a");
     house.put("gcodes/b.gcode", "b");
     symlink(house.at("gcodes/job"), house.at("gcodes/alias")).unwrap();
-    house.files.hold_while_printing(address(printed));
+    house.printing.of(&address(printed));
 
     let mut upload = house
         .files
@@ -371,12 +376,22 @@ fn the_file_being_printed_and_the_folders_above_it_stay_where_they_are() {
             .files
             .archive(&[address("gcodes/b.gcode")], &address(printed), true)
             .map(drop),
-        upload.finish(&destination(printed)).map(drop),
     ];
 
     for (number, refusal) in refusals.into_iter().enumerate() {
         assert!(matches!(refusal, Err(FilesError::InUse)), "{number}");
     }
+
+    assert!(matches!(
+        house
+            .files
+            .refuse_upload_over_what_is_in_use(&destination(printed)),
+        Err(FilesError::Loaded)
+    ));
+    assert!(matches!(
+        upload.finish(&destination(printed)),
+        Err(FilesError::Loaded)
+    ));
 
     house
         .files
@@ -387,6 +402,149 @@ fn the_file_being_printed_and_the_folders_above_it_stay_where_they_are() {
     assert_eq!(house.text(printed), "a");
     assert_eq!(house.everything_in("gcodes/job"), ["a.gcode"]);
 
-    house.files.release();
+    house.printing.set(InUse::Nothing);
     house.files.delete_file(&address(printed)).unwrap();
+}
+
+#[test]
+fn a_file_printed_through_a_link_is_kept_where_it_really_is() {
+    let house = House::build();
+
+    house.put("config/parts/a.gcode", "a");
+    house.put("config/parts/b.gcode", "b");
+    symlink(house.at("config/parts"), house.at("gcodes/parts")).unwrap();
+    house.printing.of(&address("gcodes/parts/a.gcode"));
+
+    for kept in ["config/parts/a.gcode", "gcodes/parts/a.gcode"] {
+        assert!(matches!(
+            house.files.delete_file(&address(kept)),
+            Err(FilesError::InUse)
+        ));
+    }
+
+    assert!(matches!(
+        house
+            .files
+            .move_item(&address("config/parts"), &address("config/gone")),
+        Err(FilesError::InUse)
+    ));
+
+    house
+        .files
+        .delete_file(&address("config/parts/b.gcode"))
+        .unwrap();
+
+    assert_eq!(house.everything_in("config/parts"), ["a.gcode"]);
+}
+
+#[test]
+fn a_file_asked_for_in_other_letters_is_the_one_klipper_would_open() {
+    let house = House::build();
+
+    house.put("gcodes/parts/Benchy.gcode", "a");
+    house.printing.of(&address("gcodes/PARTS/benchy.gcode"));
+
+    assert!(matches!(
+        house
+            .files
+            .delete_file(&address("gcodes/parts/Benchy.gcode")),
+        Err(FilesError::InUse)
+    ));
+    assert!(matches!(
+        house.files.delete_folder(&address("gcodes/parts"), true),
+        Err(FilesError::InUse)
+    ));
+}
+
+#[test]
+fn while_nobody_knows_which_file_is_printed_none_of_the_root_is_touched() {
+    let house = House::build();
+
+    house.put("gcodes/parts/a.gcode", "a");
+    house.put("config/printer.cfg", "[mcu]");
+    symlink(house.at("gcodes/parts"), house.at("config/parts")).unwrap();
+    house.printing.set(InUse::AnythingIn {
+        root: "gcodes".to_owned(),
+    });
+
+    for held in ["gcodes/parts/a.gcode", "config/parts/a.gcode"] {
+        assert!(matches!(
+            house.files.delete_file(&address(held)),
+            Err(FilesError::InUse)
+        ));
+        assert!(matches!(
+            house
+                .files
+                .copy_item(&address("config/printer.cfg"), &address(held)),
+            Err(FilesError::InUse)
+        ));
+    }
+
+    let copy = |destination| {
+        house
+            .files
+            .copy_item(&address("config/printer.cfg"), &address(destination))
+    };
+
+    copy("config/copy.cfg").unwrap();
+    copy("gcodes/new.gcode").unwrap();
+    house
+        .files
+        .delete_file(&address("config/printer.cfg"))
+        .unwrap();
+
+    assert_eq!(house.text("gcodes/parts/a.gcode"), "a");
+}
+
+#[derive(Debug, Default)]
+struct StartingMidway {
+    files: OnceLock<Weak<Files>>,
+    refusals: Mutex<Vec<bool>>,
+}
+
+impl Usage for StartingMidway {
+    fn in_use(&self) -> InUse {
+        let files = self.files.get().unwrap().upgrade().unwrap();
+        let is_refused = |path| {
+            matches!(
+                files.refuse_if_in_hand(&address(path)),
+                Err(FilesError::InUse)
+            )
+        };
+
+        self.refusals.lock().extend([
+            is_refused("gcodes/job/a.gcode"),
+            is_refused("gcodes/alias/a.gcode"),
+            is_refused("gcodes/b.gcode"),
+        ]);
+
+        InUse::Nothing
+    }
+}
+
+#[test]
+fn a_file_is_in_hand_from_before_the_question_until_the_change_is_done() {
+    let house = House::build();
+    let starting = Arc::new(StartingMidway::default());
+
+    let files = Arc::new(Files::open(
+        [Root::new("gcodes", house.at("gcodes"), Access::ReadWrite)],
+        [],
+        starting.clone(),
+    ));
+
+    starting.files.set(Arc::downgrade(&files)).unwrap();
+    house.put("gcodes/job/a.gcode", "a");
+    house.put("gcodes/b.gcode", "b");
+    symlink(house.at("gcodes/job"), house.at("gcodes/alias")).unwrap();
+
+    files
+        .move_item(&address("gcodes/job"), &address("gcodes/moved"))
+        .unwrap();
+
+    assert_eq!(*starting.refusals.lock(), [true, true, false]);
+
+    files
+        .refuse_if_in_hand(&address("gcodes/moved/a.gcode"))
+        .unwrap();
 }

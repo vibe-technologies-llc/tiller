@@ -1,9 +1,8 @@
 use serde_json::json;
-use tiller_files::Address;
 use tiller_server::Limits;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 
-use crate::printer::{Form, PATIENCE, Printer};
+use crate::printer::{Form, LONG_PRINT, PATIENCE, Printer};
 
 const SHA256_OF_G28: &str = "f3bfcb90d1ca0282a1cb6d92840f62cf518698cac0fa47cce82950da1b566b3a";
 
@@ -84,18 +83,14 @@ async fn an_editor_uploads_the_file_before_saying_where_as_mainsail_does() {
 
 #[tokio::test]
 async fn a_refused_upload_leaves_nothing_and_says_why() {
-    let printer = Printer::start_with(Limits {
+    let printer = Printer::start_beside_klipper(Limits {
         upload_bytes: 64 * 1024,
         ..Limits::default()
     })
     .await;
 
-    printer.put("gcodes/now.gcode", "printing");
-    printer
-        .app
-        .files()
-        .all()
-        .hold_while_printing(Address::parse("gcodes/now.gcode").unwrap());
+    printer.put("gcodes/now.gcode", LONG_PRINT);
+    printer.starts_to_print("now.gcode").await;
 
     let file = |name: &str| Form::default().file(name, "G28");
 
@@ -123,7 +118,7 @@ async fn a_refused_upload_leaves_nothing_and_says_why() {
 
     assert_eq!(no_form.status, 400);
     assert_eq!(printer.names("gcodes"), ["now.gcode"]);
-    assert_eq!(printer.text("gcodes/now.gcode"), "printing");
+    assert_eq!(printer.text("gcodes/now.gcode"), LONG_PRINT);
 }
 
 #[tokio::test]

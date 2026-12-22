@@ -9,7 +9,7 @@ use std::{
 use parking_lot::Mutex;
 use serde::Deserialize as _;
 use serde_json::Value;
-use tiller_files::RelativePath;
+use tiller_files::{Address, Files, InUse, RelativePath, Usage};
 use tiller_klippy::{Hold, Klippy, Snapshot};
 use tiller_protocol::{
     KlippyState, StatusTree,
@@ -17,7 +17,7 @@ use tiller_protocol::{
 };
 use tokio::time::timeout;
 
-use crate::ApiError;
+use crate::{ApiError, files::GCODES};
 
 const LONGEST_UNTIL_STATUS_SHOWS_A_START: Duration = Duration::from_secs(1);
 
@@ -148,15 +148,15 @@ impl PrintWatch {
         }
     }
 
-    pub fn holds(&self, path_in_gcodes: &RelativePath) -> bool {
-        self.current().is_some_and(|print| {
-            print
-                .file
-                .is_none_or(|file| file.starts_with(path_in_gcodes.as_path()))
-        })
+    pub(crate) fn start(&self, file: &RelativePath, files: &Files) -> Result<Start, ApiError> {
+        let start = self.count_as_started(file)?;
+
+        files.refuse_if_in_hand(&Address::new(GCODES, file.clone()))?;
+
+        Ok(start)
     }
 
-    pub(crate) fn start(&self, file: &RelativePath) -> Result<Start, ApiError> {
+    fn count_as_started(&self, file: &RelativePath) -> Result<Start, ApiError> {
         let mut starts = self.starts.lock();
 
         if let Some(print) = self.current_given(&starts) {
@@ -186,6 +186,25 @@ impl PrintWatch {
                 file: Some(file.clone()),
             })
         })
+    }
+}
+
+impl Usage for PrintWatch {
+    fn in_use(&self) -> InUse {
+        in_use_by(self.current())
+    }
+}
+
+fn in_use_by(print: Option<CurrentPrint>) -> InUse {
+    let root = GCODES.to_owned();
+
+    match print {
+        None => InUse::Nothing,
+        Some(CurrentPrint { file: None, .. }) => InUse::AnythingIn { root },
+
+        Some(CurrentPrint {
+            file: Some(path), ..
+        }) => InUse::File { root, path },
     }
 }
 
@@ -226,7 +245,13 @@ fn stats_of(snapshot: &Snapshot) -> Option<Value> {
 
 #[cfg(test)]
 mod tests {
+    use std::{
+        fs,
+        sync::{OnceLock, Weak},
+    };
+
     use serde_json::json;
+    use tiller_files::{Access, Root};
 
     use super::*;
 
@@ -282,5 +307,71 @@ mod tests {
             print.unwrap().file,
             Some(PathBuf::from("parts/Benchy.gcode"))
         );
+    }
+
+    #[test]
+    fn a_print_without_a_known_file_puts_every_gcode_file_in_use() {
+        let named = CurrentPrint {
+            stage: PrintStage::Paused,
+            file: Some(PathBuf::from("a.gcode")),
+        };
+
+        assert_eq!(in_use_by(None), InUse::Nothing);
+        assert_eq!(
+            in_use_by(Some(CurrentPrint::NOT_KNOWN_YET)),
+            InUse::AnythingIn {
+                root: GCODES.to_owned()
+            }
+        );
+        assert_eq!(
+            in_use_by(Some(named)),
+            InUse::File {
+                root: GCODES.to_owned(),
+                path: PathBuf::from("a.gcode")
+            }
+        );
+    }
+
+    #[derive(Debug)]
+    struct StartingMidway {
+        print: PrintWatch,
+        files: OnceLock<Weak<Files>>,
+        refusals: Mutex<Vec<String>>,
+    }
+
+    impl Usage for StartingMidway {
+        fn in_use(&self) -> InUse {
+            let files = self.files.get().unwrap().upgrade().unwrap();
+            let wanted = RelativePath::parse("a.gcode").unwrap();
+
+            let refusal = self.print.start(&wanted, &files).unwrap_err();
+
+            self.refusals.lock().push(refusal.to_string());
+            self.print.in_use()
+        }
+    }
+
+    #[tokio::test]
+    async fn a_file_that_is_being_deleted_is_not_started_and_leaves_no_print_behind() {
+        let folder = tempfile::tempdir().unwrap();
+        let usage = Arc::new(StartingMidway {
+            print: PrintWatch::new(Klippy::start(folder.path().join("nobody.sock"))),
+            files: OnceLock::new(),
+            refusals: Mutex::default(),
+        });
+        let root = Root::new(GCODES, folder.path().join(GCODES), Access::ReadWrite);
+
+        let files = Arc::new(Files::open([root], [], usage.clone()));
+        let file = folder.path().join(GCODES).join("a.gcode");
+
+        usage.files.set(Arc::downgrade(&files)).unwrap();
+        fs::write(&file, "G28").unwrap();
+        files
+            .delete_file(&Address::parse("gcodes/a.gcode").unwrap())
+            .unwrap();
+
+        assert_eq!(*usage.refusals.lock(), ["File currently in use"]);
+        assert_eq!(usage.print.current(), None);
+        assert!(!file.exists());
     }
 }

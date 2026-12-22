@@ -17,12 +17,12 @@ pub struct Caller {
 }
 
 impl Caller {
-    pub fn admitted(self, method: &str) -> Result<App, ApiError> {
+    pub fn admitted(&self, method: &str) -> Result<App, ApiError> {
         self.app
             .access()
             .admit(&self.visitor, Purpose::Call(method))?;
 
-        Ok(self.app)
+        Ok(self.app.clone())
     }
 
     pub fn into_context(self) -> Context {

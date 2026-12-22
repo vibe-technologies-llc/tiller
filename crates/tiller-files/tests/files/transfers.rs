@@ -116,6 +116,7 @@ fn an_upload_that_turns_out_to_belong_on_another_disk_arrives_there() {
             Root::new("config", elsewhere.path(), Access::ReadWrite),
         ],
         [],
+        house.printing.clone(),
     ));
 
     let mut upload = files.receive("gcodes", &RelativePath::default()).unwrap();
@@ -142,6 +143,7 @@ fn a_disk_without_room_to_spare_takes_nothing() {
     let full = Files::open(
         [Root::new("gcodes", house.at("gcodes"), Access::ReadWrite)],
         [],
+        house.printing.clone(),
     )
     .leaving_free(u64::MAX);
     let full = Arc::new(full);
@@ -167,6 +169,7 @@ fn what_a_crash_left_is_swept_and_what_is_under_way_is_not() {
     let abandoned = Arc::new(Files::open(
         [Root::new("gcodes", house.at("gcodes"), Access::ReadWrite)],
         [],
+        house.printing.clone(),
     ));
 
     fs::create_dir(house.at("gcodes/deep")).unwrap();

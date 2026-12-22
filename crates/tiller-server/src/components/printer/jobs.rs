@@ -16,7 +16,10 @@ pub async fn start(
 ) -> Result<Value, ApiError> {
     let file = RelativePath::parse(&filename)?;
     let command = command_printing(&file).ok_or(ApiError::UnprintableName(filename))?;
-    let start = context.app.print().start(&file)?;
+    let start = context
+        .app
+        .print()
+        .start(&file, context.app.files().all())?;
     let answer = run(&context, &command).await?;
 
     start.remember_until_status_shows_it();

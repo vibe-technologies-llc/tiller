@@ -1,7 +1,6 @@
 use std::path::PathBuf;
 
 use serde_json::json;
-use tiller_files::RelativePath;
 use tiller_protocol::{KlippyState, objects::JobState};
 use tiller_server::{CurrentPrint, PrintStage};
 
@@ -57,7 +56,6 @@ async fn nothing_disruptive_runs_from_the_moment_a_print_starts_until_it_ends() 
     starts_and_restarts_are_refused(&bench, &mut client, "parts/long.gcode is printing").await;
 
     let print = bench.app.print();
-    let held = |path| print.holds(&RelativePath::parse(path).unwrap());
 
     assert_eq!(
         print.current(),
@@ -66,10 +64,6 @@ async fn nothing_disruptive_runs_from_the_moment_a_print_starts_until_it_ends() 
             file: Some(PathBuf::from("parts/long.gcode")),
         })
     );
-    assert!(held("parts/long.gcode"));
-    assert!(held("parts"));
-    assert!(!held("long.gcode"));
-    assert!(!held("parts/other.gcode"));
 
     let pausing = client
         .call_until_klipper_has_it("printer.print.pause")

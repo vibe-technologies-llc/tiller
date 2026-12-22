@@ -1,10 +1,9 @@
 use std::{collections::BTreeSet, fs};
 
 use serde_json::{Value, json};
-use tiller_files::Address;
 use tiller_server::Limits;
 
-use crate::printer::{Client, Printer};
+use crate::printer::{Client, LONG_PRINT, Printer};
 
 fn assert_shaped_like(reply: &Value, documented: &Value) {
     match (reply, documented) {
@@ -239,17 +238,13 @@ async fn every_change_answers_as_documented_and_is_announced_once() {
 
 #[tokio::test]
 async fn refusals_carry_moonrakers_status() {
-    let printer = Printer::start().await;
+    let printer = Printer::start_beside_klipper(Limits::default()).await;
     let mut client = printer.connect().await;
 
     printer.put("gcodes/full/a.gcode", "G28");
-    printer.put("gcodes/printing/now.gcode", "G28");
+    printer.put("gcodes/printing/now.gcode", LONG_PRINT);
     printer.put("logs/klippy.log", "log");
-    printer
-        .app
-        .files()
-        .all()
-        .hold_while_printing(Address::parse("gcodes/printing/now.gcode").unwrap());
+    printer.starts_to_print("printing/now.gcode").await;
 
     for (method, params, code) in [
         ("list", json!({"root": "none"}), 400),

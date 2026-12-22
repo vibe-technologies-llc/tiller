@@ -25,6 +25,8 @@ pub enum FilesError {
     Reserved { file: String, reserved: String },
     #[error("File currently in use")]
     InUse,
+    #[error("File is loaded, upload not permitted")]
+    Loaded,
     #[error("File {0} does not exist")]
     Missing(String),
     #[error("Directory does not exist ({0})")]

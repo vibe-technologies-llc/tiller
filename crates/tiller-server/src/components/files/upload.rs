@@ -5,11 +5,21 @@ use axum::{
     response::{IntoResponse as _, Response},
 };
 use percent_encoding::utf8_percent_encode;
+use serde_json::{Map, json};
 use tiller_files::{Destination, RelativePath, Upload};
-use tiller_protocol::calls::files::Uploaded;
+use tiller_protocol::{
+    Call as _,
+    calls::{files::Uploaded, printer::StartPrint},
+};
+use tokio::time::timeout;
 
 use super::{DEFAULT_ROOT, announce::announce, download::NOT_IN_A_PATH};
-use crate::{ApiError, App, caller::Caller, files::Pace, multipart::Multipart};
+use crate::{
+    ApiError, App, Context,
+    caller::Caller,
+    files::{GCODES, Pace},
+    multipart::Multipart,
+};
 
 const METHOD: &str = "server.files.upload";
 
@@ -26,11 +36,6 @@ struct Wishes {
     print: bool,
 }
 
-struct Print {
-    started: bool,
-    queued: bool,
-}
-
 impl Wishes {
     fn root(&self) -> String {
         self.root
@@ -42,6 +47,19 @@ impl Wishes {
         Ok(RelativePath::parse(
             self.path.as_deref().unwrap_or_default(),
         )?)
+    }
+
+    fn destination(&self, filename: &str) -> Result<Destination, ApiError> {
+        Ok(Destination {
+            root: self.root(),
+            folder: self.folder()?,
+            name: RelativePath::parse(filename.trim())?,
+            checksum: self.checksum.clone(),
+        })
+    }
+
+    fn say_where(&self) -> bool {
+        self.root.is_some() && self.path.is_some()
     }
 }
 
@@ -68,14 +86,8 @@ pub async fn upload(caller: Caller, headers: HeaderMap, body: Body) -> Result<Re
         }
     };
 
-    let destination = Destination {
-        root: wishes.root(),
-        folder: wishes.folder()?,
-        name: RelativePath::parse(filename.trim())?,
-        checksum: wishes.checksum,
-    };
-
-    let printable = destination.root == DEFAULT_ROOT;
+    let destination = wishes.destination(&filename)?;
+    let is_printable = destination.root == GCODES;
     let listeners = app.clone();
 
     let created = app
@@ -92,12 +104,14 @@ pub async fn upload(caller: Caller, headers: HeaderMap, body: Body) -> Result<Re
         .await?;
 
     let location = location(&headers, &created.item.root, &created.item.path);
-    let print = printable.then(|| print_if_wished(wishes.print));
+    let is_started = is_printable
+        && wishes.print
+        && has_started(caller.into_context(), &created.item.path).await;
 
     let uploaded = Uploaded {
         item: created.item,
-        print_started: print.as_ref().map(|print| print.started),
-        print_queued: print.as_ref().map(|print| print.queued),
+        print_started: is_printable.then_some(is_started),
+        print_queued: is_printable.then_some(false),
         action: created.action,
     };
 
@@ -110,14 +124,21 @@ pub async fn upload(caller: Caller, headers: HeaderMap, body: Body) -> Result<Re
     Ok(response)
 }
 
-fn print_if_wished(wished: bool) -> Print {
-    if wished {
-        tracing::warn!("an upload asked to be printed, which tillerd cannot do yet");
-    }
+async fn has_started(context: Context, file: &str) -> bool {
+    let longest = context.app.limits().start_answer;
+    let params = Map::from_iter([("filename".to_owned(), json!(file))]);
 
-    Print {
-        started: false,
-        queued: false,
+    let start = tokio::spawn(async move {
+        context
+            .call(StartPrint::METHOD, params)
+            .await
+            .inspect_err(|error| tracing::warn!(%error, "an uploaded file was not printed"))
+            .is_ok()
+    });
+
+    match timeout(longest, start).await {
+        Ok(answered) => answered.unwrap_or(false),
+        Err(_still_with_klipper) => true,
     }
 }
 
@@ -144,7 +165,7 @@ async fn taken_in(app: &App, form: &mut Form) -> Result<(Upload, String, Wishes)
                     .filter(|filename| !filename.trim().is_empty())
                     .ok_or(ApiError::FilenameOmitted)?;
 
-                file = Some((contents(app, form, &wishes).await?, filename));
+                file = Some((contents(app, form, &wishes, &filename).await?, filename));
             }
 
             _ => {}
@@ -156,13 +177,28 @@ async fn taken_in(app: &App, form: &mut Form) -> Result<(Upload, String, Wishes)
     Ok((upload, filename, wishes))
 }
 
-async fn contents(app: &App, form: &mut Form, wishes: &Wishes) -> Result<Upload, ApiError> {
+async fn contents(
+    app: &App,
+    form: &mut Form,
+    wishes: &Wishes,
+    filename: &str,
+) -> Result<Upload, ApiError> {
     let root = wishes.root();
     let folder = wishes.folder()?;
+    let known = wishes
+        .say_where()
+        .then(|| wishes.destination(filename))
+        .transpose()?;
     let files = app.files();
 
     let mut upload = files
-        .run(Pace::Quick, move |files| files.receive(&root, &folder))
+        .run(Pace::Quick, move |files| {
+            if let Some(destination) = known {
+                files.refuse_upload_over_what_is_in_use(&destination)?;
+            }
+
+            files.receive(&root, &folder)
+        })
         .await?;
     let mut gathered = Vec::with_capacity(WRITTEN_AT_ONCE);
 

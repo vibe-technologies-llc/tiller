@@ -5,10 +5,36 @@ use std::{
     sync::Arc,
 };
 
+use parking_lot::Mutex;
 use tempfile::TempDir;
-use tiller_files::{Access, Address, Destination, Files, RelativePath, Reserved, Root};
+use tiller_files::{
+    Access, Address, Destination, Files, InUse, RelativePath, Reserved, Root, Usage,
+};
+
+#[derive(Debug, Default)]
+pub struct Printing(Mutex<InUse>);
+
+impl Printing {
+    pub fn set(&self, in_use: InUse) {
+        *self.0.lock() = in_use;
+    }
+
+    pub fn of(&self, address: &Address) {
+        self.set(InUse::File {
+            root: address.root.clone(),
+            path: address.path.as_path().to_owned(),
+        });
+    }
+}
+
+impl Usage for Printing {
+    fn in_use(&self) -> InUse {
+        self.0.lock().clone()
+    }
+}
 
 pub struct House {
+    pub printing: Arc<Printing>,
     pub files: Arc<Files>,
     pub folder: TempDir,
 }
@@ -28,6 +54,7 @@ impl House {
 
         fs::write(at("outside/secret"), "secret").unwrap();
 
+        let printing = Arc::<Printing>::default();
         let files = Files::open(
             [
                 Root::new("gcodes", at("gcodes"), Access::ReadWrite),
@@ -37,9 +64,11 @@ impl House {
                 Root::new("absent", at("absent"), Access::ReadOnly),
             ],
             [Reserved::new("vault", at("gcodes/vault"))],
+            printing.clone(),
         );
 
         Self {
+            printing,
             files: Arc::new(files),
             folder,
         }

@@ -1,10 +1,12 @@
 use std::{error::Error as _, sync::Arc};
 
 use tiller_config::FilesSection;
-use tiller_files::{Access, Files, FilesError, Reserved, Root};
+use tiller_files::{Access, Files, FilesError, Reserved, Root, Usage};
 use tokio::{sync::Semaphore, task::spawn_blocking};
 
 use crate::ApiError;
+
+pub const GCODES: &str = "gcodes";
 
 const RESERVED_IN_DATA: [(&str, &str); 7] = [
     ("database", "database"),
@@ -28,13 +30,13 @@ pub struct FileWork {
 }
 
 impl FileWork {
-    pub(crate) fn new(section: &FilesSection, long_at_once: usize) -> Self {
+    pub(crate) fn new(section: &FilesSection, long_at_once: usize, usage: Arc<dyn Usage>) -> Self {
         let mut roots = Vec::new();
         let mut reserved = Vec::new();
 
         if let Some(data) = section.data_folder() {
             roots.extend([
-                Root::new("gcodes", data.join("gcodes"), Access::ReadWrite),
+                Root::new(GCODES, data.join("gcodes"), Access::ReadWrite),
                 Root::new("config", data.join("config"), Access::ReadWrite),
                 Root::new("logs", data.join("logs"), Access::ReadOnly),
             ]);
@@ -51,7 +53,7 @@ impl FileWork {
         }
 
         Self {
-            files: Arc::new(Files::open(roots, reserved)),
+            files: Arc::new(Files::open(roots, reserved, usage)),
             long: Arc::new(Semaphore::new(long_at_once)),
         }
     }

@@ -12,6 +12,7 @@ pub struct Limits {
     pub ping_every: Duration,
     pub silence: Duration,
     pub farewell: Duration,
+    pub start_answer: Duration,
 }
 
 impl Default for Limits {
@@ -27,6 +28,7 @@ impl Default for Limits {
             ping_every: Duration::from_secs(10),
             silence: Duration::from_secs(30),
             farewell: Duration::from_secs(2),
+            start_answer: Duration::from_secs(2),
         }
     }
 }

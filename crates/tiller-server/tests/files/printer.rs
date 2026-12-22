@@ -4,7 +4,9 @@ use futures_util::{SinkExt as _, StreamExt as _};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use tiller_config::Config;
+use tiller_protocol::objects::{JobState, PRINT_STATS};
 use tiller_server::{App, Limits, Registry, serve};
+use tiller_sim::{Arrival, Simulator};
 use tokio::{
     io::{AsyncReadExt as _, AsyncWriteExt as _},
     net::{TcpListener, TcpStream},
@@ -14,10 +16,15 @@ use tokio_tungstenite::{WebSocketStream, client_async, tungstenite::Message};
 
 pub const PATIENCE: Duration = Duration::from_secs(20);
 
+pub const LONG_PRINT: &str = "G28\nG1 X200 F300\nG1 X0\nG1 X200\nG1 X0\n";
+
+const KLIPPY: &str = "klippy.sock";
+
 pub struct Printer {
     pub app: App,
     pub address: SocketAddr,
     pub home: TempDir,
+    klipper: Option<Simulator>,
 }
 
 impl Printer {
@@ -38,7 +45,7 @@ impl Printer {
 
         config.files.data = Some(home.path().join("data"));
         config.files.klipper = Some(home.path().join("klipper"));
-        config.klippy.socket = Some(home.path().join("nobody.sock"));
+        config.klippy.socket = Some(home.path().join(KLIPPY));
 
         let app = App::assemble(config, Registry::default(), limits).unwrap();
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -46,7 +53,56 @@ impl Printer {
 
         tokio::spawn(serve(app.clone(), listener, std::future::pending()));
 
-        Self { app, address, home }
+        Self {
+            app,
+            address,
+            home,
+            klipper: None,
+        }
+    }
+
+    pub async fn start_beside_klipper(limits: Limits) -> Self {
+        let home = tempfile::tempdir().unwrap();
+        let gcodes = home.path().join("data/gcodes");
+
+        fs::create_dir_all(&gcodes).unwrap();
+
+        let klipper = Simulator::start(home.path().join(KLIPPY), gcodes, Arrival::Ready).unwrap();
+        let printer = Self {
+            klipper: Some(klipper),
+            ..Self::start_in(home, limits).await
+        };
+
+        printer.sees_job(JobState::Standby).await;
+        printer
+    }
+
+    pub fn klipper(&self) -> &Simulator {
+        self.klipper.as_ref().unwrap()
+    }
+
+    pub async fn sees_job(&self, state: JobState) {
+        let mut snapshots = self.app.klippy().watch();
+
+        let seen = snapshots.wait_for(|snapshot| {
+            snapshot
+                .status
+                .raw(PRINT_STATS)
+                .is_some_and(|job| job["state"] == json!(state))
+        });
+
+        timeout(PATIENCE, seen).await.unwrap().unwrap();
+    }
+
+    pub async fn starts_to_print(&self, name: &str) {
+        let started = self
+            .json("POST /printer/print/start", json!({"filename": name}))
+            .await;
+
+        assert_eq!(started.status, 200);
+
+        self.klipper().advance(Duration::from_secs(5)).unwrap();
+        self.sees_job(JobState::Printing).await;
     }
 
     pub fn at(&self, path: &str) -> PathBuf {

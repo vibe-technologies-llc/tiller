@@ -19,9 +19,12 @@ use tiller_protocol::{
 };
 
 use self::announce::{announce, permissions};
-use crate::{ApiError, App, Context, Registry, RegistryError, Route, files::Pace};
+use crate::{
+    ApiError, App, Context, Registry, RegistryError, Route,
+    files::{GCODES, Pace},
+};
 
-const DEFAULT_ROOT: &str = "gcodes";
+const DEFAULT_ROOT: &str = GCODES;
 const ROOT_FOR_ARCHIVES: &str = "config";
 
 pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {

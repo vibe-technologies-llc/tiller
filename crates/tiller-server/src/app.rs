@@ -22,7 +22,7 @@ struct Shared {
     connections: Arc<Connections>,
     files: FileWork,
     klippy: Klippy,
-    print: PrintWatch,
+    print: Arc<PrintWatch>,
 }
 
 impl App {
@@ -41,10 +41,12 @@ impl App {
         let socket = file.config.klippy.socket.as_deref();
         let klippy = Klippy::start(socket.unwrap_or(Path::new(DEFAULT_KLIPPY_SOCKET)));
 
+        let print = Arc::new(PrintWatch::new(klippy.clone()));
+
         Ok(Self(Arc::new(Shared {
-            print: PrintWatch::new(klippy.clone()),
             klippy,
-            files: FileWork::new(&file.config.files, limits.long_file_work),
+            files: FileWork::new(&file.config.files, limits.long_file_work, print.clone()),
+            print,
             file,
             registry,
             access: Access::default(),

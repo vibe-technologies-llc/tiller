@@ -116,7 +116,9 @@ impl Files {
         let leftover = doomed.name().to_owned();
 
         doomed.remove().map_err(|error| {
-            let _ = spot.take_over(&spot.folder, &leftover);
+            if let Ok(_unheld) = self.unheld(&[spot]) {
+                let _ = spot.take_over(&spot.folder, &leftover);
+            }
 
             failed()(error)
         })

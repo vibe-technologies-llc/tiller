@@ -24,6 +24,7 @@ pub use self::{
     download::Download,
     error::FilesError,
     files::Files,
+    hold::{InUse, Usage},
     item::{DiskUse, ItemInfo, Permissions},
     listing::{Entry, ListedFile, Listing, is_gcode},
     relative::RelativePath,

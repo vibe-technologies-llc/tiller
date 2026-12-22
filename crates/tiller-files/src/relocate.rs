@@ -58,13 +58,12 @@ impl Files {
 
         if !self.moved_in_place(&from, &into)? {
             let copied = self.copied(&from, &stat, &into)?;
-            let unheld = self.unheld(&[&from, &into])?;
+            let _unheld = self.unheld(&[&from, &into])?;
 
             copied
                 .become_the(&into)
                 .map_err(|error| refused(error, &into.address, source))?;
 
-            drop(unheld);
             self.remove(&from, kind(&stat))?;
         }
 

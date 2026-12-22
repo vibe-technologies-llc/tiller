@@ -75,11 +75,15 @@ only for a parameter typed `Value`, which gets what was sent.
 ## The printer
 
 - **`print.rs` is the one place that says whether a print is on**, and which file. `print().refuse_if_on()` stands in
-  front of whatever safety.md refuses, `print().holds(path)` answers for a file or a folder above it. What Klipper
+  front of whatever safety.md refuses, and `Files` asks it through `Usage` (files.md). What Klipper
   has not told yet counts as a print. A start of ours counts from the call on, not from the status that shows it a
   quarter of a second later; check and mark are one step, so of two starts at once one is refused.
 - **`print.start` is refused while a print is on**, by us: Klipper's `SD busy` waits behind the command being
   printed, and would become a late start if the print ended with it.
+- **An upload with `print=true` calls `printer.print.start`** once it is stored, gate included. Whatever refuses the
+  start is logged and leaves `print_started: false`, never a failed upload. Klipper may answer a start only after minutes
+  of heating, so after `Limits::start_answer` the reply says `true`: the start is with Klipper and nobody refused it.
+  Moonraker waits. A client that has left before the file was stored gets no print.
 - **A file name reaches Klipper quoted**, as a `RelativePath` in `gcodes`. Klipper splits commands at a newline before
   it looks at quotes, so control characters are refused. An empty name would shut the printer down.
 - **`printer.gcode.restart` and `printer.gcode.firmware_restart` are ours**, or passing them through would go around

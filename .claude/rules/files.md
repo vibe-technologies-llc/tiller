@@ -23,8 +23,17 @@ paths:
   folder is whole or absent. Dropping one removes it; `Files::sweep` removes those of earlier runs at the start.
   A folder is deleted by renaming it to one first. 64 MiB of the disk always stay free.
 - **The file being printed cannot be replaced, moved or deleted**, nor any folder above it.
-  `Files::hold_while_printing` and `release` say which it is; `Files::unheld` is asked right before each rename or
-  unlink and its guard kept until after. Nothing holds a file yet: the printer component is to.
+  `Files` keeps no copy of which it is: `Files::unheld` asks the `Usage` given to `Files::open`, in `tillerd` the
+  `PrintWatch`, right before each rename or unlink, and its guard is kept until after. While the file is not known,
+  everything there is in `gcodes` is in use, and something new may still be put there.
+- **A change is in hand before the question is asked**, and a start counts before it looks at what is in hand
+  (`Files::refuse_if_in_hand`). So of a change and a `print.start` of the same file at least one is refused, and
+  neither waits for the other: a start runs on a thread the emergency stop may need. A start from the printer's own
+  display is not ours to refuse and can still come between.
+- **A file in use is recognised by its name and by where it really is**, so a link to it or another root holds it too.
+  A name not on the disk as written is compared without case, as Klipper looks it up.
+- **An upload over it is refused before the body is stored only if both `root` and `path` came first.** Otherwise a
+  later field may still say it goes elsewhere, and it is refused at the end.
 - **A new name has no control characters**, since names end up in G-code commands. Old ones can still be read and
   deleted.
 - **Every change goes through `announce`** in `components/files/announce.rs`, on the thread that made it, once it is

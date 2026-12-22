@@ -39,6 +39,18 @@ pub struct Received {
 }
 
 impl Files {
+    pub fn refuse_upload_over_what_is_in_use(
+        &self,
+        destination: &Destination,
+    ) -> Result<(), FilesError> {
+        let Destination {
+            root, folder, name, ..
+        } = destination;
+
+        self.refuse_if_in_use(&Address::new(root, folder.join(name)))
+            .map_err(as_an_upload)
+    }
+
     pub fn receive(
         self: &Arc<Self>,
         root: &str,
@@ -213,7 +225,7 @@ impl Upload {
             beside
         };
 
-        let _unheld = files.unheld(&[&into])?;
+        let _unheld = files.unheld(&[&into]).map_err(as_an_upload)?;
 
         settling.become_the(&into).map_err(failed())?;
 
@@ -228,6 +240,13 @@ impl Debug for Upload {
             .field("scratch", &self.scratch)
             .field("size", &self.size)
             .finish_non_exhaustive()
+    }
+}
+
+fn as_an_upload(refusal: FilesError) -> FilesError {
+    match refusal {
+        FilesError::InUse => FilesError::Loaded,
+        other => other,
     }
 }
 

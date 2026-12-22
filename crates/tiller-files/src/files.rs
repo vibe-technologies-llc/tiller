@@ -2,16 +2,16 @@ use std::{
     fs, io,
     os::fd::AsFd,
     path::{Path, PathBuf},
-    sync::atomic::AtomicU64,
+    sync::{Arc, atomic::AtomicU64},
 };
 
-use parking_lot::RwLock;
+use parking_lot::Mutex;
 use rustix::fs::{FileType, fstatvfs};
 
 use crate::{
-    Access, Address, FilesError, RelativePath, Reserved, Root,
+    Access, Address, FilesError, RelativePath, Reserved, Root, Usage,
     handle::{Handle, is_endless, is_missing, kind},
-    hold::Held,
+    hold::InHand,
     scratch::{is_scratch, name_of_this_run},
     spot::Spot,
     standing::Standing,
@@ -25,7 +25,8 @@ pub struct Files {
     roots: Vec<Root>,
     reserved: Vec<Reserved>,
     left_free: u64,
-    pub(crate) held: RwLock<Option<Held>>,
+    pub(crate) usage: Arc<dyn Usage>,
+    pub(crate) in_hand: Mutex<InHand>,
     pub(crate) run: String,
     pub(crate) scratches: AtomicU64,
 }
@@ -39,6 +40,7 @@ impl Files {
     pub fn open(
         roots: impl IntoIterator<Item = Root>,
         reserved: impl IntoIterator<Item = Reserved>,
+        usage: Arc<dyn Usage>,
     ) -> Self {
         Self {
             roots: roots.into_iter().filter_map(settled).collect(),
@@ -50,7 +52,8 @@ impl Files {
                 })
                 .collect(),
             left_free: LEFT_FREE,
-            held: RwLock::default(),
+            usage,
+            in_hand: Mutex::default(),
             run: name_of_this_run(),
             scratches: AtomicU64::default(),
         }

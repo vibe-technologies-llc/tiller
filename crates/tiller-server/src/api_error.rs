@@ -124,7 +124,8 @@ fn status_of_files(error: &FilesError) -> StatusCode {
         FilesError::LeadsOut(_)
         | FilesError::Git
         | FilesError::Reserved { .. }
-        | FilesError::InUse => StatusCode::FORBIDDEN,
+        | FilesError::InUse
+        | FilesError::Loaded => StatusCode::FORBIDDEN,
 
         FilesError::FolderReadOnly | FilesError::NotDeletable(_) => StatusCode::METHOD_NOT_ALLOWED,
         FilesError::ChecksumMismatch { .. } => StatusCode::UNPROCESSABLE_ENTITY,
