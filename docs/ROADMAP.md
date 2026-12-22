@@ -86,48 +86,47 @@ what has to land first. Sections are in the order to work through them, and so a
 
 ## The apps
 
-- **[L] The website's shell.** The socket, routes, the sidebar and its phone form,
-  the emergency stop on every page, being offline, dialogs, toasts, the components pages are made of. **Done
-  when** it follows a simulated printer on a phone's width and on a desktop's.
-- **[L] The desktop app's shell.** The same in GPUI, with printers added by
-  address, remembered, and the text field and components pages are made of. **Done when** it follows a simulated
+- **[L] The desktop app's shell.** What the website has, in GPUI, over the same `summary`, `known`, `Notice` and
+  `Scale`, with printers added by address, remembered, and the text field and components pages are made of. **Done when** it follows a simulated
   printer and comes back after the server restarts.
 - **[S] A refused jog leaves the printer in relative mode.** `Script::after` in `tiller-client` saves the state,
   sends `G91`, moves and restores; Klipper stops a script at the first refusal, so `G91` stays on and the next typed
   `G1` goes somewhere else. **Done when** a jog refused by the simulator leaves `absolute_coordinates` as it was.
 - **[S] Output pins and lights in the session.** `tiller-client` reads fans and heaters but not `output_pin`, `led`
   and their kin. Typed views and actions for them. **Done when** a pin is set and a light coloured in a session test.
-- **[L] [needs: both shells] Dashboard.** Job with thumbnail, progress, layers and times; temperatures with a
+- **[S] [needs: the desktop app's shell] A key for the emergency stop.** The same in both apps, hard to press by
+  accident, working whatever has focus. **Done when** both stop the simulator from a text field.
+- **[L] [needs: the desktop app's shell] Dashboard.** Job with thumbnail, progress, layers and times; temperatures with a
   chart, targets and presets; moving and homing; extruder, speed, flow, live Z offset; fans and outputs; macros;
   cameras. Laid out by its owner. In both. **Done when** a print can be started, tuned, paused and cancelled from
   it alone.
-- **[M] [needs: both shells] Console.** Coloured output, history, completion from `gcode/help`, filters. In both.
+- **[M] [needs: the desktop app's shell] Console.** Coloured output, history, completion from `gcode/help`, filters. In both.
   **Done when** a macro is found by typing part of it.
-- **[L] [needs: both shells, the file manager's metadata] Files.** Folders, sorting, columns, search, thumbnails, upload by
+- **[L] [needs: the desktop app's shell, the file manager's metadata] Files.** Folders, sorting, columns, search, thumbnails, upload by
   dropping, move, rename, delete, print, add to the queue; the configuration files with an editor that knows
   Klipper's syntax. In both. **Done when** `printer.cfg` can be edited and Klipper restarted from it.
-- **[M] [needs: both shells, history] History and statistics.** The list, its filters, totals, charts, reprinting.
+- **[M] [needs: the desktop app's shell, history] History and statistics.** The list, its filters, totals, charts, reprinting.
   In both. **Done when** the last month's filament is one look away.
-- **[M] [needs: both shells, the job queue] Queue.** Adding, ordering, counts, pausing. In both. **Done when** the
+- **[M] [needs: the desktop app's shell, the job queue] Queue.** Adding, ordering, counts, pausing. In both. **Done when** the
   order can be changed by dragging and by keyboard.
-- **[M] [needs: both shells] Bed mesh.** A surface that turns, a flat map, numbers, profiles, calibrating. In
+- **[M] [needs: the desktop app's shell] Bed mesh.** A surface that turns, a flat map, numbers, profiles, calibrating. In
   both. **Done when** a corner that is too low is seen without reading a number.
-- **[L] [needs: both shells] G-code viewer.** Toolpaths by layer, coloured by feature, speed or tool,
+- **[L] [needs: the desktop app's shell] G-code viewer.** Toolpaths by layer, coloured by feature, speed or tool,
   following the print. Decoded once in `tiller-gcode`. In both. **Done when** a 100 MB file opens without the
   window freezing.
-- **[M] [needs: both shells, webcams] Cameras.** MJPEG, snapshots and WebRTC, rotation, several at once. In both.
+- **[M] [needs: the desktop app's shell, webcams] Cameras.** MJPEG, snapshots and WebRTC, rotation, several at once. In both.
   **Done when** a camera is seen on the dashboard and full size.
-- **[M] [needs: both shells, the host] Machine.** Load, versions, services, devices, logs, updates, endstops. In
+- **[M] [needs: the desktop app's shell, the host] Machine.** Load, versions, services, devices, logs, updates, endstops. In
   both. **Done when** an update can be read about, started and followed.
-- **[M] [needs: both shells] Settings and themes.** Choose, import and edit a theme, presets, units, what is
+- **[M] [needs: the desktop app's shell] Settings and themes.** Choose, import and edit a theme, presets, units, what is
   confirmed, the dashboard's layout; kept on the server so every app agrees. In both. **Done when** a theme picked
   in one app is offered in the other.
-- **[M] [needs: both shells] Several printers.** Switching, an overview of all, finding them on the network. In
+- **[M] [needs: the desktop app's shell] Several printers.** Switching, an overview of all, finding them on the network. In
   both. **Done when** two simulated printers are watched side by side.
 - **[M] [needs: the desktop app's shell] Notifications and the tray.** Finished, failed, paused, filament out; the
   tray with progress. On Linux, Windows and macOS. **Done when** a finished print is announced with the window
   closed.
-- **[M] [needs: the website's shell] Install the website as an app.** A manifest, icons, an offline page. **Done
+- **[M] Install the website as an app.** A manifest, icons, an offline page. **Done
   when** a phone opens it from its home screen without a browser bar.
 
 ## The phone apps
@@ -149,7 +148,8 @@ what has to land first. Sections are in the order to work through them, and so a
 
 - **[L] Who may come in.** `Access::admit` lets everyone in. Trusted networks, users, passwords hashed with
   Argon2, JWT and refresh, API keys, one-shot tokens: Moonraker's `access.*`. Requests naming a host that is not
-  ours are refused, since a rebound DNS name passes the same-origin test. **Done when** an unknown address is refused
+  ours are refused, since a rebound DNS name passes the same-origin test. A browser cannot tell a refused WebSocket from a server
+  that is away, so the website asks over HTTP first. **Done when** an unknown address is refused
   everything but signing in.
 - **[M] The host.** `machine.system_info`, `machine.proc_stats`, services over D-Bus,
   shutdown and reboot, peripherals, throttling on a Pi. Refused while printing. **Done when** Klipper's service can
