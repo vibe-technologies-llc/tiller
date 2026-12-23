@@ -5,7 +5,7 @@ use redb::{
 
 use crate::{StoreError, gcode_file::GcodeRow, job::LastJobRow, last_print::LastPrintRow};
 
-pub const SCHEMA: u32 = 5;
+pub const SCHEMA: u32 = 6;
 
 pub(crate) const ABOUT: TableDefinition<&str, u32> = TableDefinition::new("about");
 pub(crate) const SCHEMA_KEY: &str = "schema";
@@ -18,6 +18,7 @@ pub(crate) const JOBS: TableDefinition<u64, &[u8]> = TableDefinition::new("jobs"
 pub(crate) const JOB_DETAILS: TableDefinition<u64, &[u8]> = TableDefinition::new("job_details");
 pub(crate) const JOB_TOTALS: TableDefinition<(), &[u8]> = TableDefinition::new("job_totals");
 pub(crate) const LAST_JOB: TableDefinition<(), LastJobRow> = TableDefinition::new("last_job");
+pub(crate) const JOB_QUEUE: TableDefinition<(), &[u8]> = TableDefinition::new("job_queue");
 
 type Step = fn(&WriteTransaction) -> Result<(), StoreError>;
 
@@ -27,6 +28,7 @@ const STEPS: [Step; SCHEMA as usize] = [
     make_gcode_files,
     make_last_print,
     make_jobs,
+    make_job_queue,
 ];
 
 pub(crate) fn upgrade(write: &WriteTransaction, found: u32) -> Result<(), StoreError> {
@@ -66,6 +68,12 @@ fn make_jobs(write: &WriteTransaction) -> Result<(), StoreError> {
     write.open_table(JOB_DETAILS)?;
     write.open_table(JOB_TOTALS)?;
     write.open_table(LAST_JOB)?;
+
+    Ok(())
+}
+
+fn make_job_queue(write: &WriteTransaction) -> Result<(), StoreError> {
+    write.open_table(JOB_QUEUE)?;
 
     Ok(())
 }

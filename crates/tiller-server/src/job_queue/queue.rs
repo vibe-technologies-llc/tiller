@@ -49,12 +49,14 @@ pub enum News {
 enum Brake {
     Off,
     AfterTrouble,
+    AfterARestart,
     ByAPerson,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Debug)]
 struct Running {
     load: Load,
+    given_away: Option<String>,
     is_with_klipper: bool,
 }
 
@@ -73,11 +75,15 @@ pub struct Queue {
 }
 
 impl Queue {
-    pub fn new(section: &JobQueueSection, most: usize) -> Self {
+    pub fn new(section: &JobQueueSection, most: usize, kept: Vec<Job>) -> Self {
         Self {
-            jobs: VecDeque::new(),
+            brake: if kept.is_empty() {
+                Brake::Off
+            } else {
+                Brake::AfterARestart
+            },
+            jobs: kept.into(),
             state: QueueState::Paused,
-            brake: Brake::Off,
             running: None,
             last_load: 0,
             times_called_off: 0,
@@ -104,7 +110,20 @@ impl Queue {
     }
 
     pub fn load(&self) -> Option<Load> {
-        self.running.map(|running| running.load)
+        self.running.as_ref().map(|running| running.load)
+    }
+
+    pub fn jobs_to_keep(&self) -> Vec<Job> {
+        let given_away = self
+            .running
+            .as_ref()
+            .and_then(|running| running.given_away.as_deref());
+
+        self.jobs
+            .iter()
+            .filter(|job| Some(job.id.as_str()) != given_away)
+            .cloned()
+            .collect()
     }
 
     pub fn take_news(&mut self) -> Vec<News> {
@@ -223,7 +242,9 @@ impl Queue {
                 },
                 true,
             );
-        } else if self.jobs.is_empty() && self.brake == Brake::AfterTrouble {
+        } else if self.jobs.is_empty()
+            && matches!(self.brake, Brake::AfterTrouble | Brake::AfterARestart)
+        {
             self.brake = Brake::Off;
         }
     }
@@ -246,24 +267,42 @@ impl Queue {
         }
     }
 
+    pub fn say_what_a_restart_left_waiting(&mut self) {
+        if self.brake == Brake::AfterARestart && !self.jobs.is_empty() {
+            self.brake = Brake::AfterTrouble;
+            self.news.push(News::Halted(Halt::StartedAgain.to_string()));
+        }
+    }
+
     pub fn due_in(&self, load: Load) -> Option<Job> {
         self.is_loading(load)
             .then(|| self.jobs.front().cloned())
             .flatten()
     }
 
+    pub fn give_away_next(&mut self, load: Load) -> Option<Job> {
+        let due = self.due_in(load)?;
+
+        self.running.as_mut()?.given_away = Some(due.id.clone());
+
+        Some(due)
+    }
+
     pub fn may_start(&mut self, load: Load, job: &str) -> bool {
         let is_due = self.due_in(load).is_some_and(|due| due.id == job);
 
-        if is_due {
-            self.running = Some(Running {
-                load,
-                is_with_klipper: true,
-            });
-            self.enter(QueueState::Starting);
-        }
+        let Some(running) = self
+            .running
+            .as_mut()
+            .filter(|running| is_due && running.given_away.as_deref() == Some(job))
+        else {
+            return false;
+        };
 
-        is_due
+        running.is_with_klipper = true;
+        self.enter(QueueState::Starting);
+
+        true
     }
 
     pub fn is_started(&mut self, load: Load, job: &str, now: f64) {
@@ -299,6 +338,7 @@ impl Queue {
                 id: self.last_load,
                 cause,
             },
+            given_away: None,
             is_with_klipper: false,
         });
         self.enter(QueueState::Loading);

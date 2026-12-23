@@ -126,6 +126,7 @@ pub async fn run(app: &App) -> Infallible {
     tokio::select! {
         never = from_macros::run(app) => never,
         never = go_through(app) => never,
+        never = job_queue::keep_saved(app) => never,
     }
 }
 
@@ -134,6 +135,10 @@ async fn go_through(app: &App) -> Infallible {
     let mut snapshots = app.klippy().watch();
     let mut observer = Observer::new(app);
     let mut loading: Option<Loading> = None;
+
+    if observer.was_klipper_ready {
+        observer.say_what_waits();
+    }
 
     loop {
         while let Some(event) = events.next().now_or_never() {
@@ -196,6 +201,8 @@ impl<'a> Observer<'a> {
                 if has_printed_nothing_yet(&self.app.print().sight()) {
                     job_queue::change(self.app, Queue::klipper_started_afresh);
                 }
+
+                self.say_what_waits();
             }
 
             Ok(KlippyEvent::State { state, .. }) => {
@@ -206,8 +213,16 @@ impl<'a> Observer<'a> {
             Err(_) => {
                 self.lose_klipper(&Halt::KlipperNotHeard);
                 self.was_klipper_ready = is_klipper_ready(self.app);
+
+                if self.was_klipper_ready {
+                    self.say_what_waits();
+                }
             }
         }
+    }
+
+    fn say_what_waits(&self) {
+        job_queue::change(self.app, Queue::say_what_a_restart_left_waiting);
     }
 
     fn lose_klipper(&self, why: &Halt) {

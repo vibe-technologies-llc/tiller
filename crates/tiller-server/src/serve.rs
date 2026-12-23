@@ -3,7 +3,9 @@ use std::{future::Future, net::SocketAddr};
 use axum::serve::ListenerExt as _;
 use tokio::{net::TcpListener, time::sleep};
 
-use crate::{App, Ended, ServerError, announcements::announce, components, host, router};
+use crate::{
+    App, Ended, ServerError, announcements::announce, components, host, job_queue, router,
+};
 
 pub async fn serve(
     app: App,
@@ -31,6 +33,8 @@ pub async fn serve(
     let orderly = async {
         serving.await.map_err(ServerError::Serve)?;
         app.connections().all_closed().await;
+
+        let _ = job_queue::save(&app).await;
 
         Ok(app.how_it_ended())
     };

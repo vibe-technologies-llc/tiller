@@ -1,6 +1,7 @@
 use std::pin::Pin;
 
 use futures_util::FutureExt as _;
+use tiller_klippy::KlippyError;
 use tiller_protocol::{
     KlippyState,
     objects::{PAUSE_RESUME, PauseResume},
@@ -64,7 +65,17 @@ async fn start_the_next_job(app: App, load: Load) {
         }
     }
 
-    while let Some(job) = job_queue::look_at(&app, |queue| queue.due_in(load)) {
+    while let Some(job) = job_queue::change(&app, |queue| queue.give_away_next(load)) {
+        if let Err(error) = job_queue::save(&app).await {
+            let why = Halt::NotSaved {
+                file: job.file.to_string(),
+                error,
+            };
+
+            job_queue::change(&app, |queue| queue.is_not_started(load, &why));
+            return;
+        }
+
         let wanted = ToPrint {
             file: job.file.clone(),
             only_as: Some(job.version),
@@ -85,7 +96,7 @@ async fn start_the_next_job(app: App, load: Load) {
         match answer {
             Err(ApiError::StartCalledOff) => {}
 
-            Ok(_) => {
+            Ok(_) | Err(ApiError::Klippy(KlippyError::HungUp)) => {
                 let now = app.host().now().unix;
 
                 job_queue::change(&app, |queue| queue.is_started(load, &job.id, now));

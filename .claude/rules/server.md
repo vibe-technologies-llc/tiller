@@ -53,8 +53,8 @@ paths:
   never repeated for its caller, since its commit may have landed. Opening checks every page, so it is tried once per
   `Limits::reopen_store_every`; until then, and while it fails, calls are refused with a 503 that names the likely full disk.
 - **What saves without a client to tell of it tries again itself**, every `Limits::save_again_after`: `print/follow.rs`,
-  the history, what notices told, and the metadata, images and Klipper's folders of the files component. An answer that a
-  save failed means that nobody knows what is on disk.
+  the history, the job queue, what notices told, and the metadata, images and Klipper's folders of the files component. An
+  answer that a save failed means that nobody knows what is on disk.
 - **The website is embedded** by `web.rs` from `dist/web` in a release build and read from there while
   developing. An unknown path under an API prefix is a 404, any other gets `index.html`.
 
@@ -153,8 +153,8 @@ WebSocket upgrades included, in `Cf-Access-Jwt-Assertion`. `docs/remote.md` is t
 - **Who it is**: `access.get_user` gives the e-mail address as `username`, or the client ID of a service token, with the source
   `cloudflare`. It is no user of ours: not listed, no password, and signing out is Cloudflare's, which the refusal says.
   `access.info` tells them `trusted` and no `login_required`, since a client shows its login page by those.
-- **The address is stored in one place**, `user` of the jobs they started, and held in memory with a connection and a queued
-  job. `Voucher` prints without it, and no log line carries it.
+- **The address is stored in one place**, `user` of the jobs they started and of those they queued until these leave the queue, and
+  held in memory with a connection. `Voucher` prints without it, and no log line carries it.
 - **A connection ends when its assertion does**, the bridge too, whatever other credential it brought. Cloudflare looks only at the
   upgrade, so nobody else would ever end it, and somebody taken off the list would keep the printer for as long as a
   window stays open. It is broken off without a close frame, after what has arrived is carried out, as after a restore.
@@ -239,16 +239,26 @@ WebSocket upgrades included, in `Cf-Access-Jwt-Assertion`. `docs/remote.md` is t
   emergency stop or a lost link if `load_on_startup` is set, resumes when a job is added after a cancel, loads the job
   behind a deleted one, and starts whatever now has the queued name. A jump is announced (`state_changed` with the queue),
   which Moonraker leaves out.
-- **`load_on_startup` starts only what was queued while Klipper was away**, on a Klipper that has printed nothing yet, and
-  never after a print that was cut off or a halt.
+- **`load_on_startup` starts only what was queued while Klipper was away and `tillerd` was not**, on a Klipper that has
+  printed nothing yet, and never after a print that was cut off or a halt.
 - **A queued file is started only as it was**: its size and time are kept with the job and compared after the mark. Moved,
   deleted or replaced, the job stays in the queue and the queue halts.
 - **Why it halted is a line in the console** (`// Job queue paused: ...`), since every client shows that and Moonraker's
-  shapes have no place for it. Said only if jobs are waiting.
+  shapes have no place for it. Said only if jobs are waiting. The notice `queue_waits` goes out with it.
 - **Macros have `pause_job_queue` and `start_job_queue`**, which do what the two buttons do. Called during a print, `start`
   only makes the queue ready for its end.
 - **Commands take turns** in the order they were sent, since adding looks at the disk; a pause and a halt wait for nobody.
-- **The queue is gone with `tillerd`**, as in Moonraker. It holds `Limits::queued_jobs`, as each change sends all of it.
+- **The queue outlives `tillerd`**, unlike in Moonraker, with its order, ids and users, and comes back paused with the brake on,
+  so that nothing but `start` moves it, whatever the settings say. `server.restart` is no different. Once Klipper is ready the
+  console says why, and the notice goes out: `tillerd started again`. A file changed or gone meanwhile is found at the start of its job.
+- **`job_queue/kept.rs` writes the newest state after each change**, so no request waits for the disk, and once more when `serve`
+  ends. A power cut in between loses that change: what was added is missing, what was deleted is back.
+- **A job is taken off the disk before its command goes to Klipper** (`give_away_next`, without which `may_start` refuses), so none
+  comes back that may have been printed. Ending in the half second between the two loses the job, which is better than a
+  print started again by somebody who trusts the list. If it cannot be taken off, it is not started and the queue halts.
+  It stays listed while Klipper has not answered, and is written again if it was not started.
+- **A job whose answer was lost with the link leaves the queue**, since it may be printing.
+- It holds `Limits::queued_jobs`, as each change sends all of it.
 - **Who queued a job started it**, in the history. With `[files] queue_gcode_uploads` an upload with `print=true` that could
   not be started is queued, whatever refused it, as in Moonraker. One whose answer was lost with the link is not: it may
   be printing.

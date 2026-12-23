@@ -43,7 +43,7 @@ If you run a server of ntfy's yourself, name it: `-H "Content-Type: application/
 | Somebody cancelled it | `cancelled` | off |
 | The first layer is done | `first_layer` | off |
 | A share of the print is done | `share` | off |
-| The job queue waits for you | `queue_waits` | off |
+| The job queue waits for you, also after `tillerd` started again | `queue_waits` | off |
 
 Each receiver has its own choice. Change one with its `id` and only what is to change:
 

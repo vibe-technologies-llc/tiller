@@ -16,10 +16,10 @@ use tiller_protocol::{
 };
 use tiller_server::{App, Ended, Host, Limits, Registry, ServerError, serve};
 use tiller_sim::{Arrival, Installation, Simulator};
-use tiller_store::{Bounds, Store};
+use tiller_store::{Bounds, QueuedJob, Store};
 use tokio::{
     io::{AsyncReadExt as _, AsyncWriteExt as _},
-    net::{TcpListener, TcpStream},
+    net::{TcpListener, TcpStream, UnixStream},
     sync::oneshot,
     task::JoinHandle,
     time::{sleep, timeout},
@@ -31,6 +31,7 @@ pub const PATIENCE: Duration = Duration::from_secs(20);
 pub const LONG_PRINT: &str = "G28\nG1 X200 F300\nG1 X0\nG1 X200\nG1 X0\n";
 
 const KLIPPY: &str = "klippy.sock";
+const STORE: &str = "tiller.redb";
 
 pub struct Printer {
     pub app: App,
@@ -243,6 +244,57 @@ impl Printer {
         let socket = self.home.path().join(KLIPPY);
 
         fs::rename(socket.with_extension("cut"), &socket).unwrap();
+    }
+
+    pub async fn klipper_gets_past_us(&self, script: &str) -> UnixStream {
+        let call = json!({"id": 1, "method": "gcode/script", "params": {"script": script}});
+        let socket = self.home.path().join(KLIPPY);
+
+        let mut klipper = UnixStream::connect(socket).await.unwrap();
+
+        klipper
+            .write_all(format!("{call}\x03").as_bytes())
+            .await
+            .unwrap();
+
+        klipper
+    }
+
+    pub async fn job_queue_after_a_crash_now(&self) -> Vec<QueuedJob> {
+        let as_left = async {
+            loop {
+                let folder = tempfile::tempdir().unwrap();
+
+                fs::copy(self.at(STORE), folder.path().join(STORE)).unwrap();
+
+                if let Ok(store) = Store::open(folder.path(), Bounds::default()) {
+                    return store.job_queue().unwrap();
+                }
+            }
+        };
+
+        timeout(PATIENCE, as_left).await.unwrap()
+    }
+
+    pub async fn says_in_the_console(&self, beginning: &str) {
+        let is_said = async {
+            loop {
+                let kept = self.get("/server/gcode_store").await.json();
+
+                let lines = kept["result"]["gcode_store"].as_array().unwrap();
+
+                if lines
+                    .iter()
+                    .any(|line| line["message"].as_str().unwrap().starts_with(beginning))
+                {
+                    return;
+                }
+
+                sleep(Duration::from_millis(5)).await;
+            }
+        };
+
+        timeout(PATIENCE, is_said).await.unwrap();
     }
 
     pub async fn reaches(&self, state: KlippyState) {

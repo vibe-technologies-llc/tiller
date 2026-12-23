@@ -3,6 +3,7 @@ mod bounds;
 mod error;
 mod gcode_file;
 mod job;
+mod job_queue;
 mod key;
 mod last_print;
 mod nested;
@@ -15,6 +16,7 @@ pub use self::{
     error::StoreError,
     gcode_file::{GcodeFile, GcodeStamp},
     job::{Ending, Job, JobEnd, JobOrder, JobQuery, JobTotals},
+    job_queue::QueuedJob,
     key::{KeyPath, Namespace},
     last_print::{KnownProcess, LastPrint},
     schema::SCHEMA,

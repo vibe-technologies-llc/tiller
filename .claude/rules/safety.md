@@ -13,7 +13,8 @@ A printer is a heater and motors in someone's home. These hold over convenience 
   another print. The emergency stop, cancelling and `FIRMWARE_RESTART` after a shutdown stay allowed.
 - **A print starts by itself only after a complete one.** The job queue goes on when Klipper says the last print is
   complete and nothing else happened since. After anything else it pauses, says why, and waits for a person
-  (`server.md`, "The job queue"). `automatic_transition`, `load_on_startup` and `queue_gcode_uploads` are off by default.
+  (`server.md`, "The job queue"). So does a queue from before `tillerd` started again. `automatic_transition`,
+  `load_on_startup` and `queue_gcode_uploads` are off by default.
 - **Power asked for by a macro during a print waits for its end**, since a macro at the end of a file runs while Klipper
   still says `printing`. The console says so. It is done once the print is complete, cancelled or reset and
   `Limits::rest_before_power` has passed, in which the last moves are made. Any other print, a failed one, Klipper going away or

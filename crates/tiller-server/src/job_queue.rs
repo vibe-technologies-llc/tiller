@@ -1,4 +1,5 @@
 mod halt;
+mod kept;
 mod queue;
 
 use parking_lot::Mutex;
@@ -11,6 +12,7 @@ use uuid::Uuid;
 use self::queue::{Job, News};
 pub use self::{
     halt::Halt,
+    kept::{jobs_kept_in, keep_saved, save},
     queue::{Cause, Load, Printer, Queue},
 };
 use crate::{
@@ -25,14 +27,18 @@ pub struct JobQueue {
     queue: Mutex<Queue>,
     turn: tokio::sync::Mutex<()>,
     changed: Notify,
+    on_disk: Mutex<Option<Vec<Job>>>,
+    is_to_be_saved: Notify,
 }
 
 impl JobQueue {
-    pub fn new(section: &JobQueueSection, most: usize) -> Self {
+    pub fn new(section: &JobQueueSection, most: usize, kept: Vec<Job>) -> Self {
         Self {
-            queue: Mutex::new(Queue::new(section, most)),
+            on_disk: Mutex::new(Some(kept.clone())),
+            queue: Mutex::new(Queue::new(section, most, kept)),
             turn: tokio::sync::Mutex::default(),
             changed: Notify::new(),
+            is_to_be_saved: Notify::new(),
         }
     }
 
@@ -69,6 +75,7 @@ pub fn change<T>(app: &App, change: impl FnOnce(&mut Queue) -> T) -> T {
     }
 
     app.job_queue().changed.notify_one();
+    app.job_queue().is_to_be_saved.notify_one();
 
     changed
 }

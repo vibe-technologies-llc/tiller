@@ -15,7 +15,9 @@ pub enum Halt {
     PausePressed,
     AnotherPrint { file: String },
     JobDeleted,
+    StartedAgain,
     TransitionFailed(ApiError),
+    NotSaved { file: String, error: ApiError },
     NotStarted { file: String, error: ApiError },
 }
 
@@ -40,8 +42,17 @@ impl Display for Halt {
             Self::AnotherPrint { file } => write!(formatter, "{file} was started instead"),
             Self::JobDeleted => formatter.write_str("the job to be started was deleted"),
 
+            Self::StartedAgain => formatter.write_str("tillerd started again"),
+
             Self::TransitionFailed(error) => {
                 write!(formatter, "job_transition_gcode failed: {error}")
+            }
+
+            Self::NotSaved { file, error } => {
+                write!(
+                    formatter,
+                    "{file} was not started, as the queue could not be saved: {error}"
+                )
             }
 
             Self::NotStarted { file, error } => {

@@ -26,9 +26,10 @@ what has to land first. Sections are in the order to work through them, and so a
 
 - **[S] A package a full disk kept packed.** A `.ufp` that is copied in without room to unpack it counts as refused like a
   damaged one, so it stays packed until it changes or `tillerd` restarts. **Done when** it is unpacked once there is room.
-- **[M] The queue after a restart.** Queued jobs are lost when `tillerd` restarts, as in Moonraker. They are kept in a table
-  of the store and come back paused, so that nothing starts by itself. **Done when** a queue outlives a restart in its order,
-  and starts nothing before somebody presses start.
+- **[S] A test of images a full disk kept out that now and then hangs.**
+  `images_a_full_disk_kept_out_appear_once_there_is_room_though_nobody_asks` waits for ever about once in a hundred runs with 48
+  at once: either the test misses the news or the images are not written again. **Done when** the reason is known and a
+  few hundred runs at once hold.
 - **[S] Metadata against real files.** Only OrcaSlicer's own output has been read; the other fixtures were written
   from Moonraker's patterns. Slice one model in each of Cura, PrusaSlicer, SuperSlicer, BambuStudio, Simplify3D,
   ideaMaker, KiriMoto and IceSL. **Done when** each gives what Moonraker gives, or a rule says why not.

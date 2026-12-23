@@ -806,6 +806,15 @@ async fn a_queue_that_waits_for_somebody_says_so() {
             .unwrap()
             .starts_with("It paused: ")
     );
+
+    let _printer = printer.started_anew_on(pretend.host(), brisk()).await;
+    let told = pretend.gets_only("ntfy.sh", 2).await;
+
+    assert_eq!(titles(&told)[1], "The job queue waits for you");
+    assert_eq!(
+        told[1].json()["message"],
+        "It paused: tillerd started again."
+    );
 }
 
 #[tokio::test]

@@ -24,12 +24,16 @@ fn jobs(ids: &[&str]) -> Vec<Job> {
 }
 
 fn queue(is_automatic: bool, loads_on_startup: bool) -> Queue {
+    queue_after_a_restart(is_automatic, loads_on_startup, &[])
+}
+
+fn queue_after_a_restart(is_automatic: bool, loads_on_startup: bool, kept: &[&str]) -> Queue {
     let mut section = Config::default().job_queue;
 
     section.automatic_transition = is_automatic;
     section.load_on_startup = loads_on_startup;
 
-    Queue::new(&section, MOST)
+    Queue::new(&section, MOST, jobs(kept))
 }
 
 fn with(ids: &[&str], mut queue: Queue, a_print_goes_on: bool) -> Queue {
@@ -51,6 +55,14 @@ fn loading(ids: &[&str]) -> (Queue, Load) {
     let load = queue.load().unwrap();
 
     (queue, load)
+}
+
+fn starts(queue: &mut Queue, load: Load, id: &str) -> bool {
+    queue.give_away_next(load).is_some_and(|job| job.id == id) && queue.may_start(load, id)
+}
+
+fn kept(queue: &Queue) -> Vec<String> {
+    queue.jobs_to_keep().into_iter().map(|job| job.id).collect()
 }
 
 fn ids(queue: &Queue) -> Vec<String> {
@@ -104,7 +116,7 @@ fn a_complete_print_is_followed_by_the_next_job_and_each_step_is_told() {
 
     assert_eq!(load.cause, Cause::Completion);
     assert_eq!(queue.due_in(load), Some(job("b")));
-    assert!(queue.may_start(load, "b"));
+    assert!(starts(&mut queue, load, "b"));
 
     queue.is_started(load, "b", NOW);
 
@@ -121,7 +133,7 @@ fn a_complete_print_is_followed_by_the_next_job_and_each_step_is_told() {
 
     let load = queue.load().unwrap();
 
-    assert!(queue.may_start(load, "c"));
+    assert!(starts(&mut queue, load, "c"));
 
     queue.is_started(load, "c", NOW);
 
@@ -146,7 +158,7 @@ fn without_automatic_transition_only_a_person_starts_a_job() {
     let load = queue.load().unwrap();
 
     assert_eq!(load.cause, Cause::Person);
-    assert!(queue.may_start(load, "b"));
+    assert!(starts(&mut queue, load, "b"));
 
     queue.is_started(load, "b", NOW);
 
@@ -227,7 +239,7 @@ fn a_load_that_was_called_off_never_starts_what_a_later_one_loads() {
     let second = queue.load().unwrap();
 
     assert!(!queue.may_start(first, "b"));
-    assert!(queue.may_start(second, "b"));
+    assert!(starts(&mut queue, second, "b"));
 }
 
 #[test]
@@ -236,7 +248,7 @@ fn deleting_a_later_job_leaves_the_one_that_is_loading() {
 
     queue.remove(|id| id == "c", NOW);
 
-    assert!(queue.may_start(load, "b"));
+    assert!(starts(&mut queue, load, "b"));
 }
 
 #[test]
@@ -251,7 +263,7 @@ fn a_job_jumped_ahead_while_loading_is_the_one_that_starts() {
     );
     assert!(!queue.may_start(load, "b"));
     assert_eq!(queue.due_in(load), Some(job("c")));
-    assert!(queue.may_start(load, "c"));
+    assert!(starts(&mut queue, load, "c"));
     assert!(matches!(
         queue.jump("x", NOW),
         Err(ApiError::QueuedJobMissing(_))
@@ -262,7 +274,7 @@ fn a_job_jumped_ahead_while_loading_is_the_one_that_starts() {
 fn a_pause_that_comes_once_the_start_is_with_klipper_holds_the_jobs_after_it() {
     let (mut queue, load) = loading(&["b", "c"]);
 
-    assert!(queue.may_start(load, "b"));
+    assert!(starts(&mut queue, load, "b"));
 
     queue.pause();
 
@@ -373,4 +385,109 @@ fn what_changed_nothing_is_not_told() {
     queue.add(Vec::new(), false, false, NOW).unwrap();
 
     assert_eq!(told(&mut queue), []);
+}
+
+#[test]
+fn a_job_starts_only_after_it_was_given_away_and_is_not_kept_from_then_on() {
+    let (mut queue, load) = loading(&["b", "c"]);
+
+    assert!(!queue.may_start(load, "b"));
+    assert_eq!(kept(&queue), ["b", "c"]);
+    assert_eq!(queue.give_away_next(load), Some(job("b")));
+    assert_eq!(kept(&queue), ["c"]);
+    assert_eq!(ids(&queue), ["b", "c"]);
+    assert!(queue.may_start(load, "b"));
+
+    queue.pause();
+
+    assert_eq!(kept(&queue), ["c"]);
+
+    queue.is_started(load, "b", NOW);
+
+    assert_eq!(kept(&queue), ["c"]);
+    assert_eq!(ids(&queue), ["c"]);
+}
+
+#[test]
+fn a_job_given_away_that_did_not_start_is_kept_again() {
+    let not_to_be: [fn(&mut Queue, Load); 3] = [
+        |queue, _| queue.pause(),
+        |queue, _| queue.a_print_begins("x.gcode"),
+        |queue, load| {
+            assert!(queue.may_start(load, "b"));
+
+            queue.is_not_started(load, &Halt::EmergencyStop);
+        },
+    ];
+
+    for call_off in not_to_be {
+        let (mut queue, load) = loading(&["b", "c"]);
+
+        queue.give_away_next(load).unwrap();
+        call_off(&mut queue, load);
+
+        assert_eq!(kept(&queue), ["b", "c"]);
+    }
+}
+
+#[test]
+fn a_job_jumped_ahead_of_the_one_given_away_is_given_away_in_its_place() {
+    let (mut queue, load) = loading(&["b", "c"]);
+
+    queue.give_away_next(load).unwrap();
+    queue.jump("c", NOW).unwrap();
+
+    assert!(!queue.may_start(load, "b"));
+    assert!(!queue.may_start(load, "c"));
+    assert!(starts(&mut queue, load, "c"));
+    assert_eq!(kept(&queue), ["b"]);
+}
+
+#[test]
+fn jobs_from_before_a_restart_wait_for_a_person_whatever_else_happens() {
+    let mut queue = queue_after_a_restart(true, true, &["b", "c"]);
+
+    queue.klipper_started_afresh();
+    queue.a_print_begins("x.gcode");
+    queue.add(jobs(&["d"]), false, true, NOW).unwrap();
+    queue.a_print_is_complete();
+    queue.klipper_started_afresh();
+
+    assert_eq!((queue.state(), queue.load()), (QueueState::Paused, None));
+    assert_eq!(ids(&queue), ["b", "c", "d"]);
+
+    queue.start(Printer::Idle, queue.times_called_off());
+
+    let load = queue.load().unwrap();
+
+    assert!(starts(&mut queue, load, "b"));
+
+    queue.is_started(load, "b", NOW);
+
+    assert_eq!(queue.state(), QueueState::Ready);
+}
+
+#[test]
+fn why_jobs_from_before_a_restart_wait_is_said_once_and_only_while_they_do() {
+    let said = |queue: &mut Queue| {
+        queue.say_what_a_restart_left_waiting();
+        queue.take_news()
+    };
+    let why = [News::Halted("tillerd started again".to_owned())];
+
+    let mut waiting = queue_after_a_restart(true, true, &["b"]);
+    let mut started = queue_after_a_restart(true, true, &["b"]);
+    let mut emptied = queue_after_a_restart(true, true, &["b"]);
+    let mut empty = queue(true, true);
+
+    started.start(Printer::Idle, 0);
+    started.take_news();
+    emptied.remove(|_| true, NOW);
+    emptied.take_news();
+
+    assert_eq!(said(&mut waiting), why);
+
+    for queue in [&mut waiting, &mut started, &mut emptied, &mut empty] {
+        assert_eq!(said(queue), []);
+    }
 }

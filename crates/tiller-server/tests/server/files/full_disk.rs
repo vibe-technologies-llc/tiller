@@ -248,6 +248,97 @@ async fn that_a_print_is_on_is_saved_once_there_is_room_though_nothing_changes()
     assert_eq!(last.file.as_deref(), Some("job/now.gcode"));
 }
 
+async fn queue_on_disk_becomes(printer: &Printer, names: &[&str]) {
+    let is_saved = async {
+        loop {
+            let jobs = printer.job_queue_after_a_crash_now().await;
+
+            if jobs.iter().map(|job| &job.file).eq(names) {
+                return;
+            }
+
+            sleep(Duration::from_millis(5)).await;
+        }
+    };
+
+    timeout(PATIENCE, is_saved).await.unwrap();
+}
+
+async fn press(printer: &Printer, line: &str) -> Value {
+    let reply = printer.http(line, &[], b"").await;
+
+    assert_eq!(reply.status, 200, "{line}");
+
+    reply.json()["result"].take()
+}
+
+#[tokio::test]
+async fn a_queue_changed_while_nothing_could_be_saved_is_whole_once_there_is_room() {
+    let disk = Disk::whose_errors_do_not_end_us();
+    let printer = Printer::start_with(impatient()).await;
+
+    for name in ["a", "b", "c", "d"] {
+        printer.put(&format!("gcodes/{name}.gcode"), "G28");
+    }
+
+    press(
+        &printer,
+        "POST /server/job_queue/job?filenames=a.gcode,b.gcode,c.gcode",
+    )
+    .await;
+    queue_on_disk_becomes(&printer, &["a.gcode", "b.gcode", "c.gcode"]).await;
+    disk.takes_nothing();
+
+    let queued = press(&printer, "POST /server/job_queue/job?filenames=d.gcode").await;
+    let id_of = |place: usize| {
+        queued["queued_jobs"][place]["job_id"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    let jump = format!("POST /server/job_queue/jump?job_id={}", id_of(2));
+    let delete = format!("DELETE /server/job_queue/job?job_ids={}", id_of(0));
+
+    press(&printer, &jump).await;
+    press(&printer, &delete).await;
+    sleep(Duration::from_millis(100)).await;
+    disk.has_room();
+    queue_on_disk_becomes(&printer, &["c.gcode", "b.gcode", "d.gcode"]).await;
+}
+
+#[tokio::test]
+async fn a_job_that_cannot_be_taken_off_the_disk_first_is_not_started() {
+    let disk = Disk::whose_errors_do_not_end_us();
+    let printer = Printer::start_beside_klipper(impatient()).await;
+
+    printer.put("gcodes/a.gcode", "G28");
+    press(&printer, "POST /server/job_queue/job?filenames=a.gcode").await;
+    queue_on_disk_becomes(&printer, &["a.gcode"]).await;
+    disk.takes_nothing();
+    press(&printer, "POST /server/job_queue/start").await;
+    printer
+        .says_in_the_console(
+            "// Job queue paused: a.gcode was not started, as the queue could not be saved: ",
+        )
+        .await;
+
+    let waiting = press(&printer, "GET /server/job_queue/status").await;
+
+    assert_eq!(waiting["queue_state"], "paused");
+    assert_eq!(waiting["queued_jobs"][0]["filename"], "a.gcode");
+    assert_eq!(printer.klipper().scripts(), Vec::<String>::new());
+
+    disk.has_room();
+    press(&printer, "POST /server/job_queue/start").await;
+
+    let is_started = printer
+        .klipper()
+        .until(|klipper| klipper.scripts().len() == 1);
+
+    timeout(PATIENCE, is_started).await.unwrap();
+    queue_on_disk_becomes(&printer, &[]).await;
+}
+
 async fn uuids_listed(client: &mut Client) -> Vec<(String, Value)> {
     let listed = client
         .ask(

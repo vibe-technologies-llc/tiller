@@ -15,7 +15,7 @@ exposes; everything with a shape of its own gets its own table in `schema.rs`.
 - **A change of shape raises `SCHEMA` and ships its step and a test that opens the older shape.** A
   committed step is never edited. Steps are listed in `STEPS`, and `SCHEMA` is how many there are.
 - A key or namespace may be any text an outsider sends; it is data, never part of a path.
-- A write is one transaction. Nothing is acknowledged before it is committed.
+- A write is one transaction. Nothing is acknowledged before it is committed, but for changes of the job queue (server.md).
 - **The file and its backups are their owner's alone** (0600), since they hold password hashes and signing keys. An
   older store is closed to others on opening.
 - Nothing is deleted by age unless the owner configured it.
@@ -34,6 +34,8 @@ exposes; everything with a shape of its own gets its own table in `schema.rs`.
   says that images are owed (files.md).
 - `last_print` holds one row while a print is on: its file, Klipper's process, and since when Klipper is out of reach
   (server.md).
+- `job_queue` holds one row, the queued jobs in their order as JSON: a field added later needs a default and no step. A job handed
+  to Klipper is no longer in it (server.md).
 - `jobs`, `job_details`, `job_totals` and `last_job` are the history, below.
 
 ## Items
@@ -69,6 +71,8 @@ exposes; everything with a shape of its own gets its own table in `schema.rs`.
 - **A new table goes into `replace_all_but_about`**, or backups lose it. A test compares the two.
   `last_print` is emptied there instead, both ways: a print in a backup is no print now. A job in progress in one is
   interrupted when it is restored.
+- **`job_queue` is in no backup, and a restore leaves it as it is**: most of what was queued then has been printed since, and would be
+  printed again by somebody who trusts the list.
 - **What a backup is too old to know stays as it is** (`Knows`): accounts and the history are not emptied by it.
 - They are in `backup/database`, Moonraker's folder, so its SQLite files may lie beside ours: listed and deletable, but
   not restored. `BackupName` is the only way an outside name gets there; a link in there is no backup.

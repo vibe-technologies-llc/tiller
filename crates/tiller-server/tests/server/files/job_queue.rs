@@ -1,4 +1,4 @@
-use std::{collections::VecDeque, time::Duration};
+use std::{collections::VecDeque, mem, time::Duration};
 
 use serde_json::{Value, json};
 use tiller_config::Config;
@@ -18,6 +18,7 @@ use crate::files::{
 const AN_HOUR: Duration = Duration::from_hours(1);
 const A_MOMENT: Duration = Duration::from_secs(5);
 const WARMING: &str = "M109 S200";
+const STARTED_AGAIN: &str = "// Job queue paused: tillerd started again";
 
 fn automatic() -> Config {
     let mut config = Config::default();
@@ -62,6 +63,14 @@ struct Listener {
 }
 
 impl Listener {
+    async fn at(printer: &Printer) -> Self {
+        Self {
+            client: printer.connect().await,
+            changes: VecDeque::new(),
+            lines: Vec::new(),
+        }
+    }
+
     async fn next_change(&mut self) -> Value {
         if let Some(change) = self.changes.pop_front() {
             return change;
@@ -135,17 +144,50 @@ impl Queued {
             );
         }
 
-        let listener = Listener {
-            client: printer.connect().await,
-            changes: VecDeque::new(),
-            lines: Vec::new(),
-        };
-
         Self {
+            listener: Listener::at(&printer).await,
+            printer,
+            computer,
+        }
+    }
+
+    async fn restarted(self, config: Config) -> Self {
+        let Self {
             printer,
             listener,
             computer,
+        } = self;
+
+        drop(listener);
+
+        let printer = printer
+            .started_anew_configured(computer.host(), eager(), config)
+            .await;
+
+        Self {
+            listener: Listener::at(&printer).await,
+            printer,
+            computer,
         }
+    }
+
+    async fn history(&self, ended: usize) -> Vec<Value> {
+        let has_ended = async {
+            loop {
+                let list = self.printer.get("/server/history/list?order=asc").await;
+                let mut reply = list.json();
+
+                let jobs = reply["result"]["jobs"].as_array_mut().unwrap();
+
+                if jobs.len() == ended && jobs[ended - 1]["status"] == "completed" {
+                    return mem::take(jobs);
+                }
+
+                sleep(Duration::from_millis(5)).await;
+            }
+        };
+
+        timeout(PATIENCE, has_ended).await.unwrap()
     }
 
     async fn behind_a_print(config: Config) -> Self {
@@ -187,6 +229,28 @@ impl Queued {
         assert_eq!(reply.status, 200);
 
         reply.json()["result"].take()
+    }
+
+    async fn token_of(&self, name: &str) -> String {
+        let asked = json!({"username": name, "password": "correct horse"});
+        let created = self.printer.json("POST /access/user", asked).await;
+
+        created.json()["result"]["token"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    }
+
+    async fn post_as(&self, token: &str, name: &str) {
+        let line = format!("POST /server/job_queue/job?filenames={name}");
+        let signed_in = format!("Bearer {token}");
+
+        let reply = self
+            .printer
+            .http(&line, &[("authorization", &signed_in)], b"")
+            .await;
+
+        assert_eq!(reply.status, 200);
     }
 
     async fn press(&self, line: &str) -> Value {
@@ -282,6 +346,15 @@ fn names_in(status: &Value) -> Vec<String> {
         .collect()
 }
 
+fn kept_of(status: &Value) -> Vec<[&Value; 3]> {
+    status["queued_jobs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|job| [&job["filename"], &job["job_id"], &job["time_added"]])
+        .collect()
+}
+
 fn starts_in(scripts: &[String]) -> Vec<&String> {
     scripts
         .iter()
@@ -342,27 +415,9 @@ async fn three_queued_files_print_one_after_another() {
         ["a.gcode", "b.gcode", "c.gcode"].map(printing)
     );
 
-    let history = timeout(PATIENCE, async {
-        loop {
-            let list = queued.printer.get("/server/history/list?order=asc").await;
-            let jobs = list.json()["result"]["jobs"].take();
+    let history = queued.history(3).await;
 
-            if jobs.as_array().unwrap().len() == 3 && jobs[2]["status"] == "completed" {
-                return jobs;
-            }
-
-            sleep(Duration::from_millis(5)).await;
-        }
-    })
-    .await
-    .unwrap();
-
-    for (job, name) in history
-        .as_array()
-        .unwrap()
-        .iter()
-        .zip(["a.gcode", "b.gcode", "c.gcode"])
-    {
+    for (job, name) in history.iter().zip(["a.gcode", "b.gcode", "c.gcode"]) {
         assert_eq!(job["filename"], name);
         assert_eq!(job["user"], "_TRUSTED_USER_");
     }
@@ -613,25 +668,139 @@ async fn a_klipper_that_starts_again_starts_nothing_that_was_queued_before() {
 }
 
 #[tokio::test]
-async fn a_restart_of_ours_starts_nothing() {
-    let Queued {
-        printer, computer, ..
-    } = Queued::behind_a_print(loading_on_startup()).await;
+async fn a_queue_outlives_a_restart_in_its_order_and_starts_nothing_before_a_person_does() {
+    let queued = Queued::with(loading_on_startup()).await;
 
-    let printer = printer
-        .started_anew_configured(computer.host(), eager(), loading_on_startup())
+    let ada = queued.token_of("ada").await;
+
+    queued.post_as(&ada, "c.gcode").await;
+    queued.post(&["a.gcode", "b.gcode"]).await;
+
+    let last = queued.id_of(2).await;
+
+    queued
+        .press(&format!("POST /server/job_queue/jump?job_id={last}"))
         .await;
 
-    printer.klipper().advance(AN_HOUR).unwrap();
-    printer.sees_job(JobState::Complete).await;
+    let before = queued.status().await;
+    let mut queued = queued.restarted(loading_on_startup()).await;
 
-    let status = printer.get("/server/job_queue/status").await.json();
+    queued.printer.says_in_the_console(STARTED_AGAIN).await;
+
+    let after = queued.status().await;
+
+    assert_eq!(names_in(&before), ["b.gcode", "c.gcode", "a.gcode"]);
+    assert_eq!(kept_of(&after), kept_of(&before));
+    assert_eq!(after["queue_state"], "paused");
+
+    queued.printer.klipper().vanish().unwrap();
+    queued.printer.reaches(KlippyState::Disconnected).await;
+    queued.printer.klipper().come_back(Arrival::Ready).unwrap();
+    queued.printer.sees_job(JobState::Standby).await;
+    queued.printer.starts_to_print("d.gcode").await;
+    queued.finish_the_print();
+    queued.printer.sees_job(JobState::Complete).await;
 
     assert_eq!(
-        status["result"],
-        json!({"queued_jobs": [], "queue_state": "paused"})
+        queued.press("POST /server/job_queue/start").await["queue_state"],
+        "loading"
     );
-    assert_eq!(printer.klipper().scripts().len(), 1);
+
+    queued.klipper_has(2).await;
+    queued.listener.hears_state("ready").await;
+    queued.printer.klipper().advance(A_MOMENT).unwrap();
+    queued.printer.sees_job(JobState::Printing).await;
+    queued.finish_the_print();
+    queued.klipper_has(3).await;
+    queued.printer.klipper().advance(A_MOMENT).unwrap();
+    queued.printer.sees_job(JobState::Printing).await;
+    queued.finish_the_print();
+
+    assert_eq!(
+        queued.scripts(),
+        ["d.gcode", "b.gcode", "c.gcode"].map(printing)
+    );
+
+    let jobs = queued.history(3).await;
+
+    assert_eq!(jobs[1]["user"], "_TRUSTED_USER_");
+    assert_eq!(jobs[2]["user"], "ada");
+}
+
+#[tokio::test]
+async fn a_restart_during_a_print_leaves_what_comes_after_it_to_a_person() {
+    let queued = Queued::behind_a_print(loading_on_startup()).await;
+    let queued = queued.restarted(loading_on_startup()).await;
+
+    queued.printer.says_in_the_console(STARTED_AGAIN).await;
+    queued.post(&["d.gcode"]).await;
+    queued.finish_the_print();
+    queued.printer.sees_job(JobState::Complete).await;
+    queued.history(1).await;
+
+    let status = queued.status().await;
+
+    assert_eq!(names_in(&status), ["b.gcode", "c.gcode", "d.gcode"]);
+    assert_eq!(status["queue_state"], "paused");
+    assert_eq!(queued.scripts(), [printing("a.gcode")]);
+}
+
+#[tokio::test]
+async fn a_job_already_handed_to_klipper_does_not_come_back_after_a_crash_or_a_restart() {
+    let queued = Queued::with(automatic()).await;
+
+    queued.post(&["b.gcode", "c.gcode"]).await;
+
+    let _warming = queued.printer.klipper_gets_past_us(WARMING).await;
+
+    queued.klipper_has(1).await;
+    queued.press("POST /server/job_queue/start").await;
+    queued.klipper_has(2).await;
+
+    let after_a_crash = queued.printer.job_queue_after_a_crash_now().await;
+
+    assert_eq!(queued.names().await, ["b.gcode", "c.gcode"]);
+    assert_eq!(after_a_crash.len(), 1);
+    assert_eq!(after_a_crash[0].file, "c.gcode");
+
+    let queued = queued.restarted(automatic()).await;
+
+    queued.printer.says_in_the_console(STARTED_AGAIN).await;
+
+    assert_eq!(queued.names().await, ["c.gcode"]);
+
+    queued.printer.klipper().advance(AN_HOUR).unwrap();
+    queued.printer.sees_job(JobState::Complete).await;
+    queued.history(1).await;
+
+    assert_eq!(queued.names().await, ["c.gcode"]);
+    assert_eq!(starts_in(&queued.scripts()), [&printing("b.gcode")]);
+}
+
+#[tokio::test]
+async fn a_job_whose_start_was_lost_with_the_link_is_not_queued_any_more() {
+    let mut queued = Queued::with(automatic()).await;
+
+    queued.post(&["b.gcode", "c.gcode"]).await;
+
+    let _warming = queued.printer.klipper_gets_past_us(WARMING).await;
+
+    queued.klipper_has(1).await;
+    queued.press("POST /server/job_queue/start").await;
+    queued.klipper_has(2).await;
+    queued.printer.cut_the_link().await;
+
+    while queued.listener.next_change().await["action"] != "job_loaded" {}
+
+    queued
+        .listener
+        .hears_why("the link to Klipper was lost")
+        .await;
+
+    let status = queued.status().await;
+
+    assert_eq!(names_in(&status), ["c.gcode"]);
+    assert_eq!(status["queue_state"], "paused");
 }
 
 async fn can_be_called_off_in_every_way(config: Config) {

@@ -9,8 +9,8 @@ use tempfile::TempDir;
 use super::*;
 use crate::{
     Ending, GcodeFile, GcodeStamp, Job, JobEnd, JobOrder, JobQuery, JobTotals, KnownProcess,
-    LastPrint, SCHEMA,
-    schema::{GCODE_FILES, JOB_DETAILS, JOB_TOTALS, LAST_JOB, LAST_PRINT},
+    LastPrint, QueuedJob, SCHEMA,
+    schema::{GCODE_FILES, JOB_DETAILS, JOB_QUEUE, JOB_TOTALS, LAST_JOB, LAST_PRINT},
 };
 
 struct Bench {
@@ -534,7 +534,7 @@ fn every_table_goes_into_a_backup_but_what_holds_only_now() {
     bench.store.back_up(&backup("all.db")).unwrap();
 
     let restored = bench.store.restore(&backup("all.db")).unwrap();
-    let not_copied = ["about", "last_print"].map(str::to_owned);
+    let not_copied = ["about", "last_print", "job_queue"].map(str::to_owned);
 
     let copied = restored.tables.into_iter().chain(not_copied);
 
@@ -1250,4 +1250,89 @@ fn a_backup_from_before_there_was_a_history_leaves_the_present_one() {
     assert_eq!(ids(&bench.store.jobs(&newest(9)).unwrap()), [2, 1]);
     assert_eq!(bench.store.job_in_progress().unwrap().unwrap().0, 2);
     assert_eq!(bench.store.job_totals().unwrap().jobs, 1);
+}
+
+fn queued(id: &str, user: Option<&str>) -> QueuedJob {
+    QueuedJob {
+        id: id.to_owned(),
+        file: format!("parts/{id}.gcode"),
+        size: 5,
+        modified: 1_706_359_465.494_722_8,
+        user: user.map(str::to_owned),
+        added: 1_706_359_470.1,
+    }
+}
+
+#[test]
+fn the_job_queue_is_there_after_reopening_in_its_order() {
+    let Bench { store, home } = Bench::new();
+    let jobs = [
+        queued("c", Some("ada")),
+        queued("a", None),
+        queued("b", Some("bob")),
+    ];
+
+    assert_eq!(store.job_queue().unwrap(), []);
+
+    store.keep_job_queue(&jobs[1..]).unwrap();
+    store.keep_job_queue(&jobs).unwrap();
+    drop(store);
+
+    let store = Store::open(home.path(), Bounds::default()).unwrap();
+
+    assert_eq!(store.job_queue().unwrap(), jobs);
+
+    store.keep_job_queue(&[]).unwrap();
+
+    assert_eq!(store.job_queue().unwrap(), []);
+}
+
+#[test]
+fn a_restored_backup_leaves_the_job_queue_as_it_is_and_holds_none() {
+    let bench = Bench::new();
+    let now = [queued("now", None)];
+
+    bench.store.keep_job_queue(&[queued("then", None)]).unwrap();
+    bench.store.back_up(&backup("one.db")).unwrap();
+    fs::copy(bench.home.path().join(FILE), bench.backup_path("copied.db")).unwrap();
+    bench.store.keep_job_queue(&now).unwrap();
+
+    for name in ["one.db", "copied.db"] {
+        bench.store.restore(&backup(name)).unwrap();
+
+        assert_eq!(bench.store.job_queue().unwrap(), now, "{name}");
+    }
+
+    let backed_up = Database::open(bench.backup_path("one.db")).unwrap();
+    let table = backed_up.begin_read().unwrap().open_table(JOB_QUEUE);
+
+    assert!(table.unwrap().get(()).unwrap().is_none());
+}
+
+#[test]
+fn a_store_from_before_the_job_queue_was_kept_is_brought_along() {
+    let Bench { store, home } = Bench::new();
+
+    store.keep_job(None, &job(1.0)).unwrap();
+
+    let write = store.database.begin_write().unwrap();
+
+    assert!(write.delete_table(JOB_QUEUE).unwrap());
+
+    write
+        .open_table(ABOUT)
+        .unwrap()
+        .insert(SCHEMA_KEY, 5)
+        .unwrap();
+    write.commit().unwrap();
+    drop(store);
+
+    let store = Store::open(home.path(), Bounds::default()).unwrap();
+
+    assert_eq!(store.job_queue().unwrap(), []);
+    assert_eq!(store.job_in_progress().unwrap(), Some((1, job(1.0))));
+
+    store.keep_job_queue(&[queued("a", None)]).unwrap();
+
+    assert_eq!(store.job_queue().unwrap(), [queued("a", None)]);
 }
