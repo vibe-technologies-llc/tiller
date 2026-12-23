@@ -40,6 +40,12 @@ paths:
 - **The store is worked on through `app.store()`**, `read` or `write`, off the runtime. They get their turn in the order
   they asked, so a client's saves land as sent; a handler therefore asks before any other `await`. Whatever needs
   the store to itself (compacting, backups) is a `write` too.
+- **The store is mended in the turn that meets the fault's traces** (`store.rs`): each turn asks whether it is in order and
+  opens it again first if not, alone with it, so the order of saves stays. The call that met the fault is told that it failed and is
+  never repeated for its caller, since its commit may have landed. Opening checks every page, so it is tried once per
+  `Limits::reopen_store_every`; until then, and while it fails, calls are refused with a 503 that names the likely full disk.
+- **What saves without a client to tell of it tries again itself**, every `Limits::save_again_after`: `print/follow.rs`
+  and the history. An answer that a save failed means that nobody knows what is on disk.
 - **The website is embedded** by `web.rs` from `dist/web` in a release build and read from there while
   developing. An unknown path under an API prefix is a 404, any other gets `index.html`.
 
@@ -160,6 +166,8 @@ only for a parameter typed `Value`, which gets what was sent.
   if we were not. A job left open with Klipper out of reach and no print remembered waits for Klipper's word.
 - **Durations are `print_stats`'s**, and so are the times: a job began `total_duration` before it was first seen and ended
   `total_duration` after it began.
+- **What a fault of the store kept from being written is owed** (`history/owed.rs`), in order, until there is room: a job's
+  beginning and its end, but not the numbers between, which the next ones replace. At most 256, lost with `tillerd`.
 - **Few writes**: when a job begins, when it ends, and every `Limits::keep_job_every` between, so that a power cut leaves
   numbers. A job deleted while it prints stays away until it ends, then comes back, as in Moonraker.
 - **Who started it is asked of `print.rs`** (`take_starter_of`), once: a start from the printer's display is `No User`.
@@ -204,6 +212,10 @@ only for a parameter typed `Value`, which gets what was sent.
 - **Compacting, backing up and restoring are refused during a print**, asked once the turn has come.
 - **Differs from Moonraker on purpose**: null is stored, where Moonraker answers that it was and keeps the old value; a
   protected namespace with nothing in it is missing, not empty; restoring does not restart the server.
+- **A restore has every WebSocket connect again**, as Moonraker's restart does, since every client reads its settings when
+  it connects and at no other time. Each is hung up on once all queued for it is sent, the one that asked after its answer. **There is
+  no close frame**: Mainsail before 2.20 stays away after a clean close and comes back only from a broken link. The
+  bridge to Klipper holds nothing of ours and stays.
 
 ## Configuration
 

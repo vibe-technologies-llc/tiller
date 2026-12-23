@@ -1,4 +1,5 @@
 mod accounts;
+mod place;
 
 use std::{
     fs,
@@ -12,7 +13,10 @@ use redb::{
 };
 use serde_json::{Map, Value};
 
-pub use self::accounts::{SigningKey, User};
+pub use self::{
+    accounts::{SigningKey, User},
+    place::StorePlace,
+};
 use crate::{
     BackupName, Bounds, KeyPath, Namespace, Restored, StoreError,
     backup::{BackupFolder, Staged, failed_at, made_private},
@@ -58,6 +62,10 @@ impl Store {
             .create(&path)
             .map_err(|source| StoreError::Open { path, source })?;
 
+        Self::around(database, folder, bounds)
+    }
+
+    fn around(database: Database, folder: &Path, bounds: Bounds) -> Result<Self, StoreError> {
         settle_schema(&database)?;
 
         Ok(Self {
@@ -225,7 +233,7 @@ impl Store {
                     source,
                 })?;
 
-        if !has_a_schema(&backup)? {
+        if schema_of(&backup)?.is_none() {
             return Err(StoreError::BackupOfSomethingElse(told_apart()));
         }
 
@@ -236,20 +244,18 @@ impl Store {
 
         settle_schema(&backup)?;
 
-        Ok(Restored {
-            tables: self.replace_what_it_knows(&backup, knows)?,
-            namespaces: self.namespaces()?,
-        })
+        self.replace_what_it_knows(&backup, knows)
     }
 
     fn replace_what_it_knows(
         &self,
         backup: &Database,
         knows: Knows,
-    ) -> Result<Vec<String>, StoreError> {
+    ) -> Result<Restored, StoreError> {
         let write = self.database.begin_write()?;
         let in_use = accounts::signing_keys_in(&write)?;
         let tables = replace_all_but_about(&write, &backup.begin_read()?, knows)?;
+        let namespaces = namespaces_in(&write.open_table(ITEMS)?)?;
 
         accounts::drop_signing_keys_not_in(&write, &in_use)?;
 
@@ -259,7 +265,7 @@ impl Store {
 
         write.commit()?;
 
-        Ok(tables)
+        Ok(Restored { tables, namespaces })
     }
 
     fn make_room_for(
@@ -323,6 +329,10 @@ fn careful() -> Builder {
 }
 
 fn settle_schema(database: &Database) -> Result<(), StoreError> {
+    if schema_of(database)? == Some(SCHEMA) {
+        return Ok(());
+    }
+
     let write = database.begin_write()?;
 
     let found = write
@@ -344,11 +354,11 @@ fn settle_schema(database: &Database) -> Result<(), StoreError> {
     Ok(())
 }
 
-fn has_a_schema(database: &Database) -> Result<bool, StoreError> {
+fn schema_of(database: &Database) -> Result<Option<u32>, StoreError> {
     match database.begin_read()?.open_table(ABOUT) {
-        Ok(about) => Ok(about.get(SCHEMA_KEY)?.is_some()),
+        Ok(about) => Ok(about.get(SCHEMA_KEY)?.map(|schema| schema.value())),
         Err(TableError::Storage(error)) => Err(error.into()),
-        Err(_) => Ok(false),
+        Err(_) => Ok(None),
     }
 }
 

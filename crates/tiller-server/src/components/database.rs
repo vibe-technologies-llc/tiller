@@ -227,7 +227,7 @@ async fn restore(context: Context, asked: RestoreDatabase) -> Result<DatabaseRes
     let app = context.app.clone();
     let name = BackupName::parse(&asked.filename)?;
 
-    context
+    let restored = context
         .app
         .store()
         .write(move |store| {
@@ -245,7 +245,14 @@ async fn restore(context: Context, asked: RestoreDatabase) -> Result<DatabaseRes
                 restored_namespaces: restored.namespaces,
             })
         })
-        .await
+        .await?;
+
+    context.app.connections().have_everybody_connect_again(
+        context.connection.map(|connection| connection.id()),
+        context.answered,
+    );
+
+    Ok(restored)
 }
 
 fn backup_at(path: &Path) -> DatabaseBackup {

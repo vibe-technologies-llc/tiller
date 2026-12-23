@@ -6949,6 +6949,7 @@ dependencies = [
  "parking_lot 0.13.0",
  "percent-encoding",
  "rust-embed",
+ "rustix",
  "serde",
  "serde_json",
  "subtle",

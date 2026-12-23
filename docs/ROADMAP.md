@@ -33,10 +33,10 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[S] Watching what Klipper gave up.** A folder in `config` or `gcodes` that held Klipper's source is reserved no more
   once Klipper names another, but changes made in it elsewhere go unnoticed until `tillerd` restarts. **Done when**
   one is announced after Klipper has moved.
-- **[S] The store after a full disk.** After one failed read or write `redb` refuses everything until it is opened again,
-  so nothing is saved until `tillerd` restarts. **Done when** saving works again by itself once there is room.
-- **[S] Telling clients about a restore.** G-code metadata and users are read again, but connected apps go on with the
-  old settings. **Done when** a restore makes them read again.
+- **[S] Metadata a full disk kept out.** Saving works again by itself, but metadata read meanwhile, a deleted or moved
+  file's, and Klipper's folders are not saved later: a listing lacks them until somebody asks for the file or `tillerd`
+  restarts. Looking over the files at each reopening would go round in circles while the disk is full. **Done when** a file that came
+  during a fault is listed with its metadata once there is room.
 - **[M] The job queue.** `server.job_queue.*`, transition delay, pausing, loading the next print.
   **Done when** three queued files print one after another in the simulator.
 - **[S] [decision] Pause and abort in Cura's monitor.** Its OctoPrint plugin posts them to `POST /api/job`, which

@@ -71,10 +71,18 @@ impl Recorder {
         }
     }
 
-    pub fn is_kept(&mut self, id: u64, job: Job) {
+    pub fn is_started_by(&mut self, user: Option<String>) {
         if let Some(open) = &mut self.open {
+            open.job.user = user;
+        }
+    }
+
+    pub fn is_kept(&mut self, id: u64, kept: Job) {
+        if let Some(open) = &mut self.open
+            && open.job.is_the_same_as(&kept)
+        {
             open.id = Some(id);
-            open.job = job;
+            open.job.metadata = kept.metadata;
         }
     }
 

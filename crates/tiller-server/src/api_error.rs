@@ -111,6 +111,11 @@ pub enum ApiError {
     Machine(#[from] MachineError),
     #[error(transparent)]
     Store(#[from] StoreError),
+    #[error(
+        "nothing can be read or saved: the store met a fault, most likely a full disk, and could \
+         not be opened again yet"
+    )]
+    StoreOutOfOrder,
 }
 
 impl ApiError {
@@ -166,7 +171,18 @@ impl ApiError {
             | Self::NamespaceProtected(_) => StatusCode::FORBIDDEN,
 
             Self::TooManyCalls => StatusCode::TOO_MANY_REQUESTS,
-            Self::TooManyConnections | Self::Klippy(_) => StatusCode::SERVICE_UNAVAILABLE,
+
+            Self::TooManyConnections | Self::Klippy(_) | Self::StoreOutOfOrder => {
+                StatusCode::SERVICE_UNAVAILABLE
+            }
+        }
+    }
+
+    pub(crate) fn is_a_fault_of_the_store(&self) -> bool {
+        match self {
+            Self::StoreOutOfOrder => true,
+            Self::Store(error) => error.is_a_fault_of_the_disk(),
+            _ => false,
         }
     }
 }

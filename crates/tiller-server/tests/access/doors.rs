@@ -322,7 +322,7 @@ async fn a_restored_backup_brings_back_its_users_and_judges_everybody_again() {
             "access"
         ])
     );
-    assert!(newcomer.ask("server.info", json!({})).await.is_err());
+    assert_eq!(newcomer.next_frame().await, None);
     assert_eq!(
         printer.with_token("GET /server/info", &new.token).await.0,
         401

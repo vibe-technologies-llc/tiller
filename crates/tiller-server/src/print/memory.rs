@@ -66,6 +66,7 @@ pub struct Memory {
     klipper: Option<KnownProcess>,
     last: Option<LastPrint>,
     on_disk: Option<LastPrint>,
+    was_not_saved: bool,
 }
 
 impl Memory {
@@ -180,10 +181,15 @@ impl Memory {
     }
 
     pub fn is_on_disk(&self) -> bool {
-        self.last == self.on_disk
+        !self.was_not_saved && self.last == self.on_disk
+    }
+
+    pub fn was_not_saved(&mut self) {
+        self.was_not_saved = true;
     }
 
     pub fn hand_to_disk(&mut self) -> Option<LastPrint> {
+        self.was_not_saved = false;
         self.on_disk.clone_from(&self.last);
         self.last.clone()
     }

@@ -70,6 +70,21 @@ pub enum StoreError {
     BackupOfSomethingElse(String),
 }
 
+impl StoreError {
+    pub fn is_a_fault_of_the_disk(&self) -> bool {
+        matches!(
+            self,
+            Self::Open { .. }
+                | Self::Transaction(_)
+                | Self::Table(redb::TableError::Storage(_))
+                | Self::Storage(_)
+                | Self::Commit(_)
+                | Self::Compact(_)
+                | Self::Io { .. }
+        )
+    }
+}
+
 impl From<redb::TransactionError> for StoreError {
     fn from(source: redb::TransactionError) -> Self {
         Self::Transaction(Box::new(source))

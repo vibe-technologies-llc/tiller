@@ -2,14 +2,15 @@ use std::convert::Infallible;
 
 use tiller_machine::{Process, Sighting};
 use tiller_store::{KnownProcess, LastPrint};
-use tokio::time::sleep;
+use tokio::time::{Instant, sleep};
 
-use crate::App;
+use crate::{ApiError, App, until::until};
 
 pub async fn follow(app: &App) -> Infallible {
     let print = app.print();
     let mut snapshots = app.klippy().watch();
     let mut met = None;
+    let mut save_again_at = None;
 
     loop {
         let klipper = snapshots.borrow_and_update().klippers_process();
@@ -32,11 +33,17 @@ pub async fn follow(app: &App) -> Infallible {
             print.let_go(last);
         }
 
-        keep(app).await;
+        if save_again_at.is_none_or(|at| at <= Instant::now()) {
+            save_again_at = keep(app)
+                .await
+                .is_err()
+                .then(|| Instant::now() + app.limits().save_again_after);
+        }
 
         tokio::select! {
             _ = snapshots.changed() => {}
-            () = print.has_changed() => {}
+            () = print.has_changed(), if save_again_at.is_none() => {}
+            () = until(save_again_at) => {}
             () = sleep(app.limits().look_for_klipper_every), if left_behind.is_some() => {}
         }
     }
@@ -76,15 +83,16 @@ async fn sighting_of(app: &App, klipper: Option<KnownProcess>) -> Sighting {
         .unwrap_or(Sighting::OutOfSight)
 }
 
-async fn keep(app: &App) {
+async fn keep(app: &App) -> Result<(), ApiError> {
     let Some(kept) = app.print().hand_to_disk_if_changed(|last| {
         app.store()
             .write(move |store| Ok(store.keep_last_print(last.as_ref())?))
     }) else {
-        return;
+        return Ok(());
     };
 
-    if let Err(error) = kept.await {
+    kept.await.inspect_err(|error| {
+        app.print().was_not_saved();
         tracing::warn!(%error, "whether a print is on was not saved");
-    }
+    })
 }

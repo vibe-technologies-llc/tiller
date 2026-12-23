@@ -556,6 +556,71 @@ async fn a_file_that_is_no_backup_is_refused_and_changes_nothing() {
     assert_eq!(whole(&mut client, "app").await, json!({"a": 1}));
 }
 
+async fn settings_read_on_opening(bench: &Bench) -> (Client, Value) {
+    let mut client = bench.connect().await;
+
+    let settings = whole(&mut client, "app").await;
+
+    (client, settings)
+}
+
+#[tokio::test]
+async fn a_restore_has_every_client_connect_and_read_again() {
+    let bench = Bench::ready().await;
+    let (mut asking, _) = {
+        let mut client = bench.connect().await;
+
+        put(&mut client, "app", json!("theme"), json!("old")).await;
+        settings_read_on_opening(&bench).await
+    };
+
+    asking
+        .ask(BACK_UP, json!({"filename": "one.db"}))
+        .await
+        .unwrap();
+    put(&mut asking, "app", json!("theme"), json!("new")).await;
+
+    let (mut other, before) = settings_read_on_opening(&bench).await;
+    let mut bridge = bench.connect_to("/klippysocket").await.unwrap();
+
+    asking
+        .ask(RESTORE, json!({"filename": "one.db"}))
+        .await
+        .unwrap();
+
+    assert_eq!(before, json!({"theme": "new"}));
+    assert_eq!(asking.next_frame().await, None);
+    assert_eq!(other.next_frame().await, None);
+
+    let (mut again, after) = settings_read_on_opening(&bench).await;
+
+    assert_eq!(after, json!({"theme": "old"}));
+
+    bridge
+        .send(&json!({"id": 1, "method": "info", "params": {}}))
+        .await;
+
+    assert_eq!(bridge.receive().await["id"], 1);
+
+    let (status, _) = bench
+        .post("/server/database/restore", &json!({"filename": "one.db"}))
+        .await;
+
+    assert_eq!(status, 200);
+    assert_eq!(again.next_frame().await, None);
+}
+
+#[tokio::test]
+async fn a_restore_that_was_refused_leaves_every_client_where_it_is() {
+    let bench = Bench::ready().await;
+    let mut client = bench.connect().await;
+
+    let refused = client.ask(RESTORE, json!({"filename": "none.db"})).await;
+
+    assert!(refused.is_err());
+    assert!(client.ask(LIST, json!({})).await.is_ok());
+}
+
 #[tokio::test]
 async fn hostile_names_are_only_data() {
     let bench = Bench::ready().await;

@@ -1,3 +1,4 @@
+mod owed;
 mod recorder;
 
 use std::convert::Infallible;
@@ -14,13 +15,18 @@ use tiller_protocol::{
     },
 };
 use tiller_store::{Ending, Job, JobOrder, JobQuery, Store, StoreError};
+use tokio::time::Instant;
 
-use self::recorder::{Entry, Recorder, Step};
+use self::{
+    owed::Owed,
+    recorder::{Entry, Recorder, Step},
+};
 use crate::{
     ApiError, App, Context, Registry, RegistryError, Route,
     files::Pace,
     gcodes::record::{LastJob, Record},
     params::ParamsError,
+    until::until,
 };
 
 const LISTED_BY_DEFAULT: i64 = 50;
@@ -192,6 +198,7 @@ async fn delete_job(context: Context, asked: DeleteJob) -> Result<DeletedJobs, A
 
 pub async fn run(app: &App) -> Infallible {
     let mut recorder = Recorder::new(left_in_progress(app).await, app.limits().keep_job_every);
+    let mut owed = Owed::default();
     let mut snapshots = app.klippy().watch();
 
     loop {
@@ -200,13 +207,34 @@ pub async fn run(app: &App) -> Infallible {
         let sight = app.print().sight();
         let now = app.host().now().unix;
 
-        while let Some(entry) = recorder.look(&sight, now) {
-            write_down(app, &mut recorder, entry).await;
+        while let Some(mut entry) = recorder.look(&sight, now) {
+            if entry.step == Step::Begins {
+                entry.job.user = app.print().take_starter_of(&entry.job.file);
+                recorder.is_started_by(entry.job.user.clone());
+            }
+
+            owed.add(entry);
+            write_what_is_owed(app, &mut recorder, &mut owed).await;
         }
+
+        write_what_is_owed(app, &mut recorder, &mut owed).await;
 
         tokio::select! {
             _ = snapshots.changed() => {}
             () = app.print().was_let_go() => {}
+            () = until(owed.due_at()) => {}
+        }
+    }
+}
+
+async fn write_what_is_owed(app: &App, recorder: &mut Recorder, owed: &mut Owed) {
+    while let Some(entry) = owed.next(Instant::now()) {
+        match write_down(app, recorder, entry.clone()).await {
+            Err(error) if error.is_a_fault_of_the_store() => {
+                owed.put_back(entry, Instant::now() + app.limits().save_again_after);
+            }
+
+            _written_or_never_to_be => {}
         }
     }
 }
@@ -220,13 +248,11 @@ async fn left_in_progress(app: &App) -> Option<(u64, Job)> {
         .flatten()
 }
 
-async fn write_down(app: &App, recorder: &mut Recorder, entry: Entry) {
-    let Entry { step, id, mut job } = entry;
-
-    if step == Step::Begins {
-        job.user = app.print().take_starter_of(&job.file);
-    }
-
+async fn write_down(
+    app: &App,
+    recorder: &mut Recorder,
+    Entry { step, id, job }: Entry,
+) -> Result<(), ApiError> {
     let files = app.files().all().clone();
     let written = app
         .store()
@@ -241,16 +267,11 @@ async fn write_down(app: &App, recorder: &mut Recorder, entry: Entry) {
 
             Ok(Some((id, job, told)))
         })
-        .await;
+        .await
+        .inspect_err(|error| tracing::warn!(%error, "the history was not written"))?;
 
-    let (id, job, told) = match written {
-        Ok(Some(written)) => written,
-        Ok(None) => return,
-
-        Err(error) => {
-            tracing::warn!(%error, "the history was not written");
-            return;
-        }
+    let Some((id, job, told)) = written else {
+        return Ok(());
     };
 
     if step != Step::Ends {
@@ -260,7 +281,7 @@ async fn write_down(app: &App, recorder: &mut Recorder, entry: Entry) {
     let action = match step {
         Step::Begins => HistoryAction::Added,
         Step::Ends => HistoryAction::Finished,
-        Step::GoesOn => return,
+        Step::GoesOn => return Ok(()),
     };
 
     tracing::info!(
@@ -272,6 +293,8 @@ async fn write_down(app: &App, recorder: &mut Recorder, entry: Entry) {
     app.notify(&Notification::HistoryChanged {
         change: HistoryChange { action, job: told },
     });
+
+    Ok(())
 }
 
 struct Printed {

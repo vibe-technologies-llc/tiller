@@ -23,6 +23,13 @@ exposes; everything with a shape of its own gets its own table in `schema.rs`.
   and is left as it is. Every page is checked on opening, since `redb` may panic later on a damaged one, and its
   cache is ours to set: by default it grows to 1 GiB.
 
+- **After one failed read or write `redb` refuses everything until the file is opened again.** `must_be_opened_again` asks
+  it, by beginning a transaction and dropping it, which touches no disk and sees also what a panic or a swallowed
+  error left behind. `StorePlace::open_again` never makes a file, so a store that is gone or damaged is not begun
+  anew, and a store already at this schema is opened without a write of ours, so that it can be read on a full disk.
+- **A commit that failed may have landed all the same.** Whoever tries again must write what cannot count twice:
+  `keep_job` knows the newest job again by its file and start.
+
 - `gcode_files` maps a path in `gcodes` to the file's stamp, uuid and metadata as JSON (files.md).
 - `last_print` holds one row while a print is on: its file, Klipper's process, and since when Klipper is out of reach
   (server.md).
@@ -67,4 +74,4 @@ exposes; everything with a shape of its own gets its own table in `schema.rs`.
 - A backup is written from one read transaction into a new file and renamed into place.
 - **Restoring works on a copy**, checked and brought to this schema, then replaces every table in one transaction. The
   store stays open. What a component remembers of it is stale afterwards: `Access` reads its users again in the same
-  turn (`follow_a_restore`), and the restore asks for `gcodes().look_over()`.
+  turn (`follow_a_restore`), the restore asks for `gcodes().look_over()`, and every client connects again (server.md).

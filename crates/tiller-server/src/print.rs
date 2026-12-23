@@ -226,6 +226,10 @@ impl PrintWatch {
         (!memory.is_on_disk()).then(|| hand(memory.hand_to_disk()))
     }
 
+    fn was_not_saved(&self) {
+        self.shared.memory.lock().was_not_saved();
+    }
+
     async fn has_changed(&self) {
         self.shared.changed.notified().await;
     }

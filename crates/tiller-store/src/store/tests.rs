@@ -1,3 +1,5 @@
+mod faults;
+
 use std::{collections::BTreeSet, fs, thread};
 
 use redb::TableHandle as _;

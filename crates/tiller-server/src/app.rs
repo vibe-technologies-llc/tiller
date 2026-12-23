@@ -83,7 +83,7 @@ impl App {
             host,
             gcodes: GcodeWork::new(&limits),
             print,
-            store: StoreWork::new(store, limits.store_readers),
+            store: StoreWork::new(store, &limits),
             data_store: DataStore::new(&file.config.data_store, limits.stored_line_bytes),
             file,
             registry,

@@ -1,19 +1,86 @@
-use std::{error::Error as _, path, sync::Arc};
+use std::{
+    error::Error as _,
+    path,
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
+use parking_lot::{RwLock, RwLockReadGuard, RwLockWriteGuard};
 use tiller_config::FilesSection;
-use tiller_store::{Bounds, Store, StoreError};
+use tiller_store::{Bounds, Store, StoreError, StorePlace};
 use tokio::{
-    sync::RwLock,
+    sync::RwLock as FairRwLock,
     task::{spawn_blocking, unconstrained},
 };
 
-use crate::{ApiError, ServerError};
+use crate::{ApiError, Limits, ServerError};
 
-pub struct StoreWork(Arc<RwLock<Store>>);
+pub struct StoreWork(Arc<FairRwLock<RwLock<Kept>>>);
+
+struct Kept {
+    store: Option<Store>,
+    place: StorePlace,
+    last_opened: Option<Instant>,
+    rest: Duration,
+}
+
+impl Kept {
+    fn is_in_order(&self) -> bool {
+        self.store
+            .as_ref()
+            .is_some_and(|store| !store.must_be_opened_again())
+    }
+
+    fn mend(&mut self) -> Result<(), ApiError> {
+        if self.is_in_order() {
+            return Ok(());
+        }
+
+        if self
+            .last_opened
+            .is_some_and(|last| last.elapsed() < self.rest)
+        {
+            return Err(ApiError::StoreOutOfOrder);
+        }
+
+        self.store = None;
+
+        let opened = self.place.open_again();
+
+        self.last_opened = Some(Instant::now());
+
+        match opened {
+            Ok(store) => {
+                tracing::info!("opened the store again after a fault");
+                self.store = Some(store);
+
+                Ok(())
+            }
+
+            Err(error) => {
+                let cause = error.source().map(ToString::to_string);
+
+                tracing::warn!(%error, cause, "the store stays closed after a fault");
+
+                Err(ApiError::StoreOutOfOrder)
+            }
+        }
+    }
+}
 
 impl StoreWork {
-    pub(crate) fn new(store: Store, readers: u32) -> Self {
-        Self(Arc::new(RwLock::with_max_readers(store, readers)))
+    pub(crate) fn new(store: Store, limits: &Limits) -> Self {
+        let kept = Kept {
+            place: store.place(),
+            store: Some(store),
+            last_opened: None,
+            rest: limits.reopen_store_every,
+        };
+
+        Self(Arc::new(FairRwLock::with_max_readers(
+            RwLock::new(kept),
+            limits.store_readers,
+        )))
     }
 
     pub(crate) async fn read<T, F>(&self, work: F) -> Result<T, ApiError>
@@ -21,9 +88,14 @@ impl StoreWork {
         T: Send + 'static,
         F: FnOnce(&Store) -> Result<T, ApiError> + Send + 'static,
     {
-        let store = unconstrained(self.0.clone().read_owned()).await;
+        let turn = unconstrained(self.0.clone().read_owned()).await;
 
-        off_the_runtime(move || work(&store)).await
+        off_the_runtime(move || {
+            let kept = mended_among_readers(&turn)?;
+
+            work(kept.store.as_ref().ok_or(ApiError::StoreOutOfOrder)?)
+        })
+        .await
     }
 
     pub(crate) async fn write<T, F>(&self, work: F) -> Result<T, ApiError>
@@ -31,10 +103,32 @@ impl StoreWork {
         T: Send + 'static,
         F: FnOnce(&mut Store) -> Result<T, ApiError> + Send + 'static,
     {
-        let mut store = unconstrained(self.0.clone().write_owned()).await;
+        let mut turn = unconstrained(self.0.clone().write_owned()).await;
 
-        off_the_runtime(move || work(&mut store)).await
+        off_the_runtime(move || {
+            let kept = turn.get_mut();
+
+            kept.mend()?;
+            work(kept.store.as_mut().ok_or(ApiError::StoreOutOfOrder)?)
+        })
+        .await
     }
+}
+
+fn mended_among_readers(kept: &RwLock<Kept>) -> Result<RwLockReadGuard<'_, Kept>, ApiError> {
+    let found = kept.read();
+
+    if found.is_in_order() {
+        return Ok(found);
+    }
+
+    drop(found);
+
+    let mut alone = kept.write();
+
+    alone.mend()?;
+
+    Ok(RwLockWriteGuard::downgrade(alone))
 }
 
 pub fn open(section: &FilesSection, bounds: Bounds) -> Result<Store, ServerError> {

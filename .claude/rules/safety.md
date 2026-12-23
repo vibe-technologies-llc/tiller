@@ -11,6 +11,9 @@ A printer is a heater and motors in someone's home. These hold over convenience 
   its service, restoring a store, switching off a power device marked `locked_while_printing`. The
   server decides, not the button, through `print().refuse_if_on()`. So is starting
   another print. The emergency stop, cancelling and `FIRMWARE_RESTART` after a shutdown stay allowed.
+- **A restore of the store leaves the apps without a socket for a moment** (server.md), ours for half a second, Mainsail
+  for one. That is accepted because a restore is refused during a print, somebody just asked for it, and
+  `POST /printer/emergency_stop` is served throughout. What has arrived by then, a stop above all, is still carried out.
 - **A print outlasts the link.** One that was on when the link to Klipper dropped counts as on, also after `tillerd`
   restarts, until Klipper says otherwise or its process is known to be gone. Where the process cannot be seen
   (a socket forwarded from elsewhere, another container) it counts for a day. The stop and cancelling are not refused.

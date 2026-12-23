@@ -19,7 +19,7 @@ use tokio::sync::{
     watch,
 };
 
-use crate::{ApiError, Limits, access::Visitor, following::Following};
+use crate::{ApiError, Limits, access::Visitor, answered::Answered, following::Following};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Client {
@@ -29,9 +29,12 @@ pub struct Client {
     pub url: String,
 }
 
-pub(crate) struct Frame {
-    pub text: Utf8Bytes,
-    pub unread: Option<OwnedSemaphorePermit>,
+pub(crate) enum Frame {
+    Text {
+        text: Utf8Bytes,
+        unread: Option<OwnedSemaphorePermit>,
+    },
+    HangUp,
 }
 
 pub struct Connection {
@@ -79,7 +82,7 @@ impl Connection {
     }
 
     pub fn notify(&self, notification: &Notification) {
-        self.send(Frame {
+        self.send(Frame::Text {
             text: written(notification),
             unread: None,
         });
@@ -110,10 +113,14 @@ impl Connection {
     pub(crate) async fn reply(&self, text: String) {
         let unread = self.unread.clone().acquire_owned().await.ok();
 
-        self.send(Frame {
+        self.send(Frame::Text {
             text: text.into(),
             unread,
         });
+    }
+
+    fn hang_up_once_all_is_sent(&self) {
+        self.send(Frame::HangUp);
     }
 
     pub(crate) async fn dropped(&self) {
@@ -171,12 +178,31 @@ impl Connections {
 
         for connection in self.all() {
             if listens(&connection.visitor()) {
-                connection.send(Frame {
+                connection.send(Frame::Text {
                     text: text.clone(),
                     unread: None,
                 });
             }
         }
+    }
+
+    pub(crate) fn have_everybody_connect_again(&self, asking: Option<u64>, answered: Answered) {
+        let (asking, others): (Vec<_>, Vec<_>) = self
+            .all()
+            .into_iter()
+            .partition(|connection| Some(connection.id) == asking);
+
+        for connection in others {
+            connection.hang_up_once_all_is_sent();
+        }
+
+        tokio::spawn(async move {
+            answered.wait().await;
+
+            for connection in asking {
+                connection.hang_up_once_all_is_sent();
+            }
+        });
     }
 
     pub fn close(&self) {

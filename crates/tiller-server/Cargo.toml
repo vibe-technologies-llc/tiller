@@ -40,6 +40,7 @@ tracing-subscriber.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+rustix = { workspace = true, features = ["process"] }
 tempfile.workspace = true
 tiller-gcode.workspace = true
 tiller-sim.workspace = true

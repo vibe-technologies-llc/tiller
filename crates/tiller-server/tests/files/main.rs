@@ -1,6 +1,7 @@
 mod calls;
 mod downloads;
 mod dropped_link;
+mod full_disk;
 mod history;
 mod hostile;
 mod klipper;

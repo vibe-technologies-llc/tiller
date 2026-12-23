@@ -2,7 +2,7 @@ use std::{
     fs::{self, File},
     os::unix::fs::PermissionsExt as _,
     path::Path,
-    time::Instant,
+    time::{Duration, Instant},
 };
 
 use serde_json::{Value, json};
@@ -11,8 +11,9 @@ use tiller_gcode::{Bounds, Metadata, ParsingError};
 use tiller_protocol::calls::files::GcodeDetails;
 use tiller_server::Limits;
 use tiller_store::{Bounds as StoreBounds, Store};
+use tokio::time::{sleep, timeout};
 
-use crate::printer::{Client, Form, LONG_PRINT, Printer};
+use crate::printer::{Client, Form, LONG_PRINT, PATIENCE, Printer};
 
 const IMAGE_48: &str = "iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAAAAAByaaZbAAAAIElEQVR42mNgJxEwjGoY1TCqYVTD\
     qIZRDaMaRjWMLA0Agh8/Ad9jJHMAAAAASUVORK5CYII=";
@@ -499,18 +500,30 @@ async fn a_restored_database_catches_up_with_the_files() {
 
     assert!(restored["error"].is_null(), "{restored}");
 
-    until_the_root_is_new(&mut client).await;
+    let mut client = printer.connect().await;
 
-    let listed = client
-        .ask(
-            "server.files.get_directory",
-            json!({"path": "gcodes", "extended": true}),
-        )
-        .await;
-    let files = listed["result"]["files"].as_array().unwrap();
+    let all_are_read = async {
+        loop {
+            let listed = client
+                .ask(
+                    "server.files.get_directory",
+                    json!({"path": "gcodes", "extended": true}),
+                )
+                .await;
+            let files = listed["result"]["files"].as_array().unwrap();
 
-    assert_eq!(files.len(), 2);
-    assert!(files.iter().all(|file| file["uuid"].is_string()));
+            assert_eq!(files.len(), 2);
+
+            if files.iter().all(|file| file["uuid"].is_string()) {
+                return;
+            }
+
+            sleep(Duration::from_millis(5)).await;
+        }
+    };
+
+    timeout(PATIENCE, all_are_read).await.unwrap();
+
     assert_ne!(uuid(&mut client, "new.gcode").await, first);
 }
 

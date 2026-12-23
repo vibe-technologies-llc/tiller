@@ -10,7 +10,7 @@ use axum::{
     response::Response,
 };
 use futures_util::{
-    Sink, SinkExt as _, Stream, StreamExt as _,
+    FutureExt as _, Sink, SinkExt as _, Stream, StreamExt as _,
     stream::{SplitSink, SplitStream},
 };
 use tokio::{
@@ -33,6 +33,7 @@ enum Ending {
     Left,
     Silent,
     NotReading,
+    HungUp,
     ShuttingDown,
 }
 
@@ -83,8 +84,14 @@ async fn serve(app: &App, open: &Open, mut frames: Receiver<Frame>, socket: WebS
 
     tracing::info!(id, ?ending, "a client is gone");
 
-    if matches!(ending, Ending::ShuttingDown) {
-        let _ = timeout(limits.farewell, say_goodbye(&mut sink, &mut stream)).await;
+    match ending {
+        Ending::HungUp => take_what_has_arrived(app, connection, &mut stream).await,
+
+        Ending::ShuttingDown => {
+            let _ = timeout(limits.farewell, say_goodbye(&mut sink, &mut stream)).await;
+        }
+
+        Ending::Left | Ending::Silent | Ending::NotReading => {}
     }
 }
 
@@ -99,24 +106,41 @@ where
             Err(_) => return Ending::Silent,
         };
 
-        let message = match message {
-            Message::Text(text) => Bytes::from(text),
-            Message::Binary(bytes) => bytes,
-            Message::Ping(_) | Message::Pong(_) | Message::Close(_) => continue,
-        };
-
-        let (answering, answered) = answering();
-
-        let context = Context {
-            app: app.clone(),
-            visitor: connection.visitor(),
-            connection: Some(connection.clone()),
-            answered,
-        };
-
-        start_in_turn(answer(context, connection.clone(), message, answering)).await;
+        take(app, connection, message).await;
         yield_now().await;
     }
+}
+
+async fn take_what_has_arrived<S>(app: &App, connection: &Arc<Connection>, stream: &mut S)
+where
+    S: Stream<Item = Result<Message, axum::Error>> + Unpin,
+{
+    for _ in 0..app.limits().running_per_connection {
+        let Some(Some(Ok(message))) = stream.next().now_or_never() else {
+            return;
+        };
+
+        take(app, connection, message).await;
+    }
+}
+
+async fn take(app: &App, connection: &Arc<Connection>, message: Message) {
+    let message = match message {
+        Message::Text(text) => Bytes::from(text),
+        Message::Binary(bytes) => bytes,
+        Message::Ping(_) | Message::Pong(_) | Message::Close(_) => return,
+    };
+
+    let (answering, answered) = answering();
+
+    let context = Context {
+        app: app.clone(),
+        visitor: connection.visitor(),
+        connection: Some(connection.clone()),
+        answered,
+    };
+
+    start_in_turn(answer(context, connection.clone(), message, answering)).await;
 }
 
 async fn answer(
@@ -141,7 +165,8 @@ where
     loop {
         let (message, _unread) = tokio::select! {
             frame = frames.recv() => match frame {
-                Some(frame) => (Message::Text(frame.text), frame.unread),
+                Some(Frame::Text { text, unread }) => (Message::Text(text), unread),
+                Some(Frame::HangUp) => return Ending::HungUp,
                 None => return Ending::Left,
             },
 
@@ -167,5 +192,65 @@ async fn say_goodbye(
 
     if sink.send(farewell).await.is_ok() {
         while let Some(Ok(_)) = stream.next().await {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use futures_util::stream;
+    use serde_json::{Map, Value, json};
+    use tiller_config::Config;
+
+    use super::*;
+    use crate::{Registry, access::Visitor};
+
+    #[tokio::test]
+    async fn a_client_hung_up_on_is_heard_to_its_last_word() {
+        let folder = tempfile::tempdir().unwrap();
+        let (told, mut heard) = tokio::sync::mpsc::unbounded_channel();
+        let mut registry = Registry::default();
+        let mut config = Config::default();
+
+        config.files.data = Some(folder.path().join("data"));
+        config.files.klipper = Some(folder.path().join("klipper"));
+        config.klippy.socket = Some(folder.path().join("klippy.sock"));
+        registry
+            .add(
+                "test.say",
+                None,
+                move |_: Context, word: Map<String, Value>| {
+                    let told = told.clone();
+
+                    async move {
+                        told.send(word["word"].clone()).unwrap();
+
+                        Ok::<_, ApiError>("ok")
+                    }
+                },
+            )
+            .unwrap();
+
+        let app = App::assemble(config, registry, Limits::default()).unwrap();
+        let at_home: Visitor = app.access().visitor(
+            ([127, 0, 0, 1], 1).into(),
+            &HeaderMap::new(),
+            "",
+            Moment::now(),
+        );
+        let place = app.connections().reserve(true).unwrap();
+
+        let (open, _frames) = app.connections().open(at_home, place);
+        let words = [1, 2].map(|word| {
+            let call = json!({"jsonrpc": "2.0", "method": "test.say", "params": {"word": word}});
+
+            Ok(Message::text(call.to_string()))
+        });
+
+        let mut arrived = stream::iter(words).chain(stream::pending());
+
+        take_what_has_arrived(&app, &open.connection, &mut arrived).await;
+
+        assert_eq!(heard.recv().await, Some(json!(1)));
+        assert_eq!(heard.recv().await, Some(json!(2)));
     }
 }

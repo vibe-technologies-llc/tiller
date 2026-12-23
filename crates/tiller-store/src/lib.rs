@@ -18,5 +18,5 @@ pub use self::{
     key::{KeyPath, Namespace},
     last_print::{KnownProcess, LastPrint},
     schema::SCHEMA,
-    store::{Compacted, SigningKey, Store, User},
+    store::{Compacted, SigningKey, Store, StorePlace, User},
 };

@@ -39,7 +39,7 @@ pub struct Job {
 }
 
 impl Job {
-    fn is_the_same_as(&self, other: &Self) -> bool {
+    pub fn is_the_same_as(&self, other: &Self) -> bool {
         self.file == other.file && self.start.to_bits() == other.start.to_bits()
     }
 }
@@ -252,6 +252,10 @@ fn put(write: &WriteTransaction, id: Option<u64>, job: &Job) -> Result<u64, Stor
         .open_table(LAST_JOB)?
         .get(())?
         .map_or((0, None), |row| row.value());
+
+    let is_the_newest =
+        row_in(&write.open_table(JOBS)?, newest)?.is_some_and(|row| row.is_the_same_as(job));
+    let id = id.or(is_the_newest.then_some(newest));
 
     let before = match id {
         Some(id) => row_in(&write.open_table(JOBS)?, id)?,
