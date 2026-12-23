@@ -19,6 +19,23 @@ impl Klippy {
         ));
     }
 
+    pub(super) fn report_help(&mut self) {
+        let warning = (!self.is_ready())
+            .then(|| "Printer is not ready - not all commands available.".to_owned());
+
+        let lines: Vec<String> = warning
+            .into_iter()
+            .chain(["Available extended commands:".to_owned()])
+            .chain(
+                self.available_help()
+                    .into_iter()
+                    .map(|(name, help)| format!("{name:<10}: {help}")),
+            )
+            .collect();
+
+        self.respond_info(&lines.join("\n"));
+    }
+
     pub(super) fn echo(&mut self, command: &Command) {
         let message = command.raw_parameters_after("M118");
 

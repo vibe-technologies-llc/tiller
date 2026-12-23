@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use serde_json::{Map, Value, json};
 
 use super::{
@@ -10,7 +12,14 @@ use crate::{
 
 const RESTART_DWELL_SECONDS: f64 = 0.5;
 
-const EARLY_COMMANDS: [&str; 5] = ["FIRMWARE_RESTART", "M105", "M112", "M115", "RESTART"];
+const EARLY_COMMANDS: [&str; 6] = [
+    "FIRMWARE_RESTART",
+    "HELP",
+    "M105",
+    "M112",
+    "M115",
+    "RESTART",
+];
 
 const CONFIGURED_COMMANDS_THAT_OUTLAST_A_SHUTDOWN: [&str; 3] = ["M114", "M118", "RESPOND"];
 
@@ -20,7 +29,7 @@ const COMMANDS_WITHOUT_HELP: [&str; 29] = [
     "M73", "M82", "M83", "M84",
 ];
 
-const COMMANDS_WITH_HELP: [(&str, &str); 29] = [
+const COMMANDS_WITH_HELP: [(&str, &str); 30] = [
     ("BED_MESH_CALIBRATE", "Perform Mesh Bed Leveling"),
     (
         "BED_MESH_CLEAR",
@@ -42,6 +51,10 @@ const COMMANDS_WITH_HELP: [(&str, &str); 29] = [
     (
         "FIRMWARE_RESTART",
         "Restart firmware, host, and reload config",
+    ),
+    (
+        "HELP",
+        "Report the list of available extended G-Code commands",
     ),
     ("PAUSE", "Pauses the current print"),
     ("RESPOND", "Echo the message prepended with a prefix"),
@@ -111,6 +124,12 @@ impl Klippy {
         json!({"commands": commands})
     }
 
+    pub(super) fn available_help(&self) -> BTreeMap<&str, &str> {
+        self.commands_with_help()
+            .filter(|(name, _)| is_available(name, self.is_ready(), self.has_loaded()))
+            .collect()
+    }
+
     fn commands_with_help(&self) -> impl Iterator<Item = (&str, &str)> {
         COMMANDS_WITH_HELP.into_iter().chain(self.macros.help())
     }
@@ -173,6 +192,7 @@ impl Klippy {
             "SET_PRESSURE_ADVANCE" => self.set_pressure_advance(command),
             "M114" => done(|| self.report_position()),
             "M115" => done(|| self.report_version()),
+            "HELP" => done(|| self.report_help()),
             "M118" => done(|| self.echo(command)),
             "RESPOND" => self.answer_back(command),
             "SET_LED" => self.set_led(command),

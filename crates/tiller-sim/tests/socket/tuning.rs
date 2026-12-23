@@ -284,6 +284,37 @@ async fn before_the_configuration_is_loaded_only_the_version_is_told() {
 }
 
 #[tokio::test]
+async fn help_lists_what_can_be_asked_for_now() {
+    let bench = Bench::ready();
+    let mut client = listen(&bench).await;
+
+    client.script("HELP").await.unwrap();
+
+    let ready = client.output().await;
+
+    client.call("emergency_stop", json!({})).await.unwrap();
+    client.output().await;
+    client.script("HELP").await.unwrap();
+
+    let shut_down = client.output().await;
+
+    assert_eq!(ready.len(), 1);
+    assert!(
+        ready[0].starts_with("// Available extended commands:\n// BED_MESH_CALIBRATE: Perform")
+    );
+    assert!(ready[0].contains("\n// PAUSE     : Pauses the current print\n"));
+    assert_eq!(
+        shut_down,
+        ["// Printer is not ready - not all commands available.\n\
+          // Available extended commands:\n\
+          // FIRMWARE_RESTART: Restart firmware, host, and reload config\n\
+          // HELP      : Report the list of available extended G-Code commands\n\
+          // RESPOND   : Echo the message prepended with a prefix\n\
+          // RESTART   : Reload config file and restart host software"]
+    );
+}
+
+#[tokio::test]
 async fn a_light_is_coloured_whole_or_one_chip_at_a_time() {
     let bench = Bench::ready();
     let mut client = bench.connect().await;
