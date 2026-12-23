@@ -18,6 +18,7 @@ pub enum Step {
     TemperatureStore,
     GcodeStore,
     Metadata { file: String },
+    PutBack,
 }
 
 #[derive(Default)]

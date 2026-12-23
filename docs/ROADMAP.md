@@ -94,11 +94,6 @@ what has to land first. Sections are in the order to work through them, and so a
   **Done when** both hold.
 - **[S] The desktop app on Windows and macOS, and with an input method.** CI only builds it for both.
   **Done when** each has been opened, and Japanese typed into a field.
-- **[S] A refused jog leaves the printer in relative mode.** `Script::after` in `tiller-client` saves the state,
-  sends `G91`, moves and restores; Klipper stops a script at the first refusal, so `G91` stays on and the next typed
-  `G1` goes somewhere else. **Done when** a jog refused by the simulator leaves `absolute_coordinates` as it was.
-- **[S] Output pins and lights in the session.** `tiller-client` reads fans and heaters but not `output_pin`, `led`
-  and their kin. Typed views and actions for them. **Done when** a pin is set and a light coloured in a session test.
 - **[L] Dashboard.** Job with thumbnail, progress, layers and times; temperatures with a
   chart, targets and presets; moving and homing; extruder, speed, flow, live Z offset; fans and outputs; macros;
   cameras. Laid out by its owner. In both. **Done when** a print can be started, tuned, paused and cancelled from

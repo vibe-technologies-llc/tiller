@@ -2,8 +2,8 @@ use std::time::Duration;
 
 use serde_json::Value;
 use tiller_client::{
-    Action, CallError, ConsoleKind, Homing, Layer, MacroArgument, Phase, Session, SessionOptions,
-    Tone, Topic, format,
+    Action, Axis, CallError, Channel, ConsoleKind, Homing, Layer, LightColor, MacroArgument, Phase,
+    Session, SessionOptions, Tone, Topic, format,
 };
 use tiller_protocol::{
     KlippyState,
@@ -136,6 +136,47 @@ fn heats_and_homes(replay: &mut Replay) {
     replay.until("the printer is homed");
 
     assert!(replay.session.printer().toolhead().is_homed());
+
+    replay.press(&Action::Jog {
+        axis: Axis::X,
+        millimetres: -10.0,
+        speed: 50.0,
+    });
+    replay.until("the head has moved");
+
+    assert!(near(replay.session.printer().toolhead().position[0], 115.0));
+}
+
+fn sets_a_pin_and_colours_a_light(replay: &mut Replay) {
+    let orange = LightColor {
+        red: 1.0,
+        green: 0.5,
+        ..LightColor::default()
+    };
+
+    replay.press(&Action::SetPin {
+        object: "output_pin beeper".to_owned(),
+        value: 40.0,
+    });
+    replay.press(&Action::SetLight {
+        object: "neopixel toolhead_lights".to_owned(),
+        led: Some(0),
+        color: orange,
+    });
+    replay.session.take_changes();
+    replay.until("a pin is set and a light coloured");
+
+    let changes = replay.session.take_changes();
+    let printer = replay.session.printer();
+    let beeper = printer.pin("output_pin beeper").unwrap();
+    let lights = printer.light("neopixel toolhead_lights").unwrap();
+
+    assert!(changes.touches("output_pin beeper"));
+    assert!(changes.touches("neopixel toolhead_lights"));
+    assert!(near(beeper.value, 40.0));
+    assert!(beeper.is_on());
+    assert_eq!(lights.leds[0].color, orange);
+    assert!(near(lights.leds[1].color.white, 0.5));
 }
 
 fn prints_and_pauses(replay: &mut Replay) {
@@ -152,6 +193,8 @@ fn prints_and_pauses(replay: &mut Replay) {
     reads_half_way(&replay.session);
 
     assert_eq!(replay.session.title("shed"), "50 % · Printing · shed");
+
+    sets_a_pin_and_colours_a_light(replay);
 
     replay.press(&Action::ExcludeObject {
         name: "HOOK_2".to_owned(),
@@ -262,6 +305,12 @@ fn reads_as_it_was_subscribed(session: &Session) {
         .iter()
         .map(|fan| (fan.name.as_str(), fan.is_settable()))
         .collect();
+    let pins: Vec<_> = printer
+        .pins()
+        .iter()
+        .map(|pin| (pin.name.as_str(), pin.is_pwm, pin.scale))
+        .collect();
+    let lights = &printer.lights()[0];
     let shown_macros: Vec<_> = printer
         .macros()
         .iter()
@@ -304,6 +353,16 @@ fn reads_as_it_was_subscribed(session: &Session) {
             ("Electronics", false),
         ]
     );
+    assert_eq!(
+        pins,
+        [("Beeper", true, 100.0), ("Case fan relay", false, 1.0)]
+    );
+    assert_eq!(lights.name, "Toolhead lights");
+    assert_eq!(lights.leds.len(), 2);
+    assert!(!lights.leds[0].channels.has(Channel::White));
+    assert!(!lights.leds[0].color.is_on());
+    assert!(lights.leds[1].channels.has(Channel::White));
+    assert!(lights.leds[1].color.is_on());
     assert_eq!(shown_macros, ["LOAD_FILAMENT", "M600"]);
     assert_eq!(
         load_filament.description.as_deref(),

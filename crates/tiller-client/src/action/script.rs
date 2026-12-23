@@ -26,10 +26,15 @@ impl Script {
         Ok(self.word(format!("{letter}{}", number(value)?)))
     }
 
+    pub fn whole(self, key: &str, value: usize) -> Self {
+        self.word(format!("{key}={value}"))
+    }
+
     pub fn after(self, mode: &str) -> String {
         format!(
-            "SAVE_GCODE_STATE NAME={SAVED_STATE}\n{mode}\n{}\nRESTORE_GCODE_STATE NAME={SAVED_STATE}",
-            self.finish()
+            "SAVE_GCODE_STATE NAME={SAVED_STATE}\n{mode}\n{}\n{}",
+            self.finish(),
+            put_back()
         )
     }
 
@@ -41,6 +46,10 @@ impl Script {
         self.words.push(word);
         self
     }
+}
+
+pub fn put_back() -> String {
+    format!("RESTORE_GCODE_STATE NAME={SAVED_STATE}")
 }
 
 pub fn macro_call<'a>(

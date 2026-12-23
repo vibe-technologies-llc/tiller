@@ -63,6 +63,8 @@ mod tests {
             ("temperature_sensor RPi", "RPi"),
             ("heater_fan __", "__"),
             ("extruder_stepper left", "Left"),
+            ("output_pin case_light", "Case light"),
+            ("neopixel toolhead", "Toolhead"),
         ];
 
         for (object, name) in named {

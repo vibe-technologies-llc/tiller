@@ -10,7 +10,7 @@ use tiller_protocol::{
 
 pub use self::offer::{Offer, Question, Reason};
 use self::script::Script;
-use crate::{Phase, Printer};
+use crate::{Channel, LightColor, Phase, Printer};
 
 const MILLIMETRES_A_MINUTE: f64 = 60.0;
 const FULL_FAN: f64 = 255.0;
@@ -42,6 +42,15 @@ pub enum Action {
     SetFan {
         object: String,
         speed: f64,
+    },
+    SetPin {
+        object: String,
+        value: f64,
+    },
+    SetLight {
+        object: String,
+        led: Option<usize>,
+        color: LightColor,
     },
     SetSpeed(f64),
     SetFlow(f64),
@@ -87,6 +96,7 @@ pub struct MacroArgument {
 pub(crate) enum Order {
     EmergencyStop,
     Gcode(String),
+    Move { script: String, put_back: String },
     Pause,
     Resume,
     Cancel,
@@ -139,6 +149,8 @@ impl Action {
             Self::Extrude { .. } => "Extrude".to_owned(),
             Self::Retract { .. } => "Retract".to_owned(),
             Self::SetFan { .. } => "Set fan".to_owned(),
+            Self::SetPin { .. } => "Set pin".to_owned(),
+            Self::SetLight { .. } => "Set light".to_owned(),
             Self::SetSpeed(_) => "Set speed".to_owned(),
             Self::SetFlow(_) => "Set flow".to_owned(),
             Self::SetZOffset(_) => "Set Z offset".to_owned(),
@@ -208,6 +220,12 @@ impl Action {
             }
 
             Self::SetFan { object, speed } => Order::Gcode(set_fan(printer, object, *speed)?),
+            Self::SetPin { object, value } => Order::Gcode(set_pin(printer, object, *value)?),
+
+            Self::SetLight { object, led, color } => {
+                Order::Gcode(set_light(printer, object, *led, *color)?)
+            }
+
             Self::SetSpeed(factor) => percentage("M220", *factor)?,
             Self::SetFlow(factor) => percentage("M221", *factor)?,
             Self::SetZOffset(millimetres) => z_offset(printer, "Z", *millimetres)?,
@@ -323,6 +341,8 @@ impl Action {
             Self::EmergencyStop
             | Self::SetTemperature { .. }
             | Self::SetFan { .. }
+            | Self::SetPin { .. }
+            | Self::SetLight { .. }
             | Self::SetSpeed(_)
             | Self::SetFlow(_)
             | Self::SetZOffset(_)
@@ -424,13 +444,7 @@ fn set_fan(printer: &Printer, object: &str, speed: f64) -> Result<String, Reason
         return Err(Reason::NotSettable);
     }
 
-    if speed.is_nan() {
-        return Err(Reason::NotANumber);
-    }
-
-    if !(0.0..=1.0).contains(&speed) {
-        return Err(Reason::NotAFraction);
-    }
+    a_fraction(speed)?;
 
     if fan.is_part_fan() {
         return Ok(Script::command("M106")
@@ -444,6 +458,74 @@ fn set_fan(printer: &Printer, object: &str, speed: f64) -> Result<String, Reason
         .name("FAN", short_name)?
         .number("SPEED", speed)?
         .finish())
+}
+
+fn set_pin(printer: &Printer, object: &str, value: f64) -> Result<String, Reason> {
+    let not_found = || Reason::NotFound(object.to_owned());
+    let pin = printer.pin(object).ok_or_else(not_found)?;
+    let short_name = object.split_whitespace().nth(1).ok_or_else(not_found)?;
+
+    if !pin.is_settable {
+        return Err(Reason::NotSettable);
+    }
+
+    if value.is_nan() {
+        return Err(Reason::NotANumber);
+    }
+
+    if !pin.is_pwm && ![0.0, 1.0].contains(&value) {
+        return Err(Reason::NotOnOrOff);
+    }
+
+    if !(0.0..=pin.scale).contains(&value) {
+        return Err(Reason::NotOnTheScale { highest: pin.scale });
+    }
+
+    Ok(Script::command("SET_PIN")
+        .name("PIN", short_name)?
+        .number("VALUE", value)?
+        .finish())
+}
+
+fn set_light(
+    printer: &Printer,
+    object: &str,
+    led: Option<usize>,
+    color: LightColor,
+) -> Result<String, Reason> {
+    let not_found = || Reason::NotFound(object.to_owned());
+    let light = printer.light(object).ok_or_else(not_found)?;
+    let short_name = object.split_whitespace().last().ok_or_else(not_found)?;
+    let channels = match led {
+        None => light.channels(),
+
+        Some(led) => {
+            let count = light.leds.len();
+            let led = light.leds.get(led).ok_or(Reason::NoSuchLed { count })?;
+
+            led.channels
+        }
+    };
+
+    let mut script = Script::command("SET_LED").name("LED", short_name)?;
+
+    for channel in Channel::ALL {
+        let brightness = color.of(channel);
+
+        a_fraction(brightness)?;
+
+        if channels.has(channel) {
+            script = script.number(channel.parameter(), brightness)?;
+        } else if brightness > 0.0 {
+            return Err(Reason::LacksChannel(channel));
+        }
+    }
+
+    if let Some(led) = led {
+        script = script.whole("INDEX", led + 1);
+    }
+
+    Ok(script.whole("SYNC", 0).finish())
 }
 
 fn percentage(command: &'static str, factor: f64) -> Result<Order, Reason> {
@@ -477,7 +559,10 @@ fn relative_move(
 
     above_zero(speed)?;
 
-    Ok(Order::Gcode(script.after(mode)))
+    Ok(Order::Move {
+        script: script.after(mode),
+        put_back: script::put_back(),
+    })
 }
 
 fn within_reach(printer: &Printer, axis: Axis, millimetres: f64) -> Result<(), Reason> {
@@ -522,6 +607,16 @@ fn fits_the_extruder(printer: &Printer, millimetres: f64) -> Result<(), Reason> 
     match limits.longest {
         Some(longest) if millimetres > longest => Err(Reason::TooLong { longest }),
         _ => Ok(()),
+    }
+}
+
+fn a_fraction(value: f64) -> Result<(), Reason> {
+    if value.is_nan() {
+        Err(Reason::NotANumber)
+    } else if (0.0..=1.0).contains(&value) {
+        Ok(())
+    } else {
+        Err(Reason::NotAFraction)
     }
 }
 

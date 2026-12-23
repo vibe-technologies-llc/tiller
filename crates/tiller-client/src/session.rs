@@ -307,6 +307,15 @@ impl Session {
         {
             Order::EmergencyStop => self.emergency_stop(),
             Order::Gcode(script) => self.run(now, script),
+
+            Order::Move { script, put_back } => {
+                let ticket = self.run(now, script)?;
+
+                self.ask(&RunGcode { script: put_back }, Step::PutBack);
+
+                Ok(ticket)
+            }
+
             Order::Pause => self.call(&PausePrint {}),
             Order::Resume => self.call(&ResumePrint {}),
             Order::Cancel => self.call(&CancelPrint {}),
@@ -492,6 +501,7 @@ impl Session {
 
     fn took(&mut self, step: Step, answer: Result<Value, RpcError>) {
         match step {
+            Step::PutBack => {}
             Step::Identify => self.look_for_klipper(),
             Step::ServerInfo => self.took_server_info(heard::<GetServerInfo>(answer)),
             Step::PrinterInfo => self.took_printer_info(heard::<GetPrinterInfo>(answer)),

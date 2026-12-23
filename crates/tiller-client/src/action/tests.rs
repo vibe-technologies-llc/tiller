@@ -2,7 +2,7 @@ use serde_json::{Value, json};
 use tiller_protocol::StatusTree;
 
 use super::*;
-use crate::Klippy;
+use crate::{Klippy, LightColor};
 
 const NO_NUMBERS: [f64; 3] = [f64::NAN, f64::INFINITY, f64::NEG_INFINITY];
 
@@ -28,8 +28,24 @@ fn printer() -> Printer {
                 "min_extrude_temp": 170,
                 "max_extrude_only_distance": 50
             },
-            "temperature_fan box": {"min_temp": 0, "max_temp": 80}
+            "temperature_fan box": {"min_temp": 0, "max_temp": 80},
+            "output_pin beeper": {"pwm": true, "scale": 255.0},
+            "output_pin relay": {"pwm": false},
+            "output_pin stepper_vref": {"pwm": true, "scale": 2.0, "static_value": 1.3},
+            "pwm_cycle_time laser": {"scale": 1.0},
+            "led case": {"white_pin": "PA1"},
+            "neopixel head": {"chain_count": 2, "color_order": ["GRB", "GRBW"]},
+            "dotstar bed": {"chain_count": 1},
+            "pca9632 panel": {"color_order": "RGBW"}
         }},
+        "output_pin beeper": {"value": 0.5},
+        "output_pin Relay": {"value": 1.0},
+        "output_pin stepper_vref": {"value": 0.65},
+        "pwm_cycle_time laser": {"value": 0.0},
+        "led case": {"color_data": [[0.0, 0.0, 0.0, 0.5]]},
+        "neopixel head": {"color_data": [[1.0, 0.0, 0.0, 0.7], [0.0, 0.0, 0.0, 0.7]]},
+        "dotstar bed": {"color_data": [[0.0, 0.0, 0.0, 0.0]]},
+        "pca9632 panel": {"color_data": [[0.0, 0.0, 0.0, 0.0]]},
         "extruder": {"temperature": 210.0, "target": 210.0, "can_extrude": true},
         "heater_generic Air Heater": {"temperature": 21.0},
         "temperature_fan box": {"temperature": 30.0, "target": 40.0, "speed": 0.2},
@@ -90,7 +106,7 @@ fn reason(action: &Action, printer: &Printer) -> Reason {
 
 fn gcode(action: &Action, printer: &Printer) -> String {
     match action.order(printer).unwrap() {
-        Order::Gcode(script) => script,
+        Order::Gcode(script) | Order::Move { script, .. } => script,
         order => panic!("{action:?} sends {order:?}"),
     }
 }
@@ -106,6 +122,26 @@ fn blow(object: &str, speed: f64) -> Action {
     Action::SetFan {
         object: object.to_owned(),
         speed,
+    }
+}
+
+fn pin(object: &str, value: f64) -> Action {
+    Action::SetPin {
+        object: object.to_owned(),
+        value,
+    }
+}
+
+fn light(object: &str, led: Option<usize>, [red, green, blue, white]: [f64; 4]) -> Action {
+    Action::SetLight {
+        object: object.to_owned(),
+        led,
+        color: LightColor {
+            red,
+            green,
+            blue,
+            white,
+        },
     }
 }
 
@@ -166,6 +202,8 @@ fn every_action() -> Vec<Action> {
         extrude(5.0),
         retract(5.0),
         blow("fan", 0.5),
+        pin("output_pin beeper", 100.0),
+        light("neopixel head", None, [1.0, 0.5, 0.0, 0.0]),
         Action::SetSpeed(1.0),
         Action::SetFlow(1.0),
         Action::SetZOffset(0.0),
@@ -215,6 +253,31 @@ fn every_action_sends_the_gcode_klipper_knows() {
         (
             blow("fan_generic exhaust", 0.25),
             "SET_FAN_SPEED FAN=exhaust SPEED=0.25",
+        ),
+        (
+            pin("output_pin beeper", 127.5),
+            "SET_PIN PIN=beeper VALUE=127.5",
+        ),
+        (pin("output_pin Relay", 0.0), "SET_PIN PIN=Relay VALUE=0"),
+        (
+            pin("pwm_cycle_time laser", 0.25),
+            "SET_PIN PIN=laser VALUE=0.25",
+        ),
+        (
+            light("led case", None, [0.0, 0.0, 0.0, 1.0]),
+            "SET_LED LED=case WHITE=1 SYNC=0",
+        ),
+        (
+            light("neopixel head", None, [1.0, 0.5, 0.0, 0.25]),
+            "SET_LED LED=head RED=1 GREEN=0.5 BLUE=0 WHITE=0.25 SYNC=0",
+        ),
+        (
+            light("neopixel head", Some(0), [1.0, 0.5, 0.0, 0.0]),
+            "SET_LED LED=head RED=1 GREEN=0.5 BLUE=0 INDEX=1 SYNC=0",
+        ),
+        (
+            light("neopixel head", Some(1), [0.0, 0.0, 0.0, 1.0]),
+            "SET_LED LED=head RED=0 GREEN=0 BLUE=0 WHITE=1 INDEX=2 SYNC=0",
         ),
         (Action::SetSpeed(1.25), "M220 S125"),
         (Action::SetFlow(0.95), "M221 S95"),
@@ -282,6 +345,10 @@ fn numbers_that_are_none_never_become_gcode() {
         let actions = [
             heat("extruder", value),
             blow("fan", value),
+            pin("output_pin beeper", value),
+            pin("output_pin Relay", value),
+            light("neopixel head", None, [value, 0.0, 0.0, 0.0]),
+            light("neopixel head", Some(0), [0.0, 0.0, 0.0, value]),
             jog(Axis::X, value),
             extrude(value),
             retract(value),
@@ -306,12 +373,16 @@ fn numbers_that_are_none_never_become_gcode() {
 fn names_cannot_smuggle_a_second_command() {
     let printer = with(json!({
         "heater_generic a\"b": {"temperature": 20.0},
+        "output_pin a\"b": {"value": 0.0},
+        "led a;b": {"color_data": [[0.0, 0.0, 0.0, 0.0]]},
         "print_stats": {"state": "printing"},
         "exclude_object": {"objects": [{"name": "A\nM112"}]}
     }));
 
     for action in [
         heat("heater_generic a\"b", 20.0),
+        pin("output_pin a\"b", 1.0),
+        light("led a;b", None, [1.0; 4]),
         exclude("A\nM112"),
         run("M600", &[("X", "1\nM112")]),
         run("Load_Filament", &[("NAME", "a\" B=\"c")]),
@@ -350,6 +421,45 @@ fn values_outside_what_the_printer_takes_are_refused_in_words() {
             blow("heater_fan hotend", 1.0),
             "Klipper controls this by itself",
         ),
+        (pin("output_pin beeper", 256.0), "Between 0 and 255"),
+        (pin("pwm_cycle_time laser", -0.1), "Between 0 and 1"),
+        (pin("output_pin Relay", 0.5), "Only on or off"),
+        (
+            pin("output_pin stepper_vref", 1.0),
+            "Klipper controls this by itself",
+        ),
+        (
+            pin("output_pin MISSING", 1.0),
+            "The printer has no output_pin MISSING",
+        ),
+        (
+            light("led MISSING", None, [0.0; 4]),
+            "The printer has no led MISSING",
+        ),
+        (
+            light("neopixel head", None, [0.0, 1.5, 0.0, 0.0]),
+            "Between 0 and 100 %",
+        ),
+        (
+            light("neopixel head", Some(2), [1.0, 0.0, 0.0, 0.0]),
+            "This light has 2 LEDs",
+        ),
+        (
+            light("led case", Some(1), [0.0, 0.0, 0.0, 1.0]),
+            "This light has only one LED",
+        ),
+        (
+            light("neopixel head", Some(0), [0.0, 0.0, 0.0, 1.0]),
+            "This light has no white",
+        ),
+        (
+            light("dotstar bed", None, [0.0, 0.0, 0.0, 1.0]),
+            "This light has no white",
+        ),
+        (
+            light("led case", None, [1.0, 0.0, 0.0, 1.0]),
+            "This light has no red",
+        ),
         (Action::SetSpeed(0.0), "Must be more than zero"),
         (run("MISSING", &[]), "The printer has no MISSING"),
         (start(" "), "\" \" cannot be put into G-code"),
@@ -387,6 +497,8 @@ fn a_print_decides_what_may_be_pressed() {
         Action::EmergencyStop,
         heat("extruder", 200.0),
         blow("fan", 0.5),
+        pin("output_pin beeper", 100.0),
+        light("neopixel head", None, [1.0, 0.5, 0.0, 0.0]),
         Action::SetSpeed(1.0),
         Action::SetFlow(1.0),
         Action::AdjustZOffset(0.05),

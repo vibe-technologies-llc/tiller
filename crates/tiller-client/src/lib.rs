@@ -25,8 +25,8 @@ pub use self::{
     options::{Credential, SessionOptions},
     page::Page,
     printer::{
-        ExtruderLimits, Fan, FilamentSensor, Heater, Job, Klippy, Layer, Macro, MacroParameter,
-        PrintedObject, Printer, Sensor, TimeLeft,
+        Channel, Channels, ExtruderLimits, Fan, FilamentSensor, Heater, Job, Klippy, Layer, Led,
+        Light, LightColor, Macro, MacroParameter, Pin, PrintedObject, Printer, Sensor, TimeLeft,
     },
     scale::{Misfit, Scale},
     session::{Known, Phase, Session},

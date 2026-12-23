@@ -2,9 +2,11 @@ mod fan;
 mod filament;
 mod job;
 mod klippy;
+mod light;
 mod macros;
 mod names;
 mod parts;
+mod pin;
 mod thermal;
 
 use std::mem;
@@ -24,8 +26,10 @@ pub use self::{
     filament::FilamentSensor,
     job::{Job, Layer, TimeLeft},
     klippy::Klippy,
+    light::{Channel, Channels, Led, Light, LightColor},
     macros::{Macro, MacroParameter},
     parts::PrintedObject,
+    pin::Pin,
     thermal::{ExtruderLimits, Heater, Sensor},
 };
 use crate::Reading;
@@ -38,6 +42,8 @@ pub struct Printer {
     heaters: Vec<Heater>,
     sensors: Vec<Sensor>,
     fans: Vec<Fan>,
+    pins: Vec<Pin>,
+    lights: Vec<Light>,
     filament_sensors: Vec<FilamentSensor>,
     macros: Vec<Macro>,
     printed_objects: Vec<PrintedObject>,
@@ -92,6 +98,22 @@ impl Printer {
 
     pub fn fan(&self, object: &str) -> Option<&Fan> {
         self.fans.iter().find(|fan| fan.object == object)
+    }
+
+    pub fn pins(&self) -> &[Pin] {
+        &self.pins
+    }
+
+    pub fn pin(&self, object: &str) -> Option<&Pin> {
+        self.pins.iter().find(|pin| pin.object == object)
+    }
+
+    pub fn lights(&self) -> &[Light] {
+        &self.lights
+    }
+
+    pub fn light(&self, object: &str) -> Option<&Light> {
+        self.lights.iter().find(|light| light.object == object)
     }
 
     pub fn filament_sensors(&self) -> &[FilamentSensor] {
@@ -242,6 +264,8 @@ impl Printer {
             Sensor::read,
         );
         self.fans = collect(status, Fan::is_one, Fan::read);
+        self.pins = collect(status, Pin::is_one, Pin::read);
+        self.lights = collect(status, Light::is_one, Light::read);
         self.filament_sensors = collect(status, FilamentSensor::is_one, FilamentSensor::read);
         self.macros = collect(status, Macro::is_one, Macro::read);
 
@@ -295,6 +319,16 @@ impl Printer {
             &mut self.fans,
             |known| known.object == object,
             || Fan::read(status, object),
+        );
+        renew(
+            &mut self.pins,
+            |known| known.object == object,
+            || Pin::read(status, object),
+        );
+        renew(
+            &mut self.lights,
+            |known| known.object == object,
+            || Light::read(status, object),
         );
         renew(
             &mut self.filament_sensors,

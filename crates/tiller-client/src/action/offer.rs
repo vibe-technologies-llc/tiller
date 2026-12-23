@@ -1,7 +1,7 @@
 use std::fmt;
 
 use super::Axis;
-use crate::format;
+use crate::{Channel, format};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Offer {
@@ -44,6 +44,10 @@ pub enum Reason {
     NotInConfiguration(&'static str),
     NotFound(String),
     NotAFraction,
+    NotOnOrOff,
+    NotOnTheScale { highest: f64 },
+    NoSuchLed { count: usize },
+    LacksChannel(Channel),
     NotAboveZero,
     NotANumber,
     UnfitText(String),
@@ -88,9 +92,24 @@ impl fmt::Display for Reason {
             Self::NoExtruder => "The printer has no extruder",
             Self::NotSettable => "Klipper controls this by itself",
             Self::NotAFraction => "Between 0 and 100 %",
+            Self::NotOnOrOff => "Only on or off",
             Self::NotAboveZero => "Must be more than zero",
             Self::NotANumber => "Not a number",
             Self::TooCold { coldest: None } => "The extruder is too cold",
+
+            Self::NoSuchLed { count: 1 } => "This light has only one LED",
+
+            Self::NoSuchLed { count } => {
+                return write!(formatter, "This light has {count} LEDs");
+            }
+
+            Self::NotOnTheScale { highest } => {
+                return write!(formatter, "Between 0 and {highest}");
+            }
+
+            Self::LacksChannel(channel) => {
+                return write!(formatter, "This light has no {channel}");
+            }
 
             Self::NotHomed(axis) => return write!(formatter, "Home {axis} first"),
 

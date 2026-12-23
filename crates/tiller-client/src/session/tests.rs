@@ -1,6 +1,9 @@
+mod klipper;
+
 use serde_json::json;
 use tiller_protocol::calls::server::ClientKind;
 
+use self::klipper::Klipper;
 use super::*;
 use crate::{Axis, Credential, Homing, Reason};
 
@@ -95,6 +98,23 @@ fn live_session() -> Session {
     assert_eq!(session.phase(), Phase::Live);
 
     session
+}
+
+fn session_with(klipper: &Klipper) -> Session {
+    let mut session = live_session();
+
+    klipper.report(&mut session, START);
+    session.take_changes();
+
+    session
+}
+
+fn jog(millimetres: f64) -> Action {
+    Action::Jog {
+        axis: Axis::X,
+        millimetres,
+        speed: 50.0,
+    }
 }
 
 fn method(frame: &str) -> String {
@@ -434,19 +454,131 @@ fn a_frame_that_cannot_be_read_changes_nothing() {
 fn what_is_not_offered_is_not_sent() {
     let mut session = live_session();
 
-    let jogged = session.press(
-        START,
-        &Action::Jog {
-            axis: Axis::X,
-            millimetres: 10.0,
-            speed: 50.0,
-        },
-    );
+    let jogged = session.press(START, &jog(10.0));
 
     assert!(matches!(
         jogged,
         Err(SessionError::NotOffered(Reason::NotHomed(Axis::X)))
     ));
+    assert_eq!(session.next_frame(), None);
+}
+
+#[test]
+fn a_jog_klipper_refuses_leaves_the_printer_as_it_was() {
+    for is_absolute in [true, false] {
+        let mut klipper = Klipper::at(100.0);
+
+        klipper.modes.is_absolute = is_absolute;
+
+        let before = klipper.modes;
+        let mut session = session_with(&klipper);
+
+        let ticket = session.press(START, &jog(50.0)).unwrap();
+
+        klipper.answer_all(&mut session, START);
+
+        let told = session.take_changes().answers;
+        let reported = session.printer().gcode_move();
+
+        assert_eq!(
+            ticket.outcome().unwrap().as_ref().unwrap_err().to_string(),
+            "Move out of range"
+        );
+        assert_eq!(reported.absolute_coordinates, is_absolute);
+        assert_eq!(klipper.modes, before);
+        assert_eq!(klipper.position, Klipper::at(100.0).position);
+        assert_eq!(told.len(), 1);
+        assert_eq!(told[0].call, ticket.id());
+    }
+}
+
+#[test]
+fn a_refused_extrusion_leaves_the_extruder_in_the_mode_it_was_in() {
+    let mut klipper = Klipper::at(100.0);
+
+    let before = klipper.modes;
+    let mut session = session_with(&klipper);
+
+    klipper.is_cold = true;
+
+    let ticket = session
+        .press(
+            START,
+            &Action::Extrude {
+                millimetres: 5.0,
+                speed: 5.0,
+            },
+        )
+        .unwrap();
+
+    klipper.answer_all(&mut session, START);
+
+    assert!(ticket.outcome().unwrap().is_err());
+    assert_eq!(klipper.modes, before);
+}
+
+#[test]
+fn what_is_typed_right_after_a_refused_jog_goes_where_it_says() {
+    let mut klipper = Klipper::at(100.0);
+
+    let mut session = session_with(&klipper);
+
+    session.press(START, &jog(50.0)).unwrap();
+    session.send_typed(START, "G1 X5").unwrap();
+    klipper.answer_all(&mut session, START);
+
+    assert_eq!(klipper.position, Klipper::at(5.0).position);
+}
+
+#[test]
+fn two_quick_jogs_add_up() {
+    let mut klipper = Klipper::at(100.0);
+
+    let before = klipper.modes;
+    let mut session = session_with(&klipper);
+
+    session.press(START, &jog(10.0)).unwrap();
+    session.press(START, &jog(10.0)).unwrap();
+    klipper.answer_all(&mut session, START);
+
+    assert_eq!(klipper.position, Klipper::at(120.0).position);
+    assert_eq!(klipper.modes, before);
+}
+
+#[test]
+fn quick_jogs_that_are_refused_neither_change_the_mode_nor_the_next_one() {
+    let mut klipper = Klipper::at(100.0);
+
+    let before = klipper.modes;
+    let mut session = session_with(&klipper);
+
+    for millimetres in [50.0, 50.0, 10.0, 50.0] {
+        session.press(START, &jog(millimetres)).unwrap();
+    }
+
+    klipper.answer_all(&mut session, START);
+
+    assert_eq!(klipper.position, Klipper::at(110.0).position);
+    assert_eq!(klipper.modes, before);
+}
+
+#[test]
+fn a_jog_cut_off_from_its_restore_is_not_finished_after_a_reconnect() {
+    let mut klipper = Klipper::at(100.0);
+
+    let mut session = session_with(&klipper);
+
+    session.press(START, &jog(50.0)).unwrap();
+
+    let jogged = session.next_frame().unwrap();
+
+    klipper.answer(&mut session, START, &jogged);
+    session.closed();
+    session.opened(START);
+
+    let first = session.next_frame().unwrap();
+
+    assert_eq!(method(&first), "server.connection.identify");
     assert_eq!(session.next_frame(), None);
 }
 

@@ -43,11 +43,25 @@ the time since the Unix epoch; the console shows it beside the server's own.
 - **A press goes through `press`**, which refuses what `offer` does not offer. It cannot know whether the
   `Question` was asked: that is the app's to do. The console's line goes through `send_typed`, which turns
   a typed `M112` into the emergency stop, since Klipper would queue it.
+- **A jog or an extrusion is two scripts**, `Order::Move`: the relative move, which saves and restores the G-code
+  state itself, and the same restore again right behind it. Klipper stops a script at its first refusal, so a refused
+  `G1` would leave `G91` or `M83` on for whatever is typed next. Klipper runs scripts one at a time in the order they
+  came, so the second finds the state its own jog saved. The answer to it is nobody's news.
+- **A move is never sent as an absolute target.** The position we know is a moment old, and a macro or another app may
+  still be moving the head: "+1" worked out from it could go down into the bed. Relative moves add up as pressed.
+- **What the restore cannot cover**: a link that drops between the two frames of a refused move, since nothing is
+  replayed, and another client's script that lands between them. Do not wait for the refusal to send it: a script
+  already queued behind the move would run in relative mode.
 - **The opening is redone on every connection and every `notify_klippy_ready`.** A step the server does
   not serve, or answers in an unknown shape, is passed over; one it refuses goes back to waiting.
   Moonraker registers Klipper's methods only once it has met Klipper, so "method not found" may not last.
 - **Limits, macro parameters and descriptions come from `configfile.settings`**, where section names are
   lowercase while object names keep the owner's spelling: read them with `StatusTree::setting`.
+- **A pin's `value` is on its own scale, 0 to `scale`**, as `SET_PIN` takes it, though Klipper reports a fraction. A
+  digital pin takes 0 or 1 only, and one with a `static_value` cannot be set.
+- **`color_data` always has four numbers for each LED.** Which of them exist is in the settings: the `led` section's
+  pins, `color_order` for each neopixel. A channel an LED lacks reads as dark and is refused. `SET_LED` goes with
+  `SYNC=0`, or it would wait for the queued moves and wake an idle printer.
 - **`Printer`'s views are kept, not computed on reading.** A new one is refreshed in `Printer::merge` for
   the objects it depends on.
 - **`known()` is what a header draws**: the live printer or, once the connection or Klipper is gone, the last one

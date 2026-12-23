@@ -5,11 +5,14 @@ mod filament;
 mod heater;
 mod job;
 mod motion;
+mod output;
 mod webhooks;
 
 pub use self::{
     bed_mesh::{BedMesh, BedMeshProfile, HeightGrid},
-    configfile::{ExtruderSettings, HeaterSettings, MacroSettings},
+    configfile::{
+        ExtruderSettings, HeaterSettings, LightSettings, MacroSettings, OutputPinSettings,
+    },
     fan::Fan,
     filament::FilamentSensor,
     heater::{Extruder, Heater, Heaters, TemperatureSensor},
@@ -18,6 +21,7 @@ pub use self::{
         PrintStats, VirtualSdcard,
     },
     motion::{GcodeMove, MotionReport, Toolhead},
+    output::{LightStrip, OutputPin},
     webhooks::Webhooks,
 };
 
