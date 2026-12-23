@@ -35,13 +35,7 @@ pub async fn connect(
 }
 
 async fn open(address: &Address, trust: &Trust, limit: Duration) -> Result<Socket, LinkError> {
-    let stream = reach(address, limit).await?;
-
-    let wire: Box<dyn Wire> = if address.is_secure() {
-        Box::new(trust.encrypt(address, stream).await?)
-    } else {
-        Box::new(stream)
-    };
+    let wire = wire(address, trust, limit).await?;
     let config = WebSocketConfig::default()
         .max_message_size(Some(LARGEST_MESSAGE))
         .max_frame_size(Some(LARGEST_MESSAGE));
@@ -50,6 +44,20 @@ async fn open(address: &Address, trust: &Trust, limit: Duration) -> Result<Socke
         .await
         .map(|(socket, _)| socket)
         .map_err(|error| turned_away(address, error))
+}
+
+pub async fn wire(
+    address: &Address,
+    trust: &Trust,
+    limit: Duration,
+) -> Result<Box<dyn Wire>, LinkError> {
+    let stream = reach(address, limit).await?;
+
+    Ok(if address.is_secure() {
+        Box::new(trust.encrypt(address, stream).await?)
+    } else {
+        Box::new(stream)
+    })
 }
 
 async fn reach(address: &Address, limit: Duration) -> Result<TcpStream, LinkError> {
@@ -118,7 +126,11 @@ fn answered(address: Address, response: &Response<Option<Vec<u8>>>) -> LinkError
         .get(LOCATION)
         .and_then(|location| location.to_str().ok());
 
-    match (response.status().as_u16(), location) {
+    refusal(address, response.status().as_u16(), location)
+}
+
+pub fn refusal(address: Address, status: u16, location: Option<&str>) -> LinkError {
+    match (status, location) {
         (401 | 403, _) => LinkError::Unauthorised(address),
         (502 | 504, _) => LinkError::NothingBehindProxy(address),
 
@@ -127,10 +139,7 @@ fn answered(address: Address, response: &Response<Option<Vec<u8>>>) -> LinkError
             location: location.to_owned(),
         },
 
-        (400 | 429 | 500..=599, _) => LinkError::TurnedDown {
-            address,
-            status: response.status().as_u16(),
-        },
+        (400 | 429 | 500..=599, _) => LinkError::TurnedDown { address, status },
 
         _ => LinkError::NotAPrintersServer(address),
     }

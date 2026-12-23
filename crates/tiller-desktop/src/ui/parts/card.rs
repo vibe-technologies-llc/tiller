@@ -36,11 +36,14 @@ impl ParentElement for Card {
 impl RenderOnce for Card {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let skin = Skin::of(cx);
+        let selector = format!("card {}", self.title);
 
         div()
             .flex()
             .flex_col()
+            .w_full()
             .min_w_0()
+            .debug_selector(|| selector)
             .rounded(px(8.0))
             .border_1()
             .border_color(skin.border)

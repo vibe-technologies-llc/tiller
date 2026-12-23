@@ -6,10 +6,12 @@ pub mod icon;
 pub mod list;
 pub mod menu;
 pub mod number_field;
+pub mod picture;
 pub mod progress;
 pub mod slider;
 pub mod switch;
 pub mod tabs;
+pub mod target_field;
 pub mod toast;
 pub mod tooltip;
 

@@ -32,10 +32,15 @@ Every page is built this way.
 - **A view keeps a `Watch` for each thing it draws**: `Watch::new(&connection, feed, cx, |session| value)` looks
   again when its `Feed` is touched, and redraws the view only if the value differs. Look up what is shown, already
   formatted: a reading that rounds to the same text then costs nothing.
-- **`Feed::Object(name)` for one printer object, `Feed::Printer` for the rest.** What moves with every temperature is
+- **`Feed::Object(name)` for one printer object, `Feed::Topic` for what is no object, `Feed::Printer` for the rest.** What moves with every temperature is
   an entity of its own, as `HeaterReadout` is in the header.
 - **The navigation and the page are drawn `cached`.** Notifying a view redraws its ancestors too, so without the cache
-  a temperature in the header would redraw the page beside it. `a_temperature_does_not_redraw_the_page` holds it.
+  a temperature in the header would redraw the page beside it. `a_temperature_does_not_redraw_a_page_that_shows_none` holds it.
+- **Inside a page the same goes for its cards.** One of a known height is `cached` with it; `Kept` caches one whose height
+  follows from its content, at the height measured last. A cached view is laid out as a root, so it states its width
+  (`w_full`) or shrinks to its content. `a_temperature_redraws_its_own_row_and_nothing_else` holds it.
+- **A page is a file in `ui/pages/`, and each of its cards a file in the folder of the page.** `PageArea` builds the page
+  shown and drops the one left.
 - **A view's own state** (a field being typed, a scroll) stays in the view.
 - **An action is an `ActionButton`, or goes through `Controls::press`**, which asks the action's `Question` and asks
   again if it changed meanwhile. A press returns an `Answer`, which a button waits on; the refusal itself becomes a
@@ -56,6 +61,8 @@ Every page is built this way.
 - **Icons are `tiller_client::Icon`**, served to gpui by `Assets`. gpui paints an SVG only with a text colour set.
 - **The system draws the title bar where it can.** `ui/frame.rs` draws ours when the window reports
   `Decorations::Client`, as on GNOME's Wayland; `--own-decorations` asks for it.
+- **A `Picture` is fetched by `tiller_link::Fetch` and decoded on the background executor**, PNG and JPEG only, and its
+  texture is dropped with it.
 - **Keys are in `ui/keys.rs`, a table for macOS and one for the rest.** `KeyBinding::new` panics on `secondary-`.
 - **`SMALLEST` is 720 by 560.** Below 1000 wide the navigation is icons over short words; below 1100 the job has a
   row of its own.

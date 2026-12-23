@@ -34,6 +34,14 @@ pub const GLACIER: BuiltIn = BuiltIn {
         danger: Colour::hex(0x00f0_6a75),
         heat: Colour::hex(0x00ff_8a5c),
         cool: Colour::hex(0x0058_c7e8),
+        lines: [
+            Colour::hex(0x00e7_6624),
+            Colour::hex(0x0000_a888),
+            Colour::hex(0x00d2_8e05),
+            Colour::hex(0x00e2_4d8b),
+            Colour::hex(0x000a_ac23),
+            Colour::hex(0x0098_87ef),
+        ],
     },
 };
 
@@ -55,6 +63,14 @@ pub const MIDNIGHT: BuiltIn = BuiltIn {
         danger: Colour::hex(0x00ee_606c),
         heat: Colour::hex(0x00ff_8351),
         cool: Colour::hex(0x004c_bfe2),
+        lines: [
+            Colour::hex(0x00e7_6624),
+            Colour::hex(0x0000_a888),
+            Colour::hex(0x00d2_8e05),
+            Colour::hex(0x00e2_4d8b),
+            Colour::hex(0x000a_ac23),
+            Colour::hex(0x0098_87ef),
+        ],
     },
 };
 
@@ -76,6 +92,14 @@ pub const FJORD: BuiltIn = BuiltIn {
         danger: Colour::hex(0x00f4_8f97),
         heat: Colour::hex(0x00f5_a27f),
         cool: Colour::hex(0x0083_d0e4),
+        lines: [
+            Colour::hex(0x00ee_7034),
+            Colour::hex(0x0000_ac8c),
+            Colour::hex(0x00d2_8e05),
+            Colour::hex(0x00e4_5c93),
+            Colour::hex(0x002a_ae3f),
+            Colour::hex(0x0098_87ef),
+        ],
     },
 };
 
@@ -97,6 +121,14 @@ pub const SNOWFIELD: BuiltIn = BuiltIn {
         danger: Colour::hex(0x00b8_2633),
         heat: Colour::hex(0x00a9_4312),
         cool: Colour::hex(0x000c_6a86),
+        lines: [
+            Colour::hex(0x00d9_541a),
+            Colour::hex(0x0000_907a),
+            Colour::hex(0x00b0_7a00),
+            Colour::hex(0x00d4_508a),
+            Colour::hex(0x0000_8a17),
+            Colour::hex(0x006a_4ce2),
+        ],
     },
 };
 
@@ -118,6 +150,7 @@ mod tests {
     use super::*;
 
     const READABLE: f64 = 4.5;
+    const SEEN: f64 = 3.0;
 
     #[test]
     fn every_ink_reads_on_every_surface_it_is_drawn_on() {
@@ -149,6 +182,30 @@ mod tests {
 
             assert!(palette.accent_ink.contrast(palette.accent) >= READABLE);
         }
+    }
+
+    #[test]
+    fn every_line_of_a_chart_is_seen_on_a_card() {
+        for theme in BUILT_IN {
+            for line in theme.palette.lines {
+                let contrast = line.contrast(theme.palette.panel);
+
+                assert!(contrast >= SEEN, "{}: {line} is {contrast:.2}", theme.name);
+            }
+        }
+    }
+
+    #[test]
+    fn a_theme_from_before_charts_had_colours_still_loads() {
+        let theme = default_theme();
+        let written = toml::to_string(&theme).unwrap();
+        let start = written.find("lines").unwrap();
+
+        let older = Theme::from_toml(&written[..start]).unwrap();
+
+        assert_eq!(older.palette.accent, theme.palette.accent);
+        assert_eq!(older.palette.lines[0], theme.palette.heat);
+        assert!(written.contains("lines"));
     }
 
     #[test]

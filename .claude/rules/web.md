@@ -34,6 +34,8 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
 - **`link.press(&action)` sends**, and a refusal becomes a toast by itself. A button for an `Action` is an
   `ActionButton`: it greys out with the reason, asks the `Question`, and shows that it waits. An answer given
   to a question that has changed meanwhile is not taken; it is asked anew.
+- **`Memo::track` does not work a memo out**, so one that nobody has read yet never wakes what tracks it. Read it with
+  `with(|_| ())`.
 - **One frame at a time, only while `bufferedAmount` is zero.** What was given to `send` can neither be overtaken
   nor taken back, so the rest waits in the session. The emergency stop alone is written past that.
 - **`Keeper` decides, `Link` does.** Waits, deadlines and probes are a state machine without a browser, tested
@@ -41,6 +43,14 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
 - **A hidden tab's timers sleep.** A late timer therefore asks for a sign of life before it gives up, and
   `visibilitychange`, `pageshow` and `online` check at once.
 - **A refused handshake looks like an unreachable server**: a browser does not tell the status.
+
+# Pages and tests
+
+- **A page is a file in `pages/`, and each of its cards a file in the folder of the page.** What a card follows is a function
+  returning its memo (`follow_the_print`), which the tests count.
+- **Tests run natively**, over `Link::over(session)`, which has no socket: the bench takes the frames and answers them. The
+  clock of the browser is `browser/still_clock.rs` there.
+- **The dashboard has two columns from 1200 px**, as in the desktop app.
 
 # The shell and its parts
 

@@ -21,6 +21,7 @@ use tiller_protocol::{
     },
 };
 
+pub(crate) use self::job::{file_name, words_for};
 pub use self::{
     fan::Fan,
     filament::FilamentSensor,
@@ -172,6 +173,13 @@ impl Printer {
 
     pub fn is_paused(&self) -> bool {
         self.is_paused || self.job.state == JobState::Paused
+    }
+
+    pub fn job_state(&self) -> JobState {
+        match self.job.state {
+            JobState::Printing if self.is_paused => JobState::Paused,
+            state => state,
+        }
     }
 
     pub fn has_a_job(&self) -> bool {

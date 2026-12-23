@@ -19,4 +19,5 @@ preference is dark, cold themes with a blue accent.
   built-in theme, and older files without it keep loading with a value derived from the ones they have.
 - Every ink reads at 4.5:1 on every surface it is drawn on;
   `every_ink_reads_on_every_surface_it_is_drawn_on` holds the built-in themes to it.
-- Chart lines take their colours from the theme, told apart by name beside the line too.
+- Chart lines take their colours from `lines`, six in a fixed order that neighbours in it can be told apart by, also when
+  colour-blind. A line keeps its colour whatever else is shown, and its name stands beside it in the ink of text.

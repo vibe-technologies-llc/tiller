@@ -20,6 +20,7 @@ use crate::ui::{
         slider::Slider,
         switch::Switch,
         tabs::Tabs,
+        target_field::TargetField,
         text_field::TextField,
     },
     skin::Skin,
@@ -53,6 +54,7 @@ pub struct Showcase {
     texts: [Entity<TextField>; 3],
     masked: Entity<TextField>,
     numbers: Vec<Entity<NumberField>>,
+    targets: Vec<Entity<TargetField>>,
     sliders: [Entity<Slider>; 2],
     menu: Entity<Menu>,
     list: Entity<List>,
@@ -144,6 +146,7 @@ impl Showcase {
             texts: Self::texts(window, cx),
             masked: Self::masked(window, cx),
             numbers: Self::numbers(window, cx),
+            targets: Self::targets(window, cx),
             sliders: Self::sliders(cx),
             menu,
             list,
@@ -195,6 +198,33 @@ impl Showcase {
             })
             .detach();
             field
+        })
+        .collect()
+    }
+
+    fn targets(window: &mut Window, cx: &mut Context<Self>) -> Vec<Entity<TargetField>> {
+        [
+            ("Hotend", 215.0, None),
+            ("Heater bed", 0.0, None),
+            ("Chamber", 45.0, Some(REFUSED)),
+        ]
+        .into_iter()
+        .map(|(name, target, refused)| {
+            let showcase = cx.weak_entity();
+            let enter = move |celsius: f64, cx: &mut App| {
+                let _the_page_may_be_gone = showcase.update(cx, |showcase, cx| {
+                    showcase.said = format!("{name}: {} °C", NOZZLE.show(celsius));
+                    cx.notify();
+                });
+                None
+            };
+
+            cx.new(|cx| {
+                let mut field = TargetField::new(name, target, NOZZLE, enter, window, cx);
+
+                field.refuse(refused.map(Into::into), cx);
+                field
+            })
         })
         .collect()
     }
@@ -279,6 +309,11 @@ impl Showcase {
                 .child(Labelled::new("Masked", &self.masked)),
             Card::new("Numbers")
                 .children(self.numbers.iter().cloned())
+                .children(
+                    self.targets
+                        .iter()
+                        .map(|target| div().w(px(148.0)).child(target.clone())),
+                )
                 .children(self.sliders.iter().cloned()),
         ]
     }

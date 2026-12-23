@@ -1,5 +1,5 @@
 use gpui::{
-    App, IntoElement, RenderOnce, Role, SharedString, Window, div, prelude::*, px, relative,
+    App, IntoElement, Pixels, RenderOnce, Role, SharedString, Window, div, prelude::*, px, relative,
 };
 use tiller_client::Tone;
 
@@ -10,6 +10,7 @@ pub struct Progress {
     label: SharedString,
     fraction: f64,
     tone: Tone,
+    height: Pixels,
 }
 
 impl Progress {
@@ -18,6 +19,14 @@ impl Progress {
             label: label.into(),
             fraction: fraction.clamp(0.0, 1.0),
             tone,
+            height: px(4.0),
+        }
+    }
+
+    pub fn tall(self) -> Self {
+        Self {
+            height: px(8.0),
+            ..self
         }
     }
 }
@@ -33,14 +42,14 @@ impl RenderOnce for Progress {
             .aria_label(self.label)
             .aria_numeric_value(self.fraction * 100.0)
             .w_full()
-            .h(px(4.0))
-            .rounded(px(2.0))
+            .h(self.height)
+            .rounded(self.height / 2.0)
             .bg(skin.border)
             .child(
                 div()
                     .h_full()
                     .w(relative(self.fraction as f32))
-                    .rounded(px(2.0))
+                    .rounded(self.height / 2.0)
                     .bg(skin.tone(self.tone)),
             )
     }

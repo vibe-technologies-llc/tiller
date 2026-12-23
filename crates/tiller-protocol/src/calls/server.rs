@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::{Call, KlippyState, Secret};
+use crate::{Call, KlippyState, Secret, calls::files::ThumbnailInfo};
 
 #[derive(Clone, Copy, Debug, Default, Serialize)]
 pub struct GetServerInfo {}
@@ -175,6 +175,7 @@ pub struct GetFileMetadata {
 pub struct FileMetadata {
     pub filename: String,
     pub size: Option<u64>,
+    pub modified: Option<f64>,
     pub gcode_start_byte: Option<u64>,
     pub gcode_end_byte: Option<u64>,
     pub estimated_time: Option<f64>,
@@ -184,6 +185,7 @@ pub struct FileMetadata {
     pub layer_count: Option<u32>,
     pub filament_total: Option<f64>,
     pub filament_weight_total: Option<f64>,
+    pub thumbnails: Vec<ThumbnailInfo>,
 }
 
 impl Call for GetFileMetadata {

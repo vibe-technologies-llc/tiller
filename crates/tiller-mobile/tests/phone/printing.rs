@@ -55,8 +55,8 @@ fn bed_target(printer: &PrinterConnection) -> String {
         .target
 }
 
-fn cancelling_asks(printer: &PrinterConnection) -> ShownQuestion {
-    match press(printer, PrinterAction::Cancel) {
+fn asks(printer: &PrinterConnection, action: PrinterAction) -> ShownQuestion {
+    match press(printer, action) {
         Pressed::Asks { question } => question,
         other => panic!("a question was expected, not {other:?}"),
     }
@@ -67,7 +67,13 @@ fn starts_to_print(bench: &Bench, phone: &Phone) {
         file: FILE.to_owned(),
     };
 
-    assert_eq!(press(&phone.printer, start), Pressed::Sent);
+    let question = asks(&phone.printer, start.clone());
+
+    assert_eq!(question.title, "Print bracket.gcode?");
+    assert_eq!(
+        phone.printer.press(start, Some(question)).unwrap(),
+        Pressed::Sent
+    );
 
     phone.sees_in_time(bench, "a print", |printer| {
         state(printer).as_deref() == Some("Printing")
@@ -172,7 +178,7 @@ fn a_print_is_run_from_the_phone_alone() {
 
     assert_eq!(press(printer, bed_to(500.0)), refused("At most 120 °C"));
 
-    let question = cancelling_asks(printer);
+    let question = asks(printer, PrinterAction::Cancel);
     let about_another_file = ShownQuestion {
         title: "Cancel benchy.gcode?".to_owned(),
         ..question.clone()
@@ -190,8 +196,13 @@ fn a_print_is_run_from_the_phone_alone() {
     assert_eq!(printer.emergency_stop(), Pressed::Sent);
 
     bench.klipper_is_stopped();
-    phone.sees_in_time(&bench, "the stop", |printer| {
-        printer.standing().headline == "Klipper has shut down"
+    phone.sees_in_time(&bench, "the stop in Klipper's words", |printer| {
+        let standing = printer.standing();
+
+        standing.headline == "Klipper has shut down"
+            && standing
+                .banner
+                .is_some_and(|banner| banner.klippers_words.is_some())
     });
 
     let banner = printer.standing().banner.unwrap();
@@ -202,7 +213,6 @@ fn a_print_is_run_from_the_phone_alone() {
         .collect();
 
     assert_eq!(banner.tone, ShownTone::Danger);
-    assert!(banner.klippers_words.is_some());
     assert_eq!(
         remedies,
         [("Restart firmware", None), ("Restart Klipper", None)]
@@ -224,7 +234,7 @@ fn a_question_that_was_answered_is_carried_out() {
 
     starts_to_print(&bench, &phone);
 
-    let question = cancelling_asks(printer);
+    let question = asks(printer, PrinterAction::Cancel);
     let offered = printer.offer(PrinterAction::Cancel).unwrap();
 
     assert_eq!(offered.question.as_ref(), Some(&question));

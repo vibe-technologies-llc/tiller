@@ -48,6 +48,14 @@ impl Address {
     pub fn port(&self) -> u16 {
         self.port
     }
+
+    pub(crate) fn authority(&self) -> String {
+        format!("{}:{}", self.host, self.port)
+    }
+
+    pub(crate) fn prefix(&self) -> &str {
+        &self.prefix
+    }
 }
 
 impl fmt::Display for Address {

@@ -1,22 +1,17 @@
+#[cfg(not(test))]
+mod clock;
+#[cfg(test)]
+#[path = "browser/still_clock.rs"]
+mod clock;
+
 use std::time::Duration;
 
 use leptos::prelude::*;
-use web_sys::js_sys::{Date, Math};
+use web_sys::js_sys::Math;
 
-const MILLISECONDS: f64 = 1000.0;
+pub use self::clock::{seconds_east, since_the_epoch, uptime, wake_after};
+
 const SECOND: Duration = Duration::from_secs(1);
-
-pub fn since_the_epoch() -> Duration {
-    milliseconds(Date::now())
-}
-
-pub fn uptime() -> Duration {
-    milliseconds(
-        window()
-            .performance()
-            .map_or_else(Date::now, |clock| clock.now()),
-    )
-}
 
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 pub fn roll() -> u32 {
@@ -52,6 +47,7 @@ pub fn every_second() -> ReadSignal<u32> {
     count
 }
 
-fn milliseconds(count: f64) -> Duration {
-    Duration::try_from_secs_f64(count / MILLISECONDS).unwrap_or_default()
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+pub fn screen_pixels(side: u32) -> u32 {
+    (f64::from(side) * window().device_pixel_ratio().clamp(1.0, 4.0)).ceil() as u32
 }

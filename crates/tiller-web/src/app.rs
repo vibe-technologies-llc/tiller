@@ -72,7 +72,7 @@ pub fn App() -> impl IntoView {
 
 fn content(route: Route) -> AnyView {
     match route {
-        Route::Page(page) => pages::view(page).into_any(),
+        Route::Page(page) => pages::view(page),
         #[cfg(debug_assertions)]
         Route::Parts => view! { <crate::showcase::Showcase /> }.into_any(),
         Route::Unknown => view! { <NoSuchPage /> }.into_any(),

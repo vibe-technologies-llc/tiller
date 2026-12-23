@@ -27,6 +27,16 @@ browser has every control someone in the native app has.
   shown: a view tells it the answer and calls `settle` again after the time it returns.
 - **`Dial` is a number that can be set**: its value, `Scale` and unit, from the heater, fan or pin itself. `Step` is the
   row of buttons for a jog, an extrusion or the Z offset, each with its action.
+- **`JobCard` is a print as the dashboard shows it**, running or ended, with the one `Deed` that comes next. `Thermal` is a row
+  of the temperatures, `ShownTemperature` what changes in it, so that the rows stand still while a reading moves. `Blank`
+  words a card with nothing in it.
+- **`Chart` works out the curves**: strokes, marks and the places of the names in the pixels it is given, and `in_words`. An app
+  only draws them. `ChartMoment` reads all lines at one moment, for a pointer and the arrow keys alike.
+- **The first six thermals have a line**, in the order of the rows, since a theme has six colours for them.
+- **A target is sent only by Enter or its button.** `TypedTarget` keeps what is typed apart from what is reported, and
+  what Klipper reports never overwrites a field somebody is typing in.
+- **Pictures of a print are limited** by `LARGEST_PICTURE` in bytes and `LONGEST_SIDE` in pixels, before they are fetched and
+  again when decoded. Until one is there, or where none comes, an icon keeps its room.
 - **`Icon` is the list of icons**, one for each file of `assets/icons`, with its drawing and the page it stands for. A new
   one is a file and a line in `icon.rs`.
 - **`Trouble` words the banner**, `Page::will_hold` an empty page, and `Notices` is the pile of toasts: three at once, equal
@@ -124,5 +134,7 @@ transport and keeps to the same rules.
 - **`check_now` never cuts an attempt short.** It ends a wait, or makes a connection prove itself within
   `Timing::probe`.
 - **A redirect is reported, not followed**: the session sends its credential to whoever answers.
+- **`Fetch` reads one file over HTTP/1.0** on a thread of its own, up to a size and a time, and dropping it gives up. It sends no
+  credential; `request` in `fetch.rs` is the one place that would.
 - **An address without a scheme takes no path**, since `http` and `https` would be equally likely. With a path the
   port is the scheme's own; without one `http` means Moonraker's 7125.

@@ -43,7 +43,13 @@ impl Controls {
         }
     }
 
-    fn answer_yes(self) {
+    #[cfg(test)]
+    pub fn question(self) -> Option<Question> {
+        self.asked
+            .with_untracked(|asked| Some(asked.as_ref()?.question.clone()))
+    }
+
+    pub fn answer_yes(self) {
         let Some(asked) = self.asked.get_untracked() else {
             return;
         };
@@ -64,7 +70,9 @@ impl Controls {
 #[component]
 pub fn ActionButton(
     #[prop(into)] action: Signal<Action>,
-    #[prop(optional)] look: Look,
+    #[prop(optional, into)] label: Option<Signal<String>>,
+    #[prop(optional, into)] spoken: Option<String>,
+    #[prop(optional, into)] look: Signal<Look>,
     #[prop(default = None, into)] icon: Option<Icon>,
 ) -> impl IntoView {
     let link = expect_link();
@@ -81,9 +89,10 @@ pub fn ActionButton(
 
     view! {
         <Button
-            label=move || action.read().label()
+            label=move || label.map_or_else(|| action.read().label(), |label| label.get())
             look
             icon
+            spoken
             refused
             is_busy=move || outcome.get() == Outcome::Waiting
             on_press=move |()| controls.press(&action.get_untracked(), sent)

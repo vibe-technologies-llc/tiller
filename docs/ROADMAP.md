@@ -87,10 +87,18 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[S] Keys in a real secret store.** The Secret Service code has only met the desktop skill's pretender, the one for
   the Keychain and the Credential Manager has only been compiled. **Done when**, with the owner present, a printer that
   asks for a login is followed after a restart on GNOME, KDE, Windows and macOS, and a dismissed prompt is told in words.
-- **[L] Dashboard.** Job with thumbnail, progress, layers and times; temperatures with a
-  chart, targets and presets; moving and homing; extruder, speed, flow, live Z offset; fans and outputs; macros;
-  cameras. Laid out by its owner. In both. **Done when** a print can be started, tuned, paused and cancelled from
-  it alone.
+- **[M] Moving and extruding on the dashboard.** Homing, jogging, the live Z offset, extruding and retracting, with
+  `Step`, and the speed and flow of the print. In both. **Done when** a first layer is tuned and filament changed from
+  the dashboard alone.
+- **[M] Fans, outputs, lights and macros on the dashboard.** With `Dial` where one can be set, macros with their parameters.
+  In both. **Done when** a light is dimmed and a macro run with a parameter from the dashboard.
+- **[S] [needs: Cameras] Cameras on the dashboard.** In both. **Done when** the first camera is seen beside the print.
+- **[M] [needs: Settings and themes] The dashboard laid out by its owner.** Which cards, in what order and how wide, and
+  temperature presets that set several heaters with one press. In both. **Done when** a card moved and a preset saved in
+  one app are there in the other.
+- **[S] Pictures where a login is asked for.** An `<img>` sends no header and `Fetch` no credential, so such a printer's print
+  has an icon. The website takes Moonraker's one-shot token, `Fetch` the session's `Credential`. **Done when** both show
+  the picture from a server that forces logins.
 - **[M] Console.** Coloured output, history, completion from `gcode/help`, filters. In both.
   **Done when** a macro is found by typing part of it.
 - **[L] Files.** Folders, sorting, columns, search, thumbnails, upload by
@@ -106,11 +114,11 @@ what has to land first. Sections are in the order to work through them, and so a
   following the print. Decoded once in `tiller-gcode`. In both. **Done when** a 100 MB file opens without the
   window freezing.
 - **[M] Cameras.** MJPEG, snapshots and WebRTC, rotation, several at once. In both.
-  **Done when** a camera is seen on the dashboard and full size.
+  **Done when** a camera is seen full size.
 - **[M] Machine.** Load, versions, services, devices, logs, updates, endstops. In
   both. **Done when** an update can be read about, started and followed.
 - **[M] Settings and themes.** Choose, import and edit a theme, presets, units, what is
-  confirmed, the dashboard's layout; kept on the server so every app agrees. In both. **Done when** a theme picked
+  confirmed; kept on the server so every app agrees. In both. **Done when** a theme picked
   in one app is offered in the other.
 - **[M] Several printers.** Switching, an overview of all, finding them on the network. In
   both. **Done when** two simulated printers are watched side by side.

@@ -55,20 +55,11 @@ impl Job {
     }
 
     pub fn name(&self) -> &str {
-        self.file
-            .rsplit_once('/')
-            .map_or(self.file.as_str(), |(_, name)| name)
+        file_name(&self.file)
     }
 
     pub fn state_words(&self) -> &'static str {
-        match self.state {
-            JobState::Standby => "Ready to print",
-            JobState::Printing => "Printing",
-            JobState::Paused => "Paused",
-            JobState::Complete => "Finished",
-            JobState::Cancelled => "Cancelled",
-            JobState::Error => "Failed",
-        }
+        words_for(self.state)
     }
 
     pub(super) fn depends_on(object: &str) -> bool {
@@ -117,6 +108,21 @@ impl Job {
                 .unwrap_or_default(),
         }
     }
+}
+
+pub fn words_for(state: JobState) -> &'static str {
+    match state {
+        JobState::Standby => "Ready to print",
+        JobState::Printing => "Printing",
+        JobState::Paused => "Paused",
+        JobState::Complete => "Finished",
+        JobState::Cancelled => "Cancelled",
+        JobState::Error => "Failed",
+    }
+}
+
+pub fn file_name(path: &str) -> &str {
+    path.rsplit_once('/').map_or(path, |(_, name)| name)
 }
 
 fn positive(seconds: f64) -> Option<Duration> {

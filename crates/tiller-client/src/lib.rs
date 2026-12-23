@@ -1,6 +1,9 @@
 mod action;
 mod backoff;
+mod blank;
 mod changes;
+mod chart;
+mod chart_moment;
 mod console;
 mod credential;
 mod dial;
@@ -9,10 +12,12 @@ pub mod format;
 mod history;
 mod hold;
 mod icon;
+mod job_card;
 mod notice;
 mod notices;
 mod options;
 mod page;
+mod picture;
 mod printer;
 mod scale;
 mod session;
@@ -21,13 +26,18 @@ mod shown_job;
 mod signing_in;
 mod step;
 mod summary;
+mod thermals;
 mod ticket;
 mod trouble;
+mod typed_target;
 
 pub use self::{
     action::{Action, Axis, Homing, MacroArgument, Offer, Question, Reason},
     backoff::Backoff,
+    blank::Blank,
     changes::{Answer, Changes, Topic},
+    chart::{Chart, ChartLine, Mark, Plot, Stroke},
+    chart_moment::{ChartMoment, ValueThen},
     console::{Console, ConsoleEntry, ConsoleKind},
     credential::Credential,
     dial::Dial,
@@ -35,10 +45,12 @@ pub use self::{
     history::{Reading, TemperatureHistory},
     hold::Hold,
     icon::Icon,
+    job_card::{Deed, Fact, JobCard},
     notice::Notice,
     notices::{Notices, Told},
     options::SessionOptions,
     page::Page,
+    picture::{LARGEST_PICTURE, LONGEST_SIDE},
     printer::{
         Channel, Channels, ExtruderLimits, Fan, FilamentSensor, Heater, Job, Klippy, Layer, Led,
         Light, LightColor, Macro, MacroParameter, Pin, PrintedObject, Printer, Sensor, TimeLeft,
@@ -50,6 +62,8 @@ pub use self::{
     signing_in::{Rejection, SigningIn},
     step::Step,
     summary::{Summary, Tone},
+    thermals::{ShownTemperature, Thermal},
     ticket::{CallError, CallId, Ticket},
     trouble::{Line, Trouble},
+    typed_target::TypedTarget,
 };

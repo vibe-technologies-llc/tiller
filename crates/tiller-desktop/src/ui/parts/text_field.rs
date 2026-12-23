@@ -38,12 +38,19 @@ enum Letters {
     Masked,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum FirstPress {
+    PlacesTheCaret,
+    TakesTheWhole,
+}
+
 pub struct TextField {
     label: SharedString,
     placeholder: SharedString,
     lettering: Lettering,
     is_fixed: bool,
     letters: Letters,
+    first_press: FirstPress,
     edit: Edit,
     marked: Option<Range<usize>>,
     focus: FocusHandle,
@@ -98,6 +105,7 @@ impl TextField {
             lettering: Lettering::default(),
             is_fixed: false,
             letters: Letters::Shown,
+            first_press: FirstPress::PlacesTheCaret,
             edit: Edit::default(),
             marked: None,
             focus,
@@ -116,6 +124,13 @@ impl TextField {
     pub fn masked(self) -> Self {
         Self {
             letters: Letters::Masked,
+            ..self
+        }
+    }
+
+    pub fn taken_whole(self) -> Self {
+        Self {
+            first_press: FirstPress::TakesTheWhole,
             ..self
         }
     }
@@ -259,7 +274,15 @@ impl TextField {
     }
 
     fn press(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let is_entered = !self.focus.is_focused(window);
+
         window.focus(&self.focus, cx);
+
+        if is_entered && self.first_press == FirstPress::TakesTheWhole {
+            self.edit.select_all();
+            self.touched(window, cx);
+            return;
+        }
 
         let at = self.index_at(event.position);
 

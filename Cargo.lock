@@ -6778,6 +6778,7 @@ dependencies = [
 name = "tiller-client"
 version = "0.1.0"
 dependencies = [
+ "percent-encoding",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -6805,6 +6806,7 @@ dependencies = [
  "getrandom 0.4.4",
  "gpui",
  "gpui_platform",
+ "jiff",
  "oo7",
  "parking_lot 0.13.0",
  "serde",
@@ -6874,6 +6876,7 @@ version = "0.1.0"
 dependencies = [
  "async-channel",
  "futures-util",
+ "httparse",
  "parking_lot 0.13.0",
  "rcgen",
  "serde_json",
@@ -7022,6 +7025,7 @@ version = "0.1.0"
 dependencies = [
  "console_error_panic_hook",
  "leptos",
+ "serde_json",
  "thiserror 2.0.21",
  "tiller-client",
  "tiller-protocol",

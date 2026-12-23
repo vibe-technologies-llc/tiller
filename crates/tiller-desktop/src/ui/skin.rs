@@ -1,6 +1,6 @@
 use gpui::{App, BoxShadow, Global, Rgba, Styled, px, rgb};
 use tiller_client::Tone;
-use tiller_theme::{Colour, Theme};
+use tiller_theme::{Colour, LINES, Theme};
 
 const BACKDROP: f32 = 0.8;
 const SELECTION: f32 = 0.35;
@@ -20,6 +20,7 @@ pub struct Skin {
     pub warning: Rgba,
     pub danger: Rgba,
     pub heat: Rgba,
+    lines: [Colour; LINES],
 }
 
 impl Global for Skin {}
@@ -27,6 +28,10 @@ impl Global for Skin {}
 impl Skin {
     pub fn of(cx: &App) -> Self {
         *cx.global::<Self>()
+    }
+
+    pub fn line(self, colour: usize) -> Rgba {
+        self.lines.get(colour).copied().map_or(self.text, paint)
     }
 
     pub fn tone(self, tone: Tone) -> Rgba {
@@ -71,9 +76,12 @@ impl Skin {
     }
 }
 
+fn paint(colour: Colour) -> Rgba {
+    rgb(colour.packed())
+}
+
 impl From<&Theme> for Skin {
     fn from(theme: &Theme) -> Self {
-        let paint = |colour: Colour| rgb(colour.packed());
         let palette = &theme.palette;
 
         Self {
@@ -90,6 +98,7 @@ impl From<&Theme> for Skin {
             warning: paint(palette.warning),
             danger: paint(palette.danger),
             heat: paint(palette.heat),
+            lines: palette.lines,
         }
     }
 }

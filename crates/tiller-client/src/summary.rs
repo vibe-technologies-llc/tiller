@@ -104,12 +104,7 @@ impl Session {
 
     fn job_summary(&self) -> Summary {
         let job = self.printer().job();
-        let state = match job.state {
-            JobState::Printing if self.printer().is_paused() => JobState::Paused,
-            state => state,
-        };
-
-        let (tone, headline) = match state {
+        let (tone, headline) = match self.printer().job_state() {
             JobState::Standby => (Tone::Quiet, "Ready"),
             JobState::Paused => (Tone::Warning, "Paused"),
             JobState::Printing | JobState::Complete => (Tone::Good, job.state_words()),

@@ -84,6 +84,11 @@ impl Overlays {
     }
 
     #[cfg(test)]
+    pub fn question(&self) -> Option<String> {
+        self.dialog.as_ref().map(|dialog| dialog.title.to_string())
+    }
+
+    #[cfg(test)]
     pub fn told(&self) -> Vec<(String, u32)> {
         self.notices
             .told()

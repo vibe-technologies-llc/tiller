@@ -65,6 +65,8 @@ pub enum LinkError {
     Redirected { address: Address, location: String },
     #[error("the server at {address} turned the connection down with status {status}")]
     TurnedDown { address: Address, status: u16 },
+    #[error("the server at {address} has nothing at {path}")]
+    NothingThere { address: Address, path: String },
 
     #[error("the server closed the connection")]
     ServerLeft,

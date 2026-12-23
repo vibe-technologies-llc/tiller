@@ -16,6 +16,7 @@ pub struct Empty {
     title: SharedString,
     words: SharedString,
     deeds: Vec<AnyElement>,
+    is_in_a_card: bool,
 }
 
 impl Empty {
@@ -25,6 +26,14 @@ impl Empty {
             title: title.into(),
             words: words.into(),
             deeds: Vec::new(),
+            is_in_a_card: false,
+        }
+    }
+
+    pub fn in_a_card(self) -> Self {
+        Self {
+            is_in_a_card: true,
+            ..self
         }
     }
 }
@@ -45,10 +54,17 @@ impl RenderOnce for Empty {
             .items_center()
             .gap(px(8.0))
             .px(px(16.0))
-            .py(px(48.0))
-            .rounded(px(8.0))
-            .border_1()
-            .border_color(skin.border)
+            .map(|empty| {
+                if self.is_in_a_card {
+                    empty.py(px(16.0))
+                } else {
+                    empty
+                        .py(px(48.0))
+                        .rounded(px(8.0))
+                        .border_1()
+                        .border_color(skin.border)
+                }
+            })
             .child(Glyph::new(self.icon).size(px(32.0)).colour(skin.muted))
             .child(
                 div()

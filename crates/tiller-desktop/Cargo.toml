@@ -15,6 +15,7 @@ clap.workspace = true
 getrandom.workspace = true
 gpui.workspace = true
 gpui_platform.workspace = true
+jiff.workspace = true
 parking_lot.workspace = true
 serde.workspace = true
 subtle.workspace = true
@@ -43,6 +44,7 @@ oo7.workspace = true
 gpui_platform = { workspace = true, features = ["runtime_shaders"] }
 
 [target.'cfg(windows)'.dependencies]
+jiff = { workspace = true, features = ["tzdb-bundle-platform"] }
 windows-sys.workspace = true
 
 [lints]

@@ -8,6 +8,7 @@ publish.workspace = true
 [dependencies]
 async-channel.workspace = true
 futures-util.workspace = true
+httparse.workspace = true
 parking_lot.workspace = true
 thiserror.workspace = true
 tiller-client.workspace = true

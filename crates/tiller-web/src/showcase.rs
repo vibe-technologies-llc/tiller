@@ -16,6 +16,7 @@ use crate::{
         slider::Slider,
         switch::Switch,
         tabs::Tabs,
+        target_field::TargetField,
         toast::Toasts,
     },
 };
@@ -115,6 +116,10 @@ fn Fields() -> impl IntoView {
     let target = RwSignal::new(215.0);
     let offset = RwSignal::new(-0.05);
     let fan = RwSignal::new(40.0);
+    let enter = move |celsius| {
+        target.set(celsius);
+        None
+    };
 
     view! {
         <Card title="Numbers">
@@ -140,6 +145,17 @@ fn Fields() -> impl IntoView {
                 refused=REFUSED.to_owned()
                 on_change=|_| {}
             />
+            <div class="cluster">
+                <TargetField name="Nozzle" reported=target scale=NOZZLE on_enter=enter />
+                <TargetField name="Bed" reported=0.0 scale=NOZZLE on_enter=|_| None />
+                <TargetField
+                    name="Chamber"
+                    reported=45.0
+                    scale=NOZZLE
+                    refused=REFUSED.to_owned()
+                    on_enter=|_| None
+                />
+            </div>
             <Slider
                 label="Part fan"
                 value=fan

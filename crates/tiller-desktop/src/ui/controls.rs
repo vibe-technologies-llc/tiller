@@ -24,6 +24,8 @@ type OnSent = Box<dyn Fn(Answer, &mut App)>;
 pub struct ActionButton {
     controls: Controls,
     action: Action,
+    label: SharedString,
+    spoken: Option<SharedString>,
     look: Look,
     refused: Watch<Option<SharedString>>,
     waiting: Option<Task<()>>,
@@ -160,9 +162,35 @@ impl ActionButton {
         Self {
             refused: refusal_of(&controls.connection, action.clone(), cx),
             controls,
+            label: action.label().into(),
+            spoken: None,
             action,
             look,
             waiting: None,
+        }
+    }
+
+    pub fn named(self, label: impl Into<SharedString>, spoken: impl Into<SharedString>) -> Self {
+        Self {
+            label: label.into(),
+            spoken: Some(spoken.into()),
+            ..self
+        }
+    }
+
+    pub fn dress(&mut self, look: Look, cx: &mut Context<Self>) {
+        if self.look != look {
+            self.look = look;
+            cx.notify();
+        }
+    }
+
+    pub fn turn_into(&mut self, action: Action, label: &str, cx: &mut Context<Self>) {
+        if self.action != action || self.label != label {
+            self.refused = refusal_of(&self.controls.connection, action.clone(), cx);
+            self.action = action;
+            self.label = label.to_owned().into();
+            cx.notify();
         }
     }
 
@@ -198,7 +226,8 @@ impl Render for ActionButton {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let button = cx.entity();
 
-        Button::new("action", self.action.label())
+        Button::new("action", self.label.clone())
+            .spoken(self.spoken.clone())
             .look(self.look)
             .refused(self.refused.get().clone())
             .busy(self.waiting.is_some())

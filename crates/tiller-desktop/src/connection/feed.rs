@@ -7,6 +7,7 @@ const MEANT_FOR_EVERY_VIEW: [Topic; 3] = [Topic::Phase, Topic::Klippy, Topic::Pr
 pub enum Feed {
     Printer,
     Object(String),
+    Topic(Topic),
 }
 
 impl Feed {
@@ -19,6 +20,7 @@ impl Feed {
         match self {
             Self::Printer => is_everyones || !changes.objects.is_empty(),
             Self::Object(name) => is_everyones || changes.touches(name),
+            Self::Topic(topic) => changes.is_about(*topic),
         }
     }
 }
@@ -61,5 +63,7 @@ mod tests {
         assert!(bed.is_touched_by(&moved(&["configfile"])));
         assert!(!bed.is_touched_by(&about(Topic::Temperatures)));
         assert!(!Feed::Printer.is_touched_by(&about(Topic::Console)));
+        assert!(Feed::Topic(Topic::Console).is_touched_by(&about(Topic::Console)));
+        assert!(!Feed::Topic(Topic::Console).is_touched_by(&moved(&["extruder"])));
     }
 }

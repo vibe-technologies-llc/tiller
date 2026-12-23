@@ -27,7 +27,7 @@ pub fn Header(printer_name: Signal<String>) -> impl IntoView {
             .map(|heater| (heater.object.clone(), heater.name.clone()))
             .collect::<Vec<_>>()
     });
-    let is_old = link.follow(Feed::Printer, |session| session.known().old_since.is_some());
+    let is_old = link.is_old();
 
     view! {
         <header class="header" data-old=move || is_old.get()>
@@ -124,7 +124,7 @@ fn HeaterReadout(object: String, name: String) -> impl IntoView {
             .heater(&object)
             .map(|heater| (heater.temperature, heater.target, heater.is_on()))
     });
-    let is_old = link.follow(Feed::Printer, |session| session.known().old_since.is_some());
+    let is_old = link.is_old();
     let is_on = Memo::new(move |_| heater.get().is_some_and(|(_, _, is_on)| is_on));
     let temperature =
         Memo::new(move |_| format::temperature(heater.get().map(|(temperature, ..)| temperature)));

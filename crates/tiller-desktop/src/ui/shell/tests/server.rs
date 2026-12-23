@@ -5,6 +5,7 @@ use parking_lot::Mutex;
 use serde_json::{Value, json};
 use tiller_link::Address;
 use tokio::{
+    io::{AsyncReadExt as _, AsyncWriteExt as _},
     net::{TcpListener, TcpStream},
     runtime::{Builder, Runtime},
     sync::broadcast,
@@ -17,6 +18,8 @@ pub const PASS: &str = "refresh-";
 
 const UNAUTHORIZED: &str = "Unauthorized";
 
+const PICTURE_ASKED_FOR: [u8; 33] = *b"GET /server/files/gcodes/.thumbs/";
+const PICTURE: &[u8] = include_bytes!("dot.png");
 const UNTIL_THE_PORT_IS_FREE: Duration = Duration::from_secs(5);
 
 pub struct Server {
@@ -139,6 +142,14 @@ impl Printer {
             }
 
             "printer.objects.subscribe" => json!({"eventtime": 1.0, "status": self.status}),
+            "server.files.metadata" => json!({
+                "filename": request["params"]["filename"],
+                "thumbnails": [{
+                    "width": 300, "height": 300, "size": PICTURE.len(),
+                    "relative_path": ".thumbs/benchy.png"
+                }]
+            }),
+
             "server.temperature_store" => json!({}),
             "server.gcode_store" => json!({"gcode_store": []}),
             _ => json!("ok"),
@@ -166,7 +177,11 @@ impl Server {
                     "state_message": format!("Klipper says {klippy}")
                 },
                 "toolhead": {"homed_axes": "", "extruder": "extruder"},
+                "configfile": {"settings": {
+                    "heater_bed": {"min_temp": 0, "max_temp": 110}
+                }},
                 "extruder": {"temperature": 20.0, "target": 0.0, "power": 0.0},
+                "heater_bed": {"temperature": 20.0, "target": 0.0, "power": 0.0},
                 "print_stats": {"state": job, "filename": "benchy.gcode"},
                 "pause_resume": {"is_paused": job == "paused"},
                 "virtual_sdcard": {"progress": 0.25, "is_active": job == "printing"}
@@ -264,11 +279,41 @@ async fn welcome(
     }
 }
 
+async fn is_for_a_picture(stream: &TcpStream) -> bool {
+    let mut start = [0; PICTURE_ASKED_FOR.len()];
+
+    stream.peek(&mut start).await.is_ok() && start == PICTURE_ASKED_FOR
+}
+
+async fn hand_out_the_picture(mut stream: TcpStream) {
+    let head = format!(
+        "HTTP/1.0 200 OK\r\nContent-Length: {}\r\n\r\n",
+        PICTURE.len()
+    );
+    let mut asked = Vec::new();
+
+    let _the_app_may_be_gone = async {
+        while !asked.ends_with(b"\r\n\r\n") {
+            asked.push(stream.read_u8().await?);
+        }
+
+        stream.write_all(head.as_bytes()).await?;
+        stream.write_all(PICTURE).await?;
+        stream.shutdown().await
+    }
+    .await;
+}
+
 async fn talk(
     stream: TcpStream,
     printer: Arc<Mutex<Printer>>,
     mut news: broadcast::Receiver<String>,
 ) {
+    if is_for_a_picture(&stream).await {
+        hand_out_the_picture(stream).await;
+        return;
+    }
+
     let Ok(mut socket) = accept_async(stream).await else {
         return;
     };

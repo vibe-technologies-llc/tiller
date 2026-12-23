@@ -23,7 +23,7 @@ use self::{
     socket::{Socket, SocketEvent},
 };
 use crate::{
-    browser::{roll, since_the_epoch, socket_url, uptime},
+    browser::{roll, since_the_epoch, socket_url, uptime, wake_after},
     error::LinkError,
     parts::toast::Toasts,
 };
@@ -93,6 +93,10 @@ impl Link {
 
         link.turn(|_| ());
         link
+    }
+
+    pub fn is_old(self) -> Memo<bool> {
+        self.follow(Feed::Printer, |session| session.known().old_since.is_some())
     }
 
     pub fn standing(self) -> Signal<Standing> {
@@ -177,6 +181,31 @@ impl Link {
         })
         .map_err(|notice| self.toasts.show(notice))
         .ok()
+    }
+
+    #[cfg(test)]
+    pub fn over(session: Session) -> Self {
+        let mut keeper = Keeper::new();
+
+        keeper.opened(uptime());
+
+        Self {
+            standing: RwSignal::new(keeper.standing()),
+            line: StoredValue::new_local(Line {
+                session,
+                keeper,
+                socket: None,
+                feeds: Feeds::default(),
+                pressed: HashMap::new(),
+                timer: None,
+            }),
+            toasts: Toasts::default(),
+        }
+    }
+
+    #[cfg(test)]
+    pub fn change<T>(self, change: impl FnOnce(&mut Session) -> T) -> T {
+        self.turn(|line| change(&mut line.session))
     }
 
     fn turn<T>(self, change: impl FnOnce(&mut Line) -> T) -> T {
@@ -320,7 +349,7 @@ impl Line {
             .unwrap_or(until_duty)
             .max(SHORTEST_NAP);
 
-        self.timer = set_timeout_with_handle(move || link.turn(|_| ()), nap).ok();
+        self.timer = wake_after(nap, move || link.turn(|_| ()));
     }
 
     fn remember(

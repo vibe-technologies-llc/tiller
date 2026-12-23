@@ -28,6 +28,7 @@ web-sys = {
         "History",
         "HtmlCollection",
         "HtmlElement",
+        "HtmlInputElement",
         "KeyboardEvent",
         "Location",
         "MessageEvent",
@@ -39,6 +40,9 @@ web-sys = {
         "Window"
     ]
 }
+
+[dev-dependencies]
+serde_json.workspace = true
 
 [lints]
 workspace = true

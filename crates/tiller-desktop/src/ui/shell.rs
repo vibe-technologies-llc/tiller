@@ -177,8 +177,11 @@ impl Shell {
             cx.new(|cx| Banner::new(desk, controls, cx))
         });
 
-        self.page = (parts.is_some() || banner.is_some())
-            .then(|| cx.new(|cx| PageArea::new(&self.desk, banner, parts, cx)));
+        self.page = (parts.is_some() || banner.is_some()).then(|| {
+            let controls = controls.clone();
+
+            cx.new(|cx| PageArea::new(&self.desk, banner, parts, controls, cx))
+        });
         self.following = controls.map(|controls| self.follow_one(controls.connection, cx));
     }
 

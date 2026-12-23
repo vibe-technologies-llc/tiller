@@ -1,3 +1,4 @@
+mod dashboard;
 mod server;
 mod signing_in;
 
@@ -507,6 +508,7 @@ fn a_question_that_no_longer_fits_is_asked_again(cx: &mut TestAppContext) {
     let server = Server::start("ready", "printing");
     let mut bench = Bench::live(cx, &server);
 
+    bench.click("files");
     bench.ask(&Action::Cancel);
     server.report(&json!({"print_stats": {"filename": "bracket.gcode"}}));
 
@@ -682,11 +684,11 @@ fn a_refusal_is_told_in_klippers_words_and_piles_up_as_one(cx: &mut TestAppConte
 }
 
 #[gpui::test]
-fn a_temperature_does_not_redraw_the_page(cx: &mut TestAppContext) {
+fn a_temperature_does_not_redraw_a_page_that_shows_none(cx: &mut TestAppContext) {
     let server = Server::start("ready", "standby");
     let mut bench = Bench::live(cx, &server);
 
-    bench.settle();
+    bench.click("files");
 
     let page = bench
         .window
@@ -700,8 +702,8 @@ fn a_temperature_does_not_redraw_the_page(cx: &mut TestAppContext) {
 
     assert_eq!(bench.window.read(|cx| page.read(cx).times_drawn), before);
 
-    bench.click("files");
+    bench.click("console");
 
     assert_ne!(bench.window.read(|cx| page.read(cx).times_drawn), before);
-    assert!(bench.saved().contains("page = \"files\""));
+    assert!(bench.saved().contains("page = \"console\""));
 }

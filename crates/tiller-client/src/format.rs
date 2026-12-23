@@ -9,6 +9,9 @@ const DAY: u64 = 24 * HOUR;
 const MONTH: u64 = 30 * DAY;
 const YEAR: u64 = 365 * DAY;
 
+const DAYS_NAMED: i64 = 6;
+const WEEKDAYS: [&str; 7] = ["Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed"];
+
 const THOUSAND: f64 = 1000.0;
 const SIZE_UNITS: [&str; 4] = ["kB", "MB", "GB", "TB"];
 
@@ -133,6 +136,33 @@ pub fn relative(moment: Duration, now: Duration) -> String {
     }
 }
 
+pub fn clock(moment: Duration, now: Duration, seconds_east: impl Fn(Duration) -> i32) -> String {
+    let day = i64::try_from(DAY).unwrap_or(i64::MAX);
+    let local = |at: Duration| {
+        i64::try_from(at.as_secs())
+            .unwrap_or_default()
+            .saturating_add(i64::from(seconds_east(at)))
+    };
+
+    let there = local(moment);
+    let days_ahead = there.div_euclid(day) - local(now).div_euclid(day);
+    let minutes = there.rem_euclid(day) / 60;
+    let time = format!("{:02}:{:02}", minutes / 60, minutes % 60);
+
+    match days_ahead {
+        0 => time,
+        1 => format!("tomorrow {time}"),
+
+        2..=DAYS_NAMED => {
+            let weekday = usize::try_from(there.div_euclid(day).rem_euclid(7)).unwrap_or_default();
+
+            format!("{} {time}", WEEKDAYS[weekday])
+        }
+
+        _ => relative(moment, now),
+    }
+}
+
 fn counted(seconds: u64) -> Option<String> {
     let (count, unit) = match seconds {
         YEAR.. => (seconds / YEAR, "year"),
@@ -247,6 +277,26 @@ mod tests {
         for (moment, text) in moments {
             assert_eq!(relative(seconds(moment), now), text);
         }
+    }
+
+    #[test]
+    fn a_time_of_day_is_the_one_on_the_wall_and_names_a_later_day() {
+        let two_hours_east = |_| 7_200;
+        let noon_on_a_thursday = seconds(7 * DAY + 10 * HOUR);
+
+        let after = |span| {
+            clock(
+                noon_on_a_thursday + seconds(span),
+                noon_on_a_thursday,
+                two_hours_east,
+            )
+        };
+
+        assert_eq!(after(35 * MINUTE + 20), "12:35");
+        assert_eq!(after(12 * HOUR), "tomorrow 00:00");
+        assert_eq!(after(2 * DAY), "Sat 12:00");
+        assert_eq!(after(9 * DAY), "in 9 days");
+        assert_eq!(clock(seconds(0), seconds(0), |_| -3_600), "23:00");
     }
 
     #[test]

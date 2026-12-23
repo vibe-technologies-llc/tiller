@@ -203,6 +203,10 @@ impl Session {
         })
     }
 
+    pub(crate) fn now(&self) -> Duration {
+        self.now
+    }
+
     pub fn hostname(&self) -> Option<&str> {
         self.hostname.as_deref()
     }

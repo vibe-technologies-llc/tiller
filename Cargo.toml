@@ -79,6 +79,7 @@ gpui_platform = {
     default-features = false,
     features = ["font-kit", "image"]
 }
+httparse = "1.10.1"
 httpdate = "1.0.4"
 jiff = {
     version = "1.1.1",

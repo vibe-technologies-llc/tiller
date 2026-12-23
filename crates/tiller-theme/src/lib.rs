@@ -7,5 +7,5 @@ pub use self::{
     built_in::{BUILT_IN, FJORD, GLACIER, MIDNIGHT, SNOWFIELD, built_in, default_theme},
     colour::Colour,
     error::ThemeError,
-    theme::{Palette, Scheme, Theme},
+    theme::{LINES, Palette, Scheme, Theme},
 };

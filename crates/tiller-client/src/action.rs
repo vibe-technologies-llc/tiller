@@ -10,7 +10,7 @@ use tiller_protocol::{
 
 pub use self::offer::{Offer, Question, Reason};
 use self::script::Script;
-use crate::{Channel, LightColor, Phase, Printer, format};
+use crate::{Channel, LightColor, Phase, Printer, format, printer::file_name};
 
 const MILLIMETRES_A_MINUTE: f64 = 60.0;
 const FULL_FAN: f64 = 255.0;
@@ -366,6 +366,13 @@ impl Action {
                 "The print ends here and cannot be taken up again.",
                 "Cancel print",
                 "Keep printing",
+            ),
+
+            Self::Start { file } => (
+                format!("Print {}?", file_name(file)),
+                "The printer starts right away. The bed has to be clear.",
+                "Print",
+                "Back",
             ),
 
             Self::ExcludeObject { name } => (

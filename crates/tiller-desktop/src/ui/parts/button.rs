@@ -27,6 +27,7 @@ type OnPress = Box<dyn Fn(&mut Window, &mut App)>;
 pub struct Button {
     id: ElementId,
     label: SharedString,
+    spoken: Option<SharedString>,
     face: Face,
     look: Look,
     refused: Option<SharedString>,
@@ -46,6 +47,7 @@ impl Button {
         Self {
             id: id.into(),
             label: label.into(),
+            spoken: None,
             face: Face::Words(None),
             look: Look::default(),
             refused: None,
@@ -68,6 +70,10 @@ impl Button {
             face: Face::Words(Some(icon)),
             ..self
         }
+    }
+
+    pub fn spoken(self, spoken: Option<SharedString>) -> Self {
+        Self { spoken, ..self }
     }
 
     pub fn look(self, look: Look) -> Self {
@@ -157,13 +163,15 @@ impl RenderOnce for Button {
             (None, Face::Words(_)) => None,
         };
 
-        let name = self.label.to_string();
+        let spoken = self.spoken.clone().unwrap_or_else(|| self.label.clone());
+        let name = spoken.to_string();
+
         let button = div()
             .id(self.id.clone())
             .debug_selector(|| name)
             .track_focus(&reach.focus)
             .role(Role::Button)
-            .aria_label(self.label.clone())
+            .aria_label(spoken)
             .relative()
             .flex()
             .flex_none()

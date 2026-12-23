@@ -4,6 +4,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::{Colour, ThemeError};
 
+pub const LINES: usize = 6;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Scheme {
@@ -12,6 +14,7 @@ pub enum Scheme {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(from = "WrittenPalette")]
 pub struct Palette {
     pub ground: Colour,
     pub panel: Colour,
@@ -27,6 +30,26 @@ pub struct Palette {
     pub danger: Colour,
     pub heat: Colour,
     pub cool: Colour,
+    pub lines: [Colour; LINES],
+}
+
+#[derive(Deserialize)]
+struct WrittenPalette {
+    ground: Colour,
+    panel: Colour,
+    raised: Colour,
+    hover: Colour,
+    border: Colour,
+    text: Colour,
+    muted: Colour,
+    accent: Colour,
+    accent_ink: Colour,
+    good: Colour,
+    warning: Colour,
+    danger: Colour,
+    heat: Colour,
+    cool: Colour,
+    lines: Option<[Colour; LINES]>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
@@ -52,7 +75,45 @@ impl Theme {
             let _ = write!(css, "--{name}:{colour};");
         }
 
+        for (index, colour) in self.palette.lines.into_iter().enumerate() {
+            let _ = write!(css, "--line-{index}:{colour};");
+        }
+
         css
+    }
+}
+
+impl From<WrittenPalette> for Palette {
+    fn from(written: WrittenPalette) -> Self {
+        let WrittenPalette {
+            heat,
+            cool,
+            warning,
+            danger,
+            good,
+            muted,
+            ..
+        } = written;
+
+        Self {
+            ground: written.ground,
+            panel: written.panel,
+            raised: written.raised,
+            hover: written.hover,
+            border: written.border,
+            text: written.text,
+            muted,
+            accent: written.accent,
+            accent_ink: written.accent_ink,
+            good,
+            warning,
+            danger,
+            heat,
+            cool,
+            lines: written
+                .lines
+                .unwrap_or([heat, cool, warning, danger, good, muted]),
+        }
     }
 }
 

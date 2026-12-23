@@ -29,8 +29,9 @@ impl Look {
 #[component]
 pub fn Button(
     #[prop(into)] label: Signal<String>,
-    #[prop(optional)] look: Look,
+    #[prop(optional, into)] look: Signal<Look>,
     #[prop(default = None, into)] icon: Option<Icon>,
+    #[prop(default = None, into)] spoken: Option<String>,
     #[prop(optional, into)] refused: Signal<Option<String>>,
     #[prop(optional)] is_first: bool,
     #[prop(optional, into)] is_busy: Signal<bool>,
@@ -55,7 +56,8 @@ pub fn Button(
                 view! {
                     <button
                         type="button"
-                        class=look.class()
+                        class=move || look.get().class()
+                        aria-label=spoken
                         aria-disabled=move || refused.read().is_some().then_some("true")
                         aria-busy=move || is_busy.get().then_some("true")
                         aria-describedby=move || {

@@ -28,7 +28,8 @@ paths:
 | The `uuid` of a file or a camera | `uuid` | Moonraker's clients expect its form. Random, or from the name for a configured camera |
 | Archives | `zip` over `flate2` with `rust_backend` | `flate2` is named by `tiller-files` only to choose its backend |
 | D-Bus | `zbus` with `tokio` | Pure Rust. The `dbus` crate binds `libdbus` |
-| Local time in names | `jiff` | Pure Rust, reads the system's own zone |
+| Local time in names, and in the desktop app | `jiff` | Pure Rust, reads the system's own zone. On Windows it carries the zones, which the system has in another form |
+| Reading the head of an HTTP answer | `httparse` | The WebSocket client brings it anyway; a whole HTTP client for one picture would not be worth it |
 | Multipart forms | our own `multipart.rs` | `multer`, under `axum`'s, holds a part's head in memory however long it is |
 | Password hashes | `argon2` | Pure Rust |
 | Tokens | our own `tokens.rs` over `ed25519-dalek` | One algorithm, so nothing to be talked out of; `jsonwebtoken` brings many |
