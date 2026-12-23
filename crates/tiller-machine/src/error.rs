@@ -12,6 +12,8 @@ pub enum MachineError {
     Unreachable(#[source] zbus::Error),
     #[error("systemd did not answer in time")]
     TookTooLong,
+    #[error("{0} did not stop in time")]
+    StillRunning(String),
     #[error("polkit does not let tillerd {deed}: {}", what_is_missing(.deed))]
     NotPermitted { deed: Deed },
     #[error("systemd did not {deed}: {reason}")]

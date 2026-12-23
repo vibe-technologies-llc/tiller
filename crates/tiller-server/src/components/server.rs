@@ -1,3 +1,5 @@
+mod klippers_log;
+
 use std::sync::Arc;
 
 use serde::{
@@ -16,7 +18,7 @@ use tiller_protocol::{
 
 use crate::{
     ApiError, App, Client, Connection, Context, Moment, Purpose, Registry, RegistryError, Route,
-    app::MOONRAKER_VERSION, params::NoParams, restart::start_again,
+    api_error::in_full, app::MOONRAKER_VERSION, params::NoParams, restart::start_again,
 };
 
 const COMPONENTS: [&str; 17] = [
@@ -140,30 +142,36 @@ async fn restart(context: Context, _params: NoParams) -> Result<&'static str, Ap
     Ok("ok")
 }
 
-async fn roll_logs_over(_context: Context, which: WhichLog) -> Result<LogsRolledOver, ApiError> {
-    let refusals = [
-        (OUR_LOG, ApiError::NoLogFile),
-        (KLIPPERS_LOG, ApiError::KlippersLogNotRolledOver),
-    ];
+async fn roll_logs_over(context: Context, which: WhichLog) -> Result<LogsRolledOver, ApiError> {
+    let wanted = which.application.as_deref();
 
-    if let Some(unknown) = which
-        .application
-        .as_ref()
-        .filter(|named| refusals.iter().all(|(name, _)| name != named))
-    {
-        return Err(ApiError::LogUnknown(unknown.clone()));
+    if let Some(unknown) = wanted.filter(|named| ![OUR_LOG, KLIPPERS_LOG].contains(named)) {
+        return Err(ApiError::LogUnknown(unknown.to_owned()));
     }
 
-    let failed = refusals
-        .into_iter()
-        .filter(|(name, _)| which.application.as_ref().is_none_or(|named| named == name))
-        .map(|(name, refusal)| (name.to_owned(), refusal.to_string()))
-        .collect();
+    let is_wanted = |name| wanted.is_none_or(|named| named == name);
+    let mut reply = LogsRolledOver::default();
 
-    Ok(LogsRolledOver {
-        rolled_over: Vec::new(),
-        failed,
-    })
+    if is_wanted(OUR_LOG) {
+        reply
+            .failed
+            .insert(OUR_LOG.to_owned(), ApiError::NoLogFile.to_string());
+    }
+
+    if is_wanted(KLIPPERS_LOG) {
+        match klippers_log::roll_over(&context.app).await {
+            Ok(()) => reply.rolled_over.push(KLIPPERS_LOG.to_owned()),
+
+            Err(error) => {
+                tracing::warn!(error = in_full(&error), "klipper's log was not rolled over");
+                reply
+                    .failed
+                    .insert(KLIPPERS_LOG.to_owned(), in_full(&error));
+            }
+        }
+    }
+
+    Ok(reply)
 }
 
 async fn websocket_id(

@@ -1,8 +1,9 @@
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     convert::Infallible,
     fs,
     future::pending,
+    path::PathBuf,
     process,
     sync::{
         Arc,
@@ -64,8 +65,43 @@ impl Kernel for CountingKernel {
     }
 }
 
+#[derive(Default)]
+pub struct Services {
+    pub cannot_start: bool,
+    pub never_stop: bool,
+    pub watched: Option<PathBuf>,
+    pub taken_at_a_stop: Option<PathBuf>,
+    pub seen: Vec<Vec<String>>,
+    stopped: HashSet<String>,
+}
+
+impl Services {
+    fn act(&mut self, action: ServiceAction, service: &str) {
+        if let Some(folder) = &self.watched {
+            let mut names = fs::read_dir(folder)
+                .unwrap()
+                .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+                .collect::<Vec<_>>();
+
+            names.sort();
+            self.seen.push(names);
+        }
+
+        if action == ServiceAction::Stop && !self.never_stop {
+            self.stopped.insert(service.to_owned());
+
+            if let Some(taken) = &self.taken_at_a_stop {
+                fs::remove_file(taken).unwrap();
+            }
+        } else if action == ServiceAction::Start {
+            self.stopped.remove(service);
+        }
+    }
+}
+
 struct PretendManager {
     done: Arc<Mutex<Vec<String>>>,
+    services: Arc<Mutex<Services>>,
     changes: Mutex<Option<UnboundedReceiver<Unit>>>,
     refuses: bool,
 }
@@ -86,7 +122,13 @@ impl ServiceManager for PretendManager {
             Ok(UNITS
                 .into_iter()
                 .filter(|name| allowed.kind_of(name).is_some())
-                .map(|name| unit(name, "active", "running"))
+                .map(|name| {
+                    if self.services.lock().stopped.contains(name) {
+                        unit(name, "inactive", "dead")
+                    } else {
+                        unit(name, "active", "running")
+                    }
+                })
                 .collect())
         })
     }
@@ -121,6 +163,15 @@ impl ServiceManager for PretendManager {
 
             self.done.lock().push(format!("{action} {}", service.name));
 
+            if action == ServiceAction::Start && self.services.lock().cannot_start {
+                return Err(MachineError::Refused {
+                    deed: Deed::Service(action, service.clone()),
+                    reason: "Unit is masked.".to_owned(),
+                });
+            }
+
+            self.services.lock().act(action, &service.name);
+
             Ok(())
         })
     }
@@ -145,6 +196,7 @@ impl ServiceManager for PretendManager {
 pub struct Computer {
     root: TempDir,
     done: Arc<Mutex<Vec<String>>>,
+    pub services: Arc<Mutex<Services>>,
     samples: Arc<AtomicUsize>,
     changes: UnboundedSender<Unit>,
 }
@@ -155,10 +207,12 @@ impl Computer {
         let (changes, incoming) = unbounded_channel();
         let kernel = CountingKernel::default();
         let done = Arc::default();
+        let services = Arc::default();
 
         let computer = Self {
             root,
             done: Arc::clone(&done),
+            services: Arc::clone(&services),
             samples: kernel.samples.clone(),
             changes,
         };
@@ -172,6 +226,7 @@ impl Computer {
 
         let manager = PretendManager {
             done,
+            services,
             changes: Mutex::new(Some(incoming)),
             refuses,
         };

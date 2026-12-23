@@ -8,7 +8,7 @@ A printer is a heater and motors in someone's home. These hold over convenience 
 - **Nothing is replayed.** `Session::closed` empties what was not sent. A person presses again.
   Reconnecting only reads: identify, list, subscribe. Calls in flight are told they were lost.
 - **Refused during a print** (`printing` or `paused`): updates, reboot, shutdown, restarting Klipper or
-  its service, restoring a store, switching off a power device marked `locked_while_printing`. The
+  its service, rolling over Klipper's log, restoring a store, switching off a power device marked `locked_while_printing`. The
   server decides, not the button, through `print().refuse_if_on()`. So is starting
   another print. The emergency stop, cancelling and `FIRMWARE_RESTART` after a shutdown stay allowed.
 - **Klipper itself is asked before anything that a print forbids**, since status is up to a quarter of a second old and a print may have been

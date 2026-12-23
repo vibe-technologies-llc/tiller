@@ -8,6 +8,7 @@ mod database;
 mod history;
 mod host;
 mod jobs;
+mod klippers_log;
 mod prints_not_told_of;
 mod purge;
 mod status;

@@ -216,10 +216,6 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[S] The host on a real computer.** The polkit rule, CAN queries, cameras and a Pi's throttling have only met
   pretenders. **Done when**, with the owner present, an installed `tillerd` restarts Klipper, reboots and lists a CAN
   board.
-- **[S] Rolling over Klipper's log.** `server.logs.rollover` says for `klipper` that it is not built. Moonraker stops
-  Klipper's service, renames the log it names to `klippy.log.<date>_<time>` and starts the service again, never during
-  a print. The log may lie outside the roots, so renaming it needs a handle of its own in `tiller-files`. **Done when**
-  a test with a pretend service manager renames a log, and a print refuses it.
 - **[S] Saving the configuration during a print.** `SAVE_CONFIG` restarts Klipper and so ends the print. Klipper
   does not refuse it, unlike what `safety.md` asks of a restart. **Done when** a page that saves the configuration
   cannot end a simulated print.

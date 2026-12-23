@@ -3,7 +3,7 @@ mod from_macros;
 
 use futures_util::future::join;
 use serde::Deserialize;
-use tiller_machine::{PowerAction, RunningKlipper, ServiceAction};
+use tiller_machine::{PowerAction, RunningKlipper, Service, ServiceAction};
 use tiller_protocol::{
     Call,
     calls::machine::{
@@ -179,20 +179,24 @@ async fn act(
     let machine = app.host().machine();
     let service = machine.service(&wanted.service).await?;
 
-    let mut others = klippers_beside_ours(app).await?;
-
-    others.retain(|klipper| service.serves_every_klipper() || klipper.unit == service.name);
-
-    if machine.runs_klipper(&service) {
-        refuse_if_ours_or_one_prints(app, &others).await?;
-    } else {
-        refuse_if_one_prints(app, &others).await?;
-    }
+    refuse_to_act_on(app, &service).await?;
 
     tracing::info!(%action, service = service.name, "a client acts on a service");
     machine.act(action, &service).await?;
 
     Ok(DONE)
+}
+
+pub(crate) async fn refuse_to_act_on(app: &App, service: &Service) -> Result<(), ApiError> {
+    let mut others = klippers_beside_ours(app).await?;
+
+    others.retain(|klipper| service.serves_every_klipper() || klipper.unit == service.name);
+
+    if app.host().machine().runs_klipper(service) {
+        refuse_if_ours_or_one_prints(app, &others).await
+    } else {
+        refuse_if_one_prints(app, &others).await
+    }
 }
 
 async fn power(context: Context, action: PowerAction) -> Result<&'static str, ApiError> {

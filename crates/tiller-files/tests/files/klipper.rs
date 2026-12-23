@@ -252,3 +252,78 @@ fn only_a_log_klipper_could_have_written_is_opened() {
         );
     }
 }
+
+#[test]
+fn a_log_is_rolled_over_beside_itself_and_never_onto_another_file() {
+    let house = House::build();
+
+    house.put("elsewhere/voron.log", "first");
+    house.put("elsewhere/voron.log.kept", "kept");
+
+    let log = log_at(&house, "elsewhere/voron.log");
+    let found = house.files.find_klippers_log_to_roll(&log).unwrap();
+
+    assert!(matches!(
+        found.roll_over("kept"),
+        Err(FilesError::AlreadyExists(name)) if name == "voron.log.kept"
+    ));
+    assert_eq!(house.text("elsewhere/voron.log"), "first");
+    assert_eq!(house.text("elsewhere/voron.log.kept"), "kept");
+
+    found.roll_over("now").unwrap();
+
+    assert_eq!(house.text("elsewhere/voron.log.now"), "first");
+    assert!(!house.at("elsewhere/voron.log").exists());
+    assert!(matches!(
+        found.roll_over("later"),
+        Err(FilesError::NoKlippersLog(_))
+    ));
+    assert!(matches!(
+        house.files.find_klippers_log_to_roll(&log),
+        Err(FilesError::NoKlippersLog(_))
+    ));
+}
+
+#[test]
+fn a_linked_log_is_rolled_over_where_it_really_lies() {
+    let house = House::build();
+
+    house.put("elsewhere/real.log", "real");
+    symlink(house.at("elsewhere/real.log"), house.at("linked.log")).unwrap();
+
+    let log = log_at(&house, "linked.log");
+
+    house
+        .files
+        .find_klippers_log_to_roll(&log)
+        .unwrap()
+        .roll_over("now")
+        .unwrap();
+
+    assert_eq!(house.text("elsewhere/real.log.now"), "real");
+    assert!(house.at("linked.log").is_symlink());
+}
+
+#[test]
+fn what_took_the_place_of_a_log_is_not_renamed() {
+    let house = House::build();
+
+    house.put("elsewhere/voron.log", "first");
+    house.put("elsewhere/id_rsa", "key");
+
+    let log = log_at(&house, "elsewhere/voron.log");
+    let found = house.files.find_klippers_log_to_roll(&log).unwrap();
+
+    fs::remove_file(house.at("elsewhere/voron.log")).unwrap();
+    symlink(
+        house.at("elsewhere/id_rsa"),
+        house.at("elsewhere/voron.log"),
+    )
+    .unwrap();
+
+    assert!(matches!(
+        found.roll_over("now"),
+        Err(FilesError::NotKlippersLog(_))
+    ));
+    assert!(house.at("elsewhere/voron.log").is_symlink());
+}

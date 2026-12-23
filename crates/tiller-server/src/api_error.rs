@@ -194,8 +194,16 @@ pub enum ApiError {
     LogUnknown(String),
     #[error("File Logging Disabled")]
     NoLogFile,
-    #[error("rolling over klipper's log is not built into tillerd yet")]
-    KlippersLogNotRolledOver,
+    #[error("Unable to detect Klipper Service, cannot perform manual rollover")]
+    KlippersServiceUnknown,
+    #[error("Unable to detect path to Klipper log file")]
+    KlippersLogUnknown,
+    #[error("KLIPPER IS STOPPED: {unit} could not be started again, start it by hand")]
+    KlipperNotStartedAgain {
+        unit: String,
+        #[source]
+        why: MachineError,
+    },
     #[error("not started again, since {}", in_full(.0))]
     ConfigUnusable(#[source] ConfigError),
     #[error("not started again, since {}", in_full(.0))]
@@ -274,6 +282,8 @@ impl ApiError {
             | Self::PrinterIsPaused
             | Self::LogUnknown(_)
             | Self::NoLogFile
+            | Self::KlippersServiceUnknown
+            | Self::KlippersLogUnknown
             | Self::ConfigUnusable(_)
             | Self::LinkedUnusable(_)
             | Self::PathsUnusable(_)
@@ -298,17 +308,16 @@ impl ApiError {
 
             Self::Store(error) => status_of_store(error),
 
-            Self::HandlerPanicked | Self::UnwritableReply(_) | Self::AgentLeft(_) => {
-                StatusCode::INTERNAL_SERVER_ERROR
-            }
+            Self::HandlerPanicked
+            | Self::UnwritableReply(_)
+            | Self::AgentLeft(_)
+            | Self::KlipperNotStartedAgain { .. } => StatusCode::INTERNAL_SERVER_ERROR,
 
             Self::AgentRefused { .. } => StatusCode::FAILED_DEPENDENCY,
             Self::AgentTookTooLong { .. } => StatusCode::GATEWAY_TIMEOUT,
             Self::AgentAnswerTooLarge { .. } => StatusCode::BAD_GATEWAY,
 
-            Self::AnnouncementsNotFetched | Self::KlippersLogNotRolledOver => {
-                StatusCode::NOT_IMPLEMENTED
-            }
+            Self::AnnouncementsNotFetched => StatusCode::NOT_IMPLEMENTED,
 
             Self::VerbNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
             Self::PrintNotStarted | Self::NothingToSteer => StatusCode::CONFLICT,
@@ -424,6 +433,7 @@ fn status_of_files(error: &FilesError) -> StatusCode {
         | FilesError::LinkedIsReserved { .. }
         | FilesError::LinkedMissing(_)
         | FilesError::NotKlipper(_)
+        | FilesError::NoKlippersLog(_)
         | FilesError::Missing(_)
         | FilesError::FolderMissing(_)
         | FilesError::NotAFile(_)
@@ -480,7 +490,8 @@ fn status_of_machine(error: &MachineError) -> StatusCode {
         | MachineError::NotInstalled(_)
         | MachineError::OwnService(_)
         | MachineError::InsideContainer { .. }
-        | MachineError::UnknownCanInterface(_) => StatusCode::BAD_REQUEST,
+        | MachineError::UnknownCanInterface(_)
+        | MachineError::StillRunning(_) => StatusCode::BAD_REQUEST,
 
         MachineError::NotPermitted { .. } => StatusCode::FORBIDDEN,
 

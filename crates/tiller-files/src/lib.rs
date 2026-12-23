@@ -41,7 +41,7 @@ pub use self::{
     gcode::{FileVersion, GcodeReading},
     hold::{InUse, Usage},
     item::{DiskUse, ItemInfo, Permissions},
-    klipper::KlippersLog,
+    klipper::{KlippersLog, LogToRoll},
     linked::Linked,
     listing::{Entry, ListedFile, Listing, is_gcode, is_packaged_gcode, is_readable_gcode},
     picture::Picture,

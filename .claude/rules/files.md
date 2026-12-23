@@ -43,7 +43,8 @@ paths:
   `klippy/klippy.py` in it that holds neither the home folder nor a place of ours and lies in nothing reserved, and
   only roots really inside it. `open_klippers_log` takes only a regular file named `*.log`, before and after links,
   owned by the user at the other end of the socket (`Snapshot::runs_as`, from the kernel) unless that is root. What is
-  refused is logged, and `klippy.log` is then the one in `logs`.
+  refused is logged, and `klippy.log` is then the one in `logs`. Rolling it over (`machine.md`) asks the same of it again,
+  may rename it where no root is, and leaves the watcher to tell of it, as of Klipper's own rotation.
 - **`moonraker.log` is `tillerd`'s own log**, never a file: a `moonraker.log` in `logs` is another program's.
 - **Every write is a `Scratch` renamed into place** (`.tiller-<run>-<n>.part`, hidden from every listing), so a file or
   folder is whole or absent. Dropping one removes it; `Files::sweep` removes those of earlier runs at the start.

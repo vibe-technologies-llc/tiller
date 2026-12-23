@@ -14,7 +14,11 @@ use tiller_protocol::calls::{
         V4l2Device, Virtualization,
     },
 };
-use tokio::{sync, task::spawn_blocking, time::timeout};
+use tokio::{
+    sync,
+    task::spawn_blocking,
+    time::{sleep, timeout},
+};
 
 use crate::{
     AllowedServices, CaptureDevice, HostWarning, Kernel, Load, MachineError, PowerAction, Process,
@@ -32,6 +36,8 @@ use crate::{
 };
 
 const LONGEST_READING: Duration = Duration::from_secs(5);
+const BETWEEN_LOOKS_AT_A_STOPPING_SERVICE: Duration = Duration::from_millis(100);
+const STATES_OF_A_STOPPED_UNIT: [&str; 2] = ["inactive", "failed"];
 const OLDEST_SAMPLE_TOLD: Duration = Duration::from_secs(2);
 const USUAL_CAN_INTERFACE: &str = "can0";
 const USUAL_KLIPPER: &str = "klipper";
@@ -71,6 +77,7 @@ struct Shared {
     asking_the_firmware: sync::Mutex<()>,
     asking_the_can_bus: sync::Mutex<()>,
     asking_the_journal: sync::Mutex<()>,
+    rolling_klippers_log: sync::Mutex<()>,
 }
 
 impl Machine {
@@ -127,6 +134,7 @@ impl Machine {
             asking_the_firmware: sync::Mutex::default(),
             asking_the_can_bus: sync::Mutex::default(),
             asking_the_journal: sync::Mutex::default(),
+            rolling_klippers_log: sync::Mutex::default(),
         }))
     }
 
@@ -368,6 +376,28 @@ impl Machine {
         self.0.manager.act(action, service).await
     }
 
+    pub async fn wait_until_stopped(
+        &self,
+        service: &Service,
+        longest: Duration,
+    ) -> Result<(), MachineError> {
+        let stopped = async {
+            while !self.is_stopped(service).await? {
+                sleep(BETWEEN_LOOKS_AT_A_STOPPING_SERVICE).await;
+            }
+
+            Ok(())
+        };
+
+        timeout(longest, stopped)
+            .await
+            .unwrap_or_else(|_| Err(MachineError::StillRunning(service.name.clone())))
+    }
+
+    pub async fn turn_to_roll_klippers_log(&self) -> sync::MutexGuard<'_, ()> {
+        self.0.rolling_klippers_log.lock().await
+    }
+
     pub async fn refuse_inside_a_container(&self, action: PowerAction) -> Result<(), MachineError> {
         match virtualization::container_in(self.virtualization().await?) {
             Some(container) => Err(MachineError::InsideContainer { action, container }),
@@ -416,6 +446,15 @@ impl Machine {
         *self.0.warnings.lock() = warnings;
 
         Ok(())
+    }
+
+    async fn is_stopped(&self, service: &Service) -> Result<bool, MachineError> {
+        let units = self.units().await?;
+
+        Ok(units
+            .iter()
+            .filter(|unit| unit.name == service.name)
+            .all(|unit| STATES_OF_A_STOPPED_UNIT.contains(&unit.state.active_state.as_str())))
     }
 
     async fn units(&self) -> Result<Vec<Unit>, MachineError> {

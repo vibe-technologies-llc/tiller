@@ -44,6 +44,8 @@ pub enum FilesError {
     MoreThanKlipper(PathBuf),
     #[error("{} is not a log of Klipper's", .0.display())]
     NotKlippersLog(PathBuf),
+    #[error("No file at {} exists, cannot perform rollover", .0.display())]
+    NoKlippersLog(PathBuf),
     #[error("File currently in use")]
     InUse,
     #[error("File is loaded, upload not permitted")]

@@ -4,6 +4,7 @@ paths:
   - "crates/tiller-server/src/host.rs"
   - "crates/tiller-server/src/components/machine.rs"
   - "crates/tiller-server/src/components/machine/**"
+  - "crates/tiller-server/src/components/server/klippers_log.rs"
   - "packaging/tillerd.rules"
 ---
 
@@ -36,6 +37,19 @@ paths:
 - **Our journal is read with `/usr/bin/journalctl`, for our own unit only**, one reading at a time, the last 5000 lines,
   2 MiB and ten seconds at most. Without the program, the unit or permission there is none: a journal kept only in
   memory (`/run/log/journal`) is closed to an ordinary user.
+
+## Rolling over Klipper's log
+
+- **As Moonraker does it**: Klipper's service is stopped, the log it names renamed to `<name>.<date>_<time>` beside itself,
+  where a link leads, and the service started. `components/server/klippers_log.rs`; one at a time.
+- **All that can refuse is asked before the stop**: the unit (only the one Klipper's process was seen in, so none for a
+  Klipper in a container), the service manager, the log, and last what a restart of the service asks of a print.
+- **The log is renamed only once the unit is `inactive` or `failed`**, since systemd answers when a job is queued, not
+  done. One still running after `Limits::klipper_stops_within` keeps its log.
+- **Klipper is started again whatever went wrong after the stop.** Only a stop that was refused outright leaves it at
+  that. A start that fails is said first, in capitals, in place of anything else that went wrong.
+- **Never over a file**: the folder is held open, what has the name is looked at again, and `RENAME_NOREPLACE` renames it.
+  Moonraker deletes what is in the way.
 
 ## Another printer
 

@@ -11,8 +11,8 @@ use std::{
 
 use rustix::{
     fs::{
-        AtFlags, CWD, Dir, FileType, Mode, OFlags, Stat, fstat, openat, renameat, statat, syncfs,
-        unlinkat,
+        AtFlags, CWD, Dir, FileType, Mode, OFlags, RenameFlags, Stat, fstat, openat, renameat,
+        renameat_with, statat, syncfs, unlinkat,
     },
     io::Errno,
 };
@@ -119,6 +119,16 @@ impl Handle {
 
     pub fn rename(&self, name: &str, to: &Self, new_name: &str) -> io::Result<()> {
         Ok(renameat(self, name, to, new_name)?)
+    }
+
+    pub fn rename_to_a_new_name(&self, name: &OsStr, new_name: &OsStr) -> io::Result<()> {
+        Ok(renameat_with(
+            self,
+            name,
+            self,
+            new_name,
+            RenameFlags::NOREPLACE,
+        )?)
     }
 
     pub fn unlink(&self, name: &str, flags: AtFlags) -> io::Result<()> {
