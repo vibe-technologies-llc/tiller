@@ -36,9 +36,6 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[M] The queue after a restart.** Queued jobs are lost when `tillerd` restarts, as in Moonraker. They are kept in a table
   of the store and come back paused, so that nothing starts by itself. **Done when** a queue outlives a restart in its order,
   and starts nothing before somebody presses start.
-- **[S] Pause and abort in Cura's monitor.** Its OctoPrint plugin posts them to `POST /api/job`, which
-  Moonraker does not serve, so the buttons do nothing. Serve it, through `printer.print.pause`, `resume` and `cancel`.
-  **Done when** what Cura posts pauses, resumes and cancels a simulated print.
 - **[S] Metadata against real files.** Only OrcaSlicer's own output has been read; the other fixtures were written
   from Moonraker's patterns. Slice one model in each of Cura, PrusaSlicer, SuperSlicer, BambuStudio, Simplify3D,
   ideaMaker, KiriMoto and IceSL. **Done when** each gives what Moonraker gives, or a rule says why not.

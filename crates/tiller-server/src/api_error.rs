@@ -61,6 +61,8 @@ pub enum ApiError {
     NotInGcodes,
     #[error("Conflict")]
     PrintNotStarted,
+    #[error("the printer is neither printing nor paused")]
+    NothingToSteer,
     #[error(transparent)]
     Access(#[from] AccessError),
     #[error(
@@ -291,7 +293,7 @@ impl ApiError {
             }
 
             Self::VerbNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
-            Self::PrintNotStarted => StatusCode::CONFLICT,
+            Self::PrintNotStarted | Self::NothingToSteer => StatusCode::CONFLICT,
             Self::Body(rejection) => rejection.status(),
             Self::Access(error) => error.status(),
             Self::Door(error) => error.status(),

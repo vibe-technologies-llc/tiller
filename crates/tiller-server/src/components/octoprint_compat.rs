@@ -11,7 +11,7 @@ use tiller_klippy::Snapshot;
 use tiller_protocol::{
     Call as _, KlippyState, StatusTree,
     calls::{
-        printer::{RunGcode, StartPrint},
+        printer::{CancelPrint, PausePrint, ResumePrint, RunGcode, StartPrint},
         webcams::{Rotation, Webcam},
     },
     objects::{EXTRUDER, HEATER_BED, HEATERS, Heaters, JobState, PRINT_STATS},
@@ -84,6 +84,41 @@ struct Commands {
 }
 
 #[derive(Deserialize)]
+struct JobCommand {
+    command: String,
+    action: Option<String>,
+}
+
+#[derive(Clone, Copy)]
+enum Steering {
+    Pause,
+    Resume,
+    Toggle,
+    Cancel,
+}
+
+impl Steering {
+    fn of(JobCommand { command, action }: JobCommand) -> Result<Self, ApiError> {
+        match (command.as_str(), action.as_deref()) {
+            ("cancel", _) => Ok(Self::Cancel),
+            ("pause", None | Some("toggle")) => Ok(Self::Toggle),
+            ("pause", Some("pause")) => Ok(Self::Pause),
+            ("pause", Some("resume")) => Ok(Self::Resume),
+            ("pause", _) => Err(ApiError::UnsupportedCommand(action.unwrap_or_default())),
+            _ => Err(ApiError::UnsupportedCommand(command)),
+        }
+    }
+
+    fn method_in(self, state: State) -> &'static str {
+        match (self, state) {
+            (Self::Cancel, _) => CancelPrint::METHOD,
+            (Self::Resume, _) | (Self::Toggle, State::Paused) => ResumePrint::METHOD,
+            (Self::Pause | Self::Toggle, _) => PausePrint::METHOD,
+        }
+    }
+}
+
+#[derive(Deserialize)]
 struct Selection {
     command: String,
     #[serde(default)]
@@ -96,7 +131,7 @@ pub fn transfers() -> Router<App> {
         .route("/api/server", get(server))
         .route("/api/login", post(login))
         .route("/api/settings", get(settings))
-        .route("/api/job", get(job))
+        .route("/api/job", get(job).post(steer))
         .route("/api/printer", get(printer))
         .route("/api/printer/command", post(command))
         .route("/api/printerprofiles", get(printer_profiles))
@@ -267,6 +302,30 @@ async fn job(caller: Caller) -> Result<Json<Value>, ApiError> {
         },
         "state": state.text(),
     })))
+}
+
+async fn steer(
+    caller: Caller,
+    RawQuery(query): RawQuery,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<StatusCode, ApiError> {
+    let app = caller.admitted(METHOD)?;
+
+    let steering = Steering::of(asked(query, &headers, &body)?)?;
+    let state = app.klippy().read(State::of);
+
+    let method = steering.method_in(state);
+
+    caller.admitted(method)?;
+
+    if !matches!(state, State::Printing | State::Paused) {
+        return Err(ApiError::NothingToSteer);
+    }
+
+    caller.into_context().call(method, Map::new()).await?;
+
+    Ok(StatusCode::NO_CONTENT)
 }
 
 async fn printer(caller: Caller) -> Result<Json<Value>, ApiError> {

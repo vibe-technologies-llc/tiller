@@ -165,9 +165,15 @@ WebSocket upgrades included, in `Cf-Access-Jwt-Assertion`. `docs/remote.md` is t
 - **There is one upload.** `POST /api/files/local` belongs to the files component and is `/server/files/upload` with a
   `Location` under `api/files/moonraker`, where Cura then posts `select` to print what it sent.
 - **Each is admitted under the method it amounts to**: `printer.gcode.script` for a command, `printer.print.start`
-  for `select`, `octoprint_compat` for what only reads.
+  for `select`, `printer.print.pause`, `resume` or `cancel` for `POST /api/job`, `octoprint_compat` for what only reads.
 - **`/api/printer/command` runs each of its commands** and answers `{}`, refused or not, as Moonraker does: Cura's jog
   ends in the `G90` that must still run when the move before it was refused.
+- **`POST /api/job` is ours, not Moonraker's**: Cura's OctoPrint plugin (`fieldOfView/Cura-OctoPrintPlugin`) has its
+  monitor's buttons there. It posts `{"command": "pause"}` to pause, the same to resume a job `GET /api/job` called
+  `Paused` and `start` for one it did not, and `{"command": "cancel"}` to abort. A `pause` without an `action` is
+  OctoPrint's `toggle`, decided from what Klipper reports. With nothing printing or paused it is a 409. A refusal is
+  told in Klipper's words. `start` and `restart` are unsupported in every state: there is no selected file, and no print
+  starts from here.
 
 ## The printer
 

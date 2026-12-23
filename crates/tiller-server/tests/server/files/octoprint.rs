@@ -5,14 +5,15 @@ use std::{
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde_json::{Value, json};
+use tiller_config::Config;
 use tiller_protocol::objects::{JobState, PRINT_STATS};
 use tiller_server::Limits;
-use tokio::time::timeout;
+use tokio::time::{sleep, timeout};
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
 use crate::files::{
     metadata::IMAGE_64,
-    printer::{Form, LONG_PRINT, PATIENCE, Printer, Reply},
+    printer::{Form, LONG_PRINT, PATIENCE, Printer, Reply, no_computer},
 };
 
 const STRANGER: (&str, &str) = ("x-forwarded-for", "203.0.113.7");
@@ -407,4 +408,182 @@ async fn selecting_prints_only_a_gcode_file_that_can_start() {
     );
     assert_eq!(during_a_print, (409, Some("Conflict".to_owned())));
     assert_eq!(printer.klipper().scripts().len(), 1);
+}
+
+async fn posted_to_job(printer: &Printer, body: Value) -> (u16, Option<String>) {
+    let reply = printer.json("POST /api/job", body).await;
+    let message = (reply.status != 204).then(|| reply.message());
+
+    (reply.status, message)
+}
+
+async fn posted_while_the_print_moves(printer: &Printer, body: Value) -> (u16, Option<String>) {
+    let posted = posted_to_job(printer, body);
+    let moving = async {
+        loop {
+            printer.klipper().advance(Duration::from_secs(1)).unwrap();
+            sleep(Duration::from_millis(5)).await;
+        }
+    };
+
+    let answer = tokio::select! {
+        answer = posted => answer,
+        () = moving => unreachable!(),
+    };
+
+    printer.klipper().advance(Duration::from_secs(1)).unwrap();
+
+    answer
+}
+
+async fn prints_for_long(printer: &Printer) {
+    let moves = "G1 X200 F300\nG1 X0\n".repeat(20);
+
+    printer.put("gcodes/now.gcode", format!("G28\n{moves}"));
+    printer.starts_to_print("now.gcode").await;
+}
+
+#[tokio::test]
+async fn curas_monitor_pauses_resumes_and_cancels_a_print() {
+    let printer = beside_klipper().await;
+    let done = (204, None);
+    let pause_button = json!({"command": "pause"});
+
+    prints_for_long(&printer).await;
+
+    let paused = posted_while_the_print_moves(&printer, pause_button.clone()).await;
+
+    printer.sees_job(JobState::Paused).await;
+
+    let resumed = posted_while_the_print_moves(&printer, pause_button).await;
+
+    printer.sees_job(JobState::Printing).await;
+
+    let cancelled = posted_while_the_print_moves(&printer, json!({"command": "cancel"})).await;
+
+    printer.sees_job(JobState::Cancelled).await;
+
+    assert_eq!(
+        [paused, resumed, cancelled],
+        [done.clone(), done.clone(), done]
+    );
+}
+
+#[tokio::test]
+async fn a_pause_with_an_action_does_that_action_and_toggle_goes_both_ways() {
+    let printer = beside_klipper().await;
+    let pause = |action: &str| json!({"command": "pause", "action": action});
+
+    prints_for_long(&printer).await;
+
+    for (action, state) in [
+        ("toggle", JobState::Paused),
+        ("toggle", JobState::Printing),
+        ("pause", JobState::Paused),
+        ("pause", JobState::Paused),
+        ("resume", JobState::Printing),
+    ] {
+        let answer = posted_while_the_print_moves(&printer, pause(action)).await;
+
+        assert_eq!(answer, (204, None), "{action}");
+
+        printer.sees_job(state).await;
+    }
+
+    let unknown = posted_to_job(&printer, pause("sideways")).await;
+
+    assert_eq!(
+        unknown,
+        (400, Some("Unsupported Command: sideways".to_owned()))
+    );
+}
+
+#[tokio::test]
+async fn with_nothing_printing_a_job_command_is_a_conflict_and_nothing_is_started() {
+    let printer = beside_klipper().await;
+    let idle = (
+        409,
+        Some("the printer is neither printing nor paused".to_owned()),
+    );
+
+    printer.put("gcodes/now.gcode", LONG_PRINT);
+
+    for body in [
+        json!({"command": "pause"}),
+        json!({"command": "pause", "action": "pause"}),
+        json!({"command": "pause", "action": "resume"}),
+        json!({"command": "cancel"}),
+    ] {
+        assert_eq!(posted_to_job(&printer, body.clone()).await, idle, "{body}");
+    }
+
+    for command in ["start", "restart"] {
+        let unsupported = (400, Some(format!("Unsupported Command: {command}")));
+
+        assert_eq!(
+            posted_to_job(&printer, json!({"command": command})).await,
+            unsupported
+        );
+    }
+
+    assert_eq!(printer.klipper().scripts(), Vec::<String>::new());
+    assert_eq!(job_on(&printer)["state"], "standby");
+}
+
+#[tokio::test]
+async fn klippers_refusal_of_a_job_command_reaches_the_caller() {
+    let printer = beside_klipper().await;
+    let pause_button = json!({"command": "pause"});
+
+    prints_for_long(&printer).await;
+    posted_while_the_print_moves(&printer, pause_button.clone()).await;
+    printer.sees_job(JobState::Paused).await;
+
+    let moved_and_let_go = printer
+        .json(
+            "POST /printer/gcode/script",
+            json!({"script": "G1 X100 F6000\nM84"}),
+        )
+        .await;
+    let refused = posted_while_the_print_moves(&printer, pause_button).await;
+
+    assert_eq!(moved_and_let_go.status, 200);
+    assert_eq!(refused.0, 400);
+    assert!(
+        refused.1.as_ref().unwrap().contains("Must home"),
+        "{refused:?}"
+    );
+    assert_eq!(job_on(&printer)["state"], "paused");
+}
+
+#[tokio::test]
+async fn a_stranger_cannot_steer_a_print_even_where_logins_are_forced() {
+    let mut forced = Config::default();
+
+    forced.access.force_logins = true;
+
+    let printer =
+        Printer::start_beside_klipper_configured(no_computer(), Limits::default(), forced).await;
+    let kind = ("content-type", "application/json");
+
+    let created = printer
+        .json(
+            "POST /access/user",
+            json!({"username": "ada", "password": "correct horse"}),
+        )
+        .await;
+
+    assert_eq!(created.status, 200, "{}", created.message());
+
+    for headers in [[kind, STRANGER].as_slice(), [kind].as_slice()] {
+        for body in [r#"{"command": "cancel"}"#, "not json"] {
+            let reply = printer
+                .http("POST /api/job", headers, body.as_bytes())
+                .await;
+
+            assert_eq!(reply.status, 401, "{body}");
+        }
+    }
+
+    assert_eq!(printer.klipper().scripts(), Vec::<String>::new());
 }
