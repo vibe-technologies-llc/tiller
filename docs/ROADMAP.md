@@ -261,8 +261,16 @@ what has to land first. Sections are in the order to work through them, and so a
   events, with a camera picture. **Done when** each is tested against a pretend service.
 - **[M] MQTT.** Status out, API in, Home Assistant discovery. **Done when** a broker in
   a test sees a print.
-- **[S] Sensors and lights.** `server.sensors.*` and WLED. **Done when** a pretend strip
-  follows a print's state.
+- **[L] [needs: Fans, outputs, lights and macros on the dashboard] Addressable lights.** ARGB strips built in, those on Klipper's
+  own pins (`neopixel`, `dotstar`) and those on a WLED controller. A page in both apps: the strip drawn as it is, divided into
+  named parts (chamber, logo, nozzle), colour and brightness for each, scenes, and what the light does by itself: heating as a
+  bar that fills, progress along the strip, paused, failed, done, off after a while. Works with nothing set up but which strip,
+  and everything can be changed, with a preview before it is kept. Animations run on WLED itself. On Klipper's pins every change is
+  a command among the print's own, so during a print they are few, bounded and never waited for, and smooth animation is left
+  to when nothing prints. A strip that does not answer never holds up a print. Mainsail's calls for WLED (`machine.wled.*`) are
+  served. **Done when** a pretend strip of each kind follows a simulated print from heating to done, and the number of commands sent to
+  Klipper during it stays under a bound a test holds.
+- **[S] Sensors.** `server.sensors.*`. **Done when** a pretend sensor's values are seen in Mainsail and kept for its curve.
 
 ## Coming from Moonraker
 
