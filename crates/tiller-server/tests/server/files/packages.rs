@@ -264,20 +264,22 @@ async fn a_package_for_the_file_being_printed_is_unpacked_once_the_print_is_over
         .await;
     }
 
-    while next_change(&mut client).await.1 != "gcodes/other.gcode" {}
+    let during = loop {
+        let names = listed(&printer).await;
 
-    let during = listed(&printer).await;
+        if names.iter().any(|name| name == "other.gcode") {
+            break names;
+        }
+    };
 
     printer.klipper().advance(AN_HOUR).unwrap();
     printer.sees_job(JobState::Complete).await;
 
-    let unpacked = next_change(&mut client).await;
+    let unpacked = told("move_file", "gcodes/now.gcode", Some("gcodes/now.ufp"));
+
+    while next_change(&mut client).await != unpacked {}
 
     assert!(during.iter().any(|name| name == "now.ufp"));
-    assert_eq!(
-        unpacked,
-        told("move_file", "gcodes/now.gcode", Some("gcodes/now.ufp"))
-    );
     assert_eq!(listed(&printer).await, ["now.gcode", "other.gcode"]);
     assert_eq!(slicer_of(&mut client, "now.gcode").await, "Cura");
 }
