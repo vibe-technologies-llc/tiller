@@ -9,10 +9,10 @@ use crate::vault::pretend::Mood;
 const LOGINS: &str = "access.login";
 const RENEWALS: &str = "access.refresh_jwt";
 const LOGOUTS: &str = "access.logout";
-const WAYS: [Way; 2] = [Way::ApiKey, Way::User];
+pub(super) const WAYS: [Way; 2] = [Way::ApiKey, Way::User];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Way {
+pub(super) enum Way {
     ApiKey,
     User,
 }
@@ -36,7 +36,7 @@ impl Bench {
         bench
     }
 
-    fn signed_in(cx: &mut TestAppContext, server: &Server, way: Way) -> Self {
+    pub(super) fn signed_in(cx: &mut TestAppContext, server: &Server, way: Way) -> Self {
         let mut bench = Self::asked_for_a_key(cx, server);
 
         bench.show_a_key(way);

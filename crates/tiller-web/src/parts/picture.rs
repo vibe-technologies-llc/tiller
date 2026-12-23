@@ -1,14 +1,90 @@
 use leptos::prelude::*;
+use tiller_client::{Session, Ticket, with_token};
+use tiller_protocol::Secret;
 
 use super::icon::{Glyph, Icon};
-use crate::link::expect_link;
+use crate::link::{Feed, Link, expect_link};
+
+#[derive(Clone, PartialEq)]
+enum Source {
+    Nothing,
+    At { path: String, address: String },
+    Refused { path: String },
+}
+
+#[derive(Clone)]
+enum Way {
+    Open,
+    Behind(Option<Ticket<Secret>>),
+}
+
+#[derive(Clone, Copy)]
+struct Request {
+    link: Link,
+    asked: RwSignal<Option<(String, Way)>>,
+}
+
+impl Request {
+    fn new(link: Link) -> Self {
+        Self {
+            link,
+            asked: RwSignal::new(None),
+        }
+    }
+
+    fn make(self, path: Option<String>) {
+        let asked = path.map(|path| {
+            let way = if self.link.read(Session::needs_a_token) {
+                Way::Behind(self.link.ask_for_a_token())
+            } else {
+                Way::Open
+            };
+
+            (path, way)
+        });
+
+        self.asked.set(asked);
+    }
+
+    fn follow(self) -> Memo<Source> {
+        self.link.follow(Feed::Answers, move |_| {
+            self.asked.with(|asked| {
+                let Some((path, way)) = asked else {
+                    return Source::Nothing;
+                };
+                let path = path.clone();
+
+                match way {
+                    Way::Open => Source::At {
+                        address: path.clone(),
+                        path,
+                    },
+
+                    Way::Behind(None) => Source::Refused { path },
+
+                    Way::Behind(Some(token)) => match token.outcome() {
+                        None => Source::Nothing,
+                        Some(Ok(token)) => Source::At {
+                            address: with_token(&path, token),
+                            path,
+                        },
+                        Some(Err(_)) => Source::Refused { path },
+                    },
+                }
+            })
+        })
+    }
+}
 
 #[component]
 pub fn Picture(#[prop(into)] path: Signal<Option<String>>) -> impl IntoView {
-    let is_old = expect_link().is_old();
+    let link = expect_link();
+    let is_old = link.is_old();
     let missing = RwSignal::new(None::<String>);
+    let request = Request::new(link);
+    let source = request.follow();
 
-    let shown = Memo::new(move |_| {
+    let wanted = Memo::new(move |_| {
         path.get()
             .filter(|path| missing.read().as_ref() != Some(path))
     });
@@ -19,23 +95,95 @@ pub fn Picture(#[prop(into)] path: Signal<Option<String>>) -> impl IntoView {
         }
     });
 
-    let picture = move || match shown.get() {
-        Some(path) => {
-            let source = path.clone();
+    Effect::new(move |_| request.make(wanted.get()));
 
-            view! {
-                <img
-                    src=source
-                    alt=""
-                    decoding="async"
-                    on:error=move |_| missing.set(Some(path.clone()))
-                />
-            }
-            .into_any()
+    Effect::new(move |_| {
+        if let Source::Refused { path } = source.get() {
+            missing.set(Some(path));
         }
+    });
 
-        None => view! { <Glyph icon=Icon::Viewer /> }.into_any(),
+    let picture = move || match source.get() {
+        Source::At { path, address } => view! {
+            <img
+                src=address
+                alt=""
+                decoding="async"
+                on:error=move |_| missing.set(Some(path.clone()))
+            />
+        }
+        .into_any(),
+
+        Source::Nothing | Source::Refused { .. } => {
+            view! { <Glyph icon=Icon::Viewer /> }.into_any()
+        }
     };
 
     view! { <div class="picture">{picture}</div> }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+    use tiller_client::Credential;
+
+    use super::*;
+    use crate::{bench::Bench, browser::since_the_epoch};
+
+    const PATH: &str = "/server/files/gcodes/.thumbs/benchy.png?modified=1";
+    const ASKING: &str = "access.oneshot_token";
+
+    fn address(source: &Source) -> Option<&str> {
+        match source {
+            Source::At { address, .. } => Some(address),
+            Source::Nothing | Source::Refused { .. } => None,
+        }
+    }
+
+    fn tokens_asked_for(bench: &Bench) -> usize {
+        bench
+            .answer_everything()
+            .iter()
+            .filter(|(method, _)| method == ASKING)
+            .count()
+    }
+
+    #[test]
+    fn a_picture_on_a_trusted_connection_keeps_its_address() {
+        let bench = Bench::with(json!({}));
+        let request = Request::new(bench.link);
+        let source = request.follow();
+
+        request.make(Some(PATH.to_owned()));
+
+        assert_eq!(address(&source.get_untracked()), Some(PATH));
+        assert_eq!(tokens_asked_for(&bench), 0);
+    }
+
+    #[test]
+    fn a_picture_behind_a_login_brings_a_token_of_its_own_each_time_it_is_asked_for() {
+        let bench = Bench::with(json!({}));
+
+        bench.link.change(|session| {
+            session.sign_in(since_the_epoch(), Credential::ApiKey("key".to_owned()));
+        });
+        bench.answer_everything();
+
+        let request = Request::new(bench.link);
+        let source = request.follow();
+
+        request.make(Some(PATH.to_owned()));
+
+        assert_eq!(address(&source.get_untracked()), None);
+        assert_eq!(tokens_asked_for(&bench), 1);
+        assert_eq!(
+            address(&source.get_untracked()),
+            Some(format!("{PATH}&token=ok").as_str())
+        );
+        assert_eq!(tokens_asked_for(&bench), 0);
+
+        request.make(Some(PATH.to_owned()));
+
+        assert_eq!(tokens_asked_for(&bench), 1);
+    }
 }

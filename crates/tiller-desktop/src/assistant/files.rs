@@ -3,7 +3,7 @@ use std::time::Duration;
 use gpui::{AsyncApp, WeakEntity};
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 use serde_json::{Value, json};
-use tiller_client::{CallError, Session, SessionError};
+use tiller_client::{CallError, Session, SessionError, with_token};
 use tiller_link::{Errand, Fetch, LinkError, Wanted};
 use tiller_protocol::{
     Call,
@@ -301,13 +301,14 @@ impl Reach {
         largest: usize,
         cx: &mut AsyncApp,
     ) -> Result<Vec<u8>, Trouble> {
-        let path = match self.ask(&GetOneShotToken {}, cx).await {
-            Ok(pass) => format!(
-                "{path}?token={}",
-                utf8_percent_encode(pass.reveal(), NON_ALPHANUMERIC)
-            ),
-            Err(Trouble::Theirs(_)) => path,
-            Err(trouble) => return Err(trouble),
+        let path = if self.look(Session::needs_a_token, cx)? {
+            match self.ask(&GetOneShotToken {}, cx).await {
+                Ok(token) => with_token(&path, &token),
+                Err(Trouble::Theirs(_)) => path,
+                Err(trouble) => return Err(trouble),
+            }
+        } else {
+            path
         };
         let (address, pass) = self
             .0

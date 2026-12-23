@@ -4,6 +4,7 @@ use super::*;
 
 const LIMIT: Duration = Duration::from_secs(10);
 const PATH: &str = "/server/files/gcodes/.thumbs/benchy%20one-300x300.png?modified=1706359465";
+const PATH_WITHOUT_QUERY: &str = "/server/files/gcodes/.thumbs/benchy%20one-300x300.png";
 
 struct Told {
     asked: String,
@@ -148,7 +149,7 @@ async fn what_is_answered_instead_of_a_file_is_named() {
     let full = problem_after(b"HTTP/1.1 503 Service Unavailable\r\n\r\n").await;
     let something_else = problem_after(b"SSH-2.0-OpenSSH_10.0\r\n").await;
 
-    assert!(matches!(missing, LinkError::NothingThere { path, .. } if path == PATH));
+    assert!(matches!(missing, LinkError::NothingThere { path, .. } if path == PATH_WITHOUT_QUERY));
     assert!(matches!(locked, LinkError::Unauthorised(_)));
     assert!(matches!(full, LinkError::TurnedDown { status: 503, .. }));
     assert!(matches!(something_else, LinkError::NotAPrintersServer(_)));

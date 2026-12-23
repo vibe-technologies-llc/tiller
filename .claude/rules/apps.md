@@ -55,6 +55,11 @@ browser has every control someone in the native app has.
   what Klipper reports never overwrites a field somebody is typing in.
 - **Pictures of a print are limited** by `LARGEST_PICTURE` in bytes and `LONGEST_SIDE` in pixels, before they are fetched and
   again when decoded. Until one is there, or where none comes, an icon keeps its room.
+- **A picture behind a login brings a one-shot token**, since an `<img>` sends no header and `Authorization` in `Fetch` is
+  Cloudflare's. `Session::needs_a_token` says when, which is while it holds a credential: a session without one was let in on
+  trust, and its addresses stay as they are, for the browser's cache. `with_token` puts it on the path. It is asked for right
+  before each request and never used twice, so an app shows no address again whose token is spent. The assistant's files go
+  the same way.
 - **`Icon` is the list of icons**, one for each file of `assets/icons`, with its drawing and the page it stands for. A new
   one is a file and a line in `icon.rs`.
 - **`Trouble` words the banner**, `Page::will_hold` an empty page, and `Notices` is the pile of toasts: three at once, equal
@@ -203,7 +208,8 @@ transport and keeps to the same rules.
 - **`Fetch` is one errand over HTTP/1.0** on a thread of its own, up to a size and a time: a whole file, a part of one, or a form
   handed over (`Errand`). Dropping it gives up. It sends no credential of the printer's, and Cloudflare's token only when it is
   `Wanted` with one; `Request::written` in `fetch.rs` is the one place that writes it. Where the printer needs one, the path
-  carries a one-shot token, so a path never goes into words for a person or a log.
+  carries a one-shot token, so a path never goes into words for a person or a log, and `LinkError::NothingThere` keeps it
+  without its query.
 - **An address without a scheme takes no path**, since `http` and `https` would be equally likely. With a path the
   port is the scheme's own; without one `http` means Moonraker's 7125.
 

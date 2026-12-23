@@ -393,3 +393,35 @@ fn a_wrong_key_that_waited_is_refused_once_and_a_person_is_asked() {
     assert!(session.wants_a_key());
     assert_eq!(session.rejection(), Some(&Rejection::ApiKey));
 }
+
+#[test]
+fn a_token_to_fetch_with_is_needed_only_by_a_session_that_holds_a_credential() {
+    let mut gate = Gate::new();
+    let mut trusted = session();
+
+    gate.is_at_home = true;
+    gate.open(&mut trusted, seconds(1));
+
+    assert_eq!(trusted.phase(), Phase::Live);
+    assert!(!trusted.needs_a_token());
+
+    for credential in [
+        Credential::ApiKey(KEY.to_owned()),
+        Credential::Password {
+            username: "anna".to_owned(),
+            password: PASSWORD.to_owned(),
+        },
+    ] {
+        let mut gate = Gate::new();
+        let mut session = session_showing(credential);
+
+        gate.open(&mut session, seconds(1));
+
+        assert_eq!(session.phase(), Phase::Live);
+        assert!(session.needs_a_token());
+
+        session.closed();
+
+        assert!(session.needs_a_token());
+    }
+}

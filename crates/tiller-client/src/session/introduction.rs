@@ -86,6 +86,10 @@ impl Session {
         self.introduction.credential.as_ref()
     }
 
+    pub fn needs_a_token(&self) -> bool {
+        self.credential().is_some()
+    }
+
     pub fn rejection(&self) -> Option<&Rejection> {
         self.introduction.rejection.as_ref()
     }

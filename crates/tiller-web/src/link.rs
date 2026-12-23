@@ -11,8 +11,9 @@ use tiller_client::{
     SessionOptions, Ticket,
 };
 use tiller_protocol::{
-    WEBSOCKET_PATH,
+    Secret, WEBSOCKET_PATH,
     calls::{
+        access::GetOneShotToken,
         printer::Acknowledged,
         server::{ClientKind, GetServerInfo},
     },
@@ -210,6 +211,10 @@ impl Link {
         })
         .map_err(|notice| self.toasts.show(notice))
         .ok()
+    }
+
+    pub fn ask_for_a_token(self) -> Option<Ticket<Secret>> {
+        self.turn(|line| line.session.call(&GetOneShotToken {}).ok())
     }
 
     pub fn read_prints(self, reach: Reach) {

@@ -4,8 +4,9 @@ use gpui::{
     AnyElement, Context, Div, Entity, ImageDecodeLimits, ImageDecoder, ImageFormat, IntoElement,
     ObjectFit, Render, RenderImage, Task, Window, div, img, prelude::*, px,
 };
-use tiller_client::{LARGEST_PICTURE, LONGEST_SIDE, Phase, Session};
+use tiller_client::{LARGEST_PICTURE, LONGEST_SIDE, Phase, Session, with_token};
 use tiller_link::{Errand, Fetch, Wanted};
+use tiller_protocol::calls::access::GetOneShotToken;
 
 use crate::{
     connection::{Connection, Feed, Heard},
@@ -115,6 +116,41 @@ impl Picture {
             return;
         };
 
+        let token = self.connection.update(cx, |connection, _| {
+            connection
+                .read(Session::needs_a_token)
+                .then(|| connection.ask(&GetOneShotToken {}))
+        });
+
+        self.stage = Stage::Fetching(cx.spawn(async move |this, cx| {
+            let path = match token {
+                None => Some(path),
+                Some(Ok(asked)) => asked
+                    .answer()
+                    .await
+                    .ok()
+                    .map(|token| with_token(&path, &token)),
+                Some(Err(_)) => None,
+            };
+            let image = match path {
+                Some(path) => match this.update(cx, |picture, cx| picture.download(path, cx)) {
+                    Ok(download) => download.await,
+                    Err(_) => return,
+                },
+
+                None => None,
+            };
+
+            let _the_picture_may_be_gone = this.update(cx, |picture, cx| {
+                picture.turn(
+                    image.map_or(Stage::Missing, |image| Stage::Shown(Arc::new(image))),
+                    cx,
+                );
+            });
+        }));
+    }
+
+    fn download(&self, path: String, cx: &mut Context<Self>) -> Task<Option<RenderImage>> {
         let (address, pass) = self.connection.read(cx).is_answering_at();
 
         let wanted = Wanted {
@@ -127,20 +163,8 @@ impl Picture {
         };
         let decoder = Arc::clone(cx.image_decoder());
 
-        let fetched = cx
-            .background_executor()
-            .spawn(async move { fetch(wanted, &*decoder).await });
-
-        self.stage = Stage::Fetching(cx.spawn(async move |this, cx| {
-            let image = fetched.await;
-
-            let _the_picture_may_be_gone = this.update(cx, |picture, cx| {
-                picture.turn(
-                    image.map_or(Stage::Missing, |image| Stage::Shown(Arc::new(image))),
-                    cx,
-                );
-            });
-        }));
+        cx.background_executor()
+            .spawn(async move { fetch(wanted, &*decoder).await })
     }
 
     fn turn(&mut self, stage: Stage, cx: &mut Context<Self>) {

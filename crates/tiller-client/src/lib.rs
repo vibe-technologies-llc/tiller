@@ -24,6 +24,7 @@ mod macro_form;
 mod macro_list;
 mod notice;
 mod notices;
+mod one_shot;
 mod options;
 mod output;
 mod page;
@@ -79,6 +80,7 @@ pub use self::{
     macro_list::MacroList,
     notice::Notice,
     notices::{Notices, Told},
+    one_shot::with_token,
     options::SessionOptions,
     output::{Knob, Output, ShownOutput},
     page::Page,

@@ -386,7 +386,10 @@ fn understand(read: &[u8], address: &Address) -> Result<Option<Head>, LinkError>
 fn nothing_there(address: &Address, path: &str) -> LinkError {
     LinkError::NothingThere {
         address: address.clone(),
-        path: path.to_owned(),
+        path: path
+            .split_once('?')
+            .map_or(path, |(before, _)| before)
+            .to_owned(),
     }
 }
 

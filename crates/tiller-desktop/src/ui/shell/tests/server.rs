@@ -44,6 +44,10 @@ struct Printer {
     prints: Vec<Value>,
     files: BTreeMap<String, String>,
     changed_at: f64,
+    issued: usize,
+    unspent: Vec<String>,
+    spent: usize,
+    refused_pictures: usize,
 }
 
 #[derive(Default)]
@@ -211,7 +215,16 @@ impl Printer {
                 ]
             }}}}),
             "server.files.list" => self.listed(request["params"]["root"].as_str().unwrap()),
-            "access.oneshot_token" => json!("ONESHOT"),
+
+            "access.oneshot_token" => {
+                self.issued += 1;
+
+                let token = format!("ONESHOT{}", self.issued);
+
+                self.unspent.push(token.clone());
+                json!(token)
+            }
+
             "server.temperature_store" => json!({}),
             "printer.gcode.help" => json!({"BED_MESH_CLEAR": "Clear the Mesh"}),
             "server.gcode_store" => json!({"gcode_store": []}),
@@ -226,6 +239,25 @@ impl Printer {
             }),
 
             _ => json!({"jsonrpc": "2.0", "id": request["id"], "result": result}),
+        }
+    }
+
+    fn lets_a_picture_out(&mut self, target: &str) -> bool {
+        if !self.forces_logins {
+            return true;
+        }
+
+        let fresh = target
+            .split_once("token=")
+            .and_then(|(_, token)| self.unspent.iter().position(|unspent| unspent == token));
+
+        if let Some(at) = fresh {
+            self.unspent.remove(at);
+            self.spent += 1;
+            true
+        } else {
+            self.refused_pictures += 1;
+            false
         }
     }
 
@@ -273,6 +305,10 @@ impl Server {
             prints: Vec::new(),
             files: BTreeMap::new(),
             changed_at: 1.0,
+            issued: 0,
+            unspent: Vec::new(),
+            spent: 0,
+            refused_pictures: 0,
         };
         let mut server = Self {
             port: 0,
@@ -360,6 +396,18 @@ impl Server {
 
         server.printer.lock().forces_logins = true;
         server
+    }
+
+    pub fn force_logins(&self) {
+        self.printer.lock().forces_logins = true;
+    }
+
+    pub fn tokens_spent_on_pictures(&self) -> usize {
+        self.printer.lock().spent
+    }
+
+    pub fn pictures_refused(&self) -> usize {
+        self.printer.lock().refused_pictures
     }
 
     pub fn is_served_under(&self, host: &'static str) {
@@ -488,9 +536,8 @@ async fn serve_a_file(mut stream: TcpStream, printer: Arc<Mutex<Printer>>) {
         }
 
         let head = String::from_utf8_lossy(&asked).into_owned();
-        let path = head
-            .split_whitespace()
-            .nth(1)
+        let target = head.split_whitespace().nth(1).unwrap_or_default();
+        let path = Some(target)
             .and_then(|path| path.strip_prefix("/server/files/"))
             .and_then(|path| path.split('?').next())
             .map_or_default(|path| percent_decode_str(path).decode_utf8_lossy());
@@ -510,6 +557,13 @@ async fn serve_a_file(mut stream: TcpStream, printer: Arc<Mutex<Printer>>) {
                 .push(format!("{UPLOAD} {}", String::from_utf8_lossy(&body)));
             b"{}".to_vec()
         } else if path.starts_with(FOLDER_OF_PICTURES) {
+            if !printer.lock().lets_a_picture_out(target) {
+                stream
+                    .write_all(b"HTTP/1.0 401 Unauthorized\r\nContent-Length: 0\r\n\r\n")
+                    .await?;
+                return stream.shutdown().await;
+            }
+
             PICTURE.to_vec()
         } else {
             printer

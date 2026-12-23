@@ -4,14 +4,19 @@ use gpui::{
     Entity, Modifiers, MouseButton, TestAppContext, TestBackgroundExecutorExt as _, point, px, size,
 };
 use serde_json::{Value, json};
-use tiller_client::ShownOutput;
+use tiller_client::{Phase, ShownOutput};
 
-use super::{Bench, server::Server};
+use super::{
+    Bench,
+    server::Server,
+    signing_in::{WAYS, Way},
+};
 use crate::ui::pages::{Dashboard, Draws};
 
 const BED: &str = "Target of Bed";
 const SET_BED: &str = "Set Bed";
 const BED_OFF: &str = "Turn Bed off";
+const ONE_SHOT: &str = "access.oneshot_token";
 const PAUSE: &str = "printer.print.pause";
 const RESUME: &str = "printer.print.resume";
 const CANCEL: &str = "printer.print.cancel";
@@ -327,6 +332,39 @@ fn the_picture_of_what_is_printed_is_fetched_and_shown(cx: &mut TestAppContext) 
     let mut bench = Bench::live(cx, &server);
 
     bench.until("the picture is shown", Bench::shows_a_picture);
+
+    assert_eq!(server.heard(ONE_SHOT), 0);
+}
+
+#[gpui::test]
+fn a_picture_behind_a_login_is_shown_with_a_new_token_each_time(cx: &mut TestAppContext) {
+    for way in WAYS {
+        shows_the_picture_behind_a_login(cx, way);
+    }
+}
+
+fn shows_the_picture_behind_a_login(cx: &mut TestAppContext, way: Way) {
+    let mut server = Server::start("ready", "printing");
+
+    server.force_logins();
+
+    let mut bench = Bench::signed_in(cx, &server, way);
+
+    bench.until("the picture is shown", Bench::shows_a_picture);
+
+    let first = server.tokens_spent_on_pictures();
+
+    server.go_away();
+    bench.until("the link is down", |bench| {
+        bench.phase() == Some(Phase::Offline)
+    });
+    server.change_the_files();
+    server.come_back();
+    bench.until("the changed picture is fetched and shown", |bench| {
+        server.tokens_spent_on_pictures() > first && bench.shows_a_picture()
+    });
+
+    assert_eq!(server.pictures_refused(), 0, "{way:?}");
 }
 
 #[gpui::test]

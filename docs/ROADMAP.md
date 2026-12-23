@@ -22,6 +22,10 @@ what has to land first. Sections are in the order to work through them, and so a
   Mainsail and KlipperScreen run a print through `tillerd`, and
   "upload and print" prints from OrcaSlicer, PrusaSlicer and Cura.
 
+- **[S] A port taken while the pretend server is away.** `Server::come_back` in `tiller-desktop`'s tests binds the port it
+  had, which another test's process may get meanwhile: with a few dozen at once one run in some hundred fails with
+  "Address already in use". **Done when** a test that goes away and comes back passes a few thousand times side by side.
+
 ## Files and jobs
 
 - **[S] A package a full disk kept packed.** A `.ufp` that is copied in without room to unpack it counts as refused like a
@@ -74,9 +78,6 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[M] [needs: Settings and themes] The dashboard laid out by its owner.** Which cards, in what order and how wide, and
   temperature presets that set several heaters with one press. In both. **Done when** a card moved and a preset saved in
   one app are there in the other.
-- **[S] Pictures where a login is asked for.** An `<img>` sends no header and `Fetch` no credential, so such a printer's print
-  has an icon. The website takes Moonraker's one-shot token, `Fetch` the session's `Credential`. **Done when** both show
-  the picture from a server that forces logins.
 - **[S] [needs: Saving the configuration during a print] Keeping a tuned Z offset.** The offset tuned on the dashboard is lost
   when Klipper restarts. `Z_OFFSET_APPLY_PROBE` or `Z_OFFSET_APPLY_ENDSTOP` with `SAVE_CONFIG` keeps it. In both. **Done
   when** an offset tuned in one print is there after a restart.
@@ -193,7 +194,7 @@ what has to land first. Sections are in the order to work through them, and so a
 
 - **[M] Signing in from the website and the phones.** `Session::sign_in` and `sign_out` and the words are there, and the
   desktop app uses them. The website asks `access.info` over HTTP first, since a browser cannot tell a refused WebSocket
-  from a server that is away. **Done when** a printer with `force_logins` is used from each app, and signing out ends
+  from a server that is away. **Done when** a printer with `force_logins` is used from each app, its print's picture shown, and signing out ends
   every open window.
 - **[M] [needs: The Android app] Home and away on the phones.** `tiller-link` keeps both addresses, changes over and renews, and
   `tiller-client` words it. The phones' boundary takes one address and no pass: it needs both, `PassNews`, a landing by
