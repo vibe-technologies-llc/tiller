@@ -597,6 +597,40 @@ fn a_reading_of_an_output_or_a_light_redraws_its_own_row(cx: &mut TestAppContext
 }
 
 #[gpui::test]
+fn a_reason_that_all_of_a_card_shares_stands_in_it_once(cx: &mut TestAppContext) {
+    const SAID: [&str; 3] = [
+        "said once in Extrude and tune",
+        "said once in Fans and outputs",
+        "said once in Lights",
+    ];
+    const BELOW: [&str; 6] = [
+        "reason Speed",
+        "reason Flow",
+        "reason Part fan",
+        "reason Exhaust",
+        "reason Brightness",
+        "readiness to extrude",
+    ];
+
+    let server = Server::equipped("standby");
+    let mut bench = Bench::equipped(cx, &server);
+
+    assert!(SAID.iter().all(|line| !bench.shows(line)));
+    assert!(bench.shows("readiness to extrude"));
+
+    server.report(&json!({"webhooks": {"state": "shutdown", "state_message": "Stopped"}}));
+    bench.until("the lights say it", |bench| bench.shows(SAID[2]));
+
+    for line in SAID {
+        assert!(bench.shows(line), "{line}");
+    }
+
+    for line in BELOW {
+        assert!(!bench.shows(line), "{line}");
+    }
+}
+
+#[gpui::test]
 fn a_printer_without_them_has_no_card_for_outputs_lights_or_macros(cx: &mut TestAppContext) {
     let server = Server::start("ready", "standby");
     let mut bench = Bench::equipped(cx, &server);

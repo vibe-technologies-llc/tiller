@@ -89,7 +89,7 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
   The header stays outside both: the emergency stop works over an open question. A dialog focuses its safe
   answer and gives focus back to what opened it.
 - **A button or a slider that is off stays focusable**, `aria-disabled` with its reason, never `disabled`. A button shows it
-  when pressed, a slider below itself.
+  when pressed, a slider below itself, or in the one line of `SayOnce` above it, which `aria-describedby` then points at.
 - **Enter held down presses a button once.** A browser clicks for every repeat, and jogs add up.
 - **Leptos writes a true boolean attribute without a value and leaves out a false one**: select `[data-on]`, not
   `[data-on="true"]`. ARIA states are written as the words `"true"` and `"false"`.

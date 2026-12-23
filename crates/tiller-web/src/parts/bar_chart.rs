@@ -5,9 +5,9 @@ use leptos::{
     html,
     prelude::*,
 };
-use tiller_client::{Bar, BarSeries, Bars, Column, Mark};
-use wasm_bindgen::JsCast as _;
-use web_sys::Element;
+use tiller_client::{Bar, BarSeries, Bars, Column};
+
+use super::plot::{labels, share_under};
 
 const HEIGHT: f64 = 180.0;
 const WIDTH_BEFORE_IT_IS_MEASURED: f64 = 480.0;
@@ -137,17 +137,6 @@ fn readout(bar: Bar, column: Column, width: f64) -> impl IntoView {
     }
 }
 
-fn labels(marks: &[Mark], side: &str, whole: f64) -> impl IntoView + use<> {
-    marks
-        .iter()
-        .map(|mark| {
-            let place = format!("{side}:{:.2}%", mark.at / whole * 100.0);
-
-            view! { <span style=place>{mark.label.clone()}</span> }
-        })
-        .collect_view()
-}
-
 fn grid(drawn: &Bars, width: f64) -> String {
     let lines: Vec<_> = drawn
         .levels
@@ -176,15 +165,6 @@ fn outline(bars: &[Bar]) -> String {
     }
 
     path
-}
-
-fn share_under(event: &PointerEvent) -> Option<f64> {
-    let area = event
-        .current_target()
-        .and_then(|target| target.dyn_into::<Element>().ok())?
-        .get_bounding_client_rect();
-
-    Some((f64::from(event.client_x()) - area.left()) / area.width())
 }
 
 fn moved_by(key: &str, from: Option<usize>, series: &BarSeries) -> Option<usize> {

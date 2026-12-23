@@ -10,7 +10,7 @@ use crate::{
     connection::Connection,
     ui::{
         parts::{
-            bar_chart::BarChart, card::Card, figures::Figures, ranking::Ranking, segments::Segments,
+            bar_chart::BarChart, card::Card, choice::Choice, figures::Figures, ranking::Ranking,
         },
         skin::Skin,
     },
@@ -198,13 +198,14 @@ impl Render for StatisticsPanel {
             .into_iter()
             .position(|span| span == self.span)
             .unwrap_or_default();
-        let segments = Segments::new(
+        let spans = Choice::new(
             "span",
             "Time",
             Span::ALL.map(Span::label),
             selected,
             move |index, _, cx| panel.update(cx, |panel, cx| panel.choose(Span::ALL[index], cx)),
-        );
+        )
+        .segmented();
         let when = self
             .reading
             .clone()
@@ -225,7 +226,7 @@ impl Render for StatisticsPanel {
                     .flex_wrap()
                     .items_center()
                     .gap(px(12.0))
-                    .child(segments)
+                    .child(spans)
                     .child(div().text_color(skin.muted).child(when)),
             )
             .child(below)

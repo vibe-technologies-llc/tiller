@@ -35,6 +35,7 @@ mod readiness;
 mod recognition;
 mod scale;
 mod session;
+mod shared_reason;
 mod shortcut;
 mod shown_axis;
 mod shown_job;
@@ -95,6 +96,7 @@ pub use self::{
     recognition::{Recognition, Verdict},
     scale::{Misfit, Scale},
     session::{Known, Phase, Remembered, Session},
+    shared_reason::shared_reason,
     shortcut::{STOP_KEY, Shortcut},
     shown_axis::ShownAxis,
     shown_job::ShownJob,

@@ -24,6 +24,7 @@ pub struct Slider {
     scale: Scale,
     reported: f64,
     refused: Option<SharedString>,
+    said_above: Option<SharedString>,
     grip: Grip,
     bounds: Bounds<Pixels>,
     focus: FocusHandle,
@@ -51,6 +52,7 @@ impl Slider {
             scale,
             reported,
             refused: None,
+            said_above: None,
             grip: Grip::new(on_release, cx),
             bounds: Bounds::default(),
             focus: cx.focus_handle().tab_stop(true),
@@ -90,6 +92,19 @@ impl Slider {
             self.refused = reason;
             cx.notify();
         }
+    }
+
+    pub fn say_above(&mut self, reason: Option<SharedString>, cx: &mut Context<Self>) {
+        if self.said_above != reason {
+            self.said_above = reason;
+            cx.notify();
+        }
+    }
+
+    fn own_reason(&self) -> Option<SharedString> {
+        self.refused
+            .clone()
+            .filter(|reason| self.said_above.as_ref() != Some(reason))
     }
 
     fn head(&self, value: String, skin: Skin) -> impl IntoElement {
@@ -228,6 +243,9 @@ impl Render for Slider {
             .rounded(px(6.0))
             .focus_visible(|track| skin.ring(track))
             .on_key_down(cx.listener(Self::press_key))
+            .when_some(self.refused.clone(), |track, reason| {
+                track.aria_disabled(true).aria_description(reason)
+            })
             .when(!is_refused, |track| {
                 track.cursor_pointer().on_mouse_down(
                     MouseButton::Left,
@@ -259,14 +277,17 @@ impl Render for Slider {
                     ),
             );
 
+        let reason_selector = format!("reason {}", self.label);
+
         div()
             .id("slider")
             .flex()
             .flex_col()
             .child(self.head(value, skin))
             .child(track)
-            .children(self.refused.clone().map(|reason| {
+            .children(self.own_reason().map(|reason| {
                 div()
+                    .debug_selector(|| reason_selector)
                     .text_size(px(13.0))
                     .text_color(skin.warning)
                     .child(reason)

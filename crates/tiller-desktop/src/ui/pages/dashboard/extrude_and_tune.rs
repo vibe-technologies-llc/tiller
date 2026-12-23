@@ -17,6 +17,7 @@ use crate::{
 
 pub struct ExtrudeAndTuneCard {
     readiness: Watch<SharedString>,
+    shared: Watch<Option<SharedString>>,
     is_old: Watch<bool>,
     filament: StepButtons,
     z_offset: Watch<SharedString>,
@@ -43,6 +44,9 @@ impl ExtrudeAndTuneCard {
             readiness: Watch::new(connection, Feed::Printer, cx, |session| {
                 Readiness::to_extrude(session).to_string().into()
             }),
+            shared: Watch::new(connection, Feed::Printer, cx, |session| {
+                Tuning::shared_refusal(session).map(Into::into)
+            }),
             is_old: Watch::new(connection, Feed::Printer, cx, |session| {
                 session.known().old_since.is_some()
             }),
@@ -67,6 +71,8 @@ impl ExtrudeAndTuneCard {
     }
 
     fn pass_on(&mut self, cx: &mut Context<Self>) {
+        let shared = self.shared.get().clone();
+
         for Tuned {
             dial,
             refused,
@@ -80,6 +86,7 @@ impl ExtrudeAndTuneCard {
                 slider.report(dial.value, cx);
                 slider.stretch(dial.scale, cx);
                 slider.refuse(refused, cx);
+                slider.say_above(shared.clone(), cx);
             });
         }
     }
@@ -128,12 +135,7 @@ impl Tuned {
             tuning.dial(session)
         });
         let refused = Watch::new(connection, Feed::Printer, cx, move |session| {
-            let as_it_is = tuning.set_to(tuning.dial(session).value);
-
-            session
-                .offer(&as_it_is)
-                .reason()
-                .map(|reason| reason.to_string().into())
+            tuning.refusal(session).map(Into::into)
         });
 
         let Dial { value, scale, unit } = *dial.get();
@@ -162,6 +164,7 @@ impl Render for ExtrudeAndTuneCard {
         let skin = Skin::of(cx);
         let is_old = *self.is_old.get();
 
+        let shared = self.shared.get().clone();
         let filament = section()
             .children(Self::steps(
                 "filament",
@@ -169,11 +172,14 @@ impl Render for ExtrudeAndTuneCard {
                 |card| &mut card.filament,
                 cx,
             ))
-            .child(
-                div()
-                    .text_color(skin.muted)
-                    .child(self.readiness.get().clone()),
-            );
+            .when(shared.is_none(), |filament| {
+                filament.child(
+                    div()
+                        .debug_selector(|| "readiness to extrude".to_owned())
+                        .text_color(skin.muted)
+                        .child(self.readiness.get().clone()),
+                )
+            });
 
         let offset_now = div()
             .flex()
@@ -203,6 +209,7 @@ impl Render for ExtrudeAndTuneCard {
         let sliders = below(skin).children(self.tunings.iter().map(|tuned| tuned.slider.clone()));
 
         Card::new("Extrude and tune")
+            .said_once(shared)
             .when(is_old, |card| card.tool(old_tag(skin)))
             .child(filament)
             .child(z_offset)

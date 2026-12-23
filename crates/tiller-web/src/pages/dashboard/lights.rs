@@ -10,6 +10,7 @@ use crate::{
         choice::Choice,
         glow::Glow,
         number_field::NumberField,
+        say_once::SayOnce,
         slider::Slider,
         switch::HeldSwitch,
     },
@@ -19,18 +20,25 @@ use crate::{
 pub fn LightsCard() -> impl IntoView {
     let link = expect_link();
     let lamps = link.follow(Feed::Printer, Lamp::all);
+    let shared = follow_the_lights_refusal(link);
     let is_old = link.is_old();
     let has_any = Memo::new(move |_| !lamps.read().is_empty());
 
     view! {
         <Show when=move || has_any.get()>
             <Card title="Lights" tools=move || view! { <OldTag is_old /> }>
-                <For each=move || lamps.get() key=|lamp| format!("{lamp:?}") let(lamp)>
-                    <LampControls lamp />
-                </For>
+                <SayOnce reason=shared>
+                    <For each=move || lamps.get() key=|lamp| format!("{lamp:?}") let(lamp)>
+                        <LampControls lamp />
+                    </For>
+                </SayOnce>
             </Card>
         </Show>
     }
+}
+
+pub fn follow_the_lights_refusal(link: Link) -> Memo<Option<String>> {
+    link.follow(Feed::Printer, Lamp::shared_refusal)
 }
 
 pub fn follow_the_light(
@@ -188,6 +196,7 @@ fn LampColours(
                 label=Lamp::WHICH
                 names=Lamp::PARTS.map(str::to_owned).into()
                 chosen=handle.part
+                on_choose=move |part| handle.part.set(part)
             />
             <Show when=move || led.get().is_some()>
                 <NumberField

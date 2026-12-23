@@ -1,7 +1,7 @@
 use gpui::{
     App, Context, Entity, IntoElement, Render, Role, SharedString, Window, div, prelude::*, px,
 };
-use tiller_client::{Knob, Output, ShownOutput};
+use tiller_client::{Knob, Output, Session, ShownOutput};
 
 use super::{follow_what_there_is, grid, is_wide, old_tag};
 use crate::{
@@ -17,6 +17,7 @@ use crate::{
 pub struct OutputsCard {
     controls: Controls,
     outputs: Watch<Vec<Output>>,
+    shared: Watch<Option<SharedString>>,
     is_old: Watch<bool>,
     pub rows: Vec<Kept<OutputRow>>,
 }
@@ -25,6 +26,7 @@ pub struct OutputRow {
     output: Output,
     shown: Watch<ShownOutput>,
     refused: Watch<Option<SharedString>>,
+    shared: Watch<Option<SharedString>>,
     handle: Handle,
     #[cfg(test)]
     pub times_drawn: usize,
@@ -42,6 +44,7 @@ impl OutputsCard {
 
         Self {
             outputs: Watch::new(connection, Feed::Printer, cx, Output::all),
+            shared: Watch::new(connection, Feed::Printer, cx, shared_refusal),
             is_old: Watch::new(connection, Feed::Printer, cx, |session| {
                 session.known().old_since.is_some()
             }),
@@ -49,6 +52,10 @@ impl OutputsCard {
             controls,
         }
     }
+}
+
+fn shared_refusal(session: &Session) -> Option<SharedString> {
+    Output::shared_refusal(session).map(Into::into)
 }
 
 impl OutputRow {
@@ -65,6 +72,7 @@ impl OutputRow {
         let refused = Watch::new(connection, Feed::Printer, cx, move |session| {
             asked.refusal(session).map(Into::into)
         });
+        let shared = Watch::new(connection, Feed::Printer, cx, shared_refusal);
         let handle = Handle::of(&output, controls, cx);
 
         cx.observe_self(Self::pass_on).detach();
@@ -73,6 +81,7 @@ impl OutputRow {
             output,
             shown,
             refused,
+            shared,
             handle,
             #[cfg(test)]
             times_drawn: 0,
@@ -85,12 +94,14 @@ impl OutputRow {
     fn pass_on(&mut self, cx: &mut Context<Self>) {
         let shown = self.shown.get();
         let refused = self.refused.get().clone();
+        let shared = self.shared.get().clone();
 
         match &self.handle {
             Handle::Slider(slider) => slider.update(cx, |slider, cx| {
                 slider.report(shown.value, cx);
                 slider.note(shown.turns.clone().map(Into::into), cx);
                 slider.refuse(refused, cx);
+                slider.say_above(shared, cx);
             }),
 
             Handle::Switch(switch) => switch.update(cx, |switch, cx| {
@@ -177,6 +188,7 @@ impl Render for OutputsCard {
         let rows = self.rows.iter().map(|row| row.show(window));
 
         Card::new(Output::title(&self.outputs.get()))
+            .said_once(self.shared.get().clone())
             .when(*self.is_old.get(), |card| card.tool(old_tag(Skin::of(cx))))
             .child(grid(columns, rows).gap_x(px(32.0)).gap_y(px(16.0)))
     }

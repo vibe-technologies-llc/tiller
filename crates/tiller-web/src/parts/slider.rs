@@ -1,7 +1,7 @@
 use leptos::{ev::KeyboardEvent, prelude::*};
 use tiller_client::{Hold, Scale};
 
-use super::fresh_id;
+use super::{fresh_id, say_once::SaidAbove};
 use crate::{
     browser::uptime,
     link::{Link, Outcome, Sent, expect_link},
@@ -133,6 +133,20 @@ pub fn Slider(
 
     handle.follow_the_answer();
 
+    let above = use_context::<SaidAbove>();
+    let id_above = above.as_ref().map(|above| above.id().to_owned());
+    let is_said_above = Memo::new(move |_| {
+        above
+            .as_ref()
+            .is_some_and(|above| above.covers(refused.read().as_deref()))
+    });
+    let own_id = reason_id.clone();
+
+    let described_by = move || match &id_above {
+        Some(id) if is_said_above.get() => id.clone(),
+        _ => own_id.clone(),
+    };
+
     let shown = move || handle.shown(value.get());
     let text = move || {
         format!("{} {}", scale.get().show(shown()), unit.get())
@@ -167,7 +181,7 @@ pub fn Slider(
                     max=move || scale.get().highest
                     step=move || scale.get().step
                     aria-valuetext=text
-                    aria-describedby=reason_id.clone()
+                    aria-describedby=described_by
                     aria-disabled=move || refused.read().is_some().then_some("true")
                     prop:value=move || shown().to_string()
                     on:keydown=move |event| handle.take_key(&event)
@@ -176,7 +190,7 @@ pub fn Slider(
                 />
             </div>
             <p class="field-problem" id=reason_id>
-                {refused}
+                {move || (!is_said_above.get()).then(|| refused.get()).flatten()}
             </p>
         </div>
     }

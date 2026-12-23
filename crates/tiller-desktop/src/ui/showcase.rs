@@ -31,7 +31,6 @@ use crate::{
             picture::Picture,
             progress::Progress,
             ranking::Ranking,
-            segments::Segments,
             slider::Slider,
             switch::Switch,
             tabs::Tabs,
@@ -519,18 +518,21 @@ impl Showcase {
         let selecting = cx.entity();
         let choosing = cx.entity();
         let spanning = cx.entity();
-        let segments = div().flex().child(Segments::new(
-            "segments",
-            "Time",
-            ["7 days", "30 days", "A year"],
-            self.tab,
-            move |index, _, cx| {
-                spanning.update(cx, |showcase, cx| {
-                    showcase.tab = index;
-                    cx.notify();
-                });
-            },
-        ));
+        let segmented = div().flex().child(
+            Choice::new(
+                "segments",
+                "Time",
+                ["7 days", "30 days", "A year"],
+                self.tab,
+                move |index, _, cx| {
+                    spanning.update(cx, |showcase, cx| {
+                        showcase.tab = index;
+                        cx.notify();
+                    });
+                },
+            )
+            .segmented(),
+        );
 
         Card::new("Choices")
             .child(Choice::new(
@@ -578,7 +580,7 @@ impl Showcase {
                 },
             ))
             .child(format!("Panel {}", self.tab + 1))
-            .child(segments)
+            .child(segmented)
             .child(
                 cluster()
                     .child(self.menu.clone())

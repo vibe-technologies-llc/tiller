@@ -46,6 +46,11 @@ browser has every control someone in the native app has.
 - **`Chart` works out the curves**: strokes, marks and the places of the names in the pixels it is given, and `in_words`. An app
   only draws them. `ChartMoment` reads all lines at one moment, for a pointer and the arrow keys alike.
 - **The first six thermals have a line**, in the order of the rows, since a theme has six colours for them.
+- **A reason all of a card shares stands in it once**, at its top: `shared_reason` picks it from the controls' refusals, `None`
+  for a card of one control, which keeps its line. `Output`, `Lamp` and `Tuning` have the `shared_refusal` of their card, and
+  the readiness line that says the same is left out. A slider draws no line for it and still tells a screen reader.
+- **`Choice` is the one row of choices**, a radio group whose arrows go round. Segmented, it is as wide as its names and
+  names itself to screen readers only.
 - **A target is sent only by Enter or its button.** `TypedTarget` keeps what is typed apart from what is reported, and
   what Klipper reports never overwrites a field somebody is typing in.
 - **Pictures of a print are limited** by `LARGEST_PICTURE` in bytes and `LONGEST_SIDE` in pixels, before they are fetched and

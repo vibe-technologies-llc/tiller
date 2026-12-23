@@ -8,6 +8,7 @@ use crate::ui::skin::Skin;
 #[derive(IntoElement)]
 pub struct Card {
     title: SharedString,
+    said_once: Option<SharedString>,
     tools: Vec<AnyElement>,
     body: Vec<AnyElement>,
 }
@@ -16,8 +17,16 @@ impl Card {
     pub fn new(title: impl Into<SharedString>) -> Self {
         Self {
             title: title.into(),
+            said_once: None,
             tools: Vec::new(),
             body: Vec::new(),
+        }
+    }
+
+    pub fn said_once(self, reason: Option<SharedString>) -> Self {
+        Self {
+            said_once: reason,
+            ..self
         }
     }
 
@@ -37,6 +46,15 @@ impl RenderOnce for Card {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let skin = Skin::of(cx);
         let selector = format!("card {}", self.title);
+        let said_selector = format!("said once in {}", self.title);
+
+        let said = self.said_once.map(|reason| {
+            div()
+                .debug_selector(|| said_selector)
+                .text_size(px(13.0))
+                .text_color(skin.warning)
+                .child(reason)
+        });
 
         div()
             .flex()
@@ -72,6 +90,7 @@ impl RenderOnce for Card {
                     .flex_col()
                     .gap(px(16.0))
                     .p(px(16.0))
+                    .children(said)
                     .children(self.body),
             )
     }

@@ -1,10 +1,13 @@
+use std::iter;
+
 use crate::{
-    Action, Channel, Channels, Light, LightColor, Scale, Session,
+    Action, Channel, Channels, Light, LightColor, Scale, Session, shared_reason,
     tell_apart::{Named, tell_apart},
 };
 
 const PERCENT: f64 = 100.0;
 const FULL_BYTE: f64 = 255.0;
+const SWITCH_AND_BRIGHTNESS: usize = 2;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Lamp {
@@ -120,6 +123,14 @@ impl Lamp {
         led.map_or_else(
             || "Brightness".to_owned(),
             |led| format!("Brightness of LED {}", led + 1),
+        )
+    }
+
+    pub fn shared_refusal(session: &Session) -> Option<String> {
+        shared_reason(
+            Self::all(session)
+                .iter()
+                .flat_map(|lamp| iter::repeat_n(lamp.refusal(session), SWITCH_AND_BRIGHTNESS)),
         )
     }
 

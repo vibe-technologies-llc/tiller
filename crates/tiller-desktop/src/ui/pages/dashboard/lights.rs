@@ -28,6 +28,7 @@ const TINTS_IN_A_ROW: u16 = 4;
 pub struct LightsCard {
     controls: Controls,
     lamps: Watch<Vec<Lamp>>,
+    shared: Watch<Option<SharedString>>,
     is_old: Watch<bool>,
     pub rows: Vec<Kept<LampRow>>,
 }
@@ -37,6 +38,7 @@ pub struct LampRow {
     lamp: Lamp,
     whole: Watch<ShownLight>,
     refused: Watch<Option<SharedString>>,
+    shared: Watch<Option<SharedString>>,
     switch: Entity<HeldSwitch>,
     part: Part,
     number: Entity<NumberField>,
@@ -59,6 +61,7 @@ impl LightsCard {
 
         Self {
             lamps: Watch::new(connection, Feed::Printer, cx, Lamp::all),
+            shared: Watch::new(connection, Feed::Printer, cx, shared_refusal),
             is_old: Watch::new(connection, Feed::Printer, cx, |session| {
                 session.known().old_since.is_some()
             }),
@@ -66,6 +69,10 @@ impl LightsCard {
             controls,
         }
     }
+}
+
+fn shared_refusal(session: &Session) -> Option<SharedString> {
+    Lamp::shared_refusal(session).map(Into::into)
 }
 
 impl LampRow {
@@ -94,6 +101,7 @@ impl LampRow {
             refused: Watch::new(connection, Feed::Printer, cx, move |session| {
                 asked.refusal(session).map(Into::into)
             }),
+            shared: Watch::new(connection, Feed::Printer, cx, shared_refusal),
             switch: cx.new(|cx| HeldSwitch::new(lamp.name.clone(), false, turn, cx)),
             part: Part::of(connection, &lamp, None, cx),
             number,
@@ -112,6 +120,7 @@ impl LampRow {
     fn pass_on(&mut self, cx: &mut Context<Self>) {
         let shown = self.part.shown.get();
         let refused = self.refused.get().clone();
+        let shared = self.shared.get().clone();
         let is_on = self.whole.get().is_on;
 
         self.switch.update(cx, |switch, cx| {
@@ -121,12 +130,14 @@ impl LampRow {
         self.part.brightness.update(cx, |slider, cx| {
             slider.report(shown.brightness, cx);
             slider.refuse(refused.clone(), cx);
+            slider.say_above(shared.clone(), cx);
         });
 
         for (channel, slider) in &self.part.channels {
             slider.update(cx, |slider, cx| {
                 slider.report(shown.share_of(*channel), cx);
                 slider.refuse(refused.clone(), cx);
+                slider.say_above(shared.clone(), cx);
             });
         }
     }
@@ -316,6 +327,7 @@ impl Render for LightsCard {
         });
 
         Card::new("Lights")
+            .said_once(self.shared.get().clone())
             .when(*self.is_old.get(), |card| card.tool(old_tag(skin)))
             .children(rows)
     }

@@ -3,12 +3,13 @@ use leptos::{
     html,
     prelude::*,
 };
-use tiller_client::{Chart, ChartLine, ChartMoment, Mark, Plot, Stroke, Topic};
-use wasm_bindgen::JsCast as _;
-use web_sys::Element;
+use tiller_client::{Chart, ChartLine, ChartMoment, Plot, Stroke, Topic};
 
 use super::temperatures::colour_of;
-use crate::link::{Feed, Link, expect_link};
+use crate::{
+    link::{Feed, Link, expect_link},
+    parts::plot::{labels, share_under},
+};
 
 const HEIGHT: f64 = 180.0;
 const WIDTH_BEFORE_IT_IS_MEASURED: f64 = 480.0;
@@ -146,17 +147,6 @@ pub fn TemperatureChart() -> impl IntoView {
     }
 }
 
-fn labels(marks: &[Mark], side: &str, whole: f64) -> impl IntoView + use<> {
-    marks
-        .iter()
-        .map(|mark| {
-            let place = format!("{side}:{:.2}%", mark.at / whole * 100.0);
-
-            view! { <span style=place>{mark.label.clone()}</span> }
-        })
-        .collect_view()
-}
-
 fn grid(chart: &Chart, width: f64) -> String {
     let levels = chart
         .levels
@@ -262,16 +252,6 @@ fn Readout(moment: Memo<Option<ChartMoment>>, words: Memo<Option<String>>) -> im
             {words}
         </p>
     }
-}
-
-fn share_under(event: &PointerEvent) -> Option<f64> {
-    let area = event
-        .current_target()
-        .and_then(|target| target.dyn_into::<Element>().ok())?
-        .get_bounding_client_rect();
-    let share = (f64::from(event.client_x()) - area.left()) / area.width();
-
-    share.is_finite().then(|| share.clamp(0.0, 1.0))
 }
 
 fn moved_by(key: &str, from: Option<f64>) -> Option<f64> {

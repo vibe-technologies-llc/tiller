@@ -25,7 +25,6 @@ use crate::{
         number_field::NumberField,
         progress::Progress,
         ranking::Ranking,
-        segments::Segments,
         slider::Slider,
         switch::Switch,
         tabs::Tabs,
@@ -254,6 +253,7 @@ fn Choices() -> impl IntoView {
                 label="Step, mm"
                 names=["0.1", "1", "10", "50"].map(str::to_owned).into()
                 chosen=step
+                on_choose=move |index| step.set(index)
             />
             <Switch label="Filament sensor" is_on on_turn=move |on| is_on.set(on) />
             <Switch label="Light" is_on=is_off on_turn=move |on| is_off.set(on) />
@@ -269,11 +269,12 @@ fn Choices() -> impl IntoView {
                 <Glow glow=None />
                 <span>"and one that is off"</span>
             </div>
-            <Segments
+            <Choice
                 label="Time"
                 names=vec!["7 days".to_owned(), "30 days".to_owned(), "All time".to_owned()]
-                selected=span
+                chosen=span
                 on_choose=move |index| span.set(index)
+                is_segmented=true
             />
             <Tabs
                 label="Files"

@@ -20,7 +20,6 @@ pub mod progress;
 pub mod ranking;
 mod reach;
 pub mod scroll;
-pub mod segments;
 pub mod slider;
 pub mod switch;
 pub mod tabs;

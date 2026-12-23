@@ -1,8 +1,8 @@
 use std::rc::Rc;
 
 use gpui::{
-    App, ElementId, IntoElement, KeyDownEvent, RenderOnce, Role, SharedString, Window, div,
-    prelude::*, px,
+    App, Div, ElementId, IntoElement, KeyDownEvent, RenderOnce, Role, SharedString, Stateful,
+    Window, div, prelude::*, px,
 };
 
 use crate::ui::{fonts::MONO, skin::Skin};
@@ -11,11 +11,18 @@ const WIDTH: f32 = 208.0;
 
 type OnChoose = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Look {
+    Named,
+    NamedBeside,
+    Segmented,
+}
+
 #[derive(IntoElement)]
 pub struct Choice {
     id: ElementId,
     label: SharedString,
-    is_named_beside: bool,
+    look: Look,
     names: Vec<SharedString>,
     chosen: usize,
     on_choose: OnChoose,
@@ -32,7 +39,7 @@ impl Choice {
         Self {
             id: id.into(),
             label: label.into(),
-            is_named_beside: false,
+            look: Look::Named,
             names: names.into_iter().map(Into::into).collect(),
             chosen,
             on_choose: Rc::new(on_choose),
@@ -41,7 +48,14 @@ impl Choice {
 
     pub fn named_beside(self) -> Self {
         Self {
-            is_named_beside: true,
+            look: Look::NamedBeside,
+            ..self
+        }
+    }
+
+    pub fn segmented(self) -> Self {
+        Self {
+            look: Look::Segmented,
             ..self
         }
     }
@@ -61,6 +75,7 @@ impl RenderOnce for Choice {
         let by_key = Rc::clone(&self.on_choose);
         let on_choose = self.on_choose;
         let label = self.label.clone();
+        let look = self.look;
 
         let options = self
             .names
@@ -71,36 +86,22 @@ impl RenderOnce for Choice {
                 let on_choose = Rc::clone(&on_choose);
                 let selector = format!("{label} {name}");
 
-                div()
+                let option = div()
                     .id(index)
                     .debug_selector(|| selector)
                     .role(Role::RadioButton)
                     .aria_label(name.clone())
                     .aria_toggled(is_chosen.into())
                     .flex()
-                    .flex_1()
-                    .min_w_0()
                     .items_center()
-                    .justify_center()
-                    .h_full()
-                    .rounded(px(5.0))
-                    .border_1()
                     .cursor_pointer()
-                    .map(|option| {
-                        if is_chosen {
-                            option
-                                .bg(skin.raised)
-                                .border_color(skin.accent)
-                                .text_color(skin.accent)
-                        } else {
-                            option
-                                .border_color(skin.clear())
-                                .text_color(skin.muted)
-                                .hover(|option| option.text_color(skin.text))
-                        }
-                    })
                     .on_click(move |_, window, cx| on_choose(index, window, cx))
-                    .child(name)
+                    .child(name);
+
+                match look {
+                    Look::Segmented => segment(option, index, count, is_chosen, skin),
+                    Look::Named | Look::NamedBeside => column(option, is_chosen, skin),
+                }
             });
 
         let options = div()
@@ -110,14 +111,17 @@ impl RenderOnce for Choice {
             .aria_label(self.label.clone())
             .flex()
             .flex_none()
-            .w(px(WIDTH))
             .h(px(36.0))
             .rounded(px(6.0))
             .border_1()
             .border_color(skin.border)
-            .bg(skin.ground)
-            .font_family(MONO)
-            .text_size(px(13.0))
+            .when(look != Look::Segmented, |options| {
+                options
+                    .w(px(WIDTH))
+                    .bg(skin.ground)
+                    .font_family(MONO)
+                    .text_size(px(13.0))
+            })
             .focus_visible(|options| skin.ring(options))
             .on_key_down(move |event: &KeyDownEvent, window, cx| {
                 if let Some(next) = moved_by(&event.keystroke.key, chosen, count) {
@@ -127,12 +131,16 @@ impl RenderOnce for Choice {
             })
             .children(options);
 
+        if look == Look::Segmented {
+            return options.into_any_element();
+        }
+
         div()
             .flex()
             .items_center()
             .justify_between()
             .gap(px(12.0))
-            .when(!self.is_named_beside, |choice| {
+            .when(look == Look::Named, |choice| {
                 choice.child(
                     div()
                         .min_w_0()
@@ -142,7 +150,52 @@ impl RenderOnce for Choice {
                 )
             })
             .child(options)
+            .into_any_element()
     }
+}
+
+fn column(option: Stateful<Div>, is_chosen: bool, skin: Skin) -> Stateful<Div> {
+    let option = option
+        .flex_1()
+        .min_w_0()
+        .justify_center()
+        .h_full()
+        .rounded(px(5.0))
+        .border_1();
+
+    if is_chosen {
+        option
+            .bg(skin.raised)
+            .border_color(skin.accent)
+            .text_color(skin.accent)
+    } else {
+        option
+            .border_color(skin.clear())
+            .text_color(skin.muted)
+            .hover(|option| option.text_color(skin.text))
+    }
+}
+
+fn segment(
+    segment: Stateful<Div>,
+    index: usize,
+    count: usize,
+    is_chosen: bool,
+    skin: Skin,
+) -> Stateful<Div> {
+    let is_last = index + 1 == count;
+
+    segment
+        .px(px(14.0))
+        .when(!is_last, |segment| {
+            segment.border_r_1().border_color(skin.border)
+        })
+        .when(index == 0, |segment| segment.rounded_l(px(5.0)))
+        .when(is_last, |segment| segment.rounded_r(px(5.0)))
+        .when(is_chosen, |segment| segment.bg(skin.raised))
+        .text_color(if is_chosen { skin.accent } else { skin.muted })
+        .whitespace_nowrap()
+        .hover(|segment| segment.bg(skin.hover))
 }
 
 fn moved_by(key: &str, chosen: usize, count: usize) -> Option<usize> {

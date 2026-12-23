@@ -4,9 +4,7 @@ use tiller_client::{BarSeries, Day, Figure, HistoryBlank, PrintSearch, Ranked, S
 use super::{HistoryView, NothingToShow, follow_the_news, now_and_east};
 use crate::{
     link::{Link, expect_link},
-    parts::{
-        bar_chart::BarChart, card::Card, figures::Figures, ranking::Ranking, segments::Segments,
-    },
+    parts::{bar_chart::BarChart, card::Card, choice::Choice, figures::Figures, ranking::Ranking},
 };
 
 const FILAMENT_LINE: usize = 0;
@@ -72,11 +70,12 @@ pub fn StatisticsPanel(today: Memo<Day>) -> impl IntoView {
 
     view! {
         <div class="filters">
-            <Segments
+            <Choice
                 label="Time"
                 names
-                selected
+                chosen=selected
                 on_choose=move |index: usize| span.set(Span::ALL[index])
+                is_segmented=true
             />
             <p class="quiet figures" role="status">
                 {when}

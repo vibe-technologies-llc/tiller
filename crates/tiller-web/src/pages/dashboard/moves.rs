@@ -23,10 +23,20 @@ pub fn MoveCard() -> impl IntoView {
 
     view! {
         <Card title="Move" tools=move || view! { <OldTag is_old /> }>
-            <Choice label=across.label names=across.sizes() chosen=across_the_bed />
+            <Choice
+                label=across.label
+                names=across.sizes()
+                chosen=across_the_bed
+                on_choose=move |index| across_the_bed.set(index)
+            />
             <AxisRow axis=Axis::X chosen=across_the_bed />
             <AxisRow axis=Axis::Y chosen=across_the_bed />
-            <Choice label=up_and_down.label names=up_and_down.sizes() chosen=along_z />
+            <Choice
+                label=up_and_down.label
+                names=up_and_down.sizes()
+                chosen=along_z
+                on_choose=move |index| along_z.set(index)
+            />
             <AxisRow axis=Axis::Z chosen=along_z />
             <div class="card-foot">
                 <p class="quiet">{readiness}</p>

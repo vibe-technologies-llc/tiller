@@ -5,22 +5,30 @@ use super::{OldTag, strides::StepButtons};
 use crate::{
     controls::ActionButton,
     link::{Feed, Link, expect_link},
-    parts::{button::Look, card::Card, choice::Choice, slider::Slider},
+    parts::{button::Look, card::Card, choice::Choice, say_once::SayOnce, slider::Slider},
 };
 
 #[component]
 pub fn ExtrudeAndTuneCard() -> impl IntoView {
-    let is_old = expect_link().is_old();
+    let link = expect_link();
+    let is_old = link.is_old();
+    let shared = follow_the_tuning_refusal(link);
 
     view! {
         <Card title="Extrude and tune" tools=move || view! { <OldTag is_old /> }>
-            <Filament />
-            <ZOffset />
-            <div class="section">
-                {Tuning::ALL.map(|tuning| view! { <TuningSlider tuning /> })}
-            </div>
+            <SayOnce reason=shared>
+                <Filament shared />
+                <ZOffset />
+                <div class="section">
+                    {Tuning::ALL.map(|tuning| view! { <TuningSlider tuning /> })}
+                </div>
+            </SayOnce>
         </Card>
     }
+}
+
+pub fn follow_the_tuning_refusal(link: Link) -> Memo<Option<String>> {
+    link.follow(Feed::Printer, Tuning::shared_refusal)
 }
 
 pub fn follow_the_z_offset(link: Link) -> Memo<String> {
@@ -34,7 +42,7 @@ pub fn follow_the_dial(link: Link, tuning: Tuning) -> Memo<Dial> {
 }
 
 #[component]
-fn Filament() -> impl IntoView {
+fn Filament(shared: Memo<Option<String>>) -> impl IntoView {
     let strides = Strides::of_filament();
     let chosen = RwSignal::new(strides.usual);
     let readiness = expect_link().follow(Feed::Printer, |session| {
@@ -43,11 +51,18 @@ fn Filament() -> impl IntoView {
 
     view! {
         <div class="section">
-            <Choice label=strides.label names=strides.sizes() chosen />
+            <Choice
+                label=strides.label
+                names=strides.sizes()
+                chosen
+                on_choose=move |index| chosen.set(index)
+            />
             <div class="steps-both-ways">
                 <StepButtons strides chosen />
             </div>
-            <p class="quiet">{readiness}</p>
+            <Show when=move || shared.read().is_none()>
+                <p class="quiet">{readiness}</p>
+            </Show>
         </div>
     }
 }
@@ -71,7 +86,12 @@ fn ZOffset() -> impl IntoView {
                     look=Look::Bare
                 />
             </div>
-            <Choice label=strides.label names=strides.sizes() chosen />
+            <Choice
+                label=strides.label
+                names=strides.sizes()
+                chosen
+                on_choose=move |index| chosen.set(index)
+            />
             <div class="steps-both-ways">
                 <StepButtons strides chosen />
             </div>
@@ -83,11 +103,7 @@ fn ZOffset() -> impl IntoView {
 fn TuningSlider(tuning: Tuning) -> impl IntoView {
     let link = expect_link();
     let dial = follow_the_dial(link, tuning);
-    let refused = link.follow(Feed::Printer, move |session| {
-        let as_it_is = tuning.set_to(tuning.dial(session).value);
-
-        session.offer(&as_it_is).reason().map(ToString::to_string)
-    });
+    let refused = link.follow(Feed::Printer, move |session| tuning.refusal(session));
 
     view! {
         <Slider

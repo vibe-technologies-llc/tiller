@@ -9,11 +9,11 @@ use tiller_client::{Action, Axis, JobCard, Lamp, Output, Stride, Strides, Therma
 
 use super::{
     chart::follow_the_curve,
-    extrude_and_tune::{follow_the_dial, follow_the_z_offset},
-    lights::{LampHandle, follow_the_light},
+    extrude_and_tune::{follow_the_dial, follow_the_tuning_refusal, follow_the_z_offset},
+    lights::{LampHandle, follow_the_light, follow_the_lights_refusal},
     macros::{MacroEntry, follow_the_macros},
     moves::follow_the_axis,
-    outputs::follow_the_output,
+    outputs::{follow_the_output, follow_the_outputs_refusal},
     print::follow_the_print,
     temperatures::follow_the_temperature,
 };
@@ -448,4 +448,23 @@ fn a_reading_of_an_output_or_a_light_redraws_its_own_row() {
         (fan_before + 1, light_before + 1)
     );
     assert_eq!(still.map(draws), before);
+}
+
+#[test]
+fn a_klipper_that_shut_down_is_said_once_for_each_card() {
+    let bench = Bench::with(equipped());
+    let cards = [
+        follow_the_tuning_refusal(bench.link),
+        follow_the_outputs_refusal(bench.link),
+        follow_the_lights_refusal(bench.link),
+    ];
+
+    assert_eq!(cards.map(|card| card.get_untracked()), [None, None, None]);
+
+    bench.report(&json!({"webhooks": {"state": "shutdown", "state_message": "Stopped"}}));
+
+    assert_eq!(
+        cards.map(|card| card.get_untracked()),
+        [(); 3].map(|()| Some("Klipper has shut down. Restart it first".to_owned()))
+    );
 }

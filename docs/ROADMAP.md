@@ -78,11 +78,6 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[S] Keys in a real secret store.** The Secret Service code has only met the desktop skill's pretender, the one for
   the Keychain and the Credential Manager has only been compiled. **Done when**, with the owner present, a printer that
   asks for a login is followed after a restart on GNOME, KDE, Windows and macOS, and a dismissed prompt is told in words.
-- **[S] One row of choices, one bar's rounding.** `Choice` and `Segments` are the same control twice in both apps, and the
-  website's `bar_chart.rs` repeats two helpers of the dashboard's chart. **Done when** each exists once and both pages look
-  as before.
-- **[S] A reason said once.** With Klipper shut down every slider of a card says so below itself, and "Fans and outputs" says it
-  four times. In both. **Done when** a reason all of a card shares stands in it once.
 - **[M] [needs: Settings and themes] The dashboard laid out by its owner.** Which cards, in what order and how wide, and
   temperature presets that set several heaters with one press. In both. **Done when** a card moved and a preset saved in
   one app are there in the other.

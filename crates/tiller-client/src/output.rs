@@ -1,5 +1,5 @@
 use crate::{
-    Action, Dial, Fan, Pin, Printer, Scale, Session, format,
+    Action, Dial, Fan, Pin, Printer, Scale, Session, format, shared_reason,
     tell_apart::{Named, tell_apart},
 };
 
@@ -58,6 +58,15 @@ impl Output {
             (false, true) => "Outputs",
             _ => "Fans and outputs",
         }
+    }
+
+    pub fn shared_refusal(session: &Session) -> Option<String> {
+        shared_reason(
+            Self::all(session)
+                .iter()
+                .filter(|output| output.knob != Knob::KlippersOwn)
+                .map(|output| output.refusal(session)),
+        )
     }
 
     pub fn set_to(&self, value: f64) -> Action {

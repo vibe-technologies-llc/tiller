@@ -1,12 +1,13 @@
 use std::{cell::RefCell, rc::Rc};
 
 use gpui::{
-    Bounds, Entity, EntityInputHandler as _, Focusable as _, Modifiers, MouseButton, Pixels,
-    Render, TestAppContext, VisualTestContext, point, px,
+    Bounds, Entity, EntityInputHandler as _, Focusable as _, IntoElement, Modifiers, MouseButton,
+    Pixels, Render, TestAppContext, VisualTestContext, point, px,
 };
 use tiller_client::Scale;
 
 use super::{
+    choice::Choice,
     list::{Chosen, List},
     number_field::{NumberField, Settled},
     slider::Slider,
@@ -174,6 +175,49 @@ fn a_number_steps_by_key_and_is_told_only_when_it_fits(cx: &mut TestAppContext) 
     window.simulate_keystrokes("enter");
 
     assert_eq!(told.borrow().last(), Some(&40.0));
+}
+
+struct Spans {
+    chosen: usize,
+}
+
+impl Render for Spans {
+    fn render(&mut self, _: &mut gpui::Window, cx: &mut gpui::Context<Self>) -> impl IntoElement {
+        let spans = cx.entity();
+
+        Choice::new(
+            "spans",
+            "Time",
+            ["7 days", "30 days", "All time"],
+            self.chosen,
+            move |chosen, _, cx| {
+                spans.update(cx, |spans, cx| {
+                    spans.chosen = chosen;
+                    cx.notify();
+                });
+            },
+        )
+        .segmented()
+    }
+}
+
+#[gpui::test]
+fn the_arrows_go_round_a_segmented_choice(cx: &mut TestAppContext) {
+    let (spans, mut window) = show(cx, |_, _| Spans { chosen: 0 });
+    let chosen = |window: &VisualTestContext| window.read(|cx| spans.read(cx).chosen);
+    let last = window.debug_bounds("Time All time").unwrap();
+
+    window.simulate_click(last.center(), Modifiers::default());
+    window.run_until_parked_with_frame();
+
+    assert_eq!(chosen(&window), 2);
+
+    for (key, then) in [("right", 0), ("left", 2), ("home", 0), ("end", 2)] {
+        window.simulate_keystrokes(key);
+        window.run_until_parked_with_frame();
+
+        assert_eq!(chosen(&window), then, "{key}");
+    }
 }
 
 #[gpui::test]
