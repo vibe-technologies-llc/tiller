@@ -79,6 +79,12 @@ impl Files {
             self.note(Step::Removed(reserved.path.clone()));
         }
 
+        for given_up in &before.reserved {
+            if !places.reserved.contains(given_up) {
+                self.note(Step::Opened(given_up.path.clone()));
+            }
+        }
+
         places
             .roots
             .iter()

@@ -1,8 +1,12 @@
 use std::{
     collections::BTreeMap,
     ops::Bound,
+    os::fd::OwnedFd,
     path::{Path, PathBuf},
+    sync::Arc,
 };
+
+use rustix::io::write;
 
 use crate::{ItemInfo, handle::Identity};
 
@@ -33,13 +37,24 @@ impl Item {
     }
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Known {
     items: BTreeMap<PathBuf, Item>,
     renamed: Vec<(PathBuf, PathBuf)>,
+    opened: Vec<PathBuf>,
+    bell: Arc<OwnedFd>,
 }
 
 impl Known {
+    pub fn nothing_yet(bell: Arc<OwnedFd>) -> Self {
+        Self {
+            items: BTreeMap::new(),
+            renamed: Vec::new(),
+            opened: Vec::new(),
+            bell,
+        }
+    }
+
     pub fn len(&self) -> usize {
         self.items.len()
     }
@@ -50,6 +65,10 @@ impl Known {
 
     pub fn paths(&self) -> impl Iterator<Item = &PathBuf> {
         self.items.keys()
+    }
+
+    pub fn paths_at_or_below<'a>(&'a self, top: &'a Path) -> impl Iterator<Item = &'a PathBuf> {
+        paths_at_or_below(&self.items, top)
     }
 
     pub fn extend(&mut self, items: impl IntoIterator<Item = (PathBuf, Item)>) {
@@ -75,6 +94,18 @@ impl Known {
 
     pub fn take_renamed(&mut self) -> Vec<(PathBuf, PathBuf)> {
         std::mem::take(&mut self.renamed)
+    }
+
+    pub fn open(&mut self, folder: PathBuf) {
+        if !self.opened.contains(&folder) {
+            self.opened.push(folder);
+        }
+
+        let _ = write(&*self.bell, &1_u64.to_ne_bytes());
+    }
+
+    pub fn take_opened(&mut self) -> Vec<PathBuf> {
+        std::mem::take(&mut self.opened)
     }
 }
 
@@ -103,13 +134,18 @@ pub fn moved_along(path: &Path, from: &Path, to: &Path) -> PathBuf {
     }
 }
 
-fn take_at_or_below<T>(paths: &mut BTreeMap<PathBuf, T>, top: &Path) -> Vec<(PathBuf, T)> {
-    let there = paths
+fn paths_at_or_below<'a, T>(
+    paths: &'a BTreeMap<PathBuf, T>,
+    top: &'a Path,
+) -> impl Iterator<Item = &'a PathBuf> {
+    paths
         .range::<Path, _>((Bound::Included(top), Bound::Unbounded))
         .map(|(path, _)| path)
-        .take_while(|path| path.starts_with(top))
-        .cloned()
-        .collect::<Vec<_>>();
+        .take_while(move |path| path.starts_with(top))
+}
+
+fn take_at_or_below<T>(paths: &mut BTreeMap<PathBuf, T>, top: &Path) -> Vec<(PathBuf, T)> {
+    let there = paths_at_or_below(paths, top).cloned().collect::<Vec<_>>();
 
     there
         .iter()

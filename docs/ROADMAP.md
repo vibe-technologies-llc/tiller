@@ -28,9 +28,6 @@ what has to land first. Sections are in the order to work through them, and so a
   beside it, and those links are refused. Recommended: `[files] linked`, a list of folders such links may lead to,
   read only, empty by default, with the refusal naming the setting. **Done when** the owner has chosen and it is filed
   as work.
-- **[S] Watching what Klipper gave up.** A folder in `config` or `gcodes` that held Klipper's source is reserved no more
-  once Klipper names another, but changes made in it elsewhere go unnoticed until `tillerd` restarts. **Done when**
-  one is announced after Klipper has moved.
 - **[S] Metadata a full disk kept out.** Saving works again by itself, but metadata read meanwhile, a deleted or moved
   file's, and Klipper's folders are not saved later: a listing lacks them until somebody asks for the file or `tillerd`
   restarts. Looking over the files at each reopening would go round in circles while the disk is full. **Done when** a file that came

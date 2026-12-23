@@ -19,7 +19,7 @@ use rustix::{
         FileType,
         inotify::{self, CreateFlags, ReadFlags, WatchFlags},
     },
-    io::{Errno, write},
+    io::{Errno, read, write},
 };
 
 use crate::{
@@ -88,6 +88,7 @@ struct Watcher<T> {
     files: Arc<Files>,
     limits: WatchLimits,
     inotify: OwnedFd,
+    bell: Arc<OwnedFd>,
     folders: HashMap<i32, PathBuf>,
     had_folders: HashSet<PathBuf>,
     unsettled: Unsettled,
@@ -108,11 +109,14 @@ impl Files {
         let inotify =
             inotify::init(CreateFlags::NONBLOCK | CreateFlags::CLOEXEC).map_err(unwatchable)?;
         let stop = Arc::new(eventfd(0, EventfdFlags::CLOEXEC).map_err(unwatchable)?);
+        let bell =
+            eventfd(0, EventfdFlags::CLOEXEC | EventfdFlags::NONBLOCK).map_err(unwatchable)?;
 
         let mut watcher = Watcher {
             files: self.clone(),
             limits,
             inotify,
+            bell: Arc::new(bell),
             folders: HashMap::new(),
             had_folders: HashSet::new(),
             unsettled: Unsettled::default(),
@@ -143,11 +147,11 @@ impl<T: FnMut(Noticed)> Watcher<T> {
     fn look_around(&mut self) {
         let files = self.files.clone();
 
+        *files.known.lock() = Some(Known::nothing_yet(self.bell.clone()));
+
         self.watch_every_root();
 
         let _nothing_of_ours_happens = files.telling.write();
-
-        *files.known.lock() = Some(Known::default());
 
         for root in writable_roots(&files) {
             let below = files.everything_in(&root, self.limits.items);
@@ -168,6 +172,8 @@ impl<T: FnMut(Noticed)> Watcher<T> {
                     return;
                 }
             }
+
+            self.take_up_what_was_opened(Instant::now());
 
             for event in self.heard() {
                 self.hear(event, Instant::now());
@@ -192,13 +198,62 @@ impl<T: FnMut(Noticed)> Watcher<T> {
         let mut awaited = [
             PollFd::new(&self.inotify, PollFlags::IN),
             PollFd::new(stop, PollFlags::IN),
+            PollFd::new(&self.bell, PollFlags::IN),
         ];
 
         match poll(&mut awaited, patience.as_ref()) {
-            Ok(_) => Ok(!awaited[1].revents().is_empty()),
+            Ok(_) => {
+                let _silenced = read(&self.bell, &mut [0; size_of::<u64>()]);
+
+                Ok(!awaited[1].revents().is_empty())
+            }
+
             Err(Errno::INTR) => Ok(false),
             Err(error) => Err(error.into()),
         }
+    }
+
+    fn take_up_what_was_opened(&mut self, now: Instant) {
+        let opened = self
+            .files
+            .known
+            .lock()
+            .as_mut()
+            .map_or_default(Known::take_opened);
+
+        for folder in opened {
+            if !self.files.is_watched(&folder) {
+                continue;
+            }
+
+            self.watch_at_and_below(folder.clone());
+
+            for path in self.known_or_there_at(&folder) {
+                self.unsettled.look_at(path, now);
+            }
+        }
+
+        if self.unsettled.len() > self.limits.unsettled {
+            self.lose_track(now);
+        }
+    }
+
+    fn known_or_there_at(&self, folder: &Path) -> Vec<PathBuf> {
+        let known = self
+            .files
+            .known
+            .lock()
+            .iter()
+            .flat_map(|known| known.paths_at_or_below(folder))
+            .cloned()
+            .collect::<Vec<_>>();
+        let there = self.files.everything_in(folder, self.limits.items);
+
+        known
+            .into_iter()
+            .chain(there.into_iter().map(|(path, _)| path))
+            .chain([folder.to_owned()])
+            .collect()
     }
 
     fn heard(&self) -> Vec<Event> {

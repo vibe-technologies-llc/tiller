@@ -19,6 +19,7 @@ use crate::{
 #[derive(Debug)]
 pub enum Step {
     Placed(PathBuf),
+    Opened(PathBuf),
     Removed(PathBuf),
     Moved { from: PathBuf, to: PathBuf },
 }
@@ -44,7 +45,7 @@ impl Files {
         }
 
         let placed = match &step {
-            Step::Placed(real) => self.everything_at(real),
+            Step::Placed(real) | Step::Opened(real) => self.everything_at(real),
             Step::Moved { from, to } if !self.is_known(from) => self.everything_at(to),
             Step::Moved { .. } | Step::Removed(_) => Vec::new(),
         };
@@ -58,6 +59,11 @@ impl Files {
         match step {
             Step::Placed(real) | Step::Removed(real) => known.remove(&real),
             Step::Moved { from, to } => known.rename_for_us(from, to),
+
+            Step::Opened(real) => {
+                known.remove(&real);
+                known.open(real);
+            }
         }
 
         known.extend(placed);

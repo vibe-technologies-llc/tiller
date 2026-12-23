@@ -152,3 +152,6 @@ paths:
 - **Losing events is normal**: an overflow or too much unsettled compares everything. Running out of watches or items, or
   a root that vanishes, is told once in `server.info`'s `warnings`; the rest stays watched.
 - Only writable roots are watched, never `.thumbs`, `.git`, scratches or reserved folders.
+- **What Klipper gives up is watched from then on.** `Step::Opened` puts what is in it into `Known` in the step that
+  replaces the `Places`, untold since listings showed the folder all along, and rings the watcher, which adds its watches
+  and compares the folder. So nothing changed between the two is missed.

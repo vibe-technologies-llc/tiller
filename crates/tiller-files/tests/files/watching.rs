@@ -10,6 +10,7 @@ use tiller_files::{Action, Change, Destination, FilesError, Noticed, WatchLimits
 
 use crate::{
     house::{House, address, destination},
+    klipper::install,
     packages::{GCODE, as_cura_writes_it},
 };
 
@@ -366,6 +367,67 @@ fn links_reserved_folders_pictures_and_read_only_roots_are_left_alone() {
     assert_eq!(
         watch.everything_noticed(),
         [alone(Action::CreateFolder, "config/manual")]
+    );
+}
+
+#[test]
+fn a_folder_klipper_gave_up_is_watched_from_then_on() {
+    let house = House::build();
+
+    install(&house, "config/firmware");
+    install(&house, "config/firmware/next");
+    house.put("gcodes/a.gcode", "G28");
+
+    let klipper_names = |house: &House, folder: &str| {
+        house
+            .files
+            .serve_klipper_where_it_says(&house.at(folder), None)
+            .unwrap();
+    };
+
+    klipper_names(&house, "config/firmware");
+
+    let mut watch = Watch::over(house);
+
+    watch.house.put("config/firmware/klippy/early.py", "");
+
+    assert_eq!(watch.everything_noticed(), []);
+
+    klipper_names(&watch.house, "config/firmware/next");
+    watch
+        .house
+        .put("config/firmware/klippy/klippy.py", "edited");
+    watch.house.put("config/firmware/mine/deep/new.cfg", "");
+    watch.house.put("config/firmware/next/klippy/new.py", "");
+
+    assert_eq!(
+        watch.everything_noticed(),
+        [
+            alone(Action::ModifyFile, "config/firmware/klippy/klippy.py"),
+            alone(Action::CreateFolder, "config/firmware/mine"),
+        ]
+    );
+
+    watch
+        .house
+        .put("config/firmware/mine/deep/new.cfg", "edited");
+    fs::remove_file(watch.house.at("config/firmware/klippy/early.py")).unwrap();
+
+    assert_eq!(
+        watch.everything_noticed(),
+        [
+            alone(Action::DeleteFile, "config/firmware/klippy/early.py"),
+            alone(Action::ModifyFile, "config/firmware/mine/deep/new.cfg"),
+        ]
+    );
+
+    install(&watch.house, "outside/klipper");
+    klipper_names(&watch.house, "outside/klipper");
+    fs::remove_dir_all(watch.house.at("config/firmware")).unwrap();
+
+    assert_eq!(
+        watch.everything_noticed(),
+        [alone(Action::DeleteFolder, "config/firmware")]
     );
 }
 

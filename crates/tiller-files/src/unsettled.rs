@@ -47,6 +47,11 @@ impl Unsettled {
         self.wait_for_quiet(now);
     }
 
+    pub fn look_at(&mut self, path: PathBuf, now: Instant) {
+        self.touched.entry(path).or_default();
+        self.wait_for_quiet(now);
+    }
+
     pub fn arrive(&mut self, path: PathBuf, is_being_written: bool, now: Instant) {
         let touch = Touch {
             written_at: is_being_written.then_some(now),
@@ -188,6 +193,19 @@ mod tests {
 
         assert_eq!(due, start + LONGEST_SILENCE_OF_A_WRITER);
         assert_eq!(names(&unsettled.take_settled(due)), ["/a"]);
+    }
+
+    #[test]
+    fn a_file_looked_at_while_it_is_written_is_still_waited_for() {
+        let start = Instant::now();
+        let mut unsettled = Unsettled::default();
+
+        unsettled.write("/a".into(), start);
+        unsettled.look_at("/a".into(), start);
+        unsettled.look_at("/b".into(), start);
+
+        assert_eq!(names(&unsettled.take_settled(start + QUIET)), ["/b"]);
+        assert_eq!(unsettled.due(), Some(start + LONGEST_SILENCE_OF_A_WRITER));
     }
 
     #[test]

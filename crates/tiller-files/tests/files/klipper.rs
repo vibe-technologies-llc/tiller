@@ -10,7 +10,7 @@ use tiller_files::{Access, FilesError, KlippersLog, Root};
 
 use crate::house::{House, address};
 
-fn install(house: &House, folder: &str) {
+pub fn install(house: &House, folder: &str) {
     for path in ["klippy/klippy.py", "docs/Features.md", "config/example.cfg"] {
         house.put(&format!("{folder}/{path}"), folder);
     }

@@ -140,6 +140,37 @@ async fn another_folder_named_after_a_restart_takes_the_place_of_the_first() {
 }
 
 #[tokio::test]
+async fn a_change_in_the_folder_klipper_moved_out_of_is_announced() {
+    let mut printer = unconfigured().await;
+
+    let first = installed_at(&printer.home, "data/config/firmware", "one.log");
+    let second = installed_at(&printer.home, "two", "two.log");
+
+    printer.klipper_arrives(first);
+    until_served(&printer, "docs/Features.md", "data/config/firmware").await;
+
+    printer.klipper().vanish().unwrap();
+    printer.klipper().install(second).unwrap();
+    printer.klipper().come_back(Arrival::Ready).unwrap();
+    until_served(&printer, "docs/Features.md", "two").await;
+
+    let mut client = printer.connect().await;
+
+    printer.put("config/firmware/klippy/klippy.py", "edited");
+
+    let change = loop {
+        let change = next_root(&mut client).await;
+
+        if change["action"] != "root_update" {
+            break change;
+        }
+    };
+
+    assert_eq!(change["action"], "modify_file");
+    assert_eq!(change["item"]["path"], "firmware/klippy/klippy.py");
+}
+
+#[tokio::test]
 async fn what_klipper_named_is_remembered_while_it_is_away() {
     let mut printer = unconfigured().await;
 
