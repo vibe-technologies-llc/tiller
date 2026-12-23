@@ -8,7 +8,7 @@ mod view;
 
 use std::sync::Arc;
 
-use tiller_client::{Action, SessionOptions};
+use tiller_client::{Action, Question, SessionOptions};
 use tiller_link::Address;
 use tiller_protocol::calls::server::ClientKind;
 
@@ -94,7 +94,8 @@ impl PrinterConnection {
         action: PrinterAction,
         agreed_to: Option<ShownQuestion>,
     ) -> Result<Pressed, MobileError> {
-        self.core.press(action, agreed_to.as_ref())
+        self.core
+            .press(action, agreed_to.map(Question::from).as_ref())
     }
 
     pub fn send_typed(&self, text: String) -> Pressed {

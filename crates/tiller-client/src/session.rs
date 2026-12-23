@@ -37,8 +37,8 @@ use self::{
 };
 use crate::{
     Action, Answer, CallError, CallId, Changes, Console, Klippy, Light, Likeness, Notice, Offer,
-    PrintHistory, Printer, Reach, Reason, SessionError, SessionOptions, TemperatureHistory, Ticket,
-    Topic, Ways,
+    PrintHistory, Printer, Question, Reach, Reason, SessionError, SessionOptions,
+    TemperatureHistory, Ticket, Topic, Ways,
     action::Order,
     console::Origin,
     prints::HeardOfPrints,
@@ -420,9 +420,16 @@ impl Session {
         &mut self,
         now: Duration,
         action: &Action,
+        agreed_to: Option<&Question>,
     ) -> Result<Ticket<Acknowledged>, SessionError> {
-        if let Offer::Refused(reason) = self.offer(action) {
-            return Err(SessionError::NotOffered(reason));
+        match self.offer(action) {
+            Offer::Refused(reason) => return Err(SessionError::NotOffered(reason)),
+
+            Offer::Ask(question) if agreed_to != Some(&question) => {
+                return Err(SessionError::NotAgreedTo(question));
+            }
+
+            Offer::Ask(_) | Offer::Ready => {}
         }
 
         match action

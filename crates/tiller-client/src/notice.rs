@@ -54,6 +54,11 @@ impl Notice {
             SessionError::NotConnected => Self::never_left(pressed, &Reason::NotConnected),
             SessionError::NotOffered(reason) => Self::not_offered(pressed, reason),
 
+            SessionError::NotAgreedTo(question) => Self {
+                title: format!("{pressed} has to be agreed to first"),
+                words: question.title.clone(),
+            },
+
             SessionError::Unwritable(_) | SessionError::Unreadable(_) => {
                 Self::never_left(pressed, error)
             }
@@ -73,6 +78,7 @@ mod tests {
     use tiller_protocol::{ErrorCode, RpcError};
 
     use super::*;
+    use crate::Question;
 
     fn refused(message: &str) -> CallError {
         CallError::Refused(RpcError {
@@ -109,10 +115,21 @@ mod tests {
     fn a_press_that_never_left_says_so() {
         let offline = Notice::not_sent("Emergency stop", &SessionError::NotConnected);
         let early = Notice::not_sent("Resume", &SessionError::NotOffered(Reason::NotPaused));
+        let unasked = Notice::not_sent(
+            "Cancel print",
+            &SessionError::NotAgreedTo(Question {
+                title: "Cancel benchy.gcode?".to_owned(),
+                consequence: String::new(),
+                yes: String::new(),
+                no: String::new(),
+            }),
+        );
 
         assert_eq!(offline.title, "Emergency stop was not sent");
         assert_eq!(offline.words, "Not connected to the printer");
         assert_eq!(early.title, "Resume is not possible now");
         assert_eq!(early.words, "The print is not paused");
+        assert_eq!(unasked.title, "Cancel print has to be agreed to first");
+        assert_eq!(unasked.words, "Cancel benchy.gcode?");
     }
 }

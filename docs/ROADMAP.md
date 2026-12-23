@@ -159,12 +159,6 @@ what has to land first. Sections are in the order to work through them, and so a
   `tiller-client` learns them. **Done when** no page of `Page::ALL` lacks a snapshot.
 - **[S] A user's login through the native boundary.** A connection takes an API key or a token, not a name and a
   password. **Done when** a printer that asks for a login is followed by one.
-- **[S] The link's standing and session in one read.** `Link` hands them out in two calls, so `tiller-mobile` reads
-  again until they agree, and turns a `Standing` into a `Line` with the same `match` the desktop app has. **Done when**
-  one call gives both, `tiller-link` makes the `Line`, and the loop and both copies are gone.
-- **[S] An offer and its press at one moment.** The question is worked out, then the action pressed, and the print may
-  have changed in between; the desktop app does the same. **Done when** `Session` presses only if the question agreed
-  to is still the one it would ask.
 - **[S] The generated Kotlin compiled.** Only the Swift has been, by a type check. **Done when** Gradle builds it.
 - **[L] The iOS app.** SwiftUI, built from Linux with xtool: printers, dashboard,
   files, console, cameras, the emergency stop. **Done when** it installs on a phone and runs a simulated print.

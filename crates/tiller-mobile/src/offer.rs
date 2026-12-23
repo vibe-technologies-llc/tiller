@@ -42,6 +42,17 @@ impl ShownOffer {
     }
 }
 
+impl From<ShownQuestion> for Question {
+    fn from(shown: ShownQuestion) -> Self {
+        Self {
+            title: shown.title,
+            consequence: shown.consequence,
+            yes: shown.yes,
+            no: shown.no,
+        }
+    }
+}
+
 impl From<Question> for ShownQuestion {
     fn from(question: Question) -> Self {
         Self {

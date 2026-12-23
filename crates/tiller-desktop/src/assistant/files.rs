@@ -36,6 +36,8 @@ const NOT_IN_A_PATH: &AsciiSet = &NON_ALPHANUMERIC
     .remove(b'~');
 
 const UNREACHABLE: &str = "The printer was out of reach before it answered.";
+const NOT_WHAT_WAS_AGREED_TO: &str = "What it was about has changed since the person was asked. Read the printer's state again \
+     before you suggest it anew.";
 const NO_SUCH_FILE: &str = "There is no such file. list_files names them.";
 
 #[derive(Debug)]
@@ -64,6 +66,7 @@ impl Trouble {
         match problem {
             SessionError::NotConnected => Self::ours("tiller is not connected to the printer."),
             SessionError::NotOffered(reason) => Self::Ours(format!("Not possible now: {reason}.")),
+            SessionError::NotAgreedTo(_) => Self::ours(NOT_WHAT_WAS_AGREED_TO),
 
             SessionError::Unwritable(_) | SessionError::Unreadable(_) => {
                 Self::ours("tiller could not put the question to the printer.")

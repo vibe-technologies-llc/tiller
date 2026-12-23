@@ -4,9 +4,7 @@ use gpui::{
     AnyElement, App, Context, Entity, FontWeight, IntoElement, Render, Role, SharedString, Task,
     Window, div, prelude::*, px,
 };
-use tiller_client::{
-    CloudflareSignIn, Line, Place, Session, SigningIn, Summary, Tone, Trouble, format,
-};
+use tiller_client::{CloudflareSignIn, Place, Session, SigningIn, Summary, Tone, Trouble, format};
 use tiller_link::{LinkError, Standing};
 
 use crate::{
@@ -308,15 +306,6 @@ impl Banner {
     }
 }
 
-fn line(standing: &Standing) -> Line {
-    match standing {
-        Standing::Connecting { after: None } => Line::Reaching,
-        Standing::Connecting { .. } | Standing::Waiting { .. } => Line::Missed,
-        Standing::Connected(_) => Line::Up,
-        Standing::Closed => Line::Closed,
-    }
-}
-
 impl Render for Banner {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.follow_the_remedies(cx);
@@ -332,7 +321,7 @@ impl Render for Banner {
             cx,
         );
 
-        let trouble = Trouble::over(line(&standing), self.with_klipper.get().clone());
+        let trouble = Trouble::over(standing.line(), self.with_klipper.get().clone());
         let shown = trouble.map(|trouble| {
             let banner = frame(
                 trouble.tone(),

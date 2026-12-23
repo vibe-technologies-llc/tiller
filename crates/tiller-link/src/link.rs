@@ -5,7 +5,9 @@ use std::{
 };
 
 use parking_lot::Mutex;
-use tiller_client::{Action, CloudflarePass, Credential, Reach, Session, SessionError, Ticket};
+use tiller_client::{
+    Action, CloudflarePass, Credential, Question, Reach, Session, SessionError, Ticket,
+};
 use tiller_protocol::{Call, calls::printer::Acknowledged};
 use tokio::{runtime::Builder, select};
 
@@ -89,6 +91,10 @@ impl Link {
         self.shared.read(look)
     }
 
+    pub fn read_with_standing<T>(&self, look: impl FnOnce(&Session, &Standing) -> T) -> T {
+        self.shared.read_with_standing(look)
+    }
+
     pub fn standing(&self) -> Standing {
         self.shared.standing()
     }
@@ -97,9 +103,13 @@ impl Link {
         self.shared.change(|session, _| session.emergency_stop())
     }
 
-    pub fn press(&self, action: &Action) -> Result<Ticket<Acknowledged>, SessionError> {
+    pub fn press(
+        &self,
+        action: &Action,
+        agreed_to: Option<&Question>,
+    ) -> Result<Ticket<Acknowledged>, SessionError> {
         self.shared
-            .change(|session, now| session.press(now, action))
+            .change(|session, now| session.press(now, action, agreed_to))
     }
 
     pub fn send_typed(&self, text: &str) -> Result<Ticket<Acknowledged>, SessionError> {

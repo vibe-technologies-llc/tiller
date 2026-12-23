@@ -1,4 +1,11 @@
-use std::{sync::Arc, time::Duration};
+use std::{
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+    thread,
+    time::Duration,
+};
 
 use futures_util::{SinkExt as _, StreamExt as _};
 use tiller_client::{CallError, Phase, Place, SessionError};
@@ -26,6 +33,39 @@ async fn a_session_opens_and_follows_the_printer() {
     client.heat_to(205.0).await;
 
     until(&link, &updates, |link| nozzle(link) == Some(205.0)).await;
+}
+
+#[tokio::test]
+async fn the_standing_and_the_session_are_always_read_of_one_moment() {
+    let server = PretendServer::start().await;
+    let (link, updates) = link_to(server.port, quick());
+
+    let link = Arc::new(link);
+    let is_over = Arc::new(AtomicBool::new(false));
+    let reading = thread::spawn({
+        let (link, is_over) = (Arc::clone(&link), Arc::clone(&is_over));
+
+        move || {
+            while !is_over.load(Ordering::Relaxed) {
+                let (is_connected, phase) = link.read_with_standing(|session, standing| {
+                    (standing.place().is_some(), session.phase())
+                });
+
+                assert_eq!(is_connected, phase != Phase::Offline);
+            }
+        }
+    });
+
+    for _ in 0..5 {
+        let client = server.accept_and_open().await;
+
+        until(&link, &updates, is_live).await;
+        drop(client);
+        until(&link, &updates, |link| phase(link) == Phase::Offline).await;
+    }
+
+    is_over.store(true, Ordering::Relaxed);
+    reading.join().unwrap();
 }
 
 #[tokio::test]

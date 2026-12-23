@@ -1,4 +1,6 @@
-use tiller_client::{Action, Axis, Homing, MacroArgument, Phase, Printer, Reason, Session, format};
+use tiller_client::{
+    Action, Axis, Homing, MacroArgument, Phase, Printer, Question, Reason, Session, format,
+};
 use tiller_protocol::{KlippyState, objects::JobState};
 
 use crate::assistant::{
@@ -27,7 +29,10 @@ pub struct Proposal {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Order {
-    Press(Action),
+    Press {
+        action: Action,
+        question: Option<Question>,
+    },
     Type(String),
     Write {
         root: Root,
@@ -104,13 +109,14 @@ impl Proposal {
 
     fn pressing(session: &Session, action: Action) -> Result<Self, String> {
         let effect = session.effect(&action).map_err(|reason| told(&reason))?;
+        let question = session.offer(&action).question().cloned();
 
         Ok(Self {
             title: effect.title,
             words: effect.words,
             script: effect.script,
             behind: None,
-            orders: vec![Order::Press(action)],
+            orders: vec![Order::Press { action, question }],
         })
     }
 }

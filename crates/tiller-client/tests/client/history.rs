@@ -459,7 +459,10 @@ fn a_deleted_print_leaves_the_list_and_the_sums_but_not_the_totals_of_all_time()
 
     assert!(question.title.contains("two.gcode"), "{question:?}");
 
-    let ticket = bench.session.press(NOW, &deletion).unwrap();
+    let ticket = bench
+        .session
+        .press(NOW, &deletion, Some(&question))
+        .unwrap();
 
     bench.converse();
 

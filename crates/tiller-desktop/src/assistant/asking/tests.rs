@@ -110,6 +110,32 @@ fn preheating_is_one_question_that_shows_both_commands() {
 }
 
 #[test]
+fn a_yes_hands_on_the_question_the_app_itself_would_ask() {
+    let session = a_session(&json!({}), "printing");
+
+    let cancelling = proposed(&session, &Deed::Cancel).unwrap();
+    let pausing = proposed(&session, &Deed::Pause).unwrap();
+
+    let question = session.offer(&Action::Cancel).question().cloned();
+
+    assert_eq!(cancelling.title, question.as_ref().unwrap().title);
+    assert_eq!(
+        cancelling.orders,
+        [Order::Press {
+            action: Action::Cancel,
+            question
+        }]
+    );
+    assert_eq!(
+        pausing.orders,
+        [Order::Press {
+            action: Action::Pause,
+            question: None
+        }]
+    );
+}
+
+#[test]
 fn nothing_goes_beyond_what_the_printer_allows_or_has() {
     let session = a_session_of(&json!({"gcode_macro _HIDDEN": "G28", "gcode_macro LOAD": "G28"}));
     let refused = [

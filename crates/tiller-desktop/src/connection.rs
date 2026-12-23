@@ -7,7 +7,7 @@ use async_channel::{Receiver, Sender};
 use gpui::{Context, EventEmitter, Task};
 use tiller_client::{
     Action, CallError, CallId, Changes, CloudflarePass, CommandLine, Credential, Likeness, Notice,
-    Offer, Place, Reach, Session, SessionError, SessionOptions, Ticket,
+    Place, Question, Reach, Session, SessionError, SessionOptions, Ticket,
 };
 use tiller_link::{Address, Link, LinkError, LinkOptions, PassNews, Standing, Updates};
 use tiller_protocol::{
@@ -40,6 +40,12 @@ pub enum Outcome {
 }
 
 pub type Answer = Receiver<Outcome>;
+
+pub enum Press {
+    Sent(Answer),
+    Asks(Question),
+    Refused,
+}
 
 pub struct Asked<R> {
     ticket: Ticket<R>,
@@ -157,14 +163,25 @@ impl Connection {
         self.link.read(look)
     }
 
-    pub fn offer(&self, action: &Action) -> Offer {
-        self.read(|session| session.offer(action))
-    }
-
     pub fn press(&mut self, action: &Action, cx: &mut Context<Self>) -> Option<Answer> {
-        let sent = self.link.press(action);
+        let sent = self.link.press(action, None);
 
         self.await_the_answer(action.label(), sent, cx)
+    }
+
+    pub fn press_as_agreed(
+        &mut self,
+        action: &Action,
+        agreed_to: Option<&Question>,
+        cx: &mut Context<Self>,
+    ) -> Press {
+        match self.link.press(action, agreed_to) {
+            Err(SessionError::NotAgreedTo(question)) => Press::Asks(question),
+
+            sent => self
+                .await_the_answer(action.label(), sent, cx)
+                .map_or(Press::Refused, Press::Sent),
+        }
     }
 
     pub fn send_typed(&mut self, text: &str, cx: &mut Context<Self>) -> bool {
@@ -193,9 +210,10 @@ impl Connection {
     pub fn press_and_listen(
         &mut self,
         action: &Action,
+        agreed_to: Option<&Question>,
         cx: &mut Context<Self>,
     ) -> Result<Asked<Acknowledged>, SessionError> {
-        let sent = self.link.press(action);
+        let sent = self.link.press(action, agreed_to);
 
         self.listen(action.label(), sent, cx)
     }

@@ -1,8 +1,8 @@
 use leptos::prelude::*;
-use tiller_client::{Action, Offer, Question};
+use tiller_client::{Action, Question};
 
 use crate::{
-    link::{Feed, Link, Outcome, Sent, expect_link},
+    link::{Feed, Link, Outcome, Press, Sent, expect_link},
     parts::{
         button::{Button, Look},
         dialog::Dialog,
@@ -32,14 +32,16 @@ impl Controls {
     }
 
     pub fn press(self, action: &Action, sent: RwSignal<Option<Sent>>) {
-        match self.link.offer(action) {
-            Offer::Ready | Offer::Refused(_) => sent.set(self.link.press(action)),
+        match self.link.press_as_agreed(action, None) {
+            Press::Sent(ticket) => sent.set(Some(ticket)),
 
-            Offer::Ask(question) => self.asked.set(Some(Asked {
+            Press::Asks(question) => self.asked.set(Some(Asked {
                 action: action.clone(),
                 question,
                 sent,
             })),
+
+            Press::Refused => sent.set(None),
         }
     }
 
@@ -54,14 +56,20 @@ impl Controls {
             return;
         };
 
-        match self.link.offer(&asked.action) {
-            Offer::Ask(question) if question != asked.question => {
-                self.asked.set(Some(Asked { question, ..asked }));
+        match self
+            .link
+            .press_as_agreed(&asked.action, Some(&asked.question))
+        {
+            Press::Sent(ticket) => {
+                self.asked.set(None);
+                asked.sent.set(Some(ticket));
             }
 
-            _ => {
+            Press::Asks(question) => self.asked.set(Some(Asked { question, ..asked })),
+
+            Press::Refused => {
                 self.asked.set(None);
-                asked.sent.set(self.link.press(&asked.action));
+                asked.sent.set(None);
             }
         }
     }
@@ -145,4 +153,37 @@ pub fn Confirmation() -> impl IntoView {
     };
 
     view! { {dialog} }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::bench::Bench;
+
+    #[test]
+    fn a_yes_to_a_print_that_has_changed_is_not_taken_but_asked_anew() {
+        let bench = Bench::with(json!({
+            "print_stats": {"filename": "benchy.gcode", "state": "printing"},
+            "pause_resume": {"is_paused": false}
+        }));
+        let controls = Controls::new(bench.link);
+        let sent = RwSignal::new(None);
+
+        controls.press(&Action::Cancel, sent);
+        bench.report(&json!({"print_stats": {"filename": "bracket.gcode"}}));
+        bench.answer_everything();
+        controls.answer_yes();
+
+        assert_eq!(controls.question().unwrap().title, "Cancel bracket.gcode?");
+        assert_eq!(bench.answer_everything(), []);
+        assert!(sent.read_untracked().is_none());
+
+        controls.answer_yes();
+
+        assert_eq!(bench.answer_everything()[0].0, "printer.print.cancel");
+        assert_eq!(controls.question(), None);
+        assert!(sent.read_untracked().is_some());
+    }
 }

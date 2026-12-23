@@ -132,7 +132,9 @@ fn notify(session: &mut Session, now: Duration, method: &str) {
 fn a_command_waiting_when_the_link_drops_is_never_sent_later() {
     let mut session = live_session();
 
-    let homing = session.press(START, &Action::Home(Homing::All)).unwrap();
+    let homing = session
+        .press(START, &Action::Home(Homing::All), None)
+        .unwrap();
 
     session.closed();
 
@@ -156,7 +158,9 @@ fn a_command_waiting_when_the_link_drops_is_never_sent_later() {
 fn an_answer_that_comes_after_a_reconnect_settles_nothing() {
     let mut session = live_session();
 
-    let homing = session.press(START, &Action::Home(Homing::All)).unwrap();
+    let homing = session
+        .press(START, &Action::Home(Homing::All), None)
+        .unwrap();
     let frame: Request = serde_json::from_str(&session.next_frame().unwrap()).unwrap();
     let late = json!({"jsonrpc": "2.0", "result": "ok", "id": frame.id}).to_string();
 
@@ -172,7 +176,7 @@ fn nothing_is_sent_while_offline() {
     let mut session = session();
 
     let called = session.call(&GetPrinterInfo {});
-    let pressed = session.press(START, &Action::EmergencyStop);
+    let pressed = session.press(START, &Action::EmergencyStop, None);
 
     assert!(matches!(called, Err(SessionError::NotConnected)));
     assert!(matches!(
@@ -186,10 +190,12 @@ fn nothing_is_sent_while_offline() {
 fn the_stop_goes_ahead_of_everything_queued() {
     let mut session = live_session();
 
-    session.press(START, &Action::Home(Homing::All)).unwrap();
+    session
+        .press(START, &Action::Home(Homing::All), None)
+        .unwrap();
     session.send_typed(START, "G4 P1000").unwrap();
-    session.press(START, &Action::EmergencyStop).unwrap();
-    session.press(START, &Action::EmergencyStop).unwrap();
+    session.press(START, &Action::EmergencyStop, None).unwrap();
+    session.press(START, &Action::EmergencyStop, None).unwrap();
     session.call(&EmergencyStop {}).unwrap();
 
     let sent: Vec<_> = std::iter::from_fn(|| session.next_frame())
@@ -455,13 +461,124 @@ fn a_frame_that_cannot_be_read_changes_nothing() {
 fn what_is_not_offered_is_not_sent() {
     let mut session = live_session();
 
-    let jogged = session.press(START, &jog(10.0));
+    let jogged = session.press(START, &jog(10.0), None);
 
     assert!(matches!(
         jogged,
         Err(SessionError::NotOffered(Reason::NotHomed(Axis::X)))
     ));
     assert_eq!(session.next_frame(), None);
+}
+
+fn prints(session: &mut Session, file: &str, state: &str) {
+    let frame = json!({
+        "jsonrpc": "2.0",
+        "method": "notify_status_update",
+        "params": [
+            {
+                "print_stats": {"filename": file, "state": state},
+                "pause_resume": {"is_paused": state == "paused"},
+                "virtual_sdcard": {"progress": 0.5}
+            },
+            2.0
+        ]
+    });
+
+    session.received(START, &frame.to_string()).unwrap();
+    Server::new().converse(session, START);
+}
+
+#[test]
+fn a_yes_to_one_question_is_not_taken_for_another() {
+    let mut session = live_session();
+
+    prints(&mut session, "benchy.gcode", "printing");
+
+    let agreed_to = session.offer(&Action::Cancel).question().cloned().unwrap();
+
+    prints(&mut session, "bracket.gcode", "printing");
+
+    let Err(SessionError::NotAgreedTo(asked_now)) =
+        session.press(START, &Action::Cancel, Some(&agreed_to))
+    else {
+        panic!("the print agreed to is not the one that is on");
+    };
+
+    assert_eq!(agreed_to.title, "Cancel benchy.gcode?");
+    assert_eq!(asked_now.title, "Cancel bracket.gcode?");
+    assert_eq!(session.next_frame(), None);
+
+    session
+        .press(START, &Action::Cancel, Some(&asked_now))
+        .unwrap();
+
+    assert_eq!(
+        method(&session.next_frame().unwrap()),
+        "printer.print.cancel"
+    );
+}
+
+#[test]
+fn what_nobody_agreed_to_is_not_sent() {
+    let mut session = live_session();
+
+    prints(&mut session, "benchy.gcode", "standby");
+
+    for action in [
+        Action::Start {
+            file: "benchy.gcode".to_owned(),
+        },
+        Action::DeletePrint {
+            id: "000001".to_owned(),
+            name: "benchy.gcode".to_owned(),
+        },
+        Action::RestartKlipper,
+        Action::RestartFirmware,
+    ] {
+        let question = session.offer(&action).question().cloned();
+        let refusal = session.press(START, &action, None).unwrap_err();
+
+        assert!(
+            matches!(&refusal, SessionError::NotAgreedTo(asked) if Some(asked) == question.as_ref()),
+            "{action:?}: {refusal:?}"
+        );
+        assert_eq!(session.next_frame(), None);
+    }
+}
+
+#[test]
+fn a_yes_does_not_carry_out_what_is_no_longer_offered() {
+    let mut session = live_session();
+
+    prints(&mut session, "benchy.gcode", "printing");
+
+    let agreed_to = session.offer(&Action::Cancel).question().cloned().unwrap();
+
+    prints(&mut session, "benchy.gcode", "complete");
+
+    let refusal = session.press(START, &Action::Cancel, Some(&agreed_to));
+
+    assert!(matches!(
+        refusal,
+        Err(SessionError::NotOffered(Reason::NothingPrinting))
+    ));
+    assert_eq!(session.next_frame(), None);
+}
+
+#[test]
+fn stopping_pausing_and_resuming_need_no_agreement() {
+    let mut session = live_session();
+
+    for (state, action, expected) in [
+        ("printing", Action::Pause, "printer.print.pause"),
+        ("paused", Action::Resume, "printer.print.resume"),
+        ("printing", Action::EmergencyStop, "printer.emergency_stop"),
+    ] {
+        prints(&mut session, "benchy.gcode", state);
+        session.press(START, &action, None).unwrap();
+
+        assert_eq!(method(&session.next_frame().unwrap()), expected);
+    }
 }
 
 #[test]
@@ -474,7 +591,7 @@ fn a_jog_klipper_refuses_leaves_the_printer_as_it_was() {
         let before = klipper.modes;
         let mut session = session_with(&klipper);
 
-        let ticket = session.press(START, &jog(50.0)).unwrap();
+        let ticket = session.press(START, &jog(50.0), None).unwrap();
 
         klipper.answer_all(&mut session, START);
 
@@ -509,6 +626,7 @@ fn a_refused_extrusion_leaves_the_extruder_in_the_mode_it_was_in() {
                 millimetres: 5.0,
                 speed: 5.0,
             },
+            None,
         )
         .unwrap();
 
@@ -524,7 +642,7 @@ fn what_is_typed_right_after_a_refused_jog_goes_where_it_says() {
 
     let mut session = session_with(&klipper);
 
-    session.press(START, &jog(50.0)).unwrap();
+    session.press(START, &jog(50.0), None).unwrap();
     session.send_typed(START, "G1 X5").unwrap();
     klipper.answer_all(&mut session, START);
 
@@ -538,8 +656,8 @@ fn two_quick_jogs_add_up() {
     let before = klipper.modes;
     let mut session = session_with(&klipper);
 
-    session.press(START, &jog(10.0)).unwrap();
-    session.press(START, &jog(10.0)).unwrap();
+    session.press(START, &jog(10.0), None).unwrap();
+    session.press(START, &jog(10.0), None).unwrap();
     klipper.answer_all(&mut session, START);
 
     assert_eq!(klipper.position, Klipper::at(120.0).position);
@@ -554,7 +672,7 @@ fn quick_jogs_that_are_refused_neither_change_the_mode_nor_the_next_one() {
     let mut session = session_with(&klipper);
 
     for millimetres in [50.0, 50.0, 10.0, 50.0] {
-        session.press(START, &jog(millimetres)).unwrap();
+        session.press(START, &jog(millimetres), None).unwrap();
     }
 
     klipper.answer_all(&mut session, START);
@@ -569,7 +687,7 @@ fn a_jog_cut_off_from_its_restore_is_not_finished_after_a_reconnect() {
 
     let mut session = session_with(&klipper);
 
-    session.press(START, &jog(50.0)).unwrap();
+    session.press(START, &jog(50.0), None).unwrap();
 
     let jogged = session.next_frame().unwrap();
 

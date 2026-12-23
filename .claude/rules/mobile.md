@@ -54,13 +54,12 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
 - **The connection has to be let go for its threads to end**: `close()` in Kotlin, the last reference in Swift. That is
   why no method of ours is called `close`, nor any field `object`.
 - **`press` returns `Asks` until it is given the very question it asked.** The answer to one question, "Cancel
-  benchy.gcode?", does not pass for another. `emergency_stop` never asks.
+  benchy.gcode?", does not pass for another; the session compares and sends in one step. `emergency_stop` never asks.
 - **A refusal is both returned and told as a notice.** One that Klipper makes later comes only as a notice.
 - **Shares cross as percent**, as they are shown; `PrinterControl` says what is tuned. A number that is not finite is
   an error before it reaches the session.
 - **`PrinterCredential` is opaque.** It goes in and is never read back. `NotAnAddress` does not repeat what was typed,
   which may hold a password.
-- **The snapshots read the session and the link's standing until both tell of one moment**, since `Link` hands them out
-  apart.
+- **A snapshot is of one moment**: the session and the link's standing come from one `Link::read_with_standing`.
 - **`tests/phone` uses the exported functions only**, against a real `tillerd` and `tiller-sim` in the same process, so
   it is for Linux. The simulator reports nothing, a shutdown included, until `advance` is called.

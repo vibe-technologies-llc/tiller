@@ -594,9 +594,9 @@ impl Assistant {
 
         for order in asking.ground.proposal.orders {
             match order {
-                Order::Press(action) => {
+                Order::Press { action, question } => {
                     sent.push(connection.update(cx, |connection, cx| {
-                        connection.press_and_listen(&action, cx)
+                        connection.press_and_listen(&action, question.as_ref(), cx)
                     }));
                 }
 

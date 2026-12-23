@@ -75,7 +75,7 @@ impl Bench {
     }
 
     fn press(&mut self, action: &Action) -> String {
-        self.session.press(self.now, action).unwrap();
+        self.session.press(self.now, action, None).unwrap();
 
         let frame = self.session.next_frame().unwrap();
         let request: Value = serde_json::from_str(&frame).unwrap();

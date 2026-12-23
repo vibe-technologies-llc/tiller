@@ -251,7 +251,11 @@ fn an_axis_not_homed_shows_a_dash_and_cannot_be_moved() {
     let z = follow_the_axis(bench.link, Axis::Z);
     let up = usual(&Strides::along(Axis::Z)).forth.action.clone();
 
-    let refusal = || bench.link.offer(&up).reason().map(ToString::to_string);
+    let refusal = || {
+        bench
+            .link
+            .read(|session| session.offer(&up).reason().map(ToString::to_string))
+    };
 
     assert_eq!(z.read_untracked().position, "–");
     assert_eq!(refusal(), Some("Home Z first".to_owned()));

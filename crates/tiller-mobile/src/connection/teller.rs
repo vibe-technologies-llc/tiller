@@ -48,7 +48,7 @@ fn tell(core: &Core, listener: &dyn PrinterListener) {
         let notices = core.notices();
         let (picture, until_counted) = core.look(|view| {
             (
-                Picture::of(view, notices.clone()),
+                Picture::of(view, notices),
                 is_counting(view).then_some(A_COUNTDOWNS_STEP),
             )
         });

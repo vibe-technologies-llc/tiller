@@ -62,7 +62,11 @@ impl Replay {
     }
 
     fn press(&mut self, action: &Action) {
-        self.session.press(self.now, action).unwrap();
+        let question = self.session.offer(action).question().cloned();
+
+        self.session
+            .press(self.now, action, question.as_ref())
+            .unwrap();
     }
 }
 
@@ -220,6 +224,7 @@ fn is_told_why_a_macro_was_refused(replay: &mut Replay) {
                     value: "400".to_owned(),
                 }],
             },
+            None,
         )
         .unwrap();
 

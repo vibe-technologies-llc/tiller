@@ -114,9 +114,12 @@ the time since the Unix epoch; the console shows it beside the server's own.
   refusal, in Klipper's words.
 - **`effect` words what an action would do for somebody who did not press it**, with the very script, also for the actions that
   ask no `Question`. The desktop app shows it when an assistant asks.
-- **A press goes through `press`**, which refuses what `offer` does not offer. It cannot know whether the
-  `Question` was asked: that is the app's to do. The console's line goes through `send_typed`, which turns
-  a typed `M112` into the emergency stop, since Klipper would queue it.
+- **A press goes through `press`**, which refuses what `offer` does not offer. It takes the `Question` that was agreed to and
+  sends only if that is the one it would ask at this moment. Else, or where nobody agreed to anything, it sends nothing and
+  answers `NotAgreedTo` with the question of now, which the app shows. So an app presses first and asks when told to; it never
+  looks at `offer` to decide. The emergency stop, pause and resume ask nothing and need no agreement.
+- **The console's line goes through `send_typed`**, which turns a typed `M112` into the emergency stop, since Klipper would
+  queue it.
 - **A jog or an extrusion is two scripts**, `Order::Move`: the relative move, which saves and restores the G-code
   state itself, and the same restore again right behind it. Klipper stops a script at its first refusal, so a refused
   `G1` would leave `G91` or `M83` on for whatever is typed next. Klipper runs scripts one at a time in the order they
@@ -179,6 +182,8 @@ transport and keeps to the same rules.
   changed since. An app that is slow to draw misses nothing and never holds up the socket.
 - **`Standing` is about the socket, `Phase` about the conversation.** `Waiting` tells the problem and the moment
   of the next attempt; `Connecting` keeps the last problem, so a screen does not flicker between the two.
+  `Standing::line` is what `Trouble` takes of it.
+- **`Link::read_with_standing` gives both of one moment**, under one lock. Read apart, the connection may open in between.
 - **Unsent bytes die with the connection.** The socket has a zero linger: otherwise the system would go on
   delivering commands to a printer minutes after the app called them lost. Only closing on request writes out
   what was pressed, then waits for the server's goodbye for as long as `Timing::farewell`.

@@ -1,4 +1,4 @@
-use tiller_client::{Action, Line, Summary, Trouble, format::sentence};
+use tiller_client::{Action, Summary, Trouble, format::sentence};
 use tiller_link::Standing;
 
 use crate::{ShownButton, ShownOffer, ShownTone, connection::View};
@@ -45,7 +45,7 @@ impl ShownStanding {
 
 impl ShownBanner {
     fn of(view: &View) -> Option<Self> {
-        let trouble = Trouble::over(line(view.standing), view.session.trouble_with_klipper())?;
+        let trouble = Trouble::over(view.standing.line(), view.session.trouble_with_klipper())?;
 
         let bare = Self {
             tone: trouble.tone().into(),
@@ -87,15 +87,6 @@ impl ShownBanner {
                 ..bare
             },
         })
-    }
-}
-
-fn line(standing: &Standing) -> Line {
-    match standing {
-        Standing::Connecting { after: None } => Line::Reaching,
-        Standing::Connecting { .. } | Standing::Waiting { .. } => Line::Missed,
-        Standing::Connected(_) => Line::Up,
-        Standing::Closed => Line::Closed,
     }
 }
 

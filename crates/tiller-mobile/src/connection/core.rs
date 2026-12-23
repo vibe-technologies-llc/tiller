@@ -2,7 +2,7 @@ use std::{sync::Arc, time::Duration};
 
 use parking_lot::Mutex;
 use tiller_client::{
-    Action, CallError, CallId, Notice, Notices, Offer, Phase, Session, SessionError,
+    Action, CallError, CallId, Notice, Notices, Offer, Question, Session, SessionError,
     SessionOptions, Ticket,
 };
 use tiller_link::{Address, Link, LinkOptions, Standing};
@@ -15,7 +15,7 @@ use super::{
     run::Run,
     view::View,
 };
-use crate::{MobileError, Pressed, PrinterAction, ShownNotice, ShownQuestion};
+use crate::{MobileError, Pressed, PrinterAction, ShownNotice};
 
 pub struct Core {
     pub name: String,
@@ -94,7 +94,7 @@ impl Core {
         }
     }
 
-    pub fn look<T>(&self, look: impl Fn(&View) -> T) -> T {
+    pub fn look<T>(&self, look: impl FnOnce(&View) -> T) -> T {
         let now = since_the_epoch();
 
         let Some(run) = self.run() else {
@@ -108,25 +108,15 @@ impl Core {
         };
         let desk = run.desk.lock();
 
-        loop {
-            let standing = run.link.standing();
-
-            let seen = run.link.read(|session| {
-                is_of_one_moment(session, &standing).then(|| {
-                    look(&View {
-                        session,
-                        standing: &standing,
-                        name: &self.name,
-                        now,
-                        desk: &desk,
-                    })
-                })
-            });
-
-            if let Some(seen) = seen {
-                return seen;
-            }
-        }
+        run.link.read_with_standing(|session, standing| {
+            look(&View {
+                session,
+                standing,
+                name: &self.name,
+                now,
+                desk: &desk,
+            })
+        })
     }
 
     pub fn let_go_of_what_has_settled(&self) -> Option<Duration> {
@@ -151,7 +141,7 @@ impl Core {
     pub fn press(
         &self,
         pressed: PrinterAction,
-        agreed_to: Option<&ShownQuestion>,
+        agreed_to: Option<&Question>,
     ) -> Result<Pressed, MobileError> {
         let tuned = pressed.tuned();
         let action = Action::try_from(pressed)?;
@@ -161,19 +151,17 @@ impl Core {
         }
 
         let run = self.run();
-
-        if let Offer::Ask(question) = self.offer(&action) {
-            let question = question.into();
-
-            if agreed_to != Some(&question) {
-                return Ok(Pressed::Asks { question });
-            }
-        }
-
         let sent = run
             .as_ref()
             .ok_or(SessionError::NotConnected)
-            .and_then(|run| run.link.press(&action));
+            .and_then(|run| run.link.press(&action, agreed_to));
+
+        if let Err(SessionError::NotAgreedTo(question)) = sent {
+            return Ok(Pressed::Asks {
+                question: question.into(),
+            });
+        }
+
         let press = Press {
             label: action.label(),
             action: Some(action),
@@ -272,10 +260,4 @@ impl Core {
             Arc::clone(&line.run)
         })
     }
-}
-
-fn is_of_one_moment(session: &Session, standing: &Standing) -> bool {
-    let is_connected = matches!(standing, Standing::Connected(_));
-
-    is_connected == (session.phase() != Phase::Offline)
 }

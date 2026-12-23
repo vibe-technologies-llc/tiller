@@ -7,7 +7,7 @@ use std::{collections::HashMap, time::Duration};
 
 use leptos::{prelude::*, task::spawn_local};
 use tiller_client::{
-    Action, Answer, CallId, CommandLine, Notice, Offer, Phase, Reach, Session, SessionError,
+    Action, Answer, CallId, CommandLine, Notice, Phase, Question, Reach, Session, SessionError,
     SessionOptions, Ticket,
 };
 use tiller_protocol::{
@@ -41,6 +41,12 @@ const SHORTEST_NAP: Duration = Duration::from_millis(1);
 const RETURNING: [&str; 3] = ["online", "pageshow", "visibilitychange"];
 
 pub type Sent = Ticket<Acknowledged>;
+
+pub enum Press {
+    Sent(Sent),
+    Asks(Question),
+    Refused,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Outcome {
@@ -149,12 +155,27 @@ impl Link {
         self.line.with_value(|line| look(&line.session))
     }
 
-    pub fn offer(self, action: &Action) -> Offer {
-        self.read(|session| session.offer(action))
+    pub fn press(self, action: &Action) -> Option<Sent> {
+        self.turn(|line| {
+            let sent = line.session.press(since_the_epoch(), action, None);
+
+            line.remember(action.label(), sent)
+        })
+        .map_err(|notice| self.toasts.show(notice))
+        .ok()
     }
 
-    pub fn press(self, action: &Action) -> Option<Sent> {
-        self.send(action.label(), |session, now| session.press(now, action))
+    pub fn press_as_agreed(self, action: &Action, agreed_to: Option<&Question>) -> Press {
+        self.turn(
+            |line| match line.session.press(since_the_epoch(), action, agreed_to) {
+                Err(SessionError::NotAgreedTo(question)) => Ok(Press::Asks(question)),
+                sent => line.remember(action.label(), sent).map(Press::Sent),
+            },
+        )
+        .unwrap_or_else(|notice| {
+            self.toasts.show(notice);
+            Press::Refused
+        })
     }
 
     pub fn send_typed(self, text: &str) -> Option<Sent> {
@@ -209,20 +230,6 @@ impl Link {
                 line.probe();
             }
         });
-    }
-
-    fn send(
-        self,
-        label: String,
-        call: impl FnOnce(&mut Session, Duration) -> Result<Sent, SessionError>,
-    ) -> Option<Sent> {
-        self.turn(|line| {
-            let sent = call(&mut line.session, since_the_epoch());
-
-            line.remember(label, sent)
-        })
-        .map_err(|notice| self.toasts.show(notice))
-        .ok()
     }
 
     #[cfg(test)]

@@ -52,6 +52,8 @@ client <-stdio, MCP-> bridge.rs + mcp.rs <-the app's door-> visitors.rs -> host.
 - A deed becomes a `Ground`: the `Proposal` (title, words, the very script, the orders) and the job it was made in. **It is worked
   out anew on every `Heard`, every change of the `Desk` and in the update that sends**, and one that differs lapses.
   `Session::effect` words an action that asks nothing by itself in the app.
+- **An order to press carries the `Question` the app itself would ask**, and the yes hands it to the session, which sends nothing
+  if it would ask another by then (`apps.md`). The assistant is told so; the person is not asked anew.
 - `Start` and `WriteFile` also look at the files, before the question and again after the yes, since the print file may be another one
   by then or the new one exist.
 - **It takes no focus, stands above dialogs, and `Allow` is dead for the first second.** Each question has focus handles of its own:

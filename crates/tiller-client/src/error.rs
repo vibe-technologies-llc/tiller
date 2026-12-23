@@ -3,7 +3,7 @@ use std::time::Duration;
 use thiserror::Error;
 use tiller_protocol::IncomingError;
 
-use crate::Reason;
+use crate::{Question, Reason};
 
 #[derive(Debug, Error)]
 pub enum SessionError {
@@ -11,6 +11,8 @@ pub enum SessionError {
     NotConnected,
     #[error("the action is not offered: {0}")]
     NotOffered(Reason),
+    #[error("nobody has agreed to {:?}", .0.title)]
+    NotAgreedTo(Question),
     #[error("the call could not be written")]
     Unwritable(#[source] serde_json::Error),
     #[error("a frame from the server could not be read")]

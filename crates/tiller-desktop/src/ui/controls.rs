@@ -2,10 +2,10 @@ use gpui::{
     App, Context, Entity, FocusHandle, IntoElement, Render, SharedString, Task, Window, div,
     prelude::*, px,
 };
-use tiller_client::{Action, Offer, Question, Step};
+use tiller_client::{Action, Question, Step};
 
 use crate::{
-    connection::{Answer, Connection, Feed, Watch},
+    connection::{Answer, Connection, Feed, Press, Watch},
     ui::{
         overlays::Overlays,
         parts::button::{Button, Look},
@@ -49,22 +49,18 @@ impl Controls {
         window: &mut Window,
         cx: &mut App,
     ) {
-        match self.connection.read(cx).offer(action) {
-            Offer::Ask(question) => {
+        let press = self.connection.update(cx, |connection, cx| {
+            connection.press_as_agreed(action, None, cx)
+        });
+
+        match press {
+            Press::Sent(answer) => on_sent(answer, cx),
+
+            Press::Asks(question) => {
                 self.ask(action.clone(), question, Box::new(on_sent), window, cx);
             }
 
-            Offer::Ready | Offer::Refused(_) => self.send(action, &on_sent, cx),
-        }
-    }
-
-    fn send(&self, action: &Action, on_sent: &dyn Fn(Answer, &mut App), cx: &mut App) {
-        let answer = self
-            .connection
-            .update(cx, |connection, cx| connection.press(action, cx));
-
-        if let Some(answer) = answer {
-            on_sent(answer, cx);
+            Press::Refused => {}
         }
     }
 
@@ -95,10 +91,12 @@ impl Controls {
 
 impl Confirmation {
     fn answer_yes(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let offer = self.controls.connection.read(cx).offer(&self.action);
+        let press = self.controls.connection.update(cx, |connection, cx| {
+            connection.press_as_agreed(&self.action, Some(&self.question), cx)
+        });
 
-        match offer {
-            Offer::Ask(question) if question != self.question => {
+        match press {
+            Press::Asks(question) => {
                 let title = question.title.clone();
                 let (view, no) = (cx.entity(), self.no.clone());
 
@@ -109,13 +107,19 @@ impl Confirmation {
                 cx.notify();
             }
 
-            Offer::Ask(_) | Offer::Ready | Offer::Refused(_) => {
-                self.controls
-                    .overlays
-                    .update(cx, |overlays, cx| overlays.close(window, cx));
-                self.controls.send(&self.action, &self.on_sent, cx);
+            Press::Sent(answer) => {
+                self.close(window, cx);
+                (self.on_sent)(answer, cx);
             }
+
+            Press::Refused => self.close(window, cx),
         }
+    }
+
+    fn close(&self, window: &mut Window, cx: &mut Context<Self>) {
+        self.controls
+            .overlays
+            .update(cx, |overlays, cx| overlays.close(window, cx));
     }
 }
 

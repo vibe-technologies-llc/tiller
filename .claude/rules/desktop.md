@@ -63,8 +63,9 @@ Every page is built this way.
 - **`Connection::press_and_listen` and `ask` are for who waits for the answer in a task**: `Asked::answer` ends in `Lost` with the
   link. A refused press still makes its toast; what `ask` is told is for the one who asked.
 - **An action is an `ActionButton`, or goes through `Controls::press`**, which asks the action's `Question` and asks
-  again if it changed meanwhile. A press returns an `Answer`, which a button waits on; the refusal itself becomes a
-  toast in one place, so a page never shows it.
+  again if it changed meanwhile, as `Connection::press_as_agreed` tells it. `Connection::press` is for what asks nothing.
+  A press returns an `Answer`, which a button waits on; the refusal itself becomes a toast in one place, so a page never
+  shows it.
 
 # The window
 

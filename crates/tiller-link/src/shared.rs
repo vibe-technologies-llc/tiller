@@ -69,6 +69,12 @@ impl Shared {
         look(&self.state.lock().session)
     }
 
+    pub fn read_with_standing<T>(&self, look: impl FnOnce(&Session, &Standing) -> T) -> T {
+        let state = self.state.lock();
+
+        look(&state.session, &state.standing)
+    }
+
     pub fn change<T>(&self, change: impl FnOnce(&mut Session, Duration) -> T) -> T {
         let changed = change(&mut self.state.lock().session, moment());
 

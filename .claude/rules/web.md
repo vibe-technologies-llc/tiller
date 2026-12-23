@@ -36,7 +36,8 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
   `Printer` for anything of the printer, `Topic` for the rest, `Answers` for calls.
 - **`link.press(&action)` sends**, and a refusal becomes a toast by itself. A button for an `Action` is an
   `ActionButton`: it greys out with the reason, asks the `Question`, and shows that it waits. An answer given
-  to a question that has changed meanwhile is not taken; it is asked anew.
+  to a question that has changed meanwhile is not taken; it is asked anew. `Controls` does so through
+  `link.press_as_agreed`; `link.press` is for what asks nothing.
 - **`Memo::track` does not work a memo out**, so one that nobody has read yet never wakes what tracks it. Read it with
   `with(|_| ())`.
 - **One frame at a time, only while `bufferedAmount` is zero.** What was given to `send` can neither be overtaken
