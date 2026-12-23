@@ -11,6 +11,7 @@ tiller-protocol <- tiller-client <- tiller-link
                 <- tiller-klippy
                 <- tiller-machine
                 <- tiller-sim
+                <- tiller-config
 tiller-gcode    <- tiller-files
 tiller-macros   = klipper/*.cfg, embedded; nothing below it
 tiller-server   = config + files + klippy + machine + protocol + store   (tillerd)

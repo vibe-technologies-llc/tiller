@@ -78,6 +78,19 @@ pub enum ApiError {
     NamespaceForbidden(String),
     #[error("Write access to namespace '{0}' is forbidden")]
     NamespaceProtected(String),
+    #[error("Webcam {0} not found")]
+    WebcamUnknown(String),
+    #[error("Webcam with UID {0} not found")]
+    WebcamUidUnknown(String),
+    #[error("Cannot overwrite webcam '{0}' sourced from Moonraker configuration")]
+    WebcamNotWritable(String),
+    #[error("Cannot delete webcam '{0}' sourced from Moonraker configuration")]
+    WebcamNotDeletable(String),
+    #[error(
+        "Cannot rename webcam from '{from}' to '{to}'.  Webcam with requested name '{to}' \
+         already exists."
+    )]
+    WebcamNameTaken { from: String, to: String },
     #[error("Too many requests at once")]
     TooManyCalls,
     #[error("Maximum Number of Websocket Connections Reached")]
@@ -100,7 +113,9 @@ impl ApiError {
             Self::PathNotFound
             | Self::MethodNotFound
             | Self::ConnectionNeeded
-            | Self::MetadataMissing(_) => StatusCode::NOT_FOUND,
+            | Self::MetadataMissing(_)
+            | Self::WebcamUnknown(_)
+            | Self::WebcamUidUnknown(_) => StatusCode::NOT_FOUND,
 
             Self::Params(_)
             | Self::UnreadableArguments
@@ -118,6 +133,9 @@ impl ApiError {
             | Self::StreamOutsideTheBridge
             | Self::PrintIsOn(_)
             | Self::UnprintableName(_)
+            | Self::WebcamNotWritable(_)
+            | Self::WebcamNotDeletable(_)
+            | Self::WebcamNameTaken { .. }
             | Self::Klippy(KlippyError::Refused { .. }) => StatusCode::BAD_REQUEST,
 
             Self::Form(error) => status_of_form(error),

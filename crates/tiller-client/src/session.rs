@@ -486,6 +486,7 @@ impl Session {
             | Notification::ProcStatUpdate { .. }
             | Notification::CpuThrottled { .. }
             | Notification::ServiceStateChanged { .. }
+            | Notification::WebcamsChanged { .. }
             | Notification::Unrecognised { .. } => {}
         }
     }

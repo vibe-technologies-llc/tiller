@@ -31,6 +31,7 @@ mod socket;
 mod store;
 mod turns;
 mod web;
+mod webcams;
 
 pub use self::{
     access::{Access, AccessError, Moment, Purpose, Refusal, Session, Verified, Visitor},

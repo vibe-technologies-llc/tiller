@@ -162,6 +162,22 @@ only for a parameter typed `Value`, which gets what was sent.
   while Klipper is away. A response is kept in `announcements.rs`, before anybody is told.
 - **Only blank commands are left out.** Temperature reports are responses like any other, as in Moonraker.
 
+## Webcams
+
+- **`webcams.rs` is the one list of cameras**: those of `tiller.toml` by name, then the database's, read from the store
+  at each call, so a write through `server.database.*` counts too. A name taken by the configuration, or by an earlier
+  record, hides the later one. A configured camera's `uid` is made from its name.
+- **The `webcams` namespace keeps Moonraker's shape** (`urlStream`, `flipX`), which Mainsail and Fluidd wrote to as
+  well: `rotate` and numbers written as text are read, and a record that cannot be a camera is left where it is.
+- **`server.webcams.test` asks only for a stored camera's snapshot**, never an address from the call: one plain-HTTP
+  `GET` within `Limits::camera_answer`, no redirect followed, nothing read past the status line. Whoever may add a
+  camera can name any address, so the answer says that a picture's address answers there and no more.
+- **A relative address means port 80 of this host**, as Moonraker's documentation says. No nginx stands in front and
+  `tillerd` passes no pictures on, so while it holds port 80 itself such a snapshot is not asked for: the website's
+  page would answer.
+- **`/api/settings` names the first camera that is on**, where Moonraker takes one from `[octoprint_compat]`. OctoPrint
+  turns a picture counter-clockwise, so a clockwise rotation is told as `rotate90` and both flips.
+
 ## The database
 
 - **`PROTECTED` namespaces are only read from outside, `FORBIDDEN` ones not even listed.** A component that keeps
@@ -173,6 +189,6 @@ only for a parameter typed `Value`, which gets what was sent.
 ## Configuration
 
 `tiller.toml`, `/etc/tiller/tiller.toml` when installed. Every key has a default that works, so an empty
-or missing file runs. An unknown key is refused by name, since that is what catches a typo; a key we
+or missing file runs; only a `[webcam.name]`, once written, needs its `stream_url`. An unknown key is refused by name, since that is what catches a typo; a key we
 retire stays accepted and warns. `server.config` shows clients the whole configuration, so a secret in it
 needs a type that serialises as something else.

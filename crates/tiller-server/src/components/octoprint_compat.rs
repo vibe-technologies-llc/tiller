@@ -10,18 +10,22 @@ use serde_json::{Map, Value, json};
 use tiller_klippy::Snapshot;
 use tiller_protocol::{
     Call as _, KlippyState, StatusTree,
-    calls::printer::{RunGcode, StartPrint},
+    calls::{
+        printer::{RunGcode, StartPrint},
+        webcams::{Rotation, Webcam},
+    },
     objects::{EXTRUDER, HEATER_BED, HEATERS, Heaters, JobState, PRINT_STATS},
 };
 
 use crate::{
     ApiError, App, app::MOONRAKER_VERSION, arguments::Arguments, caller::Caller, files::GCODES,
-    params,
+    params, webcams,
 };
 
 const METHOD: &str = "octoprint_compat";
 const OCTOPRINT_VERSION: &str = "1.5.0";
 const CHAMBER: &str = "chamber";
+const USUAL_STREAM: &str = "/webcam/?action=stream";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum State {
@@ -196,8 +200,30 @@ async fn login(caller: Caller) -> Result<Json<Value>, ApiError> {
     })))
 }
 
+fn camera_of(webcams: &[Webcam]) -> Value {
+    let shown = webcams.iter().find(|webcam| webcam.enabled);
+
+    let (turns_back, turns_over) = match shown.map(|webcam| webcam.rotation) {
+        None | Some(Rotation::Upright) => (false, false),
+        Some(Rotation::Clockwise) => (true, true),
+        Some(Rotation::UpsideDown) => (false, true),
+        Some(Rotation::CounterClockwise) => (true, false),
+    };
+    let is_mirrored = shown.is_some_and(|webcam| webcam.flip_horizontal);
+    let is_flipped = shown.is_some_and(|webcam| webcam.flip_vertical);
+
+    json!({
+        "flipH": is_mirrored != turns_over,
+        "flipV": is_flipped != turns_over,
+        "rotate90": turns_back,
+        "streamUrl": shown.map_or(USUAL_STREAM, |webcam| webcam.stream_url.as_str()),
+        "webcamEnabled": shown.is_some(),
+    })
+}
+
 async fn settings(caller: Caller) -> Result<Json<Value>, ApiError> {
-    caller.admitted(METHOD)?;
+    let app = caller.admitted(METHOD)?;
+    let webcams = webcams::all(&app).await?;
 
     Ok(Json(json!({
         "plugins": {
@@ -213,6 +239,7 @@ async fn settings(caller: Caller) -> Result<Json<Value>, ApiError> {
             },
         },
         "feature": {"sdSupport": false, "temperatureGraph": false},
+        "webcam": camera_of(&webcams),
     })))
 }
 

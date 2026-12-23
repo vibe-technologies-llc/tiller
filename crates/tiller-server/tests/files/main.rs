@@ -10,3 +10,4 @@ mod octoprint;
 mod printer;
 mod printing;
 mod uploads;
+mod webcams;

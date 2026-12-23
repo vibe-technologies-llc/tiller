@@ -1,4 +1,5 @@
 use std::{
+    collections::BTreeMap,
     env,
     net::{IpAddr, Ipv6Addr},
     path::{Path, PathBuf},
@@ -8,7 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     ConfigError, ConfigFile, GcodeStoreSize, HostPattern, Network, OriginPattern, ServiceName,
-    StoreSize, TemperatureStoreSize,
+    StoreSize, TemperatureStoreSize, WebcamSection,
 };
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
@@ -21,6 +22,7 @@ pub struct Config {
     pub machine: MachineSection,
     pub purge: PurgeSection,
     pub data_store: DataStoreSection,
+    pub webcam: BTreeMap<String, WebcamSection>,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
@@ -231,6 +233,41 @@ mod tests {
         assert_eq!(said.temperature_store_size.get(), 1200);
         assert_eq!(said.gcode_store_size.get(), 50);
         assert_eq!(unsaid.gcode_store_size.get(), 1000);
+    }
+
+    #[test]
+    fn a_camera_takes_moonrakers_defaults_and_needs_a_stream() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("tiller.toml");
+
+        fs::write(
+            &path,
+            "[webcam.door]\nstream_url = \"/webcam/?action=stream\"\n",
+        )
+        .unwrap();
+
+        let camera = Config::load(&path).unwrap().webcam.remove("door").unwrap();
+
+        assert_eq!(camera.stream_url, "/webcam/?action=stream");
+        assert_eq!(camera.snapshot_url, "");
+        assert_eq!(camera.location, "printer");
+        assert_eq!(camera.service, "mjpegstreamer");
+        assert_eq!(camera.icon, "mdiWebcam");
+        assert_eq!((camera.target_fps, camera.target_fps_idle), (15, 5));
+        assert_eq!(camera.aspect_ratio.as_str(), "4:3");
+        assert!(camera.enabled);
+
+        for (written, is_accepted) in [
+            ("stream_url = \"/s\"\nrotation = 270", true),
+            ("stream_url = \"/s\"\nrotation = 45", false),
+            ("stream_url = \"/s\"\naspect_ratio = \"16:9\"", true),
+            ("stream_url = \"/s\"\naspect_ratio = \"wide\"", false),
+            ("snapshot_url = \"/s\"", false),
+        ] {
+            fs::write(&path, format!("[webcam.door]\n{written}\n")).unwrap();
+
+            assert_eq!(Config::load(&path).is_ok(), is_accepted, "{written}");
+        }
     }
 
     #[test]

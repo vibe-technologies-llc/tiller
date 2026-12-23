@@ -53,7 +53,7 @@ what has to land first. Sections are in the order to work through them, and so a
   comments, streamed. **Done when** a Cura file without labels can have one object cancelled.
 - **[S] Mainsail against `tillerd`.** It asks for `machine.*` and
   `server.database.list` when it starts, so it has never been tried. **Done when** it loads and stays connected
-  through a simulated print.
+  through a simulated print, and its camera page adds, changes and removes a camera.
 - **[S] Metadata against real files.** Only OrcaSlicer's own output has been read; the other fixtures were written
   from Moonraker's patterns. Slice one model in each of Cura, PrusaSlicer, SuperSlicer, BambuStudio, Simplify3D,
   ideaMaker, KiriMoto and IceSL. **Done when** each gives what Moonraker gives, or a rule says why not.
@@ -108,7 +108,7 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[L] G-code viewer.** Toolpaths by layer, coloured by feature, speed or tool,
   following the print. Decoded once in `tiller-gcode`. In both. **Done when** a 100 MB file opens without the
   window freezing.
-- **[M] [needs: webcams] Cameras.** MJPEG, snapshots and WebRTC, rotation, several at once. In both.
+- **[M] Cameras.** MJPEG, snapshots and WebRTC, rotation, several at once. In both.
   **Done when** a camera is seen on the dashboard and full size.
 - **[M] Machine.** Load, versions, services, devices, logs, updates, endstops. In
   both. **Done when** an update can be read about, started and followed.
@@ -157,9 +157,12 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[S] Saving the configuration during a print.** `SAVE_CONFIG` restarts Klipper and so ends the print. Klipper
   does not refuse it, unlike what `safety.md` asks of a restart. **Done when** a page that saves the configuration
   cannot end a simulated print.
-- **[M] Webcams.** `server.webcams.*`, from configuration and from clients, and the first of them in `/api/settings`
-  for OctoPrint's clients. **Done when**
-  Mainsail's camera page works against it.
+- **[M] [decision] Camera pictures at relative addresses.** A camera is often set up as `/webcam/?action=stream`, which
+  means port 80 of the printer's host. Without nginx nothing there hands it to the streamer, and `tillerd` answers such
+  a path with its own website, so no app shows a picture. Recommended: `tillerd` passes paths the owner names in
+  `tiller.toml` on to a streamer on the same host. **Done when** the owner has chosen and it is filed as work.
+- **[S] Testing a camera over `https`.** `server.webcams.test` asks over plain HTTP only, so such a snapshot is always
+  said to be out of reach. **Done when** a pretend camera behind TLS is found reachable.
 - **[M] Power devices.** GPIO, Klipper pins, HTTP, Tasmota, Shelly, Home Assistant, MQTT; off
   after a print, on before one, locked while printing. **Done when** a pretend relay follows a simulated print.
 - **[L] Updates.** Klipper and other Git repositories, system packages, tiller itself; shown
@@ -187,7 +190,7 @@ what has to land first. Sections are in the order to work through them, and so a
 
 ## Coming from Moonraker
 
-- **[M] [needs: history, webcams] Bring everything along.** `tillerd import` reads history, database, webcams and
+- **[M] [needs: history] Bring everything along.** `tillerd import` reads history, database, webcams and
   users from a running Moonraker over its API, and turns `moonraker.conf` into `tiller.toml`, saying what it
   could not carry. **Done when** a recorded Moonraker is imported twice with the same result.
 - **[S] Klipper's side of the setup.** Say in words what `printer.cfg` lacks

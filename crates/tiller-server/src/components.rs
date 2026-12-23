@@ -6,6 +6,7 @@ mod machine;
 mod octoprint_compat;
 mod printer;
 mod server;
+mod webcams;
 
 use std::convert::Infallible;
 
@@ -15,7 +16,7 @@ use crate::{App, Registry, RegistryError, print};
 
 type Registration = fn(&mut Registry) -> Result<(), RegistryError>;
 
-const REGISTRATIONS: [Registration; 7] = [
+const REGISTRATIONS: [Registration; 8] = [
     access::register,
     data_store::register,
     database::register,
@@ -23,6 +24,7 @@ const REGISTRATIONS: [Registration; 7] = [
     machine::register,
     printer::register,
     server::register,
+    webcams::register,
 ];
 
 pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {

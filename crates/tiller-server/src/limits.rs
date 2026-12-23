@@ -28,6 +28,7 @@ pub struct Limits {
     pub sample_every: Duration,
     pub temperature_every: Duration,
     pub stored_line_bytes: usize,
+    pub camera_answer: Duration,
     pub look_for_klipper_every: Duration,
     pub print_out_of_sight: Duration,
 }
@@ -62,6 +63,7 @@ impl Default for Limits {
             sample_every: Duration::from_secs(1),
             temperature_every: Duration::from_secs(1),
             stored_line_bytes: 4 * 1024,
+            camera_answer: Duration::from_secs(1),
             look_for_klipper_every: Duration::from_secs(1),
             print_out_of_sight: Duration::from_hours(24),
         }

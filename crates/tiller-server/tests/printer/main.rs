@@ -6,3 +6,4 @@ mod host;
 mod jobs;
 mod status;
 mod stores;
+mod webcams;

@@ -6,6 +6,7 @@ mod network;
 mod origin;
 mod service;
 mod store_size;
+mod webcam;
 
 pub use self::{
     config::{
@@ -19,4 +20,5 @@ pub use self::{
     origin::OriginPattern,
     service::ServiceName,
     store_size::{GcodeStoreSize, StoreSize, TemperatureStoreSize},
+    webcam::WebcamSection,
 };

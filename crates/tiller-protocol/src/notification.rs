@@ -8,6 +8,7 @@ use crate::{
         access::Username,
         files::FileChange,
         machine::{ProcStatUpdate, ServiceStates, Throttled},
+        webcams::WebcamList,
     },
 };
 
@@ -25,6 +26,7 @@ pub enum Notification {
     ProcStatUpdate { stats: ProcStatUpdate },
     CpuThrottled { state: Throttled },
     ServiceStateChanged { services: ServiceStates },
+    WebcamsChanged { list: WebcamList },
     Unrecognised { method: String, params: Value },
 }
 
@@ -53,6 +55,7 @@ const USER_LOGGED_OUT: &str = "notify_user_logged_out";
 const PROC_STAT_UPDATE: &str = "notify_proc_stat_update";
 const CPU_THROTTLED: &str = "notify_cpu_throttled";
 const SERVICE_STATE_CHANGED: &str = "notify_service_state_changed";
+const WEBCAMS_CHANGED: &str = "notify_webcams_changed";
 
 impl Notification {
     pub fn read(method: &str, params: Value) -> Result<Self, NotificationError> {
@@ -98,6 +101,10 @@ impl Notification {
                 services: argument(method, &params, 0)?,
             },
 
+            WEBCAMS_CHANGED => Self::WebcamsChanged {
+                list: argument(method, &params, 0)?,
+            },
+
             _ => Self::Unrecognised {
                 method: method.to_owned(),
                 params,
@@ -119,6 +126,7 @@ impl Notification {
             Self::ProcStatUpdate { .. } => PROC_STAT_UPDATE,
             Self::CpuThrottled { .. } => CPU_THROTTLED,
             Self::ServiceStateChanged { .. } => SERVICE_STATE_CHANGED,
+            Self::WebcamsChanged { .. } => WEBCAMS_CHANGED,
             Self::Unrecognised { method, .. } => method,
         }
     }
@@ -137,6 +145,7 @@ impl Notification {
             Self::ProcStatUpdate { stats } => json!([stats]),
             Self::CpuThrottled { state } => json!([state]),
             Self::ServiceStateChanged { services } => json!([services]),
+            Self::WebcamsChanged { list } => json!([list]),
             Self::Unrecognised { params, .. } => params.clone(),
         }
     }

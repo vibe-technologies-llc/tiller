@@ -18,7 +18,7 @@ use crate::{
     app::MOONRAKER_VERSION, params::NoParams,
 };
 
-const COMPONENTS: [&str; 10] = [
+const COMPONENTS: [&str; 11] = [
     "authorization",
     "data_store",
     "database",
@@ -29,6 +29,7 @@ const COMPONENTS: [&str; 10] = [
     "octoprint_compat",
     "proc_stats",
     "server",
+    "webcam",
 ];
 const API_VERSION: [u32; 3] = [1, 5, 0];
 
