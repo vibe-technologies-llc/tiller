@@ -11,10 +11,10 @@ use sha2::{Digest as _, Sha256};
 use crate::{
     Access, Action, Address, Change, Files, FilesError, RelativePath,
     change::make_folder,
+    draft::Draft,
     handle::{Handle, kind},
     listing::{GCODE_ROOT, PACKAGED_GCODE},
     ours::Step,
-    package::Unpacked,
     scratch::Scratch,
     spot::Spot,
 };
@@ -45,7 +45,7 @@ impl Destination {
                 .is_some_and(|extension| extension.eq_ignore_ascii_case(PACKAGED_GCODE))
     }
 
-    fn name_on_arrival(&self) -> RelativePath {
+    pub(crate) fn name_on_arrival(&self) -> RelativePath {
         if self.is_a_package() {
             self.name.with_extension("gcode")
         } else {
@@ -54,13 +54,18 @@ impl Destination {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Debug)]
 pub struct Received {
     pub folders: Vec<Change>,
     pub file: Change,
+    pub not_labelled: Option<FilesError>,
 }
 
 impl Files {
+    pub fn is_rewritten_on_arrival(&self, destination: &Destination) -> bool {
+        destination.is_a_package() || self.labels_objects_of(destination)
+    }
+
     pub fn refuse_upload_over_what_is_in_use(
         &self,
         destination: &Destination,
@@ -183,11 +188,21 @@ impl Upload {
             return Err(FilesError::DestinationReadOnly(root.clone()));
         }
 
+        let files = self.files.clone();
+
         if destination.is_a_package() {
-            self.unpack(&Address::new(root, folder.join(name)).to_string())?;
+            let package = Address::new(root, folder.join(name)).to_string();
+            let unpacked = files.unpack(&self.file, self.scratch.folder(), &package)?;
+
+            self.become_the(unpacked);
         }
 
-        let files = self.files.clone();
+        let not_labelled = if files.labels_objects_of(destination) {
+            self.label_objects(&address.to_string()).err()
+        } else {
+            None
+        };
+
         let made = files.make_way(top, folder)?;
 
         match self.settle(&address) {
@@ -197,6 +212,7 @@ impl Upload {
                     .map(|spot| files.changed(Action::CreateFolder, spot, None))
                     .collect(),
                 file,
+                not_labelled,
             }),
 
             Err(error) => {
@@ -207,20 +223,28 @@ impl Upload {
         }
     }
 
-    fn unpack(&mut self, package: &str) -> Result<(), FilesError> {
-        let Unpacked {
+    fn label_objects(&mut self, name: &str) -> Result<(), FilesError> {
+        let labelled = self
+            .files
+            .label_objects(&self.file, self.scratch.folder(), name)?;
+
+        if let Some(labelled) = labelled {
+            self.become_the(labelled);
+        }
+
+        Ok(())
+    }
+
+    fn become_the(&mut self, draft: Draft) {
+        let Draft {
             scratch,
             file,
             size,
-        } = self
-            .files
-            .unpack(&self.file, self.scratch.folder(), package)?;
+        } = draft;
 
         self.scratch = scratch;
         self.file = file;
         self.size = size;
-
-        Ok(())
     }
 
     fn verify(&self, checksum: Option<&str>) -> Result<(), FilesError> {

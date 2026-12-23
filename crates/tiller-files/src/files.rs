@@ -29,6 +29,7 @@ pub struct Files {
     pub(crate) klippers: RwLock<Arc<Places>>,
     left_free: u64,
     pub(crate) unpacked_at_most: u64,
+    pub(crate) labels_objects: bool,
     pub(crate) usage: Arc<dyn Usage>,
     pub(crate) in_hand: Mutex<InHand>,
     pub(crate) known: Mutex<Option<Known>>,
@@ -59,6 +60,7 @@ impl Files {
             klippers: RwLock::default(),
             left_free: LEFT_FREE,
             unpacked_at_most: UNPACKED_AT_MOST,
+            labels_objects: false,
             usage,
             in_hand: Mutex::default(),
             known: Mutex::default(),
@@ -80,6 +82,14 @@ impl Files {
     pub fn unpacking_at_most(self, bytes: u64) -> Self {
         Self {
             unpacked_at_most: bytes,
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn labelling_objects(self, labels_objects: bool) -> Self {
+        Self {
+            labels_objects,
             ..self
         }
     }

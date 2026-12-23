@@ -6,6 +6,7 @@ mod klipper;
 mod large;
 mod logs;
 mod metadata;
+mod objects;
 mod octoprint;
 mod printer;
 mod printing;

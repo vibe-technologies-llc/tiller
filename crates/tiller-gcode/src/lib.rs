@@ -2,6 +2,7 @@ mod bounds;
 mod error;
 mod first_layer;
 mod image;
+mod labels;
 mod lines;
 mod metadata;
 mod miniature;
@@ -10,6 +11,9 @@ mod moves;
 mod notes;
 mod number;
 mod object;
+mod object_marks;
+mod object_names;
+mod outline;
 mod scan;
 mod slicer;
 mod summary;
@@ -18,6 +22,7 @@ mod thumbnail;
 pub use self::{
     bounds::Bounds,
     error::GcodeError,
+    labels::{LabelledGcode, ObjectLabels},
     metadata::{Metadata, ParsingError},
     miniature::miniature_of,
     object::PrintObject,

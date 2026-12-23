@@ -1,13 +1,13 @@
 use std::{
     cell::Cell,
     fs::File,
-    io::{self, Read, Seek, SeekFrom, Write as _},
+    io::{self, Read, Seek, SeekFrom},
 };
 
 use tiller_gcode::{LARGEST_PICTURE_IN_COMMENTS, thumbnail_comments};
 use zip::ZipArchive;
 
-use crate::{Files, FilesError, handle::Handle, scratch::Scratch};
+use crate::{Files, FilesError, draft::Draft, handle::Handle};
 
 const MODEL: &str = "3D/model.gcode";
 const PICTURE: &str = "Metadata/thumbnail.png";
@@ -50,19 +50,13 @@ impl Seek for Rationed<'_> {
     }
 }
 
-pub(crate) struct Unpacked {
-    pub scratch: Scratch,
-    pub file: File,
-    pub size: u64,
-}
-
 impl Files {
     pub(crate) fn unpack(
         &self,
         package: &File,
         folder: &Handle,
         name: &str,
-    ) -> Result<Unpacked, FilesError> {
+    ) -> Result<Draft, FilesError> {
         let unreadable = |source| FilesError::PackageUnreadable {
             name: name.to_owned(),
             source,
@@ -98,13 +92,7 @@ impl Files {
             .saturating_mul(TIMES_ITS_SIZE_AT_MOST)
             .saturating_add(UNPACKED_WHATEVER_ITS_SIZE)
             .min(self.unpacked_at_most);
-        let (scratch, file) = self.scratch_file(folder).map_err(FilesError::at(name))?;
-
-        let mut unpacked = Unpacked {
-            scratch,
-            file,
-            size: 0,
-        };
+        let mut unpacked = self.draft(folder, name)?;
 
         if let Some(comments) = picture {
             self.add_to(&mut unpacked, comments.as_bytes(), name)?;
@@ -136,17 +124,6 @@ impl Files {
 
             self.add_to(&mut unpacked, &portion[..read], name)?;
         }
-    }
-
-    fn add_to(&self, unpacked: &mut Unpacked, bytes: &[u8], name: &str) -> Result<(), FilesError> {
-        self.room_for(bytes.len() as u64, unpacked.scratch.folder())?;
-        unpacked
-            .file
-            .write_all(bytes)
-            .map_err(FilesError::at(name))?;
-        unpacked.size += bytes.len() as u64;
-
-        Ok(())
     }
 }
 

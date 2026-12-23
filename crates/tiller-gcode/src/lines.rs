@@ -1,4 +1,7 @@
-use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom};
+use std::{
+    borrow::Cow,
+    io::{self, BufRead, BufReader, Read, Seek, SeekFrom},
+};
 
 pub const LONGEST_LINE: usize = 64 * 1024;
 
@@ -7,11 +10,35 @@ const BUFFER: usize = 64 * 1024;
 pub struct Line<'a> {
     pub offset: u64,
     pub length: u64,
+    pub raw: &'a [u8],
     pub text: &'a [u8],
     pub begins: bool,
     pub ends: bool,
 }
 
+impl<'a> Line<'a> {
+    pub fn has_a_newline(&self) -> bool {
+        self.raw.ends_with(b"\n")
+    }
+
+    pub fn content(&self) -> Option<Content<'a>> {
+        let text = self.text.trim_ascii_start();
+
+        match text.first() {
+            Some(_) if !self.begins => None,
+            Some(b';') => Some(Content::Comment(String::from_utf8_lossy(text))),
+            Some(_) => Some(Content::Code(text)),
+            None => None,
+        }
+    }
+}
+
+pub enum Content<'a> {
+    Comment(Cow<'a, str>),
+    Code(&'a [u8]),
+}
+
+#[derive(Debug)]
 pub struct Lines<R> {
     reader: BufReader<R>,
     size: u64,
@@ -80,6 +107,7 @@ impl<R: Read + Seek> Lines<R> {
         Ok(Some(Line {
             offset,
             length,
+            raw: &self.buffer,
             text: text.strip_suffix(b"\r").unwrap_or(text),
             begins,
             ends,

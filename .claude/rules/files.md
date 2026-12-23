@@ -50,6 +50,7 @@ paths:
 - **Every change goes through `announce`** in `components/files/announce.rs`, on the thread that made it or noticed it,
   once it is on disk. `metadata::follow` comes after it, and a reply waits for that.
 - **A file from a root never runs as our website**: always an attachment, `nosniff`, and a policy that allows nothing.
+- **An upload is finished at `Pace::Long` if it is rewritten** (`Files::is_rewritten_on_arrival`): unpacked or labelled.
 - **An upload's fields come in any order**; Mainsail sends the file before saying where it goes. So it starts in the
   best folder known and is copied over if that turns out to be another disk.
 - **Differs from Moonraker on purpose**: an archive holds whole folders, not only their first level, and names them by
@@ -99,6 +100,35 @@ paths:
   and 16 MiB, never more than the largest upload, and the free space is asked before every write. `zip` holds the
   whole index in memory, so reading it is rationed to 1 MiB and a zip64 index is refused. A refused package leaves
   nothing behind, and what was there stays.
+
+## Objects without labels
+
+- **`[files] enable_object_processing` has uploads labelled as they arrive**, under Moonraker's name and off by default
+  as there: it rewrites a person's file, costs two passes on a Pi and room for the file twice, and a Klipper without
+  `[exclude_object]` does not know the commands. Only G-code uploaded to `gcodes`, after a package is unpacked and
+  before the file is announced. What arrives any other way (SMB, copied, moved) is left as it is.
+- **Two passes, nothing kept but objects.** `ObjectLabels::missing_from` finds the objects and their outlines,
+  `added_to` is a `Read` that gives the file with the labels in it. Both follow the same `ObjectMarks`, so they number
+  the objects alike. An outline is the farthest point in each of 32 directions, not a list of points.
+- **Only whole lines are added**, in the file's own line ending. The bytes that came never change, and a last line
+  without a newline stays so: Klipper does not run it. A labelling that fails leaves the upload as it came, stores it
+  and logs why.
+- **One `EXCLUDE_OBJECT...` or `M486` command anywhere and the file is left alone**, as it is with no object found or
+  more than 512, whose definitions would not fit where metadata looks for them.
+- **The first mark of an object says whose marks count.** Cura: `;MESH:name`, which holds only within its layer, so
+  `;LAYER:` and `;TIME_ELAPSED:` end it like `;MESH:NONMESH`. PrusaSlicer, SuperSlicer, OrcaSlicer, Slic3r:
+  `; printing object NAME id:N copy M` and `; stop printing object`. ideaMaker: `;PRINTING:` names what
+  `;PRINTING_ID:` numbers, -1 being no object, and `;PRINTING_TIME:` ends its layer. Kiri:Moto:
+  `; start object id: N` and `; end object id: N`. Simplify3D and IceSL leave none.
+- **What is outside every mark is no object**: skirt, brim, wipe tower, Cura's supports, start and end code. Moves
+  swallowed there would leave the nozzle in the print. An object nobody ends is ended after the last line it draws,
+  and no tool is changed inside one.
+- **`EXCLUDE_OBJECT_START` stands before the travel to the object**, so that is left out with it. Retractions need
+  nothing: Klipper makes up for one that an excluded object swallowed.
+- **Two meshes of one name in a Cura file are one object**, cancelled together. Cura 4.10 numbers copies
+  (`cube.stl(1)`); where one does not, nothing in a layer says which is which, and a guess would cancel the wrong one.
+- **A name is letters, digits and `_`**, at most 60, numbered where Klipper, which upper-cases, would take two for one.
+  An object that draws nothing is not defined.
 
 ## Changes made elsewhere
 

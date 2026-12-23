@@ -76,6 +76,7 @@ pub struct KlippySection {
 pub struct FilesSection {
     pub data: Option<PathBuf>,
     pub klipper: Option<PathBuf>,
+    pub enable_object_processing: bool,
 }
 
 impl FilesSection {
@@ -198,12 +199,23 @@ mod tests {
     fn data_is_where_the_owner_says_and_otherwise_at_home() {
         let said = FilesSection {
             data: Some("/srv/printer".into()),
-            klipper: None,
+            ..FilesSection::default()
         };
         let unsaid = FilesSection::default();
 
         assert_eq!(said.data_folder().unwrap(), Path::new("/srv/printer"));
         assert!(unsaid.data_folder().unwrap().ends_with("printer_data"));
+    }
+
+    #[test]
+    fn uploads_are_left_as_they_came_unless_the_owner_says_otherwise() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("tiller.toml");
+
+        fs::write(&path, "[files]\nenable_object_processing = true\n").unwrap();
+
+        assert!(Config::load(&path).unwrap().files.enable_object_processing);
+        assert!(!FilesSection::default().enable_object_processing);
     }
 
     #[test]

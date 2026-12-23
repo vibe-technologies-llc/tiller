@@ -51,17 +51,22 @@ impl Printer {
     }
 
     pub async fn start_in(home: TempDir, limits: Limits) -> Self {
-        Self::start_installed(no_computer(), home, limits).await
+        Self::start_installed(no_computer(), home, limits, Config::default()).await
     }
 
-    async fn start_installed(host: Host, home: TempDir, limits: Limits) -> Self {
+    async fn start_installed(
+        host: Host,
+        home: TempDir,
+        limits: Limits,
+        mut config: Config,
+    ) -> Self {
         for folder in ["data/logs", "klipper/config", "klipper/docs"] {
             fs::create_dir_all(home.path().join(folder)).unwrap();
         }
 
-        let klipper = home.path().join("klipper");
+        config.files.klipper = Some(home.path().join("klipper"));
 
-        Self::start_on(host, home, Some(klipper), limits).await
+        Self::start_configured(host, home, limits, config).await
     }
 
     pub async fn start_on(
@@ -72,8 +77,18 @@ impl Printer {
     ) -> Self {
         let mut config = Config::default();
 
-        config.files.data = Some(home.path().join("data"));
         config.files.klipper = klipper;
+
+        Self::start_configured(host, home, limits, config).await
+    }
+
+    async fn start_configured(
+        host: Host,
+        home: TempDir,
+        limits: Limits,
+        mut config: Config,
+    ) -> Self {
+        config.files.data = Some(home.path().join("data"));
         config.klippy.socket = Some(home.path().join(KLIPPY));
 
         let app = App::assemble_on(host, config, Registry::default(), limits).unwrap();
@@ -104,6 +119,18 @@ impl Printer {
     }
 
     pub async fn start_beside_klipper_on(host: Host, limits: Limits) -> Self {
+        Self::start_beside_klipper_configured(host, limits, Config::default()).await
+    }
+
+    pub async fn start_labelling_objects_beside_klipper() -> Self {
+        let mut config = Config::default();
+
+        config.files.enable_object_processing = true;
+
+        Self::start_beside_klipper_configured(no_computer(), Limits::default(), config).await
+    }
+
+    async fn start_beside_klipper_configured(host: Host, limits: Limits, config: Config) -> Self {
         let home = tempfile::tempdir().unwrap();
         let gcodes = home.path().join("data/gcodes");
 
@@ -112,7 +139,7 @@ impl Printer {
         let klipper = Simulator::start(home.path().join(KLIPPY), gcodes, Arrival::Ready).unwrap();
         let printer = Self {
             klipper: Some(klipper),
-            ..Self::start_installed(host, home, limits).await
+            ..Self::start_installed(host, home, limits, config).await
         };
 
         printer.sees_job(JobState::Standby).await;
@@ -147,7 +174,7 @@ impl Printer {
 
         Self {
             klipper,
-            ..Self::start_installed(host, home, limits).await
+            ..Self::start_installed(host, home, limits, Config::default()).await
         }
     }
 

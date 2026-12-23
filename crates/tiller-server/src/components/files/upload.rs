@@ -1,3 +1,5 @@
+use std::error::Error as _;
+
 use axum::{
     Json,
     body::{Body, BodyDataStream},
@@ -104,7 +106,7 @@ async fn store(
     let destination = wishes.destination(&filename)?;
     let is_printable = destination.root == GCODES;
     let listeners = app.clone();
-    let pace = if destination.is_a_package() {
+    let pace = if app.files().all().is_rewritten_on_arrival(&destination) {
         Pace::Long
     } else {
         Pace::Quick
@@ -114,6 +116,10 @@ async fn store(
         .files()
         .run(pace, move |_| {
             let received = upload.finish(&destination)?;
+
+            if let Some(error) = received.not_labelled {
+                tracing::warn!(%error, cause = error.source(), "stored without object labels");
+            }
 
             for folder in received.folders {
                 announce(&listeners, folder);

@@ -58,7 +58,9 @@ impl FileWork {
                 .extend(RESERVED_IN_DATA.map(|(name, path)| Reserved::new(name, data.join(path))));
         }
 
-        let files = Files::open(roots, reserved, usage).unpacking_at_most(limits.upload_bytes);
+        let files = Files::open(roots, reserved, usage)
+            .unpacking_at_most(limits.upload_bytes)
+            .labelling_objects(section.enable_object_processing);
         let where_klipper_is = WhereKlipperIs::new(section.klipper.clone(), home);
 
         where_klipper_is.serve_before_it_says(&files, &remembered);

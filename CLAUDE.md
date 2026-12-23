@@ -21,7 +21,7 @@ Every app speaks the Moonraker API, so it also works against a stock Moonraker.
 | Path | What |
 |---|---|
 | `crates/tiller-protocol` | The wire: JSON-RPC, calls and their replies, notifications, printer objects. Builds for wasm |
-| `crates/tiller-gcode` | Metadata, thumbnails, bounds and toolpaths out of G-code. Builds for wasm |
+| `crates/tiller-gcode` | Metadata, thumbnails, bounds and toolpaths out of G-code, object labels into it. Builds for wasm |
 | `crates/tiller-theme` | Colour tokens, the built-in themes, theme files. Builds for wasm |
 | `crates/tiller-client` | What every app shares: the session, the printer as known, pages, icons, wording. Builds for wasm |
 | `crates/tiller-link` | The WebSocket under a session, with reconnecting, for the desktop and phone apps |

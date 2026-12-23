@@ -49,8 +49,6 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[S] [decision] Pause and abort in Cura's monitor.** Its OctoPrint plugin posts them to `POST /api/job`, which
   Moonraker does not serve, so the buttons do nothing there or here. Recommended: serve it, through
   `printer.print.pause`, `resume` and `cancel`. **Done when** the owner has chosen and it is filed as work.
-- **[M] Cancelling one object.** Add object definitions to files whose slicer left only
-  comments, streamed. **Done when** a Cura file without labels can have one object cancelled.
 - **[S] Mainsail against `tillerd`.** It asks for `machine.*` and
   `server.database.list` when it starts, so it has never been tried. **Done when** it loads and stays connected
   through a simulated print, and its camera page adds, changes and removes a camera.
@@ -67,6 +65,10 @@ what has to land first. Sections are in the order to work through them, and so a
   print anyway if the macro is not installed. `[purge]` is checked against the macro's own ranges when it is loaded,
   since a value outside them ends the print. **Done when** an unlabelled file is
   purged beside its part.
+- **[S] Supports and brims outside the outlines.** Labels leave out what belongs to no object, so where every object
+  has an outline the bounds, and `TILLER_PURGE` with them, miss a brim or a support that reaches further than
+  `margin_mm`. Cura marks no support as an object's, so files we label are the likeliest. **Done when** the purge stays
+  clear of a wide brim in a labelled file.
 - **[S] Purging on a real Klipper.** `TILLER_PURGE` has only met our own model of Klipper's checks. Run it in
   Klipper's batch mode, then on a printer with its owner present. **Done when** a line and a blob print cleanly on a
   rectangular bed and on a delta.

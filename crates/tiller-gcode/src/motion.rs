@@ -3,6 +3,7 @@ use std::{array, f64::consts::TAU};
 pub const FARTHEST: f64 = 1e7;
 const LEAST_EXTRUSION: f64 = 1e-9;
 const EXTRUDER: usize = 3;
+const AXES: [[f64; 2]; 4] = [[1.0, 0.0], [0.0, 1.0], [-1.0, 0.0], [0.0, -1.0]];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Command<'a> {
@@ -88,16 +89,23 @@ pub struct Stroke {
 
 impl Stroke {
     pub fn extremes(&self) -> impl Iterator<Item = [f64; 2]> {
-        [self.from, Some(self.to)]
+        let bulges = AXES
             .into_iter()
-            .chain(self.bulge())
-            .flatten()
+            .filter_map(|direction| self.bulge(direction));
+
+        self.ends().chain(bulges)
     }
 
-    fn bulge(&self) -> [Option<[f64; 2]>; 4] {
-        let (Some(from), Some(arc)) = (self.from, self.arc) else {
-            return [None; 4];
-        };
+    pub fn ends(&self) -> impl Iterator<Item = [f64; 2]> {
+        self.from.into_iter().chain([self.to])
+    }
+
+    pub fn is_an_arc(&self) -> bool {
+        self.arc.is_some()
+    }
+
+    pub fn bulge(&self, [x, y]: [f64; 2]) -> Option<[f64; 2]> {
+        let (from, arc) = self.from.zip(self.arc)?;
 
         let angle_of = |point: [f64; 2]| (point[1] - arc.centre[1]).atan2(point[0] - arc.centre[0]);
         let radius = (from[0] - arc.centre[0]).hypot(from[1] - arc.centre[1]);
@@ -113,11 +121,8 @@ impl Stroke {
             sweep => sweep,
         };
 
-        [(1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0)].map(|(x, y): (f64, f64)| {
-            let reached = (y.atan2(x) - start).rem_euclid(TAU) <= sweep;
-
-            reached.then_some([arc.centre[0] + radius * x, arc.centre[1] + radius * y])
-        })
+        ((y.atan2(x) - start).rem_euclid(TAU) <= sweep)
+            .then_some([arc.centre[0] + radius * x, arc.centre[1] + radius * y])
     }
 }
 

@@ -4,7 +4,7 @@ use std::{
     rc::Rc,
 };
 
-use tiller_gcode::{Bounds, GcodeSummary, read_metadata};
+use tiller_gcode::{Bounds, GcodeSummary, ObjectLabels, read_metadata};
 
 const MEBIBYTE: u64 = 1024 * 1024;
 const LARGE: u64 = 300 * MEBIBYTE;
@@ -196,4 +196,48 @@ fn a_thumbnail_that_never_ends_does_not_drag_the_whole_file_in() {
         assert_eq!(summary.thumbnails, []);
         assert!(bytes_read < 28 * MEBIBYTE, "{bytes_read} bytes");
     }
+}
+
+#[cfg(target_os = "linux")]
+fn most_memory_ever_held() -> u64 {
+    let status = std::fs::read_to_string("/proc/self/status").unwrap();
+    let kibibytes = status
+        .lines()
+        .find_map(|line| line.strip_prefix("VmHWM:"))
+        .and_then(|value| value.split_whitespace().next())
+        .unwrap();
+
+    kibibytes.parse::<u64>().unwrap() * 1024
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn a_large_file_is_labelled_in_two_passes_and_little_memory() {
+    let start = "M83\nG1 X10 Y10\n".to_owned();
+    let middle = format!(
+        ";LAYER:1\n;MESH:a\n{};MESH:b\n{};{}\n",
+        lines_inside(10, 20, 2),
+        lines_inside(50, 60, 2),
+        "x".repeat(8000)
+    );
+
+    let layers = (LARGE - start.len() as u64) / middle.len() as u64;
+    let gcode = Generated::new(start, middle, String::new());
+    let (size, bytes_read) = (gcode.size, Rc::clone(&gcode.bytes_read));
+
+    let mut gcode = gcode;
+    let before = most_memory_ever_held();
+
+    let labels = ObjectLabels::missing_from(&mut gcode).unwrap().unwrap();
+    let mut labelled = labels.added_to(&mut gcode).unwrap();
+
+    let written = io::copy(&mut labelled, &mut io::sink()).unwrap();
+
+    let grown = most_memory_ever_held() - before;
+    let in_a_layer = "EXCLUDE_OBJECT_START NAME=a\nEXCLUDE_OBJECT_END NAME=a\n".len() as u64 * 2;
+
+    assert!(written > size + layers * in_a_layer);
+    assert!(written < size + layers * in_a_layer + 1024);
+    assert_eq!(bytes_read.get(), 2 * size);
+    assert!(grown < 4 * MEBIBYTE, "{grown} bytes");
 }
