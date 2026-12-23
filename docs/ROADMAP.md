@@ -25,9 +25,8 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[S] Printer endpoints on a real Klipper.** Only the simulator has been tried. **Done when**, with the owner present,
   Mainsail and KlipperScreen run a print through `tillerd`, and
   OrcaSlicer's "upload and print" prints.
-- **[S] What the simulator does not know yet.** `SAVE_CONFIG`, `SET_VELOCITY_LIMIT`, `SET_PRESSURE_ADVANCE`,
-  `RESPOND` and `M118`, `M114`, `M115` and adaptive meshing. **Done when** a page that uses one can be worked on
-  without a printer.
+- **[S] A mesh over a chosen area in the simulator.** `BED_MESH_CALIBRATE` ignores `MESH_MIN`, `MESH_MAX` and
+  `PROBE_COUNT`. **Done when** a mesh asked for with them covers that area with that many points.
 
 ## Files and jobs
 
@@ -164,6 +163,9 @@ what has to land first. Sections are in the order to work through them, and so a
   board.
 - **[S] Another printer on the same host.** Only the connected Klipper's print is known, so `klipper-2` may be restarted
   while it prints. **Done when** such a restart is refused, or asked about.
+- **[S] Saving the configuration during a print.** `SAVE_CONFIG` restarts Klipper and so ends the print. Klipper
+  does not refuse it, unlike what `safety.md` asks of a restart. **Done when** a page that saves the configuration
+  cannot end a simulated print.
 - **[M] Webcams.** `server.webcams.*`, from configuration and from clients. **Done when**
   Mainsail's camera page works against it.
 - **[M] Power devices.** GPIO, Klipper pins, HTTP, Tasmota, Shelly, Home Assistant, MQTT; off

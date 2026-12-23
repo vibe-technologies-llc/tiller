@@ -6,14 +6,15 @@ use super::{
 };
 use crate::{
     heater::rounded,
+    led::LED_OBJECT,
     macros::NAMES,
-    toolhead::{AXIS_MAXIMUM, AXIS_MINIMUM, MAX_ACCEL, MAX_VELOCITY},
+    toolhead::{AXIS_MAXIMUM, AXIS_MINIMUM},
     version::SOFTWARE_VERSION,
 };
 
 const EARLY_OBJECTS: [&str; 3] = ["gcode", "webhooks", "configfile"];
 
-const CONFIGURED_OBJECTS: [&str; 23] = [
+const CONFIGURED_OBJECTS: [&str; 24] = [
     "mcu",
     "heaters",
     "heater_bed",
@@ -22,6 +23,7 @@ const CONFIGURED_OBJECTS: [&str; 23] = [
     "fan_generic exhaust",
     "heater_fan hotend_fan",
     "output_pin caselight",
+    LED_OBJECT,
     "filament_switch_sensor runout",
     "gcode_move",
     "print_stats",
@@ -59,7 +61,7 @@ impl Klippy {
 
     pub fn object(&self, name: &str) -> Option<Value> {
         match name {
-            "gcode" => Some(command_status(self.is_ready())),
+            "gcode" => Some(command_status(self.is_ready(), self.has_loaded())),
 
             "webhooks" => Some(json!({
                 "state": self.state,
@@ -83,6 +85,7 @@ impl Klippy {
             "fan_generic exhaust" => fan_status(self.outputs.exhaust),
             "heater_fan hotend_fan" => fan_status(self.outputs.hotend_fan),
             "output_pin caselight" => json!({"value": self.outputs.caselight}),
+            LED_OBJECT => self.led.status(),
 
             "filament_switch_sensor runout" => json!({
                 "filament_detected": self.runout.has_filament,
@@ -121,8 +124,14 @@ impl Klippy {
         if let Value::Object(fields) = &mut status {
             fields.extend(Map::from_iter([
                 ("can_extrude".to_owned(), json!(self.can_extrude())),
-                ("pressure_advance".to_owned(), json!(0.04)),
-                ("smooth_time".to_owned(), json!(0.04)),
+                (
+                    "pressure_advance".to_owned(),
+                    json!(self.toolhead.pressure_advance.advance),
+                ),
+                (
+                    "smooth_time".to_owned(),
+                    json!(self.toolhead.pressure_advance.smooth_time),
+                ),
                 ("motion_queue".to_owned(), json!("extruder")),
             ]));
         }
@@ -132,6 +141,7 @@ impl Klippy {
 
     fn toolhead_status(&self) -> Value {
         let print_time = self.now + self.toolhead.motion.remaining();
+        let limits = self.toolhead.limits;
 
         json!({
             "homed_axes": self.toolhead.homed_axes(),
@@ -142,10 +152,10 @@ impl Klippy {
             "estimated_print_time": self.now.as_secs_f64(),
             "extruder": "extruder",
             "position": self.toolhead.commanded(),
-            "max_velocity": MAX_VELOCITY,
-            "max_accel": MAX_ACCEL,
-            "minimum_cruise_ratio": 0.5,
-            "square_corner_velocity": 5.0,
+            "max_velocity": limits.max_velocity,
+            "max_accel": limits.max_accel,
+            "minimum_cruise_ratio": limits.minimum_cruise_ratio,
+            "square_corner_velocity": limits.square_corner_velocity,
             "extra_axes": {"extruder": 3}
         })
     }

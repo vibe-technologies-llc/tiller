@@ -5,11 +5,16 @@ use serde_json::{Map, Value, json};
 use crate::{
     heater::{COLDEST, COLDEST_EXTRUSION, HOTTEST_BED, HOTTEST_EXTRUDER},
     idle::IDLE_TIMEOUT,
+    led::{CHAIN_COUNT, LED_OBJECT},
     macros::Macros,
-    mesh::{MESH_MAXIMUM, MESH_MINIMUM, POINTS_BETWEEN_PROBES, PROBES_PER_AXIS},
+    mesh::{
+        ADAPTIVE_MARGIN, MESH_MAXIMUM, MESH_MINIMUM, POINTS_BETWEEN_PROBES, PROBES_PER_AXIS,
+        Profiles,
+    },
     toolhead::{
         AXIS_MAXIMUM, AXIS_MINIMUM, ENDSTOPS, HOMING_SPEEDS, MAX_ACCEL, MAX_EXTRUDE_ONLY_DISTANCE,
-        MAX_EXTRUDE_ONLY_VELOCITY, MAX_VELOCITY, MAX_Z_VELOCITY,
+        MAX_EXTRUDE_ONLY_VELOCITY, MAX_VELOCITY, MAX_Z_VELOCITY, MINIMUM_CRUISE_RATIO,
+        PRESSURE_ADVANCE, SMOOTH_TIME, SQUARE_CORNER_VELOCITY,
     },
 };
 
@@ -21,21 +26,28 @@ pub struct ConfigFile {
 }
 
 impl ConfigFile {
-    pub fn new(gcodes: &Path) -> Self {
+    pub fn new(gcodes: &Path, saved: &Profiles) -> Self {
         let mut sections = sections(gcodes);
 
         for (name, options) in Macros::sections() {
             sections.insert(name, options);
         }
 
-        let raw: Map<String, Value> = sections
+        let mut raw: Map<String, Value> = sections
             .iter()
             .map(|(name, options)| (name.clone(), as_written(options)))
             .collect();
-        let settings: Map<String, Value> = sections
+        let mut settings: Map<String, Value> = sections
             .into_iter()
             .map(|(name, options)| (name.to_lowercase(), options))
             .collect();
+
+        for (profile, surface) in saved {
+            let name = mesh_section(profile);
+
+            settings.insert(name.to_lowercase(), surface.options());
+            raw.insert(name, surface.written_options());
+        }
 
         Self {
             raw: Value::Object(raw),
@@ -59,6 +71,10 @@ impl ConfigFile {
     }
 }
 
+pub fn mesh_section(profile: &str) -> String {
+    format!("bed_mesh {profile}")
+}
+
 fn sections(gcodes: &Path) -> Map<String, Value> {
     let sections = json!({
         "printer": {
@@ -66,8 +82,8 @@ fn sections(gcodes: &Path) -> Map<String, Value> {
             "max_velocity": MAX_VELOCITY,
             "max_accel": MAX_ACCEL,
             "max_z_velocity": MAX_Z_VELOCITY,
-            "minimum_cruise_ratio": 0.5,
-            "square_corner_velocity": 5.0
+            "minimum_cruise_ratio": MINIMUM_CRUISE_RATIO,
+            "square_corner_velocity": SQUARE_CORNER_VELOCITY
         },
         "mcu": {"serial": "/dev/serial/by-id/usb-Klipper_simulated-if00"},
         "stepper_x": stepper(0),
@@ -82,8 +98,8 @@ fn sections(gcodes: &Path) -> Map<String, Value> {
             "max_power": 1.0,
             "max_extrude_only_distance": MAX_EXTRUDE_ONLY_DISTANCE,
             "max_extrude_only_velocity": MAX_EXTRUDE_ONLY_VELOCITY,
-            "pressure_advance": 0.04,
-            "pressure_advance_smooth_time": 0.04,
+            "pressure_advance": PRESSURE_ADVANCE,
+            "pressure_advance_smooth_time": SMOOTH_TIME,
             "control": "pid",
             "sensor_type": "ATC Semitec 104GT-2"
         },
@@ -110,6 +126,16 @@ fn sections(gcodes: &Path) -> Map<String, Value> {
             "off_below": 0.0
         },
         "output_pin caselight": {"pin": "PB1", "pwm": true, "scale": 1.0, "value": 0.0},
+        LED_OBJECT: {
+            "pin": "PB0",
+            "chain_count": CHAIN_COUNT,
+            "color_order": ["GRB"],
+            "initial_red": 0.0,
+            "initial_green": 0.0,
+            "initial_blue": 0.0,
+            "initial_white": 0.0
+        },
+        "respond": {"default_type": "echo", "default_prefix": "echo:"},
         "filament_switch_sensor runout": {
             "switch_pin": "^PC1",
             "pause_on_runout": true,
@@ -128,7 +154,8 @@ fn sections(gcodes: &Path) -> Map<String, Value> {
             "mesh_max": MESH_MAXIMUM,
             "probe_count": [PROBES_PER_AXIS, PROBES_PER_AXIS],
             "mesh_pps": [POINTS_BETWEEN_PROBES, POINTS_BETWEEN_PROBES],
-            "algorithm": "bicubic"
+            "algorithm": "bicubic",
+            "adaptive_margin": ADAPTIVE_MARGIN
         }
     });
 

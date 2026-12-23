@@ -1,5 +1,7 @@
 use std::time::Duration;
 
+use crate::mesh::{Profiles, factory_profiles};
+
 pub const AMBIENT: f64 = 22.0;
 pub const SENSOR_PERIOD: Duration = Duration::from_millis(250);
 
@@ -44,6 +46,8 @@ pub struct Plant {
     pub chamber: f64,
     pub has_filament: bool,
     pub is_mcu_halted: bool,
+    pub saved_meshes: Profiles,
+    pub is_config_protected: bool,
 }
 
 impl Plant {
@@ -66,6 +70,8 @@ impl Default for Plant {
             chamber: AMBIENT,
             has_filament: true,
             is_mcu_halted: false,
+            saved_meshes: factory_profiles(),
+            is_config_protected: false,
         }
     }
 }

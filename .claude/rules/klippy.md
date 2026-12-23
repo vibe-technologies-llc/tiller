@@ -62,13 +62,19 @@ added to the simulator, never mocked in the test.
 - What must first cross another task, such as `tillerd`, is awaited with `Simulator::until`.
 - **`SimulatedPrinter` is the state machine**, without sockets or clocks: requests and elapsed time in,
   `Effect`s out. `Klippy` in it is one run of the host and is thrown away at a restart; `Plant` is what
-  outlives it: temperatures, filament, an MCU still shut down. `Socket` moves the bytes.
+  outlives it: temperatures, filament, an MCU still shut down, the configuration as saved. `Socket` moves the bytes.
 - A command's refusal is a variant of `Refusal`, whose text is Klipper's, to the letter.
 - Klipper's surprises, kept: a move is answered when queued, not when made; an unknown command is output and
   no error; a last line without a newline is not printed; a shutdown leaves the targets and turns a print
   to `paused`; after a shutdown `RESTART` ends in `error` and only `FIRMWARE_RESTART` helps; `gcode_move.speed`
-  is in mm/min; `SDCARD_PRINT_FILE` with an empty name is an internal error and shuts the printer down.
+  is in mm/min; `SDCARD_PRINT_FILE` with an empty name is an internal error and shuts the printer down, and so is
+  `BED_MESH_CALIBRATE ADAPTIVE=1` over an object without a polygon; an adapted mesh is not saved to a profile;
+  `SAVE_CONFIG` with no saved section left does nothing, though the removal is still pending; `M114`, `M115`,
+  `M118` and `RESPOND` still work after a shutdown; `SAVE_CONFIG` is not refused during a print, and ends it.
 - Before `ready` only `gcode`, `webhooks` and `configfile` exist, and no `pause_resume/*`, as in a Klipper whose
   configuration has not loaded. A restart is 1 s without a socket, then 2 s of `startup`.
 - Not as in Klipper: a query is answered at once rather than at the next quarter second, moves have no
-  acceleration, the mesh does not bend them, and a client that does not read is never hung up on.
+  acceleration, the mesh does not bend them and is interpolated linearly, `SET_LED` does not wait for the moves
+  before it, and a client that does not read is never hung up on.
+- Only mesh profiles can be pending. The saved ones live as long as the simulator, and the one way `SAVE_CONFIG`
+  fails is a configuration that cannot be written (`Simulator::protect_config`).

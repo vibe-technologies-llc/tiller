@@ -130,6 +130,10 @@ impl Simulator {
         self.act(|printer| printer.finish_startup(Arrival::Failed(reason.to_owned())))
     }
 
+    pub fn protect_config(&self) -> Result<(), SimError> {
+        self.act(SimulatedPrinter::protect_config)
+    }
+
     pub fn run_out_of_filament(&self) -> Result<(), SimError> {
         self.act(|printer| printer.set_filament(false))
     }

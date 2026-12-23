@@ -119,6 +119,7 @@ async fn every_listed_object_can_be_queried() {
         "fan",
         "heater_fan hotend_fan",
         "output_pin caselight",
+        "neopixel toolhead",
         "print_stats",
         "virtual_sdcard",
         "display_status",

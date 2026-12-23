@@ -16,15 +16,17 @@ const RESTART_DWELL_SECONDS: f64 = 0.5;
 
 const MACRO_HELP: &str = "G-Code macro";
 
-const EARLY_COMMANDS: [&str; 4] = ["FIRMWARE_RESTART", "M105", "M112", "RESTART"];
+const EARLY_COMMANDS: [&str; 5] = ["FIRMWARE_RESTART", "M105", "M112", "M115", "RESTART"];
 
-const COMMANDS_WITHOUT_HELP: [&str; 26] = [
+const CONFIGURED_COMMANDS_THAT_OUTLAST_A_SHUTDOWN: [&str; 3] = ["M114", "M118", "RESPOND"];
+
+const COMMANDS_WITHOUT_HELP: [&str; 29] = [
     "G0", "G1", "G21", "G28", "G4", "G90", "G91", "G92", "M104", "M105", "M106", "M107", "M109",
-    "M112", "M117", "M140", "M18", "M190", "M204", "M220", "M221", "M400", "M73", "M82", "M83",
-    "M84",
+    "M112", "M114", "M115", "M117", "M118", "M140", "M18", "M190", "M204", "M220", "M221", "M400",
+    "M73", "M82", "M83", "M84",
 ];
 
-const COMMANDS_WITH_HELP: [(&str, &str); 24] = [
+const COMMANDS_WITH_HELP: [(&str, &str); 29] = [
     ("BED_MESH_CALIBRATE", "Perform Mesh Bed Leveling"),
     (
         "BED_MESH_CLEAR",
@@ -48,12 +50,14 @@ const COMMANDS_WITH_HELP: [(&str, &str); 24] = [
         "Restart firmware, host, and reload config",
     ),
     ("PAUSE", "Pauses the current print"),
+    ("RESPOND", "Echo the message prepended with a prefix"),
     ("RESTART", "Reload config file and restart host software"),
     (
         "RESTORE_GCODE_STATE",
         "Restore a previously saved G-Code state",
     ),
     ("RESUME", "Resumes the print from a pause"),
+    ("SAVE_CONFIG", "Overwrite config file and restart"),
     ("SAVE_GCODE_STATE", "Save G-Code coordinate state"),
     (
         "SDCARD_PRINT_FILE",
@@ -73,13 +77,22 @@ const COMMANDS_WITH_HELP: [(&str, &str); 24] = [
         "Set the value of a G-Code macro variable",
     ),
     ("SET_HEATER_TEMPERATURE", "Sets a heater temperature"),
+    ("SET_LED", "Set the color of an LED"),
     ("SET_PIN", "Set the value of an output pin"),
+    ("SET_PRESSURE_ADVANCE", "Set pressure advance parameters"),
     (
         "SET_PRINT_STATS_INFO",
         "Pass slicer info like layer act and total to klipper",
     ),
+    ("SET_VELOCITY_LIMIT", "Set printer velocity limits"),
     ("TURN_OFF_HEATERS", "Turn off all heaters"),
 ];
+
+fn is_available(name: &str, is_ready: bool, has_loaded: bool) -> bool {
+    is_ready
+        || EARLY_COMMANDS.contains(&name)
+        || has_loaded && CONFIGURED_COMMANDS_THAT_OUTLAST_A_SHUTDOWN.contains(&name)
+}
 
 pub fn command_help(has_loaded: bool) -> Map<String, Value> {
     COMMANDS_WITH_HELP
@@ -90,13 +103,13 @@ pub fn command_help(has_loaded: bool) -> Map<String, Value> {
         .collect()
 }
 
-pub(super) fn command_status(is_ready: bool) -> Value {
+pub(super) fn command_status(is_ready: bool, has_loaded: bool) -> Value {
     let help = command_help(true);
     let commands: Map<String, Value> = COMMANDS_WITHOUT_HELP
         .into_iter()
         .chain(COMMANDS_WITH_HELP.map(|(name, _)| name))
         .chain(NAMES)
-        .filter(|name| is_ready || EARLY_COMMANDS.contains(name))
+        .filter(|name| is_available(name, is_ready, has_loaded))
         .map(|name| {
             let entry = help
                 .get(name)
@@ -114,11 +127,11 @@ impl Klippy {
         let mut command = Command::parse(line);
 
         let name = match command.name().split_once(' ') {
-            Some(("M117", _)) => "M117".to_owned(),
+            Some((name @ ("M117" | "M118"), _)) => name.to_owned(),
             _ => command.name().to_owned(),
         };
 
-        if !self.is_ready() && !EARLY_COMMANDS.contains(&name.as_str()) {
+        if !is_available(&name, self.is_ready(), self.has_loaded()) {
             return Err(Refusal::NotReady {
                 state_message: self.state_message().to_owned(),
             });
@@ -138,7 +151,7 @@ impl Klippy {
 
     fn run_command(&mut self, name: &str, command: &Command, job: &mut Job) -> Outcome {
         match name {
-            "" | "G21" | "M204" => DONE,
+            "" | "G21" => DONE,
 
             "RESTART" => self.leave(Departure::Restart, job),
             "FIRMWARE_RESTART" => self.leave(Departure::FirmwareRestart, job),
@@ -159,6 +172,15 @@ impl Klippy {
             "M220" => self.override_speed(command),
             "M221" => self.override_extrusion(command),
             "M400" => Ok(Some(Wait::Motion)),
+            "M204" => self.set_acceleration(command),
+            "SET_VELOCITY_LIMIT" => self.set_velocity_limit(command),
+            "SET_PRESSURE_ADVANCE" => self.set_pressure_advance(command),
+            "M114" => done(|| self.report_position()),
+            "M115" => done(|| self.report_version()),
+            "M118" => done(|| self.echo(command)),
+            "RESPOND" => self.answer_back(command),
+            "SET_LED" => self.set_led(command),
+            "SAVE_CONFIG" => self.save_config(job),
             "M18" | "M84" => done(|| self.toolhead.turn_motors_off()),
             "SET_GCODE_OFFSET" => self.set_offset(command),
 
@@ -216,7 +238,7 @@ impl Klippy {
         ));
     }
 
-    fn leave(&mut self, departure: Departure, job: &mut Job) -> Outcome {
+    pub(super) fn leave(&mut self, departure: Departure, job: &mut Job) -> Outcome {
         job.run_next([Step::Leave(departure)]);
 
         if !self.is_ready() {

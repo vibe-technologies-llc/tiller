@@ -18,11 +18,53 @@ pub const HOMING_SPEEDS: [f64; 3] = [50.0, 50.0, 10.0];
 const HOMING_RETRACT_SECONDS: f64 = 1.0;
 const SMALLEST_MOVE: f64 = 0.000_000_001;
 
+pub const PRESSURE_ADVANCE: f64 = 0.04;
+pub const SMOOTH_TIME: f64 = 0.04;
+pub const LONGEST_SMOOTH_TIME: f64 = 0.2;
+pub const MINIMUM_CRUISE_RATIO: f64 = 0.5;
+pub const SQUARE_CORNER_VELOCITY: f64 = 5.0;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Limits {
+    pub max_velocity: f64,
+    pub max_accel: f64,
+    pub minimum_cruise_ratio: f64,
+    pub square_corner_velocity: f64,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Self {
+            max_velocity: MAX_VELOCITY,
+            max_accel: MAX_ACCEL,
+            minimum_cruise_ratio: MINIMUM_CRUISE_RATIO,
+            square_corner_velocity: SQUARE_CORNER_VELOCITY,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PressureAdvance {
+    pub advance: f64,
+    pub smooth_time: f64,
+}
+
+impl Default for PressureAdvance {
+    fn default() -> Self {
+        Self {
+            advance: PRESSURE_ADVANCE,
+            smooth_time: SMOOTH_TIME,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Toolhead {
     commanded: Position,
     is_homed: [bool; 3],
     is_enabled: [bool; 4],
+    pub limits: Limits,
+    pub pressure_advance: PressureAdvance,
     pub motion: Motion,
 }
 
@@ -82,7 +124,7 @@ impl Toolhead {
         let seconds = if is_extrude_only {
             extruded.abs() / speed.min(MAX_EXTRUDE_ONLY_VELOCITY)
         } else {
-            let along = distance / speed.min(MAX_VELOCITY);
+            let along = distance / speed.min(self.limits.max_velocity);
 
             along.max(step[Axis::Z.index()].abs() / MAX_Z_VELOCITY)
         };
@@ -107,7 +149,8 @@ impl Toolhead {
 
         found[index] = ENDSTOPS[index];
 
-        let seconds = travel(self.commanded, found) / HOMING_SPEEDS[index] + HOMING_RETRACT_SECONDS;
+        let speed = HOMING_SPEEDS[index].min(self.limits.max_velocity);
+        let seconds = travel(self.commanded, found) / speed + HOMING_RETRACT_SECONDS;
 
         self.motion.push(self.commanded, found, seconds);
         self.commanded = found;

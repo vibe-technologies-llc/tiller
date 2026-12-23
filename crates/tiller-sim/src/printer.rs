@@ -191,6 +191,14 @@ impl SimulatedPrinter {
         has_listener
     }
 
+    pub fn protect_config(&mut self) {
+        self.plant.is_config_protected = true;
+
+        if let Some(klippy) = self.klippy() {
+            klippy.protect_config();
+        }
+    }
+
     pub fn set_filament(&mut self, has_filament: bool) {
         self.plant.has_filament = has_filament;
 
@@ -334,6 +342,7 @@ impl SimulatedPrinter {
                 } => self.send_answer(connection, id, outcome),
 
                 Event::Answer { .. } => {}
+                Event::Saved(meshes) => self.plant.saved_meshes = meshes,
                 Event::Left(departure) => self.leave(departure),
             }
         }

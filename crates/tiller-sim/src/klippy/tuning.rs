@@ -1,10 +1,20 @@
 use super::{
-    Klippy,
+    Departure, Event, Klippy,
     jobs::{DONE, Job, Outcome},
 };
 use crate::{
-    command::Command, heater::HeaterName, literal::parse_literal, macros::NAMES,
-    mesh::DEFAULT_PROFILE, refusal::Refusal,
+    command::Command,
+    config_file::mesh_section,
+    heater::HeaterName,
+    led::{CHAIN_COUNT, Color, LED},
+    literal::parse_literal,
+    macros::NAMES,
+    mesh::{
+        ADAPTIVE_MARGIN, Adaptation, DEFAULT_PROFILE, Grid, MESH_MAXIMUM, MESH_MINIMUM,
+        PROBES_PER_AXIS, Surface,
+    },
+    refusal::Refusal,
+    toolhead::LONGEST_SMOOTH_TIME,
 };
 
 const FAN_FULL: f64 = 255.0;
@@ -77,6 +87,104 @@ impl Klippy {
         DONE
     }
 
+    pub(super) fn set_velocity_limit(&mut self, command: &Command) -> Outcome {
+        let velocity = command.number_above("VELOCITY", 0.0)?;
+        let accel = command.number_above("ACCEL", 0.0)?;
+        let corner = command.number_from("SQUARE_CORNER_VELOCITY", 0.0)?;
+        let cruise = command.number_below("MINIMUM_CRUISE_RATIO", 0.0, 1.0)?;
+
+        let limits = &mut self.toolhead.limits;
+
+        limits.max_velocity = velocity.unwrap_or(limits.max_velocity);
+        limits.max_accel = accel.unwrap_or(limits.max_accel);
+        limits.square_corner_velocity = corner.unwrap_or(limits.square_corner_velocity);
+        limits.minimum_cruise_ratio = cruise.unwrap_or(limits.minimum_cruise_ratio);
+
+        if [velocity, accel, corner, cruise] == [None; 4] {
+            let limits = self.toolhead.limits;
+
+            self.respond_info(&format!(
+                "max_velocity: {:.6}\nmax_accel: {:.6}\nminimum_cruise_ratio: {:.6}\n\
+                 square_corner_velocity: {:.6}",
+                limits.max_velocity,
+                limits.max_accel,
+                limits.minimum_cruise_ratio,
+                limits.square_corner_velocity
+            ));
+        }
+
+        DONE
+    }
+
+    pub(super) fn set_acceleration(&mut self, command: &Command) -> Outcome {
+        let accel = if let Some(accel) = command.number_above("S", 0.0)? {
+            Some(accel)
+        } else {
+            let printing = command.number_above("P", 0.0)?;
+            let travelling = command.number_above("T", 0.0)?;
+
+            printing.zip(travelling).map(|(p, t)| p.min(t))
+        };
+
+        match accel {
+            Some(accel) => self.toolhead.limits.max_accel = accel,
+            None => self.respond_info(&format!("Invalid M204 command \"{}\"", command.line())),
+        }
+
+        DONE
+    }
+
+    pub(super) fn set_pressure_advance(&mut self, command: &Command) -> Outcome {
+        if command.text("EXTRUDER").is_some() {
+            command.choice("EXTRUDER", &["extruder"])?;
+        }
+
+        let advance = command.number_from("ADVANCE", 0.0)?;
+        let smooth_time = command.number_within("SMOOTH_TIME", 0.0, LONGEST_SMOOTH_TIME)?;
+
+        let current = &mut self.toolhead.pressure_advance;
+
+        current.advance = advance.unwrap_or(current.advance);
+        current.smooth_time = smooth_time.unwrap_or(current.smooth_time);
+
+        let message = format!(
+            "pressure_advance: {:.6}\npressure_advance_smooth_time: {:.6}",
+            current.advance, current.smooth_time
+        );
+
+        self.respond_info(&message);
+
+        DONE
+    }
+
+    pub(super) fn set_led(&mut self, command: &Command) -> Outcome {
+        command.choice("LED", &[LED])?;
+
+        let mut color = Color::default();
+
+        for (channel, name) in color.iter_mut().zip(["RED", "GREEN", "BLUE", "WHITE"]) {
+            *channel = command.number_within(name, 0.0, 1.0)?.unwrap_or_default();
+        }
+
+        let chips = i64::try_from(CHAIN_COUNT).unwrap_or(i64::MAX);
+        let position = command.whole_within("INDEX", 1, chips)?;
+
+        command.whole("TRANSMIT")?;
+
+        let is_synced = command.whole("SYNC")?.unwrap_or(1) != 0;
+
+        match position.and_then(|position| usize::try_from(position).ok()) {
+            Some(position) => self.led.set(position, color),
+            None => self.led.set_all(color),
+        }
+
+        if is_synced {
+            self.idle.note_motion(self.now);
+        }
+
+        DONE
+    }
+
     pub(super) fn set_variable(&mut self, command: &Command) -> Outcome {
         let name = command.choice("MACRO", &NAMES)?;
         let variable = command.required("VARIABLE")?;
@@ -106,9 +214,74 @@ impl Klippy {
         }
 
         self.mesh.begin_calibration();
-        job.run_next(Self::probing_steps(profile.to_owned()));
+
+        let steps = match self.adapted_grid(command)? {
+            Some(grid) => Self::probing_steps(grid, None),
+            None => Self::probing_steps(Grid::whole_bed()?, Some(profile.to_owned())),
+        };
+
+        job.run_next(steps);
 
         DONE
+    }
+
+    fn adapted_grid(&mut self, command: &Command) -> Result<Option<Grid>, Refusal> {
+        let count = self.exclusion.object_count();
+
+        if command.whole("ADAPTIVE")?.unwrap_or_default() == 0 || count == 0 {
+            return Ok(None);
+        }
+
+        let margin = command
+            .number("ADAPTIVE_MARGIN")?
+            .unwrap_or(ADAPTIVE_MARGIN);
+
+        self.respond_info(&format!("Found {count} objects"));
+
+        let adaptation = self
+            .exclusion
+            .outline()
+            .and_then(|outline| Adaptation::around(&outline, margin))
+            .ok_or_else(|| Refusal::Internal {
+                command: command.name().to_owned(),
+            })?;
+
+        self.report_adaptation(adaptation);
+
+        Grid::over(adaptation.minimum, adaptation.maximum, adaptation.count).map(Some)
+    }
+
+    fn report_adaptation(&mut self, adaptation: Adaptation) {
+        let [lowest_x, lowest_y] = MESH_MINIMUM;
+        let [highest_x, highest_y] = MESH_MAXIMUM;
+        let [ratio_x, ratio_y] = adaptation.ratio;
+        let [across, along] = adaptation.count;
+
+        self.respond_info(&format!(
+            "Original mesh bounds: (({lowest_x:?}, {lowest_y:?}),({highest_x:?}, {highest_y:?}))"
+        ));
+        self.respond_info(&format!(
+            "Original probe count: ({PROBES_PER_AXIS},{PROBES_PER_AXIS})"
+        ));
+        self.respond_info(&format!(
+            "Adapted mesh bounds: ({:?},{:?})",
+            adaptation.minimum, adaptation.maximum
+        ));
+        self.respond_info(&format!("Ratio: ({ratio_x:?}, {ratio_y:?})"));
+        self.respond_info(&format!("Adapted probe count: ({across},{along})"));
+    }
+
+    pub(super) fn save_config(&mut self, job: &mut Job) -> Outcome {
+        if self.mesh.profiles().is_empty() {
+            return DONE;
+        }
+
+        if self.is_config_protected {
+            return Err(Refusal::ConfigNotWritten);
+        }
+
+        self.events.push(Event::Saved(self.mesh.profiles().clone()));
+        self.leave(Departure::Restart, job)
     }
 
     pub(super) fn manage_mesh_profile(&mut self, command: &Command) -> Outcome {
@@ -151,8 +324,13 @@ impl Klippy {
             return;
         }
 
-        self.config
-            .change(mesh_section(profile), self.mesh.options_to_save(profile));
+        let options = self
+            .mesh
+            .profiles()
+            .get(profile)
+            .map(Surface::written_options);
+
+        self.config.change(mesh_section(profile), options);
         self.respond_info(&format!(
             "Bed Mesh state has been saved to profile [{profile}]\n\
              for the current session.  The SAVE_CONFIG command will\n\
@@ -173,8 +351,4 @@ impl Klippy {
              configuration and restart the printer"
         ));
     }
-}
-
-fn mesh_section(profile: &str) -> String {
-    format!("bed_mesh {profile}")
 }

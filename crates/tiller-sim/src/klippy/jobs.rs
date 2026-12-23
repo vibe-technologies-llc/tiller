@@ -5,11 +5,7 @@ use tiller_protocol::objects::JobState;
 
 use super::{Departure, Event, Klippy};
 use crate::{
-    connection::ConnectionId,
-    heater::HeaterName,
-    mesh::{BedMesh, PROBE_COUNT},
-    position::Axis,
-    refusal::Refusal,
+    connection::ConnectionId, heater::HeaterName, mesh::Grid, position::Axis, refusal::Refusal,
 };
 
 const LOOKAHEAD: Duration = Duration::from_secs(1);
@@ -32,9 +28,9 @@ pub(super) enum Step {
     Line(String),
     SeekEndstop(Axis),
     FoundEndstop(Axis),
-    Probe(usize),
-    Probed(usize),
-    FinishMesh { profile: String },
+    Probe([f64; 2]),
+    Probed([f64; 2]),
+    FinishMesh { grid: Grid, profile: Option<String> },
     QueryEndstops,
     Leave(Departure),
 }
@@ -255,9 +251,7 @@ impl Klippy {
                 DONE
             }
 
-            Step::Probe(index) => {
-                let [x, y] = BedMesh::probe_point(index);
-
+            Step::Probe([x, y]) => {
                 let height = self.mesh.height_at([x, y]);
 
                 self.probe_move([None, None, Some(PROBING_HEIGHT)], PROBING_SPEED)?;
@@ -266,12 +260,10 @@ impl Klippy {
                 Ok(Some(Wait::Motion))
             }
 
-            Step::Probed(index) => {
+            Step::Probed([x, y]) => {
                 if !self.is_ready() {
                     return Err(Refusal::ProbingInterrupted);
                 }
-
-                let [x, y] = BedMesh::probe_point(index);
 
                 let height = self.mesh.height_at([x, y]);
 
@@ -281,11 +273,15 @@ impl Klippy {
                 DONE
             }
 
-            Step::FinishMesh { profile } => {
+            Step::FinishMesh { grid, profile } => {
                 self.probe_move([None, None, Some(PROBING_HEIGHT)], PROBING_SPEED)?;
-                self.mesh.finish_calibration(&profile);
+                self.mesh.finish_calibration(grid, profile.as_deref());
                 self.respond_info("Mesh Bed Leveling Complete");
-                self.save_mesh(&profile);
+
+                if let Some(profile) = profile {
+                    self.save_mesh(&profile);
+                }
+
                 DONE
             }
 
@@ -302,10 +298,13 @@ impl Klippy {
         }
     }
 
-    pub(super) fn probing_steps(profile: String) -> impl DoubleEndedIterator<Item = Step> {
-        (0..PROBE_COUNT)
-            .flat_map(|index| [Step::Probe(index), Step::Probed(index)])
-            .chain([Step::FinishMesh { profile }])
+    pub(super) fn probing_steps(
+        grid: Grid,
+        profile: Option<String>,
+    ) -> impl DoubleEndedIterator<Item = Step> {
+        grid.path()
+            .flat_map(|point| [Step::Probe(point), Step::Probed(point)])
+            .chain([Step::FinishMesh { grid, profile }])
     }
 
     fn finish(&mut self, job: Job, result: Result<(), Refusal>) {

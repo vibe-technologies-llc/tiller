@@ -41,6 +41,12 @@ pub enum Refusal {
         name: &'static str,
         limit: String,
     },
+    #[error("Error on '{line}': {name} must be below {limit}")]
+    NotBelow {
+        line: String,
+        name: &'static str,
+        limit: String,
+    },
     #[error("The value '{value}' is not valid for {key}{hint}")]
     NotAChoice {
         value: String,
@@ -92,10 +98,18 @@ pub enum Refusal {
     #[error("There is no current object to cancel")]
     NoCurrentObject,
 
+    #[error("Unable to write config file during SAVE_CONFIG")]
+    ConfigNotWritten,
+
+    #[error("RESPOND TYPE '{kind}' is invalid. Must be one of 'echo', 'command', or 'error'")]
+    UnknownRespondType { kind: String },
+
     #[error("bed_mesh: Unknown profile [{name}]")]
     UnknownMeshProfile { name: String },
     #[error("Value for parameter '{name}' must be specified")]
     EmptyMeshParameter { name: &'static str },
+    #[error("bed_mesh: min/max points too close together")]
+    MeshTooSmall,
 
     #[error("Unknown gcode_macro variable '{name}'")]
     UnknownVariable { name: String },

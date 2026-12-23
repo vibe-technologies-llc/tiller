@@ -149,6 +149,52 @@ impl Command {
         Ok(number)
     }
 
+    pub fn number_below(
+        &self,
+        name: &'static str,
+        lowest: f64,
+        ceiling: f64,
+    ) -> Result<Option<f64>, Refusal> {
+        let number = self.number_from(name, lowest)?;
+
+        if number.is_some_and(|number| number >= ceiling) {
+            return Err(Refusal::NotBelow {
+                line: self.line.clone(),
+                name,
+                limit: format!("{ceiling:?}"),
+            });
+        }
+
+        Ok(number)
+    }
+
+    pub fn whole_within(
+        &self,
+        name: &'static str,
+        lowest: i64,
+        highest: i64,
+    ) -> Result<Option<i64>, Refusal> {
+        let number = self.whole(name)?;
+
+        if number.is_some_and(|number| number < lowest) {
+            return Err(Refusal::BelowMinimum {
+                line: self.line.clone(),
+                name,
+                limit: lowest.to_string(),
+            });
+        }
+
+        if number.is_some_and(|number| number > highest) {
+            return Err(Refusal::AboveMaximum {
+                line: self.line.clone(),
+                name,
+                limit: highest.to_string(),
+            });
+        }
+
+        Ok(number)
+    }
+
     pub fn whole(&self, name: &'static str) -> Result<Option<i64>, Refusal> {
         self.text(name)
             .map(|value| value.parse().map_err(|_| self.unparsable(value)))

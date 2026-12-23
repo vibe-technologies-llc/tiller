@@ -1,5 +1,6 @@
 mod commands;
 mod jobs;
+mod messages;
 mod moves;
 mod printing;
 mod status;
@@ -19,8 +20,9 @@ use crate::{
     gcode_move::GcodeMove,
     heater::{HOTTEST_BED, HOTTEST_EXTRUDER, Heater, HeaterName, Sensor},
     idle::Idle,
+    led::Led,
     macros::Macros,
-    mesh::BedMesh,
+    mesh::{BedMesh, Profiles},
     plant::{BED_ELEMENT, EXTRUDER_ELEMENT, Plant, Powers},
     print_stats::PrintStats,
     refusal::Refusal,
@@ -42,6 +44,7 @@ pub enum Event {
         asker: Asker,
         outcome: Result<Value, Refusal>,
     },
+    Saved(Profiles),
     Left(Departure),
 }
 
@@ -92,6 +95,8 @@ pub struct Klippy {
     idle: Idle,
     exclusion: ExcludeObject,
     mesh: BedMesh,
+    led: Led,
+    is_config_protected: bool,
     macros: Macros,
     endstops: BTreeMap<&'static str, bool>,
     jobs: Jobs,
@@ -104,7 +109,7 @@ impl Klippy {
             now,
             state: KlippyState::Startup,
             message: STARTING.to_owned(),
-            config: ConfigFile::new(gcodes),
+            config: ConfigFile::new(gcodes, &plant.saved_meshes),
             toolhead: Toolhead::default(),
             moves: GcodeMove::default(),
             extruder: Heater::new(EXTRUDER_ELEMENT, HOTTEST_EXTRUDER, plant.extruder),
@@ -121,7 +126,9 @@ impl Klippy {
             pauses: Pauses::default(),
             idle: Idle::default(),
             exclusion: ExcludeObject::default(),
-            mesh: BedMesh::default(),
+            mesh: BedMesh::new(&plant.saved_meshes),
+            led: Led::default(),
+            is_config_protected: plant.is_config_protected,
             macros: Macros::default(),
             endstops: BTreeMap::new(),
             jobs: Jobs::default(),
@@ -187,6 +194,10 @@ impl Klippy {
         if was_ready {
             self.respond_info("Klipper state: Shutdown");
         }
+    }
+
+    pub fn protect_config(&mut self) {
+        self.is_config_protected = true;
     }
 
     pub fn note_filament(&mut self, has_filament: bool) {

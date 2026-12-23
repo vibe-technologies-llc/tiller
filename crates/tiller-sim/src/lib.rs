@@ -8,6 +8,7 @@ mod gcode_move;
 mod heater;
 mod idle;
 mod klippy;
+mod led;
 mod link;
 mod literal;
 mod macros;

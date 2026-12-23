@@ -156,7 +156,7 @@ impl GcodeMove {
         })
     }
 
-    fn gcode_position(&self) -> Position {
+    pub fn gcode_position(&self) -> Position {
         let mut position: Position =
             std::array::from_fn(|axis| self.now.last[axis] - self.now.base[axis]);
 

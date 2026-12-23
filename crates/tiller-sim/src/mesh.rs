@@ -2,27 +2,242 @@ use std::collections::BTreeMap;
 
 use serde_json::{Map, Value, json};
 
-use crate::{heater::rounded, toolhead::AXIS_MAXIMUM};
+use crate::{heater::rounded, refusal::Refusal, toolhead::AXIS_MAXIMUM};
 
-pub const PROBES_PER_AXIS: usize = 5;
-pub const PROBE_COUNT: usize = PROBES_PER_AXIS * PROBES_PER_AXIS;
+pub const PROBES_PER_AXIS: u32 = 5;
 pub const MESH_MINIMUM: [f64; 2] = [15.0, 15.0];
 pub const MESH_MAXIMUM: [f64; 2] = [220.0, 220.0];
-pub const POINTS_BETWEEN_PROBES: usize = 2;
+pub const POINTS_BETWEEN_PROBES: u32 = 2;
+pub const ADAPTIVE_MARGIN: f64 = 0.0;
 pub const DEFAULT_PROFILE: &str = "default";
 
-const MESH_POINTS_PER_AXIS: usize = (PROBES_PER_AXIS - 1) * (POINTS_BETWEEN_PROBES + 1) + 1;
+const FEWEST_ADAPTED_PROBES: u32 = 3;
+const FEWEST_BICUBIC_PROBES: u32 = 4;
+const CLOSEST_PROBES: f64 = 1.0;
+const BICUBIC_TENSION: f64 = 0.2;
 
 type Matrix = Vec<Vec<f64>>;
 
+pub type Profiles = BTreeMap<String, Surface>;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Grid {
+    minimum: [f64; 2],
+    step: [f64; 2],
+    count: [u32; 2],
+}
+
+impl Grid {
+    pub fn over(minimum: [f64; 2], maximum: [f64; 2], count: [u32; 2]) -> Result<Self, Refusal> {
+        let step: [f64; 2] = std::array::from_fn(|axis| {
+            let exact = (maximum[axis] - minimum[axis]) / f64::from(count[axis] - 1);
+
+            (exact * 100.0).floor() / 100.0
+        });
+
+        if step.iter().any(|step| *step < CLOSEST_PROBES) {
+            return Err(Refusal::MeshTooSmall);
+        }
+
+        Ok(Self {
+            minimum,
+            step,
+            count,
+        })
+    }
+
+    pub fn whole_bed() -> Result<Self, Refusal> {
+        Self::over(MESH_MINIMUM, MESH_MAXIMUM, [PROBES_PER_AXIS; 2])
+    }
+
+    pub fn path(self) -> impl DoubleEndedIterator<Item = [f64; 2]> {
+        let [across, along] = self.count;
+
+        (0..along).flat_map(move |row| {
+            (0..across).map(move |step| {
+                let column = if row.is_multiple_of(2) {
+                    step
+                } else {
+                    across - 1 - step
+                };
+
+                [self.coordinate(0, column), self.coordinate(1, row)]
+            })
+        })
+    }
+
+    fn coordinate(self, axis: usize, probe: u32) -> f64 {
+        self.step[axis].mul_add(f64::from(probe), self.minimum[axis])
+    }
+
+    fn maximum(self) -> [f64; 2] {
+        std::array::from_fn(|axis| self.coordinate(axis, self.count[axis] - 1))
+    }
+
+    fn algorithm(self) -> &'static str {
+        if self
+            .count
+            .iter()
+            .any(|count| *count < FEWEST_BICUBIC_PROBES)
+        {
+            "lagrange"
+        } else {
+            "bicubic"
+        }
+    }
+
+    fn parameters(self) -> Map<String, Value> {
+        let [max_x, max_y] = self.maximum();
+
+        [
+            ("min_x", json!(self.minimum[0])),
+            ("max_x", json!(max_x)),
+            ("min_y", json!(self.minimum[1])),
+            ("max_y", json!(max_y)),
+            ("x_count", json!(self.count[0])),
+            ("y_count", json!(self.count[1])),
+            ("mesh_x_pps", json!(POINTS_BETWEEN_PROBES)),
+            ("mesh_y_pps", json!(POINTS_BETWEEN_PROBES)),
+            ("algo", json!(self.algorithm())),
+            ("tension", json!(BICUBIC_TENSION)),
+        ]
+        .map(|(name, value)| (name.to_owned(), value))
+        .into_iter()
+        .collect()
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Adaptation {
+    pub minimum: [f64; 2],
+    pub maximum: [f64; 2],
+    pub ratio: [f64; 2],
+    pub count: [u32; 2],
+}
+
+impl Adaptation {
+    pub fn around(outline: &[[f64; 2]], margin: f64) -> Option<Self> {
+        let first = *outline.first()?;
+        let (lowest, highest) = outline
+            .iter()
+            .fold((first, first), |(lowest, highest), point| {
+                (
+                    std::array::from_fn(|axis| f64::min(lowest[axis], point[axis])),
+                    std::array::from_fn(|axis| f64::max(highest[axis], point[axis])),
+                )
+            });
+
+        let minimum: [f64; 2] =
+            std::array::from_fn(|axis| (lowest[axis] - margin).max(MESH_MINIMUM[axis]));
+        let maximum: [f64; 2] =
+            std::array::from_fn(|axis| (highest[axis] + margin).min(MESH_MAXIMUM[axis]));
+
+        let ratio: [f64; 2] = std::array::from_fn(|axis| {
+            (maximum[axis] - minimum[axis]) / (MESH_MAXIMUM[axis] - MESH_MINIMUM[axis])
+        });
+        let count = ratio.map(|ratio| {
+            let wanted = f64::from(PROBES_PER_AXIS) * ratio;
+
+            (FEWEST_ADAPTED_PROBES..PROBES_PER_AXIS)
+                .find(|count| f64::from(*count) >= wanted)
+                .unwrap_or(PROBES_PER_AXIS)
+        });
+
+        Some(Self {
+            minimum,
+            maximum,
+            ratio,
+            count,
+        })
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Surface {
+    grid: Grid,
+    points: Matrix,
+}
+
+impl Surface {
+    fn probed(grid: Grid, calibration: u32) -> Self {
+        let points = (0..grid.count[1])
+            .map(|row| {
+                (0..grid.count[0])
+                    .map(|column| {
+                        let x = grid.coordinate(0, column);
+                        let y = grid.coordinate(1, row);
+
+                        bed_height(x, y, calibration)
+                    })
+                    .collect()
+            })
+            .collect();
+
+        Self { grid, points }
+    }
+
+    pub fn options(&self) -> Value {
+        let mut options = self.grid.parameters();
+
+        options.insert("version".to_owned(), json!(1));
+        options.insert("points".to_owned(), json!(self.points));
+
+        Value::Object(options)
+    }
+
+    pub fn written_options(&self) -> Value {
+        let rows: Vec<String> = self
+            .points
+            .iter()
+            .map(|row| {
+                let heights: Vec<String> =
+                    row.iter().map(|height| format!("{height:.6}")).collect();
+
+                format!("\n  {}", heights.join(", "))
+            })
+            .collect();
+        let mut options: Map<String, Value> = self
+            .grid
+            .parameters()
+            .into_iter()
+            .map(|(option, value)| {
+                let text = value
+                    .as_str()
+                    .map_or_else(|| value.to_string(), str::to_owned);
+
+                (option, Value::String(text))
+            })
+            .collect();
+
+        options.insert("version".to_owned(), json!("1"));
+        options.insert("points".to_owned(), json!(rows.concat()));
+
+        Value::Object(options)
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct BedMesh {
-    active: Option<(String, Matrix)>,
-    profiles: BTreeMap<String, Matrix>,
+    active: Option<(String, Surface)>,
+    profiles: Profiles,
     calibrations: u32,
 }
 
 impl BedMesh {
+    pub fn new(saved: &Profiles) -> Self {
+        Self {
+            active: saved
+                .get(DEFAULT_PROFILE)
+                .map(|surface| (DEFAULT_PROFILE.to_owned(), surface.clone())),
+            profiles: saved.clone(),
+            calibrations: 0,
+        }
+    }
+
+    pub fn profiles(&self) -> &Profiles {
+        &self.profiles
+    }
+
     pub fn clear(&mut self) {
         self.active = None;
     }
@@ -32,43 +247,35 @@ impl BedMesh {
         self.calibrations += 1;
     }
 
-    pub fn probe_point(index: usize) -> [f64; 2] {
-        let row = index / PROBES_PER_AXIS;
-        let along = index % PROBES_PER_AXIS;
-
-        let column = if row.is_multiple_of(2) {
-            along
-        } else {
-            PROBES_PER_AXIS - 1 - along
-        };
-
-        [coordinate(0, column), coordinate(1, row)]
-    }
-
     pub fn height_at(&self, [x, y]: [f64; 2]) -> f64 {
         bed_height(x, y, self.calibrations)
     }
 
-    pub fn finish_calibration(&mut self, profile: &str) {
-        self.active = Some((profile.to_owned(), probe_bed(self.calibrations)));
+    pub fn finish_calibration(&mut self, grid: Grid, profile: Option<&str>) {
+        let name = profile.map_or_else(
+            || format!("adaptive-{:X}", self.calibrations),
+            str::to_owned,
+        );
+
+        self.active = Some((name, Surface::probed(grid, self.calibrations)));
     }
 
     pub fn save(&mut self, profile: &str) -> bool {
-        let Some((name, points)) = &mut self.active else {
+        let Some((name, surface)) = &mut self.active else {
             return false;
         };
 
         profile.clone_into(name);
-        self.profiles.insert(profile.to_owned(), points.clone());
+        self.profiles.insert(profile.to_owned(), surface.clone());
         true
     }
 
     pub fn load(&mut self, profile: &str) -> bool {
-        let Some(points) = self.profiles.get(profile) else {
+        let Some(surface) = self.profiles.get(profile) else {
             return false;
         };
 
-        self.active = Some((profile.to_owned(), points.clone()));
+        self.active = Some((profile.to_owned(), surface.clone()));
         true
     }
 
@@ -76,39 +283,15 @@ impl BedMesh {
         self.profiles.remove(profile).is_some()
     }
 
-    pub fn options_to_save(&self, profile: &str) -> Option<Value> {
-        let points = self.profiles.get(profile)?;
-        let rows: Vec<String> = points
-            .iter()
-            .map(|row| {
-                let heights: Vec<String> =
-                    row.iter().map(|height| format!("{height:.6}")).collect();
-
-                format!("\n  {}", heights.join(", "))
-            })
-            .collect();
-        let mut options = Map::from_iter([
-            ("version".to_owned(), json!("1")),
-            ("points".to_owned(), json!(rows.concat())),
-        ]);
-
-        for (option, value) in mesh_parameters() {
-            let text = value
-                .as_str()
-                .map_or_else(|| value.to_string(), str::to_owned);
-
-            options.insert(option, Value::String(text));
-        }
-
-        Some(Value::Object(options))
-    }
-
     pub fn status(&self) -> Value {
         let profiles: Map<String, Value> = self
             .profiles
             .iter()
-            .map(|(name, points)| {
-                let profile = json!({"points": points, "mesh_params": mesh_parameters()});
+            .map(|(name, surface)| {
+                let profile = json!({
+                    "points": surface.points,
+                    "mesh_params": surface.grid.parameters()
+                });
 
                 (name.clone(), profile)
             })
@@ -125,13 +308,13 @@ impl BedMesh {
                     "profiles": profiles
                 })
             },
-            |(name, points)| {
+            |(name, surface)| {
                 json!({
                     "profile_name": name,
-                    "mesh_min": MESH_MINIMUM,
-                    "mesh_max": MESH_MAXIMUM,
-                    "probed_matrix": points,
-                    "mesh_matrix": interpolate(points),
+                    "mesh_min": surface.grid.minimum,
+                    "mesh_max": surface.grid.maximum(),
+                    "probed_matrix": surface.points,
+                    "mesh_matrix": interpolate(&surface.points),
                     "profiles": profiles
                 })
             },
@@ -139,25 +322,10 @@ impl BedMesh {
     }
 }
 
-impl Default for BedMesh {
-    fn default() -> Self {
-        let points = probe_bed(0);
-
-        Self {
-            active: Some((DEFAULT_PROFILE.to_owned(), points.clone())),
-            profiles: BTreeMap::from([(DEFAULT_PROFILE.to_owned(), points)]),
-            calibrations: 0,
-        }
-    }
-}
-
-fn probe_bed(calibration: u32) -> Matrix {
-    (0..PROBES_PER_AXIS)
-        .map(|row| {
-            (0..PROBES_PER_AXIS)
-                .map(|column| bed_height(coordinate(0, column), coordinate(1, row), calibration))
-                .collect()
-        })
+pub fn factory_profiles() -> Profiles {
+    Grid::whole_bed()
+        .into_iter()
+        .map(|grid| (DEFAULT_PROFILE.to_owned(), Surface::probed(grid, 0)))
         .collect()
 }
 
@@ -172,31 +340,13 @@ fn bed_height(x: f64, y: f64, calibration: u32) -> f64 {
     rounded(bowl + tilt + ripple - 0.06, 6)
 }
 
-fn mesh_parameters() -> Map<String, Value> {
-    [
-        ("min_x", json!(MESH_MINIMUM[0])),
-        ("max_x", json!(MESH_MAXIMUM[0])),
-        ("min_y", json!(MESH_MINIMUM[1])),
-        ("max_y", json!(MESH_MAXIMUM[1])),
-        ("x_count", json!(PROBES_PER_AXIS)),
-        ("y_count", json!(PROBES_PER_AXIS)),
-        ("mesh_x_pps", json!(POINTS_BETWEEN_PROBES)),
-        ("mesh_y_pps", json!(POINTS_BETWEEN_PROBES)),
-        ("algo", json!("bicubic")),
-        ("tension", json!(0.2)),
-    ]
-    .map(|(name, value)| (name.to_owned(), value))
-    .into_iter()
-    .collect()
-}
-
 fn interpolate(points: &Matrix) -> Matrix {
     let columns: Matrix = points.iter().map(|row| stretch(row)).collect();
 
-    (0..MESH_POINTS_PER_AXIS)
+    (0..stretched(columns.len()))
         .map(|row| {
             let (before, share) = nearest_probe(row);
-            let after = (before + 1).min(PROBES_PER_AXIS - 1);
+            let after = (before + 1).min(columns.len() - 1);
 
             columns[before]
                 .iter()
@@ -208,28 +358,25 @@ fn interpolate(points: &Matrix) -> Matrix {
 }
 
 fn stretch(row: &[f64]) -> Vec<f64> {
-    (0..MESH_POINTS_PER_AXIS)
+    (0..stretched(row.len()))
         .map(|column| {
             let (before, share) = nearest_probe(column);
-            let after = (before + 1).min(PROBES_PER_AXIS - 1);
+            let after = (before + 1).min(row.len() - 1);
 
             (row[after] - row[before]).mul_add(share, row[before])
         })
         .collect()
 }
 
-#[allow(clippy::cast_precision_loss)]
-fn nearest_probe(point: usize) -> (usize, f64) {
-    let step = POINTS_BETWEEN_PROBES + 1;
-
-    (point / step, (point % step) as f64 / step as f64)
+fn stretched(probes: usize) -> usize {
+    (probes - 1) * (POINTS_BETWEEN_PROBES as usize + 1) + 1
 }
 
 #[allow(clippy::cast_precision_loss)]
-fn coordinate(axis: usize, probe: usize) -> f64 {
-    let share = probe as f64 / (PROBES_PER_AXIS - 1) as f64;
+fn nearest_probe(point: usize) -> (usize, f64) {
+    let step = POINTS_BETWEEN_PROBES as usize + 1;
 
-    (MESH_MAXIMUM[axis] - MESH_MINIMUM[axis]).mul_add(share, MESH_MINIMUM[axis])
+    (point / step, (point % step) as f64 / step as f64)
 }
 
 #[cfg(test)]
@@ -238,7 +385,7 @@ mod tests {
 
     #[test]
     fn the_mesh_passes_through_every_probed_point() {
-        let mesh = BedMesh::default();
+        let mesh = BedMesh::new(&factory_profiles());
 
         let status = mesh.status();
         let fine = &status["mesh_matrix"];
@@ -248,5 +395,30 @@ mod tests {
         assert_eq!(fine[0].as_array().unwrap().len(), 13);
         assert_eq!(fine[12][6], probed[4][2]);
         assert_eq!(fine[3][9], probed[1][3]);
+    }
+
+    #[test]
+    fn an_adapted_mesh_covers_the_objects_with_no_more_points_than_configured() {
+        let outline = [[100.0, 90.0], [150.0, 190.0]];
+
+        let adaptation = Adaptation::around(&outline, 5.0).unwrap();
+        let grid = Grid::over(adaptation.minimum, adaptation.maximum, adaptation.count).unwrap();
+
+        assert_eq!(adaptation.minimum, [95.0, 85.0]);
+        assert_eq!(adaptation.maximum, [155.0, 195.0]);
+        assert_eq!(adaptation.count, [3, 3]);
+        assert_eq!(grid.path().count(), 9);
+        assert_eq!(grid.maximum(), [155.0, 195.0]);
+    }
+
+    #[test]
+    fn an_adapted_mesh_never_leaves_the_configured_one() {
+        let outline = [[0.0, 0.0], [235.0, 235.0]];
+
+        let adaptation = Adaptation::around(&outline, 20.0).unwrap();
+
+        assert_eq!(adaptation.minimum, MESH_MINIMUM);
+        assert_eq!(adaptation.maximum, MESH_MAXIMUM);
+        assert_eq!(adaptation.count, [PROBES_PER_AXIS; 2]);
     }
 }

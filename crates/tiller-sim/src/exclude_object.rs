@@ -60,6 +60,16 @@ impl ExcludeObject {
         !self.excluded.is_empty()
     }
 
+    pub fn object_count(&self) -> usize {
+        self.objects.len()
+    }
+
+    pub fn outline(&self) -> Option<Vec<[f64; 2]>> {
+        let polygons: Option<Vec<_>> = self.objects.iter().map(polygon_of).collect();
+
+        polygons.map(|polygons| polygons.concat())
+    }
+
     pub fn object_names(&self) -> String {
         let names: Vec<&str> = self.objects.iter().map(name_of).collect();
 
@@ -105,6 +115,15 @@ impl ExcludeObject {
             "current_object": self.current
         })
     }
+}
+
+fn polygon_of(object: &Map<String, Value>) -> Option<Vec<[f64; 2]>> {
+    object
+        .get("polygon")?
+        .as_array()?
+        .iter()
+        .map(|point| Some([point.get(0)?.as_f64()?, point.get(1)?.as_f64()?]))
+        .collect()
 }
 
 fn name_of(object: &Map<String, Value>) -> &str {
