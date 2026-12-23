@@ -2,7 +2,10 @@ use std::{
     fs, io,
     os::fd::AsFd,
     path::{Path, PathBuf},
-    sync::{Arc, atomic::AtomicU64},
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering},
+    },
 };
 
 use parking_lot::{Mutex, RwLock};
@@ -19,7 +22,7 @@ use crate::{
     standing::Standing,
 };
 
-const LEFT_FREE: u64 = 64 * 1024 * 1024;
+pub const LEFT_FREE: u64 = 64 * 1024 * 1024;
 const UNPACKED_AT_MOST: u64 = 4 * 1024 * 1024 * 1024;
 const GIT: &str = ".git";
 
@@ -27,7 +30,7 @@ const GIT: &str = ".git";
 pub struct Files {
     pub(crate) own: Places,
     pub(crate) klippers: RwLock<Arc<Places>>,
-    left_free: u64,
+    left_free: AtomicU64,
     pub(crate) unpacked_at_most: u64,
     pub(crate) labels_objects: bool,
     pub(crate) usage: Arc<dyn Usage>,
@@ -58,7 +61,7 @@ impl Files {
         Self {
             own: Places::settled(roots, reserved),
             klippers: RwLock::default(),
-            left_free: LEFT_FREE,
+            left_free: AtomicU64::new(LEFT_FREE),
             unpacked_at_most: UNPACKED_AT_MOST,
             labels_objects: false,
             usage,
@@ -70,12 +73,8 @@ impl Files {
         }
     }
 
-    #[must_use]
-    pub fn leaving_free(self, bytes: u64) -> Self {
-        Self {
-            left_free: bytes,
-            ..self
-        }
+    pub fn leave_free(&self, bytes: u64) {
+        self.left_free.store(bytes, Ordering::Relaxed);
     }
 
     #[must_use]
@@ -295,8 +294,9 @@ impl Files {
             .map_err(io::Error::from)
             .map_err(FilesError::at(PathBuf::new()))?;
         let available = disk.f_bavail.saturating_mul(disk.f_frsize);
+        let left_free = self.left_free.load(Ordering::Relaxed);
 
-        if available < bytes.saturating_add(self.left_free) {
+        if available < bytes.saturating_add(left_free) {
             return Err(FilesError::NoRoom);
         }
 

@@ -33,7 +33,8 @@ paths:
 - **`moonraker.log` is `tillerd`'s own log**, never a file: a `moonraker.log` in `logs` is another program's.
 - **Every write is a `Scratch` renamed into place** (`.tiller-<run>-<n>.part`, hidden from every listing), so a file or
   folder is whole or absent. Dropping one removes it; `Files::sweep` removes those of earlier runs at the start.
-  A folder is deleted by renaming it to one first. 64 MiB of the disk always stay free.
+  A folder is deleted by renaming it to one first. 64 MiB of the disk always stay free (`Limits::left_free_on_disk`), which a
+  test changes with `Files::leave_free` to pretend a full disk.
 - **The file being printed cannot be replaced, moved or deleted**, nor any folder above it.
   `Files` keeps no copy of which it is: `Files::unheld` asks the `Usage` given to `Files::open`, in `tillerd` the
   `PrintWatch`, right before each rename or unlink, and its guard is kept until after. While the file is not known,
@@ -94,6 +95,14 @@ paths:
   full disk costs one reading at a time. While anything is owed the look-over reads nothing and adds to what is owed. Of
   more than 256 only that is remembered, and a look-over finds the rest once those are paid. Each payment looks at the
   disk again, so their order does not matter; a `root_update` follows. Lost with `tillerd`, whose start looks everything over.
+- **Images a full disk kept out are owed by the record itself**, so a restart, a move and a restore keep the debt: the record
+  lists them (`kept_out`) and its stamp carries `OWES_PICTURES` beside `READER`, which finds them without reading any JSON. The
+  record counts as the file's all the same, and only `FilesError::NoRoom` makes such a debt.
+- **`components/files/pictures.rs` pays them** every `Limits::save_again_after`, apart from what a fault of the store left owed,
+  which would hold up the look-over for as long as the disk is full. The file is read again only after all its images, those
+  already there included, were found to fit by writing as many bytes beside it (`refuse_unless_pictures_fit`), since a quota or
+  a lack of inodes does not show in the free space. Where one does not fit, the rest of its folder waits for the next time. A
+  file that cannot be read is given up until it changes or `tillerd` restarts. A `root_update` follows.
 - What cannot be stored or written is still answered. An empty file, a `.ufp` still packed and anything else have no
   metadata: 404.
 
@@ -115,7 +124,10 @@ paths:
 - **It waits until the watcher has told of it as it is now** (`Known`), so one still being written is left alone, and it is
   looked at again before it is dropped. A link is dropped and what it leads to stays.
 - **A refused package stays as it is, listed as a `.ufp`, and is not tried again** until it changes or `tillerd` restarts;
-  the log says why. One whose G-code is being printed is not counted as refused: the next look-over takes it.
+  the log says why.
+- **One whose G-code is in use is not refused but waits** (`Packages::left_while`): once `print.rs` names another file in use, or
+  none, a look-over takes it. That is asked every `Limits::look_for_a_print_every`, and only while one waits, since a start
+  that Klipper refused ends without a word from it.
 
 ## Objects without labels
 

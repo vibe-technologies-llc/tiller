@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use tiller_files::WatchLimits;
+use tiller_files::{LEFT_FREE, WatchLimits};
 use tiller_store::Bounds;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -12,6 +12,7 @@ pub struct Limits {
     pub unread_notifications: usize,
     pub request_bytes: usize,
     pub upload_bytes: u64,
+    pub left_free_on_disk: u64,
     pub long_file_work: usize,
     pub gcode_readers: usize,
     pub waiting_for_a_reader: usize,
@@ -72,6 +73,7 @@ impl Default for Limits {
             unread_notifications: 1024,
             request_bytes: 10 * 1024 * 1024,
             upload_bytes: 4 * 1024 * 1024 * 1024,
+            left_free_on_disk: LEFT_FREE,
             long_file_work: 4,
             gcode_readers: 2,
             waiting_for_a_reader: 256,

@@ -1,6 +1,7 @@
-use std::fs;
+use std::{fs, time::Duration};
 
 use serde_json::{Value, json};
+use tiller_protocol::objects::JobState;
 use tiller_server::Limits;
 
 use crate::files::{
@@ -8,6 +9,7 @@ use crate::files::{
     printer::{Client, LONG_PRINT, Printer},
 };
 
+const AN_HOUR: Duration = Duration::from_hours(1);
 const NOT_A_PACKAGE: &str = "PK not really";
 
 async fn call(client: &mut Client, method: &str, params: Value) {
@@ -236,4 +238,46 @@ async fn a_package_that_arrives_does_not_replace_the_file_being_printed() {
 
     assert_eq!(printer.text("gcodes/now.gcode"), LONG_PRINT);
     assert!(listed(&printer).await.iter().any(|name| name == "now.ufp"));
+}
+
+#[tokio::test]
+async fn a_package_for_the_file_being_printed_is_unpacked_once_the_print_is_over() {
+    let printer = Printer::start_beside_klipper(Limits {
+        look_for_a_print_every: Duration::from_millis(5),
+        ..Limits::default()
+    })
+    .await;
+
+    printer.put("gcodes/now.gcode", LONG_PRINT);
+    printer.starts_to_print("now.gcode").await;
+
+    let mut client = printer.connect().await;
+
+    printer.put("config/now.ufp", cube_package());
+
+    for name in ["now.ufp", "other.ufp"] {
+        call(
+            &mut client,
+            "copy",
+            json!({"source": "config/now.ufp", "dest": format!("gcodes/{name}")}),
+        )
+        .await;
+    }
+
+    while next_change(&mut client).await.1 != "gcodes/other.gcode" {}
+
+    let during = listed(&printer).await;
+
+    printer.klipper().advance(AN_HOUR).unwrap();
+    printer.sees_job(JobState::Complete).await;
+
+    let unpacked = next_change(&mut client).await;
+
+    assert!(during.iter().any(|name| name == "now.ufp"));
+    assert_eq!(
+        unpacked,
+        told("move_file", "gcodes/now.gcode", Some("gcodes/now.ufp"))
+    );
+    assert_eq!(listed(&printer).await, ["now.gcode", "other.gcode"]);
+    assert_eq!(slicer_of(&mut client, "now.gcode").await, "Cura");
 }

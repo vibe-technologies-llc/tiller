@@ -6,7 +6,7 @@ use std::{
 };
 
 use serde_json::{Value, json};
-use tiller_files::WatchLimits;
+use tiller_files::{LEFT_FREE, WatchLimits};
 use tiller_gcode::{Bounds, Metadata, ParsingError};
 use tiller_protocol::calls::files::GcodeDetails;
 use tiller_server::Limits;
@@ -581,6 +581,152 @@ async fn a_store_or_a_disk_that_takes_nothing_still_leaves_an_answer() {
     assert_eq!(upload.status, 201);
     assert_eq!(known["layer_height"], 0.2);
     assert_eq!(known.get("thumbnails"), None);
+}
+
+fn impatient() -> Limits {
+    Limits {
+        save_again_after: Duration::from_millis(10),
+        ..Limits::default()
+    }
+}
+
+fn impatient_on_a_full_disk() -> Limits {
+    Limits {
+        left_free_on_disk: u64::MAX,
+        ..impatient()
+    }
+}
+
+fn makes_room(printer: &Printer) {
+    printer.app.files().all().leave_free(LEFT_FREE);
+}
+
+#[tokio::test]
+async fn images_a_full_disk_kept_out_appear_once_there_is_room_though_nobody_asks() {
+    let printer = Printer::start_with(impatient_on_a_full_disk()).await;
+    let mut client = printer.connect().await;
+
+    printer.put("gcodes/a.gcode", sliced(Some((48, IMAGE_48)), "0.2"));
+
+    let arrived = client.changed().await;
+    let while_full = metadata(&mut client, "a.gcode").await["result"].take();
+
+    makes_room(&printer);
+    until_the_root_is_new(&mut client).await;
+
+    let with_room = metadata(&mut client, "a.gcode").await["result"].take();
+
+    assert_eq!(arrived["action"], "create_file");
+    assert_eq!(while_full["layer_height"], 0.2);
+    assert_eq!(while_full.get("thumbnails"), None);
+    assert_eq!(with_room["layer_height"], 0.2);
+    assert_eq!(with_room["thumbnails"].as_array().unwrap().len(), 2);
+    assert_eq!(
+        printer.names("gcodes/.thumbs"),
+        ["a-32x32.png", "a-48x48.png"]
+    );
+}
+
+#[tokio::test]
+async fn images_kept_out_are_owed_after_a_restart_and_a_move_without_reading_the_file_meanwhile() {
+    let printer = Printer::start_with(impatient_on_a_full_disk()).await;
+    let mut client = printer.connect().await;
+
+    printer.put("gcodes/a.gcode", sliced(Some((48, IMAGE_48)), "0.2"));
+    client.changed().await;
+    until_it_has_metadata(&mut client, "a.gcode").await;
+    drop(client);
+
+    let home = printer.stopped().await;
+    let printer = Printer::start_in(home, impatient_on_a_full_disk()).await;
+    let mut client = printer.connect().await;
+
+    let before = uuid(&mut client, "a.gcode").await;
+
+    sleep(impatient().save_again_after * 10).await;
+
+    let after = uuid(&mut client, "a.gcode").await;
+    let moved = client
+        .ask(
+            "server.files.move",
+            json!({"source": "gcodes/a.gcode", "dest": "gcodes/b.gcode"}),
+        )
+        .await;
+    let carried = uuid(&mut client, "b.gcode").await;
+
+    makes_room(&printer);
+    until_the_root_is_new(&mut client).await;
+
+    assert_eq!(after, before);
+    assert!(moved["error"].is_null(), "{moved}");
+    assert_eq!(carried, before);
+    assert_eq!(
+        printer.names("gcodes/.thumbs"),
+        ["b-32x32.png", "b-48x48.png"]
+    );
+}
+
+fn needs_more_than_any_disk_has(data: &Path, name: &str) {
+    let store = Store::open(data, StoreBounds::default()).unwrap();
+
+    let mut record = store.gcode_files([name]).unwrap().pop().unwrap().unwrap();
+
+    let mut contents = serde_json::from_slice::<Value>(&record.json).unwrap();
+
+    contents["pictures"] = json!([
+        {"width": 48, "height": 48, "size": u64::MAX / 2, "format": contents["kept_out"][0]["format"]}
+    ]);
+    record.json = serde_json::to_vec(&contents).unwrap();
+
+    store
+        .keep_gcode_files(&[(name.to_owned(), Some(record))])
+        .unwrap();
+}
+
+#[tokio::test]
+async fn a_file_whose_images_do_not_fit_yet_is_not_read_again_and_keeps_no_other_waiting() {
+    let printer = Printer::start_with(impatient_on_a_full_disk()).await;
+    let mut client = printer.connect().await;
+
+    for name in ["large.gcode", "small/a.gcode"] {
+        printer.put(
+            &format!("gcodes/{name}"),
+            sliced(Some((48, IMAGE_48)), "0.2"),
+        );
+        client.changed().await;
+        until_it_has_metadata(&mut client, name).await;
+    }
+
+    drop(client);
+
+    let home = printer.stopped().await;
+
+    needs_more_than_any_disk_has(&home.path().join("data"), "large.gcode");
+
+    let printer = Printer::start_in(home, impatient_on_a_full_disk()).await;
+    let mut client = printer.connect().await;
+
+    let large = uuid(&mut client, "large.gcode").await;
+
+    makes_room(&printer);
+    until_the_root_is_new(&mut client).await;
+    sleep(impatient().save_again_after * 10).await;
+
+    assert_eq!(uuid(&mut client, "large.gcode").await, large);
+    assert_eq!(
+        printer.names("gcodes/small/.thumbs"),
+        ["a-32x32.png", "a-48x48.png"]
+    );
+}
+
+async fn until_it_has_metadata(client: &mut Client, name: &str) {
+    let has_it = async {
+        while metadata(client, name).await["result"].is_null() {
+            sleep(Duration::from_millis(5)).await;
+        }
+    };
+
+    timeout(PATIENCE, has_it).await.unwrap();
 }
 
 #[tokio::test]

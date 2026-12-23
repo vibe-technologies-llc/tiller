@@ -140,13 +140,13 @@ fn a_disk_without_room_to_spare_takes_nothing() {
 
     house.put("gcodes/a.gcode", "a");
 
-    let full = Files::open(
+    let full = Arc::new(Files::open(
         [Root::new("gcodes", house.at("gcodes"), Access::ReadWrite)],
         [],
         house.printing.clone(),
-    )
-    .leaving_free(u64::MAX);
-    let full = Arc::new(full);
+    ));
+
+    full.leave_free(u64::MAX);
 
     let mut upload = full.receive("gcodes", &RelativePath::default()).unwrap();
 

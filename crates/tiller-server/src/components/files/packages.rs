@@ -1,6 +1,7 @@
-use std::collections::HashSet;
+use std::{collections::HashSet, future::pending};
 
-use tiller_files::{FilesError, ListedFile, RelativePath, Unpacked};
+use tiller_files::{FilesError, InUse, ListedFile, RelativePath, Unpacked, Usage as _};
+use tokio::time::sleep;
 
 use super::announce::announce;
 use crate::{ApiError, App, files::Pace};
@@ -23,26 +24,48 @@ impl Package {
 }
 
 #[derive(Debug, Default)]
-pub struct Refused(HashSet<Package>);
+pub struct Packages {
+    refused: HashSet<Package>,
+    left_while: Option<InUse>,
+}
 
-impl Refused {
+impl Packages {
     fn not_refused_yet(&mut self, there: Vec<ListedFile>) -> Vec<Package> {
         let there = there.into_iter().map(Package::of).collect::<Vec<_>>();
         let present = there.iter().collect::<HashSet<_>>();
 
-        self.0.retain(|refused| present.contains(refused));
+        self.refused.retain(|refused| present.contains(refused));
 
         there
             .into_iter()
-            .filter(|package| !self.0.contains(package))
+            .filter(|package| !self.refused.contains(package))
             .collect()
+    }
+
+    pub async fn may_be_unpacked(&mut self, app: &App) {
+        let Some(in_use) = &self.left_while else {
+            return pending().await;
+        };
+
+        while app.print().in_use() == *in_use {
+            sleep(app.limits().look_for_a_print_every).await;
+        }
+
+        self.left_while = None;
     }
 }
 
-pub async fn unpack(app: &App, there: Vec<ListedFile>, refused: &mut Refused) -> Vec<RelativePath> {
+pub async fn unpack(
+    app: &App,
+    there: Vec<ListedFile>,
+    packages: &mut Packages,
+) -> Vec<RelativePath> {
     let mut unpacked = Vec::new();
+    let in_use = app.print().in_use();
 
-    for package in refused.not_refused_yet(there) {
+    packages.left_while = None;
+
+    for package in packages.not_refused_yet(there) {
         let listeners = app.clone();
         let wanted = package.path.clone();
 
@@ -74,7 +97,7 @@ pub async fn unpack(app: &App, there: Vec<ListedFile>, refused: &mut Refused) ->
 
                 if let Some(error) = package_stayed {
                     tracing::warn!(%error, package = %package.path, "an unpacked package stays");
-                    refused.0.insert(package);
+                    packages.refused.insert(package);
                 }
             }
 
@@ -83,11 +106,12 @@ pub async fn unpack(app: &App, there: Vec<ListedFile>, refused: &mut Refused) ->
                     package = %package.path,
                     "a package stays packed, the file it holds is in use"
                 );
+                packages.left_while = Some(in_use.clone());
             }
 
             Err(error) => {
                 tracing::warn!(%error, package = %package.path, "a package stays packed");
-                refused.0.insert(package);
+                packages.refused.insert(package);
             }
         }
     }
@@ -113,16 +137,19 @@ mod tests {
 
     #[test]
     fn a_refused_package_is_tried_again_only_once_it_is_another_and_forgotten_once_gone() {
-        let mut refused = Refused::default();
+        let mut packages = Packages::default();
 
-        let tried = refused.not_refused_yet(vec![listed("a.ufp", 1), listed("b.ufp", 1)]);
+        let tried = packages.not_refused_yet(vec![listed("a.ufp", 1), listed("b.ufp", 1)]);
 
-        refused.0.extend(tried.clone());
+        packages.refused.extend(tried.clone());
 
-        let again = refused.not_refused_yet(vec![listed("a.ufp", 1), listed("b.ufp", 2)]);
+        let again = packages.not_refused_yet(vec![listed("a.ufp", 1), listed("b.ufp", 2)]);
 
         assert_eq!(tried.len(), 2);
         assert_eq!(again, [Package::of(listed("b.ufp", 2))]);
-        assert_eq!(refused.0, HashSet::from([Package::of(listed("a.ufp", 1))]));
+        assert_eq!(
+            packages.refused,
+            HashSet::from([Package::of(listed("a.ufp", 1))])
+        );
     }
 }

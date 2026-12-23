@@ -30,7 +30,8 @@ exposes; everything with a shape of its own gets its own table in `schema.rs`.
 - **A commit that failed may have landed all the same.** Whoever tries again must write what cannot count twice:
   `keep_job` knows the newest job again by its file and start.
 
-- `gcode_files` maps a path in `gcodes` to the file's stamp, uuid and metadata as JSON (files.md).
+- `gcode_files` maps a path in `gcodes` to the file's stamp, uuid and metadata as JSON. The highest bit of the stamp's reader
+  says that images are owed (files.md).
 - `last_print` holds one row while a print is on: its file, Klipper's process, and since when Klipper is out of reach
   (server.md).
 - `jobs`, `job_details`, `job_totals` and `last_job` are the history, below.

@@ -2,7 +2,7 @@ use std::{fmt::Write as _, fs, os::unix::fs::symlink};
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use png::{BitDepth, ColorType, Encoder};
-use tiller_files::{FilesError, Picture, RelativePath};
+use tiller_files::{FilesError, LEFT_FREE, Picture, RelativePath};
 
 use crate::house::{House, address};
 
@@ -169,6 +169,53 @@ fn images_never_leave_the_root_nor_cost_the_metadata() {
     assert_eq!(read(&house, "a.gcode"), []);
     assert_eq!(read(&house, &format!("deep/{long}")), []);
     assert_eq!(house.everything_in("outside"), ["secret"]);
+}
+
+#[test]
+fn images_a_full_disk_kept_out_are_told_and_whether_they_fit_is_asked_without_leaving_a_trace() {
+    let house = House::build();
+    let name = path("deep/a.gcode");
+
+    house.put("gcodes/deep/a.gcode", &gcode_with(&[64, 64]));
+    house.files.leave_free(u64::MAX);
+
+    let mut reading = house.files.read_gcode(&name).unwrap().unwrap();
+
+    let while_full = house
+        .files
+        .refuse_unless_pictures_fit(&name, &reading.kept_out);
+
+    house.files.leave_free(LEFT_FREE);
+
+    let once_there_is_room = house
+        .files
+        .refuse_unless_pictures_fit(&name, &reading.kept_out);
+    let larger_than_any_disk = Picture {
+        size: u64::MAX / 2,
+        ..reading.kept_out[0]
+    };
+    let too_large = house
+        .files
+        .refuse_unless_pictures_fit(&name, &[larger_than_any_disk]);
+
+    assert_eq!(reading.metadata.slicer.as_deref(), Some("PrusaSlicer"));
+    assert_eq!(reading.keep_pictures(), []);
+    assert_eq!(
+        reading
+            .kept_out
+            .iter()
+            .map(|picture| picture.width)
+            .collect::<Vec<_>>(),
+        [32, 64]
+    );
+    assert!(matches!(while_full, Err(FilesError::NoRoom)));
+    assert!(once_there_is_room.is_ok());
+    assert!(matches!(too_large, Err(FilesError::NoRoom)));
+    assert_eq!(
+        house.everything_in("gcodes/deep/.thumbs"),
+        Vec::<String>::new()
+    );
+    assert_eq!(read(&house, "deep/a.gcode"), reading.kept_out);
 }
 
 #[test]

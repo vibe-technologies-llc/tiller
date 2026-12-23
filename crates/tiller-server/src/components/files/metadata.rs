@@ -13,7 +13,7 @@ use uuid::Uuid;
 
 use super::{
     announce::announce_root,
-    packages::{Refused, unpack},
+    packages::{Packages, unpack},
 };
 use crate::{
     ApiError, App,
@@ -21,7 +21,8 @@ use crate::{
     gcodes::{
         owed::Debt,
         record::{
-            Keeping, READER, details_of, is_of, last_job_of, metadata_of, pictures_of, stamp_of,
+            Keeping, details_of, is_by_this_reader, is_of, last_job_of, metadata_of, owes_pictures,
+            pictures_of, stamp_of,
         },
     },
     turns::Urgency,
@@ -42,6 +43,7 @@ pub struct Gcode {
     version: FileVersion,
     details: GcodeDetails,
     pub is_newly_kept: bool,
+    pub owes_pictures: bool,
 }
 
 impl Gcode {
@@ -167,6 +169,7 @@ async fn kept_at(app: &App, path: &RelativePath) -> Result<Option<Gcode>, ApiErr
                     path,
                     version,
                     is_newly_kept: false,
+                    owes_pictures: owes_pictures(&file.stamp),
                 })
             })
             .transpose()
@@ -198,11 +201,12 @@ async fn keep(
 
             let pictures = read.keep_pictures();
             let file = GcodeFile {
-                stamp: stamp_of(read.version),
+                stamp: stamp_of(read.version, &read.kept_out),
                 uuid: Uuid::new_v4().as_u128(),
                 json: serde_json::to_vec(&Keeping {
                     metadata: &read.metadata,
                     pictures: &pictures,
+                    kept_out: &read.kept_out,
                     last_job: before
                         .as_ref()
                         .and_then(|before| last_job_of(before, read.version)),
@@ -227,6 +231,7 @@ async fn keep(
                 version: read.version,
                 details,
                 is_newly_kept: refusal.is_none(),
+                owes_pictures: !read.kept_out.is_empty(),
             };
 
             Ok(Some((gcode, refusal)))
@@ -237,6 +242,8 @@ async fn keep(
         Ok(Some((gcode, refusal))) => {
             if let Some(refusal) = refusal {
                 owe_after(app, &refusal, owed);
+            } else if gcode.owes_pictures {
+                app.gcodes().owe_pictures();
             }
 
             Ok(Some(gcode))
@@ -417,12 +424,15 @@ struct Found {
 }
 
 pub async fn look_over(app: &App) -> Infallible {
-    let mut refused = Refused::default();
+    let mut packages = Packages::default();
 
     loop {
-        app.gcodes().asked_to_look_over().await;
+        tokio::select! {
+            () = app.gcodes().asked_to_look_over() => {}
+            () = packages.may_be_unpacked(app) => {}
+        }
 
-        match read_what_is_new(app, &mut refused).await {
+        match read_what_is_new(app, &mut packages).await {
             Ok(0) => {}
 
             Ok(read) => {
@@ -440,12 +450,17 @@ pub async fn look_over(app: &App) -> Infallible {
     }
 }
 
-async fn read_what_is_new(app: &App, refused: &mut Refused) -> Result<usize, ApiError> {
+async fn read_what_is_new(app: &App, packages: &mut Packages) -> Result<usize, ApiError> {
     let kept = app.store().read(|store| Ok(store.gcode_stamps()?)).await?;
+
+    if kept.iter().any(|(_, stamp)| owes_pictures(stamp)) {
+        app.gcodes().owe_pictures();
+    }
+
     let Found {
         gone,
         mut new,
-        packages,
+        packages: packed,
     } = app
         .files()
         .run(Pace::Quick, move |files| compare(files, &kept))
@@ -455,7 +470,7 @@ async fn read_what_is_new(app: &App, refused: &mut Refused) -> Result<usize, Api
         forget(app, some.to_vec()).await;
     }
 
-    let unpacked = unpack(app, packages, refused).await;
+    let unpacked = unpack(app, packed, packages).await;
 
     new.retain(|path| !unpacked.contains(path));
     new.extend(unpacked);
@@ -491,14 +506,8 @@ fn compare(files: &Arc<Files>, kept: &[(String, GcodeStamp)]) -> Result<Found, F
         .collect::<Vec<_>>();
     let known = kept
         .iter()
-        .map(|(name, stamp)| {
-            (
-                name.as_str(),
-                stamp.size,
-                stamp.modified.to_bits(),
-                stamp.reader,
-            )
-        })
+        .filter(|(_, stamp)| is_by_this_reader(stamp))
+        .map(|(name, stamp)| (name.as_str(), stamp.size, stamp.modified.to_bits()))
         .collect::<HashSet<_>>();
     let present = names.iter().map(String::as_str).collect::<HashSet<_>>();
 
@@ -512,12 +521,7 @@ fn compare(files: &Arc<Files>, kept: &[(String, GcodeStamp)]) -> Result<Found, F
         .iter()
         .zip(&names)
         .filter(|(file, name)| {
-            let stamp = (
-                name.as_str(),
-                file.info.size,
-                file.info.modified.to_bits(),
-                READER,
-            );
+            let stamp = (name.as_str(), file.info.size, file.info.modified.to_bits());
 
             is_readable_gcode(&file.path) && file.info.size > 0 && !known.contains(&stamp)
         })

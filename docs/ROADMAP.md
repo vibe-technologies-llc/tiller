@@ -28,11 +28,8 @@ what has to land first. Sections are in the order to work through them, and so a
   beside it, and those links are refused. `[files] linked` becomes a list of folders such links may lead to, read only and
   empty by default, and the refusal names the setting. **Done when** a linked `mainsail.cfg` is read once its folder is
   listed, cannot be changed through us, and is refused as before without the setting.
-- **[S] Images a full disk kept out.** With less than 64 MiB free no image is written, but the store still takes the
-  metadata, whose record then counts as the file's for good: its images are missing until the file changes or
-  `metascan` is asked for. **Done when** a file that came while the disk was full has its images once there is room.
-- **[S] A package that waits for the print.** A `.ufp` whose G-code is being printed stays packed until the next look-over,
-  which nothing asks for when the print ends. **Done when** it is unpacked once the print is over.
+- **[S] A package a full disk kept packed.** A `.ufp` that is copied in without room to unpack it counts as refused like a
+  damaged one, so it stays packed until it changes or `tillerd` restarts. **Done when** it is unpacked once there is room.
 - **[M] The queue after a restart.** Queued jobs are lost when `tillerd` restarts, as in Moonraker. They are kept in a table
   of the store and come back paused, so that nothing starts by itself. **Done when** a queue outlives a restart in its order,
   and starts nothing before somebody presses start.

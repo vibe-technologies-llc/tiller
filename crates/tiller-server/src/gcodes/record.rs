@@ -7,7 +7,8 @@ use uuid::Uuid;
 
 use crate::ApiError;
 
-pub const READER: u32 = 3;
+const READER: u32 = 3;
+const OWES_PICTURES: u32 = 1 << 31;
 
 const LAST_JOB: &str = "last_job";
 
@@ -21,27 +22,43 @@ pub struct LastJob {
 pub struct Keeping<'a, M> {
     pub metadata: &'a M,
     pub pictures: &'a [Picture],
+    #[serde(skip_serializing_if = "<[Picture]>::is_empty")]
+    pub kept_out: &'a [Picture],
     pub last_job: Option<LastJob>,
 }
 
 #[derive(Deserialize)]
-struct Kept {
+struct Contents {
     metadata: GcodeDetails,
     pictures: Vec<Picture>,
+    #[serde(default)]
+    kept_out: Vec<Picture>,
     #[serde(default)]
     last_job: Option<LastJob>,
 }
 
-pub fn stamp_of(version: FileVersion) -> GcodeStamp {
+pub fn stamp_of(version: FileVersion, kept_out: &[Picture]) -> GcodeStamp {
     GcodeStamp {
-        reader: READER,
+        reader: if kept_out.is_empty() {
+            READER
+        } else {
+            READER | OWES_PICTURES
+        },
         size: version.size,
         modified: version.modified,
     }
 }
 
 pub fn is_of(stamp: &GcodeStamp, version: FileVersion) -> bool {
-    stamp.reader == READER && was_made_of(stamp, version)
+    is_by_this_reader(stamp) && was_made_of(stamp, version)
+}
+
+pub fn is_by_this_reader(stamp: &GcodeStamp) -> bool {
+    stamp.reader & !OWES_PICTURES == READER
+}
+
+pub fn owes_pictures(stamp: &GcodeStamp) -> bool {
+    stamp.reader == READER | OWES_PICTURES
 }
 
 fn was_made_of(stamp: &GcodeStamp, version: FileVersion) -> bool {
@@ -49,10 +66,11 @@ fn was_made_of(stamp: &GcodeStamp, version: FileVersion) -> bool {
 }
 
 pub fn details_of(path: &RelativePath, file: &GcodeFile) -> Result<GcodeDetails, StoreError> {
-    let Kept {
+    let Contents {
         metadata,
         pictures,
         last_job,
+        ..
     } = serde_json::from_slice(&file.json)?;
     let (job_id, print_start_time) = last_job.map(|job| (job.id, job.start)).unzip();
 
@@ -99,7 +117,7 @@ pub fn last_job_of(file: &GcodeFile, version: FileVersion) -> Option<LastJob> {
         .last_job
 }
 
-fn kept_in(file: &GcodeFile) -> Option<Kept> {
+fn kept_in(file: &GcodeFile) -> Option<Contents> {
     serde_json::from_slice(&file.json).ok()
 }
 
@@ -138,6 +156,10 @@ impl Record {
             self.version,
             details_of(&self.path, &self.file)?,
         ))
+    }
+
+    pub fn pictures_with_those_kept_out(&self) -> Vec<Picture> {
+        kept_in(&self.file).map_or_default(|kept| [kept.pictures, kept.kept_out].concat())
     }
 
     pub fn note_last_job(mut self, store: &Store, job: &LastJob) -> Result<(), StoreError> {

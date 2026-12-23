@@ -19,6 +19,7 @@ pub struct GcodeWork {
     were_looked_over: watch::Sender<bool>,
     owed: Mutex<Owed>,
     owes_more: Notify,
+    owes_pictures: Notify,
     save_again_after: Duration,
 }
 
@@ -31,6 +32,7 @@ impl GcodeWork {
             were_looked_over: watch::Sender::new(false),
             owed: Mutex::default(),
             owes_more: Notify::new(),
+            owes_pictures: Notify::new(),
             save_again_after: limits.save_again_after,
         }
     }
@@ -66,6 +68,14 @@ impl GcodeWork {
 
     pub(crate) fn next_debt(&self, now: Instant) -> Option<Debt> {
         self.owed.lock().next(now)
+    }
+
+    pub(crate) fn owe_pictures(&self) {
+        self.owes_pictures.notify_one();
+    }
+
+    pub(crate) async fn until_pictures_are_owed(&self) {
+        self.owes_pictures.notified().await;
     }
 
     pub(crate) async fn until_a_debt_is_due(&self) {

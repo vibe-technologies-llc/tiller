@@ -36,7 +36,7 @@ pub use self::{
     change::{Action, Change},
     download::Download,
     error::FilesError,
-    files::Files,
+    files::{Files, LEFT_FREE},
     gcode::{FileVersion, GcodeReading},
     hold::{InUse, Usage},
     item::{DiskUse, ItemInfo, Permissions},

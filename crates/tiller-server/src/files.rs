@@ -68,6 +68,9 @@ impl FileWork {
         let files = Files::open(roots, reserved, usage)
             .unpacking_at_most(limits.upload_bytes)
             .labelling_objects(section.enable_object_processing);
+
+        files.leave_free(limits.left_free_on_disk);
+
         let where_klipper_is = WhereKlipperIs::new(section.klipper.clone(), home);
 
         where_klipper_is.serve_before_it_says(&files, &remembered);

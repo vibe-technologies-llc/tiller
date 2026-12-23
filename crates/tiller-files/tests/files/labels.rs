@@ -102,9 +102,10 @@ fn an_upload_that_cannot_be_labelled_is_kept_as_it_came() {
     let space = statvfs(disk.path()).unwrap();
     let room_for_one_and_a_half = 36 * MEBIBYTE as u64;
 
-    let files = gcodes_of(&house)
-        .labelling_objects(true)
-        .leaving_free(space.f_bavail * space.f_frsize - room_for_one_and_a_half);
+    let files = gcodes_of(&house).labelling_objects(true);
+
+    files.leave_free(space.f_bavail * space.f_frsize - room_for_one_and_a_half);
+
     let received = arrive(files, "gcodes/cube.gcode", gcode.as_bytes());
 
     assert!(matches!(received.not_labelled, Some(FilesError::NoRoom)));

@@ -1,4 +1,4 @@
-use std::io::{self, Write as _};
+use std::io::{self, Read};
 
 use rustix::fs::AtFlags;
 use serde::{Deserialize, Serialize};
@@ -50,13 +50,15 @@ pub(crate) struct StagedPicture {
     scratch: Scratch,
 }
 
+#[derive(Debug, Default)]
+pub(crate) struct Staged {
+    pub pictures: Vec<StagedPicture>,
+    pub kept_out: Vec<Picture>,
+}
+
 impl Files {
-    pub(crate) fn stage_pictures(
-        &self,
-        gcode: &RelativePath,
-        images: &[Thumbnail],
-    ) -> Vec<StagedPicture> {
-        let mut staged = Vec::<StagedPicture>::new();
+    pub(crate) fn stage_pictures(&self, gcode: &RelativePath, images: &[Thumbnail]) -> Staged {
+        let mut staged = Staged::default();
 
         for Thumbnail {
             format,
@@ -73,37 +75,72 @@ impl Files {
             };
 
             let is_there = staged
+                .pictures
                 .iter()
-                .any(|other| other.picture.has_the_name_of(&picture));
+                .map(|other| &other.picture)
+                .chain(&staged.kept_out)
+                .any(|other| other.has_the_name_of(&picture));
 
             if is_there || picture.path_for(gcode).is_none() {
                 continue;
             }
 
-            let once_more_if_its_folder_was_just_removed = || self.stage(gcode, bytes);
+            let once_more_if_its_folder_was_just_removed =
+                || self.stage(gcode, picture.size, bytes.as_slice());
 
-            if let Ok(scratch) = self
-                .stage(gcode, bytes)
+            match self
+                .stage(gcode, picture.size, bytes.as_slice())
                 .or_else(|_| once_more_if_its_folder_was_just_removed())
             {
-                staged.push(StagedPicture { picture, scratch });
+                Ok(scratch) => staged.pictures.push(StagedPicture { picture, scratch }),
+                Err(FilesError::NoRoom) => staged.kept_out.push(picture),
+                Err(_) => {}
             }
         }
 
         staged
     }
 
-    fn stage(&self, gcode: &RelativePath, bytes: &[u8]) -> Result<Scratch, FilesError> {
+    pub fn refuse_unless_pictures_fit(
+        &self,
+        gcode: &RelativePath,
+        pictures: &[Picture],
+    ) -> Result<(), FilesError> {
+        let folder = gcode
+            .parent()
+            .ok_or_else(|| FilesError::NotAFile(gcode.to_string()))?;
+        let beside = self.folder(&Address::new(GCODE_ROOT, folder))?;
+
+        let together = pictures
+            .iter()
+            .fold(0_u64, |sum, picture| sum.saturating_add(picture.size));
+
+        self.room_for(together, &beside.handle)?;
+
+        let _all_at_once = pictures
+            .iter()
+            .map(|picture| self.stage(gcode, picture.size, io::repeat(0).take(picture.size)))
+            .collect::<Result<Vec<_>, _>>()?;
+
+        Ok(())
+    }
+
+    fn stage(
+        &self,
+        gcode: &RelativePath,
+        size: u64,
+        mut contents: impl Read,
+    ) -> Result<Scratch, FilesError> {
         let failed = || FilesError::at(gcode.to_string());
 
         let folder = self.picture_folder_made_for(gcode)?;
 
-        self.room_for(bytes.len() as u64, &folder)?;
+        self.room_for(size, &folder)?;
 
         let (scratch, mut file) = self.scratch_file(&folder).map_err(failed())?;
 
-        file.write_all(bytes)
-            .and_then(|()| file.sync_all())
+        io::copy(&mut contents, &mut file)
+            .and_then(|_| file.sync_all())
             .map_err(failed())?;
 
         Ok(scratch)

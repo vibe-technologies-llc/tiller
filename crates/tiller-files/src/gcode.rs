@@ -3,7 +3,7 @@ use tiller_gcode::{GcodeError, Metadata, miniature_of, read_metadata};
 use crate::{
     Address, Files, FilesError, Picture, RelativePath,
     listing::{GCODE_ROOT, is_readable_gcode},
-    picture::StagedPicture,
+    picture::{Staged, StagedPicture},
 };
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -16,6 +16,7 @@ pub struct FileVersion {
 pub struct GcodeReading {
     pub version: FileVersion,
     pub metadata: Metadata,
+    pub kept_out: Vec<Picture>,
     path: RelativePath,
     pictures: Vec<StagedPicture>,
 }
@@ -66,10 +67,13 @@ impl Files {
             images.insert(0, miniature);
         }
 
+        let Staged { pictures, kept_out } = self.stage_pictures(path, &images);
+
         Ok(Some(GcodeReading {
             version,
             metadata: summary.metadata,
-            pictures: self.stage_pictures(path, &images),
+            kept_out,
+            pictures,
             path: path.clone(),
         }))
     }

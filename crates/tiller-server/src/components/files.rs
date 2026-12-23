@@ -4,6 +4,7 @@ mod klipper;
 mod metadata;
 mod owed;
 mod packages;
+mod pictures;
 mod upload;
 mod watch;
 
@@ -105,6 +106,7 @@ pub async fn run(app: &App) -> Infallible {
         never = klipper::follow(app) => never,
         never = metadata::look_over(app) => never,
         never = owed::pay(app) => never,
+        never = Box::pin(pictures::pay(app)) => never,
     }
 }
 
