@@ -4,15 +4,17 @@ use serde_json::{Map, Value, json};
 use tempfile::TempDir;
 use tiller_config::{PurgeSection, PurgeStyle};
 use tiller_klippy::Klippy;
-use tiller_macros::{MeasuredFile, PURGE, PURGE_OBJECT, handover};
+use tiller_macros::{Area, MeasuredFile, PURGE, PURGE_OBJECT, handover};
 use tiller_protocol::KlippyState;
 use tiller_sim::{Arrival, Simulator};
 use tokio::time::timeout;
 
 use crate::{
+    bed_mesh::MeshSection,
     klipper::Motion,
     printer::{Call, Printer, Rect},
-    render::{render, render_macro},
+    render::{render, render_mesh},
+    soundness::ROUNDING,
 };
 
 const PATIENCE: Duration = Duration::from_secs(8);
@@ -26,13 +28,17 @@ struct Klipper {
 
 impl Klipper {
     async fn with_the_macros() -> Self {
+        Self::with(PURGE.contents).await
+    }
+
+    async fn with(macros: &str) -> Self {
         let folder = tempfile::tempdir().unwrap();
         let socket = folder.path().join("klippy.sock");
         let gcodes = folder.path().join("gcodes");
 
         let simulator = Simulator::start(&socket, gcodes, Arrival::Ready).unwrap();
 
-        simulator.include(PURGE.contents).unwrap();
+        simulator.include(macros).unwrap();
         simulator.come_back(Arrival::Ready).unwrap();
 
         let klippy = Klippy::start(socket);
@@ -98,13 +104,44 @@ fn measured(name: &str, part: Rect) -> MeasuredFile {
     MeasuredFile {
         name: name.to_owned(),
         size: 11,
+        bounds: area(part),
+        bounds_without_tower: None,
+    }
+}
+
+fn area(part: Rect) -> Area {
+    Area {
         minimum: part.minimum,
         maximum: part.maximum,
     }
 }
 
+fn measured_beside_a_tower() -> MeasuredFile {
+    MeasuredFile {
+        bounds_without_tower: Some(area(part())),
+        ..measured(NAME, part_and_tower())
+    }
+}
+
 fn part() -> Rect {
     Rect::new([80.0, 80.25], [120.0, 121.0])
+}
+
+fn part_and_tower() -> Rect {
+    part().grown([0.0, 40.0, 60.0, 0.0])
+}
+
+fn with_a_mesh(mut printer: Printer) -> Printer {
+    printer.mesh = Some(MeshSection::rectangular([15.0; 2], [220.0; 2], [9, 7]));
+    printer
+}
+
+fn copy_from_before_towers() -> String {
+    PURGE
+        .contents
+        .split_inclusive('\n')
+        .filter(|line| !(line.starts_with("variable_") && line.contains("_without_tower")))
+        .collect()
 }
 
 #[tokio::test]
@@ -183,12 +220,20 @@ async fn a_file_without_bounds_leaves_none_of_the_one_before() {
         style: PurgeStyle::Blob,
         ..PurgeSection::default()
     };
-    let broken = MeasuredFile {
+    let nowhere = Area {
         maximum: [f64::NAN, 9.0],
+        ..area(part())
+    };
+    let broken = MeasuredFile {
+        bounds: nowhere,
+        ..measured(NAME, part())
+    };
+    let broken_beside_a_tower = MeasuredFile {
+        bounds_without_tower: Some(nowhere),
         ..measured(NAME, part())
     };
 
-    for next in [None, Some(&broken)] {
+    for next in [None, Some(&broken), Some(&broken_beside_a_tower)] {
         klipper
             .run(&handover(&settings, Some(&measured(NAME, part())), |_| {
                 true
@@ -222,10 +267,12 @@ fn bounds_are_named_last_and_what_was_there_is_forgotten_first() {
 
     assert_eq!(written[0], "bounds_file VALUE=\"''\"");
     assert_eq!(
-        written[written.len() - 4..],
+        written[written.len() - 6..],
         [
             "bounds_minimum VALUE=\"[80.0,80.25]\"",
             "bounds_maximum VALUE=\"[120.0,121.0]\"",
+            "bounds_minimum_without_tower VALUE=\"[]\"",
+            "bounds_maximum_without_tower VALUE=\"[]\"",
             "bounds_file_size VALUE=\"11\"",
             "bounds_file VALUE=\"'a.gcode'\"",
         ]
@@ -265,15 +312,74 @@ async fn the_mesh_takes_the_bounds_handed_over_too() {
         ))
         .await;
 
-    let mut printer = klipper.print(NAME).await;
+    let printer = with_a_mesh(klipper.print(NAME).await);
 
-    printer.mesh = Some(crate::bed_mesh::MeshSection::rectangular(
-        [15.0; 2],
-        [220.0; 2],
-        [9, 7],
-    ));
-
-    let rendered = render_macro("TILLER_MESH", &printer, &klipper.call());
+    let rendered = render_mesh(&printer, &klipper.call());
 
     assert!(rendered.says("probing around the part"), "{rendered:?}");
+}
+
+#[tokio::test]
+async fn a_prime_tower_handed_over_moves_the_purge_and_not_the_mesh() {
+    let klipper = Klipper::with_the_macros().await;
+    let settings = PurgeSection::default();
+
+    klipper
+        .run(&handover(
+            &settings,
+            Some(&measured_beside_a_tower()),
+            |_| true,
+        ))
+        .await;
+
+    let printer = with_a_mesh(klipper.print(NAME).await);
+    let call = klipper.call();
+
+    let mesh = render_mesh(&printer, &call);
+
+    let purge = Motion::run(&printer, &render(&printer, &call).gcode).unwrap();
+
+    assert!(purge.deposit_area().gap_to(&part_and_tower()) >= settings.margin_mm - ROUNDING);
+    assert!(mesh.says("from 80.0,80.2 to 120.0,121.0"), "{mesh:?}");
+
+    klipper.run("CANCEL_PRINT").await;
+    klipper.simulator.advance(Duration::from_secs(200)).unwrap();
+    klipper
+        .run(&handover(&settings, Some(&measured(NAME, part())), |_| {
+            true
+        }))
+        .await;
+
+    assert_eq!(
+        klipper.variables()["bounds_minimum_without_tower"],
+        json!([])
+    );
+    assert_eq!(
+        klipper.variables()["bounds_maximum_without_tower"],
+        json!([])
+    );
+}
+
+#[tokio::test]
+async fn a_copy_of_the_macros_that_cannot_tell_a_tower_apart_still_purges_clear_of_it() {
+    let klipper = Klipper::with(&copy_from_before_towers()).await;
+    let settings = PurgeSection::default();
+    let known = klipper.variables();
+
+    let script = handover(&settings, Some(&measured_beside_a_tower()), |variable| {
+        known.contains_key(variable)
+    });
+
+    klipper.run(&script).await;
+
+    let printer = with_a_mesh(klipper.print(NAME).await);
+    let call = klipper.call();
+
+    let purge = Motion::run(&printer, &render(&printer, &call).gcode).unwrap();
+    let mesh = render_mesh(&printer, &call);
+
+    assert!(!script.contains("without_tower"));
+    assert!(!call.variables.contains_key("bounds_minimum_without_tower"));
+    assert!(purge.deposit_area().gap_to(&part_and_tower()) >= settings.margin_mm - ROUNDING);
+    assert!(mesh.says("from 80.0,40.2 to 180.0,121.0"), "{mesh:?}");
 }

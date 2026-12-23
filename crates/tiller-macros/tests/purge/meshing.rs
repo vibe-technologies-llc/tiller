@@ -254,6 +254,27 @@ proptest! {
     }
 
     #[test]
+    fn a_mesh_beside_a_prime_tower_is_the_one_without_it(
+        printer in meshed_printers(),
+        call in calls(),
+        shares in plates(),
+        reaches in reaches(),
+        scale in select(vec![0.0, 0.05, 0.3]),
+        is_labelled in any::<bool>(),
+    ) {
+        let parts = placed(&printer, &shares, scale);
+        let outline = Rect::around(parts.iter().flat_map(Rect::corners));
+        let alone = call.clone().measured("plates/benchy.gcode", outline);
+        let with_a_tower = call
+            .measured("plates/benchy.gcode", outline.grown(reaches))
+            .without_tower(outline);
+        let printer = if is_labelled { printer.with_parts(&parts) } else { printer };
+
+        assert_sound(&printer, &with_a_tower, &parts);
+        assert_eq!(render_mesh(&printer, &with_a_tower), render_mesh(&printer, &alone));
+    }
+
+    #[test]
     fn labels_and_the_same_bounds_measured_probe_what_labels_alone_do(
         printer in meshed_printers(),
         call in calls(),

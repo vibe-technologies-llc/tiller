@@ -69,7 +69,7 @@ bed is folded.
 1. Beside all labelled objects together: in front of them, or else left, right or behind, whichever has room
    first. Objects you excluded still count. So does a brim or a support that reaches further than the objects, if
    `tillerd` starts the print: labels say nothing of those, and `tillerd` measures them. For a print started at the
-   printer's own display, raise `MARGIN` instead. A skirt and a prime tower do not count.
+   printer's own display, raise `MARGIN` instead. The same goes for a prime tower. A skirt does not count.
 2. Without labels, beside the bounds of the first layer. `tillerd` measures them in every file it finds and hands
    them to the macro when it starts the print, from any app or slicer. Files that print unlabelled parts one after
    another have none.
@@ -95,7 +95,8 @@ If there is no room for a purge, the nozzle stays where it is. During a paused p
 
 `TILLER_MESH` runs Klipper's `BED_MESH_CALIBRATE` over the area of the part, with fewer points for a smaller part. It
 needs a `[bed_mesh]` section and never probes outside the mesh configured there. The part is found as for the purge,
-brim and supports included.
+brim and supports included. A prime tower is left out, since it would stretch the mesh across the bed. A copy of
+`tiller-purge.cfg` from before it could do that probes around the tower too, until you put the current one in its place.
 
 Set the gap probed around the part with `adaptive_margin` in `[bed_mesh]`, or on the call: `TILLER_MESH MARGIN=5`.
 

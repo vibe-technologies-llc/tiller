@@ -669,6 +669,10 @@ fn every_field_a_slicer_writes_reaches_the_client() {
             minimum: [1.0, 2.0],
             maximum: [3.0, 4.0],
         }),
+        first_layer_bounds_without_tower: Some(Bounds {
+            minimum: [1.5, 2.5],
+            maximum: [2.5, 3.5],
+        }),
         parsing_errors: vec![ParsingError {
             field: "layer_count".to_owned(),
             message: "not a number".to_owned(),

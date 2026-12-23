@@ -49,7 +49,7 @@ impl Objects {
         }
     }
 
-    pub fn are_all_outlined(&self) -> bool {
+    fn are_all_outlined(&self) -> bool {
         let are_outlined = self.found.iter().all(|object| !object.polygon.is_empty());
 
         !self.found.is_empty() && !self.has_more && are_outlined

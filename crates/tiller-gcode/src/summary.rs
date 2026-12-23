@@ -1,8 +1,8 @@
 use std::io::{Read, Seek};
 
 use crate::{
-    Bounds, GcodeError, Metadata, PrintObject, Thumbnail, lines::Lines, motion::Command,
-    moves::Moves, scan::Scan, slicer,
+    GcodeError, Metadata, PrintObject, Thumbnail, first_layer::Measured, lines::Lines,
+    motion::Command, moves::Moves, scan::Scan, slicer,
 };
 
 const TAIL: u64 = 1024 * 1024;
@@ -31,7 +31,7 @@ pub fn read_metadata(gcode: impl Read + Seek) -> Result<GcodeSummary, GcodeError
         }
     }
 
-    let bounds = first_layer_bounds(&scan);
+    let measured = first_layer_bounds(&scan);
     let mut metadata = slicer::read(scan.slicer, &scan.notes, &scan.moves);
 
     if let Some(from) = skipped_from.filter(|_| metadata.object_height.is_none()) {
@@ -41,7 +41,9 @@ pub fn read_metadata(gcode: impl Read + Seek) -> Result<GcodeSummary, GcodeError
     metadata.file_processors = scan.processors;
     metadata.gcode_start_byte = scan.first_command;
     metadata.gcode_end_byte = scan.last_command_end;
-    metadata.first_layer_bounds = bounds;
+    metadata.first_layer_bounds = measured.map(|measured| measured.whole);
+    metadata.first_layer_bounds_without_tower =
+        measured.and_then(|measured| measured.without_the_tower);
     metadata.drop_what_is_too_long();
 
     Ok(GcodeSummary {
@@ -51,7 +53,7 @@ pub fn read_metadata(gcode: impl Read + Seek) -> Result<GcodeSummary, GcodeError
     })
 }
 
-fn first_layer_bounds(scan: &Scan) -> Option<Bounds> {
+fn first_layer_bounds(scan: &Scan) -> Option<Measured> {
     let first_layer = &scan.moves.first_layer;
     let is_the_skirt_a_brim = scan.notes.is_a_brim_written_as_a_skirt();
 

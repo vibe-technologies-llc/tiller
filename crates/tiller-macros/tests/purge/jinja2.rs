@@ -130,6 +130,9 @@ fn calls() -> Vec<Call> {
             "plates/benchy.gcode",
             Rect::new([80.0, 80.0], [120.0, 121.5]),
         ),
+        Call::default()
+            .measured("plates/benchy.gcode", Rect::new([20.0; 2], [150.0; 2]))
+            .without_tower(bounds),
         Call::with(&[
             ("STYLE", "Blob"),
             ("LENGTH", "80"),

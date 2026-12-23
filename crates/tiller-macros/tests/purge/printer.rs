@@ -331,4 +331,9 @@ impl Call {
             .set("bounds_minimum", json!(part.minimum))
             .set("bounds_maximum", json!(part.maximum))
     }
+
+    pub fn without_tower(self, part: Rect) -> Self {
+        self.set("bounds_minimum_without_tower", json!(part.minimum))
+            .set("bounds_maximum_without_tower", json!(part.maximum))
+    }
 }

@@ -188,24 +188,115 @@ fn a_brim_called_a_skirt_counts_beside_labels_when_the_settings_say_so() {
 }
 
 #[test]
-fn a_skirt_a_prime_tower_and_a_purge_leave_the_outlines_as_they_are() {
-    for feature in [
-        "Skirt",
-        "SKIRT",
-        "Wipe tower",
-        "Prime tower",
-        "PRIME-TOWER",
-        "prime pillar",
-        "Custom",
-    ] {
-        let gcode = labelled(&ring(feature, 30.0, 90.0), "");
+fn a_skirt_and_a_purge_leave_the_outlines_as_they_are() {
+    for feature in ["Skirt", "SKIRT", "Custom"] {
+        let metadata = read(&labelled(&ring(feature, 30.0, 90.0), ""));
 
         assert_eq!(
-            read(&gcode).first_layer_bounds,
+            metadata.first_layer_bounds,
             Some(bounds(50.0, 70.0)),
             "{feature}"
         );
+        assert_eq!(metadata.first_layer_bounds_without_tower, None);
     }
+}
+
+const TOWER_MARKS: [&str; 6] = [
+    ";TYPE:Wipe tower",
+    ";TYPE:Prime tower",
+    "; FEATURE: Prime tower",
+    ";TYPE:PRIME-TOWER",
+    "; feature prime pillar",
+    ";TYPE:WIPE_TOWER",
+];
+
+#[test]
+fn a_prime_tower_counts_in_a_labelled_file_and_is_told_apart_from_the_parts() {
+    for mark in TOWER_MARKS {
+        let tower = format!("{mark}\n{}", square(80.0, 90.0));
+        let brim = ring("Brim", 45.0, 75.0);
+
+        let before = read(&labelled(&tower, ""));
+        let with_a_brim = read(&labelled(&(brim + &tower), ""));
+
+        assert_eq!(
+            before.first_layer_bounds,
+            Some(bounds(50.0, 90.0)),
+            "{mark}"
+        );
+        assert_eq!(
+            before.first_layer_bounds_without_tower,
+            Some(bounds(50.0, 70.0)),
+            "{mark}"
+        );
+        assert_eq!(with_a_brim.first_layer_bounds, Some(bounds(45.0, 90.0)));
+        assert_eq!(
+            with_a_brim.first_layer_bounds_without_tower,
+            Some(bounds(45.0, 75.0))
+        );
+    }
+}
+
+#[test]
+fn a_prime_tower_between_two_labelled_objects_belongs_to_neither() {
+    let object = |name: &str, from: f64, to: f64| {
+        format!(
+            "EXCLUDE_OBJECT_START NAME={name}\n{}EXCLUDE_OBJECT_END NAME={name}\n",
+            ring("Outer wall", from, to)
+        )
+    };
+    let gcode = format!(
+        "EXCLUDE_OBJECT_DEFINE NAME=A POLYGON=[[20,20],[30,30]]\n\
+         EXCLUDE_OBJECT_DEFINE NAME=B POLYGON=[[40,40],[60,60]]\n\
+         M83\n;LAYER_CHANGE\nG1 Z0.2\n{}{}{};LAYER_CHANGE\nG1 Z0.4\n{}",
+        object("A", 20.0, 30.0),
+        ring("Prime tower", 80.0, 95.0),
+        object("B", 40.0, 60.0),
+        ring("Prime tower", 5.0, 99.0),
+    );
+
+    let metadata = read(&gcode);
+
+    assert_eq!(metadata.first_layer_bounds, Some(bounds(20.0, 95.0)));
+    assert_eq!(
+        metadata.first_layer_bounds_without_tower,
+        Some(bounds(20.0, 60.0))
+    );
+}
+
+#[test]
+fn a_prime_tower_is_told_apart_in_an_unlabelled_file_too() {
+    for mark in TOWER_MARKS {
+        let gcode = format!(
+            "M83\n;LAYER_CHANGE\nG1 Z0.2\n{}{mark}\n{};LAYER_CHANGE\nG1 Z0.4\n{}",
+            ring("Outer wall", 10.0, 30.0),
+            square(80.0, 90.0),
+            square(0.0, 95.0)
+        );
+
+        let metadata = read(&gcode);
+
+        assert_eq!(metadata.first_layer_bounds, Some(bounds(10.0, 90.0)));
+        assert_eq!(
+            metadata.first_layer_bounds_without_tower,
+            Some(bounds(10.0, 30.0)),
+            "{mark}"
+        );
+    }
+}
+
+#[test]
+fn a_first_layer_of_nothing_but_a_prime_tower_has_no_parts_to_tell_of() {
+    let gcode = format!(
+        "M83\n;LAYER_CHANGE\nG1 Z0.2\n{};LAYER_CHANGE\nG1 Z0.4\n{}",
+        ring("Wipe tower", 80.0, 90.0),
+        ring("Outer wall", 10.0, 30.0)
+    );
+
+    let metadata = read(&gcode);
+
+    assert_eq!(metadata.first_layer_bounds, Some(bounds(80.0, 90.0)));
+    assert_eq!(metadata.first_layer_bounds_without_tower, None);
 }
 
 #[test]

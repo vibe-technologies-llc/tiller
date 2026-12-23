@@ -28,10 +28,15 @@ files.
   layer ends where the nozzle prints higher, and a lone line narrower than 5 mm before that is a purge.
 - **Where every object has an outline the bounds are the outlines and what they miss** (`Layer::missed_by_the_outlines`):
   a brim, raft or support, labelled or not, and any line outside every object that nothing names. An object's other lines
-  never widen its outline, nor do a skirt and a prime tower, so a file with neither brim nor support has exactly the
+  never widen its outline, nor does a skirt, so a file with no brim, support or tower has exactly the
   outlines, and labels alone and labels with bounds then place the purge alike.
-- **A labelled file is read no further than its first MiB**, even where the first layer goes on. The bounds are then the
-  outlines and what was seen of the rest, never nothing: the outlines hold by themselves.
+- **A prime tower counts for the purge and the parking and not for the mesh**, labelled or not: the nozzle must not come down
+  where it will stand, and a mesh around it would stretch across the bed. No label names one, so its mark in the G-code
+  (`Feature::PrimeTower`) tells it apart. `first_layer_bounds` holds it, `first_layer_bounds_without_tower` is there only for a
+  file with a tower and parts on its first layer. One box is around parts and tower, so the bed between them is not purged on.
+- **A first layer is read to its end, labelled or not**, up to 16 MiB past the first. Where a labelled one goes on further
+  the bounds are the outlines and what was seen of the rest, never nothing: the outlines hold by themselves. Of labelled
+  parts printed one after another only the first one's brim and supports are seen.
 - **No bounds rather than wrong ones**: unlabelled parts printed one after another, or an unlabelled first
   layer longer than is read, give none, and the macro purges at the bed's edge.
 - **Settings are `[purge]` in `tiller.toml`**, written into the macro's variables; a parameter on the
@@ -65,7 +70,8 @@ files.
   the purge's height over its first point. `ONLY_PARK` comes first, since a comment on the call would swallow what
   follows it.
 - **`TILLER_MESH` finds the part as the purge does**, in a copy of those lines, and reads the measured bounds from
-  `printer["gcode_macro TILLER_PURGE"]`; it has no variables. Its margin is `[bed_mesh] adaptive_margin`, or `MARGIN`.
+  `printer["gcode_macro TILLER_PURGE"]`, those without the tower where there are any; it has no variables. Its margin is
+  `[bed_mesh] adaptive_margin`, or `MARGIN`.
 - **The mesh covers the brim and the supports too**: they are what the first layer has to hold on to, and past its edge
   Klipper only carries the last height on.
 - **Labels on a rectangular mesh go to `ADAPTIVE=1`**, which leaves the profiles alone. Otherwise the area is passed, as
@@ -78,11 +84,13 @@ files.
   fails after probing, when rounding puts it outside the radius.
 - **What `tillerd` writes**: the keys of `[purge]` are the names of the variables, one to one, and tests hold the
   defaults and the ranges equal (`PurgeSection::numbers`). A number outside its range is refused when `tiller.toml` is
-  loaded, since in the macro it would end the print. `bounds_minimum` and `bounds_maximum` are `[x,y]`; `bounds_file` is
+  loaded, since in the macro it would end the print. `bounds_minimum` and `bounds_maximum` are `[x,y]`, as are the
+  two `_without_tower`, which are `[]` where the others hold for the mesh too; `bounds_file` is
   what `print_stats.filename` will say and `bounds_file_size` what `virtual_sdcard.file_size` will.
 - **`handover` in `tiller-macros` builds it, as one script**, which Klipper ends at the first refusal: `bounds_file` is
   emptied first and written last, so whatever fails between leaves no bounds rather than another file's. A file
-  without bounds only empties it. A variable the installed copy lacks is left out, and all the bounds with one of theirs.
+  without bounds only empties it. A variable the installed copy lacks is left out, and all the bounds with one of theirs,
+  except the two `_without_tower`: an older copy gets the bounds with the tower, purges clear of it and probes around it too.
 - **`print/purge.rs` in the server sends it in the same step as the start, right before it and as a call of its own**,
   waiting for no answer. Klipper runs scripts in the order they come, so the macro has it before the file begins, and
   a refusal or a missing macro never touches the start. The bounds are looked up before the start's last question, only
@@ -96,6 +104,6 @@ files.
 - **Tests** (`crates/tiller-macros/tests/purge`): `klipper.rs` runs the moves as Klipper would, with its refusals, and
   `bed_mesh.rs` generates the points Klipper would probe; `soundness.rs` holds bed, part, amount, flow and state over
   random printers, with brims past the labels too, `parking.rs` that the park ends where the purge starts, `meshing.rs`
-  that the mesh covers the part; `brims.rs` renders with what `tiller-gcode` reads from a labelled file;
+  that the mesh covers the part; `brims.rs` and `towers.rs` render with what `tiller-gcode` reads from a file;
   `handover.rs` runs what `tillerd` writes in the simulator and renders with the variables it leaves;
   `jinja2.rs` compares with the real Jinja2 and passes with a word on stderr where Python has none.

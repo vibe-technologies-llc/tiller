@@ -14,6 +14,11 @@ const START: &str = "printer.print.start";
 
 const UNLABELLED: &str = "G28\nM83\n;LAYER_CHANGE\nG1 Z0.2\nG1 X80.5 Y70\nG1 X120 Y70 E1\n\
                           G1 X120 Y110.25 E1\n;LAYER_CHANGE\nG1 Z0.4\nG1 X0 Y0 E1\n";
+const LABELLED_BESIDE_A_TOWER: &str = "\
+    EXCLUDE_OBJECT_DEFINE NAME=A POLYGON=[[80,70],[120,70],[120,110]]\nG28\nM83\n;LAYER_CHANGE\n\
+    G1 Z0.2\n;TYPE:Prime tower\nG1 X150 Y20\nG1 X170 Y20 E1\nG1 X170 Y40.5 E1\n\
+    EXCLUDE_OBJECT_START NAME=A\n;TYPE:Outer wall\nG1 X80.5 Y70.5\nG1 X119 Y70.5 E1\n\
+    EXCLUDE_OBJECT_END NAME=A\n;LAYER_CHANGE\nG1 Z0.4\nG1 X0 Y0 E1\n";
 const DRAWING_NOTHING: &str = "G28\nG1 X200 F300\nG1 X0\n";
 
 fn configured(config: &mut Config) {
@@ -80,7 +85,9 @@ async fn an_unlabelled_file_leaves_its_bounds_and_the_settings_in_the_macro_befo
             "bounds_file": "parts/cube.gcode",
             "bounds_file_size": UNLABELLED.len(),
             "bounds_minimum": [80.5, 70.0],
-            "bounds_maximum": [120.0, 110.25]
+            "bounds_maximum": [120.0, 110.25],
+            "bounds_minimum_without_tower": [],
+            "bounds_maximum_without_tower": []
         })
     );
     assert_eq!(printed_file(&bench), handed_over["bounds_file"]);
@@ -97,6 +104,28 @@ async fn an_unlabelled_file_leaves_its_bounds_and_the_settings_in_the_macro_befo
     let kept = client.ask("server.gcode_store", json!({})).await.unwrap();
 
     assert!(!kept.to_string().contains("SET_GCODE_VARIABLE"), "{kept}");
+}
+
+#[tokio::test]
+async fn a_prime_tower_beside_labelled_parts_is_handed_over_with_and_without_it() {
+    let (bench, mut client) = beside(PURGE.contents).await;
+
+    put(&bench, &mut client, "two.gcode", LABELLED_BESIDE_A_TOWER).await;
+    start(&mut client, "two.gcode").await;
+
+    let handed_over = variables(&bench);
+
+    assert_eq!(handed_over["bounds_file"], "two.gcode");
+    assert_eq!(handed_over["bounds_minimum"], json!([80.0, 20.0]));
+    assert_eq!(handed_over["bounds_maximum"], json!([170.0, 110.0]));
+    assert_eq!(
+        handed_over["bounds_minimum_without_tower"],
+        json!([80.0, 70.0])
+    );
+    assert_eq!(
+        handed_over["bounds_maximum_without_tower"],
+        json!([120.0, 110.0])
+    );
 }
 
 #[tokio::test]

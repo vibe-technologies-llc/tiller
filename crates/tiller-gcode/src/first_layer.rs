@@ -29,11 +29,18 @@ pub struct Drawn {
     pub is_in_an_object: bool,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Measured {
+    pub whole: Bounds,
+    pub without_the_tower: Option<Bounds>,
+}
+
 #[derive(Debug, Default)]
 struct Layer {
     height: Option<f64>,
     part: Option<Bounds>,
     missed_by_the_outlines: Option<Bounds>,
+    prime_tower: Option<Bounds>,
     skirt: Option<Bounds>,
     next_begins: bool,
     ended: bool,
@@ -41,12 +48,17 @@ struct Layer {
 
 impl Layer {
     fn is_empty(&self) -> bool {
-        self.part.is_none() && self.skirt.is_none()
+        self.drawn().is_none()
+    }
+
+    fn drawn(&self) -> Option<Bounds> {
+        around([self.part, self.prime_tower, self.skirt])
     }
 
     fn draw(&mut self, stroke: &Stroke, drawn: Drawn) {
         let bounds = match drawn.feature {
-            Feature::Part | Feature::BrimOrSupport | Feature::PrimeTower => &mut self.part,
+            Feature::Part | Feature::BrimOrSupport => &mut self.part,
+            Feature::PrimeTower => &mut self.prime_tower,
             Feature::Skirt => &mut self.skirt,
             Feature::StartCode => return,
         };
@@ -63,7 +75,7 @@ impl Layer {
     }
 
     fn is_only_a_line(&self) -> bool {
-        Bounds::around(corners(self.part).chain(corners(self.skirt))).is_none_or(|bounds| {
+        self.drawn().is_none_or(|bounds| {
             (0..2).any(|axis| bounds.maximum[axis] - bounds.minimum[axis] < THINNER_THAN_A_PART)
         })
     }
@@ -71,6 +83,10 @@ impl Layer {
 
 fn stretch(bounds: &mut Option<Bounds>, stroke: &Stroke) {
     *bounds = Bounds::around(corners(*bounds).chain(stroke.extremes()));
+}
+
+fn around(areas: impl IntoIterator<Item = Option<Bounds>>) -> Option<Bounds> {
+    Bounds::around(areas.into_iter().flat_map(corners))
 }
 
 fn corners(bounds: Option<Bounds>) -> impl Iterator<Item = [f64; 2]> {
@@ -146,19 +162,28 @@ impl FirstLayer {
         self.layer().height
     }
 
-    pub fn bounds(&self, is_the_skirt_a_brim: bool) -> Option<Bounds> {
+    pub fn bounds(&self, is_the_skirt_a_brim: bool) -> Option<Measured> {
+        let part = self.layer().part;
         let brim = self.brim(is_the_skirt_a_brim);
 
-        (!self.is_given_up)
-            .then(|| Bounds::around(corners(self.layer().part).chain(corners(brim))))
-            .flatten()
+        self.measured([part, brim]).filter(|_| !self.is_given_up)
     }
 
-    pub fn bounds_beside(&self, outlines: Bounds, is_the_skirt_a_brim: bool) -> Option<Bounds> {
+    pub fn bounds_beside(&self, outlines: Bounds, is_the_skirt_a_brim: bool) -> Option<Measured> {
         let brim = self.brim(is_the_skirt_a_brim);
         let missed = self.layer().missed_by_the_outlines;
 
-        Bounds::around([Some(outlines), missed, brim].into_iter().flat_map(corners))
+        self.measured([Some(outlines), missed, brim])
+    }
+
+    fn measured(&self, parts: impl IntoIterator<Item = Option<Bounds>>) -> Option<Measured> {
+        let tower = self.layer().prime_tower;
+        let parts = around(parts);
+
+        Some(Measured {
+            whole: around([parts, tower])?,
+            without_the_tower: parts.filter(|_| tower.is_some()),
+        })
     }
 
     fn brim(&self, is_the_skirt_a_brim: bool) -> Option<Bounds> {

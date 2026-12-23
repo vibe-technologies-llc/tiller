@@ -73,6 +73,8 @@ pub struct Metadata {
     pub layer_count: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub first_layer_bounds: Option<Bounds>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub first_layer_bounds_without_tower: Option<Bounds>,
     pub parsing_errors: Vec<ParsingError>,
 }
 

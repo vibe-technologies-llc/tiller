@@ -150,13 +150,55 @@ fn a_long_first_layer_is_read_to_its_end_and_no_further() {
     assert!(bytes_read < length + 2 * MEBIBYTE, "{bytes_read} bytes");
 }
 
-#[test]
-fn a_labelled_file_is_read_no_further_for_what_its_labels_leave_out() {
-    let start = format!(
+fn labelled_with_a_first_layer(beginning: &str) -> String {
+    format!(
         "EXCLUDE_OBJECT_DEFINE NAME=A POLYGON=[[10,10],[20,10],[20,20]]\nM83\n;LAYER:0\nG1 Z.2\n\
-         ;TYPE:Brim\n{}EXCLUDE_OBJECT_START NAME=A\n;TYPE:Outer wall\n",
-        lines_inside(5, 25, 100)
+         {beginning}EXCLUDE_OBJECT_START NAME=A\n;TYPE:Outer wall\n"
+    )
+}
+
+#[test]
+fn a_labelled_file_is_read_to_the_end_of_a_long_first_layer_and_no_further() {
+    let start = format!(
+        "{}{}EXCLUDE_OBJECT_END NAME=A\n;TYPE:Support\n{};TYPE:Prime tower\n{};LAYER:1\nG1 Z.4\n",
+        labelled_with_a_first_layer(""),
+        lines_inside(10, 20, 200_000),
+        lines_inside(5, 25, 10),
+        lines_inside(40, 50, 10)
     );
+    let length = start.len() as u64;
+    let middle = format!(";TYPE:Support\n{}", lines_inside(1, 99, 1000));
+
+    let (summary, bytes_read) = read(Generated::new(
+        start,
+        middle,
+        "G1 Z3\nG1 X0 Y0 E1\nM84\n".into(),
+    ));
+    let metadata = summary.metadata;
+
+    assert!(length > 5 * MEBIBYTE);
+    assert_eq!(metadata.first_layer_bounds, Some(bounds(5.0, 50.0)));
+    assert_eq!(
+        metadata.first_layer_bounds_without_tower,
+        Some(bounds(5.0, 25.0))
+    );
+    assert!(bytes_read < length + 2 * MEBIBYTE, "{bytes_read} bytes");
+}
+
+#[test]
+fn a_labelled_file_with_a_short_first_layer_is_read_at_its_ends_only() {
+    let start = labelled_with_a_first_layer(&format!(";TYPE:Brim\n{}", lines_inside(5, 25, 100)));
+    let middle = format!(";LAYER:1\nG1 Z.4\n{}", lines_inside(10, 20, 1000));
+
+    let (summary, bytes_read) = read(Generated::new(start, middle, "M84\n".into()));
+
+    assert_eq!(summary.metadata.first_layer_bounds, Some(bounds(5.0, 25.0)));
+    assert!(bytes_read < 3 * MEBIBYTE, "{bytes_read} bytes");
+}
+
+#[test]
+fn a_labelled_first_layer_without_end_leaves_the_outlines_and_what_was_seen_beside_them() {
+    let start = labelled_with_a_first_layer(&format!(";TYPE:Brim\n{}", lines_inside(5, 25, 100)));
     let middle = lines_inside(10, 20, 1000);
     let end = format!(
         "EXCLUDE_OBJECT_END NAME=A\n;LAYER:9\nG1 Z9\n;TYPE:Support\n{}M84\n",
@@ -166,7 +208,7 @@ fn a_labelled_file_is_read_no_further_for_what_its_labels_leave_out() {
     let (summary, bytes_read) = read(Generated::new(start, middle, end));
 
     assert_eq!(summary.metadata.first_layer_bounds, Some(bounds(5.0, 25.0)));
-    assert!(bytes_read < 3 * MEBIBYTE, "{bytes_read} bytes");
+    assert!(bytes_read < 28 * MEBIBYTE, "{bytes_read} bytes");
 }
 
 #[test]

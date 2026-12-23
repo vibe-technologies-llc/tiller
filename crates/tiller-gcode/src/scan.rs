@@ -114,10 +114,10 @@ impl Scan {
     }
 
     pub fn has_read_enough(&self) -> bool {
-        let has_the_bounds = self.moves.first_layer.has_ended() || self.objects.are_all_outlined();
+        let has_the_first_layer = self.moves.first_layer.has_ended();
         let is_too_far = self.counted > HEAD + MOST_FOR_THE_FIRST_LAYER;
 
-        !self.is_in_the_head() && (has_the_bounds || is_too_far)
+        !self.is_in_the_head() && (has_the_first_layer || is_too_far)
     }
 
     fn is_in_the_head(&self) -> bool {

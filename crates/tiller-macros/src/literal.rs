@@ -18,6 +18,10 @@ impl Literal {
         Self(number.to_string())
     }
 
+    pub fn no_point() -> Self {
+        Self("[]".to_owned())
+    }
+
     pub fn point([x, y]: [f64; 2]) -> Option<Self> {
         let (x, y) = (Self::number(x)?, Self::number(y)?);
 

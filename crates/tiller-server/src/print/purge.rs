@@ -2,7 +2,8 @@ use std::time::Duration;
 
 use serde_json::{Map, Value, json};
 use tiller_files::RelativePath;
-use tiller_macros::{MeasuredFile, PURGE_OBJECT, handover};
+use tiller_macros::{Area, MeasuredFile, PURGE_OBJECT, handover};
+use tiller_protocol::calls::files::{GcodeMetadata, LayerBounds};
 use tokio::time::timeout;
 
 use crate::{ApiError, App, gcodes::record::Record};
@@ -80,19 +81,27 @@ async fn measured(app: &App, file: &RelativePath) -> Result<Option<MeasuredFile>
                 return Ok(None);
             };
 
-            let metadata = record.metadata()?;
-
-            Ok(metadata
-                .details
-                .first_layer_bounds
-                .map(|bounds| MeasuredFile {
-                    name: metadata.filename,
-                    size: metadata.size,
-                    minimum: bounds.minimum,
-                    maximum: bounds.maximum,
-                }))
+            Ok(measured_in(record.metadata()?))
         })
         .await
+}
+
+fn measured_in(metadata: GcodeMetadata) -> Option<MeasuredFile> {
+    let details = metadata.details;
+
+    Some(MeasuredFile {
+        name: metadata.filename,
+        size: metadata.size,
+        bounds: details.first_layer_bounds.map(area)?,
+        bounds_without_tower: details.first_layer_bounds_without_tower.map(area),
+    })
+}
+
+fn area(bounds: LayerBounds) -> Area {
+    Area {
+        minimum: bounds.minimum,
+        maximum: bounds.maximum,
+    }
 }
 
 #[cfg(test)]

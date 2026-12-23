@@ -317,6 +317,8 @@ pub struct GcodeDetails {
     pub layer_count: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub first_layer_bounds: Option<LayerBounds>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub first_layer_bounds_without_tower: Option<LayerBounds>,
     pub parsing_errors: Vec<ParsingError>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub thumbnails: Vec<ThumbnailInfo>,
