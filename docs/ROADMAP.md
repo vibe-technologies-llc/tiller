@@ -24,21 +24,21 @@ what has to land first. Sections are in the order to work through them, and so a
 
 ## Files and jobs
 
-- **[S] [decision] Links out of the roots.** Installers link `mainsail.cfg` and KAMP's macros into `config` from folders
-  beside it, and those links are refused. Recommended: `[files] linked`, a list of folders such links may lead to,
-  read only, empty by default, with the refusal naming the setting. **Done when** the owner has chosen and it is filed
-  as work.
+- **[M] Links out of the roots.** Installers link `mainsail.cfg` and KAMP's macros into `config` from folders
+  beside it, and those links are refused. `[files] linked` becomes a list of folders such links may lead to, read only and
+  empty by default, and the refusal names the setting. **Done when** a linked `mainsail.cfg` is read once its folder is
+  listed, cannot be changed through us, and is refused as before without the setting.
 - **[S] Images a full disk kept out.** With less than 64 MiB free no image is written, but the store still takes the
   metadata, whose record then counts as the file's for good: its images are missing until the file changes or
   `metascan` is asked for. **Done when** a file that came while the disk was full has its images once there is room.
 - **[S] A package that waits for the print.** A `.ufp` whose G-code is being printed stays packed until the next look-over,
   which nothing asks for when the print ends. **Done when** it is unpacked once the print is over.
-- **[S] [decision] The queue after a restart.** Queued jobs are lost when `tillerd` restarts, as in Moonraker. Recommended:
-  keep them in a table of the store, and come back paused so that nothing starts by itself. **Done when** the owner has
-  chosen and it is filed as work.
-- **[S] [decision] Pause and abort in Cura's monitor.** Its OctoPrint plugin posts them to `POST /api/job`, which
-  Moonraker does not serve, so the buttons do nothing there or here. Recommended: serve it, through
-  `printer.print.pause`, `resume` and `cancel`. **Done when** the owner has chosen and it is filed as work.
+- **[M] The queue after a restart.** Queued jobs are lost when `tillerd` restarts, as in Moonraker. They are kept in a table
+  of the store and come back paused, so that nothing starts by itself. **Done when** a queue outlives a restart in its order,
+  and starts nothing before somebody presses start.
+- **[S] Pause and abort in Cura's monitor.** Its OctoPrint plugin posts them to `POST /api/job`, which
+  Moonraker does not serve, so the buttons do nothing. Serve it, through `printer.print.pause`, `resume` and `cancel`.
+  **Done when** what Cura posts pauses, resumes and cancels a simulated print.
 - **[S] Metadata against real files.** Only OrcaSlicer's own output has been read; the other fixtures were written
   from Moonraker's patterns. Slice one model in each of Cura, PrusaSlicer, SuperSlicer, BambuStudio, Simplify3D,
   ideaMaker, KiriMoto and IceSL. **Done when** each gives what Moonraker gives, or a rule says why not.
@@ -61,9 +61,10 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[S] Cura's brim when nobody chose one.** Cura writes only the settings that were changed, and a brim is what it makes
   by default, under the name of a skirt, so such a brim may be taken for a skirt. **Done when** a file of Cura's own with an
   untouched profile has been looked at and its brim is within the bounds.
-- **[S] [decision] Prime towers in labelled files.** No label names one, so the purge may be laid where the tower will
-  stand, while in unlabelled files the tower counts as part. Recommended: count it in both for the purge and the parking,
-  and leave it out of the mesh, which it would stretch across the bed. **Done when** the owner has chosen and it is filed as work.
+- **[S] Prime towers in labelled files.** No label names one, so the purge may be laid where the tower will
+  stand, while in unlabelled files the tower counts as part. Count it in both for the purge and the parking,
+  and leave it out of the mesh, which it would stretch across the bed. **Done when** a labelled file with a tower purges and
+  parks clear of it and its mesh covers the parts alone.
 - **[S] Purging on a real Klipper.** `TILLER_PURGE`, `TILLER_PARK` and `TILLER_MESH` have only met our own model of
   Klipper's checks. Run them in Klipper's batch mode, then on a printer with its owner present. **Done when** a mesh, a
   park, a line and a blob work cleanly on a rectangular bed and on a delta.
@@ -124,9 +125,10 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[L] Files.** Folders, sorting, columns, search, thumbnails, upload by
   dropping, move, rename, delete, print, add to the queue; the configuration files with an editor that knows
   Klipper's syntax. In both. **Done when** `printer.cfg` can be edited and Klipper restarted from it.
-- **[S] [decision] What the filament cost.** The history knows the weight of nearly every print by material, but no price.
-  Recommended: a price per kilogram for each material and a currency, typed in by the owner, kept in the server's database
-  so that every app has it, and nothing shown until one is there. **Done when** the owner has chosen and it is filed as work.
+- **[M] What the filament cost.** The history knows the weight of nearly every print by material, but no price.
+  A price per kilogram for each material and a currency, typed in by the owner, are kept in the server's database so that every app
+  has them, and nothing is shown until one is there. In both. **Done when** a price typed in one app gives the cost of a print and
+  of a span in the other.
 - **[M] Queue.** Adding, ordering, counts, pausing. In both. **Done when** the
   order can be changed by dragging and by keyboard.
 - **[M] Bed mesh.** A surface that turns, a flat map, numbers, profiles, calibrating. In
@@ -235,9 +237,6 @@ what has to land first. Sections are in the order to work through them, and so a
   a browser and in the desktop app, which stays signed in overnight, and `docs/remote.md` matches what the dashboard shows.
 - **[M] Managing who may come in.** Users, passwords and the API key, on a page of every app. **Done when** a user is
   added, changes their password and is removed, and the API key is renewed, without another client.
-- **[S] [decision] Pictures for Mainsail users outside the trusted networks.** `tillerd` wants admission for pictures
-  under `/server/files`, which Moonraker gives to anyone, so a signed-in Mainsail shows none there. Recommended: keep it
-  so. **Done when** the owner has chosen.
 - **[S] Signing in on a slow host.** Argon2 takes 19 MiB and two passes. **Done when** it has been timed on a Raspberry
   Pi 3 during a print.
 - **[S] The host on a real computer.** The polkit rule, CAN queries, cameras and a Pi's throttling have only met
@@ -252,20 +251,17 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[S] Saving the configuration during a print.** `SAVE_CONFIG` restarts Klipper and so ends the print. Klipper
   does not refuse it, unlike what `safety.md` asks of a restart. **Done when** a page that saves the configuration
   cannot end a simulated print.
-- **[M] [decision] Camera pictures at relative addresses.** A camera is often set up as `/webcam/?action=stream`, which
+- **[M] Camera pictures at relative addresses.** A camera is often set up as `/webcam/?action=stream`, which
   means port 80 of the printer's host. Without nginx nothing there hands it to the streamer: `tillerd` answers `/webcam`
-  with the first camera of its own, or says that none is on. Recommended: `tillerd` passes paths the owner names in
-  `tiller.toml` on to a streamer on the same host. **Done when** the owner has chosen and it is filed as work.
+  with the first camera of its own, or says that none is on. `tillerd` passes paths the owner names in
+  `tiller.toml` on to a streamer on the same host. **Done when** a pretend streamer is watched through a named path, and a path
+  nobody named goes nowhere.
 - **[S] Testing a camera over `https`.** `server.webcams.test` asks over plain HTTP only, so such a snapshot is always
   said to be out of reach. **Done when** a pretend camera behind TLS is found reachable.
 - **[M] Power devices.** GPIO, Klipper pins, HTTP, Tasmota, Shelly, Home Assistant, MQTT; off
   after a print, on before one, locked while printing. **Done when** a pretend relay follows a simulated print.
 - **[L] Updates.** Klipper and other Git repositories, system packages, tiller itself; shown
   before they are run, rolled back when they fail. **Done when** a repository goes forward and back in a test.
-- **[M] [decision] Fetching announcements.** `tillerd` keeps the feeds clients add and fetches none, so
-  `server.announcements.list` is always empty. Moonraker's feeds are about Moonraker, Mainsail and Klipper, and reading them needs a TLS
-  client in the server and a request to a stranger's host. Recommended: leave it, and tell of new versions of tiller
-  through "Updates". **Done when** the owner has chosen.
 - **[S] A start `tillerd` has not been told of yet.** Status is up to a quarter of a second old, so a restart or a shutdown asked
   for right after a print was started at the printer's display is not refused. What macros ask for is safe:
   `print().catch_up()` asks Klipper first. **Done when** whatever `refuse_if_on` guards asks too.
@@ -286,9 +282,6 @@ what has to land first. Sections are in the order to work through them, and so a
   in the answer and what to install first; then the list, everything a receiver can choose, adding the other services, and
   a test with its outcome. The topic is shown only then and never again, and the page says so. **Done when** both apps set a
   receiver up, change, test and remove it against a pretend server.
-- **[S] [decision] Notices by e-mail.** Left out: `lettre` brings about ten crates more, and the owner would have to fill in a server,
-  a port, a user, an app password and two addresses, where most mail services refuse anything else. Recommended: not to
-  build it, since a webhook reaches whatever of the owner's sends mail. **Done when** the owner has chosen.
 - **[S] [needs: Bring everything along] Notifiers of Moonraker.** `[notifier]` sections of a `moonraker.conf` name their services as Apprise does.
   **Done when** `tillerd import` turns those for ntfy, Discord, Telegram, Matrix and JSON into receivers and names the ones it
   cannot.

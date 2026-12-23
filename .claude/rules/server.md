@@ -107,7 +107,7 @@ only for a parameter typed `Value`, which gets what was sent.
 - **`hosts.rs` refuses a `Host` that is not ours**, before anything else: a rebound DNS name passes the same-origin
   test. Ours are addresses, single words, `.local` names, this host's name, `server.allowed_hosts` and `cloudflare.host`.
 - **Differs from Moonraker on purpose**: a failed sign-in is a 401 with the same words for every cause, and pictures
-  under `/server/files` need admission too. LDAP is not there.
+  under `/server/files` need admission too, so a signed-in Mainsail outside the trusted networks shows none. LDAP is not there.
 - **`origin.rs` stands before every route.** A request with an `Origin` that is neither our own host nor in
   `server.allowed_origins` is refused with 403, plain HTTP included: a form on any page can post to a printer
   without asking CORS first. No `Origin` passes, since slicers and apps send none.
@@ -256,7 +256,8 @@ WebSocket upgrades included, in `Cf-Access-Jwt-Assertion`. `docs/remote.md` is t
 
 ## Announcements
 
-- **No feed is fetched.** The list is empty, `update` answers 501 and says why, and the feeds a client adds are kept under
+- **No feed is fetched**, on purpose: Moonraker's are about Moonraker, Mainsail and Klipper, and each reading asks a stranger's host. New
+  versions of tiller are told of by its updates. The list is empty, `update` answers 501 and says why, and the feeds a client adds are kept under
   Moonraker's own key. The component is listed all the same: Mainsail and Fluidd ask only for the list, and take an empty one.
 
 ## The history
@@ -328,6 +329,8 @@ What reaches a phone while no app is open (`docs/notices.md`). `notices.rs` hold
 - **Tokens, topics, rooms' keys and the path of a webhook are secrets.** `Address` prints only where it leads, a list says
   `has_token`, and a reason that repeats part of one is dropped. The topic is told once, in the answer to `add`, or to the
   `change` that made a new one. A stored token never goes to another address than the one it was given for.
+- **There is no service for e-mail.** It would bring about ten crates and a form of six fields, and a webhook reaches whatever of the
+  owner's sends mail.
 - **No notice carries an action.** A press opens a page; whoever reads the topic could press the rest.
 - **At most once.** What was told is saved in the store before it is sent (`Watcher::kept`), so a restart does not repeat
   it, and what waited to be sent is lost with the process. An end learnt after a restart is told with its age by Klipper's clock,
