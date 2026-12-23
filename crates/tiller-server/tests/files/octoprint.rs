@@ -24,7 +24,7 @@ async fn beside_klipper() -> Printer {
     Printer::start_beside_klipper(Limits::default()).await
 }
 
-fn package(model: &[u8], picture: &[u8]) -> Vec<u8> {
+pub fn package(model: &[u8], picture: &[u8]) -> Vec<u8> {
     let mut package = ZipWriter::new(Cursor::new(Vec::new()));
     let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
 
@@ -41,7 +41,7 @@ fn package(model: &[u8], picture: &[u8]) -> Vec<u8> {
     package.finish().unwrap().into_inner()
 }
 
-fn cube_package() -> Vec<u8> {
+pub fn cube_package() -> Vec<u8> {
     package(
         format!("{FROM_CURA}{LONG_PRINT}").as_bytes(),
         &STANDARD.decode(IMAGE_64).unwrap(),

@@ -28,8 +28,6 @@ what has to land first. Sections are in the order to work through them, and so a
   beside it, and those links are refused. Recommended: `[files] linked`, a list of folders such links may lead to,
   read only, empty by default, with the refusal naming the setting. **Done when** the owner has chosen and it is filed
   as work.
-- **[S] A `.ufp` that arrives by other means.** Copied, moved, extracted or written into `gcodes`, it stays a package
-  with no metadata, where Moonraker unpacks it. **Done when** one copied into `gcodes` is listed as G-code.
 - **[S] Watching what Klipper gave up.** A folder in `config` or `gcodes` that held Klipper's source is reserved no more
   once Klipper names another, but changes made in it elsewhere go unnoticed until `tillerd` restarts. **Done when**
   one is announced after Klipper has moved.

@@ -8,7 +8,7 @@ use crate::house::{House, address, destination};
 
 const MODEL: &str = "/3D/model.gcode";
 const PICTURE: &str = "/Metadata/thumbnail.png";
-const GCODE: &str = ";Generated with Cura_SteamEngine 5.10.0\nG28\nG1 X10 E1\n";
+pub const GCODE: &str = ";Generated with Cura_SteamEngine 5.10.0\nG28\nG1 X10 E1\n";
 
 fn png(side: u32) -> Vec<u8> {
     let mut png = Vec::new();
@@ -40,7 +40,7 @@ pub fn package(parts: &[(&str, &[u8])]) -> Vec<u8> {
     package.finish().unwrap().into_inner()
 }
 
-fn as_cura_writes_it(picture: &[u8]) -> Vec<u8> {
+pub fn as_cura_writes_it(picture: &[u8]) -> Vec<u8> {
     package(&[
         (MODEL, GCODE.as_bytes()),
         ("/[Content_Types].xml", b"<Types/>"),

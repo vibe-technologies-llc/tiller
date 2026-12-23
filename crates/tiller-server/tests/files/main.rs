@@ -11,6 +11,7 @@ mod logs;
 mod metadata;
 mod objects;
 mod octoprint;
+mod packages;
 mod printer;
 mod printing;
 mod uploads;

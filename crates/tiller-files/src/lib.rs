@@ -25,6 +25,7 @@ mod scratch;
 mod settling;
 mod spot;
 mod standing;
+mod unpacked;
 mod unsettled;
 mod upload;
 mod watch;
@@ -40,10 +41,11 @@ pub use self::{
     hold::{InUse, Usage},
     item::{DiskUse, ItemInfo, Permissions},
     klipper::KlippersLog,
-    listing::{Entry, ListedFile, Listing, is_gcode, is_readable_gcode},
+    listing::{Entry, ListedFile, Listing, is_gcode, is_packaged_gcode, is_readable_gcode},
     picture::Picture,
     relative::RelativePath,
     root::{Access, Reserved, Root},
+    unpacked::Unpacked,
     upload::{Destination, Received, Upload},
     watch::{Noticed, WatchLimits, Watching},
 };

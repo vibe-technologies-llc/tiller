@@ -100,8 +100,16 @@ paths:
   the package is unpacked all the same.
 - **Nothing a package says about sizes is believed.** What is written is counted against 100 times the package's size
   and 16 MiB, never more than the largest upload, and the free space is asked before every write. `zip` holds the
-  whole index in memory, so reading it is rationed to 1 MiB and a zip64 index is refused. A refused package leaves
+  whole index in memory, so reading it is rationed to 1 MiB and a zip64 index is refused. A refused upload leaves
   nothing behind, and what was there stays.
+- **One that arrives any other way is unpacked where it lies, by the look-over alone** (`Files::unpack_in_place`,
+  `components/files/packages.rs`): copied, moved, in a folder that arrives, written by others, or there at the start. It
+  is announced as the package it is, then as a `move_file` from the package to its G-code, so every name told was there
+  when it was told. As in Moonraker, the G-code replaces a file of its name, and a copy's reply names the package.
+- **It waits until the watcher has told of it as it is now** (`Known`), so one still being written is left alone, and it is
+  looked at again before it is dropped. A link is dropped and what it leads to stays.
+- **A refused package stays as it is, listed as a `.ufp`, and is not tried again** until it changes or `tillerd` restarts;
+  the log says why. One whose G-code is being printed is not counted as refused: the next look-over takes it.
 
 ## Objects without labels
 

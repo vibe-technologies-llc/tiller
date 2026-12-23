@@ -8,7 +8,10 @@ use std::{
 
 use tiller_files::{Action, Change, Destination, FilesError, Noticed, WatchLimits, Watching};
 
-use crate::house::{House, address, destination};
+use crate::{
+    house::{House, address, destination},
+    packages::{GCODE, as_cura_writes_it},
+};
 
 const PATIENCE: Duration = Duration::from_secs(20);
 
@@ -311,6 +314,33 @@ fn a_file_still_being_written_is_told_once_it_is_whole() {
 
     assert_eq!(change.address, address("gcodes/large.gcode"));
     assert_eq!(change.info.size, 10);
+    assert_eq!(watch.everything_noticed(), []);
+}
+
+#[test]
+fn a_package_still_being_written_is_left_alone_and_unpacking_it_later_is_not_told_twice() {
+    let mut watch = Watch::over(House::build());
+
+    let files = watch.house.files.clone();
+    let path = address("gcodes/cube.ufp").path;
+    let package = as_cura_writes_it(b"");
+
+    let mut whole = File::create(watch.house.at("gcodes/cube.ufp")).unwrap();
+
+    whole.write_all(&package).unwrap();
+
+    assert_eq!(watch.everything_noticed(), []);
+    assert!(files.unpack_in_place(&path).unwrap().is_none());
+
+    drop(whole);
+
+    let Noticed::Changed(change) = watch.next() else {
+        panic!("a change was expected");
+    };
+
+    assert_eq!(change.address, address("gcodes/cube.ufp"));
+    assert!(files.unpack_in_place(&path).unwrap().is_some());
+    assert_eq!(watch.house.text("gcodes/cube.gcode"), GCODE);
     assert_eq!(watch.everything_noticed(), []);
 }
 

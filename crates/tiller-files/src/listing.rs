@@ -12,7 +12,7 @@ use crate::{
 
 pub(crate) const GCODE_ROOT: &str = "gcodes";
 pub(crate) const GCODE_EXTENSIONS: [&str; 5] = ["gcode", "g", "gco", "ufp", "nc"];
-pub(crate) const PACKAGED_GCODE: &str = "ufp";
+const PACKAGED_GCODE: &str = "ufp";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Entry {
@@ -54,11 +54,13 @@ pub fn is_gcode(path: &RelativePath) -> bool {
 }
 
 pub fn is_readable_gcode(path: &RelativePath) -> bool {
-    is_gcode(path)
-        && path
-            .as_path()
-            .extension()
-            .is_some_and(|extension| !extension.eq_ignore_ascii_case(PACKAGED_GCODE))
+    is_gcode(path) && !is_packaged_gcode(path)
+}
+
+pub fn is_packaged_gcode(path: &RelativePath) -> bool {
+    path.as_path()
+        .extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case(PACKAGED_GCODE))
 }
 
 impl Files {

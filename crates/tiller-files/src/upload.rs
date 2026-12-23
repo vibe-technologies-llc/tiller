@@ -13,7 +13,7 @@ use crate::{
     change::make_folder,
     draft::Draft,
     handle::{Handle, kind},
-    listing::{GCODE_ROOT, PACKAGED_GCODE},
+    listing::{GCODE_ROOT, is_packaged_gcode},
     ours::Step,
     scratch::Scratch,
     spot::Spot,
@@ -37,12 +37,7 @@ pub struct Destination {
 
 impl Destination {
     pub fn is_a_package(&self) -> bool {
-        self.root == GCODE_ROOT
-            && self
-                .name
-                .as_path()
-                .extension()
-                .is_some_and(|extension| extension.eq_ignore_ascii_case(PACKAGED_GCODE))
+        self.root == GCODE_ROOT && is_packaged_gcode(&self.name)
     }
 
     pub(crate) fn name_on_arrival(&self) -> RelativePath {

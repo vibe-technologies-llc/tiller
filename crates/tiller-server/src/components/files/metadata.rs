@@ -2,7 +2,8 @@ use std::{collections::HashSet, convert::Infallible, path::Path, sync::Arc};
 
 use futures_util::{StreamExt as _, stream};
 use tiller_files::{
-    FileVersion, Files, FilesError, GcodeReading, Picture, RelativePath, is_readable_gcode,
+    FileVersion, Files, FilesError, GcodeReading, ListedFile, Picture, RelativePath,
+    is_packaged_gcode, is_readable_gcode,
 };
 use tiller_protocol::calls::files::{
     FileAction, FileChange, GcodeDetails, GcodeMetadata, ThumbnailDetails,
@@ -10,7 +11,10 @@ use tiller_protocol::calls::files::{
 use tiller_store::{GcodeFile, GcodeStamp, StoreError};
 use uuid::Uuid;
 
-use super::announce::announce_root;
+use super::{
+    announce::announce_root,
+    packages::{Refused, unpack},
+};
 use crate::{
     ApiError, App,
     files::{GCODES, Pace},
@@ -263,6 +267,12 @@ pub async fn follow(app: &App, change: &FileChange) {
     };
 
     match change.action {
+        FileAction::CreateFile | FileAction::ModifyFile | FileAction::MoveFile
+            if is_packaged_gcode(&here) =>
+        {
+            app.gcodes().look_over();
+        }
+
         FileAction::CreateFile | FileAction::ModifyFile | FileAction::MoveFile => {
             if let Err(error) =
                 gcode_at(app, &here, Reading::IfChanged, Urgency::SomeoneWaits).await
@@ -354,11 +364,19 @@ async fn carry(app: &App, from: RelativePath, to: Option<RelativePath>, action: 
     let _logged = carried.await;
 }
 
+struct Found {
+    gone: Vec<String>,
+    new: Vec<RelativePath>,
+    packages: Vec<ListedFile>,
+}
+
 pub async fn look_over(app: &App) -> Infallible {
+    let mut refused = Refused::default();
+
     loop {
         app.gcodes().asked_to_look_over().await;
 
-        match read_what_is_new(app).await {
+        match read_what_is_new(app, &mut refused).await {
             Ok(0) => {}
 
             Ok(read) => {
@@ -373,9 +391,13 @@ pub async fn look_over(app: &App) -> Infallible {
     }
 }
 
-async fn read_what_is_new(app: &App) -> Result<usize, ApiError> {
+async fn read_what_is_new(app: &App, refused: &mut Refused) -> Result<usize, ApiError> {
     let kept = app.store().read(|store| Ok(store.gcode_stamps()?)).await?;
-    let (gone, new) = app
+    let Found {
+        gone,
+        mut new,
+        packages,
+    } = app
         .files()
         .run(Pace::Quick, move |files| compare(files, &kept))
         .await?;
@@ -383,6 +405,11 @@ async fn read_what_is_new(app: &App) -> Result<usize, ApiError> {
     for some in gone.chunks(FORGOTTEN_AT_ONCE) {
         forget(app, some.to_vec()).await;
     }
+
+    let unpacked = unpack(app, packages, refused).await;
+
+    new.retain(|path| !unpacked.contains(path));
+    new.extend(unpacked);
 
     let read = stream::iter(new)
         .map(|path| async move {
@@ -401,10 +428,7 @@ async fn read_what_is_new(app: &App) -> Result<usize, ApiError> {
     Ok(read)
 }
 
-fn compare(
-    files: &Arc<Files>,
-    kept: &[(String, GcodeStamp)],
-) -> Result<(Vec<String>, Vec<RelativePath>), FilesError> {
+fn compare(files: &Arc<Files>, kept: &[(String, GcodeStamp)]) -> Result<Found, FilesError> {
     let there = files.list_root(GCODES)?;
     let names = there
         .iter()
@@ -445,5 +469,14 @@ fn compare(
         .map(|(file, _)| file.path.clone())
         .collect();
 
-    Ok((gone, new))
+    let packages = there
+        .into_iter()
+        .filter(|file| is_packaged_gcode(&file.path) && file.info.size > 0)
+        .collect();
+
+    Ok(Found {
+        gone,
+        new,
+        packages,
+    })
 }

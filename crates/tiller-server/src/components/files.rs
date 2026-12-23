@@ -2,6 +2,7 @@ mod announce;
 mod download;
 mod klipper;
 mod metadata;
+mod packages;
 mod upload;
 mod watch;
 
