@@ -10,6 +10,7 @@ use tiller_protocol::{
     Call, ErrorCode, Id, Incoming, KlippyState, Notification, Request, Response, RpcError,
     calls::{
         access::{LogIn, RefreshToken},
+        history::{DeleteJob, GetJob, GetJobTotals, ListJobs},
         printer::{
             Acknowledged, CancelPrint, EmergencyStop, GetPrinterInfo, ListObjects, ObjectSelection,
             PausePrint, PrinterInfo, RestartFirmware, RestartKlipper, ResumePrint, RunGcode,
@@ -26,15 +27,18 @@ use self::{
     pending::{Pending, PendingCalls, Step},
 };
 use crate::{
-    Action, Answer, CallError, CallId, Changes, Console, Klippy, Light, Offer, Printer,
-    SessionError, SessionOptions, TemperatureHistory, Ticket, Topic,
+    Action, Answer, CallError, CallId, Changes, Console, Klippy, Light, Offer, PrintHistory,
+    Printer, Reach, SessionError, SessionOptions, TemperatureHistory, Ticket, Topic,
     action::Order,
+    prints::HeardOfPrints,
     ticket::{Settle, issue},
 };
 
 const POLL: Duration = Duration::from_secs(2);
 const LONGEST_STEP: Duration = Duration::from_secs(30);
 const STOP_AS_GCODE: &str = "M112";
+const HISTORY: &str = "history";
+const UNKNOWN_SHAPE: &str = "The server answered in a shape this app does not know.";
 
 const USUAL_OBJECTS: [&str; 16] = [
     objects::WEBHOOKS,
@@ -84,6 +88,7 @@ pub struct Session {
     asked_about: Option<AskedFile>,
     temperatures: TemperatureHistory,
     console: Console,
+    prints: PrintHistory,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -172,6 +177,7 @@ impl Session {
             asked_about: None,
             temperatures: TemperatureHistory::new(options.history),
             console: Console::new(options.console_entries),
+            prints: PrintHistory::default(),
             options,
         }
     }
@@ -229,6 +235,27 @@ impl Session {
         &self.console
     }
 
+    pub fn prints(&self) -> &PrintHistory {
+        &self.prints
+    }
+
+    pub fn read_prints(&mut self, reach: Reach) {
+        if self.prints.want(reach) {
+            self.read_the_history();
+        }
+    }
+
+    pub fn read_prints_again(&mut self) {
+        self.change_prints(PrintHistory::try_again);
+        self.read_the_history();
+    }
+
+    pub fn look_up_print(&mut self, id: &str) {
+        if self.prints.look_up(id) {
+            self.read_the_history();
+        }
+    }
+
     pub fn server(&self) -> Option<&ServerInfo> {
         self.server.as_ref()
     }
@@ -263,10 +290,16 @@ impl Session {
         self.refusal = None;
 
         for (id, pending) in self.pending.take_all() {
-            if let Pending::Caller(caller) = pending {
-                self.settle(id, caller, Err(CallError::Lost));
+            match pending {
+                Pending::Caller(caller) | Pending::Deletion { caller, .. } => {
+                    self.settle(id, caller, Err(CallError::Lost));
+                }
+
+                Pending::Own(_) => {}
             }
         }
+
+        self.change_prints(PrintHistory::lost);
 
         self.enter(Phase::Offline);
         self.lose_klipper();
@@ -368,6 +401,7 @@ impl Session {
             Order::Resume => self.call(&ResumePrint {}),
             Order::Cancel => self.call(&CancelPrint {}),
             Order::Start { file } => self.call(&StartPrint { filename: file }),
+            Order::DeletePrint { id } => self.delete_print(id),
             Order::RestartKlipper => self.call(&RestartKlipper {}),
             Order::RestartFirmware => self.call(&RestartFirmware {}),
         }
@@ -406,6 +440,20 @@ impl Session {
 
         self.console.command(now, &call.script);
         self.changes.note(Topic::Console);
+
+        Ok(ticket)
+    }
+
+    fn delete_print(&mut self, id: String) -> Result<Ticket<Acknowledged>, SessionError> {
+        let call = DeleteJob {
+            uid: Some(id.clone()),
+            all: false,
+        };
+        let number = self.send(&call).map_err(SessionError::Unwritable)?;
+        let (ticket, caller) = issue(CallId(number), DeleteJob::METHOD);
+
+        self.pending
+            .insert(number, Pending::Deletion { id, caller });
 
         Ok(ticket)
     }
@@ -454,6 +502,71 @@ impl Session {
         } else {
             self.temperatures.interrupt();
         }
+
+        if phase == Phase::Refused {
+            self.change_prints(PrintHistory::try_again);
+        }
+
+        self.read_the_history();
+    }
+
+    fn change_prints<T>(&mut self, change: impl FnOnce(&mut PrintHistory) -> T) -> T {
+        let before = self.prints.revision();
+        let result = change(&mut self.prints);
+
+        if self.prints.revision() != before {
+            self.changes.note(Topic::Prints);
+        }
+
+        result
+    }
+
+    fn read_the_history(&mut self) {
+        if !self.prints.is_used() || !matches!(self.phase, Phase::Waiting | Phase::Live) {
+            return;
+        }
+
+        if self.server.is_some() && !self.has_component(HISTORY) {
+            if !self.prints.is_absent() {
+                self.change_prints(PrintHistory::is_not_served);
+            }
+
+            return;
+        }
+
+        if let Some(page) = self.prints.next_page() {
+            self.ask(&page, Step::Prints);
+        }
+
+        if self.prints.asks_for_totals() {
+            self.ask(&GetJobTotals {}, Step::PrintTotals);
+        }
+
+        if let Some(one) = self.prints.asks_for_one() {
+            self.ask(&one, Step::OnePrint);
+        }
+    }
+
+    fn print_was_deleted(
+        &mut self,
+        id: &str,
+        answer: Result<Value, RpcError>,
+    ) -> Result<Value, CallError> {
+        match answer {
+            Ok(_) => {
+                self.change_prints(|prints| prints.deleted(id));
+                Ok(serde_json::json!("ok"))
+            }
+
+            Err(refusal) => {
+                if refusal.code == ErrorCode::METHOD_NOT_FOUND {
+                    self.change_prints(PrintHistory::begin_again);
+                    self.read_the_history();
+                }
+
+                Err(CallError::Refused(refusal))
+            }
+        }
     }
 
     fn retry_after(&self, after: Duration) -> Retry {
@@ -475,6 +588,12 @@ impl Session {
                     caller,
                     response.into_result().map_err(CallError::Refused),
                 );
+            }
+
+            Some(Pending::Deletion { id: print, caller }) => {
+                let answer = self.print_was_deleted(&print, response.into_result());
+
+                self.settle(id, caller, answer);
             }
 
             Some(Pending::Own(step)) => self.took(step, response.into_result()),
@@ -545,9 +664,16 @@ impl Session {
                 self.somebody_was_signed_out(&user.username);
             }
 
-            Notification::FileListChanged { .. }
-            | Notification::HistoryChanged { .. }
-            | Notification::JobQueueChanged { .. }
+            Notification::HistoryChanged { change } => {
+                self.change_prints(|prints| prints.heard_of(change.job));
+                self.read_the_history();
+            }
+
+            Notification::FileListChanged { change } => {
+                self.change_prints(|prints| prints.follow_a_file(&change));
+            }
+
+            Notification::JobQueueChanged { .. }
             | Notification::UserCreated { .. }
             | Notification::ProcStatUpdate { .. }
             | Notification::CpuThrottled { .. }
@@ -574,6 +700,33 @@ impl Session {
     fn took(&mut self, step: Step, answer: Result<Value, RpcError>) {
         match step {
             Step::PutBack => {}
+
+            Step::Prints => {
+                let heard = match heard_of_prints::<ListJobs>(answer) {
+                    HeardOfPrints::Told(list) => HeardOfPrints::Told(list.jobs),
+                    HeardOfPrints::NotServed => HeardOfPrints::NotServed,
+                    HeardOfPrints::Failed(words) => HeardOfPrints::Failed(words),
+                };
+
+                self.change_prints(|prints| prints.took_a_page(heard));
+                self.read_the_history();
+            }
+
+            Step::PrintTotals => {
+                if let Heard::Told(totals) = heard::<GetJobTotals>(answer) {
+                    self.change_prints(|prints| prints.took_the_totals(totals.job_totals));
+                }
+            }
+
+            Step::OnePrint => {
+                let job = match heard::<GetJob>(answer) {
+                    Heard::Told(found) => Some(found.job),
+                    Heard::NotServed | Heard::Refused(_) => None,
+                };
+
+                self.change_prints(|prints| prints.took_the_looked_up(job));
+            }
+
             Step::LogIn => self.took_the_login(heard::<LogIn>(answer)),
             Step::Renew => self.took_a_new_token(heard::<RefreshToken>(answer)),
             Step::LogOut => self.introduce(),
@@ -835,6 +988,20 @@ where
         Ok(value) => serde_json::from_value(value).map_or(Heard::NotServed, Heard::Told),
         Err(error) if error.code == ErrorCode::METHOD_NOT_FOUND => Heard::NotServed,
         Err(error) => Heard::Refused(error),
+    }
+}
+
+fn heard_of_prints<C: Call>(answer: Result<Value, RpcError>) -> HeardOfPrints<C::Reply>
+where
+    C::Reply: DeserializeOwned,
+{
+    match answer {
+        Ok(value) => serde_json::from_value(value).map_or_else(
+            |_| HeardOfPrints::Failed(UNKNOWN_SHAPE.to_owned()),
+            HeardOfPrints::Told,
+        ),
+        Err(error) if error.code == ErrorCode::METHOD_NOT_FOUND => HeardOfPrints::NotServed,
+        Err(error) => HeardOfPrints::Failed(error.message),
     }
 }
 

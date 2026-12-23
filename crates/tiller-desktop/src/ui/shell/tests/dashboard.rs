@@ -35,21 +35,11 @@ impl Bench {
         })
     }
 
-    fn question(&self) -> Option<String> {
-        self.window
-            .read(|cx| self.shell.read(cx).overlays.read(cx).question())
-    }
-
     fn shows_a_picture(&mut self) -> bool {
         let dashboard = self.dashboard();
 
         self.window
             .read(|cx| dashboard.read(cx).shows_a_picture(cx))
-    }
-
-    fn warm_the_nozzle(&mut self, server: &Server, celsius: f64) {
-        server.report(&json!({"extruder": {"temperature": celsius}}));
-        self.until("the nozzle warms", |bench| bench.nozzle() == Some(celsius));
     }
 
     fn whole_page(cx: &mut TestAppContext, server: &Server) -> Self {

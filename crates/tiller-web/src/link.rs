@@ -6,7 +6,8 @@ use std::{collections::HashMap, time::Duration};
 
 use leptos::prelude::*;
 use tiller_client::{
-    Action, Answer, CallId, Notice, Offer, Phase, Session, SessionError, SessionOptions, Ticket,
+    Action, Answer, CallId, Notice, Offer, Phase, Reach, Session, SessionError, SessionOptions,
+    Ticket,
 };
 use tiller_protocol::{
     WEBSOCKET_PATH,
@@ -159,6 +160,18 @@ impl Link {
         })
         .map_err(|notice| self.toasts.show(notice))
         .ok()
+    }
+
+    pub fn read_prints(self, reach: Reach) {
+        self.turn(|line| line.session.read_prints(reach));
+    }
+
+    pub fn read_prints_again(self) {
+        self.turn(|line| line.session.read_prints_again());
+    }
+
+    pub fn look_up_print(self, id: &str) {
+        self.turn(|line| line.session.look_up_print(id));
     }
 
     pub fn check_now(self) {

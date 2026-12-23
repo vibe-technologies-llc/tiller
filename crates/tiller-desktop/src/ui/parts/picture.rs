@@ -1,8 +1,8 @@
 use std::{sync::Arc, time::Duration};
 
 use gpui::{
-    Context, Entity, ImageDecodeLimits, ImageDecoder, ImageFormat, IntoElement, ObjectFit, Render,
-    RenderImage, Task, Window, div, img, prelude::*, px,
+    AnyElement, Context, Div, Entity, ImageDecodeLimits, ImageDecoder, ImageFormat, IntoElement,
+    ObjectFit, Render, RenderImage, Task, Window, div, img, prelude::*, px,
 };
 use tiller_client::{LARGEST_PICTURE, LONGEST_SIDE, Phase, Session};
 use tiller_link::{Fetch, Wanted};
@@ -18,6 +18,8 @@ use crate::{
 const PATIENCE: Duration = Duration::from_secs(15);
 const BYTES_A_PIXEL: u64 = 4;
 const LARGEST_WHEN_DRAWN: u64 = LONGEST_SIDE as u64 * LONGEST_SIDE as u64 * BYTES_A_PIXEL;
+const GLYPH: f32 = 32.0;
+const SMALL_GLYPH: f32 = 22.0;
 const PNG: &[u8] = b"\x89PNG\r\n\x1a\n";
 const JPEG: &[u8] = b"\xff\xd8\xff";
 
@@ -29,6 +31,7 @@ pub struct Picture {
     path: Option<String>,
     is_live: bool,
     stage: Stage,
+    glyph: f32,
 }
 
 enum Stage {
@@ -62,10 +65,28 @@ impl Picture {
             path: None,
             is_live: false,
             stage: Stage::Missing,
+            glyph: GLYPH,
         };
 
         picture.follow(cx);
         picture
+    }
+
+    pub fn small(self) -> Self {
+        Self {
+            glyph: SMALL_GLYPH,
+            ..self
+        }
+    }
+
+    pub fn nothing_yet(skin: Skin) -> AnyElement {
+        room(skin)
+            .child(
+                Glyph::new(Icon::Viewer)
+                    .size(px(SMALL_GLYPH))
+                    .colour(skin.muted),
+            )
+            .into_any_element()
     }
 
     fn follow(&mut self, cx: &mut Context<Self>) {
@@ -158,29 +179,34 @@ fn format_of(bytes: &[u8]) -> Option<ImageFormat> {
     }
 }
 
+fn room(skin: Skin) -> Div {
+    div()
+        .size_full()
+        .flex()
+        .items_center()
+        .justify_center()
+        .overflow_hidden()
+        .rounded(px(6.0))
+        .bg(skin.ground)
+}
+
 impl Render for Picture {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let skin = Skin::of(cx);
 
-        div()
-            .size_full()
-            .flex()
-            .items_center()
-            .justify_center()
-            .overflow_hidden()
-            .rounded(px(6.0))
-            .bg(skin.ground)
-            .map(|room| match &self.stage {
-                Stage::Shown(image) => room.child(
-                    img(Arc::clone(image))
-                        .size_full()
-                        .object_fit(ObjectFit::Contain),
-                ),
+        room(skin).map(|room| match &self.stage {
+            Stage::Shown(image) => room.child(
+                img(Arc::clone(image))
+                    .size_full()
+                    .object_fit(ObjectFit::Contain),
+            ),
 
-                Stage::Missing | Stage::Fetching(_) => {
-                    room.child(Glyph::new(Icon::Viewer).size(px(32.0)).colour(skin.muted))
-                }
-            })
+            Stage::Missing | Stage::Fetching(_) => room.child(
+                Glyph::new(Icon::Viewer)
+                    .size(px(self.glyph))
+                    .colour(skin.muted),
+            ),
+        })
     }
 }
 

@@ -1,5 +1,5 @@
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
-use tiller_protocol::calls::server::FileMetadata;
+use tiller_protocol::calls::files::ThumbnailInfo;
 
 use crate::Printer;
 
@@ -18,14 +18,20 @@ impl Printer {
         let file = &self.job().file;
         let folder = file.rsplit_once('/').map_or("", |(folder, _)| folder);
 
-        choose(self.metadata()?, folder, pixels)
+        let metadata = self.metadata()?;
+
+        choose(&metadata.thumbnails, metadata.modified, folder, pixels)
     }
 }
 
-fn choose(metadata: &FileMetadata, folder: &str, pixels: u32) -> Option<String> {
+pub(crate) fn choose(
+    thumbnails: &[ThumbnailInfo],
+    modified: Option<f64>,
+    folder: &str,
+    pixels: u32,
+) -> Option<String> {
     let fits = |side: u32| (1..=LONGEST_SIDE).contains(&side);
-    let usable: Vec<_> = metadata
-        .thumbnails
+    let usable: Vec<_> = thumbnails
         .iter()
         .filter(|picture| {
             fits(picture.width)
@@ -43,13 +49,13 @@ fn choose(metadata: &FileMetadata, folder: &str, pixels: u32) -> Option<String> 
 
     let path = served_at(folder, &best.relative_path)?;
 
-    Some(match metadata.modified {
+    Some(match modified {
         Some(modified) if modified.is_finite() => format!("{path}?modified={modified:.0}"),
         _ => path,
     })
 }
 
-fn longer(picture: &tiller_protocol::calls::files::ThumbnailInfo) -> u32 {
+fn longer(picture: &ThumbnailInfo) -> u32 {
     picture.width.max(picture.height)
 }
 
@@ -74,8 +80,6 @@ fn served_at(folder: &str, relative: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use tiller_protocol::calls::files::ThumbnailInfo;
-
     use super::*;
 
     fn picture(side: u32, relative_path: &str) -> ThumbnailInfo {
@@ -87,20 +91,13 @@ mod tests {
         }
     }
 
-    fn with(thumbnails: Vec<ThumbnailInfo>) -> FileMetadata {
-        FileMetadata {
-            thumbnails,
-            ..FileMetadata::default()
-        }
-    }
-
     #[test]
     fn the_smallest_picture_that_fills_its_room_is_taken_or_else_the_largest() {
-        let metadata = with(vec![
+        let pictures = [
             picture(32, "small.png"),
             picture(400, "large.png"),
             picture(300, "middle.png"),
-        ]);
+        ];
 
         for (pixels, name) in [
             (24, "small"),
@@ -109,23 +106,21 @@ mod tests {
             (999, "large"),
         ] {
             assert_eq!(
-                choose(&metadata, "", pixels),
+                choose(&pictures, None, "", pixels),
                 Some(format!("/server/files/gcodes/{name}.png"))
             );
         }
 
-        assert_eq!(choose(&with(Vec::new()), "", 100), None);
+        assert_eq!(choose(&[], None, "", 100), None);
     }
 
     #[test]
     fn a_path_is_encoded_segment_by_segment_and_renewed_with_its_file() {
-        let metadata = FileMetadata {
-            modified: Some(1_706_359_465.49),
-            ..with(vec![picture(300, ".thumbs/50% ł#?-300x300.png")])
-        };
+        let pictures = [picture(300, ".thumbs/50% ł#?-300x300.png")];
+        let modified = Some(1_706_359_465.49);
 
         assert_eq!(
-            choose(&metadata, "my parts/new", 100).unwrap(),
+            choose(&pictures, modified, "my parts/new", 100).unwrap(),
             "/server/files/gcodes/my%20parts/new/.thumbs/50%25%20%C5%82%23%3F-300x300.png\
              ?modified=1706359465"
         );
@@ -148,7 +143,7 @@ mod tests {
         for picture in hostile {
             let path = picture.relative_path.clone();
 
-            assert_eq!(choose(&with(vec![picture]), "", 100), None, "{path}");
+            assert_eq!(choose(&[picture], None, "", 100), None, "{path}");
         }
     }
 }

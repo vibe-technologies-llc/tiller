@@ -180,7 +180,7 @@ impl Shell {
         self.page = (parts.is_some() || banner.is_some()).then(|| {
             let controls = controls.clone();
 
-            cx.new(|cx| PageArea::new(&self.desk, banner, parts, controls, cx))
+            cx.new(|cx| PageArea::new(&self.desk, banner, parts, controls, window, cx))
         });
         self.following = controls.map(|controls| self.follow_one(controls.connection, cx));
     }

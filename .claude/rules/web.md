@@ -48,6 +48,9 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
 
 - **A page is a file in `pages/`, and each of its cards a file in the folder of the page.** What a card follows is a function
   returning its memo (`follow_the_print`), which the tests count.
+- **A list of thousands draws the rows in sight only**, at places worked out by `InSight`, in the page's own scroll. `Pane` is
+  that scroll: a page takes it from the context to follow it and to come back to its place.
+- **`HistoryView` outlives the page of the history**, so going back from a print finds the tab, the search and the place.
 - **Tests run natively**, over `Link::over(session)`, which has no socket: the bench takes the frames and answers them. The
   clock of the browser is `browser/still_clock.rs` there.
 - **The dashboard has two columns from 1200 px**, as in the desktop app: the print, what tunes it, the outputs and the
@@ -61,7 +64,7 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
 - **The rows of the macros all stay in the page**, `hidden` while folded away or not found, so what was typed into one is
   still there after a search.
 - **Links are plain `<a href>`.** `Router` catches the clicks it can serve and leaves modified ones to the browser.
-  It is ours because ten flat pages do not need `leptos_router`.
+  It is ours because ten pages, one of them with a page for each print (`/history/ID`), do not need `leptos_router`.
 - **Dialogs are drawn into `#dialogs`**, and what lies in `.behind-dialogs` turns `inert`, which keeps focus in.
   The header stays outside both: the emergency stop works over an open question. A dialog focuses its safe
   answer and gives focus back to what opened it.

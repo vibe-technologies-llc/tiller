@@ -60,6 +60,27 @@ browser has every control someone in the native app has.
   stays open.
 - Keyboard reach and visible focus on everything; no meaning by colour alone.
 
+# The history
+
+- **It is read only once a page wants it.** `Session::read_prints` takes a `Reach`, a count or a moment to go back to, and
+  the session asks for one page of `server.history.list` after another until it is there. Reaches add up. Each page begins
+  with the last print known, which shows whether something was put in or taken out between two pages; if so it starts over.
+- **`notify_history_changed` keeps it right.** A new connection reads everything anew behind what is shown. Neither
+  Moonraker nor `tillerd` announces an entry that another client deleted, so it stays until the next reading.
+- **`read_prints(reach)` stops at a run of older prints**, not at the first: the list is in the order of the entries, and a
+  clock that was set puts a print out of place.
+- **Every figure of a span comes from the entries**, those of all time from `server.history.totals`, which still counts
+  prints whose entry was deleted. `Statistics` says so in its notes, and shows the glance at the last 30 days only once
+  they are all read.
+- **A print belongs to the local day it began**, also one over midnight, and only one that ended is counted. `Day` works on the calendar, so a day
+  of 23 or 25 hours is one day; the offset from UTC is handed in as a function of the moment.
+- **A weight is the slicer's, scaled by what was used**, else worked out from length, diameter and density and marked with
+  "≈", else unknown and said so. It is never guessed. A cancelled print counts what it used.
+- **`BarSeries` places the bars, levels and names** in the pixels it is given, and finds the column under the pointer or
+  the next by key. `InSight` works out which rows of a long list to draw and how far to scroll to show one.
+- **Printing again is `Action::Start`**, offered only while the file is there and is the one that was printed.
+  `Action::DeletePrint` needs the server only, so it is offered while Klipper is away.
+
 # The session
 
 `Session` in `tiller-client` is the whole conversation, without the socket. Every moment handed to it is

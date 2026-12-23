@@ -145,8 +145,23 @@ fn what_an_older_or_a_newer_moonraker_sends_is_read() {
 fn the_pictures_of_a_job_are_found_in_its_metadata() {
     let job: HistoryJob = serde_json::from_value(documented_job()).unwrap();
 
-    let details = job.details().unwrap();
+    let details = job.details();
 
     assert_eq!(details.slicer.as_deref(), Some("PrusaSlicer"));
     assert_eq!(details.thumbnails[0].width, 32);
+}
+
+#[test]
+fn a_detail_of_an_unknown_shape_costs_only_itself() {
+    let mut job = documented_job();
+
+    job["metadata"]["layer_count"] = json!("many");
+    job["metadata"]["filament_total"] = json!(1200.5);
+
+    let job: HistoryJob = serde_json::from_value(job).unwrap();
+    let details = job.details();
+
+    assert_eq!(details.layer_count, None);
+    assert_eq!(details.filament_total, Some(1200.5));
+    assert_eq!(details.slicer.as_deref(), Some("PrusaSlicer"));
 }

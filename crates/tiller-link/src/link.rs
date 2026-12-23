@@ -4,7 +4,7 @@ use std::{
 };
 
 use parking_lot::Mutex;
-use tiller_client::{Action, Credential, Session, SessionError, Ticket};
+use tiller_client::{Action, Credential, Reach, Session, SessionError, Ticket};
 use tiller_protocol::{Call, calls::printer::Acknowledged};
 use tokio::runtime::Builder;
 
@@ -102,6 +102,18 @@ impl Link {
 
     pub fn sign_out(&self) -> Result<(), SessionError> {
         self.shared.change(Session::sign_out)
+    }
+
+    pub fn read_prints(&self, reach: Reach) {
+        self.shared.change(|session, _| session.read_prints(reach));
+    }
+
+    pub fn read_prints_again(&self) {
+        self.shared.change(|session, _| session.read_prints_again());
+    }
+
+    pub fn look_up_print(&self, id: &str) {
+        self.shared.change(|session, _| session.look_up_print(id));
     }
 
     pub fn check_now(&self) {

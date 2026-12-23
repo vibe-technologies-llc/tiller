@@ -12,6 +12,7 @@ pub struct HeaterSettings {
 pub struct ExtruderSettings {
     pub min_extrude_temp: Option<f64>,
     pub max_extrude_only_distance: Option<f64>,
+    pub filament_diameter: Option<f64>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]

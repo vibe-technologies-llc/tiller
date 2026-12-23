@@ -6,8 +6,8 @@ use std::collections::HashMap;
 use async_channel::{Receiver, Sender};
 use gpui::{Context, EventEmitter, Task};
 use tiller_client::{
-    Action, CallId, Changes, Credential, Notice, Offer, Session, SessionError, SessionOptions,
-    Ticket,
+    Action, CallId, Changes, Credential, Notice, Offer, Reach, Session, SessionError,
+    SessionOptions, Ticket,
 };
 use tiller_link::{Address, Link, LinkError, LinkOptions, Standing, Updates};
 use tiller_protocol::calls::{printer::Acknowledged, server::ClientKind};
@@ -105,6 +105,18 @@ impl Connection {
 
     pub fn sign_out(&self) -> Result<(), SessionError> {
         self.link.sign_out()
+    }
+
+    pub fn read_prints(&self, reach: Reach) {
+        self.link.read_prints(reach);
+    }
+
+    pub fn read_prints_again(&self) {
+        self.link.read_prints_again();
+    }
+
+    pub fn look_up_print(&self, id: &str) {
+        self.link.look_up_print(id);
     }
 
     pub fn check_now(&self) {

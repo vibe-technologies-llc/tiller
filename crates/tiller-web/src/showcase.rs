@@ -1,20 +1,27 @@
 use leptos::prelude::*;
-use tiller_client::{Action, Notice, Scale, Tone};
+use tiller_client::{
+    Action, BarSeries, Column, Figure, Notice, PrintRow, Ranked, Scale, Tone, Unit,
+};
 
 use crate::{
     controls::ActionButton,
+    pages::PrintLine,
     parts::{
+        bar_chart::BarChart,
         button::{Button, IconButton, Look},
         card::Card,
         choice::Choice,
         dialog::Dialog,
         empty::Empty,
+        figures::Figures,
         glow::Glow,
         icon::{Glyph, Icon},
         list::{List, Row},
         menu::{Menu, MenuDeed, MenuItem},
         number_field::NumberField,
         progress::Progress,
+        ranking::Ranking,
+        segments::Segments,
         slider::Slider,
         switch::Switch,
         tabs::Tabs,
@@ -56,6 +63,8 @@ pub fn Showcase() -> impl IntoView {
             <Lists />
             <Progresses />
             <Overlays />
+            <Statistics />
+            <Prints />
             <Icons />
             <Card title="Empty state">
                 <Empty
@@ -219,6 +228,7 @@ fn Choices() -> impl IntoView {
     let is_off = RwSignal::new(false);
     let selected = RwSignal::new(0);
     let step = RwSignal::new(1);
+    let span = RwSignal::new(1);
     let chosen = RwSignal::new("Nothing chosen yet".to_owned());
 
     let items = ["Rename", "Move", "Delete"]
@@ -253,6 +263,12 @@ fn Choices() -> impl IntoView {
                 <Glow glow=None />
                 <span>"and one that is off"</span>
             </div>
+            <Segments
+                label="Time"
+                names=vec!["7 days".to_owned(), "30 days".to_owned(), "All time".to_owned()]
+                selected=span
+                on_choose=move |index| span.set(index)
+            />
             <Tabs
                 label="Files"
                 names=vec!["G-code".to_owned(), "Configuration".to_owned(), "Logs".to_owned()]
@@ -385,6 +401,122 @@ fn Icons() -> impl IntoView {
     view! {
         <Card title="Icons">
             <ul class="icon-sheet">{icons}</ul>
+        </Card>
+    }
+}
+
+#[component]
+fn Statistics() -> impl IntoView {
+    let columns = (18..=31)
+        .map(|day| {
+            let metres = f64::from((day * 7) % 11 * (day % 4));
+
+            Column {
+                name: day.to_string(),
+                when: format!("{day} Dec"),
+                value: metres,
+                shown: format!("{metres:.2} m"),
+                note: "2 prints".to_owned(),
+            }
+        })
+        .collect();
+    let series = BarSeries {
+        unit: Unit::Metres,
+        grain: "day",
+        columns,
+    };
+    let figures = [
+        ("Prints", "42", ""),
+        ("Weight", "1.84 kg", "Of 40 of 42 prints"),
+        (
+            "Longest print",
+            "19 h 40 min",
+            "a_rather_long_name_for_a_bracket.gcode",
+        ),
+    ]
+    .map(|(label, value, note)| Figure {
+        label,
+        value: value.to_owned(),
+        note: note.to_owned(),
+    })
+    .to_vec();
+    let ranked = [
+        ("Finished", "36", 0.86, Some(Tone::Good)),
+        ("Cancelled", "4", 0.1, Some(Tone::Quiet)),
+        ("Cut off", "1", 0.02, Some(Tone::Warning)),
+        ("Failed", "1", 0.02, Some(Tone::Danger)),
+        ("PLA", "120.40 m", 0.7, None),
+    ]
+    .map(|(name, value, share, tone)| Ranked {
+        name: name.to_owned(),
+        value: value.to_owned(),
+        note: "What there is to say of it".to_owned(),
+        share,
+        tone,
+    })
+    .to_vec();
+
+    view! {
+        <Card title="Figures, bars and ranks">
+            <Figures figures />
+            <BarChart label="Filament" series=series.clone() line=0 />
+            <BarChart label="Hours" series=BarSeries { unit: Unit::Hours, ..series } line=1 />
+            <BarChart
+                label="Nothing"
+                series=BarSeries {
+                    columns: Vec::new(),
+                    ..BarSeries::default()
+                }
+                line=0
+            />
+            <Ranking label="Outcomes" ranked />
+        </Card>
+    }
+}
+
+#[component]
+fn Prints() -> impl IntoView {
+    let row = |outcome, tone, name: &str| PrintRow {
+        id: "000001".to_owned(),
+        name: name.to_owned(),
+        folder: "brackets".to_owned(),
+        outcome,
+        tone,
+        when: "Yesterday 23:40".to_owned(),
+        how_long: "12 h 40 min".to_owned(),
+        length: "120.40 m".to_owned(),
+        weight: "≈ 359.1 g".to_owned(),
+        picture: None,
+        is_under_way: false,
+        in_words: name.to_owned(),
+    };
+    let rows = [
+        row("Printing now", Tone::Good, "benchy.gcode"),
+        row(
+            "Klipper went away",
+            Tone::Danger,
+            "a_rather_long_name_for_a_bracket_v12.gcode",
+        ),
+    ];
+    let lines = rows
+        .into_iter()
+        .enumerate()
+        .map(|(index, row)| {
+            view! {
+                <li style=format!("--at:{index}")>
+                    <PrintLine row />
+                </li>
+            }
+        })
+        .collect_view();
+
+    view! {
+        <Card title="A print of the past">
+            <div class="prints" data-narrow=true>
+                <ul class="prints-list" style="--row:80px;--rows:2">
+                    {lines}
+                </ul>
+            </div>
         </Card>
     }
 }

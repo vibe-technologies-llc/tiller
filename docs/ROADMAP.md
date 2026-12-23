@@ -85,6 +85,9 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[S] Keys in a real secret store.** The Secret Service code has only met the desktop skill's pretender, the one for
   the Keychain and the Credential Manager has only been compiled. **Done when**, with the owner present, a printer that
   asks for a login is followed after a restart on GNOME, KDE, Windows and macOS, and a dismissed prompt is told in words.
+- **[S] One row of choices, one bar's rounding.** `Choice` and `Segments` are the same control twice in both apps, and the
+  website's `bar_chart.rs` repeats two helpers of the dashboard's chart. **Done when** each exists once and both pages look
+  as before.
 - **[S] A reason said once.** With Klipper shut down every slider of a card says so below itself, and "Fans and outputs" says it
   four times. In both. **Done when** a reason all of a card shares stands in it once.
 - **[M] [needs: Settings and themes] The dashboard laid out by its owner.** Which cards, in what order and how wide, and
@@ -115,10 +118,9 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[L] Files.** Folders, sorting, columns, search, thumbnails, upload by
   dropping, move, rename, delete, print, add to the queue; the configuration files with an editor that knows
   Klipper's syntax. In both. **Done when** `printer.cfg` can be edited and Klipper restarted from it.
-- **[L] History and statistics.** Every print with its picture, outcome, times and filament, filters, search, reprinting and
-  deleting. Totals and charts over a week, a month, a year and all time: prints, hours printed, filament by length and weight,
-  by material and by day, the share that succeeded and why others ended, the longest print, the files printed most.
-  In both. **Done when** the last month's filament and hours are one look away, and any print's own page tells all of it.
+- **[S] [decision] What the filament cost.** The history knows the weight of nearly every print by material, but no price.
+  Recommended: a price per kilogram for each material and a currency, typed in by the owner, kept in the server's database
+  so that every app has it, and nothing shown until one is there. **Done when** the owner has chosen and it is filed as work.
 - **[M] Queue.** Adding, ordering, counts, pausing. In both. **Done when** the
   order can be changed by dragging and by keyboard.
 - **[M] Bed mesh.** A surface that turns, a flat map, numbers, profiles, calibrating. In

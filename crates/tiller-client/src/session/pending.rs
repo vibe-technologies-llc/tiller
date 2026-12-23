@@ -5,6 +5,7 @@ use crate::ticket::Settle;
 pub enum Pending {
     Caller(Box<dyn Settle>),
     Own(Step),
+    Deletion { id: String, caller: Box<dyn Settle> },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -22,6 +23,15 @@ pub enum Step {
     GcodeStore,
     Metadata { file: String },
     PutBack,
+    Prints,
+    PrintTotals,
+    OnePrint,
+}
+
+impl Step {
+    fn is_about_klipper(&self) -> bool {
+        !matches!(self, Self::Prints | Self::PrintTotals | Self::OnePrint)
+    }
 }
 
 #[derive(Default)]
@@ -46,7 +56,7 @@ impl PendingCalls {
 
     pub fn forget_own(&mut self) {
         self.waiting
-            .retain(|_, pending| matches!(pending, Pending::Caller(_)));
+            .retain(|_, pending| !matches!(pending, Pending::Own(step) if step.is_about_klipper()));
     }
 
     pub fn take_all(&mut self) -> BTreeMap<i64, Pending> {

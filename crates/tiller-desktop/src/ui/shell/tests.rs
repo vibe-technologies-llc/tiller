@@ -1,4 +1,5 @@
 mod dashboard;
+mod history;
 mod server;
 mod signing_in;
 
@@ -244,6 +245,16 @@ impl Bench {
                 .map(|printer| printer.name.clone())
                 .collect()
         })
+    }
+
+    fn question(&self) -> Option<String> {
+        self.window
+            .read(|cx| self.shell.read(cx).overlays.read(cx).question())
+    }
+
+    fn warm_the_nozzle(&mut self, server: &Server, celsius: f64) {
+        server.report(&json!({"extruder": {"temperature": celsius}}));
+        self.until("the nozzle warms", |bench| bench.nozzle() == Some(celsius));
     }
 
     fn title(&mut self) -> String {

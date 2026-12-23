@@ -1,24 +1,32 @@
 use gpui::{
     AnyElement, App, Context, Entity, FocusHandle, IntoElement, Render, Window, div, prelude::*, px,
 };
-use tiller_client::{Action, Notice, Scale, Tone, format};
+use tiller_client::{
+    Action, BarSeries, Column, Figure, Notice, PrintRow, Ranked, Scale, Tone, Unit, format,
+};
 
 use crate::ui::{
     controls::{ActionButton, Controls, question_body},
     fonts::MONO,
     overlays::Overlays,
+    pages::print_line,
     parts::{
+        bar_chart::BarChart,
         button::{Button, Look},
         card::Card,
         choice::Choice,
         empty::Empty,
+        figures::Figures,
         glow::Glow,
         icon::{Glyph, Icon},
         labelled::Labelled,
         list::{Chosen, List},
         menu::{Menu, MenuItem, Trigger},
         number_field::{NumberField, Settled},
+        picture::Picture,
         progress::Progress,
+        ranking::Ranking,
+        segments::Segments,
         slider::Slider,
         switch::Switch,
         tabs::Tabs,
@@ -60,6 +68,7 @@ pub struct Showcase {
     sliders: [Entity<Slider>; 2],
     menu: Entity<Menu>,
     list: Entity<List>,
+    charts: [Entity<BarChart>; 3],
     is_sensing: bool,
     is_lit: bool,
     is_open: bool,
@@ -154,6 +163,7 @@ impl Showcase {
             sliders: Self::sliders(cx),
             menu,
             list,
+            charts: Self::charts(cx),
             is_sensing: true,
             is_lit: false,
             is_open: false,
@@ -258,6 +268,63 @@ impl Showcase {
         ]
     }
 
+    fn charts(cx: &mut Context<Self>) -> [Entity<BarChart>; 3] {
+        let metres = a_fortnight_of_metres();
+        let hours = BarSeries {
+            unit: Unit::Hours,
+            ..metres.clone()
+        };
+        let nothing = BarSeries {
+            columns: Vec::new(),
+            ..metres.clone()
+        };
+
+        [
+            ("Filament", 0, metres),
+            ("Hours", 1, hours),
+            ("Nothing", 0, nothing),
+        ]
+        .map(|(label, line, series)| cx.new(|cx| BarChart::new(label, line, series, cx)))
+    }
+
+    fn statistics(&self) -> Card {
+        let figures = [
+            ("Prints", "42", ""),
+            ("Weight", "1.84 kg", "Of 40 of 42 prints"),
+            (
+                "Longest print",
+                "19 h 40 min",
+                "a_rather_long_name_for_a_bracket.gcode",
+            ),
+        ]
+        .map(|(label, value, note)| Figure {
+            label,
+            value: value.to_owned(),
+            note: note.to_owned(),
+        })
+        .to_vec();
+        let ranked = [
+            ("Finished", "36", 0.86, Some(Tone::Good)),
+            ("Cancelled", "4", 0.1, Some(Tone::Quiet)),
+            ("Cut off", "1", 0.02, Some(Tone::Warning)),
+            ("Failed", "1", 0.02, Some(Tone::Danger)),
+            ("PLA", "120.40 m", 0.7, None),
+        ]
+        .map(|(name, value, share, tone)| Ranked {
+            name: name.to_owned(),
+            value: value.to_owned(),
+            note: "What there is to say of it".to_owned(),
+            share,
+            tone,
+        })
+        .to_vec();
+
+        Card::new("Figures, bars and ranks")
+            .child(Figures::new(figures, 3))
+            .children(self.charts.iter().cloned())
+            .child(Ranking::new("Outcomes", ranked))
+    }
+
     fn buttons(&self, cx: &Context<Self>) -> Card {
         let showcase = cx.entity();
 
@@ -359,6 +426,19 @@ impl Showcase {
         };
         let selecting = cx.entity();
         let choosing = cx.entity();
+        let spanning = cx.entity();
+        let segments = div().flex().child(Segments::new(
+            "segments",
+            "Time",
+            ["7 days", "30 days", "A year"],
+            self.tab,
+            move |index, _, cx| {
+                spanning.update(cx, |showcase, cx| {
+                    showcase.tab = index;
+                    cx.notify();
+                });
+            },
+        ));
 
         Card::new("Choices")
             .child(Choice::new(
@@ -406,6 +486,7 @@ impl Showcase {
                 },
             ))
             .child(format!("Panel {}", self.tab + 1))
+            .child(segments)
             .child(
                 cluster()
                     .child(self.menu.clone())
@@ -467,6 +548,8 @@ impl Render for Showcase {
                 Card::new("List, five thousand rows")
                     .child(div().h(px(240.0)).child(self.list.clone())),
             )
+            .child(self.statistics())
+            .child(prints(skin))
             .child(progresses())
             .child(icons(skin))
             .child(
@@ -514,6 +597,59 @@ impl Render for Example {
             Skin::of(cx),
         )
     }
+}
+
+fn a_fortnight_of_metres() -> BarSeries {
+    let columns = (18..=31)
+        .map(|day| {
+            let metres = f64::from((day * 7) % 11 * (day % 4));
+
+            Column {
+                name: day.to_string(),
+                when: format!("{day} Dec"),
+                value: metres,
+                shown: format!("{metres:.2} m"),
+                note: "2 prints".to_owned(),
+            }
+        })
+        .collect();
+
+    BarSeries {
+        unit: Unit::Metres,
+        grain: "day",
+        columns,
+    }
+}
+
+fn prints(skin: Skin) -> Card {
+    let rows = [
+        ("Printing now", Tone::Good, "benchy.gcode"),
+        (
+            "Klipper went away",
+            Tone::Danger,
+            "a_rather_long_name_for_a_bracket_v12.gcode",
+        ),
+    ]
+    .map(|(outcome, tone, name)| PrintRow {
+        id: "000001".to_owned(),
+        name: name.to_owned(),
+        folder: "brackets".to_owned(),
+        outcome,
+        tone,
+        when: "Yesterday 23:40".to_owned(),
+        how_long: "12 h 40 min".to_owned(),
+        length: "120.40 m".to_owned(),
+        weight: "≈ 359.1 g".to_owned(),
+        picture: None,
+        is_under_way: false,
+        in_words: name.to_owned(),
+    });
+
+    Card::new("A print of the past").children(rows.map(|row| {
+        div()
+            .h(px(80.0))
+            .child(print_line(&row, Picture::nothing_yet(skin), true, skin))
+    }))
 }
 
 fn column() -> gpui::Div {

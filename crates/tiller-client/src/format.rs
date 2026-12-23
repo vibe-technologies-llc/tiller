@@ -9,10 +9,14 @@ const DAY: u64 = 24 * HOUR;
 const MONTH: u64 = 30 * DAY;
 const YEAR: u64 = 365 * DAY;
 
+const HOURS_WITHOUT_MINUTES: u64 = 100 * HOUR;
+
 const DAYS_NAMED: i64 = 6;
 const WEEKDAYS: [&str; 7] = ["Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed"];
 
 const THOUSAND: f64 = 1000.0;
+const HUNDRED_METRES: f64 = 100_000.0;
+const KILOMETRE: f64 = 1_000_000.0;
 const SIZE_UNITS: [&str; 4] = ["kB", "MB", "GB", "TB"];
 
 pub fn temperature(celsius: Option<f64>) -> String {
@@ -34,6 +38,16 @@ pub fn duration(span: Duration) -> String {
         HOUR.. => format!("{} h {:02} min", seconds / HOUR, seconds % HOUR / MINUTE),
         MINUTE.. => format!("{} min {:02} s", seconds / MINUTE, seconds % MINUTE),
         _ => format!("{seconds} s"),
+    }
+}
+
+pub fn hours(span: Duration) -> String {
+    let seconds = span.as_secs();
+
+    match seconds {
+        HOURS_WITHOUT_MINUTES.. => format!("{} h", (seconds + HOUR / 2) / HOUR),
+        HOUR.. => format!("{} h {:02} min", seconds / HOUR, seconds % HOUR / MINUTE),
+        _ => duration(span),
     }
 }
 
@@ -61,6 +75,16 @@ pub fn length(millimetres: f64) -> String {
         with_unit(Some(millimetres), 1, "mm")
     } else {
         with_unit(Some(millimetres / THOUSAND), 2, "m")
+    }
+}
+
+pub fn total_length(millimetres: f64) -> String {
+    if millimetres >= KILOMETRE {
+        with_unit(Some(millimetres / KILOMETRE), 2, "km")
+    } else if millimetres >= HUNDRED_METRES {
+        with_unit(Some(millimetres / THOUSAND), 0, "m")
+    } else {
+        length(millimetres)
     }
 }
 
@@ -129,7 +153,7 @@ pub fn relative(moment: Duration, now: Duration) -> String {
     let past = now.checked_sub(moment);
     let distance = past.unwrap_or_else(|| moment.saturating_sub(now));
 
-    match (counted(distance.as_secs()), past) {
+    match (rough(distance.as_secs()), past) {
         (Some(span), Some(_)) => format!("{span} ago"),
         (Some(span), None) => format!("in {span}"),
         (None, _) => "just now".to_owned(),
@@ -163,7 +187,7 @@ pub fn clock(moment: Duration, now: Duration, seconds_east: impl Fn(Duration) ->
     }
 }
 
-fn counted(seconds: u64) -> Option<String> {
+fn rough(seconds: u64) -> Option<String> {
     let (count, unit) = match seconds {
         YEAR.. => (seconds / YEAR, "year"),
         MONTH.. => (seconds / MONTH, "month"),
@@ -172,9 +196,14 @@ fn counted(seconds: u64) -> Option<String> {
         MINUTE.. => (seconds / MINUTE, "minute"),
         _ => return None,
     };
+
+    Some(counted(usize::try_from(count).unwrap_or(usize::MAX), unit))
+}
+
+pub fn counted(count: usize, thing: &str) -> String {
     let plural = if count == 1 { "" } else { "s" };
 
-    Some(format!("{count} {unit}{plural}"))
+    format!("{count} {thing}{plural}")
 }
 
 fn with_unit(value: Option<f64>, decimals: usize, unit: &str) -> String {
@@ -229,6 +258,12 @@ mod tests {
         }
 
         assert_eq!(time_left(None), "–");
+        assert_eq!(total_length(99_500.0), "99.50 m");
+        assert_eq!(total_length(978_400.0), "978 m");
+        assert_eq!(total_length(2_222_300.0), "2.22 km");
+        assert_eq!(hours(seconds(2_700)), "45 min 00 s");
+        assert_eq!(hours(seconds(302_700)), "84 h 05 min");
+        assert_eq!(hours(seconds(4_440_000)), "1233 h");
     }
 
     #[test]

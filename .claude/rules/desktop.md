@@ -48,6 +48,11 @@ Every page is built this way.
   view is free again, so the callback may read or change the view.
 - **A page is a file in `ui/pages/`, and each of its cards a file in the folder of the page.** `PageArea` builds the page
   shown and drops the one left.
+- **A list of thousands in the page's own scroll** (`history/print_list.rs`) draws the rows `InSight` names, at places of
+  their own in an element of the full height, and is one tab stop with the keys of `LIST`. It has no entity for each row.
+  Its pictures are fetched a few at a time, only once scrolling rests, and the ones far away are dropped.
+- **A page that shows nothing of the printer's objects follows the topics alone**: the history hears `Topic::Prints` and
+  `Topic::Phase`. `a_temperature_does_not_draw_the_history_again` holds it.
 - **A view's own state** (a field being typed, a scroll) stays in the view.
 - **An action is an `ActionButton`, or goes through `Controls::press`**, which asks the action's `Question` and asks
   again if it changed meanwhile. A press returns an `Answer`, which a button waits on; the refusal itself becomes a
@@ -118,5 +123,6 @@ Every page is built this way.
 
 - `#[gpui::test]` with gpui's `test-support`. `ui/shell/tests/server.rs` is a scripted server on localhost that can go
   away and come back.
-- **`run_until_parked` draws nothing**: use `run_until_parked_with_frame`. A click by Enter needs the key's release too.
+- **`run_until_parked` draws nothing**: use `run_until_parked_with_frame`. A click by Enter needs the key's release too, and
+  no other key let go in between: press Tab and Enter one after the other.
 - gpui's timers stand still until `advance_clock`; the link's own run in real time.

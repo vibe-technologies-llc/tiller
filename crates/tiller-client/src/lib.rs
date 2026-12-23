@@ -1,6 +1,8 @@
 mod action;
 mod backoff;
+mod bars;
 mod blank;
+mod calendar;
 mod changes;
 mod chart;
 mod chart_moment;
@@ -12,6 +14,7 @@ pub mod format;
 mod history;
 mod hold;
 mod icon;
+mod in_sight;
 mod job_card;
 mod lamp;
 mod macro_form;
@@ -23,6 +26,7 @@ mod output;
 mod page;
 mod picture;
 mod printer;
+mod prints;
 mod readiness;
 mod scale;
 mod session;
@@ -43,7 +47,9 @@ mod typed_target;
 pub use self::{
     action::{Action, Axis, Homing, MacroArgument, Offer, Question, Reason},
     backoff::Backoff,
+    bars::{Bar, BarSeries, Bars, Column, Unit},
     blank::Blank,
+    calendar::{Day, Span},
     changes::{Answer, Changes, Topic},
     chart::{Chart, ChartLine, Mark, Plot, Stroke},
     chart_moment::{ChartMoment, ValueThen},
@@ -54,6 +60,7 @@ pub use self::{
     history::{Reading, TemperatureHistory},
     hold::Hold,
     icon::Icon,
+    in_sight::InSight,
     job_card::{Deed, Fact, JobCard},
     lamp::{Lamp, ShownLight, Tint},
     macro_form::MacroForm,
@@ -67,6 +74,10 @@ pub use self::{
     printer::{
         Channel, Channels, ExtruderLimits, Fan, FilamentSensor, Heater, Job, Klippy, Layer, Led,
         Light, LightColor, Macro, MacroParameter, Pin, PrintedObject, Printer, Sensor, TimeLeft,
+    },
+    prints::{
+        AboutPrint, Ending, Figure, FoundPrints, HistoryBlank, LookedUp, Outcome, PastPrint,
+        PrintHistory, PrintOrder, PrintRow, PrintSearch, Ranked, Reach, Section, Statistics,
     },
     readiness::Readiness,
     scale::{Misfit, Scale},

@@ -1,4 +1,5 @@
 mod dashboard;
+mod history;
 
 use gpui::{
     AnyView, Context, Entity, FontWeight, IntoElement, Render, Role, ScrollHandle, Window, div,
@@ -6,9 +7,14 @@ use gpui::{
 };
 use tiller_client::Page;
 
-pub use self::dashboard::Dashboard;
 #[cfg(test)]
 pub use self::dashboard::Draws;
+#[cfg(test)]
+pub use self::history::PrintList;
+pub use self::{
+    dashboard::Dashboard,
+    history::{History, print_line},
+};
 use crate::{
     desk::Desk,
     ui::{
@@ -21,15 +27,29 @@ use crate::{
 
 const WIDEST: f32 = 1360.0;
 
+enum Built {
+    Dashboard(Entity<Dashboard>),
+    History(Entity<History>),
+}
+
 pub struct PageArea {
     banner: Option<Entity<Banner>>,
     parts: Option<AnyView>,
     controls: Option<Controls>,
-    dashboard: Option<Entity<Dashboard>>,
+    page: Option<Built>,
     scroll: ScrollHandle,
     shown: Shown,
     #[cfg(test)]
     pub times_drawn: usize,
+}
+
+impl Built {
+    fn view(&self) -> AnyView {
+        match self {
+            Self::Dashboard(dashboard) => dashboard.clone().into(),
+            Self::History(history) => history.clone().into(),
+        }
+    }
 }
 
 impl PageArea {
@@ -38,16 +58,17 @@ impl PageArea {
         banner: Option<Entity<Banner>>,
         parts: Option<AnyView>,
         controls: Option<Controls>,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        cx.observe(desk, |area, desk, cx| {
+        cx.observe_in(desk, window, |area, desk, window, cx| {
             let shown = Shown::Page(desk.read(cx).page());
 
             if area.shown != shown {
                 area.shown = shown;
                 area.parts = None;
                 area.scroll = ScrollHandle::new();
-                area.build(cx);
+                area.build(window, cx);
                 cx.notify();
             }
         })
@@ -62,20 +83,26 @@ impl PageArea {
             banner,
             parts,
             controls,
-            dashboard: None,
+            page: None,
             scroll: ScrollHandle::new(),
             #[cfg(test)]
             times_drawn: 0,
         };
 
-        area.build(cx);
+        area.build(window, cx);
         area
     }
 
-    fn build(&mut self, cx: &mut Context<Self>) {
-        self.dashboard = match (self.shown, &self.controls) {
+    fn build(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.page = match (self.shown, &self.controls) {
             (Shown::Page(Page::Dashboard), Some(controls)) => {
-                Some(cx.new(|cx| Dashboard::new(controls, cx)))
+                Some(Built::Dashboard(cx.new(|cx| Dashboard::new(controls, cx))))
+            }
+
+            (Shown::Page(Page::History), Some(controls)) => {
+                Some(Built::History(cx.new(|cx| {
+                    History::new(controls.clone(), self.scroll.clone(), window, cx)
+                })))
             }
 
             _ => None,
@@ -84,7 +111,18 @@ impl PageArea {
 
     #[cfg(test)]
     pub fn dashboard(&self) -> Option<&Entity<Dashboard>> {
-        self.dashboard.as_ref()
+        match &self.page {
+            Some(Built::Dashboard(dashboard)) => Some(dashboard),
+            _ => None,
+        }
+    }
+
+    #[cfg(test)]
+    pub fn history(&self) -> Option<&Entity<History>> {
+        match &self.page {
+            Some(Built::History(history)) => Some(history),
+            _ => None,
+        }
     }
 }
 
@@ -99,7 +137,7 @@ impl Render for PageArea {
             Shown::Page(page) => page.title(),
             Shown::Parts => "Parts",
         };
-        let empty = match (self.shown, &self.dashboard) {
+        let empty = match (self.shown, &self.page) {
             (Shown::Page(page), None) => Some(Empty::new(
                 page.into(),
                 Page::NOT_BUILT_YET,
@@ -125,7 +163,7 @@ impl Render for PageArea {
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(title),
             )
-            .children(self.dashboard.clone())
+            .children(self.page.as_ref().map(Built::view))
             .children(empty)
             .children(self.parts.clone());
 

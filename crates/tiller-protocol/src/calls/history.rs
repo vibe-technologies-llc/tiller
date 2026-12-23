@@ -54,9 +54,24 @@ pub struct HistoryJob {
 }
 
 impl HistoryJob {
-    pub fn details(&self) -> Option<GcodeDetails> {
-        GcodeDetails::deserialize(&self.metadata).ok()
+    pub fn details(&self) -> GcodeDetails {
+        GcodeDetails::deserialize(&self.metadata).unwrap_or_else(|_| {
+            let known: Map<_, _> = self
+                .metadata
+                .iter()
+                .filter(|(key, value)| is_readable(key, value))
+                .map(|(key, value)| (key.clone(), value.clone()))
+                .collect();
+
+            GcodeDetails::deserialize(&known).unwrap_or_default()
+        })
     }
+}
+
+fn is_readable(key: &str, value: &Value) -> bool {
+    let alone = Map::from_iter([(key.to_owned(), value.clone())]);
+
+    GcodeDetails::deserialize(&alone).is_ok()
 }
 
 fn none_for_no_user<'de, D: Deserializer<'de>>(

@@ -36,6 +36,7 @@ struct Printer {
     forces_logins: bool,
     sign_ins: usize,
     heard: Vec<String>,
+    prints: Vec<Value>,
 }
 
 #[derive(Default)]
@@ -130,7 +131,12 @@ impl Printer {
         });
 
         let result = match method {
-            "server.info" => json!({"klippy_connected": true, "klippy_state": self.klippy}),
+            "server.info" => json!({
+                "klippy_connected": true,
+                "klippy_state": self.klippy,
+                "moonraker_version": "v0.9.3",
+                "components": ["history"]
+            }),
             "printer.info" => json!({
                 "state": self.klippy,
                 "state_message": format!("Klipper says {}", self.klippy),
@@ -149,6 +155,39 @@ impl Printer {
                     "relative_path": ".thumbs/benchy.png"
                 }]
             }),
+
+            "server.history.list" => {
+                let place = |name: &str| {
+                    usize::try_from(request["params"][name].as_u64().unwrap()).unwrap()
+                };
+                let page: Vec<_> = self
+                    .prints
+                    .iter()
+                    .skip(place("start"))
+                    .take(place("limit"))
+                    .collect();
+
+                json!({"count": page.len(), "jobs": page})
+            }
+
+            "server.history.totals" => json!({
+                "job_totals": {
+                    "total_jobs": self.prints.len(),
+                    "total_time": 500_000.0,
+                    "total_print_time": 400_000.0,
+                    "total_filament_used": 1_234_567.0,
+                    "longest_job": 90_000.0,
+                    "longest_print": 80_000.0
+                },
+                "auxiliary_totals": []
+            }),
+
+            "server.history.delete_job" => {
+                let id = &request["params"]["uid"];
+
+                self.prints.retain(|print| print["job_id"] != *id);
+                json!({"deleted_jobs": [id]})
+            }
 
             "server.temperature_store" => json!({}),
             "server.gcode_store" => json!({"gcode_store": []}),
@@ -190,6 +229,7 @@ impl Server {
             forces_logins: false,
             sign_ins: 0,
             heard: Vec::new(),
+            prints: Vec::new(),
         };
         let mut server = Self {
             port: 0,
@@ -241,6 +281,21 @@ impl Server {
             .extend(objects.as_object().unwrap().clone());
     }
 
+    pub fn that_printed(newest_first: Vec<Value>) -> Self {
+        let server = Self::start("ready", "standby");
+
+        server.printer.lock().prints = newest_first;
+        server
+    }
+
+    pub fn finish_a_print(&self, print: &Value) {
+        self.printer.lock().prints.insert(0, print.clone());
+        self.tell(
+            "notify_history_changed",
+            &json!([{"action": "finished", "job": print}]),
+        );
+    }
+
     pub fn that_forces_logins() -> Self {
         let server = Self::start("ready", "standby");
 
@@ -278,11 +333,11 @@ impl Server {
     }
 
     pub fn report(&self, status: &Value) {
-        let news = json!({
-            "jsonrpc": "2.0",
-            "method": "notify_status_update",
-            "params": [status, 2.0]
-        });
+        self.tell("notify_status_update", &json!([status, 2.0]));
+    }
+
+    fn tell(&self, method: &str, params: &Value) {
+        let news = json!({"jsonrpc": "2.0", "method": method, "params": params});
 
         self.news.send(news.to_string()).unwrap();
     }

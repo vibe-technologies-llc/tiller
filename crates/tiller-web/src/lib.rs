@@ -7,6 +7,7 @@ mod header;
 pub mod link;
 mod navigation;
 mod pages;
+mod pane;
 pub mod parts;
 mod routes;
 #[cfg(debug_assertions)]

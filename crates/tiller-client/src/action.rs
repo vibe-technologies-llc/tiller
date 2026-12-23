@@ -69,6 +69,10 @@ pub enum Action {
     ExcludeObject {
         name: String,
     },
+    DeletePrint {
+        id: String,
+        name: String,
+    },
     RestartKlipper,
     RestartFirmware,
 }
@@ -101,6 +105,7 @@ pub(crate) enum Order {
     Resume,
     Cancel,
     Start { file: String },
+    DeletePrint { id: String },
     RestartKlipper,
     RestartFirmware,
 }
@@ -169,6 +174,7 @@ impl Action {
             Self::Cancel => "Cancel print".to_owned(),
             Self::Start { .. } => "Print".to_owned(),
             Self::ExcludeObject { .. } => "Leave out".to_owned(),
+            Self::DeletePrint { .. } => "Delete entry".to_owned(),
             Self::RestartKlipper => "Restart Klipper".to_owned(),
             Self::RestartFirmware => "Restart firmware".to_owned(),
         }
@@ -201,6 +207,8 @@ impl Action {
             Self::Cancel => Order::Cancel,
             Self::RestartKlipper => Order::RestartKlipper,
             Self::RestartFirmware => Order::RestartFirmware,
+
+            Self::DeletePrint { id, .. } => Order::DeletePrint { id: id.clone() },
 
             Self::Start { file } => Order::Start {
                 file: script::checked_file(file)?,
@@ -279,6 +287,10 @@ impl Action {
             Phase::Refused => return Err(Reason::RefusedByServer),
             Phase::Opening => return Err(Reason::StillReading),
             Phase::Waiting | Phase::Live => {}
+        }
+
+        if matches!(self, Self::DeletePrint { .. }) {
+            return Ok(());
         }
 
         let may_restart = matches!(self, Self::RestartKlipper | Self::RestartFirmware);
@@ -363,6 +375,7 @@ impl Action {
             }
 
             Self::EmergencyStop
+            | Self::DeletePrint { .. }
             | Self::SetTemperature { .. }
             | Self::SetFan { .. }
             | Self::SetPin { .. }
@@ -395,6 +408,13 @@ impl Action {
                 format!("Leave out {name}?"),
                 "The rest of it is not printed. This cannot be undone.",
                 "Leave out",
+                "Keep it",
+            ),
+
+            Self::DeletePrint { name, .. } => (
+                format!("Delete the entry of {name}?"),
+                "This print is gone from the history for good. Its file stays.",
+                "Delete entry",
                 "Keep it",
             ),
 

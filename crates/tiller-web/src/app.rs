@@ -1,4 +1,4 @@
-use leptos::{html, prelude::*};
+use leptos::prelude::*;
 
 use crate::{
     banner::Banner,
@@ -7,7 +7,8 @@ use crate::{
     header::Header,
     link::{Feed, Link},
     navigation::Navigation,
-    pages::{self, NoSuchPage},
+    pages::{self, HistoryView, NoSuchPage, PrintPage},
+    pane::Pane,
     parts::{
         dialog::{LAYER_ID, OpenDialogs, PAGE_ID},
         toast::{ToastPile, Toasts},
@@ -23,12 +24,15 @@ pub fn App() -> impl IntoView {
     let link = Link::start(toasts);
     let router = Router::start();
     let open_dialogs = OpenDialogs::default();
+    let pane = Pane::new();
 
     listen_for_the_stop_key(link);
     provide_context(link);
     provide_context(router);
     provide_context(open_dialogs);
     provide_context(toasts);
+    provide_context(pane);
+    provide_context(HistoryView::new());
     provide_context(Controls::new(link));
 
     let hostname = link.follow(Feed::Printer, |session| {
@@ -41,14 +45,9 @@ pub fn App() -> impl IntoView {
 
     Effect::new(move |_| document().set_title(&title.read()));
 
-    let page = NodeRef::<html::Main>::new();
-
     Effect::new(move |_| {
         router.route();
-
-        if let Some(page) = page.get_untracked() {
-            page.set_scroll_top(0);
-        }
+        pane.scroll_to(0);
     });
 
     view! {
@@ -56,7 +55,13 @@ pub fn App() -> impl IntoView {
             <Header printer_name />
             <div class="behind-dialogs" inert=move || open_dialogs.cover_the_page()>
                 <Navigation />
-                <main class="page" id=PAGE_ID tabindex="-1" node_ref=page>
+                <main
+                    class="page"
+                    id=PAGE_ID
+                    tabindex="-1"
+                    node_ref=pane.node
+                    on:scroll=move |_| pane.was_scrolled()
+                >
                     <div class="page-inside">
                         <Banner printer_name />
                         {move || content(router.route())}
@@ -73,6 +78,7 @@ pub fn App() -> impl IntoView {
 fn content(route: Route) -> AnyView {
     match route {
         Route::Page(page) => pages::view(page),
+        Route::Print(id) => view! { <PrintPage id /> }.into_any(),
         #[cfg(debug_assertions)]
         Route::Parts => view! { <crate::showcase::Showcase /> }.into_any(),
         Route::Unknown => view! { <NoSuchPage /> }.into_any(),

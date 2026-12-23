@@ -49,6 +49,10 @@ pub enum PrinterAction {
     LeaveOut {
         part: String,
     },
+    DeletePrint {
+        id: String,
+        name: String,
+    },
     RestartKlipper,
     RestartFirmware,
 }
@@ -109,6 +113,7 @@ impl PrinterAction {
             | Self::Cancel
             | Self::Start { .. }
             | Self::LeaveOut { .. }
+            | Self::DeletePrint { .. }
             | Self::RestartKlipper
             | Self::RestartFirmware => Vec::new(),
         }
@@ -198,6 +203,7 @@ impl TryFrom<PrinterAction> for Action {
             PrinterAction::Cancel => Self::Cancel,
             PrinterAction::Start { file } => Self::Start { file },
             PrinterAction::LeaveOut { part } => Self::ExcludeObject { name: part },
+            PrinterAction::DeletePrint { id, name } => Self::DeletePrint { id, name },
             PrinterAction::RestartKlipper => Self::RestartKlipper,
             PrinterAction::RestartFirmware => Self::RestartFirmware,
         })
@@ -254,6 +260,7 @@ impl From<Action> for PrinterAction {
             Action::Cancel => Self::Cancel,
             Action::Start { file } => Self::Start { file },
             Action::ExcludeObject { name } => Self::LeaveOut { part: name },
+            Action::DeletePrint { id, name } => Self::DeletePrint { id, name },
             Action::RestartKlipper => Self::RestartKlipper,
             Action::RestartFirmware => Self::RestartFirmware,
         }
@@ -399,6 +406,10 @@ mod tests {
                 file: "a.gcode".into(),
             },
             PrinterAction::LeaveOut { part: "a".into() },
+            PrinterAction::DeletePrint {
+                id: "0000A1".into(),
+                name: "a.gcode".into(),
+            },
             PrinterAction::RestartKlipper,
             PrinterAction::RestartFirmware,
         ];

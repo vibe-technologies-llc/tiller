@@ -5,9 +5,10 @@ use web_sys::{Element, MouseEvent};
 
 const HOME: &str = "/";
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Route {
     Page(Page),
+    Print(String),
     #[cfg(debug_assertions)]
     Parts,
     Unknown,
@@ -25,6 +26,13 @@ impl Route {
             return Self::Parts;
         }
 
+        if let Some((folder, id)) = slug.split_once('/')
+            && folder == Page::History.slug()
+            && !id.contains('/')
+        {
+            return Self::Print(id.to_owned());
+        }
+
         if slug.is_empty() {
             Self::Page(Page::default())
         } else {
@@ -37,6 +45,20 @@ impl Route {
             HOME.to_owned()
         } else {
             format!("/{}", page.slug())
+        }
+    }
+
+    pub fn path_to_print(id: &str) -> String {
+        format!("{}/{id}", Self::path_to(Page::History))
+    }
+
+    fn page(&self) -> Option<Page> {
+        match self {
+            Self::Page(page) => Some(*page),
+            Self::Print(_) => Some(Page::History),
+            #[cfg(debug_assertions)]
+            Self::Parts => None,
+            Self::Unknown => None,
         }
     }
 }
@@ -65,8 +87,12 @@ impl Router {
         self.0.get()
     }
 
+    pub fn route_untracked(self) -> Route {
+        self.0.get_untracked()
+    }
+
     pub fn is_at(self, page: Page) -> bool {
-        self.route() == Route::Page(page)
+        self.0.with(Route::page) == Some(page)
     }
 
     fn go(self, path: &str) {
@@ -115,6 +141,16 @@ mod tests {
 
         assert_eq!(Route::of("/dashboard"), Route::Page(Page::Dashboard));
         assert_eq!(Route::of("/console/"), Route::Page(Page::Console));
+    }
+
+    #[test]
+    fn a_print_has_an_address_of_its_own_on_the_page_of_the_history() {
+        let route = Route::of(&Route::path_to_print("00002A"));
+
+        assert_eq!(route, Route::Print("00002A".to_owned()));
+        assert_eq!(route.page(), Some(Page::History));
+        assert_eq!(Route::of("/history/00002A/more"), Route::Unknown);
+        assert_eq!(Route::of("/history/"), Route::Page(Page::History));
     }
 
     #[test]
