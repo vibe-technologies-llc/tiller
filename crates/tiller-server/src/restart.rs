@@ -1,9 +1,9 @@
-use std::sync::Arc;
+use std::{path::Path, sync::Arc};
 
 use tiller_config::ConfigFile;
 use tokio::{sync::watch, task::spawn_blocking, time::timeout};
 
-use crate::{ApiError, App, Context};
+use crate::{ApiError, App, Context, files::linked_folders};
 
 #[derive(Debug)]
 pub enum Ended {
@@ -86,8 +86,15 @@ async fn read_again(app: &App) -> Result<ConfigFile, ApiError> {
         return Ok(app.config_file().clone());
     };
 
-    spawn_blocking(move || ConfigFile::load_under(&path, overrides))
-        .await
-        .map_err(|_| ApiError::HandlerPanicked)?
-        .map_err(ApiError::ConfigUnusable)
+    let home = app.host().home().map(Path::to_owned);
+
+    spawn_blocking(move || {
+        let file = ConfigFile::load_under(&path, overrides).map_err(ApiError::ConfigUnusable)?;
+
+        linked_folders(&file, home.as_deref()).map_err(ApiError::LinkedUnusable)?;
+
+        Ok(file)
+    })
+    .await
+    .map_err(|_| ApiError::HandlerPanicked)?
 }

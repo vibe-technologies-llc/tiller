@@ -188,6 +188,8 @@ pub enum ApiError {
     KlippersLogNotRolledOver,
     #[error("not started again, since {}", in_full(.0))]
     ConfigUnusable(#[source] ConfigError),
+    #[error("not started again, since {}", in_full(.0))]
+    LinkedUnusable(#[source] FilesError),
     #[error("Too many requests at once")]
     TooManyCalls,
     #[error("Maximum Number of Websocket Connections Reached")]
@@ -259,6 +261,7 @@ impl ApiError {
             | Self::LogUnknown(_)
             | Self::NoLogFile
             | Self::ConfigUnusable(_)
+            | Self::LinkedUnusable(_)
             | Self::AgentNameTaken(_)
             | Self::AgentMissing(_)
             | Self::EventsAreAgents
@@ -401,6 +404,9 @@ fn status_of_files(error: &FilesError) -> StatusCode {
         | FilesError::UnknownRoot(_)
         | FilesError::RootItself(_)
         | FilesError::LeadsNowhere(_)
+        | FilesError::LinkedHoldsTooMuch { .. }
+        | FilesError::LinkedIsReserved { .. }
+        | FilesError::LinkedMissing(_)
         | FilesError::NotKlipper(_)
         | FilesError::Missing(_)
         | FilesError::FolderMissing(_)

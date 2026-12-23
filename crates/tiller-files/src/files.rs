@@ -12,24 +12,24 @@ use parking_lot::{Mutex, RwLock};
 use rustix::fs::{FileType, fstatvfs};
 
 use crate::{
-    Access, Address, FilesError, ItemInfo, RelativePath, Reserved, Root, Usage,
+    Access, Address, FilesError, ItemInfo, Linked, RelativePath, Reserved, Root, Usage,
     handle::{Handle, is_endless, is_missing, kind},
     hold::InHand,
     known::Known,
-    places::{Places, depth},
+    places::{EVERYTHING, Places, depth},
     scratch::{is_scratch, name_of_this_run},
     spot::Spot,
-    standing::Standing,
+    standing::{Standing, is_git},
 };
 
 pub const LEFT_FREE: u64 = 64 * 1024 * 1024;
 const UNPACKED_AT_MOST: u64 = 4 * 1024 * 1024 * 1024;
-const GIT: &str = ".git";
 
 #[derive(Debug)]
 pub struct Files {
     pub(crate) own: Places,
     pub(crate) klippers: RwLock<Arc<Places>>,
+    linked: Linked,
     left_free: AtomicU64,
     pub(crate) unpacked_at_most: u64,
     pub(crate) labels_objects: bool,
@@ -61,6 +61,7 @@ impl Files {
         Self {
             own: Places::settled(roots, reserved),
             klippers: RwLock::default(),
+            linked: Linked::default(),
             left_free: AtomicU64::new(LEFT_FREE),
             unpacked_at_most: UNPACKED_AT_MOST,
             labels_objects: false,
@@ -75,6 +76,11 @@ impl Files {
 
     pub fn leave_free(&self, bytes: u64) {
         self.left_free.store(bytes, Ordering::Relaxed);
+    }
+
+    #[must_use]
+    pub fn following_links_into(self, linked: Linked) -> Self {
+        Self { linked, ..self }
     }
 
     #[must_use]
@@ -210,18 +216,23 @@ impl Files {
     pub(crate) fn standing(&self, real: &Path) -> Standing {
         let klippers = self.klippers();
 
-        let Some((root, inside)) = self
+        let root = self
             .own
             .roots
             .iter()
             .chain(&klippers.roots)
-            .filter_map(|root| Some((root, real.strip_prefix(root.folder()).ok()?)))
-            .max_by_key(|(root, _)| depth(root.folder()))
-        else {
-            return Standing::Outside;
+            .filter(|root| real.starts_with(root.folder()))
+            .max_by_key(|root| depth(root.folder()));
+
+        let (top, access) = match root {
+            Some(root) => (root.folder(), root.access()),
+            None if self.linked.may_lead_to(real) => (Path::new(EVERYTHING), Access::ReadOnly),
+            None => return Standing::Outside,
         };
 
-        if inside.iter().any(|name| name.eq_ignore_ascii_case(GIT)) {
+        let inside = real.strip_prefix(top).unwrap_or(real);
+
+        if inside.iter().any(is_git) {
             return Standing::Git;
         }
 
@@ -235,11 +246,11 @@ impl Files {
             .iter()
             .chain(&klippers.reserved)
             .filter(|reserved| real.starts_with(&reserved.path))
-            .find(|reserved| depth(&reserved.path) > depth(root.folder()));
+            .find(|reserved| depth(&reserved.path) > depth(top));
 
         match reserved {
             Some(reserved) => Standing::Reserved(reserved.name.clone()),
-            None => Standing::Open(root.access()),
+            None => Standing::Open(access),
         }
     }
 

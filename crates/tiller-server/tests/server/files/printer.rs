@@ -114,6 +114,17 @@ impl Printer {
         }
     }
 
+    pub async fn start_following_links_into(home: TempDir, linked: &[&str]) -> Self {
+        let mut config = Config::default();
+
+        config.files.linked = linked
+            .iter()
+            .map(|folder| home.path().join(folder))
+            .collect();
+
+        Self::start_installed(no_computer(), home, Limits::default(), config).await
+    }
+
     pub async fn start_beside_klipper(limits: Limits) -> Self {
         Self::start_beside_klipper_on(no_computer(), limits).await
     }

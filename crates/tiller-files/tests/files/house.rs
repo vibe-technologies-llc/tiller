@@ -8,7 +8,7 @@ use std::{
 use parking_lot::Mutex;
 use tempfile::TempDir;
 use tiller_files::{
-    Access, Address, Destination, Files, InUse, RelativePath, Reserved, Root, Usage,
+    Access, Address, Destination, Files, InUse, Linked, RelativePath, Reserved, Root, Usage,
 };
 
 #[derive(Debug, Default)]
@@ -45,6 +45,14 @@ impl House {
     }
 
     pub fn within(place: &Path) -> Self {
+        Self::built(place, &[])
+    }
+
+    pub fn following_links_into(folders: &[&str]) -> Self {
+        Self::built(&env::temp_dir(), folders)
+    }
+
+    fn built(place: &Path, linked: &[&str]) -> Self {
         let folder = tempfile::tempdir_in(place).unwrap();
         let at = |name: &str| folder.path().join(name);
 
@@ -54,18 +62,20 @@ impl House {
 
         fs::write(at("outside/secret"), "secret").unwrap();
 
+        let roots = [
+            Root::new("gcodes", at("gcodes"), Access::ReadWrite),
+            Root::new("config", at("config"), Access::ReadWrite),
+            Root::new("logs", at("logs"), Access::ReadOnly),
+            Root::new("docs", at("docs"), Access::ReadOnly),
+            Root::new("absent", at("absent"), Access::ReadOnly),
+        ];
+        let reserved = [Reserved::new("vault", at("gcodes/vault"))];
+        let linked = linked.iter().map(|name| at(name)).collect::<Vec<_>>();
+
+        let linked = Linked::apart_from(&linked, &roots, &reserved, &[]).unwrap();
+
         let printing = Arc::<Printing>::default();
-        let files = Files::open(
-            [
-                Root::new("gcodes", at("gcodes"), Access::ReadWrite),
-                Root::new("config", at("config"), Access::ReadWrite),
-                Root::new("logs", at("logs"), Access::ReadOnly),
-                Root::new("docs", at("docs"), Access::ReadOnly),
-                Root::new("absent", at("absent"), Access::ReadOnly),
-            ],
-            [Reserved::new("vault", at("gcodes/vault"))],
-            printing.clone(),
-        );
+        let files = Files::open(roots, reserved, printing.clone()).following_links_into(linked);
 
         Self {
             printing,

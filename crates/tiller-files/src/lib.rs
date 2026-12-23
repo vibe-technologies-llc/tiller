@@ -12,6 +12,7 @@ mod item;
 mod klipper;
 mod known;
 mod labelled;
+mod linked;
 mod listing;
 mod ours;
 mod package;
@@ -41,6 +42,7 @@ pub use self::{
     hold::{InUse, Usage},
     item::{DiskUse, ItemInfo, Permissions},
     klipper::KlippersLog,
+    linked::Linked,
     listing::{Entry, ListedFile, Listing, is_gcode, is_packaged_gcode, is_readable_gcode},
     picture::Picture,
     relative::RelativePath,

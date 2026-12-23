@@ -1,9 +1,11 @@
 use std::{
     fs,
-    path::{Path, PathBuf},
+    path::{self, Path, PathBuf},
 };
 
 use crate::{Access, Reserved, Root};
+
+pub const EVERYTHING: &str = "/";
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Places {
@@ -21,7 +23,7 @@ impl Places {
             reserved: reserved
                 .into_iter()
                 .map(|Reserved { name, path }| Reserved {
-                    path: as_far_as_it_exists(path),
+                    path: as_far_as_it_exists(&path),
                     name,
                 })
                 .collect(),
@@ -52,16 +54,16 @@ fn settled(root: Root) -> Option<Root> {
     (folder.is_dir() && folder.parent().is_some()).then(|| root.settled_at(folder))
 }
 
-fn as_far_as_it_exists(path: PathBuf) -> PathBuf {
-    let within_its_folder = || {
-        let folder = fs::canonicalize(path.parent()?).ok()?;
+pub fn as_far_as_it_exists(path: &Path) -> PathBuf {
+    let path = path::absolute(path).unwrap_or_else(|_| path.to_owned());
 
-        Some(folder.join(path.file_name()?))
-    };
+    path.ancestors()
+        .find_map(|above| {
+            let real = fs::canonicalize(above).ok()?;
+            let missing = path.strip_prefix(above).ok()?;
 
-    fs::canonicalize(&path)
-        .ok()
-        .or_else(within_its_folder)
+            Some(real.components().chain(missing.components()).collect())
+        })
         .unwrap_or(path)
 }
 

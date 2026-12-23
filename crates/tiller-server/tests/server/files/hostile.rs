@@ -113,6 +113,6 @@ async fn a_refusal_names_the_link() {
     assert_eq!(refused.status, 403);
     assert_eq!(
         refused.message(),
-        "the link config/usb leads out of the folders served here"
+        "the link config/usb leads out of the folders served here, and into none that `[files] linked` in tiller.toml lists"
     );
 }

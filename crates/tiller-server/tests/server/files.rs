@@ -7,6 +7,7 @@ mod hostile;
 mod job_queue;
 mod klipper;
 mod large;
+mod linked;
 mod logs;
 mod metadata;
 mod notices;

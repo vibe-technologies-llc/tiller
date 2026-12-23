@@ -81,6 +81,7 @@ pub struct KlippySection {
 pub struct FilesSection {
     pub data: Option<PathBuf>,
     pub klipper: Option<PathBuf>,
+    pub linked: Vec<PathBuf>,
     pub enable_object_processing: bool,
     pub queue_gcode_uploads: bool,
 }
@@ -177,6 +178,20 @@ mod tests {
 
         assert!(Config::load(&path).unwrap().files.enable_object_processing);
         assert!(!FilesSection::default().enable_object_processing);
+    }
+
+    #[test]
+    fn links_lead_nowhere_else_until_the_owner_lists_a_folder() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("tiller.toml");
+
+        fs::write(&path, "[files]\nlinked = [\"/home/pi/mainsail-config\"]\n").unwrap();
+
+        let said = Config::load(&path).unwrap().files;
+        let unsaid = FilesSection::default();
+
+        assert_eq!(said.linked, [Path::new("/home/pi/mainsail-config")]);
+        assert_eq!(unsaid.linked, Vec::<PathBuf>::new());
     }
 
     #[test]

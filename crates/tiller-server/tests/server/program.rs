@@ -32,6 +32,10 @@ fn free_port() -> u16 {
 }
 
 fn configure(folder: &Path, port: u16) {
+    configure_linking_to(folder, port, &[]);
+}
+
+fn configure_linking_to(folder: &Path, port: u16, linked: &[&Path]) {
     let folder_name = folder.display();
 
     fs::write(
@@ -39,7 +43,8 @@ fn configure(folder: &Path, port: u16) {
         format!(
             "[server]\naddress = \"127.0.0.1\"\nport = {port}\n\
              [klippy]\nsocket = \"{folder_name}/klippy.sock\"\n\
-             [files]\ndata = \"{folder_name}/data\"\nklipper = \"{folder_name}/klipper\"\n"
+             [files]\ndata = \"{folder_name}/data\"\nklipper = \"{folder_name}/klipper\"\n\
+             linked = {linked:?}\n"
         ),
     )
     .unwrap();
@@ -128,4 +133,37 @@ fn a_restart_reads_the_configuration_again_in_the_same_process_and_a_signal_stil
     };
 
     assert!(exit.success());
+}
+
+#[test]
+fn a_link_that_would_open_too_much_keeps_it_from_starting_and_says_why() {
+    let folder = tempfile::tempdir().unwrap();
+    let data = folder.path().join("data");
+
+    fs::create_dir(&data).unwrap();
+
+    for (listed, reason) in [
+        (folder.path(), "holds"),
+        (&data, "holds"),
+        (&data.join("database"), "reserved path 'database'"),
+    ] {
+        configure_linking_to(folder.path(), free_port(), &[listed]);
+
+        let ended = Command::new(env!("CARGO_BIN_EXE_tillerd"))
+            .arg("--config")
+            .arg(folder.path().join("tiller.toml"))
+            .output()
+            .unwrap();
+        let said = String::from_utf8(ended.stderr).unwrap();
+
+        assert!(!ended.status.success());
+        assert!(
+            said.contains(&format!(
+                "{} cannot be in `[files] linked`",
+                listed.display()
+            )),
+            "{said}"
+        );
+        assert!(said.contains(reason), "{said}");
+    }
 }

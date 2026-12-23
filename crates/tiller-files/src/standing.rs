@@ -1,4 +1,8 @@
+use std::ffi::OsStr;
+
 use crate::{Access, Permissions};
+
+pub const GIT: &str = ".git";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Standing {
@@ -16,4 +20,8 @@ impl Standing {
             Self::Git | Self::Reserved(_) | Self::Scratch | Self::Outside => Permissions::Nothing,
         }
     }
+}
+
+pub fn is_git(name: &OsStr) -> bool {
+    name.eq_ignore_ascii_case(GIT)
 }

@@ -42,6 +42,17 @@ trusted_proxies = ["192.168.1.2"]
 [`docs/remote.md`](docs/remote.md) takes you from nothing to your printer behind a login page of Cloudflare's, reached
 from anywhere.
 
+Installers of Mainsail's macros and of KAMP keep their files in a folder of their own and link them into `config`. Name
+those folders, and what is linked can be read:
+
+```toml
+[files]
+linked = ["/home/pi/mainsail-config", "/home/pi/Klipper-Adaptive-Meshing-Purging"]
+```
+
+Only links in `gcodes`, `config` and `logs` lead there, and nothing in there can be changed through `tillerd`. Write whole paths, `~` is not
+understood. `tillerd` does not start with a folder that holds more, such as `/home/pi` or `printer_data`.
+
 ## Trying it on a printer, and going back
 
 `tillerd` runs in a container beside Moonraker, or in its place, and one command brings Moonraker and Mainsail back

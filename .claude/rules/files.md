@@ -15,9 +15,23 @@ paths:
 - **Open first, then ask where it is.** `Handle` opens with `O_PATH`, which touches nothing, and reads the real path
   of what it holds from `/proc/self/fd`; `Files::standing` judges that path. Everything after goes through the
   handle, so a folder swapped for a link in between changes nothing. Never check a path and then open it.
-- **A symlink is followed only to somewhere inside a root**, and gets the narrower access of the two roots. Owners
-  do link folders, so a refusal names the link. A listing shows a link leading out with permissions `""`; an archive
-  leaves it out; a copy of a folder copies links as links.
+- **A symlink is followed only to somewhere inside a root**, and gets the narrower access of the two roots, **or into a
+  folder of `[files] linked`, read only.** Owners do link folders, so a refusal names the link and the setting, never where
+  the link leads. A listing shows a link leading out with permissions `""`; an archive leaves it out; a copy of a folder
+  copies links as links.
+- **A listed folder is no root** (`linked.rs`). It has no name and no address, so only a link in a root leads there, and it
+  is judged by the real path of what was opened, like all else. Installers link `mainsail.cfg` and KAMP's macros from
+  folders beside `config`, whose files are updated by their own `git pull`: so nothing in them is written, moved or deleted
+  through us, while the link itself is moved, replaced and deleted as one into a read-only root is. Where a root and a
+  listed folder overlap, the root's access counts. A link in it that leads out again is refused, unless to a root or another listed one.
+- **What is reserved wins over a listed folder, whichever is deeper**, `.git` in its own path included. A folder that holds the
+  home, a root, a reserved place of ours or `tiller.toml`, `/` above all, would open more than its owner can mean, and one
+  that lies in a reserved place of ours opens nothing: `Linked::apart_from` refuses both, at the start and at a
+  `server.restart`. Klipper's source is not asked about there, since Klipper may name another later; it is closed all the same.
+- **A listed folder that is not there is a warning in `server.info` until the next start**, and is followed once it comes, since Mainsail
+  may be installed later.
+- **A listed folder is not watched**, and nothing of ours goes stale by it: listings and downloads read the disk, and metadata counts
+  only while it is the file's. Its G-code has metadata but no images, which cannot be written beside it.
 - **Reserved folders** (`.git`, Klipper's source, secrets, the store) are never served or written. The deepest of
   roots and reserved paths wins, so `docs` is served out of Klipper's reserved source.
 - **Klipper's folder is the owner's `[files] klipper`, else what `info` names, else what it named last, else `~/klipper`.**
@@ -56,7 +70,7 @@ paths:
 - **An upload's fields come in any order**; Mainsail sends the file before saying where it goes. So it starts in the
   best folder known and is copied over if that turns out to be another disk.
 - **Differs from Moonraker on purpose**: an archive holds whole folders, not only their first level, and names them by
-  root; a linked file is as writable as the root it is in.
+  root; a linked file is as writable as the root it is in, and one in a listed folder is not.
 - **G-code is read as a stream.** Files are hundreds of megabytes on a machine with one gigabyte.
   Metadata reads the ends of the file and only as much of the middle as a question needs.
 - **`read_metadata` passes over a file once**: the first MiB beside its thumbnails, on to the end of the

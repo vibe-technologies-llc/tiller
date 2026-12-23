@@ -82,6 +82,8 @@ Docker `docker.service` if it was not, and leaves it enabled.
 - **Shut down or restart the computer**, or the services on it, Klipper's included, also from a macro. `RESTART` and
   `FIRMWARE_RESTART` work, as they go to Klipper itself. Else `sudo systemctl restart klipper` in a terminal.
 - **List serial devices and cameras** of the computer. Cameras already set up as an address work.
+- **Follow a link out of `printer_data`**, such as Mainsail's `mainsail.cfg`, also with `linked` under `[files]`: the folder it leads to is
+  not in the container.
 - **See a disk mounted into `printer_data` after it started**, until the container is started again.
 
 An installed package does all of these.

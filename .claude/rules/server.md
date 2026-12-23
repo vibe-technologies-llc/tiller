@@ -34,8 +34,8 @@ paths:
   costs a client its connection.
 - **`App::notify` tells everyone**, `Connection::notify` one client. Both only queue, so any code may call them.
 - **`server.restart` starts again in the same process**, which systemd does not notice and a print does not feel, so it
-  is not refused during one. The configuration is read before anything is stopped, and one that does not load refuses the
-  restart. Then every client is hung up on without a close frame, as after a restore, the one that asked after its answer.
+  is not refused during one. The configuration is read before anything is stopped, and one that does not load, or whose
+  `[files] linked` would keep `tillerd` from starting, refuses the restart. Then every client is hung up on without a close frame, as after a restore, the one that asked after its answer.
   `serve` returns `Ended::ToStartAgain`, and `main.rs` makes a new runtime. `Release` is over once nothing of the old
   `App` is left, the thread that watches the files included; until then the store is locked. Signals are watched on a
   thread that outlives every round, so none is missed between two.
@@ -371,7 +371,8 @@ What reaches a phone while no app is open (`docs/notices.md`). `notices.rs` hold
 `tiller.toml`, `/etc/tiller/tiller.toml` when installed. Every key has a default that works, so an empty
 or missing file runs; only a `[webcam.name]`, once written, needs its `stream_url`. An unknown key is refused by name, since that is what catches a typo; a key we
 retire stays accepted and warns. `server.config` shows clients the whole configuration, so a secret in it
-needs a type that serialises as something else.
+needs a type that serialises as something else. A path is taken as it is written, best a whole one: `~` stands for nothing,
+and a relative one starts where `tillerd` was started.
 
 `--port`, `--socket` and `--data`, or `TILLER_PORT`, `TILLER_SOCKET` and `TILLER_DATA`, win over the file (`Overrides`), also after `server.restart` reads it again. `--healthcheck`
 asks the `tillerd` started the same way over HTTP; a 401 is an answer too, so a server that asks for a sign-in is well.

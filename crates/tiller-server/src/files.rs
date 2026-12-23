@@ -4,8 +4,8 @@ use std::{error::Error as _, path::Path, sync::Arc};
 
 use parking_lot::Mutex;
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC};
-use tiller_config::FilesSection;
-use tiller_files::{Access, Files, FilesError, KlippersLog, Reserved, Root, Usage};
+use tiller_config::{ConfigFile, FilesSection};
+use tiller_files::{Access, Files, FilesError, KlippersLog, Linked, Reserved, Root, Usage};
 use tokio::{sync::Semaphore, task::spawn_blocking};
 
 use self::klipper::WhereKlipperIs;
@@ -44,28 +44,55 @@ pub struct FileWork {
     warnings: Mutex<Vec<String>>,
 }
 
+pub(crate) fn linked_folders(file: &ConfigFile, home: Option<&Path>) -> Result<Linked, FilesError> {
+    let section = &file.config.files;
+    let (roots, reserved) = places_in(section);
+
+    let never_held = [home, file.path.as_deref()]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>();
+
+    Linked::apart_from(&section.linked, &roots, &reserved, &never_held)
+}
+
+fn places_in(section: &FilesSection) -> (Vec<Root>, Vec<Reserved>) {
+    let Some(data) = section.data_folder() else {
+        return Default::default();
+    };
+
+    let roots = vec![
+        Root::new(GCODES, data.join("gcodes"), Access::ReadWrite),
+        Root::new("config", data.join("config"), Access::ReadWrite),
+        Root::new("logs", data.join("logs"), Access::ReadOnly),
+    ];
+    let reserved = RESERVED_IN_DATA
+        .map(|(name, path)| Reserved::new(name, data.join(path)))
+        .to_vec();
+
+    (roots, reserved)
+}
+
 impl FileWork {
     pub(crate) fn new(
-        section: &FilesSection,
+        file: &ConfigFile,
         home: Option<&Path>,
         remembered: KlippersPlaces,
         limits: &Limits,
         usage: Arc<dyn Usage>,
-    ) -> Self {
-        let mut roots = Vec::new();
-        let mut reserved = Vec::new();
+    ) -> Result<Self, FilesError> {
+        let section = &file.config.files;
+        let linked = linked_folders(file, home)?;
+        let (roots, reserved) = places_in(section);
 
-        if let Some(data) = section.data_folder() {
-            roots.extend([
-                Root::new(GCODES, data.join("gcodes"), Access::ReadWrite),
-                Root::new("config", data.join("config"), Access::ReadWrite),
-                Root::new("logs", data.join("logs"), Access::ReadOnly),
-            ]);
-            reserved
-                .extend(RESERVED_IN_DATA.map(|(name, path)| Reserved::new(name, data.join(path))));
-        }
+        let warnings = linked
+            .missing()
+            .map(|error| error.to_string())
+            .inspect(|warning| tracing::warn!("{warning}"))
+            .collect();
 
         let files = Files::open(roots, reserved, usage)
+            .following_links_into(linked)
             .unpacking_at_most(limits.upload_bytes)
             .labelling_objects(section.enable_object_processing);
 
@@ -75,13 +102,13 @@ impl FileWork {
 
         where_klipper_is.serve_before_it_says(&files, &remembered);
 
-        Self {
+        Ok(Self {
             files: Arc::new(files),
             where_klipper_is,
             klippers: Mutex::new(remembered),
             long: Arc::new(Semaphore::new(limits.long_file_work)),
-            warnings: Mutex::default(),
-        }
+            warnings: Mutex::new(warnings),
+        })
     }
 
     pub fn all(&self) -> &Arc<Files> {

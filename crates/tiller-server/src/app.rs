@@ -93,12 +93,12 @@ impl App {
         Ok(Self(Arc::new(Shared {
             klippy,
             files: FileWork::new(
-                &file.config.files,
+                &file,
                 host.home(),
                 KlippersPlaces::remembered(&store),
                 &limits,
                 print.clone(),
-            ),
+            )?,
             cameras: CameraWork::new(&file.config.cameras, &host, &store, &limits)?,
             host,
             gcodes: GcodeWork::new(&limits),

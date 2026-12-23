@@ -24,10 +24,6 @@ what has to land first. Sections are in the order to work through them, and so a
 
 ## Files and jobs
 
-- **[M] Links out of the roots.** Installers link `mainsail.cfg` and KAMP's macros into `config` from folders
-  beside it, and those links are refused. `[files] linked` becomes a list of folders such links may lead to, read only and
-  empty by default, and the refusal names the setting. **Done when** a linked `mainsail.cfg` is read once its folder is
-  listed, cannot be changed through us, and is refused as before without the setting.
 - **[S] A package a full disk kept packed.** A `.ufp` that is copied in without room to unpack it counts as refused like a
   damaged one, so it stays packed until it changes or `tillerd` restarts. **Done when** it is unpacked once there is room.
 - **[M] The queue after a restart.** Queued jobs are lost when `tillerd` restarts, as in Moonraker. They are kept in a table

@@ -15,7 +15,9 @@ pub enum FilesError {
     UnknownRoot(String),
     #[error("the root {0} itself cannot be changed")]
     RootItself(String),
-    #[error("the link {0} leads out of the folders served here")]
+    #[error(
+        "the link {0} leads out of the folders served here, and into none that `[files] linked` in tiller.toml lists"
+    )]
     LeadsOut(String),
     #[error("the link {0} leads nowhere")]
     LeadsNowhere(String),
@@ -23,6 +25,19 @@ pub enum FilesError {
     Git,
     #[error("Access to file {file} forbidden by reserved path '{reserved}'")]
     Reserved { file: String, reserved: String },
+    #[error(
+        "{} cannot be in `[files] linked`, since it holds {}",
+        folder.display(),
+        holds.display()
+    )]
+    LinkedHoldsTooMuch { folder: PathBuf, holds: PathBuf },
+    #[error(
+        "{} cannot be in `[files] linked`, since it lies in the reserved path '{reserved}'",
+        folder.display()
+    )]
+    LinkedIsReserved { folder: PathBuf, reserved: String },
+    #[error("there is no folder {} yet, which `[files] linked` lists", .0.display())]
+    LinkedMissing(PathBuf),
     #[error("there is no Klipper in {}", .0.display())]
     NotKlipper(PathBuf),
     #[error("{} holds more than Klipper", .0.display())]
