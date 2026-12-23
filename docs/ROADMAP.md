@@ -102,10 +102,18 @@ what has to land first. Sections are in the order to work through them, and so a
   changes what a file does, a reference of the instructions Klipper takes and of the features slicers mark, told in words
   with their parameters, and a search by meaning ("wait for the bed" finds `M190`). **Done when** each has tests, a line of
   G-code is explained in words with its values, and a formatted file moves the printer exactly as before.
-- **[L] [needs: The language of G-code] The G-code editor.** Highlighting, formatting, what the instruction, parameter or
+- **[L] [needs: The language of G-code] Checking G-code before it runs.** One core in `tiller-gcode`: what Klipper would refuse to
+  read, and a dry run against the limits of the printer at hand for what it would refuse or carry out to somebody's regret: too
+  hot, extruding cold, moving before homing, out of bounds, the nozzle into the bed, heaters left on, a macro that switches a
+  protection off. Each finding has its line, its reason in words, how sure it is and, where there is one, the fix. The owner's
+  own limits on top. **Done when** each check has a file that sets it off and one that must not, and what every slicer in the
+  fixtures writes passes without a false alarm.
+- **[L] [needs: Checking G-code before it runs] The G-code editor.** Highlighting, formatting, what the instruction, parameter or
   feature under the cursor means, the search by meaning with a press that puts the instruction in, the printer's own
-  macros among them. For G-code files and for the `gcode:` of a macro. In both. **Done when** a stranger to G-code finds
-  how to wait for the bed, puts it into a file and saves it, and a 100 MB file opens without the window freezing.
+  macros among them. Mistakes are marked while typing, and the checks run before saving, each of which can be turned off. For
+  G-code files and for the `gcode:` of a macro. In both. **Done when** a stranger to G-code finds
+  how to wait for the bed, puts it into a file and saves it, and a 100 MB file opens without the window freezing,
+  and 600 °C typed for 60 is caught before it is saved.
 - **[L] Files.** Folders, sorting, columns, search, thumbnails, upload by
   dropping, move, rename, delete, print, add to the queue; the configuration files with an editor that knows
   Klipper's syntax. In both. **Done when** `printer.cfg` can be edited and Klipper restarted from it.
