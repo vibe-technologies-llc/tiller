@@ -5,14 +5,19 @@ mod console;
 mod error;
 pub mod format;
 mod history;
+mod hold;
+mod icon;
 mod notice;
+mod notices;
 mod options;
 mod page;
 mod printer;
 mod scale;
 mod session;
+mod shortcut;
 mod summary;
 mod ticket;
+mod trouble;
 
 pub use self::{
     action::{Action, Axis, Homing, MacroArgument, Offer, Question, Reason},
@@ -21,7 +26,10 @@ pub use self::{
     console::{Console, ConsoleEntry, ConsoleKind},
     error::SessionError,
     history::{Reading, TemperatureHistory},
+    hold::Hold,
+    icon::Icon,
     notice::Notice,
+    notices::{Notices, Told},
     options::{Credential, SessionOptions},
     page::Page,
     printer::{
@@ -30,6 +38,8 @@ pub use self::{
     },
     scale::{Misfit, Scale},
     session::{Known, Phase, Session},
+    shortcut::{STOP_KEY, Shortcut},
     summary::{Summary, Tone},
     ticket::{CallError, CallId, Ticket},
+    trouble::{Line, Trouble},
 };

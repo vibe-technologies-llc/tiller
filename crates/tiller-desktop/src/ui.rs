@@ -20,7 +20,6 @@ use self::{keys::bind_keys, skin::Skin};
 pub use self::{
     keys::{Quit, StopNow},
     navigation::Shown,
-    parts::icon::Icon,
     shell::{SMALLEST, Shell, USUAL},
 };
 

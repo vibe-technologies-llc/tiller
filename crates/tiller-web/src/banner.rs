@@ -1,7 +1,5 @@
-use std::time::Duration;
-
 use leptos::prelude::*;
-use tiller_client::{Phase, Summary, Tone, format};
+use tiller_client::{Line, Session, Summary, Trouble};
 
 use crate::{
     browser::{every_second, since_the_epoch, uptime},
@@ -15,11 +13,12 @@ use crate::{
     },
 };
 
-#[derive(Clone, Debug, PartialEq)]
-enum Trouble {
-    Reaching,
-    Away,
-    Klipper(Summary),
+fn line(standing: Standing) -> Line {
+    match standing {
+        Standing::Connecting { after: None } => Line::Reaching,
+        Standing::Connecting { .. } | Standing::Waiting { .. } => Line::Missed,
+        Standing::Connected => Line::Up,
+    }
 }
 
 #[component]
@@ -27,38 +26,36 @@ pub fn Banner(printer_name: Signal<String>) -> impl IntoView {
     let link = expect_link();
     let standing = link.standing();
 
-    let summary = link.follow(Feed::Printer, |session| {
-        let summary = session.summary();
-
-        (summary.is_trouble && session.phase() != Phase::Opening).then_some(summary)
-    });
-    let trouble = Memo::new(move |_| match standing.get() {
-        Standing::Connecting { after: None } => Some(Trouble::Reaching),
-        Standing::Connecting { .. } | Standing::Waiting { .. } => Some(Trouble::Away),
-        Standing::Connected => summary.get().map(Trouble::Klipper),
-    });
+    let with_klipper = link.follow(Feed::Printer, Session::trouble_with_klipper);
+    let trouble = Memo::new(move |_| Trouble::over(line(standing.get()), with_klipper.get()));
 
     move || {
-        trouble.get().map(|trouble| match trouble {
-            Trouble::Reaching => view! { <Reaching printer_name /> }.into_any(),
-            Trouble::Away => view! { <Away printer_name /> }.into_any(),
-            Trouble::Klipper(summary) => view! { <KlipperTrouble summary /> }.into_any(),
+        trouble.get().map(|trouble| {
+            let is_late = trouble == Trouble::Reaching;
+            let (tone, icon) = (toned(trouble.tone()), trouble.icon());
+
+            let inside = match &trouble {
+                Trouble::Reaching => ().into_any(),
+                Trouble::Away => view! { <Away /> }.into_any(),
+
+                Trouble::Klipper(summary) => {
+                    view! { <KlipperTrouble summary=summary.clone() /> }.into_any()
+                }
+            };
+
+            view! {
+                <section class="banner" class:is-late=is_late data-tone=tone>
+                    <Glyph icon />
+                    <h2>{move || trouble.headline(&printer_name.read())}</h2>
+                    {inside}
+                </section>
+            }
         })
     }
 }
 
 #[component]
-fn Reaching(printer_name: Signal<String>) -> impl IntoView {
-    view! {
-        <section class="banner is-late" data-tone=toned(Tone::Quiet)>
-            <Glyph icon=Icon::Waiting />
-            <h2>"Connecting to " {printer_name}</h2>
-        </section>
-    }
-}
-
-#[component]
-fn Away(printer_name: Signal<String>) -> impl IntoView {
+fn Away() -> impl IntoView {
     let link = expect_link();
     let standing = link.standing();
     let second = every_second();
@@ -68,65 +65,42 @@ fn Away(printer_name: Signal<String>) -> impl IntoView {
         Standing::Waiting { problem, .. } => Some(problem),
         Standing::Connected => None,
     };
+    let until = move || match standing.get() {
+        Standing::Waiting { until, .. } => Some(until),
+        Standing::Connecting { .. } | Standing::Connected => None,
+    };
     let next_attempt = move || {
         second.track();
 
-        match standing.get() {
-            Standing::Waiting { until, .. } => {
-                let wait = until.saturating_sub(uptime()).as_secs_f64().ceil();
-                let wait = Duration::try_from_secs_f64(wait).unwrap_or_default();
-
-                view! {
-                    "Trying again in "
-                    <span class="figures">{format::duration(wait)}</span>
-                    "."
-                }
-                .into_any()
-            }
-
-            _ => "Trying again now.".into_any(),
-        }
+        Trouble::next_attempt(until(), uptime())
     };
     let already_trying = move || {
-        matches!(standing.get(), Standing::Connecting { .. }).then(|| "Already trying".to_owned())
+        matches!(standing.get(), Standing::Connecting { .. })
+            .then(|| Trouble::ALREADY_TRYING.to_owned())
     };
 
     view! {
-        <section class="banner" data-tone=toned(Tone::Warning)>
-            <Glyph icon=Icon::Unplugged />
-            <h2>"No connection to " {printer_name}</h2>
-            <p>
-                {move || problem().map(LinkError::sentence)} " "
-                {next_attempt}
-            </p>
-            <Age />
-            <div class="banner-buttons">
-                <Button
-                    label="Try now"
-                    icon=Icon::Restart
-                    refused=already_trying
-                    on_press=move |()| link.check_now()
-                />
-            </div>
-        </section>
+        <p class="figures">{move || problem().map(LinkError::sentence)} " " {next_attempt}</p>
+        <Age />
+        <div class="banner-buttons">
+            <Button
+                label=Trouble::TRY_NOW
+                icon=Icon::Restart
+                refused=already_trying
+                on_press=move |()| link.check_now()
+            />
+        </div>
     }
 }
 
 #[component]
 fn KlipperTrouble(summary: Summary) -> impl IntoView {
     let Summary {
-        tone,
-        headline,
         words,
         advice,
         remedies,
         ..
     } = summary;
-    let icon = if tone == Tone::Danger {
-        Icon::Warning
-    } else {
-        Icon::Waiting
-    };
 
     let buttons = remedies
         .iter()
@@ -143,14 +117,10 @@ fn KlipperTrouble(summary: Summary) -> impl IntoView {
         .collect_view();
 
     view! {
-        <section class="banner" data-tone=toned(tone)>
-            <Glyph icon />
-            <h2>{headline}</h2>
-            {(!words.is_empty()).then(|| view! { <pre class="banner-words">{words}</pre> })}
-            {(!advice.is_empty()).then(|| view! { <p>{advice}</p> })}
-            <Age />
-            {(!remedies.is_empty()).then(|| view! { <div class="banner-buttons">{buttons}</div> })}
-        </section>
+        {(!words.is_empty()).then(|| view! { <pre class="banner-words">{words}</pre> })}
+        {(!advice.is_empty()).then(|| view! { <p>{advice}</p> })}
+        <Age />
+        {(!remedies.is_empty()).then(|| view! { <div class="banner-buttons">{buttons}</div> })}
     }
 }
 
@@ -164,13 +134,9 @@ fn Age() -> impl IntoView {
         second.track();
 
         old_since.get().map(|since| {
-            let age = format::relative(since, since_the_epoch());
+            let age = Trouble::age_of_what_is_shown(since, since_the_epoch());
 
-            view! {
-                <p class="banner-age">
-                    "Temperatures and job are as they were " {age} "."
-                </p>
-            }
+            view! { <p class="banner-age">{age}</p> }
         })
     };
 

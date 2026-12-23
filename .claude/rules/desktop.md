@@ -50,7 +50,7 @@ Every page is built this way.
 - **What cannot be pressed takes a reason** (`refused`), shown to the pointer and on focus. It stays reachable by
   keyboard, or nobody there would learn why.
 - **The parts are in `ui/parts`**, each in every state on `--page parts`. A new one is added there.
-- **Icons are `assets/icons/*.svg`**, the same strokes as the website's. gpui paints an SVG only with a text colour set.
+- **Icons are `tiller_client::Icon`**, served to gpui by `Assets`. gpui paints an SVG only with a text colour set.
 - **The system draws the title bar where it can.** `ui/frame.rs` draws ours when the window reports
   `Decorations::Client`, as on GNOME's Wayland; `--own-decorations` asks for it.
 - **Keys are in `ui/keys.rs`, a table for macOS and one for the rest.** `KeyBinding::new` panics on `secondary-`.

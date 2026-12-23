@@ -29,6 +29,8 @@ impl Page {
 
     pub const MOST_USED: [Self; 4] = [Self::Dashboard, Self::Files, Self::Console, Self::Cameras];
 
+    pub const NOT_BUILT_YET: &str = "Not built yet";
+
     pub fn title(self) -> &'static str {
         match self {
             Self::Dashboard => "Dashboard",
@@ -41,6 +43,21 @@ impl Page {
             Self::Cameras => "Cameras",
             Self::Machine => "Machine",
             Self::Settings => "Settings",
+        }
+    }
+
+    pub fn will_hold(self) -> &'static str {
+        match self {
+            Self::Dashboard => "The print, temperatures and movement will be here.",
+            Self::Files => "G-code files and Klipper's configuration will be here.",
+            Self::Queue => "Prints lined up to run one after another will be here.",
+            Self::History => "Finished prints, with time and filament, will be here.",
+            Self::Console => "What is sent to Klipper, and what it answers, will be here.",
+            Self::BedMesh => "The measured shape of the bed will be here.",
+            Self::Viewer => "The toolpaths of a file, layer by layer, will be here.",
+            Self::Cameras => "The printer's cameras will be here.",
+            Self::Machine => "The host's load, services and updates will be here.",
+            Self::Settings => "Themes, units and presets will be here.",
         }
     }
 

@@ -107,11 +107,13 @@ a {
   flex: none;
   width: 20px;
   height: 20px;
-  fill: none;
+}
+
+.glyph > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
   stroke: currentcolor;
-  stroke-width: 1.75;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 [data-tone="quiet"] {
@@ -308,6 +310,18 @@ a {
   font-size: 15px;
   font-weight: 600;
   cursor: pointer;
+}
+
+.stop-words {
+  display: grid;
+  line-height: 1.2;
+  text-align: left;
+}
+
+.stop-key {
+  display: none;
+  font-size: 11px;
+  font-weight: 400;
 }
 
 .stop:active {
@@ -567,6 +581,9 @@ a {
   width: 32px;
   height: 32px;
   color: var(--muted);
+}
+
+.empty > .glyph > svg {
   stroke-width: 1.1;
 }
 
@@ -1181,6 +1198,12 @@ button.row:hover {
   .number-field > input {
     height: 44px;
     font-size: 16px;
+  }
+}
+
+@media (min-width: 600px) and (hover: hover) and (pointer: fine) {
+  .stop-key {
+    display: block;
   }
 }
 

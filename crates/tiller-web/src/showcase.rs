@@ -307,14 +307,17 @@ fn Overlays() -> impl IntoView {
 
 #[component]
 fn Icons() -> impl IntoView {
-    let icons = Icon::ALL.map(|icon| {
-        view! {
-            <li>
-                <Glyph icon />
-                <span>{format!("{icon:?}")}</span>
-            </li>
-        }
-    });
+    let icons = Icon::ALL
+        .iter()
+        .map(|&icon| {
+            view! {
+                <li>
+                    <Glyph icon />
+                    <span>{format!("{icon:?}")}</span>
+                </li>
+            }
+        })
+        .collect_view();
 
     view! {
         <Card title="Icons">

@@ -2,7 +2,7 @@ use gpui::{
     AnyView, App, Context, FocusHandle, FontWeight, IntoElement, Render, Role, SharedString,
     Window, div, prelude::*, px,
 };
-use tiller_client::Notice;
+use tiller_client::{Notice, Notices};
 
 use crate::ui::{
     keys::{self, DIALOG},
@@ -10,14 +10,12 @@ use crate::ui::{
     skin::Skin,
 };
 
-const MOST_TOASTS: usize = 3;
 const DIALOG_WIDTH: f32 = 440.0;
 const TOAST_WIDTH: f32 = 400.0;
 
 pub struct Overlays {
     dialog: Option<Dialog>,
-    toasts: Vec<Toast>,
-    next_toast: usize,
+    notices: Notices,
 }
 
 struct Dialog {
@@ -27,18 +25,11 @@ struct Dialog {
     opened_from: Option<FocusHandle>,
 }
 
-struct Toast {
-    id: usize,
-    notice: Notice,
-    times: usize,
-}
-
 impl Overlays {
     pub fn new() -> Self {
         Self {
             dialog: None,
-            toasts: Vec::new(),
-            next_toast: 0,
+            notices: Notices::default(),
         }
     }
 
@@ -88,34 +79,16 @@ impl Overlays {
     }
 
     pub fn tell(&mut self, notice: Notice, cx: &mut Context<Self>) {
-        let known = self.toasts.iter().position(|toast| toast.notice == notice);
-
-        if let Some(index) = known {
-            let mut again = self.toasts.remove(index);
-
-            again.times += 1;
-            self.toasts.push(again);
-        } else {
-            self.toasts.push(Toast {
-                id: self.next_toast,
-                notice,
-                times: 1,
-            });
-            self.next_toast += 1;
-        }
-
-        if self.toasts.len() > MOST_TOASTS {
-            self.toasts.remove(0);
-        }
-
+        self.notices.tell(notice);
         cx.notify();
     }
 
     #[cfg(test)]
-    pub fn told(&self) -> Vec<(String, usize)> {
-        self.toasts
+    pub fn told(&self) -> Vec<(String, u32)> {
+        self.notices
+            .told()
             .iter()
-            .map(|toast| (toast.notice.words.clone(), toast.times))
+            .map(|told| (told.notice.words.clone(), told.times))
             .collect()
     }
 
@@ -171,18 +144,15 @@ impl Render for Overlays {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let skin = Skin::of(cx);
 
-        let toasts = self.toasts.iter().map(|toast| {
-            let id = toast.id;
-            let title = match toast.times {
-                1 => toast.notice.title.clone(),
-                times => format!("{} × {times}", toast.notice.title),
-            };
+        let toasts = self.notices.told().iter().map(|told| {
+            let id = told.id;
+            let title = told.title();
 
             div()
-                .id(id)
+                .id(("toast", id))
                 .debug_selector(|| "toast".to_owned())
                 .role(Role::Alert)
-                .aria_label(format!("{title}. {}", toast.notice.words))
+                .aria_label(format!("{title}. {}", told.notice.words))
                 .occlude()
                 .flex()
                 .items_start()
@@ -203,7 +173,7 @@ impl Render for Overlays {
                         .max_h(px(160.0))
                         .overflow_y_scroll()
                         .child(div().font_weight(FontWeight::SEMIBOLD).child(title))
-                        .child(toast.notice.words.clone()),
+                        .child(told.notice.words.clone()),
                 )
                 .child(
                     Button::icon_only("dismiss", "Dismiss", Icon::Close).on_press({
@@ -211,7 +181,7 @@ impl Render for Overlays {
 
                         move |_, cx| {
                             overlays.update(cx, |overlays, cx| {
-                                overlays.toasts.retain(|toast| toast.id != id);
+                                overlays.notices.dismiss(id);
                                 cx.notify();
                             });
                         }

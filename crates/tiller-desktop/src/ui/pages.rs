@@ -70,9 +70,11 @@ impl Render for PageArea {
             Shown::Parts => "Parts",
         };
         let empty = match (self.shown, &self.parts) {
-            (Shown::Page(page), None) => {
-                Some(Empty::new(page.into(), "Not built yet", will_hold(page)))
-            }
+            (Shown::Page(page), None) => Some(Empty::new(
+                page.into(),
+                Page::NOT_BUILT_YET,
+                page.will_hold(),
+            )),
 
             _ => None,
         };
@@ -110,20 +112,5 @@ impl Render for PageArea {
                     .child(inside),
             )
             .child(Scrollbar::new("page-scrollbar", &self.scroll))
-    }
-}
-
-fn will_hold(page: Page) -> &'static str {
-    match page {
-        Page::Dashboard => "The print, temperatures and movement will be here.",
-        Page::Files => "G-code files and Klipper's configuration will be here.",
-        Page::Queue => "Prints lined up to run one after another will be here.",
-        Page::History => "Finished prints, with time and filament, will be here.",
-        Page::Console => "What is sent to Klipper, and what it answers, will be here.",
-        Page::BedMesh => "The measured shape of the bed will be here.",
-        Page::Viewer => "The toolpaths of a file, layer by layer, will be here.",
-        Page::Cameras => "The printer's cameras will be here.",
-        Page::Machine => "The host's load, services and updates will be here.",
-        Page::Settings => "Themes, units and presets will be here.",
     }
 }

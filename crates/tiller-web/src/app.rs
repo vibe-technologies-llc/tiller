@@ -13,6 +13,7 @@ use crate::{
         toast::{ToastPile, Toasts},
     },
     routes::{Route, Router},
+    stop_key::listen_for_the_stop_key,
 };
 
 #[component]
@@ -23,6 +24,7 @@ pub fn App() -> impl IntoView {
     let router = Router::start();
     let open_dialogs = OpenDialogs::default();
 
+    listen_for_the_stop_key(link);
     provide_context(link);
     provide_context(router);
     provide_context(open_dialogs);

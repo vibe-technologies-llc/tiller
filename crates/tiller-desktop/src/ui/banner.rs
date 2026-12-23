@@ -4,7 +4,7 @@ use gpui::{
     AnyElement, Context, Entity, FontWeight, IntoElement, Render, Role, SharedString, Task, Window,
     div, prelude::*, px,
 };
-use tiller_client::{Phase, Summary, Tone, format};
+use tiller_client::{Line, Session, Summary, Tone, Trouble, format};
 use tiller_link::Standing;
 
 use crate::{
@@ -27,7 +27,7 @@ const SECOND: Duration = Duration::from_secs(1);
 pub struct Banner {
     desk: Entity<Desk>,
     controls: Controls,
-    trouble: Watch<Option<Summary>>,
+    with_klipper: Watch<Option<Summary>>,
     old_since: Watch<Option<Duration>>,
     remedies: Vec<Entity<ActionButton>>,
     offered: Vec<tiller_client::Action>,
@@ -42,11 +42,7 @@ impl Banner {
         cx.observe(&desk, |_, _, cx| cx.notify()).detach();
 
         Self {
-            trouble: Watch::new(connection, Feed::Printer, cx, |session| {
-                let summary = session.summary();
-
-                (summary.is_trouble && session.phase() != Phase::Opening).then_some(summary)
-            }),
+            with_klipper: Watch::new(connection, Feed::Printer, cx, Session::trouble_with_klipper),
             old_since: Watch::new(connection, Feed::Printer, cx, |session| {
                 session.known().old_since
             }),
@@ -76,7 +72,7 @@ impl Banner {
 
     fn follow_the_remedies(&mut self, cx: &mut Context<Self>) {
         let offered = self
-            .trouble
+            .with_klipper
             .get()
             .as_ref()
             .map_or(&[][..], |trouble| trouble.remedies);
@@ -111,62 +107,44 @@ impl Banner {
 
     fn age(&self, skin: Skin) -> Option<AnyElement> {
         self.old_since.get().map(|since| {
-            let age = format::relative(since, since_the_epoch());
-
             div()
                 .text_color(skin.muted)
-                .child(format!("Temperatures and job are as they were {age}."))
+                .child(Trouble::age_of_what_is_shown(since, since_the_epoch()))
                 .into_any_element()
         })
     }
 
-    fn away(&self, standing: &Standing, skin: Skin, cx: &mut Context<Self>) -> AnyElement {
+    fn away(&self, standing: &Standing, banner: Frame, skin: Skin) -> Frame {
         let problem = standing
             .problem()
             .map_or_default(|problem| format::sentence(&problem.to_string()));
-        let next_attempt = match standing {
-            Standing::Waiting { until, .. } => {
-                let wait = until.saturating_sub(since_the_epoch()).as_secs_f64().ceil();
-                let wait = Duration::try_from_secs_f64(wait).unwrap_or_default();
-
-                format!("Trying again in {}.", format::duration(wait))
-            }
-
-            _ => "Trying again now.".to_owned(),
+        let until = match standing {
+            Standing::Waiting { until, .. } => Some(*until),
+            Standing::Connecting { .. } | Standing::Connected | Standing::Closed => None,
         };
+        let next_attempt = Trouble::next_attempt(until, since_the_epoch());
         let already_trying =
-            matches!(standing, Standing::Connecting { .. }).then_some("Already trying");
+            matches!(standing, Standing::Connecting { .. }).then_some(Trouble::ALREADY_TRYING);
         let connection = self.controls.connection.clone();
 
-        frame(
-            Tone::Warning,
-            Icon::Unplugged,
-            format!("No connection to {}", self.printer_name(cx)),
-            skin,
-        )
-        .child(format!("{problem} {next_attempt}"))
-        .children(self.age(skin))
-        .child(
-            buttons().child(
-                Button::new("try-now", "Try now")
-                    .icon(Icon::Restart)
-                    .refused(already_trying)
-                    .on_press(move |_, cx| connection.read(cx).check_now()),
-            ),
-        )
-        .into_any_element()
+        banner
+            .child(format!("{problem} {next_attempt}"))
+            .children(self.age(skin))
+            .child(
+                buttons().child(
+                    Button::new("try-now", Trouble::TRY_NOW)
+                        .icon(Icon::Restart)
+                        .refused(already_trying)
+                        .on_press(move |_, cx| connection.read(cx).check_now()),
+                ),
+            )
     }
 
-    fn klipper_trouble(&self, trouble: &Summary, skin: Skin) -> AnyElement {
-        let icon = if trouble.tone == Tone::Danger {
-            Icon::Warning
-        } else {
-            Icon::Waiting
-        };
+    fn with_klipper(&self, summary: &Summary, banner: Frame, skin: Skin) -> Frame {
         let has_remedies = !self.remedies.is_empty();
 
-        frame(trouble.tone, icon, trouble.headline, skin)
-            .when(!trouble.words.is_empty(), |banner| {
+        banner
+            .when(!summary.words.is_empty(), |banner| {
                 banner.child(
                     div()
                         .id("words")
@@ -174,17 +152,25 @@ impl Banner {
                         .overflow_y_scroll()
                         .font_family(MONO)
                         .text_size(px(13.0))
-                        .child(trouble.words.clone()),
+                        .child(summary.words.clone()),
                 )
             })
-            .when(!trouble.advice.is_empty(), |banner| {
-                banner.child(trouble.advice)
+            .when(!summary.advice.is_empty(), |banner| {
+                banner.child(summary.advice)
             })
             .children(self.age(skin))
             .when(has_remedies, |banner| {
                 banner.child(buttons().children(self.remedies.iter().cloned()))
             })
-            .into_any_element()
+    }
+}
+
+fn line(standing: &Standing) -> Line {
+    match standing {
+        Standing::Connecting { after: None } => Line::Reaching,
+        Standing::Connecting { .. } | Standing::Waiting { .. } => Line::Missed,
+        Standing::Connected => Line::Up,
+        Standing::Closed => Line::Closed,
     }
 }
 
@@ -199,29 +185,21 @@ impl Render for Banner {
 
         self.count(is_counting, cx);
 
-        let shown = match &standing {
-            Standing::Connecting { after: None } => Some(
-                frame(
-                    Tone::Quiet,
-                    Icon::Waiting,
-                    format!("Connecting to {}", self.printer_name(cx)),
-                    skin,
-                )
-                .into_any_element(),
-            ),
+        let trouble = Trouble::over(line(&standing), self.with_klipper.get().clone());
+        let shown = trouble.map(|trouble| {
+            let banner = frame(
+                trouble.tone(),
+                trouble.icon(),
+                trouble.headline(&self.printer_name(cx)),
+                skin,
+            );
 
-            Standing::Connecting { .. } | Standing::Waiting { .. } => {
-                Some(self.away(&standing, skin, cx))
+            match &trouble {
+                Trouble::Reaching => banner,
+                Trouble::Away => self.away(&standing, banner, skin),
+                Trouble::Klipper(summary) => self.with_klipper(summary, banner, skin),
             }
-
-            Standing::Connected => self
-                .trouble
-                .get()
-                .as_ref()
-                .map(|trouble| self.klipper_trouble(trouble, skin)),
-
-            Standing::Closed => None,
-        };
+        });
 
         div().children(shown.map(|banner| div().pb(px(20.0)).child(banner)))
     }

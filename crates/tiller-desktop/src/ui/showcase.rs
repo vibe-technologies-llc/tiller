@@ -466,7 +466,7 @@ fn icons(skin: Skin) -> Card {
             .flex()
             .flex_wrap()
             .gap(px(12.0))
-            .children(Icon::ALL.map(|icon| {
+            .children(Icon::ALL.iter().map(|&icon| {
                 div()
                     .flex()
                     .flex_col()

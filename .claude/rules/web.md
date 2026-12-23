@@ -52,5 +52,8 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
 - **A button that is off stays focusable**, `aria-disabled` with a reason that a press shows, never `disabled`.
 - **Leptos writes a true boolean attribute without a value and leaves out a false one**: select `[data-on]`, not
   `[data-on="true"]`. ARIA states are written as the words `"true"` and `"false"`.
-- **Icons live in `parts/icon.rs`**, drawn on one grid with one stroke weight. The desktop app has the same strokes in
-  `assets/icons`: change both.
+- **Shift+Esc is caught at the window in the capture phase** by `stop_key.rs`, and goes no further, so no field or dialog
+  takes it for an Escape. A held Escape is swallowed too, with or without Shift: one press is one stop.
+- **Chrome and Firefox open their task manager with Shift+Esc**, but neither reserves it: the page is asked first, and
+  `prevent_default` keeps it. While the browser's own address or search bar has the focus, no page hears it.
+- **`Glyph` puts the file's own SVG into the page**, and `tiller.css` sets nothing on it but size, colour and weight.

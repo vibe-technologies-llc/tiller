@@ -11,6 +11,7 @@ pub mod parts;
 mod routes;
 #[cfg(debug_assertions)]
 mod showcase;
+mod stop_key;
 
 use leptos::mount::mount_to_body;
 use wasm_bindgen::prelude::wasm_bindgen;

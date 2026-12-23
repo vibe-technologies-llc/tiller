@@ -1,5 +1,5 @@
 use leptos::prelude::*;
-use tiller_client::{Action, Session, Tone, format};
+use tiller_client::{Action, STOP_KEY, Session, Tone, format};
 
 use crate::{
     link::{Feed, expect_link},
@@ -89,13 +89,16 @@ fn EmergencyStop() -> impl IntoView {
             type="button"
             class="stop"
             aria-label=Action::EmergencyStop.label()
+            aria-keyshortcuts=STOP_KEY.spelled_out
             aria-disabled=move || is_out_of_reach.get().then_some("true")
             on:click=move |_| {
                 link.emergency_stop();
             }
         >
             <Glyph icon=Icon::Stop />
-            <span>"Stop"</span>
+            <span class="stop-words">
+                "Stop" <span class="stop-key">{STOP_KEY.shown}</span>
+            </span>
         </button>
     }
 }

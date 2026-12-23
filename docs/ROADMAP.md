@@ -79,11 +79,11 @@ what has to land first. Sections are in the order to work through them, and so a
 
 ## The apps
 
-- **[S] A key for the emergency stop on the website.** The desktop app has Shift+Esc, from any field and behind any
-  dialog. **Done when** the same key on the website stops the simulator from a text field.
-- **[S] Shared words and icons.** The website draws its own copies of `assets/icons`, and page descriptions, a banner's
-  words, a slider's hold and the pile of toasts are written once for each app. **Done when** all of them come from
-  `tiller-client` or one folder.
+- **[S] One stop for one press in the desktop app.** Shift+Esc held down sends an emergency stop for every repeat of the
+  key; the website sends one. **Done when** a test holds the key and one stop is heard.
+- **[S] The header's job in one place.** `ShownJob`, what the header says of the print and in which tone, is written once
+  for each app, and with an unknown time left the website shows a dash where the desktop app shows nothing. **Done when**
+  both take it from `tiller-client`.
 - **[S] An API key or a user for each saved printer.** In the desktop app, kept in the system's
   secret store, never in `desktop.toml`. **Done when** a printer that asks for a login is followed after a restart.
 - **[S] One window.** A second start of the desktop app raises the open window, and a closed one comes back on macOS.

@@ -1,11 +1,11 @@
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use gpui::{
     App, Bounds, Context, DispatchPhase, FocusHandle, IntoElement, KeyDownEvent, MouseButton,
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Render, Role, SharedString, Task, Window,
     canvas, div, prelude::*, px, relative,
 };
-use tiller_client::Scale;
+use tiller_client::{Hold, Scale};
 
 use crate::{
     connection::{Answer, Outcome},
@@ -14,7 +14,6 @@ use crate::{
 
 const THUMB: Pixels = px(20.0);
 const LEAP: f64 = 10.0;
-const UNTIL_THE_PRINTER_REPORTS: Duration = Duration::from_millis(600);
 
 type OnRelease = Box<dyn Fn(f64, &mut Window, &mut App) -> Option<Answer>>;
 
@@ -28,31 +27,8 @@ pub struct Slider {
     bounds: Bounds<Pixels>,
     focus: FocusHandle,
     waiting: Task<()>,
+    made: Instant,
     on_release: OnRelease,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-enum Hold {
-    #[default]
-    Released,
-    Dragged(f64),
-    Sent(f64),
-}
-
-impl Hold {
-    fn shown(self, reported: f64) -> f64 {
-        match self {
-            Self::Released => reported,
-            Self::Dragged(value) | Self::Sent(value) => value,
-        }
-    }
-
-    fn let_go(self) -> Self {
-        match self {
-            Self::Sent(_) => Self::Released,
-            Self::Released | Self::Dragged(_) => self,
-        }
-    }
 }
 
 impl Slider {
@@ -74,6 +50,7 @@ impl Slider {
             bounds: Bounds::default(),
             focus: cx.focus_handle().tab_stop(true),
             waiting: Task::ready(()),
+            made: cx.background_executor().now(),
             on_release: Box::new(on_release),
         }
     }
@@ -114,6 +91,7 @@ impl Slider {
 
     fn send(&mut self, value: f64, window: &mut Window, cx: &mut Context<Self>) {
         self.hold = Hold::Sent(value);
+        self.waiting = Task::ready(());
         cx.notify();
 
         let slider = cx.weak_entity();
@@ -129,31 +107,44 @@ impl Slider {
 
             slider.update(cx, |slider, cx| {
                 slider.on_release = on_release;
-                slider.wait_for(answer, Hold::Sent(value), cx);
+                slider.wait_for(answer, cx);
             });
         });
     }
 
-    fn wait_for(&mut self, answer: Option<Answer>, sent: Hold, cx: &mut Context<Self>) {
+    fn wait_for(&mut self, answer: Option<Answer>, cx: &mut Context<Self>) {
         self.waiting = cx.spawn(async move |this, cx| {
             let outcome = match answer {
                 Some(answer) => answer.recv().await.unwrap_or(Outcome::Refused),
                 None => Outcome::Refused,
             };
 
-            if outcome == Outcome::Done {
-                cx.background_executor()
-                    .timer(UNTIL_THE_PRINTER_REPORTS)
-                    .await;
-            }
-
             let _the_slider_may_be_gone = this.update(cx, |slider, cx| {
-                if slider.hold == sent {
-                    slider.hold = sent.let_go();
-                    cx.notify();
+                let now = slider.now(cx);
+
+                match outcome {
+                    Outcome::Done => slider.hold.taken(now),
+                    Outcome::Refused => slider.hold.refused(),
                 }
+
+                cx.notify();
             });
+
+            while let Ok(Some(left)) = this.update(cx, Self::settle) {
+                cx.background_executor().timer(left).await;
+            }
         });
+    }
+
+    fn settle(&mut self, cx: &mut Context<Self>) -> Option<Duration> {
+        let left = self.hold.settle(self.now(cx));
+
+        cx.notify();
+        left
+    }
+
+    fn now(&self, cx: &App) -> Duration {
+        cx.background_executor().now().duration_since(self.made)
     }
 
     fn press_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -309,16 +300,59 @@ fn bar() -> gpui::Div {
 
 #[cfg(test)]
 mod tests {
+    use gpui::TestAppContext;
+
     use super::*;
+    use crate::ui::prepare;
 
-    #[test]
-    fn the_hand_wins_while_it_drags_and_the_printer_once_it_has_answered() {
-        let shown = |hold: Hold| hold.shown(30.0);
+    const PERCENT: Scale = Scale {
+        lowest: 0.0,
+        highest: 100.0,
+        step: 1.0,
+        decimals: 0,
+    };
+    const REPORTED: f64 = 30.0;
+    const LONG_ENOUGH_TO_REPORT: Duration = Duration::from_secs(1);
 
-        assert!((shown(Hold::Released) - 30.0).abs() < f64::EPSILON);
-        assert!((shown(Hold::Dragged(70.0)) - 70.0).abs() < f64::EPSILON);
-        assert!((shown(Hold::Sent(70.0)) - 70.0).abs() < f64::EPSILON);
-        assert!((shown(Hold::Sent(70.0).let_go()) - 30.0).abs() < f64::EPSILON);
-        assert_eq!(Hold::Dragged(80.0).let_go(), Hold::Dragged(80.0));
+    #[gpui::test]
+    fn a_value_sent_stays_until_the_printer_answered_and_had_time_to_report(
+        cx: &mut TestAppContext,
+    ) {
+        let (told, answer) = async_channel::bounded(1);
+
+        cx.update(prepare);
+
+        let (slider, mut window) = cx.add_window_view(|_, cx| {
+            let released = move |_, _: &mut Window, _: &mut App| Some(answer.clone());
+
+            Slider::new("Fan", REPORTED, PERCENT, "%", released, cx)
+        });
+
+        slider.update_in(&mut window, |slider, window, cx| {
+            slider.send(70.0, window, cx);
+        });
+        window.run_until_parked();
+        window.executor().advance_clock(LONG_ENOUGH_TO_REPORT);
+
+        assert_eq!(
+            slider.read_with(&window, |slider, _| slider.hold),
+            Hold::Sent(70.0)
+        );
+
+        told.try_send(Outcome::Done).unwrap();
+        window.run_until_parked();
+
+        assert!(matches!(
+            slider.read_with(&window, |slider, _| slider.hold),
+            Hold::Taken { .. }
+        ));
+
+        window.executor().advance_clock(LONG_ENOUGH_TO_REPORT);
+        window.run_until_parked();
+
+        assert_eq!(
+            slider.read_with(&window, |slider, _| slider.hold),
+            Hold::Released
+        );
     }
 }

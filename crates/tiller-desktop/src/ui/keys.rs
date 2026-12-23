@@ -7,7 +7,6 @@ pub const LIST: &str = "List";
 pub const DIALOG: &str = "Dialog";
 
 const STOP: &str = "shift-escape";
-pub const STOP_SHOWN: &str = "Shift+Esc";
 
 actions!(tiller, [Quit, StopNow, FocusNext, FocusPrevious]);
 

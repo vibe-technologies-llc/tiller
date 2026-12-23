@@ -1,34 +1,17 @@
-use std::time::Duration;
-
 use leptos::prelude::*;
-use tiller_client::Scale;
+use tiller_client::{Hold, Scale};
 
 use super::fresh_id;
-use crate::link::{Outcome, Sent, expect_link};
+use crate::{
+    browser::uptime,
+    link::{Outcome, Sent, expect_link},
+};
 
-const UNTIL_THE_PRINTER_REPORTS: Duration = Duration::from_millis(600);
+fn settle(hold: RwSignal<Hold>) {
+    let left = hold.try_update(|hold| hold.settle(uptime())).flatten();
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-enum Hold {
-    #[default]
-    Released,
-    Dragged(f64),
-    Sent(f64),
-}
-
-impl Hold {
-    fn shown(self, reported: f64) -> f64 {
-        match self {
-            Self::Released => reported,
-            Self::Dragged(value) | Self::Sent(value) => value,
-        }
-    }
-
-    fn let_go(self) -> Self {
-        match self {
-            Self::Sent(_) => Self::Released,
-            Self::Released | Self::Dragged(_) => self,
-        }
+    if let Some(left) = left {
+        set_timeout(move || settle(hold), left);
     }
 }
 
@@ -49,20 +32,13 @@ pub fn Slider(
 
     let outcome = link.outcome(sent.into());
 
-    let let_go_of = move |sent: Hold| {
-        if hold.get_untracked() == sent {
-            hold.set(sent.let_go());
-        }
-    };
-
     Effect::new(move |_| match outcome.get() {
         Outcome::Done => {
-            let sent = hold.get_untracked();
-
-            set_timeout(move || let_go_of(sent), UNTIL_THE_PRINTER_REPORTS);
+            hold.update(|hold| hold.taken(uptime()));
+            settle(hold);
         }
 
-        Outcome::Refused => let_go_of(hold.get_untracked()),
+        Outcome::Refused => hold.update(Hold::refused),
         Outcome::Nothing | Outcome::Waiting => {}
     });
 
@@ -117,25 +93,5 @@ pub fn Slider(
                 {refused}
             </p>
         </div>
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn is(left: f64, right: f64) -> bool {
-        (left - right).abs() < f64::EPSILON
-    }
-
-    #[test]
-    fn the_hand_wins_while_it_drags_and_the_printer_once_it_has_answered() {
-        let reported = 30.0;
-
-        assert!(is(Hold::Released.shown(reported), 30.0));
-        assert!(is(Hold::Dragged(70.0).shown(reported), 70.0));
-        assert!(is(Hold::Sent(70.0).shown(reported), 70.0));
-        assert!(is(Hold::Sent(70.0).let_go().shown(reported), 30.0));
-        assert_eq!(Hold::Dragged(80.0).let_go(), Hold::Dragged(80.0));
     }
 }

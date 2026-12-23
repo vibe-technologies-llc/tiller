@@ -2,7 +2,7 @@ use gpui::{
     AnyElement, Context, Entity, FocusHandle, FontWeight, IntoElement, Render, Role, SharedString,
     Window, div, prelude::*, px,
 };
-use tiller_client::{Action, Session, Tone, format};
+use tiller_client::{Action, STOP_KEY, Session, Tone, format};
 
 use crate::{
     connection::{Connection, Feed, Watch},
@@ -10,7 +10,6 @@ use crate::{
     ui::{
         controls::refusal_of,
         fonts::MONO,
-        keys::STOP_SHOWN,
         parts::{
             icon::{Glyph, Icon},
             menu::Menu,
@@ -264,7 +263,7 @@ impl Header {
             .track_focus(&self.stop)
             .role(Role::Button)
             .aria_label(Action::EmergencyStop.label())
-            .aria_keyshortcuts(STOP_SHOWN)
+            .aria_keyshortcuts(STOP_KEY.spelled_out)
             .aria_disabled(is_out_of_reach)
             .flex()
             .flex_none()
@@ -306,7 +305,7 @@ impl Header {
                         div()
                             .text_size(px(11.0))
                             .line_height(px(14.0))
-                            .child(STOP_SHOWN),
+                            .child(STOP_KEY.shown),
                     ),
             )
             .into_any_element()

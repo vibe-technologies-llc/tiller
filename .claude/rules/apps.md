@@ -23,7 +23,14 @@ browser has every control someone in the native app has.
 - **Every state is drawn**: not connected, Klipper starting, shut down with its reason, in error, ready,
   printing, paused. A page with nothing to show says what would put something there.
 - **Numbers do not jump.** Tabular figures, fixed decimals, room kept for the longest value.
-- **A slider sends on release**, and what the printer reports wins once it answers.
+- **A slider sends on release**, and what the printer reports wins once it answers. `Hold` decides which of the two is
+  shown: a view tells it the answer and calls `settle` again after the time it returns.
+- **`Icon` is the list of icons**, one for each file of `assets/icons`, with its drawing and the page it stands for. A new
+  one is a file and a line in `icon.rs`.
+- **`Trouble` words the banner**, `Page::will_hold` an empty page, and `Notices` is the pile of toasts: three at once, equal
+  ones counted as one, none leaving by itself, since a refusal nobody saw is worse than one too many.
+- **Shift+Esc stops the printer in every app with a keyboard**, `STOP_KEY` in words: from any field, over any dialog, which
+  stays open.
 - Keyboard reach and visible focus on everything; no meaning by colour alone.
 
 # The session
