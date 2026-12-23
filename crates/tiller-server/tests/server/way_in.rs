@@ -1049,6 +1049,26 @@ async fn a_restart_into_links_that_would_open_too_much_is_refused() {
 }
 
 #[tokio::test]
+async fn a_restart_into_a_path_that_would_hide_ours_is_refused() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("tiller.toml");
+
+    let file = ConfigFile::load(&path).unwrap();
+    let server = Server::start_with(file, Limits::default()).await;
+
+    std::fs::write(&path, "[cameras.paths]\n\"/server\" = { port = 8080 }\n").unwrap();
+
+    let refused = server.http("POST /server/restart", &[], "").await;
+    let still_there = server.http("GET /server/info", &[], "").await;
+    let message = refused.json()["error"]["message"].to_string();
+
+    assert_eq!(refused.status, 400);
+    assert!(message.contains("/server"), "{message}");
+    assert!(message.contains("[cameras.paths]"), "{message}");
+    assert_eq!(still_there.status, 200);
+}
+
+#[tokio::test]
 async fn a_log_that_is_not_rolled_over_says_why() {
     let server = Server::start().await;
     let mut client = server.connect().await;

@@ -43,6 +43,32 @@ its address stays `tillerd`'s.
 
 Everything runs at the lowest priority, so a print does not notice.
 
+## Cameras of another streamer
+
+A streamer you already have, such as crowsnest, ustreamer, mjpg-streamer, camera-streamer or go2rtc, can stay. If its
+camera is set up as `/webcam/?action=stream`, nginx used to hand that to the streamer. Without nginx `tillerd` does it,
+once you name the path and the streamer's port in `tiller.toml`:
+
+```toml
+[cameras.paths]
+"/webcam" = { port = 8080 }
+"/go2rtc" = { port = 1984, path = "/api" }
+```
+
+`/webcam/?action=stream` then shows `/?action=stream` of port 8080, and `/go2rtc/stream.mjpeg?src=bed` shows
+`/api/stream.mjpeg?src=bed` of port 1984. With a `path`, nothing outside it can be reached.
+
+- **The streamer has to run on the same computer.** For a camera elsewhere, enter its whole address in Mainsail or Fluidd,
+  or let `tillerd` show it as a network camera.
+- **Mainsail looks for such a path on port 80.** If `tillerd` serves another port, enter the whole address:
+  `http://printer.local:7125/webcam/?action=stream`.
+- **`/webcam` is otherwise `tillerd`'s own first camera.** Once you name it here, it is the streamer's.
+- **Only pictures and video are passed on**, and only for watching: no pages of the streamer, and no WebRTC, which has to
+  send something to it. Choose the MJPEG stream instead.
+- **It asks for the same login as everything else**, and the streamer never sees it. With forced logins Mainsail and
+  Fluidd cannot show such a camera yet, only `tillerd`'s own.
+- **A path `tillerd` uses itself**, such as `/server`, or its own port keeps it from starting, and it says so.
+
 ## Good to know
 
 - **Pictures ask for the same login as everything else.** If you force logins, or come from outside your network, whoever

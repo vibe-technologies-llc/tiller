@@ -29,6 +29,7 @@ pub const HOSTS: [&str; 6] = [
     "api.telegram.org",
     "matrix.example",
 ];
+pub const CAMERA: &str = "camera.example";
 
 const LONG_ENOUGH_FOR_ANOTHER: Duration = Duration::from_millis(300);
 
@@ -96,7 +97,14 @@ pub struct Pretend {
 
 impl Pretend {
     pub async fn start() -> Self {
-        let shown = generate_simple_self_signed(HOSTS.map(str::to_owned)).unwrap();
+        let shown = generate_simple_self_signed(
+            HOSTS
+                .into_iter()
+                .chain([CAMERA])
+                .map(str::to_owned)
+                .collect::<Vec<_>>(),
+        )
+        .unwrap();
         let private = PrivateKeyDer::Pkcs8(shown.signing_key.serialize_der().into());
         let mut authorities = RootCertStore::empty();
 
@@ -150,6 +158,13 @@ impl Pretend {
         no_computer().with_way_out(WayOut::Only {
             address: self.encrypted,
             authorities: self.authorities.clone(),
+        })
+    }
+
+    pub fn with_a_certificate_nobody_vouches_for(&self) -> Host {
+        no_computer().with_way_out(WayOut::Only {
+            address: self.encrypted,
+            authorities: Arc::new(RootCertStore::empty()),
         })
     }
 

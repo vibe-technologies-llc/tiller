@@ -24,7 +24,7 @@ async fn with_a_camera() -> (TempDir, Printer, String) {
     with_a_camera_and(nobody_trusted(), Limits::default()).await
 }
 
-async fn with_a_camera_and(config: Config, limits: Limits) -> (TempDir, Printer, String) {
+pub async fn with_a_camera_and(config: Config, limits: Limits) -> (TempDir, Printer, String) {
     with_a_camera_on(Host::new(Machine::absent()), config, limits).await
 }
 
@@ -129,10 +129,10 @@ fn token_in(address: &str) -> &str {
     address.split_once("camera_token=").unwrap().1
 }
 
-struct Watching(TcpStream);
+pub struct Watching(TcpStream);
 
 impl Watching {
-    async fn at(address: &str) -> Self {
+    pub async fn at(address: &str) -> Self {
         let (host, target) = address
             .strip_prefix("http://")
             .and_then(|rest| rest.split_at_checked(rest.find('/')?))
@@ -145,7 +145,7 @@ impl Watching {
         Self(stream)
     }
 
-    async fn sees(&mut self, wanted: &str) -> String {
+    pub async fn sees(&mut self, wanted: &str) -> String {
         let mut read = Vec::new();
 
         timeout(PATIENCE, async {
@@ -159,7 +159,7 @@ impl Watching {
         String::from_utf8_lossy(&read).into_owned()
     }
 
-    async fn until_cut_off(mut self) {
+    pub async fn until_cut_off(mut self) {
         let mut rest = Vec::new();
 
         timeout(PATIENCE, self.0.read_to_end(&mut rest))
@@ -169,11 +169,11 @@ impl Watching {
     }
 }
 
-async fn head_at(address: &str) -> String {
+pub async fn head_at(address: &str) -> String {
     Watching::at(address).await.sees("\r\n\r\n").await
 }
 
-async fn status_at(address: &str) -> u16 {
+pub async fn status_at(address: &str) -> u16 {
     head_at(address)
         .await
         .split(' ')

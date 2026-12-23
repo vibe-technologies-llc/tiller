@@ -17,8 +17,8 @@ use tiller_protocol::calls::cameras::NameError;
 use tiller_store::StoreError;
 
 use crate::{
-    AccessError, CurrentPrint, DoorError, NoticeError, UnseenPrint, multipart::MultipartError,
-    params::ParamsError,
+    AccessError, CurrentPrint, DoorError, NamedPathError, NoticeError, StreamerError, UnseenPrint,
+    multipart::MultipartError, params::ParamsError,
 };
 
 #[derive(Debug, Error)]
@@ -165,6 +165,8 @@ pub enum ApiError {
     #[error("{}", in_full(.0))]
     Camera(#[source] CameraError),
     #[error(transparent)]
+    Streamer(#[from] StreamerError),
+    #[error(transparent)]
     Notice(#[from] NoticeError),
     #[error("Invalid job uid: {0}")]
     JobMissing(String),
@@ -198,6 +200,8 @@ pub enum ApiError {
     ConfigUnusable(#[source] ConfigError),
     #[error("not started again, since {}", in_full(.0))]
     LinkedUnusable(#[source] FilesError),
+    #[error("not started again, since {0}")]
+    PathsUnusable(#[source] NamedPathError),
     #[error("Too many requests at once")]
     TooManyCalls,
     #[error("Maximum Number of Websocket Connections Reached")]
@@ -272,6 +276,7 @@ impl ApiError {
             | Self::NoLogFile
             | Self::ConfigUnusable(_)
             | Self::LinkedUnusable(_)
+            | Self::PathsUnusable(_)
             | Self::AgentNameTaken(_)
             | Self::AgentMissing(_)
             | Self::EventsAreAgents
@@ -311,6 +316,7 @@ impl ApiError {
             Self::Access(error) => error.status(),
             Self::Door(error) => error.status(),
             Self::Notice(error) => error.status(),
+            Self::Streamer(error) => error.status(),
 
             Self::UnknownHost(_)
             | Self::ForeignOrigin

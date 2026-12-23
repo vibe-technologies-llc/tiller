@@ -53,6 +53,14 @@ linked = ["/home/pi/mainsail-config", "/home/pi/Klipper-Adaptive-Meshing-Purging
 Only links in `gcodes`, `config` and `logs` lead there, and nothing in there can be changed through `tillerd`. Write whole paths, `~` is not
 understood. `tillerd` does not start with a folder that holds more, such as `/home/pi` or `printer_data`.
 
+Without nginx, `tillerd` hands `/webcam` to a camera streamer on the same computer once you name its port.
+[`docs/cameras.md`](docs/cameras.md) has the rest about cameras:
+
+```toml
+[cameras.paths]
+"/webcam" = { port = 8080 }
+```
+
 ## Trying it on a printer, and going back
 
 `tillerd` runs in a container beside Moonraker, or in its place, and one command brings Moonraker and Mainsail back

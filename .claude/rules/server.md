@@ -35,7 +35,8 @@ paths:
 - **`App::notify` tells everyone**, `Connection::notify` one client. Both only queue, so any code may call them.
 - **`server.restart` starts again in the same process**, which systemd does not notice and a print does not feel, so it
   is not refused during one. The configuration is read before anything is stopped, and one that does not load, or whose
-  `[files] linked` would keep `tillerd` from starting, refuses the restart. Then every client is hung up on without a close frame, as after a restore, the one that asked after its answer.
+  `[files] linked` or `[cameras.paths]` would keep `tillerd` from starting, refuses the restart. Then every client is hung up on
+  without a close frame, as after a restore, the one that asked after its answer.
   `serve` returns `Ended::ToStartAgain`, and `main.rs` makes a new runtime. `Release` is over once nothing of the old
   `App` is left, the thread that watches the files included; until then the store is locked. Signals are watched on a
   thread that outlives every round, so none is missed between two.
@@ -330,12 +331,18 @@ WebSocket upgrades included, in `Cf-Access-Jwt-Assertion`. `docs/remote.md` is t
   A name taken by the configuration, by a camera of ours or by an earlier record hides the later one. A configured camera's `uid` is made from its name.
 - **The `webcams` namespace keeps Moonraker's shape** (`urlStream`, `flipX`), which Mainsail and Fluidd wrote to as
   well: `rotate` and numbers written as text are read, and a record that cannot be a camera is left where it is.
-- **`server.webcams.test` asks only for a stored camera's snapshot**, never an address from the call: one plain-HTTP
-  `GET` within `Limits::camera_answer`, no redirect followed, nothing read past the status line. Whoever may add a
+- **`server.webcams.test` asks only for a stored camera's snapshot**, never an address from the call: one `GET`
+  within `Limits::camera_answer`, no redirect followed, nothing read past the head. Whoever may add a
   camera can name any address, so the answer says that a picture's address answers there and no more.
-- **A relative address means port 80 of this host**, as Moonraker's documentation says. `tillerd` passes no streamer's
-  pictures on, so while it holds port 80 itself such a snapshot is not asked for: we would be asking ourselves. Our own
-  cameras are therefore told with whole addresses, per asker (`webcams::seen_by`), with a camera token where one is needed.
+- **Over `https` it goes through `WayOut`, which checks the certificate** as everywhere. One nobody vouches for, as most cameras at home
+  have, means out of reach, and the log says why: a notice would not get that picture, nor a browser before
+  somebody told it to trust the camera. A login in the address is not sent there,
+  so a 401 to one that carries a login counts as an answer.
+- **A relative address means port 80 of this host**, as Moonraker's documentation says, unless it is below a path of `[cameras.paths]`:
+  then the test and the notices ask its streamer directly, and the test names the streamer's address. While `tillerd` holds port 80
+  itself any other relative snapshot is not asked for: we would be asking ourselves. Our own
+  cameras are therefore told with whole addresses, per asker (`webcams::seen_by`), with a camera token where one is needed. Those of
+  streamers are told as they were written, without a token.
 - **`/api/settings` names the first camera that is on**, where Moonraker takes one from `[octoprint_compat]`. OctoPrint
   turns a picture counter-clockwise, so a clockwise rotation is told as `rotate90` and both flips.
 

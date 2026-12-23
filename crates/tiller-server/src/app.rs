@@ -10,7 +10,7 @@ use crate::{
     Visitor,
     access::Purpose,
     agents::Agents,
-    cameras::CameraWork,
+    cameras::{CameraWork, streamers::refuse_unfit_paths},
     cloudflare::CloudflareDoor,
     components,
     data_store::DataStore,
@@ -77,6 +77,9 @@ impl App {
         components::register(&mut registry)?;
 
         let file = file.into();
+
+        refuse_unfit_paths(&file.config, &registry)?;
+
         let store = store::open(&file.config.files, limits.store)?;
 
         let access = Access::open(file.config.access.clone(), &store, &limits)?;

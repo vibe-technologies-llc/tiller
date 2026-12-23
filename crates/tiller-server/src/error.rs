@@ -5,7 +5,7 @@ use tiller_config::ConfigError;
 use tiller_files::FilesError;
 use tiller_store::StoreError;
 
-use crate::RegistryError;
+use crate::{NamedPathError, RegistryError};
 
 #[derive(Debug, Error)]
 pub enum ServerError {
@@ -17,6 +17,8 @@ pub enum ServerError {
     NoDataFolder,
     #[error("the files cannot be served")]
     Files(#[from] FilesError),
+    #[error("the paths of streamers cannot be served")]
+    NamedPath(#[from] NamedPathError),
     #[error("the store cannot be used")]
     Store(#[from] StoreError),
     #[error("the system gave no random bytes to make a key of")]

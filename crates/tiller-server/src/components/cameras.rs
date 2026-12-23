@@ -1,9 +1,11 @@
+mod passing_on;
 mod watching;
 
 use std::{convert::Infallible, sync::Arc};
 
 use axum::Router;
 use tiller_camera::chosen_among;
+use tiller_config::CamerasSection;
 use tiller_protocol::{
     Call, Notification,
     calls::cameras::{
@@ -16,6 +18,7 @@ use tiller_store::Store;
 use tokio::time::{MissedTickBehavior, interval, sleep};
 use uuid::Uuid;
 
+pub use self::passing_on::StreamerError;
 use crate::{
     ApiError, App, Connection, Context, Registry, RegistryError, Route,
     cameras::{
@@ -52,8 +55,8 @@ pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
     registry.add_for_connections(EndCameraTrial::METHOD, end_trial)
 }
 
-pub fn transfers() -> Router<App> {
-    watching::routes()
+pub fn transfers(section: &CamerasSection) -> Router<App> {
+    watching::routes(section).merge(passing_on::routes(section))
 }
 
 pub async fn run(app: &App) -> Infallible {

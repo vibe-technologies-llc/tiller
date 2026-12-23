@@ -4,12 +4,16 @@ use std::{
     future::pending,
     io,
     net::{IpAddr, Ipv4Addr, SocketAddr},
+    pin::Pin,
     sync::Arc,
     time::Duration,
 };
 
 use axum::body::{Body, to_bytes};
-use hyper::{Request, StatusCode, client::conn::http1::handshake, header, http::request::Builder};
+use hyper::{
+    Request, Response, StatusCode, body::Incoming, client::conn::http1::Builder, header,
+    http::request,
+};
 use hyper_util::rt::TokioIo;
 use thiserror::Error;
 use tokio::{
@@ -29,8 +33,9 @@ use tokio_rustls::{
 
 const HTTP: u16 = 80;
 const HTTPS: u16 = 443;
+const LONGEST_HEAD: usize = 64 * 1024;
 const FAR_AWAY: (Ipv4Addr, u16) = (Ipv4Addr::new(192, 0, 2, 1), 9);
-const USER_AGENT: &str = concat!("tillerd/", env!("CARGO_PKG_VERSION"));
+pub(crate) const OUR_NAME: &str = concat!("tillerd/", env!("CARGO_PKG_VERSION"));
 
 #[derive(Debug, Error)]
 pub enum WayOutError {
@@ -171,7 +176,7 @@ impl WayOut {
     pub(crate) async fn send(
         &self,
         to: &Origin,
-        request: Builder,
+        request: request::Builder,
         body: Vec<u8>,
         largest: usize,
         within: Duration,
@@ -179,7 +184,7 @@ impl WayOut {
         let seconds = within.as_secs();
         let request = request
             .header(header::HOST, to.authority())
-            .header(header::USER_AGENT, USER_AGENT)
+            .header(header::USER_AGENT, OUR_NAME)
             .header(header::CONNECTION, "close")
             .body(Body::from(body))
             .map_err(WayOutError::UnfitRequest)?;
@@ -298,6 +303,34 @@ pub(crate) fn is_at_home(address: IpAddr) -> bool {
     }
 }
 
+pub(crate) struct Opened {
+    pub answer: Response<Incoming>,
+    pub connection: Pin<Box<dyn Future<Output = Infallible> + Send>>,
+}
+
+pub(crate) async fn open<S>(stream: S, request: Request<Body>) -> Result<Opened, hyper::Error>
+where
+    S: AsyncRead + AsyncWrite + Send + Unpin + 'static,
+{
+    let (mut sender, connection) = Builder::new()
+        .max_buf_size(LONGEST_HEAD)
+        .handshake(TokioIo::new(stream))
+        .await?;
+
+    let mut connection: Pin<Box<dyn Future<Output = Infallible> + Send>> = Box::pin(async {
+        let _how_it_was_closed = connection.await;
+
+        pending().await
+    });
+
+    let answer = tokio::select! {
+        answer = sender.send_request(request) => answer?,
+        never = &mut connection => match never {},
+    };
+
+    Ok(Opened { answer, connection })
+}
+
 async fn exchange<S>(
     stream: S,
     request: Request<Body>,
@@ -308,40 +341,27 @@ async fn exchange<S>(
 where
     S: AsyncRead + AsyncWrite + Send + Unpin + 'static,
 {
-    let (mut sender, connection) = handshake(TokioIo::new(stream))
+    let unanswered = |_| WayOutError::NoAnswer { seconds };
+
+    let Opened { answer, connection } = timeout_at(deadline, open(stream, request))
         .await
+        .map_err(unanswered)?
         .map_err(WayOutError::Broken)?;
+    let status = answer.status();
 
-    let kept_going = async {
-        let _how_it_was_closed = connection.await;
+    let reading = timeout_at(deadline, to_bytes(Body::new(answer.into_body()), largest));
 
-        pending::<Infallible>().await
+    let read = tokio::select! {
+        read = reading => read,
+        never = connection => match never {},
     };
 
-    let answered = async move {
-        let unanswered = |_| WayOutError::NoAnswer { seconds };
+    let body = read.map_err(unanswered).and_then(|read| {
+        read.map(Vec::from)
+            .map_err(|source| WayOutError::UnreadableAnswer { largest, source })
+    });
 
-        let answer = timeout_at(deadline, sender.send_request(request))
-            .await
-            .map_err(unanswered)?
-            .map_err(WayOutError::Broken)?;
-        let status = answer.status();
-
-        let body = timeout_at(deadline, to_bytes(Body::new(answer.into_body()), largest))
-            .await
-            .map_err(unanswered)
-            .and_then(|read| {
-                read.map(Vec::from)
-                    .map_err(|source| WayOutError::UnreadableAnswer { largest, source })
-            });
-
-        Ok(Answered { status, body })
-    };
-
-    tokio::select! {
-        answered = answered => answered,
-        never = kept_going => match never {},
-    }
+    Ok(Answered { status, body })
 }
 
 fn trusting(authorities: Arc<RootCertStore>) -> Result<TlsConnector, WayOutError> {

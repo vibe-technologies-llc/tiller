@@ -40,6 +40,10 @@ pub enum ConfigError {
     Network { network: String },
     #[error("\"{name}\" cannot be the name of a service")]
     ServiceName { name: String },
+    #[error(
+        "\"{path}\" cannot be a path of a streamer: `/webcam` can, a slash before each name of letters, digits, `-`, `_` and `.`, and none behind the last"
+    )]
+    StreamerPath { path: String },
     #[error("a store cannot keep {size} entries, {largest} is the most")]
     StoreTooLarge { size: usize, largest: usize },
     #[error("a job cannot follow another after {seconds} seconds, the delay must be above 0")]

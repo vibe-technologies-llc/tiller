@@ -21,6 +21,19 @@ const API_PREFIXES: [&str; 8] = [
     "webcam/",
 ];
 
+const PAGES: [&str; 10] = [
+    "bed-mesh",
+    "cameras",
+    "console",
+    "dashboard",
+    "files",
+    "history",
+    "machine",
+    "queue",
+    "settings",
+    "viewer",
+];
+
 #[derive(RustEmbed)]
 #[folder = "../../dist/web"]
 #[allow_missing = true]
@@ -36,6 +49,10 @@ pub async fn asset(uri: Uri) -> Response {
     file(path)
         .or_else(|| file(INDEX))
         .unwrap_or_else(|| (StatusCode::NOT_FOUND, "the web app was not built in").into_response())
+}
+
+pub fn is_on_the_website(name: &str) -> bool {
+    PAGES.contains(&name) || Assets::iter().any(|path| path.split('/').next() == Some(name))
 }
 
 fn file(path: &str) -> Option<Response> {
@@ -59,7 +76,19 @@ fn described(path: &str, contents: Cow<'static, [u8]>) -> Response {
 
 #[cfg(test)]
 mod tests {
+    use tiller_client::Page;
+
     use super::*;
+
+    #[test]
+    fn every_page_is_on_the_website() {
+        assert!(
+            Page::ALL
+                .into_iter()
+                .all(|page| is_on_the_website(page.slug()))
+        );
+        assert!(!is_on_the_website("webcam"));
+    }
 
     #[test]
     fn no_cache_on_the_way_keeps_the_website_of_an_older_server() {

@@ -38,7 +38,7 @@ pub fn router(app: App) -> Router {
     }
 
     router
-        .merge(components::transfers())
+        .merge(components::transfers(app.config()))
         .fallback(web::asset)
         .method_not_allowed_fallback(async || ApiError::VerbNotAllowed)
         .layer(DefaultBodyLimit::max(app.limits().request_bytes))

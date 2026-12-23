@@ -2,6 +2,7 @@ pub mod address;
 mod devices;
 pub mod kept;
 pub mod outcomes;
+pub mod streamers;
 
 use std::{
     collections::{BTreeMap, HashMap},
@@ -16,7 +17,7 @@ use tiller_protocol::calls::cameras::{
     Camera, CameraSettings, CameraSource, snapshot_path, stream_path, video_path,
 };
 use tiller_store::{Store, StoreError};
-use tokio::sync::OnceCell;
+use tokio::sync::{OnceCell, OwnedSemaphorePermit, Semaphore};
 
 pub use self::devices::PluggedIn;
 use self::kept::KeptCamera;
@@ -28,6 +29,7 @@ pub struct CameraWork {
     kept: RwLock<BTreeMap<String, KeptCamera>>,
     on_trial: Mutex<HashMap<u64, OnTrial>>,
     raspberry_pi_modules: OnceCell<Vec<(u8, String)>>,
+    places_at_streamers: Arc<Semaphore>,
 }
 
 impl CameraWork {
@@ -60,6 +62,7 @@ impl CameraWork {
             kept: RwLock::default(),
             on_trial: Mutex::default(),
             raspberry_pi_modules: OnceCell::new(),
+            places_at_streamers: Arc::new(Semaphore::new(limits.streams_passed_on)),
         };
 
         work.follow(store)?;
@@ -79,6 +82,10 @@ impl CameraWork {
         self.raspberry_pi_modules
             .get_or_init(|| self.engine.raspberry_pi_modules())
             .await
+    }
+
+    pub fn place_at_a_streamer(&self) -> Option<OwnedSemaphorePermit> {
+        self.places_at_streamers.clone().try_acquire_owned().ok()
     }
 
     pub fn follow(&self, store: &Store) -> Result<(), StoreError> {

@@ -264,17 +264,21 @@ async fn test(context: Context, asked: TestWebcam) -> Result<WebcamTest, ApiErro
         return Ok(test_of_ours(&context.app, webcam).await);
     }
 
-    let snapshot_url = reach::resolved(&webcam.snapshot_url);
+    let config = context.app.config();
+    let snapshot_url = reach::resolved(&webcam.snapshot_url, &config.cameras.paths);
 
-    let is_our_own_page =
-        reach::leads_back_to(&webcam.snapshot_url, context.app.config().server.port);
-    let snapshot_reachable =
-        !is_our_own_page && reach::answers(&snapshot_url, context.app.limits().camera_answer).await;
+    let snapshot_reachable = !reach::leads_back_to_us(&webcam.snapshot_url, config)
+        && reach::answers(
+            &snapshot_url,
+            context.app.host().way_out(),
+            context.app.limits().camera_answer,
+        )
+        .await;
 
     Ok(WebcamTest {
         name: webcam.name.clone(),
         snapshot_reachable,
-        stream_url: reach::resolved(&webcam.stream_url),
+        stream_url: reach::resolved(&webcam.stream_url, &config.cameras.paths),
         snapshot_url,
     })
 }

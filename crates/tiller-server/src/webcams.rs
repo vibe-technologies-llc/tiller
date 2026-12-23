@@ -42,7 +42,7 @@ pub async fn snapshot(app: &App, largest: usize) -> Option<Vec<u8>> {
         webcam.enabled
             && !webcam.snapshot_url.is_empty()
             && (is_ours(&webcam.snapshot_url)
-                || !reach::leads_back_to(&webcam.snapshot_url, app.config().server.port))
+                || !reach::leads_back_to_us(&webcam.snapshot_url, app.config()))
     })?;
 
     if is_ours(&camera.snapshot_url) {
@@ -51,7 +51,8 @@ pub async fn snapshot(app: &App, largest: usize) -> Option<Vec<u8>> {
             .filter(|picture| picture.len() <= largest);
     }
 
-    let (origin, request) = reach::request_for(&reach::resolved(&camera.snapshot_url))?;
+    let address = reach::resolved(&camera.snapshot_url, &app.config().cameras.paths);
+    let (origin, request) = reach::request_for(&address)?;
 
     let answered = app
         .host()

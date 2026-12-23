@@ -9,8 +9,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     CloudflareSection, ConfigError, ConfigFile, GcodeStoreSize, HostPattern, Network,
-    OriginPattern, PurgeSection, ServiceName, StoreSize, TemperatureStoreSize, TransitionDelay,
-    WebcamSection,
+    OriginPattern, PurgeSection, ServiceName, StoreSize, StreamerPath, StreamerSection,
+    TemperatureStoreSize, TransitionDelay, WebcamSection,
 };
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
@@ -133,6 +133,7 @@ pub struct JobQueueSection {
 #[serde(default, deny_unknown_fields)]
 pub struct CamerasSection {
     pub programs: Option<PathBuf>,
+    pub paths: BTreeMap<StreamerPath, StreamerSection>,
 }
 
 impl Config {

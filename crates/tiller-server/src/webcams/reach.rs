@@ -1,23 +1,35 @@
-use std::time::Duration;
+use std::{collections::BTreeMap, time::Duration};
 
-use axum::http::{Request, Uri, header, request::Builder, uri::PathAndQuery};
+use axum::http::{Request, StatusCode, Uri, header, request::Builder, uri::PathAndQuery};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use percent_encoding::percent_decode_str;
+use tiller_config::{Config, StreamerPath, StreamerSection};
 use tokio::{
     io::{AsyncBufReadExt as _, AsyncReadExt as _, AsyncWriteExt as _, BufReader},
     net::TcpStream,
     time::timeout,
 };
 
-use crate::way_out::Origin;
+use crate::{
+    WayOut,
+    api_error::in_full,
+    cameras::streamers::AtStreamer,
+    way_out::{Answered, OUR_NAME, Origin},
+};
 
 const PORT_OF_RELATIVE_ADDRESSES: u16 = 80;
-const USER_AGENT: &str = concat!("tillerd/", env!("CARGO_PKG_VERSION"));
 const LONGEST_STATUS_LINE: u64 = 1024;
+const NOTHING_OF_THE_PICTURE: usize = 0;
 
-pub fn resolved(address: &str) -> String {
+type Named = BTreeMap<StreamerPath, StreamerSection>;
+
+pub fn resolved(address: &str, named: &Named) -> String {
     if address.is_empty() || names_its_host(address) {
         return address.to_owned();
+    }
+
+    if let Some(streamer) = at_a_streamer(address, named) {
+        return format!("http://{}{}", streamer.authority(), streamer.path_and_query);
     }
 
     let path = address.trim_start_matches('/');
@@ -25,15 +37,56 @@ pub fn resolved(address: &str) -> String {
     format!("http://127.0.0.1:{PORT_OF_RELATIVE_ADDRESSES}/{path}")
 }
 
-pub fn leads_back_to(address: &str, our_port: u16) -> bool {
-    !names_its_host(address) && our_port == PORT_OF_RELATIVE_ADDRESSES
+pub fn leads_back_to_us(address: &str, config: &Config) -> bool {
+    !names_its_host(address)
+        && config.server.port == PORT_OF_RELATIVE_ADDRESSES
+        && at_a_streamer(address, &config.cameras.paths).is_none()
 }
 
-pub async fn answers(address: &str, within: Duration) -> bool {
-    matches!(
-        timeout(within, status_of(address)).await,
-        Ok(Some(200..=299))
-    )
+pub async fn answers(address: &str, way_out: &WayOut, within: Duration) -> bool {
+    match Whereabouts::of(address) {
+        Some(place) if place.origin.is_encrypted => answers_encrypted(place, way_out, within).await,
+
+        _ => matches!(
+            timeout(within, status_of(address)).await,
+            Ok(Some(200..=299))
+        ),
+    }
+}
+
+async fn answers_encrypted(place: Whereabouts, way_out: &WayOut, within: Duration) -> bool {
+    let request = Request::get(&place.path).header(header::ACCEPT, "*/*");
+
+    let answered = way_out
+        .send(
+            &place.origin,
+            request,
+            Vec::new(),
+            NOTHING_OF_THE_PICTURE,
+            within,
+        )
+        .await
+        .inspect_err(|error| {
+            tracing::warn!(
+                why = in_full(error),
+                "a camera behind https is out of reach"
+            );
+        });
+
+    let asks_for_the_login_we_kept = place.credentials.is_some();
+
+    answered.is_ok_and(|Answered { status, .. }| {
+        status.is_success() || (asks_for_the_login_we_kept && status == StatusCode::UNAUTHORIZED)
+    })
+}
+
+fn at_a_streamer(address: &str, named: &Named) -> Option<AtStreamer> {
+    let (path, query) = match address.split_once('?') {
+        Some((path, query)) => (path, Some(query)),
+        None => (address, None),
+    };
+
+    AtStreamer::of(named, &format!("/{}", path.trim_start_matches('/')), query)
 }
 
 fn names_its_host(address: &str) -> bool {
@@ -77,7 +130,7 @@ impl Asking {
         Some(Self {
             host_and_port,
             head: format!(
-                "GET {}{query} HTTP/1.1\r\nHost: {host}\r\nUser-Agent: {USER_AGENT}\r\n\
+                "GET {}{query} HTTP/1.1\r\nHost: {host}\r\nUser-Agent: {OUR_NAME}\r\n\
                  Accept: */*\r\nConnection: close\r\n{authorization}\r\n",
                 uri.path()
             ),
@@ -85,32 +138,57 @@ impl Asking {
     }
 }
 
+struct Whereabouts {
+    origin: Origin,
+    path: String,
+    credentials: Option<String>,
+}
+
+impl Whereabouts {
+    fn of(address: &str) -> Option<Self> {
+        let uri: Uri = address.parse().ok()?;
+        let is_encrypted = match uri.scheme_str()? {
+            "http" => false,
+            "https" => true,
+            _ => return None,
+        };
+
+        let authority = uri.authority()?;
+        let host = authority
+            .host()
+            .trim_start_matches('[')
+            .trim_end_matches(']')
+            .to_owned();
+        let usual = if is_encrypted { 443 } else { 80 };
+
+        Some(Self {
+            origin: Origin {
+                is_encrypted,
+                host,
+                port: authority.port_u16().unwrap_or(usual),
+            },
+            path: uri
+                .path_and_query()
+                .map_or("/", PathAndQuery::as_str)
+                .to_owned(),
+            credentials: authority
+                .as_str()
+                .rsplit_once('@')
+                .map(|(credentials, _)| credentials.to_owned()),
+        })
+    }
+}
+
 pub fn request_for(address: &str) -> Option<(Origin, Builder)> {
-    let uri: Uri = address.parse().ok()?;
-    let is_encrypted = match uri.scheme_str()? {
-        "http" => false,
-        "https" => true,
-        _ => return None,
-    };
+    let Whereabouts {
+        origin,
+        path,
+        credentials,
+    } = Whereabouts::of(address)?;
 
-    let authority = uri.authority()?;
-    let host = authority
-        .host()
-        .trim_start_matches('[')
-        .trim_end_matches(']')
-        .to_owned();
-    let usual = if is_encrypted { 443 } else { 80 };
-
-    let origin = Origin {
-        is_encrypted,
-        host,
-        port: authority.port_u16().unwrap_or(usual),
-    };
-
-    let path = uri.path_and_query().map_or("/", PathAndQuery::as_str);
     let asking = Request::get(path).header(header::ACCEPT, "*/*");
-    let asking = match authority.as_str().rsplit_once('@') {
-        Some((credentials, _)) => asking.header(header::AUTHORIZATION, basic(credentials)),
+    let asking = match credentials {
+        Some(credentials) => asking.header(header::AUTHORIZATION, basic(&credentials)),
         None => asking,
     };
 
@@ -159,7 +237,16 @@ fn status_in(line: &[u8]) -> Option<u16> {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
+
+    fn with_a_named_path() -> Config {
+        let mut config = Config::default();
+
+        config.cameras.paths = serde_json::from_value(json!({"/webcam": {"port": 8080}})).unwrap();
+        config
+    }
 
     #[test]
     fn an_address_without_a_host_is_on_this_one_at_port_80() {
@@ -178,8 +265,41 @@ mod tests {
             ("rtsp://camera.lan:554/live", "rtsp://camera.lan:554/live"),
             ("", ""),
         ] {
-            assert_eq!(resolved(said), resolved_to, "{said}");
+            assert_eq!(resolved(said, &Named::new()), resolved_to, "{said}");
         }
+    }
+
+    #[test]
+    fn an_address_below_a_named_path_is_at_its_streamer() {
+        let config = with_a_named_path();
+        let named = &config.cameras.paths;
+
+        for (said, resolved_to) in [
+            (
+                "/webcam/?action=snapshot&token=once",
+                "http://127.0.0.1:8080/?action=snapshot",
+            ),
+            ("webcam", "http://127.0.0.1:8080/"),
+            ("//webcam/a", "http://127.0.0.1:8080/a"),
+            ("/webcam/../a", "http://127.0.0.1:80/webcam/../a"),
+            ("/webcam2/", "http://127.0.0.1:80/webcam2/"),
+            ("http://camera.lan/webcam/", "http://camera.lan/webcam/"),
+        ] {
+            assert_eq!(resolved(said, named), resolved_to, "{said}");
+        }
+    }
+
+    #[test]
+    fn on_port_80_only_a_named_path_does_not_lead_back_to_us() {
+        let mut config = with_a_named_path();
+
+        assert!(!leads_back_to_us("/webcam2/", &config));
+
+        config.server.port = 80;
+
+        assert!(leads_back_to_us("/webcam2/", &config));
+        assert!(!leads_back_to_us("/webcam/", &config));
+        assert!(!leads_back_to_us("http://camera.lan/", &config));
     }
 
     #[test]

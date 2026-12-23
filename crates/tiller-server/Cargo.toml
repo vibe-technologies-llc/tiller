@@ -53,6 +53,7 @@ rcgen.workspace = true
 rsa = { workspace = true, features = ["getrandom"] }
 rustix = { workspace = true, features = ["process"] }
 tempfile.workspace = true
+tiller-client.workspace = true
 tiller-gcode.workspace = true
 tiller-sim.workspace = true
 tokio-tungstenite.workspace = true

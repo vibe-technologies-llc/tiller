@@ -7087,6 +7087,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.24",
  "tiller-camera",
+ "tiller-client",
  "tiller-config",
  "tiller-files",
  "tiller-gcode",

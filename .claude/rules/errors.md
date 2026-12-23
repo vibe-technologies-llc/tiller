@@ -5,7 +5,8 @@
   `MultipartError`, a form that cannot be read, `AccessError` and `Refusal`, why somebody may not do that
   or come in, `DoorError`, why Cloudflare's word for somebody does not count, `WayOutError`, why nothing came back
   from the internet, `UnseenPrint`, why another printer could not be asked whether it prints, `NoticeError`, a receiver of
-  notices that cannot be kept as asked, `DeliveryError`, why a notice did not arrive, and `RegistryError`, a mistake in our own wiring. `tiller-client` has `CloudflareError` beside
+  notices that cannot be kept as asked, `NamedPathError`, a path that cannot be
+  given to a streamer, `StreamerError`, why a streamer showed nothing, `DeliveryError`, why a notice did not arrive, and `RegistryError`, a mistake in our own wiring. `tiller-client` has `CloudflareError` beside
   `SessionError`, for a sign-in that did not come about.
 - One variant per failure, named for what went wrong, carrying typed data: `NewerSchema { found,
   supported }`. Never a catch-all holding a message (`Other(String)`).

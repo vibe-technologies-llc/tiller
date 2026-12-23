@@ -1,6 +1,7 @@
 ---
 paths:
   - "crates/tiller-camera/**"
+  - "crates/tiller-config/src/streamer.rs"
   - "crates/tiller-protocol/src/calls/cameras.rs"
   - "crates/tiller-protocol/src/calls/cameras/**"
   - "crates/tiller-server/src/cameras.rs"
@@ -13,8 +14,8 @@ paths:
 # Cameras of our own
 
 `tiller-camera` reads a camera with a program, `ffmpeg` and for a Raspberry Pi's own `rpicam-vid` before it, and hands
-what it writes to whoever watches. The server adds the calls, the store and the routes. Cameras of other streamers are
-in `webcams.rs` (server.md).
+what it writes to whoever watches. The server adds the calls, the store and the routes. The list with the cameras of
+other streamers is in `webcams.rs` (server.md); passing their pictures on is below.
 
 - **No build, test or trial opens this computer's cameras.** Pictures come from `testsrc2` (`CameraSource::TestPicture`)
   or from `tests/engine/ffmpeg.sh`, which pretends to be ffmpeg. A `tillerd` run by hand is put where `/dev/video*` and
@@ -59,7 +60,8 @@ in `webcams.rs` (server.md).
 ## What clients get
 
 - Pictures at `/tiller/camera/<uid>?action=stream` and `?action=snapshot`, as every Moonraker client knows them.
-  `/webcam` and `/webcam/` are the first camera that is on, for clients set up for a streamer behind nginx.
+  `/webcam` and `/webcam/` are the first camera that is on, for clients set up for a streamer behind nginx, unless the owner
+  gave `/webcam` to a streamer.
 - **Video is fragmented MP4 over a WebSocket**, `/tiller/camera/<uid>/video`: a text `{"begins":{"codec":"avc1…"}}`, the
   head, then a fragment a frame, from a keyframe on. Another `begins` means a new head: a player empties its buffer. It
   goes through any tunnel `tillerd` goes through. A page plays it with `MediaSource`, which unlike `WebCodecs` needs no
@@ -79,6 +81,31 @@ in `webcams.rs` (server.md).
 - **No token is kept or logged.** One is taken out of an address of ours that a client writes back, also when it makes another
   camera of it. The pictures say `Referrer-Policy: no-referrer`.
 - **`best_shown_as` says how an app should show it** when the settings leave it open.
+
+## Paths of other streamers
+
+`[cameras.paths]` names paths which `tillerd` passes on to a streamer on the same host (`cameras/streamers.rs`,
+`components/cameras/passing_on.rs`), and nothing else is passed on.
+
+- **A target is a port of this host and at most a folder there** (`StreamerSection`), so its type refuses any other host. What stands
+  behind the name is appended, as nginx does: `/webcam/?action=stream` asks for `/?action=stream`. Of two names that fit the
+  longer one counts. A path with `.` or `..` in it, however it is encoded, is a 404.
+- **A name that would hide ours, or our own port, stops the start** and refuses `server.restart` (`refuse_unfit_paths`). What is ours
+  is read out of the registry and the website's files; the first names of plain axum routes stand in
+  `SERVED_BESIDE_THE_REGISTRY`, so a new one is added there, and the pages in `web.rs`, which a test compares with `Page::ALL`.
+- **The streamer gets a request we wrote**: `GET`, path, query, our name. No header of the client's goes along, so neither a credential nor
+  an address can, and `token`, `access_token` and `camera_token` are taken out of the query. A `HEAD` asks with a `GET`, which
+  streamers know. Anything else is a 405: WebRTC posts, and is not passed on.
+- **Only a 200 with pictures, video or a playlist comes back**, under a head of ours: its type and length are the streamer's, its
+  cookies and redirects are dropped. Any other type or status is a 502.
+- **It still says `Content-Security-Policy: sandbox` and `nosniff`**, since Firefox shows a page of HTML that comes as a part of
+  `multipart/x-mixed-replace`, and would run its scripts with the rights of whoever is signed in. With `sandbox` it runs none.
+- **It ends like our own pictures**, with the right to `tiller.cameras.watch` and with `tillerd`. Only a few pieces of at most
+  64 KiB wait in between, and each viewer has a connection of their own, so a slow one slows only themselves. A streamer or a viewer silent for
+  `Limits::silence` ends the stream. `Limits::streams_passed_on` bounds all of them together, which also ends a ring of
+  proxies that leads back to us. No answer within `Limits::camera_picture` is a 504, a streamer that is gone a 502.
+- **What a streamer does on a GET it does for any page a browser at home shows**, as behind nginx: mjpg-streamer turns its camera's
+  knobs. `path` keeps the rest of a streamer out of reach.
 
 ## Settings
 

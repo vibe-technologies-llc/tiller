@@ -17,7 +17,9 @@ mod webcams;
 use std::convert::Infallible;
 
 use axum::Router;
+use tiller_config::Config;
 
+pub use self::cameras::StreamerError;
 use crate::{App, Registry, RegistryError, print};
 
 type Registration = fn(&mut Registry) -> Result<(), RegistryError>;
@@ -45,10 +47,10 @@ pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
         .try_for_each(|register| register(registry))
 }
 
-pub fn transfers() -> Router<App> {
+pub fn transfers(config: &Config) -> Router<App> {
     files::transfers()
         .merge(octoprint_compat::transfers())
-        .merge(cameras::transfers())
+        .merge(cameras::transfers(&config.cameras))
 }
 
 pub async fn run(app: &App) -> Infallible {

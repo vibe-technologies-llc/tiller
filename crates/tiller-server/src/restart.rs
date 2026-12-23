@@ -3,7 +3,9 @@ use std::{path::Path, sync::Arc};
 use tiller_config::ConfigFile;
 use tokio::{sync::watch, task::spawn_blocking, time::timeout};
 
-use crate::{ApiError, App, Context, files::linked_folders};
+use crate::{
+    ApiError, App, Context, cameras::streamers::refuse_unfit_paths, files::linked_folders,
+};
 
 #[derive(Debug)]
 pub enum Ended {
@@ -86,12 +88,14 @@ async fn read_again(app: &App) -> Result<ConfigFile, ApiError> {
         return Ok(app.config_file().clone());
     };
 
+    let shared = app.clone();
     let home = app.host().home().map(Path::to_owned);
 
     spawn_blocking(move || {
         let file = ConfigFile::load_under(&path, overrides).map_err(ApiError::ConfigUnusable)?;
 
         linked_folders(&file, home.as_deref()).map_err(ApiError::LinkedUnusable)?;
+        refuse_unfit_paths(&file.config, shared.registry()).map_err(ApiError::PathsUnusable)?;
 
         Ok(file)
     })

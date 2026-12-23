@@ -223,13 +223,11 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[S] Saving the configuration during a print.** `SAVE_CONFIG` restarts Klipper and so ends the print. Klipper
   does not refuse it, unlike what `safety.md` asks of a restart. **Done when** a page that saves the configuration
   cannot end a simulated print.
-- **[M] Camera pictures at relative addresses.** A camera is often set up as `/webcam/?action=stream`, which
-  means port 80 of the printer's host. Without nginx nothing there hands it to the streamer: `tillerd` answers `/webcam`
-  with the first camera of its own, or says that none is on. `tillerd` passes paths the owner names in
-  `tiller.toml` on to a streamer on the same host. **Done when** a pretend streamer is watched through a named path, and a path
-  nobody named goes nowhere.
-- **[S] Testing a camera over `https`.** `server.webcams.test` asks over plain HTTP only, so such a snapshot is always
-  said to be out of reach. **Done when** a pretend camera behind TLS is found reachable.
+- **[M] Streamers' cameras where a login is needed.** A path of `[cameras.paths]` takes a one-shot or an access token, but an
+  `<img>` at the stored address brings neither, so with forced logins only our own cameras are seen. A camera token (`cameras.md`)
+  cannot simply stand in such an address: a relative one may lead to nginx on port 80 rather than to us, which would then read
+  the token. Whole addresses have to be told first, per asker, and taken back when a client writes them. **Done when** a
+  signed-in user sees a pretend streamer's camera where logins are forced, and no longer after signing out.
 - **[M] Power devices.** GPIO, Klipper pins, HTTP, Tasmota, Shelly, Home Assistant, MQTT; off
   after a print, on before one, locked while printing. **Done when** a pretend relay follows a simulated print.
 - **[L] Updates.** Klipper and other Git repositories, system packages, tiller itself; shown

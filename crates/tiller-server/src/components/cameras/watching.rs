@@ -14,6 +14,7 @@ use axum::{
 use futures_util::{SinkExt as _, StreamExt as _, stream};
 use serde::Deserialize;
 use tiller_camera::{Picture, PictureViewer, VideoPiece, VideoViewer};
+use tiller_config::CamerasSection;
 use tiller_protocol::calls::cameras::{PICTURES_PATH, VIDEO_PATH, VideoNews};
 use tokio::{
     sync::mpsc::{Sender, channel},
@@ -24,13 +25,13 @@ use crate::{
     ApiError, App,
     access::{CameraPass, Purpose, Visitor},
     caller::Caller,
-    cameras::address::token_in,
+    cameras::{address::token_in, streamers::AtStreamer},
 };
 
-const METHOD: &str = "tiller.cameras.watch";
+pub(super) const METHOD: &str = "tiller.cameras.watch";
 const USUAL_PATHS: [&str; 2] = ["/webcam", "/webcam/"];
-const NOT_KEPT: &str = "no-cache, no-store, must-revalidate, private, max-age=0";
-const NOT_NAMED_TO_OTHERS: &str = "no-referrer";
+pub(super) const NOT_KEPT: &str = "no-cache, no-store, must-revalidate, private, max-age=0";
+pub(super) const NOT_NAMED_TO_OTHERS: &str = "no-referrer";
 const PICTURE: &str = "image/jpeg";
 const PICTURES: &str = "multipart/x-mixed-replace;boundary=tiller";
 const FIRST_BOUNDARY: &[u8] = b"--tiller\r\n";
@@ -42,9 +43,9 @@ struct Wanted {
     action: Option<String>,
 }
 
-struct Watcher {
-    visitor: Arc<Visitor>,
-    pass: Option<CameraPass>,
+pub(super) struct Watcher {
+    pub visitor: Arc<Visitor>,
+    pub pass: Option<CameraPass>,
 }
 
 impl Watcher {
@@ -63,10 +64,13 @@ impl Watcher {
     }
 }
 
-pub fn routes() -> Router<App> {
-    let usual = USUAL_PATHS.into_iter().fold(Router::new(), |router, path| {
-        router.route(path, get(first_camera))
-    });
+pub fn routes(section: &CamerasSection) -> Router<App> {
+    let usual = USUAL_PATHS
+        .into_iter()
+        .filter(|path| AtStreamer::of(&section.paths, path, None).is_none())
+        .fold(Router::new(), |router, path| {
+            router.route(path, get(first_camera))
+        });
 
     usual
         .route(PICTURES_PATH, get(one_camera))
@@ -161,7 +165,7 @@ fn part(picture: &Picture) -> Bytes {
         .into()
 }
 
-async fn until_watching_ends(app: &App, watcher: &Watcher) {
+pub(super) async fn until_watching_ends(app: &App, watcher: &Watcher) {
     tokio::select! {
         () = app.connections().closing() => {}
         () = watcher.may_watch_no_longer(app) => {}
