@@ -1,4 +1,5 @@
 use crate::{
+    later_parts::FirstLabel,
     lines::Line,
     motion::Command,
     moves::Moves,
@@ -25,6 +26,7 @@ pub struct Scan {
     counted: u64,
     pub first_command: Option<u64>,
     pub last_command_end: Option<u64>,
+    first_label: Option<FirstLabel>,
     pub slicer: Option<Slicer>,
     pub processors: Vec<String>,
     pub notes: Notes,
@@ -88,6 +90,10 @@ impl Scan {
     fn read_code(&mut self, line: &Line, text: &[u8], is_at_an_end: bool) {
         let Some(command) = Command::parse(text) else {
             if let Some(boundary) = Boundary::parse(text) {
+                self.first_label.get_or_insert_with(|| FirstLabel {
+                    offset: line.offset,
+                    moves_so_far: self.moves.after_a_skip(),
+                });
                 self.moves.read_boundary(boundary);
             } else if is_at_an_end && text[0].eq_ignore_ascii_case(&b'E') {
                 self.objects.read(&String::from_utf8_lossy(text));
@@ -105,6 +111,14 @@ impl Scan {
         if line.ends {
             self.moves.read_command(&command);
         }
+    }
+
+    pub fn first_label_of_parts_one_after_another(&mut self) -> Option<FirstLabel> {
+        let has_later_parts = self.objects.found.len() > 1
+            && self.objects.bounds().is_some()
+            && self.notes.prints_one_object_at_a_time();
+
+        self.first_label.take().filter(|_| has_later_parts)
     }
 
     pub fn skip(&mut self) {

@@ -35,8 +35,16 @@ files.
   (`Feature::PrimeTower`) tells it apart. `first_layer_bounds` holds it, `first_layer_bounds_without_tower` is there only for a
   file with a tower and parts on its first layer. One box is around parts and tower, so the bed between them is not purged on.
 - **A first layer is read to its end, labelled or not**, up to 16 MiB past the first. Where a labelled one goes on further
-  the bounds are the outlines and what was seen of the rest, never nothing: the outlines hold by themselves. Of labelled
-  parts printed one after another only the first one's brim and supports are seen.
+  the bounds are the outlines and what was seen of the rest, never nothing: the outlines hold by themselves.
+- **Of labelled parts printed one after another every first layer is looked up and read** (`later_parts.rs`), since OrcaSlicer
+  draws a brim just before its part. It names the part on every layer, so where one ends and the next begins is found by
+  halving: some 7 MiB of a file of 300 are read, 64 MiB at most, after which the bounds are what was seen. All drawn no
+  higher than the file's first layer counts as on it, so brims, ears and supports are those drawn, for each part its own.
+- **A brim is never worked out from the settings.** OrcaSlicer's default, `auto_brim`, takes its width, up to 18 mm and mostly
+  none, from the mesh, the filament and the speeds, and one part may have settings of its own; the file says neither.
+- **What is not claimed**: PrusaSlicer names a part only once, so where the next label is more than 4 MiB away the search ends, and
+  supports of later parts are missed. Their brims are not, as it draws all of them before the first part. Of parts that share
+  one name only the first is looked at.
 - **No bounds rather than wrong ones**: unlabelled parts printed one after another, or an unlabelled first
   layer longer than is read, give none, and the macro purges at the bed's edge.
 - **Settings are `[purge]` in `tiller.toml`**, written into the macro's variables; a parameter on the
@@ -104,6 +112,7 @@ files.
 - **Tests** (`crates/tiller-macros/tests/purge`): `klipper.rs` runs the moves as Klipper would, with its refusals, and
   `bed_mesh.rs` generates the points Klipper would probe; `soundness.rs` holds bed, part, amount, flow and state over
   random printers, with brims past the labels too, `parking.rs` that the park ends where the purge starts, `meshing.rs`
-  that the mesh covers the part; `brims.rs` and `towers.rs` render with what `tiller-gcode` reads from a file;
+  that the mesh covers the part; `brims.rs` and `towers.rs` render with what `tiller-gcode` reads from a file,
+  parts printed by object among them;
   `handover.rs` runs what `tillerd` writes in the simulator and renders with the variables it leaves;
   `jinja2.rs` compares with the real Jinja2 and passes with a word on stderr where Python has none.

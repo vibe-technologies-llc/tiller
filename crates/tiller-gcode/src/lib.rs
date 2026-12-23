@@ -5,6 +5,7 @@ mod first_layer;
 mod image;
 mod labels;
 pub mod language;
+mod later_parts;
 mod lines;
 mod metadata;
 mod miniature;

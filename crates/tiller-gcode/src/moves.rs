@@ -1,6 +1,6 @@
 use crate::{
     first_layer::{Drawn, Feature, FirstLayer},
-    motion::{Command, Motion},
+    motion::{Command, Motion, Stroke},
     number,
     object::Boundary,
 };
@@ -111,15 +111,19 @@ impl Moves {
     pub fn read_command(&mut self, command: &Command) {
         self.read_temperature(command);
 
-        let Some(stroke) = self.motion.apply(command) else {
+        let Some((stroke, drawn)) = self.stroke_of(command) else {
             return;
         };
 
-        if self.drawn.feature != Feature::StartCode {
+        if drawn.feature != Feature::StartCode {
             self.highest_printed = higher(self.highest_printed, stroke.height);
         }
 
-        self.first_layer.draw(&stroke, self.drawn);
+        self.first_layer.draw(&stroke, drawn);
+    }
+
+    pub fn stroke_of(&mut self, command: &Command) -> Option<(Stroke, Drawn)> {
+        Some((self.motion.apply(command)?, self.drawn))
     }
 
     pub fn read_boundary(&mut self, boundary: Boundary) {

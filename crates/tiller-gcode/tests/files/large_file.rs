@@ -9,10 +9,13 @@ use tiller_gcode::{Bounds, GcodeSummary, ObjectLabels, read_metadata};
 const MEBIBYTE: u64 = 1024 * 1024;
 const LARGE: u64 = 300 * MEBIBYTE;
 
+struct Repeated {
+    text: Vec<u8>,
+    length: u64,
+}
+
 struct Generated {
-    start: Vec<u8>,
-    middle: Vec<u8>,
-    end: Vec<u8>,
+    pieces: Vec<Repeated>,
     size: u64,
     position: u64,
     bytes_read: Rc<Cell<u64>>,
@@ -23,28 +26,40 @@ impl Generated {
         let around = (start.len() + end.len()) as u64;
         let repeats = (LARGE - around) / middle.len() as u64;
 
+        Self::of([(start, 1), (middle, repeats), (end, 1)])
+    }
+
+    fn of(pieces: impl IntoIterator<Item = (String, u64)>) -> Self {
+        let pieces: Vec<Repeated> = pieces
+            .into_iter()
+            .map(|(text, times)| Repeated {
+                length: text.len() as u64 * times,
+                text: text.into(),
+            })
+            .collect();
+
         Self {
-            size: around + repeats * middle.len() as u64,
-            start: start.into(),
-            middle: middle.into(),
-            end: end.into(),
+            size: pieces.iter().map(|piece| piece.length).sum(),
+            pieces,
             position: 0,
             bytes_read: Rc::default(),
         }
     }
 
     fn here(&self) -> &[u8] {
-        let start = self.start.len() as u64;
-        let end = self.size - self.end.len() as u64;
-        let at = |offset: u64| usize::try_from(offset).unwrap();
+        let mut inside = self.position;
 
-        if self.position < start {
-            &self.start[at(self.position)..]
-        } else if self.position < end {
-            &self.middle[at((self.position - start) % self.middle.len() as u64)..]
-        } else {
-            &self.end[at((self.position - end).min(self.end.len() as u64))..]
+        for Repeated { text, length } in &self.pieces {
+            if inside < *length {
+                let offset = usize::try_from(inside % text.len() as u64).unwrap();
+
+                return &text[offset..];
+            }
+
+            inside -= length;
         }
+
+        &[]
     }
 }
 
@@ -209,6 +224,103 @@ fn a_labelled_first_layer_without_end_leaves_the_outlines_and_what_was_seen_besi
 
     assert_eq!(summary.metadata.first_layer_bounds, Some(bounds(5.0, 25.0)));
     assert!(bytes_read < 28 * MEBIBYTE, "{bytes_read} bytes");
+}
+
+const PARTS: [(u32, u64); 4] = [(10, 60), (100, 4), (150, 160), (200, 76)];
+
+fn printed_one_after_another(layer_of: impl Fn(&str, String) -> String) -> Generated {
+    let outline = |from: u32| format!("[[{from},{from}],[{0},{from}],[{0},{0}]]", from + 10);
+    let named = || PARTS.iter().enumerate();
+
+    let definitions = named()
+        .map(|(part, (from, _))| {
+            format!(
+                "EXCLUDE_OBJECT_DEFINE NAME=P{part} POLYGON={}\n",
+                outline(*from)
+            )
+        })
+        .collect::<Vec<_>>()
+        .concat();
+
+    let parts = named().flat_map(|(part, (from, mebibytes))| {
+        let name = format!("P{part}");
+        let brim = format!(";TYPE:Brim\n{}", lines_inside(from - 5, from + 15, 100));
+        let first = layer_of(&name, lines_inside(*from, from + 10, 1000));
+        let next = layer_of(&name, lines_inside(*from, from + 10, 4000));
+
+        let start = format!(
+            "EXCLUDE_OBJECT_START NAME={name}\n;LAYER_CHANGE\nG1 Z.2\n{brim};TYPE:Outer wall\n{first}"
+        );
+        let next = format!(";LAYER_CHANGE\nG1 Z.4\n;TYPE:Support\n{next}");
+        let repeats = mebibytes * MEBIBYTE / next.len() as u64;
+
+        [(start, 1), (next, repeats), (format!("EXCLUDE_OBJECT_END NAME={name}\n"), 1)]
+    });
+
+    Generated::of(
+        [(format!("{definitions}M83\n"), 1)]
+            .into_iter()
+            .chain(parts)
+            .chain([("G91\nM82\n; print_sequence = by object\n".to_owned(), 1)]),
+    )
+}
+
+#[test]
+fn the_brim_of_every_part_printed_one_after_another_is_found_without_reading_the_parts() {
+    let gcode = printed_one_after_another(|name, lines| {
+        format!("EXCLUDE_OBJECT_END NAME={name}\nEXCLUDE_OBJECT_START NAME={name}\n{lines}")
+    });
+
+    let size = gcode.size;
+    let (summary, bytes_read) = read(gcode);
+
+    assert!(size > 290 * MEBIBYTE);
+    assert_eq!(
+        summary.metadata.first_layer_bounds,
+        Some(bounds(5.0, 215.0))
+    );
+    assert!(bytes_read < 16 * MEBIBYTE, "{bytes_read} bytes");
+}
+
+#[test]
+fn large_parts_that_are_named_only_once_are_not_read_through_to_find_the_next() {
+    let gcode = printed_one_after_another(|_, lines| lines);
+
+    let (summary, bytes_read) = read(gcode);
+
+    assert_eq!(
+        summary.metadata.first_layer_bounds,
+        Some(bounds(5.0, 210.0))
+    );
+    assert!(bytes_read < 8 * MEBIBYTE, "{bytes_read} bytes");
+}
+
+#[test]
+fn a_file_of_very_many_parts_one_after_another_is_read_up_to_a_limit() {
+    let part = |index: u32| {
+        let lines = lines_inside(10, 20, 20_000);
+
+        format!(
+            "EXCLUDE_OBJECT_START NAME=P{index}\n;LAYER_CHANGE\nG1 Z.2\n{lines}\
+             ;LAYER_CHANGE\nG1 Z.4\n{lines}"
+        )
+    };
+    let definitions = "EXCLUDE_OBJECT_DEFINE NAME=P0 POLYGON=[[10,10],[20,20]]\n\
+                       EXCLUDE_OBJECT_DEFINE NAME=P1 POLYGON=[[10,10],[20,20]]\nM83\n";
+
+    let gcode = Generated::of([
+        (definitions.to_owned(), 1),
+        (part(0) + &part(1), LARGE / (2 * part(0).len() as u64)),
+        ("; print_sequence = by object\n".to_owned(), 1),
+    ]);
+
+    let (summary, bytes_read) = read(gcode);
+
+    assert_eq!(
+        summary.metadata.first_layer_bounds,
+        Some(bounds(10.0, 20.0))
+    );
+    assert!(bytes_read < 68 * MEBIBYTE, "{bytes_read} bytes");
 }
 
 #[test]

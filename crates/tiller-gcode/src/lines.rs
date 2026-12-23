@@ -43,6 +43,7 @@ pub struct Lines<R> {
     reader: BufReader<R>,
     size: u64,
     position: u64,
+    bytes_read: u64,
     inside_a_line: bool,
     buffer: Vec<u8>,
 }
@@ -57,6 +58,7 @@ impl<R: Read + Seek> Lines<R> {
             reader: BufReader::with_capacity(BUFFER, gcode),
             size,
             position: 0,
+            bytes_read: 0,
             inside_a_line: false,
             buffer: Vec::new(),
         })
@@ -70,9 +72,14 @@ impl<R: Read + Seek> Lines<R> {
         self.position
     }
 
+    pub fn bytes_read(&self) -> u64 {
+        self.bytes_read + self.reader.buffer().len() as u64
+    }
+
     pub fn seek_to_line_after(&mut self, offset: u64) -> io::Result<()> {
         let byte_before = offset.saturating_sub(1);
 
+        self.bytes_read = self.bytes_read();
         self.position = self.reader.seek(SeekFrom::Start(byte_before))?;
         self.inside_a_line = offset > 0;
 
@@ -102,6 +109,7 @@ impl<R: Read + Seek> Lines<R> {
         let text = self.buffer.strip_suffix(b"\n").unwrap_or(&self.buffer);
 
         self.position += length;
+        self.bytes_read += length;
         self.inside_a_line = !ends;
 
         Ok(Some(Line {

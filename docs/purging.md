@@ -69,7 +69,8 @@ bed is folded.
 1. Beside all labelled objects together: in front of them, or else left, right or behind, whichever has room
    first. Objects you excluded still count. So does a brim or a support that reaches further than the objects, if
    `tillerd` starts the print: labels say nothing of those, and `tillerd` measures them. For a print started at the
-   printer's own display, raise `MARGIN` instead. The same goes for a prime tower. A skirt does not count.
+   printer's own display, raise `MARGIN` instead. The same goes for a prime tower. A skirt does not count. One thing
+   can be missed: in a large PrusaSlicer file that prints its parts one after another, the supports of any but the first.
 2. Without labels, beside the bounds of the first layer. `tillerd` measures them in every file it finds and hands
    them to the macro when it starts the print, from any app or slicer. Files that print unlabelled parts one after
    another have none.

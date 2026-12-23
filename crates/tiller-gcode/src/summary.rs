@@ -1,7 +1,7 @@
 use std::io::{Read, Seek};
 
 use crate::{
-    GcodeError, Metadata, PrintObject, Thumbnail, first_layer::Measured, lines::Lines,
+    GcodeError, Metadata, PrintObject, Thumbnail, first_layer::Measured, later_parts, lines::Lines,
     motion::Command, moves::Moves, scan::Scan, slicer,
 };
 
@@ -29,6 +29,10 @@ pub fn read_metadata(gcode: impl Read + Seek) -> Result<GcodeSummary, GcodeError
             scan.skip();
             lines.seek_to_line_after(tail)?;
         }
+    }
+
+    if let Some(label) = scan.first_label_of_parts_one_after_another() {
+        later_parts::draw_their_first_layers(&mut lines, label, &mut scan.moves.first_layer)?;
     }
 
     let measured = first_layer_bounds(&scan);

@@ -42,10 +42,10 @@ what has to land first. Sections are in the order to work through them, and so a
 
 ## Purging and Klipper macros
 
-- **[M] Brims of labelled parts printed one after another.** Only the first layer of the first part is read, so the brim or
-  support of a later one, drawn once the part before it is finished, is missed. Reading for it could mean the whole file;
-  the brim's width in the slicer's settings may do. **Done when** a labelled OrcaSlicer file printed by object purges
-  clear of the brim of its last part.
+- **[S] Supports of later parts in large PrusaSlicer files.** Printing by object, PrusaSlicer names a part once, not on every
+  layer, so in a large file the next part is not found and its supports are missed; its brim is seen, drawn before the first
+  part. What is printed at a place tells the part too, by the outline nearest to it. **Done when** a file of 300 MB with parts named
+  once has the supports of the last one within its bounds, reading no more than a few MiB.
 - **[S] Cura's brim when nobody chose one.** Cura writes only the settings that were changed, and a brim is what it makes
   by default, under the name of a skirt, so such a brim may be taken for a skirt. **Done when** a file of Cura's own with an
   untouched profile has been looked at and its brim is within the bounds.

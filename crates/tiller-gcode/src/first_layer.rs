@@ -150,6 +150,26 @@ impl FirstLayer {
         self.unmarked.draw(stroke, drawn);
     }
 
+    pub fn draw_later_part(&mut self, stroke: &Stroke, drawn: Drawn) -> bool {
+        if drawn.feature == Feature::StartCode {
+            return true;
+        }
+
+        let layer = self.marked.as_mut().unwrap_or(&mut self.unmarked);
+
+        let Some((first, now)) = layer.height.zip(stroke.height) else {
+            return true;
+        };
+
+        let is_on_the_first_layer = now <= first + SAME_HEIGHT;
+
+        if is_on_the_first_layer {
+            layer.draw(stroke, drawn);
+        }
+
+        is_on_the_first_layer
+    }
+
     pub fn has_ended(&self) -> bool {
         self.layer().ended
     }

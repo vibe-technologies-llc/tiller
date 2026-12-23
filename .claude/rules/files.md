@@ -75,7 +75,8 @@ paths:
   Metadata reads the ends of the file and only as much of the middle as a question needs.
 - **`read_metadata` passes over a file once**: the first MiB beside its thumbnails, on to the end of the
   first layer if that is further (16 MiB at most), then the last MiB. It goes back from there only for a
-  height set before the last MiB. `tests/files/large_file.rs` in `tiller-gcode` counts what is read; a new question about the
+  height set before the last MiB, and for the first layers of labelled parts printed one after another, found by halving
+  (`purge.md`), 64 MiB at most. `tests/files/large_file.rs` in `tiller-gcode` counts what is read; a new question about the
   middle is counted there too.
 - **Notes are gathered before the slicer is known**, since Cura signs below its values. A new key goes in
   `notes::KEYS`, sorted, and is given its field in that slicer's file under `slicer/`.

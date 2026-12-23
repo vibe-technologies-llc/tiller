@@ -64,6 +64,14 @@ impl Objects {
     }
 }
 
+pub fn name_in(code: &str) -> Option<&str> {
+    let (_, parameters) = code.trim_start().split_once(char::is_whitespace)?;
+
+    Parameters(parameters)
+        .find(|(key, _)| key.eq_ignore_ascii_case("NAME"))
+        .map(|(_, name)| name)
+}
+
 fn parse(code: &str) -> Option<PrintObject> {
     let (command, parameters) = code.trim_start().split_once(char::is_whitespace)?;
 
