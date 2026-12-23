@@ -73,6 +73,26 @@ impl Signer {
         &self.id
     }
 
+    pub fn sign(&self, message: &str) -> String {
+        let signature = self.key.sign(message.as_bytes());
+
+        BASE64_URL_SAFE_NO_PAD.encode(signature.to_bytes())
+    }
+
+    pub fn has_signed(&self, message: &str, signature: &str) -> bool {
+        let signature = BASE64_URL_SAFE_NO_PAD
+            .decode(signature)
+            .ok()
+            .and_then(|signature| Signature::from_slice(&signature).ok());
+
+        signature.is_some_and(|signature| {
+            self.key
+                .verifying_key()
+                .verify_strict(message.as_bytes(), &signature)
+                .is_ok()
+        })
+    }
+
     pub fn token(&self, username: &str, kind: TokenKind, now: SystemTime) -> Secret {
         let issued_at = seconds(now);
 
@@ -89,12 +109,9 @@ impl Signer {
         let message = [header, claims]
             .map(|part| BASE64_URL_SAFE_NO_PAD.encode(part.to_string()))
             .join(".");
-        let signature = self.key.sign(message.as_bytes());
+        let signature = self.sign(&message);
 
-        Secret::new(format!(
-            "{message}.{}",
-            BASE64_URL_SAFE_NO_PAD.encode(signature.to_bytes())
-        ))
+        Secret::new(format!("{message}.{signature}"))
     }
 }
 
@@ -115,19 +132,13 @@ pub fn user_of<'a>(
 
     let header: Header = decoded(header)?;
     let claims: Claims = decoded(claims)?;
-    let signature = BASE64_URL_SAFE_NO_PAD.decode(signature).ok()?;
-    let signature = Signature::from_slice(&signature).ok()?;
 
     let signer = signer_of(&claims.username)?;
 
     let is_signed_by_us = header.alg == ALGORITHM
         && header.typ == TYPE
         && header.kid == signer.id
-        && signer
-            .key
-            .verifying_key()
-            .verify_strict(message.as_bytes(), &signature)
-            .is_ok();
+        && signer.has_signed(message, signature);
 
     let is_meant_for_now = claims.iss == ISSUER
         && claims.aud == AUDIENCE
@@ -143,7 +154,7 @@ fn decoded<T: DeserializeOwned>(part: &str) -> Option<T> {
     serde_json::from_slice(&bytes).ok()
 }
 
-fn seconds(moment: SystemTime) -> u64 {
+pub fn seconds(moment: SystemTime) -> u64 {
     moment
         .duration_since(SystemTime::UNIX_EPOCH)
         .unwrap_or_default()

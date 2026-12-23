@@ -32,6 +32,10 @@ into the repository. Everything lives in a scratch folder, `SCRATCH`.
    console; history; a setting that survives a reload; a camera added, changed and removed; `moonraker.conf`
    saved with a restart, also during a print; the log panel; a backup and a reset of the settings.
 
+**With forced logins** Mainsail stops at `Unauthorized`, since it has no login. To see it as if signed in, copy
+`drive.mjs` into `SCRATCH` and have its `WebSocket` add `?access_token=` to the address of `/websocket`. Fluidd has a login
+page: put `fluidd.zip` of `fluidd-core/fluidd` in place of Mainsail, with `"endpoints": ["http://127.0.0.1:17325"]` in its `config.json`.
+
 A socket that closes by itself, an error in the log and an answer Moonraker would not give are defects of ours.
 **Never press reboot, shutdown or a service's buttons**: this `tillerd` runs on the real host. Not defects: 404 for
 `.theme/default.json` and namespaces nobody wrote yet, `klippy.log` missing (the simulator names a Raspberry Pi's

@@ -1,3 +1,5 @@
+use std::time::SystemTime;
+
 use axum::{
     Json, Router,
     body::Bytes,
@@ -18,7 +20,7 @@ use tiller_protocol::{
 };
 
 use crate::{
-    ApiError, App, Visitor, app::MOONRAKER_VERSION, arguments::Arguments, caller::Caller,
+    Access, ApiError, App, Visitor, app::MOONRAKER_VERSION, arguments::Arguments, caller::Caller,
     files::GCODES, params, webcams,
 };
 
@@ -235,11 +237,11 @@ async fn login(caller: Caller) -> Result<Json<Value>, ApiError> {
     })))
 }
 
-fn camera_of(webcams: Vec<Webcam>, visitor: &Visitor) -> Value {
+fn camera_of(webcams: Vec<Webcam>, visitor: &Visitor, access: &Access) -> Value {
     let shown = webcams
         .into_iter()
         .find(|webcam| webcam.enabled)
-        .map(|webcam| webcams::seen_by(visitor, webcam));
+        .map(|webcam| webcams::seen_by(visitor, webcam, access, SystemTime::now()));
     let shown = shown.as_ref();
 
     let (turns_back, turns_over) = match shown.map(|webcam| webcam.rotation) {
@@ -278,7 +280,7 @@ async fn settings(caller: Caller) -> Result<Json<Value>, ApiError> {
             },
         },
         "feature": {"sdSupport": false, "temperatureGraph": false},
-        "webcam": camera_of(webcams, &caller.visitor()),
+        "webcam": camera_of(webcams, &caller.visitor(), app.access()),
     })))
 }
 

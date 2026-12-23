@@ -213,12 +213,14 @@ impl App {
         });
     }
 
-    pub(crate) fn notify_each(&self, notification_for: impl Fn(&Visitor) -> Notification) {
+    pub(crate) fn notify_each(&self, notification_for: impl Fn(&Visitor) -> Option<Notification>) {
         for connection in self.connections().all() {
             let visitor = connection.visitor();
 
-            if self.access().admit(&visitor, Purpose::Listen).is_ok() {
-                connection.notify(&notification_for(&visitor));
+            if self.access().admit(&visitor, Purpose::Listen).is_ok()
+                && let Some(notification) = notification_for(&visitor)
+            {
+                connection.notify(&notification);
             }
         }
     }

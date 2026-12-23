@@ -1,4 +1,5 @@
 mod attempts;
+mod camera_token;
 mod error;
 mod moment;
 mod one_shot;
@@ -8,7 +9,10 @@ mod roster;
 mod tokens;
 mod visitor;
 
-use std::{net::SocketAddr, time::SystemTime};
+use std::{
+    net::SocketAddr,
+    time::{Duration, SystemTime},
+};
 
 use axum::http::HeaderMap;
 use parking_lot::{Mutex, RwLock};
@@ -33,6 +37,7 @@ use self::{
     visitor::{Credentials, Guest, Pass, whereabouts},
 };
 pub use self::{
+    camera_token::CameraPass,
     error::{AccessError, Refusal},
     moment::Moment,
     visitor::Visitor,
@@ -82,6 +87,7 @@ pub struct Access {
     one_shot_tokens: Mutex<OneShotTokens>,
     attempts: Mutex<Attempts>,
     passwords: Passwords,
+    camera_tokens_last: Duration,
     ended: watch::Sender<()>,
 }
 
@@ -106,6 +112,7 @@ impl Access {
             one_shot_tokens: Mutex::new(OneShotTokens::new(limits.one_shot_tokens)),
             attempts: Mutex::default(),
             passwords: Passwords::new(limits.hashing_per_line, limits.strangers_signing_in),
+            camera_tokens_last: limits.camera_addresses_last,
             ended: watch::Sender::default(),
         })
     }
@@ -247,6 +254,42 @@ impl Access {
         self.one_shot_tokens
             .lock()
             .issue(pass, visitor.address(), now.steady)
+    }
+
+    pub fn needs_camera_tokens(&self, visitor: &Visitor) -> bool {
+        self.key_for_camera_tokens(visitor).is_some()
+    }
+
+    pub fn camera_token(&self, visitor: &Visitor, camera: &str, now: SystemTime) -> Option<Secret> {
+        let key_id = self.key_for_camera_tokens(visitor)?;
+        let roster = self.roster.read();
+
+        let signer = roster.signer_with(key_id)?;
+
+        Some(camera_token::issue(
+            signer,
+            camera,
+            now,
+            self.camera_tokens_last,
+        ))
+    }
+
+    pub fn camera_pass(&self, token: &Secret, camera: &str, now: Moment) -> Option<CameraPass> {
+        let roster = self.roster.read();
+
+        camera_token::pass_for(token, camera, now, |key_id| roster.signer_with(key_id))
+    }
+
+    pub async fn no_longer_honours(&self, pass: &CameraPass, visitor: &Visitor) {
+        let mut ended = self.ended.subscribe();
+
+        while self.roster.read().signer_with(&pass.key_id).is_some() {
+            tokio::select! {
+                _ = ended.changed() => {}
+                () = pass.runs_out() => return,
+                () = visitor.voucher_runs_out() => return,
+            }
+        }
     }
 
     pub fn refresh(
@@ -492,6 +535,16 @@ impl Access {
             guest,
             restores: self.roster.read().restores(),
         })
+    }
+
+    fn key_for_camera_tokens<'a>(&self, visitor: &'a Visitor) -> Option<&'a str> {
+        match &visitor.pass().ok()?.guest {
+            Guest::User { key_id, .. } if self.without_a_credential(visitor).is_err() => {
+                Some(key_id)
+            }
+
+            _ => None,
+        }
     }
 
     fn without_a_credential(&self, visitor: &Visitor) -> Result<Guest, Refusal> {

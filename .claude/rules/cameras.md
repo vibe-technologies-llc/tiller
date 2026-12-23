@@ -66,9 +66,18 @@ in `webcams.rs` (server.md).
   secure context: `mode = "sequence"`, a little faster while it lags, a jump only when far behind.
 - **It is encoded in the colours a browser assumes** (BT.709, limited range), or red comes out orange.
 - **Watching is admitted as `tiller.cameras.watch`**, and ends when the right to it does. An `<img>` sends no header, so
-  with forced logins it needs a one-shot token, `?token=`.
+  where a login is needed it takes a one-shot token, `?token=`, or an address with a camera token.
 - **`tiller.cameras.*` give paths, `server.webcams.*` whole addresses**, made for each asker from the `Host` they came by
   (`Visitor::came_to`). Mainsail takes a path to be on port 80 and would look for our pictures there.
+- **A camera token stands in the address** (`&camera_token=`, `cameras/address.rs`) that `server.webcams.*` and `/api/settings`
+  tell a user whose pictures would be refused without a login (server.md). Clients open an address again and again and put
+  a cache buster behind it, so it lasts, and is read up to a `?`. Only the pictures of the camera it names look at it: not `/webcam`,
+  not the video, and no other route. Everybody else is told plain addresses, which users copy elsewhere.
+- **It ends after `Limits::camera_addresses_last`**, a day, and what is watched with it ends then too. Once half of that has gone by, by
+  the wall clock, whoever holds such addresses is sent `notify_webcams_changed` with new ones, so an open page goes on; one that slept
+  reads the list as it connects. A client that listens to neither has to ask for the list again.
+- **No token is kept or logged.** One is taken out of an address of ours that a client writes back, also when it makes another
+  camera of it. The pictures say `Referrer-Policy: no-referrer`.
 - **`best_shown_as` says how an app should show it** when the settings leave it open.
 
 ## Settings
@@ -79,7 +88,7 @@ in `webcams.rs` (server.md).
   A new camera on trial is in the list with `is_saved: false` and is not in `server.webcams.list`.
 - **Kept in the namespace `cameras`**, closed to the database's calls: `settings`, and `shown` for what only Moonraker's
   clients know (icon, location, `extra_data`). An edit made in Mainsail lands in the same record. Addresses are ours: one
-  that is changed there is refused.
+  that is changed there is refused, its token apart.
 - **A device is saved under its stablest name** (`/dev/v4l/by-id`), so it is found again in another socket. One already saved
   can be changed while it is unplugged.
 - **Not met yet**: a real USB camera through this path, a Raspberry Pi's camera, a board's own encoder, NVENC and Quick Sync.

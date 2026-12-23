@@ -57,6 +57,12 @@ impl Roster {
         self.find(name)?.signer.as_ref()
     }
 
+    pub fn signer_with(&self, key_id: &str) -> Option<&Signer> {
+        self.accounts()
+            .filter_map(|account| account.signer.as_ref())
+            .find(|signer| signer.id() == key_id)
+    }
+
     pub fn guest_of(&self, name: String) -> Option<Guest> {
         let key_id = self.signer_of(&name)?.id().to_owned();
 

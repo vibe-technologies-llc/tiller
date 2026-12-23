@@ -61,5 +61,6 @@ pub async fn run(app: &App) -> Infallible {
         never = machine::run(app) => never,
         never = Box::pin(notices::run(app)) => never,
         never = print::follow(app) => never,
+        never = webcams::run(app) => never,
     }
 }

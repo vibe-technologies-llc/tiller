@@ -35,10 +35,6 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[S] Our cameras on real hardware.** `tillerd`'s own cameras have met ffmpeg's test picture, VAAPI on one AMD chip and
   a pretend network camera. **Done when**, with the owner present, a USB camera with its controls, a Raspberry Pi's
   camera and the encoder of its board are watched as pictures and as video, and NVENC and Quick Sync where there is one.
-- **[S] Pictures of ours in Mainsail with forced logins.** Mainsail sends no login with a picture, so none is shown there,
-  as with those under `/server/files`. A token that opens one camera and nothing else
-  could stand in the address told to somebody signed in. **Done when** a signed-in Mainsail shows a camera and the address
-  opens nothing else.
 - **[L] Time-lapse.** Frames on layer change or by the clock, the `timelapse` root, the calls and
   macros Mainsail's time-lapse page knows, rendered with the chosen encoder once the print is over. Its settings, the
   render's progress and the videos on a page of both apps. **Done when** a simulated print yields a video that plays in both.

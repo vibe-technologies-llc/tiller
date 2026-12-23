@@ -45,8 +45,11 @@ Everything runs at the lowest priority, so a print does not notice.
 
 ## Good to know
 
-- **Pictures ask for the same login as everything else.** Mainsail sends none with a picture, so if you force logins it
-  shows no camera of `tillerd`'s.
+- **Pictures ask for the same login as everything else.** If you force logins, or come from outside your network, whoever
+  signs in, in Fluidd for example, is told an address that shows this one camera without a login and opens nothing else.
+  It is good for a day at most and ends when that user signs out. An open page gets the next one by itself; one copied
+  into another program stops working. Whoever has the address sees the camera until then, so do not pass it on. Mainsail has
+  no login of its own.
 - **Behind nginx** the path `/tiller/` has to be passed on like `/server/` and `/printer/`, WebSockets included.
 - **A network camera's password** is kept in `tillerd`'s store and never shown or logged, but while the camera is
   watched other users of the same computer can see it in the list of programs.

@@ -4,10 +4,11 @@ use axum::{
     extract::{ConnectInfo, FromRequestParts},
     http::request::Parts,
 };
+use tiller_protocol::Secret;
 
 use crate::{
     ApiError, App, Context,
-    access::{Moment, Purpose, Visitor},
+    access::{CameraPass, Moment, Purpose, Visitor},
     answered::answering,
     cloudflare::Voucher,
 };
@@ -38,6 +39,23 @@ impl Caller {
             .admit(&self.visitor, Purpose::Call(method))?;
 
         Ok(self.app.clone())
+    }
+
+    pub fn admitted_to_camera(
+        &self,
+        method: &str,
+        camera: &str,
+        token: Option<&Secret>,
+    ) -> Result<(App, Option<CameraPass>), ApiError> {
+        self.admitted(method)
+            .map(|app| (app, None))
+            .or_else(|refused| {
+                let pass = token
+                    .and_then(|token| self.app.access().camera_pass(token, camera, Moment::now()))
+                    .ok_or(refused)?;
+
+                Ok((self.app.clone(), Some(pass)))
+            })
     }
 
     pub fn visitor(&self) -> Arc<Visitor> {

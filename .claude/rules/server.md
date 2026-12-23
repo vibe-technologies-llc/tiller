@@ -97,6 +97,13 @@ only for a parameter typed `Value`, which gets what was sent.
 - **Rights end at once.** Each user signs with a key of their own, kept in the store. Signing out drops it, deleting
   drops the user, and `admit` looks it up at every call, notification and status update; the bridge is closed. A new
   API key leaves open connections alone, as documented. A restore has everybody judged again.
+- **A camera token opens the pictures of one camera and nothing else** (`access/camera_token.rs`, cameras.md): the ID of a user's
+  signing key, an end, and that key's signature over both and the camera's `uid`. So nothing is listed anywhere, and it ends with the
+  login as the user's other tokens do. It does not name the user, since addresses get around. What is signed is a JSON list, which no
+  access token's `header.claims` can be, nor the other way round. It makes no `Visitor`: only the route of the pictures asks
+  `Access::camera_pass`, after `admit` refused. Users get one where `without_a_credential` would not let them in; a holder of the API key
+  can send that with the picture, and whoever came through Cloudflare has every picture signed there. It is not tied to an
+  IP address, since a browser may take IPv4 for one request and IPv6 for the next.
 - **Sign-ins are slowed per address** (an IPv6 /64), never per user, or a stranger could lock the owner out. An unknown
   user costs the same hashing and hears the same words as a wrong password.
 - **`caller.rs` makes the `Visitor`** of every request, as an extractor, so no handler reads an address by itself.
@@ -107,7 +114,8 @@ only for a parameter typed `Value`, which gets what was sent.
 - **`hosts.rs` refuses a `Host` that is not ours**, before anything else: a rebound DNS name passes the same-origin
   test. Ours are addresses, single words, `.local` names, this host's name, `server.allowed_hosts` and `cloudflare.host`.
 - **Differs from Moonraker on purpose**: a failed sign-in is a 401 with the same words for every cause, and pictures
-  under `/server/files` need admission too, so a signed-in Mainsail outside the trusted networks shows none. LDAP is not there.
+  under `/server/files` need admission too, so a signed-in client outside the trusted networks that sends no login with them
+  shows none. LDAP is not there. Fluidd has a login; Mainsail has none, and says `Unauthorized` where one is needed.
 - **`origin.rs` stands before every route.** A request with an `Origin` that is neither our own host nor in
   `server.allowed_origins` is refused with 403, plain HTTP included: a form on any page can post to a printer
   without asking CORS first. No `Origin` passes, since slicers and apps send none.
@@ -316,7 +324,7 @@ WebSocket upgrades included, in `Cf-Access-Jwt-Assertion`. `docs/remote.md` is t
   camera can name any address, so the answer says that a picture's address answers there and no more.
 - **A relative address means port 80 of this host**, as Moonraker's documentation says. `tillerd` passes no streamer's
   pictures on, so while it holds port 80 itself such a snapshot is not asked for: we would be asking ourselves. Our own
-  cameras are therefore told with whole addresses, per asker (`webcams::seen_by`).
+  cameras are therefore told with whole addresses, per asker (`webcams::seen_by`), with a camera token where one is needed.
 - **`/api/settings` names the first camera that is on**, where Moonraker takes one from `[octoprint_compat]`. OctoPrint
   turns a picture counter-clockwise, so a clockwise rotation is told as `rotate90` and both flips.
 

@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{convert::Infallible, time::SystemTime};
 
 use tiller_protocol::{
     Call,
@@ -8,11 +8,12 @@ use tiller_protocol::{
     },
 };
 use tiller_store::Store;
+use tokio::time::sleep;
 use uuid::Uuid;
 
 use crate::{
     ApiError, App, Context, Registry, RegistryError, Route,
-    cameras::kept,
+    cameras::{address::without_token, kept},
     params::ParamsError,
     webcams::{self, reach},
 };
@@ -42,6 +43,44 @@ pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
         TestWebcam::METHOD,
         Some(Route::post("/server/webcams/test")),
         test,
+    )
+}
+
+pub async fn run(app: &App) -> Infallible {
+    let limits = app.limits();
+    let mut told = SystemTime::now();
+
+    loop {
+        sleep(limits.look_at_camera_addresses_every).await;
+
+        let now = SystemTime::now();
+        let is_too_early = now
+            .duration_since(told)
+            .is_ok_and(|age| age < limits.camera_addresses_last / 2);
+
+        if is_too_early {
+            continue;
+        }
+
+        let shared = app.clone();
+        let renewed = app
+            .store()
+            .write(move |store| Ok(webcams::renew_addresses(&shared, store)?))
+            .await;
+
+        match renewed {
+            Ok(()) => told = now,
+            Err(error) => tracing::warn!(%error, "the addresses of cameras were not renewed"),
+        }
+    }
+}
+
+fn seen_by_whoever_asked(context: &Context, webcam: Webcam) -> Webcam {
+    webcams::seen_by(
+        &context.visitor,
+        webcam,
+        context.app.access(),
+        SystemTime::now(),
     )
 }
 
@@ -120,8 +159,11 @@ fn posted(known: &[Webcam], asked: PostWebcam) -> Result<Webcam, ApiError> {
     replace(&mut webcam.icon, asked.icon);
     replace(&mut webcam.target_fps, asked.target_fps);
     replace(&mut webcam.target_fps_idle, asked.target_fps_idle);
-    replace(&mut webcam.stream_url, asked.stream_url);
-    replace(&mut webcam.snapshot_url, asked.snapshot_url);
+    replace(&mut webcam.stream_url, asked.stream_url.map(without_token));
+    replace(
+        &mut webcam.snapshot_url,
+        asked.snapshot_url.map(without_token),
+    );
     replace(&mut webcam.flip_horizontal, asked.flip_horizontal);
     replace(&mut webcam.flip_vertical, asked.flip_vertical);
     replace(&mut webcam.rotation, asked.rotation);
@@ -136,9 +178,8 @@ where
     F: FnOnce(&Store, &[Webcam]) -> Result<Webcam, ApiError> + Send + 'static,
 {
     let shared = context.app.clone();
-    let visitor = Arc::clone(&context.visitor);
 
-    context
+    let webcam = context
         .app
         .store()
         .write(move |store| {
@@ -148,11 +189,13 @@ where
             shared.cameras().follow(store)?;
             webcams::announce(&shared, store)?;
 
-            Ok(WebcamItem {
-                webcam: webcams::seen_by(&visitor, webcam),
-            })
+            Ok(webcam)
         })
-        .await
+        .await?;
+
+    Ok(WebcamItem {
+        webcam: seen_by_whoever_asked(context, webcam),
+    })
 }
 
 async fn list(context: Context, _asked: ListWebcams) -> Result<WebcamList, ApiError> {
@@ -160,7 +203,7 @@ async fn list(context: Context, _asked: ListWebcams) -> Result<WebcamList, ApiEr
         webcams: webcams::all(&context.app)
             .await?
             .into_iter()
-            .map(|webcam| webcams::seen_by(&context.visitor, webcam))
+            .map(|webcam| seen_by_whoever_asked(&context, webcam))
             .collect(),
     })
 }
@@ -170,7 +213,7 @@ async fn get_item(context: Context, asked: GetWebcam) -> Result<WebcamItem, ApiE
     let webcam = asked_for(&known, asked.uid.as_deref(), asked.name.as_deref())?;
 
     Ok(WebcamItem {
-        webcam: webcams::seen_by(&context.visitor, webcam.clone()),
+        webcam: seen_by_whoever_asked(&context, webcam.clone()),
     })
 }
 

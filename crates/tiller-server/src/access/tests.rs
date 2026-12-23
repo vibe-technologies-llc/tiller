@@ -5,11 +5,13 @@ use futures_util::FutureExt as _;
 use tempfile::TempDir;
 use tiller_config::Network;
 use tiller_store::{BackupName, Bounds};
+use tokio::time::timeout;
 
 use super::*;
 
 const HOUR: Duration = Duration::from_hours(1);
 const SECOND: Duration = Duration::from_secs(1);
+const PATIENCE: Duration = Duration::from_secs(20);
 
 const HOME: &str = "192.168.1.7:4711";
 const ELSEWHERE: &str = "203.0.113.7:4711";
@@ -368,6 +370,225 @@ fn a_one_shot_token_is_worth_no_more_than_whoever_asked_for_it() {
             .issue_one_shot_token(&stranger, door.now)
             .is_err()
     );
+}
+
+#[test]
+fn a_camera_token_opens_its_camera_until_a_day_has_passed_and_nothing_else() {
+    let mut door = Door::new();
+
+    let session = door.create("ada");
+
+    let user = door.comes_with_token(ELSEWHERE, &session.access_token);
+    let token = door
+        .access
+        .camera_token(&user, "bed", door.now.clock)
+        .unwrap();
+    let opens = |door: &Door, token: &Secret, camera| {
+        door.access.camera_pass(token, camera, door.now).is_some()
+    };
+
+    assert!(opens(&door, &token, "bed"));
+    assert!(opens(&door, &token, "bed"));
+    assert!(!opens(&door, &token, "door"));
+    assert!(!token.reveal().contains("ada"));
+
+    for visitor in [
+        door.comes_with_token(ELSEWHERE, &token),
+        door.comes_with_key(ELSEWHERE, token.reveal()),
+        door.comes_with_ticket(ELSEWHERE, &token),
+        door.comes(ELSEWHERE, None, &format!("camera_token={}", token.reveal())),
+    ] {
+        assert!(!door.admits(&visitor), "{visitor:?}");
+    }
+
+    assert!(door.access.refresh(&token, door.now).is_err());
+
+    door.pass_time((HOUR * 24).checked_sub(SECOND).unwrap());
+
+    assert!(opens(&door, &token, "bed"));
+
+    door.pass_time(SECOND);
+
+    assert!(!opens(&door, &token, "bed"));
+}
+
+#[test]
+fn nothing_but_an_unaltered_camera_token_opens_a_camera() {
+    let mut door = Door::new();
+    let mut another = Door::new();
+
+    let session = door.create("ada");
+    let elsewhere = another.create("ada");
+
+    let user = door.comes_with_token(ELSEWHERE, &session.access_token);
+    let user_elsewhere = another.comes_with_token(ELSEWHERE, &elsewhere.access_token);
+    let ticket = door.access.issue_one_shot_token(&user, door.now).unwrap();
+    let token = door
+        .access
+        .camera_token(&user, "bed", door.now.clock)
+        .unwrap();
+    let foreign = another
+        .access
+        .camera_token(&user_elsewhere, "bed", door.now.clock)
+        .unwrap();
+
+    let (key_id, rest) = token.reveal().split_once('.').unwrap();
+    let (until, signature) = rest.split_once('.').unwrap();
+    let later = until.parse::<u64>().unwrap() + 1;
+    let (_, of_an_access_token) = session.access_token.reveal().rsplit_once('.').unwrap();
+
+    for useless in [
+        String::new(),
+        "..".to_owned(),
+        format!("{key_id}.{until}."),
+        format!("{key_id}.{later}.{signature}"),
+        format!("{key_id}.{until}.{of_an_access_token}"),
+        format!("{}.{signature}", token.reveal()),
+        "a".repeat(100_000),
+        door.access.api_key().reveal().to_owned(),
+        session.access_token.reveal().to_owned(),
+        ticket.reveal().to_owned(),
+        foreign.reveal().to_owned(),
+    ] {
+        let pass = door
+            .access
+            .camera_pass(&Secret::new(&useless), "bed", door.now);
+
+        assert!(pass.is_none(), "{useless}");
+    }
+}
+
+#[test]
+fn only_a_user_whose_pictures_would_be_refused_is_given_camera_tokens() {
+    let forced = AccessSection {
+        force_logins: true,
+        ..AccessSection::default()
+    };
+    let mut door = Door::new();
+    let mut strict_door = Door::with(forced, &Limits::default());
+
+    let session = door.create("ada");
+    let strict_session = strict_door.create("ada");
+
+    let bearer = format!("Bearer {}", strict_session.access_token.reveal());
+    let voucher = Voucher::new("ada@example.com".to_owned(), strict_door.now.steady + HOUR);
+
+    let through_cloudflare = strict_door.access.visitor(
+        ELSEWHERE.parse().unwrap(),
+        &HeaderMap::from_iter([(
+            "authorization".parse().unwrap(),
+            HeaderValue::from_str(&bearer).unwrap(),
+        )]),
+        "",
+        Some(voucher),
+        strict_door.now,
+    );
+
+    let away = door.comes_with_token(ELSEWHERE, &session.access_token);
+    let at_home = door.comes_with_token(HOME, &session.access_token);
+    let trusted = door.comes(HOME, None, "");
+    let stranger = door.comes(ELSEWHERE, None, "");
+    let key_holder = door.comes_with_key(ELSEWHERE, door.access.api_key().reveal());
+    let at_a_strict_home = strict_door.comes_with_token(HOME, &strict_session.access_token);
+
+    assert!(strict_door.admits(&through_cloudflare));
+    assert!(door.access.needs_camera_tokens(&away));
+    assert!(strict_door.access.needs_camera_tokens(&at_a_strict_home));
+
+    for (door, visitor) in [
+        (&door, at_home),
+        (&door, trusted),
+        (&door, stranger),
+        (&door, key_holder),
+        (&strict_door, through_cloudflare),
+    ] {
+        assert!(!door.access.needs_camera_tokens(&visitor), "{visitor:?}");
+        assert!(
+            door.access
+                .camera_token(&visitor, "bed", door.now.clock)
+                .is_none()
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_camera_token_ends_with_the_login_it_was_given_to() {
+    let mut door = Door::new();
+
+    let first = door.create("ada");
+
+    let opens = |door: &Door, token: &Secret| door.access.camera_pass(token, "bed", door.now);
+    let given = |door: &Door, session: &Session| {
+        let user = door.comes_with_token(ELSEWHERE, &session.access_token);
+
+        door.access
+            .camera_token(&user, "bed", door.now.clock)
+            .unwrap()
+    };
+    let nobody = door.comes(ELSEWHERE, None, "");
+
+    let before_signing_out = given(&door, &first);
+    let watching = opens(&door, &before_signing_out).unwrap();
+
+    assert!(
+        door.access
+            .no_longer_honours(&watching, &nobody)
+            .now_or_never()
+            .is_none()
+    );
+
+    door.sign_out("ada");
+
+    assert!(opens(&door, &before_signing_out).is_none());
+
+    let second = door.sign_in("ada");
+    let before_the_deletion = given(&door, &second);
+    let backup = door.back_up();
+
+    assert!(opens(&door, &before_signing_out).is_none());
+    assert!(
+        door.access
+            .no_longer_honours(&watching, &nobody)
+            .now_or_never()
+            .is_some()
+    );
+
+    door.delete("ada");
+
+    assert!(opens(&door, &before_the_deletion).is_none());
+
+    let third = door.create("ada");
+    let after_the_backup = given(&door, &third);
+
+    assert!(opens(&door, &before_the_deletion).is_none());
+
+    door.restore(&backup);
+
+    assert!(opens(&door, &after_the_backup).is_none());
+    assert!(opens(&door, &before_the_deletion).is_none());
+}
+
+#[tokio::test]
+async fn whoever_is_watching_with_a_camera_token_is_cut_off_when_its_time_is_up() {
+    let mut door = Door::new();
+
+    let session = door.create("ada");
+    let user = door.comes_with_token(ELSEWHERE, &session.access_token);
+    let nobody = door.comes(ELSEWHERE, None, "");
+    let token = door
+        .access
+        .camera_token(&user, "bed", door.now.clock)
+        .unwrap();
+
+    door.now.steady = door.now.steady.checked_sub(SECOND).unwrap();
+    door.now.clock += HOUR * 24;
+    door.now.clock -= SECOND;
+
+    let pass = door.access.camera_pass(&token, "bed", door.now).unwrap();
+
+    timeout(PATIENCE, door.access.no_longer_honours(&pass, &nobody))
+        .await
+        .unwrap();
 }
 
 #[test]

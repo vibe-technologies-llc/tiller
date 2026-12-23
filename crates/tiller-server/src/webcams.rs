@@ -1,7 +1,7 @@
 pub mod reach;
 mod stored;
 
-use std::collections::HashSet;
+use std::{collections::HashSet, time::SystemTime};
 
 use hyper::StatusCode;
 use serde_json::{Map, Value};
@@ -14,10 +14,16 @@ use tiller_store::{KeyPath, Namespace, Store, StoreError};
 use tokio::time::timeout;
 use uuid::Uuid;
 
-use crate::{ApiError, App, Visitor, cameras::kept, way_out::Answered};
+use crate::{
+    Access, ApiError, App, Visitor,
+    cameras::{
+        address::{is_ours, with_token},
+        kept,
+    },
+    way_out::Answered,
+};
 
 const NAMESPACE: &str = "webcams";
-const FOLDER_OF_OURS: &str = "/tiller/camera/";
 
 pub async fn all(app: &App) -> Result<Vec<Webcam>, ApiError> {
     let shared = app.clone();
@@ -118,22 +124,54 @@ pub fn known(config: &Config, store: &Store) -> Result<Vec<Webcam>, StoreError> 
 pub fn announce(app: &App, store: &Store) -> Result<(), StoreError> {
     let webcams = known(app.config(), store)?;
 
-    app.notify_each(|visitor| Notification::WebcamsChanged {
-        list: WebcamList {
-            webcams: webcams
-                .iter()
-                .map(|webcam| seen_by(visitor, webcam.clone()))
-                .collect(),
-        },
-    });
+    tell(app, &webcams, |_| true);
 
     Ok(())
 }
 
-pub fn seen_by(visitor: &Visitor, webcam: Webcam) -> Webcam {
-    let addressed = |address: String| match visitor.came_to() {
-        Some(site) if is_ours(&address) => format!("{site}{address}"),
-        _ => address,
+pub fn renew_addresses(app: &App, store: &Store) -> Result<(), StoreError> {
+    let webcams = known(app.config(), store)?;
+
+    if webcams.iter().any(|webcam| is_ours(&webcam.stream_url)) {
+        tell(app, &webcams, |visitor| {
+            app.access().needs_camera_tokens(visitor)
+        });
+    }
+
+    Ok(())
+}
+
+fn tell(app: &App, webcams: &[Webcam], concerns: impl Fn(&Visitor) -> bool) {
+    let now = SystemTime::now();
+
+    app.notify_each(|visitor| {
+        concerns(visitor).then(|| Notification::WebcamsChanged {
+            list: WebcamList {
+                webcams: webcams
+                    .iter()
+                    .map(|webcam| seen_by(visitor, webcam.clone(), app.access(), now))
+                    .collect(),
+            },
+        })
+    });
+}
+
+pub fn seen_by(visitor: &Visitor, webcam: Webcam, access: &Access, now: SystemTime) -> Webcam {
+    let token = is_ours(&webcam.stream_url)
+        .then(|| access.camera_token(visitor, &webcam.uid, now))
+        .flatten();
+
+    let addressed = |address: String| {
+        if !is_ours(&address) {
+            return address;
+        }
+
+        let whole = format!("{}{address}", visitor.came_to().unwrap_or_default());
+
+        match &token {
+            Some(token) => with_token(&whole, token),
+            None => whole,
+        }
     };
 
     Webcam {
@@ -141,10 +179,6 @@ pub fn seen_by(visitor: &Visitor, webcam: Webcam) -> Webcam {
         snapshot_url: addressed(webcam.snapshot_url),
         ..webcam
     }
-}
-
-fn is_ours(address: &str) -> bool {
-    address.starts_with(FOLDER_OF_OURS)
 }
 
 pub fn save(store: &Store, webcam: &Webcam) -> Result<(), StoreError> {

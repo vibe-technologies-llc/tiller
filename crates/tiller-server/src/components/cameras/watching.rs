@@ -4,10 +4,10 @@ use axum::{
     Router,
     body::{Body, Bytes},
     extract::{
-        Path, Query, WebSocketUpgrade,
+        Path, Query, RawQuery, WebSocketUpgrade,
         ws::{CloseFrame, Message, WebSocket, close_code},
     },
-    http::header::{CACHE_CONTROL, CONTENT_TYPE, PRAGMA},
+    http::header::{CACHE_CONTROL, CONTENT_TYPE, PRAGMA, REFERRER_POLICY},
     response::{IntoResponse as _, Response},
     routing::get,
 };
@@ -22,13 +22,15 @@ use tokio::{
 
 use crate::{
     ApiError, App,
-    access::{Purpose, Visitor},
+    access::{CameraPass, Purpose, Visitor},
     caller::Caller,
+    cameras::address::token_in,
 };
 
 const METHOD: &str = "tiller.cameras.watch";
 const USUAL_PATHS: [&str; 2] = ["/webcam", "/webcam/"];
 const NOT_KEPT: &str = "no-cache, no-store, must-revalidate, private, max-age=0";
+const NOT_NAMED_TO_OTHERS: &str = "no-referrer";
 const PICTURE: &str = "image/jpeg";
 const PICTURES: &str = "multipart/x-mixed-replace;boundary=tiller";
 const FIRST_BOUNDARY: &[u8] = b"--tiller\r\n";
@@ -38,6 +40,27 @@ const LONGEST_QUESTION: usize = 1024;
 #[derive(Deserialize)]
 struct Wanted {
     action: Option<String>,
+}
+
+struct Watcher {
+    visitor: Arc<Visitor>,
+    pass: Option<CameraPass>,
+}
+
+impl Watcher {
+    async fn may_watch_no_longer(&self, app: &App) {
+        let access = app.access();
+
+        match &self.pass {
+            Some(pass) => access.no_longer_honours(pass, &self.visitor).await,
+
+            None => {
+                access
+                    .no_longer_admits(&self.visitor, Purpose::Call(METHOD))
+                    .await;
+            }
+        }
+    }
 }
 
 pub fn routes() -> Router<App> {
@@ -56,28 +79,38 @@ async fn first_camera(caller: Caller, Query(wanted): Query<Wanted>) -> Result<Re
         .cameras()
         .first_that_is_on()
         .ok_or(ApiError::NoCameraIsOn)?;
+    let watcher = Watcher {
+        visitor: caller.visitor(),
+        pass: None,
+    };
 
-    pictures(app, caller.visitor(), &uid, wanted.action.as_deref()).await
+    pictures(app, watcher, &uid, wanted.action.as_deref()).await
 }
 
 async fn one_camera(
     caller: Caller,
     Path(uid): Path<String>,
+    RawQuery(query): RawQuery,
     Query(wanted): Query<Wanted>,
 ) -> Result<Response, ApiError> {
-    let app = caller.admitted(METHOD)?;
+    let token = token_in(query.as_deref().unwrap_or_default());
+    let (app, pass) = caller.admitted_to_camera(METHOD, &uid, token.as_ref())?;
+    let watcher = Watcher {
+        visitor: caller.visitor(),
+        pass,
+    };
 
-    pictures(app, caller.visitor(), &uid, wanted.action.as_deref()).await
+    pictures(app, watcher, &uid, wanted.action.as_deref()).await
 }
 
 async fn pictures(
     app: App,
-    visitor: Arc<Visitor>,
+    watcher: Watcher,
     uid: &str,
     action: Option<&str>,
 ) -> Result<Response, ApiError> {
     match action {
-        None | Some("stream") => stream_of(app, visitor, uid),
+        None | Some("stream") => stream_of(app, watcher, uid),
         Some("snapshot") => snapshot_of(&app, uid).await,
         Some(other) => Err(ApiError::UnknownCameraAction(other.to_owned())),
     }
@@ -90,16 +123,17 @@ async fn snapshot_of(app: &App, uid: &str) -> Result<Response, ApiError> {
         (CONTENT_TYPE, PICTURE),
         (CACHE_CONTROL, NOT_KEPT),
         (PRAGMA, "no-cache"),
+        (REFERRER_POLICY, NOT_NAMED_TO_OTHERS),
     ];
 
     Ok((head, picture.jpeg).into_response())
 }
 
-fn stream_of(app: App, visitor: Arc<Visitor>, uid: &str) -> Result<Response, ApiError> {
+fn stream_of(app: App, watcher: Watcher, uid: &str) -> Result<Response, ApiError> {
     let viewer = app.cameras().engine().pictures(uid)?;
     let (pieces, mut waiting) = channel(1);
 
-    tokio::spawn(pass_pictures_on(app, visitor, viewer, pieces));
+    tokio::spawn(pass_pictures_on(app, watcher, viewer, pieces));
 
     let body = Body::from_stream(stream::poll_fn(move |context| {
         waiting
@@ -110,6 +144,7 @@ fn stream_of(app: App, visitor: Arc<Visitor>, uid: &str) -> Result<Response, Api
         (CONTENT_TYPE, PICTURES),
         (CACHE_CONTROL, NOT_KEPT),
         (PRAGMA, "no-cache"),
+        (REFERRER_POLICY, NOT_NAMED_TO_OTHERS),
     ];
 
     Ok((head, body).into_response())
@@ -126,16 +161,16 @@ fn part(picture: &Picture) -> Bytes {
         .into()
 }
 
-async fn until_watching_ends(app: &App, visitor: &Visitor) {
+async fn until_watching_ends(app: &App, watcher: &Watcher) {
     tokio::select! {
         () = app.connections().closing() => {}
-        () = app.access().no_longer_admits(visitor, Purpose::Call(METHOD)) => {}
+        () = watcher.may_watch_no_longer(app) => {}
     }
 }
 
 async fn pass_pictures_on(
     app: App,
-    visitor: Arc<Visitor>,
+    watcher: Watcher,
     mut viewer: PictureViewer,
     pieces: Sender<Bytes>,
 ) {
@@ -159,7 +194,7 @@ async fn pass_pictures_on(
     tokio::select! {
         () = passing_on => {}
         () = pieces.closed() => {}
-        () = until_watching_ends(&app, &visitor) => {}
+        () = until_watching_ends(&app, &watcher) => {}
     }
 }
 
@@ -169,20 +204,18 @@ async fn video(
     upgrade: WebSocketUpgrade,
 ) -> Result<Response, ApiError> {
     let app = caller.admitted(METHOD)?;
-    let visitor = caller.visitor();
+    let watcher = Watcher {
+        visitor: caller.visitor(),
+        pass: None,
+    };
     let viewer = app.cameras().engine().video(&uid)?;
 
     Ok(upgrade
         .max_message_size(LONGEST_QUESTION)
-        .on_upgrade(async move |socket| pass_video_on(app, visitor, viewer, socket).await))
+        .on_upgrade(async move |socket| pass_video_on(app, watcher, viewer, socket).await))
 }
 
-async fn pass_video_on(
-    app: App,
-    visitor: Arc<Visitor>,
-    mut viewer: VideoViewer,
-    socket: WebSocket,
-) {
+async fn pass_video_on(app: App, watcher: Watcher, mut viewer: VideoViewer, socket: WebSocket) {
     let limits = app.limits();
     let (mut sink, mut stream) = socket.split();
 
@@ -218,7 +251,7 @@ async fn pass_video_on(
     tokio::select! {
         () = listening => return,
         () = passing_on => {}
-        () = until_watching_ends(&app, &visitor) => {}
+        () = until_watching_ends(&app, &watcher) => {}
     }
 
     let farewell = Message::Close(Some(CloseFrame {

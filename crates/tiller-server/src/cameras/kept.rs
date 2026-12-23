@@ -8,6 +8,7 @@ use tiller_protocol::calls::{
 };
 use tiller_store::{KeyPath, Namespace, Store, StoreError};
 
+use super::address::path_of;
 use crate::ApiError;
 
 const NAMESPACE: &str = "cameras";
@@ -121,13 +122,6 @@ impl KeptCamera {
     pub fn is_the_same_camera_as(&self, source: &CameraSource) -> bool {
         self.settings.source.is_the_same_camera_as(source)
     }
-}
-
-fn path_of(address: &str) -> &str {
-    address
-        .split_once("://")
-        .and_then(|(_, rest)| rest.find('/').map(|start| &rest[start..]))
-        .unwrap_or(address)
 }
 
 pub fn all(store: &Store) -> Result<BTreeMap<String, KeptCamera>, StoreError> {
