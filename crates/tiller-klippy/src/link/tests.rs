@@ -4,6 +4,13 @@ use tiller_protocol::StatusTree;
 
 use super::*;
 
+fn listening(process: u32) -> Peer {
+    Peer {
+        process: Some(process),
+        user: 1000,
+    }
+}
+
 struct Klipper {
     link: Link,
     asked: VecDeque<Value>,
@@ -21,7 +28,7 @@ impl Klipper {
     }
 
     fn connect(&mut self, state: &str, status: &Value) {
-        self.link.opened(Some(812));
+        self.link.opened(Some(listening(812)));
         self.answer(
             "info",
             &json!({"state": state, "log_file": null, "process_id": 812}),
@@ -99,7 +106,7 @@ fn klippers_process_is_known_only_when_it_is_the_one_listening() {
 
     assert_eq!(process(&klipper), None);
 
-    klipper.link.opened(Some(40));
+    klipper.link.opened(Some(listening(40)));
     klipper.answer("info", &json!({"state": "ready", "process_id": 812}));
 
     assert_eq!(process(&klipper), None);

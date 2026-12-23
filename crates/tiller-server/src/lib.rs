@@ -23,6 +23,7 @@ mod multipart;
 mod origin;
 mod params;
 mod print;
+mod recent_log;
 mod registry;
 mod rpc;
 mod serve;
@@ -46,6 +47,7 @@ pub use self::{
     multipart::MultipartError,
     params::{ParamsError, Wanted},
     print::{CurrentPrint, PrintStage, PrintWatch},
+    recent_log::RecentLog,
     registry::{Endpoint, Handler, Registry, RegistryError, Resolver, Route, Verb},
     serve::serve,
     store::StoreWork,

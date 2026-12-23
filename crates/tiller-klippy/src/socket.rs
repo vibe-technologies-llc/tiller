@@ -13,7 +13,7 @@ use tokio::{
 };
 
 use crate::{
-    KlippyError,
+    KlippyError, Peer,
     frame::{FrameReader, TERMINATOR},
 };
 
@@ -22,6 +22,7 @@ const READ_SIZE: usize = 64 * 1024;
 #[derive(Debug)]
 pub struct SocketReader {
     half: OwnedReadHalf,
+    peer: Option<Peer>,
     frames: FrameReader,
     messages: VecDeque<Vec<u8>>,
     buffer: Vec<u8>,
@@ -39,11 +40,16 @@ pub async fn connect(path: &Path) -> Result<(SocketReader, SocketWriter), Klippy
             path: path.to_owned(),
             source,
         })?;
+    let peer = stream.peer_cred().ok().map(|credentials| Peer {
+        process: credentials.pid().and_then(|id| u32::try_from(id).ok()),
+        user: credentials.uid(),
+    });
     let (reader, writer) = stream.into_split();
 
     Ok((
         SocketReader {
             half: reader,
+            peer,
             frames: FrameReader::default(),
             messages: VecDeque::new(),
             buffer: vec![0; READ_SIZE],
@@ -53,10 +59,8 @@ pub async fn connect(path: &Path) -> Result<(SocketReader, SocketWriter), Klippy
 }
 
 impl SocketReader {
-    pub fn listening_process(&self) -> Option<u32> {
-        let stream: &UnixStream = self.half.as_ref();
-
-        u32::try_from(stream.peer_cred().ok()?.pid()?).ok()
+    pub fn peer(&self) -> Option<Peer> {
+        self.peer
     }
 
     pub async fn next(&mut self) -> Result<Vec<u8>, KlippyError> {

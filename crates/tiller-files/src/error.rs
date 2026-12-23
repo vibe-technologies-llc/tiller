@@ -23,6 +23,12 @@ pub enum FilesError {
     Git,
     #[error("Access to file {file} forbidden by reserved path '{reserved}'")]
     Reserved { file: String, reserved: String },
+    #[error("there is no Klipper in {}", .0.display())]
+    NotKlipper(PathBuf),
+    #[error("{} holds more than Klipper", .0.display())]
+    MoreThanKlipper(PathBuf),
+    #[error("{} is not a log of Klipper's", .0.display())]
+    NotKlippersLog(PathBuf),
     #[error("File currently in use")]
     InUse,
     #[error("File is loaded, upload not permitted")]

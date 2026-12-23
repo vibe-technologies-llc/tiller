@@ -4,11 +4,17 @@ use tiller_protocol::{
     objects::{WEBHOOKS, Webhooks},
 };
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Peer {
+    pub process: Option<u32>,
+    pub user: u32,
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Snapshot {
     pub state: KlippyState,
     pub reason: String,
-    pub listening_process: Option<u32>,
+    pub peer: Option<Peer>,
     pub info: Option<PrinterInfo>,
     pub endpoints: Vec<String>,
     pub objects: Vec<String>,
@@ -20,8 +26,11 @@ impl Snapshot {
     pub fn klippers_process(&self) -> Option<u32> {
         let told = u32::try_from(self.info.as_ref()?.process_id?).ok()?;
 
-        self.listening_process
-            .filter(|listening| *listening == told)
+        self.peer?.process.filter(|listening| *listening == told)
+    }
+
+    pub fn runs_as(&self) -> Option<u32> {
+        self.peer.map(|peer| peer.user)
     }
 
     pub(crate) fn adopt_state_from_status(&mut self) -> bool {

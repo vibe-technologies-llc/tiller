@@ -235,9 +235,9 @@ fn a_name_that_would_break_out_of_a_command_is_not_created() {
 fn a_root_whose_folder_is_missing_is_left_out_unless_it_can_be_made() {
     let house = House::build();
 
-    let names = house
-        .files
-        .roots()
+    let roots = house.files.roots();
+
+    let names = roots
         .iter()
         .map(tiller_files::Root::name)
         .collect::<Vec<_>>();

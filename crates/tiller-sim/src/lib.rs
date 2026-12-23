@@ -26,4 +26,8 @@ mod socket;
 mod toolhead;
 mod version;
 
-pub use self::{error::SimError, printer::Arrival, simulator::Simulator};
+pub use self::{
+    error::SimError,
+    printer::{Arrival, Installation},
+    simulator::Simulator,
+};

@@ -31,10 +31,12 @@ pub fn announce(app: &App, change: Change) -> FileChange {
     change
 }
 
-pub async fn announce_root(app: &App, name: &'static str) {
+pub async fn announce_root(app: &App, name: &str) {
+    let root = name.to_owned();
+
     let info = app
         .files()
-        .run(Pace::Quick, move |files| files.look_at_root(name))
+        .run(Pace::Quick, move |files| files.look_at_root(&root))
         .await;
 
     let Ok(info) = info else {

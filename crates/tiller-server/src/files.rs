@@ -1,10 +1,14 @@
-use std::{error::Error as _, sync::Arc};
+mod klipper;
+
+use std::{error::Error as _, path::Path, sync::Arc};
 
 use parking_lot::Mutex;
 use tiller_config::FilesSection;
-use tiller_files::{Access, Files, FilesError, Reserved, Root, Usage};
+use tiller_files::{Access, Files, FilesError, KlippersLog, Reserved, Root, Usage};
 use tokio::{sync::Semaphore, task::spawn_blocking};
 
+use self::klipper::WhereKlipperIs;
+pub use self::klipper::{KlippersPlaces, Told};
 use crate::{ApiError, Limits};
 
 pub const GCODES: &str = "gcodes";
@@ -27,12 +31,20 @@ pub enum Pace {
 
 pub struct FileWork {
     files: Arc<Files>,
+    where_klipper_is: WhereKlipperIs,
+    klippers: Mutex<KlippersPlaces>,
     long: Arc<Semaphore>,
     warnings: Mutex<Vec<String>>,
 }
 
 impl FileWork {
-    pub(crate) fn new(section: &FilesSection, limits: &Limits, usage: Arc<dyn Usage>) -> Self {
+    pub(crate) fn new(
+        section: &FilesSection,
+        home: Option<&Path>,
+        remembered: KlippersPlaces,
+        limits: &Limits,
+        usage: Arc<dyn Usage>,
+    ) -> Self {
         let mut roots = Vec::new();
         let mut reserved = Vec::new();
 
@@ -46,18 +58,15 @@ impl FileWork {
                 .extend(RESERVED_IN_DATA.map(|(name, path)| Reserved::new(name, data.join(path))));
         }
 
-        if let Some(klipper) = section.klipper_folder() {
-            roots.extend([
-                Root::new("config_examples", klipper.join("config"), Access::ReadOnly),
-                Root::new("docs", klipper.join("docs"), Access::ReadOnly),
-            ]);
-            reserved.push(Reserved::new("klipper", klipper));
-        }
-
         let files = Files::open(roots, reserved, usage).unpacking_at_most(limits.upload_bytes);
+        let where_klipper_is = WhereKlipperIs::new(section.klipper.clone(), home);
+
+        where_klipper_is.serve_before_it_says(&files, &remembered);
 
         Self {
             files: Arc::new(files),
+            where_klipper_is,
+            klippers: Mutex::new(remembered),
             long: Arc::new(Semaphore::new(limits.long_file_work)),
             warnings: Mutex::default(),
         }
@@ -65,6 +74,19 @@ impl FileWork {
 
     pub fn all(&self) -> &Arc<Files> {
         &self.files
+    }
+
+    pub(crate) fn klippers_log(&self) -> Option<KlippersLog> {
+        self.klippers.lock().log.clone()
+    }
+
+    pub(crate) fn follow_klipper(&self, told: &Told) -> (Option<KlippersPlaces>, Vec<Root>) {
+        let before = self.klippers.lock().clone();
+        let (now, appeared) = self.where_klipper_is.follow(&self.files, told, &before);
+
+        self.klippers.lock().clone_from(&now);
+
+        ((now != before).then_some(now), appeared)
     }
 
     pub(crate) fn warn(&self, error: &FilesError) {

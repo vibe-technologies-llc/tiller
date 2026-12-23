@@ -156,6 +156,8 @@ fn status_of_files(error: &FilesError) -> StatusCode {
     match error {
         FilesError::LeadsOut(_)
         | FilesError::Git
+        | FilesError::MoreThanKlipper(_)
+        | FilesError::NotKlippersLog(_)
         | FilesError::Reserved { .. }
         | FilesError::InUse
         | FilesError::Loaded => StatusCode::FORBIDDEN,
@@ -177,6 +179,7 @@ fn status_of_files(error: &FilesError) -> StatusCode {
         | FilesError::UnknownRoot(_)
         | FilesError::RootItself(_)
         | FilesError::LeadsNowhere(_)
+        | FilesError::NotKlipper(_)
         | FilesError::Missing(_)
         | FilesError::FolderMissing(_)
         | FilesError::NotAFile(_)

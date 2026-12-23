@@ -86,7 +86,7 @@ impl Files {
             folders: entries(folders),
             files: entries(files),
             disk: DiskUse::around(&folder.handle).map_err(FilesError::at(address.to_string()))?,
-            root: self.root(&address.root)?.clone(),
+            root: self.root(&address.root)?,
         })
     }
 

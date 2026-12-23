@@ -15,7 +15,7 @@ use tiller_protocol::{
     objects::{JobState, PRINT_STATS},
 };
 use tiller_server::{App, Host, Limits, Registry, ServerError, serve};
-use tiller_sim::{Arrival, Simulator};
+use tiller_sim::{Arrival, Installation, Simulator};
 use tiller_store::{Bounds, Store};
 use tokio::{
     io::{AsyncReadExt as _, AsyncWriteExt as _},
@@ -51,18 +51,29 @@ impl Printer {
     }
 
     pub async fn start_in(home: TempDir, limits: Limits) -> Self {
-        Self::start_on(Host::new(Machine::absent()), home, limits).await
+        Self::start_installed(no_computer(), home, limits).await
     }
 
-    async fn start_on(host: Host, home: TempDir, limits: Limits) -> Self {
+    async fn start_installed(host: Host, home: TempDir, limits: Limits) -> Self {
         for folder in ["data/logs", "klipper/config", "klipper/docs"] {
             fs::create_dir_all(home.path().join(folder)).unwrap();
         }
 
+        let klipper = home.path().join("klipper");
+
+        Self::start_on(host, home, Some(klipper), limits).await
+    }
+
+    pub async fn start_on(
+        host: Host,
+        home: TempDir,
+        klipper: Option<PathBuf>,
+        limits: Limits,
+    ) -> Self {
         let mut config = Config::default();
 
         config.files.data = Some(home.path().join("data"));
-        config.files.klipper = Some(home.path().join("klipper"));
+        config.files.klipper = klipper;
         config.klippy.socket = Some(home.path().join(KLIPPY));
 
         let app = App::assemble_on(host, config, Registry::default(), limits).unwrap();
@@ -89,7 +100,7 @@ impl Printer {
     }
 
     pub async fn start_beside_klipper(limits: Limits) -> Self {
-        Self::start_beside_klipper_on(Host::new(Machine::absent()), limits).await
+        Self::start_beside_klipper_on(no_computer(), limits).await
     }
 
     pub async fn start_beside_klipper_on(host: Host, limits: Limits) -> Self {
@@ -101,11 +112,20 @@ impl Printer {
         let klipper = Simulator::start(home.path().join(KLIPPY), gcodes, Arrival::Ready).unwrap();
         let printer = Self {
             klipper: Some(klipper),
-            ..Self::start_on(host, home, limits).await
+            ..Self::start_installed(host, home, limits).await
         };
 
         printer.sees_job(JobState::Standby).await;
         printer
+    }
+
+    pub fn klipper_arrives(&mut self, installation: Installation) {
+        let socket = self.home.path().join(KLIPPY);
+        let klipper = Simulator::start(socket, self.at("gcodes"), Arrival::Ready).unwrap();
+
+        klipper.install(installation).unwrap();
+
+        self.klipper = Some(klipper);
     }
 
     pub async fn start_over(files: &[(&str, &str)]) -> Self {
@@ -127,7 +147,7 @@ impl Printer {
 
         Self {
             klipper,
-            ..Self::start_on(host, home, limits).await
+            ..Self::start_installed(host, home, limits).await
         }
     }
 
@@ -293,6 +313,10 @@ impl Printer {
         )
         .await
     }
+}
+
+pub fn no_computer() -> Host {
+    Host::new(Machine::absent())
 }
 
 fn write_below(folder: &Path, path: &str, contents: impl AsRef<[u8]>) {

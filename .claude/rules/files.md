@@ -20,6 +20,16 @@ paths:
   leaves it out; a copy of a folder copies links as links.
 - **Reserved folders** (`.git`, Klipper's source, secrets, the store) are never served or written. The deepest of
   roots and reserved paths wins, so `docs` is served out of Klipper's reserved source.
+- **Klipper's folder is the owner's `[files] klipper`, else what `info` names, else what it named last, else `~/klipper`.**
+  Its roots and its reserved source are one `Places` behind an `Arc`, replaced in one step, so every look-up sees
+  the old ones or the new ones, never none. Our own places never change after the start. A root that is new is told as a
+  `root_update`, as Moonraker does. What was named is kept in the item `tiller`/`klipper` and checked again when read.
+- **Whoever holds the socket is not trusted with paths.** `serve_klipper_where_it_says` takes only a folder with
+  `klippy/klippy.py` in it that holds neither the home folder nor a place of ours and lies in nothing reserved, and
+  only roots really inside it. `open_klippers_log` takes only a regular file named `*.log`, before and after links,
+  owned by the user at the other end of the socket (`Snapshot::runs_as`, from the kernel) unless that is root. What is
+  refused is logged, and `klippy.log` is then the one in `logs`.
+- **`moonraker.log` is `tillerd`'s own log**, never a file: a `moonraker.log` in `logs` is another program's.
 - **Every write is a `Scratch` renamed into place** (`.tiller-<run>-<n>.part`, hidden from every listing), so a file or
   folder is whole or absent. Dropping one removes it; `Files::sweep` removes those of earlier runs at the start.
   A folder is deleted by renaming it to one first. 64 MiB of the disk always stay free.

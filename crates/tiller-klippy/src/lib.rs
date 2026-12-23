@@ -24,7 +24,7 @@ pub use self::{
     events::{Events, KlippyEvent},
     klippy::Klippy,
     remote_methods::RemoteMethod,
-    snapshot::Snapshot,
+    snapshot::{Peer, Snapshot},
     socket::{SocketReader, SocketWriter},
     subscription::{Hold, Subscription},
 };

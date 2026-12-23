@@ -32,10 +32,9 @@ what has to land first. Sections are in the order to work through them, and so a
   as work.
 - **[S] A `.ufp` that arrives by other means.** Copied, moved, extracted or written into `gcodes`, it stays a package
   with no metadata, where Moonraker unpacks it. **Done when** one copied into `gcodes` is listed as G-code.
-- **[S] A log behind `moonraker.log`.** The route answers 404, since `tillerd` writes no file. **Done when** it serves
-  the journal's lines of `tillerd`, or a bounded file where there is no journal.
-- **[S] Klipper's folders from Klipper.** `info` names its source and its log; `[files]`
-  assumes `~/klipper` and `logs/klippy.log`. **Done when** an installation elsewhere works unconfigured.
+- **[S] Watching what Klipper gave up.** A folder in `config` or `gcodes` that held Klipper's source is reserved no more
+  once Klipper names another, but changes made in it elsewhere go unnoticed until `tillerd` restarts. **Done when**
+  one is announced after Klipper has moved.
 - **[S] The store after a full disk.** After one failed read or write `redb` refuses everything until it is opened again,
   so nothing is saved until `tillerd` restarts. **Done when** saving works again by itself once there is room.
 - **[S] Telling clients about a restore.** G-code metadata and users are read again, but connected apps go on with the

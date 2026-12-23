@@ -13,6 +13,7 @@ use crate::{
     handle::{Handle, is_endless, is_missing, kind},
     hold::InHand,
     known::Known,
+    places::{Places, depth},
     scratch::{is_scratch, name_of_this_run},
     spot::Spot,
     standing::Standing,
@@ -24,8 +25,8 @@ const GIT: &str = ".git";
 
 #[derive(Debug)]
 pub struct Files {
-    roots: Vec<Root>,
-    reserved: Vec<Reserved>,
+    pub(crate) own: Places,
+    pub(crate) klippers: RwLock<Arc<Places>>,
     left_free: u64,
     pub(crate) unpacked_at_most: u64,
     pub(crate) usage: Arc<dyn Usage>,
@@ -54,14 +55,8 @@ impl Files {
         usage: Arc<dyn Usage>,
     ) -> Self {
         Self {
-            roots: roots.into_iter().filter_map(settled).collect(),
-            reserved: reserved
-                .into_iter()
-                .map(|Reserved { name, path }| Reserved {
-                    path: as_far_as_it_exists(path),
-                    name,
-                })
-                .collect(),
+            own: Places::settled(roots, reserved),
+            klippers: RwLock::default(),
             left_free: LEFT_FREE,
             unpacked_at_most: UNPACKED_AT_MOST,
             usage,
@@ -89,15 +84,27 @@ impl Files {
         }
     }
 
-    pub fn roots(&self) -> &[Root] {
-        &self.roots
+    pub fn roots(&self) -> Vec<Root> {
+        self.own
+            .roots
+            .iter()
+            .chain(&self.klippers().roots)
+            .cloned()
+            .collect()
     }
 
-    pub fn root(&self, name: &str) -> Result<&Root, FilesError> {
-        self.roots
+    pub fn root(&self, name: &str) -> Result<Root, FilesError> {
+        self.own
+            .roots
             .iter()
+            .chain(&self.klippers().roots)
             .find(|root| root.name() == name)
+            .cloned()
             .ok_or_else(|| FilesError::UnknownRoot(name.to_owned()))
+    }
+
+    pub(crate) fn klippers(&self) -> Arc<Places> {
+        self.klippers.read().clone()
     }
 
     pub(crate) fn find(&self, address: &Address) -> Result<Option<Found>, FilesError> {
@@ -191,10 +198,14 @@ impl Files {
         })
     }
 
-    pub(crate) fn standing(&self, real: &Path) -> Standing<'_> {
+    pub(crate) fn standing(&self, real: &Path) -> Standing {
+        let klippers = self.klippers();
+
         let Some((root, inside)) = self
+            .own
             .roots
             .iter()
+            .chain(&klippers.roots)
             .filter_map(|root| Some((root, real.strip_prefix(root.folder()).ok()?)))
             .max_by_key(|(root, _)| depth(root.folder()))
         else {
@@ -210,13 +221,15 @@ impl Files {
         }
 
         let reserved = self
+            .own
             .reserved
             .iter()
+            .chain(&klippers.reserved)
             .filter(|reserved| real.starts_with(&reserved.path))
             .find(|reserved| depth(&reserved.path) > depth(root.folder()));
 
         match reserved {
-            Some(reserved) => Standing::Reserved(&reserved.name),
+            Some(reserved) => Standing::Reserved(reserved.name.clone()),
             None => Standing::Open(root.access()),
         }
     }
@@ -240,15 +253,17 @@ impl Files {
 
             Standing::Reserved(reserved) => Err(FilesError::Reserved {
                 file: name(),
-                reserved: reserved.to_owned(),
+                reserved,
             }),
         }
     }
 
     pub(crate) fn has_reserved_below(&self, real: &Path) -> Result<(), FilesError> {
         match self
+            .own
             .reserved
             .iter()
+            .chain(&self.klippers().reserved)
             .find(|reserved| reserved.path.starts_with(real))
         {
             Some(reserved) => Err(FilesError::Reserved {
@@ -294,31 +309,4 @@ impl Files {
 
         None
     }
-}
-
-fn settled(root: Root) -> Option<Root> {
-    if root.access() == Access::ReadWrite && !root.folder().exists() {
-        let _ = fs::create_dir(root.folder());
-    }
-
-    let folder = fs::canonicalize(root.folder()).ok()?;
-
-    (folder.is_dir() && folder.parent().is_some()).then(|| root.settled_at(folder))
-}
-
-fn as_far_as_it_exists(path: PathBuf) -> PathBuf {
-    let within_its_folder = || {
-        let folder = fs::canonicalize(path.parent()?).ok()?;
-
-        Some(folder.join(path.file_name()?))
-    };
-
-    fs::canonicalize(&path)
-        .ok()
-        .or_else(within_its_folder)
-        .unwrap_or(path)
-}
-
-fn depth(path: &Path) -> usize {
-    path.components().count()
 }

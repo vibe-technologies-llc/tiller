@@ -10,7 +10,7 @@ mod store_size;
 pub use self::{
     config::{
         AccessSection, Config, DataStoreSection, FilesSection, KlippySection, MachineSection,
-        PurgeSection, PurgeStyle, ServerSection,
+        PurgeSection, PurgeStyle, ServerSection, home_folder,
     },
     error::ConfigError,
     file::{ConfigFile, WrittenSections},

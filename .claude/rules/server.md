@@ -21,7 +21,7 @@ paths:
 - **`App` is a cheap clone** holding what components share: `app.klippy()` is the link to Klipper, `app.print()`
   knows whether a print is on. It starts the link, so it is made inside a tokio runtime. Without `klippy.socket`
   the link looks at `/tmp/klippy_uds`, and without `files.data` the store is made in `~/printer_data`, so a test
-  always sets both, and `files.klipper`. `gcodes().until_looked_over()` waits for the files to be settled.
+  always sets both. `~/klipper` is assumed only by a `Host` with a home, which `App::new` alone gives it. `gcodes().until_looked_over()` waits for the files to be settled.
 - **`app.host()` is the computer `tillerd` runs on** (`machine.md`). `App::new` alone looks at the real one;
   `App::assemble` takes `Machine::absent()`, which knows nothing, samples nothing and has no D-Bus, and a test about
   the host brings its own through `App::assemble_on`. So no test can reach the owner's services.
@@ -148,6 +148,8 @@ only for a parameter typed `Value`, which gets what was sent.
 
 ## What is kept in memory
 
+- **`RecentLog` holds `tillerd`'s last log lines**, 1 MiB at most, filled by a `tracing` layer in `main.rs`. It is what
+  `moonraker.log` serves where the journal cannot be read (`machine.md`).
 - **`data_store.rs` is Moonraker's `data_store`**: the temperature curve and the console's past, gone with the server.
   `[data_store]` sizes both, at most 21600 readings and 10000 lines, and a line is cut at `Limits::stored_line_bytes`.
 - **The curve takes one reading every `Limits::temperature_every`**, connected or not, of what `heaters` lists as

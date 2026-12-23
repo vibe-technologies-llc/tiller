@@ -46,6 +46,7 @@ listener or call.
   count, after which the state is in the snapshot. Events and status are separate queues, with no order between them.
 - Python writes `NaN` and `Infinity` into its JSON; they are read as null. A message that still cannot be read, or a
   refusal of one of the link's own requests, ends the connection, which is then made again.
+- `Snapshot::runs_as` is the user behind the socket, as the kernel says. Everything in `info` is only Klipper's word.
 - `bridge` is a second connection, untouched in both directions, for `/klippysocket`.
 - Tests run on tokio's paused clock (`start_paused = true`), so waiting to reconnect takes no time. Waiting for a
   state the simulator has not been advanced to spins until nextest ends it.
@@ -80,3 +81,4 @@ added to the simulator, never mocked in the test.
   before it, and a client that does not read is never hung up on.
 - Only mesh profiles can be pending. The saved ones live as long as the simulator, and the one way `SAVE_CONFIG`
   fails is a configuration that cannot be written (`Simulator::protect_config`).
+- `Simulator::install` says which folder and log `info` names; without it they are those of a Raspberry Pi.

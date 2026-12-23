@@ -7,7 +7,9 @@ use serde_json::{Value, json};
 use tempfile::TempDir;
 use tiller_config::{Config, ConfigFile};
 use tiller_protocol::Notification;
-use tiller_server::{ApiError, App, Context, Limits, Registry, Route, ServerError, serve};
+use tiller_server::{
+    ApiError, App, Context, Limits, RecentLog, Registry, Route, ServerError, serve,
+};
 use tiller_store::{Bounds, Store, StoreError};
 use tokio::{
     io::{AsyncReadExt as _, AsyncWriteExt as _},
@@ -966,7 +968,7 @@ async fn a_store_that_cannot_be_opened_stops_the_start_and_is_left_alone() {
 
     std::fs::write(&path, "not a store").unwrap();
 
-    let refused = App::new(config).err();
+    let refused = App::new(config, RecentLog::default()).err();
 
     assert!(matches!(
         refused,

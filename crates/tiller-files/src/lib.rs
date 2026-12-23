@@ -8,11 +8,13 @@ mod gcode;
 mod handle;
 mod hold;
 mod item;
+mod klipper;
 mod known;
 mod listing;
 mod ours;
 mod package;
 mod picture;
+mod places;
 mod pour;
 mod relative;
 mod relocate;
@@ -35,6 +37,7 @@ pub use self::{
     gcode::{FileVersion, GcodeReading},
     hold::{InUse, Usage},
     item::{DiskUse, ItemInfo, Permissions},
+    klipper::KlippersLog,
     listing::{Entry, ListedFile, Listing, is_gcode, is_readable_gcode},
     picture::Picture,
     relative::RelativePath,

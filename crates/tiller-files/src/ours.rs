@@ -38,7 +38,7 @@ impl Files {
         Ok(done)
     }
 
-    fn note(&self, step: Step) {
+    pub(crate) fn note(&self, step: Step) {
         if self.known.lock().is_none() {
             return;
         }

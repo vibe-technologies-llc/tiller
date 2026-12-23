@@ -31,6 +31,10 @@ paths:
 - **A refusal by polkit is `NotPermitted`** and names the file that is missing. Any other keeps systemd's words.
 - **Changes are followed by signal**, not polled. The state a service was met in is not announced.
 
+- **Our journal is read with `/usr/bin/journalctl`, for our own unit only**, one reading at a time, the last 5000 lines,
+  2 MiB and ten seconds at most. Without the program, the unit or permission there is none: a journal kept only in
+  memory (`/run/log/journal`) is closed to an ordinary user.
+
 ## Load
 
 - **Sampled every second only while someone is connected.** A gap over five seconds starts the history of thirty anew.

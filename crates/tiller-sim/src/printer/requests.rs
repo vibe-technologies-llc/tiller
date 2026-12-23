@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 
-use super::{Host, Presence, SimulatedPrinter, fields_of};
+use super::{Host, Installation, Presence, SimulatedPrinter, fields_of};
 use crate::{
     connection::{ConnectionId, Fields, Query, Subscription},
     klippy::{Asker, Klippy, command_help},
@@ -67,7 +67,7 @@ impl SimulatedPrinter {
             "info" => {
                 request.optional_dictionary("client_info")?;
 
-                return Ok(Some(info(klippy, host)));
+                return Ok(Some(info(klippy, host, &self.installation)));
             }
 
             "emergency_stop" => klippy.shut_down("Shutdown due to webhooks request"),
@@ -147,17 +147,17 @@ fn template_of(request: &Request) -> Result<Fields, Refusal> {
         .unwrap_or_default())
 }
 
-fn info(klippy: &Klippy, host: Host) -> Value {
+fn info(klippy: &Klippy, host: Host, installation: &Installation) -> Value {
     json!({
         "state": klippy.state(),
         "state_message": klippy.state_message(),
         "hostname": "tiller-sim",
-        "klipper_path": "/home/pi/klipper",
+        "klipper_path": installation.klipper_path,
         "python_path": "/home/pi/klippy-env/bin/python",
         "process_id": host.process,
         "user_id": host.user,
         "group_id": host.group,
-        "log_file": "/home/pi/printer_data/logs/klippy.log",
+        "log_file": installation.log_file,
         "config_file": "/home/pi/printer_data/config/printer.cfg",
         "software_version": SOFTWARE_VERSION,
         "cpu_info": "4 core tiller-sim"

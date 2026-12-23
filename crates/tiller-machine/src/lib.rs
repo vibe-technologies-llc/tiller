@@ -1,6 +1,7 @@
 mod cpu;
 mod distribution;
 mod error;
+mod journal;
 mod kernel;
 mod machine;
 mod manager;

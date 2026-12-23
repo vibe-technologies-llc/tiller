@@ -180,6 +180,7 @@ fn name_of(file: Option<&PathBuf>) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use serde_json::json;
+    use tiller_klippy::Peer;
 
     use super::*;
 
@@ -189,7 +190,10 @@ mod tests {
 
         Snapshot {
             state: KlippyState::Ready,
-            listening_process: Some(process),
+            peer: Some(Peer {
+                process: Some(process),
+                user: 1000,
+            }),
             info: serde_json::from_value(info).unwrap(),
             status: serde_json::from_value(status).unwrap(),
             ..Snapshot::default()

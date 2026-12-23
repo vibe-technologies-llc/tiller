@@ -24,6 +24,7 @@ async fn a_stranger_is_refused_everything_but_signing_in() {
         "GET /server/files/list",
         "GET /server/files/gcodes/part.gcode",
         "GET /server/files/klippy.log",
+        "GET /server/files/moonraker.log",
         "DELETE /server/files/gcodes/part.gcode",
         "GET /printer/info",
         "GET /printer/objects/query?fan",

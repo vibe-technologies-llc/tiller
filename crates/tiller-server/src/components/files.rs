@@ -1,5 +1,6 @@
 mod announce;
 mod download;
+mod klipper;
 mod metadata;
 mod upload;
 mod watch;
@@ -99,6 +100,7 @@ pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
 pub async fn run(app: &App) -> Infallible {
     tokio::select! {
         never = watch::watch(app) => never,
+        never = klipper::follow(app) => never,
         never = metadata::look_over(app) => never,
     }
 }

@@ -15,7 +15,7 @@ use tokio::{sync, task::spawn_blocking, time::timeout};
 use crate::{
     AllowedServices, HostWarning, Kernel, Load, MachineError, PowerAction, Process, RunningKernel,
     Service, ServiceAction, ServiceKind, ServiceManager, Sighting, Systemd, Unit, cpu,
-    distribution,
+    distribution, journal,
     kernel::NoKernel,
     manager::NoServiceManager,
     network, process,
@@ -65,6 +65,7 @@ struct Shared {
     warnings: Mutex<Vec<HostWarning>>,
     asking_the_firmware: sync::Mutex<()>,
     asking_the_can_bus: sync::Mutex<()>,
+    asking_the_journal: sync::Mutex<()>,
 }
 
 impl Machine {
@@ -120,11 +121,19 @@ impl Machine {
             warnings: Mutex::default(),
             asking_the_firmware: sync::Mutex::default(),
             asking_the_can_bus: sync::Mutex::default(),
+            asking_the_journal: sync::Mutex::default(),
         }))
     }
 
     pub fn is_here(&self) -> bool {
         self.0.is_here
+    }
+
+    pub async fn journal_of_ours(&self) -> Option<Vec<u8>> {
+        let unit = self.0.allowed.ours()?;
+        let _one_at_a_time = self.0.asking_the_journal.lock().await;
+
+        journal::read(&self.0.tree, unit).await
     }
 
     pub async fn system_info(&self) -> Result<SystemInfo, MachineError> {

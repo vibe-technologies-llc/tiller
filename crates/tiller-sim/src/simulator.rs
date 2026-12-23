@@ -14,7 +14,7 @@ use tokio::{runtime::Handle, sync::Notify, task::JoinHandle};
 
 use crate::{
     error::SimError,
-    printer::{Arrival, SimulatedPrinter},
+    printer::{Arrival, Installation, SimulatedPrinter},
     socket::Socket,
 };
 
@@ -128,6 +128,10 @@ impl Simulator {
 
     pub fn fail_startup(&self, reason: &str) -> Result<(), SimError> {
         self.act(|printer| printer.finish_startup(Arrival::Failed(reason.to_owned())))
+    }
+
+    pub fn install(&self, installation: Installation) -> Result<(), SimError> {
+        self.act(|printer| printer.install(installation))
     }
 
     pub fn protect_config(&self) -> Result<(), SimError> {

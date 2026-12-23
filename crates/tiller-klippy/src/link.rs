@@ -10,7 +10,7 @@ use tiller_protocol::{
 use tokio::sync::{broadcast, watch};
 
 use crate::{
-    KlippyError, KlippyEvent, Snapshot,
+    KlippyError, KlippyEvent, Peer, Snapshot,
     board::{Board, NoParams},
     calls::{Asker, Calls, Step},
     events::EVENTS_KEPT,
@@ -80,9 +80,8 @@ impl Link {
         self.snapshot.borrow().state != KlippyState::Disconnected
     }
 
-    pub fn opened(&self, listening_process: Option<u32>) {
-        self.snapshot
-            .send_modify(|snapshot| snapshot.listening_process = listening_process);
+    pub fn opened(&self, peer: Option<Peer>) {
+        self.snapshot.send_modify(|snapshot| snapshot.peer = peer);
         self.calls.open();
         self.calls.ask(
             Step::Identify,

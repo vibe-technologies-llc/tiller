@@ -1,11 +1,12 @@
 use std::{
     convert::Infallible,
     future::pending,
+    path::{Path, PathBuf},
     time::{Duration, Instant},
 };
 
 use parking_lot::Mutex;
-use tiller_config::{MachineSection, ServiceName};
+use tiller_config::{MachineSection, ServiceName, home_folder};
 use tiller_machine::{Load, Machine, MachineError, Moment, Unit};
 use tiller_protocol::{
     KlippyState, Notification,
@@ -13,13 +14,15 @@ use tiller_protocol::{
 };
 use tokio::time::{MissedTickBehavior, interval, sleep};
 
-use crate::App;
+use crate::{App, RecentLog};
 
 const SAMPLES_BETWEEN_THROTTLE_CHECKS: u32 = 10;
 const BEFORE_FOLLOWING_AGAIN: Duration = Duration::from_secs(10);
 
 pub struct Host {
     machine: Machine,
+    home: Option<PathBuf>,
+    log: RecentLog,
     started: Instant,
 }
 
@@ -27,8 +30,23 @@ impl Host {
     pub fn new(machine: Machine) -> Self {
         Self {
             machine,
+            home: None,
+            log: RecentLog::default(),
             started: Instant::now(),
         }
+    }
+
+    #[must_use]
+    pub fn with_home(self, home: PathBuf) -> Self {
+        Self {
+            home: Some(home),
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn with_log(self, log: RecentLog) -> Self {
+        Self { log, ..self }
     }
 
     pub(crate) fn this_computer(section: &MachineSection) -> Self {
@@ -42,12 +60,25 @@ impl Host {
 
         Self {
             machine: Machine::this_computer(named, Moment::now(started)),
+            home: home_folder(),
+            log: RecentLog::default(),
             started,
         }
     }
 
     pub fn machine(&self) -> &Machine {
         &self.machine
+    }
+
+    pub(crate) fn home(&self) -> Option<&Path> {
+        self.home.as_deref()
+    }
+
+    pub(crate) async fn log(&self) -> Option<Vec<u8>> {
+        match self.machine.journal_of_ours().await {
+            Some(journal) => Some(journal),
+            None => self.log.text(),
+        }
     }
 
     pub fn now(&self) -> Moment {

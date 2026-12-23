@@ -44,6 +44,21 @@ pub struct Host {
     pub group: u32,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Installation {
+    pub klipper_path: PathBuf,
+    pub log_file: PathBuf,
+}
+
+impl Default for Installation {
+    fn default() -> Self {
+        Self {
+            klipper_path: "/home/pi/klipper".into(),
+            log_file: "/home/pi/printer_data/logs/klippy.log".into(),
+        }
+    }
+}
+
 #[derive(Debug)]
 enum Presence {
     Here(Box<Klippy>),
@@ -62,6 +77,7 @@ pub struct SimulatedPrinter {
     next_tick: Duration,
     gcodes: PathBuf,
     host: Host,
+    installation: Installation,
     plant: Plant,
     presence: Presence,
     startup: Option<Startup>,
@@ -77,6 +93,7 @@ impl SimulatedPrinter {
             next_tick: STATUS_PERIOD,
             gcodes,
             host,
+            installation: Installation::default(),
             plant: Plant::default(),
             presence: Presence::Away { back_at: None },
             startup: None,
@@ -189,6 +206,10 @@ impl SimulatedPrinter {
 
         self.effects.extend(calls);
         has_listener
+    }
+
+    pub fn install(&mut self, installation: Installation) {
+        self.installation = installation;
     }
 
     pub fn protect_config(&mut self) {

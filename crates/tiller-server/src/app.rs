@@ -6,8 +6,13 @@ use tiller_machine::Machine;
 use tiller_protocol::Notification;
 
 use crate::{
-    Access, Connections, Host, Limits, PrintWatch, ServerError, StoreWork, access::Purpose,
-    components, data_store::DataStore, files::FileWork, gcodes::GcodeWork, registry::Registry,
+    Access, Connections, Host, Limits, PrintWatch, RecentLog, ServerError, StoreWork,
+    access::Purpose,
+    components,
+    data_store::DataStore,
+    files::{FileWork, KlippersPlaces},
+    gcodes::GcodeWork,
+    registry::Registry,
     store,
 };
 
@@ -34,9 +39,9 @@ struct Shared {
 }
 
 impl App {
-    pub fn new(file: impl Into<ConfigFile>) -> Result<Self, ServerError> {
+    pub fn new(file: impl Into<ConfigFile>, log: RecentLog) -> Result<Self, ServerError> {
         let file = file.into();
-        let host = Host::this_computer(&file.config.machine);
+        let host = Host::this_computer(&file.config.machine).with_log(log);
 
         Self::assemble_on(host, file, Registry::default(), Limits::default())
     }
@@ -68,7 +73,13 @@ impl App {
 
         Ok(Self(Arc::new(Shared {
             klippy,
-            files: FileWork::new(&file.config.files, &limits, print.clone()),
+            files: FileWork::new(
+                &file.config.files,
+                host.home(),
+                KlippersPlaces::remembered(&store),
+                &limits,
+                print.clone(),
+            ),
             host,
             gcodes: GcodeWork::new(&limits),
             print,

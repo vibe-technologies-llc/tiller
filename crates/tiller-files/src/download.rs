@@ -5,7 +5,7 @@ use std::{
     time::SystemTime,
 };
 
-use crate::{Address, Files, FilesError};
+use crate::{Address, Files, FilesError, handle::Handle};
 
 #[derive(Debug)]
 pub struct Download {
@@ -28,13 +28,21 @@ impl Files {
             return Err(FilesError::NotAFile(address.to_string()));
         }
 
-        let file = found.handle.read().map_err(failed())?;
-        let metadata = file.metadata().map_err(failed())?;
+        let name = address.path.name().unwrap_or_default().to_owned();
 
-        Ok(Download {
-            name: address.path.name().unwrap_or_default().to_owned(),
+        Download::of(&found.handle, name).map_err(failed())
+    }
+}
+
+impl Download {
+    pub(crate) fn of(handle: &Handle, name: String) -> io::Result<Self> {
+        let file = handle.read()?;
+        let metadata = file.metadata()?;
+
+        Ok(Self {
+            name,
             size: metadata.len(),
-            modified: metadata.modified().map_err(failed())?,
+            modified: metadata.modified()?,
             version: format!(
                 "{:x}-{:x}-{:x}.{:x}",
                 metadata.ino(),
@@ -45,9 +53,7 @@ impl Files {
             file,
         })
     }
-}
 
-impl Download {
     pub fn name(&self) -> &str {
         &self.name
     }

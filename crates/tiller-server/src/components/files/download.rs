@@ -20,10 +20,12 @@ use self::conditions::{Portion, is_unchanged, portion_of};
 use crate::{ApiError, App, caller::Caller, files::Pace};
 
 const METHOD: &str = "server.files.download";
+const OUR_LOG: &str = "moonraker.log";
 
 const READ_AT_ONCE: u64 = 256 * 1024;
 
 const NOTHING_RUNS_HERE: HeaderValue = HeaderValue::from_static("default-src 'none'; sandbox");
+const PLAIN_TEXT: HeaderValue = HeaderValue::from_static("text/plain; charset=utf-8");
 const AS_LABELLED: HeaderValue = HeaderValue::from_static("nosniff");
 const ASK_AGAIN: HeaderValue = HeaderValue::from_static("no-cache");
 const BYTES: HeaderValue = HeaderValue::from_static("bytes");
@@ -54,13 +56,34 @@ pub async fn download(
 pub async fn klippy_log(caller: Caller, headers: HeaderMap) -> Result<Response, ApiError> {
     let app = caller.admitted(METHOD)?;
 
+    if let Some(log) = app.files().klippers_log()
+        && let Ok(file) = app
+            .files()
+            .run(Pace::Quick, move |files| files.open_klippers_log(&log))
+            .await
+    {
+        return Ok(portion(file, &headers));
+    }
+
     send(&app, Address::parse("logs/klippy.log")?, &headers).await
 }
 
-pub async fn moonraker_log(caller: Caller, headers: HeaderMap) -> Result<Response, ApiError> {
+pub async fn moonraker_log(caller: Caller) -> Result<Response, ApiError> {
     let app = caller.admitted(METHOD)?;
+    let log = app.host().log().await.ok_or(ApiError::PathNotFound)?;
 
-    send(&app, Address::parse("logs/moonraker.log")?, &headers).await
+    let mut response = (guarded(), log).into_response();
+
+    response
+        .headers_mut()
+        .insert(header::CONTENT_TYPE, PLAIN_TEXT);
+    set(
+        &mut response,
+        header::CONTENT_DISPOSITION,
+        attachment(OUR_LOG),
+    );
+
+    Ok(response)
 }
 
 pub async fn delete(
@@ -90,8 +113,12 @@ async fn send(app: &App, address: Address, asked: &HeaderMap) -> Result<Response
             error => error,
         })?;
 
+    Ok(portion(file, asked))
+}
+
+fn portion(file: Download, asked: &HeaderMap) -> Response {
     if is_unchanged(asked, &file) {
-        return Ok(described(StatusCode::NOT_MODIFIED, &file, Body::empty()));
+        return described(StatusCode::NOT_MODIFIED, &file, Body::empty());
     }
 
     let size = file.size();
@@ -109,7 +136,7 @@ async fn send(app: &App, address: Address, asked: &HeaderMap) -> Result<Response
                 format!("bytes */{size}"),
             );
 
-            return Ok(response);
+            return response;
         }
     };
 
@@ -144,21 +171,19 @@ async fn send(app: &App, address: Address, asked: &HeaderMap) -> Result<Response
         set(&mut response, header::CONTENT_RANGE, range);
     }
 
-    Ok(response)
+    response
+}
+
+fn guarded() -> [(HeaderName, HeaderValue); 3] {
+    [
+        (header::CACHE_CONTROL, ASK_AGAIN),
+        (header::CONTENT_SECURITY_POLICY, NOTHING_RUNS_HERE),
+        (header::X_CONTENT_TYPE_OPTIONS, AS_LABELLED),
+    ]
 }
 
 fn described(status: StatusCode, file: &Download, body: Body) -> Response {
-    let mut response = (
-        status,
-        [
-            (header::ACCEPT_RANGES, BYTES),
-            (header::CACHE_CONTROL, ASK_AGAIN),
-            (header::CONTENT_SECURITY_POLICY, NOTHING_RUNS_HERE),
-            (header::X_CONTENT_TYPE_OPTIONS, AS_LABELLED),
-        ],
-        body,
-    )
-        .into_response();
+    let mut response = (status, [(header::ACCEPT_RANGES, BYTES)], guarded(), body).into_response();
 
     set(&mut response, header::ETAG, conditions::tag(file));
     set(
