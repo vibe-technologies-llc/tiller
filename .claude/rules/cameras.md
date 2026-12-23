@@ -1,0 +1,85 @@
+---
+paths:
+  - "crates/tiller-camera/**"
+  - "crates/tiller-protocol/src/calls/cameras.rs"
+  - "crates/tiller-protocol/src/calls/cameras/**"
+  - "crates/tiller-server/src/cameras.rs"
+  - "crates/tiller-server/src/cameras/**"
+  - "crates/tiller-server/src/components/cameras.rs"
+  - "crates/tiller-server/src/components/cameras/**"
+  - "docs/cameras.md"
+---
+
+# Cameras of our own
+
+`tiller-camera` reads a camera with a program, `ffmpeg` and for a Raspberry Pi's own `rpicam-vid` before it, and hands
+what it writes to whoever watches. The server adds the calls, the store and the routes. Cameras of other streamers are
+in `webcams.rs` (server.md).
+
+- **No build, test or trial opens this computer's cameras.** Pictures come from `testsrc2` (`CameraSource::TestPicture`)
+  or from `tests/engine/ffmpeg.sh`, which pretends to be ffmpeg. A `tillerd` run by hand is put where `/dev/video*` and
+  `/sys/class/video4linux` are hidden: ffmpeg's `h264_v4l2m2m` opens every video device it finds, so it is tried only
+  where sysfs names an encoder of the board.
+- **Nothing streams that nobody put on.** What is plugged in is listed under `found`; `tiller.cameras.add` with nothing but the
+  source is enough to put it on.
+
+## One program for each camera
+
+- **It starts with the first viewer and ends `Bounds::linger` after the last.** Pictures and video come out of the
+  same one, over pipes it inherits (`pipe:<n>`), so the camera is opened once.
+- **`choice.rs` makes a `Plan`** from the settings, who is watching, whether a print is on, the camera's formats and the
+  encoders tried, and asks nobody else. `arguments.rs` makes the command line of it. A plan that changed replaces the
+  program: viewers stay and see a short pause. Controls are set in the running camera and are no part of the plan.
+- **What comes from outside is never an argument as text.** Numbers, choices and encoders are types with their bounds in
+  `tiller-protocol`; a device is one the computer lists; an address is parsed, `http`, `https`, `rtsp` or `rtsps`, and
+  ffmpeg gets a `-protocol_whitelist` for that scheme.
+- **`child.rs` puts it in the background**: its own session, the lowest priority for it and its autogroup (I/O priority
+  follows from it), and killed by the kernel when `tillerd` dies, however that dies. This is a place where `unsafe` is
+  allowed, for `pre_exec`.
+- **A program that ends, gives no first frame or falls silent is replaced** after a pause that doubles up to
+  `Bounds::longest_pause`; the reason, in the program's own words, is the camera's `trouble`. If only the video cannot be
+  made, the pictures go on and `trouble` says why the video does not.
+- **A password is taken out of everything ffmpeg says** (`Secrets`), is never told to a client (`has_password`) and is kept on
+  saving only while user, scheme, host and port stay the same, so it cannot be sent to a host of somebody else's choosing.
+  It is among ffmpeg's arguments, where users of the same computer can see it.
+
+## What costs least
+
+- **`automatic` takes, in this order**: MJPEG as the camera sends it, hardware, `x264` or OpenH264 at 480p on four cores or
+  fewer and 720p above, with two threads at most. What a person chose is taken as chosen, or refused with the reason.
+- **While only video is watched pictures are made twice a second**, so that a snapshot is there at once.
+- **`idle_frame_rate` holds while no print is on.**
+- **An encoder works if it encoded ten frames of `testsrc2`.** Tried once for each ffmpeg, boot and set of graphics
+  devices, one at a time, `Bounds::encoder_trial` each, and kept in `tiller`/`encoders`. Only somebody who opened a
+  camera's settings or wants its video has them tried, never `tillerd` by itself, and during a print only the settings: a
+  video wanted then with none tried is made by `x264`.
+- **A slow viewer loses frames and holds up nobody.** Pictures: the newest is what everyone gets next. Video: a bounded
+  queue, and whoever falls behind goes on at the next keyframe.
+
+## What clients get
+
+- Pictures at `/tiller/camera/<uid>?action=stream` and `?action=snapshot`, as every Moonraker client knows them.
+  `/webcam` and `/webcam/` are the first camera that is on, for clients set up for a streamer behind nginx.
+- **Video is fragmented MP4 over a WebSocket**, `/tiller/camera/<uid>/video`: a text `{"begins":{"codec":"avc1…"}}`, the
+  head, then a fragment a frame, from a keyframe on. Another `begins` means a new head: a player empties its buffer. It
+  goes through any tunnel `tillerd` goes through. A page plays it with `MediaSource`, which unlike `WebCodecs` needs no
+  secure context: `mode = "sequence"`, a little faster while it lags, a jump only when far behind.
+- **It is encoded in the colours a browser assumes** (BT.709, limited range), or red comes out orange.
+- **Watching is admitted as `tiller.cameras.watch`**, and ends when the right to it does. An `<img>` sends no header, so
+  with forced logins it needs a one-shot token, `?token=`.
+- **`tiller.cameras.*` give paths, `server.webcams.*` whole addresses**, made for each asker from the `Host` they came by
+  (`Visitor::came_to`). Mainsail takes a path to be on port 80 and would look for our pictures there.
+- **`best_shown_as` says how an app should show it** when the settings leave it open.
+
+## Settings
+
+- **`CameraSettings` in `tiller-protocol` is the one type**, for the store, the calls and the pages, and builds for wasm.
+  `CameraOptions` carries what a page needs: ranges, defaults, formats, controls, every encoder with why it does not work.
+- **`tiller.cameras.try` runs unsaved settings for one connection.** They fall back when it ends the trial, saves, or goes.
+  A new camera on trial is in the list with `is_saved: false` and is not in `server.webcams.list`.
+- **Kept in the namespace `cameras`**, closed to the database's calls: `settings`, and `shown` for what only Moonraker's
+  clients know (icon, location, `extra_data`). An edit made in Mainsail lands in the same record. Addresses are ours: one
+  that is changed there is refused.
+- **A device is saved under its stablest name** (`/dev/v4l/by-id`), so it is found again in another socket. One already saved
+  can be changed while it is unplugged.
+- **Not met yet**: a real USB camera through this path, a Raspberry Pi's camera, a board's own encoder, NVENC and Quick Sync.

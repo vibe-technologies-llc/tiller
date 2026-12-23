@@ -1,4 +1,5 @@
 use std::{
+    collections::BTreeMap,
     convert::Infallible,
     path::PathBuf,
     sync::Arc,
@@ -6,16 +7,19 @@ use std::{
 };
 
 use parking_lot::Mutex;
-use tiller_protocol::calls::machine::{
-    CanNode, InstanceIds, ProcStats, SerialDevice, SudoInfo, SystemInfo, Throttled, UsbDevice,
-    V4l2Device, Virtualization,
+use tiller_protocol::calls::{
+    cameras::DeviceControl,
+    machine::{
+        CanNode, InstanceIds, ProcStats, SerialDevice, SudoInfo, SystemInfo, Throttled, UsbDevice,
+        V4l2Device, Virtualization,
+    },
 };
 use tokio::{sync, task::spawn_blocking, time::timeout};
 
 use crate::{
-    AllowedServices, HostWarning, Kernel, Load, MachineError, PowerAction, Process, RunningKernel,
-    Service, ServiceAction, ServiceKind, ServiceManager, Sighting, Systemd, Unit, cpu,
-    distribution, journal,
+    AllowedServices, CaptureDevice, HostWarning, Kernel, Load, MachineError, PowerAction, Process,
+    RunningKernel, Service, ServiceAction, ServiceKind, ServiceManager, Sighting, Systemd, Unit,
+    cpu, distribution, journal,
     kernel::NoKernel,
     manager::NoServiceManager,
     network, process,
@@ -123,6 +127,10 @@ impl Machine {
             asking_the_can_bus: sync::Mutex::default(),
             asking_the_journal: sync::Mutex::default(),
         }))
+    }
+
+    pub fn root(&self) -> PathBuf {
+        self.0.tree.path("")
     }
 
     pub fn is_here(&self) -> bool {
@@ -246,6 +254,40 @@ impl Machine {
     pub async fn video_devices(&self) -> Result<Vec<V4l2Device>, MachineError> {
         self.blocking(|shared| video::devices(&shared.tree, &*shared.kernel))
             .await
+    }
+
+    pub async fn capture_devices(&self) -> Result<Vec<CaptureDevice>, MachineError> {
+        self.blocking(|shared| video::capture_devices(&shared.tree, &*shared.kernel))
+            .await
+    }
+
+    pub async fn camera_controls(
+        &self,
+        device: &CaptureDevice,
+    ) -> Result<Vec<DeviceControl>, MachineError> {
+        let path = device.path.trim_start_matches('/').to_owned();
+
+        self.blocking(move |shared| shared.kernel.camera_controls(&shared.tree.path(path)))
+            .await
+    }
+
+    pub async fn set_camera_controls(
+        &self,
+        device: &CaptureDevice,
+        values: BTreeMap<String, i32>,
+        to_default: Vec<String>,
+    ) -> Result<(), MachineError> {
+        let path = device.path.trim_start_matches('/').to_owned();
+
+        self.blocking(move |shared| {
+            video::set_controls(
+                &*shared.kernel,
+                &shared.tree.path(path),
+                &values,
+                &to_default,
+            );
+        })
+        .await
     }
 
     pub async fn can_nodes(&self, interface: Option<String>) -> Result<Vec<CanNode>, MachineError> {

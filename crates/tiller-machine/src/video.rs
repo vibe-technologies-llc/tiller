@@ -1,4 +1,9 @@
-use tiller_protocol::calls::machine::V4l2Device;
+use std::{collections::BTreeMap, path::Path};
+
+use tiller_protocol::calls::{
+    cameras::{CameraFormat, ControlKind, DeviceControl},
+    machine::V4l2Device,
+};
 
 use crate::{Kernel, serial::links, tree::Tree, usb};
 
@@ -39,12 +44,101 @@ const CAPABILITIES: [(u32, &str); 29] = [
     (1 << 31, "SET_DEVICE_CAPS"),
 ];
 
+const PARTS_OF_A_PI: [&str; 7] = [
+    "bcm2835-codec",
+    "bcm2835-isp",
+    "bcm2835 mmal",
+    "pispbe",
+    "rp1-cfe",
+    "rpi-hevc-dec",
+    "unicam",
+];
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct CaptureDevice {
+    pub path: String,
+    pub stable_names: Vec<String>,
+    pub name: String,
+    pub formats: Vec<CameraFormat>,
+}
+
+impl CaptureDevice {
+    pub fn stablest_name(&self) -> &str {
+        self.stable_names.first().unwrap_or(&self.path)
+    }
+
+    pub fn is_called(&self, name: &str) -> bool {
+        self.path == name || self.stable_names.iter().any(|stable| stable == name)
+    }
+}
+
+pub fn capture_devices(tree: &Tree, kernel: &dyn Kernel) -> Vec<CaptureDevice> {
+    let (by_id, by_path) = (links(tree, BY_ID), links(tree, BY_PATH));
+
+    names_by_number(tree)
+        .into_iter()
+        .filter_map(|name| {
+            let camera = kernel.camera(&tree.path(format!("dev/{name}")))?;
+
+            let is_a_camera = camera.capabilities & VIDEO_CAPTURE != 0
+                && !camera.formats.is_empty()
+                && !PARTS_OF_A_PI.contains(&camera.driver.as_str());
+
+            is_a_camera.then(|| CaptureDevice {
+                stable_names: [&by_id, &by_path]
+                    .into_iter()
+                    .filter_map(|links| links.get(&name).cloned())
+                    .collect(),
+                path: format!("/dev/{name}"),
+                name: camera.name,
+                formats: camera.formats,
+            })
+        })
+        .collect()
+}
+
+pub fn set_controls(
+    kernel: &dyn Kernel,
+    device: &Path,
+    values: &BTreeMap<String, i32>,
+    to_default: &[String],
+) {
+    let offered = kernel.camera_controls(device);
+    let (numbers, modes): (Vec<_>, Vec<_>) = offered
+        .iter()
+        .partition(|control| control.kind == ControlKind::Number);
+
+    for control in modes.into_iter().chain(numbers) {
+        let wanted = values
+            .get(&control.key)
+            .copied()
+            .or_else(|| to_default.contains(&control.key).then_some(control.default));
+
+        if let Some(wanted) = wanted.map(|wanted| fitting(control, wanted))
+            && wanted != control.value
+            && let Err(error) = kernel.set_camera_control(device, &control.key, wanted)
+        {
+            tracing::debug!(control = control.key, %error, "a camera did not take a value");
+        }
+    }
+}
+
+fn fitting(control: &DeviceControl, wanted: i32) -> i32 {
+    wanted.clamp(control.lowest, control.highest.max(control.lowest))
+}
+
+fn names_by_number(tree: &Tree) -> Vec<String> {
+    let mut names = tree.names(DEVICES);
+
+    names.sort_by_key(|name| number_in(name));
+    names
+}
+
 pub fn devices(tree: &Tree, kernel: &dyn Kernel) -> Vec<V4l2Device> {
     let by_path = links(tree, BY_PATH);
     let by_id = links(tree, BY_ID);
 
-    let mut devices = tree
-        .names(DEVICES)
+    names_by_number(tree)
         .into_iter()
         .filter_map(|name| {
             let camera = kernel.camera(&tree.path(format!("dev/{name}")))?;
@@ -74,10 +168,7 @@ pub fn devices(tree: &Tree, kernel: &dyn Kernel) -> Vec<V4l2Device> {
                 device_name: name,
             })
         })
-        .collect::<Vec<_>>();
-
-    devices.sort_by_key(|device| number_in(&device.device_name));
-    devices
+        .collect()
 }
 
 fn number_in(name: &str) -> Option<u32> {

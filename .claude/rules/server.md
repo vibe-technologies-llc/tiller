@@ -297,17 +297,17 @@ WebSocket upgrades included, in `Cf-Access-Jwt-Assertion`. `docs/remote.md` is t
 
 ## Webcams
 
-- **`webcams.rs` is the one list of cameras**: those of `tiller.toml` by name, then the database's, read from the store
-  at each call, so a write through `server.database.*` counts too. A name taken by the configuration, or by an earlier
-  record, hides the later one. A configured camera's `uid` is made from its name.
+- **`webcams.rs` is the one list of cameras**: those of `tiller.toml` by name, then our own (`cameras.md`) and
+  the database's together by name, read from the store at each call, so a write through `server.database.*` counts too.
+  A name taken by the configuration, by a camera of ours or by an earlier record hides the later one. A configured camera's `uid` is made from its name.
 - **The `webcams` namespace keeps Moonraker's shape** (`urlStream`, `flipX`), which Mainsail and Fluidd wrote to as
   well: `rotate` and numbers written as text are read, and a record that cannot be a camera is left where it is.
 - **`server.webcams.test` asks only for a stored camera's snapshot**, never an address from the call: one plain-HTTP
   `GET` within `Limits::camera_answer`, no redirect followed, nothing read past the status line. Whoever may add a
   camera can name any address, so the answer says that a picture's address answers there and no more.
-- **A relative address means port 80 of this host**, as Moonraker's documentation says. No nginx stands in front and
-  `tillerd` passes no pictures on, so while it holds port 80 itself such a snapshot is not asked for: the website's
-  page would answer.
+- **A relative address means port 80 of this host**, as Moonraker's documentation says. `tillerd` passes no streamer's
+  pictures on, so while it holds port 80 itself such a snapshot is not asked for: we would be asking ourselves. Our own
+  cameras are therefore told with whole addresses, per asker (`webcams::seen_by`).
 - **`/api/settings` names the first camera that is on**, where Moonraker takes one from `[octoprint_compat]`. OctoPrint
   turns a picture counter-clockwise, so a clockwise rotation is told as `rotate90` and both flips.
 

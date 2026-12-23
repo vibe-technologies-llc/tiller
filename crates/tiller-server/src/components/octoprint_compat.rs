@@ -18,8 +18,8 @@ use tiller_protocol::{
 };
 
 use crate::{
-    ApiError, App, app::MOONRAKER_VERSION, arguments::Arguments, caller::Caller, files::GCODES,
-    params, webcams,
+    ApiError, App, Visitor, app::MOONRAKER_VERSION, arguments::Arguments, caller::Caller,
+    files::GCODES, params, webcams,
 };
 
 const METHOD: &str = "octoprint_compat";
@@ -200,8 +200,12 @@ async fn login(caller: Caller) -> Result<Json<Value>, ApiError> {
     })))
 }
 
-fn camera_of(webcams: &[Webcam]) -> Value {
-    let shown = webcams.iter().find(|webcam| webcam.enabled);
+fn camera_of(webcams: Vec<Webcam>, visitor: &Visitor) -> Value {
+    let shown = webcams
+        .into_iter()
+        .find(|webcam| webcam.enabled)
+        .map(|webcam| webcams::seen_by(visitor, webcam));
+    let shown = shown.as_ref();
 
     let (turns_back, turns_over) = match shown.map(|webcam| webcam.rotation) {
         None | Some(Rotation::Upright) => (false, false),
@@ -239,7 +243,7 @@ async fn settings(caller: Caller) -> Result<Json<Value>, ApiError> {
             },
         },
         "feature": {"sdSupport": false, "temperatureGraph": false},
-        "webcam": camera_of(&webcams),
+        "webcam": camera_of(webcams, &caller.visitor()),
     })))
 }
 

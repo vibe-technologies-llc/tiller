@@ -1,7 +1,9 @@
 mod reach;
 
+use std::sync::Arc;
+
 use tiller_protocol::{
-    Call, Notification,
+    Call,
     calls::webcams::{
         DeleteWebcam, GetWebcam, ListWebcams, PostWebcam, TestWebcam, Webcam, WebcamItem,
         WebcamList, WebcamSource, WebcamTest,
@@ -10,7 +12,10 @@ use tiller_protocol::{
 use tiller_store::Store;
 use uuid::Uuid;
 
-use crate::{ApiError, App, Context, Registry, RegistryError, Route, params::ParamsError, webcams};
+use crate::{
+    ApiError, App, Context, Registry, RegistryError, Route, cameras::kept, params::ParamsError,
+    webcams,
+};
 
 pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
     registry.add(
@@ -126,30 +131,37 @@ fn posted(known: &[Webcam], asked: PostWebcam) -> Result<Webcam, ApiError> {
     Ok(webcam)
 }
 
-async fn change<F>(app: &App, work: F) -> Result<WebcamItem, ApiError>
+async fn change<F>(context: &Context, work: F) -> Result<WebcamItem, ApiError>
 where
     F: FnOnce(&Store, &[Webcam]) -> Result<Webcam, ApiError> + Send + 'static,
 {
-    let shared = app.clone();
+    let shared = context.app.clone();
+    let visitor = Arc::clone(&context.visitor);
 
-    app.store()
+    context
+        .app
+        .store()
         .write(move |store| {
             let known = webcams::known(shared.config(), store)?;
             let webcam = work(store, &known)?;
-            let webcams = webcams::known(shared.config(), store)?;
 
-            shared.notify(&Notification::WebcamsChanged {
-                list: WebcamList { webcams },
-            });
+            shared.cameras().follow(store)?;
+            webcams::announce(&shared, store)?;
 
-            Ok(WebcamItem { webcam })
+            Ok(WebcamItem {
+                webcam: webcams::seen_by(&visitor, webcam),
+            })
         })
         .await
 }
 
 async fn list(context: Context, _asked: ListWebcams) -> Result<WebcamList, ApiError> {
     Ok(WebcamList {
-        webcams: webcams::all(&context.app).await?,
+        webcams: webcams::all(&context.app)
+            .await?
+            .into_iter()
+            .map(|webcam| webcams::seen_by(&context.visitor, webcam))
+            .collect(),
     })
 }
 
@@ -158,30 +170,43 @@ async fn get_item(context: Context, asked: GetWebcam) -> Result<WebcamItem, ApiE
     let webcam = asked_for(&known, asked.uid.as_deref(), asked.name.as_deref())?;
 
     Ok(WebcamItem {
-        webcam: webcam.clone(),
+        webcam: webcams::seen_by(&context.visitor, webcam.clone()),
     })
 }
 
 async fn post_item(context: Context, asked: PostWebcam) -> Result<WebcamItem, ApiError> {
-    change(&context.app, move |store, known| {
+    change(&context, move |store, known| {
         let webcam = posted(known, asked)?;
 
-        webcams::save(store, &webcam)?;
+        let Some(ours) = kept::all(store)?.remove(&webcam.uid) else {
+            webcams::save(store, &webcam)?;
 
-        Ok(webcam)
+            return Ok(webcam);
+        };
+
+        let uid = webcam.uid.clone();
+        let edited = ours.edited_as(webcam)?;
+
+        kept::save(store, &uid, &edited)?;
+
+        Ok(edited.as_webcam(&uid))
     })
     .await
 }
 
 async fn delete_item(context: Context, asked: DeleteWebcam) -> Result<WebcamItem, ApiError> {
-    change(&context.app, move |store, known| {
+    change(&context, move |store, known| {
         let webcam = asked_for(known, asked.uid.as_deref(), asked.name.as_deref())?;
 
         if webcam.source == WebcamSource::Config {
             return Err(ApiError::WebcamNotDeletable(webcam.name.clone()));
         }
 
-        webcams::remove(store, &webcam.uid)?;
+        if kept::all(store)?.contains_key(&webcam.uid) {
+            kept::remove(store, &webcam.uid)?;
+        } else {
+            webcams::remove(store, &webcam.uid)?;
+        }
 
         Ok(webcam.clone())
     })
@@ -191,6 +216,11 @@ async fn delete_item(context: Context, asked: DeleteWebcam) -> Result<WebcamItem
 async fn test(context: Context, asked: TestWebcam) -> Result<WebcamTest, ApiError> {
     let known = webcams::all(&context.app).await?;
     let webcam = asked_for(&known, asked.uid.as_deref(), asked.name.as_deref())?;
+
+    if context.app.cameras().kept(&webcam.uid).is_some() {
+        return Ok(test_of_ours(&context.app, webcam).await);
+    }
+
     let snapshot_url = reach::resolved(&webcam.snapshot_url);
 
     let is_our_own_page =
@@ -204,4 +234,16 @@ async fn test(context: Context, asked: TestWebcam) -> Result<WebcamTest, ApiErro
         stream_url: reach::resolved(&webcam.stream_url),
         snapshot_url,
     })
+}
+
+async fn test_of_ours(app: &App, webcam: &Webcam) -> WebcamTest {
+    let on_our_port = |path: &str| format!("http://127.0.0.1:{}{path}", app.config().server.port);
+    let snapshot = app.cameras().engine().snapshot(&webcam.uid).await;
+
+    WebcamTest {
+        name: webcam.name.clone(),
+        snapshot_reachable: snapshot.is_ok(),
+        snapshot_url: on_our_port(&webcam.snapshot_url),
+        stream_url: on_our_port(&webcam.stream_url),
+    }
 }

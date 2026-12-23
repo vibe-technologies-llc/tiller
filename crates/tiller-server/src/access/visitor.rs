@@ -2,6 +2,7 @@ use std::{
     fmt::{self, Debug, Formatter},
     future::pending,
     net::{IpAddr, SocketAddr},
+    sync::Arc,
 };
 
 use axum::http::{HeaderMap, header};
@@ -39,9 +40,27 @@ pub struct Visitor {
     pub(super) whereabouts: Whereabouts,
     pub(super) voucher: Option<Voucher>,
     pub(super) standing: Result<Pass, Refusal>,
+    pub(super) came_to: Option<Arc<str>>,
 }
 
 impl Visitor {
+    pub(super) fn a_stranger(
+        whereabouts: Whereabouts,
+        voucher: Option<Voucher>,
+        headers: &HeaderMap,
+    ) -> Self {
+        Self {
+            whereabouts,
+            voucher,
+            standing: Err(Refusal::Unknown),
+            came_to: site_named_in(headers),
+        }
+    }
+
+    pub fn came_to(&self) -> Option<&str> {
+        self.came_to.as_deref()
+    }
+
     pub fn address(&self) -> IpAddr {
         self.whereabouts.address
     }
@@ -90,8 +109,21 @@ impl Visitor {
             },
             voucher: None,
             standing: Err(Refusal::Unknown),
+            came_to: None,
         }
     }
+}
+
+fn site_named_in(headers: &HeaderMap) -> Option<Arc<str>> {
+    let said = |name: &str| headers.get(name)?.to_str().ok();
+
+    let scheme = match said("x-forwarded-proto").or_else(|| said("x-scheme")) {
+        Some("https") => "https",
+        _ => "http",
+    };
+    let host = said(header::HOST.as_str()).filter(|host| !host.is_empty())?;
+
+    Some(format!("{scheme}://{host}").into())
 }
 
 impl Debug for Visitor {

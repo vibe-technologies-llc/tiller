@@ -8,11 +8,30 @@ use tiller_machine::{
     Address, AllowedServices, Answer, Camera, Kernel, PowerAction, Service, ServiceAction,
     ServiceManager, Unit,
 };
-use tiller_protocol::calls::machine::{CanNode, ServiceState, V4l2Mode};
+use tiller_protocol::calls::{
+    cameras::{CameraFormat, CameraSize, ControlKind, DeviceControl, FrameSize, InputFormat},
+    machine::{CanNode, ServiceState, V4l2Mode},
+};
 
 #[derive(Clone, Default)]
 pub struct PretendKernel {
     pub spent: Arc<Mutex<Duration>>,
+    pub controls_set: Arc<Mutex<Vec<(String, i32)>>>,
+}
+
+fn control(key: &str, kind: ControlKind, value: i32) -> DeviceControl {
+    DeviceControl {
+        key: key.to_owned(),
+        name: key.to_owned(),
+        kind,
+        lowest: 0,
+        highest: 100,
+        step: 1,
+        default: 50,
+        value,
+        choices: Vec::new(),
+        is_inactive: false,
+    }
 }
 
 impl Kernel for PretendKernel {
@@ -65,7 +84,31 @@ impl Kernel for PretendKernel {
                 flags: vec!["COMPRESSED".to_owned()],
                 resolutions: vec!["1920x1080".to_owned()],
             }],
+            formats: vec![CameraFormat {
+                format: InputFormat::Mjpeg,
+                description: "Motion-JPEG".to_owned(),
+                sizes: vec![CameraSize {
+                    size: FrameSize::new(1920, 1080).unwrap(),
+                    frame_rates: vec![30.0],
+                }],
+            }],
         })
+    }
+
+    fn camera_controls(&self, device: &Path) -> Vec<DeviceControl> {
+        assert!(device.ends_with("dev/video0"));
+
+        vec![
+            control("exposure_time", ControlKind::Number, 50),
+            control("focus", ControlKind::Number, 7),
+            control("exposure_mode", ControlKind::Choice, 3),
+        ]
+    }
+
+    fn set_camera_control(&self, _device: &Path, key: &str, value: i32) -> io::Result<()> {
+        self.controls_set.lock().push((key.to_owned(), value));
+
+        Ok(())
     }
 
     fn unassigned_can_nodes(&self, interface: u32) -> io::Result<Vec<CanNode>> {

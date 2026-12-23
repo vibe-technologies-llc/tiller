@@ -5,6 +5,7 @@ After=network.target klipper.service
 [Service]
 Type=simple
 User=%i
+SupplementaryGroups=video render
 ExecStart=/usr/bin/tillerd --config /etc/tiller/tiller.toml
 Restart=on-failure
 RestartSec=5

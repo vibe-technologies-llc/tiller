@@ -10,11 +10,12 @@ paths:
 tiller-protocol <- tiller-client <- tiller-link
                 <- tiller-klippy
                 <- tiller-machine
+                <- tiller-camera
                 <- tiller-sim
                 <- tiller-config
 tiller-gcode    <- tiller-files
 tiller-macros   = klipper/*.cfg, embedded, and what is written into their variables; config below it
-tiller-server   = config + files + klippy + machine + macros + protocol + store   (tillerd)
+tiller-server   = camera + config + files + klippy + machine + macros + protocol + store   (tillerd)
 tiller-web      = client + gcode + theme                                  (wasm)
 tiller-desktop  = client + gcode + link + theme                           (tiller)
 tiller-mobile   = client + gcode + link + theme   -> android/, ios/
@@ -29,8 +30,8 @@ tiller-mobile   = client + gcode + link + theme   -> android/, ios/
 - **The apps never see `tillerd`'s insides.** What passes between them is in `tiller-protocol`.
 - **A component of the server knows the crates below it, not other components.** What two of them need
   goes on `App` or into an event.
-- **`tiller-files`, `tiller-machine`, `tiller-store` and `tiller-klippy` do not know each other.** The
-  server joins them.
+- **`tiller-camera`, `tiller-files`, `tiller-machine`, `tiller-store` and `tiller-klippy` do not know each other.** The
+  server joins them: which cameras are plugged in reaches `tiller-camera` through its `Finder`.
 - **`tiller-macros` is apart so that its tests' template engine stays out of every binary**, and what installs
   the macros gets the very files that were tested.
 - **Unknown printer objects pass through untouched.** `StatusTree` holds the JSON as it came; a typed

@@ -15,8 +15,8 @@ mod webcam;
 pub use self::{
     cloudflare::{CloudflareAudience, CloudflareSection, CloudflareTeam, PublicHost},
     config::{
-        AccessSection, Config, DataStoreSection, FilesSection, JobQueueSection, KlippySection,
-        MachineSection, ServerSection, home_folder,
+        AccessSection, CamerasSection, Config, DataStoreSection, FilesSection, JobQueueSection,
+        KlippySection, MachineSection, ServerSection, home_folder,
     },
     error::ConfigError,
     file::{ConfigFile, WrittenSections},

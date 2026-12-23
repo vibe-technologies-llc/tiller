@@ -186,8 +186,9 @@ async fn listen(
 
     tracing::info!(%address, "listening");
 
-    serve(app, listener, async move {
+    let stopped = async move {
         let _ = stopping.wait_for(|is_stopping| *is_stopping).await;
-    })
-    .await
+    };
+
+    Box::pin(serve(app, listener, stopped)).await
 }

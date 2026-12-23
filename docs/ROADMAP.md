@@ -42,13 +42,14 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[S] Metadata against real files.** Only OrcaSlicer's own output has been read; the other fixtures were written
   from Moonraker's patterns. Slice one model in each of Cura, PrusaSlicer, SuperSlicer, BambuStudio, Simplify3D,
   ideaMaker, KiriMoto and IceSL. **Done when** each gives what Moonraker gives, or a rule says why not.
-- **[L] A camera of our own.** `tillerd` streams a camera itself, with no streamer beside it: USB cameras, a Raspberry Pi's own,
-  network cameras. `ffmpeg` run as a program, at low priority, only while somebody watches. A camera plugged in is offered and
-  one press puts it on; the encoder is chosen by trying each the host has (VAAPI, Quick Sync, NVENC, V4L2, software), and
-  everything it chose can be changed. MJPEG at the addresses every Moonraker client knows, and H.264 over the connection an app
-  has anyway, so it goes through a tunnel too. **Done when** a pretend camera is seen in Mainsail with nothing set but its
-  name, an encoder that does not work says why, and a print never notices any of it.
-- **[L] [needs: A camera of our own] Time-lapse.** Frames on layer change or by the clock, the `timelapse` root, the calls and
+- **[S] Our cameras on real hardware.** `tillerd`'s own cameras have met ffmpeg's test picture, VAAPI on one AMD chip and
+  a pretend network camera. **Done when**, with the owner present, a USB camera with its controls, a Raspberry Pi's
+  camera and the encoder of its board are watched as pictures and as video, and NVENC and Quick Sync where there is one.
+- **[S] Pictures of ours in Mainsail with forced logins.** Mainsail sends no login with a picture, so none is shown there,
+  as with those under `/server/files`. A token that opens one camera and nothing else
+  could stand in the address told to somebody signed in. **Done when** a signed-in Mainsail shows a camera and the address
+  opens nothing else.
+- **[L] Time-lapse.** Frames on layer change or by the clock, the `timelapse` root, the calls and
   macros Mainsail's time-lapse page knows, rendered with the chosen encoder once the print is over. Its settings, the
   render's progress and the videos on a page of both apps. **Done when** a simulated print yields a video that plays in both.
 
@@ -128,7 +129,7 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[L] G-code viewer.** Toolpaths by layer, coloured by feature, speed or tool,
   following the print. Decoded once in `tiller-gcode`. In both. **Done when** a 100 MB file opens without the
   window freezing.
-- **[L] [needs: A camera of our own] Cameras.** Every camera live, one full size, the first beside the print on the dashboard;
+- **[L] Cameras.** Every camera live, one full size, the first beside the print on the dashboard;
   rotation, snapshots. Putting one on takes one press, and its settings are a page with the picture beside them: resolution,
   frame rate, encoder and hardware, quality or bitrate, exposure, focus and light, with what the host cannot do greyed out and
   told why. Cameras of other streamers too. In both. **Done when** a stranger puts a camera on without reading anything, and
@@ -241,8 +242,8 @@ what has to land first. Sections are in the order to work through them, and so a
   does not refuse it, unlike what `safety.md` asks of a restart. **Done when** a page that saves the configuration
   cannot end a simulated print.
 - **[M] [decision] Camera pictures at relative addresses.** A camera is often set up as `/webcam/?action=stream`, which
-  means port 80 of the printer's host. Without nginx nothing there hands it to the streamer, and `tillerd` answers such
-  a path with its own website, so no app shows a picture. Recommended: `tillerd` passes paths the owner names in
+  means port 80 of the printer's host. Without nginx nothing there hands it to the streamer: `tillerd` answers `/webcam`
+  with the first camera of its own, or says that none is on. Recommended: `tillerd` passes paths the owner names in
   `tiller.toml` on to a streamer on the same host. **Done when** the owner has chosen and it is filed as work.
 - **[S] Testing a camera over `https`.** `server.webcams.test` asks over plain HTTP only, so such a snapshot is always
   said to be out of reach. **Done when** a pretend camera behind TLS is found reachable.
@@ -299,6 +300,10 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[S] The container on a real host.** The switch has only met a pretend Moonraker and `systemctl`, under rootless Podman, and
   never Docker outside of CI. **Done when**, with the owner present, a Raspberry Pi with Docker goes beside, instead and back,
   each across a reboot, with Mainsail and KlipperScreen following.
+- **[M] Cameras from the container.** The image has no `ffmpeg` and the switch passes no device in, so `tillerd` shows no
+  camera of its own there. `ffmpeg` and the drivers for graphics chips in the image, `/dev/video*` and `/dev/dri` with the
+  groups `video` and `render` passed in where the host has them, a camera plugged in later included. **Done when** the
+  switch's test sees the test picture out of the container, and a host without either device starts as before.
 - **[S] [decision] Where the image is published.** Building it on a Pi takes long, and a registry shows the project's name.
   Recommended: attach it to each release as a file that `docker load` reads, and add a registry later. **Done when** the owner has
   chosen and it is filed as work.

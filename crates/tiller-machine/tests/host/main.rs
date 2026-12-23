@@ -401,6 +401,57 @@ async fn what_is_plugged_in_is_listed() {
 }
 
 #[tokio::test]
+async fn a_camera_is_found_under_every_name_it_has() {
+    let tree = pi_4();
+
+    tree.link("dev/v4l/by-id/usb-HD_Webcam-video-index0", "../../video0");
+
+    let pi = machine(&tree, &manager_of_the_pi());
+    let cameras = pi.capture_devices().await.unwrap();
+    let [camera] = &*cameras else {
+        panic!("one camera was expected, not {cameras:?}");
+    };
+
+    assert_eq!(camera.name, "HD Webcam");
+    assert_eq!(
+        camera.stablest_name(),
+        "/dev/v4l/by-id/usb-HD_Webcam-video-index0"
+    );
+    assert!(camera.is_called("/dev/video0") && camera.is_called(camera.stablest_name()));
+    assert!(!camera.is_called("/dev/video1"));
+}
+
+#[tokio::test]
+async fn a_cameras_modes_are_set_before_the_numbers_they_unlock() {
+    let tree = pi_4();
+    let kernel = PretendKernel::default();
+    let set = kernel.controls_set.clone();
+
+    let pi = Machine::new(
+        tree.root(),
+        kernel,
+        manager_of_the_pi(),
+        Vec::new(),
+        at(0.0),
+    );
+
+    let camera = pi.capture_devices().await.unwrap().remove(0);
+    let values = [("exposure_time", 900), ("exposure_mode", 1), ("unknown", 1)]
+        .map(|(key, value)| (key.to_owned(), value))
+        .into();
+
+    pi.set_camera_controls(&camera, values, vec!["focus".to_owned()])
+        .await
+        .unwrap();
+
+    assert_eq!(
+        *set.lock(),
+        [("exposure_mode", 1), ("exposure_time", 100), ("focus", 50)]
+            .map(|(key, value)| (key.to_owned(), value))
+    );
+}
+
+#[tokio::test]
 async fn only_a_can_interface_of_this_computer_is_asked() {
     let tree = pi_4();
     let pi = machine(&tree, &manager_of_the_pi());

@@ -17,7 +17,8 @@ build() {
 package_tiller-server() {
   pkgdesc='Serves a Klipper printer to every tiller app'
   depends=('gcc-libs' 'glibc')
-  optdepends=('polkit: managing services and power')
+  optdepends=('ffmpeg: showing cameras'
+              'polkit: managing services and power')
   backup=('etc/tiller/tiller.toml')
   install=tiller-server.install
 

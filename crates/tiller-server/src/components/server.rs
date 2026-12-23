@@ -19,7 +19,7 @@ use crate::{
     app::MOONRAKER_VERSION, params::NoParams, restart::start_again,
 };
 
-const COMPONENTS: [&str; 15] = [
+const COMPONENTS: [&str; 16] = [
     "announcements",
     "authorization",
     "data_store",
@@ -34,6 +34,7 @@ const COMPONENTS: [&str; 15] = [
     "octoprint_compat",
     "proc_stats",
     "server",
+    "tiller",
     "webcam",
 ];
 const OUR_LOG: &str = "moonraker";

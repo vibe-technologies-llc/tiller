@@ -32,6 +32,7 @@ serde_json.workspace = true
 sha2.workspace = true
 subtle.workspace = true
 thiserror.workspace = true
+tiller-camera.workspace = true
 tiller-config.workspace = true
 tiller-files.workspace = true
 tiller-klippy.workspace = true

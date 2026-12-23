@@ -9,7 +9,10 @@ use rustix::{
     system::uname,
     time::{ClockId, clock_gettime},
 };
-use tiller_protocol::calls::machine::{CanNode, V4l2Mode};
+use tiller_protocol::calls::{
+    cameras::{CameraFormat, DeviceControl},
+    machine::{CanNode, V4l2Mode},
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Address {
@@ -18,7 +21,7 @@ pub struct Address {
     pub is_link_local: bool,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Camera {
     pub name: String,
     pub driver: String,
@@ -26,6 +29,7 @@ pub struct Camera {
     pub version: String,
     pub capabilities: u32,
     pub modes: Vec<V4l2Mode>,
+    pub formats: Vec<CameraFormat>,
 }
 
 pub trait Kernel: Send + Sync {
@@ -51,6 +55,14 @@ pub trait Kernel: Send + Sync {
 
     fn camera(&self, _device: &Path) -> Option<Camera> {
         None
+    }
+
+    fn camera_controls(&self, _device: &Path) -> Vec<DeviceControl> {
+        Vec::new()
+    }
+
+    fn set_camera_control(&self, _device: &Path, _key: &str, _value: i32) -> io::Result<()> {
+        Err(io::ErrorKind::Unsupported.into())
     }
 
     fn unassigned_can_nodes(&self, _interface: u32) -> io::Result<Vec<CanNode>> {
@@ -87,6 +99,14 @@ impl Kernel for RunningKernel {
 
     fn camera(&self, device: &Path) -> Option<Camera> {
         v4l2::camera(device).ok()
+    }
+
+    fn camera_controls(&self, device: &Path) -> Vec<DeviceControl> {
+        or_nothing("the controls of a camera", v4l2::controls(device))
+    }
+
+    fn set_camera_control(&self, device: &Path, key: &str, value: i32) -> io::Result<()> {
+        v4l2::set_control(device, key, value)
     }
 
     fn unassigned_can_nodes(&self, interface: u32) -> io::Result<Vec<CanNode>> {

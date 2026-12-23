@@ -1,5 +1,6 @@
 mod access;
 mod announcements;
+mod cameras;
 mod data_store;
 mod database;
 mod extensions;
@@ -20,9 +21,10 @@ use crate::{App, Registry, RegistryError, print};
 
 type Registration = fn(&mut Registry) -> Result<(), RegistryError>;
 
-const REGISTRATIONS: [Registration; 12] = [
+const REGISTRATIONS: [Registration; 13] = [
     access::register,
     announcements::register,
+    cameras::register,
     data_store::register,
     database::register,
     extensions::register,
@@ -42,12 +44,15 @@ pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
 }
 
 pub fn transfers() -> Router<App> {
-    files::transfers().merge(octoprint_compat::transfers())
+    files::transfers()
+        .merge(octoprint_compat::transfers())
+        .merge(cameras::transfers())
 }
 
 pub async fn run(app: &App) -> Infallible {
     tokio::select! {
         never = files::run(app) => never,
+        never = Box::pin(cameras::run(app)) => never,
         never = data_store::run(app) => never,
         never = history::run(app) => never,
         never = job_queue::run(app) => never,

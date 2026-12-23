@@ -30,5 +30,6 @@ pub use self::{
     sampler::Load,
     services::{AllowedServices, Deed, PowerAction, Service, ServiceAction, ServiceKind},
     systemd::Systemd,
+    video::CaptureDevice,
     warning::HostWarning,
 };

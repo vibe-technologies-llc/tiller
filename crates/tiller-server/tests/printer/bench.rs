@@ -94,7 +94,7 @@ impl Bench {
         Self::start_in(folder, host, |_| {}, arrival, limits).await
     }
 
-    async fn start_in(
+    pub async fn start_in(
         folder: TempDir,
         host: Host,
         configure: impl FnOnce(&mut Config),

@@ -119,11 +119,7 @@ impl Access {
         now: Moment,
     ) -> Visitor {
         let whereabouts = whereabouts(peer, headers, &self.rules.trusted_proxies);
-        let mut visitor = Visitor {
-            whereabouts,
-            voucher,
-            standing: Err(Refusal::Unknown),
-        };
+        let mut visitor = Visitor::a_stranger(whereabouts, voucher, headers);
 
         visitor.standing = self.judge(&visitor, &Credentials::sent_with(headers, query), now);
         visitor

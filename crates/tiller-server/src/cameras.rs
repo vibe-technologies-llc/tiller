@@ -1,0 +1,220 @@
+mod devices;
+pub mod kept;
+pub mod outcomes;
+
+use std::{
+    collections::{BTreeMap, HashMap},
+    sync::Arc,
+    thread::available_parallelism,
+};
+
+use parking_lot::{Mutex, RwLock};
+use tiller_camera::{Cameras, OnTrial, Programs, Trials, best_shown_as};
+use tiller_config::CamerasSection;
+use tiller_protocol::calls::cameras::{
+    Camera, CameraSettings, CameraSource, snapshot_path, stream_path, video_path,
+};
+use tiller_store::{Store, StoreError};
+use tokio::sync::OnceCell;
+
+pub use self::devices::PluggedIn;
+use self::kept::KeptCamera;
+use crate::{App, Host, Limits};
+
+pub struct CameraWork {
+    engine: Cameras,
+    plugged_in: Arc<PluggedIn>,
+    kept: RwLock<BTreeMap<String, KeptCamera>>,
+    on_trial: Mutex<HashMap<u64, OnTrial>>,
+    raspberry_pi_modules: OnceCell<Vec<(u8, String)>>,
+}
+
+impl CameraWork {
+    pub fn new(
+        section: &CamerasSection,
+        host: &Host,
+        store: &Store,
+        limits: &Limits,
+    ) -> Result<Self, StoreError> {
+        let machine = host.machine();
+        let programs = Programs::usual(section.programs.as_deref());
+        let plugged_in = Arc::new(PluggedIn(machine.clone()));
+
+        let trials = Trials::new(
+            programs.clone(),
+            machine.root(),
+            limits.cameras.encoder_trial,
+            outcomes::remembered(store),
+        );
+
+        let work = Self {
+            engine: Cameras::new(
+                programs,
+                plugged_in.clone(),
+                trials,
+                limits.cameras.clone(),
+                available_parallelism().map_or(1, usize::from),
+            ),
+            plugged_in,
+            kept: RwLock::default(),
+            on_trial: Mutex::default(),
+            raspberry_pi_modules: OnceCell::new(),
+        };
+
+        work.follow(store)?;
+
+        Ok(work)
+    }
+
+    pub fn engine(&self) -> &Cameras {
+        &self.engine
+    }
+
+    pub fn plugged_in(&self) -> &PluggedIn {
+        &self.plugged_in
+    }
+
+    pub async fn raspberry_pi_modules(&self) -> &[(u8, String)] {
+        self.raspberry_pi_modules
+            .get_or_init(|| self.engine.raspberry_pi_modules())
+            .await
+    }
+
+    pub fn follow(&self, store: &Store) -> Result<(), StoreError> {
+        let kept = kept::all(store)?;
+
+        let settings = kept
+            .iter()
+            .map(|(uid, camera)| (uid.clone(), camera.settings.clone()))
+            .collect();
+
+        *self.kept.write() = kept;
+        self.engine.keep(settings);
+
+        Ok(())
+    }
+
+    pub fn kept(&self, uid: &str) -> Option<KeptCamera> {
+        self.kept.read().get(uid).cloned()
+    }
+
+    pub fn user_of(&self, source: &CameraSource) -> Option<String> {
+        self.kept
+            .read()
+            .iter()
+            .find(|(_, camera)| camera.is_the_same_camera_as(source))
+            .map(|(uid, _)| uid.clone())
+    }
+
+    pub fn first_that_is_on(&self) -> Option<String> {
+        self.saved()
+            .into_iter()
+            .find(|camera| camera.settings.enabled)
+            .map(|camera| camera.uid)
+    }
+
+    pub fn camera(&self, uid: &str) -> Option<Camera> {
+        if let Some(kept) = self.kept(uid) {
+            return Some(self.described(uid, &kept.settings, true));
+        }
+
+        let settings = self.engine.settings_in_use(uid)?;
+
+        Some(self.described(uid, &settings, false))
+    }
+
+    pub fn all(&self) -> Vec<Camera> {
+        let on_trial = self
+            .on_trial
+            .lock()
+            .values()
+            .map(|trial| trial.uid().to_owned())
+            .filter(|uid| self.kept(uid).is_none())
+            .collect::<Vec<_>>();
+
+        let mut cameras = self.saved();
+
+        cameras.extend(on_trial.iter().filter_map(|uid| self.camera(uid)));
+        cameras
+    }
+
+    fn saved(&self) -> Vec<Camera> {
+        let mut cameras = self
+            .kept
+            .read()
+            .iter()
+            .map(|(uid, kept)| self.described(uid, &kept.settings, true))
+            .collect::<Vec<_>>();
+
+        cameras.sort_by_cached_key(|camera| camera.settings.name.as_str().to_lowercase());
+        cameras
+    }
+
+    fn described(&self, uid: &str, settings: &CameraSettings, is_saved: bool) -> Camera {
+        Camera {
+            uid: uid.to_owned(),
+            is_saved,
+            standing: self.engine.standing(uid),
+            best_shown_as: best_shown_as(settings, self.engine.encoders().as_deref()),
+            stream_url: stream_path(uid),
+            snapshot_url: snapshot_path(uid),
+            video_url: video_path(uid),
+            settings: CameraSettings {
+                source: settings.source.without_password(),
+                ..settings.clone()
+            },
+        }
+    }
+
+    pub fn uid_on_trial_by(&self, connection: u64) -> Option<String> {
+        self.on_trial
+            .lock()
+            .get(&connection)
+            .map(|trial| trial.uid().to_owned())
+    }
+
+    pub fn settings_on_trial(&self, uid: &str) -> Option<CameraSettings> {
+        self.engine
+            .settings_in_use(uid)
+            .map(|settings| CameraSettings::clone(&settings))
+    }
+
+    pub fn try_out(&self, connection: u64, uid: &str, settings: CameraSettings) {
+        let trial = self.engine.try_out(uid, settings);
+        let before = self.on_trial.lock().insert(connection, trial);
+
+        drop(before);
+    }
+
+    pub fn end_trial_of(&self, connection: u64) {
+        let ended = self.on_trial.lock().remove(&connection);
+
+        drop(ended);
+    }
+}
+
+pub struct CameraTrials {
+    app: App,
+    connection: Option<u64>,
+}
+
+impl CameraTrials {
+    pub fn of(app: &App) -> Self {
+        Self {
+            app: app.clone(),
+            connection: None,
+        }
+    }
+
+    pub fn begin_with(&mut self, connection: u64) {
+        self.connection = Some(connection);
+    }
+}
+
+impl Drop for CameraTrials {
+    fn drop(&mut self) {
+        if let Some(connection) = self.connection {
+            self.app.cameras().end_trial_of(connection);
+        }
+    }
+}

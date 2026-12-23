@@ -8,10 +8,12 @@ use axum::{
 };
 use serde_json::{Value, json};
 use thiserror::Error;
+use tiller_camera::CameraError;
 use tiller_config::ConfigError;
 use tiller_files::FilesError;
 use tiller_klippy::KlippyError;
 use tiller_machine::MachineError;
+use tiller_protocol::calls::cameras::NameError;
 use tiller_store::StoreError;
 
 use crate::{AccessError, CurrentPrint, DoorError, multipart::MultipartError, params::ParamsError};
@@ -131,6 +133,24 @@ pub enum ApiError {
          already exists."
     )]
     WebcamNameTaken { from: String, to: String },
+    #[error("the address of '{0}' cannot be changed: tillerd streams that camera itself")]
+    AddressIsOurs(String),
+    #[error("there is no camera {0}")]
+    CameraMissing(String),
+    #[error("there is no camera at {0}")]
+    DeviceIsNoCamera(String),
+    #[error("a camera named \"{0}\" is there already")]
+    CameraNameTaken(String),
+    #[error("tillerd keeps at most {0} cameras")]
+    TooManyCameras(usize),
+    #[error("none of tillerd's own cameras is on")]
+    NoCameraIsOn,
+    #[error("a camera gives action=stream or action=snapshot, not {0:?}")]
+    UnknownCameraAction(String),
+    #[error(transparent)]
+    CameraName(#[from] NameError),
+    #[error("{}", in_full(.0))]
+    Camera(#[source] CameraError),
     #[error("Invalid job uid: {0}")]
     JobMissing(String),
     #[error("Invalid `order` value: {0}")]
@@ -191,6 +211,8 @@ impl ApiError {
             | Self::MetadataMissing(_)
             | Self::WebcamUnknown(_)
             | Self::WebcamUidUnknown(_)
+            | Self::CameraMissing(_)
+            | Self::NoCameraIsOn
             | Self::JobMissing(_) => StatusCode::NOT_FOUND,
 
             Self::Params(_)
@@ -212,6 +234,12 @@ impl ApiError {
             | Self::WebcamNotWritable(_)
             | Self::WebcamNotDeletable(_)
             | Self::WebcamNameTaken { .. }
+            | Self::AddressIsOurs(_)
+            | Self::DeviceIsNoCamera(_)
+            | Self::CameraNameTaken(_)
+            | Self::TooManyCameras(_)
+            | Self::UnknownCameraAction(_)
+            | Self::CameraName(_)
             | Self::InvalidOrder(_)
             | Self::TotalsDuringAJob
             | Self::FileToQueueMissing(_)
@@ -238,6 +266,7 @@ impl ApiError {
                 StatusCode::BAD_REQUEST
             }
 
+            Self::Camera(error) => status_of_camera(error),
             Self::Form(error) => status_of_form(error),
             Self::Files(error) => status_of_files(error),
             Self::Machine(error) => status_of_machine(error),
@@ -292,11 +321,41 @@ impl ApiError {
     }
 }
 
-fn in_full(error: &ConfigError) -> String {
-    successors(Some(error as &dyn error::Error), |error| error.source())
+fn in_full(error: &dyn error::Error) -> String {
+    successors(Some(error), |error| error.source())
         .map(ToString::to_string)
         .collect::<Vec<_>>()
         .join(": ")
+}
+
+impl From<CameraError> for ApiError {
+    fn from(error: CameraError) -> Self {
+        Self::Camera(error)
+    }
+}
+
+fn status_of_camera(error: &CameraError) -> StatusCode {
+    match error {
+        CameraError::NotOn => StatusCode::NOT_FOUND,
+        CameraError::NoFormat | CameraError::SourceTaken(_) => StatusCode::BAD_REQUEST,
+
+        CameraError::FfmpegMissing
+        | CameraError::RpicamMissing
+        | CameraError::NotStarted { .. }
+        | CameraError::Unplugged
+        | CameraError::TooManyViewers(_)
+        | CameraError::NoPicture(_)
+        | CameraError::Stuck
+        | CameraError::Ended(_)
+        | CameraError::NetworkCamera(_)
+        | CameraError::EncoderDoesNotWork { .. }
+        | CameraError::NoEncoder
+        | CameraError::PictureTooLarge(_)
+        | CameraError::FragmentTooLarge(_)
+        | CameraError::NoPictureStream
+        | CameraError::NoVideoStream
+        | CameraError::Unreadable(_) => StatusCode::SERVICE_UNAVAILABLE,
+    }
 }
 
 fn status_of_form(error: &MultipartError) -> StatusCode {

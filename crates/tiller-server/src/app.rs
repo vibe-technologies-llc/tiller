@@ -7,8 +7,10 @@ use tiller_protocol::Notification;
 
 use crate::{
     Access, Connection, Connections, Host, Limits, PrintWatch, RecentLog, ServerError, StoreWork,
+    Visitor,
     access::Purpose,
     agents::Agents,
+    cameras::CameraWork,
     cloudflare::CloudflareDoor,
     components,
     data_store::DataStore,
@@ -40,6 +42,7 @@ struct Shared {
     store: StoreWork,
     data_store: DataStore,
     host: Host,
+    cameras: CameraWork,
     klippy: Klippy,
     print: Arc<PrintWatch>,
     job_queue: JobQueue,
@@ -94,6 +97,7 @@ impl App {
                 &limits,
                 print.clone(),
             ),
+            cameras: CameraWork::new(&file.config.cameras, &host, &store, &limits)?,
             host,
             gcodes: GcodeWork::new(&limits),
             print,
@@ -164,6 +168,10 @@ impl App {
         &self.0.host
     }
 
+    pub(crate) fn cameras(&self) -> &CameraWork {
+        &self.0.cameras
+    }
+
     pub fn klippy(&self) -> &Klippy {
         &self.0.klippy
     }
@@ -196,6 +204,16 @@ impl App {
         self.connections().notify(notification, |visitor| {
             self.access().admit(visitor, Purpose::Listen).is_ok()
         });
+    }
+
+    pub(crate) fn notify_each(&self, notification_for: impl Fn(&Visitor) -> Notification) {
+        for connection in self.connections().all() {
+            let visitor = connection.visitor();
+
+            if self.access().admit(&visitor, Purpose::Listen).is_ok() {
+                connection.notify(&notification_for(&visitor));
+            }
+        }
     }
 
     pub(crate) fn notify_others(&self, connection: &Connection, notification: &Notification) {

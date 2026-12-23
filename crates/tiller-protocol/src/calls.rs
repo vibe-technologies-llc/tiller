@@ -1,5 +1,6 @@
 pub mod access;
 pub mod announcements;
+pub mod cameras;
 pub mod database;
 pub mod extensions;
 pub mod files;

@@ -13,7 +13,7 @@ use tiller_store::{BackupName, KeyPath, Namespace, StoreError};
 
 use crate::{ApiError, Context, Registry, RegistryError, Route};
 
-const FORBIDDEN: [&str; 3] = ["authorized_users", "database", "simplyprint"];
+const FORBIDDEN: [&str; 4] = ["authorized_users", "cameras", "database", "simplyprint"];
 const PROTECTED: [&str; 5] = [
     "announcements",
     "gcode_metadata",
@@ -237,6 +237,7 @@ async fn restore(context: Context, asked: RestoreDatabase) -> Result<DatabaseRes
 
             app.access().follow_a_restore(store)?;
             app.gcodes().look_over();
+            app.cameras().follow(store)?;
 
             tracing::info!(backup = name.as_str(), "restored the store");
 

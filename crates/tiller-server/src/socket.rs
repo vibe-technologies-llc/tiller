@@ -23,6 +23,7 @@ use crate::{
     access::{Purpose, Visitor},
     agents::Leaving,
     answered::{Answering, answering},
+    cameras::CameraTrials,
     connection::{Frame, Open},
     detached::start_in_turn,
     rpc,
@@ -55,7 +56,11 @@ pub async fn upgrade(
         .max_message_size(longest)
         .max_frame_size(longest)
         .on_upgrade(async move |socket| {
+            let mut trials = CameraTrials::of(&app);
             let (open, frames) = app.connections().open(visitor, place);
+
+            trials.begin_with(open.connection.id());
+
             let _leaving = Leaving::of(&app, &open.connection);
 
             serve(&app, &open, frames, socket).await;

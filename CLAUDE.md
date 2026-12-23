@@ -30,6 +30,7 @@ Every app speaks the Moonraker API, so it also works against a stock Moonraker.
 | `crates/tiller-store` | What is kept on disk, on `redb` |
 | `crates/tiller-files` | File roots, and everything done in them: listing, changing, uploads, downloads, G-code images, what others change. Linux only |
 | `crates/tiller-machine` | The host: services, load, devices, power, updates |
+| `crates/tiller-camera` | Cameras of our own: `ffmpeg` run as a program, encoders tried, pictures and video for every viewer. Linux only |
 | `crates/tiller-macros` | The files of `klipper/`, embedded, what `tillerd` writes into their variables, and the tests that render and drive them |
 | `crates/tiller-server` | `tillerd`: the registry of endpoints, HTTP, WebSocket, the components |
 | `crates/tiller-web` | The website, Leptos compiled to wasm |
@@ -44,6 +45,7 @@ Every app speaks the Moonraker API, so it also works against a stock Moonraker.
 | `docs/purging.md` | Adaptive purging, parking and meshing, for the printer's owner |
 | `docs/remote.md` | Reaching a printer from outside through Cloudflare, for its owner |
 | `docs/container.md` | `tillerd` in a container, and the way back to Moonraker, for the printer's owner |
+| `docs/cameras.md` | Cameras, for the printer's owner |
 | `docs/ROADMAP.md` | Open work |
 
 ## Invariants
@@ -106,6 +108,7 @@ The website needs the `wasm32-unknown-unknown` target; `wasm-bindgen` comes with
 | `files.md` | Roots, paths, uploads, metadata |
 | `gcode-language.md` | Colouring, formatting, explaining and finding G-code: how Klipper reads a line, the reference |
 | `machine.md` | The host: what is read where, services, power, polkit |
+| `cameras.md` | Cameras of our own: the program, encoders, what clients get, settings |
 | `klippy.md` | Klipper's socket and the simulator |
 | `purge.md` | Adaptive purging, parking and meshing: the macros, the numbers, what it must never do |
 | `apps.md` | What every app shares, and how they stay alike |

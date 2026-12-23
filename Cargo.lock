@@ -6842,6 +6842,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "tiller-camera"
+version = "0.1.0"
+dependencies = [
+ "bytes",
+ "parking_lot 0.13.0",
+ "rustix",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tiller-protocol",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "tiller-client"
 version = "0.1.0"
 dependencies = [
@@ -7047,6 +7063,7 @@ dependencies = [
  "subtle",
  "tempfile",
  "thiserror 2.0.21",
+ "tiller-camera",
  "tiller-config",
  "tiller-files",
  "tiller-gcode",

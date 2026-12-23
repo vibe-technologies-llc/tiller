@@ -10,7 +10,7 @@ use crate::ApiError;
 
 const INDEX: &str = "index.html";
 const ASK_AGAIN: HeaderValue = HeaderValue::from_static("no-cache");
-const API_PREFIXES: [&str; 7] = [
+const API_PREFIXES: [&str; 8] = [
     "access/",
     "api/",
     "klippysocket",
@@ -18,6 +18,7 @@ const API_PREFIXES: [&str; 7] = [
     "printer/",
     "server/",
     "tiller/",
+    "webcam/",
 ];
 
 #[derive(RustEmbed)]

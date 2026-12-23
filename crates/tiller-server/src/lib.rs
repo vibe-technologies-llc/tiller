@@ -6,6 +6,7 @@ mod api_error;
 mod app;
 mod arguments;
 mod caller;
+mod cameras;
 mod cloudflare;
 mod components;
 mod connection;

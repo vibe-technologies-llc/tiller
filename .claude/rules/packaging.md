@@ -35,6 +35,9 @@ embedded, the macros, the systemd unit) and **`tiller`** (the desktop app, its e
 - `tillerd` runs as Klipper's user, because it writes Klipper's configuration and G-code folders. The
   owner names that user in the instance: `systemctl enable --now tillerd@<user>`. Installing enables
   nothing.
+- It has the groups `video` and `render` for cameras and for encoding on a graphics chip, which every distribution we
+  package for creates. `ffmpeg` is recommended, not required. It runs inside the unit, so whatever is hardened further is
+  tried with it: `x264` and VAAPI work under `MemoryDenyWriteExecute` and `@system-service`.
 - It starts after `klipper.service` but never requires it, and has no `PartOf` or `BindsTo`.
 - Hardening stops where the job does: no `PrivateTmp` (Klipper's socket is often in `/tmp`), no
   `ProtectHome` or `ProtectSystem=strict` (the folders are in a home), no `PrivateDevices` (GPIO and

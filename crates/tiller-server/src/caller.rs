@@ -40,6 +40,10 @@ impl Caller {
         Ok(self.app.clone())
     }
 
+    pub fn visitor(&self) -> Arc<Visitor> {
+        Arc::clone(&self.visitor)
+    }
+
     pub fn into_context(self) -> Context {
         let (_, answered) = answering();
 

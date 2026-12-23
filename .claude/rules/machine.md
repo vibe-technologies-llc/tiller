@@ -53,9 +53,11 @@ paths:
 
 ## Devices
 
+- **`capture_devices` is a camera's formats and sizes, `camera_controls` what can be set in it**, both asked of the device
+  with V4L2 without starting it. Only a node that captures is listed. `cameras.md` says what is made of them.
 - **Asking a CAN bus sends a frame**, so it is refused during a print, waits its turn and takes only an interface this
   computer has. It has not met real hardware, nor have the V4L2 calls.
-- `unsafe` is allowed in two places: the V4L2 `ioctl`s and the CAN socket's address, which `rustix` does not type.
+- `unsafe` is allowed in two places here: the V4L2 `ioctl`s and the CAN socket's address, which `rustix` does not type.
 - `libcamera_devices` is always empty: listing them needs `libcamera`, a C++ library.
 - `machine.sudo.info` never tries `sudo`, which `NoNewPrivileges` rules out. `sudo_access` is false when asked for.
 - USB names come from the system's `usb.ids`, never downloaded.

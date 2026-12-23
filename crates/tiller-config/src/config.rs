@@ -26,6 +26,7 @@ pub struct Config {
     pub purge: PurgeSection,
     pub data_store: DataStoreSection,
     pub job_queue: JobQueueSection,
+    pub cameras: CamerasSection,
     pub webcam: BTreeMap<String, WebcamSection>,
 }
 
@@ -125,6 +126,12 @@ pub struct JobQueueSection {
     pub automatic_transition: bool,
     pub job_transition_delay: TransitionDelay,
     pub job_transition_gcode: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct CamerasSection {
+    pub programs: Option<PathBuf>,
 }
 
 impl Config {

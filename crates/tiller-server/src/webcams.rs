@@ -4,13 +4,17 @@ use std::collections::HashSet;
 
 use serde_json::{Map, Value};
 use tiller_config::{Config, WebcamSection};
-use tiller_protocol::calls::webcams::{Webcam, WebcamSource};
+use tiller_protocol::{
+    Notification,
+    calls::webcams::{Webcam, WebcamList, WebcamSource},
+};
 use tiller_store::{KeyPath, Namespace, Store, StoreError};
 use uuid::Uuid;
 
-use crate::{ApiError, App};
+use crate::{ApiError, App, Visitor, cameras::kept};
 
 const NAMESPACE: &str = "webcams";
+const FOLDER_OF_OURS: &str = "/tiller/camera/";
 
 pub async fn all(app: &App) -> Result<Vec<Webcam>, ApiError> {
     let shared = app.clone();
@@ -32,9 +36,15 @@ pub fn known(config: &Config, store: &Store) -> Result<Vec<Webcam>, StoreError> 
         .map(|webcam| webcam.name.clone())
         .collect::<HashSet<_>>();
 
-    let mut added = records(store)?
-        .iter()
-        .filter_map(|(uid, record)| stored::read(uid, record))
+    let ours = kept::all(store)?;
+    let ours = ours.iter().map(|(uid, kept)| kept.as_webcam(uid));
+
+    let mut added = ours
+        .chain(
+            records(store)?
+                .iter()
+                .filter_map(|(uid, record)| stored::read(uid, record)),
+        )
         .filter(|webcam| names.insert(webcam.name.clone()))
         .collect::<Vec<_>>();
 
@@ -42,6 +52,38 @@ pub fn known(config: &Config, store: &Store) -> Result<Vec<Webcam>, StoreError> 
     webcams.append(&mut added);
 
     Ok(webcams)
+}
+
+pub fn announce(app: &App, store: &Store) -> Result<(), StoreError> {
+    let webcams = known(app.config(), store)?;
+
+    app.notify_each(|visitor| Notification::WebcamsChanged {
+        list: WebcamList {
+            webcams: webcams
+                .iter()
+                .map(|webcam| seen_by(visitor, webcam.clone()))
+                .collect(),
+        },
+    });
+
+    Ok(())
+}
+
+pub fn seen_by(visitor: &Visitor, webcam: Webcam) -> Webcam {
+    let addressed = |address: String| match visitor.came_to() {
+        Some(site) if is_ours(&address) => format!("{site}{address}"),
+        _ => address,
+    };
+
+    Webcam {
+        stream_url: addressed(webcam.stream_url),
+        snapshot_url: addressed(webcam.snapshot_url),
+        ..webcam
+    }
+}
+
+fn is_ours(address: &str) -> bool {
+    address.starts_with(FOLDER_OF_OURS)
 }
 
 pub fn save(store: &Store, webcam: &Webcam) -> Result<(), StoreError> {

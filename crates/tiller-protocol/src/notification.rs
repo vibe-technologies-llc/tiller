@@ -7,6 +7,7 @@ use crate::{
     calls::{
         access::Username,
         announcements::{AnnouncementId, AnnouncementsChanged},
+        cameras::CamerasChanged,
         extensions::AgentEvent,
         files::FileChange,
         history::HistoryChange,
@@ -33,6 +34,7 @@ pub enum Notification {
     CpuThrottled { state: Throttled },
     ServiceStateChanged { services: ServiceStates },
     WebcamsChanged { list: WebcamList },
+    CamerasChanged { change: CamerasChanged },
     AgentEvent { event: AgentEvent },
     AnnouncementsChanged { change: AnnouncementsChanged },
     AnnouncementDismissed { entry: AnnouncementId },
@@ -68,6 +70,7 @@ const PROC_STAT_UPDATE: &str = "notify_proc_stat_update";
 const CPU_THROTTLED: &str = "notify_cpu_throttled";
 const SERVICE_STATE_CHANGED: &str = "notify_service_state_changed";
 const WEBCAMS_CHANGED: &str = "notify_webcams_changed";
+const CAMERAS_CHANGED: &str = "notify_tiller_cameras_changed";
 const AGENT_EVENT: &str = "notify_agent_event";
 const ANNOUNCEMENT_UPDATE: &str = "notify_announcement_update";
 const ANNOUNCEMENT_DISMISSED: &str = "notify_announcement_dismissed";
@@ -129,6 +132,10 @@ impl Notification {
                 list: argument(method, &params, 0)?,
             },
 
+            CAMERAS_CHANGED => Self::CamerasChanged {
+                change: argument(method, &params, 0)?,
+            },
+
             AGENT_EVENT => Self::AgentEvent {
                 event: argument(method, &params, 0)?,
             },
@@ -169,6 +176,7 @@ impl Notification {
             Self::CpuThrottled { .. } => CPU_THROTTLED,
             Self::ServiceStateChanged { .. } => SERVICE_STATE_CHANGED,
             Self::WebcamsChanged { .. } => WEBCAMS_CHANGED,
+            Self::CamerasChanged { .. } => CAMERAS_CHANGED,
             Self::AgentEvent { .. } => AGENT_EVENT,
             Self::AnnouncementsChanged { .. } => ANNOUNCEMENT_UPDATE,
             Self::AnnouncementDismissed { .. } => ANNOUNCEMENT_DISMISSED,
@@ -194,6 +202,7 @@ impl Notification {
             Self::CpuThrottled { state } => json!([state]),
             Self::ServiceStateChanged { services } => json!([services]),
             Self::WebcamsChanged { list } => json!([list]),
+            Self::CamerasChanged { change } => json!([change]),
             Self::AgentEvent { event } => json!([event]),
             Self::AnnouncementsChanged { change } => json!([change]),
 
@@ -239,6 +248,9 @@ mod tests {
             Notification::StatusUpdate {
                 status: serde_json::from_value(json!({"fan": {"speed": 1.0}})).unwrap(),
                 eventtime: 12.5,
+            },
+            Notification::CamerasChanged {
+                change: CamerasChanged::default(),
             },
             Notification::Unrecognised {
                 method: "notify_timelapse_event".to_owned(),

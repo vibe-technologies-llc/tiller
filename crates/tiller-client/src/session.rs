@@ -679,6 +679,7 @@ impl Session {
             | Notification::CpuThrottled { .. }
             | Notification::ServiceStateChanged { .. }
             | Notification::WebcamsChanged { .. }
+            | Notification::CamerasChanged { .. }
             | Notification::AgentEvent { .. }
             | Notification::AnnouncementsChanged { .. }
             | Notification::AnnouncementDismissed { .. }
