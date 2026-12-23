@@ -32,6 +32,14 @@ impl Told {
         }
     }
 
+    pub fn print(self) -> Option<CurrentPrint> {
+        match self {
+            Self::Print(print) => Some(print),
+            Self::NotYet => Some(CurrentPrint::NOT_KNOWN_YET),
+            Self::NoPrint | Self::OutOfReach => None,
+        }
+    }
+
     fn in_status_of(snapshot: &Snapshot) -> Self {
         let Some(job) = snapshot.status.raw(PRINT_STATS) else {
             return Self::NotYet;

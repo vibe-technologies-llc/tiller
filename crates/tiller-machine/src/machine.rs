@@ -1,5 +1,5 @@
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     convert::Infallible,
     path::PathBuf,
     sync::Arc,
@@ -18,9 +18,10 @@ use tokio::{sync, task::spawn_blocking, time::timeout};
 
 use crate::{
     AllowedServices, CaptureDevice, HostWarning, Kernel, Load, MachineError, PowerAction, Process,
-    RunningKernel, Service, ServiceAction, ServiceKind, ServiceManager, Sighting, Systemd, Unit,
-    cpu, distribution, journal,
+    RunningKernel, RunningKlipper, Service, ServiceAction, ServiceKind, ServiceManager, Sighting,
+    Systemd, Unit, cpu, distribution, journal,
     kernel::NoKernel,
+    klippers,
     manager::NoServiceManager,
     network, process,
     sampler::Sampler,
@@ -155,10 +156,7 @@ impl Machine {
                 .unwrap_or(USUAL_NAME_OF_OURS)
                 .to_owned(),
             klipper: self
-                .0
-                .klippers_unit
-                .lock()
-                .clone()
+                .klippers_unit()
                 .unwrap_or_else(|| USUAL_KLIPPER.to_owned()),
         };
 
@@ -290,33 +288,11 @@ impl Machine {
         .await
     }
 
-    pub async fn can_nodes(&self, interface: Option<String>) -> Result<Vec<CanNode>, MachineError> {
-        let interface = interface.unwrap_or_else(|| USUAL_CAN_INTERFACE.to_owned());
-        let _one_at_a_time = self.0.asking_the_can_bus.lock().await;
-
-        self.blocking(move |shared| {
-            let Shared { tree, kernel, .. } = shared;
-
-            let known = network::can_interfaces(tree, &**kernel);
-
-            if known.is_empty() {
-                return Ok(Vec::new());
-            }
-
-            let index = known
-                .contains_key(&interface)
-                .then(|| network::index_of(tree, &interface))
-                .flatten();
-
-            let Some(index) = index else {
-                return Err(MachineError::UnknownCanInterface(interface));
-            };
-
-            kernel
-                .unassigned_can_nodes(index)
-                .map_err(|source| MachineError::CanBus { interface, source })
-        })
-        .await?
+    pub async fn turn_on_the_can_bus(&self) -> CanTurn<'_> {
+        CanTurn {
+            machine: self,
+            _one_at_a_time: self.0.asking_the_can_bus.lock().await,
+        }
     }
 
     pub async fn sudo_info(&self, check_access: bool) -> Result<SudoInfo, MachineError> {
@@ -339,6 +315,15 @@ impl Machine {
             }
         })
         .await
+    }
+
+    pub fn klippers_unit(&self) -> Option<String> {
+        self.0.klippers_unit.lock().clone()
+    }
+
+    pub async fn running_klippers(&self) -> Result<BTreeSet<RunningKlipper>, MachineError> {
+        self.blocking(|shared| klippers::running(&shared.tree))
+            .await
     }
 
     pub async fn identify(&self, process: u32) -> Result<Option<Process>, MachineError> {
@@ -453,6 +438,43 @@ impl Machine {
         spawn_blocking(move || read(&shared))
             .await
             .map_err(|_| MachineError::BrokenOff)
+    }
+}
+
+#[must_use = "the turn ends when it is dropped"]
+pub struct CanTurn<'a> {
+    machine: &'a Machine,
+    _one_at_a_time: sync::MutexGuard<'a, ()>,
+}
+
+impl CanTurn<'_> {
+    pub async fn nodes(self, interface: Option<String>) -> Result<Vec<CanNode>, MachineError> {
+        let interface = interface.unwrap_or_else(|| USUAL_CAN_INTERFACE.to_owned());
+
+        self.machine
+            .blocking(move |shared| {
+                let Shared { tree, kernel, .. } = shared;
+
+                let known = network::can_interfaces(tree, &**kernel);
+
+                if known.is_empty() {
+                    return Ok(Vec::new());
+                }
+
+                let index = known
+                    .contains_key(&interface)
+                    .then(|| network::index_of(tree, &interface))
+                    .flatten();
+
+                let Some(index) = index else {
+                    return Err(MachineError::UnknownCanInterface(interface));
+                };
+
+                kernel
+                    .unassigned_can_nodes(index)
+                    .map_err(|source| MachineError::CanBus { interface, source })
+            })
+            .await?
     }
 }
 

@@ -151,7 +151,7 @@ async fn firmware_restart(context: Context, _params: NoParams) -> Result<Value, 
 }
 
 async fn leave(context: &Context, command: &str) -> Result<Value, ApiError> {
-    context.app.print().refuse_if_on()?;
+    context.app.print().refuse_if_on().await?;
 
     match run(&context.app, command).await {
         Err(ApiError::Klippy(KlippyError::HungUp)) => Ok(json!(DONE)),

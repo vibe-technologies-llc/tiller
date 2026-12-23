@@ -3,6 +3,7 @@ mod distribution;
 mod error;
 mod journal;
 mod kernel;
+mod klippers;
 mod machine;
 mod manager;
 mod network;
@@ -24,7 +25,8 @@ mod warning;
 pub use self::{
     error::MachineError,
     kernel::{Address, Camera, Kernel, NoKernel, RunningKernel},
-    machine::{Machine, Moment},
+    klippers::RunningKlipper,
+    machine::{CanTurn, Machine, Moment},
     manager::{Answer, NoServiceManager, ServiceManager, Unit},
     process::{Process, Sighting},
     sampler::Load,

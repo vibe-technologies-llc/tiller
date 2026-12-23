@@ -71,6 +71,12 @@ pub struct Service {
     pub kind: ServiceKind,
 }
 
+impl Service {
+    pub fn serves_every_klipper(&self) -> bool {
+        self.name == KLIPPER_ON_THE_HOST
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Deed {
     Service(ServiceAction, Service),

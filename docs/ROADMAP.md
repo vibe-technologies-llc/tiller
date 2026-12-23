@@ -219,8 +219,6 @@ what has to land first. Sections are in the order to work through them, and so a
   Klipper's service, renames the log it names to `klippy.log.<date>_<time>` and starts the service again, never during
   a print. The log may lie outside the roots, so renaming it needs a handle of its own in `tiller-files`. **Done when**
   a test with a pretend service manager renames a log, and a print refuses it.
-- **[S] Another printer on the same host.** Only the connected Klipper's print is known, so `klipper-2` may be restarted
-  while it prints. **Done when** such a restart is refused, or asked about.
 - **[S] Saving the configuration during a print.** `SAVE_CONFIG` restarts Klipper and so ends the print. Klipper
   does not refuse it, unlike what `safety.md` asks of a restart. **Done when** a page that saves the configuration
   cannot end a simulated print.
@@ -235,9 +233,8 @@ what has to land first. Sections are in the order to work through them, and so a
   after a print, on before one, locked while printing. **Done when** a pretend relay follows a simulated print.
 - **[L] Updates.** Klipper and other Git repositories, system packages, tiller itself; shown
   before they are run, rolled back when they fail. **Done when** a repository goes forward and back in a test.
-- **[S] A start `tillerd` has not been told of yet.** Status is up to a quarter of a second old, so a restart or a shutdown asked
-  for right after a print was started at the printer's display is not refused. What macros ask for is safe:
-  `print().catch_up()` asks Klipper first. **Done when** whatever `refuse_if_on` guards asks too.
+- **[S] A CAN bus two printers share.** `machine.peripherals.canbus` is refused during our own print alone, though the frame it sends
+  also reaches the boards of a printer beside ours. **Done when** it is refused while that one prints.
 - **[S] Calling off a macro's shutdown.** One that waits for the end of a print is said in the console, but no app shows it or
   takes it back. **Done when** a person can call it off with one press.
 - **[S] A home proxy's own certificate authority.** `tiller-link` trusts only the public ones, so a printer behind a

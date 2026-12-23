@@ -28,12 +28,19 @@ use tokio::{
 
 use crate::printer::bench::{Bench, Client, PATIENCE};
 
-const RESTART: &str = "machine.services.restart";
-const STOP: &str = "machine.services.stop";
-const START: &str = "machine.services.start";
-const DONE: &str = "ok";
+pub const RESTART: &str = "machine.services.restart";
+pub const STOP: &str = "machine.services.stop";
+pub const START: &str = "machine.services.start";
+pub const DONE: &str = "ok";
 
-const UNITS: [&str; 4] = ["crowsnest", "klipper", "ssh", "tillerd@pi"];
+const UNITS: [&str; 6] = [
+    "crowsnest",
+    "klipper",
+    "klipper-2",
+    "klipper_mcu",
+    "ssh",
+    "tillerd@pi",
+];
 const EVERY_READING: [&str; 7] = [
     "machine.system_info",
     "machine.proc_stats",
@@ -135,7 +142,7 @@ impl ServiceManager for PretendManager {
     }
 }
 
-struct Computer {
+pub struct Computer {
     root: TempDir,
     done: Arc<Mutex<Vec<String>>>,
     samples: Arc<AtomicUsize>,
@@ -143,7 +150,7 @@ struct Computer {
 }
 
 impl Computer {
-    fn build(refuses: bool) -> (Self, Host) {
+    pub fn build(refuses: bool) -> (Self, Host) {
         let root = tempfile::tempdir().unwrap();
         let (changes, incoming) = unbounded_channel();
         let kernel = CountingKernel::default();
@@ -178,7 +185,7 @@ impl Computer {
         (computer, Host::new(machine))
     }
 
-    fn write(&self, path: &str, text: &str) {
+    pub fn write(&self, path: &str, text: &str) {
         let path = self.root.path().join(path);
 
         fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -192,7 +199,11 @@ impl Computer {
         );
     }
 
-    fn done(&self) -> Vec<String> {
+    pub fn forget(&self, path: &str) {
+        fs::remove_dir_all(self.root.path().join(path)).unwrap();
+    }
+
+    pub fn done(&self) -> Vec<String> {
         self.done.lock().clone()
     }
 
@@ -207,7 +218,7 @@ impl Computer {
     }
 }
 
-async fn bench_on(host: Host) -> Bench {
+pub async fn bench_on(host: Host) -> Bench {
     let limits = Limits {
         sample_every: Duration::from_millis(10),
         rest_before_power: Duration::from_millis(50),
@@ -219,7 +230,7 @@ async fn bench_on(host: Host) -> Bench {
     bench
 }
 
-fn of(service: &str) -> Value {
+pub fn of(service: &str) -> Value {
     json!({"service": service})
 }
 
@@ -328,7 +339,13 @@ async fn a_service_outside_the_list_is_refused_over_every_transport() {
     assert_eq!(bench.get("/machine/reboot").await.0, 405);
     assert_eq!(
         info["system_info"]["available_services"],
-        json!(["crowsnest", "klipper", "tillerd@pi"])
+        json!([
+            "crowsnest",
+            "klipper",
+            "klipper-2",
+            "klipper_mcu",
+            "tillerd@pi"
+        ])
     );
     assert_eq!(
         info["system_info"]["instance_ids"],
@@ -466,11 +483,11 @@ async fn a_computer_that_tells_nothing_still_answers_every_reading() {
     );
 }
 
-const REBOOT_FROM_A_MACRO: &str = "CALL_REMOTE_METHOD METHOD=reboot_machine";
+pub const REBOOT_FROM_A_MACRO: &str = "CALL_REMOTE_METHOD METHOD=reboot_machine";
 const PUT_OFF: &str = "// A macro asked to restart this computer. That is done once the print of \
                        end.gcode has ended.";
 
-async fn hears_line(client: &mut Client, beginning: &str) {
+pub async fn hears_line(client: &mut Client, beginning: &str) {
     while !client.hears("notify_gcode_response").await[0]
         .as_str()
         .unwrap()

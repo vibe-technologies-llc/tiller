@@ -157,6 +157,14 @@ impl Simulator {
         self.write(Socket::drop_connections);
     }
 
+    pub fn fall_silent(&self) {
+        self.write(Socket::fall_silent);
+    }
+
+    pub fn speak_again(&self) {
+        self.write(Socket::speak_again);
+    }
+
     pub fn vanish(&self) -> Result<(), SimError> {
         self.act(SimulatedPrinter::vanish)
     }

@@ -191,7 +191,10 @@ async fn a_container_lacks_nearly_everything_and_nothing_fails() {
     assert_eq!(bare.usb_devices().await.unwrap(), []);
     assert_eq!(bare.serial_devices().await.unwrap(), []);
     assert_eq!(bare.video_devices().await.unwrap(), []);
-    assert_eq!(bare.can_nodes(None).await.unwrap(), []);
+    assert_eq!(
+        bare.turn_on_the_can_bus().await.nodes(None).await.unwrap(),
+        []
+    );
 
     bare.look_for_trouble().await.unwrap();
 
@@ -456,11 +459,19 @@ async fn only_a_can_interface_of_this_computer_is_asked() {
     let tree = pi_4();
     let pi = machine(&tree, &manager_of_the_pi());
 
-    assert_eq!(pi.can_nodes(None).await.unwrap().len(), 1);
+    assert_eq!(
+        pi.turn_on_the_can_bus()
+            .await
+            .nodes(None)
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
 
     for unknown in ["wlan0", "can1", "../net/can0", ""] {
         assert!(matches!(
-            pi.can_nodes(Some(unknown.to_owned())).await,
+            pi.turn_on_the_can_bus().await.nodes(Some(unknown.to_owned())).await,
             Err(MachineError::UnknownCanInterface(name)) if name == unknown
         ));
     }

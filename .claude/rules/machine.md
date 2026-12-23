@@ -22,12 +22,13 @@ paths:
   `klipper-1`, `klipper_mcu`), the webcam streamers, our own and `[machine] services`; the unit acted on is the one
   systemd listed. Everything else is refused before systemd is asked.
 - **The same list stands in `packaging/tillerd.rules`**; a test compares the two. Change both.
-- **Klipper's unit is the one its process runs in**, from the control group of the `process_id` Klipper tells, remembered
-  after it is gone. It counts as Klipper whatever its name, so a print protects it. `klipper` until then.
+- **Klipper's unit is the one its process runs in**, from the control group of `Snapshot::klippers_process`, remembered
+  after it is gone. A number only told, by a Klipper on another host, is not taken, or another printer would pass for ours.
+  It counts as Klipper whatever its name, so a print protects it. `klipper` until then.
 - **A `Process` is a number, its start time and the boot**, since numbers are used again. `look_for` says `Gone` only
   when that is certain, a zombie included; what cannot be read is `OutOfSight`.
 - **Every service of Klipper's kind is refused during a print**, `klipper_mcu` included. The check comes last, after
-  everything that waits.
+  everything that waits. It asks Klipper, so nothing that waits may stand between it and the deed.
 - **We may be restarted, never stopped or started from here.** `moonraker` means us, since clients say so.
 - **A refusal by polkit is `NotPermitted`** and names the file that is missing. Any other keeps systemd's words.
 - **Changes are followed by signal**, not polled. The state a service was met in is not announced.
@@ -36,12 +37,28 @@ paths:
   2 MiB and ten seconds at most. Without the program, the unit or permission there is none: a journal kept only in
   memory (`/run/log/journal`) is closed to an ordinary user.
 
+## Another printer
+
+- **Every other Klipper is asked before what would end its print**: its own service, `klipper_mcu`, which serves all of them, and the power,
+  also when a macro asks. `running_klippers` finds the processes that run `klippy.py` in a unit, whatever the unit's name, and
+  the server puts `info` and, to one that is `ready`, `objects/query` to the socket named by `-a`
+  (`print/beside.rs`, `klippy.md`). One that is shut down, in error, starting or not running stands in nobody's way.
+- **One that cannot be asked counts as printing**, in words that name the unit and say why: no `-a`, a relative one, a socket
+  that is gone or closed to us, no answer in time.
+- **Ours is left out**, by its unit or, while that is not known, by its socket. Its silence must not stand in the way of its restart.
+- **What cannot be seen**: a Klipper in no unit of the system's (started by hand, in a person's own systemd, in most containers), one whose
+  command line does not say `klippy`, or whose process is hidden from us. None of them is asked about. Two
+  Klippers given the same socket answer as one.
+- A path from a command line is somebody else's word. It is connected to and never opened, and told nothing but those two questions.
+- **Restarting the other one is refused during our own print too**, as for any service of Klipper's kind.
+
 ## Power
 
 - **`switch_power` is the one way to it**, for the endpoints and for the macros that call `shutdown_machine` and
   `reboot_machine`, and refuses during a print.
 - **`from_macros.rs` serves those two.** Klipper waits for no answer, so a refusal is logged and told in the console. Status is up
-  to a quarter of a second old, so `print().catch_up()` asks Klipper itself before anything is done.
+  to a quarter of a second old, so `print().catch_up()` asks Klipper and waits until the status shows the print,
+  whose end is then waited for.
 - **`after_print.rs` decides about what waits for a print's end** (safety.md), without clock or link. One wish waits at a time;
   the last one asked for counts.
 
@@ -55,7 +72,7 @@ paths:
 
 - **`capture_devices` is a camera's formats and sizes, `camera_controls` what can be set in it**, both asked of the device
   with V4L2 without starting it. Only a node that captures is listed. `cameras.md` says what is made of them.
-- **Asking a CAN bus sends a frame**, so it is refused during a print, waits its turn and takes only an interface this
+- **Asking a CAN bus sends a frame**, so it waits its turn (`CanTurn`), is then refused during a print, and takes only an interface this
   computer has. It has not met real hardware, nor have the V4L2 calls.
 - `unsafe` is allowed in two places here: the V4L2 `ioctl`s and the CAN socket's address, which `rustix` does not type.
 - `libcamera_devices` is always empty: listing them needs `libcamera`, a C++ library.

@@ -28,6 +28,7 @@ pub struct Socket {
     last_connection: u64,
     driver: Option<Waker>,
     has_heard: bool,
+    is_silent: bool,
     fault: Option<SimError>,
 }
 
@@ -52,6 +53,7 @@ impl Socket {
             last_connection: 0,
             driver: None,
             has_heard: false,
+            is_silent: false,
             fault: None,
         })
     }
@@ -65,6 +67,10 @@ impl Socket {
     }
 
     pub fn catch_up(&mut self) {
+        if self.is_silent {
+            return;
+        }
+
         self.accept();
 
         for connection in self.connections() {
@@ -83,6 +89,11 @@ impl Socket {
 
     pub fn poll(&mut self, context: &mut Context) -> bool {
         self.driver = Some(context.waker().clone());
+
+        if self.is_silent {
+            return false;
+        }
+
         self.poll_accept(context);
 
         for connection in self.connections() {
@@ -113,6 +124,15 @@ impl Socket {
         self.wake_driver();
 
         self.fault.take().map_or(Ok(()), Err)
+    }
+
+    pub fn fall_silent(&mut self) {
+        self.is_silent = true;
+    }
+
+    pub fn speak_again(&mut self) {
+        self.is_silent = false;
+        self.wake_driver();
     }
 
     pub fn drop_connections(&mut self) {
@@ -189,6 +209,10 @@ impl Socket {
     }
 
     fn write(&mut self) {
+        if self.is_silent {
+            return;
+        }
+
         for connection in self.connections() {
             let health = self
                 .links

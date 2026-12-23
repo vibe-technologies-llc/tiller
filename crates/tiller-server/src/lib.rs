@@ -61,7 +61,7 @@ pub use self::{
     multipart::MultipartError,
     notices::{DeliveryError, NoticeError},
     params::{ParamsError, Wanted},
-    print::{CurrentPrint, PrintStage, PrintWatch},
+    print::{CurrentPrint, PrintStage, PrintWatch, UnseenPrint},
     recent_log::RecentLog,
     registry::{Endpoint, Handler, Registry, RegistryError, Resolver, Route, Verb},
     restart::{Ended, Release},

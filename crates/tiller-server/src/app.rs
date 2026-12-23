@@ -88,7 +88,11 @@ impl App {
         let socket = file.config.klippy.socket.as_deref();
         let klippy = Klippy::start(socket.unwrap_or(Path::new(DEFAULT_KLIPPY_SOCKET)));
 
-        let print = Arc::new(PrintWatch::new(klippy.clone(), store.last_print()?));
+        let print = Arc::new(PrintWatch::new(
+            klippy.clone(),
+            store.last_print()?,
+            limits.klipper_says_whether_it_prints,
+        ));
 
         Ok(Self(Arc::new(Shared {
             klippy,

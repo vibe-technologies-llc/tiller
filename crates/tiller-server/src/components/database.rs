@@ -179,14 +179,10 @@ async fn delete_item(context: Context, asked: DeleteItem) -> Result<DatabaseItem
 }
 
 async fn compact(context: Context, _asked: CompactDatabase) -> Result<DatabaseCompacted, ApiError> {
-    let app = context.app.clone();
+    let app = &context.app;
 
-    context
-        .app
-        .store()
-        .write(move |store| {
-            app.print().refuse_if_on()?;
-
+    app.store()
+        .write_if(app.print().refuse_if_on(), move |store| {
             let compacted = store.compact()?;
 
             Ok(DatabaseCompacted {
@@ -198,19 +194,15 @@ async fn compact(context: Context, _asked: CompactDatabase) -> Result<DatabaseCo
 }
 
 async fn back_up(context: Context, asked: BackUpDatabase) -> Result<DatabaseBackup, ApiError> {
-    let app = context.app.clone();
+    let app = &context.app;
 
     let name = match asked.filename {
         Some(name) => BackupName::parse(&name)?,
         None => BackupName::made_at(SystemTime::now()),
     };
 
-    context
-        .app
-        .store()
-        .write(move |store| {
-            app.print().refuse_if_on()?;
-
+    app.store()
+        .write_if(app.print().refuse_if_on(), move |store| {
             Ok(backup_at(&store.back_up(&name)?))
         })
         .await
@@ -236,9 +228,7 @@ async fn restore(context: Context, asked: RestoreDatabase) -> Result<DatabaseRes
     let restored = context
         .app
         .store()
-        .write(move |store| {
-            app.print().refuse_if_on()?;
-
+        .write_if(context.app.print().refuse_if_on(), move |store| {
             let restored = store.restore(&name)?;
 
             app.access().follow_a_restore(store)?;

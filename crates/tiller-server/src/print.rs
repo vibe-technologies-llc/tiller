@@ -1,3 +1,4 @@
+mod beside;
 mod follow;
 mod memory;
 mod purge;
@@ -20,7 +21,8 @@ use tiller_klippy::{Hold, Klippy, Snapshot};
 use tiller_macros::PURGE_OBJECT;
 use tiller_protocol::{
     KlippyState, StatusTree,
-    objects::{JobState, PAUSE_RESUME, PRINT_STATS, PrintStats, VIRTUAL_SDCARD},
+    calls::printer::ObjectSelection,
+    objects::{PAUSE_RESUME, PRINT_STATS, VIRTUAL_SDCARD, WEBHOOKS, Webhooks},
 };
 use tiller_store::{KnownProcess, LastPrint};
 use tokio::{
@@ -28,8 +30,10 @@ use tokio::{
     time::timeout,
 };
 
-use self::memory::Memory;
+pub(crate) use self::beside::{klippers_beside_ours, refuse_if_one_prints};
+use self::memory::{Memory, Told};
 pub use self::{
+    beside::UnseenPrint,
     follow::follow,
     memory::is_one_file_to_klipper,
     sight::{Reading, Sight},
@@ -38,8 +42,6 @@ pub use self::{
 use crate::{ApiError, files::GCODES};
 
 const LONGEST_UNTIL_STATUS_SHOWS_A_START: Duration = Duration::from_secs(1);
-
-const LONGEST_UNTIL_KLIPPER_SAYS: Duration = Duration::from_secs(2);
 
 const OF_PRINT_STATS: [&str; 5] = [
     "filename",
@@ -130,11 +132,12 @@ impl Shared {
 #[derive(Debug)]
 pub struct PrintWatch {
     shared: Arc<Shared>,
+    longest_answer: Duration,
     _hold: Hold,
 }
 
 impl PrintWatch {
-    pub(crate) fn new(klippy: Klippy, last: Option<LastPrint>) -> Self {
+    pub(crate) fn new(klippy: Klippy, last: Option<LastPrint>, longest_answer: Duration) -> Self {
         let fields =
             |names: &[&str]| Some(names.iter().copied().map(str::to_owned).collect::<Vec<_>>());
 
@@ -155,6 +158,7 @@ impl PrintWatch {
                 changed: Notify::new(),
                 was_let_go: watch::Sender::default(),
             }),
+            longest_answer,
             _hold: hold,
         }
     }
@@ -163,33 +167,43 @@ impl PrintWatch {
         self.shared.with_memory(Memory::learn)
     }
 
-    pub fn refuse_if_on(&self) -> Result<(), ApiError> {
-        match self.current() {
+    pub async fn refuse_if_on(&self) -> Result<(), ApiError> {
+        let told = self.ask_klipper().await;
+
+        match self.current().or(told.and_then(Told::print)) {
             Some(print) => Err(ApiError::PrintIsOn(print)),
             None => Ok(()),
         }
     }
 
     pub(crate) async fn catch_up(&self) -> Result<(), ApiError> {
-        let klippy = &self.shared.klippy;
-        let asked = BTreeMap::from([(PRINT_STATS.to_owned(), None)]);
-
-        let Ok(Ok(told)) = timeout(LONGEST_UNTIL_KLIPPER_SAYS, klippy.query(asked)).await else {
-            return Ok(());
-        };
-
-        if !shows_a_print(&told.status) {
+        if !matches!(self.ask_klipper().await, Some(Told::Print(_))) {
             return Ok(());
         }
 
-        let mut snapshots = klippy.watch();
+        let mut snapshots = self.shared.klippy.watch();
 
-        let shown = snapshots.wait_for(|snapshot| shows_a_print(&snapshot.status));
+        let shown = snapshots.wait_for(|snapshot| matches!(Told::by(snapshot), Told::Print(_)));
 
         timeout(LONGEST_UNTIL_STATUS_SHOWS_A_START, shown)
             .await
             .map(|_| ())
             .map_err(|_| ApiError::PrintIsOn(CurrentPrint::NOT_KNOWN_YET))
+    }
+
+    async fn ask_klipper(&self) -> Option<Told> {
+        let mut asked = what_tells_of_a_print();
+
+        asked.insert(WEBHOOKS.to_owned(), None);
+
+        let answer = self.shared.klippy.query(asked);
+        let told = timeout(self.longest_answer, answer).await.ok()?.ok()?;
+
+        Some(Told::by(&Snapshot {
+            state: told.status.read::<Webhooks>(WEBHOOKS)?.state,
+            status: told.status,
+            ..Snapshot::default()
+        }))
     }
 
     pub(crate) fn sight(&self) -> Sight {
@@ -340,10 +354,14 @@ impl Drop for Start {
     }
 }
 
-fn shows_a_print(status: &StatusTree) -> bool {
-    status
-        .read::<PrintStats>(PRINT_STATS)
-        .is_some_and(|stats| matches!(stats.state, JobState::Printing | JobState::Paused))
+fn what_tells_of_a_print() -> ObjectSelection {
+    BTreeMap::from([
+        (PRINT_STATS.to_owned(), None),
+        (
+            VIRTUAL_SDCARD.to_owned(),
+            Some(vec!["file_path".to_owned()]),
+        ),
+    ])
 }
 
 fn stats_of(snapshot: &Snapshot) -> Option<Value> {
@@ -462,7 +480,11 @@ mod tests {
     async fn a_file_that_is_being_deleted_is_not_started_and_leaves_no_print_behind() {
         let folder = tempfile::tempdir().unwrap();
         let usage = Arc::new(StartingMidway {
-            print: PrintWatch::new(Klippy::start(folder.path().join("nobody.sock")), None),
+            print: PrintWatch::new(
+                Klippy::start(folder.path().join("nobody.sock")),
+                None,
+                Duration::ZERO,
+            ),
             files: OnceLock::new(),
             refusals: Mutex::default(),
         });

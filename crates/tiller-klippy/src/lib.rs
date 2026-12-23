@@ -8,6 +8,7 @@ mod connection;
 mod error;
 mod events;
 mod frame;
+mod glance;
 mod klippy;
 mod link;
 mod message;
@@ -22,6 +23,7 @@ pub use self::{
     call::Call,
     error::KlippyError,
     events::{Events, KlippyEvent},
+    glance::glance_at,
     klippy::Klippy,
     remote_methods::{Registration, RemoteCalls, RemoteMethod},
     snapshot::{Peer, Snapshot},

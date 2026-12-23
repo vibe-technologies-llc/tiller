@@ -11,6 +11,11 @@ A printer is a heater and motors in someone's home. These hold over convenience 
   its service, restoring a store, switching off a power device marked `locked_while_printing`. The
   server decides, not the button, through `print().refuse_if_on()`. So is starting
   another print. The emergency stop, cancelling and `FIRMWARE_RESTART` after a shutdown stay allowed.
+- **Klipper itself is asked before anything that a print forbids**, since status is up to a quarter of a second old and a print may have been
+  started at the display. One that is gone, or does not answer within `Limits::klipper_says_whether_it_prints`, holds nothing
+  up beyond that: what was known before counts, and a restart is the way out. The emergency stop asks nobody.
+- **The print of another printer on the same host is protected too** (`machine.md`, "Another printer"), and there silence counts as a
+  print: whoever cannot be asked may be printing, and its own `tillerd` or a terminal is the way out.
 - **A print starts by itself only after a complete one.** The job queue goes on when Klipper says the last print is
   complete and nothing else happened since. After anything else it pauses, says why, and waits for a person
   (`server.md`, "The job queue"). So does a queue from before `tillerd` started again. `automatic_transition`,

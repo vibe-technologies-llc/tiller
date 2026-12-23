@@ -1,8 +1,9 @@
 mod after_print;
 mod from_macros;
 
+use futures_util::future::join;
 use serde::Deserialize;
-use tiller_machine::{PowerAction, ServiceAction};
+use tiller_machine::{PowerAction, RunningKlipper, ServiceAction};
 use tiller_protocol::{
     Call,
     calls::machine::{
@@ -15,8 +16,10 @@ use tiller_protocol::{
 
 pub use self::from_macros::run;
 use crate::{
-    ApiError, App, Context, Registry, RegistryError, Route, host::find_klippers_unit,
+    ApiError, App, Context, Registry, RegistryError, Route,
+    host::find_klippers_unit,
     params::NoParams,
+    print::{klippers_beside_ours, refuse_if_one_prints},
 };
 
 const DONE: &str = "ok";
@@ -155,12 +158,13 @@ async fn video_devices(context: Context, _params: NoParams) -> Result<VideoDevic
 }
 
 async fn can_nodes(context: Context, question: CanQuestion) -> Result<CanNodes, ApiError> {
-    context.app.print().refuse_if_on()?;
-
     let machine = context.app.host().machine();
+    let turn = machine.turn_on_the_can_bus().await;
+
+    context.app.print().refuse_if_on().await?;
 
     Ok(CanNodes {
-        can_uuids: machine.can_nodes(question.interface).await?,
+        can_uuids: turn.nodes(question.interface).await?,
     })
 }
 
@@ -171,11 +175,18 @@ async fn act(
 ) -> Result<&'static str, ApiError> {
     find_klippers_unit(&context.app).await?;
 
-    let machine = context.app.host().machine();
+    let app = &context.app;
+    let machine = app.host().machine();
     let service = machine.service(&wanted.service).await?;
 
+    let mut others = klippers_beside_ours(app).await?;
+
+    others.retain(|klipper| service.serves_every_klipper() || klipper.unit == service.name);
+
     if machine.runs_klipper(&service) {
-        context.app.print().refuse_if_on()?;
+        refuse_if_ours_or_one_prints(app, &others).await?;
+    } else {
+        refuse_if_one_prints(app, &others).await?;
     }
 
     tracing::info!(%action, service = service.name, "a client acts on a service");
@@ -195,7 +206,24 @@ async fn switch_power(app: &App, action: PowerAction) -> Result<(), ApiError> {
     let machine = app.host().machine();
 
     machine.refuse_inside_a_container(action).await?;
-    app.print().refuse_if_on()?;
+    find_klippers_unit(app).await?;
+
+    let others = klippers_beside_ours(app).await?;
+
+    refuse_if_ours_or_one_prints(app, &others).await?;
 
     Ok(machine.power(action).await?)
+}
+
+async fn refuse_if_ours_or_one_prints(
+    app: &App,
+    others: &[RunningKlipper],
+) -> Result<(), ApiError> {
+    let (ours, theirs) = join(
+        app.print().refuse_if_on(),
+        refuse_if_one_prints(app, others),
+    )
+    .await;
+
+    ours.and(theirs)
 }

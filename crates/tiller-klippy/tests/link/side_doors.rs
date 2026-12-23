@@ -1,8 +1,9 @@
 use serde_json::{Value, json};
-use tiller_klippy::{Bridge, KlippyError};
+use tiller_klippy::{Bridge, KlippyError, glance_at};
 use tiller_protocol::KlippyState;
+use tiller_sim::Arrival;
 
-use crate::bench::{Bench, reaches, run};
+use crate::bench::{Bench, Place, objects, reaches, run, status};
 
 #[tokio::test(start_paused = true)]
 async fn a_bridge_is_a_connection_of_its_own() {
@@ -50,5 +51,50 @@ async fn a_bridge_ends_with_klipper_and_is_refused_without_it() {
     assert!(matches!(
         bench.klippy.bridge().await,
         Err(KlippyError::Disconnected)
+    ));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_glance_tells_the_state_and_what_was_asked_for_and_leaves_nothing_behind() {
+    let place = Place::new();
+    let klipper = place.start_klipper(Arrival::Ready);
+    let fan = objects(json!({"fan": ["speed"]}));
+
+    let seen = glance_at(&place.socket(), fan).await.unwrap();
+
+    assert_eq!(seen.state, KlippyState::Ready);
+    assert_eq!(seen.status, status(json!({"fan": {"speed": 0.0}})));
+    assert_eq!(seen.klippers_process(), Some(std::process::id()));
+
+    klipper
+        .until(|simulator| simulator.connection_count() == 0)
+        .await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_glance_asks_a_klipper_that_is_not_ready_for_no_objects() {
+    for (arrival, state) in [
+        (Arrival::Starting, KlippyState::Startup),
+        (Arrival::Failed("broken".to_owned()), KlippyState::Error),
+    ] {
+        let place = Place::new();
+        let _klipper = place.start_klipper(arrival);
+
+        let seen = glance_at(&place.socket(), objects(json!({"webhooks": null})))
+            .await
+            .unwrap();
+
+        assert_eq!(seen.state, state);
+        assert_eq!(seen.status, status(json!({})));
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_glance_where_nobody_listens_says_so() {
+    let place = Place::new();
+
+    assert!(matches!(
+        glance_at(&place.socket(), objects(json!({}))).await,
+        Err(KlippyError::Connect { .. })
     ));
 }

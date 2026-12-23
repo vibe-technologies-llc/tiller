@@ -186,7 +186,8 @@ WebSocket upgrades included, in `Cf-Access-Jwt-Assertion`. `docs/remote.md` is t
 ## The printer
 
 - **`print.rs` is the one place that says whether a print is on**, and which file. `print().refuse_if_on()` stands in
-  front of whatever safety.md refuses, and `Files` asks it through `Usage` (files.md). What Klipper
+  front of whatever safety.md refuses: it asks Klipper itself, then takes either its answer or what `current()` knows for a print. `current()`
+  asks nobody, and `Files` uses it through `Usage` (files.md). What Klipper
   has not told yet counts as a print. A start of ours counts from the call on, not from the status that shows it a
   quarter of a second later; check and mark are one step, so of two starts at once one is refused.
 - **`print/memory.rs` remembers the last print Klipper told of**, for when Klipper is out of reach; `current()` learns
@@ -376,7 +377,8 @@ What reaches a phone while no app is open (`docs/notices.md`). `notices.rs` hold
 
 - **`PROTECTED` namespaces are only read from outside, `FORBIDDEN` ones not even listed.** A component that keeps
   something of its own in a namespace adds it to one of them. `webcams` is open, as in Moonraker.
-- **Compacting, backing up and restoring are refused during a print**, asked once the turn has come.
+- **Compacting, backing up and restoring are refused during a print**, asked by `StoreWork::write_if` once the turn has come
+  and the store is mended, so that nothing long lies between the answer and the work.
 - **Differs from Moonraker on purpose**: null is stored, where Moonraker answers that it was and keeps the old value; a
   protected namespace with nothing in it is missing, not empty; restoring does not restart the server.
 - **A restore has every WebSocket connect again**, as Moonraker's restart does, since every client reads its settings when

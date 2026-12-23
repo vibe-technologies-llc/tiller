@@ -79,10 +79,7 @@ async fn look_again(app: &App, put_off: &mut Option<AfterPrint>) -> Option<Insta
 
     match wish.look(&sight, is_a_print_on, Instant::now()) {
         Step::WaitUntil(moment) => return Some(moment),
-        Step::GoAhead => match app.print().catch_up().await {
-            Ok(()) => carry_out(app, action).await,
-            Err(error) => tell_why_not(app, action, &error),
-        },
+        Step::GoAhead => carry_out(app, action).await,
         Step::CallOff(why) => tell_why_not(app, action, &why),
     }
 

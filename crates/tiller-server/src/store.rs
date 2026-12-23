@@ -31,6 +31,12 @@ impl Kept {
             .is_some_and(|store| !store.must_be_opened_again())
     }
 
+    fn mended(&mut self) -> Result<&mut Store, ApiError> {
+        self.mend()?;
+
+        self.store.as_mut().ok_or(ApiError::StoreOutOfOrder)
+    }
+
     fn mend(&mut self) -> Result<(), ApiError> {
         if self.is_in_order() {
             return Ok(());
@@ -105,13 +111,30 @@ impl StoreWork {
     {
         let mut turn = unconstrained(self.0.clone().write_owned()).await;
 
-        off_the_runtime(move || {
-            let kept = turn.get_mut();
+        off_the_runtime(move || work(turn.get_mut().mended()?)).await
+    }
 
-            kept.mend()?;
-            work(kept.store.as_mut().ok_or(ApiError::StoreOutOfOrder)?)
+    pub(crate) async fn write_if<T, F>(
+        &self,
+        may: impl Future<Output = Result<(), ApiError>>,
+        work: F,
+    ) -> Result<T, ApiError>
+    where
+        T: Send + 'static,
+        F: FnOnce(&mut Store) -> Result<T, ApiError> + Send + 'static,
+    {
+        let mut turn = unconstrained(self.0.clone().write_owned()).await;
+
+        let mut turn = off_the_runtime(move || {
+            turn.get_mut().mend()?;
+
+            Ok(turn)
         })
-        .await
+        .await?;
+
+        may.await?;
+
+        off_the_runtime(move || work(turn.get_mut().mended()?)).await
     }
 }
 

@@ -17,7 +17,7 @@ use tiller_protocol::calls::cameras::NameError;
 use tiller_store::StoreError;
 
 use crate::{
-    AccessError, CurrentPrint, DoorError, NoticeError, multipart::MultipartError,
+    AccessError, CurrentPrint, DoorError, NoticeError, UnseenPrint, multipart::MultipartError,
     params::ParamsError,
 };
 
@@ -119,6 +119,14 @@ pub enum ApiError {
     StreamOutsideTheBridge,
     #[error("Refused during a print: {0}")]
     PrintIsOn(CurrentPrint),
+    #[error("Refused during a print of {unit}: {print}")]
+    AnotherPrintIsOn { unit: String, print: CurrentPrint },
+    #[error("Refused, since {unit} may be printing: {why}")]
+    AnotherPrintMayBeOn {
+        unit: String,
+        #[source]
+        why: UnseenPrint,
+    },
     #[error("{0:?} cannot be the name of a file to print")]
     UnprintableName(String),
     #[error("Read/Write access to namespace '{0}' is forbidden")]
@@ -239,6 +247,8 @@ impl ApiError {
             | Self::NobodyToSubscribe
             | Self::StreamOutsideTheBridge
             | Self::PrintIsOn(_)
+            | Self::AnotherPrintIsOn { .. }
+            | Self::AnotherPrintMayBeOn { .. }
             | Self::UnprintableName(_)
             | Self::WebcamNotWritable(_)
             | Self::WebcamNotDeletable(_)
@@ -332,7 +342,7 @@ impl ApiError {
     }
 }
 
-fn in_full(error: &dyn error::Error) -> String {
+pub(crate) fn in_full(error: &dyn error::Error) -> String {
     successors(Some(error), |error| error.source())
         .map(ToString::to_string)
         .collect::<Vec<_>>()

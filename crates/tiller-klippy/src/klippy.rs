@@ -1,4 +1,7 @@
-use std::{path::PathBuf, sync::Arc};
+use std::{
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 
 use serde::Serialize;
 use serde_json::{Map, Value};
@@ -20,8 +23,8 @@ use crate::{
 };
 
 #[derive(Debug, Serialize)]
-struct Query {
-    objects: Selection,
+pub struct Query {
+    pub objects: Selection,
 }
 
 #[derive(Debug)]
@@ -48,6 +51,10 @@ impl Klippy {
             link,
             _keeper: Arc::new(Keeper(keeper.abort_handle())),
         }
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.link.path
     }
 
     pub fn call(&self, method: &str, params: &Map<String, Value>) -> Call {

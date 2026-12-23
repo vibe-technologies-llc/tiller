@@ -7,9 +7,10 @@ use std::{
 
 use parking_lot::Mutex;
 use tiller_config::{MachineSection, ServiceName, home_folder};
+use tiller_klippy::Snapshot;
 use tiller_machine::{Load, Machine, MachineError, Moment, Unit};
 use tiller_protocol::{
-    KlippyState, Notification,
+    Notification,
     calls::machine::{ProcStatUpdate, ServiceStates},
 };
 use tokio::time::{MissedTickBehavior, interval, sleep};
@@ -107,15 +108,7 @@ impl Host {
 }
 
 pub async fn find_klippers_unit(app: &App) -> Result<(), MachineError> {
-    let process = app.klippy().read(|snapshot| {
-        let info = snapshot.info.as_ref()?;
-
-        (snapshot.state != KlippyState::Disconnected)
-            .then_some(info.process_id)
-            .flatten()
-    });
-
-    match process.and_then(|process| u32::try_from(process).ok()) {
+    match app.klippy().read(Snapshot::klippers_process) {
         Some(process) => app.host().machine().klipper_runs_as(process).await,
         None => Ok(()),
     }
