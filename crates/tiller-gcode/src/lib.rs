@@ -3,6 +3,7 @@ mod error;
 mod first_layer;
 mod image;
 mod labels;
+pub mod language;
 mod lines;
 mod metadata;
 mod miniature;

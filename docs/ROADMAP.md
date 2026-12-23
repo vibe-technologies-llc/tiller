@@ -98,20 +98,18 @@ what has to land first. Sections are in the order to work through them, and so a
   when** an offset tuned in one print is there after a restart.
 - **[M] Console.** Coloured output, history, completion from `gcode/help`, filters. In both.
   **Done when** a macro is found by typing part of it.
-- **[M] The language of G-code.** One core in `tiller-gcode` for every editor: colouring by meaning, a formatter that never
-  changes what a file does, a reference of the instructions Klipper takes and of the features slicers mark, told in words
-  with their parameters, and a search by meaning ("wait for the bed" finds `M190`). **Done when** each has tests, a line of
-  G-code is explained in words with its values, and a formatted file moves the printer exactly as before.
-- **[L] [needs: The language of G-code] Checking G-code before it runs.** One core in `tiller-gcode`: what Klipper would refuse to
+- **[L] Checking G-code before it runs.** One core in `tiller-gcode`, over its `language`: what Klipper would refuse to
   read, and a dry run against the limits of the printer at hand for what it would refuse or carry out to somebody's regret: too
   hot, extruding cold, moving before homing, out of bounds, the nozzle into the bed, heaters left on, a macro that switches a
   protection off. Each finding has its line, its reason in words, how sure it is and, where there is one, the fix. The owner's
   own limits on top. **Done when** each check has a file that sets it off and one that must not, and what every slicer in the
   fixtures writes passes without a false alarm.
-- **[L] [needs: Checking G-code before it runs] The G-code editor.** Highlighting, formatting, what the instruction, parameter or
+- **[L] [needs: Checking G-code before it runs] The G-code editor.** Over `tiller_gcode::language` (`gcode-language.md`): highlighting, formatting, what the instruction, parameter or
   feature under the cursor means, the search by meaning with a press that puts the instruction in, the printer's own
   macros among them. Mistakes are marked while typing, and the checks run before saving, each of which can be turned off. For
-  G-code files and for the `gcode:` of a macro. In both. **Done when** a stranger to G-code finds
+  G-code files and for the `gcode:` of a macro. The theme needs colours for it first: it has `heat`, `cool`, `warning` and
+  `danger`, but none for movement, extrusion, macros, numbers, texts, comments, marks of a slicer and templates, and `accent`
+  is only for what can be pressed. In both. **Done when** a stranger to G-code finds
   how to wait for the bed, puts it into a file and saves it, and a 100 MB file opens without the window freezing,
   and 600 °C typed for 60 is caught before it is saved.
 - **[L] Files.** Folders, sorting, columns, search, thumbnails, upload by

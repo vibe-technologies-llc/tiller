@@ -21,7 +21,7 @@ Every app speaks the Moonraker API, so it also works against a stock Moonraker.
 | Path | What |
 |---|---|
 | `crates/tiller-protocol` | The wire: JSON-RPC, calls and their replies, notifications, printer objects. Builds for wasm |
-| `crates/tiller-gcode` | Metadata, thumbnails, bounds and toolpaths out of G-code, object labels into it. Builds for wasm |
+| `crates/tiller-gcode` | Metadata, thumbnails, bounds and toolpaths out of G-code, object labels into it, and the language itself for an editor. Builds for wasm |
 | `crates/tiller-theme` | Colour tokens, the built-in themes, theme files. Builds for wasm |
 | `crates/tiller-client` | What every app shares: the session, the printer as known, pages, icons, wording. Builds for wasm |
 | `crates/tiller-link` | The WebSocket under a session, with reconnecting, for the desktop and phone apps |
@@ -103,6 +103,7 @@ The website needs the `wasm32-unknown-unknown` target; `wasm-bindgen` comes with
 | `server.md` | Registry, components, connections, who may come in, the door to Cloudflare, configuration |
 | `store.md` | Tables, schema, migrations |
 | `files.md` | Roots, paths, uploads, metadata |
+| `gcode-language.md` | Colouring, formatting, explaining and finding G-code: how Klipper reads a line, the reference |
 | `machine.md` | The host: what is read where, services, power, polkit |
 | `klippy.md` | Klipper's socket and the simulator |
 | `purge.md` | Adaptive purging, parking and meshing: the macros, the numbers, what it must never do |
