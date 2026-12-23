@@ -32,4 +32,11 @@ pub enum ConfigError {
     StoreTooLarge { size: usize, largest: usize },
     #[error("a job cannot follow another after {seconds} seconds, the delay must be above 0")]
     TransitionDelay { seconds: f64 },
+    #[error("{key} in [purge] is {value}, but has to be a number from {least} to {most}")]
+    PurgeOutOfRange {
+        key: &'static str,
+        value: f64,
+        least: f64,
+        most: f64,
+    },
 }

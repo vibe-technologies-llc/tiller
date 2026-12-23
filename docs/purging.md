@@ -31,23 +31,35 @@ gcode:
   TILLER_PURGE
 ```
 
-Turn on object labels in the slicer: "Label objects" in PrusaSlicer, "Exclude objects" in OrcaSlicer.
+Turn on object labels in the slicer: "Label objects" in PrusaSlicer, "Exclude objects" in OrcaSlicer. A file without
+them is purged beside its part as well if `tillerd` starts the print.
 Remove the purge line and the `BED_MESH_CALIBRATE` you had before.
 
 ## Settings
 
-Set them on the call, `TILLER_PURGE STYLE=blob LENGTH=40`, or for good in the `variable_` lines of the file.
+Set them on the call, `TILLER_PURGE STYLE=blob LENGTH=40`, or for good in `tiller.toml`:
 
-| On the call | In the file | Default | What |
-|---|---|---|---|
-| `STYLE` | `style` | `line` | `line` or `blob` |
-| `LENGTH` | `length_mm` | 30 | Filament to purge, in mm of filament |
-| `FLOW` | `flow_mm3_per_s` | 12 | How fast, in mm³/s. Keep it below what your hotend melts |
-| `HEIGHT` | `height_mm` | 0.8 | Nozzle height for the line, and where a blob starts |
-| `MARGIN` | `margin_mm` | 10 | Gap to the part. Raise it for a wide brim or skirt |
-| `BED_MARGIN` | `bed_margin_mm` | 5 | Gap to the end of the axes. Raise it if the head travels past the bed |
-| `TIP_DISTANCE` | `tip_distance_mm` | 0 | Extra filament first, if it was left pulled back from the nozzle |
-| `RETRACT` | `retract_mm` | 0.5 | Pulled back at the end. Set 0 if the first line starts thin |
+```toml
+[purge]
+style = "blob"
+length_mm = 40
+```
+
+| On the call | In `[purge]` | Default | From, to | What |
+|---|---|---|---|---|
+| `STYLE` | `style` | `line` | | `line` or `blob` |
+| `LENGTH` | `length_mm` | 30 | 0.1, 1000 | Filament to purge, in mm of filament |
+| `FLOW` | `flow_mm3_per_s` | 12 | 0.1, 200 | How fast, in mm³/s. Keep it below what your hotend melts |
+| `HEIGHT` | `height_mm` | 0.8 | 0.05, 5 | Nozzle height for the line, and where a blob starts |
+| `MARGIN` | `margin_mm` | 10 | 0, 1000 | Gap to the part. Raise it for a wide brim or skirt |
+| `BED_MARGIN` | `bed_margin_mm` | 5 | 0, 1000 | Gap to the end of the axes. Raise it if the head travels past the bed |
+| `TIP_DISTANCE` | `tip_distance_mm` | 0 | 0, 1000 | Extra filament first, if it was left pulled back from the nozzle |
+| `RETRACT` | `retract_mm` | 0.5 | 0, 10 | Pulled back at the end. Set 0 if the first line starts thin |
+
+`tillerd` hands all of `[purge]` to the macro each time it starts a print, the defaults for what you did not write
+included, and the macro keeps it until Klipper restarts. So the `variable_` lines of the macro's file, which have the
+same names, count only for prints started without `tillerd`, such as at the printer's own display. `tillerd` does not
+start with a number outside its range, and says which one.
 
 Speeds and widths follow from these and from your nozzle and filament in `printer.cfg`. A line too long for the
 bed is folded.
@@ -56,7 +68,9 @@ bed is folded.
 
 1. Beside all labelled objects together: in front of them, or else left, right or behind, whichever has room
    first. Objects you excluded still count.
-2. Without labels, beside the bounds of the first layer, if `tillerd` measured them for this very file.
+2. Without labels, beside the bounds of the first layer. `tillerd` measures them in every file it finds and hands
+   them to the macro when it starts the print, from any app or slicer. Files that print unlabelled parts one after
+   another have none.
 3. Without either, at the front edge of the bed. It cannot tell whether a part is there.
 
 If there is no room, it says so in the console and the print goes on without a purge. If the printer is not
@@ -65,7 +79,7 @@ homed or the nozzle is cold, it stops with a message instead.
 ## Parking
 
 `TILLER_PARK` moves the nozzle above the spot where `TILLER_PURGE` will start, 2 mm higher than the purge begins. The
-nozzle may be cold. It takes the same settings: what you set in the file holds for both, and what you
+nozzle may be cold. It takes the same settings: what you set in `[purge]` holds for both, and what you
 write on the call of one belongs on the call of the other too, or they may choose different places.
 
 If there is no room for a purge, the nozzle stays where it is. During a paused print it refuses to move.

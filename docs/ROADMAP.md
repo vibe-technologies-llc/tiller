@@ -54,11 +54,6 @@ what has to land first. Sections are in the order to work through them, and so a
 
 ## Purging and Klipper macros
 
-- **[M] First-layer bounds for the macro.** Before starting a print, `tillerd` leaves
-  the file's name, bounds and the `[purge]` settings in the macro's variables as `purge.md` describes, and starts the
-  print anyway if the macro is not installed. `[purge]` is checked against the macro's own ranges when it is loaded,
-  since a value outside them ends the print. **Done when** an unlabelled file is
-  purged beside its part.
 - **[S] Supports and brims outside the outlines.** Labels leave out what belongs to no object, so where every object
   has an outline the bounds, and `TILLER_PURGE` with them, miss a brim or a support that reaches further than
   `margin_mm`. Cura marks no support as an object's, so files we label are the likeliest. **Done when** the purge stays

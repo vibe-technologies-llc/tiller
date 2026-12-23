@@ -4,6 +4,8 @@ use serde_json::{Map, Value, json};
 
 use crate::bed_mesh::MeshSection;
 
+const FILE_SIZE: u64 = 48_213;
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Rect {
     pub minimum: [f64; 2],
@@ -115,6 +117,7 @@ pub struct Printer {
     pub objects: Option<Value>,
     pub excluded: Vec<String>,
     pub filename: Option<String>,
+    pub file_size: u64,
     pub job: &'static str,
     pub mesh: Option<MeshSection>,
     pub extras: Map<String, Value>,
@@ -142,6 +145,7 @@ impl Printer {
             objects: None,
             excluded: Vec::new(),
             filename: Some("plates/benchy.gcode".to_owned()),
+            file_size: FILE_SIZE,
             job: "printing",
             mesh: None,
             extras: Map::new(),
@@ -255,6 +259,10 @@ impl Printer {
                 "print_stats".to_owned(),
                 json!({"filename": filename, "state": self.job}),
             );
+            status.insert(
+                "virtual_sdcard".to_owned(),
+                json!({"file_size": self.file_size}),
+            );
         }
 
         status.into()
@@ -299,6 +307,7 @@ impl Call {
 
     pub fn measured(self, file: &str, part: Rect) -> Self {
         self.set("bounds_file", file)
+            .set("bounds_file_size", FILE_SIZE)
             .set("bounds_minimum", json!(part.minimum))
             .set("bounds_maximum", json!(part.maximum))
     }

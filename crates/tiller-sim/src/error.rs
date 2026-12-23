@@ -25,6 +25,14 @@ pub enum SimError {
     Runtime(#[source] io::Error),
     #[error("no client registered the remote method {method}")]
     RemoteMethodNotRegistered { method: String },
+    #[error("only [gcode_macro] can be included, not [{section}]")]
+    NotAMacro { section: String },
+    #[error("\"{line}\" stands before the first section")]
+    OptionOutsideASection { line: String },
+    #[error("\"{line}\" is an option without a value")]
+    OptionWithoutAValue { line: String },
+    #[error("the variable {variable} is {value}, which is no literal")]
+    VariableNotALiteral { variable: String, value: String },
     #[error("could not wait for ctrl-c")]
     Interrupt(#[source] io::Error),
     #[error("the speed is not a number")]

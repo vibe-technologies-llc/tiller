@@ -20,6 +20,33 @@ fn the_macro_starts_out_with_the_defaults_of_the_configuration() {
 }
 
 #[test]
+fn the_macro_takes_and_refuses_the_same_numbers_as_the_configuration() {
+    let printer = Printer::cartesian(235.0, 235.0);
+    let refusal =
+        |key: &str, value: f64| render(&printer, &Call::default().set(key, value)).refusal;
+
+    for number in PurgeSection::default().numbers() {
+        let parameter = number
+            .key
+            .trim_end_matches("_mm")
+            .trim_end_matches("_mm3_per_s")
+            .to_uppercase();
+        let words = format!(
+            "TILLER_PURGE: {parameter} must be a number from {:.2} to {:.2}",
+            number.least, number.most
+        );
+
+        assert_eq!(refusal(number.key, number.least), None);
+        assert_eq!(refusal(number.key, number.most), None);
+        assert_eq!(
+            refusal(number.key, number.least - 0.001),
+            Some(words.clone())
+        );
+        assert_eq!(refusal(number.key, number.most + 0.001), Some(words));
+    }
+}
+
+#[test]
 fn a_parameter_wins_over_every_variable() {
     let printer = Printer::cartesian(235.0, 235.0);
     let settings = [

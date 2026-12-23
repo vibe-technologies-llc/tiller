@@ -8,7 +8,6 @@ use crate::{
     heater::HeaterName,
     led::{CHAIN_COUNT, Color, LED},
     literal::parse_literal,
-    macros::NAMES,
     mesh::{
         ADAPTIVE_MARGIN, Adaptation, Area, DEFAULT_PROFILE, FEWEST_PROBES, Grid, MESH_MAXIMUM,
         MESH_MINIMUM, Surface,
@@ -186,11 +185,12 @@ impl Klippy {
     }
 
     pub(super) fn set_variable(&mut self, command: &Command) -> Outcome {
-        let name = command.choice("MACRO", &NAMES)?;
+        let names: Vec<&str> = self.macros.names().collect();
+        let name = command.choice("MACRO", &names)?.to_owned();
         let variable = command.required("VARIABLE")?;
         let text = command.required("VALUE")?;
 
-        if !self.macros.has_variable(name, variable) {
+        if !self.macros.has_variable(&name, variable) {
             return Err(Refusal::UnknownVariable {
                 name: variable.to_owned(),
             });
@@ -201,7 +201,7 @@ impl Klippy {
             line: command.line().to_owned(),
         })?;
 
-        self.macros.set(name, variable, value);
+        self.macros.set(&name, variable, value);
 
         DONE
     }

@@ -6915,7 +6915,12 @@ dependencies = [
  "proptest",
  "serde",
  "serde_json",
+ "tempfile",
  "tiller-config",
+ "tiller-klippy",
+ "tiller-protocol",
+ "tiller-sim",
+ "tokio",
 ]
 
 [[package]]
@@ -6974,6 +6979,7 @@ dependencies = [
  "tiller-gcode",
  "tiller-klippy",
  "tiller-machine",
+ "tiller-macros",
  "tiller-protocol",
  "tiller-sim",
  "tiller-store",

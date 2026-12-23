@@ -11,8 +11,8 @@ use std::{collections::BTreeMap, path::Path, time::Duration};
 use serde_json::Value;
 use tiller_protocol::KlippyState;
 
+pub use self::jobs::Asker;
 use self::jobs::Jobs;
-pub use self::{commands::command_help, jobs::Asker};
 use crate::{
     config_file::ConfigFile,
     display::Display,
@@ -106,11 +106,13 @@ pub struct Klippy {
 
 impl Klippy {
     pub fn starting(now: Duration, plant: &Plant, gcodes: &Path) -> Self {
+        let macros = Macros::with(&plant.included);
+
         Self {
             now,
             state: KlippyState::Startup,
             message: STARTING.to_owned(),
-            config: ConfigFile::new(gcodes, &plant.saved_meshes),
+            config: ConfigFile::new(gcodes, &plant.saved_meshes, &macros),
             toolhead: Toolhead::default(),
             moves: GcodeMove::default(),
             extruder: Heater::new(EXTRUDER_ELEMENT, HOTTEST_EXTRUDER, plant.extruder),
@@ -130,7 +132,7 @@ impl Klippy {
             mesh: BedMesh::new(&plant.saved_meshes),
             led: Led::default(),
             is_config_protected: plant.is_config_protected,
-            macros: Macros::default(),
+            macros,
             endstops: BTreeMap::new(),
             jobs: Jobs::default(),
             events: Vec::new(),

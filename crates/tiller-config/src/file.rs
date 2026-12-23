@@ -36,8 +36,12 @@ impl ConfigFile {
             source,
         };
 
+        let config: Config = toml::from_str(&text).map_err(unparsed)?;
+
+        config.purge.refuse_what_the_macro_refuses()?;
+
         Ok(Self {
-            config: toml::from_str(&text).map_err(unparsed)?,
+            config,
             path: Some(path.to_owned()),
             written: as_written(toml::from_str(&text).map_err(unparsed)?),
         })

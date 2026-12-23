@@ -154,7 +154,8 @@ only for a parameter typed `Value`, which gets what was sent.
 
 - **`start_file` in `print/starting.rs` is the one way a file is started**, by a person, an upload or the queue: it marks
   the start, does what has to come before the command, asks `may_still_start` and in the same step hands the command to
-  Klipper. New work goes between the mark and that question, never after it.
+  Klipper, behind what `TILLER_PURGE` is told of the file (`purge.md`). New work goes between the mark and that question,
+  never after it, and is bounded in time.
 
 ## The job queue
 
@@ -241,8 +242,8 @@ only for a parameter typed `Value`, which gets what was sent.
 - **The sampler holds every field of every sensor**, as Moonraker subscribes, so what clients ask about a sensor never
   narrows or widens what Klipper is asked.
 - **A command is kept where `klipper.rs` hands a script to Klipper**, before it is queued, so it stands
-  before its response: scripts, restarts, print starts and `job_transition_gcode`, but not pause, resume, cancel or the bridge, and nothing
-  while Klipper is away. A response is kept in `announcements.rs`, before anybody is told.
+  before its response: scripts, restarts, print starts and `job_transition_gcode`, but not pause, resume, cancel, the bridge or
+  what `TILLER_PURGE` is told, and nothing while Klipper is away. A response is kept in `announcements.rs`, before anybody is told.
 - **Only blank commands are left out.** Temperature reports are responses like any other, as in Moonraker.
 
 ## Webcams

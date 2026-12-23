@@ -85,6 +85,8 @@ added to the simulator, never mocked in the test.
   acceleration, the mesh does not bend them and is interpolated linearly, `SET_LED` does not wait for the moves
   before it, and a client that does not read is never hung up on.
 - `CALL_REMOTE_METHOD METHOD=<name>` is a macro of the simulator's own, which calls that method with its other parameters.
+- `Simulator::include` takes the text of a file of `[gcode_macro]` sections, there from Klipper's next start on. Their
+  variables are real; called, they do nothing, as no template engine is here.
 - Only mesh profiles can be pending. The saved ones live as long as the simulator, and the one way `SAVE_CONFIG`
   fails is a configuration that cannot be written (`Simulator::protect_config`).
 - `Simulator::install` says which folder and log `info` names; without it they are those of a Raspberry Pi.

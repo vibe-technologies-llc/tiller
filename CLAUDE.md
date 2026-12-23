@@ -30,7 +30,7 @@ Every app speaks the Moonraker API, so it also works against a stock Moonraker.
 | `crates/tiller-store` | What is kept on disk, on `redb` |
 | `crates/tiller-files` | File roots, and everything done in them: listing, changing, uploads, downloads, G-code images, what others change. Linux only |
 | `crates/tiller-machine` | The host: services, load, devices, power, updates |
-| `crates/tiller-macros` | The files of `klipper/`, embedded, and the tests that render and drive them |
+| `crates/tiller-macros` | The files of `klipper/`, embedded, what `tillerd` writes into their variables, and the tests that render and drive them |
 | `crates/tiller-server` | `tillerd`: the registry of endpoints, HTTP, WebSocket, the components |
 | `crates/tiller-web` | The website, Leptos compiled to wasm |
 | `crates/tiller-desktop` | `tiller`, the GPUI app |

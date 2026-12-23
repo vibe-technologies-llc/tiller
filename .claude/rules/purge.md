@@ -19,8 +19,9 @@ files.
   depends on us.
 - **Where the part is** comes from `printer.exclude_object.objects` when the slicer labelled objects, and
   otherwise from the first layer's bounds, which `tillerd` reads from the file and leaves in the
-  macro's variables just before it starts a print. A variable names the file it was measured from, so
-  a stale one is never used. With neither, it purges at the front edge of the bed.
+  macro's variables just before it starts a print. Two variables hold the name and the size of the file they were
+  measured from, so stale ones are not used: a print started at the printer's own display may be of another file, or of
+  one sliced again under the same name. With neither, it purges at the front edge of the bed.
 - **The first layer's bounds are the part's**: outlines of labelled objects when every one has them,
   otherwise extruding moves without the start code and the skirt. Slicers that call a brim a skirt
   (PrusaSlicer, Cura) are told apart by their settings, and a brim counts as part. Without layer marks a
@@ -64,13 +65,25 @@ files.
   fit, an area inside a faulty region. Under 10 mm a part is given more margin.
 - **A round mesh is spaced in half millimetres.** Klipper adds up the rows in floating point, and drops the last one, then
   fails after probing, when rounding puts it outside the radius.
-- **What `tillerd` writes**: the keys of `[purge]` are the names of the variables, one to one, and a test holds the
-  defaults equal. `bounds_minimum` and `bounds_maximum` are `[x,y]`; `bounds_file` is what
-  `print_stats.filename` will say, and is written last.
+- **What `tillerd` writes**: the keys of `[purge]` are the names of the variables, one to one, and tests hold the
+  defaults and the ranges equal (`PurgeSection::numbers`). A number outside its range is refused when `tiller.toml` is
+  loaded, since in the macro it would end the print. `bounds_minimum` and `bounds_maximum` are `[x,y]`; `bounds_file` is
+  what `print_stats.filename` will say and `bounds_file_size` what `virtual_sdcard.file_size` will.
+- **`handover` in `tiller-macros` builds it, as one script**, which Klipper ends at the first refusal: `bounds_file` is
+  emptied first and written last, so whatever fails between leaves no bounds rather than another file's. A file
+  without bounds only empties it. A variable the installed copy lacks is left out, and all the bounds with one of theirs.
+- **`print/purge.rs` in the server sends it in the same step as the start, right before it and as a call of its own**,
+  waiting for no answer. Klipper runs scripts in the order they come, so the macro has it before the file begins, and
+  a refusal or a missing macro never touches the start. The bounds are looked up before the start's last question, only
+  in what is already stored, for at most `Limits::find_bounds_for_a_start`. The console is not told.
+- **A text is written as a Python literal in plain ASCII** (`Literal`), everything unusual escaped: `VALUE` goes through
+  `shlex` and `ast.literal_eval`, and an older Klipper cuts the line at a `#`, `;` or `*` even inside quotes. Numbers
+  come from typed values, and one that is not finite is not written.
 - **Only what Jinja2 and `minijinja` agree on goes into a template**: `|float(-1.0)` so that text is refused by both,
   `namespace` to carry a value out of a loop, `"%.3f"|format()` for every number, no unary minus before `**`, no
   `break`. A `#` or `;` anywhere would start a comment for Klipper.
 - **Tests** (`crates/tiller-macros/tests/purge`): `klipper.rs` runs the moves as Klipper would, with its refusals, and
   `bed_mesh.rs` generates the points Klipper would probe; `soundness.rs` holds bed, part, amount, flow and state over
   random printers, `parking.rs` that the park ends where the purge starts, `meshing.rs` that the mesh covers the part;
+  `handover.rs` runs what `tillerd` writes in the simulator and renders with the variables it leaves;
   `jinja2.rs` compares with the real Jinja2 and passes with a word on stderr where Python has none.

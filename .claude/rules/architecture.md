@@ -13,8 +13,8 @@ tiller-protocol <- tiller-client <- tiller-link
                 <- tiller-sim
                 <- tiller-config
 tiller-gcode    <- tiller-files
-tiller-macros   = klipper/*.cfg, embedded; nothing below it
-tiller-server   = config + files + klippy + machine + protocol + store   (tillerd)
+tiller-macros   = klipper/*.cfg, embedded, and what is written into their variables; config below it
+tiller-server   = config + files + klippy + machine + macros + protocol + store   (tillerd)
 tiller-web      = client + gcode + theme                                  (wasm)
 tiller-desktop  = client + gcode + link + theme                           (tiller)
 tiller-mobile   = client + gcode + link + theme   -> android/, ios/

@@ -1,8 +1,10 @@
-use std::collections::BTreeMap;
-
 use serde_json::{Map, Value, json};
 
-use crate::{command::Command, connection::Fields};
+use crate::{
+    command::Command,
+    connection::Fields,
+    include::{IncludedMacro, OBJECT_PREFIX, VARIABLE_PREFIX},
+};
 
 pub const START_PRINT: &str = "START_PRINT";
 pub const END_PRINT: &str = "END_PRINT";
@@ -10,9 +12,9 @@ pub const LOAD_FILAMENT: &str = "LOAD_FILAMENT";
 
 pub const CALL_REMOTE_METHOD: &str = "CALL_REMOTE_METHOD";
 
-pub const NAMES: [&str; 4] = [START_PRINT, END_PRINT, LOAD_FILAMENT, CALL_REMOTE_METHOD];
+const NAMES: [&str; 4] = [START_PRINT, END_PRINT, LOAD_FILAMENT, CALL_REMOTE_METHOD];
 
-const VARIABLE_PREFIX: &str = "variable_";
+const HELP: &str = "G-Code macro";
 
 const METHOD: &str = "METHOD";
 
@@ -54,35 +56,88 @@ impl RemoteCall {
 }
 
 #[derive(Clone, Debug)]
-pub struct Macros {
-    variables: BTreeMap<&'static str, Map<String, Value>>,
+struct Macro {
+    name: String,
+    help: String,
+    options: Map<String, Value>,
+    variables: Map<String, Value>,
 }
 
-impl Macros {
-    pub fn sections() -> impl Iterator<Item = (String, Value)> {
-        NAMES.into_iter().map(|name| {
-            let mut options = Map::from_iter([("gcode".to_owned(), json!(template(name)))]);
+impl Macro {
+    fn of_the_simulator(name: &str) -> Self {
+        let variables = initial_variables(name);
+        let mut options = Map::from_iter([("gcode".to_owned(), json!(template(name)))]);
 
-            for (variable, value) in initial_variables(name) {
-                options.insert(
-                    format!("{VARIABLE_PREFIX}{variable}"),
-                    Value::String(value.to_string()),
-                );
-            }
+        for (variable, value) in &variables {
+            options.insert(
+                format!("{VARIABLE_PREFIX}{variable}"),
+                Value::String(value.to_string()),
+            );
+        }
 
-            (object_name(name), Value::Object(options))
-        })
+        Self {
+            name: name.to_owned(),
+            help: HELP.to_owned(),
+            options,
+            variables,
+        }
     }
 
-    pub fn status(&self, name: &str) -> Option<Value> {
-        self.variables.get(name).cloned().map(Value::Object)
+    fn included(section: &IncludedMacro) -> Self {
+        Self {
+            name: section.name.clone(),
+            help: section
+                .options
+                .get("description")
+                .cloned()
+                .unwrap_or_else(|| HELP.to_owned()),
+            options: section
+                .options
+                .iter()
+                .map(|(option, text)| (option.clone(), json!(text)))
+                .collect(),
+            variables: section.variables.clone(),
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct Macros(Vec<Macro>);
+
+impl Macros {
+    pub fn with(included: &[IncludedMacro]) -> Self {
+        let own = NAMES.into_iter().map(Macro::of_the_simulator);
+
+        Self(own.chain(included.iter().map(Macro::included)).collect())
+    }
+
+    pub fn sections(&self) -> impl Iterator<Item = (String, Value)> {
+        self.0
+            .iter()
+            .map(|known| (object_name(&known.name), known.options.clone().into()))
+    }
+
+    pub fn names(&self) -> impl Iterator<Item = &str> {
+        self.0.iter().map(|known| known.name.as_str())
+    }
+
+    pub fn help(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.0
+            .iter()
+            .map(|known| (known.name.as_str(), known.help.as_str()))
+    }
+
+    pub fn status(&self, object: &str) -> Option<Value> {
+        self.find(object.strip_prefix(OBJECT_PREFIX)?)
+            .map(|known| known.variables.clone().into())
     }
 
     pub fn set(&mut self, name: &str, variable: &str, value: Value) -> bool {
         let known = self
-            .variables
-            .get_mut(name)
-            .and_then(|variables| variables.get_mut(variable));
+            .0
+            .iter_mut()
+            .find(|known| known.name == name)
+            .and_then(|known| known.variables.get_mut(variable));
 
         match known {
             Some(known) => {
@@ -95,20 +150,20 @@ impl Macros {
     }
 
     pub fn has_variable(&self, name: &str, variable: &str) -> bool {
-        self.variables
-            .get(name)
-            .is_some_and(|variables| variables.contains_key(variable))
+        self.find(name)
+            .is_some_and(|known| known.variables.contains_key(variable))
     }
 
     pub fn expand(&self, name: &str, command: &Command) -> Option<String> {
-        if name == CALL_REMOTE_METHOD {
+        let known = self.find(name)?;
+
+        if name == CALL_REMOTE_METHOD || !NAMES.contains(&name) {
             return Some(String::new());
         }
 
-        let (name, variables) = self.variables.get_key_value(name)?;
         let mut script = template(name).to_owned();
 
-        for (variable, value) in variables {
+        for (variable, value) in &known.variables {
             let parameter = variable.to_uppercase();
             let value = value
                 .as_str()
@@ -126,21 +181,20 @@ impl Macros {
 
         Some(script)
     }
+
+    fn find(&self, name: &str) -> Option<&Macro> {
+        self.0.iter().find(|known| known.name == name)
+    }
 }
 
 impl Default for Macros {
     fn default() -> Self {
-        Self {
-            variables: NAMES
-                .into_iter()
-                .map(|name| (name, initial_variables(name)))
-                .collect(),
-        }
+        Self::with(&[])
     }
 }
 
-pub fn object_name(name: &str) -> String {
-    format!("gcode_macro {name}")
+fn object_name(name: &str) -> String {
+    format!("{OBJECT_PREFIX}{name}")
 }
 
 fn template(name: &str) -> &'static str {

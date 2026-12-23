@@ -26,10 +26,10 @@ pub struct ConfigFile {
 }
 
 impl ConfigFile {
-    pub fn new(gcodes: &Path, saved: &Profiles) -> Self {
+    pub fn new(gcodes: &Path, saved: &Profiles, macros: &Macros) -> Self {
         let mut sections = sections(gcodes);
 
-        for (name, options) in Macros::sections() {
+        for (name, options) in macros.sections() {
             sections.insert(name, options);
         }
 

@@ -1,6 +1,9 @@
 use std::time::Duration;
 
-use crate::mesh::{Profiles, factory_profiles};
+use crate::{
+    include::IncludedMacro,
+    mesh::{Profiles, factory_profiles},
+};
 
 pub const AMBIENT: f64 = 22.0;
 pub const SENSOR_PERIOD: Duration = Duration::from_millis(250);
@@ -48,6 +51,7 @@ pub struct Plant {
     pub is_mcu_halted: bool,
     pub saved_meshes: Profiles,
     pub is_config_protected: bool,
+    pub included: Vec<IncludedMacro>,
 }
 
 impl Plant {
@@ -72,6 +76,7 @@ impl Default for Plant {
             is_mcu_halted: false,
             saved_meshes: factory_profiles(),
             is_config_protected: false,
+            included: Vec::new(),
         }
     }
 }

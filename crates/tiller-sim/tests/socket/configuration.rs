@@ -392,3 +392,56 @@ async fn a_mesh_reaching_past_the_bed_is_refused_at_the_point_out_there() {
         "{refused}"
     );
 }
+
+#[tokio::test]
+async fn an_included_macro_is_there_after_the_next_start_with_its_variables() {
+    let bench = Bench::ready();
+    let mut client = bench.connect().await;
+    let config = "[gcode_macro PRIME]\ndescription: Prime it\nvariable_file: ''\n\
+                  variable_area: [0.0, 1.5]\ngcode:\n  {% set area = 1 %}\n  G28\n";
+    let set_the_file = "SET_GCODE_VARIABLE MACRO=PRIME VARIABLE=file VALUE=\"'a\\\\x23b'\"";
+
+    bench.simulator.include(config).unwrap();
+
+    assert_eq!(
+        client.script(set_the_file).await.unwrap_err(),
+        "The value 'PRIME' is not valid for MACRO. Options: \
+         'START_PRINT', 'END_PRINT', 'LOAD_FILAMENT', 'CALL_REMOTE_METHOD'"
+    );
+
+    client.run("RESTART").await;
+    bench.advance(10.0);
+
+    let mut again = bench.connect().await;
+
+    let help = again.call("gcode/help", json!({})).await.unwrap();
+
+    again.script(set_the_file).await.unwrap();
+    again.script("PRIME").await.unwrap();
+
+    assert_eq!(help["PRIME"], "Prime it");
+    assert_eq!(
+        object(&bench, "gcode_macro PRIME"),
+        json!({"file": "a#b", "area": [0.0, 1.5]})
+    );
+    assert_eq!(
+        object(&bench, "configfile")["settings"]["gcode_macro prime"]["variable_file"],
+        "''"
+    );
+}
+
+#[tokio::test]
+async fn only_macros_with_literal_variables_can_be_included() {
+    let bench = Bench::ready();
+
+    for (config, words) in [
+        ("[fan]\npin: PA8\n", "not [fan]"),
+        ("pin: PA8\n", "before the first section"),
+        ("[gcode_macro A]\ngcode\n", "without a value"),
+        ("[gcode_macro A]\nvariable_b: PLA\n", "no literal"),
+    ] {
+        let refusal = bench.simulator.include(config).unwrap_err().to_string();
+
+        assert!(refusal.contains(words), "{refusal}");
+    }
+}

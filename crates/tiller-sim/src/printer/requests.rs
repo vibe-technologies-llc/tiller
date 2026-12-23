@@ -3,7 +3,7 @@ use serde_json::{Value, json};
 use super::{Host, Installation, Presence, SimulatedPrinter, fields_of};
 use crate::{
     connection::{ConnectionId, Fields, Query, Subscription},
-    klippy::{Asker, Klippy, command_help},
+    klippy::{Asker, Klippy},
     refusal::Refusal,
     request::Request,
     version::SOFTWARE_VERSION,
@@ -81,7 +81,7 @@ impl SimulatedPrinter {
                     .insert(name.to_owned(), template.clone());
             }
 
-            "gcode/help" => return Ok(Some(Value::Object(command_help(klippy.has_loaded())))),
+            "gcode/help" => return Ok(Some(Value::Object(klippy.command_help()))),
 
             "gcode/script" => {
                 let script = request.text("script")?;

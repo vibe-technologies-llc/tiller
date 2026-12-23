@@ -7,6 +7,7 @@ use tiller_protocol::{KlippyState, StatusTree, calls::printer::ObjectSelection};
 
 use crate::{
     connection::{Connection, ConnectionId, Fields, with_params},
+    include::IncludedMacro,
     klippy::{Asker, Departure, Event, Klippy},
     plant::{Plant, Powers, SENSOR_PERIOD},
     refusal::Refusal,
@@ -210,6 +211,10 @@ impl SimulatedPrinter {
 
     pub fn install(&mut self, installation: Installation) {
         self.installation = installation;
+    }
+
+    pub fn include(&mut self, macros: Vec<IncludedMacro>) {
+        self.plant.included.extend(macros);
     }
 
     pub fn protect_config(&mut self) {

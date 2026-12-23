@@ -1,3 +1,5 @@
+use std::str::Chars;
+
 use serde_json::{Map, Number, Value};
 
 pub fn parse_literal(text: &str) -> Option<Value> {
@@ -91,11 +93,15 @@ impl Reader<'_> {
 
         loop {
             match characters.next()? {
-                '\\' => text.push(match characters.next()? {
-                    'n' => '\n',
-                    't' => '\t',
-                    other => other,
-                }),
+                '\\' => match characters.next()? {
+                    'n' => text.push('\n'),
+                    't' => text.push('\t'),
+                    'x' => text.push(character_numbered(&mut characters, 2)?),
+                    'u' => text.push(character_numbered(&mut characters, 4)?),
+                    'U' => text.push(character_numbered(&mut characters, 8)?),
+                    known @ ('\\' | '\'' | '"') => text.push(known),
+                    other => text.extend(['\\', other]),
+                },
 
                 character if character == quote => {
                     self.rest = characters.as_str();
@@ -135,6 +141,16 @@ impl Reader<'_> {
     }
 }
 
+fn character_numbered(characters: &mut Chars, digits: usize) -> Option<char> {
+    let written: String = characters.take(digits).collect();
+    let is_whole = written.len() == digits && written.bytes().all(|byte| byte.is_ascii_hexdigit());
+
+    is_whole
+        .then(|| u32::from_str_radix(&written, 16).ok())
+        .flatten()
+        .and_then(char::from_u32)
+}
+
 fn number(word: &str) -> Option<Value> {
     word.parse::<i64>()
         .map(Value::from)
@@ -154,6 +170,7 @@ mod tests {
             ("60", json!(60)),
             ("-0.5", json!(-0.5)),
             ("'PLA+'", json!("PLA+")),
+            (r"'\x23 \u017b\U0001f600 \\ \' \q'", json!("# Ż😀 \\ ' \\q")),
             ("True", json!(true)),
             ("None", json!(null)),
             ("(1)", json!(1)),
@@ -173,7 +190,18 @@ mod tests {
 
     #[test]
     fn anything_else_is_not_a_literal() {
-        for text in ["", "PLA", "true", "[1 2]", "[1", "{'a'}", "1 2", "nan"] {
+        for text in [
+            "",
+            "PLA",
+            "true",
+            "[1 2]",
+            "[1",
+            "{'a'}",
+            "1 2",
+            "nan",
+            r"'\x2'",
+            r"'\u12g4'",
+        ] {
             assert_eq!(parse_literal(text), None, "{text}");
         }
     }

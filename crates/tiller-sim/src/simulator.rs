@@ -14,6 +14,7 @@ use tokio::{runtime::Handle, sync::Notify, task::JoinHandle};
 
 use crate::{
     error::SimError,
+    include::IncludedMacro,
     printer::{Arrival, Installation, SimulatedPrinter},
     socket::Socket,
 };
@@ -132,6 +133,12 @@ impl Simulator {
 
     pub fn install(&self, installation: Installation) -> Result<(), SimError> {
         self.act(|printer| printer.install(installation))
+    }
+
+    pub fn include(&self, config: &str) -> Result<(), SimError> {
+        let macros = IncludedMacro::read_all(config)?;
+
+        self.act(|printer| printer.include(macros))
     }
 
     pub fn protect_config(&self) -> Result<(), SimError> {

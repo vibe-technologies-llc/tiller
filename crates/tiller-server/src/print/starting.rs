@@ -2,6 +2,7 @@ use serde_json::Value;
 use tiller_files::{FileVersion, RelativePath};
 use tiller_klippy::KlippyError;
 
+use super::purge::Handover;
 use crate::{ApiError, App, files::Pace, klipper};
 
 #[derive(Debug)]
@@ -24,12 +25,14 @@ pub async fn start_file(
     let command = command_printing(&file)?;
 
     let start = app.print().start(&file, app.files().all(), user)?;
+    let handover = Handover::prepare(app, &file).await;
 
     if let Some(version) = only_as {
         refuse_another_version(app, file, version).await?;
     }
 
     may_still_start()?;
+    handover.send(app);
 
     let answer = klipper::run(app, &command).await;
 

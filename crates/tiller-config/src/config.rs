@@ -8,8 +8,8 @@ use std::{
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    ConfigError, ConfigFile, GcodeStoreSize, HostPattern, Network, OriginPattern, ServiceName,
-    StoreSize, TemperatureStoreSize, TransitionDelay, WebcamSection,
+    ConfigError, ConfigFile, GcodeStoreSize, HostPattern, Network, OriginPattern, PurgeSection,
+    ServiceName, StoreSize, TemperatureStoreSize, TransitionDelay, WebcamSection,
 };
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
@@ -99,42 +99,6 @@ pub struct MachineSection {
     pub services: Vec<ServiceName>,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum PurgeStyle {
-    #[default]
-    Line,
-    Blob,
-}
-
-#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
-#[serde(default, deny_unknown_fields)]
-pub struct PurgeSection {
-    pub style: PurgeStyle,
-    pub length_mm: f64,
-    pub flow_mm3_per_s: f64,
-    pub height_mm: f64,
-    pub margin_mm: f64,
-    pub bed_margin_mm: f64,
-    pub tip_distance_mm: f64,
-    pub retract_mm: f64,
-}
-
-impl Default for PurgeSection {
-    fn default() -> Self {
-        Self {
-            style: PurgeStyle::Line,
-            length_mm: 30.0,
-            flow_mm3_per_s: 12.0,
-            height_mm: 0.8,
-            margin_mm: 10.0,
-            bed_margin_mm: 5.0,
-            tip_distance_mm: 0.0,
-            retract_mm: 0.5,
-        }
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct DataStoreSection {
@@ -179,30 +143,6 @@ mod tests {
         assert_eq!(
             Config::load(&folder.path().join("tiller.toml")).unwrap(),
             Config::default()
-        );
-    }
-
-    #[test]
-    fn a_purge_section_without_the_newer_settings_takes_their_defaults() {
-        let folder = tempfile::tempdir().unwrap();
-        let path = folder.path().join("tiller.toml");
-        let older = "[purge]\nstyle = \"blob\"\nlength_mm = 20.0\nflow_mm3_per_s = 8.0\n\
-                     height_mm = 0.6\nmargin_mm = 7.0\ntip_distance_mm = 2.0\n";
-
-        fs::write(&path, older).unwrap();
-
-        assert_eq!(
-            Config::load(&path).unwrap().purge,
-            PurgeSection {
-                style: PurgeStyle::Blob,
-                length_mm: 20.0,
-                flow_mm3_per_s: 8.0,
-                height_mm: 0.6,
-                margin_mm: 7.0,
-                bed_margin_mm: 5.0,
-                tip_distance_mm: 2.0,
-                retract_mm: 0.5,
-            }
         );
     }
 

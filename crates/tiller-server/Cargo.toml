@@ -32,6 +32,7 @@ tiller-config.workspace = true
 tiller-files.workspace = true
 tiller-klippy.workspace = true
 tiller-machine.workspace = true
+tiller-macros.workspace = true
 tiller-protocol.workspace = true
 tiller-store.workspace = true
 tokio.workspace = true

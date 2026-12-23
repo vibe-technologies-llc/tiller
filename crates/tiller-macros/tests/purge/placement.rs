@@ -94,15 +94,18 @@ fn bounds_measured_from_another_file_are_not_used() {
     let printer = Printer::cartesian(235.0, 235.0);
     let mut idle = printer.clone();
     let mut without_statistics = printer.clone();
+    let mut sliced_again = printer.clone();
 
     idle.filename = Some(String::new());
     without_statistics.filename = None;
+    sliced_again.file_size += 1;
 
     let cases = [
         (&printer, "benchy.gcode"),
         (&printer, ""),
         (&idle, ""),
         (&without_statistics, "plates/benchy.gcode"),
+        (&sliced_again, "plates/benchy.gcode"),
     ];
 
     for (printer, file) in cases {

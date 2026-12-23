@@ -7,6 +7,7 @@ mod exclude_object;
 mod gcode_move;
 mod heater;
 mod idle;
+mod include;
 mod klippy;
 mod led;
 mod link;

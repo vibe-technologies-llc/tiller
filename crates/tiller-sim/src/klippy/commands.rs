@@ -5,16 +5,10 @@ use super::{
     jobs::{DONE, Job, Outcome, Step, Wait, lines},
 };
 use crate::{
-    command::Command,
-    heater::HeaterName,
-    macros::{NAMES, RemoteCall, object_name},
-    position::Axis,
-    refusal::Refusal,
+    command::Command, heater::HeaterName, macros::RemoteCall, position::Axis, refusal::Refusal,
 };
 
 const RESTART_DWELL_SECONDS: f64 = 0.5;
-
-const MACRO_HELP: &str = "G-Code macro";
 
 const EARLY_COMMANDS: [&str; 5] = ["FIRMWARE_RESTART", "M105", "M112", "M115", "RESTART"];
 
@@ -94,35 +88,33 @@ fn is_available(name: &str, is_ready: bool, has_loaded: bool) -> bool {
         || has_loaded && CONFIGURED_COMMANDS_THAT_OUTLAST_A_SHUTDOWN.contains(&name)
 }
 
-pub fn command_help(has_loaded: bool) -> Map<String, Value> {
-    COMMANDS_WITH_HELP
-        .into_iter()
-        .chain(NAMES.map(|name| (name, MACRO_HELP)))
-        .filter(|(name, _)| has_loaded || EARLY_COMMANDS.contains(name))
-        .map(|(name, help)| (name.to_owned(), json!(help)))
-        .collect()
-}
-
-pub(super) fn command_status(is_ready: bool, has_loaded: bool) -> Value {
-    let help = command_help(true);
-    let commands: Map<String, Value> = COMMANDS_WITHOUT_HELP
-        .into_iter()
-        .chain(COMMANDS_WITH_HELP.map(|(name, _)| name))
-        .chain(NAMES)
-        .filter(|name| is_available(name, is_ready, has_loaded))
-        .map(|name| {
-            let entry = help
-                .get(name)
-                .map_or_else(|| json!({}), |help| json!({"help": help}));
-
-            (name.to_owned(), entry)
-        })
-        .collect();
-
-    json!({"commands": commands})
-}
-
 impl Klippy {
+    pub fn command_help(&self) -> Map<String, Value> {
+        self.commands_with_help()
+            .filter(|(name, _)| self.has_loaded() || EARLY_COMMANDS.contains(name))
+            .map(|(name, help)| (name.to_owned(), json!(help)))
+            .collect()
+    }
+
+    pub(super) fn command_status(&self) -> Value {
+        let commands: Map<String, Value> = COMMANDS_WITHOUT_HELP
+            .into_iter()
+            .map(|name| (name, json!({})))
+            .chain(
+                self.commands_with_help()
+                    .map(|(name, help)| (name, json!({"help": help}))),
+            )
+            .filter(|(name, _)| is_available(name, self.is_ready(), self.has_loaded()))
+            .map(|(name, entry)| (name.to_owned(), entry))
+            .collect();
+
+        json!({"commands": commands})
+    }
+
+    fn commands_with_help(&self) -> impl Iterator<Item = (&str, &str)> {
+        COMMANDS_WITH_HELP.into_iter().chain(self.macros.help())
+    }
+
     pub(super) fn execute(&mut self, line: &str, job: &mut Job) -> Outcome {
         let mut command = Command::parse(line);
 
@@ -276,10 +268,6 @@ impl Klippy {
 
         DONE
     }
-}
-
-pub(super) fn macro_objects() -> impl Iterator<Item = String> {
-    NAMES.into_iter().map(object_name)
 }
 
 fn done(act: impl FnOnce()) -> Outcome {

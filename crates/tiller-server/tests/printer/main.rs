@@ -7,6 +7,7 @@ mod database;
 mod history;
 mod host;
 mod jobs;
+mod purge;
 mod status;
 mod stores;
 mod webcams;

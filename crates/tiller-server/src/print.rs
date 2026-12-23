@@ -1,5 +1,6 @@
 mod follow;
 mod memory;
+mod purge;
 pub mod recorder;
 mod sight;
 mod starting;
@@ -16,6 +17,7 @@ use parking_lot::Mutex;
 use serde_json::Value;
 use tiller_files::{Address, Files, InUse, RelativePath, Usage};
 use tiller_klippy::{Hold, Klippy, Snapshot};
+use tiller_macros::PURGE_OBJECT;
 use tiller_protocol::{
     KlippyState, StatusTree,
     objects::{JobState, PAUSE_RESUME, PRINT_STATS, PrintStats, VIRTUAL_SDCARD},
@@ -140,6 +142,7 @@ impl PrintWatch {
                 fields(&["file_path", "is_active"]),
             ),
             (PAUSE_RESUME.to_owned(), fields(&["is_paused"])),
+            (PURGE_OBJECT.to_owned(), None),
         ]));
 
         Self {

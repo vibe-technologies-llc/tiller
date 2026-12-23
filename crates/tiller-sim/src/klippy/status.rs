@@ -1,13 +1,9 @@
 use serde_json::{Map, Value, json};
 
-use super::{
-    Klippy,
-    commands::{command_status, macro_objects},
-};
+use super::Klippy;
 use crate::{
     heater::rounded,
     led::LED_OBJECT,
-    macros::NAMES,
     toolhead::{AXIS_MAXIMUM, AXIS_MINIMUM},
     version::SOFTWARE_VERSION,
 };
@@ -53,7 +49,7 @@ impl Klippy {
 
         if self.has_loaded() {
             names.extend(CONFIGURED_OBJECTS.map(str::to_owned));
-            names.extend(macro_objects());
+            names.extend(self.macros.sections().map(|(name, _)| name));
         }
 
         names
@@ -61,7 +57,7 @@ impl Klippy {
 
     pub fn object(&self, name: &str) -> Option<Value> {
         match name {
-            "gcode" => Some(command_status(self.is_ready(), self.has_loaded())),
+            "gcode" => Some(self.command_status()),
 
             "webhooks" => Some(json!({
                 "state": self.state,
@@ -106,13 +102,7 @@ impl Klippy {
             "idle_timeout" => self.idle.status(self.now),
             "system_stats" => self.system_status(),
 
-            _ => {
-                let macro_name = NAMES
-                    .into_iter()
-                    .find(|macro_name| name.strip_prefix("gcode_macro ") == Some(macro_name))?;
-
-                self.macros.status(macro_name)?
-            }
+            _ => self.macros.status(name)?,
         };
 
         Some(status)

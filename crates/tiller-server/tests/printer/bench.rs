@@ -61,6 +61,14 @@ impl Bench {
         Self::start_in(folder, no_computer(), configure, arrival, limits).await
     }
 
+    pub async fn include_macros(&self, config: &str) {
+        self.simulator.include(config).unwrap();
+        self.simulator.vanish().unwrap();
+        self.reaches(KlippyState::Disconnected).await;
+        self.simulator.come_back(Arrival::Ready).unwrap();
+        self.reaches(KlippyState::Ready).await;
+    }
+
     pub async fn start_with_store(fill: impl FnOnce(&Store)) -> Self {
         let folder = tempfile::tempdir().unwrap();
 
@@ -94,9 +102,9 @@ impl Bench {
         limits: Limits,
     ) -> Self {
         let socket = folder.path().join("klippy.sock");
-        let gcodes = folder.path().join("gcodes");
+        let gcodes = folder.path().join("data/gcodes");
 
-        fs::create_dir(&gcodes).unwrap();
+        fs::create_dir_all(&gcodes).unwrap();
 
         let mut config = Config::default();
 
@@ -123,7 +131,7 @@ impl Bench {
     }
 
     pub fn write_gcode(&self, name: &str, gcode: &str) {
-        let path: PathBuf = self.folder.path().join("gcodes").join(name);
+        let path = self.data("gcodes").join(name);
 
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, gcode).unwrap();
