@@ -7,9 +7,12 @@ paths:
 
 # The look
 
-Cold, dark, blue: a quiet instrument in a workshop. **Glacier** is the default, and the owner's standing
-preference is dark, cold themes with a blue accent.
+Dark, near black, with a blue accent: a quiet instrument in a workshop. **Glacier** is the default, and the owner's
+standing preference.
 
+- **Black and grey are neutral.** Grounds, panels, borders and text carry no tint in Glacier and Midnight, so that the accent is
+  the only blue on a page; `nothing_but_the_colours_that_mean_something_tints_a_black_theme` holds it. Fjord is the
+  one for whoever wants slate blue.
 - **Blue is for what can be acted on or is selected**, and nothing else. State has colours of its own:
   `good`, `warning`, `danger`; `heat` is for heaters and `cool` for fans and cooling.
 - Depth is `ground`, `panel`, `raised`, `hover`, each a step lighter, with one-pixel `border`s. No

@@ -20,15 +20,15 @@ pub const GLACIER: BuiltIn = BuiltIn {
     name: "Glacier",
     scheme: Scheme::Dark,
     palette: Palette {
-        ground: Colour::hex(0x000b_1017),
-        panel: Colour::hex(0x0011_1822),
-        raised: Colour::hex(0x0018_2130),
-        hover: Colour::hex(0x001f_2b3d),
-        border: Colour::hex(0x0024_3246),
-        text: Colour::hex(0x00dc_e6f2),
-        muted: Colour::hex(0x008f_a1b8),
+        ground: Colour::hex(0x000a_0a0a),
+        panel: Colour::hex(0x0013_1313),
+        raised: Colour::hex(0x001c_1c1c),
+        hover: Colour::hex(0x0026_2626),
+        border: Colour::hex(0x002e_2e2e),
+        text: Colour::hex(0x00ed_eded),
+        muted: Colour::hex(0x00a3_a3a3),
         accent: Colour::hex(0x004c_9dff),
-        accent_ink: Colour::hex(0x0006_121f),
+        accent_ink: Colour::hex(0x000a_0a0a),
         good: Colour::hex(0x004f_c79a),
         warning: Colour::hex(0x00e5_b454),
         danger: Colour::hex(0x00f0_6a75),
@@ -50,14 +50,14 @@ pub const MIDNIGHT: BuiltIn = BuiltIn {
     scheme: Scheme::Dark,
     palette: Palette {
         ground: Colour::hex(0x0000_0000),
-        panel: Colour::hex(0x0008_0c12),
-        raised: Colour::hex(0x000f_151e),
-        hover: Colour::hex(0x0017_202d),
-        border: Colour::hex(0x001c_2736),
-        text: Colour::hex(0x00e3_ebf5),
-        muted: Colour::hex(0x0089_9ab0),
+        panel: Colour::hex(0x000a_0a0a),
+        raised: Colour::hex(0x0012_1212),
+        hover: Colour::hex(0x001c_1c1c),
+        border: Colour::hex(0x0024_2424),
+        text: Colour::hex(0x00f0_f0f0),
+        muted: Colour::hex(0x0099_9999),
         accent: Colour::hex(0x003d_8bfd),
-        accent_ink: Colour::hex(0x0000_0b1c),
+        accent_ink: Colour::hex(0x0000_0000),
         good: Colour::hex(0x0045_c08f),
         warning: Colour::hex(0x00e0_ad4a),
         danger: Colour::hex(0x00ee_606c),
@@ -181,6 +181,30 @@ mod tests {
             }
 
             assert!(palette.accent_ink.contrast(palette.accent) >= READABLE);
+        }
+    }
+
+    #[test]
+    fn nothing_but_the_colours_that_mean_something_tints_a_black_theme() {
+        for theme in [&GLACIER, &MIDNIGHT] {
+            let palette = &theme.palette;
+            let plain = [
+                palette.ground,
+                palette.panel,
+                palette.raised,
+                palette.hover,
+                palette.border,
+                palette.text,
+                palette.muted,
+                palette.accent_ink,
+            ];
+
+            for colour in plain {
+                let written = colour.to_string();
+                let [red, green, blue] = [1..3, 3..5, 5..7].map(|channel| &written[channel]);
+
+                assert!(red == green && green == blue, "{}: {colour}", theme.name);
+            }
         }
     }
 
