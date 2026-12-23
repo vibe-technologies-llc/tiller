@@ -248,7 +248,7 @@ fn what_klipper_refuses_is_told_in_its_own_words() {
 
     assert_eq!(printer.send_typed("G1 X10".to_owned()), Pressed::Sent);
 
-    phone.hears("the refusal", |printer| !printer.notices().is_empty());
+    phone.hears_of(PrinterArea::Notices);
 
     let notice = printer.notices().remove(0);
     let console = printer.console(100);

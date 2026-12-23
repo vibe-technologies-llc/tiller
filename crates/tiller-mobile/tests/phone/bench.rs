@@ -174,6 +174,7 @@ impl Phone {
         let phone = bench.phone();
 
         phone.printer.connect().unwrap();
+        phone.hears_of_everything_once();
         phone.hears("a printer that is ready", |printer| {
             printer.standing().headline == "Ready"
         });
@@ -189,6 +190,10 @@ impl Phone {
                 )
             });
         }
+    }
+
+    fn hears_of_everything_once(&self) {
+        self.hears_of(PrinterArea::Notices);
     }
 
     pub fn hears_of(&self, area: PrinterArea) {
