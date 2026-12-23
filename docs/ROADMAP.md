@@ -228,8 +228,6 @@ what has to land first. Sections are in the order to work through them, and so a
   after a print, on before one, locked while printing. **Done when** a pretend relay follows a simulated print.
 - **[L] Updates.** Klipper and other Git repositories, system packages, tiller itself; shown
   before they are run, rolled back when they fail. **Done when** a repository goes forward and back in a test.
-- **[S] A CAN bus two printers share.** `machine.peripherals.canbus` is refused during our own print alone, though the frame it sends
-  also reaches the boards of a printer beside ours. **Done when** it is refused while that one prints.
 - **[S] Calling off a macro's shutdown.** One that waits for the end of a print is said in the console, but no app shows it or
   takes it back. **Done when** a person can call it off with one press.
 - **[S] A home proxy's own certificate authority.** `tiller-link` trusts only the public ones, so a printer behind a

@@ -53,8 +53,8 @@ paths:
 
 ## Another printer
 
-- **Every other Klipper is asked before what would end its print**: its own service, `klipper_mcu`, which serves all of them, and the power,
-  also when a macro asks. `running_klippers` finds the processes that run `klippy.py` in a unit, whatever the unit's name, and
+- **Every other Klipper is asked before what would end its print**: its own service, `klipper_mcu`, which serves all of them, the power,
+  also when a macro asks, and the CAN bus, whose frame reaches its boards too, whichever interface is asked. `running_klippers` finds the processes that run `klippy.py` in a unit, whatever the unit's name, and
   the server puts `info` and, to one that is `ready`, `objects/query` to the socket named by `-a`
   (`print/beside.rs`, `klippy.md`). One that is shut down, in error, starting or not running stands in nobody's way.
 - **One that cannot be asked counts as printing**, in words that name the unit and say why: no `-a`, a relative one, a socket

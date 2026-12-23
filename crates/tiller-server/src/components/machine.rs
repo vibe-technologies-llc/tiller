@@ -158,10 +158,14 @@ async fn video_devices(context: Context, _params: NoParams) -> Result<VideoDevic
 }
 
 async fn can_nodes(context: Context, question: CanQuestion) -> Result<CanNodes, ApiError> {
-    let machine = context.app.host().machine();
-    let turn = machine.turn_on_the_can_bus().await;
+    let app = &context.app;
+    let turn = app.host().machine().turn_on_the_can_bus().await;
 
-    context.app.print().refuse_if_on().await?;
+    find_klippers_unit(app).await?;
+
+    let others = klippers_beside_ours(app).await?;
+
+    refuse_if_ours_or_one_prints(app, &others).await?;
 
     Ok(CanNodes {
         can_uuids: turn.nodes(question.interface).await?,

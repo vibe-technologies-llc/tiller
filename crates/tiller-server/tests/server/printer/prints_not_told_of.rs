@@ -380,3 +380,29 @@ async fn a_klipper_whose_process_was_never_seen_is_known_as_ours_by_its_socket()
 
     assert_eq!(bench.app.host().machine().klippers_unit(), None);
 }
+
+#[tokio::test]
+async fn the_can_bus_is_not_asked_while_a_printer_that_may_share_it_prints() {
+    const CAN_BUS: &str = "machine.peripherals.canbus";
+
+    let (computer, host) = Computer::build(false);
+    let bench = bench_on(host).await;
+    let mut client = bench.connect().await;
+    let another = AnotherPrinter::beside(&computer, Arrival::Ready);
+
+    let while_it_stands = client.ask(CAN_BUS, json!({})).await;
+
+    another.prints().await;
+
+    assert_eq!(while_it_stands, Ok(json!({"can_uuids": []})));
+
+    all_are_refused(
+        &mut client,
+        &[
+            (CAN_BUS, json!({})),
+            (CAN_BUS, json!({"interface": "can1"})),
+        ],
+        "Refused during a print of klipper-2: vase.gcode is printing",
+    )
+    .await;
+}
