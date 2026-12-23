@@ -61,8 +61,6 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[S] Purging on a real Klipper.** `TILLER_PURGE`, `TILLER_PARK` and `TILLER_MESH` have only met our own model of
   Klipper's checks. Run them in Klipper's batch mode, then on a printer with its owner present. **Done when** a mesh, a
   park, a line and a blob work cleanly on a rectangular bed and on a delta.
-- **[S] Purging during a paused print.** `TILLER_PARK` and `TILLER_MESH` refuse then; `TILLER_PURGE` still brings the head
-  down beside a part that may be tall. **Done when** it refuses too, or purges only where the head has room.
 - **[M] Installing the macros.** Put the files in place, add the `[include]`, show the
   lines for `PRINT_START`, notice an older or edited copy, and offer to move from KAMP's settings. **Done
   when** a fresh Klipper configuration purges after two presses.

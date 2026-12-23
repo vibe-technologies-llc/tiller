@@ -1,5 +1,5 @@
 use crate::{
-    printer::{Call, Printer},
+    printer::{Call, Printer, Rect},
     render::{Rendered, render},
 };
 
@@ -27,6 +27,19 @@ fn a_printer_missing_one_homed_axis_is_refused_in_words() {
         printer.homed_axes = homed;
 
         assert_refused(&render(&printer, &Call::default()), "home all axes");
+    }
+}
+
+#[test]
+fn a_paused_print_is_not_purged_beside() {
+    let part = Rect::new([80.0, 80.0], [120.0, 120.0]);
+    let printer = Printer::cartesian(235.0, 235.0).with_parts(&[part]);
+
+    for paused in printer.paused_in_every_way() {
+        assert_refused(
+            &render(&paused, &Call::default()),
+            "TILLER_PURGE: a print is paused",
+        );
     }
 }
 

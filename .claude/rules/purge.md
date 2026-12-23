@@ -36,7 +36,8 @@ files.
   `bed_margin_mm`. Where none fits it says so in the console and does not purge. An excluded object is still
   part of the plate. One object without an outline makes the labels incomplete: the measured bounds are used, or
   the front edge if it is clear of the outlines there are.
-- **It refuses to extrude cold or unhomed** in words, before moving.
+- **It refuses to extrude cold or unhomed** in words, before moving, and does nothing during a paused print, where the
+  head would come down beside a part that may be tall. Parking and probing refuse then too.
 - **It leaves the G-code state as it found it**: `SAVE_GCODE_STATE` and `RESTORE_GCODE_STATE` around
   everything, extruder mode included. `M220 S100` and `M221 S100` in between make the flow and the amount those
   asked for, and are undone by the restore. A move Klipper itself refuses ends the script before the restore.
@@ -53,8 +54,8 @@ files.
 - **It ends pulled back by `retract_mm`**, with plain E moves, never `G10`/`G11`.
 - **`TILLER_PARK` is `TILLER_PURGE ONLY_PARK=1`** with its own parameters passed on, so both place by the same lines:
   Klipper has no other way to share a template. It needs no heat, travels as the purge does, comes down to 2 mm above
-  the purge's height over its first point, and refuses during a paused print, where the head would come down beside a
-  tall part. `ONLY_PARK` comes first, since a comment on the call would swallow what follows it.
+  the purge's height over its first point. `ONLY_PARK` comes first, since a comment on the call would swallow what
+  follows it.
 - **`TILLER_MESH` finds the part as the purge does**, in a copy of those lines, and reads the measured bounds from
   `printer["gcode_macro TILLER_PURGE"]`; it has no variables. Its margin is `[bed_mesh] adaptive_margin`, or `MARGIN`.
 - **Labels on a rectangular mesh go to `ADAPTIVE=1`**, which leaves the profiles alone. Otherwise the area is passed, as

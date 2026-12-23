@@ -74,7 +74,8 @@ bed is folded.
 3. Without either, at the front edge of the bed. It cannot tell whether a part is there.
 
 If there is no room, it says so in the console and the print goes on without a purge. If the printer is not
-homed or the nozzle is cold, it stops with a message instead.
+homed, the nozzle is cold or a print is paused, it stops with a message instead. To push out filament during a pause,
+after changing it for example, extrude where the nozzle is parked.
 
 ## Parking
 
