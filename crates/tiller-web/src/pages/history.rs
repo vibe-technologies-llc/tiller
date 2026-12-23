@@ -1,4 +1,5 @@
 mod about;
+mod prices;
 mod prints;
 mod statistics;
 
@@ -64,7 +65,11 @@ pub fn History() -> impl IntoView {
     let today = follow_the_day();
     let names = ["Prints", "Statistics"].map(str::to_owned).to_vec();
 
+    let link = expect_link();
+
     let panel = move |index| {
+        link.read_prices();
+
         if index == 0 {
             view! { <Prints today /> }.into_any()
         } else {

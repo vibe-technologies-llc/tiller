@@ -1,3 +1,5 @@
+mod prices;
+
 use std::time::Duration;
 
 use serde_json::{Value, json};
@@ -18,6 +20,7 @@ struct Bench {
     components: Vec<&'static str>,
     newest_first: Vec<Value>,
     refusal: Option<&'static str>,
+    prices: Value,
     asked: Vec<Request>,
 }
 
@@ -28,6 +31,7 @@ impl Bench {
             components: vec!["history"],
             newest_first,
             refusal: None,
+            prices: Value::Null,
             asked: Vec::new(),
         }
     }
@@ -87,6 +91,10 @@ impl Bench {
         let asked = serde_json::to_value(request).unwrap()["params"].clone();
 
         let result = match request.method.as_str() {
+            method if method.starts_with("server.database.") => {
+                return self.answer_of_the_database(method, &asked);
+            }
+
             "server.info" => json!({
                 "klippy_connected": true,
                 "klippy_state": "ready",

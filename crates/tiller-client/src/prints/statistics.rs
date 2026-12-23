@@ -2,6 +2,7 @@ use std::{cmp::Reverse, collections::BTreeMap, time::Duration};
 
 use super::{
     Outcome, PastPrint, PrintHistory,
+    cost::{CostSum, Till},
     weight::{Scales, Weight},
 };
 use crate::{
@@ -11,6 +12,7 @@ use crate::{
     format,
 };
 
+const AFTER_THE_GLANCE: usize = 5;
 const RANKED: usize = 5;
 const MATERIALS: usize = 6;
 const UNKNOWN_MATERIAL: &str = "Not told by the slicer";
@@ -59,6 +61,7 @@ struct Sums {
     grams: f64,
     unweighed: usize,
     worked_out: usize,
+    cost: CostSum,
 }
 
 #[derive(Default)]
@@ -67,6 +70,7 @@ struct Pile {
     printed_for: Duration,
     filament: f64,
     grams: Option<f64>,
+    cost: CostSum,
 }
 
 impl Statistics {
@@ -81,6 +85,7 @@ impl Statistics {
     ) -> Self {
         let history = session.prints();
         let scales = Scales::of(session);
+        let till = Till::of(session);
         let today = Day::of(now, &seconds_east);
 
         let inside: Vec<_> = history
@@ -95,7 +100,7 @@ impl Statistics {
             .map(|(day, print)| (*day, print.as_ref()))
             .collect();
 
-        let sums = Sums::of(&ended, scales);
+        let sums = Sums::of(&ended, scales, till);
         let first = span
             .first_day(today)
             .or_else(|| ended.iter().map(|(day, _)| *day).min())
@@ -105,13 +110,13 @@ impl Statistics {
 
         Self {
             when: between(first, today, today),
-            figures: figures(&sums, &ended),
+            figures: figures(&sums, &ended, till),
             endings: endings(&ended),
             files: files(&ended),
-            materials: materials(&ended, scales),
+            materials: materials(&ended, scales, till),
             filament,
             hours,
-            notes: notes(&sums, inside.len() - ended.len()),
+            notes: notes(&sums, inside.len() - ended.len(), till),
             all_time: all_time(history),
             is_whole: history.reaches(span.reach(today)),
             is_empty: ended.is_empty(),
@@ -129,7 +134,7 @@ impl Statistics {
 }
 
 impl Sums {
-    fn of(ended: &[(Day, &PastPrint)], scales: Scales) -> Self {
+    fn of(ended: &[(Day, &PastPrint)], scales: Scales, till: Option<Till>) -> Self {
         let mut sums = Self::default();
 
         for (_, print) in ended {
@@ -142,6 +147,10 @@ impl Sums {
             sums.grams += weight.grams().unwrap_or_default();
             sums.unweighed += usize::from(weight == Weight::Unknown);
             sums.worked_out += usize::from(matches!(weight, Weight::WorkedOut(_)));
+
+            if let Some(till) = till {
+                sums.cost.add(till.cost(print));
+            }
         }
 
         sums
@@ -159,7 +168,7 @@ impl Pile {
         }
     }
 
-    fn add(&mut self, other: &Self) {
+    fn join(&mut self, other: Self) {
         self.prints += other.prints;
         self.printed_for += other.printed_for;
         self.filament += other.filament;
@@ -167,10 +176,28 @@ impl Pile {
         if let Some(grams) = other.grams {
             *self.grams.get_or_insert_default() += grams;
         }
+
+        self.cost.join(other.cost);
+    }
+
+    fn words(&self, till: Option<Till>) -> String {
+        let cost = till
+            .map(|till| self.cost.total().words(till.currency()))
+            .filter(|cost| cost != format::UNKNOWN);
+
+        [
+            self.grams.map(format::weight),
+            cost,
+            Some(format::counted(self.prints, "print")),
+        ]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join(", ")
     }
 }
 
-fn figures(sums: &Sums, ended: &[(Day, &PastPrint)]) -> Vec<Figure> {
+fn figures(sums: &Sums, ended: &[(Day, &PastPrint)], till: Option<Till>) -> Vec<Figure> {
     let longest = ended
         .iter()
         .map(|(_, print)| print)
@@ -182,8 +209,23 @@ fn figures(sums: &Sums, ended: &[(Day, &PastPrint)]) -> Vec<Figure> {
     let weight = Weight::BySlicer(sums.grams);
     let weighed = sums.prints - sums.unweighed;
     let not_known = || format::UNKNOWN.to_owned();
+    let cost = till.map(|till| {
+        figure(
+            "Cost",
+            sums.cost.total().words(till.currency()),
+            if sums.cost.whole == sums.prints {
+                "At today's prices".to_owned()
+            } else {
+                format!(
+                    "At least: {} of {} are priced",
+                    sums.cost.whole,
+                    format::counted(sums.prints, "print")
+                )
+            },
+        )
+    });
 
-    vec![
+    let mut figures = vec![
         figure("Prints", sums.prints.to_string(), String::new()),
         figure(
             "Hours printed",
@@ -231,7 +273,10 @@ fn figures(sums: &Sums, ended: &[(Day, &PastPrint)]) -> Vec<Figure> {
             average.map_or_else(not_known, format::duration),
             String::new(),
         ),
-    ]
+    ];
+
+    figures.splice(AFTER_THE_GLANCE..AFTER_THE_GLANCE, cost);
+    figures
 }
 
 fn figure(label: &'static str, value: String, note: String) -> Figure {
@@ -291,7 +336,7 @@ fn files(ended: &[(Day, &PastPrint)]) -> Vec<Ranked> {
         .collect()
 }
 
-fn materials(ended: &[(Day, &PastPrint)], scales: Scales) -> Vec<Ranked> {
+fn materials(ended: &[(Day, &PastPrint)], scales: Scales, till: Option<Till>) -> Vec<Ranked> {
     let mut piles: BTreeMap<String, Pile> = BTreeMap::new();
 
     for (_, print) in ended {
@@ -299,7 +344,13 @@ fn materials(ended: &[(Day, &PastPrint)], scales: Scales) -> Vec<Ranked> {
             .material()
             .unwrap_or_else(|| UNKNOWN_MATERIAL.to_owned());
 
-        piles.entry(name).or_default().take(print, scales);
+        let pile = piles.entry(name).or_default();
+
+        pile.take(print, scales);
+
+        if let Some(till) = till {
+            pile.cost.add(till.cost(print));
+        }
     }
 
     let mut ranked: Vec<_> = piles.into_iter().collect();
@@ -310,7 +361,7 @@ fn materials(ended: &[(Day, &PastPrint)], scales: Scales) -> Vec<Ranked> {
         let mut others = Pile::default();
 
         for (_, pile) in ranked.drain(MATERIALS - 1..) {
-            others.add(&pile);
+            others.join(pile);
         }
 
         ranked.push((OTHER_MATERIALS.to_owned(), others));
@@ -323,14 +374,7 @@ fn materials(ended: &[(Day, &PastPrint)], scales: Scales) -> Vec<Ranked> {
         .map(|(name, pile)| Ranked {
             name,
             value: format::total_length(pile.filament),
-            note: match pile.grams {
-                Some(grams) => format!(
-                    "{}, {}",
-                    format::weight(grams),
-                    format::counted(pile.prints, "print")
-                ),
-                None => format::counted(pile.prints, "print"),
-            },
+            note: pile.words(till),
             share: if whole > 0.0 {
                 pile.filament / whole
             } else {
@@ -341,7 +385,7 @@ fn materials(ended: &[(Day, &PastPrint)], scales: Scales) -> Vec<Ranked> {
         .collect()
 }
 
-fn notes(sums: &Sums, under_way: usize) -> Vec<String> {
+fn notes(sums: &Sums, under_way: usize, till: Option<Till>) -> Vec<String> {
     let mut notes = vec![
         "A print counts on the day it began, with what it really used, also when it was cancelled."
             .to_owned(),
@@ -361,11 +405,46 @@ fn notes(sums: &Sums, under_way: usize) -> Vec<String> {
         ));
     }
 
+    if till.is_some() {
+        notes.extend(notes_on_the_cost(&sums.cost));
+    }
+
     if under_way > 0 {
         notes.push("The print under way counts once it has ended.".to_owned());
     }
 
     notes
+}
+
+fn notes_on_the_cost(cost: &CostSum) -> impl Iterator<Item = String> {
+    let without_a_price = cost
+        .without_a_price
+        .iter()
+        .map(String::as_str)
+        .collect::<Vec<_>>()
+        .join(", ");
+
+    let at_todays = Some(
+        "The cost is what the filament used costs at the prices of today, also for a print long \
+         past."
+            .to_owned(),
+    );
+    let lacking = (!without_a_price.is_empty())
+        .then(|| format!("Left out of the cost, for want of a price: {without_a_price}."));
+    let untold = (cost.told_too_little > 0).then(|| {
+        format!(
+            "The cost of {} is left out: the slicer told no weight or no material.",
+            format::counted(cost.told_too_little, "print")
+        )
+    });
+    let unshared = (cost.unknown_shares > 0).then(|| {
+        format!(
+            "How much of each material {} used is not known, so the cheapest of them counts.",
+            format::counted(cost.unknown_shares, "print")
+        )
+    });
+
+    [at_todays, lacking, untold, unshared].into_iter().flatten()
 }
 
 fn all_time(history: &PrintHistory) -> Vec<Figure> {

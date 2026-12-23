@@ -5,6 +5,7 @@ use tiller_protocol::calls::history::AuxiliaryField;
 
 use super::{
     Outcome, PastPrint,
+    cost::Till,
     weight::{Scales, Weight},
 };
 use crate::{Action, Session, Tone, calendar::day_and_time, format};
@@ -53,7 +54,7 @@ impl AboutPrint {
             },
             Section {
                 title: "Filament",
-                facts: filament(print, Scales::of(session)),
+                facts: filament(print, Scales::of(session), Till::of(session)),
             },
             Section {
                 title: "Settings",
@@ -162,7 +163,7 @@ fn against(real: Duration, estimated: Duration) -> String {
     }
 }
 
-fn filament(print: &PastPrint, scales: Scales) -> Vec<(String, String)> {
+fn filament(print: &PastPrint, scales: Scales, till: Option<Till>) -> Vec<(String, String)> {
     let mut facts = Facts::new();
     let details = &print.details;
 
@@ -175,6 +176,18 @@ fn filament(print: &PastPrint, scales: Scales) -> Vec<(String, String)> {
             weight @ Weight::WorkedOut(_) => {
                 facts.add("Weight, by length and material", weight.words());
             }
+        }
+
+        if let Some(till) = till {
+            let priced = till.cost(print);
+            let lacking: Vec<_> = priced.without_a_price.into_iter().collect();
+
+            facts.add("Cost, at today's price", priced.cost.told(till.currency()));
+            facts.add_if(
+                "No price for",
+                (!lacking.is_empty()).then(|| lacking.join(", ")),
+                |materials| materials,
+            );
         }
     }
 

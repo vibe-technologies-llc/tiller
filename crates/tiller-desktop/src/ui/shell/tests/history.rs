@@ -217,3 +217,41 @@ fn the_statistics_are_drawn_and_read_with_the_arrow_keys(cx: &mut TestAppContext
 
     assert!(!bench.shows("bar-readout"));
 }
+
+#[gpui::test]
+fn a_price_typed_beside_the_materials_gives_the_cost_of_a_print_and_of_a_span(
+    cx: &mut TestAppContext,
+) {
+    let server = Server::that_printed(vec![print(2, 1.0), print(1, 5.0)]);
+    let mut bench = Bench::with_the_history(cx, &server);
+
+    bench.until("the prints are shown", |bench| bench.shows("print 000001"));
+    bench.click("Statistics");
+
+    assert!(!bench.shows("Cost"));
+
+    bench.until("the prices were read", |_| {
+        server.heard("server.database.get_item") > 0
+    });
+    bench.click("Prices");
+
+    assert!(bench.question().unwrap().contains("filament"));
+
+    bench.window.simulate_input("€");
+    bench.press("tab tab");
+    bench.window.simulate_input("20,5");
+    bench.press("enter");
+    bench.until("the dialog closes", |bench| bench.question().is_none());
+    bench.until("the span has a cost", |bench| bench.shows("Cost"));
+
+    assert_eq!(
+        server.kept_in("tiller_prices")["filament"],
+        json!({"PLA": {"per_kilogram": 20.5}})
+    );
+
+    bench.click("dashboard");
+    bench.click("history");
+    bench.click("print 000001");
+
+    assert!(bench.shows("Cost, at today's price: 0.09 €"));
+}

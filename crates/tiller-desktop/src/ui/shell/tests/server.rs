@@ -42,6 +42,7 @@ struct Printer {
     sign_ins: usize,
     heard: Vec<String>,
     prints: Vec<Value>,
+    database: Value,
     files: BTreeMap<String, String>,
     changed_at: f64,
     issued: usize,
@@ -203,6 +204,10 @@ impl Printer {
                 json!({"deleted_jobs": [id]})
             }
 
+            "server.database.get_item" | "server.database.post_item" => {
+                self.keep_or_tell(&request["params"])
+            }
+
             "server.config" => json!({
                 "config": {"server": {"port": 7125}, "cloudflare": {"host": self.host}},
                 "orig": {},
@@ -240,6 +245,23 @@ impl Printer {
 
             _ => json!({"jsonrpc": "2.0", "id": request["id"], "result": result}),
         }
+    }
+
+    fn keep_or_tell(&mut self, item: &Value) -> Value {
+        let namespace = item["namespace"].as_str().unwrap();
+        let place = item["key"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .fold(&mut self.database[namespace], |place, part| {
+                &mut place[part.as_str().unwrap()]
+            });
+
+        if let Some(value) = item.get("value") {
+            *place = value.clone();
+        }
+
+        json!({"namespace": namespace, "key": item["key"], "value": place})
     }
 
     fn lets_a_picture_out(&mut self, target: &str) -> bool {
@@ -303,6 +325,7 @@ impl Server {
             sign_ins: 0,
             heard: Vec::new(),
             prints: Vec::new(),
+            database: json!({}),
             files: BTreeMap::new(),
             changed_at: 1.0,
             issued: 0,
@@ -381,6 +404,10 @@ impl Server {
 
         server.printer.lock().prints = newest_first;
         server
+    }
+
+    pub fn kept_in(&self, namespace: &str) -> Value {
+        self.printer.lock().database[namespace].clone()
     }
 
     pub fn finish_a_print(&self, print: &Value) {

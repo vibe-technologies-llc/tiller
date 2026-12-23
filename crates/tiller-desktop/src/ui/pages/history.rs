@@ -1,5 +1,6 @@
 mod about;
 mod line;
+mod prices;
 mod print_list;
 mod prints;
 mod statistics;
@@ -50,6 +51,8 @@ impl History {
     ) -> Self {
         let prints = cx.new(|cx| Prints::new(&controls, scroll.clone(), window, cx));
         let list = prints.read(cx).list.clone();
+
+        controls.connection.read(cx).read_prices();
 
         Self {
             _opening: cx.subscribe_in(&list, window, |history, _, Opened(id), window, cx| {
@@ -126,11 +129,12 @@ impl History {
 
     fn select(&mut self, tab: usize, cx: &mut Context<Self>) {
         self.tab = tab;
+        self.controls.connection.read(cx).read_prices();
 
         if tab > 0 && self.statistics.is_none() {
-            let connection = self.controls.connection.clone();
+            let controls = self.controls.clone();
 
-            self.statistics = Some(cx.new(|cx| StatisticsPanel::new(connection, cx)));
+            self.statistics = Some(cx.new(|cx| StatisticsPanel::new(controls, cx)));
         }
 
         cx.notify();

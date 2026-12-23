@@ -10,6 +10,7 @@ pub fn TextField(
     #[prop(optional, into)] problem: Signal<Option<String>>,
     #[prop(into)] on_type: Callback<String>,
     #[prop(optional, into)] on_enter: Option<Callback<()>>,
+    #[prop(optional)] is_number: bool,
 ) -> impl IntoView {
     let field_id = fresh_id("text");
     let problem_id = fresh_id("problem");
@@ -29,7 +30,9 @@ pub fn TextField(
             <input
                 id=field_id
                 class="text-field"
+                class:number=is_number
                 type="text"
+                inputmode=is_number.then_some("decimal")
                 autocomplete="off"
                 autocapitalize="off"
                 spellcheck="false"

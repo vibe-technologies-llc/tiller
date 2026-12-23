@@ -63,6 +63,7 @@ impl About {
         });
 
         connection.read(cx).look_up_print(&id);
+        connection.read(cx).read_prices();
         window.focus(&back, cx);
 
         let mut about = Self {
@@ -189,10 +190,14 @@ fn tell(session: &Session, id: &str) -> Told {
 
 fn facts(section: &Section, skin: Skin) -> Card {
     let facts = section.facts.iter().map(|(label, value)| {
+        let spoken = format!("{label}: {value}");
+        let selector = spoken.clone();
+
         div()
             .id(SharedString::from(label.clone()))
             .role(gpui::Role::ListItem)
-            .aria_label(format!("{label}: {value}"))
+            .debug_selector(|| selector)
+            .aria_label(spoken)
             .flex()
             .gap(px(12.0))
             .child(

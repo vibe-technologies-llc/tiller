@@ -91,6 +91,28 @@ browser has every control someone in the native app has.
 - **Printing again is `Action::Start`**, offered only while the file is there and is the one that was printed.
   `Action::DeletePrint` needs the server only, so it is offered while Klipper is away.
 
+# What the filament cost
+
+- **Prices are the owner's, kept in the server's database**, in the namespace `tiller_prices`, so every app has them, also at a
+  stock Moonraker: `{"currency": {"sign", "stands_before", "decimals"}, "filament": {"PLA": {"per_kilogram": 24.9}}}`. The key of a
+  material (`key_of`) is its name as the slicer gives it, in capitals and with single spaces. `PLA-CF` is not `PLA`.
+- **Only what somebody changed is written**, one value under a key given as a list, since a name may hold a dot. So two people do
+  not undo each other's prices, and fields a newer app added survive. A value that cannot be read counts as no price; a missing
+  namespace is one without prices.
+- **Nothing announces a change of the database.** Prices are read once the history is wanted, on every new connection, when its page,
+  its statistics or a print is opened, and when the window or tab comes back. After a change of our own they are read again, and an
+  answer from before it is dropped.
+- **Typing a price is not an `Action`** but `Session::change_prices`: it sends the printer nothing, and stays out of an
+  assistant's reach. It asks nothing and is allowed during a print and while Klipper is away.
+- **Not a word about money until there are a price and a currency**, but for the button "Prices", from which both are typed.
+  `PriceForm` holds what is typed, what is wrong with it and what to write; an app only draws it. The way of writing an amount is
+  chosen among examples, since no list of currencies knows them all.
+- **A cost is the weight used at today's price, never kept with a print**, so a corrected price corrects the past, and the page says
+  so. "≈" where the weight was worked out, "≥" and "at least" where a part of it could not be priced, "–" where nothing could.
+  What was left out is named. A cost that is not whole is never shown as if it were.
+- **Several materials are shared out by the slicer's weights, only when the print finished**: a cancelled one did not use them in
+  those shares. It then costs at least its weight at the cheapest of its prices, once all of them have one.
+
 # The console
 
 - **`ConsoleEntry` is a line, `ink()` its colour by meaning.** An error also has the mark `!!` and a bar at its side, a

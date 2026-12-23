@@ -1,17 +1,20 @@
 use std::ops::Range;
 
 use serde_json::{Value, json};
-use tiller_client::{Action, Ending, LookedUp, SessionOptions};
+use tiller_client::{AboutPrint, Action, Ending, LookedUp, SessionOptions};
 use tiller_protocol::{Request, calls::server::ClientKind};
 
 use super::{
     about::follow_one,
+    prices::PriceDesk,
     prints::{Search, ShownRows, find, follow_the_rows},
+    statistics::follow_the_statistics,
     *,
 };
 use crate::{controls::Controls, link::Sent};
 
 const START_PRINT: &str = "printer.print.start";
+const POST_ITEM: &str = "server.database.post_item";
 const DELETE_JOB: &str = "server.history.delete_job";
 const THOUSANDS: u32 = 3_000;
 const PIXELS: u32 = 48;
@@ -21,6 +24,8 @@ struct Bench {
     today: Signal<Day>,
     search: RwSignal<PrintSearch>,
     newest_first: StoredValue<Vec<Value>>,
+    prices: StoredValue<Value>,
+    refuses_prices: StoredValue<bool>,
     _owner: Owner,
 }
 
@@ -40,6 +45,8 @@ impl Bench {
             today: Signal::stored(Day::of(since_the_epoch(), seconds_east)),
             search: RwSignal::default(),
             newest_first: StoredValue::new(newest_first),
+            prices: StoredValue::new(json!({})),
+            refuses_prices: StoredValue::new(false),
             _owner: owner,
         };
 
@@ -98,6 +105,35 @@ impl Bench {
                             .collect::<Vec<_>>()
                     })
                 }),
+
+                "server.database.get_item" => json!({
+                    "namespace": "tiller_prices",
+                    "key": null,
+                    "value": self.prices.get_value()
+                }),
+
+                POST_ITEM if self.refuses_prices.get_value() => {
+                    asked.push(request.method.clone());
+                    self.hear(&json!({
+                        "jsonrpc": "2.0",
+                        "id": request.id,
+                        "error": {"code": 500, "message": "No space left on device"}
+                    }));
+                    continue;
+                }
+
+                POST_ITEM => {
+                    let key = sent["params"]["key"].as_array().unwrap();
+
+                    self.prices.update_value(|prices| {
+                        let place = key
+                            .iter()
+                            .fold(prices, |place, part| &mut place[part.as_str().unwrap()]);
+
+                        *place = sent["params"]["value"].clone();
+                    });
+                    json!({})
+                }
 
                 "server.temperature_store" => json!({}),
                 "server.gcode_store" => json!({"gcode_store": []}),
@@ -232,5 +268,91 @@ fn printing_again_and_deleting_are_asked_about_by_name() {
     assert_eq!(
         bench.link.read(|session| session.prints().print("000007")),
         LookedUp::Missing
+    );
+}
+
+fn of_pla(number: u32) -> Value {
+    let mut print = a_print(number, "completed");
+
+    print["metadata"] = json!({
+        "filament_type": "PLA",
+        "filament_total": 2_000.0,
+        "filament_weight_total": 6.0
+    });
+    print
+}
+
+fn cost_of(about: &AboutPrint) -> Option<&str> {
+    about
+        .sections
+        .iter()
+        .flat_map(|section| &section.facts)
+        .find(|(label, _)| label.starts_with("Cost"))
+        .map(|(_, value)| value.as_str())
+}
+
+#[test]
+fn a_price_typed_in_another_app_gives_the_cost_of_a_print_and_of_a_span() {
+    let bench = Bench::with(vec![of_pla(THOUSANDS - 1), of_pla(THOUSANDS - 2)]);
+    let id = format!("{:06X}", THOUSANDS - 1);
+
+    let about = follow_one(bench.link, id.into(), PIXELS);
+    let span = Signal::stored(Span::Month);
+    let shown = follow_the_statistics(bench.link, span, bench.today);
+    let cost_of_the_span = || {
+        shown
+            .get_untracked()
+            .statistics
+            .figures
+            .into_iter()
+            .find(|figure| figure.label == "Cost")
+            .map(|figure| figure.value)
+    };
+
+    assert_eq!(cost_of(&about.get_untracked().unwrap()), None);
+    assert_eq!(cost_of_the_span(), None);
+
+    bench.prices.set_value(json!({
+        "currency": {"sign": "€", "stands_before": false, "decimals": 2},
+        "filament": {"PLA": {"per_kilogram": 25.0}}
+    }));
+    bench.link.check_now();
+    bench.answer_everything();
+
+    assert_eq!(cost_of(&about.get_untracked().unwrap()), Some("0.15 €"));
+    assert_eq!(cost_of_the_span().unwrap(), "0.30 €");
+}
+
+#[test]
+fn prices_that_were_refused_stay_typed_and_those_that_were_kept_close_the_dialog() {
+    let bench = Bench::with(vec![of_pla(1)]);
+    let desk = PriceDesk::new(bench.link);
+    let is_open = || desk.form.with_untracked(Option::is_some);
+
+    desk.open();
+    desk.change(|form| form.type_price(0, "25,5".to_owned()));
+    desk.save();
+
+    assert_eq!(bench.answer_everything(), Vec::<String>::new());
+
+    desk.change(|form| form.type_sign("€".to_owned()));
+    bench.refuses_prices.set_value(true);
+    desk.save();
+
+    assert_eq!(bench.answer_everything(), [POST_ITEM, POST_ITEM]);
+
+    desk.close_once_kept();
+
+    assert!(is_open());
+
+    bench.refuses_prices.set_value(false);
+    desk.save();
+    bench.answer_everything();
+    desk.close_once_kept();
+
+    assert!(!is_open());
+    assert_eq!(
+        bench.prices.get_value()["filament"],
+        json!({"PLA": {"per_kilogram": 25.5}})
     );
 }

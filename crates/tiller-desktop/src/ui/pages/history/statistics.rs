@@ -2,15 +2,20 @@ use gpui::{
     AnyElement, Context, Div, Entity, IntoElement, Render, Subscription, Window, div, prelude::*,
     px,
 };
-use tiller_client::{HistoryBlank, PrintSearch, Span, Statistics};
+use tiller_client::{HistoryBlank, PriceForm, PrintSearch, Span, Statistics};
 
-use super::{nothing_to_show, on_news, today};
+use super::{nothing_to_show, on_news, prices::ask_for_the_prices, today};
 use crate::{
     clock::{seconds_east, since_the_epoch},
-    connection::Connection,
     ui::{
+        controls::Controls,
         parts::{
-            bar_chart::BarChart, card::Card, choice::Choice, figures::Figures, ranking::Ranking,
+            bar_chart::BarChart,
+            button::{Button, Look},
+            card::Card,
+            choice::Choice,
+            figures::Figures,
+            ranking::Ranking,
         },
         skin::Skin,
     },
@@ -20,23 +25,25 @@ const FILAMENT_LINE: usize = 0;
 const HOURS_LINE: usize = 1;
 const TWO_COLUMNS_FROM: f32 = 1200.0;
 const COLUMNS: u16 = 7;
+const FIGURES_IN_ONE_ROW: usize = 7;
 const NARROW_COLUMNS: u16 = 4;
 const COLUMNS_OF_ALL_TIME: u16 = 3;
 const GAP: f32 = 20.0;
 
 pub struct StatisticsPanel {
-    connection: Entity<Connection>,
+    controls: Controls,
     span: Span,
     statistics: Statistics,
     reading: Option<String>,
     blank: Option<HistoryBlank>,
+    no_prices: Option<String>,
     filament: Entity<BarChart>,
     hours: Entity<BarChart>,
     _following: Subscription,
 }
 
 impl StatisticsPanel {
-    pub fn new(connection: Entity<Connection>, cx: &mut Context<Self>) -> Self {
+    pub fn new(controls: Controls, cx: &mut Context<Self>) -> Self {
         let statistics = Statistics::default();
         let chart = |label: &'static str, line, cx: &mut Context<Self>| {
             let nothing = statistics.filament.clone();
@@ -47,12 +54,13 @@ impl StatisticsPanel {
         let mut panel = Self {
             filament: chart("Filament", FILAMENT_LINE, cx),
             hours: chart("Hours printed", HOURS_LINE, cx),
-            _following: on_news(&connection, cx, Self::look_again),
-            connection,
+            _following: on_news(&controls.connection, cx, Self::look_again),
+            controls,
             span: Span::Month,
             statistics,
             reading: None,
             blank: None,
+            no_prices: None,
         };
 
         panel.choose(Span::Month, cx);
@@ -61,13 +69,16 @@ impl StatisticsPanel {
 
     pub fn look_again(&mut self, cx: &mut Context<Self>) {
         let now = since_the_epoch();
-        let (reading, blank, statistics) = self.connection.read(cx).read(|session| {
+        let connection = self.controls.connection.read(cx);
+
+        let (reading, blank, no_prices, statistics) = connection.read(|session| {
             let statistics = Statistics::of(session, self.span, now, seconds_east);
             let history = session.prints();
 
             (
                 statistics.reading(history),
                 HistoryBlank::of(session, &PrintSearch::default(), history.prints().len()),
+                PriceForm::why_not(session),
                 statistics,
             )
         });
@@ -80,12 +91,16 @@ impl StatisticsPanel {
         self.statistics = statistics;
         self.reading = reading;
         self.blank = blank;
+        self.no_prices = no_prices;
         cx.notify();
     }
 
     fn choose(&mut self, span: Span, cx: &mut Context<Self>) {
         self.span = span;
-        self.connection.read(cx).read_prints(span.reach(today()));
+        self.controls
+            .connection
+            .read(cx)
+            .read_prints(span.reach(today()));
         self.look_again(cx);
     }
 
@@ -99,7 +114,11 @@ impl StatisticsPanel {
             .bg(skin.panel)
             .child(Figures::new(
                 statistics.figures.clone(),
-                if is_wide { COLUMNS } else { NARROW_COLUMNS },
+                if is_wide && statistics.figures.len() <= FIGURES_IN_ONE_ROW {
+                    COLUMNS
+                } else {
+                    NARROW_COLUMNS
+                },
             ));
 
         if statistics.is_empty {
@@ -125,6 +144,11 @@ impl StatisticsPanel {
         let ranks = |title: &'static str, ranked: &Vec<_>| {
             Card::new(title).child(Ranking::new(title, ranked.clone()))
         };
+        let controls = self.controls.clone();
+        let prices = Button::new("prices", PriceForm::OPEN)
+            .look(Look::Bare)
+            .refused(self.no_prices.clone())
+            .on_press(move |window, cx| ask_for_the_prices(&controls, window, cx));
         let all_time = Card::new("Since the server counts")
             .child(Figures::new(
                 statistics.all_time.clone(),
@@ -153,7 +177,7 @@ impl StatisticsPanel {
             .child(side_by_side(
                 is_wide,
                 ranks("How prints ended", &statistics.endings),
-                Some(ranks("Filament by material", &statistics.materials)),
+                Some(ranks("Filament by material", &statistics.materials).tool(prices)),
             ))
             .child(side_by_side(
                 is_wide,
@@ -212,7 +236,7 @@ impl Render for StatisticsPanel {
             .unwrap_or_else(|| self.statistics.when.clone());
 
         let below = match &self.blank {
-            Some(blank) => nothing_to_show(blank, &self.connection).into_any_element(),
+            Some(blank) => nothing_to_show(blank, &self.controls.connection).into_any_element(),
             None => self.numbers(is_wide, skin),
         };
 

@@ -103,10 +103,6 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[L] Files.** Folders, sorting, columns, search, thumbnails, upload by
   dropping, move, rename, delete, print, add to the queue; the configuration files with an editor that knows
   Klipper's syntax. In both. **Done when** `printer.cfg` can be edited and Klipper restarted from it.
-- **[M] What the filament cost.** The history knows the weight of nearly every print by material, but no price.
-  A price per kilogram for each material and a currency, typed in by the owner, are kept in the server's database so that every app
-  has them, and nothing is shown until one is there. In both. **Done when** a price typed in one app gives the cost of a print and
-  of a span in the other.
 - **[M] Queue.** Adding, ordering, counts, pausing. In both. **Done when** the
   order can be changed by dragging and by keyboard.
 - **[M] Bed mesh.** A surface that turns, a flat map, numbers, profiles, calibrating. In

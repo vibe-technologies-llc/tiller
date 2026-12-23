@@ -7,8 +7,8 @@ use std::{collections::HashMap, time::Duration};
 
 use leptos::{prelude::*, task::spawn_local};
 use tiller_client::{
-    Action, Answer, CallId, CommandLine, Notice, Phase, Question, Reach, Session, SessionError,
-    SessionOptions, Ticket,
+    Action, Answer, CallId, CommandLine, Notice, Phase, PriceChange, Question, Reach, Session,
+    SessionError, SessionOptions, Ticket,
 };
 use tiller_protocol::{
     Secret, WEBSOCKET_PATH,
@@ -229,8 +229,24 @@ impl Link {
         self.turn(|line| line.session.look_up_print(id));
     }
 
+    pub fn read_prices(self) {
+        self.turn(|line| line.session.read_prices());
+    }
+
+    pub fn change_prices(self, change: &PriceChange) -> Option<Sent> {
+        self.turn(|line| {
+            let sent = line.session.change_prices(change);
+
+            line.remember(change.label(), sent)
+        })
+        .map_err(|notice| self.toasts.show(notice))
+        .ok()
+    }
+
     pub fn check_now(self) {
         self.turn(|line| {
+            line.session.read_prices();
+
             if line.keeper.doubted(uptime()) == Some(Duty::Probe) {
                 line.probe();
             }

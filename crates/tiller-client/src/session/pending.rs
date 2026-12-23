@@ -5,7 +5,14 @@ use crate::ticket::Settle;
 pub enum Pending {
     Caller(Box<dyn Settle>),
     Own(Step),
-    Deletion { id: String, caller: Box<dyn Settle> },
+    Deletion {
+        id: String,
+        caller: Box<dyn Settle>,
+    },
+    PriceWrite {
+        takes_away: bool,
+        caller: Box<dyn Settle>,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -29,11 +36,15 @@ pub enum Step {
     Prints,
     PrintTotals,
     OnePrint,
+    Prices,
 }
 
 impl Step {
     fn is_about_klipper(&self) -> bool {
-        !matches!(self, Self::Prints | Self::PrintTotals | Self::OnePrint)
+        !matches!(
+            self,
+            Self::Prints | Self::PrintTotals | Self::OnePrint | Self::Prices
+        )
     }
 }
 

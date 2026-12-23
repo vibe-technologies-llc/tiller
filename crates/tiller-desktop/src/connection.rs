@@ -7,7 +7,7 @@ use async_channel::{Receiver, Sender};
 use gpui::{Context, EventEmitter, Task};
 use tiller_client::{
     Action, CallError, CallId, Changes, CloudflarePass, CommandLine, Credential, Likeness, Notice,
-    Place, Question, Reach, Session, SessionError, SessionOptions, Ticket,
+    Place, PriceChange, Question, Reach, Session, SessionError, SessionOptions, Ticket,
 };
 use tiller_link::{Address, Link, LinkError, LinkOptions, PassNews, Standing, Updates};
 use tiller_protocol::{
@@ -284,8 +284,23 @@ impl Connection {
         self.link.look_up_print(id);
     }
 
+    pub fn read_prices(&self) {
+        self.link.read_prices();
+    }
+
+    pub fn change_prices(
+        &mut self,
+        change: &PriceChange,
+        cx: &mut Context<Self>,
+    ) -> Option<Answer> {
+        let sent = self.link.change_prices(change);
+
+        self.await_the_answer(change.label(), sent, cx)
+    }
+
     pub fn check_now(&self) {
         self.link.check_now();
+        self.link.read_prices();
     }
 
     pub fn close_and_wait(&self) {

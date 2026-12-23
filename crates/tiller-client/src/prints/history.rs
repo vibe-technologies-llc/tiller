@@ -6,6 +6,7 @@ use tiller_protocol::calls::{
 };
 
 use super::PastPrint;
+use crate::prices::{PriceReading, Prices};
 
 const PAGE: u32 = 100;
 const SHARED_WITH_THE_LAST_PAGE: u32 = 1;
@@ -62,6 +63,7 @@ pub struct PrintHistory {
     wants_totals: bool,
     looked_up: Option<(String, LookedUp)>,
     wants_the_looked_up: bool,
+    prices: PriceReading,
     revision: u64,
 }
 
@@ -220,6 +222,14 @@ impl PrintHistory {
         self.totals.as_ref()
     }
 
+    pub(crate) fn prices(&self) -> Option<&Prices> {
+        self.prices.prices()
+    }
+
+    pub(crate) fn price_reading(&self) -> &PriceReading {
+        &self.prices
+    }
+
     pub fn print(&self, id: &str) -> LookedUp {
         if let Some(index) = self.shown().find(id) {
             return LookedUp::Found(Arc::clone(&self.shown().newest_first[index]));
@@ -292,6 +302,7 @@ impl PrintHistory {
         self.new_beginnings = 0;
         self.awaited = Awaited::Nothing;
         self.wants_the_looked_up = was_looking_up;
+        self.prices.lost();
         self.begin_again();
         self.changed();
     }
@@ -338,6 +349,24 @@ impl PrintHistory {
         self.looked_up
             .as_ref()
             .map(|(id, _)| GetJob { uid: id.clone() })
+    }
+
+    pub(crate) fn look_at_the_prices_again(&mut self) {
+        self.prices.look_again();
+    }
+
+    pub(crate) fn prices_were_changed(&mut self) {
+        self.prices.were_changed();
+    }
+
+    pub(crate) fn asks_for_prices(&mut self) -> bool {
+        self.prices.asks()
+    }
+
+    pub(crate) fn took_the_prices(&mut self, answer: Result<Prices, String>) {
+        if self.prices.took(answer) {
+            self.changed();
+        }
     }
 
     pub(crate) fn took_a_page(&mut self, heard: Heard<Vec<HistoryJob>>) {

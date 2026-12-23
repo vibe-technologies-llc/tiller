@@ -1,7 +1,9 @@
 use leptos::prelude::*;
-use tiller_client::{BarSeries, Day, Figure, HistoryBlank, PrintSearch, Ranked, Span, Statistics};
+use tiller_client::{
+    BarSeries, Day, Figure, HistoryBlank, PriceForm, PrintSearch, Ranked, Span, Statistics,
+};
 
-use super::{HistoryView, NothingToShow, follow_the_news, now_and_east};
+use super::{HistoryView, NothingToShow, follow_the_news, now_and_east, prices::PricesButton};
 use crate::{
     link::{Link, expect_link},
     parts::{bar_chart::BarChart, card::Card, choice::Choice, figures::Figures, ranking::Ranking},
@@ -11,13 +13,14 @@ const FILAMENT_LINE: usize = 0;
 const HOURS_LINE: usize = 1;
 
 #[derive(Clone, Debug, PartialEq)]
-struct Shown {
-    statistics: Statistics,
-    reading: Option<String>,
+pub struct Shown {
+    pub statistics: Statistics,
+    pub reading: Option<String>,
     blank: Option<HistoryBlank>,
+    no_prices: Option<String>,
 }
 
-fn follow_the_statistics(link: Link, span: Signal<Span>, today: Signal<Day>) -> Memo<Shown> {
+pub fn follow_the_statistics(link: Link, span: Signal<Span>, today: Signal<Day>) -> Memo<Shown> {
     let news = follow_the_news(link);
 
     Memo::new(move |_| {
@@ -32,6 +35,7 @@ fn follow_the_statistics(link: Link, span: Signal<Span>, today: Signal<Day>) -> 
             Shown {
                 reading: statistics.reading(history),
                 blank: HistoryBlank::of(session, &PrintSearch::default(), history.prints().len()),
+                no_prices: PriceForm::why_not(session),
                 statistics,
             }
         })
@@ -95,6 +99,7 @@ fn Numbers(shown: Memo<Shown>) -> impl IntoView {
     let materials = part(shown, |statistics| statistics.materials.clone());
     let notes = part(shown, |statistics| statistics.notes.clone());
     let all_time = part(shown, |statistics| statistics.all_time.clone());
+    let no_prices = Memo::new(move |_| shown.read().no_prices.clone());
     let is_empty = part(shown, |statistics| statistics.is_empty);
 
     view! {
@@ -109,7 +114,11 @@ fn Numbers(shown: Memo<Shown>) -> impl IntoView {
                 <Chart title="Filament" series=filament line=FILAMENT_LINE />
                 <Chart title="Hours printed" series=hours line=HOURS_LINE />
                 <Ranks title="How prints ended" ranked=endings />
-                <Ranks title="Filament by material" ranked=materials />
+                <Ranks
+                    title="Filament by material"
+                    ranked=materials
+                    tools=move || view! { <PricesButton refused=no_prices /> }
+                />
                 <Ranks title="Printed most" ranked=files />
                 <AllTime figures=all_time />
             </div>
@@ -139,9 +148,13 @@ fn Chart(title: &'static str, series: Memo<BarSeries>, line: usize) -> impl Into
 }
 
 #[component]
-fn Ranks(title: &'static str, ranked: Memo<Vec<Ranked>>) -> impl IntoView {
+fn Ranks(
+    title: &'static str,
+    ranked: Memo<Vec<Ranked>>,
+    #[prop(optional, into)] tools: ViewFnOnce,
+) -> impl IntoView {
     view! {
-        <Card title>
+        <Card title tools>
             <Ranking label=title ranked />
         </Card>
     }

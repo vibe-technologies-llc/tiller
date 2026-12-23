@@ -14,6 +14,7 @@ use tiller_protocol::{
     Call, ErrorCode, Id, Incoming, KlippyState, Notification, Request, Response, RpcError,
     calls::{
         access::{LogIn, RefreshToken},
+        database::{DeleteItem, GetItem, PostItem},
         history::{DeleteJob, GetJob, GetJobTotals, ListJobs},
         machine::GetSystemInfo,
         printer::{
@@ -37,10 +38,11 @@ use self::{
 };
 use crate::{
     Action, Answer, CallError, CallId, Changes, Console, Klippy, Light, Likeness, Notice, Offer,
-    PrintHistory, Printer, Question, Reach, Reason, SessionError, SessionOptions,
+    PriceChange, PrintHistory, Printer, Question, Reach, Reason, SessionError, SessionOptions,
     TemperatureHistory, Ticket, Topic, Ways,
     action::Order,
     console::Origin,
+    prices::{NAMESPACE, Prices, Write},
     prints::HeardOfPrints,
     ticket::{Settle, issue},
     ways::Port,
@@ -286,6 +288,43 @@ impl Session {
         }
     }
 
+    pub fn read_prices(&mut self) {
+        self.prints.look_at_the_prices_again();
+        self.read_the_history();
+    }
+
+    pub fn refuses_new_prices(&self) -> Option<Reason> {
+        (self.phase == Phase::Offline).then_some(Reason::NotConnected)
+    }
+
+    pub fn change_prices(
+        &mut self,
+        change: &PriceChange,
+    ) -> Result<Ticket<Acknowledged>, SessionError> {
+        if self.phase == Phase::Offline {
+            return Err(SessionError::NotConnected);
+        }
+
+        let write = change.write();
+        let (sent, method) = match &write {
+            Write::Post(call) => (self.send(call), PostItem::METHOD),
+            Write::Delete(call) => (self.send(call), DeleteItem::METHOD),
+        };
+        let number = sent.map_err(SessionError::Unwritable)?;
+
+        let (ticket, caller) = issue(CallId(number), method);
+
+        self.pending.insert(
+            number,
+            Pending::PriceWrite {
+                takes_away: matches!(write, Write::Delete(_)),
+                caller,
+            },
+        );
+
+        Ok(ticket)
+    }
+
     pub(crate) fn help(&self) -> &BTreeMap<String, String> {
         &self.help
     }
@@ -341,7 +380,9 @@ impl Session {
 
         for (id, pending) in self.pending.take_all() {
             match pending {
-                Pending::Caller(caller) | Pending::Deletion { caller, .. } => {
+                Pending::Caller(caller)
+                | Pending::Deletion { caller, .. }
+                | Pending::PriceWrite { caller, .. } => {
                     self.settle(id, caller, Err(CallError::Lost));
                 }
 
@@ -626,6 +667,33 @@ impl Session {
         if let Some(one) = self.prints.asks_for_one() {
             self.ask(&one, Step::OnePrint);
         }
+
+        if self.prints.asks_for_prices() {
+            let all = GetItem {
+                namespace: NAMESPACE.to_owned(),
+                key: None,
+            };
+
+            self.ask(&all, Step::Prices);
+        }
+    }
+
+    fn prices_were_written(
+        &mut self,
+        takes_away: bool,
+        answer: Result<Value, RpcError>,
+    ) -> Result<Value, CallError> {
+        match answer {
+            Err(refusal) if !(takes_away && refusal.code == ErrorCode::METHOD_NOT_FOUND) => {
+                Err(CallError::Refused(refusal))
+            }
+
+            Ok(_) | Err(_) => {
+                self.prints.prices_were_changed();
+                self.read_the_history();
+                Ok(serde_json::json!("ok"))
+            }
+        }
     }
 
     fn print_was_deleted(
@@ -673,6 +741,12 @@ impl Session {
 
             Some(Pending::Deletion { id: print, caller }) => {
                 let answer = self.print_was_deleted(&print, response.into_result());
+
+                self.settle(id, caller, answer);
+            }
+
+            Some(Pending::PriceWrite { takes_away, caller }) => {
+                let answer = self.prices_were_written(takes_away, response.into_result());
 
                 self.settle(id, caller, answer);
             }
@@ -836,6 +910,17 @@ impl Session {
                 };
 
                 self.change_prints(|prints| prints.took_the_looked_up(job));
+            }
+
+            Step::Prices => {
+                let prices = match heard_of_prints::<GetItem>(answer) {
+                    HeardOfPrints::Told(item) => Ok(Prices::kept(&item.value)),
+                    HeardOfPrints::NotServed => Ok(Prices::default()),
+                    HeardOfPrints::Failed(words) => Err(words),
+                };
+
+                self.change_prints(|prints| prints.took_the_prices(prices));
+                self.read_the_history();
             }
 
             Step::LogIn => self.took_the_login(heard::<LogIn>(answer)),

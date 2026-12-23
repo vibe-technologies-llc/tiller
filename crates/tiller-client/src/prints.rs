@@ -1,5 +1,6 @@
 mod about;
 mod blank;
+mod cost;
 mod history;
 mod outcome;
 mod past_print;

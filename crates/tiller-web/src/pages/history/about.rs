@@ -50,6 +50,7 @@ pub fn PrintPage(id: String) -> impl IntoView {
     let about = follow_one(link, Arc::clone(&id), screen_pixels(PICTURE));
 
     link.look_up_print(&id);
+    link.read_prices();
     request_animation_frame(move || pane.take_the_focus());
 
     let inside = move || {

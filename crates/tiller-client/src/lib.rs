@@ -30,6 +30,7 @@ mod output;
 mod page;
 mod picture;
 mod place;
+mod prices;
 mod printer;
 mod prints;
 mod readiness;
@@ -86,6 +87,7 @@ pub use self::{
     page::Page,
     picture::{LARGEST_PICTURE, LONGEST_SIDE},
     place::Place,
+    prices::{PriceChange, PriceForm},
     printer::{
         Channel, Channels, ExtruderLimits, Fan, FilamentSensor, Heater, Job, Klippy, Layer, Led,
         Light, LightColor, Macro, MacroParameter, Pin, PrintedObject, Printer, Sensor, TimeLeft,

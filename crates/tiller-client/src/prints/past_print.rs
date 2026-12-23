@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::{collections::BTreeMap, time::Duration};
 
 use serde_json::Value;
 use tiller_protocol::calls::{
@@ -7,7 +7,7 @@ use tiller_protocol::calls::{
 };
 
 use super::Outcome;
-use crate::{Action, picture, printer::file_name};
+use crate::{Action, picture, prices::key_of, printer::file_name};
 
 const MODIFIED: &str = "modified";
 const SIZE: &str = "size";
@@ -50,23 +50,50 @@ impl PastPrint {
     }
 
     pub fn material(&self) -> Option<String> {
-        let kinds = names_in(self.details.filament_type.as_deref()?);
+        let mut used: Vec<_> = self.used().into_iter().map(|(kind, _)| kind).collect();
+
+        used.sort_by_cached_key(|kind| (key_of(kind), *kind));
+        used.dedup_by_key(|kind| key_of(kind));
+        (!used.is_empty()).then(|| used.join(" + "))
+    }
+
+    pub(crate) fn materials(&self) -> BTreeMap<String, Option<f64>> {
+        let used = self.used();
+        let whole: Option<f64> = used.iter().map(|(_, weight)| *weight).sum();
+
+        let mut shares = BTreeMap::new();
+
+        for (kind, weight) in used {
+            let share = weight.zip(whole).map(|(weight, whole)| weight / whole);
+
+            shares
+                .entry(key_of(kind))
+                .and_modify(|known: &mut Option<f64>| {
+                    *known = known.zip(share).map(|(known, share)| known + share);
+                })
+                .or_insert(share);
+        }
+
+        shares
+    }
+
+    fn used(&self) -> Vec<(&str, Option<f64>)> {
+        let kinds = names_in(self.details.filament_type.as_deref().unwrap_or_default());
         let weights = self.details.filament_weights.as_deref().unwrap_or_default();
 
         let tells_what_was_used =
             weights.len() == kinds.len() && weights.iter().any(|weight| *weight > 0.0);
-        let is_used = |tool: usize| !tells_what_was_used || weights[tool] > 0.0;
 
-        let mut used: Vec<_> = kinds
-            .iter()
-            .enumerate()
-            .filter(|(tool, _)| is_used(*tool))
-            .map(|(_, kind)| *kind)
-            .collect();
+        if !tells_what_was_used {
+            return kinds.into_iter().map(|kind| (kind, None)).collect();
+        }
 
-        used.sort_unstable();
-        used.dedup();
-        (!used.is_empty()).then(|| used.join(" + "))
+        kinds
+            .into_iter()
+            .zip(weights)
+            .filter(|(_, weight)| **weight > 0.0)
+            .map(|(kind, weight)| (kind, Some(*weight)))
+            .collect()
     }
 
     pub fn filament_name(&self) -> Option<String> {
@@ -218,8 +245,33 @@ mod tests {
             .as_deref(),
             Some("PETG")
         );
+        assert_eq!(
+            named(json!({"filament_type": "pla;PETG;PLA"})).as_deref(),
+            Some("PETG + PLA")
+        );
         assert_eq!(named(json!({"filament_type": ""})), None);
         assert_eq!(named(json!({})), None);
+    }
+
+    #[test]
+    fn each_material_has_the_share_the_slicer_tells_of_all_its_tools() {
+        let shares = |metadata: Value| made_of(&metadata).materials();
+
+        assert_eq!(
+            shares(json!({
+                "filament_type": "PLA;PETG;pla;ABS",
+                "filament_weights": [10.0, 20.0, 10.0, 0.0]
+            })),
+            BTreeMap::from([
+                ("PETG".to_owned(), Some(0.5)),
+                ("PLA".to_owned(), Some(0.5))
+            ])
+        );
+        assert_eq!(
+            shares(json!({"filament_type": "PLA;PETG", "filament_weights": [30.0]})),
+            BTreeMap::from([("PETG".to_owned(), None), ("PLA".to_owned(), None)])
+        );
+        assert_eq!(shares(json!({})), BTreeMap::new());
     }
 
     #[test]
