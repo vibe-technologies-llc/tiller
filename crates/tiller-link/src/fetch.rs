@@ -22,16 +22,37 @@ pub const USER_AGENT: &str = concat!("tiller/", env!("CARGO_PKG_VERSION"));
 const LARGEST_HEAD: usize = 16 * 1024;
 const MOST_HEADERS: usize = 64;
 
-#[derive(Clone, Debug)]
+const OK: u16 = 200;
+const CREATED: u16 = 201;
+const PARTIAL: u16 = 206;
+
+#[derive(Clone)]
 pub struct Wanted {
     pub address: Address,
     pub path: String,
     pub largest: usize,
     pub limit: Duration,
     pub pass: Option<Secret>,
+    pub errand: Errand,
+}
+
+#[derive(Clone)]
+pub enum Errand {
+    Whole,
+    Part { from: u64, length: usize },
+    Hand { kind: String, body: Vec<u8> },
 }
 
 pub struct Fetch(Receiver<Result<Vec<u8>, LinkError>>);
+
+impl From<&Post> for Errand {
+    fn from(post: &Post) -> Self {
+        Self::Hand {
+            kind: post.kind.to_owned(),
+            body: post.body.clone().into_bytes(),
+        }
+    }
+}
 
 impl Fetch {
     pub fn start(wanted: Wanted) -> Result<Self, LinkError> {
@@ -87,6 +108,7 @@ async fn ask(wanted: &Wanted, trust: &Trust) -> Result<Vec<u8>, LinkError> {
         largest,
         limit,
         pass,
+        errand,
     } = wanted;
 
     let answered = exchange(
@@ -94,7 +116,7 @@ async fn ask(wanted: &Wanted, trust: &Trust) -> Result<Vec<u8>, LinkError> {
             address,
             path,
             pass: pass.as_ref(),
-            post: None,
+            errand,
             largest: *largest,
             limit: *limit,
         },
@@ -102,9 +124,12 @@ async fn ask(wanted: &Wanted, trust: &Trust) -> Result<Vec<u8>, LinkError> {
     )
     .await?;
 
-    match answered.status {
-        200 => Ok(answered.body),
-        404 | 410 => Err(nothing_there(address, path)),
+    match (answered.status, errand) {
+        (OK, _) | (PARTIAL, Errand::Part { .. }) | (CREATED, Errand::Hand { .. }) => {
+            Ok(answered.body)
+        }
+
+        (404 | 410, _) => Err(nothing_there(address, path)),
         _ => Err(answered.refusal(address)),
     }
 }
@@ -113,7 +138,7 @@ pub struct Request<'a> {
     pub address: &'a Address,
     pub path: &'a str,
     pub pass: Option<&'a Secret>,
-    pub post: Option<&'a Post>,
+    pub errand: &'a Errand,
     pub largest: usize,
     pub limit: Duration,
 }
@@ -130,7 +155,14 @@ struct Head {
     location: Option<String>,
     is_from_cloudflare: bool,
     body_starts_at: usize,
-    length: Option<usize>,
+    length: Option<u64>,
+}
+
+struct Portion {
+    before: u64,
+    most: usize,
+    left: Option<u64>,
+    kept: Vec<u8>,
 }
 
 pub async fn exchange(asked: &Request<'_>, trust: &Trust) -> Result<Answered, LinkError> {
@@ -142,29 +174,25 @@ pub async fn exchange(asked: &Request<'_>, trust: &Trust) -> Result<Answered, Li
 
     let mut wire = wire(asked.address, trust, asked.limit).await?;
 
-    wire.write_all(request.as_bytes()).await.map_err(broke)?;
+    wire.write_all(&request).await.map_err(broke)?;
     wire.flush().await.map_err(broke)?;
 
-    let (head, mut body) = read_the_head(&mut wire, asked.address).await?;
-
-    if head.length.is_some_and(|length| length > asked.largest) {
-        return Err(LinkError::TooLarge);
-    }
-
+    let (head, begun) = read_the_head(&mut wire, asked.address).await?;
+    let mut portion = Portion::of(asked, &head)?;
     let mut piece = [0; 8 * 1024];
 
-    while body.len() <= asked.largest && head.length.is_none_or(|length| body.len() < length) {
+    portion.take(&begun);
+
+    while !portion.is_complete() {
         match wire.read(&mut piece).await {
             Ok(0) if head.length.is_none() => break,
             Ok(0) => return Err(LinkError::ServerLeft),
-            Ok(read) => body.extend_from_slice(&piece[..read]),
+            Ok(read) => portion.take(&piece[..read]),
             Err(source) => return Err(broke(source)),
         }
     }
 
-    body.truncate(head.length.unwrap_or(usize::MAX));
-
-    if body.len() > asked.largest {
+    if portion.kept.len() > asked.largest {
         return Err(LinkError::TooLarge);
     }
 
@@ -172,8 +200,54 @@ pub async fn exchange(asked: &Request<'_>, trust: &Trust) -> Result<Answered, Li
         status: head.status,
         location: head.location,
         is_from_cloudflare: head.is_from_cloudflare,
-        body,
+        body: portion.kept,
     })
+}
+
+impl Portion {
+    fn of(asked: &Request<'_>, head: &Head) -> Result<Self, LinkError> {
+        let (before, most) = match (asked.errand, head.status) {
+            (Errand::Part { length, .. }, PARTIAL) => (0, *length),
+            (Errand::Part { from, length }, OK) => (*from, *length),
+
+            _ => {
+                let is_too_long = head
+                    .length
+                    .is_some_and(|length| length > asked.largest as u64);
+
+                if is_too_long {
+                    return Err(LinkError::TooLarge);
+                }
+
+                (0, asked.largest.saturating_add(1))
+            }
+        };
+
+        Ok(Self {
+            before,
+            most,
+            left: head.length,
+            kept: Vec::new(),
+        })
+    }
+
+    fn take(&mut self, piece: &[u8]) {
+        let within = usize::try_from(self.left.unwrap_or(u64::MAX)).unwrap_or(usize::MAX);
+        let piece = &piece[..piece.len().min(within)];
+        let passed_over = usize::try_from(self.before)
+            .unwrap_or(usize::MAX)
+            .min(piece.len());
+        let room = self.most - self.kept.len();
+
+        self.left = self.left.map(|left| left - piece.len() as u64);
+        self.before -= passed_over as u64;
+        self.kept
+            .extend(piece[passed_over..].iter().take(room).copied());
+    }
+
+    fn is_complete(&self) -> bool {
+        self.left == Some(0) || self.kept.len() >= self.most
+    }
 }
 
 impl Answered {
@@ -191,17 +265,35 @@ impl Answered {
 }
 
 impl Request<'_> {
-    fn written(&self) -> Result<String, LinkError> {
+    fn written(&self) -> Result<Vec<u8>, LinkError> {
         let (address, path) = (self.address, self.path);
+        let is_fit = |text: &str| text.bytes().all(|byte| matches!(byte, b' '..=b'~'));
 
         if !path.starts_with('/') || !path.bytes().all(|byte| byte.is_ascii_graphic()) {
             return Err(nothing_there(address, path));
         }
 
-        let method = if self.post.is_some() { "POST" } else { "GET" };
+        let (method, own_heads, body) = match self.errand {
+            Errand::Whole => ("GET", String::new(), &[][..]),
+
+            Errand::Part { from, length } => {
+                let last = from.saturating_add(*length as u64).saturating_sub(1);
+
+                ("GET", format!("Range: bytes={from}-{last}\r\n"), &[][..])
+            }
+
+            Errand::Hand { kind, .. } if !is_fit(kind) => return Err(nothing_there(address, path)),
+
+            Errand::Hand { kind, body } => (
+                "POST",
+                format!("Content-Type: {kind}\r\nContent-Length: {}\r\n", body.len()),
+                body.as_slice(),
+            ),
+        };
+
         let mut written = format!(
             "{method} {}{path} HTTP/1.0\r\nHost: {}\r\nUser-Agent: {USER_AGENT}\r\nAccept: */*\r\n\
-             Connection: close\r\n",
+             {own_heads}Connection: close\r\n",
             address.prefix(),
             address.authority(),
         );
@@ -212,20 +304,9 @@ impl Request<'_> {
             written.push_str("\r\n");
         }
 
-        let Some(post) = self.post else {
-            written.push_str("\r\n");
+        written.push_str("\r\n");
 
-            return Ok(written);
-        };
-
-        let content = format!(
-            "Content-Type: {}\r\nContent-Length: {}\r\n\r\n{}",
-            post.kind,
-            post.body.len(),
-            post.body
-        );
-
-        Ok(written + &content)
+        Ok([written.as_bytes(), body].concat())
     }
 }
 
@@ -284,7 +365,7 @@ fn understand(read: &[u8], address: &Address) -> Result<Option<Head>, LinkError>
 
     let status = response.code.unwrap_or_default();
 
-    if status == 200 && header("transfer-encoding").is_some() {
+    if matches!(status, OK | CREATED | PARTIAL) && header("transfer-encoding").is_some() {
         return Err(not_a_server());
     }
 

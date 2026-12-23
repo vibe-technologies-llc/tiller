@@ -4,8 +4,9 @@ use gpui::{
 };
 
 use crate::{
+    assistant::Assistant,
     desk::Desk,
-    instance::Knocks,
+    instance::{Knock, Knocks},
     ui::{SMALLEST, Shell, Shown, USUAL},
 };
 
@@ -13,6 +14,7 @@ const APP_ID: &str = "tiller";
 
 pub struct TheWindow {
     desk: Entity<Desk>,
+    assistant: Entity<Assistant>,
     decorations: WindowDecorations,
     state: State,
 }
@@ -28,8 +30,11 @@ impl Global for TheWindow {}
 
 impl TheWindow {
     pub fn open(desk: Entity<Desk>, shown: Shown, decorations: WindowDecorations, cx: &mut App) {
+        let assistant = cx.new(|cx| Assistant::new(desk.clone(), cx));
+
         cx.set_global(Self {
             desk,
+            assistant,
             decorations,
             state: State::Closed,
         });
@@ -58,6 +63,19 @@ impl TheWindow {
     pub fn answer(knocks: Knocks, cx: &App) {
         cx.spawn(async move |cx| {
             while let Some(knock) = knocks.next().await {
+                let knock = match knock {
+                    Knock::Raise(knock) => knock,
+
+                    Knock::Assistant(visitor) => {
+                        cx.update(|cx| {
+                            let assistant = cx.global::<Self>().assistant.clone();
+
+                            assistant.update(cx, |assistant, cx| assistant.welcome(visitor, cx));
+                        });
+                        continue;
+                    }
+                };
+
                 cx.update(|cx| {
                     if let Some(page) = knock.page {
                         let desk = cx.global::<Self>().desk.clone();
@@ -76,7 +94,8 @@ impl TheWindow {
 
 fn open(shown: Shown, cx: &mut App) {
     let kept = cx.global_mut::<TheWindow>();
-    let (desk, decorations) = (kept.desk.clone(), kept.decorations);
+    let (desk, assistant) = (kept.desk.clone(), kept.assistant.clone());
+    let decorations = kept.decorations;
 
     kept.state = State::Opening;
 
@@ -92,7 +111,7 @@ fn open(shown: Shown, cx: &mut App) {
         ..Default::default()
     };
     let opening = cx.open_window(options, move |window, cx| {
-        cx.new(|cx| Shell::new(desk, shown, window, cx))
+        cx.new(|cx| Shell::new(desk, assistant, shown, window, cx))
     });
 
     cx.spawn(async move |cx| {

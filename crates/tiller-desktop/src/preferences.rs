@@ -6,7 +6,7 @@ use tiller_link::{Address, LinkError};
 
 use crate::error::DesktopError;
 
-const SUPPORTED: u32 = 3;
+const SUPPORTED: u32 = 4;
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 pub struct Preferences {
@@ -20,10 +20,13 @@ pub struct Preferences {
     pub shown: Option<SavedAddress>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub window: Option<WindowSize>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub assistant: bool,
     #[serde(default)]
     pub printers: Vec<SavedPrinter>,
 }
 
+#[allow(clippy::struct_excessive_bools)]
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 pub struct SavedPrinter {
     pub name: String,
@@ -40,6 +43,19 @@ pub struct SavedPrinter {
     pub has_pass: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub likeness: Option<Likeness>,
+    #[serde(default, skip_serializing_if = "Allowed::is_usual")]
+    pub assistant: Allowed,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub assistant_gcode: bool,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Allowed {
+    Nothing,
+    #[default]
+    Reading,
+    Asking,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
@@ -80,6 +96,15 @@ impl From<SavedAddress> for String {
     }
 }
 
+impl Allowed {
+    pub const ALL: [Self; 3] = [Self::Nothing, Self::Reading, Self::Asking];
+
+    #[allow(clippy::trivially_copy_pass_by_ref)]
+    fn is_usual(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
 impl SavedPrinter {
     pub fn new(name: String, address: Address) -> Self {
         Self {
@@ -91,6 +116,8 @@ impl SavedPrinter {
             has_key: false,
             has_pass: false,
             likeness: None,
+            assistant: Allowed::default(),
+            assistant_gcode: false,
         }
     }
 
@@ -262,6 +289,25 @@ address = "https://prints.example/voron"
     }
 
     #[test]
+    fn older_files_let_no_assistant_in_and_what_is_allowed_is_kept_for_each_printer() {
+        let mut preferences = read(&FIRST_VERSION.replace("version = 1", "version = 3")).unwrap();
+
+        assert!(!preferences.assistant);
+        assert!(
+            preferences.printers.iter().all(|printer| {
+                printer.assistant == Allowed::Reading && !printer.assistant_gcode
+            })
+        );
+
+        preferences.assistant = true;
+        preferences.printers[0].assistant = Allowed::Nothing;
+        preferences.printers[1].assistant = Allowed::Asking;
+        preferences.printers[1].assistant_gcode = true;
+
+        assert_eq!(read(&preferences.write().unwrap()).unwrap(), preferences);
+    }
+
+    #[test]
     fn what_is_missing_or_unknown_falls_back_without_losing_the_printers() {
         let sparse = read(
             "version = 1\npage = \"telescope\"\n[[printers]]\nname = \"A\"\naddress = \"a.local\"\n",
@@ -275,10 +321,10 @@ address = "https://prints.example/voron"
     #[test]
     fn a_newer_file_and_one_that_is_not_ours_are_told_apart() {
         assert!(matches!(
-            read("version = 4\n[[printers]]\nname = 4\n"),
+            read("version = 5\n[[printers]]\nname = 4\n"),
             Err(DesktopError::NewerSettings {
-                found: 4,
-                supported: 3,
+                found: 5,
+                supported: 4,
                 ..
             })
         ));

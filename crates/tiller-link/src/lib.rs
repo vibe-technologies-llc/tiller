@@ -20,7 +20,7 @@ mod vigil;
 pub use self::{
     address::Address,
     error::LinkError,
-    fetch::{Fetch, Wanted},
+    fetch::{Errand, Fetch, Wanted},
     link::Link,
     options::{LinkOptions, Timing},
     sign_in::SignIn,

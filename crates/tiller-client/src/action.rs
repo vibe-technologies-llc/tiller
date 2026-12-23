@@ -1,3 +1,4 @@
+mod effect;
 mod offer;
 pub(crate) mod script;
 
@@ -8,8 +9,11 @@ use tiller_protocol::{
     objects::{self, JobState},
 };
 
-pub use self::offer::{Offer, Question, Reason};
 use self::script::Script;
+pub use self::{
+    effect::Effect,
+    offer::{Offer, Question, Reason},
+};
 use crate::{Channel, LightColor, Phase, Printer, format, printer::file_name};
 
 const MILLIMETRES_A_MINUTE: f64 = 60.0;

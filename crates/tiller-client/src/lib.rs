@@ -51,7 +51,7 @@ mod typed_target;
 mod ways;
 
 pub use self::{
-    action::{Action, Axis, Homing, MacroArgument, Offer, Question, Reason},
+    action::{Action, Axis, Effect, Homing, MacroArgument, Offer, Question, Reason},
     backoff::Backoff,
     bars::{Bar, BarSeries, Bars, Column, Unit},
     blank::Blank,

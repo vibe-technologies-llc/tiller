@@ -1,7 +1,8 @@
-use std::{sync::Arc, time::Duration};
+use std::{collections::BTreeMap, sync::Arc, time::Duration};
 
 use futures_util::{SinkExt as _, StreamExt as _};
 use parking_lot::Mutex;
+use percent_encoding::percent_decode_str;
 use serde_json::{Value, json};
 use tiller_link::Address;
 use tokio::{
@@ -18,7 +19,10 @@ pub const PASS: &str = "refresh-";
 
 const UNAUTHORIZED: &str = "Unauthorized";
 
-const PICTURE_ASKED_FOR: [u8; 33] = *b"GET /server/files/gcodes/.thumbs/";
+const FILE_ASKED_FOR: &[u8] = b"GET /server/files/";
+const FILE_HANDED_OVER: &[u8] = b"POST /server/files";
+const FOLDER_OF_PICTURES: &str = "gcodes/.thumbs/";
+const UPLOAD: &str = "upload";
 const PICTURE: &[u8] = include_bytes!("dot.png");
 const UNTIL_THE_PORT_IS_FREE: Duration = Duration::from_secs(5);
 
@@ -38,6 +42,8 @@ struct Printer {
     sign_ins: usize,
     heard: Vec<String>,
     prints: Vec<Value>,
+    files: BTreeMap<String, String>,
+    changed_at: f64,
 }
 
 #[derive(Default)]
@@ -151,6 +157,9 @@ impl Printer {
             "printer.objects.subscribe" => json!({"eventtime": 1.0, "status": self.status}),
             "server.files.metadata" => json!({
                 "filename": request["params"]["filename"],
+                "size": 1_000,
+                "modified": self.changed_at,
+                "filament_type": "PLA",
                 "thumbnails": [{
                     "width": 300, "height": 300, "size": PICTURE.len(),
                     "relative_path": ".thumbs/benchy.png"
@@ -201,6 +210,8 @@ impl Printer {
                     {"family": "ipv4", "address": "192.168.1.20", "is_link_local": false}
                 ]
             }}}}),
+            "server.files.list" => self.listed(request["params"]["root"].as_str().unwrap()),
+            "access.oneshot_token" => json!("ONESHOT"),
             "server.temperature_store" => json!({}),
             "printer.gcode.help" => json!({"BED_MESH_CLEAR": "Clear the Mesh"}),
             "server.gcode_store" => json!({"gcode_store": []}),
@@ -216,6 +227,22 @@ impl Printer {
 
             _ => json!({"jsonrpc": "2.0", "id": request["id"], "result": result}),
         }
+    }
+
+    fn listed(&self, root: &str) -> Value {
+        self.files
+            .iter()
+            .filter_map(|(path, text)| {
+                let path = path.strip_prefix(root)?.strip_prefix('/')?;
+
+                Some(json!({
+                    "path": path,
+                    "modified": self.changed_at,
+                    "size": text.len(),
+                    "permissions": "rw"
+                }))
+            })
+            .collect()
     }
 }
 
@@ -244,6 +271,8 @@ impl Server {
             sign_ins: 0,
             heard: Vec::new(),
             prints: Vec::new(),
+            files: BTreeMap::new(),
+            changed_at: 1.0,
         };
         let mut server = Self {
             port: 0,
@@ -279,7 +308,7 @@ impl Server {
         server
     }
 
-    fn equip(&self) {
+    pub fn equip(&self) {
         let mut printer = self.printer.lock();
         let settings = json!({
             "output_pin psu": {"pwm": false},
@@ -362,6 +391,21 @@ impl Server {
             .collect()
     }
 
+    pub fn everything_heard(&self) -> Vec<String> {
+        self.printer.lock().heard.clone()
+    }
+
+    pub fn keep(&self, path: &str, text: &str) {
+        self.printer
+            .lock()
+            .files
+            .insert(path.to_owned(), text.to_owned());
+    }
+
+    pub fn change_the_files(&self) {
+        self.printer.lock().changed_at += 1.0;
+    }
+
     pub fn refuse_scripts(&self, words: &'static str) {
         self.printer.lock().refusal = Some(words);
     }
@@ -428,26 +472,61 @@ async fn welcome(
     }
 }
 
-async fn is_for_a_picture(stream: &TcpStream) -> bool {
-    let mut start = [0; PICTURE_ASKED_FOR.len()];
+async fn is_about_a_file(stream: &TcpStream) -> bool {
+    let mut start = [0; FILE_ASKED_FOR.len()];
 
-    stream.peek(&mut start).await.is_ok() && start == PICTURE_ASKED_FOR
+    stream.peek(&mut start).await.is_ok()
+        && [FILE_ASKED_FOR, FILE_HANDED_OVER].contains(&&start[..])
 }
 
-async fn hand_out_the_picture(mut stream: TcpStream) {
-    let head = format!(
-        "HTTP/1.0 200 OK\r\nContent-Length: {}\r\n\r\n",
-        PICTURE.len()
-    );
-    let mut asked = Vec::new();
-
+async fn serve_a_file(mut stream: TcpStream, printer: Arc<Mutex<Printer>>) {
     let _the_app_may_be_gone = async {
+        let mut asked = Vec::new();
+
         while !asked.ends_with(b"\r\n\r\n") {
             asked.push(stream.read_u8().await?);
         }
 
+        let head = String::from_utf8_lossy(&asked).into_owned();
+        let path = head
+            .split_whitespace()
+            .nth(1)
+            .and_then(|path| path.strip_prefix("/server/files/"))
+            .and_then(|path| path.split('?').next())
+            .map_or_default(|path| percent_decode_str(path).decode_utf8_lossy());
+
+        let answer = if path == UPLOAD {
+            let length = head
+                .lines()
+                .find_map(|line| line.strip_prefix("Content-Length: "))
+                .and_then(|length| length.parse().ok())
+                .unwrap_or_default();
+            let mut body = vec![0; length];
+
+            stream.read_exact(&mut body).await?;
+            printer
+                .lock()
+                .heard
+                .push(format!("{UPLOAD} {}", String::from_utf8_lossy(&body)));
+            b"{}".to_vec()
+        } else if path.starts_with(FOLDER_OF_PICTURES) {
+            PICTURE.to_vec()
+        } else {
+            printer
+                .lock()
+                .files
+                .get(path.as_ref())
+                .cloned()
+                .unwrap_or_default()
+                .into_bytes()
+        };
+        let head = format!(
+            "HTTP/1.0 200 OK\r\nContent-Length: {}\r\n\r\n",
+            answer.len()
+        );
+
         stream.write_all(head.as_bytes()).await?;
-        stream.write_all(PICTURE).await?;
+        stream.write_all(&answer).await?;
         stream.shutdown().await
     }
     .await;
@@ -458,8 +537,8 @@ async fn talk(
     printer: Arc<Mutex<Printer>>,
     mut news: broadcast::Receiver<String>,
 ) {
-    if is_for_a_picture(&stream).await {
-        hand_out_the_picture(stream).await;
+    if is_about_a_file(&stream).await {
+        serve_a_file(stream, printer).await;
         return;
     }
 

@@ -1,3 +1,4 @@
+mod assistant;
 mod console;
 mod dashboard;
 mod history;
@@ -69,7 +70,9 @@ impl Bench {
 
         let desk = cx.update(|cx| cx.new(|cx| Desk::new(memory, Rc::new(vault.clone()), cx)));
         let (shell, window) = cx.add_window_view(|window, cx| {
-            Shell::new(desk, Shown::Page(Page::Dashboard), window, cx)
+            let assistant = cx.new(|cx| Assistant::new(desk.clone(), cx));
+
+            Shell::new(desk, assistant, Shown::Page(Page::Dashboard), window, cx)
         });
 
         window.simulate_resize(size(px(1280.0), px(800.0)));

@@ -6,12 +6,12 @@ use std::collections::HashMap;
 use async_channel::{Receiver, Sender};
 use gpui::{Context, EventEmitter, Task};
 use tiller_client::{
-    Action, CallId, Changes, CloudflarePass, CommandLine, Credential, Likeness, Notice, Offer,
-    Place, Reach, Session, SessionError, SessionOptions, Ticket,
+    Action, CallError, CallId, Changes, CloudflarePass, CommandLine, Credential, Likeness, Notice,
+    Offer, Place, Reach, Session, SessionError, SessionOptions, Ticket,
 };
 use tiller_link::{Address, Link, LinkError, LinkOptions, PassNews, Standing, Updates};
 use tiller_protocol::{
-    Secret,
+    Call, Secret,
     calls::{printer::Acknowledged, server::ClientKind},
 };
 
@@ -25,6 +25,7 @@ pub struct Connection {
     link: Link,
     standing: Standing,
     pressed: HashMap<CallId, Pressed>,
+    asked: HashMap<CallId, Sender<()>>,
     _following: Task<()>,
 }
 
@@ -40,9 +41,25 @@ pub enum Outcome {
 
 pub type Answer = Receiver<Outcome>;
 
+pub struct Asked<R> {
+    ticket: Ticket<R>,
+    answered: Receiver<()>,
+}
+
 struct Pressed {
     label: String,
     told: Sender<Outcome>,
+}
+
+impl<R: Clone> Asked<R> {
+    pub async fn answer(self) -> Result<R, CallError> {
+        let _a_link_that_is_gone_answers_nothing = self.answered.recv().await;
+
+        self.ticket
+            .outcome()
+            .cloned()
+            .unwrap_or(Err(CallError::Lost))
+    }
 }
 
 impl EventEmitter<Heard> for Connection {}
@@ -91,6 +108,7 @@ impl Connection {
             standing: link.standing(),
             link,
             pressed: HashMap::new(),
+            asked: HashMap::new(),
             _following: following,
         }
     }
@@ -159,6 +177,69 @@ impl Connection {
         sent.is_ok()
     }
 
+    pub fn credential(&self) -> Option<Credential> {
+        self.read(|session| session.credential().cloned())
+    }
+
+    pub fn ask<C: Call>(&mut self, call: &C) -> Result<Asked<C::Reply>, SessionError>
+    where
+        C::Reply: Send + Sync + 'static,
+    {
+        let ticket = self.link.call(call)?;
+
+        Ok(self.note(ticket))
+    }
+
+    pub fn press_and_listen(
+        &mut self,
+        action: &Action,
+        cx: &mut Context<Self>,
+    ) -> Result<Asked<Acknowledged>, SessionError> {
+        let sent = self.link.press(action);
+
+        self.listen(action.label(), sent, cx)
+    }
+
+    pub fn send_typed_and_listen(
+        &mut self,
+        text: &str,
+        cx: &mut Context<Self>,
+    ) -> Result<Asked<Acknowledged>, SessionError> {
+        let sent = self.link.send_typed(text);
+
+        self.listen(Notice::label_of_typed(text), sent, cx)
+    }
+
+    fn listen(
+        &mut self,
+        label: String,
+        sent: Result<Ticket<Acknowledged>, SessionError>,
+        cx: &mut Context<Self>,
+    ) -> Result<Asked<Acknowledged>, SessionError> {
+        let ticket = sent?;
+
+        self.await_the_answer(label, Ok(ticket.clone()), cx);
+
+        Ok(self.note(ticket))
+    }
+
+    fn note<R>(&mut self, ticket: Ticket<R>) -> Asked<R> {
+        let (told, answered) = async_channel::bounded(1);
+
+        self.asked.insert(ticket.id(), told);
+
+        Asked { ticket, answered }
+    }
+
+    pub fn stop_and_listen(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) -> Result<Asked<Acknowledged>, SessionError> {
+        let sent = self.link.emergency_stop();
+
+        self.listen(Action::EmergencyStop.label(), sent, cx)
+    }
+
     pub fn emergency_stop(&mut self, cx: &mut Context<Self>) -> Option<Answer> {
         let sent = self.link.emergency_stop();
 
@@ -216,6 +297,10 @@ impl Connection {
 
     fn take(&mut self, changes: Changes, cx: &mut Context<Self>) {
         for answer in &changes.answers {
+            if let Some(told) = self.asked.remove(&answer.call) {
+                let _nobody_may_be_waiting = told.try_send(());
+            }
+
             let Some(pressed) = self.pressed.remove(&answer.call) else {
                 continue;
             };

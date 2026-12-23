@@ -21,6 +21,7 @@ type OnTurn = Box<dyn Fn(bool, &mut Window, &mut App)>;
 pub struct Switch {
     id: ElementId,
     label: SharedString,
+    is_named_beside: bool,
     is_on: bool,
     refused: Option<SharedString>,
     on_turn: OnTurn,
@@ -36,9 +37,17 @@ impl Switch {
         Self {
             id: id.into(),
             label: label.into(),
+            is_named_beside: false,
             is_on,
             refused: None,
             on_turn: Box::new(on_turn),
+        }
+    }
+
+    pub fn named_beside(self) -> Self {
+        Self {
+            is_named_beside: true,
+            ..self
         }
     }
 
@@ -79,7 +88,9 @@ impl RenderOnce for Switch {
             .rounded(px(6.0))
             .text_color(if is_refused { skin.muted } else { skin.text })
             .focus_visible(|switch| skin.ring(switch))
-            .child(div().flex_1().min_w_0().child(self.label))
+            .when(!self.is_named_beside, |switch| {
+                switch.child(div().flex_1().min_w_0().child(self.label))
+            })
             .child(
                 div()
                     .text_size(px(13.0))

@@ -11,11 +11,13 @@ use gpui::{
 use tiller_client::{CloudflareSignIn, Notice, SigningIn, format};
 
 use crate::{
+    assistant::Assistant,
     connection::Connection,
     desk::Desk,
     preferences::WindowSize,
     ui::{
         adding::{Adding, AddingEvent},
+        assistant::AssistantAsks,
         banner::Banner,
         cloudflare::{ask_before_leaving_cloudflare, sign_in_at_cloudflare},
         controls::Controls,
@@ -44,11 +46,14 @@ pub const SMALLEST: Size<Pixels> = size(px(720.0), px(560.0));
 pub const USUAL: Size<Pixels> = size(px(1280.0), px(820.0));
 
 const APP: &str = "tiller";
+const ASSISTANT_ASKS: &str = "An assistant asks";
 const MOST_STOPS: usize = 256;
 const RESIZING_SETTLES_AFTER: Duration = Duration::from_millis(200);
 
 pub struct Shell {
     desk: Entity<Desk>,
+    assistant: Entity<Assistant>,
+    assistant_asks: Entity<AssistantAsks>,
     overlays: Entity<Overlays>,
     navigation: Entity<Navigation>,
     printers: Entity<Menu>,
@@ -70,11 +75,13 @@ struct Following {
 impl Shell {
     pub fn new(
         desk: Entity<Desk>,
+        assistant: Entity<Assistant>,
         shown: Shown,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
         let overlays = cx.new(|_| Overlays::new());
+        let assistant_asks = cx.new(|cx| AssistantAsks::new(assistant.clone(), window, cx));
         let navigation = cx.new(|cx| Navigation::new(desk.clone(), cx));
         let root = cx.focus_handle();
         let named = desk.clone();
@@ -93,6 +100,7 @@ impl Shell {
         })
         .detach();
         cx.observe(&overlays, |_, _, cx| cx.notify()).detach();
+        cx.observe(&assistant_asks, |_, _, cx| cx.notify()).detach();
         cx.subscribe(&desk, |shell, _, notice: &Notice, cx| {
             shell.tell(notice.clone(), cx);
         })
@@ -115,6 +123,8 @@ impl Shell {
 
         let mut shell = Self {
             desk,
+            assistant,
+            assistant_asks,
             overlays,
             navigation,
             printers,
@@ -182,19 +192,30 @@ impl Shell {
         self.page = (parts.is_some() || banner.is_some()).then(|| {
             let controls = controls.clone();
 
-            cx.new(|cx| PageArea::new(&self.desk, banner, parts, controls, window, cx))
+            cx.new(|cx| {
+                PageArea::new(
+                    &self.desk,
+                    &self.assistant,
+                    banner,
+                    parts,
+                    controls,
+                    window,
+                    cx,
+                )
+            })
         });
         self.following = controls.map(|controls| self.follow_one(controls.connection, cx));
     }
 
     fn follow_one(&self, connection: Entity<Connection>, cx: &mut Context<Self>) -> Following {
         let (desk, printers) = (self.desk.clone(), self.printers.clone());
+        let assistant = self.assistant.clone();
         let refusals = cx.subscribe(&connection, |shell, _, notice: &Notice, cx| {
             shell.tell(notice.clone(), cx);
         });
 
         Following {
-            header: cx.new(|cx| Header::new(desk, connection.clone(), printers, cx)),
+            header: cx.new(|cx| Header::new(desk, assistant, connection.clone(), printers, cx)),
             connection,
             _refusals: refusals,
         }
@@ -389,7 +410,13 @@ impl Shell {
                 following.header.read(cx).focus.contains_focused(window, cx)
             });
 
-            if !overlays.is_open() || overlays.holds_focus(window, cx) || is_in_the_header {
+            let is_with_the_assistant = self.assistant_asks.read(cx).holds_focus(window);
+
+            if !overlays.is_open()
+                || overlays.holds_focus(window, cx)
+                || is_in_the_header
+                || is_with_the_assistant
+            {
                 return;
             }
         }
@@ -407,6 +434,11 @@ impl Shell {
                 .read(cx)
                 .read(|session| session.title(name)),
             None => APP.to_owned(),
+        };
+        let title = if self.assistant.read(cx).asking().is_some() {
+            format!("{ASSISTANT_ASKS} · {title}")
+        } else {
+            title
         };
 
         if title != self.title {
@@ -533,6 +565,7 @@ impl Render for Shell {
             .bg(skin.ground)
             .child(content)
             .child(self.overlays.clone())
+            .child(self.assistant_asks.clone())
             .into_any_element();
 
         frame(&self.title, content, window, cx)

@@ -27,6 +27,8 @@ pub enum DesktopError {
     },
     #[error("the tiller already open with the settings in {folder} does not answer")]
     OpenWindowSilent { folder: PathBuf },
+    #[error("the assistant that started this could not be read or answered")]
+    AssistantCutOff(#[source] io::Error),
     #[error("{path} could not be read")]
     SettingsUnreadable {
         path: PathBuf,

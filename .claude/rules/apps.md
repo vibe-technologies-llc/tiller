@@ -112,6 +112,8 @@ the time since the Unix epoch; the console shows it beside the server's own.
 - **A `Ticket` holds its own answer.** A view keeps it and reads `outcome` as often as it draws; nobody
   has to collect it. `Changes::answers` carries the problem too, so one place in an app can show every
   refusal, in Klipper's words.
+- **`effect` words what an action would do for somebody who did not press it**, with the very script, also for the actions that
+  ask no `Question`. The desktop app shows it when an assistant asks.
 - **A press goes through `press`**, which refuses what `offer` does not offer. It cannot know whether the
   `Question` was asked: that is the app's to do. The console's line goes through `send_typed`, which turns
   a typed `M112` into the emergency stop, since Klipper would queue it.
@@ -188,9 +190,10 @@ transport and keeps to the same rules.
 - **`check_now` never cuts an attempt short.** It ends a wait, or makes a connection prove itself within
   `Timing::probe`.
 - **A redirect is reported, not followed**: the session sends its credential to whoever answers.
-- **`Fetch` reads one file over HTTP/1.0** on a thread of its own, up to a size and a time, and dropping it gives up. It sends no
-  credential of the printer's, and Cloudflare's token only when it is `Wanted` with one; `Request::written` in `fetch.rs` is the
-  one place that writes it.
+- **`Fetch` is one errand over HTTP/1.0** on a thread of its own, up to a size and a time: a whole file, a part of one, or a form
+  handed over (`Errand`). Dropping it gives up. It sends no credential of the printer's, and Cloudflare's token only when it is
+  `Wanted` with one; `Request::written` in `fetch.rs` is the one place that writes it. Where the printer needs one, the path
+  carries a one-shot token, so a path never goes into words for a person or a log.
 - **An address without a scheme takes no path**, since `http` and `https` would be equally likely. With a path the
   port is the scheme's own; without one `http` means Moonraker's 7125.
 

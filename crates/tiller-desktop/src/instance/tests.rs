@@ -53,9 +53,13 @@ impl Window {
 fn answer_all(knocks: &Knocks, heard: &Heard, closed: &mpsc::Receiver<()>) {
     while closed.try_recv() == Err(mpsc::TryRecvError::Empty) {
         match knocks.knocks.try_recv() {
-            Ok(knock) => {
+            Ok(Knock::Raise(knock)) => {
                 heard.lock().push(knock.page);
                 knock.answer();
+            }
+
+            Ok(Knock::Assistant(mut visitor)) => {
+                visitor.write_all(b"welcome\n").unwrap();
             }
 
             Err(_) => thread::sleep(QUICK.between_looks),
@@ -235,4 +239,56 @@ fn only_its_owner_reads_the_key() {
         .mode();
 
     assert_eq!(mode & 0o777, 0o600);
+}
+
+#[test]
+fn an_assistant_comes_in_only_with_the_key_of_this_very_app() {
+    let folder = folder();
+
+    assert!(matches!(
+        visit(folder.path(), QUICK),
+        Err(NotLetIn::NobodyThere)
+    ));
+
+    let window = Window::open(door(&folder));
+    let address = Address::read(folder.path()).unwrap();
+    let strangers = [
+        format!("{} assistant\n", "0".repeat(address.key.len())),
+        "assistant\n".to_owned(),
+        format!("{} assistant now\n", address.key),
+        "GET / HTTP/1.1\r\nHost: localhost\r\n\r\n".to_owned(),
+        format!("POST /{} assistant HTTP/1.1\r\n", address.key),
+    ];
+
+    assert!(visit(folder.path(), QUICK).is_ok());
+
+    for words in strangers {
+        assert!(say(&address, &words).is_err(), "{words}");
+    }
+
+    window.close();
+}
+
+#[test]
+fn an_assistant_does_not_show_the_key_to_whoever_took_an_old_port() {
+    let folder = folder();
+    let stranger = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+    let left_behind = Address {
+        port: stranger.local_addr().unwrap().port(),
+        process: 1,
+        key: "key".to_owned(),
+    };
+
+    drop(door(&folder));
+    left_behind.write(folder.path()).unwrap();
+    stranger.set_nonblocking(true).unwrap();
+
+    assert!(matches!(
+        visit(folder.path(), QUICK),
+        Err(NotLetIn::NobodyThere)
+    ));
+    assert_eq!(
+        stranger.accept().unwrap_err().kind(),
+        io::ErrorKind::WouldBlock
+    );
 }

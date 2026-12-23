@@ -56,6 +56,7 @@ icons! {
     Bin = "bin",
     Maximise = "maximise",
     Restore = "restore",
+    Assistant = "assistant",
 }
 
 impl From<Page> for Icon {

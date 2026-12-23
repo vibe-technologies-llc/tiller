@@ -5,7 +5,7 @@ use gpui::{
     ObjectFit, Render, RenderImage, Task, Window, div, img, prelude::*, px,
 };
 use tiller_client::{LARGEST_PICTURE, LONGEST_SIDE, Phase, Session};
-use tiller_link::{Fetch, Wanted};
+use tiller_link::{Errand, Fetch, Wanted};
 
 use crate::{
     connection::{Connection, Feed, Heard},
@@ -123,6 +123,7 @@ impl Picture {
             pass,
             largest: LARGEST_PICTURE,
             limit: PATIENCE,
+            errand: Errand::Whole,
         };
         let decoder = Arc::clone(cx.image_decoder());
 

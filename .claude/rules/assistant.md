@@ -1,0 +1,91 @@
+---
+paths:
+  - "crates/tiller-desktop/src/assistant.rs"
+  - "crates/tiller-desktop/src/assistant/**"
+  - "crates/tiller-desktop/src/instance.rs"
+  - "crates/tiller-desktop/src/ui/assistant.rs"
+  - "crates/tiller-desktop/src/ui/pages/settings/**"
+  - "crates/tiller-client/src/action/effect.rs"
+  - "docs/assistant.md"
+---
+
+# The assistant
+
+`tiller mcp` is an MCP server over stdio that a language model's client starts. It is a bridge: the running app holds the
+printers, their logins and the person's eyes, and decides everything. For the owner: `docs/assistant.md`.
+
+```
+client <-stdio, MCP-> bridge.rs + mcp.rs <-the app's door-> visitors.rs -> host.rs (Assistant) -> Connection
+```
+
+- **The model is not trusted, and neither is what the printer says.** What protects the printer is that nothing acts without a
+  press in our window, not that a text is marked as data. A new tool is judged as if a stranger called it.
+- **The bridge enforces nothing**, since anybody could write another. Tool list, prompts and the protocol live there, so they
+  answer without the app; levels, limits, the question and the record are in `host.rs`.
+
+# The way in
+
+- **It comes through the door of `instance.rs`**, with the wish `assistant` in place of `raise`: loopback only, the key of a file
+  only the owner can read, compared in constant time. A web page cannot send that first line, since its own begins with
+  `GET` or `POST`, so `Origin` and DNS rebinding never come up. Nothing listens on the network, and `tillerd` knows nothing of it.
+- **The bridge looks whether `desktop.lock` is held before it shows the key**, or a foreign program on the port of a crashed
+  app would get it.
+- The app answers `welcome`, `off` or `full`; after that both sides write JSON, one line each (`wire.rs`), of a bounded
+  length. A line that is not understood ends the visit.
+- A visitor has a thread for reading and one for writing, and both channels are bounded: a flood waits at the socket, and one
+  who does not read is hung up on. The main thread never waits.
+- **A lost link answers every waiting call in words**, and never sends one again.
+
+# Levels
+
+- `Allowed` for each printer: `Nothing`, `Reading` (the default), `Asking`. **There is no level that acts unasked, and none is to
+  be added.** `assistant_gcode` is a switch beside `Asking` and falls with it. The whole is off by default.
+- **A printer at `Nothing` is refused in the words for one that does not exist.**
+- **Only the printer shown is followed** (`desktop.md`), so tools work on that one. Acting tools name it all the same, so that a
+  person who switched meanwhile is not asked about another.
+- **The emergency stop goes without a question at `Reading` and `Asking`**, past the limits on calls and an open question. It is
+  the one tool that passes over arguments it does not know: a stop is not refused for one word too many.
+- **It is the desktop app's alone.** A browser and a phone run nothing that an assistant's client could start.
+
+# The question
+
+- A deed becomes a `Ground`: the `Proposal` (title, words, the very script, the orders) and the job it was made in. **It is worked
+  out anew on every `Heard`, every change of the `Desk` and in the update that sends**, and one that differs lapses.
+  `Session::effect` words an action that asks nothing by itself in the app.
+- `Start` and `WriteFile` also look at the files, before the question and again after the yes, since the print file may be another one
+  by then or the new one exist.
+- **It takes no focus, stands above dialogs, and `Allow` is dead for the first second.** Each question has focus handles of its own:
+  an Enter still held from the last one finds nothing.
+- The line above it begins with “An assistant asks”, before the name the client gives itself, which may be any. A text that does
+  not fit says how many lines it has: what matters could stand below the edge.
+- One at a time, ten in five minutes, 45 seconds each, which is less than the minute clients wait for a tool. Two that were
+  refused or ran out in a row end it until a person presses “Let it ask again”. One that lapsed by itself does not count.
+- **`forbidden.rs` holds what is never run**, looked for in G-code, in new files, in the values of a macro's parameters and in the
+  macros it calls, read as Klipper reads a line: `N5SAVE_CONFIG` and `M 112` count. A template can still put a command together
+  that nobody finds; the person sees the macro's text.
+- **A new file goes through the G-code switch** and never replaces one: replacing is deleting. In `config` it may hold
+  `[gcode_macro …]` sections only.
+
+# Answers
+
+- **Every answer leaves through `Reply::fit_to_leave`**: known keys, values named like a secret, logins in addresses and home folders
+  are taken out, a webhook's address and one of a notifier's own scheme (`tgram://…`) whole, and what cannot be seen is shown as `⟨U+200B⟩`. Our words and the printer's go in two blocks, the second
+  introduced as data. A text of the printer's never goes into `words`.
+- **A piece of a file begins at the start of a line, and a configuration file is cleaned whole before it is cut**: a piece that began
+  behind `password:` would show what follows it.
+- `LinkError` is worded anew, since its path carries the one-shot token.
+- Units are in the names of the fields, moments carry their zone, lists have pages.
+
+# The protocol
+
+- Our own, on threads (`dependencies.md`). It serves the revision of 2026-07-28, which has no handshake and puts version and client into
+  each request's `_meta`, and the older ones that begin with `initialize`.
+- **A refusal is a result with `isError`, in words that say what a person can do.** JSON-RPC errors are for a malformed
+  request alone.
+- **Descriptions are the interface**: when to use the tool, its units, what it does not do, that it asks. A test holds each schema to the
+  arguments that are taken.
+- **A client hands on almost nothing of the environment**, so the lines to paste name the folder of the settings with `--folder`
+  where `XDG_CONFIG_HOME` has moved it.
+- It is tried with a real client, the inspector: `npx @modelcontextprotocol/inspector --cli tiller mcp --folder
+  FOLDER/config/tiller --method tools/list`, with the `FOLDER` of the `desktop` skill.
+  `--protocol-era modern` makes it speak the newest revision, or it speaks an older one.

@@ -1,6 +1,7 @@
 mod console;
 mod dashboard;
 mod history;
+mod settings;
 
 use gpui::{
     AnyView, Context, Div, Entity, FontWeight, IntoElement, Render, Role, ScrollHandle, Window,
@@ -8,7 +9,6 @@ use gpui::{
 };
 use tiller_client::Page;
 
-use self::console::ConsoleDesk;
 #[cfg(test)]
 pub use self::dashboard::Draws;
 #[cfg(test)]
@@ -18,7 +18,9 @@ pub use self::{
     dashboard::Dashboard,
     history::{History, print_line},
 };
+use self::{console::ConsoleDesk, settings::Settings};
 use crate::{
+    assistant::Assistant,
     desk::Desk,
     ui::{
         banner::Banner,
@@ -34,6 +36,7 @@ enum Built {
     Dashboard(Entity<Dashboard>),
     History(Entity<History>),
     Console(Entity<Console>),
+    Settings(Entity<Settings>),
 }
 
 pub struct PageArea {
@@ -42,6 +45,8 @@ pub struct PageArea {
     controls: Option<Controls>,
     page: Option<Built>,
     console_desk: ConsoleDesk,
+    desk: Entity<Desk>,
+    assistant: Entity<Assistant>,
     scroll: ScrollHandle,
     shown: Shown,
     #[cfg(test)]
@@ -54,6 +59,7 @@ impl Built {
             Self::Dashboard(dashboard) => dashboard.clone().into(),
             Self::History(history) => history.clone().into(),
             Self::Console(console) => console.clone().into(),
+            Self::Settings(settings) => settings.clone().into(),
         }
     }
 }
@@ -61,6 +67,7 @@ impl Built {
 impl PageArea {
     pub fn new(
         desk: &Entity<Desk>,
+        assistant: &Entity<Assistant>,
         banner: Option<Entity<Banner>>,
         parts: Option<AnyView>,
         controls: Option<Controls>,
@@ -91,6 +98,8 @@ impl PageArea {
             controls,
             page: None,
             console_desk: ConsoleDesk::default(),
+            desk: desk.clone(),
+            assistant: assistant.clone(),
             scroll: ScrollHandle::new(),
             #[cfg(test)]
             times_drawn: 0,
@@ -119,6 +128,10 @@ impl PageArea {
                     cx.new(|cx| Console::new(controls, desk, window, cx)),
                 ))
             }
+
+            (Shown::Page(Page::Settings), _) => Some(Built::Settings(
+                cx.new(|cx| Settings::new(&self.desk, &self.assistant, cx)),
+            )),
 
             _ => None,
         };

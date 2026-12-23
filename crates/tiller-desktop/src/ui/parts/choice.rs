@@ -15,6 +15,7 @@ type OnChoose = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 pub struct Choice {
     id: ElementId,
     label: SharedString,
+    is_named_beside: bool,
     names: Vec<SharedString>,
     chosen: usize,
     on_choose: OnChoose,
@@ -31,9 +32,17 @@ impl Choice {
         Self {
             id: id.into(),
             label: label.into(),
+            is_named_beside: false,
             names: names.into_iter().map(Into::into).collect(),
             chosen,
             on_choose: Rc::new(on_choose),
+        }
+    }
+
+    pub fn named_beside(self) -> Self {
+        Self {
+            is_named_beside: true,
+            ..self
         }
     }
 }
@@ -123,13 +132,15 @@ impl RenderOnce for Choice {
             .items_center()
             .justify_between()
             .gap(px(12.0))
-            .child(
-                div()
-                    .min_w_0()
-                    .text_size(px(13.0))
-                    .text_color(skin.muted)
-                    .child(self.label),
-            )
+            .when(!self.is_named_beside, |choice| {
+                choice.child(
+                    div()
+                        .min_w_0()
+                        .text_size(px(13.0))
+                        .text_color(skin.muted)
+                        .child(self.label),
+                )
+            })
             .child(options)
     }
 }

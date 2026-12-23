@@ -16,7 +16,10 @@ use async_channel::{Receiver, Sender};
 use subtle::ConstantTimeEq as _;
 use tiller_client::Page;
 
-use crate::error::DesktopError;
+use crate::{
+    assistant::{FULL, OFF, WELCOME},
+    error::DesktopError,
+};
 
 const LOCK_FILE: &str = "desktop.lock";
 const DOOR_FILE: &str = "desktop.door";
@@ -24,6 +27,7 @@ const UNFINISHED_DOOR_FILE: &str = "desktop.door.new";
 
 const RAISE: &str = "raise";
 const RAISED: &str = "raised";
+const ASSISTANT: &str = "assistant";
 const LONGEST_LINE: usize = 128;
 const KEY_BYTES: usize = 16;
 
@@ -61,9 +65,28 @@ pub struct Knocks {
     knocks: Receiver<Knock>,
 }
 
-pub struct Knock {
+pub enum Knock {
+    Raise(Raise),
+    Assistant(TcpStream),
+}
+
+pub struct Raise {
     pub page: Option<Page>,
     answered: mpsc::SyncSender<()>,
+}
+
+#[derive(Debug)]
+pub enum NotLetIn {
+    NobodyThere,
+    SwitchedOff,
+    Full,
+    Silent(io::Error),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Wish {
+    Raise(Option<Page>),
+    Assistant,
 }
 
 struct Address {
@@ -180,7 +203,7 @@ impl Knocks {
     }
 }
 
-impl Knock {
+impl Raise {
     pub fn answer(self) {
         let _the_caller_may_have_given_up = self.answered.send(());
     }
@@ -227,12 +250,24 @@ fn let_in(
     timing: Timing,
 ) -> io::Result<()> {
     let line = read_line(&mut caller, Instant::now() + timing.a_caller_speaks_within)?;
-    let page = asked_for(&line, key)?;
+    let is_gone = |_| io::ErrorKind::BrokenPipe;
+
+    let page = match asked_for(&line, key)? {
+        Wish::Raise(page) => page,
+
+        Wish::Assistant => {
+            caller.set_read_timeout(None)?;
+            caller.set_write_timeout(Some(timing.a_caller_speaks_within))?;
+            told.try_send(Knock::Assistant(caller)).map_err(is_gone)?;
+
+            return Ok(());
+        }
+    };
 
     let (answered, answer) = mpsc::sync_channel(1);
 
-    told.try_send(Knock { page, answered })
-        .map_err(|_| io::ErrorKind::BrokenPipe)?;
+    told.try_send(Knock::Raise(Raise { page, answered }))
+        .map_err(is_gone)?;
     answer
         .recv_timeout(timing.the_window_answers_within)
         .map_err(|_| io::ErrorKind::TimedOut)?;
@@ -241,7 +276,7 @@ fn let_in(
     caller.write_all(format!("{RAISED}\n").as_bytes())
 }
 
-fn asked_for(line: &str, key: &str) -> io::Result<Option<Page>> {
+fn asked_for(line: &str, key: &str) -> io::Result<Wish> {
     let refused = || io::Error::from(io::ErrorKind::PermissionDenied);
 
     let (shown_key, wish) = line.split_once(' ').ok_or_else(refused)?;
@@ -249,8 +284,13 @@ fn asked_for(line: &str, key: &str) -> io::Result<Option<Page>> {
 
     match wish.split_once(' ') {
         _ if !is_one_of_us => Err(refused()),
-        None if wish == RAISE => Ok(None),
-        Some((RAISE, page)) => Page::from_slug(page).map(Some).ok_or_else(refused),
+        None if wish == RAISE => Ok(Wish::Raise(None)),
+        None if wish == ASSISTANT => Ok(Wish::Assistant),
+
+        Some((RAISE, page)) => Page::from_slug(page)
+            .map(|page| Wish::Raise(Some(page)))
+            .ok_or_else(refused),
+
         _ => Err(refused()),
     }
 }
@@ -274,6 +314,44 @@ fn knock(folder: &Path, page: Option<Page>, given_up_at: Instant) -> io::Result<
     } else {
         Err(io::ErrorKind::InvalidData.into())
     }
+}
+
+pub fn visit(folder: &Path, timing: Timing) -> Result<TcpStream, NotLetIn> {
+    let given_up_at = Instant::now() + timing.patience;
+
+    if !is_somebody_there(folder) {
+        return Err(NotLetIn::NobodyThere);
+    }
+
+    let (stream, answer) = ask_to_come_in(folder, given_up_at).map_err(NotLetIn::Silent)?;
+
+    match answer.as_str() {
+        WELCOME => Ok(stream),
+        OFF => Err(NotLetIn::SwitchedOff),
+        FULL => Err(NotLetIn::Full),
+        _ => Err(NotLetIn::Silent(io::ErrorKind::InvalidData.into())),
+    }
+}
+
+fn ask_to_come_in(folder: &Path, given_up_at: Instant) -> io::Result<(TcpStream, String)> {
+    let Address { port, key, .. } = Address::read(folder)?;
+    let door = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
+    let mut stream = TcpStream::connect_timeout(&door, left_until(given_up_at)?)?;
+
+    stream.set_write_timeout(Some(left_until(given_up_at)?))?;
+    stream.write_all(format!("{key} {ASSISTANT}\n").as_bytes())?;
+
+    let answer = read_line(&mut stream, given_up_at)?;
+
+    stream.set_read_timeout(None)?;
+    Ok((stream, answer))
+}
+
+fn is_somebody_there(folder: &Path) -> bool {
+    OpenOptions::new()
+        .write(true)
+        .open(folder.join(LOCK_FILE))
+        .is_ok_and(|lock| matches!(lock.try_lock(), Err(TryLockError::WouldBlock)))
 }
 
 fn read_line(stream: &mut TcpStream, given_up_at: Instant) -> io::Result<String> {

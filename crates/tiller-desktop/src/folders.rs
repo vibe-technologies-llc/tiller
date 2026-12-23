@@ -8,11 +8,26 @@ use crate::error::DesktopError;
 
 const SETTINGS_FILE: &str = "desktop.toml";
 const FOLDER: &str = "tiller";
+const MOVES_IT: &str = "XDG_CONFIG_HOME";
 
 pub fn settings_file() -> Result<PathBuf, DesktopError> {
-    config_folder(|name| env::var_os(name))
-        .map(|folder| folder.join(FOLDER).join(SETTINGS_FILE))
+    settings_folder(|name| env::var_os(name))
+        .map(|folder| folder.join(SETTINGS_FILE))
         .ok_or(DesktopError::NoConfigFolder)
+}
+
+pub fn unusual_folder() -> Option<PathBuf> {
+    named_by_the_environment_alone(|name| env::var_os(name))
+}
+
+fn named_by_the_environment_alone(named: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
+    let usual = settings_folder(|name| (name != MOVES_IT).then(|| named(name)).flatten());
+
+    settings_folder(named).filter(|folder| Some(folder) != usual.as_ref())
+}
+
+fn settings_folder(named: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
+    config_folder(named).map(|folder| folder.join(FOLDER))
 }
 
 #[cfg(target_os = "windows")]
@@ -27,8 +42,7 @@ fn config_folder(named: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
 
 #[cfg(not(any(target_os = "windows", target_os = "macos")))]
 fn config_folder(named: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
-    absolute(named("XDG_CONFIG_HOME"))
-        .or_else(|| absolute(named("HOME")).map(|home| home.join(".config")))
+    absolute(named(MOVES_IT)).or_else(|| absolute(named("HOME")).map(|home| home.join(".config")))
 }
 
 fn absolute(path: Option<OsString>) -> Option<PathBuf> {
@@ -63,5 +77,26 @@ mod tests {
         assert_eq!(folder(Some(""), Some("/home/someone")), usual);
         assert_eq!(folder(Some("relative"), Some("/home/someone")), usual);
         assert_eq!(folder(None, None), None);
+    }
+
+    #[test]
+    fn only_a_folder_nobody_would_guess_is_unusual() {
+        let unusual = |xdg: Option<&str>| {
+            named_by_the_environment_alone(|name| {
+                match name {
+                    "XDG_CONFIG_HOME" => xdg,
+                    "HOME" => Some("/home/someone"),
+                    _ => None,
+                }
+                .map(OsString::from)
+            })
+        };
+
+        assert_eq!(unusual(None), None);
+        assert_eq!(unusual(Some("/home/someone/.config")), None);
+        assert_eq!(
+            unusual(Some("/elsewhere")),
+            Some(PathBuf::from("/elsewhere/tiller"))
+        );
     }
 }

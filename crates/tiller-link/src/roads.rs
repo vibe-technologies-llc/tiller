@@ -14,7 +14,7 @@ use tokio_tungstenite::tungstenite::Message;
 use crate::{
     Address, LinkError, Timing,
     connect::{Socket, connect, connect_through_cloudflare},
-    fetch::{Request, exchange},
+    fetch::{Errand, Request, exchange},
     renewal::Renewal,
     shared::{Shared, Showing, moment},
     trust::Trust,
@@ -237,7 +237,7 @@ impl Roads {
                     address: away,
                     path: WHERE_THE_DOOR_SAYS_WHY,
                     pass,
-                    post: None,
+                    errand: &Errand::Whole,
                     largest: LARGEST_REFUSAL,
                     limit: self.timing.connecting,
                 };

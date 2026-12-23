@@ -12,7 +12,7 @@ use tokio::{
 use crate::{
     Address, LinkError,
     connect::without_internet,
-    fetch::{Answered, Request, exchange},
+    fetch::{self, Answered, Request, exchange},
     landing::Landing,
     shared::moment,
     trust::Trust,
@@ -161,11 +161,12 @@ async fn ask(
     post: Option<&Post>,
     trust: &Trust,
 ) -> Result<Answered, LinkError> {
+    let errand = post.map_or(fetch::Errand::Whole, fetch::Errand::from);
     let request = Request {
         address,
         path,
         pass: None,
-        post,
+        errand: &errand,
         largest: LARGEST_ANSWER,
         limit: CLOUDFLARE_ANSWERS_WITHIN,
     };

@@ -1,4 +1,5 @@
 mod adding;
+mod assistant;
 mod banner;
 mod cloudflare;
 mod controls;

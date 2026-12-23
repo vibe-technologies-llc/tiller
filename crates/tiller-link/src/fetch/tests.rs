@@ -11,6 +11,10 @@ struct Told {
 }
 
 async fn answer_with(answer: &'static [u8], prefix: &str, path: &str) -> Told {
+    run(answer, prefix, path, Errand::Whole).await
+}
+
+async fn run(answer: &'static [u8], prefix: &str, path: &str, errand: Errand) -> Told {
     let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
     let port = listener.local_addr().unwrap().port();
     let wanted = Wanted {
@@ -19,6 +23,7 @@ async fn answer_with(answer: &'static [u8], prefix: &str, path: &str) -> Told {
         largest: 10,
         limit: LIMIT,
         pass: None,
+        errand,
     };
 
     let server: JoinHandle<String> = tokio::spawn(async move {
@@ -29,6 +34,15 @@ async fn answer_with(answer: &'static [u8], prefix: &str, path: &str) -> Told {
             asked.push(stream.read_u8().await.unwrap());
         }
 
+        let said = String::from_utf8_lossy(&asked).into_owned();
+        let follows = said
+            .lines()
+            .find_map(|line| line.strip_prefix("Content-Length: "))
+            .map_or(0, |length| length.parse().unwrap());
+        let mut body = vec![0; follows];
+
+        stream.read_exact(&mut body).await.unwrap();
+        asked.extend(body);
         stream.write_all(answer).await.unwrap();
         String::from_utf8(asked).unwrap()
     });
@@ -77,6 +91,50 @@ async fn more_than_is_wanted_is_never_kept() {
 }
 
 #[tokio::test]
+async fn a_part_is_the_same_whether_the_server_cuts_it_out_or_sends_everything() {
+    let errand = || Errand::Part { from: 3, length: 4 };
+    let cut_out = run(
+        b"HTTP/1.1 206 Partial Content\r\nContent-Length: 4\r\n\r\n3456",
+        "",
+        PATH,
+        errand(),
+    )
+    .await;
+    let everything = run(
+        b"HTTP/1.1 200 OK\r\nContent-Length: 20\r\n\r\n0123456789",
+        "",
+        PATH,
+        errand(),
+    )
+    .await;
+
+    assert!(cut_out.asked.contains("\r\nRange: bytes=3-6\r\n"));
+    assert_eq!(cut_out.fetched.unwrap(), b"3456");
+    assert_eq!(everything.fetched.unwrap(), b"3456");
+}
+
+#[tokio::test]
+async fn what_is_handed_over_arrives_whole() {
+    let told = run(
+        b"HTTP/1.1 201 Created\r\nContent-Length: 2\r\n\r\n{}",
+        "",
+        "/server/files/upload",
+        Errand::Hand {
+            kind: "text/plain".to_owned(),
+            body: b"G28\n".to_vec(),
+        },
+    )
+    .await;
+
+    assert_eq!(told.fetched.unwrap(), b"{}");
+    assert!(told.asked.starts_with("POST /server/files/upload HTTP/1.0"));
+    assert!(
+        told.asked
+            .ends_with("Content-Length: 4\r\nConnection: close\r\n\r\nG28\n")
+    );
+}
+
+#[tokio::test]
 async fn a_file_cut_short_is_no_file() {
     let problem = problem_after(b"HTTP/1.1 200 OK\r\nContent-Length: 7\r\n\r\npic").await;
 
@@ -105,6 +163,7 @@ async fn a_path_that_would_break_the_request_is_never_sent() {
             largest: 10,
             limit: LIMIT,
             pass: None,
+            errand: Errand::Whole,
         };
 
         let problem = Fetch::start(wanted).unwrap().finish().await.unwrap_err();
@@ -123,6 +182,7 @@ async fn a_server_that_never_answers_is_given_up_on_and_so_is_a_file_nobody_want
         largest: 10,
         limit,
         pass: None,
+        errand: Errand::Whole,
     };
 
     let late = Fetch::start(wanted(Duration::from_millis(50)))

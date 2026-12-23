@@ -5,12 +5,14 @@ use gpui::{
 use tiller_client::{Action, STOP_KEY, Session, ShownJob, Tone, format};
 
 use crate::{
+    assistant::Assistant,
     connection::{Connection, Feed, Watch},
     desk::Desk,
     ui::{
         controls::refusal_of,
         fonts::MONO,
         parts::{
+            button::Button,
             icon::{Glyph, Icon},
             menu::Menu,
             progress::Progress,
@@ -29,6 +31,8 @@ const TARGET_WIDTH: f32 = 64.0;
 
 pub struct Header {
     desk: Entity<Desk>,
+    assistant: Entity<Assistant>,
+    assistants: Vec<String>,
     printers: Entity<Menu>,
     state: Watch<(Tone, &'static str)>,
     job: Watch<Option<ShownJob>>,
@@ -72,12 +76,22 @@ impl ShownHeater {
 impl Header {
     pub fn new(
         desk: Entity<Desk>,
+        assistant: Entity<Assistant>,
         connection: Entity<Connection>,
         printers: Entity<Menu>,
         cx: &mut Context<Self>,
     ) -> Self {
         cx.observe(&desk, |_, _, cx| cx.notify()).detach();
         cx.observe(&connection, |_, _, cx| cx.notify()).detach();
+        cx.observe(&assistant, |header, assistant, cx| {
+            let assistants = assistant.read(cx).clients();
+
+            if header.assistants != assistants {
+                header.assistants = assistants;
+                cx.notify();
+            }
+        })
+        .detach();
 
         Self {
             state: Watch::new(&connection, Feed::Printer, cx, |session| {
@@ -101,6 +115,8 @@ impl Header {
             stop_refused: refusal_of(&connection, Action::EmergencyStop, cx),
             readouts: Vec::new(),
             desk,
+            assistants: assistant.read(cx).clients(),
+            assistant,
             printers,
             connection,
             focus: cx.focus_handle(),
@@ -241,6 +257,40 @@ impl Header {
         div().flex_1().min_w_0().children(shown).into_any_element()
     }
 
+    fn sign_of_an_assistant(&self, is_narrow: bool) -> Option<AnyElement> {
+        if self.assistants.is_empty() {
+            return None;
+        }
+
+        let assistant = self.assistant.clone();
+        let words = format!(
+            "{} connected to tiller. Press to end it.",
+            match &self.assistants[..] {
+                [only] => format!("{only} is"),
+                several => format!("{} are", several.join(" and ")),
+            }
+        );
+        let button = if is_narrow {
+            Button::icon_only("end-assistant", words.clone(), Icon::Assistant)
+        } else {
+            Button::new("end-assistant", "Assistant")
+                .icon(Icon::Assistant)
+                .spoken(Some(words.clone().into()))
+        };
+
+        Some(
+            div()
+                .id("assistant-sign")
+                .debug_selector(|| "assistant-sign".to_owned())
+                .flex_none()
+                .when(!is_narrow, |sign| sign.tooltip(Tooltip::build(words, None)))
+                .child(button.on_press(move |_, cx| {
+                    assistant.update(cx, Assistant::end);
+                }))
+                .into_any_element(),
+        )
+    }
+
     fn stop(&self, skin: Skin) -> AnyElement {
         let refused = self.stop_refused.get().clone();
         let is_out_of_reach = refused.is_some();
@@ -315,6 +365,7 @@ impl Render for Header {
 
         let job = self.job(is_narrow, skin);
         let has_a_job = self.job.get().is_some();
+        let has_a_sign = !self.assistants.is_empty();
 
         let heaters = div()
             .id("temperatures")
@@ -352,7 +403,14 @@ impl Render for Header {
                     header
                         .child(
                             first_row
-                                .child(div().flex_1())
+                                .when(has_a_sign, |row| row.gap(px(12.0)))
+                                .child(
+                                    div()
+                                        .flex()
+                                        .flex_1()
+                                        .justify_end()
+                                        .children(self.sign_of_an_assistant(true)),
+                                )
                                 .child(heaters)
                                 .child(self.stop(skin)),
                         )
@@ -363,6 +421,7 @@ impl Render for Header {
                     header.child(
                         first_row
                             .child(job)
+                            .children(self.sign_of_an_assistant(false))
                             .child(heaters.flex_none())
                             .child(self.stop(skin)),
                     )

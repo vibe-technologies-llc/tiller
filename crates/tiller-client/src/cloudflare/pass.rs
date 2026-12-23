@@ -38,6 +38,10 @@ impl CloudflarePass {
         &self.token
     }
 
+    pub fn secrets(&self) -> impl Iterator<Item = &Secret> {
+        std::iter::once(&self.token).chain(self.renewal.as_ref().map(|renewal| &renewal.token))
+    }
+
     pub fn good_for(&self, now: Duration) -> GoodFor {
         let is_good = self.ends.is_none_or(|ends| ends > now + RENEWED_BEFORE);
         let can_be_renewed = self

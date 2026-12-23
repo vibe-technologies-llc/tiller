@@ -15,7 +15,7 @@ use crate::{
     connection::{Connection, Destination, Heard, Moved},
     error::{DesktopError, tell},
     memory::Memory,
-    preferences::{SavedAddress, SavedPrinter, WindowSize},
+    preferences::{Allowed, SavedAddress, SavedPrinter, WindowSize},
     vault::{Entry, Errand, Vault},
 };
 
@@ -177,6 +177,77 @@ impl Desk {
 
     pub fn window(&self) -> Option<WindowSize> {
         self.memory.preferences.window
+    }
+
+    pub fn lets_an_assistant_in(&self) -> bool {
+        self.memory.preferences.assistant
+    }
+
+    pub fn let_an_assistant_in(&mut self, is_let_in: bool, cx: &mut Context<Self>) {
+        self.memory.preferences.assistant = is_let_in;
+        self.save(cx);
+        cx.notify();
+    }
+
+    pub fn allow_an_assistant(
+        &mut self,
+        address: &Address,
+        allowed: Allowed,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(printer) = self.memory.preferences.printer_at_mut(address) {
+            printer.assistant = allowed;
+            printer.assistant_gcode &= allowed == Allowed::Asking;
+            self.save(cx);
+            cx.notify();
+        }
+    }
+
+    pub fn allow_an_assistant_gcode(
+        &mut self,
+        address: &Address,
+        is_allowed: bool,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(printer) = self.memory.preferences.printer_at_mut(address)
+            && printer.assistant == Allowed::Asking
+        {
+            printer.assistant_gcode = is_allowed;
+            self.save(cx);
+            cx.notify();
+        }
+    }
+
+    pub fn secrets(&self, cx: &App) -> Vec<String> {
+        let in_use = self
+            .connection
+            .as_ref()
+            .and_then(|connection| connection.read(cx).credential());
+
+        let pass_in_use = self
+            .connection
+            .as_ref()
+            .and_then(|connection| connection.read(cx).pass());
+        let passes = self.passes.values().chain(&pass_in_use).flat_map(|pass| {
+            pass.secrets()
+                .map(|secret| secret.reveal().to_owned())
+                .collect::<Vec<_>>()
+        });
+
+        self.keys
+            .values()
+            .cloned()
+            .chain(in_use)
+            .map(|credential| match credential {
+                Credential::AccessToken(secret)
+                | Credential::ApiKey(secret)
+                | Credential::Password {
+                    password: secret, ..
+                }
+                | Credential::RefreshToken { token: secret, .. } => secret,
+            })
+            .chain(passes)
+            .collect()
     }
 
     pub fn take_untold(&mut self) -> Vec<Notice> {

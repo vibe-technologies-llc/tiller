@@ -6,7 +6,7 @@ use tokio::{sync::Mutex, time::timeout};
 use crate::{
     Address, LinkError,
     connect::without_internet,
-    fetch::{Request, exchange},
+    fetch::{Errand, Request, exchange},
     shared::{Shared, moment},
     trust::Trust,
 };
@@ -61,11 +61,12 @@ impl Renewal {
         };
         let (address, path) = Address::split_off(endpoint).ok_or(CloudflareError::Unprotected)?;
 
+        let errand = Errand::from(&post);
         let request = Request {
             address: &address,
             path: &path,
             pass: None,
-            post: Some(&post),
+            errand: &errand,
             largest: LARGEST_ANSWER,
             limit: self.limit,
         };

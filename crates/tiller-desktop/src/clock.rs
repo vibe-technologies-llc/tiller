@@ -16,3 +16,16 @@ pub fn seconds_east(moment: Duration) -> i32 {
 
     TimeZone::system().to_offset(there).seconds()
 }
+
+pub fn written_out(moment: Duration) -> Option<String> {
+    let there = i64::try_from(moment.as_secs())
+        .ok()
+        .and_then(|seconds| Timestamp::from_second(seconds).ok())?;
+
+    Some(
+        there
+            .to_zoned_datetime(TimeZone::system())
+            .strftime("%Y-%m-%dT%H:%M:%S%:z")
+            .to_string(),
+    )
+}

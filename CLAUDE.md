@@ -47,6 +47,7 @@ Every app speaks the Moonraker API, so it also works against a stock Moonraker.
 | `docs/notices.md` | Being told on a phone when a print ends, for the printer's owner |
 | `docs/container.md` | `tillerd` in a container, and the way back to Moonraker, for the printer's owner |
 | `docs/cameras.md` | Cameras, for the printer's owner |
+| `docs/assistant.md` | Letting an AI assistant see a printer and ask, for its owner |
 | `docs/ROADMAP.md` | Open work |
 
 ## Invariants
@@ -82,6 +83,7 @@ Every app speaks the Moonraker API, so it also works against a stock Moonraker.
 | Pretend printer | `cargo run -p tiller-sim -- --socket /tmp/tiller-sim.sock --gcodes <folder>` |
 | Server | `cargo run -p tiller-server -- --config tiller.toml` |
 | Desktop app | `cargo run -p tiller-desktop -- --page dashboard` |
+| The running desktop app as an MCP server | `cargo run -p tiller-desktop -- mcp` |
 
 The website needs the `wasm32-unknown-unknown` target; `wasm-bindgen` comes with `xtask`.
 
@@ -116,6 +118,7 @@ The website needs the `wasm32-unknown-unknown` target; `wasm-bindgen` comes with
 | `apps.md` | What every app shares, and how they stay alike |
 | `web.md` | Leptos, the build, how it is served |
 | `desktop.md` | GPUI, the pin, threads |
+| `assistant.md` | `tiller mcp`: what an assistant may read, what it has to ask for, what it never gets |
 | `mobile.md` | The phone apps, their native boundary, notifications |
 | `look.md` | Theme tokens, the default look, theme files |
 | `packaging.md` | The packages, the systemd unit, the container, what holds beside Moonraker, CI |

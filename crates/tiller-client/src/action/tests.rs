@@ -679,3 +679,43 @@ fn every_action_has_a_label() {
         assert_ne!(action.label(), "");
     }
 }
+
+#[test]
+fn an_effect_names_what_changes_and_shows_the_very_script_that_is_sent() {
+    let printer = with(json!({"print_stats": {"state": "printing", "filename": "a/benchy.gcode"}}));
+    let effect = |action: &Action| action.effect(Phase::Live, &printer);
+
+    let heating = effect(&Action::SetTemperature {
+        object: "extruder".to_owned(),
+        celsius: 215.0,
+    })
+    .unwrap();
+    let pausing = effect(&Action::Pause).unwrap();
+
+    assert_eq!(heating.title, "Set Extruder to 215 °C?");
+    assert_eq!(heating.words, "It is set to 210 °C now.");
+    assert_eq!(
+        heating.script.as_deref(),
+        Some("SET_HEATER_TEMPERATURE HEATER=extruder TARGET=215")
+    );
+    assert_eq!(pausing.title, "Pause benchy.gcode?");
+    assert_eq!(pausing.script, None);
+    assert_eq!(effect(&Action::Resume), Err(Reason::NotPaused));
+}
+
+#[test]
+fn every_offered_action_has_an_effect_with_a_title() {
+    for action in every_action() {
+        match offered(&action, &printer()) {
+            Offer::Refused(reason) => {
+                assert_eq!(action.effect(Phase::Live, &printer()), Err(reason));
+            }
+
+            Offer::Ready | Offer::Ask(_) => {
+                let effect = action.effect(Phase::Live, &printer()).unwrap();
+
+                assert!(effect.title.ends_with('?'), "{action:?}");
+            }
+        }
+    }
+}

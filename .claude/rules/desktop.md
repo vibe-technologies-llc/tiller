@@ -60,6 +60,8 @@ Every page is built this way.
 - **A suggestion cannot be the active descendant of a text field** in gpui, whose list is no child of it, so `describe` puts the
   reached one into the field's description for a screen reader.
 - **A view's own state** (a field being typed, a scroll) stays in the view.
+- **`Connection::press_and_listen` and `ask` are for who waits for the answer in a task**: `Asked::answer` ends in `Lost` with the
+  link. A refused press still makes its toast; what `ask` is told is for the one who asked.
 - **An action is an `ActionButton`, or goes through `Controls::press`**, which asks the action's `Question` and asks
   again if it changed meanwhile. A press returns an `Answer`, which a button waits on; the refusal itself becomes a
   toast in one place, so a page never shows it.
@@ -73,6 +75,8 @@ Every page is built this way.
   repeat, so the stop is not one. gpui never sets `is_held` on X11.
 - **`Overlays` holds the one dialog and the toasts.** Tab goes round the dialog and the header, Escape closes, and
   focus returns to where it was. A dialog opens on its harmless answer.
+- **An assistant's question stands above everything but the header** and takes no focus (`assistant.md`). Tab reaches it, from
+  inside a dialog too.
 - **What cannot be pressed takes a reason** (`refused`), shown to the pointer and on focus. It stays reachable by
   keyboard, or nobody there would learn why.
 - **The parts are in `ui/parts`**, each in every state on `--page parts`. A new one is added there.
@@ -92,8 +96,9 @@ Every page is built this way.
 - **The first start holds a lock on `desktop.lock` beside `desktop.toml`**, so the configuration folder is what makes two
   starts the same tiller, and a crash leaves nothing that has to be cleared: the system lets go of the lock.
 - **It listens on a port of the loopback address**, written to `desktop.door` with a random key that only the owner can
-  read. The same on every system, without a path too long for a Unix socket. Who has the key may say `raise` and the name
-  of a page, in one short line within a second; anyone else is hung up on.
+  read. The same on every system, without a path too long for a Unix socket. Who has the key says a `Wish` in one short line
+  within a second: `raise` and the name of a page, or `assistant`, which keeps the connection (`assistant.md`). Anyone else
+  is hung up on.
 - **The answer comes once the window was asked to come up**, so a start that is told nothing goes on trying: the lock, in
   case the first is closing, then the door. After `Timing::patience`, or where the folder takes no lock, it says so and
   opens a window of its own.
@@ -103,7 +108,7 @@ Every page is built this way.
 
 # What is remembered
 
-- `tiller/desktop.toml` in the platform's configuration folder, with a `version`. A new shape raises it and reads the
+- `tiller/desktop.toml` in the platform's configuration folder, with a `version`, now 4. A new shape raises it and reads the
   older ones; `a_file_of_the_first_version_is_read_whole_and_written_back_the_same` stays.
 - **A file that is newer or cannot be read is never written over.** The app says so and works without remembering.
 - No password, token or API key goes into it, only `has_key` and `has_pass` for a printer whose key or sign-in at Cloudflare the
@@ -135,7 +140,7 @@ Every page is built this way.
 # Tests
 
 - `#[gpui::test]` with gpui's `test-support`. `ui/shell/tests/server.rs` is a scripted server on localhost that can go
-  away and come back.
+  away and come back. It keeps files, takes uploads and remembers `everything_heard`.
 - **`run_until_parked` draws nothing**: use `run_until_parked_with_frame`. A click by Enter needs the key's release too, and
   no other key let go in between: press Tab and Enter one after the other.
 - gpui's timers stand still until `advance_clock`; the link's own run in real time.

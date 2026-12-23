@@ -1,4 +1,5 @@
 mod assets;
+mod assistant;
 mod browser;
 mod checking;
 mod clock;
@@ -18,7 +19,7 @@ use std::{
     process::ExitCode,
 };
 
-use clap::Parser;
+use clap::{Parser, Subcommand};
 use gpui::{AppContext as _, WindowDecorations};
 use tiller_client::Page;
 
@@ -42,6 +43,20 @@ struct Arguments {
     page: Option<String>,
     #[arg(long, hide = true)]
     own_decorations: bool,
+    #[command(subcommand)]
+    command: Option<Command>,
+}
+
+#[derive(Debug, Subcommand)]
+enum Command {
+    #[command(about = "Speaks the Model Context Protocol, for an assistant that starts it")]
+    Mcp {
+        #[arg(
+            long,
+            help = "The folder of tiller's settings, where it is not the usual one"
+        )]
+        folder: Option<PathBuf>,
+    },
 }
 
 enum Place {
@@ -50,7 +65,13 @@ enum Place {
 }
 
 fn main() -> ExitCode {
-    match start(&Arguments::parse()) {
+    let arguments = Arguments::parse();
+    let done = match &arguments.command {
+        Some(Command::Mcp { folder }) => serve_an_assistant(folder.as_deref()),
+        None => start(&arguments),
+    };
+
+    match done {
         Ok(()) => ExitCode::SUCCESS,
 
         Err(error) => {
@@ -58,6 +79,18 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+fn serve_an_assistant(folder: Option<&Path>) -> Result<(), DesktopError> {
+    let folder = match folder {
+        Some(folder) => folder.to_owned(),
+        None => settings_file()?
+            .parent()
+            .ok_or(DesktopError::NoConfigFolder)?
+            .to_owned(),
+    };
+
+    assistant::serve(&folder).map_err(DesktopError::AssistantCutOff)
 }
 
 fn start(arguments: &Arguments) -> Result<(), DesktopError> {
