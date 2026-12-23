@@ -90,11 +90,21 @@ what has to land first. Sections are in the order to work through them, and so a
   the picture from a server that forces logins.
 - **[M] Console.** Coloured output, history, completion from `gcode/help`, filters. In both.
   **Done when** a macro is found by typing part of it.
+- **[M] The language of G-code.** One core in `tiller-gcode` for every editor: colouring by meaning, a formatter that never
+  changes what a file does, a reference of the instructions Klipper takes and of the features slicers mark, told in words
+  with their parameters, and a search by meaning ("wait for the bed" finds `M190`). **Done when** each has tests, a line of
+  G-code is explained in words with its values, and a formatted file moves the printer exactly as before.
+- **[L] [needs: The language of G-code] The G-code editor.** Highlighting, formatting, what the instruction, parameter or
+  feature under the cursor means, the search by meaning with a press that puts the instruction in, the printer's own
+  macros among them. For G-code files and for the `gcode:` of a macro. In both. **Done when** a stranger to G-code finds
+  how to wait for the bed, puts it into a file and saves it, and a 100 MB file opens without the window freezing.
 - **[L] Files.** Folders, sorting, columns, search, thumbnails, upload by
   dropping, move, rename, delete, print, add to the queue; the configuration files with an editor that knows
   Klipper's syntax. In both. **Done when** `printer.cfg` can be edited and Klipper restarted from it.
-- **[M] History and statistics.** The list, its filters, totals, charts, reprinting.
-  In both. **Done when** the last month's filament is one look away.
+- **[L] History and statistics.** Every print with its picture, outcome, times and filament, filters, search, reprinting and
+  deleting. Totals and charts over a week, a month, a year and all time: prints, hours printed, filament by length and weight,
+  by material and by day, the share that succeeded and why others ended, the longest print, the files printed most.
+  In both. **Done when** the last month's filament and hours are one look away, and any print's own page tells all of it.
 - **[M] Queue.** Adding, ordering, counts, pausing. In both. **Done when** the
   order can be changed by dragging and by keyboard.
 - **[M] Bed mesh.** A surface that turns, a flat map, numbers, profiles, calibrating. In
