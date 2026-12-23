@@ -10,6 +10,8 @@ pub async fn announce(app: &App) -> Infallible {
     let mut events = app.klippy().events();
     let mut announced = state_now(app);
 
+    tracing::info!(state = ?announced, "klipper was met in this state");
+
     loop {
         let state = match events.next().await {
             Ok(KlippyEvent::Output { line }) => {

@@ -3,6 +3,12 @@ set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
+packages=("$@")
+
+if [ "${#packages[@]}" -eq 0 ]; then
+    packages=(tiller-server tiller-desktop)
+fi
+
 case $(uname -m) in
     x86_64) target_cpu=x86-64 march=x86-64 ;;
     aarch64) target_cpu=generic march=armv8-a ;;
@@ -21,4 +27,4 @@ c_flags="-march=$march -mtune=generic -ffile-prefix-map=$cargo_home=/cargo -ffil
 export CFLAGS="${CFLAGS:-} $c_flags"
 export CXXFLAGS="${CXXFLAGS:-} $c_flags"
 export CARGO_ENCODED_RUSTFLAGS="-Ctarget-cpu=$target_cpu"$'\x1f'"$remap"
-cargo build --locked --release --package tiller-server --package tiller-desktop
+cargo build --locked --release "${packages[@]/#/--package=}"

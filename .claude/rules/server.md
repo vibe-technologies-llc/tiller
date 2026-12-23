@@ -329,3 +329,6 @@ WebSocket upgrades included, in `Cf-Access-Jwt-Assertion`. `docs/remote.md` is t
 or missing file runs; only a `[webcam.name]`, once written, needs its `stream_url`. An unknown key is refused by name, since that is what catches a typo; a key we
 retire stays accepted and warns. `server.config` shows clients the whole configuration, so a secret in it
 needs a type that serialises as something else.
+
+`--port`, `--socket` and `--data`, or `TILLER_PORT`, `TILLER_SOCKET` and `TILLER_DATA`, win over the file (`Overrides`), also after `server.restart` reads it again. `--healthcheck`
+asks the `tillerd` started the same way over HTTP; a 401 is an answer too, so a server that asks for a sign-in is well.

@@ -1,0 +1,31 @@
+services:
+  tiller:
+    image: ${TILLER_IMAGE:-tiller}
+    container_name: ${TILLER_CONTAINER:-tiller}
+    pull_policy: never
+    restart: always
+    network_mode: host
+    pid: host
+    user: "${TILLER_UID:-1000}:${TILLER_GID:-1000}"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges
+    logging:
+      options:
+        max-size: 10m
+    environment:
+      HOME: ${TILLER_HOME:-/home/pi}
+      TILLER_CONTAINER: ${TILLER_CONTAINER:-tiller}
+      TILLER_DATA: ${TILLER_HOME:-/home/pi}/printer_data
+      TILLER_PORT: ${TILLER_TRIAL_PORT:-7126}
+      TILLER_SOCKET: ${TILLER_HOME:-/home/pi}/printer_data/comms/klippy.sock
+    volumes:
+      - ${TILLER_HOME:-/home/pi}/printer_data:${TILLER_HOME:-/home/pi}/printer_data
+      - ${TILLER_HOME:-/home/pi}/klipper:${TILLER_HOME:-/home/pi}/klipper:ro
+      - /etc/localtime:/etc/localtime:ro
+      - /etc/os-release:/etc/os-release:ro
+
+x-podman:
+  in_pod: false

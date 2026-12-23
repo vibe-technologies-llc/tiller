@@ -39,10 +39,11 @@ Every app speaks the Moonraker API, so it also works against a stock Moonraker.
 | `android/`, `ios/` | The phone apps, not started |
 | `crates/tiller-sim` | `tiller-sim`, a pretend Klipper for tests and for working without a printer |
 | `klipper/` | Macros installed into Klipper's configuration |
-| `packaging/` | Debian/Ubuntu, Fedora and Arch packages, the systemd unit |
+| `packaging/` | Debian/Ubuntu, Fedora and Arch packages, the systemd unit, the container and its switch |
 | `xtask/` | `cargo xtask`: the checks and the web build |
 | `docs/purging.md` | Adaptive purging, parking and meshing, for the printer's owner |
 | `docs/remote.md` | Reaching a printer from outside through Cloudflare, for its owner |
+| `docs/container.md` | `tillerd` in a container, and the way back to Moonraker, for the printer's owner |
 | `docs/ROADMAP.md` | Open work |
 
 ## Invariants
@@ -112,4 +113,4 @@ The website needs the `wasm32-unknown-unknown` target; `wasm-bindgen` comes with
 | `desktop.md` | GPUI, the pin, threads |
 | `mobile.md` | The phone apps, their native boundary, notifications |
 | `look.md` | Theme tokens, the default look, theme files |
-| `packaging.md` | The packages, the systemd unit, CI |
+| `packaging.md` | The packages, the systemd unit, the container, what holds beside Moonraker, CI |

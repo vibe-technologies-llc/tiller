@@ -5,7 +5,7 @@ use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tempfile::TempDir;
-use tiller_config::{Config, ConfigFile};
+use tiller_config::{Config, ConfigFile, Overrides};
 use tiller_protocol::Notification;
 use tiller_server::{
     ApiError, App, Context, Ended, Limits, RecentLog, Registry, Route, ServerError, serve,
@@ -975,6 +975,38 @@ async fn a_restart_is_answered_before_every_link_breaks_without_a_goodbye() {
     timeout(PATIENCE, released).await.unwrap();
 
     assert!(Store::open(server.data.path(), Bounds::default()).is_ok());
+}
+
+#[tokio::test]
+async fn a_restart_keeps_the_port_it_was_started_with_whatever_the_file_says() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("tiller.toml");
+
+    let overrides = Overrides {
+        port: Some(7126),
+        ..Overrides::default()
+    };
+
+    std::fs::write(&path, "[server]\nport = 7125\n").unwrap();
+
+    let file = ConfigFile::load_under(&path, overrides).unwrap();
+
+    assert_eq!(file.config.server.port, 7126);
+
+    let server = Server::start_with(file, Limits::default()).await;
+    let mut asking = server.connect().await;
+
+    asking
+        .send(json!({"jsonrpc": "2.0", "method": "server.restart", "id": 1}))
+        .await;
+
+    let ended = timeout(PATIENCE, server.running).await.unwrap().unwrap();
+
+    let Ended::ToStartAgain { file, .. } = ended.unwrap() else {
+        panic!("a restart was asked for");
+    };
+
+    assert_eq!(file.config.server.port, 7126);
 }
 
 #[tokio::test]

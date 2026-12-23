@@ -5,6 +5,7 @@ mod file;
 mod host;
 mod network;
 mod origin;
+mod overrides;
 mod purge;
 mod service;
 mod store_size;
@@ -22,6 +23,7 @@ pub use self::{
     host::HostPattern,
     network::Network,
     origin::OriginPattern,
+    overrides::Overrides,
     purge::{PurgeNumber, PurgeSection, PurgeStyle},
     service::ServiceName,
     store_size::{GcodeStoreSize, StoreSize, TemperatureStoreSize},

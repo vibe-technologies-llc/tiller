@@ -16,6 +16,7 @@ mod error;
 mod files;
 mod following;
 mod gcodes;
+mod healthcheck;
 mod host;
 mod hosts;
 mod http;
@@ -51,6 +52,7 @@ pub use self::{
     error::ServerError,
     files::FileWork,
     gcodes::GcodeWork,
+    healthcheck::healthcheck,
     host::Host,
     http::router,
     limits::Limits,

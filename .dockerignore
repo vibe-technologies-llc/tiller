@@ -1,0 +1,11 @@
+*
+!.cargo
+!Cargo.lock
+!Cargo.toml
+!LICENSE
+!assets
+!crates
+!klipper
+!packaging
+!xtask
+packaging/container

@@ -1,0 +1,90 @@
+#!/bin/sh
+set -u
+
+echo "$*" >>"$STAGE/systemctl"
+
+verb=$1
+shift
+
+property=
+unit=
+
+for argument in "$@"; do
+    case $argument in
+        User | EnvironmentFiles) property=$argument ;;
+        *.service) unit=$argument ;;
+        --*) ;;
+        *) echo "systemctl $verb $*" >>"$STAGE/unexpected" ;;
+    esac
+done
+
+end_moonraker() {
+    if [ -s "$STAGE/moonraker.pid" ]; then
+        kill "$(cat "$STAGE/moonraker.pid")" 2>/dev/null
+
+        while kill -0 "$(cat "$STAGE/moonraker.pid")" 2>/dev/null; do
+            sleep 0.05
+        done
+
+        rm "$STAGE/moonraker.pid"
+    fi
+}
+
+start_moonraker() {
+    if [ ! -s "$STAGE/moonraker.pid" ]; then
+        setsid python3 "$PRETENDERS/moonraker.py" "$TILLER_PORT" "$TILLER_SOCKET" </dev/null >/dev/null 2>&1 &
+        echo $! >"$STAGE/moonraker.pid"
+    fi
+}
+
+meet_what_the_test_has_in_store() {
+    if [ -e "$STAGE/somebody-takes-the-port" ]; then
+        setsid python3 "$PRETENDERS/squatter.py" "$TILLER_PORT" </dev/null >/dev/null 2>&1 &
+        echo $! >"$STAGE/squatter.pid"
+        rm "$STAGE/somebody-takes-the-port"
+        sleep 1
+    fi
+
+    if [ -e "$STAGE/cut-off-by" ]; then
+        signal=$(cat "$STAGE/cut-off-by")
+        rm "$STAGE/cut-off-by"
+        kill -s "$signal" "$PPID"
+    fi
+}
+
+is_moonraker() {
+    [ "$unit" = moonraker.service ]
+}
+
+case $verb in
+    show)
+        case $property in
+            User) /usr/bin/id -un ;;
+            EnvironmentFiles) echo "$STAGE/home/printer_data/systemd/moonraker.env (ignore_errors=no)" ;;
+        esac
+        ;;
+    cat) is_moonraker ;;
+    is-enabled) [ -e "$STAGE/enabled/$unit" ] ;;
+    enable) : >"$STAGE/enabled/$unit" ;;
+    disable) rm -f "$STAGE/enabled/$unit" ;;
+    start) ! is_moonraker || start_moonraker ;;
+    stop)
+        if is_moonraker; then
+            end_moonraker
+            meet_what_the_test_has_in_store
+        fi
+        ;;
+    restart)
+        if is_moonraker; then
+            if [ -s "$STAGE/squatter.pid" ]; then
+                kill "$(cat "$STAGE/squatter.pid")"
+                rm "$STAGE/squatter.pid"
+                sleep 0.5
+            fi
+
+            end_moonraker
+            start_moonraker
+        fi
+        ;;
+    *) echo "systemctl $verb $*" >>"$STAGE/unexpected" ;;
+esac

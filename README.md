@@ -42,6 +42,11 @@ trusted_proxies = ["192.168.1.2"]
 [`docs/remote.md`](docs/remote.md) takes you from nothing to your printer behind a login page of Cloudflare's, reached
 from anywhere.
 
+## Trying it on a printer, and going back
+
+`tillerd` runs in a container beside Moonraker, or in its place, and one command brings Moonraker and Mainsail back
+even if `tillerd` is broken: `sudo sh tiller-container.sh back`. [`docs/container.md`](docs/container.md) says how.
+
 ## Checking
 
 ```sh

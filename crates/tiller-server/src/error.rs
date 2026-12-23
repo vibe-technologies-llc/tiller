@@ -28,6 +28,14 @@ pub enum ServerError {
         #[source]
         source: io::Error,
     },
+    #[error("nothing answers on {address}")]
+    NoAnswer {
+        address: SocketAddr,
+        #[source]
+        source: io::Error,
+    },
+    #[error("what answers on {address} is out of order: it says {status}")]
+    OutOfOrder { address: SocketAddr, status: u16 },
     #[error("the server stopped")]
     Serve(#[source] io::Error),
 }

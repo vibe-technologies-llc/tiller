@@ -78,11 +78,15 @@ pub(crate) async fn start_again(context: Context) -> Result<(), ApiError> {
 }
 
 async fn read_again(app: &App) -> Result<ConfigFile, ApiError> {
-    let Some(path) = app.config_file().path.clone() else {
+    let ConfigFile {
+        path, overrides, ..
+    } = app.config_file().clone();
+
+    let Some(path) = path else {
         return Ok(app.config_file().clone());
     };
 
-    spawn_blocking(move || ConfigFile::load(&path))
+    spawn_blocking(move || ConfigFile::load_under(&path, overrides))
         .await
         .map_err(|_| ApiError::HandlerPanicked)?
         .map_err(ApiError::ConfigUnusable)

@@ -1,0 +1,2 @@
+#!/bin/sh
+printf '%s:x:%s:%s::%s:/bin/sh\n' "$2" "$(/usr/bin/id -u)" "$(/usr/bin/id -g)" "$STAGE/home"

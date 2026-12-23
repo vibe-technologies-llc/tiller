@@ -126,6 +126,58 @@ jobs:
           path: assets/*.pkg.tar.*
           if-no-files-found: error
 
+  container:
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, architecture: amd64 }
+          - { runner: ubuntu-24.04-arm, architecture: arm64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Build the image
+        run: docker build --file packaging/container/Containerfile --tag tiller .
+      - name: Pack it with the script that switches
+        run: |
+          mkdir -p assets
+          docker save tiller | gzip -9 >assets/tiller-container-${{ matrix.architecture }}.tar.gz
+          cp packaging/container/tiller-container.sh assets/
+          cp packaging/container/compose.yaml assets/tiller-compose.yaml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: tiller-container-${{ matrix.architecture }}
+          path: assets/*
+          if-no-files-found: error
+
+  try-container:
+    needs: container
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, architecture: amd64 }
+          - { runner: ubuntu-24.04-arm, architecture: arm64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: tiller-container-${{ matrix.architecture }}
+          path: assets
+      - name: Build the pretend printer
+        run: |
+          rustup toolchain install stable --profile minimal
+          cargo +stable build --locked --package tiller-sim
+      - name: Go there and back
+        run: |
+          docker load --input assets/tiller-container-${{ matrix.architecture }}.tar.gz
+          docker run --rm tiller --version
+          packaging/container/test/run.sh tiller target/debug/tiller-sim
+
   install-deb:
     needs: deb
     strategy:
@@ -199,7 +251,7 @@ jobs:
           systemd-analyze verify tillerd@nobody.service
 
   attach:
-    needs: [install-deb, install-rpm, install-arch]
+    needs: [install-deb, install-rpm, install-arch, try-container]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     timeout-minutes: 15

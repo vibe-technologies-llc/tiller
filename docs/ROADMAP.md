@@ -294,16 +294,17 @@ what has to land first. Sections are in the order to work through them, and so a
 
 ## Shipping
 
-- **[M] A container, and the way back.** `tillerd` as an image for `amd64` and `arm64` with a compose file, so that trying it
-  installs nothing and removing it leaves nothing. Beside Moonraker on a port of its own first, then in its place, and back
-  to Moonraker and Mainsail with one command that also works when `tillerd` does not start. **Done when** a machine with a
-  pretend Klipper and Moonraker goes there and back twice with every file and Moonraker's data as they were.
+- **[S] The container on a real host.** The switch has only met a pretend Moonraker and `systemctl`, under rootless Podman, and
+  never Docker outside of CI. **Done when**, with the owner present, a Raspberry Pi with Docker goes beside, instead and back,
+  each across a reboot, with Mainsail and KlipperScreen following.
 - **[S] [decision] Where the image is published.** Building it on a Pi takes long, and a registry shows the project's name.
   Recommended: attach it to each release as a file that `docker load` reads, and add a registry later. **Done when** the owner has
   chosen and it is filed as work.
 - **[S] Packages on `aarch64`, and a first release.** All six `x86_64` packages build and install; `packages.yml` is the
   only place `arm64` can be built. **Done when** a run of it is green on every distribution and both architectures, and
   a tag has produced a release with all of them.
+- **[S] A computer without IPv6.** `tillerd` listens on `[::]`, which fails where the kernel was started with
+  `ipv6.disable=1`, as some do on a Pi. **Done when** it listens on `0.0.0.0` there unless `address` says otherwise.
 - **[S] The packages on a real host.** The unit has only run under systemd in a container. **Done when**, with the
   owner present, `tillerd@<user>` serves a printer from an installed package, survives a reboot and an upgrade.
 - **[M] Windows and macOS builds.** An installer and a disk image, on the same

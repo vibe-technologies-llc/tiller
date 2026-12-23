@@ -11,8 +11,8 @@ use std::{
 };
 
 use clap::Parser;
-use tiller_config::ConfigFile;
-use tiller_server::{App, Ended, RecentLog, Release, ServerError, serve};
+use tiller_config::{ConfigFile, Overrides};
+use tiller_server::{App, Ended, RecentLog, Release, ServerError, healthcheck, serve};
 use tokio::{
     net::TcpListener,
     runtime::{Builder, Runtime},
@@ -36,6 +36,39 @@ const PATIENCE_WITH_EARLIER_USE: Duration = Duration::from_secs(5);
 struct Arguments {
     #[arg(long, default_value = "/etc/tiller/tiller.toml")]
     config: PathBuf,
+    #[arg(
+        long,
+        env = "TILLER_PORT",
+        help = "The port to serve on, whatever the configuration says"
+    )]
+    port: Option<u16>,
+    #[arg(
+        long,
+        env = "TILLER_SOCKET",
+        help = "Klipper's socket, whatever the configuration says"
+    )]
+    socket: Option<PathBuf>,
+    #[arg(
+        long,
+        env = "TILLER_DATA",
+        help = "The folder with config, gcodes and logs, whatever the configuration says"
+    )]
+    data: Option<PathBuf>,
+    #[arg(
+        long,
+        help = "Ask the tillerd that was started the same way whether it answers, and exit"
+    )]
+    healthcheck: bool,
+}
+
+impl Arguments {
+    fn overrides(&self) -> Overrides {
+        Overrides {
+            port: self.port,
+            socket: self.socket.clone(),
+            data: self.data.clone(),
+        }
+    }
 }
 
 fn main() -> ExitCode {
@@ -74,8 +107,13 @@ fn wants_colours() -> bool {
 }
 
 fn run(arguments: &Arguments, log: &RecentLog) -> Result<(), ServerError> {
+    let mut file = ConfigFile::load_under(&arguments.config, arguments.overrides())?;
+
+    if arguments.healthcheck {
+        return healthcheck(&file.config.server);
+    }
+
     let stopping = watch_for_a_signal()?;
-    let mut file = ConfigFile::load(&arguments.config)?;
     let mut earlier = None;
 
     while !*stopping.borrow() {

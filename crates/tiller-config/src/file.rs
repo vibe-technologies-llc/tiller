@@ -6,7 +6,7 @@ use std::{
 
 use toml::{Table, Value};
 
-use crate::{Config, ConfigError};
+use crate::{Config, ConfigError, Overrides};
 
 pub type WrittenSections = BTreeMap<String, BTreeMap<String, String>>;
 
@@ -15,9 +15,18 @@ pub struct ConfigFile {
     pub config: Config,
     pub path: Option<PathBuf>,
     pub written: WrittenSections,
+    pub overrides: Overrides,
 }
 
 impl ConfigFile {
+    pub fn load_under(path: &Path, overrides: Overrides) -> Result<Self, ConfigError> {
+        let mut file = Self::load(path)?;
+
+        overrides.clone().apply_to(&mut file.config);
+
+        Ok(Self { overrides, ..file })
+    }
+
     pub fn load(path: &Path) -> Result<Self, ConfigError> {
         let text = match fs::read_to_string(path) {
             Ok(text) => text,
@@ -50,6 +59,7 @@ impl ConfigFile {
             config,
             path: Some(path.to_owned()),
             written: as_written(toml::from_str(&text).map_err(unparsed)?),
+            overrides: Overrides::default(),
         })
     }
 }

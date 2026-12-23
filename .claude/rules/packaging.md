@@ -13,10 +13,12 @@ embedded, the macros, the systemd unit) and **`tiller`** (the desktop app, its e
 |---|---|
 | `packaging/debian` | Debian 12 and Ubuntu 24.04 and newer, `amd64` and `arm64`; `build.sh [output]` |
 | `packaging/fedora` | Fedora, `x86_64` and `aarch64`; `tiller.spec` |
+| `packaging/container` | The image, `amd64` and `arm64`; the script that switches; a compose file; `test/` |
 | `packaging/arch` | Arch, `x86_64` and `aarch64`; `PKGBUILD` builds the checkout around it, `git/` its committed `HEAD` or `TILLER_GIT_SOURCE` |
 
 - **`packaging/build.sh` compiles and `packaging/install.sh` places the files** for all three. A new file in
-  a package goes into `install.sh`, and into the spec's `%files`.
+  a package goes into `install.sh`, and into the spec's `%files`. `build.sh` takes the packages to build, and without any
+  builds both programs.
 - **The website is built before `tillerd`**, or the package serves none. `build.sh` removes `dist/web`,
   runs `cargo xtask web` and fails without `dist/web/index.html`.
 - **Baseline CPU**: `build.sh` replaces whatever `RUSTFLAGS` and `-march` the machine sets, since
@@ -48,12 +50,57 @@ embedded, the macros, the systemd unit) and **`tiller`** (the desktop app, its e
   owner's edits.
 - **An update does not restart `tillerd`**; removing the package stops it.
 
+## The container
+
+- **`tiller-container.sh` is the way there and the way back** (`docs/container.md`, which tells the way back first).
+  It is POSIX `sh` with `python3` for asking, which a computer with Moonraker always has. `back` needs neither a
+  working container program nor a working `tillerd`: what `rm` leaves running is found by its `TILLER_CONTAINER` and
+  ended.
+- **Whoever is cut off goes back.** Signals are trapped, and a guard in the background notices a killed script.
+  Moonraker is disabled only once `tillerd` answers in its place, and enabled first of all on the way back, so a power
+  cut leaves one that comes up. If both do, the port goes to one of them.
+- **`.tiller-in-place` is the container's permit for port 7125**, a file in the data folder it cannot start without,
+  since it is a `--mount` whose source has to exist. Removing it holds back a container that could not be removed.
+- **Moonraker without its port keeps running, deaf, and never tries again.** So `active` proves nothing: the script
+  believes only an answer, and restarts instead of starting.
+- **`restart: always`, not `unless-stopped`**: `podman-restart.service` of older Podmans knows only that one.
+- **`tillerd` is told what is particular to a container by `TILLER_PORT`, `TILLER_SOCKET` and `TILLER_DATA`**, which
+  win over the configuration, so the port never has to be edited for a switch, and `--healthcheck` finds the same
+  port.
+- **The data folder is mounted at its own path**, since Klipper tells absolute ones. The folder of the socket is
+  mounted, never the socket, which Klipper makes anew. `pid: host` lets Klipper's process be seen (klippy.md); without
+  it a print out of reach counts for a day. The host's network keeps nginx on loopback, where it is a trusted proxy,
+  and the visitors' addresses, which a bridge replaces with its own for IPv6 and for the host itself.
+- **Neither D-Bus nor any privilege is given.** Our polkit rule allows a unit's control group, which a container is
+  not, so services and power stay out of reach, and `server.info` warns of it. Do not widen the rule for it.
+- **Debian slim, not musl on an empty base**: `tillerd` links no C and would run there at 15 MB instead of 92, but
+  musl's allocator made listing files cost two to three times the processor time on four cores.
+- **`test/run.sh <image> <tiller-sim>` goes there and back** with a pretend Moonraker and `systemctl`, on ports of its
+  own, also with a `tillerd` that does not start and cut off halfway. It needs `docker` or `podman`, rootless too.
+
+## Beside Moonraker
+
+What holds while both run, or one after the other, read out of both sources:
+
+- **The store is nowhere Moonraker looks.** It serves `config`, `gcodes` and `logs`, and scans only `gcodes`. Its
+  database is never opened by us. `backup/database` is shared, each listing the other's files.
+- **Both write `.thumbs/<name>-<w>x<h>.png`**, and each removes only the images in its own records. After a rename by
+  one, the other's record names pictures that are gone, until the metadata is read again. We never change a file's
+  time or size, so Moonraker reads nothing anew when it is back.
+- **Both unpack a `.ufp` that was not uploaded**, whichever comes first; the G-code is renamed into place whole by
+  both.
+- **Klipper calls a remote method on every client that registered it.** With both there, `shutdown_machine` is asked
+  of both, and `pause_job_queue` and `start_job_queue` move two queues. In a container ours only says that it cannot.
+- Moonraker's `enable_object_processing` rewrites whatever arrives in `gcodes`, our uploads included.
+- History, users and settings are each one's own.
+
 ## CI
 
 `ci.yml` runs on every push to `master` and every pull request: the same steps as `cargo xtask check`, then
 the website and the desktop app on Windows. `macos.yml` builds it on macOS by itself, since that runner can
 take hours to come and a waiting job holds back every later run of its workflow. `packages.yml` builds every package on
-a `v*` tag or by hand, installs each in a clean container and, on a tag, attaches them to the release. Arch has no
+a `v*` tag or by hand, installs each in a clean container and, on a tag, attaches them to the release. The image is
+built and tried there with Docker, by the same `test/run.sh`, and attached with its script as a file for `docker load`. Arch has no
 official `aarch64` image, so a third party's is pinned by digest. `pacman` runs with `--disable-sandbox`, since a
 container may not set up Landlock. Actions are pinned by commit. No secret is needed by
 any of them.
