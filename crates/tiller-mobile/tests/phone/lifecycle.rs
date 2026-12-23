@@ -249,7 +249,7 @@ fn a_connection_that_is_let_go_of_leaves_no_thread_behind() {
     let phone = Phone::connected(&bench);
     let never_connected = bench.connection(Box::new(Deaf));
 
-    assert_eq!(threads_of_ours(), 4);
+    until("every thread to have its name", || threads_of_ours() == 4);
 
     drop((phone, never_connected));
     until("the end of every thread", || threads_of_ours() == 0);
