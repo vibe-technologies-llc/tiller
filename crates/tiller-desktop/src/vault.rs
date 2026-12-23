@@ -52,6 +52,7 @@ impl Entry {
         }
     }
 
+    #[cfg(any(test, target_os = "linux"))]
     fn place(&self) -> String {
         self.labelled(&self.address.to_string())
     }
