@@ -18,7 +18,7 @@ use tiller_files::{Address, Files, InUse, RelativePath, Usage};
 use tiller_klippy::{Hold, Klippy, Snapshot};
 use tiller_protocol::{
     KlippyState, StatusTree,
-    objects::{PAUSE_RESUME, PRINT_STATS, VIRTUAL_SDCARD},
+    objects::{JobState, PAUSE_RESUME, PRINT_STATS, PrintStats, VIRTUAL_SDCARD},
 };
 use tiller_store::{KnownProcess, LastPrint};
 use tokio::{sync::Notify, time::timeout};
@@ -33,6 +33,8 @@ pub use self::{
 use crate::{ApiError, files::GCODES};
 
 const LONGEST_UNTIL_STATUS_SHOWS_A_START: Duration = Duration::from_secs(1);
+
+const LONGEST_UNTIL_KLIPPER_SAYS: Duration = Duration::from_secs(2);
 
 const OF_PRINT_STATS: [&str; 5] = [
     "filename",
@@ -160,6 +162,28 @@ impl PrintWatch {
             Some(print) => Err(ApiError::PrintIsOn(print)),
             None => Ok(()),
         }
+    }
+
+    pub(crate) async fn catch_up(&self) -> Result<(), ApiError> {
+        let klippy = &self.shared.klippy;
+        let asked = BTreeMap::from([(PRINT_STATS.to_owned(), None)]);
+
+        let Ok(Ok(told)) = timeout(LONGEST_UNTIL_KLIPPER_SAYS, klippy.query(asked)).await else {
+            return Ok(());
+        };
+
+        if !shows_a_print(&told.status) {
+            return Ok(());
+        }
+
+        let mut snapshots = klippy.watch();
+
+        let shown = snapshots.wait_for(|snapshot| shows_a_print(&snapshot.status));
+
+        timeout(LONGEST_UNTIL_STATUS_SHOWS_A_START, shown)
+            .await
+            .map(|_| ())
+            .map_err(|_| ApiError::PrintIsOn(CurrentPrint::NOT_KNOWN_YET))
     }
 
     pub(crate) fn sight(&self) -> Sight {
@@ -304,6 +328,12 @@ impl Drop for Start {
             memory.forget_starter(self.id);
         }
     }
+}
+
+fn shows_a_print(status: &StatusTree) -> bool {
+    status
+        .read::<PrintStats>(PRINT_STATS)
+        .is_some_and(|stats| matches!(stats.state, JobState::Printing | JobState::Paused))
 }
 
 fn stats_of(snapshot: &Snapshot) -> Option<Value> {

@@ -44,6 +44,10 @@ listener or call.
 - **A slow subscriber has its updates merged into one**: the newest value is all a status is for, and the size stays
   that of the status. Output and state changes cannot be merged; `Events` keeps 1024 and answers `Missed` with the
   count, after which the state is in the snapshot. Events and status are separate queues, with no order between them.
+- **A remote method has one holder here**, freed when its `Registration` is dropped; `split` parts that from the calls. Klipper
+  never refuses a name: it calls everyone who registered it, and tells nobody who else did.
+- **A macro calls a remote method while its template is rendered**, before any of the macro's own commands run and without
+  waiting. From a file `print_stats` always still says `printing` then.
 - Python writes `NaN` and `Infinity` into its JSON; they are read as null. A message that still cannot be read, or a
   refusal of one of the link's own requests, ends the connection, which is then made again.
 - `Snapshot::runs_as` is the user behind the socket, as the kernel says. Everything in `info` is only Klipper's word.
@@ -80,6 +84,7 @@ added to the simulator, never mocked in the test.
 - Not as in Klipper: a query is answered at once rather than at the next quarter second, moves have no
   acceleration, the mesh does not bend them and is interpolated linearly, `SET_LED` does not wait for the moves
   before it, and a client that does not read is never hung up on.
+- `CALL_REMOTE_METHOD METHOD=<name>` is a macro of the simulator's own, which calls that method with its other parameters.
 - Only mesh profiles can be pending. The saved ones live as long as the simulator, and the one way `SAVE_CONFIG`
   fails is a configuration that cannot be written (`Simulator::protect_config`).
 - `Simulator::install` says which folder and log `info` names; without it they are those of a Raspberry Pi.

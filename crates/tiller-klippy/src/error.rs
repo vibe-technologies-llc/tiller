@@ -28,7 +28,7 @@ pub enum KlippyError {
     TooManyCalls { limit: usize },
     #[error("{count} messages from klippy came faster than they were read and were lost")]
     Missed { count: u64 },
-    #[error("the remote method {name} is already registered")]
+    #[error("Remote method ({name}) already registered")]
     RemoteMethodTaken { name: String },
 }
 

@@ -172,10 +172,15 @@ what has to land first. Sections are in the order to work through them, and so a
   after a print, on before one, locked while printing. **Done when** a pretend relay follows a simulated print.
 - **[L] Updates.** Klipper and other Git repositories, system packages, tiller itself; shown
   before they are run, rolled back when they fail. **Done when** a repository goes forward and back in a test.
-- **[M] Announcements, extensions and agents.** `server.announcements.*`,
-  `server.extensions.*`, remote methods (`shutdown_machine`, `reboot_machine`, `pause_job_queue` and
-  `start_job_queue` among them), `connection.send_event`. **Done when** KlipperScreen and an agent run
-  against it.
+- **[M] [decision] Fetching announcements.** `tillerd` keeps the feeds clients add and fetches none, so
+  `server.announcements.list` is always empty. Moonraker's feeds are about Moonraker, Mainsail and Klipper, and reading them needs a TLS
+  client in the server and a request to a stranger's host. Recommended: leave it, and tell of new versions of tiller
+  through "Updates". **Done when** the owner has chosen.
+- **[S] A start `tillerd` has not been told of yet.** Status is up to a quarter of a second old, so a restart or a shutdown asked
+  for right after a print was started at the printer's display is not refused. What macros ask for is safe:
+  `print().catch_up()` asks Klipper first. **Done when** whatever `refuse_if_on` guards asks too.
+- **[S] Calling off a macro's shutdown.** One that waits for the end of a print is said in the console, but no app shows it or
+  takes it back. **Done when** a person can call it off with one press.
 - **[S] A home proxy's own certificate authority.** `tiller-link` trusts only the public ones, so a printer behind a
   proxy with a certificate of its owner's making is refused. **Done when** an authority added in an app's settings
   lets that printer in and no other.

@@ -2,15 +2,19 @@ use std::collections::BTreeMap;
 
 use serde_json::{Map, Value, json};
 
-use crate::command::Command;
+use crate::{command::Command, connection::Fields};
 
 pub const START_PRINT: &str = "START_PRINT";
 pub const END_PRINT: &str = "END_PRINT";
 pub const LOAD_FILAMENT: &str = "LOAD_FILAMENT";
 
-pub const NAMES: [&str; 3] = [START_PRINT, END_PRINT, LOAD_FILAMENT];
+pub const CALL_REMOTE_METHOD: &str = "CALL_REMOTE_METHOD";
+
+pub const NAMES: [&str; 4] = [START_PRINT, END_PRINT, LOAD_FILAMENT, CALL_REMOTE_METHOD];
 
 const VARIABLE_PREFIX: &str = "variable_";
+
+const METHOD: &str = "METHOD";
 
 const START_PRINT_TEMPLATE: &str = "M140 S{params.BED_TEMP|default(bed_temp)}\n\
     G28\n\
@@ -22,6 +26,32 @@ const LOAD_FILAMENT_TEMPLATE: &str = "SAVE_GCODE_STATE NAME=LOAD_FILAMENT\n\
     M83\n\
     G1 E{length} F300\n\
     RESTORE_GCODE_STATE NAME=LOAD_FILAMENT";
+const CALL_REMOTE_METHOD_TEMPLATE: &str =
+    "{action_call_remote_method(params.METHOD, **other_params)}";
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct RemoteCall {
+    pub method: String,
+    pub params: Fields,
+}
+
+impl RemoteCall {
+    pub fn made_by(name: &str, command: &Command) -> Option<Self> {
+        if name != CALL_REMOTE_METHOD {
+            return None;
+        }
+
+        Some(Self {
+            method: command.text(METHOD)?.to_owned(),
+            params: command
+                .parameters()
+                .iter()
+                .filter(|(name, _)| *name != METHOD)
+                .map(|(name, value)| (name.to_lowercase(), json!(value)))
+                .collect(),
+        })
+    }
+}
 
 #[derive(Clone, Debug)]
 pub struct Macros {
@@ -71,6 +101,10 @@ impl Macros {
     }
 
     pub fn expand(&self, name: &str, command: &Command) -> Option<String> {
+        if name == CALL_REMOTE_METHOD {
+            return Some(String::new());
+        }
+
         let (name, variables) = self.variables.get_key_value(name)?;
         let mut script = template(name).to_owned();
 
@@ -113,6 +147,7 @@ fn template(name: &str) -> &'static str {
     match name {
         START_PRINT => START_PRINT_TEMPLATE,
         END_PRINT => END_PRINT_TEMPLATE,
+        CALL_REMOTE_METHOD => CALL_REMOTE_METHOD_TEMPLATE,
         _ => LOAD_FILAMENT_TEMPLATE,
     }
 }

@@ -357,6 +357,10 @@ impl SimulatedPrinter {
             match event {
                 Event::Output(line) => self.send_output(&line),
 
+                Event::RemoteCall(call) => {
+                    self.call_remote_method(&call.method, &call.params);
+                }
+
                 Event::Answer {
                     asker: Asker::Request { connection, id },
                     outcome,

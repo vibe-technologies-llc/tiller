@@ -81,9 +81,20 @@ impl Connection {
         Ok(())
     }
 
+    pub(crate) fn forget_introduction(&self) {
+        *self.client.write() = None;
+    }
+
     pub fn notify(&self, notification: &Notification) {
         self.send(Frame::Text {
             text: written(notification),
+            unread: None,
+        });
+    }
+
+    pub(crate) fn put_to_client(&self, request: &Value) {
+        self.send(Frame::Text {
+            text: request.to_string().into(),
             unread: None,
         });
     }
@@ -174,10 +185,19 @@ impl Connections {
     }
 
     pub fn notify(&self, notification: &Notification, listens: impl Fn(&Visitor) -> bool) {
+        self.notify_all_but(None, notification, listens);
+    }
+
+    pub(crate) fn notify_all_but(
+        &self,
+        left_out: Option<u64>,
+        notification: &Notification,
+        listens: impl Fn(&Visitor) -> bool,
+    ) {
         let text = written(notification);
 
         for connection in self.all() {
-            if listens(&connection.visitor()) {
+            if Some(connection.id) != left_out && listens(&connection.visitor()) {
                 connection.send(Frame::Text {
                     text: text.clone(),
                     unread: None,

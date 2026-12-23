@@ -1,13 +1,13 @@
 use serde_json::{Map, Value, json};
 
 use super::{
-    Departure, Klippy,
+    Departure, Event, Klippy,
     jobs::{DONE, Job, Outcome, Step, Wait, lines},
 };
 use crate::{
     command::Command,
     heater::HeaterName,
-    macros::{NAMES, object_name},
+    macros::{NAMES, RemoteCall, object_name},
     position::Axis,
     refusal::Refusal,
 };
@@ -139,6 +139,10 @@ impl Klippy {
 
         if command.is_extended() && !name.is_empty() {
             command.read_options()?;
+        }
+
+        if let Some(call) = RemoteCall::made_by(&name, &command) {
+            self.events.push(Event::RemoteCall(call));
         }
 
         if let Some(script) = self.macros.expand(&name, &command) {

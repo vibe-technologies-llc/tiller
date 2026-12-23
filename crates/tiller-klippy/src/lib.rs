@@ -23,7 +23,7 @@ pub use self::{
     error::KlippyError,
     events::{Events, KlippyEvent},
     klippy::Klippy,
-    remote_methods::RemoteMethod,
+    remote_methods::{Registration, RemoteCalls, RemoteMethod},
     snapshot::{Peer, Snapshot},
     socket::{SocketReader, SocketWriter},
     subscription::{Hold, Subscription},

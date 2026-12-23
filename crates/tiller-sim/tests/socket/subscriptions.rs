@@ -189,3 +189,27 @@ async fn a_remote_method_is_called_on_the_connection_that_registered_it() {
         "no client registered the remote method reboot"
     );
 }
+
+#[tokio::test]
+async fn a_macro_calls_a_remote_method_before_the_commands_after_it_run() {
+    let bench = Bench::ready();
+    let mut client = bench.connect().await;
+
+    client
+        .call(
+            "register_remote_method",
+            json!({"response_template": {"action": "beep"}, "remote_method": "beep"}),
+        )
+        .await
+        .unwrap();
+
+    let running = client
+        .run("CALL_REMOTE_METHOD METHOD=beep FREQUENCY=300\nCALL_REMOTE_METHOD METHOD=nobodys\nG28")
+        .await;
+
+    assert_eq!(
+        client.updates().await,
+        [json!({"action": "beep", "params": {"frequency": "300"}})]
+    );
+    assert!(!client.has_reply(running).await);
+}

@@ -114,11 +114,7 @@ impl Klippy {
 
         self.link.ask_for_remote_method(name);
 
-        Ok(RemoteMethod {
-            klippy: self.clone(),
-            name: name.to_owned(),
-            receiver,
-        })
+        Ok(RemoteMethod::new(self.clone(), name.to_owned(), receiver))
     }
 
     pub async fn bridge(&self) -> Result<Bridge, KlippyError> {

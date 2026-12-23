@@ -1,0 +1,30 @@
+use std::future::pending;
+
+use tiller_klippy::{KlippyError, RemoteMethod};
+
+use crate::App;
+
+pub struct OfferedToMacros(Option<RemoteMethod>);
+
+impl OfferedToMacros {
+    pub fn named(app: &App, name: &str) -> Self {
+        let method = app
+            .klippy()
+            .register_remote_method(name)
+            .inspect_err(|error| tracing::error!(%error, "macros cannot call it"))
+            .ok();
+
+        Self(method)
+    }
+
+    pub async fn is_called(&mut self) {
+        let Some(method) = &mut self.0 else {
+            return pending().await;
+        };
+
+        match method.next().await {
+            Ok(_) | Err(KlippyError::Missed { .. }) => {}
+            Err(_) => pending().await,
+        }
+    }
+}

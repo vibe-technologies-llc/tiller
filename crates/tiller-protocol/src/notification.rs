@@ -6,6 +6,8 @@ use crate::{
     StatusTree,
     calls::{
         access::Username,
+        announcements::{AnnouncementId, AnnouncementsChanged},
+        extensions::AgentEvent,
         files::FileChange,
         history::HistoryChange,
         job_queue::JobQueueChange,
@@ -31,6 +33,10 @@ pub enum Notification {
     CpuThrottled { state: Throttled },
     ServiceStateChanged { services: ServiceStates },
     WebcamsChanged { list: WebcamList },
+    AgentEvent { event: AgentEvent },
+    AnnouncementsChanged { change: AnnouncementsChanged },
+    AnnouncementDismissed { entry: AnnouncementId },
+    AnnouncementWoke { entry: AnnouncementId },
     Unrecognised { method: String, params: Value },
 }
 
@@ -62,6 +68,10 @@ const PROC_STAT_UPDATE: &str = "notify_proc_stat_update";
 const CPU_THROTTLED: &str = "notify_cpu_throttled";
 const SERVICE_STATE_CHANGED: &str = "notify_service_state_changed";
 const WEBCAMS_CHANGED: &str = "notify_webcams_changed";
+const AGENT_EVENT: &str = "notify_agent_event";
+const ANNOUNCEMENT_UPDATE: &str = "notify_announcement_update";
+const ANNOUNCEMENT_DISMISSED: &str = "notify_announcement_dismissed";
+const ANNOUNCEMENT_WAKE: &str = "notify_announcement_wake";
 
 impl Notification {
     pub fn read(method: &str, params: Value) -> Result<Self, NotificationError> {
@@ -119,6 +129,22 @@ impl Notification {
                 list: argument(method, &params, 0)?,
             },
 
+            AGENT_EVENT => Self::AgentEvent {
+                event: argument(method, &params, 0)?,
+            },
+
+            ANNOUNCEMENT_UPDATE => Self::AnnouncementsChanged {
+                change: argument(method, &params, 0)?,
+            },
+
+            ANNOUNCEMENT_DISMISSED => Self::AnnouncementDismissed {
+                entry: argument(method, &params, 0)?,
+            },
+
+            ANNOUNCEMENT_WAKE => Self::AnnouncementWoke {
+                entry: argument(method, &params, 0)?,
+            },
+
             _ => Self::Unrecognised {
                 method: method.to_owned(),
                 params,
@@ -143,6 +169,10 @@ impl Notification {
             Self::CpuThrottled { .. } => CPU_THROTTLED,
             Self::ServiceStateChanged { .. } => SERVICE_STATE_CHANGED,
             Self::WebcamsChanged { .. } => WEBCAMS_CHANGED,
+            Self::AgentEvent { .. } => AGENT_EVENT,
+            Self::AnnouncementsChanged { .. } => ANNOUNCEMENT_UPDATE,
+            Self::AnnouncementDismissed { .. } => ANNOUNCEMENT_DISMISSED,
+            Self::AnnouncementWoke { .. } => ANNOUNCEMENT_WAKE,
             Self::Unrecognised { method, .. } => method,
         }
     }
@@ -164,6 +194,13 @@ impl Notification {
             Self::CpuThrottled { state } => json!([state]),
             Self::ServiceStateChanged { services } => json!([services]),
             Self::WebcamsChanged { list } => json!([list]),
+            Self::AgentEvent { event } => json!([event]),
+            Self::AnnouncementsChanged { change } => json!([change]),
+
+            Self::AnnouncementDismissed { entry } | Self::AnnouncementWoke { entry } => {
+                json!([entry])
+            }
+
             Self::Unrecognised { params, .. } => params.clone(),
         }
     }
@@ -213,6 +250,63 @@ mod tests {
             let read = Notification::read(notification.method(), notification.params()).unwrap();
 
             assert_eq!(read, notification);
+        }
+    }
+
+    #[test]
+    fn the_notifications_moonraker_documents_are_read_and_written_as_they_stand() {
+        let documented = [
+            (
+                AGENT_EVENT,
+                json!([{
+                    "agent": "moonagent",
+                    "event": "connected",
+                    "data": {
+                        "name": "moonagent",
+                        "version": "0.0.1",
+                        "type": "agent",
+                        "url": "https://example.org/moontest"
+                    }
+                }]),
+            ),
+            (
+                AGENT_EVENT,
+                json!([{"agent": "moonagent", "event": "disconnected"}]),
+            ),
+            (
+                ANNOUNCEMENT_UPDATE,
+                json!([{
+                    "entries": [{
+                        "entry_id": "example/moonlight/issue/3",
+                        "url": "https://example.org/moonlight/issues/3",
+                        "title": "Test announcement 3",
+                        "description": "Test Description",
+                        "priority": "normal",
+                        "date": 1_647_459_219.0,
+                        "dismissed": false,
+                        "date_dismissed": null,
+                        "dismiss_wake": null,
+                        "source": "moonlight",
+                        "feed": "moonlight"
+                    }]
+                }]),
+            ),
+            (
+                ANNOUNCEMENT_DISMISSED,
+                json!([{"entry_id": "example/moonlight/issue/3"}]),
+            ),
+            (
+                ANNOUNCEMENT_WAKE,
+                json!([{"entry_id": "example/moonlight/issue/3"}]),
+            ),
+        ];
+
+        for (method, params) in documented {
+            let read = Notification::read(method, params.clone()).unwrap();
+
+            assert!(!matches!(read, Notification::Unrecognised { .. }));
+            assert_eq!(read.method(), method);
+            assert_eq!(read.params(), params);
         }
     }
 

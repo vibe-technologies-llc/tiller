@@ -21,7 +21,7 @@ use crate::{
     heater::{HOTTEST_BED, HOTTEST_EXTRUDER, Heater, HeaterName, Sensor},
     idle::Idle,
     led::Led,
-    macros::Macros,
+    macros::{Macros, RemoteCall},
     mesh::{BedMesh, Profiles},
     plant::{BED_ELEMENT, EXTRUDER_ELEMENT, Plant, Powers},
     print_stats::PrintStats,
@@ -40,6 +40,7 @@ const HOTEND_FAN_ABOVE: f64 = 50.0;
 #[derive(Clone, Debug, PartialEq)]
 pub enum Event {
     Output(String),
+    RemoteCall(RemoteCall),
     Answer {
         asker: Asker,
         outcome: Result<Value, Refusal>,

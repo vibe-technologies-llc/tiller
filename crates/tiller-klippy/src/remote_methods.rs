@@ -46,22 +46,48 @@ impl RemoteMethods {
 
 #[derive(Debug)]
 pub struct RemoteMethod {
-    pub(crate) klippy: Klippy,
-    pub(crate) name: String,
-    pub(crate) receiver: Receiver<Arguments>,
+    registration: Registration,
+    calls: RemoteCalls,
 }
 
 impl RemoteMethod {
+    pub(crate) fn new(klippy: Klippy, name: String, receiver: Receiver<Arguments>) -> Self {
+        Self {
+            registration: Registration { klippy, name },
+            calls: RemoteCalls(receiver),
+        }
+    }
+
     pub fn name(&self) -> &str {
-        &self.name
+        &self.registration.name
     }
 
     pub async fn next(&mut self) -> Result<Arguments, KlippyError> {
-        next_of(&mut self.receiver).await
+        self.calls.next().await
+    }
+
+    pub fn split(self) -> (Registration, RemoteCalls) {
+        (self.registration, self.calls)
     }
 }
 
-impl Drop for RemoteMethod {
+#[derive(Debug)]
+pub struct RemoteCalls(Receiver<Arguments>);
+
+impl RemoteCalls {
+    pub async fn next(&mut self) -> Result<Arguments, KlippyError> {
+        next_of(&mut self.0).await
+    }
+}
+
+#[derive(Debug)]
+#[must_use = "the name is given back when it is dropped"]
+pub struct Registration {
+    klippy: Klippy,
+    name: String,
+}
+
+impl Drop for Registration {
     fn drop(&mut self) {
         self.klippy.link.remote_methods.remove(&self.name);
     }

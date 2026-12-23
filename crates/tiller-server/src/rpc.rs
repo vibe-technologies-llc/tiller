@@ -4,18 +4,35 @@ use tiller_protocol::{ErrorCode, RpcError};
 
 use crate::{ApiError, Context};
 
+struct Failure {
+    error: RpcError,
+    data: Option<Value>,
+}
+
+impl Failure {
+    fn new(code: ErrorCode, message: &str) -> Self {
+        Self {
+            error: RpcError {
+                code,
+                message: message.to_owned(),
+            },
+            data: None,
+        }
+    }
+}
+
 pub async fn answer(context: &Context, message: &[u8]) -> Option<String> {
     match serde_json::from_slice(message) {
         Ok(Value::Array(requests)) => {
             let answers = requests
                 .into_iter()
-                .map(|request| answer_one(context, request));
+                .map(|request| answer_one(context, request, message.len()));
             let replies: Vec<Value> = join_all(answers).await.into_iter().flatten().collect();
 
             (!replies.is_empty()).then(|| Value::Array(replies).to_string())
         }
 
-        Ok(request) => answer_one(context, request)
+        Ok(request) => answer_one(context, request, message.len())
             .await
             .map(|reply| reply.to_string()),
 
@@ -23,7 +40,7 @@ pub async fn answer(context: &Context, message: &[u8]) -> Option<String> {
     }
 }
 
-async fn answer_one(context: &Context, request: Value) -> Option<Value> {
+async fn answer_one(context: &Context, request: Value, size: usize) -> Option<Value> {
     let Value::Object(mut request) = request else {
         return Some(invalid_request(Value::Null));
     };
@@ -37,23 +54,33 @@ async fn answer_one(context: &Context, request: Value) -> Option<Value> {
     let method = match request.remove("method") {
         Some(Value::String(method)) => method,
         Some(_) => return Some(invalid_request(id)),
-        None => return None,
+
+        None => {
+            if let Some(connection) = &context.connection {
+                context
+                    .app
+                    .agents()
+                    .take_answer(&context.app, connection, &id, request, size);
+            }
+
+            return None;
+        }
     };
 
     let outcome = call(context, &method, request.remove("params")).await;
 
-    if let Err(error) = &outcome {
-        tracing::debug!(method, code = error.code.0, "refused a call");
+    if let Err(failure) = &outcome {
+        tracing::debug!(method, code = failure.error.code.0, "refused a call");
     }
 
     match outcome {
         Ok(_) if id.is_null() => None,
         Ok(result) => Some(reply(id, "result", result)),
-        Err(error) => Some(failure(id, error)),
+        Err(failure) => Some(failed(id, failure)),
     }
 }
 
-async fn call(context: &Context, method: &str, params: Option<Value>) -> Result<Value, RpcError> {
+async fn call(context: &Context, method: &str, params: Option<Value>) -> Result<Value, Failure> {
     context.handler_of(method)?;
 
     let params = match params {
@@ -61,10 +88,7 @@ async fn call(context: &Context, method: &str, params: Option<Value>) -> Result<
         Some(Value::Object(params)) => params,
 
         Some(_) => {
-            return Err(RpcError {
-                code: ErrorCode::INVALID_PARAMS,
-                message: "Invalid params:".to_owned(),
-            });
+            return Err(Failure::new(ErrorCode::INVALID_PARAMS, "Invalid params:"));
         }
     };
 
@@ -81,20 +105,18 @@ fn invalid_request(id: Value) -> Value {
 }
 
 fn refusal(id: Value, code: ErrorCode, message: &str) -> Value {
-    failure(
-        id,
-        RpcError {
-            code,
-            message: message.to_owned(),
-        },
-    )
+    failed(id, Failure::new(code, message))
 }
 
-fn failure(id: Value, error: RpcError) -> Value {
-    let error = Map::from_iter([
+fn failed(id: Value, Failure { error, data }: Failure) -> Value {
+    let mut error = Map::from_iter([
         ("code".to_owned(), Value::from(error.code.0)),
         ("message".to_owned(), Value::from(error.message)),
     ]);
+
+    if let Some(data) = data {
+        error.insert("data".to_owned(), data);
+    }
 
     reply(id, "error", Value::Object(error))
 }
@@ -107,7 +129,7 @@ fn reply(id: Value, outcome: &str, value: Value) -> Value {
     ]))
 }
 
-impl From<ApiError> for RpcError {
+impl From<ApiError> for Failure {
     fn from(error: ApiError) -> Self {
         let code = match error.status().as_u16() {
             404 => ErrorCode::METHOD_NOT_FOUND,
@@ -116,8 +138,11 @@ impl From<ApiError> for RpcError {
         };
 
         Self {
-            code,
-            message: error.to_string(),
+            error: RpcError {
+                code,
+                message: error.to_string(),
+            },
+            data: error.words_of_the_agent().cloned(),
         }
     }
 }

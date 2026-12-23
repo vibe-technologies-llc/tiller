@@ -36,6 +36,12 @@ pub struct Limits {
     pub keep_job_every: Duration,
     pub queued_jobs: usize,
     pub load_after_startup: Duration,
+    pub calls_per_agent: usize,
+    pub agent_answer: Duration,
+    pub agent_answer_bytes: usize,
+    pub methods_per_agent: usize,
+    pub power_waits_for_a_print: Duration,
+    pub rest_before_power: Duration,
 }
 
 impl Default for Limits {
@@ -76,6 +82,12 @@ impl Default for Limits {
             keep_job_every: Duration::from_mins(5),
             queued_jobs: 1000,
             load_after_startup: Duration::from_secs(1),
+            calls_per_agent: 64,
+            agent_answer: Duration::from_mins(2),
+            agent_answer_bytes: 1024 * 1024,
+            methods_per_agent: 64,
+            power_waits_for_a_print: Duration::from_hours(1),
+            rest_before_power: Duration::from_secs(5),
         }
     }
 }

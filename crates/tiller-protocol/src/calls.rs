@@ -1,5 +1,7 @@
 pub mod access;
+pub mod announcements;
 pub mod database;
+pub mod extensions;
 pub mod files;
 pub mod history;
 pub mod job_queue;

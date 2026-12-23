@@ -1,6 +1,8 @@
 mod access;
+mod announcements;
 mod data_store;
 mod database;
+mod extensions;
 mod files;
 mod history;
 mod job_queue;
@@ -18,10 +20,12 @@ use crate::{App, Registry, RegistryError, print};
 
 type Registration = fn(&mut Registry) -> Result<(), RegistryError>;
 
-const REGISTRATIONS: [Registration; 10] = [
+const REGISTRATIONS: [Registration; 12] = [
     access::register,
+    announcements::register,
     data_store::register,
     database::register,
+    extensions::register,
     files::register,
     history::register,
     job_queue::register,
@@ -47,6 +51,7 @@ pub async fn run(app: &App) -> Infallible {
         never = data_store::run(app) => never,
         never = history::run(app) => never,
         never = job_queue::run(app) => never,
+        never = machine::run(app) => never,
         never = print::follow(app) => never,
     }
 }

@@ -3,6 +3,7 @@ paths:
   - "crates/tiller-machine/**"
   - "crates/tiller-server/src/host.rs"
   - "crates/tiller-server/src/components/machine.rs"
+  - "crates/tiller-server/src/components/machine/**"
   - "packaging/tillerd.rules"
 ---
 
@@ -34,6 +35,15 @@ paths:
 - **Our journal is read with `/usr/bin/journalctl`, for our own unit only**, one reading at a time, the last 5000 lines,
   2 MiB and ten seconds at most. Without the program, the unit or permission there is none: a journal kept only in
   memory (`/run/log/journal`) is closed to an ordinary user.
+
+## Power
+
+- **`switch_power` is the one way to it**, for the endpoints and for the macros that call `shutdown_machine` and
+  `reboot_machine`, and refuses during a print.
+- **`from_macros.rs` serves those two.** Klipper waits for no answer, so a refusal is logged and told in the console. Status is up
+  to a quarter of a second old, so `print().catch_up()` asks Klipper itself before anything is done.
+- **`after_print.rs` decides about what waits for a print's end** (safety.md), without clock or link. One wish waits at a time;
+  the last one asked for counts.
 
 ## Load
 

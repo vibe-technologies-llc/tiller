@@ -23,10 +23,10 @@ use tiller_server::{Host, Limits};
 use tiller_sim::Arrival;
 use tokio::{
     sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel},
-    time::sleep,
+    time::{sleep, timeout},
 };
 
-use crate::bench::Bench;
+use crate::bench::{Bench, Client, PATIENCE};
 
 const RESTART: &str = "machine.services.restart";
 const STOP: &str = "machine.services.stop";
@@ -195,11 +195,22 @@ impl Computer {
     fn done(&self) -> Vec<String> {
         self.done.lock().clone()
     }
+
+    async fn does(&self, deed: &str) {
+        let is_done = timeout(PATIENCE, async {
+            while !self.done().iter().any(|done| done == deed) {
+                sleep(Duration::from_millis(5)).await;
+            }
+        });
+
+        assert!(is_done.await.is_ok(), "nobody asked to {deed}");
+    }
 }
 
 async fn bench_on(host: Host) -> Bench {
     let limits = Limits {
         sample_every: Duration::from_millis(10),
+        rest_before_power: Duration::from_millis(50),
         ..Limits::default()
     };
     let bench = Bench::start_on(host, Arrival::Ready, limits).await;
@@ -452,5 +463,165 @@ async fn a_computer_that_tells_nothing_still_answers_every_reading() {
     assert_eq!(
         client.ask("machine.reboot", json!({})).await.unwrap_err().0,
         503
+    );
+}
+
+const REBOOT_FROM_A_MACRO: &str = "CALL_REMOTE_METHOD METHOD=reboot_machine";
+const PUT_OFF: &str = "// A macro asked to restart this computer. That is done once the print of \
+                       end.gcode has ended.";
+
+async fn hears_line(client: &mut Client, beginning: &str) {
+    while !client.hears("notify_gcode_response").await[0]
+        .as_str()
+        .unwrap()
+        .starts_with(beginning)
+    {}
+}
+
+fn write_a_print_that_ends_in_a_reboot(bench: &Bench) {
+    bench.write_gcode(
+        "end.gcode",
+        &format!("G28\nG1 X200 F300\n{REBOOT_FROM_A_MACRO}\nTURN_OFF_HEATERS\nG1 X0\nG1 X200\n"),
+    );
+}
+
+async fn printed_until_the_reboot_is_put_off(host: Host) -> (Bench, Client) {
+    let bench = bench_on(host).await;
+    let mut client = bench.connect().await;
+
+    write_a_print_that_ends_in_a_reboot(&bench);
+    client
+        .ask("printer.print.start", json!({"filename": "end.gcode"}))
+        .await
+        .unwrap();
+    bench.advance(10.0);
+    bench.sees_job(JobState::Printing).await;
+    bench.advance(60.0);
+    hears_line(&mut client, PUT_OFF).await;
+
+    (bench, client)
+}
+
+#[tokio::test]
+async fn a_macro_powers_the_computer_when_nothing_is_printed() {
+    let (computer, host) = Computer::build(false);
+    let bench = bench_on(host).await;
+    let mut client = bench.connect().await;
+
+    client.run(REBOOT_FROM_A_MACRO).await.unwrap();
+    computer.does("restart this computer").await;
+    client
+        .run("CALL_REMOTE_METHOD METHOD=shutdown_machine")
+        .await
+        .unwrap();
+    computer.does("shut this computer down").await;
+
+    assert_eq!(
+        computer.done(),
+        ["restart this computer", "shut this computer down"]
+    );
+}
+
+#[tokio::test]
+async fn a_macro_at_the_end_of_a_print_powers_the_computer_once_the_print_is_over() {
+    let (computer, host) = Computer::build(false);
+    let (bench, _client) = printed_until_the_reboot_is_put_off(host).await;
+
+    bench.sees_job(JobState::Printing).await;
+    sleep(Duration::from_millis(150)).await;
+
+    assert_eq!(computer.done(), Vec::<String>::new());
+
+    bench.advance(300.0);
+    bench.sees_job(JobState::Complete).await;
+    computer.does("restart this computer").await;
+}
+
+async fn cancel_and_print_another(bench: &Bench, client: &mut Client) {
+    let cancelling = client
+        .call_until_klipper_has_it("printer.print.cancel")
+        .await;
+
+    bench.advance(60.0);
+    client.reply_to(cancelling).await.unwrap();
+    bench.sees_job(JobState::Cancelled).await;
+    bench.write_long_print("long.gcode");
+    client
+        .run("SDCARD_PRINT_FILE FILENAME=long.gcode")
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn another_print_calls_off_what_a_macro_put_off() {
+    let (computer, host) = Computer::build(false);
+    let (bench, mut client) = printed_until_the_reboot_is_put_off(host).await;
+
+    cancel_and_print_another(&bench, &mut client).await;
+    bench.advance(10.0);
+    hears_line(
+        &mut client,
+        "!! A macro asked to restart this computer. That is not done: another print has begun",
+    )
+    .await;
+    sleep(Duration::from_millis(150)).await;
+
+    assert_eq!(computer.done(), Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn a_print_begun_since_klipper_last_told_its_status_calls_it_off_too() {
+    let (computer, host) = Computer::build(false);
+    let (bench, mut client) = printed_until_the_reboot_is_put_off(host).await;
+
+    cancel_and_print_another(&bench, &mut client).await;
+    hears_line(
+        &mut client,
+        "!! A macro asked to restart this computer. That is not done: ",
+    )
+    .await;
+
+    assert_eq!(computer.done(), Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn a_stop_calls_off_what_a_macro_put_off() {
+    let (computer, host) = Computer::build(false);
+    let (bench, mut client) = printed_until_the_reboot_is_put_off(host).await;
+
+    client
+        .ask("printer.emergency_stop", json!({}))
+        .await
+        .unwrap();
+    bench.advance(1.0);
+    hears_line(
+        &mut client,
+        "!! A macro asked to restart this computer. That is not done: Klipper is not there to \
+         say how the print ended",
+    )
+    .await;
+    sleep(Duration::from_millis(150)).await;
+
+    assert_eq!(computer.done(), Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn why_a_macro_was_not_obeyed_is_said_and_kept_in_the_console() {
+    let bench = Bench::ready().await;
+    let mut client = bench.connect().await;
+    let told = "!! A macro asked to restart this computer. That is not done: ";
+
+    client.run(REBOOT_FROM_A_MACRO).await.unwrap();
+
+    let line = client.hears("notify_gcode_response").await[0].clone();
+    let kept = client.ask("server.gcode_store", json!({})).await.unwrap();
+
+    assert!(line.as_str().unwrap().starts_with(told), "{line}");
+    assert!(
+        kept["gcode_store"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|kept| kept["message"] == line && kept["type"] == "response")
     );
 }

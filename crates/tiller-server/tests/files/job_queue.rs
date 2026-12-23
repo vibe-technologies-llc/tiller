@@ -197,6 +197,27 @@ impl Queued {
         reply.json()["result"].take()
     }
 
+    async fn a_macro_calls(&mut self, method: &str, until: &str) {
+        let script = format!("CALL_REMOTE_METHOD METHOD={method}");
+
+        self.listener
+            .client
+            .send("printer.gcode.script", json!({"script": script}))
+            .await;
+
+        let is_done = async {
+            let done = self.listener.hears_state(until);
+
+            tokio::pin!(done);
+
+            while timeout(Duration::from_millis(5), &mut done).await.is_err() {
+                self.printer.klipper().advance(A_MOMENT / 10).unwrap();
+            }
+        };
+
+        timeout(PATIENCE, is_done).await.unwrap();
+    }
+
     async fn status(&self) -> Value {
         self.printer.get("/server/job_queue/status").await.json()["result"].take()
     }
@@ -947,5 +968,33 @@ async fn more_jobs_than_the_queue_holds_are_refused() {
     assert_eq!(
         (refused.status, refused.message()),
         (400, "the job queue holds at most 2 jobs".to_owned())
+    );
+}
+
+#[tokio::test]
+async fn macros_pause_the_queue_and_start_it() {
+    let mut queued = Queued::with(automatic()).await;
+
+    queued.printer.put(
+        "gcodes/restless.gcode",
+        format!("G28\n{}", "G1 X1 F300\nG1 X0\n".repeat(2000)),
+    );
+    queued.printer.starts_to_print("restless.gcode").await;
+    queued.post(&["b.gcode"]).await;
+    queued.listener.hears_state("ready").await;
+    queued.a_macro_calls("pause_job_queue", "paused").await;
+    queued.a_macro_calls("start_job_queue", "ready").await;
+    queued.a_macro_calls("pause_job_queue", "paused").await;
+    queued.finish_the_print();
+    queued.printer.sees_job(JobState::Complete).await;
+
+    assert_eq!(starts_in(&queued.scripts()), [&printing("restless.gcode")]);
+
+    queued.a_macro_calls("start_job_queue", "starting").await;
+    queued.listener.hears_state("paused").await;
+
+    assert_eq!(
+        starts_in(&queued.scripts()),
+        [&printing("restless.gcode"), &printing("b.gcode")]
     );
 }

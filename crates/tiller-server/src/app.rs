@@ -6,8 +6,9 @@ use tiller_machine::Machine;
 use tiller_protocol::Notification;
 
 use crate::{
-    Access, Connections, Host, Limits, PrintWatch, RecentLog, ServerError, StoreWork,
+    Access, Connection, Connections, Host, Limits, PrintWatch, RecentLog, ServerError, StoreWork,
     access::Purpose,
+    agents::Agents,
     components,
     data_store::DataStore,
     files::{FileWork, KlippersPlaces},
@@ -30,6 +31,7 @@ struct Shared {
     registry: Registry,
     access: Access,
     connections: Arc<Connections>,
+    agents: Agents,
     files: FileWork,
     gcodes: GcodeWork,
     store: StoreWork,
@@ -92,6 +94,7 @@ impl App {
             registry,
             access,
             connections: Arc::new(Connections::new(limits.clone())),
+            agents: Agents::default(),
             limits,
         })))
     }
@@ -118,6 +121,10 @@ impl App {
 
     pub fn connections(&self) -> &Arc<Connections> {
         &self.0.connections
+    }
+
+    pub(crate) fn agents(&self) -> &Agents {
+        &self.0.agents
     }
 
     pub fn files(&self) -> &FileWork {
@@ -164,5 +171,12 @@ impl App {
         self.connections().notify(notification, |visitor| {
             self.access().admit(visitor, Purpose::Listen).is_ok()
         });
+    }
+
+    pub(crate) fn notify_others(&self, connection: &Connection, notification: &Notification) {
+        self.connections()
+            .notify_all_but(Some(connection.id()), notification, |visitor| {
+                self.access().admit(visitor, Purpose::Listen).is_ok()
+            });
     }
 }

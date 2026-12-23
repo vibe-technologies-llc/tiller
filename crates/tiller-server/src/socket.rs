@@ -22,6 +22,7 @@ use tokio::{
 use crate::{
     ApiError, App, Connection, Context, Limits,
     access::{Moment, Purpose},
+    agents::Leaving,
     answered::{Answering, answering},
     connection::{Frame, Open},
     detached::start_in_turn,
@@ -60,6 +61,7 @@ pub async fn upgrade(
         .max_frame_size(longest)
         .on_upgrade(async move |socket| {
             let (open, frames) = app.connections().open(visitor, place);
+            let _leaving = Leaving::of(&app, &open.connection);
 
             serve(&app, &open, frames, socket).await;
         }))

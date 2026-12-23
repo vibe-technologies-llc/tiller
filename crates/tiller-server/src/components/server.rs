@@ -18,10 +18,12 @@ use crate::{
     app::MOONRAKER_VERSION, params::NoParams,
 };
 
-const COMPONENTS: [&str; 13] = [
+const COMPONENTS: [&str; 15] = [
+    "announcements",
     "authorization",
     "data_store",
     "database",
+    "extensions",
     "file_manager",
     "history",
     "job_queue",
@@ -147,8 +149,18 @@ async fn identify(
         "a client introduced itself"
     );
 
+    let is_agent = client.kind == ClientKind::Agent;
+
     connection.identify(client)?;
     context.app.connections().welcome(&connection, visitor)?;
+
+    if is_agent {
+        context
+            .app
+            .agents()
+            .join(&context.app, &connection)
+            .inspect_err(|_| connection.forget_introduction())?;
+    }
 
     Ok(Identified {
         connection_id: connection.id(),

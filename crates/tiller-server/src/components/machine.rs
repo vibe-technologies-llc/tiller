@@ -1,3 +1,6 @@
+mod after_print;
+mod from_macros;
+
 use serde::Deserialize;
 use tiller_machine::{PowerAction, ServiceAction};
 use tiller_protocol::{
@@ -10,8 +13,10 @@ use tiller_protocol::{
     },
 };
 
+pub use self::from_macros::run;
 use crate::{
-    ApiError, Context, Registry, RegistryError, Route, host::find_klippers_unit, params::NoParams,
+    ApiError, App, Context, Registry, RegistryError, Route, host::find_klippers_unit,
+    params::NoParams,
 };
 
 const DONE: &str = "ok";
@@ -180,14 +185,17 @@ async fn act(
 }
 
 async fn power(context: Context, action: PowerAction) -> Result<&'static str, ApiError> {
-    let print = context.app.print();
-    let machine = context.app.host().machine();
-
-    machine.refuse_inside_a_container(action).await?;
-    print.refuse_if_on()?;
-
-    tracing::info!(%action, "a client asked for it");
-    machine.power(action).await?;
+    tracing::info!(%action, "a client asks for it");
+    switch_power(&context.app, action).await?;
 
     Ok(DONE)
+}
+
+async fn switch_power(app: &App, action: PowerAction) -> Result<(), ApiError> {
+    let machine = app.host().machine();
+
+    machine.refuse_inside_a_container(action).await?;
+    app.print().refuse_if_on()?;
+
+    Ok(machine.power(action).await?)
 }

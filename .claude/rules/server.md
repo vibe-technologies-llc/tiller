@@ -180,11 +180,33 @@ only for a parameter typed `Value`, which gets what was sent.
   deleted or replaced, the job stays in the queue and the queue halts.
 - **Why it halted is a line in the console** (`// Job queue paused: ...`), since every client shows that and Moonraker's
   shapes have no place for it. Said only if jobs are waiting.
+- **Macros have `pause_job_queue` and `start_job_queue`**, which do what the two buttons do. Called during a print, `start`
+  only makes the queue ready for its end.
 - **Commands take turns** in the order they were sent, since adding looks at the disk; a pause and a halt wait for nobody.
 - **The queue is gone with `tillerd`**, as in Moonraker. It holds `Limits::queued_jobs`, as each change sends all of it.
 - **Who queued a job started it**, in the history. With `[files] queue_gcode_uploads` an upload with `print=true` that could
   not be started is queued, whatever refused it, as in Moonraker. One whose answer was lost with the link is not: it may
   be printing.
+
+## Agents
+
+- **`agents.rs` holds who is an agent**: a connection that identified as one, with a name nobody else here has. A name whose
+  holder is gone or no longer admitted is free, so a user signed out loses it. Being admitted is asked at each use, as
+  `Purpose::Listen`.
+- **An agent is an outsider with a socket.** A call to it carries an id of ours, looked up only among the calls put to that
+  agent; any other answer is dropped and logged. It speaks under its own name alone, and `connected` and
+  `disconnected` are ours to say.
+- **Nobody waits on an agent but who asked it**: a call to it is queued like any reply, and its answer is matched in
+  `rpc.rs` in the turn it arrives. `Limits` bounds the calls waiting (`calls_per_agent`), the time (`agent_answer`), the size
+  (`agent_answer_bytes`) and the methods it offers. When it goes, `Leaving` ends its calls at once and nothing is asked again.
+- **An agent's error keeps its words**: a 424 with the agent's own error as `data`, as in Moonraker, over HTTP too.
+- **A method offered to macros is one of ours to give once.** Ours and other agents' are refused; what Klipper's other
+  clients hold cannot be known (`klippy.md`).
+
+## Announcements
+
+- **`tillerd` fetches nothing.** The list is empty, `update` answers 501 and says why, and the feeds a client adds are kept under
+  Moonraker's own key. The component is listed all the same: Mainsail and Fluidd ask only for the list, and take an empty one.
 
 ## The history
 

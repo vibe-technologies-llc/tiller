@@ -1,3 +1,4 @@
+mod from_macros;
 mod loading;
 
 use std::{convert::Infallible, future::pending};
@@ -43,7 +44,7 @@ pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
     registry.add(
         StartJobQueue::METHOD,
         Some(Route::post("/server/job_queue/start")),
-        start,
+        start_when_asked,
     )?;
     registry.add(
         JumpJobQueue::METHOD,
@@ -94,16 +95,22 @@ async fn pause(context: Context, _params: NoParams) -> Result<JobQueueStatus, Ap
     Ok(told(&context.app))
 }
 
-async fn start(context: Context, _params: NoParams) -> Result<JobQueueStatus, ApiError> {
-    let app = &context.app;
-    let called_off = job_queue::look_at(app, Queue::times_called_off);
+async fn start_when_asked(context: Context, _params: NoParams) -> Result<JobQueueStatus, ApiError> {
+    start(&context.app).await;
 
-    job_queue::change_in_turn(app, |queue| {
-        queue.start(job_queue::what_the_printer_does(app), called_off);
-    })
-    .await;
+    Ok(told(&context.app))
+}
 
-    Ok(told(app))
+fn start(app: &App) -> impl Future<Output = ()> + use<> {
+    let app = app.clone();
+    let called_off = job_queue::look_at(&app, Queue::times_called_off);
+
+    async move {
+        job_queue::change_in_turn(&app, |queue| {
+            queue.start(job_queue::what_the_printer_does(&app), called_off);
+        })
+        .await;
+    }
 }
 
 async fn jump(context: Context, asked: JumpJobQueue) -> Result<JobQueueStatus, ApiError> {
@@ -116,6 +123,13 @@ async fn jump(context: Context, asked: JumpJobQueue) -> Result<JobQueueStatus, A
 }
 
 pub async fn run(app: &App) -> Infallible {
+    tokio::select! {
+        never = from_macros::run(app) => never,
+        never = go_through(app) => never,
+    }
+}
+
+async fn go_through(app: &App) -> Infallible {
     let mut events = app.klippy().events();
     let mut snapshots = app.klippy().watch();
     let mut observer = Observer::new(app);

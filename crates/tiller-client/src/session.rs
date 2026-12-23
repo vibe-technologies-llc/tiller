@@ -508,6 +508,10 @@ impl Session {
             | Notification::CpuThrottled { .. }
             | Notification::ServiceStateChanged { .. }
             | Notification::WebcamsChanged { .. }
+            | Notification::AgentEvent { .. }
+            | Notification::AnnouncementsChanged { .. }
+            | Notification::AnnouncementDismissed { .. }
+            | Notification::AnnouncementWoke { .. }
             | Notification::Unrecognised { .. } => {}
         }
     }

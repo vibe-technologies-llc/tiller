@@ -1,4 +1,5 @@
 mod access;
+mod agents;
 mod announcements;
 mod answered;
 mod api_error;
@@ -22,6 +23,7 @@ mod klipper;
 mod klippy_socket;
 mod limits;
 mod multipart;
+mod offered;
 mod origin;
 mod params;
 mod print;

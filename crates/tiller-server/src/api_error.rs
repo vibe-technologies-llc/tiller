@@ -4,7 +4,7 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use serde_json::json;
+use serde_json::{Value, json};
 use thiserror::Error;
 use tiller_files::FilesError;
 use tiller_klippy::KlippyError;
@@ -66,6 +66,41 @@ pub enum ApiError {
     InvalidClientType(String),
     #[error("Connection already identified: {name}")]
     AlreadyIdentified { name: String },
+    #[error("Agent '{0}' already registered and connected")]
+    AgentNameTaken(String),
+    #[error("Agent {0} not connected")]
+    AgentMissing(String),
+    #[error("Only connections of the 'agent' type can send events")]
+    EventsAreAgents,
+    #[error("Only connections of the 'agent' type can register methods")]
+    MethodsAreAgents,
+    #[error("Event '{0}' is reserved")]
+    EventReserved(String),
+    #[error("The 'arguments' field must contain an object or a list")]
+    UnfitAgentArguments,
+    #[error("Agent {agent} RPC error")]
+    AgentRefused { agent: String, error: Value },
+    #[error("Agent {0} disconnected before it answered")]
+    AgentLeft(String),
+    #[error("Agent {agent} did not answer within {seconds} s")]
+    AgentTookTooLong { agent: String, seconds: u64 },
+    #[error("Agent {agent} answered with more than {limit} bytes")]
+    AgentAnswerTooLarge { agent: String, limit: usize },
+    #[error("Agent {agent} has {limit} calls waiting already")]
+    AgentBusy { agent: String, limit: usize },
+    #[error("an agent registers {limit} remote methods at most")]
+    TooManyAgentMethods { limit: usize },
+    #[error("No key matching entry id: {0}")]
+    AnnouncementMissing(String),
+    #[error("No subscription for {0}")]
+    FeedUnknown(String),
+    #[error("Feed '{0}' not stored")]
+    FeedNotStored(String),
+    #[error(
+        "announcements are not fetched: tillerd takes nothing from the internet by itself, so \
+         every feed stays empty"
+    )]
+    AnnouncementsNotFetched,
     #[error("No connection associated with subscription request")]
     NobodyToSubscribe,
     #[error("Streams of klipper's are only sent over /klippysocket")]
@@ -173,7 +208,19 @@ impl ApiError {
             | Self::QueuedFileReplaced
             | Self::StartCalledOff
             | Self::PrinterIsPaused
-            | Self::Klippy(KlippyError::Refused { .. }) => StatusCode::BAD_REQUEST,
+            | Self::AgentNameTaken(_)
+            | Self::AgentMissing(_)
+            | Self::EventsAreAgents
+            | Self::MethodsAreAgents
+            | Self::EventReserved(_)
+            | Self::UnfitAgentArguments
+            | Self::TooManyAgentMethods { .. }
+            | Self::AnnouncementMissing(_)
+            | Self::FeedUnknown(_)
+            | Self::FeedNotStored(_)
+            | Self::Klippy(KlippyError::Refused { .. } | KlippyError::RemoteMethodTaken { .. }) => {
+                StatusCode::BAD_REQUEST
+            }
 
             Self::Form(error) => status_of_form(error),
             Self::Files(error) => status_of_files(error),
@@ -181,7 +228,14 @@ impl ApiError {
 
             Self::Store(error) => status_of_store(error),
 
-            Self::HandlerPanicked | Self::UnwritableReply(_) => StatusCode::INTERNAL_SERVER_ERROR,
+            Self::HandlerPanicked | Self::UnwritableReply(_) | Self::AgentLeft(_) => {
+                StatusCode::INTERNAL_SERVER_ERROR
+            }
+
+            Self::AgentRefused { .. } => StatusCode::FAILED_DEPENDENCY,
+            Self::AgentTookTooLong { .. } => StatusCode::GATEWAY_TIMEOUT,
+            Self::AgentAnswerTooLarge { .. } => StatusCode::BAD_GATEWAY,
+            Self::AnnouncementsNotFetched => StatusCode::NOT_IMPLEMENTED,
 
             Self::VerbNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
             Self::PrintNotStarted => StatusCode::CONFLICT,
@@ -193,12 +247,19 @@ impl ApiError {
             | Self::NamespaceForbidden(_)
             | Self::NamespaceProtected(_) => StatusCode::FORBIDDEN,
 
-            Self::TooManyCalls => StatusCode::TOO_MANY_REQUESTS,
+            Self::TooManyCalls | Self::AgentBusy { .. } => StatusCode::TOO_MANY_REQUESTS,
 
             Self::TooManyConnections
             | Self::KlipperNotReady
             | Self::Klippy(_)
             | Self::StoreOutOfOrder => StatusCode::SERVICE_UNAVAILABLE,
+        }
+    }
+
+    pub(crate) fn words_of_the_agent(&self) -> Option<&Value> {
+        match self {
+            Self::AgentRefused { error, .. } => Some(error),
+            _ => None,
         }
     }
 
@@ -320,8 +381,12 @@ fn status_of_machine(error: &MachineError) -> StatusCode {
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
         let status = self.status();
-        let body = json!({"error": {"code": status.as_u16(), "message": self.to_string()}});
+        let mut error = json!({"code": status.as_u16(), "message": self.to_string()});
 
-        (status, Json(body)).into_response()
+        if let Some(words) = self.words_of_the_agent() {
+            error["data"] = words.clone();
+        }
+
+        (status, Json(json!({"error": error}))).into_response()
     }
 }

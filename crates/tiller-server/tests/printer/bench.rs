@@ -286,7 +286,7 @@ impl Client {
     }
 
     pub async fn reply_to(&mut self, id: u64) -> Result<Value, (i64, String)> {
-        let is_the_reply = |message: &Value| message["id"] == id;
+        let is_the_reply = |message: &Value| message["id"] == id && message["method"].is_null();
 
         let mut reply = match self.heard.iter().position(is_the_reply) {
             Some(index) => self.heard.remove(index).unwrap(),
@@ -355,13 +355,30 @@ impl Client {
     }
 
     pub async fn hears(&mut self, method: &str) -> Value {
-        loop {
-            let mut notification = self.next_notification().await;
+        self.is_sent(method).await["params"].take()
+    }
 
-            if notification["method"] == method {
-                return notification["params"].take();
+    pub async fn is_sent(&mut self, method: &str) -> Value {
+        loop {
+            let message = self.next_notification().await;
+
+            if message["method"] == method {
+                return message;
             }
         }
+    }
+
+    pub async fn introduce(&mut self, name: &str, kind: &str) -> Result<Value, (i64, String)> {
+        self.ask(
+            "server.connection.identify",
+            json!({
+                "client_name": name,
+                "version": "0.0.1",
+                "type": kind,
+                "url": "https://example.org/agent"
+            }),
+        )
+        .await
     }
 
     pub async fn next_update(&mut self) -> (StatusTree, f64) {

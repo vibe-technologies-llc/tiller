@@ -90,3 +90,24 @@ async fn a_remote_method_is_registered_again_after_a_restart() {
 
     assert!(bench.klippy.register_remote_method("beep").is_ok());
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_name_given_back_is_free_at_once_and_ends_whoever_followed_it() {
+    let bench = Bench::ready().await;
+    let params = json!({"frequency": 300});
+
+    let (registration, mut calls) = bench.klippy.register_remote_method("beep").unwrap().split();
+
+    drop(registration);
+
+    let mut next = bench.klippy.register_remote_method("beep").unwrap();
+
+    bench.settle().await;
+    bench
+        .simulator
+        .call_remote_method("beep", params.as_object().unwrap())
+        .unwrap();
+
+    assert!(matches!(calls.next().await, Err(KlippyError::Disconnected)));
+    assert_eq!(next.next().await.unwrap()["frequency"], 300);
+}

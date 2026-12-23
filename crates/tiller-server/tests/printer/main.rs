@@ -1,3 +1,5 @@
+mod agents;
+mod announcements;
 mod bench;
 mod bridge;
 mod commands;
