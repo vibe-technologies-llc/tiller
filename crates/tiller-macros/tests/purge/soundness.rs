@@ -8,23 +8,23 @@ use crate::{
     render::{Rendered, render},
 };
 
-const ROUNDING: f64 = 0.002;
-const HOP: f64 = 2.0;
+pub const ROUNDING: f64 = 0.002;
+pub const HOP: f64 = 2.0;
 
 #[derive(Clone, Debug)]
-struct Settings {
-    style: &'static str,
-    length: f64,
-    flow: f64,
-    height: f64,
-    margin: f64,
-    bed_margin: f64,
-    tip_distance: f64,
-    retract: f64,
+pub struct Settings {
+    pub style: &'static str,
+    pub length: f64,
+    pub flow: f64,
+    pub height: f64,
+    pub margin: f64,
+    pub bed_margin: f64,
+    pub tip_distance: f64,
+    pub retract: f64,
 }
 
 impl Settings {
-    fn call(&self) -> Call {
+    pub fn call(&self) -> Call {
         let Self {
             style,
             length,
@@ -67,7 +67,7 @@ impl Settings {
     }
 }
 
-fn settings() -> impl Strategy<Value = Settings> {
+pub fn settings() -> impl Strategy<Value = Settings> {
     (
         select(vec!["line", "blob"]),
         0.5..150.0,
@@ -171,7 +171,7 @@ fn states() -> impl Strategy<Value = GcodeState> {
         )
 }
 
-fn printers() -> impl Strategy<Value = Printer> {
+pub fn printers() -> impl Strategy<Value = Printer> {
     (beds(), tools(), states()).prop_map(|(mut printer, tool, mut state)| {
         let within = |axis: usize, share: f64| {
             let span = printer.axis_maximum[axis] - printer.axis_minimum[axis];
@@ -195,11 +195,11 @@ fn printers() -> impl Strategy<Value = Printer> {
     })
 }
 
-fn plates() -> impl Strategy<Value = Vec<[f64; 4]>> {
+pub fn plates() -> impl Strategy<Value = Vec<[f64; 4]>> {
     prop::collection::vec(prop::array::uniform4(0.0..1.0), 1..5)
 }
 
-fn placed(printer: &Printer, shares: &[[f64; 4]], scale: f64) -> Vec<Rect> {
+pub fn placed(printer: &Printer, shares: &[[f64; 4]], scale: f64) -> Vec<Rect> {
     let bed = bed_in_gcode_terms(printer);
     let span: [f64; 2] = std::array::from_fn(|axis| bed.maximum[axis] - bed.minimum[axis]);
 
@@ -226,7 +226,7 @@ fn bed_in_gcode_terms(printer: &Printer) -> Rect {
     )
 }
 
-fn in_gcode_terms(area: Rect, printer: &Printer) -> Rect {
+pub fn in_gcode_terms(area: Rect, printer: &Printer) -> Rect {
     let base = printer.gcode.base;
 
     Rect::new(
@@ -235,7 +235,7 @@ fn in_gcode_terms(area: Rect, printer: &Printer) -> Rect {
     )
 }
 
-fn assert_on_the_bed(printer: &Printer, area: &Rect, inset: f64) {
+pub fn assert_on_the_bed(printer: &Printer, area: &Rect, inset: f64) {
     if printer.is_round() {
         for corner in area.corners() {
             assert!(corner[0].hypot(corner[1]) <= printer.axis_maximum[0] - inset + ROUNDING);
@@ -248,7 +248,7 @@ fn assert_on_the_bed(printer: &Printer, area: &Rect, inset: f64) {
     }
 }
 
-fn assert_plain_numbers(rendered: &Rendered) {
+pub fn assert_plain_numbers(rendered: &Rendered) {
     for line in &rendered.gcode {
         for word in line
             .strip_prefix("G1 ")
@@ -270,7 +270,7 @@ fn assert_plain_numbers(rendered: &Rendered) {
     }
 }
 
-fn assert_restored(before: &GcodeState, after: &GcodeState) {
+pub fn assert_restored(before: &GcodeState, after: &GcodeState) {
     let near = |left: f64, right: f64| (left - right).abs() < 0.000_001;
 
     assert_eq!(before.absolute_coordinates, after.absolute_coordinates);
@@ -347,7 +347,7 @@ fn assert_sound(printer: &Printer, settings: &Settings, parts: &[Rect]) -> bool 
     true
 }
 
-fn thorough() -> Config {
+pub fn thorough() -> Config {
     Config {
         cases: 512,
         failure_persistence: None,

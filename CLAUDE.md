@@ -41,7 +41,7 @@ Every app speaks the Moonraker API, so it also works against a stock Moonraker.
 | `klipper/` | Macros installed into Klipper's configuration |
 | `packaging/` | Debian/Ubuntu, Fedora and Arch packages, the systemd unit |
 | `xtask/` | `cargo xtask`: the checks and the web build |
-| `docs/purging.md` | Adaptive purging, for the printer's owner |
+| `docs/purging.md` | Adaptive purging, parking and meshing, for the printer's owner |
 | `docs/ROADMAP.md` | Open work |
 
 ## Invariants
@@ -103,7 +103,7 @@ The website needs the `wasm32-unknown-unknown` target; `wasm-bindgen` comes with
 | `files.md` | Roots, paths, uploads, metadata |
 | `machine.md` | The host: what is read where, services, power, polkit |
 | `klippy.md` | Klipper's socket and the simulator |
-| `purge.md` | Adaptive purging: the macro, the numbers, what it must never do |
+| `purge.md` | Adaptive purging, parking and meshing: the macros, the numbers, what it must never do |
 | `apps.md` | What every app shares, and how they stay alike |
 | `web.md` | Leptos, the build, how it is served |
 | `desktop.md` | GPUI, the pin, threads |

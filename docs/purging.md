@@ -1,18 +1,23 @@
 # Adaptive purging
 
-`TILLER_PURGE` primes the nozzle right beside the part about to be printed, as a line or a blob.
+Three macros that keep the start of a print close to the part:
+
+- `TILLER_PURGE` primes the nozzle right beside the part about to be printed, as a line or a blob.
+- `TILLER_PARK` waits for the nozzle's temperature where that purge will start, so it drips there and not on the way.
+- `TILLER_MESH` probes the bed only where the part will be.
 
 ## Setting it up
 
-Put `klipper/tiller-purge.cfg` beside `printer.cfg` and include it. `[exclude_object]` lets Klipper know where
-the parts are:
+Put `klipper/tiller-purge.cfg` beside `printer.cfg` and include it; all three are in it. `[exclude_object]` lets
+Klipper know where the parts are:
 
 ```
 [include tiller-purge.cfg]
 [exclude_object]
 ```
 
-Then call it in your `PRINT_START`, last, once the axes are homed and the nozzle is at temperature:
+Then call them in your `PRINT_START`, once the axes are homed: the mesh when the bed is warm, the parking just before
+the last wait, and the purge last, with the nozzle at temperature. Leave out what you do not want.
 
 ```
 [gcode_macro PRINT_START]
@@ -20,12 +25,14 @@ gcode:
   M140 S{params.BED}
   G28
   M190 S{params.BED}
+  TILLER_MESH
+  TILLER_PARK
   M109 S{params.EXTRUDER}
   TILLER_PURGE
 ```
 
 Turn on object labels in the slicer: "Label objects" in PrusaSlicer, "Exclude objects" in OrcaSlicer.
-Remove the purge line you had before.
+Remove the purge line and the `BED_MESH_CALIBRATE` you had before.
 
 ## Settings
 
@@ -54,3 +61,24 @@ bed is folded.
 
 If there is no room, it says so in the console and the print goes on without a purge. If the printer is not
 homed or the nozzle is cold, it stops with a message instead.
+
+## Parking
+
+`TILLER_PARK` moves the nozzle above the spot where `TILLER_PURGE` will start, 2 mm higher than the purge begins. The
+nozzle may be cold. It takes the same settings: what you set in the file holds for both, and what you
+write on the call of one belongs on the call of the other too, or they may choose different places.
+
+If there is no room for a purge, the nozzle stays where it is. During a paused print it refuses to move.
+
+## The mesh
+
+`TILLER_MESH` runs Klipper's `BED_MESH_CALIBRATE` over the area of the part, with fewer points for a smaller part. It
+needs a `[bed_mesh]` section and never probes outside the mesh configured there. The part is found as for the purge.
+
+Set the gap probed around the part with `adaptive_margin` in `[bed_mesh]`, or on the call: `TILLER_MESH MARGIN=5`.
+
+It probes the whole mesh, and says why, when it does not know where the part is, when the part lies too near the edge of
+the mesh, or when a `faulty_region` is in the way. Your saved `default` mesh is replaced only then, as by
+`BED_MESH_CALIBRATE` itself; a mesh of one part is not saved, or goes into a profile named `tiller_part`.
+
+If the printer is not homed, or a print is paused, it stops with a message.

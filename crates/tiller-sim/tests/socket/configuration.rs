@@ -243,3 +243,152 @@ async fn an_object_without_an_outline_brings_klipper_down() {
     );
     assert_eq!(object(&bench, "webhooks")["state"], "shutdown");
 }
+
+#[tokio::test]
+async fn a_mesh_over_a_chosen_area_covers_it_with_the_points_asked_for() {
+    let bench = Bench::ready();
+    let mut client = bench.connect().await;
+
+    client
+        .call("gcode/subscribe_output", json!({}))
+        .await
+        .unwrap();
+    run(
+        &bench,
+        &mut client,
+        "G28\nBED_MESH_CALIBRATE PROFILE=part MESH_MIN=40,50.5 MESH_MAX=100,130.5 PROBE_COUNT=4,6",
+    )
+    .await
+    .unwrap();
+
+    let output = client.output().await;
+    let mesh = object(&bench, "bed_mesh");
+    let probes: Vec<&String> = output
+        .iter()
+        .filter(|line| line.starts_with("// probe: at"))
+        .collect();
+    let rows = mesh["probed_matrix"].as_array().unwrap();
+
+    assert_eq!(probes.len(), 24);
+    assert!(probes[0].starts_with("// probe: at 40.000,50.500 "));
+    assert!(probes[23].starts_with("// probe: at 40.000,130.500 "));
+
+    assert_eq!(mesh["profile_name"], "part");
+    assert_eq!(mesh["mesh_min"], json!([40.0, 50.5]));
+    assert_eq!(mesh["mesh_max"], json!([100.0, 130.5]));
+    assert_eq!(rows.len(), 6);
+    assert!(rows.iter().all(|row| row.as_array().unwrap().len() == 4));
+}
+
+#[tokio::test]
+async fn one_probe_count_is_meant_for_both_axes_and_only_for_that_mesh() {
+    let bench = Bench::ready();
+    let mut client = bench.connect().await;
+
+    run(&bench, &mut client, "G28\nBED_MESH_CALIBRATE PROBE_COUNT=3")
+        .await
+        .unwrap();
+
+    let coarse = object(&bench, "bed_mesh");
+
+    run(&bench, &mut client, "BED_MESH_CALIBRATE")
+        .await
+        .unwrap();
+
+    let usual = object(&bench, "bed_mesh");
+
+    assert_eq!(coarse["probed_matrix"].as_array().unwrap().len(), 3);
+    assert_eq!(coarse["mesh_max"], json!([220.0, 220.0]));
+    assert_eq!(usual["probed_matrix"].as_array().unwrap().len(), 5);
+}
+
+#[tokio::test]
+async fn an_adaptive_mesh_takes_its_points_from_the_count_asked_for_and_its_area_from_the_objects()
+{
+    let bench = Bench::ready();
+    let mut client = bench.connect().await;
+
+    client.script(PART).await.unwrap();
+    run(
+        &bench,
+        &mut client,
+        "G28\nBED_MESH_CALIBRATE ADAPTIVE=1 MESH_MIN=20,20 MESH_MAX=60,60 PROBE_COUNT=10",
+    )
+    .await
+    .unwrap();
+
+    let mesh = object(&bench, "bed_mesh");
+    let rows = mesh["probed_matrix"].as_array().unwrap();
+
+    assert_eq!(mesh["mesh_min"], json!([100.0, 90.0]));
+    assert_eq!(rows.len(), 5);
+    assert_eq!(rows[0].as_array().unwrap().len(), 3);
+}
+
+#[tokio::test]
+async fn a_wrong_mesh_area_is_refused_in_klippers_words() {
+    let bench = Bench::ready();
+    let mut client = bench.connect().await;
+
+    let refusals = [
+        ("MESH_MIN=40", "Unable to parse parameter 'MESH_MIN'"),
+        ("MESH_MIN=1,2,3", "Unable to parse parameter 'MESH_MIN'"),
+        ("MESH_MAX=a,b", "Unable to parse parameter 'MESH_MAX'"),
+        ("PROBE_COUNT=", "Unable to parse parameter 'PROBE_COUNT'"),
+        ("PROBE_COUNT=4.5", "Unable to parse parameter 'PROBE_COUNT'"),
+        (
+            "PROBE_COUNT=5,5,5",
+            "Unable to parse parameter 'PROBE_COUNT'",
+        ),
+        (
+            "PROBE_COUNT=5,2",
+            "Parameter 'PROBE_COUNT' must have a minimum of 3",
+        ),
+        (
+            "PROBE_COUNT=3,7",
+            "bed_mesh: invalid probe_count option when using bicubic interpolation.  Combination \
+             of 3 points on one axis with more than 6 on another is not permitted. Configured \
+             Probe Count: 3, 7",
+        ),
+        (
+            "MESH_MIN=100,100 MESH_MAX=90,150",
+            "bed_mesh: min/max points too close together",
+        ),
+    ];
+
+    client
+        .script("BED_MESH_PROFILE LOAD=default")
+        .await
+        .unwrap();
+
+    for (parameters, words) in refusals {
+        assert_eq!(
+            client
+                .script(&format!("BED_MESH_CALIBRATE {parameters}"))
+                .await,
+            Err(words.to_owned()),
+            "{parameters}"
+        );
+        assert_eq!(object(&bench, "bed_mesh")["profile_name"], "");
+        assert_eq!(object(&bench, "webhooks")["state"], "ready");
+    }
+}
+
+#[tokio::test]
+async fn a_mesh_reaching_past_the_bed_is_refused_at_the_point_out_there() {
+    let bench = Bench::ready();
+    let mut client = bench.connect().await;
+
+    let refused = run(
+        &bench,
+        &mut client,
+        "G28\nBED_MESH_CALIBRATE MESH_MIN=100,100 MESH_MAX=300,200 PROBE_COUNT=3",
+    )
+    .await
+    .unwrap_err();
+
+    assert!(
+        refused.starts_with("Move out of range: 300.000 100.000"),
+        "{refused}"
+    );
+}

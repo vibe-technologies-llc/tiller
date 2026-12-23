@@ -5,13 +5,14 @@ use serde_json::{Map, Value, json};
 use crate::{heater::rounded, refusal::Refusal, toolhead::AXIS_MAXIMUM};
 
 pub const PROBES_PER_AXIS: u32 = 5;
+pub const FEWEST_PROBES: u32 = 3;
 pub const MESH_MINIMUM: [f64; 2] = [15.0, 15.0];
 pub const MESH_MAXIMUM: [f64; 2] = [220.0, 220.0];
 pub const POINTS_BETWEEN_PROBES: u32 = 2;
 pub const ADAPTIVE_MARGIN: f64 = 0.0;
 pub const DEFAULT_PROFILE: &str = "default";
 
-const FEWEST_ADAPTED_PROBES: u32 = 3;
+const MOST_PROBES_BESIDE_THE_FEWEST: u32 = 6;
 const FEWEST_BICUBIC_PROBES: u32 = 4;
 const CLOSEST_PROBES: f64 = 1.0;
 const BICUBIC_TENSION: f64 = 0.2;
@@ -21,6 +22,21 @@ type Matrix = Vec<Vec<f64>>;
 pub type Profiles = BTreeMap<String, Surface>;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Area {
+    pub minimum: [f64; 2],
+    pub maximum: [f64; 2],
+    pub count: [u32; 2],
+}
+
+impl Area {
+    pub const CONFIGURED: Self = Self {
+        minimum: MESH_MINIMUM,
+        maximum: MESH_MAXIMUM,
+        count: [PROBES_PER_AXIS; 2],
+    };
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Grid {
     minimum: [f64; 2],
     step: [f64; 2],
@@ -28,7 +44,17 @@ pub struct Grid {
 }
 
 impl Grid {
-    pub fn over(minimum: [f64; 2], maximum: [f64; 2], count: [u32; 2]) -> Result<Self, Refusal> {
+    pub fn over(area: Area) -> Result<Self, Refusal> {
+        let Area {
+            minimum,
+            maximum,
+            count,
+        } = area;
+
+        if is_too_uneven(count) {
+            return Err(Refusal::UnevenProbeCounts { count });
+        }
+
         let step: [f64; 2] = std::array::from_fn(|axis| {
             let exact = (maximum[axis] - minimum[axis]) / f64::from(count[axis] - 1);
 
@@ -44,10 +70,6 @@ impl Grid {
             step,
             count,
         })
-    }
-
-    pub fn whole_bed() -> Result<Self, Refusal> {
-        Self::over(MESH_MINIMUM, MESH_MAXIMUM, [PROBES_PER_AXIS; 2])
     }
 
     pub fn path(self) -> impl DoubleEndedIterator<Item = [f64; 2]> {
@@ -107,16 +129,18 @@ impl Grid {
     }
 }
 
+fn is_too_uneven([across, along]: [u32; 2]) -> bool {
+    across.max(along) > MOST_PROBES_BESIDE_THE_FEWEST && across.min(along) < FEWEST_BICUBIC_PROBES
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Adaptation {
-    pub minimum: [f64; 2],
-    pub maximum: [f64; 2],
+    pub area: Area,
     pub ratio: [f64; 2],
-    pub count: [u32; 2],
 }
 
 impl Adaptation {
-    pub fn around(outline: &[[f64; 2]], margin: f64) -> Option<Self> {
+    pub fn around(outline: &[[f64; 2]], margin: f64, usual_count: [u32; 2]) -> Option<Self> {
         let first = *outline.first()?;
         let (lowest, highest) = outline
             .iter()
@@ -135,19 +159,26 @@ impl Adaptation {
         let ratio: [f64; 2] = std::array::from_fn(|axis| {
             (maximum[axis] - minimum[axis]) / (MESH_MAXIMUM[axis] - MESH_MINIMUM[axis])
         });
-        let count = ratio.map(|ratio| {
-            let wanted = f64::from(PROBES_PER_AXIS) * ratio;
+        let wanted: [u32; 2] = std::array::from_fn(|axis| {
+            let usual = usual_count[axis];
 
-            (FEWEST_ADAPTED_PROBES..PROBES_PER_AXIS)
-                .find(|count| f64::from(*count) >= wanted)
-                .unwrap_or(PROBES_PER_AXIS)
+            (0..usual)
+                .find(|count| f64::from(*count) >= f64::from(usual) * ratio[axis])
+                .unwrap_or(usual)
         });
+        let fewest = if is_too_uneven(wanted) {
+            FEWEST_BICUBIC_PROBES
+        } else {
+            FEWEST_PROBES
+        };
 
         Some(Self {
-            minimum,
-            maximum,
+            area: Area {
+                minimum,
+                maximum,
+                count: wanted.map(|count| count.max(fewest)),
+            },
             ratio,
-            count,
         })
     }
 }
@@ -323,7 +354,7 @@ impl BedMesh {
 }
 
 pub fn factory_profiles() -> Profiles {
-    Grid::whole_bed()
+    Grid::over(Area::CONFIGURED)
         .into_iter()
         .map(|grid| (DEFAULT_PROFILE.to_owned(), Surface::probed(grid, 0)))
         .collect()
@@ -401,12 +432,13 @@ mod tests {
     fn an_adapted_mesh_covers_the_objects_with_no_more_points_than_configured() {
         let outline = [[100.0, 90.0], [150.0, 190.0]];
 
-        let adaptation = Adaptation::around(&outline, 5.0).unwrap();
-        let grid = Grid::over(adaptation.minimum, adaptation.maximum, adaptation.count).unwrap();
+        let Adaptation { area, .. } =
+            Adaptation::around(&outline, 5.0, [PROBES_PER_AXIS; 2]).unwrap();
+        let grid = Grid::over(area).unwrap();
 
-        assert_eq!(adaptation.minimum, [95.0, 85.0]);
-        assert_eq!(adaptation.maximum, [155.0, 195.0]);
-        assert_eq!(adaptation.count, [3, 3]);
+        assert_eq!(area.minimum, [95.0, 85.0]);
+        assert_eq!(area.maximum, [155.0, 195.0]);
+        assert_eq!(area.count, [3, 3]);
         assert_eq!(grid.path().count(), 9);
         assert_eq!(grid.maximum(), [155.0, 195.0]);
     }
@@ -415,10 +447,18 @@ mod tests {
     fn an_adapted_mesh_never_leaves_the_configured_one() {
         let outline = [[0.0, 0.0], [235.0, 235.0]];
 
-        let adaptation = Adaptation::around(&outline, 20.0).unwrap();
+        let adaptation = Adaptation::around(&outline, 20.0, [PROBES_PER_AXIS; 2]).unwrap();
 
-        assert_eq!(adaptation.minimum, MESH_MINIMUM);
-        assert_eq!(adaptation.maximum, MESH_MAXIMUM);
-        assert_eq!(adaptation.count, [PROBES_PER_AXIS; 2]);
+        assert_eq!(adaptation.area, Area::CONFIGURED);
+    }
+
+    #[test]
+    fn a_narrow_adapted_mesh_keeps_enough_points_for_a_long_one() {
+        let outline = [[100.0, 20.0], [110.0, 215.0]];
+
+        let adaptation = Adaptation::around(&outline, 0.0, [9, 9]).unwrap();
+
+        assert_eq!(adaptation.area.count, [4, 9]);
+        assert!(Grid::over(adaptation.area).is_ok());
     }
 }

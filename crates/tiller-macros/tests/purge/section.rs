@@ -12,7 +12,25 @@ pub struct MacroSection {
 
 impl MacroSection {
     pub fn read(file: MacroFile) -> Self {
-        let mut lines = file.contents.lines();
+        Self::read_all(file).remove(0)
+    }
+
+    pub fn named(file: MacroFile, name: &str) -> Self {
+        Self::read_all(file)
+            .into_iter()
+            .find(|section| section.name == name)
+            .unwrap()
+    }
+
+    pub fn read_all(file: MacroFile) -> Vec<Self> {
+        file.contents
+            .split("\n[")
+            .map(|text| Self::parse(text.strip_prefix('[').unwrap_or(text)))
+            .collect()
+    }
+
+    fn parse(text: &str) -> Self {
+        let mut lines = text.lines();
 
         let header = lines.next().unwrap();
 
@@ -35,7 +53,7 @@ impl MacroSection {
 
         Self {
             name: header
-                .strip_prefix("[gcode_macro ")
+                .strip_prefix("gcode_macro ")
                 .and_then(|rest| rest.strip_suffix(']'))
                 .unwrap()
                 .to_owned(),
@@ -59,11 +77,20 @@ impl MacroSection {
 }
 
 #[test]
-fn the_macro_has_a_name_and_says_what_it_does() {
-    let section = MacroSection::read(PURGE);
+fn every_macro_has_a_name_and_says_what_it_does() {
+    let sections = MacroSection::read_all(PURGE);
+    let beginnings = [
+        ("TILLER_PURGE", "Prime the nozzle"),
+        ("TILLER_PARK", "Bring the nozzle"),
+        ("TILLER_MESH", "Probe the bed"),
+    ];
 
-    assert_eq!(section.name, "TILLER_PURGE");
-    assert!(section.options["description"].starts_with("Prime the nozzle"));
+    assert_eq!(sections.len(), beginnings.len());
+
+    for (section, (name, beginning)) in sections.iter().zip(beginnings) {
+        assert_eq!(section.name, name);
+        assert!(section.options["description"].starts_with(beginning));
+    }
 }
 
 #[test]

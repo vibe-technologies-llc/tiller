@@ -14,8 +14,9 @@ travel is short, the bed wears evenly and the filament is ready. Written from th
 files.
 
 - **It is a Klipper macro, `TILLER_PURGE`, in `klipper/tiller-purge.cfg`**, called from the owner's
-  `PRINT_START` after heating. Everything it decides is worked out inside Klipper: calling out to
-  `tillerd` cannot be waited for, and a print never depends on us.
+  `PRINT_START` after heating. `TILLER_PARK` and `TILLER_MESH` are in the same file, so there is one `[include]`.
+  Everything they decide is worked out inside Klipper: calling out to `tillerd` cannot be waited for, and a print never
+  depends on us.
 - **Where the part is** comes from `printer.exclude_object.objects` when the slicer labelled objects, and
   otherwise from the first layer's bounds, which `tillerd` reads from the file and leaves in the
   macro's variables just before it starts a print. A variable names the file it was measured from, so
@@ -49,12 +50,27 @@ files.
 - **A delta comes down to `cone_start_z` before it travels**; above it the circle narrows. A rotary delta does not
   report that height, so it comes all the way down first.
 - **It ends pulled back by `retract_mm`**, with plain E moves, never `G10`/`G11`.
+- **`TILLER_PARK` is `TILLER_PURGE ONLY_PARK=1`** with its own parameters passed on, so both place by the same lines:
+  Klipper has no other way to share a template. It needs no heat, travels as the purge does, comes down to 2 mm above
+  the purge's height over its first point, and refuses during a paused print, where the head would come down beside a
+  tall part. `ONLY_PARK` comes first, since a comment on the call would swallow what follows it.
+- **`TILLER_MESH` finds the part as the purge does**, in a copy of those lines, and reads the measured bounds from
+  `printer["gcode_macro TILLER_PURGE"]`; it has no variables. Its margin is `[bed_mesh] adaptive_margin`, or `MARGIN`.
+- **Labels on a rectangular mesh go to `ADAPTIVE=1`**, which leaves the profiles alone. Otherwise the area is passed, as
+  profile `tiller_part` so that `default` is not overwritten: for measured bounds, for an offset, which `ADAPTIVE` does
+  not know, and for every round mesh, where it ignores `mesh_origin`.
+- **What would make Klipper refuse or fall over is answered with the whole mesh**, since a failed calibration has already
+  cleared the old one: an outline that is missing or no number, points under 1 mm apart, a circle that does not
+  fit, an area inside a faulty region. Under 10 mm a part is given more margin.
+- **A round mesh is spaced in half millimetres.** Klipper adds up the rows in floating point, and drops the last one, then
+  fails after probing, when rounding puts it outside the radius.
 - **What `tillerd` writes**: the keys of `[purge]` are the names of the variables, one to one, and a test holds the
   defaults equal. `bounds_minimum` and `bounds_maximum` are `[x,y]`; `bounds_file` is what
   `print_stats.filename` will say, and is written last.
 - **Only what Jinja2 and `minijinja` agree on goes into a template**: `|float(-1.0)` so that text is refused by both,
   `namespace` to carry a value out of a loop, `"%.3f"|format()` for every number, no unary minus before `**`, no
   `break`. A `#` or `;` anywhere would start a comment for Klipper.
-- **Tests** (`crates/tiller-macros/tests/purge`): `klipper.rs` runs the moves as Klipper would, with its refusals;
-  `soundness.rs` holds bed, part, amount, flow and state over random printers; `jinja2.rs` compares with the real
-  Jinja2 and passes with a word on stderr where Python has none.
+- **Tests** (`crates/tiller-macros/tests/purge`): `klipper.rs` runs the moves as Klipper would, with its refusals, and
+  `bed_mesh.rs` generates the points Klipper would probe; `soundness.rs` holds bed, part, amount, flow and state over
+  random printers, `parking.rs` that the park ends where the purge starts, `meshing.rs` that the mesh covers the part;
+  `jinja2.rs` compares with the real Jinja2 and passes with a word on stderr where Python has none.

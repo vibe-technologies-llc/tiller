@@ -7,8 +7,9 @@ use serde_json::{Value, json};
 use tiller_macros::PURGE;
 
 use crate::{
+    bed_mesh::MeshSection,
     printer::{Call, Printer, Rect},
-    render::{Rendered, render},
+    render::{Rendered, render_macro},
 };
 
 const SCRIPT: &str = include_str!("render.py");
@@ -21,14 +22,16 @@ fn is_importable() -> bool {
         .is_ok_and(|status| status.success())
 }
 
-fn render_with_jinja2(cases: &[(Printer, Call)]) -> Vec<Rendered> {
+fn render_with_jinja2(cases: &[(&str, Printer, Call)]) -> Vec<Rendered> {
     let cases: Vec<Value> = cases
         .iter()
-        .map(|(printer, call)| {
+        .map(|(name, printer, call)| {
             json!({
+                "macro": name,
                 "status": printer.status(),
                 "variables": call.variables,
                 "params": call.params,
+                "rawparams": call.raw_params(),
             })
         })
         .collect();
@@ -76,12 +79,38 @@ fn printers() -> Vec<Printer> {
     broken.objects = Some(json!([{"name": "A", "polygon": [["nan", 1.0], [5.0, "inf"]]}]));
     offset.gcode.base = [10.0, -20.0, 0.12, 3.0];
 
+    offset.mesh = Some(MeshSection::rectangular([5.0; 2], [115.0; 2], [5, 4]));
+    broken.mesh = Some(MeshSection::rectangular([5.0; 2], [115.0; 2], [5, 5]));
+
+    let mut meshed = Printer::cartesian(235.0, 235.0);
+    let mut shifted = Printer::delta(110.0);
+    let mut faulty = Printer::cartesian(235.0, 235.0);
+    let mut round = Printer::delta(110.0);
+
+    let mut faulty_section = MeshSection::rectangular([5.0; 2], [230.0; 2], [5, 5]);
+
+    faulty_section.adaptive_margin = None;
+    faulty_section.faulty = vec![Rect::new([60.0, 60.0], [140.0, 140.0])];
+    faulty_section.zero_reference = Some([20.0, 20.0]);
+
+    meshed.mesh = Some(MeshSection::rectangular([15.0; 2], [220.0; 2], [9, 7]));
+    faulty.mesh = Some(faulty_section);
+    round.mesh = Some(MeshSection::round(95.04, 7));
+    shifted.mesh.clone_from(&round.mesh);
+    shifted.gcode.base = [3.0, -4.0, 0.0, 0.0];
+
     let mut printers = vec![cold, unhomed, broken, offset];
+
+    printers.extend(meshed.paused_in_every_way());
 
     for bed in [
         Printer::cartesian(235.0, 235.0),
         Printer::cartesian(120.0, 120.0),
         Printer::delta(110.0),
+        meshed,
+        faulty,
+        round,
+        shifted,
     ] {
         printers.push(bed.clone());
         printers.extend(parts.iter().map(|parts| bed.clone().with_parts(parts)));
@@ -105,6 +134,8 @@ fn calls() -> Vec<Call> {
         Call::with(&[("FLOW", "nan")]),
         Call::with(&[("MARGIN", "wide")]),
         Call::with(&[("STYLE", "spiral")]),
+        Call::with(&[("ONLY_PARK", "1"), ("LENGTH", "60")]),
+        Call::with(&[("ONLY_PARK", "1"), ("STYLE", "blob"), ("MARGIN", "-1")]),
     ]
 }
 
@@ -116,12 +147,15 @@ fn the_real_jinja2_renders_the_same_gcode() {
     }
 
     let calls = calls();
-    let cases: Vec<(Printer, Call)> = printers()
+    let cases: Vec<(&str, Printer, Call)> = printers()
         .into_iter()
         .flat_map(|printer| {
-            calls
-                .iter()
-                .map(move |call| (printer.clone(), call.clone()))
+            calls.iter().flat_map(move |call| {
+                let printer = printer.clone();
+
+                ["TILLER_PURGE", "TILLER_PARK", "TILLER_MESH"]
+                    .map(|name| (name, printer.clone(), call.clone()))
+            })
         })
         .collect();
 
@@ -129,7 +163,11 @@ fn the_real_jinja2_renders_the_same_gcode() {
 
     assert_eq!(theirs.len(), cases.len());
 
-    for ((printer, call), theirs) in cases.iter().zip(theirs) {
-        assert_eq!(render(printer, call), theirs, "{call:?} on {printer:?}");
+    for ((name, printer, call), theirs) in cases.iter().zip(theirs) {
+        assert_eq!(
+            render_macro(name, printer, call),
+            theirs,
+            "{name}: {call:?} on {printer:?}"
+        );
     }
 }

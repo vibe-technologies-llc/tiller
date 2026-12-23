@@ -10,8 +10,8 @@ use crate::{
     literal::parse_literal,
     macros::NAMES,
     mesh::{
-        ADAPTIVE_MARGIN, Adaptation, DEFAULT_PROFILE, Grid, MESH_MAXIMUM, MESH_MINIMUM,
-        PROBES_PER_AXIS, Surface,
+        ADAPTIVE_MARGIN, Adaptation, Area, DEFAULT_PROFILE, FEWEST_PROBES, Grid, MESH_MAXIMUM,
+        MESH_MINIMUM, Surface,
     },
     refusal::Refusal,
     toolhead::LONGEST_SMOOTH_TIME,
@@ -215,9 +215,10 @@ impl Klippy {
 
         self.mesh.begin_calibration();
 
-        let steps = match self.adapted_grid(command)? {
-            Some(grid) => Self::probing_steps(grid, None),
-            None => Self::probing_steps(Grid::whole_bed()?, Some(profile.to_owned())),
+        let asked = asked_area(command)?;
+        let steps = match self.adapted_area(command, asked.count)? {
+            Some(area) => Self::probing_steps(Grid::over(area)?, None),
+            None => Self::probing_steps(Grid::over(asked)?, Some(profile.to_owned())),
         };
 
         job.run_next(steps);
@@ -225,7 +226,11 @@ impl Klippy {
         DONE
     }
 
-    fn adapted_grid(&mut self, command: &Command) -> Result<Option<Grid>, Refusal> {
+    fn adapted_area(
+        &mut self,
+        command: &Command,
+        usual_count: [u32; 2],
+    ) -> Result<Option<Area>, Refusal> {
         let count = self.exclusion.object_count();
 
         if command.whole("ADAPTIVE")?.unwrap_or_default() == 0 || count == 0 {
@@ -241,31 +246,32 @@ impl Klippy {
         let adaptation = self
             .exclusion
             .outline()
-            .and_then(|outline| Adaptation::around(&outline, margin))
+            .and_then(|outline| Adaptation::around(&outline, margin, usual_count))
             .ok_or_else(|| Refusal::Internal {
                 command: command.name().to_owned(),
             })?;
 
-        self.report_adaptation(adaptation);
+        self.report_adaptation(adaptation, usual_count);
 
-        Grid::over(adaptation.minimum, adaptation.maximum, adaptation.count).map(Some)
+        Ok(Some(adaptation.area))
     }
 
-    fn report_adaptation(&mut self, adaptation: Adaptation) {
+    fn report_adaptation(&mut self, adaptation: Adaptation, usual_count: [u32; 2]) {
         let [lowest_x, lowest_y] = MESH_MINIMUM;
         let [highest_x, highest_y] = MESH_MAXIMUM;
         let [ratio_x, ratio_y] = adaptation.ratio;
-        let [across, along] = adaptation.count;
+        let [usually_across, usually_along] = usual_count;
+        let [across, along] = adaptation.area.count;
 
         self.respond_info(&format!(
             "Original mesh bounds: (({lowest_x:?}, {lowest_y:?}),({highest_x:?}, {highest_y:?}))"
         ));
         self.respond_info(&format!(
-            "Original probe count: ({PROBES_PER_AXIS},{PROBES_PER_AXIS})"
+            "Original probe count: ({usually_across},{usually_along})"
         ));
         self.respond_info(&format!(
             "Adapted mesh bounds: ({:?},{:?})",
-            adaptation.minimum, adaptation.maximum
+            adaptation.area.minimum, adaptation.area.maximum
         ));
         self.respond_info(&format!("Ratio: ({ratio_x:?}, {ratio_y:?})"));
         self.respond_info(&format!("Adapted probe count: ({across},{along})"));
@@ -350,5 +356,65 @@ impl Klippy {
              The SAVE_CONFIG command will update the printer\n\
              configuration and restart the printer"
         ));
+    }
+}
+
+fn asked_area(command: &Command) -> Result<Area, Refusal> {
+    let configured = Area::CONFIGURED;
+
+    Ok(Area {
+        minimum: mesh_corner(command, "MESH_MIN")?.unwrap_or(configured.minimum),
+        maximum: mesh_corner(command, "MESH_MAX")?.unwrap_or(configured.maximum),
+        count: probe_count(command, "PROBE_COUNT")?.unwrap_or(configured.count),
+    })
+}
+
+fn mesh_corner(command: &Command, name: &'static str) -> Result<Option<[f64; 2]>, Refusal> {
+    let Some(text) = command.text(name) else {
+        return Ok(None);
+    };
+
+    let numbers: Option<Vec<f64>> = text
+        .split(',')
+        .map(|number| {
+            number
+                .trim()
+                .parse()
+                .ok()
+                .filter(|number: &f64| number.is_finite())
+        })
+        .collect();
+
+    numbers
+        .and_then(|numbers| numbers.try_into().ok())
+        .map(Some)
+        .ok_or(Refusal::UnparsableMeshParameter { name })
+}
+
+fn probe_count(command: &Command, name: &'static str) -> Result<Option<[u32; 2]>, Refusal> {
+    let Some(text) = command.text(name) else {
+        return Ok(None);
+    };
+
+    let numbers: Result<Vec<i64>, _> = text
+        .split(',')
+        .map(|number| number.trim().parse())
+        .collect();
+    let pair = match numbers.as_deref() {
+        Ok([both]) => [*both; 2],
+        Ok([across, along]) => [*across, *along],
+        _ => return Err(Refusal::UnparsableMeshParameter { name }),
+    };
+
+    if pair.iter().any(|count| *count < i64::from(FEWEST_PROBES)) {
+        return Err(Refusal::TooFewProbes {
+            name,
+            limit: FEWEST_PROBES,
+        });
+    }
+
+    match pair.map(u32::try_from) {
+        [Ok(across), Ok(along)] => Ok(Some([across, along])),
+        _ => Err(Refusal::UnparsableMeshParameter { name }),
     }
 }

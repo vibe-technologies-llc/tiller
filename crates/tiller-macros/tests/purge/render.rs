@@ -3,7 +3,7 @@ use std::sync::Arc;
 use minijinja::{Environment, Error, ErrorKind, syntax::SyntaxConfig, value::Serde};
 use parking_lot::Mutex;
 use serde::Deserialize;
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 use tiller_macros::PURGE;
 
 use crate::{
@@ -29,7 +29,44 @@ impl Rendered {
 }
 
 pub fn render(printer: &Printer, call: &Call) -> Rendered {
-    let section = MacroSection::read(PURGE);
+    render_macro("TILLER_PURGE", printer, call)
+}
+
+pub fn render_mesh(printer: &Printer, call: &Call) -> Rendered {
+    render_macro("TILLER_MESH", printer, call)
+}
+
+pub fn render_park(printer: &Printer, call: &Call) -> Rendered {
+    let parked = render_macro("TILLER_PARK", printer, call);
+    let [line] = parked.gcode.as_slice() else {
+        panic!("one line was expected: {parked:?}");
+    };
+
+    let params = line
+        .strip_prefix("TILLER_PURGE ")
+        .unwrap()
+        .split(' ')
+        .map(|word| {
+            let (name, value) = word.split_once('=').unwrap();
+            (name.to_owned(), value.to_owned())
+        })
+        .collect();
+
+    render(
+        printer,
+        &Call {
+            params,
+            variables: call.variables.clone(),
+        },
+    )
+}
+
+pub fn render_macro(name: &str, printer: &Printer, call: &Call) -> Rendered {
+    let section = MacroSection::named(PURGE, name);
+    let mut purge_variables = MacroSection::read(PURGE).variables();
+
+    purge_variables.extend(call.variables.clone());
+
     let messages = Arc::new(Mutex::new(Vec::new()));
     let refusal = Arc::new(Mutex::new(None));
 
@@ -59,10 +96,18 @@ pub fn render(printer: &Printer, call: &Call) -> Rendered {
         }
     });
 
-    let mut context: Map<String, Value> = section.variables().into_iter().collect();
+    let mut status = printer.status();
 
-    context.extend(call.variables.clone());
-    context.insert("printer".to_owned(), printer.status());
+    status["gcode_macro TILLER_PURGE"] = json!(purge_variables);
+
+    let mut context: Map<String, Value> = if name == "TILLER_PURGE" {
+        purge_variables.into_iter().collect()
+    } else {
+        section.variables().into_iter().collect()
+    };
+
+    context.insert("printer".to_owned(), status);
+    context.insert("rawparams".to_owned(), call.raw_params().into());
     context.insert(
         "params".to_owned(),
         serde_json::to_value(&call.params).unwrap(),

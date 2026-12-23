@@ -25,16 +25,19 @@ def refuse(message):
     raise Refused(message)
 
 
-def render(template, defaults, case):
+def render(templates, defaults, case):
     messages = []
-    context = {**defaults, **case["variables"]}
-    context["printer"] = Status(case["status"])
+    variables = {**defaults, **case["variables"]}
+    status = {**case["status"], "gcode_macro TILLER_PURGE": variables}
+    context = dict(variables) if case["macro"] == "TILLER_PURGE" else {}
+    context["printer"] = Status(status)
+    context["rawparams"] = case["rawparams"]
     context["params"] = case["params"]
     context["action_respond_info"] = lambda message: messages.append(message) or ""
     context["action_raise_error"] = refuse
 
     try:
-        text, refusal = template.render(context), None
+        text, refusal = templates[case["macro"]].render(context), None
     except Refused as refused:
         text, refusal = "", str(refused)
 
@@ -51,6 +54,10 @@ defaults = {
     for option, value in section.items()
     if option.startswith("variable_")
 }
-template = jinja2.Environment("{%", "%}", "{", "}").from_string(section["gcode"])
+environment = jinja2.Environment("{%", "%}", "{", "}")
+templates = {
+    name.split()[1]: environment.from_string(config[name]["gcode"])
+    for name in config.sections()
+}
 
-json.dump([render(template, defaults, case) for case in request["cases"]], sys.stdout)
+json.dump([render(templates, defaults, case) for case in request["cases"]], sys.stdout)

@@ -110,6 +110,16 @@ pub enum Refusal {
     EmptyMeshParameter { name: &'static str },
     #[error("bed_mesh: min/max points too close together")]
     MeshTooSmall,
+    #[error("Unable to parse parameter '{name}'")]
+    UnparsableMeshParameter { name: &'static str },
+    #[error("Parameter '{name}' must have a minimum of {limit}")]
+    TooFewProbes { name: &'static str, limit: u32 },
+    #[error(
+        "bed_mesh: invalid probe_count option when using bicubic interpolation.  Combination of 3 points on one axis with more than 6 on another is not permitted. Configured Probe Count: {}, {}",
+        .count[0],
+        .count[1]
+    )]
+    UnevenProbeCounts { count: [u32; 2] },
 
     #[error("Unknown gcode_macro variable '{name}'")]
     UnknownVariable { name: String },

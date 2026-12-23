@@ -71,7 +71,8 @@ added to the simulator, never mocked in the test.
   no error; a last line without a newline is not printed; a shutdown leaves the targets and turns a print
   to `paused`; after a shutdown `RESTART` ends in `error` and only `FIRMWARE_RESTART` helps; `gcode_move.speed`
   is in mm/min; `SDCARD_PRINT_FILE` with an empty name is an internal error and shuts the printer down, and so is
-  `BED_MESH_CALIBRATE ADAPTIVE=1` over an object without a polygon; an adapted mesh is not saved to a profile;
+  `BED_MESH_CALIBRATE ADAPTIVE=1` over an object without a polygon; an adapted mesh is not saved to a profile,
+  takes its area from the objects and scales the `PROBE_COUNT` asked for; a refused calibration has already cleared the mesh;
   `SAVE_CONFIG` with no saved section left does nothing, though the removal is still pending; `M114`, `M115`,
   `M118` and `RESPOND` still work after a shutdown; `SAVE_CONFIG` is not refused during a print, and ends it.
 - Before `ready` only `gcode`, `webhooks` and `configfile` exist, and no `pause_resume/*`, as in a Klipper whose

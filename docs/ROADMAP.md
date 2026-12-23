@@ -21,8 +21,6 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[S] Printer endpoints on a real Klipper.** Only the simulator has been tried. **Done when**, with the owner present,
   Mainsail and KlipperScreen run a print through `tillerd`, and
   "upload and print" prints from OrcaSlicer, PrusaSlicer and Cura.
-- **[S] A mesh over a chosen area in the simulator.** `BED_MESH_CALIBRATE` ignores `MESH_MIN`, `MESH_MAX` and
-  `PROBE_COUNT`. **Done when** a mesh asked for with them covers that area with that many points.
 
 ## Files and jobs
 
@@ -64,14 +62,13 @@ what has to land first. Sections are in the order to work through them, and so a
   has an outline the bounds, and `TILLER_PURGE` with them, miss a brim or a support that reaches further than
   `margin_mm`. Cura marks no support as an object's, so files we label are the likeliest. **Done when** the purge stays
   clear of a wide brim in a labelled file.
-- **[S] Purging on a real Klipper.** `TILLER_PURGE` has only met our own model of Klipper's checks. Run it in
-  Klipper's batch mode, then on a printer with its owner present. **Done when** a line and a blob print cleanly on a
-  rectangular bed and on a delta.
-- **[M] Parking near the part and an adaptive mesh.** `TILLER_PARK` waits for the last
-  degrees close to where the purge starts; `TILLER_MESH` probes only the part's area, over Klipper's own
-  adaptive mesh. **Done when** both render safely for the same printers as the purge.
+- **[S] Purging on a real Klipper.** `TILLER_PURGE`, `TILLER_PARK` and `TILLER_MESH` have only met our own model of
+  Klipper's checks. Run them in Klipper's batch mode, then on a printer with its owner present. **Done when** a mesh, a
+  park, a line and a blob work cleanly on a rectangular bed and on a delta.
+- **[S] Purging during a paused print.** `TILLER_PARK` and `TILLER_MESH` refuse then; `TILLER_PURGE` still brings the head
+  down beside a part that may be tall. **Done when** it refuses too, or purges only where the head has room.
 - **[M] Installing the macros.** Put the files in place, add the `[include]`, show the
-  one line for `PRINT_START`, notice an older or edited copy, and offer to move from KAMP's settings. **Done
+  lines for `PRINT_START`, notice an older or edited copy, and offer to move from KAMP's settings. **Done
   when** a fresh Klipper configuration purges after two presses.
 
 ## The apps

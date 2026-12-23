@@ -2,6 +2,8 @@ use std::collections::BTreeMap;
 
 use serde_json::{Map, Value, json};
 
+use crate::bed_mesh::MeshSection;
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Rect {
     pub minimum: [f64; 2],
@@ -32,6 +34,12 @@ impl Rect {
             maximum,
             [minimum[0], maximum[1]],
         ]
+    }
+
+    pub fn contains(&self, point: [f64; 2], slack: f64) -> bool {
+        (0..2).all(|axis| {
+            (self.minimum[axis] - slack..=self.maximum[axis] + slack).contains(&point[axis])
+        })
     }
 
     pub fn gap_to(&self, other: &Self) -> f64 {
@@ -107,6 +115,8 @@ pub struct Printer {
     pub objects: Option<Value>,
     pub excluded: Vec<String>,
     pub filename: Option<String>,
+    pub job: &'static str,
+    pub mesh: Option<MeshSection>,
     pub extras: Map<String, Value>,
 }
 
@@ -132,6 +142,8 @@ impl Printer {
             objects: None,
             excluded: Vec::new(),
             filename: Some("plates/benchy.gcode".to_owned()),
+            job: "printing",
+            mesh: None,
             extras: Map::new(),
         }
     }
@@ -158,6 +170,18 @@ impl Printer {
 
         self.objects = Some(objects.into());
         self
+    }
+
+    pub fn paused_in_every_way(&self) -> [Self; 2] {
+        let mut by_macro = self.clone();
+        let mut by_card = self.clone();
+
+        by_macro
+            .extras
+            .insert("pause_resume".to_owned(), json!({"is_paused": true}));
+        by_card.job = "paused";
+
+        [by_macro, by_card]
     }
 
     pub fn tool(&self) -> &Tool {
@@ -204,6 +228,11 @@ impl Printer {
             );
         }
 
+        if let Some(mesh) = &self.mesh {
+            settings["bed_mesh"] = mesh.settings();
+            status.insert("bed_mesh".to_owned(), json!({"profile_name": ""}));
+        }
+
         status.insert("toolhead".to_owned(), toolhead);
         status.insert("configfile".to_owned(), json!({"settings": settings}));
         status.insert(
@@ -222,7 +251,10 @@ impl Printer {
         }
 
         if let Some(filename) = &self.filename {
-            status.insert("print_stats".to_owned(), json!({"filename": filename}));
+            status.insert(
+                "print_stats".to_owned(),
+                json!({"filename": filename, "state": self.job}),
+            );
         }
 
         status.into()
@@ -240,6 +272,16 @@ pub struct Call {
 }
 
 impl Call {
+    pub fn raw_params(&self) -> String {
+        let words: Vec<String> = self
+            .params
+            .iter()
+            .map(|(name, value)| format!("{name}={value}"))
+            .collect();
+
+        words.join(" ")
+    }
+
     pub fn with(params: &[(&str, &str)]) -> Self {
         Self {
             params: params
