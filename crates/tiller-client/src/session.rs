@@ -480,6 +480,7 @@ impl Session {
             }
 
             Notification::FileListChanged { .. }
+            | Notification::HistoryChanged { .. }
             | Notification::UserCreated { .. }
             | Notification::UserDeleted { .. }
             | Notification::UserLoggedOut { .. }

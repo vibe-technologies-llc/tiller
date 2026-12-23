@@ -3,9 +3,9 @@ use redb::{
     WriteTransaction,
 };
 
-use crate::{StoreError, gcode_file::GcodeRow, last_print::LastPrintRow};
+use crate::{StoreError, gcode_file::GcodeRow, job::LastJobRow, last_print::LastPrintRow};
 
-pub const SCHEMA: u32 = 4;
+pub const SCHEMA: u32 = 5;
 
 pub(crate) const ABOUT: TableDefinition<&str, u32> = TableDefinition::new("about");
 pub(crate) const SCHEMA_KEY: &str = "schema";
@@ -14,11 +14,20 @@ pub(crate) const USERS: TableDefinition<&str, &[u8]> = TableDefinition::new("use
 pub(crate) const ACCESS: TableDefinition<&str, &str> = TableDefinition::new("access");
 pub(crate) const GCODE_FILES: TableDefinition<&str, GcodeRow> = TableDefinition::new("gcode_files");
 pub(crate) const LAST_PRINT: TableDefinition<(), LastPrintRow> = TableDefinition::new("last_print");
+pub(crate) const JOBS: TableDefinition<u64, &[u8]> = TableDefinition::new("jobs");
+pub(crate) const JOB_DETAILS: TableDefinition<u64, &[u8]> = TableDefinition::new("job_details");
+pub(crate) const JOB_TOTALS: TableDefinition<(), &[u8]> = TableDefinition::new("job_totals");
+pub(crate) const LAST_JOB: TableDefinition<(), LastJobRow> = TableDefinition::new("last_job");
 
 type Step = fn(&WriteTransaction) -> Result<(), StoreError>;
 
-const STEPS: [Step; SCHEMA as usize] =
-    [make_items, make_accounts, make_gcode_files, make_last_print];
+const STEPS: [Step; SCHEMA as usize] = [
+    make_items,
+    make_accounts,
+    make_gcode_files,
+    make_last_print,
+    make_jobs,
+];
 
 pub(crate) fn upgrade(write: &WriteTransaction, found: u32) -> Result<(), StoreError> {
     STEPS
@@ -52,27 +61,51 @@ fn make_last_print(write: &WriteTransaction) -> Result<(), StoreError> {
     Ok(())
 }
 
+fn make_jobs(write: &WriteTransaction) -> Result<(), StoreError> {
+    write.open_table(JOBS)?;
+    write.open_table(JOB_DETAILS)?;
+    write.open_table(JOB_TOTALS)?;
+    write.open_table(LAST_JOB)?;
+
+    Ok(())
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Knows {
+    pub accounts: bool,
+    pub jobs: bool,
+}
+
+impl Knows {
+    pub const EVERYTHING: Self = Self {
+        accounts: true,
+        jobs: true,
+    };
+}
+
 pub(crate) fn replace_all_but_about(
     to: &WriteTransaction,
     from: &ReadTransaction,
-) -> Result<Vec<String>, StoreError> {
-    let mut tables = replace_all_but_accounts(to, from)?;
-
-    tables.extend([replace(to, from, USERS)?, replace(to, from, ACCESS)?]);
-
-    Ok(tables)
-}
-
-pub(crate) fn replace_all_but_accounts(
-    to: &WriteTransaction,
-    from: &ReadTransaction,
+    source: Knows,
 ) -> Result<Vec<String>, StoreError> {
     empty(to, LAST_PRINT)?;
 
-    Ok(vec![
-        replace(to, from, ITEMS)?,
-        replace(to, from, GCODE_FILES)?,
-    ])
+    let mut tables = vec![replace(to, from, ITEMS)?, replace(to, from, GCODE_FILES)?];
+
+    if source.jobs {
+        tables.extend([
+            replace(to, from, JOBS)?,
+            replace(to, from, JOB_DETAILS)?,
+            replace(to, from, JOB_TOTALS)?,
+            replace(to, from, LAST_JOB)?,
+        ]);
+    }
+
+    if source.accounts {
+        tables.extend([replace(to, from, USERS)?, replace(to, from, ACCESS)?]);
+    }
+
+    Ok(tables)
 }
 
 fn empty<K: Key + 'static, V: Value + 'static>(

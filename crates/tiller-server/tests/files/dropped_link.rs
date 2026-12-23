@@ -57,13 +57,13 @@ impl ServiceManager for PretendManager {
     }
 }
 
-struct Computer {
+pub struct Computer {
     root: TempDir,
     done: Arc<Mutex<Vec<String>>>,
 }
 
 impl Computer {
-    fn that_sees_klipper() -> Self {
+    pub fn that_sees_klipper() -> Self {
         let computer = Self::that_sees_no_processes();
 
         computer.boots("first boot");
@@ -78,7 +78,7 @@ impl Computer {
         }
     }
 
-    fn host(&self) -> Host {
+    pub fn host(&self) -> Host {
         let manager = PretendManager {
             done: Arc::clone(&self.done),
         };
@@ -96,7 +96,7 @@ impl Computer {
         ))
     }
 
-    fn boots(&self, id: &str) {
+    pub fn boots(&self, id: &str) {
         self.write("proc/sys/kernel/random/boot_id", id);
     }
 
@@ -107,7 +107,7 @@ impl Computer {
         );
     }
 
-    fn loses_klipper(&self) {
+    pub fn loses_klipper(&self) {
         fs::remove_dir_all(self.root.path().join(format!("proc/{}", process::id()))).unwrap();
     }
 
@@ -123,7 +123,7 @@ impl Computer {
     }
 }
 
-fn attentive() -> Limits {
+pub fn attentive() -> Limits {
     Limits {
         look_for_klipper_every: Duration::from_millis(5),
         ..Limits::default()
@@ -179,7 +179,7 @@ async fn is_let_go(printer: &Printer) {
     timeout(PATIENCE, over).await.unwrap();
 }
 
-async fn is_still_held_after_many_looks(printer: &Printer) {
+pub async fn is_still_held_after_many_looks(printer: &Printer) {
     sleep(Duration::from_millis(100)).await;
 
     assert_eq!(

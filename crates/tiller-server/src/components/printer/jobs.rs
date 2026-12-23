@@ -17,10 +17,13 @@ pub async fn start(
 ) -> Result<Value, ApiError> {
     let file = RelativePath::parse(&filename)?;
     let command = command_printing(&file).ok_or(ApiError::UnprintableName(filename))?;
-    let start = context
-        .app
-        .print()
-        .start(&file, context.app.files().all())?;
+    let user = context.app.access().user_behind(&context.visitor).ok();
+
+    let start = context.app.print().start(
+        &file,
+        context.app.files().all(),
+        user.map(|user| user.username),
+    )?;
     let answer = run(&context, &command).await;
 
     if matches!(answer, Ok(_) | Err(ApiError::Klippy(KlippyError::HungUp))) {

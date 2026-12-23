@@ -18,11 +18,12 @@ use crate::{
     app::MOONRAKER_VERSION, params::NoParams,
 };
 
-const COMPONENTS: [&str; 11] = [
+const COMPONENTS: [&str; 12] = [
     "authorization",
     "data_store",
     "database",
     "file_manager",
+    "history",
     "klippy_apis",
     "klippy_connection",
     "machine",

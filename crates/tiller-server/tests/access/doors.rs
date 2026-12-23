@@ -311,7 +311,16 @@ async fn a_restored_backup_brings_back_its_users_and_judges_everybody_again() {
 
     assert_eq!(
         restored["restored_tables"],
-        json!(["items", "gcode_files", "users", "access"])
+        json!([
+            "items",
+            "gcode_files",
+            "jobs",
+            "job_details",
+            "job_totals",
+            "last_job",
+            "users",
+            "access"
+        ])
     );
     assert!(newcomer.ask("server.info", json!({})).await.is_err());
     assert_eq!(

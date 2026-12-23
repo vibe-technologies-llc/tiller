@@ -16,10 +16,10 @@ pub use self::accounts::{SigningKey, User};
 use crate::{
     BackupName, Bounds, KeyPath, Namespace, Restored, StoreError,
     backup::{BackupFolder, Staged, failed_at, made_private},
+    job::interrupt_what_is_in_progress,
     nested::{self, NotAnObject},
     schema::{
-        ABOUT, ITEMS, SCHEMA, SCHEMA_KEY, USERS, replace_all_but_about, replace_all_but_accounts,
-        upgrade,
+        ABOUT, ITEMS, JOBS, Knows, SCHEMA, SCHEMA_KEY, USERS, replace_all_but_about, upgrade,
     },
 };
 
@@ -229,36 +229,33 @@ impl Store {
             return Err(StoreError::BackupOfSomethingElse(told_apart()));
         }
 
-        let knows_accounts = has_table(&backup, USERS)?;
+        let knows = Knows {
+            accounts: has_table(&backup, USERS)?,
+            jobs: has_table(&backup, JOBS)?,
+        };
 
         settle_schema(&backup)?;
 
-        let tables = if knows_accounts {
-            self.replace_everything_with(&backup)?
-        } else {
-            self.replace_all_but_accounts_with(&backup)?
-        };
-
         Ok(Restored {
-            tables,
+            tables: self.replace_what_it_knows(&backup, knows)?,
             namespaces: self.namespaces()?,
         })
     }
 
-    fn replace_everything_with(&self, backup: &Database) -> Result<Vec<String>, StoreError> {
+    fn replace_what_it_knows(
+        &self,
+        backup: &Database,
+        knows: Knows,
+    ) -> Result<Vec<String>, StoreError> {
         let write = self.database.begin_write()?;
         let in_use = accounts::signing_keys_in(&write)?;
-        let tables = replace_all_but_about(&write, &backup.begin_read()?)?;
+        let tables = replace_all_but_about(&write, &backup.begin_read()?, knows)?;
 
         accounts::drop_signing_keys_not_in(&write, &in_use)?;
-        write.commit()?;
 
-        Ok(tables)
-    }
-
-    fn replace_all_but_accounts_with(&self, backup: &Database) -> Result<Vec<String>, StoreError> {
-        let write = self.database.begin_write()?;
-        let tables = replace_all_but_accounts(&write, &backup.begin_read()?)?;
+        if knows.jobs {
+            interrupt_what_is_in_progress(&write)?;
+        }
 
         write.commit()?;
 
@@ -369,7 +366,7 @@ fn has_table<K: Key + 'static, V: redb::Value + 'static>(
 fn copy_everything(from: &Database, to: &Database) -> Result<(), StoreError> {
     let write = to.begin_write()?;
 
-    replace_all_but_about(&write, &from.begin_read()?)?;
+    replace_all_but_about(&write, &from.begin_read()?, Knows::EVERYTHING)?;
     write.commit()?;
 
     Ok(())

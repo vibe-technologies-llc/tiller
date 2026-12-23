@@ -2,6 +2,7 @@ mod access;
 mod data_store;
 mod database;
 mod files;
+mod history;
 mod machine;
 mod octoprint_compat;
 mod printer;
@@ -16,11 +17,12 @@ use crate::{App, Registry, RegistryError, print};
 
 type Registration = fn(&mut Registry) -> Result<(), RegistryError>;
 
-const REGISTRATIONS: [Registration; 8] = [
+const REGISTRATIONS: [Registration; 9] = [
     access::register,
     data_store::register,
     database::register,
     files::register,
+    history::register,
     machine::register,
     printer::register,
     server::register,
@@ -41,6 +43,7 @@ pub async fn run(app: &App) -> Infallible {
     tokio::select! {
         never = files::run(app) => never,
         never = data_store::run(app) => never,
+        never = history::run(app) => never,
         never = print::follow(app) => never,
     }
 }

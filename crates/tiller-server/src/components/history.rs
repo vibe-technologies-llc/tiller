@@ -1,0 +1,415 @@
+mod recorder;
+
+use std::convert::Infallible;
+
+use serde::Deserialize;
+use serde_json::{Map, Value};
+use tiller_files::{Files, RelativePath};
+use tiller_protocol::{
+    Call, Notification,
+    calls::history::{
+        AllTotals, DeleteJob, DeletedJobs, FoundJob, GetJob, GetJobTotals, HistoryAction,
+        HistoryChange, HistoryJob, JobList, JobStatus, JobTotals, LastTotals, ListJobs,
+        ResetJobTotals,
+    },
+};
+use tiller_store::{Ending, Job, JobOrder, JobQuery, Store, StoreError};
+
+use self::recorder::{Entry, Recorder, Step};
+use crate::{
+    ApiError, App, Context, Registry, RegistryError, Route,
+    files::Pace,
+    gcodes::record::{LastJob, Record},
+    params::ParamsError,
+};
+
+const LISTED_BY_DEFAULT: i64 = 50;
+const NOT_LIMITED_IN_TIME: f64 = -1.0;
+const FILE_VERSION: [&str; 2] = ["size", "modified"];
+const TOLD_ELSEWHERE_IN_A_JOB: [&str; 3] = ["filename", "job_id", "print_start_time"];
+
+#[derive(Deserialize)]
+struct Listing {
+    limit: Option<i64>,
+    #[serde(default)]
+    start: i64,
+    since: Option<f64>,
+    before: Option<f64>,
+    order: Option<String>,
+}
+
+pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
+    registry.add(
+        ListJobs::METHOD,
+        Some(Route::get("/server/history/list")),
+        list,
+    )?;
+    registry.add(
+        GetJobTotals::METHOD,
+        Some(Route::get("/server/history/totals")),
+        totals,
+    )?;
+    registry.add(
+        ResetJobTotals::METHOD,
+        Some(Route::post("/server/history/reset_totals")),
+        reset_totals,
+    )?;
+    registry.add(
+        GetJob::METHOD,
+        Some(Route::get("/server/history/job")),
+        get_job,
+    )?;
+    registry.add(
+        DeleteJob::METHOD,
+        Some(Route::delete("/server/history/job")),
+        delete_job,
+    )
+}
+
+async fn list(context: Context, asked: Listing) -> Result<JobList, ApiError> {
+    let wanted = query_of(asked)?;
+
+    let found = context
+        .app
+        .store()
+        .read(move |store| Ok(store.jobs(&wanted)?))
+        .await?;
+    let jobs = described(&context.app, found).await?;
+
+    Ok(JobList {
+        count: jobs.len(),
+        jobs,
+    })
+}
+
+fn query_of(asked: Listing) -> Result<JobQuery, ApiError> {
+    let order = asked
+        .order
+        .map_or_else(|| "DESC".to_owned(), |order| order.to_uppercase());
+    let limit = asked.limit.unwrap_or(LISTED_BY_DEFAULT);
+    let moment = |given: Option<f64>| given.filter(|moment| !is_unlimited(*moment));
+
+    let everything = JobQuery {
+        ended_before: moment(asked.before),
+        started_after: moment(asked.since),
+        order: match order.as_str() {
+            "ASC" => JobOrder::OldestFirst,
+            "DESC" => JobOrder::NewestFirst,
+            _ => return Err(ApiError::InvalidOrder(order)),
+        },
+        skipped: 0,
+        at_most: usize::MAX,
+    };
+
+    if limit <= 0 {
+        return Ok(everything);
+    }
+
+    Ok(JobQuery {
+        skipped: usize::try_from(asked.start).unwrap_or(0),
+        at_most: usize::try_from(limit).unwrap_or(usize::MAX),
+        ..everything
+    })
+}
+
+fn is_unlimited(moment: f64) -> bool {
+    moment.to_bits() == NOT_LIMITED_IN_TIME.to_bits()
+}
+
+async fn totals(context: Context, _asked: GetJobTotals) -> Result<AllTotals, ApiError> {
+    let totals = context
+        .app
+        .store()
+        .read(|store| Ok(store.job_totals()?))
+        .await?;
+
+    Ok(AllTotals {
+        job_totals: told(totals),
+        auxiliary_totals: Vec::new(),
+    })
+}
+
+async fn reset_totals(context: Context, _asked: ResetJobTotals) -> Result<LastTotals, ApiError> {
+    let app = context.app.clone();
+
+    let last = context
+        .app
+        .store()
+        .write(move |store| {
+            if app.print().current().is_some() {
+                return Err(ApiError::TotalsDuringAJob);
+            }
+
+            Ok(store.reset_job_totals()?)
+        })
+        .await?;
+
+    Ok(LastTotals {
+        last_totals: told(last),
+        last_auxiliary_totals: Vec::new(),
+    })
+}
+
+async fn get_job(context: Context, GetJob { uid }: GetJob) -> Result<FoundJob, ApiError> {
+    let id = id_in(&uid)?;
+
+    let found = context
+        .app
+        .store()
+        .read(move |store| Ok(store.job(id)?))
+        .await?;
+    let job = found.map(|job| (id, job));
+
+    described(&context.app, job.into_iter().collect())
+        .await?
+        .pop()
+        .map(|job| FoundJob { job })
+        .ok_or(ApiError::JobMissing(uid))
+}
+
+async fn delete_job(context: Context, asked: DeleteJob) -> Result<DeletedJobs, ApiError> {
+    let store = context.app.store();
+
+    if asked.all {
+        let deleted = store.write(|store| Ok(store.delete_all_jobs()?)).await?;
+
+        return Ok(DeletedJobs {
+            deleted_jobs: deleted.into_iter().map(uid_of).collect(),
+        });
+    }
+
+    let uid = asked.uid.ok_or(ParamsError::Missing("uid"))?;
+    let id = id_in(&uid)?;
+
+    if !store.write(move |store| Ok(store.delete_job(id)?)).await? {
+        return Err(ApiError::JobMissing(uid));
+    }
+
+    Ok(DeletedJobs {
+        deleted_jobs: vec![uid],
+    })
+}
+
+pub async fn run(app: &App) -> Infallible {
+    let mut recorder = Recorder::new(left_in_progress(app).await, app.limits().keep_job_every);
+    let mut snapshots = app.klippy().watch();
+
+    loop {
+        snapshots.mark_unchanged();
+
+        let sight = app.print().sight();
+        let now = app.host().now().unix;
+
+        while let Some(entry) = recorder.look(&sight, now) {
+            write_down(app, &mut recorder, entry).await;
+        }
+
+        tokio::select! {
+            _ = snapshots.changed() => {}
+            () = app.print().was_let_go() => {}
+        }
+    }
+}
+
+async fn left_in_progress(app: &App) -> Option<(u64, Job)> {
+    app.store()
+        .read(|store| Ok(store.job_in_progress()?))
+        .await
+        .inspect_err(|error| tracing::warn!(%error, "the job in progress was not read"))
+        .ok()
+        .flatten()
+}
+
+async fn write_down(app: &App, recorder: &mut Recorder, entry: Entry) {
+    let Entry { step, id, mut job } = entry;
+
+    if step == Step::Begins {
+        job.user = app.print().take_starter_of(&job.file);
+    }
+
+    let files = app.files().all().clone();
+    let written = app
+        .store()
+        .write(move |store| {
+            if step == Step::GoesOn && is_deleted(store, id)? {
+                return Ok(None);
+            }
+
+            let (id, job) = keep(store, &files, id, job)?;
+
+            let told = describe(&files, id, &job);
+
+            Ok(Some((id, job, told)))
+        })
+        .await;
+
+    let (id, job, told) = match written {
+        Ok(Some(written)) => written,
+        Ok(None) => return,
+
+        Err(error) => {
+            tracing::warn!(%error, "the history was not written");
+            return;
+        }
+    };
+
+    if step != Step::Ends {
+        recorder.is_kept(id, job);
+    }
+
+    let action = match step {
+        Step::Begins => HistoryAction::Added,
+        Step::Ends => HistoryAction::Finished,
+        Step::GoesOn => return,
+    };
+
+    tracing::info!(
+        job = told.job_id,
+        file = told.filename,
+        status = ?told.status,
+        "the history changed"
+    );
+    app.notify(&Notification::HistoryChanged {
+        change: HistoryChange { action, job: told },
+    });
+}
+
+struct Printed {
+    record: Record,
+    metadata: Map<String, Value>,
+}
+
+fn is_deleted(store: &Store, id: Option<u64>) -> Result<bool, StoreError> {
+    match id {
+        Some(id) => Ok(store.job(id)?.is_none()),
+        None => Ok(false),
+    }
+}
+
+fn keep(
+    store: &Store,
+    files: &Files,
+    id: Option<u64>,
+    mut job: Job,
+) -> Result<(u64, Job), StoreError> {
+    let printed = printed_file(store, files, &job)
+        .inspect_err(|error| tracing::warn!(%error, "the metadata of a job was not read"))
+        .ok()
+        .flatten();
+
+    if let Some(printed) = &printed
+        && job.metadata.is_empty()
+    {
+        job.metadata.clone_from(&printed.metadata);
+    }
+
+    let id = store.keep_job(id, &job)?;
+
+    if let Some(Printed { record, metadata }) = printed
+        && FILE_VERSION
+            .iter()
+            .all(|key| metadata.get(*key) == job.metadata.get(*key))
+    {
+        let last = LastJob {
+            id: uid_of(id),
+            start: job.start,
+        };
+
+        if let Err(error) = record.note_last_job(store, &last) {
+            tracing::warn!(%error, "a file's last job was not kept");
+        }
+    }
+
+    Ok((id, job))
+}
+
+fn printed_file(store: &Store, files: &Files, job: &Job) -> Result<Option<Printed>, ApiError> {
+    let Some(record) = Record::find(store, files, &RelativePath::parse(&job.file)?)? else {
+        return Ok(None);
+    };
+    let metadata = metadata_for_a_job(&record)?;
+
+    Ok(Some(Printed { record, metadata }))
+}
+
+fn metadata_for_a_job(record: &Record) -> Result<Map<String, Value>, ApiError> {
+    let metadata = serde_json::to_value(record.metadata()?).map_err(StoreError::from)?;
+
+    let Value::Object(mut metadata) = metadata else {
+        return Ok(Map::new());
+    };
+
+    metadata.retain(|key, _| !TOLD_ELSEWHERE_IN_A_JOB.contains(&key.as_str()));
+
+    Ok(metadata)
+}
+
+async fn described(app: &App, jobs: Vec<(u64, Job)>) -> Result<Vec<HistoryJob>, ApiError> {
+    app.files()
+        .run(Pace::Quick, move |files| {
+            Ok(jobs
+                .iter()
+                .map(|(id, job)| describe(files, *id, job))
+                .collect())
+        })
+        .await
+}
+
+fn describe(files: &Files, id: u64, job: &Job) -> HistoryJob {
+    HistoryJob {
+        job_id: uid_of(id),
+        user: job.user.clone(),
+        filename: job.file.clone(),
+        exists: is_still_there(files, job),
+        status: job
+            .end
+            .map_or(JobStatus::InProgress, |end| status_of(end.how)),
+        start_time: job.start,
+        end_time: job.end.and_then(|end| end.at),
+        print_duration: job.print_duration,
+        total_duration: job.total_duration,
+        filament_used: job.filament_used,
+        metadata: job.metadata.clone(),
+        auxiliary_data: Vec::new(),
+    }
+}
+
+fn is_still_there(files: &Files, job: &Job) -> bool {
+    let version = RelativePath::parse(&job.file)
+        .ok()
+        .and_then(|path| files.gcode_version(&path).ok().flatten());
+
+    let then = job.metadata.get("modified").and_then(Value::as_f64);
+
+    version.is_some_and(|now| then.is_none_or(|then| then.to_bits() == now.modified.to_bits()))
+}
+
+fn status_of(ending: Ending) -> JobStatus {
+    match ending {
+        Ending::Completed => JobStatus::Completed,
+        Ending::Cancelled => JobStatus::Cancelled,
+        Ending::Error => JobStatus::Error,
+        Ending::KlippyShutdown => JobStatus::KlippyShutdown,
+        Ending::KlippyDisconnect => JobStatus::KlippyDisconnect,
+        Ending::Interrupted => JobStatus::Interrupted,
+    }
+}
+
+fn told(totals: tiller_store::JobTotals) -> JobTotals {
+    JobTotals {
+        total_jobs: totals.jobs,
+        total_time: totals.total_duration,
+        total_print_time: totals.print_duration,
+        total_filament_used: totals.filament_used,
+        longest_job: totals.longest_total_duration,
+        longest_print: totals.longest_print_duration,
+    }
+}
+
+fn uid_of(id: u64) -> String {
+    format!("{id:06X}")
+}
+
+fn id_in(uid: &str) -> Result<u64, ApiError> {
+    u64::from_str_radix(uid, 16).map_err(|_| ApiError::JobMissing(uid.to_owned()))
+}

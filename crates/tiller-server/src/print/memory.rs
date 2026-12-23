@@ -50,10 +50,19 @@ impl Told {
     }
 }
 
+#[derive(Debug)]
+struct Starter {
+    start: u64,
+    file: PathBuf,
+    user: Option<String>,
+}
+
 #[derive(Debug, Default)]
 pub struct Memory {
     last_id: u64,
     starts: BTreeMap<u64, PathBuf>,
+    starter: Option<Starter>,
+    has_let_go: bool,
     klipper: Option<KnownProcess>,
     last: Option<LastPrint>,
     on_disk: Option<LastPrint>,
@@ -69,7 +78,13 @@ impl Memory {
     }
 
     pub fn learn(&mut self, snapshot: &Snapshot) -> Option<CurrentPrint> {
-        match Told::by(snapshot) {
+        let told = Told::by(snapshot);
+
+        if matches!(told, Told::Print(_) | Told::NoPrint) {
+            self.has_let_go = false;
+        }
+
+        match told {
             Told::Print(print) => {
                 self.last = Some(LastPrint {
                     file: name_of(print.file.as_ref()),
@@ -102,14 +117,30 @@ impl Memory {
         self.klipper = klipper;
     }
 
-    pub fn add_start(&mut self, file: PathBuf) -> u64 {
+    pub fn add_start(&mut self, file: PathBuf, user: Option<String>) -> u64 {
         self.last_id += 1;
+        self.starter = Some(Starter {
+            start: self.last_id,
+            file: file.clone(),
+            user,
+        });
         self.starts.insert(self.last_id, file);
         self.last_id
     }
 
     pub fn end_start(&mut self, id: u64) {
         self.starts.remove(&id);
+    }
+
+    pub fn forget_starter(&mut self, start: u64) {
+        self.starter.take_if(|starter| starter.start == start);
+    }
+
+    pub fn take_starter_of(&mut self, file: &str) -> Option<String> {
+        self.starter
+            .take()
+            .filter(|starter| is_one_file_to_klipper(&starter.file.to_string_lossy(), file))?
+            .user
     }
 
     pub fn take_for_begun(&mut self, id: u64, snapshot: &Snapshot) {
@@ -140,7 +171,12 @@ impl Memory {
     pub fn let_go(&mut self, print: &LastPrint, snapshot: &Snapshot) {
         if Told::by(snapshot) == Told::OutOfReach && self.last.as_ref() == Some(print) {
             self.last = None;
+            self.has_let_go = true;
         }
+    }
+
+    pub fn has_let_go(&self) -> bool {
+        self.has_let_go
     }
 
     pub fn is_on_disk(&self) -> bool {
@@ -171,6 +207,10 @@ impl Memory {
             .find(|known| known.id == process)
             .cloned()
     }
+}
+
+pub fn is_one_file_to_klipper(name: &str, other: &str) -> bool {
+    name.to_lowercase() == other.to_lowercase()
 }
 
 fn name_of(file: Option<&PathBuf>) -> Option<String> {
@@ -250,6 +290,27 @@ mod tests {
         memory.let_go(&looked_at, &away);
 
         assert_eq!(memory.learn(&away), None);
+    }
+
+    #[test]
+    fn who_started_a_print_is_told_once_and_only_of_that_file() {
+        let mut memory = Memory::default();
+        let ada = || Some("ada".to_owned());
+
+        memory.add_start(PathBuf::from("parts/a.gcode"), ada());
+
+        assert_eq!(memory.take_starter_of("Parts/A.gcode"), ada());
+        assert_eq!(memory.take_starter_of("parts/a.gcode"), None);
+
+        memory.add_start(PathBuf::from("a.gcode"), ada());
+
+        assert_eq!(memory.take_starter_of("b.gcode"), None);
+
+        let refused = memory.add_start(PathBuf::from("a.gcode"), ada());
+
+        memory.forget_starter(refused);
+
+        assert_eq!(memory.take_starter_of("a.gcode"), None);
     }
 
     #[test]

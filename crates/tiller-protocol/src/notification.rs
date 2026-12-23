@@ -7,6 +7,7 @@ use crate::{
     calls::{
         access::Username,
         files::FileChange,
+        history::HistoryChange,
         machine::{ProcStatUpdate, ServiceStates, Throttled},
         webcams::WebcamList,
     },
@@ -20,6 +21,7 @@ pub enum Notification {
     StatusUpdate { status: StatusTree, eventtime: f64 },
     GcodeResponse { line: String },
     FileListChanged { change: FileChange },
+    HistoryChanged { change: HistoryChange },
     UserCreated { user: Username },
     UserDeleted { user: Username },
     UserLoggedOut { user: Username },
@@ -49,6 +51,7 @@ const KLIPPY_DISCONNECTED: &str = "notify_klippy_disconnected";
 const STATUS_UPDATE: &str = "notify_status_update";
 const GCODE_RESPONSE: &str = "notify_gcode_response";
 const FILELIST_CHANGED: &str = "notify_filelist_changed";
+const HISTORY_CHANGED: &str = "notify_history_changed";
 const USER_CREATED: &str = "notify_user_created";
 const USER_DELETED: &str = "notify_user_deleted";
 const USER_LOGGED_OUT: &str = "notify_user_logged_out";
@@ -74,6 +77,10 @@ impl Notification {
             },
 
             FILELIST_CHANGED => Self::FileListChanged {
+                change: argument(method, &params, 0)?,
+            },
+
+            HISTORY_CHANGED => Self::HistoryChanged {
                 change: argument(method, &params, 0)?,
             },
 
@@ -120,6 +127,7 @@ impl Notification {
             Self::StatusUpdate { .. } => STATUS_UPDATE,
             Self::GcodeResponse { .. } => GCODE_RESPONSE,
             Self::FileListChanged { .. } => FILELIST_CHANGED,
+            Self::HistoryChanged { .. } => HISTORY_CHANGED,
             Self::UserCreated { .. } => USER_CREATED,
             Self::UserDeleted { .. } => USER_DELETED,
             Self::UserLoggedOut { .. } => USER_LOGGED_OUT,
@@ -137,6 +145,7 @@ impl Notification {
             Self::StatusUpdate { status, eventtime } => json!([status, eventtime]),
             Self::GcodeResponse { line } => json!([line]),
             Self::FileListChanged { change } => json!([change]),
+            Self::HistoryChanged { change } => json!([change]),
 
             Self::UserCreated { user }
             | Self::UserDeleted { user }

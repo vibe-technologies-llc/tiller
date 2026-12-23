@@ -91,6 +91,12 @@ pub enum ApiError {
          already exists."
     )]
     WebcamNameTaken { from: String, to: String },
+    #[error("Invalid job uid: {0}")]
+    JobMissing(String),
+    #[error("Invalid `order` value: {0}")]
+    InvalidOrder(String),
+    #[error("Job in progress, cannot reset totals")]
+    TotalsDuringAJob,
     #[error("Too many requests at once")]
     TooManyCalls,
     #[error("Maximum Number of Websocket Connections Reached")]
@@ -115,7 +121,8 @@ impl ApiError {
             | Self::ConnectionNeeded
             | Self::MetadataMissing(_)
             | Self::WebcamUnknown(_)
-            | Self::WebcamUidUnknown(_) => StatusCode::NOT_FOUND,
+            | Self::WebcamUidUnknown(_)
+            | Self::JobMissing(_) => StatusCode::NOT_FOUND,
 
             Self::Params(_)
             | Self::UnreadableArguments
@@ -136,6 +143,8 @@ impl ApiError {
             | Self::WebcamNotWritable(_)
             | Self::WebcamNotDeletable(_)
             | Self::WebcamNameTaken { .. }
+            | Self::InvalidOrder(_)
+            | Self::TotalsDuringAJob
             | Self::Klippy(KlippyError::Refused { .. }) => StatusCode::BAD_REQUEST,
 
             Self::Form(error) => status_of_form(error),

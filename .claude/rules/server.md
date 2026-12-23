@@ -146,6 +146,25 @@ only for a parameter typed `Value`, which gets what was sent.
 - **`/klippysocket` is a connection of its own to Klipper**, untouched both ways. It passes the same gate
   (`Purpose::Bridge`) and takes one of the connections `Limits` allows.
 
+## The history
+
+- **A job ends when `print.rs` says the print is over, never by a judgement of the history's own.** `PrintWatch::sight` is
+  that judgement with Klipper's numbers beside it. A print only out of reach goes on; one that was let go has ended.
+- **A restart of `tillerd` does not end a job**, on purpose unlike Moonraker, which writes `server_exit` or `interrupted`
+  and begins another. It is the same job if the file is the same, the time has not gone back, and it began at the same
+  moment of Klipper's clock (`eventtime` less `total_duration`). The wall clock does not count: a Pi without a battery
+  sets it in the middle of a print.
+- **`Recorder` is the state machine**, without store or clock: a `Sight` in, one `Entry` out at a time until there is none.
+- **A job gets the best end that is known.** Klipper's last `print_stats` tell it even if it ended while we were away.
+  Where nobody knows, it is `klippy_disconnect` if we were there when Klipper went, and `interrupted`, without an end time,
+  if we were not. A job left open with Klipper out of reach and no print remembered waits for Klipper's word.
+- **Durations are `print_stats`'s**, and so are the times: a job began `total_duration` before it was first seen and ended
+  `total_duration` after it began.
+- **Few writes**: when a job begins, when it ends, and every `Limits::keep_job_every` between, so that a power cut leaves
+  numbers. A job deleted while it prints stays away until it ends, then comes back, as in Moonraker.
+- **Who started it is asked of `print.rs`** (`take_starter_of`), once: a start from the printer's display is `No User`.
+- Metadata is as it was when the job began, or as soon as it had been read.
+
 ## What is kept in memory
 
 - **`RecentLog` holds `tillerd`'s last log lines**, 1 MiB at most, filled by a `tracing` layer in `main.rs`. It is what

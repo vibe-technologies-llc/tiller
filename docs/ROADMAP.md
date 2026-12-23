@@ -39,12 +39,7 @@ what has to land first. Sections are in the order to work through them, and so a
   so nothing is saved until `tillerd` restarts. **Done when** saving works again by itself once there is room.
 - **[S] Telling clients about a restore.** G-code metadata and users are read again, but connected apps go on with the
   old settings. **Done when** a restore makes them read again.
-- **[M] History.** Every job with its metadata, totals, reset,
-  `notify_history_changed`; a job cut off by a crash is closed at the next start. **Done when** a simulated print
-  is listed with its duration, filament and outcome.
-- **[S] [needs: history] Print times in metadata.** `job_id` and `print_start_time` are always null. **Done when** a
-  printed file shows its last job.
-- **[M] [needs: history] The job queue.** `server.job_queue.*`, transition delay, pausing, loading the next print.
+- **[M] The job queue.** `server.job_queue.*`, transition delay, pausing, loading the next print.
   **Done when** three queued files print one after another in the simulator.
 - **[S] [decision] Pause and abort in Cura's monitor.** Its OctoPrint plugin posts them to `POST /api/job`, which
   Moonraker does not serve, so the buttons do nothing there or here. Recommended: serve it, through
@@ -101,7 +96,7 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[L] Files.** Folders, sorting, columns, search, thumbnails, upload by
   dropping, move, rename, delete, print, add to the queue; the configuration files with an editor that knows
   Klipper's syntax. In both. **Done when** `printer.cfg` can be edited and Klipper restarted from it.
-- **[M] [needs: history] History and statistics.** The list, its filters, totals, charts, reprinting.
+- **[M] History and statistics.** The list, its filters, totals, charts, reprinting.
   In both. **Done when** the last month's filament is one look away.
 - **[M] [needs: the job queue] Queue.** Adding, ordering, counts, pausing. In both. **Done when** the
   order can be changed by dragging and by keyboard.
@@ -181,7 +176,7 @@ what has to land first. Sections are in the order to work through them, and so a
 
 ## Other services
 
-- **[M] [needs: history] Spoolman.** The active spool, use reported by length, the proxy, a picker in the apps.
+- **[M] Spoolman.** The active spool, use reported by length, the proxy, a picker in the apps.
   **Done when** a simulated print takes its filament off a spool.
 - **[M] Notices.** Webhooks, ntfy, Discord, Telegram, Matrix and e-mail on print
   events, with a camera picture. **Done when** each is tested against a pretend service.
@@ -192,7 +187,7 @@ what has to land first. Sections are in the order to work through them, and so a
 
 ## Coming from Moonraker
 
-- **[M] [needs: history] Bring everything along.** `tillerd import` reads history, database, webcams and
+- **[M] Bring everything along.** `tillerd import` reads history, database, webcams and
   users from a running Moonraker over its API, and turns `moonraker.conf` into `tiller.toml`, saying what it
   could not carry. **Done when** a recorded Moonraker is imported twice with the same result.
 - **[S] Klipper's side of the setup.** Say in words what `printer.cfg` lacks

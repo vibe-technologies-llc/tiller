@@ -1,0 +1,155 @@
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value, json};
+use tiller_files::{FileVersion, Files, Picture, RelativePath};
+use tiller_protocol::calls::files::{GcodeDetails, GcodeMetadata, ThumbnailInfo};
+use tiller_store::{GcodeFile, GcodeStamp, Store, StoreError};
+use uuid::Uuid;
+
+use crate::ApiError;
+
+pub const READER: u32 = 1;
+
+const LAST_JOB: &str = "last_job";
+
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+pub struct LastJob {
+    pub id: String,
+    pub start: f64,
+}
+
+#[derive(Serialize)]
+pub struct Keeping<'a, M> {
+    pub metadata: &'a M,
+    pub pictures: &'a [Picture],
+    pub last_job: Option<LastJob>,
+}
+
+#[derive(Deserialize)]
+struct Kept {
+    metadata: GcodeDetails,
+    pictures: Vec<Picture>,
+    #[serde(default)]
+    last_job: Option<LastJob>,
+}
+
+pub fn stamp_of(version: FileVersion) -> GcodeStamp {
+    GcodeStamp {
+        reader: READER,
+        size: version.size,
+        modified: version.modified,
+    }
+}
+
+pub fn is_of(stamp: &GcodeStamp, version: FileVersion) -> bool {
+    stamp.reader == READER && was_made_of(stamp, version)
+}
+
+fn was_made_of(stamp: &GcodeStamp, version: FileVersion) -> bool {
+    stamp.size == version.size && stamp.modified.to_bits() == version.modified.to_bits()
+}
+
+pub fn details_of(path: &RelativePath, file: &GcodeFile) -> Result<GcodeDetails, StoreError> {
+    let Kept {
+        metadata,
+        pictures,
+        last_job,
+    } = serde_json::from_slice(&file.json)?;
+    let (job_id, print_start_time) = last_job.map(|job| (job.id, job.start)).unzip();
+
+    Ok(GcodeDetails {
+        uuid: Some(Uuid::from_u128(file.uuid).to_string()),
+        thumbnails: pictures
+            .iter()
+            .filter_map(|picture| {
+                Some(ThumbnailInfo {
+                    width: picture.width,
+                    height: picture.height,
+                    size: picture.size,
+                    relative_path: picture.name_for(path)?,
+                })
+            })
+            .collect(),
+        job_id,
+        print_start_time,
+        ..metadata
+    })
+}
+
+pub fn metadata_of(
+    path: &RelativePath,
+    version: FileVersion,
+    details: GcodeDetails,
+) -> GcodeMetadata {
+    GcodeMetadata {
+        filename: path.to_string(),
+        size: version.size,
+        modified: version.modified,
+        details,
+    }
+}
+
+pub fn pictures_of(file: Option<&GcodeFile>) -> Vec<Picture> {
+    file.and_then(kept_in).map_or_default(|kept| kept.pictures)
+}
+
+pub fn last_job_of(file: &GcodeFile, version: FileVersion) -> Option<LastJob> {
+    was_made_of(&file.stamp, version)
+        .then(|| kept_in(file))
+        .flatten()?
+        .last_job
+}
+
+fn kept_in(file: &GcodeFile) -> Option<Kept> {
+    serde_json::from_slice(&file.json).ok()
+}
+
+pub struct Record {
+    path: RelativePath,
+    version: FileVersion,
+    file: GcodeFile,
+}
+
+impl Record {
+    pub fn find(
+        store: &Store,
+        files: &Files,
+        path: &RelativePath,
+    ) -> Result<Option<Self>, ApiError> {
+        let Some(version) = files.gcode_version(path)? else {
+            return Ok(None);
+        };
+
+        let found = store.gcode_files([path.to_string().as_str()])?;
+
+        Ok(found
+            .into_iter()
+            .flatten()
+            .find(|file| is_of(&file.stamp, version))
+            .map(|file| Self {
+                path: path.clone(),
+                version,
+                file,
+            }))
+    }
+
+    pub fn metadata(&self) -> Result<GcodeMetadata, StoreError> {
+        Ok(metadata_of(
+            &self.path,
+            self.version,
+            details_of(&self.path, &self.file)?,
+        ))
+    }
+
+    pub fn note_last_job(mut self, store: &Store, job: &LastJob) -> Result<(), StoreError> {
+        if last_job_of(&self.file, self.version).as_ref() == Some(job) {
+            return Ok(());
+        }
+
+        let mut kept: Map<String, Value> = serde_json::from_slice(&self.file.json)?;
+
+        kept.insert(LAST_JOB.to_owned(), json!(job));
+        self.file.json = serde_json::to_vec(&kept)?;
+
+        store.keep_gcode_files(&[(self.path.to_string(), Some(self.file))])
+    }
+}

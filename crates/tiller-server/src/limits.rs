@@ -31,6 +31,7 @@ pub struct Limits {
     pub camera_answer: Duration,
     pub look_for_klipper_every: Duration,
     pub print_out_of_sight: Duration,
+    pub keep_job_every: Duration,
 }
 
 impl Default for Limits {
@@ -66,6 +67,7 @@ impl Default for Limits {
             camera_answer: Duration::from_secs(1),
             look_for_klipper_every: Duration::from_secs(1),
             print_out_of_sight: Duration::from_hours(24),
+            keep_job_every: Duration::from_mins(5),
         }
     }
 }

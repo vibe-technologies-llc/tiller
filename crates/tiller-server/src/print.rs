@@ -1,5 +1,6 @@
 mod follow;
 mod memory;
+mod sight;
 
 use std::{
     collections::BTreeMap,
@@ -20,11 +21,23 @@ use tiller_protocol::{
 use tiller_store::{KnownProcess, LastPrint};
 use tokio::{sync::Notify, time::timeout};
 
-pub use self::follow::follow;
 use self::memory::Memory;
+pub use self::{
+    follow::follow,
+    memory::is_one_file_to_klipper,
+    sight::{Reading, Sight},
+};
 use crate::{ApiError, files::GCODES};
 
 const LONGEST_UNTIL_STATUS_SHOWS_A_START: Duration = Duration::from_secs(1);
+
+const OF_PRINT_STATS: [&str; 5] = [
+    "filename",
+    "state",
+    "total_duration",
+    "print_duration",
+    "filament_used",
+];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PrintStage {
@@ -87,6 +100,7 @@ struct Shared {
     klippy: Klippy,
     memory: Mutex<Memory>,
     changed: Notify,
+    was_let_go: Notify,
 }
 
 impl Shared {
@@ -111,13 +125,14 @@ pub struct PrintWatch {
 
 impl PrintWatch {
     pub(crate) fn new(klippy: Klippy, last: Option<LastPrint>) -> Self {
-        let fields = |names: [&str; 2]| Some(names.map(str::to_owned).to_vec());
+        let fields =
+            |names: &[&str]| Some(names.iter().copied().map(str::to_owned).collect::<Vec<_>>());
 
         let hold = klippy.hold(BTreeMap::from([
-            (PRINT_STATS.to_owned(), fields(["filename", "state"])),
+            (PRINT_STATS.to_owned(), fields(&OF_PRINT_STATS)),
             (
                 VIRTUAL_SDCARD.to_owned(),
-                fields(["file_path", "is_active"]),
+                fields(&["file_path", "is_active"]),
             ),
         ]));
 
@@ -126,6 +141,7 @@ impl PrintWatch {
                 klippy,
                 memory: Mutex::new(Memory::from_disk(last)),
                 changed: Notify::new(),
+                was_let_go: Notify::new(),
             }),
             _hold: hold,
         }
@@ -142,21 +158,47 @@ impl PrintWatch {
         }
     }
 
-    pub(crate) fn start(&self, file: &RelativePath, files: &Files) -> Result<Start, ApiError> {
-        let start = self.count_as_started(file)?;
+    pub(crate) fn sight(&self) -> Sight {
+        self.shared.with_memory(|memory, snapshot| {
+            memory.learn(snapshot);
+
+            Sight::of(snapshot, memory.has_let_go())
+        })
+    }
+
+    pub(crate) async fn was_let_go(&self) {
+        self.shared.was_let_go.notified().await;
+    }
+
+    pub(crate) fn take_starter_of(&self, file: &str) -> Option<String> {
+        self.shared.memory.lock().take_starter_of(file)
+    }
+
+    pub(crate) fn start(
+        &self,
+        file: &RelativePath,
+        files: &Files,
+        user: Option<String>,
+    ) -> Result<Start, ApiError> {
+        let start = self.count_as_started(file, user)?;
 
         files.refuse_if_in_hand(&Address::new(GCODES, file.clone()))?;
 
         Ok(start)
     }
 
-    fn count_as_started(&self, file: &RelativePath) -> Result<Start, ApiError> {
+    fn count_as_started(
+        &self,
+        file: &RelativePath,
+        user: Option<String>,
+    ) -> Result<Start, ApiError> {
         self.shared
             .with_memory(|memory, snapshot| match memory.learn(snapshot) {
                 Some(print) => Err(ApiError::PrintIsOn(print)),
 
                 None => Ok(Start {
-                    id: memory.add_start(file.as_path().to_owned()),
+                    id: memory.add_start(file.as_path().to_owned(), user),
+                    is_with_klipper: false,
                     shared: Arc::clone(&self.shared),
                     stats_before: stats_of(snapshot),
                 }),
@@ -175,6 +217,7 @@ impl PrintWatch {
     fn let_go(&self, print: &LastPrint) {
         self.shared
             .with_memory(|memory, snapshot| memory.let_go(print, snapshot));
+        self.shared.was_let_go.notify_one();
     }
 
     fn hand_to_disk_if_changed<T>(&self, hand: impl FnOnce(Option<LastPrint>) -> T) -> Option<T> {
@@ -211,12 +254,15 @@ fn in_use_by(print: Option<CurrentPrint>) -> InUse {
 #[must_use = "the start is forgotten when it is dropped"]
 pub struct Start {
     id: u64,
+    is_with_klipper: bool,
     shared: Arc<Shared>,
     stats_before: Option<Value>,
 }
 
 impl Start {
-    pub fn remember_until_status_shows_it(self) {
+    pub fn remember_until_status_shows_it(mut self) {
+        self.is_with_klipper = true;
+
         tokio::spawn(async move {
             let mut snapshots = self.shared.klippy.watch();
 
@@ -242,7 +288,13 @@ impl Start {
 
 impl Drop for Start {
     fn drop(&mut self) {
-        self.shared.memory.lock().end_start(self.id);
+        let mut memory = self.shared.memory.lock();
+
+        memory.end_start(self.id);
+
+        if !self.is_with_klipper {
+            memory.forget_starter(self.id);
+        }
     }
 }
 
@@ -351,7 +403,7 @@ mod tests {
             let files = self.files.get().unwrap().upgrade().unwrap();
             let wanted = RelativePath::parse("a.gcode").unwrap();
 
-            let refusal = self.print.start(&wanted, &files).unwrap_err();
+            let refusal = self.print.start(&wanted, &files, None).unwrap_err();
 
             self.refusals.lock().push(refusal.to_string());
             self.print.in_use()

@@ -1,3 +1,5 @@
+pub mod record;
+
 use tokio::sync::{Notify, watch};
 
 use crate::{Limits, turns::Turns};

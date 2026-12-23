@@ -67,8 +67,8 @@ paths:
 - **Metadata differs from Moonraker's on purpose** where Moonraker drops or misreads what is there: every
   filament of BambuStudio is added up, its bed temperature is that of the chosen plate, an empty list is
   left out, a purge or the final lift is not the print's height.
-- **What the server adds to `Metadata`**: size, times, uuid, file name, and `thumbnails` with their paths. `job_id` and
-  `print_start_time` are null until there is a history.
+- **What the server adds to `Metadata`**: size, times, uuid, file name, `thumbnails` with their paths, and the file's last
+  job as `job_id` and `print_start_time`.
 - A QOI comes out as PNG, up to 1024x1024; a larger one stays QOI.
 - Everything in a G-code file is untrusted: counts and sizes are capped before anything is allocated.
 
@@ -76,7 +76,9 @@ paths:
 
 - **What is stored is always checked against the file.** A record counts only while its `GcodeStamp` (size, time and
   `READER`) is the file's. Nothing is remembered beside the store. A parser that reads more raises `READER` in
-  `components/files/metadata.rs`, and every file is read again.
+  `gcodes/record.rs`, and every file is read again.
+- **A file's last job is part of its record** (`last_job`), written by the history. So it goes along with a move and is
+  gone with what it belonged to when the file is replaced; a copy starts without one. Reading the same file again keeps it.
 - **Record and images change together, inside one `store.write` turn that looks at the disk again**, so a reading and a
   deletion cannot pass each other. Images are staged before the turn and renamed in it.
 - **An image's name comes from the G-code's own path and its checked size**: `.thumbs/<stem>-<w>x<h>.<ext>`, beside the

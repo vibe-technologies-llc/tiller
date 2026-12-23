@@ -26,6 +26,7 @@ exposes; everything with a shape of its own gets its own table in `schema.rs`.
 - `gcode_files` maps a path in `gcodes` to the file's stamp, uuid and metadata as JSON (files.md).
 - `last_print` holds one row while a print is on: its file, Klipper's process, and since when Klipper is out of reach
   (server.md).
+- `jobs`, `job_details`, `job_totals` and `last_job` are the history, below.
 
 ## Items
 
@@ -45,10 +46,22 @@ exposes; everything with a shape of its own gets its own table in `schema.rs`.
 - **Restoring never brings an ended session back**: a signing key out of a backup is kept only if it is the one in use
   now. A backup older than these tables leaves the users and the API key as they are.
 
+## The history
+
+- **`jobs` holds a small row per job, `job_details` its metadata**, so passing over thousands to find a page of fifty reads
+  little. Both are JSON: a field added later needs a default and no step. What Spoolman and sensors say of a job goes
+  into `JobDetails`.
+- **`last_job` holds the newest number given and the job in progress.** A number is never given again, unlike in
+  Moonraker, or a file would show another one's job. At most one job is in progress: a new one interrupts one left over.
+- **Totals are kept, not computed**, so deleting a job leaves them, as in Moonraker. A job counts once, when it ends.
+- `keep_job` writes over a row only if it is the same job, so what was begun before a restore spoils nothing after it.
+
 ## Backups
 
 - **A new table goes into `replace_all_but_about`**, or backups lose it. A test compares the two.
-  `last_print` is emptied there instead, both ways: a print in a backup is no print now.
+  `last_print` is emptied there instead, both ways: a print in a backup is no print now. A job in progress in one is
+  interrupted when it is restored.
+- **What a backup is too old to know stays as it is** (`Knows`): accounts and the history are not emptied by it.
 - They are in `backup/database`, Moonraker's folder, so its SQLite files may lie beside ours: listed and deletable, but
   not restored. `BackupName` is the only way an outside name gets there; a link in there is no backup.
 - A backup is written from one read transaction into a new file and renamed into place.

@@ -1,12 +1,11 @@
 use std::{collections::HashSet, convert::Infallible, path::Path, sync::Arc};
 
 use futures_util::{StreamExt as _, stream};
-use serde::{Deserialize, Serialize};
 use tiller_files::{
     FileVersion, Files, FilesError, GcodeReading, Picture, RelativePath, is_readable_gcode,
 };
 use tiller_protocol::calls::files::{
-    FileAction, FileChange, GcodeDetails, GcodeMetadata, ThumbnailDetails, ThumbnailInfo,
+    FileAction, FileChange, GcodeDetails, GcodeMetadata, ThumbnailDetails,
 };
 use tiller_store::{GcodeFile, GcodeStamp, StoreError};
 use uuid::Uuid;
@@ -15,10 +14,12 @@ use super::announce::announce_root;
 use crate::{
     ApiError, App,
     files::{GCODES, Pace},
+    gcodes::record::{
+        Keeping, READER, details_of, is_of, last_job_of, metadata_of, pictures_of, stamp_of,
+    },
     turns::Urgency,
 };
 
-const READER: u32 = 1;
 const MOST_READINGS_OF_A_CHANGING_FILE: usize = 3;
 const FORGOTTEN_AT_ONCE: usize = 256;
 
@@ -26,18 +27,6 @@ const FORGOTTEN_AT_ONCE: usize = 256;
 pub enum Reading {
     IfChanged,
     Again,
-}
-
-#[derive(Serialize)]
-struct Keeping<'a, M> {
-    metadata: &'a M,
-    pictures: &'a [Picture],
-}
-
-#[derive(Deserialize)]
-struct Kept {
-    metadata: GcodeDetails,
-    pictures: Vec<Picture>,
 }
 
 #[derive(Clone, Debug)]
@@ -50,12 +39,7 @@ pub struct Gcode {
 
 impl Gcode {
     pub fn into_metadata(self) -> GcodeMetadata {
-        GcodeMetadata {
-            filename: self.path.to_string(),
-            size: self.version.size,
-            modified: self.version.modified,
-            details: self.details,
-        }
+        metadata_of(&self.path, self.version, self.details)
     }
 
     pub fn thumbnails(&self) -> Vec<ThumbnailDetails> {
@@ -72,45 +56,6 @@ impl Gcode {
             })
             .collect()
     }
-}
-
-fn stamp_of(version: FileVersion) -> GcodeStamp {
-    GcodeStamp {
-        reader: READER,
-        size: version.size,
-        modified: version.modified,
-    }
-}
-
-fn is_of(stamp: &GcodeStamp, version: FileVersion) -> bool {
-    stamp.reader == READER
-        && stamp.size == version.size
-        && stamp.modified.to_bits() == version.modified.to_bits()
-}
-
-pub fn details_of(path: &RelativePath, file: &GcodeFile) -> Result<GcodeDetails, StoreError> {
-    let Kept { metadata, pictures } = serde_json::from_slice(&file.json)?;
-
-    Ok(GcodeDetails {
-        uuid: Some(Uuid::from_u128(file.uuid).to_string()),
-        thumbnails: pictures
-            .iter()
-            .filter_map(|picture| {
-                Some(ThumbnailInfo {
-                    width: picture.width,
-                    height: picture.height,
-                    size: picture.size,
-                    relative_path: picture.name_for(path)?,
-                })
-            })
-            .collect(),
-        ..metadata
-    })
-}
-
-fn pictures_of(file: Option<&GcodeFile>) -> Vec<Picture> {
-    file.and_then(|file| serde_json::from_slice::<Kept>(&file.json).ok())
-        .map_or_default(|kept| kept.pictures)
 }
 
 pub async fn kept_in_folder(
@@ -249,6 +194,9 @@ async fn keep(
                 json: serde_json::to_vec(&Keeping {
                     metadata: &read.metadata,
                     pictures: &pictures,
+                    last_job: before
+                        .as_ref()
+                        .and_then(|before| last_job_of(before, read.version)),
                 })
                 .map_err(StoreError::from)?,
             };

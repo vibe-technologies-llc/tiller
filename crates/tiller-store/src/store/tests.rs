@@ -6,8 +6,9 @@ use tempfile::TempDir;
 
 use super::*;
 use crate::{
-    GcodeFile, GcodeStamp, KnownProcess, LastPrint, SCHEMA,
-    schema::{GCODE_FILES, LAST_PRINT},
+    Ending, GcodeFile, GcodeStamp, Job, JobEnd, JobOrder, JobQuery, JobTotals, KnownProcess,
+    LastPrint, SCHEMA,
+    schema::{GCODE_FILES, JOB_DETAILS, JOB_TOTALS, LAST_JOB, LAST_PRINT},
 };
 
 struct Bench {
@@ -982,4 +983,269 @@ fn a_store_from_before_the_last_print_was_kept_is_brought_along() {
     store.keep_last_print(Some(&print_of("a.gcode"))).unwrap();
 
     assert_eq!(store.last_print().unwrap(), Some(print_of("a.gcode")));
+}
+
+fn job(start: f64) -> Job {
+    Job {
+        file: "parts/hook.gcode".to_owned(),
+        user: Some("ada".to_owned()),
+        start,
+        start_by_klippers_clock: start - 1000.0,
+        total_duration: 1.0,
+        print_duration: 0.5,
+        filament_used: 7.83,
+        end: None,
+        metadata: Map::from_iter([("slicer".to_owned(), json!("Cura"))]),
+    }
+}
+
+fn ended(start: f64) -> Job {
+    Job {
+        end: Some(JobEnd {
+            how: Ending::Completed,
+            at: Some(start + 1.0),
+        }),
+        ..job(start)
+    }
+}
+
+fn newest(at_most: usize) -> JobQuery {
+    JobQuery {
+        ended_before: None,
+        started_after: None,
+        order: JobOrder::NewestFirst,
+        skipped: 0,
+        at_most,
+    }
+}
+
+fn ids(found: &[(u64, Job)]) -> Vec<u64> {
+    found.iter().map(|(id, _)| *id).collect()
+}
+
+#[test]
+fn a_job_is_there_after_reopening_and_counts_once_when_it_ends() {
+    let Bench { store, home } = Bench::new();
+
+    let id = store.keep_job(None, &job(10.0)).unwrap();
+
+    assert_eq!(store.job_totals().unwrap(), JobTotals::default());
+
+    drop(store);
+
+    let store = Store::open(home.path(), Bounds::default()).unwrap();
+
+    assert_eq!(store.job_in_progress().unwrap(), Some((id, job(10.0))));
+
+    for _ in 0..2 {
+        assert_eq!(store.keep_job(Some(id), &ended(10.0)).unwrap(), id);
+    }
+
+    assert_eq!(store.job(id).unwrap(), Some(ended(10.0)));
+    assert_eq!(store.job_in_progress().unwrap(), None);
+    assert_eq!(
+        store.job_totals().unwrap(),
+        JobTotals {
+            jobs: 1,
+            total_duration: 1.0,
+            print_duration: 0.5,
+            filament_used: 7.83,
+            longest_total_duration: 1.0,
+            longest_print_duration: 0.5,
+        }
+    );
+}
+
+#[test]
+fn the_newest_jobs_are_listed_without_reading_the_older_ones() {
+    let bench = Bench::new();
+
+    for start in 1..=120 {
+        bench
+            .store
+            .keep_job(None, &ended(f64::from(start)))
+            .unwrap();
+    }
+
+    let write = bench.store.database.begin_write().unwrap();
+
+    write
+        .open_table(JOBS)
+        .unwrap()
+        .insert(20, b"unreadable".as_slice())
+        .unwrap();
+    write.commit().unwrap();
+
+    let first = bench.store.jobs(&newest(50)).unwrap();
+    let second = bench
+        .store
+        .jobs(&JobQuery {
+            skipped: 50,
+            ..newest(50)
+        })
+        .unwrap();
+
+    assert_eq!(ids(&first), (71..=120).rev().collect::<Vec<_>>());
+    assert_eq!(ids(&second), (21..=70).rev().collect::<Vec<_>>());
+    assert!(matches!(
+        bench.store.jobs(&newest(200)),
+        Err(StoreError::Value(_))
+    ));
+}
+
+#[test]
+fn jobs_are_found_by_when_they_began_and_ended_and_counted_from_there() {
+    let bench = Bench::new();
+
+    for start in 1..=5 {
+        bench
+            .store
+            .keep_job(None, &ended(f64::from(start)))
+            .unwrap();
+    }
+
+    bench.store.keep_job(None, &job(6.0)).unwrap();
+
+    let found = |query| ids(&bench.store.jobs(&query).unwrap());
+    let oldest = JobQuery {
+        order: JobOrder::OldestFirst,
+        ..newest(usize::MAX)
+    };
+
+    assert_eq!(found(oldest), [1, 2, 3, 4, 5, 6]);
+    assert_eq!(
+        found(JobQuery {
+            started_after: Some(4.0),
+            ..oldest
+        }),
+        [5, 6]
+    );
+    assert_eq!(
+        found(JobQuery {
+            ended_before: Some(100.0),
+            skipped: 1,
+            at_most: 2,
+            ..oldest
+        }),
+        [2, 3]
+    );
+}
+
+#[test]
+fn a_deleted_job_stays_in_the_totals_and_its_number_is_not_given_again() {
+    let bench = Bench::new();
+
+    for start in 1..=3 {
+        bench
+            .store
+            .keep_job(None, &ended(f64::from(start)))
+            .unwrap();
+    }
+
+    assert!(bench.store.delete_job(3).unwrap());
+    assert!(!bench.store.delete_job(3).unwrap());
+    assert_eq!(bench.store.job_totals().unwrap().jobs, 3);
+    assert_eq!(bench.store.keep_job(None, &job(4.0)).unwrap(), 4);
+    assert_eq!(bench.store.delete_all_jobs().unwrap(), [1, 2, 4]);
+    assert_eq!(bench.store.job_in_progress().unwrap(), None);
+    assert_eq!(bench.store.jobs(&newest(9)).unwrap(), []);
+
+    assert_eq!(bench.store.keep_job(Some(4), &ended(4.0)).unwrap(), 4);
+    assert_eq!(bench.store.reset_job_totals().unwrap().jobs, 4);
+    assert_eq!(bench.store.job_totals().unwrap(), JobTotals::default());
+}
+
+#[test]
+fn a_job_never_takes_the_place_of_another_one() {
+    let bench = Bench::new();
+
+    let first = bench.store.keep_job(None, &ended(1.0)).unwrap();
+    let second = bench.store.keep_job(Some(first), &ended(2.0)).unwrap();
+
+    assert_ne!(first, second);
+    assert_eq!(bench.store.job(first).unwrap(), Some(ended(1.0)));
+    assert_eq!(bench.store.job_totals().unwrap().jobs, 2);
+}
+
+#[test]
+fn a_job_left_in_progress_is_interrupted_when_the_next_begins() {
+    let bench = Bench::new();
+
+    let left = bench.store.keep_job(None, &job(1.0)).unwrap();
+    let next = bench.store.keep_job(None, &job(2.0)).unwrap();
+
+    let end = bench.store.job(left).unwrap().unwrap().end.unwrap();
+
+    assert_eq!((end.how, end.at), (Ending::Interrupted, None));
+    assert_eq!(bench.store.job_in_progress().unwrap().unwrap().0, next);
+}
+
+#[test]
+fn a_job_in_progress_in_a_backup_is_none_now() {
+    let bench = Bench::new();
+
+    let id = bench.store.keep_job(None, &job(1.0)).unwrap();
+
+    bench.store.back_up(&backup("one.db")).unwrap();
+    bench.store.keep_job(Some(id), &ended(1.0)).unwrap();
+    bench.store.keep_job(None, &ended(2.0)).unwrap();
+    bench.store.restore(&backup("one.db")).unwrap();
+
+    let jobs = bench.store.jobs(&newest(9)).unwrap();
+    let end = jobs[0].1.end.unwrap();
+
+    assert_eq!(ids(&jobs), [id]);
+    assert_eq!((end.how, end.at), (Ending::Interrupted, None));
+    assert_eq!(jobs[0].1.metadata, job(1.0).metadata);
+    assert_eq!(bench.store.job_in_progress().unwrap(), None);
+    assert_eq!(bench.store.job_totals().unwrap().jobs, 1);
+}
+
+fn write_as_schema_4(database: &Database) {
+    let write = database.begin_write().unwrap();
+
+    write.delete_table(JOBS).unwrap();
+    write.delete_table(JOB_DETAILS).unwrap();
+    write.delete_table(JOB_TOTALS).unwrap();
+    write.delete_table(LAST_JOB).unwrap();
+    write
+        .open_table(ABOUT)
+        .unwrap()
+        .insert(SCHEMA_KEY, 4)
+        .unwrap();
+    write.commit().unwrap();
+}
+
+#[test]
+fn a_store_from_before_there_was_a_history_is_brought_along() {
+    let Bench { store, home } = Bench::new();
+
+    store.keep_last_print(Some(&print_of("a.gcode"))).unwrap();
+    write_as_schema_4(&store.database);
+    drop(store);
+
+    let store = Store::open(home.path(), Bounds::default()).unwrap();
+
+    assert_eq!(store.last_print().unwrap(), Some(print_of("a.gcode")));
+    assert_eq!(store.jobs(&newest(9)).unwrap(), []);
+    assert_eq!(store.job_totals().unwrap(), JobTotals::default());
+    assert_eq!(store.keep_job(None, &job(1.0)).unwrap(), 1);
+}
+
+#[test]
+fn a_backup_from_before_there_was_a_history_leaves_the_present_one() {
+    let bench = Bench::new();
+
+    bench.put("a", "x", json!("before")).unwrap();
+    bench.store.back_up(&backup("old.db")).unwrap();
+    write_as_schema_4(&Database::open(bench.backup_path("old.db")).unwrap());
+    bench.put("a", "x", json!("after")).unwrap();
+    bench.store.keep_job(None, &ended(1.0)).unwrap();
+    bench.store.keep_job(None, &job(2.0)).unwrap();
+    bench.store.restore(&backup("old.db")).unwrap();
+
+    assert_eq!(bench.whole("a"), json!({"x": "before"}));
+    assert_eq!(ids(&bench.store.jobs(&newest(9)).unwrap()), [2, 1]);
+    assert_eq!(bench.store.job_in_progress().unwrap().unwrap().0, 2);
+    assert_eq!(bench.store.job_totals().unwrap().jobs, 1);
 }
