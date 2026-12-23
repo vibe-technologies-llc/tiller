@@ -1,4 +1,4 @@
-use std::{io, path::PathBuf};
+use std::{error::Error as StdError, io, path::PathBuf};
 
 use thiserror::Error;
 
@@ -55,4 +55,23 @@ pub enum DesktopError {
         #[source]
         source: io::Error,
     },
+
+    #[cfg(any(target_os = "linux", test))]
+    #[error("the system's secret store stayed locked")]
+    SecretStoreStayedLocked,
+    #[error("this system has no secret store tiller can use")]
+    SecretStoreFailed(#[source] Box<dyn StdError + Send + Sync>),
+    #[error("what the system's secret store holds for this printer is not a key")]
+    KeyNotUnderstood,
+}
+
+pub fn tell(error: &DesktopError) {
+    eprintln!("tiller: {error}");
+
+    let mut cause = error.source();
+
+    while let Some(reason) = cause {
+        eprintln!("  because {reason}");
+        cause = reason.source();
+    }
 }

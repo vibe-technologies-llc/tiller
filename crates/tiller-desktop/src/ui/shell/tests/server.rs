@@ -11,6 +11,12 @@ use tokio::{
 };
 use tokio_tungstenite::{accept_async, tungstenite::Message};
 
+pub const KEY: &str = "0f1e2d3c4b5a69788796a5b4c3d2e1f0";
+pub const PASSWORD: &str = "correct horse";
+pub const PASS: &str = "refresh-";
+
+const UNAUTHORIZED: &str = "Unauthorized";
+
 const UNTIL_THE_PORT_IS_FREE: Duration = Duration::from_secs(5);
 
 pub struct Server {
@@ -24,10 +30,94 @@ struct Printer {
     klippy: &'static str,
     status: Value,
     refusal: Option<&'static str>,
+    forces_logins: bool,
+    sign_ins: usize,
     heard: Vec<String>,
 }
 
+#[derive(Default)]
+struct Visitor {
+    is_known: bool,
+}
+
 impl Printer {
+    fn answer_at_the_door(&mut self, visitor: &mut Visitor, request: &Value) -> Value {
+        let params = &request["params"];
+        let is_let_in = visitor.is_known || !self.forces_logins;
+
+        let answer = match request["method"].as_str().unwrap() {
+            "access.login" if params["password"] == PASSWORD => {
+                self.sign_ins += 1;
+                visitor.is_known = true;
+
+                Ok(json!({
+                    "username": params["username"],
+                    "token": self.access_token(),
+                    "refresh_token": self.pass(),
+                    "action": "user_logged_in",
+                    "source": "moonraker"
+                }))
+            }
+
+            "access.login" => Err((400, "Invalid Password")),
+
+            "access.refresh_jwt" if params["refresh_token"] == self.pass() => Ok(json!({
+                "username": "anna",
+                "token": self.access_token(),
+                "action": "user_jwt_refresh",
+                "source": "moonraker"
+            })),
+
+            "access.refresh_jwt" => Err((-32602, "Invalid Refresh Token")),
+
+            "access.logout" => {
+                self.sign_ins += 1;
+                visitor.is_known = false;
+                Ok(json!({"username": "anna", "action": "user_logged_out"}))
+            }
+
+            "server.connection.identify" => {
+                let shows_a_key =
+                    params["api_key"].is_string() || params["access_token"].is_string();
+                let is_right =
+                    params["api_key"] == KEY || params["access_token"] == self.access_token();
+
+                if shows_a_key && !is_right {
+                    Err((-32602, "Invalid API Key"))
+                } else if is_right || is_let_in {
+                    visitor.is_known |= is_right;
+                    Ok(json!({"connection_id": 1}))
+                } else {
+                    Err((-32602, UNAUTHORIZED))
+                }
+            }
+
+            _ if is_let_in => return self.answer(request),
+            _ => Err((-32602, UNAUTHORIZED)),
+        };
+
+        self.heard
+            .push(request["method"].as_str().unwrap().to_owned());
+
+        match answer {
+            Ok(result) => json!({"jsonrpc": "2.0", "id": request["id"], "result": result}),
+
+            Err((code, message)) => json!({
+                "jsonrpc": "2.0",
+                "id": request["id"],
+                "error": {"code": code, "message": message}
+            }),
+        }
+    }
+
+    fn access_token(&self) -> String {
+        format!("access-{}", self.sign_ins)
+    }
+
+    fn pass(&self) -> String {
+        format!("{PASS}{}", self.sign_ins)
+    }
+
     fn answer(&mut self, request: &Value) -> Value {
         let method = request["method"].as_str().unwrap();
 
@@ -37,7 +127,6 @@ impl Printer {
         });
 
         let result = match method {
-            "server.connection.identify" => json!({"connection_id": 1}),
             "server.info" => json!({"klippy_connected": true, "klippy_state": self.klippy}),
             "printer.info" => json!({
                 "state": self.klippy,
@@ -83,6 +172,8 @@ impl Server {
                 "virtual_sdcard": {"progress": 0.25, "is_active": job == "printing"}
             }),
             refusal: None,
+            forces_logins: false,
+            sign_ins: 0,
             heard: Vec::new(),
         };
         let mut server = Self {
@@ -94,6 +185,17 @@ impl Server {
 
         server.come_back();
         server
+    }
+
+    pub fn that_forces_logins() -> Self {
+        let server = Self::start("ready", "standby");
+
+        server.printer.lock().forces_logins = true;
+        server
+    }
+
+    pub fn sign_everybody_out(&self) {
+        self.printer.lock().sign_ins += 1;
     }
 
     pub fn address(&self) -> Address {
@@ -170,6 +272,7 @@ async fn talk(
     let Ok(mut socket) = accept_async(stream).await else {
         return;
     };
+    let mut visitor = Visitor::default();
 
     loop {
         let said = tokio::select! {
@@ -179,7 +282,10 @@ async fn talk(
                 Some(Ok(Message::Text(text))) => {
                     let request = serde_json::from_str(&text).unwrap();
 
-                    printer.lock().answer(&request).to_string()
+                    printer
+                        .lock()
+                        .answer_at_the_door(&mut visitor, &request)
+                        .to_string()
                 }
 
                 Some(Ok(_)) => continue,

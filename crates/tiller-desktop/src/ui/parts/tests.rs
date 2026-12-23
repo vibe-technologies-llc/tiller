@@ -1,8 +1,8 @@
 use std::{cell::RefCell, rc::Rc};
 
 use gpui::{
-    Bounds, Entity, Focusable as _, Modifiers, MouseButton, Pixels, Render, TestAppContext,
-    VisualTestContext, point, px,
+    Bounds, Entity, EntityInputHandler as _, Focusable as _, Modifiers, MouseButton, Pixels,
+    Render, TestAppContext, VisualTestContext, point, px,
 };
 use tiller_client::Scale;
 
@@ -100,6 +100,44 @@ fn text_is_cut_and_pasted_as_one_line(cx: &mut TestAppContext) {
     window.simulate_keystrokes(&command("v"));
 
     assert!(!text(&field, &window).contains('\n'));
+}
+
+#[gpui::test]
+fn a_masked_field_gives_nothing_away(cx: &mut TestAppContext) {
+    let (field, mut window) = show(cx, |window, cx| {
+        TextField::new("Password", "", window, cx).masked()
+    });
+
+    window.update(|window, cx| {
+        cx.write_to_clipboard(gpui::ClipboardItem::new_string("before".to_owned()));
+        window.focus(&field.focus_handle(cx), cx);
+    });
+    window.run_until_parked_with_frame();
+    window.simulate_input("two żwords");
+
+    for keys in ["a", "c", "x"] {
+        window.simulate_keystrokes(&command(keys));
+    }
+
+    let copied = window.read(|cx| cx.read_from_clipboard().and_then(|item| item.text()));
+    let told = window.update(|window, cx| {
+        field.update(cx, |field, cx| {
+            field.text_for_range(0..3, &mut None, window, cx)
+        })
+    });
+
+    assert_eq!(text(&field, &window), "two żwords");
+    assert_eq!(copied.as_deref(), Some("before"));
+    assert_eq!(told, None);
+
+    window.simulate_keystrokes("end");
+    window.simulate_keystrokes(if cfg!(target_os = "macos") {
+        "alt-backspace"
+    } else {
+        "ctrl-backspace"
+    });
+
+    assert_eq!(text(&field, &window), "");
 }
 
 #[gpui::test]

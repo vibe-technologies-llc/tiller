@@ -9,10 +9,10 @@ mod instance;
 mod memory;
 mod preferences;
 mod ui;
+mod vault;
 mod window;
 
 use std::{
-    error::Error as _,
     path::{Path, PathBuf},
     process::ExitCode,
 };
@@ -24,7 +24,7 @@ use tiller_client::Page;
 use crate::{
     assets::Assets,
     desk::Desk,
-    error::DesktopError,
+    error::{DesktopError, tell},
     folders::settings_file,
     instance::{Claim, Door, Timing, claim},
     memory::Memory,
@@ -59,17 +59,6 @@ fn main() -> ExitCode {
     }
 }
 
-fn tell(error: &DesktopError) {
-    eprintln!("tiller: {error}");
-
-    let mut cause = error.source();
-
-    while let Some(reason) = cause {
-        eprintln!("  because {reason}");
-        cause = reason.source();
-    }
-}
-
 fn start(arguments: &Arguments) -> Result<(), DesktopError> {
     let asked = arguments.page.as_deref().map(page_named).transpose()?;
     let decorations = if arguments.own_decorations {
@@ -89,7 +78,7 @@ fn start(arguments: &Arguments) -> Result<(), DesktopError> {
     application.run(move |cx| {
         ui::prepare(cx);
 
-        let desk = cx.new(|cx| Desk::new(Memory::open(settings), cx));
+        let desk = cx.new(|cx| Desk::new(Memory::open(settings), vault::of_this_system(), cx));
 
         if let Some(Shown::Page(page)) = asked {
             desk.update(cx, |desk, cx| desk.open_page(page, cx));

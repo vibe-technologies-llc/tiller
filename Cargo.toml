@@ -93,6 +93,7 @@ minijinja = {
     default-features = false,
     features = ["builtins", "debug", "serde"]
 }
+oo7 = { version = "0.7.3", default-features = false, features = ["async-std", "native_crypto"] }
 parking_lot = "0.13.0"
 percent-encoding = "2.3.2"
 png = "0.18.1"

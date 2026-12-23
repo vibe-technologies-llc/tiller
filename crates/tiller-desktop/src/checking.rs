@@ -1,7 +1,7 @@
 use std::{sync::Arc, time::Duration};
 
 use gpui::AsyncApp;
-use tiller_client::Phase;
+use tiller_client::{Credential, Phase, Rejection, Session};
 use tiller_link::{Address, Link, LinkError, Standing, Updates};
 
 use crate::connection::open_a_link;
@@ -10,13 +10,21 @@ const PATIENCE: Duration = Duration::from_secs(15);
 
 #[derive(Clone, Debug)]
 pub enum Verdict {
-    Answers { hostname: Option<String> },
-    TurnsAway { words: String },
+    Answers {
+        hostname: Option<String>,
+        credential: Option<Credential>,
+    },
+    WantsAKey {
+        rejection: Option<Rejection>,
+    },
+    TurnsAway {
+        words: String,
+    },
     OutOfReach(Arc<LinkError>),
 }
 
-pub async fn check(address: Address, cx: &AsyncApp) -> Verdict {
-    let (link, updates) = match open_a_link(&address) {
+pub async fn check(address: Address, credential: Option<Credential>, cx: &AsyncApp) -> Verdict {
+    let (link, updates) = match open_a_link(&address, credential) {
         Ok(opened) => opened,
         Err(problem) => return Verdict::OutOfReach(Arc::new(problem)),
     };
@@ -50,11 +58,26 @@ fn judge(link: &Link) -> Option<Verdict> {
         return Some(Verdict::OutOfReach(problem));
     }
 
-    link.read(|session| match session.phase() {
+    link.read(judge_the_answers)
+}
+
+fn judge_the_answers(session: &Session) -> Option<Verdict> {
+    match session.phase() {
         Phase::Offline | Phase::Opening => None,
 
-        Phase::Waiting | Phase::Live => Some(Verdict::Answers {
-            hostname: session.hostname().map(str::to_owned),
+        Phase::Waiting | Phase::Live => Some(match session.rejection() {
+            Some(rejection) => Verdict::WantsAKey {
+                rejection: Some(rejection.clone()),
+            },
+
+            None => Verdict::Answers {
+                hostname: session.hostname().map(str::to_owned),
+                credential: session.credential().cloned(),
+            },
+        }),
+
+        Phase::Refused if session.wants_a_key() => Some(Verdict::WantsAKey {
+            rejection: session.rejection().cloned(),
         }),
 
         Phase::Refused => Some(Verdict::TurnsAway {
@@ -62,5 +85,5 @@ fn judge(link: &Link) -> Option<Verdict> {
                 .refusal()
                 .map_or_default(|refusal| refusal.message.trim().to_owned()),
         }),
-    })
+    }
 }

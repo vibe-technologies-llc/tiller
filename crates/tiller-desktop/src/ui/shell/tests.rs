@@ -1,7 +1,10 @@
 mod server;
+mod signing_in;
 
 use std::{
-    fs, thread,
+    fs,
+    rc::Rc,
+    thread,
     time::{Duration, Instant},
 };
 
@@ -15,7 +18,7 @@ use tiller_link::Standing;
 
 use self::server::Server;
 use super::*;
-use crate::{memory::Memory, ui::prepare};
+use crate::{memory::Memory, ui::prepare, vault::pretend::Pretend};
 
 const PATIENCE: Duration = Duration::from_secs(5);
 const BETWEEN_LOOKS: Duration = Duration::from_millis(2);
@@ -27,6 +30,7 @@ struct Bench {
     shell: Entity<Shell>,
     window: VisualTestContext,
     folder: TempDir,
+    vault: Pretend,
 }
 
 impl Bench {
@@ -52,7 +56,13 @@ impl Bench {
         cx.executor().allow_parking();
         cx.update(prepare);
 
-        let desk = cx.update(|cx| cx.new(|cx| Desk::new(Memory::open(Ok(file)), cx)));
+        Self::start(cx, folder, Pretend::default())
+    }
+
+    fn start(cx: &mut TestAppContext, folder: TempDir, vault: Pretend) -> Self {
+        let memory = Memory::open(Ok(folder.path().join("desktop.toml")));
+
+        let desk = cx.update(|cx| cx.new(|cx| Desk::new(memory, Rc::new(vault.clone()), cx)));
         let (shell, window) = cx.add_window_view(|window, cx| {
             Shell::new(desk, Shown::Page(Page::Dashboard), window, cx)
         });
@@ -63,7 +73,29 @@ impl Bench {
             shell,
             window,
             folder,
+            vault,
         }
+    }
+
+    fn restart(self) -> Self {
+        self.saved();
+
+        let Self {
+            shell,
+            mut window,
+            folder,
+            vault,
+        } = self;
+
+        let desk = window.read(|cx| shell.read(cx).desk.downgrade());
+
+        drop(shell);
+        window.update(|window, _| window.remove_window());
+        window.run_until_parked();
+
+        assert!(desk.upgrade().is_none());
+
+        Self::start(&mut window, folder, vault)
     }
 
     fn live(cx: &mut TestAppContext, server: &Server) -> Self {
@@ -283,7 +315,7 @@ fn an_address_mistyped_or_already_known_adds_nothing(cx: &mut TestAppContext) {
         bench.press("enter");
 
         assert!(bench.shows("dialog"), "{typed}");
-        assert!(!bench.shows("not-reached"), "{typed}");
+        assert!(!bench.shows("setback"), "{typed}");
 
         bench.press("escape");
 
@@ -301,7 +333,7 @@ fn a_printer_that_does_not_answer_can_be_added_all_the_same(cx: &mut TestAppCont
     server.go_away();
     bench.window.simulate_input(&server.address().to_string());
     bench.press("enter");
-    bench.until("the refusal is told", |bench| bench.shows("not-reached"));
+    bench.until("the refusal is told", |bench| bench.shows("setback"));
 
     assert_eq!(bench.printers(), [] as [std::string::String; 0]);
 

@@ -51,6 +51,7 @@ icons! {
     Down = "down",
     Printer = "printer",
     Pencil = "pencil",
+    Key = "key",
     Bin = "bin",
     Maximise = "maximise",
     Restore = "restore",

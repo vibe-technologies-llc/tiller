@@ -138,6 +138,7 @@ fn remembered_bounds(desk: &Entity<Desk>, cx: &App) -> WindowBounds {
 #[cfg(test)]
 mod tests {
     use std::{
+        rc::Rc,
         thread,
         time::{Duration, Instant},
     };
@@ -151,6 +152,7 @@ mod tests {
         instance::{Claim, Timing, claim},
         memory::Memory,
         ui::prepare,
+        vault::pretend::Pretend,
     };
 
     const PATIENCE: Duration = Duration::from_secs(5);
@@ -168,7 +170,8 @@ mod tests {
         let desk = cx.update(|cx| {
             prepare(cx);
 
-            let desk = cx.new(|cx| Desk::new(Memory::open(Ok(settings)), cx));
+            let desk =
+                cx.new(|cx| Desk::new(Memory::open(Ok(settings)), Rc::new(Pretend::default()), cx));
 
             TheWindow::open(
                 desk.clone(),

@@ -22,6 +22,7 @@ paths:
 | Website bindings | `wasm-bindgen`, `wasm-bindgen-cli-support` | One exact version for both, so no tool is installed |
 | Desktop UI | `gpui`, `gpui_platform` | From git, pinned by `rev`, both at the same one |
 | Letting the first window come forward, on Windows | `windows-sys` | One call, and `clap` brings the crate anyway |
+| Secrets on Linux | `oo7` with `native_crypto` | Pure Rust, and `gpui` brings it anyway; its own calls there give no label and cannot tell a dismissed prompt. Elsewhere `gpui`'s are enough, so no `keyring` |
 | Thumbnails | `png`, `qoi` | Pure Rust, only to turn a QOI into a PNG; `image` carries far more |
 | Files relative to a handle, inotify, netlink, CAN, V4L2 | `rustix` | Pure Rust system calls. `cap-std` refuses the links between roots we follow |
 | The `uuid` of a file or a camera | `uuid` | Moonraker's clients expect its form. Random, or from the name for a configured camera |

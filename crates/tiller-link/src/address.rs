@@ -1,4 +1,8 @@
-use std::{fmt, net::Ipv6Addr, str::FromStr};
+use std::{
+    fmt,
+    net::{IpAddr, Ipv6Addr},
+    str::FromStr,
+};
 
 use tiller_protocol::{DEFAULT_PORT, WEBSOCKET_PATH};
 
@@ -6,6 +10,7 @@ use crate::LinkError;
 
 const HTTP_PORT: u16 = 80;
 const HTTPS_PORT: u16 = 443;
+const THIS_COMPUTER: &str = "localhost";
 
 #[derive(Clone, Debug, Hash, PartialEq, Eq)]
 pub struct Address {
@@ -27,6 +32,10 @@ impl Address {
 
     pub fn is_secure(&self) -> bool {
         self.is_secure
+    }
+
+    pub fn is_protected_on_the_way(&self) -> bool {
+        self.is_secure || is_this_computer(self.host())
     }
 
     pub fn host(&self) -> &str {
@@ -101,6 +110,13 @@ fn read_port(text: &str) -> Option<u16> {
     let is_digits = text.bytes().all(|byte| byte.is_ascii_digit());
 
     text.parse().ok().filter(|port| is_digits && *port != 0)
+}
+
+fn is_this_computer(host: &str) -> bool {
+    host.eq_ignore_ascii_case(THIS_COMPUTER)
+        || host
+            .parse::<IpAddr>()
+            .is_ok_and(|address| address.is_loopback())
 }
 
 fn is_a_host(host: &str) -> bool {
@@ -182,6 +198,29 @@ mod tests {
             let address: Address = text.parse().unwrap();
 
             assert_eq!(address.to_string().parse::<Address>().unwrap(), address);
+        }
+    }
+
+    #[test]
+    fn only_encryption_or_staying_on_this_computer_protects_what_is_sent() {
+        let is_protected = |text: &str| text.parse::<Address>().unwrap().is_protected_on_the_way();
+
+        for text in [
+            "https://prints.example",
+            "LocalHost",
+            "127.0.0.9:80",
+            "[::1]",
+        ] {
+            assert!(is_protected(text), "{text}");
+        }
+
+        for text in [
+            "voron.local",
+            "192.168.1.20",
+            "localhost.example",
+            "[fe80::1]",
+        ] {
+            assert!(!is_protected(text), "{text}");
         }
     }
 

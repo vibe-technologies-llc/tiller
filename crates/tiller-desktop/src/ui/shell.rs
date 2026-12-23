@@ -8,7 +8,7 @@ use gpui::{
     KeyDownEvent, Pixels, Render, Size, StyleRefinement, Subscription, Window, WindowBounds, div,
     prelude::*, px, size,
 };
-use tiller_client::{Notice, format};
+use tiller_client::{Notice, SigningIn, format};
 
 use crate::{
     connection::Connection,
@@ -33,6 +33,7 @@ use crate::{
             menu::{Menu, MenuItem, Trigger},
         },
         showcase::Showcase,
+        signing::{ask_before_signing_out, ask_for_a_key},
         skin::Skin,
     },
 };
@@ -244,6 +245,26 @@ impl Shell {
                 })
                 .icon(Icon::Pencil),
             );
+
+            let (signing, around, printer) = (desk.clone(), overlays.clone(), shown.clone());
+
+            items.push(if known.has_a_key_for(&shown) {
+                MenuItem::new(
+                    format!("{} of {}", SigningIn::SIGN_OUT, shown.name),
+                    move |window, cx| {
+                        ask_before_signing_out(&signing, &around, &printer, window, cx);
+                    },
+                )
+                .icon(Icon::Key)
+            } else {
+                MenuItem::new(
+                    format!("{} to {}", SigningIn::SIGN_IN, shown.name),
+                    move |window, cx| {
+                        ask_for_a_key(&signing, &around, &printer, window, cx);
+                    },
+                )
+                .icon(Icon::Key)
+            });
 
             let (removing, around, printer) = (desk.clone(), overlays.clone(), shown.clone());
 

@@ -81,7 +81,24 @@ Every page is built this way.
 - `tiller/desktop.toml` in the platform's configuration folder, with a `version`. A new shape raises it and reads the
   older ones; `a_file_of_the_first_version_is_read_whole_and_written_back_the_same` stays.
 - **A file that is newer or cannot be read is never written over.** The app says so and works without remembering.
-- No password or API key goes into it.
+- No password, token or API key goes into it, only `has_key` for a printer whose key the secret store took.
+
+# Keys
+
+- **`Vault` is the system's secret store**: the Secret Service through `oo7` on Linux, never its own file, and elsewhere
+  gpui's credentials, which are the Keychain and the Credential Manager. Tests use `vault/pretend.rs`.
+- **An entry belongs to one address**, and is labelled `tiller: <printer's name>` on Linux, where a new name is written to
+  it if the store is open. The other two systems find an entry by its title, so there it is `tiller: <address>` with the
+  name as the account.
+- **`Desk` connects first and asks the store after**, only once the printer has refused and `has_key` is set. The stop
+  never waits for a prompt, and a printer that needs no key never causes one.
+- **Errands to the store run one after another, off the main thread.** One that fails is ordinary: the key stays in
+  memory, a notice says it will be asked for again, and nothing is written elsewhere.
+- **A typed key is tried on a connection of its own** (`check`), and the desk connects anew with what came of it. The form
+  belongs to the address that asked, and is dropped with it.
+- A refused key is not tried again in that run, nor deleted: another machine may have the address for now.
+- **Check `vault/keychain.rs` on Linux** by naming it in `vault.rs` for the moment: gpui has the same calls there. Never
+  run that build.
 
 # Tests
 

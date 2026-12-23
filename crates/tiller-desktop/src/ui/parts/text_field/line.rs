@@ -96,26 +96,25 @@ impl Element for Line {
         let font_size = style.font_size.to_pixels(window.rem_size());
 
         let field = self.field.read(cx);
-        let content = field.edit.content();
-        let is_empty = content.is_empty();
+        let is_empty = field.edit.content().is_empty();
 
         let (text, colour) = if is_empty {
             (field.placeholder.clone(), skin.muted.into())
         } else {
-            (content.to_owned().into(), style.color)
+            (field.shown(), style.color)
         };
 
-        let runs = runs(
-            text.len(),
-            &style.font(),
-            colour,
-            field.marked.as_ref().filter(|_| !is_empty),
-        );
+        let marked = field
+            .marked
+            .as_ref()
+            .filter(|_| !is_empty)
+            .map(|marked| field.as_shown(marked.start)..field.as_shown(marked.end));
+        let runs = runs(text.len(), &style.font(), colour, marked.as_ref());
         let line = window
             .text_system()
             .shape_line(text, font_size, &runs, None);
 
-        let caret_at = line.x_for_index(field.edit.cursor());
+        let caret_at = line.x_for_index(field.as_shown(field.edit.cursor()));
         let room = bounds.size.width - ROOM_AT_THE_END;
 
         let scrolled_by = scrolled_to_show(caret_at, line.width, room, field.scrolled_by);
@@ -130,8 +129,14 @@ impl Element for Line {
         let selection = (!selected.is_empty()).then(|| {
             fill(
                 Bounds::from_corners(
-                    point(origin.x + line.x_for_index(selected.start), bounds.top()),
-                    point(origin.x + line.x_for_index(selected.end), bounds.bottom()),
+                    point(
+                        origin.x + line.x_for_index(field.as_shown(selected.start)),
+                        bounds.top(),
+                    ),
+                    point(
+                        origin.x + line.x_for_index(field.as_shown(selected.end)),
+                        bounds.bottom(),
+                    ),
                 ),
                 skin.selection(),
             )

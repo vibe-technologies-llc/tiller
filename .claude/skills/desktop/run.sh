@@ -12,14 +12,26 @@ size=${DISPLAY_SIZE:-1280x820}
 cargo build --quiet --manifest-path "$repository/Cargo.toml" -p tiller-desktop 2>"$folder/build.log"
 
 mkdir -p "$folder/config" "$folder/state"
+skill=$(realpath "$(dirname "$0")")
 runtime=$(mktemp -d /tmp/tiller-desktop.XXXXXX)
 export XDG_CONFIG_HOME=$folder/config XDG_STATE_HOME=$folder/state XDG_RUNTIME_DIR=$runtime
+export DBUS_SESSION_BUS_ADDRESS=unix:path=$runtime/bus
 unset WAYLAND_DISPLAY DISPLAY
 
-trap 'kill $(cat "$runtime/kwin.pid") $(jobs -p) 2>/dev/null; rm -rf "$runtime"' EXIT
+trap 'kill $(jobs -p) 2>/dev/null; rm -rf "$runtime"' EXIT
 trap 'exit 0' INT TERM
 
-dbus-run-session -- sh -c 'echo $$ >"$XDG_RUNTIME_DIR/kwin.pid"; exec kwin_wayland "$@"' kwin --virtual --width "${size%x*}" --height "${size#*x}" \
+dbus-daemon --config-file="$skill/bus.conf" --address="$DBUS_SESSION_BUS_ADDRESS" --nofork --nopidfile \
+    >"$folder/bus.log" 2>&1 &
+until [ -S "$runtime/bus" ]; do sleep 0.1; done
+
+if [ -n "${SECRETS:-}" ]; then
+    echo "$SECRETS" >"$folder/secrets.mood"
+    python3 "$skill/secrets.py" "$folder" >"$folder/secrets.log" 2>&1 &
+    until busctl --address="$DBUS_SESSION_BUS_ADDRESS" status org.freedesktop.secrets >/dev/null 2>&1; do sleep 0.1; done
+fi
+
+kwin_wayland --virtual --width "${size%x*}" --height "${size#*x}" \
     --socket isolated --no-lockscreen >"$folder/kwin.log" 2>&1 &
 until [ -S "$XDG_RUNTIME_DIR/isolated" ]; do sleep 0.2; done
 

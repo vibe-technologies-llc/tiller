@@ -6,7 +6,7 @@ use tiller_link::{Address, LinkError};
 
 use crate::error::DesktopError;
 
-const SUPPORTED: u32 = 1;
+const SUPPORTED: u32 = 2;
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 pub struct Preferences {
@@ -28,6 +28,8 @@ pub struct Preferences {
 pub struct SavedPrinter {
     pub name: String,
     pub address: SavedAddress,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub has_key: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
@@ -100,12 +102,23 @@ impl Preferences {
             .find(|printer| printer.address.0 == *address)
     }
 
+    pub fn printer_at_mut(&mut self, address: &Address) -> Option<&mut SavedPrinter> {
+        self.printers
+            .iter_mut()
+            .find(|printer| printer.address.0 == *address)
+    }
+
     pub fn shown_printer(&self) -> Option<&SavedPrinter> {
         self.shown
             .as_ref()
             .and_then(|SavedAddress(address)| self.printer_at(address))
             .or(self.printers.first())
     }
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)]
+fn is_false(flag: &bool) -> bool {
+    !flag
 }
 
 fn page_of_a_slug<'de, D: Deserializer<'de>>(source: D) -> Result<Page, D::Error> {
@@ -158,6 +171,20 @@ address = "https://prints.example/voron"
     }
 
     #[test]
+    fn a_printer_remembers_that_it_has_a_key_but_a_first_version_has_none() {
+        let mut preferences = read(FIRST_VERSION).unwrap();
+
+        assert!(preferences.printers.iter().all(|printer| !printer.has_key));
+
+        preferences.printers[1].has_key = true;
+
+        let written = preferences.write().unwrap();
+
+        assert_eq!(read(&written).unwrap(), preferences);
+        assert_eq!(written.matches("has_key").count(), 1);
+    }
+
+    #[test]
     fn what_is_missing_or_unknown_falls_back_without_losing_the_printers() {
         let sparse = read(
             "version = 1\npage = \"telescope\"\n[[printers]]\nname = \"A\"\naddress = \"a.local\"\n",
@@ -171,10 +198,10 @@ address = "https://prints.example/voron"
     #[test]
     fn a_newer_file_and_one_that_is_not_ours_are_told_apart() {
         assert!(matches!(
-            read("version = 2\n[[printers]]\nname = 4\n"),
+            read("version = 3\n[[printers]]\nname = 4\n"),
             Err(DesktopError::NewerSettings {
-                found: 2,
-                supported: 1,
+                found: 3,
+                supported: 2,
                 ..
             })
         ));

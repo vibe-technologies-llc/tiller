@@ -6,7 +6,8 @@ use std::collections::HashMap;
 use async_channel::{Receiver, Sender};
 use gpui::{Context, EventEmitter, Task};
 use tiller_client::{
-    Action, CallId, Changes, Notice, Offer, Session, SessionError, SessionOptions, Ticket,
+    Action, CallId, Changes, Credential, Notice, Offer, Session, SessionError, SessionOptions,
+    Ticket,
 };
 use tiller_link::{Address, Link, LinkError, LinkOptions, Standing, Updates};
 use tiller_protocol::calls::{printer::Acknowledged, server::ClientKind};
@@ -98,6 +99,14 @@ impl Connection {
         self.await_the_answer(Action::EmergencyStop.label(), sent, cx)
     }
 
+    pub fn sign_in(&self, credential: Credential) {
+        self.link.sign_in(credential);
+    }
+
+    pub fn sign_out(&self) -> Result<(), SessionError> {
+        self.link.sign_out()
+    }
+
     pub fn check_now(&self) {
         self.link.check_now();
     }
@@ -149,8 +158,12 @@ impl Connection {
     }
 }
 
-pub fn open_a_link(address: &Address) -> Result<(Link, Updates), LinkError> {
-    let session = SessionOptions::new("tiller", env!("CARGO_PKG_VERSION"), ClientKind::Desktop);
+pub fn open_a_link(
+    address: &Address,
+    credential: Option<Credential>,
+) -> Result<(Link, Updates), LinkError> {
+    let mut session = SessionOptions::new("tiller", env!("CARGO_PKG_VERSION"), ClientKind::Desktop);
 
+    session.credential = credential;
     Link::start(LinkOptions::new(address.clone(), session))
 }

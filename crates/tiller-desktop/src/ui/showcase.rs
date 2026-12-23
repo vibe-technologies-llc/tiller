@@ -51,6 +51,7 @@ pub struct Showcase {
     overlays: Entity<Overlays>,
     actions: Vec<Entity<ActionButton>>,
     texts: [Entity<TextField>; 3],
+    masked: Entity<TextField>,
     numbers: Vec<Entity<NumberField>>,
     sliders: [Entity<Slider>; 2],
     menu: Entity<Menu>,
@@ -141,6 +142,7 @@ impl Showcase {
             overlays,
             actions,
             texts: Self::texts(window, cx),
+            masked: Self::masked(window, cx),
             numbers: Self::numbers(window, cx),
             sliders: Self::sliders(cx),
             menu,
@@ -160,6 +162,15 @@ impl Showcase {
                 field.set_text(text.to_owned(), cx);
                 field
             })
+        })
+    }
+
+    fn masked(window: &mut Window, cx: &mut Context<Self>) -> Entity<TextField> {
+        cx.new(|cx| {
+            let mut field = TextField::new("Password", "", window, cx).masked();
+
+            field.set_text("not a password".to_owned(), cx);
+            field
         })
     }
 
@@ -264,7 +275,8 @@ impl Showcase {
                 .child(
                     Labelled::new("With a problem", wrong)
                         .problem(Some("This is not an address of a printer.")),
-                ),
+                )
+                .child(Labelled::new("Masked", &self.masked)),
             Card::new("Numbers")
                 .children(self.numbers.iter().cloned())
                 .children(self.sliders.iter().cloned()),

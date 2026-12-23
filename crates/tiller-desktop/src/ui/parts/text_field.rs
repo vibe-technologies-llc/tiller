@@ -16,6 +16,7 @@ use crate::ui::{
 };
 
 const BLINK: Duration = Duration::from_millis(530);
+const MASK: &str = "•";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TextFieldEvent {
@@ -31,11 +32,18 @@ pub enum Lettering {
     Figures,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Letters {
+    Shown,
+    Masked,
+}
+
 pub struct TextField {
     label: SharedString,
     placeholder: SharedString,
     lettering: Lettering,
     is_fixed: bool,
+    letters: Letters,
     edit: Edit,
     marked: Option<Range<usize>>,
     focus: FocusHandle,
@@ -89,6 +97,7 @@ impl TextField {
             placeholder: placeholder.into(),
             lettering: Lettering::default(),
             is_fixed: false,
+            letters: Letters::Shown,
             edit: Edit::default(),
             marked: None,
             focus,
@@ -102,6 +111,43 @@ impl TextField {
 
     pub fn lettering(self, lettering: Lettering) -> Self {
         Self { lettering, ..self }
+    }
+
+    pub fn masked(self) -> Self {
+        Self {
+            letters: Letters::Masked,
+            ..self
+        }
+    }
+
+    fn is_masked(&self) -> bool {
+        self.letters == Letters::Masked
+    }
+
+    fn shown(&self) -> SharedString {
+        let content = self.edit.content();
+
+        if self.is_masked() {
+            MASK.repeat(content.chars().count()).into()
+        } else {
+            content.to_owned().into()
+        }
+    }
+
+    fn as_shown(&self, index: usize) -> usize {
+        if self.is_masked() {
+            masked_index(self.edit.content(), index)
+        } else {
+            index
+        }
+    }
+
+    fn as_typed(&self, shown: usize) -> usize {
+        if self.is_masked() {
+            unmasked_index(self.edit.content(), shown)
+        } else {
+            shown
+        }
     }
 
     pub fn text(&self) -> &str {
@@ -168,13 +214,42 @@ impl TextField {
     }
 
     fn go(&mut self, motion: Motion, anchor: Anchor, window: &mut Window, cx: &mut Context<Self>) {
+        let motion = match motion {
+            Motion::WordLeft if self.is_masked() => Motion::Start,
+            Motion::WordRight if self.is_masked() => Motion::End,
+            motion => motion,
+        };
+
         self.edit.go(motion, anchor);
         self.touched(window, cx);
     }
 
+    fn remove_a_word(
+        &mut self,
+        removal: Removal,
+        masked_reach: Motion,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let hides_its_words = self.is_masked();
+
+        self.change(window, cx, |edit| {
+            if !hides_its_words {
+                edit.remove(removal);
+                return;
+            }
+
+            if edit.selected().is_empty() {
+                edit.go(masked_reach, Anchor::Extend);
+            }
+
+            edit.delete_selection();
+        });
+    }
+
     fn copy(&self, cx: &mut Context<Self>) -> bool {
         let selected = self.edit.selected();
-        let is_something = !selected.is_empty();
+        let is_something = !selected.is_empty() && !self.is_masked();
 
         if is_something {
             cx.write_to_clipboard(ClipboardItem::new_string(selected.to_owned()));
@@ -191,7 +266,7 @@ impl TextField {
         match event.click_count {
             0 | 1 if event.modifiers.shift => self.edit.select_to(at),
             0 | 1 => self.edit.move_to(at),
-            2 => self.edit.select(self.edit.word_at(at)),
+            2 if !self.is_masked() => self.edit.select(self.edit.word_at(at)),
             _ => self.edit.select_all(),
         }
 
@@ -208,9 +283,12 @@ impl TextField {
 
     fn index_at(&self, position: Point<Pixels>) -> usize {
         match &self.painted {
-            Some(painted) if !self.edit.content().is_empty() => painted
-                .line
-                .closest_index_for_x(position.x - painted.bounds.left() - painted.starts_at),
+            Some(painted) if !self.edit.content().is_empty() => {
+                let across = position.x - painted.bounds.left() - painted.starts_at;
+
+                self.as_typed(painted.line.closest_index_for_x(across))
+            }
+
             _ => 0,
         }
     }
@@ -261,7 +339,7 @@ impl Render for TextField {
             .key_context(TEXT_FIELD)
             .role(Role::TextInput)
             .aria_label(self.label.clone())
-            .aria_value(self.edit.content().to_owned())
+            .aria_value(self.shown())
             .aria_placeholder(self.placeholder.clone())
             .flex()
             .items_center()
@@ -298,11 +376,11 @@ impl Render for TextField {
                 field.change(window, cx, |edit| edit.remove(Removal::Forward));
             }))
             .on_action(cx.listener(|field, _: &keys::DeleteWordBack, window, cx| {
-                field.change(window, cx, |edit| edit.remove(Removal::WordBackward));
+                field.remove_a_word(Removal::WordBackward, Motion::Start, window, cx);
             }))
             .on_action(
                 cx.listener(|field, _: &keys::DeleteWordForward, window, cx| {
-                    field.change(window, cx, |edit| edit.remove(Removal::WordForward));
+                    field.remove_a_word(Removal::WordForward, Motion::End, window, cx);
                 }),
             )
             .on_action(cx.listener(|field, _: &keys::Copy, _, cx| {
@@ -346,6 +424,10 @@ impl EntityInputHandler for TextField {
         _: &mut Window,
         _: &mut Context<Self>,
     ) -> Option<String> {
+        if self.is_masked() {
+            return None;
+        }
+
         let range = self.in_bytes(&range);
 
         adjusted.replace(self.in_utf16(&range));
@@ -440,8 +522,14 @@ impl EntityInputHandler for TextField {
         let left = bounds.left() + painted.starts_at;
 
         Some(Bounds::from_corners(
-            point(left + painted.line.x_for_index(range.start), bounds.top()),
-            point(left + painted.line.x_for_index(range.end), bounds.bottom()),
+            point(
+                left + painted.line.x_for_index(self.as_shown(range.start)),
+                bounds.top(),
+            ),
+            point(
+                left + painted.line.x_for_index(self.as_shown(range.end)),
+                bounds.bottom(),
+            ),
         ))
     }
 
@@ -462,6 +550,18 @@ impl EntityInputHandler for TextField {
 
 fn one_line(text: &str) -> String {
     text.replace(['\n', '\r'], " ")
+}
+
+fn masked_index(text: &str, index: usize) -> usize {
+    let before = text.char_indices().take_while(|(at, _)| *at < index);
+
+    before.count() * MASK.len()
+}
+
+fn unmasked_index(text: &str, shown: usize) -> usize {
+    text.char_indices()
+        .nth(shown / MASK.len())
+        .map_or(text.len(), |(at, _)| at)
 }
 
 fn bytes_of(text: &str, units: usize) -> usize {
@@ -487,6 +587,16 @@ fn units_of(text: &str, bytes: usize) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_mask_has_one_dot_for_each_character() {
+        let text = "a\u{1f468}\u{e9}b";
+
+        for (typed, dots) in [(0, 0), (1, 1), (5, 2), (7, 3), (8, 4)] {
+            assert_eq!(masked_index(text, typed), dots * MASK.len());
+            assert_eq!(unmasked_index(text, dots * MASK.len()), typed);
+        }
+    }
 
     #[test]
     fn places_are_converted_for_systems_that_count_in_utf_16() {

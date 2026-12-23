@@ -87,6 +87,23 @@ the time since the Unix epoch; the console shows it beside the server's own.
 - **`crates/tiller-client/fixtures/conversation.jsonl`** is the conversation the core is tested against:
   `sent` must match what the session sends, `heard` is given to it, `then` names a moment the test checks.
 
+# Signing in
+
+- **`Session::sign_in` takes a `Credential`, on an open connection or before one.** A password is spent on the one login;
+  what stays is the refresh token, which `credential()` gives to an app that keeps it. `to_be_kept` words it for a secret
+  store, and is `None` for what must not be kept.
+- **The access token is never kept.** A connection opens with `access.refresh_jwt` and identifies with what it gets, so
+  nothing watches its hour: Moonraker and `tillerd` never ask an identified connection again.
+- **A credential refused as such (401, or -32602 in JSON-RPC) is dropped once**, told by `rejection()`, and the
+  connection introduces itself without one, since a trusted computer is let in all the same. Any other failure keeps it
+  and tries again with the poll.
+- **`wants_a_key()` is the moment to ask a person**, or a secret store.
+- **Stock Moonraker identifies a connection only once.** After one that got in, another key needs a new connection.
+- **Signing a user out ends their sessions on every device**, Moonraker keeps one key pair for each, and the question
+  says so. An API key is only forgotten.
+- `SigningIn` and `Rejection` hold the words, `Address::is_protected_on_the_way` says when to warn that a key travels in
+  the open.
+
 # The link
 
 `Link` in `tiller-link` runs a `Session` over a WebSocket on a thread of its own. The website has its own

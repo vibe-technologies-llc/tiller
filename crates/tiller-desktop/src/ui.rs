@@ -5,13 +5,16 @@ mod dialogs;
 mod fonts;
 mod frame;
 mod header;
+mod key_form;
 mod keys;
 mod navigation;
 mod overlays;
 mod pages;
 mod parts;
+mod setback;
 mod shell;
 mod showcase;
+mod signing;
 mod skin;
 
 use gpui::App;

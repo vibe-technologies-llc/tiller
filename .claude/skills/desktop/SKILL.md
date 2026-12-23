@@ -6,7 +6,7 @@ description: Run, drive or screenshot the tiller desktop app in a display of its
 # Running the desktop app in isolation
 
 1. In the background: `.claude/skills/desktop/run.sh FOLDER [--page files]`, with an empty scratch folder. It
-   starts a virtual compositor and the app with settings of its own in `FOLDER`, and prints
+   starts a session bus, a virtual compositor and the app with settings of its own in `FOLDER`, and prints
    `ready on DISPLAY=:77` (or the next free number). Stopping it stops all of them; stop it by PID.
 2. Screenshot: `DISPLAY=:77 import -window root shot.png`, then look at it.
 3. Drive it: `DISPLAY=:77 xdotool mousemove 60 90 click 1`, and `xdotool type` after focusing the window.
@@ -15,7 +15,7 @@ description: Run, drive or screenshot the tiller desktop app in a display of its
 `FOLDER/config/tiller/desktop.toml`, which also saves typing an address:
 
 ```toml
-version = 1
+version = 2
 [window]
 width = 720.0
 height = 560.0
@@ -30,8 +30,14 @@ address = "127.0.0.1:17311"
 - **One `FOLDER` is one app**: a second start with the same `XDG_CONFIG_HOME` raises the first window and exits. Start by
   hand only with `DISPLAY` set to the printed one, or the window opens on the owner's desktop. There is no window manager
   on this display, so nothing shows whether a window was raised, only that its page changed.
+- **The bus is the app's own and starts no services** (`bus.conf`), so the owner's keyring is out of reach. Keep it so:
+  a bus with the usual configuration would start the real one. Without more there is no secret store.
+- **`SECRETS=willing run.sh …` adds a pretend one**, `secrets.py`, which keeps its entries in `FOLDER/secrets.json` over a
+  restart. `locked` is a prompt that is dismissed and `silent` one that nobody answers; write another word into
+  `FOLDER/secrets.mood` to change it while it runs. Only invented keys go into it.
 - `--page parts` shows every part in every state.
 - Clicks are relative to the display, the window is centred in it: `xdotool mousemove --window ID X Y click 1`.
 - `--own-decorations` shows our title bar only on Wayland; a bare X server has none to replace.
 
-Modifiers do not reach the window on this display. Test key combinations with `#[gpui::test]`.
+Modifiers do not reach the window on this display, so neither capitals nor a colon can be typed. Test key
+combinations with `#[gpui::test]`.

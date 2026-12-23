@@ -9,7 +9,10 @@ pub enum Pending {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Step {
-    Identify,
+    Identify { shows_a_key: bool },
+    LogIn,
+    Renew,
+    LogOut,
     ServerInfo,
     PrinterInfo,
     ReasonKlipperIsNotReady,

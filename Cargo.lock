@@ -6805,6 +6805,7 @@ dependencies = [
  "getrandom 0.4.4",
  "gpui",
  "gpui_platform",
+ "oo7",
  "parking_lot 0.13.0",
  "serde",
  "serde_json",

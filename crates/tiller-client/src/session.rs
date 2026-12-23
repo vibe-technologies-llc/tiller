@@ -1,3 +1,4 @@
+mod introduction;
 mod pending;
 
 use std::{collections::VecDeque, fmt, mem, time::Duration};
@@ -7,6 +8,7 @@ use serde_json::Value;
 use tiller_protocol::{
     Call, ErrorCode, Id, Incoming, KlippyState, Notification, Request, Response, RpcError,
     calls::{
+        access::{LogIn, RefreshToken},
         printer::{
             Acknowledged, CancelPrint, EmergencyStop, GetPrinterInfo, ListObjects, ObjectSelection,
             PausePrint, PrinterInfo, RestartFirmware, RestartKlipper, ResumePrint, RunGcode,
@@ -17,7 +19,10 @@ use tiller_protocol::{
     objects,
 };
 
-use self::pending::{Pending, PendingCalls, Step};
+use self::{
+    introduction::Introduction,
+    pending::{Pending, PendingCalls, Step},
+};
 use crate::{
     Action, Answer, CallError, CallId, Changes, Console, Klippy, Offer, Printer, SessionError,
     SessionOptions, TemperatureHistory, Ticket, Topic,
@@ -60,6 +65,7 @@ pub enum Phase {
 
 pub struct Session {
     options: SessionOptions,
+    introduction: Introduction,
     phase: Phase,
     now: Duration,
     retry: Option<Retry>,
@@ -146,6 +152,7 @@ impl fmt::Debug for Session {
 impl Session {
     pub fn new(mut options: SessionOptions) -> Self {
         Self {
+            introduction: Introduction::with(options.credential.take()),
             phase: Phase::default(),
             now: Duration::ZERO,
             retry: None,
@@ -230,11 +237,12 @@ impl Session {
         self.closed();
         self.now = now;
         self.enter(Phase::Opening);
-        self.ask(&self.options.identify(), Step::Identify);
+        self.introduce();
     }
 
     pub fn closed(&mut self) {
         self.outgoing.clear();
+        self.introduction.start_over();
         self.retry = None;
         self.server = None;
         self.host = None;
@@ -265,7 +273,7 @@ impl Session {
         self.advance(now);
 
         if self.retry.is_some_and(|retry| retry.is_due(now)) {
-            self.look_for_klipper();
+            self.look_again();
         }
     }
 
@@ -456,6 +464,9 @@ impl Session {
 
     fn notified(&mut self, notification: Notification) {
         match notification {
+            Notification::KlippyReady | Notification::KlippyDisconnected
+                if self.introduction.is_under_way() => {}
+
             Notification::KlippyReady => {
                 self.enter(Phase::Opening);
                 self.look_for_klipper();
@@ -498,12 +509,14 @@ impl Session {
                 self.changes.note(Topic::Console);
             }
 
+            Notification::UserLoggedOut { user } | Notification::UserDeleted { user } => {
+                self.somebody_was_signed_out(&user.username);
+            }
+
             Notification::FileListChanged { .. }
             | Notification::HistoryChanged { .. }
             | Notification::JobQueueChanged { .. }
             | Notification::UserCreated { .. }
-            | Notification::UserDeleted { .. }
-            | Notification::UserLoggedOut { .. }
             | Notification::ProcStatUpdate { .. }
             | Notification::CpuThrottled { .. }
             | Notification::ServiceStateChanged { .. }
@@ -517,6 +530,7 @@ impl Session {
     }
 
     fn look_for_klipper(&mut self) {
+        self.introduction.has_ended();
         self.pending.forget_own();
         self.retry = Some(self.retry_after(match self.phase {
             Phase::Opening => LONGEST_STEP,
@@ -528,7 +542,14 @@ impl Session {
     fn took(&mut self, step: Step, answer: Result<Value, RpcError>) {
         match step {
             Step::PutBack => {}
-            Step::Identify => self.look_for_klipper(),
+            Step::LogIn => self.took_the_login(heard::<LogIn>(answer)),
+            Step::Renew => self.took_a_new_token(heard::<RefreshToken>(answer)),
+            Step::LogOut => self.introduce(),
+
+            Step::Identify { shows_a_key } => {
+                self.took_the_introduction(shows_a_key, answer.err().as_ref());
+            }
+
             Step::ServerInfo => self.took_server_info(heard::<GetServerInfo>(answer)),
             Step::PrinterInfo => self.took_printer_info(heard::<GetPrinterInfo>(answer)),
 
@@ -601,6 +622,7 @@ impl Session {
 
             Heard::Refused(refusal) => {
                 self.refusal = Some(refusal);
+                self.introduction.was_not_enough();
                 self.enter(Phase::Refused);
                 return;
             }

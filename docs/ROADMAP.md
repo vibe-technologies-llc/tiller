@@ -77,8 +77,6 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[S] [needs: gpui] One stop for one press on X11.** gpui marks a repeated key as held on Wayland, Windows and macOS but
   never on X11, where Shift+Esc held down still sends a stop for every repeat. gpui already recognises the repeat when it
   drops the release before it. **Done when** its `KeyDownEvent` says so there and the pin is raised.
-- **[S] An API key or a user for each saved printer.** In the desktop app, kept in the system's
-  secret store, never in `desktop.toml`. **Done when** a printer that asks for a login is followed after a restart.
 - **[S] [needs: gpui] Raised for certain.** A second start asks for the first window through gpui, which takes no
   activation token for a window already open and sends X11 a time of zero. KWin on X11 then only marks the window as
   wanting attention, and a Wayland compositor may do the same. **Done when** gpui takes the second start's
@@ -86,6 +84,9 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[S] The desktop app on Windows and macOS, and with an input method.** CI only builds it for both.
   **Done when** each has been opened, a second start has raised its window, a closed one has come back from macOS's
   dock, and Japanese was typed into a field.
+- **[S] Keys in a real secret store.** The Secret Service code has only met the desktop skill's pretender, the one for
+  the Keychain and the Credential Manager has only been compiled. **Done when**, with the owner present, a printer that
+  asks for a login is followed after a restart on GNOME, KDE, Windows and macOS, and a dismissed prompt is told in words.
 - **[L] Dashboard.** Job with thumbnail, progress, layers and times; temperatures with a
   chart, targets and presets; moving and homing; extruder, speed, flow, live Z offset; fans and outputs; macros;
   cameras. Laid out by its owner. In both. **Done when** a print can be started, tuned, paused and cancelled from
@@ -145,10 +146,12 @@ what has to land first. Sections are in the order to work through them, and so a
 
 ## Host and safety
 
-- **[M] Signing in from the apps.** `access.*` is served, but no app has a page for it. The website asks `access.info`
-  over HTTP first, since a browser cannot tell a refused WebSocket from a server that is away; tokens are renewed before
-  they end. Users, passwords and the API key are managed there too. In both. **Done when** a printer with
-  `force_logins` is used from both apps, and signing out ends every open window.
+- **[M] Signing in from the website and the phones.** `Session::sign_in` and `sign_out` and the words are there, and the
+  desktop app uses them. The website asks `access.info` over HTTP first, since a browser cannot tell a refused WebSocket
+  from a server that is away. **Done when** a printer with `force_logins` is used from each app, and signing out ends
+  every open window.
+- **[M] Managing who may come in.** Users, passwords and the API key, on a page of every app. **Done when** a user is
+  added, changes their password and is removed, and the API key is renewed, without another client.
 - **[S] [decision] Pictures for Mainsail users outside the trusted networks.** `tillerd` wants admission for pictures
   under `/server/files`, which Moonraker gives to anyone, so a signed-in Mainsail shows none there. Recommended: keep it
   so. **Done when** the owner has chosen.

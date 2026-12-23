@@ -4,7 +4,7 @@ use std::{
 };
 
 use parking_lot::Mutex;
-use tiller_client::{Action, Session, SessionError, Ticket};
+use tiller_client::{Action, Credential, Session, SessionError, Ticket};
 use tiller_protocol::{Call, calls::printer::Acknowledged};
 use tokio::runtime::Builder;
 
@@ -93,6 +93,15 @@ impl Link {
         C::Reply: Send + Sync + 'static,
     {
         self.shared.change(|session, _| session.call(call))
+    }
+
+    pub fn sign_in(&self, credential: Credential) {
+        self.shared
+            .change(|session, now| session.sign_in(now, credential));
+    }
+
+    pub fn sign_out(&self) -> Result<(), SessionError> {
+        self.shared.change(Session::sign_out)
     }
 
     pub fn check_now(&self) {
