@@ -42,8 +42,15 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[S] Metadata against real files.** Only OrcaSlicer's own output has been read; the other fixtures were written
   from Moonraker's patterns. Slice one model in each of Cura, PrusaSlicer, SuperSlicer, BambuStudio, Simplify3D,
   ideaMaker, KiriMoto and IceSL. **Done when** each gives what Moonraker gives, or a rule says why not.
-- **[L] Time-lapse.** Frames on layer change, `ffmpeg` run as a program, the `timelapse`
-  root. **Done when** a simulated print yields a video.
+- **[L] A camera of our own.** `tillerd` streams a camera itself, with no streamer beside it: USB cameras, a Raspberry Pi's own,
+  network cameras. `ffmpeg` run as a program, at low priority, only while somebody watches. A camera plugged in is offered and
+  one press puts it on; the encoder is chosen by trying each the host has (VAAPI, Quick Sync, NVENC, V4L2, software), and
+  everything it chose can be changed. MJPEG at the addresses every Moonraker client knows, and H.264 over the connection an app
+  has anyway, so it goes through a tunnel too. **Done when** a pretend camera is seen in Mainsail with nothing set but its
+  name, an encoder that does not work says why, and a print never notices any of it.
+- **[L] [needs: A camera of our own] Time-lapse.** Frames on layer change or by the clock, the `timelapse` root, the calls and
+  macros Mainsail's time-lapse page knows, rendered with the chosen encoder once the print is over. Its settings, the
+  render's progress and the videos on a page of both apps. **Done when** a simulated print yields a video that plays in both.
 
 ## Purging and Klipper macros
 
@@ -80,7 +87,6 @@ what has to land first. Sections are in the order to work through them, and so a
   asks for a login is followed after a restart on GNOME, KDE, Windows and macOS, and a dismissed prompt is told in words.
 - **[M] Fans, outputs, lights and macros on the dashboard.** With `Dial` where one can be set, macros with their parameters.
   In both. **Done when** a light is dimmed and a macro run with a parameter from the dashboard.
-- **[S] [needs: Cameras] Cameras on the dashboard.** In both. **Done when** the first camera is seen beside the print.
 - **[M] [needs: Settings and themes] The dashboard laid out by its owner.** Which cards, in what order and how wide, and
   temperature presets that set several heaters with one press. In both. **Done when** a card moved and a preset saved in
   one app are there in the other.
@@ -114,8 +120,13 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[L] G-code viewer.** Toolpaths by layer, coloured by feature, speed or tool,
   following the print. Decoded once in `tiller-gcode`. In both. **Done when** a 100 MB file opens without the
   window freezing.
-- **[M] Cameras.** MJPEG, snapshots and WebRTC, rotation, several at once. In both.
-  **Done when** a camera is seen full size.
+- **[L] [needs: A camera of our own] Cameras.** Every camera live, one full size, the first beside the print on the dashboard;
+  rotation, snapshots. Putting one on takes one press, and its settings are a page with the picture beside them: resolution,
+  frame rate, encoder and hardware, quality or bitrate, exposure, focus and light, with what the host cannot do greyed out and
+  told why. Cameras of other streamers too. In both. **Done when** a stranger puts a camera on without reading anything, and
+  sees what a changed setting does before keeping it.
+- **[M] [needs: Cameras] WebRTC.** For cameras of streamers that speak nothing else, and for less delay at home. In both. **Done
+  when** a pretend streamer's camera is seen.
 - **[M] Machine.** Load, versions, services, devices, logs, updates, endstops. In
   both. **Done when** an update can be read about, started and followed.
 - **[M] Settings and themes.** Choose, import and edit a theme, presets, units, what is
