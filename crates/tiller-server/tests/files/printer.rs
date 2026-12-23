@@ -14,7 +14,7 @@ use tiller_protocol::{
     KlippyState,
     objects::{JobState, PRINT_STATS},
 };
-use tiller_server::{App, Host, Limits, Registry, ServerError, serve};
+use tiller_server::{App, Ended, Host, Limits, Registry, ServerError, serve};
 use tiller_sim::{Arrival, Installation, Simulator};
 use tiller_store::{Bounds, Store};
 use tokio::{
@@ -38,7 +38,7 @@ pub struct Printer {
     pub home: TempDir,
     klipper: Option<Simulator>,
     stop: oneshot::Sender<()>,
-    serving: JoinHandle<Result<(), ServerError>>,
+    serving: JoinHandle<Result<Ended, ServerError>>,
 }
 
 impl Printer {

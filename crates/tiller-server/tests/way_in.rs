@@ -8,7 +8,7 @@ use tempfile::TempDir;
 use tiller_config::{Config, ConfigFile};
 use tiller_protocol::Notification;
 use tiller_server::{
-    ApiError, App, Context, Limits, RecentLog, Registry, Route, ServerError, serve,
+    ApiError, App, Context, Ended, Limits, RecentLog, Registry, Route, ServerError, serve,
 };
 use tiller_store::{Bounds, Store, StoreError};
 use tokio::{
@@ -60,7 +60,7 @@ struct Server {
     gate: Arc<Semaphore>,
     notes: Arc<Mutex<Vec<String>>>,
     stop: oneshot::Sender<()>,
-    running: JoinHandle<Result<(), ServerError>>,
+    running: JoinHandle<Result<Ended, ServerError>>,
     data: TempDir,
 }
 
@@ -930,6 +930,103 @@ async fn stopping_says_goodbye_and_does_not_wait_for_a_slow_call() {
             .unwrap()
             .unwrap()
             .is_ok()
+    );
+}
+
+#[tokio::test]
+async fn a_restart_is_answered_before_every_link_breaks_without_a_goodbye() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("tiller.toml");
+
+    std::fs::write(&path, "[server]\nport = 7200\n").unwrap();
+
+    let file = ConfigFile::load(&path).unwrap();
+    let server = Server::start_with(file, Limits::default()).await;
+    let mut asking = server.connect().await;
+    let mut other = server.connect().await;
+
+    std::fs::write(&path, "[server]\nport = 7300\n").unwrap();
+    asking
+        .send(json!({"jsonrpc": "2.0", "method": "server.restart", "id": 1}))
+        .await;
+
+    let answer = asking.receive().await;
+
+    assert_eq!(answer, json!({"jsonrpc": "2.0", "result": "ok", "id": 1}));
+    assert_eq!(asking.next().await, None);
+    assert_eq!(other.next().await, None);
+
+    let ended = timeout(PATIENCE, server.running).await.unwrap().unwrap();
+
+    let Ended::ToStartAgain { file, release } = ended.unwrap() else {
+        panic!("a restart was asked for");
+    };
+
+    assert_eq!(file.config.server.port, 7300);
+
+    let mut released = Box::pin(release.wait());
+
+    let held = timeout(Duration::from_millis(50), &mut released).await;
+
+    assert!(held.is_err());
+    assert!(Store::open(server.data.path(), Bounds::default()).is_err());
+
+    drop(server.app);
+    timeout(PATIENCE, released).await.unwrap();
+
+    assert!(Store::open(server.data.path(), Bounds::default()).is_ok());
+}
+
+#[tokio::test]
+async fn a_restart_into_a_broken_configuration_is_refused() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("tiller.toml");
+
+    let file = ConfigFile::load(&path).unwrap();
+    let server = Server::start_with(file, Limits::default()).await;
+
+    std::fs::write(&path, "[server]\nprot = 7300\n").unwrap();
+
+    let refused = server.http("POST /server/restart", &[], "").await;
+    let still_there = server.http("GET /server/info", &[], "").await;
+    let message = refused.json()["error"]["message"].to_string();
+
+    assert_eq!(refused.status, 400);
+    assert!(message.contains("tiller.toml"), "{message}");
+    assert!(message.contains("prot"), "{message}");
+    assert_eq!(still_there.status, 200);
+}
+
+#[tokio::test]
+async fn a_log_that_is_not_rolled_over_says_why() {
+    let server = Server::start().await;
+    let mut client = server.connect().await;
+
+    let ours = client
+        .ask("server.logs.rollover", json!({"application": "moonraker"}))
+        .await;
+    let klippers = client
+        .ask("server.logs.rollover", json!({"application": "klipper"}))
+        .await;
+    let both = server.http("POST /server/logs/rollover", &[], "").await;
+    let unknown = server
+        .json("/server/logs/rollover", r#"{"application": "crowsnest"}"#)
+        .await;
+
+    assert_eq!(
+        ours["result"],
+        json!({"rolled_over": [], "failed": {"moonraker": "File Logging Disabled"}})
+    );
+    assert_eq!(klippers["result"]["rolled_over"], json!([]));
+    assert!(klippers["result"]["failed"]["klipper"].is_string());
+    assert_eq!(
+        both.json()["result"]["failed"].as_object().unwrap().len(),
+        2
+    );
+    assert_eq!(unknown.status, 400);
+    assert_eq!(
+        unknown.json()["error"]["message"],
+        "Unknown application crowsnest"
     );
 }
 

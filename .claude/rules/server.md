@@ -31,6 +31,12 @@ paths:
   a notification that finds it full drops the client. The two are counted apart, so a burst of calls never
   costs a client its connection.
 - **`App::notify` tells everyone**, `Connection::notify` one client. Both only queue, so any code may call them.
+- **`server.restart` starts again in the same process**, which systemd does not notice and a print does not feel, so it
+  is not refused during one. The configuration is read before anything is stopped, and one that does not load refuses the
+  restart. Then every client is hung up on without a close frame, as after a restore, the one that asked after its answer.
+  `serve` returns `Ended::ToStartAgain`, and `main.rs` makes a new runtime. `Release` is over once nothing of the old
+  `App` is left, the thread that watches the files included; until then the store is locked. Signals are watched on a
+  thread that outlives every round, so none is missed between two.
 - **Klipper being away is normal.** The server starts, serves and says `disconnected` without it.
 - **Blocking work** (files, `redb`, hashing) runs in `spawn_blocking`.
 - **Files are worked on through `FileWork::run`**, which moves it off the runtime. `Pace::Long` (copying, zipping)
@@ -234,7 +240,8 @@ only for a parameter typed `Value`, which gets what was sent.
 ## What is kept in memory
 
 - **`RecentLog` holds `tillerd`'s last log lines**, 1 MiB at most, filled by a `tracing` layer in `main.rs`. It is what
-  `moonraker.log` serves where the journal cannot be read (`machine.md`).
+  `moonraker.log` serves where the journal cannot be read (`machine.md`). There is no log file, so
+  `server.logs.rollover` answers for `moonraker` what Moonraker does without one: "File Logging Disabled".
 - **`data_store.rs` is Moonraker's `data_store`**: the temperature curve and the console's past, gone with the server.
   `[data_store]` sizes both, at most 21600 readings and 10000 lines, and a line is cut at `Limits::stored_line_bytes`.
 - **The curve takes one reading every `Limits::temperature_every`**, connected or not, of what `heaters` lists as

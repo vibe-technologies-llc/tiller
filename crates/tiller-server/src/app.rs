@@ -15,6 +15,7 @@ use crate::{
     gcodes::GcodeWork,
     job_queue::JobQueue,
     registry::Registry,
+    restart::{Ended, InUse, Restart},
     store,
 };
 
@@ -40,6 +41,8 @@ struct Shared {
     klippy: Klippy,
     print: Arc<PrintWatch>,
     job_queue: JobQueue,
+    restart: Restart,
+    dropped_last: InUse,
 }
 
 impl App {
@@ -95,6 +98,8 @@ impl App {
             access,
             connections: Arc::new(Connections::new(limits.clone())),
             agents: Agents::default(),
+            restart: Restart::default(),
+            dropped_last: InUse::default(),
             limits,
         })))
     }
@@ -157,6 +162,14 @@ impl App {
 
     pub(crate) fn job_queue(&self) -> &JobQueue {
         &self.0.job_queue
+    }
+
+    pub(crate) fn restart(&self) -> &Restart {
+        &self.0.restart
+    }
+
+    pub(crate) fn how_it_ended(&self) -> Ended {
+        self.restart().how_it_ended(&self.0.dropped_last)
     }
 
     pub(crate) fn tell_console(&self, line: String) {

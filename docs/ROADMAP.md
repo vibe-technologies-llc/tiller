@@ -39,9 +39,6 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[S] [decision] Pause and abort in Cura's monitor.** Its OctoPrint plugin posts them to `POST /api/job`, which
   Moonraker does not serve, so the buttons do nothing there or here. Recommended: serve it, through
   `printer.print.pause`, `resume` and `cancel`. **Done when** the owner has chosen and it is filed as work.
-- **[S] Mainsail against `tillerd`.** It asks for `machine.*` and
-  `server.database.list` when it starts, so it has never been tried. **Done when** it loads and stays connected
-  through a simulated print, and its camera page adds, changes and removes a camera.
 - **[S] Metadata against real files.** Only OrcaSlicer's own output has been read; the other fixtures were written
   from Moonraker's patterns. Slice one model in each of Cura, PrusaSlicer, SuperSlicer, BambuStudio, Simplify3D,
   ideaMaker, KiriMoto and IceSL. **Done when** each gives what Moonraker gives, or a rule says why not.
@@ -181,6 +178,10 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[S] The host on a real computer.** The polkit rule, CAN queries, cameras and a Pi's throttling have only met
   pretenders. **Done when**, with the owner present, an installed `tillerd` restarts Klipper, reboots and lists a CAN
   board.
+- **[S] Rolling over Klipper's log.** `server.logs.rollover` says for `klipper` that it is not built. Moonraker stops
+  Klipper's service, renames the log it names to `klippy.log.<date>_<time>` and starts the service again, never during
+  a print. The log may lie outside the roots, so renaming it needs a handle of its own in `tiller-files`. **Done when**
+  a test with a pretend service manager renames a log, and a print refuses it.
 - **[S] Another printer on the same host.** Only the connected Klipper's print is known, so `klipper-2` may be restarted
   while it prints. **Done when** such a restart is refused, or asked about.
 - **[S] Saving the configuration during a print.** `SAVE_CONFIG` restarts Klipper and so ends the print. Klipper

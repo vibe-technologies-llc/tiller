@@ -27,4 +27,5 @@ Klipper.
   checks for it before drawing, because it may be talking to a stock Moonraker.
 - **`Unauthorized, Force Logins Enabled` is said over HTTP only.** On a WebSocket a refusal is `Unauthorized` and no
   more (`Visitor::on_a_connection`): Mainsail compares the words.
+- **The real Mainsail is tried by hand** with the `mainsail` skill, after a change to what it calls.
 - A new endpoint comes with a test that compares its reply with a documented example.

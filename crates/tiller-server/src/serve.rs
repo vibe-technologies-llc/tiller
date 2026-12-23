@@ -3,13 +3,13 @@ use std::{future::Future, net::SocketAddr};
 use axum::serve::ListenerExt as _;
 use tokio::{net::TcpListener, time::sleep};
 
-use crate::{App, ServerError, announcements::announce, components, host, router};
+use crate::{App, Ended, ServerError, announcements::announce, components, host, router};
 
 pub async fn serve(
     app: App,
     listener: TcpListener,
     stop: impl Future<Output = ()> + Send + 'static,
-) -> Result<(), ServerError> {
+) -> Result<Ended, ServerError> {
     let listener = listener.tap_io(|stream| {
         if let Err(error) = stream.set_nodelay(true) {
             tracing::debug!(%error, "a connection stays buffered");
@@ -20,7 +20,11 @@ pub async fn serve(
     let service = router(app.clone()).into_make_service_with_connect_info::<SocketAddr>();
 
     let serving = axum::serve(listener, service).with_graceful_shutdown(async move {
-        stop.await;
+        tokio::select! {
+            () = stop => {}
+            () = stopping.restart().is_wanted() => {}
+        }
+
         stopping.connections().close();
     });
 
@@ -28,7 +32,7 @@ pub async fn serve(
         serving.await.map_err(ServerError::Serve)?;
         app.connections().all_closed().await;
 
-        Ok(())
+        Ok(app.how_it_ended())
     };
 
     let out_of_patience = async {
@@ -45,7 +49,7 @@ pub async fn serve(
         () = out_of_patience => {
             tracing::warn!("stopping with requests unanswered");
 
-            Ok(())
+            Ok(app.how_it_ended())
         }
     }
 }

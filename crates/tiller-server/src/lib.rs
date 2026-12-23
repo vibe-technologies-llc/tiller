@@ -29,6 +29,7 @@ mod params;
 mod print;
 mod recent_log;
 mod registry;
+mod restart;
 mod rpc;
 mod serve;
 mod socket;
@@ -55,6 +56,7 @@ pub use self::{
     print::{CurrentPrint, PrintStage, PrintWatch},
     recent_log::RecentLog,
     registry::{Endpoint, Handler, Registry, RegistryError, Resolver, Route, Verb},
+    restart::{Ended, Release},
     serve::serve,
     store::StoreWork,
 };

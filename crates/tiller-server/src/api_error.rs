@@ -1,3 +1,5 @@
+use std::{error, iter::successors};
+
 use axum::{
     Json,
     extract::rejection::BytesRejection,
@@ -6,6 +8,7 @@ use axum::{
 };
 use serde_json::{Value, json};
 use thiserror::Error;
+use tiller_config::ConfigError;
 use tiller_files::FilesError;
 use tiller_klippy::KlippyError;
 use tiller_machine::MachineError;
@@ -148,6 +151,14 @@ pub enum ApiError {
     KlipperNotReady,
     #[error("the printer is paused")]
     PrinterIsPaused,
+    #[error("Unknown application {0}")]
+    LogUnknown(String),
+    #[error("File Logging Disabled")]
+    NoLogFile,
+    #[error("rolling over klipper's log is not built into tillerd yet")]
+    KlippersLogNotRolledOver,
+    #[error("not started again, since {}", in_full(.0))]
+    ConfigUnusable(#[source] ConfigError),
     #[error("Too many requests at once")]
     TooManyCalls,
     #[error("Maximum Number of Websocket Connections Reached")]
@@ -208,6 +219,9 @@ impl ApiError {
             | Self::QueuedFileReplaced
             | Self::StartCalledOff
             | Self::PrinterIsPaused
+            | Self::LogUnknown(_)
+            | Self::NoLogFile
+            | Self::ConfigUnusable(_)
             | Self::AgentNameTaken(_)
             | Self::AgentMissing(_)
             | Self::EventsAreAgents
@@ -235,7 +249,10 @@ impl ApiError {
             Self::AgentRefused { .. } => StatusCode::FAILED_DEPENDENCY,
             Self::AgentTookTooLong { .. } => StatusCode::GATEWAY_TIMEOUT,
             Self::AgentAnswerTooLarge { .. } => StatusCode::BAD_GATEWAY,
-            Self::AnnouncementsNotFetched => StatusCode::NOT_IMPLEMENTED,
+
+            Self::AnnouncementsNotFetched | Self::KlippersLogNotRolledOver => {
+                StatusCode::NOT_IMPLEMENTED
+            }
 
             Self::VerbNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
             Self::PrintNotStarted => StatusCode::CONFLICT,
@@ -270,6 +287,13 @@ impl ApiError {
             _ => false,
         }
     }
+}
+
+fn in_full(error: &ConfigError) -> String {
+    successors(Some(error as &dyn error::Error), |error| error.source())
+        .map(ToString::to_string)
+        .collect::<Vec<_>>()
+        .join(": ")
 }
 
 fn status_of_form(error: &MultipartError) -> StatusCode {

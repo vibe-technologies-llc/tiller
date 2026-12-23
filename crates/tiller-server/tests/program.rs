@@ -1,0 +1,131 @@
+use std::{
+    fs,
+    io::{Read as _, Write as _},
+    net::{TcpListener, TcpStream},
+    path::Path,
+    process::{Child, Command},
+    thread::sleep,
+    time::{Duration, Instant},
+};
+
+use rustix::process::{Pid, Signal, kill_process};
+
+const PATIENCE: Duration = Duration::from_secs(20);
+const RESTARTS_IN_A_ROW: u32 = 20;
+const BETWEEN_LOOKS: Duration = Duration::from_millis(20);
+
+struct Program(Child);
+
+impl Drop for Program {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+fn free_port() -> u16 {
+    TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port()
+}
+
+fn configure(folder: &Path, port: u16) {
+    let folder_name = folder.display();
+
+    fs::write(
+        folder.join("tiller.toml"),
+        format!(
+            "[server]\naddress = \"127.0.0.1\"\nport = {port}\n\
+             [klippy]\nsocket = \"{folder_name}/klippy.sock\"\n\
+             [files]\ndata = \"{folder_name}/data\"\nklipper = \"{folder_name}/klipper\"\n"
+        ),
+    )
+    .unwrap();
+}
+
+fn status_of(port: u16, request: &str) -> Option<String> {
+    let mut stream = TcpStream::connect(("127.0.0.1", port)).ok()?;
+    let mut answer = String::new();
+
+    write!(
+        stream,
+        "{request} HTTP/1.1\r\nhost: 127.0.0.1\r\nconnection: close\r\ncontent-length: 0\r\n\r\n"
+    )
+    .ok()?;
+    stream.read_to_string(&mut answer).ok()?;
+
+    answer.split(' ').nth(1).map(str::to_owned)
+}
+
+fn until<T>(what: &str, look: impl Fn() -> Option<T>) -> T {
+    let started = Instant::now();
+
+    loop {
+        if let Some(seen) = look() {
+            return seen;
+        }
+
+        assert!(started.elapsed() < PATIENCE, "never saw {what}");
+
+        sleep(BETWEEN_LOOKS);
+    }
+}
+
+#[test]
+fn a_restart_reads_the_configuration_again_in_the_same_process_and_a_signal_still_ends_it() {
+    let folder = tempfile::tempdir().unwrap();
+    let [before, after] = [free_port(), free_port()];
+
+    configure(folder.path(), before);
+
+    let mut program = Program(
+        Command::new(env!("CARGO_BIN_EXE_tillerd"))
+            .arg("--config")
+            .arg(folder.path().join("tiller.toml"))
+            .spawn()
+            .unwrap(),
+    );
+
+    let first = until("the server", || status_of(before, "GET /server/info"));
+
+    configure(folder.path(), after);
+
+    let asked = status_of(before, "POST /server/restart");
+    let second = until("the server on its new port", || {
+        status_of(after, "GET /server/info")
+    });
+
+    assert_eq!(first, "200");
+    assert_eq!(asked.as_deref(), Some("200"));
+    assert_eq!(second, "200");
+    assert_eq!(status_of(before, "GET /server/info"), None);
+
+    for _ in 0..RESTARTS_IN_A_ROW {
+        until("another restart", || {
+            status_of(after, "POST /server/restart").filter(|status| status == "200")
+        });
+    }
+
+    until("the server after them all", || {
+        status_of(after, "GET /server/info")
+    });
+
+    let pid = Pid::from_child(&program.0);
+
+    kill_process(pid, Signal::TERM).unwrap();
+
+    let started = Instant::now();
+    let exit = loop {
+        if let Some(exit) = program.0.try_wait().unwrap() {
+            break exit;
+        }
+
+        assert!(started.elapsed() < PATIENCE, "the signal was not heeded");
+
+        sleep(BETWEEN_LOOKS);
+    };
+
+    assert!(exit.success());
+}

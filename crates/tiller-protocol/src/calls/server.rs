@@ -108,6 +108,33 @@ impl Call for GetServerConfig {
 }
 
 #[derive(Clone, Copy, Debug, Default, Serialize)]
+pub struct RestartServer {}
+
+impl Call for RestartServer {
+    const METHOD: &'static str = "server.restart";
+
+    type Reply = String;
+}
+
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct RollLogsOver {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub application: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+pub struct LogsRolledOver {
+    pub rolled_over: Vec<String>,
+    pub failed: BTreeMap<String, String>,
+}
+
+impl Call for RollLogsOver {
+    const METHOD: &'static str = "server.logs.rollover";
+
+    type Reply = LogsRolledOver;
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize)]
 pub struct GetTemperatureStore {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub include_monitors: Option<bool>,

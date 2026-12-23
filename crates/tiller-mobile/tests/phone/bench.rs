@@ -13,7 +13,7 @@ use serde_json::Value;
 use tempfile::TempDir;
 use tiller_config::Config;
 use tiller_mobile::{PrinterArea, PrinterConnection, PrinterListener};
-use tiller_server::{App, Limits, Registry, ServerError, serve};
+use tiller_server::{App, Ended, Limits, Registry, ServerError, serve};
 use tiller_sim::{Arrival, Simulator};
 use tokio::{net::TcpListener, runtime::Runtime, sync::oneshot, task::JoinHandle, time::timeout};
 
@@ -33,7 +33,7 @@ pub struct Bench {
 
 struct Server {
     stop: oneshot::Sender<()>,
-    serving: JoinHandle<Result<(), ServerError>>,
+    serving: JoinHandle<Result<Ended, ServerError>>,
 }
 
 pub struct Phone {

@@ -5,22 +5,27 @@ use std::{
     net::SocketAddr,
     path::PathBuf,
     process::ExitCode,
+    sync::Arc,
+    thread,
     time::Duration,
 };
 
 use clap::Parser;
 use tiller_config::ConfigFile;
-use tiller_server::{App, RecentLog, ServerError, serve};
+use tiller_server::{App, Ended, RecentLog, Release, ServerError, serve};
 use tokio::{
     net::TcpListener,
-    runtime::Runtime,
+    runtime::{Builder, Runtime},
     signal::unix::{SignalKind, signal},
+    sync::watch,
+    time::timeout,
 };
 use tracing_subscriber::{
     EnvFilter, fmt::layer, layer::SubscriberExt as _, registry, util::SubscriberInitExt as _,
 };
 
 const PATIENCE_WITH_BLOCKING_WORK: Duration = Duration::from_secs(5);
+const PATIENCE_WITH_EARLIER_USE: Duration = Duration::from_secs(5);
 
 #[derive(Debug, Parser)]
 #[command(
@@ -44,7 +49,7 @@ fn main() -> ExitCode {
         .with(layer().with_ansi(false).with_writer(log.clone()))
         .init();
 
-    match run(&Arguments::parse(), log) {
+    match run(&Arguments::parse(), &log) {
         Ok(()) => ExitCode::SUCCESS,
 
         Err(error) => {
@@ -68,23 +73,74 @@ fn wants_colours() -> bool {
     io::stderr().is_terminal() && !is_told_not_to
 }
 
-fn run(arguments: &Arguments, log: RecentLog) -> Result<(), ServerError> {
-    let file = ConfigFile::load(&arguments.config)?;
-    let runtime = Runtime::new().map_err(ServerError::Runtime)?;
+fn run(arguments: &Arguments, log: &RecentLog) -> Result<(), ServerError> {
+    let stopping = watch_for_a_signal()?;
+    let mut file = ConfigFile::load(&arguments.config)?;
+    let mut earlier = None;
 
-    let served = runtime.block_on(listen(file, log));
+    while !*stopping.borrow() {
+        let runtime = Runtime::new().map_err(ServerError::Runtime)?;
+        let ended = runtime.block_on(listen(file, log.clone(), stopping.clone(), earlier));
 
-    runtime.shutdown_timeout(PATIENCE_WITH_BLOCKING_WORK);
+        runtime.shutdown_timeout(PATIENCE_WITH_BLOCKING_WORK);
 
-    served
+        match ended? {
+            Ended::Stopped => break,
+
+            Ended::ToStartAgain {
+                file: changed,
+                release,
+            } => {
+                file = Arc::unwrap_or_clone(changed);
+                earlier = Some(release);
+            }
+        }
+    }
+
+    Ok(())
 }
 
-async fn listen(file: ConfigFile, log: RecentLog) -> Result<(), ServerError> {
-    let address = SocketAddr::new(file.config.server.address, file.config.server.port);
-    let app = App::new(file, log)?;
+fn watch_for_a_signal() -> Result<watch::Receiver<bool>, ServerError> {
+    let runtime = Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .map_err(ServerError::Runtime)?;
+    let (told, stopping) = watch::channel(false);
 
+    let inside = runtime.enter();
     let mut terminate = signal(SignalKind::terminate()).map_err(ServerError::Signals)?;
     let mut interrupt = signal(SignalKind::interrupt()).map_err(ServerError::Signals)?;
+
+    drop(inside);
+
+    thread::spawn(move || {
+        runtime.block_on(async move {
+            tokio::select! {
+                _ = terminate.recv() => {}
+                _ = interrupt.recv() => {}
+            }
+
+            tracing::info!("stopping");
+            told.send_replace(true);
+        });
+    });
+
+    Ok(stopping)
+}
+
+async fn listen(
+    file: ConfigFile,
+    log: RecentLog,
+    mut stopping: watch::Receiver<bool>,
+    earlier: Option<Release>,
+) -> Result<Ended, ServerError> {
+    let address = SocketAddr::new(file.config.server.address, file.config.server.port);
+
+    if let Some(earlier) = earlier {
+        let _ = timeout(PATIENCE_WITH_EARLIER_USE, earlier.wait()).await;
+    }
+
+    let app = App::new(file, log)?;
 
     let listener = TcpListener::bind(address)
         .await
@@ -93,12 +149,7 @@ async fn listen(file: ConfigFile, log: RecentLog) -> Result<(), ServerError> {
     tracing::info!(%address, "listening");
 
     serve(app, listener, async move {
-        tokio::select! {
-            _ = terminate.recv() => {}
-            _ = interrupt.recv() => {}
-        }
-
-        tracing::info!("stopping");
+        let _ = stopping.wait_for(|is_stopping| *is_stopping).await;
     })
     .await
 }

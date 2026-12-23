@@ -9,13 +9,14 @@ use tiller_protocol::{
     Call, KlippyState, Secret,
     calls::server::{
         ClientKind, ConfigFileSections, GetServerConfig, GetServerInfo, GetWebsocketId, Identified,
-        Identify, ServerConfig, ServerInfo, WebsocketId,
+        Identify, LogsRolledOver, RestartServer, RollLogsOver, ServerConfig, ServerInfo,
+        WebsocketId,
     },
 };
 
 use crate::{
     ApiError, App, Client, Connection, Context, Moment, Purpose, Registry, RegistryError, Route,
-    app::MOONRAKER_VERSION, params::NoParams,
+    app::MOONRAKER_VERSION, params::NoParams, restart::start_again,
 };
 
 const COMPONENTS: [&str; 15] = [
@@ -35,6 +36,8 @@ const COMPONENTS: [&str; 15] = [
     "server",
     "webcam",
 ];
+const OUR_LOG: &str = "moonraker";
+const KLIPPERS_LOG: &str = "klipper";
 const API_VERSION: [u32; 3] = [1, 5, 0];
 
 #[derive(Deserialize)]
@@ -48,6 +51,11 @@ struct Introduction {
     api_key: Option<Secret>,
 }
 
+#[derive(Deserialize)]
+struct WhichLog {
+    application: Option<String>,
+}
+
 pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
     registry.add(
         GetServerInfo::METHOD,
@@ -58,6 +66,16 @@ pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
         GetServerConfig::METHOD,
         Some(Route::get("/server/config")),
         config,
+    )?;
+    registry.add(
+        RestartServer::METHOD,
+        Some(Route::post("/server/restart")),
+        restart,
+    )?;
+    registry.add(
+        RollLogsOver::METHOD,
+        Some(Route::post("/server/logs/rollover")),
+        roll_logs_over,
     )?;
     registry.add_for_connections(GetWebsocketId::METHOD, websocket_id)?;
     registry.add_for_connections(Identify::METHOD, identify)
@@ -102,11 +120,47 @@ async fn config(context: Context, _params: NoParams) -> Result<ServerConfig, Api
 }
 
 fn sections_of(file: &ConfigFile) -> Option<ConfigFileSections> {
+    if file.written.is_empty() {
+        return None;
+    }
+
     let filename = file.path.as_ref()?.file_name()?;
 
     Some(ConfigFileSections {
         filename: filename.to_string_lossy().into_owned(),
         sections: file.written.keys().cloned().collect(),
+    })
+}
+
+async fn restart(context: Context, _params: NoParams) -> Result<&'static str, ApiError> {
+    start_again(context).await?;
+
+    Ok("ok")
+}
+
+async fn roll_logs_over(_context: Context, which: WhichLog) -> Result<LogsRolledOver, ApiError> {
+    let refusals = [
+        (OUR_LOG, ApiError::NoLogFile),
+        (KLIPPERS_LOG, ApiError::KlippersLogNotRolledOver),
+    ];
+
+    if let Some(unknown) = which
+        .application
+        .as_ref()
+        .filter(|named| refusals.iter().all(|(name, _)| name != named))
+    {
+        return Err(ApiError::LogUnknown(unknown.clone()));
+    }
+
+    let failed = refusals
+        .into_iter()
+        .filter(|(name, _)| which.application.as_ref().is_none_or(|named| named == name))
+        .map(|(name, refusal)| (name.to_owned(), refusal.to_string()))
+        .collect();
+
+    Ok(LogsRolledOver {
+        rolled_over: Vec::new(),
+        failed,
     })
 }
 

@@ -21,7 +21,13 @@ impl ConfigFile {
     pub fn load(path: &Path) -> Result<Self, ConfigError> {
         let text = match fs::read_to_string(path) {
             Ok(text) => text,
-            Err(source) if source.kind() == io::ErrorKind::NotFound => return Ok(Self::default()),
+
+            Err(source) if source.kind() == io::ErrorKind::NotFound => {
+                return Ok(Self {
+                    path: Some(path.to_owned()),
+                    ..Self::default()
+                });
+            }
 
             Err(source) => {
                 return Err(ConfigError::Read {

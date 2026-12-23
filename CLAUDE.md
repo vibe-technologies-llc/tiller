@@ -86,6 +86,7 @@ The website needs the `wasm32-unknown-unknown` target; `wasm-bindgen` comes with
 |---|---|
 | `website` | Build, serve and screenshot the website in a headless Firefox |
 | `desktop` | Run, drive and screenshot the desktop app in a display of its own |
+| `mainsail` | Run the real Mainsail against `tillerd` and the simulator, and read what it sends |
 
 ## Rules files
 
