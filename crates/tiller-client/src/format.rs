@@ -106,6 +106,10 @@ pub fn percentage(fraction: f64) -> String {
     with_unit(Some(fraction * 100.0), 0, "%")
 }
 
+pub fn turns(a_minute: f64) -> String {
+    with_unit(Some(a_minute), 0, "rpm")
+}
+
 pub fn progress(fraction: f64) -> String {
     let tenths = (fraction.clamp(0.0, 1.0) * THOUSAND + 1e-6).floor();
 
@@ -217,6 +221,7 @@ mod tests {
     #[test]
     fn progress_reaches_a_hundred_only_at_the_end() {
         assert_eq!(percentage(1.2), "120 %");
+        assert_eq!(turns(4_820.4), "4820 rpm");
         assert_eq!(progress(0.29), "29.0 %");
         assert_eq!(progress(0.9999), "99.9 %");
         assert_eq!(progress(1.0), "100.0 %");

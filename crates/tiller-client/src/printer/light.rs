@@ -6,6 +6,7 @@ use tiller_protocol::{
 };
 
 use super::names;
+use crate::Action;
 
 const PWM_LED: &str = "led";
 const NEOPIXEL: &str = "neopixel";
@@ -55,6 +56,16 @@ impl Light {
             .into_iter()
             .filter(|channel| self.leds.iter().any(|led| led.channels.has(*channel)))
             .collect()
+    }
+
+    pub fn switch(&self) -> Action {
+        let brightness = if self.is_on() { 0.0 } else { 1.0 };
+
+        Action::SetLight {
+            object: self.object.clone(),
+            led: None,
+            color: LightColor::shown([brightness; 4], self.channels()),
+        }
     }
 
     pub(super) fn is_one(object: &str) -> bool {
@@ -287,6 +298,20 @@ mod tests {
 
             assert_eq!(channels(&light), expected, "{object}");
         }
+    }
+
+    #[test]
+    fn a_switch_lights_every_channel_there_is_and_puts_a_lit_one_out() {
+        let switched = |color_data| match read("dotstar a", &json!({}), &color_data).switch() {
+            Action::SetLight { color, .. } => Channel::ALL.map(|channel| color.of(channel) > 0.0),
+            other => panic!("a light was expected, not {other:?}"),
+        };
+
+        assert_eq!(
+            switched(json!([[0.0, 0.0, 0.0, 0.0]])),
+            [true, true, true, false]
+        );
+        assert_eq!(switched(json!([[0.0, 0.3, 0.0, 0.0]])), [false; 4]);
     }
 
     #[test]

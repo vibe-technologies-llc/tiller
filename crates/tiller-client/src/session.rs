@@ -83,7 +83,8 @@ pub struct Known<'a> {
     pub old_since: Option<Duration>,
 }
 
-struct Remembered {
+#[derive(Clone)]
+pub struct Remembered {
     printer: Printer,
     since: Duration,
 }
@@ -123,6 +124,15 @@ impl Retry {
     }
 }
 
+impl fmt::Debug for Remembered {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("Remembered")
+            .field("since", &self.since)
+            .finish_non_exhaustive()
+    }
+}
+
 impl fmt::Debug for Session {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
@@ -134,7 +144,7 @@ impl fmt::Debug for Session {
 }
 
 impl Session {
-    pub fn new(options: SessionOptions) -> Self {
+    pub fn new(mut options: SessionOptions) -> Self {
         Self {
             phase: Phase::default(),
             now: Duration::ZERO,
@@ -146,7 +156,7 @@ impl Session {
             host: None,
             refusal: None,
             printer: Printer::default(),
-            remembered: None,
+            remembered: options.remembered.take(),
             hostname: None,
             asked_about: None,
             temperatures: TemperatureHistory::new(options.history),
@@ -175,6 +185,15 @@ impl Session {
                 old_since: None,
             },
         }
+    }
+
+    pub fn remember(&self) -> Option<Remembered> {
+        let known = self.known();
+
+        known.printer.has_something_to_show().then(|| Remembered {
+            printer: known.printer.clone(),
+            since: known.old_since.unwrap_or(self.now),
+        })
     }
 
     pub fn hostname(&self) -> Option<&str> {

@@ -120,12 +120,21 @@ what has to land first. Sections are in the order to work through them, and so a
 
 ## The phone apps
 
-- **[L] The native boundary.** `tiller-mobile` lists the pages. Export a
-  printer to connect to, snapshots of what is shown, every action, and a callback when something changed.
-  **Done when** a test drives a simulated print through the exported functions alone.
-- **[L] [needs: the native boundary] The iOS app.** SwiftUI, built from Linux with xtool: printers, dashboard,
+- **[M] The other pages through the native boundary.** `tiller-mobile` exports the dashboard, the console and their
+  actions. Files, history, the queue, the mesh, cameras, the machine and the temperature curves follow as
+  `tiller-client` learns them. **Done when** no page of `Page::ALL` lacks a snapshot.
+- **[S] A user's login through the native boundary.** A connection takes an API key or a token, not a name and a
+  password. **Done when** a printer that asks for a login is followed by one.
+- **[S] The link's standing and session in one read.** `Link` hands them out in two calls, so `tiller-mobile` reads
+  again until they agree, and turns a `Standing` into a `Line` with the same `match` the desktop app has. **Done when**
+  one call gives both, `tiller-link` makes the `Line`, and the loop and both copies are gone.
+- **[S] An offer and its press at one moment.** The question is worked out, then the action pressed, and the print may
+  have changed in between; the desktop app does the same. **Done when** `Session` presses only if the question agreed
+  to is still the one it would ask.
+- **[S] The generated Kotlin compiled.** Only the Swift has been, by a type check. **Done when** Gradle builds it.
+- **[L] The iOS app.** SwiftUI, built from Linux with xtool: printers, dashboard,
   files, console, cameras, the emergency stop. **Done when** it installs on a phone and runs a simulated print.
-- **[L] [needs: the native boundary] The Android app.** The same in Compose. **Done when** a release APK runs a
+- **[L] The Android app.** The same in Compose. **Done when** a release APK runs a
   simulated print in the emulator.
 - **[M] [needs: the iOS app, the Android app] A print on the lock screen.** A Live Activity on iOS, an ongoing
   notification on Android. **Done when** progress is seen without unlocking.

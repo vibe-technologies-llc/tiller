@@ -2,6 +2,7 @@ mod action;
 mod backoff;
 mod changes;
 mod console;
+mod dial;
 mod error;
 pub mod format;
 mod history;
@@ -16,6 +17,7 @@ mod scale;
 mod session;
 mod shortcut;
 mod shown_job;
+mod step;
 mod summary;
 mod ticket;
 mod trouble;
@@ -25,6 +27,7 @@ pub use self::{
     backoff::Backoff,
     changes::{Answer, Changes, Topic},
     console::{Console, ConsoleEntry, ConsoleKind},
+    dial::Dial,
     error::SessionError,
     history::{Reading, TemperatureHistory},
     hold::Hold,
@@ -38,9 +41,10 @@ pub use self::{
         Light, LightColor, Macro, MacroParameter, Pin, PrintedObject, Printer, Sensor, TimeLeft,
     },
     scale::{Misfit, Scale},
-    session::{Known, Phase, Session},
+    session::{Known, Phase, Remembered, Session},
     shortcut::{STOP_KEY, Shortcut},
     shown_job::ShownJob,
+    step::Step,
     summary::{Summary, Tone},
     ticket::{CallError, CallId, Ticket},
     trouble::{Line, Trouble},

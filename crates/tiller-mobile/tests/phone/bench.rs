@@ -1,0 +1,214 @@
+use std::{
+    fs,
+    net::SocketAddr,
+    path::Path,
+    sync::{
+        Arc,
+        mpsc::{Receiver, Sender, channel},
+    },
+    time::{Duration, Instant},
+};
+
+use serde_json::Value;
+use tempfile::TempDir;
+use tiller_config::Config;
+use tiller_mobile::{PrinterArea, PrinterConnection, PrinterListener};
+use tiller_server::{App, Limits, Registry, ServerError, serve};
+use tiller_sim::{Arrival, Simulator};
+use tokio::{net::TcpListener, runtime::Runtime, sync::oneshot, task::JoinHandle, time::timeout};
+
+pub const PATIENCE: Duration = Duration::from_secs(8);
+
+const KLIPPY: &str = "klippy.sock";
+const A_MOMENT: Duration = Duration::from_millis(10);
+const SIMULATED_STEP: Duration = Duration::from_millis(250);
+
+pub struct Bench {
+    pub klipper: Simulator,
+    address: SocketAddr,
+    server: Option<Server>,
+    home: TempDir,
+    runtime: Runtime,
+}
+
+struct Server {
+    stop: oneshot::Sender<()>,
+    serving: JoinHandle<Result<(), ServerError>>,
+}
+
+pub struct Phone {
+    pub printer: Arc<PrinterConnection>,
+    pub heard: Receiver<Vec<PrinterArea>>,
+}
+
+struct Telling(Sender<Vec<PrinterArea>>);
+
+impl PrinterListener for Telling {
+    fn changed(&self, areas: Vec<PrinterArea>) {
+        let _the_test_may_be_over = self.0.send(areas);
+    }
+}
+
+impl Bench {
+    pub fn start() -> Self {
+        let runtime = Runtime::new().unwrap();
+        let home = tempfile::tempdir().unwrap();
+        let gcodes = home.path().join("data/gcodes");
+
+        fs::create_dir_all(&gcodes).unwrap();
+
+        let (klipper, server, address) = runtime.block_on(async {
+            let klipper =
+                Simulator::start(home.path().join(KLIPPY), gcodes, Arrival::Ready).unwrap();
+            let (server, address) = Server::start(home.path(), "127.0.0.1:0").await;
+
+            (klipper, server, address)
+        });
+
+        Self {
+            klipper,
+            address,
+            server: Some(server),
+            home,
+            runtime,
+        }
+    }
+
+    pub fn write_gcode(&self, name: &str, gcode: &str) {
+        fs::write(self.home.path().join("data/gcodes").join(name), gcode).unwrap();
+    }
+
+    pub fn phone(&self) -> Phone {
+        let (tell, heard) = channel();
+
+        Phone {
+            printer: self.connection(Box::new(Telling(tell))),
+            heard,
+        }
+    }
+
+    pub fn connection(&self, listener: Box<dyn PrinterListener>) -> Arc<PrinterConnection> {
+        PrinterConnection::new("Shed".to_owned(), self.address.to_string(), None, listener).unwrap()
+    }
+
+    pub fn server_leaves(&mut self) {
+        let Server { stop, serving } = self.server.take().unwrap();
+
+        stop.send(()).unwrap();
+        self.runtime
+            .block_on(async { timeout(PATIENCE, serving).await })
+            .unwrap()
+            .unwrap()
+            .unwrap();
+    }
+
+    pub fn server_returns(&mut self) {
+        let address = self.address.to_string();
+        let (server, _) = self
+            .runtime
+            .block_on(Server::start(self.home.path(), &address));
+
+        self.server = Some(server);
+    }
+
+    pub fn klipper_hears(&self, script: &str) {
+        self.klipper_shows(script, |klipper| {
+            klipper.scripts().iter().any(|heard| heard.contains(script))
+        });
+    }
+
+    pub fn klipper_is_stopped(&self) {
+        self.klipper_shows("a shutdown", |klipper| {
+            klipper
+                .status()
+                .raw("webhooks")
+                .is_some_and(|webhooks| webhooks["state"] == "shutdown")
+        });
+    }
+
+    fn klipper_shows(&self, what: &str, holds: impl Fn(&Simulator) -> bool) {
+        let shown = self.klipper.until(holds);
+
+        self.runtime
+            .block_on(async { timeout(PATIENCE, shown).await })
+            .unwrap_or_else(|_| panic!("Klipper never showed {what}"));
+    }
+
+    pub fn reported(&self, object: &str, field: &str) -> Value {
+        self.klipper.status().raw(object).unwrap()[field].clone()
+    }
+}
+
+impl Server {
+    async fn start(home: &Path, address: &str) -> (Self, SocketAddr) {
+        let mut config = Config::default();
+
+        config.files.data = Some(home.join("data"));
+        config.files.klipper = Some(home.join("klipper"));
+        config.klippy.socket = Some(home.join(KLIPPY));
+
+        let app = timeout(PATIENCE, async {
+            loop {
+                match App::assemble(config.clone(), Registry::default(), Limits::default()) {
+                    Ok(app) => return app,
+                    Err(_the_store_is_not_let_go_of_yet) => tokio::time::sleep(A_MOMENT).await,
+                }
+            }
+        })
+        .await
+        .unwrap();
+        let listener = TcpListener::bind(address).await.unwrap();
+        let address = listener.local_addr().unwrap();
+
+        let (stop, stopped) = oneshot::channel();
+        let serving = tokio::spawn(serve(app, listener, async {
+            let _asked_or_dropped = stopped.await;
+        }));
+
+        (Self { stop, serving }, address)
+    }
+}
+
+impl Phone {
+    pub fn connected(bench: &Bench) -> Self {
+        let phone = bench.phone();
+
+        phone.printer.connect().unwrap();
+        phone.hears("a printer that is ready", |printer| {
+            printer.standing().headline == "Ready"
+        });
+        phone
+    }
+
+    pub fn hears(&self, what: &str, holds: impl Fn(&PrinterConnection) -> bool) {
+        while !holds(&self.printer) {
+            self.heard.recv_timeout(PATIENCE).unwrap_or_else(|_| {
+                panic!(
+                    "the phone was never told of {what}, only of {:?}",
+                    self.printer.standing()
+                )
+            });
+        }
+    }
+
+    pub fn hears_of(&self, area: PrinterArea) {
+        while !self.heard.recv_timeout(PATIENCE).unwrap().contains(&area) {}
+    }
+
+    pub fn sees_in_time(
+        &self,
+        bench: &Bench,
+        what: &str,
+        holds: impl Fn(&PrinterConnection) -> bool,
+    ) {
+        let end = Instant::now() + PATIENCE;
+
+        while !holds(&self.printer) {
+            assert!(Instant::now() < end, "the phone was never told of {what}");
+
+            bench.klipper.advance(SIMULATED_STEP).unwrap();
+
+            let _one_step_may_change_nothing = self.heard.recv_timeout(A_MOMENT);
+        }
+    }
+}

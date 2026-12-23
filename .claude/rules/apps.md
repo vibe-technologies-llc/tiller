@@ -25,6 +25,8 @@ browser has every control someone in the native app has.
 - **Numbers do not jump.** Tabular figures, fixed decimals, room kept for the longest value.
 - **A slider sends on release**, and what the printer reports wins once it answers. `Hold` decides which of the two is
   shown: a view tells it the answer and calls `settle` again after the time it returns.
+- **`Dial` is a number that can be set**: its value, `Scale` and unit, from the heater, fan or pin itself. `Step` is the
+  row of buttons for a jog, an extrusion or the Z offset, each with its action.
 - **`Icon` is the list of icons**, one for each file of `assets/icons`, with its drawing and the page it stands for. A new
   one is a file and a line in `icon.rs`.
 - **`Trouble` words the banner**, `Page::will_hold` an empty page, and `Notices` is the pile of toasts: three at once, equal
@@ -75,7 +77,8 @@ the time since the Unix epoch; the console shows it beside the server's own.
   the objects it depends on.
 - **`known()` is what a header draws**: the live printer or, once the connection or Klipper is gone, the last one
   with `old_since`. It stays until the printer is read again: a Klipper in error reports a few objects too. It is for
-  showing only; `printer()` and `offer` never answer from it.
+  showing only; `printer()` and `offer` never answer from it. `Session::remember` hands it to the next session through
+  `SessionOptions::remembered`, for an app that closes its link and opens another.
 - **`summary()` puts the state in words**: a tone, a headline, Klipper's words, our advice and the restarts to
   offer, the one Klipper's message asks for first. `title()` is the window's. `Notice` words a refusal and `Scale`
   holds a number to its limits and steps.

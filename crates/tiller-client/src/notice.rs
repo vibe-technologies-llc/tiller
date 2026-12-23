@@ -1,5 +1,6 @@
 use crate::{CallError, Reason, SessionError};
 
+const TYPED_NOTHING: &str = "The command";
 const NO_REASON: &str = "The server gave no reason.";
 const LOST: &str = "The connection was lost before the answer came. Look at the printer before \
                     pressing again.";
@@ -11,6 +12,14 @@ pub struct Notice {
 }
 
 impl Notice {
+    pub fn label_of_typed(text: &str) -> String {
+        text.lines()
+            .map(str::trim)
+            .find(|line| !line.is_empty())
+            .unwrap_or(TYPED_NOTHING)
+            .to_owned()
+    }
+
     pub fn of_a_problem(pressed: &str, problem: &CallError) -> Self {
         match problem {
             CallError::Refused(refusal) => Self {
@@ -88,6 +97,12 @@ mod tests {
 
         assert_eq!(notice.title, "Pause was not answered");
         assert!(notice.words.contains("Look at the printer"));
+    }
+
+    #[test]
+    fn what_was_typed_is_named_by_its_first_line() {
+        assert_eq!(Notice::label_of_typed("\n G28 X \nG1 X10"), "G28 X");
+        assert_eq!(Notice::label_of_typed(" \n"), TYPED_NOTHING);
     }
 
     #[test]

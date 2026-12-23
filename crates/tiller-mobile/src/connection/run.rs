@@ -1,0 +1,60 @@
+use std::{
+    sync::Arc,
+    thread::{self, JoinHandle},
+};
+
+use parking_lot::Mutex;
+use tiller_link::{Link, Updates};
+
+use super::{core::Core, desk::Desk};
+use crate::MobileError;
+
+const THREAD_NAME: &str = "tiller-follower";
+
+pub struct Run {
+    pub link: Link,
+    pub desk: Mutex<Desk>,
+    follower: Mutex<Option<JoinHandle<()>>>,
+}
+
+impl Run {
+    pub fn follow(
+        core: &Arc<Core>,
+        (link, updates): (Link, Updates),
+    ) -> Result<Arc<Self>, MobileError> {
+        let run = Arc::new(Self {
+            link,
+            desk: Mutex::default(),
+            follower: Mutex::default(),
+        });
+
+        let (follows, core) = (Arc::clone(&run), Arc::clone(core));
+
+        let follower = thread::Builder::new()
+            .name(THREAD_NAME.to_owned())
+            .spawn(move || {
+                while let Some(news) = updates.next_blocking() {
+                    for answer in &news.changes.answers {
+                        core.settle(&follows, answer.call, answer.problem.as_ref());
+                    }
+
+                    core.bell.nudge();
+                }
+            })
+            .map_err(MobileError::ThreadNotStarted)?;
+
+        *run.follower.lock() = Some(follower);
+
+        Ok(run)
+    }
+
+    pub fn close_and_wait(&self) {
+        self.link.close_and_wait();
+
+        let mut follower = self.follower.lock();
+
+        if let Some(follower) = follower.take() {
+            let _a_panic_has_been_printed = follower.join();
+        }
+    }
+}

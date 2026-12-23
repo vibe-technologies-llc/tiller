@@ -1,6 +1,7 @@
 use tiller_protocol::{StatusTree, objects};
 
 use super::names;
+use crate::Tone;
 
 const SENSOR_KINDS: [&str; 2] = ["filament_switch_sensor", "filament_motion_sensor"];
 
@@ -13,6 +14,22 @@ pub struct FilamentSensor {
 }
 
 impl FilamentSensor {
+    pub fn words(&self) -> &'static str {
+        match (self.is_enabled, self.has_filament) {
+            (false, _) => "Not watching",
+            (true, true) => "Filament loaded",
+            (true, false) => "No filament",
+        }
+    }
+
+    pub fn tone(&self) -> Tone {
+        match (self.is_enabled, self.has_filament) {
+            (false, _) => Tone::Quiet,
+            (true, true) => Tone::Good,
+            (true, false) => Tone::Warning,
+        }
+    }
+
     pub(super) fn is_one(object: &str) -> bool {
         SENSOR_KINDS.contains(&names::kind(object))
     }

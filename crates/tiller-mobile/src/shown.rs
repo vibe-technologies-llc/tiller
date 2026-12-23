@@ -1,18 +1,25 @@
-use tiller_client::Page;
+mod console;
+mod dial;
+mod macros;
+mod movement;
+mod notice;
+mod outputs;
+mod page;
+mod print;
+mod standing;
+mod temperatures;
+mod tone;
 
-#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
-pub struct ShownPage {
-    pub slug: String,
-    pub title: String,
-}
-
-#[uniffi::export]
-pub fn pages() -> Vec<ShownPage> {
-    Page::ALL
-        .into_iter()
-        .map(|page| ShownPage {
-            slug: page.slug().to_owned(),
-            title: page.title().to_owned(),
-        })
-        .collect()
-}
+pub use self::{
+    console::{ConsoleMark, ShownConsole, ShownKind, ShownLine},
+    dial::{ShownDial, ShownStep},
+    macros::{ShownMacro, ShownParameter},
+    movement::{ShownAxis, ShownMovement},
+    notice::ShownNotice,
+    outputs::{ShownChannel, ShownFan, ShownFilamentSensor, ShownLight, ShownOutputs, ShownPin},
+    page::{ShownPage, pages},
+    print::{ShownPart, ShownPrint},
+    standing::{ShownBanner, ShownStanding},
+    temperatures::{ShownHeater, ShownSensor, ShownTemperatures},
+    tone::ShownTone,
+};

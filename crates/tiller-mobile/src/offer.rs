@@ -1,0 +1,54 @@
+use tiller_client::{Offer, Question};
+
+use crate::PrinterAction;
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct ShownQuestion {
+    pub title: String,
+    pub consequence: String,
+    pub yes: String,
+    pub no: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct ShownOffer {
+    pub label: String,
+    pub refused: Option<String>,
+    pub question: Option<ShownQuestion>,
+}
+
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct ShownButton {
+    pub action: PrinterAction,
+    pub label: String,
+    pub refused: Option<String>,
+    pub is_waiting: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum Pressed {
+    Sent,
+    Asks { question: ShownQuestion },
+    Refused { reason: String },
+}
+
+impl ShownOffer {
+    pub(crate) fn of(label: String, offer: &Offer) -> Self {
+        Self {
+            label,
+            refused: offer.reason().map(ToString::to_string),
+            question: offer.question().cloned().map(Into::into),
+        }
+    }
+}
+
+impl From<Question> for ShownQuestion {
+    fn from(question: Question) -> Self {
+        Self {
+            title: question.title,
+            consequence: question.consequence,
+            yes: question.yes,
+            no: question.no,
+        }
+    }
+}

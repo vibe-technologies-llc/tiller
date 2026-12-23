@@ -1,6 +1,7 @@
 use tiller_protocol::{StatusTree, objects};
 
 use super::names;
+use crate::format;
 
 const FAN_GENERIC: &str = "fan_generic";
 const FAN_KINDS: [&str; 5] = [
@@ -26,6 +27,10 @@ impl Fan {
 
     pub fn is_part_fan(&self) -> bool {
         self.object == objects::FAN
+    }
+
+    pub fn turns(&self) -> Option<String> {
+        self.rpm.map(format::turns)
     }
 
     pub(super) fn is_one(object: &str) -> bool {

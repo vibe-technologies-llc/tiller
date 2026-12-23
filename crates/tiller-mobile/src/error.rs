@@ -1,0 +1,22 @@
+use std::io;
+
+use thiserror::Error;
+use tiller_client::format::sentence;
+use tiller_link::LinkError;
+
+#[derive(Debug, Error, uniffi::Error)]
+#[uniffi(flat_error)]
+pub enum MobileError {
+    #[error("This is not an address of a printer.")]
+    NotAnAddress,
+    #[error("The key or the token is empty.")]
+    EmptyCredential,
+    #[error("{}", sentence(&.0.to_string()))]
+    LinkNotStarted(#[source] LinkError),
+    #[error("This phone could not start another thread.")]
+    ThreadNotStarted(#[source] io::Error),
+    #[error("This is not a number.")]
+    NotANumber,
+    #[error("Nothing lies between {lowest} and {highest}.")]
+    NotAScale { lowest: f64, highest: f64 },
+}

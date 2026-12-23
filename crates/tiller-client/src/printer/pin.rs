@@ -4,6 +4,7 @@ use tiller_protocol::{
 };
 
 use super::names;
+use crate::Action;
 
 const OUTPUT_PIN: &str = "output_pin";
 const PIN_KINDS: [&str; 3] = [OUTPUT_PIN, "pwm_tool", "pwm_cycle_time"];
@@ -22,6 +23,13 @@ pub struct Pin {
 impl Pin {
     pub fn is_on(&self) -> bool {
         self.value > 0.0
+    }
+
+    pub fn switch(&self) -> Action {
+        Action::SetPin {
+            object: self.object.clone(),
+            value: if self.is_on() { 0.0 } else { self.scale },
+        }
     }
 
     pub(super) fn is_one(object: &str) -> bool {

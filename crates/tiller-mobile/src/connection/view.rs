@@ -1,0 +1,55 @@
+use std::time::Duration;
+
+use tiller_client::{Action, Dial, Printer, Session};
+use tiller_link::Standing;
+
+use super::desk::Desk;
+use crate::{PrinterControl, ShownButton, ShownDial, ShownScale};
+
+pub struct View<'a> {
+    pub session: &'a Session,
+    pub standing: &'a Standing,
+    pub name: &'a str,
+    pub now: Duration,
+    pub desk: &'a Desk,
+}
+
+impl View<'_> {
+    pub fn printer(&self) -> &Printer {
+        self.session.known().printer
+    }
+
+    pub fn old_since(&self) -> Option<Duration> {
+        self.session.known().old_since
+    }
+
+    pub fn is_old(&self) -> bool {
+        self.old_since().is_some()
+    }
+
+    pub fn refusal(&self, action: &Action) -> Option<String> {
+        self.session.offer(action).reason().map(ToString::to_string)
+    }
+
+    pub fn button(&self, action: Action) -> ShownButton {
+        ShownButton {
+            label: action.label(),
+            refused: self.refusal(&action),
+            is_waiting: self.desk.is_waiting_for(&action),
+            action: action.into(),
+        }
+    }
+
+    pub fn dial(&self, control: PrinterControl, dial: &Dial) -> ShownDial {
+        let value = self.desk.shown(&control, dial.value);
+        let scale = ShownScale::of(dial);
+
+        ShownDial {
+            shown: scale.show(value, dial.scale),
+            refused: self.refusal(&control.turned_to(dial.value)),
+            control,
+            value,
+            scale,
+        }
+    }
+}

@@ -1,0 +1,153 @@
+use tiller_client::{Channel, Fan, FilamentSensor, Light, Pin};
+
+use crate::{PrinterColor, PrinterControl, ShownButton, ShownDial, ShownTone, connection::View};
+
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct ShownOutputs {
+    pub is_old: bool,
+    pub fans: Vec<ShownFan>,
+    pub pins: Vec<ShownPin>,
+    pub lights: Vec<ShownLight>,
+    pub filament_sensors: Vec<ShownFilamentSensor>,
+}
+
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct ShownFan {
+    pub id: String,
+    pub name: String,
+    pub dial: ShownDial,
+    pub turns: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct ShownPin {
+    pub id: String,
+    pub name: String,
+    pub is_on: bool,
+    pub switch: ShownButton,
+    pub dial: Option<ShownDial>,
+}
+
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct ShownLight {
+    pub id: String,
+    pub name: String,
+    pub is_on: bool,
+    pub switch: ShownButton,
+    pub channels: Vec<ShownChannel>,
+    pub leds: Vec<PrinterColor>,
+}
+
+#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq, uniffi::Enum)]
+pub enum ShownChannel {
+    Red,
+    Green,
+    Blue,
+    White,
+}
+
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct ShownFilamentSensor {
+    pub id: String,
+    pub name: String,
+    pub tone: ShownTone,
+    pub words: String,
+}
+
+impl ShownOutputs {
+    pub(crate) fn of(view: &View) -> Self {
+        let printer = view.printer();
+
+        Self {
+            is_old: view.is_old(),
+            fans: printer
+                .fans()
+                .iter()
+                .map(|fan| ShownFan::of(view, fan))
+                .collect(),
+            pins: printer
+                .pins()
+                .iter()
+                .map(|pin| ShownPin::of(view, pin))
+                .collect(),
+            lights: printer
+                .lights()
+                .iter()
+                .map(|light| ShownLight::of(view, light))
+                .collect(),
+            filament_sensors: printer.filament_sensors().iter().map(Into::into).collect(),
+        }
+    }
+}
+
+impl ShownFan {
+    fn of(view: &View, fan: &Fan) -> Self {
+        let control = PrinterControl::Fan {
+            id: fan.object.clone(),
+        };
+
+        Self {
+            id: fan.object.clone(),
+            name: fan.name.clone(),
+            dial: view.dial(control, &fan.dial()),
+            turns: fan.turns(),
+        }
+    }
+}
+
+impl ShownPin {
+    fn of(view: &View, pin: &Pin) -> Self {
+        let control = PrinterControl::Pin {
+            id: pin.object.clone(),
+        };
+
+        Self {
+            id: pin.object.clone(),
+            name: pin.name.clone(),
+            is_on: pin.is_on(),
+            switch: view.button(pin.switch()),
+            dial: pin.dial().map(|dial| view.dial(control, &dial)),
+        }
+    }
+}
+
+impl ShownLight {
+    fn of(view: &View, light: &Light) -> Self {
+        let channels = light.channels();
+
+        Self {
+            id: light.object.clone(),
+            name: light.name.clone(),
+            is_on: light.is_on(),
+            switch: view.button(light.switch()),
+            channels: Channel::ALL
+                .into_iter()
+                .filter(|channel| channels.has(*channel))
+                .map(Into::into)
+                .collect(),
+            leds: light.leds.iter().map(|led| led.color.into()).collect(),
+        }
+    }
+}
+
+impl From<Channel> for ShownChannel {
+    fn from(channel: Channel) -> Self {
+        match channel {
+            Channel::Red => Self::Red,
+            Channel::Green => Self::Green,
+            Channel::Blue => Self::Blue,
+            Channel::White => Self::White,
+        }
+    }
+}
+
+impl From<&FilamentSensor> for ShownFilamentSensor {
+    fn from(sensor: &FilamentSensor) -> Self {
+        Self {
+            id: sensor.object.clone(),
+            name: sensor.name.clone(),
+            tone: sensor.tone().into(),
+            words: sensor.words().to_owned(),
+        }
+    }
+}

@@ -662,6 +662,35 @@ fn what_was_known_outlives_the_connection_and_every_failed_attempt() {
 }
 
 #[test]
+fn a_new_session_shows_what_the_one_before_it_remembered_until_it_has_read_the_printer() {
+    let mut before = live_session();
+
+    before.closed();
+
+    let mut session = Session::new(SessionOptions {
+        remembered: before.remember(),
+        ..SessionOptions::new("test", "1", ClientKind::Mobile)
+    });
+
+    assert_eq!(session.known().old_since, Some(START));
+    assert!(session.known().printer.heater("extruder").is_some());
+    assert_eq!(session.printer().heaters(), []);
+
+    session.opened(START + seconds(60));
+
+    assert_eq!(session.known().old_since, Some(START));
+
+    Server::new().converse(&mut session, START + seconds(61));
+
+    assert_eq!(session.known().old_since, None);
+}
+
+#[test]
+fn a_session_that_never_met_a_printer_remembers_none() {
+    assert!(session().remember().is_none());
+}
+
+#[test]
 fn a_klipper_in_error_does_not_replace_what_was_known() {
     let lost_at = START + seconds(5);
     let says_so = json!({

@@ -1,0 +1,139 @@
+mod bell;
+mod clock;
+mod core;
+mod desk;
+mod run;
+mod teller;
+mod view;
+
+use std::sync::Arc;
+
+use tiller_client::{Action, SessionOptions};
+use tiller_link::Address;
+use tiller_protocol::calls::server::ClientKind;
+
+use self::core::Core;
+pub use self::view::View;
+use crate::{
+    MobileError, Pressed, PrinterAction, PrinterCredential, PrinterListener, ShownConsole,
+    ShownMacro, ShownMovement, ShownNotice, ShownOffer, ShownOutputs, ShownPrint, ShownQuestion,
+    ShownStanding, ShownTemperatures,
+};
+
+const CLIENT_NAME: &str = "tiller";
+
+#[derive(uniffi::Object)]
+pub struct PrinterConnection {
+    core: Arc<Core>,
+}
+
+impl Drop for PrinterConnection {
+    fn drop(&mut self) {
+        self.core.leave();
+    }
+}
+
+#[uniffi::export]
+impl PrinterConnection {
+    #[uniffi::constructor]
+    pub fn new(
+        name: String,
+        address: String,
+        credential: Option<Arc<PrinterCredential>>,
+        listener: Box<dyn PrinterListener>,
+    ) -> Result<Arc<Self>, MobileError> {
+        let address: Address = address.parse().map_err(|_| MobileError::NotAnAddress)?;
+        let name = match name.trim() {
+            "" => address.host().to_owned(),
+            name => name.to_owned(),
+        };
+        let options = SessionOptions {
+            credential: credential.map(|credential| credential.0.clone()),
+            ..SessionOptions::new(CLIENT_NAME, env!("CARGO_PKG_VERSION"), ClientKind::Mobile)
+        };
+
+        let core = Arc::new(Core::new(name, address, options));
+
+        teller::start(Arc::clone(&core), listener)?;
+
+        Ok(Arc::new(Self { core }))
+    }
+
+    pub fn name(&self) -> String {
+        self.core.name.clone()
+    }
+
+    pub fn address(&self) -> String {
+        self.core.address.to_string()
+    }
+
+    pub fn connect(&self) -> Result<(), MobileError> {
+        self.core.connect()
+    }
+
+    pub fn disconnect(&self) {
+        self.core.disconnect();
+    }
+
+    pub fn check_now(&self) {
+        self.core.check_now();
+    }
+
+    pub fn emergency_stop(&self) -> Pressed {
+        self.core.emergency_stop()
+    }
+
+    pub fn offer(&self, action: PrinterAction) -> Result<ShownOffer, MobileError> {
+        let action = Action::try_from(action)?;
+
+        Ok(ShownOffer::of(action.label(), &self.core.offer(&action)))
+    }
+
+    pub fn press(
+        &self,
+        action: PrinterAction,
+        agreed_to: Option<ShownQuestion>,
+    ) -> Result<Pressed, MobileError> {
+        self.core.press(action, agreed_to.as_ref())
+    }
+
+    pub fn send_typed(&self, text: String) -> Pressed {
+        self.core.send_typed(&text)
+    }
+
+    pub fn standing(&self) -> ShownStanding {
+        self.core.look(ShownStanding::of)
+    }
+
+    pub fn print(&self) -> Option<ShownPrint> {
+        self.core.look(ShownPrint::of)
+    }
+
+    pub fn temperatures(&self) -> ShownTemperatures {
+        self.core.look(ShownTemperatures::of)
+    }
+
+    pub fn movement(&self) -> ShownMovement {
+        self.core.look(ShownMovement::of)
+    }
+
+    pub fn outputs(&self) -> ShownOutputs {
+        self.core.look(ShownOutputs::of)
+    }
+
+    pub fn macros(&self) -> Vec<ShownMacro> {
+        self.core.look(ShownMacro::all)
+    }
+
+    pub fn console(&self, newest: u32) -> ShownConsole {
+        self.core.look(|view| ShownConsole::of(view, newest))
+    }
+
+    pub fn notices(&self) -> Vec<ShownNotice> {
+        self.core.notices()
+    }
+
+    pub fn dismiss(&self, notice: u32) {
+        self.core.dismiss(notice);
+    }
+}

@@ -32,7 +32,7 @@ pub use self::{
     pin::Pin,
     thermal::{ExtruderLimits, Heater, Sensor},
 };
-use crate::Reading;
+use crate::{Action, Reading};
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Printer {
@@ -176,6 +176,16 @@ impl Printer {
 
     pub fn has_a_job(&self) -> bool {
         self.is_paused() || self.job.is_active()
+    }
+
+    pub fn job_actions(&self) -> [Action; 2] {
+        let pause_or_resume = if self.is_paused() {
+            Action::Resume
+        } else {
+            Action::Pause
+        };
+
+        [pause_or_resume, Action::Cancel]
     }
 
     pub(crate) fn has_something_to_show(&self) -> bool {

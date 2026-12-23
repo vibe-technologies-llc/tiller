@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::{fmt, time::Duration};
 
 use tiller_protocol::{
     StatusTree,
@@ -32,6 +32,15 @@ pub struct TimeLeft {
     pub by_file: Option<Duration>,
     pub by_slicer: Option<Duration>,
     pub by_progress: Option<Duration>,
+}
+
+impl fmt::Display for Layer {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.total {
+            Some(total) => write!(formatter, "Layer {} of {total}", self.current),
+            None => write!(formatter, "Layer {}", self.current),
+        }
+    }
 }
 
 impl TimeLeft {
@@ -239,6 +248,7 @@ mod tests {
                 total: Some(40)
             })
         );
+        assert_eq!(job.layer.unwrap().to_string(), "Layer 5 of 40");
         assert_eq!(job.time_left.by_file, Some(Duration::from_mins(30)));
         assert_eq!(job.time_left.best(), Some(Duration::from_secs(1400)));
     }

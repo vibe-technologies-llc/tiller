@@ -5,6 +5,8 @@ use tiller_protocol::{
     calls::server::{ClientKind, Identify},
 };
 
+use crate::Remembered;
+
 const TWENTY_MINUTES: Duration = Duration::from_mins(20);
 const CONSOLE_ENTRIES: usize = 1000;
 
@@ -17,6 +19,7 @@ pub struct SessionOptions {
     pub credential: Option<Credential>,
     pub history: Duration,
     pub console_entries: usize,
+    pub remembered: Option<Remembered>,
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -44,6 +47,7 @@ impl SessionOptions {
             credential: None,
             history: TWENTY_MINUTES,
             console_entries: CONSOLE_ENTRIES,
+            remembered: None,
         }
     }
 

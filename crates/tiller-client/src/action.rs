@@ -10,7 +10,7 @@ use tiller_protocol::{
 
 pub use self::offer::{Offer, Question, Reason};
 use self::script::Script;
-use crate::{Channel, LightColor, Phase, Printer};
+use crate::{Channel, LightColor, Phase, Printer, format};
 
 const MILLIMETRES_A_MINUTE: f64 = 60.0;
 const FULL_FAN: f64 = 255.0;
@@ -113,6 +113,14 @@ impl Axis {
             .toolhead()
             .homed_axes
             .contains(self.letter().to_ascii_lowercase())
+    }
+
+    pub fn position(self, printer: &Printer) -> String {
+        if self.is_homed(printer) {
+            format::position(printer.gcode_move().gcode_position[self.index()])
+        } else {
+            format::UNKNOWN.to_owned()
+        }
     }
 
     fn letter(self) -> char {

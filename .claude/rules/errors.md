@@ -11,5 +11,6 @@
   the answer.
 - A source is kept with `#[source]` or `#[from]`, so the binaries can print the whole chain.
 - Display strings are lowercase, have no full stop and do not repeat the source's text. The ones a
-  Moonraker client sees use Moonraker's words.
+  Moonraker client sees use Moonraker's words. `MobileError` is written as finished sentences: Kotlin and Swift
+  show its text as it is.
 - No error or `Debug` output carries a token, an API key or a password.
