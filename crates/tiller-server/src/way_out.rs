@@ -1,12 +1,25 @@
-use std::{io, net::SocketAddr, sync::Arc, time::Duration};
+use std::{
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    future::pending,
+    io,
+    net::{IpAddr, Ipv4Addr, SocketAddr},
+    sync::Arc,
+    time::Duration,
+};
 
 use axum::body::{Body, to_bytes};
-use hyper::{Request, StatusCode, client::conn::http1::handshake, header};
+use hyper::{Request, StatusCode, client::conn::http1::handshake, header, http::request::Builder};
 use hyper_util::rt::TokioIo;
 use thiserror::Error;
-use tokio::{join, net::TcpStream, time::timeout};
+use tokio::{
+    io::{AsyncRead, AsyncWrite},
+    net::{TcpStream, UdpSocket, lookup_host},
+    time::{Instant, timeout, timeout_at},
+};
 use tokio_rustls::{
     TlsConnector,
+    client::TlsStream,
     rustls::{
         ClientConfig, Error as TlsError, RootCertStore,
         crypto::{CryptoProvider, ring},
@@ -14,7 +27,9 @@ use tokio_rustls::{
     },
 };
 
+const HTTP: u16 = 80;
 const HTTPS: u16 = 443;
+const FAR_AWAY: (Ipv4Addr, u16) = (Ipv4Addr::new(192, 0, 2, 1), 9);
 const USER_AGENT: &str = concat!("tillerd/", env!("CARGO_PKG_VERSION"));
 
 #[derive(Debug, Error)]
@@ -47,6 +62,27 @@ pub enum WayOutError {
     },
     #[error("it did not answer within {seconds} s")]
     TookTooLong { seconds: u64 },
+    #[error("it took the request and did not answer within {seconds} s")]
+    NoAnswer { seconds: u64 },
+    #[error("an address without encryption (http) is only used on the home network")]
+    OutsideHome,
+}
+
+impl WayOutError {
+    pub(crate) fn may_have_arrived(&self) -> bool {
+        matches!(self, Self::Broken(_) | Self::NoAnswer { .. })
+    }
+
+    pub(crate) fn may_pass(&self) -> bool {
+        !matches!(
+            self,
+            Self::Nowhere
+                | Self::UnfitName { .. }
+                | Self::EncryptionUnavailable(_)
+                | Self::UnfitRequest(_)
+                | Self::OutsideHome
+        )
+    }
 }
 
 #[derive(Clone, Debug, Default)]
@@ -60,6 +96,51 @@ pub enum WayOut {
     },
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Origin {
+    pub is_encrypted: bool,
+    pub host: String,
+    pub port: u16,
+}
+
+impl Origin {
+    pub fn encrypted(host: &str) -> Self {
+        Self {
+            is_encrypted: true,
+            host: host.to_owned(),
+            port: HTTPS,
+        }
+    }
+
+    fn authority(&self) -> String {
+        let host = if self.host.contains(':') {
+            format!("[{}]", self.host)
+        } else {
+            self.host.clone()
+        };
+        let usual = if self.is_encrypted { HTTPS } else { HTTP };
+
+        if self.port == usual {
+            host
+        } else {
+            format!("{host}:{}", self.port)
+        }
+    }
+}
+
+impl Display for Origin {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        let scheme = if self.is_encrypted { "https" } else { "http" };
+
+        write!(formatter, "{scheme}://{}", self.authority())
+    }
+}
+
+pub struct Answered {
+    pub status: StatusCode,
+    pub body: Result<Vec<u8>, WayOutError>,
+}
+
 impl WayOut {
     pub(crate) async fn fetch(
         &self,
@@ -68,65 +149,91 @@ impl WayOut {
         largest: usize,
         within: Duration,
     ) -> Result<Vec<u8>, WayOutError> {
-        timeout(within, self.ask(host, path, largest))
-            .await
-            .unwrap_or(Err(WayOutError::TookTooLong {
-                seconds: within.as_secs(),
-            }))
+        let request = Request::get(path).header(header::ACCEPT, "application/json");
+
+        let answered = self
+            .send(
+                &Origin::encrypted(host),
+                request,
+                Vec::new(),
+                largest,
+                within,
+            )
+            .await?;
+
+        if answered.status == StatusCode::OK {
+            answered.body
+        } else {
+            Err(WayOutError::Refused(answered.status))
+        }
     }
 
-    async fn ask(&self, host: &str, path: &str, largest: usize) -> Result<Vec<u8>, WayOutError> {
-        let name =
-            ServerName::try_from(host.to_owned()).map_err(|source| WayOutError::UnfitName {
-                host: host.to_owned(),
-                source,
-            })?;
-        let request = Request::get(path)
-            .header(header::HOST, host)
+    pub(crate) async fn send(
+        &self,
+        to: &Origin,
+        request: Builder,
+        body: Vec<u8>,
+        largest: usize,
+        within: Duration,
+    ) -> Result<Answered, WayOutError> {
+        let seconds = within.as_secs();
+        let request = request
+            .header(header::HOST, to.authority())
             .header(header::USER_AGENT, USER_AGENT)
-            .header(header::ACCEPT, "application/json")
             .header(header::CONNECTION, "close")
-            .body(Body::empty())
+            .body(Body::from(body))
             .map_err(WayOutError::UnfitRequest)?;
 
-        let (stream, connector) = self.connect(host).await?;
+        let deadline = Instant::now() + within;
+        let too_long = |_| WayOutError::TookTooLong { seconds };
 
-        let stream = connector
-            .connect(name, stream)
-            .await
-            .map_err(WayOutError::NotEncrypted)?;
-
-        let (mut sender, connection) = handshake(TokioIo::new(stream))
-            .await
-            .map_err(WayOutError::Broken)?;
-
-        let exchange = async move {
-            let answer = sender
-                .send_request(request)
+        if to.is_encrypted {
+            let stream = timeout_at(deadline, self.connect_encrypted(to))
                 .await
-                .map_err(WayOutError::Broken)?;
+                .map_err(too_long)??;
 
-            if answer.status() != StatusCode::OK {
-                return Err(WayOutError::Refused(answer.status()));
-            }
-
-            to_bytes(Body::new(answer.into_body()), largest)
+            exchange(stream, request, largest, deadline, seconds).await
+        } else {
+            let stream = timeout_at(deadline, self.connect_at_home(to))
                 .await
-                .map(Vec::from)
-                .map_err(|source| WayOutError::UnreadableAnswer { largest, source })
-        };
+                .map_err(too_long)??;
 
-        let (answer, _how_it_was_closed) = join!(exchange, connection);
-
-        answer
+            exchange(stream, request, largest, deadline, seconds).await
+        }
     }
 
-    async fn connect(&self, host: &str) -> Result<(TcpStream, TlsConnector), WayOutError> {
+    pub(crate) async fn is_outside(&self, to: &Origin, within: Duration) -> bool {
+        let looked_up = timeout(within, self.at_home(to)).await;
+
+        !to.is_encrypted && matches!(looked_up, Ok(Err(WayOutError::OutsideHome)))
+    }
+
+    pub(crate) async fn address_at_home(&self) -> Option<IpAddr> {
+        if !matches!(self, Self::Internet) {
+            return None;
+        }
+
+        let socket = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).await.ok()?;
+
+        socket.connect(FAR_AWAY).await.ok()?;
+
+        let address = socket.local_addr().ok()?.ip();
+
+        (is_at_home(address) && !address.is_loopback()).then_some(address)
+    }
+
+    async fn connect_encrypted(&self, to: &Origin) -> Result<TlsStream<TcpStream>, WayOutError> {
+        let name =
+            ServerName::try_from(to.host.clone()).map_err(|source| WayOutError::UnfitName {
+                host: to.host.clone(),
+                source,
+            })?;
+
         let (stream, authorities) = match self {
             Self::Nowhere => return Err(WayOutError::Nowhere),
 
             Self::Internet => (
-                TcpStream::connect((host, HTTPS)).await,
+                TcpStream::connect((to.host.as_str(), to.port)).await,
                 Arc::new(webpki_roots::TLS_SERVER_ROOTS.iter().cloned().collect()),
             ),
 
@@ -136,10 +243,104 @@ impl WayOut {
             } => (TcpStream::connect(address).await, authorities.clone()),
         };
 
-        Ok((
-            stream.map_err(WayOutError::Unreachable)?,
-            trusting(authorities)?,
-        ))
+        trusting(authorities)?
+            .connect(name, stream.map_err(WayOutError::Unreachable)?)
+            .await
+            .map_err(WayOutError::NotEncrypted)
+    }
+
+    async fn connect_at_home(&self, to: &Origin) -> Result<TcpStream, WayOutError> {
+        let addresses = self.at_home(to).await?;
+
+        TcpStream::connect(addresses.as_slice())
+            .await
+            .map_err(WayOutError::Unreachable)
+    }
+
+    async fn at_home(&self, to: &Origin) -> Result<Vec<SocketAddr>, WayOutError> {
+        let is_within_reach: fn(IpAddr) -> bool = match self {
+            Self::Nowhere => return Err(WayOutError::Nowhere),
+            Self::Internet => is_at_home,
+            Self::Only { .. } => |address| address.is_loopback(),
+        };
+
+        let addresses = lookup_host((to.host.as_str(), to.port))
+            .await
+            .map_err(WayOutError::Unreachable)?
+            .filter(|address| is_within_reach(address.ip()))
+            .collect::<Vec<_>>();
+
+        if addresses.is_empty() {
+            Err(WayOutError::OutsideHome)
+        } else {
+            Ok(addresses)
+        }
+    }
+}
+
+pub(crate) fn is_at_home(address: IpAddr) -> bool {
+    match address.to_canonical() {
+        IpAddr::V4(address) => {
+            let [first, second, ..] = address.octets();
+
+            let is_shared_by_a_provider_or_a_private_net =
+                first == 100 && (64..128).contains(&second);
+
+            address.is_private()
+                || address.is_loopback()
+                || address.is_link_local()
+                || is_shared_by_a_provider_or_a_private_net
+        }
+
+        IpAddr::V6(address) => {
+            address.is_loopback() || address.is_unique_local() || address.is_unicast_link_local()
+        }
+    }
+}
+
+async fn exchange<S>(
+    stream: S,
+    request: Request<Body>,
+    largest: usize,
+    deadline: Instant,
+    seconds: u64,
+) -> Result<Answered, WayOutError>
+where
+    S: AsyncRead + AsyncWrite + Send + Unpin + 'static,
+{
+    let (mut sender, connection) = handshake(TokioIo::new(stream))
+        .await
+        .map_err(WayOutError::Broken)?;
+
+    let kept_going = async {
+        let _how_it_was_closed = connection.await;
+
+        pending::<Infallible>().await
+    };
+
+    let answered = async move {
+        let unanswered = |_| WayOutError::NoAnswer { seconds };
+
+        let answer = timeout_at(deadline, sender.send_request(request))
+            .await
+            .map_err(unanswered)?
+            .map_err(WayOutError::Broken)?;
+        let status = answer.status();
+
+        let body = timeout_at(deadline, to_bytes(Body::new(answer.into_body()), largest))
+            .await
+            .map_err(unanswered)
+            .and_then(|read| {
+                read.map(Vec::from)
+                    .map_err(|source| WayOutError::UnreadableAnswer { largest, source })
+            });
+
+        Ok(Answered { status, body })
+    };
+
+    tokio::select! {
+        answered = answered => answered,
+        never = kept_going => match never {},
     }
 }
 
@@ -156,4 +357,79 @@ fn trusting(authorities: Arc<RootCertStore>) -> Result<TlsConnector, WayOutError
 #[expect(deprecated)]
 fn provider() -> Arc<CryptoProvider> {
     Arc::new(ring::default_provider())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn home_is_every_net_that_strangers_cannot_reach() {
+        for address in [
+            "127.0.0.1",
+            "192.168.1.7",
+            "10.0.0.2",
+            "172.20.0.1",
+            "169.254.3.4",
+            "100.101.102.103",
+            "::1",
+            "fd00::7",
+            "fe80::1",
+            "::ffff:192.168.1.7",
+        ] {
+            assert!(is_at_home(address.parse().unwrap()), "{address}");
+        }
+
+        for address in [
+            "159.203.148.75",
+            "100.128.0.1",
+            "172.32.0.1",
+            "2606:4700::1111",
+            "::ffff:1.1.1.1",
+        ] {
+            assert!(!is_at_home(address.parse().unwrap()), "{address}");
+        }
+    }
+
+    #[tokio::test]
+    async fn without_encryption_nothing_leaves_the_home() {
+        let outside = Origin {
+            is_encrypted: false,
+            host: "192.0.2.1".to_owned(),
+            port: 80,
+        };
+
+        let refused = WayOut::Internet
+            .send(
+                &outside,
+                Request::post("/"),
+                Vec::new(),
+                1024,
+                Duration::from_secs(5),
+            )
+            .await;
+
+        assert!(matches!(refused, Err(WayOutError::OutsideHome)));
+        assert!(
+            WayOut::Internet
+                .is_outside(&outside, Duration::from_secs(5))
+                .await
+        );
+    }
+
+    #[test]
+    fn an_origin_names_its_port_only_where_it_is_unusual() {
+        let origin = |is_encrypted, host: &str, port| {
+            Origin {
+                is_encrypted,
+                host: host.to_owned(),
+                port,
+            }
+            .to_string()
+        };
+
+        assert_eq!(origin(true, "ntfy.sh", 443), "https://ntfy.sh");
+        assert_eq!(origin(false, "fd00::7", 80), "http://[fd00::7]");
+        assert_eq!(origin(false, "ntfy.lan", 8080), "http://ntfy.lan:8080");
+    }
 }

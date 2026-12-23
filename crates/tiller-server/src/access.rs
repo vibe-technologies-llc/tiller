@@ -3,7 +3,7 @@ mod error;
 mod moment;
 mod one_shot;
 mod passwords;
-mod random;
+pub mod random;
 mod roster;
 mod tokens;
 mod visitor;

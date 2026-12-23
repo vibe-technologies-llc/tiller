@@ -32,6 +32,7 @@ pub struct Limits {
     pub temperature_every: Duration,
     pub stored_line_bytes: usize,
     pub camera_answer: Duration,
+    pub camera_picture: Duration,
     pub cloudflare_answer: Duration,
     pub look_for_cloudflare_keys_every: Duration,
     pub cloudflare_keys_stay_fresh: Duration,
@@ -50,6 +51,15 @@ pub struct Limits {
     pub methods_per_agent: usize,
     pub power_waits_for_a_print: Duration,
     pub rest_before_power: Duration,
+    pub notice_receivers: usize,
+    pub notices_waiting: usize,
+    pub notice_answer: Duration,
+    pub notice_picture_bytes: usize,
+    pub notice_again_after: Duration,
+    pub notice_again_after_at_most: Duration,
+    pub notice_given_up_after: Duration,
+    pub notice_too_old_after: Duration,
+    pub pause_worth_a_notice: Duration,
 }
 
 impl Default for Limits {
@@ -86,6 +96,7 @@ impl Default for Limits {
             temperature_every: Duration::from_secs(1),
             stored_line_bytes: 4 * 1024,
             camera_answer: Duration::from_secs(1),
+            camera_picture: Duration::from_secs(5),
             cloudflare_answer: Duration::from_secs(5),
             look_for_cloudflare_keys_every: Duration::from_secs(10),
             cloudflare_keys_stay_fresh: Duration::from_hours(24),
@@ -104,6 +115,15 @@ impl Default for Limits {
             methods_per_agent: 64,
             power_waits_for_a_print: Duration::from_hours(1),
             rest_before_power: Duration::from_secs(5),
+            notice_receivers: 16,
+            notices_waiting: 32,
+            notice_answer: Duration::from_secs(15),
+            notice_picture_bytes: 2 * 1024 * 1024,
+            notice_again_after: Duration::from_secs(5),
+            notice_again_after_at_most: Duration::from_mins(5),
+            notice_given_up_after: Duration::from_hours(3),
+            notice_too_old_after: Duration::from_hours(6),
+            pause_worth_a_notice: Duration::from_secs(10),
         }
     }
 }

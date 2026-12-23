@@ -21,6 +21,7 @@ getrandom.workspace = true
 httpdate.workspace = true
 hyper.workspace = true
 hyper-util.workspace = true
+jiff.workspace = true
 memchr.workspace = true
 mime_guess.workspace = true
 parking_lot.workspace = true

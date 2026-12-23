@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use axum::http::Uri;
+use axum::http::{Request, Uri, header, request::Builder, uri::PathAndQuery};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use percent_encoding::percent_decode_str;
 use tokio::{
@@ -8,6 +8,8 @@ use tokio::{
     net::TcpStream,
     time::timeout,
 };
+
+use crate::way_out::Origin;
 
 const PORT_OF_RELATIVE_ADDRESSES: u16 = 80;
 const USER_AGENT: &str = concat!("tillerd/", env!("CARGO_PKG_VERSION"));
@@ -83,13 +85,49 @@ impl Asking {
     }
 }
 
+pub fn request_for(address: &str) -> Option<(Origin, Builder)> {
+    let uri: Uri = address.parse().ok()?;
+    let is_encrypted = match uri.scheme_str()? {
+        "http" => false,
+        "https" => true,
+        _ => return None,
+    };
+
+    let authority = uri.authority()?;
+    let host = authority
+        .host()
+        .trim_start_matches('[')
+        .trim_end_matches(']')
+        .to_owned();
+    let usual = if is_encrypted { 443 } else { 80 };
+
+    let origin = Origin {
+        is_encrypted,
+        host,
+        port: authority.port_u16().unwrap_or(usual),
+    };
+
+    let path = uri.path_and_query().map_or("/", PathAndQuery::as_str);
+    let asking = Request::get(path).header(header::ACCEPT, "*/*");
+    let asking = match authority.as_str().rsplit_once('@') {
+        Some((credentials, _)) => asking.header(header::AUTHORIZATION, basic(credentials)),
+        None => asking,
+    };
+
+    Some((origin, asking))
+}
+
 fn authorization_for(credentials: &str) -> String {
+    format!("Authorization: {}\r\n", basic(credentials))
+}
+
+fn basic(credentials: &str) -> String {
     let (user, password) = credentials.split_once(':').unwrap_or((credentials, ""));
     let decoded = |part| percent_decode_str(part).collect::<Vec<u8>>();
 
     let pair = [decoded(user), decoded(password)].join(&b':');
 
-    format!("Authorization: Basic {}\r\n", STANDARD.encode(pair))
+    format!("Basic {}", STANDARD.encode(pair))
 }
 
 async fn status_of(address: &str) -> Option<u16> {

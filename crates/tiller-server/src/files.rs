@@ -3,6 +3,7 @@ mod klipper;
 use std::{error::Error as _, path::Path, sync::Arc};
 
 use parking_lot::Mutex;
+use percent_encoding::{AsciiSet, NON_ALPHANUMERIC};
 use tiller_config::FilesSection;
 use tiller_files::{Access, Files, FilesError, KlippersLog, Reserved, Root, Usage};
 use tokio::{sync::Semaphore, task::spawn_blocking};
@@ -12,6 +13,12 @@ pub use self::klipper::{KlippersPlaces, Told};
 use crate::{ApiError, Limits};
 
 pub const GCODES: &str = "gcodes";
+
+pub const NOT_IN_A_PATH: &AsciiSet = &NON_ALPHANUMERIC
+    .remove(b'-')
+    .remove(b'.')
+    .remove(b'_')
+    .remove(b'~');
 
 const RESERVED_IN_DATA: [(&str, &str); 7] = [
     ("database", "database"),

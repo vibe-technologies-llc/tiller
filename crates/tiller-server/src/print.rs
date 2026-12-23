@@ -23,7 +23,10 @@ use tiller_protocol::{
     objects::{JobState, PAUSE_RESUME, PRINT_STATS, PrintStats, VIRTUAL_SDCARD},
 };
 use tiller_store::{KnownProcess, LastPrint};
-use tokio::{sync::Notify, time::timeout};
+use tokio::{
+    sync::{Notify, watch},
+    time::timeout,
+};
 
 use self::memory::Memory;
 pub use self::{
@@ -107,7 +110,7 @@ struct Shared {
     klippy: Klippy,
     memory: Mutex<Memory>,
     changed: Notify,
-    was_let_go: Notify,
+    was_let_go: watch::Sender<()>,
 }
 
 impl Shared {
@@ -150,7 +153,7 @@ impl PrintWatch {
                 klippy,
                 memory: Mutex::new(Memory::from_disk(last)),
                 changed: Notify::new(),
-                was_let_go: Notify::new(),
+                was_let_go: watch::Sender::default(),
             }),
             _hold: hold,
         }
@@ -190,15 +193,19 @@ impl PrintWatch {
     }
 
     pub(crate) fn sight(&self) -> Sight {
+        self.sight_beside(|_snapshot| ()).0
+    }
+
+    pub(crate) fn sight_beside<T>(&self, look: impl FnOnce(&Snapshot) -> T) -> (Sight, T) {
         self.shared.with_memory(|memory, snapshot| {
             memory.learn(snapshot);
 
-            Sight::of(snapshot, memory.has_let_go())
+            (Sight::of(snapshot, memory.has_let_go()), look(snapshot))
         })
     }
 
-    pub(crate) async fn was_let_go(&self) {
-        self.shared.was_let_go.notified().await;
+    pub(crate) fn watch_what_is_let_go(&self) -> watch::Receiver<()> {
+        self.shared.was_let_go.subscribe()
     }
 
     pub(crate) fn take_starter_of(&self, file: &str) -> Option<String> {
@@ -248,7 +255,7 @@ impl PrintWatch {
     fn let_go(&self, print: &LastPrint) {
         self.shared
             .with_memory(|memory, snapshot| memory.let_go(print, snapshot));
-        self.shared.was_let_go.notify_one();
+        self.shared.was_let_go.send_replace(());
     }
 
     fn hand_to_disk_if_changed<T>(&self, hand: impl FnOnce(Option<LastPrint>) -> T) -> Option<T> {

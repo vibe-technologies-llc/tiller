@@ -181,7 +181,7 @@ what has to land first. Sections are in the order to work through them, and so a
   intents; cancelling and the emergency stop open the app, where the one is asked about and the other is not pressed by a
   pocket. The time left and the bar run on by themselves between updates, and one that heard nothing for long says so
   instead of showing old numbers as new. It is brought up to date whenever the app is open or the system lets it run in the
-  background, never by a push (`mobile.md`), and what the app cannot know in time comes through "Notices". The system ends one
+  background, never by a push (`mobile.md`), and what the app cannot know in time comes through a notice (`server.md`). The system ends one
   after eight hours, so opening the app during a longer print starts the next. **Done when** a simulated print is followed on a
   locked phone, one that was paused while the phone slept never shows as running on time for longer than it can know, and
   opening the app puts it right at once.
@@ -280,9 +280,17 @@ what has to land first. Sections are in the order to work through them, and so a
 
 - **[M] Spoolman.** The active spool, use reported by length, the proxy, a picker in the apps.
   **Done when** a simulated print takes its filament off a spool.
-- **[M] Notices.** ntfy first, since its own app wakes a phone that ours cannot, with a topic nobody can guess, made by us, and
-  a server of the owner's choosing; then webhooks, Discord, Telegram, Matrix and e-mail on print
-  events, with a camera picture. **Done when** each is tested against a pretend service.
+- **[M] A page for notices.** `tillerd` tells phones already (`server.md`, "Notices"); what is missing is the page in both apps:
+  one press that sets ntfy up and shows its QR code, one for Android (`ntfy://`) and one for iPhone (`https://`), with the warnings
+  in the answer and what to install first; then the list, everything a receiver can choose, adding the other services, and
+  a test with its outcome. The topic is shown only then and never again, and the page says so. **Done when** both apps set a
+  receiver up, change, test and remove it against a pretend server.
+- **[S] [decision] Notices by e-mail.** Left out: `lettre` brings about ten crates more, and the owner would have to fill in a server,
+  a port, a user, an app password and two addresses, where most mail services refuse anything else. Recommended: not to
+  build it, since a webhook reaches whatever of the owner's sends mail. **Done when** the owner has chosen.
+- **[S] [needs: Bring everything along] Notifiers of Moonraker.** `[notifier]` sections of a `moonraker.conf` name their services as Apprise does.
+  **Done when** `tillerd import` turns those for ntfy, Discord, Telegram, Matrix and JSON into receivers and names the ones it
+  cannot.
 - **[M] MQTT.** Status out, API in, Home Assistant discovery. **Done when** a broker in
   a test sees a print.
 - **[L] Addressable lights.** ARGB strips built in, those on Klipper's

@@ -26,6 +26,7 @@ mod klipper;
 mod klippy_socket;
 mod limits;
 mod multipart;
+mod notices;
 mod offered;
 mod origin;
 mod params;
@@ -58,6 +59,7 @@ pub use self::{
     http::router,
     limits::Limits,
     multipart::MultipartError,
+    notices::{DeliveryError, NoticeError},
     params::{ParamsError, Wanted},
     print::{CurrentPrint, PrintStage, PrintWatch},
     recent_log::RecentLog,

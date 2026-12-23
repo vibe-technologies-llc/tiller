@@ -16,7 +16,10 @@ use tiller_machine::MachineError;
 use tiller_protocol::calls::cameras::NameError;
 use tiller_store::StoreError;
 
-use crate::{AccessError, CurrentPrint, DoorError, multipart::MultipartError, params::ParamsError};
+use crate::{
+    AccessError, CurrentPrint, DoorError, NoticeError, multipart::MultipartError,
+    params::ParamsError,
+};
 
 #[derive(Debug, Error)]
 pub enum ApiError {
@@ -151,6 +154,8 @@ pub enum ApiError {
     CameraName(#[from] NameError),
     #[error("{}", in_full(.0))]
     Camera(#[source] CameraError),
+    #[error(transparent)]
+    Notice(#[from] NoticeError),
     #[error("Invalid job uid: {0}")]
     JobMissing(String),
     #[error("Invalid `order` value: {0}")]
@@ -290,6 +295,7 @@ impl ApiError {
             Self::Body(rejection) => rejection.status(),
             Self::Access(error) => error.status(),
             Self::Door(error) => error.status(),
+            Self::Notice(error) => error.status(),
 
             Self::UnknownHost(_)
             | Self::ForeignOrigin

@@ -19,7 +19,7 @@ use crate::{
     app::MOONRAKER_VERSION, params::NoParams, restart::start_again,
 };
 
-const COMPONENTS: [&str; 16] = [
+const COMPONENTS: [&str; 17] = [
     "announcements",
     "authorization",
     "data_store",
@@ -31,6 +31,7 @@ const COMPONENTS: [&str; 16] = [
     "klippy_apis",
     "klippy_connection",
     "machine",
+    "notifier",
     "octoprint_compat",
     "proc_stats",
     "server",

@@ -197,9 +197,11 @@ pub async fn run(app: &App) -> Infallible {
     let mut recorder = Recorder::new(left_in_progress(app).await, app.limits().keep_job_every);
     let mut owed = Owed::default();
     let mut snapshots = app.klippy().watch();
+    let mut let_go = app.print().watch_what_is_let_go();
 
     loop {
         snapshots.mark_unchanged();
+        let_go.mark_unchanged();
 
         let sight = app.print().sight();
         let now = app.host().now().unix;
@@ -218,7 +220,7 @@ pub async fn run(app: &App) -> Infallible {
 
         tokio::select! {
             _ = snapshots.changed() => {}
-            () = app.print().was_let_go() => {}
+            _ = let_go.changed() => {}
             () = until(owed.due_at()) => {}
         }
     }

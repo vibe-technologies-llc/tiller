@@ -187,6 +187,14 @@ impl Printer {
         }
     }
 
+    pub async fn stopped_while(self, meanwhile: impl FnOnce(&Simulator)) -> Stopped {
+        let (home, klipper) = self.stopped_but_for_klipper().await;
+
+        meanwhile(klipper.as_ref().unwrap());
+
+        Stopped { home, klipper }
+    }
+
     async fn stopped_but_for_klipper(self) -> (TempDir, Option<Simulator>) {
         let Self {
             app,
@@ -348,6 +356,20 @@ impl Printer {
             &body,
         )
         .await
+    }
+}
+
+pub struct Stopped {
+    home: TempDir,
+    klipper: Option<Simulator>,
+}
+
+impl Stopped {
+    pub async fn started(self, host: Host, limits: Limits) -> Printer {
+        Printer {
+            klipper: self.klipper,
+            ..Printer::start_installed(host, self.home, limits, Config::default()).await
+        }
     }
 }
 

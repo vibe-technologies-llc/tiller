@@ -10,14 +10,18 @@ use axum::{
     response::{IntoResponse as _, Response},
 };
 use futures_util::stream;
-use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
+use percent_encoding::utf8_percent_encode;
 use serde_json::{Map, Value};
 use tiller_files::{Address, Download, FilesError};
 use tiller_protocol::{Call as _, calls::files::DeleteFile};
 use tokio::task::spawn_blocking;
 
 use self::conditions::{Portion, is_unchanged, portion_of};
-use crate::{ApiError, App, caller::Caller, files::Pace};
+use crate::{
+    ApiError, App,
+    caller::Caller,
+    files::{NOT_IN_A_PATH, Pace},
+};
 
 const METHOD: &str = "server.files.download";
 const OUR_LOG: &str = "moonraker.log";
@@ -29,12 +33,6 @@ const PLAIN_TEXT: HeaderValue = HeaderValue::from_static("text/plain; charset=ut
 const AS_LABELLED: HeaderValue = HeaderValue::from_static("nosniff");
 const ASK_AGAIN: HeaderValue = HeaderValue::from_static("no-cache");
 const BYTES: HeaderValue = HeaderValue::from_static("bytes");
-
-pub const NOT_IN_A_PATH: &AsciiSet = &NON_ALPHANUMERIC
-    .remove(b'-')
-    .remove(b'.')
-    .remove(b'_')
-    .remove(b'~');
 
 struct Reading {
     file: Arc<Download>,

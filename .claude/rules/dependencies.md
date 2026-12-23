@@ -29,7 +29,7 @@ paths:
 | Archives | `zip` over `flate2` with `rust_backend` | `flate2` is named by `tiller-files` only to choose its backend |
 | Reading and encoding cameras | the program `ffmpeg` | Every binding links C libraries, and a program that crashes or hangs is only replaced |
 | D-Bus | `zbus` with `tokio` | Pure Rust. The `dbus` crate binds `libdbus` |
-| Local time in names, and in the desktop app | `jiff` | Pure Rust, reads the system's own zone. On Windows it carries the zones, which the system has in another form |
+| Local time in names, in the quiet time of notices, and in the desktop app | `jiff` | Pure Rust, reads the system's own zone. On Windows it carries the zones, which the system has in another form |
 | Reading the head of an HTTP answer | `httparse` | The WebSocket client brings it anyway; a whole HTTP client for one picture would not be worth it |
 | Multipart forms | our own `multipart.rs` | `multer`, under `axum`'s, holds a part's head in memory however long it is |
 | Password hashes | `argon2` | Pure Rust |

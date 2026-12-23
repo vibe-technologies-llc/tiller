@@ -17,6 +17,7 @@ use crate::{
     files::{FileWork, KlippersPlaces},
     gcodes::GcodeWork,
     job_queue::JobQueue,
+    notices::Notices,
     registry::Registry,
     restart::{Ended, InUse, Restart},
     store,
@@ -46,6 +47,7 @@ struct Shared {
     klippy: Klippy,
     print: Arc<PrintWatch>,
     job_queue: JobQueue,
+    notices: Notices,
     restart: Restart,
     dropped_last: InUse,
 }
@@ -102,6 +104,7 @@ impl App {
             gcodes: GcodeWork::new(&limits),
             print,
             job_queue: JobQueue::new(&file.config.job_queue, limits.queued_jobs),
+            notices: Notices::open(&store),
             store: StoreWork::new(store, &limits),
             data_store: DataStore::new(&file.config.data_store, limits.stored_line_bytes),
             file,
@@ -182,6 +185,10 @@ impl App {
 
     pub(crate) fn job_queue(&self) -> &JobQueue {
         &self.0.job_queue
+    }
+
+    pub(crate) fn notices(&self) -> &Notices {
+        &self.0.notices
     }
 
     pub(crate) fn restart(&self) -> &Restart {

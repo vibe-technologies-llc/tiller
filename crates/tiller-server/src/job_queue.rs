@@ -16,6 +16,7 @@ pub use self::{
 use crate::{
     ApiError, App,
     files::Pace,
+    notices::{self, Happening},
     print::{CurrentPrint, PrintStage, command_printing},
 };
 
@@ -62,6 +63,7 @@ pub fn change<T>(app: &App, change: impl FnOnce(&mut Queue) -> T) -> T {
                     "// Job queue paused: {}",
                     why.replace('\n', "\n// ")
                 ));
+                notices::tell(app, Happening::QueueWaits { why });
             }
         }
     }

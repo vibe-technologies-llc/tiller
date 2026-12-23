@@ -11,11 +11,11 @@ use tiller_files::{Destination, RelativePath, Upload};
 use tiller_klippy::KlippyError;
 use tiller_protocol::calls::files::Uploaded;
 
-use super::{DEFAULT_ROOT, announce::announce, download::NOT_IN_A_PATH, metadata::follow};
+use super::{DEFAULT_ROOT, announce::announce, metadata::follow};
 use crate::{
     ApiError, App, Context,
     caller::Caller,
-    files::{GCODES, Pace},
+    files::{GCODES, NOT_IN_A_PATH, Pace},
     job_queue,
     multipart::Multipart,
 };

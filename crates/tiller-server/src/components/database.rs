@@ -11,9 +11,15 @@ use tiller_protocol::{
 };
 use tiller_store::{BackupName, KeyPath, Namespace, StoreError};
 
-use crate::{ApiError, Context, Registry, RegistryError, Route};
+use crate::{ApiError, Context, Registry, RegistryError, Route, notices};
 
-const FORBIDDEN: [&str; 4] = ["authorized_users", "cameras", "database", "simplyprint"];
+const FORBIDDEN: [&str; 5] = [
+    "authorized_users",
+    "cameras",
+    "database",
+    notices::NAMESPACE,
+    "simplyprint",
+];
 const PROTECTED: [&str; 5] = [
     "announcements",
     "gcode_metadata",
@@ -236,6 +242,7 @@ async fn restore(context: Context, asked: RestoreDatabase) -> Result<DatabaseRes
             let restored = store.restore(&name)?;
 
             app.access().follow_a_restore(store)?;
+            app.notices().follow_a_restore(store);
             app.gcodes().look_over();
             app.cameras().follow(store)?;
 

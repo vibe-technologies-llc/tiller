@@ -1,7 +1,9 @@
+pub mod reach;
 mod stored;
 
 use std::collections::HashSet;
 
+use hyper::StatusCode;
 use serde_json::{Map, Value};
 use tiller_config::{Config, WebcamSection};
 use tiller_protocol::{
@@ -9,9 +11,10 @@ use tiller_protocol::{
     calls::webcams::{Webcam, WebcamList, WebcamSource},
 };
 use tiller_store::{KeyPath, Namespace, Store, StoreError};
+use tokio::time::timeout;
 use uuid::Uuid;
 
-use crate::{ApiError, App, Visitor, cameras::kept};
+use crate::{ApiError, App, Visitor, cameras::kept, way_out::Answered};
 
 const NAMESPACE: &str = "webcams";
 const FOLDER_OF_OURS: &str = "/tiller/camera/";
@@ -22,6 +25,64 @@ pub async fn all(app: &App) -> Result<Vec<Webcam>, ApiError> {
     app.store()
         .read(move |store| Ok(known(shared.config(), store)?))
         .await
+}
+
+pub async fn snapshot(app: &App, largest: usize) -> Option<Vec<u8>> {
+    let known = all(app)
+        .await
+        .inspect_err(|error| tracing::warn!(%error, "the cameras were not read"))
+        .ok()?;
+    let camera = known.iter().find(|webcam| {
+        webcam.enabled
+            && !webcam.snapshot_url.is_empty()
+            && (is_ours(&webcam.snapshot_url)
+                || !reach::leads_back_to(&webcam.snapshot_url, app.config().server.port))
+    })?;
+
+    if is_ours(&camera.snapshot_url) {
+        return out_of_our_own(app, &camera.uid)
+            .await
+            .filter(|picture| picture.len() <= largest);
+    }
+
+    let (origin, request) = reach::request_for(&reach::resolved(&camera.snapshot_url))?;
+
+    let answered = app
+        .host()
+        .way_out()
+        .send(
+            &origin,
+            request,
+            Vec::new(),
+            largest,
+            app.limits().camera_picture,
+        )
+        .await
+        .inspect_err(|error| tracing::warn!(%error, "a camera gave no picture"))
+        .ok()?;
+
+    match answered {
+        Answered {
+            status: StatusCode::OK,
+            body,
+        } => body.ok(),
+        Answered { .. } => None,
+    }
+}
+
+async fn out_of_our_own(app: &App, uid: &str) -> Option<Vec<u8>> {
+    let taken = timeout(
+        app.limits().camera_picture,
+        app.cameras().engine().snapshot(uid),
+    )
+    .await
+    .inspect_err(|_| tracing::warn!("a camera of ours gave no picture in time"))
+    .ok()?;
+
+    taken
+        .inspect_err(|error| tracing::warn!(%error, "a camera of ours gave no picture"))
+        .ok()
+        .map(|picture| picture.jpeg.to_vec())
 }
 
 pub fn known(config: &Config, store: &Store) -> Result<Vec<Webcam>, StoreError> {

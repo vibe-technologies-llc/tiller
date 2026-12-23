@@ -1,5 +1,3 @@
-mod reach;
-
 use std::sync::Arc;
 
 use tiller_protocol::{
@@ -13,8 +11,10 @@ use tiller_store::Store;
 use uuid::Uuid;
 
 use crate::{
-    ApiError, App, Context, Registry, RegistryError, Route, cameras::kept, params::ParamsError,
-    webcams,
+    ApiError, App, Context, Registry, RegistryError, Route,
+    cameras::kept,
+    params::ParamsError,
+    webcams::{self, reach},
 };
 
 pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {

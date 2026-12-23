@@ -1,5 +1,6 @@
 use std::future::pending;
 
+use serde_json::{Map, Value};
 use tiller_klippy::{KlippyError, RemoteMethod};
 
 use crate::App;
@@ -18,12 +19,17 @@ impl OfferedToMacros {
     }
 
     pub async fn is_called(&mut self) {
+        let _arguments = self.is_called_with().await;
+    }
+
+    pub async fn is_called_with(&mut self) -> Map<String, Value> {
         let Some(method) = &mut self.0 else {
             return pending().await;
         };
 
         match method.next().await {
-            Ok(_) | Err(KlippyError::Missed { .. }) => {}
+            Ok(arguments) => arguments,
+            Err(KlippyError::Missed { .. }) => Map::new(),
             Err(_) => pending().await,
         }
     }

@@ -8,6 +8,7 @@ mod files;
 mod history;
 mod job_queue;
 mod machine;
+mod notices;
 mod octoprint_compat;
 mod printer;
 mod server;
@@ -21,7 +22,7 @@ use crate::{App, Registry, RegistryError, print};
 
 type Registration = fn(&mut Registry) -> Result<(), RegistryError>;
 
-const REGISTRATIONS: [Registration; 13] = [
+const REGISTRATIONS: [Registration; 14] = [
     access::register,
     announcements::register,
     cameras::register,
@@ -32,6 +33,7 @@ const REGISTRATIONS: [Registration; 13] = [
     history::register,
     job_queue::register,
     machine::register,
+    notices::register,
     printer::register,
     server::register,
     webcams::register,
@@ -57,6 +59,7 @@ pub async fn run(app: &App) -> Infallible {
         never = history::run(app) => never,
         never = job_queue::run(app) => never,
         never = machine::run(app) => never,
+        never = Box::pin(notices::run(app)) => never,
         never = print::follow(app) => never,
     }
 }

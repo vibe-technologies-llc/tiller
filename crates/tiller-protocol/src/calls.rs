@@ -7,6 +7,7 @@ pub mod files;
 pub mod history;
 pub mod job_queue;
 pub mod machine;
+pub mod notices;
 pub mod printer;
 pub mod server;
 pub mod webcams;

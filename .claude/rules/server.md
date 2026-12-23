@@ -53,7 +53,7 @@ paths:
   never repeated for its caller, since its commit may have landed. Opening checks every page, so it is tried once per
   `Limits::reopen_store_every`; until then, and while it fails, calls are refused with a 503 that names the likely full disk.
 - **What saves without a client to tell of it tries again itself**, every `Limits::save_again_after`: `print/follow.rs`,
-  the history, and the metadata and Klipper's folders of the files component. An answer that a save failed means that
+  the history, what notices told, and the metadata and Klipper's folders of the files component. An answer that a save failed means that
   nobody knows what is on disk.
 - **The website is embedded** by `web.rs` from `dist/web` in a release build and read from there while
   developing. An unknown path under an API prefix is a 404, any other gets `index.html`.
@@ -312,6 +312,38 @@ WebSocket upgrades included, in `Cf-Access-Jwt-Assertion`. `docs/remote.md` is t
   cameras are therefore told with whole addresses, per asker (`webcams::seen_by`).
 - **`/api/settings` names the first camera that is on**, where Moonraker takes one from `[octoprint_compat]`. OctoPrint
   turns a picture counter-clockwise, so a clockwise rotation is told as `rotate90` and both flips.
+
+## Notices
+
+What reaches a phone while no app is open (`docs/notices.md`). `notices.rs` holds the receivers and sends,
+`components/notices.rs` has the calls, `components/notices/printer.rs` looks at the printer.
+
+- **A service is one file in `notices/services/`** and a variant of `Service`: it reads its settings out of `Wanted`, and
+  delivers a `Notice` through `Courier`. What to tell, when and in which words is decided before it (`watcher.rs`,
+  `notice.rs`), so all of them say the same.
+- **Whoever may change settings names the address**, any address, and `tillerd` sends there, into the home network too. So it
+  sends only what a notice holds; a redirect is never followed; `http` goes only to an address that is at home, looked up
+  again for every notice; and the answer to a test says no more than whether it arrived, the status and, from the
+  known services alone, up to 200 characters of their reason. A webhook's words are not repeated.
+- **Tokens, topics, rooms' keys and the path of a webhook are secrets.** `Address` prints only where it leads, a list says
+  `has_token`, and a reason that repeats part of one is dropped. The topic is told once, in the answer to `add`, or to the
+  `change` that made a new one. A stored token never goes to another address than the one it was given for.
+- **No notice carries an action.** A press opens a page; whoever reads the topic could press the rest.
+- **At most once.** What was told is saved in the store before it is sent (`Watcher::kept`), so a restart does not repeat
+  it, and what waited to be sent is lost with the process. An end learnt after a restart is told with its age by Klipper's clock,
+  and not at all after `Limits::notice_too_old_after`. A print that is followed by another before we looked is left out,
+  since nobody knows how it ended. A service that would show a repeated notice twice is not asked again once it may have it.
+- **A pause counts after `Limits::pause_worth_a_notice`**, since timelapse macros pause for a moment at every layer.
+- **The first layer is done** when the slicer's `SET_PRINT_STATS_INFO` says layer 2, else when filament was laid above the
+  height the file's metadata gives for it. Where neither is known it is not told.
+- **Sending never holds anything up.** `tell` only queues. Each receiver has its own queue of `Limits::notices_waiting` and its own
+  worker, so one that hangs delays no other; pauses between attempts grow, and a notice is given up after
+  `Limits::notice_given_up_after`, with a line in the log. Only the first attempt carries the picture.
+- **A camera of our own gives its picture straight from the streamer** (`webcams::snapshot`), any other over HTTP.
+- **Receivers are kept in memory and written through** to the `notices` namespace, which is `FORBIDDEN`. One that cannot be read
+  is left where it is, and a restore reads them anew.
+- **For Moonraker's clients** `server.notifiers.list` names them without their secrets, and a macro reaches one with
+  `action_call_remote_method("notify", name=..., message=...)`. A `[notifier]` section is not read.
 
 ## The database
 

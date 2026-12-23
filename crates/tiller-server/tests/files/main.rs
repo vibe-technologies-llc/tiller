@@ -1,6 +1,8 @@
 mod calls;
 mod downloads;
 mod dropped_link;
+#[path = "../../../tiller-camera/tests/engine/ffmpeg.rs"]
+mod ffmpeg;
 mod full_disk;
 mod history;
 mod hostile;
@@ -9,9 +11,11 @@ mod klipper;
 mod large;
 mod logs;
 mod metadata;
+mod notices;
 mod objects;
 mod octoprint;
 mod packages;
+mod pretend_services;
 mod printer;
 mod printing;
 mod uploads;
