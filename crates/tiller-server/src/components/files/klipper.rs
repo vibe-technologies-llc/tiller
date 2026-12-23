@@ -1,37 +1,68 @@
 use std::{convert::Infallible, future::pending};
 
 use tiller_files::Root;
+use tokio::time::Instant;
 
 use super::announce::announce_root;
 use crate::{
     App,
-    files::{Pace, Told},
+    files::{KlippersPlaces, Pace, Told},
+    until::until,
 };
 
 pub async fn follow(app: &App) -> Infallible {
     let mut snapshots = app.klippy().watch();
     let mut last = None;
+    let mut unsaved = None;
+    let mut save_again_at = None;
 
     loop {
-        let told = snapshots
-            .wait_for(|snapshot| Told::by(snapshot) != last)
-            .await
-            .map(|snapshot| Told::by(&snapshot));
-
-        let Ok(told) = told else {
-            pending::<()>().await;
-            continue;
+        let said_something_new = async {
+            snapshots
+                .wait_for(|snapshot| Told::by(snapshot) != last)
+                .await
+                .map(|snapshot| Told::by(&snapshot))
         };
 
-        if let Some(told) = told.clone() {
-            serve(app, told).await;
+        tokio::select! {
+            told = said_something_new => {
+                let Ok(told) = told else {
+                    pending::<()>().await;
+                    continue;
+                };
+
+                if let Some(told) = told.clone()
+                    && let Some(places) = serve(app, told).await
+                {
+                    unsaved = Some(places);
+                }
+
+                last = told;
+            }
+
+            () = until(save_again_at) => {}
         }
 
-        last = told;
+        save_again_at = None;
+
+        if let Some(places) = unsaved.take()
+            && !is_over_with(app, places.clone()).await
+        {
+            unsaved = Some(places);
+            save_again_at = Some(Instant::now() + app.limits().save_again_after);
+        }
     }
 }
 
-async fn serve(app: &App, told: Told) {
+async fn is_over_with(app: &App, places: KlippersPlaces) -> bool {
+    let saved = app.store().write(move |store| places.remember(store)).await;
+
+    saved
+        .inspect_err(|error| tracing::warn!(%error, "klipper's folders were not saved"))
+        .map_or_else(|error| !error.is_a_fault_of_the_store(), |()| true)
+}
+
+async fn serve(app: &App, told: Told) -> Option<KlippersPlaces> {
     let serving = app.clone();
 
     let served = app
@@ -42,18 +73,14 @@ async fn serve(app: &App, told: Told) {
         .await;
 
     let Ok((to_remember, appeared)) = served else {
-        return;
+        return None;
     };
 
     for root in appeared {
         tell_of(app, &root).await;
     }
 
-    if let Some(places) = to_remember
-        && let Err(error) = app.store().write(move |store| places.remember(store)).await
-    {
-        tracing::warn!(%error, "klipper's folders will not be remembered");
-    }
+    to_remember
 }
 
 async fn tell_of(app: &App, root: &Root) {

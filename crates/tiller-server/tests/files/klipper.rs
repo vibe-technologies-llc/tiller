@@ -24,7 +24,7 @@ fn install(folder: &Path, name: &str) {
     }
 }
 
-fn installed_at(home: &TempDir, folder: &str, log: &str) -> Installation {
+pub fn installed_at(home: &TempDir, folder: &str, log: &str) -> Installation {
     let klipper_path = home.path().join(folder);
     let log_file = home.path().join(log);
 
@@ -39,9 +39,13 @@ fn installed_at(home: &TempDir, folder: &str, log: &str) -> Installation {
 }
 
 async fn unconfigured_in(home: TempDir) -> Printer {
+    unconfigured_within(home, Limits::default()).await
+}
+
+pub async fn unconfigured_within(home: TempDir, limits: Limits) -> Printer {
     fs::create_dir_all(home.path().join("data/logs")).unwrap();
 
-    Printer::start_on(no_computer(), home, None, Limits::default()).await
+    Printer::start_on(no_computer(), home, None, limits).await
 }
 
 async fn unconfigured() -> Printer {
@@ -68,7 +72,7 @@ async fn root_names(client: &mut Client) -> Value {
     client.ask("server.info", json!({})).await["result"]["registered_directories"].take()
 }
 
-async fn until_served(printer: &Printer, path: &str, wanted: &str) {
+pub async fn until_served(printer: &Printer, path: &str, wanted: &str) {
     let served = async {
         while text(printer, path).await != (200, wanted.to_owned()) {
             sleep(std::time::Duration::from_millis(5)).await;
@@ -76,6 +80,21 @@ async fn until_served(printer: &Printer, path: &str, wanted: &str) {
     };
 
     timeout(PATIENCE, served).await.unwrap();
+}
+
+pub async fn until_remembered(printer: &Printer) {
+    let kept = async {
+        while printer
+            .get("/server/database/item?namespace=tiller&key=klipper")
+            .await
+            .status
+            != 200
+        {
+            sleep(std::time::Duration::from_millis(5)).await;
+        }
+    };
+
+    timeout(PATIENCE, kept).await.unwrap();
 }
 
 #[tokio::test]
@@ -179,18 +198,7 @@ async fn what_klipper_named_is_remembered_while_it_is_away() {
     printer.klipper_arrives(installation);
     until_served(&printer, "klippy.log", "voron.log").await;
 
-    let kept = async {
-        while printer
-            .get("/server/database/item?namespace=tiller&key=klipper")
-            .await
-            .status
-            != 200
-        {
-            sleep(std::time::Duration::from_millis(5)).await;
-        }
-    };
-
-    timeout(PATIENCE, kept).await.unwrap();
+    until_remembered(&printer).await;
 
     let again = unconfigured_in(printer.stopped().await).await;
 

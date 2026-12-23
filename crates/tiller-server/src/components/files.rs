@@ -2,6 +2,7 @@ mod announce;
 mod download;
 mod klipper;
 mod metadata;
+mod owed;
 mod packages;
 mod upload;
 mod watch;
@@ -103,6 +104,7 @@ pub async fn run(app: &App) -> Infallible {
         never = watch::watch(app) => never,
         never = klipper::follow(app) => never,
         never = metadata::look_over(app) => never,
+        never = owed::pay(app) => never,
     }
 }
 
@@ -251,7 +253,7 @@ async fn details_of_listed(
             && RelativePath::parse(&file.name).is_ok_and(|name| is_readable_gcode(&name))
     });
 
-    if is_one_unread {
+    if is_one_unread && !app.gcodes().is_in_debt() {
         app.gcodes().look_over();
     }
 

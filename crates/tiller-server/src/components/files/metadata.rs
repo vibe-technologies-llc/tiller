@@ -18,8 +18,11 @@ use super::{
 use crate::{
     ApiError, App,
     files::{GCODES, Pace},
-    gcodes::record::{
-        Keeping, READER, details_of, is_of, last_job_of, metadata_of, pictures_of, stamp_of,
+    gcodes::{
+        owed::Debt,
+        record::{
+            Keeping, READER, details_of, is_of, last_job_of, metadata_of, pictures_of, stamp_of,
+        },
     },
     turns::Urgency,
 };
@@ -38,7 +41,7 @@ pub struct Gcode {
     path: RelativePath,
     version: FileVersion,
     details: GcodeDetails,
-    is_newly_kept: bool,
+    pub is_newly_kept: bool,
 }
 
 impl Gcode {
@@ -178,8 +181,10 @@ async fn keep(
     mut read: GcodeReading,
 ) -> Result<Option<Gcode>, ApiError> {
     let files = app.files().all().clone();
+    let owed = Debt::Reading(path.clone());
 
-    app.store()
+    let kept = app
+        .store()
         .write(move |store| {
             if files.gcode_version(&path)? != Some(read.version) {
                 return Ok(None);
@@ -211,19 +216,46 @@ async fn keep(
             );
 
             let details = details_of(&path, &file)?;
-            let is_newly_kept = store
+            let refusal = store
                 .keep_gcode_files(&[(name, Some(file))])
                 .inspect_err(|error| tracing::warn!(%error, %path, "metadata was not kept"))
-                .is_ok();
+                .err()
+                .map(ApiError::from);
 
-            Ok(Some(Gcode {
+            let gcode = Gcode {
                 path,
                 version: read.version,
                 details,
-                is_newly_kept,
-            }))
+                is_newly_kept: refusal.is_none(),
+            };
+
+            Ok(Some((gcode, refusal)))
         })
-        .await
+        .await;
+
+    match kept {
+        Ok(Some((gcode, refusal))) => {
+            if let Some(refusal) = refusal {
+                owe_after(app, &refusal, owed);
+            }
+
+            Ok(Some(gcode))
+        }
+
+        Ok(None) => Ok(None),
+
+        Err(error) => {
+            owe_after(app, &error, owed);
+
+            Err(error)
+        }
+    }
+}
+
+fn owe_after(app: &App, error: &ApiError, debt: Debt) {
+    if error.is_a_fault_of_the_store() {
+        app.gcodes().owe(debt);
+    }
 }
 
 fn no_longer_among(now: &[Picture], before: Vec<Picture>) -> Vec<Picture> {
@@ -289,8 +321,9 @@ pub async fn follow(app: &App, change: &FileChange) {
     }
 }
 
-async fn forget(app: &App, paths: Vec<String>) {
+pub async fn forget(app: &App, paths: Vec<String>) {
     let files = app.files().all().clone();
+    let owed = paths.clone();
 
     let forgotten = app.store().write(move |store| {
         let mut changes = Vec::new();
@@ -311,11 +344,20 @@ async fn forget(app: &App, paths: Vec<String>) {
         Ok(store.keep_gcode_files(&changes)?)
     });
 
-    let _logged = forgotten.await;
+    if let Err(error) = forgotten.await {
+        for path in owed {
+            owe_after(app, &error, Debt::Forgetting(path));
+        }
+    }
 }
 
-async fn carry(app: &App, from: RelativePath, to: Option<RelativePath>, action: FileAction) {
+pub async fn carry(app: &App, from: RelativePath, to: Option<RelativePath>, action: FileAction) {
     let files = app.files().all().clone();
+    let owed = Debt::Carrying {
+        from: from.clone(),
+        to: to.clone(),
+        action,
+    };
 
     let carried = app.store().write(move |store| {
         let mut changes = Vec::new();
@@ -345,15 +387,17 @@ async fn carry(app: &App, from: RelativePath, to: Option<RelativePath>, action: 
                 continue;
             };
 
-            let new_name = new.to_string();
-            let replaced = store.gcode_files([new_name.as_str()])?;
-
-            files.remove_pictures(
-                &new,
-                &pictures_of(replaced.first().and_then(Option::as_ref)),
-            );
-
             if action == FileAction::MoveDir || files.move_pictures(&old, &new, &pictures) {
+                let new_name = new.to_string();
+                let replaced = store.gcode_files([new_name.as_str()])?;
+
+                files.remove_pictures(
+                    &new,
+                    &no_longer_among(
+                        &pictures,
+                        pictures_of(replaced.first().and_then(Option::as_ref)),
+                    ),
+                );
                 changes.push((new_name, Some(file)));
             }
         }
@@ -361,7 +405,9 @@ async fn carry(app: &App, from: RelativePath, to: Option<RelativePath>, action: 
         Ok(store.keep_gcode_files(&changes)?)
     });
 
-    let _logged = carried.await;
+    if let Err(error) = carried.await {
+        owe_after(app, &error, owed);
+    }
 }
 
 struct Found {
@@ -384,7 +430,10 @@ pub async fn look_over(app: &App) -> Infallible {
                 announce_root(app, GCODES).await;
             }
 
-            Err(error) => tracing::warn!(%error, "the g-code files were not looked over"),
+            Err(error) => {
+                tracing::warn!(%error, "the g-code files were not looked over");
+                owe_after(app, &error, Debt::LookingOver);
+            }
         }
 
         app.gcodes().say_they_were_looked_over();
@@ -413,6 +462,12 @@ async fn read_what_is_new(app: &App, refused: &mut Refused) -> Result<usize, Api
 
     let read = stream::iter(new)
         .map(|path| async move {
+            if app.gcodes().is_in_debt() {
+                app.gcodes().owe(Debt::Reading(path));
+
+                return false;
+            }
+
             gcode_at(app, &path, Reading::IfChanged, Urgency::Whenever)
                 .await
                 .inspect_err(|error| tracing::warn!(%error, %path, "metadata was not read"))

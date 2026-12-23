@@ -23,7 +23,8 @@ paths:
 - **Klipper's folder is the owner's `[files] klipper`, else what `info` names, else what it named last, else `~/klipper`.**
   Its roots and its reserved source are one `Places` behind an `Arc`, replaced in one step, so every look-up sees
   the old ones or the new ones, never none. Our own places never change after the start. A root that is new is told as a
-  `root_update`, as Moonraker does. What was named is kept in the item `tiller`/`klipper` and checked again when read.
+  `root_update`, as Moonraker does. What was named is kept in the item `tiller`/`klipper`, saved again after a fault, and checked
+  again when read.
 - **Whoever holds the socket is not trusted with paths.** `serve_klipper_where_it_says` takes only a folder with
   `klippy/klippy.py` in it that holds neither the home folder nor a place of ours and lies in nothing reserved, and
   only roots really inside it. `open_klippers_log` takes only a regular file named `*.log`, before and after links,
@@ -88,6 +89,11 @@ paths:
   look-over reads the file later.
 - **`metadata::look_over`** drops records whose file is gone, reads what has none, and then sends one `root_update`. It
   runs at the start, after a restore, when a folder arrives, and when an extended listing meets an unread file.
+- **What a fault of the store kept out is owed** (`gcodes/owed.rs`, paid by `components/files/owed.rs`): the files to read, to
+  forget and to carry along. One is tried every `Limits::save_again_after`, and only once it is kept come the others, so a
+  full disk costs one reading at a time. While anything is owed the look-over reads nothing and adds to what is owed. Of
+  more than 256 only that is remembered, and a look-over finds the rest once those are paid. Each payment looks at the
+  disk again, so their order does not matter; a `root_update` follows. Lost with `tillerd`, whose start looks everything over.
 - What cannot be stored or written is still answered. An empty file, a `.ufp` still packed and anything else have no
   metadata: 404.
 

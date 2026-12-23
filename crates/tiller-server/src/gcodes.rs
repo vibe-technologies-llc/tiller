@@ -1,14 +1,25 @@
+pub mod owed;
 pub mod record;
 
-use tokio::sync::{Notify, watch};
+use std::time::Duration;
 
-use crate::{Limits, turns::Turns};
+use parking_lot::Mutex;
+use tokio::{
+    sync::{Notify, watch},
+    time::Instant,
+};
+
+use self::owed::{Debt, Owed};
+use crate::{Limits, turns::Turns, until::until};
 
 pub struct GcodeWork {
     pub(crate) turns: Turns,
     pub(crate) at_once: usize,
     look_over: Notify,
     were_looked_over: watch::Sender<bool>,
+    owed: Mutex<Owed>,
+    owes_more: Notify,
+    save_again_after: Duration,
 }
 
 impl GcodeWork {
@@ -18,6 +29,9 @@ impl GcodeWork {
             at_once: limits.gcode_readers,
             look_over: Notify::new(),
             were_looked_over: watch::Sender::new(false),
+            owed: Mutex::default(),
+            owes_more: Notify::new(),
+            save_again_after: limits.save_again_after,
         }
     }
 
@@ -37,5 +51,31 @@ impl GcodeWork {
 
     pub(crate) async fn asked_to_look_over(&self) {
         self.look_over.notified().await;
+    }
+
+    pub(crate) fn owe(&self, debt: Debt) {
+        let not_before = Instant::now() + self.save_again_after;
+
+        self.owed.lock().add(debt, not_before);
+        self.owes_more.notify_one();
+    }
+
+    pub(crate) fn is_in_debt(&self) -> bool {
+        self.owed.lock().is_anything()
+    }
+
+    pub(crate) fn next_debt(&self, now: Instant) -> Option<Debt> {
+        self.owed.lock().next(now)
+    }
+
+    pub(crate) async fn until_a_debt_is_due(&self) {
+        loop {
+            let due_at = self.owed.lock().due_at();
+
+            tokio::select! {
+                () = until(due_at) => return,
+                () = self.owes_more.notified() => {}
+            }
+        }
     }
 }

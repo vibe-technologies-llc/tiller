@@ -28,10 +28,11 @@ what has to land first. Sections are in the order to work through them, and so a
   beside it, and those links are refused. Recommended: `[files] linked`, a list of folders such links may lead to,
   read only, empty by default, with the refusal naming the setting. **Done when** the owner has chosen and it is filed
   as work.
-- **[S] Metadata a full disk kept out.** Saving works again by itself, but metadata read meanwhile, a deleted or moved
-  file's, and Klipper's folders are not saved later: a listing lacks them until somebody asks for the file or `tillerd`
-  restarts. Looking over the files at each reopening would go round in circles while the disk is full. **Done when** a file that came
-  during a fault is listed with its metadata once there is room.
+- **[S] Images a full disk kept out.** With less than 64 MiB free no image is written, but the store still takes the
+  metadata, whose record then counts as the file's for good: its images are missing until the file changes or
+  `metascan` is asked for. **Done when** a file that came while the disk was full has its images once there is room.
+- **[S] A package that waits for the print.** A `.ufp` whose G-code is being printed stays packed until the next look-over,
+  which nothing asks for when the print ends. **Done when** it is unpacked once the print is over.
 - **[S] [decision] The queue after a restart.** Queued jobs are lost when `tillerd` restarts, as in Moonraker. Recommended:
   keep them in a table of the store, and come back paused so that nothing starts by itself. **Done when** the owner has
   chosen and it is filed as work.

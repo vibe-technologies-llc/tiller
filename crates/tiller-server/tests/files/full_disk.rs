@@ -13,10 +13,12 @@ use tokio::{
 use crate::{
     dropped_link::attentive,
     history::{EXTRUDING, ended, listed, metadata, told},
-    printer::{Client, PATIENCE, Printer},
+    klipper::{installed_at, unconfigured_within, until_remembered, until_served},
+    printer::{Client, Form, PATIENCE, Printer},
 };
 
 const AN_HOUR: Duration = Duration::from_hours(1);
+const ROOM_FOR_A_SMALL_FILE: u64 = 4096;
 const MOST_SAVES: usize = 2000;
 const POST: &str = "server.database.post_item";
 const GET: &str = "server.database.get_item";
@@ -242,4 +244,104 @@ async fn that_a_print_is_on_is_saved_once_there_is_room_though_nothing_changes()
     let last = store.last_print().unwrap().unwrap();
 
     assert_eq!(last.file.as_deref(), Some("job/now.gcode"));
+}
+
+async fn uuids_listed(client: &mut Client) -> Vec<(String, Value)> {
+    let listed = client
+        .ask(
+            "server.files.get_directory",
+            json!({"path": "gcodes", "extended": true}),
+        )
+        .await;
+
+    listed["result"]["files"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|file| {
+            (
+                file["filename"].as_str().unwrap().to_owned(),
+                file["uuid"].clone(),
+            )
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn metadata_that_came_during_a_fault_is_kept_once_there_is_room_though_nobody_asks() {
+    let disk = Disk::whose_errors_do_not_end_us();
+    let printer = Printer::start_with(impatient()).await;
+    let mut client = printer.connect().await;
+
+    for name in ["doomed.gcode", "old.gcode"] {
+        let form = Form::default().file(name, EXTRUDING);
+
+        assert_eq!(printer.upload(&form).await.status, 201);
+    }
+
+    let before = uuids_listed(&mut client).await;
+
+    disk.lets_files_grow_to(ROOM_FOR_A_SMALL_FILE);
+
+    for (method, params) in [
+        ("delete_file", json!({"path": "gcodes/doomed.gcode"})),
+        (
+            "move",
+            json!({"source": "gcodes/old.gcode", "dest": "gcodes/moved.gcode"}),
+        ),
+    ] {
+        let changed = client.ask(&format!("server.files.{method}"), params).await;
+
+        assert!(changed["error"].is_null(), "{changed}");
+    }
+
+    let uploaded = printer
+        .upload(&Form::default().file("new.gcode", EXTRUDING))
+        .await;
+    let during = uuids_listed(&mut client).await;
+
+    disk.has_room();
+
+    while client.changed().await["action"] != "root_update" {}
+
+    let after = uuids_listed(&mut client).await;
+
+    assert_eq!(uploaded.status, 201);
+    assert_eq!(
+        during,
+        [
+            ("moved.gcode".to_owned(), Value::Null),
+            ("new.gcode".to_owned(), Value::Null),
+        ]
+    );
+    assert_eq!(after[0], ("moved.gcode".to_owned(), before[1].1.clone()));
+    assert_eq!(after[1].0, "new.gcode");
+    assert!(after[1].1.is_string());
+
+    let home = printer.stopped().await;
+    let store = Store::open(&home.path().join("data"), Bounds::default()).unwrap();
+    let kept = store
+        .gcode_stamps()
+        .unwrap()
+        .into_iter()
+        .map(|(name, _)| name)
+        .collect::<Vec<_>>();
+
+    assert_eq!(kept, ["moved.gcode", "new.gcode"]);
+}
+
+#[tokio::test]
+async fn klippers_folders_met_by_a_full_disk_are_remembered_once_there_is_room() {
+    let disk = Disk::whose_errors_do_not_end_us();
+    let mut printer = unconfigured_within(tempfile::tempdir().unwrap(), impatient()).await;
+
+    let installation = installed_at(&printer.home, "elsewhere", "voron.log");
+
+    disk.takes_nothing();
+    printer.klipper_arrives(installation);
+    until_served(&printer, "docs/Features.md", "elsewhere").await;
+    sleep(Duration::from_millis(200)).await;
+    disk.has_room();
+
+    until_remembered(&printer).await;
 }
