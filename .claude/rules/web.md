@@ -50,7 +50,8 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
   returning its memo (`follow_the_print`), which the tests count.
 - **Tests run natively**, over `Link::over(session)`, which has no socket: the bench takes the frames and answers them. The
   clock of the browser is `browser/still_clock.rs` there.
-- **The dashboard has two columns from 1200 px**, as in the desktop app.
+- **The dashboard has two columns from 1200 px**, as in the desktop app: the print and what tunes it, then the machine. A
+  card goes into one of the two `.dashboard-column`s, which follow each other on a narrower screen.
 
 # The shell and its parts
 
@@ -59,7 +60,9 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
 - **Dialogs are drawn into `#dialogs`**, and what lies in `.behind-dialogs` turns `inert`, which keeps focus in.
   The header stays outside both: the emergency stop works over an open question. A dialog focuses its safe
   answer and gives focus back to what opened it.
-- **A button that is off stays focusable**, `aria-disabled` with a reason that a press shows, never `disabled`.
+- **A button or a slider that is off stays focusable**, `aria-disabled` with its reason, never `disabled`. A button shows it
+  when pressed, a slider below itself.
+- **Enter held down presses a button once.** A browser clicks for every repeat, and jogs add up.
 - **Leptos writes a true boolean attribute without a value and leaves out a false one**: select `[data-on]`, not
   `[data-on="true"]`. ARIA states are written as the words `"true"` and `"false"`.
 - **Shift+Esc is caught at the window in the capture phase** by `stop_key.rs`, and goes no further, so no field or dialog

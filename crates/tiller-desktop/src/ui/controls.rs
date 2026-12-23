@@ -2,7 +2,7 @@ use gpui::{
     App, Context, Entity, FocusHandle, IntoElement, Render, SharedString, Task, Window, div,
     prelude::*, px,
 };
-use tiller_client::{Action, Offer, Question};
+use tiller_client::{Action, Offer, Question, Step};
 
 use crate::{
     connection::{Answer, Connection, Feed, Watch},
@@ -27,6 +27,7 @@ pub struct ActionButton {
     label: SharedString,
     spoken: Option<SharedString>,
     look: Look,
+    is_filling: bool,
     refused: Watch<Option<SharedString>>,
     waiting: Option<Task<()>>,
 }
@@ -166,7 +167,21 @@ impl ActionButton {
             spoken: None,
             action,
             look,
+            is_filling: false,
             waiting: None,
+        }
+    }
+
+    pub fn for_a_step(controls: Controls, step: &Step, cx: &mut Context<Self>) -> Self {
+        Self::new(controls, step.action.clone(), Look::Plain, cx)
+            .named(step.shown.clone(), step.spoken.clone())
+            .filling()
+    }
+
+    pub fn filling(self) -> Self {
+        Self {
+            is_filling: true,
+            ..self
         }
     }
 
@@ -194,7 +209,16 @@ impl ActionButton {
         }
     }
 
+    pub fn take(&mut self, step: &Step, cx: &mut Context<Self>) {
+        self.spoken = Some(step.spoken.clone().into());
+        self.turn_into(step.action.clone(), &step.shown, cx);
+    }
+
     fn press(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.waiting.is_some() && !self.action.adds_up() {
+            return;
+        }
+
         let button = cx.weak_entity();
         let on_sent = move |answer: Answer, cx: &mut App| {
             let _the_button_may_be_gone = button.update(cx, |button, cx| {
@@ -229,6 +253,7 @@ impl Render for ActionButton {
         Button::new("action", self.label.clone())
             .spoken(self.spoken.clone())
             .look(self.look)
+            .filling(self.is_filling)
             .refused(self.refused.get().clone())
             .busy(self.waiting.is_some())
             .on_press(move |window, cx| {

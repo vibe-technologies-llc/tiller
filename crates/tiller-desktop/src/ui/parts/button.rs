@@ -32,6 +32,7 @@ pub struct Button {
     look: Look,
     refused: Option<SharedString>,
     is_busy: bool,
+    is_filling: bool,
     focus: Option<FocusHandle>,
     on_press: Option<OnPress>,
 }
@@ -52,6 +53,7 @@ impl Button {
             look: Look::default(),
             refused: None,
             is_busy: false,
+            is_filling: false,
             focus: None,
             on_press: None,
         }
@@ -89,6 +91,10 @@ impl Button {
 
     pub fn busy(self, is_busy: bool) -> Self {
         Self { is_busy, ..self }
+    }
+
+    pub fn filling(self, is_filling: bool) -> Self {
+        Self { is_filling, ..self }
     }
 
     pub fn focus(self, focus: &FocusHandle) -> Self {
@@ -187,7 +193,8 @@ impl RenderOnce for Button {
         let button = self.dressed(button, skin);
         let button = match self.face {
             Face::Words(icon) => button
-                .px(px(14.0))
+                .px(px(if self.is_filling { 4.0 } else { 14.0 }))
+                .when(self.is_filling, Styled::w_full)
                 .children(icon.map(Glyph::new))
                 .child(self.label.clone()),
 
@@ -199,6 +206,9 @@ impl RenderOnce for Button {
                 button.child(
                     div()
                         .size(px(6.0))
+                        .when(self.is_filling, |dot| {
+                            dot.absolute().top(px(5.0)).right(px(5.0))
+                        })
                         .rounded_full()
                         .bg(if self.look == Look::Primary {
                             skin.accent_ink

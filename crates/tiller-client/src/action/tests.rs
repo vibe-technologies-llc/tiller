@@ -552,6 +552,8 @@ fn a_print_decides_what_may_be_pressed() {
         );
     }
 
+    assert_eq!(reason(&jog(Axis::Z, -0.1), &paused), Reason::PrintInTheWay);
+    assert_eq!(offered(&jog(Axis::Z, 0.1), &paused), Offer::Ready);
     assert_eq!(offered(&Action::Pause, &printing), Offer::Ready);
     assert_eq!(reason(&Action::Pause, &paused), Reason::AlreadyPaused);
     assert_eq!(reason(&Action::Pause, &idle), Reason::NothingPrinting);

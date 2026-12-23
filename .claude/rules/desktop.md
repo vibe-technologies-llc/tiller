@@ -37,7 +37,8 @@ Every page is built this way.
 - **The navigation and the page are drawn `cached`.** Notifying a view redraws its ancestors too, so without the cache
   a temperature in the header would redraw the page beside it. `a_temperature_does_not_redraw_a_page_that_shows_none` holds it.
 - **Inside a page the same goes for its cards.** One of a known height is `cached` with it; `Kept` caches one whose height
-  follows from its content, at the height measured last. A cached view is laid out as a root, so it states its width
+  follows from its content, at the height measured last. It measures again only when the card itself is notified, so what
+  changes the height of a view inside is watched by the card. A cached view is laid out as a root, so it states its width
   (`w_full`) or shrinks to its content. `a_temperature_redraws_its_own_row_and_nothing_else` holds it.
 - **A page is a file in `ui/pages/`, and each of its cards a file in the folder of the page.** `PageArea` builds the page
   shown and drops the one left.

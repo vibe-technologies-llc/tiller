@@ -6,6 +6,7 @@ use crate::{
     parts::{
         button::{Button, IconButton, Look},
         card::Card,
+        choice::Choice,
         dialog::Dialog,
         empty::Empty,
         icon::{Glyph, Icon},
@@ -183,6 +184,7 @@ fn Choices() -> impl IntoView {
     let is_on = RwSignal::new(true);
     let is_off = RwSignal::new(false);
     let selected = RwSignal::new(0);
+    let step = RwSignal::new(1);
     let chosen = RwSignal::new("Nothing chosen yet".to_owned());
 
     let items = ["Rename", "Move", "Delete"]
@@ -198,6 +200,11 @@ fn Choices() -> impl IntoView {
 
     view! {
         <Card title="Choices">
+            <Choice
+                label="Step, mm"
+                names=["0.1", "1", "10", "50"].map(str::to_owned).into()
+                chosen=step
+            />
             <Switch label="Filament sensor" is_on on_turn=move |on| is_on.set(on) />
             <Switch label="Light" is_on=is_off on_turn=move |on| is_off.set(on) />
             <Switch

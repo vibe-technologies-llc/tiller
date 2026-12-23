@@ -3,7 +3,7 @@ use gpui::{
     deferred, div, prelude::*, px,
 };
 
-use crate::ui::skin::Skin;
+use crate::ui::{fonts::SANS, skin::Skin};
 
 const WIDEST: f32 = 280.0;
 const ABOVE_EVERYTHING: usize = 40;
@@ -64,6 +64,8 @@ fn bubble(words: SharedString, skin: Skin) -> gpui::Div {
         .border_color(skin.border)
         .bg(skin.raised)
         .text_color(skin.text)
+        .font_family(SANS)
+        .font_weight(gpui::FontWeight::NORMAL)
         .text_size(px(13.0))
         .line_height(px(18.0))
         .child(div().min_w_0().child(words))

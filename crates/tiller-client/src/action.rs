@@ -174,6 +174,13 @@ impl Action {
         }
     }
 
+    pub fn adds_up(&self) -> bool {
+        matches!(
+            self,
+            Self::Jog { .. } | Self::Extrude { .. } | Self::Retract { .. } | Self::AdjustZOffset(_)
+        )
+    }
+
     pub(crate) fn offer(&self, phase: Phase, printer: &Printer) -> Offer {
         let order = self
             .may_be_sent(phase, printer)
@@ -312,7 +319,16 @@ impl Action {
                 refuse_if(is_active && lowers_the_nozzle, Reason::PrintInTheWay)
             }
 
-            Self::Jog { .. } | Self::Extrude { .. } | Self::Retract { .. } => {
+            Self::Jog {
+                axis, millimetres, ..
+            } => {
+                let lowers_the_nozzle = *axis == Axis::Z && *millimetres < 0.0;
+
+                refuse_if(state == JobState::Printing, Reason::Printing)?;
+                refuse_if(is_active && lowers_the_nozzle, Reason::PrintInTheWay)
+            }
+
+            Self::Extrude { .. } | Self::Retract { .. } => {
                 refuse_if(state == JobState::Printing, Reason::Printing)
             }
 

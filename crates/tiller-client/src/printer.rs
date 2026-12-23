@@ -33,7 +33,7 @@ pub use self::{
     pin::Pin,
     thermal::{ExtruderLimits, Heater, Sensor},
 };
-use crate::{Action, Reading};
+use crate::{Action, Reading, format};
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Printer {
@@ -157,6 +157,14 @@ impl Printer {
 
     pub fn z_offset(&self) -> f64 {
         self.gcode_move.homing_origin[2]
+    }
+
+    pub fn shown_z_offset(&self) -> String {
+        if self.has(objects::GCODE_MOVE) {
+            format::offset(self.z_offset())
+        } else {
+            format::UNKNOWN.to_owned()
+        }
     }
 
     pub fn bed_mesh(&self) -> &BedMesh {

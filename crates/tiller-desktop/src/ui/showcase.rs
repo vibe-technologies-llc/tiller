@@ -10,6 +10,7 @@ use crate::ui::{
     parts::{
         button::{Button, Look},
         card::Card,
+        choice::Choice,
         empty::Empty,
         icon::{Glyph, Icon},
         labelled::Labelled,
@@ -61,6 +62,7 @@ pub struct Showcase {
     is_sensing: bool,
     is_lit: bool,
     tab: usize,
+    step: usize,
     said: String,
 }
 
@@ -153,6 +155,7 @@ impl Showcase {
             is_sensing: true,
             is_lit: false,
             tab: 0,
+            step: 1,
             said: "Nothing chosen yet".to_owned(),
         }
     }
@@ -330,8 +333,21 @@ impl Showcase {
             }
         };
         let selecting = cx.entity();
+        let choosing = cx.entity();
 
         Card::new("Choices")
+            .child(Choice::new(
+                "step",
+                "Step, mm",
+                ["0.1", "1", "10", "50"],
+                self.step,
+                move |step, _, cx| {
+                    choosing.update(cx, |showcase, cx| {
+                        showcase.step = step;
+                        cx.notify();
+                    });
+                },
+            ))
             .child(Switch::new(
                 "sensor",
                 "Filament sensor",

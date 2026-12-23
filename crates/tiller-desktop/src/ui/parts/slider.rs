@@ -63,8 +63,24 @@ impl Slider {
     }
 
     pub fn report(&mut self, value: f64, cx: &mut Context<Self>) {
-        self.reported = value;
-        cx.notify();
+        if (self.reported - value).abs() > f64::EPSILON {
+            self.reported = value;
+            cx.notify();
+        }
+    }
+
+    pub fn stretch(&mut self, scale: Scale, cx: &mut Context<Self>) {
+        if self.scale != scale {
+            self.scale = scale;
+            cx.notify();
+        }
+    }
+
+    pub fn refuse(&mut self, reason: Option<SharedString>, cx: &mut Context<Self>) {
+        if self.refused != reason {
+            self.refused = reason;
+            cx.notify();
+        }
     }
 
     fn drag(&mut self, x: Pixels, cx: &mut Context<Self>) {

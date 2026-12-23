@@ -2,8 +2,8 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 use tiller_client::{
-    Action, Blank, Chart, ChartMoment, Fact, JobCard, Offer, Phase, Plot, Session, SessionOptions,
-    ShownTemperature, Thermal, Tone,
+    Action, Axis, Blank, Chart, ChartMoment, Fact, JobCard, Offer, Phase, Plot, Readiness, Session,
+    SessionOptions, ShownAxis, ShownTemperature, Thermal, Tone, Tuning,
 };
 use tiller_protocol::{Request, calls::server::ClientKind};
 
@@ -406,4 +406,120 @@ fn of_thirty_sensors_the_chart_draws_the_first_few_and_the_list_shows_all() {
     assert!(chart.in_words().starts_with("S00: 20.0 °C"));
     assert_eq!(moment.values.len(), Thermal::LINES);
     assert_eq!(moment.when, "Now");
+}
+
+fn movable(homed_axes: &str) -> Value {
+    json!({
+        "toolhead": {
+            "homed_axes": homed_axes,
+            "extruder": "extruder",
+            "position": [100.0, 90.0, 5.0, 0.0],
+            "axis_minimum": [0.0, 0.0, -2.0, 0.0],
+            "axis_maximum": [235.0, 235.0, 250.0, 0.0]
+        },
+        "gcode_move": {
+            "speed_factor": 1.2,
+            "extrude_factor": 0.95,
+            "gcode_position": [100.0, 90.0, 5.05, 0.0],
+            "homing_origin": [0.0, 0.0, -0.05, 0.0]
+        },
+        "configfile": {"settings": {"extruder": {"min_extrude_temp": 170}}},
+        "extruder": {"temperature": 21.0, "target": 0.0, "power": 0.0, "can_extrude": false},
+        "print_stats": {"state": "standby"},
+        "pause_resume": {"is_paused": false},
+        "virtual_sdcard": {}
+    })
+}
+
+fn positions(bench: &Bench) -> [String; 3] {
+    Axis::ALL.map(|axis| ShownAxis::of(&bench.session, axis).position)
+}
+
+#[test]
+fn an_axis_shows_a_dash_until_it_is_homed_and_the_card_says_which_to_home() {
+    let mut bench = Bench::live(movable(""));
+    let says = |bench: &Bench| Readiness::to_move(&bench.session).to_string();
+
+    assert_eq!(positions(&bench), ["–", "–", "–"]);
+    assert_eq!(says(&bench), "Home the axes to move them");
+
+    bench.report(&json!({"toolhead": {"homed_axes": "x"}}));
+
+    assert_eq!(positions(&bench), ["100.00", "–", "–"]);
+    assert_eq!(says(&bench), "Home Y and Z to move them");
+
+    bench.report(&json!({"toolhead": {"homed_axes": "xy"}}));
+
+    assert_eq!(says(&bench), "Home Z to move it");
+
+    bench.report(&json!({"toolhead": {"homed_axes": "xyz"}}));
+
+    assert_eq!(positions(&bench), ["100.00", "90.00", "5.05"]);
+    assert_eq!(says(&bench), "All axes are homed");
+}
+
+#[test]
+fn a_print_holds_the_axes_and_a_pause_lets_them_go_with_care() {
+    let mut bench = Bench::live(movable("xyz"));
+
+    bench.report(&json!({"print_stats": {"state": "printing"}}));
+
+    assert_eq!(
+        Readiness::to_move(&bench.session).to_string(),
+        "Not during a print"
+    );
+    assert_eq!(
+        Readiness::to_extrude(&bench.session).to_string(),
+        "Not during a print"
+    );
+
+    bench.report(&json!({
+        "print_stats": {"state": "paused"},
+        "pause_resume": {"is_paused": true}
+    }));
+
+    assert_eq!(Readiness::to_move(&bench.session), Readiness::OnlyUp);
+}
+
+#[test]
+fn filament_moves_once_the_extruder_is_hot_enough() {
+    let mut bench = Bench::live(movable(""));
+    let says = |bench: &Bench| Readiness::to_extrude(&bench.session).to_string();
+
+    assert_eq!(says(&bench), "The extruder is colder than 170 °C");
+
+    bench.report(&json!({"extruder": {"temperature": 215.0, "can_extrude": true}}));
+
+    assert_eq!(says(&bench), "Hot enough to extrude");
+}
+
+#[test]
+fn speed_and_flow_are_dialled_in_percent_and_sent_as_a_factor() {
+    let bench = Bench::live(movable("xyz"));
+    let shown = Tuning::ALL.map(|tuning| {
+        let dial = tuning.dial(&bench.session);
+
+        format!("{} {}", dial.scale.show(dial.value), dial.unit)
+    });
+
+    assert_eq!(shown, ["120 %", "95 %"]);
+    assert_eq!(Tuning::Speed.set_to(80.0), Action::SetSpeed(0.8));
+    assert_eq!(Tuning::Flow.set_to(105.0), Action::SetFlow(1.05));
+}
+
+#[test]
+fn the_z_offset_is_a_dash_until_the_printer_was_read_and_stays_when_it_is_gone() {
+    let mut bench = Bench::new(movable("xyz"));
+    let shown = |bench: &Bench| bench.session.known().printer.shown_z_offset();
+
+    assert_eq!(shown(&bench), "–");
+
+    bench.connect();
+
+    assert_eq!(shown(&bench), "-0.050 mm");
+
+    bench.session.closed();
+
+    assert_eq!(shown(&bench), "-0.050 mm");
+    assert!(ShownAxis::of(&bench.session, Axis::X).is_old);
 }

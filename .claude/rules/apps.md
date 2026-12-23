@@ -27,6 +27,11 @@ browser has every control someone in the native app has.
   shown: a view tells it the answer and calls `settle` again after the time it returns.
 - **`Dial` is a number that can be set**: its value, `Scale` and unit, from the heater, fan or pin itself. `Step` is the
   row of buttons for a jog, an extrusion or the Z offset, each with its action.
+- **`Strides` is the same steps as a choice of size with a way back and a way forth**, which is what the dashboard draws: eight
+  buttons an axis are too many for a phone. X and Y share one choice. `ShownAxis` is an axis as it is shown, `Tuning` the
+  speed and the flow, `Readiness` the line that says why nothing moves or extrudes, or that it would.
+- **A press that adds up is taken while the one before is unanswered** (`Action::adds_up`: a jog, an extrusion, a step of the
+  Z offset). Any other button waits for its answer.
 - **`JobCard` is a print as the dashboard shows it**, running or ended, with the one `Deed` that comes next. `Thermal` is a row
   of the temperatures, `ShownTemperature` what changes in it, so that the rows stand still while a reading moves. `Blank`
   words a card with nothing in it.

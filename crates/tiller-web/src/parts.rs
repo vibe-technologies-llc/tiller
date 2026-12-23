@@ -1,5 +1,6 @@
 pub mod button;
 pub mod card;
+pub mod choice;
 pub mod dialog;
 pub mod empty;
 pub mod icon;

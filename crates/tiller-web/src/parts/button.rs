@@ -1,4 +1,4 @@
-use leptos::prelude::*;
+use leptos::{ev::KeyboardEvent, prelude::*};
 
 use super::{
     fresh_id,
@@ -26,15 +26,22 @@ impl Look {
     }
 }
 
+fn ignore_a_held_key(event: &KeyboardEvent) {
+    if event.repeat() && event.key() == "Enter" {
+        event.prevent_default();
+    }
+}
+
 #[component]
 pub fn Button(
     #[prop(into)] label: Signal<String>,
     #[prop(optional, into)] look: Signal<Look>,
     #[prop(default = None, into)] icon: Option<Icon>,
-    #[prop(default = None, into)] spoken: Option<String>,
+    #[prop(optional, into)] spoken: Signal<Option<String>>,
     #[prop(optional, into)] refused: Signal<Option<String>>,
     #[prop(optional)] is_first: bool,
     #[prop(optional, into)] is_busy: Signal<bool>,
+    #[prop(optional, into)] adds_up: Signal<bool>,
     #[prop(into)] on_press: Callback<()>,
 ) -> impl IntoView {
     let reason_id = fresh_id("reason");
@@ -48,7 +55,7 @@ pub fn Button(
                 let press = move |_| {
                     if refused.read_untracked().is_some() {
                         tip.show();
-                    } else if !is_busy.get_untracked() {
+                    } else if adds_up.get_untracked() || !is_busy.get_untracked() {
                         on_press.run(());
                     }
                 };
@@ -64,6 +71,7 @@ pub fn Button(
                             refused.read().is_some().then(|| described_by.clone())
                         }
                         data-focus-first=is_first
+                        on:keydown=move |event| ignore_a_held_key(&event)
                         on:click=press
                     >
                         {icon.map(|icon| view! { <Glyph icon /> })}

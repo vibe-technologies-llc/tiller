@@ -71,7 +71,7 @@ impl Controls {
 pub fn ActionButton(
     #[prop(into)] action: Signal<Action>,
     #[prop(optional, into)] label: Option<Signal<String>>,
-    #[prop(optional, into)] spoken: Option<String>,
+    #[prop(optional, into)] spoken: Signal<Option<String>>,
     #[prop(optional, into)] look: Signal<Look>,
     #[prop(default = None, into)] icon: Option<Icon>,
 ) -> impl IntoView {
@@ -95,6 +95,7 @@ pub fn ActionButton(
             spoken
             refused
             is_busy=move || outcome.get() == Outcome::Waiting
+            adds_up=move || action.read().adds_up()
             on_press=move |()| controls.press(&action.get_untracked(), sent)
         />
     }

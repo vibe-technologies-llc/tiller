@@ -19,16 +19,20 @@ mod options;
 mod page;
 mod picture;
 mod printer;
+mod readiness;
 mod scale;
 mod session;
 mod shortcut;
+mod shown_axis;
 mod shown_job;
 mod signing_in;
 mod step;
+mod strides;
 mod summary;
 mod thermals;
 mod ticket;
 mod trouble;
+mod tuning;
 mod typed_target;
 
 pub use self::{
@@ -55,15 +59,19 @@ pub use self::{
         Channel, Channels, ExtruderLimits, Fan, FilamentSensor, Heater, Job, Klippy, Layer, Led,
         Light, LightColor, Macro, MacroParameter, Pin, PrintedObject, Printer, Sensor, TimeLeft,
     },
+    readiness::Readiness,
     scale::{Misfit, Scale},
     session::{Known, Phase, Remembered, Session},
     shortcut::{STOP_KEY, Shortcut},
+    shown_axis::ShownAxis,
     shown_job::ShownJob,
     signing_in::{Rejection, SigningIn},
     step::Step,
+    strides::{Stride, Strides},
     summary::{Summary, Tone},
     thermals::{ShownTemperature, Thermal},
     ticket::{CallError, CallId, Ticket},
     trouble::{Line, Trouble},
+    tuning::Tuning,
     typed_target::TypedTarget,
 };

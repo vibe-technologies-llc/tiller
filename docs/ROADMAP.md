@@ -76,9 +76,6 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[S] Keys in a real secret store.** The Secret Service code has only met the desktop skill's pretender, the one for
   the Keychain and the Credential Manager has only been compiled. **Done when**, with the owner present, a printer that
   asks for a login is followed after a restart on GNOME, KDE, Windows and macOS, and a dismissed prompt is told in words.
-- **[M] Moving and extruding on the dashboard.** Homing, jogging, the live Z offset, extruding and retracting, with
-  `Step`, and the speed and flow of the print. In both. **Done when** a first layer is tuned and filament changed from
-  the dashboard alone.
 - **[M] Fans, outputs, lights and macros on the dashboard.** With `Dial` where one can be set, macros with their parameters.
   In both. **Done when** a light is dimmed and a macro run with a parameter from the dashboard.
 - **[S] [needs: Cameras] Cameras on the dashboard.** In both. **Done when** the first camera is seen beside the print.
@@ -88,6 +85,9 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[S] Pictures where a login is asked for.** An `<img>` sends no header and `Fetch` no credential, so such a printer's print
   has an icon. The website takes Moonraker's one-shot token, `Fetch` the session's `Credential`. **Done when** both show
   the picture from a server that forces logins.
+- **[S] [needs: Saving the configuration during a print] Keeping a tuned Z offset.** The offset tuned on the dashboard is lost
+  when Klipper restarts. `Z_OFFSET_APPLY_PROBE` or `Z_OFFSET_APPLY_ENDSTOP` with `SAVE_CONFIG` keeps it. In both. **Done
+  when** an offset tuned in one print is there after a restart.
 - **[M] Console.** Coloured output, history, completion from `gcode/help`, filters. In both.
   **Done when** a macro is found by typing part of it.
 - **[M] The language of G-code.** One core in `tiller-gcode` for every editor: colouring by meaning, a formatter that never

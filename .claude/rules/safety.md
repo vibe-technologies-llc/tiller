@@ -28,7 +28,8 @@ A printer is a heater and motors in someone's home. These hold over convenience 
   the thing ("Cancel benchy.gcode?"). Pause, resume and stop are not asked about.
 - **Klipper is the authority on limits.** An app greys out what `toolhead` says cannot be done, but
   never relies on it: a refusal from Klipper is shown in its own words.
-- **Paused is not idle.** Homing Z, or all axes, is refused: the nozzle would run into the print.
+- **Paused is not idle.** Homing Z, or all axes, and jogging Z down are refused: the nozzle would run into the print.
+  Resuming brings it back to its height.
 - **Text from a person goes to Klipper as they wrote it.** A script we build ourselves takes numbers
   from typed values, never from formatted input, and finite ones only.
 - **A print outlives us.** Nothing in `klipper/` calls `tillerd` and waits, and `tillerd` going away

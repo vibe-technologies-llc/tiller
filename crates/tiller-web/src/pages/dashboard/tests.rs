@@ -5,17 +5,23 @@ use std::sync::{
 
 use leptos::prelude::*;
 use serde_json::{Value, json};
-use tiller_client::{Action, JobCard, Session, SessionOptions, Thermal};
+use tiller_client::{
+    Action, Axis, JobCard, Session, SessionOptions, Stride, Strides, Thermal, Tuning,
+};
 use tiller_protocol::{Request, calls::server::ClientKind};
 
 use super::{
-    chart::follow_the_curve, print::follow_the_print, temperatures::follow_the_temperature,
+    chart::follow_the_curve,
+    extrude_and_tune::{follow_the_dial, follow_the_z_offset},
+    moves::follow_the_axis,
+    print::follow_the_print,
+    temperatures::follow_the_temperature,
 };
 use crate::{
     browser::since_the_epoch,
     controls::Controls,
     link::{Feed, Link},
-    parts::target_field::Entry,
+    parts::{slider::Handle, target_field::Entry},
 };
 
 const PRINT_CANCEL: &str = "printer.print.cancel";
@@ -23,11 +29,16 @@ const RUN_GCODE: &str = "printer.gcode.script";
 
 struct Bench {
     link: Link,
+    status: Value,
     _owner: Owner,
 }
 
 impl Bench {
     fn printing() -> Self {
+        Self::with(status())
+    }
+
+    fn with(status: Value) -> Self {
         let owner = Owner::new();
 
         owner.set();
@@ -39,6 +50,7 @@ impl Bench {
         )));
         let bench = Self {
             link,
+            status,
             _owner: owner,
         };
 
@@ -59,10 +71,10 @@ impl Bench {
                 "printer.info" => json!({"state": "ready", "state_message": ""}),
 
                 "printer.objects.list" => {
-                    json!({"objects": status().as_object().unwrap().keys().collect::<Vec<_>>()})
+                    json!({"objects": self.status.as_object().unwrap().keys().collect::<Vec<_>>()})
                 }
 
-                "printer.objects.subscribe" => json!({"eventtime": 1.0, "status": status()}),
+                "printer.objects.subscribe" => json!({"eventtime": 1.0, "status": self.status}),
                 "server.files.metadata" => json!({"filename": "benchy.gcode"}),
                 "server.temperature_store" => json!({}),
                 "server.gcode_store" => json!({"gcode_store": []}),
@@ -102,6 +114,36 @@ fn status() -> Value {
         "virtual_sdcard": {"progress": 0.25},
         "pause_resume": {"is_paused": false}
     })
+}
+
+fn idle() -> Value {
+    json!({
+        "toolhead": {
+            "homed_axes": "xy",
+            "extruder": "extruder",
+            "position": [100.0, 90.0, 5.0, 0.0],
+            "axis_minimum": [0.0, 0.0, -2.0, 0.0],
+            "axis_maximum": [235.0, 235.0, 250.0, 0.0]
+        },
+        "gcode_move": {
+            "gcode_position": [100.0, 90.0, 5.0, 0.0],
+            "homing_origin": [0.0, 0.0, 0.0, 0.0]
+        },
+        "extruder": {"temperature": 215.0, "target": 215.0, "power": 0.4, "can_extrude": true},
+        "print_stats": {"state": "standby"},
+        "pause_resume": {"is_paused": false}
+    })
+}
+
+fn usual(strides: &Strides) -> &Stride {
+    &strides.all[strides.usual]
+}
+
+fn scripts(sent: &[(String, Value)]) -> Vec<&str> {
+    sent.iter()
+        .filter(|(method, _)| method == RUN_GCODE)
+        .filter_map(|(_, params)| params["script"].as_str())
+        .collect()
 }
 
 fn counted<T>(source: Memo<T>) -> (Memo<usize>, Arc<AtomicUsize>)
@@ -230,4 +272,118 @@ fn a_target_is_sent_when_it_is_entered_and_never_while_it_is_typed() {
     assert_eq!(sent.len(), 1);
     assert_eq!(sent[0].0, RUN_GCODE);
     assert!(sent[0].1.to_string().contains("TARGET=70"), "{sent:?}");
+}
+
+#[test]
+fn a_jog_and_an_extrusion_send_what_their_step_says() {
+    let bench = Bench::with(idle());
+    let controls = Controls::new(bench.link);
+    let across = Strides::along(Axis::X);
+    let filament = Strides::of_filament();
+
+    for (step, line) in [
+        (&usual(&across).back, "\nG1 X-10 F6000\n"),
+        (&usual(&filament).forth, "\nG1 E10 F300\n"),
+        (&usual(&filament).back, "\nG1 E-10 F300\n"),
+    ] {
+        controls.press(&step.action, RwSignal::new(None));
+
+        let sent = bench.answer_everything();
+        let said = scripts(&sent);
+
+        assert_eq!(said.len(), 2, "{said:?}");
+        assert!(said[0].contains(line), "{said:?}");
+    }
+}
+
+#[test]
+fn an_axis_not_homed_shows_a_dash_and_cannot_be_moved() {
+    let bench = Bench::with(idle());
+    let z = follow_the_axis(bench.link, Axis::Z);
+    let up = usual(&Strides::along(Axis::Z)).forth.action.clone();
+
+    let refusal = || bench.link.offer(&up).reason().map(ToString::to_string);
+
+    assert_eq!(z.read_untracked().position, "–");
+    assert_eq!(refusal(), Some("Home Z first".to_owned()));
+    assert!(bench.link.press(&up).is_none());
+    assert_eq!(bench.answer_everything(), []);
+
+    bench.report(&json!({"toolhead": {"homed_axes": "xyz"}}));
+
+    assert_eq!(z.read_untracked().position, "5.00");
+    assert_eq!(refusal(), None);
+}
+
+#[test]
+fn a_position_and_the_z_offset_redraw_only_their_own_part() {
+    let bench = Bench::with(idle());
+    let x = counted(follow_the_axis(bench.link, Axis::X));
+    let y = counted(follow_the_axis(bench.link, Axis::Y));
+    let speed = counted(follow_the_dial(bench.link, Tuning::Speed));
+    let print = counted(follow_the_print(bench.link));
+    let shown_offset = follow_the_z_offset(bench.link);
+    let offset = counted(shown_offset);
+
+    let still = [draws(&y), draws(&speed), draws(&print)];
+    let (x_before, offset_before) = (draws(&x), draws(&offset));
+
+    bench.report(&json!({"gcode_move": {"gcode_position": [101.0, 90.0, 5.0, 0.0]}}));
+
+    assert_eq!(draws(&x), x_before + 1);
+    assert_eq!(draws(&offset), offset_before);
+
+    bench.report(&json!({"gcode_move": {"homing_origin": [0.0, 0.0, -0.085, 0.0]}}));
+
+    assert_eq!(shown_offset.get_untracked(), "-0.085 mm");
+    assert_eq!(
+        (draws(&x), draws(&offset)),
+        (x_before + 1, offset_before + 1)
+    );
+    assert_eq!([draws(&y), draws(&speed), draws(&print)], still);
+}
+
+#[test]
+fn a_slider_sends_when_it_is_let_go_and_never_while_it_is_dragged() {
+    let bench = Bench::printing();
+    let link = bench.link;
+    let handle = Handle::new(
+        link,
+        Signal::stored(None),
+        Callback::new(move |percent| link.press(&Tuning::Speed.set_to(percent))),
+    );
+
+    for percent in [101.0, 110.0, 120.0] {
+        handle.drag(percent);
+    }
+
+    assert_eq!(bench.answer_everything(), []);
+    assert_eq!(
+        Tuning::Speed.set_to(handle.shown(100.0)),
+        Action::SetSpeed(1.2)
+    );
+
+    handle.release(120.0);
+
+    assert_eq!(scripts(&bench.answer_everything()), ["M220 S120"]);
+}
+
+#[test]
+fn a_slider_that_is_refused_stays_where_the_printer_has_it() {
+    let bench = Bench::printing();
+    let link = bench.link;
+    let handle = Handle::new(
+        link,
+        Signal::stored(Some("Not connected to the printer".to_owned())),
+        Callback::new(move |percent| link.press(&Tuning::Flow.set_to(percent))),
+    );
+
+    handle.drag(150.0);
+    handle.release(150.0);
+
+    assert_eq!(bench.answer_everything(), []);
+    assert_eq!(
+        Tuning::Flow.set_to(handle.shown(100.0)),
+        Action::SetFlow(1.0)
+    );
 }
