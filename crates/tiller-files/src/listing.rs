@@ -12,7 +12,7 @@ use crate::{
 
 pub(crate) const GCODE_ROOT: &str = "gcodes";
 pub(crate) const GCODE_EXTENSIONS: [&str; 5] = ["gcode", "g", "gco", "ufp", "nc"];
-const PACKAGED_GCODE: &str = "ufp";
+pub(crate) const PACKAGED_GCODE: &str = "ufp";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Entry {

@@ -5,23 +5,21 @@ use axum::{
     response::{IntoResponse as _, Response},
 };
 use percent_encoding::utf8_percent_encode;
-use serde_json::{Map, json};
 use tiller_files::{Destination, RelativePath, Upload};
-use tiller_protocol::{
-    Call as _,
-    calls::{files::Uploaded, printer::StartPrint},
-};
-use tokio::time::timeout;
+use tiller_protocol::calls::files::Uploaded;
 
 use super::{DEFAULT_ROOT, announce::announce, download::NOT_IN_A_PATH, metadata::follow};
 use crate::{
-    ApiError, App, Context,
+    ApiError, App,
     caller::Caller,
     files::{GCODES, Pace},
     multipart::Multipart,
 };
 
 const METHOD: &str = "server.files.upload";
+
+const FILES_AT: &str = "server/files";
+const FILES_OF_OCTOPRINT_AT: &str = "api/files/moonraker";
 
 const WRITTEN_AT_ONCE: usize = 256 * 1024;
 const LONGEST_FIELD: usize = 8 * 1024;
@@ -64,6 +62,23 @@ impl Wishes {
 }
 
 pub async fn upload(caller: Caller, headers: HeaderMap, body: Body) -> Result<Response, ApiError> {
+    store(caller, headers, body, FILES_AT).await
+}
+
+pub async fn upload_as_to_octoprint(
+    caller: Caller,
+    headers: HeaderMap,
+    body: Body,
+) -> Result<Response, ApiError> {
+    store(caller, headers, body, FILES_OF_OCTOPRINT_AT).await
+}
+
+async fn store(
+    caller: Caller,
+    headers: HeaderMap,
+    body: Body,
+    found_at: &str,
+) -> Result<Response, ApiError> {
     let app = caller.admitted(METHOD)?;
     let limits = app.limits();
 
@@ -89,10 +104,15 @@ pub async fn upload(caller: Caller, headers: HeaderMap, body: Body) -> Result<Re
     let destination = wishes.destination(&filename)?;
     let is_printable = destination.root == GCODES;
     let listeners = app.clone();
+    let pace = if destination.is_a_package() {
+        Pace::Long
+    } else {
+        Pace::Quick
+    };
 
     let created = app
         .files()
-        .run(Pace::Quick, move |_| {
+        .run(pace, move |_| {
             let received = upload.finish(&destination)?;
 
             for folder in received.folders {
@@ -105,10 +125,13 @@ pub async fn upload(caller: Caller, headers: HeaderMap, body: Body) -> Result<Re
 
     follow(&app, &created).await;
 
-    let location = location(&headers, &created.item.root, &created.item.path);
+    let location = location(&headers, found_at, &created.item.root, &created.item.path);
     let is_started = is_printable
         && wishes.print
-        && has_started(caller.into_context(), &created.item.path).await;
+        && caller
+            .into_context()
+            .has_started_printing(&created.item.path)
+            .await;
 
     let uploaded = Uploaded {
         item: created.item,
@@ -124,24 +147,6 @@ pub async fn upload(caller: Caller, headers: HeaderMap, body: Body) -> Result<Re
     }
 
     Ok(response)
-}
-
-async fn has_started(context: Context, file: &str) -> bool {
-    let longest = context.app.limits().start_answer;
-    let params = Map::from_iter([("filename".to_owned(), json!(file))]);
-
-    let start = tokio::spawn(async move {
-        context
-            .call(StartPrint::METHOD, params)
-            .await
-            .inspect_err(|error| tracing::warn!(%error, "an uploaded file was not printed"))
-            .is_ok()
-    });
-
-    match timeout(longest, start).await {
-        Ok(answered) => answered.unwrap_or(false),
-        Err(_still_with_klipper) => true,
-    }
 }
 
 async fn taken_in(app: &App, form: &mut Form) -> Result<(Upload, String, Wishes), ApiError> {
@@ -243,7 +248,7 @@ async fn text(form: &mut Form, field: &'static str) -> Result<String, ApiError> 
         .map_err(|_| ApiError::FormFieldNotText(field))
 }
 
-fn location(headers: &HeaderMap, root: &str, path: &str) -> String {
+fn location(headers: &HeaderMap, found_at: &str, root: &str, path: &str) -> String {
     let path = path
         .split('/')
         .map(|name| utf8_percent_encode(name, NOT_IN_A_PATH).to_string())
@@ -254,7 +259,7 @@ fn location(headers: &HeaderMap, root: &str, path: &str) -> String {
         .get(header::HOST)
         .and_then(|host| host.to_str().ok())
     {
-        Some(host) => format!("http://{host}/server/files/{root}/{path}"),
-        None => format!("/server/files/{root}/{path}"),
+        Some(host) => format!("http://{host}/{found_at}/{root}/{path}"),
+        None => format!("/{found_at}/{root}/{path}"),
     }
 }

@@ -13,6 +13,8 @@ use crate::{
 
 const DEFAULT_KLIPPY_SOCKET: &str = "/tmp/klippy_uds";
 
+pub const MOONRAKER_VERSION: &str = concat!("tiller-", env!("CARGO_PKG_VERSION"));
+
 #[derive(Clone)]
 pub struct App(Arc<Shared>);
 
@@ -66,7 +68,7 @@ impl App {
 
         Ok(Self(Arc::new(Shared {
             klippy,
-            files: FileWork::new(&file.config.files, limits.long_file_work, print.clone()),
+            files: FileWork::new(&file.config.files, &limits, print.clone()),
             host,
             gcodes: GcodeWork::new(&limits),
             print,

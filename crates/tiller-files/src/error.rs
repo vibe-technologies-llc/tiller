@@ -54,6 +54,24 @@ pub enum FilesError {
         expected: String,
         calculated: String,
     },
+    #[error("{name} is not a package that can be read")]
+    PackageUnreadable {
+        name: String,
+        #[source]
+        source: ZipError,
+    },
+    #[error("{0} lists more than a package has a use for")]
+    PackageIndexTooLarge(String),
+    #[error("{0} holds no 3D/model.gcode")]
+    PackageWithoutModel(String),
+    #[error("{name} is damaged")]
+    PackageDamaged {
+        name: String,
+        #[source]
+        source: io::Error,
+    },
+    #[error("{name} unpacks to more than {limit} bytes")]
+    PackageTooLarge { name: String, limit: u64 },
     #[error("only the changes in {watched} folders are noticed, no more can be watched")]
     OutOfWatches { watched: usize },
     #[error("there is more than the {limit} files and folders changes are noticed in")]

@@ -12,7 +12,9 @@ use crate::{
     Access, Action, Address, Change, Files, FilesError, RelativePath,
     change::make_folder,
     handle::{Handle, kind},
+    listing::{GCODE_ROOT, PACKAGED_GCODE},
     ours::Step,
+    package::Unpacked,
     scratch::Scratch,
     spot::Spot,
 };
@@ -33,6 +35,25 @@ pub struct Destination {
     pub checksum: Option<String>,
 }
 
+impl Destination {
+    pub fn is_a_package(&self) -> bool {
+        self.root == GCODE_ROOT
+            && self
+                .name
+                .as_path()
+                .extension()
+                .is_some_and(|extension| extension.eq_ignore_ascii_case(PACKAGED_GCODE))
+    }
+
+    fn name_on_arrival(&self) -> RelativePath {
+        if self.is_a_package() {
+            self.name.with_extension("gcode")
+        } else {
+            self.name.clone()
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Received {
     pub folders: Vec<Change>,
@@ -44,11 +65,10 @@ impl Files {
         &self,
         destination: &Destination,
     ) -> Result<(), FilesError> {
-        let Destination {
-            root, folder, name, ..
-        } = destination;
+        let Destination { root, folder, .. } = destination;
+        let arriving = folder.join(&destination.name_on_arrival());
 
-        self.refuse_if_in_use(&Address::new(root, folder.join(name)))
+        self.refuse_if_in_use(&Address::new(root, arriving))
             .map_err(as_an_upload)
     }
 
@@ -142,7 +162,7 @@ impl Upload {
         Ok(())
     }
 
-    pub fn finish(self, destination: &Destination) -> Result<Received, FilesError> {
+    pub fn finish(mut self, destination: &Destination) -> Result<Received, FilesError> {
         let Destination {
             root,
             folder,
@@ -153,7 +173,7 @@ impl Upload {
         self.verify(checksum.as_deref())?;
 
         let top = Address::new(root, RelativePath::default());
-        let address = Address::new(root, folder.join(name));
+        let address = Address::new(root, folder.join(&destination.name_on_arrival()));
 
         if name.is_empty() {
             return Err(FilesError::UnfitName(String::new()));
@@ -161,6 +181,10 @@ impl Upload {
 
         if self.files.root(root)?.access() == Access::ReadOnly {
             return Err(FilesError::DestinationReadOnly(root.clone()));
+        }
+
+        if destination.is_a_package() {
+            self.unpack(&Address::new(root, folder.join(name)).to_string())?;
         }
 
         let files = self.files.clone();
@@ -181,6 +205,22 @@ impl Upload {
                 Err(error)
             }
         }
+    }
+
+    fn unpack(&mut self, package: &str) -> Result<(), FilesError> {
+        let Unpacked {
+            scratch,
+            file,
+            size,
+        } = self
+            .files
+            .unpack(&self.file, self.scratch.folder(), package)?;
+
+        self.scratch = scratch;
+        self.file = file;
+        self.size = size;
+
+        Ok(())
     }
 
     fn verify(&self, checksum: Option<&str>) -> Result<(), FilesError> {

@@ -22,5 +22,5 @@ pub use self::{
     miniature::miniature_of,
     object::PrintObject,
     summary::{GcodeSummary, read_metadata},
-    thumbnail::{ImageFormat, Thumbnail},
+    thumbnail::{ImageFormat, LARGEST_PICTURE_IN_COMMENTS, Thumbnail, thumbnail_comments},
 };

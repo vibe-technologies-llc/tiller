@@ -16,7 +16,7 @@ Klipper.
   `GET /server/files/list`.
 - **HTTP answers `{"result": …}`**, errors `{"error": {"code", "message"}}` with the same status.
   Arguments come from the body and the query, the body winning; `name:int`, `name:bool`, `name:float`
-  and `name:json` hint a query value's type.
+  and `name:json` hint a query value's type. What Moonraker serves under `/api/` for OctoPrint's clients answers bare.
 - **JSON-RPC errors** carry the HTTP status as their code, except 404, which is -32601, and 401, which is
   -32602. A bad argument is therefore 400; -32602 with "Invalid params:" means `params` was no object. A call
   without an `id` is still told when it fails.

@@ -3,6 +3,7 @@ mod data_store;
 mod database;
 mod files;
 mod machine;
+mod octoprint_compat;
 mod printer;
 mod server;
 
@@ -31,7 +32,7 @@ pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
 }
 
 pub fn transfers() -> Router<App> {
-    files::transfers()
+    files::transfers().merge(octoprint_compat::transfers())
 }
 
 pub async fn run(app: &App) -> Infallible {

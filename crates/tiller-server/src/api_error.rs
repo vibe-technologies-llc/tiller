@@ -47,6 +47,12 @@ pub enum ApiError {
     MetadataMissing(String),
     #[error("File {0} is not a valid gcode file")]
     NotGcode(String),
+    #[error("Unsupported Command: {0}")]
+    UnsupportedCommand(String),
+    #[error("File must be located in the 'gcodes' root")]
+    NotInGcodes,
+    #[error("Conflict")]
+    PrintNotStarted,
     #[error(transparent)]
     Access(#[from] AccessError),
     #[error(
@@ -106,6 +112,8 @@ impl ApiError {
             | Self::SecondFile
             | Self::FilenameOmitted
             | Self::NotGcode(_)
+            | Self::UnsupportedCommand(_)
+            | Self::NotInGcodes
             | Self::NobodyToSubscribe
             | Self::StreamOutsideTheBridge
             | Self::PrintIsOn(_)
@@ -121,6 +129,7 @@ impl ApiError {
             Self::HandlerPanicked | Self::UnwritableReply(_) => StatusCode::INTERNAL_SERVER_ERROR,
 
             Self::VerbNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
+            Self::PrintNotStarted => StatusCode::CONFLICT,
             Self::Body(rejection) => rejection.status(),
             Self::Access(error) => error.status(),
 
@@ -153,6 +162,7 @@ fn status_of_files(error: &FilesError) -> StatusCode {
 
         FilesError::FolderReadOnly | FilesError::NotDeletable(_) => StatusCode::METHOD_NOT_ALLOWED,
         FilesError::ChecksumMismatch { .. } => StatusCode::UNPROCESSABLE_ENTITY,
+        FilesError::PackageTooLarge { .. } => StatusCode::PAYLOAD_TOO_LARGE,
 
         FilesError::NoRoom
         | FilesError::Archive(_)
@@ -176,7 +186,11 @@ fn status_of_files(error: &FilesError) -> StatusCode {
         | FilesError::DestinationReadOnly(_)
         | FilesError::SourceReadOnly(_)
         | FilesError::NothingToArchive
-        | FilesError::NotPermitted(_) => StatusCode::BAD_REQUEST,
+        | FilesError::NotPermitted(_)
+        | FilesError::PackageUnreadable { .. }
+        | FilesError::PackageIndexTooLarge(_)
+        | FilesError::PackageWithoutModel(_)
+        | FilesError::PackageDamaged { .. } => StatusCode::BAD_REQUEST,
     }
 }
 

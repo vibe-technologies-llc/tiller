@@ -101,6 +101,18 @@ only for a parameter typed `Value`, which gets what was sent.
   it does. Moonraker takes a GET for some of it; clients that send one get a 405.
 - **A credential is a `Secret`**, which does not print. Parameters and error texts are not logged.
 
+## Slicers that speak OctoPrint
+
+- **`components/octoprint_compat.rs` is Moonraker's component of that name**: plain axum handlers under `/api/`, since
+  they answer bare JSON and have no JSON-RPC method. It answers what PrusaSlicer, OrcaSlicer and Cura ask, and says
+  of the printer only what Moonraker says.
+- **There is one upload.** `POST /api/files/local` belongs to the files component and is `/server/files/upload` with a
+  `Location` under `api/files/moonraker`, where Cura then posts `select` to print what it sent.
+- **Each is admitted under the method it amounts to**: `printer.gcode.script` for a command, `printer.print.start`
+  for `select`, `octoprint_compat` for what only reads.
+- **`/api/printer/command` runs each of its commands** and answers `{}`, refused or not, as Moonraker does: Cura's jog
+  ends in the `G90` that must still run when the move before it was refused.
+
 ## The printer
 
 - **`print.rs` is the one place that says whether a print is on**, and which file. `print().refuse_if_on()` stands in

@@ -20,7 +20,7 @@ what has to land first. Sections are in the order to work through them, and so a
 
 - **[S] Printer endpoints on a real Klipper.** Only the simulator has been tried. **Done when**, with the owner present,
   Mainsail and KlipperScreen run a print through `tillerd`, and
-  OrcaSlicer's "upload and print" prints.
+  "upload and print" prints from OrcaSlicer, PrusaSlicer and Cura.
 - **[S] A mesh over a chosen area in the simulator.** `BED_MESH_CALIBRATE` ignores `MESH_MIN`, `MESH_MAX` and
   `PROBE_COUNT`. **Done when** a mesh asked for with them covers that area with that many points.
 
@@ -30,8 +30,8 @@ what has to land first. Sections are in the order to work through them, and so a
   beside it, and those links are refused. Recommended: `[files] linked`, a list of folders such links may lead to,
   read only, empty by default, with the refusal naming the setting. **Done when** the owner has chosen and it is filed
   as work.
-- **[S] Uploads of `.ufp` packages.** Cura's format, unpacked into its G-code and picture as Moonraker does. **Done
-  when** one uploaded from Cura is listed as a G-code file.
+- **[S] A `.ufp` that arrives by other means.** Copied, moved, extracted or written into `gcodes`, it stays a package
+  with no metadata, where Moonraker unpacks it. **Done when** one copied into `gcodes` is listed as G-code.
 - **[S] A log behind `moonraker.log`.** The route answers 404, since `tillerd` writes no file. **Done when** it serves
   the journal's lines of `tillerd`, or a bounded file where there is no journal.
 - **[S] Klipper's folders from Klipper.** `info` names its source and its log; `[files]`
@@ -47,8 +47,9 @@ what has to land first. Sections are in the order to work through them, and so a
   printed file shows its last job.
 - **[M] [needs: history] The job queue.** `server.job_queue.*`, transition delay, pausing, loading the next print.
   **Done when** three queued files print one after another in the simulator.
-- **[M] Uploads from slicers that speak OctoPrint.** `/api/version`, `/api/files/local`,
-  `/api/job`, `/api/printer`. **Done when** PrusaSlicer's test button is green and its upload starts.
+- **[S] [decision] Pause and abort in Cura's monitor.** Its OctoPrint plugin posts them to `POST /api/job`, which
+  Moonraker does not serve, so the buttons do nothing there or here. Recommended: serve it, through
+  `printer.print.pause`, `resume` and `cancel`. **Done when** the owner has chosen and it is filed as work.
 - **[M] Cancelling one object.** Add object definitions to files whose slicer left only
   comments, streamed. **Done when** a Cura file without labels can have one object cancelled.
 - **[S] Mainsail against `tillerd`.** It asks for `machine.*` and
@@ -157,7 +158,8 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[S] Saving the configuration during a print.** `SAVE_CONFIG` restarts Klipper and so ends the print. Klipper
   does not refuse it, unlike what `safety.md` asks of a restart. **Done when** a page that saves the configuration
   cannot end a simulated print.
-- **[M] Webcams.** `server.webcams.*`, from configuration and from clients. **Done when**
+- **[M] Webcams.** `server.webcams.*`, from configuration and from clients, and the first of them in `/api/settings`
+  for OctoPrint's clients. **Done when**
   Mainsail's camera page works against it.
 - **[M] Power devices.** GPIO, Klipper pins, HTTP, Tasmota, Shelly, Home Assistant, MQTT; off
   after a print, on before one, locked while printing. **Done when** a pretend relay follows a simulated print.

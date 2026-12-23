@@ -106,6 +106,7 @@ pub async fn run(app: &App) -> Infallible {
 pub fn transfers() -> Router<App> {
     Router::new()
         .route("/server/files/upload", post(upload::upload))
+        .route("/api/files/local", post(upload::upload_as_to_octoprint))
         .route("/server/files/klippy.log", get(download::klippy_log))
         .route("/server/files/moonraker.log", get(download::moonraker_log))
         .route(

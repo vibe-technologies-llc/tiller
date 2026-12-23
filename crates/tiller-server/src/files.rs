@@ -5,7 +5,7 @@ use tiller_config::FilesSection;
 use tiller_files::{Access, Files, FilesError, Reserved, Root, Usage};
 use tokio::{sync::Semaphore, task::spawn_blocking};
 
-use crate::ApiError;
+use crate::{ApiError, Limits};
 
 pub const GCODES: &str = "gcodes";
 
@@ -32,7 +32,7 @@ pub struct FileWork {
 }
 
 impl FileWork {
-    pub(crate) fn new(section: &FilesSection, long_at_once: usize, usage: Arc<dyn Usage>) -> Self {
+    pub(crate) fn new(section: &FilesSection, limits: &Limits, usage: Arc<dyn Usage>) -> Self {
         let mut roots = Vec::new();
         let mut reserved = Vec::new();
 
@@ -54,9 +54,11 @@ impl FileWork {
             reserved.push(Reserved::new("klipper", klipper));
         }
 
+        let files = Files::open(roots, reserved, usage).unpacking_at_most(limits.upload_bytes);
+
         Self {
-            files: Arc::new(Files::open(roots, reserved, usage)),
-            long: Arc::new(Semaphore::new(long_at_once)),
+            files: Arc::new(files),
+            long: Arc::new(Semaphore::new(limits.long_file_work)),
             warnings: Mutex::default(),
         }
     }

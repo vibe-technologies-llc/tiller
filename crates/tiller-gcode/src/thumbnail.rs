@@ -10,6 +10,9 @@ const MOST_THUMBNAILS: usize = 16;
 const LONGEST_ENCODED: usize = 3 * 1024 * 1024;
 const LONGEST_ENCODED_TOGETHER: usize = 6 * 1024 * 1024;
 const COMMENT_AND_NEWLINE: usize = 4;
+const ENCODED_PER_LINE: usize = 78;
+
+pub const LARGEST_PICTURE_IN_COMMENTS: usize = LONGEST_ENCODED / 4 * 3;
 
 const BASE64: GeneralPurpose = GeneralPurpose::new(
     &alphabet::STANDARD,
@@ -41,6 +44,32 @@ pub struct Thumbnail {
     pub width: u32,
     pub height: u32,
     pub bytes: Vec<u8>,
+}
+
+pub fn thumbnail_comments(png: Vec<u8>) -> Option<String> {
+    if png.len() > LARGEST_PICTURE_IN_COMMENTS || !png.starts_with(image::PNG_SIGNATURE) {
+        return None;
+    }
+
+    let Thumbnail {
+        width,
+        height,
+        bytes,
+        ..
+    } = image::validate(png)?;
+    let encoded = BASE64.encode(bytes);
+
+    let mut comments = format!(";\n; thumbnail begin {width}x{height} {}\n", encoded.len());
+
+    for line in encoded.as_bytes().chunks(ENCODED_PER_LINE) {
+        comments.push_str("; ");
+        comments.extend(line.iter().copied().map(char::from));
+        comments.push('\n');
+    }
+
+    comments.push_str("; thumbnail end\n;\n");
+
+    Some(comments)
 }
 
 #[derive(Debug)]
@@ -192,6 +221,38 @@ mod tests {
                 bytes: png,
             }]
         );
+    }
+
+    #[test]
+    fn a_png_written_as_comments_is_read_back_from_the_head_of_a_file() {
+        let png = image::encode_png(3, 2, png::ColorType::Rgb, &[7; 18]).unwrap();
+        let comments = thumbnail_comments(png.clone()).unwrap();
+
+        let summary =
+            crate::read_metadata(std::io::Cursor::new(format!("{comments}G28\n"))).unwrap();
+
+        assert_eq!(
+            summary.thumbnails,
+            [Thumbnail {
+                format: ImageFormat::Png,
+                width: 3,
+                height: 2,
+                bytes: png,
+            }]
+        );
+    }
+
+    #[test]
+    fn only_a_whole_png_of_a_bounded_length_is_written() {
+        let png = image::encode_png(2, 2, png::ColorType::Rgb, &[7; 12]).unwrap();
+        let qoi = qoi::encode_to_vec([7; 12], 2, 2).unwrap();
+        let mut long = png.clone();
+
+        long.resize(LARGEST_PICTURE_IN_COMMENTS + 1, 0);
+
+        for refused in [long, qoi, png[..png.len() - 12].to_vec(), Vec::new()] {
+            assert_eq!(thumbnail_comments(refused), None);
+        }
     }
 
     #[test]

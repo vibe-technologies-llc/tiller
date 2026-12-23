@@ -19,6 +19,7 @@ use crate::{
 };
 
 const LEFT_FREE: u64 = 64 * 1024 * 1024;
+const UNPACKED_AT_MOST: u64 = 4 * 1024 * 1024 * 1024;
 const GIT: &str = ".git";
 
 #[derive(Debug)]
@@ -26,6 +27,7 @@ pub struct Files {
     roots: Vec<Root>,
     reserved: Vec<Reserved>,
     left_free: u64,
+    pub(crate) unpacked_at_most: u64,
     pub(crate) usage: Arc<dyn Usage>,
     pub(crate) in_hand: Mutex<InHand>,
     pub(crate) known: Mutex<Option<Known>>,
@@ -61,6 +63,7 @@ impl Files {
                 })
                 .collect(),
             left_free: LEFT_FREE,
+            unpacked_at_most: UNPACKED_AT_MOST,
             usage,
             in_hand: Mutex::default(),
             known: Mutex::default(),
@@ -74,6 +77,14 @@ impl Files {
     pub fn leaving_free(self, bytes: u64) -> Self {
         Self {
             left_free: bytes,
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn unpacking_at_most(self, bytes: u64) -> Self {
+        Self {
+            unpacked_at_most: bytes,
             ..self
         }
     }

@@ -3,7 +3,7 @@ use qoi::Channels;
 
 use crate::{ImageFormat, Thumbnail};
 
-const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
+pub const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
 const JPEG_SIGNATURE: &[u8] = b"\xff\xd8\xff";
 const QOI_SIGNATURE: &[u8] = b"qoif";
 const LONGEST_SIDE: u32 = 4096;

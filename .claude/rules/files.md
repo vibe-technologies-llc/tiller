@@ -75,7 +75,20 @@ paths:
   look-over reads the file later.
 - **`metadata::look_over`** drops records whose file is gone, reads what has none, and then sends one `root_update`. It
   runs at the start, after a restore, when a folder arrives, and when an extended listing meets an unread file.
-- What cannot be stored or written is still answered. A `.ufp`, an empty file and anything else have no metadata: 404.
+- What cannot be stored or written is still answered. An empty file, a `.ufp` still packed and anything else have no
+  metadata: 404.
+
+## Packages
+
+- **A `.ufp` uploaded to `gcodes` is unpacked as it arrives** (`package.rs`) into `<name>.gcode`, and the package is
+  dropped. The G-code is what is announced once, refused over a file in use and started by `print=true`.
+- **Its picture goes into the head of the G-code** the way a slicer writes one (`thumbnail_comments`), so it is read,
+  moved and deleted like any thumbnail. Only a whole PNG of at most `LARGEST_PICTURE_IN_COMMENTS` bytes; without one
+  the package is unpacked all the same.
+- **Nothing a package says about sizes is believed.** What is written is counted against 100 times the package's size
+  and 16 MiB, never more than the largest upload, and the free space is asked before every write. `zip` holds the
+  whole index in memory, so reading it is rationed to 1 MiB and a zip64 index is refused. A refused package leaves
+  nothing behind, and what was there stays.
 
 ## Changes made elsewhere
 

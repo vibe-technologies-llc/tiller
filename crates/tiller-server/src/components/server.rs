@@ -15,10 +15,10 @@ use tiller_protocol::{
 
 use crate::{
     ApiError, App, Client, Connection, Context, Moment, Purpose, Registry, RegistryError, Route,
-    params::NoParams,
+    app::MOONRAKER_VERSION, params::NoParams,
 };
 
-const COMPONENTS: [&str; 9] = [
+const COMPONENTS: [&str; 10] = [
     "authorization",
     "data_store",
     "database",
@@ -26,6 +26,7 @@ const COMPONENTS: [&str; 9] = [
     "klippy_apis",
     "klippy_connection",
     "machine",
+    "octoprint_compat",
     "proc_stats",
     "server",
 ];
@@ -75,7 +76,7 @@ async fn info(context: Context, _params: NoParams) -> Result<ServerInfo, ApiErro
         registered_directories: context.app.files().root_names(),
         warnings: warnings(&context.app),
         websocket_count: context.app.connections().count(),
-        moonraker_version: concat!("tiller-", env!("CARGO_PKG_VERSION")).to_owned(),
+        moonraker_version: MOONRAKER_VERSION.to_owned(),
         api_version: API_VERSION.to_vec(),
         api_version_string: API_VERSION.map(|part| part.to_string()).join("."),
     })

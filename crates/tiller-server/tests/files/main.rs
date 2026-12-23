@@ -4,6 +4,7 @@ mod dropped_link;
 mod hostile;
 mod large;
 mod metadata;
+mod octoprint;
 mod printer;
 mod printing;
 mod uploads;
