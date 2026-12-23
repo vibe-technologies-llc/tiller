@@ -53,7 +53,7 @@ pub fn transfers() -> Router<App> {
 
 pub async fn run(app: &App) -> Infallible {
     tokio::select! {
-        never = files::run(app) => never,
+        never = Box::pin(files::run(app)) => never,
         never = Box::pin(cameras::run(app)) => never,
         never = data_store::run(app) => never,
         never = history::run(app) => never,
