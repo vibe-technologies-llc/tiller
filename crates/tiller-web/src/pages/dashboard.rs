@@ -1,6 +1,9 @@
 mod chart;
 mod extrude_and_tune;
+mod lights;
+mod macros;
 mod moves;
+mod outputs;
 mod print;
 mod strides;
 mod temperatures;
@@ -9,8 +12,8 @@ use leptos::prelude::*;
 use tiller_client::Page;
 
 use self::{
-    extrude_and_tune::ExtrudeAndTuneCard, moves::MoveCard, print::PrintCard,
-    temperatures::TemperaturesCard,
+    extrude_and_tune::ExtrudeAndTuneCard, lights::LightsCard, macros::MacrosCard, moves::MoveCard,
+    outputs::OutputsCard, print::PrintCard, temperatures::TemperaturesCard,
 };
 
 #[component]
@@ -21,10 +24,13 @@ pub fn Dashboard() -> impl IntoView {
             <div class="dashboard-column">
                 <PrintCard />
                 <ExtrudeAndTuneCard />
+                <OutputsCard />
+                <LightsCard />
             </div>
             <div class="dashboard-column">
                 <TemperaturesCard />
                 <MoveCard />
+                <MacrosCard />
             </div>
         </div>
     }

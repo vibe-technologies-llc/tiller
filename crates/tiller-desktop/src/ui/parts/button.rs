@@ -5,6 +5,7 @@ use gpui::{
 
 use crate::ui::{
     parts::{
+        glow::Glow,
         icon::{Glyph, Icon},
         reach::Reach,
         tooltip::Tooltip,
@@ -33,6 +34,9 @@ pub struct Button {
     refused: Option<SharedString>,
     is_busy: bool,
     is_filling: bool,
+    is_at_the_start: bool,
+    glow: Option<[u8; 3]>,
+    is_expanded: Option<bool>,
     focus: Option<FocusHandle>,
     on_press: Option<OnPress>,
 }
@@ -54,6 +58,9 @@ impl Button {
             refused: None,
             is_busy: false,
             is_filling: false,
+            is_at_the_start: false,
+            glow: None,
+            is_expanded: None,
             focus: None,
             on_press: None,
         }
@@ -95,6 +102,21 @@ impl Button {
 
     pub fn filling(self, is_filling: bool) -> Self {
         Self { is_filling, ..self }
+    }
+
+    pub fn glowing(self, glow: [u8; 3]) -> Self {
+        Self {
+            glow: Some(glow),
+            is_at_the_start: true,
+            ..self
+        }
+    }
+
+    pub fn expanded(self, is_expanded: bool) -> Self {
+        Self {
+            is_expanded: Some(is_expanded),
+            ..self
+        }
     }
 
     pub fn focus(self, focus: &FocusHandle) -> Self {
@@ -182,7 +204,14 @@ impl RenderOnce for Button {
             .flex()
             .flex_none()
             .items_center()
-            .justify_center()
+            .map(|button| {
+                if self.is_at_the_start {
+                    button.justify_start()
+                } else {
+                    button.justify_center()
+                }
+            })
+            .when_some(self.is_expanded, Stateful::aria_expanded)
             .gap(px(8.0))
             .h(px(36.0))
             .rounded(px(6.0))
@@ -193,10 +222,16 @@ impl RenderOnce for Button {
         let button = self.dressed(button, skin);
         let button = match self.face {
             Face::Words(icon) => button
-                .px(px(if self.is_filling { 4.0 } else { 14.0 }))
+                .px(px(match (self.is_at_the_start, self.is_filling) {
+                    (true, _) => 10.0,
+                    (false, true) => 4.0,
+                    (false, false) => 14.0,
+                }))
                 .when(self.is_filling, Styled::w_full)
+                .children(self.glow.map(|glow| Glow::new(Some(glow))))
                 .children(icon.map(Glyph::new))
-                .child(self.label.clone()),
+                .child(self.label.clone())
+                .children(self.is_expanded.map(way_to_go)),
 
             Face::Icon(icon) => button.w(px(36.0)).child(Glyph::new(icon)),
         };
@@ -227,4 +262,8 @@ impl RenderOnce for Button {
                 (None, None) => button,
             })
     }
+}
+
+fn way_to_go(is_expanded: bool) -> Glyph {
+    Glyph::new(if is_expanded { Icon::Up } else { Icon::Down })
 }

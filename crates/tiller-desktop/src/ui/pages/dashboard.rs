@@ -1,26 +1,52 @@
 mod chart;
 mod extrude_and_tune;
+mod lights;
+mod macros;
 mod moves;
+mod outputs;
 mod print;
 mod strides;
 mod temperatures;
 
 use gpui::{Context, Div, Entity, IntoElement, Render, Window, div, prelude::*, px, relative};
+use tiller_client::{Lamp, MacroList, Output};
 
 use self::{
-    extrude_and_tune::ExtrudeAndTuneCard, moves::MoveCard, print::PrintCard,
-    temperatures::TemperaturesCard,
+    extrude_and_tune::ExtrudeAndTuneCard, lights::LightsCard, macros::MacrosCard, moves::MoveCard,
+    outputs::OutputsCard, print::PrintCard, temperatures::TemperaturesCard,
 };
-use crate::ui::{controls::Controls, parts::kept::Kept, skin::Skin};
+use crate::{
+    connection::{Feed, Watch},
+    ui::{
+        controls::Controls,
+        parts::{
+            button::{Button, Look},
+            kept::Kept,
+        },
+        skin::Skin,
+    },
+};
 
 const TWO_COLUMNS_FROM: f32 = 1200.0;
 const GAP: f32 = 20.0;
+const BUTTON_INSET: f32 = 15.0;
 
 pub struct Dashboard {
     print: Kept<PrintCard>,
     tuning: Kept<ExtrudeAndTuneCard>,
     temperatures: Entity<TemperaturesCard>,
     moves: Kept<MoveCard>,
+    outputs: Kept<OutputsCard>,
+    lights: Kept<LightsCard>,
+    macros: Kept<MacrosCard>,
+    has: Watch<Has>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Has {
+    outputs: bool,
+    lights: bool,
+    macros: bool,
 }
 
 impl Dashboard {
@@ -29,11 +55,22 @@ impl Dashboard {
 
         let tuning = cx.new(|cx| ExtrudeAndTuneCard::new(controls, cx));
         let moves = cx.new(|cx| MoveCard::new(controls, cx));
+        let outputs = cx.new(|cx| OutputsCard::new(controls.clone(), cx));
+        let lights = cx.new(|cx| LightsCard::new(controls.clone(), cx));
+        let macros = cx.new(|cx| MacrosCard::new(controls.clone(), cx));
 
         Self {
             print: Kept::new(print, cx),
             tuning: Kept::new(tuning, cx),
             moves: Kept::new(moves, cx),
+            outputs: Kept::new(outputs, cx),
+            lights: Kept::new(lights, cx),
+            macros: Kept::new(macros, cx),
+            has: Watch::new(&controls.connection, Feed::Printer, cx, |session| Has {
+                outputs: !Output::all(session).is_empty(),
+                lights: !Lamp::all(session).is_empty(),
+                macros: !MacroList::all(session).is_empty(),
+            }),
             temperatures: cx.new(|cx| TemperaturesCard::new(controls.clone(), cx)),
         }
     }
@@ -52,6 +89,13 @@ impl Dashboard {
                 .iter()
                 .map(|row| row.read(cx).times_drawn)
                 .collect(),
+            outputs: drawn(
+                &self.outputs.view().read(cx).rows,
+                |row| row.times_drawn,
+                cx,
+            ),
+            lights: drawn(&self.lights.view().read(cx).rows, |row| row.times_drawn, cx),
+            macros: drawn(&self.macros.view().read(cx).rows, |row| row.times_drawn, cx),
         }
     }
 
@@ -77,6 +121,11 @@ impl Dashboard {
 }
 
 #[cfg(test)]
+fn drawn<Row: Render>(rows: &[Kept<Row>], times: fn(&Row) -> usize, cx: &gpui::App) -> Vec<usize> {
+    rows.iter().map(|row| times(row.view().read(cx))).collect()
+}
+
+#[cfg(test)]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Draws {
     pub print: usize,
@@ -84,17 +133,26 @@ pub struct Draws {
     pub axes: Vec<usize>,
     pub chart: usize,
     pub rows: Vec<usize>,
+    pub outputs: Vec<usize>,
+    pub lights: Vec<usize>,
+    pub macros: Vec<usize>,
 }
 
 impl Render for Dashboard {
     fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        let is_wide = window.viewport_size().width >= px(TWO_COLUMNS_FROM);
+        let is_wide = is_wide(window);
+        let has = *self.has.get();
         let the_print = column()
             .child(self.print.show(window))
-            .child(self.tuning.show(window));
+            .child(self.tuning.show(window))
+            .when(has.outputs, |column| {
+                column.child(self.outputs.show(window))
+            })
+            .when(has.lights, |column| column.child(self.lights.show(window)));
         let the_machine = column()
             .child(self.temperatures.clone())
-            .child(self.moves.show(window));
+            .child(self.moves.show(window))
+            .when(has.macros, |column| column.child(self.macros.show(window)));
 
         div().flex().gap(px(GAP)).map(|page| {
             if is_wide {
@@ -108,6 +166,57 @@ impl Render for Dashboard {
             }
         })
     }
+}
+
+fn is_wide(window: &Window) -> bool {
+    window.viewport_size().width >= px(TWO_COLUMNS_FROM)
+}
+
+fn follow_what_there_is<Card: 'static, Row: Render, Known: Clone + PartialEq>(
+    rows: &mut Vec<Kept<Row>>,
+    all: &[Known],
+    known_by: fn(&Row) -> &Known,
+    mut make: impl FnMut(Known, &mut Context<Row>) -> Row,
+    cx: &mut Context<Card>,
+) {
+    let is_the_same = rows
+        .iter()
+        .map(|row| known_by(row.view().read(cx)))
+        .eq(all.iter());
+
+    if is_the_same {
+        return;
+    }
+
+    let mut kept = std::mem::take(rows);
+
+    rows.extend(all.iter().map(|wanted| {
+        let place = kept
+            .iter()
+            .position(|row| known_by(row.view().read(cx)) == wanted);
+
+        if let Some(index) = place {
+            return kept.swap_remove(index);
+        }
+
+        let row = cx.new(|cx| make(wanted.clone(), cx));
+
+        Kept::inside(row, cx)
+    }));
+}
+
+fn grid(columns: u16, cells: impl IntoIterator<Item = impl IntoElement>) -> Div {
+    div()
+        .grid()
+        .grid_cols(columns)
+        .children(cells.into_iter().map(|cell| div().min_w_0().child(cell)))
+}
+
+fn fold(button: Button) -> impl IntoElement {
+    div()
+        .flex()
+        .ml(px(-BUTTON_INSET))
+        .child(button.look(Look::Bare))
 }
 
 fn column() -> Div {

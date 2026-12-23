@@ -29,6 +29,12 @@ impl<V: Render> Kept<V> {
         }
     }
 
+    pub fn inside<P: 'static>(view: Entity<V>, cx: &mut Context<P>) -> Self {
+        cx.observe(&view, |_, _, cx| cx.notify()).detach();
+
+        Self::new(view, cx)
+    }
+
     pub fn show(&self, window: &Window) -> AnyElement {
         let in_a_window_of = window.viewport_size();
         let known = self
@@ -58,7 +64,6 @@ impl<V: Render> Kept<V> {
             .into_any_element()
     }
 
-    #[cfg(test)]
     pub fn view(&self) -> &Entity<V> {
         &self.view
     }

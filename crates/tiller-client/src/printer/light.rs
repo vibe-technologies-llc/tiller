@@ -25,6 +25,7 @@ pub struct Light {
 pub struct Led {
     pub color: LightColor,
     pub channels: Channels,
+    pub lit_last: Option<LightColor>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -58,21 +59,90 @@ impl Light {
             .collect()
     }
 
-    pub fn switch(&self) -> Action {
-        let brightness = if self.is_on() { 0.0 } else { 1.0 };
+    pub fn is_even(&self) -> bool {
+        let brightest = self.color(None);
 
+        self.leds.iter().all(|led| led.color == brightest)
+    }
+
+    pub fn color(&self, led: Option<usize>) -> LightColor {
+        match led {
+            Some(led) => self.leds.get(led).map_or_default(|led| led.color),
+
+            None => self
+                .leds
+                .iter()
+                .map(|led| led.color)
+                .reduce(|brightest, color| {
+                    if color.brightness() > brightest.brightness() {
+                        color
+                    } else {
+                        brightest
+                    }
+                })
+                .unwrap_or_default(),
+        }
+    }
+
+    pub fn color_when_on(&self, led: Option<usize>) -> LightColor {
+        let color = self.color(led);
+
+        if color.is_on() {
+            return color;
+        }
+
+        let lit_last = match led {
+            Some(led) => self.leds.get(led).and_then(|led| led.lit_last),
+            None => self.leds.iter().find_map(|led| led.lit_last),
+        };
+
+        lit_last.unwrap_or_else(|| LightColor::shown([1.0; 4], self.channels_of(led)))
+    }
+
+    pub fn channels_of(&self, led: Option<usize>) -> Channels {
+        match led {
+            Some(led) => self.leds.get(led).map_or_default(|led| led.channels),
+
+            None => self.channels(),
+        }
+    }
+
+    pub fn switch(&self) -> Action {
+        self.switched(!self.is_on())
+    }
+
+    pub fn switched(&self, is_on: bool) -> Action {
         Action::SetLight {
             object: self.object.clone(),
             led: None,
-            color: LightColor::shown([brightness; 4], self.channels()),
+            color: if is_on {
+                self.color_when_on(None)
+            } else {
+                LightColor::default()
+            },
         }
+    }
+
+    pub(crate) fn set_to(mut self, led: Option<usize>, color: LightColor) -> Self {
+        for (index, known) in self.leds.iter_mut().enumerate() {
+            if led.is_none_or(|led| led == index) {
+                *known = Led::lit(
+                    color.fitted_to(known.channels),
+                    known.channels,
+                    known.lit_last,
+                );
+            }
+        }
+
+        self
     }
 
     pub(super) fn is_one(object: &str) -> bool {
         LIGHT_KINDS.contains(&names::kind(object))
     }
 
-    pub(super) fn read(status: &StatusTree, object: &str) -> Option<Self> {
+    pub(super) fn read(status: &StatusTree, object: &str, before: &[Self]) -> Option<Self> {
+        let before = before.iter().find(|light| light.object == object);
         let strip: objects::LightStrip = status.read(object)?;
         let settings: LightSettings = status.setting(object).unwrap_or_default();
         let kind = names::kind(object);
@@ -83,11 +153,11 @@ impl Light {
             .enumerate()
             .map(|(index, brightness)| {
                 let channels = Channels::of_led(kind, &settings, index);
+                let lit_last = before
+                    .and_then(|light| light.leds.get(index))
+                    .and_then(|led| led.lit_last);
 
-                Led {
-                    color: LightColor::shown(brightness, channels),
-                    channels,
-                }
+                Led::lit(LightColor::shown(brightness, channels), channels, lit_last)
             })
             .collect();
 
@@ -96,6 +166,16 @@ impl Light {
             name: names::display_name(object),
             leds,
         })
+    }
+}
+
+impl Led {
+    fn lit(color: LightColor, channels: Channels, lit_last: Option<LightColor>) -> Self {
+        Self {
+            color,
+            channels,
+            lit_last: Some(color).filter(|color| color.is_on()).or(lit_last),
+        }
     }
 }
 
@@ -113,6 +193,34 @@ impl LightColor {
             Channel::Blue => self.blue,
             Channel::White => self.white,
         }
+    }
+
+    pub fn brightness(self) -> f64 {
+        Channel::ALL
+            .into_iter()
+            .map(|channel| self.of(channel))
+            .fold(0.0, f64::max)
+    }
+
+    pub(crate) fn at(self, brightness: f64) -> Self {
+        let full = self.brightness();
+
+        if full <= 0.0 {
+            return Self::default();
+        }
+
+        Self::from(Channel::ALL.map(|channel| self.of(channel) / full * brightness))
+    }
+
+    pub(crate) fn with(self, channel: Channel, brightness: f64) -> Self {
+        let mut all = Channel::ALL.map(|channel| self.of(channel));
+
+        all[channel.index()] = brightness;
+        Self::from(all)
+    }
+
+    pub(crate) fn fitted_to(self, channels: Channels) -> Self {
+        Self::shown(Channel::ALL.map(|channel| self.of(channel)), channels)
     }
 
     fn shown([red, green, blue, white]: [f64; 4], channels: Channels) -> Self {
@@ -133,8 +241,30 @@ impl LightColor {
     }
 }
 
+impl From<[f64; 4]> for LightColor {
+    fn from(all: [f64; 4]) -> Self {
+        let [red, green, blue, white] = all.map(|brightness| brightness.clamp(0.0, 1.0));
+
+        Self {
+            red,
+            green,
+            blue,
+            white,
+        }
+    }
+}
+
 impl Channel {
     pub const ALL: [Self; 4] = [Self::Red, Self::Green, Self::Blue, Self::White];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Red => "Red",
+            Self::Green => "Green",
+            Self::Blue => "Blue",
+            Self::White => "White",
+        }
+    }
 
     pub(crate) fn parameter(self) -> &'static str {
         match self {
@@ -154,7 +284,7 @@ impl Channel {
         }
     }
 
-    fn index(self) -> usize {
+    pub fn index(self) -> usize {
         match self {
             Self::Red => 0,
             Self::Green => 1,
@@ -180,6 +310,13 @@ impl Channels {
 
     pub fn has(self, channel: Channel) -> bool {
         self.0[channel.index()]
+    }
+
+    pub fn all(self) -> Vec<Channel> {
+        Channel::ALL
+            .into_iter()
+            .filter(|channel| self.has(*channel))
+            .collect()
     }
 
     fn of_led(kind: &str, settings: &LightSettings, index: usize) -> Self {
@@ -245,7 +382,7 @@ mod tests {
         status.insert("configfile", json!({"settings": {object: section}}));
         status.insert(object, json!({"color_data": color_data}));
 
-        Light::read(&status, object).unwrap()
+        Light::read(&status, object, &[]).unwrap()
     }
 
     fn channels(light: &Light) -> Vec<String> {
@@ -312,6 +449,25 @@ mod tests {
             [true, true, true, false]
         );
         assert_eq!(switched(json!([[0.0, 0.3, 0.0, 0.0]])), [false; 4]);
+    }
+
+    #[test]
+    fn a_light_put_out_comes_back_as_it_was() {
+        let color = LightColor::from([0.5, 0.25, 0.0, 0.0]);
+        let light = read("dotstar a", &json!({}), &json!([[0.5, 0.25, 0.0, 0.0]]));
+
+        let out = light.set_to(None, LightColor::default());
+
+        assert!(!out.is_on());
+        assert_eq!(out.color_when_on(None), color);
+        assert_eq!(
+            out.switch(),
+            Action::SetLight {
+                object: "dotstar a".to_owned(),
+                led: None,
+                color
+            }
+        );
     }
 
     #[test]

@@ -33,6 +33,30 @@ impl Handle {
         }
     }
 
+    pub fn of_a_switch(
+        link: Link,
+        refused: Signal<Option<String>>,
+        on_turn: Callback<bool, Option<Sent>>,
+    ) -> Self {
+        Self::new(
+            link,
+            refused,
+            Callback::new(move |value| on_turn.run(value > 0.0)),
+        )
+    }
+
+    pub fn turn(self, is_on: bool) {
+        self.release(as_a_value(is_on));
+    }
+
+    pub fn is_on(self, reported: bool) -> bool {
+        self.shown(as_a_value(reported)) > 0.0
+    }
+
+    pub fn follow_the_answer(self) {
+        Effect::new(move |_| self.heard());
+    }
+
     pub fn drag(self, value: f64) {
         if self.may_move() {
             self.hold.set(Hold::Dragged(value));
@@ -89,12 +113,17 @@ impl Handle {
     }
 }
 
+fn as_a_value(is_on: bool) -> f64 {
+    f64::from(u8::from(is_on))
+}
+
 #[component]
 pub fn Slider(
     #[prop(into)] label: Signal<String>,
     #[prop(into)] value: Signal<f64>,
     #[prop(into)] scale: Signal<Scale>,
     #[prop(optional, into)] unit: Signal<String>,
+    #[prop(optional, into)] aside: Signal<Option<String>>,
     #[prop(optional, into)] refused: Signal<Option<String>>,
     #[prop(into)] on_release: Callback<f64, Option<Sent>>,
 ) -> impl IntoView {
@@ -102,10 +131,14 @@ pub fn Slider(
     let reason_id = fresh_id("reason");
     let handle = Handle::new(expect_link(), refused, on_release);
 
-    Effect::new(move |_| handle.heard());
+    handle.follow_the_answer();
 
     let shown = move || handle.shown(value.get());
-    let text = move || format!("{} {}", scale.get().show(shown()), unit.get());
+    let text = move || {
+        format!("{} {}", scale.get().show(shown()), unit.get())
+            .trim_end()
+            .to_owned()
+    };
     let share = move || {
         let Scale {
             lowest, highest, ..
@@ -118,6 +151,7 @@ pub fn Slider(
         <div class="field">
             <div class="slider-head">
                 <label for=slider_id.clone()>{label}</label>
+                <span class="slider-aside number">{aside}</span>
                 <output class="number" for=slider_id.clone()>
                     {text}
                 </output>

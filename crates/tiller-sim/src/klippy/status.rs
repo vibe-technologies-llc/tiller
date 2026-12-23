@@ -10,7 +10,7 @@ use crate::{
 
 const EARLY_OBJECTS: [&str; 3] = ["gcode", "webhooks", "configfile"];
 
-const CONFIGURED_OBJECTS: [&str; 24] = [
+const CONFIGURED_OBJECTS: [&str; 25] = [
     "mcu",
     "heaters",
     "heater_bed",
@@ -19,6 +19,7 @@ const CONFIGURED_OBJECTS: [&str; 24] = [
     "fan_generic exhaust",
     "heater_fan hotend_fan",
     "output_pin caselight",
+    "output_pin supply",
     LED_OBJECT,
     "filament_switch_sensor runout",
     "gcode_move",
@@ -81,6 +82,7 @@ impl Klippy {
             "fan_generic exhaust" => fan_status(self.outputs.exhaust),
             "heater_fan hotend_fan" => fan_status(self.outputs.hotend_fan),
             "output_pin caselight" => json!({"value": self.outputs.caselight}),
+            "output_pin supply" => json!({"value": self.outputs.supply}),
             LED_OBJECT => self.led.status(),
 
             "filament_switch_sensor runout" => json!({

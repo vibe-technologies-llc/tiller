@@ -2,8 +2,9 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 use tiller_client::{
-    Action, Axis, Blank, Chart, ChartMoment, Fact, JobCard, Offer, Phase, Plot, Readiness, Session,
-    SessionOptions, ShownAxis, ShownTemperature, Thermal, Tone, Tuning,
+    Action, Axis, Blank, Channel, Chart, ChartMoment, Fact, JobCard, Knob, Lamp, MacroForm,
+    MacroList, Offer, Output, Phase, Plot, Readiness, Session, SessionOptions, ShownAxis,
+    ShownLight, ShownOutput, ShownTemperature, Thermal, Tint, Tone, Tuning,
 };
 use tiller_protocol::{Request, calls::server::ClientKind};
 
@@ -71,6 +72,15 @@ impl Bench {
                 .received(self.now, &answer.to_string())
                 .unwrap();
         }
+    }
+
+    fn press(&mut self, action: &Action) -> String {
+        self.session.press(self.now, action).unwrap();
+
+        let frame = self.session.next_frame().unwrap();
+        let request: Value = serde_json::from_str(&frame).unwrap();
+
+        request["params"]["script"].as_str().unwrap().to_owned()
     }
 
     fn report(&mut self, status: &Value) {
@@ -522,4 +532,315 @@ fn the_z_offset_is_a_dash_until_the_printer_was_read_and_stays_when_it_is_gone()
 
     assert_eq!(shown(&bench), "-0.050 mm");
     assert!(ShownAxis::of(&bench.session, Axis::X).is_old);
+}
+
+fn equipped() -> Value {
+    json!({
+        "configfile": {"settings": {
+            "output_pin caselight": {"pwm": true, "scale": 10.0},
+            "output_pin psu": {"pwm": false},
+            "output_pin always": {"static_value": 1.0},
+            "neopixel hood": {"color_order": ["GRB", "GRBW"]},
+            "led lamp": {"white_pin": "PA1"},
+            "gcode_macro load": {
+                "gcode": "M109 S{params.TEMP|default(215)}\nM117 {params.NAME}",
+                "description": "Heat up and pull the filament in"
+            },
+            "gcode_macro _helper": {"gcode": "G28"},
+            "gcode_macro pause": {"gcode": "G28", "rename_existing": "BASE_PAUSE"},
+            "gcode_macro m600": {"gcode": "G1 X{params.X|default(10)}"}
+        }},
+        "fan": {"speed": 0.4, "rpm": null},
+        "fan_generic exhaust": {"speed": 0.0, "rpm": null},
+        "heater_fan hotend": {"speed": 1.0, "rpm": 5_200.4},
+        "output_pin caselight": {"value": 0.5},
+        "output_pin psu": {"value": 1.0},
+        "output_pin always": {"value": 1.0},
+        "neopixel hood": {"color_data": [[1.0, 0.5, 0.0, 0.0], [1.0, 0.5, 0.0, 0.0]]},
+        "led lamp": {"color_data": [[0.0, 0.0, 0.0, 0.0]]},
+        "gcode_macro LOAD": {},
+        "gcode_macro _HELPER": {},
+        "gcode_macro PAUSE": {},
+        "gcode_macro M600": {},
+        "print_stats": {"state": "standby"}
+    })
+}
+
+fn output(bench: &Bench, object: &str) -> Output {
+    Output::all(&bench.session)
+        .into_iter()
+        .find(|output| output.object == object)
+        .unwrap()
+}
+
+fn lamp(bench: &Bench, object: &str) -> Lamp {
+    Lamp::all(&bench.session)
+        .into_iter()
+        .find(|lamp| lamp.object == object)
+        .unwrap()
+}
+
+#[test]
+fn every_output_has_the_knob_it_can_be_set_with_and_what_klipper_drives_has_none() {
+    let bench = Bench::live(equipped());
+
+    let all = Output::all(&bench.session);
+    let listed: Vec<_> = all
+        .iter()
+        .map(|output| {
+            let shown = ShownOutput::of(&bench.session, &output.object);
+            let highest = match output.knob {
+                Knob::Dialled { scale, unit } => format!("to {}{unit}", scale.show(scale.highest)),
+                Knob::Switched => "switched".to_owned(),
+                Knob::KlippersOwn => "shown".to_owned(),
+            };
+
+            (output.name.clone(), highest, shown.words, shown.turns)
+        })
+        .collect();
+    let row = |name: &str, knob: &str, words: &str, turns: Option<&str>| {
+        (
+            name.to_owned(),
+            knob.to_owned(),
+            words.to_owned(),
+            turns.map(str::to_owned),
+        )
+    };
+
+    assert_eq!(Output::title(&all), "Fans and outputs");
+    assert_eq!(Output::title(&all[..3]), "Fans");
+    assert_eq!(Output::title(&all[3..]), "Outputs");
+    assert_eq!(
+        listed,
+        [
+            row("Part fan", "to 100%", "40 %", None),
+            row("Exhaust", "to 100%", "0 %", None),
+            row("Hotend", "shown", "100 %", Some("5200 rpm")),
+            row("Always", "shown", "on", None),
+            row("Caselight", "to 10", "5", None),
+            row("Psu", "switched", "on", None),
+        ]
+    );
+}
+
+#[test]
+fn an_output_is_set_on_its_own_scale_also_during_a_print() {
+    let mut bench = Bench::live(equipped());
+
+    bench.report(&json!({"print_stats": {"state": "printing"}}));
+
+    for (object, value, script) in [
+        ("fan", 40.0, "M106 S102"),
+        (
+            "fan_generic exhaust",
+            60.0,
+            "SET_FAN_SPEED FAN=exhaust SPEED=0.6",
+        ),
+        (
+            "output_pin caselight",
+            7.5,
+            "SET_PIN PIN=caselight VALUE=7.5",
+        ),
+        ("output_pin psu", 0.0, "SET_PIN PIN=psu VALUE=0"),
+    ] {
+        let set = output(&bench, object).set_to(value);
+
+        assert_eq!(bench.press(&set), script);
+    }
+
+    assert_eq!(
+        output(&bench, "heater_fan hotend")
+            .refusal(&bench.session)
+            .unwrap(),
+        "Klipper controls this by itself"
+    );
+    assert_eq!(output(&bench, "fan").refusal(&bench.session), None);
+
+    bench.session.closed();
+
+    assert!(ShownOutput::of(&bench.session, "fan").is_old);
+    assert_eq!(
+        output(&bench, "fan").refusal(&bench.session).unwrap(),
+        "Not connected to the printer"
+    );
+}
+
+#[test]
+fn a_light_offers_the_channels_it_has_and_keeps_its_colour_when_it_is_dimmed() {
+    let mut bench = Bench::live(equipped());
+
+    let (hood, white) = (lamp(&bench, "neopixel hood"), lamp(&bench, "led lamp"));
+
+    assert_eq!(hood.channels(Some(0)).len(), 3);
+    assert_eq!(hood.channels(Some(1)).len(), 4);
+    assert_eq!(hood.tints(None).len(), Tint::ALL.len());
+    assert_eq!(white.channels(None), [Channel::White]);
+    assert!(white.tints(None).is_empty() && !white.has_more_to_set());
+
+    let dimmed = hood.dimmed_to(&bench.session, None, 40.0);
+    let one = hood.dimmed_to(&bench.session, Some(0), 10.0);
+    let lit = white.dimmed_to(&bench.session, None, 30.0);
+
+    assert_eq!(
+        bench.press(&dimmed),
+        "SET_LED LED=hood RED=0.4 GREEN=0.2 BLUE=0 WHITE=0 SYNC=0"
+    );
+    assert_eq!(
+        bench.press(&one),
+        "SET_LED LED=hood RED=0.1 GREEN=0.05 BLUE=0 INDEX=1 SYNC=0"
+    );
+    assert_eq!(bench.press(&lit), "SET_LED LED=lamp WHITE=0.3 SYNC=0");
+}
+
+#[test]
+fn a_light_switched_off_comes_on_in_the_colour_it_had() {
+    let mut bench = Bench::live(equipped());
+
+    let hood = lamp(&bench, "neopixel hood");
+    let dark = json!({"neopixel hood": {"color_data": [[0, 0, 0, 0], [0, 0, 0, 0]]}});
+
+    let off = hood.switched(&bench.session, false);
+
+    assert_eq!(
+        bench.press(&off),
+        "SET_LED LED=hood RED=0 GREEN=0 BLUE=0 WHITE=0 SYNC=0"
+    );
+
+    bench.report(&dark);
+
+    let shown = ShownLight::of(&bench.session, "neopixel hood", None);
+
+    assert!(!shown.is_on);
+    assert_eq!(shown.glow, None);
+
+    let on = hood.switched(&bench.session, true);
+    let red = hood.tinted(&bench.session, None, Tint::Red);
+
+    assert_eq!(
+        bench.press(&on),
+        "SET_LED LED=hood RED=1 GREEN=0.5 BLUE=0 WHITE=0 SYNC=0"
+    );
+    assert_eq!(
+        bench.press(&red),
+        "SET_LED LED=hood RED=1 GREEN=0 BLUE=0 WHITE=0 SYNC=0"
+    );
+}
+
+#[test]
+fn two_channels_set_before_the_printer_reports_do_not_undo_each_other() {
+    let mut bench = Bench::live(equipped());
+
+    let hood = lamp(&bench, "neopixel hood");
+
+    let blue = hood.with(&bench.session, None, Channel::Blue, 80.0);
+
+    bench.press(&blue);
+
+    let green = hood.with(&bench.session, None, Channel::Green, 10.0);
+
+    assert_eq!(
+        bench.press(&green),
+        "SET_LED LED=hood RED=1 GREEN=0.1 BLUE=0.8 WHITE=0 SYNC=0"
+    );
+
+    bench.session.closed();
+    bench.connect();
+
+    let red = hood.with(&bench.session, None, Channel::Red, 20.0);
+
+    assert_eq!(
+        bench.press(&red),
+        "SET_LED LED=hood RED=0.2 GREEN=0.5 BLUE=0 WHITE=0 SYNC=0"
+    );
+}
+
+#[test]
+fn a_light_whose_leds_differ_says_so_and_each_is_seen_by_itself() {
+    let mut bench = Bench::live(equipped());
+
+    bench.report(&json!({
+        "neopixel hood": {"color_data": [[0.0, 0.0, 0.25, 0.0], [0.5, 0.0, 0.0, 0.0]]}
+    }));
+
+    let shown = |led| ShownLight::of(&bench.session, "neopixel hood", led);
+
+    assert!(!shown(None).is_even);
+    assert_eq!(shown(None).glow, Some([255, 0, 0]));
+    assert_eq!(shown(Some(0)).glow, Some([0, 0, 255]));
+    assert!((shown(Some(0)).brightness - 25.0).abs() < f64::EPSILON);
+    assert!((shown(Some(0)).share_of(Channel::Blue) - 25.0).abs() < f64::EPSILON);
+}
+
+#[test]
+fn a_macro_is_run_with_what_was_typed_and_an_empty_parameter_is_not_sent() {
+    let mut bench = Bench::live(equipped());
+
+    let all = MacroList::all(&bench.session);
+    let names: Vec<_> = all.iter().map(|known| known.name.as_str()).collect();
+
+    assert_eq!(names, ["LOAD", "M600"]);
+    assert_eq!(all[0].parameters[0].placeholder(), "215");
+
+    let mut load = MacroForm::of(&all[0]);
+
+    assert_eq!(bench.press(&load.run()), "LOAD");
+
+    load.typed(0, " ".to_owned());
+    load.typed(1, "red pla".to_owned());
+
+    assert_eq!(bench.press(&load.run()), "LOAD NAME=\"red pla\"");
+
+    load.typed(0, "2\"3".to_owned());
+
+    assert!(load.problem(0).unwrap().contains("cannot be put into"));
+    assert_eq!(load.problem(1), None);
+    assert!(!bench.session.offer(&load.run()).is_offered());
+
+    let mut change = MacroForm::of(&all[1]);
+
+    change.typed(0, "ten".to_owned());
+
+    assert!(change.problem(0).is_some());
+
+    change.typed(0, "12".to_owned());
+
+    assert_eq!(bench.press(&change.run()), "M600 X12");
+}
+
+#[test]
+fn of_forty_macros_a_few_are_shown_until_they_are_asked_for_or_searched() {
+    let mut status = json!({"configfile": {"settings": {
+        "gcode_macro macro_07": {"gcode": "", "description": "Clean the nozzle"}
+    }}});
+
+    for index in 0..40 {
+        status[format!("gcode_macro MACRO_{index:02}")] = json!({});
+    }
+
+    let bench = Bench::live(status);
+    let all = MacroList::all(&bench.session);
+    let mut list = MacroList::default();
+
+    assert_eq!(list.shown(&all).len(), MacroList::FEW);
+    assert_eq!(list.fold(&all).unwrap(), "Show all 40");
+
+    list.turn_over();
+
+    assert_eq!(list.shown(&all).len(), 40);
+    assert_eq!(list.fold(&all).unwrap(), "Show fewer");
+
+    for (search, found) in [("macro 3", 13), ("Nozzle clean", 1), ("macro_39", 1)] {
+        list.search_for(search.to_owned());
+
+        assert_eq!(list.shown(&all).len(), found, "{search}");
+        assert_eq!(list.fold(&all), None);
+    }
+
+    list.search_for("benchy".to_owned());
+
+    assert_eq!(
+        list.found_nothing(&all).unwrap(),
+        "No macro is about “benchy”"
+    );
+    assert_eq!(list.fold(&all[..5]), None);
 }

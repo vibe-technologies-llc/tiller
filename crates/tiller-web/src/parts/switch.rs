@@ -1,6 +1,7 @@
 use leptos::prelude::*;
 
-use super::{fresh_id, tooltip::Tipped};
+use super::{fresh_id, slider::Handle, tooltip::Tipped};
+use crate::link::{Sent, expect_link};
 
 #[component]
 pub fn Switch(
@@ -46,6 +47,27 @@ pub fn Switch(
                 }
                     .into_any()
             }
+        />
+    }
+}
+
+#[component]
+pub fn HeldSwitch(
+    #[prop(into)] label: Signal<String>,
+    #[prop(into)] is_on: Signal<bool>,
+    #[prop(optional, into)] refused: Signal<Option<String>>,
+    #[prop(into)] on_turn: Callback<bool, Option<Sent>>,
+) -> impl IntoView {
+    let handle = Handle::of_a_switch(expect_link(), refused, on_turn);
+
+    handle.follow_the_answer();
+
+    view! {
+        <Switch
+            label
+            is_on=move || handle.is_on(is_on.get())
+            refused
+            on_turn=move |is_on| handle.turn(is_on)
         />
     }
 }

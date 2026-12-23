@@ -1,4 +1,5 @@
 mod introduction;
+mod lights_asked;
 mod pending;
 
 use std::{collections::VecDeque, fmt, mem, time::Duration};
@@ -21,11 +22,12 @@ use tiller_protocol::{
 
 use self::{
     introduction::Introduction,
+    lights_asked::LightsAsked,
     pending::{Pending, PendingCalls, Step},
 };
 use crate::{
-    Action, Answer, CallError, CallId, Changes, Console, Klippy, Offer, Printer, SessionError,
-    SessionOptions, TemperatureHistory, Ticket, Topic,
+    Action, Answer, CallError, CallId, Changes, Console, Klippy, Light, Offer, Printer,
+    SessionError, SessionOptions, TemperatureHistory, Ticket, Topic,
     action::Order,
     ticket::{Settle, issue},
 };
@@ -76,6 +78,7 @@ pub struct Session {
     host: Option<PrinterInfo>,
     refusal: Option<RpcError>,
     printer: Printer,
+    lights_asked: LightsAsked,
     remembered: Option<Remembered>,
     hostname: Option<String>,
     asked_about: Option<AskedFile>,
@@ -163,6 +166,7 @@ impl Session {
             host: None,
             refusal: None,
             printer: Printer::default(),
+            lights_asked: LightsAsked::default(),
             remembered: options.remembered.take(),
             hostname: None,
             asked_about: None,
@@ -201,6 +205,12 @@ impl Session {
             printer: known.printer.clone(),
             since: known.old_since.unwrap_or(self.now),
         })
+    }
+
+    pub(crate) fn light_as_asked(&self, object: &str) -> Option<&Light> {
+        self.lights_asked
+            .get(object)
+            .or_else(|| self.printer.light(object))
     }
 
     pub(crate) fn now(&self) -> Duration {
@@ -337,7 +347,14 @@ impl Session {
             .map_err(SessionError::NotOffered)?
         {
             Order::EmergencyStop => self.emergency_stop(),
-            Order::Gcode(script) => self.run(now, script),
+
+            Order::Gcode(script) => {
+                let ticket = self.run(now, script)?;
+
+                self.note_the_light(action, &ticket);
+
+                Ok(ticket)
+            }
 
             Order::Move { script, put_back } => {
                 let ticket = self.run(now, script)?;
@@ -353,6 +370,16 @@ impl Session {
             Order::Start { file } => self.call(&StartPrint { filename: file }),
             Order::RestartKlipper => self.call(&RestartKlipper {}),
             Order::RestartFirmware => self.call(&RestartFirmware {}),
+        }
+    }
+
+    fn note_the_light(&mut self, action: &Action, ticket: &Ticket<Acknowledged>) {
+        if let Action::SetLight { object, led, color } = action
+            && let Some(light) = self.light_as_asked(object)
+        {
+            let light = light.clone().set_to(*led, *color);
+
+            self.lights_asked.ask(light, ticket.clone());
         }
     }
 
@@ -499,6 +526,7 @@ impl Session {
 
                 let tells_of_klipper = status.raw(objects::WEBHOOKS).is_some();
 
+                self.lights_asked.reported(&status);
                 self.printer.merge(status);
 
                 if tells_of_klipper {
@@ -784,6 +812,7 @@ impl Session {
         }
 
         self.asked_about = None;
+        self.lights_asked = LightsAsked::default();
 
         let lost = self.printer.forget();
 

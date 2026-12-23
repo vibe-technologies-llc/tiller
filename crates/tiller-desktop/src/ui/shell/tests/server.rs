@@ -202,6 +202,45 @@ impl Server {
         server
     }
 
+    pub fn equipped(job: &str) -> Self {
+        let server = Self::start("ready", job);
+
+        server.equip();
+        server
+    }
+
+    fn equip(&self) {
+        let mut printer = self.printer.lock();
+        let settings = json!({
+            "output_pin psu": {"pwm": false},
+            "neopixel hood": {"color_order": ["GRB"]},
+            "neopixel strip": {"color_order": ["GRB", "GRB"]},
+            "gcode_macro load": {
+                "gcode": "M109 S{params.TEMP|default(215)}\nM117 {params.NAME}"
+            }
+        });
+        let objects = json!({
+            "fan": {"speed": 0.4, "rpm": 1_200.0},
+            "heater_fan hotend": {"speed": 1.0, "rpm": null},
+            "output_pin psu": {"value": 0.0},
+            "neopixel hood": {"color_data": [[1.0, 0.5, 0.0, 0.0]]},
+            "neopixel strip": {"color_data": [[0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0]]},
+            "gcode_macro LOAD": {},
+            "gcode_macro PARK": {},
+            "gcode_macro _INSIDE": {}
+        });
+
+        printer.status["configfile"]["settings"]
+            .as_object_mut()
+            .unwrap()
+            .extend(settings.as_object().unwrap().clone());
+        printer
+            .status
+            .as_object_mut()
+            .unwrap()
+            .extend(objects.as_object().unwrap().clone());
+    }
+
     pub fn that_forces_logins() -> Self {
         let server = Self::start("ready", "standby");
 
@@ -221,6 +260,17 @@ impl Server {
         let printer = self.printer.lock();
 
         printer.heard.iter().filter(|said| *said == wanted).count()
+    }
+
+    pub fn heard_of(&self, command: &str) -> Vec<String> {
+        let printer = self.printer.lock();
+
+        printer
+            .heard
+            .iter()
+            .filter(|said| said.split_whitespace().next() == Some(command))
+            .cloned()
+            .collect()
     }
 
     pub fn refuse_scripts(&self, words: &'static str) {

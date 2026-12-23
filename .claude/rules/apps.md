@@ -35,6 +35,14 @@ browser has every control someone in the native app has.
 - **`JobCard` is a print as the dashboard shows it**, running or ended, with the one `Deed` that comes next. `Thermal` is a row
   of the temperatures, `ShownTemperature` what changes in it, so that the rows stand still while a reading moves. `Blank`
   words a card with nothing in it.
+- **`Output` is a fan or a pin as a row**, and its `Knob` says what draws it: a slider, a switch, or only what is read, for what
+  Klipper drives by itself. `ShownOutput` is what changes in it. A card with nothing in it is left out here, since most
+  printers lack one kind or another.
+- **`Lamp` is a light as it is set, the whole chain or one LED**, and `ShownLight` what it shines with. Dimming keeps the
+  hue. `Tint` is the ready colours, offered only where red, green and blue are all there.
+- **`MacroList` leaves out the hidden macros, folds and searches**, `MacroForm` holds what is typed for one: an empty
+  parameter is not sent, its default is the field's example, and what G-code cannot carry is told at the field. A macro
+  with parameters opens them, "Run…", one without runs at a press.
 - **`Chart` works out the curves**: strokes, marks and the places of the names in the pixels it is given, and `in_words`. An app
   only draws them. `ChartMoment` reads all lines at one moment, for a pointer and the arrow keys alike.
 - **The first six thermals have a line**, in the order of the rows, since a theme has six colours for them.
@@ -88,6 +96,9 @@ the time since the Unix epoch; the console shows it beside the server's own.
 - **`color_data` always has four numbers for each LED.** Which of them exist is in the settings: the `led` section's
   pins, `color_order` for each neopixel. A channel an LED lacks reads as dark and is refused. `SET_LED` goes with
   `SYNC=0`, or it would wait for the queued moves and wake an idle printer.
+- **`SET_LED` sets every channel, also those not named**, so a change of one is made to the light as it was last asked for:
+  `light_as_asked` answers from that until the printer has reported after the answer. Two sliders let go in quick
+  succession would otherwise undo each other. A `Led` also keeps the colour it was last lit with, for switching it on again.
 - **`Printer`'s views are kept, not computed on reading.** A new one is refreshed in `Printer::merge` for
   the objects it depends on.
 - **`known()` is what a header draws**: the live printer or, once the connection or Klipper is gone, the last one

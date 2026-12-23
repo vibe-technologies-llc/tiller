@@ -77,11 +77,16 @@ impl Klippy {
     }
 
     pub(super) fn set_pin(&mut self, command: &Command) -> Outcome {
-        command.choice("PIN", &["caselight"])?;
-
-        self.outputs.caselight = command
+        let pin = command.choice("PIN", &["caselight", "supply"])?;
+        let value = command
             .number_within("VALUE", 0.0, 1.0)?
             .ok_or(Refusal::PinWithoutValue)?;
+
+        match pin {
+            "supply" if ![0.0, 1.0].contains(&value) => return Err(Refusal::PinNeitherOnNorOff),
+            "supply" => self.outputs.supply = value,
+            _ => self.outputs.caselight = value,
+        }
 
         DONE
     }

@@ -40,6 +40,12 @@ Every page is built this way.
   follows from its content, at the height measured last. It measures again only when the card itself is notified, so what
   changes the height of a view inside is watched by the card. A cached view is laid out as a root, so it states its width
   (`w_full`) or shrinks to its content. `a_temperature_redraws_its_own_row_and_nothing_else` holds it.
+- **`Kept::inside` is for a row whose own height changes**: it wakes the card, which is then measured anew, while the other
+  rows stay cached. `follow_what_there_is` keeps the rows of what is still there.
+- **A cached view is drawn once more on the first frame after it was measured**, so a test that counts lets one reading
+  pass first.
+- **`Grip` holds what was let go until the printer reports**, for a `Slider` and a `HeldSwitch`. It calls out only after the
+  view is free again, so the callback may read or change the view.
 - **A page is a file in `ui/pages/`, and each of its cards a file in the folder of the page.** `PageArea` builds the page
   shown and drops the one left.
 - **A view's own state** (a field being typed, a scroll) stays in the view.

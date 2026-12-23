@@ -1,11 +1,18 @@
 use gpui::{
-    App, ElementId, IntoElement, RenderOnce, Role, SharedString, Toggled, Window, div, prelude::*,
-    px,
+    App, Context, ElementId, IntoElement, Render, RenderOnce, Role, SharedString, Toggled, Window,
+    div, prelude::*, px,
 };
 
-use crate::ui::{
-    parts::{reach::Reach, tooltip::Tooltip},
-    skin::Skin,
+use crate::{
+    connection::Answer,
+    ui::{
+        parts::{
+            grip::{Grip, Gripped},
+            reach::Reach,
+            tooltip::Tooltip,
+        },
+        skin::Skin,
+    },
 };
 
 type OnTurn = Box<dyn Fn(bool, &mut Window, &mut App)>;
@@ -111,4 +118,71 @@ impl RenderOnce for Switch {
                     .on_click(move |_, window, cx| (self.on_turn)(!is_on, window, cx)),
             })
     }
+}
+
+pub struct HeldSwitch {
+    label: SharedString,
+    is_on: bool,
+    refused: Option<SharedString>,
+    grip: Grip,
+}
+
+impl Gripped for HeldSwitch {
+    fn grip(&mut self) -> &mut Grip {
+        &mut self.grip
+    }
+}
+
+impl HeldSwitch {
+    pub fn new(
+        label: impl Into<SharedString>,
+        is_on: bool,
+        on_turn: impl Fn(bool, &mut Window, &mut App) -> Option<Answer> + 'static,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        Self {
+            label: label.into(),
+            is_on,
+            refused: None,
+            grip: Grip::new(
+                move |value, window, cx| on_turn(value > 0.0, window, cx),
+                cx,
+            ),
+        }
+    }
+
+    pub fn report(&mut self, is_on: bool, cx: &mut Context<Self>) {
+        if self.is_on != is_on {
+            self.is_on = is_on;
+            cx.notify();
+        }
+    }
+
+    pub fn refuse(&mut self, reason: Option<SharedString>, cx: &mut Context<Self>) {
+        if self.refused != reason {
+            self.refused = reason;
+            cx.notify();
+        }
+    }
+
+    pub fn is_on(&self) -> bool {
+        self.grip.shown(as_a_value(self.is_on)) > 0.0
+    }
+}
+
+impl Render for HeldSwitch {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let held = cx.entity();
+        let turn = move |is_on, window: &mut Window, cx: &mut App| {
+            held.update(cx, |held, cx| {
+                held.grip.send(as_a_value(is_on), window, cx);
+            });
+        };
+
+        Switch::new("switch", self.label.clone(), self.is_on(), turn).refused(self.refused.clone())
+    }
+}
+
+fn as_a_value(is_on: bool) -> f64 {
+    f64::from(u8::from(is_on))
 }

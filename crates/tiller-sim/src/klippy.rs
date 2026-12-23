@@ -68,6 +68,7 @@ struct Outputs {
     exhaust: f64,
     hotend_fan: f64,
     caselight: f64,
+    supply: f64,
 }
 
 #[derive(Clone, Copy, Debug)]

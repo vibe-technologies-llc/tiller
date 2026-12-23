@@ -126,6 +126,7 @@ fn sections(gcodes: &Path) -> Map<String, Value> {
             "off_below": 0.0
         },
         "output_pin caselight": {"pin": "PB1", "pwm": true, "scale": 1.0, "value": 0.0},
+        "output_pin supply": {"pin": "PB2", "pwm": false, "value": 0.0},
         LED_OBJECT: {
             "pin": "PB0",
             "chain_count": CHAIN_COUNT,

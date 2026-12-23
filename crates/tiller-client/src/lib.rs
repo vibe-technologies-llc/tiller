@@ -13,9 +13,13 @@ mod history;
 mod hold;
 mod icon;
 mod job_card;
+mod lamp;
+mod macro_form;
+mod macro_list;
 mod notice;
 mod notices;
 mod options;
+mod output;
 mod page;
 mod picture;
 mod printer;
@@ -29,6 +33,7 @@ mod signing_in;
 mod step;
 mod strides;
 mod summary;
+mod tell_apart;
 mod thermals;
 mod ticket;
 mod trouble;
@@ -50,9 +55,13 @@ pub use self::{
     hold::Hold,
     icon::Icon,
     job_card::{Deed, Fact, JobCard},
+    lamp::{Lamp, ShownLight, Tint},
+    macro_form::MacroForm,
+    macro_list::MacroList,
     notice::Notice,
     notices::{Notices, Told},
     options::SessionOptions,
+    output::{Knob, Output, ShownOutput},
     page::Page,
     picture::{LARGEST_PICTURE, LONGEST_SIDE},
     printer::{

@@ -3,6 +3,7 @@ pub mod card;
 pub mod choice;
 pub mod dialog;
 pub mod empty;
+pub mod glow;
 pub mod icon;
 pub mod list;
 pub mod menu;
@@ -13,6 +14,7 @@ pub mod slider;
 pub mod switch;
 pub mod tabs;
 pub mod target_field;
+pub mod text_field;
 pub mod toast;
 pub mod tooltip;
 

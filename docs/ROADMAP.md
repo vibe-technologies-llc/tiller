@@ -85,8 +85,6 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[S] Keys in a real secret store.** The Secret Service code has only met the desktop skill's pretender, the one for
   the Keychain and the Credential Manager has only been compiled. **Done when**, with the owner present, a printer that
   asks for a login is followed after a restart on GNOME, KDE, Windows and macOS, and a dismissed prompt is told in words.
-- **[M] Fans, outputs, lights and macros on the dashboard.** With `Dial` where one can be set, macros with their parameters.
-  In both. **Done when** a light is dimmed and a macro run with a parameter from the dashboard.
 - **[M] [needs: Settings and themes] The dashboard laid out by its owner.** Which cards, in what order and how wide, and
   temperature presets that set several heaters with one press. In both. **Done when** a card moved and a preset saved in
   one app are there in the other.
@@ -272,7 +270,7 @@ what has to land first. Sections are in the order to work through them, and so a
   events, with a camera picture. **Done when** each is tested against a pretend service.
 - **[M] MQTT.** Status out, API in, Home Assistant discovery. **Done when** a broker in
   a test sees a print.
-- **[L] [needs: Fans, outputs, lights and macros on the dashboard] Addressable lights.** ARGB strips built in, those on Klipper's
+- **[L] Addressable lights.** ARGB strips built in, those on Klipper's
   own pins (`neopixel`, `dotstar`) and those on a WLED controller. A page in both apps: the strip drawn as it is, divided into
   named parts (chamber, logo, nozzle), colour and brightness for each, scenes, and what the light does by itself: heating as a
   bar that fills, progress along the strip, paused, failed, done, off after a while. Works with nothing set up but which strip,

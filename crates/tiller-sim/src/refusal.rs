@@ -86,6 +86,8 @@ pub enum Refusal {
 
     #[error("SET_PIN command must specify VALUE or TEMPLATE")]
     PinWithoutValue,
+    #[error("Invalid pin value")]
+    PinNeitherOnNorOff,
     #[error("SET_FAN_SPEED must specify SPEED or TEMPLATE")]
     FanWithoutSpeed,
 

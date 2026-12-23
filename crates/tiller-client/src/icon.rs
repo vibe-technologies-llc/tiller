@@ -49,6 +49,7 @@ icons! {
     Plus = "plus",
     Minus = "minus",
     Down = "down",
+    Up = "up",
     Printer = "printer",
     Pencil = "pencil",
     Key = "key",

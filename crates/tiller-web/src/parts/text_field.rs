@@ -1,0 +1,48 @@
+use leptos::{ev::KeyboardEvent, prelude::*};
+
+use super::fresh_id;
+
+#[component]
+pub fn TextField(
+    #[prop(into)] label: Signal<String>,
+    #[prop(optional, into)] placeholder: String,
+    #[prop(into)] value: Signal<String>,
+    #[prop(optional, into)] problem: Signal<Option<String>>,
+    #[prop(into)] on_type: Callback<String>,
+    #[prop(optional, into)] on_enter: Option<Callback<()>>,
+) -> impl IntoView {
+    let field_id = fresh_id("text");
+    let problem_id = fresh_id("problem");
+
+    let take_key = move |event: KeyboardEvent| {
+        if event.key() == "Enter"
+            && !event.repeat()
+            && let Some(on_enter) = on_enter
+        {
+            on_enter.run(());
+        }
+    };
+
+    view! {
+        <div class="field">
+            <label for=field_id.clone()>{label}</label>
+            <input
+                id=field_id
+                class="text-field"
+                type="text"
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck="false"
+                placeholder=placeholder
+                aria-invalid=move || problem.read().is_some().then_some("true")
+                aria-describedby=problem_id.clone()
+                prop:value=value
+                on:input=move |event| on_type.run(event_target_value(&event))
+                on:keydown=take_key
+            />
+            <p class="field-problem" id=problem_id aria-live="polite">
+                {problem}
+            </p>
+        </div>
+    }
+}

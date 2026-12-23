@@ -1,6 +1,7 @@
-use std::collections::HashMap;
-
-use crate::{Action, Dial, Heater, Scale, Sensor, Session, format};
+use crate::{
+    Action, Dial, Heater, Scale, Sensor, Session, format,
+    tell_apart::{Named, tell_apart},
+};
 
 const WITHOUT_A_LIMIT: Scale = Scale {
     lowest: 0.0,
@@ -87,17 +88,13 @@ fn scale_of(dial: Option<Dial>) -> Scale {
     dial.map_or(WITHOUT_A_LIMIT, |dial| dial.scale)
 }
 
-fn tell_apart(thermals: &mut [Thermal]) {
-    let mut counted: HashMap<String, usize> = HashMap::new();
-
-    for thermal in thermals.iter() {
-        *counted.entry(thermal.name.clone()).or_default() += 1;
+impl Named for Thermal {
+    fn object(&self) -> &str {
+        &self.object
     }
 
-    for thermal in thermals {
-        if counted[&thermal.name] > 1 {
-            thermal.name.clone_from(&thermal.object);
-        }
+    fn name(&mut self) -> &mut String {
+        &mut self.name
     }
 }
 

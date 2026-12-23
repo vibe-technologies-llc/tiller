@@ -126,6 +126,7 @@ async fn outputs_are_set_and_wrong_names_are_told_apart() {
     client
         .script(
             "SET_PIN PIN=caselight VALUE=0.4\n\
+             SET_PIN PIN=supply VALUE=1\n\
              SET_FAN_SPEED FAN=exhaust SPEED=0.6\n\
              SET_HEATER_TEMPERATURE HEATER=heater_bed TARGET=50\n\
              SET_GCODE_VARIABLE MACRO=START_PRINT VARIABLE=bed_temp VALUE=\"[70, 'PETG']\"",
@@ -137,6 +138,7 @@ async fn outputs_are_set_and_wrong_names_are_told_apart() {
     let status = bench.simulator.status();
 
     assert_eq!(status.raw("output_pin caselight").unwrap()["value"], 0.4);
+    assert_eq!(status.raw("output_pin supply").unwrap()["value"], 1.0);
     assert_eq!(status.raw("fan_generic exhaust").unwrap()["speed"], 0.6);
     assert_eq!(status.raw(HEATER_BED).unwrap()["target"], 50.0);
     assert_eq!(
@@ -147,8 +149,9 @@ async fn outputs_are_set_and_wrong_names_are_told_apart() {
     for (script, words) in [
         (
             "SET_PIN PIN=laser VALUE=1",
-            "The value 'laser' is not valid for PIN. Options: 'caselight'",
+            "The value 'laser' is not valid for PIN. Options: 'caselight', 'supply'",
         ),
+        ("SET_PIN PIN=supply VALUE=0.5", "Invalid pin value"),
         (
             "SET_PIN PIN=caselight VALUE=2",
             "Error on 'SET_PIN PIN=caselight VALUE=2': VALUE must have maximum of 1.0",

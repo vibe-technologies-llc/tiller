@@ -6,14 +6,17 @@ use std::sync::{
 use leptos::prelude::*;
 use serde_json::{Value, json};
 use tiller_client::{
-    Action, Axis, JobCard, Session, SessionOptions, Stride, Strides, Thermal, Tuning,
+    Action, Axis, JobCard, Lamp, Output, Session, SessionOptions, Stride, Strides, Thermal, Tuning,
 };
 use tiller_protocol::{Request, calls::server::ClientKind};
 
 use super::{
     chart::follow_the_curve,
     extrude_and_tune::{follow_the_dial, follow_the_z_offset},
+    lights::{LampHandle, follow_the_light},
+    macros::{MacroEntry, follow_the_macros},
     moves::follow_the_axis,
+    outputs::follow_the_output,
     print::follow_the_print,
     temperatures::follow_the_temperature,
 };
@@ -133,6 +136,33 @@ fn idle() -> Value {
         "print_stats": {"state": "standby"},
         "pause_resume": {"is_paused": false}
     })
+}
+
+fn equipped() -> Value {
+    json!({
+        "configfile": {"settings": {
+            "output_pin psu": {"pwm": false},
+            "neopixel hood": {"color_order": ["GRB"]},
+            "gcode_macro load": {
+                "gcode": "M109 S{params.TEMP|default(215)}\nM117 {params.NAME}"
+            }
+        }},
+        "fan": {"speed": 0.4, "rpm": 1_200.0},
+        "heater_fan hotend": {"speed": 1.0, "rpm": null},
+        "output_pin psu": {"value": 0.0},
+        "neopixel hood": {"color_data": [[1.0, 0.5, 0.0, 0.0]]},
+        "gcode_macro LOAD": {},
+        "print_stats": {"filename": "benchy.gcode", "state": "printing"}
+    })
+}
+
+fn output(bench: &Bench, object: &str) -> Output {
+    bench
+        .link
+        .read(Output::all)
+        .into_iter()
+        .find(|output| output.object == object)
+        .unwrap()
 }
 
 fn usual(strides: &Strides) -> &Stride {
@@ -386,4 +416,113 @@ fn a_slider_that_is_refused_stays_where_the_printer_has_it() {
         Tuning::Flow.set_to(handle.shown(100.0)),
         Action::SetFlow(1.0)
     );
+}
+
+#[test]
+fn a_light_is_dimmed_with_one_command_once_the_slider_is_let_go() {
+    let bench = Bench::with(equipped());
+    let link = bench.link;
+    let lamp = LampHandle::new(link, link.read(Lamp::all).remove(0));
+
+    let slider = Handle::new(
+        link,
+        Signal::stored(None),
+        Callback::new(move |percent| lamp.dim(percent)),
+    );
+
+    for percent in [90.0, 60.0, 40.0] {
+        slider.drag(percent);
+    }
+
+    assert_eq!(bench.answer_everything(), []);
+
+    slider.release(40.0);
+
+    assert_eq!(
+        scripts(&bench.answer_everything()),
+        ["SET_LED LED=hood RED=0.4 GREEN=0.2 BLUE=0 SYNC=0"]
+    );
+}
+
+#[test]
+fn a_pin_is_switched_and_shows_it_before_the_printer_reports() {
+    let bench = Bench::with(equipped());
+    let link = bench.link;
+    let supply = output(&bench, "output_pin psu");
+
+    let switch = Handle::of_a_switch(
+        link,
+        Signal::stored(None),
+        Callback::new(move |is_on| link.press(&supply.turned(is_on))),
+    );
+
+    switch.turn(true);
+
+    assert!(switch.is_on(false));
+    assert_eq!(
+        scripts(&bench.answer_everything()),
+        ["SET_PIN PIN=psu VALUE=1"]
+    );
+}
+
+#[test]
+fn a_fan_klipper_drives_cannot_be_set() {
+    let bench = Bench::with(equipped());
+    let hotend = output(&bench, "heater_fan hotend");
+
+    assert!(bench.link.press(&hotend.set_to(50.0)).is_none());
+    assert_eq!(bench.answer_everything(), []);
+}
+
+#[test]
+fn a_macro_is_run_with_what_was_typed_and_without_what_was_not() {
+    let bench = Bench::with(equipped());
+    let load = follow_the_macros(bench.link).get_untracked().remove(0);
+
+    let entry = MacroEntry::new(bench.link, Controls::new(bench.link), &load);
+
+    entry.take(1, "PLA; M112".to_owned());
+    entry.enter();
+
+    assert_eq!(bench.answer_everything(), []);
+
+    entry.take(1, "red pla".to_owned());
+    entry.enter();
+    entry.enter();
+
+    assert_eq!(
+        scripts(&bench.answer_everything()),
+        ["LOAD NAME=\"red pla\""]
+    );
+}
+
+#[test]
+fn a_reading_of_an_output_or_a_light_redraws_its_own_row() {
+    let bench = Bench::with(equipped());
+    let follow = |object: &str| counted(follow_the_output(bench.link, object.to_owned()));
+    let light = counted(follow_the_light(
+        bench.link,
+        "neopixel hood".to_owned(),
+        Signal::stored(None),
+    ));
+    let (fan, supply) = (follow("fan"), follow("output_pin psu"));
+    let rows = counted(bench.link.follow(Feed::Printer, Output::all));
+    let lamps = counted(bench.link.follow(Feed::Printer, Lamp::all));
+    let macros = counted(follow_the_macros(bench.link));
+
+    let still = [&supply, &rows, &lamps, &macros];
+    let before = still.map(draws);
+    let (fan_before, light_before) = (draws(&fan), draws(&light));
+
+    bench.report(&json!({"fan": {"rpm": 1_300.0}}));
+
+    assert_eq!((draws(&fan), draws(&light)), (fan_before + 1, light_before));
+
+    bench.report(&json!({"neopixel hood": {"color_data": [[0.0, 0.0, 1.0, 0.0]]}}));
+
+    assert_eq!(
+        (draws(&fan), draws(&light)),
+        (fan_before + 1, light_before + 1)
+    );
+    assert_eq!(still.map(draws), before);
 }

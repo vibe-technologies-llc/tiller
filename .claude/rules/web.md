@@ -50,11 +50,16 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
   returning its memo (`follow_the_print`), which the tests count.
 - **Tests run natively**, over `Link::over(session)`, which has no socket: the bench takes the frames and answers them. The
   clock of the browser is `browser/still_clock.rs` there.
-- **The dashboard has two columns from 1200 px**, as in the desktop app: the print and what tunes it, then the machine. A
+- **The dashboard has two columns from 1200 px**, as in the desktop app: the print, what tunes it, the outputs and the
+  lights, then the temperatures, the moves and last the macros, the longest. A
   card goes into one of the two `.dashboard-column`s, which follow each other on a narrower screen.
 
 # The shell and its parts
 
+- **`Handle` holds what was let go until the printer reports**, for a `Slider` and a `HeldSwitch`. A plain `Switch` is for what
+  the page itself decides.
+- **The rows of the macros all stay in the page**, `hidden` while folded away or not found, so what was typed into one is
+  still there after a search.
 - **Links are plain `<a href>`.** `Router` catches the clicks it can serve and leaves modified ones to the browser.
   It is ours because ten flat pages do not need `leptos_router`.
 - **Dialogs are drawn into `#dialogs`**, and what lies in `.behind-dialogs` turns `inert`, which keeps focus in.

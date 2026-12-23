@@ -635,6 +635,29 @@ a {
   display: none;
 }
 
+.text-field {
+  width: 100%;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  outline: 0;
+  background: var(--ground);
+}
+
+.text-field:focus {
+  border-color: var(--accent);
+}
+
+.text-field[aria-invalid] {
+  border-color: var(--warning);
+}
+
+.text-field::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
 .number-field {
   display: flex;
   align-items: center;
@@ -676,8 +699,19 @@ a {
 
 .slider-head {
   display: flex;
+  gap: 12px;
   align-items: baseline;
-  justify-content: space-between;
+}
+
+.slider-head > label {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.slider-aside {
+  color: var(--muted);
+  font-size: 12px;
 }
 
 .slider-box {
@@ -837,7 +871,7 @@ a {
   flex: 1;
 }
 
-.card-body > .tipped:has(.switch) {
+:is(.card-body, .outputs > li, .lamp-head) > .tipped:has(.switch) {
   display: flex;
 }
 
@@ -887,6 +921,18 @@ a {
 
 .switch[aria-disabled="true"] .switch-track::before {
   background: var(--muted);
+}
+
+.glow {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--muted);
+  border-radius: 50%;
+}
+
+.glow[data-lit] {
+  background: var(--glow);
 }
 
 .tabs {
@@ -1195,6 +1241,126 @@ button.row:hover {
 
 .z-offset[data-old] > .number {
   color: var(--muted);
+}
+
+.fold {
+  margin-left: -15px;
+}
+
+.outputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  gap: 16px 32px;
+  align-items: start;
+}
+
+.output-shown {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+}
+
+.output-name {
+  flex: 1;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+:is(.outputs, .lamp)[data-old] .number {
+  color: var(--muted);
+}
+
+.lamp {
+  display: grid;
+  gap: 8px;
+}
+
+.lamp + .lamp {
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.lamp-head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.lamp-head > .tipped {
+  flex: 1;
+}
+
+.lamp-colours {
+  display: grid;
+  gap: 16px;
+}
+
+.tints {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.tints :is(.tipped, .button) {
+  width: 100%;
+}
+
+.tints .button {
+  justify-content: start;
+  padding: 0 10px;
+}
+
+.channels {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  gap: 8px 32px;
+}
+
+.macros {
+  display: grid;
+}
+
+.macro {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  min-height: 52px;
+  padding: 7px 0;
+  border-top: 1px solid var(--border);
+}
+
+.macro:nth-child(1 of :not([hidden])) {
+  border-top: 0;
+}
+
+.macro[hidden] {
+  display: none;
+}
+
+.macro-name {
+  overflow-wrap: anywhere;
+}
+
+.macro-words {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.macro-form {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(auto-fill, minmax(min(160px, 100%), 1fr));
+  gap: 12px;
+  align-items: start;
+  padding-bottom: 9px;
+}
+
+.macro-form > .tipped {
+  grid-column: 1 / -1;
+  justify-self: end;
 }
 
 .print {
@@ -1811,6 +1977,11 @@ button.row:hover {
     height: 44px;
   }
 
+  .tints {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .text-field,
   .number-field > input,
   .target-field > input {
     height: 44px;

@@ -424,6 +424,10 @@ impl Action {
     }
 }
 
+pub(crate) fn fitting_argument(macro_name: &str, key: &str, value: &str) -> Result<(), Reason> {
+    script::macro_call(macro_name, std::iter::once((key, value))).map(|_| ())
+}
+
 fn printed(printer: &Printer) -> &str {
     match printer.job().name() {
         "" => "the print",

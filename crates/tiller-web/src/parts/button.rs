@@ -2,6 +2,7 @@ use leptos::{ev::KeyboardEvent, prelude::*};
 
 use super::{
     fresh_id,
+    glow::Glow,
     icon::{Glyph, Icon},
     tooltip::Tipped,
 };
@@ -26,6 +27,14 @@ impl Look {
     }
 }
 
+fn in_words(is_so: bool) -> &'static str {
+    if is_so { "true" } else { "false" }
+}
+
+fn way_to_go(is_open: bool) -> Icon {
+    if is_open { Icon::Up } else { Icon::Down }
+}
+
 fn ignore_a_held_key(event: &KeyboardEvent) {
     if event.repeat() && event.key() == "Enter" {
         event.prevent_default();
@@ -37,6 +46,8 @@ pub fn Button(
     #[prop(into)] label: Signal<String>,
     #[prop(optional, into)] look: Signal<Look>,
     #[prop(default = None, into)] icon: Option<Icon>,
+    #[prop(default = None, into)] glow: Option<[u8; 3]>,
+    #[prop(optional, into)] expanded: Signal<Option<bool>>,
     #[prop(optional, into)] spoken: Signal<Option<String>>,
     #[prop(optional, into)] refused: Signal<Option<String>>,
     #[prop(optional)] is_first: bool,
@@ -65,6 +76,7 @@ pub fn Button(
                         type="button"
                         class=move || look.get().class()
                         aria-label=spoken
+                        aria-expanded=move || expanded.get().map(in_words)
                         aria-disabled=move || refused.read().is_some().then_some("true")
                         aria-busy=move || is_busy.get().then_some("true")
                         aria-describedby=move || {
@@ -75,7 +87,11 @@ pub fn Button(
                         on:click=press
                     >
                         {icon.map(|icon| view! { <Glyph icon /> })}
+                        {glow.map(|glow| view! { <Glow glow=Some(glow) /> })}
                         <span>{label}</span>
+                        {move || {
+                            expanded.get().map(|is_open| view! { <Glyph icon=way_to_go(is_open) /> })
+                        }}
                     </button>
                 }
                     .into_any()

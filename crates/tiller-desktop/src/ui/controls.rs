@@ -214,7 +214,7 @@ impl ActionButton {
         self.turn_into(step.action.clone(), &step.shown, cx);
     }
 
-    fn press(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn press(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.waiting.is_some() && !self.action.adds_up() {
             return;
         }

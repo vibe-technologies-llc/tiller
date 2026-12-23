@@ -12,6 +12,7 @@ use crate::ui::{
         card::Card,
         choice::Choice,
         empty::Empty,
+        glow::Glow,
         icon::{Glyph, Icon},
         labelled::Labelled,
         list::{Chosen, List},
@@ -61,6 +62,7 @@ pub struct Showcase {
     list: Entity<List>,
     is_sensing: bool,
     is_lit: bool,
+    is_open: bool,
     tab: usize,
     step: usize,
     said: String,
@@ -154,6 +156,7 @@ impl Showcase {
             list,
             is_sensing: true,
             is_lit: false,
+            is_open: false,
             tab: 0,
             step: 1,
             said: "Nothing chosen yet".to_owned(),
@@ -242,7 +245,12 @@ impl Showcase {
         };
 
         [
-            cx.new(|cx| Slider::new("Part fan", 40.0, PERCENT, "%", released, cx)),
+            cx.new(|cx| {
+                let mut slider = Slider::new("Part fan", 40.0, PERCENT, "%", released, cx);
+
+                slider.note(Some("1240 rpm".into()), cx);
+                slider
+            }),
             cx.new(|cx| {
                 Slider::new("Chamber fan", 70.0, PERCENT, "%", |_, _, _| None, cx)
                     .refused("Klipper controls this by itself")
@@ -250,7 +258,9 @@ impl Showcase {
         ]
     }
 
-    fn buttons(&self) -> Card {
+    fn buttons(&self, cx: &Context<Self>) -> Card {
+        let showcase = cx.entity();
+
         Card::new("Buttons")
             .tool(Button::icon_only("refresh", "Refresh", Icon::Restart).on_press(|_, _| {}))
             .child(
@@ -275,6 +285,21 @@ impl Showcase {
                         Button::new("with-icon", "With an icon")
                             .icon(Icon::Restart)
                             .on_press(|_, _| {}),
+                    )
+                    .child(
+                        Button::new("with-colour", "With a colour")
+                            .glowing([255, 102, 0])
+                            .on_press(|_, _| {}),
+                    )
+                    .child(
+                        Button::new("with-more", "With more below")
+                            .expanded(self.is_open)
+                            .on_press(move |_, cx| {
+                                showcase.update(cx, |showcase, cx| {
+                                    showcase.is_open = !showcase.is_open;
+                                    cx.notify();
+                                });
+                            }),
                     ),
             )
             .child(
@@ -361,6 +386,13 @@ impl Showcase {
                 turned(|showcase, is_on| showcase.is_lit = is_on),
             ))
             .child(Switch::new("power", "Power", true, |_, _, _| {}).refused(Some(REFUSED)))
+            .child(
+                cluster()
+                    .child(Glow::new(Some([255, 153, 64])))
+                    .child("A light that is on")
+                    .child(Glow::new(None))
+                    .child("and one that is off"),
+            )
             .child(Tabs::new(
                 "tabs",
                 "Files",
@@ -425,7 +457,7 @@ impl Render for Showcase {
         let choices = self.choices(skin, cx);
 
         let left = column()
-            .child(self.buttons())
+            .child(self.buttons(cx))
             .child(texts)
             .child(numbers)
             .child(self.overlays());

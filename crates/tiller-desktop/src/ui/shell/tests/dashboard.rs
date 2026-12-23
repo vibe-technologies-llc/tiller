@@ -1,5 +1,10 @@
-use gpui::{Entity, Modifiers, MouseButton, TestAppContext, point, px, size};
+use std::time::Duration;
+
+use gpui::{
+    Entity, Modifiers, MouseButton, TestAppContext, TestBackgroundExecutorExt as _, point, px, size,
+};
 use serde_json::{Value, json};
+use tiller_client::ShownOutput;
 
 use super::{Bench, server::Server};
 use crate::ui::pages::{Dashboard, Draws};
@@ -17,6 +22,8 @@ const X_FORTH: &str = "Move X by +10 mm";
 const X_FAR_BACK: &str = "Move X by -50 mm";
 const X_FAR: &str = "Step of X and Y, mm 50";
 const Z_FORTH: &str = "Move Z by +1 mm";
+const BRIGHTNESS: &str = "Brightness";
+const UNTIL_IT_SHOWS_THE_REPORT: Duration = Duration::from_secs(1);
 const TARGETS: [&str; 4] = ["7", "70", "110", "0"];
 
 impl Bench {
@@ -51,6 +58,56 @@ impl Bench {
         bench.window.simulate_resize(size(px(1280.0), px(1600.0)));
         bench.settle();
         bench
+    }
+
+    fn equipped(cx: &mut TestAppContext, server: &Server) -> Self {
+        let bench = Self::live(cx, server);
+
+        bench.window.simulate_resize(size(px(1280.0), px(2400.0)));
+        bench.settle();
+        bench
+    }
+
+    fn drag_to_the_middle(&mut self, slider: &'static str) {
+        let track = self.window.debug_bounds(slider).unwrap();
+        let nothing_held = Modifiers::default();
+
+        self.window
+            .simulate_mouse_down(track.origin, MouseButton::Left, nothing_held);
+        self.window
+            .simulate_mouse_move(track.center(), MouseButton::Left, nothing_held);
+        self.settle();
+    }
+
+    fn let_go_of(&mut self, slider: &'static str) {
+        let track = self.window.debug_bounds(slider).unwrap();
+
+        self.window
+            .simulate_mouse_up(track.center(), MouseButton::Left, Modifiers::default());
+        self.settle();
+    }
+
+    fn has_the_pin_on(&mut self) -> bool {
+        let connection = self.connection().unwrap();
+
+        self.window.read(|cx| {
+            connection
+                .read(cx)
+                .read(|session| ShownOutput::of(session, "output_pin psu").is_on())
+        })
+    }
+
+    fn turn_the_fan_and_the_light(&mut self, server: &Server, rpm: f64, blue: f64) {
+        let before = self.draws();
+
+        server.report(&json!({"fan": {"rpm": rpm}}));
+        self.until("the fan is drawn", |bench| {
+            bench.draws().outputs[0] > before.outputs[0]
+        });
+        server.report(&json!({"neopixel hood": {"color_data": [[0.0, 0.0, blue, 0.0]]}}));
+        self.until("the light is drawn", |bench| {
+            bench.draws().lights[0] > before.lights[0]
+        });
     }
 
     fn move_the_head(&mut self, server: &Server, x: f64) {
@@ -412,4 +469,149 @@ fn the_speed_is_sent_when_its_slider_is_let_go(cx: &mut TestAppContext) {
         .window
         .simulate_mouse_up(past_the_end, MouseButton::Left, nothing_held);
     bench.until("the speed is heard", |_| server.heard("M220 S200") == 1);
+}
+
+#[gpui::test]
+fn a_light_is_dimmed_with_one_command_once_its_slider_is_let_go(cx: &mut TestAppContext) {
+    let server = Server::equipped("printing");
+    let mut bench = Bench::equipped(cx, &server);
+
+    server.report(&json!({"neopixel strip": null}));
+    bench.drag_to_the_middle(BRIGHTNESS);
+
+    assert_eq!(server.heard_of("SET_LED"), Vec::<String>::new());
+
+    bench.let_go_of(BRIGHTNESS);
+    bench.until("the light is heard", |_| {
+        !server.heard_of("SET_LED").is_empty()
+    });
+
+    assert_eq!(
+        server.heard_of("SET_LED"),
+        ["SET_LED LED=strip RED=0.5 GREEN=0.5 BLUE=0.5 SYNC=0"]
+    );
+}
+
+#[gpui::test]
+fn a_colour_is_set_for_one_led_or_for_all(cx: &mut TestAppContext) {
+    let server = Server::equipped("printing");
+    let mut bench = Bench::equipped(cx, &server);
+
+    bench.click("Colour of Strip");
+    bench.click("Orange");
+    bench.until("the orange is heard", |_| {
+        server.heard_of("SET_LED").len() == 1
+    });
+    bench.click("What to set One LED");
+    bench.click("Raise LED");
+    bench.click("Purple");
+    bench.until("the purple is heard", |_| {
+        server.heard_of("SET_LED").len() == 2
+    });
+
+    assert_eq!(
+        server.heard_of("SET_LED"),
+        [
+            "SET_LED LED=strip RED=1 GREEN=0.4 BLUE=0 SYNC=0",
+            "SET_LED LED=strip RED=0.6 GREEN=0 BLUE=1 INDEX=2 SYNC=0"
+        ]
+    );
+}
+
+#[gpui::test]
+fn a_pin_is_switched_from_its_row(cx: &mut TestAppContext) {
+    let server = Server::equipped("printing");
+    let mut bench = Bench::equipped(cx, &server);
+
+    bench.click("Psu");
+    bench.until("the pin is heard", |_| {
+        server.heard("SET_PIN PIN=psu VALUE=1") == 1
+    });
+    server.report(&json!({"output_pin psu": {"value": 1.0}}));
+    bench.until("the pin is on", Bench::has_the_pin_on);
+    bench
+        .window
+        .executor()
+        .advance_clock(UNTIL_IT_SHOWS_THE_REPORT);
+    bench.settle();
+    bench.click("Psu");
+    bench.until("the pin is heard again", |_| {
+        server.heard("SET_PIN PIN=psu VALUE=0") == 1
+    });
+}
+
+#[gpui::test]
+fn a_fan_klipper_drives_has_no_slider(cx: &mut TestAppContext) {
+    let server = Server::equipped("standby");
+    let mut bench = Bench::equipped(cx, &server);
+
+    assert!(bench.shows("Part fan"));
+    assert!(bench.shows("output Hotend"));
+    assert!(!bench.shows("Hotend"));
+}
+
+#[gpui::test]
+fn a_macro_is_run_with_what_was_typed_and_without_what_was_not(cx: &mut TestAppContext) {
+    let server = Server::equipped("standby");
+    let mut bench = Bench::equipped(cx, &server);
+
+    assert!(!bench.shows("macro _INSIDE"));
+
+    bench.click("Run PARK");
+    bench.until("the plain macro is heard", |_| server.heard("PARK") == 1);
+    bench.click("Parameters of LOAD");
+    bench.click("NAME");
+    bench.window.simulate_input("red; pla");
+    bench.press("enter");
+
+    assert_eq!(server.heard_of("LOAD"), Vec::<String>::new());
+
+    for _ in "; pla".chars() {
+        bench.press("backspace");
+    }
+
+    bench.press("enter");
+    bench.until("the macro is heard", |_| server.heard("LOAD NAME=red") == 1);
+    bench.until("the button does the same", |bench| {
+        bench.click("Run LOAD");
+        server.heard("LOAD NAME=red") > 1
+    });
+}
+
+#[gpui::test]
+fn a_reading_of_an_output_or_a_light_redraws_its_own_row(cx: &mut TestAppContext) {
+    let server = Server::equipped("printing");
+    let mut bench = Bench::equipped(cx, &server);
+
+    bench.until("the picture is shown", Bench::shows_a_picture);
+
+    bench.turn_the_fan_and_the_light(&server, 1_250.0, 0.5);
+
+    let before = bench.draws();
+
+    bench.turn_the_fan_and_the_light(&server, 1_300.0, 1.0);
+
+    let after = bench.draws();
+
+    assert!(after.outputs[0] > before.outputs[0]);
+    assert_eq!(after.outputs[1..], before.outputs[1..]);
+    assert_eq!(after.lights[1..], before.lights[1..]);
+    assert_eq!(
+        Draws {
+            outputs: before.outputs.clone(),
+            lights: before.lights.clone(),
+            ..after
+        },
+        before
+    );
+}
+
+#[gpui::test]
+fn a_printer_without_them_has_no_card_for_outputs_lights_or_macros(cx: &mut TestAppContext) {
+    let server = Server::start("ready", "standby");
+    let mut bench = Bench::equipped(cx, &server);
+
+    for card in ["card Fans and outputs", "card Lights", "card Macros"] {
+        assert!(!bench.shows(card), "{card}");
+    }
 }

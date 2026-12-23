@@ -9,6 +9,7 @@ use crate::{
         choice::Choice,
         dialog::Dialog,
         empty::Empty,
+        glow::Glow,
         icon::{Glyph, Icon},
         list::{List, Row},
         menu::{Menu, MenuDeed, MenuItem},
@@ -18,6 +19,7 @@ use crate::{
         switch::Switch,
         tabs::Tabs,
         target_field::TargetField,
+        text_field::TextField,
         toast::Toasts,
     },
 };
@@ -48,6 +50,7 @@ pub fn Showcase() -> impl IntoView {
         <h1>"Parts"</h1>
         <div class="showcase">
             <Buttons />
+            <Texts />
             <Fields />
             <Choices />
             <Lists />
@@ -69,6 +72,8 @@ pub fn Showcase() -> impl IntoView {
 
 #[component]
 fn Buttons() -> impl IntoView {
+    let is_open = RwSignal::new(false);
+
     view! {
         <Card
             title="Buttons"
@@ -80,6 +85,12 @@ fn Buttons() -> impl IntoView {
                 <Button label="Danger" look=Look::Danger on_press=|()| {} />
                 <Button label="Bare" look=Look::Bare on_press=|()| {} />
                 <Button label="With an icon" icon=Icon::Restart on_press=|()| {} />
+                <Button label="With a colour" glow=[255, 102, 0] on_press=|()| {} />
+                <Button
+                    label="With more below"
+                    expanded=move || Some(is_open.get())
+                    on_press=move |()| is_open.update(|is_open| *is_open = !*is_open)
+                />
             </div>
             <div class="cluster">
                 <Button label="Plain" refused=REFUSED.to_owned() on_press=|()| {} />
@@ -108,6 +119,28 @@ fn Buttons() -> impl IntoView {
                 <ActionButton action=Action::Resume />
                 <ActionButton action=Action::Cancel look=Look::Danger />
             </div>
+        </Card>
+    }
+}
+
+#[component]
+fn Texts() -> impl IntoView {
+    let name = RwSignal::new(String::new());
+
+    view! {
+        <Card title="Text">
+            <TextField
+                label="With an example"
+                placeholder="215"
+                value=name
+                on_type=move |text| name.set(text)
+            />
+            <TextField
+                label="With a problem"
+                value="PLA \"red\""
+                problem="\"PLA \\\"red\\\"\" cannot be put into G-code".to_owned()
+                on_type=|_| {}
+            />
         </Card>
     }
 }
@@ -162,6 +195,7 @@ fn Fields() -> impl IntoView {
                 value=fan
                 scale=PERCENT
                 unit="%"
+                aside="1240 rpm".to_owned()
                 on_release=move |value| {
                     fan.set(value);
                     None
@@ -213,6 +247,12 @@ fn Choices() -> impl IntoView {
                 refused=REFUSED.to_owned()
                 on_turn=|_| {}
             />
+            <div class="cluster">
+                <Glow glow=Some([255, 153, 64]) />
+                <span>"A light that is on"</span>
+                <Glow glow=None />
+                <span>"and one that is off"</span>
+            </div>
             <Tabs
                 label="Files"
                 names=vec!["G-code".to_owned(), "Configuration".to_owned(), "Logs".to_owned()]

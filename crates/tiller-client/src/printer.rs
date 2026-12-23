@@ -291,7 +291,9 @@ impl Printer {
         );
         self.fans = collect(status, Fan::is_one, Fan::read);
         self.pins = collect(status, Pin::is_one, Pin::read);
-        self.lights = collect(status, Light::is_one, Light::read);
+        self.lights = collect(status, Light::is_one, |status, object| {
+            Light::read(status, object, &self.lights)
+        });
         self.filament_sensors = collect(status, FilamentSensor::is_one, FilamentSensor::read);
         self.macros = collect(status, Macro::is_one, Macro::read);
 
@@ -351,11 +353,15 @@ impl Printer {
             |known| known.object == object,
             || Pin::read(status, object),
         );
-        renew(
-            &mut self.lights,
-            |known| known.object == object,
-            || Light::read(status, object),
-        );
+
+        let known_light = self.lights.iter().position(|light| light.object == object);
+
+        if let Some(index) = known_light
+            && let Some(fresh) = Light::read(status, object, &self.lights)
+        {
+            self.lights[index] = fresh;
+        }
+
         renew(
             &mut self.filament_sensors,
             |known| known.object == object,

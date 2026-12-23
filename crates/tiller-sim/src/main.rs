@@ -1,6 +1,7 @@
 use std::{
     error::Error as _,
-    path::PathBuf,
+    fs,
+    path::{Path, PathBuf},
     process::ExitCode,
     time::{Duration, Instant},
 };
@@ -41,6 +42,11 @@ struct Arguments {
         help = "How many simulated seconds pass in a second"
     )]
     speed: f64,
+    #[arg(
+        long,
+        help = "A file of [gcode_macro] sections the printer has besides"
+    )]
+    include: Option<PathBuf>,
 }
 
 fn main() -> ExitCode {
@@ -75,6 +81,10 @@ async fn simulate(arguments: &Arguments) -> Result<(), SimError> {
     })?;
     let simulator = Simulator::start(&arguments.socket, &gcodes, Arrival::Ready)?;
 
+    if let Some(macros) = &arguments.include {
+        start_with(&simulator, macros)?;
+    }
+
     println!(
         "listening on {}, printing from {}, at {} times real time",
         arguments.socket.display(),
@@ -86,6 +96,17 @@ async fn simulate(arguments: &Arguments) -> Result<(), SimError> {
         result = keep_time(&simulator, arguments.speed) => result,
         result = ctrl_c() => result.map_err(SimError::Interrupt),
     }
+}
+
+fn start_with(simulator: &Simulator, macros: &Path) -> Result<(), SimError> {
+    let config = fs::read_to_string(macros).map_err(|source| SimError::Include {
+        path: macros.to_owned(),
+        source,
+    })?;
+
+    simulator.include(&config)?;
+    simulator.vanish()?;
+    simulator.come_back(Arrival::Ready)
 }
 
 async fn keep_time(simulator: &Simulator, speed: f64) -> Result<(), SimError> {
