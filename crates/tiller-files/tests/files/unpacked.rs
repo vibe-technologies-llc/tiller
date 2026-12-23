@@ -3,11 +3,11 @@ use std::{
     os::unix::fs::{PermissionsExt as _, symlink},
 };
 
-use tiller_files::{Action, FilesError, InUse, RelativePath, Unpacked};
+use tiller_files::{Action, FilesError, InUse, LEFT_FREE, RelativePath, Unpacked};
 
 use crate::{
     house::{House, address},
-    packages::{GCODE, as_cura_writes_it, package},
+    packages::{GCODE, as_cura_writes_it, package, saying_its_model_unpacks_to},
 };
 
 fn put_package(house: &House, path: &str, bytes: &[u8]) {
@@ -63,6 +63,58 @@ fn a_refused_package_stays_as_it_is_with_what_had_its_name() {
             ["cube.gcode", "cube.ufp", "vault"]
         );
     }
+}
+
+#[test]
+fn a_full_disk_refuses_a_package_without_a_trace_and_only_for_as_long_as_it_is_full() {
+    let house = House::build();
+    let name = RelativePath::parse("cube.ufp").unwrap();
+
+    let does_it_fit = || house.files.refuse_unless_package_fits(&name);
+
+    put_package(&house, "gcodes/cube.ufp", &as_cura_writes_it(b""));
+    house.files.leave_free(u64::MAX);
+
+    let looked_at_while_full = does_it_fit();
+    let while_full = unpack(&house, "cube.ufp");
+    let left_while_full = house.everything_in("gcodes");
+
+    house.files.leave_free(LEFT_FREE);
+
+    let looked_at_with_room = does_it_fit();
+    let left_by_looking = house.everything_in("gcodes");
+    let with_room = unpack(&house, "cube.ufp");
+    let looked_at_once_gone = does_it_fit();
+
+    assert!(matches!(looked_at_while_full, Err(FilesError::NoRoom)));
+    assert!(matches!(while_full, Err(FilesError::NoRoom)));
+    assert_eq!(left_while_full, ["cube.ufp", "vault"]);
+    assert!(looked_at_with_room.is_ok());
+    assert_eq!(left_by_looking, ["cube.ufp", "vault"]);
+    assert!(with_room.unwrap().is_some());
+    assert!(matches!(looked_at_once_gone, Err(FilesError::Missing(_))));
+}
+
+#[test]
+fn a_package_that_is_refused_for_good_is_so_on_a_full_disk_too() {
+    let house = House::build();
+    let name = RelativePath::parse("cube.ufp").unwrap();
+    let swollen = saying_its_model_unpacks_to(u32::MAX, &as_cura_writes_it(b""));
+
+    house.files.leave_free(u64::MAX);
+    put_package(&house, "gcodes/cube.ufp", b"PK not really");
+
+    let not_a_package = house.files.refuse_unless_package_fits(&name);
+
+    put_package(&house, "gcodes/cube.ufp", &swollen);
+
+    let too_large = house.files.refuse_unless_package_fits(&name);
+
+    assert!(matches!(
+        not_a_package,
+        Err(FilesError::PackageUnreadable { .. })
+    ));
+    assert!(matches!(too_large, Err(FilesError::PackageTooLarge { .. })));
 }
 
 #[test]

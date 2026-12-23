@@ -28,12 +28,10 @@ what has to land first. Sections are in the order to work through them, and so a
 
 ## Files and jobs
 
-- **[S] A package a full disk kept packed.** A `.ufp` that is copied in without room to unpack it counts as refused like a
-  damaged one, so it stays packed until it changes or `tillerd` restarts. **Done when** it is unpacked once there is room.
-- **[S] A test of images a full disk kept out that now and then hangs.**
-  `images_a_full_disk_kept_out_appear_once_there_is_room_though_nobody_asks` waits for ever about once in a hundred runs with 48
-  at once: either the test misses the news or the images are not written again. **Done when** the reason is known and a
-  few hundred runs at once hold.
+- **[S] Two tests of a Klipper that goes and comes back fail under load.** With 48 at once,
+  `files::history::a_print_whose_klipper_went_while_we_were_away_is_interrupted` waits in vain for the job in about 5 of 100 runs, and
+  `printer::status::a_subscription_goes_on_after_klipper_restarted` for its news in about 1 of 1000: either the tests miss
+  something or `tillerd` does. **Done when** the reasons are known and a thousand runs of each at once hold.
 - **[S] Metadata against real files.** Only OrcaSlicer's own output has been read; the other fixtures were written
   from Moonraker's patterns. Slice one model in each of Cura, PrusaSlicer, SuperSlicer, BambuStudio, Simplify3D,
   ideaMaker, KiriMoto and IceSL. **Done when** each gives what Moonraker gives, or a rule says why not.

@@ -71,6 +71,15 @@ fn refusal(house: &House, bytes: &[u8]) -> FilesError {
     refusal
 }
 
+pub fn saying_its_model_unpacks_to(bytes: u32, package: &[u8]) -> Vec<u8> {
+    let mut lying = package.to_vec();
+    let size = find(package, b"PK\x01\x02") + 24;
+
+    lying[size..size + 4].copy_from_slice(&bytes.to_le_bytes());
+
+    lying
+}
+
 fn find(bytes: &[u8], mark: &[u8]) -> usize {
     bytes
         .windows(mark.len())
@@ -166,6 +175,17 @@ fn a_package_that_would_swell_past_reason_is_stopped() {
     assert!(matches!(
         refusal(&house, &bomb),
         FilesError::PackageTooLarge { limit: told, .. } if told == limit
+    ));
+}
+
+#[test]
+fn a_package_that_holds_more_than_it_says_is_damaged() {
+    let house = House::build();
+    let lying = saying_its_model_unpacks_to(10, &as_cura_writes_it(b""));
+
+    assert!(matches!(
+        refusal(&house, &lying),
+        FilesError::PackageDamaged { .. }
     ));
 }
 

@@ -54,7 +54,7 @@ paths:
   never repeated for its caller, since its commit may have landed. Opening checks every page, so it is tried once per
   `Limits::reopen_store_every`; until then, and while it fails, calls are refused with a 503 that names the likely full disk.
 - **What saves without a client to tell of it tries again itself**, every `Limits::save_again_after`: `print/follow.rs`,
-  the history, the job queue, what notices told, and the metadata, images and Klipper's folders of the files component. An
+  the history, the job queue, what notices told, and the metadata, images, packages and Klipper's folders of the files component. An
   answer that a save failed means that nobody knows what is on disk.
 - **The website is embedded** by `web.rs` from `dist/web` in a release build and read from there while
   developing. An unknown path under an API prefix is a 404, any other gets `index.html`.

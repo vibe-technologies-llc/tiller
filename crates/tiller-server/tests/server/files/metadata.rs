@@ -628,6 +628,39 @@ async fn images_a_full_disk_kept_out_appear_once_there_is_room_though_nobody_ask
 }
 
 #[tokio::test]
+async fn images_kept_out_that_somebody_scans_for_are_told_to_everybody() {
+    let printer = Printer::start_with(Limits {
+        left_free_on_disk: u64::MAX,
+        save_again_after: Duration::from_hours(1),
+        ..Limits::default()
+    })
+    .await;
+    let mut client = printer.connect().await;
+
+    printer.put("gcodes/a.gcode", sliced(Some((48, IMAGE_48)), "0.2"));
+    client.changed().await;
+    until_it_has_metadata(&mut client, "a.gcode").await;
+    makes_room(&printer);
+
+    let scanned = printer
+        .json(
+            "POST /server/files/metascan",
+            json!({"filename": "a.gcode"}),
+        )
+        .await;
+
+    until_the_root_is_new(&mut client).await;
+
+    assert_eq!(
+        scanned.json()["result"]["thumbnails"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+}
+
+#[tokio::test]
 async fn images_kept_out_are_owed_after_a_restart_and_a_move_without_reading_the_file_meanwhile() {
     let printer = Printer::start_with(impatient_on_a_full_disk()).await;
     let mut client = printer.connect().await;

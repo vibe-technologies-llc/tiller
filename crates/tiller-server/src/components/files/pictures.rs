@@ -1,8 +1,7 @@
-use std::{collections::HashSet, convert::Infallible, path::Path};
+use std::{collections::HashSet, path::Path};
 
 use tiller_files::{FilesError, RelativePath};
 use tiller_store::GcodeStamp;
-use tokio::time::sleep;
 
 use super::{
     announce::announce_root,
@@ -15,27 +14,9 @@ use crate::{
     turns::Urgency,
 };
 
-type Owing = (String, GcodeStamp);
+pub type Owing = (String, GcodeStamp);
 
-pub async fn pay(app: &App) -> Infallible {
-    let mut given_up = Vec::new();
-
-    loop {
-        app.gcodes().until_pictures_are_owed().await;
-
-        loop {
-            sleep(app.limits().save_again_after).await;
-
-            match pay_what_fits(app, &mut given_up).await {
-                Ok(0) => break,
-                Ok(_still_owed) => {}
-                Err(error) => tracing::warn!(%error, "the images still owed were not looked for"),
-            }
-        }
-    }
-}
-
-async fn pay_what_fits(app: &App, given_up: &mut Vec<Owing>) -> Result<usize, ApiError> {
+pub async fn write_what_fits(app: &App, given_up: &mut Vec<Owing>) -> Result<usize, ApiError> {
     let mut owing = app.store().read(|store| Ok(store.gcode_stamps()?)).await?;
 
     owing.retain(|(_, stamp)| owes_pictures(stamp));
@@ -114,5 +95,5 @@ async fn are_written(app: &App, name: &str) -> Result<bool, ApiError> {
 
     let read = gcode_at(app, &path, Reading::Again, Urgency::Whenever).await?;
 
-    Ok(read.is_some_and(|gcode| gcode.is_newly_kept && !gcode.owes_pictures))
+    Ok(read.is_some_and(|gcode| gcode.wrote_owed_pictures))
 }

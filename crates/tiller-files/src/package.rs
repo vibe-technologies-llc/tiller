@@ -2,10 +2,11 @@ use std::{
     cell::Cell,
     fs::File,
     io::{self, Read, Seek, SeekFrom},
+    rc::Rc,
 };
 
 use tiller_gcode::{LARGEST_PICTURE_IN_COMMENTS, thumbnail_comments};
-use zip::ZipArchive;
+use zip::{ZipArchive, result::ZipError};
 
 use crate::{Files, FilesError, draft::Draft, handle::Handle};
 
@@ -24,7 +25,7 @@ const LONGEST_END_OF_A_PACKAGE: u64 = 22 + 65_535 + 20;
 
 struct Rationed<'a> {
     file: &'a File,
-    left: &'a Cell<u64>,
+    left: Rc<Cell<u64>>,
 }
 
 impl Read for Rationed<'_> {
@@ -50,6 +51,13 @@ impl Seek for Rationed<'_> {
     }
 }
 
+struct Package<'a> {
+    archive: ZipArchive<Rationed<'a>>,
+    model: usize,
+    unpacks_to_at_most: u64,
+    picture: String,
+}
+
 impl Files {
     pub(crate) fn unpack(
         &self,
@@ -57,49 +65,20 @@ impl Files {
         folder: &Handle,
         name: &str,
     ) -> Result<Draft, FilesError> {
-        let unreadable = |source| FilesError::PackageUnreadable {
-            name: name.to_owned(),
-            source,
-        };
+        let Package {
+            mut archive,
+            model,
+            unpacks_to_at_most,
+            picture,
+        } = self.package_in(package, name)?;
 
-        let size = package.metadata().map_err(FilesError::at(name))?.len();
-        let left = Cell::new(MOST_READ_OF_THE_INDEX);
+        self.room_for(unpacks_to_at_most, folder)?;
 
-        if has_a_large_index(package).map_err(FilesError::at(name))? {
-            return Err(FilesError::PackageIndexTooLarge(name.to_owned()));
-        }
-
-        let mut archive = ZipArchive::new(Rationed {
-            file: package,
-            left: &left,
-        })
-        .map_err(|error| {
-            if left.get() == 0 {
-                FilesError::PackageIndexTooLarge(name.to_owned())
-            } else {
-                unreadable(error)
-            }
-        })?;
-
-        left.set(u64::MAX);
-
-        let picture = picture_in(&mut archive);
-        let index = index_of(&archive, MODEL)
-            .ok_or_else(|| FilesError::PackageWithoutModel(name.to_owned()))?;
-        let mut model = archive.by_index(index).map_err(unreadable)?;
-
-        let limit = size
-            .saturating_mul(TIMES_ITS_SIZE_AT_MOST)
-            .saturating_add(UNPACKED_WHATEVER_ITS_SIZE)
-            .min(self.unpacked_at_most);
+        let mut model = archive.by_index(model).map_err(unreadable(name))?;
         let mut unpacked = self.draft(folder, name)?;
-
-        if let Some(comments) = picture {
-            self.add_to(&mut unpacked, comments.as_bytes(), name)?;
-        }
-
         let mut portion = vec![0; PORTION];
-        let mut taken = 0;
+
+        self.add_to(&mut unpacked, picture.as_bytes(), name)?;
 
         loop {
             let read = model
@@ -113,17 +92,71 @@ impl Files {
                 return Ok(unpacked);
             }
 
-            taken += read as u64;
-
-            if taken > limit {
-                return Err(FilesError::PackageTooLarge {
-                    name: name.to_owned(),
-                    limit,
-                });
-            }
-
             self.add_to(&mut unpacked, &portion[..read], name)?;
         }
+    }
+
+    pub(crate) fn refuse_unless_it_fits_unpacked(
+        &self,
+        package: &File,
+        folder: &Handle,
+        name: &str,
+    ) -> Result<(), FilesError> {
+        self.room_for(self.package_in(package, name)?.unpacks_to_at_most, folder)
+    }
+
+    fn package_in<'a>(&self, file: &'a File, name: &str) -> Result<Package<'a>, FilesError> {
+        let size = file.metadata().map_err(FilesError::at(name))?.len();
+        let left = Rc::new(Cell::new(MOST_READ_OF_THE_INDEX));
+
+        if has_a_large_index(file).map_err(FilesError::at(name))? {
+            return Err(FilesError::PackageIndexTooLarge(name.to_owned()));
+        }
+
+        let mut archive = ZipArchive::new(Rationed {
+            file,
+            left: left.clone(),
+        })
+        .map_err(|error| {
+            if left.get() == 0 {
+                FilesError::PackageIndexTooLarge(name.to_owned())
+            } else {
+                unreadable(name)(error)
+            }
+        })?;
+
+        left.set(u64::MAX);
+
+        let picture = picture_in(&mut archive).unwrap_or_default();
+        let model = index_of(&archive, MODEL)
+            .ok_or_else(|| FilesError::PackageWithoutModel(name.to_owned()))?;
+        let most_the_model_can_yield = archive.by_index(model).map_err(unreadable(name))?.size();
+
+        let limit = size
+            .saturating_mul(TIMES_ITS_SIZE_AT_MOST)
+            .saturating_add(UNPACKED_WHATEVER_ITS_SIZE)
+            .min(self.unpacked_at_most);
+
+        if most_the_model_can_yield > limit {
+            return Err(FilesError::PackageTooLarge {
+                name: name.to_owned(),
+                limit,
+            });
+        }
+
+        Ok(Package {
+            archive,
+            model,
+            unpacks_to_at_most: most_the_model_can_yield.saturating_add(picture.len() as u64),
+            picture,
+        })
+    }
+}
+
+fn unreadable(name: &str) -> impl FnOnce(ZipError) -> FilesError {
+    move |source| FilesError::PackageUnreadable {
+        name: name.to_owned(),
+        source,
     }
 }
 

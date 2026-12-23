@@ -1,15 +1,19 @@
 pub mod owed;
 pub mod record;
+pub mod short_of_room;
 
 use std::time::Duration;
 
-use parking_lot::Mutex;
+use parking_lot::{Mutex, MutexGuard};
 use tokio::{
     sync::{Notify, watch},
     time::Instant,
 };
 
-use self::owed::{Debt, Owed};
+use self::{
+    owed::{Debt, Owed},
+    short_of_room::{Package, ShortOfRoom},
+};
 use crate::{Limits, turns::Turns, until::until};
 
 pub struct GcodeWork {
@@ -19,7 +23,8 @@ pub struct GcodeWork {
     were_looked_over: watch::Sender<bool>,
     owed: Mutex<Owed>,
     owes_more: Notify,
-    owes_pictures: Notify,
+    short_of_room: Mutex<ShortOfRoom>,
+    wants_room: Notify,
     save_again_after: Duration,
 }
 
@@ -32,7 +37,8 @@ impl GcodeWork {
             were_looked_over: watch::Sender::new(false),
             owed: Mutex::default(),
             owes_more: Notify::new(),
-            owes_pictures: Notify::new(),
+            short_of_room: Mutex::default(),
+            wants_room: Notify::new(),
             save_again_after: limits.save_again_after,
         }
     }
@@ -70,12 +76,23 @@ impl GcodeWork {
         self.owed.lock().next(now)
     }
 
-    pub(crate) fn owe_pictures(&self) {
-        self.owes_pictures.notify_one();
+    pub(crate) fn want_room(&self) {
+        self.wants_room.notify_one();
     }
 
-    pub(crate) async fn until_pictures_are_owed(&self) {
-        self.owes_pictures.notified().await;
+    pub(crate) async fn until_room_is_wanted(&self) {
+        self.wants_room.notified().await;
+    }
+
+    pub(crate) fn short_of_room(&self) -> MutexGuard<'_, ShortOfRoom> {
+        self.short_of_room.lock()
+    }
+
+    pub(crate) fn want_room_for(&self, package: Package) {
+        self.short_of_room
+            .lock()
+            .add(package, self.save_again_after, Instant::now());
+        self.want_room();
     }
 
     pub(crate) async fn until_a_debt_is_due(&self) {

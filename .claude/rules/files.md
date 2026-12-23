@@ -110,15 +110,21 @@ paths:
   forget and to carry along. One is tried every `Limits::save_again_after`, and only once it is kept come the others, so a
   full disk costs one reading at a time. While anything is owed the look-over reads nothing and adds to what is owed. Of
   more than 256 only that is remembered, and a look-over finds the rest once those are paid. Each payment looks at the
-  disk again, so their order does not matter; a `root_update` follows. Lost with `tillerd`, whose start looks everything over.
+  disk again, so their order does not matter; a `root_update` follows once all are paid, since what a move carries along may
+  come after the file was read anew. Lost with `tillerd`, whose start looks everything over.
+- **Of two readings of a file the first one kept counts**, and the slower one is dropped with its images: two can run at once,
+  when the watcher and a client ask. Otherwise it would write images the first owed, and nobody would be told.
 - **Images a full disk kept out are owed by the record itself**, so a restart, a move and a restore keep the debt: the record
   lists them (`kept_out`) and its stamp carries `OWES_PICTURES` beside `READER`, which finds them without reading any JSON. The
   record counts as the file's all the same, and only `FilesError::NoRoom` makes such a debt.
-- **`components/files/pictures.rs` pays them** every `Limits::save_again_after`, apart from what a fault of the store left owed,
-  which would hold up the look-over for as long as the disk is full. The file is read again only after all its images, those
+- **`components/files/room.rs` is the one place that looks for room**, every `Limits::save_again_after` and only while something
+  waits for it: images (`pictures.rs`) and packages (`packages.rs`). It is apart from what a fault of the store left owed,
+  which would hold up the look-over for as long as the disk is full.
+- **Images are paid by `pictures.rs`.** The file is read again only after all its images, those
   already there included, were found to fit by writing as many bytes beside it (`refuse_unless_pictures_fit`), since a quota or
   a lack of inodes does not show in the free space. Where one does not fit, the rest of its folder waits for the next time. A
-  file that cannot be read is given up until it changes or `tillerd` restarts. A `root_update` follows.
+  file that cannot be read is given up until it changes or `tillerd` restarts. A `root_update` follows, also where a
+  `metascan` wrote them.
 - What cannot be stored or written is still answered. An empty file, a `.ufp` still packed and anything else have no
   metadata: 404.
 
@@ -129,10 +135,11 @@ paths:
 - **Its picture goes into the head of the G-code** the way a slicer writes one (`thumbnail_comments`), so it is read,
   moved and deleted like any thumbnail. Only a whole PNG of at most `LARGEST_PICTURE_IN_COMMENTS` bytes; without one
   the package is unpacked all the same.
-- **Nothing a package says about sizes is believed.** What is written is counted against 100 times the package's size
-  and 16 MiB, never more than the largest upload, and the free space is asked before every write. `zip` holds the
-  whole index in memory, so reading it is rationed to 1 MiB and a zip64 index is refused. A refused upload leaves
-  nothing behind, and what was there stays.
+- **A package is held to the size it says, and that is not believed.** One that says more than 100 times its own size and 16 MiB,
+  or more than the largest upload, is refused, and `zip` ends one that yields more than it says as damaged. So what it says is
+  the most it needs: there must be room for all of it before the first byte is written, and that is asked again before every
+  write. `zip` holds the whole index in memory, so reading it is rationed to 1 MiB and a zip64 index is refused. A refused
+  upload leaves nothing behind, and what was there stays.
 - **One that arrives any other way is unpacked where it lies, by the look-over alone** (`Files::unpack_in_place`,
   `components/files/packages.rs`): copied, moved, in a folder that arrives, written by others, or there at the start. It
   is announced as the package it is, then as a `move_file` from the package to its G-code, so every name told was there
@@ -141,6 +148,11 @@ paths:
   looked at again before it is dropped. A link is dropped and what it leads to stays.
 - **A refused package stays as it is, listed as a `.ufp`, and is not tried again** until it changes or `tillerd` restarts;
   the log says why.
+- **Only `FilesError::NoRoom` is not a refusal but a wait** (`gcodes/short_of_room.rs`): our own limit, a full disk, a quota. The
+  look-over leaves such a package alone until `room.rs` finds that it fits (`refuse_unless_package_fits`), which reads its index and
+  picture and writes nothing, so one that never fits costs no writes. Where the disk seemed to have room and had not, as with a quota,
+  it rests twice as long each time, since unpacking wears a card Klipper may be printing from. Lost with `tillerd`, whose start
+  tries every package.
 - **One whose G-code is in use is not refused but waits** (`Packages::left_while`): once `print.rs` names another file in use, or
   none, a look-over takes it. That is asked every `Limits::look_for_a_print_every`, and only while one waits, since a start
   that Klipper refused ends without a word from it.

@@ -14,7 +14,6 @@ pub struct Unpacked {
 impl Files {
     pub fn unpack_in_place(&self, path: &RelativePath) -> Result<Option<Unpacked>, FilesError> {
         let address = Address::new(GCODE_ROOT, path.clone());
-        let read_only = |address: &Address| FilesError::DestinationReadOnly(address.root.clone());
 
         if !is_packaged_gcode(path) {
             return Err(FilesError::NotAFile(address.to_string()));
@@ -30,11 +29,7 @@ impl Files {
             return Ok(None);
         }
 
-        let into = self
-            .spot_behind_links(&Address::new(GCODE_ROOT, path.with_extension("gcode")))?
-            .writable(read_only)?
-            .fit_for_something_new()?;
-
+        let into = self.spot_of_the_gcode_in(path)?;
         let there_before = into.stat()?;
 
         if there_before.is_some_and(|stat| kind(&stat) == FileType::Directory) {
@@ -80,6 +75,25 @@ impl Files {
         }))
     }
 
+    pub fn refuse_unless_package_fits(&self, path: &RelativePath) -> Result<(), FilesError> {
+        let address = Address::new(GCODE_ROOT, path.clone());
+        let name = address.to_string();
+
+        let found = self
+            .package_at(&address)?
+            .ok_or_else(|| FilesError::Missing(name.clone()))?;
+        let into = self.spot_of_the_gcode_in(path)?;
+        let packed = found.handle.read().map_err(FilesError::at(&name))?;
+
+        self.refuse_unless_it_fits_unpacked(&packed, &into.folder, &name)
+    }
+
+    fn spot_of_the_gcode_in(&self, package: &RelativePath) -> Result<Spot, FilesError> {
+        self.spot_behind_links(&Address::new(GCODE_ROOT, package.with_extension("gcode")))?
+            .writable(read_only)?
+            .fit_for_something_new()
+    }
+
     fn package_at(&self, address: &Address) -> Result<Option<Found>, FilesError> {
         Ok(self.find(address)?.filter(|found| found.handle.is_file()))
     }
@@ -113,6 +127,10 @@ impl Files {
             }
         }
     }
+}
+
+fn read_only(address: &Address) -> FilesError {
+    FilesError::DestinationReadOnly(address.root.clone())
 }
 
 fn is_unchanged(now: &Found, before: &Found) -> bool {

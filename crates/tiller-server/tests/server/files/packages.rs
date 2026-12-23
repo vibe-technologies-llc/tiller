@@ -1,6 +1,7 @@
 use std::{fs, time::Duration};
 
 use serde_json::{Value, json};
+use tiller_files::LEFT_FREE;
 use tiller_protocol::objects::JobState;
 use tiller_server::Limits;
 
@@ -12,43 +13,87 @@ use crate::files::{
 const AN_HOUR: Duration = Duration::from_hours(1);
 const NOT_A_PACKAGE: &str = "PK not really";
 
-async fn call(client: &mut Client, method: &str, params: Value) {
-    let done = client.ask(&format!("server.files.{method}"), params).await;
+type Told = (String, String, Option<String>);
 
-    assert!(done["error"].is_null(), "{done}");
+fn change_in(message: &Value) -> Option<Told> {
+    let change = &message["params"][0];
+
+    if message["method"] != "notify_filelist_changed" || change["action"] == "root_update" {
+        return None;
+    }
+
+    let at = |item: &Value| {
+        Some(format!(
+            "{}/{}",
+            item["root"].as_str()?,
+            item["path"].as_str()?
+        ))
+    };
+
+    Some((
+        change["action"].as_str().unwrap().to_owned(),
+        at(&change["item"]).unwrap(),
+        at(&change["source_item"]),
+    ))
 }
 
-async fn next_change(client: &mut Client) -> (String, String, Option<String>) {
+async fn next_change(client: &mut Client) -> Told {
     loop {
-        let message = client.receive().await;
-        let change = &message["params"][0];
-
-        if message["method"] != "notify_filelist_changed" || change["action"] == "root_update" {
-            continue;
+        if let Some(change) = change_in(&client.receive().await) {
+            return change;
         }
-
-        let at = |item: &Value| {
-            Some(format!(
-                "{}/{}",
-                item["root"].as_str()?,
-                item["path"].as_str()?
-            ))
-        };
-
-        return (
-            change["action"].as_str().unwrap().to_owned(),
-            at(&change["item"]).unwrap(),
-            at(&change["source_item"]),
-        );
     }
 }
 
-fn told(action: &str, path: &str, source: Option<&str>) -> (String, String, Option<String>) {
+async fn changes_until(client: &mut Client, last: &Told) -> Vec<Told> {
+    let mut changes = Vec::new();
+
+    while changes.last() != Some(last) {
+        changes.push(next_change(client).await);
+    }
+
+    changes
+}
+
+async fn changes_of_a_call_until(
+    client: &mut Client,
+    method: &str,
+    params: Value,
+    last: &Told,
+) -> Vec<Told> {
+    let id = client.send(&format!("server.files.{method}"), params).await;
+
+    let mut is_answered = false;
+    let mut changes = Vec::new();
+
+    while !is_answered || !changes.contains(last) {
+        let message = client.receive().await;
+
+        if message["id"] == id {
+            assert!(message["error"].is_null(), "{message}");
+
+            is_answered = true;
+        }
+
+        changes.extend(change_in(&message));
+    }
+
+    changes
+}
+
+fn told(action: &str, path: &str, source: Option<&str>) -> Told {
     (
         action.to_owned(),
         path.to_owned(),
         source.map(str::to_owned),
     )
+}
+
+async fn until_the_packages_there_were_tried(printer: &Printer, client: &mut Client) {
+    printer.put("elsewhere/later/later.gcode", LONG_PRINT);
+    fs::rename(printer.at("elsewhere/later"), printer.at("gcodes/later")).unwrap();
+
+    while client.receive().await["params"][0]["action"] != "root_update" {}
 }
 
 async fn slicer_of(client: &mut Client, name: &str) -> Value {
@@ -80,23 +125,27 @@ async fn a_package_copied_moved_or_written_into_the_gcodes_is_listed_as_gcode() 
         told("create_file", "config/a.ufp", None)
     );
 
-    call(
+    let copied = told(
+        "move_file",
+        "gcodes/copied.gcode",
+        Some("gcodes/copied.ufp"),
+    );
+    let moved = told("move_file", "gcodes/moved.gcode", Some("gcodes/moved.ufp"));
+
+    let by_the_copy = changes_of_a_call_until(
         &mut client,
         "copy",
         json!({"source": "config/a.ufp", "dest": "gcodes/copied.ufp"}),
+        &copied,
     )
     .await;
-
-    let into_gcode = next_change(&mut client).await;
-
-    call(
+    let by_the_move = changes_of_a_call_until(
         &mut client,
         "move",
         json!({"source": "config/a.ufp", "dest": "gcodes/moved.ufp"}),
+        &moved,
     )
     .await;
-
-    let after_the_move = next_change(&mut client).await;
 
     printer.put("gcodes/written.ufp", cube_package());
 
@@ -106,16 +155,15 @@ async fn a_package_copied_moved_or_written_into_the_gcodes_is_listed_as_gcode() 
     ];
 
     assert_eq!(
-        into_gcode,
-        told(
-            "move_file",
-            "gcodes/copied.gcode",
-            Some("gcodes/copied.ufp")
-        )
+        by_the_copy,
+        [told("create_file", "gcodes/copied.ufp", None), copied]
     );
     assert_eq!(
-        after_the_move,
-        told("move_file", "gcodes/moved.gcode", Some("gcodes/moved.ufp"))
+        by_the_move,
+        [
+            told("move_file", "gcodes/moved.ufp", Some("config/a.ufp")),
+            moved
+        ]
     );
     assert_eq!(
         written,
@@ -221,20 +269,20 @@ async fn a_package_that_arrives_does_not_replace_the_file_being_printed() {
     let mut client = printer.connect().await;
 
     printer.put("config/now.ufp", cube_package());
-    call(
+    changes_of_a_call_until(
         &mut client,
         "copy",
         json!({"source": "config/now.ufp", "dest": "gcodes/now.ufp"}),
+        &told("create_file", "gcodes/now.ufp", None),
     )
     .await;
-    call(
+    changes_of_a_call_until(
         &mut client,
         "copy",
         json!({"source": "config/now.ufp", "dest": "gcodes/other.ufp"}),
+        &told("move_file", "gcodes/other.gcode", Some("gcodes/other.ufp")),
     )
     .await;
-
-    while next_change(&mut client).await.1 != "gcodes/other.gcode" {}
 
     assert_eq!(printer.text("gcodes/now.gcode"), LONG_PRINT);
     assert!(listed(&printer).await.iter().any(|name| name == "now.ufp"));
@@ -256,10 +304,11 @@ async fn a_package_for_the_file_being_printed_is_unpacked_once_the_print_is_over
     printer.put("config/now.ufp", cube_package());
 
     for name in ["now.ufp", "other.ufp"] {
-        call(
+        changes_of_a_call_until(
             &mut client,
             "copy",
             json!({"source": "config/now.ufp", "dest": format!("gcodes/{name}")}),
+            &told("create_file", &format!("gcodes/{name}"), None),
         )
         .await;
     }
@@ -277,9 +326,52 @@ async fn a_package_for_the_file_being_printed_is_unpacked_once_the_print_is_over
 
     let unpacked = told("move_file", "gcodes/now.gcode", Some("gcodes/now.ufp"));
 
-    while next_change(&mut client).await != unpacked {}
+    changes_until(&mut client, &unpacked).await;
 
     assert!(during.iter().any(|name| name == "now.ufp"));
     assert_eq!(listed(&printer).await, ["now.gcode", "other.gcode"]);
     assert_eq!(slicer_of(&mut client, "now.gcode").await, "Cura");
+}
+
+#[tokio::test]
+async fn a_package_a_full_disk_kept_packed_is_unpacked_once_there_is_room_though_nobody_asks() {
+    let printer = Printer::start_with(Limits {
+        left_free_on_disk: u64::MAX,
+        save_again_after: Duration::from_millis(10),
+        ..Limits::default()
+    })
+    .await;
+    let mut client = printer.connect().await;
+
+    for (name, bytes) in [
+        ("cube.ufp", cube_package()),
+        ("damaged.ufp", NOT_A_PACKAGE.into()),
+    ] {
+        printer.put(&format!("gcodes/{name}"), bytes);
+        changes_until(
+            &mut client,
+            &told("create_file", &format!("gcodes/{name}"), None),
+        )
+        .await;
+    }
+
+    until_the_packages_there_were_tried(&printer, &mut client).await;
+
+    let while_full = listed(&printer).await;
+
+    printer.app.files().all().leave_free(LEFT_FREE);
+
+    let with_room = next_change(&mut client).await;
+
+    assert_eq!(while_full, ["cube.ufp", "damaged.ufp", "later/later.gcode"]);
+    assert_eq!(
+        with_room,
+        told("move_file", "gcodes/cube.gcode", Some("gcodes/cube.ufp"))
+    );
+    assert_eq!(
+        listed(&printer).await,
+        ["cube.gcode", "damaged.ufp", "later/later.gcode"]
+    );
+    assert_eq!(printer.text("gcodes/damaged.ufp"), NOT_A_PACKAGE);
+    assert_eq!(slicer_of(&mut client, "cube.gcode").await, "Cura");
 }

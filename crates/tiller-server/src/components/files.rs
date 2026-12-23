@@ -5,6 +5,7 @@ mod metadata;
 mod owed;
 mod packages;
 mod pictures;
+mod room;
 mod upload;
 mod watch;
 
@@ -29,7 +30,7 @@ use tiller_protocol::{
 };
 
 use self::{
-    announce::{announce, permissions},
+    announce::{announce, announce_root, permissions},
     metadata::{Reading, follow, gcode_at, kept_in_folder},
 };
 use crate::{
@@ -106,7 +107,7 @@ pub async fn run(app: &App) -> Infallible {
         never = klipper::follow(app) => never,
         never = metadata::look_over(app) => never,
         never = owed::pay(app) => never,
-        never = pictures::pay(app) => never,
+        never = room::make_use_of_it(app) => never,
     }
 }
 
@@ -283,8 +284,16 @@ async fn scan_metadata(context: Context, asked: ScanMetadata) -> Result<GcodeMet
         return Err(ApiError::NotGcode(asked.filename));
     }
 
-    gcode_at(&context.app, &path, Reading::Again, Urgency::SomeoneWaits)
-        .await?
+    let gcode = gcode_at(&context.app, &path, Reading::Again, Urgency::SomeoneWaits).await?;
+
+    if gcode
+        .as_ref()
+        .is_some_and(|gcode| gcode.wrote_owed_pictures)
+    {
+        announce_root(&context.app, GCODES).await;
+    }
+
+    gcode
         .map(metadata::Gcode::into_metadata)
         .ok_or(ApiError::MetadataMissing(asked.filename))
 }
