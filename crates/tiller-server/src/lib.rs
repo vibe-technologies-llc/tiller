@@ -8,6 +8,7 @@ mod caller;
 mod components;
 mod connection;
 mod context;
+mod data_store;
 mod detached;
 mod error;
 mod files;

@@ -1,4 +1,4 @@
-use std::convert::Infallible;
+use std::{convert::Infallible, time::SystemTime};
 
 use tiller_klippy::KlippyEvent;
 use tiller_protocol::{KlippyState, Notification};
@@ -13,6 +13,10 @@ pub async fn announce(app: &App) -> Infallible {
     loop {
         let state = match events.next().await {
             Ok(KlippyEvent::Output { line }) => {
+                app.data_store()
+                    .console
+                    .lock()
+                    .response(&line, SystemTime::now());
                 app.notify(&Notification::GcodeResponse { line });
                 let_the_writers_catch_up().await;
                 continue;

@@ -18,8 +18,9 @@ use crate::{
     params::NoParams,
 };
 
-const COMPONENTS: [&str; 8] = [
+const COMPONENTS: [&str; 9] = [
     "authorization",
+    "data_store",
     "database",
     "file_manager",
     "klippy_apis",

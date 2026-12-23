@@ -6,7 +6,10 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-use crate::{ConfigError, ConfigFile, HostPattern, Network, OriginPattern, ServiceName};
+use crate::{
+    ConfigError, ConfigFile, GcodeStoreSize, HostPattern, Network, OriginPattern, ServiceName,
+    StoreSize, TemperatureStoreSize,
+};
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
@@ -17,6 +20,7 @@ pub struct Config {
     pub files: FilesSection,
     pub machine: MachineSection,
     pub purge: PurgeSection,
+    pub data_store: DataStoreSection,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
@@ -130,6 +134,22 @@ impl Default for PurgeSection {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct DataStoreSection {
+    pub temperature_store_size: TemperatureStoreSize,
+    pub gcode_store_size: GcodeStoreSize,
+}
+
+impl Default for DataStoreSection {
+    fn default() -> Self {
+        Self {
+            temperature_store_size: StoreSize::within_bounds(1200),
+            gcode_store_size: StoreSize::within_bounds(1000),
+        }
+    }
+}
+
 impl Config {
     pub fn load(path: &Path) -> Result<Self, ConfigError> {
         ConfigFile::load(path).map(|file| file.config)
@@ -202,5 +222,39 @@ mod tests {
         };
 
         assert!(source.message().contains("prot"));
+    }
+
+    #[test]
+    fn the_stores_keep_moonrakers_sizes_unless_told_otherwise() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("tiller.toml");
+
+        fs::write(&path, "[data_store]\ngcode_store_size = 50\n").unwrap();
+
+        let said = Config::load(&path).unwrap().data_store;
+        let unsaid = DataStoreSection::default();
+
+        assert_eq!(said.temperature_store_size.get(), 1200);
+        assert_eq!(said.gcode_store_size.get(), 50);
+        assert_eq!(unsaid.gcode_store_size.get(), 1000);
+    }
+
+    #[test]
+    fn a_store_too_large_for_the_machine_is_refused() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("tiller.toml");
+
+        for (written, is_accepted) in [
+            ("temperature_store_size = 21600", true),
+            ("temperature_store_size = 21601", false),
+            ("temperature_store_size = -1", false),
+            ("gcode_store_size = 0", true),
+            ("gcode_store_size = 10000", true),
+            ("gcode_store_size = 10001", false),
+        ] {
+            fs::write(&path, format!("[data_store]\n{written}\n")).unwrap();
+
+            assert_eq!(Config::load(&path).is_ok(), is_accepted, "{written}");
+        }
     }
 }

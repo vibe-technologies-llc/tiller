@@ -2,11 +2,13 @@ mod jobs;
 mod objects;
 mod passed_through;
 
+use std::time::SystemTime;
+
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use tiller_klippy::KlippyError;
 use tiller_protocol::{
-    Call,
+    Call, KlippyState,
     calls::printer::{
         CancelPrint, EmergencyStop, GetGcodeHelp, GetPrinterInfo, ListObjects, PausePrint,
         QueryEndstops, QueryObjects, RestartFirmware, RestartKlipper, ResumePrint, RunGcode,
@@ -14,7 +16,7 @@ use tiller_protocol::{
     },
 };
 
-use crate::{ApiError, Context, Registry, RegistryError, Route, params::NoParams};
+use crate::{ApiError, App, Context, Registry, RegistryError, Route, params::NoParams};
 
 const DONE: &str = "ok";
 
@@ -152,7 +154,22 @@ async fn leave(context: &Context, command: &str) -> Result<Value, ApiError> {
     }
 }
 
+fn keep_in_console(app: &App, script: &str) {
+    let is_klipper_there = app
+        .klippy()
+        .read(|snapshot| snapshot.state != KlippyState::Disconnected);
+
+    if is_klipper_there {
+        app.data_store()
+            .console
+            .lock()
+            .command(script, SystemTime::now());
+    }
+}
+
 async fn run(context: &Context, script: &str) -> Result<Value, ApiError> {
+    keep_in_console(&context.app, script);
+
     let params = Map::from_iter([("script".to_owned(), json!(script))]);
 
     ask(context, "gcode/script", &params).await

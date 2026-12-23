@@ -129,19 +129,37 @@ async fn each_client_hears_what_it_asked_for_and_only_what_changed() {
     let mut heaters = bench.connect().await;
 
     let initial_fan = fan
-        .subscribe(json!({"fan": ["speed"], "extruder": ["target"], "nonsense": null}))
+        .subscribe(json!({
+            "fan": ["speed"],
+            "extruder": ["target"],
+            "gcode_move": ["speed_factor"],
+            "nonsense": null
+        }))
         .await;
     let initial_heaters = heaters
-        .subscribe(json!({"extruder": ["target", "power"], "heater_bed": ["target"]}))
+        .subscribe(json!({
+            "extruder": ["target", "power"],
+            "gcode_move": ["extrude_factor"],
+            "heater_bed": ["target"]
+        }))
         .await;
 
     assert_eq!(
         initial_fan,
-        status(json!({"fan": {"speed": 0.0}, "extruder": {"target": 0.0}, "nonsense": {}}))
+        status(json!({
+            "fan": {"speed": 0.0},
+            "extruder": {"target": 0.0},
+            "gcode_move": {"speed_factor": 1.0},
+            "nonsense": {}
+        }))
     );
     assert_eq!(
         initial_heaters,
-        status(json!({"extruder": {"target": 0.0, "power": 0.0}, "heater_bed": {"target": 0.0}}))
+        status(json!({
+            "extruder": {"target": 0.0, "power": 0.0},
+            "gcode_move": {"extrude_factor": 1.0},
+            "heater_bed": {"target": 0.0}
+        }))
     );
 
     fan.run("M106 S255\nM140 S60").await.unwrap();
@@ -158,7 +176,7 @@ async fn each_client_hears_what_it_asked_for_and_only_what_changed() {
 
     fan.leave().await;
     klipper_holds(&bench, "fan", None).await;
-    klipper_holds(&bench, "extruder", Some(json!(["power", "target"]))).await;
+    klipper_holds(&bench, "gcode_move", Some(json!(["extrude_factor"]))).await;
 
     heaters.run("M104 S50").await.unwrap();
     bench.advance(0.25);
@@ -174,18 +192,20 @@ async fn a_new_subscription_replaces_the_one_before_and_an_empty_one_ends_it() {
     let mut client = bench.connect().await;
 
     client.subscribe(json!({"fan": ["speed"]})).await;
-    client.subscribe(json!({"extruder": ["target"]})).await;
+    client
+        .subscribe(json!({"gcode_move": ["speed_factor"]}))
+        .await;
     klipper_holds(&bench, "fan", None).await;
-    client.run("M106 S255\nM104 S50").await.unwrap();
+    client.run("M106 S255\nM220 S50").await.unwrap();
     bench.advance(0.25);
 
     assert_eq!(
         client.next_update().await.0,
-        status(json!({"extruder": {"target": 50.0}}))
+        status(json!({"gcode_move": {"speed_factor": 0.5}}))
     );
     assert_eq!(client.subscribe(json!({})).await, StatusTree::default());
 
-    klipper_holds(&bench, "extruder", None).await;
+    klipper_holds(&bench, "gcode_move", None).await;
 }
 
 #[tokio::test]
@@ -321,7 +341,7 @@ async fn without_klipper_every_endpoint_says_so_and_the_server_goes_on() {
         ("printer.info", json!({})),
         ("printer.objects.list", json!({})),
         ("printer.objects.query", json!({"objects": {"fan": null}})),
-        (SUBSCRIBE, json!({"objects": {"extruder": null}})),
+        (SUBSCRIBE, json!({"objects": {"toolhead": null}})),
         ("printer.gcode.script", json!({"script": "G28"})),
         ("printer.restart", json!({})),
         ("printer.print.start", json!({"filename": "a.gcode"})),
@@ -340,5 +360,5 @@ async fn without_klipper_every_endpoint_says_so_and_the_server_goes_on() {
     assert_eq!(bench.simulator.scripts(), Vec::<String>::new());
 
     klipper_holds(&bench, "fan", Some(json!(["speed"]))).await;
-    klipper_holds(&bench, "extruder", None).await;
+    klipper_holds(&bench, "toolhead", None).await;
 }

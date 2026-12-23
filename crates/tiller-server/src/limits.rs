@@ -26,6 +26,8 @@ pub struct Limits {
     pub farewell: Duration,
     pub start_answer: Duration,
     pub sample_every: Duration,
+    pub temperature_every: Duration,
+    pub stored_line_bytes: usize,
 }
 
 impl Default for Limits {
@@ -56,6 +58,8 @@ impl Default for Limits {
             farewell: Duration::from_secs(2),
             start_answer: Duration::from_secs(2),
             sample_every: Duration::from_secs(1),
+            temperature_every: Duration::from_secs(1),
+            stored_line_bytes: 4 * 1024,
         }
     }
 }

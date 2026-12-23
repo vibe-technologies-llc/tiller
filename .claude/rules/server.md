@@ -128,6 +128,20 @@ only for a parameter typed `Value`, which gets what was sent.
 - **`/klippysocket` is a connection of its own to Klipper**, untouched both ways. It passes the same gate
   (`Purpose::Bridge`) and takes one of the connections `Limits` allows.
 
+## What is kept in memory
+
+- **`data_store.rs` is Moonraker's `data_store`**: the temperature curve and the console's past, gone with the server.
+  `[data_store]` sizes both, at most 21600 readings and 10000 lines, and a line is cut at `Limits::stored_line_bytes`.
+- **The curve takes one reading every `Limits::temperature_every`**, connected or not, of what `heaters` lists as
+  sensors and monitors, rounded to two places. While Klipper is away the last reading goes on. A sensor no longer
+  listed is forgotten.
+- **The sampler holds every field of every sensor**, as Moonraker subscribes, so what clients ask about a sensor never
+  narrows or widens what Klipper is asked.
+- **A command is kept where `components/printer.rs` hands a script to Klipper**, before it is queued, so it stands
+  before its response: scripts, restarts and print starts, but not pause, resume, cancel or the bridge, and nothing
+  while Klipper is away. A response is kept in `announcements.rs`, before anybody is told.
+- **Only blank commands are left out.** Temperature reports are responses like any other, as in Moonraker.
+
 ## The database
 
 - **`PROTECTED` namespaces are only read from outside, `FORBIDDEN` ones not even listed.** A component that keeps

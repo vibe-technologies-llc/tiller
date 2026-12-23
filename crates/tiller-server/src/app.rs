@@ -7,7 +7,8 @@ use tiller_protocol::Notification;
 
 use crate::{
     Access, Connections, Host, Limits, PrintWatch, ServerError, StoreWork, access::Purpose,
-    components, files::FileWork, gcodes::GcodeWork, registry::Registry, store,
+    components, data_store::DataStore, files::FileWork, gcodes::GcodeWork, registry::Registry,
+    store,
 };
 
 const DEFAULT_KLIPPY_SOCKET: &str = "/tmp/klippy_uds";
@@ -24,6 +25,7 @@ struct Shared {
     files: FileWork,
     gcodes: GcodeWork,
     store: StoreWork,
+    data_store: DataStore,
     host: Host,
     klippy: Klippy,
     print: Arc<PrintWatch>,
@@ -69,6 +71,7 @@ impl App {
             gcodes: GcodeWork::new(&limits),
             print,
             store: StoreWork::new(store, limits.store_readers),
+            data_store: DataStore::new(&file.config.data_store, limits.stored_line_bytes),
             file,
             registry,
             access,
@@ -111,6 +114,10 @@ impl App {
 
     pub fn store(&self) -> &StoreWork {
         &self.0.store
+    }
+
+    pub(crate) fn data_store(&self) -> &DataStore {
+        &self.0.data_store
     }
 
     pub fn host(&self) -> &Host {

@@ -52,9 +52,6 @@ what has to land first. Sections are in the order to work through them, and so a
   printed file shows its last job.
 - **[M] [needs: history] The job queue.** `server.job_queue.*`, transition delay, pausing, loading the next print.
   **Done when** three queued files print one after another in the simulator.
-- **[S] Temperature and console stores.** `server.temperature_store` and
-  `server.gcode_store`, sized by configuration. **Done when** a client that just connected draws twenty minutes of
-  curve.
 - **[M] Uploads from slicers that speak OctoPrint.** `/api/version`, `/api/files/local`,
   `/api/job`, `/api/printer`. **Done when** PrusaSlicer's test button is green and its upload starts.
 - **[M] Cancelling one object.** Add object definitions to files whose slicer left only

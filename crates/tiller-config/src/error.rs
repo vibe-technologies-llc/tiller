@@ -28,4 +28,6 @@ pub enum ConfigError {
     Network { network: String },
     #[error("\"{name}\" cannot be the name of a service")]
     ServiceName { name: String },
+    #[error("a store cannot keep {size} entries, {largest} is the most")]
+    StoreTooLarge { size: usize, largest: usize },
 }

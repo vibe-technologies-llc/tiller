@@ -51,12 +51,29 @@ impl Bench {
         bench
     }
 
+    pub async fn start_configured(
+        configure: impl FnOnce(&mut Config),
+        arrival: Arrival,
+        limits: Limits,
+    ) -> Self {
+        let folder = tempfile::tempdir().unwrap();
+
+        Self::start_in(folder, no_computer(), configure, arrival, limits).await
+    }
+
     pub async fn start_with_store(fill: impl FnOnce(&Store)) -> Self {
         let folder = tempfile::tempdir().unwrap();
 
         fill(&Store::open(&folder.path().join("data"), Bounds::default()).unwrap());
 
-        Self::start_in(folder, no_computer(), Arrival::Ready, Limits::default()).await
+        Self::start_in(
+            folder,
+            no_computer(),
+            |_| {},
+            Arrival::Ready,
+            Limits::default(),
+        )
+        .await
     }
 
     pub async fn start(arrival: Arrival, limits: Limits) -> Self {
@@ -64,10 +81,18 @@ impl Bench {
     }
 
     pub async fn start_on(host: Host, arrival: Arrival, limits: Limits) -> Self {
-        Self::start_in(tempfile::tempdir().unwrap(), host, arrival, limits).await
+        let folder = tempfile::tempdir().unwrap();
+
+        Self::start_in(folder, host, |_| {}, arrival, limits).await
     }
 
-    async fn start_in(folder: TempDir, host: Host, arrival: Arrival, limits: Limits) -> Self {
+    async fn start_in(
+        folder: TempDir,
+        host: Host,
+        configure: impl FnOnce(&mut Config),
+        arrival: Arrival,
+        limits: Limits,
+    ) -> Self {
         let socket = folder.path().join("klippy.sock");
         let gcodes = folder.path().join("gcodes");
 
@@ -78,6 +103,7 @@ impl Bench {
         config.files.data = Some(folder.path().join("data"));
         config.files.klipper = Some(folder.path().join("klipper"));
         config.klippy.socket = Some(socket.clone());
+        configure(&mut config);
 
         let simulator = Simulator::start(socket, gcodes, arrival).unwrap();
         let app = App::assemble_on(host, config, Registry::default(), limits).unwrap();

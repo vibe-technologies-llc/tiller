@@ -1,4 +1,5 @@
 mod access;
+mod data_store;
 mod database;
 mod files;
 mod machine;
@@ -13,8 +14,9 @@ use crate::{App, Registry, RegistryError};
 
 type Registration = fn(&mut Registry) -> Result<(), RegistryError>;
 
-const REGISTRATIONS: [Registration; 6] = [
+const REGISTRATIONS: [Registration; 7] = [
     access::register,
+    data_store::register,
     database::register,
     files::register,
     machine::register,
@@ -33,5 +35,8 @@ pub fn transfers() -> Router<App> {
 }
 
 pub async fn run(app: &App) -> Infallible {
-    files::run(app).await
+    tokio::select! {
+        never = files::run(app) => match never {},
+        never = data_store::run(app) => match never {},
+    }
 }

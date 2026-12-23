@@ -5,3 +5,4 @@ mod database;
 mod host;
 mod jobs;
 mod status;
+mod stores;
