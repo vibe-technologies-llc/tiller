@@ -1,5 +1,5 @@
 use leptos::prelude::*;
-use tiller_client::{Action, STOP_KEY, Session, Tone, format};
+use tiller_client::{Action, STOP_KEY, ShownJob, Tone, format};
 
 use crate::{
     link::{Feed, expect_link},
@@ -9,35 +9,6 @@ use crate::{
         toned,
     },
 };
-
-#[derive(Clone, Debug, PartialEq)]
-struct ShownJob {
-    name: String,
-    progress: f64,
-    left: Option<String>,
-    tone: Tone,
-}
-
-impl ShownJob {
-    fn of(session: &Session) -> Option<Self> {
-        let printer = session.known().printer;
-        let job = printer.job();
-        let is_under_way = !session.summary().is_trouble;
-
-        printer.has_a_job().then(|| Self {
-            name: job.name().to_owned(),
-            progress: job.progress,
-            left: is_under_way.then(|| format::time_left(job.time_left.best())),
-            tone: if !is_under_way {
-                Tone::Quiet
-            } else if printer.is_paused() {
-                Tone::Warning
-            } else {
-                Tone::Good
-            },
-        })
-    }
-}
 
 #[component]
 pub fn Header(printer_name: Signal<String>) -> impl IntoView {
@@ -129,11 +100,11 @@ fn JobReadout() -> impl IntoView {
             <Show when=move || has_a_job.get()>
                 <p class="job-name">{read(|job| job.name.clone())}</p>
                 <p class="job-left">{left}</p>
-                <p class="job-share number">{read(|job| format::progress(job.progress))}</p>
+                <p class="job-share number">{read(|job| job.share.clone())}</p>
                 <Progress
                     label="Print"
                     fraction
-                    shown=read(|job| format::progress(job.progress))
+                    shown=read(|job| job.share.clone())
                     tone
                 />
             </Show>

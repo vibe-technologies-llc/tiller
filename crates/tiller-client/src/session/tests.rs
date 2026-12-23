@@ -5,7 +5,7 @@ use tiller_protocol::calls::server::ClientKind;
 
 use self::klipper::Klipper;
 use super::*;
-use crate::{Axis, Credential, Homing, Reason};
+use crate::{Axis, Credential, Homing, Reason, ShownJob, Tone};
 
 const START: Duration = Duration::from_secs(1_700_000_000);
 
@@ -741,4 +741,85 @@ fn no_credential_is_ever_printed() {
     assert!(!shown.contains("hunter2"));
     assert!(!format!("{session:?}").contains("hunter2"));
     assert!(session.next_frame().unwrap().contains("hunter2"));
+}
+
+fn print_report(state: &str, elapsed: f64) -> String {
+    json!({
+        "jsonrpc": "2.0",
+        "method": "notify_status_update",
+        "params": [{
+            "print_stats": {
+                "state": state,
+                "filename": "parts/benchy.gcode",
+                "print_duration": elapsed
+            },
+            "virtual_sdcard": {"progress": 0.25, "is_active": state == "printing"}
+        }, 1.0]
+    })
+    .to_string()
+}
+
+#[test]
+fn a_header_shows_a_job_while_there_is_one_and_what_is_left_only_while_it_is_under_way() {
+    let mut session = live_session();
+
+    assert_eq!(ShownJob::of(&session), None);
+
+    let printing = ShownJob {
+        name: "benchy.gcode".to_owned(),
+        progress: 0.25,
+        share: "25.0 %".to_owned(),
+        left: Some("5 min 00 s".to_owned()),
+        tone: Tone::Good,
+    };
+
+    session
+        .received(START, &print_report("printing", 100.0))
+        .unwrap();
+
+    assert_eq!(ShownJob::of(&session), Some(printing.clone()));
+
+    session
+        .received(START, &print_report("paused", 100.0))
+        .unwrap();
+
+    assert_eq!(
+        ShownJob::of(&session),
+        Some(ShownJob {
+            tone: Tone::Warning,
+            ..printing.clone()
+        })
+    );
+
+    session.closed();
+
+    assert_eq!(
+        ShownJob::of(&session),
+        Some(ShownJob {
+            left: None,
+            tone: Tone::Quiet,
+            ..printing
+        })
+    );
+
+    session.opened(START);
+    Server::new().converse(&mut session, START);
+    session
+        .received(START, &print_report("complete", 400.0))
+        .unwrap();
+
+    assert_eq!(ShownJob::of(&session), None);
+}
+
+#[test]
+fn a_time_left_nobody_knows_yet_is_a_dash_that_keeps_its_room() {
+    let mut session = live_session();
+
+    session
+        .received(START, &print_report("printing", 0.0))
+        .unwrap();
+
+    let job = ShownJob::of(&session).unwrap();
+
+    assert_eq!(job.left.as_deref(), Some("–"));
 }

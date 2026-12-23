@@ -16,12 +16,12 @@ mod skin;
 
 use gpui::App;
 
-use self::{keys::bind_keys, skin::Skin};
 pub use self::{
-    keys::{Quit, StopNow},
+    keys::Quit,
     navigation::Shown,
     shell::{SMALLEST, Shell, USUAL},
 };
+use self::{keys::bind_keys, skin::Skin};
 
 pub fn prepare(cx: &mut App) {
     if let Err(problem) = fonts::load_fonts(cx) {

@@ -2,7 +2,7 @@ use gpui::{
     AnyElement, Context, Entity, FocusHandle, FontWeight, IntoElement, Render, Role, SharedString,
     Window, div, prelude::*, px,
 };
-use tiller_client::{Action, STOP_KEY, Session, Tone, format};
+use tiller_client::{Action, STOP_KEY, Session, ShownJob, Tone, format};
 
 use crate::{
     connection::{Connection, Feed, Watch},
@@ -41,15 +41,6 @@ pub struct Header {
     stop: FocusHandle,
 }
 
-#[derive(Clone, Debug, PartialEq)]
-struct ShownJob {
-    name: SharedString,
-    fraction: f64,
-    share: String,
-    left: Option<String>,
-    tone: Tone,
-}
-
 struct HeaterReadout {
     object: String,
     name: SharedString,
@@ -62,32 +53,6 @@ struct ShownHeater {
     target: String,
     is_on: bool,
     is_old: bool,
-}
-
-impl ShownJob {
-    fn of(session: &Session) -> Option<Self> {
-        let printer = session.known().printer;
-        let job = printer.job();
-        let is_under_way = !session.summary().is_trouble;
-
-        printer.has_a_job().then(|| Self {
-            name: job.name().to_owned().into(),
-            fraction: job.progress,
-            share: format::progress(job.progress),
-            left: job
-                .time_left
-                .best()
-                .filter(|_| is_under_way)
-                .map(|left| format::time_left(Some(left))),
-            tone: if !is_under_way {
-                Tone::Quiet
-            } else if printer.is_paused() {
-                Tone::Warning
-            } else {
-                Tone::Good
-            },
-        })
-    }
 }
 
 impl ShownHeater {
@@ -241,7 +206,7 @@ impl Header {
                                 .child(job.share.clone()),
                         ),
                 )
-                .child(Progress::new("Print", job.fraction, job.tone))
+                .child(Progress::new("Print", job.progress, job.tone))
         });
 
         div().flex_1().min_w_0().children(shown).into_any_element()

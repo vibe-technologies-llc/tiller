@@ -5,17 +5,20 @@ mod connection;
 mod desk;
 mod error;
 mod folders;
+mod instance;
 mod memory;
 mod preferences;
 mod ui;
+mod window;
 
-use std::{error::Error as _, process::ExitCode};
+use std::{
+    error::Error as _,
+    path::{Path, PathBuf},
+    process::ExitCode,
+};
 
 use clap::Parser;
-use gpui::{
-    App, AppContext as _, Bounds, Entity, TitlebarOptions, WindowBounds, WindowDecorations,
-    WindowOptions, px, size,
-};
+use gpui::{AppContext as _, WindowDecorations};
 use tiller_client::Page;
 
 use crate::{
@@ -23,11 +26,12 @@ use crate::{
     desk::Desk,
     error::DesktopError,
     folders::settings_file,
+    instance::{Claim, Door, Timing, claim},
     memory::Memory,
-    ui::{Quit, SMALLEST, Shell, Shown, USUAL},
+    ui::{Quit, Shown},
+    window::TheWindow,
 };
 
-const APP_ID: &str = "tiller";
 const PARTS: &str = "parts";
 
 #[derive(Debug, Parser)]
@@ -39,22 +43,30 @@ struct Arguments {
     own_decorations: bool,
 }
 
+enum Place {
+    Ours(Option<Door>),
+    Taken,
+}
+
 fn main() -> ExitCode {
     match start(&Arguments::parse()) {
         Ok(()) => ExitCode::SUCCESS,
 
         Err(error) => {
-            eprintln!("tiller: {error}");
-
-            let mut cause = error.source();
-
-            while let Some(reason) = cause {
-                eprintln!("  because {reason}");
-                cause = reason.source();
-            }
-
+            tell(&error);
             ExitCode::FAILURE
         }
+    }
+}
+
+fn tell(error: &DesktopError) {
+    eprintln!("tiller: {error}");
+
+    let mut cause = error.source();
+
+    while let Some(reason) = cause {
+        eprintln!("  because {reason}");
+        cause = reason.source();
     }
 }
 
@@ -65,25 +77,62 @@ fn start(arguments: &Arguments) -> Result<(), DesktopError> {
     } else {
         WindowDecorations::Server
     };
+    let settings = settings_file();
 
-    gpui_platform::application()
-        .with_assets(Assets)
-        .run(move |cx| {
-            ui::prepare(cx);
+    let Place::Ours(door) = find_a_place(&settings, asked) else {
+        return Ok(());
+    };
 
-            let desk = cx.new(|cx| Desk::new(Memory::open(settings_file()), cx));
+    let application = gpui_platform::application().with_assets(Assets);
 
-            if let Some(Shown::Page(page)) = asked {
-                desk.update(cx, |desk, cx| desk.open_page(page, cx));
-            }
+    application.on_reopen(TheWindow::show);
+    application.run(move |cx| {
+        ui::prepare(cx);
 
-            let shown = asked.unwrap_or_else(|| Shown::Page(desk.read(cx).page()));
+        let desk = cx.new(|cx| Desk::new(Memory::open(settings), cx));
 
-            cx.on_action(|_: &Quit, cx| cx.quit());
-            open(&desk, shown, decorations, cx);
-        });
+        if let Some(Shown::Page(page)) = asked {
+            desk.update(cx, |desk, cx| desk.open_page(page, cx));
+        }
+
+        let shown = asked.unwrap_or_else(|| Shown::Page(desk.read(cx).page()));
+
+        cx.on_action(|_: &Quit, cx| cx.quit());
+        TheWindow::open(desk, shown, decorations, cx);
+
+        if let Some(door) = door {
+            TheWindow::answer(door.open(), cx);
+        }
+    });
 
     Ok(())
+}
+
+fn find_a_place(settings: &Result<PathBuf, DesktopError>, asked: Option<Shown>) -> Place {
+    let Some(folder) = settings.as_deref().ok().and_then(Path::parent) else {
+        return Place::Ours(None);
+    };
+    let page = match asked {
+        Some(Shown::Page(page)) => Some(page),
+        Some(Shown::Parts) | None => None,
+    };
+
+    match claim(folder, page, Timing::USUAL) {
+        Ok(Claim::Ours(door)) => Place::Ours(Some(door)),
+
+        Ok(Claim::AlreadyOpen) => {
+            if asked == Some(Shown::Parts) {
+                eprintln!("tiller: it is open already, and shows its parts only when it starts");
+            }
+
+            Place::Taken
+        }
+
+        Err(problem) => {
+            tell(&problem);
+            Place::Ours(None)
+        }
+    }
 }
 
 fn page_named(name: &str) -> Result<Shown, DesktopError> {
@@ -94,51 +143,4 @@ fn page_named(name: &str) -> Result<Shown, DesktopError> {
     Page::from_slug(name)
         .map(Shown::Page)
         .ok_or_else(|| DesktopError::UnknownPage(name.to_owned()))
-}
-
-fn open(desk: &Entity<Desk>, shown: Shown, decorations: WindowDecorations, cx: &mut App) {
-    let options = WindowOptions {
-        window_bounds: Some(remembered_bounds(desk, cx)),
-        titlebar: Some(TitlebarOptions {
-            title: Some(APP_ID.into()),
-            ..Default::default()
-        }),
-        app_id: Some(APP_ID.to_owned()),
-        window_min_size: Some(SMALLEST),
-        window_decorations: Some(decorations),
-        ..Default::default()
-    };
-
-    let desk = desk.clone();
-    let opening = cx.open_window(options, move |window, cx| {
-        cx.new(|cx| Shell::new(desk, shown, window, cx))
-    });
-
-    cx.spawn(async move |cx| match opening.await {
-        Ok(_) => cx.update(|cx| cx.activate(true)),
-        Err(error) => eprintln!("tiller: the window could not be opened: {error:#}"),
-    })
-    .detach();
-}
-
-fn remembered_bounds(desk: &Entity<Desk>, cx: &App) -> WindowBounds {
-    let Some(remembered) = desk.read(cx).window() else {
-        return WindowBounds::Windowed(Bounds::centered(None, USUAL, cx));
-    };
-    let at_least = |length: f32, smallest: gpui::Pixels| px(length).max(smallest);
-
-    let bounds = Bounds::centered(
-        None,
-        size(
-            at_least(remembered.width, SMALLEST.width),
-            at_least(remembered.height, SMALLEST.height),
-        ),
-        cx,
-    );
-
-    if remembered.is_maximised {
-        WindowBounds::Maximized(bounds)
-    } else {
-        WindowBounds::Windowed(bounds)
-    }
 }

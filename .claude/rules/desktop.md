@@ -44,7 +44,10 @@ Every page is built this way.
 # The window
 
 - **The emergency stop is outside every dialog.** Its button is in the header, which no backdrop covers, and
-  `StopNow` is bound without a context and handled by the app, not by a view that would need the focus.
+  Shift+Esc is caught at the window's root in the capture phase, before any field, whatever has the focus.
+- **A held key is known by `KeyDownEvent::is_held` alone.** Nothing of ours remembers that the key is down: a release that
+  was never heard would then swallow a real press. A stop too many is the right mistake. A key binding cannot tell a
+  repeat, so the stop is not one. gpui never sets `is_held` on X11.
 - **`Overlays` holds the one dialog and the toasts.** Tab goes round the dialog and the header, Escape closes, and
   focus returns to where it was. A dialog opens on its harmless answer.
 - **What cannot be pressed takes a reason** (`refused`), shown to the pointer and on focus. It stays reachable by
@@ -56,6 +59,22 @@ Every page is built this way.
 - **Keys are in `ui/keys.rs`, a table for macOS and one for the rest.** `KeyBinding::new` panics on `secondary-`.
 - **`SMALLEST` is 720 by 560.** Below 1000 wide the navigation is icons over short words; below 1100 the job has a
   row of its own.
+
+# One window
+
+- **`TheWindow` opens the window and shows it again**: for a second start, and on macOS, where the app outlives its window,
+  when the dock's icon is pressed. It holds the `Desk`, so the printer is followed meanwhile.
+- **The first start holds a lock on `desktop.lock` beside `desktop.toml`**, so the configuration folder is what makes two
+  starts the same tiller, and a crash leaves nothing that has to be cleared: the system lets go of the lock.
+- **It listens on a port of the loopback address**, written to `desktop.door` with a random key that only the owner can
+  read. The same on every system, without a path too long for a Unix socket. Who has the key may say `raise` and the name
+  of a page, in one short line within a second; anyone else is hung up on.
+- **The answer comes once the window was asked to come up**, so a start that is told nothing goes on trying: the lock, in
+  case the first is closing, then the door. After `Timing::patience`, or where the folder takes no lock, it says so and
+  opens a window of its own.
+- **Coming to the front is for the system to grant.** Windows wants the second start to hand it over, the one `unsafe`
+  call, in `instance/foreground.rs`. Under Wayland gpui has no way to pass on an activation token.
+- `Knocks` holds the lock: a closure that takes only its channel would let go of it.
 
 # What is remembered
 

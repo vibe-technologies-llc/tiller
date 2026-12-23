@@ -5,7 +5,9 @@ use std::{
     time::{Duration, Instant},
 };
 
-use gpui::{Entity, KeyUpEvent, Keystroke, Modifiers, TestAppContext, VisualTestContext, size};
+use gpui::{
+    Entity, KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, TestAppContext, VisualTestContext, size,
+};
 use serde_json::json;
 use tempfile::TempDir;
 use tiller_client::{Action, Homing, Page, Phase};
@@ -18,6 +20,7 @@ use crate::{memory::Memory, ui::prepare};
 const PATIENCE: Duration = Duration::from_secs(5);
 const BETWEEN_LOOKS: Duration = Duration::from_millis(2);
 const FRAMES_UNTIL_STILL: usize = 3;
+const REPEATS: usize = 20;
 const LONG_ENOUGH_TO_SAVE: Duration = Duration::from_secs(1);
 
 struct Bench {
@@ -122,6 +125,34 @@ impl Bench {
         }
 
         self.settle();
+    }
+
+    fn key_down(&mut self, keys: &'static str, is_held: bool) {
+        self.window.simulate_event(KeyDownEvent {
+            keystroke: Keystroke::parse(keys).unwrap(),
+            is_held,
+            prefer_character_input: false,
+        });
+    }
+
+    fn key_up(&mut self, keys: &'static str) {
+        self.window.simulate_event(KeyUpEvent {
+            keystroke: Keystroke::parse(keys).unwrap(),
+        });
+    }
+
+    fn hears_no_more_stops_than(&mut self, server: &Server, expected: usize) {
+        let marker = server.heard("printer.print.pause") + 1;
+
+        self.until("the stops are heard", |_| {
+            server.heard("printer.emergency_stop") >= expected
+        });
+        self.ask(&Action::Pause);
+        self.until("what was pressed after them is heard", |_| {
+            server.heard("printer.print.pause") == marker
+        });
+
+        assert_eq!(server.heard("printer.emergency_stop"), expected);
     }
 
     fn ask(&mut self, action: &Action) {
@@ -496,6 +527,62 @@ fn one_press_stops_the_printer_from_any_page_and_from_behind_a_dialog(cx: &mut T
     sent += 2;
     bench.until("the stops behind the dialog are heard", |_| {
         server.heard("printer.emergency_stop") == sent
+    });
+}
+
+#[gpui::test]
+fn a_held_key_stops_the_printer_once_and_every_new_press_stops_it_again(cx: &mut TestAppContext) {
+    let server = Server::start("ready", "printing");
+    let mut bench = Bench::live(cx, &server);
+
+    bench.key_down("shift-escape", false);
+
+    for _ in 0..REPEATS {
+        bench.key_down("shift-escape", true);
+    }
+
+    bench.hears_no_more_stops_than(&server, 1);
+
+    bench.key_up("shift-escape");
+    bench.key_down("shift-escape", false);
+    bench.hears_no_more_stops_than(&server, 2);
+}
+
+#[gpui::test]
+fn a_press_stops_again_when_the_release_of_the_one_before_was_never_heard(cx: &mut TestAppContext) {
+    let server = Server::start("ready", "printing");
+    let mut bench = Bench::live(cx, &server);
+
+    for _ in 0..3 {
+        bench.key_down("shift-escape", false);
+    }
+
+    bench.window.deactivate_window();
+    bench.key_down("shift-escape", false);
+    bench.hears_no_more_stops_than(&server, 4);
+}
+
+#[gpui::test]
+fn the_stop_key_needs_no_focus_and_leaves_a_field_and_a_dialog_as_they_are(
+    cx: &mut TestAppContext,
+) {
+    let server = Server::start("ready", "printing");
+    let mut bench = Bench::live(cx, &server);
+
+    bench.window.update(gpui::Window::blur);
+    bench.key_down("shift-escape", false);
+    bench.hears_no_more_stops_than(&server, 1);
+
+    bench.click("Printers");
+    bench.click("Rename Printer 0");
+    bench.key_down("shift-escape", false);
+    bench.key_down("shift-escape", true);
+
+    assert!(bench.shows("dialog"));
+    assert!(bench.focus_is_in_the_dialog());
+
+    bench.until("the stop from the field is heard", |_| {
+        server.heard("printer.emergency_stop") == 2
     });
 }
 

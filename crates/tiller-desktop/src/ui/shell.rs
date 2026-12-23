@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use gpui::{
     AnyElement, AnyView, Context, Entity, FocusHandle, Focusable as _, FontWeight, IntoElement,
-    Pixels, Render, Size, StyleRefinement, Subscription, Window, WindowBounds, div, prelude::*, px,
-    size,
+    KeyDownEvent, Pixels, Render, Size, StyleRefinement, Subscription, Window, WindowBounds, div,
+    prelude::*, px, size,
 };
 use tiller_client::{Notice, format};
 
@@ -271,6 +271,23 @@ impl Shell {
         })
     }
 
+    fn watch_for_the_stop_key(
+        &mut self,
+        event: &KeyDownEvent,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !keys::is_the_stop_key(&event.keystroke) {
+            return;
+        }
+
+        if !event.is_held {
+            self.desk.update(cx, |desk, cx| desk.emergency_stop(cx));
+        }
+
+        cx.stop_propagation();
+    }
+
     fn check_now(&self, cx: &Context<Self>) {
         if let Some(following) = &self.following {
             following.connection.read(cx).check_now();
@@ -464,6 +481,7 @@ impl Render for Shell {
 
         frame(&self.title, content, window, cx)
             .track_focus(&self.root)
+            .capture_key_down(cx.listener(Self::watch_for_the_stop_key))
             .text_color(skin.text)
             .font_family(SANS)
             .text_size(px(14.0))

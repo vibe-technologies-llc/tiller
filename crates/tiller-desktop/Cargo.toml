@@ -12,10 +12,12 @@ path = "src/main.rs"
 [dependencies]
 async-channel.workspace = true
 clap.workspace = true
+getrandom.workspace = true
 gpui.workspace = true
 gpui_platform.workspace = true
 parking_lot.workspace = true
 serde.workspace = true
+subtle.workspace = true
 thiserror.workspace = true
 tiller-client.workspace = true
 tiller-link.workspace = true
@@ -38,6 +40,9 @@ gpui_platform = { workspace = true, features = ["wayland", "x11"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 gpui_platform = { workspace = true, features = ["runtime_shaders"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys.workspace = true
 
 [lints]
 workspace = true

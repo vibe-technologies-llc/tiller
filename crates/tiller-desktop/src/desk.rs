@@ -1,6 +1,6 @@
 use std::{future::ready, sync::Arc, time::Duration};
 
-use gpui::{App, AppContext as _, Context, Entity, EventEmitter, Subscription, Task};
+use gpui::{AppContext as _, Context, Entity, EventEmitter, Subscription, Task};
 use tiller_client::{Notice, Page, format};
 use tiller_link::{Address, LinkError};
 
@@ -9,7 +9,6 @@ use crate::{
     error::DesktopError,
     memory::Memory,
     preferences::{SavedAddress, SavedPrinter, WindowSize},
-    ui::StopNow,
 };
 
 const SAVED_AFTER: Duration = Duration::from_millis(400);
@@ -31,12 +30,6 @@ impl Desk {
         let quitting = cx.on_app_quit(|desk, cx| {
             desk.leave(cx);
             ready(())
-        });
-
-        let stopping = cx.weak_entity();
-
-        App::on_action(cx, move |_: &StopNow, cx| {
-            let _the_app_may_be_closing = stopping.update(cx, |desk, cx| desk.emergency_stop(cx));
         });
 
         let mut desk = Self {

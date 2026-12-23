@@ -6802,11 +6802,13 @@ dependencies = [
  "async-channel",
  "clap",
  "futures-util",
+ "getrandom 0.4.4",
  "gpui",
  "gpui_platform",
  "parking_lot 0.13.0",
  "serde",
  "serde_json",
+ "subtle",
  "tempfile",
  "thiserror 2.0.21",
  "tiller-client",
@@ -6817,6 +6819,7 @@ dependencies = [
  "tokio-tungstenite 0.30.0",
  "toml 1.2.3+spec-1.1.0",
  "unicode-segmentation",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]

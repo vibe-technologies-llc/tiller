@@ -1,4 +1,4 @@
-use gpui::{App, KeyBinding, OperatingSystem, actions};
+use gpui::{App, KeyBinding, Keystroke, Modifiers, OperatingSystem, actions};
 
 pub const TEXT_FIELD: &str = "TextField";
 pub const NUMBER_FIELD: &str = "NumberField";
@@ -6,9 +6,9 @@ pub const MENU: &str = "Menu";
 pub const LIST: &str = "List";
 pub const DIALOG: &str = "Dialog";
 
-const STOP: &str = "shift-escape";
+const ESCAPE: &str = "escape";
 
-actions!(tiller, [Quit, StopNow, FocusNext, FocusPrevious]);
+actions!(tiller, [Quit, FocusNext, FocusPrevious]);
 
 actions!(
     text_field,
@@ -101,18 +101,21 @@ const ELSEWHERE: Chords = Chords {
     delete_word_forward: "ctrl-delete",
 };
 
+pub fn is_the_stop_key(keystroke: &Keystroke) -> bool {
+    keystroke.key == ESCAPE && keystroke.modifiers == Modifiers::shift()
+}
+
 pub fn bind_keys(cx: &mut App) {
     let is_mac = cx.platform_info().os == OperatingSystem::Mac;
     let chords = if is_mac { ON_A_MAC } else { ELSEWHERE };
 
     cx.bind_keys([
         KeyBinding::new(chords.quit, Quit, None),
-        KeyBinding::new(STOP, StopNow, None),
         KeyBinding::new("tab", FocusNext, None),
         KeyBinding::new("shift-tab", FocusPrevious, None),
-        KeyBinding::new("escape", Dismiss, Some(DIALOG)),
-        KeyBinding::new("escape", Dismiss, Some(NUMBER_FIELD)),
-        KeyBinding::new("escape", Dismiss, Some(MENU)),
+        KeyBinding::new(ESCAPE, Dismiss, Some(DIALOG)),
+        KeyBinding::new(ESCAPE, Dismiss, Some(NUMBER_FIELD)),
+        KeyBinding::new(ESCAPE, Dismiss, Some(MENU)),
     ]);
 
     for context in [MENU, LIST, NUMBER_FIELD] {

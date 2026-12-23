@@ -9,6 +9,24 @@ pub enum DesktopError {
 
     #[error("this system names no folder for settings")]
     NoConfigFolder,
+    #[error("{path} could not be locked, so another start would not find this window")]
+    LockUnusable {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
+    #[error("no port on this computer could be opened for another start to reach this window")]
+    NotListening(#[source] io::Error),
+    #[error("this system gives no random numbers")]
+    NoRandomness(#[from] getrandom::Error),
+    #[error("{path} could not be written, so another start would not find this window")]
+    DoorNotWritten {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
+    #[error("the tiller already open with the settings in {folder} does not answer")]
+    OpenWindowSilent { folder: PathBuf },
     #[error("{path} could not be read")]
     SettingsUnreadable {
         path: PathBuf,

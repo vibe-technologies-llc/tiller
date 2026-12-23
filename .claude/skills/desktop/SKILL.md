@@ -27,6 +27,9 @@ address = "127.0.0.1:17311"
 - **A printer to follow** is `tiller-sim` behind `tillerd`, as the `website` skill sets them up. Every state is
   real there: `POST /printer/emergency_stop` shuts down, `/printer/restart` then gives an error, and
   `tiller-sim --speed 0.25` makes a firmware restart last long enough to see Klipper starting.
+- **One `FOLDER` is one app**: a second start with the same `XDG_CONFIG_HOME` raises the first window and exits. Start by
+  hand only with `DISPLAY` set to the printed one, or the window opens on the owner's desktop. There is no window manager
+  on this display, so nothing shows whether a window was raised, only that its page changed.
 - `--page parts` shows every part in every state.
 - Clicks are relative to the display, the window is centred in it: `xdotool mousemove --window ID X Y click 1`.
 - `--own-decorations` shows our title bar only on Wayland; a bare X server has none to replace.

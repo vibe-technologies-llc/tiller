@@ -29,6 +29,8 @@ browser has every control someone in the native app has.
   one is a file and a line in `icon.rs`.
 - **`Trouble` words the banner**, `Page::will_hold` an empty page, and `Notices` is the pile of toasts: three at once, equal
   ones counted as one, none leaving by itself, since a refusal nobody saw is worse than one too many.
+- **`ShownJob` is what a header says of the print.** While it is under way a time left nobody knows is a dash, which keeps
+  its room; once the printer is out of reach or in trouble nothing is said of it.
 - **Shift+Esc stops the printer in every app with a keyboard**, `STOP_KEY` in words: from any field, over any dialog, which
   stays open.
 - Keyboard reach and visible focus on everything; no meaning by colour alone.

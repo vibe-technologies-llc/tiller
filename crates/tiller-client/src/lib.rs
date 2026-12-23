@@ -15,6 +15,7 @@ mod printer;
 mod scale;
 mod session;
 mod shortcut;
+mod shown_job;
 mod summary;
 mod ticket;
 mod trouble;
@@ -39,6 +40,7 @@ pub use self::{
     scale::{Misfit, Scale},
     session::{Known, Phase, Session},
     shortcut::{STOP_KEY, Shortcut},
+    shown_job::ShownJob,
     summary::{Summary, Tone},
     ticket::{CallError, CallId, Ticket},
     trouble::{Line, Trouble},

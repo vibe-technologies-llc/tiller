@@ -73,17 +73,18 @@ what has to land first. Sections are in the order to work through them, and so a
 
 ## The apps
 
-- **[S] One stop for one press in the desktop app.** Shift+Esc held down sends an emergency stop for every repeat of the
-  key; the website sends one. **Done when** a test holds the key and one stop is heard.
-- **[S] The header's job in one place.** `ShownJob`, what the header says of the print and in which tone, is written once
-  for each app, and with an unknown time left the website shows a dash where the desktop app shows nothing. **Done when**
-  both take it from `tiller-client`.
+- **[S] [needs: gpui] One stop for one press on X11.** gpui marks a repeated key as held on Wayland, Windows and macOS but
+  never on X11, where Shift+Esc held down still sends a stop for every repeat. gpui already recognises the repeat when it
+  drops the release before it. **Done when** its `KeyDownEvent` says so there and the pin is raised.
 - **[S] An API key or a user for each saved printer.** In the desktop app, kept in the system's
   secret store, never in `desktop.toml`. **Done when** a printer that asks for a login is followed after a restart.
-- **[S] One window.** A second start of the desktop app raises the open window, and a closed one comes back on macOS.
-  **Done when** both hold.
+- **[S] [needs: gpui] Raised for certain.** A second start asks for the first window through gpui, which takes no
+  activation token for a window already open and sends X11 a time of zero. KWin on X11 then only marks the window as
+  wanting attention, and a Wayland compositor may do the same. **Done when** gpui takes the second start's
+  `XDG_ACTIVATION_TOKEN`, or its time on X11, and the first window comes to the front there too.
 - **[S] The desktop app on Windows and macOS, and with an input method.** CI only builds it for both.
-  **Done when** each has been opened, and Japanese typed into a field.
+  **Done when** each has been opened, a second start has raised its window, a closed one has come back from macOS's
+  dock, and Japanese was typed into a field.
 - **[L] Dashboard.** Job with thumbnail, progress, layers and times; temperatures with a
   chart, targets and presets; moving and homing; extruder, speed, flow, live Z offset; fans and outputs; macros;
   cameras. Laid out by its owner. In both. **Done when** a print can be started, tuned, paused and cancelled from
