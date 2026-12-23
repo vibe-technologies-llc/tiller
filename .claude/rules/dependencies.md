@@ -33,6 +33,8 @@ paths:
 | Multipart forms | our own `multipart.rs` | `multer`, under `axum`'s, holds a part's head in memory however long it is |
 | Password hashes | `argon2` | Pure Rust |
 | Tokens | our own `tokens.rs` over `ed25519-dalek` | One algorithm, so nothing to be talked out of; `jsonwebtoken` brings many |
+| The signature of Cloudflare Access | `rsa` with `pkcs1v15` | Pure Rust, and only verifies here, so its timing leaks nothing. `ring` is there for TLS alone |
+| Fetching the keys of Cloudflare Access | `hyper`, `hyper-util` | `axum` brings both; the answer may come in chunks, which `httparse` alone does not undo |
 | Comparing secrets | `subtle` | In constant time |
 | Randomness | `getrandom` | The system's own, no generator between |
 | Outgoing TLS | `rustls` with `ring` | `graviola` needs AES instructions a Pi 4 lacks; `aws-lc` is a heavier C build |
@@ -40,5 +42,6 @@ paths:
 
 - A `gpui` bump is its own commit, with gpui's recommended `[patch.crates-io]` entries kept in step.
 - **`rustls` deprecates its `ring` provider** for lacking post-quantum key exchange. `trust.rs` in
-  `tiller-link` is the one place that names it, behind an `#[expect(deprecated)]`.
+  `tiller-link` and `way_out.rs` in `tiller-server`, which cannot use the former, are the places that name it, behind an
+  `#[expect(deprecated)]`.
 - `cargo tree -p tiller-server -i aws-lc-sys` must find nothing; likewise `openssl-sys`.

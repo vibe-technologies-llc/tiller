@@ -33,6 +33,11 @@ pub enum AccessError {
     UnknownSource,
     #[error("No user logged in")]
     NobodySignedIn,
+    #[error(
+        "Signed in through Cloudflare Access: sign out at /cdn-cgi/access/logout, there is no \
+         password here"
+    )]
+    SignedInAtCloudflare,
     #[error("Invalid Request for user {0}")]
     ReservedUser(String),
     #[error("User {0} already exists")]
@@ -66,6 +71,7 @@ impl AccessError {
             Self::WrongPassword
             | Self::UnknownSource
             | Self::NobodySignedIn
+            | Self::SignedInAtCloudflare
             | Self::ReservedUser(_)
             | Self::UserExists(_)
             | Self::UserMissing(_)

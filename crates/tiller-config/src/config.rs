@@ -8,8 +8,9 @@ use std::{
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    ConfigError, ConfigFile, GcodeStoreSize, HostPattern, Network, OriginPattern, PurgeSection,
-    ServiceName, StoreSize, TemperatureStoreSize, TransitionDelay, WebcamSection,
+    CloudflareSection, ConfigError, ConfigFile, GcodeStoreSize, HostPattern, Network,
+    OriginPattern, PurgeSection, ServiceName, StoreSize, TemperatureStoreSize, TransitionDelay,
+    WebcamSection,
 };
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
@@ -17,6 +18,8 @@ use crate::{
 pub struct Config {
     pub server: ServerSection,
     pub access: AccessSection,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cloudflare: Option<CloudflareSection>,
     pub klippy: KlippySection,
     pub files: FilesSection,
     pub machine: MachineSection,

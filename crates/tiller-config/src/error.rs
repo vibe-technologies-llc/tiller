@@ -24,6 +24,18 @@ pub enum ConfigError {
         "\"{pattern}\" is not the name of a host: `printer.example.com` and `*.example.com` are, without a scheme or a port"
     )]
     HostPattern { pattern: String },
+    #[error(
+        "\"{team}\" is not the name of a Cloudflare team: `workshop` is, for `workshop.cloudflareaccess.com`"
+    )]
+    CloudflareTeam { team: String },
+    #[error(
+        "\"{audience}\" is not the audience of an application of Cloudflare Access: it is one word of letters and digits"
+    )]
+    CloudflareAudience { audience: String },
+    #[error(
+        "\"{host}\" cannot be the name a tunnel serves: `printer.example.com` can, but no name used at home, address, scheme or port"
+    )]
+    PublicHost { host: String },
     #[error("\"{network}\" is neither an address nor a network such as `192.168.1.0/24`")]
     Network { network: String },
     #[error("\"{name}\" cannot be the name of a service")]

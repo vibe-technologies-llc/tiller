@@ -9,6 +9,7 @@ use crate::{
     Access, Connection, Connections, Host, Limits, PrintWatch, RecentLog, ServerError, StoreWork,
     access::Purpose,
     agents::Agents,
+    cloudflare::CloudflareDoor,
     components,
     data_store::DataStore,
     files::{FileWork, KlippersPlaces},
@@ -31,6 +32,7 @@ struct Shared {
     limits: Limits,
     registry: Registry,
     access: Access,
+    cloudflare_door: Option<CloudflareDoor>,
     connections: Arc<Connections>,
     agents: Agents,
     files: FileWork,
@@ -73,6 +75,11 @@ impl App {
         let store = store::open(&file.config.files, limits.store)?;
 
         let access = Access::open(file.config.access.clone(), &store, &limits)?;
+        let cloudflare_door = file
+            .config
+            .cloudflare
+            .clone()
+            .map(|section| CloudflareDoor::new(section, host.way_out().clone(), &limits));
         let socket = file.config.klippy.socket.as_deref();
         let klippy = Klippy::start(socket.unwrap_or(Path::new(DEFAULT_KLIPPY_SOCKET)));
 
@@ -96,6 +103,7 @@ impl App {
             file,
             registry,
             access,
+            cloudflare_door,
             connections: Arc::new(Connections::new(limits.clone())),
             agents: Agents::default(),
             restart: Restart::default(),
@@ -122,6 +130,10 @@ impl App {
 
     pub fn access(&self) -> &Access {
         &self.0.access
+    }
+
+    pub(crate) fn cloudflare_door(&self) -> Option<&CloudflareDoor> {
+        self.0.cloudflare_door.as_ref()
     }
 
     pub fn connections(&self) -> &Arc<Connections> {

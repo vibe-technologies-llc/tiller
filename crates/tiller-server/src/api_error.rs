@@ -14,7 +14,7 @@ use tiller_klippy::KlippyError;
 use tiller_machine::MachineError;
 use tiller_store::StoreError;
 
-use crate::{AccessError, CurrentPrint, multipart::MultipartError, params::ParamsError};
+use crate::{AccessError, CurrentPrint, DoorError, multipart::MultipartError, params::ParamsError};
 
 #[derive(Debug, Error)]
 pub enum ApiError {
@@ -63,6 +63,8 @@ pub enum ApiError {
          under `[server]` in tiller.toml"
     )]
     UnknownHost(String),
+    #[error(transparent)]
+    Door(#[from] DoorError),
     #[error("Cross origin requests not allowed")]
     ForeignOrigin,
     #[error("Invalid Client Type: {0}")]
@@ -258,6 +260,7 @@ impl ApiError {
             Self::PrintNotStarted => StatusCode::CONFLICT,
             Self::Body(rejection) => rejection.status(),
             Self::Access(error) => error.status(),
+            Self::Door(error) => error.status(),
 
             Self::UnknownHost(_)
             | Self::ForeignOrigin

@@ -1,3 +1,4 @@
+mod cloudflare;
 mod config;
 mod error;
 mod file;
@@ -11,6 +12,7 @@ mod transition_delay;
 mod webcam;
 
 pub use self::{
+    cloudflare::{CloudflareAudience, CloudflareSection, CloudflareTeam, PublicHost},
     config::{
         AccessSection, Config, DataStoreSection, FilesSection, JobQueueSection, KlippySection,
         MachineSection, ServerSection, home_folder,

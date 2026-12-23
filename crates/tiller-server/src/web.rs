@@ -1,5 +1,7 @@
+use std::borrow::Cow;
+
 use axum::{
-    http::{StatusCode, Uri, header},
+    http::{HeaderValue, StatusCode, Uri, header},
     response::{IntoResponse, Response},
 };
 use rust_embed::RustEmbed;
@@ -7,6 +9,7 @@ use rust_embed::RustEmbed;
 use crate::ApiError;
 
 const INDEX: &str = "index.html";
+const ASK_AGAIN: HeaderValue = HeaderValue::from_static("no-cache");
 const API_PREFIXES: [&str; 7] = [
     "access/",
     "api/",
@@ -35,8 +38,33 @@ pub async fn asset(uri: Uri) -> Response {
 }
 
 fn file(path: &str) -> Option<Response> {
-    let asset = Assets::get(path)?;
-    let kind = mime_guess::from_path(path).first_or_octet_stream();
+    Assets::get(path).map(|asset| described(path, asset.data))
+}
 
-    Some(([(header::CONTENT_TYPE, kind.as_ref())], asset.data).into_response())
+fn described(path: &str, contents: Cow<'static, [u8]>) -> Response {
+    let mut response = contents.into_response();
+
+    let kind = mime_guess::from_path(path).first_or_octet_stream();
+    let headers = response.headers_mut();
+
+    headers.insert(header::CACHE_CONTROL, ASK_AGAIN);
+
+    if let Ok(kind) = HeaderValue::from_str(kind.as_ref()) {
+        headers.insert(header::CONTENT_TYPE, kind);
+    }
+
+    response
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn no_cache_on_the_way_keeps_the_website_of_an_older_server() {
+        let script = described("tiller_web.js", Cow::default());
+
+        assert_eq!(script.headers()[header::CACHE_CONTROL], "no-cache");
+        assert_eq!(script.headers()[header::CONTENT_TYPE], "text/javascript");
+    }
 }

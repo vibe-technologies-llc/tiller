@@ -1,12 +1,11 @@
-use std::{net::SocketAddr, sync::Arc};
+use std::sync::Arc;
 
 use axum::{
     body::Bytes,
     extract::{
-        ConnectInfo, RawQuery, State, WebSocketUpgrade,
+        State, WebSocketUpgrade,
         ws::{CloseFrame, Message, WebSocket, close_code},
     },
-    http::HeaderMap,
     response::Response,
 };
 use futures_util::{
@@ -21,7 +20,7 @@ use tokio::{
 
 use crate::{
     ApiError, App, Connection, Context, Limits,
-    access::{Moment, Purpose},
+    access::{Purpose, Visitor},
     agents::Leaving,
     answered::{Answering, answering},
     connection::{Frame, Open},
@@ -35,21 +34,16 @@ enum Ending {
     Silent,
     NotReading,
     HungUp,
+    VoucherRanOut,
     ShuttingDown,
 }
 
 pub async fn upgrade(
     State(app): State<App>,
-    ConnectInfo(address): ConnectInfo<SocketAddr>,
-    RawQuery(query): RawQuery,
-    headers: HeaderMap,
+    visitor: Visitor,
     upgrade: WebSocketUpgrade,
 ) -> Result<Response, ApiError> {
-    let query = query.unwrap_or_default();
-    let visitor = app
-        .access()
-        .visitor(address, &headers, &query, Moment::now())
-        .on_a_connection();
+    let visitor = visitor.on_a_connection();
 
     app.access().admit(&visitor, Purpose::Connect)?;
 
@@ -72,7 +66,8 @@ async fn serve(app: &App, open: &Open, mut frames: Receiver<Frame>, socket: WebS
     let connection = &open.connection;
     let limits = app.limits();
     let id = connection.id();
-    let address = connection.visitor().address();
+    let visitor = connection.visitor();
+    let address = visitor.address();
 
     tracing::info!(id, %address, "a client connected");
 
@@ -82,13 +77,16 @@ async fn serve(app: &App, open: &Open, mut frames: Receiver<Frame>, socket: WebS
         ending = read(app, connection, &mut stream) => ending,
         ending = write(limits, &mut frames, &mut sink) => ending,
         () = connection.dropped() => Ending::NotReading,
+        () = visitor.voucher_runs_out() => Ending::VoucherRanOut,
         () = app.connections().closing() => Ending::ShuttingDown,
     };
 
     tracing::info!(id, ?ending, "a client is gone");
 
     match ending {
-        Ending::HungUp => take_what_has_arrived(app, connection, &mut stream).await,
+        Ending::HungUp | Ending::VoucherRanOut => {
+            take_what_has_arrived(app, connection, &mut stream).await;
+        }
 
         Ending::ShuttingDown => {
             let _ = timeout(limits.farewell, say_goodbye(&mut sink, &mut stream)).await;
@@ -200,12 +198,13 @@ async fn say_goodbye(
 
 #[cfg(test)]
 mod tests {
+    use axum::http::HeaderMap;
     use futures_util::stream;
     use serde_json::{Map, Value, json};
     use tiller_config::Config;
 
     use super::*;
-    use crate::{Registry, access::Visitor};
+    use crate::{Registry, access::Moment};
 
     #[tokio::test]
     async fn a_client_hung_up_on_is_heard_to_its_last_word() {
@@ -238,6 +237,7 @@ mod tests {
             ([127, 0, 0, 1], 1).into(),
             &HeaderMap::new(),
             "",
+            None,
             Moment::now(),
         );
         let place = app.connections().reserve(true).unwrap();

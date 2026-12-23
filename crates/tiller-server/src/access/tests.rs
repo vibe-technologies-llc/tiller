@@ -53,7 +53,7 @@ impl Door {
             .collect();
 
         self.access
-            .visitor(from.parse().unwrap(), &headers, query, self.now)
+            .visitor(from.parse().unwrap(), &headers, query, None, self.now)
     }
 
     fn comes_with_token(&self, from: &str, token: &Secret) -> Visitor {
@@ -260,6 +260,46 @@ fn a_wrong_credential_is_refused_even_at_home_but_never_the_emergency_stop() {
     assert!(door.access.admit(&wrong_token, STOP).is_ok());
     assert!(door.access.admit(&wrong_key, STOP).is_ok());
     assert!(door.access.admit(&stranger, STOP).is_err());
+}
+
+#[test]
+fn whoever_cloudflare_vouched_for_may_stop_the_printer_whatever_stale_credential_came_along() {
+    let mut door = Door::with(
+        AccessSection {
+            force_logins: true,
+            ..AccessSection::default()
+        },
+        &Limits::default(),
+    );
+
+    let voucher = Voucher::new("ada@example.com".to_owned(), door.now.steady + HOUR);
+    let comes = |door: &Door, header: Option<(&'static str, &str)>| {
+        let headers = header
+            .into_iter()
+            .map(|(name, value)| (name.parse().unwrap(), HeaderValue::from_str(value).unwrap()))
+            .collect();
+
+        door.access.visitor(
+            ELSEWHERE.parse().unwrap(),
+            &headers,
+            "",
+            Some(voucher.clone()),
+            door.now,
+        )
+    };
+
+    door.create("grace");
+
+    let known = comes(&door, None);
+    let stale = comes(&door, Some(("x-api-key", "nonsense")));
+    let backup = door.back_up();
+
+    door.restore(&backup);
+
+    assert!(door.admits(&known));
+    assert_eq!(door.refusal(&stale), Refusal::InvalidApiKey);
+    assert!(door.access.admit(&stale, STOP).is_ok());
+    assert!(!format!("{known:?}").contains("ada"));
 }
 
 #[test]

@@ -25,6 +25,8 @@ paths:
 - **`app.host()` is the computer `tillerd` runs on** (`machine.md`). `App::new` alone looks at the real one;
   `App::assemble` takes `Machine::absent()`, which knows nothing, samples nothing and has no D-Bus, and a test about
   the host brings its own through `App::assemble_on`. So no test can reach the owner's services.
+- **`WayOut` is the one way to the internet**, held by `Host`: `App::new` alone has a real one, `App::assemble` has none, and
+  a test brings a pretender's address and certificate through `Host::with_way_out`. So no test can reach a real service.
 - **Every queue is bounded.** A WebSocket client that stops reading is disconnected; it never slows
   Klipper's reader or another client.
 - **`Limits` holds every bound**, so a test can shrink them. Replies wait for room in a connection's queue;
@@ -97,12 +99,13 @@ only for a parameter typed `Value`, which gets what was sent.
   API key leaves open connections alone, as documented. A restore has everybody judged again.
 - **Sign-ins are slowed per address** (an IPv6 /64), never per user, or a stranger could lock the owner out. An unknown
   user costs the same hashing and hears the same words as a wrong password.
+- **`caller.rs` makes the `Visitor`** of every request, as an extractor, so no handler reads an address by itself.
 - **`X-Forwarded-For` counts only from `access.trusted_proxies`**, loopback by default, read from the right. From
   anybody else it does not change the address, and takes away the trust their network would have given.
 - **A stranger's WebSocket takes one of `Limits::strangers` places** until they sign in, so strangers cannot use up
   `Limits::connections`.
 - **`hosts.rs` refuses a `Host` that is not ours**, before anything else: a rebound DNS name passes the same-origin
-  test. Ours are addresses, single words, `.local` names, this host's name and `server.allowed_hosts`.
+  test. Ours are addresses, single words, `.local` names, this host's name, `server.allowed_hosts` and `cloudflare.host`.
 - **Differs from Moonraker on purpose**: a failed sign-in is a 401 with the same words for every cause, and pictures
   under `/server/files` need admission too. LDAP is not there.
 - **`origin.rs` stands before every route.** A request with an `Origin` that is neither our own host nor in
@@ -113,6 +116,44 @@ only for a parameter typed `Value`, which gets what was sent.
   a POST as well. Everything else there is POST alone, what is passed through included, since we cannot know what
   it does. Moonraker takes a GET for some of it; clients that send one get a 405.
 - **A credential is a `Secret`**, which does not print. Parameters and error texts are not logged.
+
+## The door to Cloudflare
+
+`cloudflared`, the owner's, carries requests from Cloudflare to `tillerd`. Cloudflare Access signs each one it let through,
+WebSocket upgrades included, in `Cf-Access-Jwt-Assertion`. `docs/remote.md` is the owner's guide.
+
+- **`origin.rs` stands at the door for every route**, the website, `access.info` and the emergency stop included: with
+  `[cloudflare]` set, a request whose `Host` is `cloudflare.host` needs a good assertion or is a 403 that says what is wrong,
+  and a 503 while the keys cannot be had. No 401, which clients answer with a login that would not help. An API key or a
+  token does not stand in for the assertion. The cookie `CF_Authorization` is not read, since Cloudflare does not promise it.
+- **Good means**: RS256 and nothing else, a key of the team's by its `kid`, `iss` the team, `aud` naming the application, `exp`
+  ahead, `nbf` (or `iat`) not more than a minute ahead, `type` not another than `app`, one header, and a name in it. What
+  costs nothing is asked first, so that only what looks right can have keys fetched.
+- **Under any other name the assertion means nothing**, and is not looked at.
+- **What came through Cloudflare is never trusted by its address**: any header `cf-*` or `cdn-loop` takes that trust away, with
+  or without `[cloudflare]`, whatever `Host`, `X-Forwarded-For` and the peer say. Cloudflare always sends some, a client
+  outside cannot take them off, and at home they only cost whoever forged them. So an app sends no header `cf-*` to
+  the address at home. A tiller credential still works there.
+- **What cannot be seen**: a tunnel that carries bare TCP or a whole network, and a proxy between that strips those
+  headers and names no address. Both look like the peer they come from, as any port forwarding does.
+- **`cloudflare.host` cannot be a name used at home** (a single word, `.local`, an address), or the setting would shut the home out.
+- **A `Voucher` is what an assertion comes to**: a name and an end. It lets in where at home the network would, in the same
+  place of Moonraker's order, and `force_logins` does not ask such a visitor again: a credential sent along counts first
+  and a wrong one is refused, but never keeps the emergency stop from them.
+- **Who it is**: `access.get_user` gives the e-mail address as `username`, or the client ID of a service token, with the source
+  `cloudflare`. It is no user of ours: not listed, no password, and signing out is Cloudflare's, which the refusal says.
+  `access.info` tells them `trusted` and no `login_required`, since a client shows its login page by those.
+- **The address is stored in one place**, `user` of the jobs they started, and held in memory with a connection and a queued
+  job. `Voucher` prints without it, and no log line carries it.
+- **A connection ends when its assertion does**, the bridge too, whatever other credential it brought. Cloudflare looks only at the
+  upgrade, so nobody else would ever end it, and somebody taken off the list would keep the printer for as long as a
+  window stays open. It is broken off without a close frame, after what has arrived is carried out, as after a restore.
+  Someone shut out before that keeps an open connection until then: an assertion cannot be taken back.
+- **Keys are fetched when an assertion names one we do not know**, never at the start: one look at a time, at most one per
+  `Limits::look_for_cloudflare_keys_every`, failed ones counted, each within `Limits::cloudflare_answer`. Only those at the door
+  wait for it. They are kept in memory, looked at anew in the background after `Limits::cloudflare_keys_stay_fresh`, so
+  that one taken back is forgotten, and stay good while that fails.
+- **The website's files say `no-cache`**, or Cloudflare would keep those of an older `tillerd` for hours.
 
 ## Slicers that speak OctoPrint
 
@@ -213,7 +254,7 @@ only for a parameter typed `Value`, which gets what was sent.
 
 ## Announcements
 
-- **`tillerd` fetches nothing.** The list is empty, `update` answers 501 and says why, and the feeds a client adds are kept under
+- **No feed is fetched.** The list is empty, `update` answers 501 and says why, and the feeds a client adds are kept under
   Moonraker's own key. The component is listed all the same: Mainsail and Fluidd ask only for the list, and take an empty one.
 
 ## The history

@@ -1,12 +1,9 @@
-use std::net::SocketAddr;
-
 use axum::{
     body::Bytes,
     extract::{
-        ConnectInfo, RawQuery, State, WebSocketUpgrade,
+        State, WebSocketUpgrade,
         ws::{CloseFrame, Message, Utf8Bytes, WebSocket, close_code},
     },
-    http::HeaderMap,
     response::Response,
 };
 use futures_util::{Sink, SinkExt as _, Stream, StreamExt as _};
@@ -15,7 +12,7 @@ use tokio::time::{Instant, MissedTickBehavior, interval_at, timeout};
 
 use crate::{
     ApiError, App, Limits,
-    access::{Moment, Purpose, Visitor},
+    access::{Purpose, Visitor},
 };
 
 #[derive(Debug)]
@@ -28,16 +25,9 @@ enum Ending {
 
 pub async fn upgrade(
     State(app): State<App>,
-    ConnectInfo(address): ConnectInfo<SocketAddr>,
-    RawQuery(query): RawQuery,
-    headers: HeaderMap,
+    visitor: Visitor,
     upgrade: WebSocketUpgrade,
 ) -> Result<Response, ApiError> {
-    let query = query.unwrap_or_default();
-    let visitor = app
-        .access()
-        .visitor(address, &headers, &query, Moment::now());
-
     app.access().admit(&visitor, Purpose::Bridge)?;
 
     let slot = app.connections().reserve(true)?;

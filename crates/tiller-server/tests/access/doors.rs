@@ -169,7 +169,7 @@ async fn credentials_past_their_time_are_refused() {
 
     printer.create("ada").await;
 
-    let holder = access.visitor(printer.address, &headers, "", now);
+    let holder = access.visitor(printer.address, &headers, "", None, now);
     let old = access.issue_one_shot_token(&holder, earlier(5)).unwrap();
     let fresh = access.issue_one_shot_token(&holder, now).unwrap();
 

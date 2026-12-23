@@ -19,13 +19,17 @@ form_urlencoded.workspace = true
 futures-util.workspace = true
 getrandom.workspace = true
 httpdate.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
 memchr.workspace = true
 mime_guess.workspace = true
 parking_lot.workspace = true
 percent-encoding.workspace = true
+rsa.workspace = true
 rust-embed.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 subtle.workspace = true
 thiserror.workspace = true
 tiller-config.workspace = true
@@ -36,11 +40,15 @@ tiller-macros.workspace = true
 tiller-protocol.workspace = true
 tiller-store.workspace = true
 tokio.workspace = true
+tokio-rustls.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 uuid.workspace = true
+webpki-roots.workspace = true
 
 [dev-dependencies]
+rcgen.workspace = true
+rsa = { workspace = true, features = ["getrandom"] }
 rustix = { workspace = true, features = ["process"] }
 tempfile.workspace = true
 tiller-gcode.workspace = true

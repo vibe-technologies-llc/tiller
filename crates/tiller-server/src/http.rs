@@ -1,9 +1,9 @@
-use std::{net::SocketAddr, sync::Arc};
+use std::sync::Arc;
 
 use axum::{
     Json, Router,
     body::Bytes,
-    extract::{ConnectInfo, DefaultBodyLimit, Path, RawQuery, State, rejection::BytesRejection},
+    extract::{DefaultBodyLimit, Path, RawQuery, State, rejection::BytesRejection},
     http::{HeaderMap, Method, header},
     middleware,
     response::{IntoResponse as _, Response},
@@ -14,7 +14,7 @@ use tiller_protocol::WEBSOCKET_PATH;
 
 use crate::{
     ApiError, App, Context, Verb,
-    access::Moment,
+    access::Visitor,
     answered::answering,
     arguments::{Arguments, is_json},
     components, klippy_socket, origin, rpc, socket, web,
@@ -48,11 +48,11 @@ pub fn router(app: App) -> Router {
 
 fn serve(verb: Verb, method: &'static str) -> MethodRouter<App> {
     let answer = async move |State(app): State<App>,
-                             ConnectInfo(address): ConnectInfo<SocketAddr>,
+                             visitor: Visitor,
                              RawQuery(query): RawQuery,
                              headers: HeaderMap,
                              body: Result<Bytes, BytesRejection>| {
-        answer(app, address, query, headers, &body?, method).await
+        answer(app, visitor, query, headers, &body?, method).await
     };
 
     match verb {
@@ -64,7 +64,7 @@ fn serve(verb: Verb, method: &'static str) -> MethodRouter<App> {
 
 async fn answer(
     app: App,
-    address: SocketAddr,
+    visitor: Visitor,
     query: Option<String>,
     headers: HeaderMap,
     body: &[u8],
@@ -80,10 +80,7 @@ async fn answer(
     };
 
     let context = Context {
-        visitor: Arc::new(
-            app.access()
-                .visitor(address, &headers, &query, Moment::now()),
-        ),
+        visitor: Arc::new(visitor),
         connection: arguments
             .connection_id
             .and_then(|id| app.connections().get(id)),
@@ -98,7 +95,7 @@ async fn answer(
 
 async fn serve_what_is_known_now(
     State(app): State<App>,
-    ConnectInfo(address): ConnectInfo<SocketAddr>,
+    visitor: Visitor,
     Path(endpoint): Path<String>,
     verb: Method,
     RawQuery(query): RawQuery,
@@ -116,13 +113,12 @@ async fn serve_what_is_known_now(
         return Err(ApiError::VerbNotAllowed);
     }
 
-    answer(app, address, query, headers, &body?, &method).await
+    answer(app, visitor, query, headers, &body?, &method).await
 }
 
 async fn json_rpc(
     State(app): State<App>,
-    ConnectInfo(address): ConnectInfo<SocketAddr>,
-    RawQuery(query): RawQuery,
+    visitor: Visitor,
     headers: HeaderMap,
     body: Result<Bytes, BytesRejection>,
 ) -> Result<Response, ApiError> {
@@ -131,11 +127,6 @@ async fn json_rpc(
     }
 
     let (_answering, answered) = answering();
-
-    let query = query.unwrap_or_default();
-    let visitor = app
-        .access()
-        .visitor(address, &headers, &query, Moment::now());
 
     let context = Context {
         app,

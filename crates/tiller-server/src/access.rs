@@ -16,7 +16,7 @@ use tiller_config::AccessSection;
 use tiller_protocol::{
     Call as _, Secret,
     calls::{
-        access::{GetAccessInfo, LogIn, RefreshToken, UserInfo},
+        access::{AccessInfo, GetAccessInfo, LogIn, RefreshToken, UserInfo},
         printer::EmergencyStop,
         server::Identify,
     },
@@ -37,9 +37,10 @@ pub use self::{
     moment::Moment,
     visitor::Visitor,
 };
-use crate::{ApiError, Limits, ServerError};
+use crate::{ApiError, Limits, ServerError, cloudflare::Voucher};
 
 pub const SOURCE: &str = "moonraker";
+const CLOUDFLARE: &str = "cloudflare";
 
 const OPEN_TO_ALL: [&str; 4] = [
     GetAccessInfo::METHOD,
@@ -114,11 +115,13 @@ impl Access {
         peer: SocketAddr,
         headers: &HeaderMap,
         query: &str,
+        voucher: Option<Voucher>,
         now: Moment,
     ) -> Visitor {
         let whereabouts = whereabouts(peer, headers, &self.rules.trusted_proxies);
         let mut visitor = Visitor {
             whereabouts,
+            voucher,
             standing: Err(Refusal::Unknown),
         };
 
@@ -148,7 +151,7 @@ impl Access {
     pub fn admit(&self, visitor: &Visitor, purpose: Purpose<'_>) -> Result<(), AccessError> {
         let needs_nobody_to_be_known = match purpose {
             Purpose::Connect => true,
-            Purpose::Call(EmergencyStop::METHOD) => self.trusts_where_it_is(visitor).is_ok(),
+            Purpose::Call(EmergencyStop::METHOD) => self.without_a_credential(visitor).is_ok(),
             Purpose::Call(method) => OPEN_TO_ALL.contains(&method),
             Purpose::Bridge | Purpose::Identify | Purpose::Listen => false,
         };
@@ -164,7 +167,10 @@ impl Access {
         let mut ended = self.ended.subscribe();
 
         while self.admit(visitor, purpose).is_ok() {
-            let _ = ended.changed().await;
+            tokio::select! {
+                _ = ended.changed() => {}
+                () = visitor.voucher_runs_out() => return,
+            }
         }
     }
 
@@ -175,6 +181,17 @@ impl Access {
                 .trusted_networks
                 .iter()
                 .any(|network| network.contains(visitor.address()))
+    }
+
+    pub fn info_for(&self, visitor: &Visitor) -> AccessInfo {
+        let is_vouched_for = visitor.voucher.is_some();
+
+        AccessInfo {
+            default_source: SOURCE.to_owned(),
+            available_sources: vec![SOURCE.to_owned()],
+            login_required: self.needs_a_login() && !is_vouched_for,
+            trusted: self.is_trusted(visitor) || is_vouched_for,
+        }
     }
 
     pub fn needs_a_login(&self) -> bool {
@@ -192,15 +209,16 @@ impl Access {
     pub fn user_behind(&self, visitor: &Visitor) -> Result<UserInfo, AccessError> {
         let pass = visitor.pass()?;
 
-        let reserved = |name: &str| UserInfo {
+        let not_ours = |name: &str, source: &str| UserInfo {
             username: name.to_owned(),
-            source: SOURCE.to_owned(),
+            source: source.to_owned(),
             created_on: None,
         };
 
         match &pass.guest {
-            Guest::Trusted => Ok(reserved(TRUSTED_USER)),
-            Guest::KeyHolder(_) => Ok(reserved(API_KEY_USER)),
+            Guest::Trusted => Ok(not_ours(TRUSTED_USER, SOURCE)),
+            Guest::KeyHolder(_) => Ok(not_ours(API_KEY_USER, SOURCE)),
+            Guest::Vouched(voucher) => Ok(not_ours(voucher.name(), CLOUDFLARE)),
 
             Guest::User { name, .. } => self
                 .roster
@@ -212,12 +230,10 @@ impl Access {
     }
 
     pub fn name_of(&self, visitor: &Visitor) -> Result<String, AccessError> {
-        let name = self.user_behind(visitor)?.username;
-
-        if is_reserved(&name) {
-            Err(AccessError::NobodySignedIn)
-        } else {
-            Ok(name)
+        match &visitor.pass()?.guest {
+            Guest::Trusted | Guest::KeyHolder(_) => Err(AccessError::NobodySignedIn),
+            Guest::Vouched(_) => Err(AccessError::SignedInAtCloudflare),
+            Guest::User { .. } => Ok(self.user_behind(visitor)?.username),
         }
     }
 
@@ -473,16 +489,20 @@ impl Access {
             Some(key) if self.roster.read().is_the_api_key(key) => Guest::KeyHolder(key.clone()),
             Some(_) => return Err(Refusal::InvalidApiKey),
 
-            None => {
-                self.trusts_where_it_is(visitor)?;
-                Guest::Trusted
-            }
+            None => self.without_a_credential(visitor)?,
         };
 
         Ok(Pass {
             guest,
             restores: self.roster.read().restores(),
         })
+    }
+
+    fn without_a_credential(&self, visitor: &Visitor) -> Result<Guest, Refusal> {
+        match &visitor.voucher {
+            Some(voucher) => Ok(Guest::Vouched(voucher.clone())),
+            None => self.trusts_where_it_is(visitor).map(|()| Guest::Trusted),
+        }
     }
 
     fn trusts_where_it_is(&self, visitor: &Visitor) -> Result<(), Refusal> {
@@ -502,6 +522,7 @@ impl Access {
 
         match &pass.guest {
             Guest::Trusted => !was_restored_since || self.trusts_where_it_is(visitor).is_ok(),
+            Guest::Vouched(_) => true,
 
             Guest::KeyHolder(key) => !was_restored_since || self.roster.read().is_the_api_key(key),
 
@@ -576,7 +597,7 @@ impl Session {
     }
 }
 
-fn is_reserved(name: &str) -> bool {
+pub(crate) fn is_reserved(name: &str) -> bool {
     [TRUSTED_USER, API_KEY_USER].contains(&name)
 }
 

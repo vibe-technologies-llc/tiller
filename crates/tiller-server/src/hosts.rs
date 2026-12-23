@@ -1,7 +1,7 @@
 use std::{borrow::Cow, fs, net::IpAddr};
 
 use axum::http::{HeaderMap, HeaderValue, header};
-use tiller_config::HostPattern;
+use tiller_config::{HostPattern, PublicHost};
 
 use crate::ApiError;
 
@@ -9,12 +9,15 @@ const OWN_NAME: &str = "/proc/sys/kernel/hostname";
 const ON_THE_LOCAL_LINK: &str = ".local";
 const LONGEST_NAME: usize = 253;
 
-pub fn refuse_unknown(headers: &HeaderMap, allowed: &[HostPattern]) -> Result<(), ApiError> {
-    for host in headers.get_all(header::HOST) {
-        let host = readable(host);
-        let name = name_in(&host);
+pub fn refuse_unknown(
+    headers: &HeaderMap,
+    allowed: &[HostPattern],
+    public: Option<&PublicHost>,
+) -> Result<(), ApiError> {
+    for name in named_in(headers) {
+        let is_public = public.is_some_and(|public| public.is(&name));
 
-        if !is_known(name, allowed, own_name) {
+        if !is_public && !is_known(&name, allowed, own_name) {
             let name = name.chars().take(LONGEST_NAME).collect();
 
             return Err(ApiError::UnknownHost(name));
@@ -22,6 +25,13 @@ pub fn refuse_unknown(headers: &HeaderMap, allowed: &[HostPattern]) -> Result<()
     }
 
     Ok(())
+}
+
+pub fn named_in(headers: &HeaderMap) -> impl Iterator<Item = String> {
+    headers
+        .get_all(header::HOST)
+        .iter()
+        .map(|host| name_in(&readable(host)).to_owned())
 }
 
 fn own_name() -> Option<String> {
@@ -128,11 +138,26 @@ mod tests {
                 .collect()
         };
 
-        assert!(refuse_unknown(&named(&[]), &[]).is_ok());
-        assert!(refuse_unknown(&named(&["voron"]), &[]).is_ok());
+        assert!(refuse_unknown(&named(&[]), &[], None).is_ok());
+        assert!(refuse_unknown(&named(&["voron"]), &[], None).is_ok());
         assert!(matches!(
-            refuse_unknown(&named(&["voron", "evil.example:80"]), &[]),
+            refuse_unknown(&named(&["voron", "evil.example:80"]), &[], None),
             Err(ApiError::UnknownHost(name)) if name == "evil.example"
         ));
+    }
+
+    #[test]
+    fn the_name_a_tunnel_serves_needs_no_other_setting_and_covers_no_other_name() {
+        let public = PublicHost::try_from("printer.example.com".to_owned()).unwrap();
+        let knows = |host: &str| {
+            let headers = HeaderMap::from_iter([(header::HOST, host.parse().unwrap())]);
+
+            refuse_unknown(&headers, &[], Some(&public)).is_ok()
+        };
+
+        assert!(knows("Printer.example.com"));
+        assert!(knows("printer.example.com:443"));
+        assert!(!knows("other.example.com"));
+        assert!(!knows("printer.example.com.evil.example"));
     }
 }

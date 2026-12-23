@@ -1,5 +1,6 @@
 use std::{
     fmt::{self, Debug, Formatter},
+    future::pending,
     net::{IpAddr, SocketAddr},
 };
 
@@ -8,6 +9,7 @@ use tiller_config::Network;
 use tiller_protocol::Secret;
 
 use super::Refusal;
+use crate::cloudflare::{Voucher, came_through_cloudflare};
 
 const FORWARDED_FOR: &str = "x-forwarded-for";
 const SIGNS_OF_A_PROXY: [&str; 3] = [FORWARDED_FOR, "x-real-ip", "forwarded"];
@@ -15,6 +17,7 @@ const SIGNS_OF_A_PROXY: [&str; 3] = [FORWARDED_FOR, "x-real-ip", "forwarded"];
 #[derive(Clone, Debug)]
 pub(super) enum Guest {
     Trusted,
+    Vouched(Voucher),
     KeyHolder(Secret),
     User { name: String, key_id: String },
 }
@@ -34,6 +37,7 @@ pub(super) struct Whereabouts {
 #[derive(Clone)]
 pub struct Visitor {
     pub(super) whereabouts: Whereabouts,
+    pub(super) voucher: Option<Voucher>,
     pub(super) standing: Result<Pass, Refusal>,
 }
 
@@ -57,8 +61,23 @@ impl Visitor {
 
     pub(super) fn holding(&self, pass: Pass) -> Self {
         Self {
-            whereabouts: self.whereabouts,
             standing: Ok(pass),
+            ..self.clone()
+        }
+    }
+
+    pub(crate) async fn voucher_runs_out(&self) {
+        let lent = match &self.standing {
+            Ok(Pass {
+                guest: Guest::Vouched(voucher),
+                ..
+            }) => Some(voucher),
+            _ => None,
+        };
+
+        match self.voucher.as_ref().or(lent) {
+            Some(voucher) => voucher.runs_out().await,
+            None => pending().await,
         }
     }
 
@@ -69,6 +88,7 @@ impl Visitor {
                 address: IpAddr::from([203, 0, 113, 7]),
                 is_the_callers_own: true,
             },
+            voucher: None,
             standing: Err(Refusal::Unknown),
         }
     }
@@ -140,6 +160,15 @@ pub(super) fn whereabouts(
     headers: &HeaderMap,
     proxies: &[Network],
 ) -> Whereabouts {
+    let forwarded = as_forwarded(peer, headers, proxies);
+
+    Whereabouts {
+        is_the_callers_own: forwarded.is_the_callers_own && !came_through_cloudflare(headers),
+        ..forwarded
+    }
+}
+
+fn as_forwarded(peer: SocketAddr, headers: &HeaderMap, proxies: &[Network]) -> Whereabouts {
     let peer = peer.ip().to_canonical();
     let is_a_proxy = |address| proxies.iter().any(|proxy| proxy.contains(address));
 
@@ -290,6 +319,24 @@ mod tests {
                 "127.0.0.1:9",
                 vec![("x-forwarded-for", "127.0.0.1")],
                 ("127.0.0.1", true),
+            ),
+            (
+                "127.0.0.1:9",
+                vec![("cf-ray", "230b030023ae2822")],
+                ("127.0.0.1", false),
+            ),
+            (
+                "172.18.0.3:9",
+                vec![("cdn-loop", "cloudflare")],
+                ("172.18.0.3", false),
+            ),
+            (
+                "127.0.0.1:9",
+                vec![
+                    ("x-forwarded-for", "192.168.1.7"),
+                    ("cf-connecting-ip", "192.168.1.7"),
+                ],
+                ("192.168.1.7", false),
             ),
         ] {
             let found = whereabouts(peer.parse().unwrap(), &headers(&sent), &proxies);

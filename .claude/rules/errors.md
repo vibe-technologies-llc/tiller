@@ -3,7 +3,8 @@
 - Each crate has one public error enum in `src/error.rs`, derived with `thiserror`. `tiller-server`
   has more: `ApiError`, what a client is told, `ParamsError`, arguments a handler cannot take,
   `MultipartError`, a form that cannot be read, `AccessError` and `Refusal`, why somebody may not do that
-  or come in, and `RegistryError`, a mistake in our own wiring.
+  or come in, `DoorError`, why Cloudflare's word for somebody does not count, `WayOutError`, why nothing came back
+  from the internet, and `RegistryError`, a mistake in our own wiring.
 - One variant per failure, named for what went wrong, carrying typed data: `NewerSchema { found,
   supported }`. Never a catch-all holding a message (`Other(String)`).
 - The strings that are a payload are the words of whoever refused: Klipper's in `KlippyError::Refused`,

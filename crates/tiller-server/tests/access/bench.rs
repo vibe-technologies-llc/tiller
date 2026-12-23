@@ -4,8 +4,9 @@ use futures_util::{SinkExt as _, StreamExt as _};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use tiller_config::Config;
+use tiller_machine::Machine;
 use tiller_protocol::KlippyState;
-use tiller_server::{App, Limits, Registry, serve};
+use tiller_server::{App, Host, Limits, Registry, serve};
 use tiller_sim::{Arrival, Simulator};
 use tiller_store::{Bounds, Store};
 use tokio::{
@@ -42,7 +43,11 @@ impl Printer {
         Self::start(Config::default(), Limits::default()).await
     }
 
-    pub async fn start(mut config: Config, limits: Limits) -> Self {
+    pub async fn start(config: Config, limits: Limits) -> Self {
+        Self::start_on(Host::new(Machine::absent()), config, limits).await
+    }
+
+    pub async fn start_on(host: Host, mut config: Config, limits: Limits) -> Self {
         let home = tempfile::tempdir().unwrap();
         let data = home.path().join("data");
         let gcodes = data.join("gcodes");
@@ -59,7 +64,7 @@ impl Printer {
         config.klippy.socket = Some(socket.clone());
 
         let klipper = Simulator::start(socket, gcodes, Arrival::Ready).unwrap();
-        let app = App::assemble(config, Registry::default(), limits).unwrap();
+        let app = App::assemble_on(host, config, Registry::default(), limits).unwrap();
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
 

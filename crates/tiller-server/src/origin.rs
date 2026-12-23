@@ -6,7 +6,7 @@ use axum::{
 };
 use tiller_config::OriginPattern;
 
-use crate::{ApiError, App, hosts};
+use crate::{ApiError, App, Moment, hosts};
 
 const METHODS: HeaderValue = HeaderValue::from_static("GET, POST, PUT, DELETE, OPTIONS");
 const HEADERS: HeaderValue = HeaderValue::from_static(
@@ -17,20 +17,42 @@ const HEADERS: HeaderValue = HeaderValue::from_static(
 const ASKS_FOR_PRIVATE_NETWORK: &str = "access-control-request-private-network";
 const ALLOWS_PRIVATE_NETWORK: &str = "access-control-allow-private-network";
 
-pub async fn guard(State(app): State<App>, request: Request, next: Next) -> Response {
-    let headers = request.headers();
+pub async fn guard(State(app): State<App>, mut request: Request, next: Next) -> Response {
+    let config = app.config();
+    let public = config.cloudflare.as_ref().map(|section| &section.host);
 
-    if let Err(refused) = hosts::refuse_unknown(headers, &app.config().server.allowed_hosts) {
+    if let Err(refused) =
+        hosts::refuse_unknown(request.headers(), &config.server.allowed_hosts, public)
+    {
         tracing::warn!(error = %refused, "refused a request");
 
         return refused.into_response();
     }
 
+    if let Some(door) = app
+        .cloudflare_door()
+        .filter(|door| door.is_asked_for(request.headers()))
+    {
+        match door.vouches_for(request.headers(), Moment::now()).await {
+            Ok(voucher) => {
+                request.extensions_mut().insert(voucher);
+            }
+
+            Err(refused) => {
+                tracing::warn!(error = %refused, "refused a request at the door to cloudflare");
+
+                return ApiError::from(refused).into_response();
+            }
+        }
+    }
+
+    let headers = request.headers();
+
     let Some(origin) = headers.get(header::ORIGIN).cloned() else {
         return next.run(request).await;
     };
 
-    if !is_listed(&app.config().server.allowed_origins, &origin) {
+    if !is_listed(&config.server.allowed_origins, &origin) {
         return if is_same_origin(&origin, headers) {
             next.run(request).await
         } else {

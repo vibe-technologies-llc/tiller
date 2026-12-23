@@ -42,6 +42,7 @@ Every app speaks the Moonraker API, so it also works against a stock Moonraker.
 | `packaging/` | Debian/Ubuntu, Fedora and Arch packages, the systemd unit |
 | `xtask/` | `cargo xtask`: the checks and the web build |
 | `docs/purging.md` | Adaptive purging, parking and meshing, for the printer's owner |
+| `docs/remote.md` | Reaching a printer from outside through Cloudflare, for its owner |
 | `docs/ROADMAP.md` | Open work |
 
 ## Invariants
@@ -99,7 +100,7 @@ The website needs the `wasm32-unknown-unknown` target; `wasm-bindgen` comes with
 | `architecture.md` | Which crate may depend on which, and where a thing belongs |
 | `dependencies.md` | Versions, pure Rust, the choices already made |
 | `moonraker-api.md` | Compatibility: names, shapes, codes, where the reference is |
-| `server.md` | Registry, components, connections, configuration |
+| `server.md` | Registry, components, connections, who may come in, the door to Cloudflare, configuration |
 | `store.md` | Tables, schema, migrations |
 | `files.md` | Roots, paths, uploads, metadata |
 | `machine.md` | The host: what is read where, services, power, polkit |

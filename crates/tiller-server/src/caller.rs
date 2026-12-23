@@ -9,11 +9,26 @@ use crate::{
     ApiError, App, Context,
     access::{Moment, Purpose, Visitor},
     answered::answering,
+    cloudflare::Voucher,
 };
 
 pub struct Caller {
     app: App,
     visitor: Arc<Visitor>,
+}
+
+impl FromRequestParts<App> for Visitor {
+    type Rejection = <ConnectInfo<SocketAddr> as FromRequestParts<App>>::Rejection;
+
+    async fn from_request_parts(parts: &mut Parts, app: &App) -> Result<Self, Self::Rejection> {
+        let ConnectInfo(address) = ConnectInfo::from_request_parts(parts, app).await?;
+        let query = parts.uri.query().unwrap_or_default();
+        let voucher = parts.extensions.get::<Voucher>().cloned();
+
+        Ok(app
+            .access()
+            .visitor(address, &parts.headers, query, voucher, Moment::now()))
+    }
 }
 
 impl Caller {
@@ -38,15 +53,10 @@ impl Caller {
 }
 
 impl FromRequestParts<App> for Caller {
-    type Rejection = <ConnectInfo<SocketAddr> as FromRequestParts<App>>::Rejection;
+    type Rejection = <Visitor as FromRequestParts<App>>::Rejection;
 
     async fn from_request_parts(parts: &mut Parts, app: &App) -> Result<Self, Self::Rejection> {
-        let ConnectInfo(address) = ConnectInfo::from_request_parts(parts, app).await?;
-        let query = parts.uri.query().unwrap_or_default();
-
-        let visitor = app
-            .access()
-            .visitor(address, &parts.headers, query, Moment::now());
+        let visitor = Visitor::from_request_parts(parts, app).await?;
 
         Ok(Self {
             app: app.clone(),

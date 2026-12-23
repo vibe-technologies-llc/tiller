@@ -269,14 +269,7 @@ async fn one_shot_token(context: Context, _asked: GetOneShotToken) -> Result<Sec
 }
 
 async fn info(context: Context, _asked: GetAccessInfo) -> Result<AccessInfo, ApiError> {
-    let access = context.app.access();
-
-    Ok(AccessInfo {
-        default_source: SOURCE.to_owned(),
-        available_sources: vec![SOURCE.to_owned()],
-        login_required: access.needs_a_login(),
-        trusted: access.is_trusted(&context.visitor),
-    })
+    Ok(context.app.access().info_for(&context.visitor))
 }
 
 async fn get_api_key(context: Context, _asked: GetApiKey) -> Result<Secret, ApiError> {

@@ -214,15 +214,13 @@ what has to land first. Sections are in the order to work through them, and so a
   desktop app uses them. The website asks `access.info` over HTTP first, since a browser cannot tell a refused WebSocket
   from a server that is away. **Done when** a printer with `force_logins` is used from each app, and signing out ends
   every open window.
-- **[M] Cloudflare Access at the door.** A tunnel of the owner's carries the printer to a name of theirs, and Cloudflare asks who
-  comes. `tillerd` checks what Cloudflare signed on every request to that name, refuses what lacks it, and asks for no
-  second login. The network at home, and a home without internet, notice nothing. **Done when** a pretend Access lets in who
-  it signed for and nobody else, and `docs/remote.md` takes an owner from nothing to a login page.
-- **[L] [needs: Cloudflare Access at the door] At home and away, one printer.** Every app keeps a printer's address at home and the one
-  away, takes the one at home whenever it answers and the other when it does not, and signs in to Cloudflare in the
-  system's browser. **Done when** a desktop app that leaves the network goes on over the tunnel and comes back by itself.
-- **[S] [needs: Cloudflare Access at the door] Cloudflare for real.** Only a pretend Access has been met. **Done when**, with
-  the owner present and their account, a printer is reached from outside through a tunnel.
+- **[L] At home and away, one printer.** Every app keeps a printer's address at home and the one away, takes the one at home
+  whenever it answers and the other when it does not, and signs in to Cloudflare in the system's browser. The website,
+  whose connection ends with the session at Cloudflare and is answered with a redirect from then on, loads itself again
+  instead of trying for ever. **Done when** a desktop app that leaves the network goes on over the tunnel and comes back
+  by itself, and a website left open past its session shows the login page.
+- **[S] Cloudflare for real.** Only a pretend Access has been met. **Done when**, with the owner present and their account, a
+  printer is reached from outside through a tunnel, and `docs/remote.md` matches what the dashboard shows.
 - **[M] Managing who may come in.** Users, passwords and the API key, on a page of every app. **Done when** a user is
   added, changes their password and is removed, and the API key is renewed, without another client.
 - **[S] [decision] Pictures for Mainsail users outside the trusted networks.** `tillerd` wants admission for pictures

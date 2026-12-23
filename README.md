@@ -39,6 +39,9 @@ trusted_proxies = ["192.168.1.2"]
 
 `force_logins` asks everybody to sign in once there is a user.
 
+[`docs/remote.md`](docs/remote.md) takes you from nothing to your printer behind a login page of Cloudflare's, reached
+from anywhere.
+
 ## Checking
 
 ```sh

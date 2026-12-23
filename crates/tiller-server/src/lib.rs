@@ -6,6 +6,7 @@ mod api_error;
 mod app;
 mod arguments;
 mod caller;
+mod cloudflare;
 mod components;
 mod connection;
 mod context;
@@ -36,6 +37,7 @@ mod socket;
 mod store;
 mod turns;
 mod until;
+mod way_out;
 mod web;
 mod webcams;
 
@@ -43,6 +45,7 @@ pub use self::{
     access::{Access, AccessError, Moment, Purpose, Refusal, Session, Verified, Visitor},
     api_error::ApiError,
     app::App,
+    cloudflare::{DoorError, Voucher},
     connection::{Client, Connection, Connections},
     context::Context,
     error::ServerError,
@@ -59,4 +62,5 @@ pub use self::{
     restart::{Ended, Release},
     serve::serve,
     store::StoreWork,
+    way_out::{WayOut, WayOutError},
 };

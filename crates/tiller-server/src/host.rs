@@ -14,7 +14,7 @@ use tiller_protocol::{
 };
 use tokio::time::{MissedTickBehavior, interval, sleep};
 
-use crate::{App, RecentLog};
+use crate::{App, RecentLog, WayOut};
 
 const SAMPLES_BETWEEN_THROTTLE_CHECKS: u32 = 10;
 const BEFORE_FOLLOWING_AGAIN: Duration = Duration::from_secs(10);
@@ -23,6 +23,7 @@ pub struct Host {
     machine: Machine,
     home: Option<PathBuf>,
     log: RecentLog,
+    way_out: WayOut,
     started: Instant,
 }
 
@@ -32,6 +33,7 @@ impl Host {
             machine,
             home: None,
             log: RecentLog::default(),
+            way_out: WayOut::Nowhere,
             started: Instant::now(),
         }
     }
@@ -49,6 +51,11 @@ impl Host {
         Self { log, ..self }
     }
 
+    #[must_use]
+    pub fn with_way_out(self, way_out: WayOut) -> Self {
+        Self { way_out, ..self }
+    }
+
     pub(crate) fn this_computer(section: &MachineSection) -> Self {
         let named = section
             .services
@@ -62,8 +69,13 @@ impl Host {
             machine: Machine::this_computer(named, Moment::now(started)),
             home: home_folder(),
             log: RecentLog::default(),
+            way_out: WayOut::Internet,
             started,
         }
+    }
+
+    pub(crate) fn way_out(&self) -> &WayOut {
+        &self.way_out
     }
 
     pub fn machine(&self) -> &Machine {
