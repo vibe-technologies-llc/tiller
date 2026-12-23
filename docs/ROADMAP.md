@@ -166,11 +166,26 @@ what has to land first. Sections are in the order to work through them, and so a
   files, console, cameras, the emergency stop. **Done when** it installs on a phone and runs a simulated print.
 - **[L] The Android app.** The same in Compose. **Done when** a release APK runs a
   simulated print in the emulator.
-- **[M] [needs: the iOS app, the Android app] A print on the lock screen.** A Live Activity on iOS, an ongoing
-  notification on Android. **Done when** progress is seen without unlocking.
-- **[M] [decision] Pushes while the app is closed.** They need a relay that holds Apple's and Google's keys.
-  Recommended: `tillerd` posts to an `ntfy`-compatible address of the owner's choosing first, and a relay of our
-  own later. **Done when** the owner has chosen and it is filed as work.
+- **[L] [needs: The iOS app] Live Activities.** A print on the lock screen, in the Dynamic Island in all its sizes, in StandBy and
+  on a paired watch: picture, progress, layer, time left, temperatures, why it paused. Pause and resume there, through app
+  intents; cancelling and the emergency stop open the app, where the one is asked about and the other is not pressed by a
+  pocket. The time left and the bar run on by themselves between updates, and one that heard nothing for long says so
+  instead of showing old numbers as new. The system ends one after eight hours, so a longer print gets the next. **Done when** a
+  simulated print is followed on a locked phone from its start to its end, a failed one says so, and one of ten hours is
+  followed to its end.
+- **[M] [needs: The Android app] Live Updates.** The same on Android: an ongoing notification with the system's progress style
+  where there is one, asked to be promoted to the status bar and the lock screen, an ordinary one on older phones. **Done when**
+  a simulated print is followed on the emulator's locked screen.
+- **[M] [needs: Live Activities, Live Updates] Widgets, shortcuts and the watch.** Widgets for the home and the lock screen in each
+  size, with one printer or several; controls for the Control Center and a tile for Android's quick settings; "How is my
+  print?" and "Pause the print" for Siri and Shortcuts. **Done when** each shows a simulated print and none sends what the app
+  itself would have asked about.
+- **[M] [decision] Pushes while the app is closed.** A phone lets no app hold a connection in the background for hours, so a Live
+  Activity learns of a pause or a failure only through Apple's push service, and Android's needs either Google's or a
+  service that stays in the foreground. Apple wants a key of the developer whose app it is. Recommended: `tillerd` speaks to Apple
+  itself with a key its owner puts in, so nobody stands between; on Android a foreground service during a print; an
+  `ntfy`-compatible address for ordinary notices on both; a relay of our own only once the app is given to others, whose
+  phones no key of theirs can reach. **Done when** the owner has chosen and it is filed as work.
 
 ## Host and safety
 
