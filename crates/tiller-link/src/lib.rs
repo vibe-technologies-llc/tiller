@@ -2,11 +2,16 @@ mod address;
 mod connect;
 mod error;
 mod fetch;
+mod landing;
 mod link;
 mod options;
+mod renewal;
+mod roads;
 mod run;
 mod shared;
+mod sign_in;
 mod standing;
+mod surroundings;
 mod talk;
 mod trust;
 mod updates;
@@ -18,6 +23,7 @@ pub use self::{
     fetch::{Fetch, Wanted},
     link::Link,
     options::{LinkOptions, Timing},
+    sign_in::SignIn,
     standing::Standing,
-    updates::{News, Updates},
+    updates::{News, PassNews, Updates},
 };

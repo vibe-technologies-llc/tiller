@@ -162,6 +162,16 @@ impl Keeper {
         };
     }
 
+    pub fn explained(&mut self, problem: LinkError) {
+        if !matches!(self.stage, Stage::Open { .. }) && self.last_problem.is_some() {
+            self.last_problem = Some(problem);
+        }
+    }
+
+    pub fn is_settled(&self, now: Duration) -> bool {
+        matches!(self.stage, Stage::Open { since, .. } if now >= since + SETTLED_AFTER)
+    }
+
     pub fn doubted(&mut self, now: Duration) -> Option<Duty> {
         match &mut self.stage {
             Stage::Waiting { until } => {
@@ -310,6 +320,29 @@ mod tests {
         keeper.wrote(after(13), true);
 
         assert_eq!(keeper.take_duty(after(13)), None);
+    }
+
+    #[test]
+    fn a_failure_can_be_explained_later_but_a_connection_that_stands_has_none() {
+        let mut keeper = connected();
+
+        keeper.explained(LinkError::TunnelDown);
+
+        assert_eq!(keeper.standing(), Standing::Connected);
+        assert!(!keeper.is_settled(after(9)));
+        assert!(keeper.is_settled(after(10)));
+
+        keeper.ended(after(11), LinkError::Unreachable, u32::MAX);
+        keeper.explained(LinkError::TunnelDown);
+
+        assert!(matches!(
+            keeper.standing(),
+            Standing::Waiting {
+                problem: LinkError::TunnelDown,
+                ..
+            }
+        ));
+        assert!(!keeper.is_settled(after(60)));
     }
 
     #[test]

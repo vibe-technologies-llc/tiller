@@ -77,6 +77,7 @@ impl Header {
         cx: &mut Context<Self>,
     ) -> Self {
         cx.observe(&desk, |_, _, cx| cx.notify()).detach();
+        cx.observe(&connection, |_, _, cx| cx.notify()).detach();
 
         Self {
             state: Watch::new(&connection, Feed::Printer, cx, |session| {
@@ -132,7 +133,27 @@ impl Header {
         self.readouts = readouts;
     }
 
-    fn printer(&self, skin: Skin) -> AnyElement {
+    fn place(&self, skin: Skin, cx: &Context<Self>) -> Option<AnyElement> {
+        let connection = self.connection.read(cx);
+        let place = connection.place().filter(|_| connection.leads_outside())?;
+
+        Some(
+            div()
+                .id("place")
+                .debug_selector(|| place.label().to_owned())
+                .role(Role::Status)
+                .aria_label(place.label())
+                .flex_none()
+                .tooltip(Tooltip::build(place.sentence(), None))
+                .text_size(px(13.0))
+                .line_height(px(18.0))
+                .text_color(skin.muted)
+                .child(place.label())
+                .into_any_element(),
+        )
+    }
+
+    fn printer(&self, skin: Skin, cx: &Context<Self>) -> AnyElement {
         let (tone, words) = *self.state.get();
 
         div()
@@ -141,7 +162,15 @@ impl Header {
             .flex_none()
             .gap(px(4.0))
             .w(px(PRINTER_WIDTH))
-            .child(self.printers.clone())
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap(px(4.0))
+                    .child(div().min_w_0().child(self.printers.clone()))
+                    .children(self.place(skin, cx)),
+            )
             .child(
                 div()
                     .id("state")
@@ -301,7 +330,7 @@ impl Render for Header {
             .flex()
             .items_center()
             .gap(px(24.0))
-            .child(self.printer(skin));
+            .child(self.printer(skin, cx));
 
         div()
             .id("header")

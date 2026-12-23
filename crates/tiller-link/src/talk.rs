@@ -1,4 +1,4 @@
-use std::{cell::RefCell, future::pending, time::Duration};
+use std::{cell::RefCell, future::pending, pin::pin, time::Duration};
 
 use futures_util::{
     SinkExt as _, StreamExt as _,
@@ -17,32 +17,53 @@ use tokio_tungstenite::{
     tungstenite::{Error as SocketError, Message, error::ProtocolError},
 };
 
-use crate::{Address, LinkError, Timing, shared::Shared, vigil::Vigil};
+use crate::{Address, LinkError, Timing, roads::Opened, shared::Shared, vigil::Vigil};
 
 const LONGEST_NAP: Duration = Duration::from_secs(5);
 
-pub async fn talk<S>(
+pub enum Parting<S> {
+    Lost(LinkError),
+    Relieved {
+        old: Box<WebSocketStream<S>>,
+        by: Box<Opened>,
+    },
+}
+
+pub async fn talk_until_relieved<S>(
     shared: &Shared,
     socket: WebSocketStream<S>,
     address: &Address,
     timing: &Timing,
-) -> LinkError
+    relief: impl Future<Output = Opened>,
+) -> Parting<S>
 where
     S: AsyncRead + AsyncWrite + Unpin,
 {
     let vigil = RefCell::new(Vigil::new(timing.clone(), Instant::now()));
-    let (sink, stream) = socket.split();
+    let (mut sink, mut stream) = socket.split();
 
-    select! {
-        problem = listen(shared, stream, &vigil, address) => problem,
-        problem = write(shared, sink, &vigil, timing.silence) => problem,
-        problem = give_up_a_slow_farewell(shared, timing.farewell) => problem,
+    let relieved = select! {
+        problem = listen(shared, &mut stream, &vigil, address) => Err(problem),
+        relieved = write(shared, &mut sink, &vigil, timing.silence, relief) => relieved,
+        problem = give_up_a_slow_farewell(shared, timing.farewell) => Err(problem),
+    };
+
+    match relieved {
+        Err(problem) => Parting::Lost(problem),
+
+        Ok(by) => match sink.reunite(stream) {
+            Ok(old) => Parting::Relieved {
+                old: Box::new(old),
+                by: Box::new(by),
+            },
+            Err(_) => Parting::Lost(LinkError::ServerLeft),
+        },
     }
 }
 
 async fn listen<S>(
     shared: &Shared,
-    mut stream: SplitStream<WebSocketStream<S>>,
+    stream: &mut SplitStream<WebSocketStream<S>>,
     vigil: &RefCell<Vigil>,
     address: &Address,
 ) -> LinkError
@@ -95,10 +116,11 @@ where
 
 async fn write<S>(
     shared: &Shared,
-    mut sink: SplitSink<WebSocketStream<S>, Message>,
+    sink: &mut SplitSink<WebSocketStream<S>, Message>,
     vigil: &RefCell<Vigil>,
     limit: Duration,
-) -> LinkError
+    relief: impl Future<Output = Opened>,
+) -> Result<Opened, LinkError>
 where
     S: AsyncRead + AsyncWrite + Unpin,
 {
@@ -107,20 +129,28 @@ where
         Err(_) => Err(LinkError::NotReading),
     };
 
+    let mut relief = pin!(relief);
+    let mut relieved_by: Option<Opened> = None;
+
     loop {
         let is_the_last_round = shared.is_closing();
 
         while let Some(frame) = shared.next_frame() {
-            if let Err(problem) = send(Message::text(frame)).await {
-                return problem;
-            }
+            send(Message::text(frame)).await?;
         }
 
         if is_the_last_round {
             return match send(Message::Close(None)).await {
                 Ok(()) => pending().await,
-                Err(problem) => problem,
+                Err(problem) => Err(problem),
             };
+        }
+
+        if let Some(by) = &relieved_by
+            && shared.change_over_if_all_is_said(by.place, by.showing)
+            && let Some(by) = relieved_by.take()
+        {
+            return Ok(by);
         }
 
         let now = Instant::now();
@@ -129,9 +159,7 @@ where
         if ping_at <= now {
             vigil.borrow_mut().pinged(now);
 
-            if let Err(problem) = send(Message::Ping(Vec::new().into())).await {
-                return problem;
-            }
+            send(Message::Ping(Vec::new().into())).await?;
 
             continue;
         }
@@ -140,6 +168,7 @@ where
             () = shared.something_to_write() => {}
             () = sleep_until(ping_at) => {}
             () = shared.closing() => {}
+            opened = &mut relief, if relieved_by.is_none() => relieved_by = Some(opened),
         }
     }
 }

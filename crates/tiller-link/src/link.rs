@@ -1,18 +1,17 @@
 use std::{
+    future::pending,
     sync::Arc,
     thread::{self, JoinHandle},
 };
 
 use parking_lot::Mutex;
-use tiller_client::{Action, Credential, Reach, Session, SessionError, Ticket};
+use tiller_client::{Action, CloudflarePass, Credential, Reach, Session, SessionError, Ticket};
 use tiller_protocol::{Call, calls::printer::Acknowledged};
-use tokio::runtime::Builder;
+use tokio::{runtime::Builder, select};
 
 use crate::{
-    LinkError, LinkOptions, Standing, Updates,
-    run::{Route, keep_connected},
-    shared::Shared,
-    trust::Trust,
+    LinkError, LinkOptions, Standing, Updates, roads::Roads, run::keep_connected, shared::Shared,
+    surroundings::mind_the_surroundings, trust::Trust,
 };
 
 const THREAD_NAME: &str = "tiller-link";
@@ -38,21 +37,41 @@ impl Link {
             .enable_all()
             .build()
             .map_err(LinkError::RuntimeNotStarted)?;
-        let (shared, woken) = Shared::new(Session::new(options.session));
+        let (shared, woken) = Shared::new(
+            Session::new(options.session),
+            options.pass,
+            options.likeness,
+        );
         let shared = Arc::new(shared);
 
-        let route = Route {
-            address: options.address,
+        let look_around = options.timing.look_around;
+        let roads = Roads::new(
+            Arc::clone(&shared),
+            options.address,
+            options.away,
             trust,
-            timing: options.timing,
-            roll: options.roll,
-        };
+            options.timing,
+        );
+        let roll = options.roll;
         let kept = Ending(Arc::clone(&shared));
 
         let thread = thread::Builder::new()
             .name(THREAD_NAME.to_owned())
             .spawn(move || {
-                runtime.block_on(keep_connected(&kept.0, route));
+                runtime.block_on(async {
+                    let surroundings = async {
+                        if roads.are_two() {
+                            mind_the_surroundings(&kept.0, look_around).await;
+                        } else {
+                            pending::<()>().await;
+                        }
+                    };
+
+                    select! {
+                        () = keep_connected(&kept.0, &roads, roll) => {}
+                        () = surroundings => {}
+                    }
+                });
                 runtime.shutdown_background();
             })
             .map_err(LinkError::ThreadNotStarted)?;
@@ -114,6 +133,14 @@ impl Link {
 
     pub fn look_up_print(&self, id: &str) {
         self.shared.change(|session, _| session.look_up_print(id));
+    }
+
+    pub fn pass(&self) -> Option<CloudflarePass> {
+        self.shared.pass()
+    }
+
+    pub fn take_pass(&self, pass: Option<CloudflarePass>) {
+        self.shared.take_pass(pass);
     }
 
     pub fn check_now(&self) {

@@ -17,6 +17,17 @@ pub enum LinkError {
     Silent,
     #[error("the server stopped taking what is sent to it")]
     NotReading,
+    #[error("your sign-in at Cloudflare is over")]
+    SignInOver,
+    #[error("you are not let in from outside: this account is not on the printer's list any more")]
+    NotLetIn,
+    #[error("the tunnel stands, but the printer's server behind it does not answer")]
+    NothingBehindTheTunnel,
+    #[error(
+        "Cloudflare answers, but the tunnel to the printer is down: cloudflared is not running \
+         there, or the printer has no internet"
+    )]
+    TunnelDown,
 }
 
 impl LinkError {

@@ -215,13 +215,19 @@ what has to land first. Sections are in the order to work through them, and so a
   desktop app uses them. The website asks `access.info` over HTTP first, since a browser cannot tell a refused WebSocket
   from a server that is away. **Done when** a printer with `force_logins` is used from each app, and signing out ends
   every open window.
-- **[L] At home and away, one printer.** Every app keeps a printer's address at home and the one away, takes the one at home
-  whenever it answers and the other when it does not, and signs in to Cloudflare in the system's browser. The website,
-  whose connection ends with the session at Cloudflare and is answered with a redirect from then on, loads itself again
-  instead of trying for ever. **Done when** a desktop app that leaves the network goes on over the tunnel and comes back
-  by itself, and a website left open past its session shows the login page.
-- **[S] Cloudflare for real.** Only a pretend Access has been met. **Done when**, with the owner present and their account, a
-  printer is reached from outside through a tunnel, and `docs/remote.md` matches what the dashboard shows.
+- **[M] [needs: The Android app] Home and away on the phones.** `tiller-link` keeps both addresses, changes over and renews, and
+  `tiller-client` words it. The phones' boundary takes one address and no pass: it needs both, `PassNews`, a landing by
+  the app's own link instead of a loopback port, and the system's word that the network changed. **Done when** a simulated printer is
+  followed from home over the pretend Access and back on both phones.
+- **[M] A printer proves who it is.** At home an app tells its printer by network cards and host name, which anyone can copy and a
+  server that asks for a login does not say. Recommended: `tillerd` keeps a key pair, an app remembers the public half at the
+  first meeting and has a number of its own signed before it shows an API key or a login. A stock Moonraker keeps the likeness.
+  **Done when** a copy of the printer's words at its address gets no key in a test.
+- **[S] Cloudflare for real.** Only a pretend Access has been met, and its Managed OAuth is written from the documentation. Open:
+  whether the assertion for an app's token carries `type` `app` and how long it lasts, since `tillerd` ends a connection
+  with it; whether Cloudflare passes the bearer on; whether it says when the renewal ends; and how a policy that no longer lets somebody
+  in answers a renewal. **Done when**, with the owner present and their account, a printer is reached from outside through a tunnel in
+  a browser and in the desktop app, which stays signed in overnight, and `docs/remote.md` matches what the dashboard shows.
 - **[M] Managing who may come in.** Users, passwords and the API key, on a page of every app. **Done when** a user is
   added, changes their password and is removed, and the API key is renewed, without another client.
 - **[S] [decision] Pictures for Mainsail users outside the trusted networks.** `tillerd` wants admission for pictures

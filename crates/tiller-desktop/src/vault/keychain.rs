@@ -1,20 +1,19 @@
 use std::error::Error as StdError;
 
 use gpui::{App, AppContext as _, Task};
-use tiller_link::Address;
 
-use super::{Errand, Vault, label};
+use super::{Entry, Errand, Vault};
 use crate::error::DesktopError;
 
 pub struct System;
 
 impl Vault for System {
-    fn entry(&self, address: &Address, _: &str) -> String {
-        entry(address)
+    fn named(&self, entry: &Entry, _: &str) -> String {
+        place(entry)
     }
 
-    fn read(&self, address: &Address, cx: &App) -> Errand<Option<String>> {
-        let reading = cx.read_credentials(&entry(address));
+    fn read(&self, entry: &Entry, cx: &App) -> Errand<Option<String>> {
+        let reading = cx.read_credentials(&place(entry));
 
         cx.background_spawn(async move {
             reading
@@ -26,24 +25,24 @@ impl Vault for System {
         })
     }
 
-    fn write(&self, address: &Address, name: &str, secret: String, cx: &App) -> Errand<()> {
+    fn write(&self, entry: &Entry, name: &str, secret: String, cx: &App) -> Errand<()> {
         finished(
-            cx.write_credentials(&entry(address), name, secret.as_bytes()),
+            cx.write_credentials(&place(entry), name, secret.as_bytes()),
             cx,
         )
     }
 
-    fn rename(&self, _: &Address, _: &str, _: &App) -> Errand<()> {
+    fn rename(&self, _: &Entry, _: &str, _: &App) -> Errand<()> {
         Task::ready(Ok(()))
     }
 
-    fn forget(&self, address: &Address, cx: &App) -> Errand<()> {
-        finished(cx.delete_credentials(&entry(address)), cx)
+    fn forget(&self, entry: &Entry, cx: &App) -> Errand<()> {
+        finished(cx.delete_credentials(&place(entry)), cx)
     }
 }
 
-fn entry(address: &Address) -> String {
-    label(&address.to_string())
+fn place(entry: &Entry) -> String {
+    entry.label(&entry.address.to_string())
 }
 
 fn finished(errand: Task<gpui::Result<()>>, cx: &App) -> Errand<()> {

@@ -1,5 +1,6 @@
 mod adding;
 mod banner;
+mod cloudflare;
 mod controls;
 mod dialogs;
 mod fonts;
@@ -8,6 +9,7 @@ mod header;
 mod key_form;
 mod keys;
 mod navigation;
+mod other_address;
 mod overlays;
 mod pages;
 mod parts;

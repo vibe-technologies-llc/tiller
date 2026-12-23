@@ -1,9 +1,8 @@
 use std::{cell::RefCell, collections::HashMap, future::pending, rc::Rc};
 
 use gpui::{App, AppContext as _, Task};
-use tiller_link::Address;
 
-use super::{Errand, Vault, label};
+use super::{Entry, Errand, Vault};
 use crate::error::DesktopError;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -19,12 +18,12 @@ pub struct Pretend(Rc<RefCell<State>>);
 
 #[derive(Default)]
 struct State {
-    kept: HashMap<String, Entry>,
+    kept: HashMap<String, Kept>,
     mood: Mood,
     times_asked: usize,
 }
 
-struct Entry {
+struct Kept {
     label: String,
     secret: String,
 }
@@ -41,23 +40,19 @@ impl Pretend {
     pub fn labels(&self) -> Vec<String> {
         let state = self.0.borrow();
 
-        state
-            .kept
-            .values()
-            .map(|entry| entry.label.clone())
-            .collect()
+        state.kept.values().map(|kept| kept.label.clone()).collect()
     }
 
     pub fn holds(&self, text: &str) -> bool {
         let state = self.0.borrow();
 
-        state.kept.values().any(|entry| entry.secret.contains(text))
+        state.kept.values().any(|kept| kept.secret.contains(text))
     }
 
     fn answer<T: Send + 'static>(
         &self,
         cx: &App,
-        willing: impl FnOnce(&mut HashMap<String, Entry>) -> T,
+        willing: impl FnOnce(&mut HashMap<String, Kept>) -> T,
     ) -> Errand<T> {
         let mut state = self.0.borrow_mut();
 
@@ -72,36 +67,35 @@ impl Pretend {
 }
 
 impl Vault for Pretend {
-    fn entry(&self, _: &Address, name: &str) -> String {
-        label(name)
+    fn named(&self, entry: &Entry, name: &str) -> String {
+        entry.label(name)
     }
 
-    fn read(&self, address: &Address, cx: &App) -> Errand<Option<String>> {
+    fn read(&self, entry: &Entry, cx: &App) -> Errand<Option<String>> {
         self.answer(cx, |kept| {
-            kept.get(&address.to_string())
-                .map(|entry| entry.secret.clone())
+            kept.get(&entry.place()).map(|kept| kept.secret.clone())
         })
     }
 
-    fn write(&self, address: &Address, name: &str, secret: String, cx: &App) -> Errand<()> {
+    fn write(&self, entry: &Entry, name: &str, secret: String, cx: &App) -> Errand<()> {
         self.answer(cx, |kept| {
-            let label = label(name);
+            let label = entry.label(name);
 
-            kept.insert(address.to_string(), Entry { label, secret });
+            kept.insert(entry.place(), Kept { label, secret });
         })
     }
 
-    fn rename(&self, address: &Address, name: &str, cx: &App) -> Errand<()> {
+    fn rename(&self, entry: &Entry, name: &str, cx: &App) -> Errand<()> {
         self.answer(cx, |kept| {
-            if let Some(entry) = kept.get_mut(&address.to_string()) {
-                entry.label = label(name);
+            if let Some(kept) = kept.get_mut(&entry.place()) {
+                kept.label = entry.label(name);
             }
         })
     }
 
-    fn forget(&self, address: &Address, cx: &App) -> Errand<()> {
+    fn forget(&self, entry: &Entry, cx: &App) -> Errand<()> {
         self.answer(cx, |kept| {
-            kept.remove(&address.to_string());
+            kept.remove(&entry.place());
         })
     }
 }

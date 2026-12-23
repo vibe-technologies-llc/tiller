@@ -21,8 +21,11 @@ A printer is a heater and motors in someone's home. These hold over convenience 
 - **A restore of the store leaves the apps without a socket for a moment** (server.md), ours for half a second, Mainsail
   for one. That is accepted because a restore is refused during a print, somebody just asked for it, and
   `POST /printer/emergency_stop` is served throughout. What has arrived by then, a stop above all, is still carried out.
+- **Changing between home and the tunnel is a reconnect** (`apps.md`, "At home and away"): nothing is replayed and nothing sent
+  twice. A stop goes over the connection that stands, before a change; one pressed while none stands is dropped like all else.
 - **A window from outside loses its socket, and with it the stop, when its session at Cloudflare ends** (server.md, "The door
-  to Cloudflare"), until the person logs in again. That is accepted, since somebody shut out must not keep the printer.
+  to Cloudflare"), until the person logs in again. That is accepted, since somebody shut out must not keep the printer. The
+  desktop app renews its sign-in and connects again by itself, for as long as Cloudflare lets it.
 - **A print outlasts the link.** One that was on when the link to Klipper dropped counts as on, also after `tillerd`
   restarts, until Klipper says otherwise or its process is known to be gone. Where the process cannot be seen
   (a socket forwarded from elsewhere, another container) it counts for a day. The stop and cancelling are not refused.

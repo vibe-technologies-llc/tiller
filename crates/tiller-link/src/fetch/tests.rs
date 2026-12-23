@@ -18,6 +18,7 @@ async fn answer_with(answer: &'static [u8], prefix: &str, path: &str) -> Told {
         path: path.to_owned(),
         largest: 10,
         limit: LIMIT,
+        pass: None,
     };
 
     let server: JoinHandle<String> = tokio::spawn(async move {
@@ -103,6 +104,7 @@ async fn a_path_that_would_break_the_request_is_never_sent() {
             path: path.to_owned(),
             largest: 10,
             limit: LIMIT,
+            pass: None,
         };
 
         let problem = Fetch::start(wanted).unwrap().finish().await.unwrap_err();
@@ -120,6 +122,7 @@ async fn a_server_that_never_answers_is_given_up_on_and_so_is_a_file_nobody_want
         path: PATH.to_owned(),
         largest: 10,
         limit,
+        pass: None,
     };
 
     let late = Fetch::start(wanted(Duration::from_millis(50)))

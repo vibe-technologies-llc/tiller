@@ -8,8 +8,11 @@ publish.workspace = true
 [dependencies]
 async-channel.workspace = true
 futures-util.workspace = true
+getrandom.workspace = true
 httparse.workspace = true
 parking_lot.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 thiserror.workspace = true
 tiller-client.workspace = true
 tiller-protocol.workspace = true
@@ -19,8 +22,10 @@ tokio-tungstenite.workspace = true
 webpki-roots.workspace = true
 
 [dev-dependencies]
+base64.workspace = true
+form_urlencoded.workspace = true
 rcgen.workspace = true
-serde_json.workspace = true
+sha2.workspace = true
 
 [lints]
 workspace = true

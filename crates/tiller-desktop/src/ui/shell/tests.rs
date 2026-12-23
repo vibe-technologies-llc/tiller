@@ -1,5 +1,7 @@
 mod dashboard;
 mod history;
+mod home_and_away;
+mod roads;
 mod server;
 mod signing_in;
 

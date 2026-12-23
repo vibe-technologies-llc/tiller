@@ -1,174 +1,15 @@
 use std::{sync::Arc, time::Duration};
 
 use futures_util::{SinkExt as _, StreamExt as _};
-use serde_json::{Value, json};
-use tiller_client::{CallError, Phase, SessionError, SessionOptions};
-use tiller_link::{Link, LinkError, LinkOptions, Standing, Timing, Updates};
-use tiller_protocol::calls::server::ClientKind;
-use tokio::{
-    net::{TcpListener, TcpStream},
-    sync::Notify,
-    time::timeout,
+use tiller_client::{CallError, Phase, Place, SessionError};
+use tiller_link::{LinkError, Standing, Timing};
+use tokio::{sync::Notify, time::timeout};
+use tokio_tungstenite::tungstenite::Message;
+
+use crate::pretend::{
+    NEVER, PATIENCE, PretendServer, SCRIPT, is_live, is_waiting, link_to, nozzle, phase, quick,
+    until,
 };
-use tokio_tungstenite::{WebSocketStream, accept_async, tungstenite::Message};
-
-const PATIENCE: Duration = Duration::from_secs(20);
-const NEVER: Duration = Duration::from_hours(1);
-const SCRIPT: &str = "printer.gcode.script";
-
-struct PretendServer {
-    listener: TcpListener,
-    port: u16,
-}
-
-struct Client {
-    socket: WebSocketStream<TcpStream>,
-}
-
-impl PretendServer {
-    async fn start() -> Self {
-        Self::start_at(0).await
-    }
-
-    async fn start_at(port: u16) -> Self {
-        let listener = TcpListener::bind(("127.0.0.1", port)).await.unwrap();
-        let port = listener.local_addr().unwrap().port();
-
-        Self { listener, port }
-    }
-
-    async fn accept(&self) -> Client {
-        let (stream, _) = timeout(PATIENCE, self.listener.accept())
-            .await
-            .unwrap()
-            .unwrap();
-
-        Client {
-            socket: accept_async(stream).await.unwrap(),
-        }
-    }
-
-    async fn accept_and_open(&self) -> Client {
-        let mut client = self.accept().await;
-
-        client.answer_until("server.gcode_store").await;
-        client
-    }
-}
-
-impl Client {
-    async fn next_request(&mut self) -> Value {
-        loop {
-            let message = timeout(PATIENCE, self.socket.next())
-                .await
-                .unwrap()
-                .unwrap()
-                .unwrap();
-
-            if let Message::Text(text) = message {
-                return serde_json::from_str(&text).unwrap();
-            }
-        }
-    }
-
-    async fn answer_until(&mut self, last: &str) -> Vec<String> {
-        let mut methods = Vec::new();
-
-        loop {
-            let request = self.next_request().await;
-            let method = request["method"].as_str().unwrap().to_owned();
-
-            self.answer(&request).await;
-            methods.push(method.clone());
-
-            if method == last {
-                return methods;
-            }
-        }
-    }
-
-    async fn answer(&mut self, request: &Value) {
-        let result = match request["method"].as_str().unwrap() {
-            "server.connection.identify" => json!({"connection_id": 1}),
-            "server.info" => json!({"klippy_connected": true, "klippy_state": "ready"}),
-            "printer.info" => json!({"state": "ready", "state_message": "Printer is ready"}),
-            "printer.objects.list" => json!({"objects": ["extruder"]}),
-            "printer.objects.subscribe" => json!({
-                "eventtime": 1.0,
-                "status": {"extruder": {"temperature": 20.0, "target": 0.0, "power": 0.0}}
-            }),
-            "server.temperature_store" => json!({}),
-            "server.gcode_store" => json!({"gcode_store": []}),
-            _ => json!("ok"),
-        };
-
-        self.say(&json!({"jsonrpc": "2.0", "id": request["id"], "result": result}))
-            .await;
-    }
-
-    async fn heat_to(&mut self, celsius: f64) {
-        self.say(&json!({
-            "jsonrpc": "2.0",
-            "method": "notify_status_update",
-            "params": [{"extruder": {"temperature": celsius}}, 2.0]
-        }))
-        .await;
-    }
-
-    async fn say(&mut self, message: &Value) {
-        self.socket
-            .send(Message::text(message.to_string()))
-            .await
-            .unwrap();
-    }
-}
-
-fn quick() -> Timing {
-    Timing {
-        first_wait: Duration::from_millis(20),
-        longest_wait: Duration::from_millis(50),
-        ..Timing::default()
-    }
-}
-
-fn link_to(port: u16, timing: Timing) -> (Link, Updates) {
-    let address = format!("127.0.0.1:{port}").parse().unwrap();
-    let session = SessionOptions::new("test", "0", ClientKind::Desktop);
-
-    let options = LinkOptions {
-        timing,
-        ..LinkOptions::new(address, session)
-    };
-
-    Link::start(options).unwrap()
-}
-
-async fn until(link: &Link, updates: &Updates, holds: impl Fn(&Link) -> bool) {
-    while !holds(link) {
-        timeout(PATIENCE, updates.next()).await.unwrap().unwrap();
-    }
-}
-
-fn phase(link: &Link) -> Phase {
-    link.read(tiller_client::Session::phase)
-}
-
-fn is_live(link: &Link) -> bool {
-    phase(link) == Phase::Live
-}
-
-fn is_waiting(link: &Link) -> bool {
-    matches!(link.standing(), Standing::Waiting { .. })
-}
-
-fn nozzle(link: &Link) -> Option<f64> {
-    link.read(|session| {
-        session
-            .printer()
-            .heater("extruder")
-            .map(|heater| heater.temperature)
-    })
-}
 
 #[tokio::test]
 async fn a_session_opens_and_follows_the_printer() {
@@ -179,7 +20,7 @@ async fn a_session_opens_and_follows_the_printer() {
 
     until(&link, &updates, is_live).await;
 
-    assert!(matches!(link.standing(), Standing::Connected));
+    assert!(matches!(link.standing(), Standing::Connected(Place::Home)));
     assert_eq!(nozzle(&link), Some(20.0));
 
     client.heat_to(205.0).await;

@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::{mem, time::Duration};
 
 use tiller_protocol::{
     ErrorCode, RpcError, Secret,
@@ -8,7 +8,7 @@ use tiller_protocol::{
 use super::{Heard, LONGEST_STEP, Phase, Session, pending::Step};
 use crate::{Credential, Rejection, SessionError};
 
-const UNAUTHORIZED: ErrorCode = ErrorCode(401);
+pub const UNAUTHORIZED: ErrorCode = ErrorCode(401);
 const HAS_NO_USERS: &str = "this server has no users";
 
 #[derive(Default)]
@@ -16,6 +16,7 @@ pub struct Introduction {
     credential: Option<Credential>,
     rejection: Option<Rejection>,
     stage: Stage,
+    waits_to_be_asked: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -38,6 +39,15 @@ impl Introduction {
 
     pub fn start_over(&mut self) {
         self.stage = Stage::ToCome;
+        self.waits_to_be_asked = false;
+    }
+
+    pub fn waits_to_be_asked(&mut self) {
+        self.waits_to_be_asked = self.credential.is_some();
+    }
+
+    pub fn is_asked(&mut self) -> bool {
+        mem::take(&mut self.waits_to_be_asked) && self.credential.is_some()
     }
 
     pub fn is_under_way(&self) -> bool {
@@ -125,6 +135,11 @@ impl Session {
     pub(super) fn introduce(&mut self) {
         self.introduction.stage = Stage::UnderWay;
         self.retry = Some(self.retry_after(LONGEST_STEP));
+
+        if self.introduction.waits_to_be_asked {
+            self.identify(None, None);
+            return;
+        }
 
         match self.introduction.credential.clone() {
             Some(Credential::Password { username, password }) => {
@@ -235,6 +250,6 @@ impl Session {
     }
 }
 
-fn is_about_who_we_are(refusal: &RpcError) -> bool {
+pub fn is_about_who_we_are(refusal: &RpcError) -> bool {
     [ErrorCode::INVALID_PARAMS, UNAUTHORIZED].contains(&refusal.code)
 }

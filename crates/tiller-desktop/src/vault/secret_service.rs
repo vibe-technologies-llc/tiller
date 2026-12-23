@@ -1,8 +1,7 @@
 use gpui::{App, AppContext as _};
 use oo7::{Keyring, dbus::Error as ServiceProblem};
-use tiller_link::Address;
 
-use super::{Errand, Vault, label};
+use super::{Entry, Errand, Vault};
 use crate::error::DesktopError;
 
 pub struct System;
@@ -10,12 +9,12 @@ pub struct System;
 type Attributes = [(&'static str, String); 2];
 
 impl Vault for System {
-    fn entry(&self, _: &Address, name: &str) -> String {
-        label(name)
+    fn named(&self, entry: &Entry, name: &str) -> String {
+        entry.label(name)
     }
 
-    fn read(&self, address: &Address, cx: &App) -> Errand<Option<String>> {
-        let attributes = attributes(address);
+    fn read(&self, entry: &Entry, cx: &App) -> Errand<Option<String>> {
+        let attributes = attributes(entry);
 
         cx.background_spawn(async move {
             let keyring = unlocked().await?;
@@ -35,8 +34,8 @@ impl Vault for System {
         })
     }
 
-    fn write(&self, address: &Address, name: &str, secret: String, cx: &App) -> Errand<()> {
-        let (attributes, label) = (attributes(address), label(name));
+    fn write(&self, entry: &Entry, name: &str, secret: String, cx: &App) -> Errand<()> {
+        let (attributes, label) = (attributes(entry), entry.label(name));
 
         cx.background_spawn(async move {
             let replaces = true;
@@ -49,8 +48,8 @@ impl Vault for System {
         })
     }
 
-    fn rename(&self, address: &Address, name: &str, cx: &App) -> Errand<()> {
-        let (attributes, label) = (attributes(address), label(name));
+    fn rename(&self, entry: &Entry, name: &str, cx: &App) -> Errand<()> {
+        let (attributes, label) = (attributes(entry), entry.label(name));
 
         cx.background_spawn(async move {
             let keyring = Keyring::host().await?;
@@ -67,8 +66,8 @@ impl Vault for System {
         })
     }
 
-    fn forget(&self, address: &Address, cx: &App) -> Errand<()> {
-        let attributes = attributes(address);
+    fn forget(&self, entry: &Entry, cx: &App) -> Errand<()> {
+        let attributes = attributes(entry);
 
         cx.background_spawn(async move {
             unlocked().await?.delete(&attributes).await?;
@@ -77,10 +76,10 @@ impl Vault for System {
     }
 }
 
-fn attributes(address: &Address) -> Attributes {
+fn attributes(entry: &Entry) -> Attributes {
     [
         ("application", "tiller".to_owned()),
-        ("address", address.to_string()),
+        ("address", entry.place()),
     ]
 }
 

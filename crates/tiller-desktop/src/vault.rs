@@ -13,22 +13,61 @@ use crate::error::DesktopError;
 
 pub type Errand<T> = Task<Result<T, DesktopError>>;
 
+#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
+pub enum Kind {
+    Key,
+    Pass,
+}
+
+#[derive(Clone, Debug, Hash, PartialEq, Eq)]
+pub struct Entry {
+    pub address: Address,
+    pub kind: Kind,
+}
+
 pub trait Vault {
-    fn entry(&self, address: &Address, name: &str) -> String;
+    fn named(&self, entry: &Entry, name: &str) -> String;
 
-    fn read(&self, address: &Address, cx: &App) -> Errand<Option<String>>;
+    fn read(&self, entry: &Entry, cx: &App) -> Errand<Option<String>>;
 
-    fn write(&self, address: &Address, name: &str, secret: String, cx: &App) -> Errand<()>;
+    fn write(&self, entry: &Entry, name: &str, secret: String, cx: &App) -> Errand<()>;
 
-    fn rename(&self, address: &Address, name: &str, cx: &App) -> Errand<()>;
+    fn rename(&self, entry: &Entry, name: &str, cx: &App) -> Errand<()>;
 
-    fn forget(&self, address: &Address, cx: &App) -> Errand<()>;
+    fn forget(&self, entry: &Entry, cx: &App) -> Errand<()>;
+}
+
+impl Entry {
+    pub fn key_of(address: &Address) -> Self {
+        Self {
+            address: address.clone(),
+            kind: Kind::Key,
+        }
+    }
+
+    pub fn pass_of(address: &Address) -> Self {
+        Self {
+            address: address.clone(),
+            kind: Kind::Pass,
+        }
+    }
+
+    fn place(&self) -> String {
+        self.labelled(&self.address.to_string())
+    }
+
+    fn label(&self, name: &str) -> String {
+        format!("tiller: {}", self.labelled(name))
+    }
+
+    fn labelled(&self, name: &str) -> String {
+        match self.kind {
+            Kind::Key => name.to_owned(),
+            Kind::Pass => format!("{name} (Cloudflare)"),
+        }
+    }
 }
 
 pub fn of_this_system() -> Rc<dyn Vault> {
     Rc::new(system::System)
-}
-
-fn label(name: &str) -> String {
-    format!("tiller: {name}")
 }

@@ -1,0 +1,305 @@
+use std::{convert::Infallible, future::pending, pin::pin, sync::Arc, time::Duration};
+
+use futures_util::{
+    SinkExt as _, StreamExt as _,
+    future::{Either, select},
+};
+use tiller_client::{Backoff, CloudflarePass, GoodFor, Likeness, Place, Recognition, Verdict};
+use tokio::{
+    select,
+    time::{sleep, timeout},
+};
+use tokio_tungstenite::tungstenite::Message;
+
+use crate::{
+    Address, LinkError, Timing,
+    connect::{Socket, connect, connect_through_cloudflare},
+    fetch::{Request, exchange},
+    renewal::Renewal,
+    shared::{Shared, Showing, moment},
+    trust::Trust,
+};
+
+const WHERE_THE_DOOR_SAYS_WHY: &str = "/access/info";
+const LARGEST_REFUSAL: usize = 64 * 1024;
+const LONGEST_SLEEP: Duration = Duration::from_mins(1);
+const SHORTEST_SLEEP: Duration = Duration::from_secs(30);
+
+pub struct Roads {
+    shared: Arc<Shared>,
+    home: Option<Address>,
+    away: Option<Address>,
+    trust: Trust,
+    pub timing: Timing,
+    renewal: Renewal,
+}
+
+pub struct Opened {
+    pub socket: Socket,
+    pub address: Address,
+    pub place: Place,
+    pub showing: Showing,
+}
+
+impl Roads {
+    pub fn new(
+        shared: Arc<Shared>,
+        address: Address,
+        away: Option<Address>,
+        trust: Trust,
+        timing: Timing,
+    ) -> Self {
+        Self {
+            renewal: Renewal::new(Arc::clone(&shared), trust.clone(), timing.connecting),
+            home: (away.as_ref() != Some(&address)).then_some(address),
+            shared,
+            away,
+            trust,
+            timing,
+        }
+    }
+
+    pub fn are_two(&self) -> bool {
+        self.home.is_some() && self.away.is_some()
+    }
+
+    pub async fn open(&self) -> Result<Opened, LinkError> {
+        let (home, away) = match (&self.home, &self.away) {
+            (Some(home), Some(away)) => (home, away),
+            (Some(home), None) => return self.straight_to(home).await,
+            (None, Some(away)) => return self.through_the_tunnel_to(away).await,
+            (None, None) => return Err(LinkError::ServerLeft),
+        };
+
+        let mut at_home = pin!(self.recognised_at(home, self.timing.home_answers_within));
+        let mut from_outside = pin!(self.through_the_tunnel_to(away));
+
+        let nowhere = |home, away| LinkError::NowhereFound {
+            home: Arc::new(home),
+            away: Arc::new(away),
+        };
+
+        match timeout(self.timing.home_alone, &mut at_home).await {
+            Ok(Ok(opened)) => return Ok(opened),
+            Ok(Err(problem)) => return from_outside.await.map_err(|away| nowhere(problem, away)),
+            Err(_) => {}
+        }
+
+        match select(at_home, &mut from_outside).await {
+            Either::Left((Ok(opened), _)) | Either::Right((Ok(opened), _)) => Ok(opened),
+
+            Either::Left((Err(problem), from_outside)) => {
+                from_outside.await.map_err(|away| nowhere(problem, away))
+            }
+
+            Either::Right((Err(problem), at_home)) => {
+                at_home.await.map_err(|home| nowhere(home, problem))
+            }
+        }
+    }
+
+    pub async fn home_again(&self, place: Place) -> Opened {
+        let Some(home) = self
+            .home
+            .as_ref()
+            .filter(|_| place == Place::Away && self.away.is_some())
+        else {
+            return pending::<Opened>().await;
+        };
+
+        let mut rests = Backoff::new(self.timing.look_home_first, self.timing.look_home_longest);
+
+        loop {
+            let rest = rests.wait(u32::MAX);
+
+            select! {
+                () = sleep(rest) => {}
+                () = self.shared.homesick() => rests.reset(),
+            }
+
+            if let Ok(opened) = self
+                .recognised_at(home, self.timing.home_answers_within)
+                .await
+            {
+                return opened;
+            }
+        }
+    }
+
+    pub async fn keep_the_pass_fresh(&self, place: Place) -> Infallible {
+        if place == Place::Home {
+            pending::<()>().await;
+        }
+
+        loop {
+            let pass = self.shared.pass();
+            let due = pass.as_ref().and_then(CloudflarePass::renew_at);
+            let rest = due.map_or(LONGEST_SLEEP, |due| due.saturating_sub(moment()));
+
+            sleep(rest.clamp(SHORTEST_SLEEP, LONGEST_SLEEP)).await;
+
+            if let Some(pass) = self.shared.pass()
+                && pass.good_for(moment()) == GoodFor::Renewing
+            {
+                let _it_is_tried_again_later = self.renewal.renew(pass).await;
+            }
+        }
+    }
+
+    async fn straight_to(&self, home: &Address) -> Result<Opened, LinkError> {
+        let socket = connect(home, &self.trust, self.timing.connecting).await?;
+
+        Ok(Opened {
+            socket,
+            address: home.clone(),
+            place: Place::Home,
+            showing: Showing::AKey,
+        })
+    }
+
+    async fn recognised_at(&self, home: &Address, limit: Duration) -> Result<Opened, LinkError> {
+        let known = self.shared.likeness().unwrap_or_default();
+        let is_unknown = known.is_unknown();
+
+        let mut socket = connect(home, &self.trust, limit).await?;
+
+        let verdict = if is_unknown {
+            Verdict::MayBe
+        } else {
+            timeout(limit, recognise(known, &mut socket, home))
+                .await
+                .unwrap_or_else(|_| Err(LinkError::TimedOut(home.clone())))?
+        };
+
+        let showing = match verdict {
+            Verdict::MayBe if is_unknown => Showing::AKeyWhenAsked,
+            Verdict::MayBe => Showing::AKey,
+            Verdict::AnotherPrinter => return Err(LinkError::AnotherPrinter(home.clone())),
+
+            Verdict::TellsNothing => {
+                let has_a_key = self.shared.read(|session| session.credential().is_some());
+
+                if !has_a_key && self.shared.pass().is_some() {
+                    return Err(LinkError::AsksForAKeyAllOfASudden(home.clone()));
+                }
+
+                Showing::AKeyWhenAsked
+            }
+        };
+
+        Ok(Opened {
+            socket,
+            address: home.clone(),
+            place: Place::Home,
+            showing,
+        })
+    }
+
+    async fn through_the_tunnel_to(&self, away: &Address) -> Result<Opened, LinkError> {
+        let pass = self.pass_for_now().await?;
+
+        let opened = match (self.try_the_tunnel(away, pass.as_ref()).await, pass) {
+            (Err(LinkError::AsksToSignIn(_)), Some(pass)) => {
+                let renewed = self.renewal.renew(pass).await?;
+
+                self.try_the_tunnel(away, renewed.as_ref()).await
+            }
+
+            (tried, _) => tried,
+        };
+
+        opened.map_err(|problem| match problem {
+            LinkError::AsksToSignIn(address) if self.shared.pass_was_over() => {
+                LinkError::SignInOver(address)
+            }
+
+            problem => problem,
+        })
+    }
+
+    async fn try_the_tunnel(
+        &self,
+        away: &Address,
+        pass: Option<&CloudflarePass>,
+    ) -> Result<Opened, LinkError> {
+        let pass = pass
+            .filter(|_| away.is_protected_on_the_way())
+            .map(CloudflarePass::token);
+
+        let tried =
+            connect_through_cloudflare(away, &self.trust, self.timing.connecting, pass).await;
+
+        let socket = match tried {
+            Err(
+                problem @ (LinkError::NotOnTheList(_) | LinkError::TurnedDown { status: 503, .. }),
+            ) => {
+                let request = Request {
+                    address: away,
+                    path: WHERE_THE_DOOR_SAYS_WHY,
+                    pass,
+                    post: None,
+                    largest: LARGEST_REFUSAL,
+                    limit: self.timing.connecting,
+                };
+
+                return Err(match exchange(&request, &self.trust).await {
+                    Ok(answered) if matches!(answered.status, 403 | 503) => answered.refusal(away),
+
+                    Ok(_) | Err(_) => problem,
+                });
+            }
+
+            tried => tried?,
+        };
+
+        Ok(Opened {
+            socket,
+            address: away.clone(),
+            place: Place::Away,
+            showing: Showing::AKeyWhenAsked,
+        })
+    }
+
+    async fn pass_for_now(&self) -> Result<Option<CloudflarePass>, LinkError> {
+        let Some(pass) = self.shared.pass() else {
+            return Ok(None);
+        };
+
+        match pass.good_for(moment()) {
+            GoodFor::Now => Ok(Some(pass)),
+            GoodFor::Renewing => self.renewal.renew(pass).await,
+
+            GoodFor::Nothing => {
+                self.shared.pass_is_over(&pass);
+                Ok(None)
+            }
+        }
+    }
+}
+
+async fn recognise(
+    known: Likeness,
+    socket: &mut Socket,
+    home: &Address,
+) -> Result<Verdict, LinkError> {
+    let not_a_server = || LinkError::NotAPrintersServer(home.clone());
+
+    let mut recognition = Recognition::of(known);
+
+    for frame in recognition.frames().map_err(|_| not_a_server())? {
+        socket
+            .send(Message::text(frame))
+            .await
+            .map_err(|_| LinkError::ServerLeft)?;
+    }
+
+    while let Some(Ok(message)) = socket.next().await {
+        if let Message::Text(text) = message
+            && let Some(verdict) = recognition.received(&text).map_err(|_| not_a_server())?
+        {
+            return Ok(verdict);
+        }
+    }
+
+    Err(LinkError::ServerLeft)
+}

@@ -6861,9 +6861,13 @@ dependencies = [
 name = "tiller-client"
 version = "0.1.0"
 dependencies = [
+ "base64 0.23.1",
+ "form_urlencoded",
  "percent-encoding",
  "serde",
  "serde_json",
+ "sha2 0.11.3",
+ "subtle",
  "thiserror 2.0.21",
  "tiller-protocol",
 ]
@@ -6885,6 +6889,7 @@ version = "0.1.0"
 dependencies = [
  "async-channel",
  "clap",
+ "form_urlencoded",
  "futures-util",
  "getrandom 0.4.4",
  "gpui",
@@ -6958,11 +6963,16 @@ name = "tiller-link"
 version = "0.1.0"
 dependencies = [
  "async-channel",
+ "base64 0.23.1",
+ "form_urlencoded",
  "futures-util",
+ "getrandom 0.4.4",
  "httparse",
  "parking_lot 0.13.0",
  "rcgen",
+ "serde",
  "serde_json",
+ "sha2 0.11.3",
  "thiserror 2.0.21",
  "tiller-client",
  "tiller-protocol",
@@ -7129,6 +7139,7 @@ dependencies = [
  "tiller-protocol",
  "tiller-theme",
  "wasm-bindgen",
+ "wasm-bindgen-futures",
  "web-sys",
 ]
 

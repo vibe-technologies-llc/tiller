@@ -42,7 +42,13 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
   natively. A browser offers no ping, so a quiet server is asked for `server.info`.
 - **A hidden tab's timers sleep.** A late timer therefore asks for a sign of life before it gives up, and
   `visibilitychange`, `pageshow` and `online` check at once.
-- **A refused handshake looks like an unreachable server**: a browser does not tell the status.
+- **A refused handshake looks like an unreachable server**: a browser does not tell the status. So `link/door.rs` asks
+  `access.info` over HTTP after one, with redirects left alone, and words what Cloudflare said.
+- **Past the end of a session at Cloudflare the page loads itself again, once**, since only a page being opened gets the login.
+  `browser/once.rs` remembers it for the tab until a connection has lasted `SETTLED_AFTER`; without that memory it does
+  not load at all but offers a button, so it never goes round in circles.
+- **A page cannot change over**, being bound to the host it came from. Where that host is `cloudflare.host` the header says "Away",
+  with what is slower and a link to the printer's own address.
 
 # Pages and tests
 

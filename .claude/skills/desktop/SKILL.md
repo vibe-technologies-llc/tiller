@@ -15,7 +15,7 @@ description: Run, drive or screenshot the tiller desktop app in a display of its
 `FOLDER/config/tiller/desktop.toml`, which also saves typing an address:
 
 ```toml
-version = 2
+version = 3
 [window]
 width = 720.0
 height = 560.0
@@ -39,5 +39,7 @@ address = "127.0.0.1:17311"
 - Clicks are relative to the display, the window is centred in it: `xdotool mousemove --window ID X Y click 1`.
 - `--own-decorations` shows our title bar only on Wayland; a bare X server has none to replace.
 
-Modifiers do not reach the window on this display, so neither capitals nor a colon can be typed. Test key
+Modifiers do not reach the window on this display, so neither capitals nor a colon can be typed. An address without a port
+means 7125: to type one, run everything under `unshare -rn` with `ip link set lo up`, where that port is free and nothing
+else on the network can be reached. Test key
 combinations with `#[gpui::test]`.

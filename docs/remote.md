@@ -36,6 +36,9 @@ Do this before the tunnel, or the name is open to everybody for a while.
    people past without a signature, and `tillerd` refuses them.
 5. Leave **Session Duration** at 24 hours, or choose how long one login lasts.
 6. Create it, open it again with **Edit**, and copy the **Application Audience (AUD) Tag** from **Additional settings**.
+7. For the tiller app, which is no browser, go to **Advanced settings** there, turn on **Managed OAuth**, and in it **Allow
+   loopback clients**. **Grant session duration** is how long the app stays signed in, two weeks for instance. The website
+   works without this step.
 
 ## 3. Dig the tunnel
 
@@ -68,6 +71,11 @@ Nothing else has to be set, `allowed_hosts` neither.
    printer.
 2. Log in with an address that is not on your list. Cloudflare does not let you through.
 3. At home, open the printer by its own address. It asks for nothing.
+4. In the tiller app, connect to the printer at home. It offers the address outside by itself: choose **Use it too**. Away
+   from home, choose **Sign in to Cloudflare**, and your browser opens the login page.
+
+The app takes the way home whenever the printer answers there, the tunnel when it does not, and says which beside the
+printer's name. Without having been at home first, enter `https://printer.example.com` as the printer's address.
 
 If `tillerd` refuses you after the login, it says why, and its log says the same:
 
@@ -79,13 +87,29 @@ If `tillerd` refuses you after the login, it says why, and its log says the same
 | the keys could not be fetched | The printer's computer has no internet, or cannot look up names |
 | is this printer's clock right? | Set the clock of the printer's computer |
 
+If the app or a window that is open does not get as far as that:
+
+| It says | Do this |
+|---|---|
+| Cloudflare offers this app no sign-in, or does not take it | Step 7 of part 2 is missing |
+| this account is not on the list | The policy does not list the address you logged in with |
+| the tunnel to the printer is down | Start `cloudflared`, and see whether the printer has internet |
+| the printer's server behind it does not answer | `tillerd` is not running, or the route's service URL is wrong |
+| there is no internet here, or the name is wrong | Look at the connection of the device in your hand |
+| a certificate has expired or is not valid yet | Set the clock of the device in your hand |
+
 ## Good to know
 
 - **Cloudflare can read what passes**: what you see, what you send, and the G-code you upload. It is encrypted on its way to
   them and from them to you, not in between. If you would rather not have that, a VPN such as WireGuard or Tailscale brings
   you home without it.
-- **A login ends** when its session does, also in a window left open. Load the page again to log in. A print goes on
-  regardless.
+- **A login ends** when its session does, also in a window left open. The page then loads itself again, once, which brings
+  the login page or lets you straight back in. A print goes on regardless.
+- **The app signs in for itself**, apart from the browser. What it gets from Cloudflare lies in your system's keyring, is
+  renewed without a question for as long as the grant lasts, and is never sent to the address at home. **Sign out of
+  Cloudflare**, in the printer's menu, makes the app forget it; only revoking, below, ends it at Cloudflare.
+- **A page cannot change over by itself.** At home, open the printer's own address: the word **Away** beside its name has a
+  link to it.
 - **To shut somebody out**, take their address off the policy and choose **Revoke existing tokens** in the application.
   A window they still have open stays until its session ends, or until you restart `tillerd`.
 - **To log out**, open `https://printer.example.com/cdn-cgi/access/logout`.

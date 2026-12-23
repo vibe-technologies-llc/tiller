@@ -7,6 +7,7 @@ use tiller_link::Address;
 
 use crate::{
     checking::{Verdict, check},
+    connection::Destination,
     desk::Desk,
     preferences::SavedPrinter,
     ui::{
@@ -52,7 +53,14 @@ pub fn ask_for_a_key(
     cx: &mut App,
 ) {
     let address = printer.address.0.clone();
-    let form = cx.new(|cx| KeyForm::new(&address, window, cx));
+    let seen_at = desk
+        .read(cx)
+        .connection()
+        .map_or(&address, |connection| {
+            connection.read(cx).is_answering_at().0
+        })
+        .clone();
+    let form = cx.new(|cx| KeyForm::new(&seen_at, window, cx));
     let first = form.focus_handle(cx);
 
     let signing = cx.new(|cx| Signing::new(desk, overlays, address, form, window, cx));
@@ -142,11 +150,14 @@ impl Signing {
         let Some(credential) = self.form.update(cx, KeyForm::credential) else {
             return;
         };
-        let address = self.address.clone();
+        let destination = Destination {
+            credential: Some(credential),
+            ..self.desk.read(cx).destination_of(&self.address)
+        };
 
         self.state = State::Checking {
             _check: cx.spawn_in(window, async move |this, cx| {
-                let verdict = check(address, Some(credential), cx).await;
+                let verdict = check(destination, cx).await;
 
                 let _the_dialog_may_be_gone = this.update_in(cx, |signing, window, cx| {
                     signing.took(verdict, window, cx);

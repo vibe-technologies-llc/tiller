@@ -1,6 +1,7 @@
-use std::io;
+use std::{io, sync::Arc};
 
 use thiserror::Error;
+use tiller_client::CloudflareError;
 use tokio_rustls::rustls;
 use tokio_tungstenite::tungstenite;
 
@@ -36,7 +37,7 @@ pub enum LinkError {
 
     #[error("{0} does not speak https")]
     NotEncrypted(Address),
-    #[error("the certificate of {0} has expired")]
+    #[error("the certificate of {0} has expired, or this device's clock is wrong")]
     CertificateExpired(Address),
     #[error("the certificate of {0} is not valid yet, or this device's clock is wrong")]
     CertificateNotValidYet(Address),
@@ -68,6 +69,39 @@ pub enum LinkError {
     #[error("the server at {address} has nothing at {path}")]
     NothingThere { address: Address, path: String },
 
+    #[error("{0} is another printer than the one tiller knows")]
+    AnotherPrinter(Address),
+    #[error("{0} asks for a key, which the printer at home never did")]
+    AsksForAKeyAllOfASudden(Address),
+
+    #[error("{host} could not be found: there is no internet here, or the name is wrong")]
+    NoInternet { host: String },
+    #[error("Cloudflare asks for a sign-in before it lets anybody through to {0}")]
+    AsksToSignIn(Address),
+    #[error("the sign-in at Cloudflare is over")]
+    SignInOver(Address),
+    #[error("Cloudflare does not let you in: this account is not on the list of {0}")]
+    NotOnTheList(Address),
+    #[error("{address} refuses what Cloudflare said of you: {words}")]
+    DoorClosed { address: Address, words: String },
+    #[error(
+        "Cloudflare answers, but the tunnel to the printer is down: cloudflared is not running \
+         there, or the printer has no internet"
+    )]
+    TunnelDown(Address),
+    #[error("{home}; and from outside, {away}")]
+    NowhereFound {
+        home: Arc<LinkError>,
+        #[source]
+        away: Arc<LinkError>,
+    },
+    #[error(transparent)]
+    Cloudflare(#[from] CloudflareError),
+    #[error("no port on this device could be opened for the browser to answer to")]
+    NotListening(#[source] io::Error),
+    #[error("this system gives no random numbers")]
+    NoRandomness(#[from] getrandom::Error),
+
     #[error("the server closed the connection")]
     ServerLeft,
     #[error("the server fell silent")]
@@ -78,4 +112,29 @@ pub enum LinkError {
     TooLarge,
     #[error("the connection broke")]
     Broken(#[source] Box<tungstenite::Error>),
+}
+
+impl LinkError {
+    pub fn only_a_sign_in_is_missing(&self) -> bool {
+        match self {
+            Self::NowhereFound { home, away } => {
+                let is_worth_telling = matches!(
+                    **home,
+                    Self::AnotherPrinter(_) | Self::AsksForAKeyAllOfASudden(_)
+                );
+
+                matches!(**away, Self::AsksToSignIn(_)) && !is_worth_telling
+            }
+
+            _ => false,
+        }
+    }
+
+    pub fn is_answered_by_signing_in(&self) -> bool {
+        match self {
+            Self::AsksToSignIn(_) | Self::SignInOver(_) | Self::NotOnTheList(_) => true,
+            Self::NowhereFound { away, .. } => away.is_answered_by_signing_in(),
+            _ => false,
+        }
+    }
 }

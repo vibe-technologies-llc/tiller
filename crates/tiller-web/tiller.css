@@ -218,6 +218,34 @@ a {
   content: "";
 }
 
+.way-here {
+  position: relative;
+  padding-left: 14px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.way-here > summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.way-here-words {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 30;
+  display: grid;
+  gap: 8px;
+  width: min(320px, calc(100vw - 32px));
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--raised);
+  color: var(--text);
+}
+
 .header-job {
   display: grid;
   grid-area: job;

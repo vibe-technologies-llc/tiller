@@ -17,6 +17,7 @@ pub enum Topic {
     Temperatures,
     Console,
     Prints,
+    Ways,
 }
 
 #[derive(Clone, Debug)]

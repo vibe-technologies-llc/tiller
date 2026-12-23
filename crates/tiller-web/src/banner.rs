@@ -1,8 +1,8 @@
 use leptos::prelude::*;
-use tiller_client::{Line, Session, Summary, Trouble};
+use tiller_client::{CloudflareSignIn, Line, Session, Summary, Topic, Trouble};
 
 use crate::{
-    browser::{every_second, since_the_epoch, uptime},
+    browser::{every_second, hostname, load_again, since_the_epoch, uptime},
     controls::ActionButton,
     error::LinkError,
     link::{Feed, Standing, expect_link},
@@ -74,6 +74,12 @@ fn Away() -> impl IntoView {
 
         Trouble::next_attempt(until(), uptime())
     };
+    let is_signed_out = Memo::new(move |_| problem() == Some(LinkError::SignInOver));
+    let at_home = link.follow(Feed::Topic(Topic::Ways), |session| {
+        let ways = session.ways();
+
+        ways.page_at_home().filter(|_| ways.leads_away(&hostname()))
+    });
     let already_trying = move || {
         matches!(standing.get(), Standing::Connecting { .. })
             .then(|| Trouble::ALREADY_TRYING.to_owned())
@@ -82,7 +88,29 @@ fn Away() -> impl IntoView {
     view! {
         <p class="figures">{move || problem().map(LinkError::sentence)} " " {next_attempt}</p>
         <Age />
+        {move || {
+            at_home
+                .get()
+                .map(|page| {
+                    view! {
+                        <p>
+                            "At home the printer also answers at "
+                            <a class="link" href=page.clone() rel="noreferrer">
+                                {page.clone()}
+                            </a> "."
+                        </p>
+                    }
+                })
+        }}
         <div class="banner-buttons">
+            <Show when=move || is_signed_out.get()>
+                <Button
+                    label=CloudflareSignIn::SIGN_IN
+                    icon=Icon::Key
+                    look=Look::Primary
+                    on_press=move |()| load_again()
+                />
+            </Show>
             <Button
                 label=Trouble::TRY_NOW
                 icon=Icon::Restart

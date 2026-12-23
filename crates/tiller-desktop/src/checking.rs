@@ -2,9 +2,9 @@ use std::{sync::Arc, time::Duration};
 
 use gpui::AsyncApp;
 use tiller_client::{Credential, Phase, Rejection, Session};
-use tiller_link::{Address, Link, LinkError, Standing, Updates};
+use tiller_link::{Link, LinkError, Standing, Updates};
 
-use crate::connection::open_a_link;
+use crate::connection::Destination;
 
 const PATIENCE: Duration = Duration::from_secs(15);
 
@@ -23,8 +23,9 @@ pub enum Verdict {
     OutOfReach(Arc<LinkError>),
 }
 
-pub async fn check(address: Address, credential: Option<Credential>, cx: &AsyncApp) -> Verdict {
-    let (link, updates) = match open_a_link(&address, credential) {
+pub async fn check(destination: Destination, cx: &AsyncApp) -> Verdict {
+    let address = destination.address.clone();
+    let (link, updates) = match destination.open() {
         Ok(opened) => opened,
         Err(problem) => return Verdict::OutOfReach(Arc::new(problem)),
     };

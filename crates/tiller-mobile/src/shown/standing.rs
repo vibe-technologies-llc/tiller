@@ -94,7 +94,7 @@ fn line(standing: &Standing) -> Line {
     match standing {
         Standing::Connecting { after: None } => Line::Reaching,
         Standing::Connecting { .. } | Standing::Waiting { .. } => Line::Missed,
-        Standing::Connected => Line::Up,
+        Standing::Connected(_) => Line::Up,
         Standing::Closed => Line::Closed,
     }
 }
@@ -106,7 +106,7 @@ fn why_nobody_answers(view: &View) -> String {
         .map_or_default(|problem| sentence(&problem.to_string()));
     let until = match view.standing {
         Standing::Waiting { until, .. } => Some(*until),
-        Standing::Connecting { .. } | Standing::Connected | Standing::Closed => None,
+        Standing::Connecting { .. } | Standing::Connected(_) | Standing::Closed => None,
     };
 
     format!("{problem} {}", Trouble::next_attempt(until, view.now))

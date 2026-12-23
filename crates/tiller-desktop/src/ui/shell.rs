@@ -8,7 +8,7 @@ use gpui::{
     KeyDownEvent, Pixels, Render, Size, StyleRefinement, Subscription, Window, WindowBounds, div,
     prelude::*, px, size,
 };
-use tiller_client::{Notice, SigningIn, format};
+use tiller_client::{CloudflareSignIn, Notice, SigningIn, format};
 
 use crate::{
     connection::Connection,
@@ -17,6 +17,7 @@ use crate::{
     ui::{
         adding::{Adding, AddingEvent},
         banner::Banner,
+        cloudflare::{ask_before_leaving_cloudflare, sign_in_at_cloudflare},
         controls::Controls,
         dialogs::{ask_before_removing, ask_for_a_name, ask_for_a_printer},
         fonts::SANS,
@@ -24,6 +25,7 @@ use crate::{
         header::Header,
         keys,
         navigation::{Navigation, Shown},
+        other_address::{ask_for_the_other_address, title_of_the_other_address},
         overlays::Overlays,
         pages::PageArea,
         parts::{
@@ -268,6 +270,36 @@ impl Shell {
                 )
                 .icon(Icon::Key)
             });
+
+            let (moving, around, printer) = (desk.clone(), overlays.clone(), shown.clone());
+
+            items.push(
+                MenuItem::new(title_of_the_other_address(&shown), move |window, cx| {
+                    ask_for_the_other_address(&moving, &around, &printer, window, cx);
+                })
+                .icon(Icon::Machine),
+            );
+
+            if shown.outside().is_some() {
+                let (signing, around, printer) = (desk.clone(), overlays.clone(), shown.clone());
+                let has_a_pass = known.has_a_pass_for(&shown);
+                let label = if has_a_pass {
+                    CloudflareSignIn::SIGN_OUT
+                } else {
+                    CloudflareSignIn::SIGN_IN
+                };
+
+                items.push(
+                    MenuItem::new(label, move |window, cx| {
+                        if has_a_pass {
+                            ask_before_leaving_cloudflare(&signing, &around, &printer, window, cx);
+                        } else {
+                            sign_in_at_cloudflare(&signing, &around, &printer, window, cx);
+                        }
+                    })
+                    .icon(Icon::Key),
+                );
+            }
 
             let (removing, around, printer) = (desk.clone(), overlays.clone(), shown.clone());
 

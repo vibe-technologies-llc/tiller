@@ -126,7 +126,7 @@ impl Renaming {
         };
 
         self.desk
-            .update(cx, |desk, cx| desk.rename(&self.address, name, cx));
+            .update(cx, |desk, cx| desk.rename(&self.address, &name, cx));
         self.overlays
             .update(cx, |overlays, cx| overlays.close(window, cx));
     }

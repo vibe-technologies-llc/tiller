@@ -1,17 +1,20 @@
 use std::time::Duration;
 
 use gpui::{
-    AnyElement, Context, Entity, FontWeight, IntoElement, Render, Role, SharedString, Task, Window,
-    div, prelude::*, px,
+    AnyElement, App, Context, Entity, FontWeight, IntoElement, Render, Role, SharedString, Task,
+    Window, div, prelude::*, px,
 };
-use tiller_client::{Line, Session, SigningIn, Summary, Tone, Trouble, format};
-use tiller_link::Standing;
+use tiller_client::{
+    CloudflareSignIn, Line, Place, Session, SigningIn, Summary, Tone, Trouble, format,
+};
+use tiller_link::{LinkError, Standing};
 
 use crate::{
     clock::since_the_epoch,
     connection::{Feed, Watch},
-    desk::{Desk, Search},
+    desk::{Desk, OtherWay, Search},
     ui::{
+        cloudflare::sign_in_at_cloudflare,
         controls::{ActionButton, Controls},
         fonts::MONO,
         parts::{
@@ -25,10 +28,13 @@ use crate::{
 
 const SEARCHING: &str = "tiller is asking the system's secret store for the key, which may want \
                          to be unlocked first.";
+const SEARCHING_FOR_A_PASS: &str = "tiller is asking the system's secret store for your sign-in at \
+                                    Cloudflare, which may want to be unlocked first.";
 const NOT_FOUND: &str = "The system's secret store has no key for it any more.";
 const SEARCH_AGAIN: &str = "Look again";
 
 const SECOND: Duration = Duration::from_secs(1);
+const A_WHILE: Duration = Duration::from_secs(30);
 
 pub struct Banner {
     desk: Entity<Desk>,
@@ -38,7 +44,12 @@ pub struct Banner {
     wants_a_key: Watch<bool>,
     remedies: Vec<Entity<ActionButton>>,
     offered: Vec<tiller_client::Action>,
-    counting: Option<Task<()>>,
+    counting: Option<Counting>,
+}
+
+struct Counting {
+    every: Duration,
+    _task: Task<()>,
 }
 
 impl Banner {
@@ -62,20 +73,91 @@ impl Banner {
         }
     }
 
-    fn count(&mut self, is_needed: bool, cx: &mut Context<Self>) {
-        if !is_needed {
-            self.counting = None;
-        } else if self.counting.is_none() {
-            self.counting = Some(cx.spawn(async move |this, cx| {
+    fn count(&mut self, every: Option<Duration>, cx: &mut Context<Self>) {
+        if self.counting.as_ref().map(|counting| counting.every) == every {
+            return;
+        }
+
+        self.counting = every.map(|every| Counting {
+            every,
+            _task: cx.spawn(async move |this, cx| {
                 loop {
-                    cx.background_executor().timer(SECOND).await;
+                    cx.background_executor().timer(every).await;
 
                     if this.update(cx, |_, cx| cx.notify()).is_err() {
                         return;
                     }
                 }
-            }));
+            }),
+        });
+    }
+
+    fn sign_in_at_cloudflare(&self, label: &'static str) -> Button {
+        let (desk, overlays) = (self.desk.clone(), self.controls.overlays.clone());
+
+        Button::new("sign-in-at-cloudflare", label)
+            .icon(Icon::Key)
+            .on_press(move |window, cx| {
+                if let Some(printer) = desk.read(cx).shown().cloned() {
+                    sign_in_at_cloudflare(&desk, &overlays, &printer, window, cx);
+                }
+            })
+    }
+
+    fn offer(&self, OtherWay { address, place }: OtherWay, skin: Skin) -> Frame {
+        let named = match place {
+            Place::Home => address.to_string(),
+            Place::Away => address.host().to_owned(),
+        };
+        let answer = |take: bool| {
+            let (desk, address) = (self.desk.clone(), address.clone());
+
+            move |_: &mut Window, cx: &mut App| {
+                desk.update(cx, |desk, cx| {
+                    let Some(shown) = desk.shown().map(|printer| printer.address.0.clone()) else {
+                        return;
+                    };
+
+                    if take {
+                        desk.take_the_other_way(&shown, Some(address.clone()), cx);
+                    } else {
+                        desk.decline_the_other_way(&shown, address.clone(), cx);
+                    }
+                });
+            }
+        };
+
+        frame(Tone::Quiet, Icon::Plus, place.offer(&named), skin)
+            .called("offer")
+            .child(
+                buttons()
+                    .child(Button::new("take-it", Place::TAKE_IT).on_press(answer(true)))
+                    .child(Button::new("decline-it", Place::DECLINE_IT).on_press(answer(false))),
+            )
+    }
+
+    fn aside(&self, skin: Skin, cx: &Context<Self>) -> Option<Frame> {
+        let connection = self.controls.connection.read(cx);
+
+        let warning = connection
+            .pass()
+            .filter(|_| connection.place() == Some(Place::Away))
+            .and_then(|pass| pass.warning(since_the_epoch()));
+
+        if let Some(warning) = warning {
+            let again = self.sign_in_at_cloudflare(CloudflareSignIn::AGAIN);
+
+            return Some(
+                frame(Tone::Quiet, Icon::Key, warning, skin)
+                    .called("ends-soon")
+                    .child(buttons().child(again)),
+            );
         }
+
+        self.desk
+            .read(cx)
+            .offered_way(cx)
+            .map(|offered| self.offer(offered, skin))
     }
 
     fn follow_the_remedies(&mut self, cx: &mut Context<Self>) {
@@ -122,24 +204,42 @@ impl Banner {
         })
     }
 
-    fn away(&self, standing: &Standing, banner: Frame, skin: Skin) -> Frame {
-        let problem = standing
-            .problem()
-            .map_or_default(|problem| format::sentence(&problem.to_string()));
+    fn away(&self, standing: &Standing, banner: Frame, skin: Skin, cx: &Context<Self>) -> Frame {
+        let problem = standing.problem().map_or_default(|problem| {
+            if problem.only_a_sign_in_is_missing() {
+                CloudflareSignIn::WANTED.to_owned()
+            } else {
+                format::sentence(&problem.to_string())
+            }
+        });
         let until = match standing {
             Standing::Waiting { until, .. } => Some(*until),
-            Standing::Connecting { .. } | Standing::Connected | Standing::Closed => None,
+            Standing::Connecting { .. } | Standing::Connected(_) | Standing::Closed => None,
         };
         let next_attempt = Trouble::next_attempt(until, since_the_epoch());
         let already_trying =
             matches!(standing, Standing::Connecting { .. }).then_some(Trouble::ALREADY_TRYING);
         let connection = self.controls.connection.clone();
 
+        let asks_to_sign_in = standing
+            .problem()
+            .is_some_and(LinkError::is_answered_by_signing_in);
+        let sign_in = asks_to_sign_in.then(|| {
+            self.sign_in_at_cloudflare(CloudflareSignIn::SIGN_IN)
+                .look(Look::Primary)
+        });
+        let about_the_pass = match self.desk.read(cx).pass_search() {
+            Search::UnderWay if asks_to_sign_in => Some(SEARCHING_FOR_A_PASS.to_owned()),
+            Search::Failed { words } if asks_to_sign_in => Some(words.clone()),
+            _ => None,
+        };
+
         banner
             .child(format!("{problem} {next_attempt}"))
+            .children(about_the_pass)
             .children(self.age(skin))
             .child(
-                buttons().child(
+                buttons().children(sign_in).child(
                     Button::new("try-now", Trouble::TRY_NOW)
                         .icon(Icon::Restart)
                         .refused(already_trying)
@@ -212,7 +312,7 @@ fn line(standing: &Standing) -> Line {
     match standing {
         Standing::Connecting { after: None } => Line::Reaching,
         Standing::Connecting { .. } | Standing::Waiting { .. } => Line::Missed,
-        Standing::Connected => Line::Up,
+        Standing::Connected(_) => Line::Up,
         Standing::Closed => Line::Closed,
     }
 }
@@ -225,8 +325,12 @@ impl Render for Banner {
         let standing = self.controls.connection.read(cx).standing().clone();
         let is_counting =
             matches!(standing, Standing::Waiting { .. }) || self.old_since.get().is_some();
+        let is_away = standing.place() == Some(Place::Away);
 
-        self.count(is_counting, cx);
+        self.count(
+            is_counting.then_some(SECOND).or(is_away.then_some(A_WHILE)),
+            cx,
+        );
 
         let trouble = Trouble::over(line(&standing), self.with_klipper.get().clone());
         let shown = trouble.map(|trouble| {
@@ -239,7 +343,7 @@ impl Render for Banner {
 
             match &trouble {
                 Trouble::Reaching => banner,
-                Trouble::Away => self.away(&standing, banner, skin),
+                Trouble::Away => self.away(&standing, banner, skin, cx),
 
                 Trouble::Klipper(summary) if *self.wants_a_key.get() => {
                     self.without_a_key(summary, banner, cx)
@@ -249,11 +353,19 @@ impl Render for Banner {
             }
         });
 
-        div().children(shown.map(|banner| div().pb(px(20.0)).child(banner)))
+        let aside = self.aside(skin, cx);
+
+        div().children(
+            shown
+                .into_iter()
+                .chain(aside)
+                .map(|banner| div().pb(px(20.0)).child(banner)),
+        )
     }
 }
 
 struct Frame {
+    name: &'static str,
     tone: Tone,
     icon: Icon,
     headline: SharedString,
@@ -263,11 +375,18 @@ struct Frame {
 
 fn frame(tone: Tone, icon: Icon, headline: impl Into<SharedString>, skin: Skin) -> Frame {
     Frame {
+        name: "banner",
         tone,
         icon,
         headline: headline.into(),
         skin,
         body: Vec::new(),
+    }
+}
+
+impl Frame {
+    fn called(self, name: &'static str) -> Self {
+        Self { name, ..self }
     }
 }
 
@@ -284,8 +403,8 @@ impl IntoElement for Frame {
         let ink = self.skin.tone(self.tone);
 
         div()
-            .id("banner")
-            .debug_selector(|| "banner".to_owned())
+            .id(self.name)
+            .debug_selector(|| self.name.to_owned())
             .role(Role::Status)
             .aria_label(self.headline.clone())
             .flex()

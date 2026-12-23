@@ -13,6 +13,7 @@ use super::Refusal;
 use crate::cloudflare::{Voucher, came_through_cloudflare};
 
 const FORWARDED_FOR: &str = "x-forwarded-for";
+const FOR_CLOUDFLARE: &str = "Bearer oauth:";
 const SIGNS_OF_A_PROXY: [&str; 3] = [FORWARDED_FOR, "x-real-ip", "forwarded"];
 
 #[derive(Clone, Debug)]
@@ -154,7 +155,10 @@ impl Credentials {
                 .map(|(_, value)| Secret::new(value))
         };
 
-        let access_token = match header(header::AUTHORIZATION.as_str()) {
+        let is_for_us =
+            |shown: &&str| !came_through_cloudflare(headers) || !shown.starts_with(FOR_CLOUDFLARE);
+
+        let access_token = match header(header::AUTHORIZATION.as_str()).filter(is_for_us) {
             Some(authorization) => authorization.strip_prefix("Bearer ").map(Secret::new),
             None => header("x-access-token")
                 .map(Secret::new)
@@ -293,6 +297,29 @@ mod tests {
         assert_eq!(revealed(query.access_token.as_ref()), Some("jwt"));
         assert_eq!(revealed(query.api_key.as_ref()), Some("key"));
         assert!(blank.are_none());
+    }
+
+    #[test]
+    fn what_was_shown_to_cloudflare_is_not_taken_for_a_login_here() {
+        let shown = ("authorization", "Bearer oauth:opaque");
+        let through_cloudflare = ("cf-ray", "230b030023ae2822");
+
+        let away = Credentials::sent_with(
+            &headers(&[shown, through_cloudflare, ("x-access-token", "jwt")]),
+            "",
+        );
+        let ours_away = Credentials::sent_with(
+            &headers(&[("authorization", "Bearer jwt"), through_cloudflare]),
+            "",
+        );
+        let at_home = Credentials::sent_with(&headers(&[shown]), "");
+
+        assert_eq!(revealed(away.access_token.as_ref()), Some("jwt"));
+        assert_eq!(revealed(ours_away.access_token.as_ref()), Some("jwt"));
+        assert_eq!(
+            revealed(at_home.access_token.as_ref()),
+            Some("oauth:opaque")
+        );
     }
 
     #[test]

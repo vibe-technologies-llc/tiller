@@ -3,13 +3,19 @@ mod clock;
 #[cfg(test)]
 #[path = "browser/still_clock.rs"]
 mod clock;
+mod door;
+mod once;
 
 use std::time::Duration;
 
 use leptos::prelude::*;
 use web_sys::js_sys::Math;
 
-pub use self::clock::{seconds_east, since_the_epoch, uptime, wake_after};
+pub use self::{
+    clock::{seconds_east, since_the_epoch, uptime, wake_after},
+    door::ask_at_the_door,
+    once::{forget_loading_again, has_loaded_again, remember_loading_again},
+};
 
 const SECOND: Duration = Duration::from_secs(1);
 
@@ -20,6 +26,14 @@ pub fn roll() -> u32 {
 
 pub fn host() -> String {
     location().host().unwrap_or_default()
+}
+
+pub fn hostname() -> String {
+    location().hostname().unwrap_or_default()
+}
+
+pub fn load_again() {
+    let _the_browser_decides = location().reload();
 }
 
 pub fn socket_url(path: &str) -> String {

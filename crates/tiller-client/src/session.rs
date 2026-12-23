@@ -11,27 +11,34 @@ use tiller_protocol::{
     calls::{
         access::{LogIn, RefreshToken},
         history::{DeleteJob, GetJob, GetJobTotals, ListJobs},
+        machine::GetSystemInfo,
         printer::{
             Acknowledged, CancelPrint, EmergencyStop, GetPrinterInfo, ListObjects, ObjectSelection,
             PausePrint, PrinterInfo, RestartFirmware, RestartKlipper, ResumePrint, RunGcode,
             StartPrint, SubscribeObjects,
         },
-        server::{GetFileMetadata, GetGcodeStore, GetServerInfo, GetTemperatureStore, ServerInfo},
+        server::{
+            GetFileMetadata, GetGcodeStore, GetServerConfig, GetServerInfo, GetTemperatureStore,
+            ServerInfo,
+        },
     },
     objects,
 };
 
+pub(crate) use self::introduction::UNAUTHORIZED;
 use self::{
-    introduction::Introduction,
+    introduction::{Introduction, is_about_who_we_are},
     lights_asked::LightsAsked,
     pending::{Pending, PendingCalls, Step},
 };
 use crate::{
-    Action, Answer, CallError, CallId, Changes, Console, Klippy, Light, Offer, PrintHistory,
-    Printer, Reach, SessionError, SessionOptions, TemperatureHistory, Ticket, Topic,
+    Action, Answer, CallError, CallId, Changes, Console, Klippy, Light, Likeness, Offer,
+    PrintHistory, Printer, Reach, SessionError, SessionOptions, TemperatureHistory, Ticket, Topic,
+    Ways,
     action::Order,
     prints::HeardOfPrints,
     ticket::{Settle, issue},
+    ways::Port,
 };
 
 const POLL: Duration = Duration::from_secs(2);
@@ -85,6 +92,9 @@ pub struct Session {
     lights_asked: LightsAsked,
     remembered: Option<Remembered>,
     hostname: Option<String>,
+    likeness: Option<Likeness>,
+    ways: Ways,
+    port: Port,
     asked_about: Option<AskedFile>,
     temperatures: TemperatureHistory,
     console: Console,
@@ -174,6 +184,9 @@ impl Session {
             lights_asked: LightsAsked::default(),
             remembered: options.remembered.take(),
             hostname: None,
+            likeness: None,
+            ways: Ways::default(),
+            port: Port::default(),
             asked_about: None,
             temperatures: TemperatureHistory::new(options.history),
             console: Console::new(options.console_entries),
@@ -225,6 +238,14 @@ impl Session {
 
     pub fn hostname(&self) -> Option<&str> {
         self.hostname.as_deref()
+    }
+
+    pub fn likeness(&self) -> Option<&Likeness> {
+        self.likeness.as_ref()
+    }
+
+    pub fn ways(&self) -> &Ways {
+        &self.ways
     }
 
     pub fn temperatures(&self) -> &TemperatureHistory {
@@ -279,6 +300,18 @@ impl Session {
         self.now = now;
         self.enter(Phase::Opening);
         self.introduce();
+    }
+
+    pub fn opened_without_showing_a_key(&mut self, now: Duration) {
+        self.closed();
+        self.introduction.waits_to_be_asked();
+        self.now = now;
+        self.enter(Phase::Opening);
+        self.introduce();
+    }
+
+    pub fn has_unsent(&self) -> bool {
+        !self.outgoing.is_empty()
     }
 
     pub fn closed(&mut self) {
@@ -772,6 +805,25 @@ impl Session {
                 Heard::Refused(_) => self.enter(Phase::Waiting),
             },
 
+            Step::ServerConfig => {
+                if let Heard::Told(config) = heard::<GetServerConfig>(answer) {
+                    self.port = self.ways.learn_the_one_away(&config);
+                    self.changes.note(Topic::Ways);
+                }
+            }
+
+            Step::SystemInfo => {
+                if let Heard::Told(reply) = heard::<GetSystemInfo>(answer) {
+                    self.ways
+                        .learn_the_one_at_home(&reply.system_info, self.port);
+                    self.likeness = Some(Likeness {
+                        hostname: self.hostname.clone(),
+                        hardware: Likeness::hardware_of(&reply.system_info),
+                    });
+                    self.changes.note(Topic::Ways);
+                }
+            }
+
             Step::TemperatureStore => {
                 if let Heard::Told(store) = heard::<GetTemperatureStore>(answer) {
                     self.temperatures.seed(self.now, &store);
@@ -803,6 +855,13 @@ impl Session {
 
             Heard::NotServed => {
                 self.read_the_printer();
+                return;
+            }
+
+            Heard::Refused(refusal)
+                if is_about_who_we_are(&refusal) && self.introduction.is_asked() =>
+            {
+                self.introduce();
                 return;
             }
 
@@ -896,6 +955,11 @@ impl Session {
 
         self.enter(Phase::Live);
         self.ask(&GetTemperatureStore::default(), Step::TemperatureStore);
+
+        if self.options.learns_the_ways {
+            self.ask(&GetServerConfig {}, Step::ServerConfig);
+            self.ask(&GetSystemInfo {}, Step::SystemInfo);
+        }
 
         self.console.store_asked();
         self.ask(

@@ -28,6 +28,7 @@ toml.workspace = true
 unicode-segmentation.workspace = true
 
 [dev-dependencies]
+form_urlencoded.workspace = true
 futures-util.workspace = true
 gpui = { workspace = true, features = ["test-support"] }
 serde_json.workspace = true

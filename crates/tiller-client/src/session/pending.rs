@@ -19,6 +19,8 @@ pub enum Step {
     ReasonKlipperIsNotReady,
     ListObjects,
     Subscribe,
+    ServerConfig,
+    SystemInfo,
     TemperatureStore,
     GcodeStore,
     Metadata { file: String },

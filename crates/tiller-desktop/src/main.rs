@@ -1,4 +1,5 @@
 mod assets;
+mod browser;
 mod checking;
 mod clock;
 mod connection;

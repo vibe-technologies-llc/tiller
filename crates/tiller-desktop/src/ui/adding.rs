@@ -2,13 +2,15 @@ use gpui::{
     App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, Render, Task, Window,
     div, prelude::*, px,
 };
-use tiller_client::{Credential, SigningIn, format};
+use tiller_client::{CloudflarePass, CloudflareSignIn, Credential, SigningIn, format};
 use tiller_link::{Address, LinkError};
 
 use crate::{
     checking::{Verdict, check},
-    desk::Desk,
+    connection::Destination,
+    desk::{Desk, NewPrinter},
     ui::{
+        cloudflare::{CloudflareEvent, SigningInAway},
         key_form::{KeyForm, KeyFormEvent},
         parts::{
             button::{Button, Look},
@@ -38,6 +40,8 @@ pub struct Adding {
     address: Entity<TextField>,
     name: Entity<TextField>,
     key: Option<Lock>,
+    pass: Option<(Address, CloudflarePass)>,
+    signing_in: Option<Entity<SigningInAway>>,
     state: State,
     may_give_up: bool,
 }
@@ -58,6 +62,7 @@ enum State {
         icon: Icon,
         words: String,
         advice: &'static str,
+        asks_to_sign_in: bool,
     },
 }
 
@@ -96,6 +101,8 @@ impl Adding {
             address,
             name,
             key: None,
+            pass: None,
+            signing_in: None,
             state: State::Asking,
             may_give_up,
         }
@@ -110,6 +117,8 @@ impl Adding {
 
         self.key
             .take_if(|lock| Some(&lock.address) != typed.as_ref());
+        self.pass
+            .take_if(|(address, _)| Some(&*address) != typed.as_ref());
         self.state = State::Asking;
         cx.notify();
     }
@@ -128,7 +137,7 @@ impl Adding {
                 }
 
                 None => match self.key_for(&address, cx) {
-                    Ok(credential) => Self::checking(address, credential, window, cx),
+                    Ok(credential) => self.checking(address, credential, window, cx),
                     Err(NothingTyped) => State::Asking,
                 },
             },
@@ -154,20 +163,62 @@ impl Adding {
     }
 
     fn checking(
+        &self,
         address: Address,
         credential: Option<Credential>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> State {
+        let pass = self.pass_for(&address);
+        let destination = Destination {
+            outside: pass.is_some().then(|| address.clone()),
+            pass,
+            credential,
+            ..Destination::at(address.clone())
+        };
+
         State::Checking {
             _check: cx.spawn_in(window, async move |this, cx| {
-                let verdict = check(address.clone(), credential, cx).await;
+                let verdict = check(destination, cx).await;
 
                 let _the_form_may_be_gone = this.update_in(cx, |form, window, cx| {
                     form.took(address, verdict, window, cx);
                 });
             }),
         }
+    }
+
+    fn pass_for(&self, address: &Address) -> Option<CloudflarePass> {
+        self.pass
+            .as_ref()
+            .filter(|(signed_in_at, _)| signed_in_at == address)
+            .map(|(_, pass)| pass.clone())
+    }
+
+    fn sign_in_at_cloudflare(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let State::SetBack { address, .. } = &self.state else {
+            return;
+        };
+        let address = address.clone();
+
+        let signing_in = cx.new(|cx| SigningInAway::new(address.clone(), cx));
+
+        cx.subscribe_in(&signing_in, window, move |adding, _, event, window, cx| {
+            adding.signing_in = None;
+            adding.state = State::Asking;
+            window.focus(&adding.address.focus_handle(cx), cx);
+
+            if let CloudflareEvent::SignedIn(pass) = event {
+                adding.pass = Some((address.clone(), pass.clone()));
+                adding.submit(window, cx);
+            }
+
+            cx.notify();
+        })
+        .detach();
+        window.focus(&signing_in.focus_handle(cx), cx);
+        self.signing_in = Some(signing_in);
+        cx.notify();
     }
 
     fn took(
@@ -181,7 +232,11 @@ impl Adding {
             Verdict::Answers {
                 hostname,
                 credential,
-            } => self.add(address, hostname, credential, cx),
+            } => {
+                let is_outside = self.pass_for(&address).is_some();
+
+                self.add(address, is_outside, hostname, credential, cx);
+            }
 
             Verdict::WantsAKey { rejection } => {
                 let words = rejection.map_or_else(
@@ -206,7 +261,13 @@ impl Adding {
                 };
                 let words = format::sentence(&problem.to_string());
 
-                self.set_back(address, Icon::Unplugged, words, advice);
+                if problem.is_answered_by_signing_in() {
+                    self.pass = None;
+                    self.set_back(address, Icon::Key, words, "");
+                    self.offer_to_sign_in();
+                } else {
+                    self.set_back(address, Icon::Unplugged, words, advice);
+                }
             }
         }
 
@@ -219,7 +280,17 @@ impl Adding {
             icon,
             words,
             advice,
+            asks_to_sign_in: false,
         };
+    }
+
+    fn offer_to_sign_in(&mut self) {
+        if let State::SetBack {
+            asks_to_sign_in, ..
+        } = &mut self.state
+        {
+            *asks_to_sign_in = true;
+        }
     }
 
     fn ask_for_a_key(&mut self, address: &Address, window: &mut Window, cx: &mut Context<Self>) {
@@ -253,6 +324,7 @@ impl Adding {
     fn add(
         &mut self,
         address: Address,
+        is_outside: bool,
         hostname: Option<String>,
         credential: Option<Credential>,
         cx: &mut Context<Self>,
@@ -265,22 +337,40 @@ impl Adding {
         };
 
         self.state = State::Asking;
-        self.desk
-            .update(cx, |desk, cx| desk.add(name, address, credential, cx));
+
+        let added = NewPrinter {
+            name,
+            is_outside,
+            credential,
+            pass: self.pass_for(&address),
+            address,
+        };
+
+        self.desk.update(cx, |desk, cx| desk.add(added, cx));
         cx.emit(AddingEvent::Added);
     }
 
     fn add_unreached(&mut self, cx: &mut Context<Self>) {
-        if let State::SetBack { address, .. } = &self.state {
-            self.add(address.clone(), None, None, cx);
+        if let State::SetBack {
+            address,
+            asks_to_sign_in,
+            ..
+        } = &self.state
+        {
+            self.add(address.clone(), *asks_to_sign_in, None, None, cx);
         }
     }
 }
 
 impl Render for Adding {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if let Some(signing_in) = &self.signing_in {
+            return div().child(signing_in.clone());
+        }
+
         let form = cx.entity();
         let submitted = form.clone();
+        let signing_in = form.clone();
 
         let is_checking = matches!(self.state, State::Checking { .. });
         let mistyped = match &self.state {
@@ -298,6 +388,21 @@ impl Render for Adding {
             State::Asking | State::Checking { .. } | State::Mistyped(_) => None,
         };
         let is_set_back = setback.is_some();
+        let sign_in = matches!(
+            self.state,
+            State::SetBack {
+                asks_to_sign_in: true,
+                ..
+            }
+        )
+        .then(|| {
+            Button::new("sign-in-at-cloudflare", CloudflareSignIn::SIGN_IN)
+                .icon(Icon::Key)
+                .look(Look::Primary)
+                .on_press(move |window, cx| {
+                    signing_in.update(cx, |form, cx| form.sign_in_at_cloudflare(window, cx));
+                })
+        });
 
         let press = |act: fn(&mut Self, &mut Context<Self>)| {
             let form = form.clone();
@@ -312,7 +417,11 @@ impl Render for Adding {
                 (false, false) => "Add printer",
             },
         )
-        .look(Look::Primary)
+        .look(if sign_in.is_some() {
+            Look::Plain
+        } else {
+            Look::Primary
+        })
         .busy(is_checking)
         .on_press(move |window, cx| {
             submitted.update(cx, |form, cx| form.submit(window, cx));
@@ -347,7 +456,8 @@ impl Render for Adding {
                                 .on_press(press(Self::add_unreached)),
                         )
                     })
-                    .child(check),
+                    .child(check)
+                    .children(sign_in),
             )
     }
 }

@@ -63,6 +63,8 @@ pub enum DesktopError {
     SecretStoreFailed(#[source] Box<dyn StdError + Send + Sync>),
     #[error("what the system's secret store holds for this printer is not a key")]
     KeyNotUnderstood,
+    #[error("what the system's secret store holds for this printer is not a sign-in at Cloudflare")]
+    PassNotUnderstood,
 }
 
 pub fn tell(error: &DesktopError) {

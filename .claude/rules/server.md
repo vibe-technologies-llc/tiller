@@ -137,6 +137,8 @@ WebSocket upgrades included, in `Cf-Access-Jwt-Assertion`. `docs/remote.md` is t
 - **What cannot be seen**: a tunnel that carries bare TCP or a whole network, and a proxy between that strips those
   headers and names no address. Both look like the peer they come from, as any port forwarding does.
 - **`cloudflare.host` cannot be a name used at home** (a single word, `.local`, an address), or the setting would shut the home out.
+- **A bearer beginning with `oauth:` is Cloudflare's own**, shown to it by an app that signed in with Managed OAuth, and not
+  taken for a login of ours on a request that came through Cloudflare. Anywhere else it is refused like any other.
 - **A `Voucher` is what an assertion comes to**: a name and an end. It lets in where at home the network would, in the same
   place of Moonraker's order, and `force_logins` does not ask such a visitor again: a credential sent along counts first
   and a wrong one is refused, but never keeps the emergency stop from them.

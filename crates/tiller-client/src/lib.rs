@@ -6,6 +6,7 @@ mod calendar;
 mod changes;
 mod chart;
 mod chart_moment;
+mod cloudflare;
 mod console;
 mod credential;
 mod dial;
@@ -17,6 +18,7 @@ mod icon;
 mod in_sight;
 mod job_card;
 mod lamp;
+mod likeness;
 mod macro_form;
 mod macro_list;
 mod notice;
@@ -25,9 +27,11 @@ mod options;
 mod output;
 mod page;
 mod picture;
+mod place;
 mod printer;
 mod prints;
 mod readiness;
+mod recognition;
 mod scale;
 mod session;
 mod shortcut;
@@ -43,6 +47,7 @@ mod ticket;
 mod trouble;
 mod tuning;
 mod typed_target;
+mod ways;
 
 pub use self::{
     action::{Action, Axis, Homing, MacroArgument, Offer, Question, Reason},
@@ -53,16 +58,18 @@ pub use self::{
     changes::{Answer, Changes, Topic},
     chart::{Chart, ChartLine, Mark, Plot, Stroke},
     chart_moment::{ChartMoment, ValueThen},
+    cloudflare::{CloudflarePass, CloudflareSignIn, Entrance, Errand, GoodFor, Post},
     console::{Console, ConsoleEntry, ConsoleKind},
     credential::Credential,
     dial::Dial,
-    error::SessionError,
+    error::{CloudflareError, SessionError},
     history::{Reading, TemperatureHistory},
     hold::Hold,
     icon::Icon,
     in_sight::InSight,
     job_card::{Deed, Fact, JobCard},
     lamp::{Lamp, ShownLight, Tint},
+    likeness::Likeness,
     macro_form::MacroForm,
     macro_list::MacroList,
     notice::Notice,
@@ -71,6 +78,7 @@ pub use self::{
     output::{Knob, Output, ShownOutput},
     page::Page,
     picture::{LARGEST_PICTURE, LONGEST_SIDE},
+    place::Place,
     printer::{
         Channel, Channels, ExtruderLimits, Fan, FilamentSensor, Heater, Job, Klippy, Layer, Led,
         Light, LightColor, Macro, MacroParameter, Pin, PrintedObject, Printer, Sensor, TimeLeft,
@@ -80,6 +88,7 @@ pub use self::{
         PrintHistory, PrintOrder, PrintRow, PrintSearch, Ranked, Reach, Section, Statistics,
     },
     readiness::Readiness,
+    recognition::{Recognition, Verdict},
     scale::{Misfit, Scale},
     session::{Known, Phase, Remembered, Session},
     shortcut::{STOP_KEY, Shortcut},
@@ -94,4 +103,5 @@ pub use self::{
     trouble::{Line, Trouble},
     tuning::Tuning,
     typed_target::TypedTarget,
+    ways::Ways,
 };

@@ -126,6 +126,26 @@ async fn whoever_cloudflare_vouches_for_comes_in_without_a_second_login() {
 }
 
 #[tokio::test]
+async fn the_token_an_app_shows_to_cloudflare_is_not_taken_for_a_login_of_ours() {
+    let outside = Outside::new().await;
+    let assertion = outside.key.vouches();
+    let mut headers = through_the_tunnel(&assertion);
+
+    headers.push(("authorization", "Bearer oauth:opaque"));
+
+    let (status, _) = outside.printer.send(INFO, &headers, "").await;
+    let connected = outside.printer.connect_to("/websocket", &headers).await;
+
+    assert_eq!(status, 200);
+    assert!(connected.is_ok());
+
+    headers.pop();
+    headers.push(("authorization", "Bearer not.a.login"));
+
+    assert_eq!(outside.printer.send(INFO, &headers, "").await.0, 401);
+}
+
+#[tokio::test]
 async fn the_website_and_its_socket_work_over_the_name_as_they_are() {
     let outside = Outside::new().await;
     let assertion = outside.key.vouches();

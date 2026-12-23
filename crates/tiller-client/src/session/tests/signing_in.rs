@@ -360,3 +360,36 @@ fn the_stop_goes_out_ahead_of_a_login() {
         "printer.emergency_stop"
     );
 }
+
+#[test]
+fn a_key_that_waits_to_be_asked_for_is_shown_only_to_a_server_that_asks() {
+    for is_let_in in [true, false] {
+        let mut gate = Gate::new();
+        let mut session = session_showing(Credential::ApiKey(KEY.to_owned()));
+
+        gate.lets_in = is_let_in;
+        session.opened_without_showing_a_key(seconds(1));
+        gate.converse(&mut session, seconds(1));
+
+        let shown = gate
+            .asked
+            .iter()
+            .filter(|request| request.params["api_key"] == KEY)
+            .count();
+
+        assert_eq!(session.phase(), Phase::Live);
+        assert_eq!(shown, usize::from(!is_let_in));
+    }
+}
+
+#[test]
+fn a_wrong_key_that_waited_is_refused_once_and_a_person_is_asked() {
+    let mut gate = Gate::new();
+    let mut session = session_showing(Credential::ApiKey("wrong".to_owned()));
+
+    session.opened_without_showing_a_key(seconds(1));
+    gate.converse(&mut session, seconds(1));
+
+    assert!(session.wants_a_key());
+    assert_eq!(session.rejection(), Some(&Rejection::ApiKey));
+}

@@ -1,10 +1,11 @@
+mod door;
 mod feeds;
 mod keeper;
 mod socket;
 
 use std::{collections::HashMap, time::Duration};
 
-use leptos::prelude::*;
+use leptos::{prelude::*, task::spawn_local};
 use tiller_client::{
     Action, Answer, CallId, Notice, Offer, Phase, Reach, Session, SessionError, SessionOptions,
     Ticket,
@@ -17,14 +18,18 @@ use tiller_protocol::{
     },
 };
 
-pub use self::{feeds::Feed, keeper::Standing};
+pub use self::{door::Answer as DoorAnswer, feeds::Feed, keeper::Standing};
 use self::{
+    door::Remedy,
     feeds::{Feeds, announce},
     keeper::{Duty, Keeper},
     socket::{Socket, SocketEvent},
 };
 use crate::{
-    browser::{roll, since_the_epoch, socket_url, uptime, wake_after},
+    browser::{
+        ask_at_the_door, forget_loading_again, has_loaded_again, load_again,
+        remember_loading_again, roll, since_the_epoch, socket_url, uptime, wake_after,
+    },
     error::LinkError,
     parts::toast::Toasts,
 };
@@ -63,17 +68,23 @@ struct Line {
     feeds: Feeds,
     pressed: HashMap<CallId, String>,
     timer: Option<TimeoutHandle>,
+    may_load_again: bool,
 }
 
 impl Link {
     pub fn start(toasts: Toasts) -> Self {
+        let mut options = SessionOptions::new(NAME, VERSION, ClientKind::Web);
+
+        options.learns_the_ways = true;
+
         let idle = Line {
-            session: Session::new(SessionOptions::new(NAME, VERSION, ClientKind::Web)),
+            session: Session::new(options),
             keeper: Keeper::new(),
             socket: None,
             feeds: Feeds::default(),
             pressed: HashMap::new(),
             timer: None,
+            may_load_again: false,
         };
 
         let link = Self {
@@ -211,6 +222,7 @@ impl Link {
                 feeds: Feeds::default(),
                 pressed: HashMap::new(),
                 timer: None,
+                may_load_again: true,
             }),
             toasts: Toasts::default(),
         }
@@ -247,7 +259,33 @@ impl Link {
         result
     }
 
+    fn ask_why(self) {
+        spawn_local(async move {
+            let Some(answer) = ask_at_the_door().await else {
+                return;
+            };
+
+            match answer.remedy(has_loaded_again()) {
+                Remedy::LoadAgain => {
+                    if remember_loading_again() {
+                        load_again();
+                    }
+                }
+
+                Remedy::Tell(problem) => self.turn(|line| line.keeper.explained(problem)),
+                Remedy::Nothing => {}
+            }
+        });
+    }
+
     fn told(self, event: SocketEvent) {
+        let is_refused = matches!(event, SocketEvent::Ended(_))
+            && self.read(|session| session.phase() == Phase::Offline);
+
+        if is_refused {
+            self.ask_why();
+        }
+
         self.turn(|line| match event {
             SocketEvent::Opened => {
                 line.keeper.opened(uptime());
@@ -294,6 +332,11 @@ impl Line {
 
         if self.session.next_tick().is_some_and(|due| due <= now) {
             self.session.tick(now);
+        }
+
+        if !self.may_load_again && self.keeper.is_settled(uptime()) {
+            self.may_load_again = true;
+            forget_loading_again();
         }
 
         let is_all_gone = self.write();

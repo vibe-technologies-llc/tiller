@@ -1,46 +1,51 @@
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 
+use futures_util::{SinkExt as _, StreamExt as _};
 use tiller_client::Backoff;
 use tokio::{
     select,
-    time::{Instant, sleep},
+    task::JoinSet,
+    time::{Instant, sleep, timeout},
 };
+use tokio_tungstenite::tungstenite::Message;
 
 use crate::{
-    Address, LinkError, Standing, Timing,
-    connect::connect,
+    LinkError, Standing,
+    connect::Socket,
+    roads::{Opened, Roads},
     shared::{Shared, moment},
-    talk::talk,
-    trust::Trust,
+    talk::{Parting, talk_until_relieved},
 };
 
-pub struct Route {
-    pub address: Address,
-    pub trust: Trust,
-    pub timing: Timing,
-    pub roll: Box<dyn FnMut() -> u32 + Send>,
-}
-
-pub async fn keep_connected(shared: &Shared, mut route: Route) {
-    let mut backoff = Backoff::new(route.timing.first_wait, route.timing.longest_wait);
+pub async fn keep_connected(
+    shared: &Shared,
+    roads: &Roads,
+    mut roll: Box<dyn FnMut() -> u32 + Send>,
+) {
+    let mut backoff = Backoff::new(roads.timing.first_wait, roads.timing.longest_wait);
+    let mut farewells = JoinSet::new();
 
     while !shared.is_closing() {
         shared.connecting();
 
-        let problem = match attempt(shared, &route).await {
-            Attempt::Closed => return,
-            Attempt::Failed(problem) => problem,
+        let (problem, has_lasted) = match Box::pin(attempt(shared, roads, &mut farewells)).await {
+            Attempt::Closed => break,
+            Attempt::Failed(problem) => (problem, false),
 
             Attempt::Lost { problem, since } => {
-                if since.elapsed() >= route.timing.settled_after {
-                    backoff.reset();
-                }
-
-                problem
+                (problem, since.elapsed() >= roads.timing.settled_after)
             }
         };
 
-        let wait = backoff.wait((route.roll)());
+        if has_lasted {
+            backoff.reset();
+        }
+
+        let wait = if has_lasted && roads.are_two() {
+            Duration::ZERO
+        } else {
+            backoff.wait(roll())
+        };
 
         shared.ended(Standing::Waiting {
             problem: Arc::new(problem),
@@ -48,11 +53,13 @@ pub async fn keep_connected(shared: &Shared, mut route: Route) {
         });
 
         select! {
-            () = shared.closing() => return,
+            () = shared.closing() => break,
             () = shared.doubted() => backoff.reset(),
             () = sleep(wait) => {}
         }
     }
+
+    while farewells.join_next().await.is_some() {}
 }
 
 enum Attempt {
@@ -61,25 +68,58 @@ enum Attempt {
     Lost { problem: LinkError, since: Instant },
 }
 
-async fn attempt(shared: &Shared, route: &Route) -> Attempt {
-    let connected = select! {
+async fn attempt(shared: &Shared, roads: &Roads, farewells: &mut JoinSet<()>) -> Attempt {
+    let opened = select! {
         () = shared.closing() => return Attempt::Closed,
-        connected = connect(&route.address, &route.trust, route.timing.connecting) => connected,
+        opened = roads.open() => opened,
     };
 
-    let socket = match connected {
-        Ok(socket) => socket,
+    let mut current = match opened {
+        Ok(opened) => opened,
         Err(problem) => return Attempt::Failed(problem),
     };
     let since = Instant::now();
 
-    shared.opened();
+    shared.opened(current.place, current.showing);
 
-    let problem = talk(shared, socket, &route.address, &route.timing).await;
+    loop {
+        let Opened {
+            socket,
+            address,
+            place,
+            ..
+        } = current;
 
-    if shared.is_closing() {
-        Attempt::Closed
-    } else {
-        Attempt::Lost { problem, since }
+        let talking = talk_until_relieved(
+            shared,
+            socket,
+            &address,
+            &roads.timing,
+            roads.home_again(place),
+        );
+        let parting = select! {
+            parting = talking => parting,
+            never = roads.keep_the_pass_fresh(place) => match never {},
+        };
+
+        match parting {
+            Parting::Lost(_) if shared.is_closing() => return Attempt::Closed,
+            Parting::Lost(problem) => return Attempt::Lost { problem, since },
+
+            Parting::Relieved { old, by } => {
+                farewells.spawn(say_goodbye(*old, roads.timing.farewell));
+                current = *by;
+            }
+        }
     }
+}
+
+async fn say_goodbye(mut socket: Socket, limit: Duration) {
+    let goodbye = async {
+        if socket.send(Message::Close(None)).await.is_ok() {
+            while let Some(Ok(_)) = socket.next().await {}
+        }
+    };
+
+    let _whoever_is_slow_is_left = timeout(limit, goodbye).await;
 }

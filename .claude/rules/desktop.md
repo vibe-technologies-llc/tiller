@@ -100,17 +100,24 @@ Every page is built this way.
 - `tiller/desktop.toml` in the platform's configuration folder, with a `version`. A new shape raises it and reads the
   older ones; `a_file_of_the_first_version_is_read_whole_and_written_back_the_same` stays.
 - **A file that is newer or cannot be read is never written over.** The app says so and works without remembering.
-- No password, token or API key goes into it, only `has_key` for a printer whose key the secret store took.
+- No password, token or API key goes into it, only `has_key` and `has_pass` for a printer whose key or sign-in at Cloudflare the
+  secret store took.
+- **`SavedPrinter::address` is what a printer is known by**, in the file, the store and the menu. `other` is its second address and
+  `is_outside` says which of the two leads through Cloudflare. An offered address that was turned down is `declined`, and
+  `likeness` is what the printer at home has to look like.
 
 # Keys
 
 - **`Vault` is the system's secret store**: the Secret Service through `oo7` on Linux, never its own file, and elsewhere
   gpui's credentials, which are the Keychain and the Credential Manager. Tests use `vault/pretend.rs`.
-- **An entry belongs to one address**, and is labelled `tiller: <printer's name>` on Linux, where a new name is written to
+- **An entry belongs to one address and one kind**, the key or Cloudflare's pass, whose title ends in "(Cloudflare)", and is labelled `tiller: <printer's name>` on Linux, where a new name is written to
   it if the store is open. The other two systems find an entry by its title, so there it is `tiller: <address>` with the
   name as the account.
 - **`Desk` connects first and asks the store after**, only once the printer has refused and `has_key` is set. The stop
   never waits for a prompt, and a printer that needs no key never causes one.
+- **The pass is asked for only once Cloudflare wants one**, so at home nobody meets a prompt because of it.
+- **Cloudflare's page opens in the system's browser**, by `browser.rs`, which only remembers the address in tests. The dialog waits for
+  the answer; closing it ends the errand and its port.
 - **Errands to the store run one after another, off the main thread.** One that fails is ordinary: the key stays in
   memory, a notice says it will be asked for again, and nothing is written elsewhere.
 - **A typed key is tried on a connection of its own** (`check`), and the desk connects anew with what came of it. The form

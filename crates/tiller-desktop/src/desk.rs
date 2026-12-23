@@ -8,15 +8,15 @@ use std::{
 };
 
 use gpui::{App, AppContext as _, Context, Entity, EventEmitter, Subscription, Task};
-use tiller_client::{Credential, Notice, Page, SigningIn, Topic, format};
-use tiller_link::{Address, LinkError};
+use tiller_client::{CloudflarePass, Credential, Notice, Page, Place, SigningIn, Topic, format};
+use tiller_link::{Address, LinkError, PassNews};
 
 use crate::{
-    connection::{Connection, Heard, open_a_link},
+    connection::{Connection, Destination, Heard, Moved},
     error::{DesktopError, tell},
     memory::Memory,
     preferences::{SavedAddress, SavedPrinter, WindowSize},
-    vault::{Errand, Vault},
+    vault::{Entry, Errand, Vault},
 };
 
 const SAVED_AFTER: Duration = Duration::from_millis(400);
@@ -24,13 +24,17 @@ const NOT_REMEMBERED: &str = "Changes made now are forgotten when tiller closes.
 
 const KEPT_UNTIL_CLOSING: &str = "tiller uses the key until it closes, and asks for it again after \
                                   a restart.";
+const PASS_KEPT_UNTIL_CLOSING: &str = "tiller uses the sign-in until it closes, and asks for it \
+                                       again after a restart.";
 
 pub struct Desk {
     memory: Memory,
     vault: Rc<dyn Vault>,
     keys: HashMap<Address, Credential>,
     refused_keys: HashSet<Address>,
+    passes: HashMap<Address, CloudflarePass>,
     search: Search,
+    pass_search: Search,
     errands: Task<()>,
     connection: Option<Entity<Connection>>,
     problem: Option<Arc<LinkError>>,
@@ -48,6 +52,20 @@ pub enum Search {
     Failed {
         words: String,
     },
+}
+
+pub struct NewPrinter {
+    pub name: String,
+    pub address: Address,
+    pub is_outside: bool,
+    pub credential: Option<Credential>,
+    pub pass: Option<CloudflarePass>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OtherWay {
+    pub address: Address,
+    pub place: Place,
 }
 
 impl EventEmitter<Notice> for Desk {}
@@ -68,7 +86,9 @@ impl Desk {
             vault,
             keys: HashMap::new(),
             refused_keys: HashSet::new(),
+            passes: HashMap::new(),
             search: Search::default(),
+            pass_search: Search::default(),
             errands: Task::ready(()),
             connection: None,
             problem: None,
@@ -98,7 +118,49 @@ impl Desk {
     }
 
     pub fn is_known(&self, address: &Address) -> Option<&SavedPrinter> {
-        self.memory.preferences.printer_at(address)
+        self.memory
+            .preferences
+            .printers
+            .iter()
+            .find(|printer| printer.is_at(address))
+    }
+
+    pub fn destination_of(&self, address: &Address) -> Destination {
+        let known = self.memory.preferences.printer_at(address);
+
+        Destination {
+            credential: self.keys.get(address).cloned(),
+            pass: self.passes.get(address).cloned(),
+            ..known.map_or_else(|| Destination::at(address.clone()), Destination::of)
+        }
+    }
+
+    pub fn has_a_pass_for(&self, printer: &SavedPrinter) -> bool {
+        printer.has_pass || self.passes.contains_key(&printer.address.0)
+    }
+
+    pub fn pass_search(&self) -> &Search {
+        &self.pass_search
+    }
+
+    pub fn offered_way(&self, cx: &App) -> Option<OtherWay> {
+        let printer = self.shown().filter(|printer| printer.other.is_none())?;
+        let connection = self.connection.as_ref()?.read(cx);
+        let ways = connection.read(|session| session.ways().clone());
+
+        let (offered, place) = if printer.is_outside {
+            (ways.home?, Place::Home)
+        } else {
+            (ways.away?, Place::Away)
+        };
+        let address: Address = offered.parse().ok()?;
+
+        let is_declined = printer
+            .declined
+            .as_ref()
+            .is_some_and(|SavedAddress(declined)| *declined == address);
+
+        (!is_declined && address != printer.address.0).then_some(OtherWay { address, place })
     }
 
     pub fn has_a_key_for(&self, printer: &SavedPrinter) -> bool {
@@ -123,17 +185,24 @@ impl Desk {
 
     pub fn add(
         &mut self,
-        name: String,
-        address: Address,
-        credential: Option<Credential>,
+        NewPrinter {
+            name,
+            address,
+            is_outside,
+            credential,
+            pass,
+        }: NewPrinter,
         cx: &mut Context<Self>,
     ) {
         if self.is_known(&address).is_none() {
             self.memory.preferences.printers.push(SavedPrinter {
-                name,
-                address: SavedAddress(address.clone()),
-                has_key: false,
+                is_outside,
+                ..SavedPrinter::new(name, address.clone())
             });
+        }
+
+        if let Some(pass) = pass {
+            self.keep_the_pass(&address, pass, cx);
         }
 
         if let Some(credential) = credential {
@@ -149,18 +218,23 @@ impl Desk {
         self.connect(cx);
     }
 
-    pub fn rename(&mut self, address: &Address, name: String, cx: &mut Context<Self>) {
+    pub fn rename(&mut self, address: &Address, name: &str, cx: &mut Context<Self>) {
         let Some(printer) = self.memory.preferences.printer_at_mut(address) else {
             return;
         };
 
-        printer.name.clone_from(&name);
+        name.clone_into(&mut printer.name);
 
-        if printer.has_key {
-            let address = address.clone();
+        let kept = [
+            printer.has_key.then(|| Entry::key_of(address)),
+            printer.has_pass.then(|| Entry::pass_of(address)),
+        ];
+
+        for entry in kept.into_iter().flatten() {
+            let name = name.to_owned();
 
             self.run_an_errand(
-                move |vault, cx| vault.rename(&address, &name, cx),
+                move |vault, cx| vault.rename(&entry, &name, cx),
                 |_, renamed, _| {
                     if let Err(problem) = renamed {
                         tell(&problem);
@@ -176,6 +250,7 @@ impl Desk {
 
     pub fn remove(&mut self, address: &Address, cx: &mut Context<Self>) {
         self.forget_the_key(address, cx);
+        self.forget_the_pass(address, cx);
         self.memory
             .preferences
             .printers
@@ -206,15 +281,95 @@ impl Desk {
         self.connect_anew(cx);
     }
 
+    pub fn take_the_other_way(
+        &mut self,
+        address: &Address,
+        other: Option<Address>,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(printer) = self.memory.preferences.printer_at_mut(address) {
+            printer.other = other.map(SavedAddress);
+            printer.declined = None;
+            self.save(cx);
+            self.connect_anew(cx);
+        }
+    }
+
+    pub fn decline_the_other_way(
+        &mut self,
+        address: &Address,
+        other: Address,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(printer) = self.memory.preferences.printer_at_mut(address) {
+            printer.declined = Some(SavedAddress(other));
+            self.save(cx);
+            cx.notify();
+        }
+    }
+
+    pub fn sign_in_at_cloudflare(
+        &mut self,
+        address: &Address,
+        pass: CloudflarePass,
+        cx: &mut Context<Self>,
+    ) {
+        self.keep_the_pass(address, pass.clone(), cx);
+        self.pass_search = Search::default();
+
+        let leads_nowhere_else = self
+            .memory
+            .preferences
+            .printer_at_mut(address)
+            .filter(|printer| printer.outside().is_none());
+
+        if let Some(printer) = leads_nowhere_else {
+            printer.is_outside = true;
+            self.save(cx);
+            self.connect_anew(cx);
+        } else if let Some(connection) = &self.connection
+            && connection.read(cx).address() == address
+        {
+            connection.read(cx).take_pass(Some(pass));
+        }
+
+        cx.notify();
+    }
+
+    pub fn sign_out_at_cloudflare(&mut self, address: &Address, cx: &mut Context<Self>) {
+        self.forget_the_pass(address, cx);
+        self.save(cx);
+        self.connect_anew(cx);
+    }
+
+    pub fn look_for_the_pass(&mut self, cx: &mut Context<Self>) {
+        let Some(connection) = self.connection.clone() else {
+            return;
+        };
+        let entry = Entry::pass_of(connection.read(cx).address());
+
+        self.pass_search = Search::UnderWay;
+        self.run_an_errand(
+            move |vault, cx| vault.read(&entry, cx),
+            move |desk, found, cx| {
+                if desk.connection.as_ref() == Some(&connection) {
+                    desk.took_the_pass_from_the_vault(&connection, found, cx);
+                }
+            },
+            cx,
+        );
+        cx.notify();
+    }
+
     pub fn look_for_the_key(&mut self, cx: &mut Context<Self>) {
         let Some(connection) = self.connection.clone() else {
             return;
         };
-        let address = connection.read(cx).address().clone();
+        let entry = Entry::key_of(connection.read(cx).address());
 
         self.search = Search::UnderWay;
         self.run_an_errand(
-            move |vault, cx| vault.read(&address, cx),
+            move |vault, cx| vault.read(&entry, cx),
             move |desk, found, cx| {
                 if desk.connection.as_ref() == Some(&connection) {
                     desk.took_from_the_vault(&connection, found, cx);
@@ -250,26 +405,42 @@ impl Desk {
     }
 
     pub fn connect(&mut self, cx: &mut Context<Self>) {
-        let address = self.shown().map(|printer| printer.address.0.clone());
+        let shown = self.shown().cloned();
+        let address = shown.as_ref().map(|printer| &printer.address.0);
         let connected_to = self
             .connection
             .as_ref()
             .map(|connection| connection.read(cx).address().clone());
 
-        if address.is_none() || address != connected_to {
+        if address.is_none() || address != connected_to.as_ref() {
             self.connection = None;
             self.problem = None;
             self.search = Search::default();
+            self.pass_search = Search::default();
 
-            if let Some(address) = address {
-                match open_a_link(&address, self.keys.get(&address).cloned()) {
+            if let Some(printer) = shown {
+                match self.destination_of(&printer.address.0).open() {
                     Ok(opened) => {
-                        let connection = cx.new(|cx| Connection::new(opened, address, cx));
+                        let connection = cx.new(|cx| Connection::new(opened, &printer, cx));
 
                         cx.subscribe(&connection, |desk, connection, Heard(changes), cx| {
                             if changes.is_about(Topic::Phase) {
                                 desk.mind_the_key(&connection, cx);
                             }
+
+                            if changes.is_about(Topic::Ways) || changes.is_about(Topic::Phase) {
+                                desk.learn_of(&connection, cx);
+                            }
+                        })
+                        .detach();
+                        cx.subscribe(&connection, |desk, connection, _: &Moved, cx| {
+                            desk.mind_the_pass(&connection, cx);
+                        })
+                        .detach();
+                        cx.subscribe(&connection, |desk, connection, news: &PassNews, cx| {
+                            let address = connection.read(cx).address().clone();
+
+                            desk.follow_the_pass(&address, news.clone(), cx);
                         })
                         .detach();
                         self.connection = Some(connection);
@@ -307,10 +478,203 @@ impl Desk {
         } else if wants_a_key
             && self.search == Search::NotBegun
             && !self.refused_keys.contains(&address)
-            && self.is_known(&address).is_some_and(|known| known.has_key)
+            && self
+                .memory
+                .preferences
+                .printer_at(&address)
+                .is_some_and(|known| known.has_key)
         {
             self.look_for_the_key(cx);
         }
+    }
+
+    fn learn_of(&mut self, connection: &Entity<Connection>, cx: &mut Context<Self>) {
+        let connection = connection.read(cx);
+        let address = connection.address().clone();
+
+        let (likeness, is_the_one_outside) = connection.read(|session| {
+            let is_the_one_outside =
+                address.is_secure() && session.ways().leads_away(address.host());
+
+            (session.likeness().cloned(), is_the_one_outside)
+        });
+
+        let Some(printer) = self.memory.preferences.printer_at_mut(&address) else {
+            return;
+        };
+        let is_another = likeness.is_some() && likeness != printer.likeness;
+        let was_taken_for_home = is_the_one_outside && !printer.is_outside;
+
+        if is_another {
+            printer.likeness = likeness;
+        }
+
+        if was_taken_for_home {
+            printer.is_outside = true;
+            printer.other = None;
+        }
+
+        if is_another || was_taken_for_home {
+            self.save(cx);
+        }
+
+        if was_taken_for_home || self.offered_way(cx).is_some() {
+            cx.notify();
+        }
+    }
+
+    fn mind_the_pass(&mut self, connection: &Entity<Connection>, cx: &mut Context<Self>) {
+        if self.connection.as_ref() != Some(connection) {
+            return;
+        }
+
+        let connection = connection.read(cx);
+        let address = connection.address();
+        let wants_a_pass = connection
+            .standing()
+            .problem()
+            .is_some_and(LinkError::is_answered_by_signing_in);
+        let is_kept = self
+            .memory
+            .preferences
+            .printer_at(address)
+            .is_some_and(|known| known.has_pass);
+
+        if wants_a_pass
+            && is_kept
+            && self.pass_search == Search::NotBegun
+            && !self.passes.contains_key(address)
+        {
+            self.look_for_the_pass(cx);
+        }
+    }
+
+    fn follow_the_pass(&mut self, address: &Address, news: PassNews, cx: &mut Context<Self>) {
+        match news {
+            PassNews::Renewed(pass) => self.keep_the_pass(address, pass, cx),
+
+            PassNews::Over => {
+                self.forget_the_pass(address, cx);
+                self.save(cx);
+            }
+        }
+
+        cx.notify();
+    }
+
+    fn took_the_pass_from_the_vault(
+        &mut self,
+        connection: &Entity<Connection>,
+        found: Result<Option<String>, DesktopError>,
+        cx: &mut Context<Self>,
+    ) {
+        let found = found.and_then(|text| {
+            text.map(|text| {
+                CloudflarePass::from_what_was_kept(&text).ok_or(DesktopError::PassNotUnderstood)
+            })
+            .transpose()
+        });
+
+        self.pass_search = match found {
+            Ok(None) => Search::Fruitless,
+
+            Ok(Some(pass)) => {
+                let connection = connection.read(cx);
+
+                self.passes
+                    .insert(connection.address().clone(), pass.clone());
+                connection.take_pass(Some(pass));
+                Search::NotBegun
+            }
+
+            Err(problem) => {
+                tell(&problem);
+
+                Search::Failed {
+                    words: format::sentence(&problem.to_string()),
+                }
+            }
+        };
+
+        cx.notify();
+    }
+
+    fn keep_the_pass(&mut self, address: &Address, pass: CloudflarePass, cx: &mut Context<Self>) {
+        let printer = self.memory.preferences.printer_at(address);
+        let name = printer.map_or_default(|known| known.name.clone());
+        let is_kept_already = printer.is_some_and(|known| known.has_pass);
+        let secret = pass.to_be_kept();
+        let (entry, address) = (Entry::pass_of(address), address.clone());
+
+        self.passes.insert(address.clone(), pass);
+
+        if let Some(secret) = secret {
+            self.run_an_errand(
+                move |vault, cx| vault.write(&entry, &name, secret, cx),
+                move |desk, written, cx| match written {
+                    Ok(()) => desk.pass_was_kept(&address, cx),
+                    Err(problem) if is_kept_already => tell(&problem),
+
+                    Err(problem) => {
+                        tell(&problem);
+                        cx.emit(Notice {
+                            title: "The sign-in at Cloudflare is not kept".to_owned(),
+                            words: format!(
+                                "{} {PASS_KEPT_UNTIL_CLOSING}",
+                                format::sentence(&problem.to_string())
+                            ),
+                        });
+                    }
+                },
+                cx,
+            );
+        }
+    }
+
+    fn pass_was_kept(&mut self, address: &Address, cx: &mut Context<Self>) {
+        let is_still_held = self.passes.contains_key(address);
+
+        if let Some(printer) = self.memory.preferences.printer_at_mut(address)
+            && is_still_held
+            && !mem::replace(&mut printer.has_pass, true)
+        {
+            self.save(cx);
+            cx.notify();
+        }
+    }
+
+    fn forget_the_pass(&mut self, address: &Address, cx: &mut Context<Self>) {
+        let was_held = self.passes.remove(address).is_some();
+        let Some(printer) = self.memory.preferences.printer_at_mut(address) else {
+            return;
+        };
+        let was_kept = mem::take(&mut printer.has_pass);
+
+        if !was_held && !was_kept {
+            return;
+        }
+
+        let entry = Entry::pass_of(address);
+        let named = self.vault.named(&entry, &printer.name);
+
+        self.run_an_errand(
+            move |vault, cx| vault.forget(&entry, cx),
+            move |_, forgotten, cx| {
+                if let Err(problem) = forgotten
+                    && was_kept
+                {
+                    tell(&problem);
+                    cx.emit(Notice {
+                        title: "The sign-in at Cloudflare was not deleted".to_owned(),
+                        words: format!(
+                            "{} The sign-in may still be there, as “{named}”.",
+                            format::sentence(&problem.to_string())
+                        ),
+                    });
+                }
+            },
+            cx,
+        );
     }
 
     fn took_from_the_vault(
@@ -352,7 +716,9 @@ impl Desk {
 
     fn keep(&mut self, address: &Address, credential: Credential, cx: &mut Context<Self>) {
         let name = self
-            .is_known(address)
+            .memory
+            .preferences
+            .printer_at(address)
             .map_or_default(|known| known.name.clone());
         let secret = credential.to_be_kept();
         let address = address.clone();
@@ -361,10 +727,10 @@ impl Desk {
         self.keys.insert(address.clone(), credential);
 
         if let Some(secret) = secret {
-            let at = address.clone();
+            let entry = Entry::key_of(&address);
 
             self.run_an_errand(
-                move |vault, cx| vault.write(&at, &name, secret, cx),
+                move |vault, cx| vault.write(&entry, &name, secret, cx),
                 move |desk, written, cx| desk.was_kept(&address, written, cx),
                 cx,
             );
@@ -403,11 +769,12 @@ impl Desk {
         let was_kept = mem::take(&mut printer.has_key);
 
         if was_held || was_kept {
-            let entry = self.vault.entry(address, &printer.name);
-            let (address, forgotten_at) = (address.clone(), address.clone());
+            let entry = Entry::key_of(address);
+            let named = self.vault.named(&entry, &printer.name);
+            let forgotten_at = address.clone();
 
             self.run_an_errand(
-                move |vault, cx| vault.forget(&address, cx),
+                move |vault, cx| vault.forget(&entry, cx),
                 move |desk, forgotten, cx| {
                     desk.has_forgotten(&forgotten_at, cx);
 
@@ -418,7 +785,7 @@ impl Desk {
                         cx.emit(Notice {
                             title: "The key was not deleted".to_owned(),
                             words: format!(
-                                "{} The key may still be there, as “{entry}”.",
+                                "{} The key may still be there, as “{named}”.",
                                 format::sentence(&problem.to_string())
                             ),
                         });

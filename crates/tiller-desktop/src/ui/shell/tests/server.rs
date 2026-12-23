@@ -33,6 +33,7 @@ struct Printer {
     klippy: &'static str,
     status: Value,
     refusal: Option<&'static str>,
+    host: Option<&'static str>,
     forces_logins: bool,
     sign_ins: usize,
     heard: Vec<String>,
@@ -189,6 +190,17 @@ impl Printer {
                 json!({"deleted_jobs": [id]})
             }
 
+            "server.config" => json!({
+                "config": {"server": {"port": 7125}, "cloudflare": {"host": self.host}},
+                "orig": {},
+                "files": []
+            }),
+            "machine.system_info" => json!({"system_info": {"network": {"eth0": {
+                "mac_address": "d8:3a:dd:00:00:01",
+                "ip_addresses": [
+                    {"family": "ipv4", "address": "192.168.1.20", "is_link_local": false}
+                ]
+            }}}}),
             "server.temperature_store" => json!({}),
             "server.gcode_store" => json!({"gcode_store": []}),
             _ => json!("ok"),
@@ -226,6 +238,7 @@ impl Server {
                 "virtual_sdcard": {"progress": 0.25, "is_active": job == "printing"}
             }),
             refusal: None,
+            host: None,
             forces_logins: false,
             sign_ins: 0,
             heard: Vec::new(),
@@ -301,6 +314,10 @@ impl Server {
 
         server.printer.lock().forces_logins = true;
         server
+    }
+
+    pub fn is_served_under(&self, host: &'static str) {
+        self.printer.lock().host = Some(host);
     }
 
     pub fn sign_everybody_out(&self) {

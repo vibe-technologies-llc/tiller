@@ -5,15 +5,16 @@ use std::{
 
 use async_channel::{Receiver, Sender};
 use parking_lot::Mutex;
-use tiller_client::{Session, SessionError};
+use tiller_client::{CloudflarePass, Likeness, Place, Session, SessionError};
 use tokio::sync::{Notify, watch};
 
-use crate::{News, Standing};
+use crate::{News, PassNews, Standing};
 
 pub struct Shared {
     state: Mutex<State>,
     outgoing: Notify,
     doubt: Notify,
+    homesick: Notify,
     closing: watch::Sender<bool>,
     news: Sender<()>,
 }
@@ -22,21 +23,40 @@ struct State {
     session: Session,
     standing: Standing,
     has_moved: bool,
+    pass: Option<CloudflarePass>,
+    pass_was_over: bool,
+    pass_news: Option<PassNews>,
+    likeness: Option<Likeness>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Showing {
+    AKey,
+    AKeyWhenAsked,
 }
 
 impl Shared {
-    pub fn new(session: Session) -> (Self, Receiver<()>) {
+    pub fn new(
+        session: Session,
+        pass: Option<CloudflarePass>,
+        likeness: Option<Likeness>,
+    ) -> (Self, Receiver<()>) {
         let (news, woken) = async_channel::bounded(1);
         let state = State {
             session,
             standing: Standing::Connecting { after: None },
             has_moved: true,
+            pass,
+            pass_was_over: false,
+            pass_news: None,
+            likeness,
         };
 
         let shared = Self {
             state: Mutex::new(state),
             outgoing: Notify::new(),
             doubt: Notify::new(),
+            homesick: Notify::new(),
             closing: watch::Sender::new(false),
             news,
         };
@@ -64,10 +84,10 @@ impl Shared {
     pub fn connecting(&self) {
         let mut state = self.state.lock();
 
-        let after = match mem::replace(&mut state.standing, Standing::Connected) {
+        let after = match mem::replace(&mut state.standing, Standing::Closed) {
             Standing::Waiting { problem, .. } => Some(problem),
             Standing::Connecting { after } => after,
-            Standing::Connected | Standing::Closed => None,
+            Standing::Connected(_) | Standing::Closed => None,
         };
 
         state.stand(Standing::Connecting { after });
@@ -75,13 +95,84 @@ impl Shared {
         self.tell();
     }
 
-    pub fn opened(&self) {
+    pub fn opened(&self, place: Place, showing: Showing) {
+        self.state.lock().open(place, showing);
+        self.outgoing.notify_one();
+        self.tell();
+    }
+
+    pub fn change_over_if_all_is_said(&self, place: Place, showing: Showing) -> bool {
         let mut state = self.state.lock();
 
-        state.session.opened(moment());
-        state.stand(Standing::Connected);
+        if state.session.has_unsent() || self.is_closing() {
+            return false;
+        }
+
+        state.open(place, showing);
+        drop(state);
+        self.outgoing.notify_one();
+        self.tell();
+        true
+    }
+
+    pub fn pass(&self) -> Option<CloudflarePass> {
+        self.state.lock().pass.clone()
+    }
+
+    pub fn pass_was_over(&self) -> bool {
+        self.state.lock().pass_was_over
+    }
+
+    pub fn take_pass(&self, pass: Option<CloudflarePass>) {
+        let mut state = self.state.lock();
+
+        state.pass = pass;
+        state.pass_was_over = false;
+        state.pass_news = None;
+        drop(state);
+        self.doubt();
+    }
+
+    pub fn pass_is_renewed(&self, old: &CloudflarePass, renewed: CloudflarePass) -> bool {
+        self.replace_pass(old, Some(renewed.clone()), PassNews::Renewed(renewed))
+    }
+
+    pub fn pass_is_over(&self, old: &CloudflarePass) -> bool {
+        self.replace_pass(old, None, PassNews::Over)
+    }
+
+    fn replace_pass(
+        &self,
+        old: &CloudflarePass,
+        new: Option<CloudflarePass>,
+        news: PassNews,
+    ) -> bool {
+        let mut state = self.state.lock();
+
+        let is_still_held = state
+            .pass
+            .as_ref()
+            .is_some_and(|held| held.token().reveal() == old.token().reveal());
+
+        if is_still_held {
+            state.pass_was_over = new.is_none();
+            state.pass = new;
+            state.pass_news = Some(news);
+        }
+
         drop(state);
         self.tell();
+        is_still_held
+    }
+
+    pub fn likeness(&self) -> Option<Likeness> {
+        let state = self.state.lock();
+
+        state
+            .session
+            .likeness()
+            .or(state.likeness.as_ref())
+            .cloned()
     }
 
     pub fn ended(&self, standing: Standing) {
@@ -132,6 +223,11 @@ impl Shared {
 
     pub fn doubt(&self) {
         self.doubt.notify_one();
+        self.homesick.notify_one();
+    }
+
+    pub async fn homesick(&self) {
+        self.homesick.notified().await;
     }
 
     pub async fn doubted(&self) {
@@ -163,6 +259,7 @@ impl Shared {
         News {
             standing: has_moved.then(|| state.standing.clone()),
             changes: state.session.take_changes(),
+            pass: state.pass_news.take(),
         }
     }
 
@@ -172,6 +269,15 @@ impl Shared {
 }
 
 impl State {
+    fn open(&mut self, place: Place, showing: Showing) {
+        match showing {
+            Showing::AKey => self.session.opened(moment()),
+            Showing::AKeyWhenAsked => self.session.opened_without_showing_a_key(moment()),
+        }
+
+        self.stand(Standing::Connected(place));
+    }
+
     fn stand(&mut self, standing: Standing) {
         self.standing = standing;
         self.has_moved = true;

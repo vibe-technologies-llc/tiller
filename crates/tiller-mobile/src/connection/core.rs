@@ -275,7 +275,7 @@ impl Core {
 }
 
 fn is_of_one_moment(session: &Session, standing: &Standing) -> bool {
-    let is_connected = matches!(standing, Standing::Connected);
+    let is_connected = matches!(standing, Standing::Connected(_));
 
     is_connected == (session.phase() != Phase::Offline)
 }

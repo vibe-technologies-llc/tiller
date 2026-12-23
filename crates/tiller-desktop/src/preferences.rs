@@ -1,12 +1,12 @@
 use std::path::Path;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
-use tiller_client::Page;
+use tiller_client::{Likeness, Page};
 use tiller_link::{Address, LinkError};
 
 use crate::error::DesktopError;
 
-const SUPPORTED: u32 = 2;
+const SUPPORTED: u32 = 3;
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 pub struct Preferences {
@@ -29,7 +29,17 @@ pub struct SavedPrinter {
     pub name: String,
     pub address: SavedAddress,
     #[serde(default, skip_serializing_if = "is_false")]
+    pub is_outside: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub other: Option<SavedAddress>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub declined: Option<SavedAddress>,
+    #[serde(default, skip_serializing_if = "is_false")]
     pub has_key: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub has_pass: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub likeness: Option<Likeness>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
@@ -67,6 +77,45 @@ impl TryFrom<String> for SavedAddress {
 impl From<SavedAddress> for String {
     fn from(SavedAddress(address): SavedAddress) -> Self {
         address.to_string()
+    }
+}
+
+impl SavedPrinter {
+    pub fn new(name: String, address: Address) -> Self {
+        Self {
+            name,
+            address: SavedAddress(address),
+            is_outside: false,
+            other: None,
+            declined: None,
+            has_key: false,
+            has_pass: false,
+            likeness: None,
+        }
+    }
+
+    pub fn at_home(&self) -> Option<&Address> {
+        if self.is_outside {
+            self.other.as_ref().map(|SavedAddress(address)| address)
+        } else {
+            Some(&self.address.0)
+        }
+    }
+
+    pub fn outside(&self) -> Option<&Address> {
+        if self.is_outside {
+            Some(&self.address.0)
+        } else {
+            self.other.as_ref().map(|SavedAddress(address)| address)
+        }
+    }
+
+    pub fn is_at(&self, address: &Address) -> bool {
+        self.address.0 == *address
+            || self
+                .other
+                .as_ref()
+                .is_some_and(|SavedAddress(other)| other == address)
     }
 }
 
@@ -185,6 +234,34 @@ address = "https://prints.example/voron"
     }
 
     #[test]
+    fn a_printer_keeps_both_its_addresses_and_which_of_them_is_the_one_outside() {
+        let mut preferences = read(FIRST_VERSION).unwrap();
+
+        let at_home = preferences.printers[0].clone();
+        let tunnel: Address = "https://printer.example.com".parse().unwrap();
+
+        assert_eq!(at_home.at_home(), Some(&at_home.address.0));
+        assert_eq!(at_home.outside(), None);
+
+        preferences.printers[0].other = Some(SavedAddress(tunnel.clone()));
+        preferences.printers[0].likeness = Some(Likeness {
+            hostname: Some("bench".to_owned()),
+            hardware: ["d8:3a:dd:00:00:01".to_owned()].into(),
+        });
+        preferences.printers[1] = SavedPrinter {
+            is_outside: true,
+            ..SavedPrinter::new("Voron".to_owned(), tunnel.clone())
+        };
+
+        let read_again = read(&preferences.write().unwrap()).unwrap();
+
+        assert_eq!(read_again, preferences);
+        assert_eq!(read_again.printers[0].outside(), Some(&tunnel));
+        assert_eq!(read_again.printers[1].outside(), Some(&tunnel));
+        assert_eq!(read_again.printers[1].at_home(), None);
+    }
+
+    #[test]
     fn what_is_missing_or_unknown_falls_back_without_losing_the_printers() {
         let sparse = read(
             "version = 1\npage = \"telescope\"\n[[printers]]\nname = \"A\"\naddress = \"a.local\"\n",
@@ -198,10 +275,10 @@ address = "https://prints.example/voron"
     #[test]
     fn a_newer_file_and_one_that_is_not_ours_are_told_apart() {
         assert!(matches!(
-            read("version = 3\n[[printers]]\nname = 4\n"),
+            read("version = 4\n[[printers]]\nname = 4\n"),
             Err(DesktopError::NewerSettings {
-                found: 3,
-                supported: 2,
+                found: 4,
+                supported: 3,
                 ..
             })
         ));

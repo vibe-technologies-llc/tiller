@@ -172,6 +172,48 @@ transport and keeps to the same rules.
   `Timing::probe`.
 - **A redirect is reported, not followed**: the session sends its credential to whoever answers.
 - **`Fetch` reads one file over HTTP/1.0** on a thread of its own, up to a size and a time, and dropping it gives up. It sends no
-  credential; `request` in `fetch.rs` is the one place that would.
+  credential of the printer's, and Cloudflare's token only when it is `Wanted` with one; `Request::written` in `fetch.rs` is the
+  one place that writes it.
 - **An address without a scheme takes no path**, since `http` and `https` would be equally likely. With a path the
   port is the scheme's own; without one `http` means Moonraker's 7125.
+
+# At home and away
+
+A printer has one address at home and may have one more outside, behind Cloudflare Access. `LinkOptions::address` is the first,
+`away` the second. Where only the one outside is known, both are the same.
+
+- **The one outside is learned at home**, from `cloudflare.host` in `server.config`, into `Session::ways`, and offered once.
+  `SessionOptions::learns_the_ways` turns the asking on.
+- **Home first, for `Timing::home_alone`**, then both side by side; the first that opens is taken, and the other attempt dropped
+  before anything of the session went over it. Never are two connections in use. `NowhereFound` keeps both reasons.
+- **Away, `Roads::home_again` looks for home** with a wait that grows, at once after `check_now`, a change of this
+  device's own addresses or a sleep. `surroundings.rs` sees the last two without sending anything.
+- **Changing over is a reconnect to the session.** The writer does it, between two frames and with nothing left unsent, so what
+  was written went the old way, what waits for an answer is told lost, and nothing goes twice. An emergency stop is
+  written to whichever connection stands, before the change is looked at.
+- **Home has to look like the printer known before it gets anything**: `Recognition` asks two harmless questions and
+  compares with `Likeness`, the built-in network cards and the host name. `AnotherPrinter` gets nothing. An unknown likeness,
+  or a server that tells nothing before a login, gets a key only if it asks, and one that asks although this printer never
+  did is not taken at all while there is a sign-in for the way outside.
+- **What that cannot tell**: a server made to look the same, or one that wants a login first where ours does too. It would be
+  shown the key.
+- **`Place` words the two**, and `Standing::Connected` carries it.
+
+# Signing in to Cloudflare
+
+- **Managed OAuth of Cloudflare Access**, which the owner turns on: `Entrance` says where, the app registers itself, the
+  system's browser shows Cloudflare's page, and the answer comes to `landing.rs` on 127.0.0.1. The words and the
+  checks are `CloudflareSignIn` and `Errand` in `tiller-client`, for the phones too; `SignIn` in `tiller-link` does the errand.
+- **No page of `tillerd` hands over the token.** It would pass through a browser, where a script or another tab may read it, it could
+  not be renewed, and browsers stand between an https page and a program on the loopback address.
+- **What a hostile page or program can do**: with a wrong `state`, a second answer, one too late, another `Host` or anything
+  that is not a window being opened, nothing. A code it stole is worth nothing without the PKCE verifier. Every endpoint has to be
+  https, or plain http on the loopback address.
+- **`CloudflarePass` is the token, its end and what renews it**. It prints as nothing, goes to the secret store by
+  `to_be_kept`, and travels only to the address outside and only protected; the renewal goes to the token endpoint alone.
+- **Renewed a minute before its end, while away only**, one renewal at a time, and never dropped half way: Cloudflare may give a new
+  renewal token for the old one. `PassNews` tells the app to keep the new pass, or that it is over.
+- **`warning` speaks up half an hour before nothing can be renewed any more**, which is known only if Cloudflare said when.
+- **Only an answer with `cf-ray` is Cloudflare's.** Another proxy's 401 or redirect keeps its own words. A 401 or a redirect asks for
+  a sign-in, a 403 is somebody not on the list or our own door, which says why at `access.info`, 502 and 504 are a `tillerd` away, 530
+  a tunnel that is down.

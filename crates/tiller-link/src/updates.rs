@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use async_channel::Receiver;
-use tiller_client::Changes;
+use tiller_client::{Changes, CloudflarePass};
 
 use crate::{Standing, shared::Shared};
 
@@ -14,11 +14,18 @@ pub struct Updates {
 pub struct News {
     pub standing: Option<Standing>,
     pub changes: Changes,
+    pub pass: Option<PassNews>,
+}
+
+#[derive(Clone, Debug)]
+pub enum PassNews {
+    Renewed(CloudflarePass),
+    Over,
 }
 
 impl News {
     fn is_empty(&self) -> bool {
-        self.standing.is_none() && self.changes.is_empty()
+        self.standing.is_none() && self.changes.is_empty() && self.pass.is_none()
     }
 }
 

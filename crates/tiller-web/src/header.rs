@@ -1,7 +1,8 @@
 use leptos::prelude::*;
-use tiller_client::{Action, STOP_KEY, ShownJob, Tone, format};
+use tiller_client::{Action, Place, STOP_KEY, ShownJob, Tone, Topic, format};
 
 use crate::{
+    browser::hostname,
     link::{Feed, expect_link},
     parts::{
         icon::{Glyph, Icon},
@@ -37,6 +38,7 @@ pub fn Header(printer_name: Signal<String>) -> impl IntoView {
                 <p class="state" role="status" data-tone=move || state.get().0>
                     {move || state.get().1}
                 </p>
+                <WayHere />
             </div>
             <JobReadout />
             <ul class="header-heaters" aria-label="Temperatures">
@@ -45,6 +47,35 @@ pub fn Header(printer_name: Signal<String>) -> impl IntoView {
                 </For>
             </ul>
         </header>
+    }
+}
+
+#[component]
+fn WayHere() -> impl IntoView {
+    let link = expect_link();
+    let ways = link.follow(Feed::Topic(Topic::Ways), |session| session.ways().clone());
+
+    let is_away = Memo::new(move |_| ways.read().leads_away(&hostname()));
+    let page_at_home = move || {
+        ways.read().page_at_home().map(|page| {
+            view! {
+                <a class="link" href=page rel="noreferrer">
+                    "Open it at its own address"
+                </a>
+            }
+        })
+    };
+
+    view! {
+        <Show when=move || is_away.get()>
+            <details class="way-here">
+                <summary>{Place::Away.label()}</summary>
+                <div class="way-here-words">
+                    <p>{Place::A_PAGE_FROM_AWAY}</p>
+                    {page_at_home}
+                </div>
+            </details>
+        </Show>
     }
 }
 

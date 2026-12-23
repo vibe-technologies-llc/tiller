@@ -35,7 +35,53 @@ impl Address {
     }
 
     pub fn is_protected_on_the_way(&self) -> bool {
-        self.is_secure || is_this_computer(self.host())
+        self.is_secure || self.is_on_this_computer()
+    }
+
+    pub fn is_on_this_computer(&self) -> bool {
+        is_this_computer(self.host())
+    }
+
+    pub fn origin(&self) -> String {
+        let (scheme, usual_port) = if self.is_secure {
+            ("https", HTTPS_PORT)
+        } else {
+            ("http", HTTP_PORT)
+        };
+
+        if self.port == usual_port {
+            format!("{scheme}://{}", self.host)
+        } else {
+            format!("{scheme}://{}:{}", self.host, self.port)
+        }
+    }
+
+    pub(crate) fn split_off(url: &str) -> Option<(Self, String)> {
+        let (scheme, named) = url.split_once("://")?;
+        let is_secure = match scheme {
+            "https" => true,
+            "http" => false,
+            _ => return None,
+        };
+
+        let start = named.find(['/', '?']).unwrap_or(named.len());
+        let (authority, rest) = named.split_at(start);
+        let usual_port = if is_secure { HTTPS_PORT } else { HTTP_PORT };
+        let with_a_port = match authority.rsplit_once(':') {
+            Some((_, port)) if !port.contains(']') => authority.to_owned(),
+            _ => format!("{authority}:{usual_port}"),
+        };
+
+        let address = read(&format!("{scheme}://{with_a_port}"))?;
+        let path = if rest.starts_with('/') {
+            rest.to_owned()
+        } else {
+            format!("/{rest}")
+        };
+
+        path.bytes()
+            .all(|byte| byte.is_ascii_graphic())
+            .then_some((address, path))
     }
 
     pub fn host(&self) -> &str {
@@ -229,6 +275,31 @@ mod tests {
             "[fe80::1]",
         ] {
             assert!(!is_protected(text), "{text}");
+        }
+    }
+
+    #[test]
+    fn an_address_on_a_page_is_taken_apart_and_nothing_but_http_is() {
+        let split = |url| Address::split_off(url).map(|(address, path)| (address.origin(), path));
+
+        assert_eq!(
+            split("https://a.example/token?x=1"),
+            Some(("https://a.example".to_owned(), "/token?x=1".to_owned()))
+        );
+        assert_eq!(
+            split("http://127.0.0.1:81"),
+            Some(("http://127.0.0.1:81".to_owned(), "/".to_owned()))
+        );
+
+        for url in [
+            "file:///etc/passwd",
+            "javascript:alert(1)",
+            "https://",
+            "https://user@a.example/",
+            "https://a.example/a b",
+            "https://a.example/a\r\nb",
+        ] {
+            assert_eq!(split(url), None, "{url:?}");
         }
     }
 

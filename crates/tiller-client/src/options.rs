@@ -20,6 +20,7 @@ pub struct SessionOptions {
     pub history: Duration,
     pub console_entries: usize,
     pub remembered: Option<Remembered>,
+    pub learns_the_ways: bool,
 }
 
 impl SessionOptions {
@@ -33,6 +34,7 @@ impl SessionOptions {
             history: TWENTY_MINUTES,
             console_entries: CONSOLE_ENTRIES,
             remembered: None,
+            learns_the_ways: false,
         }
     }
 

@@ -115,9 +115,12 @@ impl Picture {
             return;
         };
 
+        let (address, pass) = self.connection.read(cx).is_answering_at();
+
         let wanted = Wanted {
-            address: self.connection.read(cx).address().clone(),
+            address: address.clone(),
             path,
+            pass,
             largest: LARGEST_PICTURE,
             limit: PATIENCE,
         };
