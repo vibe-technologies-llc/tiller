@@ -188,10 +188,25 @@ what has to land first. Sections are in the order to work through them, and so a
   as themselves, with an identifier of their own, for nothing. An unsigned package on each release, and `docs/phone.md` on
   signing, on renewing it before it lapses and on what a free account cannot do. **Done when** somebody other than the author
   has installed it by that page alone.
-- **[M] [needs: Live Activities, Live Updates] Widgets, shortcuts and the watch.** Widgets for the home and the lock screen in each
-  size, with one printer or several; controls for the Control Center and a tile for Android's quick settings; "How is my
-  print?" and "Pause the print" for Siri and Shortcuts. **Done when** each shows a simulated print and none sends what the app
-  itself would have asked about.
+- **[M] [needs: The iOS app] Widgets on the home screen.** Small, medium, large and those of the lock screen: the print with its
+  picture, progress and time left, temperatures, the last camera picture, several printers at once; which printer and what to
+  show is chosen on the widget itself. Pause and resume on it, whatever is asked about opens the app. In the tinted and clear
+  looks too. The system decides how often a widget is refreshed, so the bar and the time left run on by themselves and its
+  age is shown. Controls for the Control Center. **Done when** each size shows a simulated print, idle, paused and out of reach.
+- **[L] [needs: The iOS app] Siri and Shortcuts.** App Intents for what a person says: how the print is doing, how long it takes, how
+  warm it is, pause, resume, preheat, start a file by its name, show the camera. Printers, files and prints as entities, found
+  by Spotlight and by what is on screen. They work in Shortcuts and with Siri as it is on every phone, and are offered as
+  tools to Siri AI of iOS 27.3 with a skill that joins several of them; where that is missing nothing else is. **What an intent
+  does obeys `safety.md`**: starting, cancelling and heating are confirmed by the system's own question, naming the printer
+  and the file, and want an unlocked phone; a skill's text is guidance and guards nothing. Entities say nothing of a print on a
+  locked phone unless its owner allows it. **Done when** each is run from Shortcuts against a simulated print, and one that would
+  heat does nothing without a yes.
+- **[S] [needs: The iOS app] Intents known to the system.** Siri, Shortcuts and a widget's choices find intents through
+  `Metadata.appintents`, which Xcode writes and xtool on Linux does not. Recommended: a macOS runner makes it from the same
+  sources in CI, a check fails when it is older than the intents, and the build from Linux packs it. **Done when** an app built
+  on Linux shows its intents in Shortcuts.
+- **[M] [needs: The Android app] Android's widgets and tile.** The same widgets, and a tile in the quick settings. **Done when** each
+  shows a simulated print on the emulator.
 
 ## Host and safety
 
