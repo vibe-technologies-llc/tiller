@@ -24,7 +24,7 @@ use tiller_link::Standing;
 
 use self::server::Server;
 use super::*;
-use crate::{memory::Memory, ui::prepare, vault::pretend::Pretend};
+use crate::{memory::Memory, test_folder, ui::prepare, vault::pretend::Pretend};
 
 const PATIENCE: Duration = Duration::from_secs(5);
 const BETWEEN_LOOKS: Duration = Duration::from_millis(2);
@@ -35,13 +35,13 @@ const LONG_ENOUGH_TO_SAVE: Duration = Duration::from_secs(1);
 struct Bench {
     shell: Entity<Shell>,
     window: VisualTestContext,
-    folder: TempDir,
+    folder: Rc<TempDir>,
     vault: Pretend,
 }
 
 impl Bench {
     fn open(cx: &mut TestAppContext, servers: &[&Server]) -> Self {
-        let folder = tempfile::tempdir().unwrap();
+        let folder = test_folder::that_outlives_the_app(cx);
         let file = folder.path().join("desktop.toml");
 
         if !servers.is_empty() {
@@ -65,7 +65,7 @@ impl Bench {
         Self::start(cx, folder, Pretend::default())
     }
 
-    fn start(cx: &mut TestAppContext, folder: TempDir, vault: Pretend) -> Self {
+    fn start(cx: &mut TestAppContext, folder: Rc<TempDir>, vault: Pretend) -> Self {
         let memory = Memory::open(Ok(folder.path().join("desktop.toml")));
 
         let desk = cx.update(|cx| cx.new(|cx| Desk::new(memory, Rc::new(vault.clone()), cx)));

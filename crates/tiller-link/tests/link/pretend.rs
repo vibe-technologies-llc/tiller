@@ -183,6 +183,7 @@ pub fn quick() -> Timing {
     Timing {
         first_wait: Duration::from_millis(20),
         longest_wait: Duration::from_millis(50),
+        farewell: Duration::from_millis(200),
         ..Timing::default()
     }
 }

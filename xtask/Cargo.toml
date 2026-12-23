@@ -4,11 +4,21 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
+default-run = "xtask"
+
+[features]
+bindings = ["dep:anyhow", "dep:wasm-bindgen-cli-support"]
+
+[[bin]]
+name = "web-bindings"
+path = "src/bin/web-bindings.rs"
+required-features = ["bindings"]
+test = false
 
 [dependencies]
-anyhow.workspace = true
+anyhow = { workspace = true, optional = true }
 thiserror.workspace = true
-wasm-bindgen-cli-support.workspace = true
+wasm-bindgen-cli-support = { workspace = true, optional = true }
 
 [lints]
 workspace = true

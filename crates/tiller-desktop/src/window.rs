@@ -170,6 +170,7 @@ mod tests {
     use crate::{
         instance::{Claim, Timing, claim},
         memory::Memory,
+        test_folder,
         ui::prepare,
         vault::pretend::Pretend,
     };
@@ -223,7 +224,7 @@ mod tests {
 
     #[gpui::test]
     fn a_second_start_raises_the_window_and_turns_to_its_page(cx: &mut TestAppContext) {
-        let folder = tempfile::tempdir().unwrap();
+        let folder = test_folder::that_outlives_the_app(cx);
         let desk = start(&folder, cx);
 
         let window = cx.windows()[0];
@@ -241,7 +242,7 @@ mod tests {
 
     #[gpui::test]
     fn a_closed_window_comes_back_once_on_the_page_it_was_left_on(cx: &mut TestAppContext) {
-        let folder = tempfile::tempdir().unwrap();
+        let folder = test_folder::that_outlives_the_app(cx);
         let desk = start(&folder, cx);
 
         let window = cx.windows()[0];

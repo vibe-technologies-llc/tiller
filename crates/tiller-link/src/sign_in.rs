@@ -5,8 +5,8 @@ use tiller_client::{CloudflareError, CloudflarePass, Entrance, Errand, Post};
 use tokio::{
     runtime::Builder,
     select,
-    sync::mpsc,
-    time::{sleep, timeout},
+    sync::{Notify, mpsc},
+    time::timeout,
 };
 
 use crate::{
@@ -100,7 +100,9 @@ async fn sign_in(
 
     let _nobody_waits_any_more = shows.try_send(errand.page());
     let (found, mut answers) = mpsc::channel(1);
-    let mut browsers = pin!(landing.answer_browsers(&errand, found));
+    let thanked = Notify::new();
+
+    let mut browsers = pin!(landing.answer_browsers(&errand, found, &thanked));
 
     let code = select! {
         () = &mut browsers => return Err(LinkError::ServerLeft),
@@ -118,7 +120,10 @@ async fn sign_in(
         Ok(errand.granted(answered.status, &answered.body, moment())?)
     };
     let with_a_moment_for_the_browser = async {
-        let (exchanged, ()) = tokio::join!(exchanged, sleep(THE_BROWSER_IS_THANKED_WITHIN));
+        let (exchanged, _it_may_never_ask_for_the_thanks) = tokio::join!(
+            exchanged,
+            timeout(THE_BROWSER_IS_THANKED_WITHIN, thanked.notified())
+        );
 
         exchanged
     };

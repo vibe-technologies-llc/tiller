@@ -20,9 +20,12 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
 - It is the one crate that allows `unsafe`, for UniFFI's scaffolding; nothing in it is written by hand.
 - **It is built with the `mobile` profile, which unwinds**, so a panic becomes an error in the app instead
   of ending it.
-- **Bindings are generated**, by `tiller-bindgen`, and never committed or edited: `cargo run -p tiller-bindgen --
-  generate --language kotlin --language swift --no-format --out-dir <folder> target/debug/libtiller_mobile.so`, after
-  `cargo build -p tiller-mobile`. It reads the library, so an old one gives old bindings without a word.
+- **Bindings are generated**, by `tiller-bindgen`, and never committed or edited: `cargo run -p tiller-bindgen
+  --features cli -- generate --language kotlin --language swift --no-format --out-dir <folder>
+  target/debug/libtiller_mobile.so`, after `cargo rustc -p tiller-mobile --lib --crate-type cdylib`. It reads the
+  library, so an old one gives old bindings without a word.
+- **The manifest names no `crate-type`.** A phone's build asks for `cdylib` or `staticlib` itself, so that every other
+  build does not link libraries nobody loads.
 - **iOS is built from Linux with xtool**, Android with Gradle, as the owner's other apps are.
 - **Nothing needs a paid developer account.** tiller is free software and whoever uses it signs the iOS app as themselves with a
   free one, so it asks for no capability such an account lacks: no push notifications, no key of Apple's in `tillerd`, no relay

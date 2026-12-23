@@ -1,11 +1,12 @@
 use serde_json::{Value, json};
 
-use super::{Host, Installation, Presence, SimulatedPrinter, fields_of};
+use super::{Host, Installation, Presence, SimulatedPrinter};
 use crate::{
     connection::{ConnectionId, Fields, Query, Subscription},
     klippy::{Asker, Klippy},
     refusal::Refusal,
     request::Request,
+    sight::fields_of,
     version::SOFTWARE_VERSION,
 };
 

@@ -1,13 +1,13 @@
 use tiller_client::Place;
 
 use super::{roads::Road, *};
-use crate::browser::Opened;
+use crate::{browser::Opened, test_folder};
 
 const PRINTER: &str = "Printer 0";
 
 impl Bench {
     fn with_two_ways(cx: &mut TestAppContext, home: &Road, away: &Road) -> Self {
-        let folder = tempfile::tempdir().unwrap();
+        let folder = test_folder::that_outlives_the_app(cx);
 
         fs::write(
             folder.path().join("desktop.toml"),

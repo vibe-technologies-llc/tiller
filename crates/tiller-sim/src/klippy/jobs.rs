@@ -275,7 +275,9 @@ impl Klippy {
 
             Step::FinishMesh { grid, profile } => {
                 self.probe_move([None, None, Some(PROBING_HEIGHT)], PROBING_SPEED)?;
-                self.mesh.finish_calibration(grid, profile.as_deref());
+                self.mesh
+                    .change()
+                    .finish_calibration(grid, profile.as_deref());
                 self.respond_info("Mesh Bed Leveling Complete");
 
                 if let Some(profile) = profile {

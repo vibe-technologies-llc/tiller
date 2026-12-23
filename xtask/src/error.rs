@@ -36,8 +36,6 @@ pub enum XtaskError {
     },
     #[error("`{command}` failed: {status}")]
     Failed { command: String, status: ExitStatus },
-    #[error("the web app's bindings could not be generated")]
-    Bindings(#[source] anyhow::Error),
     #[error("{0} comments were found")]
     Comments(usize),
 }

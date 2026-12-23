@@ -7,7 +7,7 @@ use tokio::{
     io::{AsyncReadExt as _, AsyncWriteExt as _},
     net::{TcpListener, TcpStream},
     select,
-    sync::mpsc,
+    sync::{Notify, mpsc},
     task::JoinSet,
     time::timeout,
 };
@@ -68,6 +68,12 @@ const THANK_YOU: Reply = Reply {
     ..ANSWERED
 };
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Served {
+    NotThanked,
+    Thanked,
+}
+
 impl Landing {
     pub async fn open() -> io::Result<Self> {
         let listener = TcpListener::bind(("127.0.0.1", 0)).await?;
@@ -84,6 +90,7 @@ impl Landing {
         &self,
         errand: &Errand,
         found: mpsc::Sender<Result<Secret, CloudflareError>>,
+        thanked: &Notify,
     ) {
         let authority = self.authority();
         let mut browsers = JoinSet::new();
@@ -98,7 +105,11 @@ impl Landing {
                     }
                 }
 
-                _ = browsers.join_next(), if !browsers.is_empty() => {}
+                Some(served) = browsers.join_next() => {
+                    if matches!(served, Ok(Served::Thanked)) {
+                        thanked.notify_one();
+                    }
+                }
 
                 Some((head, browser)) = asked.recv() => {
                     let (reply, answer) = judge(&head, &authority, errand, is_answered);
@@ -176,7 +187,7 @@ fn understand<'a>(head: &'a str, authority: &str) -> Option<Asked<'a>> {
     Some(Asked { path, query })
 }
 
-async fn listen_to(mut browser: TcpStream, asks: mpsc::Sender<(String, TcpStream)>) {
+async fn listen_to(mut browser: TcpStream, asks: mpsc::Sender<(String, TcpStream)>) -> Served {
     let read = timeout(SLOWEST_BROWSER, async {
         let mut head = Vec::new();
         let mut piece = [0; 4 * 1024];
@@ -197,14 +208,22 @@ async fn listen_to(mut browser: TcpStream, asks: mpsc::Sender<(String, TcpStream
     if let Ok(Some(head)) = read.await {
         let _the_sign_in_is_over = asks.send((head, browser)).await;
     }
+
+    Served::NotThanked
 }
 
-async fn reply_to(mut browser: TcpStream, reply: Reply) {
+async fn reply_to(mut browser: TcpStream, reply: Reply) -> Served {
     let _whoever_is_slow_is_left = timeout(SLOWEST_BROWSER, async {
         browser.write_all(reply.written().as_bytes()).await?;
         browser.shutdown().await
     })
     .await;
+
+    if reply == THANK_YOU {
+        Served::Thanked
+    } else {
+        Served::NotThanked
+    }
 }
 
 impl Reply {

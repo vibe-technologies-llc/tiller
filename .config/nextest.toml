@@ -10,3 +10,4 @@ retries = 0
 [[profile.default.overrides]]
 filter = "test(within_a_second)"
 threads-required = "num-test-threads"
+priority = 100

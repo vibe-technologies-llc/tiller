@@ -115,19 +115,28 @@ impl Road {
         let named = back.strip_prefix("http://").unwrap();
         let (authority, path) = named.split_at(named.find('/').unwrap());
 
-        let mut browser = BlockingStream::connect(authority).unwrap();
-        let mut answer = String::new();
-
-        write!(
-            browser,
-            "GET {path}?code=code&state={} HTTP/1.1\r\nHost: {authority}\r\n\r\n",
-            said("state")
-        )
-        .unwrap();
-        browser.read_to_string(&mut answer).unwrap();
+        let answer = opened(
+            authority,
+            &format!("{path}?code=code&state={}", said("state")),
+        );
+        let thanks = opened(authority, "/thanks");
 
         assert!(answer.starts_with("HTTP/1.1 303"), "{answer}");
+        assert!(thanks.starts_with("HTTP/1.1 200"), "{thanks}");
     }
+}
+
+fn opened(authority: &str, target: &str) -> String {
+    let mut browser = BlockingStream::connect(authority).unwrap();
+    let mut answer = String::new();
+
+    write!(
+        browser,
+        "GET {target} HTTP/1.1\r\nHost: {authority}\r\n\r\n"
+    )
+    .unwrap();
+    browser.read_to_string(&mut answer).unwrap();
+    answer
 }
 
 impl Drop for Road {

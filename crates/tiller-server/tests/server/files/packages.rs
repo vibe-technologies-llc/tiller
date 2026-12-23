@@ -1,0 +1,239 @@
+use std::fs;
+
+use serde_json::{Value, json};
+use tiller_server::Limits;
+
+use crate::files::{
+    octoprint::cube_package,
+    printer::{Client, LONG_PRINT, Printer},
+};
+
+const NOT_A_PACKAGE: &str = "PK not really";
+
+async fn call(client: &mut Client, method: &str, params: Value) {
+    let done = client.ask(&format!("server.files.{method}"), params).await;
+
+    assert!(done["error"].is_null(), "{done}");
+}
+
+async fn next_change(client: &mut Client) -> (String, String, Option<String>) {
+    loop {
+        let message = client.receive().await;
+        let change = &message["params"][0];
+
+        if message["method"] != "notify_filelist_changed" || change["action"] == "root_update" {
+            continue;
+        }
+
+        let at = |item: &Value| {
+            Some(format!(
+                "{}/{}",
+                item["root"].as_str()?,
+                item["path"].as_str()?
+            ))
+        };
+
+        return (
+            change["action"].as_str().unwrap().to_owned(),
+            at(&change["item"]).unwrap(),
+            at(&change["source_item"]),
+        );
+    }
+}
+
+fn told(action: &str, path: &str, source: Option<&str>) -> (String, String, Option<String>) {
+    (
+        action.to_owned(),
+        path.to_owned(),
+        source.map(str::to_owned),
+    )
+}
+
+async fn slicer_of(client: &mut Client, name: &str) -> Value {
+    client
+        .ask("server.files.metadata", json!({"filename": name}))
+        .await["result"]["slicer"]
+        .take()
+}
+
+async fn listed(printer: &Printer) -> Vec<String> {
+    printer.get("/server/files/list").await.json()["result"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|file| file["path"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+#[tokio::test]
+async fn a_package_copied_moved_or_written_into_the_gcodes_is_listed_as_gcode() {
+    let printer = Printer::start().await;
+    let mut client = printer.connect().await;
+
+    printer.put("elsewhere/cube.ufp", cube_package());
+    fs::rename(printer.at("elsewhere/cube.ufp"), printer.at("config/a.ufp")).unwrap();
+
+    assert_eq!(
+        next_change(&mut client).await,
+        told("create_file", "config/a.ufp", None)
+    );
+
+    call(
+        &mut client,
+        "copy",
+        json!({"source": "config/a.ufp", "dest": "gcodes/copied.ufp"}),
+    )
+    .await;
+
+    let into_gcode = next_change(&mut client).await;
+
+    call(
+        &mut client,
+        "move",
+        json!({"source": "config/a.ufp", "dest": "gcodes/moved.ufp"}),
+    )
+    .await;
+
+    let after_the_move = next_change(&mut client).await;
+
+    printer.put("gcodes/written.ufp", cube_package());
+
+    let written = [
+        next_change(&mut client).await,
+        next_change(&mut client).await,
+    ];
+
+    assert_eq!(
+        into_gcode,
+        told(
+            "move_file",
+            "gcodes/copied.gcode",
+            Some("gcodes/copied.ufp")
+        )
+    );
+    assert_eq!(
+        after_the_move,
+        told("move_file", "gcodes/moved.gcode", Some("gcodes/moved.ufp"))
+    );
+    assert_eq!(
+        written,
+        [
+            told("create_file", "gcodes/written.ufp", None),
+            told(
+                "move_file",
+                "gcodes/written.gcode",
+                Some("gcodes/written.ufp")
+            ),
+        ]
+    );
+    assert_eq!(
+        listed(&printer).await,
+        ["copied.gcode", "moved.gcode", "written.gcode"]
+    );
+
+    for name in ["copied.gcode", "moved.gcode", "written.gcode"] {
+        assert_eq!(slicer_of(&mut client, name).await, "Cura", "{name}");
+    }
+}
+
+#[tokio::test]
+async fn packages_in_a_folder_that_arrives_and_those_there_at_the_start_are_unpacked() {
+    let home = tempfile::tempdir().unwrap();
+
+    fs::create_dir_all(home.path().join("data/gcodes")).unwrap();
+    fs::write(home.path().join("data/gcodes/early.ufp"), cube_package()).unwrap();
+
+    let printer = Printer::start_in(home, Limits::default()).await;
+    let mut client = printer.connect().await;
+
+    let at_the_start = listed(&printer).await;
+
+    printer.put("elsewhere/parts/cube.ufp", cube_package());
+    fs::rename(printer.at("elsewhere/parts"), printer.at("gcodes/parts")).unwrap();
+
+    let changes = [
+        next_change(&mut client).await,
+        next_change(&mut client).await,
+    ];
+
+    assert_eq!(at_the_start, ["early.gcode"]);
+    assert_eq!(
+        changes,
+        [
+            told("create_dir", "gcodes/parts", None),
+            told(
+                "move_file",
+                "gcodes/parts/cube.gcode",
+                Some("gcodes/parts/cube.ufp")
+            ),
+        ]
+    );
+    assert_eq!(slicer_of(&mut client, "early.gcode").await, "Cura");
+}
+
+#[tokio::test]
+async fn a_package_that_is_refused_stays_listed_and_a_whole_one_in_its_place_is_unpacked() {
+    let printer = Printer::start().await;
+    let mut client = printer.connect().await;
+
+    printer.put("gcodes/cube.ufp", NOT_A_PACKAGE);
+
+    let arrived = next_change(&mut client).await;
+
+    printer.put("gcodes/other.ufp", cube_package());
+
+    let others = [
+        next_change(&mut client).await,
+        next_change(&mut client).await,
+    ];
+
+    assert_eq!(arrived, told("create_file", "gcodes/cube.ufp", None));
+    assert_eq!(others[0], told("create_file", "gcodes/other.ufp", None));
+    assert_eq!(others[1].1, "gcodes/other.gcode");
+    assert_eq!(listed(&printer).await, ["cube.ufp", "other.gcode"]);
+    assert_eq!(printer.text("gcodes/cube.ufp"), NOT_A_PACKAGE);
+
+    printer.put("gcodes/cube.ufp", cube_package());
+
+    let changes = [
+        next_change(&mut client).await,
+        next_change(&mut client).await,
+    ];
+
+    assert_eq!(
+        changes,
+        [
+            told("modify_file", "gcodes/cube.ufp", None),
+            told("move_file", "gcodes/cube.gcode", Some("gcodes/cube.ufp")),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn a_package_that_arrives_does_not_replace_the_file_being_printed() {
+    let printer = Printer::start_beside_klipper(Limits::default()).await;
+
+    printer.put("gcodes/now.gcode", LONG_PRINT);
+    printer.starts_to_print("now.gcode").await;
+
+    let mut client = printer.connect().await;
+
+    printer.put("config/now.ufp", cube_package());
+    call(
+        &mut client,
+        "copy",
+        json!({"source": "config/now.ufp", "dest": "gcodes/now.ufp"}),
+    )
+    .await;
+    call(
+        &mut client,
+        "copy",
+        json!({"source": "config/now.ufp", "dest": "gcodes/other.ufp"}),
+    )
+    .await;
+
+    while next_change(&mut client).await.1 != "gcodes/other.gcode" {}
+
+    assert_eq!(printer.text("gcodes/now.gcode"), LONG_PRINT);
+    assert!(listed(&printer).await.iter().any(|name| name == "now.ufp"));
+}

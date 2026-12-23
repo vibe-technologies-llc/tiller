@@ -3,7 +3,9 @@ use serde_json::{Map, Value, json};
 use super::Klippy;
 use crate::{
     heater::rounded,
+    include::OBJECT_PREFIX,
     led::LED_OBJECT,
+    sight::Edition,
     toolhead::{AXIS_MAXIMUM, AXIS_MINIMUM},
     version::SOFTWARE_VERSION,
 };
@@ -69,6 +71,21 @@ impl Klippy {
             _ if self.has_loaded() => self.configured_object(name),
             _ => None,
         }
+    }
+
+    pub fn edition(&self, name: &str) -> Option<Edition> {
+        let changes = match name {
+            "gcode" | "mcu" | "heaters" => 0,
+            "configfile" => self.config.changes(),
+            "bed_mesh" => self.mesh.changes(),
+            _ if name.starts_with(OBJECT_PREFIX) => self.macros.changes(),
+            _ => return None,
+        };
+
+        Some(Edition {
+            state: self.state,
+            changes,
+        })
     }
 
     fn configured_object(&self, name: &str) -> Option<Value> {

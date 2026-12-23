@@ -48,6 +48,11 @@ async fn open(url: &str, sent_by: &str) -> String {
 
 pub async fn a_person_opens(url: &str) {
     assert!(open(url, A_PERSON).await.starts_with("HTTP/1.1 303"));
+    assert!(
+        open(&beside(url, "/thanks"), A_PERSON)
+            .await
+            .starts_with("HTTP/1.1 200")
+    );
 }
 
 async fn finish(sign_in: SignIn) -> Result<CloudflarePass, LinkError> {
@@ -98,7 +103,8 @@ async fn an_answer_with_another_state_is_refused_and_the_right_one_still_counts(
         assert!(open(&forged, A_PERSON).await.starts_with("HTTP/1.1 403"));
     }
 
-    assert!(open(&back, A_PERSON).await.starts_with("HTTP/1.1 303"));
+    a_person_opens(&back).await;
+
     assert!(finish(sign_in).await.is_ok());
 }
 
@@ -163,7 +169,8 @@ async fn an_answer_from_elsewhere_than_a_page_a_person_opened_is_refused() {
         assert!(refused.starts_with("HTTP/1.1 403"), "{refused}");
     }
 
-    assert!(open(&back, A_PERSON).await.starts_with("HTTP/1.1 303"));
+    a_person_opens(&back).await;
+
     assert!(finish(sign_in).await.is_ok());
 }
 

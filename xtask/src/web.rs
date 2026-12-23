@@ -3,8 +3,6 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use wasm_bindgen_cli_support::Bindgen;
-
 use crate::{error::XtaskError, run::run};
 
 const OUTPUT: &str = "dist/web";
@@ -43,9 +41,12 @@ pub fn build(name: Option<&str>) -> Result<(), XtaskError> {
     run(
         "cargo",
         &[
-            "build",
+            "rustc",
             "-p",
             "tiller-web",
+            "--lib",
+            "--crate-type",
+            "cdylib",
             "--target",
             "wasm32-unknown-unknown",
             "--profile",
@@ -63,11 +64,23 @@ pub fn build(name: Option<&str>) -> Result<(), XtaskError> {
         source,
     })?;
 
-    Bindgen::new()
-        .input_path(Path::new(WASM_BUILDS).join(folder).join(WASM_FILE))
-        .web(true)
-        .and_then(|bindgen| bindgen.typescript(false).generate(output))
-        .map_err(XtaskError::Bindings)?;
+    run(
+        "cargo",
+        &[
+            "run",
+            "--package",
+            "xtask",
+            "--features",
+            "bindings",
+            "--bin",
+            "web-bindings",
+            "--target-dir",
+            "target/xtask",
+            "--",
+            &format!("{WASM_BUILDS}/{folder}/{WASM_FILE}"),
+            OUTPUT,
+        ],
+    )?;
 
     for name in PAGE_FILES {
         copy(

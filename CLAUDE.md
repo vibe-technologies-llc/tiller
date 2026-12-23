@@ -41,7 +41,7 @@ Every app speaks the Moonraker API, so it also works against a stock Moonraker.
 | `crates/tiller-sim` | `tiller-sim`, a pretend Klipper for tests and for working without a printer |
 | `klipper/` | Macros installed into Klipper's configuration |
 | `packaging/` | Debian/Ubuntu, Fedora and Arch packages, the systemd unit, the container and its switch |
-| `xtask/` | `cargo xtask`: the checks and the web build |
+| `xtask/` | `cargo xtask`: the checks, the web build and, behind a feature, the wasm bindings |
 | `docs/purging.md` | Adaptive purging, parking and meshing, for the printer's owner |
 | `docs/remote.md` | Reaching a printer from outside through Cloudflare, for its owner |
 | `docs/notices.md` | Being told on a phone when a print ends, for the printer's owner |
@@ -86,6 +86,7 @@ Every app speaks the Moonraker API, so it also works against a stock Moonraker.
 | The running desktop app as an MCP server | `cargo run -p tiller-desktop -- mcp` |
 
 The website needs the `wasm32-unknown-unknown` target; `wasm-bindgen` comes with `xtask`.
+Build output piles up as dependencies and code change: `cargo clean` now and then, a full build takes about a minute.
 
 ## Skills
 
@@ -104,7 +105,8 @@ The website needs the `wasm32-unknown-unknown` target; `wasm-bindgen` comes with
 | `roadmap.md` | How `docs/ROADMAP.md` is kept (always loaded) |
 | `safety.md` | What may be sent to a printer, and when (always loaded) |
 | `architecture.md` | Which crate may depend on which, and where a thing belongs |
-| `dependencies.md` | Versions, pure Rust, the choices already made |
+| `dependencies.md` | Versions, pure Rust, the choices already made, the profile of a development build |
+| `tests.md` | One binary per crate, what keeps the tests fast |
 | `moonraker-api.md` | Compatibility: names, shapes, codes, where the reference is |
 | `server.md` | Registry, components, connections, who may come in, the door to Cloudflare, notices, configuration |
 | `store.md` | Tables, schema, migrations |

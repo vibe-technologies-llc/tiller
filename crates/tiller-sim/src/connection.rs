@@ -3,7 +3,10 @@ use std::collections::BTreeMap;
 use serde_json::{Map, Value};
 use tiller_protocol::calls::printer::ObjectSelection;
 
-use crate::refusal::Refusal;
+use crate::{
+    refusal::Refusal,
+    sight::{Edition, Sight},
+};
 
 pub type Fields = Map<String, Value>;
 
@@ -22,6 +25,7 @@ pub struct Subscription {
     pub query: Query,
     template: Fields,
     known: BTreeMap<String, Fields>,
+    editions: BTreeMap<String, Edition>,
 }
 
 impl Subscription {
@@ -30,20 +34,32 @@ impl Subscription {
             query,
             template,
             known,
+            editions: BTreeMap::new(),
         }
     }
 
-    pub fn update(&mut self, now: f64, current: BTreeMap<String, Fields>) -> Option<Value> {
-        let status: Fields = current
-            .iter()
-            .filter_map(|(object, fields)| {
-                let changed = changes(self.known.get(object)?, fields);
+    pub fn update(&mut self, now: f64, sight: &mut Sight) -> Option<Value> {
+        let mut status = Map::new();
 
-                (!changed.is_empty()).then(|| (object.clone(), Value::Object(changed)))
-            })
-            .collect();
+        for (name, wanted) in &self.query.0 {
+            let edition = sight.edition(name);
 
-        self.known = current;
+            if edition.is_some() && self.editions.get(name) == edition.as_ref() {
+                continue;
+            }
+
+            if let Some(known) = self.known.get_mut(name) {
+                let changed = take_changes(known, sight.fields(name), wanted.as_deref());
+
+                if !changed.is_empty() {
+                    status.insert(name.clone(), Value::Object(changed));
+                }
+            }
+
+            if let Some(edition) = edition {
+                self.editions.insert(name.clone(), edition);
+            }
+        }
 
         (!status.is_empty()).then(|| {
             with_params(
@@ -96,10 +112,6 @@ impl Query {
     pub fn selection(&self) -> &ObjectSelection {
         &self.0
     }
-
-    pub fn objects(&self) -> impl Iterator<Item = &str> {
-        self.0.keys().map(String::as_str)
-    }
 }
 
 pub fn with_params(template: &Fields, params: Fields) -> Value {
@@ -123,6 +135,31 @@ fn wanted_fields(wanted: &Value) -> Result<Option<Vec<String>>, Refusal> {
 
         _ => Err(Refusal::InvalidArgument),
     }
+}
+
+fn take_changes(known: &mut Fields, current: &Fields, wanted: Option<&[String]>) -> Fields {
+    let Some(wanted) = wanted else {
+        let changed = changes(known, current);
+
+        if !changed.is_empty() {
+            known.clone_from(current);
+        }
+
+        return changed;
+    };
+
+    let mut changed = Map::new();
+
+    for field in wanted {
+        let value = current.get(field).unwrap_or(&Value::Null);
+
+        if known.get(field) != Some(value) {
+            known.insert(field.clone(), value.clone());
+            changed.insert(field.clone(), value.clone());
+        }
+    }
+
+    changed
 }
 
 fn changes(known: &Fields, current: &Fields) -> Fields {
@@ -150,12 +187,29 @@ mod tests {
 
     #[test]
     fn a_field_that_went_away_is_sent_as_null() {
-        let known = fields(json!({"speed": 1.0, "rpm": 900, "mode": "auto"}));
+        let mut known = fields(json!({"speed": 1.0, "rpm": 900, "mode": "auto"}));
         let current = fields(json!({"speed": 1.0, "rpm": 950}));
 
         assert_eq!(
-            changes(&known, &current),
+            take_changes(&mut known, &current, None),
             fields(json!({"rpm": 950, "mode": null}))
+        );
+        assert_eq!(take_changes(&mut known, &current, None), Fields::new());
+    }
+
+    #[test]
+    fn only_the_fields_asked_for_are_sent_and_each_change_once() {
+        let mut known = fields(json!({"speed": 1.0, "mode": null}));
+        let current = fields(json!({"speed": 0.5, "rpm": 950}));
+        let wanted = ["speed".to_owned(), "mode".to_owned()];
+
+        assert_eq!(
+            take_changes(&mut known, &current, Some(&wanted)),
+            fields(json!({"speed": 0.5}))
+        );
+        assert_eq!(
+            take_changes(&mut known, &current, Some(&wanted)),
+            Fields::new()
         );
     }
 

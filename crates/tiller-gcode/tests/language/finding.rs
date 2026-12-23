@@ -3,7 +3,7 @@ use std::sync::LazyLock;
 use proptest::prelude::*;
 use tiller_gcode::language::{OwnInstruction, Reference};
 
-use crate::REFERENCE;
+use crate::{REFERENCE, lines::text};
 
 const ASKED: [(&str, &str); 75] = [
     ("wait for bed", "M190"),
@@ -163,7 +163,7 @@ fn nothing_is_found_for_nothing() {
 proptest! {
     #[test]
     fn any_words_find_the_same_every_time_and_no_more_than_asked_for(
-        asked in "\\PC{0,60}",
+        asked in text("\\PC{0,60}"),
         at_most in 0usize..8,
     ) {
         let one = names(&REFERENCE, &asked, at_most);

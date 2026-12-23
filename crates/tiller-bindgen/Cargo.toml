@@ -8,10 +8,14 @@ publish.workspace = true
 [[bin]]
 name = "tiller-bindgen"
 path = "src/main.rs"
+required-features = ["cli"]
 test = false
 
+[features]
+cli = ["dep:uniffi"]
+
 [dependencies]
-uniffi = { workspace = true, features = ["cli"] }
+uniffi = { workspace = true, features = ["cli"], optional = true }
 
 [lints]
 workspace = true

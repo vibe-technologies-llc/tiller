@@ -1,6 +1,11 @@
 use std::{fs, path::Path};
 
-use proptest::{collection::vec, prelude::*, sample::select};
+use proptest::{
+    collection::vec,
+    prelude::*,
+    sample::select,
+    string::{RegexGeneratorStrategy, string_regex},
+};
 
 const NAMES: [&str; 36] = [
     "G1",
@@ -178,18 +183,22 @@ fn joined(
         .boxed()
 }
 
+pub fn text(pattern: &str) -> RegexGeneratorStrategy<String> {
+    string_regex(pattern).unwrap()
+}
+
 pub fn line() -> impl Strategy<Value = String> {
     let name = prop_oneof![
         8 => select(&NAMES[..]).prop_map(str::to_owned),
         1 => Just(String::new()),
-        1 => "[ -~]{0,12}",
+        1 => text("[ -~]{0,12}"),
     ];
 
     prop_oneof![
         12 => joined(name, WORDS.to_vec()),
-        1 => "[ \t]{0,3}\r?\n",
-        1 => "[A-Z0-9_ =;#*\"'\\\\.{}%]{0,24}\n",
-        1 => "\\PC{0,24}\n",
+        1 => text("[ \t]{0,3}\r?\n"),
+        1 => text("[A-Z0-9_ =;#*\"'\\\\.{}%]{0,24}\n"),
+        1 => text("\\PC{0,24}\n"),
     ]
 }
 

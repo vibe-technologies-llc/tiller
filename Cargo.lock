@@ -7017,7 +7017,6 @@ name = "tiller-macros"
 version = "0.1.0"
 dependencies = [
  "minijinja",
- "parking_lot 0.13.0",
  "proptest",
  "serde",
  "serde_json",

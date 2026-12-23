@@ -15,13 +15,6 @@ impl MacroSection {
         Self::read_all(file).remove(0)
     }
 
-    pub fn named(file: MacroFile, name: &str) -> Self {
-        Self::read_all(file)
-            .into_iter()
-            .find(|section| section.name == name)
-            .unwrap()
-    }
-
     pub fn read_all(file: MacroFile) -> Vec<Self> {
         file.contents
             .split("\n[")

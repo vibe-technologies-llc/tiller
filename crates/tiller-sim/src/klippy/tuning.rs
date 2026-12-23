@@ -206,7 +206,7 @@ impl Klippy {
             line: command.line().to_owned(),
         })?;
 
-        self.macros.set(&name, variable, value);
+        self.macros.change().set(&name, variable, value);
 
         DONE
     }
@@ -218,7 +218,7 @@ impl Klippy {
             return Err(Refusal::EmptyMeshParameter { name: "PROFILE" });
         }
 
-        self.mesh.begin_calibration();
+        self.mesh.change().begin_calibration();
 
         let asked = asked_area(command)?;
         let steps = match self.adapted_area(command, asked.count)? {
@@ -309,7 +309,7 @@ impl Klippy {
         }
 
         match action {
-            "LOAD" if !self.mesh.load(profile) => {
+            "LOAD" if !self.mesh.change().load(profile) => {
                 return Err(Refusal::UnknownMeshProfile {
                     name: profile.to_owned(),
                 });
@@ -328,7 +328,7 @@ impl Klippy {
     }
 
     pub(super) fn save_mesh(&mut self, profile: &str) {
-        if !self.mesh.save(profile) {
+        if !self.mesh.change().save(profile) {
             self.respond_info(&format!(
                 "Unable to save to profile [{profile}], the bed has not been probed"
             ));
@@ -341,7 +341,7 @@ impl Klippy {
             .get(profile)
             .map(Surface::written_options);
 
-        self.config.change(mesh_section(profile), options);
+        self.config.change().change(mesh_section(profile), options);
         self.respond_info(&format!(
             "Bed Mesh state has been saved to profile [{profile}]\n\
              for the current session.  The SAVE_CONFIG command will\n\
@@ -350,12 +350,12 @@ impl Klippy {
     }
 
     fn remove_mesh(&mut self, profile: &str) {
-        if !self.mesh.remove(profile) {
+        if !self.mesh.change().remove(profile) {
             self.respond_info(&format!("No profile named [{profile}] to remove"));
             return;
         }
 
-        self.config.change(mesh_section(profile), None);
+        self.config.change().change(mesh_section(profile), None);
         self.respond_info(&format!(
             "Profile [{profile}] removed from storage for this session.\n\
              The SAVE_CONFIG command will update the printer\n\

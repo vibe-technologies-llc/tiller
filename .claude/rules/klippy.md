@@ -66,6 +66,9 @@ added to the simulator, never mocked in the test.
 - **Time moves only in `Simulator::advance`.** What was written to the socket before the call is read
   before time moves, so a test needs no settling. Awaiting a script that waits on heat, or on more than a
   second of queued moves, hangs until something advances: send it, advance, then read the reply.
+- **An object that did not change costs nothing.** `Klippy::edition` tells the big ones apart by a count of their
+  changes, and `Sight` builds each at most once a tick. The configuration, the mesh and the macros' variables are
+  `Counted`, changed only through `change()`; a new big object joins them.
 - What must first cross another task, such as `tillerd`, is awaited with `Simulator::until`.
 - **`SimulatedPrinter` is the state machine**, without sockets or clocks: requests and elapsed time in,
   `Effect`s out. `Klippy` in it is one run of the host and is thrown away at a restart; `Plant` is what

@@ -12,6 +12,7 @@ use crate::{
     plant::{Plant, Powers, SENSOR_PERIOD},
     refusal::Refusal,
     request::{Request, answer},
+    sight::Sight,
 };
 
 const STATUS_PERIOD: Duration = SENSOR_PERIOD;
@@ -427,36 +428,19 @@ impl SimulatedPrinter {
             return;
         };
         let now = self.now.as_secs_f64();
-        let mut objects: BTreeMap<String, Fields> = BTreeMap::new();
+        let mut sight = Sight::of(klippy);
 
         for (connection, known) in &mut self.connections {
             let Some(subscription) = &mut known.subscription else {
                 continue;
             };
 
-            for name in subscription.query.objects() {
-                if !objects.contains_key(name) {
-                    objects.insert(name.to_owned(), fields_of(klippy, name));
-                }
-            }
-
-            let current = subscription
-                .query
-                .answer(|name| objects.get(name).cloned().unwrap_or_default());
-
-            if let Some(message) = subscription.update(now, current) {
+            if let Some(message) = subscription.update(now, &mut sight) {
                 self.effects.push(Effect::Send {
                     connection: *connection,
                     message,
                 });
             }
         }
-    }
-}
-
-fn fields_of(klippy: &Klippy, name: &str) -> Fields {
-    match klippy.object(name) {
-        Some(Value::Object(fields)) => fields,
-        _ => Map::new(),
     }
 }

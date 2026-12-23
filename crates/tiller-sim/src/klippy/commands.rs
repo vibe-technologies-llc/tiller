@@ -220,7 +220,7 @@ impl Klippy {
             "SET_GCODE_VARIABLE" => self.set_variable(command),
             "BED_MESH_CALIBRATE" => self.calibrate_mesh(command, job),
             "BED_MESH_PROFILE" => self.manage_mesh_profile(command),
-            "BED_MESH_CLEAR" => done(|| self.mesh.clear()),
+            "BED_MESH_CLEAR" => done(|| self.mesh.change().clear()),
 
             "M73" => self.set_progress(command),
             "M117" => done(|| self.display.show(command.raw_parameters_after("M117"))),

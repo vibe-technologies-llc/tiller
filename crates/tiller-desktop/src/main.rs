@@ -10,6 +10,8 @@ mod folders;
 mod instance;
 mod memory;
 mod preferences;
+#[cfg(test)]
+mod test_folder;
 mod ui;
 mod vault;
 mod window;

@@ -8,6 +8,15 @@ const WEB: [&str; 5] = [
     "--target",
     "wasm32-unknown-unknown",
 ];
+const TOOLS: [&str; 7] = [
+    "clippy",
+    "-p",
+    "xtask",
+    "-p",
+    "tiller-bindgen",
+    "--features",
+    "xtask/bindings,tiller-bindgen/cli",
+];
 
 pub fn check() -> Result<(), XtaskError> {
     look_for_comments(&[])?;
@@ -17,5 +26,6 @@ pub fn check() -> Result<(), XtaskError> {
 
     run("cargo", &[&native[..], &DENY_WARNINGS].concat())?;
     run("cargo", &[&WEB[..], &DENY_WARNINGS].concat())?;
+    run("cargo", &[&TOOLS[..], &DENY_WARNINGS].concat())?;
     run("cargo", &["nextest", "run", "--workspace"])
 }

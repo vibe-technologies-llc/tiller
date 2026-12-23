@@ -17,6 +17,7 @@ use crate::{
     desk::Desk,
     instance::{Claim, claim},
     memory::Memory,
+    test_folder,
     ui::{Shown, prepare},
     vault::pretend::Pretend,
     window::TheWindow,
@@ -188,7 +189,7 @@ fn without_the_app_the_tools_are_listed_and_each_says_that_it_is_not_running(
 
 #[gpui::test]
 fn a_client_comes_in_once_the_person_lets_it_and_goes_when_ended(cx: &mut TestAppContext) {
-    let folder = tempfile::tempdir().unwrap();
+    let folder = test_folder::that_outlives_the_app(cx);
     let desk = start(&folder, cx);
     let mut client = Client::start(&folder);
 

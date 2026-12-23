@@ -2,13 +2,16 @@
 paths:
   - "crates/tiller-web/**"
   - "xtask/src/web.rs"
+  - "xtask/src/bin/web-bindings.rs"
 ---
 
 # The website
 
 Leptos, client-side only, for any browser on any device: the way in when the desktop app is not
 installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies `index.html`,
-`tiller.css` and the fonts into `dist/web`, which `tillerd` embeds.
+`tiller.css` and the fonts into `dist/web`, which `tillerd` embeds. The bindings are written by a second binary of
+`xtask`, `web-bindings`, behind the feature `bindings`, so that `cargo xtask` and the workspace build without
+`wasm-bindgen-cli-support`. `tiller-web` is an ordinary library; `xtask` asks for the `cdylib` itself.
 
 - **It talks to the host it was loaded from**, over one WebSocket carrying a `Session`.
 - **Layouts work from 360 px up.** The sidebar becomes a bar at the bottom on a phone, and touch targets

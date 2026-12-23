@@ -10,7 +10,6 @@ tiller-config.workspace = true
 
 [dev-dependencies]
 minijinja.workspace = true
-parking_lot.workspace = true
 proptest.workspace = true
 serde.workspace = true
 serde_json.workspace = true

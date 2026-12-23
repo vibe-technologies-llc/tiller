@@ -1,10 +1,8 @@
-use std::sync::Arc;
+use std::{cell::RefCell, collections::BTreeMap, sync::LazyLock};
 
 use minijinja::{Environment, Error, ErrorKind, syntax::SyntaxConfig, value::Serde};
-use parking_lot::Mutex;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
-use tiller_macros::PURGE;
 
 use crate::{
     printer::{Call, Printer},
@@ -61,15 +59,15 @@ pub fn render_park(printer: &Printer, call: &Call) -> Rendered {
     )
 }
 
-pub fn render_macro(name: &str, printer: &Printer, call: &Call) -> Rendered {
-    let section = MacroSection::named(PURGE, name);
-    let mut purge_variables = MacroSection::read(PURGE).variables();
+struct Purge {
+    environment: Environment<'static>,
+    variables: BTreeMap<String, BTreeMap<String, Value>>,
+}
 
-    purge_variables.extend(call.variables.clone());
+static PURGE_FILE: LazyLock<Vec<MacroSection>> =
+    LazyLock::new(|| MacroSection::read_all(tiller_macros::PURGE));
 
-    let messages = Arc::new(Mutex::new(Vec::new()));
-    let refusal = Arc::new(Mutex::new(None));
-
+static COMPILED: LazyLock<Purge> = LazyLock::new(|| {
     let mut environment = Environment::new();
 
     environment.set_syntax(
@@ -79,22 +77,44 @@ pub fn render_macro(name: &str, printer: &Printer, call: &Call) -> Rendered {
             .build()
             .unwrap(),
     );
-    environment.add_function("action_respond_info", {
-        let messages = Arc::clone(&messages);
-
-        move |message: String| {
-            messages.lock().push(message);
-            ""
-        }
+    environment.add_function("action_respond_info", |message: String| {
+        SAID.with_borrow_mut(|said| said.messages.push(message));
+        ""
     });
-    environment.add_function("action_raise_error", {
-        let refusal = Arc::clone(&refusal);
-
-        move |message: String| {
-            *refusal.lock() = Some(message);
-            Err::<String, _>(Error::new(ErrorKind::InvalidOperation, "refused"))
-        }
+    environment.add_function("action_raise_error", |message: String| {
+        SAID.with_borrow_mut(|said| said.refusal = Some(message));
+        Err::<String, _>(Error::new(ErrorKind::InvalidOperation, "refused"))
     });
+
+    for section in PURGE_FILE.iter() {
+        environment
+            .add_template(&section.name, section.gcode())
+            .unwrap();
+    }
+
+    Purge {
+        environment,
+        variables: PURGE_FILE
+            .iter()
+            .map(|section| (section.name.clone(), section.variables()))
+            .collect(),
+    }
+});
+
+#[derive(Default)]
+struct Said {
+    messages: Vec<String>,
+    refusal: Option<String>,
+}
+
+thread_local! {
+    static SAID: RefCell<Said> = RefCell::default();
+}
+
+pub fn render_macro(name: &str, printer: &Printer, call: &Call) -> Rendered {
+    let mut purge_variables = COMPILED.variables["TILLER_PURGE"].clone();
+
+    purge_variables.extend(call.variables.clone());
 
     let mut status = printer.status();
 
@@ -103,7 +123,7 @@ pub fn render_macro(name: &str, printer: &Printer, call: &Call) -> Rendered {
     let mut context: Map<String, Value> = if name == "TILLER_PURGE" {
         purge_variables.into_iter().collect()
     } else {
-        section.variables().into_iter().collect()
+        COMPILED.variables[name].clone().into_iter().collect()
     };
 
     context.insert("printer".to_owned(), status);
@@ -113,9 +133,11 @@ pub fn render_macro(name: &str, printer: &Printer, call: &Call) -> Rendered {
         serde_json::to_value(&call.params).unwrap(),
     );
 
-    let output = environment.render_str(section.gcode(), Serde(context));
-    let refusal = refusal.lock().take();
-    let messages = std::mem::take(&mut *messages.lock());
+    SAID.take();
+
+    let template = COMPILED.environment.get_template(name).unwrap();
+    let output = template.render(Serde(context));
+    let Said { messages, refusal } = SAID.take();
 
     let text = match output {
         Ok(text) => text,

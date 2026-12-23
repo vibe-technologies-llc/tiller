@@ -70,6 +70,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Lint
         run: cargo clippy -p tiller-web --target wasm32-unknown-unknown --locked -- -D warnings
+      - name: Lint the tools
+        run: cargo clippy -p xtask -p tiller-bindgen --features xtask/bindings,tiller-bindgen/cli --locked -- -D warnings
       - name: Build
         run: cargo xtask web
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

@@ -43,6 +43,13 @@ paths:
 | Outgoing TLS | `rustls` with `ring` | `graviola` needs AES instructions a Pi 4 lacks; `aws-lc` is a heavier C build |
 | Whom outgoing TLS trusts | `webpki-roots` | The same on every system, with nothing Unix-only |
 
+- **A development build optimises only what the tests spend their time in**: hashing, RSA, templates, JSON, pictures,
+  `tiller-gcode` and `tiller-sim`, each named in the root `Cargo.toml`. Everything at `opt-level = 2` took three times as
+  long to build. A crate joins the list when a profile of the tests shows it, measured both ways.
+- **No debug information in a development build**; a panic still says its file and line. For line numbers in a backtrace
+  or for a debugger, `CARGO_PROFILE_DEV_DEBUG=line-tables-only` or `full`.
+- **A heavy dependency of a tool is optional**, behind the `required-features` of its binary: `web-bindings` of `xtask`,
+  `tiller-bindgen`. `--workspace` leaves those out, so `cargo xtask check` lints them by name.
 - A `gpui` bump is its own commit, with gpui's recommended `[patch.crates-io]` entries kept in step.
 - **`rustls` deprecates its `ring` provider** for lacking post-quantum key exchange. `trust.rs` in
   `tiller-link` and `way_out.rs` in `tiller-server`, which cannot use the former, are the places that name it, behind an

@@ -1,6 +1,7 @@
 mod command;
 mod config_file;
 mod connection;
+mod counted;
 mod display;
 mod error;
 mod exclude_object;
@@ -22,6 +23,7 @@ mod printer;
 mod refusal;
 mod request;
 mod sd_card;
+mod sight;
 mod simulator;
 mod socket;
 mod toolhead;

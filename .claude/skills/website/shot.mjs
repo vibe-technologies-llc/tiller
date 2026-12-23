@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -97,5 +97,9 @@ try {
   await writeFile(output, Buffer.from(data, "base64"));
   socket.close();
 } finally {
+  const gone = new Promise((done) => firefox.once("exit", done));
+
   firefox.kill();
+  await gone;
+  await rm(profile, { recursive: true, force: true, maxRetries: 5 });
 }
