@@ -5,7 +5,10 @@ use serde_json::json;
 use tempfile::TempDir;
 
 use super::*;
-use crate::{GcodeFile, GcodeStamp, SCHEMA, schema::GCODE_FILES};
+use crate::{
+    GcodeFile, GcodeStamp, KnownProcess, LastPrint, SCHEMA,
+    schema::{GCODE_FILES, LAST_PRINT},
+};
 
 struct Bench {
     store: Store,
@@ -522,13 +525,15 @@ fn compacting_gives_back_the_room_and_keeps_the_rest() {
 }
 
 #[test]
-fn every_table_goes_into_a_backup() {
+fn every_table_goes_into_a_backup_but_what_holds_only_now() {
     let bench = Bench::new();
 
     bench.store.back_up(&backup("all.db")).unwrap();
 
     let restored = bench.store.restore(&backup("all.db")).unwrap();
-    let copied = restored.tables.into_iter().chain(["about".to_owned()]);
+    let not_copied = ["about", "last_print"].map(str::to_owned);
+
+    let copied = restored.tables.into_iter().chain(not_copied);
 
     assert_eq!(
         tables_of(&bench.store.database),
@@ -886,4 +891,95 @@ fn a_store_that_knew_users_but_no_gcode_files_keeps_its_users() {
 
     assert_eq!(keys_of(&store), ada);
     assert_eq!(store.gcode_stamps().unwrap(), []);
+}
+
+fn print_of(file: &str) -> LastPrint {
+    LastPrint {
+        file: Some(file.to_owned()),
+        klipper: Some(KnownProcess {
+            id: 812,
+            started: 4711,
+            boot: "7c9f0c3e".to_owned(),
+        }),
+        out_of_reach_since: None,
+    }
+}
+
+#[test]
+fn the_last_print_is_there_after_reopening_until_it_is_taken_back() {
+    let Bench { store, home } = Bench::new();
+    let without_details = LastPrint {
+        file: None,
+        klipper: None,
+        out_of_reach_since: Some(1_706_359_465.5),
+    };
+
+    assert_eq!(store.last_print().unwrap(), None);
+
+    store.keep_last_print(Some(&print_of("a.gcode"))).unwrap();
+    store.keep_last_print(Some(&print_of("b.gcode"))).unwrap();
+    drop(store);
+
+    let store = Store::open(home.path(), Bounds::default()).unwrap();
+
+    assert_eq!(store.last_print().unwrap(), Some(print_of("b.gcode")));
+
+    store.keep_last_print(Some(&without_details)).unwrap();
+
+    assert_eq!(store.last_print().unwrap(), Some(without_details));
+
+    store.keep_last_print(None).unwrap();
+
+    assert_eq!(store.last_print().unwrap(), None);
+}
+
+#[test]
+fn a_print_in_a_backup_is_no_print_now() {
+    let bench = Bench::new();
+
+    bench
+        .store
+        .keep_last_print(Some(&print_of("then.gcode")))
+        .unwrap();
+    bench.store.back_up(&backup("one.db")).unwrap();
+    fs::copy(bench.home.path().join(FILE), bench.backup_path("copied.db")).unwrap();
+    bench.store.keep_last_print(None).unwrap();
+
+    for name in ["one.db", "copied.db"] {
+        bench.store.restore(&backup(name)).unwrap();
+
+        assert_eq!(bench.store.last_print().unwrap(), None, "{name}");
+    }
+}
+
+#[test]
+fn a_store_from_before_the_last_print_was_kept_is_brought_along() {
+    let Bench { store, home } = Bench::new();
+    let files = [("a.gcode".to_owned(), Some(gcode_file(1)))];
+
+    store.keep_gcode_files(&files).unwrap();
+
+    let write = store.database.begin_write().unwrap();
+
+    assert!(write.delete_table(LAST_PRINT).unwrap());
+
+    write
+        .open_table(ABOUT)
+        .unwrap()
+        .insert(SCHEMA_KEY, 3)
+        .unwrap();
+    write.commit().unwrap();
+    drop(store);
+
+    let store = Store::open(home.path(), Bounds::default()).unwrap();
+
+    assert_eq!(store.last_print().unwrap(), None);
+    assert_eq!(
+        store.gcode_files(["a.gcode"]).unwrap(),
+        [Some(gcode_file(1))]
+    );
+
+    store.keep_last_print(Some(&print_of("a.gcode"))).unwrap();
+
+    assert_eq!(store.last_print().unwrap(), Some(print_of("a.gcode")));
 }

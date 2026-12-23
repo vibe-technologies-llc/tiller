@@ -23,6 +23,8 @@ paths:
 - **The same list stands in `packaging/tillerd.rules`**; a test compares the two. Change both.
 - **Klipper's unit is the one its process runs in**, from the control group of the `process_id` Klipper tells, remembered
   after it is gone. It counts as Klipper whatever its name, so a print protects it. `klipper` until then.
+- **A `Process` is a number, its start time and the boot**, since numbers are used again. `look_for` says `Gone` only
+  when that is certain, a zombie included; what cannot be read is `OutOfSight`.
 - **Every service of Klipper's kind is refused during a print**, `klipper_mcu` included. The check comes last, after
   everything that waits.
 - **We may be restarted, never stopped or started from here.** `moonraker` means us, since clients say so.

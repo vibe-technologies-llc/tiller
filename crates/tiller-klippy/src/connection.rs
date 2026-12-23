@@ -25,7 +25,7 @@ pub async fn keep_connected(link: Arc<Link>) {
 }
 
 async fn follow(link: &Link, reader: SocketReader, writer: SocketWriter) -> KlippyError {
-    link.opened();
+    link.opened(reader.listening_process());
 
     tokio::select! {
         end = read_all(link, reader) => end,

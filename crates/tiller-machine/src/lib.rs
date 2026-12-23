@@ -5,6 +5,7 @@ mod kernel;
 mod machine;
 mod manager;
 mod network;
+mod process;
 mod sampler;
 mod sd_card;
 mod serial;
@@ -24,6 +25,7 @@ pub use self::{
     kernel::{Address, Camera, Kernel, NoKernel, RunningKernel},
     machine::{Machine, Moment},
     manager::{Answer, NoServiceManager, ServiceManager, Unit},
+    process::{Process, Sighting},
     sampler::Load,
     services::{AllowedServices, Deed, PowerAction, Service, ServiceAction, ServiceKind},
     systemd::Systemd,

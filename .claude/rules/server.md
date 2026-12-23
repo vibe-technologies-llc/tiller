@@ -107,6 +107,12 @@ only for a parameter typed `Value`, which gets what was sent.
   front of whatever safety.md refuses, and `Files` asks it through `Usage` (files.md). What Klipper
   has not told yet counts as a print. A start of ours counts from the call on, not from the status that shows it a
   quarter of a second later; check and mark are one step, so of two starts at once one is refused.
+- **`print/memory.rs` remembers the last print Klipper told of**, for when Klipper is out of reach; `current()` learns
+  from the snapshot at each call, so nothing remembered outlives a word from Klipper. A start whose answer was lost with
+  the link is remembered too. `print/follow.rs` keeps it in the store as it changes, never when stopping, and looks for
+  Klipper's process every second while the link is down. A process still there holds the print without end: the
+  way out is ending it on the host. One out of sight is given `Limits::print_out_of_sight`, by the wall clock, which a
+  restart does not extend.
 - **`print.start` is refused while a print is on**, by us: Klipper's `SD busy` waits behind the command being
   printed, and would become a late start if the print ended with it.
 - **An upload with `print=true` calls `printer.print.start`** once it is stored, gate included. Whatever refuses the

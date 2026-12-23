@@ -24,6 +24,8 @@ exposes; everything with a shape of its own gets its own table in `schema.rs`.
   cache is ours to set: by default it grows to 1 GiB.
 
 - `gcode_files` maps a path in `gcodes` to the file's stamp, uuid and metadata as JSON (files.md).
+- `last_print` holds one row while a print is on: its file, Klipper's process, and since when Klipper is out of reach
+  (server.md).
 
 ## Items
 
@@ -46,6 +48,7 @@ exposes; everything with a shape of its own gets its own table in `schema.rs`.
 ## Backups
 
 - **A new table goes into `replace_all_but_about`**, or backups lose it. A test compares the two.
+  `last_print` is emptied there instead, both ways: a print in a backup is no print now.
 - They are in `backup/database`, Moonraker's folder, so its SQLite files may lie beside ours: listed and deletable, but
   not restored. `BackupName` is the only way an outside name gets there; a link in there is no backup.
 - A backup is written from one read transaction into a new file and renamed into place.

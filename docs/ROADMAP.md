@@ -18,10 +18,6 @@ what has to land first. Sections are in the order to work through them, and so a
 
 ## Foundations
 
-- **[S] A dropped link during a print.** Until `tillerd` is connected to Klipper again, `print()` knows of no print, so
-  the file being printed is unprotected and what `safety.md` refuses is allowed. A print that was on when the link
-  dropped counts as one until Klipper says otherwise, or its process is known to be gone. **Done when** a simulated
-  print keeps its file and refuses a reboot while the link is cut and `tillerd` restarts.
 - **[S] Printer endpoints on a real Klipper.** Only the simulator has been tried. **Done when**, with the owner present,
   Mainsail and KlipperScreen run a print through `tillerd`, and
   OrcaSlicer's "upload and print" prints.

@@ -1,6 +1,7 @@
 use serde::Deserialize;
 use serde_json::{Map, Value};
 use tiller_files::RelativePath;
+use tiller_klippy::KlippyError;
 
 use super::{ask, run};
 use crate::{ApiError, Context, params::NoParams};
@@ -20,11 +21,13 @@ pub async fn start(
         .app
         .print()
         .start(&file, context.app.files().all())?;
-    let answer = run(&context, &command).await?;
+    let answer = run(&context, &command).await;
 
-    start.remember_until_status_shows_it();
+    if matches!(answer, Ok(_) | Err(ApiError::Klippy(KlippyError::HungUp))) {
+        start.remember_until_status_shows_it();
+    }
 
-    Ok(answer)
+    answer
 }
 
 pub async fn pause(context: Context, _params: NoParams) -> Result<Value, ApiError> {

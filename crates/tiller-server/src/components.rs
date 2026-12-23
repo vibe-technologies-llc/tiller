@@ -10,7 +10,7 @@ use std::convert::Infallible;
 
 use axum::Router;
 
-use crate::{App, Registry, RegistryError};
+use crate::{App, Registry, RegistryError, print};
 
 type Registration = fn(&mut Registry) -> Result<(), RegistryError>;
 
@@ -36,7 +36,8 @@ pub fn transfers() -> Router<App> {
 
 pub async fn run(app: &App) -> Infallible {
     tokio::select! {
-        never = files::run(app) => match never {},
-        never = data_store::run(app) => match never {},
+        never = files::run(app) => never,
+        never = data_store::run(app) => never,
+        never = print::follow(app) => never,
     }
 }

@@ -11,6 +11,9 @@ A printer is a heater and motors in someone's home. These hold over convenience 
   its service, restoring a store, switching off a power device marked `locked_while_printing`. The
   server decides, not the button, through `print().refuse_if_on()`. So is starting
   another print. The emergency stop, cancelling and `FIRMWARE_RESTART` after a shutdown stay allowed.
+- **A print outlasts the link.** One that was on when the link to Klipper dropped counts as on, also after `tillerd`
+  restarts, until Klipper says otherwise or its process is known to be gone. Where the process cannot be seen
+  (a socket forwarded from elsewhere, another container) it counts for a day. The stop and cancelling are not refused.
 - **A dangerous press is confirmed**: cancel, restart, reboot, power off, delete. The question names the
   thing ("Cancel benchy.gcode?"). Pause, resume and stop are not asked about.
 - **Klipper is the authority on limits.** An app greys out what `toolhead` says cannot be done, but

@@ -8,6 +8,7 @@ use tiller_protocol::{
 pub struct Snapshot {
     pub state: KlippyState,
     pub reason: String,
+    pub listening_process: Option<u32>,
     pub info: Option<PrinterInfo>,
     pub endpoints: Vec<String>,
     pub objects: Vec<String>,
@@ -16,6 +17,13 @@ pub struct Snapshot {
 }
 
 impl Snapshot {
+    pub fn klippers_process(&self) -> Option<u32> {
+        let told = u32::try_from(self.info.as_ref()?.process_id?).ok()?;
+
+        self.listening_process
+            .filter(|listening| *listening == told)
+    }
+
     pub(crate) fn adopt_state_from_status(&mut self) -> bool {
         let Some(webhooks) = self.status.read::<Webhooks>(WEBHOOKS) else {
             return false;

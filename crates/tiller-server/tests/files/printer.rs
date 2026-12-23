@@ -9,8 +9,12 @@ use futures_util::{SinkExt as _, StreamExt as _};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use tiller_config::Config;
-use tiller_protocol::objects::{JobState, PRINT_STATS};
-use tiller_server::{App, Limits, Registry, ServerError, serve};
+use tiller_machine::Machine;
+use tiller_protocol::{
+    KlippyState,
+    objects::{JobState, PRINT_STATS},
+};
+use tiller_server::{App, Host, Limits, Registry, ServerError, serve};
 use tiller_sim::{Arrival, Simulator};
 use tiller_store::{Bounds, Store};
 use tokio::{
@@ -47,6 +51,10 @@ impl Printer {
     }
 
     pub async fn start_in(home: TempDir, limits: Limits) -> Self {
+        Self::start_on(Host::new(Machine::absent()), home, limits).await
+    }
+
+    async fn start_on(host: Host, home: TempDir, limits: Limits) -> Self {
         for folder in ["data/logs", "klipper/config", "klipper/docs"] {
             fs::create_dir_all(home.path().join(folder)).unwrap();
         }
@@ -57,7 +65,7 @@ impl Printer {
         config.files.klipper = Some(home.path().join("klipper"));
         config.klippy.socket = Some(home.path().join(KLIPPY));
 
-        let app = App::assemble(config, Registry::default(), limits).unwrap();
+        let app = App::assemble_on(host, config, Registry::default(), limits).unwrap();
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
 
@@ -81,6 +89,10 @@ impl Printer {
     }
 
     pub async fn start_beside_klipper(limits: Limits) -> Self {
+        Self::start_beside_klipper_on(Host::new(Machine::absent()), limits).await
+    }
+
+    pub async fn start_beside_klipper_on(host: Host, limits: Limits) -> Self {
         let home = tempfile::tempdir().unwrap();
         let gcodes = home.path().join("data/gcodes");
 
@@ -89,7 +101,7 @@ impl Printer {
         let klipper = Simulator::start(home.path().join(KLIPPY), gcodes, Arrival::Ready).unwrap();
         let printer = Self {
             klipper: Some(klipper),
-            ..Self::start_in(home, limits).await
+            ..Self::start_on(host, home, limits).await
         };
 
         printer.sees_job(JobState::Standby).await;
@@ -107,9 +119,23 @@ impl Printer {
     }
 
     pub async fn stopped(self) -> TempDir {
+        self.stopped_but_for_klipper().await.0
+    }
+
+    pub async fn started_anew_on(self, host: Host, limits: Limits) -> Self {
+        let (home, klipper) = self.stopped_but_for_klipper().await;
+
+        Self {
+            klipper,
+            ..Self::start_on(host, home, limits).await
+        }
+    }
+
+    async fn stopped_but_for_klipper(self) -> (TempDir, Option<Simulator>) {
         let Self {
             app,
             home,
+            klipper,
             stop,
             serving,
             ..
@@ -127,7 +153,29 @@ impl Printer {
         .await
         .unwrap();
 
-        home
+        (home, klipper)
+    }
+
+    pub async fn cut_the_link(&self) {
+        let socket = self.home.path().join(KLIPPY);
+
+        fs::rename(&socket, socket.with_extension("cut")).unwrap();
+        self.klipper().drop_connections();
+        self.reaches(KlippyState::Disconnected).await;
+    }
+
+    pub fn mend_the_link(&self) {
+        let socket = self.home.path().join(KLIPPY);
+
+        fs::rename(socket.with_extension("cut"), &socket).unwrap();
+    }
+
+    pub async fn reaches(&self, state: KlippyState) {
+        let mut snapshots = self.app.klippy().watch();
+
+        let reached = snapshots.wait_for(|snapshot| snapshot.state == state);
+
+        timeout(PATIENCE, reached).await.unwrap().unwrap();
     }
 
     pub fn klipper(&self) -> &Simulator {

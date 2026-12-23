@@ -13,11 +13,12 @@ use tiller_protocol::calls::machine::{
 use tokio::{sync, task::spawn_blocking, time::timeout};
 
 use crate::{
-    AllowedServices, HostWarning, Kernel, Load, MachineError, PowerAction, RunningKernel, Service,
-    ServiceAction, ServiceKind, ServiceManager, Systemd, Unit, cpu, distribution,
+    AllowedServices, HostWarning, Kernel, Load, MachineError, PowerAction, Process, RunningKernel,
+    Service, ServiceAction, ServiceKind, ServiceManager, Sighting, Systemd, Unit, cpu,
+    distribution,
     kernel::NoKernel,
     manager::NoServiceManager,
-    network,
+    network, process,
     sampler::Sampler,
     sd_card, serial,
     throttling::{Throttling, is_a_raspberry_pi},
@@ -287,6 +288,16 @@ impl Machine {
             }
         })
         .await
+    }
+
+    pub async fn identify(&self, process: u32) -> Result<Option<Process>, MachineError> {
+        self.blocking(move |shared| process::identify(&shared.tree, process))
+            .await
+    }
+
+    pub async fn look_for(&self, process: Process) -> Result<Sighting, MachineError> {
+        self.blocking(move |shared| process::look_for(&shared.tree, &process))
+            .await
     }
 
     pub async fn service(&self, asked: &str) -> Result<Service, MachineError> {

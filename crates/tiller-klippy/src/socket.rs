@@ -53,6 +53,12 @@ pub async fn connect(path: &Path) -> Result<(SocketReader, SocketWriter), Klippy
 }
 
 impl SocketReader {
+    pub fn listening_process(&self) -> Option<u32> {
+        let stream: &UnixStream = self.half.as_ref();
+
+        u32::try_from(stream.peer_cred().ok()?.pid()?).ok()
+    }
+
     pub async fn next(&mut self) -> Result<Vec<u8>, KlippyError> {
         loop {
             if let Some(message) = self.messages.pop_front() {

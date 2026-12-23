@@ -80,7 +80,9 @@ impl Link {
         self.snapshot.borrow().state != KlippyState::Disconnected
     }
 
-    pub fn opened(&self) {
+    pub fn opened(&self, listening_process: Option<u32>) {
+        self.snapshot
+            .send_modify(|snapshot| snapshot.listening_process = listening_process);
         self.calls.open();
         self.calls.ask(
             Step::Identify,

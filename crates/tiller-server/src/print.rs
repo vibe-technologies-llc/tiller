@@ -1,3 +1,6 @@
+mod follow;
+mod memory;
+
 use std::{
     collections::BTreeMap,
     fmt::{self, Display, Formatter},
@@ -7,16 +10,18 @@ use std::{
 };
 
 use parking_lot::Mutex;
-use serde::Deserialize as _;
 use serde_json::Value;
 use tiller_files::{Address, Files, InUse, RelativePath, Usage};
 use tiller_klippy::{Hold, Klippy, Snapshot};
 use tiller_protocol::{
     KlippyState, StatusTree,
-    objects::{JobState, PRINT_STATS, VIRTUAL_SDCARD},
+    objects::{PRINT_STATS, VIRTUAL_SDCARD},
 };
-use tokio::time::timeout;
+use tiller_store::{KnownProcess, LastPrint};
+use tokio::{sync::Notify, time::timeout};
 
+pub use self::follow::follow;
+use self::memory::Memory;
 use crate::{ApiError, files::GCODES};
 
 const LONGEST_UNTIL_STATUS_SHOWS_A_START: Duration = Duration::from_secs(1);
@@ -27,6 +32,7 @@ pub enum PrintStage {
     Printing,
     Paused,
     NotKnownYet,
+    OutOfReach,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -40,50 +46,21 @@ impl CurrentPrint {
         stage: PrintStage::NotKnownYet,
         file: None,
     };
-
-    fn told_by(snapshot: &Snapshot) -> Option<Self> {
-        let was_ready_when_met = snapshot
-            .info
-            .as_ref()
-            .is_some_and(|info| info.state == KlippyState::Ready);
-
-        match snapshot.state {
-            KlippyState::Ready => Self::shown_in(&snapshot.status),
-            KlippyState::Disconnected if was_ready_when_met => Some(Self::NOT_KNOWN_YET),
-            _ => None,
-        }
-    }
-
-    fn shown_in(status: &StatusTree) -> Option<Self> {
-        let Some(job) = status.raw(PRINT_STATS) else {
-            return Some(Self::NOT_KNOWN_YET);
-        };
-
-        let stage = match JobState::deserialize(&job["state"]) {
-            Ok(JobState::Printing) => PrintStage::Printing,
-            Ok(JobState::Paused) => PrintStage::Paused,
-            _ => return None,
-        };
-
-        Some(Self {
-            stage,
-            file: file_shown_in(status),
-        })
-    }
 }
 
 impl Display for CurrentPrint {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
         let stage = match self.stage {
-            PrintStage::Starting => "starting",
-            PrintStage::Printing => "printing",
-            PrintStage::Paused => "paused",
+            PrintStage::Starting => "is starting",
+            PrintStage::Printing => "is printing",
+            PrintStage::Paused => "is paused",
+            PrintStage::OutOfReach => "may still be printing, but Klipper is out of reach",
             PrintStage::NotKnownYet => return formatter.write_str("Klipper may be printing"),
         };
 
         match &self.file {
-            Some(file) => write!(formatter, "{} is {stage}", file.display()),
-            None => write!(formatter, "a file is {stage}"),
+            Some(file) => write!(formatter, "{} {stage}", file.display()),
+            None => write!(formatter, "a file {stage}"),
         }
     }
 }
@@ -105,21 +82,35 @@ fn file_shown_in(status: &StatusTree) -> Option<PathBuf> {
     Some(on_disk.components().skip(above).collect())
 }
 
-#[derive(Debug, Default)]
-struct Starts {
-    last_id: u64,
-    files: BTreeMap<u64, PathBuf>,
+#[derive(Debug)]
+struct Shared {
+    klippy: Klippy,
+    memory: Mutex<Memory>,
+    changed: Notify,
+}
+
+impl Shared {
+    fn with_memory<T>(&self, work: impl FnOnce(&mut Memory, &Snapshot) -> T) -> T {
+        let mut memory = self.memory.lock();
+
+        let done = self.klippy.read(|snapshot| work(&mut memory, snapshot));
+
+        if !memory.is_on_disk() {
+            self.changed.notify_one();
+        }
+
+        done
+    }
 }
 
 #[derive(Debug)]
 pub struct PrintWatch {
-    klippy: Klippy,
-    starts: Arc<Mutex<Starts>>,
+    shared: Arc<Shared>,
     _hold: Hold,
 }
 
 impl PrintWatch {
-    pub(crate) fn new(klippy: Klippy) -> Self {
+    pub(crate) fn new(klippy: Klippy, last: Option<LastPrint>) -> Self {
         let fields = |names: [&str; 2]| Some(names.map(str::to_owned).to_vec());
 
         let hold = klippy.hold(BTreeMap::from([
@@ -131,14 +122,17 @@ impl PrintWatch {
         ]));
 
         Self {
-            klippy,
-            starts: Arc::default(),
+            shared: Arc::new(Shared {
+                klippy,
+                memory: Mutex::new(Memory::from_disk(last)),
+                changed: Notify::new(),
+            }),
             _hold: hold,
         }
     }
 
     pub fn current(&self) -> Option<CurrentPrint> {
-        self.current_given(&self.starts.lock())
+        self.shared.with_memory(Memory::learn)
     }
 
     pub fn refuse_if_on(&self) -> Result<(), ApiError> {
@@ -157,35 +151,40 @@ impl PrintWatch {
     }
 
     fn count_as_started(&self, file: &RelativePath) -> Result<Start, ApiError> {
-        let mut starts = self.starts.lock();
+        self.shared
+            .with_memory(|memory, snapshot| match memory.learn(snapshot) {
+                Some(print) => Err(ApiError::PrintIsOn(print)),
 
-        if let Some(print) = self.current_given(&starts) {
-            return Err(ApiError::PrintIsOn(print));
-        }
-
-        starts.last_id += 1;
-
-        let id = starts.last_id;
-
-        starts.files.insert(id, file.as_path().to_owned());
-
-        Ok(Start {
-            id,
-            starts: Arc::clone(&self.starts),
-            klippy: self.klippy.clone(),
-            stats_before: self.klippy.read(stats_of),
-        })
+                None => Ok(Start {
+                    id: memory.add_start(file.as_path().to_owned()),
+                    shared: Arc::clone(&self.shared),
+                    stats_before: stats_of(snapshot),
+                }),
+            })
     }
 
-    fn current_given(&self, starts: &Starts) -> Option<CurrentPrint> {
-        self.klippy.read(CurrentPrint::told_by).or_else(|| {
-            let file = starts.files.values().next()?;
+    fn meet(&self, klipper: Option<KnownProcess>) {
+        self.shared.memory.lock().meet(klipper);
+    }
 
-            Some(CurrentPrint {
-                stage: PrintStage::Starting,
-                file: Some(file.clone()),
-            })
-        })
+    fn out_of_reach_at(&self, now: f64) -> Option<LastPrint> {
+        self.shared
+            .with_memory(|memory, snapshot| memory.out_of_reach_at(now, snapshot))
+    }
+
+    fn let_go(&self, print: &LastPrint) {
+        self.shared
+            .with_memory(|memory, snapshot| memory.let_go(print, snapshot));
+    }
+
+    fn hand_to_disk_if_changed<T>(&self, hand: impl FnOnce(Option<LastPrint>) -> T) -> Option<T> {
+        let mut memory = self.shared.memory.lock();
+
+        (!memory.is_on_disk()).then(|| hand(memory.hand_to_disk()))
+    }
+
+    async fn has_changed(&self) {
+        self.shared.changed.notified().await;
     }
 }
 
@@ -212,15 +211,14 @@ fn in_use_by(print: Option<CurrentPrint>) -> InUse {
 #[must_use = "the start is forgotten when it is dropped"]
 pub struct Start {
     id: u64,
-    starts: Arc<Mutex<Starts>>,
-    klippy: Klippy,
+    shared: Arc<Shared>,
     stats_before: Option<Value>,
 }
 
 impl Start {
     pub fn remember_until_status_shows_it(self) {
         tokio::spawn(async move {
-            let mut snapshots = self.klippy.watch();
+            let mut snapshots = self.shared.klippy.watch();
 
             let shows = snapshots.wait_for(|snapshot| {
                 snapshot.state != KlippyState::Ready || stats_of(snapshot) != self.stats_before
@@ -229,13 +227,22 @@ impl Start {
             let _ = timeout(LONGEST_UNTIL_STATUS_SHOWS_A_START, shows)
                 .await
                 .is_ok();
+
+            self.leave_to_what_klipper_shows();
+        });
+    }
+
+    fn leave_to_what_klipper_shows(&self) {
+        self.shared.with_memory(|memory, snapshot| {
+            memory.take_for_begun(self.id, snapshot);
+            memory.learn(snapshot);
         });
     }
 }
 
 impl Drop for Start {
     fn drop(&mut self) {
-        self.starts.lock().files.remove(&self.id);
+        self.shared.memory.lock().end_start(self.id);
     }
 }
 
@@ -256,7 +263,7 @@ mod tests {
     use super::*;
 
     fn told(state: KlippyState, status: Value) -> Option<CurrentPrint> {
-        CurrentPrint::told_by(&Snapshot {
+        Memory::default().learn(&Snapshot {
             state,
             status: serde_json::from_value(status).unwrap(),
             ..Snapshot::default()
@@ -355,7 +362,7 @@ mod tests {
     async fn a_file_that_is_being_deleted_is_not_started_and_leaves_no_print_behind() {
         let folder = tempfile::tempdir().unwrap();
         let usage = Arc::new(StartingMidway {
-            print: PrintWatch::new(Klippy::start(folder.path().join("nobody.sock"))),
+            print: PrintWatch::new(Klippy::start(folder.path().join("nobody.sock")), None),
             files: OnceLock::new(),
             refusals: Mutex::default(),
         });

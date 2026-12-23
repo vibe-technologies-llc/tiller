@@ -34,6 +34,8 @@ listener or call.
   a half-loaded object can take Klipper down. A stop during startup stays that way until the restart.
 - **`Ready` is announced together with the full status**, so whoever hears it finds the printer's objects there. The
   state always comes from `webhooks`, never from `info`.
+- **`Snapshot::klippers_process` is there only if the process listening on the socket is the one Klipper says it is.**
+  Otherwise the socket is forwarded or in another container, and the number may be somebody else's here.
 - **`subscribe` never fails.** While Klipper is away its initial status is empty; everything follows as an update
   once Klipper is ready. After a restart a subscriber gets its whole status again, with null for what is gone. The
   snapshot's status is empty while Klipper is away, so a print that ended with it is not taken for a running one.

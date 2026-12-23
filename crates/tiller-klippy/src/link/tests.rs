@@ -21,8 +21,11 @@ impl Klipper {
     }
 
     fn connect(&mut self, state: &str, status: &Value) {
-        self.link.opened();
-        self.answer("info", &json!({"state": state, "log_file": null}));
+        self.link.opened(Some(812));
+        self.answer(
+            "info",
+            &json!({"state": state, "log_file": null, "process_id": 812}),
+        );
         self.answer("gcode/subscribe_output", &json!({}));
         self.list_and_subscribe(status);
     }
@@ -82,6 +85,24 @@ fn unread(slot: &Slot) -> Option<StatusTree> {
 
 fn status(value: Value) -> StatusTree {
     serde_json::from_value(value).unwrap()
+}
+
+#[test]
+fn klippers_process_is_known_only_when_it_is_the_one_listening() {
+    let mut klipper = Klipper::connected("ready", &json!({}));
+    let process = |klipper: &Klipper| klipper.link.snapshot.borrow().klippers_process();
+
+    assert_eq!(process(&klipper), Some(812));
+
+    klipper.link.closed(&KlippyError::HungUp);
+    klipper.asked.clear();
+
+    assert_eq!(process(&klipper), None);
+
+    klipper.link.opened(Some(40));
+    klipper.answer("info", &json!({"state": "ready", "process_id": 812}));
+
+    assert_eq!(process(&klipper), None);
 }
 
 #[test]

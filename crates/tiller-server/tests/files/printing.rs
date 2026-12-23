@@ -16,7 +16,7 @@ async fn beside_klipper() -> Printer {
     Printer::start_beside_klipper(Limits::default()).await
 }
 
-async fn attempts_on_the_print(printer: &Printer) -> Vec<Reply> {
+pub async fn attempts_on_the_print(printer: &Printer) -> Vec<Reply> {
     let from_to = |source, dest| json!({"source": source, "dest": dest});
     let over_it = Form::default()
         .field("root", "gcodes")
@@ -61,7 +61,7 @@ async fn attempts_on_the_print(printer: &Printer) -> Vec<Reply> {
     ]
 }
 
-async fn the_print_keeps_its_file(printer: &Printer) {
+pub async fn the_print_keeps_its_file(printer: &Printer) {
     let answers = attempts_on_the_print(printer)
         .await
         .iter()
