@@ -34,6 +34,8 @@ pub struct Limits {
     pub look_for_klipper_every: Duration,
     pub print_out_of_sight: Duration,
     pub keep_job_every: Duration,
+    pub queued_jobs: usize,
+    pub load_after_startup: Duration,
 }
 
 impl Default for Limits {
@@ -72,6 +74,8 @@ impl Default for Limits {
             look_for_klipper_every: Duration::from_secs(1),
             print_out_of_sight: Duration::from_hours(24),
             keep_job_every: Duration::from_mins(5),
+            queued_jobs: 1000,
+            load_after_startup: Duration::from_secs(1),
         }
     }
 }

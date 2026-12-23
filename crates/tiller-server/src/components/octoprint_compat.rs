@@ -357,7 +357,7 @@ async fn select(
             .and_then(|below| below.strip_prefix('/'))
             .ok_or(ApiError::NotInGcodes)?;
 
-        if !caller.into_context().has_started_printing(file).await {
+        if caller.into_context().start_printing(file).await.is_err() {
             return Err(ApiError::PrintNotStarted);
         }
     }

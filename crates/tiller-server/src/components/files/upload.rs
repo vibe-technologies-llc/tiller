@@ -8,13 +8,15 @@ use axum::{
 };
 use percent_encoding::utf8_percent_encode;
 use tiller_files::{Destination, RelativePath, Upload};
+use tiller_klippy::KlippyError;
 use tiller_protocol::calls::files::Uploaded;
 
 use super::{DEFAULT_ROOT, announce::announce, download::NOT_IN_A_PATH, metadata::follow};
 use crate::{
-    ApiError, App,
+    ApiError, App, Context,
     caller::Caller,
     files::{GCODES, Pace},
+    job_queue,
     multipart::Multipart,
 };
 
@@ -27,6 +29,13 @@ const WRITTEN_AT_ONCE: usize = 256 * 1024;
 const LONGEST_FIELD: usize = 8 * 1024;
 
 type Form = Multipart<BodyDataStream>;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Fate {
+    Started,
+    Queued,
+    OnlyStored,
+}
 
 #[derive(Default)]
 struct Wishes {
@@ -132,17 +141,16 @@ async fn store(
     follow(&app, &created).await;
 
     let location = location(&headers, found_at, &created.item.root, &created.item.path);
-    let is_started = is_printable
-        && wishes.print
-        && caller
-            .into_context()
-            .has_started_printing(&created.item.path)
-            .await;
+    let fate = if is_printable && wishes.print {
+        printed_or_queued(caller.into_context(), &created.item.path).await
+    } else {
+        Fate::OnlyStored
+    };
 
     let uploaded = Uploaded {
         item: created.item,
-        print_started: is_printable.then_some(is_started),
-        print_queued: is_printable.then_some(false),
+        print_started: is_printable.then_some(fate == Fate::Started),
+        print_queued: is_printable.then_some(fate == Fate::Queued),
         action: created.action,
     };
 
@@ -153,6 +161,27 @@ async fn store(
     }
 
     Ok(response)
+}
+
+async fn printed_or_queued(context: Context, file: &str) -> Fate {
+    let app = context.app.clone();
+    let user = context.username();
+
+    match context.start_printing(file).await {
+        Ok(()) => return Fate::Started,
+        Err(ApiError::Klippy(KlippyError::HungUp)) => return Fate::OnlyStored,
+        Err(_) if !app.config().files.queue_gcode_uploads => return Fate::OnlyStored,
+        Err(_) => {}
+    }
+
+    match job_queue::enqueue(&app, vec![file.to_owned()], false, user).await {
+        Ok(()) => Fate::Queued,
+
+        Err(error) => {
+            tracing::warn!(%error, "a file sent was not queued");
+            Fate::OnlyStored
+        }
+    }
 }
 
 async fn taken_in(app: &App, form: &mut Form) -> Result<(Upload, String, Wishes), ApiError> {

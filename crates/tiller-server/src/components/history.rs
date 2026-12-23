@@ -1,5 +1,4 @@
 mod owed;
-mod recorder;
 
 use std::convert::Infallible;
 
@@ -17,15 +16,13 @@ use tiller_protocol::{
 use tiller_store::{Ending, Job, JobOrder, JobQuery, Store, StoreError};
 use tokio::time::Instant;
 
-use self::{
-    owed::Owed,
-    recorder::{Entry, Recorder, Step},
-};
+use self::owed::Owed;
 use crate::{
     ApiError, App, Context, Registry, RegistryError, Route,
     files::Pace,
     gcodes::record::{LastJob, Record},
     params::ParamsError,
+    print::recorder::{Entry, Recorder, Step},
     until::until,
 };
 

@@ -30,4 +30,6 @@ pub enum ConfigError {
     ServiceName { name: String },
     #[error("a store cannot keep {size} entries, {largest} is the most")]
     StoreTooLarge { size: usize, largest: usize },
+    #[error("a job cannot follow another after {seconds} seconds, the delay must be above 0")]
+    TransitionDelay { seconds: f64 },
 }

@@ -11,6 +11,9 @@ A printer is a heater and motors in someone's home. These hold over convenience 
   its service, restoring a store, switching off a power device marked `locked_while_printing`. The
   server decides, not the button, through `print().refuse_if_on()`. So is starting
   another print. The emergency stop, cancelling and `FIRMWARE_RESTART` after a shutdown stay allowed.
+- **A print starts by itself only after a complete one.** The job queue goes on when Klipper says the last print is
+  complete and nothing else happened since. After anything else it pauses, says why, and waits for a person
+  (`server.md`, "The job queue"). `automatic_transition`, `load_on_startup` and `queue_gcode_uploads` are off by default.
 - **A restore of the store leaves the apps without a socket for a moment** (server.md), ours for half a second, Mainsail
   for one. That is accepted because a restore is refused during a print, somebody just asked for it, and
   `POST /printer/emergency_stop` is served throughout. What has arrived by then, a stop above all, is still carried out.

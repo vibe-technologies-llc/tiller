@@ -1,4 +1,4 @@
-use std::{path::Path, sync::Arc};
+use std::{path::Path, sync::Arc, time::SystemTime};
 
 use tiller_config::{Config, ConfigFile};
 use tiller_klippy::Klippy;
@@ -12,6 +12,7 @@ use crate::{
     data_store::DataStore,
     files::{FileWork, KlippersPlaces},
     gcodes::GcodeWork,
+    job_queue::JobQueue,
     registry::Registry,
     store,
 };
@@ -36,6 +37,7 @@ struct Shared {
     host: Host,
     klippy: Klippy,
     print: Arc<PrintWatch>,
+    job_queue: JobQueue,
 }
 
 impl App {
@@ -83,6 +85,7 @@ impl App {
             host,
             gcodes: GcodeWork::new(&limits),
             print,
+            job_queue: JobQueue::new(&file.config.job_queue, limits.queued_jobs),
             store: StoreWork::new(store, &limits),
             data_store: DataStore::new(&file.config.data_store, limits.stored_line_bytes),
             file,
@@ -143,6 +146,18 @@ impl App {
 
     pub fn print(&self) -> &PrintWatch {
         &self.0.print
+    }
+
+    pub(crate) fn job_queue(&self) -> &JobQueue {
+        &self.0.job_queue
+    }
+
+    pub(crate) fn tell_console(&self, line: String) {
+        self.data_store()
+            .console
+            .lock()
+            .response(&line, SystemTime::now());
+        self.notify(&Notification::GcodeResponse { line });
     }
 
     pub fn notify(&self, notification: &Notification) {

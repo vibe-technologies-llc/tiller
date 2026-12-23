@@ -1,6 +1,8 @@
 mod follow;
 mod memory;
+pub mod recorder;
 mod sight;
+mod starting;
 
 use std::{
     collections::BTreeMap,
@@ -16,7 +18,7 @@ use tiller_files::{Address, Files, InUse, RelativePath, Usage};
 use tiller_klippy::{Hold, Klippy, Snapshot};
 use tiller_protocol::{
     KlippyState, StatusTree,
-    objects::{PRINT_STATS, VIRTUAL_SDCARD},
+    objects::{PAUSE_RESUME, PRINT_STATS, VIRTUAL_SDCARD},
 };
 use tiller_store::{KnownProcess, LastPrint};
 use tokio::{sync::Notify, time::timeout};
@@ -26,6 +28,7 @@ pub use self::{
     follow::follow,
     memory::is_one_file_to_klipper,
     sight::{Reading, Sight},
+    starting::{ToPrint, command_printing, start_file},
 };
 use crate::{ApiError, files::GCODES};
 
@@ -134,6 +137,7 @@ impl PrintWatch {
                 VIRTUAL_SDCARD.to_owned(),
                 fields(&["file_path", "is_active"]),
             ),
+            (PAUSE_RESUME.to_owned(), fields(&["is_paused"])),
         ]));
 
         Self {

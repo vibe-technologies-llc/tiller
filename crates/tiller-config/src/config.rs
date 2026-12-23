@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     ConfigError, ConfigFile, GcodeStoreSize, HostPattern, Network, OriginPattern, ServiceName,
-    StoreSize, TemperatureStoreSize, WebcamSection,
+    StoreSize, TemperatureStoreSize, TransitionDelay, WebcamSection,
 };
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
@@ -22,6 +22,7 @@ pub struct Config {
     pub machine: MachineSection,
     pub purge: PurgeSection,
     pub data_store: DataStoreSection,
+    pub job_queue: JobQueueSection,
     pub webcam: BTreeMap<String, WebcamSection>,
 }
 
@@ -77,6 +78,7 @@ pub struct FilesSection {
     pub data: Option<PathBuf>,
     pub klipper: Option<PathBuf>,
     pub enable_object_processing: bool,
+    pub queue_gcode_uploads: bool,
 }
 
 impl FilesSection {
@@ -149,6 +151,15 @@ impl Default for DataStoreSection {
     }
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct JobQueueSection {
+    pub load_on_startup: bool,
+    pub automatic_transition: bool,
+    pub job_transition_delay: TransitionDelay,
+    pub job_transition_gcode: String,
+}
+
 impl Config {
     pub fn load(path: &Path) -> Result<Self, ConfigError> {
         ConfigFile::load(path).map(|file| file.config)
@@ -157,7 +168,7 @@ impl Config {
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
+    use std::{fs, time::Duration};
 
     use super::*;
 
@@ -245,6 +256,29 @@ mod tests {
         assert_eq!(said.temperature_store_size.get(), 1200);
         assert_eq!(said.gcode_store_size.get(), 50);
         assert_eq!(unsaid.gcode_store_size.get(), 1000);
+    }
+
+    #[test]
+    fn no_print_starts_by_itself_unless_the_owner_says_so() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("tiller.toml");
+        let unsaid = Config::default();
+
+        assert!(!unsaid.job_queue.automatic_transition);
+        assert!(!unsaid.job_queue.load_on_startup);
+        assert!(!unsaid.files.queue_gcode_uploads);
+
+        fs::write(
+            &path,
+            "[job_queue]\nautomatic_transition = true\njob_transition_delay = 90\n",
+        )
+        .unwrap();
+
+        let said = Config::load(&path).unwrap().job_queue;
+
+        assert!(said.automatic_transition);
+        assert_eq!(said.job_transition_delay.get(), Duration::from_secs(90));
+        assert_eq!(said.job_transition_gcode, "");
     }
 
     #[test]

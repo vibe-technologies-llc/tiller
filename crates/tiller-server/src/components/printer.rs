@@ -2,13 +2,11 @@ mod jobs;
 mod objects;
 mod passed_through;
 
-use std::time::SystemTime;
-
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use tiller_klippy::KlippyError;
 use tiller_protocol::{
-    Call, KlippyState,
+    Call,
     calls::printer::{
         CancelPrint, EmergencyStop, GetGcodeHelp, GetPrinterInfo, ListObjects, PausePrint,
         QueryEndstops, QueryObjects, RestartFirmware, RestartKlipper, ResumePrint, RunGcode,
@@ -16,9 +14,12 @@ use tiller_protocol::{
     },
 };
 
-use crate::{ApiError, App, Context, Registry, RegistryError, Route, params::NoParams};
-
-const DONE: &str = "ok";
+use crate::{
+    ApiError, Context, Registry, RegistryError, Route,
+    job_queue::{self, Halt},
+    klipper::{DONE, ask, or_done, run},
+    params::NoParams,
+};
 
 #[derive(Deserialize)]
 struct Script {
@@ -118,23 +119,27 @@ pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
 }
 
 async fn info(context: Context, _params: NoParams) -> Result<Value, ApiError> {
-    ask(&context, "info", &Map::new()).await
+    ask(&context.app, "info", &Map::new()).await
 }
 
 async fn help(context: Context, _params: NoParams) -> Result<Value, ApiError> {
-    ask(&context, "gcode/help", &Map::new()).await
+    ask(&context.app, "gcode/help", &Map::new()).await
 }
 
 async fn endstops(context: Context, _params: NoParams) -> Result<Value, ApiError> {
-    ask(&context, "query_endstops/status", &Map::new()).await
+    ask(&context.app, "query_endstops/status", &Map::new()).await
 }
 
 async fn emergency_stop(context: Context, _params: NoParams) -> Result<Value, ApiError> {
-    Ok(or_done(context.app.klippy().emergency_stop().await?))
+    let stop = context.app.klippy().emergency_stop();
+
+    job_queue::halt(&context.app, &Halt::EmergencyStop);
+
+    Ok(or_done(stop.await?))
 }
 
 async fn script(context: Context, Script { script }: Script) -> Result<Value, ApiError> {
-    run(&context, &script).await
+    run(&context.app, &script).await
 }
 
 async fn restart(context: Context, _params: NoParams) -> Result<Value, ApiError> {
@@ -148,50 +153,8 @@ async fn firmware_restart(context: Context, _params: NoParams) -> Result<Value, 
 async fn leave(context: &Context, command: &str) -> Result<Value, ApiError> {
     context.app.print().refuse_if_on()?;
 
-    match run(context, command).await {
+    match run(&context.app, command).await {
         Err(ApiError::Klippy(KlippyError::HungUp)) => Ok(json!(DONE)),
         outcome => outcome,
     }
-}
-
-fn keep_in_console(app: &App, script: &str) {
-    let is_klipper_there = app
-        .klippy()
-        .read(|snapshot| snapshot.state != KlippyState::Disconnected);
-
-    if is_klipper_there {
-        app.data_store()
-            .console
-            .lock()
-            .command(script, SystemTime::now());
-    }
-}
-
-async fn run(context: &Context, script: &str) -> Result<Value, ApiError> {
-    keep_in_console(&context.app, script);
-
-    let params = Map::from_iter([("script".to_owned(), json!(script))]);
-
-    ask(context, "gcode/script", &params).await
-}
-
-async fn ask(
-    context: &Context,
-    endpoint: &str,
-    params: &Map<String, Value>,
-) -> Result<Value, ApiError> {
-    Ok(or_done(context.app.klippy().call(endpoint, params).await?))
-}
-
-fn or_done(answer: Value) -> Value {
-    let is_nothing = match &answer {
-        Value::Null | Value::Bool(false) => true,
-        Value::Bool(true) => false,
-        Value::Number(number) => number.as_f64() == Some(0.0),
-        Value::String(text) => text.is_empty(),
-        Value::Array(items) => items.is_empty(),
-        Value::Object(fields) => fields.is_empty(),
-    };
-
-    if is_nothing { json!(DONE) } else { answer }
 }

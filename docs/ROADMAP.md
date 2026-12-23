@@ -37,8 +37,9 @@ what has to land first. Sections are in the order to work through them, and so a
   file's, and Klipper's folders are not saved later: a listing lacks them until somebody asks for the file or `tillerd`
   restarts. Looking over the files at each reopening would go round in circles while the disk is full. **Done when** a file that came
   during a fault is listed with its metadata once there is room.
-- **[M] The job queue.** `server.job_queue.*`, transition delay, pausing, loading the next print.
-  **Done when** three queued files print one after another in the simulator.
+- **[S] [decision] The queue after a restart.** Queued jobs are lost when `tillerd` restarts, as in Moonraker. Recommended:
+  keep them in a table of the store, and come back paused so that nothing starts by itself. **Done when** the owner has
+  chosen and it is filed as work.
 - **[S] [decision] Pause and abort in Cura's monitor.** Its OctoPrint plugin posts them to `POST /api/job`, which
   Moonraker does not serve, so the buttons do nothing there or here. Recommended: serve it, through
   `printer.print.pause`, `resume` and `cancel`. **Done when** the owner has chosen and it is filed as work.
@@ -96,7 +97,7 @@ what has to land first. Sections are in the order to work through them, and so a
   Klipper's syntax. In both. **Done when** `printer.cfg` can be edited and Klipper restarted from it.
 - **[M] History and statistics.** The list, its filters, totals, charts, reprinting.
   In both. **Done when** the last month's filament is one look away.
-- **[M] [needs: the job queue] Queue.** Adding, ordering, counts, pausing. In both. **Done when** the
+- **[M] Queue.** Adding, ordering, counts, pausing. In both. **Done when** the
   order can be changed by dragging and by keyboard.
 - **[M] Bed mesh.** A surface that turns, a flat map, numbers, profiles, calibrating. In
   both. **Done when** a corner that is too low is seen without reading a number.
@@ -172,8 +173,8 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[L] Updates.** Klipper and other Git repositories, system packages, tiller itself; shown
   before they are run, rolled back when they fail. **Done when** a repository goes forward and back in a test.
 - **[M] Announcements, extensions and agents.** `server.announcements.*`,
-  `server.extensions.*`, remote methods (`shutdown_machine` and
-  `reboot_machine` among them), `connection.send_event`. **Done when** KlipperScreen and an agent run
+  `server.extensions.*`, remote methods (`shutdown_machine`, `reboot_machine`, `pause_job_queue` and
+  `start_job_queue` among them), `connection.send_event`. **Done when** KlipperScreen and an agent run
   against it.
 - **[S] A home proxy's own certificate authority.** `tiller-link` trusts only the public ones, so a printer behind a
   proxy with a certificate of its owner's making is refused. **Done when** an authority added in an app's settings

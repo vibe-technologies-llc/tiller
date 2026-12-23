@@ -8,9 +8,9 @@ use tiller_protocol::{
     calls::printer::{ObjectSelection, ObjectStatus},
 };
 
-use super::ask;
 use crate::{
-    ApiError, App, Connection, Context, access::Purpose, answered::Answered, params::NoParams,
+    ApiError, App, Connection, Context, access::Purpose, answered::Answered, klipper::ask,
+    params::NoParams,
 };
 
 #[derive(Deserialize)]
@@ -19,7 +19,7 @@ pub struct Wanted {
 }
 
 pub async fn list(context: Context, _params: NoParams) -> Result<Value, ApiError> {
-    ask(&context, "objects/list", &Map::new()).await
+    ask(&context.app, "objects/list", &Map::new()).await
 }
 
 pub async fn query(context: Context, Wanted { objects }: Wanted) -> Result<ObjectStatus, ApiError> {

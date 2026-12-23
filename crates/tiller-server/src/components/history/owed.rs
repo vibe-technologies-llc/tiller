@@ -2,7 +2,7 @@ use std::collections::VecDeque;
 
 use tokio::time::Instant;
 
-use super::recorder::{Entry, Step};
+use crate::print::recorder::{Entry, Step};
 
 const MOST: usize = 256;
 

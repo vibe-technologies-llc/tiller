@@ -17,6 +17,8 @@ mod gcodes;
 mod host;
 mod hosts;
 mod http;
+mod job_queue;
+mod klipper;
 mod klippy_socket;
 mod limits;
 mod multipart;

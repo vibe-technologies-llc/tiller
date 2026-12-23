@@ -3,7 +3,7 @@ use std::{mem, time::Duration};
 use tiller_protocol::{KlippyState, objects::JobState};
 use tiller_store::{Ending, Job, JobEnd};
 
-use crate::print::{Reading, Sight, is_one_file_to_klipper};
+use super::{Reading, Sight, is_one_file_to_klipper};
 
 const CLOCKS_AGREE_WITHIN: f64 = 1.0;
 
@@ -48,6 +48,14 @@ impl Recorder {
             idle: None,
             keep_every,
         }
+    }
+
+    pub fn that_keeps_nothing() -> Self {
+        Self::new(None, Duration::MAX)
+    }
+
+    pub fn is_in_a_job(&self) -> bool {
+        self.open.is_some()
     }
 
     pub fn look(&mut self, sight: &Sight, now: f64) -> Option<Entry> {

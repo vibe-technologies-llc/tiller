@@ -2,8 +2,7 @@ use std::sync::Arc;
 
 use serde_json::{Map, Value};
 
-use super::ask;
-use crate::{ApiError, App, Context, Handler};
+use crate::{ApiError, App, Context, Handler, klipper::ask};
 
 const FOR_THE_LINK_ALONE: [&str; 3] = [
     "gcode/subscribe_output",
@@ -43,5 +42,5 @@ async fn pass_on(
         return Err(ApiError::StreamOutsideTheBridge);
     }
 
-    ask(&context, &endpoint, &params).await
+    ask(&context.app, &endpoint, &params).await
 }

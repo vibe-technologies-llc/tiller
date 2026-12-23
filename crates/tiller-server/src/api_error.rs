@@ -97,6 +97,22 @@ pub enum ApiError {
     InvalidOrder(String),
     #[error("Job in progress, cannot reset totals")]
     TotalsDuringAJob,
+    #[error("G-Code File {0} does not exist")]
+    FileToQueueMissing(String),
+    #[error("Invalid job id: {0}")]
+    QueuedJobMissing(String),
+    #[error("the job queue holds at most {0} jobs")]
+    JobQueueFull(usize),
+    #[error("it was moved or deleted after it was queued")]
+    QueuedFileGone,
+    #[error("it was replaced after it was queued")]
+    QueuedFileReplaced,
+    #[error("the start was called off")]
+    StartCalledOff,
+    #[error("Klipper is not ready")]
+    KlipperNotReady,
+    #[error("the printer is paused")]
+    PrinterIsPaused,
     #[error("Too many requests at once")]
     TooManyCalls,
     #[error("Maximum Number of Websocket Connections Reached")]
@@ -150,6 +166,13 @@ impl ApiError {
             | Self::WebcamNameTaken { .. }
             | Self::InvalidOrder(_)
             | Self::TotalsDuringAJob
+            | Self::FileToQueueMissing(_)
+            | Self::QueuedJobMissing(_)
+            | Self::JobQueueFull(_)
+            | Self::QueuedFileGone
+            | Self::QueuedFileReplaced
+            | Self::StartCalledOff
+            | Self::PrinterIsPaused
             | Self::Klippy(KlippyError::Refused { .. }) => StatusCode::BAD_REQUEST,
 
             Self::Form(error) => status_of_form(error),
@@ -172,9 +195,10 @@ impl ApiError {
 
             Self::TooManyCalls => StatusCode::TOO_MANY_REQUESTS,
 
-            Self::TooManyConnections | Self::Klippy(_) | Self::StoreOutOfOrder => {
-                StatusCode::SERVICE_UNAVAILABLE
-            }
+            Self::TooManyConnections
+            | Self::KlipperNotReady
+            | Self::Klippy(_)
+            | Self::StoreOutOfOrder => StatusCode::SERVICE_UNAVAILABLE,
         }
     }
 

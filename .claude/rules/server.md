@@ -152,6 +152,40 @@ only for a parameter typed `Value`, which gets what was sent.
 - **`/klippysocket` is a connection of its own to Klipper**, untouched both ways. It passes the same gate
   (`Purpose::Bridge`) and takes one of the connections `Limits` allows.
 
+- **`start_file` in `print/starting.rs` is the one way a file is started**, by a person, an upload or the queue: it marks
+  the start, does what has to come before the command, asks `may_still_start` and in the same step hands the command to
+  Klipper. New work goes between the mark and that question, never after it.
+
+## The job queue
+
+- **`job_queue/queue.rs` is the state machine**, without clock, printer or connection. `job_queue::change` is the only way
+  to change it, and announces what changed while it still holds the lock, so clients hear changes in their order.
+  `components/job_queue.rs` serves it, watches the printer and runs the one `Loading` there may be.
+- **It goes on only when `Recorder`, the history's own judgement, says `Completed`.** Any other ending, Klipper leaving
+  `ready` for whatever reason, words of Klipper's that were missed, an emergency stop or a cancel sent through us: the queue
+  halts. A print that completes after the link was lost in its middle is not followed by the next.
+- **During the delay and `job_transition_gcode`** a pause, the deletion of the job that is due, a `reset`, somebody else's
+  print and `printer.print.pause` call the start off too. A printer left paused (`pause_resume`) gets no job by itself.
+  All of it is asked again by `may_still_start`. Another job jumped to the front meanwhile is the one that starts.
+- **Once the command is handed to Klipper it cannot be taken back** (`starting`). A pause then holds what comes after.
+- **After a halt only `start` lets go of the brake**; adding jobs does not. A `start` is dropped if the queue was called off
+  after it was asked for, and one while Klipper is away or may be printing out of reach is not kept for later.
+- **Differs from Moonraker on purpose**, which goes on after a print that completes once the link is back, loads after an
+  emergency stop or a lost link if `load_on_startup` is set, resumes when a job is added after a cancel, loads the job
+  behind a deleted one, and starts whatever now has the queued name. A jump is announced (`state_changed` with the queue),
+  which Moonraker leaves out.
+- **`load_on_startup` starts only what was queued while Klipper was away**, on a Klipper that has printed nothing yet, and
+  never after a print that was cut off or a halt.
+- **A queued file is started only as it was**: its size and time are kept with the job and compared after the mark. Moved,
+  deleted or replaced, the job stays in the queue and the queue halts.
+- **Why it halted is a line in the console** (`// Job queue paused: ...`), since every client shows that and Moonraker's
+  shapes have no place for it. Said only if jobs are waiting.
+- **Commands take turns** in the order they were sent, since adding looks at the disk; a pause and a halt wait for nobody.
+- **The queue is gone with `tillerd`**, as in Moonraker. It holds `Limits::queued_jobs`, as each change sends all of it.
+- **Who queued a job started it**, in the history. With `[files] queue_gcode_uploads` an upload with `print=true` that could
+  not be started is queued, whatever refused it, as in Moonraker. One whose answer was lost with the link is not: it may
+  be printing.
+
 ## The history
 
 - **A job ends when `print.rs` says the print is over, never by a judgement of the history's own.** `PrintWatch::sight` is
@@ -160,7 +194,7 @@ only for a parameter typed `Value`, which gets what was sent.
   and begins another. It is the same job if the file is the same, the time has not gone back, and it began at the same
   moment of Klipper's clock (`eventtime` less `total_duration`). The wall clock does not count: a Pi without a battery
   sets it in the middle of a print.
-- **`Recorder` is the state machine**, without store or clock: a `Sight` in, one `Entry` out at a time until there is none.
+- **`Recorder` in `print/` is the state machine**, without store or clock: a `Sight` in, one `Entry` out at a time until there is none.
 - **A job gets the best end that is known.** Klipper's last `print_stats` tell it even if it ended while we were away.
   Where nobody knows, it is `klippy_disconnect` if we were there when Klipper went, and `interrupted`, without an end time,
   if we were not. A job left open with Klipper out of reach and no print remembered waits for Klipper's word.
@@ -184,8 +218,8 @@ only for a parameter typed `Value`, which gets what was sent.
   listed is forgotten.
 - **The sampler holds every field of every sensor**, as Moonraker subscribes, so what clients ask about a sensor never
   narrows or widens what Klipper is asked.
-- **A command is kept where `components/printer.rs` hands a script to Klipper**, before it is queued, so it stands
-  before its response: scripts, restarts and print starts, but not pause, resume, cancel or the bridge, and nothing
+- **A command is kept where `klipper.rs` hands a script to Klipper**, before it is queued, so it stands
+  before its response: scripts, restarts, print starts and `job_transition_gcode`, but not pause, resume, cancel or the bridge, and nothing
   while Klipper is away. A response is kept in `announcements.rs`, before anybody is told.
 - **Only blank commands are left out.** Temperature reports are responses like any other, as in Moonraker.
 

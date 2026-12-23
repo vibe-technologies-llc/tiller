@@ -1,0 +1,247 @@
+mod loading;
+
+use std::{convert::Infallible, future::pending};
+
+use futures_util::FutureExt as _;
+use tiller_klippy::{KlippyError, KlippyEvent};
+use tiller_protocol::{
+    Call, KlippyState,
+    calls::job_queue::{
+        GetJobQueue, JobQueueStatus, JumpJobQueue, PauseJobQueue, QueueJobs, QueueState,
+        StartJobQueue, UnqueueJobs,
+    },
+    objects::JobState,
+};
+use tiller_store::Ending;
+
+use self::loading::Loading;
+use crate::{
+    ApiError, App, Context, Registry, RegistryError, Route,
+    job_queue::{self, Halt, Queue},
+    params::{NoParams, ParamsError},
+    print::{
+        Sight,
+        recorder::{Entry, Recorder, Step},
+    },
+};
+
+const JOB: &str = "/server/job_queue/job";
+
+pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
+    registry.add(
+        GetJobQueue::METHOD,
+        Some(Route::get("/server/job_queue/status")),
+        status,
+    )?;
+    registry.add(QueueJobs::METHOD, Some(Route::post(JOB)), post_job)?;
+    registry.add(UnqueueJobs::METHOD, Some(Route::delete(JOB)), delete_job)?;
+    registry.add(
+        PauseJobQueue::METHOD,
+        Some(Route::post("/server/job_queue/pause")),
+        pause,
+    )?;
+    registry.add(
+        StartJobQueue::METHOD,
+        Some(Route::post("/server/job_queue/start")),
+        start,
+    )?;
+    registry.add(
+        JumpJobQueue::METHOD,
+        Some(Route::post("/server/job_queue/jump")),
+        jump,
+    )
+}
+
+fn told(app: &App) -> JobQueueStatus {
+    job_queue::look_at(app, |queue| queue.status(app.host().now().unix))
+}
+
+async fn status(context: Context, _params: NoParams) -> Result<JobQueueStatus, ApiError> {
+    Ok(told(&context.app))
+}
+
+async fn post_job(context: Context, asked: QueueJobs) -> Result<JobQueueStatus, ApiError> {
+    job_queue::enqueue(
+        &context.app,
+        asked.filenames,
+        asked.reset,
+        context.username(),
+    )
+    .await?;
+
+    Ok(told(&context.app))
+}
+
+async fn delete_job(context: Context, asked: UnqueueJobs) -> Result<JobQueueStatus, ApiError> {
+    let app = &context.app;
+    let now = app.host().now().unix;
+
+    if asked.all {
+        job_queue::change_in_turn(app, |queue| queue.remove(|_| true, now)).await;
+    } else {
+        let unwanted = asked.job_ids.ok_or(ParamsError::Missing("job_ids"))?;
+        let is_unwanted = |id: &str| unwanted.iter().any(|unwanted| unwanted == id);
+
+        job_queue::change_in_turn(app, |queue| queue.remove(is_unwanted, now)).await;
+    }
+
+    Ok(told(app))
+}
+
+async fn pause(context: Context, _params: NoParams) -> Result<JobQueueStatus, ApiError> {
+    job_queue::change(&context.app, Queue::pause);
+
+    Ok(told(&context.app))
+}
+
+async fn start(context: Context, _params: NoParams) -> Result<JobQueueStatus, ApiError> {
+    let app = &context.app;
+    let called_off = job_queue::look_at(app, Queue::times_called_off);
+
+    job_queue::change_in_turn(app, |queue| {
+        queue.start(job_queue::what_the_printer_does(app), called_off);
+    })
+    .await;
+
+    Ok(told(app))
+}
+
+async fn jump(context: Context, asked: JumpJobQueue) -> Result<JobQueueStatus, ApiError> {
+    let app = &context.app;
+    let now = app.host().now().unix;
+
+    job_queue::change_in_turn(app, |queue| queue.jump(&asked.job_id, now)).await?;
+
+    Ok(told(app))
+}
+
+pub async fn run(app: &App) -> Infallible {
+    let mut events = app.klippy().events();
+    let mut snapshots = app.klippy().watch();
+    let mut observer = Observer::new(app);
+    let mut loading: Option<Loading> = None;
+
+    loop {
+        while let Some(event) = events.next().now_or_never() {
+            observer.hear(&event);
+        }
+
+        loading.take_if(Loading::is_over);
+        snapshots.mark_unchanged();
+        observer.look();
+
+        let wanted = job_queue::look_at(app, Queue::load);
+
+        if loading.as_ref().map(Loading::load) != wanted {
+            loading = wanted.map(|load| Loading::begin(app, load));
+        }
+
+        tokio::select! {
+            biased;
+
+            event = events.next() => observer.hear(&event),
+            () = app.job_queue().has_changed() => {}
+            () = until_over(loading.as_mut()) => loading = None,
+            _ = snapshots.changed() => {}
+        }
+    }
+}
+
+async fn until_over(loading: Option<&mut Loading>) {
+    match loading {
+        Some(loading) => loading.finish().await,
+        None => pending().await,
+    }
+}
+
+struct Observer<'a> {
+    app: &'a App,
+    recorder: Recorder,
+    was_klipper_ready: bool,
+}
+
+impl<'a> Observer<'a> {
+    fn new(app: &'a App) -> Self {
+        Self {
+            app,
+            recorder: Recorder::that_keeps_nothing(),
+            was_klipper_ready: is_klipper_ready(app),
+        }
+    }
+
+    fn hear(&mut self, event: &Result<KlippyEvent, KlippyError>) {
+        match event {
+            Ok(KlippyEvent::Output { .. }) => {}
+
+            Ok(KlippyEvent::State {
+                state: KlippyState::Ready,
+                ..
+            }) => {
+                self.was_klipper_ready = true;
+
+                if has_printed_nothing_yet(&self.app.print().sight()) {
+                    job_queue::change(self.app, Queue::klipper_started_afresh);
+                }
+            }
+
+            Ok(KlippyEvent::State { state, .. }) => {
+                self.lose_klipper(&Halt::KlipperLeft(*state));
+                self.was_klipper_ready = false;
+            }
+
+            Err(_) => {
+                self.lose_klipper(&Halt::KlipperNotHeard);
+                self.was_klipper_ready = is_klipper_ready(self.app);
+            }
+        }
+    }
+
+    fn lose_klipper(&self, why: &Halt) {
+        let is_in_a_job = self.recorder.is_in_a_job();
+
+        job_queue::change(self.app, |queue| {
+            if self.was_klipper_ready || queue.state() != QueueState::Paused {
+                queue.halt(why, is_in_a_job);
+            }
+        });
+    }
+
+    fn look(&mut self) {
+        let sight = self.app.print().sight();
+        let now = self.app.host().now().unix;
+
+        while let Some(Entry { step, job, .. }) = self.recorder.look(&sight, now) {
+            job_queue::change(self.app, |queue| match (step, job.end) {
+                (Step::Begins, _) => queue.a_print_begins(&job.file),
+
+                (Step::Ends, Some(end)) if end.how == Ending::Completed => {
+                    queue.a_print_is_complete();
+                }
+
+                (Step::Ends, Some(end)) => {
+                    let why = Halt::Ended {
+                        file: job.file,
+                        how: end.how,
+                    };
+
+                    queue.halt(&why, false);
+                }
+
+                (Step::Ends, None) | (Step::GoesOn, _) => {}
+            });
+        }
+    }
+}
+
+fn is_klipper_ready(app: &App) -> bool {
+    app.klippy()
+        .read(|snapshot| snapshot.state == KlippyState::Ready)
+}
+
+fn has_printed_nothing_yet(sight: &Sight) -> bool {
+    matches!(
+        sight,
+        Sight::NotPrinting { klipper: KlippyState::Ready, last: Some(last) }
+            if last.stats.state == JobState::Standby
+    )
+}

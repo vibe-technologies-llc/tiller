@@ -500,6 +500,7 @@ impl Session {
 
             Notification::FileListChanged { .. }
             | Notification::HistoryChanged { .. }
+            | Notification::JobQueueChanged { .. }
             | Notification::UserCreated { .. }
             | Notification::UserDeleted { .. }
             | Notification::UserLoggedOut { .. }

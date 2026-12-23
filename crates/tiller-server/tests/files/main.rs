@@ -4,6 +4,7 @@ mod dropped_link;
 mod full_disk;
 mod history;
 mod hostile;
+mod job_queue;
 mod klipper;
 mod large;
 mod logs;

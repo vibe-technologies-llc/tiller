@@ -8,6 +8,7 @@ use crate::{
         access::Username,
         files::FileChange,
         history::HistoryChange,
+        job_queue::JobQueueChange,
         machine::{ProcStatUpdate, ServiceStates, Throttled},
         webcams::WebcamList,
     },
@@ -22,6 +23,7 @@ pub enum Notification {
     GcodeResponse { line: String },
     FileListChanged { change: FileChange },
     HistoryChanged { change: HistoryChange },
+    JobQueueChanged { change: JobQueueChange },
     UserCreated { user: Username },
     UserDeleted { user: Username },
     UserLoggedOut { user: Username },
@@ -52,6 +54,7 @@ const STATUS_UPDATE: &str = "notify_status_update";
 const GCODE_RESPONSE: &str = "notify_gcode_response";
 const FILELIST_CHANGED: &str = "notify_filelist_changed";
 const HISTORY_CHANGED: &str = "notify_history_changed";
+const JOB_QUEUE_CHANGED: &str = "notify_job_queue_changed";
 const USER_CREATED: &str = "notify_user_created";
 const USER_DELETED: &str = "notify_user_deleted";
 const USER_LOGGED_OUT: &str = "notify_user_logged_out";
@@ -81,6 +84,10 @@ impl Notification {
             },
 
             HISTORY_CHANGED => Self::HistoryChanged {
+                change: argument(method, &params, 0)?,
+            },
+
+            JOB_QUEUE_CHANGED => Self::JobQueueChanged {
                 change: argument(method, &params, 0)?,
             },
 
@@ -128,6 +135,7 @@ impl Notification {
             Self::GcodeResponse { .. } => GCODE_RESPONSE,
             Self::FileListChanged { .. } => FILELIST_CHANGED,
             Self::HistoryChanged { .. } => HISTORY_CHANGED,
+            Self::JobQueueChanged { .. } => JOB_QUEUE_CHANGED,
             Self::UserCreated { .. } => USER_CREATED,
             Self::UserDeleted { .. } => USER_DELETED,
             Self::UserLoggedOut { .. } => USER_LOGGED_OUT,
@@ -146,6 +154,7 @@ impl Notification {
             Self::GcodeResponse { line } => json!([line]),
             Self::FileListChanged { change } => json!([change]),
             Self::HistoryChanged { change } => json!([change]),
+            Self::JobQueueChanged { change } => json!([change]),
 
             Self::UserCreated { user }
             | Self::UserDeleted { user }

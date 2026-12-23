@@ -32,7 +32,15 @@ impl Context {
         }
     }
 
-    pub async fn has_started_printing(self, file: &str) -> bool {
+    pub fn username(&self) -> Option<String> {
+        self.app
+            .access()
+            .user_behind(&self.visitor)
+            .ok()
+            .map(|user| user.username)
+    }
+
+    pub async fn start_printing(self, file: &str) -> Result<(), ApiError> {
         let longest = self.app.limits().start_answer;
         let params = Map::from_iter([("filename".to_owned(), json!(file))]);
 
@@ -40,12 +48,13 @@ impl Context {
             self.call(StartPrint::METHOD, params)
                 .await
                 .inspect_err(|error| tracing::warn!(%error, "a file sent was not printed"))
-                .is_ok()
         });
 
         match timeout(longest, start).await {
-            Ok(answered) => answered.unwrap_or(false),
-            Err(_still_with_klipper) => true,
+            Ok(answered) => answered
+                .map_err(|_| ApiError::HandlerPanicked)?
+                .map(|_done| ()),
+            Err(_still_with_klipper) => Ok(()),
         }
     }
 

@@ -130,7 +130,11 @@ impl Printer {
         Self::start_beside_klipper_configured(no_computer(), Limits::default(), config).await
     }
 
-    async fn start_beside_klipper_configured(host: Host, limits: Limits, config: Config) -> Self {
+    pub async fn start_beside_klipper_configured(
+        host: Host,
+        limits: Limits,
+        config: Config,
+    ) -> Self {
         let home = tempfile::tempdir().unwrap();
         let gcodes = home.path().join("data/gcodes");
 
@@ -170,11 +174,16 @@ impl Printer {
     }
 
     pub async fn started_anew_on(self, host: Host, limits: Limits) -> Self {
+        self.started_anew_configured(host, limits, Config::default())
+            .await
+    }
+
+    pub async fn started_anew_configured(self, host: Host, limits: Limits, config: Config) -> Self {
         let (home, klipper) = self.stopped_but_for_klipper().await;
 
         Self {
             klipper,
-            ..Self::start_installed(host, home, limits, Config::default()).await
+            ..Self::start_installed(host, home, limits, config).await
         }
     }
 
