@@ -145,6 +145,11 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[M] Notifications and the tray.** Finished, failed, paused, filament out; the
   tray with progress. On Linux, Windows and macOS. **Done when** a finished print is announced with the window
   closed.
+- **[L] An assistant at the printer.** The desktop app as an MCP server, so that a language model somebody already uses can read the
+  printer, explain an error, look through a file and prepare what to do. Off until switched on, reading only until more is
+  allowed, for each printer by itself; whatever moves, heats, starts, ends or changes something is asked about in the
+  app's own window, which the model cannot press. **Done when** a real MCP client reads a simulated print and pauses it after a
+  person's yes, and a file whose comments give orders gets nothing done.
 - **[M] Install the website as an app.** A manifest, icons, an offline page. **Done
   when** a phone opens it from its home screen without a browser bar.
 
