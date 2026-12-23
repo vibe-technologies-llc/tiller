@@ -25,6 +25,7 @@ mod job_queue;
 mod klipper;
 mod klippy_socket;
 mod limits;
+mod listening;
 mod multipart;
 mod notices;
 mod offered;
@@ -60,6 +61,7 @@ pub use self::{
     host::Host,
     http::router,
     limits::Limits,
+    listening::ListeningAddress,
     multipart::MultipartError,
     notices::{DeliveryError, NoticeError},
     params::{ParamsError, Wanted},

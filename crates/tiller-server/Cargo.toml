@@ -28,6 +28,7 @@ parking_lot.workspace = true
 percent-encoding.workspace = true
 rsa.workspace = true
 rust-embed.workspace = true
+rustix.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

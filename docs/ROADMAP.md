@@ -285,8 +285,6 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[S] Packages on `aarch64`, and a first release.** All six `x86_64` packages build and install; `packages.yml` is the
   only place `arm64` can be built. **Done when** a run of it is green on every distribution and both architectures, and
   a tag has produced a release with all of them.
-- **[S] A computer without IPv6.** `tillerd` listens on `[::]`, which fails where the kernel was started with
-  `ipv6.disable=1`, as some do on a Pi. **Done when** it listens on `0.0.0.0` there unless `address` says otherwise.
 - **[S] The packages on a real host.** The unit has only run under systemd in a container. **Done when**, with the
   owner present, `tillerd@<user>` serves a printer from an installed package, survives a reboot and an upgrade.
 - **[M] Windows and macOS builds.** An installer and a disk image, on the same

@@ -401,5 +401,9 @@ retire stays accepted and warns. `server.config` shows clients the whole configu
 needs a type that serialises as something else. A path is taken as it is written, best a whole one: `~` stands for nothing,
 and a relative one starts where `tillerd` was started.
 
+**Without IPv6, IPv4** (`listening.rs`): where the default `[::]` fails because a kernel has no such family
+(`EAFNOSUPPORT`, `EADDRNOTAVAIL`), as with `ipv6.disable=1`, `0.0.0.0` is listened on and the log says so. An `address`
+that is written, `::` included, is taken at its word, and any other failure, a port in use above all, ends the start.
+
 `--port`, `--socket` and `--data`, or `TILLER_PORT`, `TILLER_SOCKET` and `TILLER_DATA`, win over the file (`Overrides`), also after `server.restart` reads it again. `--healthcheck`
 asks the `tillerd` started the same way over HTTP; a 401 is an answer too, so a server that asks for a sign-in is well.

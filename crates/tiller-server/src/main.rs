@@ -2,7 +2,6 @@ use std::{
     env,
     error::Error as _,
     io::{self, IsTerminal as _},
-    net::SocketAddr,
     path::PathBuf,
     process::ExitCode,
     sync::Arc,
@@ -12,9 +11,10 @@ use std::{
 
 use clap::Parser;
 use tiller_config::{ConfigFile, Overrides};
-use tiller_server::{App, Ended, RecentLog, Release, ServerError, healthcheck, serve};
+use tiller_server::{
+    App, Ended, ListeningAddress, RecentLog, Release, ServerError, healthcheck, serve,
+};
 use tokio::{
-    net::TcpListener,
     runtime::{Builder, Runtime},
     signal::unix::{SignalKind, signal},
     sync::watch,
@@ -172,7 +172,7 @@ async fn listen(
     mut stopping: watch::Receiver<bool>,
     earlier: Option<Release>,
 ) -> Result<Ended, ServerError> {
-    let address = SocketAddr::new(file.config.server.address, file.config.server.port);
+    let wanted = ListeningAddress::of(&file);
 
     if let Some(earlier) = earlier {
         let _ = timeout(PATIENCE_WITH_EARLIER_USE, earlier.wait()).await;
@@ -180,9 +180,7 @@ async fn listen(
 
     let app = App::new(file, log)?;
 
-    let listener = TcpListener::bind(address)
-        .await
-        .map_err(|source| ServerError::Listen { address, source })?;
+    let (listener, address) = wanted.listen().await?;
 
     tracing::info!(%address, "listening");
 
