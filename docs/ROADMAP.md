@@ -50,10 +50,15 @@ what has to land first. Sections are in the order to work through them, and so a
 
 ## Purging and Klipper macros
 
-- **[S] Supports and brims outside the outlines.** Labels leave out what belongs to no object, so where every object
-  has an outline the bounds, and `TILLER_PURGE` with them, miss a brim or a support that reaches further than
-  `margin_mm`. Cura marks no support as an object's, so files we label are the likeliest. **Done when** the purge stays
-  clear of a wide brim in a labelled file.
+- **[S] Brims and supports far into a labelled file.** Only its first MiB is read, so a support drawn later in a very
+  long first layer is missed, as is the brim of a second object printed after the first. Reading on to the layer's end
+  costs up to 16 MiB more a file, as unlabelled ones do. **Done when** a support after the first MiB is kept clear of.
+- **[S] Cura's brim when nobody chose one.** Cura writes only the settings that were changed, and a brim is what it makes
+  by default, under the name of a skirt, so such a brim may be taken for a skirt. **Done when** a file of Cura's own with an
+  untouched profile has been looked at and its brim is within the bounds.
+- **[S] [decision] Prime towers in labelled files.** No label names one, so the purge may be laid where the tower will
+  stand, while in unlabelled files the tower counts as part. Recommended: count it in both for the purge and the parking,
+  and leave it out of the mesh, which it would stretch across the bed. **Done when** the owner has chosen and it is filed as work.
 - **[S] Purging on a real Klipper.** `TILLER_PURGE`, `TILLER_PARK` and `TILLER_MESH` have only met our own model of
   Klipper's checks. Run them in Klipper's batch mode, then on a printer with its owner present. **Done when** a mesh, a
   park, a line and a blob work cleanly on a rectangular bed and on a delta.

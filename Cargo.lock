@@ -6917,6 +6917,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "tiller-config",
+ "tiller-gcode",
  "tiller-klippy",
  "tiller-protocol",
  "tiller-sim",

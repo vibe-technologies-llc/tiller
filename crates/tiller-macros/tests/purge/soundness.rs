@@ -199,6 +199,10 @@ pub fn plates() -> impl Strategy<Value = Vec<[f64; 4]>> {
     prop::collection::vec(prop::array::uniform4(0.0..1.0), 1..5)
 }
 
+pub fn reaches() -> impl Strategy<Value = [f64; 4]> {
+    prop::array::uniform4(prop_oneof![Just(0.0), 0.1..60.0])
+}
+
 pub fn placed(printer: &Printer, shares: &[[f64; 4]], scale: f64) -> Vec<Rect> {
     let bed = bed_in_gcode_terms(printer);
     let span: [f64; 2] = std::array::from_fn(|axis| bed.maximum[axis] - bed.minimum[axis]);
@@ -282,8 +286,8 @@ pub fn assert_restored(before: &GcodeState, after: &GcodeState) {
     assert!(near(before.gcode_position()[3], after.gcode_position()[3]));
 }
 
-fn assert_sound(printer: &Printer, settings: &Settings, parts: &[Rect]) -> bool {
-    let rendered = render(printer, &settings.call());
+fn assert_sound(printer: &Printer, settings: &Settings, call: &Call, parts: &[Rect]) -> bool {
+    let rendered = render(printer, call);
 
     assert_eq!(rendered.refusal, None);
     assert_eq!(rendered.purged(), !rendered.says("nothing was purged"));
@@ -367,7 +371,7 @@ proptest! {
     ) {
         let parts = placed(&printer, &shares, scale);
 
-        assert_sound(&printer.with_parts(&parts), &settings, &parts);
+        assert_sound(&printer.with_parts(&parts), &settings, &settings.call(), &parts);
     }
 
     #[test]
@@ -387,8 +391,38 @@ proptest! {
     }
 
     #[test]
+    fn a_purge_beside_a_brim_no_label_knows_of_is_sound(
+        printer in printers(),
+        settings in settings(),
+        shares in plates(),
+        reaches in reaches(),
+        scale in select(vec![0.05, 0.3]),
+    ) {
+        let parts = placed(&printer, &shares, scale);
+        let brim = Rect::around(parts.iter().flat_map(Rect::corners)).grown(reaches);
+        let call = settings.call().measured("plates/benchy.gcode", brim);
+
+        assert_sound(&printer.with_parts(&parts), &settings, &call, &[brim]);
+    }
+
+    #[test]
+    fn labels_and_the_same_bounds_measured_purge_where_labels_alone_do(
+        printer in printers(),
+        settings in settings(),
+        shares in plates(),
+        scale in select(vec![0.05, 0.3, 1.0]),
+    ) {
+        let parts = placed(&printer, &shares, scale);
+        let outline = Rect::around(parts.iter().flat_map(Rect::corners));
+        let printer = printer.with_parts(&parts);
+        let measured = settings.call().measured("plates/benchy.gcode", outline);
+
+        assert_eq!(render(&printer, &measured), render(&printer, &settings.call()));
+    }
+
+    #[test]
     fn a_purge_without_a_known_part_is_sound(printer in printers(), settings in settings()) {
-        assert_sound(&printer, &settings, &[]);
+        assert_sound(&printer, &settings, &settings.call(), &[]);
     }
 
     #[test]
@@ -419,6 +453,6 @@ proptest! {
             retract: 0.5,
         };
 
-        assert!(assert_sound(&printer.with_parts(&[part]), &settings, &[part]));
+        assert!(assert_sound(&printer.with_parts(&[part]), &settings, &settings.call(), &[part]));
     }
 }

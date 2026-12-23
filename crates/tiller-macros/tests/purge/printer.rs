@@ -38,6 +38,15 @@ impl Rect {
         ]
     }
 
+    pub fn grown(&self, reaches: [f64; 4]) -> Self {
+        let [left, front, right, back] = reaches;
+
+        Self::new(
+            [self.minimum[0] - left, self.minimum[1] - front],
+            [self.maximum[0] + right, self.maximum[1] + back],
+        )
+    }
+
     pub fn contains(&self, point: [f64; 2], slack: f64) -> bool {
         (0..2).all(|axis| {
             (self.minimum[axis] - slack..=self.maximum[axis] + slack).contains(&point[axis])
@@ -174,6 +183,17 @@ impl Printer {
 
         self.objects = Some(objects.into());
         self
+    }
+
+    pub fn outlines(&self) -> Option<Vec<Rect>> {
+        let objects = self.objects.as_ref()?.as_array().unwrap();
+        let outline_of = |object: &Value| {
+            let polygon: Vec<[f64; 2]> = serde_json::from_value(object["polygon"].clone()).unwrap();
+
+            Rect::around(polygon)
+        };
+
+        Some(objects.iter().map(outline_of).collect())
     }
 
     pub fn paused_in_every_way(&self) -> [Self; 2] {

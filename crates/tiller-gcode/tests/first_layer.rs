@@ -86,3 +86,161 @@ fn a_file_that_prints_nothing_has_none() {
         assert_eq!(read(gcode).first_layer_bounds, None, "{gcode:?}");
     }
 }
+
+fn line(from: [f64; 2], to: [f64; 2]) -> String {
+    let ([left, front], [right, back]) = (from, to);
+
+    format!("G1 X{left} Y{front}\nG1 X{right} Y{back} E1\n")
+}
+
+fn ring(feature: &str, from: f64, to: f64) -> String {
+    format!(";TYPE:{feature}\n{}", square(from, to))
+}
+
+fn labelled(on_the_first_layer: &str, settings: &str) -> String {
+    let object = |feature: &str| {
+        format!(
+            "EXCLUDE_OBJECT_START NAME=A\n{}EXCLUDE_OBJECT_END NAME=A\n",
+            ring(feature, 50.2, 69.8)
+        )
+    };
+
+    format!(
+        "EXCLUDE_OBJECT_DEFINE NAME=A CENTER=60,60 POLYGON=[[50,50],[70,50],[70,70],[50,70]]\n\
+         M83\n;TYPE:Custom\n{purge};LAYER_CHANGE\nG1 Z0.2\n{on_the_first_layer}{first}\
+         ;LAYER_CHANGE\nG1 Z0.4\n{second};TYPE:Support\n{later};TYPE:Custom\n{end}{settings}",
+        purge = line([0.0, 1.0], [90.0, 1.0]),
+        first = object("Outer wall"),
+        second = object("Outer wall"),
+        later = square(5.0, 95.0),
+        end = line([0.0, 99.0], [90.0, 99.0]),
+    )
+}
+
+#[test]
+fn a_brim_or_a_support_of_no_object_reaches_past_the_outlines() {
+    for feature in [
+        "Brim",
+        "SUPPORT",
+        "SUPPORT-INTERFACE",
+        "Support material",
+        "Support transition",
+        "dense support",
+        "RAFT",
+    ] {
+        let gcode = labelled(&ring(feature, 30.0, 90.0), "");
+
+        assert_eq!(
+            read(&gcode).first_layer_bounds,
+            Some(bounds(30.0, 90.0)),
+            "{feature}"
+        );
+    }
+}
+
+#[test]
+fn a_support_labelled_as_its_objects_reaches_past_the_outline_too() {
+    let support = format!(
+        "EXCLUDE_OBJECT_START NAME=A\n{}EXCLUDE_OBJECT_END NAME=A\n",
+        ring("Support material", 40.0, 60.0)
+    );
+
+    assert_eq!(
+        read(&labelled(&support, "")).first_layer_bounds,
+        Some(bounds(40.0, 70.0))
+    );
+}
+
+#[test]
+fn a_brim_called_a_skirt_counts_beside_labels_when_the_settings_say_so() {
+    let gcode = |settings: &str| labelled(&ring("Skirt/Brim", 30.0, 90.0), settings);
+    let cura = "adhesion_type = brim";
+
+    let brims = [
+        "; brim_width = 15\n".to_owned(),
+        "; brim_type = outer_only\n; brim_width = 15\n".to_owned(),
+        format!(";SETTING_3 {{\"global_quality\": \"{cura}\"}}\n"),
+    ];
+    let skirts = [
+        "",
+        "; brim_width = 0\n",
+        "; brim_type = no_brim\n; brim_width = 15\n",
+        "; brim_type = auto_brim\n; brim_width = 15\n",
+        "; brim_width = 15\n; skirt_loops = 2\n",
+        ";SETTING_3 {\"global_quality\": \"adhesion_type = skirt\"}\n",
+    ];
+
+    for settings in brims {
+        assert_eq!(
+            read(&gcode(&settings)).first_layer_bounds,
+            Some(bounds(30.0, 90.0)),
+            "{settings}"
+        );
+    }
+
+    for settings in skirts {
+        assert_eq!(
+            read(&gcode(settings)).first_layer_bounds,
+            Some(bounds(50.0, 70.0)),
+            "{settings}"
+        );
+    }
+}
+
+#[test]
+fn a_skirt_a_prime_tower_and_a_purge_leave_the_outlines_as_they_are() {
+    for feature in [
+        "Skirt",
+        "SKIRT",
+        "Wipe tower",
+        "Prime tower",
+        "PRIME-TOWER",
+        "prime pillar",
+        "Custom",
+    ] {
+        let gcode = labelled(&ring(feature, 30.0, 90.0), "");
+
+        assert_eq!(
+            read(&gcode).first_layer_bounds,
+            Some(bounds(50.0, 70.0)),
+            "{feature}"
+        );
+    }
+}
+
+#[test]
+fn an_object_drawn_a_little_past_its_own_outline_changes_nothing() {
+    let object = format!(
+        "exclude_object_start NAME=A\n{}exclude_object_end\n",
+        ring("Outer wall", 49.8, 70.2)
+    );
+
+    assert_eq!(
+        read(&labelled(&object, "")).first_layer_bounds,
+        Some(bounds(50.0, 70.0))
+    );
+}
+
+#[test]
+fn what_no_object_and_no_name_accounts_for_counts() {
+    let unnamed = "EXCLUDE_OBJECT_DEFINE NAME=A POLYGON=[[50,50],[70,70]]\nM83\n\
+                   ;; --- layer 0 (0.250 @ 0.000) ---\nG1 Z0.25\n"
+        .to_owned()
+        + &square(30.0, 90.0)
+        + "EXCLUDE_OBJECT_START NAME=A\n"
+        + &square(50.0, 70.0)
+        + "EXCLUDE_OBJECT_END NAME=A\n;; --- layer 1 (0.200 @ 0.250) ---\nG1 Z0.45\n"
+        + &square(10.0, 95.0);
+
+    assert_eq!(read(&unnamed).first_layer_bounds, Some(bounds(30.0, 90.0)));
+}
+
+#[test]
+fn a_brim_never_makes_bounds_of_unlabelled_parts_printed_one_after_another() {
+    let gcode = format!(
+        "M83\n;LAYER_CHANGE\nG1 Z0.2\n{};LAYER_CHANGE\nG1 Z0.4\n; print_sequence = by object\n",
+        ring("Brim", 30.0, 90.0)
+    );
+
+    assert_eq!(read(&gcode).first_layer_bounds, None);
+}

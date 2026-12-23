@@ -151,6 +151,25 @@ fn a_long_first_layer_is_read_to_its_end_and_no_further() {
 }
 
 #[test]
+fn a_labelled_file_is_read_no_further_for_what_its_labels_leave_out() {
+    let start = format!(
+        "EXCLUDE_OBJECT_DEFINE NAME=A POLYGON=[[10,10],[20,10],[20,20]]\nM83\n;LAYER:0\nG1 Z.2\n\
+         ;TYPE:Brim\n{}EXCLUDE_OBJECT_START NAME=A\n;TYPE:Outer wall\n",
+        lines_inside(5, 25, 100)
+    );
+    let middle = lines_inside(10, 20, 1000);
+    let end = format!(
+        "EXCLUDE_OBJECT_END NAME=A\n;LAYER:9\nG1 Z9\n;TYPE:Support\n{}M84\n",
+        lines_inside(1, 99, 10)
+    );
+
+    let (summary, bytes_read) = read(Generated::new(start, middle, end));
+
+    assert_eq!(summary.metadata.first_layer_bounds, Some(bounds(5.0, 25.0)));
+    assert!(bytes_read < 3 * MEBIBYTE, "{bytes_read} bytes");
+}
+
+#[test]
 fn a_height_set_before_a_long_last_layer_is_looked_for_backwards() {
     let start = format!("M83\nG1 Z.2\n{}G1 Z0.4\n", lines_inside(10, 20, 1000));
     let middle = lines_inside(5, 95, 1000);

@@ -1,10 +1,12 @@
 use crate::{
-    first_layer::{Feature, FirstLayer},
+    first_layer::{Drawn, Feature, FirstLayer},
     motion::{Command, Motion},
     number,
+    object::Boundary,
 };
 
 const LAYERS_WITH_A_HEIGHT: usize = 2;
+const SKIRT: &str = "skirt";
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Mark {
@@ -65,15 +67,22 @@ impl Mark {
 }
 
 fn feature(name: &str) -> Feature {
-    let is_named = |prefix: &str| {
-        name.get(..prefix.len())
-            .is_some_and(|start| start.eq_ignore_ascii_case(prefix))
+    let is_a_skirt = name
+        .get(..SKIRT.len())
+        .is_some_and(|start| start.eq_ignore_ascii_case(SKIRT));
+    let has_any = |wanted: &[&str]| {
+        name.split(|character: char| !character.is_ascii_alphanumeric())
+            .any(|word| wanted.iter().any(|name| word.eq_ignore_ascii_case(name)))
     };
 
-    if is_named("skirt") {
+    if is_a_skirt {
         Feature::Skirt
     } else if name.eq_ignore_ascii_case("custom") {
         Feature::StartCode
+    } else if has_any(&["brim", "raft", "support"]) {
+        Feature::BrimOrSupport
+    } else if has_any(&["tower", "pillar"]) {
+        Feature::PrimeTower
     } else {
         Feature::Part
     }
@@ -89,7 +98,7 @@ pub struct Temperatures {
 #[derive(Debug, Default)]
 pub struct Moves {
     motion: Motion,
-    feature: Feature,
+    drawn: Drawn,
     layer_index: Option<u32>,
     layer_heights: [Option<f64>; LAYERS_WITH_A_HEIGHT],
     highest_printed: Option<f64>,
@@ -106,11 +115,15 @@ impl Moves {
             return;
         };
 
-        if self.feature != Feature::StartCode {
+        if self.drawn.feature != Feature::StartCode {
             self.highest_printed = higher(self.highest_printed, stroke.height);
         }
 
-        self.first_layer.draw(&stroke, self.feature);
+        self.first_layer.draw(&stroke, self.drawn);
+    }
+
+    pub fn read_boundary(&mut self, boundary: Boundary) {
+        self.drawn.is_in_an_object = boundary == Boundary::Start;
     }
 
     fn read_temperature(&mut self, command: &Command) {
@@ -131,7 +144,7 @@ impl Moves {
                 self.first_layer.next_layer();
             }
 
-            Some(Mark::Feature(feature)) => self.feature = feature,
+            Some(Mark::Feature(feature)) => self.drawn.feature = feature,
 
             Some(Mark::LayerTop(top)) => {
                 self.highest_marked = higher(self.highest_marked, Some(top));
@@ -154,7 +167,7 @@ impl Moves {
     pub fn skip(&mut self) {
         self.motion.lose_position();
         self.first_layer.give_up();
-        self.feature = Feature::Part;
+        self.drawn = Drawn::default();
         self.layer_index = None;
         self.highest_printed = None;
         self.highest_marked = None;

@@ -1,8 +1,8 @@
 use std::io::{Read, Seek};
 
 use crate::{
-    GcodeError, Metadata, PrintObject, Thumbnail, lines::Lines, motion::Command, moves::Moves,
-    scan::Scan, slicer,
+    Bounds, GcodeError, Metadata, PrintObject, Thumbnail, lines::Lines, motion::Command,
+    moves::Moves, scan::Scan, slicer,
 };
 
 const TAIL: u64 = 1024 * 1024;
@@ -31,6 +31,7 @@ pub fn read_metadata(gcode: impl Read + Seek) -> Result<GcodeSummary, GcodeError
         }
     }
 
+    let bounds = first_layer_bounds(&scan);
     let mut metadata = slicer::read(scan.slicer, &scan.notes, &scan.moves);
 
     if let Some(from) = skipped_from.filter(|_| metadata.object_height.is_none()) {
@@ -40,15 +41,7 @@ pub fn read_metadata(gcode: impl Read + Seek) -> Result<GcodeSummary, GcodeError
     metadata.file_processors = scan.processors;
     metadata.gcode_start_byte = scan.first_command;
     metadata.gcode_end_byte = scan.last_command_end;
-    metadata.first_layer_bounds = scan.objects.bounds().or_else(|| {
-        (!scan.notes.prints_one_object_at_a_time())
-            .then(|| {
-                scan.moves
-                    .first_layer
-                    .bounds(scan.notes.is_a_brim_written_as_a_skirt())
-            })
-            .flatten()
-    });
+    metadata.first_layer_bounds = bounds;
     metadata.drop_what_is_too_long();
 
     Ok(GcodeSummary {
@@ -56,6 +49,19 @@ pub fn read_metadata(gcode: impl Read + Seek) -> Result<GcodeSummary, GcodeError
         objects: scan.objects.found,
         thumbnails: scan.thumbnails.found,
     })
+}
+
+fn first_layer_bounds(scan: &Scan) -> Option<Bounds> {
+    let first_layer = &scan.moves.first_layer;
+    let is_the_skirt_a_brim = scan.notes.is_a_brim_written_as_a_skirt();
+
+    if let Some(outlines) = scan.objects.bounds() {
+        return first_layer.bounds_beside(outlines, is_the_skirt_a_brim);
+    }
+
+    (!scan.notes.prints_one_object_at_a_time())
+        .then(|| first_layer.bounds(is_the_skirt_a_brim))
+        .flatten()
 }
 
 fn height_before<R: Read + Seek>(

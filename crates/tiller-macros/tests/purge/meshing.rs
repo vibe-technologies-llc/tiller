@@ -5,14 +5,14 @@ use crate::{
     bed_mesh::{MeshSection, MeshShape, Probed},
     printer::{Call, Printer, Rect},
     render::{Rendered, render_mesh},
-    soundness::{ROUNDING, placed, plates, printers, thorough},
+    soundness::{ROUNDING, placed, plates, printers, reaches, thorough},
 };
 
 const SPACING_ROUNDED_DOWN: f64 = 0.01;
 
-fn probe(printer: &Printer, call: &Call, parts: &[Rect]) -> (Rendered, Probed) {
+fn probe(printer: &Printer, call: &Call) -> (Rendered, Probed) {
     let rendered = render_mesh(printer, call);
-    let outlines = printer.objects.as_ref().map(|_| parts);
+    let outlines = printer.outlines();
 
     assert_eq!(rendered.refusal, None);
 
@@ -24,7 +24,7 @@ fn probe(printer: &Printer, call: &Call, parts: &[Rect]) -> (Rendered, Probed) {
         .mesh
         .as_ref()
         .unwrap()
-        .calibrate(line, outlines)
+        .calibrate(line, outlines.as_deref())
         .unwrap();
 
     (rendered, probed)
@@ -83,7 +83,7 @@ fn assert_covers(printer: &Printer, probed: &Probed, parts: &[Rect]) {
 fn assert_sound(printer: &Printer, call: &Call, parts: &[Rect]) -> bool {
     let section = printer.mesh.as_ref().unwrap();
 
-    let (rendered, probed) = probe(printer, call, parts);
+    let (rendered, probed) = probe(printer, call);
     let is_whole = is_whole(&rendered);
 
     assert_inside_the_configured_mesh(section, &probed);
@@ -239,6 +239,38 @@ proptest! {
     }
 
     #[test]
+    fn a_mesh_around_a_brim_no_label_knows_of_is_sound(
+        printer in meshed_printers(),
+        call in calls(),
+        shares in plates(),
+        reaches in reaches(),
+        scale in select(vec![0.0, 0.05, 0.3]),
+    ) {
+        let parts = placed(&printer, &shares, scale);
+        let brim = Rect::around(parts.iter().flat_map(Rect::corners)).grown(reaches);
+        let call = call.measured("plates/benchy.gcode", brim);
+
+        assert_sound(&printer.with_parts(&parts), &call, &[brim]);
+    }
+
+    #[test]
+    fn labels_and_the_same_bounds_measured_probe_what_labels_alone_do(
+        printer in meshed_printers(),
+        call in calls(),
+        shares in plates(),
+        scale in select(vec![0.0, 0.05, 0.3, 1.0]),
+    ) {
+        let parts = placed(&printer, &shares, scale);
+        let outline = Rect::around(parts.iter().flat_map(Rect::corners));
+        let printer = printer.with_parts(&parts);
+
+        assert_eq!(
+            render_mesh(&printer, &call.clone().measured("plates/benchy.gcode", outline)),
+            render_mesh(&printer, &call)
+        );
+    }
+
+    #[test]
     fn a_mesh_without_a_known_part_is_the_whole_one(
         printer in meshed_printers(),
         call in calls(),
@@ -304,7 +336,7 @@ fn labelled_parts_on_a_rectangular_mesh_are_left_to_klippers_own_adaptation() {
     let part = Rect::new([80.0, 90.0], [120.0, 150.0]);
     let printer = ordinary().with_parts(&[part]);
 
-    let (rendered, probed) = probe(&printer, &Call::with(&[("MARGIN", "5")]), &[part]);
+    let (rendered, probed) = probe(&printer, &Call::with(&[("MARGIN", "5")]));
 
     assert_eq!(
         rendered.gcode,
@@ -331,13 +363,27 @@ fn measured_bounds_are_passed_as_the_area_and_leave_the_default_profile_alone() 
 }
 
 #[test]
+fn a_brim_past_the_outlines_is_probed_as_an_area_that_klippers_own_adaptation_would_miss() {
+    let part = Rect::new([80.0, 90.0], [120.0, 150.0]);
+    let printer = ordinary().with_parts(&[part]);
+    let call = Call::with(&[("MARGIN", "5")])
+        .measured("plates/benchy.gcode", part.grown([15.0, 0.0, 15.0, 20.0]));
+
+    let (rendered, probed) = probe(&printer, &call);
+
+    assert_eq!(probed.bounds, Rect::new([60.0, 85.0], [140.0, 175.0]));
+    assert_eq!(probed.profile.as_deref(), Some("tiller_part"));
+    assert!(!rendered.gcode[0].contains("ADAPTIVE"));
+}
+
+#[test]
 fn a_moved_origin_moves_the_mesh_with_the_part() {
     let part = Rect::new([80.0, 90.0], [120.0, 150.0]);
     let mut printer = ordinary().with_parts(&[part]);
 
     printer.gcode.base = [30.0, -20.0, 0.0, 0.0];
 
-    let (_, probed) = probe(&printer, &Call::default(), &[part]);
+    let (_, probed) = probe(&printer, &Call::default());
 
     assert_eq!(probed.bounds, Rect::new([110.0, 70.0], [150.0, 130.0]));
 }
@@ -352,8 +398,8 @@ fn the_margin_configured_for_klipper_is_the_usual_one() {
     printer.mesh.as_mut().unwrap().adaptive_margin = Some(7.0);
     without.mesh.as_mut().unwrap().adaptive_margin = None;
 
-    let (_, probed) = probe(&printer, &Call::default(), &[part]);
-    let (_, bare) = probe(&without, &Call::default(), &[part]);
+    let (_, probed) = probe(&printer, &Call::default());
+    let (_, bare) = probe(&without, &Call::default());
 
     assert_eq!(probed.bounds, Rect::new([73.0; 2], [127.0; 2]));
     assert_eq!(bare.bounds, part);
@@ -364,7 +410,7 @@ fn a_tiny_part_is_given_room_enough_to_probe() {
     let part = Rect::new([100.0; 2], [101.0; 2]);
     let printer = ordinary().with_parts(&[part]);
 
-    let (_, probed) = probe(&printer, &Call::default(), &[part]);
+    let (_, probed) = probe(&printer, &Call::default());
 
     assert_eq!(probed.bounds, Rect::new([95.5; 2], [105.5; 2]));
 }
@@ -374,7 +420,7 @@ fn a_part_beside_the_mesh_is_answered_with_the_whole_one() {
     let part = Rect::new([1.0, 80.0], [14.0, 120.0]);
     let printer = ordinary().with_parts(&[part]);
 
-    let (rendered, _) = probe(&printer, &Call::default(), &[part]);
+    let (rendered, _) = probe(&printer, &Call::default());
 
     assert!(is_whole(&rendered));
     assert!(rendered.says("too near its edge"));
@@ -390,8 +436,8 @@ fn a_delta_probes_a_circle_around_the_part() {
     let labelled = printer.clone().with_parts(&[part]);
     let measured = Call::default().measured("plates/benchy.gcode", part);
 
-    let (by_labels, probed) = probe(&labelled, &Call::default(), &[part]);
-    let (by_bounds, _) = probe(&printer, &measured, &[part]);
+    let (by_labels, probed) = probe(&labelled, &Call::default());
+    let (by_bounds, _) = probe(&printer, &measured);
 
     assert_eq!(by_labels, by_bounds);
     assert_eq!(probed.points.len(), 5);
@@ -409,7 +455,7 @@ fn a_faulty_region_that_swallows_the_part_is_answered_with_the_whole_mesh() {
 
     printer.mesh.as_mut().unwrap().faulty = vec![Rect::new([70.0; 2], [110.0; 2])];
 
-    let (rendered, _) = probe(&printer, &Call::default(), &[part]);
+    let (rendered, _) = probe(&printer, &Call::default());
 
     assert!(is_whole(&rendered));
     assert!(rendered.says("a faulty region is in the way"));
@@ -470,6 +516,10 @@ fn a_paused_print_is_not_probed_around() {
     for paused in ordinary().paused_in_every_way() {
         assert_refused(&render_mesh(&paused, &Call::default()), "a print is paused");
     }
+
+    let [by_macro, _] = ordinary().paused_in_every_way();
+
+    assert_refused(&render_mesh(&by_macro, &Call::default()), "CLEAR_PAUSE");
 }
 
 #[test]

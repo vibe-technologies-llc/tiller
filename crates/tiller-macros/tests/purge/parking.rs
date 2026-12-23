@@ -6,7 +6,7 @@ use crate::{
     render::{Rendered, render, render_park},
     soundness::{
         HOP, ROUNDING, Settings, assert_on_the_bed, assert_plain_numbers, assert_restored,
-        in_gcode_terms, placed, plates, printers, settings, thorough,
+        in_gcode_terms, placed, plates, printers, reaches, settings, thorough,
     },
 };
 
@@ -126,6 +126,25 @@ proptest! {
     }
 
     #[test]
+    fn the_nozzle_waits_where_a_purge_beside_a_brim_no_label_knows_of_starts(
+        printer in printers(),
+        settings in settings(),
+        shares in plates(),
+        reaches in reaches(),
+    ) {
+        let parts = placed(&printer, &shares, 0.3);
+        let brim = Rect::around(parts.iter().flat_map(Rect::corners)).grown(reaches);
+        let call = settings.call().measured("plates/benchy.gcode", brim);
+
+        assert_parked_where_the_purge_starts(
+            &printer.with_parts(&parts),
+            &settings,
+            &call,
+            &[brim],
+        );
+    }
+
+    #[test]
     fn the_nozzle_waits_where_a_purge_without_a_known_part_starts(
         printer in printers(),
         settings in settings(),
@@ -180,4 +199,8 @@ fn a_paused_print_is_not_parked_beside() {
     for paused in printer.paused_in_every_way() {
         assert_refused(&render_park(&paused, &Call::default()), "a print is paused");
     }
+
+    let [by_macro, _] = printer.paused_in_every_way();
+
+    assert_refused(&render_park(&by_macro, &Call::default()), "CLEAR_PAUSE");
 }

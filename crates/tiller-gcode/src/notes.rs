@@ -214,7 +214,8 @@ impl Notes {
     pub fn is_a_brim_written_as_a_skirt(&self) -> bool {
         let has_width = self.number("brim_width").is_some_and(|width| width > 0.0);
         let is_wanted = self.text("brim_type") != Some("no_brim");
-        let has_a_name_of_its_own = self.text("skirt_loops").is_some();
+        let has_a_name_of_its_own =
+            self.text("skirt_loops").is_some() || self.text("brim_type") == Some("auto_brim");
         let skirt_touches_the_part = self.number("skirtOffset") == Some(0.0);
 
         (has_width && is_wanted && !has_a_name_of_its_own)

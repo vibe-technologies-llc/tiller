@@ -44,6 +44,18 @@ fn a_paused_print_is_not_purged_beside() {
 }
 
 #[test]
+fn a_pause_that_outlived_its_print_is_refused_with_the_way_out() {
+    let [by_macro, by_card] = Printer::cartesian(235.0, 235.0).paused_in_every_way();
+
+    let left_over = render(&by_macro, &Call::default());
+    let really_paused = render(&by_card, &Call::default());
+
+    assert_refused(&left_over, "If none is, run CLEAR_PAUSE first");
+
+    assert!(!really_paused.refusal.unwrap().contains("CLEAR_PAUSE"));
+}
+
+#[test]
 fn a_printer_without_an_extruder_is_refused_in_words() {
     let mut printer = Printer::cartesian(235.0, 235.0);
 

@@ -1,6 +1,8 @@
 use crate::{Bounds, motion::FARTHEST};
 
 const DEFINE: &str = "EXCLUDE_OBJECT_DEFINE";
+const START: &[u8] = b"EXCLUDE_OBJECT_START";
+const END: &[u8] = b"EXCLUDE_OBJECT_END";
 const MOST_OBJECTS: usize = 4096;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -8,6 +10,26 @@ pub struct PrintObject {
     pub name: String,
     pub center: Option<[f64; 2]>,
     pub polygon: Vec<[f64; 2]>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Boundary {
+    Start,
+    End,
+}
+
+impl Boundary {
+    pub fn parse(code: &[u8]) -> Option<Self> {
+        let command = code
+            .split(|byte| byte.is_ascii_whitespace() || *byte == b';')
+            .next()?;
+
+        if command.eq_ignore_ascii_case(START) {
+            Some(Self::Start)
+        } else {
+            command.eq_ignore_ascii_case(END).then_some(Self::End)
+        }
+    }
 }
 
 #[derive(Debug, Default)]

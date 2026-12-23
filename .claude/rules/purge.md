@@ -17,27 +17,35 @@ files.
   `PRINT_START` after heating. `TILLER_PARK` and `TILLER_MESH` are in the same file, so there is one `[include]`.
   Everything they decide is worked out inside Klipper: calling out to `tillerd` cannot be waited for, and a print never
   depends on us.
-- **Where the part is** comes from `printer.exclude_object.objects` when the slicer labelled objects, and
-  otherwise from the first layer's bounds, which `tillerd` reads from the file and leaves in the
-  macro's variables just before it starts a print. Two variables hold the name and the size of the file they were
-  measured from, so stale ones are not used: a print started at the printer's own display may be of another file, or of
-  one sliced again under the same name. With neither, it purges at the front edge of the bed.
-- **The first layer's bounds are the part's**: outlines of labelled objects when every one has them,
-  otherwise extruding moves without the start code and the skirt. Slicers that call a brim a skirt
-  (PrusaSlicer, Cura) are told apart by their settings, and a brim counts as part. Without layer marks a
+- **Where the part is** comes from `printer.exclude_object.objects` when the slicer labelled objects, and from the
+  first layer's bounds, which `tillerd` reads from the file and leaves in the macro's variables just before it starts a
+  print. With both it is the box around both, since labels leave out what belongs to no object: a brim, a support. A
+  labelled print started without `tillerd` has the outlines alone. Two variables hold the name and the size of the file
+  they were measured from, so stale ones are not used: a print started at the printer's own display may be of another
+  file, or of one sliced again under the same name. With neither, it purges at the front edge of the bed.
+- **The first layer's bounds are the part's**: extruding moves without the start code and the skirt. Slicers that call a
+  brim a skirt (PrusaSlicer, Cura) are told apart by their settings, and a brim counts as part. Without layer marks a
   layer ends where the nozzle prints higher, and a lone line narrower than 5 mm before that is a purge.
-- **No bounds rather than wrong ones**: unlabelled parts printed one after another, or a first layer longer
-  than is read, give none, and the macro purges at the bed's edge.
+- **Where every object has an outline the bounds are the outlines and what they miss** (`Layer::missed_by_the_outlines`):
+  a brim, raft or support, labelled or not, and any line outside every object that nothing names. An object's other lines
+  never widen its outline, nor do a skirt and a prime tower, so a file with neither brim nor support has exactly the
+  outlines, and labels alone and labels with bounds then place the purge alike.
+- **A labelled file is read no further than its first MiB**, even where the first layer goes on. The bounds are then the
+  outlines and what was seen of the rest, never nothing: the outlines hold by themselves.
+- **No bounds rather than wrong ones**: unlabelled parts printed one after another, or an unlabelled first
+  layer longer than is read, give none, and the macro purges at the bed's edge.
 - **Settings are `[purge]` in `tiller.toml`**, written into the macro's variables; a parameter on the
   call wins over them. Amounts are lengths of filament and flows in mm³/s, so a nozzle or filament
   change needs no retuning; the feed rate follows from them.
 - **It never leaves the bed or crosses the part.** The front of the part is tried first, then left,
   right and back; every candidate is held inside `axis_minimum`/`axis_maximum`, or the circle within them, less
   `bed_margin_mm`. Where none fits it says so in the console and does not purge. An excluded object is still
-  part of the plate. One object without an outline makes the labels incomplete: the measured bounds are used, or
-  the front edge if it is clear of the outlines there are.
+  part of the plate. One object without an outline makes the labels incomplete: the measured bounds complete them, or
+  the front edge is used if it is clear of the outlines there are.
 - **It refuses to extrude cold or unhomed** in words, before moving, and does nothing during a paused print, where the
-  head would come down beside a part that may be tall. Parking and probing refuse then too.
+  head would come down beside a part that may be tall. Parking and probing refuse then too. Klipper keeps `is_paused`
+  from a pause pressed while idle, and right after a `PAUSE` in a file nothing else tells the two apart, so both are
+  refused, and the words name `CLEAR_PAUSE`. They do not where `print_stats` says `paused`: there it would lose the pause.
 - **It leaves the G-code state as it found it**: `SAVE_GCODE_STATE` and `RESTORE_GCODE_STATE` around
   everything, extruder mode included. `M220 S100` and `M221 S100` in between make the flow and the amount those
   asked for, and are undone by the restore. A move Klipper itself refuses ends the script before the restore.
@@ -58,9 +66,11 @@ files.
   follows it.
 - **`TILLER_MESH` finds the part as the purge does**, in a copy of those lines, and reads the measured bounds from
   `printer["gcode_macro TILLER_PURGE"]`; it has no variables. Its margin is `[bed_mesh] adaptive_margin`, or `MARGIN`.
+- **The mesh covers the brim and the supports too**: they are what the first layer has to hold on to, and past its edge
+  Klipper only carries the last height on.
 - **Labels on a rectangular mesh go to `ADAPTIVE=1`**, which leaves the profiles alone. Otherwise the area is passed, as
-  profile `tiller_part` so that `default` is not overwritten: for measured bounds, for an offset, which `ADAPTIVE` does
-  not know, and for every round mesh, where it ignores `mesh_origin`.
+  profile `tiller_part` so that `default` is not overwritten: for measured bounds that reach past the labels or stand
+  alone, and for an offset, neither of which `ADAPTIVE` knows, and for every round mesh, where it ignores `mesh_origin`.
 - **What would make Klipper refuse or fall over is answered with the whole mesh**, since a failed calibration has already
   cleared the old one: an outline that is missing or no number, points under 1 mm apart, a circle that does not
   fit, an area inside a faulty region. Under 10 mm a part is given more margin.
@@ -85,6 +95,7 @@ files.
   `break`. A `#` or `;` anywhere would start a comment for Klipper.
 - **Tests** (`crates/tiller-macros/tests/purge`): `klipper.rs` runs the moves as Klipper would, with its refusals, and
   `bed_mesh.rs` generates the points Klipper would probe; `soundness.rs` holds bed, part, amount, flow and state over
-  random printers, `parking.rs` that the park ends where the purge starts, `meshing.rs` that the mesh covers the part;
+  random printers, with brims past the labels too, `parking.rs` that the park ends where the purge starts, `meshing.rs`
+  that the mesh covers the part; `brims.rs` renders with what `tiller-gcode` reads from a labelled file;
   `handover.rs` runs what `tillerd` writes in the simulator and renders with the variables it leaves;
   `jinja2.rs` compares with the real Jinja2 and passes with a word on stderr where Python has none.

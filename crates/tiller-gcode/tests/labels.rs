@@ -142,6 +142,21 @@ fn metadata_read_afterwards_knows_the_objects() {
 }
 
 #[test]
+fn a_support_of_cura_that_got_no_label_is_within_the_bounds_all_the_same() {
+    let support = ";MESH:NONMESH\n;TYPE:SUPPORT\nG0 X30 Y40\nG1 X70 Y42.5 E3\nG0 X70 Y70 Z0.6";
+    let gcode = CURA.replace(";MESH:NONMESH\nG0 X70 Y70 Z0.6", support);
+
+    let summary = read_metadata(Cursor::new(labelled(&gcode).unwrap())).unwrap();
+    let bounds = summary.metadata.first_layer_bounds.unwrap();
+
+    assert_eq!(summary.objects.len(), 2);
+    assert_eq!(
+        (bounds.minimum, bounds.maximum),
+        ([10.0, 10.0], [70.0, 42.5])
+    );
+}
+
+#[test]
 fn line_endings_and_a_missing_last_newline_stay() {
     let with_returns = CURA.replace('\n', "\r\n");
     let cut = CURA.trim_end();

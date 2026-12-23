@@ -117,17 +117,46 @@ fn bounds_measured_from_another_file_are_not_used() {
 }
 
 #[test]
-fn labelled_objects_win_over_measured_bounds() {
-    let printer =
-        Printer::cartesian(235.0, 235.0).with_parts(&[Rect::new([80.0, 150.0], [120.0, 180.0])]);
-    let measured = Call::default().measured(
-        "plates/benchy.gcode",
-        Rect::new([80.0, 80.0], [120.0, 120.0]),
+fn what_was_measured_past_the_outlines_counts_with_them() {
+    let part = Rect::new([80.0, 80.0], [120.0, 120.0]);
+    let brim = part.grown([20.0; 4]);
+    let printer = Printer::cartesian(235.0, 235.0).with_parts(&[part]);
+
+    let area = purge(
+        &printer,
+        &Call::default().measured("plates/benchy.gcode", brim),
+        "in front of the part",
     );
 
-    let area = purge(&printer, &measured, "in front of the part");
+    assert!((49.0..50.0).contains(&area.maximum[1]), "{area:?}");
+}
 
-    assert!((139.0..140.0).contains(&area.maximum[1]), "{area:?}");
+#[test]
+fn outlines_past_what_was_measured_count_with_it() {
+    let part = Rect::new([80.0, 80.0], [120.0, 120.0]);
+    let measured = Rect::new([90.0, 100.0], [110.0, 110.0]);
+    let printer = Printer::cartesian(235.0, 235.0).with_parts(&[part]);
+
+    let area = purge(
+        &printer,
+        &Call::default().measured("plates/benchy.gcode", measured),
+        "in front of the part",
+    );
+
+    assert!((69.0..70.0).contains(&area.maximum[1]), "{area:?}");
+}
+
+#[test]
+fn a_brim_measured_in_another_file_does_not_widen_labelled_parts() {
+    let part = Rect::new([80.0, 80.0], [120.0, 120.0]);
+    let printer = Printer::cartesian(235.0, 235.0).with_parts(&[part]);
+
+    let elsewhere = Call::default().measured("other.gcode", part.grown([40.0; 4]));
+
+    assert_eq!(
+        render(&printer, &elsewhere),
+        render(&printer, &Call::default())
+    );
 }
 
 #[test]

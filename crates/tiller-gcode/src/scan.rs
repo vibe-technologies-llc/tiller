@@ -1,5 +1,10 @@
 use crate::{
-    lines::Line, motion::Command, moves::Moves, notes::Notes, object::Objects, slicer::Slicer,
+    lines::Line,
+    motion::Command,
+    moves::Moves,
+    notes::Notes,
+    object::{Boundary, Objects},
+    slicer::Slicer,
     thumbnail::Thumbnails,
 };
 
@@ -82,7 +87,9 @@ impl Scan {
 
     fn read_code(&mut self, line: &Line, text: &[u8], is_at_an_end: bool) {
         let Some(command) = Command::parse(text) else {
-            if is_at_an_end && text[0].eq_ignore_ascii_case(&b'E') {
+            if let Some(boundary) = Boundary::parse(text) {
+                self.moves.read_boundary(boundary);
+            } else if is_at_an_end && text[0].eq_ignore_ascii_case(&b'E') {
                 self.objects.read(&String::from_utf8_lossy(text));
             }
 
