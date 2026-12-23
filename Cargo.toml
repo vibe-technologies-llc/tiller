@@ -99,6 +99,7 @@ minijinja = {
     default-features = false,
     features = ["builtins", "debug", "serde"]
 }
+minijinja-contrib = { version = "3.1.0", default-features = false, features = ["pycompat"] }
 oo7 = { version = "0.7.3", default-features = false, features = ["async-std", "native_crypto"] }
 parking_lot = "0.13.0"
 percent-encoding = "2.3.2"

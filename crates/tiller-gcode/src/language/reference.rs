@@ -68,7 +68,7 @@ impl Parameter {
         }
     }
 
-    pub(super) fn is_called(&self, name: &str) -> bool {
+    pub(crate) fn is_called(&self, name: &str) -> bool {
         if let Some(start) = self.name.strip_suffix(ANY_NAME) {
             return name
                 .get(..start.len())
@@ -108,8 +108,9 @@ pub struct Instruction {
     pub instead: &'static str,
     pub(super) effect: &'static str,
     pub(super) words: &'static str,
-    pub(super) is_taken_as_written: bool,
-    pub(super) is_refused: bool,
+    pub(crate) is_taken_as_written: bool,
+    pub(crate) is_refused: bool,
+    pub(crate) is_dispensable: bool,
     own_parameters: &'static [Parameter],
     shared_parameters: &'static [Parameter],
 }
@@ -132,6 +133,7 @@ const fn instruction(
         words: "",
         is_taken_as_written: false,
         is_refused: false,
+        is_dispensable: false,
         own_parameters: &[],
         shared_parameters: &[],
     }
@@ -168,6 +170,13 @@ impl Instruction {
     const fn refused(self) -> Self {
         Self {
             is_refused: true,
+            ..self
+        }
+    }
+
+    const fn dispensable(self) -> Self {
+        Self {
+            is_dispensable: true,
             ..self
         }
     }

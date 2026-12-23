@@ -1,4 +1,4 @@
-mod colouring;
+pub(crate) mod colouring;
 mod explaining;
 mod formatting;
 mod line_state;
@@ -6,10 +6,10 @@ mod marks;
 mod own;
 mod phrases;
 mod reference;
-mod search;
-mod syntax;
-mod templates;
-mod units;
+pub(crate) mod search;
+pub(crate) mod syntax;
+pub(crate) mod templates;
+pub(crate) mod units;
 
 pub use self::{
     colouring::{Meaning, Span},

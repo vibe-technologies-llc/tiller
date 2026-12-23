@@ -97,7 +97,8 @@ pub static FOREIGN: [Instruction; 82] = [
         "Switches the motors on",
         "Nothing: they come on with the first move. `SET_STEPPER_ENABLE` does one by itself",
         "enable motors",
-    ),
+    )
+    .dispensable(),
     foreign(
         "M28",
         "Begins to write a file to the printer",
@@ -136,19 +137,22 @@ pub static FOREIGN: [Instruction; 82] = [
         "Starts the clock of the print",
         "Nothing: Klipper keeps the time itself",
         "timer",
-    ),
+    )
+    .dispensable(),
     foreign(
         "M76",
         "Stops the clock of the print for a while",
         "Nothing: Klipper keeps the time itself",
         "timer",
-    ),
+    )
+    .dispensable(),
     foreign(
         "M77",
         "Stops the clock of the print",
         "Nothing: Klipper keeps the time itself",
         "timer",
-    ),
+    )
+    .dispensable(),
     foreign(
         "M80",
         "Switches the power supply on",
@@ -178,7 +182,8 @@ pub static FOREIGN: [Instruction; 82] = [
         "Sets how often the printer says that it is still busy",
         "Nothing: Klipper needs no such sign",
         "keepalive",
-    ),
+    )
+    .dispensable(),
     foreign(
         "M125",
         "Moves the head aside and waits",
@@ -208,7 +213,8 @@ pub static FOREIGN: [Instruction; 82] = [
         "Has the printer report its temperatures by itself",
         "Nothing: apps are told of them anyway",
         "auto report temperature",
-    ),
+    )
+    .dispensable(),
     foreign(
         "M191",
         "Sets the temperature of the chamber and waits until it is there",
@@ -226,19 +232,22 @@ pub static FOREIGN: [Instruction; 82] = [
         "Sets the highest acceleration of each axis",
         "`SET_VELOCITY_LIMIT ACCEL=...`. Slicers write it at the start of a file, and nothing is lost without it",
         "max acceleration",
-    ),
+    )
+    .dispensable(),
     foreign(
         "M203",
         "Sets the highest speed of each axis",
         "`SET_VELOCITY_LIMIT VELOCITY=...`. Slicers write it at the start of a file, and nothing is lost without it",
         "max speed|max feedrate",
-    ),
+    )
+    .dispensable(),
     foreign(
         "M205",
         "Sets how fast corners may be taken, called jerk",
         "`SET_VELOCITY_LIMIT SQUARE_CORNER_VELOCITY=...`",
         "jerk|corner speed|junction deviation",
-    ),
+    )
+    .dispensable(),
     foreign(
         "M206",
         "Shifts where home is",
@@ -262,13 +271,15 @@ pub static FOREIGN: [Instruction; 82] = [
         "Has the printer pull filament back by itself",
         "Nothing: let the slicer do it",
         "auto retract",
-    ),
+    )
+    .dispensable(),
     foreign(
         "M211",
         "Switches the limits of the axes on or off",
         "Nothing: Klipper always keeps to `position_min` and `position_max`",
         "soft endstops",
-    ),
+    )
+    .dispensable(),
     foreign(
         "M218",
         "Sets where a second hotend hangs",
@@ -346,7 +357,8 @@ pub static FOREIGN: [Instruction; 82] = [
         "Switches going on after a power cut on or off",
         "Nothing: Klipper cannot do that",
         "power loss recovery",
-    ),
+    )
+    .dispensable(),
     foreign(
         "M420",
         "Switches the mesh of the bed on or off",
@@ -451,7 +463,8 @@ pub static FOREIGN: [Instruction; 82] = [
         "Checks that the file was sliced for this printer",
         "Nothing: Klipper cannot check it, and nothing is lost without it",
         "printer check|nozzle check",
-    ),
+    )
+    .dispensable(),
     foreign(
         "M900",
         "Sets linear advance",

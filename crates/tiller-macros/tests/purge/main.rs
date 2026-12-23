@@ -1,5 +1,6 @@
 mod bed_mesh;
 mod brims;
+mod checked;
 mod handover;
 mod jinja2;
 mod klipper;

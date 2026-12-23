@@ -102,20 +102,24 @@ what has to land first. Sections are in the order to work through them, and so a
   when** an offset tuned in one print is there after a restart.
 - **[M] Console.** Coloured output, history, completion from `gcode/help`, filters. In both.
   **Done when** a macro is found by typing part of it.
-- **[L] Checking G-code before it runs.** One core in `tiller-gcode`, over its `language`: what Klipper would refuse to
-  read, and a dry run against the limits of the printer at hand for what it would refuse or carry out to somebody's regret: too
-  hot, extruding cold, moving before homing, out of bounds, the nozzle into the bed, heaters left on, a macro that switches a
-  protection off. Each finding has its line, its reason in words, how sure it is and, where there is one, the fix. The owner's
-  own limits on top. **Done when** each check has a file that sets it off and one that must not, and what every slicer in the
-  fixtures writes passes without a false alarm.
-- **[L] [needs: Checking G-code before it runs] The G-code editor.** Over `tiller_gcode::language` (`gcode-language.md`): highlighting, formatting, what the instruction, parameter or
-  feature under the cursor means, the search by meaning with a press that puts the instruction in, the printer's own
-  macros among them. Mistakes are marked while typing, and the checks run before saving, each of which can be turned off. For
-  G-code files and for the `gcode:` of a macro. The theme needs colours for it first: it has `heat`, `cool`, `warning` and
-  `danger`, but none for movement, extrusion, macros, numbers, texts, comments, marks of a slicer and templates, and `accent`
-  is only for what can be pressed. In both. **Done when** a stranger to G-code finds
-  how to wait for the bed, puts it into a file and saves it, and a 100 MB file opens without the window freezing,
-  and 600 °C typed for 60 is caught before it is saved.
+- **[L] The G-code editor.** Over `tiller_gcode::language` (`gcode-language.md`) and `tiller_gcode::check`
+  (`gcode-check.md`): highlighting, formatting, what the instruction, parameter or feature under the cursor means, the
+  search by meaning with a press that puts the instruction in, the printer's own macros among them. Mistakes are marked
+  while typing, and the checks run before saving, with the owner's own tests, each of which can be turned off and is
+  kept with the settings. For G-code files and for the `gcode:` of a macro. The theme needs colours for it first: it has
+  `heat`, `cool`, `warning` and `danger`, but none for movement, extrusion, macros, numbers, texts, comments, marks of a
+  slicer and templates, and `accent` is only for what can be pressed. In both. **Done when** a stranger to G-code finds
+  how to wait for the bed, puts it into a file and saves it, and a 100 MB file opens without the window freezing, and
+  600 °C typed for 60 is caught before it is saved.
+- **[M] Macros tried out by `tillerd`.** The website has no template engine, so it checks a macro only as it stands. `tillerd`
+  turns on `rendering` of `tiller-gcode`, renders the text an editor sends and answers with a `Rendering`; only for who may
+  write the configuration, off the thread that answers others, since a template's memory has no limit. **Done when** a macro whose
+  `G1 Z` comes out past the end of the axis is told in both apps, and one that fills the memory does not take `tillerd` along.
+- **[M] A file checked when it arrives.** `tillerd` runs `tiller_gcode::check` over an upload beside its metadata, with the limits
+  of the printer it serves, and keeps what was found with them; again when the configuration changes. The question before a
+  print names what was found, worst first, and the print can be started all the same. A file never checked says so. In
+  both. **Done when** a file sliced for a larger printer says that it leaves the bed before it is started, and one with nothing
+  found is not called safe.
 - **[L] Files.** Folders, sorting, columns, search, thumbnails, upload by
   dropping, move, rename, delete, print, add to the queue; the configuration files with an editor that knows
   Klipper's syntax. In both. **Done when** `printer.cfg` can be edited and Klipper restarted from it.

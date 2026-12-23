@@ -37,6 +37,7 @@ paths:
 | The signature of Cloudflare Access | `rsa` with `pkcs1v15` | Pure Rust, and only verifies here, so its timing leaks nothing. `ring` is there for TLS alone |
 | Fetching the keys of Cloudflare Access | `hyper`, `hyper-util` | `axum` brings both; the answer may come in chunks, which `httparse` alone does not undo |
 | Comparing secrets | `subtle` | In constant time |
+| Templates of macros | `minijinja`, `minijinja-contrib` with `pycompat` | Pure Rust, close to the Jinja2 Klipper uses, and the latter brings Python's methods on texts |
 | Randomness | `getrandom` | The system's own, no generator between |
 | Outgoing TLS | `rustls` with `ring` | `graviola` needs AES instructions a Pi 4 lacks; `aws-lc` is a heavier C build |
 | Whom outgoing TLS trusts | `webpki-roots` | The same on every system, with nothing Unix-only |

@@ -263,7 +263,7 @@ impl Reference {
         explained
     }
 
-    fn without_leading_zeros(&self, name: &str) -> Option<&'static str> {
+    pub(crate) fn without_leading_zeros(&self, name: &str) -> Option<&'static str> {
         let (letter, number) = name.split_at_checked(1)?;
         let short = number.trim_start_matches('0');
         let meant = format!("{letter}{}", if short.is_empty() { "0" } else { short });

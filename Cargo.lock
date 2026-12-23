@@ -4167,6 +4167,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "minijinja-contrib"
+version = "3.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "64b62a39daf92d02b89f7888ab57f08d15d22dab862e5c95353253f91e9344f0"
+dependencies = [
+ "minijinja",
+]
+
+[[package]]
 name = "minimal-lexical"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6936,6 +6945,8 @@ name = "tiller-gcode"
 version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
+ "minijinja",
+ "minijinja-contrib",
  "png",
  "proptest",
  "qoi",

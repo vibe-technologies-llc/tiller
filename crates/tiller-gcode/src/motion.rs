@@ -88,6 +88,25 @@ pub struct Stroke {
 }
 
 impl Stroke {
+    pub fn straight(from: Option<[f64; 2]>, to: [f64; 2]) -> Self {
+        Self {
+            from,
+            to,
+            height: None,
+            arc: None,
+        }
+    }
+
+    pub fn around(from: [f64; 2], to: [f64; 2], offset: [f64; 2], clockwise: bool) -> Self {
+        Self {
+            arc: Some(Arc {
+                centre: array::from_fn(|axis| from[axis] + offset[axis]),
+                clockwise,
+            }),
+            ..Self::straight(Some(from), to)
+        }
+    }
+
     pub fn extremes(&self) -> impl Iterator<Item = [f64; 2]> {
         let bulges = AXES
             .into_iter()
@@ -105,6 +124,25 @@ impl Stroke {
     }
 
     pub fn bulge(&self, [x, y]: [f64; 2]) -> Option<[f64; 2]> {
+        let turn = self.turn()?;
+
+        ((y.atan2(x) - turn.start).rem_euclid(TAU) <= turn.sweep).then_some([
+            turn.centre[0] + turn.radius * x,
+            turn.centre[1] + turn.radius * y,
+        ])
+    }
+
+    pub fn length(&self) -> Option<f64> {
+        if let Some(turn) = self.turn() {
+            return Some(turn.radius * turn.sweep);
+        }
+
+        let from = self.from?;
+
+        Some((self.to[0] - from[0]).hypot(self.to[1] - from[1]))
+    }
+
+    fn turn(&self) -> Option<Turn> {
         let (from, arc) = self.from.zip(self.arc)?;
 
         let angle_of = |point: [f64; 2]| (point[1] - arc.centre[1]).atan2(point[0] - arc.centre[0]);
@@ -121,9 +159,21 @@ impl Stroke {
             sweep => sweep,
         };
 
-        ((y.atan2(x) - start).rem_euclid(TAU) <= sweep)
-            .then_some([arc.centre[0] + radius * x, arc.centre[1] + radius * y])
+        Some(Turn {
+            centre: arc.centre,
+            radius,
+            start,
+            sweep,
+        })
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Turn {
+    centre: [f64; 2],
+    radius: f64,
+    start: f64,
+    sweep: f64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

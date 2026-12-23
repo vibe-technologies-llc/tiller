@@ -104,7 +104,7 @@ impl Reference {
         painter.paint(statement.range.end..statement.range.end, Meaning::Blank);
     }
 
-    pub(super) fn entry_of(&self, line: &[u8], statement: &Statement) -> Option<Entry<'_>> {
+    pub(crate) fn entry_of(&self, line: &[u8], statement: &Statement) -> Option<Entry<'_>> {
         match statement.form {
             Form::Lettered | Form::Spelled | Form::WithText => {
                 self.entry(str::from_utf8(&line[statement.name.clone()]).ok()?)
@@ -126,7 +126,7 @@ fn meaning_of_name(form: Form, entry: Option<Entry<'_>>) -> Meaning {
     Meaning::Instruction(entry.map_or(unknown, |entry| entry.family()))
 }
 
-pub(super) fn meaning_of_value(
+pub(crate) fn meaning_of_value(
     line: &[u8],
     read: &Line,
     entry: Option<Entry<'_>>,

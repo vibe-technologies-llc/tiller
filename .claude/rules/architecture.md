@@ -33,7 +33,8 @@ tiller-mobile   = client + gcode + link + theme   -> android/, ios/
 - **`tiller-camera`, `tiller-files`, `tiller-machine`, `tiller-store` and `tiller-klippy` do not know each other.** The
   server joins them: which cameras are plugged in reaches `tiller-camera` through its `Finder`.
 - **`tiller-macros` is apart so that its tests' template engine stays out of every binary**, and what installs
-  the macros gets the very files that were tested.
+  the macros gets the very files that were tested. In `tiller-gcode` that engine is behind the feature `rendering`, off
+  unless a binary asks for it (`gcode-check.md`).
 - **Unknown printer objects pass through untouched.** `StatusTree` holds the JSON as it came; a typed
   view (`objects::Heater`) is read out of it where one is needed, and a field Klipper adds breaks nothing.
 

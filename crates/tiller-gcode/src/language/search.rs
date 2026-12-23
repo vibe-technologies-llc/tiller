@@ -438,7 +438,7 @@ fn likeness(asked: &str, known: &str) -> Option<u32> {
     }
 }
 
-fn typos_between(one: &str, other: &str, allowed: usize) -> Option<usize> {
+pub fn typos_between(one: &str, other: &str, allowed: usize) -> Option<usize> {
     let one: Vec<char> = one.chars().collect();
     let other: Vec<char> = other.chars().collect();
 

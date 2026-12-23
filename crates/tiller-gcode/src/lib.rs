@@ -1,4 +1,5 @@
 mod bounds;
+pub mod check;
 mod error;
 mod first_layer;
 mod image;

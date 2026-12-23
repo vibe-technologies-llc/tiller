@@ -15,7 +15,7 @@ proptest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
-tiller-gcode.workspace = true
+tiller-gcode = { workspace = true, features = ["rendering"] }
 tiller-klippy.workspace = true
 tiller-protocol.workspace = true
 tiller-sim.workspace = true

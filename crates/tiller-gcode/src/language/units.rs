@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 const SIGNIFICANT_DECIMALS: usize = 5;
 const SHORTENED_DECIMALS: usize = 2;
 const MILLISECONDS: f64 = 1000.0;
@@ -130,7 +132,7 @@ fn rounded(number: f64) -> f64 {
     shown.parse().unwrap_or(number)
 }
 
-fn plain(number: f64) -> String {
+pub fn plain(number: f64) -> String {
     let shown = format!("{number:.SIGNIFICANT_DECIMALS$}");
     let short = shown.trim_end_matches('0').trim_end_matches('.');
 
@@ -138,11 +140,21 @@ fn plain(number: f64) -> String {
 }
 
 pub fn number(value: &str) -> Option<f64> {
-    value.trim().replace('_', "").parse().ok()
+    without_separators(value).parse().ok()
 }
 
 fn whole(value: &str) -> Option<i64> {
-    value.trim().replace('_', "").parse().ok()
+    without_separators(value).parse().ok()
+}
+
+fn without_separators(value: &str) -> Cow<'_, str> {
+    let value = value.trim();
+
+    if value.contains('_') {
+        Cow::Owned(value.replace('_', ""))
+    } else {
+        Cow::Borrowed(value)
+    }
 }
 
 #[cfg(test)]
