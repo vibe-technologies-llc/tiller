@@ -2,38 +2,45 @@ use gpui::{
     AnyElement, App, Context, Entity, FocusHandle, IntoElement, Render, Window, div, prelude::*, px,
 };
 use tiller_client::{
-    Action, BarSeries, Column, Figure, Notice, PrintRow, Ranked, Scale, Tone, Unit, format,
+    Action, BarSeries, Column, ConsoleEntry, ConsoleFilter, ConsoleFilters, Figure, Notice,
+    PrintRow, Ranked, Scale, Tone, Unit, Vocabulary, format,
 };
 
-use crate::ui::{
-    controls::{ActionButton, Controls, question_body},
-    fonts::MONO,
-    overlays::Overlays,
-    pages::print_line,
-    parts::{
-        bar_chart::BarChart,
-        button::{Button, Look},
-        card::Card,
-        choice::Choice,
-        empty::Empty,
-        figures::Figures,
-        glow::Glow,
-        icon::{Glyph, Icon},
-        labelled::Labelled,
-        list::{Chosen, List},
-        menu::{Menu, MenuItem, Trigger},
-        number_field::{NumberField, Settled},
-        picture::Picture,
-        progress::Progress,
-        ranking::Ranking,
-        segments::Segments,
-        slider::Slider,
-        switch::Switch,
-        tabs::Tabs,
-        target_field::TargetField,
-        text_field::TextField,
+use crate::{
+    clock::since_the_epoch,
+    ui::{
+        controls::{ActionButton, Controls, question_body},
+        fonts::MONO,
+        overlays::Overlays,
+        pages::print_line,
+        parts::{
+            bar_chart::BarChart,
+            button::{Button, Look},
+            card::Card,
+            choice::Choice,
+            command_line::{CommandField, Draft},
+            empty::Empty,
+            figures::Figures,
+            glow::Glow,
+            icon::{Glyph, Icon},
+            labelled::Labelled,
+            list::{Chosen, List},
+            log::{Log, Reused},
+            menu::{Menu, MenuItem, Trigger},
+            number_field::{NumberField, Settled},
+            picture::Picture,
+            progress::Progress,
+            ranking::Ranking,
+            segments::Segments,
+            slider::Slider,
+            switch::Switch,
+            tabs::Tabs,
+            target_field::TargetField,
+            text_field::TextField,
+            toggle::Toggle,
+        },
+        skin::Skin,
     },
-    skin::Skin,
 };
 
 const NOZZLE: Scale = Scale {
@@ -69,6 +76,10 @@ pub struct Showcase {
     menu: Entity<Menu>,
     list: Entity<List>,
     charts: [Entity<BarChart>; 3],
+    log: Entity<Log>,
+    command: Entity<CommandField>,
+    lines: Vec<ConsoleEntry>,
+    filters: ConsoleFilters,
     is_sensing: bool,
     is_lit: bool,
     is_open: bool,
@@ -153,7 +164,16 @@ impl Showcase {
         })
         .detach();
 
-        Self {
+        let log = cx.new(|cx| Log::new("Console", cx));
+
+        cx.subscribe_in(&log, window, |showcase, _, Reused(text), window, cx| {
+            showcase
+                .command
+                .update(cx, |command, cx| command.reuse(text, window, cx));
+        })
+        .detach();
+
+        let mut showcase = Self {
             overlays,
             actions,
             texts: Self::texts(window, cx),
@@ -164,13 +184,85 @@ impl Showcase {
             menu,
             list,
             charts: Self::charts(cx),
+            log,
+            command: Self::command(window, cx),
+            lines: Vec::new(),
+            filters: ConsoleFilters::default(),
             is_sensing: true,
             is_lit: false,
             is_open: false,
             tab: 0,
             step: 1,
             said: "Nothing chosen yet".to_owned(),
+        };
+
+        for said in ConsoleEntry::EXAMPLES {
+            showcase.say(said, cx);
         }
+
+        showcase
+    }
+
+    fn command(window: &mut Window, cx: &mut Context<Self>) -> Entity<CommandField> {
+        let showcase = cx.weak_entity();
+        let send = move |script: &str, cx: &mut App| {
+            let said = format!("{}{script}", ConsoleEntry::EXAMPLE_OF_A_COMMAND);
+
+            showcase
+                .update(cx, |showcase, cx| showcase.say(&said, cx))
+                .is_ok()
+        };
+
+        cx.new(|cx| {
+            CommandField::new(
+                Draft::default(),
+                |_| Vocabulary::example(),
+                send,
+                window,
+                cx,
+            )
+        })
+    }
+
+    fn say(&mut self, said: &str, cx: &mut Context<Self>) {
+        let serial = self.lines.last().map_or(0, |line| line.serial + 1);
+
+        self.lines
+            .push(ConsoleEntry::example(serial, since_the_epoch(), said));
+        self.show_the_lines(cx);
+    }
+
+    fn show_the_lines(&self, cx: &mut Context<Self>) {
+        let filters = self.filters;
+
+        self.log.update(cx, |log, cx| {
+            log.show(self.lines.iter().filter(|line| filters.show(line)), cx);
+        });
+    }
+
+    fn console(&self, cx: &Context<Self>) -> Card {
+        let showcase = cx.entity();
+        let toggles = ConsoleFilter::ALL.map(|filter| {
+            let showcase = showcase.clone();
+
+            Toggle::new(
+                filter.label(),
+                filter.label(),
+                self.filters.is_on(filter),
+                move |is_on, _, cx| {
+                    showcase.update(cx, |showcase, cx| {
+                        showcase.filters.turn(filter, is_on);
+                        showcase.show_the_lines(cx);
+                        cx.notify();
+                    });
+                },
+            )
+        });
+
+        Card::new("Console")
+            .child(cluster().children(toggles))
+            .child(div().h(px(240.0)).child(self.log.clone()))
+            .child(self.command.clone())
     }
 
     fn texts(window: &mut Window, cx: &mut Context<Self>) -> [Entity<TextField>; 3] {
@@ -550,6 +642,7 @@ impl Render for Showcase {
             )
             .child(self.statistics())
             .child(prints(skin))
+            .child(self.console(cx))
             .child(progresses())
             .child(icons(skin))
             .child(

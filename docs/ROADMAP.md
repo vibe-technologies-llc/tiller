@@ -100,8 +100,9 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[S] [needs: Saving the configuration during a print] Keeping a tuned Z offset.** The offset tuned on the dashboard is lost
   when Klipper restarts. `Z_OFFSET_APPLY_PROBE` or `Z_OFFSET_APPLY_ENDSTOP` with `SAVE_CONFIG` keeps it. In both. **Done
   when** an offset tuned in one print is there after a restart.
-- **[M] Console.** Coloured output, history, completion from `gcode/help`, filters. In both.
-  **Done when** a macro is found by typing part of it.
+- **[S] The console above an iPhone's keyboard.** Safari ignores `interactive-widget`, so the keyboard covers the line until the
+  page is scrolled by hand. Follow `visualViewport` in the shell. **Done when** the line and the stop are both in sight over
+  the open keyboard of an iPhone.
 - **[L] The G-code editor.** Over `tiller_gcode::language` (`gcode-language.md`) and `tiller_gcode::check`
   (`gcode-check.md`): highlighting, formatting, what the instruction, parameter or feature under the cursor means, the
   search by meaning with a press that puts the instruction in, the printer's own macros among them. Mistakes are marked

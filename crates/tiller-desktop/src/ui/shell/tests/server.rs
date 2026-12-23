@@ -202,6 +202,7 @@ impl Printer {
                 ]
             }}}}),
             "server.temperature_store" => json!({}),
+            "printer.gcode.help" => json!({"BED_MESH_CLEAR": "Clear the Mesh"}),
             "server.gcode_store" => json!({"gcode_store": []}),
             _ => json!("ok"),
         };
@@ -252,6 +253,22 @@ impl Server {
         };
 
         server.come_back();
+        server
+    }
+
+    pub fn that_loads_filament() -> Self {
+        let server = Self::start("ready", "standby");
+
+        {
+            let status = &mut server.printer.lock().status;
+
+            status["configfile"]["settings"]["gcode_macro load_filament"] = json!({
+                "description": "Load filament",
+                "gcode": "{% set length = params.LENGTH|default(50) %}"
+            });
+            status["gcode_macro LOAD_FILAMENT"] = json!({});
+        }
+
         server
     }
 
@@ -355,6 +372,16 @@ impl Server {
 
     fn tell(&self, method: &str, params: &Value) {
         let news = json!({"jsonrpc": "2.0", "method": method, "params": params});
+
+        self.news.send(news.to_string()).unwrap();
+    }
+
+    pub fn say(&self, line: &str) {
+        let news = json!({
+            "jsonrpc": "2.0",
+            "method": "notify_gcode_response",
+            "params": [line]
+        });
 
         self.news.send(news.to_string()).unwrap();
     }

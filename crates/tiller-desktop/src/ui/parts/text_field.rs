@@ -4,9 +4,11 @@ use std::{ops::Range, time::Duration};
 
 use gpui::{
     Action, App, Bounds, ClipboardItem, Context, CursorStyle, EntityInputHandler, EventEmitter,
-    FocusHandle, Focusable, IntoElement, MouseButton, MouseDownEvent, Pixels, Point, Render, Role,
-    ShapedLine, SharedString, Task, UTF16Selection, Window, div, point, prelude::*, px,
+    FocusHandle, Focusable, FontFeatures, IntoElement, MouseButton, MouseDownEvent, Pixels, Point,
+    Render, Role, ShapedLine, SharedString, Stateful, Task, UTF16Selection, Window, div, point,
+    prelude::*, px,
 };
+use tiller_client::CommandLine;
 
 use self::line::Line;
 use crate::ui::{
@@ -30,6 +32,7 @@ pub enum Lettering {
     #[default]
     Words,
     Figures,
+    Code,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -48,6 +51,7 @@ pub struct TextField {
     label: SharedString,
     placeholder: SharedString,
     lettering: Lettering,
+    described: Option<SharedString>,
     is_fixed: bool,
     letters: Letters,
     first_press: FirstPress,
@@ -103,6 +107,7 @@ impl TextField {
             label: label.into(),
             placeholder: placeholder.into(),
             lettering: Lettering::default(),
+            described: None,
             is_fixed: false,
             letters: Letters::Shown,
             first_press: FirstPress::PlacesTheCaret,
@@ -173,6 +178,26 @@ impl TextField {
         if self.edit.content() != text {
             self.edit.set_content(text);
             self.marked = None;
+            cx.notify();
+        }
+    }
+
+    pub fn cursor(&self) -> usize {
+        self.edit.cursor()
+    }
+
+    pub fn write(&mut self, text: &str, cursor: usize, cx: &mut Context<Self>) {
+        if self.edit.content() != text {
+            self.set_text(text.to_owned(), cx);
+            self.edit.move_to(cursor);
+        }
+    }
+
+    pub fn describe(&mut self, words: Option<String>, cx: &mut Context<Self>) {
+        let described = words.map(SharedString::from);
+
+        if self.described != described {
+            self.described = described;
             cx.notify();
         }
     }
@@ -260,6 +285,13 @@ impl TextField {
 
             edit.delete_selection();
         });
+    }
+
+    fn fit_to_paste(&self, text: &str) -> String {
+        match self.lettering {
+            Lettering::Code => CommandLine::in_one_line(text),
+            Lettering::Words | Lettering::Figures => one_line(text.trim_end()),
+        }
     }
 
     fn copy(&self, cx: &mut Context<Self>) -> bool {
@@ -373,8 +405,11 @@ impl Render for TextField {
             .when(self.is_fixed, |field| {
                 field.aria_disabled(true).text_color(skin.muted)
             })
-            .when(self.lettering == Lettering::Figures, |field| {
-                field.font_family(crate::ui::fonts::MONO)
+            .when_some(self.described.clone(), Stateful::aria_description)
+            .when(self.lettering != Lettering::Words, |field| {
+                field
+                    .font_family(crate::ui::fonts::MONO)
+                    .font_features(FontFeatures::disable_ligatures())
             })
             .on_action(moving::<keys::Left>(Motion::Left, cx))
             .on_action(moving::<keys::Right>(Motion::Right, cx))
@@ -418,7 +453,9 @@ impl Render for TextField {
                 let pasted = cx.read_from_clipboard().and_then(|item| item.text());
 
                 if let Some(text) = pasted {
-                    field.change(window, cx, |edit| edit.paste(&one_line(text.trim_end())));
+                    let text = field.fit_to_paste(&text);
+
+                    field.change(window, cx, |edit| edit.paste(&text));
                 }
             }))
             .on_action(cx.listener(|field, _: &keys::Undo, window, cx| {

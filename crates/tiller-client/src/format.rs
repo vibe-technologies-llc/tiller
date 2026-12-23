@@ -1,5 +1,7 @@
 use std::time::Duration;
 
+use crate::{Day, calendar::time_of_day};
+
 pub const UNKNOWN: &str = "–";
 pub const OFF: &str = "off";
 
@@ -12,7 +14,6 @@ const YEAR: u64 = 365 * DAY;
 const HOURS_WITHOUT_MINUTES: u64 = 100 * HOUR;
 
 const DAYS_NAMED: i64 = 6;
-const WEEKDAYS: [&str; 7] = ["Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed"];
 
 const THOUSAND: f64 = 1000.0;
 const HUNDRED_METRES: f64 = 100_000.0;
@@ -161,29 +162,29 @@ pub fn relative(moment: Duration, now: Duration) -> String {
 }
 
 pub fn clock(moment: Duration, now: Duration, seconds_east: impl Fn(Duration) -> i32) -> String {
-    let day = i64::try_from(DAY).unwrap_or(i64::MAX);
-    let local = |at: Duration| {
-        i64::try_from(at.as_secs())
-            .unwrap_or_default()
-            .saturating_add(i64::from(seconds_east(at)))
-    };
+    let there = Day::of(moment, &seconds_east);
+    let time = time_of_day(moment, &seconds_east);
 
-    let there = local(moment);
-    let days_ahead = there.div_euclid(day) - local(now).div_euclid(day);
-    let minutes = there.rem_euclid(day) / 60;
-    let time = format!("{:02}:{:02}", minutes / 60, minutes % 60);
-
-    match days_ahead {
+    match there.since(Day::of(now, seconds_east)) {
         0 => time,
         1 => format!("tomorrow {time}"),
-
-        2..=DAYS_NAMED => {
-            let weekday = usize::try_from(there.div_euclid(day).rem_euclid(7)).unwrap_or_default();
-
-            format!("{} {time}", WEEKDAYS[weekday])
-        }
-
+        2..=DAYS_NAMED => format!("{} {time}", there.weekday()),
         _ => relative(moment, now),
+    }
+}
+
+pub fn time_in_a_log(
+    moment: Duration,
+    today: Day,
+    seconds_east: impl Fn(Duration) -> i32,
+) -> String {
+    let there = Day::of(moment, &seconds_east);
+    let time = time_of_day(moment, seconds_east);
+
+    match there.since(today).abs() {
+        0 => format!("{time}:{:02}", moment.as_secs() % MINUTE),
+        1..=DAYS_NAMED => format!("{} {time}", there.weekday()),
+        _ => there.day_and_month(),
     }
 }
 
@@ -332,6 +333,21 @@ mod tests {
         assert_eq!(after(2 * DAY), "Sat 12:00");
         assert_eq!(after(9 * DAY), "in 9 days");
         assert_eq!(clock(seconds(0), seconds(0), |_| -3_600), "23:00");
+    }
+
+    #[test]
+    fn a_moment_in_a_log_has_seconds_today_and_names_another_day() {
+        let two_hours_east = |_| 7_200;
+        let noon_on_a_thursday = 21 * DAY + 10 * HOUR;
+
+        let today = Day::of(seconds(noon_on_a_thursday), two_hours_east);
+
+        let shown = |span| time_in_a_log(seconds(noon_on_a_thursday - span), today, two_hours_east);
+
+        assert_eq!(shown(5), "11:59:55");
+        assert_eq!(shown(DAY), "Wed 12:00");
+        assert_eq!(shown(6 * DAY), "Fri 12:00");
+        assert_eq!(shown(7 * DAY), "15 Jan");
     }
 
     #[test]

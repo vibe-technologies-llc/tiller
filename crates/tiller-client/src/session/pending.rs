@@ -21,6 +21,7 @@ pub enum Step {
     Subscribe,
     ServerConfig,
     SystemInfo,
+    GcodeHelp,
     TemperatureStore,
     GcodeStore,
     Metadata { file: String },

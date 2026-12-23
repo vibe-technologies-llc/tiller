@@ -52,6 +52,10 @@ pub fn put_back() -> String {
     format!("RESTORE_GCODE_STATE NAME={SAVED_STATE}")
 }
 
+pub fn is_a_move_of_ours(script: &str) -> bool {
+    script.lines().any(|line| line == put_back())
+}
+
 pub fn macro_call<'a>(
     name: &str,
     arguments: impl Iterator<Item = (&'a str, &'a str)>,

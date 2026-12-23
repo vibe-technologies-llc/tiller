@@ -2,7 +2,11 @@ mod introduction;
 mod lights_asked;
 mod pending;
 
-use std::{collections::VecDeque, fmt, mem, time::Duration};
+use std::{
+    collections::{BTreeMap, HashMap, VecDeque},
+    fmt, mem,
+    time::Duration,
+};
 
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -13,9 +17,9 @@ use tiller_protocol::{
         history::{DeleteJob, GetJob, GetJobTotals, ListJobs},
         machine::GetSystemInfo,
         printer::{
-            Acknowledged, CancelPrint, EmergencyStop, GetPrinterInfo, ListObjects, ObjectSelection,
-            PausePrint, PrinterInfo, RestartFirmware, RestartKlipper, ResumePrint, RunGcode,
-            StartPrint, SubscribeObjects,
+            Acknowledged, CancelPrint, EmergencyStop, GetGcodeHelp, GetPrinterInfo, ListObjects,
+            ObjectSelection, PausePrint, PrinterInfo, RestartFirmware, RestartKlipper, ResumePrint,
+            RunGcode, StartPrint, SubscribeObjects,
         },
         server::{
             GetFileMetadata, GetGcodeStore, GetServerConfig, GetServerInfo, GetTemperatureStore,
@@ -32,10 +36,11 @@ use self::{
     pending::{Pending, PendingCalls, Step},
 };
 use crate::{
-    Action, Answer, CallError, CallId, Changes, Console, Klippy, Light, Likeness, Offer,
-    PrintHistory, Printer, Reach, SessionError, SessionOptions, TemperatureHistory, Ticket, Topic,
-    Ways,
+    Action, Answer, CallError, CallId, Changes, Console, Klippy, Light, Likeness, Notice, Offer,
+    PrintHistory, Printer, Reach, Reason, SessionError, SessionOptions, TemperatureHistory, Ticket,
+    Topic, Ways,
     action::Order,
+    console::Origin,
     prints::HeardOfPrints,
     ticket::{Settle, issue},
     ways::Port,
@@ -99,6 +104,8 @@ pub struct Session {
     temperatures: TemperatureHistory,
     console: Console,
     prints: PrintHistory,
+    typed: HashMap<i64, u64>,
+    help: BTreeMap<String, String>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -191,6 +198,8 @@ impl Session {
             temperatures: TemperatureHistory::new(options.history),
             console: Console::new(options.console_entries),
             prints: PrintHistory::default(),
+            typed: HashMap::new(),
+            help: BTreeMap::new(),
             options,
         }
     }
@@ -275,6 +284,14 @@ impl Session {
         if self.prints.look_up(id) {
             self.read_the_history();
         }
+    }
+
+    pub(crate) fn help(&self) -> &BTreeMap<String, String> {
+        &self.help
+    }
+
+    pub fn refuses_what_is_typed(&self) -> Option<Reason> {
+        (self.phase == Phase::Offline).then_some(Reason::NotConnected)
     }
 
     pub fn server(&self) -> Option<&ServerInfo> {
@@ -415,7 +432,7 @@ impl Session {
             Order::EmergencyStop => self.emergency_stop(),
 
             Order::Gcode(script) => {
-                let ticket = self.run(now, script)?;
+                let ticket = self.run(now, script, Origin::Pressed)?;
 
                 self.note_the_light(action, &ticket);
 
@@ -423,7 +440,7 @@ impl Session {
             }
 
             Order::Move { script, put_back } => {
-                let ticket = self.run(now, script)?;
+                let ticket = self.run(now, script, Origin::Pressed)?;
 
                 self.ask(&RunGcode { script: put_back }, Step::PutBack);
 
@@ -450,29 +467,43 @@ impl Session {
         }
     }
 
+    pub fn asks_for_a_stop(text: &str) -> bool {
+        text.lines().any(|line| {
+            let command = line.split(';').next().unwrap_or_default().trim();
+
+            command
+                .split_whitespace()
+                .next()
+                .is_some_and(|word| word.eq_ignore_ascii_case(STOP_AS_GCODE))
+        })
+    }
+
     pub fn send_typed(
         &mut self,
         now: Duration,
         text: &str,
     ) -> Result<Ticket<Acknowledged>, SessionError> {
-        if !asks_for_a_stop(text) {
-            return self.run(now, text.to_owned());
+        if !Self::asks_for_a_stop(text) {
+            return self.run(now, text.to_owned(), Origin::Typed);
         }
 
         let ticket = self.emergency_stop()?;
 
-        self.console.command(now, text);
-        self.changes.note(Topic::Console);
+        self.note_a_command(now, ticket.id(), text, Origin::Typed);
 
         Ok(ticket)
     }
 
-    fn run(&mut self, now: Duration, script: String) -> Result<Ticket<Acknowledged>, SessionError> {
+    fn run(
+        &mut self,
+        now: Duration,
+        script: String,
+        origin: Origin,
+    ) -> Result<Ticket<Acknowledged>, SessionError> {
         let call = RunGcode { script };
         let ticket = self.call(&call)?;
 
-        self.console.command(now, &call.script);
-        self.changes.note(Topic::Console);
+        self.note_a_command(now, ticket.id(), &call.script, origin);
 
         Ok(ticket)
     }
@@ -489,6 +520,16 @@ impl Session {
             .insert(number, Pending::Deletion { id, caller });
 
         Ok(ticket)
+    }
+
+    fn note_a_command(&mut self, now: Duration, id: CallId, text: &str, origin: Origin) {
+        let serial = self.console.command(now, text, origin);
+
+        if origin == Origin::Typed {
+            self.typed.insert(id.0, serial);
+        }
+
+        self.changes.note(Topic::Console);
     }
 
     fn send<C: Call>(&mut self, call: &C) -> Result<i64, serde_json::Error> {
@@ -638,6 +679,15 @@ impl Session {
         let method = caller.method();
         let problem = caller.settle(answer);
 
+        if let Some(command) = self.typed.remove(&id)
+            && let Some(problem) = &problem
+        {
+            let words = Notice::of_a_problem(method, problem).words;
+
+            self.console.went_wrong(self.now, command, &words);
+            self.changes.note(Topic::Console);
+        }
+
         self.changes.answers.push(Answer {
             call: CallId(id),
             method,
@@ -731,6 +781,26 @@ impl Session {
         self.ask(&GetServerInfo {}, Step::ServerInfo);
     }
 
+    fn took_the_printer(&mut self, heard: Heard<<SubscribeObjects as Call>::Reply>) {
+        match heard {
+            Heard::Told(subscribed) => {
+                let known = self.printer.status().names().map(str::to_owned);
+
+                self.changes.objects.extend(known);
+                self.changes
+                    .objects
+                    .extend(subscribed.status.names().map(str::to_owned));
+                self.asked_about = None;
+                self.printer.replace(subscribed.status);
+                self.believe_webhooks();
+                self.go_live();
+            }
+
+            Heard::NotServed => self.go_live(),
+            Heard::Refused(_) => self.enter(Phase::Waiting),
+        }
+    }
+
     fn took(&mut self, step: Step, answer: Result<Value, RpcError>) {
         match step {
             Step::PutBack => {}
@@ -787,23 +857,7 @@ impl Session {
                 Heard::Refused(_) => self.enter(Phase::Waiting),
             },
 
-            Step::Subscribe => match heard::<SubscribeObjects>(answer) {
-                Heard::Told(subscribed) => {
-                    let known = self.printer.status().names().map(str::to_owned);
-
-                    self.changes.objects.extend(known);
-                    self.changes
-                        .objects
-                        .extend(subscribed.status.names().map(str::to_owned));
-                    self.asked_about = None;
-                    self.printer.replace(subscribed.status);
-                    self.believe_webhooks();
-                    self.go_live();
-                }
-
-                Heard::NotServed => self.go_live(),
-                Heard::Refused(_) => self.enter(Phase::Waiting),
-            },
+            Step::Subscribe => self.took_the_printer(heard::<SubscribeObjects>(answer)),
 
             Step::ServerConfig => {
                 if let Heard::Told(config) = heard::<GetServerConfig>(answer) {
@@ -821,6 +875,12 @@ impl Session {
                         hardware: Likeness::hardware_of(&reply.system_info),
                     });
                     self.changes.note(Topic::Ways);
+                }
+            }
+
+            Step::GcodeHelp => {
+                if let Heard::Told(help) = heard::<GetGcodeHelp>(answer) {
+                    self.help = help;
                 }
             }
 
@@ -954,6 +1014,7 @@ impl Session {
         }
 
         self.enter(Phase::Live);
+        self.ask(&GetGcodeHelp {}, Step::GcodeHelp);
         self.ask(&GetTemperatureStore::default(), Step::TemperatureStore);
 
         if self.options.learns_the_ways {
@@ -1068,17 +1129,6 @@ where
         Err(error) if error.code == ErrorCode::METHOD_NOT_FOUND => HeardOfPrints::NotServed,
         Err(error) => HeardOfPrints::Failed(error.message),
     }
-}
-
-fn asks_for_a_stop(text: &str) -> bool {
-    text.lines().any(|line| {
-        let command = line.split(';').next().unwrap_or_default().trim();
-
-        command
-            .split_whitespace()
-            .next()
-            .is_some_and(|word| word.eq_ignore_ascii_case(STOP_AS_GCODE))
-    })
 }
 
 #[cfg(test)]

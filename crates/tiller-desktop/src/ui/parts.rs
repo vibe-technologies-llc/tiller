@@ -2,6 +2,7 @@ pub mod bar_chart;
 pub mod button;
 pub mod card;
 pub mod choice;
+pub mod command_line;
 mod edit;
 pub mod empty;
 pub mod figures;
@@ -11,6 +12,7 @@ pub mod icon;
 pub mod kept;
 pub mod labelled;
 pub mod list;
+pub mod log;
 pub mod menu;
 pub mod number_field;
 pub mod picture;
@@ -24,6 +26,7 @@ pub mod switch;
 pub mod tabs;
 pub mod target_field;
 pub mod text_field;
+pub mod toggle;
 pub mod tooltip;
 
 #[cfg(test)]

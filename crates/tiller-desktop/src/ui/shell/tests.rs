@@ -1,3 +1,4 @@
+mod console;
 mod dashboard;
 mod history;
 mod home_and_away;

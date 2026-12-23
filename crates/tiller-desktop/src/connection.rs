@@ -6,8 +6,8 @@ use std::collections::HashMap;
 use async_channel::{Receiver, Sender};
 use gpui::{Context, EventEmitter, Task};
 use tiller_client::{
-    Action, CallId, Changes, CloudflarePass, Credential, Likeness, Notice, Offer, Place, Reach,
-    Session, SessionError, SessionOptions, Ticket,
+    Action, CallId, Changes, CloudflarePass, CommandLine, Credential, Likeness, Notice, Offer,
+    Place, Reach, Session, SessionError, SessionOptions, Ticket,
 };
 use tiller_link::{Address, Link, LinkError, LinkOptions, PassNews, Standing, Updates};
 use tiller_protocol::{
@@ -147,6 +147,16 @@ impl Connection {
         let sent = self.link.press(action);
 
         self.await_the_answer(action.label(), sent, cx)
+    }
+
+    pub fn send_typed(&mut self, text: &str, cx: &mut Context<Self>) -> bool {
+        let sent = self.link.send_typed(text);
+
+        if let Err(problem) = &sent {
+            cx.emit(Notice::not_sent(CommandLine::LABEL, problem));
+        }
+
+        sent.is_ok()
     }
 
     pub fn emergency_stop(&mut self, cx: &mut Context<Self>) -> Option<Answer> {

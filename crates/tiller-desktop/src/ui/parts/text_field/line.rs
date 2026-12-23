@@ -119,7 +119,7 @@ impl Element for Line {
 
         let scrolled_by = scrolled_to_show(caret_at, line.width, room, field.scrolled_by);
         let inset = match field.lettering {
-            Lettering::Words => px(0.0),
+            Lettering::Words | Lettering::Code => px(0.0),
             Lettering::Figures => (room - line.width).max(px(0.0)),
         };
 

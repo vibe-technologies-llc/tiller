@@ -7,7 +7,7 @@ use crate::{
     header::Header,
     link::{Feed, Link},
     navigation::Navigation,
-    pages::{self, HistoryView, NoSuchPage, PrintPage},
+    pages::{self, Desk, HistoryView, NoSuchPage, PrintPage},
     pane::Pane,
     parts::{
         dialog::{LAYER_ID, OpenDialogs, PAGE_ID},
@@ -34,6 +34,7 @@ pub fn App() -> impl IntoView {
     provide_context(pane);
     provide_context(HistoryView::new());
     provide_context(Controls::new(link));
+    provide_context(Desk::default());
 
     let hostname = link.follow(Feed::Printer, |session| {
         session.hostname().map(str::to_owned)

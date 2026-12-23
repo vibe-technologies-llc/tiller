@@ -63,6 +63,16 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
   lights, then the temperatures, the moves and last the macros, the longest. A
   card goes into one of the two `.dashboard-column`s, which follow each other on a narrower screen.
 
+- **`Bench` in `bench.rs`** is that bench, for the tests of every page.
+- **The console fills the page's height**, so its line stays above the keyboard: `interactive-widget=resizes-content` lets the
+  page shrink with it, and on a low phone the navigation, the heaters and the filters give way while the line has the
+  focus. The stop stays.
+- **`Log` keeps the read line in place itself** (`log/place.rs`), with `overflow-anchor: none`: Safari anchors nothing, and
+  two of them would correct each other. It moves once before a frame is drawn, and compares with the height it moved at
+  last, so that lines not yet scrolled to are not taken for somebody reading.
+- **A command in the log is pressed to take it back into the line**, which is the history of a phone.
+- **`send_typed` writes a typed `M112` past the buffer** as the stop button does.
+
 # The shell and its parts
 
 - **`Handle` holds what was let go until the printer reports**, for a `Slider` and a `HeldSwitch`. A plain `Switch` is for what

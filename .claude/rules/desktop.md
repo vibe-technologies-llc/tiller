@@ -53,6 +53,12 @@ Every page is built this way.
   Its pictures are fetched a few at a time, only once scrolling rests, and the ones far away are dropped.
 - **A page that shows nothing of the printer's objects follows the topics alone**: the history hears `Topic::Prints` and
   `Topic::Phase`. `a_temperature_does_not_draw_the_history_again` holds it.
+- **The console fills the page and scrolls inside**, unlike the others. `ConsoleDesk` keeps its draft and filters over a change of
+  page. `Log` is gpui's `list` with `FollowMode::Tail`, spliced line by line, never reset: only rows in sight are drawn,
+  and the read one stays. It is `cached`, or the blinking caret would redraw it.
+- **gpui selects no text by itself.** `Log` marks from the `TextLayout`s of the rows it drew, by serial and byte, and copies.
+- **A suggestion cannot be the active descendant of a text field** in gpui, whose list is no child of it, so `describe` puts the
+  reached one into the field's description for a screen reader.
 - **A view's own state** (a field being typed, a scroll) stays in the view.
 - **An action is an `ActionButton`, or goes through `Controls::press`**, which asks the action's `Question` and asks
   again if it changed meanwhile. A press returns an `Answer`, which a button waits on; the refusal itself becomes a

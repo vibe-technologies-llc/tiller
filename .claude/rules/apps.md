@@ -81,6 +81,23 @@ browser has every control someone in the native app has.
 - **Printing again is `Action::Start`**, offered only while the file is there and is the one that was printed.
   `Action::DeletePrint` needs the server only, so it is offered while Klipper is away.
 
+# The console
+
+- **`ConsoleEntry` is a line, `ink()` its colour by meaning.** An error also has the mark `!!` and a bar at its side, a
+  command `>`, so colour never says it alone. What Klipper starts with `//` is an answer; an echo starts with `echo:`.
+- **Serials only rise, and a line keeps its own.** Views tell lines apart by it. Reading the store again after a reconnect
+  adds what was missed and leaves the rest, so a list somebody reads does not jump.
+- **What Klipper refuses of a typed line is a line in the console, not a toast**, once, whether Klipper's `!!` or the
+  error of the call comes first. A toast is left for a line that could not be sent.
+- **`CommandLine` is the line being typed**: text, cursor, suggestions, history. Enter sends what was typed unless the
+  arrows reached a suggestion; Tab takes the reached one or the first. Up goes back in what was typed, never in what a
+  button sent, and Down comes back to the draft. Several lines are shown in one with `↲` and sent as several.
+- **`Vocabulary` is what can be suggested**: Klipper's help, its list of commands and the printer's macros with their
+  parameters. A name is found by any part of it; the whole name comes first, then its start, a word in it, its middle.
+- **`Reader` knows whether somebody reads further up.** The list then stays where it is and says how many lines are new; at
+  its end it follows. Each app measures the place itself.
+- **`ConsoleFilters` hide lines, they delete none.** Filters and draft live as long as the app shows that printer.
+
 # The session
 
 `Session` in `tiller-client` is the whole conversation, without the socket. Every moment handed to it is

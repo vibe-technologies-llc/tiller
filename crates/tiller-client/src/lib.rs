@@ -7,6 +7,7 @@ mod changes;
 mod chart;
 mod chart_moment;
 mod cloudflare;
+mod command_line;
 mod console;
 mod credential;
 mod dial;
@@ -59,7 +60,10 @@ pub use self::{
     chart::{Chart, ChartLine, Mark, Plot, Stroke},
     chart_moment::{ChartMoment, ValueThen},
     cloudflare::{CloudflarePass, CloudflareSignIn, Entrance, Errand, GoodFor, Post},
-    console::{Console, ConsoleEntry, ConsoleKind},
+    command_line::{CommandLine, Completion, Vocabulary},
+    console::{
+        Console, ConsoleEntry, ConsoleFilter, ConsoleFilters, ConsoleInk, ConsoleKind, Reader,
+    },
     credential::Credential,
     dial::Dial,
     error::{CloudflareError, SessionError},

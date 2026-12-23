@@ -1,9 +1,9 @@
 use std::{cell::Cell, rc::Rc};
 
 use gpui::{
-    App, Bounds, DispatchPhase, ElementId, Hitbox, HitboxBehavior, IntoElement, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, RenderOnce, ScrollHandle, Window, canvas,
-    fill, point, prelude::*, px, size,
+    App, Bounds, DispatchPhase, ElementId, Hitbox, HitboxBehavior, IntoElement, ListState,
+    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, RenderOnce, ScrollHandle,
+    Window, canvas, fill, point, prelude::*, px, size,
 };
 
 use crate::ui::skin::Skin;
@@ -16,7 +16,67 @@ const GAP: Pixels = px(2.0);
 #[derive(IntoElement)]
 pub struct Scrollbar {
     id: ElementId,
-    handle: ScrollHandle,
+    paper: Paper,
+}
+
+#[derive(Clone)]
+pub enum Paper {
+    Whole(ScrollHandle),
+    Rows(ListState),
+}
+
+impl From<&ScrollHandle> for Paper {
+    fn from(handle: &ScrollHandle) -> Self {
+        Self::Whole(handle.clone())
+    }
+}
+
+impl From<&ListState> for Paper {
+    fn from(rows: &ListState) -> Self {
+        Self::Rows(rows.clone())
+    }
+}
+
+impl Paper {
+    fn visible(&self) -> Pixels {
+        match self {
+            Self::Whole(handle) => handle.bounds().size.height,
+            Self::Rows(rows) => rows.viewport_bounds().size.height,
+        }
+    }
+
+    fn travel(&self) -> Pixels {
+        match self {
+            Self::Whole(handle) => handle.max_offset().y,
+            Self::Rows(rows) => rows.max_offset_for_scrollbar().y,
+        }
+    }
+
+    fn travelled(&self) -> Pixels {
+        match self {
+            Self::Whole(handle) => -handle.offset().y,
+            Self::Rows(rows) => -rows.scroll_px_offset_for_scrollbar().y,
+        }
+    }
+
+    fn travel_to(&self, travelled: Pixels) {
+        match self {
+            Self::Whole(handle) => handle.set_offset(point(handle.offset().x, -travelled)),
+            Self::Rows(rows) => rows.set_offset_from_scrollbar(point(px(0.0), -travelled)),
+        }
+    }
+
+    fn grabbed(&self) {
+        if let Self::Rows(rows) = self {
+            rows.scrollbar_drag_started();
+        }
+    }
+
+    fn let_go(&self) {
+        if let Self::Rows(rows) = self {
+            rows.scrollbar_drag_ended();
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -46,10 +106,10 @@ impl Thumb {
 }
 
 impl Scrollbar {
-    pub fn new(id: impl Into<ElementId>, handle: &ScrollHandle) -> Self {
+    pub fn new(id: impl Into<ElementId>, paper: impl Into<Paper>) -> Self {
         Self {
             id: id.into(),
-            handle: handle.clone(),
+            paper: paper.into(),
         }
     }
 }
@@ -57,20 +117,20 @@ impl Scrollbar {
 impl RenderOnce for Scrollbar {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let skin = Skin::of(cx);
-        let handle = self.handle;
+        let paper = self.paper;
         let grabbed = window
             .use_keyed_state(self.id, cx, |_, _| Rc::new(Cell::new(None::<Pixels>)))
             .read(cx)
             .clone();
 
-        let measured = handle.clone();
+        let measured = paper.clone();
         let bar = canvas(
             move |track, window, _| {
                 let thumb = Thumb::of(
                     track.size.height,
-                    measured.bounds().size.height,
-                    measured.max_offset().y,
-                    -measured.offset().y,
+                    measured.visible(),
+                    measured.travel(),
+                    measured.travelled(),
                 )?;
 
                 Some((
@@ -94,7 +154,7 @@ impl RenderOnce for Scrollbar {
                     )
                     .corner_radii(THUMB / 2.0),
                 );
-                follow_the_pointer(track, thumb, hitbox, &grabbed, &handle, window);
+                follow_the_pointer(track, thumb, hitbox, &grabbed, &paper, window);
             },
         );
 
@@ -107,16 +167,16 @@ fn follow_the_pointer(
     thumb: Thumb,
     hitbox: Hitbox,
     grabbed: &Rc<Cell<Option<Pixels>>>,
-    handle: &ScrollHandle,
+    paper: &Paper,
     window: &mut Window,
 ) {
     let move_to = {
-        let handle = handle.clone();
+        let paper = paper.clone();
 
         move |top: Pixels, window: &mut Window| {
-            let travelled = thumb.travelled_at(top, track.size.height, handle.max_offset().y);
+            let travelled = thumb.travelled_at(top, track.size.height, paper.travel());
 
-            handle.set_offset(point(handle.offset().x, -travelled));
+            paper.travel_to(travelled);
             window.refresh();
         }
     };
@@ -124,6 +184,7 @@ fn follow_the_pointer(
     window.on_mouse_event({
         let grabbed = Rc::clone(grabbed);
         let move_to = move_to.clone();
+        let paper = paper.clone();
 
         move |event: &MouseDownEvent, phase, window, cx| {
             if phase != DispatchPhase::Bubble
@@ -143,6 +204,7 @@ fn follow_the_pointer(
                 thumb.height / 2.0
             };
 
+            paper.grabbed();
             grabbed.set(Some(held_at));
             move_to(at - held_at, window);
             cx.stop_propagation();
@@ -161,9 +223,11 @@ fn follow_the_pointer(
 
     window.on_mouse_event({
         let grabbed = Rc::clone(grabbed);
+        let paper = paper.clone();
 
         move |_: &MouseUpEvent, _, window, _| {
             if grabbed.take().is_some() {
+                paper.let_go();
                 window.refresh();
             }
         }

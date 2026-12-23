@@ -4,8 +4,11 @@ pub const TEXT_FIELD: &str = "TextField";
 pub const NUMBER_FIELD: &str = "NumberField";
 pub const MENU: &str = "Menu";
 pub const LIST: &str = "List";
+pub const LOG: &str = "Log";
+pub const COMMAND_LINE: &str = "CommandLine";
 pub const DIALOG: &str = "Dialog";
 
+const COMMAND_LINES_TEXT: &str = "CommandLine > TextField";
 const ESCAPE: &str = "escape";
 
 actions!(tiller, [Quit, FocusNext, FocusPrevious]);
@@ -116,9 +119,15 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new(ESCAPE, Dismiss, Some(DIALOG)),
         KeyBinding::new(ESCAPE, Dismiss, Some(NUMBER_FIELD)),
         KeyBinding::new(ESCAPE, Dismiss, Some(MENU)),
+        KeyBinding::new(ESCAPE, Dismiss, Some(COMMAND_LINE)),
+        KeyBinding::new("up", Previous, Some(COMMAND_LINE)),
+        KeyBinding::new("down", Next, Some(COMMAND_LINE)),
+        KeyBinding::new("tab", Choose, Some(COMMAND_LINES_TEXT)),
+        KeyBinding::new(chords.select_all, SelectAll, Some(LOG)),
+        KeyBinding::new(chords.copy, Copy, Some(LOG)),
     ]);
 
-    for context in [MENU, LIST, NUMBER_FIELD] {
+    for context in [MENU, LIST, NUMBER_FIELD, LOG] {
         let inside = Some(context);
 
         cx.bind_keys([
@@ -129,12 +138,19 @@ pub fn bind_keys(cx: &mut App) {
         ]);
     }
 
-    for context in [MENU, LIST] {
+    for context in [MENU, LIST, LOG] {
         let inside = Some(context);
 
         cx.bind_keys([
             KeyBinding::new("home", First, inside),
             KeyBinding::new("end", Last, inside),
+        ]);
+    }
+
+    for context in [MENU, LIST] {
+        let inside = Some(context);
+
+        cx.bind_keys([
             KeyBinding::new("enter", Choose, inside),
             KeyBinding::new("space", Choose, inside),
         ]);

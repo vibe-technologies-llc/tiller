@@ -25,6 +25,25 @@ impl Blank {
         }
     }
 
+    pub fn without_lines(session: &Session) -> Self {
+        if session.console().entries().len() > 0 {
+            Self {
+                title: "Nothing left to show",
+                words: "The filters hide every line.",
+            }
+        } else if session.phase() == Phase::Live {
+            Self {
+                title: "Nothing was said yet",
+                words: "What is sent to Klipper, and what it answers, appears here.",
+            }
+        } else {
+            Self {
+                title: "No lines to show",
+                words: "They appear here once the printer answers.",
+            }
+        }
+    }
+
     pub fn without_temperatures(session: &Session) -> Self {
         Self {
             title: "No temperatures",

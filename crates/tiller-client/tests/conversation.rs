@@ -386,7 +386,7 @@ fn reads_as_it_was_subscribed(session: &Session) {
         console,
         [
             (ConsoleKind::Command, "FIRMWARE_RESTART"),
-            (ConsoleKind::Echo, "Klipper state: Ready"),
+            (ConsoleKind::Response, "Klipper state: Ready"),
         ]
     );
 }

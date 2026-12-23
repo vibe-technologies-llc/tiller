@@ -1,17 +1,20 @@
+mod console;
 mod dashboard;
 mod history;
 
 use gpui::{
-    AnyView, Context, Entity, FontWeight, IntoElement, Render, Role, ScrollHandle, Window, div,
-    prelude::*, px,
+    AnyView, Context, Div, Entity, FontWeight, IntoElement, Render, Role, ScrollHandle, Window,
+    div, prelude::*, px,
 };
 use tiller_client::Page;
 
+use self::console::ConsoleDesk;
 #[cfg(test)]
 pub use self::dashboard::Draws;
 #[cfg(test)]
 pub use self::history::PrintList;
 pub use self::{
+    console::Console,
     dashboard::Dashboard,
     history::{History, print_line},
 };
@@ -30,6 +33,7 @@ const WIDEST: f32 = 1360.0;
 enum Built {
     Dashboard(Entity<Dashboard>),
     History(Entity<History>),
+    Console(Entity<Console>),
 }
 
 pub struct PageArea {
@@ -37,6 +41,7 @@ pub struct PageArea {
     parts: Option<AnyView>,
     controls: Option<Controls>,
     page: Option<Built>,
+    console_desk: ConsoleDesk,
     scroll: ScrollHandle,
     shown: Shown,
     #[cfg(test)]
@@ -48,6 +53,7 @@ impl Built {
         match self {
             Self::Dashboard(dashboard) => dashboard.clone().into(),
             Self::History(history) => history.clone().into(),
+            Self::Console(console) => console.clone().into(),
         }
     }
 }
@@ -84,6 +90,7 @@ impl PageArea {
             parts,
             controls,
             page: None,
+            console_desk: ConsoleDesk::default(),
             scroll: ScrollHandle::new(),
             #[cfg(test)]
             times_drawn: 0,
@@ -105,8 +112,24 @@ impl PageArea {
                 })))
             }
 
+            (Shown::Page(Page::Console), Some(controls)) => {
+                let desk = self.console_desk.clone();
+
+                Some(Built::Console(
+                    cx.new(|cx| Console::new(controls, desk, window, cx)),
+                ))
+            }
+
             _ => None,
         };
+    }
+
+    #[cfg(test)]
+    pub fn console(&self) -> Option<&Entity<Console>> {
+        match &self.page {
+            Some(Built::Console(console)) => Some(console),
+            _ => None,
+        }
     }
 
     #[cfg(test)]
@@ -133,7 +156,7 @@ impl Render for PageArea {
             self.times_drawn += 1;
         }
 
-        let title = match self.shown {
+        let words = match self.shown {
             Shown::Page(page) => page.title(),
             Shown::Parts => "Parts",
         };
@@ -155,14 +178,13 @@ impl Render for PageArea {
             .max_w(px(WIDEST))
             .p(px(24.0))
             .children(self.banner.clone())
-            .child(
-                div()
-                    .pb(px(20.0))
-                    .text_size(px(22.0))
-                    .line_height(px(29.0))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(title),
-            )
+            .map(|inside| {
+                if matches!(self.page, Some(Built::Console(_))) {
+                    inside.min_h_full()
+                } else {
+                    inside.child(title(words).pb(px(20.0)))
+                }
+            })
             .children(self.page.as_ref().map(Built::view))
             .children(empty)
             .children(self.parts.clone());
@@ -174,7 +196,7 @@ impl Render for PageArea {
                 div()
                     .id("page")
                     .role(Role::Main)
-                    .aria_label(title)
+                    .aria_label(words)
                     .track_scroll(&self.scroll)
                     .size_full()
                     .overflow_y_scroll()
@@ -182,4 +204,12 @@ impl Render for PageArea {
             )
             .child(Scrollbar::new("page-scrollbar", &self.scroll))
     }
+}
+
+fn title(words: &'static str) -> Div {
+    div()
+        .text_size(px(22.0))
+        .line_height(px(29.0))
+        .font_weight(FontWeight::SEMIBOLD)
+        .child(words)
 }

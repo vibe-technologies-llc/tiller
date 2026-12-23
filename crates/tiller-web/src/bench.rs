@@ -1,0 +1,80 @@
+use leptos::prelude::*;
+use serde_json::{Value, json};
+use tiller_client::{Session, SessionOptions};
+use tiller_protocol::{Request, calls::server::ClientKind};
+
+use crate::{browser::since_the_epoch, link::Link};
+
+pub struct Bench {
+    pub link: Link,
+    status: Value,
+    _owner: Owner,
+}
+
+impl Bench {
+    pub fn with(status: Value) -> Self {
+        let owner = Owner::new();
+
+        owner.set();
+
+        let link = Link::over(Session::new(SessionOptions::new(
+            "test",
+            "1",
+            ClientKind::Web,
+        )));
+        let bench = Self {
+            link,
+            status,
+            _owner: owner,
+        };
+
+        link.change(|session| session.opened(since_the_epoch()));
+        bench.answer_everything();
+
+        bench
+    }
+
+    pub fn answer_everything(&self) -> Vec<(String, Value)> {
+        let mut asked = Vec::new();
+
+        while let Some(frame) = self.link.change(Session::next_frame) {
+            let request: Request = serde_json::from_str(&frame).unwrap();
+            let sent: Value = serde_json::from_str(&frame).unwrap();
+            let result = match request.method.as_str() {
+                "server.info" => json!({"klippy_connected": true, "klippy_state": "ready"}),
+                "printer.info" => json!({"state": "ready", "state_message": ""}),
+
+                "printer.objects.list" => {
+                    json!({"objects": self.status.as_object().unwrap().keys().collect::<Vec<_>>()})
+                }
+
+                "printer.objects.subscribe" => json!({"eventtime": 1.0, "status": self.status}),
+                "server.files.metadata" => json!({"filename": "benchy.gcode"}),
+                "server.temperature_store" => json!({}),
+                "server.gcode_store" => json!({"gcode_store": []}),
+                _ => json!("ok"),
+            };
+
+            asked.push((request.method.clone(), sent["params"].clone()));
+            self.hear(&json!({"jsonrpc": "2.0", "id": request.id, "result": result}));
+        }
+
+        asked
+    }
+
+    pub fn report(&self, status: &Value) {
+        self.hear(&json!({
+            "jsonrpc": "2.0",
+            "method": "notify_status_update",
+            "params": [status, 2.0]
+        }));
+    }
+
+    pub fn hear(&self, message: &Value) {
+        self.link.change(|session| {
+            session
+                .received(since_the_epoch(), &message.to_string())
+                .unwrap();
+        });
+    }
+}

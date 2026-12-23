@@ -1,5 +1,5 @@
 use gpui::{App, BoxShadow, Global, Rgba, Styled, px, rgb};
-use tiller_client::Tone;
+use tiller_client::{ConsoleInk, Tone};
 use tiller_theme::{Colour, LINES, Theme};
 
 const BACKDROP: f32 = 0.8;
@@ -40,6 +40,17 @@ impl Skin {
             Tone::Good => self.good,
             Tone::Warning => self.warning,
             Tone::Danger => self.danger,
+        }
+    }
+
+    pub fn ink(self, ink: ConsoleInk) -> Rgba {
+        match ink {
+            ConsoleInk::Sent => self.accent,
+            ConsoleInk::Said => self.text,
+            ConsoleInk::Quiet => self.muted,
+            ConsoleInk::Good => self.good,
+            ConsoleInk::Warning => self.warning,
+            ConsoleInk::Danger => self.danger,
         }
     }
 

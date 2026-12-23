@@ -7,8 +7,8 @@ use std::{collections::HashMap, time::Duration};
 
 use leptos::{prelude::*, task::spawn_local};
 use tiller_client::{
-    Action, Answer, CallId, Notice, Offer, Phase, Reach, Session, SessionError, SessionOptions,
-    Ticket,
+    Action, Answer, CallId, CommandLine, Notice, Offer, Phase, Reach, Session, SessionError,
+    SessionOptions, Ticket,
 };
 use tiller_protocol::{
     WEBSOCKET_PATH,
@@ -155,6 +155,24 @@ impl Link {
 
     pub fn press(self, action: &Action) -> Option<Sent> {
         self.send(action.label(), |session, now| session.press(now, action))
+    }
+
+    pub fn send_typed(self, text: &str) -> Option<Sent> {
+        let sent = self.turn(|line| {
+            let sent = line.session.send_typed(since_the_epoch(), text);
+
+            if sent.is_ok() && Session::asks_for_a_stop(text) {
+                line.write_one_past_the_buffer();
+            }
+
+            sent
+        });
+
+        sent.map_err(|error| {
+            self.toasts
+                .show(Notice::not_sent(CommandLine::LABEL, &error));
+        })
+        .ok()
     }
 
     pub fn emergency_stop(self) -> Option<Sent> {

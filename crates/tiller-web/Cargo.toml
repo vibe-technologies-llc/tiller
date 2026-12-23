@@ -20,7 +20,9 @@ wasm-bindgen-futures.workspace = true
 web-sys = {
     workspace = true,
     features = [
+        "ClipboardEvent",
         "CloseEvent",
+        "DataTransfer",
         "Document",
         "DomRect",
         "Element",
@@ -41,8 +43,12 @@ web-sys = {
         "RequestCache",
         "RequestInit",
         "RequestRedirect",
+        "ResizeObserver",
         "Response",
         "ResponseType",
+        "ScrollIntoViewOptions",
+        "ScrollLogicalPosition",
+        "Selection",
         "Storage",
         "WebSocket",
         "Window"

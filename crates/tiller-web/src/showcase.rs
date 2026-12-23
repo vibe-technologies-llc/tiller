@@ -1,9 +1,11 @@
 use leptos::prelude::*;
 use tiller_client::{
-    Action, BarSeries, Column, Figure, Notice, PrintRow, Ranked, Scale, Tone, Unit,
+    Action, BarSeries, Column, CommandLine, ConsoleEntry, ConsoleFilter, ConsoleFilters, Figure,
+    Notice, PrintRow, Ranked, Scale, Tone, Unit, Vocabulary,
 };
 
 use crate::{
+    browser::since_the_epoch,
     controls::ActionButton,
     pages::PrintLine,
     parts::{
@@ -11,12 +13,14 @@ use crate::{
         button::{Button, IconButton, Look},
         card::Card,
         choice::Choice,
+        command_line::{CommandField, Prompt},
         dialog::Dialog,
         empty::Empty,
         figures::Figures,
         glow::Glow,
         icon::{Glyph, Icon},
         list::{List, Row},
+        log::Log,
         menu::{Menu, MenuDeed, MenuItem},
         number_field::NumberField,
         progress::Progress,
@@ -28,6 +32,7 @@ use crate::{
         target_field::TargetField,
         text_field::TextField,
         toast::Toasts,
+        toggle::Toggle,
     },
 };
 
@@ -65,6 +70,7 @@ pub fn Showcase() -> impl IntoView {
             <Overlays />
             <Statistics />
             <Prints />
+            <ConsoleParts />
             <Icons />
             <Card title="Empty state">
                 <Empty
@@ -517,6 +523,56 @@ fn Prints() -> impl IntoView {
                     {lines}
                 </ul>
             </div>
+        </Card>
+    }
+}
+
+#[component]
+fn ConsoleParts() -> impl IntoView {
+    let line = RwSignal::new(CommandLine::default());
+    let chosen = RwSignal::new(ConsoleFilters::default());
+    let said = RwSignal::new(ConsoleEntry::EXAMPLES.map(str::to_owned).to_vec());
+
+    let prompt = Prompt::new(line, Vocabulary::example, move |script: String| {
+        said.update(|said| said.push(format!("{}{script}", ConsoleEntry::EXAMPLE_OF_A_COMMAND)));
+        true
+    });
+    let entry = move |serial: u64| {
+        let said = said.read();
+        let line = said.get(usize::try_from(serial).ok()?)?;
+
+        Some(ConsoleEntry::example(serial, since_the_epoch(), line))
+    };
+    let shown = Memo::new(move |_| {
+        (0..)
+            .take(said.read().len())
+            .filter(|&serial| entry(serial).is_some_and(|entry| chosen.get().show(&entry)))
+            .collect::<Vec<u64>>()
+    });
+    let toggles = ConsoleFilter::ALL
+        .map(|filter| {
+            view! {
+                <Toggle
+                    label=filter.label()
+                    is_on=move || chosen.get().is_on(filter)
+                    on_turn=move |is_on| chosen.update(|chosen| chosen.turn(filter, is_on))
+                />
+            }
+        })
+        .collect_view();
+
+    view! {
+        <Card title="Console">
+            <div class="toggles">{toggles}</div>
+            <div class="showcase-log">
+                <Log
+                    label="Console"
+                    shown
+                    entry
+                    on_reuse=move |text: String| prompt.reuse(&text)
+                />
+            </div>
+            <CommandField prompt />
         </Card>
     }
 }

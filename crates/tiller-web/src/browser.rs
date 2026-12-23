@@ -9,7 +9,8 @@ mod once;
 use std::time::Duration;
 
 use leptos::prelude::*;
-use web_sys::js_sys::Math;
+use wasm_bindgen::{JsCast as _, closure::Closure};
+use web_sys::{Element, ResizeObserver, js_sys::Math};
 
 pub use self::{
     clock::{seconds_east, since_the_epoch, uptime, wake_after},
@@ -64,4 +65,19 @@ pub fn every_second() -> ReadSignal<u32> {
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 pub fn screen_pixels(side: u32) -> u32 {
     (f64::from(side) * window().device_pixel_ratio().clamp(1.0, 4.0)).ceil() as u32
+}
+
+pub fn on_resize(element: &Element, told: impl Fn() + 'static) {
+    let told = Closure::<dyn Fn()>::new(told);
+    let Ok(observer) = ResizeObserver::new(told.as_ref().unchecked_ref()) else {
+        return;
+    };
+
+    observer.observe(element);
+
+    let watching = StoredValue::new_local((observer, told));
+
+    on_cleanup(move || {
+        watching.try_with_value(|(observer, _)| observer.disconnect());
+    });
 }

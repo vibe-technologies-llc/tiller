@@ -1,5 +1,7 @@
 mod app;
 mod banner;
+#[cfg(test)]
+mod bench;
 mod browser;
 mod controls;
 pub mod error;

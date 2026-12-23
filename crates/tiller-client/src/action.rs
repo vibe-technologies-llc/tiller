@@ -1,5 +1,5 @@
 mod offer;
-mod script;
+pub(crate) mod script;
 
 use std::fmt;
 

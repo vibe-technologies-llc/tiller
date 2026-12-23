@@ -70,6 +70,12 @@ impl Day {
         )
     }
 
+    pub(crate) fn day_and_month(self) -> String {
+        let date = self.date();
+
+        format!("{} {}", date.day, date.month_name())
+    }
+
     fn days_into_the_week(self) -> i64 {
         (self.0 + THE_EPOCH_WAS_A_THURSDAY).rem_euclid(DAYS_A_WEEK)
     }
@@ -246,7 +252,7 @@ pub(crate) fn day_and_time(
     }
 }
 
-fn time_of_day(moment: Duration, seconds_east: impl Fn(Duration) -> i32) -> String {
+pub(crate) fn time_of_day(moment: Duration, seconds_east: impl Fn(Duration) -> i32) -> String {
     let minutes = local_seconds(moment, seconds_east).rem_euclid(SECONDS_A_DAY) / 60;
 
     format!("{:02}:{:02}", minutes / 60, minutes % 60)

@@ -5,10 +5,7 @@ use std::sync::{
 
 use leptos::prelude::*;
 use serde_json::{Value, json};
-use tiller_client::{
-    Action, Axis, JobCard, Lamp, Output, Session, SessionOptions, Stride, Strides, Thermal, Tuning,
-};
-use tiller_protocol::{Request, calls::server::ClientKind};
+use tiller_client::{Action, Axis, JobCard, Lamp, Output, Stride, Strides, Thermal, Tuning};
 
 use super::{
     chart::follow_the_curve,
@@ -21,92 +18,14 @@ use super::{
     temperatures::follow_the_temperature,
 };
 use crate::{
-    browser::since_the_epoch,
+    bench::Bench,
     controls::Controls,
-    link::{Feed, Link},
+    link::Feed,
     parts::{slider::Handle, target_field::Entry},
 };
 
 const PRINT_CANCEL: &str = "printer.print.cancel";
 const RUN_GCODE: &str = "printer.gcode.script";
-
-struct Bench {
-    link: Link,
-    status: Value,
-    _owner: Owner,
-}
-
-impl Bench {
-    fn printing() -> Self {
-        Self::with(status())
-    }
-
-    fn with(status: Value) -> Self {
-        let owner = Owner::new();
-
-        owner.set();
-
-        let link = Link::over(Session::new(SessionOptions::new(
-            "test",
-            "1",
-            ClientKind::Web,
-        )));
-        let bench = Self {
-            link,
-            status,
-            _owner: owner,
-        };
-
-        link.change(|session| session.opened(since_the_epoch()));
-        bench.answer_everything();
-
-        bench
-    }
-
-    fn answer_everything(&self) -> Vec<(String, Value)> {
-        let mut asked = Vec::new();
-
-        while let Some(frame) = self.link.change(Session::next_frame) {
-            let request: Request = serde_json::from_str(&frame).unwrap();
-            let sent: Value = serde_json::from_str(&frame).unwrap();
-            let result = match request.method.as_str() {
-                "server.info" => json!({"klippy_connected": true, "klippy_state": "ready"}),
-                "printer.info" => json!({"state": "ready", "state_message": ""}),
-
-                "printer.objects.list" => {
-                    json!({"objects": self.status.as_object().unwrap().keys().collect::<Vec<_>>()})
-                }
-
-                "printer.objects.subscribe" => json!({"eventtime": 1.0, "status": self.status}),
-                "server.files.metadata" => json!({"filename": "benchy.gcode"}),
-                "server.temperature_store" => json!({}),
-                "server.gcode_store" => json!({"gcode_store": []}),
-                _ => json!("ok"),
-            };
-
-            asked.push((request.method.clone(), sent["params"].clone()));
-            self.hear(&json!({"jsonrpc": "2.0", "id": request.id, "result": result}));
-        }
-
-        asked
-    }
-
-    fn report(&self, status: &Value) {
-        self.hear(&json!({
-            "jsonrpc": "2.0",
-            "method": "notify_status_update",
-            "params": [status, 2.0]
-        }));
-    }
-
-    fn hear(&self, message: &Value) {
-        self.link.change(|session| {
-            session
-                .received(since_the_epoch(), &message.to_string())
-                .unwrap();
-        });
-    }
-}
 
 fn status() -> Value {
     json!({
@@ -197,7 +116,7 @@ fn draws(drawn: &(Memo<usize>, Arc<AtomicUsize>)) -> usize {
 
 #[test]
 fn the_print_follows_the_printer() {
-    let bench = Bench::printing();
+    let bench = Bench::with(status());
     let card = follow_the_print(bench.link);
     let read =
         |look: fn(&JobCard) -> String| card.with_untracked(|card| look(card.as_ref().unwrap()));
@@ -218,7 +137,7 @@ fn the_print_follows_the_printer() {
 
 #[test]
 fn a_temperature_does_not_redraw_the_page() {
-    let bench = Bench::printing();
+    let bench = Bench::with(status());
     let print = counted(follow_the_print(bench.link));
     let rows = counted(bench.link.follow(Feed::Printer, Thermal::all));
     let curve = counted(follow_the_curve(bench.link, Signal::stored(400.0)));
@@ -242,7 +161,7 @@ fn a_temperature_does_not_redraw_the_page() {
 
 #[test]
 fn cancel_asks_by_name_before_anything_is_sent() {
-    let bench = Bench::printing();
+    let bench = Bench::with(status());
     let controls = Controls::new(bench.link);
 
     controls.press(&Action::Cancel, RwSignal::new(None));
@@ -264,7 +183,7 @@ fn cancel_asks_by_name_before_anything_is_sent() {
 
 #[test]
 fn a_target_is_sent_when_it_is_entered_and_never_while_it_is_typed() {
-    let bench = Bench::printing();
+    let bench = Bench::with(status());
     let bed = bench
         .link
         .read(Thermal::all)
@@ -375,7 +294,7 @@ fn a_position_and_the_z_offset_redraw_only_their_own_part() {
 
 #[test]
 fn a_slider_sends_when_it_is_let_go_and_never_while_it_is_dragged() {
-    let bench = Bench::printing();
+    let bench = Bench::with(status());
     let link = bench.link;
     let handle = Handle::new(
         link,
@@ -400,7 +319,7 @@ fn a_slider_sends_when_it_is_let_go_and_never_while_it_is_dragged() {
 
 #[test]
 fn a_slider_that_is_refused_stays_where_the_printer_has_it() {
-    let bench = Bench::printing();
+    let bench = Bench::with(status());
     let link = bench.link;
     let handle = Handle::new(
         link,
