@@ -34,15 +34,14 @@ fn reachable_from_here(address: IpAddr) -> IpAddr {
 }
 
 fn status_told_on(address: SocketAddr) -> io::Result<u16> {
+    let request =
+        format!("GET /server/info HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\n\r\n");
     let mut stream = TcpStream::connect_timeout(&address, PATIENCE)?;
 
     stream.set_read_timeout(Some(PATIENCE))?;
     stream.set_write_timeout(Some(PATIENCE))?;
 
-    write!(
-        stream,
-        "GET /server/info HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\n\r\n"
-    )?;
+    stream.write_all(request.as_bytes())?;
 
     let mut start = [0; STATUS_LINE.len()];
 
