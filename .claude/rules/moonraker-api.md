@@ -25,4 +25,6 @@ Klipper.
 - **A field we do not have is left out or null as Moonraker would**, never invented.
 - **What only tiller offers** is under `tiller.` and `/tiller/`, listed as the component `tiller`. An app
   checks for it before drawing, because it may be talking to a stock Moonraker.
+- **`Unauthorized, Force Logins Enabled` is said over HTTP only.** On a WebSocket a refusal is `Unauthorized` and no
+  more (`Visitor::on_a_connection`): Mainsail compares the words.
 - A new endpoint comes with a test that compares its reply with a documented example.

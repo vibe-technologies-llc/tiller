@@ -48,7 +48,8 @@ pub async fn upgrade(
     let query = query.unwrap_or_default();
     let visitor = app
         .access()
-        .visitor(address, &headers, &query, Moment::now());
+        .visitor(address, &headers, &query, Moment::now())
+        .on_a_connection();
 
     app.access().admit(&visitor, Purpose::Connect)?;
 

@@ -1,6 +1,7 @@
 use std::time::Duration;
 
 use serde_json::{Value, json};
+use tiller_config::Config;
 use tiller_protocol::Notification;
 use tiller_server::Limits;
 use tokio_tungstenite::tungstenite::Message;
@@ -70,6 +71,32 @@ async fn a_strangers_connection_may_sign_in_and_nothing_else() {
             .ask("server.connection.identify", introduction(&json!({})))
             .await
             .is_ok()
+    );
+}
+
+#[tokio::test]
+async fn forced_logins_are_named_over_http_and_not_on_a_connection() {
+    let mut config = Config::default();
+
+    config.access.force_logins = true;
+
+    let printer = Printer::start(config, Limits::default()).await;
+
+    printer.create("ada").await;
+
+    let mut client = printer.connect().await;
+
+    let introduced = client
+        .ask("server.connection.identify", introduction(&json!({})))
+        .await;
+    let asked = client.ask("server.info", json!({})).await;
+    let (status, over_http) = printer.ask("GET /server/info", &[], json!({})).await;
+
+    assert_eq!([introduced, asked], [unauthorized(), unauthorized()]);
+    assert_eq!(status, 401);
+    assert_eq!(
+        over_http["error"]["message"],
+        "Unauthorized, Force Logins Enabled"
     );
 }
 

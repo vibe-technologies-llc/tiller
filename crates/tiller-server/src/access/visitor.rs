@@ -46,6 +46,15 @@ impl Visitor {
         self.standing.as_ref().map_err(|refusal| *refusal)
     }
 
+    pub(crate) fn on_a_connection(self) -> Self {
+        let standing = self.standing.map_err(|refusal| match refusal {
+            Refusal::LoginsForced => Refusal::Unknown,
+            other => other,
+        });
+
+        Self { standing, ..self }
+    }
+
     pub(super) fn holding(&self, pass: Pass) -> Self {
         Self {
             whereabouts: self.whereabouts,
