@@ -175,22 +175,23 @@ what has to land first. Sections are in the order to work through them, and so a
   on a paired watch: picture, progress, layer, time left, temperatures, why it paused. Pause and resume there, through app
   intents; cancelling and the emergency stop open the app, where the one is asked about and the other is not pressed by a
   pocket. The time left and the bar run on by themselves between updates, and one that heard nothing for long says so
-  instead of showing old numbers as new. The system ends one after eight hours, so a longer print gets the next. **Done when** a
-  simulated print is followed on a locked phone from its start to its end, a failed one says so, and one of ten hours is
-  followed to its end.
+  instead of showing old numbers as new. It is brought up to date whenever the app is open or the system lets it run in the
+  background, never by a push (`mobile.md`), and what the app cannot know in time comes through "Notices". The system ends one
+  after eight hours, so opening the app during a longer print starts the next. **Done when** a simulated print is followed on a
+  locked phone, one that was paused while the phone slept never shows as running on time for longer than it can know, and
+  opening the app puts it right at once.
 - **[M] [needs: The Android app] Live Updates.** The same on Android: an ongoing notification with the system's progress style
-  where there is one, asked to be promoted to the status bar and the lock screen, an ordinary one on older phones. **Done when**
+  where there is one, asked to be promoted to the status bar and the lock screen, an ordinary one on older phones. A foreground
+  service holds the connection while a print is on, so it needs no push service and stays exact. **Done when**
   a simulated print is followed on the emulator's locked screen.
+- **[S] [needs: The iOS app] Installing it with a free Apple account.** Anyone builds or takes the app from a release and signs it
+  as themselves, with an identifier of their own, for nothing. An unsigned package on each release, and `docs/phone.md` on
+  signing, on renewing it before it lapses and on what a free account cannot do. **Done when** somebody other than the author
+  has installed it by that page alone.
 - **[M] [needs: Live Activities, Live Updates] Widgets, shortcuts and the watch.** Widgets for the home and the lock screen in each
   size, with one printer or several; controls for the Control Center and a tile for Android's quick settings; "How is my
   print?" and "Pause the print" for Siri and Shortcuts. **Done when** each shows a simulated print and none sends what the app
   itself would have asked about.
-- **[M] [decision] Pushes while the app is closed.** A phone lets no app hold a connection in the background for hours, so a Live
-  Activity learns of a pause or a failure only through Apple's push service, and Android's needs either Google's or a
-  service that stays in the foreground. Apple wants a key of the developer whose app it is. Recommended: `tillerd` speaks to Apple
-  itself with a key its owner puts in, so nobody stands between; on Android a foreground service during a print; an
-  `ntfy`-compatible address for ordinary notices on both; a relay of our own only once the app is given to others, whose
-  phones no key of theirs can reach. **Done when** the owner has chosen and it is filed as work.
 
 ## Host and safety
 
@@ -255,7 +256,8 @@ what has to land first. Sections are in the order to work through them, and so a
 
 - **[M] Spoolman.** The active spool, use reported by length, the proxy, a picker in the apps.
   **Done when** a simulated print takes its filament off a spool.
-- **[M] Notices.** Webhooks, ntfy, Discord, Telegram, Matrix and e-mail on print
+- **[M] Notices.** ntfy first, since its own app wakes a phone that ours cannot, with a topic nobody can guess, made by us, and
+  a server of the owner's choosing; then webhooks, Discord, Telegram, Matrix and e-mail on print
   events, with a camera picture. **Done when** each is tested against a pretend service.
 - **[M] MQTT.** Status out, API in, Home Assistant discovery. **Done when** a broker in
   a test sees a print.

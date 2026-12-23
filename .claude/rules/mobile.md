@@ -24,8 +24,12 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
   generate --language kotlin --language swift --no-format --out-dir <folder> target/debug/libtiller_mobile.so`, after
   `cargo build -p tiller-mobile`. It reads the library, so an old one gives old bindings without a word.
 - **iOS is built from Linux with xtool**, Android with Gradle, as the owner's other apps are.
-- **The connection closes in the background** and opens again in front. What a person must hear while the
-  app is closed comes as a push, never from a socket held open.
+- **Nothing needs a paid developer account.** tiller is free software and whoever uses it signs the iOS app as themselves with a
+  free one, so it asks for no capability such an account lacks: no push notifications, no key of Apple's in `tillerd`, no relay
+  of ours. The identifier is set at build time, never fixed in the code.
+- **On iOS the connection closes in the background** and opens again in front. What a person must hear while the app is closed
+  comes through a notice (ntfy, whose own app is woken by its own pushes), never from a socket held open. On Android a
+  foreground service may hold it, only while a print is on.
 - Controls are native to each phone. Targets are at least 44 points on iOS and 48 dp on Android, text
   follows the system's size.
 
