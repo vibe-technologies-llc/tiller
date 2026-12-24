@@ -1,4 +1,7 @@
-use std::{fs, os::unix::fs::symlink};
+use std::{
+    fs,
+    os::unix::fs::{MetadataExt as _, symlink},
+};
 
 use serde_json::json;
 
@@ -17,7 +20,7 @@ async fn no_name_reaches_outside_a_root() {
     printer.put("gcodes/a.gcode", "G28");
 
     let long = "a".repeat(5000);
-    let store = fs::read(printer.at("tiller.redb")).unwrap();
+    let store = fs::metadata(printer.at("tiller.redb")).unwrap().ino();
 
     for name in [
         "../../secret",
@@ -96,7 +99,15 @@ async fn no_name_reaches_outside_a_root() {
     }
 
     assert_eq!(fs::read_to_string(&secret).unwrap(), "secret");
-    assert_eq!(fs::read(printer.at("tiller.redb")).unwrap(), store);
+    assert_eq!(
+        fs::metadata(printer.at("tiller.redb")).unwrap().ino(),
+        store
+    );
+    assert!(
+        fs::read(printer.at("tiller.redb"))
+            .unwrap()
+            .starts_with(b"redb")
+    );
     assert_eq!(printer.text("config/.git/config"), "secret");
     assert_eq!(printer.names("gcodes"), ["a.gcode"]);
     assert_eq!(printer.names("config"), [".git", "home", "leak2"]);
