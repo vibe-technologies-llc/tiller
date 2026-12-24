@@ -2,11 +2,11 @@ use std::{cell::Cell, future::ready};
 
 use gpui::WindowDecorations;
 use serde_json::Value;
-use tiller_client::{Credential, TidingKind};
+use tiller_client::{Credential, LightsDeed, LightsDesk, LightsEdit, LightsKey, LightsSubject, Session, ShownLights, TidingKind};
 use tiller_link::{Address, Authorities};
 use tiller_tray::{Bus, PretendDesktop, ShownNotice};
 
-use super::{assistant::Client, server::KEY, *};
+use super::{assistant::Client, pretend_lights::CASE, server::KEY, *};
 use crate::{
     desk::NewPrinter,
     preferences::Allowed,
@@ -182,6 +182,17 @@ impl<'a> App<'a> {
         self.cx.run_until_parked();
 
         assert_eq!(self.cx.windows(), []);
+    }
+
+    fn connection(&self) -> Entity<Connection> {
+        self.cx
+            .read(|cx| self.desk.read(cx).connection().unwrap().clone())
+    }
+
+    fn of_the_lights(&self, look: impl FnOnce(&Session) -> bool) -> bool {
+        let connection = self.connection();
+
+        self.cx.read(|cx| connection.read(cx).read(look))
     }
 
     fn shown(&self) -> Option<Address> {
@@ -472,6 +483,45 @@ fn settings_of_this_computer_are_changed_on_their_card_and_kept(cx: &mut TestApp
 
     assert!(saved.contains("tells = false"), "{saved}");
     assert!(saved.contains("tells_failed = true"), "{saved}");
+}
+
+#[gpui::test]
+fn closing_the_window_ends_a_preview_of_the_lights_and_leaves_the_draft(cx: &mut TestAppContext) {
+    let desktop = PretendDesktop::with_a_tray();
+    let server = Server::with_lights("standby");
+
+    let mut app = App::open(cx, &desktop, &[&server], TOLD_ALREADY);
+
+    app.until_the_tray_says(&desktop, "Printer 0: Ready");
+    app.desk
+        .clone()
+        .update(app.cx, |desk, cx| desk.open_page(Page::Lights, cx));
+    app.until("the lights are read", |app| {
+        app.of_the_lights(|session| ShownLights::of(session).is_some())
+    });
+
+    let connection = app.connection();
+
+    connection.update(app.cx, |connection, cx| {
+        connection.open_the_lights(&LightsSubject::Strip(CASE.to_owned()));
+        connection.edit_the_lights(LightsEdit::Put(LightsKey::Brightness, 40.0));
+        connection.press(&LightsDeed::Preview.into(), cx);
+    });
+    app.until("it is previewed", |_| server.follows() == json!("preview"));
+    app.close_the_window();
+    app.until("the preview is ended", |_| {
+        server.heard("tiller.lights.end_preview") == 1
+    });
+
+    assert!(!app.has_quit.get());
+    assert_eq!(app.cx.windows(), []);
+
+    desktop.chooses("Open tiller");
+    app.until("the window is back", |app| app.cx.windows().len() == 1);
+
+    assert!(app.of_the_lights(|session| {
+        LightsDesk::of(session).is_some_and(|draft| draft.is_changed && !draft.is_previewed)
+    }));
 }
 
 fn answer(app: &mut App, client: &Client) -> Value {

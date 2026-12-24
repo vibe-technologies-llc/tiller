@@ -559,12 +559,12 @@ impl Session {
                 | Pending::PutAside { caller }
                 | Pending::Camera { caller, .. }
                 | Pending::Update { caller, .. }
-                | Pending::Lights { caller, .. }
                 | Pending::Spool { caller } => {
                     self.settle(id, caller, Err(CallError::Lost));
                 }
 
                 Pending::Timelapse { ticket, caller }
+                | Pending::Lights { ticket, caller, .. }
                 | Pending::QueueTask { ticket, caller, .. } => {
                     self.settle(ticket, caller, Err(CallError::Lost));
                 }
@@ -822,7 +822,7 @@ impl Session {
             Order::Camera(deed) => self.work_on_the_cameras(deed),
             Order::Users(deed) => self.manage_users(deed),
             Order::Spool(deed) => self.choose_a_spool(&deed),
-            Order::Lights(deed) => self.work_on_the_lights(deed),
+            Order::Lights(deed) => self.work_on_the_lights(deed, agreed_to.cloned()),
             Order::Receiver(deed) => self.work_on_the_receivers(deed, agreed_to.cloned()),
             Order::Settings(deed) => self.keep_a_setting(deed, agreed_to.cloned()),
 
@@ -1549,8 +1549,12 @@ impl Session {
                 self.a_spool_was_chosen(id, caller, response.into_result());
             }
 
-            Some(Pending::Lights { keeps, caller }) => {
-                self.a_lights_deed_was_answered(id, keeps, caller, response.into_result());
+            Some(Pending::Lights {
+                ticket,
+                draft,
+                caller,
+            }) => {
+                self.a_lights_deed_was_answered(ticket, draft, caller, response.into_result());
             }
 
             Some(Pending::LightsPreview) => {

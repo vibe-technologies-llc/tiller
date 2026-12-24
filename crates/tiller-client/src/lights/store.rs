@@ -1,6 +1,10 @@
 use std::time::Duration;
 
-use tiller_protocol::{calls::lights::LightsStatus, lights::StripSettings};
+use tiller_protocol::{
+    Call as _,
+    calls::lights::{LightsStatus, SaveLooks, SaveScene, SaveStrip},
+    lights::StripSettings,
+};
 
 use super::{
     LightsEdit, LightsReason, LightsSubject,
@@ -9,6 +13,8 @@ use super::{
     words::strip_called,
 };
 use crate::{reading_look::ReadingLook, reply::Reply};
+
+pub(crate) struct DraftToKeep(Box<Draft>);
 
 #[derive(Default)]
 pub struct Lights {
@@ -20,6 +26,10 @@ pub struct Lights {
     draft: Option<Draft>,
     trial: Trial,
     answers_before_the_reading: u64,
+    deeds_answered: u64,
+    deeds_before_the_reading: u64,
+    deeds_before_the_errand: u64,
+    drafts_opened: u64,
     revision: u64,
 }
 
@@ -34,7 +44,7 @@ impl Lights {
             .is_some_and(|status| !status.strips.is_empty())
     }
 
-    pub(super) fn status(&self) -> Option<&LightsStatus> {
+    pub(crate) fn status(&self) -> Option<&LightsStatus> {
         self.status.as_ref()
     }
 
@@ -99,6 +109,7 @@ impl Lights {
 
         if begins {
             self.answers_before_the_reading = self.trial.answers();
+            self.deeds_before_the_reading = self.deeds_answered;
         }
 
         begins
@@ -124,6 +135,11 @@ impl Lights {
                 self.is_served = Some(true);
                 self.problem = None;
 
+                if self.deeds_before_the_reading != self.deeds_answered {
+                    self.look.again();
+                    return;
+                }
+
                 if self.answers_before_the_reading == self.trial.answers() {
                     self.trial.believe(&status, now);
                 }
@@ -137,6 +153,23 @@ impl Lights {
                 self.problem = Some(words);
                 self.changed();
             }
+        }
+    }
+
+    pub(crate) fn a_deed_was_answered(&mut self, status: Option<LightsStatus>) {
+        self.deeds_answered += 1;
+
+        match status {
+            Some(status) => self.heard_of(status),
+            None => self.look.again(),
+        }
+    }
+
+    pub(crate) fn heard_of_after_a_preview(&mut self, status: LightsStatus) {
+        if self.deeds_before_the_errand == self.deeds_answered {
+            self.heard_of(status);
+        } else {
+            self.look.again();
         }
     }
 
@@ -166,14 +199,16 @@ impl Lights {
     }
 
     pub(crate) fn open(&mut self, subject: &LightsSubject) {
+        let number = self.drafts_opened + 1;
         let draft = self
             .status
             .as_ref()
-            .and_then(|status| Draft::of(subject, status));
+            .and_then(|status| Draft::of(subject, status, number));
 
         if draft.is_some() {
             self.trial.stop();
             self.draft = draft;
+            self.drafts_opened = number;
             self.changed();
         }
     }
@@ -254,30 +289,40 @@ impl Lights {
         })
     }
 
-    pub(crate) fn keep(&mut self) -> Option<Keeping> {
-        let (draft, status) = self.draft.as_mut().zip(self.status.as_ref())?;
+    pub(crate) fn keep(&mut self) -> Option<DraftToKeep> {
+        let draft = self.draft.as_mut()?;
 
-        let keeping = draft.keeping(status);
+        let to_keep = DraftToKeep(Box::new(draft.clone()));
 
         draft.is_being_kept = true;
         self.trial.stop();
         self.changed();
 
-        Some(keeping)
+        Some(to_keep)
     }
 
-    pub(crate) fn was_kept(&mut self, is_kept: bool) {
+    pub(crate) fn was_kept(&mut self, number: u64, is_kept: bool) {
+        let Some(draft) = self.draft.as_mut().filter(|draft| draft.number == number) else {
+            return;
+        };
+
+        draft.is_being_kept = false;
+
         if is_kept {
             self.draft = None;
-        } else if let Some(draft) = &mut self.draft {
-            draft.is_being_kept = false;
         }
 
         self.changed();
     }
 
     pub(crate) fn next_preview(&mut self) -> Option<TrialErrand> {
-        self.trial.next_errand()
+        let errand = self.trial.next_errand();
+
+        if errand.is_some() {
+            self.deeds_before_the_errand = self.deeds_answered;
+        }
+
+        errand
     }
 
     pub(crate) fn a_preview_was_answered(&mut self, refusal: Option<&str>, now: Duration) {
@@ -301,5 +346,29 @@ impl Lights {
 
     fn changed(&mut self) {
         self.revision += 1;
+    }
+}
+
+impl DraftToKeep {
+    pub fn number(&self) -> u64 {
+        self.0.number
+    }
+
+    pub fn method(&self) -> &'static str {
+        match self.0.edited {
+            Edited::Strip { .. } => SaveStrip::METHOD,
+            Edited::Stages { .. } => SaveLooks::METHOD,
+            Edited::Scene { .. } => SaveScene::METHOD,
+        }
+    }
+
+    pub fn beside(&self, status: &LightsStatus) -> Keeping {
+        self.0.keeping(status)
+    }
+
+    pub(super) fn refused(&self, status: &LightsStatus) -> Option<LightsReason> {
+        self.0
+            .is_of_a_strip_gone_from(status)
+            .then_some(LightsReason::Gone)
     }
 }

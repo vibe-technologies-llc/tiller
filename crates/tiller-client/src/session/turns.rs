@@ -8,7 +8,7 @@ use tiller_protocol::{ErrorCode, RpcError};
 use super::Session;
 use crate::{
     CallError, Offer, PriceChange, Question, ReceiverDeed, SettingsDeed, TimelapseDeed,
-    ticket::Settle,
+    lights::LightsWork, ticket::Settle,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -21,6 +21,7 @@ pub(super) enum Subject {
     Prices,
     Receiver(String),
     Timelapse,
+    Lights,
 }
 
 pub(super) enum Waiting {
@@ -43,6 +44,12 @@ pub(super) enum Waiting {
     },
     Timelapse {
         deed: TimelapseDeed,
+        agreed_to: Option<Question>,
+        ticket: i64,
+        caller: Box<dyn Settle>,
+    },
+    Lights {
+        work: LightsWork,
         agreed_to: Option<Question>,
         ticket: i64,
         caller: Box<dyn Settle>,
@@ -160,6 +167,13 @@ impl Session {
                     ticket,
                     caller,
                 } => self.send_waiting_timelapse(deed, agreed_to.as_ref(), ticket, caller),
+
+                Waiting::Lights {
+                    work,
+                    agreed_to,
+                    ticket,
+                    caller,
+                } => self.send_waiting_to_the_lights(&work, agreed_to.as_ref(), ticket, caller),
             };
 
             if sent {
@@ -173,7 +187,8 @@ impl Session {
             match waiting {
                 Waiting::Settings { ticket, caller, .. }
                 | Waiting::Price { ticket, caller, .. }
-                | Waiting::Timelapse { ticket, caller, .. } => {
+                | Waiting::Timelapse { ticket, caller, .. }
+                | Waiting::Lights { ticket, caller, .. } => {
                     self.settle(ticket, caller, Err(CallError::Lost));
                 }
 

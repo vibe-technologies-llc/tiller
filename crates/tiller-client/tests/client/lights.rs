@@ -2,17 +2,18 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 use tiller_client::{
-    Action, LightsBlank, LightsDeed, LightsDesk, LightsEdit, LightsKey, LightsKnob, LightsReason,
-    LightsSubject, Offer, Page, QuickLights, Reason, Session, SessionError, SessionOptions,
-    ShownLights, StripCard, Tint,
+    Action, CallError, LightsBlank, LightsDeed, LightsDesk, LightsEdit, LightsKey, LightsKnob,
+    LightsReason, LightsSubject, Offer, Page, QuickLights, Reason, Session, SessionError,
+    SessionOptions, ShownLights, StripCard, Ticket, Tint,
 };
 use tiller_protocol::{
-    calls::server::ClientKind,
+    calls::{printer::Acknowledged, server::ClientKind},
     lights::{Look, Rgbw, Shows, Stage},
 };
 
 const NOW: Duration = Duration::from_hours(499_475);
 const STATUS: &str = "tiller.lights.status";
+const SAVE: &str = "tiller.lights.save_strip";
 const PREVIEW: &str = "tiller.lights.preview";
 const END: &str = "tiller.lights.end_preview";
 const CASE: &str = "neopixel case";
@@ -173,6 +174,13 @@ impl Bench {
             }
         }
 
+        if method == "tiller.lights.delete_scene" {
+            lights["scenes"]
+                .as_array_mut()
+                .unwrap()
+                .retain(|scene| scene["name"] != params["name"]);
+        }
+
         Some(lights.clone())
     }
 
@@ -198,6 +206,29 @@ impl Bench {
     fn press(&mut self, action: impl Into<Action>) {
         self.session.press(self.now, &action.into(), None).unwrap();
         self.converse();
+    }
+
+    fn press_before_the_answer(&mut self, action: impl Into<Action>) -> Ticket<Acknowledged> {
+        let action = action.into();
+        let agreed_to = self.session.offer(&action).question().cloned();
+
+        self.session
+            .press(self.now, &action, agreed_to.as_ref())
+            .unwrap()
+    }
+
+    fn sent(&mut self) -> Vec<Value> {
+        std::iter::from_fn(|| self.session.next_frame())
+            .map(|frame| serde_json::from_str(&frame).unwrap())
+            .collect()
+    }
+
+    fn answer_with(&mut self, request: &Value, lights: &Value) {
+        let answer = json!({"jsonrpc": "2.0", "id": request["id"], "result": lights});
+
+        self.session
+            .received(self.now, &answer.to_string())
+            .unwrap();
     }
 
     fn edit(&mut self, edit: LightsEdit) {
@@ -808,4 +839,206 @@ fn nothing_is_pressed_before_the_lights_are_read() {
         session.press(NOW, &LightsDeed::Keep.into(), None),
         Err(SessionError::NotOffered(_))
     ));
+}
+
+fn methods_of(requests: &[Value]) -> Vec<&str> {
+    requests
+        .iter()
+        .map(|request| request["method"].as_str().unwrap())
+        .collect()
+}
+
+fn turned(is_on: bool) -> LightsDeed {
+    LightsDeed::Turn {
+        strip: CASE.to_owned(),
+        is_on,
+    }
+}
+
+fn dimmed_on_the_case() -> Bench {
+    let mut bench = Bench::new().open().editing(&on_the_case());
+
+    bench.edit(LightsEdit::Put(LightsKey::Brightness, 40.0));
+    bench
+}
+
+#[test]
+fn a_switch_pressed_right_after_keep_leaves_what_was_kept() {
+    let mut bench = dimmed_on_the_case();
+
+    bench.press_before_the_answer(LightsDeed::Keep);
+    bench.press_before_the_answer(turned(false));
+    bench.converse();
+
+    let kept = &bench.last_sent(SAVE)["settings"];
+
+    assert_eq!(bench.times_asked(SAVE), 2);
+    assert_eq!(kept["brightness"], json!(40));
+    assert_eq!(kept["is_used"], json!(false));
+}
+
+#[test]
+fn a_draft_kept_right_after_the_switch_leaves_the_switch() {
+    let mut bench = dimmed_on_the_case();
+
+    bench.press_before_the_answer(turned(false));
+    bench.press_before_the_answer(LightsDeed::Keep);
+    bench.converse();
+
+    let kept = &bench.last_sent(SAVE)["settings"];
+
+    assert_eq!(kept["brightness"], json!(40));
+    assert_eq!(kept["is_used"], json!(false));
+}
+
+#[test]
+fn a_waiting_draft_is_kept_as_it_was_whatever_is_opened_meanwhile() {
+    let mut bench = dimmed_on_the_case();
+
+    bench.press_before_the_answer(turned(false));
+    bench.press_before_the_answer(LightsDeed::Keep);
+    bench.session.close_the_lights();
+    bench
+        .session
+        .open_the_lights(&LightsSubject::Strip(DESK.to_owned()));
+    bench
+        .session
+        .edit_the_lights(LightsEdit::Put(LightsKey::Brightness, 70.0));
+    bench.converse();
+
+    let kept = bench.last_sent(SAVE);
+
+    assert_eq!(kept["strip"], json!(CASE));
+    assert_eq!(kept["settings"]["brightness"], json!(40));
+    assert!(bench.desk().title.contains("desk"));
+    assert!(bench.desk().is_changed);
+}
+
+#[test]
+fn one_press_on_the_lights_is_on_its_way_at_a_time_and_in_order() {
+    let mut bench = Bench::new().open();
+    let set = "tiller.lights.set";
+    let release = "tiller.lights.release";
+
+    bench.press(bench.card(0).tinted(0, Tint::Purple));
+    bench.asked.clear();
+    bench.press_before_the_answer(bench.card(1).tinted(0, Tint::Purple));
+    bench.press_before_the_answer(bench.card(0).follow.unwrap());
+
+    let first = bench.sent();
+
+    assert_eq!(methods_of(&first), [set]);
+
+    let lights = bench.answer(set, &first[0]["params"])["result"].clone();
+
+    bench.answer_with(&first[0], &lights);
+
+    assert_eq!(methods_of(&bench.sent()), [release]);
+}
+
+#[test]
+fn a_refused_draft_does_not_hold_up_what_waits_behind_it() {
+    let mut bench = Bench::new().open().editing(&LightsSubject::Stages);
+
+    bench.edit(LightsEdit::Put(LightsKey::GoesOutAfter, 30.0));
+
+    let keep = bench.press_before_the_answer(LightsDeed::Keep);
+
+    bench.press_before_the_answer(turned(false));
+
+    let first = bench.sent();
+
+    assert_eq!(methods_of(&first), ["tiller.lights.save_looks"]);
+
+    let refusal = json!({
+        "jsonrpc": "2.0", "id": first[0]["id"],
+        "error": {"code": 400, "message": "the disk is full"}
+    });
+
+    bench
+        .session
+        .received(bench.now, &refusal.to_string())
+        .unwrap();
+    bench.converse();
+
+    assert!(matches!(keep.outcome(), Some(Err(CallError::Refused(_)))));
+    assert!(bench.desk().is_changed);
+    assert_eq!(bench.last_sent(SAVE)["settings"]["is_used"], json!(false));
+}
+
+#[test]
+fn what_waits_is_checked_again_before_it_is_sent() {
+    let mut bench = Bench::new().open();
+    let scene = || "Evening".to_owned();
+
+    bench.press_before_the_answer(LightsDeed::DeleteScene { scene: scene() });
+
+    let apply = bench.press_before_the_answer(LightsDeed::Apply { scene: scene() });
+
+    bench.converse();
+
+    assert!(matches!(apply.outcome(), Some(Err(CallError::Refused(_)))));
+    assert_eq!(bench.times_asked("tiller.lights.apply_scene"), 0);
+}
+
+#[test]
+fn what_waits_when_the_link_is_lost_is_never_sent() {
+    let mut bench = dimmed_on_the_case();
+
+    let keep = bench.press_before_the_answer(LightsDeed::Keep);
+    let turn = bench.press_before_the_answer(turned(false));
+
+    assert_eq!(methods_of(&bench.sent()), [SAVE]);
+
+    bench.session.closed();
+
+    for lost in [keep, turn] {
+        assert!(matches!(lost.outcome(), Some(Err(CallError::Lost))));
+    }
+
+    bench.session.opened(bench.now);
+    bench.converse();
+
+    assert_eq!(bench.times_asked(SAVE), 0);
+    assert!(bench.desk().is_changed);
+    assert_eq!(bench.session.offer(&LightsDeed::Keep.into()), Offer::Ready);
+}
+
+#[test]
+fn a_reading_from_before_a_press_does_not_bring_back_what_was() {
+    let mut bench = dimmed_on_the_case();
+
+    let before = bench.lights.clone().unwrap();
+
+    bench.session.look_at_the_lights_again();
+
+    let reading = bench.sent();
+
+    bench.press(LightsDeed::Keep);
+    bench.answer_with(&reading[0], &before);
+    bench.press(turned(false));
+
+    assert_eq!(bench.last_sent(SAVE)["settings"]["brightness"], json!(40));
+}
+
+#[test]
+fn the_late_end_of_a_preview_does_not_bring_back_what_was() {
+    let mut bench = dimmed_on_the_case();
+
+    let before = bench.lights.clone().unwrap();
+
+    bench.press(LightsDeed::Preview);
+    bench.press_before_the_answer(LightsDeed::Keep);
+
+    let sent = bench.sent();
+
+    assert_eq!(methods_of(&sent), [END, SAVE]);
+
+    let kept = bench.answer(SAVE, &sent[1]["params"])["result"].clone();
+
+    bench.answer_with(&sent[1], &kept);
+    bench.answer_with(&sent[0], &before);
+    bench.press(turned(false));
+
+    assert_eq!(bench.last_sent(SAVE)["settings"]["brightness"], json!(40));
 }

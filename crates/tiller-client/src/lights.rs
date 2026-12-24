@@ -22,4 +22,4 @@ pub use self::{
     reason::LightsReason,
     store::Lights,
 };
-pub(crate) use self::{draft::Keeping, trial::TrialErrand};
+pub(crate) use self::{deed::LightsWork, draft::Keeping, store::DraftToKeep, trial::TrialErrand};

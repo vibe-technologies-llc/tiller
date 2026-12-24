@@ -112,10 +112,16 @@ and no print waits for a light.
   be out of step with the light. That it breathes, blinks or runs is told in words. So there is nothing to stop for reduced motion, and an unchanged strip is not drawn again.
 - **A draft is in the `Session`** (`Draft`), not in the view: it outlives leaving the page and a lost link, and only "Discard" and "Keep" end it. Edits are `LightsEdit`, no `Action`s. What
   another app keeps meanwhile is told and not merged.
-- **A preview (`Trial`) is what we want shown and what the server has taken**, one call at a time and always the newest. A second press, closing, leaving, another deed and a lost link end it.
+- **All presses on the lights wait in one lane** (`Subject::Lights`, `session/turns.rs`), not one for each strip: a scene lights several strips, the looks of the stages are for all, and every
+  answer is the whole status, so an older answer about one strip would take back what a newer one said of another. `tillerd` answers these calls without waiting for a strip, so the lane is short.
+- **What waits is made when it is sent**, from the status in the answer before it, and is checked again then: a switch pressed right after "Keep" sends what was kept. A waiting "Keep"
+  holds the draft as it was at the press (`DraftToKeep`), whatever is closed or opened meanwhile, and takes only whether the strip is used from the status. Its answer closes that draft and no other.
+- **An answer to a reading or a preview asked for before a press was answered is not believed** but read again, since it may tell of the lights before that press.
+- **A preview (`Trial`) does not wait in the lane.** It is what we want shown and what the server has taken, one call at a time and always the newest. A second press, closing, leaving
+  and a lost link end it, and so does any other press on the lights, before it is sent and, if it had to wait, once more then.
   The page says "the lights show this" only once it was answered, and that it is over only by a status read after our last answer, since `notify_tiller_lights_changed` may be from before.
-- **The website ends it on `beforeunload`, and on `pagehide` for browsers without the former**: Firefox no longer writes to a socket at `pagehide`. The desktop app that is quit, and a browser
-  that is killed, leave it to run out.
+- **The website ends it on `beforeunload`, and on `pagehide` for browsers without the former**: Firefox no longer writes to a socket at `pagehide`. In the desktop app it ends with the
+  page, so also when the window is closed and the app stays in the tray, where the draft is still there in the next window. The app that is quit, and a browser that is killed, leave it to run out.
 - **What `StripFollows` is, is said with how long it lasts.** A press on a strip on Klipper's pins while the printer heats says that the strip waits, or it would look lost.
 - **Only what cannot work is refused**: turning a strip on or off and forgetting it need only that it is known, a colour that it is there and turned on. Nothing is refused for a print.
 - The phones have no page yet (`mobile.md`).

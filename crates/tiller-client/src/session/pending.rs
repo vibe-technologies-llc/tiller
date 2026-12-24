@@ -69,7 +69,8 @@ pub enum Pending {
         caller: Box<dyn Settle>,
     },
     Lights {
-        keeps: bool,
+        ticket: i64,
+        draft: Option<u64>,
         caller: Box<dyn Settle>,
     },
     LightsPreview,

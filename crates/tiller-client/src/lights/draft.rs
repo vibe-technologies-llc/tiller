@@ -52,6 +52,7 @@ pub(super) struct Draft {
     pub shows: StageNow,
     pub typed: BTreeMap<LightsKey, String>,
     pub is_being_kept: bool,
+    pub number: u64,
 }
 
 #[derive(Clone, Debug)]
@@ -62,7 +63,7 @@ pub(crate) enum Keeping {
 }
 
 impl Draft {
-    pub fn of(subject: &LightsSubject, status: &LightsStatus) -> Option<Self> {
+    pub fn of(subject: &LightsSubject, status: &LightsStatus, number: u64) -> Option<Self> {
         let edited = Edited::kept(subject, status)?;
         let shows = match subject {
             LightsSubject::Scene(_) => status.now,
@@ -80,6 +81,7 @@ impl Draft {
             shows,
             typed: BTreeMap::new(),
             is_being_kept: false,
+            number,
         })
     }
 
@@ -470,6 +472,10 @@ impl Draft {
                 })
                 .collect(),
         }
+    }
+
+    pub fn is_of_a_strip_gone_from(&self, status: &LightsStatus) -> bool {
+        matches!(&self.edited, Edited::Strip { strip, .. } if strip_called(status, strip).is_none())
     }
 
     pub fn keeping(&self, status: &LightsStatus) -> Keeping {

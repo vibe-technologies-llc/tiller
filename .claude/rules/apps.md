@@ -403,7 +403,7 @@ the phones are told by `tillerd` (`server.md`).
 - **What the server acknowledged is known at once** (`KeptReading::become_as_written`), before it is read again. A second press worked out
   from what stood there before the first would otherwise undo it.
 - **Presses about the same subject wait their turn** (`session/turns.rs`): themes, presets, units, the dashboard, checks, prices, each
-  receiver of notices by its id, and the time-lapse each keep one call in flight and send the next only once it is answered, checking it
+  receiver of notices by its id, the time-lapse and the lights (`lights.md`) each keep one call in flight and send the next only once it is answered, checking it
   again right before sending without asking an already-agreed question twice unless it no longer fits. Unrelated subjects never wait for
   each other, and printer actions, the emergency stop above all, go nowhere near it. Everything waiting is settled as lost when the
   link drops, so nothing is replayed after a reconnect.

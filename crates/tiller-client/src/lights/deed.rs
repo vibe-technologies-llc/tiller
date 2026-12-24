@@ -4,7 +4,7 @@ use tiller_protocol::{
 };
 
 use super::{
-    LightsReason, ShownLights,
+    DraftToKeep, LightsReason, ShownLights,
     words::{fit_to_read, look_in_words, name_of_a_strip, strip_called},
 };
 use crate::{Action, Effect, Offer, Question, Reason, Session, action::server_listens};
@@ -36,6 +36,11 @@ pub enum LightsDeed {
     Preview,
     EndPreview,
     Keep,
+}
+
+pub(crate) enum LightsWork {
+    Deed(LightsDeed),
+    Keep(DraftToKeep),
 }
 
 impl LightsDeed {
@@ -113,18 +118,10 @@ impl LightsDeed {
     }
 
     fn refused(&self, session: &Session) -> Option<Reason> {
-        if let Err(reason) = server_listens(session.phase()) {
-            return Some(reason);
-        }
-
         let lights = session.lights();
-
-        if lights.is_served() == Some(false) {
-            return Some(LightsReason::NotServed.into());
-        }
-
-        let Some(status) = lights.status() else {
-            return Some(LightsReason::NotReadYet.into());
+        let status = match status_to_work_on(session) {
+            Ok(status) => status,
+            Err(reason) => return Some(reason),
         };
 
         match self {
@@ -192,6 +189,37 @@ impl LightsDeed {
             is_provisional: false,
         })
     }
+}
+
+impl LightsWork {
+    pub fn offer(&self, session: &Session) -> Offer {
+        let draft = match self {
+            Self::Deed(deed) => return deed.offer(session),
+            Self::Keep(draft) => draft,
+        };
+
+        match status_to_work_on(session) {
+            Err(reason) => Offer::Refused(reason),
+
+            Ok(status) => draft
+                .refused(status)
+                .map_or(Offer::Ready, |reason| Offer::Refused(reason.into())),
+        }
+    }
+}
+
+fn status_to_work_on(session: &Session) -> Result<&LightsStatus, Reason> {
+    server_listens(session.phase())?;
+
+    let lights = session.lights();
+
+    if lights.is_served() == Some(false) {
+        return Err(LightsReason::NotServed.into());
+    }
+
+    lights
+        .status()
+        .ok_or_else(|| LightsReason::NotReadYet.into())
 }
 
 fn name_of(session: &Session, strip: &str) -> String {
