@@ -376,7 +376,7 @@ fn a_one_shot_token_is_worth_no_more_than_whoever_asked_for_it() {
 fn a_camera_token_opens_its_camera_until_a_day_has_passed_and_nothing_else() {
     let mut door = Door::new();
 
-    let session = door.create("ada");
+    let session = door.create("ada-lovelace");
 
     let user = door.comes_with_token(ELSEWHERE, &session.access_token);
     let token = door
@@ -390,7 +390,7 @@ fn a_camera_token_opens_its_camera_until_a_day_has_passed_and_nothing_else() {
     assert!(opens(&door, &token, "bed"));
     assert!(opens(&door, &token, "bed"));
     assert!(!opens(&door, &token, "door"));
-    assert!(!token.reveal().contains("ada"));
+    assert!(!token.reveal().contains("lovelace"));
 
     for visitor in [
         door.comes_with_token(ELSEWHERE, &token),
