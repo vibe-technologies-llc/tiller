@@ -2,7 +2,7 @@ use std::mem;
 
 use serde_json::{Value, json};
 use tiller_gcode::check::Tests;
-use tiller_protocol::calls::database::{DeleteItem, GetItem, ItemKey, PostItem};
+use tiller_protocol::calls::database::{DeleteItem, GetItem, ItemKey, PRICES_NAMESPACE, PostItem};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 enum Awaited {
@@ -148,16 +148,22 @@ impl Write {
 }
 
 impl Drawer {
+    pub fn of(namespace: &str) -> Option<Self> {
+        [Self::Prices, Self::Settings]
+            .into_iter()
+            .find(|drawer| drawer.namespace() == namespace)
+    }
+
     pub fn everything_on_it(self) -> GetItem {
         GetItem {
-            namespace: self.namespace(),
+            namespace: self.namespace().to_owned(),
             key: None,
         }
     }
 
     pub fn put(self, place: &[&str], value: Value) -> Write {
         Write::Post(PostItem {
-            namespace: self.namespace(),
+            namespace: self.namespace().to_owned(),
             key: key(place),
             value,
         })
@@ -165,17 +171,16 @@ impl Drawer {
 
     pub fn clear(self, place: &[&str]) -> Write {
         Write::Delete(DeleteItem {
-            namespace: self.namespace(),
+            namespace: self.namespace().to_owned(),
             key: key(place),
         })
     }
 
-    fn namespace(self) -> String {
+    fn namespace(self) -> &'static str {
         match self {
-            Self::Prices => "tiller_prices",
+            Self::Prices => PRICES_NAMESPACE,
             Self::Settings => Tests::NAMESPACE,
         }
-        .to_owned()
     }
 }
 

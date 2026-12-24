@@ -108,9 +108,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[S] The settings at a real Moonraker.** Themes, presets and units, and taking over the presets of Mainsail and Fluidd, have only met
   `tillerd`'s database and a scripted one. **Done when**, with the owner present, a theme and a preset kept in one app are there in the
   other at a stock Moonraker, and the presets of a Mainsail and a Fluidd in use are read right.
-- **[S] Settings changed elsewhere, told at once.** An app whose window stays in front keeps the old theme, layout and units until it next
-  reads. `tillerd` tells its clients of a write to `tiller_settings`, as it does of other things of ours, and the session reads them again; a
-  stock Moonraker stays as it is. **Done when** a theme picked in one app is worn by another that was not touched.
 - **[M] Several printers.** Switching, an overview of all. In both. **Done when** two simulated printers are watched side by side.
 - **[M] Notifications and the tray.** Finished, failed, paused, filament out; the
   tray with progress. On Linux, Windows and macOS. **Done when** a finished print is announced with the window

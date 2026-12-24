@@ -432,6 +432,10 @@ What reaches a phone while no app is open (`docs/notices.md`). `notices.rs` hold
   something of its own in a namespace adds it to one of them. `webcams` is open, as in Moonraker,
   and so are `tiller_prices` and `tiller_settings`, which our apps keep (`apps.md`) and of which `tillerd` reads only `checks`
   (`gcode-check.md`), and `timelapse`, as the plugin left it (`timelapse.md`): what a client writes there counts at once.
+- **A write to `tiller_settings` or `tiller_prices` is told to every client** that may hear, the writer included, as
+  `notify_tiller_settings_changed` with `{"namespace"}` and nothing of the content, ours and not Moonraker's: after every write
+  and delete that succeeded, and for both after a restore, ahead of the hang-up. It is sent in the store's turn, so ahead of the
+  reply, and each write is told by itself: the apps join a burst (`apps.md`).
 - **Compacting, backing up and restoring are refused during a print**, asked by `StoreWork::write_if` once the turn has come
   and the store is mended, so that nothing long lies between the answer and the work.
 - **Differs from Moonraker on purpose**: null is stored, where Moonraker answers that it was and keeps the old value; a

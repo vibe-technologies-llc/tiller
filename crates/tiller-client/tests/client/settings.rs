@@ -59,6 +59,25 @@ impl Bench {
         }
     }
 
+    fn is_told(&mut self, namespace: &str) {
+        let told = json!({
+            "jsonrpc": "2.0",
+            "method": "notify_tiller_settings_changed",
+            "params": [{"namespace": namespace}]
+        });
+
+        self.session.received(NOW, &told.to_string()).unwrap();
+    }
+
+    fn readings_of(&self, namespace: &str) -> usize {
+        self.asked
+            .iter()
+            .filter(|(method, params)| {
+                method == "server.database.get_item" && params["namespace"] == namespace
+            })
+            .count()
+    }
+
     fn printing(self) -> Self {
         Self {
             state: "printing",
@@ -1286,4 +1305,79 @@ fn a_theme_changed_while_a_reading_is_under_way_is_read_after_it() {
 
     assert!(look.follow(bench.session.settings()));
     assert_eq!(look.theme(true), nord());
+}
+
+#[test]
+fn a_change_that_is_told_is_read_at_once() {
+    let kept = empty();
+    let mut bench = Bench::beside(&kept).open();
+    let mut look = Look::default();
+
+    kept.borrow_mut()[OURS] = json!({"theme": "nord", "themes": {"nord": nord()}});
+    bench.is_told(OURS);
+    bench.converse();
+
+    assert_eq!(bench.readings_of(OURS), 1);
+    assert!(bench.session.take_changes().is_about(Topic::Settings));
+    assert!(look.follow(bench.session.settings()));
+    assert_eq!(look.theme(true), nord());
+}
+
+#[test]
+fn many_changes_told_at_once_are_read_in_one_reading_and_one_after_it() {
+    let kept = empty();
+    let mut bench = Bench::beside(&kept).open();
+
+    for _ in 0..5 {
+        bench.is_told(OURS);
+    }
+
+    bench.converse();
+
+    assert_eq!(bench.readings_of(OURS), 2);
+    assert_eq!(bench.writes(), 0);
+}
+
+#[test]
+fn an_app_that_does_not_read_the_settings_pays_a_told_change_no_heed() {
+    let kept = empty();
+    let mut bench = Bench::reading(&kept, false).open();
+
+    bench.is_told(OURS);
+    bench.is_told("tiller_prices");
+    bench.converse();
+
+    assert_eq!(bench.asked.len(), 0);
+}
+
+#[test]
+fn a_second_press_stands_when_the_first_is_told_back_before_it_is_read_again() {
+    let database = empty();
+    let mut bench = Bench::beside(&database).open();
+    let first = arrange(DashboardDeed::Hide(DashboardCard::Lights));
+
+    let offer = bench.session.offer(&first);
+
+    bench.session.press(NOW, &first, offer.question()).unwrap();
+
+    let write: Value = serde_json::from_str(&bench.session.next_frame().unwrap()).unwrap();
+    let mut written = bench.answer(POST, &write["params"]);
+
+    written["jsonrpc"] = json!("2.0");
+    written["id"] = write["id"].clone();
+    bench.is_told(OURS);
+    bench.session.received(NOW, &written.to_string()).unwrap();
+
+    assert!(row(&bench, DashboardCard::Lights).is_hidden);
+
+    bench
+        .press(&arrange(DashboardDeed::Hide(DashboardCard::Macros)))
+        .unwrap();
+
+    assert_eq!(
+        database.borrow()[OURS]["dashboard"]["hidden"],
+        json!({"lights": true, "macros": true})
+    );
+    assert!(row(&bench, DashboardCard::Lights).is_hidden);
+    assert!(row(&bench, DashboardCard::Macros).is_hidden);
 }

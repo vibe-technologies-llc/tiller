@@ -3,11 +3,11 @@ use std::{path::Path, time::SystemTime};
 use serde_json::Value;
 use tiller_gcode::check::Tests;
 use tiller_protocol::{
-    Call,
+    Call, Notification,
     calls::database::{
         BackUpDatabase, CompactDatabase, DatabaseBackup, DatabaseCompacted, DatabaseItem,
         DatabaseList, DatabaseRestored, DeleteDatabaseBackup, DeleteItem, GetItem, ItemKey,
-        ListDatabase, PostItem, RestoreDatabase,
+        ListDatabase, PRICES_NAMESPACE, PostItem, RestoreDatabase, SettingsChanged,
     },
 };
 use tiller_store::{BackupName, KeyPath, Namespace, Store, StoreError};
@@ -28,6 +28,7 @@ const PROTECTED: [&str; 5] = [
     "tiller",
     "update_manager",
 ];
+const KEPT_BY_THE_APPS: [&str; 2] = [Tests::NAMESPACE, PRICES_NAMESPACE];
 
 pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
     registry.add(
@@ -201,6 +202,18 @@ fn has_changed(app: &App, store: &Store, namespace: &str) {
     if namespace == Tests::NAMESPACE {
         app.checks().follow(store);
     }
+
+    if KEPT_BY_THE_APPS.contains(&namespace) {
+        tell_the_apps(app, namespace);
+    }
+}
+
+fn tell_the_apps(app: &App, namespace: &str) {
+    app.notify(&Notification::SettingsChanged {
+        change: SettingsChanged {
+            namespace: namespace.to_owned(),
+        },
+    });
 }
 
 async fn compact(context: Context, _asked: CompactDatabase) -> Result<DatabaseCompacted, ApiError> {
@@ -262,6 +275,10 @@ async fn restore(context: Context, asked: RestoreDatabase) -> Result<DatabaseRes
             app.checks().follow(store);
             app.gcodes().look_over();
             app.cameras().follow(store)?;
+
+            for namespace in KEPT_BY_THE_APPS {
+                tell_the_apps(&app, namespace);
+            }
 
             tracing::info!(backup = name.as_str(), "restored the store");
 

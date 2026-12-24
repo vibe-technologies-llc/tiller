@@ -714,6 +714,13 @@ impl Server {
         );
     }
 
+    pub fn tells_that_the_settings_changed(&self) {
+        self.tell(
+            "notify_tiller_settings_changed",
+            &json!([{"namespace": "tiller_settings"}]),
+        );
+    }
+
     pub fn cut_the_update_short(&self) {
         if let Some(updates) = &mut self.printer.lock().updates {
             updates.were_cut_short = true;

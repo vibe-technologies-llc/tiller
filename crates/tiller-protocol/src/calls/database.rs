@@ -3,6 +3,13 @@ use serde_json::Value;
 
 use crate::Call;
 
+pub const PRICES_NAMESPACE: &str = "tiller_prices";
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+pub struct SettingsChanged {
+    pub namespace: String,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(
     untagged,

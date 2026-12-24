@@ -16,6 +16,7 @@ const COMPACT: &str = "server.database.compact";
 const BACK_UP: &str = "server.database.post_backup";
 const DELETE_BACKUP: &str = "server.database.delete_backup";
 const RESTORE: &str = "server.database.restore";
+const SETTINGS_CHANGED: &str = "notify_tiller_settings_changed";
 
 async fn put(client: &mut Client, namespace: &str, key: Value, value: Value) {
     let item = json!({"namespace": namespace, "key": key, "value": value});
@@ -49,6 +50,71 @@ fn files_in(folder: &Path) -> BTreeSet<OsString> {
 
 fn message_of(answer: &Value) -> &str {
     answer["error"]["message"].as_str().unwrap()
+}
+
+async fn is_told_of(client: &mut Client, namespace: &str) {
+    assert_eq!(
+        client.hears(SETTINGS_CHANGED).await,
+        json!([{"namespace": namespace}])
+    );
+}
+
+#[tokio::test]
+async fn clients_hear_of_a_write_into_what_the_apps_keep_and_of_no_other() {
+    let bench = Bench::ready().await;
+    let mut writer = bench.connect().await;
+    let mut other = bench.connect().await;
+    let theme = json!({"namespace": "tiller_settings", "key": "theme"});
+
+    other.ask("server.info", json!({})).await.unwrap();
+    put(&mut writer, "mainsail", json!("theme"), json!("dark")).await;
+    put(
+        &mut writer,
+        "tiller_settings",
+        json!("theme"),
+        json!("nord"),
+    )
+    .await;
+
+    is_told_of(&mut other, "tiller_settings").await;
+    is_told_of(&mut writer, "tiller_settings").await;
+
+    put(&mut writer, "tiller_prices", json!("filament"), json!({})).await;
+
+    is_told_of(&mut other, "tiller_prices").await;
+
+    writer.ask(DELETE, theme.clone()).await.unwrap();
+
+    is_told_of(&mut other, "tiller_settings").await;
+
+    writer.ask(DELETE, theme).await.unwrap_err();
+    put(&mut writer, "tiller_prices", json!("filament"), json!({})).await;
+
+    is_told_of(&mut other, "tiller_prices").await;
+}
+
+#[tokio::test]
+async fn clients_hear_of_what_a_restore_brought_back_before_they_are_hung_up_on() {
+    let bench = Bench::ready().await;
+    let mut writer = bench.connect().await;
+    let backup = json!({"filename": "as_it_was"});
+
+    put(
+        &mut writer,
+        "tiller_settings",
+        json!("theme"),
+        json!("nord"),
+    )
+    .await;
+    writer.ask(BACK_UP, backup.clone()).await.unwrap();
+
+    let mut other = bench.connect().await;
+
+    other.ask("server.info", json!({})).await.unwrap();
+    writer.ask(RESTORE, backup).await.unwrap();
+
+    is_told_of(&mut other, "tiller_settings").await;
+    is_told_of(&mut other, "tiller_prices").await;
 }
 
 #[tokio::test]
@@ -595,6 +661,10 @@ async fn a_restore_has_every_client_connect_and_read_again() {
 
     assert_eq!(before, json!({"theme": "new"}));
     assert_eq!(asking.next_frame().await, None);
+
+    is_told_of(&mut other, "tiller_settings").await;
+    is_told_of(&mut other, "tiller_prices").await;
+
     assert_eq!(other.next_frame().await, None);
 
     let (mut again, after) = settings_read_on_opening(&bench).await;
@@ -612,6 +682,10 @@ async fn a_restore_has_every_client_connect_and_read_again() {
         .await;
 
     assert_eq!(status, 200);
+
+    is_told_of(&mut again, "tiller_settings").await;
+    is_told_of(&mut again, "tiller_prices").await;
+
     assert_eq!(again.next_frame().await, None);
 }
 

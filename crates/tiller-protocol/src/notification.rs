@@ -9,6 +9,7 @@ use crate::{
         announcements::{AnnouncementId, AnnouncementsChanged},
         cameras::CamerasChanged,
         checks::FileChecked,
+        database::SettingsChanged,
         extensions::AgentEvent,
         files::FileChange,
         history::HistoryChange,
@@ -41,6 +42,7 @@ pub enum Notification {
     ServiceStateChanged { services: ServiceStates },
     WebcamsChanged { list: WebcamList },
     CamerasChanged { change: CamerasChanged },
+    SettingsChanged { change: SettingsChanged },
     WaitingPowerChanged { now: WaitingPower },
     PowerChanged { device: PowerDevice },
     SensorsChanged { changed: SensorsChanged },
@@ -86,6 +88,7 @@ const CPU_THROTTLED: &str = "notify_cpu_throttled";
 const SERVICE_STATE_CHANGED: &str = "notify_service_state_changed";
 const WEBCAMS_CHANGED: &str = "notify_webcams_changed";
 const CAMERAS_CHANGED: &str = "notify_tiller_cameras_changed";
+const SETTINGS_CHANGED: &str = "notify_tiller_settings_changed";
 const POWER_CHANGED: &str = "notify_power_changed";
 const SENSOR_UPDATE: &str = "notify_sensor_update";
 const ACTIVE_SPOOL_SET: &str = "notify_active_spool_set";
@@ -157,6 +160,10 @@ impl Notification {
             },
 
             CAMERAS_CHANGED => Self::CamerasChanged {
+                change: argument(method, &params, 0)?,
+            },
+
+            SETTINGS_CHANGED => Self::SettingsChanged {
                 change: argument(method, &params, 0)?,
             },
 
@@ -237,6 +244,7 @@ impl Notification {
             Self::ServiceStateChanged { .. } => SERVICE_STATE_CHANGED,
             Self::WebcamsChanged { .. } => WEBCAMS_CHANGED,
             Self::CamerasChanged { .. } => CAMERAS_CHANGED,
+            Self::SettingsChanged { .. } => SETTINGS_CHANGED,
             Self::WaitingPowerChanged { .. } => WAITING_POWER_CHANGED,
             Self::PowerChanged { .. } => POWER_CHANGED,
             Self::SensorsChanged { .. } => SENSOR_UPDATE,
@@ -272,6 +280,7 @@ impl Notification {
             Self::ServiceStateChanged { services } => json!([services]),
             Self::WebcamsChanged { list } => json!([list]),
             Self::CamerasChanged { change } => json!([change]),
+            Self::SettingsChanged { change } => json!([change]),
             Self::WaitingPowerChanged { now } => json!([now]),
             Self::PowerChanged { device } => json!([device]),
             Self::SensorsChanged { changed } => json!([changed]),
@@ -317,6 +326,7 @@ mod tests {
     use super::*;
     use crate::calls::{
         checks::CheckStanding,
+        database::PRICES_NAMESPACE,
         power::{PowerAfterPrint, PowerChange},
         sensors::SensorValues,
     };
@@ -334,6 +344,11 @@ mod tests {
             },
             Notification::CamerasChanged {
                 change: CamerasChanged::default(),
+            },
+            Notification::SettingsChanged {
+                change: SettingsChanged {
+                    namespace: PRICES_NAMESPACE.to_owned(),
+                },
             },
             Notification::WaitingPowerChanged {
                 now: WaitingPower::default(),

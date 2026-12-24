@@ -8,9 +8,14 @@ const GET: &str = "server.database.get_item";
 
 impl Bench {
     pub fn answer_of_the_database(&mut self, method: &str, asked: &Value) -> Value {
+        let missing = json!({"error": {"code": -32601, "message": "Not found"}});
+
+        if method == GET && asked["namespace"] != NAMESPACE {
+            return missing;
+        }
+
         assert_eq!(asked["namespace"], NAMESPACE);
 
-        let missing = json!({"error": {"code": -32601, "message": "Not found"}});
         let pointer = asked["key"].as_array().map(|parts| {
             parts
                 .iter()
@@ -91,8 +96,24 @@ impl Bench {
     fn times_prices_were_read(&self) -> usize {
         self.asked
             .iter()
-            .filter(|request| request.method == GET)
+            .filter(|request| {
+                let asked = serde_json::to_value(request).unwrap();
+
+                request.method == GET && asked["params"]["namespace"] == NAMESPACE
+            })
             .count()
+    }
+
+    fn tell_of_new_prices(&mut self, times: usize) {
+        let told = json!({
+            "jsonrpc": "2.0",
+            "method": "notify_tiller_settings_changed",
+            "params": [{"namespace": NAMESPACE}]
+        });
+
+        for _ in 0..times {
+            self.session.received(NOW, &told.to_string()).unwrap();
+        }
     }
 }
 
@@ -495,4 +516,28 @@ fn prices_are_asked_for_only_where_they_can_be_read_and_kept() {
         bench.session.change_prices(&change),
         Err(SessionError::NotConnected)
     ));
+}
+
+#[test]
+fn a_change_of_prices_that_is_told_is_read_once_prices_are_wanted() {
+    let mut bench = Bench::new(Vec::new());
+
+    bench.session = Session::new(SessionOptions {
+        reads_the_settings: true,
+        ..SessionOptions::new("test", "1", ClientKind::Other)
+    });
+    bench.connect();
+    bench.tell_of_new_prices(1);
+    bench.converse();
+
+    assert_eq!(bench.times_prices_were_read(), 0);
+
+    bench.reach(Reach::everything());
+
+    assert_eq!(bench.times_prices_were_read(), 1);
+
+    bench.tell_of_new_prices(5);
+    bench.converse();
+
+    assert_eq!(bench.times_prices_were_read(), 3);
 }

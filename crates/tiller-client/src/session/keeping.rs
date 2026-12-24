@@ -66,6 +66,23 @@ impl Session {
         self.read_the_settings();
     }
 
+    pub(super) fn heard_of_new_writing(&mut self, namespace: &str) {
+        if !self.options.reads_the_settings {
+            return;
+        }
+
+        match Drawer::of(namespace) {
+            Some(Drawer::Settings) => self.read_settings(),
+
+            Some(Drawer::Prices) => {
+                self.prints.prices_may_have_changed();
+                self.read_the_history();
+            }
+
+            None => {}
+        }
+    }
+
     pub fn look_for_presets_elsewhere(&mut self) {
         self.settings.elsewhere.want();
         self.read_the_settings();

@@ -308,3 +308,53 @@ fn a_theme_changed_elsewhere_is_worn_when_the_window_comes_back(cx: &mut TestApp
     bench.leave_the_window_and_come_back();
     bench.until("it is worn", |bench| bench.wears(NORD));
 }
+
+#[gpui::test]
+fn a_theme_and_a_layout_changed_elsewhere_are_worn_at_once_when_it_is_told(
+    cx: &mut TestAppContext,
+) {
+    let server = Server::equipped("standby");
+    let mut bench = Bench::equipped(cx, &server);
+
+    bench.until_nothing_is_asked_any_more(&server);
+    server.keep_in(
+        OURS,
+        json!({
+            "theme": "nord",
+            "themes": {"nord": nord()},
+            "dashboard": {"hidden": {"lights": true}}
+        }),
+    );
+
+    assert!(!bench.wears(NORD));
+    assert!(bench.shows("card Lights"));
+
+    server.tells_that_the_settings_changed();
+    bench.until("they are worn", |bench| {
+        bench.wears(NORD) && !bench.shows("card Lights")
+    });
+}
+
+#[gpui::test]
+fn a_theme_being_edited_stays_as_typed_when_a_change_is_told(cx: &mut TestAppContext) {
+    let server = started(json!({}));
+    let mut bench = Bench::at_the_settings(cx, &server);
+
+    bench.click("More of Glacier");
+    bench.click("Make one like it");
+    bench.press("ctrl-a");
+    bench.window.simulate_input("Mine");
+
+    server.keep_in(OURS, json!({"theme": "nord", "themes": {"nord": nord()}}));
+    server.tells_that_the_settings_changed();
+    bench.until("it is worn", |bench| bench.wears(NORD));
+
+    assert_eq!(bench.question().unwrap(), "A theme of your own");
+
+    bench.press("enter");
+    bench.until("it is kept under the typed name", |bench| {
+        bench.question().is_none() && bench.shows("theme mine")
+    });
+
+    assert!(bench.shows("theme nord"));
+}

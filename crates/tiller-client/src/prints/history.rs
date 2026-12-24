@@ -349,6 +349,10 @@ impl PrintHistory {
         self.prices.look_again();
     }
 
+    pub(crate) fn prices_may_have_changed(&mut self) {
+        self.prices.may_have_changed_since_asked();
+    }
+
     pub(crate) fn prices_were_changed(&mut self) {
         self.prices.were_changed();
     }

@@ -319,3 +319,23 @@ fn the_dashboard_is_remembered_for_the_printer_and_follows_one_changed_elsewhere
 
     assert!(!bench.saved().contains("dashboard = "));
 }
+
+#[gpui::test]
+fn a_dashboard_being_arranged_stays_so_when_a_change_is_told(cx: &mut TestAppContext) {
+    let server = Server::equipped("standby");
+    let mut bench = Bench::equipped(cx, &server);
+
+    bench.arranges();
+    server.keep_in(OURS, json!({"dashboard": {"hidden": {"lights": true}}}));
+    server.tells_that_the_settings_changed();
+    bench.until("the lights are shown as hidden", |bench| {
+        bench.shows("Lights: show")
+    });
+
+    assert!(bench.shows("arranged print"));
+
+    bench.click("Lights: show");
+    bench.until("they are shown again", |_| {
+        server.kept_in(OURS)["dashboard"]["hidden"]["lights"].is_null()
+    });
+}

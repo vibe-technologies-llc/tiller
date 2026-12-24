@@ -277,9 +277,9 @@ browser has every control someone in the native app has.
 - **Only what somebody changed is written**, one value under a key given as a list, since a name may hold a dot. So two people do
   not undo each other's prices, and fields a newer app added survive. A value that cannot be read counts as no price; a missing
   namespace is one without prices.
-- **Nothing announces a change of the database.** Prices are read once the history is wanted, on every new connection, when its page,
-  its statistics or a print is opened, and when the window or tab comes back. After a change of our own they are read again, and an
-  answer from before it is dropped.
+- **Prices are read once the history is wanted**, on every new connection, when its page, its statistics or a print is opened,
+  when the window or tab comes back and when `tillerd` tells of a write to them. After a change of our own they are read again,
+  and an answer from before it is dropped.
 - **Typing a price is not an `Action`** but `Session::change_prices`: it sends the printer nothing, and stays out of an
   assistant's reach. It asks nothing and is allowed during a print and while Klipper is away.
 - **Not a word about money until there are a price and a currency**, but for the button "Prices", from which both are typed.
@@ -300,8 +300,12 @@ browser has every control someone in the native app has.
   a value that cannot be read counts as not set, what a newer app added survives, it is read on every connection and when the
   window or tab comes back, and again after a write of our own. `reads_the_settings` turns it on; the phone apps' core has it off.
   `read_settings` while a reading is under way asks once more after it, since that one may have been answered before the change.
-- **No server tells of a change to what is kept.** So an app whose window stays in front follows a theme or a layout changed
-  elsewhere only when it next reads: its window or tab coming back, a reconnect, the settings or the arranging opened.
+- **`tillerd` tells of a write to what is kept** (`notify_tiller_settings_changed`, the namespace's name alone), and a session
+  that reads the settings reads that drawer again, the prices once they are wanted. The app that wrote is told too. A burst
+  makes one reading under way and one after it, no reading is dropped for it and reading writes nothing. A form that is being
+  typed in and a dashboard that is being arranged stay.
+- **A stock Moonraker tells of no change to what is kept.** There an app whose window stays in front follows a theme or a layout
+  changed elsewhere only when it next reads: its window or tab coming back, a reconnect, the settings or the arranging opened.
 - **`SettingsDeed` is every change**, an `Action` like any other, allowed during a print and while Klipper is away. Only deleting asks.
   Until the settings were read nothing is changed, or a free name would be a guess.
 - **A device shows the printer's theme until it is told otherwise.** `ThemeChoice` is that, one light and one dark theme that go with

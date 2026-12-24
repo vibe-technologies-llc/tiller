@@ -1526,6 +1526,10 @@ impl Session {
             Notification::UpdatesRefreshed { status } => self.heard_of_the_updates(*status),
             Notification::CamerasChanged { change } => self.heard_of_our_cameras(change.cameras),
 
+            Notification::SettingsChanged { change } => {
+                self.heard_of_new_writing(&change.namespace);
+            }
+
             Notification::WebcamsChanged { list } => {
                 self.heard_of_the_cameras(&list.webcams);
                 self.heard_of_the_webcams(&list.webcams);
