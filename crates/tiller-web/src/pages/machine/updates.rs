@@ -5,7 +5,9 @@ use leptos::prelude::*;
 use tiller_client::{Session, ShownRun, Topic, UpdateRow, UpdatesBlank, UpdatesHead};
 
 use self::row::Program;
-pub use self::{row::UpdateLine, run::RunShown};
+#[cfg(debug_assertions)]
+pub use self::row::UpdateLine;
+pub use self::run::RunShown;
 use crate::{
     browser::seconds_east,
     controls::ActionButton,

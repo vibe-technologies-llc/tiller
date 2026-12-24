@@ -17,7 +17,8 @@ description: Build, serve and screenshot tiller's website without a printer or a
    SCRATCH/data/gcodes`, with `--include FILE` for macros of your own, `--dent 15,15,0.3` for a low corner in the next bed mesh, `--config
    SCRATCH/data/config/printer.cfg` for a configuration to set up at `/setup`, and start a print with `curl -X POST '…/printer/print/start?filename=NAME'`.
 3. Screenshot: `node .claude/skills/website/shot.mjs http://127.0.0.1:17125/ shot.png 1280x800`, then look at
-   the picture. It drives a headless Firefox with a profile of its own and prints what the page logs. Use
+   the picture. It drives a headless Firefox with a profile of its own and prints what the page logs, and not what
+   Firefox's own start tab does, such as a distribution's home page with a "Hydration … mismatches" of its own. Use
    `390x844` for a phone.
 4. To press something first, pass a script as the fourth argument:
    `'document.querySelectorAll(".nav-link")[4].click()'`.

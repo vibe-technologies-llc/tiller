@@ -9,8 +9,17 @@ const OUTPUT: &str = "dist/web";
 const WASM_BUILDS: &str = "target/wasm32-unknown-unknown";
 const WASM_FILE: &str = "tiller_web.wasm";
 const DEBUG: &str = "debug";
-const PAGE_FILES: [&str; 2] = ["index.html", "tiller.css"];
-const FONTS: &str = "assets/fonts";
+const PAGE: &str = "crates/tiller-web";
+const PAGE_FILES: [&str; 4] = [
+    "index.html",
+    "tiller.css",
+    "manifest.webmanifest",
+    "service-worker.js",
+];
+const FOLDERS: [(&str, &str); 2] = [
+    ("assets/fonts", "fonts"),
+    ("crates/tiller-web/icons", "icons"),
+];
 
 struct Build {
     profile: &'static str,
@@ -57,12 +66,15 @@ pub fn build(name: Option<&str>) -> Result<(), XtaskError> {
     )?;
 
     let output = Path::new(OUTPUT);
-    let fonts = output.join("fonts");
 
-    fs::create_dir_all(&fonts).map_err(|source| XtaskError::Write {
-        path: fonts.clone(),
-        source,
-    })?;
+    for (_, to) in FOLDERS {
+        let folder = output.join(to);
+
+        fs::create_dir_all(&folder).map_err(|source| XtaskError::Write {
+            path: folder.clone(),
+            source,
+        })?;
+    }
 
     run(
         "cargo",
@@ -83,15 +95,14 @@ pub fn build(name: Option<&str>) -> Result<(), XtaskError> {
     )?;
 
     for name in PAGE_FILES {
-        copy(
-            &Path::new("crates/tiller-web").join(name),
-            &output.join(name),
-        )?;
+        copy(&Path::new(PAGE).join(name), &output.join(name))?;
     }
 
-    for font in files_in(Path::new(FONTS))? {
-        if let Some(name) = font.file_name() {
-            copy(&font, &fonts.join(name))?;
+    for (from, to) in FOLDERS {
+        for file in files_in(Path::new(from))? {
+            if let Some(name) = file.file_name() {
+                copy(&file, &output.join(to).join(name))?;
+            }
         }
     }
 
@@ -119,4 +130,45 @@ fn copy(from: &Path, to: &Path) -> Result<(), XtaskError> {
             path: to.to_owned(),
             source,
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const BUILT: [&str; 2] = ["tiller_web.js", "tiller_web_bg.wasm"];
+
+    fn is_copied(address: &str) -> bool {
+        let name = address.trim_start_matches('/');
+        let repository = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+
+        let is_in_a_folder = FOLDERS.iter().any(|(from, to)| {
+            name.strip_prefix(to)
+                .and_then(|rest| rest.strip_prefix('/'))
+                .is_some_and(|file| repository.join(from).join(file).is_file())
+        });
+
+        BUILT.contains(&name) || PAGE_FILES.contains(&name) || is_in_a_folder
+    }
+
+    #[test]
+    fn every_file_the_website_names_is_copied_beside_it() {
+        let written = [
+            include_str!("../../crates/tiller-web/index.html"),
+            include_str!("../../crates/tiller-web/manifest.webmanifest"),
+        ];
+
+        let named = written
+            .iter()
+            .flat_map(|text| text.split('"'))
+            .filter(|word| word.starts_with('/') && word.contains('.'))
+            .collect::<Vec<_>>();
+
+        assert!(named.contains(&"/service-worker.js"));
+        assert!(named.contains(&"/icons/icon-maskable-512.png"));
+
+        for address in named {
+            assert!(is_copied(address), "{address}");
+        }
+    }
 }

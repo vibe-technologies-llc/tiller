@@ -53,12 +53,15 @@ try {
   const socket = await connect();
   const waiting = new Map();
   let lastId = 0;
+  let page;
 
   socket.onmessage = ({ data }) => {
     const message = JSON.parse(data);
 
     if (message.method === "log.entryAdded") {
-      console.log(`${message.params.level}: ${message.params.text}`);
+      const from = message.params.source.context;
+
+      if (!from || from === page) console.log(`${message.params.level}: ${message.params.text}`);
     } else if (waiting.has(message.id)) {
       waiting.get(message.id)(message);
       waiting.delete(message.id);
@@ -78,6 +81,7 @@ try {
   await ask("session.subscribe", { events: ["log.entryAdded"] });
 
   const { context } = await ask("browsingContext.create", { type: "tab" });
+  page = context;
 
   await ask("browsingContext.navigate", { context, url, wait: "complete" });
   await ask("browsingContext.setViewport", { context, viewport: { width, height } });

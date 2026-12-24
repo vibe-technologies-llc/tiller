@@ -63,3 +63,43 @@ impl Appearance {
         self.look.set(look);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use tiller_theme::{GLACIER, SNOWFIELD, default_theme};
+
+    const MANIFEST: &str = include_str!("../manifest.webmanifest");
+    const PAGE: &str = include_str!("../index.html");
+    const OFFLINE: &str = include_str!("../service-worker.js");
+
+    #[test]
+    fn an_installed_website_opens_in_the_colours_of_the_usual_theme() {
+        let palette = default_theme().palette;
+        let manifest: serde_json::Value = serde_json::from_str(MANIFEST).unwrap();
+
+        assert_eq!(manifest["theme_color"], palette.panel.to_string());
+        assert_eq!(manifest["background_color"], palette.ground.to_string());
+        assert!(PAGE.contains(&format!("content=\"{}\"", palette.panel)));
+    }
+
+    #[test]
+    fn the_offline_page_is_dark_and_light_as_the_usual_themes_are() {
+        for theme in [GLACIER.theme(), SNOWFIELD.theme()] {
+            let palette = theme.palette;
+
+            for (name, colour) in [
+                ("ground", palette.ground),
+                ("text", palette.text),
+                ("muted", palette.muted),
+                ("accent", palette.accent),
+                ("accent-ink", palette.accent_ink),
+            ] {
+                assert!(
+                    OFFLINE.contains(&format!("--{name}: {colour};")),
+                    "{name} of {}",
+                    theme.name
+                );
+            }
+        }
+    }
+}

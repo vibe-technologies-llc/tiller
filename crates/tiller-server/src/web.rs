@@ -95,6 +95,33 @@ mod tests {
     }
 
     #[test]
+    fn what_installs_the_website_says_what_it_is() {
+        for (name, expected) in [
+            ("manifest.webmanifest", "application/manifest+json"),
+            ("service-worker.js", "text/javascript"),
+            ("icons/icon-192.png", "image/png"),
+        ] {
+            let file = described(name, Cow::default());
+
+            assert_eq!(file.headers()[header::CONTENT_TYPE], expected, "{name}");
+            assert_eq!(file.headers()[header::CACHE_CONTROL], "no-cache", "{name}");
+        }
+    }
+
+    #[test]
+    fn the_worker_leaves_alone_what_is_the_servers() {
+        let worker = include_str!("../../tiller-web/service-worker.js");
+
+        let listed = worker
+            .split_once("const OF_THE_SERVER = [")
+            .and_then(|(_, rest)| rest.split_once(']'))
+            .map(|(list, _)| list.split('"').skip(1).step_by(2).collect::<Vec<_>>())
+            .unwrap();
+
+        assert_eq!(listed, API_PREFIXES);
+    }
+
+    #[test]
     fn no_cache_on_the_way_keeps_the_website_of_an_older_server() {
         let script = described("tiller_web.js", Cow::default());
 

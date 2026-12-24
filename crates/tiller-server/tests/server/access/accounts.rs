@@ -128,6 +128,31 @@ async fn info_tells_a_stranger_whether_to_sign_in() {
 }
 
 #[tokio::test]
+async fn what_installs_the_website_needs_no_login() {
+    let mut forced = Config::default();
+
+    forced.access.force_logins = true;
+
+    let printer = Printer::start(forced, Limits::default()).await;
+
+    printer.create("ada").await;
+
+    for path in [
+        "/",
+        "/manifest.webmanifest",
+        "/service-worker.js",
+        "/icons/icon-192.png",
+        "/icons/apple-touch-icon.png",
+    ] {
+        let (status, _) = printer.send(&format!("HEAD {path}"), &[], "").await;
+
+        assert!(matches!(status, 200 | 404), "{path} answered {status}");
+    }
+
+    assert_eq!(printer.send("GET /server/info", &[], "").await.0, 401);
+}
+
+#[tokio::test]
 async fn a_wrong_password_and_an_unknown_user_sound_the_same() {
     let printer = Printer::among_strangers().await;
 

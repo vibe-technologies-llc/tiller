@@ -112,6 +112,13 @@ Use a network you trust for the first meeting and for plain HTTP. Someone in bet
 question on to the printer and read what follows. A stock Moonraker is recognised by its network cards
 and name, which another device can copy.
 
+## On your phone
+
+The website can sit on the home screen and open like an app, without the browser's bar. On an iPhone, open the printer in
+Safari, press **Share** and then **Add to Home Screen**. On Android, open it in Chrome, press the menu and then **Add to Home
+screen**, or **Install app**; by the printer's `http://` address at home Chrome may only make a shortcut that keeps its bar,
+while the `https://` name of your tunnel installs it.
+
 ## Good to know
 
 - **Cloudflare can read what passes**: what you see, what you send, and the G-code you upload. It is encrypted on its way to

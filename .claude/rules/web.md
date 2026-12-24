@@ -24,12 +24,34 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
 - **`Appearance` writes the theme's variables into the page**, and into `theme-color`. What this browser remembers (`Look`) is worn
   before the socket is open, so a page loaded again does not flash. The dashboard's layout as last seen is kept beside it
   (`apps.md`): one origin is one printer. `Link` writes it as the session tells of settings, without an effect, so tests see it.
-- **No JavaScript of our own** beyond the four lines in `index.html`, and nothing loaded from another
+- **No JavaScript of our own** beyond the few lines in `index.html` and `service-worker.js`, and nothing loaded from another
   host: a printer's network may have no internet.
 - **Size matters on a Pi's Wi-Fi.** The `web` profile optimises for size; a dependency that adds more
   than 50 KB to the wasm needs a reason. `toml` adds 120 KB, 34 KB as sent: a theme file is the same in every app, and
   a second format for the browser would not be.
 - `cargo clippy -p tiller-web --target wasm32-unknown-unknown` is the lint that counts.
+
+# On a home screen
+
+`manifest.webmanifest`, `icons/` and the `apple-` metas make the website open as an app. The PNGs were made once from
+`packaging/tiller.svg`; the maskable one and the Apple one are full squares, since the phone rounds them.
+
+- **The manifest is asked for with cookies** (`crossorigin="use-credentials"`), or Cloudflare Access answers it with its login.
+  Neither it nor anything else of the website needs a login of ours.
+- **Over plain `http://` there is no service worker**, and so no offline page: browsers give one to a secure context alone,
+  and a printer at home is `http://` on an address. Opened there without the printer, the app shows the browser's own error;
+  only an app that was already loaded says what it says without a connection. Android's Chrome may make a shortcut with a bar
+  there instead of installing.
+- **`service-worker.js` answers a failed navigation with the offline page**, which it holds itself, and does nothing else.
+  It uses no cache, so no older app meets a newer server, and it sends nothing again. It leaves what is the server's
+  (`API_PREFIXES`, held together by a test in `tiller-server/src/web.rs`), downloads among it, to the browser. An answer of an
+  error, such as Cloudflare's for a tunnel that is down, is not a failure and is shown as it is.
+- **A worker stays in a browser after its file is gone**, since the server answers an unknown path with the page. To drop it,
+  ship a `service-worker.js` that calls `self.registration.unregister()`, and keep it for as long as old visits may come back.
+- **The offline page has its own words and the colours of Glacier and Snowfield**, by the system's light and dark: it has
+  nothing of the app to draw from. It says that the stop does not reach the printer either.
+- **Safe areas are cleared in `display-mode: standalone` alone**, so nothing moves in a browser. The bar at the bottom clears
+  the home bar everywhere.
 
 # Following the printer
 

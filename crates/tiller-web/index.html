@@ -6,6 +6,11 @@
     <title>tiller</title>
     <meta name="theme-color" content="#131313">
     <link rel="icon" href="data:,">
+    <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="tiller">
     <link rel="stylesheet" href="/tiller.css">
     <link rel="modulepreload" href="/tiller_web.js">
   </head>
@@ -13,6 +18,7 @@
     <script type="module">
       import init from "/tiller_web.js";
       init({ module_or_path: "/tiller_web_bg.wasm" });
+      navigator.serviceWorker?.register("/service-worker.js").catch(() => {});
     </script>
   </body>
 </html>

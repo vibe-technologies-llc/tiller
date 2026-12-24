@@ -172,6 +172,13 @@ a {
   padding: 24px;
 }
 
+@media (display-mode: standalone) {
+  .shell {
+    padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+    border-top: env(safe-area-inset-top) solid var(--panel);
+  }
+}
+
 .header {
   position: relative;
   z-index: 20;
