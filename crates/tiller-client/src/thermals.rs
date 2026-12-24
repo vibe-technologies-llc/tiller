@@ -103,10 +103,11 @@ impl ShownTemperature {
         let known = session.known();
         let printer = known.printer;
         let is_old = known.old_since.is_some();
+        let degrees = session.units().degrees;
 
         if let Some(heater) = printer.heater(object) {
             return Self {
-                temperature: format::temperature(Some(heater.temperature)),
+                temperature: degrees.temperature(Some(heater.temperature)),
                 target: heater.target,
                 power: Some(format::percentage(heater.power)),
                 is_on: heater.is_on(),
@@ -118,7 +119,7 @@ impl ShownTemperature {
         let target = sensor.and_then(|sensor| sensor.target).unwrap_or_default();
 
         Self {
-            temperature: format::temperature(sensor.and_then(|sensor| sensor.temperature)),
+            temperature: degrees.temperature(sensor.and_then(|sensor| sensor.temperature)),
             target,
             power: printer.fan(object).map(|fan| format::percentage(fan.speed)),
             is_on: target > 0.0,

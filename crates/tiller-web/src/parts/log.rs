@@ -1,13 +1,16 @@
 mod place;
 
 use leptos::{ev::MouseEvent, html, prelude::*};
-use tiller_client::{ConsoleEntry, ConsoleInk, ConsoleKind, Day, Reader};
+use tiller_client::{Clock, ConsoleEntry, ConsoleInk, ConsoleKind, Day, Reader};
 use wasm_bindgen::JsCast as _;
 use web_sys::{Element, HtmlElement};
 
 use self::place::{Place, Rows, Window};
 use super::button::Button;
-use crate::browser::{on_resize, seconds_east, since_the_epoch};
+use crate::{
+    browser::{on_resize, seconds_east, since_the_epoch},
+    link::expect_link,
+};
 
 const SERIAL: &str = "data-serial";
 const A_COMMAND: &str = "[data-command]";
@@ -149,6 +152,8 @@ pub fn Log(
     #[prop(into)] on_reuse: Callback<String>,
 ) -> impl IntoView {
     let paper = Paper::new(shown);
+    let units = expect_link().units();
+    let clock = Memo::new(move |_| units.read().clock);
 
     let today = Memo::new(move |_| {
         shown.track();
@@ -194,7 +199,7 @@ pub fn Log(
                     each=move || shown.get()
                     key=|serial| *serial
                     children=move |serial| {
-                        entry.run(serial).map(|entry| view! { <LogRow entry today /> })
+                        entry.run(serial).map(|entry| view! { <LogRow entry today clock /> })
                     }
                 />
             </div>
@@ -214,14 +219,14 @@ pub fn Log(
 }
 
 #[component]
-fn LogRow(entry: ConsoleEntry, today: Memo<Day>) -> impl IntoView {
+fn LogRow(entry: ConsoleEntry, today: Memo<Day>, clock: Memo<Clock>) -> impl IntoView {
     let serial = entry.serial;
     let is_command = entry.kind == ConsoleKind::Command;
     let ink = inked(entry.ink());
     let mark = entry.kind.mark();
     let spoken = entry.kind.spoken();
     let text = entry.text.clone();
-    let time = move || entry.time(today.get(), seconds_east);
+    let time = move || entry.time(today.get(), clock.get(), seconds_east);
 
     view! {
         <div class="log-row" data-serial=serial data-ink=ink data-command=is_command>

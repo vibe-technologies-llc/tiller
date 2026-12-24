@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use tiller_protocol::calls::server::{GcodeOrigin, StoredGcode};
 
-use crate::{Day, action::script, format};
+use crate::{Clock, Day, action::script, format};
 
 const ERROR_PREFIX: &str = "!!";
 const ANSWER_PREFIX: &str = "//";
@@ -111,8 +111,8 @@ impl ConsoleEntry {
         }
     }
 
-    pub fn time(&self, today: Day, seconds_east: impl Fn(Duration) -> i32) -> String {
-        format::time_in_a_log(self.at, today, seconds_east)
+    pub fn time(&self, today: Day, clock: Clock, seconds_east: impl Fn(Duration) -> i32) -> String {
+        format::time_in_a_log(self.at, today, clock, seconds_east)
     }
 
     pub fn is_an_error(&self) -> bool {

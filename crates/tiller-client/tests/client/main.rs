@@ -7,5 +7,6 @@ mod history;
 mod machine;
 mod mesh;
 mod queue;
+mod settings;
 mod setup;
 mod timelapse;

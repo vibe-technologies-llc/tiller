@@ -1,10 +1,4 @@
-use std::{
-    collections::HashMap,
-    env, fs,
-    path::{Path, PathBuf},
-    rc::Rc,
-    time::Duration,
-};
+use std::{collections::HashMap, fs, path::PathBuf, rc::Rc, time::Duration};
 
 use gpui::{
     AnyElement, AnyWindowHandle, Context, Entity, FocusHandle, IntoElement, PathPromptOptions,
@@ -21,6 +15,7 @@ use crate::{
     clock::since_the_epoch,
     connection::{Asked, Heard},
     films::{FilmStore, Shelved, open_with_the_player},
+    folders,
     ui::{
         controls::{Controls, question_body},
         parts::{
@@ -295,7 +290,7 @@ impl Sending {
     }
 
     pub fn fetch(path: FilePath, cx: &mut Context<Self>) {
-        let place = cx.prompt_for_new_path(&where_downloads_go(), Some(path.name()));
+        let place = cx.prompt_for_new_path(&folders::downloads(), Some(path.name()));
 
         cx.spawn(async move |this, cx| {
             let Ok(place) = place.await else {
@@ -742,15 +737,4 @@ fn look_at(path: PathBuf) -> Option<Found> {
         is_a_folder: about.is_some_and(|about| about.is_dir()),
         path,
     })
-}
-
-fn where_downloads_go() -> PathBuf {
-    let home = env::home_dir().unwrap_or_else(env::temp_dir);
-    let downloads = home.join(DOWNLOADS);
-
-    if Path::is_dir(&downloads) {
-        downloads
-    } else {
-        home
-    }
 }

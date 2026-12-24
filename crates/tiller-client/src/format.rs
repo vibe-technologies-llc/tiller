@@ -1,6 +1,9 @@
 use std::time::Duration;
 
-use crate::{Day, calendar::time_of_day};
+use crate::{
+    Clock, Day, Degrees,
+    calendar::{time_of_day, time_with_seconds},
+};
 
 pub const UNKNOWN: &str = "–";
 pub const OFF: &str = "off";
@@ -21,14 +24,11 @@ const KILOMETRE: f64 = 1_000_000.0;
 const SIZE_UNITS: [&str; 4] = ["kB", "MB", "GB", "TB"];
 
 pub fn temperature(celsius: Option<f64>) -> String {
-    with_unit(celsius, 1, "°C")
+    Degrees::Celsius.temperature(celsius)
 }
 
 pub fn target(celsius: Option<f64>) -> String {
-    match celsius {
-        Some(celsius) if celsius <= 0.0 => OFF.to_owned(),
-        celsius => with_unit(celsius, 0, "°C"),
-    }
+    Degrees::Celsius.target(celsius)
 }
 
 pub fn duration(span: Duration) -> String {
@@ -161,9 +161,14 @@ pub fn relative(moment: Duration, now: Duration) -> String {
     }
 }
 
-pub fn clock(moment: Duration, now: Duration, seconds_east: impl Fn(Duration) -> i32) -> String {
+pub fn clock(
+    moment: Duration,
+    now: Duration,
+    clock: Clock,
+    seconds_east: impl Fn(Duration) -> i32,
+) -> String {
     let there = Day::of(moment, &seconds_east);
-    let time = time_of_day(moment, &seconds_east);
+    let time = time_of_day(moment, clock, &seconds_east);
 
     match there.since(Day::of(now, seconds_east)) {
         0 => time,
@@ -176,14 +181,20 @@ pub fn clock(moment: Duration, now: Duration, seconds_east: impl Fn(Duration) ->
 pub fn time_in_a_log(
     moment: Duration,
     today: Day,
+    clock: Clock,
     seconds_east: impl Fn(Duration) -> i32,
 ) -> String {
     let there = Day::of(moment, &seconds_east);
-    let time = time_of_day(moment, seconds_east);
 
     match there.since(today).abs() {
-        0 => format!("{time}:{:02}", moment.as_secs() % MINUTE),
-        1..=DAYS_NAMED => format!("{} {time}", there.weekday()),
+        0 => time_with_seconds(moment, clock, seconds_east),
+
+        1..=DAYS_NAMED => format!(
+            "{} {}",
+            there.weekday(),
+            time_of_day(moment, clock, seconds_east)
+        ),
+
         _ => there.day_and_month(),
     }
 }
@@ -207,7 +218,7 @@ pub fn counted(count: usize, thing: &str) -> String {
     format!("{count} {thing}{plural}")
 }
 
-fn with_unit(value: Option<f64>, decimals: usize, unit: &str) -> String {
+pub(crate) fn with_unit(value: Option<f64>, decimals: usize, unit: &str) -> String {
     match value {
         Some(value) if value.is_finite() => format!("{} {unit}", fixed(value, decimals)),
         _ => UNKNOWN.to_owned(),
@@ -324,6 +335,7 @@ mod tests {
             clock(
                 noon_on_a_thursday + seconds(span),
                 noon_on_a_thursday,
+                Clock::default(),
                 two_hours_east,
             )
         };
@@ -332,7 +344,10 @@ mod tests {
         assert_eq!(after(12 * HOUR), "tomorrow 00:00");
         assert_eq!(after(2 * DAY), "Sat 12:00");
         assert_eq!(after(9 * DAY), "in 9 days");
-        assert_eq!(clock(seconds(0), seconds(0), |_| -3_600), "23:00");
+        assert_eq!(
+            clock(seconds(0), seconds(0), Clock::default(), |_| -3_600),
+            "23:00"
+        );
     }
 
     #[test]
@@ -342,7 +357,14 @@ mod tests {
 
         let today = Day::of(seconds(noon_on_a_thursday), two_hours_east);
 
-        let shown = |span| time_in_a_log(seconds(noon_on_a_thursday - span), today, two_hours_east);
+        let shown = |span| {
+            time_in_a_log(
+                seconds(noon_on_a_thursday - span),
+                today,
+                Clock::default(),
+                two_hours_east,
+            )
+        };
 
         assert_eq!(shown(5), "11:59:55");
         assert_eq!(shown(DAY), "Wed 12:00");

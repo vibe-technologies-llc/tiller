@@ -2865,6 +2865,142 @@ button.row:hover {
   justify-content: end;
 }
 
+.themes {
+  display: grid;
+  gap: 4px;
+}
+
+.theme-row {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.theme-pick {
+  display: flex;
+  flex: 1;
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
+  min-height: 48px;
+  padding: 6px 12px 6px 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.theme-pick:hover {
+  background: var(--hover);
+}
+
+.theme-pick[aria-pressed="true"] {
+  border-color: var(--border);
+  background: var(--raised);
+}
+
+.theme-pick[aria-pressed="true"] > .glyph {
+  color: var(--accent);
+}
+
+.theme-pick[aria-disabled="true"] {
+  background: none;
+  color: var(--muted);
+  cursor: default;
+}
+
+.theme-swatch {
+  display: grid;
+  flex: none;
+  grid-auto-columns: 12px;
+  grid-auto-flow: column;
+  height: 36px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.theme-faint {
+  color: var(--warning);
+  font-size: 13px;
+}
+
+.theme-faint:empty {
+  display: none;
+}
+
+.theme-sample {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--ground);
+  color: var(--text);
+}
+
+.theme-sample-card {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+}
+
+.theme-sample-states,
+.theme-sample-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+}
+
+.theme-sample-row > .button,
+.theme-sample-row > .stop {
+  height: 32px;
+  min-height: 0;
+  min-width: 0;
+  font-size: 14px;
+  cursor: default;
+}
+
+.theme-sample-heights > span {
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+
+.theme-sample-lines > i {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+}
+
+.units {
+  display: grid;
+  gap: 16px;
+}
+
+.units .options {
+  flex-basis: 270px;
+}
+
+.colour-field {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  gap: 8px;
+  align-items: end;
+}
+
+.colour-field > input {
+  width: 36px;
+  height: 38px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--ground);
+  cursor: pointer;
+}
+
 .power-rows > li {
   display: grid;
   gap: 2px;
@@ -3326,7 +3462,7 @@ button.row:hover {
 
 .log-time {
   display: inline-block;
-  min-width: 10ch;
+  min-width: 11ch;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
   text-indent: 0;
@@ -4348,6 +4484,10 @@ p.film-reel {
 }
 
 @media (max-width: 599px), (pointer: coarse) {
+  .colour-field > input {
+    height: 44px;
+  }
+
   .button,
   .menu-item,
   .switch,

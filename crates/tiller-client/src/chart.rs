@@ -1,6 +1,6 @@
 use std::{ops::RangeInclusive, time::Duration};
 
-use crate::{Reading, Session, Thermal, format};
+use crate::{Degrees, Reading, Session, Thermal, format};
 
 const PLAUSIBLE: RangeInclusive<f64> = -273.15..=2000.0;
 const ROOM_FOR_A_LEVEL: f64 = 34.0;
@@ -48,6 +48,7 @@ pub struct ChartLine {
 pub(crate) struct Curve {
     pub name: String,
     pub colour: usize,
+    pub degrees: Degrees,
     pub newest_first: Vec<Reading>,
 }
 
@@ -55,6 +56,7 @@ impl Curve {
     pub fn all(session: &Session, span: Duration) -> Vec<Self> {
         let seconds = usize::try_from(span.as_secs()).unwrap_or(usize::MAX);
         let history = session.temperatures();
+        let degrees = session.units().degrees;
 
         Thermal::all(session)
             .into_iter()
@@ -64,10 +66,11 @@ impl Curve {
                 Some(Self {
                     name: thermal.name,
                     colour: thermal.line?,
+                    degrees,
                     newest_first: readings
                         .rev()
                         .take(seconds.saturating_add(1))
-                        .map(believable)
+                        .map(|reading| in_degrees(believable(reading), degrees))
                         .collect(),
                 })
             })
@@ -80,18 +83,20 @@ impl Curve {
             .filter_map(|reading| reading.temperature)
     }
 
+    pub fn shown(&self, temperature: Option<f64>) -> String {
+        format::with_unit(temperature, 1, self.degrees.sign())
+    }
+
     fn words(&self) -> Option<String> {
         let now = self.newest_first.first()?.temperature;
         let lowest = self.temperatures().reduce(f64::min)?;
         let highest = self.temperatures().reduce(f64::max)?;
-        let shown = |celsius| format::temperature(Some(celsius));
-
         Some(format!(
             "{}: {}, lowest {}, highest {}",
             self.name,
-            format::temperature(now),
-            shown(lowest),
-            shown(highest)
+            self.shown(now),
+            self.shown(Some(lowest)),
+            self.shown(Some(highest))
         ))
     }
 }
@@ -130,7 +135,7 @@ impl Chart {
             .filter_map(|curve| {
                 let strokes = |look: fn(&Reading) -> Option<f64>| {
                     columns.strokes(&curve.newest_first, |reading| {
-                        look(reading).map(|celsius| range.height_of(celsius))
+                        look(reading).map(|degrees| range.height_of(degrees))
                     })
                 };
                 let readings = strokes(|reading| reading.temperature);
@@ -163,6 +168,16 @@ fn believable(reading: &Reading) -> Reading {
     Reading {
         temperature: plausible(reading.temperature),
         target: plausible(reading.target).filter(|target| *target > 0.0),
+        output: reading.output,
+    }
+}
+
+fn in_degrees(reading: Reading, degrees: Degrees) -> Reading {
+    let shown = |value: Option<f64>| value.map(|celsius| degrees.of(celsius));
+
+    Reading {
+        temperature: shown(reading.temperature),
+        target: shown(reading.target),
         output: reading.output,
     }
 }
@@ -211,8 +226,8 @@ impl Range {
             })
     }
 
-    fn height_of(&self, celsius: f64) -> f64 {
-        let share = (celsius - self.bottom) / (self.top - self.bottom);
+    fn height_of(&self, degrees: f64) -> f64 {
+        let share = (degrees - self.bottom) / (self.top - self.bottom);
 
         rounded((1.0 - share) * self.height)
     }

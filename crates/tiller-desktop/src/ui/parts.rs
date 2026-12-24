@@ -21,7 +21,7 @@ pub mod picture;
 pub mod pictures;
 pub mod progress;
 pub mod ranking;
-mod reach;
+pub mod reach;
 pub mod scroll;
 pub mod slider;
 pub mod switch;

@@ -51,6 +51,7 @@ impl QueueRow {
         seconds_east: impl Fn(Duration) -> i32,
     ) -> Vec<Self> {
         let queue = session.queue();
+        let clock = session.units().clock;
         let mut begins = starts_at(session, now);
 
         queue
@@ -68,7 +69,7 @@ impl QueueRow {
                 begins = end;
 
                 wanted.contains(&at).then(|| {
-                    let ends = end.map(|end| ends_at(end, now, &seconds_east));
+                    let ends = end.map(|end| ends_at(end, now, clock, &seconds_east));
 
                     Self::of(queue, at, &jobs, &needs, ends, pixels)
                 })

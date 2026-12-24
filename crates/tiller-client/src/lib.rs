@@ -21,6 +21,7 @@ mod hold;
 mod icon;
 mod in_sight;
 mod job_card;
+mod kept;
 mod lamp;
 mod likeness;
 mod machine;
@@ -42,12 +43,14 @@ mod prices;
 mod printer;
 mod prints;
 mod queue;
+mod readable;
 mod readiness;
 mod recognition;
 mod refusal;
 mod reply;
 mod scale;
 mod session;
+mod settings;
 mod setup;
 mod shared_reason;
 mod shortcut;
@@ -64,6 +67,7 @@ mod timelapse;
 mod trouble;
 mod tuning;
 mod typed_target;
+mod units;
 mod ways;
 
 pub use self::{
@@ -135,6 +139,11 @@ pub use self::{
     refusal::words_of_a_refusal,
     scale::{Misfit, Scale},
     session::{Known, Phase, Remembered, Session},
+    settings::{
+        Look, OfferedPreset, Preset, PresetForm, PresetRow, Settings, SettingsDeed, SettingsReason,
+        ShownThemes, ThemeChoice, ThemeDeed, ThemeForm, ThemeRow, UnitChoice, file_name_of_a_theme,
+        take_in_a_theme,
+    },
     setup::{
         KampRow, KlipperSetup, LineKind, SetupBlank, SetupHead, SetupHint, SetupReason, SetupRow,
         SetupTick, SetupWork, ShownChange, ShownLine, StartLines,
@@ -157,5 +166,6 @@ pub use self::{
     trouble::{Line, Trouble},
     tuning::Tuning,
     typed_target::TypedTarget,
+    units::{Clock, Degrees, FirstDay, Units, Warmth},
     ways::Ways,
 };

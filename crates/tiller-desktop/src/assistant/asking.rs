@@ -194,9 +194,10 @@ fn preheat(session: &Session, nozzle: Option<f64>, bed: Option<f64>) -> Result<P
         );
     }
 
+    let degrees = session.units().degrees;
     let parts: Vec<_> = wanted
         .iter()
-        .map(|(name, _, celsius)| format!("{name} to {}", format::target(Some(*celsius))))
+        .map(|(name, _, celsius)| format!("{name} to {}", degrees.target(Some(*celsius))))
         .collect();
     let steps = wanted
         .into_iter()

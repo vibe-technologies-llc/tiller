@@ -151,7 +151,11 @@ fn on_news<V: 'static>(
     look_again: impl Fn(&mut V, &mut Context<V>) + 'static,
 ) -> Subscription {
     cx.subscribe(connection, move |view, _, Heard(changes), cx| {
-        if changes.is_about(Topic::Prints) || changes.is_about(Topic::Phase) {
+        let is_news = [Topic::Prints, Topic::Phase, Topic::Units]
+            .into_iter()
+            .any(|topic| changes.is_about(topic));
+
+        if is_news {
             look_again(view, cx);
         }
     })

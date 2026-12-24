@@ -122,7 +122,7 @@ impl Film {
 
         let when = item
             .modified
-            .map(|moment| day_and_time(moment, now, seconds_east));
+            .map(|moment| day_and_time(moment, now, session.units().clock, seconds_east));
         let length = session
             .timelapse()
             .length_of(&item.path, item.modified)

@@ -22,7 +22,6 @@ use tiller_protocol::{
     },
 };
 
-pub(crate) use self::job::{file_name, words_for};
 use self::z_reference::z_reference;
 pub use self::{
     fan::Fan,
@@ -35,7 +34,11 @@ pub use self::{
     pin::Pin,
     thermal::{ExtruderLimits, Heater, Sensor},
 };
-use crate::{Action, Reading, file_check::AskedCheck, format};
+pub(crate) use self::{
+    job::{file_name, words_for},
+    names::display_name,
+};
+use crate::{Action, Reading, Units, file_check::AskedCheck, format};
 
 const FINEST_KEPT_OFFSET: f64 = 0.000_5;
 
@@ -46,6 +49,7 @@ pub struct Printer {
     metadata: Option<FileMetadata>,
     waiting_power: WaitingPower,
     asked_check: Option<AskedCheck>,
+    units: Units,
     heaters: Vec<Heater>,
     sensors: Vec<Sensor>,
     fans: Vec<Fan>,
@@ -73,6 +77,10 @@ impl Printer {
 
     pub fn raw(&self, object: &str) -> Option<&Value> {
         self.status.raw(object)
+    }
+
+    pub fn units(&self) -> Units {
+        self.units
     }
 
     pub fn has(&self, object: &str) -> bool {
@@ -257,9 +265,14 @@ impl Printer {
         is_new
     }
 
+    pub(crate) fn measure_in(&mut self, units: Units) -> bool {
+        mem::replace(&mut self.units, units) != units
+    }
+
     pub(crate) fn forget(&mut self) -> Self {
         let blank = Self {
             klippy: self.klippy.clone(),
+            units: self.units,
             ..Self::default()
         };
 

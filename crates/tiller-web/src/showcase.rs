@@ -2,16 +2,19 @@ use leptos::prelude::*;
 use tiller_client::{
     Action, BarSeries, BedShape, Column, CommandLine, ConsoleEntry, ConsoleFilter, ConsoleFilters,
     Endstops, Figure, FileCell, FileColumn, FileKind, FilePath, FileRow, Film, Load, MachineNote,
-    Notice, PowerRow, PrintRow, QueueRow, Ranked, Scale, ServiceRow, ShownLine, ShownSetting,
-    SurfaceView, TimelapseHead, Tone, Unit, Uploads, Vocabulary,
+    Notice, OfferedPreset, PowerRow, PresetRow, PrintRow, QueueRow, Ranked, Scale, ServiceRow,
+    ShownLine, ShownSetting, ShownThemes, SurfaceView, ThemeChoice, ThemeRow, TimelapseHead, Tone,
+    Unit, Uploads, Vocabulary,
 };
+use tiller_theme::BUILT_IN;
 
 use crate::{
     browser::since_the_epoch,
     controls::ActionButton,
     pages::{
-        BedMap, BedSurface, Curves, EndstopList, FileLine, FilmCard, HeadFace, NoteList, PowerLine,
-        PrintLine, QueueLine, SendingList, ServiceLine, SettingLine,
+        BedMap, BedSurface, Curves, EndstopList, FileLine, FilmCard, HeadFace, NoteList,
+        OfferedLine, PowerLine, PresetLine, PrintLine, QueueLine, SendingList, ServiceLine,
+        SettingLine, ThemeList, ThemeSample,
     },
     parts::{
         bar_chart::BarChart,
@@ -83,6 +86,7 @@ pub fn Showcase() -> impl IntoView {
             <ConsoleParts />
             <Beds />
             <Timelapses />
+            <SettingsParts />
             <Icons />
             <Card title="Empty state">
                 <Empty
@@ -877,6 +881,55 @@ fn Timelapses() -> impl IntoView {
         <Card title="Settings of a time-lapse">{settings}</Card>
         <Card title="Videos">
             <ul class="films">{films}</ul>
+        </Card>
+    }
+}
+
+#[component]
+fn SettingsParts() -> impl IntoView {
+    let look = RwSignal::new(tiller_client::Look::default());
+    let themes = move || ShownThemes::of(None, &look.read(), false).rows;
+    let pick = move |row: ThemeRow| {
+        look.update(|look| {
+            look.choose(ThemeChoice::One, false);
+            look.pick(&row.id, &row.theme);
+        });
+    };
+
+    let refused = move || {
+        let mut rows = themes().split_off(BUILT_IN.len() - 1);
+
+        for row in &mut rows {
+            row.faint = Some("Some of it is hard to read");
+        }
+
+        rows
+    };
+
+    let samples = BUILT_IN
+        .map(|theme| view! { <ThemeSample theme=Some(theme.theme()) /> })
+        .collect_view();
+    let presets = PresetRow::examples()
+        .into_iter()
+        .zip([None, Some(REFUSED.to_owned())])
+        .map(
+            |(row, refused)| view! { <PresetLine row refused on_edit=|()| {} on_delete=|()| {} /> },
+        )
+        .collect_view();
+
+    view! {
+        <Card title="Themes to pick">
+            <ThemeList rows=Signal::derive(themes) refused=None on_pick=pick on_deed=|_| {} />
+            <ThemeList
+                rows=Signal::derive(refused)
+                refused=REFUSED.to_owned()
+                on_pick=|_| {}
+                on_deed=|_| {}
+            />
+        </Card>
+        <Card title="A theme tried on">{samples}</Card>
+        <Card title="Temperature presets">
+            <ul class="machine-rows">{presets} <OfferedLine offered=OfferedPreset::example() /></ul>
         </Card>
     }
 }

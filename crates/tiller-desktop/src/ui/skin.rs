@@ -1,11 +1,11 @@
-use gpui::{App, BoxShadow, Global, Rgba, Styled, px, rgb};
+use gpui::{App, BoxShadow, Global, Rgba, Styled, Window, WindowAppearance, px, rgb};
 use tiller_client::{ConsoleInk, Tone};
 use tiller_theme::{Colour, HEIGHTS, LINES, Theme};
 
 const BACKDROP: f32 = 0.8;
 const SELECTION: f32 = 0.35;
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Skin {
     pub ground: Rgba,
     pub panel: Rgba,
@@ -25,7 +25,7 @@ pub struct Skin {
 
 impl Global for Skin {}
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct HeightColours {
     shades: [Colour; HEIGHTS],
     ink: Colour,
@@ -118,7 +118,26 @@ impl Skin {
     }
 }
 
-fn paint(colour: Colour) -> Rgba {
+pub fn wear(theme: &Theme, cx: &mut App) {
+    let (skin, heights) = (Skin::from(theme), HeightColours::from(theme));
+
+    let is_worn = cx.try_global() == Some(&skin) && cx.try_global() == Some(&heights);
+
+    if !is_worn {
+        cx.set_global(skin);
+        cx.set_global(heights);
+        cx.refresh_windows();
+    }
+}
+
+pub fn is_dark_around(window: &Window) -> bool {
+    match window.appearance() {
+        WindowAppearance::Dark | WindowAppearance::VibrantDark => true,
+        WindowAppearance::Light | WindowAppearance::VibrantLight => false,
+    }
+}
+
+pub fn paint(colour: Colour) -> Rgba {
     rgb(colour.packed())
 }
 

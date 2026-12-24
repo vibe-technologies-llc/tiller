@@ -240,8 +240,8 @@ impl Printer {
                 json!({"deleted_jobs": [id]})
             }
 
-            "server.database.get_item" | "server.database.post_item" => {
-                self.keep_or_tell(&request["params"])
+            _ if method.starts_with("server.database.") => {
+                self.keep_or_tell(method, &request["params"])
             }
 
             "server.config" | "machine.system_info" => self.answer_about_the_host(method),
@@ -327,7 +327,11 @@ impl Printer {
             .collect()
     }
 
-    fn keep_or_tell(&mut self, item: &Value) -> Value {
+    fn keep_or_tell(&mut self, method: &str, item: &Value) -> Value {
+        if method.ends_with("delete_item") {
+            return self.let_go_of(item);
+        }
+
         let namespace = item["namespace"].as_str().unwrap();
         let place = item["key"]
             .as_array()
@@ -342,6 +346,21 @@ impl Printer {
         }
 
         json!({"namespace": namespace, "key": item["key"], "value": place})
+    }
+
+    fn let_go_of(&mut self, item: &Value) -> Value {
+        let path: Vec<_> = item["key"].as_array().into_iter().flatten().collect();
+        let (last, above) = path.split_last().unwrap();
+        let namespace = item["namespace"].as_str().unwrap();
+
+        above
+            .iter()
+            .fold(&mut self.database[namespace], |place, part| {
+                &mut place[part.as_str().unwrap()]
+            })
+            .as_object_mut()
+            .and_then(|above| above.remove(last.as_str().unwrap()))
+            .unwrap_or_default()
     }
 
     fn lets_a_picture_out(&mut self, target: &str) -> bool {
@@ -657,6 +676,10 @@ impl Server {
 
     pub fn kept_in(&self, namespace: &str) -> Value {
         self.printer.lock().database[namespace].clone()
+    }
+
+    pub fn keep_in(&self, namespace: &str, kept: Value) {
+        self.printer.lock().database[namespace] = kept;
     }
 
     pub fn finish_a_print(&self, print: &Value) {

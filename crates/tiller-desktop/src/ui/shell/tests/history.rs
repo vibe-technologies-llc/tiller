@@ -182,6 +182,21 @@ fn a_deleted_print_leaves_the_list_after_a_question(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn the_history_takes_the_clock_of_another_app(cx: &mut TestAppContext) {
+    let server = Server::that_printed(vec![print(1, 5.0)]);
+    let mut bench = Bench::with_the_history(cx, &server);
+
+    bench.until("the print is shown", |bench| bench.shows("print 000001"));
+    bench.until_nothing_is_asked_any_more(&server);
+
+    let before = bench.times_drawn();
+
+    bench.another_app_wants_twelve_hours(&server);
+
+    assert!(bench.times_drawn() > before);
+}
+
+#[gpui::test]
 fn a_temperature_does_not_draw_the_history_again(cx: &mut TestAppContext) {
     let server = Server::that_printed(vec![print(1, 5.0)]);
     let mut bench = Bench::with_the_history(cx, &server);

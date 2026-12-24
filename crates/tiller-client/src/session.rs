@@ -1,5 +1,6 @@
 mod computer;
 mod introduction;
+mod keeping;
 mod lights_asked;
 mod pending;
 mod setting_up;
@@ -18,7 +19,7 @@ use tiller_protocol::{
     calls::{
         access::{LogIn, RefreshToken},
         checks::CheckFile,
-        database::{DeleteItem, GetItem, PostItem},
+        database::GetItem,
         files::{GetDirectory, GetMetadata, ListRoots},
         history::{DeleteJob, GetJob, GetJobTotals, ListJobs},
         job_queue::{GetJobQueue, JobQueueStatus, PauseJobQueue, StartJobQueue},
@@ -47,13 +48,14 @@ use crate::{
     Action, Answer, CallError, CallId, Changes, Computer, Console, Depth, FilePath, Files,
     KlipperSetup, Klippy, Light, Likeness, Notice, Offer, PriceChange, PrintHistory, PrintQueue,
     Printer, Question, QueueReason, QueueWork, Reach, Reason, SessionError, SessionOptions,
-    TemperatureHistory, Ticket, Timelapse, Topic, Ways,
+    Settings, TemperatureHistory, Ticket, Timelapse, Topic, Ways,
     action::Order,
     console::Origin,
     file_check::AskedCheck,
     files::{Batch, FileReading, Task},
+    kept::Drawer,
     mesh::Measurement,
-    prices::{NAMESPACE, Prices, Write},
+    prices::Prices,
     queue::{Halted, QueueErrand, QueueReading, QueueTask},
     reply::Reply,
     ticket::{Settle, issue},
@@ -127,6 +129,7 @@ pub struct Session {
     setup: KlipperSetup,
     computer: Computer,
     timelapse: Timelapse,
+    settings: Settings,
     typed: HashMap<i64, u64>,
     help: BTreeMap<String, String>,
     serves_no_checks: bool,
@@ -174,6 +177,15 @@ impl Phase {
     }
 }
 
+impl Remembered {
+    fn its_units(&self) -> Printer {
+        let mut printer = Printer::default();
+
+        printer.measure_in(self.printer.units());
+        printer
+    }
+}
+
 impl Retry {
     fn is_due(self, now: Duration) -> bool {
         now < self.since || now >= self.since + self.after
@@ -212,7 +224,10 @@ impl Session {
             server: None,
             host: None,
             refusal: None,
-            printer: Printer::default(),
+            printer: options
+                .remembered
+                .as_ref()
+                .map_or_default(Remembered::its_units),
             lights_asked: LightsAsked::default(),
             remembered: options.remembered.take(),
             hostname: None,
@@ -229,6 +244,7 @@ impl Session {
             setup: KlipperSetup::default(),
             computer: Computer::default(),
             timelapse: Timelapse::default(),
+            settings: Settings::default(),
             typed: HashMap::new(),
             help: BTreeMap::new(),
             serves_no_checks: false,
@@ -373,24 +389,7 @@ impl Session {
             return Err(SessionError::NotConnected);
         }
 
-        let write = change.write();
-        let (sent, method) = match &write {
-            Write::Post(call) => (self.send(call), PostItem::METHOD),
-            Write::Delete(call) => (self.send(call), DeleteItem::METHOD),
-        };
-        let number = sent.map_err(SessionError::Unwritable)?;
-
-        let (ticket, caller) = issue(CallId(number), method);
-
-        self.pending.insert(
-            number,
-            Pending::PriceWrite {
-                takes_away: matches!(write, Write::Delete(_)),
-                caller,
-            },
-        );
-
-        Ok(ticket)
+        self.keep(Drawer::Prices, vec![change.write()])
     }
 
     pub(crate) fn help(&self) -> &BTreeMap<String, String> {
@@ -468,7 +467,6 @@ impl Session {
                 Pending::Caller(caller)
                 | Pending::ConfigSave { caller }
                 | Pending::Deletion { caller, .. }
-                | Pending::PriceWrite { caller, .. }
                 | Pending::SetUp { caller }
                 | Pending::PutAside { caller }
                 | Pending::Timelapse { caller, .. } => {
@@ -476,6 +474,12 @@ impl Session {
                 }
 
                 Pending::QueueTask { ticket, caller, .. } => {
+                    self.settle(ticket, caller, Err(CallError::Lost));
+                }
+
+                Pending::Keeping(keeping) => {
+                    let (ticket, caller) = keeping.cut_short();
+
                     self.settle(ticket, caller, Err(CallError::Lost));
                 }
 
@@ -493,6 +497,7 @@ impl Session {
         self.change_setup(KlipperSetup::lost);
         self.change_the_computer(Computer::lost);
         self.lose_the_timelapse();
+        self.settings.lost();
 
         self.enter(Phase::Offline);
         self.lose_klipper();
@@ -562,6 +567,7 @@ impl Session {
             Action::SetUp(work) => work.offer(self),
             Action::Machine(deed) => deed.offer(self),
             Action::Timelapse(deed) => deed.offer(self),
+            Action::Settings(deed) => deed.offer(self),
             _ => action.offer(self.phase, &self.printer),
         }
     }
@@ -630,6 +636,13 @@ impl Session {
             Order::SetUp(work) => self.set_up_klipper(work),
             Order::Machine(deed) => self.work_on_the_machine(deed),
             Order::Timelapse(deed) => self.work_on_the_timelapse(deed),
+
+            Order::Settings(deed) => {
+                let writes = deed.writes(self).map_err(SessionError::NotOffered)?;
+
+                self.keep(Drawer::Settings, writes)
+            }
+
             Order::RestartKlipper => self.call(&RestartKlipper {}),
             Order::RestartFirmware => self.call(&RestartFirmware {}),
             Order::SaveConfig(save) if self.has_component(TILLER) => self.call(&save),
@@ -1008,6 +1021,7 @@ impl Session {
         self.read_the_setup();
         self.read_the_computer();
         self.read_the_timelapse();
+        self.read_the_settings();
     }
 
     fn change_files<T>(&mut self, change: impl FnOnce(&mut Files) -> T) -> T {
@@ -1164,30 +1178,7 @@ impl Session {
         }
 
         if self.prints.asks_for_prices() {
-            let all = GetItem {
-                namespace: NAMESPACE.to_owned(),
-                key: None,
-            };
-
-            self.ask(&all, Step::Prices);
-        }
-    }
-
-    fn prices_were_written(
-        &mut self,
-        takes_away: bool,
-        answer: Result<Value, RpcError>,
-    ) -> Result<Value, CallError> {
-        match answer {
-            Err(refusal) if !(takes_away && refusal.code == ErrorCode::METHOD_NOT_FOUND) => {
-                Err(CallError::Refused(refusal))
-            }
-
-            Ok(_) | Err(_) => {
-                self.prints.prices_were_changed();
-                self.read_the_history();
-                Ok(serde_json::json!("ok"))
-            }
+            self.ask(&Drawer::Prices.everything_on_it(), Step::Prices);
         }
     }
 
@@ -1244,10 +1235,8 @@ impl Session {
                 self.settle(id, caller, answer);
             }
 
-            Some(Pending::PriceWrite { takes_away, caller }) => {
-                let answer = self.prices_were_written(takes_away, response.into_result());
-
-                self.settle(id, caller, answer);
+            Some(Pending::Keeping(keeping)) => {
+                self.a_write_was_answered(keeping, response.into_result());
             }
 
             Some(Pending::FileTask { batch, about }) => {
@@ -1544,6 +1533,9 @@ impl Session {
                 self.change_prints(|prints| prints.took_the_prices(prices));
                 self.read_the_history();
             }
+
+            Step::Settings => self.took_the_settings(answer),
+            Step::PresetsOf(app) => self.took_presets_of(app, answer),
 
             Step::WaitingPower => self.took_the_waiting_power(heard::<GetWaitingPower>(answer)),
 

@@ -127,6 +127,27 @@ fn of_a_folder_of_thousands_only_the_rows_in_sight_are_drawn(cx: &mut TestAppCon
 }
 
 #[gpui::test]
+fn the_files_take_the_clock_of_another_app(cx: &mut TestAppContext) {
+    let server = Server::start("ready", "standby");
+
+    server.keep("gcodes/benchy.gcode", "G28");
+
+    let mut bench = Bench::with_the_files(cx, &server);
+
+    bench.until("the folder is read", |bench| {
+        bench.shows("file benchy.gcode")
+    });
+    bench.until_nothing_is_asked_any_more(&server);
+
+    let list = bench.files();
+    let before = bench.window.read(|cx| list.read(cx).times_drawn);
+
+    bench.another_app_wants_twelve_hours(&server);
+
+    assert!(bench.window.read(|cx| list.read(cx).times_drawn) > before);
+}
+
+#[gpui::test]
 fn a_temperature_does_not_draw_the_files_again(cx: &mut TestAppContext) {
     let server = Server::start("ready", "standby");
 
@@ -412,5 +433,5 @@ fn the_columns_chosen_are_there_again_after_a_restart(cx: &mut TestAppContext) {
     });
 
     assert!(!bench.shows("sort by Size"));
-    assert!(bench.saved().contains("version = 5"));
+    assert!(bench.saved().contains("version = 6"));
 }

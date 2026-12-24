@@ -1,5 +1,5 @@
 use super::{Action, Homing, Order, Reason, printed};
-use crate::{Phase, Printer, Session, format};
+use crate::{Phase, Printer, Session};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Effect {
@@ -16,6 +16,7 @@ impl Session {
             Action::SetUp(work) => work.effect(self),
             Action::Machine(deed) => deed.effect(self),
             Action::Timelapse(deed) => deed.effect(self),
+            Action::Settings(deed) => deed.effect(self),
             _ => action.effect(self.phase(), self.printer()),
         }
     }
@@ -44,6 +45,8 @@ impl Action {
             return (question.title, question.consequence);
         }
 
+        let degrees = printer.units().degrees;
+
         match self {
             Self::Pause => (
                 format!("Pause {}?", printed(printer)),
@@ -60,11 +63,11 @@ impl Action {
 
                 (
                     if *celsius > 0.0 {
-                        format!("Set {name} to {}?", format::target(Some(*celsius)))
+                        format!("Set {name} to {}?", degrees.target(Some(*celsius)))
                     } else {
                         format!("Switch {name} off?")
                     },
-                    format!("It is set to {} now.", format::target(target)),
+                    format!("It is set to {} now.", degrees.target(target)),
                 )
             }
 

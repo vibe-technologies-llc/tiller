@@ -2,6 +2,7 @@ use leptos::prelude::*;
 use tiller_client::Page;
 
 use crate::{
+    appearance::Appearance,
     banner::Banner,
     browser::host,
     controls::{Confirmation, Controls},
@@ -22,15 +23,16 @@ use crate::{
 
 #[component]
 pub fn App() -> impl IntoView {
-    let theme = RwSignal::new(tiller_theme::default_theme());
     let toasts = Toasts::default();
     let link = Link::start(toasts);
+    let appearance = Appearance::start(link);
     let router = Router::start();
     let open_dialogs = OpenDialogs::default();
     let pane = Pane::new();
 
     listen_for_the_stop_key(link);
     provide_context(link);
+    provide_context(appearance);
     provide_context(router);
     provide_context(open_dialogs);
     provide_context(toasts);
@@ -62,7 +64,7 @@ pub fn App() -> impl IntoView {
     });
 
     view! {
-        <div class="shell" style=move || theme.read().css_variables()>
+        <div class="shell" style=move || appearance.css()>
             <Header printer_name />
             <div class="behind-dialogs" inert=move || open_dialogs.cover_the_page()>
                 <Navigation />

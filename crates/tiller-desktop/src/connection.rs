@@ -350,6 +350,14 @@ impl Connection {
         self.link.film_was_measured(probe);
     }
 
+    pub fn read_settings(&self) {
+        self.link.read_settings();
+    }
+
+    pub fn look_for_presets_elsewhere(&self) {
+        self.link.look_for_presets_elsewhere();
+    }
+
     pub fn read_prices(&self) {
         self.link.read_prices();
     }
@@ -367,6 +375,7 @@ impl Connection {
     pub fn check_now(&self) {
         self.link.check_now();
         self.link.read_prices();
+        self.link.read_settings();
         self.link.look_at_the_queue_again();
         self.link.look_at_the_setup_again();
         self.link.look_at_the_computer_again();
@@ -464,6 +473,7 @@ impl Destination {
 
         session.credential = self.credential;
         session.learns_the_ways = true;
+        session.reads_the_settings = true;
 
         Link::start(LinkOptions {
             away: self.outside,

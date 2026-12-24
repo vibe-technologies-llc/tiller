@@ -236,6 +236,15 @@ impl Link {
             .change(|session, _| session.film_was_measured(probe));
     }
 
+    pub fn read_settings(&self) {
+        self.shared.change(|session, _| session.read_settings());
+    }
+
+    pub fn look_for_presets_elsewhere(&self) {
+        self.shared
+            .change(|session, _| session.look_for_presets_elsewhere());
+    }
+
     pub fn read_prices(&self) {
         self.shared.change(|session, _| session.read_prices());
     }

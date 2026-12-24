@@ -6,10 +6,7 @@ use tiller_protocol::calls::{
 };
 
 use super::PastPrint;
-use crate::{
-    prices::{PriceReading, Prices},
-    reply::Reply,
-};
+use crate::{kept::KeptReading, prices::Prices, reply::Reply};
 
 const PAGE: u32 = 100;
 const SHARED_WITH_THE_LAST_PAGE: u32 = 1;
@@ -60,7 +57,7 @@ pub struct PrintHistory {
     wants_totals: bool,
     looked_up: Option<(String, LookedUp)>,
     wants_the_looked_up: bool,
-    prices: PriceReading,
+    prices: KeptReading<Prices>,
     revision: u64,
 }
 
@@ -220,10 +217,10 @@ impl PrintHistory {
     }
 
     pub(crate) fn prices(&self) -> Option<&Prices> {
-        self.prices.prices()
+        self.prices.kept()
     }
 
-    pub(crate) fn price_reading(&self) -> &PriceReading {
+    pub(crate) fn price_reading(&self) -> &KeptReading<Prices> {
         &self.prices
     }
 

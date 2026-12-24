@@ -21,7 +21,11 @@ paths:
   Take what is needed out of the closure and press afterwards.
 - `close_and_wait` on quitting, so an emergency stop pressed just before still leaves. It blocks for
   `Timing::farewell` at most. `check_now` when the window is focused.
-- Colours come from `Skin`, made from the theme; no literal colour in a view.
+- Colours come from `Skin`, made from the theme; no literal colour in a view. `Shell` puts another one on with `wear`, which draws every
+  view anew, and does so when the look, the printer's theme or the system's light and dark change.
+- **A page is told of the units by its `Watch`es**: a change of them touches every `Feed`. A view that listens by topics itself, as the
+  lists of prints, files and videos do, names `Topic::Units` as well.
+- **A colour is typed in the editor of a theme**, since gpui has no picker for one; the website offers the browser's beside the field.
 
 # Following the printer
 
@@ -139,9 +143,11 @@ Every page is built this way.
 
 # What is remembered
 
-- `tiller/desktop.toml` in the platform's configuration folder, with a `version`, now 5. A new shape raises it and reads the
+- `tiller/desktop.toml` in the platform's configuration folder, with a `version`, now 6. A new shape raises it and reads the
   older ones; `a_file_of_the_first_version_is_read_whole_and_written_back_the_same` stays.
 - **A file that is newer or cannot be read is never written over.** The app says so and works without remembering.
+- `[look]` is what this computer shows, with copies of the themes it uses, and is not of one printer: "The printer's" follows
+  whichever is open.
 - No password, token or API key goes into it, only `has_key` and `has_pass` for a printer whose key or sign-in at Cloudflare the
   secret store took.
 - **`SavedPrinter::address` is what a printer is known by**, in the file, the store and the menu. `other` is its second address and

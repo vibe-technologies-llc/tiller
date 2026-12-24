@@ -28,6 +28,8 @@ pub enum Topic {
     Machine,
     Load,
     Timelapse,
+    Settings,
+    Units,
 }
 
 #[derive(Clone, Debug)]

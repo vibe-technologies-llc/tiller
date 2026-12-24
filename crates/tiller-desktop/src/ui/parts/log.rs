@@ -9,7 +9,7 @@ use gpui::{
     Point, Render, Role, SharedString, StyledText, TextLayout, Window, canvas, div, list, point,
     prelude::*, px,
 };
-use tiller_client::{ConsoleEntry, ConsoleKind, Day, Reader};
+use tiller_client::{Clock, ConsoleEntry, ConsoleKind, Day, Reader};
 
 use self::marked::{Mark, Marked};
 use crate::{
@@ -24,7 +24,7 @@ use crate::{
 
 const USUAL_ROW: Pixels = px(24.0);
 const DRAWN_BEYOND_THE_EDGES: Pixels = px(120.0);
-const ROOM_FOR_THE_TIME: Pixels = px(86.0);
+const ROOM_FOR_THE_TIME: Pixels = px(94.0);
 const LEFT_OF_A_PAGE: f32 = 0.9;
 
 pub struct Reused(pub String);
@@ -35,6 +35,7 @@ type Painted = Rc<RefCell<BTreeMap<usize, TextLayout>>>;
 pub struct Log {
     label: SharedString,
     lines: Lines,
+    clock: Clock,
     list: ListState,
     reader: Reader,
     marked: Option<Marked>,
@@ -49,6 +50,7 @@ struct Row {
     log: Entity<Log>,
     skin: Skin,
     today: Day,
+    clock: Clock,
     marked: Option<Marked>,
     painted: Painted,
 }
@@ -71,6 +73,7 @@ impl Log {
         Self {
             label: label.into(),
             lines: Rc::default(),
+            clock: Clock::default(),
             list,
             reader: Reader::default(),
             marked: None,
@@ -92,6 +95,13 @@ impl Log {
 
     pub fn is_empty(&self) -> bool {
         self.lines.is_empty()
+    }
+
+    pub fn tell_the_time(&mut self, clock: Clock, cx: &mut Context<Self>) {
+        if self.clock != clock {
+            self.clock = clock;
+            cx.notify();
+        }
     }
 
     pub fn show<'a>(
@@ -282,7 +292,7 @@ impl Log {
                 let taken = words.get(range)?;
 
                 Some(if is_with_its_time {
-                    format!("{} {taken}", line.time(today, seconds_east))
+                    format!("{} {taken}", line.time(today, self.clock, seconds_east))
                 } else {
                     taken.to_owned()
                 })
@@ -396,7 +406,7 @@ impl Row {
                     .flex_none()
                     .w(ROOM_FOR_THE_TIME)
                     .text_color(skin.muted)
-                    .child(line.time(self.today, seconds_east)),
+                    .child(line.time(self.today, self.clock, seconds_east)),
             )
             .child(
                 div()
@@ -427,6 +437,7 @@ impl Render for Log {
             log: cx.entity(),
             skin,
             today: today(),
+            clock: self.clock,
             marked: self.marked,
             painted: Rc::clone(&self.painted),
         };

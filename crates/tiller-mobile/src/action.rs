@@ -76,6 +76,12 @@ pub enum PrinterAction {
     Timelapse {
         label: String,
     },
+    Heat {
+        label: String,
+    },
+    Settings {
+        label: String,
+    },
 }
 
 #[derive(Clone, Debug, Hash, PartialEq, Eq, uniffi::Enum)]
@@ -145,7 +151,9 @@ impl PrinterAction {
             | Self::Mesh { .. }
             | Self::SetUp { .. }
             | Self::Machine { .. }
-            | Self::Timelapse { .. } => Vec::new(),
+            | Self::Timelapse { .. }
+            | Self::Heat { .. }
+            | Self::Settings { .. } => Vec::new(),
         }
     }
 
@@ -251,6 +259,12 @@ impl TryFrom<PrinterAction> for Action {
             PrinterAction::Timelapse { label } => {
                 return Err(MobileError::TimelapseNotBuilt { label });
             }
+
+            PrinterAction::Heat { label } => return Err(MobileError::PresetsNotBuilt { label }),
+
+            PrinterAction::Settings { label } => {
+                return Err(MobileError::SettingsNotBuilt { label });
+            }
         })
     }
 }
@@ -331,6 +345,11 @@ impl From<Action> for PrinterAction {
             Action::Timelapse(deed) => Self::Timelapse {
                 label: Action::Timelapse(deed).label(),
             },
+            Action::Heat(preset) => Self::Heat { label: preset.name },
+
+            Action::Settings(deed) => Self::Settings {
+                label: deed.label(),
+            },
         }
     }
 }
@@ -394,7 +413,8 @@ impl From<LightColor> for PrinterColor {
 #[cfg(test)]
 mod tests {
     use tiller_client::{
-        FilePath, FileWork, MachineDeed, MeshDeed, QueueWork, SetupWork, TimelapseDeed,
+        Clock, FilePath, FileWork, MachineDeed, MeshDeed, Preset, QueueWork, SettingsDeed,
+        SetupWork, TimelapseDeed, UnitChoice,
     };
 
     use super::*;
@@ -558,6 +578,24 @@ mod tests {
         assert!(matches!(
             Action::try_from(action),
             Err(MobileError::TimelapseNotBuilt { .. })
+        ));
+    }
+
+    #[test]
+    fn presets_and_settings_say_that_the_phones_have_no_page_for_them() {
+        let preset = Preset {
+            name: "PLA".to_owned(),
+            targets: [("extruder".to_owned(), 210.0)].into(),
+        };
+        let clock = SettingsDeed::Measure(UnitChoice::Clock(Clock::TwelveHours));
+
+        assert!(matches!(
+            Action::try_from(PrinterAction::from(Action::Heat(preset))),
+            Err(MobileError::PresetsNotBuilt { .. })
+        ));
+        assert!(matches!(
+            Action::try_from(PrinterAction::from(clock.action())),
+            Err(MobileError::SettingsNotBuilt { .. })
         ));
     }
 

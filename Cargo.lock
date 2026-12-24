@@ -6943,6 +6943,7 @@ dependencies = [
  "subtle",
  "thiserror 2.0.24",
  "tiller-protocol",
+ "tiller-theme",
 ]
 
 [[package]]

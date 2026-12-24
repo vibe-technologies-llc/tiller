@@ -109,14 +109,17 @@ impl Console {
     }
 
     fn look_at_the_connection(&mut self, cx: &mut Context<Self>) {
-        let (refused, blank) = self.connection.read(cx).read(|session| {
+        let (refused, blank, clock) = self.connection.read(cx).read(|session| {
             let refused = session.refuses_what_is_typed();
 
             (
                 refused.as_ref().map(Reason::to_string),
                 Blank::without_lines(session),
+                session.units().clock,
             )
         });
+
+        self.log.update(cx, |log, cx| log.tell_the_time(clock, cx));
 
         self.field
             .update(cx, |field, cx| field.refuse(refused.map(Into::into), cx));

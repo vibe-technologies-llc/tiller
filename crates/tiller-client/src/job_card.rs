@@ -63,7 +63,11 @@ impl JobCard {
         let left = job.time_left.best();
         let ends_at = left
             .filter(|_| is_followed && state == JobState::Printing)
-            .map(|left| format::clock(session.now() + left, session.now(), seconds_east));
+            .map(|left| {
+                let now = session.now();
+
+                format::clock(now + left, now, session.units().clock, seconds_east)
+            });
 
         Some(Self {
             name: match job.name() {

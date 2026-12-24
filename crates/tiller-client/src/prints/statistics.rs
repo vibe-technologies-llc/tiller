@@ -6,7 +6,7 @@ use super::{
     weight::{Scales, Weight},
 };
 use crate::{
-    Day, Session, Span, Tone,
+    Day, FirstDay, Session, Span, Tone,
     bars::{BarSeries, Column, Unit},
     calendar::{Grain, between},
     format,
@@ -105,7 +105,7 @@ impl Statistics {
             .first_day(today)
             .or_else(|| ended.iter().map(|(day, _)| *day).min())
             .unwrap_or(today);
-        let columns = Columns::over(first, today);
+        let columns = Columns::over(first, today, session.units().week);
         let (filament, hours) = columns.fill(&ended, today);
 
         Self {
@@ -484,7 +484,7 @@ struct Columns {
 }
 
 impl Columns {
-    fn over(first: Day, today: Day) -> Self {
+    fn over(first: Day, today: Day, week: FirstDay) -> Self {
         let first = first.min(today);
         let days = today.since(first) + 1;
         let grain = if days <= DAYS_SHOWN_ONE_BY_ONE {
@@ -499,7 +499,7 @@ impl Columns {
 
         Self {
             grain,
-            starts: std::iter::successors(Some(grain.start_of(first)), |start| {
+            starts: std::iter::successors(Some(grain.start_of(first, week)), |start| {
                 Some(grain.after(*start))
             })
             .take_while(|start| *start <= today)

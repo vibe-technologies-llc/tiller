@@ -1,11 +1,12 @@
 use tiller_client::{Changes, Topic};
 use tiller_protocol::objects;
 
-const MEANT_FOR_EVERY_VIEW: [Topic; 4] = [
+const MEANT_FOR_EVERY_VIEW: [Topic; 5] = [
     Topic::Phase,
     Topic::Klippy,
     Topic::PrintedFile,
     Topic::Power,
+    Topic::Units,
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -30,10 +31,11 @@ impl Feed {
                     || changes.is_about(Topic::Setup)
                     || changes.is_about(Topic::Machine)
                     || changes.is_about(Topic::Timelapse)
+                    || changes.is_about(Topic::Settings)
             }
 
             Self::Object(name) => is_everyones || changes.touches(name),
-            Self::Topic(topic) => changes.is_about(*topic),
+            Self::Topic(topic) => changes.is_about(*topic) || changes.is_about(Topic::Units),
         }
     }
 }
@@ -74,6 +76,7 @@ mod tests {
         }
 
         assert!(Feed::Printer.is_touched_by(&about(Topic::Machine)));
+        assert!(Feed::Topic(Topic::Prints).is_touched_by(&about(Topic::Units)));
         assert!(!Feed::Printer.is_touched_by(&about(Topic::Load)));
         assert!(bed.is_touched_by(&moved(&["configfile"])));
         assert!(!bed.is_touched_by(&about(Topic::Temperatures)));

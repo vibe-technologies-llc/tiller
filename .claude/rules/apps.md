@@ -244,6 +244,31 @@ browser has every control someone in the native app has.
 - **Several materials are shared out by the slicer's weights, only when the print finished**: a cancelled one did not use them in
   those shares. It then costs at least its weight at the cheapest of its prices, once all of them have one.
 
+# The settings
+
+- **Themes, presets and units are kept in the server's database**, in the namespace `tiller_settings`, so every app has them, also
+  at a stock Moonraker: `{"theme": "nord", "themes": {"nord": {...}}, "presets": {"pla": {"name", "targets": {"extruder": 215.0}}},
+  "units": {"temperature", "clock", "week"}}`. A preset's targets are in °C whatever is shown.
+- **`KeptReading` and `Drawer` in `kept.rs` are how anything of ours is kept there**, the prices too: only what changed is written,
+  a value that cannot be read counts as not set, what a newer app added survives, it is read on every connection and when the
+  window or tab comes back, and again after a write of our own. `reads_the_settings` turns it on; the phone apps' core has it off.
+- **`SettingsDeed` is every change**, an `Action` like any other, allowed during a print and while Klipper is away. Only deleting asks.
+  Until the settings were read nothing is changed, or a free name would be a guess.
+- **A device shows the printer's theme until it is told otherwise.** `ThemeChoice` is that, one light and one dark theme that go with
+  the system, or one of its own. Picking under the first writes to the server and changes every app that shows it; under the
+  others it stays on the device. `Look` is what the device remembers, with a copy of each theme it uses, so it is dressed
+  before the printer answers and also where the printer lost the theme.
+- **A theme that hides the emergency stop is neither imported, saved nor worn** (`look.md`); one that is only hard to read is, with
+  the words for it in the list and in the editor. Built-in themes are copied, never changed.
+- **`Preset` heats with one press on the dashboard**, `Action::Heat`: a heater it does not name stays as it is, one the printer lacks
+  or a target beyond a heater's limits refuses the whole press, with the reason. While a print is under way it asks (`safety.md`).
+- **The presets of Mainsail and Fluidd are offered to be taken over** (`OfferedPreset`), read only while the page of the settings is
+  open and never written there. Their G-code stays behind, and the offer says so.
+- **`Units` are how temperatures, times of day and the start of a week read**, kept with the `Printer` so that every reading has them at
+  hand. `Topic::Units` wakes whatever shows one. What goes to Klipper, G-code, its checks and what Klipper says stay in °C, and
+  lengths and weights metric, as every slicer and Klipper have them.
+- **Nothing says what is confirmed**: every question there is, is one of `safety.md`, and those cannot be switched off.
+
 # The console
 
 - **`ConsoleEntry` is a line, `ink()` its colour by meaning.** An error also has the mark `!!` and a bar at its side, a

@@ -31,7 +31,8 @@ impl AboutFile {
         now: Duration,
         seconds_east: impl Fn(Duration) -> i32,
     ) -> Self {
-        let when = |moment| day_and_time(moment, now, &seconds_east);
+        let units = session.units();
+        let when = |moment| day_and_time(moment, now, units.clock, &seconds_east);
         let details = item.details.as_deref();
         let is_a_gcode = item.path.is_a_gcode();
         let is_being_printed = session.file_in_print().as_ref() == Some(&item.path);
@@ -55,7 +56,8 @@ impl AboutFile {
             },
             Section {
                 title: "Settings",
-                facts: details.map_or_else(Vec::new, slicer_settings),
+                facts: details
+                    .map_or_else(Vec::new, |details| slicer_settings(details, units.degrees)),
             },
             Section {
                 title: "File",

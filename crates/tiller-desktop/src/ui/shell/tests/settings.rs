@@ -1,0 +1,290 @@
+use gpui::{Entity, TestAppContext, px, size};
+use serde_json::{Value, json};
+use tiller_client::{Clock, Degrees, Page, Session, ShownThemes};
+use tiller_theme::{Colour, Theme, Token, default_theme};
+
+use super::{Bench, server::Server};
+use crate::ui::{
+    pages::{Settings, SettingsDrawn},
+    skin::{Skin, paint},
+};
+
+const OURS: &str = "tiller_settings";
+const HEATS: &str = "SET_HEATER_TEMPERATURE HEATER=extruder TARGET=210";
+const POST: &str = "server.database.post_item";
+const NORD: u32 = 0x0088_c0d0;
+
+impl Bench {
+    fn at_the_settings(cx: &mut TestAppContext, server: &Server) -> Self {
+        let mut bench = Self::live(cx, server);
+
+        bench.open_the_settings();
+        bench
+    }
+
+    fn open_the_settings(&mut self) {
+        self.click(Page::Settings.slug());
+        self.window.simulate_resize(size(px(1280.0), px(2600.0)));
+        self.until("the settings are read", |bench| {
+            bench.shown().refused.is_none()
+        });
+    }
+
+    fn settings(&self) -> Entity<Settings> {
+        self.window.read(|cx| {
+            let page = self.shell.read(cx).page.clone().unwrap();
+
+            page.read(cx).settings().unwrap().clone()
+        })
+    }
+
+    fn shown(&self) -> ShownThemes {
+        let settings = self.settings();
+
+        self.window
+            .read(|cx| settings.read(cx).themes().read(cx).shown().clone())
+    }
+
+    fn settings_drawn(&self) -> SettingsDrawn {
+        let settings = self.settings();
+
+        self.settle();
+        self.window.read(|cx| settings.read(cx).draws(cx))
+    }
+
+    fn wears(&self, accent: u32) -> bool {
+        self.window
+            .read(|cx| Skin::of(cx).accent == paint(Colour::hex(accent)))
+    }
+
+    fn degrees(&self) -> Degrees {
+        let connection = self.connection().unwrap();
+
+        self.window
+            .read(|cx| connection.read(cx).read(Session::units).degrees)
+    }
+
+    fn import(&mut self, file: &str) {
+        let themes = {
+            let settings = self.settings();
+
+            self.window.read(|cx| settings.read(cx).themes().clone())
+        };
+
+        self.window
+            .update(|_, cx| themes.update(cx, |themes, cx| themes.take_in(file.as_bytes(), cx)));
+        self.settle();
+    }
+
+    pub(super) fn another_app_wants_twelve_hours(&mut self, server: &Server) {
+        server.keep_in(OURS, json!({"units": {"clock": "12"}}));
+        self.look_again();
+        self.until("the clock is known", |bench| {
+            let connection = bench.connection().unwrap();
+
+            bench
+                .window
+                .read(|cx| connection.read(cx).read(Session::units).clock == Clock::TwelveHours)
+        });
+        self.settle();
+    }
+
+    fn look_again(&mut self) {
+        let connection = self.connection().unwrap();
+
+        self.window.read(|cx| connection.read(cx).check_now());
+        self.settle();
+    }
+}
+
+fn nord() -> Theme {
+    let mut theme = Theme {
+        name: "Nord".to_owned(),
+        ..default_theme()
+    };
+
+    theme.palette.paint(Token::Accent, Colour::hex(NORD));
+    theme
+}
+
+fn started(kept: Value) -> Server {
+    let server = Server::start("ready", "standby");
+
+    server.keep_in(OURS, kept);
+    server
+}
+
+#[gpui::test]
+fn a_theme_kept_by_another_app_is_offered_here_and_worn_once_it_is_the_printers(
+    cx: &mut TestAppContext,
+) {
+    let server = started(json!({}));
+    let mut bench = Bench::at_the_settings(cx, &server);
+
+    assert!(!bench.shows("theme nord"));
+
+    server.keep_in(OURS, json!({"themes": {"nord": nord()}}));
+    bench.until("it is offered", |bench| {
+        bench.look_again();
+        bench.shows("theme nord")
+    });
+
+    assert!(!bench.wears(NORD));
+
+    bench.click("theme nord");
+    bench.until("it is worn", |bench| bench.wears(NORD));
+
+    assert_eq!(server.kept_in(OURS)["theme"], "nord");
+
+    let mut bench = bench.restart();
+
+    assert!(bench.wears(NORD));
+
+    server.keep_in(OURS, json!({"theme": "fjord"}));
+    bench.until("what the next app picked is worn", |bench| {
+        bench.look_again();
+        !bench.wears(NORD)
+    });
+}
+
+#[gpui::test]
+fn a_theme_of_this_computer_alone_is_kept_here_and_sent_nowhere(cx: &mut TestAppContext) {
+    let server = started(json!({"themes": {"nord": nord()}}));
+    let mut bench = Bench::at_the_settings(cx, &server);
+
+    bench.click("This device shows Its own");
+    bench.click("theme nord");
+
+    assert!(bench.wears(NORD));
+    assert_eq!(server.heard(POST), 0);
+    assert!(bench.saved().contains("shows = \"one\""));
+
+    server.keep_in(OURS, json!({}));
+
+    let mut bench = bench.restart();
+
+    bench.open_the_settings();
+
+    assert!(bench.wears(NORD));
+    assert!(bench.shows("theme nord"));
+}
+
+#[gpui::test]
+fn a_file_is_taken_in_as_a_theme_or_told_why_not(cx: &mut TestAppContext) {
+    let server = started(json!({}));
+    let mut bench = Bench::at_the_settings(cx, &server);
+
+    bench.import("<html>");
+
+    assert!(bench.shows("toast"));
+    assert_eq!(server.heard(POST), 0);
+
+    bench.import(&nord().to_toml().unwrap());
+    bench.until("it is offered", |bench| bench.shows("theme nord"));
+
+    assert_eq!(server.kept_in(OURS)["themes"]["nord"], json!(nord()));
+}
+
+#[gpui::test]
+fn a_theme_like_another_is_made_in_a_dialog_and_deleted_after_a_question(cx: &mut TestAppContext) {
+    let server = started(json!({}));
+    let mut bench = Bench::at_the_settings(cx, &server);
+
+    bench.click("More of Glacier");
+    bench.click("Make one like it");
+
+    assert_eq!(bench.question().unwrap(), "A theme of your own");
+
+    bench.press("ctrl-a");
+    bench.window.simulate_input("Mine");
+    bench.press("enter");
+    bench.until("it is kept", |bench| {
+        bench.question().is_none() && bench.shows("theme mine")
+    });
+    bench.click("More of Mine");
+    bench.click("Delete");
+
+    assert!(bench.question().unwrap().contains("Mine"));
+
+    bench.press("tab");
+    bench.press("enter");
+    bench.until("it is gone", |bench| !bench.shows("theme mine"));
+}
+
+#[gpui::test]
+fn a_preset_typed_here_is_a_button_on_the_dashboard_that_heats(cx: &mut TestAppContext) {
+    let server = started(json!({}));
+    let mut bench = Bench::at_the_settings(cx, &server);
+
+    bench.click("New preset");
+    bench.window.simulate_input("PLA");
+    bench.press("tab");
+    bench.window.simulate_input("210");
+    bench.press("enter");
+    bench.until("it is kept", |bench| bench.question().is_none());
+
+    assert_eq!(
+        server.kept_in(OURS)["presets"]["pla"]["targets"],
+        json!({"extruder": 210.0})
+    );
+
+    bench.click(Page::Dashboard.slug());
+    bench.until("it is a button", |bench| {
+        bench.shows("Set PLA: Extruder 210 °C")
+    });
+    bench.click("Set PLA: Extruder 210 °C");
+    bench.until("it heats", |_| server.heard(HEATS) == 1);
+}
+
+#[gpui::test]
+fn the_presets_of_mainsail_are_taken_over_and_stay_as_they_were(cx: &mut TestAppContext) {
+    let server = started(json!({}));
+    let theirs = json!({"presets": {"presets": {"1": {
+        "name": "PETG", "gcode": "",
+        "values": {"extruder": {"bool": true, "type": "heater", "value": 240}}
+    }}}});
+
+    server.keep_in("mainsail", theirs.clone());
+
+    let mut bench = Bench::at_the_settings(cx, &server);
+
+    bench.until("it is offered", |bench| {
+        bench.shows("Take PETG over from Mainsail")
+    });
+    bench.click("Take PETG over from Mainsail");
+    bench.until("it is ours", |bench| bench.shows("Change PETG"));
+
+    assert!(!bench.shows("Take PETG over from Mainsail"));
+    assert_eq!(server.kept_in("mainsail"), theirs);
+}
+
+#[gpui::test]
+fn a_unit_changes_every_page_and_a_reading_that_changes_nothing_draws_nothing(
+    cx: &mut TestAppContext,
+) {
+    let server = started(json!({"themes": {"nord": nord()}}));
+    let mut bench = Bench::at_the_settings(cx, &server);
+
+    bench.warm_the_nozzle(&server, 60.0);
+
+    let drawn = bench.settings_drawn();
+
+    bench.warm_the_nozzle(&server, 61.5);
+    bench.look_again();
+
+    assert_eq!(bench.settings_drawn(), drawn);
+
+    bench.click("Temperatures °F");
+    bench.until("it is the unit", |bench| {
+        bench.degrees() == Degrees::Fahrenheit
+    });
+
+    assert!(bench.settings_drawn().units > drawn.units);
+    assert_eq!(server.kept_in(OURS)["units"]["temperature"], "fahrenheit");
+
+    bench.click(Page::Dashboard.slug());
+    bench.click("Target of Extruder");
+    bench.window.simulate_input("410");
+    bench.press("enter");
+    bench.until("it heats", |_| server.heard(HEATS) == 1);
+}

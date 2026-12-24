@@ -7,7 +7,7 @@ use gpui::{
 };
 use tiller_client::{
     Depth, FileColumn, FileDeed, FileItem, FileKind, FileLayout, FileOrder, FilePath, FileRow,
-    FoundFiles, Icon, Jump, Selection,
+    FoundFiles, Icon, Jump, Selection, Units,
 };
 use tiller_protocol::objects::JobState;
 
@@ -68,7 +68,7 @@ pub struct FileList {
     pictures: Pictures,
     popup: Entity<Menu>,
     focus: FocusHandle,
-    _printing: Watch<(String, JobState)>,
+    _changes_every_row: Watch<(String, JobState, Units)>,
     #[cfg(test)]
     pub rows_drawn: usize,
     #[cfg(test)]
@@ -106,10 +106,10 @@ impl FileList {
             pictures: Pictures::new(connection.clone()),
             popup: cx.new(|cx| Menu::without_a_button("What can be done", window, cx)),
             focus: cx.focus_handle().tab_stop(true),
-            _printing: Watch::new(connection, Feed::Printer, cx, |session| {
+            _changes_every_row: Watch::new(connection, Feed::Printer, cx, |session| {
                 let job = session.printer().job();
 
-                (job.file.clone(), job.state)
+                (job.file.clone(), job.state, session.units())
             }),
             #[cfg(test)]
             rows_drawn: 0,

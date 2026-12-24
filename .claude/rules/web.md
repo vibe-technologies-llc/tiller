@@ -20,10 +20,13 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
   `body`'s background, seen before the wasm has run.
 - **`cargo xtask web debug`** builds with debug assertions, which adds `/parts`: every part in every state. A new
   part goes there too.
+- **`Appearance` writes the theme's variables into the page**, and into `theme-color`. What this browser remembers (`Look`) is worn
+  before the socket is open, so a page loaded again does not flash.
 - **No JavaScript of our own** beyond the four lines in `index.html`, and nothing loaded from another
   host: a printer's network may have no internet.
 - **Size matters on a Pi's Wi-Fi.** The `web` profile optimises for size; a dependency that adds more
-  than 50 KB to the wasm needs a reason.
+  than 50 KB to the wasm needs a reason. `toml` adds 120 KB, 34 KB as sent: a theme file is the same in every app, and
+  a second format for the browser would not be.
 - `cargo clippy -p tiller-web --target wasm32-unknown-unknown` is the lint that counts.
 
 # Following the printer
@@ -107,6 +110,9 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
   last, so that lines not yet scrolled to are not taken for somebody reading.
 - **A command in the log is pressed to take it back into the line**, which is the history of a phone.
 - **`send_typed` writes a typed `M112` past the buffer** as the stop button does.
+
+- **`FormDesk` is a form of `tiller-client` in a dialog**, for a preset and a theme: open, typed into, sent, and closed once it was kept.
+  Its effects belong into the component, since a test run natively has no executor for them.
 
 # The shell and its parts
 

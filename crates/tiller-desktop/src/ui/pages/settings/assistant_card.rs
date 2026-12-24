@@ -156,13 +156,15 @@ impl AssistantCard {
 
     fn asked(&self, skin: Skin, cx: &Context<Self>) -> Card {
         let now = since_the_epoch();
+        let clock = self.desk.read(cx).units(cx).clock;
+
         let rows: Vec<_> = self
             .assistant
             .read(cx)
             .record()
             .take(ENTRIES_SHOWN)
             .map(|entry| {
-                let at = format::clock(entry.at, now, seconds_east);
+                let at = format::clock(entry.at, now, clock, seconds_east);
 
                 an_entry(entry, at, skin)
             })

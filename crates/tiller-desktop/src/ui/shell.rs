@@ -38,7 +38,7 @@ use crate::{
         },
         showcase::Showcase,
         signing::{ask_before_signing_out, ask_for_a_key},
-        skin::Skin,
+        skin::{Skin, is_dark_around, wear},
     },
 };
 
@@ -99,6 +99,11 @@ impl Shell {
             shell.follow(window, cx);
         })
         .detach();
+        cx.observe_window_appearance(window, |shell, window, cx| {
+            shell.dress(window, cx);
+            cx.refresh_windows();
+        })
+        .detach();
         cx.observe(&overlays, |_, _, cx| cx.notify()).detach();
         cx.observe(&assistant_asks, |_, _, cx| cx.notify()).detach();
         cx.subscribe(&desk, |shell, _, notice: &Notice, cx| {
@@ -144,6 +149,7 @@ impl Shell {
 
     fn follow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.offer_the_printers(cx);
+        self.dress(window, cx);
 
         let desk = self.desk.read(cx);
         let connection = desk.connection().cloned();
@@ -166,6 +172,12 @@ impl Shell {
         }
 
         cx.notify();
+    }
+
+    fn dress(&self, window: &Window, cx: &mut Context<Self>) {
+        let theme = self.desk.read(cx).look().theme(is_dark_around(window));
+
+        wear(&theme, cx);
     }
 
     fn follow_another(

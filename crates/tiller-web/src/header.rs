@@ -1,5 +1,5 @@
 use leptos::prelude::*;
-use tiller_client::{Action, Place, STOP_KEY, ShownJob, Tone, Topic, format};
+use tiller_client::{Action, Place, STOP_KEY, ShownJob, Tone, Topic};
 
 use crate::{
     browser::hostname,
@@ -157,9 +157,12 @@ fn HeaterReadout(object: String, name: String) -> impl IntoView {
     });
     let is_old = link.is_old();
     let is_on = Memo::new(move |_| heater.get().is_some_and(|(_, _, is_on)| is_on));
-    let temperature =
-        Memo::new(move |_| format::temperature(heater.get().map(|(temperature, ..)| temperature)));
-    let target = Memo::new(move |_| format::target(heater.get().map(|(_, target, _)| target)));
+    let degrees = move || link.units().read().degrees;
+
+    let temperature = Memo::new(move |_| {
+        degrees().temperature(heater.get().map(|(temperature, ..)| temperature))
+    });
+    let target = Memo::new(move |_| degrees().target(heater.get().map(|(_, target, _)| target)));
 
     view! {
         <li class="heater" data-on=move || is_on.get()>

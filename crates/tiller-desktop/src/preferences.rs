@@ -1,12 +1,12 @@
 use std::path::Path;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
-use tiller_client::{FileLayout, Likeness, Page};
+use tiller_client::{FileLayout, Likeness, Look, Page};
 use tiller_link::{Address, LinkError};
 
 use crate::error::DesktopError;
 
-const SUPPORTED: u32 = 5;
+const SUPPORTED: u32 = 6;
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 pub struct Preferences {
@@ -24,6 +24,8 @@ pub struct Preferences {
     pub assistant: bool,
     #[serde(default, skip_serializing_if = "is_usual")]
     pub files: FileLayout,
+    #[serde(default, skip_serializing_if = "is_the_usual_look")]
+    pub look: Look,
     #[serde(default)]
     pub printers: Vec<SavedPrinter>,
 }
@@ -203,6 +205,10 @@ fn is_usual(layout: &FileLayout) -> bool {
     *layout == FileLayout::default()
 }
 
+fn is_the_usual_look(look: &Look) -> bool {
+    *look == Look::default()
+}
+
 fn page_of_a_slug<'de, D: Deserializer<'de>>(source: D) -> Result<Page, D::Error> {
     let slug = String::deserialize(source)?;
 
@@ -216,7 +222,8 @@ fn slug_of_a_page<S: Serializer>(page: &Page, target: S) -> Result<S::Ok, S::Err
 
 #[cfg(test)]
 mod tests {
-    use tiller_client::{FileColumn, FilePath};
+    use tiller_client::{FileColumn, FilePath, ThemeChoice};
+    use tiller_theme::{Colour, Theme, Token, default_theme};
 
     use super::*;
 
@@ -330,8 +337,30 @@ address = "https://prints.example/voron"
 
         let written = preferences.write().unwrap();
 
-        assert!(written.starts_with("version = 5\n"));
+        assert!(written.starts_with("version = 6\n"));
         assert_eq!(read(&written).unwrap(), preferences);
+    }
+
+    #[test]
+    fn a_file_of_the_fifth_version_shows_the_printers_theme_and_a_theme_of_its_own_is_kept_whole() {
+        let mut preferences = read(&FIRST_VERSION.replace("version = 1", "version = 5")).unwrap();
+
+        assert_eq!(preferences.look, Look::default());
+        assert!(!preferences.write().unwrap().contains("[look"));
+
+        let mut nord = Theme {
+            name: "Nord".to_owned(),
+            ..default_theme()
+        };
+
+        nord.palette.paint(Token::Accent, Colour::hex(0x0088_c0d0));
+        preferences.look.choose(ThemeChoice::One, true);
+        preferences.look.pick("nord", &nord);
+
+        let read_again = read(&preferences.write().unwrap()).unwrap();
+
+        assert_eq!(read_again, preferences);
+        assert_eq!(read_again.look.theme(true), nord);
     }
 
     #[test]
@@ -348,10 +377,10 @@ address = "https://prints.example/voron"
     #[test]
     fn a_newer_file_and_one_that_is_not_ours_are_told_apart() {
         assert!(matches!(
-            read("version = 6\n[[printers]]\nname = 4\n"),
+            read("version = 7\n[[printers]]\nname = 4\n"),
             Err(DesktopError::NewerSettings {
-                found: 6,
-                supported: 5,
+                found: 7,
+                supported: 6,
                 ..
             })
         ));

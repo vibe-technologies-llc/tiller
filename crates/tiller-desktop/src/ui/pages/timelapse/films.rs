@@ -29,7 +29,7 @@ const SHAPE_OF_A_PICTURE: f32 = 16.0 / 9.0;
 const COLUMN: f32 = 300.0;
 const ROOM_OF_THE_NAVIGATION: f32 = 240.0;
 const MOST_COLUMNS: u16 = 4;
-const NEWS_FOR_IT: [Topic; 3] = [Topic::Files, Topic::Timelapse, Topic::Phase];
+const NEWS_FOR_IT: [Topic; 4] = [Topic::Files, Topic::Timelapse, Topic::Phase, Topic::Units];
 
 pub struct FilmShelf {
     controls: Controls,
@@ -73,6 +73,15 @@ impl FilmShelf {
 
         shelf.look_again(cx);
         shelf
+    }
+
+    #[cfg(test)]
+    pub fn in_words(&self) -> Vec<String> {
+        self.films
+            .films
+            .iter()
+            .map(|film| film.in_words.clone())
+            .collect()
     }
 
     fn look_again(&mut self, cx: &mut Context<Self>) {

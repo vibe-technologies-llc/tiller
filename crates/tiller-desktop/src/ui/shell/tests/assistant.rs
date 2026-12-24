@@ -845,6 +845,7 @@ fn the_settings_let_an_assistant_in_and_hold_its_levels(cx: &mut TestAppContext)
     let server = Server::start("ready", "standby");
     let mut bench = Bench::live(cx, &server);
 
+    bench.window.simulate_resize(size(px(1280.0), px(2600.0)));
     bench.click("settings");
 
     assert!(!bench.shows("card Connect an assistant"));

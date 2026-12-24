@@ -1,6 +1,6 @@
 use tiller_protocol::calls::files::GcodeDetails;
 
-use crate::{format, material};
+use crate::{Degrees, format, material};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Section {
@@ -57,9 +57,9 @@ impl Facts {
     }
 }
 
-pub(crate) fn slicer_settings(details: &GcodeDetails) -> Vec<(String, String)> {
+pub(crate) fn slicer_settings(details: &GcodeDetails, degrees: Degrees) -> Vec<(String, String)> {
     let mut facts = Facts::new();
-    let warmth = |celsius| format::target(Some(celsius));
+    let warmth = |celsius| degrees.target(Some(celsius));
 
     facts.add_if("Nozzle, first layer", details.first_layer_extr_temp, warmth);
     facts.add_if("Bed, first layer", details.first_layer_bed_temp, warmth);

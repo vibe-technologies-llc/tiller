@@ -21,6 +21,7 @@ pub struct SessionOptions {
     pub console_entries: usize,
     pub remembered: Option<Remembered>,
     pub learns_the_ways: bool,
+    pub reads_the_settings: bool,
 }
 
 impl SessionOptions {
@@ -35,6 +36,7 @@ impl SessionOptions {
             console_entries: CONSOLE_ENTRIES,
             remembered: None,
             learns_the_ways: false,
+            reads_the_settings: false,
         }
     }
 

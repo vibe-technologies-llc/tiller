@@ -150,6 +150,34 @@ fn a_video_shows_its_length_and_is_opened_with_the_player_and_fetched_once(
 }
 
 #[gpui::test]
+fn the_videos_take_the_clock_of_another_app(cx: &mut TestAppContext) {
+    let server = Server::that_records("standby");
+
+    server.keep(DOWNLOAD, FILM_OF_NINE_SECONDS);
+
+    let mut bench = Bench::with_the_timelapse(cx, &server);
+
+    bench.until("it is measured", |bench| {
+        bench.shows("film benchy.gcode 9 s")
+    });
+    bench.until_nothing_is_asked_any_more(&server);
+
+    let timelapse = bench.timelapse();
+    let before = bench
+        .window
+        .read(|cx| timelapse.read(cx).films_in_words(cx));
+
+    bench.another_app_wants_twelve_hours(&server);
+
+    let after = bench
+        .window
+        .read(|cx| timelapse.read(cx).films_in_words(cx));
+
+    assert_eq!(before.len(), 1);
+    assert_ne!(after, before);
+}
+
+#[gpui::test]
 fn a_video_is_deleted_with_its_preview_only_after_a_yes(cx: &mut TestAppContext) {
     let server = Server::that_records("standby");
 

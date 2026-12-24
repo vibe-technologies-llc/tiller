@@ -1,0 +1,794 @@
+use std::{cell::RefCell, rc::Rc, time::Duration};
+
+use serde_json::{Value, json};
+use tiller_client::{
+    Action, Clock, Degrees, FirstDay, JobCard, Look, Offer, OfferedPreset, PresetForm, PresetRow,
+    Reason, Session, SessionOptions, SettingsDeed, SettingsReason, ShownTemperature, ShownThemes,
+    ThemeChoice, ThemeForm, ThemeRow, Thermal, Topic, UnitChoice, file_name_of_a_theme,
+    take_in_a_theme,
+};
+use tiller_protocol::calls::server::ClientKind;
+use tiller_theme::{Colour, Scheme, Theme, Token, default_theme};
+
+const NOW: Duration = Duration::from_hours(499_475);
+const OURS: &str = "tiller_settings";
+const POST: &str = "server.database.post_item";
+
+type Database = Rc<RefCell<Value>>;
+
+struct Bench {
+    session: Session,
+    database: Database,
+    state: &'static str,
+    refuses_the_write: Option<usize>,
+    asked: Vec<(String, Value)>,
+}
+
+impl Bench {
+    fn beside(database: &Database) -> Self {
+        Self::reading(database, true)
+    }
+
+    fn reading(database: &Database, reads_the_settings: bool) -> Self {
+        let mut options = SessionOptions::new("test", "1", ClientKind::Other);
+
+        options.reads_the_settings = reads_the_settings;
+
+        Self {
+            session: Session::new(options),
+            database: Rc::clone(database),
+            state: "standby",
+            refuses_the_write: None,
+            asked: Vec::new(),
+        }
+    }
+
+    fn printing(self) -> Self {
+        Self {
+            state: "printing",
+            ..self
+        }
+    }
+
+    fn open(mut self) -> Self {
+        self.session.opened(NOW);
+        self.converse();
+        self.asked.clear();
+        self.session.take_changes();
+        self
+    }
+
+    fn converse(&mut self) {
+        while let Some(frame) = self.session.next_frame() {
+            let request: Value = serde_json::from_str(&frame).unwrap();
+            let method = request["method"].as_str().unwrap().to_owned();
+
+            let mut answer = self.answer(&method, &request["params"]);
+
+            answer["jsonrpc"] = json!("2.0");
+            answer["id"] = request["id"].clone();
+
+            self.asked.push((method, request["params"].clone()));
+            self.session.received(NOW, &answer.to_string()).unwrap();
+        }
+    }
+
+    fn answer(&mut self, method: &str, params: &Value) -> Value {
+        let missing = json!({"error": {"code": -32601, "message": "Not found"}});
+
+        match method {
+            "server.info" => json!({"result": {
+                "klippy_connected": true, "klippy_state": "ready", "components": ["database"],
+                "moonraker_version": "v0.9.3"
+            }}),
+
+            "printer.info" => json!({"result": {
+                "state": "ready", "state_message": "", "hostname": "voron"
+            }}),
+
+            "printer.objects.list" => json!({"result": {
+                "objects": self.status().as_object().unwrap().keys().collect::<Vec<_>>()
+            }}),
+
+            "printer.objects.subscribe" => {
+                json!({"result": {"eventtime": 1.0, "status": self.status()}})
+            }
+
+            "printer.gcode.script" => json!({"result": "ok"}),
+
+            "server.database.get_item" => {
+                let kept = place(&self.database.borrow(), params);
+
+                match kept {
+                    Value::Null => missing,
+                    kept => json!({"result": {
+                        "namespace": params["namespace"], "key": params["key"], "value": kept
+                    }}),
+                }
+            }
+
+            POST | "server.database.delete_item" => self.write(method, params, missing),
+            _ => missing,
+        }
+    }
+
+    fn write(&mut self, method: &str, params: &Value, missing: Value) -> Value {
+        assert_eq!(params["namespace"], OURS);
+
+        match &mut self.refuses_the_write {
+            Some(0) => return json!({"error": {"code": 500, "message": "The disk is full"}}),
+            Some(left) => *left -= 1,
+            None => {}
+        }
+
+        let mut database = self.database.borrow_mut();
+        let path: Vec<_> = path(params).collect();
+        let (last, above) = path.split_last().unwrap();
+
+        let above = above
+            .iter()
+            .fold(&mut *database, |place, part| &mut place[part]);
+
+        if method == POST {
+            above[last] = params["value"].clone();
+        } else if above
+            .as_object_mut()
+            .and_then(|above| above.remove(last))
+            .is_none()
+        {
+            return missing;
+        }
+
+        json!({"result": {"namespace": OURS, "key": params["key"], "value": null}})
+    }
+
+    fn status(&self) -> Value {
+        json!({
+            "webhooks": {"state": "ready", "state_message": ""},
+            "extruder": {"temperature": 25.0, "target": 0.0, "can_extrude": false},
+            "heater_bed": {"temperature": 24.0, "target": 60.0},
+            "heater_generic chamber": {"temperature": 24.0, "target": 0.0},
+            "heaters": {"available_sensors": []},
+            "print_stats": {
+                "state": self.state, "filename": "cube.gcode", "print_duration": 3600.0
+            },
+            "virtual_sdcard": {"is_active": self.state == "printing", "progress": 0.5},
+            "configfile": {"settings": {
+                "extruder": {"min_temp": 0.0, "max_temp": 281.0},
+                "heater_bed": {"min_temp": 0.0, "max_temp": 110.0},
+                "heater_generic chamber": {"min_temp": 0.0, "max_temp": 70.0}
+            }}
+        })
+    }
+
+    fn press(&mut self, action: &Action) -> Result<(), String> {
+        let offer = self.session.offer(action);
+        let ticket = self
+            .session
+            .press(NOW, action, offer.question())
+            .map_err(|problem| problem.to_string())?;
+
+        self.converse();
+
+        match ticket.outcome() {
+            Some(Ok(_)) => Ok(()),
+            Some(Err(problem)) => Err(problem.to_string()),
+            None => panic!("nobody answered {action:?}"),
+        }
+    }
+
+    fn take_in(&mut self, file: &str) -> Result<(), String> {
+        let deed = take_in_a_theme(&self.session, file.as_bytes())?;
+
+        self.press(&deed.action())
+    }
+
+    fn themes(&self, look: &Look) -> Vec<ThemeRow> {
+        ShownThemes::of(Some(&self.session), look, true).rows
+    }
+
+    fn theme(&self, id: &str) -> ThemeRow {
+        let mut rows = self.themes(&Look::default()).into_iter();
+
+        rows.find(|row| row.id == id).unwrap()
+    }
+
+    fn presets(&self) -> Vec<(String, String)> {
+        PresetRow::all(&self.session)
+            .into_iter()
+            .map(|row| (row.name, row.words))
+            .collect()
+    }
+
+    fn scripts(&self) -> Vec<&str> {
+        self.asked
+            .iter()
+            .filter(|(method, _)| method == "printer.gcode.script")
+            .map(|(_, params)| params["script"].as_str().unwrap())
+            .collect()
+    }
+
+    fn writes(&self) -> usize {
+        self.asked
+            .iter()
+            .filter(|(method, _)| method == POST)
+            .count()
+    }
+}
+
+fn path(params: &Value) -> impl Iterator<Item = String> {
+    let key = params["key"].as_array().cloned().unwrap_or_default();
+
+    [params["namespace"].clone()]
+        .into_iter()
+        .chain(key)
+        .map(|part| part.as_str().unwrap().to_owned())
+        .collect::<Vec<_>>()
+        .into_iter()
+}
+
+fn place(database: &Value, params: &Value) -> Value {
+    path(params)
+        .fold(database, |place, part| &place[part])
+        .clone()
+}
+
+fn database(kept: Value) -> Database {
+    Rc::new(RefCell::new(kept))
+}
+
+fn empty() -> Database {
+    database(json!({}))
+}
+
+fn nord() -> Theme {
+    let mut theme = Theme {
+        name: "Nord".to_owned(),
+        ..default_theme()
+    };
+
+    theme.palette.paint(Token::Accent, Colour::hex(0x0088_c0d0));
+    theme
+}
+
+fn measure(choice: UnitChoice) -> Action {
+    SettingsDeed::Measure(choice).action()
+}
+
+fn pla() -> Value {
+    json!({"name": "PLA", "targets": {"extruder": 210.0, "heater_bed": 60.0}})
+}
+
+#[test]
+fn a_theme_imported_in_one_app_is_offered_in_the_other_and_shown_where_the_printers_is() {
+    let kept = empty();
+    let mut desktop = Bench::beside(&kept).open();
+    let mut website = Bench::beside(&kept).open();
+    let mut look = Look::default();
+
+    desktop.take_in(&nord().to_toml().unwrap()).unwrap();
+    website.session.read_settings();
+    website.converse();
+
+    assert_eq!(website.theme("nord").theme, nord());
+    assert_eq!(website.theme("nord").words, "Dark, kept with the printer");
+    assert!(website.session.take_changes().is_about(Topic::Settings));
+
+    let for_all = look.pick("nord", &nord()).unwrap();
+
+    website.press(&for_all).unwrap();
+    desktop.session.read_settings();
+    desktop.converse();
+
+    assert!(look.follow(desktop.session.settings()));
+    assert_eq!(look.theme(true), nord());
+    assert!(
+        desktop
+            .themes(&look)
+            .iter()
+            .any(|row| row.is_picked && row.id == "nord")
+    );
+
+    look.choose(ThemeChoice::One, true);
+
+    assert_eq!(look.pick("fjord", &nord()), None);
+    assert_eq!(look.theme(true).name, "Fjord");
+}
+
+#[test]
+fn a_theme_file_is_a_strangers_and_taken_only_as_far_as_it_is_one() {
+    let mut bench = Bench::beside(&empty()).open();
+    let written = nord().to_toml().unwrap();
+    let mut melted = nord();
+    let mut faint = nord();
+
+    melted.palette.paint(Token::Danger, melted.palette.panel);
+    faint.palette.paint(Token::Muted, faint.palette.border);
+    faint.name = "  Fa\u{202e}int\n\u{7} ".to_owned();
+
+    let refused = [
+        ("not = [toml".to_owned(), "That file is no theme"),
+        (written.replace("#88c0d0", "red"), "is not a colour"),
+        ("#".repeat(100_000), "too large"),
+        (melted.to_toml().unwrap(), "emergency stop"),
+    ];
+
+    for (file, words) in refused {
+        let told = bench.take_in(&file).unwrap_err();
+
+        assert!(told.contains(words) && !told.contains('\n'), "{told}");
+    }
+
+    assert_eq!(bench.writes(), 0);
+
+    bench.take_in(&faint.to_toml().unwrap()).unwrap();
+    bench.take_in(&written).unwrap();
+
+    let faint = bench.theme("faint");
+
+    assert_eq!(faint.name, "Faint");
+    assert_eq!(faint.faint, Some("Some of it is hard to read"));
+    assert_eq!(bench.theme("nord").faint, None);
+    assert_eq!(
+        bench.take_in(&written).unwrap_err(),
+        "Nord is there already"
+    );
+
+    bench
+        .take_in(&written.replace("#88c0d0", "#81a1c1"))
+        .unwrap();
+    bench
+        .take_in(&written.replace("\"Nord\"", "\"Glacier\""))
+        .unwrap();
+
+    assert_eq!(bench.theme("nord 2").name, "Nord 2");
+    assert_eq!(bench.theme("glacier 2").name, "Glacier 2");
+    assert_eq!(file_name_of_a_theme("Nørd / 2"), "nørd---2.toml");
+}
+
+#[test]
+fn a_deleted_theme_is_asked_about_and_leaves_no_app_without_one() {
+    let kept = database(json!({OURS: {
+        "theme": "nord", "themes": {"nord": nord()}
+    }}));
+    let mut bench = Bench::beside(&kept).open();
+    let mut look = Look::default();
+
+    assert_eq!(bench.session.settings().theme_for_all(), nord());
+
+    let deletion = bench.theme("nord").deletion.unwrap();
+
+    assert!(
+        matches!(bench.session.offer(&deletion), Offer::Ask(question)
+        if question.title == "Delete the theme Nord?")
+    );
+
+    bench.press(&deletion).unwrap();
+
+    assert_eq!(kept.borrow()[OURS], json!({"themes": {}}));
+    assert_eq!(bench.session.settings().theme_for_all(), default_theme());
+    assert!(!look.follow(bench.session.settings()));
+    assert_eq!(bench.theme("glacier").deletion, None);
+}
+
+#[test]
+fn a_theme_is_changed_in_a_form_that_says_what_can_hardly_be_read() {
+    let kept = database(json!({OURS: {"themes": {"nord": nord()}}}));
+    let mut bench = Bench::beside(&kept).open();
+
+    let mut own = ThemeForm::like(&bench.session, &bench.theme("glacier"));
+    let mut form = ThemeForm::of(&bench.theme("nord"));
+
+    assert_eq!(
+        (own.name(), own.title()),
+        ("Glacier 2", "A theme of your own")
+    );
+    assert_eq!((form.name(), form.title()), ("Nord", "Change the theme"));
+
+    form.type_colour(Token::Muted, "#2f2f2f".to_owned());
+    form.type_colour(Token::Accent, "blu".to_owned());
+
+    assert_eq!(form.colour(Token::Accent), nord().palette.accent);
+    assert_eq!(
+        form.faint().unwrap(),
+        "Hard to read: Quiet words on under the pointer."
+    );
+    assert_eq!(form.colour_problem(Token::Accent), None);
+    assert_eq!(form.enter(&bench.session), None);
+    assert!(form.colour_problem(Token::Accent).is_some());
+
+    form.type_colour(Token::Accent, " 8fbcbb ".to_owned());
+    form.choose_scheme(Scheme::Light);
+    form.type_name("Midnight".to_owned());
+
+    assert_eq!(form.enter(&bench.session), None);
+    assert_eq!(
+        form.problem(&bench.session).unwrap(),
+        "There is a Midnight here already"
+    );
+
+    form.type_name("Polar".to_owned());
+
+    let action = form.enter(&bench.session).unwrap();
+
+    bench.press(&action).unwrap();
+
+    let changed = bench.theme("nord").theme;
+
+    assert_eq!(
+        (changed.name.as_str(), changed.scheme),
+        ("Polar", Scheme::Light)
+    );
+    assert_eq!(changed.palette.accent, Colour::hex(0x008f_bcbb));
+
+    own.type_colour(Token::Danger, "#131313".to_owned());
+
+    assert_eq!(own.enter(&bench.session), None);
+    assert_eq!(
+        own.problem(&bench.session).unwrap(),
+        SettingsReason::HidesTheStop.to_string()
+    );
+}
+
+#[test]
+fn a_preset_kept_in_one_app_heats_from_the_other() {
+    let kept = empty();
+    let mut desktop = Bench::beside(&kept).open();
+    let mut website = Bench::beside(&kept).open();
+    let mut form = PresetForm::new(&desktop.session);
+
+    assert_eq!(PresetForm::why_not(&desktop.session), None);
+    assert_eq!(
+        form.heaters().collect::<Vec<_>>(),
+        ["Extruder", "Bed", "Chamber"]
+    );
+    assert_eq!((form.target(0), form.target(1)), ("", "60"));
+
+    form.type_target(0, "500".to_owned());
+
+    assert_eq!(form.enter(&desktop.session), None);
+    assert_eq!(form.target_problem(0).unwrap(), "At most 281");
+
+    form.type_target(0, "210".to_owned());
+
+    assert_eq!(form.enter(&desktop.session), None);
+    assert_eq!(form.problem(&desktop.session).unwrap(), "It needs a name");
+
+    form.type_name(" PLA ".to_owned());
+
+    let action = form.enter(&desktop.session).unwrap();
+
+    desktop.press(&action).unwrap();
+
+    assert_eq!(kept.borrow()[OURS]["presets"], json!({"pla": pla()}));
+
+    website.session.read_settings();
+    website.converse();
+
+    let row = PresetRow::all(&website.session).remove(0);
+
+    assert_eq!(row.words, "Extruder 210 °C, Bed 60 °C");
+    assert_eq!(website.session.offer(&row.press), Offer::Ready);
+
+    website.press(&row.press).unwrap();
+
+    assert_eq!(
+        website.scripts(),
+        ["SET_HEATER_TEMPERATURE HEATER=extruder TARGET=210\n\
+          SET_HEATER_TEMPERATURE HEATER=heater_bed TARGET=60"]
+    );
+}
+
+#[test]
+fn a_preset_is_refused_whole_as_its_heaters_are_and_asked_about_during_a_print() {
+    let kept = database(json!({OURS: {"presets": {
+        "pla": pla(),
+        "too hot": {"name": "Too hot", "targets": {"extruder": 300.0, "heater_bed": 60.0}},
+        "other printer": {"name": "Other printer", "targets": {"extruder1": 210.0}}
+    }}}));
+    let mut bench = Bench::beside(&kept).printing().open();
+
+    let rows = PresetRow::all(&bench.session);
+    let [other, pla, too_hot] = &rows[..] else {
+        panic!("{rows:?}");
+    };
+
+    assert_eq!(other.words, "Extruder 1 210 °C");
+    assert_eq!(
+        bench.session.offer(&other.press).reason(),
+        Some(&Reason::NotFound("extruder1".to_owned()))
+    );
+    assert_eq!(
+        bench
+            .session
+            .offer(&too_hot.press)
+            .reason()
+            .unwrap()
+            .to_string(),
+        "At most 281 °C"
+    );
+
+    let question = bench.session.offer(&pla.press).question().cloned().unwrap();
+
+    assert_eq!(question.title, "Set PLA now?");
+    assert_eq!(
+        question.consequence,
+        "cube.gcode is under way, and goes on with Extruder 210 °C, Bed 60 °C."
+    );
+    assert!(bench.session.press(NOW, &pla.press, None).is_err());
+    assert_eq!(
+        bench.session.offer(&pla.deletion).question().unwrap().yes,
+        "Delete"
+    );
+
+    bench.press(&pla.deletion).unwrap();
+
+    assert_eq!(bench.presets().len(), 2);
+
+    bench.session.closed();
+
+    assert_eq!(
+        bench.session.offer(&pla.press).reason(),
+        Some(&Reason::NotConnected)
+    );
+    assert_eq!(bench.presets().len(), 2);
+}
+
+#[test]
+fn what_a_newer_app_keeps_survives_and_what_cannot_be_read_counts_as_not_there() {
+    let mut newer = json!(nord());
+
+    newer["palette"]["glow"] = json!("#ffffff");
+    newer["author"] = json!("somebody");
+
+    let kept = database(json!({OURS: {
+        "theme": 3,
+        "themes": {"nord": newer, "torn": {"name": "Torn"}, "": nord()},
+        "presets": {
+            "pla": {"name": "PLA", "targets": {"extruder": 210.0}, "fan": 0.5},
+            "torn": {"targets": {"extruder": "hot", "heater_bed": 1e99}},
+            "nothing": []
+        },
+        "units": {"temperature": "kelvin", "clock": "12", "length": "inch"}
+    }}));
+    let mut bench = Bench::beside(&kept).open();
+
+    assert_eq!(bench.themes(&Look::default()).len(), 5);
+    assert_eq!(
+        bench.presets(),
+        [("PLA".to_owned(), "Extruder 210 °C".to_owned())]
+    );
+    assert_eq!(bench.session.units().degrees, Degrees::Celsius);
+    assert_eq!(bench.session.units().clock, Clock::TwelveHours);
+
+    let mut theme = ThemeForm::of(&bench.theme("nord"));
+
+    theme.type_colour(Token::Accent, "#8fbcbb".to_owned());
+
+    let theme = theme.enter(&bench.session).unwrap();
+    let row = PresetRow::all(&bench.session).remove(0);
+    let mut preset = PresetForm::of(&bench.session, &row.id, &row.preset);
+
+    preset.type_target(0, String::new());
+    preset.type_target(1, "0".to_owned());
+
+    let preset = preset.enter(&bench.session).unwrap();
+
+    bench.press(&theme).unwrap();
+    bench.press(&preset).unwrap();
+    bench
+        .press(&measure(UnitChoice::Week(FirstDay::Sunday)))
+        .unwrap();
+
+    let kept = kept.borrow()[OURS].clone();
+
+    assert_eq!(kept["themes"]["nord"]["author"], "somebody");
+    assert_eq!(kept["themes"]["nord"]["palette"]["glow"], "#ffffff");
+    assert_eq!(kept["themes"]["nord"]["palette"]["accent"], "#8fbcbb");
+    assert_eq!(
+        kept["presets"]["pla"],
+        json!({"name": "PLA", "targets": {"heater_bed": 0.0}, "fan": 0.5})
+    );
+    assert_eq!(kept["presets"]["torn"]["targets"]["extruder"], "hot");
+    assert_eq!(
+        kept["units"],
+        json!({"temperature": "kelvin", "clock": "12", "length": "inch", "week": "sunday"})
+    );
+}
+
+#[test]
+fn the_units_of_the_printer_are_those_of_every_word_about_it() {
+    let kept = empty();
+    let mut bench = Bench::beside(&kept).open();
+    let bed = |bench: &Bench| ShownTemperature::of(&bench.session, "heater_bed").temperature;
+    let refusal = |bench: &Bench| {
+        let extruder = Thermal::all(&bench.session).remove(0);
+
+        bench
+            .session
+            .offer(&extruder.set_to(300.0))
+            .reason()
+            .unwrap()
+            .to_string()
+    };
+
+    assert_eq!(
+        (bed(&bench), refusal(&bench)),
+        ("24.0 °C".to_owned(), "At most 281 °C".to_owned())
+    );
+
+    bench
+        .press(&measure(UnitChoice::Degrees(Degrees::Fahrenheit)))
+        .unwrap();
+
+    assert!(bench.session.take_changes().is_about(Topic::Units));
+    assert_eq!(
+        (bed(&bench), refusal(&bench)),
+        ("75.2 °F".to_owned(), "At most 537 °F".to_owned())
+    );
+
+    let mut form = PresetForm::new(&bench.session);
+
+    form.type_name("Dry".to_owned());
+    form.type_target(1, "140".to_owned());
+
+    let action = form.enter(&bench.session).unwrap();
+
+    bench.press(&action).unwrap();
+
+    assert_eq!(form.unit(), "°F");
+    assert_eq!(
+        kept.borrow()[OURS]["presets"]["dry"]["targets"],
+        json!({"heater_bed": 60.0})
+    );
+
+    bench.session.take_changes();
+    bench.session.read_settings();
+    bench.converse();
+
+    let changes = bench.session.take_changes();
+
+    assert!(!changes.is_about(Topic::Units) && !changes.is_about(Topic::Settings));
+
+    bench.session.closed();
+
+    assert_eq!(bed(&bench), "75.2 °F");
+}
+
+#[test]
+fn a_clock_of_twelve_hours_is_read_wherever_a_time_stands() {
+    let kept = database(json!({OURS: {"units": {"clock": "12"}}}));
+    let bench = Bench::beside(&kept).printing().open();
+    let card = JobCard::of(&bench.session, |_| 3_600).unwrap();
+    let done = card.facts.iter().find(|fact| fact.label == "Done at");
+
+    assert_eq!(done.unwrap().value, "1:00 pm");
+}
+
+#[test]
+fn presets_of_mainsail_and_fluidd_are_offered_and_nothing_is_written_there() {
+    let theirs = json!({
+        "mainsail": {"presets": {"presets": {
+            "1": {"name": "ABS", "gcode": "PREHEAT_CHAMBER", "values": {
+                "extruder": {"bool": true, "type": "heater", "value": 240},
+                "heater_bed": {"bool": true, "type": "heater", "value": "100"},
+                "heater_generic chamber": {"bool": false, "type": "heater", "value": 60}
+            }},
+            "2": {"name": "PLA", "gcode": "", "values": {
+                "extruder": {"bool": true, "type": "heater", "value": 210},
+                "heater_bed": {"bool": true, "type": "heater", "value": 60}
+            }},
+            "3": {"name": "Only G-code", "gcode": "M117 hi", "values": {}}
+        }}},
+        "fluidd": {"uiSettings": {"dashboard": {"tempPresets": [
+            {"id": "1", "name": "PLA", "values": {
+                "extruder": {"value": 205, "type": "heater", "active": true},
+                "chamber": {"value": 40, "type": "heater", "active": true},
+                "shed": {"value": 40, "type": "fan", "active": true}
+            }},
+            "torn"
+        ]}}},
+        OURS: {"presets": {"pla": pla()}}
+    });
+    let kept = database(theirs.clone());
+    let mut bench = Bench::beside(&kept).open();
+
+    assert_eq!(OfferedPreset::all(&bench.session), []);
+
+    bench.session.look_for_presets_elsewhere();
+    bench.converse();
+
+    let offered = OfferedPreset::all(&bench.session);
+    let told: Vec<_> = offered
+        .iter()
+        .map(|one| {
+            (
+                one.from,
+                one.name.as_str(),
+                one.words.as_str(),
+                one.note.as_deref(),
+            )
+        })
+        .collect();
+
+    assert_eq!(
+        told,
+        [
+            (
+                "Mainsail",
+                "ABS",
+                "Extruder 240 °C, Bed 100 °C",
+                Some("Its G-code stays in Mainsail.")
+            ),
+            (
+                "Fluidd",
+                "PLA",
+                "Extruder 205 °C, Chamber 40 °C",
+                Some("Comes without shed, which this printer has not.")
+            ),
+        ]
+    );
+
+    bench
+        .press(&OfferedPreset::take_all(&offered).unwrap())
+        .unwrap();
+
+    assert_eq!(OfferedPreset::all(&bench.session), []);
+    assert_eq!(
+        bench
+            .presets()
+            .iter()
+            .map(|(name, _)| name.as_str())
+            .collect::<Vec<_>>(),
+        ["ABS", "PLA", "PLA 2"]
+    );
+    assert_eq!(kept.borrow()["mainsail"], theirs["mainsail"]);
+    assert_eq!(kept.borrow()["fluidd"], theirs["fluidd"]);
+}
+
+#[test]
+fn a_write_that_fails_half_way_is_told_and_what_was_kept_is_shown() {
+    let kept = database(json!({"mainsail": {"presets": {"presets": {
+        "1": {"name": "ABS", "values": {"extruder": {"bool": true, "value": 240}}},
+        "2": {"name": "PLA", "values": {"extruder": {"bool": true, "value": 210}}}
+    }}}}));
+    let mut bench = Bench::beside(&kept).open();
+
+    bench.session.look_for_presets_elsewhere();
+    bench.converse();
+    bench.refuses_the_write = Some(1);
+
+    let all = OfferedPreset::take_all(&OfferedPreset::all(&bench.session)).unwrap();
+    let problem = bench.press(&all).unwrap_err();
+
+    assert!(problem.contains("The disk is full"), "{problem}");
+    assert_eq!(bench.presets().len(), 1);
+    assert_eq!(OfferedPreset::all(&bench.session).len(), 1);
+}
+
+#[test]
+fn nothing_is_kept_before_it_was_read_and_an_app_that_does_not_ask_never_reads() {
+    let kept = database(json!({OURS: {"units": {"temperature": "fahrenheit"}}}));
+    let mut waiting = Bench::beside(&kept);
+    let twelve = measure(UnitChoice::Clock(Clock::TwelveHours));
+
+    assert_eq!(
+        waiting.session.offer(&twelve).reason(),
+        Some(&Reason::NotConnected)
+    );
+
+    waiting.session.opened(NOW);
+
+    assert_eq!(
+        waiting.session.offer(&twelve).reason(),
+        Some(&Reason::StillReading)
+    );
+
+    let mut phone = Bench::reading(&kept, false).open();
+
+    phone.session.read_settings();
+    phone.converse();
+
+    assert_eq!(phone.asked, []);
+    assert_eq!(phone.session.units().degrees, Degrees::Celsius);
+}

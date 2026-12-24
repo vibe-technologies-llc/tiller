@@ -22,25 +22,20 @@ mod signing;
 mod skin;
 
 use gpui::App;
+use tiller_theme::default_theme;
 
 pub use self::{
     keys::Quit,
     navigation::Shown,
     shell::{SMALLEST, Shell, USUAL},
 };
-use self::{
-    keys::bind_keys,
-    skin::{HeightColours, Skin},
-};
+use self::{keys::bind_keys, skin::wear};
 
 pub fn prepare(cx: &mut App) {
     if let Err(problem) = fonts::load_fonts(cx) {
         eprintln!("tiller: the bundled fonts could not be loaded: {problem:#}");
     }
 
-    let theme = tiller_theme::default_theme();
-
-    cx.set_global(Skin::from(&theme));
-    cx.set_global(HeightColours::from(&theme));
+    wear(&default_theme(), cx);
     bind_keys(cx);
 }

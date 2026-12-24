@@ -7,7 +7,7 @@ use super::{
     estimate::{Needs, duration, ends_at, starts_at},
     work::{printed_now, what_follows},
 };
-use crate::{Action, Deed, Fact, Session, Tone, printer::file_name};
+use crate::{Action, Clock, Deed, Fact, Session, Tone, printer::file_name};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct QueueHead {
@@ -29,6 +29,7 @@ impl QueueHead {
         let queue = session.queue();
         let first = file_name(&queue.jobs().first()?.filename);
 
+        let clock = session.units().clock;
         let halted = queue.halted();
         let is_printing = session.printer().has_a_job();
 
@@ -49,9 +50,9 @@ impl QueueHead {
         Some(Self {
             headline,
             tone: if is_followed { tone } else { Tone::Quiet },
-            why: halted.map(|halted| halted.in_words(now, &seconds_east)),
+            why: halted.map(|halted| halted.in_words(now, clock, &seconds_east)),
             words: words(session, queue, first),
-            facts: facts(queue, begins, now, seconds_east),
+            facts: facts(queue, begins, now, clock, seconds_east),
             deed: deed(queue, is_printing),
             clearing: deed_of(QueueWork::clear(queue)),
         })
@@ -96,12 +97,13 @@ fn facts(
     queue: &PrintQueue,
     begins: Option<Duration>,
     now: Duration,
+    clock: Clock,
     seconds_east: impl Fn(Duration) -> i32,
 ) -> Vec<Fact> {
     let needs = Needs::of(queue, 0..queue.jobs().len());
     let done = begins
         .zip(needs.whole_time())
-        .map(|(begins, takes)| ends_at(begins + takes, now, seconds_east));
+        .map(|(begins, takes)| ends_at(begins + takes, now, clock, seconds_east));
 
     let facts = [
         ("Prints", Some(queue.jobs().len().to_string())),

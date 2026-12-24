@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use crate::prints::Reach;
+use crate::{Clock, FirstDay, prints::Reach};
 
 const SECONDS_A_DAY: i64 = 86_400;
 const DAYS_A_WEEK: i64 = 7;
@@ -80,6 +80,10 @@ impl Day {
         (self.0 + THE_EPOCH_WAS_A_THURSDAY).rem_euclid(DAYS_A_WEEK)
     }
 
+    fn days_into_a_week_from(self, first: FirstDay) -> i64 {
+        (self.days_into_the_week() - first.days_after_monday()).rem_euclid(DAYS_A_WEEK)
+    }
+
     fn date(self) -> Date {
         let days = self.0 + FROM_A_MARCH_FIRST_TO_THE_EPOCH;
         let era = days.div_euclid(DAYS_IN_FOUR_CENTURIES);
@@ -128,12 +132,12 @@ impl Date {
 }
 
 impl Grain {
-    pub fn start_of(self, day: Day) -> Day {
+    pub fn start_of(self, day: Day, week: FirstDay) -> Day {
         let date = day.date();
 
         match self {
             Self::Day => day,
-            Self::Week => day.plus(-day.days_into_the_week()),
+            Self::Week => day.plus(-day.days_into_a_week_from(week)),
             Self::Month => Date::on(date.year, date.month, 1),
             Self::Year => Date::on(date.year, 1, 1),
         }
@@ -239,11 +243,12 @@ pub(crate) fn between(first: Day, last: Day, today: Day) -> String {
 pub(crate) fn day_and_time(
     moment: Duration,
     now: Duration,
+    clock: Clock,
     seconds_east: impl Fn(Duration) -> i32,
 ) -> String {
     let day = Day::of(moment, &seconds_east);
     let today = Day::of(now, &seconds_east);
-    let time = time_of_day(moment, seconds_east);
+    let time = time_of_day(moment, clock, seconds_east);
 
     match today.since(day) {
         0 => format!("Today {time}"),
@@ -252,10 +257,27 @@ pub(crate) fn day_and_time(
     }
 }
 
-pub(crate) fn time_of_day(moment: Duration, seconds_east: impl Fn(Duration) -> i32) -> String {
-    let minutes = local_seconds(moment, seconds_east).rem_euclid(SECONDS_A_DAY) / 60;
+pub(crate) fn time_of_day(
+    moment: Duration,
+    clock: Clock,
+    seconds_east: impl Fn(Duration) -> i32,
+) -> String {
+    clock.time(minutes_since_midnight(moment, seconds_east), None)
+}
 
-    format!("{:02}:{:02}", minutes / 60, minutes % 60)
+pub(crate) fn time_with_seconds(
+    moment: Duration,
+    clock: Clock,
+    seconds_east: impl Fn(Duration) -> i32,
+) -> String {
+    clock.time(
+        minutes_since_midnight(moment, seconds_east),
+        Some(moment.as_secs() % 60),
+    )
+}
+
+fn minutes_since_midnight(moment: Duration, seconds_east: impl Fn(Duration) -> i32) -> i64 {
+    local_seconds(moment, seconds_east).rem_euclid(SECONDS_A_DAY) / 60
 }
 
 fn local_seconds(moment: Duration, seconds_east: impl Fn(Duration) -> i32) -> i64 {
@@ -332,7 +354,18 @@ mod tests {
     fn weeks_begin_on_monday_and_months_go_over_the_new_year() {
         let new_year = on(2027, 1, 1);
 
-        assert_eq!(Grain::Week.start_of(new_year), on(2026, 12, 28));
+        assert_eq!(
+            Grain::Week.start_of(new_year, FirstDay::Monday),
+            on(2026, 12, 28)
+        );
+        assert_eq!(
+            Grain::Week.start_of(new_year, FirstDay::Sunday),
+            on(2026, 12, 27)
+        );
+        assert_eq!(
+            Grain::Week.start_of(new_year, FirstDay::Saturday),
+            on(2026, 12, 26)
+        );
         assert_eq!(Grain::Month.after(on(2026, 12, 1)), new_year);
         assert_eq!(Grain::Year.after(on(2026, 1, 1)), new_year);
         assert_eq!(Span::Year.first_day(on(2026, 12, 23)), Some(on(2026, 1, 1)));
@@ -368,6 +401,7 @@ mod tests {
             day_and_time(
                 now.saturating_sub(Duration::from_hours(hours)),
                 now,
+                Clock::default(),
                 in_warsaw,
             )
         };

@@ -62,7 +62,7 @@ impl PriceForm {
     pub fn why_not(session: &Session) -> Option<String> {
         let reading = session.prints().price_reading();
 
-        if reading.prices().is_none() {
+        if reading.kept().is_none() {
             return Some(match (session.refuses_new_prices(), reading.problem()) {
                 (Some(reason), _) => reason.to_string(),
                 (None, Some(problem)) => format!("The prices could not be read: {problem}"),

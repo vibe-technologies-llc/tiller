@@ -65,9 +65,8 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[S] Keys in a real secret store.** The Secret Service code has only met the desktop skill's pretender, the one for
   the Keychain and the Credential Manager has only been compiled. **Done when**, with the owner present, a printer that
   asks for a login is followed after a restart on GNOME, KDE, Windows and macOS, and a dismissed prompt is told in words.
-- **[M] [needs: Settings and themes] The dashboard laid out by its owner.** Which cards, in what order and how wide, and
-  temperature presets that set several heaters with one press. In both. **Done when** a card moved and a preset saved in
-  one app are there in the other.
+- **[M] The dashboard laid out by its owner.** Which cards, in what order and how wide, kept beside the themes and presets in
+  `tiller_settings` (`apps.md`). In both. **Done when** a card moved in one app is in the same place in the other.
 - **[S] The console above an iPhone's keyboard.** Safari ignores `interactive-widget`, so the keyboard covers the line until the
   page is scrolled by hand. Follow `visualViewport` in the shell. **Done when** the line and the stop are both in sight over
   the open keyboard of an iPhone.
@@ -104,9 +103,9 @@ what has to land first. Sections are in the order to work through them, and so a
   sees what a changed setting does before keeping it.
 - **[M] [needs: Cameras] WebRTC.** For cameras of streamers that speak nothing else, and for less delay at home. In both. **Done
   when** a pretend streamer's camera is seen.
-- **[M] Settings and themes.** Choose, import and edit a theme, presets, units, what is
-  confirmed; kept on the server so every app agrees. In both. **Done when** a theme picked
-  in one app is offered in the other.
+- **[S] The settings at a real Moonraker.** Themes, presets and units, and taking over the presets of Mainsail and Fluidd, have only met
+  `tillerd`'s database and a scripted one. **Done when**, with the owner present, a theme and a preset kept in one app are there in the
+  other at a stock Moonraker, and the presets of a Mainsail and a Fluidd in use are read right.
 - **[S] A printer that moved.** The desktop app keeps the IP address it found a printer under, and a router may give that to another. The
   `uuid` in the announcement tells it again. **Done when** a saved printer announced under a new address is offered as the same one,
   and never changed without a press.

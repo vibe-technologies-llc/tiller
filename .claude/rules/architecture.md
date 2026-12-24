@@ -13,6 +13,7 @@ tiller-protocol <- tiller-client <- tiller-link
                 <- tiller-camera
                 <- tiller-sim
                 <- tiller-config
+tiller-theme    <- tiller-client
 tiller-gcode    <- tiller-files
 tiller-macros   = klipper/*.cfg, embedded, what is written into their variables, and Klipper's configuration read and
                   changed as text to install them; config + protocol below it

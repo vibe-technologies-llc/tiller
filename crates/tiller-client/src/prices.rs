@@ -1,7 +1,6 @@
 mod change;
 mod currency;
 mod form;
-mod reading;
 
 use std::collections::BTreeMap;
 
@@ -12,10 +11,7 @@ pub use self::{
     currency::{Currency, SignMisfit},
     form::PriceForm,
 };
-pub(crate) use self::{change::Write, reading::PriceReading};
 use crate::{Misfit, Scale};
-
-pub(crate) const NAMESPACE: &str = "tiller_prices";
 
 const CURRENCY: &str = "currency";
 const FILAMENT: &str = "filament";

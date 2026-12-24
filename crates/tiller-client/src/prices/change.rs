@@ -1,19 +1,13 @@
 use serde_json::json;
-use tiller_protocol::calls::database::{DeleteItem, ItemKey, PostItem};
 
-use super::{CURRENCY, Currency, FILAMENT, NAMESPACE, PER_KILOGRAM, Price};
+use super::{CURRENCY, Currency, FILAMENT, PER_KILOGRAM, Price};
+use crate::kept::{Drawer, Write};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum PriceChange {
     Currency(Currency),
     Price { material: String, price: Price },
     NoPrice { material: String },
-}
-
-#[derive(Clone, Debug)]
-pub(crate) enum Write {
-    Post(PostItem),
-    Delete(DeleteItem),
 }
 
 impl PriceChange {
@@ -28,27 +22,17 @@ impl PriceChange {
     }
 
     pub(crate) fn write(&self) -> Write {
-        let namespace = NAMESPACE.to_owned();
-        let key =
-            |parts: &[&str]| ItemKey::Listed(parts.iter().map(|part| (*part).to_owned()).collect());
+        let drawer = Drawer::Prices;
 
         match self {
-            Self::Currency(currency) => Write::Post(PostItem {
-                namespace,
-                key: key(&[CURRENCY]),
-                value: json!(currency),
-            }),
+            Self::Currency(currency) => drawer.put(&[CURRENCY], json!(currency)),
 
-            Self::Price { material, price } => Write::Post(PostItem {
-                namespace,
-                key: key(&[FILAMENT, material, PER_KILOGRAM]),
-                value: json!(price.per_kilogram()),
-            }),
+            Self::Price { material, price } => drawer.put(
+                &[FILAMENT, material, PER_KILOGRAM],
+                json!(price.per_kilogram()),
+            ),
 
-            Self::NoPrice { material } => Write::Delete(DeleteItem {
-                namespace,
-                key: key(&[FILAMENT, material]),
-            }),
+            Self::NoPrice { material } => drawer.clear(&[FILAMENT, material]),
         }
     }
 }

@@ -1,6 +1,6 @@
 use std::{collections::BTreeMap, net::IpAddr};
 
-use crate::natural::by_name;
+use crate::{natural::by_name, readable::readable};
 
 const LONGEST_NAME: usize = 64;
 
@@ -32,7 +32,7 @@ impl NearbyPrinter {
             IpAddr::V4(address) => format!("{address}:{}", announced.port),
             IpAddr::V6(address) => format!("[{address}]:{}", announced.port),
         };
-        let name = readable(&announced.name);
+        let name = readable(&announced.name, LONGEST_NAME);
 
         Some(Self {
             name: if name.is_empty() {
@@ -127,39 +127,6 @@ fn rank(address: &IpAddr) -> Option<u8> {
             leads_to_one_computer.then_some(2)
         }
     }
-}
-
-fn readable(name: &str) -> String {
-    let shown = name
-        .chars()
-        .map(|sign| if sign.is_whitespace() { ' ' } else { sign })
-        .filter(|sign| !is_unseen(*sign))
-        .collect::<String>();
-
-    let words = shown.split(' ').filter(|word| !word.is_empty());
-
-    words
-        .collect::<Vec<_>>()
-        .join(" ")
-        .chars()
-        .take(LONGEST_NAME)
-        .collect()
-}
-
-fn is_unseen(sign: char) -> bool {
-    sign.is_control()
-        || matches!(
-            sign,
-            '\u{ad}'
-                | '\u{61c}'
-                | '\u{180e}'
-                | '\u{200b}'..='\u{200f}'
-                | '\u{2028}'..='\u{202e}'
-                | '\u{2060}'..='\u{206f}'
-                | '\u{feff}'
-                | '\u{fff9}'..='\u{fffb}'
-                | '\u{e0000}'..='\u{e007f}'
-        )
 }
 
 #[cfg(test)]

@@ -32,6 +32,7 @@ impl Logs {
     pub fn of(session: &Session, seconds_east: impl Fn(Duration) -> i32) -> Option<Self> {
         let files = session.files();
         let folder = Self::folder()?;
+        let clock = session.units().clock;
 
         if files.is_absent() {
             return None;
@@ -81,7 +82,7 @@ impl Logs {
                         .size
                         .map_or_else(|| format::UNKNOWN.to_owned(), format::size),
                     changed: item.modified.map_or_default(|modified| {
-                        calendar::day_and_time(modified, session.now(), &seconds_east)
+                        calendar::day_and_time(modified, session.now(), clock, &seconds_east)
                     }),
                 })
                 .collect(),

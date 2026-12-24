@@ -55,7 +55,7 @@ impl ChartMoment {
                 .map(|curve| ValueThen {
                     name: curve.name.clone(),
                     colour: curve.colour,
-                    temperature: format::temperature(
+                    temperature: curve.shown(
                         curve
                             .newest_first
                             .get(age)
@@ -80,12 +80,13 @@ impl ChartMoment {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Reading;
+    use crate::{Degrees, Reading};
 
     fn curve(temperatures: &[Option<f64>]) -> Curve {
         Curve {
             name: "Bed".to_owned(),
             colour: 1,
+            degrees: Degrees::default(),
             newest_first: temperatures
                 .iter()
                 .rev()

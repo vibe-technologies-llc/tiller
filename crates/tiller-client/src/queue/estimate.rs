@@ -3,7 +3,7 @@ use std::{ops::Range, time::Duration};
 use tiller_protocol::calls::files::GcodeMetadata;
 
 use super::PrintQueue;
-use crate::{Session, format};
+use crate::{Clock, Session, format};
 
 const ENDS_ARE_SHOWN_IN_STEPS_OF: u64 = 5 * 60;
 const ABOUT: &str = "≈ ";
@@ -112,10 +112,11 @@ pub(super) fn starts_at(session: &Session, now: Duration) -> Option<Duration> {
 pub(super) fn ends_at(
     moment: Duration,
     now: Duration,
+    clock: Clock,
     seconds_east: impl Fn(Duration) -> i32,
 ) -> String {
     let steps = moment.as_secs().div_ceil(ENDS_ARE_SHOWN_IN_STEPS_OF);
     let shown = Duration::from_secs(steps * ENDS_ARE_SHOWN_IN_STEPS_OF);
 
-    format!("{ABOUT}{}", format::clock(shown, now, seconds_east))
+    format!("{ABOUT}{}", format::clock(shown, now, clock, seconds_east))
 }

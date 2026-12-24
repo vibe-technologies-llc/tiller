@@ -1,7 +1,7 @@
 use tiller_protocol::objects::{BED_MESH, BedMeshSettings, HEATER_BED};
 
 use super::MeshMisfit;
-use crate::{Axis, Printer, Question, Reason, action::script::Script, format};
+use crate::{Axis, Printer, Question, Reason, action::script::Script};
 
 const CALIBRATE: &str = "BED_MESH_CALIBRATE";
 const PROFILE: &str = "BED_MESH_PROFILE";
@@ -277,7 +277,7 @@ fn how_it_goes(printer: &Printer) -> String {
 }
 
 fn warmth(printer: &Printer) -> String {
-    let set_to = |target: f64| format::target(Some(target));
+    let set_to = |target: f64| printer.units().degrees.target(Some(target));
     let bed = printer.heater(HEATER_BED).map(|bed| {
         if bed.target > 0.0 {
             format!("The bed is set to {}.", set_to(bed.target))

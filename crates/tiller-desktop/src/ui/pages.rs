@@ -29,6 +29,10 @@ use self::machine::Machine;
 pub use self::machine::{CardsDrawn, Machine};
 #[cfg(test)]
 pub use self::queue::QueueList;
+#[cfg(not(test))]
+use self::settings::Settings;
+#[cfg(test)]
+pub use self::settings::{Settings, SettingsDrawn};
 #[cfg(test)]
 pub use self::setup::Setup;
 #[cfg(not(test))]
@@ -41,9 +45,10 @@ pub use self::{
     history::{History, print_line},
     machine::{curves, endstop_list, note_line, power_line, service_line},
     queue::{Queue, Room, queue_line},
+    settings::{offered_line, preset_line, theme_line, theme_sample},
     timelapse::{Timelapse, film_card, head_face},
 };
-use self::{console::ConsoleDesk, files::FilesDesk, settings::Settings};
+use self::{console::ConsoleDesk, files::FilesDesk};
 use crate::{
     assistant::Assistant,
     desk::Desk,
@@ -205,9 +210,11 @@ impl PageArea {
                 })))
             }
 
-            (Shown::Page(Page::Settings), _) => Some(Built::Settings(
-                cx.new(|cx| Settings::new(&self.desk, &self.assistant, cx)),
-            )),
+            (Shown::Page(Page::Settings), controls) => {
+                Some(Built::Settings(cx.new(|cx| {
+                    Settings::new(&self.desk, &self.assistant, controls.as_ref(), cx)
+                })))
+            }
 
             (Shown::Page(Page::BedMesh), Some(controls)) => Some(Built::BedMesh(
                 cx.new(|cx| BedMesh::new(controls, window, cx)),
@@ -274,6 +281,14 @@ impl PageArea {
     pub fn queue(&self) -> Option<&Entity<Queue>> {
         match &self.page {
             Some(Built::Queue(queue)) => Some(queue),
+            _ => None,
+        }
+    }
+
+    #[cfg(test)]
+    pub fn settings(&self) -> Option<&Entity<Settings>> {
+        match &self.page {
+            Some(Built::Settings(settings)) => Some(settings),
             _ => None,
         }
     }

@@ -2,6 +2,7 @@ mod beds;
 mod files;
 mod machine;
 mod queue;
+mod settings;
 mod setup;
 mod timelapse;
 
@@ -89,6 +90,7 @@ pub struct Showcase {
     command: Entity<CommandField>,
     lines: Vec<ConsoleEntry>,
     filters: ConsoleFilters,
+    look: tiller_client::Look,
     is_sensing: bool,
     is_lit: bool,
     is_open: bool,
@@ -206,6 +208,7 @@ impl Showcase {
             command: Self::command(window, cx),
             lines: Vec::new(),
             filters: ConsoleFilters::default(),
+            look: tiller_client::Look::default(),
             is_sensing: true,
             is_lit: false,
             is_open: false,
@@ -664,6 +667,13 @@ impl Render for Showcase {
         let skin = Skin::of(cx);
         let [texts, numbers] = self.fields();
         let choices = self.choices(skin, cx);
+        let look = self.look.clone();
+        let of_the_settings = settings::settings(
+            &look,
+            |showcase: &mut Self, look| showcase.look = look,
+            window,
+            cx,
+        );
 
         let left = column()
             .child(self.buttons(cx))
@@ -684,6 +694,7 @@ impl Render for Showcase {
             .child(setup::setup(self.changed_lines.clone()))
             .child(machine::machine(skin))
             .child(timelapse::timelapse(skin))
+            .children(of_the_settings)
             .child(self.console(cx))
             .child(progresses())
             .child(icons(skin))

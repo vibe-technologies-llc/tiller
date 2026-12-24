@@ -82,6 +82,11 @@ impl Timelapse {
     }
 
     #[cfg(test)]
+    pub fn films_in_words(&self, cx: &gpui::App) -> Vec<String> {
+        self.films.view().read(cx).in_words()
+    }
+
+    #[cfg(test)]
     pub fn times_drawn(&self, cx: &gpui::App) -> [usize; 3] {
         [
             self.head.view().read(cx).times_drawn,

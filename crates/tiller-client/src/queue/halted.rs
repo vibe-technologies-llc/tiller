@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use crate::{Console, ConsoleEntry, ConsoleKind, calendar::day_and_time};
+use crate::{Clock, Console, ConsoleEntry, ConsoleKind, calendar::day_and_time};
 
 const SAID_WHEN_IT_PAUSES: &str = "Job queue paused: ";
 const STARTS_A_PRINT: &str = "SDCARD_PRINT_FILE";
@@ -34,10 +34,15 @@ impl Halted {
             .find_map(Self::told_in)
     }
 
-    pub fn in_words(&self, now: Duration, seconds_east: impl Fn(Duration) -> i32) -> String {
+    pub fn in_words(
+        &self,
+        now: Duration,
+        clock: Clock,
+        seconds_east: impl Fn(Duration) -> i32,
+    ) -> String {
         format!(
             "{}: {}.",
-            day_and_time(self.at, now, seconds_east),
+            day_and_time(self.at, now, clock, seconds_east),
             self.why.trim_end_matches('.')
         )
     }

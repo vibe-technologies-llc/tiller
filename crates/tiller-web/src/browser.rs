@@ -16,6 +16,8 @@ mod post;
 #[cfg(test)]
 #[path = "browser/pretend_post.rs"]
 mod post;
+mod small_file;
+mod surroundings;
 
 use std::time::Duration;
 
@@ -30,9 +32,11 @@ pub use self::{
     clock::{seconds_east, since_the_epoch, uptime, wake_after},
     door::ask_at_the_door,
     film::{FilmAddress, read_a_part, whole_film},
-    kept::{keep_the_layout, layout_as_kept},
+    kept::{keep_the_layout, keep_the_look, layout_as_kept, look_as_kept},
     once::{forget_loading_again, has_loaded_again, remember_loading_again},
     post::{Parcel, Posting},
+    small_file::{read_a_small_file, save_as_a_file},
+    surroundings::{dress_the_page, goes_dark},
 };
 
 const SECOND: Duration = Duration::from_secs(1);

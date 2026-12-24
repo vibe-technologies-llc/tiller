@@ -16,8 +16,9 @@ pub use self::{
     offer::{Offer, Question, Reason},
 };
 use crate::{
-    Channel, FileWork, LightColor, MachineDeed, MeshDeed, Phase, Printer, QueueWork, SetupWork,
-    TimelapseDeed, file_check::AskedCheck, format, printer::file_name,
+    Channel, FileWork, LightColor, MachineDeed, MeshDeed, Phase, Preset, Printer, QueueWork,
+    SettingsDeed, SettingsReason, SetupWork, TimelapseDeed, Warmth, file_check::AskedCheck, format,
+    printer::file_name,
 };
 
 const MILLIMETRES_A_MINUTE: f64 = 60.0;
@@ -92,6 +93,8 @@ pub enum Action {
     RestartKlipper,
     RestartFirmware,
     CallOffPower,
+    Heat(Preset),
+    Settings(SettingsDeed),
 }
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
@@ -113,7 +116,7 @@ pub struct MacroArgument {
     pub value: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Order {
     EmergencyStop,
     Gcode(String),
@@ -132,6 +135,7 @@ pub(crate) enum Order {
     RestartKlipper,
     RestartFirmware,
     CallOffPower,
+    Settings(SettingsDeed),
 }
 
 impl Axis {
@@ -210,6 +214,8 @@ impl Action {
             Self::RestartKlipper => "Restart Klipper".to_owned(),
             Self::RestartFirmware => "Restart firmware".to_owned(),
             Self::CallOffPower => "Call it off".to_owned(),
+            Self::Heat(preset) => preset.name.clone(),
+            Self::Settings(deed) => deed.label(),
         }
     }
 
@@ -251,6 +257,8 @@ impl Action {
             Self::Mesh(deed) => Order::Gcode(deed.script(printer)?),
             Self::SetUp(work) => Order::SetUp(work.clone()),
             Self::Machine(deed) => Order::Machine(deed.clone()),
+            Self::Heat(preset) => Order::Gcode(heat(printer, preset)?),
+            Self::Settings(deed) => Order::Settings(deed.clone()),
 
             Self::Start { file } => Order::Start {
                 file: script::checked_file(file)?,
@@ -334,6 +342,7 @@ impl Action {
                 | Self::SetUp(_)
                 | Self::Machine(_)
                 | Self::Timelapse(_)
+                | Self::Settings(_)
         ) {
             return Ok(());
         }
@@ -444,6 +453,8 @@ impl Action {
             | Self::SetUp(_)
             | Self::Machine(_)
             | Self::Timelapse(_)
+            | Self::Heat(_)
+            | Self::Settings(_)
             | Self::SetTemperature { .. }
             | Self::SetFan { .. }
             | Self::SetPin { .. }
@@ -459,6 +470,10 @@ impl Action {
     fn question(&self, printer: &Printer) -> Option<Question> {
         if let Self::Mesh(deed) = self {
             return deed.question(printer);
+        }
+
+        if let Self::Heat(preset) = self {
+            return preset.question(printer);
         }
 
         let (title, consequence, yes, no) = match self {
@@ -576,6 +591,20 @@ fn printed(printer: &Printer) -> &str {
     }
 }
 
+fn heat(printer: &Printer, preset: &Preset) -> Result<String, Reason> {
+    if preset.targets.is_empty() {
+        return Err(SettingsReason::NoHeater.into());
+    }
+
+    let lines: Vec<_> = preset
+        .targets
+        .iter()
+        .map(|(object, celsius)| set_temperature(printer, object, *celsius))
+        .collect::<Result<_, _>>()?;
+
+    Ok(lines.join("\n"))
+}
+
 fn set_temperature(printer: &Printer, object: &str, celsius: f64) -> Result<String, Reason> {
     let not_found = || Reason::NotFound(object.to_owned());
     let short_name = object.split_whitespace().last().ok_or_else(not_found)?;
@@ -600,13 +629,18 @@ fn set_temperature(printer: &Printer, object: &str, celsius: f64) -> Result<Stri
     let script = script.number("TARGET", celsius)?;
     let lowest = lowest.unwrap_or_default();
     let is_off = celsius == 0.0;
+    let degrees = printer.units().degrees;
 
     if !is_off && celsius < lowest {
-        return Err(Reason::TooLow { lowest });
+        return Err(Reason::TooLow {
+            lowest: Warmth::at_least(lowest, degrees),
+        });
     }
 
     match highest {
-        Some(highest) if celsius > highest => Err(Reason::TooHot { highest }),
+        Some(highest) if celsius > highest => Err(Reason::TooHot {
+            highest: Warmth::at_most(highest, degrees),
+        }),
         _ => Ok(script.finish()),
     }
 }
@@ -790,7 +824,9 @@ fn fits_the_extruder(printer: &Printer, millimetres: f64) -> Result<(), Reason> 
 
     if !limits.can_extrude {
         return Err(Reason::TooCold {
-            coldest: limits.coldest,
+            coldest: limits
+                .coldest
+                .map(|coldest| Warmth::at_least(coldest, printer.units().degrees)),
         });
     }
 

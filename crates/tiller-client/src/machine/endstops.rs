@@ -47,7 +47,7 @@ impl Endstops {
             rows,
             asked: format!(
                 "As they were at {}",
-                format::time_in_a_log(asked.at, today, seconds_east)
+                format::time_in_a_log(asked.at, today, session.units().clock, seconds_east)
             ),
         })
     }

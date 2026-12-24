@@ -2,7 +2,7 @@ use gpui::{
     Context, Entity, IntoElement, Pixels, Render, Role, SharedString, StyleRefinement, Window, div,
     prelude::*, px,
 };
-use tiller_client::{Blank, ShownTemperature, Thermal};
+use tiller_client::{Blank, Preset, PresetRow, Session, ShownTemperature, Thermal, Units};
 
 use super::{
     chart::{self, TemperatureChart},
@@ -30,12 +30,15 @@ pub struct TemperaturesCard {
     thermals: Watch<Vec<Thermal>>,
     blank: Watch<Blank>,
     is_old: Watch<bool>,
+    presets: Watch<Vec<PresetRow>>,
+    pub preset_buttons: Vec<(PresetRow, Entity<ActionButton>)>,
     pub chart: Entity<TemperatureChart>,
     pub rows: Vec<Entity<ThermalRow>>,
 }
 
 pub struct ThermalRow {
     thermal: Thermal,
+    units: Watch<Units>,
     shown: Watch<ShownTemperature>,
     setting: Option<Setting>,
     #[cfg(test)]
@@ -58,6 +61,8 @@ impl TemperaturesCard {
             is_old: Watch::new(connection, Feed::Printer, cx, |session| {
                 session.known().old_since.is_some()
             }),
+            presets: Watch::new(connection, Feed::Printer, cx, PresetRow::all),
+            preset_buttons: Vec::new(),
             chart: cx.new(|cx| TemperatureChart::new(connection.clone(), cx)),
             rows: Vec::new(),
             controls,
@@ -95,9 +100,55 @@ impl TemperaturesCard {
     }
 }
 
+impl TemperaturesCard {
+    fn follow_the_presets(&mut self, cx: &mut Context<Self>) {
+        let mut kept = std::mem::take(&mut self.preset_buttons);
+
+        self.preset_buttons = self
+            .presets
+            .get()
+            .iter()
+            .map(|preset| {
+                if let Some(index) = kept.iter().position(|(known, _)| known == preset) {
+                    return kept.swap_remove(index);
+                }
+
+                let button = cx.new(|cx| {
+                    let press = preset.press.clone();
+
+                    ActionButton::new(self.controls.clone(), press, Look::Plain, cx)
+                        .named(preset.name.clone(), preset.spoken.clone())
+                });
+
+                (preset.clone(), button)
+            })
+            .collect();
+    }
+
+    fn shown_presets(&self) -> Option<impl IntoElement + use<>> {
+        let buttons: Vec<_> = self
+            .preset_buttons
+            .iter()
+            .map(|(_, button)| button.clone())
+            .collect();
+
+        (!buttons.is_empty()).then(|| {
+            div()
+                .id("presets")
+                .role(Role::Group)
+                .aria_label(Preset::TITLE)
+                .flex()
+                .flex_wrap()
+                .gap(px(8.0))
+                .children(buttons)
+        })
+    }
+}
+
 impl Render for TemperaturesCard {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.follow_the_thermals(window, cx);
+        self.follow_the_presets(cx);
 
         let skin = Skin::of(cx);
 
@@ -130,6 +181,7 @@ impl Render for TemperaturesCard {
         Card::new("Temperatures")
             .when(is_old, |card| card.tool(old_tag(skin)))
             .child(chart)
+            .children(self.shown_presets())
             .child(
                 div()
                     .id("thermals")
@@ -162,6 +214,7 @@ impl ThermalRow {
 
         let mut row = Self {
             thermal,
+            units: Watch::new(&controls.connection, Feed::Printer, cx, Session::units),
             shown,
             setting,
             #[cfg(test)]
@@ -187,8 +240,10 @@ impl ThermalRow {
             (shown.target, shown.is_on)
         };
         let refused = refused.get().clone();
+        let degrees = self.units.get().degrees;
 
         field.update(cx, |field, cx| {
+            field.measure_in(degrees, cx);
             field.report(target, cx);
             field.refuse(refused, cx);
         });

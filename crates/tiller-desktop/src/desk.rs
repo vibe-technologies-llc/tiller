@@ -9,7 +9,8 @@ use std::{
 
 use gpui::{App, AppContext as _, Context, Entity, EventEmitter, Subscription, Task};
 use tiller_client::{
-    CloudflarePass, Credential, FileLayout, Notice, Page, Place, SigningIn, Topic, format,
+    CloudflarePass, Credential, FileLayout, Look, Notice, Page, Place, Session, SigningIn, Topic,
+    Units, format,
 };
 use tiller_link::{Address, LinkError, PassNews};
 
@@ -489,6 +490,33 @@ impl Desk {
         cx.notify();
     }
 
+    pub fn units(&self, cx: &App) -> Units {
+        self.connection
+            .as_ref()
+            .map_or_default(|connection| connection.read(cx).read(Session::units))
+    }
+
+    pub fn look(&self) -> &Look {
+        &self.memory.preferences.look
+    }
+
+    pub fn take_the_look(&mut self, look: Look, cx: &mut Context<Self>) {
+        if *self.look() != look {
+            self.memory.preferences.look = look;
+            self.save(cx);
+            cx.notify();
+        }
+    }
+
+    fn follow_the_settings(&mut self, connection: &Entity<Connection>, cx: &mut Context<Self>) {
+        let mut look = self.look().clone();
+
+        connection
+            .read(cx)
+            .read(|session| look.follow(session.settings()));
+        self.take_the_look(look, cx);
+    }
+
     pub fn window_resized(&mut self, size: WindowSize, cx: &mut Context<Self>) {
         if self.window() != Some(size) {
             self.memory.preferences.window = Some(size);
@@ -526,6 +554,10 @@ impl Desk {
                         cx.subscribe(&connection, |desk, connection, Heard(changes), cx| {
                             if changes.is_about(Topic::Phase) {
                                 desk.mind_the_key(&connection, cx);
+                            }
+
+                            if changes.is_about(Topic::Settings) {
+                                desk.follow_the_settings(&connection, cx);
                             }
 
                             if changes.is_about(Topic::Ways) || changes.is_about(Topic::Phase) {

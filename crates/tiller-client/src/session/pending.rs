@@ -2,11 +2,13 @@ use std::collections::BTreeMap;
 
 use tiller_protocol::{Call, calls::timelapse::RenderTimelapse};
 
+use super::keeping::Keeping;
 use crate::{
     MachineDeed,
     files::FileReading,
     machine::ComputerReading,
     queue::{QueueErrand, QueueReading},
+    settings::OtherApp,
     setup::SetupReading,
     ticket::Settle,
     timelapse::TimelapseReading,
@@ -22,10 +24,7 @@ pub enum Pending {
     ConfigSave {
         caller: Box<dyn Settle>,
     },
-    PriceWrite {
-        takes_away: bool,
-        caller: Box<dyn Settle>,
-    },
+    Keeping(Keeping),
     FileTask {
         batch: i64,
         about: String,
@@ -73,6 +72,8 @@ pub enum Step {
     PrintTotals,
     OnePrint,
     Prices,
+    Settings,
+    PresetsOf(OtherApp),
     WaitingPower,
     Files(FileReading),
     FileCheck { file: String },
@@ -90,6 +91,8 @@ impl Step {
                 | Self::PrintTotals
                 | Self::OnePrint
                 | Self::Prices
+                | Self::Settings
+                | Self::PresetsOf(_)
                 | Self::Files(_)
                 | Self::Queue(_)
                 | Self::Setup(_)

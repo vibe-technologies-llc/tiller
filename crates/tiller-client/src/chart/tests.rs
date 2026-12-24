@@ -10,6 +10,7 @@ fn curve(name: &str, colour: usize, oldest_first: &[Reading]) -> Curve {
     Curve {
         name: name.to_owned(),
         colour,
+        degrees: Degrees::default(),
         newest_first: oldest_first.iter().rev().map(believable).collect(),
     }
 }

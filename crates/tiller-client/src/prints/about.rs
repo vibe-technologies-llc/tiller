@@ -42,7 +42,8 @@ impl AboutPrint {
         seconds_east: impl Fn(Duration) -> i32,
     ) -> Self {
         let is_over = !print.is_under_way();
-        let when = |moment| day_and_time(moment, now, &seconds_east);
+        let units = session.units();
+        let when = |moment| day_and_time(moment, now, units.clock, &seconds_east);
 
         let sections = [
             Section {
@@ -55,7 +56,7 @@ impl AboutPrint {
             },
             Section {
                 title: "Settings",
-                facts: slicer_settings(&print.details),
+                facts: slicer_settings(&print.details, units.degrees),
             },
             Section {
                 title: "File",

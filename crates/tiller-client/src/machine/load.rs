@@ -5,7 +5,7 @@ use std::{
 
 use tiller_protocol::calls::machine::{InterfaceUsage, MemoryUsage, ProcStatUpdate, ProcStats};
 
-use crate::{Phase, Plot, Session, Stroke, format};
+use crate::{Degrees, Phase, Plot, Session, Stroke, format};
 
 const LONGEST_KEPT: Duration = Duration::from_mins(6);
 const LONGEST_STEP: Duration = Duration::from_secs(5);
@@ -180,7 +180,10 @@ impl Load {
                 name: "Temperature",
                 of: |sample| sample.temperature,
                 top: HOTTEST_SHOWN,
-                shown: |celsius| format::temperature(Some(celsius)),
+                shown: match session.units().degrees {
+                    Degrees::Celsius => |celsius| Degrees::Celsius.temperature(Some(celsius)),
+                    Degrees::Fahrenheit => |celsius| Degrees::Fahrenheit.temperature(Some(celsius)),
+                },
                 beside: "of the processor".to_owned(),
             },
             Quantity {

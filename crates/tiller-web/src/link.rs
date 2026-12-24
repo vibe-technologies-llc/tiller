@@ -8,7 +8,7 @@ use std::{collections::HashMap, time::Duration};
 use leptos::{prelude::*, task::spawn_local};
 use tiller_client::{
     Action, Answer, CallId, CommandLine, Depth, FilePath, FilmProbe, Notice, Phase, PriceChange,
-    Question, Reach, Session, SessionError, SessionOptions, SetupHint, Ticket,
+    Question, Reach, Session, SessionError, SessionOptions, SetupHint, Ticket, Units,
 };
 use tiller_protocol::{
     Secret, WEBSOCKET_PATH,
@@ -62,6 +62,7 @@ pub enum Outcome {
 pub struct Link {
     line: StoredValue<Line, LocalStorage>,
     standing: RwSignal<Standing>,
+    units: RwSignal<Units>,
     toasts: Toasts,
 }
 
@@ -84,6 +85,7 @@ impl Link {
         let mut options = SessionOptions::new(NAME, VERSION, ClientKind::Web);
 
         options.learns_the_ways = true;
+        options.reads_the_settings = true;
 
         let idle = Line {
             session: Session::new(options),
@@ -97,6 +99,7 @@ impl Link {
 
         let link = Self {
             standing: RwSignal::new(idle.keeper.standing()),
+            units: RwSignal::new(idle.session.units()),
             line: StoredValue::new_local(idle),
             toasts,
         };
@@ -121,6 +124,10 @@ impl Link {
 
     pub fn standing(self) -> Signal<Standing> {
         self.standing.into()
+    }
+
+    pub fn units(self) -> Signal<Units> {
+        self.units.into()
     }
 
     pub fn follow<T>(
@@ -295,6 +302,14 @@ impl Link {
         self.turn(|line| line.session.film_was_measured(probe));
     }
 
+    pub fn read_settings(self) {
+        self.turn(|line| line.session.read_settings());
+    }
+
+    pub fn look_for_presets_elsewhere(self) {
+        self.turn(|line| line.session.look_for_presets_elsewhere());
+    }
+
     pub fn read_prices(self) {
         self.turn(|line| line.session.read_prices());
     }
@@ -316,6 +331,7 @@ impl Link {
     pub fn check_now(self) {
         self.turn(|line| {
             line.session.read_prices();
+            line.session.read_settings();
             line.session.look_at_the_queue_again();
             line.session.look_at_the_setup_again();
             line.session.look_at_the_computer_again();
@@ -335,6 +351,7 @@ impl Link {
 
         Self {
             standing: RwSignal::new(keeper.standing()),
+            units: RwSignal::new(session.units()),
             line: StoredValue::new_local(Line {
                 session,
                 keeper,
@@ -369,8 +386,13 @@ impl Link {
         let touched = line.feeds.touched_by(&changes);
         let refusals = line.refusals(&changes.answers);
         let standing = line.keeper.standing();
+        let units = line.session.units();
 
         drop(line);
+
+        if self.units.get_untracked() != units {
+            self.units.set(units);
+        }
 
         if self.standing.get_untracked() != standing {
             self.standing.set(standing);

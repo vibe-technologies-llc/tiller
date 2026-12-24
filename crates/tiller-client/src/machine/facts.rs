@@ -51,7 +51,7 @@ impl Section {
         }
 
         facts.add_if("On since", computer.on_since(), |since| {
-            calendar::day_and_time(since, session.now(), &seconds_east)
+            calendar::day_and_time(since, session.now(), session.units().clock, &seconds_east)
         });
 
         Some(Self {

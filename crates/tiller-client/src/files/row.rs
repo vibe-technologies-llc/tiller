@@ -100,7 +100,8 @@ impl FileCell {
         seconds_east: impl Fn(Duration) -> i32,
     ) -> Self {
         let details = item.details.as_deref();
-        let when = |moment| day_and_time(moment, now, &seconds_east);
+        let units = session.units();
+        let when = |moment| day_and_time(moment, now, units.clock, &seconds_east);
 
         let text = match column {
             FileColumn::Modified => item.modified.map(when),

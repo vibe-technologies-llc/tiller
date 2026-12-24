@@ -2,7 +2,7 @@ use gpui::{
     AnyElement, Context, Entity, FocusHandle, FontWeight, IntoElement, Render, Role, SharedString,
     Window, div, prelude::*, px,
 };
-use tiller_client::{Action, STOP_KEY, Session, ShownJob, Tone, format};
+use tiller_client::{Action, STOP_KEY, Session, ShownJob, Tone};
 
 use crate::{
     assistant::Assistant,
@@ -63,10 +63,11 @@ impl ShownHeater {
     fn of(session: &Session, object: &str) -> Self {
         let known = session.known();
         let heater = known.printer.heater(object);
+        let degrees = known.printer.units().degrees;
 
         Self {
-            temperature: format::temperature(heater.map(|heater| heater.temperature)),
-            target: format::target(heater.map(|heater| heater.target)),
+            temperature: degrees.temperature(heater.map(|heater| heater.temperature)),
+            target: degrees.target(heater.map(|heater| heater.target)),
             is_on: heater.is_some_and(tiller_client::Heater::is_on),
             is_old: known.old_since.is_some(),
         }

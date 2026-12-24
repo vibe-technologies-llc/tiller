@@ -15,6 +15,7 @@ mod queue;
 mod recorder;
 mod roads;
 mod server;
+mod settings;
 mod setup;
 mod signing_in;
 mod timelapse;

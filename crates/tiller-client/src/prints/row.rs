@@ -36,7 +36,7 @@ impl PrintRow {
         now: Duration,
         seconds_east: impl Fn(Duration) -> i32,
     ) -> Self {
-        let when = day_and_time(print.began, now, seconds_east);
+        let when = day_and_time(print.began, now, session.units().clock, seconds_east);
         let name = print.name().to_owned();
         let outcome = print.outcome.words();
 

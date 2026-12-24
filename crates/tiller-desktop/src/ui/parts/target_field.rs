@@ -4,7 +4,7 @@ use gpui::{
     App, Context, Entity, FocusHandle, Focusable, IntoElement, Render, SharedString, Task, Window,
     div, prelude::*, px,
 };
-use tiller_client::{Scale, TypedTarget};
+use tiller_client::{Degrees, Scale, TypedTarget};
 
 use crate::{
     connection::{Answer, Outcome},
@@ -25,6 +25,7 @@ pub struct TargetField {
     name: SharedString,
     reported: f64,
     scale: Scale,
+    degrees: Degrees,
     refused: Option<SharedString>,
     target: TypedTarget,
     text: Entity<TextField>,
@@ -72,6 +73,7 @@ impl TargetField {
             name,
             reported,
             scale,
+            degrees: Degrees::default(),
             refused: None,
             target: TypedTarget::default(),
             text,
@@ -92,6 +94,13 @@ impl TargetField {
         }
     }
 
+    pub fn measure_in(&mut self, degrees: Degrees, cx: &mut Context<Self>) {
+        if self.degrees != degrees {
+            self.degrees = degrees;
+            self.forget(cx);
+        }
+    }
+
     pub fn refuse(&mut self, reason: Option<SharedString>, cx: &mut Context<Self>) {
         if self.refused != reason {
             self.text
@@ -102,11 +111,15 @@ impl TargetField {
     }
 
     pub fn has_a_problem(&self) -> bool {
-        self.target.problem(self.scale).is_some()
+        self.problem().is_some()
+    }
+
+    fn problem(&self) -> Option<String> {
+        self.target.problem(self.scale, self.degrees)
     }
 
     fn write(&mut self, cx: &mut Context<Self>) {
-        let shown = self.target.text(self.reported, self.scale);
+        let shown = self.target.text(self.reported, self.scale, self.degrees);
 
         self.text.update(cx, |text, cx| text.set_text(shown, cx));
         cx.notify();
@@ -117,7 +130,7 @@ impl TargetField {
             return;
         }
 
-        let Some(celsius) = self.target.enter(self.scale) else {
+        let Some(celsius) = self.target.enter(self.scale, self.degrees) else {
             cx.notify();
             return;
         };
@@ -176,7 +189,7 @@ impl Render for TargetField {
         let is_focused = self.text.focus_handle(cx).is_focused(window);
         let is_typed = self.target.is_typed();
         let is_off = self.text.read(cx).text().is_empty() && !is_focused;
-        let problem = self.target.problem(self.scale);
+        let problem = self.problem();
 
         let rim = if problem.is_some() {
             skin.warning
@@ -225,7 +238,7 @@ impl Render for TargetField {
                             .w(px(22.0))
                             .pl(px(6.0))
                             .text_color(unit)
-                            .when(!is_off, |unit| unit.child("°C")),
+                            .when(!is_off, |unit| unit.child(self.degrees.sign())),
                     )
                     .child(
                         div()

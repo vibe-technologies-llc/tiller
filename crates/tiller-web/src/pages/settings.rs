@@ -1,0 +1,41 @@
+mod desk;
+mod presets;
+mod theme_editor;
+mod themes;
+mod units;
+
+use leptos::prelude::*;
+use tiller_client::Page;
+
+use self::{presets::PresetsCard, themes::ThemesCard, units::UnitsCard};
+#[cfg(debug_assertions)]
+pub use self::{
+    presets::{OfferedLine, PresetLine},
+    theme_editor::ThemeSample,
+    themes::ThemeList,
+};
+use crate::link::expect_link;
+
+#[component]
+pub fn Settings() -> impl IntoView {
+    let link = expect_link();
+
+    link.read_settings();
+    link.look_for_presets_elsewhere();
+
+    view! {
+        <h1>{Page::Settings.title()}</h1>
+        <div class="machine">
+            <div class="machine-side">
+                <ThemesCard />
+            </div>
+            <div class="machine-side">
+                <PresetsCard />
+                <UnitsCard />
+            </div>
+        </div>
+    }
+}
+
+#[cfg(test)]
+mod tests;

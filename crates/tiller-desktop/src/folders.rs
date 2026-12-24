@@ -9,6 +9,7 @@ use crate::error::DesktopError;
 const SETTINGS_FILE: &str = "desktop.toml";
 const FOLDER: &str = "tiller";
 const FILMS: &str = "films";
+const DOWNLOADS: &str = "Downloads";
 const MOVES_IT: &str = "XDG_CONFIG_HOME";
 
 pub fn settings_file() -> Result<PathBuf, DesktopError> {
@@ -23,6 +24,17 @@ pub fn films_folder() -> Option<PathBuf> {
 
 pub fn unusual_folder() -> Option<PathBuf> {
     named_by_the_environment_alone(|name| env::var_os(name))
+}
+
+pub fn downloads() -> PathBuf {
+    let home = env::home_dir().unwrap_or_else(env::temp_dir);
+    let downloads = home.join(DOWNLOADS);
+
+    if Path::is_dir(&downloads) {
+        downloads
+    } else {
+        home
+    }
 }
 
 fn named_by_the_environment_alone(named: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {

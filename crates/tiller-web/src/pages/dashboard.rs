@@ -12,6 +12,7 @@ mod temperatures;
 use leptos::prelude::*;
 use tiller_client::Page;
 
+pub use self::temperatures::follow_the_presets;
 use self::{
     extrude_and_tune::ExtrudeAndTuneCard, lights::LightsCard, macros::MacrosCard, moves::MoveCard,
     outputs::OutputsCard, print::PrintCard, setup_hint::SetupHintCard,

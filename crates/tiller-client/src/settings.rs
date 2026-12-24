@@ -1,0 +1,88 @@
+mod deed;
+mod kept;
+mod look;
+mod offered_preset;
+mod preset;
+mod preset_form;
+mod reason;
+mod shown_themes;
+mod theme;
+mod theme_form;
+mod unit_choice;
+
+use tiller_theme::{Theme, built_in, default_theme};
+
+pub use self::{
+    deed::SettingsDeed,
+    look::{Look, ThemeChoice},
+    offered_preset::OfferedPreset,
+    preset::{Preset, PresetRow},
+    preset_form::PresetForm,
+    reason::SettingsReason,
+    shown_themes::{ShownThemes, ThemeDeed, ThemeRow},
+    theme::{file_name_of_a_theme, take_in_a_theme},
+    theme_form::ThemeForm,
+    unit_choice::UnitChoice,
+};
+pub(crate) use self::{
+    kept::KeptSettings,
+    offered_preset::{Elsewhere, OtherApp},
+};
+use crate::{Units, kept::KeptReading};
+
+const LONGEST_NAME: usize = 40;
+const MOST_ALIKE: u32 = 1000;
+
+#[derive(Debug, Default)]
+pub struct Settings {
+    pub(crate) reading: KeptReading<KeptSettings>,
+    pub(crate) elsewhere: Elsewhere,
+}
+
+impl Settings {
+    pub fn is_known(&self) -> bool {
+        self.reading.kept().is_some()
+    }
+
+    pub fn problem(&self) -> Option<&str> {
+        self.reading.problem()
+    }
+
+    pub fn theme_for_all(&self) -> Theme {
+        self.kept()
+            .and_then(|kept| self.theme(kept.theme_for_all()?))
+            .unwrap_or_else(default_theme)
+    }
+
+    pub fn theme(&self, id: &str) -> Option<Theme> {
+        built_in(id).or_else(|| self.kept()?.themes().get(id).cloned())
+    }
+
+    pub(crate) fn kept(&self) -> Option<&KeptSettings> {
+        self.reading.kept()
+    }
+
+    pub(crate) fn units(&self) -> Units {
+        self.kept().map_or_default(KeptSettings::units)
+    }
+
+    pub(crate) fn lost(&mut self) {
+        self.reading.lost();
+        self.elsewhere.lost();
+    }
+}
+
+fn id_of(name: &str) -> String {
+    name.to_lowercase()
+}
+
+fn first_free(name: &str, is_taken: impl Fn(&str) -> bool) -> String {
+    if !is_taken(name) {
+        return name.to_owned();
+    }
+
+    (2..MOST_ALIKE)
+        .map(|number| format!("{name} {number}"))
+        .find(|numbered| !is_taken(numbered))
+        .unwrap_or_else(|| name.to_owned())
+}

@@ -1,5 +1,5 @@
 use leptos::prelude::*;
-use tiller_client::{Blank, ShownTemperature, Thermal};
+use tiller_client::{Blank, Preset, PresetRow, ShownTemperature, Thermal};
 
 use super::{OldTag, chart::TemperatureChart};
 use crate::{
@@ -30,6 +30,7 @@ pub fn TemperaturesCard() -> impl IntoView {
 
         view! {
             <TemperatureChart />
+            <PresetButtons />
             <ul class="thermals" aria-label="Heaters and sensors" data-old=is_old>
                 <For
                     each=move || thermals.get()
@@ -58,6 +59,26 @@ pub fn follow_the_temperature(link: Link, object: String) -> Memo<ShownTemperatu
 
 pub fn colour_of(line: usize) -> String {
     format!("--line:var(--line-{line})")
+}
+
+#[component]
+fn PresetButtons() -> impl IntoView {
+    let presets = follow_the_presets(expect_link());
+    let is_there = Memo::new(move |_| !presets.read().is_empty());
+
+    view! {
+        <Show when=move || is_there.get()>
+            <div class="cluster" role="group" aria-label=Preset::TITLE>
+                <For each=move || presets.get() key=|preset| format!("{preset:?}") let(preset)>
+                    <ActionButton action=preset.press label=preset.name spoken=Some(preset.spoken) />
+                </For>
+            </div>
+        </Show>
+    }
+}
+
+pub fn follow_the_presets(link: Link) -> Memo<Vec<PresetRow>> {
+    link.follow(Feed::Printer, PresetRow::all)
 }
 
 #[component]

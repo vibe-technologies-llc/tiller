@@ -1,7 +1,9 @@
 use std::fmt;
 
 use super::Axis;
-use crate::{Channel, MeshMisfit, QueueReason, SetupReason, TimelapseReason, format};
+use crate::{
+    Channel, MeshMisfit, QueueReason, SettingsReason, SetupReason, TimelapseReason, Warmth, format,
+};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Offer {
@@ -40,9 +42,9 @@ pub enum Reason {
     InsideAContainer,
     NotHomed(Axis),
     NoExtruder,
-    TooCold { coldest: Option<f64> },
-    TooHot { highest: f64 },
-    TooLow { lowest: f64 },
+    TooCold { coldest: Option<Warmth> },
+    TooHot { highest: Warmth },
+    TooLow { lowest: Warmth },
     TooFar { axis: Axis, from: f64, to: f64 },
     TooLong { longest: f64 },
     NotSettable,
@@ -72,6 +74,7 @@ pub enum Reason {
     Mesh(MeshMisfit),
     Setup(SetupReason),
     Timelapse(TimelapseReason),
+    Settings(SettingsReason),
 }
 
 impl Offer {
@@ -144,15 +147,11 @@ impl fmt::Display for Reason {
             Self::TooCold { coldest } => return too_cold(*coldest, formatter),
 
             Self::TooHot { highest } => {
-                return write!(formatter, "At most {}", format::target(Some(*highest)));
+                return write!(formatter, "At most {highest}");
             }
 
             Self::TooLow { lowest } => {
-                return write!(
-                    formatter,
-                    "At least {}, or off",
-                    format::target(Some(*lowest))
-                );
+                return write!(formatter, "At least {lowest}, or off");
             }
 
             Self::TooFar { axis, from, to } => {
@@ -185,6 +184,7 @@ impl fmt::Display for Reason {
             Self::Mesh(misfit) => return misfit.fmt(formatter),
             Self::Setup(reason) => return reason.fmt(formatter),
             Self::Timelapse(reason) => return reason.fmt(formatter),
+            Self::Settings(reason) => return reason.fmt(formatter),
             Self::NoSuchFile(name) => return write!(formatter, "{name} is not there anymore"),
             Self::NameTaken(name) => return write!(formatter, "There is a {name} here already"),
             Self::UnfitName(name) => return write!(formatter, "{name:?} cannot be a name"),
@@ -213,14 +213,10 @@ impl fmt::Display for Reason {
     }
 }
 
-fn too_cold(coldest: Option<f64>, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+fn too_cold(coldest: Option<Warmth>, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
     match coldest {
         None => formatter.write_str("The extruder is too cold"),
 
-        Some(coldest) => write!(
-            formatter,
-            "The extruder is colder than {}",
-            format::target(Some(coldest))
-        ),
+        Some(coldest) => write!(formatter, "The extruder is colder than {coldest}"),
     }
 }

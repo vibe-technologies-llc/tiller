@@ -2,7 +2,7 @@ use leptos::{
     ev::{FocusEvent, KeyboardEvent, MouseEvent},
     prelude::*,
 };
-use tiller_client::{Scale, TypedTarget};
+use tiller_client::{Degrees, Scale, TypedTarget, Units};
 use wasm_bindgen::JsCast as _;
 use web_sys::{Event, HtmlInputElement};
 
@@ -18,6 +18,7 @@ pub struct Entry {
     sent: RwSignal<Option<Sent>>,
     outcome: Memo<Outcome>,
     scale: Signal<Scale>,
+    units: Signal<Units>,
     refused: Signal<Option<String>>,
     on_enter: Callback<f64, Option<Sent>>,
 }
@@ -36,9 +37,20 @@ impl Entry {
             sent,
             outcome: link.outcome(sent.into()),
             scale,
+            units: link.units(),
             refused,
             on_enter,
         }
+    }
+
+    fn degrees(self) -> Degrees {
+        self.units.get().degrees
+    }
+
+    fn forget_when_the_unit_changes(self) {
+        let degrees = Memo::new(move |_| self.degrees());
+
+        Effect::watch(move || degrees.get(), move |_, _, _| self.forget(), false);
     }
 
     pub fn take(self, text: String) {
@@ -51,9 +63,11 @@ impl Entry {
         }
 
         let scale = self.scale.get_untracked();
+        let degrees = self.units.get_untracked().degrees;
+
         let Some(celsius) = self
             .target
-            .try_update(|target| target.enter(scale))
+            .try_update(|target| target.enter(scale, degrees))
             .flatten()
         else {
             return;
@@ -69,7 +83,9 @@ impl Entry {
     }
 
     pub fn text(self, reported: f64) -> String {
-        self.target.read().text(reported, self.scale.get())
+        self.target
+            .read()
+            .text(reported, self.scale.get(), self.degrees())
     }
 
     fn is_typed(self) -> bool {
@@ -77,7 +93,7 @@ impl Entry {
     }
 
     fn problem(self) -> Option<String> {
-        self.target.read().problem(self.scale.get())
+        self.target.read().problem(self.scale.get(), self.degrees())
     }
 
     fn forget(self) {
@@ -141,6 +157,7 @@ pub fn TargetField(
     let entry = Entry::new(expect_link(), scale, refused, on_enter);
 
     Effect::new(move |_| entry.heard());
+    entry.forget_when_the_unit_changes();
 
     let text = Memo::new(move |_| entry.text(reported.get()));
     let has_a_problem = Memo::new(move |_| entry.problem().is_some());
@@ -156,7 +173,9 @@ pub fn TargetField(
                     enterkeyhint="done"
                     autocomplete="off"
                     placeholder=TypedTarget::WHEN_OFF
-                    aria-label=move || format!("Target of {}, °C", name.get())
+                    aria-label=move || {
+                        format!("Target of {}, {}", name.get(), entry.degrees().sign())
+                    }
                     aria-invalid=move || has_a_problem.get().then_some("true")
                     aria-describedby=problem_id.clone()
                     readonly=move || refused.read().is_some()
@@ -168,7 +187,7 @@ pub fn TargetField(
                     on:click=move |event: MouseEvent| entry.mark_all(&event)
                 />
                 <span class="unit" aria-busy=move || is_waiting().then_some("true")>
-                    "°C"
+                    {move || entry.degrees().sign()}
                 </span>
                 <span class="target-enter">
                     <Show when=move || entry.is_typed()>
