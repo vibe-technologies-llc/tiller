@@ -77,13 +77,8 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[S] The editor's mouse menu in real browsers.** A right press lays the field under the pointer (`web.md`), checked only in a headless
   Firefox, which opens no menu. **Done when** Cut, Copy, Paste and Select all have been chosen from the menu in Firefox and Chrome, on
   Windows too, and the menu key opens it at the caret.
-- **[S] A long explanation beside the desktop editor.** In the side panel of the desktop app the explanation under a mistake is cut off at the
-  right edge. **Done when** it wraps, in the narrowest panel too.
 - **[S] The page of parts stays open with a printer set.** The desktop app started with `--page parts` jumps to the dashboard once a saved
   printer has a theme of its own, since any change at the desk replaces the page. **Done when** it stays until another page is chosen.
-- **[L] Configuration files.** The files page lists, uploads, renames and deletes them; opening one gets an editor that knows
-  Klipper's syntax, and offers to restart Klipper after saving. A file changed by somebody else meanwhile is not written
-  over unasked. In both. **Done when** `printer.cfg` can be edited and Klipper restarted from it.
 - **[S] The viewer on real files and phones.** Only made-up files, a headless Firefox and one desktop computer have been tried. **Done when**, with
   the owner present, a large file of a slicer of theirs has been turned in a phone's browser, Safari's too, and what stutters is mended.
 - **[S] The website's cameras in other browsers.** Only a headless Firefox has watched them. **Done when**, with the owner present, a
