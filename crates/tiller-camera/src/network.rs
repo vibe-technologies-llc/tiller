@@ -3,12 +3,7 @@ use std::time::Duration;
 use serde::Deserialize;
 use tiller_protocol::calls::cameras::{CameraPassword, FrameSize, InputFormat, NetworkCamera};
 
-use crate::{
-    CameraError, Programs,
-    arguments::to_look_at,
-    programs::{FFPROBE, ask},
-    words::Secrets,
-};
+use crate::{CameraError, Programs, arguments::to_look_at, programs::FFPROBE, words::Secrets};
 
 const LONGEST_LOOK: Duration = Duration::from_secs(15);
 
@@ -57,14 +52,15 @@ pub async fn look_at(
         return Ok(NetworkStream::default());
     };
 
-    let said = ask(
-        FFPROBE,
-        &ffprobe,
-        to_look_at(camera),
-        LONGEST_LOOK,
-        secrets_of(camera),
-    )
-    .await?;
+    let said = programs
+        .ask(
+            FFPROBE,
+            &ffprobe,
+            to_look_at(camera),
+            LONGEST_LOOK,
+            secrets_of(camera),
+        )
+        .await?;
 
     if !said.went_well() {
         return Err(CameraError::NetworkCamera(said.why()));

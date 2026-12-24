@@ -14,7 +14,7 @@ use crate::{
     arguments::{name_in_ffmpeg, to_try},
     choice::{offer_of, size_of},
     plan::{Encoding, Rate},
-    programs::{FFMPEG, ask},
+    programs::FFMPEG,
     words::Secrets,
 };
 
@@ -119,14 +119,16 @@ impl Trials {
     }
 
     async fn built_in(&self) -> Result<String, CameraError> {
-        let said = ask(
-            FFMPEG,
-            &self.programs.ffmpeg()?,
-            vec!["-hide_banner".into(), "-encoders".into()],
-            LONGEST_LISTING,
-            Secrets::default(),
-        )
-        .await?;
+        let said = self
+            .programs
+            .ask(
+                FFMPEG,
+                &self.programs.ffmpeg()?,
+                vec!["-hide_banner".into(), "-encoders".into()],
+                LONGEST_LISTING,
+                Secrets::default(),
+            )
+            .await?;
 
         if said.went_well() {
             Ok(said.text().to_owned())
@@ -210,14 +212,16 @@ impl Trials {
             threads: 1,
         };
 
-        let said = ask(
-            FFMPEG,
-            &self.programs.ffmpeg()?,
-            to_try(&encoding, size_of(SIZE_OF_A_TRIAL)),
-            self.within,
-            Secrets::default(),
-        )
-        .await?;
+        let said = self
+            .programs
+            .ask(
+                FFMPEG,
+                &self.programs.ffmpeg()?,
+                to_try(&encoding, size_of(SIZE_OF_A_TRIAL)),
+                self.within,
+                Secrets::default(),
+            )
+            .await?;
 
         Ok(if !said.went_well() {
             Some(said.why())

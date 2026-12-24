@@ -22,6 +22,7 @@ pub use self::{
     bounds::Bounds,
     camera::{PictureViewer, StandsReady, VideoViewer},
     cameras::{Cameras, OnTrial},
+    child::Priority,
     choice::{best_shown_as, chosen_among, encoders_for_a_film},
     error::CameraError,
     film::{Film, Filming, Turned},

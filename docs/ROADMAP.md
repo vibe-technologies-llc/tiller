@@ -27,11 +27,14 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[S] Metadata against real files.** Only OrcaSlicer's own output has been read; the other fixtures were written
   from Moonraker's patterns. Slice one model in each of Cura, PrusaSlicer, SuperSlicer, BambuStudio, Simplify3D,
   ideaMaker, KiriMoto and IceSL. **Done when** each gives what Moonraker gives, or a rule says why not.
-- **[S] The pretend ffmpeg starves on a busy machine.** `tiller-camera` starts every program at the lowest priority in a
-  group of its own, and so its tests' `ffmpeg.sh`: with 90 busy processes on 16 cores it got 7 ms of processor time in 15 s, so
-  `a_slow_viewer_slows_nobody_and_goes_on_with_a_whole_picture`, which waits for 30 pieces, runs into nextest's 30 s now and then.
-  Fewer pieces and fewer forks a frame did not help. **Done when** the pieces of that test do not depend on what else runs, the
-  priority is still tested, and it holds beside 90 busy processes.
+- **[S] A camera's program may keep its group's priority.** The kernel takes one write to any `/proc/<pid>/autogroup` in
+  100 ms from a process without privilege and answers the next with `EAGAIN`, which `child.rs` only logs. So of
+  `rpicam-vid` and `ffmpeg`, started one after the other, the second competes as a group of the usual priority. **Done when**
+  every program's group is at the lowest priority however closely they start, and a test reads two from `/proc`.
+- **[S] The time-lapse of the real ffmpeg on a starved machine.** `a_print_filmed_by_the_real_ffmpeg_plays_in_a_browser`
+  runs at the usual priority, and beside 6 busy processes a core with other builds on top (load 45 to 60 on 16 cores) 3 of
+  94 runs still ran into its 20 s wait for an event or nextest's 30 s. **Done when** it passes 50 times in a row beside 6 busy
+  processes a core, or what it waits for is found and shortened.
 - **[S] Our cameras on real hardware.** `tillerd`'s own cameras have met ffmpeg's test picture, VAAPI on one AMD chip and
   a pretend network camera. **Done when**, with the owner present, a USB camera with its controls, a Raspberry Pi's
   camera and the encoder of its board are watched as pictures and as video, and NVENC and Quick Sync where there is one.

@@ -8,7 +8,7 @@ use std::{
 
 use parking_lot::Mutex;
 use tempfile::TempDir;
-use tiller_camera::{Answer, Bounds, Cameras, Device, Finder, Programs, Trials};
+use tiller_camera::{Answer, Bounds, Cameras, Device, Finder, Priority, Programs, Trials};
 use tiller_protocol::calls::cameras::{
     CameraFormat, CameraName, CameraPhase, CameraSettings, CameraSize, CameraSource,
     CameraStanding, DeviceName, FrameSize, InputFormat,
@@ -64,7 +64,7 @@ impl Pretend {
 
         install_ffmpeg(folder.path());
 
-        let programs = Programs::in_folders([folder.path().to_owned()]);
+        let programs = programs_in(folder.path());
         let plugged = Arc::new(Plugged::default());
 
         Self {
@@ -156,6 +156,14 @@ impl Pretend {
     pub async fn until_it_is(&self, phase: CameraPhase) -> CameraStanding {
         self.until(|standing| standing.phase == phase).await
     }
+}
+
+pub fn programs_in(folder: &Path) -> Programs {
+    Programs::in_folders([folder.to_owned()]).at_priority(Priority::Inherited)
+}
+
+pub fn real_programs() -> Programs {
+    Programs::usual(None).at_priority(Priority::Inherited)
 }
 
 pub fn processes_started_in(folder: &Path) -> Vec<u32> {

@@ -2,6 +2,7 @@ use std::{fs, os::unix::fs::symlink, path::Path, time::Duration};
 
 use serde_json::{Value, json};
 use tempfile::TempDir;
+use tiller_camera::Priority;
 use tiller_config::Config;
 use tiller_machine::{Camera, Kernel, Machine, Moment, NoServiceManager};
 use tiller_protocol::{
@@ -106,7 +107,10 @@ impl Computer {
             programs,
         };
 
-        (computer, Host::new(machine))
+        (
+            computer,
+            Host::new(machine).with_programs_at(Priority::Inherited),
+        )
     }
 
     fn put(&self, name: &str, text: &str) {

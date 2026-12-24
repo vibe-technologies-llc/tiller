@@ -4,6 +4,7 @@ mod pretend;
 
 use std::{
     env, fs,
+    os::unix::ffi::OsStrExt as _,
     path::Path,
     process::Command,
     sync::Arc,
@@ -17,7 +18,10 @@ use tokio::time::timeout;
 
 use self::{
     ffmpeg::install_ffmpeg,
-    pretend::{Plugged, Pretend, bounds, device, is_running, processes_started_in, test_picture},
+    pretend::{
+        Plugged, Pretend, bounds, device, is_running, processes_started_in, programs_in,
+        real_programs, test_picture,
+    },
 };
 
 const PATIENCE: Duration = Duration::from_secs(20);
@@ -34,6 +38,21 @@ async fn until_ended(process: u32) {
         }
     })
     .await;
+}
+
+fn process_running_from(folder: &Path) -> Option<u32> {
+    let program = folder.join("ffmpeg");
+    let program = program.as_os_str().as_bytes();
+
+    fs::read_dir("/proc").unwrap().find_map(|entry| {
+        let process = entry.ok()?.file_name().to_str()?.parse().ok()?;
+        let command = fs::read(format!("/proc/{process}/cmdline")).ok()?;
+
+        command
+            .split(|byte| *byte == 0)
+            .any(|word| word == program)
+            .then_some(process)
+    })
 }
 
 #[tokio::test]
@@ -53,17 +72,48 @@ async fn one_program_serves_every_viewer_and_ends_after_the_last() {
     let [process] = pretend.started()[..] else {
         panic!("{:?}", pretend.started());
     };
-    let about = fs::read_to_string(format!("/proc/{process}/stat")).unwrap();
 
     assert_eq!(standing.viewers, 3);
     assert_eq!(standing.running.unwrap().pictures, Some(Making::Made));
-    assert_eq!(about.split(' ').nth(18), Some("19"));
 
     drop(viewers);
     pretend.until_it_is(CameraPhase::Resting).await;
     until_ended(process).await;
 
     assert_eq!(pretend.started().len(), 1);
+}
+
+#[tokio::test]
+async fn a_program_of_a_camera_runs_at_the_lowest_priority() {
+    let folder = tempfile::tempdir().unwrap();
+
+    install_ffmpeg(folder.path());
+
+    let programs = Programs::in_folders([folder.path().to_owned()]);
+    let cameras = Cameras::new(
+        programs.clone(),
+        Arc::new(Plugged::default()) as Arc<dyn Finder>,
+        Trials::new(programs, folder.path().join("nothing"), PATIENCE, None),
+        bounds(),
+        4,
+    );
+
+    cameras.keep([("one".to_owned(), test_picture())].into());
+
+    let _viewer = cameras.pictures("one").unwrap();
+    let process = soon(async {
+        loop {
+            if let Some(process) = process_running_from(folder.path()) {
+                break process;
+            }
+
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await;
+    let about = fs::read_to_string(format!("/proc/{process}/stat")).unwrap();
+
+    assert_eq!(about.split(' ').nth(18), Some("19"));
 }
 
 #[tokio::test]
@@ -452,7 +502,7 @@ async fn no_program_is_left_when_we_are_killed() {
 }
 
 async fn be_killed_while_watching(folder: &Path) {
-    let programs = Programs::in_folders([folder.to_owned()]);
+    let programs = programs_in(folder);
     let cameras = Cameras::new(
         programs.clone(),
         Arc::new(Plugged::default()) as Arc<dyn Finder>,
@@ -470,7 +520,7 @@ async fn be_killed_while_watching(folder: &Path) {
 
 #[tokio::test]
 async fn the_real_ffmpeg_gives_pictures_and_video() {
-    let programs = Programs::usual(None);
+    let programs = real_programs();
 
     if programs.ffmpeg().is_err() {
         eprintln!("skipped: there is no ffmpeg here");

@@ -2,6 +2,7 @@ use std::{fs, path::Path, time::Duration};
 
 use serde_json::{Value, json};
 use tempfile::TempDir;
+use tiller_camera::Priority;
 use tiller_config::Config;
 use tiller_machine::Machine;
 use tiller_server::{Host, Limits, RecentLog};
@@ -20,12 +21,16 @@ use crate::{
 const LIST: &str = "server.webcams.list";
 const CHANGED: &str = "notify_webcams_changed";
 
+fn no_computer() -> Host {
+    Host::new(Machine::absent()).with_programs_at(Priority::Inherited)
+}
+
 async fn with_a_camera() -> (TempDir, Printer, String) {
     with_a_camera_and(nobody_trusted(), Limits::default()).await
 }
 
 pub async fn with_a_camera_and(config: Config, limits: Limits) -> (TempDir, Printer, String) {
-    with_a_camera_on(Host::new(Machine::absent()), config, limits).await
+    with_a_camera_on(no_computer(), config, limits).await
 }
 
 async fn with_a_camera_on(
@@ -360,7 +365,7 @@ async fn an_address_written_back_changes_nothing_and_its_token_is_neither_kept_n
     )
     .unwrap();
 
-    let host = Host::new(Machine::absent()).with_log(log.clone());
+    let host = no_computer().with_log(log.clone());
     let (_programs, printer, _) = with_a_camera_on(host, logins_forced(), Limits::default()).await;
     let ada = printer.create("ada").await;
 

@@ -140,6 +140,7 @@ impl Filming {
         let mut child = start(Start {
             name: FFMPEG,
             path: &programs.ffmpeg()?,
+            priority: programs.priority(),
             arguments,
             input: Stdio::piped(),
             output,

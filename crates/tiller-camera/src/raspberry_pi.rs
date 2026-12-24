@@ -1,11 +1,6 @@
 use std::{ffi::OsString, time::Duration};
 
-use crate::{
-    Programs,
-    plan::Input,
-    programs::{RPICAM_VID, ask},
-    words::Secrets,
-};
+use crate::{Programs, plan::Input, programs::RPICAM_VID, words::Secrets};
 
 const LONGEST_LISTING: Duration = Duration::from_secs(5);
 
@@ -20,14 +15,15 @@ pub async fn modules(programs: &Programs) -> Vec<Module> {
         return Vec::new();
     };
 
-    let listing = ask(
-        RPICAM_VID,
-        &hello,
-        vec!["--list-cameras".into()],
-        LONGEST_LISTING,
-        Secrets::default(),
-    )
-    .await;
+    let listing = programs
+        .ask(
+            RPICAM_VID,
+            &hello,
+            vec!["--list-cameras".into()],
+            LONGEST_LISTING,
+            Secrets::default(),
+        )
+        .await;
 
     listing.map_or_default(|listing| listed_in(listing.text()))
 }

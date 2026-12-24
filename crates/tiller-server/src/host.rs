@@ -6,7 +6,7 @@ use std::{
 };
 
 use parking_lot::Mutex;
-use tiller_camera::Programs;
+use tiller_camera::{Priority, Programs};
 use tiller_config::{MachineSection, ServiceName, home_folder};
 use tiller_klippy::Snapshot;
 use tiller_machine::{Load, Machine, MachineError, Moment, Unit};
@@ -29,6 +29,7 @@ pub struct Host {
     way_out: WayOut,
     has_the_usual_programs: bool,
     own_program: Option<PathBuf>,
+    priority_of_programs: Priority,
     started: Instant,
 }
 
@@ -41,6 +42,7 @@ impl Host {
             way_out: WayOut::Nowhere,
             has_the_usual_programs: true,
             own_program: None,
+            priority_of_programs: Priority::default(),
             started: Instant::now(),
         }
     }
@@ -79,16 +81,26 @@ impl Host {
         }
     }
 
+    #[must_use]
+    pub fn with_programs_at(self, priority_of_programs: Priority) -> Self {
+        Self {
+            priority_of_programs,
+            ..self
+        }
+    }
+
     pub(crate) fn own_program(&self) -> Option<&Path> {
         self.own_program.as_deref()
     }
 
     pub(crate) fn programs(&self, looked_in_first: Option<&Path>) -> Programs {
-        if self.has_the_usual_programs {
+        let programs = if self.has_the_usual_programs {
             Programs::usual(looked_in_first)
         } else {
             Programs::in_folders(looked_in_first.map(Path::to_owned))
-        }
+        };
+
+        programs.at_priority(self.priority_of_programs)
     }
 
     pub(crate) fn this_computer(section: &MachineSection) -> Self {
@@ -107,6 +119,7 @@ impl Host {
             way_out: WayOut::Internet,
             has_the_usual_programs: true,
             own_program: Some(PathBuf::from(THE_PROGRAM_THAT_RUNS)),
+            priority_of_programs: Priority::default(),
             started,
         }
     }

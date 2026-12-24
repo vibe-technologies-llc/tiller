@@ -207,6 +207,7 @@ impl Shared {
                 start(Start {
                     name: RPICAM_VID,
                     path: &programs.rpicam()?,
+                    priority: programs.priority(),
                     arguments,
                     input: Stdio::null(),
                     output: Stdio::piped(),
@@ -238,6 +239,7 @@ impl Shared {
             ffmpeg: start(Start {
                 name: FFMPEG,
                 path: &ffmpeg,
+                priority: programs.priority(),
                 arguments,
                 input,
                 output: Stdio::null(),

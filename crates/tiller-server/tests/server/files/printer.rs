@@ -8,6 +8,7 @@ use std::{
 use futures_util::{SinkExt as _, StreamExt as _};
 use serde_json::{Value, json};
 use tempfile::TempDir;
+use tiller_camera::Priority;
 use tiller_config::Config;
 use tiller_machine::Machine;
 use tiller_protocol::{
@@ -482,7 +483,7 @@ impl Stopped {
 }
 
 pub fn no_computer() -> Host {
-    Host::new(Machine::absent())
+    Host::new(Machine::absent()).with_programs_at(Priority::Inherited)
 }
 
 fn write_below(folder: &Path, path: &str, contents: impl AsRef<[u8]>) {

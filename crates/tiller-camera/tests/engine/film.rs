@@ -13,7 +13,7 @@ use tiller_protocol::calls::{
 use crate::{
     PATIENCE,
     ffmpeg::install_ffmpeg,
-    pretend::{Plugged, bounds, test_picture},
+    pretend::{Plugged, bounds, programs_in, real_programs, test_picture},
     soon,
 };
 
@@ -37,7 +37,7 @@ async fn a_film_is_given_its_pictures_one_after_another() {
 
     install_ffmpeg(folder.path());
 
-    let programs = Programs::in_folders([folder.path().to_owned()]);
+    let programs = programs_in(folder.path());
     let picture = picture_of(folder.path());
     let into = folder.path().join("film");
 
@@ -73,7 +73,7 @@ async fn a_film_that_fails_says_why_in_the_words_of_ffmpeg() {
     install_ffmpeg(folder.path());
     fs::write(folder.path().join("film_fails"), "[x @ 0x5] Out of paper\n").unwrap();
 
-    let programs = Programs::in_folders([folder.path().to_owned()]);
+    let programs = programs_in(folder.path());
     let picture = picture_of(folder.path());
     let film = film_of(&picture, (Encoder::X264, None));
 
@@ -114,7 +114,7 @@ async fn without_ffmpeg_a_film_is_not_begun_but_an_upright_picture_stays_as_it_i
 
 #[tokio::test]
 async fn the_real_ffmpeg_makes_a_video_a_browser_plays() {
-    let programs = Programs::usual(None);
+    let programs = real_programs();
     let folder = tempfile::tempdir().unwrap();
 
     let Some(ffprobe) = programs.ffprobe().filter(|_| programs.ffmpeg().is_ok()) else {

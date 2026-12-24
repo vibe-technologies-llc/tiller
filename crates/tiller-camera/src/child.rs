@@ -24,6 +24,13 @@ use crate::CameraError;
 
 const LOWEST_PRIORITY: i32 = 19;
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Priority {
+    #[default]
+    Lowest,
+    Inherited,
+}
+
 pub struct Outlet {
     written_by_the_child: OwnedFd,
     address: String,
@@ -49,6 +56,7 @@ impl Outlet {
 pub struct Start<'a> {
     pub name: &'static str,
     pub path: &'a Path,
+    pub priority: Priority,
     pub arguments: Vec<OsString>,
     pub input: Stdio,
     pub output: Stdio,
@@ -59,6 +67,7 @@ pub fn start(start: Start<'_>) -> Result<Child, CameraError> {
     let Start {
         name,
         path,
+        priority,
         arguments,
         input,
         output,
@@ -73,14 +82,16 @@ pub fn start(start: Start<'_>) -> Result<Child, CameraError> {
         .stdout(output)
         .stderr(Stdio::piped())
         .kill_on_drop(true);
-    stay_in_the_background(&mut command, outlets);
+    stay_in_the_background(&mut command, priority, outlets);
 
     let child = command.spawn().map_err(|source| CameraError::NotStarted {
         program: name,
         source,
     })?;
 
-    if let Some(id) = child.id() {
+    if priority == Priority::Lowest
+        && let Some(id) = child.id()
+    {
         keep_its_group_in_the_background(id);
     }
 
@@ -88,11 +99,14 @@ pub fn start(start: Start<'_>) -> Result<Child, CameraError> {
 }
 
 #[allow(unsafe_code)]
-fn stay_in_the_background(command: &mut Command, outlets: Vec<Outlet>) {
+fn stay_in_the_background(command: &mut Command, priority: Priority, outlets: Vec<Outlet>) {
     let before_it_runs = move || {
         setsid()?;
         set_parent_process_death_signal(Some(Signal::KILL))?;
-        setpriority_process(None, LOWEST_PRIORITY)?;
+
+        if priority == Priority::Lowest {
+            setpriority_process(None, LOWEST_PRIORITY)?;
+        }
 
         for outlet in &outlets {
             fcntl_setfd(&outlet.written_by_the_child, FdFlags::empty())?;

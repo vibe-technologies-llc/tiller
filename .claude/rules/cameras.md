@@ -37,6 +37,10 @@ other streamers is in `webcams.rs` (server.md); passing their pictures on is bel
 - **`child.rs` puts it in the background**: its own session, the lowest priority for it and its autogroup (I/O priority
   follows from it), and killed by the kernel when `tillerd` dies, however that dies. This is a place where `unsafe` is
   allowed, for `pre_exec`.
+- **The priority is given with the programs** (`Programs::at_priority`, `Host::with_programs_at`), `Priority::Lowest` unless
+  said otherwise, and no setting of the owner's reaches it. Tests start theirs at `Priority::Inherited`: at the lowest one
+  an `ffmpeg`, pretended or real, gets too little of a busy machine to answer within any limit. One test keeps the default
+  and reads it from `/proc`.
 - **A program that ends, gives no first frame or falls silent is replaced** after a pause that doubles up to
   `Bounds::longest_pause`; the reason, in the program's own words, is the camera's `trouble`. If only the video cannot be
   made, the pictures go on and `trouble` says why the video does not.

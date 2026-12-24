@@ -9,7 +9,7 @@ use tokio::{io::AsyncReadExt as _, time::timeout};
 
 use crate::{
     CameraError,
-    child::{Start, start},
+    child::{Priority, Start, start},
     words::{Secrets, Words},
 };
 
@@ -26,6 +26,7 @@ const LONGEST_QUESTION: Duration = Duration::from_secs(5);
 #[derive(Clone, Debug)]
 pub struct Programs {
     folders: Vec<PathBuf>,
+    priority: Priority,
 }
 
 impl Programs {
@@ -41,7 +42,17 @@ impl Programs {
     pub fn in_folders(folders: impl IntoIterator<Item = PathBuf>) -> Self {
         Self {
             folders: folders.into_iter().collect(),
+            priority: Priority::default(),
         }
+    }
+
+    #[must_use]
+    pub fn at_priority(self, priority: Priority) -> Self {
+        Self { priority, ..self }
+    }
+
+    pub(crate) fn priority(&self) -> Priority {
+        self.priority
     }
 
     pub fn ffmpeg(&self) -> Result<PathBuf, CameraError> {
@@ -67,16 +78,71 @@ impl Programs {
             .find(|program| program.is_file())
     }
 
+    pub(crate) async fn ask(
+        &self,
+        name: &'static str,
+        program: &Path,
+        arguments: Vec<OsString>,
+        within: Duration,
+        secrets: Secrets,
+    ) -> Result<Said, CameraError> {
+        let words = Words::without(secrets);
+        let mut child = start(Start {
+            name,
+            path: program,
+            priority: self.priority,
+            arguments,
+            input: Stdio::null(),
+            output: Stdio::piped(),
+            outlets: Vec::new(),
+        })?;
+
+        let mut output = Vec::new();
+        let (answer, spoken) = (child.stdout.take(), child.stderr.take());
+
+        let hearing = async {
+            if let Some(answer) = answer {
+                let _ = answer.take(LONGEST_ANSWER).read_to_end(&mut output).await;
+            }
+        };
+        let listening = async {
+            if let Some(spoken) = spoken {
+                words.hear(spoken).await;
+            }
+        };
+
+        let status = timeout(within, async {
+            let ((), (), status) = tokio::join!(hearing, listening, child.wait());
+
+            status.ok()
+        })
+        .await
+        .ok()
+        .flatten();
+
+        if status.is_none() {
+            let _ = child.kill().await;
+        }
+
+        Ok(Said {
+            name,
+            status,
+            output,
+            words,
+        })
+    }
+
     pub async fn version(&self) -> Result<String, CameraError> {
         let ffmpeg = self.ffmpeg()?;
-        let answer = ask(
-            FFMPEG,
-            &ffmpeg,
-            ["-hide_banner", "-version"].map(OsString::from).to_vec(),
-            LONGEST_QUESTION,
-            Secrets::default(),
-        )
-        .await?;
+        let answer = self
+            .ask(
+                FFMPEG,
+                &ffmpeg,
+                ["-hide_banner", "-version"].map(OsString::from).to_vec(),
+                LONGEST_QUESTION,
+                Secrets::default(),
+            )
+            .await?;
 
         let version = answer
             .text()
@@ -107,56 +173,4 @@ impl Said {
     pub fn why(&self) -> String {
         self.words.why_it_ended(self.name, self.status)
     }
-}
-
-pub async fn ask(
-    name: &'static str,
-    program: &Path,
-    arguments: Vec<OsString>,
-    within: Duration,
-    secrets: Secrets,
-) -> Result<Said, CameraError> {
-    let words = Words::without(secrets);
-    let mut child = start(Start {
-        name,
-        path: program,
-        arguments,
-        input: Stdio::null(),
-        output: Stdio::piped(),
-        outlets: Vec::new(),
-    })?;
-
-    let mut output = Vec::new();
-    let (answer, spoken) = (child.stdout.take(), child.stderr.take());
-
-    let hearing = async {
-        if let Some(answer) = answer {
-            let _ = answer.take(LONGEST_ANSWER).read_to_end(&mut output).await;
-        }
-    };
-    let listening = async {
-        if let Some(spoken) = spoken {
-            words.hear(spoken).await;
-        }
-    };
-
-    let status = timeout(within, async {
-        let ((), (), status) = tokio::join!(hearing, listening, child.wait());
-
-        status.ok()
-    })
-    .await
-    .ok()
-    .flatten();
-
-    if status.is_none() {
-        let _ = child.kill().await;
-    }
-
-    Ok(Said {
-        name,
-        status,
-        output,
-        words,
-    })
 }
