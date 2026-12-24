@@ -2,14 +2,15 @@ use std::{net::SocketAddr, sync::Arc};
 
 use axum::{
     extract::{ConnectInfo, FromRequestParts},
-    http::request::Parts,
+    http::{Uri, request::Parts},
 };
 use tiller_protocol::Secret;
 
 use crate::{
     ApiError, App, Context,
-    access::{CameraPass, Moment, Purpose, Visitor},
+    access::{CameraPass, CameraSeen, Moment, Purpose, Visitor},
     answered::answering,
+    cameras::{address::signed_part_and_token, streamers::AtStreamer},
     cloudflare::Voucher,
 };
 
@@ -44,18 +45,51 @@ impl Caller {
     pub fn admitted_to_camera(
         &self,
         method: &str,
-        camera: &str,
+        uid: &str,
         token: Option<&Secret>,
     ) -> Result<(App, Option<CameraPass>), ApiError> {
         self.admitted(method)
             .map(|app| (app, None))
             .or_else(|refused| {
                 let pass = token
-                    .and_then(|token| self.app.access().camera_pass(token, camera, Moment::now()))
+                    .and_then(|token| self.pass_with(token, CameraSeen::Ours(uid)))
                     .ok_or(refused)?;
 
                 Ok((self.app.clone(), Some(pass)))
             })
+    }
+
+    pub fn admitted_to_streamer(
+        &self,
+        method: &str,
+        asked: &Uri,
+    ) -> Result<(App, AtStreamer, Option<CameraPass>), ApiError> {
+        let paths = &self.app.config().cameras.paths;
+        let place = |query| AtStreamer::of(paths, asked.path(), query);
+
+        let refused = match self.admitted(method) {
+            Ok(app) => {
+                let streamer = place(asked.query()).ok_or(ApiError::PathNotFound)?;
+
+                return Ok((app, streamer, None));
+            }
+
+            Err(refused) => refused,
+        };
+
+        let shown = signed_part_and_token(asked.query().unwrap_or_default());
+        let admitted = shown.and_then(|(signed, token)| {
+            let streamer = place(Some(signed))?;
+            let pass = self.pass_with(&token, CameraSeen::AtAStreamer(&streamer))?;
+
+            Some((self.app.clone(), streamer, Some(pass)))
+        });
+
+        admitted.ok_or(refused)
+    }
+
+    fn pass_with(&self, token: &Secret, camera: CameraSeen<'_>) -> Option<CameraPass> {
+        self.app.access().camera_pass(token, camera, Moment::now())
     }
 
     pub fn visitor(&self) -> Arc<Visitor> {

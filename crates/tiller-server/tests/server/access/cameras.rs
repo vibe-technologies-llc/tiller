@@ -21,7 +21,7 @@ use crate::{
 const LIST: &str = "server.webcams.list";
 const CHANGED: &str = "notify_webcams_changed";
 
-fn no_computer() -> Host {
+pub fn no_computer() -> Host {
     Host::new(Machine::absent()).with_programs_at(Priority::Inherited)
 }
 
@@ -33,7 +33,7 @@ pub async fn with_a_camera_and(config: Config, limits: Limits) -> (TempDir, Prin
     with_a_camera_on(no_computer(), config, limits).await
 }
 
-async fn with_a_camera_on(
+pub async fn with_a_camera_on(
     host: Host,
     mut config: Config,
     limits: Limits,
@@ -109,28 +109,28 @@ async fn whoever_signs_out_sees_nothing_more() {
     {}
 }
 
-fn logins_forced() -> Config {
+pub fn logins_forced() -> Config {
     let mut config = Config::default();
 
     config.access.force_logins = true;
     config
 }
 
-async fn signed_in(printer: &Printer, session: &Session) -> Client {
+pub async fn signed_in(printer: &Printer, session: &Session) -> Client {
     let socket = format!("/websocket?access_token={}", session.token);
 
     printer.connect_to(&socket, &[]).await.unwrap()
 }
 
-fn told(webcam: &Value, field: &str) -> String {
+pub fn told(webcam: &Value, field: &str) -> String {
     webcam[field].as_str().unwrap().to_owned()
 }
 
-async fn told_to(client: &mut Client) -> Value {
+pub async fn told_to(client: &mut Client) -> Value {
     client.ask(LIST, json!({})).await.unwrap()["webcams"][0].take()
 }
 
-fn token_in(address: &str) -> &str {
+pub fn token_in(address: &str) -> &str {
     address.split_once("camera_token=").unwrap().1
 }
 
@@ -338,7 +338,7 @@ async fn deleting_a_user_ends_the_address_of_a_camera_and_what_is_watched_there(
     .await;
 }
 
-fn is_kept_in(folder: &Path, words: &str) -> bool {
+pub fn is_kept_in(folder: &Path, words: &str) -> bool {
     fs::read_dir(folder).unwrap().any(|entry| {
         let entry = entry.unwrap();
 

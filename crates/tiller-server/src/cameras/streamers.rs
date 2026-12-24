@@ -1,9 +1,10 @@
 use std::{collections::BTreeMap, net::Ipv4Addr, num::NonZeroU16};
 
-use percent_encoding::percent_decode_str;
+use percent_encoding::{NON_ALPHANUMERIC, percent_decode_str, percent_encode};
 use thiserror::Error;
 use tiller_config::{Config, StreamerPath, StreamerSection};
 
+use super::address::taken_apart;
 use crate::{Registry, web};
 
 const SERVED_BESIDE_THE_REGISTRY: [&str; 9] = [
@@ -41,6 +42,50 @@ pub struct AtStreamer {
     pub path_and_query: String,
 }
 
+#[derive(Debug, PartialEq, Eq)]
+pub struct SignedPlace {
+    pub port: NonZeroU16,
+    pub path: String,
+    pub query: Vec<(String, String)>,
+}
+
+pub struct PassedOnHere {
+    pub path_and_query: String,
+    pub streamer: AtStreamer,
+}
+
+impl PassedOnHere {
+    pub fn of(address: &str, paths: &BTreeMap<StreamerPath, StreamerSection>) -> Option<Self> {
+        let is_read_in_two_ways = address.trim_start().starts_with("//")
+            || address.contains(|sign: char| sign.is_control() || sign == '\\');
+
+        if is_read_in_two_ways {
+            return None;
+        }
+
+        let path_and_query = as_a_path(address);
+        let asked = path_and_query.split('#').next().unwrap_or_default();
+        let (path, query) = match asked.split_once('?') {
+            Some((path, query)) => (path, Some(query)),
+            None => (asked, None),
+        };
+
+        let streamer = AtStreamer::of(paths, path, query)?;
+
+        Some(Self {
+            path_and_query,
+            streamer,
+        })
+    }
+}
+
+pub fn as_a_path(address: &str) -> String {
+    let address = address.trim();
+    let plain = taken_apart(address).map_or_else(|| address.to_owned(), |(plain, _)| plain);
+
+    format!("/{}", plain.trim_start_matches('/'))
+}
+
 impl AtStreamer {
     pub fn of(
         paths: &BTreeMap<StreamerPath, StreamerSection>,
@@ -68,6 +113,22 @@ impl AtStreamer {
             port: streamer.port,
             path_and_query,
         })
+    }
+
+    pub fn as_signed(&self) -> SignedPlace {
+        let (path, query) = self
+            .path_and_query
+            .split_once('?')
+            .unwrap_or((&self.path_and_query, ""));
+        let path = percent_decode_str(path).collect::<Vec<u8>>();
+
+        SignedPlace {
+            port: self.port,
+            path: percent_encode(&path, NON_ALPHANUMERIC).to_string(),
+            query: form_urlencoded::parse(query.as_bytes())
+                .into_owned()
+                .collect(),
+        }
     }
 
     pub fn authority(&self) -> String {
@@ -189,6 +250,70 @@ mod tests {
             "/webcam/./b",
         ] {
             assert_eq!(at(path, None), None, "{path}");
+        }
+    }
+
+    #[test]
+    fn an_address_is_passed_on_here_only_if_every_browser_reads_it_so() {
+        let paths = paths(json!({"/webcam": {"port": 8080}}));
+        let here = |address: &str| {
+            PassedOnHere::of(address, &paths)
+                .map(|here| (here.path_and_query, here.streamer.path_and_query))
+        };
+
+        for (address, whole, asked) in [
+            ("/webcam/?a=1", "/webcam/?a=1", "/?a=1"),
+            ("webcam", "/webcam", "/"),
+            (" /webcam/?a=1#now ", "/webcam/?a=1#now", "/?a=1"),
+            ("/webcam/?camera_token=old&a=1", "/webcam/?a=1", "/?a=1"),
+        ] {
+            assert_eq!(
+                here(address),
+                Some((whole.to_owned(), asked.to_owned())),
+                "{address}"
+            );
+        }
+
+        for address in [
+            "",
+            "//webcam/",
+            "/webcam2/",
+            "/webcam/../server/info",
+            "/webcam/.\t./server/info",
+            "/webcam\\..\\server",
+            "http://camera.lan/webcam/",
+            "http:/webcam/",
+        ] {
+            assert_eq!(here(address), None, "{address:?}");
+        }
+    }
+
+    #[test]
+    fn a_place_is_signed_alike_however_a_browser_writes_it() {
+        let signed = |path_and_query: &str| {
+            AtStreamer {
+                port: NonZeroU16::MIN,
+                path_and_query: path_and_query.to_owned(),
+            }
+            .as_signed()
+        };
+
+        for (stored, sent) in [
+            ("/?stream", "/?stream="),
+            ("/a b", "/a%20b"),
+            ("/k\u{fc}che?src=k\u{fc}che", "/k%C3%BCche?src=k%C3%BCche"),
+            ("/a?src=rtsp%3A%2F%2Fbed", "/a?src=rtsp://bed"),
+        ] {
+            assert_eq!(signed(stored), signed(sent), "{stored}");
+        }
+
+        for (stored, sent) in [
+            ("/a", "/b"),
+            ("/a?src=bed", "/a?src=door"),
+            ("/a?src=bed", "/a?src=bed&src=door"),
+            ("/a?src=bed", "/a"),
+        ] {
+            assert_ne!(signed(stored), signed(sent), "{stored}");
         }
     }
 

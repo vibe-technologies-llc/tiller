@@ -381,10 +381,12 @@ fn a_camera_token_opens_its_camera_until_a_day_has_passed_and_nothing_else() {
     let user = door.comes_with_token(ELSEWHERE, &session.access_token);
     let token = door
         .access
-        .camera_token(&user, "bed", door.now.clock)
+        .camera_token(&user, CameraSeen::Ours("bed"), door.now.clock)
         .unwrap();
     let opens = |door: &Door, token: &Secret, camera| {
-        door.access.camera_pass(token, camera, door.now).is_some()
+        door.access
+            .camera_pass(token, CameraSeen::Ours(camera), door.now)
+            .is_some()
     };
 
     assert!(opens(&door, &token, "bed"));
@@ -425,11 +427,11 @@ fn nothing_but_an_unaltered_camera_token_opens_a_camera() {
     let ticket = door.access.issue_one_shot_token(&user, door.now).unwrap();
     let token = door
         .access
-        .camera_token(&user, "bed", door.now.clock)
+        .camera_token(&user, CameraSeen::Ours("bed"), door.now.clock)
         .unwrap();
     let foreign = another
         .access
-        .camera_token(&user_elsewhere, "bed", door.now.clock)
+        .camera_token(&user_elsewhere, CameraSeen::Ours("bed"), door.now.clock)
         .unwrap();
 
     let (key_id, rest) = token.reveal().split_once('.').unwrap();
@@ -450,9 +452,9 @@ fn nothing_but_an_unaltered_camera_token_opens_a_camera() {
         ticket.reveal().to_owned(),
         foreign.reveal().to_owned(),
     ] {
-        let pass = door
-            .access
-            .camera_pass(&Secret::new(&useless), "bed", door.now);
+        let pass =
+            door.access
+                .camera_pass(&Secret::new(&useless), CameraSeen::Ours("bed"), door.now);
 
         assert!(pass.is_none(), "{useless}");
     }
@@ -505,7 +507,7 @@ fn only_a_user_whose_pictures_would_be_refused_is_given_camera_tokens() {
         assert!(!door.access.needs_camera_tokens(&visitor), "{visitor:?}");
         assert!(
             door.access
-                .camera_token(&visitor, "bed", door.now.clock)
+                .camera_token(&visitor, CameraSeen::Ours("bed"), door.now.clock)
                 .is_none()
         );
     }
@@ -517,12 +519,15 @@ async fn a_camera_token_ends_with_the_login_it_was_given_to() {
 
     let first = door.create("ada");
 
-    let opens = |door: &Door, token: &Secret| door.access.camera_pass(token, "bed", door.now);
+    let opens = |door: &Door, token: &Secret| {
+        door.access
+            .camera_pass(token, CameraSeen::Ours("bed"), door.now)
+    };
     let given = |door: &Door, session: &Session| {
         let user = door.comes_with_token(ELSEWHERE, &session.access_token);
 
         door.access
-            .camera_token(&user, "bed", door.now.clock)
+            .camera_token(&user, CameraSeen::Ours("bed"), door.now.clock)
             .unwrap()
     };
     let nobody = door.comes(ELSEWHERE, None, "");
@@ -577,14 +582,17 @@ async fn whoever_is_watching_with_a_camera_token_is_cut_off_when_its_time_is_up(
     let nobody = door.comes(ELSEWHERE, None, "");
     let token = door
         .access
-        .camera_token(&user, "bed", door.now.clock)
+        .camera_token(&user, CameraSeen::Ours("bed"), door.now.clock)
         .unwrap();
 
     door.now.steady = door.now.steady.checked_sub(SECOND).unwrap();
     door.now.clock += HOUR * 24;
     door.now.clock -= SECOND;
 
-    let pass = door.access.camera_pass(&token, "bed", door.now).unwrap();
+    let pass = door
+        .access
+        .camera_pass(&token, CameraSeen::Ours("bed"), door.now)
+        .unwrap();
 
     timeout(PATIENCE, door.access.no_longer_honours(&pass, &nobody))
         .await

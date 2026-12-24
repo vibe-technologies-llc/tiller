@@ -103,8 +103,9 @@ only for a parameter typed `Value`, which gets what was sent.
   API key leaves open connections alone, as documented. A restore has everybody judged again.
 - **A camera token opens the pictures of one camera and nothing else** (`access/camera_token.rs`, cameras.md): the ID of a user's
   signing key, an end, and that key's signature over both and the camera's `uid`. So nothing is listed anywhere, and it ends with the
-  login as the user's other tokens do. It does not name the user, since addresses get around. What is signed is a JSON list, which no
-  access token's `header.claims` can be, nor the other way round. It makes no `Visitor`: only the route of the pictures asks
+  login as the user's other tokens do. It does not name the user, since addresses get around. That of a streamer's camera holds what the
+  streamer is asked for in place of the `uid`, under a name of its own (`CameraSeen`). What is signed is a JSON list, which no
+  access token's `header.claims` can be, nor the other way round. It makes no `Visitor`: only the routes of the pictures ask
   `Access::camera_pass`, after `admit` refused. Users get one where `without_a_credential` would not let them in; a holder of the API key
   can send that with the picture, and whoever came through Cloudflare has every picture signed there. It is not tied to an
   IP address, since a browser may take IPv4 for one request and IPv6 for the next.
@@ -385,7 +386,8 @@ WebSocket upgrades included, in `Cf-Access-Jwt-Assertion`. `docs/remote.md` is t
   then the test and the notices ask its streamer directly, and the test names the streamer's address. While `tillerd` holds port 80
   itself any other relative snapshot is not asked for: we would be asking ourselves. Our own
   cameras are therefore told with whole addresses, per asker (`webcams::seen_by`), with a camera token where one is needed. Those of
-  streamers are told as they were written, without a token.
+  streamers are told as they were written, but whole and with a token to whoever needs one, if they are below such a path (cameras.md).
+  `Writer::meant_by` takes that back when a client saves the list.
 - **`/api/settings` names the first camera that is on**, where Moonraker takes one from `[octoprint_compat]`. OctoPrint
   turns a picture counter-clockwise, so a clockwise rotation is told as `rotate90` and both flips.
 

@@ -81,12 +81,12 @@ other streamers is in `webcams.rs` (server.md); passing their pictures on is bel
   (`Visitor::came_to`). Mainsail takes a path to be on port 80 and would look for our pictures there.
 - **A camera token stands in the address** (`&camera_token=`, `cameras/address.rs`) that `server.webcams.*` and `/api/settings`
   tell a user whose pictures would be refused without a login (server.md). Clients open an address again and again and put
-  a cache buster behind it, so it lasts, and is read up to a `?`. Only the pictures of the camera it names look at it: not `/webcam`,
-  not the video, and no other route. Everybody else is told plain addresses, which users copy elsewhere.
+  a cache buster behind it, so it lasts, and is read up to a `?`. Only the pictures of the camera it names look at it: not `/webcam` while that is ours,
+  not the video, and no other route. Streamers' cameras have a kind of their own (below). Everybody else is told plain addresses, which users copy elsewhere.
 - **It ends after `Limits::camera_addresses_last`**, a day, and what is watched with it ends then too. Once half of that has gone by, by
   the wall clock, whoever holds such addresses is sent `notify_webcams_changed` with new ones, so an open page goes on; one that slept
   reads the list as it connects. A client that listens to neither has to ask for the list again.
-- **No token is kept or logged.** One is taken out of an address of ours that a client writes back, also when it makes another
+- **No token is kept or logged.** One is taken out of an address that a client writes back (`webcams/written_back.rs`), also when it makes another
   camera of it. The pictures say `Referrer-Policy: no-referrer`.
 - **`best_shown_as` says how an app should show it** when the settings leave it open.
 
@@ -114,6 +114,25 @@ other streamers is in `webcams.rs` (server.md); passing their pictures on is bel
   proxies that leads back to us. No answer within `Limits::camera_picture` is a 504, a streamer that is gone a 502.
 - **What a streamer does on a GET it does for any page a browser at home shows**, as behind nginx: mjpg-streamer turns its camera's
   knobs. `path` keeps the rest of a streamer out of reach.
+
+### Where a login is needed
+
+- **A stored address below a named path is told whole and with a camera token** (`webcams::seen_by`), from the `Host` the asker came by, and only
+  to a user whose pictures would be refused without a login. Everybody else is told what is stored, letter by letter. No other address gets a
+  token: a relative one may lead to nginx on port 80, `//webcam/` names a host, and in one with a backslash or a control sign a browser
+  reads another path than we do (`PassedOnHere`). A whole one stays as it is even if it names us.
+- **Only `SERVICES_SEEN_WITH_ONE_REQUEST` get one in their stream's address.** WebRTC posts, a playlist's pieces are asked for without our query, and
+  a page is not passed on, so those would only be led away from an nginx that serves them. Their snapshot gets one.
+- **The token is bound to what the streamer is asked for**: port, path and the whole query (`AtStreamer::as_signed`), not to a record in the list. go2rtc
+  tells its cameras apart by the query alone. So two records with one address share it, and an edited or deleted record leaves the old
+  address good until it ends with the login or by age: its user may watch every named path anyway. A path that is given another port ends it.
+- **What stands before the token was signed and is all the streamer hears.** What a client puts behind it, a cache buster in Mainsail, Fluidd and OctoPrint's
+  clients, is dropped, so nobody adds `action=command`. It is signed decoded, since Mainsail decodes a whole address before it asks and
+  `URLSearchParams` writes `?stream` as `?stream=`.
+- **Written back, an address becomes what the owner wrote.** One with a token whose path and query are those stored in that field keeps
+  the stored text, whatever host it names and whether or not the token still holds, as long as it looks like one of ours. Any other below a named path is
+  stored as a path if it names the host the writer came by or our key signed its token. Another printer's address for the very same path cannot be
+  told from a renamed host once its camera is edited here, and would have ended within a day.
 
 ## Settings
 

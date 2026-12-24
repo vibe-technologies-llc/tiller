@@ -8,43 +8,73 @@ pub fn is_ours(address: &str) -> bool {
 }
 
 pub fn path_of(address: &str) -> &str {
-    address
+    host_and_path(address).1
+}
+
+pub fn host_and_path(address: &str) -> (Option<&str>, &str) {
+    let behind_a_scheme = address
         .split_once("://")
-        .and_then(|(_, rest)| rest.find('/').map(|start| &rest[start..]))
-        .unwrap_or(address)
+        .filter(|(scheme, _)| !scheme.contains(['/', '?', '#']));
+
+    match behind_a_scheme {
+        Some((_, rest)) => {
+            let (host, path) = rest.split_at(rest.find(['/', '?', '#']).unwrap_or(rest.len()));
+
+            (Some(host), path)
+        }
+
+        None => (None, address),
+    }
 }
 
 pub fn with_token(address: &str, token: &Secret) -> String {
-    let joint = if address.contains('?') { '&' } else { '?' };
+    let (asked, fragment) = split_at_the_fragment(address);
+    let joint = if asked.contains('?') { '&' } else { '?' };
 
-    format!("{address}{joint}{TOKEN}{}", token.reveal())
+    format!("{asked}{joint}{TOKEN}{}{fragment}", token.reveal())
 }
 
-pub fn without_token(address: String) -> String {
-    let Some((place, query)) = address
-        .split_once('?')
-        .filter(|_| is_ours(path_of(&address)))
-    else {
-        return address;
-    };
+pub fn taken_apart(address: &str) -> Option<(String, Secret)> {
+    let (asked, fragment) = split_at_the_fragment(address);
+    let (place, query) = asked.split_once('?')?;
+    let token = token_in(query)?;
 
     let kept = query
         .split('&')
         .filter(|said| !said.starts_with(TOKEN))
         .collect::<Vec<_>>();
 
-    if kept.is_empty() {
-        place.to_owned()
+    let plain = if kept.is_empty() {
+        format!("{place}{fragment}")
     } else {
-        format!("{place}?{}", kept.join("&"))
-    }
+        format!("{place}?{}{fragment}", kept.join("&"))
+    };
+
+    Some((plain, token))
 }
 
 pub fn token_in(query: &str) -> Option<Secret> {
-    let shown = query.split('&').find_map(|said| said.strip_prefix(TOKEN))?;
+    signed_part_and_token(query).map(|(_, token)| token)
+}
+
+pub fn signed_part_and_token(query: &str) -> Option<(&str, Secret)> {
+    let start = query
+        .match_indices(TOKEN)
+        .map(|(start, _)| start)
+        .find(|start| *start == 0 || query[..*start].ends_with('&'))?;
+
+    let signed = query[..start].trim_end_matches('&');
+    let shown = query[start + TOKEN.len()..]
+        .split('&')
+        .next()
+        .unwrap_or_default();
     let (token, _what_a_client_put_behind_it) = shown.split_once('?').unwrap_or((shown, ""));
 
-    Some(Secret::new(token))
+    Some((signed, Secret::new(token)))
+}
+
+fn split_at_the_fragment(address: &str) -> (&str, &str) {
+    address.split_at(address.find('#').unwrap_or(address.len()))
 }
 
 #[cfg(test)]
@@ -61,25 +91,77 @@ mod tests {
         token_in(query).map(|token| token.reveal().to_owned())
     }
 
+    fn without_token(address: &str) -> String {
+        taken_apart(address).unwrap().0
+    }
+
     #[test]
     fn an_address_loses_its_token_and_nothing_else() {
         let told = with_token(PLAIN, &token());
-        let without_a_query = "/tiller/camera/bed";
-        let of_somebody_else = "http://camera.lan/live?camera_token=theirs";
 
         assert_eq!(told, format!("{PLAIN}&camera_token=key.17.signature"));
-        assert_eq!(without_token(told.clone()), PLAIN);
-        assert_eq!(without_token(format!("{told}?123")), PLAIN);
+        assert_eq!(without_token(&told), PLAIN);
+        assert_eq!(without_token(&format!("{told}?123")), PLAIN);
         assert_eq!(
-            without_token(format!("{told}&timestamp=5")),
+            without_token(&format!("{told}&timestamp=5")),
             format!("{PLAIN}&timestamp=5")
         );
-        assert_eq!(without_token(PLAIN.to_owned()), PLAIN);
+        assert!(taken_apart(PLAIN).is_none());
+
+        for plain in [
+            "/tiller/camera/bed",
+            "/webcam/?",
+            "/webcam/#now",
+            "/webcam/?stream#now",
+        ] {
+            assert_eq!(without_token(&with_token(plain, &token())), plain);
+        }
+
         assert_eq!(
-            without_token(with_token(without_a_query, &token())),
-            without_a_query
+            with_token("/webcam/?stream#now", &token()),
+            "/webcam/?stream&camera_token=key.17.signature#now"
         );
-        assert_eq!(without_token(of_somebody_else.to_owned()), of_somebody_else);
+    }
+
+    #[test]
+    fn a_host_is_found_only_where_an_address_names_one() {
+        for (address, host, path) in [
+            (
+                PLAIN,
+                Some("printer.lan"),
+                "/tiller/camera/bed?action=stream",
+            ),
+            ("https://[::1]:7125?a", Some("[::1]:7125"), "?a"),
+            ("http://printer.lan", Some("printer.lan"), ""),
+            (
+                "/go2rtc/a?src=rtsp://bed/x",
+                None,
+                "/go2rtc/a?src=rtsp://bed/x",
+            ),
+        ] {
+            assert_eq!(host_and_path(address), (host, path), "{address}");
+        }
+    }
+
+    #[test]
+    fn only_what_stands_before_a_token_was_signed_with_it() {
+        for (query, signed) in [
+            (
+                "action=stream&camera_token=key.17.signature",
+                "action=stream",
+            ),
+            ("a=1&b&camera_token=key.17.signature&c=2", "a=1&b"),
+            ("camera_token=key.17.signature&c=2", ""),
+            (
+                "my_camera_token=1&camera_token=key.17.signature",
+                "my_camera_token=1",
+            ),
+        ] {
+            let (found, token) = signed_part_and_token(query).unwrap();
+
+            assert_eq!(found, signed, "{query}");
+            assert_eq!(token.reveal(), "key.17.signature", "{query}");
+        }
     }
 
     #[test]

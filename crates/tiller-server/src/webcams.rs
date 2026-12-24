@@ -1,5 +1,6 @@
 pub mod reach;
 mod stored;
+pub mod written_back;
 
 use std::{collections::HashSet, time::SystemTime};
 
@@ -15,15 +16,23 @@ use tokio::time::{Instant, timeout};
 use uuid::Uuid;
 
 use crate::{
-    Access, ApiError, App, Visitor,
+    ApiError, App, Visitor,
+    access::CameraSeen,
     cameras::{
         address::{is_ours, with_token},
         kept,
+        streamers::PassedOnHere,
     },
     way_out::Answered,
 };
 
 pub const NAMESPACE: &str = "webcams";
+const SERVICES_SEEN_WITH_ONE_REQUEST: [&str; 4] = [
+    "ipstream",
+    "mjpegstreamer",
+    "mjpegstreamer-adaptive",
+    "uv4l-mjpeg",
+];
 
 pub async fn all(app: &App) -> Result<Vec<Webcam>, ApiError> {
     let shared = app.clone();
@@ -160,7 +169,7 @@ pub fn announce(app: &App, store: &Store) -> Result<(), StoreError> {
 pub fn renew_addresses(app: &App, store: &Store) -> Result<(), StoreError> {
     let webcams = known(app.config(), store)?;
 
-    if webcams.iter().any(|webcam| is_ours(&webcam.stream_url)) {
+    if webcams.iter().any(|webcam| may_carry_a_token(app, webcam)) {
         tell(app, &webcams, |visitor| {
             app.access().needs_camera_tokens(visitor)
         });
@@ -177,23 +186,48 @@ fn tell(app: &App, webcams: &[Webcam], concerns: impl Fn(&Visitor) -> bool) {
             list: WebcamList {
                 webcams: webcams
                     .iter()
-                    .map(|webcam| seen_by(visitor, webcam.clone(), app.access(), now))
+                    .map(|webcam| seen_by(app, visitor, webcam.clone(), now))
                     .collect(),
             },
         })
     });
 }
 
-pub fn seen_by(visitor: &Visitor, webcam: Webcam, access: &Access, now: SystemTime) -> Webcam {
-    let token = is_ours(&webcam.stream_url)
-        .then(|| access.camera_token(visitor, &webcam.uid, now))
+pub fn seen_by(app: &App, visitor: &Visitor, webcam: Webcam, now: SystemTime) -> Webcam {
+    if is_ours(&webcam.stream_url) {
+        return one_of_ours_seen_by(app, visitor, webcam, now);
+    }
+
+    let told = |address: &str| {
+        let site = visitor.came_to()?;
+        let here = PassedOnHere::of(address, &app.config().cameras.paths)?;
+        let seen = CameraSeen::AtAStreamer(&here.streamer);
+        let token = app.access().camera_token(visitor, seen, now)?;
+
+        Some(with_token(
+            &format!("{site}{}", here.path_and_query),
+            &token,
+        ))
+    };
+
+    let stream_url = is_seen_with_one_request(&webcam)
+        .then(|| told(&webcam.stream_url))
         .flatten();
+    let snapshot_url = told(&webcam.snapshot_url);
 
-    let addressed = |address: String| {
-        if !is_ours(&address) {
-            return address;
-        }
+    Webcam {
+        stream_url: stream_url.unwrap_or(webcam.stream_url),
+        snapshot_url: snapshot_url.unwrap_or(webcam.snapshot_url),
+        ..webcam
+    }
+}
 
+fn one_of_ours_seen_by(app: &App, visitor: &Visitor, webcam: Webcam, now: SystemTime) -> Webcam {
+    let token = app
+        .access()
+        .camera_token(visitor, CameraSeen::Ours(&webcam.uid), now);
+
+    let addressed = |address: &str| {
         let whole = format!("{}{address}", visitor.came_to().unwrap_or_default());
 
         match &token {
@@ -203,10 +237,22 @@ pub fn seen_by(visitor: &Visitor, webcam: Webcam, access: &Access, now: SystemTi
     };
 
     Webcam {
-        stream_url: addressed(webcam.stream_url),
-        snapshot_url: addressed(webcam.snapshot_url),
+        stream_url: addressed(&webcam.stream_url),
+        snapshot_url: addressed(&webcam.snapshot_url),
         ..webcam
     }
+}
+
+fn may_carry_a_token(app: &App, webcam: &Webcam) -> bool {
+    let is_passed_on = |address| PassedOnHere::of(address, &app.config().cameras.paths).is_some();
+
+    is_ours(&webcam.stream_url)
+        || is_passed_on(&webcam.stream_url)
+        || is_passed_on(&webcam.snapshot_url)
+}
+
+fn is_seen_with_one_request(webcam: &Webcam) -> bool {
+    SERVICES_SEEN_WITH_ONE_REQUEST.contains(&webcam.service.as_str())
 }
 
 pub fn save(store: &Store, webcam: &Webcam) -> Result<(), StoreError> {

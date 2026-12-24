@@ -39,7 +39,7 @@ use self::{
     visitor::{Credentials, Guest, Pass, whereabouts},
 };
 pub use self::{
-    camera_token::CameraPass,
+    camera_token::{CameraPass, CameraSeen, TokenWritten},
     error::{AccessError, Refusal},
     moment::Moment,
     visitor::Visitor,
@@ -314,7 +314,12 @@ impl Access {
         self.key_for_camera_tokens(visitor).is_some()
     }
 
-    pub fn camera_token(&self, visitor: &Visitor, camera: &str, now: SystemTime) -> Option<Secret> {
+    pub fn camera_token(
+        &self,
+        visitor: &Visitor,
+        camera: CameraSeen<'_>,
+        now: SystemTime,
+    ) -> Option<Secret> {
         let key_id = self.key_for_camera_tokens(visitor)?;
         let roster = self.roster.read();
 
@@ -328,7 +333,23 @@ impl Access {
         ))
     }
 
-    pub fn camera_pass(&self, token: &Secret, camera: &str, now: Moment) -> Option<CameraPass> {
+    pub fn whose_camera_token(&self, token: &Secret) -> TokenWritten {
+        match camera_token::Parts::of(token) {
+            Some(parts) if self.roster.read().signer_with(parts.key_id).is_some() => {
+                TokenWritten::ByOurKey
+            }
+
+            Some(_) => TokenWritten::LikeOurs,
+            None => TokenWritten::BySomebodyElse,
+        }
+    }
+
+    pub fn camera_pass(
+        &self,
+        token: &Secret,
+        camera: CameraSeen<'_>,
+        now: Moment,
+    ) -> Option<CameraPass> {
         let roster = self.roster.read();
 
         camera_token::pass_for(token, camera, now, |key_id| roster.signer_with(key_id))

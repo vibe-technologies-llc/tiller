@@ -98,9 +98,7 @@ pub fn routes(section: &CamerasSection) -> Router<App> {
 }
 
 async fn from_a_streamer(caller: Caller, uri: Uri) -> Result<Response, ApiError> {
-    let app = caller.admitted(METHOD)?;
-    let asked = AtStreamer::of(&app.config().cameras.paths, uri.path(), uri.query())
-        .ok_or(ApiError::PathNotFound)?;
+    let (app, asked, pass) = caller.admitted_to_streamer(METHOD, &uri)?;
 
     let place =
         app.cameras()
@@ -112,7 +110,7 @@ async fn from_a_streamer(caller: Caller, uri: Uri) -> Result<Response, ApiError>
 
     let watcher = Watcher {
         visitor: caller.visitor(),
-        pass: None,
+        pass,
     };
     let head = head_for(&opened, asked.port)?;
     let (pieces, mut waiting) = channel(1);

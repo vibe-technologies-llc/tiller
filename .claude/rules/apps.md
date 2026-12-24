@@ -248,7 +248,8 @@ browser has every control someone in the native app has.
   brings the `Onlooker`: the host it came by, whether over https, and what it can play. `plays_addresses` is for a browser, which loads what
   an address names by itself.
 - **No credential goes to another host.** `CameraPlace` tells ours from elsewhere, takes `http` and `https` alone, and a relative
-  address is ours only below a path of `[cameras.paths]`, else port 80 of the printer.
+  address is ours only below a path of `[cameras.paths]`, else port 80 of the printer. A whole one with a camera token, below such a path at the
+  host we are connected to, is ours too, and is asked for with our own login instead.
 - **Falling back is the onlooker's**: `give_up_the_video_of` one camera, for its trouble or since the picture never moved, and the feed
   becomes pictures with the reason. A changed setting and opening the page try the video again. In `Standing` a `trouble` while the camera
   starts or is live means that only its video cannot be made. `VideoHope` says when that is so: at once if it came while somebody watched, only

@@ -3,17 +3,21 @@ use std::{net::SocketAddr, sync::Arc, time::Duration};
 use parking_lot::Mutex;
 use serde_json::{Value, json};
 use tiller_config::Config;
-use tiller_server::{App, Limits, NamedPathError, Registry, ServerError};
+use tiller_server::{App, Limits, NamedPathError, RecentLog, Registry, ServerError};
 use tokio::{
     io::{AsyncReadExt as _, AsyncWriteExt as _},
     net::{TcpListener, TcpSocket, TcpStream},
     sync::watch,
     time::{sleep, timeout},
 };
+use tracing_subscriber::{EnvFilter, fmt::layer, layer::SubscriberExt as _, registry};
 
 use crate::access::{
-    bench::{KEY, PATIENCE, Printer, nobody_trusted},
-    cameras::{Watching, head_at, status_at, with_a_camera_and},
+    bench::{Client, KEY, PATIENCE, Printer, Session, nobody_trusted},
+    cameras::{
+        Watching, head_at, is_kept_in, logins_forced, no_computer, signed_in, status_at, token_in,
+        told, told_to, with_a_camera_and,
+    },
 };
 
 const PART: &str = "--frame\r\nContent-Type: image/jpeg\r\nContent-Length: 4\r\n\r\nJPEG\r\n";
@@ -519,4 +523,382 @@ async fn a_path_of_ours_and_our_own_port_keep_it_from_starting() {
         Some(ServerError::NamedPath(NamedPathError::LeadsToUs { .. }))
     ));
     assert!(start(json!({"/webcam": {"port": 8080}, "/webcam/2": {"port": 8081}})).is_none());
+}
+
+const STREAM_STORED: &str = "/webcam/?action=stream";
+const SNAPSHOT_STORED: &str = "/webcam/?action=snapshot";
+const POST: &str = "server.webcams.post_item";
+
+async fn with_a_door_at(printer: &Printer) {
+    store_a_door(printer, STREAM_STORED, SNAPSHOT_STORED).await;
+}
+
+async fn store_a_door(printer: &Printer, stream: &str, snapshot: &str) {
+    printer
+        .with_key(
+            "POST /server/webcams/item",
+            json!({"name": "door", "stream_url": stream, "snapshot_url": snapshot}),
+        )
+        .await;
+}
+
+async fn stored_as(printer: &Printer, name: &str) -> (String, String) {
+    let listed = printer
+        .with_key("GET /server/webcams/list", json!({}))
+        .await;
+    let webcam = listed["webcams"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|webcam| webcam["name"] == name)
+        .unwrap();
+
+    (told(webcam, "stream_url"), told(webcam, "snapshot_url"))
+}
+
+async fn ada_told_of_a_door(printer: &Printer) -> (Session, Client, Value) {
+    let ada = printer.create("ada").await;
+    let mut client = signed_in(printer, &ada).await;
+
+    with_a_door_at(printer).await;
+
+    let webcam = told_to(&mut client).await;
+
+    (ada, client, webcam)
+}
+
+#[tokio::test]
+async fn a_signed_in_user_is_told_an_address_that_shows_a_streamers_camera_until_signing_out() {
+    let streamer = PretendStreamer::start().await;
+    let printer = Printer::start(streamer.at_webcam(logins_forced()), Limits::default()).await;
+    let (ada, _client, webcam) = ada_told_of_a_door(&printer).await;
+
+    let stream = told(&webcam, "stream_url");
+    let snapshot = told(&webcam, "snapshot_url");
+
+    assert!(stream.starts_with(&at(&printer, "/webcam/?action=stream&camera_token=")));
+    assert_eq!(status_at(&at(&printer, SNAPSHOT_STORED)).await, 401);
+
+    for behind in ["", "&bypassCache=1766500000000", "&at=1", "?2"] {
+        assert_eq!(status_at(&format!("{snapshot}{behind}")).await, 200);
+    }
+
+    let (_, settings) = printer.with_token("GET /api/settings", &ada.token).await;
+    let for_octoprint = settings["webcam"]["streamUrl"].as_str().unwrap();
+
+    assert_eq!(status_at(for_octoprint).await, 200);
+
+    streamer.is_watched_by(0).await;
+
+    let mut watching = Watching::at(&stream).await;
+
+    watching.sees(PART).await;
+    streamer.is_watched_by(1).await;
+
+    assert!(
+        streamer
+            .asked()
+            .iter()
+            .all(|asked| !asked.contains("token") && !asked.contains(token_in(&stream)))
+    );
+    assert_eq!(
+        streamer.lines_asked()[..4],
+        ["GET /?action=snapshot HTTP/1.1"; 4]
+    );
+
+    let (status, _) = printer.with_token("POST /access/logout", &ada.token).await;
+
+    assert_eq!(status, 200);
+
+    watching.until_cut_off().await;
+    streamer.is_watched_by(0).await;
+
+    assert_eq!(status_at(&stream).await, 401);
+    assert_eq!(status_at(&snapshot).await, 401);
+}
+
+#[tokio::test]
+async fn the_address_of_a_streamers_camera_opens_nothing_else() {
+    let streamer = PretendStreamer::start().await;
+    let config = named(
+        logins_forced(),
+        json!({
+            "/webcam": {"port": streamer.address.port()},
+            "/garden": {"port": streamer.address.port(), "path": "/garden"},
+        }),
+    );
+    let (_programs, printer, uid) = with_a_camera_and(config, Limits::default()).await;
+    let ada = printer.create("ada").await;
+
+    let mut client = signed_in(&printer, &ada).await;
+
+    with_a_door_at(&printer).await;
+
+    let listed = client.ask("server.webcams.list", json!({})).await.unwrap();
+    let of = |name: &str| {
+        listed["webcams"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|webcam| (webcam["name"] == "door") == (name == "door"))
+            .unwrap()
+    };
+    let snapshot = told(of("door"), "snapshot_url");
+    let token = token_in(&snapshot);
+    let of_ours = told(of("ours"), "snapshot_url");
+
+    assert_eq!(status_at(&snapshot).await, 200);
+    assert_eq!(status_at(&of_ours).await, 200);
+
+    let mut altered = token.to_owned();
+
+    let last = altered.pop().unwrap();
+
+    altered.insert(altered.len() - 1, if last == 'x' { 'y' } else { 'x' });
+
+    let asked_before = streamer.asked().len();
+
+    for path in [
+        format!("/webcam/?action=snapshot&camera_token={altered}"),
+        format!("/webcam/?action=stream&camera_token={token}"),
+        format!("/webcam/?action=snapshot&action=stream&camera_token={token}"),
+        format!("/webcam/?camera_token={token}&action=snapshot"),
+        format!("/webcam/other?action=snapshot&camera_token={token}"),
+        format!("/garden/?action=snapshot&camera_token={token}"),
+        format!(
+            "/webcam/?action=snapshot&camera_token={}",
+            token_in(&of_ours)
+        ),
+        format!("/webcam/?action=snapshot&token={token}"),
+        format!("/webcam/?action=snapshot&access_token={token}"),
+        format!("/tiller/camera/{uid}?action=snapshot&camera_token={token}"),
+        format!("/server/webcams/list?action=snapshot&camera_token={token}"),
+    ] {
+        assert_eq!(status_at(&at(&printer, &path)).await, 401, "{path}");
+    }
+
+    assert_eq!(streamer.asked().len(), asked_before);
+}
+
+#[tokio::test]
+async fn the_address_of_a_streamers_camera_ends_with_its_age_and_the_next_is_told_before() {
+    let streamer = PretendStreamer::start().await;
+    let limits = Limits {
+        camera_addresses_last: Duration::from_secs(2),
+        look_at_camera_addresses_every: Duration::from_millis(10),
+        ..Limits::default()
+    };
+
+    let printer = Printer::start(streamer.at_webcam(logins_forced()), limits).await;
+    let (_ada, mut client, webcam) = ada_told_of_a_door(&printer).await;
+    let stream = told(&webcam, "stream_url");
+
+    let mut watching = Watching::at(&stream).await;
+
+    watching.sees(PART).await;
+
+    let next = timeout(PATIENCE, async {
+        loop {
+            let change = client.hears("notify_webcams_changed").await;
+            let next = told(&change[0]["webcams"][0], "stream_url");
+
+            if next != stream {
+                return next;
+            }
+        }
+    })
+    .await
+    .unwrap();
+
+    assert_eq!(status_at(&next).await, 200);
+
+    watching.until_cut_off().await;
+
+    assert_eq!(status_at(&stream).await, 401);
+}
+
+#[tokio::test]
+async fn only_an_address_that_surely_leads_here_is_told_with_a_token() {
+    let streamer = PretendStreamer::start().await;
+    let printer = Printer::start(streamer.at_webcam(logins_forced()), Limits::default()).await;
+    let ada = printer.create("ada").await;
+
+    let mut client = signed_in(&printer, &ada).await;
+
+    for elsewhere in [
+        "/webcam2/?action=stream",
+        "//webcam/?action=stream",
+        "/webcam/../server/info",
+        "http://camera.lan/webcam/?action=stream",
+        "",
+    ] {
+        store_a_door(&printer, elsewhere, elsewhere).await;
+
+        let webcam = told_to(&mut client).await;
+
+        assert_eq!(told(&webcam, "stream_url"), elsewhere);
+        assert_eq!(told(&webcam, "snapshot_url"), elsewhere);
+    }
+
+    for service in ["webrtc-go2rtc", "hlsstream", "iframe"] {
+        printer
+            .with_key(
+                "POST /server/webcams/item",
+                json!({
+                    "name": "door",
+                    "service": service,
+                    "stream_url": STREAM_STORED,
+                    "snapshot_url": SNAPSHOT_STORED,
+                }),
+            )
+            .await;
+
+        let webcam = told_to(&mut client).await;
+
+        assert_eq!(told(&webcam, "stream_url"), STREAM_STORED);
+        assert_eq!(status_at(&told(&webcam, "snapshot_url")).await, 200);
+    }
+}
+
+#[tokio::test]
+async fn whoever_needs_no_login_is_told_the_address_of_a_streamers_camera_as_it_was_written() {
+    let streamer = PretendStreamer::start().await;
+    let printer = Printer::start(streamer.at_webcam(Config::default()), Limits::default()).await;
+    let (_ada, _client, to_ada_at_home) = ada_told_of_a_door(&printer).await;
+    let mut trusted = printer.connect().await;
+
+    for webcam in [to_ada_at_home, told_to(&mut trusted).await] {
+        assert_eq!(told(&webcam, "stream_url"), STREAM_STORED);
+        assert_eq!(told(&webcam, "snapshot_url"), SNAPSHOT_STORED);
+    }
+
+    let (_, settings) = printer.send("GET /api/settings", &[], "").await;
+
+    assert_eq!(settings["webcam"]["streamUrl"], STREAM_STORED);
+}
+
+#[tokio::test]
+async fn through_a_tunnel_the_address_of_a_streamers_camera_is_told_with_https() {
+    let streamer = PretendStreamer::start().await;
+    let printer = Printer::start(streamer.at_webcam(logins_forced()), Limits::default()).await;
+    let (ada, _client, _) = ada_told_of_a_door(&printer).await;
+
+    let (_, listed) = printer
+        .send(
+            "GET /server/webcams/list",
+            &[
+                ("authorization", &format!("Bearer {}", ada.token)),
+                ("x-forwarded-proto", "https"),
+            ],
+            "",
+        )
+        .await;
+    let snapshot = told(&listed["result"]["webcams"][0], "snapshot_url");
+    let here = snapshot.replacen("https://", "http://", 1);
+
+    assert!(snapshot.starts_with("https://"), "{snapshot}");
+    assert_eq!(status_at(&here).await, 200);
+}
+
+#[tokio::test]
+async fn an_address_of_a_streamers_camera_written_back_is_stored_as_the_owner_wrote_it() {
+    let log = RecentLog::default();
+
+    tracing::subscriber::set_global_default(
+        registry()
+            .with(EnvFilter::new("info,tiller_server=trace"))
+            .with(layer().with_ansi(false).with_writer(log.clone())),
+    )
+    .unwrap();
+
+    let streamer = PretendStreamer::start().await;
+    let host = no_computer().with_log(log.clone());
+
+    let printer =
+        Printer::start_on(host, streamer.at_webcam(logins_forced()), Limits::default()).await;
+    let ada = printer.create("ada").await;
+
+    let mut client = signed_in(&printer, &ada).await;
+
+    let stored = ("webcam/?action=stream#now", " /webcam/?src=rtsp://bed/a");
+
+    store_a_door(&printer, stored.0, stored.1).await;
+
+    let webcam = told_to(&mut client).await;
+    let stream = told(&webcam, "stream_url");
+    let snapshot = told(&webcam, "snapshot_url");
+    let token = token_in(&snapshot).to_owned();
+    let (key_and_end, signature) = token.rsplit_once('.').unwrap();
+    let here = printer.address.to_string();
+
+    assert_eq!(status_at(&snapshot).await, 200);
+
+    for changed in [
+        (here.as_str(), here.as_str()),
+        (here.as_str(), "printer.local"),
+        ("http://", "https://"),
+        (signature, "altered"),
+        (key_and_end, "gone.1"),
+    ] {
+        let mut written = webcam.clone();
+
+        written["stream_url"] = json!(stream.replace(changed.0, changed.1));
+        written["snapshot_url"] = json!(snapshot.replace(changed.0, changed.1));
+
+        client.ask(POST, written).await.unwrap();
+
+        assert_eq!(
+            stored_as(&printer, "door").await,
+            (stored.0.to_owned(), stored.1.to_owned()),
+            "{changed:?}"
+        );
+    }
+
+    client
+        .ask(
+            POST,
+            json!({"name": "copy", "stream_url": stream, "snapshot_url": format!("{snapshot}&n=1")}),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(
+        stored_as(&printer, "copy").await,
+        (
+            stored.0.to_owned(),
+            "/webcam/?src=rtsp://bed/a&n=1".to_owned()
+        )
+    );
+
+    for elsewhere in [
+        "http://camera.lan/webcam/?action=stream&camera_token=theirs",
+        "http://camera.lan/webcam/?action=stream",
+        "/webcam2/?camera_token=theirs",
+        "/webcam/?action=stream&n=2",
+    ] {
+        client
+            .ask(POST, json!({"name": "door", "stream_url": elsewhere}))
+            .await
+            .unwrap();
+
+        assert_eq!(stored_as(&printer, "door").await.0, elsewhere);
+    }
+
+    let moved = stream.replace("/webcam/", "/webcam2/");
+
+    client
+        .ask(POST, json!({"name": "door", "stream_url": moved}))
+        .await
+        .unwrap();
+
+    assert_eq!(
+        stored_as(&printer, "door").await.0,
+        at(&printer, "/webcam2/?action=stream#now")
+    );
+
+    let written = String::from_utf8(log.text().unwrap()).unwrap();
+
+    assert!(!is_kept_in(&printer.at(""), signature));
+    assert!(written.contains("a client connected"), "{written}");
+    assert!(!written.contains(signature), "{written}");
 }

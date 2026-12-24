@@ -13,9 +13,9 @@ use uuid::Uuid;
 
 use crate::{
     ApiError, App, Context, Registry, RegistryError, Route,
-    cameras::{address::without_token, kept},
+    cameras::kept,
     params::ParamsError,
-    webcams::{self, reach},
+    webcams::{self, reach, written_back::Writer},
 };
 
 pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
@@ -76,12 +76,7 @@ pub async fn run(app: &App) -> Infallible {
 }
 
 fn seen_by_whoever_asked(context: &Context, webcam: Webcam) -> Webcam {
-    webcams::seen_by(
-        &context.visitor,
-        webcam,
-        context.app.access(),
-        SystemTime::now(),
-    )
+    webcams::seen_by(&context.app, &context.visitor, webcam, SystemTime::now())
 }
 
 fn with_uid<'a>(known: &'a [Webcam], uid: &str) -> Result<&'a Webcam, ApiError> {
@@ -115,12 +110,20 @@ fn replace<T>(field: &mut T, said: Option<T>) {
     }
 }
 
-fn posted(known: &[Webcam], asked: PostWebcam) -> Result<Webcam, ApiError> {
+fn posted(writer: &Writer<'_>, asked: PostWebcam) -> Result<Webcam, ApiError> {
+    let known = writer.known;
     let existing = match (&asked.uid, &asked.name) {
         (Some(uid), _) => Some(with_uid(known, uid)?),
         (None, Some(name)) => named(known, name),
         (None, None) => return Err(ParamsError::Missing("name").into()),
     };
+
+    let stream_url = asked
+        .stream_url
+        .map(|written| writer.meant_by(written, existing.map(|webcam| &*webcam.stream_url)));
+    let snapshot_url = asked
+        .snapshot_url
+        .map(|written| writer.meant_by(written, existing.map(|webcam| &*webcam.snapshot_url)));
 
     let mut webcam = match existing {
         Some(existing) => {
@@ -143,8 +146,7 @@ fn posted(known: &[Webcam], asked: PostWebcam) -> Result<Webcam, ApiError> {
 
         None => Webcam::new(
             asked.name.clone().ok_or(ParamsError::Missing("name"))?,
-            asked
-                .stream_url
+            stream_url
                 .clone()
                 .ok_or(ParamsError::Missing("stream_url"))?,
             WebcamSource::Database,
@@ -159,11 +161,8 @@ fn posted(known: &[Webcam], asked: PostWebcam) -> Result<Webcam, ApiError> {
     replace(&mut webcam.icon, asked.icon);
     replace(&mut webcam.target_fps, asked.target_fps);
     replace(&mut webcam.target_fps_idle, asked.target_fps_idle);
-    replace(&mut webcam.stream_url, asked.stream_url.map(without_token));
-    replace(
-        &mut webcam.snapshot_url,
-        asked.snapshot_url.map(without_token),
-    );
+    replace(&mut webcam.stream_url, stream_url);
+    replace(&mut webcam.snapshot_url, snapshot_url);
     replace(&mut webcam.flip_horizontal, asked.flip_horizontal);
     replace(&mut webcam.flip_vertical, asked.flip_vertical);
     replace(&mut webcam.rotation, asked.rotation);
@@ -218,8 +217,16 @@ async fn get_item(context: Context, asked: GetWebcam) -> Result<WebcamItem, ApiE
 }
 
 async fn post_item(context: Context, asked: PostWebcam) -> Result<WebcamItem, ApiError> {
+    let app = context.app.clone();
+    let visitor = context.visitor.clone();
+
     change(&context, move |store, known| {
-        let webcam = posted(known, asked)?;
+        let writer = Writer {
+            app: &app,
+            visitor: &visitor,
+            known,
+        };
+        let webcam = posted(&writer, asked)?;
 
         let Some(ours) = kept::all(store)?.remove(&webcam.uid) else {
             webcams::save(store, &webcam)?;

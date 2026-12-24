@@ -81,8 +81,9 @@ once you name the path and the streamer's port in `tiller.toml`:
   send something to it. Choose the MJPEG stream instead.
 - **What a browser cannot show by itself has a link to its own address**: WebRTC above all, HLS outside Safari, and a camera at a
   plain `http` address while you came by `https`. For smoother video of such a camera, let `tillerd` show it as a network camera.
-- **It asks for the same login as everything else**, and the streamer never sees it. With forced logins Mainsail and
-  Fluidd cannot show such a camera yet, only `tillerd`'s own.
+- **It asks for the same login as everything else**, and the streamer never sees it. If you force logins, set the camera
+  up with the path alone, `/webcam/?action=stream`: whoever signs in is then told a whole address that shows it, as for
+  `tillerd`'s own cameras, and your setting stays as you wrote it. This works for MJPEG, plain video and snapshots, not for HLS.
 - **A path `tillerd` uses itself**, such as `/server`, or its own port keeps it from starting, and it says so.
 
 ## Good to know
@@ -92,7 +93,8 @@ once you name the path and the streamer's port in `tiller.toml`:
   It is good for a day at most and ends when that user signs out. An open page gets the next one by itself; one copied
   into another program stops working. Whoever has the address sees the camera until then, so do not pass it on. Mainsail has
   no login of its own.
-- **Behind nginx** the path `/tiller/` has to be passed on like `/server/` and `/printer/`, WebSockets included.
+- **Behind nginx** the path `/tiller/` has to be passed on like `/server/` and `/printer/`, WebSockets included. So does every path
+  you name under `[cameras.paths]`: remove nginx's own rule for it, or nginx hands the streamer the address meant for `tillerd`.
 - **A network camera's password** is kept in `tillerd`'s store and never shown or logged, but while the camera is
   watched other users of the same computer can see it in the list of programs.
 - **Another ffmpeg**: name its folder in `tiller.toml`. It is looked in before `/usr/local/bin` and `/usr/bin`.

@@ -20,7 +20,7 @@ use tiller_protocol::{
 };
 
 use crate::{
-    Access, ApiError, App, Visitor, app::MOONRAKER_VERSION, arguments::Arguments, caller::Caller,
+    ApiError, App, Visitor, app::MOONRAKER_VERSION, arguments::Arguments, caller::Caller,
     files::GCODES, params, webcams,
 };
 
@@ -237,11 +237,11 @@ async fn login(caller: Caller) -> Result<Json<Value>, ApiError> {
     })))
 }
 
-fn camera_of(webcams: Vec<Webcam>, visitor: &Visitor, access: &Access) -> Value {
+fn camera_of(app: &App, webcams: Vec<Webcam>, visitor: &Visitor) -> Value {
     let shown = webcams
         .into_iter()
         .find(|webcam| webcam.enabled)
-        .map(|webcam| webcams::seen_by(visitor, webcam, access, SystemTime::now()));
+        .map(|webcam| webcams::seen_by(app, visitor, webcam, SystemTime::now()));
     let shown = shown.as_ref();
 
     let (turns_back, turns_over) = match shown.map(|webcam| webcam.rotation) {
@@ -280,7 +280,7 @@ async fn settings(caller: Caller) -> Result<Json<Value>, ApiError> {
             },
         },
         "feature": {"sdSupport": false, "temperatureGraph": false},
-        "webcam": camera_of(webcams, &caller.visitor(), app.access()),
+        "webcam": camera_of(&app, webcams, &caller.visitor()),
     })))
 }
 

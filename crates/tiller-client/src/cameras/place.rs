@@ -2,6 +2,7 @@ use super::Onlooker;
 
 const PLAIN: &str = "http://";
 const PROTECTED: &str = "https://";
+const LETS_IN: &str = "camera_token=";
 
 #[derive(Clone, Debug, Hash, PartialEq, Eq)]
 pub enum CameraPlace {
@@ -18,7 +19,10 @@ impl CameraPlace {
         }
 
         if is_whole(written) {
-            return Some(Self::Elsewhere(written.to_owned()));
+            return Some(
+                told_by_the_server(written, passed_on, onlooker)
+                    .map_or_else(|| Self::Elsewhere(written.to_owned()), Self::AtTheServer),
+            );
         }
 
         if written.contains("://") || written.starts_with("//") {
@@ -72,7 +76,42 @@ impl CameraPlace {
 pub(super) fn needs_the_paths(written: &str) -> bool {
     let written = written.trim();
 
-    !written.is_empty() && !written.contains("://")
+    !written.is_empty() && (!written.contains("://") || written.contains(LETS_IN))
+}
+
+fn told_by_the_server(written: &str, passed_on: &[String], onlooker: &Onlooker) -> Option<String> {
+    let (_, rest) = written.split_once("://")?;
+    let (host, path) = rest.split_at(rest.find('/')?);
+    let (place, query) = path.split_once('?')?;
+
+    let is_told = query.split('&').any(|said| said.starts_with(LETS_IN));
+    let is_here = name_in(host).eq_ignore_ascii_case(name_in(&onlooker.host));
+
+    if !is_told || !is_here || !passed_on.iter().any(|name| is_below(path, name)) {
+        return None;
+    }
+
+    let kept = query
+        .split('&')
+        .filter(|said| !said.starts_with(LETS_IN))
+        .collect::<Vec<_>>();
+
+    Some(if kept.is_empty() {
+        place.to_owned()
+    } else {
+        format!("{place}?{}", kept.join("&"))
+    })
+}
+
+fn name_in(host: &str) -> &str {
+    if let Some(bracketed) = host.strip_prefix('[') {
+        return bracketed.split(']').next().unwrap_or_default();
+    }
+
+    match host.split_once(':') {
+        Some((name, port)) if !port.contains(':') => name,
+        _ => host,
+    }
 }
 
 fn is_whole(written: &str) -> bool {
@@ -119,6 +158,48 @@ mod tests {
                 "http://printer.local/webcam2/?action=stream".to_owned()
             ))
         );
+    }
+
+    #[test]
+    fn a_whole_address_the_server_told_with_a_token_is_asked_for_with_our_own_login() {
+        for (told, path) in [
+            (
+                "https://printer.local/webcam/?action=stream&camera_token=k.1.s",
+                "/webcam/?action=stream",
+            ),
+            (
+                "http://Printer.local:7125/webcam/?camera_token=k.1.s",
+                "/webcam/",
+            ),
+        ] {
+            assert_eq!(
+                place(told),
+                Some(CameraPlace::AtTheServer(path.to_owned())),
+                "{told}"
+            );
+            assert!(needs_the_paths(told));
+        }
+
+        for elsewhere in [
+            "http://camera.lan/webcam/?action=stream&camera_token=k.1.s",
+            "http://printer.local/webcam2/?action=stream&camera_token=k.1.s",
+            "http://printer.local:7125/webcam/?action=stream",
+        ] {
+            assert_eq!(
+                place(elsewhere),
+                Some(CameraPlace::Elsewhere(elsewhere.to_owned()))
+            );
+        }
+    }
+
+    #[test]
+    fn an_address_of_ipv6_is_known_with_and_without_its_port() {
+        for host in ["[fe80::1]:7125", "[fe80::1]"] {
+            assert_eq!(name_in(host), "fe80::1");
+        }
+
+        assert_eq!(name_in("fe80::a:1"), "fe80::a:1");
+        assert_eq!(name_in("printer.local:80"), "printer.local");
     }
 
     #[test]
