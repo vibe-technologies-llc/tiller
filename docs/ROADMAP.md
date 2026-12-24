@@ -29,9 +29,9 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 
 ## Files and jobs
 
-- **[S] Metadata against real files.** Only OrcaSlicer's own output has been read; the other fixtures were written
-  from Moonraker's patterns. Slice one model in each of Cura, PrusaSlicer, SuperSlicer, BambuStudio, Simplify3D,
-  ideaMaker, KiriMoto and IceSL. **Done when** each gives what Moonraker gives, or a rule says why not.
+- **[S] Metadata and thumbnails out of a slicer's own window.** OrcaSlicer, PrusaSlicer, SuperSlicer, BambuStudio, CuraEngine and Kiri:Moto have been read as run from
+  the command line, which draws no thumbnail. Simplify3D, ideaMaker and IceSL want a payment or a licence accepted. **Done when**, with files the owner has or
+  makes, each gives what Moonraker gives, thumbnails too, or a rule says why not.
 - **[S] The time-lapse of the real ffmpeg on a starved machine.** `a_print_filmed_by_the_real_ffmpeg_plays_in_a_browser`
   runs at the usual priority, and beside 6 busy processes a core with other builds on top (load 45 to 60 on 16 cores) 3 of
   94 runs still ran into its 20 s wait for an event or nextest's 30 s. **Done when** it passes 50 times in a row beside 6 busy
@@ -45,9 +45,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 
 ## Purging and Klipper macros
 
-- **[S] Cura's brim when nobody chose one.** Cura writes only the settings that were changed, and a brim is what it makes
-  by default, under the name of a skirt, so such a brim may be taken for a skirt. **Done when** a file of Cura's own with an
-  untouched profile has been looked at and its brim is within the bounds.
 - **[S] Purging on a real Klipper.** `TILLER_PURGE`, `TILLER_PARK` and `TILLER_MESH` have only met our own model of
   Klipper's checks. Run them in Klipper's batch mode, then on a printer with its owner present. **Done when** a mesh, a
   park, a line and a blob work cleanly on a rectangular bed and on a delta.
