@@ -337,6 +337,20 @@ impl Access {
         ))
     }
 
+    pub(crate) fn playlist_signer(
+        &self,
+        pass: &CameraPass,
+    ) -> Option<impl Fn(CameraSeen<'_>) -> Secret + use<>> {
+        if pass.resource != Some(crate::cameras::playlist::Resource::Playlist) {
+            return None;
+        }
+
+        let signer = self.roster.read().signer_with(&pass.key_id)?.clone();
+        let end = pass.end;
+
+        Some(move |camera: CameraSeen<'_>| camera_token::issue_until(&signer, camera, end))
+    }
+
     pub fn whose_camera_token(&self, token: &Secret) -> TokenWritten {
         match camera_token::Parts::of(token) {
             Some(parts) if self.roster.read().signer_with(parts.key_id).is_some() => {

@@ -2,7 +2,7 @@ use std::{convert::Infallible, io, num::NonZeroU16};
 
 use axum::{
     Router,
-    body::{Body, Bytes, HttpBody as _},
+    body::{Body, Bytes, HttpBody as _, to_bytes},
     extract::Request,
     http::{
         HeaderMap, HeaderValue, StatusCode, Uri,
@@ -23,14 +23,18 @@ use tokio::{
         OwnedSemaphorePermit,
         mpsc::{Sender, channel},
     },
+    task::spawn_blocking,
     time::timeout,
 };
 
 use super::watching::{METHOD, NOT_KEPT, NOT_NAMED_TO_OTHERS, Watcher, until_watching_ends};
 use crate::{
-    ApiError, App,
+    AccessError, ApiError, App, Refusal,
     caller::Caller,
-    cameras::streamers::AtStreamer,
+    cameras::{
+        playlist::{self, Resource},
+        streamers::AtStreamer,
+    },
     way_out::{OUR_NAME, Opened, open},
 };
 
@@ -71,6 +75,17 @@ pub enum StreamerError {
     NoPictures { port: NonZeroU16 },
     #[error("at most {most} streams of streamers are passed on at once")]
     TooManyWatched { most: usize },
+    #[error(
+        "the playlist from the streamer on port {port} could not be read within {largest} bytes"
+    )]
+    PlaylistUnreadable {
+        port: NonZeroU16,
+        largest: usize,
+        #[source]
+        source: axum::Error,
+    },
+    #[error("the streamer on port {port} gave an invalid or unsupported playlist")]
+    InvalidPlaylist { port: NonZeroU16 },
 }
 
 impl StreamerError {
@@ -80,6 +95,8 @@ impl StreamerError {
             | Self::Unaskable { .. }
             | Self::BrokenOff { .. }
             | Self::Refused { .. }
+            | Self::PlaylistUnreadable { .. }
+            | Self::InvalidPlaylist { .. }
             | Self::NoPictures { .. } => StatusCode::BAD_GATEWAY,
 
             Self::TookTooLong { .. } => StatusCode::GATEWAY_TIMEOUT,
@@ -112,7 +129,16 @@ async fn from_a_streamer(caller: Caller, uri: Uri) -> Result<Response, ApiError>
         visitor: caller.visitor(),
         pass,
     };
-    let head = head_for(&opened, asked.port)?;
+    let resource = watcher.pass.as_ref().and_then(|pass| pass.resource);
+    let mut head = head_for(&opened, asked.port, resource)?;
+
+    if resource == Some(Resource::Playlist) {
+        let body = playlist_body(&app, &watcher, opened, place, uri.path(), asked.port).await?;
+
+        head.insert(CONTENT_LENGTH, body.len().into());
+        return Ok((head, body).into_response());
+    }
+
     let (pieces, mut waiting) = channel(1);
 
     tokio::spawn(pass_on(app, watcher, opened, place, pieces));
@@ -156,7 +182,11 @@ async fn answer_to(app: &App, asked: &AtStreamer) -> Result<Opened, StreamerErro
         })?
 }
 
-fn head_for(opened: &Opened, port: NonZeroU16) -> Result<HeaderMap, StreamerError> {
+fn head_for(
+    opened: &Opened,
+    port: NonZeroU16,
+    resource: Option<Resource>,
+) -> Result<HeaderMap, StreamerError> {
     let status = opened.answer.status();
 
     if status != StatusCode::OK {
@@ -167,7 +197,22 @@ fn head_for(opened: &Opened, port: NonZeroU16) -> Result<HeaderMap, StreamerErro
         .answer
         .headers()
         .get(CONTENT_TYPE)
-        .filter(|kind| kind.to_str().is_ok_and(shows_a_camera))
+        .filter(|kind| {
+            kind.to_str().is_ok_and(|kind| match resource {
+                Some(Resource::Playlist) => PLAYLISTS.contains(&media_type(kind).as_str()),
+                Some(Resource::Key) => media_type(kind) == "application/octet-stream",
+
+                Some(Resource::Media) => {
+                    let kind = media_type(kind);
+
+                    kind.starts_with("video/")
+                        || kind.starts_with("audio/")
+                        || kind == "application/octet-stream"
+                }
+
+                None => shows_a_camera(kind),
+            })
+        })
         .cloned()
         .ok_or(StreamerError::NoPictures { port })?;
 
@@ -196,13 +241,16 @@ fn head_for(opened: &Opened, port: NonZeroU16) -> Result<HeaderMap, StreamerErro
     Ok(head)
 }
 
-fn shows_a_camera(kind: &str) -> bool {
-    let kind = kind
-        .split(';')
+fn media_type(kind: &str) -> String {
+    kind.split(';')
         .next()
         .unwrap_or_default()
         .trim()
-        .to_ascii_lowercase();
+        .to_ascii_lowercase()
+}
+
+fn shows_a_camera(kind: &str) -> bool {
+    let kind = media_type(kind);
 
     let is_a_picture = kind.starts_with("image/") && kind != PICTURE_WITH_SCRIPTS;
 
@@ -210,6 +258,44 @@ fn shows_a_camera(kind: &str) -> bool {
         || kind.starts_with("video/")
         || kind == PICTURE_AFTER_PICTURE
         || PLAYLISTS.contains(&kind.as_str())
+}
+
+async fn playlist_body(
+    app: &App,
+    watcher: &Watcher,
+    Opened { answer, connection }: Opened,
+    place: OwnedSemaphorePermit,
+    path: &str,
+    port: NonZeroU16,
+) -> Result<String, ApiError> {
+    let within = app.limits().camera_picture;
+    let refused = || AccessError::Refused(Refusal::Unknown);
+    let rewriting = async {
+        let reading = to_bytes(Body::new(answer.into_body()), playlist::LARGEST);
+        let bytes = tokio::select! {
+            read = reading => read.map_err(|source| StreamerError::PlaylistUnreadable { port, largest: playlist::LARGEST, source })?,
+            never = connection => match never {},
+        };
+        let pass = watcher.pass.as_ref().ok_or_else(refused)?;
+        let sign = app.access().playlist_signer(pass).ok_or_else(refused)?;
+        let path = path.to_owned();
+        let shared = app.clone();
+
+        spawn_blocking(move || {
+            let _place = place;
+            let text = str::from_utf8(&bytes).ok()?;
+
+            playlist::rewritten(text, &path, &shared.config().cameras.paths, sign)
+        })
+        .await
+        .map_err(|_| ApiError::HandlerPanicked)?
+        .ok_or_else(|| StreamerError::InvalidPlaylist { port }.into())
+    };
+
+    tokio::select! {
+        () = until_watching_ends(app, watcher) => Err(refused().into()),
+        result = timeout(within, rewriting) => result.map_err(|_| StreamerError::TookTooLong { port, seconds: within.as_secs() })?,
+    }
 }
 
 async fn pass_on(

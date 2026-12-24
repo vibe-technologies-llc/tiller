@@ -49,6 +49,7 @@ struct Claims {
     token_type: TokenKind,
 }
 
+#[derive(Clone)]
 pub struct Signer {
     id: String,
     key: SigningKey,

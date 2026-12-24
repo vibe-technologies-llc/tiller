@@ -74,16 +74,20 @@ once you name the path and the streamer's port in `tiller.toml`:
 
 - **The streamer has to run on the same computer.** For a camera elsewhere, enter its whole address in Mainsail or Fluidd,
   or let `tillerd` show it as a network camera.
-- **Mainsail looks for such a path on port 80.** If `tillerd` serves another port, enter the whole address:
-  `http://printer.local:7125/webcam/?action=stream`.
+- **Mainsail looks for such a path on port 80.** Without forced logins, if `tillerd` serves another port, enter the
+  whole address, for example `http://printer.local:7125/webcam/?action=stream`.
 - **`/webcam` is otherwise `tillerd`'s own first camera.** Once you name it here, it is the streamer's.
 - **Only pictures and video are passed on**, and only for watching: no pages of the streamer, and no WebRTC, which has to
   send something to it. Choose the MJPEG stream instead.
 - **What a browser cannot show by itself has a link to its own address**: WebRTC above all, HLS outside Safari, and a camera at a
   plain `http` address while you came by `https`. For smoother video of such a camera, let `tillerd` show it as a network camera.
-- **It asks for the same login as everything else**, and the streamer never sees it. If you force logins, set the camera
-  up with the path alone, `/webcam/?action=stream`: whoever signs in is then told a whole address that shows it, as for
-  `tillerd`'s own cameras, and your setting stays as you wrote it. This works for MJPEG, plain video and snapshots, not for HLS.
+- **If you force logins, store the path alone**, for example `/webcam/?action=stream`. Whoever signs in gets a
+  whole address at the site they came by. The streamer never sees the login. If you store a whole address, it
+  gets a camera token only where the scheme, host and port match that site exactly.
+- **For HLS**, choose HLS in the camera settings and give the path to the playlist, for example
+  `/go2rtc/stream.m3u8?src=bed`. Where a login is needed, keep the other playlists, keys and pieces in the
+  same folder as the playlist that names them or below it. Use simple file names and paths without a host.
+  If a player stops after a day, reopen the camera to get a fresh address.
 - **A path `tillerd` uses itself**, such as `/server`, or its own port keeps it from starting, and it says so.
 
 ## Good to know

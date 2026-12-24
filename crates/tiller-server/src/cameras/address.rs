@@ -1,6 +1,7 @@
 use tiller_protocol::Secret;
 
 const FOLDER: &str = "/tiller/camera/";
+const HLS: &str = "hls_token=";
 const TOKEN: &str = "camera_token=";
 
 pub fn is_ours(address: &str) -> bool {
@@ -28,20 +29,28 @@ pub fn host_and_path(address: &str) -> (Option<&str>, &str) {
 }
 
 pub fn with_token(address: &str, token: &Secret) -> String {
+    with_named_token(address, token, TOKEN)
+}
+
+pub fn with_hls_token(address: &str, token: &Secret) -> String {
+    with_named_token(address, token, HLS)
+}
+
+fn with_named_token(address: &str, token: &Secret, name: &str) -> String {
     let (asked, fragment) = split_at_the_fragment(address);
     let joint = if asked.contains('?') { '&' } else { '?' };
 
-    format!("{asked}{joint}{TOKEN}{}{fragment}", token.reveal())
+    format!("{asked}{joint}{name}{}{fragment}", token.reveal())
 }
 
 pub fn taken_apart(address: &str) -> Option<(String, Secret)> {
     let (asked, fragment) = split_at_the_fragment(address);
     let (place, query) = asked.split_once('?')?;
-    let token = token_in(query)?;
+    let token = token_in(query).or_else(|| hls_parts(query).map(|(_, token, _)| token))?;
 
     let kept = query
         .split('&')
-        .filter(|said| !said.starts_with(TOKEN))
+        .filter(|said| !said.starts_with(TOKEN) && !said.starts_with(HLS))
         .collect::<Vec<_>>();
 
     let plain = if kept.is_empty() {
@@ -58,19 +67,25 @@ pub fn token_in(query: &str) -> Option<Secret> {
 }
 
 pub fn signed_part_and_token(query: &str) -> Option<(&str, Secret)> {
+    parts(query, TOKEN).map(|(signed, token, _)| (signed, token))
+}
+
+pub fn hls_parts(query: &str) -> Option<(&str, Secret, &str)> {
+    parts(query, HLS)
+}
+
+fn parts<'a>(query: &'a str, name: &str) -> Option<(&'a str, Secret, &'a str)> {
     let start = query
-        .match_indices(TOKEN)
+        .match_indices(name)
         .map(|(start, _)| start)
         .find(|start| *start == 0 || query[..*start].ends_with('&'))?;
 
     let signed = query[..start].trim_end_matches('&');
-    let shown = query[start + TOKEN.len()..]
-        .split('&')
-        .next()
-        .unwrap_or_default();
+    let rest = &query[start + name.len()..];
+    let (shown, behind) = rest.split_once('&').unwrap_or((rest, ""));
     let (token, _what_a_client_put_behind_it) = shown.split_once('?').unwrap_or((shown, ""));
 
-    Some((signed, Secret::new(token)))
+    Some((signed, Secret::new(token), behind))
 }
 
 fn split_at_the_fragment(address: &str) -> (&str, &str) {

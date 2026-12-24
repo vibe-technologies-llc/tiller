@@ -2,6 +2,7 @@ pub mod address;
 mod devices;
 pub mod kept;
 pub mod outcomes;
+pub mod playlist;
 pub mod streamers;
 
 use std::{

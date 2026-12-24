@@ -10,7 +10,11 @@ use crate::{
     ApiError, App, Context,
     access::{CameraPass, CameraSeen, Moment, Purpose, Visitor},
     answered::answering,
-    cameras::{address::signed_part_and_token, streamers::AtStreamer},
+    cameras::{
+        address::{hls_parts, signed_part_and_token},
+        playlist::{Resource, with_reload},
+        streamers::AtStreamer,
+    },
     cloudflare::Voucher,
 };
 
@@ -77,7 +81,22 @@ impl Caller {
             Err(refused) => refused,
         };
 
-        let shown = signed_part_and_token(asked.query().unwrap_or_default());
+        let query = asked.query().unwrap_or_default();
+
+        if let Some((signed, token, behind)) = hls_parts(query) {
+            let admitted = Resource::of(&token).and_then(|resource| {
+                let streamer = place(Some(signed))?;
+                let camera = CameraSeen::Hls(resource, asked.path(), &streamer);
+                let pass = self.pass_with(&token, camera)?;
+                let target = with_reload(streamer, behind, resource)?;
+
+                Some((self.app.clone(), target, Some(pass)))
+            });
+
+            return admitted.ok_or(refused);
+        }
+
+        let shown = signed_part_and_token(query);
         let admitted = shown.and_then(|(signed, token)| {
             let streamer = place(Some(signed))?;
             let pass = self.pass_with(&token, CameraSeen::AtAStreamer(&streamer))?;

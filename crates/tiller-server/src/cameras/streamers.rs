@@ -18,7 +18,7 @@ const SERVED_BESIDE_THE_REGISTRY: [&str; 9] = [
     "tiller",
     "websocket",
 ];
-const CREDENTIALS_IN_A_QUERY: [&str; 3] = ["token", "access_token", "camera_token"];
+const CREDENTIALS_IN_A_QUERY: [&str; 4] = ["token", "access_token", "camera_token", "hls_token"];
 
 #[derive(Debug, PartialEq, Eq, Error)]
 pub enum NamedPathError {
@@ -86,17 +86,25 @@ pub fn as_a_path(address: &str) -> String {
     format!("/{}", plain.trim_start_matches('/'))
 }
 
+pub fn named_path<'a>(
+    paths: &'a BTreeMap<StreamerPath, StreamerSection>,
+    path: &str,
+) -> Option<&'a StreamerPath> {
+    paths
+        .keys()
+        .filter(|name| name.rest_of(path).is_some())
+        .max_by_key(|name| name.as_str().len())
+}
+
 impl AtStreamer {
     pub fn of(
         paths: &BTreeMap<StreamerPath, StreamerSection>,
         path: &str,
         query: Option<&str>,
     ) -> Option<Self> {
-        let (streamer, rest) = paths
-            .iter()
-            .filter_map(|(named, streamer)| Some((streamer, named.rest_of(path)?)))
-            .min_by_key(|(_, rest)| rest.len())
-            .filter(|(_, rest)| !climbs(rest))?;
+        let named = named_path(paths, path)?;
+        let streamer = &paths[named];
+        let rest = named.rest_of(path).filter(|rest| !climbs(rest))?;
 
         let folder = streamer.path.as_ref().map_or("", StreamerPath::as_str);
         let path = match (folder, rest) {

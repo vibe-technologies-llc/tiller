@@ -8,7 +8,10 @@ use super::{
     tokens::{Signer, seconds},
 };
 use crate::{
-    cameras::streamers::{AtStreamer, SignedPlace},
+    cameras::{
+        playlist::Resource,
+        streamers::{AtStreamer, SignedPlace},
+    },
     until::until,
 };
 
@@ -20,6 +23,7 @@ const LONGEST_TOKEN: usize = 512;
 pub enum CameraSeen<'a> {
     Ours(&'a str),
     AtAStreamer(&'a AtStreamer),
+    Hls(Resource, &'a str, &'a AtStreamer),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -32,6 +36,8 @@ pub enum TokenWritten {
 pub struct CameraPass {
     pub(super) key_id: String,
     until: Instant,
+    pub(super) end: u64,
+    pub resource: Option<Resource>,
 }
 
 impl CameraPass {
@@ -41,12 +47,19 @@ impl CameraPass {
 }
 
 pub fn issue(signer: &Signer, camera: CameraSeen<'_>, now: SystemTime, lasts: Duration) -> Secret {
-    let key_id = signer.id();
-    let until = seconds(now + lasts);
+    issue_until(signer, camera, seconds(now + lasts))
+}
 
+pub fn issue_until(signer: &Signer, camera: CameraSeen<'_>, until: u64) -> Secret {
+    let key_id = signer.id();
     let signature = signer.sign(&what_is_signed(key_id, camera, until));
 
-    Secret::new(format!("{key_id}.{until}.{signature}"))
+    let token = format!("{key_id}.{until}.{signature}");
+
+    match camera {
+        CameraSeen::Hls(resource, ..) => Secret::new(format!("{token}.{}", resource.name())),
+        _ => Secret::new(token),
+    }
 }
 
 pub fn pass_for<'a>(
@@ -64,10 +77,17 @@ pub fn pass_for<'a>(
         .checked_sub(seconds(now.clock))
         .filter(|left| *left > 0)?;
 
+    let (signature, resource) = match camera {
+        CameraSeen::Hls(resource, ..) => (signature.rsplit_once('.')?.0, Some(resource)),
+        _ => (signature, None),
+    };
+
     signer_with(key_id)?
         .has_signed(&what_is_signed(key_id, camera, until), signature)
         .then(|| CameraPass {
             key_id: key_id.to_owned(),
+            end: until,
+            resource,
             until: now.steady + Duration::from_secs(left),
         })
 }
@@ -100,6 +120,18 @@ impl<'a> Parts<'a> {
 fn what_is_signed(key_id: &str, camera: CameraSeen<'_>, until: u64) -> String {
     match camera {
         CameraSeen::Ours(uid) => json!([SIGNED_FOR_OURS, key_id, uid, until]),
+
+        CameraSeen::Hls(resource, path, streamer) => {
+            json!([
+                "tiller hls",
+                key_id,
+                resource.name(),
+                path,
+                streamer.port,
+                streamer.path_and_query,
+                until
+            ])
+        }
 
         CameraSeen::AtAStreamer(streamer) => {
             let SignedPlace { port, path, query } = streamer.as_signed();

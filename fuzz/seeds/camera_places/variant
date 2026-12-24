@@ -1,0 +1,3 @@
+hls
+#EXT-X-STREAM-INF:BANDWIDTH=200
+other/variant.m3u8

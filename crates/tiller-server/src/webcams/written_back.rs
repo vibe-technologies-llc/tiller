@@ -33,7 +33,8 @@ impl Writer<'_> {
         let may_be_told_by_us = is_told_here || whose != TokenWritten::BySomebodyElse;
 
         if may_be_told_by_us
-            && let Some(stored) = before.filter(|stored| is_the_same_place(stored, path))
+            && let Some(stored) =
+                before.filter(|stored| **stored == plain || is_the_same_place(stored, path))
         {
             return stored.to_owned();
         }

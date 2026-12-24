@@ -105,10 +105,11 @@ other streamers is in `webcams.rs` (server.md); passing their pictures on is bel
   is read out of the registry and the website's files; the first names of plain axum routes stand in
   `SERVED_BESIDE_THE_REGISTRY`, so a new one is added there, and the pages in `web.rs`, which a test compares with `Page::ALL`.
 - **The streamer gets a request we wrote**: `GET`, path, query, our name. No header of the client's goes along, so neither a credential nor
-  an address can, and `token`, `access_token` and `camera_token` are taken out of the query. A `HEAD` asks with a `GET`, which
+  an address can, and `token`, `access_token`, `camera_token` and `hls_token` are taken out of the query. A `HEAD` asks with a `GET`, which
   streamers know. Anything else is a 405: WebRTC posts, and is not passed on.
-- **Only a 200 with pictures, video or a playlist comes back**, under a head of ours: its type and length are the streamer's, its
-  cookies and redirects are dropped. Any other type or status is a 502.
+- **Only a 200 with pictures, video or a playlist comes back**, also audio and binary pieces with the right HLS token.
+  The head is ours. We keep the type and length unless we rewrite the playlist, and drop cookies and redirects.
+  Any other type or status is a 502.
 - **It still says `Content-Security-Policy: sandbox` and `nosniff`**, since Firefox shows a page of HTML that comes as a part of
   `multipart/x-mixed-replace`, and would run its scripts with the rights of whoever is signed in. With `sandbox` it runs none.
 - **It ends like our own pictures**, with the right to `tiller.cameras.watch` and with `tillerd`. Only a few pieces of at most
@@ -120,22 +121,48 @@ other streamers is in `webcams.rs` (server.md); passing their pictures on is bel
 
 ### Where a login is needed
 
-- **A stored address below a named path is told whole and with a camera token** (`webcams::seen_by`), from the `Host` the asker came by, and only
-  to a user whose pictures would be refused without a login. Everybody else is told what is stored, letter by letter. No other address gets a
-  token: a relative one may lead to nginx on port 80, `//webcam/` names a host, and in one with a backslash or a control sign a browser
-  reads another path than we do (`PassedOnHere`). A whole one stays as it is even if it names us.
-- **Only `SERVICES_SEEN_WITH_ONE_REQUEST` get one in their stream's address.** WebRTC posts, a playlist's pieces are asked for without our query, and
-  a page is not passed on, so those would only be led away from an nginx that serves them. Their snapshot gets one.
+- **A stored path below a named path is told whole and with a camera token** (`webcams::seen_by`), from the `Host` the asker
+  came by, and only to a user whose pictures would be refused without a login. Everybody else is told what is stored,
+  letter by letter. `//webcam/` names a host and a browser can read a backslash or a control sign another way (`PassedOnHere`).
+- **A whole address must start with the very same scheme and authority**, port and spelling included, as
+  `Visitor::came_to`. Only its path and query go into the address we build at that site. A name accepted by `hosts.rs`
+  or `server.allowed_hosts` tells us nothing about where the viewer would go. Their localhost, local addresses,
+  the machine's name and its `.local` name may lead elsewhere. Behind a proxy even the scheme and ports can differ.
+  The Cloudflare door still checks each request and a visitor vouched for there needs no camera token.
+- **A stream gets one for `SERVICES_SEEN_WITH_ONE_REQUEST` or `hlsstream`.** WebRTC posts and pages are not passed on.
+  Their snapshots still get one.
 - **The token is bound to what the streamer is asked for**: port, path and the whole query (`AtStreamer::as_signed`), not to a record in the list. go2rtc
   tells its cameras apart by the query alone. So two records with one address share it, and an edited or deleted record leaves the old
   address good until it ends with the login or by age: its user may watch every named path anyway. A path that is given another port ends it.
-- **What stands before the token was signed and is all the streamer hears.** What a client puts behind it, a cache buster in Mainsail, Fluidd and OctoPrint's
+- **For a single request what stands before the token was signed and is all the streamer hears.** What a client puts behind it, a cache buster in Mainsail, Fluidd and OctoPrint's
   clients, is dropped, so nobody adds `action=command`. It is signed decoded, since Mainsail decodes a whole address before it asks and
   `URLSearchParams` writes `?stream` as `?stream=`.
 - **Written back, an address becomes what the owner wrote.** One with a token whose path and query are those stored in that field keeps
   the stored text, whatever host it names and whether or not the token still holds, as long as it looks like one of ours. Any other below a named path is
   stored as a path if it names the host the writer came by or our key signed its token. Another printer's address for the very same path cannot be
   told from a renamed host once its camera is edited here, and would have ended within a day.
+
+### HLS
+
+- **Each address in a playlist is a new request.** Mainsail's `Hlsstreamer` and Fluidd's `HlsstreamCamera` pass an
+  address to hls.js without a loader that adds login headers, or set the video's `src` for native playback as in Safari.
+  hls.js resolves references against the containing playlist (`M3U8Parser.resolve`), as HLS specifies.
+  A non-empty relative path replaces the last name and loses the query. A reload uses the playlist address again.
+  Same-site cookies can travel with a request, but there is no login cookie of ours and no reliance on cross-site cookies.
+- **`hls_token` stays in the address.** Our website sets the video's `src` where the browser plays HLS. The client
+  takes `camera_token` out to ask for pictures with its own login, which a video element cannot do. The desktop app
+  plays no HLS. For an HLS request the signature covers the kind (playlist, media or key), public path, port and exact
+  path and query sent on, with the same user's key and end throughout. Only a playlist can have reload directives
+  appended, decimal `_HLS_msn` and `_HLS_part`, and `_HLS_skip` of `YES` or `v2`. They are passed on after verification.
+- **Only a signed playlist with a playlist type and `#EXTM3U` is rewritten** (`cameras/playlist.rs`). Other viewers
+  get the streamer's bytes. Each variant, segment and supported `URI` attribute gets a signed path at this site,
+  inside the playlist's folder and under the same longest named path. Only simple names are accepted, with no
+  escapes, other hosts, variable substitution, steering or action queries. A token opens only the request signed for it.
+- **The body and rewrite together get `Limits::camera_picture`** after the head, at most 256 KiB in, 256 references
+  and 512 KiB out. The signing runs off the runtime, without holding the roster, and keeps a stream's place to the end.
+  Sliding playlists are signed anew on every reload with the original end. `notify_webcams_changed` gives a fresh
+  starting address halfway through. A player that ignores it has to reopen the camera when the old address ends.
+  Signing out stops the next request, including for a piece already listed.
 
 ## Settings
 

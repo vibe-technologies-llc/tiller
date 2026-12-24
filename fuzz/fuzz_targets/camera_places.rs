@@ -1,5 +1,8 @@
 #![no_main]
 
+#[path = "camera_places/hls.rs"]
+mod hls;
+
 use std::{sync::LazyLock, time::Duration};
 
 use axum::http::Uri;
@@ -191,6 +194,10 @@ fn is_drawable(text: &str) -> bool {
 }
 
 fuzz_target!(|input: &str| {
+    if let Some(playlist) = input.strip_prefix("hls\n") {
+        return hls::check(playlist);
+    }
+
     let mut lines = input.split('\n');
     let mut line = || lines.next().unwrap_or_default();
 

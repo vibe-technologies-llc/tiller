@@ -19,8 +19,9 @@ use crate::{
     ApiError, App, Visitor,
     access::CameraSeen,
     cameras::{
-        address::{is_ours, with_token},
+        address::{is_ours, path_of, with_hls_token, with_token},
         kept,
+        playlist::{self, Resource},
         streamers::PassedOnHere,
     },
     way_out::Answered,
@@ -198,22 +199,47 @@ pub fn seen_by(app: &App, visitor: &Visitor, webcam: Webcam, now: SystemTime) ->
         return one_of_ours_seen_by(app, visitor, webcam, now);
     }
 
-    let told = |address: &str| {
+    let told = |address: &str, hls: bool| {
         let site = visitor.came_to()?;
-        let here = PassedOnHere::of(address, &app.config().cameras.paths)?;
-        let seen = CameraSeen::AtAStreamer(&here.streamer);
-        let token = app.access().camera_token(visitor, seen, now)?;
+        let path = path_of(address);
 
-        Some(with_token(
-            &format!("{site}{}", here.path_and_query),
-            &token,
-        ))
+        if path != address && address.strip_suffix(path)? != site {
+            return None;
+        }
+
+        let here = PassedOnHere::of(path, &app.config().cameras.paths)?;
+        let whole = format!("{site}{}", here.path_and_query);
+
+        if hls {
+            let address = here.path_and_query.split('#').next()?;
+            let (path, query) = address.split_once('?').unwrap_or((address, ""));
+
+            if !playlist::safe_path(path) || !playlist::safe_query(query) {
+                return None;
+            }
+
+            let seen = CameraSeen::Hls(Resource::Playlist, path, &here.streamer);
+            let token = app.access().camera_token(visitor, seen, now)?;
+
+            Some(with_hls_token(&whole, &token))
+        } else {
+            let seen = CameraSeen::AtAStreamer(&here.streamer);
+            let token = app.access().camera_token(visitor, seen, now)?;
+
+            Some(with_token(&whole, &token))
+        }
     };
 
-    let stream_url = is_seen_with_one_request(&webcam)
-        .then(|| told(&webcam.stream_url))
-        .flatten();
-    let snapshot_url = told(&webcam.snapshot_url);
+    let stream_url = match webcam.service.as_str() {
+        "hlsstream" => told(&webcam.stream_url, true),
+
+        service if SERVICES_SEEN_WITH_ONE_REQUEST.contains(&service) => {
+            told(&webcam.stream_url, false)
+        }
+
+        _ => None,
+    };
+    let snapshot_url = told(&webcam.snapshot_url, false);
 
     Webcam {
         stream_url: stream_url.unwrap_or(webcam.stream_url),
@@ -244,15 +270,12 @@ fn one_of_ours_seen_by(app: &App, visitor: &Visitor, webcam: Webcam, now: System
 }
 
 fn may_carry_a_token(app: &App, webcam: &Webcam) -> bool {
-    let is_passed_on = |address| PassedOnHere::of(address, &app.config().cameras.paths).is_some();
+    let is_passed_on =
+        |address| PassedOnHere::of(path_of(address), &app.config().cameras.paths).is_some();
 
     is_ours(&webcam.stream_url)
         || is_passed_on(&webcam.stream_url)
         || is_passed_on(&webcam.snapshot_url)
-}
-
-fn is_seen_with_one_request(webcam: &Webcam) -> bool {
-    SERVICES_SEEN_WITH_ONE_REQUEST.contains(&webcam.service.as_str())
 }
 
 pub fn save(store: &Store, webcam: &Webcam) -> Result<(), StoreError> {

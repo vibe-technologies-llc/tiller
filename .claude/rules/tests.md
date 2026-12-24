@@ -62,4 +62,5 @@ The whole suite takes seconds, and stays that way.
 - **`camera_parts`** reads a stream of pictures at once and in small pieces, which must come to the same. **`video`** plays
   its input as a camera's video, and again between a good head and a good keyframe, which must still be shown.
 - **`moonraker_conf`** goes through `tiller_server::import`, **`camera_places`** through `NetworkCamera`, `CameraAddress` and what a
-  `Session` shows of webcams. The server's own adding of a token and resolving of a camera's host are not reached.
+  `Session` shows of webcams. Inputs starting with `hls` on a line of its own go through a pretend streamer behind
+  the router with forced logins. The streamer hears no token and the signed pieces stay in the camera's folder.

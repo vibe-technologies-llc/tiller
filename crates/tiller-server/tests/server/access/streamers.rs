@@ -25,6 +25,15 @@ const STREAM: &str = "HTTP/1.0 200 OK\r\nServer: MJPG-Streamer/0.2\r\n\
                       Content-Type: multipart/x-mixed-replace;boundary=frame\r\n\r\n";
 const SNAPSHOT: &str = "HTTP/1.1 200 OK\r\nContent-Type: image/jpeg\r\nContent-Length: 4\r\n\
                         Set-Cookie: session=theirs\r\nAccess-Control-Allow-Origin: *\r\n\r\nJPEG";
+const PLAYLIST: &str = "#EXTM3U\r\n#EXT-X-STREAM-INF:BANDWIDTH=100\r\nlive/variant.m3u8?id=17\r\n";
+const VARIANT: &str = "#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,URI=\"key.bin\"\n\
+                       #EXTINF:2,\nsegment.ts?id=17&n=9";
+const HLS_HEAD: &str = "HTTP/1.1 200 OK\r\nContent-Type: application/vnd.apple.mpegurl\r\n";
+const STORED_PLAYLIST: &str = "webcam/bed/playlist.m3u8?src=bed";
+const SEGMENT: &str =
+    "HTTP/1.1 200 OK\r\nContent-Type: video/mp2t\r\nContent-Length: 7\r\n\r\nSEGMENT";
+const HLS_KEY: &str =
+    "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: 3\r\n\r\nKEY";
 const PAGE: &str = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 27\r\n\
                     Set-Cookie: session=theirs\r\n\r\n<script>alert(1)</script>\r\n";
 const MOVED: &str = "HTTP/1.1 302 Found\r\nLocation: http://camera.lan/\r\n\r\n";
@@ -105,6 +114,8 @@ async fn answer(mut stream: TcpStream, shared: Arc<Shared>) {
 
     let answer = [
         ("action=snapshot", SNAPSHOT),
+        ("segment.ts", SEGMENT),
+        ("key.bin", HLS_KEY),
         ("page", PAGE),
         ("moved", MOVED),
         ("login", LOGIN),
@@ -118,10 +129,45 @@ async fn answer(mut stream: TcpStream, shared: Arc<Shared>) {
     let is_silent = says("silent");
     let is_large = says("large");
 
+    let playlist = [
+        ("huge.m3u8", "huge"),
+        ("endless.m3u8", "endless"),
+        ("playlist.m3u8", PLAYLIST),
+        ("variant.m3u8", VARIANT),
+        ("escape.m3u8", "#EXTM3U\n../hall/segment.ts\n"),
+        ("nested.m3u8", "#EXTM3U\nother/segment.ts\n"),
+    ]
+    .into_iter()
+    .find(|(path, _)| says(path))
+    .map(|(_, text)| text);
+
     shared.asked.lock().push(asked);
 
     if let Some(answer) = answer {
         let _ = stream.write_all(answer.as_bytes()).await;
+    } else if let Some(body) = playlist {
+        match body {
+            "huge" => {
+                let _ = stream
+                    .write_all(format!("{HLS_HEAD}\r\n#EXTM3U\n").as_bytes())
+                    .await;
+                let _ = stream.write_all(&vec![b'a'; 1024 * 1024]).await;
+            }
+
+            "endless" => {
+                let _ = stream
+                    .write_all(format!("{HLS_HEAD}\r\n#EXTM3U\n").as_bytes())
+                    .await;
+                let _ = stream.read_u8().await;
+            }
+
+            _ => {
+                let head = format!("{HLS_HEAD}Content-Length: {}\r\n\r\n", body.len());
+
+                let _ = stream.write_all(head.as_bytes()).await;
+                let _ = stream.write_all(body.as_bytes()).await;
+            }
+        }
     } else if is_silent {
         let _ = stream.read_u8().await;
     } else {
@@ -251,7 +297,7 @@ async fn a_streamer_hears_what_is_asked_for_and_nothing_of_who_asks() {
 
     let line = format!(
         "GET http://camera.lan/webcam/?action=snapshot&token={once}&access_token={}\
-         &camera_token=key.17.signature&n=1",
+         &camera_token=key.17.signature&hls_token=key.17.signature.media&n=1",
         ada.token
     );
     let (status, _) = printer
@@ -363,6 +409,247 @@ async fn a_streamer_is_shown_only_to_who_may_watch_and_no_longer_than_that() {
 
     watching.until_cut_off().await;
     streamer.is_watched_by(0).await;
+}
+
+async fn store_playlist(printer: &Printer, address: &str) {
+    printer
+        .with_key(
+            "POST /server/webcams/item",
+            json!({
+                "name": "bed",
+                "service": "hlsstream",
+                "stream_url": address,
+                "snapshot_url": SNAPSHOT_STORED,
+            }),
+        )
+        .await;
+}
+
+async fn get(printer: &Printer, address: &str) -> (u16, Value) {
+    printer.send(&format!("GET {address}"), &[], "").await
+}
+
+async fn playlist_at(printer: &Printer, address: &str) -> String {
+    let (status, body) = get(printer, address).await;
+
+    assert_eq!(status, 200);
+    body.as_str().unwrap().to_owned()
+}
+
+fn key_in(media: &str) -> &str {
+    media
+        .split_once("URI=\"")
+        .unwrap()
+        .1
+        .split_once('"')
+        .unwrap()
+        .0
+}
+
+fn hls_token(address: &str) -> &str {
+    address.split_once("hls_token=").unwrap().1
+}
+
+#[tokio::test]
+async fn a_signed_in_user_watches_the_playlist_and_only_its_pieces_until_signing_out() {
+    let streamer = PretendStreamer::start().await;
+    let port = streamer.address.port();
+    let config = named(
+        logins_forced(),
+        json!({
+            "/webcam": {"port": port}, "/alias": {"port": port}
+        }),
+    );
+    let printer = Printer::start(config, Limits::default()).await;
+    let ada = printer.create("ada").await;
+
+    let mut client = signed_in(&printer, &ada).await;
+
+    store_playlist(&printer, STORED_PLAYLIST).await;
+
+    let webcam = told_to(&mut client).await;
+    let stream = told(&webcam, "stream_url");
+    let snapshot = told(&webcam, "snapshot_url");
+    let master = playlist_at(&printer, &stream).await;
+    let variant = master.lines().last().unwrap();
+    let media = playlist_at(&printer, variant).await;
+    let segment = media.lines().last().unwrap();
+    let key = key_in(&media);
+    let reload = format!("{variant}&_HLS_msn=10&_HLS_part=2&_HLS_skip=v2");
+
+    let piece = printer
+        .send(&format!("GET {segment}"), &[("referer", &stream)], "")
+        .await;
+
+    assert_eq!(piece, (200, json!("SEGMENT")));
+    assert_eq!(get(&printer, key).await, (200, json!("KEY")));
+    assert_eq!(playlist_at(&printer, &reload).await, media);
+    assert_eq!(
+        streamer.lines_asked(),
+        [
+            "GET /bed/playlist.m3u8?src=bed HTTP/1.1",
+            "GET /bed/live/variant.m3u8?id=17 HTTP/1.1",
+            "GET /bed/live/segment.ts?id=17&n=9 HTTP/1.1",
+            "GET /bed/live/key.bin HTTP/1.1",
+            "GET /bed/live/variant.m3u8?id=17&_HLS_msn=10&_HLS_part=2&_HLS_skip=v2 HTTP/1.1"
+        ]
+    );
+
+    client.ask(POST, webcam).await.unwrap();
+
+    assert_eq!(stored_as(&printer, "bed").await.0, STORED_PLAYLIST);
+
+    let watched = [&*stream, variant, segment, key];
+
+    for address in watched {
+        let plain = address
+            .split("hls_token=")
+            .next()
+            .unwrap()
+            .trim_end_matches(['?', '&']);
+
+        assert_eq!(get(&printer, plain).await.0, 401);
+        assert!(
+            streamer
+                .asked()
+                .iter()
+                .all(|request| !request.contains(hls_token(address))
+                    && !request.contains("token")
+                    && !request.contains("referer"))
+        );
+    }
+
+    for changed in [
+        stream.replace("src=bed", "src=hall"),
+        stream.replace("hls_token=", "camera_token="),
+        stream.replace(hls_token(&stream), token_in(&snapshot)),
+        snapshot.replace(token_in(&snapshot), hls_token(key)),
+        variant.replace("/webcam/", "/alias/"),
+        variant.replace("/bed/", "/hall/"),
+        segment.replace("/live/", "/../"),
+        segment.replace("/live/", "/%2e%2e/"),
+        segment.replace("n=9", "n=10"),
+        segment.replace(".media", ".key"),
+        format!("{variant}&action=command"),
+        format!("{variant}&_HLS_msn=1%26action=command"),
+        format!("{segment}&_HLS_part=1"),
+    ] {
+        assert_eq!(get(&printer, &changed).await.0, 401);
+    }
+
+    assert_eq!(
+        printer
+            .with_token("POST /access/logout", &ada.token)
+            .await
+            .0,
+        200
+    );
+
+    for address in watched {
+        assert_eq!(get(&printer, address).await.0, 401);
+    }
+
+    assert_eq!(streamer.asked().len(), 5);
+}
+
+#[tokio::test]
+async fn an_hls_playlist_is_unchanged_when_no_login_is_needed() {
+    let streamer = PretendStreamer::start().await;
+    let printer = Printer::start(streamer.at_webcam(Config::default()), Limits::default()).await;
+
+    store_playlist(&printer, STORED_PLAYLIST).await;
+
+    let mut client = printer.connect().await;
+
+    let webcam = told_to(&mut client).await;
+
+    assert_eq!(told(&webcam, "stream_url"), STORED_PLAYLIST);
+    assert_eq!(
+        playlist_at(&printer, "/webcam/bed/playlist.m3u8?src=bed").await,
+        PLAYLIST
+    );
+    assert_eq!(
+        playlist_at(&printer, "/webcam/bed/live/variant.m3u8?id=17").await,
+        VARIANT
+    );
+}
+
+#[tokio::test]
+async fn a_playlist_that_never_ends_is_too_large_or_leaves_its_folder_is_refused() {
+    let streamer = PretendStreamer::start().await;
+    let port = streamer.address.port();
+    let config = named(
+        logins_forced(),
+        json!({
+            "/webcam": {"port": port}, "/webcam/bed/other": {"port": port}
+        }),
+    );
+    let limits = Limits {
+        camera_picture: Duration::from_millis(300),
+        ..Limits::default()
+    };
+
+    let printer = Printer::start(config, limits).await;
+    let ada = printer.create("ada").await;
+
+    let mut client = signed_in(&printer, &ada).await;
+
+    for (name, expected) in [
+        ("huge", 502),
+        ("endless", 504),
+        ("escape", 502),
+        ("nested", 502),
+        ("segment.ts", 502),
+    ] {
+        store_playlist(&printer, &format!("/webcam/bed/{name}.m3u8")).await;
+
+        let stream = told(&told_to(&mut client).await, "stream_url");
+        let (status, body) = get(&printer, &stream).await;
+
+        assert_eq!(status, expected, "{name}");
+        assert!(!body.to_string().contains(hls_token(&stream)));
+    }
+}
+
+#[tokio::test]
+async fn every_piece_ends_with_the_first_playlist_and_a_new_address_is_told_in_time() {
+    let streamer = PretendStreamer::start().await;
+    let limits = Limits {
+        camera_addresses_last: Duration::from_secs(2),
+        look_at_camera_addresses_every: Duration::from_millis(10),
+        ..Limits::default()
+    };
+
+    let printer = Printer::start(streamer.at_webcam(logins_forced()), limits).await;
+    let ada = printer.create("ada").await;
+
+    let mut client = signed_in(&printer, &ada).await;
+
+    store_playlist(&printer, STORED_PLAYLIST).await;
+
+    let stream = told(&told_to(&mut client).await, "stream_url");
+    let master = playlist_at(&printer, &stream).await;
+    let variant = master.lines().last().unwrap();
+    let media = playlist_at(&printer, variant).await;
+    let segment = media.lines().last().unwrap();
+
+    let next = timeout(PATIENCE, async {
+        loop {
+            let change = client.hears("notify_webcams_changed").await;
+            let next = told(&change[0]["webcams"][0], "stream_url");
+
+            if next != stream && status_at(&stream).await == 401 {
+                return next;
+            }
+        }
+    })
+    .await
+    .unwrap();
+
+    assert_eq!(status_at(&next).await, 200);
+    assert_eq!(get(&printer, variant).await.0, 401);
+    assert_eq!(get(&printer, segment).await.0, 401);
+    assert_eq!(get(&printer, key_in(&media)).await.0, 401);
 }
 
 #[tokio::test]
@@ -725,7 +1012,28 @@ async fn only_an_address_that_surely_leads_here_is_told_with_a_token() {
 
     let mut client = signed_in(&printer, &ada).await;
 
+    let local = at(&printer, "/webcam/?action=stream");
+
+    store_a_door(&printer, &local, &local).await;
+
+    let webcam = told_to(&mut client).await;
+
+    assert!(told(&webcam, "stream_url").contains("camera_token="));
+    assert!(told(&webcam, "snapshot_url").contains("camera_token="));
+
+    client.ask(POST, webcam).await.unwrap();
+
+    assert_eq!(
+        stored_as(&printer, "door").await,
+        (local.clone(), local.clone())
+    );
+
     for elsewhere in [
+        &local.replace("http://", "https://"),
+        "http://127.0.0.1/webcam/?action=stream",
+        "http://127.0.0.1:7125/webcam/?action=stream",
+        "http://localhost:7125/webcam/?action=stream",
+        "http://printer.local:7125/webcam/?action=stream",
         "/webcam2/?action=stream",
         "//webcam/?action=stream",
         "/webcam/../server/info",
@@ -740,7 +1048,7 @@ async fn only_an_address_that_surely_leads_here_is_told_with_a_token() {
         assert_eq!(told(&webcam, "snapshot_url"), elsewhere);
     }
 
-    for service in ["webrtc-go2rtc", "hlsstream", "iframe"] {
+    for service in ["webrtc-go2rtc", "iframe"] {
         printer
             .with_key(
                 "POST /server/webcams/item",
@@ -783,6 +1091,11 @@ async fn through_a_tunnel_the_address_of_a_streamers_camera_is_told_with_https()
     let printer = Printer::start(streamer.at_webcam(logins_forced()), Limits::default()).await;
     let (ada, _client, _) = ada_told_of_a_door(&printer).await;
 
+    let plain = at(&printer, "/webcam/?action=snapshot");
+    let secure = plain.replacen("http://", "https://", 1);
+
+    store_a_door(&printer, &plain, &secure).await;
+
     let (_, listed) = printer
         .send(
             "GET /server/webcams/list",
@@ -796,7 +1109,8 @@ async fn through_a_tunnel_the_address_of_a_streamers_camera_is_told_with_https()
     let snapshot = told(&listed["result"]["webcams"][0], "snapshot_url");
     let here = snapshot.replacen("https://", "http://", 1);
 
-    assert!(snapshot.starts_with("https://"), "{snapshot}");
+    assert_eq!(told(&listed["result"]["webcams"][0], "stream_url"), plain);
+    assert!(snapshot.starts_with(&format!("{secure}&camera_token=")));
     assert_eq!(status_at(&here).await, 200);
 }
 
@@ -896,7 +1210,26 @@ async fn an_address_of_a_streamers_camera_written_back_is_stored_as_the_owner_wr
         at(&printer, "/webcam2/?action=stream#now")
     );
 
+    let listed = client
+        .ask(
+            POST,
+            json!({"name": "bed", "service": "hlsstream", "stream_url": STORED_PLAYLIST}),
+        )
+        .await
+        .unwrap();
+    let bed = &listed["webcam"];
+    let playlist = told(bed, "stream_url");
+    let master = playlist_at(&printer, &playlist).await;
+    let variant = master.lines().last().unwrap();
+
+    client.ask(POST, bed.clone()).await.unwrap();
+
     let written = String::from_utf8(log.text().unwrap()).unwrap();
+
+    for address in [&*playlist, variant] {
+        assert!(!is_kept_in(&printer.at(""), hls_token(address)));
+        assert!(!written.contains(hls_token(address)));
+    }
 
     assert!(!is_kept_in(&printer.at(""), signature));
     assert!(written.contains("a client connected"), "{written}");
