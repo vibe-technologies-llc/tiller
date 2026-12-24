@@ -4,8 +4,8 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 use tiller_client::{
-    AboutPrint, Action, Day, Ending, HistoryBlank, LookedUp, Offer, Phase, PrintOrder, PrintRow,
-    PrintSearch, Ranked, Reach, Session, SessionOptions, Span, Statistics, Tone,
+    AboutPrint, Action, Day, Ending, FilePath, HistoryBlank, LookedUp, Offer, Phase, PrintOrder,
+    PrintRow, PrintSearch, Ranked, Reach, Session, SessionOptions, Span, Statistics, Tone,
 };
 use tiller_protocol::{Request, calls::server::ClientKind};
 
@@ -665,6 +665,11 @@ fn printing_again_is_asked_about_and_not_offered_once_the_file_is_gone() {
     let again = bench.about("cube").again.unwrap();
 
     assert_eq!(
+        bench.about("cube").viewing,
+        FilePath::of_a_gcode("parts/cube.gcode")
+    );
+
+    assert_eq!(
         again,
         Action::Start {
             file: "parts/cube.gcode".to_owned()
@@ -685,7 +690,7 @@ fn printing_again_is_asked_about_and_not_offered_once_the_file_is_gone() {
 
     let about = bench.about("cube");
 
-    assert_eq!(about.again, None);
+    assert_eq!((about.again, about.viewing), (None, None));
     assert_eq!(
         about.not_again,
         Some("The file is gone or was changed since")

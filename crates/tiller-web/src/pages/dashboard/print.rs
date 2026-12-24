@@ -1,15 +1,22 @@
 use leptos::prelude::*;
-use tiller_client::{Action, Afterwards, Blank, JobCard, Tone};
+use tiller_client::{Action, Afterwards, Blank, FileDeed, JobCard, Tone};
 
 use super::OldTag;
 use crate::{
     browser::{screen_pixels, seconds_east},
     controls::ActionButton,
     link::{Feed, Link, expect_link},
+    pages::ViewerDesk,
     parts::{
-        button::Look, card::Card, empty::Empty, icon::Icon, picture::Picture, progress::Progress,
+        button::{Button, Look},
+        card::Card,
+        empty::Empty,
+        icon::Icon,
+        picture::Picture,
+        progress::Progress,
         toned,
     },
+    routes::Router,
 };
 
 const PICTURE_SIDE: u32 = 120;
@@ -112,11 +119,35 @@ fn Print(card: Memo<Option<JobCard>>) -> impl IntoView {
             <WhatFollows card />
             <div class="print-buttons">
                 <NextDeed card />
+                <Viewing card />
                 <Show when=move || is_running.get()>
                     <ActionButton action=Action::Cancel look=Look::Danger />
                 </Show>
             </div>
         </div>
+    }
+}
+
+#[component]
+fn Viewing(card: Memo<Option<JobCard>>) -> impl IntoView {
+    let desk = expect_context::<ViewerDesk>();
+    let router = expect_context::<Router>();
+    let path = Memo::new(move |_| card.with(|card| card.as_ref()?.viewing.clone()));
+
+    let press = move |()| {
+        if let Some(path) = path.get_untracked() {
+            desk.view(&path, router);
+        }
+    };
+
+    view! {
+        <Show when=move || path.read().is_some()>
+            <Button
+                label=FileDeed::View.label()
+                icon=FileDeed::View.icon()
+                on_press=press
+            />
+        </Show>
     }
 }
 

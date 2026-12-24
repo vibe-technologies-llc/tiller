@@ -10,6 +10,7 @@ mod sections;
 mod settings;
 mod setup;
 mod timelapse;
+mod viewer;
 
 use gpui::{
     AnyView, Context, Div, Entity, FontWeight, IntoElement, Render, Role, ScrollHandle, Window,
@@ -47,6 +48,7 @@ pub use self::{
     queue::{Queue, Room, queue_line},
     settings::{offered_line, preset_line, theme_line, theme_sample},
     timelapse::{Timelapse, film_card, head_face},
+    viewer::{OpenFile, ViewerPage, Viewing, nothing_open},
 };
 use self::{console::ConsoleDesk, files::FilesDesk};
 use crate::{
@@ -74,6 +76,7 @@ enum Built {
     Settings(Entity<Settings>),
     BedMesh(Entity<BedMesh>),
     Timelapse(Entity<Timelapse>),
+    Viewer(Entity<ViewerPage>),
 }
 
 pub struct PageArea {
@@ -104,6 +107,7 @@ impl Built {
             Self::Settings(settings) => settings.clone().into(),
             Self::BedMesh(bed_mesh) => bed_mesh.clone().into(),
             Self::Timelapse(timelapse) => timelapse.clone().into(),
+            Self::Viewer(viewer) => viewer.clone().into(),
         }
     }
 }
@@ -141,7 +145,7 @@ impl PageArea {
             parts,
             files_desk: controls
                 .as_ref()
-                .map(|controls| FilesDesk::new(controls, window, cx)),
+                .map(|controls| FilesDesk::new(controls, desk, window, cx)),
             controls,
             page: None,
             console_desk: ConsoleDesk::default(),
@@ -158,9 +162,13 @@ impl PageArea {
 
     fn build(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.page = match (self.shown, &self.controls) {
-            (Shown::Page(Page::Dashboard), Some(controls)) => Some(Built::Dashboard(
-                cx.new(|cx| Dashboard::new(controls, &self.desk, cx)),
-            )),
+            (Shown::Page(Page::Dashboard), Some(controls)) => {
+                self.files_desk.as_ref().map(|files_desk| {
+                    let viewer = files_desk.viewer();
+
+                    Built::Dashboard(cx.new(|cx| Dashboard::new(controls, &self.desk, viewer, cx)))
+                })
+            }
 
             (Shown::Page(Page::Files), Some(controls)) => {
                 self.files_desk.as_ref().map(|files_desk| {
@@ -181,9 +189,13 @@ impl PageArea {
             }
 
             (Shown::Page(Page::History), Some(controls)) => {
-                Some(Built::History(cx.new(|cx| {
-                    History::new(controls.clone(), self.scroll.clone(), window, cx)
-                })))
+                self.files_desk.as_ref().map(|files_desk| {
+                    let (viewer, scroll) = (files_desk.viewer().clone(), self.scroll.clone());
+
+                    Built::History(
+                        cx.new(|cx| History::new(controls.clone(), viewer, scroll, window, cx)),
+                    )
+                })
             }
 
             (Shown::Page(Page::Console), Some(controls)) => {
@@ -228,8 +240,20 @@ impl PageArea {
                 })
             }
 
+            (Shown::Page(Page::Viewer), Some(_)) => self.files_desk.as_ref().map(|files_desk| {
+                Built::Viewer(cx.new(|cx| ViewerPage::new(files_desk.viewer(), cx)))
+            }),
+
             _ => None,
         };
+    }
+
+    #[cfg(test)]
+    pub fn viewer(&self) -> Option<&Entity<ViewerPage>> {
+        match &self.page {
+            Some(Built::Viewer(viewer)) => Some(viewer),
+            _ => None,
+        }
     }
 
     #[cfg(test)]

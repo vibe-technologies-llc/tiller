@@ -5,15 +5,15 @@ use gpui::{
     Render, Role, Subscription, Task, Window, div, prelude::*, px,
 };
 use tiller_client::{
-    Depth, Download, FilePath, Icon, Notice, Question, Reason, Session, ShownTransfer, Topic,
-    Upload, UploadId, Uploads, format, with_token,
+    Depth, Download, FilePath, Icon, Notice, Question, ShownTransfer, Topic, Upload, UploadId,
+    Uploads,
 };
-use tiller_link::{Carry, Haul, LinkError, Load};
-use tiller_protocol::{Secret, calls::access::GetOneShotToken};
+use tiller_link::Load;
 
 use crate::{
     clock::since_the_epoch,
-    connection::{Asked, Heard},
+    connection::Heard,
+    errand::{ErrandError, set_off},
     films::{FilmStore, Shelved, open_with_the_player},
     folders,
     ui::{
@@ -26,14 +26,10 @@ use crate::{
     },
 };
 
-const SILENCE: Duration = Duration::from_secs(30);
-const ANSWERS_WITHIN: Duration = Duration::from_mins(5);
 const BETWEEN_LOOKS: Duration = Duration::from_millis(250);
 const DOWNLOADS: &str = "Downloads";
 const TALLEST: f32 = 240.0;
 const PANEL: f32 = 460.0;
-
-type Token = Option<Asked<Secret>>;
 
 pub struct Sending {
     controls: Controls,
@@ -244,19 +240,6 @@ impl Sending {
         });
     }
 
-    fn token(&self, cx: &mut Context<Self>) -> Result<Token, Reason> {
-        self.controls.connection.update(cx, |connection, _| {
-            if !connection.read(Session::needs_a_token) {
-                return Ok(None);
-            }
-
-            connection
-                .ask(&GetOneShotToken {})
-                .map(Some)
-                .map_err(|_| Reason::NotConnected)
-        })
-    }
-
     fn begin(&mut self, upload: &Upload, cx: &mut Context<Self>) {
         let id = upload.id;
         let load = Load::Upload {
@@ -457,23 +440,11 @@ impl Sending {
         has_ended: impl FnOnce(&mut Self, Result<(), String>, &mut Context<Self>) + 'static,
         cx: &mut Context<Self>,
     ) -> Task<()> {
-        let token = self.token(cx);
+        let connection = self.controls.connection.clone();
         let has_moved = Rc::new(has_moved);
 
         cx.spawn(async move |this, cx| {
-            let path = match token {
-                Ok(None) => Ok(path),
-                Ok(Some(asked)) => match asked.answer().await {
-                    Ok(token) => Ok(with_token(&path, &token)),
-                    Err(_) => Err(Reason::RefusedByServer.to_string()),
-                },
-                Err(reason) => Err(reason.to_string()),
-            };
-            let carry = path.and_then(|path| {
-                this.read_with(cx, |sending, cx| sending.start(path, load, cx))
-                    .map_err(|_| Uploads::LOST.to_owned())?
-                    .map_err(|problem| in_words(&problem))
-            });
+            let carry = set_off(&connection, path, load, cx).await;
 
             let outcome = match carry {
                 Ok(carry) => {
@@ -501,27 +472,14 @@ impl Sending {
                     let _the_printer_may_be_gone =
                         this.update(cx, |sending, cx| has_moved(sending, moved, cx));
 
-                    outcome.map_err(|problem| in_words(&problem))
+                    outcome.map_err(|problem| ErrandError::from(problem).in_words())
                 }
 
-                Err(words) => Err(words),
+                Err(problem) => Err(problem.in_words()),
             };
 
             let _the_printer_may_be_gone =
                 this.update(cx, |sending, cx| has_ended(sending, outcome, cx));
-        })
-    }
-
-    fn start(&self, path: String, load: Load, cx: &gpui::App) -> Result<Carry, LinkError> {
-        let (address, pass) = self.controls.connection.read(cx).is_answering_at();
-
-        Carry::start(Haul {
-            address: address.clone(),
-            path,
-            pass,
-            load,
-            silence: SILENCE,
-            answers_within: ANSWERS_WITHIN,
         })
     }
 
@@ -718,13 +676,6 @@ pub fn transfer_line(
         )
         .children(button)
         .into_any_element()
-}
-
-fn in_words(problem: &LinkError) -> String {
-    match problem {
-        LinkError::RefusedInWords { words, .. } => words.clone(),
-        problem => format::sentence(&problem.to_string()),
-    }
 }
 
 fn look_at(path: PathBuf) -> Option<Found> {

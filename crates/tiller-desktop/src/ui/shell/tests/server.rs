@@ -198,7 +198,7 @@ impl Printer {
             "printer.objects.subscribe" => json!({"eventtime": 1.0, "status": self.status}),
             "server.files.metadata" => json!({
                 "filename": request["params"]["filename"],
-                "size": 1_000,
+                "size": self.size_of(&request["params"]["filename"]),
                 "modified": self.changed_at,
                 "filament_type": "PLA",
                 "thumbnails": [{
@@ -402,6 +402,12 @@ impl Printer {
                 json!("ok")
             }
         }
+    }
+
+    fn size_of(&self, gcode: &Value) -> usize {
+        let path = format!("gcodes/{}", gcode.as_str().unwrap_or_default());
+
+        self.files.get(&path).map_or(1_000, String::len)
     }
 
     fn folder(&self, path: &str) -> Value {

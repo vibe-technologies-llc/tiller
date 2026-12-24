@@ -5,6 +5,7 @@ mod checking;
 mod clock;
 mod connection;
 mod desk;
+mod errand;
 mod error;
 mod films;
 mod folders;

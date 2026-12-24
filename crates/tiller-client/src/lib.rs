@@ -68,6 +68,7 @@ mod trouble;
 mod tuning;
 mod typed_target;
 mod units;
+mod viewer;
 mod ways;
 
 pub use self::{
@@ -167,5 +168,11 @@ pub use self::{
     tuning::Tuning,
     typed_target::TypedTarget,
     units::{Clock, Degrees, FirstDay, Units, Warmth},
+    viewer::{
+        Colouring, DecodedFile, Decoding, Easel, GettingReady, Hue, Legend, LegendEntry, LegendKey,
+        PAINTED_HUES, PaintedArea, Painting, PaintingDue, Printed, ShownViewer, Viewer,
+        ViewerBlank, ViewerCamera, ViewerError, ViewerFace, ViewerGrip, ViewerInks, ViewerOffer,
+        ViewerRoom, ViewerScene, ViewerStep,
+    },
     ways::Ways,
 };

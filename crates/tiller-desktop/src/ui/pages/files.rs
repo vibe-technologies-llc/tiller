@@ -21,7 +21,11 @@ pub use self::{
     over::Over,
     sending::{Sending, transfer_line},
 };
-use crate::{connection::Connection, desk::Desk, ui::controls::Controls};
+use crate::{
+    connection::Connection,
+    desk::Desk,
+    ui::{controls::Controls, pages::viewer::ViewerDesk},
+};
 
 pub const ROOM_FOR_WHAT_IS_SENT: f32 = 240.0;
 
@@ -29,6 +33,7 @@ pub const ROOM_FOR_WHAT_IS_SENT: f32 = 240.0;
 pub struct FilesDesk {
     place: Entity<Place>,
     sending: Entity<Sending>,
+    viewer: ViewerDesk,
 }
 
 #[derive(Default)]
@@ -42,6 +47,7 @@ pub struct Files {
     controls: Controls,
     desk: Entity<Desk>,
     sending: Entity<Sending>,
+    viewer: ViewerDesk,
     scroll: ScrollHandle,
     browser: Entity<Browser>,
     about: Option<Entity<About>>,
@@ -51,10 +57,11 @@ pub struct Files {
 }
 
 impl FilesDesk {
-    pub fn new(controls: &Controls, window: &Window, cx: &mut App) -> Self {
+    pub fn new(controls: &Controls, desk: &Entity<Desk>, window: &Window, cx: &mut App) -> Self {
         Self {
             place: cx.new(|_| Place::default()),
             sending: cx.new(|cx| Sending::new(controls, window, cx)),
+            viewer: ViewerDesk::new(controls, desk, cx),
         }
     }
 
@@ -75,6 +82,10 @@ impl FilesDesk {
         })
     }
 
+    pub fn viewer(&self) -> &ViewerDesk {
+        &self.viewer
+    }
+
     pub fn sending(&self) -> &Entity<Sending> {
         &self.sending
     }
@@ -84,13 +95,19 @@ impl Files {
     pub fn new(
         controls: &Controls,
         desk: &Entity<Desk>,
-        FilesDesk { place, sending }: &FilesDesk,
+        files_desk: &FilesDesk,
         scroll: ScrollHandle,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        let FilesDesk {
+            place,
+            sending,
+            viewer,
+        } = files_desk;
+
         let browser =
-            cx.new(|cx| Browser::new(controls, desk, place, sending, scroll.clone(), window, cx));
+            cx.new(|cx| Browser::new(controls, desk, files_desk, scroll.clone(), window, cx));
         let over = cx.new(|cx| Over::new(&controls.connection, place, sending, cx));
 
         Self {
@@ -104,6 +121,7 @@ impl Files {
             controls: controls.clone(),
             desk: desk.clone(),
             sending: sending.clone(),
+            viewer: viewer.clone(),
             scroll,
             browser,
             about: None,
@@ -126,6 +144,7 @@ impl Files {
         let deeds = Deeds {
             controls: self.controls.clone(),
             sending: self.sending.clone(),
+            viewer: self.viewer.clone(),
             shows_hidden: self.desk.read(cx).files_layout().shows_hidden,
         };
         let go_on = move |path: Option<FilePath>, window: &mut Window, cx: &mut App| {

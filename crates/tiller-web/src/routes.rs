@@ -12,6 +12,7 @@ pub enum Route {
     Print(String),
     Folder(FilePath),
     File(FilePath),
+    View(FilePath),
     Setup,
     #[cfg(debug_assertions)]
     Parts,
@@ -53,6 +54,14 @@ impl Route {
             };
         }
 
+        if let Some((page, address)) = slug.split_once('/')
+            && page == Page::Viewer.slug()
+        {
+            return FilePath::from_an_address(address)
+                .filter(FilePath::has_toolpaths)
+                .map_or(Self::Unknown, Self::View);
+        }
+
         if slug.is_empty() {
             Self::Page(Page::default())
         } else {
@@ -88,6 +97,10 @@ impl Route {
         format!("{}/{}", Self::path_to(Page::Files), file.as_an_address())
     }
 
+    pub fn path_to_view(file: &FilePath) -> String {
+        format!("{}/{}", Self::path_to(Page::Viewer), file.as_an_address())
+    }
+
     pub fn open_folder(&self) -> Option<FilePath> {
         match self {
             Self::Page(Page::Files) => Some(FilePath::default()),
@@ -101,6 +114,7 @@ impl Route {
             Self::Page(page) => Some(*page),
             Self::Print(_) => Some(Page::History),
             Self::Folder(_) | Self::File(_) => Some(Page::Files),
+            Self::View(_) => Some(Page::Viewer),
             Self::Setup => Some(Page::Machine),
             #[cfg(debug_assertions)]
             Self::Parts => None,
@@ -215,6 +229,18 @@ mod tests {
         assert_eq!(route, Route::Setup);
         assert_eq!(route.page(), Some(Page::Machine));
         assert_eq!(Route::of("/machine/setup"), Route::Unknown);
+    }
+
+    #[test]
+    fn the_toolpaths_of_a_file_have_an_address_of_their_own() {
+        let file = FilePath::of_a_gcode("50% ł/a b?.gcode").unwrap();
+
+        let route = Route::of(&Route::path_to_view(&file));
+
+        assert_eq!(route, Route::View(file));
+        assert_eq!(route.page(), Some(Page::Viewer));
+        assert_eq!(Route::of("/viewer"), Route::Page(Page::Viewer));
+        assert_eq!(Route::of("/viewer/config/printer.cfg"), Route::Unknown);
     }
 
     #[test]

@@ -19,6 +19,7 @@ mod settings;
 mod setup;
 mod signing_in;
 mod timelapse;
+mod viewer;
 
 use std::{
     fs,

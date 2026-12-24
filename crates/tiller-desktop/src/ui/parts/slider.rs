@@ -1,3 +1,5 @@
+use std::rc::Rc;
+
 use gpui::{
     App, Bounds, Context, DispatchPhase, FocusHandle, IntoElement, KeyDownEvent, MouseButton,
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Render, Role, SharedString, Window,
@@ -17,6 +19,8 @@ use crate::{
 const THUMB: Pixels = px(20.0);
 const LEAP: f64 = 10.0;
 
+type OnDrag = Rc<dyn Fn(f64, &mut Window, &mut App)>;
+
 pub struct Slider {
     label: SharedString,
     unit: SharedString,
@@ -26,6 +30,7 @@ pub struct Slider {
     refused: Option<SharedString>,
     said_above: Option<SharedString>,
     grip: Grip,
+    on_drag: Option<OnDrag>,
     bounds: Bounds<Pixels>,
     focus: FocusHandle,
 }
@@ -54,6 +59,7 @@ impl Slider {
             refused: None,
             said_above: None,
             grip: Grip::new(on_release, cx),
+            on_drag: None,
             bounds: Bounds::default(),
             focus: cx.focus_handle().tab_stop(true),
         }
@@ -62,6 +68,13 @@ impl Slider {
     pub fn refused(self, reason: impl Into<SharedString>) -> Self {
         Self {
             refused: Some(reason.into()),
+            ..self
+        }
+    }
+
+    pub fn while_dragged(self, on_drag: impl Fn(f64, &mut Window, &mut App) + 'static) -> Self {
+        Self {
+            on_drag: Some(Rc::new(on_drag)),
             ..self
         }
     }
@@ -83,6 +96,13 @@ impl Slider {
     pub fn stretch(&mut self, scale: Scale, cx: &mut Context<Self>) {
         if self.scale != scale {
             self.scale = scale;
+            cx.notify();
+        }
+    }
+
+    pub fn measure_in(&mut self, unit: String, cx: &mut Context<Self>) {
+        if self.unit != unit {
+            self.unit = unit.into();
             cx.notify();
         }
     }
@@ -130,7 +150,7 @@ impl Slider {
             .child(div().font_family(MONO).child(value))
     }
 
-    fn drag(&mut self, x: Pixels, cx: &mut Context<Self>) {
+    fn drag(&mut self, x: Pixels, window: &Window, cx: &mut Context<Self>) {
         let Scale {
             lowest, highest, ..
         } = self.scale;
@@ -138,8 +158,15 @@ impl Slider {
 
         let steps = ((highest - lowest) * share.clamp(0.0, 1.0) / self.scale.step).round();
 
-        self.grip.drag(self.scale.stepped(lowest, steps));
+        let value = self.scale.stepped(lowest, steps);
+        let is_new = self.grip.dragged() != Some(value);
+
+        self.grip.drag(value);
         cx.notify();
+
+        if let Some(on_drag) = self.on_drag.clone().filter(|_| is_new) {
+            window.defer(cx, move |window, cx| on_drag(value, window, cx));
+        }
     }
 
     fn room(&self) -> Pixels {
@@ -175,11 +202,11 @@ impl Slider {
     fn follow_the_pointer(slider: &gpui::Entity<Self>, window: &mut Window) {
         let moved = slider.clone();
 
-        window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
+        window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
             let is_dragged = moved.read(cx).grip.dragged().is_some();
 
             if phase == DispatchPhase::Bubble && is_dragged {
-                moved.update(cx, |slider, cx| slider.drag(event.position.x, cx));
+                moved.update(cx, |slider, cx| slider.drag(event.position.x, window, cx));
             }
         });
 
@@ -249,8 +276,8 @@ impl Render for Slider {
             .when(!is_refused, |track| {
                 track.cursor_pointer().on_mouse_down(
                     MouseButton::Left,
-                    cx.listener(|slider, event: &MouseDownEvent, _, cx| {
-                        slider.drag(event.position.x, cx);
+                    cx.listener(|slider, event: &MouseDownEvent, window, cx| {
+                        slider.drag(event.position.x, window, cx);
                     }),
                 )
             })

@@ -3,18 +3,20 @@ use tiller_client::{
     Action, BarSeries, BedShape, Column, CommandLine, ConsoleEntry, ConsoleFilter, ConsoleFilters,
     Endstops, Figure, FileCell, FileColumn, FileKind, FilePath, FileRow, Film, Load, MachineNote,
     Notice, OfferedPreset, PowerRow, PresetRow, PrintRow, QueueRow, Ranked, Scale, ServiceRow,
-    ShownLine, ShownSetting, ShownThemes, SurfaceView, ThemeChoice, ThemeRow, TimelapseHead, Tone,
-    Unit, Uploads, Vocabulary,
+    ShownLine, ShownSetting, ShownThemes, ShownViewer, SurfaceView, ThemeChoice, ThemeRow,
+    TimelapseHead, Tone, Unit, Uploads, Viewer, ViewerBlank, Vocabulary,
 };
 use tiller_theme::BUILT_IN;
 
 use crate::{
     browser::since_the_epoch,
     controls::ActionButton,
+    link::expect_link,
     pages::{
-        BedMap, BedSurface, Curves, EndstopList, FileLine, FilmCard, HeadFace, NoteList,
-        OfferedLine, PowerLine, PresetLine, PrintLine, QueueLine, SendingList, ServiceLine,
-        SettingLine, ThemeList, ThemeSample,
+        BedMap, BedSurface, Curves, EndstopList, Faces, FileLine, FilmCard, HeadFace,
+        LayerControls, LegendList, NoteList, NothingOpen, OfferedLine, PowerLine, PresetLine,
+        PrintLine, QueueLine, Seen, SendingList, ServiceLine, SettingLine, ThemeList, ThemeSample,
+        ViewerCanvas,
     },
     parts::{
         bar_chart::BarChart,
@@ -87,6 +89,7 @@ pub fn Showcase() -> impl IntoView {
             <Beds />
             <Timelapses />
             <SettingsParts />
+            <Viewers />
             <Icons />
             <Card title="Empty state">
                 <Empty
@@ -847,6 +850,45 @@ fn Beds() -> impl IntoView {
             }
         })
         .collect_view()
+}
+
+#[component]
+fn Viewers() -> impl IntoView {
+    let link = expect_link();
+    let open = Viewer::examples()
+        .into_iter()
+        .map(|(name, viewer)| {
+            let seen = Seen {
+                link,
+                viewer: RwSignal::new(viewer),
+            };
+            let shown = seen.follow(ShownViewer::of);
+            let in_words = Memo::new(move |_| {
+                shown
+                    .read()
+                    .as_ref()
+                    .map_or_default(|shown| shown.in_words.clone())
+            });
+
+            view! {
+                <Card title=name>
+                    <Faces seen />
+                    <ViewerCanvas seen in_words keys="" />
+                    <LayerControls seen shown />
+                    <LegendList seen shown />
+                </Card>
+            }
+        })
+        .collect_view();
+    let blanks = ViewerBlank::examples()
+        .into_iter()
+        .map(|blank| view! { <NothingOpen blank on_load=|_| {} on_call_off=|()| {} /> })
+        .collect_view();
+
+    view! {
+        {open}
+        <Card title="A viewer without a file">{blanks}</Card>
+    }
 }
 
 #[component]

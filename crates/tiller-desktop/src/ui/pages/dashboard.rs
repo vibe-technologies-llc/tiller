@@ -23,6 +23,7 @@ use crate::{
     desk::Desk,
     ui::{
         controls::Controls,
+        pages::viewer::ViewerDesk,
         parts::{
             button::{Button, Look},
             kept::Kept,
@@ -55,9 +56,14 @@ struct Has {
 }
 
 impl Dashboard {
-    pub fn new(controls: &Controls, desk: &Entity<Desk>, cx: &mut Context<Self>) -> Self {
+    pub fn new(
+        controls: &Controls,
+        desk: &Entity<Desk>,
+        viewer: &ViewerDesk,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let setup_hint = cx.new(|cx| SetupHintCard::new(controls, desk, cx));
-        let print = cx.new(|cx| PrintCard::new(controls, cx));
+        let print = cx.new(|cx| PrintCard::new(controls, viewer.clone(), cx));
 
         let tuning = cx.new(|cx| ExtrudeAndTuneCard::new(controls, cx));
         let moves = cx.new(|cx| MoveCard::new(controls, cx));

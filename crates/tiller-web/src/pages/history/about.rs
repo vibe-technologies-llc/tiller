@@ -1,13 +1,14 @@
 use std::sync::Arc;
 
 use leptos::prelude::*;
-use tiller_client::{AboutPrint, HistoryBlank, LookedUp, Page, Section};
+use tiller_client::{AboutPrint, FileDeed, HistoryBlank, LookedUp, Page, Section};
 
 use super::{NothingToShow, follow_the_day, follow_the_news, now_and_east};
 use crate::{
     browser::screen_pixels,
     controls::ActionButton,
     link::{Link, expect_link},
+    pages::ViewerDesk,
     pane::Pane,
     parts::{
         button::{Button, Look},
@@ -16,7 +17,7 @@ use crate::{
         picture::Picture,
         toned,
     },
-    routes::Route,
+    routes::{Route, Router},
 };
 
 const PICTURE: u32 = 240;
@@ -100,6 +101,18 @@ fn Everything(about: AboutPrint) -> impl IntoView {
 
         (None, None) => ().into_any(),
     };
+    let viewing = about.viewing.map(|path| {
+        let desk = expect_context::<ViewerDesk>();
+        let router = expect_context::<Router>();
+
+        view! {
+            <Button
+                label=FileDeed::View.label()
+                icon=FileDeed::View.icon()
+                on_press=move |()| desk.view(&path, router)
+            />
+        }
+    });
     let deletion = about
         .deletion
         .map(|action| view! { <ActionButton action look=Look::Danger icon=Icon::Bin /> });
@@ -121,7 +134,7 @@ fn Everything(about: AboutPrint) -> impl IntoView {
                     {about.headline}
                 </p>
                 <p>{about.why}</p>
-                <div class="past-buttons">{again} {deletion}</div>
+                <div class="past-buttons">{again} {viewing} {deletion}</div>
             </div>
         </header>
         <div class="past-sections">{sections}</div>

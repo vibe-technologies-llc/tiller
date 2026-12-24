@@ -2,9 +2,9 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 use tiller_client::{
-    Action, Axis, Blank, Channel, Chart, ChartMoment, Fact, JobCard, Knob, Lamp, MacroForm,
-    MacroList, Offer, Output, Phase, Plot, Readiness, Session, SessionOptions, ShownAxis,
-    ShownLight, ShownOutput, ShownTemperature, Thermal, Tint, Tone, Tuning,
+    Action, Axis, Blank, Channel, Chart, ChartMoment, Fact, FilePath, JobCard, Knob, Lamp,
+    MacroForm, MacroList, Offer, Output, Phase, Plot, Readiness, Session, SessionOptions,
+    ShownAxis, ShownLight, ShownOutput, ShownTemperature, Thermal, Tint, Tone, Tuning,
 };
 use tiller_protocol::{Request, calls::server::ClientKind};
 
@@ -163,6 +163,7 @@ fn a_running_print_tells_what_it_is_how_far_it_is_and_when_it_is_done() {
     assert_eq!(card.share, "25.0 %");
     assert_eq!(card.left.as_deref(), Some("1 h 05 min"));
     assert!(card.can_end && !card.is_old);
+    assert_eq!(card.viewing, FilePath::of_a_gcode("parts/benchy.gcode"));
     assert_eq!(
         facts(&card),
         [

@@ -6,7 +6,7 @@ use tiller_protocol::{
 };
 
 use crate::{
-    Action, Job, Layer, Printer, Session, Tone, format, format::UNKNOWN,
+    Action, FilePath, Job, Layer, Phase, Printer, Session, Tone, format, format::UNKNOWN,
     machine::off_after_this_print, printer::words_for,
 };
 
@@ -23,6 +23,7 @@ pub struct JobCard {
     pub left: Option<String>,
     pub facts: Vec<Fact>,
     pub deed: Deed,
+    pub viewing: Option<FilePath>,
     pub afterwards: Option<Afterwards>,
     pub can_end: bool,
     pub is_old: bool,
@@ -92,6 +93,7 @@ impl JobCard {
                 facts_of_an_ended_print(job)
             },
             deed: deed(printer),
+            viewing: viewing(session, &job.file),
             afterwards: (!is_old)
                 .then_some(printer.waiting_power())
                 .and_then(afterwards),
@@ -126,6 +128,12 @@ fn deed(printer: &Printer) -> Deed {
         },
         label: "Print again".to_owned(),
     }
+}
+
+fn viewing(session: &Session, file: &str) -> Option<FilePath> {
+    let is_reached = session.phase() == Phase::Live;
+
+    FilePath::of_a_gcode(file).filter(|path| is_reached && path.has_toolpaths())
 }
 
 fn afterwards(power: &WaitingPower) -> Option<Afterwards> {

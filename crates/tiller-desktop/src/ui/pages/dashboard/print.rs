@@ -10,6 +10,7 @@ use crate::{
     ui::{
         controls::{ActionButton, Controls},
         fonts::MONO,
+        pages::viewer::ViewerDesk,
         parts::{
             button::Look, card::Card, empty::Empty, facts::facts, icon::Icon, picture::Picture,
             progress::Progress, tooltip::Tooltip,
@@ -30,12 +31,13 @@ pub struct PrintCard {
     next: Entity<ActionButton>,
     cancel: Entity<ActionButton>,
     call_off: Entity<ActionButton>,
+    viewer: ViewerDesk,
     #[cfg(test)]
     pub times_drawn: usize,
 }
 
 impl PrintCard {
-    pub fn new(controls: &Controls, cx: &mut Context<Self>) -> Self {
+    pub fn new(controls: &Controls, viewer: ViewerDesk, cx: &mut Context<Self>) -> Self {
         let connection = &controls.connection;
         let picture = cx.new(|cx| {
             Picture::new(
@@ -64,6 +66,7 @@ impl PrintCard {
             next: button(Action::Pause, Look::Plain, cx),
             cancel: button(Action::Cancel, Look::Danger, cx),
             call_off: button(Action::CallOffPower, Look::Plain, cx),
+            viewer,
             #[cfg(test)]
             times_drawn: 0,
         };
@@ -246,8 +249,10 @@ impl Render for PrintCard {
             .child(
                 div()
                     .flex()
+                    .flex_wrap()
                     .gap(px(8.0))
                     .child(self.next.clone())
+                    .children(card.viewing.clone().map(|path| self.viewer.button(path)))
                     .when(card.can_end, |buttons| buttons.child(self.cancel.clone())),
             )
     }

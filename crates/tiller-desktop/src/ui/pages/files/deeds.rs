@@ -9,7 +9,7 @@ use super::{
 };
 use crate::{
     connection::{Answer, Outcome},
-    ui::controls::Controls,
+    ui::{controls::Controls, pages::viewer::ViewerDesk},
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -24,6 +24,7 @@ pub type OnDone = Rc<dyn Fn(Became, &mut Window, &mut App)>;
 pub struct Deeds {
     pub controls: Controls,
     pub sending: Entity<Sending>,
+    pub viewer: ViewerDesk,
     pub shows_hidden: bool,
 }
 
@@ -44,6 +45,7 @@ impl Deeds {
             FileDeed::Rename => ask_for_a_new_name(&self.controls, first, on_done, window, cx),
             FileDeed::Move => ask_where_to(self, paths, on_done, window, cx),
             FileDeed::Download => self.sending.update(cx, |_, cx| Sending::fetch(first, cx)),
+            FileDeed::View => self.viewer.view(first, cx),
             FileDeed::Select => {}
 
             FileDeed::Print | FileDeed::Enqueue | FileDeed::Delete => {

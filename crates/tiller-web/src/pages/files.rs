@@ -59,12 +59,13 @@ pub struct FilesView {
     dragged: RwSignal<Vec<FilePath>>,
     moving: RwSignal<Option<(Vec<FilePath>, FilePath)>>,
     fetch: Fetch,
+    on_view: Callback<FilePath>,
     sent: RwSignal<Option<Sent>>,
     left_at: StoredValue<HashMap<FilePath, i32>>,
 }
 
 impl FilesView {
-    pub fn new() -> Self {
+    pub fn new(on_view: Callback<FilePath>) -> Self {
         Self {
             layout: RwSignal::new(layout_as_kept()),
             search: RwSignal::default(),
@@ -73,6 +74,7 @@ impl FilesView {
             dragged: RwSignal::default(),
             moving: RwSignal::new(None),
             fetch: Fetch::new(),
+            on_view,
             sent: RwSignal::new(None),
             left_at: StoredValue::default(),
         }
@@ -93,6 +95,7 @@ impl FilesView {
             FileDeed::Move => self.asking.set(Some(Asking::Move(paths.to_vec()))),
             FileDeed::Select => self.selection.update(|selection| selection.toggle(first)),
             FileDeed::Download => self.fetch.start(first, link),
+            FileDeed::View => self.on_view.run(first.clone()),
 
             FileDeed::Print | FileDeed::Enqueue | FileDeed::Delete => {
                 if let Some(action) = link.read(|session| deed.action(session, paths)) {

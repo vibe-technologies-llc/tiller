@@ -1,0 +1,77 @@
+use std::time::Duration;
+
+use gpui::{AsyncApp, Entity};
+use thiserror::Error;
+use tiller_client::{Reason, Session, format, with_token};
+use tiller_link::{Carry, Haul, LinkError, Load};
+use tiller_protocol::{Secret, calls::access::GetOneShotToken};
+
+use crate::connection::{Asked, Connection};
+
+const SILENCE: Duration = Duration::from_secs(30);
+const ANSWERS_WITHIN: Duration = Duration::from_mins(5);
+
+#[derive(Debug, Error)]
+pub enum ErrandError {
+    #[error("{}", Reason::NotConnected)]
+    NotConnected,
+    #[error("{}", Reason::RefusedByServer)]
+    NotLetIn,
+    #[error(transparent)]
+    Link(#[from] LinkError),
+}
+
+impl ErrandError {
+    pub fn in_words(&self) -> String {
+        match self {
+            Self::NotConnected | Self::NotLetIn => self.to_string(),
+            Self::Link(LinkError::RefusedInWords { words, .. }) => words.clone(),
+            Self::Link(problem) => format::sentence(&problem.to_string()),
+        }
+    }
+}
+
+pub async fn set_off(
+    connection: &Entity<Connection>,
+    path: String,
+    load: Load,
+    cx: &mut AsyncApp,
+) -> Result<Carry, ErrandError> {
+    let asked = connection.update(cx, |connection, _| ask_for_a_token(connection))?;
+
+    let path = match asked {
+        None => path,
+
+        Some(asked) => {
+            let token = asked.answer().await.map_err(|_| ErrandError::NotLetIn)?;
+
+            with_token(&path, &token)
+        }
+    };
+
+    let (address, pass) = connection.read_with(cx, |connection, _| {
+        let (address, pass) = connection.is_answering_at();
+
+        (address.clone(), pass)
+    });
+
+    Ok(Carry::start(Haul {
+        address,
+        path,
+        pass,
+        load,
+        silence: SILENCE,
+        answers_within: ANSWERS_WITHIN,
+    })?)
+}
+
+fn ask_for_a_token(connection: &mut Connection) -> Result<Option<Asked<Secret>>, ErrandError> {
+    if !connection.read(Session::needs_a_token) {
+        return Ok(None);
+    }
+
+    connection
+        .ask(&GetOneShotToken {})
+        .map(Some)
+        .map_err(|_| ErrandError::NotConnected)
+}

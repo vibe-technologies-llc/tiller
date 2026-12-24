@@ -1,4 +1,5 @@
 mod bounds;
+mod canvas;
 pub mod check;
 mod error;
 mod first_layer;
@@ -26,6 +27,7 @@ mod toolpaths;
 
 pub use self::{
     bounds::Bounds,
+    canvas::{Canvas, Stripe},
     error::GcodeError,
     labels::{LabelledGcode, ObjectLabels},
     metadata::{Metadata, ParsingError},

@@ -1,5 +1,5 @@
 use serde_json::json;
-use tiller_client::{Action, CallError, Depth, FileWork, Offer, SessionError};
+use tiller_client::{Action, CallError, Depth, FileDeed, FileWork, Offer, SessionError};
 
 use super::{Bench, NOW, a_gcode, a_text, path};
 
@@ -303,4 +303,27 @@ fn files_are_added_to_the_queue_in_one_call_where_there_is_a_queue() {
     without.connect();
 
     assert_eq!(without.reason(&action), "This server keeps no queue");
+}
+
+#[test]
+fn the_toolpaths_of_a_gcode_can_be_viewed_and_of_nothing_else() {
+    let mut bench = Bench::live(&[
+        ("gcodes/benchy.gcode", a_gcode(3000.0, 12.0)),
+        ("gcodes/packed.ufp", a_gcode(3000.0, 12.0)),
+        ("gcodes/notes.txt", a_text(20)),
+        ("gcodes/parts/clip.gcode", a_gcode(60.0, 0.5)),
+    ]);
+
+    bench.open("gcodes");
+
+    let can_be_viewed = |name: &str| {
+        FileDeed::with_one(&bench.session, &path(name))
+            .iter()
+            .any(|offered| offered.deed == FileDeed::View && offered.refused.is_none())
+    };
+
+    assert!(can_be_viewed("gcodes/benchy.gcode"));
+    assert!(!can_be_viewed("gcodes/packed.ufp"));
+    assert!(!can_be_viewed("gcodes/notes.txt"));
+    assert!(!can_be_viewed("gcodes/parts"));
 }

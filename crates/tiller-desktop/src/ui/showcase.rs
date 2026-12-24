@@ -5,6 +5,7 @@ mod queue;
 mod settings;
 mod setup;
 mod timelapse;
+mod viewers;
 
 use gpui::{
     AnyElement, App, Context, Entity, FocusHandle, IntoElement, Render, Window, div, prelude::*, px,
@@ -79,6 +80,7 @@ pub struct Showcase {
     texts: [Entity<TextField>; 3],
     masked: Entity<TextField>,
     beds: Vec<beds::Bed>,
+    viewers: Vec<viewers::OpenExample>,
     numbers: Vec<Entity<NumberField>>,
     targets: Vec<Entity<TargetField>>,
     sliders: [Entity<Slider>; 2],
@@ -193,6 +195,7 @@ impl Showcase {
             texts: Self::texts(window, cx),
             masked: Self::masked(window, cx),
             beds: beds::beds(cx),
+            viewers: viewers::viewers(cx),
             numbers: Self::numbers(window, cx),
             targets: Self::targets(window, cx),
             sliders: Self::sliders(cx),
@@ -680,7 +683,8 @@ impl Render for Showcase {
             .child(texts)
             .child(numbers)
             .child(self.overlays())
-            .children(self.beds.iter().map(beds::Bed::card));
+            .children(self.beds.iter().map(beds::Bed::card))
+            .child(viewers::viewer(&self.viewers, skin));
         let right = column()
             .child(choices)
             .child(

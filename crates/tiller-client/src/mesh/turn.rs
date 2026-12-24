@@ -38,6 +38,10 @@ impl Turn {
         around: 30.0,
         over: 35.0,
     };
+    pub const FROM_ABOVE: Self = Self {
+        around: 0.0,
+        over: STEEPEST,
+    };
     pub const BACK: &str = "First view";
 
     #[must_use]
@@ -92,7 +96,7 @@ impl Turn {
         )
     }
 
-    pub(super) fn seen(self, [x, y, z]: [f64; 3]) -> [f64; 3] {
+    pub(crate) fn seen(self, [x, y, z]: [f64; 3]) -> [f64; 3] {
         let (sine, cosine) = self.around.to_radians().sin_cos();
         let (rise, reach) = self.over.to_radians().sin_cos();
 
@@ -102,7 +106,7 @@ impl Turn {
         [right, -(away.mul_add(rise, z * reach)), away]
     }
 
-    pub(super) fn stretch(self, radius: f64, height: f64) -> f64 {
+    pub(crate) fn stretch(self, radius: f64, height: f64) -> f64 {
         let (rise, reach) = self.over.to_radians().sin_cos();
 
         radius.mul_add(rise, height * reach)

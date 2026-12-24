@@ -1,6 +1,6 @@
 use leptos::{ev::PointerEvent, html, prelude::*};
 use wasm_bindgen::JsCast as _;
-use web_sys::Element;
+use web_sys::{Element, MouseEvent};
 
 use crate::browser::on_resize;
 
@@ -32,7 +32,7 @@ pub fn follow_the_width(area: NodeRef<html::Div>) -> Signal<f64> {
     width.into()
 }
 
-pub fn place_under(event: &PointerEvent) -> Option<[f64; 2]> {
+pub fn place_under(event: &MouseEvent) -> Option<[f64; 2]> {
     let area = event
         .current_target()
         .and_then(|target| target.dyn_into::<Element>().ok())?

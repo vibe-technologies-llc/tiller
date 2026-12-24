@@ -6,7 +6,10 @@ use gpui::{
 };
 use tiller_client::{AboutPrint, Action, HistoryBlank, LookedUp, Session};
 
-use super::{super::sections::sections, nothing_to_show, on_news};
+use super::{
+    super::{sections::sections, viewer::ViewerDesk},
+    nothing_to_show, on_news,
+};
 use crate::{
     clock::{seconds_east, since_the_epoch},
     ui::{
@@ -30,6 +33,7 @@ type Told = Result<AboutPrint, Option<HistoryBlank>>;
 
 pub struct About {
     controls: Controls,
+    viewer: ViewerDesk,
     id: String,
     told: Told,
     picture: Entity<Picture>,
@@ -43,6 +47,7 @@ pub struct About {
 impl About {
     pub fn new(
         controls: Controls,
+        viewer: ViewerDesk,
         id: String,
         go_back: impl Fn(&mut Window, &mut App) + 'static,
         window: &mut Window,
@@ -68,6 +73,7 @@ impl About {
             _following: on_news(&connection, cx, Self::look_again),
             told: Err(None),
             controls,
+            viewer,
             id,
             picture,
             again: None,
@@ -135,6 +141,7 @@ impl About {
             .pt(px(10.0))
             .children(self.again.clone())
             .children(not_again)
+            .children(about.viewing.clone().map(|path| self.viewer.button(path)))
             .children(self.deletion.clone());
 
         div()

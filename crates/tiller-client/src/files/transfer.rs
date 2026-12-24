@@ -71,6 +71,10 @@ impl Download {
         self.moved = bytes;
     }
 
+    pub fn is_as_large_as(&mut self, size: u64) {
+        self.size = size;
+    }
+
     pub fn end(&mut self, outcome: Result<(), String>) {
         self.ended = Some(outcome);
     }

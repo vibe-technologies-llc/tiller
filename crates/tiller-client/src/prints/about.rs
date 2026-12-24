@@ -9,7 +9,7 @@ use super::{
     weight::{Scales, Weight},
 };
 use crate::{
-    Action, Section, Session, Tone,
+    Action, FilePath, Section, Session, Tone,
     calendar::day_and_time,
     facts::{Facts, slicer_settings},
     format,
@@ -30,6 +30,7 @@ pub struct AboutPrint {
     pub sections: Vec<Section>,
     pub again: Option<Action>,
     pub not_again: Option<&'static str>,
+    pub viewing: Option<FilePath>,
     pub deletion: Option<Action>,
 }
 
@@ -83,6 +84,11 @@ impl AboutPrint {
             again: (is_over && print.is_file_there).then(|| Action::Start {
                 file: print.file.clone(),
             }),
+            viewing: print
+                .is_file_there
+                .then(|| FilePath::of_a_gcode(&print.file))
+                .flatten()
+                .filter(FilePath::has_toolpaths),
             not_again: (is_over && !print.is_file_there).then_some(FILE_IS_GONE),
             deletion: is_over.then(|| print.deletion()),
         }

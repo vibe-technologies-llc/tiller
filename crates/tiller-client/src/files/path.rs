@@ -129,6 +129,14 @@ impl FilePath {
             })
     }
 
+    pub fn has_toolpaths(&self) -> bool {
+        let is_a_package = self
+            .ending()
+            .is_some_and(|ending| PACKAGE.eq_ignore_ascii_case(ending));
+
+        self.is_a_gcode() && !is_a_package
+    }
+
     fn ending(&self) -> Option<&str> {
         let (stem, ending) = self.name().rsplit_once('.')?;
 

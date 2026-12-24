@@ -268,3 +268,49 @@ async fn what_is_not_there_is_said_without_the_token_of_its_path() {
     assert!(!format!("{no_file} {problem} {problem:?}").contains("SECRET"));
     assert_eq!(folder.names(), Vec::<String>::new());
 }
+
+#[tokio::test]
+async fn a_file_that_is_read_comes_in_pieces_in_order_and_waits_for_whoever_takes_them() {
+    let folder = Folder::new();
+    let server = Server::new().await;
+    let gcode = "G1 X10 Y20 E0.5\n".repeat(200_000);
+    let (hands, pieces) = Pieces::handed_over();
+
+    let haul = server.haul("/server/files/gcodes/a.gcode", Load::Read { into: hands });
+    let taken = server.answers(Takes::Everything, answer("200 OK", &gcode));
+    let carry = Carry::start(haul).unwrap();
+
+    let mut read = Vec::new();
+
+    while let Ok(piece) = pieces.recv().await {
+        read.extend(piece);
+    }
+
+    carry.finish().await.unwrap();
+    taken.await.unwrap();
+
+    assert!(read == gcode.as_bytes());
+    assert_eq!(carry.moved(), gcode.len() as u64);
+    assert_eq!(carry.whole(), Some(gcode.len() as u64));
+    assert_eq!(folder.names(), Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn a_file_that_breaks_off_while_it_is_read_is_no_whole_one() {
+    let server = Server::new().await;
+    let (hands, pieces) = Pieces::handed_over();
+
+    let haul = server.haul("/server/files/gcodes/a.gcode", Load::Read { into: hands });
+    let taken = server.answers(
+        Takes::Everything,
+        b"HTTP/1.1 200 OK\r\nContent-Length: 90\r\n\r\nG28".to_vec(),
+    );
+    let carry = Carry::start(haul).unwrap();
+
+    assert_eq!(pieces.recv().await.unwrap(), b"G28");
+    assert!(matches!(carry.finish().await, Err(LinkError::ServerLeft)));
+
+    taken.await.unwrap();
+
+    assert!(pieces.recv().await.is_err());
+}

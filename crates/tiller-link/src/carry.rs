@@ -1,5 +1,6 @@
 mod form;
 mod landed;
+mod pieces;
 
 use std::{
     fs::File,
@@ -23,6 +24,7 @@ use tokio::{
     time::timeout,
 };
 
+pub use self::pieces::Pieces;
 use self::{form::Form, landed::Landed};
 use crate::{
     Address, LinkError,
@@ -56,16 +58,26 @@ pub enum Load {
     Download {
         into: PathBuf,
     },
+    Read {
+        into: Pieces,
+    },
 }
 
 pub struct Carry {
     moved: Arc<AtomicU64>,
+    whole: Arc<AtomicU64>,
     answered: Receiver<Result<(), LinkError>>,
 }
 
 struct Porter<'a> {
     haul: &'a Haul,
     moved: &'a AtomicU64,
+    whole: &'a AtomicU64,
+}
+
+enum Landing {
+    OnDisk(Landed),
+    InHands(Pieces),
 }
 
 impl Carry {
@@ -77,21 +89,36 @@ impl Carry {
             .map_err(LinkError::RuntimeNotStarted)?;
         let (answer, answered) = bounded(1);
         let moved = Arc::new(AtomicU64::new(0));
-        let counted = Arc::clone(&moved);
+        let whole = Arc::new(AtomicU64::new(0));
+
+        let (counted, measured) = (Arc::clone(&moved), Arc::clone(&whole));
 
         thread::Builder::new()
             .name(THREAD_NAME.to_owned())
             .spawn(move || {
-                runtime.block_on(carry_while_wanted(&haul, &trust, &counted, &answer));
+                runtime.block_on(carry_while_wanted(
+                    &haul,
+                    &trust,
+                    [&counted, &measured],
+                    &answer,
+                ));
                 runtime.shutdown_background();
             })
             .map_err(LinkError::ThreadNotStarted)?;
 
-        Ok(Self { moved, answered })
+        Ok(Self {
+            moved,
+            whole,
+            answered,
+        })
     }
 
     pub fn moved(&self) -> u64 {
         self.moved.load(Ordering::Relaxed)
+    }
+
+    pub fn whole(&self) -> Option<u64> {
+        Some(self.whole.load(Ordering::Relaxed)).filter(|whole| *whole > 0)
     }
 
     pub async fn finish(&self) -> Result<(), LinkError> {
@@ -105,10 +132,10 @@ impl Carry {
 async fn carry_while_wanted(
     haul: &Haul,
     trust: &Trust,
-    moved: &AtomicU64,
+    [moved, whole]: [&AtomicU64; 2],
     answer: &Sender<Result<(), LinkError>>,
 ) {
-    let porter = Porter { haul, moved };
+    let porter = Porter { haul, moved, whole };
     let carried = Box::pin(porter.carry(trust));
     let given_up = Box::pin(answer.closed());
 
@@ -126,7 +153,15 @@ impl Porter<'_> {
                 self.upload(file, &form, trust).await
             }
 
-            Load::Download { into } => self.download(into, trust).await,
+            Load::Download { into } => {
+                self.download(|| Landed::begin(into).map(Landing::OnDisk), trust)
+                    .await
+            }
+
+            Load::Read { into } => {
+                self.download(|| Ok(Landing::InHands(into.clone())), trust)
+                    .await
+            }
         }
     }
 
@@ -225,7 +260,11 @@ impl Porter<'_> {
         Ok(())
     }
 
-    async fn download(&self, into: &Path, trust: &Trust) -> Result<(), LinkError> {
+    async fn download(
+        &self,
+        landing: impl FnOnce() -> Result<Landing, LinkError>,
+        trust: &Trust,
+    ) -> Result<(), LinkError> {
         let request = beginning(
             &self.haul.address,
             "GET",
@@ -248,33 +287,54 @@ impl Porter<'_> {
             return Err(self.refused(&head, begun, &mut wire).await);
         }
 
-        let mut landed = Landed::begin(into)?;
+        let mut landed = landing()?;
         let mut left = head.length;
+
+        self.whole
+            .store(head.length.unwrap_or_default(), Ordering::Relaxed);
+
         let mut piece = vec![0; PIECE];
 
-        self.land(&mut landed, &begun, &mut left)?;
+        self.land(&mut landed, &begun, &mut left).await?;
 
         while left != Some(0) {
             match self.read(&mut wire, &mut piece).await? {
                 0 if left.is_none() => break,
                 0 => return Err(LinkError::ServerLeft),
-                read => self.land(&mut landed, &piece[..read], &mut left)?,
+
+                read => {
+                    self.land(&mut landed, &piece[..read], &mut left).await?;
+                }
             }
         }
 
-        landed.finish()
+        match landed {
+            Landing::OnDisk(landed) => landed.finish(),
+
+            Landing::InHands(pieces) => {
+                pieces.are_all_there();
+                Ok(())
+            }
+        }
     }
 
-    fn land(
+    async fn land(
         &self,
-        landed: &mut Landed,
+        landed: &mut Landing,
         piece: &[u8],
         left: &mut Option<u64>,
     ) -> Result<(), LinkError> {
         let within = usize::try_from(left.unwrap_or(u64::MAX)).unwrap_or(usize::MAX);
         let piece = &piece[..piece.len().min(within)];
 
-        landed.take(piece)?;
+        match landed {
+            Landing::OnDisk(landed) => landed.take(piece)?,
+
+            Landing::InHands(pieces) => {
+                let _nobody_wants_the_rest = piece.is_empty() || pieces.hand_over(piece).await;
+            }
+        }
+
         *left = left.map(|left| left - piece.len() as u64);
         self.moved.fetch_add(piece.len() as u64, Ordering::Relaxed);
         Ok(())

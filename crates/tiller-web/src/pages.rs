@@ -10,6 +10,7 @@ mod queue;
 mod settings;
 mod setup;
 mod timelapse;
+mod viewer;
 
 use leptos::prelude::*;
 use tiller_client::Page;
@@ -17,7 +18,7 @@ use tiller_client::Page;
 use self::{
     bed_mesh::BedMesh, console::Console, dashboard::Dashboard, files::Files, history::History,
     machine::Machine, not_built_yet::NotBuiltYet, queue::Queue, settings::Settings,
-    timelapse::Timelapse,
+    timelapse::Timelapse, viewer::ViewerPage,
 };
 #[cfg(debug_assertions)]
 pub use self::{
@@ -28,6 +29,7 @@ pub use self::{
     queue::QueueLine,
     settings::{OfferedLine, PresetLine, ThemeList, ThemeSample},
     timelapse::{FilmCard, HeadFace, SettingLine},
+    viewer::{Faces, LayerControls, LegendList, NothingOpen, Seen, ViewerCanvas},
 };
 pub use self::{
     console::Desk,
@@ -35,6 +37,7 @@ pub use self::{
     history::{HistoryView, PrintPage},
     no_such_page::NoSuchPage,
     setup::SetupPage,
+    viewer::ViewerDesk,
 };
 
 pub fn view(page: Page) -> AnyView {
@@ -48,6 +51,7 @@ pub fn view(page: Page) -> AnyView {
         Page::Machine => view! { <Machine /> }.into_any(),
         Page::Timelapse => view! { <Timelapse /> }.into_any(),
         Page::Settings => view! { <Settings /> }.into_any(),
-        _ => view! { <NotBuiltYet page /> }.into_any(),
+        Page::Viewer => view! { <ViewerPage /> }.into_any(),
+        Page::Cameras => view! { <NotBuiltYet page /> }.into_any(),
     }
 }

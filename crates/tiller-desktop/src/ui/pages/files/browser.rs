@@ -10,8 +10,8 @@ use tiller_client::{
 };
 
 use super::{
-    super::{calendar::on_every_new_day, title},
-    Opened, Place,
+    super::{calendar::on_every_new_day, title, viewer::ViewerDesk},
+    FilesDesk, Opened, Place,
     deeds::{Deeds, press},
     forms::{ask_for_a_folder, ask_for_the_columns},
     list::{FileList, ListEvent, taking_items},
@@ -46,6 +46,7 @@ pub struct Browser {
     desk: Entity<Desk>,
     place: Entity<Place>,
     sending: Entity<Sending>,
+    viewer: ViewerDesk,
     scroll: ScrollHandle,
     list: Entity<FileList>,
     text: Entity<TextField>,
@@ -67,8 +68,11 @@ impl Browser {
     pub fn new(
         controls: &Controls,
         desk: &Entity<Desk>,
-        place: &Entity<Place>,
-        sending: &Entity<Sending>,
+        FilesDesk {
+            place,
+            sending,
+            viewer,
+        }: &FilesDesk,
         scroll: ScrollHandle,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -144,6 +148,7 @@ impl Browser {
             desk: desk.clone(),
             place: place.clone(),
             sending: sending.clone(),
+            viewer: viewer.clone(),
             scroll,
             list,
             text,
@@ -294,6 +299,7 @@ impl Browser {
         let deeds = Deeds {
             controls: self.controls.clone(),
             sending: self.sending.clone(),
+            viewer: self.viewer.clone(),
             shows_hidden: self.layout.shows_hidden,
         };
 

@@ -17,6 +17,11 @@ mod post;
 #[path = "browser/pretend_post.rs"]
 mod post;
 mod small_file;
+#[cfg(not(test))]
+mod stream;
+#[cfg(test)]
+#[path = "browser/pretend_stream.rs"]
+mod stream;
 mod surroundings;
 
 use std::time::Duration;
@@ -36,6 +41,7 @@ pub use self::{
     once::{forget_loading_again, has_loaded_again, remember_loading_again},
     post::{Parcel, Posting},
     small_file::{read_a_small_file, save_as_a_file},
+    stream::{CallOff, Stream, let_the_page_live},
     surroundings::{dress_the_page, goes_dark},
 };
 
@@ -136,6 +142,18 @@ pub fn every_second() -> ReadSignal<u32> {
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 pub fn screen_pixels(side: u32) -> u32 {
     (f64::from(side) * window().device_pixel_ratio().clamp(1.0, 4.0)).ceil() as u32
+}
+
+pub fn is_held_in_a_hand() -> bool {
+    window()
+        .match_media("(pointer: coarse)")
+        .ok()
+        .flatten()
+        .is_some_and(|coarse| coarse.matches())
+}
+
+pub fn pixels_for_one() -> f64 {
+    window().device_pixel_ratio()
 }
 
 pub fn on_resize(element: &Element, told: impl Fn() + 'static) {

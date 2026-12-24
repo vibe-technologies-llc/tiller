@@ -5,6 +5,7 @@ use crate::{Action, Icon, Reason, Session};
 pub enum FileDeed {
     Print,
     Enqueue,
+    View,
     Download,
     Rename,
     Move,
@@ -23,6 +24,7 @@ impl FileDeed {
         match self {
             Self::Print => "Print",
             Self::Enqueue => "Add to queue",
+            Self::View => "View toolpaths",
             Self::Download => "Download",
             Self::Rename => "Rename",
             Self::Move => "Move",
@@ -35,6 +37,7 @@ impl FileDeed {
         match self {
             Self::Print => Icon::Printer,
             Self::Enqueue => Icon::Queue,
+            Self::View => Icon::Viewer,
             Self::Download => Icon::Download,
             Self::Rename => Icon::Pencil,
             Self::Move => Icon::MoveTo,
@@ -52,6 +55,7 @@ impl FileDeed {
         [
             Self::Print,
             Self::Enqueue,
+            Self::View,
             Self::Download,
             Self::Rename,
             Self::Move,
@@ -60,6 +64,7 @@ impl FileDeed {
         .into_iter()
         .filter(|deed| match deed {
             Self::Print | Self::Enqueue => path.is_a_gcode() && !is_a_folder,
+            Self::View => path.has_toolpaths() && !is_a_folder,
             Self::Download => !is_a_folder,
             _ => true,
         })
@@ -82,7 +87,7 @@ impl FileDeed {
             }),
             Self::Enqueue => Some(FileWork::enqueue(paths.iter().cloned())),
             Self::Delete => Some(FileWork::delete(session, paths.iter().cloned())),
-            Self::Download | Self::Rename | Self::Move | Self::Select => None,
+            Self::View | Self::Download | Self::Rename | Self::Move | Self::Select => None,
         }
     }
 

@@ -12,6 +12,7 @@ use leptos::prelude::*;
 use tiller_client::{BedShape, MeshBlank, Page};
 use tiller_protocol::objects::BED_MESH;
 
+pub use self::room::{follow_the_width, place_under};
 use self::{flat::FlatCard, measure::MeasureCard, profiles::ProfilesCard, shape::ShapeCard};
 #[cfg(debug_assertions)]
 pub use self::{map::BedMap, surface::BedSurface};

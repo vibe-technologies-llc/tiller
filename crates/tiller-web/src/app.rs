@@ -1,5 +1,5 @@
 use leptos::prelude::*;
-use tiller_client::Page;
+use tiller_client::{FilePath, Page};
 
 use crate::{
     appearance::Appearance,
@@ -11,6 +11,7 @@ use crate::{
     navigation::Navigation,
     pages::{
         self, Desk, FilePage, FilesView, HistoryView, NoSuchPage, PrintPage, SetupPage, UploadDesk,
+        ViewerDesk,
     },
     pane::Pane,
     parts::{
@@ -29,6 +30,7 @@ pub fn App() -> impl IntoView {
     let router = Router::start();
     let open_dialogs = OpenDialogs::default();
     let pane = Pane::new();
+    let viewer = ViewerDesk::new(link).goes_on_by_itself();
 
     listen_for_the_stop_key(link);
     provide_context(link);
@@ -38,8 +40,11 @@ pub fn App() -> impl IntoView {
     provide_context(toasts);
     provide_context(pane);
     provide_context(HistoryView::new());
-    provide_context(FilesView::new());
     provide_context(UploadDesk::new(link).goes_on_by_itself());
+    provide_context(viewer);
+    provide_context(FilesView::new(Callback::new(move |path: FilePath| {
+        viewer.view(&path, router);
+    })));
     provide_context(Controls::new(link));
     provide_context(Desk::default());
 
@@ -60,6 +65,7 @@ pub fn App() -> impl IntoView {
 
     let shown = Memo::new(move |_| match router.route() {
         Route::Folder(_) => Route::Page(Page::Files),
+        Route::View(_) => Route::Page(Page::Viewer),
         route => route,
     });
 
@@ -97,6 +103,7 @@ fn content(route: Route) -> AnyView {
         #[cfg(debug_assertions)]
         Route::Parts => view! { <crate::showcase::Showcase /> }.into_any(),
         Route::Folder(_) => pages::view(Page::Files),
+        Route::View(_) => pages::view(Page::Viewer),
         Route::Unknown => view! { <NoSuchPage /> }.into_any(),
     }
 }

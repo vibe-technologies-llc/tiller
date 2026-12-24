@@ -3728,6 +3728,128 @@ button.row:hover {
   gap: 4px;
 }
 
+.viewer {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 3fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.viewer-faces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.viewer-picture {
+  position: relative;
+  overflow: hidden;
+  border-radius: 4px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.viewer-picture[data-dragging] {
+  cursor: grabbing;
+}
+
+.viewer-picture > canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.viewer-layers,
+.viewer-colours {
+  display: grid;
+  gap: 12px;
+}
+
+.viewer-layer-line {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.viewer-layer-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  align-items: center;
+  min-height: 32px;
+}
+
+.viewer-layer-words > .toggle {
+  margin-left: auto;
+}
+
+.viewer-legend {
+  display: grid;
+  gap: 2px;
+}
+
+.viewer-kind {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.viewer-kind:hover {
+  background: var(--hover);
+}
+
+.viewer-kind[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--raised);
+}
+
+.viewer-kind[data-faint] {
+  color: var(--muted);
+}
+
+.viewer-kind[data-faint] > .viewer-hue {
+  opacity: 0.35;
+}
+
+.viewer-hue {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+}
+
+.viewer-hint {
+  font-size: 13px;
+}
+
+.viewer-note {
+  color: var(--warning);
+}
+
+.viewer-reading {
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+  width: min(320px, 100%);
+}
+
+.viewer-reading > .progress {
+  width: 100%;
+}
+
 .heights-legend {
   display: grid;
   gap: 4px;
@@ -4112,6 +4234,7 @@ p.film-reel {
 
 @media (max-width: 1199px) {
   .mesh,
+  .viewer,
   .dashboard,
   .machine,
   .statistics {
@@ -4496,6 +4619,7 @@ p.film-reel {
   .segment,
   .slider-box,
   .toggle,
+  .viewer-kind,
   .suggestion,
   .log-row[data-command] {
     min-height: 44px;

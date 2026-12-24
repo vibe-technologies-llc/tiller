@@ -15,7 +15,10 @@ pub use self::line::print_line;
 #[cfg(test)]
 pub use self::print_list::PrintList;
 use self::{about::About, print_list::Opened, prints::Prints, statistics::StatisticsPanel};
-use super::calendar::{on_every_new_day, today};
+use super::{
+    calendar::{on_every_new_day, today},
+    viewer::ViewerDesk,
+};
 use crate::{
     connection::{Connection, Heard},
     ui::{
@@ -29,6 +32,7 @@ const GAP: f32 = 16.0;
 
 pub struct History {
     controls: Controls,
+    viewer: ViewerDesk,
     scroll: ScrollHandle,
     tab: usize,
     prints: Entity<Prints>,
@@ -42,6 +46,7 @@ pub struct History {
 impl History {
     pub fn new(
         controls: Controls,
+        viewer: ViewerDesk,
         scroll: ScrollHandle,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -57,6 +62,7 @@ impl History {
             }),
             _watching_the_calendar: on_every_new_day(cx, Self::look_again),
             controls,
+            viewer,
             scroll,
             tab: 0,
             prints,
@@ -84,8 +90,9 @@ impl History {
             let _the_page_may_be_gone =
                 history.update(cx, |history, cx| history.go_back(window, cx));
         };
-        let about =
-            cx.new(|cx| About::new(self.controls.clone(), id.to_owned(), go_back, window, cx));
+        let (controls, viewer) = (self.controls.clone(), self.viewer.clone());
+
+        let about = cx.new(|cx| About::new(controls, viewer, id.to_owned(), go_back, window, cx));
 
         self.left_at = self.scroll.offset();
         self.scroll.set_offset(Point::default());
