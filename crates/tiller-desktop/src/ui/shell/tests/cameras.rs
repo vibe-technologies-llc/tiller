@@ -59,6 +59,12 @@ impl Bench {
         bench
     }
 
+    fn is_asked_where_to_save_with(&mut self, button: &'static str) {
+        self.until("it asks where to save it", |bench| {
+            bench.click_if_still_shown(button) && bench.window.platform().did_prompt_for_new_path()
+        });
+    }
+
     fn cameras(&self) -> Entity<Cameras> {
         self.window.read(|cx| {
             let page = self.shell.read(cx).page.clone().unwrap();
@@ -606,7 +612,7 @@ fn a_snapshot_is_saved_where_it_was_asked_to(cx: &mut TestAppContext) {
     let into = folder.path().join("nozzle.jpg");
     let mut bench = Bench::with_the_cameras(cx, &server);
 
-    bench.click("Take a snapshot, nozzle");
+    bench.is_asked_where_to_save_with("Take a snapshot, nozzle");
     bench
         .window
         .platform()
@@ -616,7 +622,7 @@ fn a_snapshot_is_saved_where_it_was_asked_to(cx: &mut TestAppContext) {
     });
 
     cameras.behaves("nozzle", Manner::Broken);
-    bench.click("Take a snapshot, nozzle");
+    bench.is_asked_where_to_save_with("Take a snapshot, nozzle");
     bench
         .window
         .platform()

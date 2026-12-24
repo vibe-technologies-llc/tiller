@@ -131,7 +131,9 @@ fn a_camera_on_the_network_is_added_changed_and_removed() {
             .is_some_and(|setup| !setup.is_changed)
     });
 
-    assert_eq!(printer.cameras().cameras[0].name, "Nozzle");
+    phone.sees_in_time(&bench, "the new name in the list", |printer| {
+        printer.cameras().cameras[0].name == "Nozzle"
+    });
 
     assert!(!everything_said(printer).contains(PASSWORD));
     assert!(
