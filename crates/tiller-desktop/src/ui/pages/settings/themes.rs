@@ -24,6 +24,7 @@ use crate::{
             icon::{Glyph, Icon},
             menu::{Menu, MenuItem, Trigger},
             reach::Reach,
+            sight::KeepsInSight as _,
         },
         skin::{Skin, is_dark_around, paint},
     },
@@ -320,7 +321,7 @@ pub fn theme_line(
     div()
         .id(id)
         .debug_selector(|| selector)
-        .track_focus(&reach.focus)
+        .keeps_in_sight(&reach.focus)
         .role(Role::Button)
         .aria_label(row.spoken())
         .aria_toggled(row.is_picked.into())

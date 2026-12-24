@@ -57,6 +57,10 @@ Every page is built this way.
   temperature does not.
 - **`Grip` holds what was let go until the printer reports**, for a `Slider` and a `HeldSwitch`. It calls out only after the
   view is free again, so the callback may read or change the view.
+- **What the keyboard focuses is scrolled into sight** (`parts/sight.rs`). A focusable part tracks its focus with `keeps_in_sight`,
+  never `track_focus`, and a scroll area that may hold one is wrapped in `ScrollsToTheFocus` with a tracked handle. `tab_index` alone
+  gives no handle to follow: `a_stop` does. It happens once, when the focus changed by the keyboard, the inner area first; a dialog or
+  menu that closes leaves the page where it was (`stays_where_it_is`), and what lies over an area says so with `covers_what_is_below`.
 - **A page is a file in `ui/pages/`, and each of its cards a file in the folder of the page.** `PageArea` builds the page
   shown and drops the one left.
 - **A list of thousands in the page's own scroll** (`history/print_list.rs`) draws the rows `InSight` names, at places of

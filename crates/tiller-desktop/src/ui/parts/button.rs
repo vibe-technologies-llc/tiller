@@ -8,6 +8,7 @@ use crate::ui::{
         glow::Glow,
         icon::{Glyph, Icon},
         reach::Reach,
+        sight::KeepsInSight as _,
         tooltip::Tooltip,
     },
     skin::Skin,
@@ -197,7 +198,7 @@ impl RenderOnce for Button {
         let button = div()
             .id(self.id.clone())
             .debug_selector(|| name)
-            .track_focus(&reach.focus)
+            .keeps_in_sight(&reach.focus)
             .role(Role::Button)
             .aria_label(spoken)
             .relative()

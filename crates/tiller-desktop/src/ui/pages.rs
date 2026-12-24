@@ -58,7 +58,7 @@ use crate::{
         banner::Banner,
         controls::Controls,
         navigation::Shown,
-        parts::{empty::Empty, scroll::Scrollbar},
+        parts::{empty::Empty, scroll::Scrollbar, sight::ScrollsToTheFocus},
         skin::Skin,
     },
 };
@@ -251,6 +251,11 @@ impl PageArea {
     }
 
     #[cfg(test)]
+    pub fn scroll(&self) -> &ScrollHandle {
+        &self.scroll
+    }
+
+    #[cfg(test)]
     pub fn viewer(&self) -> Option<&Entity<ViewerPage>> {
         match &self.page {
             Some(Built::Viewer(viewer)) => Some(viewer),
@@ -397,16 +402,18 @@ impl Render for PageArea {
         div()
             .relative()
             .size_full()
-            .child(
+            .child(ScrollsToTheFocus::new(
+                &self.scroll,
                 div()
                     .id("page")
+                    .debug_selector(|| "page-area".to_owned())
                     .role(Role::Main)
                     .aria_label(words)
                     .track_scroll(&self.scroll)
                     .size_full()
                     .overflow_y_scroll()
                     .child(inside),
-            )
+            ))
             .children(over)
             .child(Scrollbar::new("page-scrollbar", &self.scroll))
     }

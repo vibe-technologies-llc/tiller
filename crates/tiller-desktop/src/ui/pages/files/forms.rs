@@ -15,6 +15,7 @@ use crate::{
             icon::Glyph,
             labelled::Labelled,
             scroll::Scrollbar,
+            sight::{KeepsInSight as _, ScrollsToTheFocus, a_stop},
             switch::Switch,
             text_field::{TextField, TextFieldEvent},
         },
@@ -296,9 +297,11 @@ impl Moving {
         to: FilePath,
         icon: Icon,
         skin: Skin,
-        cx: &Context<Self>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let selector = name.clone();
+        let stop = a_stop(SharedString::from(format!("stop {name}")), window, cx);
         let form = cx.weak_entity();
 
         div()
@@ -306,7 +309,7 @@ impl Moving {
             .debug_selector(|| selector)
             .role(Role::Button)
             .aria_label(name.clone())
-            .tab_index(0)
+            .keeps_in_sight(&stop)
             .flex()
             .flex_none()
             .items_center()
@@ -333,7 +336,7 @@ impl Moving {
 }
 
 impl Render for Moving {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let skin = Skin::of(cx);
         let refused = refusal(&self.controls, &self.action(), cx);
 
@@ -357,11 +360,12 @@ impl Render for Moving {
         let above = self.place.parent().map(|parent| {
             let title = format!("Up to {}", parent.title());
 
-            Self::folder(title, parent, Icon::Up, skin, cx)
+            Self::folder(title, parent, Icon::Up, skin, window, cx)
         });
-        let below = folders
+        let below: Vec<_> = folders
             .into_iter()
-            .map(|folder| Self::folder(folder.title(), folder, Icon::Files, skin, cx));
+            .map(|folder| Self::folder(folder.title(), folder, Icon::Files, skin, window, cx))
+            .collect();
         let form = cx.entity();
 
         div()
@@ -377,7 +381,8 @@ impl Render for Moving {
                 div()
                     .relative()
                     .h(px(FOLDERS))
-                    .child(
+                    .child(ScrollsToTheFocus::new(
+                        &self.scroll,
                         div()
                             .id("folders")
                             .size_full()
@@ -394,7 +399,7 @@ impl Render for Moving {
                                     .text_color(skin.muted)
                                     .child(words)
                             })),
-                    )
+                    ))
                     .child(Scrollbar::new("folders-scrollbar", &self.scroll)),
             )
             .child(

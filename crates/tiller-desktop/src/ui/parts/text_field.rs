@@ -13,7 +13,10 @@ use tiller_client::CommandLine;
 use self::line::Line;
 use crate::ui::{
     keys::{self, TEXT_FIELD},
-    parts::edit::{Anchor, Edit, Motion, Removal},
+    parts::{
+        edit::{Anchor, Edit, Motion, Removal},
+        sight::KeepsInSight as _,
+    },
     skin::Skin,
 };
 
@@ -390,7 +393,7 @@ impl Render for TextField {
         div()
             .id("text")
             .debug_selector(|| selector)
-            .track_focus(&self.focus)
+            .keeps_in_sight(&self.focus)
             .key_context(TEXT_FIELD)
             .role(Role::TextInput)
             .aria_label(self.label.clone())

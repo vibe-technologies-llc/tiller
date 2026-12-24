@@ -8,7 +8,7 @@ use gpui::{
 
 use crate::ui::{
     keys::{self, LIST},
-    parts::scroll::Scrollbar,
+    parts::{scroll::Scrollbar, sight::KeepsInSight as _},
     skin::Skin,
 };
 
@@ -130,7 +130,7 @@ impl Render for List {
 
         div()
             .id("list")
-            .track_focus(&self.focus)
+            .keeps_in_sight(&self.focus)
             .key_context(LIST)
             .role(Role::List)
             .aria_label(self.label.clone())

@@ -7,7 +7,7 @@ use tiller_client::{Colouring, Legend, LegendEntry, Viewer};
 use super::viewing::Viewing;
 use crate::ui::{
     fonts::MONO,
-    parts::{choice::Choice, reach::Reach, toggle::Toggle},
+    parts::{choice::Choice, reach::Reach, sight::KeepsInSight as _, toggle::Toggle},
     skin::Skin,
 };
 
@@ -92,7 +92,7 @@ impl RenderOnce for Kind {
         div()
             .id(id)
             .debug_selector(|| selector)
-            .track_focus(&reach.focus)
+            .keeps_in_sight(&reach.focus)
             .role(Role::Button)
             .aria_label(format!("{name}, {share}"))
             .aria_toggled(if self.is_alone {

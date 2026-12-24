@@ -5,7 +5,7 @@ use gpui::{
 };
 use tiller_client::{Bar, BarSeries, Bars, Column, Mark};
 
-use crate::ui::{fonts::MONO, skin::Skin};
+use crate::ui::{fonts::MONO, parts::sight::KeepsInSight as _, skin::Skin};
 
 const TOP: f32 = 10.0;
 const HEIGHT: f32 = 180.0;
@@ -229,7 +229,7 @@ impl Render for BarChart {
         let area = div()
             .id("bars")
             .debug_selector(|| selector)
-            .track_focus(&self.focus)
+            .keeps_in_sight(&self.focus)
             .role(Role::Image)
             .aria_label(format!(
                 "{}. One bar for each {}. The arrow keys read them.",

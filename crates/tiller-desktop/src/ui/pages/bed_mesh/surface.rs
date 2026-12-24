@@ -14,6 +14,7 @@ use crate::ui::{
         button::{Button, Look},
         choice::Choice,
         icon::Icon,
+        sight::KeepsInSight as _,
         viewport::pixels,
     },
     skin::{HeightColours, Skin},
@@ -391,7 +392,7 @@ impl Render for BedSurface {
         let area = div()
             .id("bed-surface")
             .debug_selector(|| "bed-surface".to_owned())
-            .track_focus(&self.focus)
+            .keeps_in_sight(&self.focus)
             .role(Role::Image)
             .aria_label(format!(
                 "{}. {}. The arrow keys turn it.",

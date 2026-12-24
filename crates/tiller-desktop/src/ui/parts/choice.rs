@@ -7,7 +7,7 @@ use gpui::{
 
 use crate::ui::{
     fonts::MONO,
-    parts::{reach::Reach, tooltip::Tooltip},
+    parts::{reach::Reach, sight::KeepsInSight as _, tooltip::Tooltip},
     skin::Skin,
 };
 
@@ -120,7 +120,7 @@ impl RenderOnce for Choice {
 
         let options = div()
             .id(self.id)
-            .track_focus(&reach.focus)
+            .keeps_in_sight(&reach.focus)
             .role(Role::RadioGroup)
             .aria_label(self.label.clone())
             .flex()

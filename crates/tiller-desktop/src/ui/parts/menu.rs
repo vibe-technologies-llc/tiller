@@ -8,7 +8,10 @@ use gpui::{
 
 use crate::ui::{
     keys::{self, MENU},
-    parts::icon::{Glyph, Icon},
+    parts::{
+        icon::{Glyph, Icon},
+        sight::{KeepsInSight as _, stays_where_it_is},
+    },
     skin::Skin,
 };
 
@@ -178,7 +181,10 @@ impl Menu {
         self.is_open = false;
 
         if self.inside.is_focused(window) {
-            window.focus(self.opened_from.as_ref().unwrap_or(&self.focus), cx);
+            let opener = self.opened_from.as_ref().unwrap_or(&self.focus);
+
+            window.focus(opener, cx);
+            stays_where_it_is(opener, cx);
         }
 
         cx.notify();
@@ -359,7 +365,7 @@ impl Render for Menu {
         div()
             .id("menu")
             .debug_selector(|| selector)
-            .track_focus(&self.focus)
+            .keeps_in_sight(&self.focus)
             .role(Role::Button)
             .aria_label(self.says.clone().unwrap_or_else(|| self.label.clone()))
             .aria_expanded(self.is_open)

@@ -29,6 +29,7 @@ use crate::{
             empty::Empty,
             icon::Glyph,
             menu::{Menu, MenuItem, Trigger},
+            sight::{KeepsInSight as _, a_stop},
             text_field::{TextField, TextFieldEvent},
             tick::tick_box,
         },
@@ -404,7 +405,12 @@ impl Browser {
             .children(choice)
     }
 
-    fn crumbs(&self, skin: Skin, cx: &Context<Self>) -> impl IntoElement + use<> {
+    fn crumbs(
+        &self,
+        skin: Skin,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
         let way = self.open(cx).way_here();
         let last = way.len() - 1;
 
@@ -414,6 +420,8 @@ impl Browser {
             let (going, dropping) = (cx.weak_entity(), cx.weak_entity());
             let is_here = index == last;
             let to = folder.clone();
+
+            let stop = (!is_here).then(|| a_stop(("crumb-stop", index), window, cx));
 
             let crumb = div()
                 .id(("crumb", index))
@@ -431,7 +439,7 @@ impl Browser {
                         crumb.font_weight(FontWeight::SEMIBOLD)
                     } else {
                         crumb
-                            .tab_index(0)
+                            .when_some(stop, |crumb, stop| crumb.keeps_in_sight(&stop))
                             .cursor_pointer()
                             .text_color(skin.accent)
                             .hover(|crumb| crumb.bg(skin.hover))
@@ -542,8 +550,10 @@ impl Browser {
         &self,
         selection: &Selection,
         skin: Skin,
-        cx: &Context<Self>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
+        let all_stop = a_stop("select-all-stop", window, cx);
         let targets = selection.targets();
         let has_all = selection.has_all(&self.found.items);
         let offered = self
@@ -586,7 +596,7 @@ impl Browser {
                     .role(Role::CheckBox)
                     .aria_label("Select everything shown")
                     .aria_toggled(has_all.into())
-                    .tab_index(0)
+                    .keeps_in_sight(&all_stop)
                     .focus_visible(|check| check.border_color(skin.text))
                     .on_click(move |_, _, cx| {
                         all.update(cx, |list, cx| {
@@ -656,7 +666,7 @@ impl Render for Browser {
         let tools = if selection.is_empty() {
             self.tools(skin, window, cx).into_any_element()
         } else {
-            self.tools_for_what_is_chosen(&selection, skin, cx)
+            self.tools_for_what_is_chosen(&selection, skin, window, cx)
                 .into_any_element()
         };
         let below = match &self.blank {
@@ -664,7 +674,7 @@ impl Render for Browser {
                 let connection = &self.controls.connection;
 
                 div()
-                    .track_focus(&self.list.focus_handle(cx))
+                    .keeps_in_sight(&self.list.focus_handle(cx))
                     .key_context(FILES)
                     .child(nothing_to_show(
                         blank,
@@ -688,7 +698,7 @@ impl Render for Browser {
             .flex_col()
             .gap(px(16.0))
             .child(self.head(cx))
-            .child(self.crumbs(skin, cx))
+            .child(self.crumbs(skin, window, cx))
             .child(tools)
             .child(below)
     }

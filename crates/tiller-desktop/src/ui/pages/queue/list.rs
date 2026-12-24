@@ -25,6 +25,7 @@ use crate::{
             icon::Glyph,
             menu::{Menu, MenuItem},
             pictures::{Pictured, Pictures},
+            sight::KeepsInSight as _,
             viewport::{Viewport, pixels},
         },
         skin::Skin,
@@ -655,7 +656,7 @@ impl Render for QueueList {
         let list = div()
             .id("queue")
             .debug_selector(|| "queue-list".to_owned())
-            .track_focus(&self.focus)
+            .keeps_in_sight(&self.focus)
             .key_context(format!("{LIST} {QUEUE}").as_str())
             .role(Role::Grid)
             .aria_label("Queue")

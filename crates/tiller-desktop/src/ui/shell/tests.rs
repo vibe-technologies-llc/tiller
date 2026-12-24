@@ -19,6 +19,7 @@ mod roads;
 mod server;
 mod settings;
 mod setup;
+mod sight;
 mod signing_in;
 mod timelapse;
 mod updates;

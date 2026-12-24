@@ -5,7 +5,7 @@ use gpui::{
     prelude::*, px,
 };
 
-use crate::ui::skin::Skin;
+use crate::ui::{parts::sight::KeepsInSight as _, skin::Skin};
 
 type OnSelect = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 
@@ -88,7 +88,7 @@ impl RenderOnce for Tabs {
 
         div()
             .id(self.id)
-            .track_focus(&focus)
+            .keeps_in_sight(&focus)
             .role(Role::TabList)
             .aria_label(self.label)
             .flex()

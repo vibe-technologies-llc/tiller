@@ -17,7 +17,7 @@ use crate::{
     ui::{
         fonts::MONO,
         keys::{self, LOG},
-        parts::{button::Button, scroll::Scrollbar},
+        parts::{button::Button, scroll::Scrollbar, sight::KeepsInSight as _},
         skin::Skin,
     },
 };
@@ -468,7 +468,7 @@ impl Render for Log {
 
         div()
             .id("log")
-            .track_focus(&self.focus)
+            .keeps_in_sight(&self.focus)
             .key_context(LOG)
             .role(Role::Log)
             .aria_label(self.label.clone())

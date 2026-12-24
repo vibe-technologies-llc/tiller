@@ -16,6 +16,7 @@ use crate::{
             icon::{Glyph, Icon},
             menu::Menu,
             progress::Progress,
+            sight::KeepsInSight as _,
             tooltip::Tooltip,
         },
         skin::Skin,
@@ -305,7 +306,7 @@ impl Header {
         div()
             .id("emergency-stop")
             .debug_selector(|| "emergency-stop".to_owned())
-            .track_focus(&self.stop)
+            .keeps_in_sight(&self.stop)
             .role(Role::Button)
             .aria_label(Action::EmergencyStop.label())
             .aria_keyshortcuts(STOP_KEY.spelled_out)

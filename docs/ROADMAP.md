@@ -67,9 +67,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[S] Keys in a real secret store.** The Secret Service code has only met the desktop skill's pretender, the one for
   the Keychain and the Credential Manager has only been compiled. **Done when**, with the owner present, a printer that
   asks for a login is followed after a restart on GNOME, KDE, Windows and macOS, and a dismissed prompt is told in words.
-- **[S] What Tab reaches comes into sight, in the desktop app.** Only lists scroll to what has the focus, so Tab goes on to a button below the
-  edge of a page and nothing shows where it is: met at the folds under what a check found. **Done when** Tab through a long page always leaves the
-  focused button in sight.
 - **[S] The console above an iPhone's keyboard, seen on one.** The shell follows `visualViewport` (`web.md`), tried only with a
   pretended one in Firefox. **Done when**, with the owner present, an iPhone in Safari shows the console's line with its newest
   lines and the stop above the open keyboard, also after the page was dragged, a temperature field low on the dashboard stays in

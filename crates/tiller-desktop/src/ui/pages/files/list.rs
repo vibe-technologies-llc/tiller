@@ -24,6 +24,7 @@ use crate::{
             icon::Glyph,
             menu::{Menu, MenuItem},
             pictures::{Pictured, Pictures},
+            sight::KeepsInSight as _,
             tick::{BOX, tick_box},
             viewport::{Viewport, pixels},
         },
@@ -690,7 +691,7 @@ impl Render for FileList {
         let list = div()
             .id("files")
             .debug_selector(|| "files-list".to_owned())
-            .track_focus(&self.focus)
+            .keeps_in_sight(&self.focus)
             .key_context(format!("{LIST} {FILES}").as_str())
             .role(Role::Grid)
             .aria_label("Files")

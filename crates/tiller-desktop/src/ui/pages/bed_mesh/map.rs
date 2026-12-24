@@ -9,7 +9,7 @@ use tiller_client::{
 use super::legend::{LINE_HEIGHT, readout};
 use crate::ui::{
     fonts::MONO,
-    parts::viewport::pixels,
+    parts::{sight::KeepsInSight as _, viewport::pixels},
     skin::{HeightColours, Skin},
 };
 
@@ -205,7 +205,7 @@ impl Render for BedMap {
         div()
             .id("bed-map")
             .debug_selector(|| "bed-map".to_owned())
-            .track_focus(&self.focus)
+            .keeps_in_sight(&self.focus)
             .role(Role::Image)
             .aria_label(LABEL)
             .when_some(in_words, gpui::Stateful::aria_description)

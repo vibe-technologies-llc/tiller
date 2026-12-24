@@ -10,7 +10,7 @@ use tiller_client::{LineKind, ShownLine};
 use crate::ui::{
     fonts::MONO,
     keys::{self, CHANGED_LINES},
-    parts::scroll::Scrollbar,
+    parts::{scroll::Scrollbar, sight::KeepsInSight as _},
     skin::Skin,
 };
 
@@ -143,7 +143,7 @@ impl Render for ChangedLines {
 
         div()
             .id("changed lines")
-            .track_focus(&self.focus)
+            .keeps_in_sight(&self.focus)
             .key_context(CHANGED_LINES)
             .role(Role::List)
             .aria_label(self.label.clone())

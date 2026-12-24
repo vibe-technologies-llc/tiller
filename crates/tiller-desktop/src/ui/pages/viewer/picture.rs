@@ -11,7 +11,10 @@ use super::{
     studio::{HasAStudio, Studio},
     viewing::Viewing,
 };
-use crate::ui::{parts::viewport::pixels, skin::Skin};
+use crate::ui::{
+    parts::{sight::KeepsInSight as _, viewport::pixels},
+    skin::Skin,
+};
 
 const TALLER_BY: f64 = 0.62;
 const LOWEST: f64 = 300.0;
@@ -289,7 +292,7 @@ impl Render for ViewerPicture {
         div()
             .id("toolpaths")
             .debug_selector(|| "toolpaths".to_owned())
-            .track_focus(&self.focus)
+            .keeps_in_sight(&self.focus)
             .role(Role::Image)
             .aria_label(format!("{}. {}", Viewer::PICTURE, self.keys))
             .aria_description(self.says.clone())

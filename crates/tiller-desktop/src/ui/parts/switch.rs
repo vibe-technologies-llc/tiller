@@ -9,6 +9,7 @@ use crate::{
         parts::{
             grip::{Grip, Gripped},
             reach::Reach,
+            sight::KeepsInSight as _,
             tooltip::Tooltip,
         },
         skin::Skin,
@@ -76,7 +77,7 @@ impl RenderOnce for Switch {
         div()
             .id(self.id)
             .debug_selector(|| name)
-            .track_focus(&reach.focus)
+            .keeps_in_sight(&reach.focus)
             .role(Role::Switch)
             .aria_label(self.label.clone())
             .aria_toggled(if is_on { Toggled::True } else { Toggled::False })

@@ -2,7 +2,7 @@ use std::{collections::HashMap, fs, path::PathBuf, rc::Rc, time::Duration};
 
 use gpui::{
     AnyElement, AnyWindowHandle, Context, Entity, FocusHandle, IntoElement, PathPromptOptions,
-    Render, Role, Subscription, Task, Window, div, prelude::*, px,
+    Render, Role, ScrollHandle, Subscription, Task, Window, div, prelude::*, px,
 };
 use tiller_client::{
     Depth, Download, FilePath, Icon, Notice, Question, ShownTransfer, Topic, Upload, UploadId,
@@ -21,6 +21,7 @@ use crate::{
         parts::{
             button::{Button, Look},
             progress::Progress,
+            sight::{ScrollsToTheFocus, covers_what_is_below},
         },
         skin::Skin,
     },
@@ -41,6 +42,7 @@ pub struct Sending {
     last_download: usize,
     films: Option<FilmStore>,
     is_asking: bool,
+    scroll: ScrollHandle,
     _following: [Subscription; 2],
 }
 
@@ -87,6 +89,7 @@ impl Sending {
             last_download: 0,
             films: FilmStore::usual(),
             is_asking: false,
+            scroll: ScrollHandle::new(),
             _following: following,
         }
     }
@@ -590,6 +593,8 @@ impl Render for Sending {
             .role(Role::Region)
             .aria_label("Uploads and downloads")
             .occlude()
+            .relative()
+            .child(covers_what_is_below())
             .flex()
             .flex_col()
             .gap(px(8.0))
@@ -612,7 +617,8 @@ impl Render for Sending {
                     .child(self.words())
                     .children(away),
             )
-            .child(
+            .child(ScrollsToTheFocus::new(
+                &self.scroll,
                 div()
                     .id("sending-list")
                     .flex()
@@ -620,9 +626,10 @@ impl Render for Sending {
                     .gap(px(8.0))
                     .min_h_0()
                     .overflow_y_scroll()
+                    .track_scroll(&self.scroll)
                     .children(uploads)
                     .children(downloads),
-            )
+            ))
             .into_any_element()
     }
 }

@@ -11,7 +11,10 @@ use crate::{
     connection::Answer,
     ui::{
         fonts::MONO,
-        parts::grip::{Grip, Gripped},
+        parts::{
+            grip::{Grip, Gripped},
+            sight::KeepsInSight as _,
+        },
         skin::Skin,
     },
 };
@@ -264,7 +267,7 @@ impl Render for Slider {
         let track = div()
             .id("track")
             .debug_selector(|| selector)
-            .track_focus(&self.focus)
+            .keeps_in_sight(&self.focus)
             .role(Role::Slider)
             .aria_label(self.label.clone())
             .aria_value(value.clone())

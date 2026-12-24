@@ -12,6 +12,7 @@ use crate::{
         keys::{self, LIST},
         parts::{
             pictures::{Pictured, Pictures},
+            sight::KeepsInSight as _,
             viewport::{Viewport, pixels},
         },
         skin::Skin,
@@ -225,7 +226,7 @@ impl Render for PrintList {
 
         div()
             .id("prints")
-            .track_focus(&self.focus)
+            .keeps_in_sight(&self.focus)
             .key_context(LIST)
             .role(Role::List)
             .aria_label("Prints")

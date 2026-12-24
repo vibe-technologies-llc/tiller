@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use gpui::{
     AnyElement, AnyView, Context, Entity, FocusHandle, Focusable as _, FontWeight, IntoElement,
-    KeyDownEvent, Pixels, Render, Size, StyleRefinement, Subscription, Window, WindowBounds, div,
-    prelude::*, px, size,
+    KeyDownEvent, Pixels, Render, ScrollHandle, Size, StyleRefinement, Subscription, Window,
+    WindowBounds, div, prelude::*, px, size,
 };
 use tiller_client::{CloudflareSignIn, Notice, SigningIn, format};
 
@@ -35,6 +35,7 @@ use crate::{
             empty::Empty,
             icon::{Glyph, Icon},
             menu::{Menu, MenuItem, Trigger},
+            sight::{ScrollsToTheFocus, follow_the_focus},
         },
         showcase::Showcase,
         signing::{ask_before_signing_out, ask_for_a_key},
@@ -60,6 +61,7 @@ pub struct Shell {
     following: Option<Following>,
     page: Option<Entity<PageArea>>,
     welcome: Option<Entity<Adding>>,
+    welcome_scroll: ScrollHandle,
     shows_parts: bool,
     title: String,
     root: FocusHandle,
@@ -136,6 +138,7 @@ impl Shell {
             following: None,
             page: None,
             welcome: None,
+            welcome_scroll: ScrollHandle::new(),
             shows_parts: shown == Shown::Parts,
             title: String::new(),
             root: root.clone(),
@@ -464,11 +467,12 @@ impl Shell {
         }
     }
 
-    fn first_start(form: &Entity<Adding>, skin: Skin) -> AnyElement {
-        div()
+    fn first_start(form: &Entity<Adding>, scroll: &ScrollHandle, skin: Skin) -> AnyElement {
+        let welcome = div()
             .id("welcome")
             .size_full()
             .overflow_y_scroll()
+            .track_scroll(scroll)
             .flex()
             .flex_col()
             .items_center()
@@ -495,8 +499,9 @@ impl Shell {
                          you would open in a browser. tillerd or Moonraker has to run there.",
                     ))
                     .child(form.clone()),
-            )
-            .into_any_element()
+            );
+
+        ScrollsToTheFocus::new(scroll, welcome).into_any_element()
     }
 
     fn not_started(&self, cx: &Context<Self>) -> AnyElement {
@@ -568,10 +573,11 @@ impl Shell {
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.titled(window, cx);
+        follow_the_focus(window, cx);
 
         let skin = Skin::of(cx);
         let content = match (&self.welcome, &self.page) {
-            (Some(form), _) => Self::first_start(form, skin),
+            (Some(form), _) => Self::first_start(form, &self.welcome_scroll, skin),
             (None, Some(page)) => self.around(page, window, cx),
             (None, None) => self.not_started(cx),
         };

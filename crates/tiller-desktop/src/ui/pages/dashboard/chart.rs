@@ -9,7 +9,7 @@ use tiller_client::{Chart, ChartLine, ChartMoment, Mark, Plot, Stroke, Topic};
 use super::temperatures::swatch;
 use crate::{
     connection::{Connection, Feed, Watch},
-    ui::{fonts::MONO, skin::Skin},
+    ui::{fonts::MONO, parts::sight::KeepsInSight as _, skin::Skin},
 };
 
 pub const WHOLE_HEIGHT: f32 = 216.0;
@@ -333,7 +333,7 @@ impl Render for TemperatureChart {
         let area = div()
             .id("chart")
             .debug_selector(|| "chart".to_owned())
-            .track_focus(&self.focus)
+            .keeps_in_sight(&self.focus)
             .role(Role::Image)
             .aria_label(LABEL)
             .aria_description(chart.in_words())

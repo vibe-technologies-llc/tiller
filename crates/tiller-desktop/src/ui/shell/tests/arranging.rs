@@ -24,7 +24,7 @@ const GAP: f32 = 20.0;
 const NARROWEST_WITH_TWO_COLUMNS: f32 = 1200.0;
 
 impl Bench {
-    fn bounds_of(&mut self, selector: &'static str) -> Bounds<Pixels> {
+    pub(super) fn bounds_of(&mut self, selector: &'static str) -> Bounds<Pixels> {
         self.settle();
         self.window
             .debug_bounds(selector)

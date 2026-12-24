@@ -12,6 +12,7 @@ use crate::{
         parts::{
             button::{Button, Look},
             icon::{Glyph, Icon},
+            sight::covers_what_is_below,
         },
         skin::Skin,
     },
@@ -201,6 +202,8 @@ impl Render for AssistantAsks {
             .role(Role::Alert)
             .aria_label(format!("{who}: {title}"))
             .occlude()
+            .relative()
+            .child(covers_what_is_below())
             .flex()
             .flex_col()
             .gap(px(10.0))

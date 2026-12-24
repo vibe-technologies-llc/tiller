@@ -5,7 +5,11 @@ use crate::{
     connection::{Connection, Feed, Watch},
     desk::Desk,
     ui::{
-        parts::{icon::Glyph, scroll::Scrollbar},
+        parts::{
+            icon::Glyph,
+            scroll::Scrollbar,
+            sight::{KeepsInSight as _, ScrollsToTheFocus, a_stop},
+        },
         skin::Skin,
     },
 };
@@ -79,10 +83,13 @@ fn is_narrow(window: &Window) -> bool {
 
 impl Render for Navigation {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let stops = Page::ALL.map(|page| a_stop(page.slug(), window, cx));
         let skin = Skin::of(cx);
         let is_narrow = is_narrow(window);
         let is_low = window.viewport_size().height < px(LOW_BELOW);
         let shown = self.desk.read(cx).page();
+
+        let mut stops = stops.into_iter();
 
         let links = Page::ALL.map(|page| {
             let is_shown = page == shown;
@@ -96,7 +103,6 @@ impl Render for Navigation {
             let link = div()
                 .id(page.slug())
                 .debug_selector(|| page.slug().to_owned())
-                .tab_index(0)
                 .role(Role::Link)
                 .aria_label(spoken)
                 .aria_selected(is_shown)
@@ -120,6 +126,11 @@ impl Render for Navigation {
                         .child(Glyph::new(page.into()))
                         .children(mark.map(|_| warning_mark(skin))),
                 );
+
+            let link = match stops.next() {
+                Some(stop) => link.keeps_in_sight(&stop),
+                None => link,
+            };
 
             if is_narrow {
                 link.flex_col()
@@ -161,7 +172,7 @@ impl Render for Navigation {
             .border_r_1()
             .border_color(skin.border)
             .bg(skin.panel)
-            .child(list)
+            .child(ScrollsToTheFocus::new(&self.scroll, list))
             .child(Scrollbar::new("pages-scrollbar", &self.scroll))
     }
 }

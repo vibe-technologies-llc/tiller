@@ -7,6 +7,7 @@ use crate::ui::{
     parts::{
         icon::{Glyph, Icon},
         reach::Reach,
+        sight::KeepsInSight as _,
     },
     skin::Skin,
 };
@@ -69,7 +70,7 @@ impl RenderOnce for Tick {
         div()
             .id(self.id)
             .debug_selector(|| name)
-            .track_focus(&reach.focus)
+            .keeps_in_sight(&reach.focus)
             .role(Role::CheckBox)
             .aria_label(self.label.clone())
             .aria_toggled(if is_on { Toggled::True } else { Toggled::False })

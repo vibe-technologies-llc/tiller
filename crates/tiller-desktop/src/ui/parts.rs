@@ -25,6 +25,7 @@ pub mod ranking;
 pub mod reach;
 pub mod room;
 pub mod scroll;
+pub mod sight;
 pub mod slider;
 pub mod switch;
 pub mod tabs;

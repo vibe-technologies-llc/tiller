@@ -1,12 +1,16 @@
 use gpui::{
-    AnyView, App, Context, FocusHandle, FontWeight, IntoElement, Render, Role, SharedString,
-    Window, div, prelude::*, px,
+    AnyView, App, Context, FocusHandle, FontWeight, IntoElement, Render, Role, ScrollHandle,
+    SharedString, Window, div, prelude::*, px,
 };
 use tiller_client::{Notice, Notices};
 
 use crate::ui::{
     keys::{self, DIALOG},
-    parts::{button::Button, icon::Icon},
+    parts::{
+        button::Button,
+        icon::Icon,
+        sight::{ScrollsToTheFocus, covers_what_is_below, stays_where_it_is},
+    },
     skin::Skin,
 };
 
@@ -22,6 +26,7 @@ struct Dialog {
     title: SharedString,
     body: AnyView,
     inside: FocusHandle,
+    scroll: ScrollHandle,
     opened_from: Option<FocusHandle>,
 }
 
@@ -60,6 +65,7 @@ impl Overlays {
             title: title.into(),
             body: body.into(),
             inside: cx.focus_handle(),
+            scroll: ScrollHandle::new(),
             opened_from,
         });
         window.focus(first, cx);
@@ -73,6 +79,7 @@ impl Overlays {
 
         if let Some(opener) = closed.opened_from {
             window.focus(&opener, cx);
+            stays_where_it_is(&opener, cx);
         }
 
         cx.notify();
@@ -86,6 +93,11 @@ impl Overlays {
     pub fn tell_quietly(&mut self, news: Notice, cx: &mut Context<Self>) {
         self.notices.tell_quietly(news);
         cx.notify();
+    }
+
+    #[cfg(test)]
+    pub fn dialog_scroll(&self) -> Option<ScrollHandle> {
+        self.dialog.as_ref().map(|dialog| dialog.scroll.clone())
     }
 
     #[cfg(test)]
@@ -125,7 +137,8 @@ impl Overlays {
                 .p(px(16.0))
                 .occlude()
                 .bg(skin.backdrop())
-                .child(
+                .child(ScrollsToTheFocus::new(
+                    &dialog.scroll,
                     div()
                         .id("dialog")
                         .debug_selector(|| "dialog".to_owned())
@@ -143,6 +156,7 @@ impl Overlays {
                         .max_w(px(DIALOG_WIDTH))
                         .max_h_full()
                         .overflow_y_scroll()
+                        .track_scroll(&dialog.scroll)
                         .p(px(24.0))
                         .rounded(px(8.0))
                         .border_1()
@@ -155,7 +169,7 @@ impl Overlays {
                                 .child(dialog.title.clone()),
                         )
                         .child(dialog.body.clone()),
-                )
+                ))
         })
     }
 }
@@ -179,6 +193,8 @@ impl Render for Overlays {
                 .role(role)
                 .aria_label(format!("{title}. {}", told.notice.words))
                 .occlude()
+                .relative()
+                .child(covers_what_is_below())
                 .flex()
                 .items_start()
                 .gap(px(8.0))
