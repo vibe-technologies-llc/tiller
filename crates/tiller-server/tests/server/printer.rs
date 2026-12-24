@@ -20,4 +20,6 @@ mod saving;
 mod sensors;
 mod status;
 mod stores;
+mod tillerd;
+mod updates;
 mod webcams;

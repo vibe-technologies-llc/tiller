@@ -28,6 +28,7 @@ pub async fn start_file(
     let start = app.print().start(&file, app.files().all(), user)?;
 
     app.power().refuse_if_one_is_going_off()?;
+    app.updates().refuse_while_something_changes()?;
 
     let handover = Handover::prepare(app, &file).await;
 

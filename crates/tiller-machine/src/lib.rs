@@ -18,6 +18,7 @@ mod services;
 mod systemd;
 mod throttling;
 mod tree;
+mod updates;
 mod usb;
 mod usb_ids;
 mod user;
@@ -38,6 +39,7 @@ pub use self::{
     sampler::Load,
     services::{AllowedServices, Deed, PowerAction, Service, ServiceAction, ServiceKind},
     systemd::Systemd,
+    updates::{PackageKit, Repository, State, ToRecover, ToolBounds, ToolError, Tools},
     video::CaptureDevice,
     warning::HostWarning,
 };

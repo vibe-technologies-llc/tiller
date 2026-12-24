@@ -17,6 +17,7 @@ mod sensors;
 mod server;
 mod spoolman;
 mod timelapse;
+mod updates;
 mod webcams;
 
 use std::convert::Infallible;
@@ -33,7 +34,7 @@ use crate::{App, Registry, RegistryError, print, printer_cfg};
 
 type Registration = fn(&mut Registry) -> Result<(), RegistryError>;
 
-const REGISTRATIONS: [Registration; 19] = [
+const REGISTRATIONS: [Registration; 20] = [
     access::register,
     announcements::register,
     cameras::register,
@@ -52,6 +53,7 @@ const REGISTRATIONS: [Registration; 19] = [
     server::register,
     spoolman::register,
     timelapse::register,
+    updates::register,
     webcams::register,
 ];
 
@@ -87,6 +89,7 @@ pub async fn run(app: &App) -> Infallible {
         never = server::stopped_klipper::start_again_what_was_left(app) => never,
         never = Box::pin(spoolman::run(app)) => never,
         never = Box::pin(timelapse::run(app)) => never,
+        never = Box::pin(updates::run(app)) => never,
         never = webcams::run(app) => never,
     }
 }

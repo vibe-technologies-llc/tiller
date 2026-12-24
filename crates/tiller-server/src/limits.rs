@@ -97,6 +97,26 @@ pub struct Limits {
     pub spoolman_again_after: Duration,
     pub spoolman_settles_within: Duration,
     pub keep_spool_use_every: Duration,
+    pub updates: UpdateLimits,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UpdateLimits {
+    pub klipper_back_within: Duration,
+    pub undone_again_after: Duration,
+    pub release_answer: Duration,
+    pub release_bytes: usize,
+}
+
+impl Default for UpdateLimits {
+    fn default() -> Self {
+        Self {
+            klipper_back_within: Duration::from_mins(2),
+            undone_again_after: Duration::from_mins(1),
+            release_answer: Duration::from_secs(15),
+            release_bytes: 4 * 1024 * 1024,
+        }
+    }
 }
 
 impl Default for Limits {
@@ -198,6 +218,7 @@ impl Default for Limits {
             spoolman_again_after: Duration::from_secs(2),
             spoolman_settles_within: Duration::from_secs(20),
             keep_spool_use_every: Duration::from_mins(5),
+            updates: UpdateLimits::default(),
         }
     }
 }

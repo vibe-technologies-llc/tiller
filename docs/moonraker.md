@@ -73,8 +73,9 @@ Your files need no import: `tillerd` uses the same `printer_data`.
 The import names each with its reason. The usual ones:
 
 - **Passwords and the API key.** Give slicers and phones the new key of `tillerd`.
-- **MQTT**, and the sensors and plugs that need it, lights, buttons, a PanelDue, SimplyPrint, LDAP, updates: not built into `tillerd`
-  yet.
+- **MQTT**, and the sensors and plugs that need it, lights, buttons, a PanelDue, SimplyPrint, LDAP: not built into `tillerd` yet.
+- **`[update_manager]`.** Klipper is updated without being named. Every other repository needs a few lines of its own in
+  `tiller.toml` ([`updates.md`](updates.md)); a program installed from a release, such as Mainsail, is not updated by `tillerd`.
 - **Power devices of the type `http`**, since Moonraker reads their answers with a template. [`power.md`](power.md) says how to write
   one for `tillerd`.
 - **`trusted_clients` given by name.** Name the address or the network, such as `192.168.1.0/24`.

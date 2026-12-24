@@ -43,6 +43,9 @@ exposes; everything with a shape of its own gets its own table in `schema.rs`.
   and the boot (`machine.md`). It is in no backup, and a restore leaves it as it is.
 - `spool_use` holds one row: the active spool and the filament not yet reported (`spoolman.md`). It is in no backup, and a restore leaves it as it
   is, since what it says of a spool Spoolman has taken by now. Its JSON gets a default for a field added later, and no step.
+- `known_updates` holds a row per repository, and one for the packages of the system and for tiller: what was seen last, where it is and the way back
+  (`updates.md`). `unfinished_updates` holds one while a repository is being moved. Both are JSON: a field added later needs a default and no step.
+  They are in no backup, and a restore leaves them as they are, since they speak of folders on this disk.
 - `jobs`, `job_details`, `job_totals` and `last_job` are the history, below.
 - `imported_items`, `imported_jobs` and `imported_totals` remember what was last brought from a Moonraker, below.
 

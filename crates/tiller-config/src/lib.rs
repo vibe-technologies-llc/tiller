@@ -15,6 +15,7 @@ mod store_size;
 mod streamer;
 mod transition_delay;
 mod unreadable;
+mod updates;
 mod webcam;
 
 pub use self::{
@@ -45,5 +46,6 @@ pub use self::{
     streamer::{StreamerPath, StreamerSection},
     transition_delay::TransitionDelay,
     unreadable::Unreadable,
+    updates::{KLIPPER, ReleaseAddress, RepositorySection, UpdatesSection},
     webcam::WebcamSection,
 };

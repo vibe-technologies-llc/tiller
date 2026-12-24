@@ -8,13 +8,15 @@ A printer is a heater and motors in someone's home. These hold over convenience 
 - **Nothing is replayed.** `Session::closed` empties what was not sent. A person presses again.
   Reconnecting only reads: identify, list, subscribe. Calls in flight are told they were lost.
 - **Refused during a print** (`printing` or `paused`): updates, reboot, shutdown, restarting Klipper or
-  its service, rolling over Klipper's log, restoring a store, switching a power device marked `locked_while_printing`, also for a macro that says `force`. The
+  its service, looking for updates, rolling back and recovering, rolling over Klipper's log, restoring a store, switching a power device marked `locked_while_printing`, also for a macro that says `force`. The
   server decides, not the button, through `print().refuse_if_on()`. So is starting
   another print. The emergency stop, cancelling and `FIRMWARE_RESTART` after a shutdown stay allowed.
 - **`SAVE_CONFIG` restarts Klipper, which does so even during a print.** What we build saves only through
   `tiller.printer.save_config`, in an app `Action::SaveConfig` or `Action::KeepZOffset`. The server refuses it during a print and
   behind other work, which may be about to start one (server.md). A stock Moonraker is sent the script, so there the app's
   own refusal is the only guard. What a person types is not looked into.
+- **While an update changes something, a print is not started** by us, nor `tillerd` restarted nor the power switched (`updates.md`). A failed or interrupted
+  one goes back by itself, and that restarts Klipper only once nothing prints.
 - **Klipper itself is asked before anything that a print forbids**, since status is up to a quarter of a second old and a print may have been
   started at the display. One that is gone, or does not answer within `Limits::klipper_says_whether_it_prints`, holds nothing
   up beyond that: what was known before counts, and a restart is the way out. The emergency stop asks nobody.

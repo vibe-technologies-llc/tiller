@@ -24,7 +24,7 @@ use crate::{
     restart::start_again,
 };
 
-const COMPONENTS: [&str; 18] = [
+const COMPONENTS: [&str; 19] = [
     "announcements",
     "authorization",
     "data_store",
@@ -42,6 +42,7 @@ const COMPONENTS: [&str; 18] = [
     "server",
     "tiller",
     "timelapse",
+    "update_manager",
     "webcam",
 ];
 const OUR_LOG: &str = "moonraker";

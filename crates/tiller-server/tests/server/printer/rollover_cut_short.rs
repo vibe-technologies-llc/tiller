@@ -1,37 +1,23 @@
-use std::{fs, net::SocketAddr, path::Path, time::Duration};
+use std::{fs, path::Path, time::Duration};
 
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use tiller_config::Config;
 use tiller_machine::ServiceAction::{Start, Stop};
-use tiller_server::{App, Ended, Host, Limits, Registry, ServerError, serve};
+use tiller_server::{App, Ended, Host, Limits, Registry, ServerError};
 use tiller_sim::{Arrival, Installation, Simulator};
 use tiller_store::{Bounds, Store, StoreError};
-use tokio::{
-    net::TcpListener,
-    runtime::Runtime,
-    sync::oneshot,
-    task::JoinHandle,
-    time::{sleep, timeout},
-};
+use tokio::time::sleep;
 
 use crate::printer::{
-    bench::{Client, PATIENCE},
+    bench::Client,
     host::{Computer, Hang, STOP, of},
+    tillerd::{BETWEEN_LOOKS, Tillerd, until},
 };
 
 const ROLLOVER: &str = "server.logs.rollover";
-const BETWEEN_LOOKS: Duration = Duration::from_millis(5);
 
 type Meddle = fn(&Computer);
-
-struct Tillerd {
-    runtime: Option<Runtime>,
-    address: SocketAddr,
-    app: App,
-    stop: Option<oneshot::Sender<()>>,
-    ended: JoinHandle<Result<Ended, ServerError>>,
-}
 
 struct Place {
     folder: TempDir,
@@ -39,50 +25,13 @@ struct Place {
     _simulator: Simulator,
 }
 
-impl Drop for Tillerd {
-    fn drop(&mut self) {
-        if let Some(runtime) = self.runtime.take() {
-            runtime.shutdown_background();
-        }
-    }
-}
-
-impl Tillerd {
-    async fn is_asked_to_stop(&mut self) -> Ended {
-        let _ = self.stop.take().unwrap().send(());
-
-        self.ends().await
-    }
-
-    async fn ends(&mut self) -> Ended {
-        timeout(PATIENCE, &mut self.ended)
-            .await
-            .unwrap()
-            .unwrap()
-            .unwrap()
-    }
-
-    async fn owes_a_start(&self) -> bool {
-        self.app
-            .store()
-            .read(|store| Ok(store.stopped_klipper()?.is_some()))
-            .await
-            .unwrap()
-    }
-
-    async fn client(&self) -> Client {
-        Client::connect(self.address, "/websocket").await.unwrap()
-    }
-}
-
-async fn until(what: &str, holds: impl AsyncFn() -> bool) {
-    let seen = timeout(PATIENCE, async {
-        while !holds().await {
-            sleep(BETWEEN_LOOKS).await;
-        }
-    });
-
-    assert!(seen.await.is_ok(), "never saw {what}");
+async fn owes_a_start_in(tillerd: &Tillerd) -> bool {
+    tillerd
+        .app
+        .store()
+        .read(|store| Ok(store.stopped_klipper()?.is_some()))
+        .await
+        .unwrap()
 }
 
 impl Place {
@@ -135,43 +84,7 @@ impl Place {
     }
 
     async fn start_tillerd(&self) -> Tillerd {
-        let runtime = Runtime::new().unwrap();
-        let inside = runtime.enter();
-
-        let app = loop {
-            match self.assemble(self.computer.host()) {
-                Ok(app) => break app,
-
-                Err(ServerError::Store(StoreError::Open { .. })) => {
-                    std::thread::sleep(BETWEEN_LOOKS);
-                }
-
-                Err(error) => panic!("{error}"),
-            }
-        };
-
-        drop(inside);
-
-        let kept = app.clone();
-        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let address = listener.local_addr().unwrap();
-        let listener = listener.into_std().unwrap();
-        let (stop, stopped) = oneshot::channel();
-
-        let ended = runtime.spawn(async move {
-            serve(app, TcpListener::from_std(listener).unwrap(), async {
-                let _ = stopped.await;
-            })
-            .await
-        });
-
-        Tillerd {
-            runtime: Some(runtime),
-            address,
-            app: kept,
-            stop: Some(stop),
-            ended,
-        }
+        Tillerd::start(|| self.assemble(self.computer.host())).await
     }
 
     async fn start_and_ask_for_a_rollover(&self) -> (Tillerd, Client) {
@@ -221,7 +134,10 @@ impl Place {
         let is_running = async || self.is_answered(&tillerd).await;
 
         until("tillerd", is_running).await;
-        until("the start settled", async || !tillerd.owes_a_start().await).await;
+        until("the start settled", async || {
+            !owes_a_start_in(&tillerd).await
+        })
+        .await;
         drop(tillerd);
     }
 

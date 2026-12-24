@@ -27,6 +27,7 @@ use crate::{
     spoolman::Spoolman,
     store,
     timelapse::Timelapse,
+    updates::Updates,
 };
 
 const DEFAULT_KLIPPY_SOCKET: &str = "/tmp/klippy_uds";
@@ -61,6 +62,7 @@ struct Shared {
     spoolman: Option<Spoolman>,
     notices: Notices,
     timelapse: Timelapse,
+    updates: Updates,
     restart: Restart,
     dropped_last: InUse,
 }
@@ -134,6 +136,7 @@ impl App {
                 print.clone(),
             )?,
             cameras: CameraWork::new(&file.config.cameras, &host, &store, &limits)?,
+            updates: Updates::open(&host, &store)?,
             host,
             gcodes: GcodeWork::new(&limits),
             checks: Checks::new(&limits),
@@ -259,6 +262,10 @@ impl App {
 
     pub(crate) fn timelapse(&self) -> &Timelapse {
         &self.0.timelapse
+    }
+
+    pub(crate) fn updates(&self) -> &Updates {
+        &self.0.updates
     }
 
     pub(crate) fn restart(&self) -> &Restart {

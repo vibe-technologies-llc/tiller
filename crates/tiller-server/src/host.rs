@@ -9,7 +9,7 @@ use parking_lot::Mutex;
 use tiller_camera::{Priority, Programs};
 use tiller_config::{MachineSection, ServiceName, home_folder};
 use tiller_klippy::Snapshot;
-use tiller_machine::{Load, Machine, MachineError, Moment, Unit};
+use tiller_machine::{Load, Machine, MachineError, Moment, Tools, Unit};
 use tiller_protocol::{
     Notification,
     calls::machine::{ProcStatUpdate, ServiceStates},
@@ -31,6 +31,7 @@ pub struct Host {
     has_the_usual_programs: bool,
     own_program: Option<PathBuf>,
     priority_of_programs: Priority,
+    tools: Tools,
     started: Instant,
 }
 
@@ -45,6 +46,7 @@ impl Host {
             has_the_usual_programs: true,
             own_program: None,
             priority_of_programs: Priority::default(),
+            tools: Tools::none(),
             started: Instant::now(),
         }
     }
@@ -96,6 +98,15 @@ impl Host {
         }
     }
 
+    #[must_use]
+    pub fn with_tools(self, tools: Tools) -> Self {
+        Self { tools, ..self }
+    }
+
+    pub(crate) fn tools(&self) -> &Tools {
+        &self.tools
+    }
+
     pub(crate) fn own_program(&self) -> Option<&Path> {
         self.own_program.as_deref()
     }
@@ -128,6 +139,7 @@ impl Host {
             has_the_usual_programs: true,
             own_program: Some(PathBuf::from(THE_PROGRAM_THAT_RUNS)),
             priority_of_programs: Priority::default(),
+            tools: Tools::of_this_computer(home_folder()),
             started,
         }
     }

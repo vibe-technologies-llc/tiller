@@ -11,12 +11,13 @@ use tiller_protocol::{
         SwitchAction, SwitchDevicesOff, SwitchDevicesOn, SwitchPowerDevice,
     },
 };
-use tokio::time::{Instant, sleep, timeout};
+use tokio::time::{Instant, sleep};
 
 use crate::{
     ApiError, App, Context, PowerError, Registry, RegistryError, Route,
     params::NoParams,
     power::{self, Asker, Device, Switch, Wish},
+    print::until_klipper_is_met,
     until::until,
 };
 
@@ -169,7 +170,7 @@ async fn tend(app: &App, device: &Arc<Device>) -> Infallible {
 
 async fn poll(app: &App, device: &Arc<Device>) -> Infallible {
     if device.section().initial_state.is_some() {
-        wait_until_klipper_is_met(app).await;
+        until_klipper_is_met(app).await;
     }
 
     let give_up_at = Instant::now() + app.limits().initial_power_within;
@@ -229,16 +230,6 @@ fn shown_by(device: &Device, snapshot: &Snapshot) -> Option<Result<Switch, Strin
     device
         .shown_by(snapshot)
         .map(|shown| shown.map_err(|trouble| trouble.to_string()))
-}
-
-async fn wait_until_klipper_is_met(app: &App) {
-    let mut snapshots = app.klippy().watch();
-
-    let met = snapshots.wait_for(|snapshot| snapshot.state != KlippyState::Disconnected);
-
-    if timeout(app.limits().klipper_met_within, met).await.is_err() {
-        tracing::debug!("klipper is not there yet");
-    }
 }
 
 async fn take_up_wishes(app: &App, device: &Arc<Device>) -> Infallible {

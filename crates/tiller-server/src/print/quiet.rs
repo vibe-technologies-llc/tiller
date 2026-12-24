@@ -1,11 +1,22 @@
 use std::time::Duration;
 
-use tokio::time::{Instant, sleep};
+use tiller_protocol::KlippyState;
+use tokio::time::{Instant, sleep, timeout};
 
 use super::{klippers_beside_ours, refuse_if_one_prints};
 use crate::App;
 
 const A_START_IS_SEEN_WITHIN: Duration = Duration::from_millis(250);
+
+pub(crate) async fn until_klipper_is_met(app: &App) {
+    let mut snapshots = app.klippy().watch();
+
+    let met = snapshots.wait_for(|snapshot| snapshot.state != KlippyState::Disconnected);
+
+    if timeout(app.limits().klipper_met_within, met).await.is_err() {
+        tracing::debug!("klipper is not there yet");
+    }
+}
 
 pub(crate) async fn until_nothing_prints(app: &App) {
     let mut snapshots = app.klippy().watch();

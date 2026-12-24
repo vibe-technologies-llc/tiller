@@ -63,6 +63,7 @@ impl ConfigFile {
 
         config.purge.refuse_what_the_macro_refuses()?;
         refuse_unfit_names_of_devices(&config)?;
+        refuse_unfit_repositories(&config)?;
 
         let mut sections: Table = toml::from_str(text).map_err(unparsed)?;
 
@@ -101,6 +102,13 @@ fn refuse_unfit_names_of_devices(config: &Config) -> Result<(), ConfigError> {
         Some(name) => Err(ConfigError::SensorName { name: name.clone() }),
         None => Ok(()),
     }
+}
+
+fn refuse_unfit_repositories(config: &Config) -> Result<(), ConfigError> {
+    config
+        .repository
+        .iter()
+        .try_for_each(|(name, repository)| repository.refuse_what_cannot_be(name))
 }
 
 fn hide_what_is_secret(sections: &mut Table, config: &Config) -> Result<(), toml::ser::Error> {

@@ -13,6 +13,7 @@ mod schema;
 mod spool_use;
 mod stopped_klipper;
 mod store;
+mod update;
 
 pub use self::{
     backup::{BackupName, Restored},
@@ -32,4 +33,5 @@ pub use self::{
     spool_use::{FollowedExtruders, FollowedPrint, OwedLength, SentLength, SpoolUse},
     stopped_klipper::StoppedKlipper,
     store::{Compacted, SigningKey, Store, StorePlace, User},
+    update::{KnownUpdate, UnfinishedUpdate, UpdateStage, WayBack},
 };

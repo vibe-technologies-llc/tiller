@@ -108,8 +108,6 @@ what has to land first. Sections are in the order to work through them, and so a
   sees what a changed setting does before keeping it.
 - **[M] [needs: Cameras] WebRTC.** For cameras of streamers that speak nothing else, and for less delay at home. In both. **Done
   when** a pretend streamer's camera is seen.
-- **[M] Updates on the page of the machine.** The page has everything else; `tillerd` has no call for updates yet, so it says
-  nothing of them. In both. **Done when** an update can be read about, started and followed.
 - **[M] Settings and themes.** Choose, import and edit a theme, presets, units, what is
   confirmed; kept on the server so every app agrees. In both. **Done when** a theme picked
   in one app is offered in the other.
@@ -212,8 +210,25 @@ what has to land first. Sections are in the order to work through them, and so a
   `on` forgets a `timer` still running, what a pin does when `tillerd` ends on a Raspberry Pi 4 and 5, and whether the names of
   its chips are the documented ones. **Done when**, with the owner present, a plug and a relay on a pin each follow a print and
   `docs/power.md` says what a pin does.
-- **[L] Updates.** Klipper and other Git repositories, system packages, tiller itself; shown
-  before they are run, rolled back when they fail. **Done when** a repository goes forward and back in a test.
+- **[M] Updates in the apps.** `tillerd` updates (`updates.md`), and only other clients show it. On the Machine page of both apps: every updater with
+  its version and what is new, the commits to read before a press, dirty and diverged told in words, forward, back, both recoveries with what
+  `tiller.updates.recovery` says is thrown away in the question, all of them asked about, and the steps followed as they come
+  (`notify_update_response`, `notify_update_refreshed`, which the session passes over today). Against a stock Moonraker too, which has no such question.
+  **Done when** both apps bring a repository of a test forward and back and show a step that failed.
+- **[M] [decision] Rights to install packages of the system.** They are listed and not installed: the unit has `NoNewPrivileges`, and the polkit rule
+  allows nothing of PackageKit's. Recommended: a second rule the owner copies into place by hand, allowing `org.freedesktop.packagekit.system-update` and
+  `system-sources-refresh` to `tillerd@<user>` alone, and `UpdatePackages` with only trusted ones. It installs signed updates of configured sources and nothing
+  else, unlike a line in `sudoers`. Against it: whoever may use the printer could then restart services of the computer and fill its disk.
+  **Done when** the owner has ruled, and `updates.md` says so or `tillerd` installs what it lists, in a test with a pretender.
+- **[M] [needs: Rights to install packages of the system] tiller updating itself.** There is no release that a download could be checked against, so `machine.update.moonraker` is
+  refused. Needs signed releases, the key in the program, and a package that is handed to the package manager; an owner's own package source needs only
+  the rights. **Done when** a pretend release with a good signature goes in, and one with a bad one does not.
+- **[S] Repositories out of `moonraker.conf`.** `tillerd import` says that `[update_manager <name>]` does not come over, although those of the type
+  `git_repo` with `path`, `virtualenv`, `requirements` and `managed_services` have a counterpart in `[repository.<name>]`. **Done when** one is carried, and one of the type
+  `web` or `zip` is told.
+- **[S] Updates on a real computer.** `git` has met repositories in a folder of a test; `pip`, `apt-get` and PackageKit only pretenders. Open: how long a look and an update of
+  Klipper take on a Raspberry Pi 3 with a slow card, a package that is built there under the unit's hardening, and Fedora's and Arch's PackageKit. **Done when**, with the owner
+  present, Klipper goes forward and back on a Raspberry Pi.
 - **[S] A home proxy's own certificate authority.** `tiller-link` trusts only the public ones, so a printer behind a
   proxy with a certificate of its owner's making is refused. **Done when** an authority added in an app's settings
   lets that printer in and no other.

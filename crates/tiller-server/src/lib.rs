@@ -52,6 +52,7 @@ mod store;
 mod timelapse;
 mod turns;
 mod until;
+mod updates;
 mod way_out;
 mod web;
 mod webcams;
@@ -74,7 +75,7 @@ pub use self::{
     host::Host,
     http::router,
     import::{ImportError, Order, Report, import},
-    limits::Limits,
+    limits::{Limits, UpdateLimits},
     listening::ListeningAddress,
     multipart::MultipartError,
     notices::{DeliveryError, NoticeError},
@@ -89,5 +90,6 @@ pub use self::{
     spoolman::{SpoolmanError, SpoolmanTrouble},
     store::StoreWork,
     timelapse::TimelapseError,
+    updates::UpdateError,
     way_out::{WayOut, WayOutError},
 };

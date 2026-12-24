@@ -37,6 +37,7 @@ The native desktop app for printers that speak the Moonraker API.
 %package -n tiller-server
 Summary:        Serves a Klipper printer to every tiller app
 Recommends:     /usr/bin/ffmpeg
+Recommends:     /usr/bin/git
 Recommends:     polkit
 
 %description -n tiller-server

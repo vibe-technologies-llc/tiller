@@ -297,6 +297,7 @@ async fn switch_power(app: &App, action: PowerAction) -> Result<(), ApiError> {
 
     let others = klippers_beside_ours(app).await?;
 
+    app.updates().refuse_while_something_changes()?;
     refuse_if_ours_or_one_prints(app, &others).await?;
 
     Ok(machine.power(action).await?)

@@ -8,7 +8,7 @@ use crate::{
     last_print::LastPrintRow, stopped_klipper::StoppedKlipperRow,
 };
 
-pub const SCHEMA: u32 = 10;
+pub const SCHEMA: u32 = 11;
 
 pub(crate) const ABOUT: TableDefinition<&str, u32> = TableDefinition::new("about");
 pub(crate) const SCHEMA_KEY: &str = "schema";
@@ -33,6 +33,10 @@ pub(crate) const IMPORTED_JOBS: TableDefinition<(&str, u64), ()> =
     TableDefinition::new("imported_jobs");
 pub(crate) const IMPORTED_TOTALS: TableDefinition<(), &[u8]> =
     TableDefinition::new("imported_totals");
+pub(crate) const KNOWN_UPDATES: TableDefinition<&str, &[u8]> =
+    TableDefinition::new("known_updates");
+pub(crate) const UNFINISHED_UPDATES: TableDefinition<&str, &[u8]> =
+    TableDefinition::new("unfinished_updates");
 
 type Step = fn(&WriteTransaction) -> Result<(), StoreError>;
 
@@ -47,6 +51,7 @@ const STEPS: [Step; SCHEMA as usize] = [
     make_gcode_checks,
     make_spool_use,
     make_imported,
+    make_updates,
 ];
 
 pub(crate) fn upgrade(write: &WriteTransaction, found: u32) -> Result<(), StoreError> {
@@ -118,6 +123,13 @@ fn make_imported(write: &WriteTransaction) -> Result<(), StoreError> {
     write.open_table(IMPORTED_ITEMS)?;
     write.open_table(IMPORTED_JOBS)?;
     write.open_table(IMPORTED_TOTALS)?;
+
+    Ok(())
+}
+
+fn make_updates(write: &WriteTransaction) -> Result<(), StoreError> {
+    write.open_table(KNOWN_UPDATES)?;
+    write.open_table(UNFINISHED_UPDATES)?;
 
     Ok(())
 }

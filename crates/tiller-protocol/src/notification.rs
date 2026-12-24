@@ -18,6 +18,7 @@ use crate::{
         sensors::SensorsChanged,
         spoolman::{ActiveSpool, SpoolmanConnection},
         timelapse::TimelapseEvent,
+        updates::{UpdateResponse, UpdateStatus},
         webcams::WebcamList,
     },
 };
@@ -47,6 +48,8 @@ pub enum Notification {
     SpoolmanStatusChanged { now: SpoolmanConnection },
     FileChecked { check: FileChecked },
     Timelapse { event: TimelapseEvent },
+    UpdateResponded { response: UpdateResponse },
+    UpdatesRefreshed { status: Box<UpdateStatus> },
     AgentEvent { event: AgentEvent },
     AnnouncementsChanged { change: AnnouncementsChanged },
     AnnouncementDismissed { entry: AnnouncementId },
@@ -90,6 +93,8 @@ const SPOOLMAN_STATUS_CHANGED: &str = "notify_spoolman_status_changed";
 const WAITING_POWER_CHANGED: &str = "notify_tiller_power_waiting_changed";
 const FILE_CHECKED: &str = "notify_tiller_file_checked";
 const TIMELAPSE_EVENT: &str = "notify_timelapse_event";
+const UPDATE_RESPONSE: &str = "notify_update_response";
+const UPDATE_REFRESHED: &str = "notify_update_refreshed";
 const AGENT_EVENT: &str = "notify_agent_event";
 const ANNOUNCEMENT_UPDATE: &str = "notify_announcement_update";
 const ANNOUNCEMENT_DISMISSED: &str = "notify_announcement_dismissed";
@@ -183,6 +188,14 @@ impl Notification {
                 event: argument(method, &params, 0)?,
             },
 
+            UPDATE_RESPONSE => Self::UpdateResponded {
+                response: argument(method, &params, 0)?,
+            },
+
+            UPDATE_REFRESHED => Self::UpdatesRefreshed {
+                status: argument(method, &params, 0)?,
+            },
+
             AGENT_EVENT => Self::AgentEvent {
                 event: argument(method, &params, 0)?,
             },
@@ -231,6 +244,8 @@ impl Notification {
             Self::SpoolmanStatusChanged { .. } => SPOOLMAN_STATUS_CHANGED,
             Self::FileChecked { .. } => FILE_CHECKED,
             Self::Timelapse { .. } => TIMELAPSE_EVENT,
+            Self::UpdateResponded { .. } => UPDATE_RESPONSE,
+            Self::UpdatesRefreshed { .. } => UPDATE_REFRESHED,
             Self::AgentEvent { .. } => AGENT_EVENT,
             Self::AnnouncementsChanged { .. } => ANNOUNCEMENT_UPDATE,
             Self::AnnouncementDismissed { .. } => ANNOUNCEMENT_DISMISSED,
@@ -264,6 +279,8 @@ impl Notification {
             Self::SpoolmanStatusChanged { now } => json!([now]),
             Self::FileChecked { check } => json!([check]),
             Self::Timelapse { event } => json!([event]),
+            Self::UpdateResponded { response } => json!([response]),
+            Self::UpdatesRefreshed { status } => json!([status]),
             Self::AgentEvent { event } => json!([event]),
             Self::AnnouncementsChanged { change } => json!([change]),
 
@@ -408,6 +425,25 @@ mod tests {
             (
                 SENSOR_UPDATE,
                 json!([{"sensor1": {"humidity": 28.9, "temperature": 22.4}}]),
+            ),
+            (
+                UPDATE_RESPONSE,
+                json!([{
+                    "application": "klipper",
+                    "proc_id": 446_461,
+                    "message": "Update Finished...",
+                    "complete": true
+                }]),
+            ),
+            (
+                UPDATE_REFRESHED,
+                json!([{
+                    "busy": false,
+                    "github_rate_limit": null,
+                    "github_requests_remaining": null,
+                    "github_limit_reset_time": null,
+                    "version_info": {}
+                }]),
             ),
             (ACTIVE_SPOOL_SET, json!([{"spool_id": 1}])),
             (ACTIVE_SPOOL_SET, json!([{"spool_id": null}])),

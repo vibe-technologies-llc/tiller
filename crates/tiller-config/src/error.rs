@@ -142,6 +142,22 @@ pub enum ConfigError {
         "`poll_interval` of a sensor is {seconds}, but has to be a number of seconds from {least} to {most}"
     )]
     SensorPollInterval { seconds: f64, least: f64, most: f64 },
+    #[error(
+        "`tiller_release` in [updates] is the address that tells of the newest release, such as \
+         `https://forge.example.com/api/releases/latest`: with `https://` and without a login"
+    )]
+    ReleaseAddress,
+    #[error("a repository cannot be named {name:?}")]
+    RepositoryName { name: String },
+    #[error("[repository.{name}] needs `path`, the folder it is in")]
+    RepositoryPathMissing { name: String },
+    #[error(
+        "`path` and `virtualenv` of a repository are whole paths, from `/` on: {} is none",
+        path.display()
+    )]
+    RepositoryPathNotWhole { path: PathBuf },
+    #[error("`requirements` is a file inside the repository, and {file:?} is none")]
+    RepositoryRequirements { file: String },
 }
 
 impl ConfigError {

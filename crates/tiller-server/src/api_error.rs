@@ -20,7 +20,8 @@ use tiller_store::StoreError;
 
 use crate::{
     AccessError, ApartError, CurrentPrint, DoorError, NamedPathError, NoticeError, PowerError,
-    SpoolmanError, StreamerError, UnseenPrint, multipart::MultipartError, params::ParamsError,
+    SpoolmanError, StreamerError, UnseenPrint, UpdateError, multipart::MultipartError,
+    params::ParamsError,
 };
 
 #[derive(Debug, Error)]
@@ -172,6 +173,8 @@ pub enum ApiError {
     Notice(#[from] NoticeError),
     #[error(transparent)]
     Power(#[from] PowerError),
+    #[error(transparent)]
+    Update(#[from] UpdateError),
     #[error("No valid sensor named {0}")]
     SensorUnknown(String),
     #[error(transparent)]
@@ -370,6 +373,7 @@ impl ApiError {
             Self::Notice(error) => error.status(),
             Self::Spoolman(error) => error.status(),
             Self::Streamer(error) => error.status(),
+            Self::Update(error) => error.status(),
 
             Self::UnknownHost(_)
             | Self::ForeignOrigin

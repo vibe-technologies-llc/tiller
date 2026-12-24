@@ -61,6 +61,8 @@ pub(crate) async fn start_again(context: Context) -> Result<(), ApiError> {
         ..
     } = context;
 
+    app.updates().refuse_while_something_changes()?;
+
     let file = Arc::new(read_again(&app).await?);
     let asking = connection.map(|connection| connection.id());
 

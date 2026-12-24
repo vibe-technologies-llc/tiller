@@ -1461,6 +1461,8 @@ impl Session {
             | Notification::AnnouncementsChanged { .. }
             | Notification::AnnouncementDismissed { .. }
             | Notification::AnnouncementWoke { .. }
+            | Notification::UpdateResponded { .. }
+            | Notification::UpdatesRefreshed { .. }
             | Notification::Unrecognised { .. } => {}
         }
     }

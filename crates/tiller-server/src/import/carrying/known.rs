@@ -260,7 +260,11 @@ pub const SECTIONS_NOT_TAKEN: &[(&str, &str)] = &[
     ("history", ""),
     ("database", ""),
     ("octoprint_compat", ""),
-    ("update_manager", "updates are not built into tillerd yet"),
+    (
+        "update_manager",
+        "tillerd updates Klipper by itself, and other repositories once they are named under \
+         [repository.<name>] in tiller.toml",
+    ),
     (
         "announcements",
         "tillerd shows no announcements of other programs",

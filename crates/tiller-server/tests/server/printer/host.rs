@@ -80,6 +80,7 @@ pub struct Services {
     pub watched: Option<PathBuf>,
     pub taken_at_a_stop: Option<PathBuf>,
     pub seen: Vec<Vec<String>>,
+    pub at_klippers_restart: Option<Box<dyn Fn() + Send>>,
     stopping: HashSet<String>,
     stopped: HashSet<String>,
     started: usize,
@@ -111,6 +112,10 @@ impl Services {
             if self.stopped.remove(service) {
                 self.started += 1;
             }
+        } else if (action, service) == (ServiceAction::Restart, "klipper")
+            && let Some(restart) = &self.at_klippers_restart
+        {
+            restart();
         }
     }
 

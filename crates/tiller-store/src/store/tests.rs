@@ -544,6 +544,8 @@ fn every_table_goes_into_a_backup_but_what_holds_only_now() {
         "job_queue",
         "stopped_klipper",
         "spool_use",
+        "known_updates",
+        "unfinished_updates",
     ]
     .map(str::to_owned);
 

@@ -16,7 +16,7 @@ use crate::printer::{
 const LONG_PRINT: &str = "G28\nG1 X200 F300\nG1 X0\nG1 X200\nG1 X0\n";
 const PROCESS_OF_THE_OTHER: &str = "proc/4711";
 
-async fn prints_past_tillerd(socket: PathBuf, file: &str) {
+pub async fn prints_past_tillerd(socket: PathBuf, file: &str) {
     let display = Klippy::start(socket);
     let command = json!(format!("SDCARD_PRINT_FILE FILENAME={file}"));
     let params = Map::from_iter([("script".to_owned(), command)]);
@@ -44,13 +44,13 @@ async fn impatient_bench_on(host: Host) -> Bench {
     bench
 }
 
-struct AnotherPrinter {
+pub struct AnotherPrinter {
     simulator: Simulator,
     _folder: TempDir,
 }
 
 impl AnotherPrinter {
-    fn beside(computer: &Computer, arrival: Arrival) -> Self {
+    pub fn beside(computer: &Computer, arrival: Arrival) -> Self {
         let folder = tempfile::tempdir().unwrap();
         let gcodes = folder.path().join("gcodes");
         let socket = folder.path().join("klippy_2.sock");
@@ -72,7 +72,7 @@ impl AnotherPrinter {
         }
     }
 
-    async fn prints(&self) {
+    pub async fn prints(&self) {
         prints_past_tillerd(self.simulator.path(), "vase.gcode").await;
     }
 }

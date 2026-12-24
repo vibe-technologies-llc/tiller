@@ -94,6 +94,15 @@ parameters.temperature = { path = "bme280.0.temperature", units = "°C" }
 server = "http://192.168.1.50:7912"
 ```
 
+Klipper is updated with one press, and goes back by itself if it does not come up again. Other programs in a Git repository need a few lines.
+[`docs/updates.md`](docs/updates.md) says which, and what is left to your package manager:
+
+```toml
+[repository.KlipperScreen]
+path = "/home/pi/KlipperScreen"
+services = ["KlipperScreen"]
+```
+
 ## Coming from Moonraker
 
 `tillerd import` brings your prints, the settings of Mainsail and Fluidd, your cameras and `moonraker.conf` over, and says what it

@@ -16,4 +16,5 @@ pub mod sensors;
 pub mod server;
 pub mod spoolman;
 pub mod timelapse;
+pub mod updates;
 pub mod webcams;

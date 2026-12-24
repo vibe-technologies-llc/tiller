@@ -43,7 +43,7 @@ pub use self::{
 };
 pub(crate) use self::{
     beside::{klippers_beside_ours, refuse_if_one_prints},
-    quiet::{prints_nothing, until_a_print_begins, until_nothing_prints},
+    quiet::{prints_nothing, until_a_print_begins, until_klipper_is_met, until_nothing_prints},
 };
 use crate::{ApiError, files::GCODES};
 
