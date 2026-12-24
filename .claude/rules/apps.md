@@ -332,7 +332,7 @@ browser has every control someone in the native app has.
   **Any other never gets on that axis**: a spark line of its own, with its range in words.
 - **Decimals and room come from all that was seen of a value**, at most three decimals. Temperatures have one, as everywhere.
 - **Names and units are the server's words**: control characters go and both are cut short (`sensors/unit.rs`).
-- **The phones have no rows yet**; their curves, from the same `Chart`, include the temperature sensors.
+- **The phones have them as rows of their temperatures** (`mobile.md`); their curves, from the same `Chart`, include the temperature sensors.
 
 # The settings
 

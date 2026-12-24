@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use tiller_client::{Depth, FilePath, FileSearch, Films, Logs, Onlooker, Reach};
+use tiller_client::{Depth, FilePath, FileSearch, Films, Logs, Onlooker, Reach, SpoolPicker};
 use tiller_link::Link;
 
 use crate::PrinterArea;
@@ -17,6 +17,7 @@ pub struct Wishes {
     pub history: Option<usize>,
     pub cameras: Option<Onlooker>,
     pub films: Option<usize>,
+    pub spool_picker: Option<SpoolPicker>,
     asked: HashMap<PrinterArea, u64>,
 }
 
@@ -52,6 +53,18 @@ impl Wishes {
 
         if self.asked.contains_key(&PrinterArea::Machine) {
             read_the_machine(link);
+        }
+
+        if self.asked.contains_key(&PrinterArea::Spools) {
+            link.read_spools();
+        }
+
+        if self.spool_picker.is_some() {
+            link.open_the_spool_list();
+        }
+
+        if self.asked.contains_key(&PrinterArea::Receivers) {
+            link.read_receivers();
         }
 
         if self.asked.contains_key(&PrinterArea::Settings) {

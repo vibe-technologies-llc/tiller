@@ -123,6 +123,7 @@ impl Core {
 
         if let Some(run) = run {
             run.close_and_wait();
+            run.link.forget_the_code();
             forget_a_password(&run.link);
         }
 
@@ -339,6 +340,30 @@ impl Core {
         };
 
         Ok(self.keep(run.as_deref(), press, sent))
+    }
+
+    pub fn press_made_here(&self, action: Action) -> (Pressed, Option<Ticket<Acknowledged>>) {
+        let run = self.run();
+        let sent = run
+            .as_ref()
+            .ok_or(SessionError::NotConnected)
+            .and_then(|run| run.link.press(&action, None));
+        let ticket = sent.as_ref().ok().cloned();
+        let press = Press {
+            label: action.label(),
+            action: Some(action),
+            tuned: None,
+        };
+
+        (self.keep(run.as_deref(), press, sent), ticket)
+    }
+
+    pub fn forget_the_code(&self) {
+        if let Some(run) = self.run() {
+            run.link.forget_the_code();
+        }
+
+        self.bell.nudge();
     }
 
     pub fn send_typed(&self, text: &str) -> Pressed {

@@ -3,6 +3,7 @@ mod clock;
 mod core;
 mod desk;
 mod pages;
+mod receiver_desk;
 mod run;
 mod teller;
 mod view;
@@ -16,7 +17,7 @@ use tiller_link::Address;
 use tiller_protocol::calls::server::ClientKind;
 
 use self::core::Core;
-pub use self::{view::View, viewer_load::ViewerLoad};
+pub use self::{receiver_desk::PrinterReceiverForm, view::View, viewer_load::ViewerLoad};
 use crate::{
     MobileError, Pressed, PrinterAction, PrinterCredential, PrinterListener, ShownConsole,
     ShownMacro, ShownMovement, ShownNotice, ShownOffer, ShownOutputs, ShownPrint, ShownQuestion,

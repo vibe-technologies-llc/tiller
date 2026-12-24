@@ -1,4 +1,4 @@
-use tiller_client::{Action, Heater, Sensor, format};
+use tiller_client::{Action, Heater, Sensor, SensorRow, format};
 
 use crate::{PrinterControl, ShownButton, ShownDial, connection::View};
 
@@ -7,6 +7,21 @@ pub struct ShownTemperatures {
     pub is_old: bool,
     pub heaters: Vec<ShownHeater>,
     pub sensors: Vec<ShownSensor>,
+    pub others_title: String,
+    pub others: Vec<ShownSensorRow>,
+}
+
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct ShownSensorRow {
+    pub key: String,
+    pub name: String,
+    pub value: String,
+    pub room: u32,
+    pub colour: Option<u32>,
+    pub is_silent: bool,
+    pub is_old: bool,
+    pub range: Option<String>,
+    pub spoken: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, uniffi::Record)]
@@ -49,6 +64,11 @@ impl ShownTemperatures {
                 .iter()
                 .map(|sensor| ShownSensor::of(view, sensor))
                 .collect(),
+            others_title: SensorRow::TITLE.to_owned(),
+            others: SensorRow::all(view.session)
+                .into_iter()
+                .map(Into::into)
+                .collect(),
         }
     }
 }
@@ -89,6 +109,24 @@ impl ShownSensor {
             lowest_seen: seen(sensor.lowest_seen),
             highest_seen: seen(sensor.highest_seen),
             dial: sensor.dial().map(|dial| view.dial(control, &dial)),
+        }
+    }
+}
+
+impl From<SensorRow> for ShownSensorRow {
+    fn from(row: SensorRow) -> Self {
+        let (range, spoken) = row.trace.map(|trace| (trace.range, trace.words)).unzip();
+
+        Self {
+            key: row.key,
+            name: row.name,
+            value: row.value,
+            room: u32::try_from(row.room).unwrap_or(u32::MAX),
+            colour: row.line.map(|line| u32::try_from(line).unwrap_or(u32::MAX)),
+            is_silent: row.is_silent,
+            is_old: row.is_old,
+            range,
+            spoken,
         }
     }
 }

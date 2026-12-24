@@ -234,7 +234,13 @@ fn marks(view: &View, viewer: u64) -> Vec<(PrinterArea, Mark)> {
             0,
         ),
         mark(PrinterArea::Settings, &[Topic::Settings, Topic::Units], 0),
-        mark(PrinterArea::TemperatureCurves, &[Topic::Temperatures], 0),
+        mark(
+            PrinterArea::TemperatureCurves,
+            &[Topic::Temperatures, Topic::Sensors],
+            0,
+        ),
+        mark(PrinterArea::Spools, &[Topic::Spools], 0),
+        mark(PrinterArea::Receivers, &[Topic::Receivers], 0),
     ]
     .into_iter()
     .flatten()

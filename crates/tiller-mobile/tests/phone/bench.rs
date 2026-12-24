@@ -16,7 +16,7 @@ use tempfile::TempDir;
 use tiller_config::Config;
 use tiller_machine::{Machine, Moment, NoKernel, NoServiceManager};
 use tiller_mobile::{PrinterArea, PrinterConnection, PrinterListener};
-use tiller_server::{App, Ended, Host, Limits, Registry, ServerError, serve};
+use tiller_server::{App, Ended, Host, Limits, Registry, ServerError, WayOut, serve};
 use tiller_sim::{Arrival, Simulator};
 use tokio::{
     net::{TcpListener, TcpSocket},
@@ -25,6 +25,9 @@ use tokio::{
     task::JoinHandle,
     time::timeout,
 };
+use tokio_rustls::rustls::RootCertStore;
+
+use crate::services::Services;
 
 pub const PATIENCE: Duration = Duration::from_secs(8);
 
@@ -36,6 +39,7 @@ const SIMULATED_STEP: Duration = Duration::from_millis(250);
 
 pub struct Bench {
     pub klipper: Simulator,
+    pub services: Option<Services>,
     address: SocketAddr,
     server: Option<Server>,
     _port_held_while_the_server_is_away: TcpSocket,
@@ -48,6 +52,7 @@ pub struct Bench {
 pub struct Kind {
     pub forces_logins: bool,
     pub has_a_computer: bool,
+    pub services_at: Option<SocketAddr>,
 }
 
 struct Server {
@@ -80,7 +85,21 @@ impl Bench {
     }
 
     pub fn of(kind: Kind) -> Self {
+        Self::on(Runtime::new().unwrap(), kind, None)
+    }
+
+    pub fn with_services() -> Self {
         let runtime = Runtime::new().unwrap();
+        let services = runtime.block_on(Services::start());
+        let kind = Kind {
+            services_at: Some(services.address),
+            ..Kind::default()
+        };
+
+        Self::on(runtime, kind, Some(services))
+    }
+
+    fn on(runtime: Runtime, kind: Kind, services: Option<Services>) -> Self {
         let home = tempfile::tempdir().unwrap();
         let gcodes = home.path().join("data/gcodes");
 
@@ -106,6 +125,7 @@ impl Bench {
 
         Self {
             klipper,
+            services,
             address,
             server: Some(server),
             _port_held_while_the_server_is_away: port,
@@ -292,12 +312,18 @@ impl Server {
             config.updates.system_packages = false;
         }
 
+        let mut limits = Limits::default();
+
+        if let Some(services) = kind.services_at {
+            Services::configure(services, &mut config);
+            limits.sensor_every = A_MOMENT;
+        }
+
         let app = timeout(PATIENCE, async {
             loop {
                 let host = host_on(home, kind);
 
-                match App::assemble_on(host, config.clone(), Registry::default(), Limits::default())
-                {
+                match App::assemble_on(host, config.clone(), Registry::default(), limits.clone()) {
                     Ok(app) => return app,
                     Err(_the_store_is_not_let_go_of_yet) => tokio::time::sleep(A_MOMENT).await,
                 }
@@ -317,6 +343,13 @@ impl Server {
 }
 
 fn host_on(home: &Path, kind: Kind) -> Host {
+    if kind.services_at.is_some() {
+        return Host::new(Machine::absent()).with_way_out(WayOut::Only {
+            address: "127.0.0.1:9".parse().unwrap(),
+            authorities: Arc::new(RootCertStore::empty()),
+        });
+    }
+
     if !kind.has_a_computer {
         return Host::new(Machine::absent());
     }

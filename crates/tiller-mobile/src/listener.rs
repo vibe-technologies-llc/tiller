@@ -21,6 +21,8 @@ pub enum PrinterArea {
     TemperatureCurves,
     SignIn,
     Credential,
+    Spools,
+    Receivers,
 }
 
 #[uniffi::export(callback_interface)]

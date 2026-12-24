@@ -351,20 +351,24 @@ impl ReceiverForm {
         Some(deed.into())
     }
 
-    fn has_a_problem(&self) -> bool {
+    pub fn shown_texts(&self) -> Vec<ReceiverText> {
+        let shares = self.tells_shares().then_some(ReceiverText::Shares);
         let quiet = self
             .is_quiet
             .then_some([ReceiverText::From, ReceiverText::Until]);
 
-        [
-            ReceiverText::Name,
-            ReceiverText::Shares,
-            ReceiverText::Opens,
-        ]
-        .into_iter()
-        .chain(self.service_texts())
-        .chain(quiet.into_iter().flatten())
-        .any(|slot| self.problem(slot).is_some())
+        std::iter::once(ReceiverText::Name)
+            .chain(self.service_texts())
+            .chain(shares)
+            .chain(quiet.into_iter().flatten())
+            .chain([ReceiverText::Opens])
+            .collect()
+    }
+
+    fn has_a_problem(&self) -> bool {
+        self.shown_texts()
+            .into_iter()
+            .any(|slot| self.problem(slot).is_some())
     }
 
     fn addition(&self) -> AddReceiver {

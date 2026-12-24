@@ -53,8 +53,18 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
   be long is given in pieces: files, the queue, the history and the mesh take a first row and a count.
 - **An action crosses as data where a phone composes it**, and as an opaque `CarriedDeed` where only `tiller-client` makes it
   (a camera put on or changed, a theme or a test kept, a time-lapse setting as a button). It is turned back with the session,
-  which `Delete` of files and a time-lapse setting need. `PrinterAction::SetUp`, `Spool` and `Receiver` alone are refused: the phones
-  have no page for setting up Klipper, no spools and no notices yet.
+  which `Delete` of files and a time-lapse setting need. `PrinterAction::SetUp` alone is refused: the phones have no page for
+  setting up Klipper yet.
+- **Spools are asked for like a page** (`read_spools`, `PrinterArea::Spools`): `spool_card`, and after `open_the_spool_list`
+  `spool_choices`, whose search lives in the connection so a new link opens the list again. Both are `None` without Spoolman.
+- **Sensors beside Klipper are rows of `temperatures()`** (`others`), so the dashboard's area is named only when a value, a name
+  or a range differs. Their spark lines move with time and are in `temperature_curves().traces`, by the row's `key`.
+- **Notices are asked for with `read_receivers`** (`PrinterArea::Receivers`, not `Notices`, which are the toasts).
+  `PrinterReceiverForm` is an object holding what is typed: `shown()` carries no typed text, `text(slot)` gives one at a
+  time, and `save` returns `None` while a field has a problem, then tells `is_waiting` and `is_kept`.
+- **The code of a receiver is read by `receiver_code`** until `forget_the_code`, which every way of closing it calls;
+  `disconnect` forgets it too. It has the address to open for each kind of phone beside the picture, whose modules come row
+  by row. It and its parts print nothing with `Debug`.
 - **Pictures and files are paths to fetch**; the boundary fetches nothing. For the viewer `load_viewed_file` gives a
   `ViewerLoad`: the app fetches its `address` and hands it the pieces through `read`, then `has_read_all`. Naming another file or
   loading again makes it deaf, so two loads never mix, from any threads. Painting the toolpaths is left out.

@@ -14,8 +14,10 @@ mod outputs;
 mod page;
 mod print;
 mod queue;
+mod receivers;
 mod settings;
 mod sign_in;
+mod spools;
 mod standing;
 mod temperatures;
 mod timelapse;
@@ -27,7 +29,7 @@ pub use self::{
     cameras::{ShownAddress, ShownCameraCard, ShownCameraFeed, ShownCameras, ShownOfferedCamera},
     common::{ShownBlank, ShownFact},
     console::{ConsoleMark, ShownConsole, ShownKind, ShownLine},
-    curves::{CurvePoint, ShownCurve, ShownCurves, ShownMark},
+    curves::{CurvePoint, ShownCurve, ShownCurves, ShownMark, ShownTrace},
     dial::{ShownDial, ShownStep},
     files::{PrinterFileDeed, ShownFile, ShownFileDeed, ShownFiles, ShownFolder},
     history::{ShownHistory, ShownPastPrint},
@@ -44,13 +46,19 @@ pub use self::{
     page::{ShownPage, pages},
     print::{ShownPart, ShownPrint},
     queue::{ShownQueue, ShownQueueDeed, ShownQueueHead, ShownQueued},
+    receivers::{
+        PrinterReceiverText, ShownCodePhone, ShownQrCode, ShownReceiver, ShownReceiverCode,
+        ShownReceiverEvent, ShownReceiverField, ShownReceiverForm, ShownReceiverTest,
+        ShownReceiversCard,
+    },
     settings::{
         ShownCheckSwitch, ShownPreset, ShownSettings, ShownTheme, ShownToken, ShownUnit,
         ShownUnitChoice,
     },
     sign_in::ShownSignIn,
+    spools::{ShownSpool, ShownSpoolCard, ShownSpoolChoice, ShownSpoolChoices},
     standing::{ShownBanner, ShownStanding},
-    temperatures::{ShownHeater, ShownSensor, ShownTemperatures},
+    temperatures::{ShownHeater, ShownSensor, ShownSensorRow, ShownTemperatures},
     timelapse::{
         ShownFilm, ShownRendering, ShownSettingKnob, ShownTimelapse, ShownTimelapseHead,
         ShownTimelapseSetting, ShownToSetUp,

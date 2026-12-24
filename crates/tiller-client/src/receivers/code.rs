@@ -25,6 +25,8 @@ pub struct ReceiverCode {
     pub warnings: Vec<String>,
     server: String,
     address: String,
+    opens_on_android: String,
+    opens_on_iphone: String,
     android: Option<QrCode>,
     iphone: Option<QrCode>,
 }
@@ -97,6 +99,7 @@ impl ReceiverCode {
     pub const INSTALL: &str =
         "First install ntfy on your phone, from the App Store, Google Play or F-Droid.";
     pub const ADDRESS: &str = "Address";
+    pub const OPEN: &str = "Open the address";
     pub const COPY: &str = "Copy";
     pub const COPIED: &str = "Copied";
     pub const NOT_COPIED: &str = "Copy it by hand";
@@ -111,6 +114,8 @@ impl ReceiverCode {
             warnings: subscription.warnings.clone(),
             server: subscription.server.clone(),
             address: subscription.address.reveal().to_owned(),
+            opens_on_android: subscription.qr_code_for_android.reveal().to_owned(),
+            opens_on_iphone: subscription.qr_code_for_iphone.reveal().to_owned(),
             android: QrCode::of(subscription.qr_code_for_android.reveal()),
             iphone: QrCode::of(subscription.qr_code_for_iphone.reveal()),
         }
@@ -118,6 +123,13 @@ impl ReceiverCode {
 
     pub fn address(&self) -> &str {
         &self.address
+    }
+
+    pub fn opens_on(&self, phone: Phone) -> &str {
+        match phone {
+            Phone::Android => &self.opens_on_android,
+            Phone::Iphone => &self.opens_on_iphone,
+        }
     }
 
     pub fn own_server(&self) -> Option<String> {

@@ -1,4 +1,4 @@
-use tiller_client::{Chart, Plot};
+use tiller_client::{Chart, Plot, SensorRow, Stroke};
 
 use crate::{MobileError, connection::View};
 
@@ -8,6 +8,15 @@ pub struct ShownCurves {
     pub levels: Vec<ShownMark>,
     pub moments: Vec<ShownMark>,
     pub spoken: String,
+    pub traces: Vec<ShownTrace>,
+}
+
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct ShownTrace {
+    pub key: String,
+    pub width: f64,
+    pub height: f64,
+    pub strokes: Vec<Vec<CurvePoint>>,
 }
 
 #[derive(Clone, Debug, PartialEq, uniffi::Record)]
@@ -48,17 +57,6 @@ impl ShownCurves {
     pub(crate) fn of(view: &View, plot: Plot) -> Self {
         let chart = Chart::of(view.session, plot);
         let spoken = chart.in_words();
-        let points = |strokes: Vec<Vec<[f64; 2]>>| {
-            strokes
-                .into_iter()
-                .map(|stroke| {
-                    stroke
-                        .into_iter()
-                        .map(|[across, down]| CurvePoint { across, down })
-                        .collect()
-                })
-                .collect()
-        };
         let marks = |marks: Vec<tiller_client::Mark>| {
             marks
                 .into_iter()
@@ -85,6 +83,29 @@ impl ShownCurves {
             levels: marks(chart.levels),
             moments: marks(chart.moments),
             spoken,
+            traces: SensorRow::all(view.session)
+                .into_iter()
+                .filter_map(|row| {
+                    Some(ShownTrace {
+                        key: row.key,
+                        width: SensorRow::TRACE.width,
+                        height: SensorRow::TRACE.height,
+                        strokes: points(row.trace?.strokes),
+                    })
+                })
+                .collect(),
         }
     }
+}
+
+fn points(strokes: Vec<Stroke>) -> Vec<Vec<CurvePoint>> {
+    strokes
+        .into_iter()
+        .map(|stroke| {
+            stroke
+                .into_iter()
+                .map(|[across, down]| CurvePoint { across, down })
+                .collect()
+        })
+        .collect()
 }

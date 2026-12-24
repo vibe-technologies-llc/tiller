@@ -4,6 +4,8 @@ mod files;
 mod machine;
 mod mesh;
 mod queue;
+mod receivers;
+mod spools;
 
 use tiller_client::{Action, Axis, Channel, Homing, LightColor, MacroArgument, Session};
 
@@ -15,6 +17,8 @@ pub use self::{
     machine::{PrinterMachineDeed, PrinterUpdateDeed},
     mesh::{PrinterMeshDeed, PrinterProbeWay},
     queue::PrinterQueueWork,
+    receivers::PrinterReceiverDeed,
+    spools::PrinterSpoolDeed,
 };
 use crate::MobileError;
 
@@ -96,10 +100,10 @@ pub enum PrinterAction {
         deed: PrinterCameraDeed,
     },
     Spool {
-        label: String,
+        deed: PrinterSpoolDeed,
     },
     Receiver {
-        label: String,
+        deed: PrinterReceiverDeed,
     },
     Heat {
         name: String,
@@ -289,8 +293,8 @@ impl PrinterAction {
             Self::Machine { deed } => Action::Machine(deed.into()),
             Self::Timelapse { deed } => return deed.action(session),
             Self::Camera { deed } => deed.action(),
-            Self::Spool { label } => return Err(MobileError::SpoolsNotBuilt { label }),
-            Self::Receiver { label } => return Err(MobileError::NoticesNotBuilt { label }),
+            Self::Spool { deed } => Action::Spool(deed.into()),
+            Self::Receiver { deed } => deed.action(),
             Self::Heat { name, targets } => extras::heat(&name, &targets),
             Self::Settings { deed } => deed.action(),
             Self::Update { deed } => Action::Update(deed.into()),
@@ -366,13 +370,8 @@ impl From<Action> for PrinterAction {
             Action::Timelapse(deed) => Self::Timelapse { deed: deed.into() },
             Action::Camera(deed) => Self::Camera { deed: deed.into() },
 
-            Action::Spool(deed) => Self::Spool {
-                label: deed.label().to_owned(),
-            },
-
-            Action::Receiver(deed) => Self::Receiver {
-                label: deed.label().to_owned(),
-            },
+            Action::Spool(deed) => Self::Spool { deed: deed.into() },
+            Action::Receiver(deed) => Self::Receiver { deed: deed.into() },
 
             Action::Heat(preset) => Self::Heat {
                 name: preset.name,
@@ -449,7 +448,8 @@ impl From<LightColor> for PrinterColor {
 mod tests {
     use tiller_client::{
         CameraDeed, Clock, FilePath, FileWork, MachineDeed, MeshDeed, Preset, QueueWork,
-        SessionOptions, SettingsDeed, SetupWork, TimelapseDeed, UnitChoice, UpdateDeed,
+        ReceiverDeed, SessionOptions, SettingsDeed, SetupWork, SpoolDeed, TimelapseDeed,
+        UnitChoice, UpdateDeed,
     };
     use tiller_protocol::calls::server::ClientKind;
 
@@ -578,6 +578,17 @@ mod tests {
             Action::Update(UpdateDeed::Everything),
             Action::Heat(preset),
             clock.action(),
+            Action::Spool(SpoolDeed::TakeAway),
+            Action::Spool(SpoolDeed::Choose {
+                id: 2,
+                name: "PLA".to_owned(),
+            }),
+            Action::Receiver(ReceiverDeed::Add(Box::default())),
+            Action::Receiver(ReceiverDeed::Test { id: "a".to_owned() }),
+            Action::Receiver(ReceiverDeed::Remove {
+                id: "a".to_owned(),
+                name: "Phone".to_owned(),
+            }),
         ];
 
         for action in actions {

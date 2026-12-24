@@ -1,17 +1,21 @@
 use std::sync::Arc;
 
-use tiller_client::{FileSearch, Onlooker, SigningWay, Unfilled};
+use tiller_client::{
+    FileSearch, Onlooker, ReceiverForm, ReceiverRow, SigningWay, SpoolPicker, Unfilled,
+};
 use tiller_link::{Address, Link};
 
 use super::{
     PrinterConnection,
+    receiver_desk::PrinterReceiverForm,
     viewer_load::ViewerLoad,
     wishes::{FolderWish, read_the_history, read_the_machine, read_the_timelapse},
 };
 use crate::{
     MobileError, Pressed, PrinterArea, ShownCameras, ShownCurves, ShownFiles, ShownHistory,
-    ShownMachine, ShownMesh, ShownQueue, ShownSettings, ShownSignIn, ShownTimelapse,
-    ShownViewerPage, ZoneChange, action::file_path, shown::plot, zone::Zone,
+    ShownMachine, ShownMesh, ShownQueue, ShownReceiverCode, ShownReceiversCard, ShownSettings,
+    ShownSignIn, ShownSpoolCard, ShownSpoolChoices, ShownTimelapse, ShownViewerPage, ZoneChange,
+    action::file_path, shown::plot, zone::Zone,
 };
 
 #[uniffi::export]
@@ -235,6 +239,96 @@ impl PrinterConnection {
 
     pub fn settings(&self) -> ShownSettings {
         self.core.look(ShownSettings::of)
+    }
+
+    pub fn read_spools(&self) {
+        self.core
+            .wish(PrinterArea::Spools, |_| {}, Link::read_spools);
+    }
+
+    pub fn read_spools_again(&self) {
+        self.core
+            .wish(PrinterArea::Spools, |_| {}, Link::read_spools_again);
+    }
+
+    pub fn spool_card(&self) -> Option<ShownSpoolCard> {
+        self.core.look(ShownSpoolCard::of)
+    }
+
+    pub fn open_the_spool_list(&self) {
+        self.core.wish(
+            PrinterArea::Spools,
+            |wishes| wishes.spool_picker = Some(SpoolPicker::default()),
+            Link::open_the_spool_list,
+        );
+    }
+
+    pub fn search_spools(&self, text: String) {
+        self.core.wish(
+            PrinterArea::Spools,
+            |wishes| {
+                if let Some(picker) = &mut wishes.spool_picker {
+                    picker.search_for(text);
+                }
+            },
+            |_| {},
+        );
+    }
+
+    pub fn close_the_spool_list(&self) {
+        self.core.wish(
+            PrinterArea::Spools,
+            |wishes| wishes.spool_picker = None,
+            Link::close_the_spool_list,
+        );
+    }
+
+    pub fn spool_choices(&self) -> Option<ShownSpoolChoices> {
+        self.core.look(ShownSpoolChoices::of)
+    }
+
+    pub fn read_receivers(&self) {
+        self.core
+            .wish(PrinterArea::Receivers, |_| {}, Link::read_receivers);
+    }
+
+    pub fn read_receivers_again(&self) {
+        self.core
+            .wish(PrinterArea::Receivers, |_| {}, Link::read_receivers_again);
+    }
+
+    pub fn receivers(&self) -> Option<ShownReceiversCard> {
+        self.core.look(ShownReceiversCard::of)
+    }
+
+    pub fn new_receiver(&self) -> Arc<PrinterReceiverForm> {
+        let form = self.core.look(|view| ReceiverForm::new(view.session));
+
+        PrinterReceiverForm::new(Arc::clone(&self.core), None, form)
+    }
+
+    pub fn change_receiver(&self, id: String) -> Option<Arc<PrinterReceiverForm>> {
+        let form = self.core.look(|view| {
+            let row = ReceiverRow::all(view.session)
+                .into_iter()
+                .find(|row| row.id == id)?;
+
+            Some(ReceiverForm::of(view.session, &row.receiver))
+        })?;
+
+        Some(PrinterReceiverForm::new(
+            Arc::clone(&self.core),
+            Some(id),
+            form,
+        ))
+    }
+
+    pub fn receiver_code(&self) -> Option<ShownReceiverCode> {
+        self.core.look(ShownReceiverCode::of)
+    }
+
+    pub fn forget_the_code(&self) {
+        self.core.forget_the_code();
     }
 
     pub fn read_temperature_curves(&self) {

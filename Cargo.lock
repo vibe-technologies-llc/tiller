@@ -7209,6 +7209,7 @@ dependencies = [
 name = "tiller-mobile"
 version = "0.1.0"
 dependencies = [
+ "axum",
  "parking_lot 0.13.0",
  "serde_json",
  "tempfile",
@@ -7221,6 +7222,7 @@ dependencies = [
  "tiller-server",
  "tiller-sim",
  "tokio",
+ "tokio-rustls",
  "uniffi",
 ]
 

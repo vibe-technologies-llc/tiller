@@ -17,6 +17,7 @@ tiller-protocol.workspace = true
 uniffi = { workspace = true, features = ["macro-scaffolding"] }
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
+axum = { workspace = true, features = ["ws"] }
 serde_json.workspace = true
 tempfile.workspace = true
 tiller-config.workspace = true
@@ -24,6 +25,7 @@ tiller-machine.workspace = true
 tiller-server.workspace = true
 tiller-sim.workspace = true
 tokio.workspace = true
+tokio-rustls.workspace = true
 
 [lints.rust]
 unsafe_code = "allow"
