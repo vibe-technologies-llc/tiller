@@ -1,21 +1,25 @@
 use tiller_protocol::objects::{BED_MESH, BedMeshSettings};
 
-use super::{MeshDeed, ProbeWay, real};
-use crate::{Action, CallId, Session};
+use super::{
+    MeshDeed, ProbeWay,
+    contact::{Contact, is_the_same_place},
+    elsewhere::{Sight, begins_a_scan},
+    real,
+};
+use crate::{Action, CallId, Session, format::counted};
 
-const FOUND: [&str; 2] = ["// probe: at ", "// probe at "];
-
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Measurement {
     call: CallId,
     points: usize,
-    last_place: String,
+    last: Option<Contact>,
+    is_a_scan: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Measuring {
     pub words: String,
-    pub share: f64,
+    pub share: Option<f64>,
 }
 
 impl Measurement {
@@ -23,7 +27,8 @@ impl Measurement {
         Self {
             call,
             points: 0,
-            last_place: String::new(),
+            last: None,
+            is_a_scan: false,
         }
     }
 
@@ -32,26 +37,28 @@ impl Measurement {
     }
 
     pub fn heard(&mut self, line: &str) -> bool {
-        let place = FOUND
-            .iter()
-            .find_map(|beginning| line.strip_prefix(beginning))
-            .and_then(|rest| rest.split_whitespace().next());
+        let Some(contact) = Contact::told_in(line) else {
+            return begins_a_scan(line) && !std::mem::replace(&mut self.is_a_scan, true);
+        };
 
-        match place {
-            Some(place) if place != self.last_place => {
-                place.clone_into(&mut self.last_place);
-                self.points += 1;
-                true
-            }
-
-            _ => false,
+        if self
+            .last
+            .is_some_and(|last| is_the_same_place(last.as_told(), contact.as_told()))
+        {
+            return false;
         }
+
+        self.last = Some(contact);
+        self.points += 1;
+        true
     }
 }
 
 impl Measuring {
     pub const TITLE: &str = "Measure";
     pub const NAME: &str = "Measuring the bed";
+
+    const SCANNING: &str = "The probe goes over the whole area without a stop";
 
     pub fn refusal(session: &Session) -> Option<String> {
         let measure = Action::Mesh(MeshDeed::Measure {
@@ -63,31 +70,51 @@ impl Measuring {
     }
 
     pub fn of(session: &Session) -> Option<Self> {
-        let measurement = session.measurement()?;
+        let Some(pressed) = session.measurement() else {
+            return session.measurement_elsewhere().map(Self::seen);
+        };
+
+        if pressed.is_a_scan {
+            return Some(Self::seen(Sight::Scan));
+        }
+
         let settings: BedMeshSettings = session
             .printer()
             .status()
             .setting(BED_MESH)
             .unwrap_or_default();
 
-        let (found, expected) = (measurement.points, settings.point_count());
+        Some(Self::seen(Sight::Points {
+            found: pressed.points,
+            expected: Some(settings.point_count()),
+        }))
+    }
 
-        Some(match found {
-            0 => Self {
+    fn seen(sight: Sight) -> Self {
+        match sight {
+            Sight::Scan => Self {
+                words: Self::SCANNING.to_owned(),
+                share: None,
+            },
+
+            Sight::Points { found: 0, .. } => Self {
                 words: "Getting to the first point".to_owned(),
-                share: 0.0,
+                share: Some(0.0),
             },
 
-            found if found > expected => Self {
-                words: format!("{found} points"),
-                share: 1.0,
-            },
-
-            found => Self {
+            Sight::Points {
+                found,
+                expected: Some(expected),
+            } if found <= expected => Self {
                 words: format!("{found} of {expected} points"),
-                share: real(found) / real(expected),
+                share: Some(real(found) / real(expected)),
             },
-        })
+
+            Sight::Points { found, .. } => Self {
+                words: counted(found, "point"),
+                share: None,
+            },
+        }
     }
 }
 

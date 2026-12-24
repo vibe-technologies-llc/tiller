@@ -116,8 +116,18 @@ browser has every control someone in the native app has.
   is no renaming; it is saving under another name and removing the old one.
 - **A profile is kept for good only by saving the configuration.** `MeshProfiles::unsaved` names what a restart would forget or bring
   back, from `save_config_pending_items`, with `Action::SaveConfig` beside it.
-- **Progress is told only of a measurement pressed in this app**, counted from the probe's lines on the console (`Topic::Mesh`),
-  since Klipper reports none. One begun elsewhere shows its result when it is done.
+- **Progress is counted from the probe's lines on the console** (`Topic::Mesh`), since Klipper reports none. `Measurement` is the one
+  pressed in this app, told from its first moment until its call is answered. `Elsewhere` is any other: from a macro, a print, the
+  console or another app.
+- **`Elsewhere` speaks only of what is certainly a mesh.** Whatever else probes ends with a `//` line of its own, so the places
+  since the last such line are one command's. They are a mesh's if they follow `BedMeshSettings::path`, two at least, or if Klipper or `TILLER_MESH`
+  said that an area of its own is probed, or if they go along a row of three or more, up, and back. Never if they are the points of
+  `[z_tilt]`, `[quad_gantry_level]`, `[bed_tilt]` or `[screws_tilt_adjust]`, and never while a mesh is loaded, which Klipper unloads first.
+- **There is a total only while the places lie on the configured path**, which is laid out to the last point as Klipper does, faulty regions
+  and a zero outside the mesh included. Otherwise it is "4 points" and no bar. A fast scan tells no points and is said to be one.
+- **It ends** with the mesh, which is up to a quarter of a second behind Klipper's word that it is complete, an error, Klipper stopping or restarting, the link, or a minute without a
+  point (ten for a scan). After a reconnect, and in an app opened in its middle, the points missed are read from the server's store of
+  the console. Where the beginning is not there either, only the configured path is recognised, never a count that began too late.
 - **`MeshBlank` words the page without a mesh**: which of none measured, none loaded, no `[bed_mesh]` or no printer it is.
 
 # The files

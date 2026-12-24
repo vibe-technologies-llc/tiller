@@ -1,5 +1,6 @@
 mod agents;
 mod announcements;
+mod bed_measured;
 mod bench;
 mod bridge;
 mod broker;

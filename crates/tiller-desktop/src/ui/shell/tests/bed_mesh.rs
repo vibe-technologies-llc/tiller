@@ -210,6 +210,24 @@ fn measuring_is_asked_about_and_tells_how_far_it_is(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_measurement_begun_elsewhere_tells_how_far_it_is_too(cx: &mut TestAppContext) {
+    let server = Server::with_a_bed_mesh("printing", &mesh("default"));
+    let mut bench = Bench::with_the_bed_mesh(cx, &server);
+
+    server.report(&json!({"bed_mesh": no_mesh()}));
+    bench.until("the surface is gone", |bench| !bench.shows("bed-surface"));
+
+    server.say("// Adapted probe count: (3,3)");
+    server.say("// probe: at 60.000,60.000 bed will contact at z=0.100000");
+    server.say("// probe: at 80.000,60.000 bed will contact at z=0.100000");
+    bench.until("the points are counted", |bench| bench.shows("2 points"));
+
+    server.say("// Mesh Bed Leveling Complete");
+    server.report(&json!({"bed_mesh": mesh("default")}));
+    bench.until("the measuring is over", |bench| !bench.shows("2 points"));
+}
+
+#[gpui::test]
 fn without_a_loaded_mesh_the_page_says_so_and_keeps_its_profiles(cx: &mut TestAppContext) {
     let server = Server::with_a_bed_mesh("standby", &mesh("default"));
     let mut bench = Bench::with_the_bed_mesh(cx, &server);

@@ -96,9 +96,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   over unasked. In both. **Done when** `printer.cfg` can be edited and Klipper restarted from it.
 - **[S] Who queued a job.** The server knows it and hands it to the history, but the shape of a queued job is Moonraker's and has no
   field for it, so it needs a call of our own. In both. **Done when** the queue page names the person beside each print.
-- **[S] A bed measurement begun elsewhere.** The bed mesh page counts the points only of a measurement pressed in the same app.
-  One from a macro, a print or another app is silent until its mesh is there. **Done when** its points are counted too,
-  and a probe used for something else is not taken for one.
 - **[S] The viewer on real files and phones.** Only made-up files, a headless Firefox and one desktop computer have been tried. **Done when**, with
   the owner present, a large file of a slicer of theirs has been turned in a phone's browser, Safari's too, and what stutters is mended.
 - **[L] Cameras.** Every camera live, one full size, the first beside the print on the dashboard;

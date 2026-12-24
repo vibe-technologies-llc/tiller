@@ -165,6 +165,33 @@ fn a_measurement_is_asked_about_and_then_tells_how_far_it_is() {
 }
 
 #[test]
+fn a_measurement_begun_elsewhere_tells_how_far_it_is_too() {
+    let bench = Bench::with(printer());
+
+    let measuring = follow_the_measuring(bench.link);
+    let blank = follow_the_blank(bench.link);
+
+    bench.report(&json!({"bed_mesh": no_mesh()}));
+
+    for line in [
+        "// Adapted probe count: (3,3)",
+        "// probe: at 60.000,60.000 bed will contact at z=0.100000",
+        "// probe: at 80.000,60.000 bed will contact at z=0.100000",
+    ] {
+        bench.hear(&json!({
+            "jsonrpc": "2.0",
+            "method": "notify_gcode_response",
+            "params": [line]
+        }));
+    }
+
+    let told = measuring.get_untracked().unwrap();
+
+    assert_eq!((told.words.as_str(), told.share), ("2 points", None));
+    assert_eq!(blank.get_untracked().unwrap().words, "2 points.");
+}
+
+#[test]
 fn a_profile_is_loaded_and_saved_at_once_and_removed_after_a_yes() {
     let bench = Bench::with(printer());
     let controls = Controls::new(bench.link);

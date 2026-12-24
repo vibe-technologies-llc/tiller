@@ -1,5 +1,7 @@
 mod blank;
+mod contact;
 mod deed;
+mod elsewhere;
 mod example;
 mod face;
 mod flat_map;
@@ -13,7 +15,6 @@ mod surface;
 mod table;
 mod turn;
 
-pub(crate) use self::measuring::Measurement;
 pub use self::{
     blank::MeshBlank,
     deed::{MeshDeed, ProbeWay},
@@ -28,6 +29,10 @@ pub use self::{
     surface::{DrawnSurface, Extreme, Piece, SideName, SurfaceView},
     table::{MeshRow, MeshTable},
     turn::{Nudge, Turn},
+};
+pub(crate) use self::{
+    elsewhere::{Elsewhere, Sight},
+    measuring::Measurement,
 };
 
 #[allow(clippy::cast_precision_loss)]

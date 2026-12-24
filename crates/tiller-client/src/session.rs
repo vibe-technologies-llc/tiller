@@ -17,6 +17,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 use tiller_protocol::{
     Call, ErrorCode, Id, Incoming, KlippyState, Notification, Request, Response, RpcError,
+    StatusTree,
     calls::{
         access::{LogIn, RefreshToken},
         checks::CheckFile,
@@ -33,7 +34,7 @@ use tiller_protocol::{
         },
         server::{
             GetFileMetadata, GetGcodeStore, GetServerConfig, GetServerInfo, GetTemperatureStore,
-            ServerInfo,
+            ServerInfo, StoredGcode,
         },
     },
     objects,
@@ -55,7 +56,7 @@ use crate::{
     file_check::AskedCheck,
     files::{Batch, FileReading, Task},
     kept::Drawer,
-    mesh::Measurement,
+    mesh::{Elsewhere, Measurement, Sight},
     prices::Prices,
     queue::{Halted, QueueErrand, QueueReading, QueueTask},
     reply::Reply,
@@ -136,6 +137,7 @@ pub struct Session {
     help: BTreeMap<String, String>,
     serves_no_checks: bool,
     measurement: Option<Measurement>,
+    elsewhere: Elsewhere,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -252,6 +254,7 @@ impl Session {
             help: BTreeMap::new(),
             serves_no_checks: false,
             measurement: None,
+            elsewhere: Elsewhere::default(),
             options,
         }
     }
@@ -295,6 +298,13 @@ impl Session {
 
     pub(crate) fn measurement(&self) -> Option<&Measurement> {
         self.measurement.as_ref()
+    }
+
+    pub(crate) fn measurement_elsewhere(&self) -> Option<Sight> {
+        self.elsewhere
+            .sight()
+            .filter(|_| self.printer.klippy().state == KlippyState::Ready)
+            .filter(|_| !self.printer.bed_mesh().is_loaded())
     }
 
     pub(crate) fn now(&self) -> Duration {
@@ -526,6 +536,10 @@ impl Session {
             self.look_again();
         }
 
+        if self.elsewhere.falls_quiet(now) {
+            self.changes.note(Topic::Mesh);
+        }
+
         self.follow_what_is_unknown_about_the_updates();
     }
 
@@ -541,7 +555,12 @@ impl Session {
             _ => None,
         };
 
-        retry.into_iter().chain(reading).chain(updates).min()
+        retry
+            .into_iter()
+            .chain(reading)
+            .chain(updates)
+            .chain(self.elsewhere.quiet_at())
+            .min()
     }
 
     pub fn next_frame(&mut self) -> Option<String> {
@@ -1316,6 +1335,7 @@ impl Session {
             .take_if(|measurement| measurement.ends_with(CallId(id)))
             .is_some()
         {
+            self.elsewhere.has_ended();
             self.changes.note(Topic::Mesh);
         }
 
@@ -1345,11 +1365,13 @@ impl Session {
             self.change_queue(|queue| queue.heard_why(halted));
         }
 
-        if self
+        let is_told_elsewhere = self.elsewhere.heard(self.now, line, &self.printer);
+        let is_told = self
             .measurement
             .as_mut()
-            .is_some_and(|measurement| measurement.heard(line))
-        {
+            .map_or(is_told_elsewhere, |measurement| measurement.heard(line));
+
+        if is_told {
             self.changes.note(Topic::Mesh);
         }
     }
@@ -1380,24 +1402,7 @@ impl Session {
                 self.enter(Phase::Waiting);
             }
 
-            Notification::StatusUpdate { status, .. } => {
-                self.changes
-                    .objects
-                    .extend(status.names().map(str::to_owned));
-
-                let tells_of_klipper = status.raw(objects::WEBHOOKS).is_some();
-
-                self.lights_asked.reported(&status);
-                self.printer.merge(status);
-
-                if tells_of_klipper {
-                    self.believe_webhooks();
-                }
-
-                self.follow_the_file();
-                self.follow_the_job_for_the_timelapse();
-            }
-
+            Notification::StatusUpdate { status, .. } => self.heard_of_the_status(status),
             Notification::GcodeResponse { line } => self.klipper_said(&line),
 
             Notification::UserLoggedOut { user } | Notification::UserDeleted { user } => {
@@ -1479,6 +1484,41 @@ impl Session {
             | Notification::AnnouncementWoke { .. }
             | Notification::Unrecognised { .. } => {}
         }
+    }
+
+    fn heard_of_the_status(&mut self, status: StatusTree) {
+        self.changes
+            .objects
+            .extend(status.names().map(str::to_owned));
+
+        let tells_of_klipper = status.raw(objects::WEBHOOKS).is_some();
+        let tells_of_the_mesh = status.raw(objects::BED_MESH).is_some();
+
+        self.lights_asked.reported(&status);
+        self.printer.merge(status);
+
+        if tells_of_klipper {
+            self.believe_webhooks();
+        }
+
+        if tells_of_the_mesh {
+            self.follow_the_mesh();
+        }
+
+        self.follow_the_file();
+        self.follow_the_job_for_the_timelapse();
+    }
+
+    fn follow_the_mesh(&mut self) {
+        if self.elsewhere.sight().is_none() {
+            return;
+        }
+
+        if self.printer.bed_mesh().is_loaded() {
+            self.elsewhere.has_ended();
+        }
+
+        self.changes.note(Topic::Mesh);
     }
 
     fn look_for_klipper(&mut self) {
@@ -1629,9 +1669,7 @@ impl Session {
 
             Step::GcodeStore => {
                 if let Heard::Told(store) = heard::<GetGcodeStore>(answer) {
-                    self.console.seed(store.gcode_store);
-                    self.changes.note(Topic::Console);
-                    self.learn_why_the_queue_waits();
+                    self.took_the_console(store.gcode_store);
                 }
             }
 
@@ -1644,6 +1682,18 @@ impl Session {
                 }
             }
         }
+    }
+
+    fn took_the_console(&mut self, stored: Vec<StoredGcode>) {
+        self.elsewhere = Elsewhere::read(self.now, &stored, &self.printer);
+
+        if self.elsewhere.sight().is_some() {
+            self.changes.note(Topic::Mesh);
+        }
+
+        self.console.seed(stored);
+        self.changes.note(Topic::Console);
+        self.learn_why_the_queue_waits();
     }
 
     fn took_server_info(&mut self, heard: Heard<ServerInfo>) {
@@ -1838,6 +1888,10 @@ impl Session {
     fn set_klippy(&mut self, state: KlippyState, message: String) {
         if self.printer.set_klippy(Klippy { state, message }) {
             self.changes.note(Topic::Klippy);
+
+            if state != KlippyState::Ready && self.elsewhere.forget() {
+                self.changes.note(Topic::Mesh);
+            }
 
             if !matches!(state, KlippyState::Disconnected | KlippyState::Startup) {
                 self.the_setup_follows_klipper();

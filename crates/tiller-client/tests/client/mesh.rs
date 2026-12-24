@@ -1,3 +1,5 @@
+mod elsewhere;
+
 use std::time::Duration;
 
 use serde_json::{Value, json};
@@ -13,13 +15,21 @@ const LOW_FRONT_LEFT: [[f64; 3]; 3] = [[-0.21, 0.0, 0.0], [0.0, 0.0, 0.01], [0.0
 struct Bench {
     session: Session,
     status: Value,
+    stored: Vec<Value>,
+    now: Duration,
 }
 
 impl Bench {
     fn live(status: Value) -> Self {
+        Self::live_after(status, Vec::new())
+    }
+
+    fn live_after(status: Value, stored: Vec<Value>) -> Self {
         let mut bench = Self {
             session: Session::new(SessionOptions::new("test", "1", ClientKind::Other)),
             status,
+            stored,
+            now: NOW,
         };
 
         bench.session.opened(NOW);
@@ -43,7 +53,7 @@ impl Bench {
 
                 "printer.objects.subscribe" => json!({"eventtime": 1.0, "status": self.status}),
                 "server.temperature_store" => json!({}),
-                "server.gcode_store" => json!({"gcode_store": []}),
+                "server.gcode_store" => json!({"gcode_store": self.stored}),
                 _ => json!("ok"),
             };
 
@@ -56,7 +66,9 @@ impl Bench {
     }
 
     fn hear(&mut self, message: &Value) {
-        self.session.received(NOW, &message.to_string()).unwrap();
+        self.session
+            .received(self.now, &message.to_string())
+            .unwrap();
     }
 
     fn report(&mut self, status: &Value) {
@@ -375,7 +387,7 @@ fn how_far_the_measuring_is_comes_from_what_klipper_says() {
     let measuring = Measuring::of(&bench.session).unwrap();
 
     assert_eq!(measuring.words, "2 of 9 points");
-    assert!((measuring.share - 2.0 / 9.0).abs() < 1e-9);
+    assert!((measuring.share.unwrap() - 2.0 / 9.0).abs() < 1e-9);
 
     bench.session.take_changes();
     bench.says("// Mesh Bed Leveling Complete");

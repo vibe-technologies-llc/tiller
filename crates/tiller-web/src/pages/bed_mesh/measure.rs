@@ -64,19 +64,30 @@ pub fn MeasureCard() -> impl IntoView {
                     .as_ref()
                     .map_or_default(|measuring| measuring.words.clone())
             });
-            let share = Signal::derive(move || {
+            let share = Memo::new(move |_| {
                 measuring
                     .read()
                     .as_ref()
-                    .map_or_default(|measuring| measuring.share)
+                    .and_then(|measuring| measuring.share)
             });
+            let has_a_share = Memo::new(move |_| share.read().is_some());
+
+            let bar = move || {
+                let has_a_share = has_a_share.get();
+
+                has_a_share.then(|| {
+                    let fraction = Signal::derive(move || share.get().unwrap_or_default());
+
+                    view! { <Progress label=Measuring::NAME fraction shown=words /> }
+                })
+            };
 
             view! {
                 <div class="measuring">
                     <p class="figures" role="status">
                         {words}
                     </p>
-                    <Progress label=Measuring::NAME fraction=share shown=words />
+                    {bar}
                 </div>
             }
         })

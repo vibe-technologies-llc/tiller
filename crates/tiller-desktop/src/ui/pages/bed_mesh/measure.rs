@@ -128,7 +128,11 @@ impl Render for MeasureCard {
                         .debug_selector(|| selector)
                         .child(measuring.words.clone()),
                 )
-                .child(Progress::new(Measuring::NAME, measuring.share, Tone::Good))
+                .children(
+                    measuring
+                        .share
+                        .map(|share| Progress::new(Measuring::NAME, share, Tone::Good)),
+                )
         });
 
         Card::new(Measuring::TITLE)

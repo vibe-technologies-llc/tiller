@@ -1,6 +1,11 @@
+mod path;
+
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+pub use self::path::Place;
 
 pub type HeightGrid = Vec<Vec<f64>>;
 
@@ -30,6 +35,9 @@ pub struct BedMeshSettings {
     pub mesh_origin: Option<[f64; 2]>,
     pub probe_count: Vec<u32>,
     pub round_probe_count: Option<u32>,
+    pub zero_reference_position: Option<Place>,
+    #[serde(flatten)]
+    pub others: BTreeMap<String, Value>,
 }
 
 impl BedMeshSettings {
@@ -50,30 +58,26 @@ impl BedMeshSettings {
     }
 
     pub fn point_count(&self) -> usize {
+        let [across, along] = self.counts();
+
+        match self.path().len() {
+            0 => across.saturating_mul(along) as usize,
+            points => points,
+        }
+    }
+
+    fn counts(&self) -> [u32; 2] {
         if self.mesh_radius.is_some() {
-            return self.points_on_a_round_bed();
+            return [self
+                .round_probe_count
+                .unwrap_or(Self::USUAL_COUNT_OF_A_ROUND_BED); 2];
         }
 
-        let [across, along] = match self.probe_count[..] {
+        match self.probe_count[..] {
             [] => [Self::USUAL_COUNT; 2],
             [both] => [both; 2],
             [across, along, ..] => [across, along],
-        };
-
-        across.saturating_mul(along) as usize
-    }
-
-    fn points_on_a_round_bed(&self) -> usize {
-        let count = self
-            .round_probe_count
-            .unwrap_or(Self::USUAL_COUNT_OF_A_ROUND_BED);
-        let half = i64::from(count / 2);
-        let is_on_it = |across: i64, along: i64| across * across + along * along <= half * half;
-
-        (-half..=half)
-            .flat_map(|along| (-half..=half).map(move |across| (across, along)))
-            .filter(|(across, along)| is_on_it(*across, *along))
-            .count()
+        }
     }
 }
 
