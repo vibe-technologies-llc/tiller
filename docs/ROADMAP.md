@@ -255,9 +255,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   never Docker outside of CI. Nor has a camera been plugged into a computer while it ran, or a Pi's encoder been tried from it. **Done when**,
   with the owner present, a Raspberry Pi with Docker goes beside, instead and back, each across a reboot, with Mainsail and KlipperScreen
   following, and shows a USB camera plugged in after the start.
-- **[S] [decision] The H.264 decoder in the packages.** The desktop app decodes a camera's video with `rusty_h264-decoder`, and some
-  distributions, such as Fedora, restrict decoders for it because of its patents. Without it a camera is shown as pictures. Recommended: keep it in our own packages, and put it behind a
-  feature that a distribution can turn off.
 - **[S] [decision] Where the image is published.** Building it on a Pi takes long, and a registry shows the project's name.
   Recommended: attach it to each release as a file that `docker load` reads, and add a registry later. **Done when** the owner has
   chosen and it is filed as work.
