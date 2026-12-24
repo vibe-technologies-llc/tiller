@@ -249,6 +249,10 @@ impl Link {
         self.turn(|line| line.session.read_files_again());
     }
 
+    pub fn read_check(self, file: &FilePath) {
+        self.turn(|line| line.session.read_check(file));
+    }
+
     pub fn read_queue(self) {
         self.turn(|line| line.session.read_queue());
     }

@@ -103,6 +103,7 @@ pub use self::{
     },
     error::{CloudflareError, SessionError},
     facts::Section,
+    file_check::{FindingGroup, ShownCheck, ShownFinding},
     files::{
         AboutFile, Depth, Download, FileBlank, FileCell, FileColumn, FileDeed, FileItem, FileKind,
         FileLayout, FileOrder, FilePath, FileRow, FileSearch, FileWork, Files, FoundFiles, Jump,

@@ -1,3 +1,6 @@
+mod followed;
+mod shown;
+
 use std::cmp::Reverse;
 
 use tiller_protocol::calls::{
@@ -6,6 +9,9 @@ use tiller_protocol::calls::{
     },
     files::FileChange,
 };
+
+pub(crate) use self::followed::FollowedCheck;
+pub use self::shown::{FindingGroup, ShownCheck, ShownFinding};
 
 const ROOT: &str = "gcodes";
 const NAMED_AT_MOST: usize = 3;
@@ -80,6 +86,36 @@ impl AskedCheck {
         };
     }
 
+    pub fn standing(&self) -> Option<CheckStanding> {
+        self.told().map(|check| check.standing)
+    }
+
+    pub fn report(&self) -> Option<&GcodeReport> {
+        self.told()
+            .filter(|check| check.standing == CheckStanding::Checked)?
+            .report
+            .as_ref()
+    }
+
+    pub fn is_still_to_come(&self) -> bool {
+        matches!(
+            self.standing(),
+            Some(
+                CheckStanding::Running
+                    | CheckStanding::InLine
+                    | CheckStanding::AfterThePrint
+                    | CheckStanding::WithoutKlipper
+            )
+        )
+    }
+
+    fn told(&self) -> Option<&FileCheck> {
+        match &self.answer {
+            Answer::Told(check) => Some(check),
+            Answer::Awaited | Answer::Withheld(_) => None,
+        }
+    }
+
     pub fn words(&self) -> String {
         let check = match &self.answer {
             Answer::Awaited => return "Looking up what the check of the file found…".to_owned(),
@@ -127,9 +163,8 @@ impl AskedCheck {
 
     fn is_settled(&self) -> bool {
         matches!(
-            &self.answer,
-            Answer::Told(check)
-                if matches!(check.standing, CheckStanding::Checked | CheckStanding::Failed)
+            self.standing(),
+            Some(CheckStanding::Checked | CheckStanding::Failed)
         )
     }
 }
@@ -139,9 +174,7 @@ fn what_was_found(report: &GcodeReport) -> String {
         return format!("The file was checked. {}", report.summary);
     }
 
-    let mut worst_first: Vec<_> = report.findings.iter().collect();
-
-    worst_first.sort_by_key(|finding| Reverse((finding.severity, finding.certainty)));
+    let worst_first = worst_first(report);
 
     let not_named = worst_first.len().saturating_sub(NAMED_AT_MOST) as u64 + report.left_out;
     let named = worst_first.into_iter().take(NAMED_AT_MOST).map(in_a_line);
@@ -155,18 +188,28 @@ fn what_was_found(report: &GcodeReport) -> String {
         .join("\n")
 }
 
-fn in_a_line(finding: &GcodeFinding) -> String {
-    let what_happens = match (finding.severity, finding.certainty) {
+fn worst_first(report: &GcodeReport) -> Vec<&GcodeFinding> {
+    let mut findings: Vec<_> = report.findings.iter().collect();
+
+    findings.sort_by_key(|finding| Reverse((finding.severity, finding.certainty)));
+    findings
+}
+
+fn what_happens(finding: &GcodeFinding) -> &'static str {
+    match (finding.severity, finding.certainty) {
         (FindingSeverity::EndsThePrint, FindingCertainty::Certain) => "Ends the print",
         (FindingSeverity::EndsThePrint, FindingCertainty::Possible) => "May end the print",
         (FindingSeverity::CanHarm, FindingCertainty::Certain) => "Can do harm",
         (FindingSeverity::CanHarm, FindingCertainty::Possible) => "May do harm",
         (FindingSeverity::WorthALook, FindingCertainty::Certain) => "Worth a look",
         (FindingSeverity::WorthALook, FindingCertainty::Possible) => "Perhaps worth a look",
-    };
+    }
+}
+
+fn in_a_line(finding: &GcodeFinding) -> String {
     let place = finding
         .place
         .map_or_else(String::new, |place| format!(" (line\u{a0}{})", place.line));
 
-    format!("– {what_happens}: {}{place}", finding.title)
+    format!("– {}: {}{place}", what_happens(finding), finding.title)
 }

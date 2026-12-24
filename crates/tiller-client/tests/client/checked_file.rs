@@ -2,7 +2,8 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 use tiller_client::{
-    Action, Phase, Question, QueueWork, Session, SessionError, SessionOptions, Topic,
+    Action, FilePath, FindingGroup, Phase, Question, QueueWork, Session, SessionError,
+    SessionOptions, ShownCheck, Topic,
 };
 use tiller_protocol::{Request, calls::server::ClientKind};
 
@@ -16,8 +17,18 @@ fn session(components: &[&str]) -> Session {
     let mut session = Session::new(SessionOptions::new("test", "1", ClientKind::Other));
 
     session.opened(NOW);
+    answer_the_opening(&mut session, components);
 
-    while let Some(request) = next(&mut session) {
+    assert_eq!(session.phase(), Phase::Live);
+
+    session.take_changes();
+    session
+}
+
+fn answer_the_opening(session: &mut Session, components: &[&str]) -> Vec<String> {
+    let mut asked = Vec::new();
+
+    while let Some(request) = next(session) {
         let result = match request.method.as_str() {
             "server.info" => json!({
                 "klippy_connected": true,
@@ -34,13 +45,11 @@ fn session(components: &[&str]) -> Session {
             _ => json!("ok"),
         };
 
-        answer(&mut session, &request, &result);
+        answer(session, &request, &result);
+        asked.push(request.method);
     }
 
-    assert_eq!(session.phase(), Phase::Live);
-
-    session.take_changes();
-    session
+    asked
 }
 
 fn beside_tillerd() -> Session {
@@ -365,4 +374,237 @@ fn starting_the_queue_says_what_was_found_in_its_first_file() {
         .unwrap();
 
     assert_eq!(next(&mut session).unwrap().method, "server.job_queue.start");
+}
+
+fn path() -> FilePath {
+    FilePath::of_a_gcode(FILE).unwrap()
+}
+
+fn shown(session: &Session) -> ShownCheck {
+    ShownCheck::of(session, &path()).unwrap()
+}
+
+fn asked_for(session: &mut Session) -> Vec<String> {
+    std::iter::from_fn(|| next(session))
+        .filter(|request| request.method == CHECK)
+        .map(|request| request.params["filename"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+fn opened_on_its_page(said: &Value) -> Session {
+    let mut session = beside_tillerd();
+
+    session.read_check(&path());
+
+    let request = next(&mut session).unwrap();
+
+    assert_eq!(request.method, CHECK);
+
+    answer(&mut session, &request, said);
+    session
+}
+
+#[test]
+fn the_page_of_a_file_lists_everything_worst_first_with_lines_and_explanations() {
+    let mut said = checked(&[
+        finding("worth_a_look", "certain", "Nothing turns the bed off", 3),
+        finding("can_harm", "possible", "The nozzle runs into the print", 90),
+        finding("ends_the_print", "certain", "X 300 mm is out of reach", 40),
+        finding("ends_the_print", "possible", "M900 is not known", 5),
+        finding("worth_a_look", "certain", "A move without speed", 7),
+    ]);
+
+    said["report"]["summary"] = json!("5 things were found.");
+    said["report"]["left_out"] = json!(4);
+    said["report"]["findings"][0]["explanation"] = json!("Write `M140 S0` at the end.");
+    said["report"]["findings"][2]["count"] = json!(12);
+    said["report"]["looked_at"] = json!([
+        {"check": "reach", "title": "Moving too far", "is_checked": true, "words": "Checked"},
+        {"check": "homing", "title": "Moving before homing", "is_checked": false,
+         "words": "Switched off"}
+    ]);
+
+    let shown = shown(&opened_on_its_page(&said));
+
+    let groups: Vec<_> = shown
+        .groups
+        .iter()
+        .map(|group| {
+            let findings = group.shown(false).iter();
+            let titles: Vec<_> = findings.map(|finding| finding.title.as_str()).collect();
+
+            (group.in_words(), titles.join(", "))
+        })
+        .collect();
+    let of_the_bed = &shown.groups[3].shown(false)[0];
+    let looked_at = shown.looked_at.unwrap();
+
+    assert_eq!(
+        groups,
+        [
+            ("Ends the print: 1", "X 300 mm is out of reach"),
+            ("May end the print: 1", "M900 is not known"),
+            ("May do harm: 1", "The nozzle runs into the print"),
+            (
+                "Worth a look: 2",
+                "Nothing turns the bed off, A move without speed"
+            ),
+        ]
+        .map(|(title, findings)| (title.to_owned(), findings.to_owned()))
+    );
+    assert_eq!(shown.words, "5 things were found.");
+    assert_eq!(
+        shown.not_listed.as_deref(),
+        Some("4 more were found, which are not listed.")
+    );
+    assert_eq!(
+        shown.groups[0].shown(false)[0].place.as_deref(),
+        Some("12 times, first in line 40")
+    );
+    assert_eq!(of_the_bed.place.as_deref(), Some("Line 3"));
+    assert_eq!(of_the_bed.explanation, "Write M140 S0 at the end.");
+    assert_eq!(
+        looked_at.facts[1],
+        ("Moving before homing".to_owned(), "Switched off".to_owned())
+    );
+}
+
+#[test]
+fn many_findings_of_a_kind_are_folded_and_all_there_once_unfolded() {
+    let many: Vec<_> = (1..=200)
+        .map(|line| finding("worth_a_look", "certain", &format!("Finding {line}"), line))
+        .collect();
+
+    let shown = shown(&opened_on_its_page(&checked(&many)));
+    let few = shown.groups[0].shown(false);
+    let all = shown.groups[0].shown(true);
+
+    assert_eq!((few.len(), all.len()), (FindingGroup::FEW, 200));
+    assert_eq!(shown.groups[0].fold(false).unwrap(), "Show all 200");
+    assert_eq!(shown.groups[0].fold(true).unwrap(), "Show fewer");
+}
+
+#[test]
+fn the_page_says_what_the_question_says_wherever_nothing_is_listed() {
+    let failed = json!({"filename": FILE, "standing": "failed", "reason": "it takes too long"});
+
+    for said in [
+        checked(&[]),
+        standing("running"),
+        standing("in_line"),
+        standing("after_the_print"),
+        standing("without_klipper"),
+        failed,
+        json!(7),
+    ] {
+        let (_, question) = told(&said);
+        let shown = shown(&opened_on_its_page(&said));
+
+        assert_eq!(shown.words, said_of_the_check(&question));
+        assert_eq!(shown.groups.len(), 0);
+    }
+}
+
+#[test]
+fn the_page_looks_again_ever_more_seldom_until_the_file_is_checked() {
+    let mut session = opened_on_its_page(&standing("in_line"));
+
+    let before = shown(&session);
+    let mut asked_after = Vec::new();
+
+    for second in 1..=200 {
+        let now = NOW + Duration::from_secs(second);
+
+        assert!(session.next_tick().is_some());
+
+        session.tick(now);
+
+        while let Some(request) = next(&mut session) {
+            assert_eq!(request.method, CHECK);
+            assert_eq!(shown(&session), before);
+
+            let frame = json!({
+                "jsonrpc": "2.0", "id": request.id, "result": standing("in_line")
+            });
+
+            session.received(now, &frame.to_string()).unwrap();
+            asked_after.push(second);
+        }
+    }
+
+    assert_eq!(asked_after, [2, 6, 14, 30, 62, 122, 182]);
+
+    hear(
+        &mut session,
+        "notify_tiller_file_checked",
+        &json!([{"filename": FILE, "standing": "checked"}]),
+    );
+
+    let request = next(&mut session).unwrap();
+
+    answer(&mut session, &request, &checked(&[]));
+    session.tick(NOW + Duration::from_mins(15));
+
+    assert!(shown(&session).words.starts_with("The file was checked."));
+    assert_eq!(asked_for(&mut session), [""; 0]);
+}
+
+#[test]
+fn the_page_follows_its_own_file_over_a_change_a_question_and_a_lost_link() {
+    let mut session = opened_on_its_page(&checked(&[]));
+    let other = Action::Start {
+        file: "another.gcode".to_owned(),
+    };
+
+    session.press(NOW, &other, None).unwrap_err();
+
+    assert_eq!(asked_for(&mut session), ["another.gcode"]);
+    assert!(shown(&session).words.starts_with("The file was checked."));
+
+    hear(
+        &mut session,
+        "notify_filelist_changed",
+        &json!([{"action": "modify_file", "item": {
+            "root": "gcodes", "path": FILE, "modified": 1.0, "size": 5, "permissions": "rw"
+        }}]),
+    );
+
+    assert!(shown(&session).words.starts_with("Looking up"));
+
+    let request = next(&mut session).unwrap();
+
+    answer(&mut session, &request, &checked(&[]));
+    session.closed();
+
+    assert!(shown(&session).words.starts_with("The file was checked."));
+
+    session.opened(NOW);
+
+    let asked = answer_the_opening(&mut session, &["tiller"]);
+
+    assert!(asked.contains(&CHECK.to_owned()));
+}
+
+#[test]
+fn a_page_shows_no_check_where_the_server_has_none_and_for_what_is_no_gcode() {
+    let mut stock = session(&["history"]);
+    let mut older = beside_tillerd();
+    let mut of_a_package = beside_tillerd();
+    let package = FilePath::of_a_gcode("plates/bracket.ufp").unwrap();
+
+    stock.read_check(&path());
+    older.read_check(&path());
+    of_a_package.read_check(&package);
+
+    let request = next(&mut older).unwrap();
+
+    refuse(&mut older, &request, -32601, "Method not found");
+
+    assert_eq!(ShownCheck::of(&stock, &path()), None);
+    assert_eq!(ShownCheck::of(&older, &path()), None);
+    assert_eq!(ShownCheck::of(&of_a_package, &package), None);
+
+    for session in [&mut stock, &mut older, &mut of_a_package] {
+        assert!(next(session).is_none());
+    }
 }

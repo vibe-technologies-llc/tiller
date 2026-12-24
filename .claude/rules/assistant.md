@@ -89,6 +89,9 @@ client <-stdio, MCP-> bridge.rs + mcp.rs <-the app's door-> visitors.rs -> host.
   introduced as data. A text of the printer's never goes into `words`.
 - **A piece of a file begins at the start of a line, and a configuration file is cleaned whole before it is cut**: a piece that began
   behind `password:` would show what follows it.
+- **`check_file` gives what the check of a file found** (`gcode-check.md`), in the words of the file's page, in pages, with the byte each line begins at
+  for `read_file`. One in line or under way is awaited for `CHECK_AWAITED_FOR`, less than `READ_WITHIN`, and then told as it stands. Titles hold names
+  out of the file, so all of it is data.
 - `LinkError` is worded anew, since its path carries the one-shot token.
 - Units are in the names of the fields, moments carry their zone, lists have pages.
 

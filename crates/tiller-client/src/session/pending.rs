@@ -100,6 +100,7 @@ impl Step {
                 | Self::Settings
                 | Self::PresetsOf(_)
                 | Self::Files(_)
+                | Self::FileCheck { .. }
                 | Self::Queue(_)
                 | Self::Setup(_)
                 | Self::Computer(_)

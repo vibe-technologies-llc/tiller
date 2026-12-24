@@ -2370,6 +2370,44 @@ button.row:hover {
   break-inside: avoid;
 }
 
+.check-said,
+.findings-title {
+  display: flex;
+  gap: 8px;
+}
+
+.check-said > :last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.check-icon {
+  display: flex;
+  flex: none;
+  color: var(--tone);
+}
+
+.findings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.findings-title {
+  align-items: center;
+}
+
+.findings > ul {
+  display: grid;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+
+.findings > ul > li {
+  padding-left: 14px;
+  border-left: 2px solid var(--border);
+}
+
 .told {
   display: grid;
   gap: 8px;
@@ -4730,6 +4768,10 @@ p.film-reel {
 
   .past-sections > .card {
     margin-bottom: 16px;
+  }
+
+  .past-sections > .card:last-child {
+    margin-bottom: 0;
   }
 
   .mesh,

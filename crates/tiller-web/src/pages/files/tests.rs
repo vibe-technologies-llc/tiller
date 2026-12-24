@@ -2,12 +2,13 @@ use serde_json::{Value, json};
 use tiller_client::{Credential, FileOrder, FileWork, SessionOptions, UploadStage};
 use tiller_protocol::{Request, calls::server::ClientKind};
 
-use super::{about::follow_one, *};
+use super::{about::follow_one, check::follow_the_check, *};
 use crate::browser::{Parcel, Posting};
 
 const THOUSANDS: u32 = 5_000;
 const PIXELS: u32 = 40;
 const LISTING: &str = "server.files.get_directory";
+const CHECK_FILE: &str = "tiller.files.check";
 const DELETE_FILE: &str = "server.files.delete_file";
 
 struct Bench {
@@ -15,6 +16,7 @@ struct Bench {
     files: StoredValue<Vec<Value>>,
     print: StoredValue<Value>,
     refusal: StoredValue<Option<&'static str>>,
+    check: StoredValue<Value>,
     open: RwSignal<FilePath>,
     search: RwSignal<FileSearch>,
     layout: RwSignal<FileLayout>,
@@ -45,6 +47,7 @@ impl Bench {
             files: StoredValue::new(files),
             print: StoredValue::new(json!({"filename": printed, "state": state})),
             refusal: StoredValue::new(None),
+            check: StoredValue::new(json!({"filename": "a.gcode", "standing": "running"})),
             open: RwSignal::default(),
             search: RwSignal::default(),
             layout: RwSignal::new(FileLayout {
@@ -93,7 +96,7 @@ impl Bench {
                     "klippy_connected": true,
                     "klippy_state": "ready",
                     "moonraker_version": "v0.9.3",
-                    "components": ["file_manager", "job_queue"]
+                    "components": ["file_manager", "job_queue", "tiller"]
                 }),
                 "printer.info" => json!({"state": "ready", "state_message": ""}),
                 "printer.objects.list" => json!({"objects": ["print_stats", "virtual_sdcard"]}),
@@ -114,6 +117,7 @@ impl Bench {
                     "root_info": {"name": "gcodes", "permissions": "rw"}
                 }),
 
+                CHECK_FILE => self.check.get_value(),
                 "server.temperature_store" => json!({}),
                 "server.gcode_store" => json!({"gcode_store": []}),
                 _ => json!("ok"),
@@ -350,4 +354,46 @@ fn behind_a_login_every_upload_brings_a_token_of_its_own() {
         Posting::all()[before].address,
         "/server/files/upload?token=ok"
     );
+}
+
+#[test]
+fn a_file_being_checked_says_so_and_fills_in_once_it_is_done() {
+    let bench = Bench::with(vec![a_file("a.gcode")]);
+    let shown = follow_the_check(bench.link, path("a.gcode"));
+
+    bench.link.read_check(&path("a.gcode"));
+
+    assert_eq!(bench.answer_everything(), [CHECK_FILE]);
+
+    let while_running = shown.get_untracked().unwrap();
+
+    bench.check.set_value(json!({
+        "filename": "a.gcode",
+        "standing": "checked",
+        "report": {
+            "findings": [{
+                "check": "reach", "severity": "ends_the_print", "certainty": "certain",
+                "title": "X 300 mm is out of reach", "explanation": "The axis ends at 250 mm.",
+                "place": {"line": 40, "line_starts_at": 0, "from": 0, "to": 2}, "count": 1
+            }],
+            "left_out": 0, "lines": 120, "bytes": 4000, "lines_too_long": 0,
+            "is_complete": true, "knows_the_printer": true, "looked_at": [],
+            "not_followed": [], "summary": "One thing was found."
+        }
+    }));
+    bench.hear(&json!({
+        "jsonrpc": "2.0",
+        "method": "notify_tiller_file_checked",
+        "params": [{"filename": "a.gcode", "standing": "checked"}]
+    }));
+
+    assert_eq!(bench.answer_everything(), [CHECK_FILE]);
+
+    let after = shown.get_untracked().unwrap();
+    let finding = &after.groups[0].shown(false)[0];
+
+    assert!(while_running.words.contains("being checked right now"));
+    assert_eq!(after.words, "One thing was found.");
+    assert_eq!(finding.place.as_deref(), Some("Line 40"));
+    assert_eq!(finding.explanation, "The axis ends at 250 mm.");
 }

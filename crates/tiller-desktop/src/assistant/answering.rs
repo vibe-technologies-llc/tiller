@@ -44,6 +44,7 @@ pub fn at_once(session: &Session, look: &Look) -> Option<Result<Value, Trouble>>
         | Look::Totals
         | Look::Files { .. }
         | Look::Details { .. }
+        | Look::Check { .. }
         | Look::File { .. } => return None,
     }))
 }
@@ -85,6 +86,10 @@ pub async fn after_asking(reach: Reach, look: Look, cx: &mut AsyncApp) -> Result
             reach.look(|session| reading::details(session, &metadata), cx)
         }
 
+        Look::Check { file, start, count } => {
+            Ok(reading::check(&reach.check(&file, cx).await?, start, count))
+        }
+
         Look::File {
             root,
             file,
@@ -118,7 +123,7 @@ pub fn reply(printer: &str, found: Result<Value, Trouble>) -> Reply {
 pub fn in_short(tool: Tool, request: &Request) -> String {
     let about = match request {
         Request::Look { at, .. } => match at {
-            Look::Details { file } => Some(file.clone()),
+            Look::Details { file } | Look::Check { file, .. } => Some(file.clone()),
             Look::File { root, file, .. } => Some(format!("{}/{file}", root.name())),
             _ => None,
         },

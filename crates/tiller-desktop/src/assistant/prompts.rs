@@ -31,7 +31,8 @@ const PROMPTS: [Prompt; 3] = [
         description: "Compares a print file with the printer that is open in tiller.",
         file: Some("The path of the print file, as in tiller. Left out, the newest one."),
         text: "Is this file right for my printer: {file}? Use get_file_details, which sets the \
-               file beside what the printer can do, and read the start of the file with read_file \
+               file beside what the printer can do, and check_file, which finds the lines that \
+               this printer would refuse or that could do harm, and read the start of the file with read_file \
                to see its first commands. Compare the temperatures, the nozzle, the size and the \
                start macro with list_macros. Tell me what fits, what does not, and what you cannot \
                know from here, such as the filament that is loaded and whether the bed is clear. \

@@ -301,6 +301,10 @@ impl Connection {
         self.link.read_files_again();
     }
 
+    pub fn read_check(&self, file: &FilePath) {
+        self.link.read_check(file);
+    }
+
     pub fn read_queue(&self) {
         self.link.read_queue();
     }

@@ -67,6 +67,9 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[S] Keys in a real secret store.** The Secret Service code has only met the desktop skill's pretender, the one for
   the Keychain and the Credential Manager has only been compiled. **Done when**, with the owner present, a printer that
   asks for a login is followed after a restart on GNOME, KDE, Windows and macOS, and a dismissed prompt is told in words.
+- **[S] What Tab reaches comes into sight, in the desktop app.** Only lists scroll to what has the focus, so Tab goes on to a button below the
+  edge of a page and nothing shows where it is: met at the folds under what a check found. **Done when** Tab through a long page always leaves the
+  focused button in sight.
 - **[S] The dashboard before its layout is read.** Until the settings were read, both apps draw the usual layout, so an owner's own jumps into
   place on each load. `Look` already remembers the theme for this. **Done when** a dashboard laid out by its owner opens as it was
   last seen, and one changed elsewhere meanwhile follows once it is read.
@@ -88,8 +91,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   and what the checks find (`tiller.macros.try_out`), but no app asks yet. The website's editor asks it; beside a
   stock Moonraker it checks the text only as it stands and says so. **Done when** a macro whose `G1 Z` comes out past the
   end of the axis is told in both apps.
-- **[S] Everything a check found, in the apps.** The question before a print names the three worst; the rest, with the
-  explanations, is only in the answer to `tiller.files.check`. **Done when** a file's own page or menu shows it all in both.
 - **[L] Configuration files.** The files page lists, uploads, renames and deletes them; opening one gets an editor that knows
   Klipper's syntax, and offers to restart Klipper after saving. A file changed by somebody else meanwhile is not written
   over unasked. In both. **Done when** `printer.cfg` can be edited and Klipper restarted from it.
@@ -120,8 +121,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[M] [needs: Several printers] An assistant at any printer.** An assistant reads and asks only for the printer open in the
   window, since only that one is followed. **Done when** it reads one of two simulated printers while the other is shown, and
   a question about it names it and can be allowed without switching.
-- **[S] [needs: Checking G-code before it runs] An assistant checks a file.** It can have a line explained, not a file checked.
-  **Done when** a tool of `tiller mcp` gives what the check finds in a simulated printer's file, with the lines.
 - **[M] Install the website as an app.** A manifest, icons, an offline page. **Done
   when** a phone opens it from its home screen without a browser bar.
 

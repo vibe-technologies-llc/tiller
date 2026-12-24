@@ -2,8 +2,8 @@ use leptos::prelude::*;
 use tiller_client::{AboutFile, Depth, FileBlank, FileDeed, FileKind, FilePath, Reach};
 
 use super::{
-    FilesView, NothingToShow, PRINTS_LOOKED_THROUGH, dialogs::FileDialogs, follow_the_minute,
-    follow_the_news, go_to_folder,
+    FilesView, NothingToShow, PRINTS_LOOKED_THROUGH, check::FileCheck, dialogs::FileDialogs,
+    follow_the_minute, follow_the_news, go_to_folder,
 };
 use crate::{
     browser::{screen_pixels, seconds_east, since_the_epoch},
@@ -63,6 +63,7 @@ pub fn FilePage(path: FilePath) -> impl IntoView {
 
     link.read_files(&folder, Depth::Here);
     link.read_prints(Reach::newest(PRINTS_LOOKED_THROUGH));
+    link.read_check(&path);
     view.sent.set(None);
     request_animation_frame(move || pane.take_the_focus());
 
@@ -95,6 +96,8 @@ pub fn FilePage(path: FilePath) -> impl IntoView {
     });
 
     let open = Signal::stored(folder.clone());
+    let file = path.clone();
+    let is_there = Memo::new(move |_| about.read().is_ok());
     let inside = move || {
         minute.track();
 
@@ -114,6 +117,7 @@ pub fn FilePage(path: FilePath) -> impl IntoView {
             {format!("← {}", folder.title())}
         </a>
         {inside}
+        <FileCheck file is_there />
         <FileDialogs />
     }
 }

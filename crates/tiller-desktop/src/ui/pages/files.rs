@@ -1,5 +1,6 @@
 mod about;
 mod browser;
+mod check;
 mod deeds;
 mod forms;
 mod line;
@@ -17,6 +18,7 @@ use tiller_client::FilePath;
 pub use self::list::FileList;
 use self::{about::About, browser::Browser, deeds::Deeds};
 pub use self::{
+    check::check_shown,
     line::{file_line, picture_of},
     over::Over,
     sending::{Sending, transfer_line},

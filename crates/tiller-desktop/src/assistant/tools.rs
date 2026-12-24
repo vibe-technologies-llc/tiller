@@ -35,6 +35,7 @@ tools! {
     GetPrintTotals = "get_print_totals",
     ListFiles = "list_files",
     GetFileDetails = "get_file_details",
+    CheckFile = "check_file",
     ReadFile = "read_file",
     GetBedMesh = "get_bed_mesh",
     ListMacros = "list_macros",
@@ -93,6 +94,11 @@ pub enum Look {
     },
     Details {
         file: String,
+    },
+    Check {
+        file: String,
+        start: usize,
+        count: usize,
     },
     File {
         root: Root,
@@ -234,6 +240,16 @@ struct DetailsOf {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct CheckOf {
+    printer: Option<String>,
+    file: String,
+    #[serde(default)]
+    start: usize,
+    count: Option<usize>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct FileOf {
     printer: Option<String>,
     #[serde(default)]
@@ -331,6 +347,8 @@ const JOBS: u32 = 10;
 const MOST_JOBS: u32 = 50;
 const FILES: usize = 40;
 const MOST_FILES: usize = 100;
+const FINDINGS: usize = 20;
+const MOST_FINDINGS: usize = 40;
 const MACROS: usize = 40;
 const MOST_MACROS: usize = 100;
 pub const PIECE_OF_A_FILE: usize = 8 * 1024;
@@ -353,6 +371,7 @@ impl Tool {
             | Self::GetPrintTotals
             | Self::ListFiles
             | Self::GetFileDetails
+            | Self::CheckFile
             | Self::ReadFile
             | Self::GetBedMesh
             | Self::ListMacros
@@ -384,6 +403,7 @@ impl Tool {
             Self::GetPrintTotals => "Read the totals",
             Self::ListFiles => "List files",
             Self::GetFileDetails => "Read the details of a print file",
+            Self::CheckFile => "Check a print file",
             Self::ReadFile => "Read a file",
             Self::GetBedMesh => "Read the bed mesh",
             Self::ListMacros => "List the macros",
@@ -456,6 +476,18 @@ impl Tool {
                  the bed is clear or which filament is loaded: ask the person."
             }
 
+            Self::CheckFile => {
+                "Gives what tiller's own check found in a print file for this printer, worst \
+                 first: lines Klipper would refuse and moves, heat or filament that could do \
+                 harm, each with its line number, how often, why and what would mend it, then \
+                 what was looked at and what was not. A file not checked yet is awaited for some \
+                 seconds; if `standing` is still not `checked`, tell the person or call again \
+                 later. Use it with get_file_details before suggesting to start a file. Finding \
+                 nothing is no promise that the print goes well. To see a line, pass its \
+                 `first_line_begins_at_byte` to read_file. Pages with `start` and `count`. \
+                 Nothing is run or changed."
+            }
+
             Self::ReadFile => {
                 "Reads a piece of a G-code or configuration file as text, in whole lines, from a \
                  byte offset. For the next piece pass the returned `next_byte` as `from_byte`. \
@@ -504,7 +536,7 @@ impl Tool {
             Self::StartPrint => {
                 "Starts printing a file from the root `gcodes`. The printer heats and moves at \
                  once. Asks the person in tiller's window first and waits for the answer, up to a \
-                 minute. Read get_file_details before, and only suggest it if the file fits."
+                 minute. Read get_file_details and check_file before, and only suggest it if the file fits."
             }
 
             Self::SetTemperature => {
@@ -631,6 +663,22 @@ impl Tool {
                     (
                         "file",
                         a_text("The path as list_files gives it, in `gcodes`."),
+                    ),
+                ],
+            ),
+
+            Self::CheckFile => an_object(
+                &["file"],
+                &[
+                    printer_optional(),
+                    (
+                        "file",
+                        a_text("The path as list_files gives it, in `gcodes`."),
+                    ),
+                    ("start", schema::a_start()),
+                    (
+                        "count",
+                        a_count("How many findings.", 1, MOST_FINDINGS, FINDINGS),
                     ),
                 ],
             ),
@@ -904,6 +952,24 @@ impl Tool {
                 let DetailsOf { printer, file } = read(arguments)?;
 
                 look(printer, Look::Details { file })
+            }
+
+            Self::CheckFile => {
+                let CheckOf {
+                    printer,
+                    file,
+                    start,
+                    count,
+                } = read(arguments)?;
+
+                look(
+                    printer,
+                    Look::Check {
+                        file,
+                        start,
+                        count: counted(count, FINDINGS, MOST_FINDINGS),
+                    },
+                )
             }
 
             Self::ReadFile => {

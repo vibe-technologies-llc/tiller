@@ -11,6 +11,8 @@ pub const ARMED_AFTER: Duration = Duration::from_secs(1);
 pub const CHECKED_WITHIN: Duration = Duration::from_secs(3);
 pub const ANSWERED_WITHIN: Duration = Duration::from_secs(8);
 pub const READ_WITHIN: Duration = Duration::from_secs(20);
+pub const CHECK_AWAITED_FOR: Duration = Duration::from_secs(12);
+pub const CHECK_LOOKED_UP_EVERY: Duration = Duration::from_secs(1);
 
 const A_MINUTE: Duration = Duration::from_secs(60);
 const CALLS_A_MINUTE: usize = 120;

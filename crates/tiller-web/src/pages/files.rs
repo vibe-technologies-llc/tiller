@@ -1,5 +1,6 @@
 mod about;
 mod bar;
+mod check;
 mod dialogs;
 mod dropped;
 mod fetch;
@@ -24,7 +25,7 @@ use self::{
     sending::SendingPanel,
 };
 #[cfg(debug_assertions)]
-pub use self::{line::FileLine, sending::SendingList};
+pub use self::{check::CheckShown, line::FileLine, sending::SendingList};
 use crate::{
     browser::{every_second, keep_the_layout, layout_as_kept, seconds_east, since_the_epoch},
     controls::Controls,

@@ -1,3 +1,4 @@
+mod checking;
 mod computer;
 mod introduction;
 mod keeping;
@@ -53,7 +54,7 @@ use crate::{
     Settings, TemperatureHistory, Ticket, Timelapse, Topic, Updates, Ways,
     action::Order,
     console::Origin,
-    file_check::AskedCheck,
+    file_check::{AskedCheck, FollowedCheck},
     files::{Batch, FileReading, Task},
     kept::Drawer,
     mesh::{Elsewhere, Measurement, Sight},
@@ -136,6 +137,7 @@ pub struct Session {
     typed: HashMap<i64, u64>,
     help: BTreeMap<String, String>,
     serves_no_checks: bool,
+    followed_check: Option<FollowedCheck>,
     measurement: Option<Measurement>,
     elsewhere: Elsewhere,
 }
@@ -253,6 +255,7 @@ impl Session {
             typed: HashMap::new(),
             help: BTreeMap::new(),
             serves_no_checks: false,
+            followed_check: None,
             measurement: None,
             elsewhere: Elsewhere::default(),
             options,
@@ -505,6 +508,7 @@ impl Session {
             self.settle(batch.id, batch.caller, Err(CallError::Lost));
         }
 
+        self.follow_the_check(FollowedCheck::lost);
         self.change_prints(PrintHistory::lost);
         self.change_files(Files::lost);
         self.change_queue(PrintQueue::lost);
@@ -540,6 +544,7 @@ impl Session {
             self.changes.note(Topic::Mesh);
         }
 
+        self.follow_the_check(|followed| followed.look_again_if_time(now));
         self.follow_what_is_unknown_about_the_updates();
     }
 
@@ -559,6 +564,7 @@ impl Session {
             .into_iter()
             .chain(reading)
             .chain(updates)
+            .chain(self.next_look_at_the_check())
             .chain(self.elsewhere.quiet_at())
             .min()
     }
@@ -690,7 +696,7 @@ impl Session {
     }
 
     fn look_up_the_check(&mut self, action: &Action) {
-        if !self.has_component(TILLER) || self.serves_no_checks {
+        if !self.checks_files() {
             return;
         }
 
@@ -730,21 +736,24 @@ impl Session {
     }
 
     fn took_the_check(&mut self, file: &str, answer: Result<Value, RpcError>) {
-        let asked = self.printer.asked_check_mut();
-
         let answer = match reply_to::<CheckFile>(answer) {
             Reply::Told(check) => Ok(check),
             Reply::Failed(words) => Err(words),
 
             Reply::NotServed => {
-                *asked = None;
+                *self.printer.asked_check_mut() = None;
                 self.serves_no_checks = true;
+                self.follow_the_check(FollowedCheck::starts_over);
                 self.changes.note(Topic::Checks);
                 return;
             }
         };
 
-        if let Some(asked) = asked.as_mut().filter(|asked| asked.is_about(file)) {
+        self.the_followed_check_took(file, &answer);
+
+        if let Some(asked) = self.printer.asked_check_mut()
+            && asked.is_about(file)
+        {
             asked.took(answer);
             self.changes.note(Topic::Checks);
         }
@@ -1039,6 +1048,7 @@ impl Session {
         };
 
         if phase == Phase::Live {
+            self.follow_the_check(FollowedCheck::wants_an_answer);
             self.temperatures.resume(self.now);
         } else {
             self.temperatures.interrupt();
@@ -1062,6 +1072,7 @@ impl Session {
         self.read_the_timelapse();
         self.read_the_settings();
         self.read_the_updates();
+        self.follow_the_check(|_| {});
     }
 
     fn change_files<T>(&mut self, change: impl FnOnce(&mut Files) -> T) -> T {
@@ -1423,6 +1434,7 @@ impl Session {
                 self.change_queue(|queue| queue.follow_a_file(&change));
                 self.read_the_queue();
                 self.the_setup_follows_a_file(&change);
+                self.the_check_follows_a_file(&change);
 
                 if let Some(asked) = self.printer.asked_check_mut()
                     && asked.is_touched_by(&change)
@@ -1433,6 +1445,8 @@ impl Session {
             }
 
             Notification::FileChecked { check } => {
+                self.a_file_was_checked(&check.filename);
+
                 if self
                     .printer
                     .asked_check()

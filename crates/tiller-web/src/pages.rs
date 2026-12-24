@@ -24,7 +24,7 @@ use self::{
 pub use self::{
     bed_mesh::{BedMap, BedSurface},
     dashboard::ArrangedCard,
-    files::{FileLine, SendingList},
+    files::{CheckShown, FileLine, SendingList},
     history::PrintLine,
     machine::{Curves, EndstopList, NoteList, PowerLine, RunShown, ServiceLine, UpdateLine},
     queue::QueueLine,

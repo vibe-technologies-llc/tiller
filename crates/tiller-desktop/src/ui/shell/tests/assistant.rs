@@ -7,14 +7,18 @@ use std::{
 use serde_json::Value;
 use tiller_client::CloudflarePass;
 
-use super::*;
+use super::{server::a_report_of, *};
 use crate::{assistant::Stage, preferences::Allowed};
 
 const LONG_ENOUGH_TO_READ: Duration = Duration::from_secs(2);
 const LONG_ENOUGH_TO_LAPSE: Duration = Duration::from_secs(46);
 const UNTIL_QUESTIONS_COUNT_ANEW: Duration = Duration::from_secs(301);
+const SECONDS_UNTIL_AN_ANSWER: usize = 15;
 const PRINTER: &str = "Printer 0";
-const ONLY_READS: [&str; 9] = [
+const ONLY_READS: [&str; 12] = [
+    "tiller.files.check",
+    "tiller.macros.look",
+    "tiller.power.waiting",
     "server.",
     "printer.info",
     "printer.objects.",
@@ -91,6 +95,20 @@ impl Client {
 
             thread::sleep(BETWEEN_LOOKS);
         }
+    }
+
+    fn answer_as_time_goes_by(&mut self, bench: &mut Bench, server: &Server) -> Value {
+        for _ in 0..SECONDS_UNTIL_AN_ANSWER {
+            bench.until_nothing_is_asked_any_more(server);
+
+            if let Ok(line) = self.heard.try_recv() {
+                return serde_json::from_str(&line).unwrap();
+            }
+
+            bench.wait(Duration::from_secs(1));
+        }
+
+        self.answer(bench)
     }
 
     fn call(&mut self, bench: &mut Bench, tool: &str, arguments: &Value) -> Value {
@@ -663,6 +681,7 @@ fn no_answer_holds_a_key(cx: &mut TestAppContext) {
         ("list_files", json!({})),
         ("list_files", json!({"root": "config"})),
         ("get_file_details", json!({"file": "x.gcode"})),
+        ("check_file", json!({"file": "x.gcode"})),
         (
             "read_file",
             json!({"root": "config", "file": "moonraker.conf"}),
@@ -768,6 +787,78 @@ fn every_reading_tool_answers_and_nothing_is_sent_by_it(cx: &mut TestAppContext)
     assert!(explained["data"]["lines"][0]["means"]["summary"].is_string());
     assert_ne!(found["data"]["commands"], json!([]));
     assert_eq!(acted(&server), [""; 0]);
+}
+
+#[gpui::test]
+fn it_is_told_what_the_check_of_a_file_found_with_the_lines_and_in_pages(cx: &mut TestAppContext) {
+    let server = Server::equipped("standby");
+
+    server.says_of_a_check("in_line", &Value::Null);
+
+    let (server, mut bench, mut client) = a_bench_at(cx, server, Allowed::Reading);
+
+    client.ask("check_file", &json!({"file": "benchy.gcode", "count": 5}));
+    bench.until("the file is asked about", |_| {
+        server.heard("tiller.files.check") > 0
+    });
+    server.says_of_a_check("checked", &a_report_of(12));
+
+    let first = client.answer_as_time_goes_by(&mut bench, &server)["reply"]["data"].clone();
+    let last = client.call(
+        &mut bench,
+        "check_file",
+        &json!({"file": "benchy.gcode", "start": 10}),
+    );
+
+    assert_eq!(first["standing"], "checked");
+    assert_eq!(first["in_words"], "Things were found.");
+    assert_eq!(first["in_all"], 12);
+    assert_eq!(first["next_start"], 5);
+    assert_eq!(first["findings"].as_array().unwrap().len(), 5);
+    assert_eq!(
+        first["findings"][0],
+        json!({
+            "what_happens": "Ends the print",
+            "is_certain": true,
+            "title": "Finding 3",
+            "explanation": "Mend it like 3",
+            "first_line": 30,
+            "first_line_begins_at_byte": 300,
+            "times": 1
+        })
+    );
+    assert_eq!(first["looked_at"][0]["in_words"], "Switched off");
+    assert_eq!(last["data"]["findings"].as_array().unwrap().len(), 2);
+    assert_eq!(last["data"]["next_start"], Value::Null);
+    assert_eq!(acted(&server), [""; 0]);
+}
+
+#[gpui::test]
+fn a_check_that_takes_long_is_told_as_it_stands(cx: &mut TestAppContext) {
+    let server = Server::equipped("standby");
+
+    server.says_of_a_check("running", &Value::Null);
+
+    let (server, mut bench, mut client) = a_bench_at(cx, server, Allowed::Reading);
+
+    client.ask("check_file", &json!({"file": "benchy.gcode"}));
+
+    let told = client.answer_as_time_goes_by(&mut bench, &server)["reply"].clone();
+    let words = told["data"]["in_words"].as_str().unwrap();
+
+    assert!(!is_refused(&told));
+    assert!(words.contains("being checked right now"), "{words}");
+}
+
+#[gpui::test]
+fn a_server_without_checks_is_said_to_have_none(cx: &mut TestAppContext) {
+    let (server, mut bench, mut client) = a_bench_for(cx, "standby", Allowed::Reading);
+
+    let reply = client.call(&mut bench, "check_file", &json!({"file": "benchy.gcode"}));
+
+    assert!(is_refused(&reply));
+    assert!(reply["words"].as_str().unwrap().contains("tillerd"));
+    assert_eq!(server.heard("tiller.files.check"), 0);
 }
 
 #[gpui::test]

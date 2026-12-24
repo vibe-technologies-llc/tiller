@@ -42,7 +42,7 @@ pub use self::{
     bed_mesh::{BedMap, BedMesh, BedSurface},
     console::Console,
     dashboard::{Dashboard, arranged_card},
-    files::{Files, file_line, picture_of, transfer_line},
+    files::{Files, check_shown, file_line, picture_of, transfer_line},
     history::{History, print_line},
     machine::{curves, endstop_list, note_line, power_line, run_shown, service_line, update_line},
     queue::{Queue, Room, queue_line},

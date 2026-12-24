@@ -28,8 +28,9 @@ For each printer you choose one of these:
 | **Reading** | It may read, and stop the printer in danger. Where every printer starts |
 | **Asking** | It may also propose something, and you are asked each time |
 
-**Reading** covers the printer's state and errors, temperatures, the console, the print history, the bed mesh, macros, and G-code
-and configuration files.
+**Reading** covers the printer's state and errors, temperatures, the console, the print history, the bed mesh, macros, G-code
+and configuration files, and what tiller's check found in a G-code file, line by line. Only `tillerd` checks files, so with a
+stock Moonraker the assistant is told that there is no check.
 
 With **Asking** it can propose to pause, resume, cancel or start a print, to set a temperature, to home and to run a macro.
 Each time, a question appears at the bottom of tiller's window. It says which assistant asks, which printer is meant and what

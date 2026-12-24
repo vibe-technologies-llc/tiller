@@ -163,6 +163,10 @@ impl Link {
         self.shared.change(|session, _| session.read_files_again());
     }
 
+    pub fn read_check(&self, file: &FilePath) {
+        self.shared.change(|session, _| session.read_check(file));
+    }
+
     pub fn read_queue(&self) {
         self.shared.change(|session, _| session.read_queue());
     }

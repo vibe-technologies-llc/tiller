@@ -150,6 +150,7 @@ browser has every control someone in the native app has.
   again right before its turn. A `.ufp` is compared by the name its G-code gets.
 - **An app moves the bytes, `Uploads` and `Download` say what is shown of it.** Uploads go one after another and are never tried
   again by themselves.
+- **A file's own page lists all that the check of it found** (`gcode-check.md`, "On the page of a file").
 - **"Last printed" is known from the metadata, its outcome only from the history**, so an app that shows the column reads the last
   100 prints too.
 

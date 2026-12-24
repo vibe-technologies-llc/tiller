@@ -3,9 +3,9 @@ use tiller_client::{
     Action, BarSeries, BedShape, CardRow, Column, CommandLine, ConsoleEntry, ConsoleFilter,
     ConsoleFilters, Endstops, Figure, FileCell, FileColumn, FileKind, FilePath, FileRow, Film,
     Load, MachineNote, Notice, OfferedPreset, PowerRow, PresetRow, PrintRow, QueueRow, Ranked,
-    Scale, ServiceRow, ShownLine, ShownRun, ShownSetting, ShownThemes, ShownViewer, SurfaceView,
-    ThemeChoice, ThemeRow, TimelapseHead, Tone, Unit, UpdateRow, UpdatesHead, Uploads, Viewer,
-    ViewerBlank, Vocabulary,
+    Scale, ServiceRow, ShownCheck, ShownLine, ShownRun, ShownSetting, ShownThemes, ShownViewer,
+    SurfaceView, ThemeChoice, ThemeRow, TimelapseHead, Tone, Unit, UpdateRow, UpdatesHead, Uploads,
+    Viewer, ViewerBlank, Vocabulary,
 };
 use tiller_theme::BUILT_IN;
 
@@ -14,10 +14,10 @@ use crate::{
     controls::ActionButton,
     link::expect_link,
     pages::{
-        ArrangedCard, BedMap, BedSurface, Curves, EndstopList, Faces, FileLine, FilmCard, HeadFace,
-        LayerControls, LegendList, NoteList, NothingOpen, OfferedLine, PowerLine, PresetLine,
-        PrintLine, QueueLine, RunShown, Seen, SendingList, ServiceLine, SettingLine, ThemeList,
-        ThemeSample, UpdateLine, ViewerCanvas,
+        ArrangedCard, BedMap, BedSurface, CheckShown, Curves, EndstopList, Faces, FileLine,
+        FilmCard, HeadFace, LayerControls, LegendList, NoteList, NothingOpen, OfferedLine,
+        PowerLine, PresetLine, PrintLine, QueueLine, RunShown, Seen, SendingList, ServiceLine,
+        SettingLine, ThemeList, ThemeSample, UpdateLine, ViewerCanvas,
     },
     parts::{
         bar_chart::BarChart,
@@ -85,6 +85,7 @@ pub fn Showcase() -> impl IntoView {
             <Queued />
             <ArrangedCards />
             <FileParts />
+            <Checks />
             <SettingUp />
             <OfTheMachine />
             <OfTheUpdates />
@@ -609,6 +610,16 @@ fn FileParts() -> impl IntoView {
             <PopupMenu popup label="Deeds" items on_choose=|_| {} />
         </Card>
     }
+}
+
+#[component]
+fn Checks() -> impl IntoView {
+    let checks = ShownCheck::examples()
+        .into_iter()
+        .map(|shown| view! { <CheckShown shown=Signal::stored(Some(shown)) /> })
+        .collect_view();
+
+    view! { <Card title=ShownCheck::TITLE>{checks}</Card> }
 }
 
 #[component]

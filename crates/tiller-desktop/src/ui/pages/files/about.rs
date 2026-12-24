@@ -11,6 +11,7 @@ use tiller_client::{
 use super::{
     super::sections::sections,
     browser::nothing_to_show,
+    check::FileCheck,
     deeds::{Became, Deeds},
 };
 use crate::{
@@ -39,6 +40,7 @@ pub struct About {
     path: FilePath,
     told: Told,
     picture: Entity<Picture>,
+    check: Entity<FileCheck>,
     offered: Watch<Vec<OfferedDeed>>,
     go_on: GoOn,
     back: FocusHandle,
@@ -64,6 +66,7 @@ impl About {
                 cx,
             )
         });
+        let check = cx.new(|cx| FileCheck::new(&connection, path.clone(), cx));
         let offered = Watch::new(&connection, Feed::Printer, cx, move |session| {
             FileDeed::with_one(session, &asked)
         });
@@ -91,6 +94,7 @@ impl About {
             path,
             told: Err(None),
             picture,
+            check,
             offered,
             go_on: Rc::new(go_on),
             back,
@@ -229,6 +233,7 @@ impl Render for About {
             Ok(about) => vec![
                 self.head(about, skin).into_any_element(),
                 sections(&about.sections, window, skin).into_any_element(),
+                self.check.clone().into_any_element(),
             ],
 
             Err(blank) => blank

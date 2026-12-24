@@ -11,6 +11,10 @@ paths:
   - "crates/tiller-server/src/components/files/checks.rs"
   - "crates/tiller-server/src/components/macros/**"
   - "crates/tiller-client/src/file_check.rs"
+  - "crates/tiller-client/src/file_check/**"
+  - "crates/tiller-client/src/session/checking.rs"
+  - "crates/tiller-web/src/pages/files/check.rs"
+  - "crates/tiller-desktop/src/ui/pages/files/check.rs"
 ---
 
 # Checking G-code before it runs
@@ -118,6 +122,20 @@ keeps nothing and sends nothing. `check_file` takes a reader, `Checker` takes pi
 - **`Question::is_provisional` while that answer is awaited**, a moment as a rule. Only then may an app put the new question in the place
   of the one shown. What is found later, or changes, is asked anew at the yes, as with any question (`apps.md`): a text must not
   change under a finger. The yes is taken without the answer too, since no print waits for a check.
+
+## On the page of a file
+
+- **`ShownCheck` is the whole report as both apps draw it**: how it stands, the findings in groups by what happens, the worst first, each with its
+  first line, how often, the explanation (without the backticks a terminal gets) and what mends it, then what was looked at and what was not. Its words, its order and the names of the
+  groups are those of the question, from the same functions, so the two never differ.
+- **`FollowedCheck` in the session is the one file whose page is open** (`Session::read_check`), apart from the one of the question, which goes
+  with Klipper. An answer to either is taken by both. It is asked again when the check is done, the file changes or Klipper gets ready, and after a
+  reconnect; what was known stays shown until the answer, except of a file that changed.
+- **A check still to come is looked up again after 2 s, then ever more seldom, up to a minute**, since nobody announces that a check has begun or
+  was put back for a print.
+- **More than ten findings of a kind are folded**, and so is what was looked at. An icon and words tell the severity, the colour only repeats it.
+- **The card is left out where the server has no checks**, for a `.ufp`, and for what is no G-code.
+- The assistant reads the same through `check_file` (`assistant.md`).
 
 ## Tests
 

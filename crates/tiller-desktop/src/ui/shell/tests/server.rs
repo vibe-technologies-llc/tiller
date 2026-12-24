@@ -31,6 +31,44 @@ const UPLOAD: &str = "upload";
 const PICTURE: &[u8] = include_bytes!("dot.png");
 const UNTIL_NOBODY_LISTENS: Duration = Duration::from_secs(5);
 
+pub fn a_report_of(findings: u64) -> Value {
+    let findings: Vec<_> = (1..=findings)
+        .map(|number| {
+            json!({
+                "check": "reach",
+                "severity": match number % 3 {
+                    0 => "ends_the_print",
+                    1 => "can_harm",
+                    _ => "worth_a_look",
+                },
+                "certainty": "certain",
+                "title": format!("Finding {number}"),
+                "explanation": format!("Mend it like {number}"),
+                "place": {
+                    "line": number * 10, "line_starts_at": number * 100, "from": 0, "to": 2
+                },
+                "count": 1
+            })
+        })
+        .collect();
+
+    json!({
+        "findings": findings,
+        "left_out": 0,
+        "lines": 500,
+        "bytes": 9_000,
+        "lines_too_long": 0,
+        "is_complete": true,
+        "knows_the_printer": true,
+        "looked_at": [{
+            "check": "homing", "title": "Moving before homing", "is_checked": false,
+            "words": "Switched off"
+        }],
+        "not_followed": [],
+        "summary": "Things were found."
+    })
+}
+
 pub struct Server {
     port: HeldPort,
     printer: Arc<Mutex<Printer>>,
@@ -53,6 +91,7 @@ struct Printer {
     computer: Option<PretendHost>,
     recorder: Option<Recorder>,
     updates: Option<PretendUpdates>,
+    check: Option<Value>,
     files: BTreeMap<String, String>,
     changed_at: f64,
     issued: usize,
@@ -246,6 +285,13 @@ impl Printer {
                 self.keep_or_tell(method, &request["params"])
             }
 
+            "tiller.files.check" => {
+                let mut check = self.check.clone().unwrap_or_default();
+
+                check["filename"] = request["params"]["filename"].clone();
+                check
+            }
+
             "server.config" | "machine.system_info" => self.answer_about_the_host(method),
 
             "server.files.roots" | "server.files.get_directory" | "server.files.move" => {
@@ -333,12 +379,18 @@ impl Printer {
             None => &[],
         };
 
+        let of_the_checks: &[&str] = match self.check {
+            Some(_) => &["tiller"],
+            None => &[],
+        };
+
         ["history"]
             .into_iter()
             .chain(of_the_queue.iter().copied())
             .chain(self.computer.as_ref().map(|_| "power"))
             .chain(of_the_recorder.iter().copied())
             .chain(of_the_updates.iter().copied())
+            .chain(of_the_checks.iter().copied())
             .collect()
     }
 
@@ -515,6 +567,7 @@ impl Server {
             computer: None,
             recorder: None,
             updates: None,
+            check: None,
             files: BTreeMap::new(),
             changed_at: 1.0,
             issued: 0,
@@ -643,6 +696,19 @@ impl Server {
 
         server.printer.lock().updates = Some(PretendUpdates::with_two_commits_to_come());
         server
+    }
+
+    pub fn says_of_a_check(&self, standing: &str, report: &Value) {
+        self.printer.lock().check = Some(json!({
+            "standing": standing, "report": report, "reason": null
+        }));
+    }
+
+    pub fn tells_that_a_file_was_checked(&self, file: &str) {
+        self.tell(
+            "notify_tiller_file_checked",
+            &json!([{"filename": file, "standing": "checked"}]),
+        );
     }
 
     pub fn cut_the_update_short(&self) {

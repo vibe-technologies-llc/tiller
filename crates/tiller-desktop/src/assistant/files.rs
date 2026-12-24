@@ -9,6 +9,7 @@ use tiller_protocol::{
     Call,
     calls::{
         access::GetOneShotToken,
+        checks::{CheckFile, CheckStanding, FileCheck},
         files::{GetMetadata, ListFiles, ListedFile},
     },
 };
@@ -17,6 +18,7 @@ use crate::{
     assistant::{
         asking::fits_a_root,
         foreign::{self, bounded},
+        limits::{CHECK_AWAITED_FOR, CHECK_LOOKED_UP_EVERY},
         reply::Reply,
         tools::Root,
     },
@@ -38,6 +40,8 @@ const NOT_IN_A_PATH: &AsciiSet = &NON_ALPHANUMERIC
 const UNREACHABLE: &str = "The printer was out of reach before it answered.";
 const NOT_WHAT_WAS_AGREED_TO: &str = "What it was about has changed since the person was asked. Read the printer's state again \
      before you suggest it anew.";
+const NO_CHECKS: &str = "This printer's server does not check files: that needs tiller's own, tillerd. \
+     get_file_details and read_file still work.";
 const NO_SUCH_FILE: &str = "There is no such file. list_files names them.";
 
 #[derive(Debug)]
@@ -162,6 +166,35 @@ impl Reach {
             modified: metadata.modified,
             words: facts.join(", "),
         })
+    }
+
+    pub async fn check(&self, file: &str, cx: &mut AsyncApp) -> Result<FileCheck, Trouble> {
+        fits_a_root(file).map_err(Trouble::Ours)?;
+
+        if !self.look(Session::checks_files, cx)? {
+            return Err(Trouble::ours(NO_CHECKS));
+        }
+
+        let call = CheckFile {
+            filename: file.to_owned(),
+        };
+        let executor = cx.background_executor().clone();
+        let mut waited = Duration::ZERO;
+
+        loop {
+            let check = self.ask(&call, cx).await?;
+            let is_done_soon = matches!(
+                check.standing,
+                CheckStanding::Running | CheckStanding::InLine
+            );
+
+            if !is_done_soon || waited >= CHECK_AWAITED_FOR {
+                return Ok(check);
+            }
+
+            executor.timer(CHECK_LOOKED_UP_EVERY).await;
+            waited += CHECK_LOOKED_UP_EVERY;
+        }
     }
 
     pub async fn read(

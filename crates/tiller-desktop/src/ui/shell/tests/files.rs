@@ -4,7 +4,11 @@ use gpui::{Entity, ExternalPaths, FileDropEvent, Modifiers, TestAppContext, poin
 use serde_json::json;
 use tempfile::TempDir;
 
-use super::{Bench, server::Server, signing_in::Way};
+use super::{
+    Bench,
+    server::{Server, a_report_of},
+    signing_in::Way,
+};
 use crate::{test_folder, ui::pages::FileList};
 
 const THOUSANDS: usize = 4000;
@@ -434,4 +438,43 @@ fn the_columns_chosen_are_there_again_after_a_restart(cx: &mut TestAppContext) {
 
     assert!(!bench.shows("sort by Size"));
     assert!(bench.saved().contains("version = 6"));
+}
+
+#[gpui::test]
+fn the_page_of_a_file_fills_in_all_that_the_check_found(cx: &mut TestAppContext) {
+    let server = Server::start("ready", "standby");
+
+    server.keep("gcodes/benchy.gcode", "G28");
+    server.says_of_a_check("running", &serde_json::Value::Null);
+
+    let mut bench = Bench::with_the_files(cx, &server);
+
+    bench
+        .window
+        .simulate_resize(gpui::size(px(1280.0), px(3600.0)));
+    bench.until("the folder is read", |bench| {
+        bench.shows("file benchy.gcode")
+    });
+    bench.click("file benchy.gcode");
+    bench.until("the file is being checked", |bench| {
+        bench.shows("The file is being checked right now. What is in it is not known yet.")
+    });
+
+    server.says_of_a_check("checked", &a_report_of(36));
+    server.tells_that_a_file_was_checked("benchy.gcode");
+    bench.until("the findings are there", |bench| {
+        bench.shows("Ends the print: 12")
+    });
+
+    assert!(bench.shows("Can do harm: 12") && bench.shows("Worth a look: 12"));
+    assert!(bench.shows("Finding 3, Line 30"));
+    assert!(!bench.shows("Finding 36, Line 360"));
+    assert!(!bench.shows("Moving before homing: Switched off"));
+
+    bench.click("Show all 12: Ends the print");
+    bench.click("What was looked at");
+
+    assert!(bench.shows("Finding 36, Line 360"));
+    assert!(bench.shows("Show fewer: Ends the print"));
+    assert!(bench.shows("Moving before homing: Switched off"));
 }

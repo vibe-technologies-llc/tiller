@@ -1,13 +1,16 @@
 use std::time::Duration;
 
 use serde_json::{Map, Value, json};
-use tiller_client::{ConsoleKind, Heater, Reading, Sensor, Session, TemperatureHistory};
+use tiller_client::{
+    ConsoleKind, Heater, Reading, Sensor, Session, ShownCheck, TemperatureHistory,
+};
 use tiller_gcode::language::{
     Entry, Explanation, LineState, OwnInstruction, OwnParameter, ParameterHere, Reference,
 };
 use tiller_protocol::{
     KlippyState,
     calls::{
+        checks::{FileCheck, FindingCertainty, GcodeFinding},
         files::{GcodeDetails, GcodeMetadata, ListedFile},
         history::{AllTotals, HistoryJob, JobList},
         updates::GitRepository,
@@ -19,6 +22,7 @@ use crate::{assistant::foreign::bounded, clock::written_out};
 
 const LONGEST_NAME: usize = 200;
 const LONGEST_LINE: usize = 500;
+const LONGEST_EXPLANATION: usize = 1_000;
 const LONGEST_MESSAGE: usize = 4_000;
 const LARGEST_CONSOLE: usize = 24 * 1024;
 const MOST_WARNINGS: usize = 20;
@@ -369,6 +373,52 @@ pub fn details(session: &Session, metadata: &GcodeMetadata) -> Value {
         "last_printed_at": details.print_start_time.and_then(moment),
         "compared_with_the_printer": comparison,
         "does_not_fit": misfits
+    })
+}
+
+pub fn check(check: &FileCheck, start: usize, count: usize) -> Value {
+    let mut told = json!({
+        "file": bounded(&check.filename, LONGEST_NAME),
+        "standing": check.standing,
+        "in_words": bounded(&ShownCheck::in_words(check), LONGEST_MESSAGE)
+    });
+
+    let Some(report) = &check.report else {
+        return told;
+    };
+
+    let findings = ShownCheck::worst_first(report);
+    let page: Vec<_> = findings
+        .iter()
+        .skip(start)
+        .take(count)
+        .copied()
+        .map(finding)
+        .collect();
+    let next = start + page.len();
+    let looked_at: Vec<_> = report
+        .looked_at
+        .iter()
+        .map(|looked| json!({"for": looked.title, "is_checked": looked.is_checked, "in_words": looked.words}))
+        .collect();
+
+    told["findings"] = page.into();
+    told["in_all"] = json!(findings.len());
+    told["next_start"] = json!((next < findings.len()).then_some(next));
+    told["found_but_not_kept"] = json!(report.left_out);
+    told["looked_at"] = looked_at.into();
+    told
+}
+
+fn finding(finding: &GcodeFinding) -> Value {
+    json!({
+        "what_happens": ShownCheck::what_happens(finding),
+        "is_certain": finding.certainty == FindingCertainty::Certain,
+        "title": bounded(&finding.title, LONGEST_LINE),
+        "explanation": bounded(&finding.explanation, LONGEST_EXPLANATION),
+        "first_line": finding.place.map(|place| place.line),
+        "first_line_begins_at_byte": finding.place.map(|place| place.line_starts_at),
+        "times": finding.count
     })
 }
 
