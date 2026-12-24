@@ -249,6 +249,8 @@ fn a_temperature_redraws_its_own_row_and_nothing_else(cx: &mut TestAppContext) {
     bench.until("the picture is shown", Bench::shows_a_picture);
     bench.warm_the_nozzle(&server, 25.0);
 
+    bench.until_nothing_is_asked_any_more(&server);
+
     let before = bench.draws();
 
     for celsius in [30.0, 40.0, 50.0] {
@@ -427,6 +429,8 @@ fn a_moving_position_redraws_its_own_axis_and_nothing_else(cx: &mut TestAppConte
     server.report(&homed("xyz"));
     bench.move_the_head(&server, 100.0);
     bench.move_the_head(&server, 100.5);
+
+    bench.until_nothing_is_asked_any_more(&server);
 
     let before = bench.draws();
 
@@ -672,6 +676,8 @@ fn a_reading_of_an_output_or_a_light_redraws_its_own_row(cx: &mut TestAppContext
     bench.until("the picture is shown", Bench::shows_a_picture);
 
     bench.turn_the_fan_and_the_light(&server, 1_250.0, 0.5);
+
+    bench.until_nothing_is_asked_any_more(&server);
 
     let before = bench.draws();
 
