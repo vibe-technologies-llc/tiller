@@ -32,6 +32,8 @@ The whole suite takes seconds, and stays that way.
 - **What is costly to make is made once**: a `LazyLock` for a compiled template or a pattern of `proptest`, the primes in
   `tests/server/access/primes.rs` for RSA keys. Those keys are for tests alone and sign nothing real.
 - **A test named `within_a_second` measures**, so nextest runs it alone, and first, while nothing has to be waited for.
+- **No test speaks to the session bus of whoever runs it.** `PretendDesktop` (`tiller-tray`, feature `pretend`) starts a `dbus-daemon` of
+  its own with a pretend tray and notification daemon, and `Bus` names it; a window opened with no `Bus` has no tray.
 - **Nothing is left in the temporary folder.** The desktop app saves its settings as it quits, after the test's own values
   are gone, so its folder comes from `test_folder::that_outlives_the_app`.
 

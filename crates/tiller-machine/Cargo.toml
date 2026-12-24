@@ -14,7 +14,7 @@ thiserror.workspace = true
 tiller-protocol.workspace = true
 tokio = { workspace = true, features = ["process"] }
 tracing.workspace = true
-zbus.workspace = true
+zbus = { workspace = true, features = ["tokio"] }
 
 [dev-dependencies]
 serde.workspace = true

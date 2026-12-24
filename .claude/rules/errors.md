@@ -15,6 +15,7 @@
 - `tiller-protocol` has `LightsError`, settings of lights that do not fit, and `ColourError`, a text that is no colour.
 - `FirmwareError` in `tiller-firmware` is why what runs the printer did not answer, in Moonraker's words. `KlippyError` in `tiller-klippy` is
   what went wrong at Klipper's socket, with the former among it.
+- `TrayError` in `tiller-tray` is why there is no icon in the tray or no notification. The app says so on stderr and works without.
 - `ToolError` in `tiller-machine` is why `git`, `pip`, `apt-get` or PackageKit did not do what they were asked, or a repository is not touched.
 - `ConfigFault` in `tiller-macros` is what is wrong in a configuration read there. It is told beside what was found and ends nothing.
 - One variant per failure, named for what went wrong, carrying typed data: `NewerSchema { found,

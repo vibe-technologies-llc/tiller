@@ -11,6 +11,7 @@ mod errand;
 mod error;
 mod films;
 mod folders;
+mod herald;
 mod instance;
 mod lookout;
 mod memory;
@@ -30,6 +31,7 @@ use std::{
 use clap::{Parser, Subcommand};
 use gpui::{AppContext as _, WindowDecorations};
 use tiller_client::Page;
+use tiller_tray::Bus;
 
 use crate::{
     assets::Assets,
@@ -133,7 +135,7 @@ fn start(arguments: &Arguments) -> Result<(), DesktopError> {
         let shown = asked.unwrap_or_else(|| Shown::Page(desk.read(cx).page()));
 
         cx.on_action(|_: &Quit, cx| TheWindow::quit(cx));
-        TheWindow::open(desk, shown, decorations, cx);
+        TheWindow::open(desk, shown, decorations, Some(Bus::OfTheSession), cx);
 
         if let Some(door) = door {
             TheWindow::answer(door.open(), cx);

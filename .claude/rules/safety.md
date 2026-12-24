@@ -7,8 +7,8 @@ A printer is a heater and motors in someone's home. These hold over convenience 
   out of order. It asks no question and has no cooldown. Its button is on every page.
 - **A stop is always for one printer.** With several printers the header names the one open. Its stop and
   Shift+Esc stay with that printer on All printers, wherever the focus is. The page says so. Each tile has a
-  named stop of its own, bound to that connection, with the same priority and no question. An unavailable
-  stop never falls back to another printer.
+  named stop of its own, bound to that connection, with the same priority and no question. So has the menu in the desktop's tray.
+  An unavailable stop never falls back to another printer. One pressed there that cannot go is said in a notification.
 - **Nothing is replayed.** `Session::closed` empties what was not sent. A person presses again.
   Reconnecting only reads: identify, list, subscribe. Calls in flight are told they were lost.
 - **Refused during a print** (`printing` or `paused`): updates, reboot, shutdown, restarting Klipper or

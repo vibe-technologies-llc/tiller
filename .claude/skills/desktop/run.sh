@@ -24,11 +24,18 @@ trap 'exit 0' INT TERM
 dbus-daemon --config-file="$skill/bus.conf" --address="$DBUS_SESSION_BUS_ADDRESS" --nofork --nopidfile \
     >"$folder/bus.log" 2>&1 &
 until [ -S "$runtime/bus" ]; do sleep 0.1; done
+echo "$DBUS_SESSION_BUS_ADDRESS" >"$folder/bus.address"
 
 if [ -n "${SECRETS:-}" ]; then
     echo "$SECRETS" >"$folder/secrets.mood"
     python3 "$skill/secrets.py" "$folder" >"$folder/secrets.log" 2>&1 &
     until busctl --address="$DBUS_SESSION_BUS_ADDRESS" status org.freedesktop.secrets >/dev/null 2>&1; do sleep 0.1; done
+fi
+
+if [ -n "${TRAY:-}" ]; then
+    python3 "$skill/tray.py" "$folder" >"$folder/tray.log" 2>&1 &
+    echo "$!" >"$folder/tray.pid"
+    until busctl --address="$DBUS_SESSION_BUS_ADDRESS" status org.freedesktop.Notifications >/dev/null 2>&1; do sleep 0.1; done
 fi
 
 kwin_wayland --virtual --width "${size%x*}" --height "${size#*x}" \

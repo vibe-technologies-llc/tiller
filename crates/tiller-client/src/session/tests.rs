@@ -1056,9 +1056,15 @@ fn overview_only_subscribes_to_the_fields_drawn_and_reads_nothing_else() {
 
     watching.received(START, &frame.to_string()).unwrap();
     watching.subscribe(
-        ["toolhead", "extruder", "gcode_macro HELLO", "print_stats"]
-            .map(str::to_owned)
-            .into(),
+        [
+            "toolhead",
+            "extruder",
+            "gcode_macro HELLO",
+            "print_stats",
+            "filament_switch_sensor runout",
+        ]
+        .map(str::to_owned)
+        .into(),
     );
 
     let sent: Value = serde_json::from_str(&watching.next_frame().unwrap()).unwrap();
@@ -1067,7 +1073,8 @@ fn overview_only_subscribes_to_the_fields_drawn_and_reads_nothing_else() {
         sent["params"]["objects"],
         json!({
             "extruder":["temperature","target"],
-            "print_stats":["state","message","filename","print_duration"]
+            "filament_switch_sensor runout":["enabled","filament_detected"],
+            "print_stats":["state","message","filename","print_duration","total_duration"]
         })
     );
     assert!(!watching.has_unsent());

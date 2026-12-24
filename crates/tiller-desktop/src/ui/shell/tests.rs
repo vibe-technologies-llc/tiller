@@ -1,6 +1,7 @@
 mod arranging;
 mod assistant;
 mod authority;
+mod background;
 mod bed_mesh;
 mod cameras;
 mod console;

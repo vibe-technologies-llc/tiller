@@ -4,6 +4,7 @@ mod computer;
 mod introduction;
 mod keeping;
 mod lights_asked;
+mod own_deeds;
 mod pending;
 mod receivers;
 mod sensing;
@@ -46,12 +47,12 @@ use tiller_protocol::{
     objects,
 };
 
-pub(crate) use self::introduction::is_about_who_we_are;
 use self::{
     introduction::Introduction,
     lights_asked::LightsAsked,
     pending::{Pending, PendingCalls, Step},
 };
+pub(crate) use self::{introduction::is_about_who_we_are, own_deeds::OwnDeeds};
 use crate::{
     Action, Answer, CallError, CallId, Cameras, Changes, Computer, Console, Depth, FilePath, Files,
     KlipperSetup, Klippy, Light, Likeness, Notice, Offer, PriceChange, PrintHistory, PrintQueue,
@@ -123,6 +124,7 @@ pub struct Session {
     refusal: Option<RpcError>,
     printer: Printer,
     lights_asked: LightsAsked,
+    own_deeds: OwnDeeds,
     remembered: Option<Remembered>,
     hostname: Option<String>,
     likeness: Option<Likeness>,
@@ -249,6 +251,7 @@ impl Session {
                 .as_ref()
                 .map_or_default(Remembered::its_units),
             lights_asked: LightsAsked::default(),
+            own_deeds: OwnDeeds::default(),
             remembered: options.remembered.take(),
             hostname: None,
             likeness: None,
@@ -680,7 +683,11 @@ impl Session {
     }
 
     pub fn emergency_stop(&mut self) -> Result<Ticket<Acknowledged>, SessionError> {
-        self.call(&EmergencyStop {})
+        let ticket = self.call(&EmergencyStop {})?;
+
+        self.note_our_stop(self.now, &ticket);
+
+        Ok(ticket)
     }
 
     pub fn offer(&self, action: &Action) -> Offer {
@@ -748,7 +755,14 @@ impl Session {
                 Ok(ticket)
             }
 
-            Order::Pause => self.call(&PausePrint {}),
+            Order::Pause => {
+                let ticket = self.call(&PausePrint {})?;
+
+                self.note_our_pause(now, &ticket);
+
+                Ok(ticket)
+            }
+
             Order::Resume => self.call(&ResumePrint {}),
             Order::Cancel => self.call(&CancelPrint {}),
             Order::Start { file } => self.call(&StartPrint { filename: file }),
@@ -781,8 +795,23 @@ impl Session {
             }
 
             Order::Update(deed) => self.work_on_the_updates(deed),
-            Order::RestartKlipper => self.call(&RestartKlipper {}),
-            Order::RestartFirmware => self.call(&RestartFirmware {}),
+
+            Order::RestartKlipper => {
+                let ticket = self.call(&RestartKlipper {})?;
+
+                self.note_our_stop(now, &ticket);
+
+                Ok(ticket)
+            }
+
+            Order::RestartFirmware => {
+                let ticket = self.call(&RestartFirmware {})?;
+
+                self.note_our_stop(now, &ticket);
+
+                Ok(ticket)
+            }
+
             Order::SaveConfig(save) if self.has_component(TILLER) => self.call(&save),
             Order::SaveConfig(save) => self.save_by_script(now, save),
             Order::CallOffPower => self.call(&CallOffPower {}),
@@ -907,6 +936,7 @@ impl Session {
         let ticket = self.call(&call)?;
 
         self.note_a_command(now, ticket.id(), &call.script, origin);
+        self.note_what_a_script_does(now, &call.script, &ticket);
 
         Ok(ticket)
     }

@@ -83,12 +83,12 @@ browser has every control someone in the native app has.
 
 # Several printers
 
-- **The overview keeps the current printer open.** Its tile reads the same session as the header. Each other tile owns
-  a separate connection for as long as it is shown. Opening another printer leaves the overview.
+- **The overview keeps the current printer open.** Its tile reads the same session as the header. Each other tile has
+  a separate connection for as long as it is shown, which the desktop app shares with its tray. Opening another printer leaves the overview.
 - **`OverviewRow` in `tiller-client` gives each tile its words and figures** from the same summary, `ShownJob` and `ShownTemperature` as the
   printer's own page. A printer out of reach loses its readings and job and says since when, from the last report
   or the start of the watch if it never answered.
-- **`SessionOptions::overview_only`** subscribes to the fields for state, progress, time left and temperatures.
+- **`SessionOptions::overview_only`** subscribes to the fields for state, progress, time left, temperatures and filament sensors.
   Identity and signing in still apply. No files, console, history, cameras or timer for recording temperatures.
 - **A question names the printer when there is more than one.** Changing printers dismisses it. A press and
   its answer stay with the connection that took it, even when the owner has opened another in the meantime.
@@ -345,6 +345,20 @@ browser has every control someone in the native app has.
 - **Decimals and room come from all that was seen of a value**, at most three decimals. Temperatures have one, as everywhere.
 - **Names and units are the server's words**: control characters go and both are cut short (`sensors/unit.rs`).
 - **The phones have them as rows of their temperatures** (`mobile.md`); their curves, from the same `Chart`, include the temperature sensors.
+
+# Telling of a print
+
+`Tidings` in `tiller-client` looks at a `Session` and says at most one `Tiding` for each thing that happened. The desktop app uses it;
+the phones are told by `tillerd` (`server.md`).
+
+- **Four kinds**: finished, failed, paused, out of filament. A filament sensor that runs empty and the pause it causes are one.
+- **What stood there on connecting is no news.** Only a print seen under way can end.
+- **An end missed while the link was gone is told once, late and saying how long ago**, if it is shown to be the same print: the same file, and
+  a `total_duration` that fits the time that passed. Any other print is not guessed at.
+- **A pause or an empty sensor counts after ten seconds**, as in `tillerd`, so the short pauses of time-lapse macros stay quiet.
+- **What this app did itself is not told** (`session/own_deeds.rs`): a cancel, a pause, a stop or a restart sent from here, buttons and typed
+  commands alike, explains what follows for two minutes. One that Klipper refused explains nothing.
+- **The moment is passed in**, and `look_again_at` says when to look again without news.
 
 # The settings
 

@@ -30,6 +30,7 @@ pub use self::{
     keys::Quit,
     navigation::Shown,
     shell::{SMALLEST, Shell, USUAL},
+    skin::Skin,
 };
 use self::{keys::bind_keys, skin::wear};
 

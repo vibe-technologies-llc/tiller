@@ -204,7 +204,7 @@ fn an_authority_is_shown_before_it_is_kept_and_taken_away_again(cx: &mut TestApp
 
     let saved = bench.saved();
 
-    assert!(saved.starts_with("version = 10\n"), "{saved}");
+    assert!(saved.starts_with("version = 11\n"), "{saved}");
     assert!(saved.contains("BEGIN CERTIFICATE"), "{saved}");
 
     let mut bench = bench.restart();

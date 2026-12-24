@@ -18,11 +18,13 @@ paths:
 - **`Desk` is the app's one model**: the saved printers, the page, and the `Connection` to the printer shown.
   With several saved, the printer menu offers All printers. `Desk::open_overview` goes through the editor's
   guard like changing pages. This view lasts only in the window and leaves the saved page alone.
-- **The overview borrows the open connection.** For each other saved address a `Tile` owns a `Destination::watch`
-  connection with that printer's home and outside addresses, authorities, likeness and any key and pass already
-  in memory. Open the printer for a key from the secret store or to sign in. The tile gives changes of likeness
-  and pass back to `Desk` under that address. A `Watch` of the row and a `Kept` per tile limit redraws.
-  Leaving the overview drops these connections. The assistant uses only the connection in `Desk`.
+- **There is one connection to a printer, whoever wants it.** `Desk::follow` hands out the open one, or for another saved
+  address one lean `Destination::watch` connection, with that printer's home and outside addresses, authorities, likeness and
+  any key and pass already in memory. The tiles of the overview and `Herald` ("The tray and the notifications") share it. `Desk`
+  holds it weakly, so it ends with the last who holds it, opens it anew when the `Way` to the printer changes, and takes
+  changes of likeness and pass from it under that address.
+- **A connection that is only followed asks for nothing**: no secret store, no sign-in. Open the printer for either. The
+  assistant uses only the connection in `Desk`. A `Watch` of the row and a `Kept` per tile limit redraws of the overview.
 - **The link and the app share the `Session` behind a short lock**; neither owns it alone. Kept by the app,
   the opening, the pings and the frame to write next would wait for a window that is busy or hidden. Kept by
   the link's thread, every view would draw from a copy and a press would take a round trip to learn it is not
@@ -205,8 +207,8 @@ Every page is built this way.
 
 # One window
 
-- **`TheWindow` opens the window and shows it again**: for a second start, and on macOS, where the app outlives its window,
-  when the dock's icon is pressed. It holds the `Desk`, so the printer is followed meanwhile.
+- **`TheWindow` opens the window and shows it again**: for a second start, from the tray, for a pressed notification, and on macOS
+  when the dock's icon is pressed. It holds the `Desk` and the `Herald`, so the printers are followed without a window.
 - **The first start holds a lock on `desktop.lock` beside `desktop.toml`**, so the configuration folder is what makes two
   starts the same tiller, and a crash leaves nothing that has to be cleared: the system lets go of the lock.
 - **It listens on a port of the loopback address**, written to `desktop.door` with a random key that only the owner can
@@ -220,9 +222,45 @@ Every page is built this way.
   call, in `instance/foreground.rs`. Under Wayland gpui has no way to pass on an activation token.
 - `Knocks` holds the lock: a closure that takes only its channel would let go of it.
 
+# The tray and the notifications
+
+For the owner: `docs/notices.md`, "On your computer". `Tidings` in `tiller-client` decides what is told (`apps.md`), `Herald`
+follows, words the tray's menu and carries out what is pressed, and `crates/tiller-tray` is the seam to the system.
+
+- **Every saved printer is followed, not only the one shown**, while notifications are on or the icon is in the tray. A print is
+  forgotten soonest at the printer nobody looks at. It costs one lean connection each, which the overview shares. With both
+  off, or with no way to tell anybody, nothing is followed.
+- **A printer behind a key or a sign-in that is not in memory stays silent** until it is opened once, since a prompt with nobody at the
+  window would be a riddle. Its line in the menu says that it wants signing in.
+- **Closing the window leaves the app in the tray, and that is the default**: an app that ends with its window tells nothing, which is
+  what it is asked for. It holds only while an icon is really shown: `Herald::stays_without_a_window` wants the setting and a tray that took
+  the icon, so on GNOME without its extension closing ends the app as before. The first time a notification says where it went.
+  Should the tray vanish for `A_TRAY_COMES_BACK_WITHIN` while no window is open, the window comes back: nothing runs hidden.
+  On macOS the app always outlives its window, so the switch is not there.
+- **Closing the window, quitting in the menu and a press that opens another printer all go through the editor's guard** (`Departure`).
+- **The menu's stop goes at once and asks nothing**, one entry for each printer with its name in it (`safety.md`). An entry has a
+  number that is never given to another deed, so a press on a menu drawn a moment ago cannot stop another printer.
+- **A notification opens the window at its printer.** The number of the notice leads to the address in `Herald::told`; no name or address is
+  handed to the system for that. gpui cannot pass on an activation token, so under Wayland the desktop may only mark the window.
+- **What a followed connection complains of is told as a notification only where no window shows it**, as a stop from the menu that did not go.
+- **`tiller-tray` has two halves**: `linux/` speaks StatusNotifierItem, its menu and `org.freedesktop.Notifications` over `zbus` on a
+  thread of its own that sleeps between messages; elsewhere `native.rs` uses `tray-icon` for the icon and hands a notice back, which goes through
+  gpui's `show_system_notification`. It knows no gpui, so `cargo check --target` reaches it from Linux.
+- **The Linux side is ours rather than `ksni` and `notify-rust`.** Both take the bus from the environment, where a test must be able to
+  name its own; the second keeps a thread for each notification to hear it pressed and escapes nothing.
+- **Names are text.** Markup is escaped only for a notification daemon that says it reads markup, access keys in menus are doubled and
+  lengths bounded, all in `words.rs`. Control characters are gone before, by `readable` in `tiller-client`.
+- **The icon is painted by `Badge`**: a ring that fills with the print, and a mark for paused and for trouble, so that it does not speak by
+  colour alone. It is sent only when it, the menu or the tooltip differs, with progress in whole percent.
+- **Tried on Linux only**, against a pretend tray and through the `desktop` skill (`TRAY=yes`). The code for Windows and macOS passes
+  `cargo check`; nobody has run it. On macOS notifications need the app to be a bundle.
+- **What it costs**: with the window closed, one printer printing and the icon drawn anew for each percent, a release build took 0.09 s of CPU time in a
+  minute (0.15 % of a core), half of it reading the connection. Measure it with `utime` and `stime` of `/proc/PID/stat`, with the pretend tray
+  stopped, since it asks for everything twice a second.
+
 # What is remembered
 
-- `tiller/desktop.toml` in the platform's configuration folder, with a `version`, now 10. A new shape raises it and reads the
+- `tiller/desktop.toml` in the platform's configuration folder, with a `version`, now 11. A new shape raises it and reads the
   older ones; `a_file_of_the_first_version_is_read_whole_and_written_back_the_same` stays.
 - **A file that is newer or cannot be read is never written over.** The app says so and works without remembering.
 - `[look]` is what this computer shows, with copies of the themes it uses, and is not of one printer: "The printer's" follows
@@ -233,6 +271,7 @@ Every page is built this way.
   reached from the printers' menu where the address at home is https. What is chosen is shown before it is kept. While adding a
   printer (`ui/adding.rs`), a refusal for an unknown authority (`LinkError::AuthorityUnknown`) offers to choose a file beside
   "Add it anyway", re-checks at once with it, and keeps it only once the printer is added.
+- `[background]` is whether tiller stays in the tray, whether it said so once, and what it tells of.
 - No password, token or API key goes into it, only `has_key` and `has_pass` for a printer whose key or sign-in at Cloudflare the
   secret store took.
 - **`SavedPrinter::address` is what a printer is known by**, in the file, the store and the menu. `other` is its second address and

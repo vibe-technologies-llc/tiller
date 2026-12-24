@@ -1,10 +1,12 @@
 use gpui::{
-    AnyElement, ClipboardItem, Context, Entity, FontWeight, IntoElement, Render, Window, div,
-    prelude::*, px,
+    AnyElement, ClipboardItem, Context, Entity, IntoElement, Render, Window, div, prelude::*, px,
 };
 use tiller_client::format;
 
-use super::clients::{Client, clients};
+use super::{
+    a_row,
+    clients::{Client, clients},
+};
 use crate::{
     assistant::{Assistant, Entry, shown},
     clock::{seconds_east, since_the_epoch},
@@ -206,27 +208,6 @@ fn an_entry(entry: &Entry, at: String, skin: Skin) -> AnyElement {
             ),
         )
         .into_any_element()
-}
-
-fn a_row(name: &str, words: &str, control: impl IntoElement, skin: Skin) -> impl IntoElement {
-    div()
-        .flex()
-        .items_center()
-        .justify_between()
-        .gap(px(16.0))
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .child(div().font_weight(FontWeight::MEDIUM).child(name.to_owned()))
-                .child(
-                    div()
-                        .text_size(px(13.0))
-                        .text_color(skin.muted)
-                        .child(words.to_owned()),
-                ),
-        )
-        .child(div().flex_none().child(control))
 }
 
 fn name_of(allowed: Allowed) -> &'static str {

@@ -1,4 +1,5 @@
 mod assistant_card;
+mod background_card;
 mod checks;
 mod clients;
 pub(super) mod form_dialog;
@@ -10,13 +11,13 @@ mod themes;
 mod units;
 mod users;
 
-use gpui::{Context, Div, Entity, IntoElement, Render, Window, div, prelude::*, px};
+use gpui::{Context, Div, Entity, FontWeight, IntoElement, Render, Window, div, prelude::*, px};
 use tiller_client::ShownReceivers;
 
 use self::{
-    assistant_card::AssistantCard, checks::ChecksCard, notices::NoticesCard,
-    own_tests::OwnTestsCard, presets::PresetsCard, themes::ThemesCard, units::UnitsCard,
-    users::Users,
+    assistant_card::AssistantCard, background_card::BackgroundCard, checks::ChecksCard,
+    notices::NoticesCard, own_tests::OwnTestsCard, presets::PresetsCard, themes::ThemesCard,
+    units::UnitsCard, users::Users,
 };
 pub use self::{
     checks::check_line,
@@ -38,6 +39,7 @@ const TWO_COLUMNS_FROM: f32 = 1100.0;
 
 pub struct Settings {
     of_the_printer: Option<OfThePrinter>,
+    background: Entity<BackgroundCard>,
     assistant: Entity<AssistantCard>,
 }
 
@@ -69,6 +71,7 @@ impl Settings {
     ) -> Self {
         Self {
             of_the_printer: controls.map(|controls| OfThePrinter::new(desk, controls, cx)),
+            background: cx.new(|cx| BackgroundCard::new(desk.clone(), cx)),
             assistant: cx.new(|cx| AssistantCard::new(desk.clone(), assistant.clone(), cx)),
         }
     }
@@ -128,7 +131,10 @@ impl Render for Settings {
         let column = || div().flex().flex_col().gap(px(GAP)).min_w_0();
 
         let Some(cards) = &self.of_the_printer else {
-            return column().w_full().child(self.assistant.clone());
+            return column()
+                .w_full()
+                .child(self.background.clone())
+                .child(self.assistant.clone());
         };
 
         let look_and_checks = column()
@@ -136,6 +142,7 @@ impl Render for Settings {
             .child(cards.checks.show(window));
         let notices = cards.has_notices.get().then(|| cards.notices.show(window));
         let others = column()
+            .child(self.background.clone())
             .children(notices)
             .child(cards.presets.show(window))
             .child(cards.units.show(window))
@@ -162,4 +169,25 @@ fn quiet(words: impl IntoElement, skin: Skin) -> Div {
         .text_size(px(13.0))
         .text_color(skin.muted)
         .child(words)
+}
+
+fn a_row(name: &str, words: &str, control: impl IntoElement, skin: Skin) -> impl IntoElement {
+    div()
+        .flex()
+        .items_center()
+        .justify_between()
+        .gap(px(16.0))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .child(div().font_weight(FontWeight::MEDIUM).child(name.to_owned()))
+                .child(
+                    div()
+                        .text_size(px(13.0))
+                        .text_color(skin.muted)
+                        .child(words.to_owned()),
+                ),
+        )
+        .child(div().flex_none().child(control))
 }

@@ -27,6 +27,8 @@ embedded, the macros, the systemd unit) and **`tiller`** (the desktop app, its e
   support, for its glibc.
 - `tiller` opens Vulkan, EGL and Wayland at run time, which no dependency scanner sees; each recipe
   lists them by hand.
+- **The tray and the notifications of `tiller` add no dependency**: they are spoken over D-Bus, which every desktop has.
+  `X-GNOME-UsesNotifications` in the entry lets GNOME list tiller among the apps that may notify. The tests need `dbus-daemon`.
 - The spec states the version itself; CI refuses one that differs from `Cargo.toml`.
 - No package names a person, an address or a web page.
 

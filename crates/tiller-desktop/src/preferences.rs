@@ -1,12 +1,12 @@
 use std::path::Path;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
-use tiller_client::{FileLayout, Likeness, Look, Page};
+use tiller_client::{FileLayout, Likeness, Look, Page, TidingKind};
 use tiller_link::{Address, Authorities, AuthorityError, LinkError};
 
 use crate::error::DesktopError;
 
-const SUPPORTED: u32 = 10;
+const SUPPORTED: u32 = 11;
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 pub struct Preferences {
@@ -26,8 +26,23 @@ pub struct Preferences {
     pub files: FileLayout,
     #[serde(default, skip_serializing_if = "is_the_usual_look")]
     pub look: Look,
+    #[serde(default, skip_serializing_if = "Background::is_usual")]
+    pub background: Background,
     #[serde(default)]
     pub printers: Vec<SavedPrinter>,
+}
+
+#[allow(clippy::struct_excessive_bools)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(default)]
+pub struct Background {
+    pub stays_in_the_tray: bool,
+    pub said_that_it_stays: bool,
+    pub tells: bool,
+    pub tells_finished: bool,
+    pub tells_failed: bool,
+    pub tells_paused: bool,
+    pub tells_filament_out: bool,
 }
 
 #[allow(clippy::struct_excessive_bools)]
@@ -105,6 +120,44 @@ impl TryFrom<String> for SavedAddress {
 impl From<SavedAddress> for String {
     fn from(SavedAddress(address): SavedAddress) -> Self {
         address.to_string()
+    }
+}
+
+impl Default for Background {
+    fn default() -> Self {
+        Self {
+            stays_in_the_tray: true,
+            said_that_it_stays: false,
+            tells: true,
+            tells_finished: true,
+            tells_failed: true,
+            tells_paused: true,
+            tells_filament_out: true,
+        }
+    }
+}
+
+impl Background {
+    fn is_usual(&self) -> bool {
+        *self == Self::default()
+    }
+
+    pub fn is_told(&self, kind: TidingKind) -> bool {
+        match kind {
+            TidingKind::Finished => self.tells_finished,
+            TidingKind::Failed => self.tells_failed,
+            TidingKind::Paused => self.tells_paused,
+            TidingKind::FilamentOut => self.tells_filament_out,
+        }
+    }
+
+    pub fn tell(&mut self, kind: TidingKind, is_told: bool) {
+        *match kind {
+            TidingKind::Finished => &mut self.tells_finished,
+            TidingKind::Failed => &mut self.tells_failed,
+            TidingKind::Paused => &mut self.tells_paused,
+            TidingKind::FilamentOut => &mut self.tells_filament_out,
+        } = is_told;
     }
 }
 
@@ -357,7 +410,7 @@ address = "https://prints.example/voron"
 
         let written = preferences.write().unwrap();
 
-        assert!(written.starts_with("version = 10\n"));
+        assert!(written.starts_with("version = 11\n"));
         assert_eq!(read(&written).unwrap(), preferences);
     }
 
@@ -418,7 +471,7 @@ address = "https://prints.example/voron"
 
         let written = preferences.write().unwrap();
 
-        assert!(written.starts_with("version = 10\n"));
+        assert!(written.starts_with("version = 11\n"));
         assert_eq!(read(&written).unwrap(), preferences);
     }
 
@@ -440,8 +493,28 @@ address = "https://prints.example/voron"
 
         let written = preferences.write().unwrap();
 
-        assert!(written.starts_with("version = 10\n"));
+        assert!(written.starts_with("version = 11\n"));
         assert_eq!(read(&written).unwrap(), preferences);
+    }
+
+    #[test]
+    fn a_file_of_the_tenth_version_tells_everything_and_what_is_switched_off_is_kept() {
+        let tenth = FIRST_VERSION.replace("version = 1", "version = 10");
+
+        let mut preferences = read(&tenth).unwrap();
+
+        assert_eq!(preferences.background, Background::default());
+        assert!(!preferences.write().unwrap().contains("background"));
+
+        preferences.background.tell(TidingKind::Paused, false);
+        preferences.background.stays_in_the_tray = false;
+
+        let written = preferences.write().unwrap();
+
+        assert_eq!(read(&written).unwrap(), preferences);
+        assert!(written.starts_with("version = 11\n"));
+        assert!(!preferences.background.is_told(TidingKind::Paused));
+        assert!(preferences.background.is_told(TidingKind::Failed));
     }
 
     #[test]
@@ -458,10 +531,10 @@ address = "https://prints.example/voron"
     #[test]
     fn a_newer_file_and_one_that_is_not_ours_are_told_apart() {
         assert!(matches!(
-            read("version = 11\n[[printers]]\nname = 4\n"),
+            read("version = 12\n[[printers]]\nname = 4\n"),
             Err(DesktopError::NewerSettings {
-                found: 11,
-                supported: 10,
+                found: 12,
+                supported: 11,
                 ..
             })
         ));

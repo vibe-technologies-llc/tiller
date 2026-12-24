@@ -472,6 +472,10 @@ impl Connection {
         self.link.look_at_the_spools_again();
     }
 
+    pub fn close(&self) {
+        self.link.close();
+    }
+
     pub fn close_and_wait(&self) {
         self.link.close_and_wait();
     }

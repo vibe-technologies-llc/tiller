@@ -2,6 +2,7 @@ use std::{error::Error as StdError, io, path::PathBuf};
 
 use thiserror::Error;
 use tiller_link::LinkError;
+use tiller_tray::TrayError;
 
 #[derive(Debug, Error)]
 pub enum DesktopError {
@@ -32,6 +33,8 @@ pub enum DesktopError {
     },
     #[error("the tiller already open with the settings in {folder} does not answer")]
     OpenWindowSilent { folder: PathBuf },
+    #[error("the tray or the notifications of this desktop could not be used")]
+    NoTray(#[source] TrayError),
     #[error("the assistant that started this could not be read or answered")]
     AssistantCutOff(#[source] io::Error),
     #[error("{path} could not be read")]

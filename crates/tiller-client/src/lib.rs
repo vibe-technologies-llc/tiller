@@ -74,6 +74,7 @@ mod summary;
 mod tell_apart;
 mod thermals;
 mod ticket;
+mod tidings;
 mod timelapse;
 mod trouble;
 mod tuning;
@@ -204,6 +205,7 @@ pub use self::{
     summary::{Summary, Tone},
     thermals::{ShownTemperature, Thermal},
     ticket::{CallError, CallId, Ticket},
+    tidings::{Tiding, TidingKind, Tidings},
     timelapse::{
         Film, FilmKind, FilmPart, FilmProbe, Films, Rendering, SettingChange, SettingGroup,
         SettingKnob, ShownSetting, Timelapse, TimelapseBlank, TimelapseChoices, TimelapseDeed,

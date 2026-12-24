@@ -44,7 +44,7 @@ jobs:
       - name: Install what gpui links
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang libfontconfig-dev libfreetype-dev libwayland-dev libx11-xcb-dev libxkbcommon-dev libxkbcommon-x11-dev
+          sudo apt-get install -y --no-install-recommends clang dbus-daemon libfontconfig-dev libfreetype-dev libwayland-dev libx11-xcb-dev libxkbcommon-dev libxkbcommon-x11-dev
       - name: Install stable Rust
         run: |
           rustup toolchain install stable --profile minimal --component clippy

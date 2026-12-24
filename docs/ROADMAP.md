@@ -89,9 +89,11 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[S] The settings at a real Moonraker.** Themes, presets and units, and taking over the presets of Mainsail and Fluidd, have only met
   `tillerd`'s database and a scripted one. **Done when**, with the owner present, a theme and a preset kept in one app are there in the
   other at a stock Moonraker, and the presets of a Mainsail and a Fluidd in use are read right.
-- **[M] Notifications and the tray.** Finished, failed, paused, filament out; the
-  tray with progress. On Linux, Windows and macOS. **Done when** a finished print is announced with the window
-  closed.
+- **[S] The tray and the notifications on real desktops.** The desktop app has only met a pretend tray on Linux, and its code for Windows and macOS has never run. **Done
+  when**, with the owner present, KDE, GNOME with and without its extension, Windows and macOS each show the icon with its progress, announce a finished print with the window
+  closed, and open the window from the notification. On macOS that needs the app as a bundle ("Windows and macOS builds").
+- **[S] Starting with the computer.** The desktop app tells of prints only once somebody has started it. **Done when** a switch in the settings starts it in the tray, with no window, at login on
+  Linux, and it is off by default.
 - **[M] An assistant at any printer.** An assistant reads and asks only for the printer open in the
   window, since only that one is followed. **Done when** it reads one of two simulated printers while the other is shown, and
   a question about it names it and can be allowed without switching.

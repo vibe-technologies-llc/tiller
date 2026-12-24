@@ -1,11 +1,13 @@
 use gpui::{
-    AnyWindowHandle, App, AppContext as _, Bounds, Entity, Global, TitlebarOptions, WindowBounds,
-    WindowDecorations, WindowOptions, px, size,
+    AnyWindowHandle, App, AppContext as _, Bounds, Entity, Global, QuitMode, TitlebarOptions,
+    WindowBounds, WindowDecorations, WindowOptions, px, size,
 };
+use tiller_tray::Bus;
 
 use crate::{
     assistant::Assistant,
     desk::{Departure, Desk},
+    herald::Herald,
     instance::{Knock, Knocks},
     ui::{SMALLEST, Shell, Shown, USUAL},
 };
@@ -15,6 +17,7 @@ const APP_ID: &str = "tiller";
 pub struct TheWindow {
     desk: Entity<Desk>,
     assistant: Entity<Assistant>,
+    herald: Entity<Herald>,
     decorations: WindowDecorations,
     state: State,
 }
@@ -29,16 +32,48 @@ enum State {
 impl Global for TheWindow {}
 
 impl TheWindow {
-    pub fn open(desk: Entity<Desk>, shown: Shown, decorations: WindowDecorations, cx: &mut App) {
+    pub fn open(
+        desk: Entity<Desk>,
+        shown: Shown,
+        decorations: WindowDecorations,
+        bus: Option<Bus>,
+        cx: &mut App,
+    ) {
         let assistant = cx.new(|cx| Assistant::new(desk.clone(), cx));
+        let herald = cx.new(|cx| Herald::new(desk.clone(), bus, cx));
 
         cx.set_global(Self {
             desk,
             assistant,
+            herald: herald.clone(),
             decorations,
             state: State::Closed,
         });
+        cx.set_app_identity(APP_ID, APP_ID);
+        cx.set_quit_mode(QuitMode::Explicit);
+        cx.on_system_notification_response(move |response, cx| {
+            herald.update(cx, |herald, cx| {
+                herald.a_notice_was_pressed(&response.tag, cx);
+            });
+        });
+        cx.on_window_closed(|cx, _| Self::was_closed(cx)).detach();
         open(shown, cx);
+    }
+
+    fn was_closed(cx: &mut App) {
+        let kept = cx.global::<Self>();
+        let herald = kept.herald.clone();
+        let is_about_to_open = kept.state == State::Opening;
+
+        if !cx.windows().is_empty() || is_about_to_open || cfg!(target_os = "macos") {
+            return;
+        }
+
+        if herald.read(cx).stays_without_a_window(cx) {
+            herald.update(cx, Herald::the_window_is_gone);
+        } else {
+            cx.quit();
+        }
     }
 
     pub fn show(cx: &mut App) {
@@ -174,7 +209,7 @@ mod tests {
         time::{Duration, Instant},
     };
 
-    use gpui::{QuitMode, TestAppContext, TestBackgroundExecutorExt as _, VisualTestContext};
+    use gpui::{TestAppContext, TestBackgroundExecutorExt as _, VisualTestContext};
     use tempfile::TempDir;
     use tiller_client::Page;
 
@@ -209,6 +244,7 @@ mod tests {
                 desk.clone(),
                 Shown::Page(Page::Dashboard),
                 WindowDecorations::Server,
+                None,
                 cx,
             );
             TheWindow::answer(door.open(), cx);
@@ -260,7 +296,6 @@ mod tests {
         let window = cx.windows()[0];
 
         desk.update(cx, |desk, cx| desk.open_page(Page::Console, cx));
-        cx.update(|cx| cx.set_quit_mode(QuitMode::Explicit));
         window
             .update(cx, |_, window, _| window.remove_window())
             .unwrap();

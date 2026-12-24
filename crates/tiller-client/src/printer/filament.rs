@@ -30,7 +30,7 @@ impl FilamentSensor {
         }
     }
 
-    pub(super) fn is_one(object: &str) -> bool {
+    pub(crate) fn is_one(object: &str) -> bool {
         SENSOR_KINDS.contains(&names::kind(object))
     }
 

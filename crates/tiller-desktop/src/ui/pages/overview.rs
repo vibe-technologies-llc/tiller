@@ -1,11 +1,11 @@
 use gpui::{Context, Entity, IntoElement, Render, Role, Window, div, prelude::*, px};
-use tiller_client::{Notice, OverviewRow, Topic, format};
-use tiller_link::{Address, LinkError, PassNews};
+use tiller_client::{Notice, OverviewRow, format};
+use tiller_link::{Address, LinkError};
 
 use super::state_line;
 use crate::{
     clock::{seconds_east, since_the_epoch},
-    connection::{Connection, Feed, Heard, Watch},
+    connection::{Connection, Feed, Watch},
     desk::Desk,
     preferences::SavedPrinter,
     ui::{
@@ -67,36 +67,17 @@ impl Tile {
         let watched = if controls.connection.read(cx).address() == &address {
             Ok(controls.connection.clone())
         } else {
-            desk.read(cx)
-                .destination_of(&address)
-                .watch()
-                .map(|opened| {
-                    let connection = cx.new(|cx| Connection::new(opened, printer, cx));
+            desk.update(cx, |desk, cx| desk.follow(printer, cx))
+                .inspect(|connection| {
                     let overlays = controls.overlays.clone();
 
-                    cx.subscribe(&connection, move |tile, _, notice: &Notice, cx| {
+                    cx.subscribe(connection, move |tile, _, notice: &Notice, cx| {
                         let mut notice = notice.clone();
 
                         notice.title = format!("{} · {}", tile.name(cx), notice.title);
                         overlays.update(cx, |overlays, cx| overlays.tell(notice, cx));
                     })
                     .detach();
-                    cx.subscribe(&connection, |tile, connection, news: &PassNews, cx| {
-                        tile.desk.update(cx, |desk, cx| {
-                            if desk.is_known(connection.read(cx).address()).is_some() {
-                                desk.follow_the_pass(&tile.address, news.clone(), cx);
-                            }
-                        });
-                    })
-                    .detach();
-                    cx.subscribe(&connection, |tile, connection, Heard(changes), cx| {
-                        if changes.is_about(Topic::Ways) {
-                            tile.desk
-                                .update(cx, |desk, cx| desk.learn_from_tile(&connection, cx));
-                        }
-                    })
-                    .detach();
-                    connection
                 })
         }
         .map(|connection| {

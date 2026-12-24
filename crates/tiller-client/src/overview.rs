@@ -76,6 +76,16 @@ impl OverviewRow {
         }
     }
 
+    pub fn in_short(&self) -> String {
+        match &self.job {
+            Some(job) => {
+                format!("{} · {}", self.state, format::whole_progress(job.progress))
+            }
+
+            None => self.state.to_owned(),
+        }
+    }
+
     pub fn stop(name: &str) -> String {
         format!("Stop {name}")
     }
@@ -99,7 +109,13 @@ impl OverviewRow {
 pub(crate) fn fields(object: &str) -> Option<Vec<String>> {
     let names: &[&str] = match object {
         objects::WEBHOOKS => &["state", "state_message"],
-        objects::PRINT_STATS => &["state", "message", "filename", "print_duration"],
+        objects::PRINT_STATS => &[
+            "state",
+            "message",
+            "filename",
+            "print_duration",
+            "total_duration",
+        ],
         objects::VIRTUAL_SDCARD | objects::DISPLAY_STATUS => &["progress"],
         objects::PAUSE_RESUME => &["is_paused"],
 
@@ -112,6 +128,8 @@ pub(crate) fn fields(object: &str) -> Option<Vec<String>> {
         {
             &["temperature"]
         }
+
+        name if crate::FilamentSensor::is_one(name) => &["enabled", "filament_detected"],
 
         _ => return None,
     };

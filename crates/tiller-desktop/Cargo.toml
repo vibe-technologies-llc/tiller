@@ -29,6 +29,7 @@ tiller-gcode.workspace = true
 tiller-link = { workspace = true, features = ["video"] }
 tiller-protocol.workspace = true
 tiller-theme.workspace = true
+tiller-tray.workspace = true
 toml.workspace = true
 unicode-segmentation.workspace = true
 
@@ -38,6 +39,7 @@ futures-util.workspace = true
 gpui = { workspace = true, features = ["test-support"] }
 rcgen.workspace = true
 tempfile.workspace = true
+tiller-tray = { workspace = true, features = ["pretend"] }
 tokio.workspace = true
 tokio-rustls.workspace = true
 tokio-tungstenite.workspace = true

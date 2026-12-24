@@ -36,6 +36,7 @@ Every app speaks the Moonraker API, so it also works against a stock Moonraker.
 | `crates/tiller-server` | `tillerd`: the registry of endpoints, HTTP, WebSocket, the components |
 | `crates/tiller-web` | The website, Leptos compiled to wasm |
 | `crates/tiller-desktop` | `tiller`, the GPUI app |
+| `crates/tiller-tray` | The icon in the desktop's tray, its menu, and notifications, on Linux, Windows and macOS |
 | `crates/tiller-mobile` | The phone apps' native boundary, through UniFFI |
 | `crates/tiller-bindgen` | Writes the Kotlin and Swift bindings for it |
 | `android/`, `ios/` | The phone apps, not started |
@@ -46,7 +47,7 @@ Every app speaks the Moonraker API, so it also works against a stock Moonraker.
 | `xtask/` | `cargo xtask`: the checks, the web build and, behind a feature, the wasm bindings |
 | `docs/purging.md` | Adaptive purging, parking and meshing, for the printer's owner |
 | `docs/remote.md` | Reaching a printer from outside through Cloudflare, for its owner |
-| `docs/notices.md` | Being told on a phone when a print ends, for the printer's owner |
+| `docs/notices.md` | Being told on a phone or on this computer when a print ends, for the printer's owner |
 | `docs/container.md` | `tillerd` in a container, and the way back to Moonraker, for the printer's owner |
 | `docs/moonraker.md` | Coming from Moonraker with `tillerd import`, for the printer's owner |
 | `docs/cameras.md` | Cameras, for the printer's owner |
@@ -143,7 +144,7 @@ Build output piles up as dependencies and code change: `cargo clean` now and the
 | `installing.md` | Putting the macros into Klipper's configuration: the two calls, versions, what is never written |
 | `apps.md` | What every app shares, and how they stay alike |
 | `web.md` | Leptos, the build, how it is served |
-| `desktop.md` | GPUI, the pin, threads |
+| `desktop.md` | GPUI, the pin, threads, the tray and notifications |
 | `assistant.md` | `tiller mcp`: what an assistant may read, what it has to ask for, what it never gets |
 | `mobile.md` | The phone apps, their native boundary, notifications |
 | `look.md` | Theme tokens, the default look, theme files |

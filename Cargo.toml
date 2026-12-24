@@ -17,7 +17,8 @@ default-members = [
     "crates/tiller-server",
     "crates/tiller-sim",
     "crates/tiller-store",
-    "crates/tiller-theme"
+    "crates/tiller-theme",
+    "crates/tiller-tray"
 ]
 
 [workspace.package]
@@ -54,6 +55,7 @@ tiller-server.path = "crates/tiller-server"
 tiller-sim.path = "crates/tiller-sim"
 tiller-store.path = "crates/tiller-store"
 tiller-theme.path = "crates/tiller-theme"
+tiller-tray.path = "crates/tiller-tray"
 
 anyhow = "1.0.105"
 argon2 = { version = "0.6.0", default-features = false, features = ["alloc", "password-hash"] }
@@ -144,6 +146,7 @@ tracing-subscriber = {
     default-features = false,
     features = ["ansi", "env-filter", "fmt"]
 }
+tray-icon = { version = "0.29.0", default-features = false }
 unicode-segmentation = "1.14.0"
 uniffi = { version = "0.33.0", default-features = false }
 uuid = { version = "1.30.0", default-features = false, features = ["std", "v4", "v5"] }
@@ -158,7 +161,7 @@ windows-sys = {
     features = ["Win32_UI_WindowsAndMessaging"]
 }
 x509-parser = "0.18.1"
-zbus = { version = "6.8.0", default-features = false, features = ["proxy", "tokio"] }
+zbus = { version = "6.8.0", default-features = false, features = ["proxy"] }
 zip = { version = "9.10.1", default-features = false, features = ["deflate-flate2", "jiff-1"] }
 
 [patch.crates-io]

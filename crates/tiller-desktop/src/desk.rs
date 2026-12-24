@@ -7,7 +7,7 @@ use std::{
     time::Duration,
 };
 
-use gpui::{App, AppContext as _, Context, Entity, EventEmitter, Subscription, Task};
+use gpui::{App, AppContext as _, Context, Entity, EventEmitter, Subscription, Task, WeakEntity};
 use tiller_client::{
     CloudflarePass, Credential, FileLayout, Likeness, Look, Nearby, Notice, Page, Place,
     Relocation, Session, SigningIn, Staying, Subject, TheKey, Topic, Units, format,
@@ -20,7 +20,7 @@ use crate::{
     error::{DesktopError, tell},
     lookout::{Sighting, look_out},
     memory::Memory,
-    preferences::{Allowed, SavedAddress, SavedPrinter, WindowSize},
+    preferences::{Allowed, Background, SavedAddress, SavedPrinter, WindowSize},
     vault::{Entry, Errand, Kind, Vault, carry},
 };
 
@@ -33,6 +33,7 @@ const KEPT_UNTIL_CLOSING: &str = "tiller uses the key until it closes, and asks 
 const PASS_KEPT_UNTIL_CLOSING: &str = "tiller uses the sign-in until it closes, and asks for it \
                                        again after a restart.";
 
+#[allow(clippy::struct_excessive_bools)]
 pub struct Desk {
     memory: Memory,
     vault: Rc<dyn Vault>,
@@ -43,6 +44,8 @@ pub struct Desk {
     pass_search: Search,
     errands: Task<()>,
     connection: Option<Entity<Connection>>,
+    watched: HashMap<Address, Watched>,
+    has_a_tray: bool,
     is_setting_klipper_up: bool,
     shows_parts: bool,
     overview: bool,
@@ -82,6 +85,18 @@ pub struct OtherWay {
     pub place: Place,
 }
 
+struct Watched {
+    way: Way,
+    connection: WeakEntity<Connection>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Way {
+    is_outside: bool,
+    other: Option<SavedAddress>,
+    authority: Option<String>,
+}
+
 struct Looking {
     nearby: Nearby,
     _task: Task<()>,
@@ -108,6 +123,16 @@ pub enum Departure {
 
 pub struct HeldBack(pub Departure);
 
+impl Way {
+    pub fn to(printer: &SavedPrinter) -> Self {
+        Self {
+            is_outside: printer.is_outside,
+            other: printer.other.clone(),
+            authority: printer.authority.clone(),
+        }
+    }
+}
+
 impl EventEmitter<Notice> for Desk {}
 
 impl EventEmitter<HeldBack> for Desk {}
@@ -133,6 +158,8 @@ impl Desk {
             pass_search: Search::default(),
             errands: Task::ready(()),
             connection: None,
+            watched: HashMap::new(),
+            has_a_tray: false,
             is_setting_klipper_up: false,
             shows_parts: false,
             overview: false,
@@ -181,6 +208,84 @@ impl Desk {
             credential: self.keys.get(address).cloned(),
             pass: self.passes.get(address).cloned(),
             ..known.map_or_else(|| Destination::at(address.clone()), Destination::of)
+        }
+    }
+
+    pub fn follow(
+        &mut self,
+        printer: &SavedPrinter,
+        cx: &mut Context<Self>,
+    ) -> Result<Entity<Connection>, LinkError> {
+        let address = &printer.address.0;
+        let way = Way::to(printer);
+
+        if let Some(shown) = self
+            .connection
+            .as_ref()
+            .filter(|connection| connection.read(cx).address() == address)
+        {
+            return Ok(shown.clone());
+        }
+
+        if let Some(watched) = self.watched.get(address)
+            && watched.way == way
+            && let Some(connection) = watched.connection.upgrade()
+        {
+            return Ok(connection);
+        }
+
+        let opened = self.destination_of(address).watch()?;
+        let connection = cx.new(|cx| Connection::new(opened, printer, cx));
+
+        cx.subscribe(&connection, |desk, connection, news: &PassNews, cx| {
+            let address = connection.read(cx).address().clone();
+
+            if desk.is_known(&address).is_some() {
+                desk.follow_the_pass(&address, news.clone(), cx);
+            }
+        })
+        .detach();
+        cx.subscribe(&connection, |desk, connection, Heard(changes), cx| {
+            if changes.is_about(Topic::Ways) {
+                desk.learn_from_a_watched_one(&connection, cx);
+            }
+        })
+        .detach();
+
+        self.watched
+            .retain(|_, watched| watched.connection.upgrade().is_some());
+        self.watched.insert(
+            address.clone(),
+            Watched {
+                way,
+                connection: connection.downgrade(),
+            },
+        );
+        Ok(connection)
+    }
+
+    pub fn background(&self) -> &Background {
+        &self.memory.preferences.background
+    }
+
+    pub fn change_the_background(
+        &mut self,
+        change: impl FnOnce(&mut Background),
+        cx: &mut Context<Self>,
+    ) {
+        change(&mut self.memory.preferences.background);
+        self.save(cx);
+        cx.notify();
+    }
+
+    pub fn has_a_tray(&self) -> bool {
+        self.has_a_tray
+    }
+
+    pub fn learn_of_a_tray(&mut self, has_a_tray: bool, cx: &mut Context<Self>) {
+        if self.has_a_tray != has_a_tray {
+            self.has_a_tray = has_a_tray;
+            cx.notify();
         }
     }
 
@@ -1234,7 +1339,11 @@ impl Desk {
         }
     }
 
-    pub fn learn_from_tile(&mut self, connection: &Entity<Connection>, cx: &mut Context<Self>) {
+    fn learn_from_a_watched_one(
+        &mut self,
+        connection: &Entity<Connection>,
+        cx: &mut Context<Self>,
+    ) {
         let connection = connection.read(cx);
 
         if let Some(likeness) = connection.likeness()
@@ -1542,7 +1651,22 @@ impl Desk {
     }
 
     fn leave(&mut self, cx: &mut Context<Self>) {
-        if let Some(connection) = &self.connection {
+        let watched = self
+            .watched
+            .values()
+            .filter_map(|watched| watched.connection.upgrade());
+        let open = self
+            .connection
+            .iter()
+            .cloned()
+            .chain(watched)
+            .collect::<Vec<_>>();
+
+        for connection in &open {
+            connection.read(cx).close();
+        }
+
+        for connection in &open {
             connection.read(cx).close_and_wait();
         }
 

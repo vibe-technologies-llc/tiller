@@ -35,6 +35,12 @@ address = "127.0.0.1:17311"
 - **`SECRETS=willing run.sh …` adds a pretend one**, `secrets.py`, which keeps its entries in `FOLDER/secrets.json` over a
   restart. `locked` is a prompt that is dismissed and `silent` one that nobody answers; write another word into
   `FOLDER/secrets.mood` to change it while it runs. Only invented keys go into it.
+- **`TRAY=yes run.sh …` adds a pretend tray and notifications**, `tray.py`; without them closing the window ends the app. What it
+  shows is in `FOLDER/tray.json` (words, and the menu with its ids), `FOLDER/tray.pam` (the icon) and `FOLDER/notices.json`.
+  Press an entry with `busctl --address="$(cat FOLDER/bus.address)" call SERVICE /MenuBar com.canonical.dbusmenu Event isvu ID
+  clicked s "" 0`, `SERVICE` being the one in `tray.json`, and the last notification with `kill -USR1 "$(cat FOLDER/tray.pid)"`.
+  Both pretend services need `python3-gobject`; their logs, `tray.log` and `secrets.log`, say so.
+- **Close the window with `close.py ID`**, `ID` from `xdotool search --class '^tiller$'`. `xdotool windowquit` wants a window manager.
 - `--page parts` shows every part in every state.
 - **A film is played by the system's player**, through `xdg-open`, out of `FOLDER/cache/tiller/films`. Put a script of that
   name first on `PATH` before `run.sh`, one that writes down what it was given, or the owner's player opens.

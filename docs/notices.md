@@ -4,7 +4,7 @@
 open. The easiest way is **ntfy**, a free app that needs no account.
 
 It is set up on the **Settings** page of the website or the desktop app, on the card **Notices**. The phone apps have no
-such page yet.
+such page yet. To be told on the computer you sit at, see [On your computer](#on-your-computer).
 
 ## ntfy, in a minute
 
@@ -49,6 +49,23 @@ without forgetting it.
 
 A pause is told after ten seconds, so the short ones of timelapse macros stay quiet. If the service or your internet is
 down, `tillerd` tries again for three hours. A print never waits for any of it.
+
+## On your computer
+
+The desktop app tells you with a notification of your computer that a print finished, failed, paused or ran out of
+filament, for every printer in its list. It needs no setting up, and nothing leaves the computer. A press on the notification opens that
+printer.
+
+- **Closing the window leaves tiller in the tray**, or it could tell you nothing. The icon shows how far the print is. Its
+  menu names each printer with its state and opens it, stops one at once, opens tiller and quits it.
+- **Settings, On this computer** turns that off, and the notifications, all or each kind.
+- **What you do in the app yourself is not told**, nor what had already happened when it connected. If a print ended while the
+  connection was gone, you are told once it is back.
+- **A printer that wants a key or a sign-in** may have to be opened once after starting tiller.
+- **GNOME shows no tray of its own.** With the extension *AppIndicator and KStatusNotifierItem Support* it does. Without,
+  closing the window ends tiller, and you are told only while it is open.
+
+Once you quit it, or turn the computer off, only the notices on your phone reach you.
 
 ## Other services
 

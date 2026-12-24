@@ -20,7 +20,8 @@ tiller-macros   = klipper/*.cfg, embedded, what is written into their variables,
                   changed as text to install them, with config + gcode + protocol below it
 tiller-server   = camera + config + files + firmware + gcode + klippy + machine + macros + protocol + store   (tillerd)
 tiller-web      = client + gcode + theme                                  (wasm)
-tiller-desktop  = client + gcode + link + theme                           (tiller)
+tiller-desktop  = client + gcode + link + theme + tray                    (tiller)
+tiller-tray     = nothing of ours
 tiller-mobile   = client + gcode + link + theme   -> android/, ios/
 ```
 
@@ -45,6 +46,8 @@ tiller-mobile   = client + gcode + link + theme   -> android/, ios/
 - **`tiller-macros` is apart so that its tests' template engine stays out of every binary**, and what installs
   the macros gets the very files that were tested. In `tiller-gcode` that engine is behind the feature `rendering`,
   which `tillerd` alone turns on, for a program apart (`gcode-check.md`).
+- **`tiller-tray` is apart from the desktop app** so that its code for Windows and macOS can be checked from Linux, where gpui wants a C
+  compiler for each. It knows icons, menus and notices, and nothing of printers. Its feature `pretend` is a desktop for tests.
 - **Unknown printer objects pass through untouched.** `StatusTree` holds the JSON as it came; a typed
   view (`objects::Heater`) is read out of it where one is needed, and a field Klipper adds breaks nothing.
 

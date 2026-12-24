@@ -31,7 +31,8 @@ paths:
 | Archives | `zip` over `flate2` with `rust_backend` | `flate2` is named by `tiller-files` only to choose its backend |
 | Reading and encoding cameras | the program `ffmpeg` | Every binding links C libraries, and a program that crashes or hangs is only replaced |
 | Decoding H.264 in the desktop app | `rusty_h264-decoder`, driven by `tiller-link` | Pure Rust, and gave the very pictures ffmpeg did on our streams. `openh264` builds C, `rust_h264` took three times as long. Every desktop package includes it, with no feature of the app to leave it out: the owner's decision, patents considered. It does not cover the phones' libraries, so `tiller-link` has it behind `video`, off by default |
-| D-Bus | `zbus` with `tokio` | Pure Rust. The `dbus` crate binds `libdbus` |
+| D-Bus | `zbus`, with `tokio` in `tiller-machine` | Pure Rust. The `dbus` crate binds `libdbus`. `tiller-tray` names no runtime of its own |
+| The tray on Windows and macOS | `tray-icon` without default features | The system's own calls. Its Linux half wants GTK and libappindicator, which is why ours is over `zbus`. `ksni` and `notify-rust` take the bus from the environment (`desktop.md`) |
 | Local time in names, in the quiet time of notices, and in the desktop app | `jiff` | Pure Rust, reads the system's own zone. On Windows it carries the zones, which the system has in another form |
 | Spoolman's events in `tillerd` | `tokio-tungstenite` | The one `tiller-link` uses. `axum` brings an older one with it, for the server's side, and does not offer it to us |
 | MQTT | `rumqttc-v4-next` without features | Pure Rust, small, looked after, and takes a connection of ours, so TLS and what may be reached stay with `WayOut`. `rumqttc` does not and stands still, `paho-mqtt` is C, the others bring macros, UniFFI or are for microcontrollers |

@@ -151,6 +151,7 @@ fn start(folder: &TempDir, cx: &mut TestAppContext) -> Entity<Desk> {
             desk.clone(),
             Shown::Page(Page::Dashboard),
             WindowDecorations::Server,
+            None,
             cx,
         );
         TheWindow::answer(door.open(), cx);
