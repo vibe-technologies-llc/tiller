@@ -3,6 +3,7 @@ mod bounds;
 mod error;
 mod gcode_check;
 mod gcode_file;
+mod import;
 mod job;
 mod job_queue;
 mod key;
@@ -19,6 +20,10 @@ pub use self::{
     error::StoreError,
     gcode_check::GcodeCheck,
     gcode_file::{GcodeFile, GcodeStamp},
+    import::{
+        Brought, BroughtItem, Fate, HistoryBrought, ImportedHistory, NewNumbers, WhatCame,
+        WhenDifferent,
+    },
     job::{Ending, Job, JobEnd, JobOrder, JobQuery, JobTotals},
     job_queue::QueuedJob,
     key::{KeyPath, Namespace},

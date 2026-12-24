@@ -8,7 +8,7 @@ use crate::{
     last_print::LastPrintRow, stopped_klipper::StoppedKlipperRow,
 };
 
-pub const SCHEMA: u32 = 9;
+pub const SCHEMA: u32 = 10;
 
 pub(crate) const ABOUT: TableDefinition<&str, u32> = TableDefinition::new("about");
 pub(crate) const SCHEMA_KEY: &str = "schema";
@@ -27,6 +27,12 @@ pub(crate) const STOPPED_KLIPPER: TableDefinition<(), StoppedKlipperRow> =
 pub(crate) const GCODE_CHECKS: TableDefinition<u128, GcodeCheckRow> =
     TableDefinition::new("gcode_checks");
 pub(crate) const SPOOL_USE: TableDefinition<(), &[u8]> = TableDefinition::new("spool_use");
+pub(crate) const IMPORTED_ITEMS: TableDefinition<(&str, &str), &[u8]> =
+    TableDefinition::new("imported_items");
+pub(crate) const IMPORTED_JOBS: TableDefinition<(&str, u64), ()> =
+    TableDefinition::new("imported_jobs");
+pub(crate) const IMPORTED_TOTALS: TableDefinition<(), &[u8]> =
+    TableDefinition::new("imported_totals");
 
 type Step = fn(&WriteTransaction) -> Result<(), StoreError>;
 
@@ -40,6 +46,7 @@ const STEPS: [Step; SCHEMA as usize] = [
     make_stopped_klipper,
     make_gcode_checks,
     make_spool_use,
+    make_imported,
 ];
 
 pub(crate) fn upgrade(write: &WriteTransaction, found: u32) -> Result<(), StoreError> {
@@ -107,6 +114,14 @@ fn make_spool_use(write: &WriteTransaction) -> Result<(), StoreError> {
     Ok(())
 }
 
+fn make_imported(write: &WriteTransaction) -> Result<(), StoreError> {
+    write.open_table(IMPORTED_ITEMS)?;
+    write.open_table(IMPORTED_JOBS)?;
+    write.open_table(IMPORTED_TOTALS)?;
+
+    Ok(())
+}
+
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Knows {
     pub accounts: bool,
@@ -131,6 +146,7 @@ pub(crate) fn replace_all_but_about(
         replace(to, from, ITEMS)?,
         replace(to, from, GCODE_FILES)?,
         replace(to, from, GCODE_CHECKS)?,
+        replace(to, from, IMPORTED_ITEMS)?,
     ];
 
     if source.jobs {
@@ -139,6 +155,8 @@ pub(crate) fn replace_all_but_about(
             replace(to, from, JOB_DETAILS)?,
             replace(to, from, JOB_TOTALS)?,
             replace(to, from, LAST_JOB)?,
+            replace(to, from, IMPORTED_JOBS)?,
+            replace(to, from, IMPORTED_TOTALS)?,
         ]);
     }
 

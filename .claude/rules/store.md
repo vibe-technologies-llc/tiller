@@ -44,6 +44,7 @@ exposes; everything with a shape of its own gets its own table in `schema.rs`.
 - `spool_use` holds one row: the active spool and the filament not yet reported (`spoolman.md`). It is in no backup, and a restore leaves it as it
   is, since what it says of a spool Spoolman has taken by now. Its JSON gets a default for a field added later, and no step.
 - `jobs`, `job_details`, `job_totals` and `last_job` are the history, below.
+- `imported_items`, `imported_jobs` and `imported_totals` remember what was last brought from a Moonraker, below.
 
 ## Items
 
@@ -72,6 +73,19 @@ exposes; everything with a shape of its own gets its own table in `schema.rs`.
   Moonraker, or a file would show another one's job. At most one job is in progress: a new one interrupts one left over.
 - **Totals are kept, not computed**, so deleting a job leaves them, as in Moonraker. A job counts once, when it ends.
 - `keep_job` writes over a row only if it is the same job, so what was begun before a restore spoils nothing after it.
+
+## What came from a Moonraker
+
+- **`Store::import` is one transaction**: everything comes or nothing. What does not fit (too deep, too large) is
+  told for that item, a fault of the disk ends it all.
+- **Three are compared: ours, theirs, and what was last brought.** Of an item only a fingerprint is kept, of its JSON with sorted
+  keys. What was not touched here follows Moonraker; what was changed or deleted here stays, and is told, unless
+  `WhenDifferent::TakeTheirs`.
+- **A job is known by its file and start**, and `imported_jobs` remembers it also once it is deleted here. One that both recorded, side by
+  side, has the same file and ran at the same time: ours stays and it is not counted again.
+- **Lists go by number, so older jobs need smaller ones.** Ours from the first later one on get new numbers above all given so far, as no
+  number is given twice, and with them `last_job` and the records in `gcode_files`, whose JSON the caller changes.
+- Of the totals only what Moonraker added since the last time is added to ours. Fewer jobs than then means that they were reset there.
 
 ## Backups
 

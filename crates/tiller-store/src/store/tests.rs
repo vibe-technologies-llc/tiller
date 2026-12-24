@@ -845,7 +845,10 @@ fn a_backup_that_knows_no_users_leaves_the_present_ones() {
 
     let restored = bench.store.restore(&backup("older.db")).unwrap();
 
-    assert_eq!(restored.tables, ["items", "gcode_files", "gcode_checks"]);
+    assert_eq!(
+        restored.tables,
+        ["items", "gcode_files", "gcode_checks", "imported_items"]
+    );
     assert_eq!(bench.get("mainsail", "theme").unwrap(), "dark");
     assert_eq!(bench.store.users().unwrap(), [user("ada", Some(1))]);
     assert_eq!(bench.store.api_key().unwrap().as_deref(), Some("key"));

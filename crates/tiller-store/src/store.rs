@@ -121,34 +121,44 @@ impl Store {
         key: &KeyPath,
         value: &Value,
     ) -> Result<(), StoreError> {
+        let write = self.database.begin_write()?;
+
+        self.insert_in(&write, namespace, key, value)?;
+        write.commit()?;
+
+        Ok(())
+    }
+
+    pub(crate) fn insert_in(
+        &self,
+        write: &WriteTransaction,
+        namespace: &Namespace,
+        key: &KeyPath,
+        value: &Value,
+    ) -> Result<(), StoreError> {
         if key.below().len() + nested::depth(value) > DEEPEST {
             return Err(StoreError::TooDeep { limit: DEEPEST });
         }
 
-        let write = self.database.begin_write()?;
-
-        self.make_room_for(&write, namespace)?;
+        self.make_room_for(write, namespace)?;
 
         if key.below().is_empty() {
-            self.write_record(&write, namespace, key, value)?;
-        } else {
-            let mut fields = match record_in(&write.open_table(ITEMS)?, namespace, key)? {
-                Some(Value::Object(fields)) => fields,
-                _ => Map::new(),
-            };
-
-            nested::place(&mut fields, key.below(), value.clone()).map_err(
-                |NotAnObject { depth }| StoreError::NotAnObject {
-                    namespace: namespace.to_string(),
-                    key: key.down_to(depth),
-                },
-            )?;
-            self.write_record(&write, namespace, key, &Value::Object(fields))?;
+            return self.write_record(write, namespace, key, value);
         }
 
-        write.commit()?;
+        let mut fields = match record_in(&write.open_table(ITEMS)?, namespace, key)? {
+            Some(Value::Object(fields)) => fields,
+            _ => Map::new(),
+        };
 
-        Ok(())
+        nested::place(&mut fields, key.below(), value.clone()).map_err(
+            |NotAnObject { depth }| StoreError::NotAnObject {
+                namespace: namespace.to_string(),
+                key: key.down_to(depth),
+            },
+        )?;
+
+        self.write_record(write, namespace, key, &Value::Object(fields))
     }
 
     pub fn remove(&self, namespace: &Namespace, key: &KeyPath) -> Result<Value, StoreError> {
@@ -382,7 +392,7 @@ fn copy_everything(from: &Database, to: &Database) -> Result<(), StoreError> {
     Ok(())
 }
 
-fn record_in(
+pub(crate) fn record_in(
     items: &impl ReadableTable<(&'static str, &'static str), &'static [u8]>,
     namespace: &Namespace,
     key: &KeyPath,

@@ -72,7 +72,7 @@ pub struct JobTotals {
 }
 
 impl JobTotals {
-    fn with(self, job: &Job) -> Self {
+    pub(crate) fn with(self, job: &Job) -> Self {
         Self {
             jobs: self.jobs + 1,
             total_duration: self.total_duration + job.total_duration,
@@ -80,6 +80,40 @@ impl JobTotals {
             filament_used: self.filament_used + job.filament_used,
             longest_total_duration: self.longest_total_duration.max(job.total_duration),
             longest_print_duration: self.longest_print_duration.max(job.print_duration),
+        }
+    }
+
+    pub(crate) fn and(self, added: Self) -> Self {
+        Self {
+            jobs: self.jobs.saturating_add(added.jobs),
+            total_duration: self.total_duration + added.total_duration,
+            print_duration: self.print_duration + added.print_duration,
+            filament_used: self.filament_used + added.filament_used,
+            longest_total_duration: self
+                .longest_total_duration
+                .max(added.longest_total_duration),
+            longest_print_duration: self
+                .longest_print_duration
+                .max(added.longest_print_duration),
+        }
+    }
+
+    pub(crate) fn without(self, counted: Self) -> Self {
+        let longest = |ours: f64, counted: f64| if ours > counted { ours } else { 0.0 };
+
+        Self {
+            jobs: self.jobs.saturating_sub(counted.jobs),
+            total_duration: (self.total_duration - counted.total_duration).max(0.0),
+            print_duration: (self.print_duration - counted.print_duration).max(0.0),
+            filament_used: (self.filament_used - counted.filament_used).max(0.0),
+            longest_total_duration: longest(
+                self.longest_total_duration,
+                counted.longest_total_duration,
+            ),
+            longest_print_duration: longest(
+                self.longest_print_duration,
+                counted.longest_print_duration,
+            ),
         }
     }
 }
@@ -288,6 +322,15 @@ fn put(write: &WriteTransaction, id: Option<u64>, job: &Job) -> Result<u64, Stor
         totals.insert((), now.as_slice())?;
     }
 
+    write_rows(write, id, job)?;
+    write
+        .open_table(LAST_JOB)?
+        .insert((), (newest.max(id), job.end.is_none().then_some(id)))?;
+
+    Ok(id)
+}
+
+pub(crate) fn write_rows(write: &WriteTransaction, id: u64, job: &Job) -> Result<(), StoreError> {
     let row = serde_json::to_vec(job)?;
     let details = serde_json::to_vec(&JobDetails {
         metadata: job.metadata.clone(),
@@ -298,11 +341,8 @@ fn put(write: &WriteTransaction, id: Option<u64>, job: &Job) -> Result<u64, Stor
     write
         .open_table(JOB_DETAILS)?
         .insert(id, details.as_slice())?;
-    write
-        .open_table(LAST_JOB)?
-        .insert((), (newest.max(id), job.end.is_none().then_some(id)))?;
 
-    Ok(id)
+    Ok(())
 }
 
 fn forget_in_progress(
@@ -355,7 +395,9 @@ fn details_in(
     Ok(details.unwrap_or_default())
 }
 
-fn totals_in(totals: &impl ReadableTable<(), &'static [u8]>) -> Result<JobTotals, StoreError> {
+pub(crate) fn totals_in(
+    totals: &impl ReadableTable<(), &'static [u8]>,
+) -> Result<JobTotals, StoreError> {
     let totals = totals
         .get(())?
         .map(|row| serde_json::from_slice(row.value()))

@@ -71,6 +71,30 @@ pub enum StoreError {
 }
 
 impl StoreError {
+    pub fn is_open_elsewhere(&self) -> bool {
+        matches!(
+            self,
+            Self::Open {
+                source: redb::DatabaseError::DatabaseAlreadyOpen,
+                ..
+            }
+        )
+    }
+
+    pub(crate) fn is_about_what_was_given(&self) -> bool {
+        matches!(
+            self,
+            Self::NamespaceUnnamed
+                | Self::NamespaceTooLong { .. }
+                | Self::TooManyNamespaces { .. }
+                | Self::InvalidKey(_)
+                | Self::KeyTooLong { .. }
+                | Self::NotAnObject { .. }
+                | Self::TooDeep { .. }
+                | Self::RecordTooLarge { .. }
+        )
+    }
+
     pub fn is_a_fault_of_the_disk(&self) -> bool {
         matches!(
             self,
