@@ -230,10 +230,10 @@ fn a_price_typed_beside_the_materials_gives_the_cost_of_a_print_and_of_a_span(
 
     assert!(!bench.shows("Cost"));
 
-    bench.until("the prices were read", |_| {
-        server.heard("server.database.get_item") > 0
+    bench.until("the prices were read and open", |bench| {
+        bench.click("Prices");
+        bench.question().is_some()
     });
-    bench.click("Prices");
 
     assert!(bench.question().unwrap().contains("filament"));
 

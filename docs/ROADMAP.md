@@ -22,11 +22,6 @@ what has to land first. Sections are in the order to work through them, and so a
   Mainsail and KlipperScreen run a print through `tillerd`, and
   "upload and print" prints from OrcaSlicer, PrusaSlicer and Cura.
 
-- **[S] A test that opens the prices before they have arrived.** `tiller-desktop`'s
-  `a_price_typed_beside_the_materials_gives_the_cost_of_a_print_and_of_a_span` waits until the pretend server was asked for the
-  prices, not until the app has the answer, and then finds no dialog in about 1 of 100 runs with 48 at once. **Done when** it
-  waits for something the app shows and a thousand runs at once hold.
-
 ## Files and jobs
 
 - **[S] Metadata against real files.** Only OrcaSlicer's own output has been read; the other fixtures were written
