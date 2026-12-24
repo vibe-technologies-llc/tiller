@@ -42,6 +42,7 @@ paths:
 | Comparing secrets | `subtle` | In constant time |
 | Templates of macros | `minijinja`, `minijinja-contrib` with `pycompat` | Pure Rust, close to the Jinja2 Klipper uses, and the latter brings Python's methods on texts |
 | Randomness | `getrandom` | The system's own, no generator between |
+| Being found, and finding, over mDNS | `mdns-sd` with `async` alone | Pure Rust, looks after conflicts of names and networks that change, one thread in `tillerd` and one in the open dialog, under a megabyte. `libmdns` only announces, and `zeroconf` binds Avahi and Bonjour |
 | Outgoing TLS | `rustls` with `ring` | `graviola` needs AES instructions a Pi 4 lacks; `aws-lc` is a heavier C build |
 | Whom outgoing TLS trusts | `webpki-roots` | The same on every system, with nothing Unix-only |
 

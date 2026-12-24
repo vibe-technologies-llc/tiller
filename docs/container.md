@@ -110,7 +110,7 @@ want the port after a reboot. `back` takes a container started by compose away a
 
 The container uses the network of the computer, and that is meant so. Behind a bridge, visitors by way of nginx, over IPv6 or
 from the computer itself come from the bridge's address: `tillerd` cannot tell who is at home, and Mainsail through nginx is
-asked to sign in.
+asked to sign in. Nor could apps find the printer by themselves.
 
 ## Building the image
 

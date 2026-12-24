@@ -39,6 +39,9 @@ trusted_proxies = ["192.168.1.2"]
 
 `force_logins` asks everybody to sign in once there is a user.
 
+`tillerd` announces itself on your network, by the computer's name, so the desktop app and others that look for a Moonraker
+list it without an address typed. `announce = false` under `[server]` keeps it quiet.
+
 [`docs/remote.md`](docs/remote.md) takes you from nothing to your printer behind a login page of Cloudflare's, reached
 from anywhere.
 

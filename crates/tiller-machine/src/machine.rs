@@ -42,6 +42,8 @@ const OLDEST_SAMPLE_TOLD: Duration = Duration::from_secs(2);
 const USUAL_CAN_INTERFACE: &str = "can0";
 const USUAL_KLIPPER: &str = "klipper";
 const USUAL_NAME_OF_OURS: &str = "tillerd";
+const HOST_NAME: &str = "proc/sys/kernel/hostname";
+const MACHINE_ID: &str = "etc/machine-id";
 const NOWHERE: &str = "/dev/null/nowhere";
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -305,6 +307,14 @@ impl Machine {
 
     pub async fn measure(&self, file: MeasuredFile) -> Result<String, MachineError> {
         self.blocking(move |shared| file.read(&shared.tree)).await?
+    }
+
+    pub async fn host_name(&self) -> Result<Option<String>, MachineError> {
+        self.blocking(|shared| shared.tree.line(HOST_NAME)).await
+    }
+
+    pub async fn machine_id(&self) -> Result<Option<String>, MachineError> {
+        self.blocking(|shared| shared.tree.line(MACHINE_ID)).await
     }
 
     pub async fn output_line(

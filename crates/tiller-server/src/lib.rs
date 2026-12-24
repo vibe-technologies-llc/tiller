@@ -6,6 +6,7 @@ mod apart;
 mod api_error;
 mod app;
 mod arguments;
+mod beacon;
 mod caller;
 mod cameras;
 mod checks;
@@ -58,6 +59,7 @@ pub use self::{
     apart::{ApartError, work_apart},
     api_error::ApiError,
     app::App,
+    beacon::{Announcing, BeaconError},
     cameras::streamers::NamedPathError,
     cloudflare::{DoorError, Voucher},
     components::StreamerError,

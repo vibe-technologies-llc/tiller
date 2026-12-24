@@ -16,7 +16,7 @@ use tiller_protocol::{
 };
 use tokio::time::{MissedTickBehavior, interval, sleep};
 
-use crate::{App, RecentLog, WayOut};
+use crate::{Announcing, App, RecentLog, WayOut};
 
 const SAMPLES_BETWEEN_THROTTLE_CHECKS: u32 = 10;
 const THE_PROGRAM_THAT_RUNS: &str = "/proc/self/exe";
@@ -27,6 +27,7 @@ pub struct Host {
     home: Option<PathBuf>,
     log: RecentLog,
     way_out: WayOut,
+    announcing: Announcing,
     has_the_usual_programs: bool,
     own_program: Option<PathBuf>,
     priority_of_programs: Priority,
@@ -40,6 +41,7 @@ impl Host {
             home: None,
             log: RecentLog::default(),
             way_out: WayOut::Nowhere,
+            announcing: Announcing::Nowhere,
             has_the_usual_programs: true,
             own_program: None,
             priority_of_programs: Priority::default(),
@@ -63,6 +65,11 @@ impl Host {
     #[must_use]
     pub fn with_way_out(self, way_out: WayOut) -> Self {
         Self { way_out, ..self }
+    }
+
+    #[must_use]
+    pub fn with_announcing(self, announcing: Announcing) -> Self {
+        Self { announcing, ..self }
     }
 
     #[must_use]
@@ -117,6 +124,7 @@ impl Host {
             home: home_folder(),
             log: RecentLog::default(),
             way_out: WayOut::Internet,
+            announcing: Announcing::TheNetwork,
             has_the_usual_programs: true,
             own_program: Some(PathBuf::from(THE_PROGRAM_THAT_RUNS)),
             priority_of_programs: Priority::default(),
@@ -126,6 +134,10 @@ impl Host {
 
     pub(crate) fn way_out(&self) -> &WayOut {
         &self.way_out
+    }
+
+    pub(crate) fn announcing(&self) -> Announcing {
+        self.announcing
     }
 
     pub fn machine(&self) -> &Machine {

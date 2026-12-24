@@ -5,6 +5,7 @@ mod bridge;
 mod cameras;
 mod commands;
 mod database;
+mod found;
 mod history;
 mod host;
 mod jobs;

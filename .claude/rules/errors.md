@@ -9,7 +9,7 @@
   given to a streamer, `StreamerError`, why a streamer showed nothing, `DeliveryError`, why a notice did not arrive,
   `PowerError`, a power device that is not switched, with `DeviceTrouble`, why it did not answer, and `CalledOff`, why the print waiting for it
   was not started, `SpoolmanError`, why a request was not passed on to Spoolman, with `SpoolmanTrouble`, why it gave no
-  answer, `SensorTrouble`, why a sensor gave no value, `TimelapseError`, why a frame or a video was not made, `ApartError`, why a file was not checked or a macro not tried out, and `RegistryError`, a mistake in our own wiring. `tiller-client` has `CloudflareError` beside
+  answer, `BeaconError`, why the printer is not announced, `SensorTrouble`, why a sensor gave no value, `TimelapseError`, why a frame or a video was not made, `ApartError`, why a file was not checked or a macro not tried out, and `RegistryError`, a mistake in our own wiring. `tiller-client` has `CloudflareError` beside
   `SessionError`, for a sign-in that did not come about.
 - `ConfigFault` in `tiller-macros` is what is wrong in a configuration read there. It is told beside what was found and ends nothing.
 - One variant per failure, named for what went wrong, carrying typed data: `NewerSchema { found,

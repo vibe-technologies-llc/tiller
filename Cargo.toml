@@ -93,6 +93,7 @@ jiff = {
     features = ["std", "tz-system", "tzdb-zoneinfo"]
 }
 leptos = { version = "0.8.23", default-features = false, features = ["csr"] }
+mdns-sd = { version = "0.23.1", default-features = false, features = ["async"] }
 memchr = "2.8.4"
 mime_guess = { version = "2.0.5", default-features = false }
 minijinja = {

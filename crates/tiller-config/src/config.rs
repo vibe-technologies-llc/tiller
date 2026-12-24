@@ -40,6 +40,7 @@ pub struct ServerSection {
     pub address: IpAddr,
     pub port: u16,
     pub web_port: Option<u16>,
+    pub announce: bool,
     pub allowed_origins: Vec<OriginPattern>,
     pub allowed_hosts: Vec<HostPattern>,
 }
@@ -50,6 +51,7 @@ impl Default for ServerSection {
             address: IpAddr::V6(Ipv6Addr::UNSPECIFIED),
             port: 7125,
             web_port: None,
+            announce: true,
             allowed_origins: Vec::new(),
             allowed_hosts: Vec::new(),
         }
@@ -160,6 +162,17 @@ mod tests {
             Config::load(&folder.path().join("tiller.toml")).unwrap(),
             Config::default()
         );
+    }
+
+    #[test]
+    fn a_printer_is_announced_until_its_owner_says_no() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("tiller.toml");
+
+        fs::write(&path, "[server]\nannounce = false\n").unwrap();
+
+        assert!(!Config::load(&path).unwrap().server.announce);
+        assert!(ServerSection::default().announce);
     }
 
     #[test]

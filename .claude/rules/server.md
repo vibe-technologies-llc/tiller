@@ -128,6 +128,27 @@ only for a parameter typed `Value`, which gets what was sent.
   it does. Moonraker takes a GET for some of it; clients that send one get a 405.
 - **A credential is a `Secret`**, which does not print. Parameters and error texts are not logged.
 
+## Being found
+
+`beacon.rs` announces `tillerd` as `_moonraker._tcp.local`, as Moonraker's component `zeroconf` does (`zeroconf.py` is the
+reference), so that apps list the printer without an address typed.
+
+- **`Host` says where**, as it does for `WayOut`: `Announcing::TheNetwork` for `App::new` alone, `Nowhere` for `App::assemble`, and a
+  test brings `OnlyThisComputer` with a UDP port of its own, over loopback. So no test announces anything to anybody. By hand it is tried
+  in a network of its own: `unshare -rn`, an interface of the kind `dummy`, and both ends in there.
+- **Announced where it listens**: on every network but loopback, over IPv4 alone behind `0.0.0.0`, on the one network of a
+  single address, and not at all behind a loopback address or with `server.announce = false`.
+- **The name is `Tiller @ HOST`, or `Tiller PORT @ HOST` on another port than 7125**, so two printers of one host differ. One that is taken gets a
+  number from the library, as mDNS asks. The records are Moonraker's: `uuid`, `https_port`, `version`, `route_prefix`.
+- **The host behind it is `tiller-HOST.local`, one for each `tillerd`**, never `HOST.local`. That one belongs to the computer's own
+  responder, which would take ours for a rival and rename the computer; and one `tillerd` leaving would take a shared one away from the other.
+- **Nothing of the person's is told but the host's name.** `uuid` is a hash of the machine's ID and the data folder, the same after each start and
+  kept nowhere.
+- **No failure stops anything**: no multicast, a container without it, a port held by somebody else are warnings. The
+  library watches for networks that come and go.
+- **It says goodbye at the end**, within `Limits::farewell` and after everything worth more, so apps drop the printer at once.
+- Being found lets nobody in: `Access` and `hosts.rs` decide as ever.
+
 ## The door to Cloudflare
 
 `cloudflared`, the owner's, carries requests from Cloudflare to `tillerd`. Cloudflare Access signs each one it let through,

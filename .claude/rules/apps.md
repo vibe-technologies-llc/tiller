@@ -331,6 +331,18 @@ transport and keeps to the same rules.
 - **An address without a scheme takes no path**, since `http` and `https` would be equally likely. With a path the
   port is the scheme's own; without one `http` means Moonraker's 7125.
 
+# Found on the network
+
+- **`Nearby` takes what was announced as `_moonraker._tcp` and says what is offered**: the order, the words, one line for each address, at
+  most `Nearby::MOST`. An app only brings the sightings. The website has none, since a browser gives a page no mDNS.
+- **An announcement is an outsider's text.** Its name loses what is not seen (controls, marks that turn the direction, zero width), is cut at 64
+  letters and is shown as text. The address is made from the IP address and the port, never from a name that was announced. Anybody
+  on the network can announce anything, so the address stands beside the name and nothing is connected to before a press.
+- **IPv4 at home first**, then other IPv4, then IPv6. A link-local IPv6 address needs a zone, which an `Address` has no place for.
+- **One behind a `route_prefix` is not offered**, since that is a path in an outsider's words. It is typed.
+- **A printer is saved with its IP address**, which a router may give to another later. A name would not do: ours goes with
+  `tillerd`, and not every system finds `.local`.
+
 # At home and away
 
 A printer has one address at home and may have one more outside, behind Cloudflare Access. `LinkOptions::address` is the first,
