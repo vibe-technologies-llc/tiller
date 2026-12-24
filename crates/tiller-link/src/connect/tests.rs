@@ -4,7 +4,7 @@ use futures_util::{SinkExt as _, StreamExt as _};
 use rcgen::{CertificateParams, CertifiedKey, KeyPair, date_time_ymd, generate_simple_self_signed};
 use tokio::{
     io::{AsyncReadExt as _, AsyncWriteExt as _},
-    net::TcpListener,
+    net::{TcpListener, TcpSocket},
     task::JoinHandle,
 };
 use tokio_rustls::{
@@ -204,11 +204,14 @@ async fn a_server_without_encryption_is_told_apart() {
 
 #[tokio::test]
 async fn an_address_where_nothing_listens_refuses() {
-    let (listener, port) = listener().await;
+    let bound_but_not_listening = TcpSocket::new_v4().unwrap();
 
-    drop(listener);
+    bound_but_not_listening
+        .bind("127.0.0.1:0".parse().unwrap())
+        .unwrap();
 
-    let problem = problem_at(&format!("127.0.0.1:{port}")).await;
+    let address = bound_but_not_listening.local_addr().unwrap();
+    let problem = problem_at(&address.to_string()).await;
 
     assert!(matches!(problem, LinkError::Refused(_)));
 }

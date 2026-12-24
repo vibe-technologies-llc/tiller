@@ -13,9 +13,12 @@ use tiller_link::{LinkError, Standing, Timing};
 use tokio::{sync::Notify, time::timeout};
 use tokio_tungstenite::tungstenite::Message;
 
-use crate::pretend::{
-    NEVER, PATIENCE, PretendServer, SCRIPT, is_live, is_waiting, link_to, nozzle, phase, quick,
-    until,
+use crate::{
+    held_port::HeldPort,
+    pretend::{
+        NEVER, PATIENCE, PretendServer, SCRIPT, is_live, is_waiting, link_to, nozzle, phase, quick,
+        until,
+    },
 };
 
 #[tokio::test]
@@ -70,9 +73,9 @@ async fn the_standing_and_the_session_are_always_read_of_one_moment() {
 
 #[tokio::test]
 async fn a_server_that_goes_away_is_followed_again_when_it_is_back() {
-    let server = PretendServer::start().await;
-    let port = server.port;
-    let (link, updates) = link_to(port, quick());
+    let port = HeldPort::take();
+    let server = PretendServer::start_at(&port).await;
+    let (link, updates) = link_to(port.number, quick());
 
     let client = server.accept_and_open().await;
 
@@ -85,7 +88,7 @@ async fn a_server_that_goes_away_is_followed_again_when_it_is_back() {
 
     assert_eq!(phase(&link), Phase::Offline);
 
-    let server = PretendServer::start_at(port).await;
+    let server = PretendServer::start_at(&port).await;
     let mut client = server.accept_and_open().await;
 
     client.heat_to(60.0).await;
@@ -130,12 +133,8 @@ async fn a_call_in_flight_is_reported_lost_and_never_sent_again() {
 
 #[tokio::test]
 async fn nothing_is_kept_for_later_while_there_is_no_connection() {
-    let server = PretendServer::start().await;
-    let port = server.port;
-
-    drop(server);
-
-    let (link, updates) = link_to(port, quick());
+    let port = HeldPort::take();
+    let (link, updates) = link_to(port.number, quick());
 
     until(&link, &updates, is_waiting).await;
 

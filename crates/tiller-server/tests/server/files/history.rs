@@ -201,6 +201,7 @@ async fn every_way_a_print_ends_has_its_word() {
     ended(&printer, 2).await;
 
     prints(&printer, "job/now.gcode", 3).await;
+    printer.knows_the_process_that_prints().await;
     printer.klipper().vanish().unwrap();
     printer.reaches(KlippyState::Disconnected).await;
     is_still_held_after_many_looks(&printer).await;
@@ -286,11 +287,14 @@ async fn a_print_whose_klipper_went_while_we_were_away_is_interrupted() {
     let printer = beside(&computer).await;
 
     prints(&printer, "job/now.gcode", 1).await;
+    printer.knows_the_process_that_prints().await;
     printer.klipper().vanish().unwrap();
     printer.reaches(KlippyState::Disconnected).await;
-    computer.boots("second boot");
 
-    let printer = printer.started_anew_on(computer.host(), attentive()).await;
+    let stopped = printer
+        .stopped_while(|_klipper| computer.boots("second boot"))
+        .await;
+    let printer = stopped.started(computer.host(), attentive()).await;
     let jobs = ended(&printer, 1).await;
 
     assert_eq!(jobs[0]["status"], "interrupted");
@@ -301,6 +305,30 @@ async fn a_print_whose_klipper_went_while_we_were_away_is_interrupted() {
     printer.sees_job(JobState::Standby).await;
 
     assert_eq!(listed(&printer).await, jobs);
+}
+
+#[tokio::test]
+async fn a_job_whose_end_was_not_written_before_we_went_away_is_ended_without_klipper() {
+    let computer = Computer::that_sees_klipper();
+    let printer = beside(&computer).await;
+
+    prints(&printer, "job/now.gcode", 1).await;
+    printer.knows_the_process_that_prints().await;
+    printer.klipper().vanish().unwrap();
+    printer.reaches(KlippyState::Disconnected).await;
+    computer.loses_klipper();
+
+    let written = ended(&printer, 1).await;
+    let stopped = printer.stopped_while(|_klipper| {}).await;
+
+    stopped.takes_back_the_end_of_the_last_job();
+
+    let printer = stopped.started(computer.host(), attentive()).await;
+    let jobs = ended(&printer, 1).await;
+
+    assert_eq!(written[0]["status"], "klippy_disconnect");
+    assert_eq!(jobs[0]["job_id"], written[0]["job_id"]);
+    assert_eq!(jobs[0]["status"], "interrupted");
 }
 
 #[tokio::test]

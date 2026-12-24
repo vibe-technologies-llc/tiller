@@ -10,6 +10,8 @@ use tiller_store::{KnownProcess, LastPrint};
 
 use super::{CurrentPrint, PrintStage, file_shown_in};
 
+const OVER_BY_ANY_CLOCK: f64 = f64::NEG_INFINITY;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Told {
     Print(CurrentPrint),
@@ -70,9 +72,10 @@ pub struct Memory {
     last_id: u64,
     starts: BTreeMap<u64, PathBuf>,
     starter: Option<Starter>,
-    has_let_go: bool,
+    let_go: Option<LastPrint>,
     klipper: Option<KnownProcess>,
     last: Option<LastPrint>,
+    told_by: Option<u32>,
     on_disk: Option<LastPrint>,
     was_not_saved: bool,
 }
@@ -90,11 +93,12 @@ impl Memory {
         let told = Told::by(snapshot);
 
         if matches!(told, Told::Print(_) | Told::NoPrint) {
-            self.has_let_go = false;
+            self.let_go = None;
         }
 
         match told {
             Told::Print(print) => {
+                self.told_by = snapshot.klippers_process();
                 self.last = Some(LastPrint {
                     file: name_of(print.file.as_ref()),
                     klipper: self.klipper_met_in(snapshot),
@@ -123,6 +127,13 @@ impl Memory {
     }
 
     pub fn meet(&mut self, klipper: Option<KnownProcess>) {
+        if let (Some(last), Some(known)) = (&mut self.last, &klipper)
+            && last.klipper.is_none()
+            && self.told_by == Some(known.id)
+        {
+            last.klipper = Some(known.clone());
+        }
+
         self.klipper = klipper;
     }
 
@@ -179,17 +190,19 @@ impl Memory {
 
     pub fn let_go(&mut self, print: &LastPrint, snapshot: &Snapshot) {
         if Told::by(snapshot) == Told::OutOfReach && self.last.as_ref() == Some(print) {
-            self.last = None;
-            self.has_let_go = true;
+            self.let_go = self.last.take().map(|last| LastPrint {
+                out_of_reach_since: Some(OVER_BY_ANY_CLOCK),
+                ..last
+            });
         }
     }
 
     pub fn has_let_go(&self) -> bool {
-        self.has_let_go
+        self.let_go.is_some()
     }
 
     pub fn is_on_disk(&self) -> bool {
-        !self.was_not_saved && self.last == self.on_disk
+        !self.was_not_saved && self.until_klipper_speaks() == self.on_disk.as_ref()
     }
 
     pub fn was_not_saved(&mut self) {
@@ -198,8 +211,12 @@ impl Memory {
 
     pub fn hand_to_disk(&mut self) -> Option<LastPrint> {
         self.was_not_saved = false;
-        self.on_disk.clone_from(&self.last);
-        self.last.clone()
+        self.on_disk = self.until_klipper_speaks().cloned();
+        self.on_disk.clone()
+    }
+
+    fn until_klipper_speaks(&self) -> Option<&LastPrint> {
+        self.last.as_ref().or(self.let_go.as_ref())
     }
 
     fn starting(&self) -> Option<CurrentPrint> {
@@ -307,6 +324,45 @@ mod tests {
     }
 
     #[test]
+    fn what_was_let_go_is_let_go_again_after_a_restart_until_klipper_speaks() {
+        let away = Snapshot::default();
+        let mut memory = Memory::default();
+
+        memory.learn(&printing(812));
+
+        let looked_at = memory.out_of_reach_at(20.0, &away).unwrap();
+
+        memory.let_go(&looked_at, &away);
+
+        let mut memory = Memory::from_disk(memory.hand_to_disk());
+
+        assert!(!memory.has_let_go());
+
+        let looked_at_before_any_clock_was_set = memory.out_of_reach_at(1.0, &away).unwrap();
+
+        assert_eq!(
+            looked_at_before_any_clock_was_set,
+            LastPrint {
+                out_of_reach_since: Some(OVER_BY_ANY_CLOCK),
+                ..looked_at
+            }
+        );
+
+        memory.let_go(&looked_at_before_any_clock_was_set, &away);
+
+        assert!(memory.has_let_go());
+        assert!(memory.is_on_disk());
+
+        memory.learn(&Snapshot {
+            state: KlippyState::Startup,
+            ..Snapshot::default()
+        });
+
+        assert!(!memory.has_let_go());
+        assert_eq!(memory.hand_to_disk(), None);
+    }
+
+    #[test]
     fn who_started_a_print_is_told_once_and_only_of_that_file() {
         let mut memory = Memory::default();
         let ada = || Some("ada".to_owned());
@@ -325,6 +381,22 @@ mod tests {
         memory.forget_starter(refused);
 
         assert_eq!(memory.take_starter_of("a.gcode"), None);
+    }
+
+    #[test]
+    fn a_klipper_met_only_after_it_went_is_still_the_one_that_told_of_the_print() {
+        let away = Snapshot::default();
+        let mut memory = Memory::default();
+
+        memory.learn(&printing(812));
+
+        let mut klipper_of_the_print = |met| {
+            memory.meet(Some(klipper(met)));
+            memory.out_of_reach_at(20.0, &away).unwrap().klipper
+        };
+
+        assert_eq!(klipper_of_the_print(900), None);
+        assert_eq!(klipper_of_the_print(812), Some(klipper(812)));
     }
 
     #[test]

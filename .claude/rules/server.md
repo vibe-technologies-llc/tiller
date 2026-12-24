@@ -197,6 +197,10 @@ WebSocket upgrades included, in `Cf-Access-Jwt-Assertion`. `docs/remote.md` is t
   Klipper's process every second while the link is down. A process still there holds the print without end: the
   way out is ending it on the host. One out of sight is given `Limits::print_out_of_sight`, by the wall clock, which a
   restart does not extend.
+- **A print that was let go stays in the store until Klipper speaks again**, marked as over by any clock. The history and the notices
+  write its end on their own, and `tillerd` may stop before they have: the next one lets it go again at its first look, so
+  no job is left open until Klipper is back. The process that told of a print counts as its own even if it was identified
+  only after the link was gone.
 - **`print.start` is refused while a print is on**, by us: Klipper's `SD busy` waits behind the command being
   printed, and would become a late start if the print ended with it.
 - **An upload with `print=true` calls `printer.print.start`** once it is stored, gate included. Whatever refuses the

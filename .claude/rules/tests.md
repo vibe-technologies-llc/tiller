@@ -16,6 +16,16 @@ The whole suite takes seconds, and stays that way.
   still open keeps `tillerd` waiting for its farewell: drop it before stopping or restarting.
 - **A test that shows nothing happens** waits for something sent after it, not for a time. Where only time can tell,
   the wait is as short as the machine allows.
+- **A test may not count on what happens beside it**: many run at once, and then another task or process comes first.
+  - A pretend server that goes away and comes back listens at a `HeldPort`, and so does whatever a test needs nobody to
+    listen at. A socket bound with `SO_REUSEADDR` that never listens keeps the port from everybody else, refuses connections
+    like an absent server, and lets our own listener bind beside it. Only Linux allows the two, so elsewhere the port is
+    free meanwhile. A port let go of and bound again later may be another test's by then.
+  - Notifications of different kinds have no order (klippy.md). `Client::hears` drops what comes before the one it waits for, so a test
+    that also follows a status uses `hears_while_following`.
+  - What is to happen while `tillerd` is away goes into `Printer::stopped_while`. Before the stop it is still seen.
+  - A Klipper is ended in a test only after `knows_the_process_that_prints`: one nobody has looked at yet is out of sight, not gone.
+  - A request heard by a pretend server is not yet an answer the app has. Wait for what the app shows.
 - **What is costly to make is made once**: a `LazyLock` for a compiled template or a pattern of `proptest`, the primes in
   `tests/server/access/primes.rs` for RSA keys. Those keys are for tests alone and sign nothing real.
 - **A test named `within_a_second` measures**, so nextest runs it alone, and first, while nothing has to be waited for.

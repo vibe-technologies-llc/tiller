@@ -22,16 +22,13 @@ what has to land first. Sections are in the order to work through them, and so a
   Mainsail and KlipperScreen run a print through `tillerd`, and
   "upload and print" prints from OrcaSlicer, PrusaSlicer and Cura.
 
-- **[S] A port taken while the pretend server is away.** `Server::come_back` in `tiller-desktop`'s tests binds the port it
-  had, which another test's process may get meanwhile: with a few dozen at once one run in some hundred fails with
-  "Address already in use". **Done when** a test that goes away and comes back passes a few thousand times side by side.
+- **[S] A test that opens the prices before they have arrived.** `tiller-desktop`'s
+  `a_price_typed_beside_the_materials_gives_the_cost_of_a_print_and_of_a_span` waits until the pretend server was asked for the
+  prices, not until the app has the answer, and then finds no dialog in about 1 of 100 runs with 48 at once. **Done when** it
+  waits for something the app shows and a thousand runs at once hold.
 
 ## Files and jobs
 
-- **[S] Two tests of a Klipper that goes and comes back fail under load.** With 48 at once,
-  `files::history::a_print_whose_klipper_went_while_we_were_away_is_interrupted` waits in vain for the job in about 5 of 100 runs, and
-  `printer::status::a_subscription_goes_on_after_klipper_restarted` for its news in about 1 of 1000: either the tests miss
-  something or `tillerd` does. **Done when** the reasons are known and a thousand runs of each at once hold.
 - **[S] Metadata against real files.** Only OrcaSlicer's own output has been read; the other fixtures were written
   from Moonraker's patterns. Slice one model in each of Cura, PrusaSlicer, SuperSlicer, BambuStudio, Simplify3D,
   ideaMaker, KiriMoto and IceSL. **Done when** each gives what Moonraker gives, or a rule says why not.

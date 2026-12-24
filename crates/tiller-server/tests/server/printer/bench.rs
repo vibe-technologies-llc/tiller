@@ -27,6 +27,7 @@ pub const PATIENCE: Duration = Duration::from_secs(8);
 pub const SUBSCRIBE: &str = "printer.objects.subscribe";
 pub const SCRIPT: &str = "printer.gcode.script";
 
+const STATUS_UPDATE: &str = "notify_status_update";
 const LONGEST_WAIT: Duration = Duration::from_secs(600);
 
 pub struct Bench {
@@ -366,6 +367,20 @@ impl Client {
         self.is_sent(method).await["params"].take()
     }
 
+    pub async fn hears_while_following(&mut self, method: &str, seen: &mut StatusTree) {
+        loop {
+            let mut message = self.next_notification().await;
+
+            if message["method"] == method {
+                return;
+            }
+
+            if message["method"] == STATUS_UPDATE {
+                seen.merge(update_in(message["params"].take()).0);
+            }
+        }
+    }
+
     pub async fn is_sent(&mut self, method: &str) -> Value {
         loop {
             let message = self.next_notification().await;
@@ -390,7 +405,7 @@ impl Client {
     }
 
     pub async fn next_update(&mut self) -> (StatusTree, f64) {
-        serde_json::from_value(self.hears("notify_status_update").await).unwrap()
+        update_in(self.hears(STATUS_UPDATE).await)
     }
 
     pub async fn follow(&mut self, seen: &mut StatusTree, holds: impl Fn(&StatusTree) -> bool) {
@@ -413,6 +428,10 @@ impl Client {
     pub async fn leave(mut self) {
         self.socket.close(None).await.unwrap();
     }
+}
+
+fn update_in(params: Value) -> (StatusTree, f64) {
+    serde_json::from_value(params).unwrap()
 }
 
 pub fn status(value: Value) -> StatusTree {

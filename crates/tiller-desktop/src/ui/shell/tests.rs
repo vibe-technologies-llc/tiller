@@ -1,6 +1,7 @@
 mod assistant;
 mod console;
 mod dashboard;
+mod held_port;
 mod history;
 mod home_and_away;
 mod roads;
@@ -143,16 +144,23 @@ impl Bench {
     }
 
     fn click(&mut self, selector: &'static str) {
+        assert!(
+            self.click_if_still_shown(selector),
+            "{selector:?} is not on the screen"
+        );
+    }
+
+    fn click_if_still_shown(&mut self, selector: &'static str) -> bool {
         self.settle();
 
-        let bounds = self
-            .window
-            .debug_bounds(selector)
-            .unwrap_or_else(|| panic!("{selector:?} is not on the screen"));
+        let Some(bounds) = self.window.debug_bounds(selector) else {
+            return false;
+        };
 
         self.window
             .simulate_click(bounds.center(), Modifiers::default());
         self.settle();
+        true
     }
 
     fn press(&mut self, keys: &'static str) {
@@ -478,8 +486,11 @@ fn a_server_that_restarts_is_followed_again_and_meanwhile_the_last_known_is_old(
     assert!(bench.shows("banner"));
 
     bench.click("emergency-stop");
+    bench.until("another try is offered", |bench| bench.shows("Try now"));
     server.come_back();
-    bench.click("Try now");
+
+    let _not_if_the_app_was_quicker = bench.click_if_still_shown("Try now");
+
     bench.until("the printer is followed", |bench| {
         bench.phase() == Some(Phase::Live)
     });

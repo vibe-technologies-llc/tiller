@@ -1,7 +1,7 @@
 use std::{
     fs,
     io::{Read as _, Write as _},
-    net::{TcpListener, TcpStream},
+    net::TcpStream,
     path::Path,
     process::{Child, Command},
     thread::sleep,
@@ -9,6 +9,7 @@ use std::{
 };
 
 use rustix::process::{Pid, Signal, kill_process};
+use tokio::net::TcpSocket;
 
 const PATIENCE: Duration = Duration::from_secs(20);
 const RESTARTS_IN_A_ROW: u32 = 20;
@@ -23,12 +24,23 @@ impl Drop for Program {
     }
 }
 
-fn free_port() -> u16 {
-    TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port()
+struct HeldPort {
+    number: u16,
+    _held: TcpSocket,
+}
+
+impl HeldPort {
+    fn take() -> Self {
+        let held = TcpSocket::new_v4().unwrap();
+
+        held.set_reuseaddr(true).unwrap();
+        held.bind("127.0.0.1:0".parse().unwrap()).unwrap();
+
+        Self {
+            number: held.local_addr().unwrap().port(),
+            _held: held,
+        }
+    }
 }
 
 fn configure(folder: &Path, port: u16) {
@@ -81,7 +93,8 @@ fn until<T>(what: &str, look: impl Fn() -> Option<T>) -> T {
 #[test]
 fn a_restart_reads_the_configuration_again_in_the_same_process_and_a_signal_still_ends_it() {
     let folder = tempfile::tempdir().unwrap();
-    let [before, after] = [free_port(), free_port()];
+    let ports = [HeldPort::take(), HeldPort::take()];
+    let [before, after] = ports.each_ref().map(|port| port.number);
 
     configure(folder.path(), before);
 
@@ -139,6 +152,7 @@ fn a_restart_reads_the_configuration_again_in_the_same_process_and_a_signal_stil
 fn a_link_that_would_open_too_much_keeps_it_from_starting_and_says_why() {
     let folder = tempfile::tempdir().unwrap();
     let data = folder.path().join("data");
+    let port = HeldPort::take();
 
     fs::create_dir(&data).unwrap();
 
@@ -147,7 +161,7 @@ fn a_link_that_would_open_too_much_keeps_it_from_starting_and_says_why() {
         (&data, "holds"),
         (&data.join("database"), "reserved path 'database'"),
     ] {
-        configure_linking_to(folder.path(), free_port(), &[listed]);
+        configure_linking_to(folder.path(), port.number, &[listed]);
 
         let ended = Command::new(env!("CARGO_BIN_EXE_tillerd"))
             .arg("--config")

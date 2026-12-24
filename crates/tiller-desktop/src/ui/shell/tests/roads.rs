@@ -15,13 +15,13 @@ use tokio::{
     time::sleep,
 };
 
-use super::server::Server;
+use super::{held_port::HeldPort, server::Server};
 
-const UNTIL_THE_PORT_IS_FREE: Duration = Duration::from_secs(5);
+const UNTIL_NOBODY_LISTENS: Duration = Duration::from_secs(5);
 const LARGEST_HEAD: usize = 16 * 1024;
 
 pub struct Road {
-    port: u16,
+    port: HeldPort,
     leads_to: u16,
     guard: Option<Arc<Mutex<Guard>>>,
     running: Option<Runtime>,
@@ -55,7 +55,7 @@ impl Road {
 
     fn to(server: &Server, guard: Option<Arc<Mutex<Guard>>>) -> Self {
         let mut road = Self {
-            port: 0,
+            port: HeldPort::take(),
             leads_to: server.address().port(),
             guard,
             running: None,
@@ -66,7 +66,7 @@ impl Road {
     }
 
     pub fn address(&self) -> Address {
-        format!("127.0.0.1:{}", self.port).parse().unwrap()
+        format!("127.0.0.1:{}", self.port.number).parse().unwrap()
     }
 
     pub fn guard<T>(&self, look: impl FnOnce(&mut Guard) -> T) -> T {
@@ -75,7 +75,7 @@ impl Road {
 
     pub fn go_away(&mut self) {
         if let Some(running) = self.running.take() {
-            running.shutdown_timeout(UNTIL_THE_PORT_IS_FREE);
+            running.shutdown_timeout(UNTIL_NOBODY_LISTENS);
         }
     }
 
@@ -86,13 +86,10 @@ impl Road {
             .build()
             .unwrap();
         let listener = runtime
-            .block_on(TcpListener::bind(("127.0.0.1", self.port)))
+            .block_on(TcpListener::bind(("127.0.0.1", self.port.number)))
             .unwrap();
-        let (leads_to, guard) = (self.leads_to, self.guard.clone());
-
-        self.port = listener.local_addr().unwrap().port();
-
-        let port = self.port;
+        let (port, leads_to) = (self.port.number, self.leads_to);
+        let guard = self.guard.clone();
 
         runtime.spawn(async move {
             while let Ok((stream, _)) = listener.accept().await {

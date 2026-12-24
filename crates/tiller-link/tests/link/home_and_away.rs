@@ -5,9 +5,10 @@ use tiller_client::{
 };
 use tiller_link::{Link, LinkError, LinkOptions, PassNews, SignIn, Standing, Timing, Updates};
 use tiller_protocol::calls::server::ClientKind;
-use tokio::{net::TcpListener, time::timeout};
+use tokio::time::timeout;
 
 use crate::{
+    held_port::HeldPort,
     pretend::{
         HARDWARE, HOSTNAME, NEVER, PATIENCE, PretendServer, SCRIPT, is_live, is_waiting, quick,
         until,
@@ -57,12 +58,6 @@ async fn a_pass(access: &PretendAccess) -> CloudflarePass {
     timeout(PATIENCE, sign_in.finish()).await.unwrap().unwrap()
 }
 
-async fn a_port_nobody_is_at() -> u16 {
-    let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
-
-    listener.local_addr().unwrap().port()
-}
-
 fn is_live_at(place: Place) -> impl Fn(&Link) -> bool {
     move |link| is_live(link) && link.standing().place() == Some(place)
 }
@@ -90,12 +85,12 @@ async fn home_gone_then_the_tunnel_then_home_again_and_no_command_goes_out_twice
 
     let pass = a_pass(&access).await;
     let token = pass.token().clone();
-    let home = PretendServer::start().await;
-    let port = home.port;
+    let port = HeldPort::take();
+    let home = PretendServer::start_at(&port).await;
 
     let (link, updates) = Link::start(LinkOptions {
         pass: Some(pass),
-        ..options(port, &access)
+        ..options(port.number, &access)
     })
     .unwrap();
 
@@ -138,7 +133,7 @@ async fn home_gone_then_the_tunnel_then_home_again_and_no_command_goes_out_twice
 
     assert_eq!(away.next_request().await["method"], SCRIPT);
 
-    let home = PretendServer::start_at(port).await;
+    let home = PretendServer::start_at(&port).await;
     let mut at_home = home.accept().await;
 
     let opening_at_home = at_home.answer_until(LAST_AT_OPENING).await;
@@ -171,11 +166,11 @@ async fn the_connection_left_behind_is_closed_with_a_goodbye() {
     let mut access = PretendAccess::start().await;
 
     let pass = a_pass(&access).await;
-    let port = a_port_nobody_is_at().await;
+    let port = HeldPort::take();
 
     let (link, updates) = Link::start(LinkOptions {
         pass: Some(pass),
-        ..options(port, &access)
+        ..options(port.number, &access)
     })
     .unwrap();
 
@@ -183,7 +178,7 @@ async fn the_connection_left_behind_is_closed_with_a_goodbye() {
 
     until(&link, &updates, is_live_at(Place::Away)).await;
 
-    let home = PretendServer::start_at(port).await;
+    let home = PretendServer::start_at(&port).await;
     let _at_home = home.accept_and_open().await;
 
     assert!(away.is_told_goodbye().await);
@@ -263,9 +258,10 @@ async fn a_token_that_ended_is_renewed_and_the_app_is_told_the_new_one() {
 
     access.set(|state| state.token_lasts = 900);
 
+    let nobody = HeldPort::take();
     let (link, updates) = Link::start(LinkOptions {
         pass: Some(pass),
-        ..options(a_port_nobody_is_at().await, &access)
+        ..options(nobody.number, &access)
     })
     .unwrap();
 
@@ -289,9 +285,10 @@ async fn a_session_that_ends_asks_for_a_sign_in_and_goes_on_with_the_new_pass() 
 
     let pass = a_pass(&access).await;
 
+    let nobody = HeldPort::take();
     let (link, updates) = Link::start(LinkOptions {
         pass: Some(pass),
-        ..options(a_port_nobody_is_at().await, &access)
+        ..options(nobody.number, &access)
     })
     .unwrap();
 
@@ -344,10 +341,12 @@ async fn what_stands_in_the_way_outside_is_said_in_words() {
         (302, "", "asks for a sign-in"),
     ];
 
+    let nobody = HeldPort::take();
+
     for (status, body, words) in answers {
         access.set(|state| state.answers_instead = Some((status, body)));
 
-        let (link, updates) = Link::start(options(a_port_nobody_is_at().await, &access)).unwrap();
+        let (link, updates) = Link::start(options(nobody.number, &access)).unwrap();
 
         until(&link, &updates, is_waiting).await;
 
@@ -362,12 +361,13 @@ async fn what_stands_in_the_way_outside_is_said_in_words() {
 async fn a_token_is_never_sent_where_others_can_read_along() {
     let access = PretendAccess::start().await;
     let pass = a_pass(&access).await;
+    let nobody = HeldPort::take();
     let not_this_computer_by_name = format!("http://0.0.0.0:{}", access.port).parse().unwrap();
 
     let (link, updates) = Link::start(LinkOptions {
         pass: Some(pass),
         away: Some(not_this_computer_by_name),
-        ..options(a_port_nobody_is_at().await, &access)
+        ..options(nobody.number, &access)
     })
     .unwrap();
 

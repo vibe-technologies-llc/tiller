@@ -109,7 +109,9 @@ async fn a_subscription_goes_on_after_klipper_restarted() {
     assert_eq!(starting["klippy_state"], "startup");
 
     bench.advance(2.0);
-    client.hears("notify_klippy_ready").await;
+    client
+        .hears_while_following("notify_klippy_ready", &mut seen)
+        .await;
 
     assert_eq!(
         client.ask("server.info", json!({})).await.unwrap()["klippy_state"],

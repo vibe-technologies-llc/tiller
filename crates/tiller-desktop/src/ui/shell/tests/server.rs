@@ -13,6 +13,8 @@ use tokio::{
 };
 use tokio_tungstenite::{accept_async, tungstenite::Message};
 
+use super::held_port::HeldPort;
+
 pub const KEY: &str = "0f1e2d3c4b5a69788796a5b4c3d2e1f0";
 pub const PASSWORD: &str = "correct horse";
 pub const PASS: &str = "refresh-";
@@ -24,10 +26,10 @@ const FILE_HANDED_OVER: &[u8] = b"POST /server/files";
 const FOLDER_OF_PICTURES: &str = "gcodes/.thumbs/";
 const UPLOAD: &str = "upload";
 const PICTURE: &[u8] = include_bytes!("dot.png");
-const UNTIL_THE_PORT_IS_FREE: Duration = Duration::from_secs(5);
+const UNTIL_NOBODY_LISTENS: Duration = Duration::from_secs(5);
 
 pub struct Server {
-    port: u16,
+    port: HeldPort,
     printer: Arc<Mutex<Printer>>,
     news: broadcast::Sender<String>,
     running: Option<Runtime>,
@@ -334,7 +336,7 @@ impl Server {
             refused_pictures: 0,
         };
         let mut server = Self {
-            port: 0,
+            port: HeldPort::take(),
             printer: Arc::new(Mutex::new(printer)),
             news: broadcast::channel(16).0,
             running: None,
@@ -446,7 +448,7 @@ impl Server {
     }
 
     pub fn address(&self) -> Address {
-        format!("127.0.0.1:{}", self.port).parse().unwrap()
+        format!("127.0.0.1:{}", self.port.number).parse().unwrap()
     }
 
     pub fn heard(&self, wanted: &str) -> usize {
@@ -507,7 +509,7 @@ impl Server {
 
     pub fn go_away(&mut self) {
         if let Some(running) = self.running.take() {
-            running.shutdown_timeout(UNTIL_THE_PORT_IS_FREE);
+            running.shutdown_timeout(UNTIL_NOBODY_LISTENS);
         }
     }
 
@@ -518,10 +520,9 @@ impl Server {
             .build()
             .unwrap();
         let listener = runtime
-            .block_on(TcpListener::bind(("127.0.0.1", self.port)))
+            .block_on(TcpListener::bind(("127.0.0.1", self.port.number)))
             .unwrap();
 
-        self.port = listener.local_addr().unwrap().port();
         runtime.spawn(welcome(
             listener,
             Arc::clone(&self.printer),

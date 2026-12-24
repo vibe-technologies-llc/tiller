@@ -11,6 +11,8 @@ use tokio::{
 };
 use tokio_tungstenite::{WebSocketStream, accept_async, tungstenite::Message};
 
+use crate::held_port::HeldPort;
+
 pub const PATIENCE: Duration = Duration::from_secs(20);
 pub const NEVER: Duration = Duration::from_hours(1);
 pub const HOSTNAME: &str = "voron";
@@ -30,10 +32,14 @@ pub struct Client {
 
 impl PretendServer {
     pub async fn start() -> Self {
-        Self::start_at(0).await
+        Self::listen_at(0).await
     }
 
-    pub async fn start_at(port: u16) -> Self {
+    pub async fn start_at(port: &HeldPort) -> Self {
+        Self::listen_at(port.number).await
+    }
+
+    async fn listen_at(port: u16) -> Self {
         let listener = TcpListener::bind(("127.0.0.1", port)).await.unwrap();
         let port = listener.local_addr().unwrap().port();
 

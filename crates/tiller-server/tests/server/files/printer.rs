@@ -16,7 +16,7 @@ use tiller_protocol::{
 };
 use tiller_server::{App, Ended, Host, Limits, Registry, ServerError, serve};
 use tiller_sim::{Arrival, Installation, Simulator};
-use tiller_store::{Bounds, QueuedJob, Store};
+use tiller_store::{Bounds, Job, JobOrder, JobQuery, QueuedJob, Store};
 use tokio::{
     io::{AsyncReadExt as _, AsyncWriteExt as _},
     net::{TcpListener, TcpStream, UnixStream},
@@ -261,19 +261,44 @@ impl Printer {
     }
 
     pub async fn job_queue_after_a_crash_now(&self) -> Vec<QueuedJob> {
-        let as_left = async {
-            loop {
-                let folder = tempfile::tempdir().unwrap();
+        timeout(
+            PATIENCE,
+            self.left_by_a_crash_now(|store| store.job_queue().unwrap()),
+        )
+        .await
+        .unwrap()
+    }
 
-                fs::copy(self.at(STORE), folder.path().join(STORE)).unwrap();
-
-                if let Ok(store) = Store::open(folder.path(), Bounds::default()) {
-                    return store.job_queue().unwrap();
-                }
+    pub async fn knows_the_process_that_prints(&self) {
+        let is_known = async {
+            while !self
+                .left_by_a_crash_now(|store| {
+                    store
+                        .last_print()
+                        .unwrap()
+                        .is_some_and(|last| last.klipper.is_some())
+                })
+                .await
+            {
+                sleep(Duration::from_millis(5)).await;
             }
         };
 
-        timeout(PATIENCE, as_left).await.unwrap()
+        timeout(PATIENCE, is_known).await.unwrap();
+    }
+
+    async fn left_by_a_crash_now<T>(&self, look: impl Fn(&Store) -> T) -> T {
+        loop {
+            let folder = tempfile::tempdir().unwrap();
+
+            fs::copy(self.at(STORE), folder.path().join(STORE)).unwrap();
+
+            if let Ok(store) = Store::open(folder.path(), Bounds::default()) {
+                return look(&store);
+            }
+
+            sleep(Duration::from_millis(1)).await;
+        }
     }
 
     pub async fn says_in_the_console(&self, beginning: &str) {
@@ -428,6 +453,21 @@ pub struct Stopped {
 }
 
 impl Stopped {
+    pub fn takes_back_the_end_of_the_last_job(&self) {
+        let store = Store::open(&self.home.path().join("data"), Bounds::default()).unwrap();
+        let newest = JobQuery {
+            ended_before: None,
+            started_after: None,
+            order: JobOrder::NewestFirst,
+            skipped: 0,
+            at_most: 1,
+        };
+
+        let (id, job) = store.jobs(&newest).unwrap().remove(0);
+
+        store.keep_job(Some(id), &Job { end: None, ..job }).unwrap();
+    }
+
     pub async fn started(self, host: Host, limits: Limits) -> Printer {
         Printer {
             klipper: self.klipper,

@@ -230,6 +230,7 @@ async fn a_print_is_over_once_klippers_process_is_gone() {
     let computer = Computer::that_sees_klipper();
     let printer = printing_on(&computer).await;
 
+    printer.knows_the_process_that_prints().await;
     printer.cut_the_link().await;
     is_still_held_after_many_looks(&printer).await;
     computer.loses_klipper();
@@ -246,11 +247,12 @@ async fn a_print_is_over_when_its_klipper_went_while_we_were_away() {
         let computer = Computer::that_sees_klipper();
         let printer = printing_on(&computer).await;
 
+        printer.knows_the_process_that_prints().await;
         printer.cut_the_link().await;
         everything_is_refused(&printer, &computer).await;
-        happens(&computer);
 
-        let printer = printer.started_anew_on(computer.host(), attentive()).await;
+        let stopped = printer.stopped_while(|_klipper| happens(&computer)).await;
+        let printer = stopped.started(computer.host(), attentive()).await;
 
         is_let_go(&printer).await;
         everything_is_allowed(&printer, &computer).await;
