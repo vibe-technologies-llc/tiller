@@ -8,24 +8,27 @@ pub struct Bounds {
 
 impl Bounds {
     pub fn around(points: impl IntoIterator<Item = [f64; 2]>) -> Option<Self> {
-        points.into_iter().fold(None, |bounds, point| {
-            Some(bounds.map_or(
-                Self {
-                    minimum: point,
-                    maximum: point,
-                },
-                |bounds: Self| Self {
-                    minimum: [
-                        bounds.minimum[0].min(point[0]),
-                        bounds.minimum[1].min(point[1]),
-                    ],
-                    maximum: [
-                        bounds.maximum[0].max(point[0]),
-                        bounds.maximum[1].max(point[1]),
-                    ],
-                },
-            ))
-        })
+        points
+            .into_iter()
+            .fold(None, |bounds: Option<Self>, point| {
+                Some(
+                    bounds.map_or_else(|| Self::of_one(point), |bounds| bounds.stretched_to(point)),
+                )
+            })
+    }
+
+    pub(crate) fn of_one(point: [f64; 2]) -> Self {
+        Self {
+            minimum: point,
+            maximum: point,
+        }
+    }
+
+    pub(crate) fn stretched_to(self, [x, y]: [f64; 2]) -> Self {
+        Self {
+            minimum: [self.minimum[0].min(x), self.minimum[1].min(y)],
+            maximum: [self.maximum[0].max(x), self.maximum[1].max(y)],
+        }
     }
 }
 

@@ -74,9 +74,40 @@ impl Iterator for Words<'_> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Arc {
-    centre: [f64; 2],
-    clockwise: bool,
+pub struct Arc {
+    pub centre: [f64; 2],
+    pub clockwise: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Moved {
+    pub from: [Option<f64>; 3],
+    pub to: [Option<f64>; 3],
+    pub extruded: f64,
+    pub arc: Option<Arc>,
+}
+
+impl Moved {
+    pub fn extrudes(&self) -> bool {
+        self.extruded > LEAST_EXTRUSION
+    }
+
+    pub fn is_over_the_bed(&self) -> bool {
+        self.arc.is_some() || self.from[..2] != self.to[..2]
+    }
+
+    fn stroke(self) -> Option<Stroke> {
+        let on_the_bed = |[x, y, _]: [Option<f64>; 3]| Some([x?, y?]);
+
+        let to = on_the_bed(self.to)?;
+
+        (self.extrudes() && self.is_over_the_bed()).then_some(Stroke {
+            from: on_the_bed(self.from),
+            to,
+            height: self.to[2],
+            arc: self.arc,
+        })
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -209,10 +240,14 @@ impl Motion {
     }
 
     pub fn apply(&mut self, command: &Command) -> Option<Stroke> {
+        self.follow(command)?.stroke()
+    }
+
+    pub fn follow(&mut self, command: &Command) -> Option<Moved> {
         match (command.letter, command.number) {
-            (b'G', 0 | 1) => return self.travel(command, None),
-            (b'G', 2) => return self.travel(command, Some(true)),
-            (b'G', 3) => return self.travel(command, Some(false)),
+            (b'G', 0 | 1) => return Some(self.travel(command, None)),
+            (b'G', 2) => return Some(self.travel(command, Some(true))),
+            (b'G', 3) => return Some(self.travel(command, Some(false))),
             (b'G', 17) => self.plane = Plane::Bed,
             (b'G', 18 | 19) => self.plane = Plane::Upright,
             (b'G', 28) => self.home(command),
@@ -227,8 +262,8 @@ impl Motion {
         None
     }
 
-    fn travel(&mut self, command: &Command, clockwise: Option<bool>) -> Option<Stroke> {
-        let from = self.on_the_bed();
+    fn travel(&mut self, command: &Command, clockwise: Option<bool>) -> Moved {
+        let from = self.place();
         let mut offset = [None; 2];
         let mut extruded = 0.0;
 
@@ -262,29 +297,27 @@ impl Motion {
             self.position[axis] = after;
         }
 
-        let to = self.on_the_bed()?;
         let is_turning = clockwise.is_some() && offset.iter().any(Option::is_some);
 
-        let arc = from
+        let arc = from[0]
+            .zip(from[1])
             .filter(|_| is_turning && self.plane == Plane::Bed)
             .zip(clockwise)
-            .map(|(from, clockwise)| Arc {
-                centre: array::from_fn(|axis| from[axis] + offset[axis].unwrap_or(0.0)),
+            .map(|((x, y), clockwise)| Arc {
+                centre: [x + offset[0].unwrap_or(0.0), y + offset[1].unwrap_or(0.0)],
                 clockwise,
             });
 
-        let is_moving = from != Some(to) || arc.is_some();
-
-        (extruded > LEAST_EXTRUSION && is_moving).then_some(Stroke {
+        Moved {
             from,
-            to,
-            height: self.position[2],
+            to: self.place(),
+            extruded,
             arc,
-        })
+        }
     }
 
-    fn on_the_bed(&self) -> Option<[f64; 2]> {
-        Some([self.position[0]?, self.position[1]?])
+    fn place(&self) -> [Option<f64>; 3] {
+        [self.position[0], self.position[1], self.position[2]]
     }
 
     fn home(&mut self, command: &Command) {

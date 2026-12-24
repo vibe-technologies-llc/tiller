@@ -22,6 +22,7 @@ mod scan;
 mod slicer;
 mod summary;
 mod thumbnail;
+mod toolpaths;
 
 pub use self::{
     bounds::Bounds,
@@ -32,4 +33,7 @@ pub use self::{
     object::PrintObject,
     summary::{GcodeSummary, read_metadata},
     thumbnail::{ImageFormat, LARGEST_PICTURE_IN_COMMENTS, Thumbnail, thumbnail_comments},
+    toolpaths::{
+        LineKind, PathLayer, PathPlace, Piece, Simplified, Step, Tally, ToolpathDecoder, Toolpaths,
+    },
 };

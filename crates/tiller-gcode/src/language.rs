@@ -2,7 +2,7 @@ pub(crate) mod colouring;
 mod explaining;
 mod formatting;
 mod line_state;
-mod marks;
+pub(crate) mod marks;
 mod own;
 mod phrases;
 mod reference;
