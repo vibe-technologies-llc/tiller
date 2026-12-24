@@ -4,7 +4,7 @@ use axum::serve::ListenerExt as _;
 use tokio::{net::TcpListener, time::sleep};
 
 use crate::{
-    App, Ended, ServerError, announcements::announce, components, host, job_queue, router,
+    App, Ended, ServerError, announcements::announce, components, host, job_queue, print, router,
 };
 
 pub async fn serve(
@@ -44,7 +44,7 @@ pub async fn serve(
         sleep(app.limits().farewell).await;
     };
 
-    tokio::select! {
+    let ended = tokio::select! {
         served = orderly => served,
         never = announce(&app) => match never {},
         never = host::watch(&app) => match never {},
@@ -55,5 +55,9 @@ pub async fn serve(
 
             Ok(app.how_it_ended())
         }
-    }
+    };
+
+    print::keep_at_the_end(&app).await;
+
+    ended
 }

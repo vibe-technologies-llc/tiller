@@ -95,7 +95,7 @@ impl Link {
     pub fn closed(&self, reason: &KlippyError) {
         self.calls.close();
         self.snapshot.send_modify(|snapshot| {
-            let last = std::mem::replace(
+            let mut last = std::mem::replace(
                 snapshot,
                 Snapshot {
                     reason: reason.with_causes(),
@@ -103,11 +103,16 @@ impl Link {
                 },
             );
 
-            if last.state != KlippyState::Disconnected {
+            let known_before = last.before_the_link_went.take();
+
+            self.board.lock().hang_up(last.status.clone());
+
+            if last.state == KlippyState::Disconnected {
+                snapshot.before_the_link_went = known_before;
+            } else {
+                snapshot.before_the_link_went = Some(Arc::new(last));
                 self.announce_state(snapshot);
             }
-
-            self.board.lock().hang_up(last.status);
         });
     }
 

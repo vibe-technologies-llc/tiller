@@ -193,10 +193,13 @@ WebSocket upgrades included, in `Cf-Access-Jwt-Assertion`. `docs/remote.md` is t
   quarter of a second later; check and mark are one step, so of two starts at once one is refused.
 - **`print/memory.rs` remembers the last print Klipper told of**, for when Klipper is out of reach; `current()` learns
   from the snapshot at each call, so nothing remembered outlives a word from Klipper. A start whose answer was lost with
-  the link is remembered too. `print/follow.rs` keeps it in the store as it changes, never when stopping, and looks for
+  the link is remembered too. `print/follow.rs` keeps it in the store as it changes, and looks for
   Klipper's process every second while the link is down. A process still there holds the print without end: the
   way out is ending it on the host. One out of sight is given `Limits::print_out_of_sight`, by the wall clock, which a
   restart does not extend.
+- **What of it is not in the store yet when `tillerd` stops is written then** (`print::keep_at_the_end`), after everything else has
+  ended and for `Limits::farewell` at most: a print that began as we were stopped would else be unknown to the next `tillerd`, and a
+  reboot be let through while Klipper is out of reach. It counts as saved once the write is done, not once it is asked for.
 - **A print that was let go stays in the store until Klipper speaks again**, marked as over by any clock. The history and the notices
   write its end on their own, and `tillerd` may stop before they have: the next one lets it go again at its first look, so
   no job is left open until Klipper is back. The process that told of a print counts as its own even if it was identified

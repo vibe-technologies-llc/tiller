@@ -2,7 +2,7 @@ use std::convert::Infallible;
 
 use tiller_machine::{Process, Sighting};
 use tiller_store::{KnownProcess, LastPrint};
-use tokio::time::{Instant, sleep};
+use tokio::time::{Instant, sleep, timeout};
 
 use crate::{ApiError, App, until::until};
 
@@ -84,15 +84,30 @@ async fn sighting_of(app: &App, klipper: Option<KnownProcess>) -> Sighting {
 }
 
 async fn keep(app: &App) -> Result<(), ApiError> {
-    let Some(kept) = app.print().hand_to_disk_if_changed(|last| {
-        app.store()
-            .write(move |store| Ok(store.keep_last_print(last.as_ref())?))
-    }) else {
+    if app.print().is_on_disk() {
         return Ok(());
-    };
+    }
 
-    kept.await.inspect_err(|error| {
-        app.print().was_not_saved();
-        tracing::warn!(%error, "whether a print is on was not saved");
-    })
+    let last = app.print().hand_to_disk();
+    let kept = app
+        .store()
+        .write(move |store| {
+            store.keep_last_print(last.as_ref())?;
+
+            Ok(last)
+        })
+        .await
+        .inspect_err(|error| tracing::warn!(%error, "whether a print is on was not saved"))?;
+
+    app.print().is_saved(kept);
+
+    Ok(())
+}
+
+pub async fn keep_at_the_end(app: &App) {
+    let _learnt = app.print().current();
+
+    if timeout(app.limits().farewell, keep(app)).await.is_err() {
+        tracing::warn!("stopping before it was saved whether a print is on");
+    }
 }

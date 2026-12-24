@@ -202,6 +202,31 @@ fn becoming_ready_while_a_subscription_is_on_its_way_is_seen_in_its_reply() {
 }
 
 #[test]
+fn what_klipper_said_last_is_there_until_it_speaks_again_however_often_nobody_answers() {
+    let printing = json!({"webhooks": {"state": "ready"}, "print_stats": {"state": "printing"}});
+    let mut klipper = Klipper::connected("ready", &printing);
+    let before = |klipper: &Klipper| klipper.link.snapshot.borrow().before_the_link_went.clone();
+
+    klipper.link.closed(&KlippyError::HungUp);
+
+    let left = before(&klipper).unwrap();
+
+    klipper.link.closed(&KlippyError::HungUp);
+
+    assert_eq!(left.status, status(printing.clone()));
+    assert_eq!(left.klippers_process(), Some(812));
+    assert!(Arc::ptr_eq(&left, &before(&klipper).unwrap()));
+
+    klipper.connect("ready", &printing);
+    klipper.link.closed(&KlippyError::HungUp);
+
+    let left_later = before(&klipper).unwrap();
+
+    assert!(!Arc::ptr_eq(&left, &left_later));
+    assert_eq!(left_later.before_the_link_went, None);
+}
+
+#[test]
 fn a_subscriber_that_waits_is_let_go_when_klipper_hangs_up() {
     let klipper = Klipper::connected("ready", &json!({"webhooks": {"state": "ready"}}));
     let (_, fan) = klipper.enter(json!({"fan": null}));

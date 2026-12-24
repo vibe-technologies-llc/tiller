@@ -11,7 +11,7 @@ use tokio::{
 };
 
 use crate::files::{
-    dropped_link::attentive,
+    dropped_link::{Computer, attentive, is_still_held_after_many_looks},
     history::{EXTRUDING, ended, listed, metadata, told},
     klipper::{installed_at, unconfigured_within, until_remembered, until_served},
     printer::{Client, Form, PATIENCE, Printer},
@@ -78,6 +78,29 @@ async fn saved(client: &mut Client, key: &str) -> Value {
         .ask(GET, json!({"namespace": "app", "key": key}))
         .await["result"]["value"]
         .take()
+}
+
+#[tokio::test]
+async fn a_print_not_yet_saved_when_we_are_stopped_is_saved_then_and_still_counts() {
+    let computer = Computer::that_sees_klipper();
+    let disk = Disk::whose_errors_do_not_end_us();
+    let limits = Limits {
+        save_again_after: AN_HOUR,
+        ..impatient()
+    };
+
+    let printer = Printer::start_beside_klipper_on(computer.host(), limits.clone()).await;
+
+    printer.put("gcodes/job/now.gcode", EXTRUDING);
+    disk.takes_nothing();
+    printer.starts_to_print("job/now.gcode").await;
+    printer.cut_the_link().await;
+    is_still_held_after_many_looks(&printer).await;
+    disk.has_room();
+
+    let printer = printer.started_anew_on(computer.host(), limits).await;
+
+    is_still_held_after_many_looks(&printer).await;
 }
 
 #[tokio::test]

@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use tiller_protocol::{
     KlippyState, StatusTree,
     calls::printer::PrinterInfo,
@@ -20,6 +22,7 @@ pub struct Snapshot {
     pub objects: Vec<String>,
     pub eventtime: f64,
     pub status: StatusTree,
+    pub before_the_link_went: Option<Arc<Snapshot>>,
 }
 
 impl Snapshot {

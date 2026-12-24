@@ -36,6 +36,8 @@ listener or call.
   state always comes from `webhooks`, never from `info`.
 - **`Snapshot::klippers_process` is there only if the process listening on the socket is the one Klipper says it is.**
   Otherwise the socket is forwarded or in another container, and the number may be somebody else's here.
+- **`Snapshot::before_the_link_went` is the last one before the hang-up**, there until Klipper speaks again. A word of Klipper's and the
+  hang-up may be read in one go, and a watcher sees only the newest snapshot. `print/memory.rs` hears it out first.
 - **`subscribe` never fails.** While Klipper is away its initial status is empty; everything follows as an update
   once Klipper is ready. After a restart a subscriber gets its whole status again, with null for what is gone. The
   snapshot's status is empty while Klipper is away, so a print that ended with it is not taken for a running one.

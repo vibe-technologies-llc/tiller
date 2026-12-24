@@ -34,7 +34,7 @@ pub(crate) use self::beside::{klippers_beside_ours, refuse_if_one_prints};
 use self::memory::{Memory, Told};
 pub use self::{
     beside::UnseenPrint,
-    follow::follow,
+    follow::{follow, keep_at_the_end},
     memory::is_one_file_to_klipper,
     sight::{Reading, Sight},
     starting::{ToPrint, command_printing, start_file},
@@ -272,14 +272,16 @@ impl PrintWatch {
         self.shared.was_let_go.send_replace(());
     }
 
-    fn hand_to_disk_if_changed<T>(&self, hand: impl FnOnce(Option<LastPrint>) -> T) -> Option<T> {
-        let mut memory = self.shared.memory.lock();
-
-        (!memory.is_on_disk()).then(|| hand(memory.hand_to_disk()))
+    fn is_on_disk(&self) -> bool {
+        self.shared.memory.lock().is_on_disk()
     }
 
-    fn was_not_saved(&self) {
-        self.shared.memory.lock().was_not_saved();
+    fn hand_to_disk(&self) -> Option<LastPrint> {
+        self.shared.memory.lock().hand_to_disk()
+    }
+
+    fn is_saved(&self, kept: Option<LastPrint>) {
+        self.shared.memory.lock().is_saved(kept);
     }
 
     async fn has_changed(&self) {

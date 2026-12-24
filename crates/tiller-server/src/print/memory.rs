@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, path::PathBuf};
+use std::{collections::BTreeMap, path::PathBuf, sync::Arc};
 
 use serde::Deserialize as _;
 use tiller_klippy::Snapshot;
@@ -76,20 +76,46 @@ pub struct Memory {
     klipper: Option<KnownProcess>,
     last: Option<LastPrint>,
     told_by: Option<u32>,
-    on_disk: Option<LastPrint>,
-    was_not_saved: bool,
+    heard_out: Option<Arc<Snapshot>>,
+    on_disk: OnDisk,
+}
+
+#[derive(Debug, PartialEq)]
+enum OnDisk {
+    Is(Option<LastPrint>),
+    NotKnown,
+}
+
+impl Default for OnDisk {
+    fn default() -> Self {
+        Self::Is(None)
+    }
 }
 
 impl Memory {
     pub fn from_disk(last: Option<LastPrint>) -> Self {
         Self {
             last: last.clone(),
-            on_disk: last,
+            on_disk: OnDisk::Is(last),
             ..Self::default()
         }
     }
 
     pub fn learn(&mut self, snapshot: &Snapshot) -> Option<CurrentPrint> {
+        if let Some(before) = &snapshot.before_the_link_went
+            && !self
+                .heard_out
+                .as_ref()
+                .is_some_and(|heard| Arc::ptr_eq(heard, before))
+        {
+            self.heard_out = Some(Arc::clone(before));
+            self.take_in(before);
+        }
+
+        self.take_in(snapshot)
+    }
+
+    fn take_in(&mut self, snapshot: &Snapshot) -> Option<CurrentPrint> {
         let told = Told::by(snapshot);
 
         if matches!(told, Told::Print(_) | Told::NoPrint) {
@@ -202,17 +228,16 @@ impl Memory {
     }
 
     pub fn is_on_disk(&self) -> bool {
-        !self.was_not_saved && self.until_klipper_speaks() == self.on_disk.as_ref()
-    }
-
-    pub fn was_not_saved(&mut self) {
-        self.was_not_saved = true;
+        matches!(&self.on_disk, OnDisk::Is(kept) if kept.as_ref() == self.until_klipper_speaks())
     }
 
     pub fn hand_to_disk(&mut self) -> Option<LastPrint> {
-        self.was_not_saved = false;
-        self.on_disk = self.until_klipper_speaks().cloned();
-        self.on_disk.clone()
+        self.on_disk = OnDisk::NotKnown;
+        self.until_klipper_speaks().cloned()
+    }
+
+    pub fn is_saved(&mut self, kept: Option<LastPrint>) {
+        self.on_disk = OnDisk::Is(kept);
     }
 
     fn until_klipper_speaks(&self) -> Option<&LastPrint> {
@@ -397,6 +422,45 @@ mod tests {
 
         assert_eq!(klipper_of_the_print(900), None);
         assert_eq!(klipper_of_the_print(812), Some(klipper(812)));
+    }
+
+    #[test]
+    fn a_print_told_of_just_before_the_link_went_counts_though_nobody_looked_in_between() {
+        let away = Snapshot {
+            before_the_link_went: Some(Arc::new(printing(812))),
+            ..Snapshot::default()
+        };
+        let mut memory = Memory::default();
+
+        assert_eq!(
+            memory.learn(&away),
+            Some(CurrentPrint {
+                stage: PrintStage::OutOfReach,
+                file: Some(PathBuf::from("a.gcode")),
+            })
+        );
+
+        let looked_at = memory.out_of_reach_at(20.0, &away).unwrap();
+
+        memory.let_go(&looked_at, &away);
+
+        assert_eq!(memory.learn(&away), None);
+        assert!(memory.has_let_go());
+    }
+
+    #[test]
+    fn what_was_handed_to_the_disk_is_on_it_only_once_it_is_saved() {
+        let mut memory = Memory::default();
+
+        memory.learn(&printing(812));
+
+        let kept = memory.hand_to_disk();
+
+        assert!(!memory.is_on_disk());
+
+        memory.is_saved(kept);
+
+        assert!(memory.is_on_disk());
     }
 
     #[test]
