@@ -59,6 +59,7 @@ web-sys = {
         "ScrollLogicalPosition",
         "Selection",
         "Storage",
+        "Url",
         "WebSocket",
         "Window",
         "XmlHttpRequest",

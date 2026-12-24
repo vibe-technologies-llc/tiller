@@ -12,7 +12,7 @@ use tiller_client::{CloudflareSignIn, Notice, SigningIn, format};
 
 use crate::{
     assistant::Assistant,
-    connection::Connection,
+    connection::{Connection, News},
     desk::Desk,
     preferences::WindowSize,
     ui::{
@@ -69,7 +69,7 @@ pub struct Shell {
 struct Following {
     connection: Entity<Connection>,
     header: Entity<Header>,
-    _refusals: Subscription,
+    _told: [Subscription; 2],
 }
 
 impl Shell {
@@ -213,11 +213,16 @@ impl Shell {
         let refusals = cx.subscribe(&connection, |shell, _, notice: &Notice, cx| {
             shell.tell(notice.clone(), cx);
         });
+        let news = cx.subscribe(&connection, |shell, _, News(news), cx| {
+            shell
+                .overlays
+                .update(cx, |overlays, cx| overlays.tell_quietly(news.clone(), cx));
+        });
 
         Following {
             header: cx.new(|cx| Header::new(desk, assistant, connection.clone(), printers, cx)),
             connection,
-            _refusals: refusals,
+            _told: [refusals, news],
         }
     }
 

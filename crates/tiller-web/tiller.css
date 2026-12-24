@@ -1190,6 +1190,7 @@ button.row:hover {
   right: 16px;
   bottom: 16px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   width: 400px;
   max-width: calc(100% - 32px);
@@ -1205,11 +1206,26 @@ button.row:hover {
   background: var(--raised);
 }
 
+.toasts > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.toasts > div:empty {
+  display: none;
+}
+
+.toast[data-quiet] {
+  border-color: var(--border);
+}
+
 .toast-text {
   flex: 1;
   min-width: 0;
   max-height: 160px;
   overflow-y: auto;
+  overflow-wrap: anywhere;
 }
 
 .toast-title {
@@ -1217,7 +1233,6 @@ button.row:hover {
 }
 
 .toast-words {
-  overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
 
@@ -1953,6 +1968,11 @@ button.row:hover {
 .segment:has(:checked) {
   background: var(--raised);
   color: var(--accent);
+}
+
+.segment:has([aria-disabled="true"]) {
+  color: var(--muted);
+  cursor: default;
 }
 
 .segment:has(:focus-visible) {
@@ -3718,6 +3738,242 @@ button.row:hover {
   border-radius: 6px;
 }
 
+.timelapse {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+
+.timelapse-first {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: start;
+}
+
+.timelapse > [role="status"]:empty {
+  display: none;
+}
+
+.timelapse-says {
+  display: grid;
+  gap: 4px;
+}
+
+.timelapse-says > p {
+  max-width: 72ch;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.timelapse-says > p:empty {
+  display: none;
+}
+
+.timelapse .facts {
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+}
+
+.timelapse-trouble {
+  color: var(--warning);
+}
+
+.timelapse-making {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+}
+
+.timelapse-making > .progress {
+  height: 8px;
+  border-radius: 4px;
+}
+
+.timelapse-picture {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+
+.timelapse-picture > .picture {
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+
+.timelapse-picture > figcaption {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.timelapse-missing {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--warning);
+  border-radius: 8px;
+}
+
+.timelapse-missing > .glyph {
+  color: var(--warning);
+}
+
+.timelapse-missing > div {
+  display: grid;
+  gap: 8px;
+}
+
+.timelapse-missing h2 {
+  font-size: 15px;
+}
+
+.timelapse-missing p,
+.timelapse-missing pre {
+  max-width: 80ch;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.timelapse-missing pre {
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--ground);
+  user-select: all;
+  white-space: pre-wrap;
+}
+
+.timelapse-lines,
+.timelapse-setting {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.timelapse-lines {
+  gap: 16px;
+  padding: 12px 0 4px;
+}
+
+.timelapse-lines > p {
+  margin: 0;
+}
+
+.timelapse-setting {
+  gap: 4px;
+}
+
+.timelapse-help {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.timelapse-fold {
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.timelapse-fold > .tipped {
+  margin-left: -15px;
+}
+
+.timelapse-choice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+.timelapse-menu {
+  justify-content: space-between;
+  width: 100%;
+  max-width: 340px;
+}
+
+.films {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+  gap: 20px;
+}
+
+.films:empty {
+  display: none;
+}
+
+.film {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+.film > h3 {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.film > p {
+  margin: 0;
+  font-size: 13px;
+}
+
+.film-face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: var(--ground);
+  color: var(--muted);
+  aspect-ratio: 16 / 9;
+}
+
+.film-play {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--text);
+}
+
+button.film-face:hover .film-play {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.film-deeds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.film-deeds .button {
+  padding: 0 10px;
+}
+
+.dialog:has(.film-reel) {
+  max-width: 960px;
+}
+
+.film-reel {
+  display: block;
+  width: 100%;
+  max-height: calc(100vh - 340px);
+  background: var(--ground);
+}
+
+p.film-reel {
+  padding: 48px 16px;
+  text-align: center;
+}
+
 @media (max-width: 1199px) {
   .mesh,
   .dashboard,
@@ -3775,6 +4031,10 @@ button.row:hover {
 
   .showcase {
     columns: 1;
+  }
+
+  .timelapse-first {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

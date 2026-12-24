@@ -6,6 +6,7 @@ mod clock;
 mod connection;
 mod desk;
 mod error;
+mod films;
 mod folders;
 mod instance;
 mod lookout;

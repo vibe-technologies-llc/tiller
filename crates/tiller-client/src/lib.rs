@@ -60,6 +60,7 @@ mod summary;
 mod tell_apart;
 mod thermals;
 mod ticket;
+mod timelapse;
 mod trouble;
 mod tuning;
 mod typed_target;
@@ -148,6 +149,11 @@ pub use self::{
     summary::{Summary, Tone},
     thermals::{ShownTemperature, Thermal},
     ticket::{CallError, CallId, Ticket},
+    timelapse::{
+        Film, FilmKind, FilmPart, FilmProbe, Films, Rendering, SettingChange, SettingGroup,
+        SettingKnob, ShownSetting, Timelapse, TimelapseBlank, TimelapseChoices, TimelapseDeed,
+        TimelapseHead, TimelapseReason, ToSetUp,
+    },
     trouble::{Line, Trouble},
     tuning::Tuning,
     typed_target::TypedTarget,

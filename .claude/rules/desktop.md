@@ -76,6 +76,11 @@ Every page is built this way.
 - **The console fills the page and scrolls inside**, unlike the others. `ConsoleDesk` keeps its draft and filters over a change of
   page. `Log` is gpui's `list` with `FollowMode::Tail`, spliced line by line, never reset: only rows in sight are drawn,
   and the read one stays. It is `cached`, or the blinking caret would redraw it.
+- **A film is opened with the system's player**, gpui having none: `Sending::watch` fetches it through `Carry` into `tiller/films` of the
+  cache folder and `films.rs` opens it, which in tests only remembers it (`Played`). One that is there in its full size is not fetched again; the
+  last five are kept. The name from the server is made harmless before it becomes one of ours.
+- **`FilesDesk::over_another_page`** draws what is being fetched over a page that takes no dropped files.
+- **`NumberField::report` and `Menu::say` follow a value that changes elsewhere**; what somebody is typing stays.
 - **The bed's surface and map are a `canvas`** (`bed_mesh/surface.rs`, `map.rs`) with their names as elements above it. The width is known only
   once it was laid out, so the first frame uses an assumed one. A drag is heard at the window, or it would end at the edge.
 - **`HeightColours` is a global of its own beside `Skin`**, which is copied into every view and would be too large with 17 shades.
@@ -108,7 +113,7 @@ Every page is built this way.
 - **The system draws the title bar where it can.** `ui/frame.rs` draws ours when the window reports
   `Decorations::Client`, as on GNOME's Wayland; `--own-decorations` asks for it.
 - **A `Picture` is fetched by `tiller_link::Fetch` and decoded on the background executor**, PNG and JPEG only, and its
-  texture is dropped with it.
+  texture is dropped with it. `kept_until_the_next` is for one that follows another every few seconds.
 - **Keys are in `ui/keys.rs`, a table for macOS and one for the rest.** `KeyBinding::new` panics on `secondary-`.
 - **`SMALLEST` is 720 by 560.** Below 1000 wide the navigation is icons over short words; below 1100 the job has a
   row of its own.
@@ -172,7 +177,8 @@ Every page is built this way.
 # Tests
 
 - `#[gpui::test]` with gpui's `test-support`. `ui/shell/tests/server.rs` is a scripted server on localhost that can go
-  away and come back. It keeps files, a queue (`lined_up.rs`) and a configuration to set up (`pretend_setup.rs`), takes uploads
+  away and come back. It keeps files, a queue (`lined_up.rs`), a configuration to set up (`pretend_setup.rs`) and a time-lapse
+  (`recorder.rs`), takes uploads
   and remembers `everything_heard`.
 - **`run_until_parked` draws nothing**: use `run_until_parked_with_frame`. A click by Enter needs the key's release too, and
   no other key let go in between: press Tab and Enter one after the other.

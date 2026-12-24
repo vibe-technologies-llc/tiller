@@ -93,6 +93,10 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
   and the point are ordinary elements above it.
 - **A finger turns the bed sideways and still scrolls the page**, through `touch-action: pan-y`. Seen from higher or lower it is by
   the buttons there.
+- **A film plays in a dialog** (`timelapse/player.rs`), straight from its address, so that the browser asks for the pieces it needs. Behind a
+  login it is loaded whole into an address of the page's own (`whole_film`), since a `<video>` asks many times and a token is good for once.
+- **Its length is read with a `Range`** (`read_a_part`), and an answer that is not 206 is not read on: it would be the whole film.
+- **`Picture` keeps its `<img>` while only the address changes**, so the last picture of a time-lapse stays until the next one is there.
 - **`follow_the_width` tells a picture its width** (`bed_mesh/room.rs`), through a `ResizeObserver`. The natively run tests get a fixed one.
 - **`Bench` in `bench.rs`** is that bench, for the tests of every page.
 - **The console fills the page's height**, so its line stays above the keyboard: `interactive-widget=resizes-content` lets the
@@ -111,7 +115,7 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
 - **The rows of the macros all stay in the page**, `hidden` while folded away or not found, so what was typed into one is
   still there after a search.
 - **Links are plain `<a href>`.** `Router` catches the clicks it can serve and leaves modified ones to the browser.
-  It is ours because ten pages, one of them with a page for each print (`/history/ID`), one with a page for each file and one with that of the setup, do not need `leptos_router`.
+  It is ours because eleven pages, one of them with a page for each print (`/history/ID`), one with a page for each file and one with that of the setup, do not need `leptos_router`.
 - **Dialogs are drawn into `#dialogs`**, and what lies in `.behind-dialogs` turns `inert`, which keeps focus in.
   The header stays outside both: the emergency stop works over an open question. A dialog focuses its safe
   answer and gives focus back to what opened it.

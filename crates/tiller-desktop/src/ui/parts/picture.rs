@@ -31,14 +31,11 @@ pub struct Picture {
     look: Look,
     path: Option<String>,
     is_live: bool,
-    stage: Stage,
+    is_due: bool,
+    keeps_the_last: bool,
+    shown: Option<Arc<RenderImage>>,
+    fetching: Option<Task<()>>,
     glyph: f32,
-}
-
-enum Stage {
-    Missing,
-    Fetching(#[allow(dead_code)] Task<()>),
-    Shown(Arc<RenderImage>),
 }
 
 impl Picture {
@@ -54,7 +51,7 @@ impl Picture {
         })
         .detach();
         cx.on_release(|picture, cx| {
-            if let Stage::Shown(image) = std::mem::replace(&mut picture.stage, Stage::Missing) {
+            if let Some(image) = picture.shown.take() {
                 cx.drop_image(image, None);
             }
         })
@@ -65,7 +62,10 @@ impl Picture {
             look: Box::new(look),
             path: None,
             is_live: false,
-            stage: Stage::Missing,
+            is_due: false,
+            keeps_the_last: false,
+            shown: None,
+            fetching: None,
             glyph: GLYPH,
         };
 
@@ -76,6 +76,13 @@ impl Picture {
     pub fn small(self) -> Self {
         Self {
             glyph: SMALL_GLYPH,
+            ..self
+        }
+    }
+
+    pub fn kept_until_the_next(self) -> Self {
+        Self {
+            keeps_the_last: true,
             ..self
         }
     }
@@ -103,10 +110,15 @@ impl Picture {
         self.is_live = is_live;
 
         if is_another {
-            self.turn(Stage::Missing, cx);
+            self.is_due = self.path.is_some();
+            self.fetching = None;
+
+            if !(self.keeps_the_last && self.is_due) {
+                self.show(None, cx);
+            }
         }
 
-        if is_live && (is_another || is_back) && !matches!(self.stage, Stage::Shown(_)) {
+        if is_live && self.is_due && (is_another || is_back) {
             self.fetch(cx);
         }
     }
@@ -122,7 +134,7 @@ impl Picture {
                 .then(|| connection.ask(&GetOneShotToken {}))
         });
 
-        self.stage = Stage::Fetching(cx.spawn(async move |this, cx| {
+        self.fetching = Some(cx.spawn(async move |this, cx| {
             let path = match token {
                 None => Some(path),
                 Some(Ok(asked)) => asked
@@ -142,10 +154,8 @@ impl Picture {
             };
 
             let _the_picture_may_be_gone = this.update(cx, |picture, cx| {
-                picture.turn(
-                    image.map_or(Stage::Missing, |image| Stage::Shown(Arc::new(image))),
-                    cx,
-                );
+                picture.is_due = image.is_none();
+                picture.show(image.map(Arc::new), cx);
             });
         }));
     }
@@ -167,8 +177,8 @@ impl Picture {
             .spawn(async move { fetch(wanted, &*decoder).await })
     }
 
-    fn turn(&mut self, stage: Stage, cx: &mut Context<Self>) {
-        if let Stage::Shown(image) = std::mem::replace(&mut self.stage, stage) {
+    fn show(&mut self, image: Option<Arc<RenderImage>>, cx: &mut Context<Self>) {
+        if let Some(image) = std::mem::replace(&mut self.shown, image) {
             cx.drop_image(image, None);
         }
 
@@ -177,7 +187,7 @@ impl Picture {
 
     #[cfg(test)]
     pub fn is_shown(&self) -> bool {
-        matches!(self.stage, Stage::Shown(_))
+        self.shown.is_some()
     }
 }
 
@@ -222,14 +232,14 @@ impl Render for Picture {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let skin = Skin::of(cx);
 
-        room(skin).map(|room| match &self.stage {
-            Stage::Shown(image) => room.child(
+        room(skin).map(|room| match &self.shown {
+            Some(image) => room.child(
                 img(Arc::clone(image))
                     .size_full()
                     .object_fit(ObjectFit::Contain),
             ),
 
-            Stage::Missing | Stage::Fetching(_) => room.child(
+            None => room.child(
                 Glyph::new(Icon::Viewer)
                     .size(px(self.glyph))
                     .colour(skin.muted),

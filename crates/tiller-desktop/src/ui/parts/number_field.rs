@@ -79,10 +79,31 @@ impl NumberField {
     }
 
     pub fn refuse(&mut self, reason: Option<SharedString>, cx: &mut Context<Self>) {
+        if self.refused == reason {
+            return;
+        }
+
         self.text
             .update(cx, |text, cx| text.fix(reason.is_some(), cx));
         self.refused = reason;
         cx.notify();
+    }
+
+    pub fn report(&mut self, value: f64, scale: Scale, cx: &mut Context<Self>) {
+        let is_as_shown = (self.value - value).abs() < f64::EPSILON && self.scale == scale;
+
+        if is_as_shown {
+            return;
+        }
+
+        self.value = value;
+        self.scale = scale;
+
+        if self.is_typed {
+            cx.notify();
+        } else {
+            self.forget(cx);
+        }
     }
 
     fn settle(&mut self, cx: &mut Context<Self>) {

@@ -5,14 +5,11 @@ of the plugin moonraker-timelapse, and Mainsail's Timelapse page works with it a
 
 ## Setting it up
 
-You need a camera (`docs/cameras.md`) and, for the video, `ffmpeg`. Then turn it on: in Mainsail under Settings, Timelapse, or with
+You need a camera (`docs/cameras.md`) and, for the video, `ffmpeg`. Then turn on the switch on the page Time-lapse of the website or the
+desktop app. It shows what the camera sees, the last picture, how many were taken and missed, and why.
 
-```
-curl http://printer.local:7125/machine/timelapse/settings -H 'Content-Type: application/json' -d '{"enabled": true}'
-```
-
-Nothing is recorded before that. Videos are on Mainsail's Timelapse page and in `timelapse` beside your `gcodes`. If you had the plugin,
-your old videos and settings are there too.
+Nothing is recorded before that. The videos are on the same page and in `timelapse` beside your `gcodes`: the website plays them, the desktop
+app opens them with your player. If you had the plugin, your old videos and settings are there too. Mainsail's Timelapse page works as well.
 
 A picture is taken when the layer changes. Klipper has to be told of it: put
 `SET_PRINT_STATS_INFO CURRENT_LAYER={layer_num + 1}` into the G-code for a layer change of PrusaSlicer or OrcaSlicer, if it is not there
@@ -46,7 +43,7 @@ If you turn parking off or stop `tillerd` for good, take the macro out of your s
 ## The video
 
 - It is made after the print, never during one. If the next print starts first, the video waits, and both are made after it.
-- A print that was cancelled or failed keeps its pictures until the next one is recorded. Press Render in Mainsail to have its video.
-- If a video could not be made, Mainsail says why. The pictures are kept, and Render tries again.
+- A print that was cancelled or failed keeps its pictures until the next one is recorded. Press Make the video to get one from them.
+- If a video could not be made, a message says why. The pictures are kept, and Make the video tries again.
 - A picture that could not be taken is left out. How many are missing stands in the message when the video is done.
 - Extra arguments for ffmpeg and its pixel format cannot be set, unlike with the plugin.

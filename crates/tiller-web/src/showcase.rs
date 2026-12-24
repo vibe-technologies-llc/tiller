@@ -1,17 +1,17 @@
 use leptos::prelude::*;
 use tiller_client::{
     Action, BarSeries, BedShape, Column, CommandLine, ConsoleEntry, ConsoleFilter, ConsoleFilters,
-    Endstops, Figure, FileCell, FileColumn, FileKind, FilePath, FileRow, Load, MachineNote, Notice,
-    PowerRow, PrintRow, QueueRow, Ranked, Scale, ServiceRow, ShownLine, SurfaceView, Tone, Unit,
-    Uploads, Vocabulary,
+    Endstops, Figure, FileCell, FileColumn, FileKind, FilePath, FileRow, Film, Load, MachineNote,
+    Notice, PowerRow, PrintRow, QueueRow, Ranked, Scale, ServiceRow, ShownLine, ShownSetting,
+    SurfaceView, TimelapseHead, Tone, Unit, Uploads, Vocabulary,
 };
 
 use crate::{
     browser::since_the_epoch,
     controls::ActionButton,
     pages::{
-        BedMap, BedSurface, Curves, EndstopList, FileLine, NoteList, PowerLine, PrintLine,
-        QueueLine, SendingList, ServiceLine,
+        BedMap, BedSurface, Curves, EndstopList, FileLine, FilmCard, HeadFace, NoteList, PowerLine,
+        PrintLine, QueueLine, SendingList, ServiceLine, SettingLine,
     },
     parts::{
         bar_chart::BarChart,
@@ -82,6 +82,7 @@ pub fn Showcase() -> impl IntoView {
             <OfTheMachine />
             <ConsoleParts />
             <Beds />
+            <Timelapses />
             <Icons />
             <Card title="Empty state">
                 <Empty
@@ -377,11 +378,19 @@ fn Overlays() -> impl IntoView {
         });
     };
 
+    let tell = move |()| {
+        toasts.show_quietly(Notice {
+            title: "The time-lapse of benchy.gcode is ready".to_owned(),
+            words: "It is on the Time-lapse page.".to_owned(),
+        });
+    };
+
     view! {
         <Card title="Dialog and toast">
             <div class="cluster">
                 <Button label="Open a dialog" on_press=move |()| is_open.set(true) />
                 <Button label="Refuse something" on_press=refuse />
+                <Button label="Tell some news" on_press=tell />
             </div>
             <Show when=move || is_open.get()>
                 <Dialog title="Delete benchy.gcode?" on_close=move |()| is_open.set(false)>
@@ -834,4 +843,40 @@ fn Beds() -> impl IntoView {
             }
         })
         .collect_view()
+}
+
+#[component]
+fn Timelapses() -> impl IntoView {
+    let heads = TimelapseHead::examples()
+        .into_iter()
+        .map(|head| {
+            view! {
+                <Card title="A time-lapse">
+                    <HeadFace head=Some(head) />
+                </Card>
+            }
+        })
+        .collect_view();
+    let settings = ShownSetting::examples()
+        .into_iter()
+        .map(|setting| view! { <SettingLine setting=Some(setting) on_change=|_| {} /> })
+        .collect_view();
+    let films = Film::examples()
+        .into_iter()
+        .map(|film| {
+            view! {
+                <li>
+                    <FilmCard film on_play=|_| {} on_download=|_| {} />
+                </li>
+            }
+        })
+        .collect_view();
+
+    view! {
+        {heads}
+        <Card title="Settings of a time-lapse">{settings}</Card>
+        <Card title="Videos">
+            <ul class="films">{films}</ul>
+        </Card>
+    }
 }

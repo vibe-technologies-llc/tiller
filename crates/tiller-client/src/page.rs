@@ -9,12 +9,13 @@ pub enum Page {
     BedMesh,
     Viewer,
     Cameras,
+    Timelapse,
     Machine,
     Settings,
 }
 
 impl Page {
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::Dashboard,
         Self::Files,
         Self::Queue,
@@ -23,6 +24,7 @@ impl Page {
         Self::BedMesh,
         Self::Viewer,
         Self::Cameras,
+        Self::Timelapse,
         Self::Machine,
         Self::Settings,
     ];
@@ -41,6 +43,7 @@ impl Page {
             Self::BedMesh => "Bed mesh",
             Self::Viewer => "G-code viewer",
             Self::Cameras => "Cameras",
+            Self::Timelapse => "Time-lapse",
             Self::Machine => "Machine",
             Self::Settings => "Settings",
         }
@@ -56,6 +59,7 @@ impl Page {
             Self::BedMesh => "The measured shape of the bed will be here.",
             Self::Viewer => "The toolpaths of a file, layer by layer, will be here.",
             Self::Cameras => "The printer's cameras will be here.",
+            Self::Timelapse => "Short videos of your prints will be here.",
             Self::Machine => "The computer's load, its services, devices and logs will be here.",
             Self::Settings => "Themes, units and presets will be here.",
         }
@@ -71,6 +75,7 @@ impl Page {
             Self::BedMesh => "bed-mesh",
             Self::Viewer => "viewer",
             Self::Cameras => "cameras",
+            Self::Timelapse => "timelapse",
             Self::Machine => "machine",
             Self::Settings => "settings",
         }

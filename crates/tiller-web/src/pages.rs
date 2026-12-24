@@ -8,13 +8,14 @@ mod no_such_page;
 mod not_built_yet;
 mod queue;
 mod setup;
+mod timelapse;
 
 use leptos::prelude::*;
 use tiller_client::Page;
 
 use self::{
     bed_mesh::BedMesh, console::Console, dashboard::Dashboard, files::Files, history::History,
-    machine::Machine, not_built_yet::NotBuiltYet, queue::Queue,
+    machine::Machine, not_built_yet::NotBuiltYet, queue::Queue, timelapse::Timelapse,
 };
 #[cfg(debug_assertions)]
 pub use self::{
@@ -23,6 +24,7 @@ pub use self::{
     history::PrintLine,
     machine::{Curves, EndstopList, NoteList, PowerLine, ServiceLine},
     queue::QueueLine,
+    timelapse::{FilmCard, HeadFace, SettingLine},
 };
 pub use self::{
     console::Desk,
@@ -41,6 +43,7 @@ pub fn view(page: Page) -> AnyView {
         Page::Console => view! { <Console /> }.into_any(),
         Page::BedMesh => view! { <BedMesh /> }.into_any(),
         Page::Machine => view! { <Machine /> }.into_any(),
+        Page::Timelapse => view! { <Timelapse /> }.into_any(),
         _ => view! { <NotBuiltYet page /> }.into_any(),
     }
 }

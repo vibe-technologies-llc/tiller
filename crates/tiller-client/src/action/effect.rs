@@ -15,6 +15,7 @@ impl Session {
             Action::Queue(work) => work.effect(self),
             Action::SetUp(work) => work.effect(self),
             Action::Machine(deed) => deed.effect(self),
+            Action::Timelapse(deed) => deed.effect(self),
             _ => action.effect(self.phase(), self.printer()),
         }
     }

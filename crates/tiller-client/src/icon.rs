@@ -68,6 +68,8 @@ icons! {
     Grip = "grip",
     ToFront = "to-front",
     ToEnd = "to-end",
+    Timelapse = "timelapse",
+    Play = "play",
 }
 
 impl From<Nudge> for Icon {
@@ -92,6 +94,7 @@ impl From<Page> for Icon {
             Page::BedMesh => Self::BedMesh,
             Page::Viewer => Self::Viewer,
             Page::Cameras => Self::Cameras,
+            Page::Timelapse => Self::Timelapse,
             Page::Machine => Self::Machine,
             Page::Settings => Self::Settings,
         }

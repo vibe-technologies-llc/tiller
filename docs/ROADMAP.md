@@ -38,12 +38,6 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[S] Our cameras on real hardware.** `tillerd`'s own cameras have met ffmpeg's test picture, VAAPI on one AMD chip and
   a pretend network camera. **Done when**, with the owner present, a USB camera with its controls, a Raspberry Pi's
   camera and the encoder of its board are watched as pictures and as video, and NVENC and Quick Sync where there is one.
-- **[M] Time-lapse in the apps.** The server takes frames, makes videos and speaks Mainsail's calls (`.claude/rules/timelapse.md`);
-  neither of our apps shows any of it. A page of both apps with the settings (`machine.timelapse.get_settings`, `post_settings` with only
-  what changed, bounds from `TimelapseSettings::numbers`), what is recorded and what is missing (`tiller.timelapse.status`,
-  `machine.timelapse.lastframeinfo`), the render's progress (`notify_timelapse_event`), Render and Save frames
-  (`machine.timelapse.render`, `machine.timelapse.saveframes`), and the videos of the root `timelapse` with their previews
-  (`server.files.get_directory`). `Notification::Timelapse` is ignored by `tiller-client` until then. **Done when** a simulated print yields a video that plays in both.
 - **[S] Time-lapse on a real Klipper.** `TIMELAPSE_TAKE_FRAME` has only met our own model of Klipper's checks. Run it in Klipper's batch
   mode, then on a printer with its owner present and a real camera. **Done when** a parked print has a frame at every layer with the nozzle in
   its place, and stopping `tillerd` in the middle costs only frames.

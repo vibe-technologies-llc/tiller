@@ -4,6 +4,7 @@ mod clock;
 #[path = "browser/still_clock.rs"]
 mod clock;
 mod door;
+mod film;
 #[cfg(not(test))]
 mod kept;
 #[cfg(test)]
@@ -28,6 +29,7 @@ use web_sys::{
 pub use self::{
     clock::{seconds_east, since_the_epoch, uptime, wake_after},
     door::ask_at_the_door,
+    film::{FilmAddress, read_a_part, whole_film},
     kept::{keep_the_layout, layout_as_kept},
     once::{forget_loading_again, has_loaded_again, remember_loading_again},
     post::{Parcel, Posting},

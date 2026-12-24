@@ -1,12 +1,13 @@
 use std::collections::BTreeSet;
 
-use crate::{CallError, CallId};
+use crate::{CallError, CallId, Notice};
 
 #[derive(Clone, Debug, Default)]
 pub struct Changes {
     pub topics: BTreeSet<Topic>,
     pub objects: BTreeSet<String>,
     pub answers: Vec<Answer>,
+    pub told: Vec<Notice>,
 }
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq, PartialOrd, Ord)]
@@ -26,6 +27,7 @@ pub enum Topic {
     Mesh,
     Machine,
     Load,
+    Timelapse,
 }
 
 #[derive(Clone, Debug)]
@@ -37,7 +39,10 @@ pub struct Answer {
 
 impl Changes {
     pub fn is_empty(&self) -> bool {
-        self.topics.is_empty() && self.objects.is_empty() && self.answers.is_empty()
+        self.topics.is_empty()
+            && self.objects.is_empty()
+            && self.answers.is_empty()
+            && self.told.is_empty()
     }
 
     pub fn is_about(&self, topic: Topic) -> bool {

@@ -12,10 +12,12 @@ mod nearby;
 mod pretend_host;
 mod pretend_setup;
 mod queue;
+mod recorder;
 mod roads;
 mod server;
 mod setup;
 mod signing_in;
+mod timelapse;
 
 use std::{
     fs,

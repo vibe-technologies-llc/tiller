@@ -20,6 +20,7 @@ use tiller_protocol::{Secret, calls::access::GetOneShotToken};
 use crate::{
     clock::since_the_epoch,
     connection::{Asked, Heard},
+    films::{FilmStore, Shelved, open_with_the_player},
     ui::{
         controls::{Controls, question_body},
         parts::{
@@ -47,6 +48,7 @@ pub struct Sending {
     under_way: Option<(UploadId, Task<()>)>,
     downloads: Vec<Fetching>,
     last_download: usize,
+    films: Option<FilmStore>,
     is_asking: bool,
     _following: [Subscription; 2],
 }
@@ -55,6 +57,8 @@ struct Fetching {
     id: usize,
     download: Download,
     under_way: Option<Task<()>>,
+    into: PathBuf,
+    is_to_be_watched: bool,
 }
 
 struct WouldReplace {
@@ -90,6 +94,7 @@ impl Sending {
             under_way: None,
             downloads: Vec::new(),
             last_download: 0,
+            films: FilmStore::usual(),
             is_asking: false,
             _following: following,
         }
@@ -298,7 +303,7 @@ impl Sending {
             };
 
             let _the_printer_may_be_gone = this.update(cx, |sending, cx| match place {
-                Ok(Some(into)) => sending.download(&path, into, cx),
+                Ok(Some(into)) => sending.download(&path, into, false, cx),
                 Ok(None) => {}
 
                 Err(problem) => {
@@ -311,21 +316,75 @@ impl Sending {
         .detach();
     }
 
-    fn download(&mut self, path: &FilePath, into: PathBuf, cx: &mut Context<Self>) {
-        let size = self.controls.connection.read(cx).read(|session| {
+    pub fn watch(&mut self, film: FilePath, cx: &mut Context<Self>) {
+        let Some(films) = self.films.clone() else {
+            Self::fetch(film, cx);
+            return;
+        };
+
+        let (name, size) = (film.name().to_owned(), self.size_of(&film, cx));
+
+        let looking = cx
+            .background_executor()
+            .spawn(async move { films.look_for(&name, size) });
+
+        cx.spawn(async move |this, cx| {
+            let found = looking.await;
+
+            let _the_printer_may_be_gone = this.update(cx, |sending, cx| match found {
+                Ok(Shelved::Here(place)) => open_with_the_player(&place, cx),
+
+                Ok(Shelved::NotYet(into)) => {
+                    let is_on_its_way = sending
+                        .downloads
+                        .iter()
+                        .any(|one| one.into == into && !one.download.is_over());
+
+                    if !is_on_its_way {
+                        sending.download(&film, into, true, cx);
+                    }
+                }
+
+                Err(problem) => {
+                    let title = format!("{} cannot be played", film.name());
+
+                    sending.tell(&title, &problem.to_string(), cx);
+                }
+            });
+        })
+        .detach();
+    }
+
+    #[cfg(test)]
+    pub fn keep_films_in(&mut self, folder: PathBuf) {
+        self.films = Some(FilmStore::at(folder));
+    }
+
+    fn size_of(&self, path: &FilePath, cx: &Context<Self>) -> u64 {
+        self.controls.connection.read(cx).read(|session| {
             session
                 .files()
                 .item(path)
                 .and_then(|item| item.size)
                 .unwrap_or_default()
-        });
+        })
+    }
+
+    fn download(
+        &mut self,
+        path: &FilePath,
+        into: PathBuf,
+        is_to_be_watched: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let size = self.size_of(path, cx);
 
         self.last_download += 1;
 
         let id = self.last_download;
         let carrying = self.carry(
             path.served_at(),
-            Load::Download { into },
+            Load::Download { into: into.clone() },
             move |sending, moved, cx| {
                 sending.change_a_download(id, |one| one.download.has_moved(moved), cx);
             },
@@ -338,6 +397,8 @@ impl Sending {
                     sending.tell(&title, words, cx);
                 }
 
+                let is_there = outcome.is_ok();
+
                 sending.change_a_download(
                     id,
                     |one| {
@@ -346,6 +407,10 @@ impl Sending {
                     },
                     cx,
                 );
+
+                if is_there {
+                    sending.show_the_film(id, cx);
+                }
             },
             cx,
         );
@@ -354,7 +419,21 @@ impl Sending {
             id,
             download: Download::new(path.name(), size, since_the_epoch()),
             under_way: Some(carrying),
+            into,
+            is_to_be_watched,
         });
+        cx.notify();
+    }
+
+    fn show_the_film(&mut self, id: usize, cx: &mut Context<Self>) {
+        let there = self
+            .downloads
+            .extract_if(.., |one| one.id == id && one.is_to_be_watched);
+
+        for film in there {
+            open_with_the_player(&film.into, cx);
+        }
+
         cx.notify();
     }
 

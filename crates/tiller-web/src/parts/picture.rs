@@ -103,18 +103,22 @@ pub fn Picture(#[prop(into)] path: Signal<Option<String>>) -> impl IntoView {
         }
     });
 
-    let picture = move || match source.get() {
-        Source::At { path, address } => view! {
-            <img
-                src=address
-                alt=""
-                decoding="async"
-                on:error=move |_| missing.set(Some(path.clone()))
-            />
-        }
-        .into_any(),
+    let is_there = Memo::new(move |_| matches!(*source.read(), Source::At { .. }));
+    let address = Memo::new(move |_| match source.get() {
+        Source::At { address, .. } => address,
+        Source::Nothing | Source::Refused { .. } => String::new(),
+    });
 
-        Source::Nothing | Source::Refused { .. } => {
+    let miss = move |_| {
+        if let Source::At { path, .. } = source.get_untracked() {
+            missing.set(Some(path));
+        }
+    };
+
+    let picture = move || {
+        if is_there.get() {
+            view! { <img src=address alt="" decoding="async" on:error=miss /> }.into_any()
+        } else {
             view! { <Glyph icon=Icon::Viewer /> }.into_any()
         }
     };

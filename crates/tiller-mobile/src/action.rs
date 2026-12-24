@@ -73,6 +73,9 @@ pub enum PrinterAction {
     Machine {
         label: String,
     },
+    Timelapse {
+        label: String,
+    },
 }
 
 #[derive(Clone, Debug, Hash, PartialEq, Eq, uniffi::Enum)]
@@ -141,7 +144,8 @@ impl PrinterAction {
             | Self::Queue { .. }
             | Self::Mesh { .. }
             | Self::SetUp { .. }
-            | Self::Machine { .. } => Vec::new(),
+            | Self::Machine { .. }
+            | Self::Timelapse { .. } => Vec::new(),
         }
     }
 
@@ -243,6 +247,10 @@ impl TryFrom<PrinterAction> for Action {
             PrinterAction::Machine { label } => {
                 return Err(MobileError::MachineNotBuilt { label });
             }
+
+            PrinterAction::Timelapse { label } => {
+                return Err(MobileError::TimelapseNotBuilt { label });
+            }
         })
     }
 }
@@ -319,6 +327,10 @@ impl From<Action> for PrinterAction {
             Action::Machine(deed) => Self::Machine {
                 label: deed.label(),
             },
+
+            Action::Timelapse(deed) => Self::Timelapse {
+                label: Action::Timelapse(deed).label(),
+            },
         }
     }
 }
@@ -381,7 +393,9 @@ impl From<LightColor> for PrinterColor {
 
 #[cfg(test)]
 mod tests {
-    use tiller_client::{FilePath, FileWork, MachineDeed, MeshDeed, QueueWork, SetupWork};
+    use tiller_client::{
+        FilePath, FileWork, MachineDeed, MeshDeed, QueueWork, SetupWork, TimelapseDeed,
+    };
 
     use super::*;
 
@@ -534,6 +548,16 @@ mod tests {
         assert!(matches!(
             Action::try_from(action),
             Err(MobileError::MachineNotBuilt { .. })
+        ));
+    }
+
+    #[test]
+    fn a_deed_of_the_time_lapse_says_that_the_phones_have_no_page_for_it() {
+        let action = PrinterAction::from(Action::Timelapse(TimelapseDeed::Render));
+
+        assert!(matches!(
+            Action::try_from(action),
+            Err(MobileError::TimelapseNotBuilt { .. })
         ));
     }
 

@@ -13,6 +13,7 @@ pub struct Told {
     pub id: u32,
     pub notice: Notice,
     pub times: u32,
+    pub is_quiet: bool,
 }
 
 impl Notices {
@@ -21,6 +22,14 @@ impl Notices {
     }
 
     pub fn tell(&mut self, notice: Notice) {
+        self.add(notice, false);
+    }
+
+    pub fn tell_quietly(&mut self, notice: Notice) {
+        self.add(notice, true);
+    }
+
+    fn add(&mut self, notice: Notice, is_quiet: bool) {
         let known = self
             .told
             .iter()
@@ -32,6 +41,7 @@ impl Notices {
             id: self.last_id,
             notice,
             times: known.map_or(1, |known| known.times.saturating_add(1)),
+            is_quiet,
         });
 
         let too_many = self.told.len().saturating_sub(MOST_AT_ONCE);
@@ -85,6 +95,17 @@ mod tests {
         notices.dismiss(notices.told()[0].id);
 
         assert_eq!(titles(&notices), ["Resume", "Print"]);
+    }
+
+    #[test]
+    fn news_is_told_quietly_beside_a_refusal() {
+        let mut notices = Notices::default();
+
+        notices.tell(notice("Move X"));
+        notices.tell_quietly(notice("The time-lapse is ready"));
+
+        assert!(!notices.told()[0].is_quiet);
+        assert!(notices.told()[1].is_quiet);
     }
 
     #[test]

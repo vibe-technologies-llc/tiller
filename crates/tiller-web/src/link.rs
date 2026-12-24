@@ -7,8 +7,8 @@ use std::{collections::HashMap, time::Duration};
 
 use leptos::{prelude::*, task::spawn_local};
 use tiller_client::{
-    Action, Answer, CallId, CommandLine, Depth, FilePath, Notice, Phase, PriceChange, Question,
-    Reach, Session, SessionError, SessionOptions, SetupHint, Ticket,
+    Action, Answer, CallId, CommandLine, Depth, FilePath, FilmProbe, Notice, Phase, PriceChange,
+    Question, Reach, Session, SessionError, SessionOptions, SetupHint, Ticket,
 };
 use tiller_protocol::{
     Secret, WEBSOCKET_PATH,
@@ -283,6 +283,17 @@ impl Link {
         .map_err(|notice| self.toasts.show(notice))
         .ok()
     }
+    pub fn read_timelapse(self) {
+        self.turn(|line| line.session.read_timelapse());
+    }
+
+    pub fn read_timelapse_again(self) {
+        self.turn(|line| line.session.read_timelapse_again());
+    }
+
+    pub fn film_was_measured(self, probe: FilmProbe) {
+        self.turn(|line| line.session.film_was_measured(probe));
+    }
 
     pub fn read_prices(self) {
         self.turn(|line| line.session.read_prices());
@@ -308,6 +319,7 @@ impl Link {
             line.session.look_at_the_queue_again();
             line.session.look_at_the_setup_again();
             line.session.look_at_the_computer_again();
+            line.session.look_at_the_timelapse_again();
 
             if line.keeper.doubted(uptime()) == Some(Duty::Probe) {
                 line.probe();
@@ -337,6 +349,11 @@ impl Link {
     }
 
     #[cfg(test)]
+    pub fn told_quietly(self) -> Vec<String> {
+        self.toasts.quiet_ones()
+    }
+
+    #[cfg(test)]
     pub fn change<T>(self, change: impl FnOnce(&mut Session) -> T) -> T {
         self.turn(|line| change(&mut line.session))
     }
@@ -361,6 +378,10 @@ impl Link {
 
         for refusal in refusals {
             self.toasts.show(refusal);
+        }
+
+        for news in changes.told {
+            self.toasts.show_quietly(news);
         }
 
         announce(touched);

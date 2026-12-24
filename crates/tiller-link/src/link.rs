@@ -6,8 +6,8 @@ use std::{
 
 use parking_lot::Mutex;
 use tiller_client::{
-    Action, CloudflarePass, Credential, Depth, FilePath, PriceChange, Question, Reach, Session,
-    SessionError, Ticket,
+    Action, CloudflarePass, Credential, Depth, FilePath, FilmProbe, PriceChange, Question, Reach,
+    Session, SessionError, Ticket,
 };
 use tiller_protocol::{
     Call,
@@ -216,6 +216,24 @@ impl Link {
     pub fn look_for_devices_again(&self) {
         self.shared
             .change(|session, _| session.look_for_devices_again());
+    }
+    pub fn read_timelapse(&self) {
+        self.shared.change(|session, _| session.read_timelapse());
+    }
+
+    pub fn read_timelapse_again(&self) {
+        self.shared
+            .change(|session, _| session.read_timelapse_again());
+    }
+
+    pub fn look_at_the_timelapse_again(&self) {
+        self.shared
+            .change(|session, _| session.look_at_the_timelapse_again());
+    }
+
+    pub fn film_was_measured(&self, probe: FilmProbe) {
+        self.shared
+            .change(|session, _| session.film_was_measured(probe));
     }
 
     pub fn read_prices(&self) {

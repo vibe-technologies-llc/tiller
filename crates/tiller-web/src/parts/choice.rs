@@ -1,4 +1,4 @@
-use leptos::prelude::*;
+use leptos::{html, prelude::*};
 
 use super::fresh_id;
 
@@ -8,9 +8,11 @@ pub fn Choice(
     names: Vec<String>,
     #[prop(into)] chosen: Signal<usize>,
     #[prop(into)] on_choose: Callback<usize>,
+    #[prop(optional, into)] refused: Signal<Option<String>>,
     #[prop(optional)] is_segmented: bool,
 ) -> impl IntoView {
     let group = fresh_id("group");
+    let pressed = Trigger::new();
     let option = if is_segmented {
         "segment"
     } else {
@@ -21,13 +23,31 @@ pub fn Choice(
         .into_iter()
         .enumerate()
         .map(|(index, name)| {
+            let radio = NodeRef::<html::Input>::new();
+
+            Effect::new(move |_| {
+                pressed.track();
+
+                let is_chosen = chosen.get() == index;
+
+                if let Some(radio) = radio.get() {
+                    radio.set_checked(is_chosen);
+                }
+            });
+
             view! {
                 <label class=option>
                     <input
                         type="radio"
                         name=group.clone()
-                        prop:checked=move || chosen.get() == index
-                        on:change=move |_| on_choose.run(index)
+                        node_ref=radio
+                        aria-disabled=move || refused.read().is_some().then_some("true")
+                        on:change=move |_| {
+                            if refused.read_untracked().is_none() {
+                                on_choose.run(index);
+                            }
+                            pressed.notify();
+                        }
                     />
                     {name}
                 </label>

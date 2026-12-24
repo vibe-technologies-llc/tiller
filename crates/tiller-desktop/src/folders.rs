@@ -8,12 +8,17 @@ use crate::error::DesktopError;
 
 const SETTINGS_FILE: &str = "desktop.toml";
 const FOLDER: &str = "tiller";
+const FILMS: &str = "films";
 const MOVES_IT: &str = "XDG_CONFIG_HOME";
 
 pub fn settings_file() -> Result<PathBuf, DesktopError> {
     settings_folder(|name| env::var_os(name))
         .map(|folder| folder.join(SETTINGS_FILE))
         .ok_or(DesktopError::NoConfigFolder)
+}
+
+pub fn films_folder() -> Option<PathBuf> {
+    cache_folder(|name| env::var_os(name)).map(|folder| folder.join(FOLDER).join(FILMS))
 }
 
 pub fn unusual_folder() -> Option<PathBuf> {
@@ -43,6 +48,22 @@ fn config_folder(named: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
 #[cfg(not(any(target_os = "windows", target_os = "macos")))]
 fn config_folder(named: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
     absolute(named(MOVES_IT)).or_else(|| absolute(named("HOME")).map(|home| home.join(".config")))
+}
+
+#[cfg(target_os = "windows")]
+fn cache_folder(named: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
+    absolute(named("LOCALAPPDATA"))
+}
+
+#[cfg(target_os = "macos")]
+fn cache_folder(named: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
+    absolute(named("HOME")).map(|home| home.join("Library").join("Caches"))
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+fn cache_folder(named: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
+    absolute(named("XDG_CACHE_HOME"))
+        .or_else(|| absolute(named("HOME")).map(|home| home.join(".cache")))
 }
 
 fn absolute(path: Option<OsString>) -> Option<PathBuf> {
@@ -77,6 +98,23 @@ mod tests {
         assert_eq!(folder(Some(""), Some("/home/someone")), usual);
         assert_eq!(folder(Some("relative"), Some("/home/someone")), usual);
         assert_eq!(folder(None, None), None);
+    }
+
+    #[test]
+    fn what_can_be_fetched_again_lies_in_the_cache() {
+        let folder = |xdg: Option<&str>| {
+            cache_folder(|name| {
+                match name {
+                    "XDG_CACHE_HOME" => xdg,
+                    "HOME" => Some("/home/someone"),
+                    _ => None,
+                }
+                .map(OsString::from)
+            })
+        };
+
+        assert_eq!(folder(None), Some(PathBuf::from("/home/someone/.cache")));
+        assert_eq!(folder(Some("/fast")), Some(PathBuf::from("/fast")));
     }
 
     #[test]

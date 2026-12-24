@@ -1,7 +1,7 @@
 use std::fmt;
 
 use super::Axis;
-use crate::{Channel, MeshMisfit, QueueReason, SetupReason, format};
+use crate::{Channel, MeshMisfit, QueueReason, SetupReason, TimelapseReason, format};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Offer {
@@ -71,6 +71,7 @@ pub enum Reason {
     Queue(QueueReason),
     Mesh(MeshMisfit),
     Setup(SetupReason),
+    Timelapse(TimelapseReason),
 }
 
 impl Offer {
@@ -123,7 +124,6 @@ impl fmt::Display for Reason {
             Self::NotOnOrOff => "Only on or off",
             Self::NotAboveZero => "Must be more than zero",
             Self::NotANumber => "Not a number",
-            Self::TooCold { coldest: None } => "The extruder is too cold",
 
             Self::NoSuchLed { count: 1 } => "This light has only one LED",
 
@@ -141,15 +141,7 @@ impl fmt::Display for Reason {
 
             Self::NotHomed(axis) => return write!(formatter, "Home {axis} first"),
 
-            Self::TooCold {
-                coldest: Some(coldest),
-            } => {
-                return write!(
-                    formatter,
-                    "The extruder is colder than {}",
-                    format::target(Some(*coldest))
-                );
-            }
+            Self::TooCold { coldest } => return too_cold(*coldest, formatter),
 
             Self::TooHot { highest } => {
                 return write!(formatter, "At most {}", format::target(Some(*highest)));
@@ -182,8 +174,6 @@ impl fmt::Display for Reason {
 
             Self::NotFound(name) => return write!(formatter, "The printer has no {name}"),
 
-            Self::Mesh(misfit) => return misfit.fmt(formatter),
-
             Self::ReadOnly => "The server lets nobody change this folder",
             Self::SameName => "That is its name already",
             Self::NothingChosen => "Nothing is chosen",
@@ -192,7 +182,9 @@ impl fmt::Display for Reason {
 
             Self::BeingPrinted(name) => return write!(formatter, "{name} is being printed"),
             Self::Queue(reason) => return reason.fmt(formatter),
+            Self::Mesh(misfit) => return misfit.fmt(formatter),
             Self::Setup(reason) => return reason.fmt(formatter),
+            Self::Timelapse(reason) => return reason.fmt(formatter),
             Self::NoSuchFile(name) => return write!(formatter, "{name} is not there anymore"),
             Self::NameTaken(name) => return write!(formatter, "There is a {name} here already"),
             Self::UnfitName(name) => return write!(formatter, "{name:?} cannot be a name"),
@@ -218,5 +210,17 @@ impl fmt::Display for Reason {
         };
 
         formatter.write_str(words)
+    }
+}
+
+fn too_cold(coldest: Option<f64>, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+    match coldest {
+        None => formatter.write_str("The extruder is too cold"),
+
+        Some(coldest) => write!(
+            formatter,
+            "The extruder is colder than {}",
+            format::target(Some(coldest))
+        ),
     }
 }

@@ -202,6 +202,25 @@ browser has every control someone in the native app has.
   is added, removed or stays (`ShownLine::in_words`), and shows it by a sign, never by colour alone.
 - **What is copied for the start of a print is how it should read**, without signs and without the lines that go.
 - `fixtures/setup.json` holds real answers of `tillerd`, shortened.
+# The time-lapse
+
+- **`Timelapse` in the session is read once a page wants it** (`Session::read_timelapse`), kept right by `notify_timelapse_event`, and
+  read again when a print begins or ends, after a reconnect and when the window or tab comes back. `tiller.timelapse.status` is ours: beside
+  the plugin `moonraker-timelapse` the page has `lastframeinfo` instead, and says nothing of missed pictures or their reason.
+- **`TimelapseHead` is what is going on**, with the last picture or, before the first, what the camera sees. `TimelapseChoices` is what can
+  be set: the switch, the few that matter, and folds. `SettingKnob` says what draws a `ShownSetting`; its bounds are `TimelapseSettings::numbers`.
+- **One setting is sent at a time, only what changed.** What is turned meanwhile waits and goes together after the answer. It is shown as
+  turned at once and springs back if refused; what was not answered when the link broke is not sent again.
+- **What makes parking begin asks a question during a print**, since the next layer would park without anybody having seen it work. No other
+  setting does.
+- **`ToSetUp` says what Klipper lacks**: the macros, beside the plugin always, at `tillerd` only for parking by layer; or a print that tells no
+  layers. `is_done_in_the_setup` is when both apps lead to the page that sets Klipper up.
+- **`Films` are the videos and packed pictures of the root `timelapse`**, by the files' own tree, newest first, twelve at a time. A film is
+  deleted with its preview, by `TimelapseDeed::Delete`.
+- **A film's length is read out of the file** (`FilmProbe`), since no server tells it: a walk over the boxes of the MP4 in pieces of one KB, six at
+  most, one film after another. An app only fetches `FilmProbe::next` and hands the bytes to `took`.
+- **The end of a render is told on every page**, by `Changes::told`, news that nobody asked for: `Notices::tell_quietly` makes it a `status` and
+  no `alert`. It comes from the event alone, so that a page opened later does not tell of an old one.
 
 # What the filament cost
 

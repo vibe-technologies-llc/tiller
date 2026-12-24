@@ -41,6 +41,7 @@ impl Feed {
                     || changes.is_about(Topic::Queue)
                     || changes.is_about(Topic::Setup)
                     || changes.is_about(Topic::Machine)
+                    || changes.is_about(Topic::Timelapse)
             }
 
             Self::Object(name) => is_everyones() || changes.touches(name),

@@ -7,8 +7,8 @@ use async_channel::{Receiver, Sender};
 use gpui::{Context, EventEmitter, Task};
 use tiller_client::{
     Action, CallError, CallId, Changes, CloudflarePass, CommandLine, Credential, Depth, FilePath,
-    Likeness, Notice, Place, PriceChange, Question, Reach, Session, SessionError, SessionOptions,
-    SetupHint, Ticket,
+    FilmProbe, Likeness, Notice, Place, PriceChange, Question, Reach, Session, SessionError,
+    SessionOptions, SetupHint, Ticket,
 };
 use tiller_link::{Address, Link, LinkError, LinkOptions, PassNews, Standing, Updates};
 use tiller_protocol::{
@@ -31,6 +31,8 @@ pub struct Connection {
 }
 
 pub struct Heard(pub Changes);
+
+pub struct News(pub Notice);
 
 pub struct Moved;
 
@@ -76,6 +78,8 @@ impl EventEmitter<Moved> for Connection {}
 impl EventEmitter<PassNews> for Connection {}
 
 impl EventEmitter<Notice> for Connection {}
+
+impl EventEmitter<News> for Connection {}
 
 impl Connection {
     pub fn new(
@@ -334,6 +338,17 @@ impl Connection {
 
         self.await_the_answer(SetupHint::PUTTING_ASIDE.to_owned(), sent, cx)
     }
+    pub fn read_timelapse(&self) {
+        self.link.read_timelapse();
+    }
+
+    pub fn read_timelapse_again(&self) {
+        self.link.read_timelapse_again();
+    }
+
+    pub fn film_was_measured(&self, probe: FilmProbe) {
+        self.link.film_was_measured(probe);
+    }
 
     pub fn read_prices(&self) {
         self.link.read_prices();
@@ -355,6 +370,7 @@ impl Connection {
         self.link.look_at_the_queue_again();
         self.link.look_at_the_setup_again();
         self.link.look_at_the_computer_again();
+        self.link.look_at_the_timelapse_again();
     }
 
     pub fn close_and_wait(&self) {
@@ -402,6 +418,10 @@ impl Connection {
             };
 
             let _nobody_may_be_waiting = pressed.told.try_send(outcome);
+        }
+
+        for news in &changes.told {
+            cx.emit(News(news.clone()));
         }
 
         cx.emit(Heard(changes));

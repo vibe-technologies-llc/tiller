@@ -17,7 +17,7 @@ pub use self::{
 };
 use crate::{
     Channel, FileWork, LightColor, MachineDeed, MeshDeed, Phase, Printer, QueueWork, SetupWork,
-    file_check::AskedCheck, format, printer::file_name,
+    TimelapseDeed, file_check::AskedCheck, format, printer::file_name,
 };
 
 const MILLIMETRES_A_MINUTE: f64 = 60.0;
@@ -88,6 +88,7 @@ pub enum Action {
     Mesh(MeshDeed),
     SetUp(SetupWork),
     Machine(MachineDeed),
+    Timelapse(TimelapseDeed),
     RestartKlipper,
     RestartFirmware,
     CallOffPower,
@@ -127,6 +128,7 @@ pub(crate) enum Order {
     Queue(QueueWork),
     SetUp(SetupWork),
     Machine(MachineDeed),
+    Timelapse(TimelapseDeed),
     RestartKlipper,
     RestartFirmware,
     CallOffPower,
@@ -204,6 +206,7 @@ impl Action {
             Self::Mesh(deed) => deed.label().to_owned(),
             Self::SetUp(_) => SetupWork::LABEL.to_owned(),
             Self::Machine(deed) => deed.label(),
+            Self::Timelapse(deed) => deed.label().to_owned(),
             Self::RestartKlipper => "Restart Klipper".to_owned(),
             Self::RestartFirmware => "Restart firmware".to_owned(),
             Self::CallOffPower => "Call it off".to_owned(),
@@ -244,6 +247,7 @@ impl Action {
             Self::DeletePrint { id, .. } => Order::DeletePrint { id: id.clone() },
             Self::Files(work) => Order::Files(work.clone()),
             Self::Queue(work) => Order::Queue(work.clone()),
+            Self::Timelapse(deed) => Order::Timelapse(deed.clone()),
             Self::Mesh(deed) => Order::Gcode(deed.script(printer)?),
             Self::SetUp(work) => Order::SetUp(work.clone()),
             Self::Machine(deed) => Order::Machine(deed.clone()),
@@ -329,6 +333,7 @@ impl Action {
                 | Self::Queue(_)
                 | Self::SetUp(_)
                 | Self::Machine(_)
+                | Self::Timelapse(_)
         ) {
             return Ok(());
         }
@@ -438,6 +443,7 @@ impl Action {
             | Self::Queue(_)
             | Self::SetUp(_)
             | Self::Machine(_)
+            | Self::Timelapse(_)
             | Self::SetTemperature { .. }
             | Self::SetFan { .. }
             | Self::SetPin { .. }

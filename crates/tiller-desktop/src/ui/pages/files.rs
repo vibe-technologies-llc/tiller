@@ -15,15 +15,15 @@ use tiller_client::FilePath;
 
 #[cfg(test)]
 pub use self::list::FileList;
-use self::{about::About, browser::Browser, deeds::Deeds, sending::Sending};
+use self::{about::About, browser::Browser, deeds::Deeds};
 pub use self::{
     line::{file_line, picture_of},
     over::Over,
-    sending::transfer_line,
+    sending::{Sending, transfer_line},
 };
 use crate::{connection::Connection, desk::Desk, ui::controls::Controls};
 
-const ROOM_FOR_WHAT_IS_SENT: f32 = 240.0;
+pub const ROOM_FOR_WHAT_IS_SENT: f32 = 240.0;
 
 #[derive(Clone)]
 pub struct FilesDesk {
@@ -75,7 +75,6 @@ impl FilesDesk {
         })
     }
 
-    #[cfg(test)]
     pub fn sending(&self) -> &Entity<Sending> {
         &self.sending
     }

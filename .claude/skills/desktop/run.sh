@@ -14,7 +14,7 @@ cargo build --quiet --manifest-path "$repository/Cargo.toml" -p tiller-desktop 2
 mkdir -p "$folder/config" "$folder/state"
 skill=$(realpath "$(dirname "$0")")
 runtime=$(mktemp -d /tmp/tiller-desktop.XXXXXX)
-export XDG_CONFIG_HOME=$folder/config XDG_STATE_HOME=$folder/state XDG_RUNTIME_DIR=$runtime
+export XDG_CONFIG_HOME=$folder/config XDG_STATE_HOME=$folder/state XDG_CACHE_HOME=$folder/cache XDG_RUNTIME_DIR=$runtime
 export DBUS_SESSION_BUS_ADDRESS=unix:path=$runtime/bus
 unset WAYLAND_DISPLAY DISPLAY
 

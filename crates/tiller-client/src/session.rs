@@ -3,6 +3,7 @@ mod introduction;
 mod lights_asked;
 mod pending;
 mod setting_up;
+mod timelapse;
 
 use std::{
     collections::{BTreeMap, HashMap, VecDeque},
@@ -46,7 +47,7 @@ use crate::{
     Action, Answer, CallError, CallId, Changes, Computer, Console, Depth, FilePath, Files,
     KlipperSetup, Klippy, Light, Likeness, Notice, Offer, PriceChange, PrintHistory, PrintQueue,
     Printer, Question, QueueReason, QueueWork, Reach, Reason, SessionError, SessionOptions,
-    TemperatureHistory, Ticket, Topic, Ways,
+    TemperatureHistory, Ticket, Timelapse, Topic, Ways,
     action::Order,
     console::Origin,
     file_check::AskedCheck,
@@ -125,6 +126,7 @@ pub struct Session {
     queue: PrintQueue,
     setup: KlipperSetup,
     computer: Computer,
+    timelapse: Timelapse,
     typed: HashMap<i64, u64>,
     help: BTreeMap<String, String>,
     serves_no_checks: bool,
@@ -226,6 +228,7 @@ impl Session {
             queue: PrintQueue::default(),
             setup: KlipperSetup::default(),
             computer: Computer::default(),
+            timelapse: Timelapse::default(),
             typed: HashMap::new(),
             help: BTreeMap::new(),
             serves_no_checks: false,
@@ -467,7 +470,8 @@ impl Session {
                 | Pending::Deletion { caller, .. }
                 | Pending::PriceWrite { caller, .. }
                 | Pending::SetUp { caller }
-                | Pending::PutAside { caller } => {
+                | Pending::PutAside { caller }
+                | Pending::Timelapse { caller, .. } => {
                     self.settle(id, caller, Err(CallError::Lost));
                 }
 
@@ -475,7 +479,7 @@ impl Session {
                     self.settle(ticket, caller, Err(CallError::Lost));
                 }
 
-                Pending::Own(_) | Pending::FileTask { .. } => {}
+                Pending::Own(_) | Pending::FileTask { .. } | Pending::TimelapseSettings => {}
             }
         }
 
@@ -488,6 +492,7 @@ impl Session {
         self.change_queue(PrintQueue::lost);
         self.change_setup(KlipperSetup::lost);
         self.change_the_computer(Computer::lost);
+        self.lose_the_timelapse();
 
         self.enter(Phase::Offline);
         self.lose_klipper();
@@ -556,6 +561,7 @@ impl Session {
             Action::Queue(work) => work.offer(self),
             Action::SetUp(work) => work.offer(self),
             Action::Machine(deed) => deed.offer(self),
+            Action::Timelapse(deed) => deed.offer(self),
             _ => action.offer(self.phase, &self.printer),
         }
     }
@@ -623,6 +629,7 @@ impl Session {
 
             Order::SetUp(work) => self.set_up_klipper(work),
             Order::Machine(deed) => self.work_on_the_machine(deed),
+            Order::Timelapse(deed) => self.work_on_the_timelapse(deed),
             Order::RestartKlipper => self.call(&RestartKlipper {}),
             Order::RestartFirmware => self.call(&RestartFirmware {}),
             Order::SaveConfig(save) if self.has_component(TILLER) => self.call(&save),
@@ -992,6 +999,7 @@ impl Session {
             self.change_queue(PrintQueue::try_again);
             self.change_setup(KlipperSetup::try_again);
             self.change_the_computer(Computer::try_again);
+            self.change_timelapse(Timelapse::try_again);
         }
 
         self.read_the_history();
@@ -999,6 +1007,7 @@ impl Session {
         self.read_the_queue();
         self.read_the_setup();
         self.read_the_computer();
+        self.read_the_timelapse();
     }
 
     fn change_files<T>(&mut self, change: impl FnOnce(&mut Files) -> T) -> T {
@@ -1271,6 +1280,14 @@ impl Session {
                 self.settle(id, caller, answer);
             }
 
+            Some(Pending::TimelapseSettings) => {
+                self.the_timelapse_settings_were_answered(response.into_result());
+            }
+
+            Some(Pending::Timelapse { caller, .. }) => {
+                self.a_timelapse_deed_was_answered(id, caller, response.into_result());
+            }
+
             Some(Pending::Own(step)) => self.took(step, response.into_result()),
             None => {}
         }
@@ -1364,6 +1381,7 @@ impl Session {
                 }
 
                 self.follow_the_file();
+                self.follow_the_job_for_the_timelapse();
             }
 
             Notification::GcodeResponse { line } => self.klipper_said(&line),
@@ -1376,6 +1394,7 @@ impl Session {
                 self.change_files(|files| files.heard_of_a_print(&change.job));
                 self.change_prints(|prints| prints.heard_of(change.job));
                 self.read_the_history();
+                self.a_print_was_heard_of();
             }
 
             Notification::FileListChanged { change } => {
@@ -1430,17 +1449,18 @@ impl Session {
 
             Notification::ProcStatUpdate { stats } => self.heard_of_the_load(&stats),
 
+            Notification::Timelapse { event } => self.heard_of_the_timelapse(event),
+            Notification::WebcamsChanged { list } => self.heard_of_the_cameras(&list.webcams),
+
             Notification::SensorsChanged { .. }
             | Notification::ActiveSpoolSet { .. }
             | Notification::SpoolmanStatusChanged { .. }
             | Notification::UserCreated { .. }
-            | Notification::WebcamsChanged { .. }
             | Notification::CamerasChanged { .. }
             | Notification::AgentEvent { .. }
             | Notification::AnnouncementsChanged { .. }
             | Notification::AnnouncementDismissed { .. }
             | Notification::AnnouncementWoke { .. }
-            | Notification::Timelapse { .. }
             | Notification::Unrecognised { .. } => {}
         }
     }
@@ -1493,6 +1513,7 @@ impl Session {
             Step::Queue(reading) => self.took_the_queue(&reading, answer),
             Step::Setup(reading) => self.took_the_setup(reading, answer),
             Step::Computer(reading) => self.took_the_computer(reading, answer),
+            Step::Timelapse(reading) => self.took_the_timelapse(reading, answer),
 
             Step::Prints => self.took_a_page_of_prints(answer),
 

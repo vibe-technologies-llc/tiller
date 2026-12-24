@@ -15,6 +15,7 @@ use tokio_tungstenite::{accept_async, tungstenite::Message};
 
 use super::{
     held_port::HeldPort, lined_up::LinedUp, pretend_host::PretendHost, pretend_setup::PretendSetup,
+    recorder::Recorder,
 };
 
 pub const KEY: &str = "0f1e2d3c4b5a69788796a5b4c3d2e1f0";
@@ -50,6 +51,7 @@ struct Printer {
     queue: Option<LinedUp>,
     setup: Option<PretendSetup>,
     computer: Option<PretendHost>,
+    recorder: Option<Recorder>,
     files: BTreeMap<String, String>,
     changed_at: f64,
     issued: usize,
@@ -154,19 +156,28 @@ impl Printer {
             return answer;
         }
 
-        let about_the_setup = self
+        if let Some((_, words)) = self.refusal.filter(|(refused, _)| method == *refused) {
+            return json!({
+                "jsonrpc": "2.0",
+                "id": request["id"],
+                "error": {"code": 400, "message": words}
+            });
+        }
+
+        let params = &request["params"];
+        let by_a_part = self
             .setup
             .as_mut()
-            .and_then(|setup| setup.answer(method, &request["params"]));
+            .and_then(|setup| setup.answer(method, params))
+            .or_else(|| self.computer.as_mut()?.answer(method, params))
+            .or_else(|| self.recorder.as_mut()?.answer(method, params));
+        let result = by_a_part.unwrap_or_else(|| self.result_of(method, request));
 
-        let about_the_computer = self
-            .computer
-            .as_mut()
-            .and_then(|computer| computer.answer(method, &request["params"]));
+        json!({"jsonrpc": "2.0", "id": request["id"], "result": result})
+    }
 
-        let result = match method {
-            _ if about_the_setup.is_some() => about_the_setup.unwrap_or_default(),
-            _ if about_the_computer.is_some() => about_the_computer.unwrap_or_default(),
+    fn result_of(&mut self, method: &str, request: &Value) -> Value {
+        match method {
             "server.info" => json!({
                 "klippy_connected": true,
                 "klippy_state": self.klippy,
@@ -241,30 +252,22 @@ impl Printer {
 
             "server.files.list" => self.listed(request["params"]["root"].as_str().unwrap()),
 
-            "access.oneshot_token" => {
-                self.issued += 1;
-
-                let token = format!("ONESHOT{}", self.issued);
-
-                self.unspent.push(token.clone());
-                json!(token)
-            }
+            "access.oneshot_token" => self.token_for_one_errand(),
 
             "server.temperature_store" => json!({}),
             "printer.gcode.help" => json!({"BED_MESH_CLEAR": "Clear the Mesh"}),
             "server.gcode_store" => json!({"gcode_store": []}),
             _ => json!("ok"),
-        };
-
-        match self.refusal {
-            Some((refused, words)) if method == refused => json!({
-                "jsonrpc": "2.0",
-                "id": request["id"],
-                "error": {"code": 400, "message": words}
-            }),
-
-            _ => json!({"jsonrpc": "2.0", "id": request["id"], "result": result}),
         }
+    }
+
+    fn token_for_one_errand(&mut self) -> Value {
+        self.issued += 1;
+
+        let token = format!("ONESHOT{}", self.issued);
+
+        self.unspent.push(token.clone());
+        json!(token)
     }
 
     fn answer_about_the_queue(&mut self, method: &str, request: &Value) -> Option<Value> {
@@ -311,11 +314,16 @@ impl Printer {
             None if self.setup.is_some() => &["tiller"],
             None => &[],
         };
+        let of_the_recorder: &[&str] = match self.recorder {
+            Some(_) => &["timelapse", "webcam", "tiller"],
+            None => &[],
+        };
 
         ["history"]
             .into_iter()
             .chain(of_the_queue.iter().copied())
             .chain(self.computer.as_ref().map(|_| "power"))
+            .chain(of_the_recorder.iter().copied())
             .collect()
     }
 
@@ -362,7 +370,8 @@ impl Printer {
             "server.files.roots" => json!([
                 {"name": "gcodes", "path": "/data/gcodes", "permissions": "rw"},
                 {"name": "config", "path": "/data/config", "permissions": "rw"},
-                {"name": "logs", "path": "/data/logs", "permissions": "r"}
+                {"name": "logs", "path": "/data/logs", "permissions": "r"},
+                {"name": "timelapse", "path": "/data/timelapse", "permissions": "rw"}
             ]),
 
             "server.files.get_directory" => self.folder(place("path")),
@@ -464,6 +473,7 @@ impl Server {
             queue: None,
             setup: None,
             computer: None,
+            recorder: None,
             files: BTreeMap::new(),
             changed_at: 1.0,
             issued: 0,
@@ -609,6 +619,18 @@ impl Server {
     pub fn klipper_starts_again(&self) {
         self.tell("notify_klippy_disconnected", &json!([]));
         self.tell("notify_klippy_ready", &json!([]));
+    }
+    pub fn that_records(job: &str) -> Self {
+        let server = Self::start("ready", job);
+
+        server.printer.lock().recorder = Some(Recorder::default());
+        server
+    }
+
+    pub fn settings_of_the_timelapse(&self) -> Value {
+        let printer = self.printer.lock();
+
+        printer.recorder.as_ref().unwrap().settings().clone()
     }
 
     pub fn lined_up(&self) -> Vec<String> {

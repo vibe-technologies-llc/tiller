@@ -3,6 +3,7 @@ mod files;
 mod machine;
 mod queue;
 mod setup;
+mod timelapse;
 
 use gpui::{
     AnyElement, App, Context, Entity, FocusHandle, IntoElement, Render, Window, div, prelude::*, px,
@@ -608,6 +609,7 @@ impl Showcase {
 
     fn overlays(&self) -> Card {
         let toasting = self.overlays.clone();
+        let telling = self.overlays.clone();
         let asking = self.overlays.clone();
 
         Card::new("Dialog and toast").child(
@@ -632,6 +634,20 @@ impl Showcase {
                                 Notice {
                                     title: "Move X was refused".to_owned(),
                                     words: "Must home axis first: 260.000 10.000 5.000 [0.000]"
+                                        .to_owned(),
+                                },
+                                cx,
+                            );
+                        });
+                    }),
+                )
+                .child(
+                    Button::new("news", "Tell some news").on_press(move |_, cx| {
+                        telling.update(cx, |overlays, cx| {
+                            overlays.tell_quietly(
+                                Notice {
+                                    title: "The time-lapse of benchy.gcode is ready".to_owned(),
+                                    words: "It is among the videos on the page Time-lapse."
                                         .to_owned(),
                                 },
                                 cx,
@@ -667,6 +683,7 @@ impl Render for Showcase {
             .child(queue::queue(skin))
             .child(setup::setup(self.changed_lines.clone()))
             .child(machine::machine(skin))
+            .child(timelapse::timelapse(skin))
             .child(self.console(cx))
             .child(progresses())
             .child(icons(skin))

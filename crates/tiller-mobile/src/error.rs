@@ -31,4 +31,6 @@ pub enum MobileError {
     SetupNotBuilt { label: String },
     #[error("The phone apps have no machine page yet, so “{label}” does nothing here.")]
     MachineNotBuilt { label: String },
+    #[error("The phone apps have no time-lapse page yet, so “{label}” does nothing here.")]
+    TimelapseNotBuilt { label: String },
 }

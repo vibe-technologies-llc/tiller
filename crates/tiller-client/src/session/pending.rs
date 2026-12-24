@@ -1,5 +1,7 @@
 use std::collections::BTreeMap;
 
+use tiller_protocol::{Call, calls::timelapse::RenderTimelapse};
+
 use crate::{
     MachineDeed,
     files::FileReading,
@@ -7,6 +9,7 @@ use crate::{
     queue::{QueueErrand, QueueReading},
     setup::SetupReading,
     ticket::Settle,
+    timelapse::TimelapseReading,
 };
 
 pub enum Pending {
@@ -42,6 +45,10 @@ pub enum Pending {
         deed: MachineDeed,
         caller: Box<dyn Settle>,
     },
+    Timelapse {
+        caller: Box<dyn Settle>,
+    },
+    TimelapseSettings,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -72,6 +79,7 @@ pub enum Step {
     Queue(QueueReading),
     Setup(SetupReading),
     Computer(ComputerReading),
+    Timelapse(TimelapseReading),
 }
 
 impl Step {
@@ -86,6 +94,7 @@ impl Step {
                 | Self::Queue(_)
                 | Self::Setup(_)
                 | Self::Computer(_)
+                | Self::Timelapse(_)
         )
     }
 }
@@ -113,6 +122,18 @@ impl PendingCalls {
     pub fn forget_own(&mut self) {
         self.waiting
             .retain(|_, pending| !matches!(pending, Pending::Own(step) if step.is_about_klipper()));
+    }
+
+    pub fn take_renders(&mut self) -> Vec<(i64, Box<dyn Settle>)> {
+        let is_a_render = |pending: &mut Pending| matches!(pending, Pending::Timelapse { caller } if caller.method() == RenderTimelapse::METHOD);
+
+        self.waiting
+            .extract_if(.., |_, pending| is_a_render(pending))
+            .filter_map(|(id, pending)| match pending {
+                Pending::Timelapse { caller } => Some((id, caller)),
+                _ => None,
+            })
+            .collect()
     }
 
     pub fn take_all(&mut self) -> BTreeMap<i64, Pending> {

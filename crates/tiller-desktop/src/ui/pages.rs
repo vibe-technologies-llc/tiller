@@ -9,6 +9,7 @@ mod queue;
 mod sections;
 mod settings;
 mod setup;
+mod timelapse;
 
 use gpui::{
     AnyView, Context, Div, Entity, FontWeight, IntoElement, Render, Role, ScrollHandle, Window,
@@ -40,6 +41,7 @@ pub use self::{
     history::{History, print_line},
     machine::{curves, endstop_list, note_line, power_line, service_line},
     queue::{Queue, Room, queue_line},
+    timelapse::{Timelapse, film_card, head_face},
 };
 use self::{console::ConsoleDesk, files::FilesDesk, settings::Settings};
 use crate::{
@@ -66,6 +68,7 @@ enum Built {
     Setup(Entity<Setup>),
     Settings(Entity<Settings>),
     BedMesh(Entity<BedMesh>),
+    Timelapse(Entity<Timelapse>),
 }
 
 pub struct PageArea {
@@ -95,6 +98,7 @@ impl Built {
             Self::Setup(setup) => setup.clone().into(),
             Self::Settings(settings) => settings.clone().into(),
             Self::BedMesh(bed_mesh) => bed_mesh.clone().into(),
+            Self::Timelapse(timelapse) => timelapse.clone().into(),
         }
     }
 }
@@ -148,68 +152,77 @@ impl PageArea {
     }
 
     fn build(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.page =
-            match (self.shown, &self.controls) {
-                (Shown::Page(Page::Dashboard), Some(controls)) => Some(Built::Dashboard(
-                    cx.new(|cx| Dashboard::new(controls, &self.desk, cx)),
-                )),
+        self.page = match (self.shown, &self.controls) {
+            (Shown::Page(Page::Dashboard), Some(controls)) => Some(Built::Dashboard(
+                cx.new(|cx| Dashboard::new(controls, &self.desk, cx)),
+            )),
 
-                (Shown::Page(Page::Files), Some(controls)) => {
-                    self.files_desk.as_ref().map(|files_desk| {
-                        let scroll = self.scroll.clone();
-
-                        Built::Files(cx.new(|cx| {
-                            Files::new(controls, &self.desk, files_desk, scroll, window, cx)
-                        }))
-                    })
-                }
-
-                (Shown::Page(Page::Queue), Some(controls)) => {
-                    Some(Built::Queue(cx.new(|cx| {
-                        Queue::new(controls, &self.desk, self.scroll.clone(), window, cx)
-                    })))
-                }
-
-                (Shown::Page(Page::History), Some(controls)) => {
-                    Some(Built::History(cx.new(|cx| {
-                        History::new(controls.clone(), self.scroll.clone(), window, cx)
-                    })))
-                }
-
-                (Shown::Page(Page::Console), Some(controls)) => {
-                    let desk = self.console_desk.clone();
-
-                    Some(Built::Console(
-                        cx.new(|cx| Console::new(controls, desk, window, cx)),
-                    ))
-                }
-
-                (Shown::Page(Page::Machine), Some(controls)) => {
-                    let desk = &self.desk;
-
-                    self.files_desk.as_ref().map(|files_desk| {
-                        Built::Machine(cx.new(|cx| Machine::new(controls, desk, files_desk, cx)))
-                    })
-                }
-
-                (Shown::Setup, Some(controls)) => {
+            (Shown::Page(Page::Files), Some(controls)) => {
+                self.files_desk.as_ref().map(|files_desk| {
                     let scroll = self.scroll.clone();
 
-                    Some(Built::Setup(cx.new(|cx| {
-                        Setup::new(controls, &self.desk, scroll, window, cx)
-                    })))
-                }
+                    Built::Files(
+                        cx.new(|cx| {
+                            Files::new(controls, &self.desk, files_desk, scroll, window, cx)
+                        }),
+                    )
+                })
+            }
 
-                (Shown::Page(Page::Settings), _) => Some(Built::Settings(
-                    cx.new(|cx| Settings::new(&self.desk, &self.assistant, cx)),
-                )),
+            (Shown::Page(Page::Queue), Some(controls)) => {
+                Some(Built::Queue(cx.new(|cx| {
+                    Queue::new(controls, &self.desk, self.scroll.clone(), window, cx)
+                })))
+            }
 
-                (Shown::Page(Page::BedMesh), Some(controls)) => Some(Built::BedMesh(
-                    cx.new(|cx| BedMesh::new(controls, window, cx)),
-                )),
+            (Shown::Page(Page::History), Some(controls)) => {
+                Some(Built::History(cx.new(|cx| {
+                    History::new(controls.clone(), self.scroll.clone(), window, cx)
+                })))
+            }
 
-                _ => None,
-            };
+            (Shown::Page(Page::Console), Some(controls)) => {
+                let desk = self.console_desk.clone();
+
+                Some(Built::Console(
+                    cx.new(|cx| Console::new(controls, desk, window, cx)),
+                ))
+            }
+
+            (Shown::Page(Page::Machine), Some(controls)) => {
+                let desk = &self.desk;
+
+                self.files_desk.as_ref().map(|files_desk| {
+                    Built::Machine(cx.new(|cx| Machine::new(controls, desk, files_desk, cx)))
+                })
+            }
+
+            (Shown::Setup, Some(controls)) => {
+                let scroll = self.scroll.clone();
+
+                Some(Built::Setup(cx.new(|cx| {
+                    Setup::new(controls, &self.desk, scroll, window, cx)
+                })))
+            }
+
+            (Shown::Page(Page::Settings), _) => Some(Built::Settings(
+                cx.new(|cx| Settings::new(&self.desk, &self.assistant, cx)),
+            )),
+
+            (Shown::Page(Page::BedMesh), Some(controls)) => Some(Built::BedMesh(
+                cx.new(|cx| BedMesh::new(controls, window, cx)),
+            )),
+
+            (Shown::Page(Page::Timelapse), Some(controls)) => {
+                self.files_desk.as_ref().map(|files_desk| {
+                    Built::Timelapse(
+                        cx.new(|cx| Timelapse::new(controls, &self.desk, files_desk, window, cx)),
+                    )
+                })
+            }
+
+            _ => None,
+        };
     }
 
     #[cfg(test)]
@@ -274,6 +287,14 @@ impl PageArea {
     }
 
     #[cfg(test)]
+    pub fn timelapse(&self) -> Option<&Entity<Timelapse>> {
+        match &self.page {
+            Some(Built::Timelapse(timelapse)) => Some(timelapse),
+            _ => None,
+        }
+    }
+
+    #[cfg(test)]
     pub fn history(&self) -> Option<&Entity<History>> {
         match &self.page {
             Some(Built::History(history)) => Some(history),
@@ -307,6 +328,7 @@ impl Render for PageArea {
         let over = match &self.page {
             Some(Built::Files(files)) => Some(files.read(cx).over().clone()),
             Some(Built::Machine(machine)) => Some(machine.read(cx).over().clone()),
+            Some(Built::Timelapse(timelapse)) => Some(timelapse.read(cx).over().clone()),
             _ => None,
         };
 

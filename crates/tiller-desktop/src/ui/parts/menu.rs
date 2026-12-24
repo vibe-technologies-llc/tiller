@@ -38,6 +38,7 @@ pub enum Trigger {
 
 pub struct Menu {
     label: SharedString,
+    says: Option<SharedString>,
     trigger: Trigger,
     draw_face: DrawFace,
     items: Vec<MenuItem>,
@@ -108,6 +109,7 @@ impl Menu {
 
         Self {
             label: label.into(),
+            says: None,
             trigger,
             draw_face: Box::new(draw_face),
             items: Vec::new(),
@@ -145,6 +147,11 @@ impl Menu {
     pub fn offer(&mut self, items: Vec<MenuItem>, cx: &mut Context<Self>) {
         self.items = items;
         self.reached = None;
+        cx.notify();
+    }
+
+    pub fn say(&mut self, chosen: &str, cx: &mut Context<Self>) {
+        self.says = Some(format!("{}: {chosen}", self.label).into());
         cx.notify();
     }
 
@@ -354,7 +361,7 @@ impl Render for Menu {
             .debug_selector(|| selector)
             .track_focus(&self.focus)
             .role(Role::Button)
-            .aria_label(self.label.clone())
+            .aria_label(self.says.clone().unwrap_or_else(|| self.label.clone()))
             .aria_expanded(self.is_open)
             .relative()
             .flex()

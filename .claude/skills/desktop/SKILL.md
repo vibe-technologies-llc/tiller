@@ -36,6 +36,8 @@ address = "127.0.0.1:17311"
   restart. `locked` is a prompt that is dismissed and `silent` one that nobody answers; write another word into
   `FOLDER/secrets.mood` to change it while it runs. Only invented keys go into it.
 - `--page parts` shows every part in every state.
+- **A film is played by the system's player**, through `xdg-open`, out of `FOLDER/cache/tiller/films`. Put a script of that
+  name first on `PATH` before `run.sh`, one that writes down what it was given, or the owner's player opens.
 - Clicks are relative to the display, the window is centred in it: `xdotool mousemove --window ID X Y click 1`.
 - `--own-decorations` shows our title bar only on Wayland; a bare X server has none to replace.
 

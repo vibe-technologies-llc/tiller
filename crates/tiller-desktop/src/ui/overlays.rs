@@ -83,6 +83,11 @@ impl Overlays {
         cx.notify();
     }
 
+    pub fn tell_quietly(&mut self, news: Notice, cx: &mut Context<Self>) {
+        self.notices.tell_quietly(news);
+        cx.notify();
+    }
+
     #[cfg(test)]
     pub fn question(&self) -> Option<String> {
         self.dialog.as_ref().map(|dialog| dialog.title.to_string())
@@ -94,6 +99,16 @@ impl Overlays {
             .told()
             .iter()
             .map(|told| (told.notice.words.clone(), told.times))
+            .collect()
+    }
+
+    #[cfg(test)]
+    pub fn told_quietly(&self) -> Vec<String> {
+        self.notices
+            .told()
+            .iter()
+            .filter(|told| told.is_quiet)
+            .map(tiller_client::Told::title)
             .collect()
     }
 
@@ -152,11 +167,16 @@ impl Render for Overlays {
         let toasts = self.notices.told().iter().map(|told| {
             let id = told.id;
             let title = told.title();
+            let (role, rim) = if told.is_quiet {
+                (Role::Status, skin.border)
+            } else {
+                (Role::Alert, skin.danger)
+            };
 
             div()
                 .id(("toast", id))
                 .debug_selector(|| "toast".to_owned())
-                .role(Role::Alert)
+                .role(role)
                 .aria_label(format!("{title}. {}", told.notice.words))
                 .occlude()
                 .flex()
@@ -168,7 +188,7 @@ impl Render for Overlays {
                 .pr(px(8.0))
                 .rounded(px(8.0))
                 .border_1()
-                .border_color(skin.danger)
+                .border_color(rim)
                 .bg(skin.raised)
                 .child(
                     div()

@@ -5,7 +5,11 @@ use gpui::{
     Window, div, prelude::*, px,
 };
 
-use crate::ui::{fonts::MONO, skin::Skin};
+use crate::ui::{
+    fonts::MONO,
+    parts::{reach::Reach, tooltip::Tooltip},
+    skin::Skin,
+};
 
 const WIDTH: f32 = 208.0;
 
@@ -25,6 +29,7 @@ pub struct Choice {
     look: Look,
     names: Vec<SharedString>,
     chosen: usize,
+    refused: Option<SharedString>,
     on_choose: OnChoose,
 }
 
@@ -42,7 +47,15 @@ impl Choice {
             look: Look::Named,
             names: names.into_iter().map(Into::into).collect(),
             chosen,
+            refused: None,
             on_choose: Rc::new(on_choose),
+        }
+    }
+
+    pub fn refused(self, reason: Option<impl Into<SharedString>>) -> Self {
+        Self {
+            refused: reason.map(Into::into),
+            ..self
         }
     }
 
@@ -64,12 +77,8 @@ impl Choice {
 impl RenderOnce for Choice {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let skin = Skin::of(cx);
-        let focus = window
-            .use_keyed_state(self.id.clone(), cx, |_, cx| {
-                cx.focus_handle().tab_stop(true)
-            })
-            .read(cx)
-            .clone();
+        let mut reach = Reach::of(&self.id, None, self.refused.as_ref(), window, cx);
+        let is_offered = self.refused.is_none();
 
         let (count, chosen) = (self.names.len(), self.chosen);
         let by_key = Rc::clone(&self.on_choose);
@@ -94,23 +103,29 @@ impl RenderOnce for Choice {
                     .aria_toggled(is_chosen.into())
                     .flex()
                     .items_center()
-                    .cursor_pointer()
-                    .on_click(move |_, window, cx| on_choose(index, window, cx))
+                    .when(is_offered, |option| {
+                        option
+                            .cursor_pointer()
+                            .on_click(move |_, window, cx| on_choose(index, window, cx))
+                    })
                     .child(name);
 
-                match look {
+                let option = match look {
                     Look::Segmented => segment(option, index, count, is_chosen, skin),
                     Look::Named | Look::NamedBeside => column(option, is_chosen, skin),
-                }
+                };
+
+                option.when(!is_offered, |option| option.text_color(skin.muted))
             });
 
         let options = div()
             .id(self.id)
-            .track_focus(&focus)
+            .track_focus(&reach.focus)
             .role(Role::RadioGroup)
             .aria_label(self.label.clone())
             .flex()
             .flex_none()
+            .relative()
             .h(px(36.0))
             .rounded(px(6.0))
             .border_1()
@@ -124,12 +139,24 @@ impl RenderOnce for Choice {
             })
             .focus_visible(|options| skin.ring(options))
             .on_key_down(move |event: &KeyDownEvent, window, cx| {
-                if let Some(next) = moved_by(&event.keystroke.key, chosen, count) {
+                let next = moved_by(&event.keystroke.key, chosen, count).filter(|_| is_offered);
+
+                if let Some(next) = next {
                     cx.stop_propagation();
                     by_key(next, window, cx);
                 }
             })
-            .children(options);
+            .children(options)
+            .children(reach.told.take())
+            .map(|options| match self.refused {
+                Some(reason) => {
+                    let options = options.tooltip(Tooltip::build(reason.clone(), None));
+
+                    reach.explain(options, reason)
+                }
+
+                None => options,
+            });
 
         if look == Look::Segmented {
             return options.into_any_element();
@@ -202,7 +229,11 @@ fn moved_by(key: &str, chosen: usize, count: usize) -> Option<usize> {
     let last = count.checked_sub(1)?;
 
     match key {
-        "left" | "up" => Some(chosen.checked_sub(1).unwrap_or(last)),
+        "left" | "up" => Some(
+            chosen
+                .checked_sub(1)
+                .map_or(last, |before| before.min(last)),
+        ),
         "right" | "down" => Some(if chosen >= last { 0 } else { chosen + 1 }),
         "home" => Some(0),
         "end" => Some(last),

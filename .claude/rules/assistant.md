@@ -74,6 +74,7 @@ client <-stdio, MCP-> bridge.rs + mcp.rs <-the app's door-> visitors.rs -> host.
 - **Nor is `Action::SetUp`**: the lines it writes are to be read by a person on the page that shows them.
 - **Nor is `Action::Machine`**: switching the computer, a service or a device off cuts the assistant's own way back, and a device may be more
   than the printer. `asking.rs` names the actions it offers one by one, so a new one stays out until somebody lists it.
+- **Nor is `Action::Timelapse`**: its settings can make the nozzle leave the print at every layer, and it deletes videos.
 - **A new file goes through the G-code switch** and never replaces one: replacing is deleting. In `config` it may hold
   `[gcode_macro …]` sections only.
 
