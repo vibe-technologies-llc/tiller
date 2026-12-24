@@ -20,7 +20,8 @@ use tiller_protocol::{
 
 use crate::{
     ApiError, App, Client, Connection, Context, Moment, Purpose, Registry, RegistryError, Route,
-    api_error::in_full, app::MOONRAKER_VERSION, params::NoParams, restart::start_again,
+    api_error::in_full, app::MOONRAKER_VERSION, params::NoParams, printer_cfg,
+    restart::start_again,
 };
 
 const COMPONENTS: [&str; 18] = [
@@ -96,6 +97,7 @@ fn warnings(app: &App) -> Vec<String> {
 
     warnings.extend(app.files().warnings());
     warnings.extend(app.sensors().warnings());
+    warnings.extend(printer_cfg::warnings(app));
     warnings
 }
 

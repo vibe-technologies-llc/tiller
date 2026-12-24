@@ -3,7 +3,7 @@ use std::{
     io::{Read as _, Write as _},
     net::TcpStream,
     path::Path,
-    process::{Child, Command},
+    process::{Child, Command, Output},
     thread::sleep,
     time::{Duration, Instant},
 };
@@ -162,4 +162,61 @@ fn a_link_that_would_open_too_much_keeps_it_from_starting_and_says_why() {
         );
         assert!(said.contains(reason), "{said}");
     }
+}
+
+fn import(folder: &Path) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_tillerd"))
+        .arg("--config")
+        .arg(folder.join("tiller.toml"))
+        .arg("--data")
+        .arg(folder.join("data"))
+        .args(["import", "--config"])
+        .arg(folder.join("data/config/moonraker.conf"))
+        .env_remove("MOONRAKER_API_KEY")
+        .output()
+        .unwrap()
+}
+
+#[test]
+fn a_tillerd_starts_with_what_was_imported_and_is_not_imported_into_while_it_runs() {
+    let folder = tempfile::tempdir().unwrap();
+    let port = HeldPort::take();
+    let at = |name: &str| folder.path().join(name);
+
+    fs::create_dir_all(at("data/config")).unwrap();
+    fs::write(
+        at("data/config/moonraker.conf"),
+        format!(
+            "[server]\nhost: localhost\nport: {}\nklippy_uds_address: {}\n\
+             [authorization]\ntrusted_clients: 127.0.0.0/8\n\
+             [notifier phone]\nurl: ntfy://voron\nevents: complete\n",
+            port.number,
+            at("klippy.sock").display()
+        ),
+    )
+    .unwrap();
+
+    let imported = import(folder.path());
+
+    fs::copy(at("data/tiller.toml"), at("tiller.toml")).unwrap();
+
+    let _program = Program(
+        Command::new(env!("CARGO_BIN_EXE_tillerd"))
+            .arg("--config")
+            .arg(at("tiller.toml"))
+            .env("DBUS_SYSTEM_BUS_ADDRESS", "unix:path=/nonexistent")
+            .spawn()
+            .unwrap(),
+    );
+
+    let served = until("the server", || {
+        status_of(port.number, "GET /server/notifiers/list")
+    });
+    let refused = import(folder.path());
+    let words = String::from_utf8_lossy(&refused.stderr).into_owned();
+
+    assert!(imported.status.success(), "{imported:?}");
+    assert_eq!(served, "200");
+    assert!(!refused.status.success());
+    assert!(words.contains("tillerd is running"), "{words}");
 }

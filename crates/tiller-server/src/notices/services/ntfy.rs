@@ -10,7 +10,7 @@ use tiller_protocol::{
 
 use super::{
     super::{
-        DeliveryError,
+        DeliveryError, NoticeError,
         address::Address,
         courier::{Courier, JSON, Letter},
         notice::{Kind, Notice, ToDeliver, Urgency},
@@ -21,6 +21,7 @@ use super::{
 use crate::{AccessError, ApiError, access::random, way_out::Origin};
 
 const PUBLIC_SERVER: &str = "https://ntfy.sh";
+const LONGEST_TOPIC: usize = 64;
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Ntfy {
@@ -43,6 +44,18 @@ impl Ntfy {
             server,
             topic: new_topic()?,
             token: fit(wanted.token(), NoticeService::Ntfy)?,
+        })
+    }
+
+    pub fn at(server: &str, topic: &str, token: Option<Secret>) -> Result<Self, NoticeError> {
+        if !is_a_topic(topic) {
+            return Err(NoticeError::UnfitTopic);
+        }
+
+        Ok(Self {
+            server: Address::of_a_server(server)?,
+            topic: Secret::new(topic),
+            token: fit(token, NoticeService::Ntfy)?,
         })
     }
 
@@ -191,6 +204,13 @@ impl Ntfy {
             reads_reasons: true,
         }
     }
+}
+
+fn is_a_topic(topic: &str) -> bool {
+    (1..=LONGEST_TOPIC).contains(&topic.len())
+        && topic
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
 }
 
 fn new_topic() -> Result<Secret, ApiError> {

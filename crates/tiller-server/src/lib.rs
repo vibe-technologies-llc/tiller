@@ -24,6 +24,7 @@ mod healthcheck;
 mod host;
 mod hosts;
 mod http;
+mod import;
 mod job_queue;
 mod json_path;
 mod klipper;
@@ -38,6 +39,7 @@ mod origin;
 mod params;
 mod power;
 mod print;
+mod printer_cfg;
 mod recent_log;
 mod registry;
 mod restart;
@@ -71,6 +73,7 @@ pub use self::{
     healthcheck::healthcheck,
     host::Host,
     http::router,
+    import::{ImportError, Order, Report, import},
     limits::Limits,
     listening::ListeningAddress,
     multipart::MultipartError,

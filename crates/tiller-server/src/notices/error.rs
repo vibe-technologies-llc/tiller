@@ -55,6 +55,8 @@ pub enum NoticeError {
     UnfitChat,
     #[error("a room of Matrix is named by its id, which begins with an exclamation mark")]
     UnfitRoom,
+    #[error("a topic of ntfy is at most 64 letters, digits, `-` and `_`")]
+    UnfitTopic,
 }
 
 impl NoticeError {

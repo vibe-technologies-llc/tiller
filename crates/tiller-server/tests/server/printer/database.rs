@@ -118,10 +118,13 @@ async fn the_documented_calls_work_over_http() {
                     "items",
                     "gcode_files",
                     "gcode_checks",
+                    "imported_items",
                     "jobs",
                     "job_details",
                     "job_totals",
                     "last_job",
+                    "imported_jobs",
+                    "imported_totals",
                     "users",
                     "access"
                 ],

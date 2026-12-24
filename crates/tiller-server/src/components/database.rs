@@ -71,6 +71,10 @@ pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
     )
 }
 
+pub fn is_for_every_client(namespace: &str) -> bool {
+    !FORBIDDEN.contains(&namespace) && !PROTECTED.contains(&namespace)
+}
+
 fn readable(name: &str) -> Result<Namespace, ApiError> {
     let namespace = Namespace::parse(name)?;
 

@@ -24,9 +24,12 @@ use std::convert::Infallible;
 use axum::Router;
 use tiller_config::Config;
 
-pub(crate) use self::machine::{PutOff, act_on_service, refuse_to_act_on_service, runs_klipper};
 pub use self::{cameras::StreamerError, files::announce};
-use crate::{App, Registry, RegistryError, print};
+pub(crate) use self::{
+    database::is_for_every_client,
+    machine::{PutOff, act_on_service, refuse_to_act_on_service, runs_klipper},
+};
+use crate::{App, Registry, RegistryError, print, printer_cfg};
 
 type Registration = fn(&mut Registry) -> Result<(), RegistryError>;
 
@@ -79,6 +82,7 @@ pub async fn run(app: &App) -> Infallible {
         never = Box::pin(notices::run(app)) => never,
         never = Box::pin(power::run(app)) => never,
         never = print::follow(app) => never,
+        never = printer_cfg::follow(app) => never,
         never = Box::pin(sensors::run(app)) => never,
         never = server::stopped_klipper::start_again_what_was_left(app) => never,
         never = Box::pin(spoolman::run(app)) => never,

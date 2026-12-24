@@ -143,3 +143,12 @@ pub enum ConfigError {
     )]
     SensorPollInterval { seconds: f64, least: f64, most: f64 },
 }
+
+impl ConfigError {
+    pub fn reason(&self) -> String {
+        match self {
+            Self::Parse { source, .. } => source.message().to_owned(),
+            other => other.to_string(),
+        }
+    }
+}

@@ -67,6 +67,28 @@ impl Receiver {
         })
     }
 
+    pub fn brought(
+        name: &str,
+        added: f64,
+        service: Service,
+        events: &[NoticeEvent],
+    ) -> Result<Self, NoticeError> {
+        let id = Uuid::new_v5(&Uuid::NAMESPACE_OID, format!("notifier.{name}").as_bytes());
+
+        Ok(Self {
+            id: id.to_string(),
+            added,
+            name: fit_name(name, &[])?,
+            enabled: true,
+            events: in_order(events),
+            shares: vec![SHARE_UNLESS_CHOSEN],
+            quiet: QuietTime::default(),
+            picture: NoticePicture::default(),
+            opens: None,
+            service,
+        })
+    }
+
     pub fn changed(&self, asked: ChangeReceiver, all: &[Self]) -> Result<Self, ApiError> {
         let others = all
             .iter()

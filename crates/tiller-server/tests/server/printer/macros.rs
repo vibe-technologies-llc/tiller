@@ -1,6 +1,7 @@
 use std::{
     fs::{self, Permissions},
     os::unix::fs::{PermissionsExt as _, symlink},
+    time::Duration,
 };
 
 use serde_json::{Value, json};
@@ -640,4 +641,71 @@ async fn a_klipper_older_than_a_section_is_not_given_it() {
     assert_eq!(last.step.name, "exclude_object");
     assert!(last.refused.as_ref().unwrap().contains("older than"));
     assert!(!last.is_chosen);
+}
+
+async fn warnings(client: &mut Client) -> Vec<String> {
+    let info = client.ask("server.info", json!({})).await.unwrap();
+
+    serde_json::from_value(info["warnings"].clone()).unwrap()
+}
+
+#[tokio::test]
+async fn whoever_connects_is_told_what_printer_cfg_lacks_until_it_is_there() {
+    let mut house = House::with(&[(MAIN, BARE)]).await;
+
+    let before = warnings(&mut house.client).await;
+
+    house.write(MAIN, &format!("{BARE}[pause_resume]\n[display_status]\n"));
+    house.klipper_goes().await;
+
+    let without_klipper = warnings(&mut house.client).await;
+
+    house.bench.simulator.come_back(Arrival::Ready).unwrap();
+    house.bench.reaches(KlippyState::Ready).await;
+
+    let after = warnings(&mut house.client).await;
+
+    assert_eq!(before.len(), 3, "{before:?}");
+    assert!(
+        ["[virtual_sdcard]", "[pause_resume]", "[display_status]"]
+            .iter()
+            .zip(&before)
+            .all(|(section, words)| words.contains(section) && words.contains("Set up Klipper"))
+    );
+    assert_eq!(without_klipper, Vec::<String>::new());
+    assert_eq!(after, before[..1]);
+}
+
+#[tokio::test]
+async fn a_klipper_that_prints_out_of_another_folder_is_told_of() {
+    let elsewhere = tempfile::tempdir().unwrap();
+    let data = elsewhere.path().join("data");
+    let bench = Bench::start_configured(
+        |config| config.files.data = Some(data.clone()),
+        Arrival::Ready,
+        Limits::default(),
+    )
+    .await;
+
+    bench.reaches(KlippyState::Ready).await;
+
+    let mut client = bench.connect().await;
+
+    let told = tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            let told = warnings(&mut client).await;
+
+            if !told.is_empty() {
+                break told;
+            }
+
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .unwrap();
+
+    assert_eq!(told.len(), 1);
+    assert!(told[0].contains(bench.data("gcodes").to_str().unwrap()));
+    assert!(told[0].contains(data.join("gcodes").to_str().unwrap()));
 }

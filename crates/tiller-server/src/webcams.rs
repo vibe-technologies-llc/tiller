@@ -10,7 +10,7 @@ use tiller_protocol::{
     Notification,
     calls::webcams::{Webcam, WebcamList, WebcamSource},
 };
-use tiller_store::{KeyPath, Namespace, Store, StoreError};
+use tiller_store::{BroughtItem, KeyPath, Namespace, Store, StoreError};
 use tokio::time::{Instant, timeout};
 use uuid::Uuid;
 
@@ -23,7 +23,7 @@ use crate::{
     way_out::Answered,
 };
 
-const NAMESPACE: &str = "webcams";
+pub const NAMESPACE: &str = "webcams";
 
 pub async fn all(app: &App) -> Result<Vec<Webcam>, ApiError> {
     let shared = app.clone();
@@ -221,6 +221,14 @@ pub fn remove(store: &Store, uid: &str) -> Result<(), StoreError> {
     store.remove(&Namespace::parse(NAMESPACE)?, &key_of(uid)?)?;
 
     Ok(())
+}
+
+pub fn as_stored(webcam: &Webcam) -> Result<BroughtItem, StoreError> {
+    Ok(BroughtItem {
+        namespace: Namespace::parse(NAMESPACE)?,
+        key: key_of(&webcam.uid)?,
+        value: stored::record_of(webcam),
+    })
 }
 
 fn key_of(uid: &str) -> Result<KeyPath, StoreError> {

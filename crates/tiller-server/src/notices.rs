@@ -31,7 +31,8 @@ pub use self::{
     error::{DeliveryError, NoticeError},
     happening::{Happening, WhyPaused},
     receiver::Receiver,
-    stored::{NAMESPACE, keep_what_was_told, what_was_told},
+    services::{Service, Wanted},
+    stored::{NAMESPACE, keep_what_was_told, key_of, receivers, what_was_told},
     watcher::{Interest, Kept, Outcome, Patience, Seen, Shown, Watcher},
 };
 use crate::{ApiError, App, way_out::Origin};

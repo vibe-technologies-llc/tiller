@@ -64,6 +64,10 @@ impl LoadedConfig {
         self.0.contains_key(section)
     }
 
+    pub fn option(&self, section: &str, option: &str) -> Option<&str> {
+        self.0.get(section)?.get(option).map(String::as_str)
+    }
+
     pub fn has_macro(&self, name: &str) -> bool {
         self.macro_called(name).is_some()
     }

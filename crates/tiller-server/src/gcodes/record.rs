@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use tiller_files::{FileVersion, Files, Picture, RelativePath};
 use tiller_protocol::calls::files::{GcodeDetails, GcodeMetadata, ThumbnailInfo};
-use tiller_store::{GcodeFile, GcodeStamp, Store, StoreError};
+use tiller_store::{GcodeFile, GcodeStamp, NewNumbers, Store, StoreError};
 use uuid::Uuid;
 
 use crate::ApiError;
@@ -115,6 +115,25 @@ pub fn last_job_of(file: &GcodeFile, version: FileVersion) -> Option<LastJob> {
         .then(|| kept_in(file))
         .flatten()?
         .last_job
+}
+
+pub fn renumbered(json: &[u8], numbers: &NewNumbers) -> Option<Vec<u8>> {
+    let mut contents = serde_json::from_slice::<Value>(json).ok()?;
+
+    let id = contents.get_mut(LAST_JOB)?.get_mut("id")?;
+    let new = numbers.get(&number_in(id.as_str()?)?)?;
+
+    *id = uid_of(*new).into();
+
+    serde_json::to_vec(&contents).ok()
+}
+
+pub fn uid_of(number: u64) -> String {
+    format!("{number:06X}")
+}
+
+fn number_in(uid: &str) -> Option<u64> {
+    u64::from_str_radix(uid, 16).ok()
 }
 
 fn kept_in(file: &GcodeFile) -> Option<Contents> {

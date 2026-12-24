@@ -65,7 +65,7 @@ pub fn keep_what_was_told(store: &Store, told: Option<&Kept>) -> Result<(), Stor
     store.insert(&namespace, &key, &serde_json::to_value(told)?)
 }
 
-fn key_of(id: &str) -> Result<KeyPath, StoreError> {
+pub fn key_of(id: &str) -> Result<KeyPath, StoreError> {
     KeyPath::listed(vec![RECEIVERS.to_owned(), id.to_owned()])
 }
 

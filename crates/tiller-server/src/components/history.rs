@@ -20,7 +20,7 @@ use self::owed::Owed;
 use crate::{
     ApiError, App, Context, Registry, RegistryError, Route,
     files::Pace,
-    gcodes::record::{LastJob, Record},
+    gcodes::record::{LastJob, Record, uid_of},
     params::ParamsError,
     print::recorder::{Entry, Recorder, Step},
     spoolman::Spoolman,
@@ -458,10 +458,6 @@ fn told(totals: tiller_store::JobTotals) -> JobTotals {
         longest_job: totals.longest_total_duration,
         longest_print: totals.longest_print_duration,
     }
-}
-
-fn uid_of(id: u64) -> String {
-    format!("{id:06X}")
 }
 
 fn id_in(uid: &str) -> Result<u64, ApiError> {

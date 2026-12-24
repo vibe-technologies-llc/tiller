@@ -75,6 +75,10 @@ impl Service {
         Ok(service)
     }
 
+    pub fn ntfy_at(server: &str, topic: &str, token: Option<Secret>) -> Result<Self, NoticeError> {
+        Ntfy::at(server, topic, token).map(Self::Ntfy)
+    }
+
     pub fn changed(&self, mut wanted: Wanted) -> Result<Self, ApiError> {
         let service = match self {
             Self::Ntfy(ntfy) => Self::Ntfy(ntfy.changed(&mut wanted)?),

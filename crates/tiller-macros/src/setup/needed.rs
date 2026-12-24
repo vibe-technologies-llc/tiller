@@ -29,7 +29,21 @@ pub const NEEDED_SECTIONS: [NeededSection; 4] = [
     },
 ];
 
+const DONE_WITHOUT: &str = "exclude_object";
+
+pub fn what_a_print_lacks(has: impl Fn(&str) -> bool) -> Vec<String> {
+    NEEDED_SECTIONS
+        .iter()
+        .filter(|section| section.name != DONE_WITHOUT && !has(section.name))
+        .map(NeededSection::missing)
+        .collect()
+}
+
 impl NeededSection {
+    fn missing(&self) -> String {
+        format!("{} [{}], which is missing.", self.needed_for, self.name)
+    }
+
     pub fn standing(&self, view: View<'_>) -> SectionStanding {
         let Self { name, needed_for } = self;
 
@@ -46,11 +60,7 @@ impl NeededSection {
                 format!("Klipper has [{name}] from a file tillerd cannot read."),
             ),
 
-            Sight::Nowhere => (
-                SectionState::Missing,
-                None,
-                format!("{needed_for} [{name}], which is missing."),
-            ),
+            Sight::Nowhere => (SectionState::Missing, None, self.missing()),
 
             Sight::Unknown => (
                 SectionState::OutOfSight,

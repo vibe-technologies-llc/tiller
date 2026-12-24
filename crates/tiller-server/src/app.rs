@@ -20,6 +20,7 @@ use crate::{
     job_queue::{self, JobQueue},
     notices::Notices,
     power::Power,
+    printer_cfg::PrinterCfg,
     registry::Registry,
     restart::{Ended, InUse, Restart},
     sensors::Sensors,
@@ -54,6 +55,7 @@ struct Shared {
     print: Arc<PrintWatch>,
     job_queue: JobQueue,
     put_off: PutOff,
+    printer_cfg: PrinterCfg,
     power: Power,
     sensors: Sensors,
     spoolman: Option<Spoolman>,
@@ -142,6 +144,7 @@ impl App {
                 job_queue::jobs_kept_in(&store)?,
             ),
             put_off: PutOff::default(),
+            printer_cfg: PrinterCfg::default(),
             notices: Notices::open(&store),
             timelapse: Timelapse::open(&store),
             store: StoreWork::new(store, &limits),
@@ -196,6 +199,10 @@ impl App {
 
     pub fn gcodes(&self) -> &GcodeWork {
         &self.0.gcodes
+    }
+
+    pub(crate) fn printer_cfg(&self) -> &PrinterCfg {
+        &self.0.printer_cfg
     }
 
     pub(crate) fn checks(&self) -> &Checks {

@@ -6,7 +6,7 @@ use crate::{ApiError, params};
 
 pub const NAMESPACE: &str = "timelapse";
 
-const KEY: &str = "config";
+pub const KEY: &str = "config";
 const NEVER_GIVEN_TO_FFMPEG: [&str; 2] = ["pixelformat", "extraoutputparams"];
 const TOLD_BY_THE_CAMERA: [&str; 4] = ["snapshoturl", "rotation", "flip_x", "flip_y"];
 const BLOCKED: &str = "blockedsettings";
@@ -58,6 +58,20 @@ pub fn change(
     store.insert(&Namespace::parse(NAMESPACE)?, &key()?, &written.into())?;
 
     Ok(changed)
+}
+
+pub fn as_a_setting(setting: &str, written: &str) -> Option<Result<Value, ApiError>> {
+    let asked = Map::from_iter([(setting.to_owned(), Value::from(written))]);
+    let known = fields_of(&TimelapseSettings::default()).ok()?;
+
+    if !known.contains_key(setting) || !can_be_changed(setting) {
+        return None;
+    }
+
+    let read = with(&TimelapseSettings::default(), asked)
+        .and_then(|settings| Ok(fields_of(&settings)?.remove(setting).unwrap_or_default()));
+
+    Some(read)
 }
 
 pub fn as_told(settings: &TimelapseSettings, camera: Option<&Webcam>) -> TimelapseSettings {

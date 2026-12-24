@@ -8,6 +8,7 @@ mod whole;
 pub use self::{
     folder::ConfigFolder,
     lines::{Line, lines_of},
+    pattern::{is_magic, is_matched},
     section::{LoadedConfig, Section},
     text::{ConfigText, Item, without_comment},
     whole::WholeConfig,

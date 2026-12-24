@@ -50,17 +50,21 @@ impl ConfigFile {
             }
         };
 
+        Self::read(path, &text)
+    }
+
+    pub fn read(path: &Path, text: &str) -> Result<Self, ConfigError> {
         let unparsed = |source| ConfigError::Parse {
             path: path.to_owned(),
-            source: Unreadable::within(&text, source),
+            source: Unreadable::within(text, source),
         };
 
-        let config: Config = toml::from_str(&text).map_err(unparsed)?;
+        let config: Config = toml::from_str(text).map_err(unparsed)?;
 
         config.purge.refuse_what_the_macro_refuses()?;
         refuse_unfit_names_of_devices(&config)?;
 
-        let mut sections: Table = toml::from_str(&text).map_err(unparsed)?;
+        let mut sections: Table = toml::from_str(text).map_err(unparsed)?;
 
         hide_what_is_secret(&mut sections, &config).map_err(ConfigError::Unwritable)?;
 

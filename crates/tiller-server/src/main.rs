@@ -1,6 +1,7 @@
 use std::{
+    convert::Infallible,
     env,
-    error::Error as _,
+    error::Error,
     io::{self, IsTerminal as _},
     path::PathBuf,
     process::ExitCode,
@@ -9,10 +10,12 @@ use std::{
     time::Duration,
 };
 
-use clap::Parser;
+use clap::{Args, Parser, Subcommand};
 use tiller_config::{ConfigFile, Overrides};
+use tiller_protocol::Secret;
 use tiller_server::{
-    App, Ended, ListeningAddress, RecentLog, Release, ServerError, healthcheck, serve, work_apart,
+    App, Ended, ImportError, ListeningAddress, Order, RecentLog, Release, ServerError, healthcheck,
+    import, serve, work_apart,
 };
 use tokio::{
     runtime::{Builder, Runtime},
@@ -61,6 +64,66 @@ struct Arguments {
     healthcheck: bool,
     #[arg(long, hide = true)]
     work_apart: bool,
+    #[command(subcommand)]
+    task: Option<Task>,
+}
+
+#[derive(Debug, Subcommand)]
+enum Task {
+    #[command(about = "Bring history, settings, cameras and configuration over from a Moonraker")]
+    Import(Import),
+}
+
+#[derive(Debug, Args)]
+struct Import {
+    #[arg(
+        long,
+        value_name = "ADDRESS",
+        help = "The running Moonraker to read, such as `printer.local` or `127.0.0.1:7125`. Nothing in it is changed"
+    )]
+    from: Option<String>,
+    #[arg(
+        long,
+        env = "MOONRAKER_API_KEY",
+        hide_env_values = true,
+        value_parser = read_secret,
+        help = "Its API key, if it asks for a sign-in"
+    )]
+    api_key: Option<Secret>,
+    #[arg(
+        long,
+        value_name = "MOONRAKER_CONF",
+        help = "Its moonraker.conf, to be turned into a tiller.toml beside yours"
+    )]
+    config: Option<PathBuf>,
+    #[arg(
+        long,
+        value_name = "FILE",
+        help = "Where to write that, instead of into the data folder. A file that is there is never written over"
+    )]
+    write_to: Option<PathBuf>,
+    #[arg(
+        long,
+        help = "Take Moonraker's where a setting is different here or was deleted here"
+    )]
+    replace: bool,
+}
+
+impl From<Import> for Order {
+    fn from(asked: Import) -> Self {
+        Self {
+            from: asked.from,
+            api_key: asked.api_key,
+            conf: asked.config,
+            write_to: asked.write_to,
+            takes_theirs: asked.replace,
+        }
+    }
+}
+
+#[expect(clippy::unnecessary_wraps)]
+fn read_secret(text: &str) -> Result<Secret, Infallible> {
+    Ok(Secret::new(text))
 }
 
 impl Arguments {
@@ -74,7 +137,7 @@ impl Arguments {
 }
 
 fn main() -> ExitCode {
-    let arguments = Arguments::parse();
+    let mut arguments = Arguments::parse();
 
     if arguments.work_apart {
         return work_apart();
@@ -90,22 +153,41 @@ fn main() -> ExitCode {
         .with(layer().with_ansi(false).with_writer(log.clone()))
         .init();
 
-    match run(&arguments, &log) {
-        Ok(()) => ExitCode::SUCCESS,
-
-        Err(error) => {
-            eprintln!("tillerd: {error}");
-
-            let mut cause = error.source();
-
-            while let Some(reason) = cause {
-                eprintln!("  because {reason}");
-                cause = reason.source();
-            }
-
-            ExitCode::FAILURE
-        }
+    match arguments.task.take() {
+        Some(Task::Import(asked)) => exit_code(run_import(asked.into(), &arguments)),
+        None => exit_code(run(&arguments, &log)),
     }
+}
+
+fn exit_code<E: Error>(ended: Result<(), E>) -> ExitCode {
+    let Err(error) = ended else {
+        return ExitCode::SUCCESS;
+    };
+
+    eprintln!("tillerd: {error}");
+
+    let mut cause = error.source();
+
+    while let Some(reason) = cause {
+        eprintln!("  because {reason}");
+        cause = reason.source();
+    }
+
+    ExitCode::FAILURE
+}
+
+fn run_import(order: Order, arguments: &Arguments) -> Result<(), ImportError> {
+    let ours = ConfigFile::load_under(&arguments.config, arguments.overrides())?;
+    let runtime = Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .map_err(ImportError::Runtime)?;
+
+    let report = runtime.block_on(import(order, &ours))?;
+
+    print!("{report}");
+
+    Ok(())
 }
 
 fn wants_colours() -> bool {

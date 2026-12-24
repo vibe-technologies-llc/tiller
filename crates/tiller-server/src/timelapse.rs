@@ -25,8 +25,11 @@ use tokio::{
 };
 
 pub use self::{
-    error::TimelapseError, frames::ROOT as FRAMES, outcome::render_as_asked, packing::pack,
-    settings::NAMESPACE,
+    error::TimelapseError,
+    frames::ROOT as FRAMES,
+    outcome::render_as_asked,
+    packing::pack,
+    settings::{KEY, NAMESPACE, as_a_setting},
 };
 use self::{
     recording::Recording,

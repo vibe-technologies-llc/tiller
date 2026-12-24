@@ -315,10 +315,13 @@ async fn a_restored_backup_brings_back_its_users_and_judges_everybody_again() {
             "items",
             "gcode_files",
             "gcode_checks",
+            "imported_items",
             "jobs",
             "job_details",
             "job_totals",
             "last_job",
+            "imported_jobs",
+            "imported_totals",
             "users",
             "access"
         ])
