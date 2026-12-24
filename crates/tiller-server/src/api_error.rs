@@ -172,6 +172,8 @@ pub enum ApiError {
     Notice(#[from] NoticeError),
     #[error(transparent)]
     Power(#[from] PowerError),
+    #[error("No valid sensor named {0}")]
+    SensorUnknown(String),
     #[error(transparent)]
     Spoolman(#[from] SpoolmanError),
     #[error(transparent)]
@@ -314,6 +316,7 @@ impl ApiError {
             | Self::KlipperBusy
             | Self::NoPowerWaits
             | Self::Power(_)
+            | Self::SensorUnknown(_)
             | Self::LogUnknown(_)
             | Self::NoLogFile
             | Self::KlippersServiceUnknown
@@ -548,6 +551,9 @@ fn status_of_machine(error: &MachineError) -> StatusCode {
         MachineError::Refused { .. }
         | MachineError::CanBus { .. }
         | MachineError::Gpio { .. }
+        | MachineError::NothingNamedSo { .. }
+        | MachineError::SeveralNamedSo { .. }
+        | MachineError::NotMeasured { .. }
         | MachineError::BrokenOff => StatusCode::INTERNAL_SERVER_ERROR,
     }
 }

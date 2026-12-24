@@ -48,6 +48,7 @@ Every app speaks the Moonraker API, so it also works against a stock Moonraker.
 | `docs/container.md` | `tillerd` in a container, and the way back to Moonraker, for the printer's owner |
 | `docs/cameras.md` | Cameras, for the printer's owner |
 | `docs/power.md` | Relays, smart plugs and pins, for the printer's owner |
+| `docs/sensors.md` | Thermometers and meters Klipper does not know, for the printer's owner |
 | `docs/timelapse.md` | Time-lapse, for the printer's owner |
 | `docs/spoolman.md` | Filament taken off a spool in Spoolman, for the printer's owner |
 | `docs/assistant.md` | Letting an AI assistant see a printer and ask, for its owner |
@@ -122,6 +123,7 @@ Build output piles up as dependencies and code change: `cargo clean` now and the
 | `klippy.md` | Klipper's socket and the simulator |
 | `power.md` | Power devices: kinds, the lock, on before a print, what is done by itself |
 | `spoolman.md` | Spoolman: what counts as used, why it is counted once, the proxy, the differences from Moonraker |
+| `sensors.md` | Sensors beside Klipper: sources, the curve, when one is silent |
 | `purge.md` | Adaptive purging, parking and meshing: the macros, the numbers, what it must never do |
 | `installing.md` | Putting the macros into Klipper's configuration: the two calls, versions, what is never written |
 | `apps.md` | What every app shares, and how they stay alike |

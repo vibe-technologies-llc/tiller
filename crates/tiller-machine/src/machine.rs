@@ -22,8 +22,8 @@ use tokio::{
 
 use crate::{
     AfterTheRun, AllowedServices, CaptureDevice, GpioLine, HostWarning, Kernel, Load, MachineError,
-    PowerAction, Process, RunningKernel, RunningKlipper, Service, ServiceAction, ServiceKind,
-    ServiceManager, ServiceRun, Sighting, Systemd, Unit, cpu, distribution, journal,
+    MeasuredFile, PowerAction, Process, RunningKernel, RunningKlipper, Service, ServiceAction,
+    ServiceKind, ServiceManager, ServiceRun, Sighting, Systemd, Unit, cpu, distribution, journal,
     kernel::NoKernel,
     klippers,
     manager::NoServiceManager,
@@ -301,6 +301,10 @@ impl Machine {
             machine: self,
             _one_at_a_time: self.0.asking_the_can_bus.lock().await,
         }
+    }
+
+    pub async fn measure(&self, file: MeasuredFile) -> Result<String, MachineError> {
+        self.blocking(move |shared| file.read(&shared.tree)).await?
     }
 
     pub async fn output_line(

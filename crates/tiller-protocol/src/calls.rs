@@ -12,6 +12,7 @@ pub mod macros;
 pub mod notices;
 pub mod power;
 pub mod printer;
+pub mod sensors;
 pub mod server;
 pub mod spoolman;
 pub mod timelapse;

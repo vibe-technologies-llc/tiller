@@ -245,7 +245,7 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[S] [needs: Bring everything along] Notifiers of Moonraker.** `[notifier]` sections of a `moonraker.conf` name their services as Apprise does.
   **Done when** `tillerd import` turns those for ntfy, Discord, Telegram, Matrix and JSON into receivers and names the ones it
   cannot.
-- **[M] MQTT.** Status out, API in, Home Assistant discovery, and power devices with `type = "mqtt"`, which are refused as not built. **Done when** a broker in
+- **[M] MQTT.** Status out, API in, Home Assistant discovery, and power devices and sensors with `type = "mqtt"`, which are refused as not built. **Done when** a broker in
   a test sees a print.
 - **[L] Addressable lights.** ARGB strips built in, those on Klipper's
   own pins (`neopixel`, `dotstar`) and those on a WLED controller. A page in both apps: the strip drawn as it is, divided into
@@ -256,7 +256,11 @@ what has to land first. Sections are in the order to work through them, and so a
   to when nothing prints. A strip that does not answer never holds up a print. Mainsail's calls for WLED (`machine.wled.*`) are
   served. **Done when** a pretend strip of each kind follows a simulated print from heating to done, and the number of commands sent to
   Klipper during it stays under a bound a test holds.
-- **[S] Sensors.** `server.sensors.*`. **Done when** a pretend sensor's values are seen in Mainsail and kept for its curve.
+- **[S] Sensors in our apps.** `tillerd` reads them (`sensors.md`), and only other clients show them. Their values and curves among the
+  temperatures of both apps, against a stock Moonraker too, from `server.sensors.*` and `notify_sensor_update`, which the session passes
+  over today. **Done when** both apps show a pretend sensor with its unit and its curve.
+- **[S] Sensors in the history.** Moonraker's `history_field_*`: what a print drew in kWh, the warmest the enclosure got. **Done
+  when** Mainsail's history shows a pretend meter's use for each job.
 
 ## Coming from Moonraker
 

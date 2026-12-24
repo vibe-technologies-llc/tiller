@@ -9,7 +9,7 @@ use super::{
     over_http::{Heard, Question, Wire, basic},
     until_it_follows,
 };
-use crate::way_out::Origin;
+use crate::{json_path::at_path, way_out::Origin};
 
 #[derive(Debug)]
 pub struct PlainHttp {
@@ -48,15 +48,9 @@ impl PlainHttp {
     }
 
     async fn put(&self, method: Method, url: &DeviceUrl) -> Result<Heard, DeviceTrouble> {
-        let origin = Origin {
-            is_encrypted: url.is_encrypted,
-            host: url.host.clone(),
-            port: url.port,
-        };
-
         self.wire
             .put(
-                &origin,
+                &Origin::from(url),
                 Question {
                     method,
                     path: url.path_and_query(),
@@ -76,13 +70,8 @@ fn state_in(body: &[u8], key: Option<&str>) -> Option<Switch> {
     };
 
     let answer: Value = serde_json::from_str(text).ok()?;
-    let found = key.split('.').try_fold(&answer, |value, name| {
-        value
-            .get(name)
-            .or_else(|| value.get(name.parse::<usize>().ok()?))
-    })?;
 
-    match found {
+    match at_path(&answer, key)? {
         Value::String(word) => Switch::read(word),
         Value::Bool(is_on) => Some(Switch::from_truth(*is_on)),
         Value::Number(number) => Switch::read(&number.to_string()),

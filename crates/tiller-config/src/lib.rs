@@ -8,6 +8,7 @@ mod origin;
 mod overrides;
 mod power;
 mod purge;
+mod sensor;
 mod service;
 mod spoolman;
 mod store_size;
@@ -34,6 +35,10 @@ pub use self::{
         PowerKind, PowerSection, PowerType, ShellySection, TasmotaSection,
     },
     purge::{PurgeNumber, PurgeSection, PurgeStyle},
+    sensor::{
+        FileSensor, HttpSensor, SensorCredential, SensorFile, SensorFolder, SensorKind,
+        SensorParameter, SensorSection, SensorType, SensorUrl,
+    },
     service::ServiceName,
     spoolman::{SpoolmanSection, SpoolmanUrl, SyncRate},
     store_size::{GcodeStoreSize, StoreSize, TemperatureStoreSize},

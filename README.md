@@ -73,6 +73,16 @@ locked_while_printing = true
 restart_klipper_when_powered = true
 ```
 
+A thermometer in the enclosure, a meter in a plug, a chip of the computer's: Mainsail shows them, and their curve is kept.
+[`docs/sensors.md`](docs/sensors.md) says how each is read:
+
+```toml
+[sensor.enclosure]
+type = "http"
+url = "http://192.168.1.70/sensors"
+parameters.temperature = { path = "bme280.0.temperature", units = "°C" }
+```
+
 [Spoolman](https://github.com/Donkie/Spoolman) learns what each print used, over an outage and a restart too.
 [`docs/spoolman.md`](docs/spoolman.md) has the macros and what is counted:
 

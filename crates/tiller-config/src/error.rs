@@ -2,7 +2,7 @@ use std::{io, path::PathBuf};
 
 use thiserror::Error;
 
-use crate::{PowerType, Unreadable};
+use crate::{PowerType, SensorType, Unreadable};
 
 #[derive(Debug, Error)]
 pub enum ConfigError {
@@ -106,4 +106,40 @@ pub enum ConfigError {
         "`sync_rate` in [spoolman] is {seconds}, but has to be a number of seconds from {least} to {most}"
     )]
     SpoolmanSyncRate { seconds: f64, least: f64, most: f64 },
+    #[error("sensors of the type {kind} are not built yet")]
+    SensorNotBuilt { kind: SensorType },
+    #[error("a sensor of the type {kind} needs `{option}`")]
+    SensorOptionMissing {
+        kind: SensorType,
+        option: &'static str,
+    },
+    #[error("a sensor of the type {kind} does not take `{option}`")]
+    SensorOptionUnfit {
+        kind: SensorType,
+        option: &'static str,
+    },
+    #[error("a sensor cannot be named {name:?}")]
+    SensorName { name: String },
+    #[error("a parameter of a sensor cannot be named {name:?}: letters, digits, `_` and `-` can")]
+    SensorParameter { name: String },
+    #[error("{units:?} cannot be the units of a parameter: a few letters such as \"%\" can")]
+    SensorUnits { units: String },
+    #[error("`scale` is {scale}, but has to be a number other than 0")]
+    SensorScale { scale: f64 },
+    #[error(
+        "`url` of a sensor begins with `http://` or `https://` and carries no login: `user` with \
+         `password`, or `token`, are options of their own"
+    )]
+    SensorUrl,
+    #[error("a sensor takes `user` with `password`, or `token` alone")]
+    SensorCredential,
+    #[error(
+        "{file:?} is not read: a sensor's file is `DEVICE/FILE` right below /sys/class/hwmon, \
+         /sys/class/thermal, /sys/bus/iio/devices or /sys/bus/w1/devices"
+    )]
+    SensorFile { file: String },
+    #[error(
+        "`poll_interval` of a sensor is {seconds}, but has to be a number of seconds from {least} to {most}"
+    )]
+    SensorPollInterval { seconds: f64, least: f64, most: f64 },
 }

@@ -7,6 +7,7 @@ mod kernel;
 mod klippers;
 mod machine;
 mod manager;
+mod measured_file;
 mod network;
 mod process;
 mod run;
@@ -31,6 +32,7 @@ pub use self::{
     klippers::RunningKlipper,
     machine::{CanTurn, Machine, Moment},
     manager::{Answer, NoServiceManager, ServiceManager, Unit},
+    measured_file::MeasuredFile,
     process::{Process, Sighting},
     run::{AfterTheRun, ServiceRun},
     sampler::Load,

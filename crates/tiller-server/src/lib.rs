@@ -24,6 +24,7 @@ mod host;
 mod hosts;
 mod http;
 mod job_queue;
+mod json_path;
 mod klipper;
 mod klippers_config;
 mod klippy_socket;
@@ -40,6 +41,7 @@ mod recent_log;
 mod registry;
 mod restart;
 mod rpc;
+mod sensors;
 mod serve;
 mod socket;
 mod spoolman;
@@ -77,6 +79,7 @@ pub use self::{
     recent_log::RecentLog,
     registry::{Endpoint, Handler, Registry, RegistryError, Resolver, Route, Verb},
     restart::{Ended, Release},
+    sensors::SensorTrouble,
     serve::serve,
     spoolman::{SpoolmanError, SpoolmanTrouble},
     store::StoreWork,

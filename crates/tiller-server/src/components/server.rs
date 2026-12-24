@@ -7,6 +7,7 @@ use serde::{
     Deserialize,
     de::{IntoDeserializer as _, value},
 };
+use serde_json::Map;
 use tiller_config::ConfigFile;
 use tiller_protocol::{
     Call, KlippyState, Secret,
@@ -45,6 +46,7 @@ const COMPONENTS: [&str; 18] = [
 const OUR_LOG: &str = "moonraker";
 const KLIPPERS_LOG: &str = "klipper";
 const DEVICES_THAT_SWITCH_POWER: &str = "power";
+const SENSORS: &str = "sensor";
 const TRACKER_OF_SPOOLS: &str = "spoolman";
 const API_VERSION: [u32; 3] = [1, 5, 0];
 
@@ -93,6 +95,7 @@ fn warnings(app: &App) -> Vec<String> {
     let mut warnings = app.host().warnings();
 
     warnings.extend(app.files().warnings());
+    warnings.extend(app.sensors().warnings());
     warnings
 }
 
@@ -102,6 +105,7 @@ fn components(app: &App) -> Vec<String> {
     let mut components = COMPONENTS
         .into_iter()
         .chain(power)
+        .chain((!app.sensors().is_empty()).then_some(SENSORS))
         .chain(app.spoolman().map(|_| TRACKER_OF_SPOOLS))
         .map(str::to_owned)
         .collect::<Vec<_>>();
@@ -130,9 +134,11 @@ async fn info(context: Context, _params: NoParams) -> Result<ServerInfo, ApiErro
 async fn config(context: Context, _params: NoParams) -> Result<ServerConfig, ApiError> {
     let file = context.app.config_file();
 
-    let config = serde_json::to_value(&file.config)
-        .and_then(serde_json::from_value)
+    let mut config = serde_json::to_value(&file.config)
+        .and_then(serde_json::from_value::<Map<_, _>>)
         .map_err(ApiError::UnwritableReply)?;
+
+    config.extend(context.app.sensors().sections_as_moonraker_names_them());
 
     Ok(ServerConfig {
         config,

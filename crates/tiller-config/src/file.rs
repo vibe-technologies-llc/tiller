@@ -9,6 +9,7 @@ use toml::{Table, Value};
 use crate::{Config, ConfigError, Overrides, Unreadable};
 
 const POWER: &str = "power";
+const SENSOR: &str = "sensor";
 const LONGEST_NAME_OF_A_DEVICE: usize = 64;
 
 pub type WrittenSections = BTreeMap<String, BTreeMap<String, String>>;
@@ -88,18 +89,27 @@ fn refuse_unfit_names_of_devices(config: &Config) -> Result<(), ConfigError> {
             || name.contains(char::is_control)
     };
 
-    match config.power.keys().find(is_unfit) {
-        Some(name) => Err(ConfigError::PowerName { name: name.clone() }),
+    if let Some(name) = config.power.keys().find(is_unfit) {
+        return Err(ConfigError::PowerName { name: name.clone() });
+    }
+
+    match config.sensor.keys().find(is_unfit) {
+        Some(name) => Err(ConfigError::SensorName { name: name.clone() }),
         None => Ok(()),
     }
 }
 
 fn hide_what_is_secret(sections: &mut Table, config: &Config) -> Result<(), toml::ser::Error> {
-    let Some(Value::Table(devices)) = sections.get_mut(POWER) else {
-        return Ok(());
-    };
+    show_as_told(sections, POWER, Table::try_from(&config.power)?);
+    show_as_told(sections, SENSOR, Table::try_from(&config.sensor)?);
 
-    let mut shown = Table::try_from(&config.power)?;
+    Ok(())
+}
+
+fn show_as_told(sections: &mut Table, section: &str, mut shown: Table) {
+    let Some(Value::Table(devices)) = sections.get_mut(section) else {
+        return;
+    };
 
     for (name, options) in devices {
         let written = options.as_table().cloned().unwrap_or_default();
@@ -109,8 +119,6 @@ fn hide_what_is_secret(sections: &mut Table, config: &Config) -> Result<(), toml
             *options = Value::Table(told);
         }
     }
-
-    Ok(())
 }
 
 fn as_written(sections: Table) -> WrittenSections {

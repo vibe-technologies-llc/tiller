@@ -16,6 +16,7 @@ use hyper::{
 };
 use hyper_util::rt::TokioIo;
 use thiserror::Error;
+use tiller_config::DeviceUrl;
 use tokio::{
     io::{AsyncRead, AsyncWrite},
     net::{TcpStream, UdpSocket, lookup_host},
@@ -133,6 +134,16 @@ impl Origin {
             host
         } else {
             format!("{host}:{}", self.port)
+        }
+    }
+}
+
+impl From<&DeviceUrl> for Origin {
+    fn from(url: &DeviceUrl) -> Self {
+        Self {
+            is_encrypted: url.is_encrypted,
+            host: url.host.clone(),
+            port: url.port,
         }
     }
 }

@@ -22,6 +22,7 @@ use crate::{
     power::Power,
     registry::Registry,
     restart::{Ended, InUse, Restart},
+    sensors::Sensors,
     spoolman::Spoolman,
     store,
     timelapse::Timelapse,
@@ -54,6 +55,7 @@ struct Shared {
     job_queue: JobQueue,
     put_off: PutOff,
     power: Power,
+    sensors: Sensors,
     spoolman: Option<Spoolman>,
     notices: Notices,
     timelapse: Timelapse,
@@ -119,6 +121,7 @@ impl App {
 
         Ok(Self(Arc::new(Shared {
             power: Power::new(&file.config.power, &host, &klippy, &limits),
+            sensors: Sensors::new(&file.config.sensor),
             spoolman,
             klippy,
             files: FileWork::new(
@@ -233,6 +236,10 @@ impl App {
 
     pub(crate) fn power(&self) -> &Power {
         &self.0.power
+    }
+
+    pub(crate) fn sensors(&self) -> &Sensors {
+        &self.0.sensors
     }
 
     pub(crate) fn spoolman(&self) -> Option<&Spoolman> {

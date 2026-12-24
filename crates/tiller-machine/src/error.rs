@@ -1,4 +1,4 @@
-use std::io;
+use std::{io, path::PathBuf};
 
 use thiserror::Error;
 
@@ -40,6 +40,22 @@ pub enum MachineError {
     #[error("the pin {pin} of this computer cannot be used")]
     Gpio {
         pin: String,
+        #[source]
+        source: io::Error,
+    },
+    #[error("there is no {device} in {folder}")]
+    NothingNamedSo {
+        folder: &'static str,
+        device: String,
+    },
+    #[error("several in {folder} are named {device}, so name the folder of the one meant")]
+    SeveralNamedSo {
+        folder: &'static str,
+        device: String,
+    },
+    #[error("{} could not be read", path.display())]
+    NotMeasured {
+        path: PathBuf,
         #[source]
         source: io::Error,
     },
