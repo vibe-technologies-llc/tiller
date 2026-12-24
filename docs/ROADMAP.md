@@ -77,8 +77,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[S] The editor's mouse menu in real browsers.** A right press lays the field under the pointer (`web.md`), checked only in a headless
   Firefox, which opens no menu. **Done when** Cut, Copy, Paste and Select all have been chosen from the menu in Firefox and Chrome, on
   Windows too, and the menu key opens it at the caret.
-- **[S] The page of parts stays open with a printer set.** The desktop app started with `--page parts` jumps to the dashboard once a saved
-  printer has a theme of its own, since any change at the desk replaces the page. **Done when** it stays until another page is chosen.
 - **[S] The viewer on real files and phones.** Only made-up files, a headless Firefox and one desktop computer have been tried. **Done when**, with
   the owner present, a large file of a slicer of theirs has been turned in a phone's browser, Safari's too, and what stutters is mended.
 - **[S] The website's cameras in other browsers.** Only a headless Firefox has watched them. **Done when**, with the owner present, a
@@ -199,9 +197,9 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[S] Updates on a real computer.** `git` has met repositories in a folder of a test; `pip`, `apt-get` and PackageKit only pretenders. Open: how long a look and an update of
   Klipper take on a Raspberry Pi 3 with a slow card, a package that is built there under the unit's hardening, and Fedora's and Arch's PackageKit. **Done when**, with the owner
   present, Klipper goes forward and back on a Raspberry Pi.
-- **[S] A home proxy's own certificate authority.** `tiller-link` trusts only the public ones, so a printer behind a
-  proxy with a certificate of its owner's making is refused. **Done when** an authority added in an app's settings
-  lets that printer in and no other.
+- **[S] An own certificate authority while adding a printer, and on the phones.** The desktop app takes one only for a printer that is saved, so one behind such a
+  proxy has to be added unseen first, with "Add it anyway". The phones' boundary cannot take one, though its refusal points to the setting. **Done when** the
+  desktop app offers it where the address is refused, and `tests/phone` reaches a printer with one.
 - **[S] Being found in a real home.** `tillerd` announces itself and the desktop app lists it (`server.md`, "Being found"), tried only
   between two programs in a network of their own. Open: beside Avahi on a Raspberry Pi, over Wi-Fi, from Windows and macOS with their firewalls,
   a stock Moonraker in the list, and an app for phones that looks for `_moonraker._tcp`. **Done when**, with the owner present, each
