@@ -20,6 +20,10 @@ standing preference.
 - IBM Plex Sans for words, Lilex for every number, both in `assets/fonts` with their licences.
 - **A theme is a TOML file** naming a scheme and the tokens of `Palette`. A new token goes into every
   built-in theme, and older files without it keep loading with a value derived from the ones they have.
+- **A file of somebody else's brings colours and a name, nothing more**: at most `Theme::LARGEST_FILE`, colours only as `#rrggbb`, and
+  neither CSS nor an address gets through. `to_toml` writes one that any app of ours reads.
+- **`Palette::shows_the_stop` is the one bar a theme has to clear**: `danger` at 3:1 on `ground` and `panel`, which is the button and
+  its label. `Palette::faint` names what else is hard to read, and that is only told.
 - Every ink reads at 4.5:1 on every surface it is drawn on;
   `every_ink_reads_on_every_surface_it_is_drawn_on` holds the built-in themes to it.
 - Chart lines take their colours from `lines`, six in a fixed order that neighbours in it can be told apart by, also when

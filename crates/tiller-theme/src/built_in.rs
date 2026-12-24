@@ -160,10 +160,8 @@ pub fn built_in(name: &str) -> Option<Theme> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::HEIGHTS;
+    use crate::{HEIGHTS, ThemeError};
 
-    const READABLE: f64 = 4.5;
-    const SEEN: f64 = 3.0;
     const SIGHTS: [(&str, [[f64; 3]; 3]); 4] = [
         (
             "full sight",
@@ -198,32 +196,7 @@ mod tests {
     #[test]
     fn every_ink_reads_on_every_surface_it_is_drawn_on() {
         for theme in BUILT_IN {
-            let palette = &theme.palette;
-            let surfaces = [palette.ground, palette.panel, palette.raised, palette.hover];
-            let inks = [
-                palette.text,
-                palette.muted,
-                palette.accent,
-                palette.good,
-                palette.warning,
-                palette.danger,
-                palette.heat,
-                palette.cool,
-            ];
-
-            for ink in inks {
-                for surface in surfaces {
-                    let contrast = ink.contrast(surface);
-
-                    assert!(
-                        contrast >= READABLE,
-                        "{}: {ink} on {surface} is {contrast:.2}",
-                        theme.name
-                    );
-                }
-            }
-
-            assert!(palette.accent_ink.contrast(palette.accent) >= READABLE);
+            assert_eq!(theme.palette.faint(), [], "{}", theme.name);
         }
     }
 
@@ -252,30 +225,9 @@ mod tests {
     }
 
     #[test]
-    fn every_line_of_a_chart_is_seen_on_a_card() {
-        for theme in BUILT_IN {
-            for line in theme.palette.lines {
-                let contrast = line.contrast(theme.palette.panel);
-
-                assert!(contrast >= SEEN, "{}: {line} is {contrast:.2}", theme.name);
-            }
-        }
-    }
-
-    #[test]
     fn a_number_reads_on_every_height_of_a_bed() {
         for theme in BUILT_IN {
-            let ink = theme.palette.height_ink();
-
-            for height in theme.palette.heights() {
-                let contrast = ink.contrast(height);
-
-                assert!(
-                    contrast >= READABLE,
-                    "{}: {ink} on {height} is {contrast:.2}",
-                    theme.name
-                );
-            }
+            assert!(theme.palette.reads_on_every_height(), "{}", theme.name);
         }
     }
 
@@ -348,7 +300,7 @@ mod tests {
     #[test]
     fn a_theme_from_before_beds_had_heights_gets_them_from_its_heat_and_its_cold() {
         let theme = default_theme();
-        let written = toml::to_string(&theme).unwrap();
+        let written = theme.to_toml().unwrap();
         let is_a_height = |line: &&str| {
             ["low =", "level =", "high ="]
                 .iter()
@@ -371,7 +323,7 @@ mod tests {
     #[test]
     fn a_theme_from_before_charts_had_colours_still_loads() {
         let theme = default_theme();
-        let written = toml::to_string(&theme).unwrap();
+        let written = theme.to_toml().unwrap();
         let start = written.find("lines").unwrap();
 
         let older = Theme::from_toml(&written[..start]).unwrap();
@@ -384,9 +336,20 @@ mod tests {
     #[test]
     fn a_theme_written_as_toml_reads_back_the_same() {
         let theme = default_theme();
-        let written = toml::to_string(&theme).unwrap();
+        let written = theme.to_toml().unwrap();
 
         assert_eq!(Theme::from_toml(&written).unwrap(), theme);
+    }
+
+    #[test]
+    fn a_file_too_large_to_be_a_theme_is_not_even_read() {
+        let written = default_theme().to_toml().unwrap();
+        let padded = format!("{written}{}", "\n".repeat(Theme::LARGEST_FILE));
+
+        assert!(matches!(
+            Theme::from_toml(&padded),
+            Err(ThemeError::TooLarge { .. })
+        ));
     }
 
     #[test]

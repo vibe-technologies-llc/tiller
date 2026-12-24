@@ -70,8 +70,21 @@ pub struct Theme {
 }
 
 impl Theme {
+    pub const LARGEST_FILE: usize = 16 * 1024;
+
     pub fn from_toml(text: &str) -> Result<Self, ThemeError> {
+        if text.len() > Self::LARGEST_FILE {
+            return Err(ThemeError::TooLarge {
+                found: text.len(),
+                most: Self::LARGEST_FILE,
+            });
+        }
+
         Ok(toml::from_str(text)?)
+    }
+
+    pub fn to_toml(&self) -> Result<String, ThemeError> {
+        Ok(toml::to_string(self)?)
     }
 
     pub fn css_variables(&self) -> String {
