@@ -27,7 +27,8 @@ pub fn QueueLine(
     let read = move |look: fn(&QueueRow) -> String| Memo::new(move |_| row.with(look));
 
     let name = read(|row| row.name.clone());
-    let folder = read(|row| row.folder.clone());
+    let beside = read(QueueRow::place);
+    let is_named = Memo::new(move |_| row.with(|row| row.by.is_some()));
     let href = move || row.with(|row| path_to(&row.file));
     let note = Memo::new(move |_| row.with(|row| row.note));
     let each = Memo::new(move |_| row.with(|row| row.time_each.clone()));
@@ -35,13 +36,13 @@ pub fn QueueLine(
 
     let place = move || {
         match note.get() {
-        Some(note) => view! {
+        Some(_) => view! {
             <span class="file-place state" data-tone=if is_being_started.get() { "good" } else { "quiet" }>
-                {note}
+                {beside}
             </span>
         }
         .into_any(),
-        None => view! { <span class="file-place">{folder}</span> }.into_any(),
+        None => view! { <span class="file-place" data-named=is_named>{beside}</span> }.into_any(),
     }
     };
 

@@ -17,6 +17,7 @@ struct Bench {
     has_a_queue: bool,
     is_automatic: bool,
     jobs: Vec<(String, String)>,
+    people: BTreeMap<String, &'static str>,
     state: &'static str,
     files: BTreeMap<&'static str, Value>,
     print: Value,
@@ -34,6 +35,7 @@ impl Bench {
             has_a_queue: true,
             is_automatic: true,
             jobs: Vec::new(),
+            people: BTreeMap::new(),
             state: "paused",
             files: BTreeMap::from([
                 ("benchy.gcode", a_file(HOUR, Some(12.0))),
@@ -92,6 +94,14 @@ impl Bench {
         self.next_id += 1;
         self.jobs
             .push((format!("id{}", self.next_id), file.to_owned()));
+    }
+
+    fn queued_by(&mut self, id: &str, name: &'static str) {
+        self.people.insert(id.to_owned(), name);
+    }
+
+    fn named_beside(&self) -> Vec<Option<String>> {
+        self.rows().into_iter().map(|row| row.by).collect()
     }
 
     fn converse(&mut self) {
@@ -165,6 +175,7 @@ impl Bench {
             "server.temperature_store" => json!({}),
 
             "server.job_queue.status" => self.status(),
+            "tiller.queue.people" => json!({"people": self.people}),
             "server.job_queue.pause" => self.now_in("paused"),
             "server.job_queue.start" => self.now_in("loading"),
 
@@ -1009,4 +1020,76 @@ fn the_rows_between_a_dragged_one_and_where_it_would_go_make_way() {
     assert_eq!(places(3, 1), [0, 2, 3, 1, 4]);
     assert_eq!(places(2, 3), [0, 1, 2, 3, 4]);
     assert_eq!(places(0, 5), [4, 0, 1, 2, 3]);
+}
+
+#[test]
+fn whoever_queued_a_print_is_named_beside_it_and_stays_so_when_it_moves() {
+    let mut bench = Bench::lined_up(&["benchy.gcode", "clip.gcode", "parts/lid.gcode"]);
+
+    bench.queued_by("id1", "ann");
+    bench.queued_by("id3", "bob");
+
+    let mut bench = bench.connected();
+
+    let named = bench.named_beside();
+    let first = bench.rows().remove(0);
+
+    assert_eq!(
+        named,
+        [Some("by ann".to_owned()), None, Some("by bob".to_owned())]
+    );
+    assert_eq!(first.place(), "Next · by ann");
+    assert!(
+        first.in_words.contains("Next, by ann"),
+        "{}",
+        first.in_words
+    );
+    assert_eq!(bench.rows()[2].place(), "by bob · parts");
+    assert_eq!(bench.asked_for("tiller.queue.people").len(), 1);
+
+    bench.press(&bench.deed(QueueDeed::Down, "id1"));
+
+    assert_eq!(
+        bench.named_beside(),
+        [None, Some("by ann".to_owned()), Some("by bob".to_owned())]
+    );
+    assert_eq!(bench.asked_for("tiller.queue.people").len(), 0);
+
+    bench.queued_by("id4", "cy");
+    bench.line_up("benchy.gcode");
+    bench.told_as_ours_are();
+
+    assert_eq!(bench.named_beside()[3], Some("by cy".to_owned()));
+
+    bench.session.closed();
+    bench.asked.clear();
+    bench.connect();
+
+    assert_eq!(bench.named_beside()[1], Some("by ann".to_owned()));
+    assert_eq!(bench.asked_for("tiller.queue.people").len(), 1);
+}
+
+#[test]
+fn a_row_of_several_peoples_prints_counts_each_of_them() {
+    let mut bench = Bench::lined_up(&["benchy.gcode"; 4]);
+
+    bench.queued_by("id1", "ann");
+    bench.queued_by("id2", "bob");
+    bench.queued_by("id3", "ann");
+
+    let bench = bench.connected();
+
+    assert_eq!(
+        bench.named_beside(),
+        [Some("2 by ann, 1 by bob".to_owned())]
+    );
+}
+
+#[test]
+fn a_stock_server_is_not_asked_who_queued_and_nobody_is_named() {
+    let bench = Bench::at_a_stock_server(&["benchy.gcode"]);
+
+    assert_eq!(bench.asked_for("tiller.queue.people").len(), 0);
+    assert_eq!(bench.named_beside(), [None]);
+    assert_eq!(bench.rows()[0].place(), "Next");
 }

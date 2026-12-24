@@ -130,6 +130,7 @@ impl Bench {
                 }),
 
                 "server.job_queue.status" => self.status(),
+                "tiller.queue.people" => json!({"people": {"id1": "ann"}}),
 
                 ORDER => {
                     let wanted = sent["params"]["wanted"].as_array().unwrap();
@@ -175,6 +176,13 @@ fn named(rows: &[(usize, &str, usize)]) -> Vec<(usize, String, usize)> {
         .collect()
 }
 
+fn beside(rows: Memo<ShownRows>) -> Vec<Option<String>> {
+    rows.get_untracked()
+        .into_iter()
+        .map(|(_, row)| row.by)
+        .collect()
+}
+
 #[test]
 fn a_moved_row_is_shown_where_the_server_put_it() {
     let bench = Bench::lined_up(&["a.gcode", "b.gcode", "b.gcode"]);
@@ -183,12 +191,14 @@ fn a_moved_row_is_shown_where_the_server_put_it() {
     let rows = bench.rows();
 
     assert_eq!(names(rows), named(&[(0, "a.gcode", 1), (1, "b.gcode", 2)]));
+    assert_eq!(beside(rows), [None, Some("1 by ann".to_owned())]);
 
     controls.press(&bench.deed(QueueDeed::Up, "id1"), sent);
 
     assert_eq!(controls.question(), None);
     assert_eq!(bench.answer_everything(), [ORDER]);
     assert_eq!(names(rows), named(&[(0, "b.gcode", 2), (1, "a.gcode", 1)]));
+    assert_eq!(beside(rows), [Some("1 by ann".to_owned()), None]);
 }
 
 #[test]

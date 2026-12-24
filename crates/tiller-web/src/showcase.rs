@@ -683,6 +683,7 @@ fn Queued() -> impl IntoView {
         filament: "37.2 g".to_owned(),
         ends: "≈ 18:35".to_owned(),
         note,
+        by: (count > 1 || is_being_started).then(|| "2 by ann, 1 by bob".to_owned()),
         is_being_started,
         in_short: format!("×{count} · 3 h 45 min · 37.2 g · done ≈ 18:35"),
         in_words: name.to_owned(),

@@ -1,4 +1,8 @@
-use std::{collections::VecDeque, mem, time::Duration};
+use std::{
+    collections::{BTreeSet, VecDeque},
+    mem,
+    time::Duration,
+};
 
 use serde_json::{Value, json};
 use tiller_config::Config;
@@ -284,6 +288,16 @@ impl Queued {
 
     async fn status(&self) -> Value {
         self.printer.get("/server/job_queue/status").await.json()["result"].take()
+    }
+
+    async fn people(&self) -> Value {
+        self.printer.get("/tiller/queue/people").await.json()["result"].take()
+    }
+
+    async fn press_with(&self, line: &str, asked: Value) {
+        let reply = self.printer.json(line, asked).await;
+
+        assert_eq!(reply.status, 200);
     }
 
     async fn id_of(&self, place: usize) -> String {
@@ -1226,4 +1240,46 @@ async fn an_order_is_told_to_everybody_survives_a_restart_and_is_not_forced_on_a
     queued.finish_the_print();
 
     assert_eq!(queued.history(1).await[0]["user"], "ada");
+}
+
+#[tokio::test]
+async fn whoever_queued_a_job_is_named_also_after_a_new_order_and_a_restart() {
+    let queued = Queued::with(Config::default()).await;
+
+    let ada = queued.token_of("ada").await;
+    let bob = queued.token_of("bob").await;
+
+    queued.post_as(&ada, "a.gcode").await;
+    queued.post_as(&bob, "b.gcode").await;
+    queued.post(&["c.gcode"]).await;
+
+    let first = queued.id_of(0).await;
+    let second = queued.id_of(1).await;
+    let third = queued.id_of(2).await;
+
+    let named = json!({"people": {first.as_str(): "ada", second.as_str(): "bob"}});
+    let order = json!({"seen": [first, second, third], "wanted": [third, second, first]});
+
+    assert_eq!(queued.people().await, named);
+
+    queued.press_with("POST /tiller/queue/order", order).await;
+
+    assert_eq!(queued.people().await, named);
+
+    let mut queued = queued.restarted(Config::default()).await;
+
+    let told = queued.listener.ask("tiller.queue.people", json!({})).await;
+    let status = queued.status().await;
+    let shape: BTreeSet<_> = status["queued_jobs"][1]
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .collect();
+
+    assert_eq!(told["result"], named);
+    assert_eq!(
+        shape,
+        BTreeSet::from(["filename", "job_id", "time_added", "time_in_queue"])
+    );
 }

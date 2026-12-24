@@ -281,6 +281,9 @@ WebSocket upgrades included, in `Cf-Access-Jwt-Assertion`. `docs/remote.md` is t
   order the app showed, `wanted` the same ids as they shall be. Is the queue another by now, the answer is a 409 with the queue as it
   is in `data`, and nothing changes. It never adds, drops, starts or renames a job, and one handed to Klipper stays first
   (409). Ids, users and what is kept of the files stay with the jobs.
+- **`tiller.queue.people` (`GET /tiller/queue/people`) tells who queued each job**, by job id, since Moonraker's shape has
+  no field for it. Only people are named: not `_TRUSTED_USER_`, `_API_KEY_USER_` or `_MQTT_USER_`. Whoever may read the queue
+  may ask.
 - **`load_on_startup` starts only what was queued while Klipper was away and `tillerd` was not**, on a Klipper that has
   printed nothing yet, and never after a print that was cut off or a halt.
 - **A queued file is started only as it was**: its size and time are kept with the job and compared after the mark. Moved,

@@ -28,6 +28,8 @@ impl LinedUp {
 
     pub fn answer(&mut self, method: &str, asked: &Value) -> Result<Value, &'static str> {
         match method {
+            "tiller.queue.people" => return Ok(json!({"people": {"id1": "ann"}})),
+
             "tiller.queue.order" => {
                 if words(&asked["seen"]) != self.ids() {
                     return Err("The queue has changed");

@@ -59,6 +59,7 @@ fn row(name: &str, count: usize, note: Option<&'static str>, is_being_started: b
         filament: "37.2 g".to_owned(),
         ends: "≈ 18:35".to_owned(),
         note,
+        by: (count > 1 || is_being_started).then(|| "2 by ann, 1 by bob".to_owned()),
         is_being_started,
         in_short: format!("×{count} · 3 h 45 min · done ≈ 18:35 · 37.2 g"),
         in_words: name.to_owned(),

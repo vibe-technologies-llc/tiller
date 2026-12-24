@@ -6,7 +6,7 @@ use std::{
 
 use tiller_protocol::calls::{
     files::{FileChange, GcodeMetadata},
-    job_queue::{JobQueueChange, JobQueueStatus, QueueState, QueuedJob},
+    job_queue::{JobQueueChange, JobQueueStatus, QueuePeople, QueueState, QueuedJob},
     server::ServerConfig,
 };
 
@@ -20,6 +20,7 @@ const GOES_ON_BY_ITSELF: &str = "automatic_transition";
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Reading {
     Status,
+    People,
     Settings,
     Details(String),
 }
@@ -65,6 +66,8 @@ pub struct PrintQueue {
     was_seen_to_change: bool,
     halted: Option<Halted>,
     goes_on_by_itself: LookedUp<bool>,
+    people: HashMap<String, String>,
+    asked_who: HashSet<String>,
     files: HashMap<String, LookedUp<Arc<GcodeMetadata>>>,
     revision: u64,
 }
@@ -148,6 +151,10 @@ impl PrintQueue {
             .filter(|_| self.state == QueueState::Paused)
     }
 
+    pub(super) fn who_queued(&self, id: &str) -> Option<&str> {
+        self.people.get(id).map(String::as_str)
+    }
+
     pub(super) fn details(&self, file: &str) -> Option<&GcodeMetadata> {
         self.files.get(file)?.found.as_deref()
     }
@@ -191,6 +198,7 @@ impl PrintQueue {
         self.halted = None;
         self.was_seen_to_change = false;
         self.goes_on_by_itself.look = Look::Due;
+        self.asked_who.clear();
 
         for looked_up in self.files.values_mut() {
             looked_up.look = Look::Due;
@@ -206,7 +214,7 @@ impl PrintQueue {
         }
     }
 
-    pub(crate) fn next_reading(&mut self) -> Option<Reading> {
+    pub(crate) fn next_reading(&mut self, tells_who: bool) -> Option<Reading> {
         if !self.is_used {
             return None;
         }
@@ -221,11 +229,24 @@ impl PrintQueue {
             return None;
         }
 
+        if tells_who && self.is_somebody_not_asked_about() {
+            self.asked_who
+                .extend(self.jobs.iter().map(|job| job.job_id.clone()));
+
+            return Some(Reading::People);
+        }
+
         if self.goes_on_by_itself.begin() {
             return Some(Reading::Settings);
         }
 
         self.next_file_to_look_up().map(Reading::Details)
+    }
+
+    fn is_somebody_not_asked_about(&self) -> bool {
+        self.jobs
+            .iter()
+            .any(|job| !self.asked_who.contains(&job.job_id))
     }
 
     fn next_file_to_look_up(&mut self) -> Option<String> {
@@ -273,6 +294,17 @@ impl PrintQueue {
             Reply::Failed(words) => Stage::Failed(words),
         };
         self.changed();
+    }
+
+    pub(crate) fn took_the_people(&mut self, reply: Reply<QueuePeople>) {
+        if let Reply::Told(told) = reply {
+            self.people.extend(
+                told.people
+                    .into_iter()
+                    .filter(|(id, _)| self.places.contains_key(id)),
+            );
+            self.changed();
+        }
     }
 
     pub(crate) fn took_the_settings(&mut self, reply: Reply<ServerConfig>) {
@@ -389,6 +421,8 @@ impl PrintQueue {
             .enumerate()
             .map(|(place, job)| (job.job_id.clone(), place))
             .collect();
+        self.people.retain(|id, _| self.places.contains_key(id));
+        self.asked_who.retain(|id| self.places.contains_key(id));
         self.jobs = jobs;
     }
 

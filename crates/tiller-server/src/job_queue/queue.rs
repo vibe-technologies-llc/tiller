@@ -1,5 +1,5 @@
 use std::{
-    collections::{HashMap, VecDeque},
+    collections::{BTreeMap, HashMap, VecDeque},
     mem,
 };
 
@@ -106,6 +106,13 @@ impl Queue {
 
     pub fn state(&self) -> QueueState {
         self.state
+    }
+
+    pub fn queued_by(&self) -> BTreeMap<String, String> {
+        self.jobs
+            .iter()
+            .filter_map(|job| Some((job.id.clone(), job.user.clone()?)))
+            .collect()
     }
 
     pub fn times_called_off(&self) -> u64 {

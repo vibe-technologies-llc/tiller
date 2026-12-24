@@ -174,7 +174,9 @@ browser has every control someone in the native app has.
 - **Why it waits is read from the console** (`// Job queue paused: ...`), the only place it is told. A stock Moonraker says nothing.
 - **How long a job takes is the slicer's word**, summed up: "at least" where a file tells none, and no moment of ending from that
   file on. A moment is rounded up to five minutes, with "≈". What clearing the bed takes is not in it.
-- **Who queued a job is not shown**: Moonraker's shape has no place for it.
+- **Who queued a job comes from `tiller.queue.people`** (server.md), asked where the server has the component `tiller` and
+  only when the queue shows an id not asked about yet. A row says "by ann", or "2 by ann, 1 by bob" for a run of several
+  people's, counting only those who are known; nobody known says nothing. A stock Moonraker is not asked.
 
 # The machine
 

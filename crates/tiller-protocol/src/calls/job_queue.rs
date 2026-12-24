@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use crate::Call;
@@ -121,4 +123,18 @@ impl Call for OrderJobQueue {
     const METHOD: &'static str = "tiller.queue.order";
 
     type Reply = JobQueueStatus;
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+pub struct QueuePeople {
+    pub people: BTreeMap<String, String>,
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize)]
+pub struct GetQueuePeople {}
+
+impl Call for GetQueuePeople {
+    const METHOD: &'static str = "tiller.queue.people";
+
+    type Reply = QueuePeople;
 }

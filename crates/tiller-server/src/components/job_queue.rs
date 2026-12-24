@@ -8,8 +8,8 @@ use tiller_firmware::{FirmwareError, FirmwareEvent};
 use tiller_protocol::{
     Call, KlippyState,
     calls::job_queue::{
-        GetJobQueue, JobQueueStatus, JumpJobQueue, OrderJobQueue, PauseJobQueue, QueueJobs,
-        QueueState, StartJobQueue, UnqueueJobs,
+        GetJobQueue, GetQueuePeople, JobQueueStatus, JumpJobQueue, OrderJobQueue, PauseJobQueue,
+        QueueJobs, QueuePeople, QueueState, StartJobQueue, UnqueueJobs,
     },
     objects::JobState,
 };
@@ -17,7 +17,7 @@ use tiller_store::Ending;
 
 use self::loading::Loading;
 use crate::{
-    ApiError, App, Context, Registry, RegistryError, Route,
+    ApiError, App, Context, Registry, RegistryError, Route, access,
     job_queue::{self, Halt, Queue},
     params::{NoParams, ParamsError},
     print::{
@@ -55,6 +55,11 @@ pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
         OrderJobQueue::METHOD,
         Some(Route::post("/tiller/queue/order")),
         order,
+    )?;
+    registry.add(
+        GetQueuePeople::METHOD,
+        Some(Route::get("/tiller/queue/people")),
+        people,
     )
 }
 
@@ -64,6 +69,14 @@ fn told(app: &App) -> JobQueueStatus {
 
 async fn status(context: Context, _params: NoParams) -> Result<JobQueueStatus, ApiError> {
     Ok(told(&context.app))
+}
+
+async fn people(context: Context, _params: NoParams) -> Result<QueuePeople, ApiError> {
+    let mut people = job_queue::look_at(&context.app, Queue::queued_by);
+
+    people.retain(|_, user| !access::is_reserved(user));
+
+    Ok(QueuePeople { people })
 }
 
 async fn post_job(context: Context, asked: QueueJobs) -> Result<JobQueueStatus, ApiError> {

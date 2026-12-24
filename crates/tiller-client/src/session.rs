@@ -25,7 +25,7 @@ use tiller_protocol::{
         database::GetItem,
         files::{GetDirectory, GetMetadata, ListRoots},
         history::{DeleteJob, GetJob, GetJobTotals, ListJobs},
-        job_queue::{GetJobQueue, JobQueueStatus, PauseJobQueue, StartJobQueue},
+        job_queue::{GetJobQueue, GetQueuePeople, JobQueueStatus, PauseJobQueue, StartJobQueue},
         machine::GetSystemInfo,
         power::{CallOffPower, GetWaitingPower, WaitingPower},
         printer::{
@@ -1158,11 +1158,14 @@ impl Session {
             return;
         }
 
-        while let Some(reading) = self.queue.next_reading() {
+        let tells_who = self.has_component(TILLER);
+
+        while let Some(reading) = self.queue.next_reading(tells_who) {
             let step = Step::Queue(reading.clone());
 
             match reading {
                 QueueReading::Status => self.ask(&GetJobQueue {}, step),
+                QueueReading::People => self.ask(&GetQueuePeople {}, step),
                 QueueReading::Settings => self.ask(&GetServerConfig {}, step),
                 QueueReading::Details(filename) => self.ask(&GetMetadata { filename }, step),
             }
@@ -1172,6 +1175,7 @@ impl Session {
     fn took_the_queue(&mut self, reading: &QueueReading, answer: Result<Value, RpcError>) {
         self.change_queue(|queue| match reading {
             QueueReading::Status => queue.took_the_status(reply_to::<GetJobQueue>(answer)),
+            QueueReading::People => queue.took_the_people(reply_to::<GetQueuePeople>(answer)),
             QueueReading::Settings => queue.took_the_settings(reply_to::<GetServerConfig>(answer)),
 
             QueueReading::Details(file) => {

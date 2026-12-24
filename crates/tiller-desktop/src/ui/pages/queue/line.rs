@@ -154,7 +154,8 @@ fn name(row: &QueueRow, is_narrow: bool, skin: Skin) -> Div {
         Tone::Quiet
     };
 
-    let note = row.note.map(|note| {
+    let place = row.place();
+    let note = row.note.map(|_| {
         small()
             .child(
                 div()
@@ -163,10 +164,10 @@ fn name(row: &QueueRow, is_narrow: bool, skin: Skin) -> Div {
                     .rounded_full()
                     .bg(skin.tone(tone)),
             )
-            .child(note)
+            .child(div().truncate().child(place.clone()))
     });
-    let folder = (row.note.is_none() && !row.folder.is_empty())
-        .then(|| small().child(div().truncate().child(row.folder.clone())));
+    let folder = (row.note.is_none() && !place.is_empty())
+        .then(|| small().child(div().truncate().child(place.clone())));
     let in_short = (is_narrow && !row.in_short.is_empty())
         .then(|| small().child(div().truncate().child(row.in_short.clone())));
 

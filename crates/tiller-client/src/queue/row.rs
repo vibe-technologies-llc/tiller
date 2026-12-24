@@ -25,6 +25,7 @@ pub struct QueueRow {
     pub filament: String,
     pub ends: String,
     pub note: Option<&'static str>,
+    pub by: Option<String>,
     pub is_being_started: bool,
     pub in_short: String,
     pub in_words: String,
@@ -98,6 +99,8 @@ impl QueueRow {
             _ => None,
         };
 
+        let by = queued_by(queue, jobs.clone());
+
         let time = needs.time.shown(duration);
         let filament = needs.filament();
         let time_each = (count > 1)
@@ -116,6 +119,7 @@ impl QueueRow {
         ];
         let told = [
             note.map(str::to_owned),
+            by.clone(),
             (count > 1).then(|| format!("{count} times")),
             time.as_ref().map(|time| format!("takes {time}")),
             filament.clone(),
@@ -158,8 +162,52 @@ impl QueueRow {
             count,
             time_each,
             note,
+            by,
             is_being_started,
         }
+    }
+
+    pub fn place(&self) -> String {
+        let folder = Some(self.folder.as_str()).filter(|folder| !folder.is_empty());
+
+        let parts = match self.note {
+            Some(note) => [Some(note), self.by.as_deref()],
+            None => [self.by.as_deref(), folder],
+        };
+
+        parts
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>()
+            .join(BETWEEN_FACTS)
+    }
+}
+
+fn queued_by(queue: &PrintQueue, jobs: Range<usize>) -> Option<String> {
+    let count = jobs.len();
+    let mut people: Vec<(&str, usize)> = Vec::new();
+
+    for job in &queue.jobs()[jobs] {
+        let Some(name) = queue.who_queued(&job.job_id) else {
+            continue;
+        };
+
+        match people.iter_mut().find(|(there, _)| *there == name) {
+            Some((_, times)) => *times += 1,
+            None => people.push((name, 1)),
+        }
+    }
+
+    match people[..] {
+        [] => None,
+        [(name, times)] if times == count => Some(format!("by {name}")),
+        _ => Some(
+            people
+                .iter()
+                .map(|(name, times)| format!("{times} by {name}"))
+                .collect::<Vec<_>>()
+                .join(", "),
+        ),
     }
 }
 

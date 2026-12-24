@@ -3474,6 +3474,10 @@ button.row:hover {
   }
 }
 
+.queue-table[data-narrow] .file-place[data-named] {
+  display: block;
+}
+
 .queue-table[data-narrow] .file {
   grid-template-columns: 40px 48px minmax(0, 1fr) 44px;
   column-gap: 8px;

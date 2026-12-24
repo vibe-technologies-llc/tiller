@@ -1,6 +1,8 @@
+use std::time::Duration;
+
 use gpui::{Entity, Modifiers, MouseButton, TestAppContext, point, px};
 use serde_json::json;
-use tiller_client::Page;
+use tiller_client::{Page, QueueRow};
 
 use super::{Bench, server::Server};
 use crate::ui::pages::QueueList;
@@ -58,6 +60,19 @@ impl Bench {
         self.window.read(|cx| list.read(cx).said().to_owned())
     }
 
+    fn named_beside(&self) -> Vec<Option<String>> {
+        let connection = self.connection().unwrap();
+
+        self.window.read(|cx| {
+            connection.read(cx).read(|session| {
+                QueueRow::of_those(session, 0..usize::MAX, 48, Duration::ZERO, |_| 0)
+                    .into_iter()
+                    .map(|row| row.by)
+                    .collect()
+            })
+        })
+    }
+
     fn drag_between(&mut self, from: &'static str, onto: &'static str, further_down: f32) {
         let nothing_held = Modifiers::default();
         let start = self.window.debug_bounds(from).unwrap().center();
@@ -82,6 +97,24 @@ impl Bench {
             .simulate_mouse_up(place, MouseButton::Left, Modifiers::default());
         self.settle();
     }
+}
+
+#[gpui::test]
+fn whoever_queued_a_print_is_named_beside_it_wherever_it_is_moved(cx: &mut TestAppContext) {
+    let server = Server::that_lined_up(&THREE);
+    let mut bench = Bench::with_three_lined_up(cx, &server);
+    let ann = Some("by ann".to_owned());
+
+    bench.until("the person is told", |bench| {
+        bench.named_beside() == [ann.clone(), None, None]
+    });
+    bench.enter_the_queue();
+    bench.press("alt-down");
+    bench.until("the name moved along", |bench| {
+        bench.named_beside() == [None, ann.clone(), None]
+    });
+
+    assert_eq!(server.heard("tiller.queue.people"), 1);
 }
 
 #[gpui::test]
