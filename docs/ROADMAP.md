@@ -27,10 +27,9 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[S] Metadata against real files.** Only OrcaSlicer's own output has been read; the other fixtures were written
   from Moonraker's patterns. Slice one model in each of Cura, PrusaSlicer, SuperSlicer, BambuStudio, Simplify3D,
   ideaMaker, KiriMoto and IceSL. **Done when** each gives what Moonraker gives, or a rule says why not.
-- **[S] A camera's program may keep its group's priority.** The kernel takes one write to any `/proc/<pid>/autogroup` in
-  100 ms from a process without privilege and answers the next with `EAGAIN`, which `child.rs` only logs. So of
-  `rpicam-vid` and `ffmpeg`, started one after the other, the second competes as a group of the usual priority. **Done when**
-  every program's group is at the lowest priority however closely they start, and a test reads two from `/proc`.
+- **[S] The program that checks files may keep its group's priority.** `apart/inside.rs` writes `/proc/self/autogroup` once and passes over
+  the `EAGAIN` it gets when any other program's group was lowered in the last 100 ms, as `child.rs` of `tiller-camera` no longer does. **Done
+  when** its group is at the lowest priority also beside a camera's program that starts with it, within its 64 MiB, and a test reads it from `/proc`.
 - **[S] The time-lapse of the real ffmpeg on a starved machine.** `a_print_filmed_by_the_real_ffmpeg_plays_in_a_browser`
   runs at the usual priority, and beside 6 busy processes a core with other builds on top (load 45 to 60 on 16 cores) 3 of
   94 runs still ran into its 20 s wait for an event or nextest's 30 s. **Done when** it passes 50 times in a row beside 6 busy

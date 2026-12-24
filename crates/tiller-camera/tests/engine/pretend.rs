@@ -1,6 +1,7 @@
 use std::{
     collections::BTreeMap,
     fs,
+    os::unix::fs::PermissionsExt as _,
     path::{Path, PathBuf},
     sync::Arc,
     time::Duration,
@@ -18,6 +19,7 @@ use tokio::time::timeout;
 use crate::ffmpeg::install_ffmpeg;
 
 const PATIENCE: Duration = Duration::from_secs(20);
+const PRETEND_RPICAM: &str = "#!/bin/sh\necho $$ >> \"$(dirname \"$0\")/started\"\nexec sleep 60\n";
 
 type Adjustment = (BTreeMap<String, i32>, Vec<String>);
 
@@ -180,6 +182,17 @@ pub fn is_running(process: u32) -> bool {
 
 pub fn test_picture() -> CameraSettings {
     settings_for(CameraSource::TestPicture)
+}
+
+pub fn install_rpicam(folder: &Path) {
+    let program = folder.join("rpicam-vid");
+
+    fs::write(&program, PRETEND_RPICAM).unwrap();
+    fs::set_permissions(program, fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+pub fn raspberry_pi() -> CameraSettings {
+    settings_for(CameraSource::RaspberryPi(0))
 }
 
 pub fn device(name: &str) -> CameraSettings {

@@ -19,8 +19,8 @@ use tokio::time::timeout;
 use self::{
     ffmpeg::install_ffmpeg,
     pretend::{
-        Plugged, Pretend, bounds, device, is_running, processes_started_in, programs_in,
-        real_programs, test_picture,
+        Plugged, Pretend, bounds, device, install_rpicam, is_running, processes_started_in,
+        programs_in, raspberry_pi, real_programs, test_picture,
     },
 };
 
@@ -114,6 +114,48 @@ async fn a_program_of_a_camera_runs_at_the_lowest_priority() {
     let about = fs::read_to_string(format!("/proc/{process}/stat")).unwrap();
 
     assert_eq!(about.split(' ').nth(18), Some("19"));
+}
+
+#[tokio::test]
+async fn two_programs_of_one_camera_both_put_their_groups_at_the_lowest_priority() {
+    const OWN_GROUP: &str = "/proc/self/autogroup";
+
+    if !Path::new(OWN_GROUP).exists() {
+        return;
+    }
+
+    let folder = tempfile::tempdir().unwrap();
+
+    install_ffmpeg(folder.path());
+    install_rpicam(folder.path());
+
+    let programs = Programs::in_folders([folder.path().to_owned()]);
+    let cameras = Cameras::new(
+        programs.clone(),
+        Arc::new(Plugged::default()) as Arc<dyn Finder>,
+        Trials::new(programs, folder.path().join("nothing"), PATIENCE, None),
+        bounds(),
+        4,
+    );
+
+    cameras.keep([("one".to_owned(), raspberry_pi())].into());
+
+    let _viewer = cameras.pictures("one").unwrap();
+
+    soon(async {
+        while groups_at_the_lowest_priority(folder.path()) < 2 {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await;
+}
+
+fn groups_at_the_lowest_priority(folder: &Path) -> usize {
+    processes_started_in(folder)
+        .into_iter()
+        .filter_map(|process| fs::read_to_string(format!("/proc/{process}/autogroup")).ok())
+        .filter(|group| group.trim_end().ends_with(" nice 19"))
+        .count()
 }
 
 #[tokio::test]

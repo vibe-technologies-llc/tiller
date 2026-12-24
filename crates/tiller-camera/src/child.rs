@@ -1,6 +1,7 @@
 use std::{
     ffi::OsString,
-    fs, io,
+    fs::File,
+    io::{self, ErrorKind, Write as _},
     os::fd::{AsRawFd as _, OwnedFd},
     path::Path,
     process::{ExitStatus, Stdio},
@@ -17,12 +18,13 @@ use rustix::{
 use tokio::{
     net::unix::pipe::Receiver,
     process::{Child, Command},
-    time::timeout,
+    time::{sleep, timeout},
 };
 
 use crate::CameraError;
 
 const LOWEST_PRIORITY: i32 = 19;
+const KERNEL_TAKES_ONE_GROUP_EVERY: Duration = Duration::from_millis(100);
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Priority {
@@ -121,11 +123,46 @@ fn stay_in_the_background(command: &mut Command, priority: Priority, outlets: Ve
 }
 
 fn keep_its_group_in_the_background(id: u32) {
-    let group = format!("/proc/{id}/autogroup");
+    let lowered = File::options()
+        .write(true)
+        .open(format!("/proc/{id}/autogroup"))
+        .and_then(|mut group| Ok((lower(&mut group)?, group)));
 
-    if let Err(error) = fs::write(group, LOWEST_PRIORITY.to_string()) {
-        tracing::debug!(%error, "the group of a camera's program keeps its priority");
+    match lowered {
+        Ok((Lowered::Yes, _)) => {}
+        Ok((Lowered::NotYet, group)) => drop(tokio::spawn(lower_once_the_kernel_takes_it(group))),
+        Err(error) => tell_that_a_group_keeps_its_priority(&error),
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Lowered {
+    Yes,
+    NotYet,
+}
+
+fn lower(group: &mut File) -> io::Result<Lowered> {
+    match group.write_all(LOWEST_PRIORITY.to_string().as_bytes()) {
+        Ok(()) => Ok(Lowered::Yes),
+        Err(error) if error.kind() == ErrorKind::WouldBlock => Ok(Lowered::NotYet),
+        Err(error) => Err(error),
+    }
+}
+
+async fn lower_once_the_kernel_takes_it(mut group_of_this_very_process: File) {
+    loop {
+        sleep(KERNEL_TAKES_ONE_GROUP_EVERY).await;
+
+        match lower(&mut group_of_this_very_process) {
+            Ok(Lowered::Yes) => return,
+            Ok(Lowered::NotYet) => {}
+            Err(error) => return tell_that_a_group_keeps_its_priority(&error),
+        }
+    }
+}
+
+fn tell_that_a_group_keeps_its_priority(error: &io::Error) {
+    tracing::debug!(%error, "the group of a camera's program keeps its priority");
 }
 
 pub async fn stop(child: &mut Child, patience: Duration) -> Option<ExitStatus> {

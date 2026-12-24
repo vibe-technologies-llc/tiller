@@ -37,6 +37,9 @@ other streamers is in `webcams.rs` (server.md); passing their pictures on is bel
 - **`child.rs` puts it in the background**: its own session, the lowest priority for it and its autogroup (I/O priority
   follows from it), and killed by the kernel when `tillerd` dies, however that dies. This is a place where `unsafe` is
   allowed, for `pre_exec`.
+- **The kernel lowers one group in 100 ms, whoever asks**, and refuses the next with `EAGAIN`. The first try is made at the start; one refused is made
+  again by a task every 100 ms until it is taken or the program is gone. It holds `/proc/<pid>/autogroup` open, so it never means another
+  process that got the number since.
 - **The priority is given with the programs** (`Programs::at_priority`, `Host::with_programs_at`), `Priority::Lowest` unless
   said otherwise, and no setting of the owner's reaches it. Tests start theirs at `Priority::Inherited`: at the lowest one
   an `ffmpeg`, pretended or real, gets too little of a busy machine to answer within any limit. One test keeps the default
