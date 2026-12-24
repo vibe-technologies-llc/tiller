@@ -156,6 +156,7 @@ a {
 }
 
 .page {
+  position: relative;
   overflow-y: auto;
 }
 
@@ -2562,6 +2563,179 @@ button.row:hover {
   display: none;
 }
 
+.setup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  max-width: 960px;
+}
+
+.says {
+  display: grid;
+  gap: 4px;
+}
+
+.says > p {
+  max-width: 72ch;
+  overflow-wrap: anywhere;
+}
+
+.says > p:empty {
+  display: none;
+}
+
+.says-headline {
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.says-headline::before {
+  top: 7px;
+}
+
+.setup-rows {
+  display: grid;
+  gap: 12px;
+}
+
+.setup-rows > li {
+  display: grid;
+  grid-template-columns: 200px 144px minmax(0, 1fr);
+  gap: 2px 16px;
+  align-items: baseline;
+}
+
+.setup-name,
+.setup-becomes {
+  overflow-wrap: anywhere;
+}
+
+.setup-name {
+  font-weight: 600;
+}
+
+.setup-about {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.ticks {
+  display: grid;
+  gap: 4px;
+}
+
+.tick {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 6px 0;
+  cursor: pointer;
+}
+
+.tick > input {
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  accent-color: var(--accent);
+  cursor: inherit;
+}
+
+.tick:has([aria-disabled="true"]) {
+  color: var(--muted);
+  cursor: default;
+}
+
+.tick-words {
+  display: grid;
+  overflow-wrap: anywhere;
+}
+
+.tick-words > .quiet {
+  font-size: 13px;
+}
+
+.setup-changes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.setup-changes[aria-busy="true"] {
+  opacity: 0.6;
+}
+
+.setup-change {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+.setup-change > header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  align-items: baseline;
+}
+
+.changed-lines {
+  max-height: 360px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--ground);
+  font: 13px/20px "Lilex", monospace;
+}
+
+.changed-lines > div {
+  width: max-content;
+  min-width: 100%;
+  padding: 6px 0;
+}
+
+.changed-lines [data-kind] {
+  position: relative;
+  display: grid;
+  grid-template-columns: 5ch 3ch max-content;
+  min-height: 20px;
+  padding-right: 12px;
+}
+
+.changed-number {
+  color: var(--muted);
+  text-align: right;
+}
+
+.changed-sign {
+  font-weight: 700;
+  text-align: center;
+}
+
+.changed-text {
+  white-space: pre;
+}
+
+.changed-lines :is(.unseen, .changed-number, .changed-sign) {
+  user-select: none;
+}
+
+.changed-lines [data-kind="added"] {
+  background: color-mix(in srgb, var(--good) 14%, transparent);
+}
+
+.changed-lines [data-kind="added"] > .changed-sign {
+  color: var(--good);
+}
+
+.changed-lines [data-kind="removed"] {
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+}
+
+.changed-lines [data-kind="removed"] > .changed-sign {
+  color: var(--danger);
+}
+
 .queue {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -3406,6 +3580,18 @@ button.row:hover {
 }
 
 @media (max-width: 599px) {
+  .setup-rows > li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .setup-about {
+    grid-column: 1 / -1;
+  }
+
+  .tick {
+    padding: 12px 0;
+  }
+
   .behind-dialogs {
     grid-template-rows: minmax(0, 1fr) auto;
     grid-template-columns: minmax(0, 1fr);

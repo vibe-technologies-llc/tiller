@@ -281,7 +281,8 @@ fn steps_for<F: ConfigFolder>(
 
     match standing.state {
         MacrosState::Missing => steps.push(OfferedStep {
-            words: format!("Write {path} and include it in {main}."),
+            words: with_its_use(shipped, format!("Write {path} and include it in {main}.")),
+            is_chosen: !shipped.is_optional(),
             ..offered(
                 StepKind::PutInPlace,
                 name,
@@ -290,8 +291,8 @@ fn steps_for<F: ConfigFolder>(
         }),
 
         MacrosState::NotIncluded => steps.push(OfferedStep {
-            words: format!("Include {path} in {main}, as it is."),
-            is_chosen: standing.version.is_some(),
+            words: with_its_use(shipped, format!("Include {path} in {main}, as it is.")),
+            is_chosen: standing.version.is_some() && !shipped.is_optional(),
             ..offered(StepKind::PutInPlace, name, refusal(folder, main))
         }),
 
@@ -308,16 +309,24 @@ fn steps_for<F: ConfigFolder>(
 
         (_, Some(version)) if version < latest => steps.push(OfferedStep {
             words: format!(
-                "Replace {path}, version {version}, with version {latest}. Its settings stay, and \
-                 so does a copy of it."
+                "Replace {path}, version {version}, with version {latest}. {}",
+                if shipped.keeps_its_settings() {
+                    "Its settings stay, and so does a copy of it."
+                } else {
+                    "A copy of it stays."
+                }
             ),
             ..offered(StepKind::Update, name, of_the_copy.clone())
         }),
 
         (_, None) => steps.push(OfferedStep {
             words: format!(
-                "Replace {path}, which was edited, with version {latest}. Its settings stay, and \
-                 what else was changed in it is left in a copy beside it."
+                "Replace {path}, which was edited, with version {latest}. {}",
+                if shipped.keeps_its_settings() {
+                    "Its settings stay, and what else was changed in it is left in a copy beside it."
+                } else {
+                    "What was changed in it is left in a copy beside it."
+                }
             ),
             is_chosen: false,
             needs_a_yes: true,
@@ -343,6 +352,13 @@ fn steps_for<F: ConfigFolder>(
     }
 
     steps
+}
+
+fn with_its_use(shipped: &Shipped, words: String) -> String {
+    match shipped.needed_only_to {
+        None => words,
+        Some(purpose) => format!("{words} Needed only to {purpose}."),
+    }
 }
 
 fn choose(steps: &mut [OfferedStep], chosen: Option<&[SetupStep]>) {

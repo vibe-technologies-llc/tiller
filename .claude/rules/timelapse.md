@@ -42,7 +42,8 @@ over. Names, shapes and events are those of the plugin `moonraker-timelapse`, wh
 - **Firmware retraction is made as plain moves** of its length and speed. Klipper does not tell whether it is retracted, and `G11` after a
   slicer's own `G10` would undo that one.
 - **`tillerd` hands the settings over** with `_SET_TIMELAPSE_SETUP` whenever Klipper is ready or they change. As delivered the macro does nothing.
-  Its bounds are those of `TimelapseSettings::numbers`, which a test compares.
+  Its bounds are those of `TimelapseSettings::numbers`, which a test compares. So its file is put in place without carrying a setting over
+  from the old one (`installing.md`), and only if somebody ticks it. Beside the plugin's own macros it is not offered, and the page says why.
 - `tests/purge/timelapse.rs` drives it through the model of Klipper there, and compares with the real Jinja2.
 
 ## When a frame is due (`shutter.rs`)

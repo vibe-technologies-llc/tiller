@@ -1,7 +1,7 @@
 use std::fmt;
 
 use super::Axis;
-use crate::{Channel, MeshMisfit, QueueReason, format};
+use crate::{Channel, MeshMisfit, QueueReason, SetupReason, format};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Offer {
@@ -69,6 +69,7 @@ pub enum Reason {
     NoQueue,
     Queue(QueueReason),
     Mesh(MeshMisfit),
+    Setup(SetupReason),
 }
 
 impl Offer {
@@ -185,6 +186,7 @@ impl fmt::Display for Reason {
 
             Self::BeingPrinted(name) => return write!(formatter, "{name} is being printed"),
             Self::Queue(reason) => return reason.fmt(formatter),
+            Self::Setup(reason) => return reason.fmt(formatter),
             Self::NoSuchFile(name) => return write!(formatter, "{name} is not there anymore"),
             Self::NameTaken(name) => return write!(formatter, "There is a {name} here already"),
             Self::UnfitName(name) => return write!(formatter, "{name:?} cannot be a name"),

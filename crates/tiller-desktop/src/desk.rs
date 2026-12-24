@@ -39,6 +39,7 @@ pub struct Desk {
     pass_search: Search,
     errands: Task<()>,
     connection: Option<Entity<Connection>>,
+    is_setting_klipper_up: bool,
     problem: Option<Arc<LinkError>>,
     untold: Vec<Notice>,
     saving: Task<()>,
@@ -93,6 +94,7 @@ impl Desk {
             pass_search: Search::default(),
             errands: Task::ready(()),
             connection: None,
+            is_setting_klipper_up: false,
             problem: None,
             untold: unread.iter().map(settings_problem).collect(),
             saving: Task::ready(()),
@@ -175,6 +177,10 @@ impl Desk {
 
     pub fn page(&self) -> Page {
         self.memory.preferences.page
+    }
+
+    pub fn is_setting_klipper_up(&self) -> bool {
+        self.is_setting_klipper_up
     }
 
     pub fn window(&self) -> Option<WindowSize> {
@@ -453,7 +459,14 @@ impl Desk {
         cx.notify();
     }
 
+    pub fn open_the_setup(&mut self, cx: &mut Context<Self>) {
+        self.open_page(Page::Machine, cx);
+        self.is_setting_klipper_up = true;
+    }
+
     pub fn open_page(&mut self, page: Page, cx: &mut Context<Self>) {
+        self.is_setting_klipper_up = false;
+
         if self.page() != page {
             self.memory.preferences.page = page;
             self.save(cx);

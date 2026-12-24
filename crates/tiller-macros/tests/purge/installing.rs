@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use tiller_macros::{
     ConfigFolder, Edit, LoadedConfig, MacroFile, PURGE, Plan, SHIPPED, Shipped, Surroundings,
-    name_of_the_copy,
+    TIMELAPSE, name_of_the_copy,
 };
 use tiller_protocol::calls::macros::{
     ChangedLine, LineChange, MacroSetup, MacrosState, SectionState, SetupStep, StepKind,
@@ -16,6 +16,8 @@ const ALL_SECTIONS: &str = "[virtual_sdcard]\npath: a\n[pause_resume]\n[display_
 const SAVED: &str = "#*# <---------------------- SAVE_CONFIG ---------------------->\n\
                      #*# DO NOT EDIT THIS BLOCK OR BELOW. The contents are auto-generated.\n\
                      #*#\n#*# [heater_bed]\n#*# control = pid\n";
+const TIME_LAPSE: &str = "tiller-timelapse.cfg";
+const THE_PURGE_ALONE: [Shipped; 1] = [SHIPPED[0]];
 const OURS_AND_A_NEWER_ONE: &[&str] =
     &[SHIPPED[0].versions[SHIPPED[0].versions.len() - 1], "newest"];
 
@@ -111,7 +113,14 @@ fn nothing_else() -> Surroundings<'static> {
         gcodes: Some(GCODES),
         is_set_elsewhere: &|_| false,
         lacks_module: &|_| false,
+        shipped: &THE_PURGE_ALONE,
+    }
+}
+
+fn all_that_is_shipped() -> Surroundings<'static> {
+    Surroundings {
         shipped: &SHIPPED,
+        ..nothing_else()
     }
 }
 
@@ -548,4 +557,59 @@ fn a_file_that_is_not_there_is_told_as_trouble() {
 
     assert_eq!(shown.trouble.as_deref(), Some("printer.cfg is not there"));
     assert_eq!(shown.steps, []);
+}
+
+#[test]
+fn the_macros_of_the_time_lapse_are_offered_with_their_use_and_written_only_when_asked() {
+    let folder = Folder::of(&[(MAIN, "[printer]\n")]);
+    let wanted = SetupStep {
+        kind: StepKind::PutInPlace,
+        name: TIME_LAPSE.to_owned(),
+    };
+
+    let shown = folder.plan_with(&all_that_is_shipped(), None);
+    let asked = folder.plan_with(&all_that_is_shipped(), Some(std::slice::from_ref(&wanted)));
+    let after = folder.with(&asked.edits);
+
+    let offered = shown
+        .setup
+        .steps
+        .iter()
+        .find(|offered| offered.step == wanted)
+        .unwrap();
+    let left = after.plan_with(&all_that_is_shipped(), None).setup;
+
+    assert!(!offered.is_chosen);
+    assert!(offered.words.contains("Needed only to park the nozzle"));
+    assert!(shown.setup.macros[1].is_optional);
+    assert!(!shown.setup.macros[0].is_optional);
+    assert!(shown.edits.iter().all(|edit| edit.path != TIME_LAPSE));
+
+    assert_eq!(after.text(TIME_LAPSE), TIMELAPSE.contents);
+    assert_eq!(
+        after.text(MAIN),
+        "[printer]\n\n[include tiller-timelapse.cfg]\n"
+    );
+    assert_eq!(left.macros[1].state, MacrosState::Current);
+    assert!(left.steps.iter().all(|offered| offered.step != wanted));
+}
+
+#[test]
+fn the_plugins_own_macros_of_the_time_lapse_are_explained_and_never_doubled() {
+    let plugins = "[gcode_macro TIMELAPSE_TAKE_FRAME]\ngcode:\n  M400\n\
+                   [gcode_macro GET_TIMELAPSE_SETUP]\ngcode:\n  M400\n";
+    let folder = Folder::of(&[
+        (MAIN, "[include timelapse.cfg]\n"),
+        ("timelapse.cfg", plugins),
+    ]);
+
+    let shown = folder.plan_with(&all_that_is_shipped(), None).setup;
+
+    assert_eq!(shown.macros[1].state, MacrosState::AmongOthers);
+    assert!(
+        shown
+            .steps
+            .iter()
+            .all(|offered| offered.step.name != TIME_LAPSE)
+    );
 }

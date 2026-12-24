@@ -99,6 +99,7 @@ added to the simulator, never mocked in the test.
   sections `virtual_sdcard`, `pause_resume`, `display_status` and `exclude_object` count, the rest of the printer stays the
   simulator's own. A missing include or a macro defined twice keeps it from starting, and `info` names the file. Only `*` is a
   pattern to it: it is a reader apart from the one in `tiller-macros`, so that one is not tested against itself.
+  `tiller-sim --config FILE` is the same from the command line, for the page that sets Klipper up.
 - Only mesh profiles and the Z endstop (`Z_OFFSET_APPLY_ENDSTOP`) can be pending. The saved ones live as long as the
   simulator, and the one way `SAVE_CONFIG` fails is a configuration that cannot be written (`Simulator::protect_config`).
 - `Simulator::dent_the_bed`, `tiller-sim --dent X,Y,DEPTH`, gives the bed a low spot that the next measurement finds. Measuring tells

@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use crate::{
     files::FileReading,
     queue::{QueueErrand, QueueReading},
+    setup::SetupReading,
     ticket::Settle,
 };
 
@@ -27,6 +28,12 @@ pub enum Pending {
     QueueTask {
         ticket: i64,
         errand: QueueErrand,
+        caller: Box<dyn Settle>,
+    },
+    SetUp {
+        caller: Box<dyn Settle>,
+    },
+    PutAside {
         caller: Box<dyn Settle>,
     },
 }
@@ -57,6 +64,7 @@ pub enum Step {
     Files(FileReading),
     FileCheck { file: String },
     Queue(QueueReading),
+    Setup(SetupReading),
 }
 
 impl Step {
@@ -69,6 +77,7 @@ impl Step {
                 | Self::Prices
                 | Self::Files(_)
                 | Self::Queue(_)
+                | Self::Setup(_)
         )
     }
 }

@@ -24,7 +24,10 @@ impl Feed {
 
         match self {
             Self::Printer => {
-                is_everyones || !changes.objects.is_empty() || changes.is_about(Topic::Queue)
+                is_everyones
+                    || !changes.objects.is_empty()
+                    || changes.is_about(Topic::Queue)
+                    || changes.is_about(Topic::Setup)
             }
 
             Self::Object(name) => is_everyones || changes.touches(name),

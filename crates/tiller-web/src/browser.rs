@@ -20,7 +20,10 @@ use std::time::Duration;
 
 use leptos::prelude::*;
 use wasm_bindgen::{JsCast as _, closure::Closure};
-use web_sys::{Element, HtmlAnchorElement, ResizeObserver, js_sys::Math};
+use web_sys::{
+    Element, HtmlAnchorElement, HtmlDocument, HtmlElement, HtmlTextAreaElement, ResizeObserver,
+    js_sys::Math,
+};
 
 pub use self::{
     clock::{seconds_east, since_the_epoch, uptime, wake_after},
@@ -60,6 +63,43 @@ pub fn download(address: &str, name: &str) {
         link.set_download(name);
         link.click();
     }
+}
+
+pub fn copy(text: &str) -> bool {
+    let document = document();
+    let holder = document
+        .create_element("textarea")
+        .ok()
+        .and_then(|holder| holder.dyn_into::<HtmlTextAreaElement>().ok());
+
+    let (Some(holder), Some(body), Some(page)) =
+        (holder, document.body(), document.dyn_ref::<HtmlDocument>())
+    else {
+        return false;
+    };
+
+    let focused = document
+        .active_element()
+        .and_then(|focused| focused.dyn_into::<HtmlElement>().ok());
+
+    holder.set_value(text);
+    holder.set_class_name("unseen");
+
+    if body.append_child(&holder).is_err() {
+        return false;
+    }
+
+    holder.select();
+
+    let is_copied = page.exec_command("copy").unwrap_or(false);
+
+    holder.remove();
+
+    if let Some(focused) = focused {
+        let _it_is_only_focus = focused.focus();
+    }
+
+    is_copied
 }
 
 pub fn socket_url(path: &str) -> String {

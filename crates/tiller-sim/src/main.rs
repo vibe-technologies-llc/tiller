@@ -55,6 +55,8 @@ struct Arguments {
         help = "Where the bed is dented and how deep, in mm, as the next mesh finds it"
     )]
     dent: Option<Dent>,
+    #[arg(long, help = "The printer.cfg Klipper reads, again at every restart")]
+    config: Option<PathBuf>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -96,7 +98,21 @@ async fn simulate(arguments: &Arguments) -> Result<(), SimError> {
     let simulator = Simulator::start(&arguments.socket, &gcodes, Arrival::Ready)?;
 
     if let Some(macros) = &arguments.include {
-        start_with(&simulator, macros)?;
+        include(&simulator, macros)?;
+    }
+
+    if let Some(config) = &arguments.config {
+        simulator.read_config(std::path::absolute(config).map_err(|source| {
+            SimError::Config {
+                path: config.clone(),
+                source,
+            }
+        })?)?;
+    }
+
+    if arguments.include.is_some() || arguments.config.is_some() {
+        simulator.vanish()?;
+        simulator.come_back(Arrival::Ready)?;
     }
 
     if let Some(Dent { at, depth }) = arguments.dent {
@@ -116,15 +132,13 @@ async fn simulate(arguments: &Arguments) -> Result<(), SimError> {
     }
 }
 
-fn start_with(simulator: &Simulator, macros: &Path) -> Result<(), SimError> {
+fn include(simulator: &Simulator, macros: &Path) -> Result<(), SimError> {
     let config = fs::read_to_string(macros).map_err(|source| SimError::Include {
         path: macros.to_owned(),
         source,
     })?;
 
-    simulator.include(&config)?;
-    simulator.vanish()?;
-    simulator.come_back(Arrival::Ready)
+    simulator.include(&config)
 }
 
 async fn keep_time(simulator: &Simulator, speed: f64) -> Result<(), SimError> {

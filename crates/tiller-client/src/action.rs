@@ -16,8 +16,8 @@ pub use self::{
     offer::{Offer, Question, Reason},
 };
 use crate::{
-    Channel, FileWork, LightColor, MeshDeed, Phase, Printer, QueueWork, file_check::AskedCheck,
-    format, printer::file_name,
+    Channel, FileWork, LightColor, MeshDeed, Phase, Printer, QueueWork, SetupWork,
+    file_check::AskedCheck, format, printer::file_name,
 };
 
 const MILLIMETRES_A_MINUTE: f64 = 60.0;
@@ -86,6 +86,7 @@ pub enum Action {
     Files(FileWork),
     Queue(QueueWork),
     Mesh(MeshDeed),
+    SetUp(SetupWork),
     RestartKlipper,
     RestartFirmware,
     CallOffPower,
@@ -123,6 +124,7 @@ pub(crate) enum Order {
     SaveConfig(SaveConfig),
     Files(FileWork),
     Queue(QueueWork),
+    SetUp(SetupWork),
     RestartKlipper,
     RestartFirmware,
     CallOffPower,
@@ -198,6 +200,7 @@ impl Action {
             Self::Files(work) => work.label().to_owned(),
             Self::Queue(work) => work.label().to_owned(),
             Self::Mesh(deed) => deed.label().to_owned(),
+            Self::SetUp(_) => SetupWork::LABEL.to_owned(),
             Self::RestartKlipper => "Restart Klipper".to_owned(),
             Self::RestartFirmware => "Restart firmware".to_owned(),
             Self::CallOffPower => "Call it off".to_owned(),
@@ -239,6 +242,7 @@ impl Action {
             Self::Files(work) => Order::Files(work.clone()),
             Self::Queue(work) => Order::Queue(work.clone()),
             Self::Mesh(deed) => Order::Gcode(deed.script(printer)?),
+            Self::SetUp(work) => Order::SetUp(work.clone()),
 
             Self::Start { file } => Order::Start {
                 file: script::checked_file(file)?,
@@ -316,7 +320,7 @@ impl Action {
 
         if matches!(
             self,
-            Self::DeletePrint { .. } | Self::Files(_) | Self::Queue(_)
+            Self::DeletePrint { .. } | Self::Files(_) | Self::Queue(_) | Self::SetUp(_)
         ) {
             return Ok(());
         }
@@ -423,6 +427,7 @@ impl Action {
             | Self::DeletePrint { .. }
             | Self::Files(_)
             | Self::Queue(_)
+            | Self::SetUp(_)
             | Self::SetTemperature { .. }
             | Self::SetFan { .. }
             | Self::SetPin { .. }

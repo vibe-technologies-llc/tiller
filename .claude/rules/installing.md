@@ -37,6 +37,10 @@ Klipper's configuration is the owner's. `tillerd` says how it stands and, asked 
   file of `klipper/` appends its mark to `versions` in `setup/shipped.rs`**, and never takes one out; a test fails until it does and
   names it. Older marks tell an older copy, which is updated, from an edited one, which asks.
 - **`SHIPPED` is the list of files**, each with its settings and marks. A replaced copy keeps the values of its settings.
+- **A file with `needed_only_to` is optional**: offered with what it is for, never ticked beforehand, and its absence is no lack
+  (`MacrosStanding::is_optional`). `tiller-timelapse.cfg` is one. It has no settings to keep, since `tillerd` hands over every
+  value of it (`timelapse.md`), so a `variable_` changed by hand there makes an edited copy.
+- **Both apps have the page for it** (`apps.md`, "Setting up Klipper").
 - **KAMP's settings go into the `variable_` lines of the installed file**, not into `tiller.toml`, which may be root's (`purge.md`
   says how the two relate). What has no counterpart, or lies outside our range, is said. KAMP's own files are left as they are.
 - **`PRINT_START` or `START_PRINT` is never written by us.** Its lines are only shown, in the owner's own macro where it can be read.

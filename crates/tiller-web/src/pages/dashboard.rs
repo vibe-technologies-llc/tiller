@@ -5,6 +5,7 @@ mod macros;
 mod moves;
 mod outputs;
 mod print;
+mod setup_hint;
 mod strides;
 mod temperatures;
 
@@ -13,13 +14,15 @@ use tiller_client::Page;
 
 use self::{
     extrude_and_tune::ExtrudeAndTuneCard, lights::LightsCard, macros::MacrosCard, moves::MoveCard,
-    outputs::OutputsCard, print::PrintCard, temperatures::TemperaturesCard,
+    outputs::OutputsCard, print::PrintCard, setup_hint::SetupHintCard,
+    temperatures::TemperaturesCard,
 };
 
 #[component]
 pub fn Dashboard() -> impl IntoView {
     view! {
         <h1>{Page::Dashboard.title()}</h1>
+        <SetupHintCard />
         <div class="dashboard">
             <div class="dashboard-column">
                 <PrintCard />

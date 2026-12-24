@@ -13,6 +13,7 @@ impl Session {
         match action {
             Action::Files(work) => work.effect(self),
             Action::Queue(work) => work.effect(self),
+            Action::SetUp(work) => work.effect(self),
             _ => action.effect(self.phase(), self.printer()),
         }
     }

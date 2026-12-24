@@ -4,7 +4,7 @@ use sha2::{Digest as _, Sha256};
 
 use super::settings::{Setting, Value, Values, purge_settings, variable_on};
 use crate::{
-    MacroFile, PURGE,
+    MacroFile, PURGE, TIMELAPSE,
     klipper_config::{ConfigText, Item, Section, lines_of},
 };
 
@@ -12,25 +12,43 @@ use crate::{
 pub struct Shipped {
     pub file: MacroFile,
     pub settings: fn() -> Vec<Setting>,
+    pub needed_only_to: Option<&'static str>,
     pub versions: &'static [&'static str],
 }
 
-pub const SHIPPED: [Shipped; 1] = [Shipped {
-    file: PURGE,
-    settings: purge_settings,
-    versions: &[
-        "40ba7cb1d6818234ef10055b59c03c04e6d2b60148c8061c6b670dd128f11b62",
-        "c879d36a54d796e1dab5553aae5461979ea55d2d63eb7060766c4ffeb910645d",
-        "dd2c073d27a94d82f7a2aed597f96ba79aa7520a537060bc922ecb9cb8e3333f",
-        "6bb5e4e166adf9e43ddd0e20fe6c7fcfedc1efb7139d8c7681add58f4b72081a",
-        "d034cc4ed7a0abf8e658e9877f27865144543b6bfc37e4e6d7d2ea302ed46695",
-        "65f6fef45a226ad9c12a29816d225023e5b9ef243d7739708cd729f7dc3095f0",
-    ],
-}];
+pub const SHIPPED: [Shipped; 2] = [
+    Shipped {
+        file: PURGE,
+        settings: purge_settings,
+        needed_only_to: None,
+        versions: &[
+            "40ba7cb1d6818234ef10055b59c03c04e6d2b60148c8061c6b670dd128f11b62",
+            "c879d36a54d796e1dab5553aae5461979ea55d2d63eb7060766c4ffeb910645d",
+            "dd2c073d27a94d82f7a2aed597f96ba79aa7520a537060bc922ecb9cb8e3333f",
+            "6bb5e4e166adf9e43ddd0e20fe6c7fcfedc1efb7139d8c7681add58f4b72081a",
+            "d034cc4ed7a0abf8e658e9877f27865144543b6bfc37e4e6d7d2ea302ed46695",
+            "65f6fef45a226ad9c12a29816d225023e5b9ef243d7739708cd729f7dc3095f0",
+        ],
+    },
+    Shipped {
+        file: TIMELAPSE,
+        settings: Vec::new,
+        needed_only_to: Some("park the nozzle for each picture of a time-lapse"),
+        versions: &["4df555d39dccec499bc6d73c0387fefb0d1bac82004b21154640d9820b3b6def"],
+    },
+];
 
 impl Shipped {
     pub fn name(&self) -> &'static str {
         self.file.name
+    }
+
+    pub fn is_optional(&self) -> bool {
+        self.needed_only_to.is_some()
+    }
+
+    pub fn keeps_its_settings(&self) -> bool {
+        !(self.settings)().is_empty()
     }
 
     pub fn latest(&self) -> usize {
@@ -130,7 +148,7 @@ mod tests {
 
     #[test]
     fn a_copy_is_known_by_what_it_does_and_not_by_its_settings_or_line_endings() {
-        let [purge] = SHIPPED;
+        let [purge, _] = SHIPPED;
         let set = purge
             .file
             .contents

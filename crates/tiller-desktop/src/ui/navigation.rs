@@ -15,6 +15,7 @@ const LOW_BELOW: f32 = 640.0;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Shown {
     Page(Page),
+    Setup,
     Parts,
 }
 

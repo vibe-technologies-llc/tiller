@@ -61,6 +61,11 @@ Every page is built this way.
   the next frame, and `Viewport::pull` moves the page along near its edges. gpui has let go of the drag before it calls `on_drop`, so
   `has_active_drag` is for drawing only. The ghost is drawn from the corner of what was grabbed: put it at `held_at`.
   Its keys are the context `QUEUE` beside `LIST`.
+- **Setting up Klipper is `Shown::Setup`**, a page over that of the machine: `Desk::open_the_setup` opens it, `Desk::open_page` leaves it, and it
+  is not remembered. `--page setup` starts there. Once a press is answered the page goes to its top, and its focus with it.
+- **`ChangedLines` is a `uniform_list` with a scroll and keys of its own** (`CHANGED_LINES`), as wide as its longest line. The page keeps one
+  for each file, so its place stays while ticks change the lines.
+- **`Tick` is a choice in words, `tick_box` the box alone**, which the list of the files uses too.
 - **A `Menu` opens at its button or, with `open_at`, at any place**, as for a right click. An item that is off tells why.
 - **A ring around a row is a child laid over it**, not a border, which would shift what is in the row.
 - **A page that shows nothing of the printer's objects follows the topics alone**: the history hears `Topic::Prints` and
@@ -156,7 +161,7 @@ Every page is built this way.
 # Tests
 
 - `#[gpui::test]` with gpui's `test-support`. `ui/shell/tests/server.rs` is a scripted server on localhost that can go
-  away and come back. It keeps files and a queue (`lined_up.rs`), takes uploads
+  away and come back. It keeps files, a queue (`lined_up.rs`) and a configuration to set up (`pretend_setup.rs`), takes uploads
   and remembers `everything_heard`.
 - **`run_until_parked` draws nothing**: use `run_until_parked_with_frame`. A click by Enter needs the key's release too, and
   no other key let go in between: press Tab and Enter one after the other.

@@ -8,7 +8,9 @@ use crate::{
     header::Header,
     link::{Feed, Link},
     navigation::Navigation,
-    pages::{self, Desk, FilePage, FilesView, HistoryView, NoSuchPage, PrintPage, UploadDesk},
+    pages::{
+        self, Desk, FilePage, FilesView, HistoryView, NoSuchPage, PrintPage, SetupPage, UploadDesk,
+    },
     pane::Pane,
     parts::{
         dialog::{LAYER_ID, OpenDialogs, PAGE_ID},
@@ -89,6 +91,7 @@ fn content(route: Route) -> AnyView {
         Route::Page(page) => pages::view(page),
         Route::Print(id) => view! { <PrintPage id /> }.into_any(),
         Route::File(path) => view! { <FilePage path /> }.into_any(),
+        Route::Setup => view! { <SetupPage /> }.into_any(),
         #[cfg(debug_assertions)]
         Route::Parts => view! { <crate::showcase::Showcase /> }.into_any(),
         Route::Folder(_) => pages::view(Page::Files),

@@ -8,7 +8,7 @@ Three macros that keep the start of a print close to the part:
 
 ## Setting it up
 
-`tillerd` can do it for you, below, or you do it by hand: put `klipper/tiller-purge.cfg` beside `printer.cfg` and include
+`tillerd` can do it for you, from the apps or as below, or you do it by hand: put `klipper/tiller-purge.cfg` beside `printer.cfg` and include
 it; all three are in it. `[exclude_object]` lets
 Klipper know where the parts are:
 
@@ -38,8 +38,12 @@ Remove the purge line and the `BED_MESH_CALIBRATE` you had before.
 
 ### Letting `tillerd` do it
 
-Until the apps have a page for it, two calls do it. The first changes nothing. It says what your configuration lacks,
-which steps would put it right, each line they would change, and what to write into your `PRINT_START`:
+In the app or the website open Machine, then "Set up Klipper". The dashboard points there while something is missing. The page says what your
+configuration lacks and shows each line that would put it right. Take a step out or add one, press "Change the
+configuration", then "Restart Klipper". Last, copy the lines for your `PRINT_START` and put them in yourself.
+
+Without an app two calls do the same. The first changes nothing. It says what is missing, which steps would put it right, each line
+they would change, and what to write into your `PRINT_START`:
 
 ```
 curl http://printer/tiller/macros/look
@@ -69,7 +73,8 @@ address, and use the token that comes back.
 
 ### Coming from KAMP
 
-The first call lists what is in `KAMP_Settings.cfg` and what becomes of each value. The step `take_kamp_settings` writes the amount, the
+The page, or the first call, lists what is in `KAMP_Settings.cfg` and what becomes of each value. The step for KAMP's settings,
+`take_kamp_settings` in a call, writes the amount, the
 flow, the height, the margin and the tip distance into the `variable_` lines of `tiller-purge.cfg`, and a blob if you purge
 with `VORON_PURGE`. `variable_mesh_margin` is `adaptive_margin` in `[bed_mesh]`, which you set yourself. Take KAMP's `[include]`
 lines out once your `PRINT_START` calls ours, above all `Adaptive_Meshing.cfg`, which replaces the `BED_MESH_CALIBRATE` that

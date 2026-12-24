@@ -14,7 +14,7 @@ use super::{
     Opened, Place,
     deeds::{Deeds, press},
     forms::{ask_for_a_folder, ask_for_the_columns},
-    list::{FileList, ListEvent, checkbox, taking_items},
+    list::{FileList, ListEvent, taking_items},
     sending::Sending,
 };
 use crate::{
@@ -30,6 +30,7 @@ use crate::{
             icon::Glyph,
             menu::{Menu, MenuItem, Trigger},
             text_field::{TextField, TextFieldEvent},
+            tick::tick_box,
         },
         skin::Skin,
     },
@@ -572,7 +573,8 @@ impl Browser {
             .h(px(TOOLS))
             .pl(px(13.0))
             .child(
-                checkbox(has_all, skin)
+                tick_box(has_all, skin)
+                    .cursor_pointer()
                     .id("select-all")
                     .debug_selector(|| "select all".to_owned())
                     .role(Role::CheckBox)

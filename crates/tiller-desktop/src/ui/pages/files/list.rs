@@ -21,6 +21,7 @@ use crate::{
             icon::Glyph,
             menu::{Menu, MenuItem},
             pictures::{Pictured, Pictures},
+            tick::{BOX, tick_box},
             viewport::{Viewport, pixels},
         },
         skin::Skin,
@@ -32,7 +33,6 @@ const LEAST_FOR_THE_NAME: f32 = 320.0;
 const PICTURE_PIXELS: u32 = 96;
 const PAGE: usize = 8;
 const MOST_FOLDERS_COUNTED: usize = 20;
-const CHECK: f32 = 16.0;
 const DEEDS: f32 = 36.0;
 const PADDING: f32 = 12.0;
 
@@ -459,7 +459,8 @@ impl FileList {
     ) -> impl IntoElement + use<> {
         let selector = format!("select {name}");
 
-        checkbox(is_chosen, skin)
+        tick_box(is_chosen, skin)
+            .cursor_pointer()
             .id("check")
             .debug_selector(|| selector)
             .role(Role::CheckBox)
@@ -528,7 +529,7 @@ impl FileList {
             .items_center()
             .h(px(36.0))
             .gap(px(GAP))
-            .pl(px(PADDING + CHECK + GAP))
+            .pl(px(PADDING + BOX + GAP))
             .pr(px(4.0 + DEEDS + GAP))
             .text_size(px(12.0))
             .text_color(skin.muted)
@@ -638,29 +639,6 @@ fn ring(skin: Skin) -> Div {
         .right_0()
         .border_1()
         .border_color(skin.accent)
-}
-
-pub fn checkbox(is_checked: bool, skin: Skin) -> Div {
-    div()
-        .flex()
-        .flex_none()
-        .items_center()
-        .justify_center()
-        .size(px(CHECK))
-        .rounded(px(4.0))
-        .border_1()
-        .cursor_pointer()
-        .map(|check| {
-            if is_checked {
-                check.border_color(skin.accent).bg(skin.accent).child(
-                    Glyph::new(Icon::Check)
-                        .size(px(12.0))
-                        .colour(skin.accent_ink),
-                )
-            } else {
-                check.border_color(skin.muted)
-            }
-        })
 }
 
 impl Render for DraggedWords {

@@ -4,15 +4,17 @@ mod console;
 mod dashboard;
 mod files;
 mod history;
+mod machine;
 mod queue;
 mod sections;
 mod settings;
+mod setup;
 
 use gpui::{
     AnyView, Context, Div, Entity, FontWeight, IntoElement, Render, Role, ScrollHandle, Window,
     div, prelude::*, px,
 };
-use tiller_client::Page;
+use tiller_client::{Page, SetupHead, Tone};
 
 #[cfg(test)]
 pub use self::dashboard::Draws;
@@ -22,6 +24,10 @@ pub use self::files::FileList;
 pub use self::history::PrintList;
 #[cfg(test)]
 pub use self::queue::QueueList;
+#[cfg(test)]
+pub use self::setup::Setup;
+#[cfg(not(test))]
+use self::setup::Setup;
 pub use self::{
     bed_mesh::{BedMap, BedMesh, BedSurface},
     console::Console,
@@ -30,7 +36,7 @@ pub use self::{
     history::{History, print_line},
     queue::{Queue, Room, queue_line},
 };
-use self::{console::ConsoleDesk, files::FilesDesk, settings::Settings};
+use self::{console::ConsoleDesk, files::FilesDesk, machine::Machine, settings::Settings};
 use crate::{
     assistant::Assistant,
     desk::Desk,
@@ -39,6 +45,7 @@ use crate::{
         controls::Controls,
         navigation::Shown,
         parts::{empty::Empty, scroll::Scrollbar},
+        skin::Skin,
     },
 };
 
@@ -50,6 +57,8 @@ enum Built {
     Queue(Entity<Queue>),
     History(Entity<History>),
     Console(Entity<Console>),
+    Machine(Entity<Machine>),
+    Setup(Entity<Setup>),
     Settings(Entity<Settings>),
     BedMesh(Entity<BedMesh>),
 }
@@ -77,6 +86,8 @@ impl Built {
             Self::Queue(queue) => queue.clone().into(),
             Self::History(history) => history.clone().into(),
             Self::Console(console) => console.clone().into(),
+            Self::Machine(machine) => machine.clone().into(),
+            Self::Setup(setup) => setup.clone().into(),
             Self::Settings(settings) => settings.clone().into(),
             Self::BedMesh(bed_mesh) => bed_mesh.clone().into(),
         }
@@ -94,7 +105,7 @@ impl PageArea {
         cx: &mut Context<Self>,
     ) -> Self {
         cx.observe_in(desk, window, |area, desk, window, cx| {
-            let shown = Shown::Page(desk.read(cx).page());
+            let shown = shown_at(desk.read(cx));
 
             if area.shown != shown {
                 area.shown = shown;
@@ -110,7 +121,7 @@ impl PageArea {
             shown: if parts.is_some() {
                 Shown::Parts
             } else {
-                Shown::Page(desk.read(cx).page())
+                shown_at(desk.read(cx))
             },
             banner,
             parts,
@@ -134,9 +145,9 @@ impl PageArea {
     fn build(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.page =
             match (self.shown, &self.controls) {
-                (Shown::Page(Page::Dashboard), Some(controls)) => {
-                    Some(Built::Dashboard(cx.new(|cx| Dashboard::new(controls, cx))))
-                }
+                (Shown::Page(Page::Dashboard), Some(controls)) => Some(Built::Dashboard(
+                    cx.new(|cx| Dashboard::new(controls, &self.desk, cx)),
+                )),
 
                 (Shown::Page(Page::Files), Some(controls)) => {
                     self.files_desk.as_ref().map(|files_desk| {
@@ -166,6 +177,22 @@ impl PageArea {
                     Some(Built::Console(
                         cx.new(|cx| Console::new(controls, desk, window, cx)),
                     ))
+                }
+
+                (Shown::Page(Page::Machine), Some(controls)) => {
+                    let desk = &self.desk;
+
+                    Some(Built::Machine(
+                        cx.new(|cx| Machine::new(controls, desk, cx)),
+                    ))
+                }
+
+                (Shown::Setup, Some(controls)) => {
+                    let scroll = self.scroll.clone();
+
+                    Some(Built::Setup(cx.new(|cx| {
+                        Setup::new(controls, &self.desk, scroll, window, cx)
+                    })))
                 }
 
                 (Shown::Page(Page::Settings), _) => Some(Built::Settings(
@@ -226,6 +253,14 @@ impl PageArea {
     }
 
     #[cfg(test)]
+    pub fn setup(&self) -> Option<&Entity<Setup>> {
+        match &self.page {
+            Some(Built::Setup(setup)) => Some(setup),
+            _ => None,
+        }
+    }
+
+    #[cfg(test)]
     pub fn history(&self) -> Option<&Entity<History>> {
         match &self.page {
             Some(Built::History(history)) => Some(history),
@@ -243,6 +278,7 @@ impl Render for PageArea {
 
         let words = match self.shown {
             Shown::Page(page) => page.title(),
+            Shown::Setup => SetupHead::TITLE,
             Shown::Parts => "Parts",
         };
         let empty = match (self.shown, &self.page) {
@@ -270,7 +306,7 @@ impl Render for PageArea {
             .children(self.banner.clone())
             .map(|inside| match self.page {
                 Some(Built::Console(_)) => inside.min_h_full(),
-                Some(Built::Files(_) | Built::Queue(_)) => inside,
+                Some(Built::Files(_) | Built::Queue(_) | Built::Setup(_)) => inside,
                 _ => inside.child(title(words).pb(px(20.0))),
             })
             .children(self.page.as_ref().map(Built::view))
@@ -293,6 +329,30 @@ impl Render for PageArea {
             .children(over)
             .child(Scrollbar::new("page-scrollbar", &self.scroll))
     }
+}
+
+fn shown_at(desk: &Desk) -> Shown {
+    if desk.is_setting_klipper_up() {
+        Shown::Setup
+    } else {
+        Shown::Page(desk.page())
+    }
+}
+
+fn state_line(words: &'static str, tone: Tone, skin: Skin) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .gap(px(8.0))
+        .text_color(skin.muted)
+        .child(
+            div()
+                .flex_none()
+                .size(px(8.0))
+                .rounded_full()
+                .bg(skin.tone(tone)),
+        )
+        .child(div().min_w_0().child(words))
 }
 
 fn title(words: &'static str) -> Div {

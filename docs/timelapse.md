@@ -21,7 +21,8 @@ already. Or use the macro below.
 ## The macros
 
 They are only needed to park the nozzle for each picture, or if you would rather call the macro than report layers.
-Put `klipper/tiller-timelapse.cfg` beside `printer.cfg` and include it, in place of the plugin's `timelapse.cfg`:
+In the app or the website open Machine, then "Set up Klipper", and tick `tiller-timelapse.cfg`. Take the plugin's `[include timelapse.cfg]` out first.
+Or do it by hand: put `klipper/tiller-timelapse.cfg` beside `printer.cfg` and include it, in place of the plugin's:
 
 ```
 [include tiller-timelapse.cfg]

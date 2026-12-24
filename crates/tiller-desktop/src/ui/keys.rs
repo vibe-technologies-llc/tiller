@@ -7,6 +7,7 @@ pub const LIST: &str = "List";
 pub const FILES: &str = "Files";
 pub const QUEUE: &str = "Queue";
 pub const LOG: &str = "Log";
+pub const CHANGED_LINES: &str = "ChangedLines";
 pub const COMMAND_LINE: &str = "CommandLine";
 pub const DIALOG: &str = "Dialog";
 
@@ -152,9 +153,11 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("tab", Choose, Some(COMMAND_LINES_TEXT)),
         KeyBinding::new(chords.select_all, SelectAll, Some(LOG)),
         KeyBinding::new(chords.copy, Copy, Some(LOG)),
+        KeyBinding::new("left", Left, Some(CHANGED_LINES)),
+        KeyBinding::new("right", Right, Some(CHANGED_LINES)),
     ]);
 
-    for context in [MENU, LIST, NUMBER_FIELD, LOG] {
+    for context in [MENU, LIST, NUMBER_FIELD, LOG, CHANGED_LINES] {
         let inside = Some(context);
 
         cx.bind_keys([
@@ -165,7 +168,7 @@ pub fn bind_keys(cx: &mut App) {
         ]);
     }
 
-    for context in [MENU, LIST, LOG] {
+    for context in [MENU, LIST, LOG, CHANGED_LINES] {
         let inside = Some(context);
 
         cx.bind_keys([

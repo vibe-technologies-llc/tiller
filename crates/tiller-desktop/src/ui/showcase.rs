@@ -1,13 +1,14 @@
 mod beds;
 mod files;
 mod queue;
+mod setup;
 
 use gpui::{
     AnyElement, App, Context, Entity, FocusHandle, IntoElement, Render, Window, div, prelude::*, px,
 };
 use tiller_client::{
     Action, BarSeries, Column, ConsoleEntry, ConsoleFilter, ConsoleFilters, Figure, Notice,
-    PrintRow, Ranked, Scale, Tone, Unit, Vocabulary, format,
+    PrintRow, Ranked, Scale, ShownChange, ShownLine, Tone, Unit, Vocabulary, format,
 };
 
 use crate::{
@@ -21,6 +22,7 @@ use crate::{
             bar_chart::BarChart,
             button::{Button, Look},
             card::Card,
+            changed_lines::ChangedLines,
             choice::Choice,
             command_line::{CommandField, Draft},
             empty::Empty,
@@ -80,6 +82,7 @@ pub struct Showcase {
     menu: Entity<Menu>,
     list: Entity<List>,
     charts: [Entity<BarChart>; 3],
+    changed_lines: Entity<ChangedLines>,
     log: Entity<Log>,
     command: Entity<CommandField>,
     lines: Vec<ConsoleEntry>,
@@ -192,6 +195,11 @@ impl Showcase {
             menu,
             list,
             charts: Self::charts(cx),
+            changed_lines: cx.new(|cx| {
+                let label = ShownChange::label_of("printer.cfg");
+
+                ChangedLines::new(label, ShownLine::examples(), cx)
+            }),
             log,
             command: Self::command(window, cx),
             lines: Vec::new(),
@@ -656,6 +664,7 @@ impl Render for Showcase {
             .child(prints(skin))
             .child(files::files(skin))
             .child(queue::queue(skin))
+            .child(setup::setup(self.changed_lines.clone()))
             .child(self.console(cx))
             .child(progresses())
             .child(icons(skin))

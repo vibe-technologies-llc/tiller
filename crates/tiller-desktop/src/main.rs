@@ -37,6 +37,7 @@ use crate::{
 };
 
 const PARTS: &str = "parts";
+const SETUP: &str = "setup";
 
 #[derive(Debug, Parser)]
 #[command(name = "tiller", version, about = "Controls Klipper printers")]
@@ -116,9 +117,11 @@ fn start(arguments: &Arguments) -> Result<(), DesktopError> {
 
         let desk = cx.new(|cx| Desk::new(Memory::open(settings), vault::of_this_system(), cx));
 
-        if let Some(Shown::Page(page)) = asked {
-            desk.update(cx, |desk, cx| desk.open_page(page, cx));
-        }
+        desk.update(cx, |desk, cx| match asked {
+            Some(Shown::Page(page)) => desk.open_page(page, cx),
+            Some(Shown::Setup) => desk.open_the_setup(cx),
+            Some(Shown::Parts) | None => {}
+        });
 
         let shown = asked.unwrap_or_else(|| Shown::Page(desk.read(cx).page()));
 
@@ -139,6 +142,7 @@ fn find_a_place(settings: &Result<PathBuf, DesktopError>, asked: Option<Shown>) 
     };
     let page = match asked {
         Some(Shown::Page(page)) => Some(page),
+        Some(Shown::Setup) => Some(Page::Machine),
         Some(Shown::Parts) | None => None,
     };
 
@@ -163,6 +167,10 @@ fn find_a_place(settings: &Result<PathBuf, DesktopError>, asked: Option<Shown>) 
 fn page_named(name: &str) -> Result<Shown, DesktopError> {
     if name == PARTS {
         return Ok(Shown::Parts);
+    }
+
+    if name == SETUP {
+        return Ok(Shown::Setup);
     }
 
     Page::from_slug(name)

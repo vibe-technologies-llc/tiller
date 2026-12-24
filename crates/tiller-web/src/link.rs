@@ -8,12 +8,13 @@ use std::{collections::HashMap, time::Duration};
 use leptos::{prelude::*, task::spawn_local};
 use tiller_client::{
     Action, Answer, CallId, CommandLine, Depth, FilePath, Notice, Phase, PriceChange, Question,
-    Reach, Session, SessionError, SessionOptions, Ticket,
+    Reach, Session, SessionError, SessionOptions, SetupHint, Ticket,
 };
 use tiller_protocol::{
     Secret, WEBSOCKET_PATH,
     calls::{
         access::GetOneShotToken,
+        macros::SetupStep,
         printer::Acknowledged,
         server::{ClientKind, GetServerInfo},
     },
@@ -249,6 +250,28 @@ impl Link {
         self.turn(|line| line.session.read_queue_again());
     }
 
+    pub fn read_setup(self) {
+        self.turn(|line| line.session.read_setup());
+    }
+
+    pub fn read_setup_again(self) {
+        self.turn(|line| line.session.read_setup_again());
+    }
+
+    pub fn tick_a_step(self, step: &SetupStep, is_on: bool) {
+        self.turn(|line| line.session.tick_a_step(step, is_on));
+    }
+
+    pub fn put_the_setup_aside(self) -> Option<Sent> {
+        self.turn(|line| {
+            let sent = line.session.put_the_setup_aside();
+
+            line.remember(SetupHint::PUTTING_ASIDE.to_owned(), sent)
+        })
+        .map_err(|notice| self.toasts.show(notice))
+        .ok()
+    }
+
     pub fn read_prices(self) {
         self.turn(|line| line.session.read_prices());
     }
@@ -271,6 +294,7 @@ impl Link {
         self.turn(|line| {
             line.session.read_prices();
             line.session.look_at_the_queue_again();
+            line.session.look_at_the_setup_again();
 
             if line.keeper.doubted(uptime()) == Some(Duty::Probe) {
                 line.probe();

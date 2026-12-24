@@ -71,6 +71,12 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
 - **The queue is dragged by pointer events** (`pages/queue/drag.rs`), not by the browser's own dragging, which no phone has: by its
   grip with a finger, so the page still scrolls, and anywhere on the row with a mouse. The page is pulled along at its
   edges, Escape puts the row back.
+- **Setting up Klipper is at `/setup`**, not below `/machine/`, which belongs to the API (`PAGES` in `tiller-server/src/web.rs`). The
+  navigation marks the machine there.
+- **`browser::copy` writes to the clipboard through a hidden field and `execCommand`**: `navigator.clipboard` is missing over plain `http://`,
+  which is how a printer is reached. It says whether it worked. The rows of `ChangedLines` are `div`s, since Firefox indents what is
+  marked and copied out of a list.
+- **`.page` is `position: relative`**, or `.unseen` text far down in it makes the whole shell scroll, header and stop with it.
 - **`Memo::track()` does not work the memo out**, so what it depends on wakes nobody: in a memo or an effect read it with `get` or `with`.
 - **`every_second` needs the browser**, so a part takes the minute as a signal, and a test hands in a stored one.
 - **The files' columns and order are in `localStorage`** (`browser/kept.rs`), as `FileLayout::written`, which reads what it does not know as the usual.
@@ -103,7 +109,7 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
 - **The rows of the macros all stay in the page**, `hidden` while folded away or not found, so what was typed into one is
   still there after a search.
 - **Links are plain `<a href>`.** `Router` catches the clicks it can serve and leaves modified ones to the browser.
-  It is ours because ten pages, one of them with a page for each print (`/history/ID`) and one with a page for each file, do not need `leptos_router`.
+  It is ours because ten pages, one of them with a page for each print (`/history/ID`), one with a page for each file and one with that of the setup, do not need `leptos_router`.
 - **Dialogs are drawn into `#dialogs`**, and what lies in `.behind-dialogs` turns `inert`, which keeps focus in.
   The header stays outside both: the emergency stop works over an open question. A dialog focuses its safe
   answer and gives focus back to what opened it.

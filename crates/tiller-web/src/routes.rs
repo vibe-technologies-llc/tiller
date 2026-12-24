@@ -4,6 +4,7 @@ use wasm_bindgen::{JsCast as _, JsValue};
 use web_sys::{Element, MouseEvent};
 
 const HOME: &str = "/";
+const SETUP: &str = "setup";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Route {
@@ -11,6 +12,7 @@ pub enum Route {
     Print(String),
     Folder(FilePath),
     File(FilePath),
+    Setup,
     #[cfg(debug_assertions)]
     Parts,
     Unknown,
@@ -26,6 +28,10 @@ impl Route {
         #[cfg(debug_assertions)]
         if slug == "parts" {
             return Self::Parts;
+        }
+
+        if slug == SETUP {
+            return Self::Setup;
         }
 
         if let Some((folder, id)) = slug.split_once('/')
@@ -66,6 +72,10 @@ impl Route {
         format!("{}/{id}", Self::path_to(Page::History))
     }
 
+    pub fn path_to_the_setup() -> String {
+        format!("/{SETUP}")
+    }
+
     pub fn path_to_folder(folder: &FilePath) -> String {
         if *folder == FilePath::default() {
             Self::path_to(Page::Files)
@@ -91,6 +101,7 @@ impl Route {
             Self::Page(page) => Some(*page),
             Self::Print(_) => Some(Page::History),
             Self::Folder(_) | Self::File(_) => Some(Page::Files),
+            Self::Setup => Some(Page::Machine),
             #[cfg(debug_assertions)]
             Self::Parts => None,
             Self::Unknown => None,
@@ -195,6 +206,15 @@ mod tests {
         assert_eq!(route.page(), Some(Page::History));
         assert_eq!(Route::of("/history/00002A/more"), Route::Unknown);
         assert_eq!(Route::of("/history/"), Route::Page(Page::History));
+    }
+
+    #[test]
+    fn setting_up_klipper_has_an_address_away_from_the_ones_of_the_api_below_machine() {
+        let route = Route::of(&Route::path_to_the_setup());
+
+        assert_eq!(route, Route::Setup);
+        assert_eq!(route.page(), Some(Page::Machine));
+        assert_eq!(Route::of("/machine/setup"), Route::Unknown);
     }
 
     #[test]

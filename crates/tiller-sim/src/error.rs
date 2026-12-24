@@ -25,6 +25,12 @@ pub enum SimError {
         #[source]
         source: io::Error,
     },
+    #[error("could not find the configuration {}", path.display())]
+    Config {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
     #[error("a simulator needs a tokio runtime around it")]
     NoRuntime(#[from] TryCurrentError),
     #[error("could not start the tokio runtime")]

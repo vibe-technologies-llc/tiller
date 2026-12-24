@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use leptos::prelude::*;
 use serde_json::{Value, json};
 use tiller_client::{Session, SessionOptions};
@@ -9,6 +11,7 @@ pub struct Bench {
     pub link: Link,
     status: Value,
     server: Value,
+    answers: HashMap<&'static str, Value>,
     _owner: Owner,
 }
 
@@ -31,7 +34,7 @@ impl Bench {
         Self::beside(server, status)
     }
 
-    fn beside(server: Value, status: Value) -> Self {
+    pub fn beside(server: Value, status: Value) -> Self {
         let owner = Owner::new();
 
         owner.set();
@@ -45,6 +48,7 @@ impl Bench {
             link,
             status,
             server,
+            answers: HashMap::new(),
             _owner: owner,
         };
 
@@ -52,6 +56,10 @@ impl Bench {
         bench.answer_everything();
 
         bench
+    }
+
+    pub fn answers(&mut self, method: &'static str, result: Value) {
+        self.answers.insert(method, result);
     }
 
     pub fn answer_everything(&self) -> Vec<(String, Value)> {
@@ -72,7 +80,11 @@ impl Bench {
                 "server.files.metadata" => json!({"filename": "benchy.gcode"}),
                 "server.temperature_store" => json!({}),
                 "server.gcode_store" => json!({"gcode_store": []}),
-                _ => json!("ok"),
+                method => self
+                    .answers
+                    .get(method)
+                    .cloned()
+                    .unwrap_or_else(|| json!("ok")),
             };
 
             asked.push((request.method.clone(), sent["params"].clone()));

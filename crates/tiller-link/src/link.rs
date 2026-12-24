@@ -9,7 +9,10 @@ use tiller_client::{
     Action, CloudflarePass, Credential, Depth, FilePath, PriceChange, Question, Reach, Session,
     SessionError, Ticket,
 };
-use tiller_protocol::{Call, calls::printer::Acknowledged};
+use tiller_protocol::{
+    Call,
+    calls::{macros::SetupStep, printer::Acknowledged},
+};
 use tokio::{runtime::Builder, select};
 
 use crate::{
@@ -171,6 +174,29 @@ impl Link {
     pub fn look_at_the_queue_again(&self) {
         self.shared
             .change(|session, _| session.look_at_the_queue_again());
+    }
+
+    pub fn read_setup(&self) {
+        self.shared.change(|session, _| session.read_setup());
+    }
+
+    pub fn read_setup_again(&self) {
+        self.shared.change(|session, _| session.read_setup_again());
+    }
+
+    pub fn look_at_the_setup_again(&self) {
+        self.shared
+            .change(|session, _| session.look_at_the_setup_again());
+    }
+
+    pub fn tick_a_step(&self, step: &SetupStep, is_on: bool) {
+        self.shared
+            .change(|session, _| session.tick_a_step(step, is_on));
+    }
+
+    pub fn put_the_setup_aside(&self) -> Result<Ticket<Acknowledged>, SessionError> {
+        self.shared
+            .change(|session, _| session.put_the_setup_aside())
     }
 
     pub fn read_prices(&self) {

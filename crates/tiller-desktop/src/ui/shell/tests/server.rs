@@ -13,7 +13,7 @@ use tokio::{
 };
 use tokio_tungstenite::{accept_async, tungstenite::Message};
 
-use super::{held_port::HeldPort, lined_up::LinedUp};
+use super::{held_port::HeldPort, lined_up::LinedUp, pretend_setup::PretendSetup};
 
 pub const KEY: &str = "0f1e2d3c4b5a69788796a5b4c3d2e1f0";
 pub const PASSWORD: &str = "correct horse";
@@ -46,6 +46,7 @@ struct Printer {
     prints: Vec<Value>,
     database: Value,
     queue: Option<LinedUp>,
+    setup: Option<PretendSetup>,
     files: BTreeMap<String, String>,
     changed_at: f64,
     issued: usize,
@@ -150,7 +151,13 @@ impl Printer {
             return answer;
         }
 
+        let about_the_setup = self
+            .setup
+            .as_mut()
+            .and_then(|setup| setup.answer(method, &request["params"]));
+
         let result = match method {
+            _ if about_the_setup.is_some() => about_the_setup.unwrap_or_default(),
             "server.info" => json!({
                 "klippy_connected": true,
                 "klippy_state": self.klippy,
@@ -216,17 +223,7 @@ impl Printer {
                 self.keep_or_tell(&request["params"])
             }
 
-            "server.config" => json!({
-                "config": {"server": {"port": 7125}, "cloudflare": {"host": self.host}},
-                "orig": {},
-                "files": []
-            }),
-            "machine.system_info" => json!({"system_info": {"network": {"eth0": {
-                "mac_address": "d8:3a:dd:00:00:01",
-                "ip_addresses": [
-                    {"family": "ipv4", "address": "192.168.1.20", "is_link_local": false}
-                ]
-            }}}}),
+            "server.config" | "machine.system_info" => self.answer_about_the_host(method),
 
             "server.files.roots" | "server.files.get_directory" | "server.files.move" => {
                 self.answer_about_files(method, &request["params"])
@@ -281,9 +278,27 @@ impl Printer {
         })
     }
 
+    fn answer_about_the_host(&self, method: &str) -> Value {
+        if method == "server.config" {
+            return json!({
+                "config": {"server": {"port": 7125}, "cloudflare": {"host": self.host}},
+                "orig": {},
+                "files": []
+            });
+        }
+
+        json!({"system_info": {"network": {"eth0": {
+            "mac_address": "d8:3a:dd:00:00:01",
+            "ip_addresses": [
+                {"family": "ipv4", "address": "192.168.1.20", "is_link_local": false}
+            ]
+        }}}})
+    }
+
     fn components(&self) -> Vec<&'static str> {
         let of_the_queue: &[&str] = match self.queue {
             Some(_) => &["job_queue", "tiller"],
+            None if self.setup.is_some() => &["tiller"],
             None => &[],
         };
 
@@ -435,6 +450,7 @@ impl Server {
             prints: Vec::new(),
             database: json!({}),
             queue: None,
+            setup: None,
             files: BTreeMap::new(),
             changed_at: 1.0,
             issued: 0,
@@ -541,6 +557,37 @@ impl Server {
 
         server.printer.lock().queue = Some(LinedUp::of(files));
         server
+    }
+
+    pub fn that_lacks_the_macros() -> Self {
+        let server = Self::start("ready", "standby");
+
+        server.printer.lock().setup = Some(PretendSetup::bare());
+        server
+    }
+
+    pub fn change_the_setup(&self, change: impl FnOnce(&mut PretendSetup)) {
+        if let Some(setup) = &mut self.printer.lock().setup {
+            change(setup);
+        }
+    }
+
+    pub fn say_that_the_configuration_changed(&self) {
+        self.tell(
+            "notify_filelist_changed",
+            &json!([{
+                "action": "modify_file",
+                "item": {
+                    "root": "config", "path": "printer.cfg", "modified": 1.0, "size": 1,
+                    "permissions": "rw"
+                }
+            }]),
+        );
+    }
+
+    pub fn klipper_starts_again(&self) {
+        self.tell("notify_klippy_disconnected", &json!([]));
+        self.tell("notify_klippy_ready", &json!([]));
     }
 
     pub fn lined_up(&self) -> Vec<String> {

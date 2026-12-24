@@ -165,6 +165,24 @@ browser has every control someone in the native app has.
   file on. A moment is rounded up to five minutes, with "≈". What clearing the bed takes is not in it.
 - **Who queued a job is not shown**: Moonraker's shape has no place for it.
 
+# Setting up Klipper
+
+- **No page of its own in `Page::ALL`**: it is opened from a card on the page of the machine, which is always there, and from a hint on
+  the dashboard, which is there while something is lacking or out of date. A file that is optional is neither.
+- **The hint is put aside for good at the printer** (`tiller_setup`/`put_aside` in the server's database), so for every app at once. It
+  shows only once that was asked, or it would flash up for who sent it away.
+- **`KlipperSetup` in the session is the last look and what is ticked** (`Session::read_setup`, `tick_a_step`). Every tick is a look of its own,
+  since the server works the change out. It is read again after a file of `config` changed, after a restart, a reconnect and a refusal.
+  An answer that changes nothing shown keeps the revision. A stock Moonraker is never asked, and offers nothing.
+- **Nothing is sent that was not seen**: `Action::SetUp` carries the token of the change shown, and is refused while the lines on the
+  page are not yet those of the ticks (`SetupReason`). `is_done: false` is a refusal, and the page says that nothing was changed
+  above the new state. It asks a question only where a step `needs_a_yes`, since the lines themselves are the explanation.
+- **The restart is `Action::RestartKlipper`**, with its question and refusals. Changing the files is allowed during a print, restarting is not.
+- **`SetupBlank`, `SetupHead`, `SetupRow`, `SetupTick`, `ShownChange`, `KampRow` and `StartLines` are what is drawn.** A line says in words whether it
+  is added, removed or stays (`ShownLine::in_words`), and shows it by a sign, never by colour alone.
+- **What is copied for the start of a print is how it should read**, without signs and without the lines that go.
+- `fixtures/setup.json` holds real answers of `tillerd`, shortened.
+
 # What the filament cost
 
 - **Prices are the owner's, kept in the server's database**, in the namespace `tiller_prices`, so every app has them, also at a

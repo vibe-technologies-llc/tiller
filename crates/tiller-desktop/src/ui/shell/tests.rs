@@ -7,9 +7,11 @@ mod held_port;
 mod history;
 mod home_and_away;
 mod lined_up;
+mod pretend_setup;
 mod queue;
 mod roads;
 mod server;
+mod setup;
 mod signing_in;
 
 use std::{

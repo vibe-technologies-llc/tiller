@@ -241,6 +241,7 @@ impl Standing {
             path: self.path.clone(),
             version: self.version,
             latest: shipped.latest(),
+            is_optional: shipped.is_optional(),
         }
     }
 }

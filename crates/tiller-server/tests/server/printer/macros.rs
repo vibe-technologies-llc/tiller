@@ -5,10 +5,12 @@ use std::{
 
 use serde_json::{Value, json};
 use tiller_config::Config;
-use tiller_macros::{PURGE, PURGE_OBJECT};
+use tiller_macros::{PURGE, PURGE_OBJECT, TIMELAPSE};
 use tiller_protocol::{
     KlippyState,
-    calls::macros::{LineChange, MacroSetup, MacrosSetUp, MacrosState, SectionState, StepKind},
+    calls::macros::{
+        LineChange, MacroSetup, MacrosSetUp, MacrosState, SectionState, SetupStep, StepKind,
+    },
 };
 use tiller_server::Limits;
 use tiller_sim::Arrival;
@@ -136,6 +138,17 @@ fn chosen(setup: &MacroSetup) -> Vec<(StepKind, &str)> {
         .collect()
 }
 
+fn left_to_do(setup: &MacroSetup) -> Vec<&SetupStep> {
+    let is_wanted_by_all = |step: &SetupStep| step.name != TIMELAPSE.name;
+
+    setup
+        .steps
+        .iter()
+        .map(|offered| &offered.step)
+        .filter(|step| is_wanted_by_all(step))
+        .collect()
+}
+
 fn state(setup: &MacroSetup) -> MacrosState {
     setup.macros[0].state
 }
@@ -235,7 +248,7 @@ async fn a_bare_configuration_is_explained_and_knows_the_macros_after_two_calls_
     assert_eq!(house.variables().unwrap()["length_mm"], 30.0);
     assert_eq!(state(&after), MacrosState::Current);
     assert!(!after.needs_a_restart);
-    assert_eq!(after.steps, []);
+    assert_eq!(left_to_do(&after), [] as [&SetupStep; 0]);
 }
 
 #[tokio::test]
@@ -295,7 +308,7 @@ async fn what_an_installer_put_behind_an_include_is_not_added_again() {
     house.klipper_starts_again(KlippyState::Ready).await;
 
     assert!(house.variables().is_some());
-    assert_eq!(house.look().await.steps, []);
+    assert_eq!(left_to_do(&house.look().await), [] as [&SetupStep; 0]);
 }
 
 #[tokio::test]

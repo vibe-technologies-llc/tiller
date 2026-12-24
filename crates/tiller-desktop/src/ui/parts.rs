@@ -1,6 +1,7 @@
 pub mod bar_chart;
 pub mod button;
 pub mod card;
+pub mod changed_lines;
 pub mod choice;
 pub mod command_line;
 mod edit;
@@ -27,6 +28,7 @@ pub mod switch;
 pub mod tabs;
 pub mod target_field;
 pub mod text_field;
+pub mod tick;
 pub mod toggle;
 pub mod tooltip;
 pub mod viewport;

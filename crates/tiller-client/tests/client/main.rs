@@ -6,3 +6,4 @@ mod files;
 mod history;
 mod mesh;
 mod queue;
+mod setup;

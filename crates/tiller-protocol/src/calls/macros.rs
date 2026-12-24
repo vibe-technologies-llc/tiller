@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::Call;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum StepKind {
     PutInPlace,
@@ -12,7 +12,7 @@ pub enum StepKind {
     AddSection,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Clone, Debug, Hash, PartialEq, Eq, Deserialize, Serialize)]
 pub struct SetupStep {
     pub kind: StepKind,
     pub name: String,
@@ -71,6 +71,8 @@ pub struct MacrosStanding {
     pub path: Option<String>,
     pub version: Option<usize>,
     pub latest: usize,
+    #[serde(default)]
+    pub is_optional: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]

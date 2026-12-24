@@ -3,16 +3,18 @@ mod console;
 mod dashboard;
 mod files;
 mod history;
+mod machine;
 mod no_such_page;
 mod not_built_yet;
 mod queue;
+mod setup;
 
 use leptos::prelude::*;
 use tiller_client::Page;
 
 use self::{
     bed_mesh::BedMesh, console::Console, dashboard::Dashboard, files::Files, history::History,
-    not_built_yet::NotBuiltYet, queue::Queue,
+    machine::Machine, not_built_yet::NotBuiltYet, queue::Queue,
 };
 #[cfg(debug_assertions)]
 pub use self::{
@@ -26,6 +28,7 @@ pub use self::{
     files::{FilePage, FilesView, UploadDesk},
     history::{HistoryView, PrintPage},
     no_such_page::NoSuchPage,
+    setup::SetupPage,
 };
 
 pub fn view(page: Page) -> AnyView {
@@ -36,6 +39,7 @@ pub fn view(page: Page) -> AnyView {
         Page::History => view! { <History /> }.into_any(),
         Page::Console => view! { <Console /> }.into_any(),
         Page::BedMesh => view! { <BedMesh /> }.into_any(),
+        Page::Machine => view! { <Machine /> }.into_any(),
         _ => view! { <NotBuiltYet page /> }.into_any(),
     }
 }

@@ -46,6 +46,7 @@ mod refusal;
 mod reply;
 mod scale;
 mod session;
+mod setup;
 mod shared_reason;
 mod shortcut;
 mod shown_axis;
@@ -126,6 +127,10 @@ pub use self::{
     refusal::words_of_a_refusal,
     scale::{Misfit, Scale},
     session::{Known, Phase, Remembered, Session},
+    setup::{
+        KampRow, KlipperSetup, LineKind, SetupBlank, SetupHead, SetupHint, SetupReason, SetupRow,
+        SetupTick, SetupWork, ShownChange, ShownLine, StartLines,
+    },
     shared_reason::shared_reason,
     shortcut::{STOP_KEY, Shortcut},
     shown_axis::ShownAxis,

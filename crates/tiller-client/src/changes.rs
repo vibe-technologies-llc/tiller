@@ -19,6 +19,7 @@ pub enum Topic {
     Prints,
     Files,
     Queue,
+    Setup,
     Ways,
     Power,
     Checks,

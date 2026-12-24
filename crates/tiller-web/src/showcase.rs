@@ -2,7 +2,7 @@ use leptos::prelude::*;
 use tiller_client::{
     Action, BarSeries, BedShape, Column, CommandLine, ConsoleEntry, ConsoleFilter, ConsoleFilters,
     Figure, FileCell, FileColumn, FileKind, FilePath, FileRow, Notice, PrintRow, QueueRow, Ranked,
-    Scale, SurfaceView, Tone, Unit, Uploads, Vocabulary,
+    Scale, ShownLine, SurfaceView, Tone, Unit, Uploads, Vocabulary,
 };
 
 use crate::{
@@ -13,6 +13,7 @@ use crate::{
         bar_chart::BarChart,
         button::{Button, IconButton, Look},
         card::Card,
+        changed_lines::ChangedLines,
         choice::Choice,
         command_line::{CommandField, Prompt},
         dialog::Dialog,
@@ -31,6 +32,7 @@ use crate::{
         tabs::Tabs,
         target_field::TargetField,
         text_field::TextField,
+        tick::Tick,
         toast::Toasts,
         toggle::Toggle,
     },
@@ -72,6 +74,7 @@ pub fn Showcase() -> impl IntoView {
             <Prints />
             <Queued />
             <FileParts />
+            <SettingUp />
             <ConsoleParts />
             <Beds />
             <Icons />
@@ -689,6 +692,39 @@ fn Queued() -> impl IntoView {
                     </div>
                 </div>
             </div>
+        </Card>
+    }
+}
+
+#[component]
+fn SettingUp() -> impl IntoView {
+    let is_on = RwSignal::new(true);
+
+    view! {
+        <Card title="Setting something up">
+            <div class="ticks">
+                <Tick
+                    label="Add [pause_resume] to printer.cfg."
+                    is_on
+                    on_tick=move |now| is_on.set(now)
+                />
+                <Tick
+                    label="Replace tiller-purge.cfg."
+                    is_on=false
+                    note="You are asked once more before this is done.".to_owned()
+                    on_tick=|_| {}
+                />
+                <Tick
+                    label="Add [display_status] to printer.cfg."
+                    is_on=false
+                    refused="Not possible: printer.cfg cannot be written.".to_owned()
+                    on_tick=|_| {}
+                />
+            </div>
+            <ChangedLines
+                label="Lines that change in printer.cfg"
+                lines=Signal::stored(ShownLine::examples())
+            />
         </Card>
     }
 }

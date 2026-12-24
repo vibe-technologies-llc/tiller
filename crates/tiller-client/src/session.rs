@@ -1,6 +1,7 @@
 mod introduction;
 mod lights_asked;
 mod pending;
+mod setting_up;
 
 use std::{
     collections::{BTreeMap, HashMap, VecDeque},
@@ -41,10 +42,10 @@ use self::{
     pending::{Pending, PendingCalls, Step},
 };
 use crate::{
-    Action, Answer, CallError, CallId, Changes, Console, Depth, FilePath, Files, Klippy, Light,
-    Likeness, Notice, Offer, PriceChange, PrintHistory, PrintQueue, Printer, Question, QueueReason,
-    QueueWork, Reach, Reason, SessionError, SessionOptions, TemperatureHistory, Ticket, Topic,
-    Ways,
+    Action, Answer, CallError, CallId, Changes, Console, Depth, FilePath, Files, KlipperSetup,
+    Klippy, Light, Likeness, Notice, Offer, PriceChange, PrintHistory, PrintQueue, Printer,
+    Question, QueueReason, QueueWork, Reach, Reason, SessionError, SessionOptions,
+    TemperatureHistory, Ticket, Topic, Ways,
     action::Order,
     console::Origin,
     file_check::AskedCheck,
@@ -121,6 +122,7 @@ pub struct Session {
     files: Files,
     file_work: Vec<Batch>,
     queue: PrintQueue,
+    setup: KlipperSetup,
     typed: HashMap<i64, u64>,
     help: BTreeMap<String, String>,
     serves_no_checks: bool,
@@ -220,6 +222,7 @@ impl Session {
             files: Files::default(),
             file_work: Vec::new(),
             queue: PrintQueue::default(),
+            setup: KlipperSetup::default(),
             typed: HashMap::new(),
             help: BTreeMap::new(),
             serves_no_checks: false,
@@ -443,7 +446,9 @@ impl Session {
                 Pending::Caller(caller)
                 | Pending::ConfigSave { caller }
                 | Pending::Deletion { caller, .. }
-                | Pending::PriceWrite { caller, .. } => {
+                | Pending::PriceWrite { caller, .. }
+                | Pending::SetUp { caller }
+                | Pending::PutAside { caller } => {
                     self.settle(id, caller, Err(CallError::Lost));
                 }
 
@@ -462,6 +467,7 @@ impl Session {
         self.change_prints(PrintHistory::lost);
         self.change_files(Files::lost);
         self.change_queue(PrintQueue::lost);
+        self.change_setup(KlipperSetup::lost);
 
         self.enter(Phase::Offline);
         self.lose_klipper();
@@ -528,6 +534,7 @@ impl Session {
         match action {
             Action::Files(work) => work.offer(self),
             Action::Queue(work) => work.offer(self),
+            Action::SetUp(work) => work.offer(self),
             _ => action.offer(self.phase, &self.printer),
         }
     }
@@ -593,6 +600,7 @@ impl Session {
                 self.work_on_the_queue(errand)
             }
 
+            Order::SetUp(work) => self.set_up_klipper(work),
             Order::RestartKlipper => self.call(&RestartKlipper {}),
             Order::RestartFirmware => self.call(&RestartFirmware {}),
             Order::SaveConfig(save) if self.has_component(TILLER) => self.call(&save),
@@ -956,11 +964,13 @@ impl Session {
             self.change_prints(PrintHistory::try_again);
             self.change_files(Files::try_again);
             self.change_queue(PrintQueue::try_again);
+            self.change_setup(KlipperSetup::try_again);
         }
 
         self.read_the_history();
         self.read_the_files();
         self.read_the_queue();
+        self.read_the_setup();
     }
 
     fn change_files<T>(&mut self, change: impl FnOnce(&mut Files) -> T) -> T {
@@ -1215,6 +1225,18 @@ impl Session {
                 self.a_queue_task_was_answered(ticket, errand, caller, response.into_result());
             }
 
+            Some(Pending::SetUp { caller }) => {
+                let answer = self.klipper_was_set_up(response.into_result());
+
+                self.settle(id, caller, answer);
+            }
+
+            Some(Pending::PutAside { caller }) => {
+                let answer = self.setup_was_put_aside(response.into_result());
+
+                self.settle(id, caller, answer);
+            }
+
             Some(Pending::Own(step)) => self.took(step, response.into_result()),
             None => {}
         }
@@ -1328,6 +1350,7 @@ impl Session {
                 self.read_the_files();
                 self.change_queue(|queue| queue.follow_a_file(&change));
                 self.read_the_queue();
+                self.the_setup_follows_a_file(&change);
 
                 if let Some(asked) = self.printer.asked_check_mut()
                     && asked.is_touched_by(&change)
@@ -1423,6 +1446,7 @@ impl Session {
             Step::PutBack => {}
             Step::Files(reading) => self.took_files(&reading, answer),
             Step::Queue(reading) => self.took_the_queue(&reading, answer),
+            Step::Setup(reading) => self.took_the_setup(reading, answer),
 
             Step::Prints => self.took_a_page_of_prints(answer),
 
@@ -1720,6 +1744,10 @@ impl Session {
     fn set_klippy(&mut self, state: KlippyState, message: String) {
         if self.printer.set_klippy(Klippy { state, message }) {
             self.changes.note(Topic::Klippy);
+
+            if !matches!(state, KlippyState::Disconnected | KlippyState::Startup) {
+                self.the_setup_follows_klipper();
+            }
         }
     }
 

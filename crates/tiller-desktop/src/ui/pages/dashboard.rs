@@ -5,6 +5,7 @@ mod macros;
 mod moves;
 mod outputs;
 mod print;
+mod setup_hint;
 mod strides;
 mod temperatures;
 
@@ -13,10 +14,12 @@ use tiller_client::{Lamp, MacroList, Output};
 
 use self::{
     extrude_and_tune::ExtrudeAndTuneCard, lights::LightsCard, macros::MacrosCard, moves::MoveCard,
-    outputs::OutputsCard, print::PrintCard, temperatures::TemperaturesCard,
+    outputs::OutputsCard, print::PrintCard, setup_hint::SetupHintCard,
+    temperatures::TemperaturesCard,
 };
 use crate::{
     connection::{Feed, Watch},
+    desk::Desk,
     ui::{
         controls::Controls,
         parts::{
@@ -32,6 +35,7 @@ const GAP: f32 = 20.0;
 const BUTTON_INSET: f32 = 15.0;
 
 pub struct Dashboard {
+    setup_hint: Kept<SetupHintCard>,
     print: Kept<PrintCard>,
     tuning: Kept<ExtrudeAndTuneCard>,
     temperatures: Entity<TemperaturesCard>,
@@ -50,7 +54,8 @@ struct Has {
 }
 
 impl Dashboard {
-    pub fn new(controls: &Controls, cx: &mut Context<Self>) -> Self {
+    pub fn new(controls: &Controls, desk: &Entity<Desk>, cx: &mut Context<Self>) -> Self {
+        let setup_hint = cx.new(|cx| SetupHintCard::new(controls, desk, cx));
         let print = cx.new(|cx| PrintCard::new(controls, cx));
 
         let tuning = cx.new(|cx| ExtrudeAndTuneCard::new(controls, cx));
@@ -60,6 +65,7 @@ impl Dashboard {
         let macros = cx.new(|cx| MacrosCard::new(controls.clone(), cx));
 
         Self {
+            setup_hint: Kept::inside(setup_hint, cx),
             print: Kept::new(print, cx),
             tuning: Kept::new(tuning, cx),
             moves: Kept::new(moves, cx),
@@ -139,7 +145,13 @@ pub struct Draws {
 }
 
 impl Render for Dashboard {
-    fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let hint = self
+            .setup_hint
+            .view()
+            .read(cx)
+            .has_something_to_say()
+            .then(|| self.setup_hint.show(window));
         let is_wide = is_wide(window);
         let has = *self.has.get();
         let the_print = column()
@@ -154,7 +166,7 @@ impl Render for Dashboard {
             .child(self.moves.show(window))
             .when(has.macros, |column| column.child(self.macros.show(window)));
 
-        div().flex().gap(px(GAP)).map(|page| {
+        let cards = div().flex().gap(px(GAP)).map(|page| {
             if is_wide {
                 page.items_start()
                     .child(the_print.flex_none().w(relative(0.41)))
@@ -164,7 +176,9 @@ impl Render for Dashboard {
                     .child(the_print.w_full())
                     .child(the_machine.w_full())
             }
-        })
+        });
+
+        column().children(hint).child(cards)
     }
 }
 

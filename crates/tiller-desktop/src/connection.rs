@@ -8,12 +8,12 @@ use gpui::{Context, EventEmitter, Task};
 use tiller_client::{
     Action, CallError, CallId, Changes, CloudflarePass, CommandLine, Credential, Depth, FilePath,
     Likeness, Notice, Place, PriceChange, Question, Reach, Session, SessionError, SessionOptions,
-    Ticket,
+    SetupHint, Ticket,
 };
 use tiller_link::{Address, Link, LinkError, LinkOptions, PassNews, Standing, Updates};
 use tiller_protocol::{
     Call, Secret,
-    calls::{printer::Acknowledged, server::ClientKind},
+    calls::{macros::SetupStep, printer::Acknowledged, server::ClientKind},
 };
 
 pub use self::{feed::Feed, watch::Watch};
@@ -305,6 +305,24 @@ impl Connection {
         self.link.read_queue_again();
     }
 
+    pub fn read_setup(&self) {
+        self.link.read_setup();
+    }
+
+    pub fn read_setup_again(&self) {
+        self.link.read_setup_again();
+    }
+
+    pub fn tick_a_step(&self, step: &SetupStep, is_on: bool) {
+        self.link.tick_a_step(step, is_on);
+    }
+
+    pub fn put_the_setup_aside(&mut self, cx: &mut Context<Self>) -> Option<Answer> {
+        let sent = self.link.put_the_setup_aside();
+
+        self.await_the_answer(SetupHint::PUTTING_ASIDE.to_owned(), sent, cx)
+    }
+
     pub fn read_prices(&self) {
         self.link.read_prices();
     }
@@ -323,6 +341,7 @@ impl Connection {
         self.link.check_now();
         self.link.read_prices();
         self.link.look_at_the_queue_again();
+        self.link.look_at_the_setup_again();
     }
 
     pub fn close_and_wait(&self) {
