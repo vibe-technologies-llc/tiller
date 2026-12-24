@@ -1,5 +1,5 @@
 use std::{
-    fs,
+    fs, io,
     os::unix::fs::PermissionsExt as _,
     path::{Path, PathBuf},
     process::Command,
@@ -189,7 +189,11 @@ impl Place {
     }
 
     fn program(&self) -> String {
-        fs::read_to_string(self.klipper().join("klippy/klippy.py")).unwrap()
+        self.program_unless_git_is_replacing_it().unwrap()
+    }
+
+    fn program_unless_git_is_replacing_it(&self) -> io::Result<String> {
+        fs::read_to_string(self.klipper().join("klippy/klippy.py"))
     }
 
     fn head(&self) -> String {
@@ -643,7 +647,12 @@ async fn an_update_cut_short_waits_for_the_end_of_a_print_and_is_told_meanwhile(
         tillerd.app.print().current().is_none()
     })
     .await;
-    until("the update undone", async || place.program() == "one").await;
+    until("the update undone", async || {
+        place
+            .program_unless_git_is_replacing_it()
+            .is_ok_and(|program| program == "one")
+    })
+    .await;
     until("the end of the warning", async || {
         let mut client = tillerd.client().await;
 
