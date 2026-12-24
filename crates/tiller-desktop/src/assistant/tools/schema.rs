@@ -76,7 +76,9 @@ pub fn root_required() -> Field {
 pub fn printer_optional() -> Field {
     (
         "printer",
-        a_text("The printer's name from list_printers. Left out, the one that is open."),
+        a_text(
+            "The printer's name from list_printers. Left out, the one that is open in tiller's window.",
+        ),
     )
 }
 
@@ -84,5 +86,15 @@ pub fn printer_required() -> Field {
     (
         "printer",
         a_text("The name of the printer you mean, from list_printers."),
+    )
+}
+
+pub fn printer_to_stop() -> Field {
+    (
+        "printer",
+        a_text(
+            "The name of the printer to stop, from list_printers. May be left out only if there is \
+             just one.",
+        ),
     )
 }

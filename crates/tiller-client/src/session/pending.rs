@@ -5,7 +5,7 @@ use std::{
 
 use tiller_protocol::{Call, Secret, calls::timelapse::RenderTimelapse};
 
-use super::keeping::Keeping;
+use super::{extent::Extent, keeping::Keeping};
 use crate::{
     MachineDeed, UpdateDeed,
     cameras::CameraReading,
@@ -91,7 +91,7 @@ pub enum Step {
     PrinterInfo,
     ReasonKlipperIsNotReady,
     ListObjects,
-    Subscribe,
+    Subscribe(Extent),
     ServerConfig,
     SystemInfo,
     GcodeHelp,
@@ -125,6 +125,20 @@ pub enum Step {
 }
 
 impl Step {
+    pub fn is_part_of_everything(&self) -> bool {
+        matches!(
+            self,
+            Self::ReasonKlipperIsNotReady
+                | Self::ListObjects
+                | Self::Subscribe(_)
+                | Self::GcodeHelp
+                | Self::TemperatureStore
+                | Self::GcodeStore
+                | Self::Settings
+                | Self::Sensors(_)
+        )
+    }
+
     fn is_about_klipper(&self) -> bool {
         #[cfg(not(target_arch = "wasm32"))]
         if matches!(self, Self::PrinterProof(_)) {
@@ -173,6 +187,12 @@ impl PendingCalls {
 
     pub fn take(&mut self, id: i64) -> Option<Pending> {
         self.waiting.remove(&id)
+    }
+
+    pub fn is_awaiting(&self, is_meant: impl Fn(&Step) -> bool) -> bool {
+        self.waiting
+            .values()
+            .any(|pending| matches!(pending, Pending::Own(step) if is_meant(step)))
     }
 
     pub fn forget_own(&mut self) {

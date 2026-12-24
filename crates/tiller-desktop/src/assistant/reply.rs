@@ -43,6 +43,17 @@ impl Reply {
         }
     }
 
+    pub fn naming(self, printer: &str) -> Self {
+        if self.words.contains(printer) {
+            return self;
+        }
+
+        Self {
+            words: format!("{printer}: {}", self.words),
+            ..self
+        }
+    }
+
     pub fn fit_to_leave(self, secrets: &[String]) -> Self {
         let words = foreign::shown(&foreign::without_secrets(&self.words, secrets));
         let data = self.data.map(|data| foreign::cleaned(data, secrets));

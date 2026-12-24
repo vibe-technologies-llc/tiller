@@ -1,3 +1,5 @@
+mod several;
+
 use std::{
     io::{BufRead as _, BufReader, Write as _},
     net::{Ipv4Addr, TcpListener, TcpStream},
@@ -5,7 +7,7 @@ use std::{
 };
 
 use serde_json::Value;
-use tiller_client::CloudflarePass;
+use tiller_client::{CloudflarePass, Session};
 
 use super::{server::a_report_of, *};
 use crate::{assistant::Stage, preferences::Allowed};
@@ -32,14 +34,24 @@ const ONLY_READS: [&str; 14] = [
     "machine.",
 ];
 
-struct Client {
+pub(super) struct Client {
     stream: TcpStream,
-    heard: Receiver<String>,
+    pub(super) heard: Receiver<String>,
     next: u64,
 }
 
 impl Client {
     fn come(bench: &mut Bench) -> Self {
+        let assistant = bench.assistant();
+
+        Self::knock(|visitor| {
+            bench.window.update(|_, cx| {
+                assistant.update(cx, |assistant, cx| assistant.welcome(visitor, cx));
+            });
+        })
+    }
+
+    pub(super) fn knock(open: impl FnOnce(TcpStream)) -> Self {
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
         let stream = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
         let (visitor, _) = listener.accept().unwrap();
@@ -53,12 +65,7 @@ impl Client {
                 }
             }
         });
-
-        let assistant = bench.assistant();
-
-        bench
-            .window
-            .update(|_, cx| assistant.update(cx, |assistant, cx| assistant.welcome(visitor, cx)));
+        open(visitor);
 
         Self {
             stream,
@@ -73,7 +80,7 @@ impl Client {
             .unwrap();
     }
 
-    fn ask(&mut self, tool: &str, arguments: &Value) -> u64 {
+    pub(super) fn ask(&mut self, tool: &str, arguments: &Value) -> u64 {
         let id = self.next;
 
         self.next += 1;
@@ -147,6 +154,27 @@ impl Bench {
             });
         });
         self.settle();
+    }
+
+    fn has_read_everything(&self) -> bool {
+        self.connection().is_some_and(|connection| {
+            self.window
+                .read(|cx| connection.read(cx).read(Session::has_read_everything))
+        })
+    }
+
+    fn job_state(&self) -> Option<String> {
+        let connection = self.connection()?;
+        let state = self.window.read(|cx| {
+            connection
+                .read(cx)
+                .read(|session| session.printer().job_state())
+        });
+
+        serde_json::to_value(state)
+            .unwrap()
+            .as_str()
+            .map(str::to_owned)
     }
 
     fn is_asked(&self) -> Option<String> {
@@ -260,6 +288,7 @@ fn a_bench_at(
 ) -> (Server, Bench, Client) {
     let mut bench = Bench::live(cx, &server);
 
+    bench.until("everything is read", |bench| bench.has_read_everything());
     bench.let_in(&server, allowed, true);
 
     let mut client = Client::come(&mut bench);

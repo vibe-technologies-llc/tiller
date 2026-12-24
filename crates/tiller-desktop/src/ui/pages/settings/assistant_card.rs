@@ -59,7 +59,13 @@ impl AssistantCard {
         }
     }
 
-    fn printer(&self, index: usize, printer: &SavedPrinter, skin: Skin) -> impl IntoElement {
+    fn printer(
+        &self,
+        index: usize,
+        printer: &SavedPrinter,
+        name: &str,
+        skin: Skin,
+    ) -> impl IntoElement + use<> {
         let (choosing, switching) = (self.desk.clone(), self.desk.clone());
         let (address, same_address) = (printer.address.0.clone(), printer.address.0.clone());
         let chosen = Allowed::ALL
@@ -70,7 +76,7 @@ impl AssistantCard {
 
         let level = Choice::new(
             ("assistant-level", index),
-            printer.name.clone(),
+            name.to_owned(),
             Allowed::ALL.map(name_of),
             chosen,
             move |chosen, _, cx| {
@@ -82,7 +88,7 @@ impl AssistantCard {
         .named_beside();
         let gcode = Switch::new(
             ("assistant-gcode", index),
-            format!("{GCODE_AS_TEXT} for {}", printer.name),
+            format!("{GCODE_AS_TEXT} for {name}"),
             printer.assistant_gcode,
             move |is_on, _, cx| {
                 switching.update(cx, |desk, cx| {
@@ -100,12 +106,7 @@ impl AssistantCard {
             .pt(px(14.0))
             .border_t_1()
             .border_color(skin.border)
-            .child(a_row(
-                &printer.name,
-                words_for(printer.assistant),
-                level,
-                skin,
-            ))
+            .child(a_row(name, words_for(printer.assistant), level, skin))
             .child(a_row(GCODE_AS_TEXT, GCODE_WORDS, gcode, skin))
     }
 
@@ -185,6 +186,10 @@ impl AssistantCard {
 
 fn an_entry(entry: &Entry, at: String, skin: Skin) -> AnyElement {
     let outcome = entry.outcome.as_deref().unwrap_or("Under way");
+    let who = match &entry.printer {
+        Some(printer) => format!("{} · {printer}", entry.client),
+        None => entry.client.clone(),
+    };
 
     div()
         .id(("asked", entry.serial))
@@ -204,7 +209,7 @@ fn an_entry(entry: &Entry, at: String, skin: Skin) -> AnyElement {
                 div()
                     .text_size(px(13.0))
                     .text_color(skin.muted)
-                    .child(format!("{} · {outcome}", entry.client)),
+                    .child(format!("{who} · {outcome}")),
             ),
         )
         .into_any_element()
@@ -236,7 +241,11 @@ impl Render for AssistantCard {
             .printers()
             .iter()
             .enumerate()
-            .map(|(index, printer)| self.printer(index, printer, skin).into_any_element())
+            .map(|(index, printer)| {
+                let name = desk.name_in_full(printer, &printer.name);
+
+                self.printer(index, printer, &name, skin).into_any_element()
+            })
             .collect();
         let has_to_wait = self.assistant.read(cx).has_to_wait_for_a_person();
 

@@ -28,6 +28,14 @@ const LARGEST_CONSOLE: usize = 24 * 1024;
 const MOST_WARNINGS: usize = 20;
 const MOST_POINTS: usize = 30;
 const MOST_OTHER_SENSORS: usize = 64;
+const KNOWN_ONCE_ALL_IS_READ: [&str; 6] = [
+    "print",
+    "head",
+    "speed_percent",
+    "flow_percent",
+    "z_offset_mm",
+    "heaters",
+];
 const MOST_EXPLAINED: usize = 20;
 const MOST_FOUND: usize = 8;
 const EXTRUDER: &str = "extruder";
@@ -62,6 +70,12 @@ pub fn state(session: &Session) -> Value {
         "heaters": printer.heaters().iter().map(heater_now).collect::<Vec<_>>(),
         "warnings": warnings(session)
     });
+
+    if !session.knows_everything() {
+        for unread in KNOWN_ONCE_ALL_IS_READ {
+            told.as_object_mut().map(|told| told.remove(unread));
+        }
+    }
 
     if let Some(since) = known.old_since {
         told["out_of_reach_since"] = json!(written_out(since));

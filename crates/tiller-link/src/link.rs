@@ -148,6 +148,15 @@ impl Link {
         self.shared.change(Session::sign_out)
     }
 
+    pub fn read_everything(&self) {
+        self.shared.change(|session, _| session.read_everything());
+    }
+
+    pub fn read_the_overview_only(&self) {
+        self.shared
+            .change(|session, _| session.read_the_overview_only());
+    }
+
     pub fn read_prints(&self, reach: Reach) {
         self.shared.change(|session, _| session.read_prints(reach));
     }

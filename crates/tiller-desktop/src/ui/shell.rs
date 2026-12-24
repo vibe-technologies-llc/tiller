@@ -576,10 +576,9 @@ impl Shell {
                 .read(|session| session.title(name)),
             None => APP.to_owned(),
         };
-        let title = if self.assistant.read(cx).asking().is_some() {
-            format!("{ASSISTANT_ASKS} · {title}")
-        } else {
-            title
+        let title = match self.assistant.read(cx).asking() {
+            Some(asking) => format!("{ASSISTANT_ASKS} · {}", asking.printer),
+            None => title,
         };
 
         if title != self.title {

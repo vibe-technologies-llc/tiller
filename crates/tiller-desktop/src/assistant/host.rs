@@ -7,9 +7,8 @@ use std::{
 
 use async_channel::Sender;
 use gpui::{
-    App, AsyncApp, Context, Entity, EntityId, FutureExt as _, Subscription, Task, WeakEntity,
+    App, AsyncApp, Context, Entity, EventEmitter, FutureExt as _, Subscription, Task, WeakEntity,
 };
-use tiller_client::Session;
 use tiller_link::Address;
 use tiller_protocol::calls::printer::Acknowledged;
 
@@ -19,20 +18,21 @@ use crate::{
         asking::{Ground, Order, Proposal},
         files::{PrintFile, Reach, Trouble},
         foreign::{bounded, shown},
+        in_touch::{self, InTouch},
         limits::{
             ANSWERED_WITHIN, ARMED_AFTER, Allowance, CHECKED_WITHIN, LAPSES_AFTER, READ_WITHIN,
-            REFUSALS_IN_A_ROW, VISITORS,
+            REFUSALS_IN_A_ROW, SETTLED_WITHIN, VISITORS,
         },
-        reading,
+        names::{Names, NotFound},
         record::{Entry, Record},
         reply::Reply,
-        tools::{Deed, Kind, Look, Request, Tool},
+        tools::{Deed, Kind, Look, Request, Root, Tool},
         visitors::{News, Visitor},
         wire::{FULL, OFF, Said, Told, WELCOME},
     },
     clock::since_the_epoch,
     connection::{Asked, Connection, Heard},
-    desk::Desk,
+    desk::{Desk, Way},
     preferences::{Allowed, SavedPrinter},
 };
 
@@ -42,10 +42,16 @@ const UNNAMED: &str = "An assistant";
 
 const UNKNOWN_PRINTER: &str =
     "tiller has no printer of that name that you may see. list_printers names them.";
-const NO_PRINTER_OPEN: &str = "No printer that you may see is open in tiller. The person can open one, or let you see it \
-     under Settings, Assistant.";
+const NO_PRINTER_OPEN: &str = "No printer that you may see is open in tiller. Name one from list_printers, or ask the person \
+     to open one.";
+const NO_PRINTER: &str = "There is no printer in tiller that you may see. The person can add one, or let you see it under \
+     Settings, Assistant.";
 const SAME_NAMES: &str =
-    "Several printers have this name. Ask the person to give them different names in tiller.";
+    "Several printers have this name, so tiller numbers them. Name the one you mean";
+const NOTHING_STOPPED: &str = "Nothing was stopped: it has to be clear which printer is meant. Call again at once with one of \
+     these names";
+const NOTHING_READ: &str = "tiller has not read this from the printer, since Klipper is not running. get_printer_state says \
+     how it is.";
 const ONLY_READING: &str = "Only reading is allowed for this printer. The person can allow asking in tiller, under \
      Settings, Assistant. Do not look for another way: tell them what you would do instead.";
 const ANOTHER_QUESTION: &str =
@@ -57,6 +63,8 @@ const A_PERSON_HAS_TO_BEGIN: &str = "The last questions were refused or left una
      and do not try other tools for the same.";
 const NO_WINDOW: &str =
     "tiller's window is closed, so nobody can be asked. The person has to open it.";
+const WINDOW_CLOSED: &str = "tiller's window was closed before the person answered. Nothing was sent to the printer, and \
+     nothing will be. They have to open it before you can ask again.";
 const SAID_NO: &str = "The person said no. Nothing was sent to the printer. Do not ask for the same again unless \
      they bring it up.";
 const NOBODY_ANSWERED: &str = "Nobody answered in time. Nothing was sent to the printer, and nothing will be. Ask the \
@@ -74,6 +82,8 @@ struct Call {
 
 struct Running {
     entry: u64,
+    about: Option<Address>,
+    reads: Option<Address>,
     task: Option<Task<()>>,
 }
 
@@ -92,10 +102,13 @@ pub struct Asking {
     facts: Facts,
     call: Call,
     address: Address,
-    connection: EntityId,
+    called: String,
+    way: Way,
+    connection: Entity<Connection>,
     deed: Deed,
     shown_at: Instant,
     _lapsing: Task<()>,
+    _heeding: [Subscription; 2],
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -115,19 +128,53 @@ pub struct Assistant {
     calls: Allowance,
     questions: Allowance,
     record: Record,
-    followed: Option<Followed>,
+    names: Names,
+    pub(super) in_touch: InTouch,
+    has_told_that_nobody_is_there: bool,
     _listening: Task<()>,
+    _closing: Subscription,
 }
 
-struct Followed {
-    connection: EntityId,
-    _hearing: Subscription,
-    _standing: Subscription,
+pub struct Unasked {
+    pub printer: String,
 }
 
+impl EventEmitter<Unasked> for Assistant {}
+
+#[derive(Clone)]
 struct Open {
     printer: SavedPrinter,
+    called: String,
     connection: Entity<Connection>,
+}
+
+impl Open {
+    fn at_once(&self, at: &Look, cx: &App) -> Option<Reply> {
+        let connection = self.connection.read(cx);
+        let from_the_reference = connection
+            .read(|session| answering::from_the_reference(Some((&self.called, session)), at));
+
+        from_the_reference.or_else(|| {
+            if let Some(words) = in_touch::why_not_read(connection, &self.called) {
+                return Some(Reply::refused(words));
+            }
+
+            connection.read(|session| {
+                let is_there = session.knows_everything() || !at.needs_everything();
+
+                if is_there {
+                    answering::at_once(session, at)
+                        .map(|found| answering::reply(&self.called, found))
+                } else {
+                    Some(Reply::refused(NOTHING_READ))
+                }
+            })
+        })
+    }
+
+    fn reach(&self) -> Reach {
+        Reach(self.connection.clone())
+    }
 }
 
 impl Asking {
@@ -168,6 +215,13 @@ impl Assistant {
         cx.observe(&desk, |assistant, _, cx| assistant.look_at_the_desk(cx))
             .detach();
 
+        let this = cx.weak_entity();
+        let closing = cx.on_window_closed(move |cx, _| {
+            if cx.windows().is_empty() {
+                let _the_app_may_be_gone = this.update(cx, Assistant::the_window_is_gone);
+            }
+        });
+
         let mut assistant = Self {
             desk,
             visitors: BTreeMap::new(),
@@ -180,8 +234,11 @@ impl Assistant {
             calls: Allowance::of_calls(),
             questions: Allowance::of_questions(),
             record: Record::default(),
-            followed: None,
+            names: Names::default(),
+            in_touch: InTouch::default(),
+            has_told_that_nobody_is_there: false,
             _listening: listening,
+            _closing: closing,
         };
 
         assistant.look_at_the_desk(cx);
@@ -242,6 +299,7 @@ impl Assistant {
         if let Ok(visitor) = Visitor::receive(stream, number, self.told.clone()) {
             self.next_visitor += 1;
             self.visitors.insert(number, visitor);
+            self.look_at_the_desk(cx);
             cx.notify();
         }
     }
@@ -255,6 +313,7 @@ impl Assistant {
             News::Left => {
                 self.visitors.remove(&visitor);
                 self.forget_calls("The assistant left", cx, |call| call.visitor == visitor);
+                self.look_at_the_desk(cx);
             }
 
             News::Said(Said::Hello { client }) => known.client = Some(fit_for_a_name(&client)),
@@ -301,7 +360,15 @@ impl Assistant {
             bounded(&shown(title), LONGEST_CLIENT_NAME),
         );
 
-        self.running.insert(call, Running { entry, task: None });
+        self.running.insert(
+            call,
+            Running {
+                entry,
+                about: None,
+                reads: None,
+                task: None,
+            },
+        );
 
         let is_a_stop = asked
             .as_ref()
@@ -329,65 +396,116 @@ impl Assistant {
 
     fn carry_out(&mut self, call: Call, client: String, request: Request, cx: &mut Context<Self>) {
         match request {
-            Request::ListPrinters => {
-                let reply = self.printers(cx);
+            Request::ListPrinters => self.list(call, cx),
 
-                self.finish(call, reply, "Answered", cx);
-            }
+            Request::Look { printer, at } => match self.to_look_at(printer.as_deref(), cx) {
+                Ok(printer) => match self.reach(call, &printer, cx) {
+                    Ok(open) => {
+                        self.in_touch.read_everything(&open.printer, cx);
+                        self.look(call, open, at, cx);
+                    }
 
-            Request::Explain(gcode) => {
-                let reference = self.with_the_open_printer(cx, reading::reference);
-                let reply = Reply::done("Explained by tiller's own reference. Nothing was run.")
-                    .with(reading::explained(&reference, &gcode));
+                    Err(words) => self.refuse(call, words, cx),
+                },
 
-                self.finish(call, reply, "Answered", cx);
-            }
+                Err(words) => {
+                    let without_a_printer = printer
+                        .is_none()
+                        .then(|| answering::from_the_reference(None, &at))
+                        .flatten();
 
-            Request::Search(words) => {
-                let reference = self.with_the_open_printer(cx, reading::reference);
-                let reply = Reply::done("From tiller's own reference. Nothing was run.")
-                    .with(reading::found(&reference, &words));
-
-                self.finish(call, reply, "Answered", cx);
-            }
-
-            Request::Look { printer, at } => match self.open_printer(printer.as_deref(), cx) {
-                Ok(open) => self.look(call, &open, at, cx),
-                Err(words) => self.refuse(call, words, cx),
+                    match without_a_printer {
+                        Some(reply) => self.finish(call, reply, "Answered", cx),
+                        None => self.refuse(call, words, cx),
+                    }
+                }
             },
 
-            Request::Act { printer, deed } => match self.may_ask(&printer, cx) {
-                Ok(open) => self.prepare(call, client, open, deed, cx),
-                Err(words) => self.refuse(call, words, cx),
-            },
+            Request::Act { printer, deed } => {
+                let open = self
+                    .named(&printer, cx)
+                    .inspect(|printer| self.is_about(call, printer, cx))
+                    .and_then(|printer| self.may_ask(&printer, cx).map(|()| printer))
+                    .and_then(|printer| self.reach(call, &printer, cx));
 
-            Request::Stop { printer } => match self.open_printer(printer.as_deref(), cx) {
-                Ok(open) => self.stop(call, &open, cx),
-                Err(words) => self.refuse(call, words, cx),
-            },
+                match open {
+                    Ok(open) => {
+                        self.in_touch.read_everything(&open.printer, cx);
+                        self.prepare(call, client, open, deed, cx);
+                    }
+
+                    Err(words) => self.refuse(call, words, cx),
+                }
+            }
+
+            Request::Stop { printer } => {
+                let open = self
+                    .to_stop(printer.as_deref(), cx)
+                    .and_then(|printer| self.reach(call, &printer, cx));
+
+                match open {
+                    Ok(open) => self.stop(call, open, cx),
+                    Err(words) => self.refuse(call, words, cx),
+                }
+            }
         }
     }
 
-    fn look(&mut self, call: Call, open: &Open, at: Look, cx: &mut Context<Self>) {
-        let name = open.printer.name.clone();
-        let at_once = open
-            .connection
-            .read(cx)
-            .read(|session| answering::at_once(session, &at));
+    fn reach(
+        &mut self,
+        call: Call,
+        printer: &SavedPrinter,
+        cx: &mut Context<Self>,
+    ) -> Result<Open, String> {
+        self.is_about(call, printer, cx);
 
-        if let Some(found) = at_once {
-            return self.finish(call, answering::reply(&name, found), "Answered", cx);
+        let called = self.names.called(printer, &self.visible(cx));
+        let desk = self.desk.clone();
+
+        self.in_touch
+            .reach(&desk, printer, cx)
+            .map(|connection| Open {
+                printer: printer.clone(),
+                called: called.clone(),
+                connection,
+            })
+            .map_err(|_| {
+                format!("tiller could not begin a connection to {called}. The person can open it to see why.")
+            })
+    }
+
+    fn is_about(&mut self, call: Call, printer: &SavedPrinter, cx: &App) {
+        let called = self.names.called(printer, &self.visible(cx));
+        let in_full = self.desk.read(cx).name_in_full(printer, &called);
+
+        if let Some(running) = self.running.get_mut(&call) {
+            running.about = Some(printer.address.0.clone());
+            running.reads.clone_from(&running.about);
+            self.record.is_about(running.entry, in_full);
+        }
+    }
+
+    fn look(&mut self, call: Call, open: Open, at: Look, cx: &mut Context<Self>) {
+        let is_read = in_touch::is_read(open.connection.read(cx));
+
+        if is_read && let Some(reply) = open.at_once(&at, cx) {
+            return self.finish(call, reply, "Answered", cx);
         }
 
-        let reach = Reach(open.connection.downgrade());
-
         self.run(call, cx, async move |this, cx| {
-            let executor = cx.background_executor().clone();
-            let found = answering::after_asking(reach, at, cx)
-                .with_timeout(READ_WITHIN, &executor)
-                .await
-                .unwrap_or_else(|_| Err(Trouble::ours("The printer did not answer in time.")));
-            let reply = answering::reply(&name, found);
+            in_touch::until(&open.connection, in_touch::is_read, cx).await;
+
+            let reply = if let Some(reply) = cx.update(|cx| open.at_once(&at, cx)) {
+                reply
+            } else {
+                let executor = cx.background_executor().clone();
+                let found = answering::after_asking(open.reach(), at, cx)
+                    .with_timeout(READ_WITHIN, &executor)
+                    .await
+                    .unwrap_or_else(|_| Err(Trouble::ours("The printer did not answer in time.")));
+
+                answering::reply(&open.called, found)
+            };
 
             let _the_app_may_be_gone = this.update(cx, |assistant, cx| {
                 assistant.finish(call, reply, "Answered", cx);
@@ -395,37 +513,109 @@ impl Assistant {
         });
     }
 
-    fn stop(&mut self, call: Call, open: &Open, cx: &mut Context<Self>) {
+    fn stop(&mut self, call: Call, open: Open, cx: &mut Context<Self>) {
+        let connection = open.connection.read(cx);
+        let goes_now = in_touch::takes_a_stop(connection) || in_touch::is_out_of_reach(connection);
+
+        if goes_now {
+            return self.stop_now(call, &open, cx);
+        }
+
+        self.run(call, cx, async move |this, cx| {
+            in_touch::until(
+                &open.connection,
+                |connection| {
+                    in_touch::takes_a_stop(connection) || in_touch::is_out_of_reach(connection)
+                },
+                cx,
+            )
+            .await;
+
+            let _the_app_may_be_gone = this.update(cx, |assistant, cx| {
+                if assistant.running.contains_key(&call) {
+                    assistant.stop_now(call, &open, cx);
+                }
+            });
+        });
+    }
+
+    fn stop_now(&mut self, call: Call, open: &Open, cx: &mut Context<Self>) {
+        let unreached = in_touch::why_not_read(open.connection.read(cx), &open.called);
         let sent = open
             .connection
             .update(cx, Connection::stop_and_listen)
-            .map_err(|problem| Trouble::of_a_session(&problem));
+            .map_err(|problem| match unreached {
+                Some(words) => Trouble::Ours(words),
+                None => Trouble::of_a_session(&problem),
+            });
+
+        if let Err(trouble) = &sent {
+            let words = format!("{} was not stopped. ", open.called);
+
+            return self.finish(call, trouble.reply(&words), "It did not go through", cx);
+        }
 
         self.wait_for_the_printer(
             call,
+            open.connection.clone(),
             vec![sent],
-            "The emergency stop was sent. Klipper has shut down: a person has to look at the \
-             printer and restart it.",
+            format!(
+                "The emergency stop was sent to {}. Klipper has shut down: a person has to look at \
+                 the printer and restart it.",
+                open.called
+            ),
             cx,
         );
     }
 
-    fn may_ask(&self, printer: &str, cx: &App) -> Result<Open, String> {
-        let open = self.open_printer(Some(printer), cx)?;
-
-        let refused = if open.printer.assistant != Allowed::Asking {
+    fn may_ask(&mut self, printer: &SavedPrinter, cx: &mut Context<Self>) -> Result<(), String> {
+        let refused = if printer.assistant != Allowed::Asking {
             ONLY_READING
         } else if self.has_to_wait_for_a_person() {
             A_PERSON_HAS_TO_BEGIN
         } else if self.asking.is_some() {
             ANOTHER_QUESTION
         } else if cx.windows().is_empty() {
+            self.tell_that_nobody_is_there(printer, cx);
             NO_WINDOW
         } else {
-            return Ok(open);
+            self.has_told_that_nobody_is_there = false;
+            return Ok(());
         };
 
         Err(refused.to_owned())
+    }
+
+    fn tell_that_nobody_is_there(&mut self, printer: &SavedPrinter, cx: &mut Context<Self>) {
+        if !std::mem::replace(&mut self.has_told_that_nobody_is_there, true) {
+            let called = self.names.called(printer, &self.visible(cx));
+
+            cx.emit(Unasked {
+                printer: self.desk.read(cx).name_in_full(printer, &called),
+            });
+        }
+    }
+
+    fn the_window_is_gone(&mut self, cx: &mut Context<Self>) {
+        self.has_told_that_nobody_is_there = false;
+
+        let unanswered = self
+            .asking
+            .take_if(|asking| asking.stage == Stage::Open)
+            .map(|asking| (asking.call, asking.address));
+
+        if let Some((call, address)) = unanswered {
+            if let Some(printer) = self.saved(&address, cx) {
+                self.tell_that_nobody_is_there(&printer, cx);
+            }
+
+            self.finish(
+                call,
+                Reply::refused(WINDOW_CLOSED),
+                "Not done: the window was closed",
+                cx,
+            );
+        }
     }
 
     fn prepare(
@@ -436,7 +626,34 @@ impl Assistant {
         deed: Deed,
         cx: &mut Context<Self>,
     ) {
-        if let Err(words) = ground(&open, &deed, cx) {
+        if in_touch::is_read(open.connection.read(cx)) {
+            return self.propose(call, client, open, deed, cx);
+        }
+
+        self.run(call, cx, async move |this, cx| {
+            in_touch::until(&open.connection, in_touch::is_read, cx).await;
+
+            let _the_app_may_be_gone = this.update(cx, |assistant, cx| {
+                assistant.propose(call, client, open, deed, cx);
+            });
+        });
+    }
+
+    fn propose(
+        &mut self,
+        call: Call,
+        client: String,
+        open: Open,
+        deed: Deed,
+        cx: &mut Context<Self>,
+    ) {
+        let unread = in_touch::why_not_read(open.connection.read(cx), &open.called);
+
+        if let Some(words) = unread {
+            return self.refuse(call, words, cx);
+        }
+
+        if let Err(words) = ground(&open.printer, &open.connection, &deed, cx) {
             return self.refuse(call, words, cx);
         }
 
@@ -445,16 +662,14 @@ impl Assistant {
         }
 
         if !takes_a_look_first(&deed) {
-            return self.ask(call, client, &open.printer.name, deed, Facts::default(), cx);
+            return self.ask(call, client, open, deed, Facts::default(), cx);
         }
 
-        let reach = Reach(open.connection.downgrade());
-
         self.run(call, cx, async move |this, cx| {
-            let found = facts(&reach, &deed, cx).await;
+            let found = facts(&open.reach(), &deed, cx).await;
 
             let _the_app_may_be_gone = this.update(cx, |assistant, cx| match found {
-                Ok(facts) => assistant.ask(call, client, &open.printer.name, deed, facts, cx),
+                Ok(facts) => assistant.ask(call, client, open, deed, facts, cx),
                 Err(trouble) => assistant.not_done(call, &trouble, cx),
             });
         });
@@ -464,17 +679,26 @@ impl Assistant {
         &mut self,
         call: Call,
         client: String,
-        printer: &str,
+        open: Open,
         deed: Deed,
         facts: Facts,
         cx: &mut Context<Self>,
     ) {
+        if !self.running.contains_key(&call) {
+            return;
+        }
+
         let asked = self
-            .may_ask(printer, cx)
-            .and_then(|open| ground(&open, &deed, cx).map(|ground| (open, ground)));
+            .saved(&open.printer.address.0, cx)
+            .filter(|printer| printer.assistant != Allowed::Nothing)
+            .ok_or_else(|| UNKNOWN_PRINTER.to_owned())
+            .and_then(|printer| self.may_ask(&printer, cx).map(|()| printer))
+            .and_then(|printer| {
+                ground(&printer, &open.connection, &deed, cx).map(|ground| (printer, ground))
+            });
 
         let (open, ground) = match asked {
-            Ok(asked) => asked,
+            Ok((printer, ground)) => (Open { printer, ..open }, ground),
             Err(words) => return self.refuse(call, words, cx),
         };
         let serial = self.next_question;
@@ -491,20 +715,32 @@ impl Assistant {
                 .name(running.entry, shown(&ground.proposal.title));
         }
 
+        let heeding = [
+            cx.subscribe(&open.connection, |assistant, _, _: &Heard, cx| {
+                assistant.check_the_ground(cx);
+            }),
+            cx.observe(&open.connection, |assistant, _, cx| {
+                assistant.check_the_ground(cx);
+            }),
+        ];
+
         self.next_question += 1;
         self.asking = Some(Asking {
             serial,
             client,
-            printer: open.printer.name,
+            printer: self.desk.read(cx).name_in_full(&open.printer, &open.called),
             stage: Stage::Open,
             ground,
             facts,
             call,
+            way: Way::to(&open.printer),
+            called: open.called,
             address: open.printer.address.0,
-            connection: open.connection.entity_id(),
+            connection: open.connection,
             deed,
             shown_at: cx.background_executor().now(),
             _lapsing: lapsing,
+            _heeding: heeding,
         });
         cx.notify();
     }
@@ -552,15 +788,9 @@ impl Assistant {
         asking.stage = Stage::Checking;
 
         let (call, deed, before) = (asking.call, asking.deed.clone(), asking.facts.clone());
+        let reach = Reach(asking.connection.clone());
 
         self.run(call, cx, async move |this, cx| {
-            let Ok(Some(reach)) = this.update(cx, |assistant, cx| {
-                let connection = assistant.desk.read(cx).connection()?;
-
-                Some(Reach(connection.downgrade()))
-            }) else {
-                return;
-            };
             let executor = cx.background_executor().clone();
 
             let after = facts(&reach, &deed, cx)
@@ -582,12 +812,10 @@ impl Assistant {
     }
 
     fn send(&mut self, serial: u64, cx: &mut Context<Self>) {
-        let Some(connection) = self.desk.read(cx).connection().cloned() else {
-            return self.lapse(serial, CHANGED, cx);
-        };
         let Some(asking) = self.take_the_question(serial) else {
             return;
         };
+        let connection = asking.connection;
         let mut sent = Vec::new();
 
         self.refusals = 0;
@@ -605,9 +833,9 @@ impl Assistant {
                 })),
 
                 Order::Write { root, path, text } => {
-                    let reach = Reach(connection.downgrade());
+                    let reach = Reach(connection);
 
-                    return self.write(asking.call, reach, root, path, text, cx);
+                    return self.write(asking.call, asking.called, reach, (root, path, text), cx);
                 }
             }
         }
@@ -619,8 +847,9 @@ impl Assistant {
 
         self.wait_for_the_printer(
             asking.call,
+            connection,
             sent,
-            "The person allowed it, and the printer did it.",
+            format!("The person allowed it, and {} did it.", asking.called),
             cx,
         );
     }
@@ -628,10 +857,9 @@ impl Assistant {
     fn write(
         &mut self,
         call: Call,
+        called: String,
         reach: Reach,
-        root: super::tools::Root,
-        path: String,
-        text: String,
+        (root, path, text): (Root, String, String),
         cx: &mut Context<Self>,
     ) {
         self.run(call, cx, async move |this, cx| {
@@ -639,8 +867,10 @@ impl Assistant {
 
             let _the_app_may_be_gone = this.update(cx, |assistant, cx| match written {
                 Ok(()) => {
-                    let words =
-                        format!("The person allowed it. {}/{path} is written.", root.name());
+                    let words = format!(
+                        "The person allowed it. {}/{path} is written on {called}.",
+                        root.name()
+                    );
 
                     assistant.finish(call, Reply::done(words), "Allowed and done", cx);
                 }
@@ -658,15 +888,23 @@ impl Assistant {
     fn wait_for_the_printer(
         &mut self,
         call: Call,
+        connection: Entity<Connection>,
         sent: Vec<Result<Asked<Acknowledged>, Trouble>>,
-        done: &'static str,
+        done: String,
         cx: &mut Context<Self>,
     ) {
+        if let Some(running) = self.running.get_mut(&call) {
+            running.reads = None;
+        }
+
         self.run(call, cx, async move |this, cx| {
             let executor = cx.background_executor().clone();
             let answers = all_answers(sent)
                 .with_timeout(ANSWERED_WITHIN, &executor)
                 .await;
+
+            drop(connection);
+
             let (reply, outcome) = match answers {
                 Ok(Ok(())) => (Reply::done(done), "Done"),
 
@@ -699,22 +937,39 @@ impl Assistant {
             cx.notify();
         }
 
-        let connection = self.desk.read(cx).connection().cloned();
-        let followed = self.followed.as_ref().map(|followed| followed.connection);
+        let visible = self.visible(cx);
 
-        if connection.as_ref().map(Entity::entity_id) != followed {
-            self.followed = connection.map(|connection| Followed {
-                connection: connection.entity_id(),
-                _hearing: cx.subscribe(&connection, |assistant, _, _: &Heard, cx| {
-                    assistant.check_the_ground(cx);
-                }),
-                _standing: cx.observe(&connection, |assistant, _, cx| {
-                    assistant.check_the_ground(cx);
-                }),
-            });
-        }
-
+        self.names.learn(&visible);
+        self.refuse_what_is_no_longer_seen(&visible, cx);
         self.check_the_ground(cx);
+
+        let wanted = if self.visitors.is_empty() {
+            Vec::new()
+        } else {
+            visible
+        };
+        let desk = self.desk.clone();
+
+        self.in_touch.keep_up(&desk, &wanted, cx);
+    }
+
+    fn refuse_what_is_no_longer_seen(&mut self, visible: &[SavedPrinter], cx: &mut Context<Self>) {
+        let asked_about = self.asking.as_ref().map(|asking| asking.call);
+        let unseen: Vec<_> = self
+            .running
+            .iter()
+            .filter(|(call, _)| Some(**call) != asked_about)
+            .filter(|(_, running)| {
+                running.reads.as_ref().is_some_and(|address| {
+                    visible.iter().all(|printer| printer.address.0 != *address)
+                })
+            })
+            .map(|(call, _)| *call)
+            .collect();
+
+        for call in unseen {
+            self.refuse(call, UNKNOWN_PRINTER, cx);
+        }
     }
 
     fn check_the_ground(&mut self, cx: &mut Context<Self>) {
@@ -723,18 +978,12 @@ impl Assistant {
         };
 
         let now = self
-            .open_printer(Some(&asking.printer), cx)
-            .and_then(|open| {
-                let is_the_same = open.printer.address.0 == asking.address
-                    && open.connection.entity_id() == asking.connection
-                    && open.printer.assistant == Allowed::Asking;
-
-                if is_the_same {
-                    ground(&open, &asking.deed, cx)
-                } else {
-                    Err(CHANGED.to_owned())
-                }
-            });
+            .saved(&asking.address, cx)
+            .filter(|printer| {
+                printer.assistant == Allowed::Asking && Way::to(printer) == asking.way
+            })
+            .ok_or_else(|| CHANGED.to_owned())
+            .and_then(|printer| ground(&printer, &asking.connection, &asking.deed, cx));
 
         match now {
             Ok(now) if now == asking.ground => {}
@@ -766,72 +1015,133 @@ impl Assistant {
         self.asking.take_if(|asking| asking.serial == serial)
     }
 
-    fn open_printer(&self, name: Option<&str>, cx: &App) -> Result<Open, String> {
-        let desk = self.desk.read(cx);
-        let open = desk
-            .shown()
-            .filter(|printer| printer.assistant != Allowed::Nothing);
-
-        if let Some(name) = name {
-            let named: Vec<_> = desk
-                .printers()
-                .iter()
-                .filter(|printer| printer.assistant != Allowed::Nothing)
-                .filter(|printer| printer.name.trim().eq_ignore_ascii_case(name.trim()))
-                .collect();
-
-            match named[..] {
-                [] => return Err(UNKNOWN_PRINTER.to_owned()),
-                [only] if Some(only) == open => {}
-
-                [only] => {
-                    return Err(format!(
-                        "{} is not open in tiller's window, and only the printer that is open can \
-                         be read or used. Ask the person to open it.",
-                        only.name
-                    ));
-                }
-
-                _ => return Err(SAME_NAMES.to_owned()),
-            }
-        }
-
-        match (open, desk.connection()) {
-            (Some(printer), Some(connection)) => Ok(Open {
-                printer: printer.clone(),
-                connection: connection.clone(),
-            }),
-
-            _ => Err(NO_PRINTER_OPEN.to_owned()),
-        }
-    }
-
-    fn with_the_open_printer<T>(&self, cx: &App, look: impl Fn(Option<&Session>) -> T) -> T {
-        match self.open_printer(None, cx) {
-            Ok(open) => open.connection.read(cx).read(|session| look(Some(session))),
-            Err(_) => look(None),
-        }
-    }
-
-    fn printers(&self, cx: &App) -> Reply {
-        let desk = self.desk.read(cx);
-        let open = desk.shown().map(|printer| printer.address.0.clone());
-
-        let printers: Vec<_> = desk
+    fn visible(&self, cx: &App) -> Vec<SavedPrinter> {
+        self.desk
+            .read(cx)
             .printers()
             .iter()
             .filter(|printer| printer.assistant != Allowed::Nothing)
+            .cloned()
+            .collect()
+    }
+
+    fn saved(&self, address: &Address, cx: &App) -> Option<SavedPrinter> {
+        self.desk
+            .read(cx)
+            .printers()
+            .iter()
+            .find(|printer| printer.address.0 == *address)
+            .cloned()
+    }
+
+    fn named(&self, name: &str, cx: &App) -> Result<SavedPrinter, String> {
+        let visible = self.visible(cx);
+
+        self.names
+            .find(name, &visible)
+            .cloned()
+            .map_err(|missing| match missing {
+                NotFound::Unknown => UNKNOWN_PRINTER.to_owned(),
+                NotFound::Several => format!("{SAME_NAMES}: {}.", self.names.all(&visible)),
+            })
+    }
+
+    fn to_look_at(&self, name: Option<&str>, cx: &App) -> Result<SavedPrinter, String> {
+        match name {
+            Some(name) => self.named(name, cx),
+
+            None => self
+                .desk
+                .read(cx)
+                .shown()
+                .filter(|printer| printer.assistant != Allowed::Nothing)
+                .cloned()
+                .ok_or_else(|| NO_PRINTER_OPEN.to_owned()),
+        }
+    }
+
+    fn to_stop(&self, name: Option<&str>, cx: &App) -> Result<SavedPrinter, String> {
+        let visible = self.visible(cx);
+        let meant = match (name, &visible[..]) {
+            (_, []) => return Err(NO_PRINTER.to_owned()),
+            (Some(name), _) => self.names.find(name, &visible).ok(),
+            (None, [only]) => Some(only),
+            (None, _) => None,
+        };
+
+        meant
+            .cloned()
+            .ok_or_else(|| format!("{NOTHING_STOPPED}: {}.", self.names.all(&visible)))
+    }
+
+    pub fn asks_about_another_printer(&self, cx: &App) -> bool {
+        let shown = self.desk.read(cx).shown();
+
+        self.asking
+            .as_ref()
+            .is_some_and(|asking| shown.is_none_or(|printer| printer.address.0 != asking.address))
+    }
+
+    fn list(&mut self, call: Call, cx: &mut Context<Self>) {
+        let desk = self.desk.clone();
+        let mut unheard = Vec::new();
+
+        for printer in self.visible(cx) {
+            if let Ok(connection) = self.in_touch.reach(&desk, &printer, cx)
+                && !in_touch::is_known_to_answer(connection.read(cx))
+            {
+                unheard.push(connection);
+            }
+        }
+
+        if unheard.is_empty() {
+            let reply = self.printers(cx);
+
+            return self.finish(call, reply, "Answered", cx);
+        }
+
+        self.run(call, cx, async move |this, cx| {
+            let executor = cx.background_executor().clone();
+            let given_up_at = executor.now() + SETTLED_WITHIN;
+
+            for connection in unheard {
+                let left = given_up_at.saturating_duration_since(executor.now());
+
+                let _it_is_listed_as_it_stands =
+                    in_touch::until(&connection, in_touch::is_known_to_answer, cx)
+                        .with_timeout(left, &executor)
+                        .await;
+            }
+
+            let _the_app_may_be_gone = this.update(cx, |assistant, cx| {
+                let reply = assistant.printers(cx);
+
+                assistant.finish(call, reply, "Answered", cx);
+            });
+        });
+    }
+
+    fn printers(&mut self, cx: &mut Context<Self>) -> Reply {
+        let visible = self.visible(cx);
+        let desk = self.desk.clone();
+        let open = desk
+            .read(cx)
+            .shown()
+            .map(|printer| printer.address.0.clone());
+
+        let printers: Vec<_> = visible
+            .iter()
             .map(|printer| {
-                let is_open = Some(&printer.address.0) == open.as_ref();
-                let state = desk.connection().filter(|_| is_open).map(|connection| {
-                    connection
-                        .read(cx)
-                        .read(|session| session.summary().headline)
-                });
+                let state = self
+                    .in_touch
+                    .reach(&desk, printer, cx)
+                    .map_or("No connection", |connection| {
+                        in_touch::in_short(connection.read(cx))
+                    });
 
                 serde_json::json!({
-                    "name": printer.name,
-                    "is_open_in_the_window": is_open,
+                    "name": self.names.called(printer, &visible),
+                    "is_open_in_the_window": Some(&printer.address.0) == open.as_ref(),
                     "state": state,
                     "you_may": match printer.assistant {
                         Allowed::Nothing => "nothing",
@@ -844,11 +1154,13 @@ impl Assistant {
             .collect();
 
         if printers.is_empty() {
-            return Reply::refused(NO_PRINTER_OPEN);
+            return Reply::refused(NO_PRINTER);
         }
 
-        Reply::done("The printers tiller lets you see. Only the open one can be read or used.")
-            .with(serde_json::json!({"printers": printers}))
+        Reply::done(
+            "The printers tiller lets you see. Each can be read, whichever is open: use its name as it stands here.",
+        )
+        .with(serde_json::json!({"printers": printers}))
     }
 
     fn run(
@@ -879,7 +1191,18 @@ impl Assistant {
         } else {
             outcome
         };
+        let visible = self.visible(cx);
+
+        let about = visible
+            .iter()
+            .find(|printer| Some(&printer.address.0) == running.about.as_ref())
+            .map(|printer| self.names.called(printer, &visible));
         let reply = reply.fit_to_leave(&self.desk.read(cx).secrets(cx));
+
+        let reply = match about {
+            Some(called) => reply.naming(&shown(&called)),
+            None => reply,
+        };
 
         if let Some(task) = running.task {
             task.detach();
@@ -915,10 +1238,15 @@ impl Assistant {
     }
 }
 
-fn ground(open: &Open, deed: &Deed, cx: &App) -> Result<Ground, String> {
-    open.connection
+fn ground(
+    printer: &SavedPrinter,
+    connection: &Entity<Connection>,
+    deed: &Deed,
+    cx: &App,
+) -> Result<Ground, String> {
+    connection
         .read(cx)
-        .read(|session| Ground::of(deed, session, open.printer.assistant_gcode))
+        .read(|session| Ground::of(deed, session, printer.assistant_gcode))
 }
 
 fn takes_a_look_first(deed: &Deed) -> bool {

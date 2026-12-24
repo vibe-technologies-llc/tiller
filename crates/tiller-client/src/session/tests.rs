@@ -1,3 +1,4 @@
+mod extent;
 mod klipper;
 mod signing_in;
 mod users;

@@ -41,11 +41,34 @@ client <-stdio, MCP-> bridge.rs + mcp.rs <-the app's door-> visitors.rs -> host.
 - `Allowed` for each printer: `Nothing`, `Reading` (the default), `Asking`. **There is no level that acts unasked, and none is to
   be added.** `assistant_gcode` is a switch beside `Asking` and falls with it. The whole is off by default.
 - **A printer at `Nothing` is refused in the words for one that does not exist.**
-- **Tools use only the printer open in the window** (`desktop.md`), even on All printers. The other tiles have no
-  tools. Acting tools name the printer so a person who switched meanwhile is never asked about another.
+  No tool lists it, and naming it opens no connection. One set to `Nothing` meanwhile ends what is read or asked of it.
 - **The emergency stop goes without a question at `Reading` and `Asking`**, past the limits on calls and an open question. It is
   the one tool that passes over arguments it does not know: a stop is not refused for one word too many.
+- **A stop never picks a printer.** Left out, the name means the only visible one; with several, or with a name that fits none, it is
+  refused at once and names them, also where one is open in the window. It waits up to `SETTLED_WITHIN` for a connection only
+  just being opened, and one out of reach is said not to have been stopped. It is never sent later.
 - **It is the desktop app's alone.** A browser and a phone run nothing that an assistant's client could start.
+
+# Which printer
+
+- **Reading tools take a name or mean the printer open in the window; acting tools have to name one.** Every answer says which it
+  is about, in `printer` or in its words (`Reply::naming`), refusals too, but none once that printer may no longer be seen. The two about G-code itself take one for its macros and answer without any.
+- **Each visible printer is followed over one lean connection while an assistant is connected** (`in_touch.rs`), the one of
+  `Desk::follow` that the tray and the overview share, so nothing is opened a second time where they follow it already. A stop
+  goes at once, and the list has a state for each.
+- **A tool that reads or asks widens that connection over the same socket** (`Session::read_everything`, `apps.md`), and
+  `READ_NO_MORE_AFTER` the last use, or when the assistant leaves, it is narrowed again. Rejected: a full session for each printer
+  all the time costs every host the whole status four times a second for something seldom asked, and a lean session with
+  single questions beside it has no job, macros or limits to work out a `Ground` from, so a question could not lapse by itself.
+  Closing the lean one to open a full one would lose what is under way.
+- **A question, and an order until it is answered, hold the connection they began on.** A person who opens or leaves that printer
+  meanwhile gets the window's own; there are two for as long as the question stands, and no press is lost with either.
+- **Nothing asks for a secret because of an assistant**: a printer that wants a key or a sign-in not in memory is told as that, and
+  the person opens it once (`desktop.md`).
+- **Printers of one name get numbers**, “Ender (1)” and “Ender (2)”, kept while tiller runs and never given to another
+  (`names.rs`). Only visible ones count, so a number betrays no hidden one. The bare name is refused with the full ones. The person sees the
+  address beside the name wherever any saved printer shares it; the assistant never gets an address.
+- **The limits hold over all printers together**, and the record names the printer, also for what was refused.
 
 - **An assistant may read the bed mesh but is offered no `MeshDeed`.** Measuring sends the nozzle to the bed, which somebody has to have
   cleared, and a wrong profile shows only in the next first layer.
@@ -59,9 +82,14 @@ client <-stdio, MCP-> bridge.rs + mcp.rs <-the app's door-> visitors.rs -> host.
   if it would ask another by then (`apps.md`). The assistant is told so; the person is not asked anew.
 - `Start` and `WriteFile` also look at the files, before the question and again after the yes, since the print file may be another one
   by then or the new one exist.
+- **It begins with the name of its printer**, says so if that is not the one open in the window, and changes neither printer nor page when it
+  is allowed. Its ground is that printer's alone: what another does leaves it standing.
+- **With no window nobody is asked.** A deed is refused at once, and closing the last window withdraws an open question without counting
+  it as a refusal. A notification says so once (`Herald::an_assistant_found_nobody`), if notifications are on; pressing it only opens the
+  window. Nothing can be allowed from it, since it shows neither the script nor what changed.
 - **It takes no focus, stands above dialogs, and `Allow` is dead for the first second.** Each question has focus handles of its own:
   an Enter still held from the last one finds nothing.
-- The line above it begins with “An assistant asks”, before the name the client gives itself, which may be any. A text that does
+- The line under the name begins with “An assistant asks”, before the name the client gives itself, which may be any. A text that does
   not fit says how many lines it has: what matters could stand below the edge.
 - One at a time, ten in five minutes, 45 seconds each, which is less than the minute clients wait for a tool. Two that were
   refused or ran out in a row end it until a person presses “Let it ask again”. One that lapsed by itself does not count.

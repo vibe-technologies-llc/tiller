@@ -7,6 +7,7 @@ pub struct Entry {
     pub serial: u64,
     pub at: Duration,
     pub client: String,
+    pub printer: Option<String>,
     pub asked: String,
     pub outcome: Option<String>,
 }
@@ -26,6 +27,7 @@ impl Record {
             serial,
             at,
             client,
+            printer: None,
             asked,
             outcome: None,
         });
@@ -36,6 +38,12 @@ impl Record {
     pub fn name(&mut self, serial: u64, asked: String) {
         if let Some(entry) = self.entry(serial) {
             entry.asked = asked;
+        }
+    }
+
+    pub fn is_about(&mut self, serial: u64, printer: String) {
+        if let Some(entry) = self.entry(serial) {
+            entry.printer = Some(printer);
         }
     }
 

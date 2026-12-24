@@ -38,6 +38,7 @@ pub enum Topic {
     Units,
     Updates,
     UpdateSteps,
+    Extent,
 }
 
 #[derive(Clone, Debug)]

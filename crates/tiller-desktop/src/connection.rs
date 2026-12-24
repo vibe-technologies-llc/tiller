@@ -299,6 +299,14 @@ impl Connection {
         self.link.sign_out()
     }
 
+    pub fn read_everything(&self) {
+        self.link.read_everything();
+    }
+
+    pub fn read_the_overview_only(&self) {
+        self.link.read_the_overview_only();
+    }
+
     pub fn read_prints(&self, reach: Reach) {
         self.link.read_prints(reach);
     }

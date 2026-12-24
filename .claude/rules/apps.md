@@ -90,6 +90,9 @@ browser has every control someone in the native app has.
   or the start of the watch if it never answered.
 - **`SessionOptions::overview_only`** subscribes to the fields for state, progress, time left, temperatures and filament sensors.
   Identity and signing in still apply. No files, console, history, cameras or timer for recording temperatures.
+- **It can be widened and narrowed while connected**: `Session::read_everything` and `read_the_overview_only` subscribe anew on the same
+  socket and leave what is under way alone. `has_read_everything` says that what a page needs has come, also where Klipper is not
+  running, and `Topic::Extent` tells the moment.
 - **A question names the printer when there is more than one.** Changing printers dismisses it. A press and
   its answer stay with the connection that took it, even when the owner has opened another in the meantime.
 

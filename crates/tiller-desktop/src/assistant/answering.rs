@@ -19,6 +19,36 @@ use crate::{
 
 const LONGEST_IN_SHORT: usize = 80;
 
+pub fn from_the_reference(whose: Option<(&str, &Session)>, look: &Look) -> Option<Reply> {
+    let whose = whose.filter(|(_, session)| session.knows_everything());
+    let reference = || reading::reference(whose.map(|(_, session)| session));
+
+    let (words, mut data) = match look {
+        Look::Explain(gcode) => (
+            "Explained by tiller's own reference.",
+            reading::explained(&reference(), gcode),
+        ),
+
+        Look::Search(words) => (
+            "From tiller's own reference.",
+            reading::found(&reference(), words),
+        ),
+
+        _ => return None,
+    };
+
+    let words = match whose {
+        Some((printer, _)) => {
+            data["printer"] = json!(printer);
+            format!("{words} The macros are those of {printer}. Nothing was run.")
+        }
+
+        None => format!("{words} Nothing was run."),
+    };
+
+    Some(Reply::done(words).with(data))
+}
+
 pub fn at_once(session: &Session, look: &Look) -> Option<Result<Value, Trouble>> {
     Some(Ok(match look {
         Look::State => reading::state(session),
@@ -45,7 +75,9 @@ pub fn at_once(session: &Session, look: &Look) -> Option<Result<Value, Trouble>>
         | Look::Files { .. }
         | Look::Details { .. }
         | Look::Check { .. }
-        | Look::File { .. } => return None,
+        | Look::File { .. }
+        | Look::Explain(_)
+        | Look::Search(_) => return None,
     }))
 }
 
@@ -83,7 +115,7 @@ pub async fn after_asking(reach: Reach, look: Look, cx: &mut AsyncApp) -> Result
 
             let metadata = reach.ask(&GetMetadata { filename: file }, cx).await?;
 
-            reach.look(|session| reading::details(session, &metadata), cx)
+            Ok(reach.look(|session| reading::details(session, &metadata), cx))
         }
 
         Look::Check { file, start, count } => {
@@ -101,7 +133,9 @@ pub async fn after_asking(reach: Reach, look: Look, cx: &mut AsyncApp) -> Result
         | Look::Temperatures { .. }
         | Look::Console { .. }
         | Look::Macros { .. }
-        | Look::Mesh => Err(Trouble::ours("The question was asked the wrong way round.")),
+        | Look::Mesh
+        | Look::Explain(_)
+        | Look::Search(_) => Err(Trouble::ours("The question was asked the wrong way round.")),
     }
 }
 
@@ -125,9 +159,9 @@ pub fn in_short(tool: Tool, request: &Request) -> String {
         Request::Look { at, .. } => match at {
             Look::Details { file } | Look::Check { file, .. } => Some(file.clone()),
             Look::File { root, file, .. } => Some(format!("{}/{file}", root.name())),
+            Look::Search(words) => Some(words.clone()),
             _ => None,
         },
-        Request::Search(words) => Some(words.clone()),
         _ => None,
     };
 

@@ -1,12 +1,13 @@
 use std::{cell::Cell, future::ready};
 
 use gpui::WindowDecorations;
+use serde_json::Value;
 use tiller_client::TidingKind;
 use tiller_link::{Address, Authorities};
 use tiller_tray::{Bus, PretendDesktop, ShownNotice};
 
-use super::*;
-use crate::{desk::NewPrinter, window::TheWindow};
+use super::{assistant::Client, *};
+use crate::{desk::NewPrinter, preferences::Allowed, window::TheWindow};
 
 const ENOUGH_ROUNDS_FOR_A_NOTICE: usize = 40;
 
@@ -415,4 +416,129 @@ fn settings_of_this_computer_are_changed_on_their_card_and_kept(cx: &mut TestApp
 
     assert!(saved.contains("tells = false"), "{saved}");
     assert!(saved.contains("tells_failed = true"), "{saved}");
+}
+
+fn answer(app: &mut App, client: &Client) -> Value {
+    let mut answer = None;
+
+    app.until("the assistant is answered", |_| {
+        answer = client.heard.try_recv().ok();
+        answer.is_some()
+    });
+
+    serde_json::from_str(&answer.unwrap()).unwrap()
+}
+
+fn an_assistant_at(app: &mut App, servers: &[&Server]) -> Client {
+    let desk = app.desk.clone();
+
+    app.cx.update(|cx| {
+        desk.update(cx, |desk, cx| {
+            for server in servers {
+                desk.allow_an_assistant(&server.address(), Allowed::Asking, cx);
+            }
+
+            desk.let_an_assistant_in(true, cx);
+        });
+    });
+
+    let client = Client::knock(|visitor| {
+        app.cx.update(|cx| {
+            TheWindow::assistant(cx).update(cx, |assistant, cx| assistant.welcome(visitor, cx));
+        });
+    });
+
+    assert_eq!(client.heard.recv().unwrap(), "welcome");
+    client
+}
+
+#[gpui::test]
+fn an_assistant_that_finds_the_window_closed_is_refused_and_it_is_told_once(
+    cx: &mut TestAppContext,
+) {
+    let desktop = PretendDesktop::with_a_tray();
+    let first = Server::equipped("printing");
+    let second = Server::equipped("printing");
+    let about_the_second = json!({"printer": "Printer 1"});
+
+    let mut app = App::open(cx, &desktop, &[&first, &second], TOLD_ALREADY);
+
+    app.until_the_tray_says(&desktop, "Printer 1: Printing");
+    app.close_the_window();
+
+    let mut client = an_assistant_at(&mut app, &[&first, &second]);
+
+    for _ in 0..2 {
+        client.ask("pause_print", &about_the_second);
+
+        let refused = answer(&mut app, &client)["reply"].clone();
+
+        assert_eq!(refused["is_refusal"], true);
+        assert!(
+            refused["words"]
+                .as_str()
+                .unwrap()
+                .contains("window is closed")
+        );
+    }
+
+    client.ask("get_printer_state", &about_the_second);
+
+    assert_eq!(
+        answer(&mut app, &client)["reply"]["data"]["printer"],
+        "Printer 1"
+    );
+
+    let notice = app.the_only_notice(&desktop);
+
+    assert_eq!(notice.title, "An assistant wanted to ask you something");
+    assert!(notice.body.contains("Printer 1"));
+
+    desktop.presses_the_notice(notice.id);
+    app.until("the window is back", |app| app.cx.windows().len() == 1);
+
+    assert_eq!(app.shown(), Some(first.address()));
+    assert_eq!(first.heard("printer.print.pause"), 0);
+    assert_eq!(second.heard("printer.print.pause"), 0);
+}
+
+#[gpui::test]
+fn closing_the_window_withdraws_the_question_and_tells_it(cx: &mut TestAppContext) {
+    let desktop = PretendDesktop::with_a_tray();
+    let first = Server::equipped("printing");
+    let second = Server::equipped("printing");
+
+    let mut app = App::open(cx, &desktop, &[&first, &second], TOLD_ALREADY);
+
+    app.until_the_tray_says(&desktop, "Printer 1: Printing");
+
+    let mut client = an_assistant_at(&mut app, &[&first, &second]);
+
+    client.ask("pause_print", &json!({"printer": "Printer 1"}));
+    app.until("the question is open", |app| {
+        app.cx
+            .read(|cx| TheWindow::assistant(cx).read(cx).asking().is_some())
+    });
+    app.close_the_window();
+
+    let refused = answer(&mut app, &client)["reply"].clone();
+    let notice = app.the_only_notice(&desktop);
+
+    assert_eq!(refused["is_refusal"], true);
+    assert!(
+        refused["words"]
+            .as_str()
+            .unwrap()
+            .contains("window was closed")
+    );
+
+    desktop.presses_the_notice(notice.id);
+    app.until("the window is back", |app| app.cx.windows().len() == 1);
+
+    let is_asked = app
+        .cx
+        .read(|cx| TheWindow::assistant(cx).read(cx).asking().is_some());
+
+    assert!(!is_asked);
+    assert_eq!(second.heard("printer.print.pause"), 0);
 }

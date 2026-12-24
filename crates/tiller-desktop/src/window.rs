@@ -5,7 +5,7 @@ use gpui::{
 use tiller_tray::Bus;
 
 use crate::{
-    assistant::Assistant,
+    assistant::{Assistant, Unasked},
     desk::{Departure, Desk},
     herald::Herald,
     instance::{Knock, Knocks},
@@ -42,6 +42,16 @@ impl TheWindow {
         let assistant = cx.new(|cx| Assistant::new(desk.clone(), cx));
         let herald = cx.new(|cx| Herald::new(desk.clone(), bus, cx));
 
+        cx.subscribe(&assistant, {
+            let herald = herald.clone();
+
+            move |_, Unasked { printer }, cx| {
+                herald.update(cx, |herald, cx| {
+                    herald.an_assistant_found_nobody(printer, cx);
+                });
+            }
+        })
+        .detach();
         cx.set_global(Self {
             desk,
             assistant,
@@ -93,6 +103,11 @@ impl TheWindow {
 
             State::Open(_) | State::Closed => open(Shown::Page(page), cx),
         }
+    }
+
+    #[cfg(test)]
+    pub fn assistant(cx: &App) -> Entity<Assistant> {
+        cx.global::<Self>().assistant.clone()
     }
 
     pub fn quit(cx: &mut App) {

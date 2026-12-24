@@ -719,17 +719,35 @@ impl Desk {
         }
     }
 
-    pub fn secrets(&self, cx: &App) -> Vec<String> {
-        let in_use = self
-            .connection
-            .as_ref()
-            .and_then(|connection| connection.read(cx).credential());
+    pub fn name_in_full(&self, printer: &SavedPrinter, name: &str) -> String {
+        let is_shared = self.printers().iter().any(|other| {
+            other.address != printer.address
+                && other.name.trim().to_lowercase() == printer.name.trim().to_lowercase()
+        });
 
-        let pass_in_use = self
-            .connection
-            .as_ref()
-            .and_then(|connection| connection.read(cx).pass());
-        let passes = self.passes.values().chain(&pass_in_use).flat_map(|pass| {
+        if is_shared {
+            format!("{name} · {}", printer.address.0)
+        } else {
+            name.to_owned()
+        }
+    }
+
+    pub fn secrets(&self, cx: &App) -> Vec<String> {
+        let connections: Vec<_> = self
+            .watched
+            .values()
+            .filter_map(|watched| watched.connection.upgrade())
+            .chain(self.connection.clone())
+            .collect();
+        let in_use = connections
+            .iter()
+            .filter_map(|connection| connection.read(cx).credential());
+
+        let passes_in_use: Vec<_> = connections
+            .iter()
+            .filter_map(|connection| connection.read(cx).pass())
+            .collect();
+        let passes = self.passes.values().chain(&passes_in_use).flat_map(|pass| {
             pass.secrets()
                 .map(|secret| secret.reveal().to_owned())
                 .collect::<Vec<_>>()
@@ -1244,7 +1262,10 @@ impl Desk {
     }
 
     fn connect_anew(&mut self, cx: &mut Context<Self>) {
-        self.connection = None;
+        if let Some(connection) = self.connection.take() {
+            connection.read(cx).close();
+        }
+
         self.connect(cx);
     }
 

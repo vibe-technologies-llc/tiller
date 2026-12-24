@@ -29,6 +29,9 @@ const IT_STAYS: &str = "tiller is still here";
 const HOW_IT_STAYS: &str = "It stays in the tray and tells you about your prints. Quit in its menu \
                             ends it, and Settings has a switch for this.";
 
+const AN_ASSISTANT_WAITS: &str = "An assistant wanted to ask you something";
+const HOW_IT_CAN_ASK: &str = "Nothing was done. Open tiller, and it can ask again.";
+
 pub struct Herald {
     desk: Entity<Desk>,
     tray: Option<Tray>,
@@ -107,6 +110,18 @@ impl Herald {
             false,
             cx,
         );
+    }
+
+    pub fn an_assistant_found_nobody(&mut self, printer: &str, cx: &mut Context<Self>) {
+        if self.desk.read(cx).background().tells {
+            self.announce(
+                None,
+                AN_ASSISTANT_WAITS.to_owned(),
+                format!("It was about {printer}. {HOW_IT_CAN_ASK}"),
+                false,
+                cx,
+            );
+        }
     }
 
     pub fn a_notice_was_pressed(&mut self, tag: &str, cx: &mut Context<Self>) {

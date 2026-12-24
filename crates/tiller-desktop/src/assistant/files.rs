@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use gpui::{AsyncApp, WeakEntity};
+use gpui::{AsyncApp, Entity};
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 use serde_json::{Value, json};
 use tiller_client::{CallError, Session, SessionError, with_token};
@@ -111,17 +111,11 @@ pub struct PrintFile {
 }
 
 #[derive(Clone)]
-pub struct Reach(pub WeakEntity<Connection>);
+pub struct Reach(pub Entity<Connection>);
 
 impl Reach {
-    pub fn look<T>(
-        &self,
-        look: impl FnOnce(&Session) -> T,
-        cx: &mut AsyncApp,
-    ) -> Result<T, Trouble> {
-        self.0
-            .read_with(cx, |connection, _| connection.read(look))
-            .map_err(|_| Trouble::ours(UNREACHABLE))
+    pub fn look<T>(&self, look: impl FnOnce(&Session) -> T, cx: &mut AsyncApp) -> T {
+        self.0.read_with(cx, |connection, _| connection.read(look))
     }
 
     pub async fn ask<C: Call>(&self, call: &C, cx: &mut AsyncApp) -> Result<C::Reply, Trouble>
@@ -130,7 +124,6 @@ impl Reach {
     {
         self.0
             .update(cx, |connection, _| connection.ask(call))
-            .map_err(|_| Trouble::ours(UNREACHABLE))?
             .map_err(|problem| Trouble::of_a_session(&problem))?
             .answer()
             .await
@@ -171,7 +164,7 @@ impl Reach {
     pub async fn check(&self, file: &str, cx: &mut AsyncApp) -> Result<FileCheck, Trouble> {
         fits_a_root(file).map_err(Trouble::Ours)?;
 
-        if !self.look(Session::checks_files, cx)? {
+        if !self.look(Session::checks_files, cx) {
             return Err(Trouble::ours(NO_CHECKS));
         }
 
@@ -334,7 +327,7 @@ impl Reach {
         largest: usize,
         cx: &mut AsyncApp,
     ) -> Result<Vec<u8>, Trouble> {
-        let path = if self.look(Session::needs_a_token, cx)? {
+        let path = if self.look(Session::needs_a_token, cx) {
             match self.ask(&GetOneShotToken {}, cx).await {
                 Ok(token) => with_token(&path, &token),
                 Err(Trouble::Theirs(_)) => path,
@@ -343,14 +336,11 @@ impl Reach {
         } else {
             path
         };
-        let (address, vouching, pass) = self
-            .0
-            .read_with(cx, |connection, _| {
-                let (address, pass) = connection.is_answering_at();
+        let (address, vouching, pass) = self.0.read_with(cx, |connection, _| {
+            let (address, pass) = connection.is_answering_at();
 
-                (address.clone(), connection.vouching(), pass)
-            })
-            .map_err(|_| Trouble::ours(UNREACHABLE))?;
+            (address.clone(), connection.vouching(), pass)
+        });
 
         let fetch = Fetch::start(Wanted {
             address,

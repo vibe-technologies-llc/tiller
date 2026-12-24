@@ -5,6 +5,7 @@ use serde_json::{Map, Value, json};
 
 use self::schema::{
     a_choice, a_count, a_number, a_text, an_object, printer_optional, printer_required,
+    printer_to_stop,
 };
 
 macro_rules! tools {
@@ -65,8 +66,6 @@ pub enum Kind {
 pub enum Request {
     ListPrinters,
     Look { printer: Option<String>, at: Look },
-    Explain(String),
-    Search(String),
     Act { printer: String, deed: Deed },
     Stop { printer: Option<String> },
 }
@@ -112,6 +111,17 @@ pub enum Look {
         start: usize,
         count: usize,
     },
+    Explain(String),
+    Search(String),
+}
+
+impl Look {
+    pub fn needs_everything(&self) -> bool {
+        matches!(
+            self,
+            Self::Temperatures { .. } | Self::Console { .. } | Self::Mesh | Self::Macros { .. }
+        )
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -186,7 +196,7 @@ struct OfAPrinter {
 
 #[derive(Deserialize)]
 struct StopWhateverElseIsSaid {
-    printer: Option<String>,
+    printer: Option<Value>,
 }
 
 #[derive(Deserialize)]
@@ -274,12 +284,14 @@ struct MacrosOf {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Written {
+    printer: Option<String>,
     gcode: String,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Searched {
+    printer: Option<String>,
     words: String,
 }
 
@@ -428,8 +440,9 @@ impl Tool {
         match self {
             Self::ListPrinters => {
                 "Names the printers tiller knows and lets you see, what you may do with each, and \
-                 which one is open in its window. Start here. Every other tool works only on the \
-                 printer that is open; only the person can open another one."
+                 which one is open in its window. Start here. Every other tool takes one of these \
+                 names as it stands, whichever printer is open. Printers with the same name get \
+                 a number: ask the person which one they mean."
             }
 
             Self::GetPrinterState => {
@@ -471,7 +484,7 @@ impl Tool {
 
             Self::GetFileDetails => {
                 "Gives what the slicer wrote into a print file (temperatures, nozzle, heights in \
-                 mm, filament, estimated time) beside what the open printer can do, with what does \
+                 mm, filament, estimated time) beside what the printer can do, with what does \
                  not fit named. Use it before suggesting to start a file. It cannot tell whether \
                  the bed is clear or which filament is loaded: ask the person."
             }
@@ -509,7 +522,8 @@ impl Tool {
             Self::ExplainGcode => {
                 "Explains lines of G-code or Klipper commands word by word, by tiller's own \
                  reference: what each does, its parameters with units, and whether Klipper takes \
-                 it at all. Better than memory, since Klipper differs from Marlin. Nothing is run."
+                 it at all. Better than memory, since Klipper differs from Marlin. Knows the macros of the \
+                 printer that is named. Nothing is run."
             }
 
             Self::SearchGcodeReference => {
@@ -585,7 +599,8 @@ impl Tool {
                 "Stops the printer at once: heaters and motors go off, and the print is lost. Use \
                  it only when there is danger to people or the machine right now, such as fire, \
                  smoke, a crash or a heater out of control, or when the person tells you to. The \
-                 one tool that acts without asking anybody. Not for ending or pausing a print. \
+                 one tool that acts without asking anybody. Name the printer: with several, \
+                 nothing is stopped until it is clear which one. Not for ending or pausing a print. \
                  Afterwards a person has to restart Klipper."
             }
         }
@@ -725,18 +740,24 @@ impl Tool {
 
             Self::ExplainGcode => an_object(
                 &["gcode"],
-                &[(
-                    "gcode",
-                    a_text("One or a few lines, as in a file or macro."),
-                )],
+                &[
+                    printer_optional(),
+                    (
+                        "gcode",
+                        a_text("One or a few lines, as in a file or macro."),
+                    ),
+                ],
             ),
 
             Self::SearchGcodeReference => an_object(
                 &["words"],
-                &[(
-                    "words",
-                    a_text("What the command should do, or part of its name."),
-                )],
+                &[
+                    printer_optional(),
+                    (
+                        "words",
+                        a_text("What the command should do, or part of its name."),
+                    ),
+                ],
             ),
 
             Self::PausePrint | Self::ResumePrint | Self::CancelPrint => {
@@ -841,7 +862,7 @@ impl Tool {
                 ],
             ),
 
-            Self::EmergencyStop => an_object(&[], &[printer_optional()]),
+            Self::EmergencyStop => an_object(&[], &[printer_to_stop()]),
         }
     }
 
@@ -1010,10 +1031,16 @@ impl Tool {
                 )
             }
 
-            Self::ExplainGcode => Request::Explain(short(read::<Written>(arguments)?.gcode)?),
+            Self::ExplainGcode => {
+                let Written { printer, gcode } = read(arguments)?;
+
+                look(printer, Look::Explain(short(gcode)?))
+            }
 
             Self::SearchGcodeReference => {
-                Request::Search(short(read::<Searched>(arguments)?.words)?)
+                let Searched { printer, words } = read(arguments)?;
+
+                look(printer, Look::Search(short(words)?))
             }
 
             Self::PausePrint => act(read::<ToAPrinter>(arguments)?.printer, Deed::Pause),
@@ -1098,7 +1125,12 @@ impl Tool {
             }
 
             Self::EmergencyStop => Request::Stop {
-                printer: read::<StopWhateverElseIsSaid>(arguments)?.printer,
+                printer: read::<StopWhateverElseIsSaid>(arguments)?
+                    .printer
+                    .map(|printer| match printer {
+                        Value::String(name) => name,
+                        no_name => no_name.to_string(),
+                    }),
             },
         })
     }

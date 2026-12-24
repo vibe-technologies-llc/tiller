@@ -26,6 +26,7 @@ const ROW: f32 = 21.0;
 const LETTERS_IN_A_ROW: usize = 60;
 const BETWEEN_COUNTS: Duration = Duration::from_millis(500);
 const NOT_YET: &str = "Read it first. It can be pressed in a moment.";
+const NOT_THE_OPEN_ONE: &str = "This is not the printer open in the window.";
 const MACRO_DOES: &str = "What the macro does";
 
 pub struct AssistantAsks {
@@ -176,19 +177,49 @@ fn what_a_macro_does(text: &str, skin: Skin) -> impl IntoElement {
         .child(a_text("assistant-macro", text, TALLEST_MACRO, skin))
 }
 
+fn for_which_printer(printer: &str, who: String, is_another: bool, skin: Skin) -> impl IntoElement {
+    let printer = div()
+        .debug_selector(|| format!("asked for {printer}"))
+        .text_size(px(16.0))
+        .font_weight(FontWeight::SEMIBOLD)
+        .child(printer.to_owned());
+    let another = is_another.then(|| {
+        div()
+            .debug_selector(|| "asked-for-another".to_owned())
+            .text_size(px(13.0))
+            .text_color(skin.muted)
+            .child(NOT_THE_OPEN_ONE)
+    });
+
+    div()
+        .flex()
+        .gap(px(8.0))
+        .child(Glyph::new(Icon::Assistant).colour(skin.warning))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .flex_col()
+                .child(printer)
+                .children(another)
+                .child(div().text_color(skin.warning).truncate().child(who)),
+        )
+}
+
 impl Render for AssistantAsks {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let skin = Skin::of(cx);
         let now = cx.background_executor().now();
-        let Some(asking) = self.assistant.read(cx).asking() else {
+        let assistant = self.assistant.read(cx);
+        let is_another = assistant.asks_about_another_printer(cx);
+        let Some(asking) = assistant.asking() else {
             return div();
         };
 
         let proposal = asking.proposal().clone();
-        let who = format!(
-            "An assistant asks, for {} · {}",
-            asking.printer, asking.client
-        );
+        let printer = asking.printer.clone();
+        let who = format!("An assistant asks · {}", asking.client);
         let title = shown(&proposal.title);
         let words = match asking.about_the_file() {
             Some(facts) => format!("{} {}.", proposal.words, shown(facts)),
@@ -200,7 +231,7 @@ impl Render for AssistantAsks {
             .id("assistant-asks")
             .debug_selector(|| "assistant-asks".to_owned())
             .role(Role::Alert)
-            .aria_label(format!("{who}: {title}"))
+            .aria_label(format!("{printer}: {title} {who}"))
             .occlude()
             .relative()
             .child(covers_what_is_below())
@@ -214,15 +245,7 @@ impl Render for AssistantAsks {
             .border_1()
             .border_color(skin.warning)
             .bg(skin.raised)
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(8.0))
-                    .text_color(skin.warning)
-                    .child(Glyph::new(Icon::Assistant).colour(skin.warning))
-                    .child(div().flex_1().min_w_0().truncate().child(who)),
-            )
+            .child(for_which_printer(&printer, who, is_another, skin))
             .child(
                 div()
                     .text_size(px(18.0))

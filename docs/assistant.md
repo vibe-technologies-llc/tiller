@@ -15,8 +15,9 @@ It is off until you switch it on.
 2. Under **Connect an assistant**, copy the lines for yours. They name the program to start, with the word `mcp` behind it.
 3. Restart the assistant if it was open. While it is connected, tiller's header shows **Assistant**.
 
-tiller has to be open: the assistant sees what tiller sees, through its connection and its login, and only the printer that
-is open in its window.
+tiller has to be open: the assistant sees what tiller sees, through its connection and its login. It can look at every printer
+you allow it, not only the one open in the window, and each answer says which printer it is about. If two of your printers have
+the same name, tiller numbers them for the assistant: “Ender (1)” and “Ender (2)”.
 
 ## What it may do
 
@@ -33,16 +34,19 @@ and configuration files, and what tiller's check found in a G-code file, line by
 stock Moonraker the assistant is told that there is no check.
 
 With **Asking** it can propose to pause, resume, cancel or start a print, to set a temperature, to home and to run a macro.
-Each time, a question appears at the bottom of tiller's window. It says which assistant asks, which printer is meant and what
-would be sent. Nothing is sent until you press **Allow**. If you press **No**, do nothing for 45 seconds, lose
+Each time, a question appears at the bottom of tiller's window, whichever printer is open there. It begins with the name of the
+printer it is about, and says which assistant asks and what would be sent. Allowing it does not switch to that printer. Nothing is sent until you press **Allow**. If you press **No**, do nothing for 45 seconds, lose
 the connection, or the print changes meanwhile, it is not done, and it is not done later either. After two questions refused
 or left alone, it can ask no more until you press **Let it ask again** in the settings.
+
+With the window closed nobody can be asked, so the assistant is refused, and a question that was open is withdrawn. If
+notifications are on, one tells you. Pressing it opens the window; the assistant then has to ask again.
 
 **G-code as text** is a switch of its own, off at first. With it the assistant may also propose lines of G-code while nothing
 prints, and write new files. You see the whole text first, so read it: nobody else checks whether it is sensible.
 
 **The emergency stop** is the one thing it can do without asking, wherever it may read. It is told to use it only in danger or
-when you say so. A stop that was not needed costs you the print.
+when you say so. With several printers it has to say which one: tiller never guesses. A stop that was not needed costs you the print.
 
 What tiller never does for an assistant: logins, users and keys, updates, restarting or switching anything off, power switches,
 `SAVE_CONFIG`, raising a limit, replacing or deleting a file, and changing these settings. A macro that contains one of those
@@ -73,5 +77,8 @@ is withdrawn. **What was asked** in the settings lists what each assistant wante
 | The tiller app is not running | Open tiller, as the same user |
 | Assistants are switched off | Turn on **Let an assistant in** |
 | Only reading is allowed | Choose **Asking** for that printer, if you want that |
-| The printer is not open | Choose it at the top left of tiller |
+| No printer that it may see is open | Tell it which printer you mean, or choose one at the top left of tiller |
+| The printer wants signing in | Open that printer in tiller once |
+| Several printers have this name | Give them different names, or tell it which number you mean |
+| The window is closed | Open tiller's window, and let it ask again |
 | It has no tools of tiller's | Look whether the path in its settings still leads to tiller, and restart it |

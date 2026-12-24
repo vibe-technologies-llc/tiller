@@ -20,11 +20,11 @@ paths:
   guard like changing pages. This view lasts only in the window and leaves the saved page alone.
 - **There is one connection to a printer, whoever wants it.** `Desk::follow` hands out the open one, or for another saved
   address one lean `Destination::watch` connection, with that printer's home and outside addresses, authorities, likeness and
-  any key and pass already in memory. The tiles of the overview and `Herald` ("The tray and the notifications") share it. `Desk`
+  any key and pass already in memory. The tiles of the overview, `Herald` ("The tray and the notifications") and the assistant share it. `Desk`
   holds it weakly, so it ends with the last who holds it, opens it anew when the `Way` to the printer changes, and takes
-  changes of likeness and pass from it under that address.
+  changes of likeness and pass from it under that address. `Desk::connect_anew` closes the old one, so whoever still holds it sees it end.
 - **A connection that is only followed asks for nothing**: no secret store, no sign-in. Open the printer for either. The
-  assistant uses only the connection in `Desk`. A `Watch` of the row and a `Kept` per tile limit redraws of the overview.
+  assistant widens it for a while and narrows it again (`assistant.md`). A `Watch` of the row and a `Kept` per tile limit redraws of the overview.
 - **The link and the app share the `Session` behind a short lock**; neither owns it alone. Kept by the app,
   the opening, the pings and the frame to write next would wait for a window that is busy or hidden. Kept by
   the link's thread, every view would draw from a copy and a press would take a round trip to learn it is not
@@ -242,6 +242,7 @@ follows, words the tray's menu and carries out what is pressed, and `crates/till
   number that is never given to another deed, so a press on a menu drawn a moment ago cannot stop another printer.
 - **A notification opens the window at its printer.** The number of the notice leads to the address in `Herald::told`; no name or address is
   handed to the system for that. gpui cannot pass on an activation token, so under Wayland the desktop may only mark the window.
+- **An assistant that found no window to ask in is told once**, until a window has been open again (`assistant.md`).
 - **What a followed connection complains of is told as a notification only where no window shows it**, as a stop from the menu that did not go.
 - **`tiller-tray` has two halves**: `linux/` speaks StatusNotifierItem, its menu and `org.freedesktop.Notifications` over `zbus` on a
   thread of its own that sleeps between messages; elsewhere `native.rs` uses `tray-icon` for the icon and hands a notice back, which goes through

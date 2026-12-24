@@ -5,8 +5,10 @@ mod files;
 mod forbidden;
 mod foreign;
 mod host;
+mod in_touch;
 mod limits;
 mod mcp;
+mod names;
 mod prompts;
 mod reading;
 mod record;
@@ -18,7 +20,7 @@ mod wire;
 pub use self::{
     bridge::serve,
     foreign::shown,
-    host::{Asking, Assistant, Stage},
+    host::{Asking, Assistant, Stage, Unasked},
     record::Entry,
     wire::{FULL, OFF, WELCOME},
 };

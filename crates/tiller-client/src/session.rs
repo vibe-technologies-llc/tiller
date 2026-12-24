@@ -1,6 +1,7 @@
 mod cameras;
 mod checking;
 mod computer;
+mod extent;
 mod introduction;
 mod keeping;
 mod lights_asked;
@@ -48,6 +49,7 @@ use tiller_protocol::{
 };
 
 use self::{
+    extent::Extent,
     introduction::Introduction,
     lights_asked::LightsAsked,
     pending::{Pending, PendingCalls, Step},
@@ -156,6 +158,7 @@ pub struct Session {
     followed_check: Option<FollowedCheck>,
     measurement: Option<Measurement>,
     elsewhere: Elsewhere,
+    known: Extent,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -283,6 +286,7 @@ impl Session {
             followed_check: None,
             measurement: None,
             elsewhere: Elsewhere::default(),
+            known: Extent::Overview,
             options,
         }
     }
@@ -600,10 +604,15 @@ impl Session {
     pub fn received(&mut self, now: Duration, text: &str) -> Result<(), SessionError> {
         self.advance(now);
 
-        match Incoming::parse(text)? {
+        let incoming = Incoming::parse(text)?;
+        let was_read = self.has_read_everything();
+
+        match incoming {
             Incoming::Notification(notification) => self.notified(notification),
             Incoming::Response(response) => self.answered(response),
         }
+
+        self.tell_once_everything_is_read(was_read);
 
         Ok(())
     }
@@ -1743,7 +1752,15 @@ impl Session {
         self.ask(&GetServerInfo {}, Step::ServerInfo);
     }
 
-    fn took_the_printer(&mut self, heard: Heard<<SubscribeObjects as Call>::Reply>) {
+    fn took_the_printer(
+        &mut self,
+        heard: Heard<<SubscribeObjects as Call>::Reply>,
+        asked_for: Extent,
+    ) {
+        if matches!(heard, Heard::Told(_) | Heard::NotServed) {
+            self.known = asked_for;
+        }
+
         match heard {
             Heard::Told(subscribed) => {
                 let known = self.printer.status().names().map(str::to_owned);
@@ -1861,7 +1878,9 @@ impl Session {
                 Heard::Refused(_) => self.enter(Phase::Waiting),
             },
 
-            Step::Subscribe => self.took_the_printer(heard::<SubscribeObjects>(answer)),
+            Step::Subscribe(asked_for) => {
+                self.took_the_printer(heard::<SubscribeObjects>(answer), asked_for);
+            }
 
             Step::ServerConfig => {
                 if let Heard::Told(config) = heard::<GetServerConfig>(answer) {
@@ -1952,9 +1971,7 @@ impl Session {
         self.server = Some(info);
 
         if !self.options.overview_only {
-            self.learn_whether_spools_are_served();
-            self.learn_whether_sensors_are_served();
-            self.read_the_receivers();
+            self.learn_what_is_served();
         }
 
         self.note_identity();
@@ -1989,7 +2006,7 @@ impl Session {
                 self.meet(info);
 
                 if matches!(state, KlippyState::Ready | KlippyState::Shutdown) {
-                    self.ask(&ListObjects {}, Step::ListObjects);
+                    self.ask_for_the_objects();
                 } else {
                     self.enter(Phase::Waiting);
                 }
@@ -2002,7 +2019,7 @@ impl Session {
                     .map_or(KlippyState::Ready, |server| server.klippy_state);
 
                 self.set_klippy(state, String::new());
-                self.ask(&ListObjects {}, Step::ListObjects);
+                self.ask_for_the_objects();
             }
 
             Heard::Refused(_) => {
@@ -2010,6 +2027,10 @@ impl Session {
                 self.enter(Phase::Waiting);
             }
         }
+    }
+
+    fn ask_for_the_objects(&mut self) {
+        self.ask(&ListObjects {}, Step::ListObjects);
     }
 
     fn subscribe(&mut self, names: Vec<String>) {
@@ -2026,7 +2047,10 @@ impl Session {
             names.into_iter().map(|name| (name, None)).collect()
         };
 
-        self.ask(&SubscribeObjects { objects }, Step::Subscribe);
+        self.ask(
+            &SubscribeObjects { objects },
+            Step::Subscribe(self.wanted()),
+        );
     }
 
     fn took_the_system_info(&mut self, heard: Heard<SystemInfoReply>) {
@@ -2065,6 +2089,10 @@ impl Session {
         }
 
         self.enter(Phase::Live);
+
+        if self.known != self.wanted() {
+            return self.ask_for_the_objects();
+        }
 
         if self.options.overview_only {
             if self.options.learns_the_ways {
