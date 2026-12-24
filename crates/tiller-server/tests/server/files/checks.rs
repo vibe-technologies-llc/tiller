@@ -1,9 +1,10 @@
 use std::{
     fs,
     io::Write as _,
-    path::PathBuf,
-    process::{Command, Stdio},
-    time::Duration,
+    path::{Path, PathBuf},
+    process::{Child, Command, Stdio},
+    thread,
+    time::{Duration, Instant},
 };
 
 use serde_json::{Value, json};
@@ -396,4 +397,40 @@ fn the_program_that_works_apart_opens_nothing_of_what_tillerd_opens() {
     assert_eq!(String::from_utf8(ended.stderr).unwrap(), "");
     assert_eq!(answer["rendering"]["done"][0]["text"], "M117 fine");
     assert_eq!(left, 1);
+}
+
+#[test]
+fn programs_that_work_apart_at_once_all_put_their_groups_at_the_lowest_priority() {
+    if !Path::new("/proc/self/autogroup").exists() {
+        return;
+    }
+
+    let mut programs: Vec<Child> = (0..8)
+        .map(|_| {
+            Command::new(env!("CARGO_BIN_EXE_tillerd"))
+                .arg("--work-apart")
+                .stdin(Stdio::piped())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .unwrap()
+        })
+        .collect();
+    let given_up = Instant::now() + PATIENCE;
+
+    let lowered = |program: &Child| {
+        fs::read_to_string(format!("/proc/{}/autogroup", program.id()))
+            .is_ok_and(|group| group.trim_end().ends_with(" nice 19"))
+    };
+
+    while !programs.iter().all(lowered) {
+        assert!(Instant::now() < given_up, "a group keeps its priority");
+
+        thread::sleep(Duration::from_millis(10));
+    }
+
+    for program in &mut programs {
+        program.kill().unwrap();
+        program.wait().unwrap();
+    }
 }

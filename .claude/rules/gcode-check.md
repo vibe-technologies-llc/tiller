@@ -89,6 +89,8 @@ keeps nothing and sends nothing. `check_file` takes a reader, `Checker` takes pi
   configuration, no socket, no D-Bus, no log. A test holds that.
 - **It bounds itself first**: 64 MiB of data (`RLIMIT_DATA`), the lowest priority, no core dump, and it ends with `tillerd`. `Limits` holds the
   time for a file and for a macro and the length of an answer. What ended it is an `ApartError`, told in words.
+- **Its group gets the lowest priority too**, which the kernel does for one group in 100 ms, whoever asks. Refused, a thread with a small stack
+  asks again while the work goes on. The group is opened before the program stops being dumpable, or it could not be written later.
 - **It is started from `/proc/self/exe`**, which is still the running version after a package replaced the file. A `Host` without its own
   program (`Host::new`) checks nothing; a test gives it one with `with_own_program`.
 - **A file is checked after its metadata is kept**, one at a time, the one asked about last first, so neither the metadata nor the answer

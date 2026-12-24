@@ -1,8 +1,10 @@
 use std::{
-    fs,
-    io::{self, BufRead as _, Read, Write as _},
+    fs::File,
+    io::{self, BufRead as _, ErrorKind, Read, Write as _},
     ops::ControlFlow,
     process::ExitCode,
+    thread,
+    time::Duration,
 };
 
 use rustix::process::{
@@ -22,6 +24,8 @@ use crate::checks::PrinterAsTold;
 
 const LOWEST_PRIORITY: i32 = 19;
 const OWN_GROUP: &str = "/proc/self/autogroup";
+const KERNEL_TAKES_ONE_GROUP_EVERY: Duration = Duration::from_millis(100);
+const STACK_OF_WHAT_ONLY_WAITS: usize = 64 * 1024;
 
 pub fn work_apart() -> ExitCode {
     let done = stay_small_and_in_the_background()
@@ -51,11 +55,36 @@ fn stay_small_and_in_the_background() -> io::Result<()> {
     setsid()?;
     setpriority_process(None, LOWEST_PRIORITY)?;
 
-    let _a_kernel_may_have_no_groups = fs::write(OWN_GROUP, LOWEST_PRIORITY.to_string());
-
+    keep_its_group_in_the_background();
     set_dumpable_behavior(DumpableBehavior::NotDumpable)?;
 
     Ok(())
+}
+
+fn keep_its_group_in_the_background() {
+    let Ok(mut group) = File::options().write(true).open(OWN_GROUP) else {
+        return;
+    };
+
+    if refused_for_now(&mut group) {
+        let _a_group_may_keep_its_priority = thread::Builder::new()
+            .stack_size(STACK_OF_WHAT_ONLY_WAITS)
+            .spawn(move || {
+                loop {
+                    thread::sleep(KERNEL_TAKES_ONE_GROUP_EVERY);
+
+                    if !refused_for_now(&mut group) {
+                        break;
+                    }
+                }
+            });
+    }
+}
+
+fn refused_for_now(group: &mut File) -> bool {
+    group
+        .write_all(LOWEST_PRIORITY.to_string().as_bytes())
+        .is_err_and(|error| error.kind() == ErrorKind::WouldBlock)
 }
 
 fn read_the_errand(told: &mut io::StdinLock<'_>) -> io::Result<Value> {
