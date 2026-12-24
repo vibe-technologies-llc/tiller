@@ -1,6 +1,8 @@
+use tiller_gcode::check::Rendering;
+
 use super::{
-    CaretStep, Editor, EditorBlank, EditorRoom, EditorTask, ShownSaving, Stage, Subject,
-    reading::Origin,
+    CaretStep, CodeLanguage, Editor, EditorBlank, EditorRoom, EditorTask, ShownSaving, Stage,
+    Subject, errand::Task, reading::Origin,
 };
 use crate::{FilePath, ShownTransfer, Tone};
 
@@ -88,7 +90,12 @@ impl Editor {
             as_on_the_printer: editor.manuscript.text().clone(),
         };
 
-        let check = editor.check_the_whole();
+        let task = if editor.language() == CodeLanguage::Macro {
+            Task::CheckTheMacro(Rendering::NotHere)
+        } else {
+            Task::CheckTheFile
+        };
+        let check = editor.begin_the_check(task);
 
         editor.do_at_once(&check);
         editor

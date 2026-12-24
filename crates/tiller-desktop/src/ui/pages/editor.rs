@@ -2,6 +2,7 @@ mod code;
 mod find;
 mod input;
 mod lines;
+mod name;
 mod painted;
 mod paper;
 mod pointer;

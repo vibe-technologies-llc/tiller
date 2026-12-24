@@ -131,11 +131,12 @@ Every page is built this way.
   question, and `Desk::depart` does what was meant. Another page, the setup, a camera's settings, another printer, removing this one, closing the window and quitting are such ways. A new one goes through it too.
 - **`Lines` is an element of our own** (`lines.rs`): it asks for the rows that fit, shapes them, and leaves in `Painted` where they stand, which turns a press into a row and a
   byte and tells an input method where the caret is. A row of ASCII over 1 KB is shaped only in the blocks of 256 columns in sight.
-- **Three contexts of keys**: `EDITOR` round everything (save, find), `CODE` the text, `BESIDE_THE_CODE` the find bar and the cards, where Escape goes back to the text. `typing` in
+- **Three contexts of keys**: `EDITOR` round everything (save, save as, find), `CODE` the text, `BESIDE_THE_CODE` the find bar, the bar of the new name and the cards, where Escape goes back to the text. `typing` in
   `ui/keys.rs` is the table the text shares with the fields.
 - **Tab takes a suggestion that was reached, else it leaves.**
 - **From 1200 px the cards stand beside the text**, `cached`. Below, `Side` lays one of them over it, and the find bar waits meanwhile. The page is as high as the window and scrolls inside, but
   never lower than `LOWEST_EDITOR`.
+- **Save as is an icon beside Save.** With words it pushed the line of the mistakes off a window of 720 by 560.
 - **`Suggestion` is the line of a name** of the editor and of the console, and `Prose` a sentence with code in it.
 
 # The cameras

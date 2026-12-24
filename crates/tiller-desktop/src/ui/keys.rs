@@ -80,7 +80,7 @@ actions!(
     ]
 );
 
-actions!(editor, [Save, Find, FindPrevious]);
+actions!(editor, [Save, SaveAs, Find, FindPrevious]);
 
 actions!(
     queue,
@@ -103,6 +103,7 @@ struct Chords {
     delete_word_forward: &'static str,
     take_away: &'static str,
     save: &'static str,
+    save_as: &'static str,
     find: &'static str,
     text_start: &'static str,
     text_end: &'static str,
@@ -126,6 +127,7 @@ const ON_A_MAC: Chords = Chords {
     delete_word_forward: "alt-delete",
     take_away: "cmd-backspace",
     save: "cmd-s",
+    save_as: "cmd-shift-s",
     find: "cmd-f",
     text_start: "cmd-up",
     text_end: "cmd-down",
@@ -149,6 +151,7 @@ const ELSEWHERE: Chords = Chords {
     delete_word_forward: "ctrl-delete",
     take_away: "delete",
     save: "ctrl-s",
+    save_as: "ctrl-shift-s",
     find: "ctrl-f",
     text_start: "ctrl-home",
     text_end: "ctrl-end",
@@ -269,6 +272,7 @@ fn in_the_queue(chords: &Chords) -> Vec<KeyBinding> {
 fn around_the_code(chords: &Chords) -> Vec<KeyBinding> {
     vec![
         KeyBinding::new(chords.save, Save, Some(EDITOR)),
+        KeyBinding::new(chords.save_as, SaveAs, Some(EDITOR)),
         KeyBinding::new(chords.find, Find, Some(EDITOR)),
         KeyBinding::new(ESCAPE, Dismiss, Some(BESIDE_THE_CODE)),
         KeyBinding::new("shift-enter", FindPrevious, Some(BESIDE_THE_CODE)),

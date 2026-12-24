@@ -258,6 +258,22 @@ impl Router {
         self.is_now_at(path);
     }
 
+    pub fn is_now_called(self, path: &str) {
+        let route = Route::of(path);
+
+        if self.route.with_untracked(|current| *current == route) {
+            return;
+        }
+
+        if let Ok(history) = window().history() {
+            let _the_page_stays_either_way =
+                history.replace_state_with_url(&JsValue::NULL, "", Some(path));
+        }
+
+        self.address.set_value(path.to_owned());
+        self.route.update_untracked(|current| *current = route);
+    }
+
     pub fn go_instead(self, path: &str) {
         if let Ok(history) = window().history() {
             let _the_page_changes_either_way =

@@ -108,7 +108,7 @@ pub use self::{
         Caret, CaretStep, ClipboardDeed, CodeInk, CodeLanguage, Direction, Editor, EditorBlank,
         EditorDeed, EditorKnowledge, EditorReason, EditorRoom, EditorTask, EditorWork,
         Errand as EditorErrand, ErrandResult, ErrandRun, Fetch, FetchId, FoundInstruction, InkSpan,
-        InputWindow, Removal, RowPart, Scroll, Search, SendId, Sending, ShownEditorDeed,
+        InputWindow, Naming, Removal, RowPart, Scroll, Search, SendId, Sending, ShownEditorDeed,
         ShownExplanation, ShownMistake, ShownParameter, ShownRow, ShownSaving, Subject,
         Suggestions, Text, Thumb, Underline, WayBack, code_within,
     },

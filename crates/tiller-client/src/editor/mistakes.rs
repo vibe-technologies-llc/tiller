@@ -96,6 +96,8 @@ impl Mistake {
 }
 
 impl Mistakes {
+    pub(super) const CHECKING: &str = "Checking the whole text…";
+
     pub(super) fn is_empty(&self) -> bool {
         self.list.is_empty()
     }
@@ -317,7 +319,7 @@ impl Mistakes {
 
     pub(super) fn in_words(&self, revision: Revision) -> String {
         if self.whole.is_some() {
-            return "Checking the whole text…".to_owned();
+            return Self::CHECKING.to_owned();
         }
 
         let count = format::counted(self.list.len(), "thing");

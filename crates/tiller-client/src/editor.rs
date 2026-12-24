@@ -11,6 +11,7 @@ mod macro_hunt;
 mod manuscript;
 mod mistakes;
 mod moving;
+mod naming;
 mod parts;
 mod reading;
 mod reason;
@@ -22,6 +23,7 @@ mod shown;
 mod subject;
 mod suggestions;
 mod text;
+mod trying;
 mod typing;
 mod walking;
 mod working;
@@ -37,6 +39,7 @@ pub use self::{
     knowledge::EditorKnowledge,
     lookup::{FoundInstruction, ShownExplanation, ShownParameter, code_within},
     mistakes::{Mistakes, ShownMistake, Underline},
+    naming::Naming,
     parts::RowPart,
     reading::{Fetch, FetchId},
     reason::EditorReason,
@@ -56,6 +59,7 @@ use self::{
     reading::{Origin, Reading},
     rows::KnownState,
     saving::Saving,
+    trying::TryingOut,
 };
 use crate::{Question, Session, ShownTransfer, action::server_listens};
 
@@ -74,6 +78,8 @@ pub struct Editor {
     mistakes: Mistakes,
     formatting: Formatting,
     saving: Saving,
+    naming: Option<Naming>,
+    trying: TryingOut,
     was_touched: bool,
     rests_since: Duration,
     last_id: u64,
@@ -196,6 +202,7 @@ impl Editor {
         self.knowledge = knowledge;
         self.mistakes.call_off();
         self.mistakes.everything_is_new();
+        self.trying.forget();
     }
 
     pub fn blank(&self, now: Duration) -> Option<EditorBlank> {
@@ -262,7 +269,9 @@ impl Editor {
     }
 
     pub fn mistakes_in_words(&self) -> String {
-        if self.language().is_known() {
+        if self.trying.keeps_waiting(self.manuscript.revision()) {
+            Mistakes::CHECKING.to_owned()
+        } else if self.language().is_known() {
             self.mistakes.in_words(self.manuscript.revision())
         } else {
             format!("{}.", EditorReason::NotExplained)

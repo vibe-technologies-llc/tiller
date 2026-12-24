@@ -4795,6 +4795,10 @@ p.film-reel {
   min-width: 9ch;
 }
 
+.editor-name {
+  max-width: 480px;
+}
+
 .editor-arriving,
 .editor-coming {
   display: grid;

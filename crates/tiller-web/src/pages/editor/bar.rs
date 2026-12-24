@@ -1,5 +1,6 @@
 use leptos::{ev::KeyboardEvent, html, prelude::*};
-use tiller_client::{Direction, Editor, EditorDeed, FoundInstruction, Search};
+use tiller_client::{Direction, Editor, EditorDeed, FoundInstruction, Naming, Search};
+use web_sys::{HtmlDivElement, HtmlInputElement, wasm_bindgen::JsCast};
 
 use super::{Panel, Paper};
 use crate::{
@@ -7,6 +8,7 @@ use crate::{
     parts::{
         button::{Button, IconButton, Look},
         icon::Icon,
+        text_field::TextField,
         toggle::Toggle,
     },
 };
@@ -40,6 +42,11 @@ pub fn Tools(paper: Paper) -> impl IntoView {
 
         view! { <Button label look refused on_press=move |()| paper.typing.does(deed) /> }
     };
+    let offered = deeds
+        .get_untracked()
+        .into_iter()
+        .map(|shown| button(shown.deed))
+        .collect_view();
 
     view! {
         <div
@@ -48,7 +55,7 @@ pub fn Tools(paper: Paper) -> impl IntoView {
             aria-label=Editor::DEEDS
             on:mousedown=move |event| event.prevent_default()
         >
-            {EditorDeed::ALL.map(button).collect_view()}
+            {offered}
             <Button
                 label=Search::LABEL
                 expanded=move || Some(paper.is_finding.get())
@@ -62,6 +69,87 @@ pub fn Tools(paper: Paper) -> impl IntoView {
                 />
             </span>
         </div>
+    }
+}
+
+pub fn save_under(paper: Paper, name: &str) {
+    paper
+        .desk()
+        .try_to(|editor, session| editor.save_as(name, session));
+    paper.typing.take_the_focus();
+}
+
+#[component]
+pub fn NameBar(paper: Paper, proposed: String) -> impl IntoView {
+    let desk = paper.desk();
+    let bar = NodeRef::<html::Div>::new();
+    let name = RwSignal::new(proposed);
+
+    let problem = desk.follow(Feed::Printer, move |session, editor| {
+        editor
+            .problem_with_the_name(&name.get(), session)
+            .map(|reason| reason.to_string())
+    });
+
+    let save = move || {
+        if problem.read_untracked().is_none() {
+            save_under(paper, &name.get_untracked());
+        }
+    };
+    let close = move || {
+        desk.turn(Editor::call_off_naming);
+        paper.typing.take_the_focus();
+    };
+    let take_key = move |event: KeyboardEvent| {
+        if event.key() == "Escape" {
+            event.prevent_default();
+            close();
+        }
+    };
+
+    bar.on_load(|bar| {
+        request_animation_frame(move || choose_what_is_in_the_field(&bar));
+    });
+
+    view! {
+        <div
+            class="editor-name save-as"
+            role="group"
+            aria-label=Naming::TITLE
+            node_ref=bar
+            on:keydown=take_key
+        >
+            <TextField
+                label=Naming::NAME
+                value=name
+                problem
+                on_type=move |text| name.set(text)
+                on_enter=move |()| save()
+            />
+            <div class="cluster">
+                <Button
+                    label=Naming::SAVE
+                    look=Look::Primary
+                    refused=problem
+                    on_press=move |()| save()
+                />
+                <IconButton label=Editor::PUT_AWAY icon=Icon::Close on_press=move |()| close() />
+            </div>
+        </div>
+    }
+}
+
+fn choose_what_is_in_the_field(bar: &HtmlDivElement) {
+    let field = bar
+        .query_selector("input")
+        .ok()
+        .flatten()
+        .and_then(|field| field.dyn_into::<HtmlInputElement>().ok());
+
+    if let Some(field) = field {
+        let _it_is_only_focus = field.focus();
+
+        field.select();
     }
 }
 

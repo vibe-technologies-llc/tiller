@@ -77,7 +77,7 @@ keeps nothing and sends nothing. `check_file` takes a reader, `Checker` takes pi
   `rendering`: no parameters, the macro's own variables, a pretend printer that is homed, hot and idle.
 - **The website does not render.** `minijinja` would add 540 KB to its wasm, 200 KB as sent. The checks without it add 170 KB
   and 70 KB. `tillerd` alone turns the feature on and tries a macro out for whoever asks (`tiller.macros.try_out`); so do the tests of
-  `tiller-macros`.
+  `tiller-macros`. The editor of both apps asks for it and checks what comes back itself (`editor.md`).
 - **What is undefined stops the rendering** instead of leaving a hole in a line, and then only what stands plainly is checked and
   the report says why. What `minijinja` cannot read is only possibly broken: Jinja2 may.
 - **The steps of a template are limited, its memory is not.** Whoever renders bounds the memory from outside, as `tillerd` does

@@ -1,9 +1,11 @@
 use std::{mem, ops::Range, sync::Arc, time::Duration};
 
+use tiller_protocol::calls::checks::TryMacroOut;
+
 use super::{
     Editor, Formatting, Stage,
     caret::Caret,
-    errand::{Errand, ErrandResult, Outcome, Task, Wish},
+    errand::{Errand, ErrandResult, Outcome, Task, Wish, one_sign_for_a_byte},
     find::SearchStage,
     manuscript::{Hand, Manuscript},
     reading::{Fetch, FetchId, Progress, Reading},
@@ -36,6 +38,8 @@ impl Editor {
         }
 
         self.go_on_opening(session, now);
+        self.trying
+            .take_the_answer(session, self.manuscript.revision(), now);
         self.go_on_saving(session, now);
 
         let mut work = EditorWork::default();
@@ -54,7 +58,7 @@ impl Editor {
             .extend(self.saving.sending_due().map(EditorTask::Send));
 
         if self.is_open() {
-            self.find_work(&mut work, now);
+            self.find_work(&mut work, session, now);
         }
 
         work
@@ -217,7 +221,7 @@ impl Editor {
         }))
     }
 
-    fn find_work(&mut self, work: &mut EditorWork, now: Duration) {
+    fn find_work(&mut self, work: &mut EditorWork, session: &mut Session, now: Duration) {
         let has_rested = |rest: Duration| now >= self.rests_since + rest;
         let has_paused = has_rested(REST_BEFORE_A_LOOK);
         let has_stopped = has_rested(REST_BEFORE_A_WHOLE_CHECK);
@@ -252,14 +256,15 @@ impl Editor {
 
             let is_checked = self.mistakes.is_checked_whole(self.manuscript.revision());
             let is_due = self.mistakes.is_whole_due && is_small;
-            let has_waited = has_stopped || is_a_macro && has_paused;
+            let is_read_alone = is_a_macro && !session.tries_macros_out();
+            let has_waited = has_stopped || is_read_alone && has_paused;
 
             let is_awaited = self.mistakes.is_asked_for || self.saving.is_checking() && !is_checked;
 
             if is_awaited || is_due && has_waited {
-                work.tasks.push(self.check_the_whole());
+                work.tasks.extend(self.check_the_whole(session, now));
             } else if is_due {
-                rests_wanted.push(if is_a_macro {
+                rests_wanted.push(if is_read_alone {
                     REST_BEFORE_A_LOOK
                 } else {
                     REST_BEFORE_A_WHOLE_CHECK
@@ -285,8 +290,9 @@ impl Editor {
 
         work.again_at = rests_wanted
             .into_iter()
-            .min()
-            .map(|rest| self.rests_since + rest);
+            .map(|rest| self.rests_since + rest)
+            .chain(self.trying.gives_up_at())
+            .min();
     }
 
     pub(super) fn begin_the_search(&mut self) -> EditorTask {
@@ -298,16 +304,33 @@ impl Editor {
         self.errand(wish, Task::Find(Box::new(hunt)))
     }
 
-    pub(super) fn check_the_whole(&mut self) -> EditorTask {
+    fn check_the_whole(&mut self, session: &mut Session, now: Duration) -> Option<EditorTask> {
+        let task = match &self.subject {
+            Some(Subject::Macro { name }) => {
+                let text = self.manuscript.text();
+                let question = || TryMacroOut {
+                    name: name.clone(),
+                    gcode: one_sign_for_a_byte(&text.read(0..text.len())),
+                };
+
+                Task::CheckTheMacro(self.trying.rendering(
+                    session,
+                    self.manuscript.revision(),
+                    now,
+                    question,
+                )?)
+            }
+
+            _ => Task::CheckTheFile,
+        };
+
+        Some(self.begin_the_check(task))
+    }
+
+    pub(super) fn begin_the_check(&mut self, task: Task) -> EditorTask {
         let wish = Wish::new();
 
         self.mistakes.whole = Some(wish.clone());
-
-        let task = if self.language() == CodeLanguage::Macro {
-            Task::CheckTheMacro
-        } else {
-            Task::CheckTheFile
-        };
 
         self.errand(wish, task)
     }

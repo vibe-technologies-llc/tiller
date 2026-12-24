@@ -177,6 +177,11 @@ impl TextField {
         self.edit.content()
     }
 
+    pub fn choose_all(&mut self, cx: &mut Context<Self>) {
+        self.edit.select_all();
+        cx.notify();
+    }
+
     pub fn set_text(&mut self, text: String, cx: &mut Context<Self>) {
         if self.edit.content() != text {
             self.edit.set_content(text);

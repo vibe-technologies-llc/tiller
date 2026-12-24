@@ -168,6 +168,13 @@ impl Editing {
         self.refused = refused.map(|reason| reason.to_string());
     }
 
+    pub fn save_as(&mut self, name: &str, cx: &mut Context<Self>) {
+        let refused: Option<Reason> =
+            self.change(cx, |editor, session| editor.save_as(name, session).err());
+
+        self.refused = refused.map(|reason| reason.to_string());
+    }
+
     pub fn put_away(&mut self) {
         self.under_way.clear();
         self.timer = None;

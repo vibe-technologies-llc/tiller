@@ -13,6 +13,7 @@ pub enum EditorReason {
     BeingChecked,
     NotExplained,
     NothingChosen,
+    OnlyAFile,
 }
 
 impl fmt::Display for EditorReason {
@@ -26,6 +27,7 @@ impl fmt::Display for EditorReason {
             Self::BeingFormatted => "It is being tidied up",
             Self::BeingChecked => "It is being checked",
             Self::NothingChosen => "Nothing is chosen",
+            Self::OnlyAFile => "Only a G-code file is saved under another name",
             Self::NotExplained => "This app does not know the language of this text yet",
         })
     }

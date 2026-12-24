@@ -18,7 +18,7 @@ pub use self::desk::EditorDesk;
 #[cfg(debug_assertions)]
 pub use self::foot::SavingLine;
 use self::{
-    bar::{FindBar, Tools},
+    bar::{FindBar, NameBar, Tools},
     code::Code,
     field::Typing,
     foot::Foot,
@@ -35,7 +35,7 @@ use crate::{
         icon::Icon,
         progress::Progress,
     },
-    routes::Route,
+    routes::{Route, Router},
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -100,13 +100,23 @@ pub fn EditorPage(subject: Subject) -> impl IntoView {
     let desk = expect_context::<EditorDesk>();
     let paper = Paper::on(desk);
 
+    let router = expect_context::<Router>();
     let way_back = subject.way_back();
-    let title = subject.title().to_owned();
 
     desk.open(subject);
     on_cleanup(move || desk.close());
 
     let is_open = desk.follow_the_text(|editor| editor.is_open());
+    let title = desk.follow_the_text(|editor| editor.title().to_owned());
+    let edited = desk.follow_the_text(|editor| editor.subject().cloned());
+
+    Effect::new(move |_| {
+        let address = edited.get().as_ref().and_then(Route::path_to_edit);
+
+        if let Some(address) = address {
+            router.is_now_called(&address);
+        }
+    });
 
     Effect::new(move |_| {
         if is_open.get() && !is_held_in_a_hand() {
@@ -131,6 +141,7 @@ pub fn Inside(paper: Paper) -> impl IntoView {
     let desk = paper.desk();
     let blank = desk.follow(Feed::Printer, |_, editor| editor.blank(since_the_epoch()));
     let has_text = desk.follow_the_text(|editor| editor.is_open() || !editor.text().is_empty());
+    let naming = desk.follow_the_text(|editor| editor.naming().map(|one| one.proposed.clone()));
 
     view! {
         <Show
@@ -141,6 +152,7 @@ pub fn Inside(paper: Paper) -> impl IntoView {
             <Show when=move || paper.is_finding.get()>
                 <FindBar paper />
             </Show>
+            {move || naming.get().map(|proposed| view! { <NameBar paper proposed /> })}
             <Show when=move || blank.read().is_some()>
                 <Arriving blank />
             </Show>

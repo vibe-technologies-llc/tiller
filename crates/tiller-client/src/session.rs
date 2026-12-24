@@ -140,6 +140,7 @@ pub struct Session {
     typed: HashMap<i64, u64>,
     help: BTreeMap<String, String>,
     serves_no_checks: bool,
+    serves_no_trying_out: bool,
     followed_check: Option<FollowedCheck>,
     measurement: Option<Measurement>,
     elsewhere: Elsewhere,
@@ -260,6 +261,7 @@ impl Session {
             typed: HashMap::new(),
             help: BTreeMap::new(),
             serves_no_checks: false,
+            serves_no_trying_out: false,
             followed_check: None,
             measurement: None,
             elsewhere: Elsewhere::default(),
@@ -482,6 +484,7 @@ impl Session {
         self.expects_no_key = false;
         self.refusal = None;
         self.serves_no_checks = false;
+        self.serves_no_trying_out = false;
 
         for (id, pending) in self.pending.take_all() {
             match pending {

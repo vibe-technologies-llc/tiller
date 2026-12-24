@@ -16,6 +16,14 @@ impl Session {
         self.has_component(TILLER) && !self.serves_no_checks
     }
 
+    pub fn tries_macros_out(&self) -> bool {
+        self.has_component(TILLER) && !self.serves_no_trying_out
+    }
+
+    pub(crate) fn tries_no_macros_out(&mut self) {
+        self.serves_no_trying_out = true;
+    }
+
     pub fn read_check(&mut self, file: &FilePath) {
         if !file.has_toolpaths() {
             return;

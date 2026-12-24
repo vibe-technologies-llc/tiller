@@ -1,5 +1,7 @@
 mod configuration;
+mod other_names;
 mod saving;
+mod trying;
 mod typing;
 
 use std::{collections::BTreeMap, sync::Arc, time::Duration};
@@ -29,6 +31,12 @@ struct Pretend {
     bytes: Vec<u8>,
 }
 
+enum TryOut {
+    ComesOutAs(Value),
+    IsUnknown,
+    SaysNothing,
+}
+
 struct Desk {
     session: Session,
     editor: Editor,
@@ -40,6 +48,9 @@ struct Desk {
     refuses_uploads: Option<(u16, &'static str)>,
     in_pieces_of: usize,
     uploads: usize,
+    components: Vec<&'static str>,
+    try_out: TryOut,
+    tried: Vec<(u64, Value)>,
 }
 
 fn path(text: &str) -> FilePath {
@@ -71,6 +82,24 @@ fn status() -> Value {
     })
 }
 
+fn tried(rendering: &Value) -> Value {
+    json!({
+        "rendering": rendering,
+        "report": {
+            "findings": [],
+            "left_out": 0,
+            "lines": 0,
+            "bytes": 0,
+            "lines_too_long": 0,
+            "is_complete": true,
+            "knows_the_printer": true,
+            "looked_at": [],
+            "not_followed": [],
+            "summary": ""
+        }
+    })
+}
+
 impl Desk {
     fn with(files: &[(&str, &str)]) -> Self {
         let files = files
@@ -96,6 +125,9 @@ impl Desk {
             refuses_uploads: None,
             in_pieces_of: 7,
             uploads: 0,
+            components: Vec::new(),
+            try_out: TryOut::IsUnknown,
+            tried: Vec::new(),
         };
 
         desk.session.opened(NOW);
@@ -165,7 +197,34 @@ impl Desk {
             let request: Request = serde_json::from_str(&frame).unwrap();
 
             let result = match request.method.as_str() {
-                "server.info" => json!({"klippy_connected": true, "klippy_state": "ready"}),
+                "server.info" => json!({
+                    "klippy_connected": true,
+                    "klippy_state": "ready",
+                    "moonraker_version": "v0.9.3",
+                    "components": self.components
+                }),
+
+                "tiller.macros.try_out" => {
+                    let params = serde_json::to_value(&request.params).unwrap();
+                    let id = serde_json::to_value(&request.id).unwrap().as_u64().unwrap();
+
+                    self.tried.push((id, params));
+
+                    match &self.try_out {
+                        TryOut::ComesOutAs(rendering) => tried(rendering),
+                        TryOut::SaysNothing => continue,
+
+                        TryOut::IsUnknown => {
+                            self.hear(&json!({
+                                "jsonrpc": "2.0",
+                                "id": id,
+                                "error": {"code": -32601, "message": "Method not found"}
+                            }));
+                            continue;
+                        }
+                    }
+                }
+
                 "printer.info" => json!({"state": "ready", "state_message": ""}),
 
                 "printer.objects.list" => {

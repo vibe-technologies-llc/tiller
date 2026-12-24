@@ -13,6 +13,7 @@ use super::{
     Room,
     code::Code,
     find::{FindBar, PutAway},
+    name::NameBar,
     side::{BackToTheText, Panel, Side},
 };
 use crate::{
@@ -42,6 +43,7 @@ pub struct Paper {
     code: Entity<Code>,
     side: Entity<Side>,
     find: Option<Entity<FindBar>>,
+    name: Option<Entity<NameBar>>,
     controls: Option<Controls>,
     restart: Option<(Action, Entity<ActionButton>)>,
     room: Room,
@@ -60,8 +62,10 @@ impl Paper {
         let code = cx.new(|cx| Code::new(editing, window, cx));
         let side = cx.new(|cx| Side::new(editing, room, window, cx));
 
-        cx.observe(editing, |paper, _, cx| paper.follow(cx))
-            .detach();
+        cx.observe_in(editing, window, |paper, _, window, cx| {
+            paper.follow(window, cx);
+        })
+        .detach();
         cx.observe(&side, |_, _, cx| cx.notify()).detach();
         cx.subscribe_in(&side, window, |paper, _, _: &BackToTheText, window, cx| {
             paper.take_the_focus(window, cx);
@@ -73,6 +77,7 @@ impl Paper {
             code,
             side,
             find: None,
+            name: None,
             controls,
             restart: None,
             room,
@@ -80,7 +85,7 @@ impl Paper {
             has_waited_long: false,
         };
 
-        paper.follow(cx);
+        paper.follow(window, cx);
         paper
     }
 
@@ -93,11 +98,13 @@ impl Paper {
         &self.code
     }
 
-    fn follow(&mut self, cx: &mut Context<Self>) {
+    fn follow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let editor = self.editing.read(cx).editor();
         let (is_waiting, restart) = (editor.is_waiting_to_be_checked(), editor.after_saving());
+        let proposed = editor.naming().map(|naming| naming.proposed.clone());
 
         self.offer_the_restart(restart, cx);
+        self.offer_the_name(proposed, window, cx);
 
         if !is_waiting {
             self.waits = None;
@@ -107,6 +114,27 @@ impl Paper {
         }
 
         cx.notify();
+    }
+
+    fn offer_the_name(
+        &mut self,
+        proposed: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match proposed {
+            Some(proposed) if self.name.is_none() => {
+                let bar = cx.new(|cx| NameBar::new(&self.editing, proposed, window, cx));
+
+                window.focus(&bar.read(cx).first(cx), cx);
+                bar.update(cx, NameBar::choose_the_name);
+                self.name = Some(bar);
+                self.side.update(cx, Side::uncover_the_text);
+            }
+
+            None if self.name.take().is_some() => self.take_the_focus(window, cx),
+            _ => {}
+        }
     }
 
     fn wait(cx: &Context<Self>) -> Task<()> {
@@ -192,7 +220,13 @@ impl Paper {
         let deeds = deeds.into_iter().map(|shown| {
             let (paper, deed) = (cx.entity(), shown.deed);
 
-            Button::new(shown.label, shown.label)
+            let button = if deed == EditorDeed::SaveAs {
+                Button::icon_only(shown.label, shown.label, Icon::SaveAs)
+            } else {
+                Button::new(shown.label, shown.label)
+            };
+
+            button
                 .look(if deed == EditorDeed::Save {
                     Look::Primary
                 } else {
@@ -495,6 +529,9 @@ impl Render for Paper {
             .on_action(cx.listener(|paper, _: &keys::Save, _, cx| {
                 paper.does(EditorDeed::Save, cx);
             }))
+            .on_action(cx.listener(|paper, _: &keys::SaveAs, _, cx| {
+                paper.does(EditorDeed::SaveAs, cx);
+            }))
             .on_action(cx.listener(|paper, _: &keys::Find, window, cx| paper.find(window, cx)))
             .flex()
             .flex_1()
@@ -509,6 +546,7 @@ impl Render for Paper {
             blank => paper
                 .child(self.tools(window, cx))
                 .children(self.shown_find_bar(window, cx))
+                .children(self.name.clone())
                 .children(blank.map(|blank| Self::arriving(&blank, Skin::of(cx))))
                 .child(self.middle(window, cx))
                 .child(self.foot(window, cx)),

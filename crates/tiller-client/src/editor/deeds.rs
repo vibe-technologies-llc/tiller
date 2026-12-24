@@ -1,14 +1,15 @@
 use std::time::Duration;
 
 use super::{
-    Editor, EditorReason, Formatting, ShownSaving, Stage, reading::Origin, saving::Target,
-    subject::Subject,
+    Editor, EditorReason, Formatting, ShownSaving, Stage, naming::Naming, reading::Origin,
+    saving::Target, subject::Subject,
 };
 use crate::{Action, FilePath, Question, Reason, Session, action::server_listens};
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 pub enum EditorDeed {
     Save,
+    SaveAs,
     Undo,
     Redo,
     Format,
@@ -46,8 +47,9 @@ impl ClipboardDeed {
 }
 
 impl EditorDeed {
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Save,
+        Self::SaveAs,
         Self::Undo,
         Self::Redo,
         Self::Format,
@@ -57,6 +59,7 @@ impl EditorDeed {
     fn label(self, has_a_selection: bool) -> &'static str {
         match self {
             Self::Save => "Save",
+            Self::SaveAs => "Save as…",
             Self::Undo => "Undo",
             Self::Redo => "Redo",
             Self::Format if has_a_selection => "Tidy up the lines chosen",
@@ -67,7 +70,7 @@ impl EditorDeed {
 
     fn letter(self) -> Option<char> {
         match self {
-            Self::Save => Some('s'),
+            Self::Save | Self::SaveAs => Some('s'),
             Self::Undo | Self::Redo => Some('z'),
             Self::Format | Self::CheckAll => None,
         }
@@ -80,11 +83,12 @@ impl Editor {
 
         EditorDeed::ALL
             .into_iter()
+            .filter(|deed| *deed != EditorDeed::SaveAs || self.file().is_some())
             .map(|deed| ShownEditorDeed {
                 deed,
                 label: deed.label(has_a_selection),
                 letter: deed.letter(),
-                needs_shift: deed == EditorDeed::Redo,
+                needs_shift: matches!(deed, EditorDeed::Redo | EditorDeed::SaveAs),
                 refused: self.refuses(deed, session).map(|reason| reason.to_string()),
             })
             .collect()
@@ -100,6 +104,9 @@ impl Editor {
 
         let reason = match deed {
             EditorDeed::Save => return self.refuses_to_save(session),
+
+            EditorDeed::SaveAs if self.file().is_none() => Some(EditorReason::OnlyAFile),
+            EditorDeed::SaveAs => return self.refuses_to_save_at_all(session),
 
             EditorDeed::Undo => {
                 (!self.manuscript.can_undo()).then_some(EditorReason::NothingToUndo)
@@ -117,7 +124,10 @@ impl Editor {
                 .then_some(EditorReason::BeingFormatted),
 
             EditorDeed::CheckAll => {
-                (self.mistakes.whole.is_some() && !is_checked).then_some(EditorReason::BeingChecked)
+                let is_being_checked = self.mistakes.whole.is_some() && !is_checked
+                    || self.trying.keeps_waiting(self.manuscript.revision());
+
+                is_being_checked.then_some(EditorReason::BeingChecked)
             }
         };
 
@@ -151,12 +161,16 @@ impl Editor {
         self.refuses_to_write(&self.origin()?.path, session)
     }
 
-    fn refuses_to_write(&self, path: &FilePath, session: &Session) -> Option<Reason> {
+    fn refuses_to_save_at_all(&self, session: &Session) -> Option<Reason> {
         if self.saving.is_busy() {
             return Some(EditorReason::BeingSaved.into());
         }
 
-        if let Err(reason) = server_listens(session.phase()) {
+        server_listens(session.phase()).err()
+    }
+
+    fn refuses_to_write(&self, path: &FilePath, session: &Session) -> Option<Reason> {
+        if let Some(reason) = self.refuses_to_save_at_all(session) {
             return Some(reason);
         }
 
@@ -179,6 +193,10 @@ impl Editor {
             EditorDeed::Format => self.format(),
             EditorDeed::CheckAll => self.check_all(),
 
+            EditorDeed::SaveAs => {
+                self.naming = self.file().map(|path| Naming::beside(path.name()));
+            }
+
             EditorDeed::Save => {
                 if let Some(path) = self.origin().map(|origin| origin.path.clone()) {
                     self.saving.begin(Target {
@@ -192,14 +210,45 @@ impl Editor {
         Ok(())
     }
 
-    pub fn save_as(&mut self, name: &str, session: &Session) -> Result<(), Reason> {
-        let Some(Subject::Gcode(path)) = &self.subject else {
-            return Err(Reason::UnfitName(name.to_owned()));
-        };
+    fn file(&self) -> Option<&FilePath> {
+        match &self.subject {
+            Some(Subject::Gcode(path)) => Some(path),
+            _ => None,
+        }
+    }
 
+    pub fn naming(&self) -> Option<&Naming> {
+        self.naming.as_ref()
+    }
+
+    pub fn call_off_naming(&mut self) {
+        self.naming = None;
+    }
+
+    pub fn problem_with_the_name(&self, name: &str, session: &Session) -> Option<Reason> {
+        self.another_file(name, session).err()
+    }
+
+    pub fn save_as(&mut self, name: &str, session: &Session) -> Result<(), Reason> {
+        let another = self.another_file(name, session)?;
+
+        self.naming = None;
+        self.saving.begin(Target {
+            path: another,
+            is_another: true,
+        });
+
+        Ok(())
+    }
+
+    fn another_file(&self, name: &str, session: &Session) -> Result<FilePath, Reason> {
         if !self.is_open() {
             return Err(EditorReason::StillArriving.into());
         }
+
+        let Some(path) = self.file() else {
+            return Err(EditorReason::OnlyAFile.into());
+        };
 
         let name = name.trim();
         let another = path
@@ -212,16 +261,10 @@ impl Editor {
             return Err(Reason::SameName);
         }
 
-        if let Some(reason) = self.refuses_to_write(&another, session) {
-            return Err(reason);
+        match self.refuses_to_write(&another, session) {
+            Some(reason) => Err(reason),
+            None => Ok(another),
         }
-
-        self.saving.begin(Target {
-            path: another,
-            is_another: true,
-        });
-
-        Ok(())
     }
 
     pub fn is_waiting_to_be_checked(&self) -> bool {

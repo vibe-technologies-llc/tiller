@@ -24,7 +24,8 @@ fn status() -> Value {
             "printer": {"kinematics": "cartesian", "max_velocity": 300.0, "max_accel": 3000.0},
             "extruder": {"min_temp": 5.0, "max_temp": 280.0, "min_extrude_temp": 170.0},
             "heater_bed": {"min_temp": 0.0, "max_temp": 110.0},
-            "gcode_macro PARK": {"gcode": "G91\nG1 Z10"}
+            "gcode_macro PARK": {"gcode": "G91\nG1 Z10"},
+            "stepper_z": {"position_min": -3.0, "position_max": 200.0}
         }},
         "gcode_macro PARK": {}
     })
@@ -345,4 +346,72 @@ fn the_field_lies_under_the_pointer_until_the_next_key_or_wheel() {
     typing.put_the_menu_away();
 
     assert_eq!(typing.menu.get_untracked(), Menu::Shut);
+}
+
+#[test]
+fn a_changed_file_is_saved_beside_the_first_from_the_keys_and_the_name_form() {
+    let page = Page::of_a_file(CUBE);
+    let typing = page.paper.typing;
+    let proposed = || page.desk().read(|editor| editor.naming().cloned());
+
+    page.write_at_the_end_of(1, " X");
+
+    assert!(typing.press(Stroke::Chord('s', true)));
+
+    let name = proposed().unwrap().proposed;
+
+    assert_eq!(name, "cube-2.gcode");
+
+    bar::save_under(page.paper, &name);
+    page.settle();
+
+    let sent = let_the_upload_end("gcodes", "cube-2.gcode");
+
+    assert_eq!(sent, "G28 X\nM190 S60\nG1 X10 F3000\n");
+    assert_eq!(proposed(), None);
+    assert_eq!(page.desk().read(|editor| editor.title().to_owned()), name);
+}
+
+#[test]
+fn a_macro_that_comes_out_past_the_axis_is_told_at_its_line() {
+    let written = "[gcode_macro PARK]\ngcode:\n    {% set z = 500 %}\n    G90\n    G1 Z{z}\n";
+    let mut bench = Bench::beside_tillerd(status());
+
+    bench.answers(
+        "tiller.macros.try_out",
+        json!({
+            "rendering": {"done": [
+                {"text": "G90", "written_in_line": 2},
+                {"text": "G1 Z500", "written_in_line": 3}
+            ]},
+            "report": {
+                "findings": [],
+                "left_out": 0,
+                "lines": 2,
+                "bytes": 0,
+                "lines_too_long": 0,
+                "is_complete": true,
+                "knows_the_printer": true,
+                "looked_at": [],
+                "not_followed": [],
+                "summary": ""
+            }
+        }),
+    );
+
+    let page = Page::beside(bench, "printer.cfg", written);
+
+    Stream::serves(Ok(vec![Ok(written)]));
+    page.desk().open(Subject::Macro {
+        name: "PARK".to_owned(),
+    });
+    page.settle();
+
+    let told = page.desk().read(Editor::mistakes);
+
+    assert!(
+        told.iter()
+            .any(|mistake| mistake.line == Some(3) && mistake.title.contains("500")),
+        "{told:?}"
+    );
 }

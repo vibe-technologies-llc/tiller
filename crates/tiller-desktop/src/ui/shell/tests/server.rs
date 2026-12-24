@@ -100,6 +100,7 @@ struct Printer {
     cameras: Option<PretendCameras>,
     updates: Option<PretendUpdates>,
     check: Option<Value>,
+    rendering: Option<Value>,
     files: BTreeMap<String, String>,
     changed_at: f64,
     issued: usize,
@@ -308,6 +309,11 @@ impl Printer {
                 check
             }
 
+            "tiller.macros.try_out" => json!({
+                "rendering": self.rendering.clone().unwrap_or_default(),
+                "report": a_report_of(0)
+            }),
+
             "server.config" | "machine.system_info" => self.answer_about_the_host(method),
 
             "server.files.roots" | "server.files.get_directory" | "server.files.move" => {
@@ -400,9 +406,9 @@ impl Printer {
             None => &[],
         };
 
-        let of_the_checks: &[&str] = match self.check {
-            Some(_) => &["tiller"],
-            None => &[],
+        let of_the_checks: &[&str] = match (&self.check, &self.rendering) {
+            (None, None) => &[],
+            _ => &["tiller"],
         };
 
         ["history"]
@@ -659,6 +665,7 @@ impl Server {
             cameras: None,
             updates: None,
             check: None,
+            rendering: None,
             files: BTreeMap::new(),
             changed_at: 1.0,
             issued: 0,
@@ -740,6 +747,14 @@ impl Server {
                 .clone(),
             );
         server
+    }
+
+    pub fn renders_macros_as(&self, rendering: Value) {
+        let mut printer = self.printer.lock();
+
+        printer.status["configfile"]["settings"]["stepper_z"] =
+            json!({"position_min": -3.0, "position_max": 200.0});
+        printer.rendering = Some(rendering);
     }
 
     pub fn equip(&self) {

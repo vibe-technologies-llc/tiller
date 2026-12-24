@@ -27,7 +27,8 @@ and the desktop app (`desktop.md`, "The editor's page").
 | `shown.rs`, `parts.rs`, `rows.rs`, `scroll.rs`, `ink.rs` | What a row looks like, cut into pieces of one look (`ShownRow::parts`), and which are in sight |
 | `errand.rs`, `find.rs`, `mistakes.rs` | Long work in steps, searching, what the checks found |
 | `suggestions.rs`, `lookup.rs`, `knowledge.rs` | Names while typing, the search by meaning, what is known of the printer |
-| `subject.rs` with `WayBack`, `listings.rs`, `reading.rs`, `macro_hunt.rs`, `saving.rs`, `deeds.rs` | What is edited, how it comes and goes back |
+| `subject.rs` with `WayBack`, `listings.rs`, `reading.rs`, `macro_hunt.rs`, `saving.rs`, `naming.rs`, `deeds.rs` | What is edited, how it comes and goes back |
+| `trying.rs` | A macro tried out by the server |
 | `working.rs` | `go_on`, and the answers to its tasks |
 
 # How a view drives it
@@ -61,7 +62,8 @@ and the desktop app (`desktop.md`, "The editor's page").
 | Nothing open, on its way, failed | `blank(now)`: title, words, the bar, whether to offer `EditorBlank::TRY_AGAIN` (`try_again`). While it opens `rows()` already shows what came, and takes no keys |
 | The lines | `rows()`, a `ShownRow` for each line in sight |
 | The scroll bar | `thumb()`, both numbers a share of the height; `None` if all is in sight |
-| The buttons | `deeds(&session)`: label, letter with Ctrl or ⌘, whether Shift, and why it is refused. `press(deed, &session)` |
+| The buttons | `deeds(&session)`: label, letter with Ctrl or ⌘, whether Shift, and why it is refused. `press(deed, &session)`. A deed that is not for this text, as Save as for a macro, is not listed |
+| The name for another file | `naming()` while it is asked for, with the name proposed; `problem_with_the_name(name, &session)` while it is typed; `save_as(name, &session)`, `call_off_naming()` |
 | The menu of a right press | `ClipboardDeed`, and `refuses_at_the_clipboard(deed)` for why one is off |
 | Below the text | `place_in_words()`, `saving(now)` with its bar, `mistakes_in_words()` |
 | The explanation | `explanation()`: only `title` and `summary` are always there |
@@ -110,7 +112,10 @@ and the desktop app (`desktop.md`, "The editor's page").
   and 1 MiB in a browser. **The whole is always checked before saving**, however large. `is_waiting_to_be_checked()` is that moment, and `save_without_the_check` and `call_off_saving` are the ways out of it.
 - **What Klipper refuses, what ends the print and what can do harm is asked about before saving**, the three worst with their lines. "Look at it first" goes to the worst. Saving stays the person's
   choice. Nothing is ever called safe.
-- **A macro is checked as it stands.** `Rendering::NotHere` in `errand.rs` is the seam where the answer of `tiller.macros.try_out` goes.
+- **A macro is tried out by the server as part of the check of the whole** (`trying.rs`), and what it comes out as goes into the local check through
+  `Rendering`, so findings are never merged and the website has no `minijinja`. The server's report is not used. Only `tillerd` is asked (`Session::tries_macros_out`), once per text, one question
+  at a time; "method not found" ends the asking until the next connection. An answer about an older text is thrown away, and after 4 s or an error the text is checked as it
+  stands, so saving is never held up by it. Where it is asked, a macro's whole check waits 1.5 s after typing instead of 400 ms. Trying out sends the printer nothing and is no `Action`.
 - **Which checks are on, and the owner's own tests, are in `tiller_settings`** under `checks` (`settings/checks.rs`): `CheckRow::all`, `OwnTestRow::all` and `OwnTestForm` are the page for it. They count in the editor and in
   `tillerd`'s checks of files and macros (`gcode-check.md`, "In `tillerd`").
 
@@ -121,7 +126,8 @@ and the desktop app (`desktop.md`, "The editor's page").
 - **What came is compared with the listing**: a file of another size than listed changed while it was read, and is not opened.
 - **The file being printed is not written**, and that is said before (`refuses`). The server refuses it too.
 - **What is typed while it is saved stays unsaved.** A connection that broke says that it may be saved or not, and nothing is sent again by itself.
-- **`save_as(name)`** writes beside the first one and goes on with the new one.
+- **`save_as(name)`** writes beside the first one and goes on with the new one, for G-code files only. It is offered where the text is unchanged and where the file itself is
+  printed, as long as the other name is not. Ctrl or ⌘ with Shift and S opens it. The name proposed counts up (`cube-2.gcode`); a taken one is asked about like any other clash.
 - **A macro is found anew before it is saved**, through `[include]` with `*` and `?`, the last of a name winning as in Klipper, and only its `gcode:` is put back. What others changed around it
   stays, unasked; only a change of the macro itself is asked about. Character sets (`[ab]`) in an include are not followed. `after_saving()` offers to restart Klipper, through the session like any action.
 - **`Subject::Configuration` is the seam for "Configuration files"**: it opens, edits and saves without colours, explanations and checks. `CodeLanguage` decides the three, and `of_a_file` hides it until then.

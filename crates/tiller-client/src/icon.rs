@@ -62,6 +62,7 @@ icons! {
     Download = "download",
     NewFolder = "new-folder",
     MoveTo = "move-to",
+    SaveAs = "save-as",
     File = "file",
     Deeds = "deeds",
     TurnLeft = "turn-left",

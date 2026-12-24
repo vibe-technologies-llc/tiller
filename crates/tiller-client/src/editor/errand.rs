@@ -38,7 +38,7 @@ pub(super) struct Wish(Arc<AtomicBool>);
 #[derive(Clone, Debug)]
 pub(super) enum Task {
     CheckTheFile,
-    CheckTheMacro,
+    CheckTheMacro(Rendering),
     CheckLines(Vec<Range<usize>>),
     Find(Box<Hunt>),
 
@@ -86,7 +86,10 @@ enum Doing<'a> {
         at: usize,
     },
 
-    CheckingAMacro(Option<Box<Report>>),
+    CheckingAMacro {
+        rendering: &'a Rendering,
+        report: Option<Box<Report>>,
+    },
 
     CheckingLines {
         left: VecDeque<Range<usize>>,
@@ -146,7 +149,10 @@ impl Errand {
                 at: 0,
             },
 
-            Task::CheckTheMacro => Doing::CheckingAMacro(None),
+            Task::CheckTheMacro(rendering) => Doing::CheckingAMacro {
+                rendering,
+                report: None,
+            },
 
             Task::CheckLines(ranges) => Doing::CheckingLines {
                 left: ranges.iter().cloned().collect(),
@@ -197,10 +203,10 @@ impl ErrandRun<'_> {
                 end < text.len()
             }
 
-            Doing::CheckingAMacro(report) => {
+            Doing::CheckingAMacro { rendering, report } => {
                 *report = Some(Box::new(check_macro(
                     &one_sign_for_a_byte(&text.read(0..text.len())),
-                    &Rendering::NotHere,
+                    rendering,
                     &knowledge.reference,
                     &knowledge.printer,
                     knowledge.tests.clone(),
@@ -241,7 +247,7 @@ impl ErrandRun<'_> {
             Doing::Checking { at, .. } => (*at, self.errand.text.len()),
             Doing::Finding(hunt) => (hunt.looked_at(), self.errand.text.len()),
             Doing::Formatting(formatting) => (formatting.at, formatting.end),
-            Doing::CheckingAMacro(_) | Doing::CheckingLines { .. } => (0, 0),
+            Doing::CheckingAMacro { .. } | Doing::CheckingLines { .. } => (0, 0),
         };
 
         if whole == 0 {
@@ -258,7 +264,7 @@ impl ErrandRun<'_> {
 
         let result = match self.doing {
             Doing::Checking { checker, .. } => Outcome::Report(Box::new(checker.finish())),
-            Doing::CheckingAMacro(report) => Outcome::Report(report?),
+            Doing::CheckingAMacro { report, .. } => Outcome::Report(report?),
 
             Doing::CheckingLines { found, .. } => Outcome::Lines {
                 looked_at: match &self.errand.task {
@@ -357,7 +363,7 @@ impl Formatting<'_> {
     }
 }
 
-fn one_sign_for_a_byte(bytes: &[u8]) -> String {
+pub(super) fn one_sign_for_a_byte(bytes: &[u8]) -> String {
     bytes
         .utf8_chunks()
         .flat_map(|chunk| [chunk.valid().to_owned(), "?".repeat(chunk.invalid().len())])

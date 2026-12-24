@@ -964,3 +964,62 @@ fn a_cameras_settings_open_over_unsaved_text_only_once_it_may_go(cx: &mut TestAp
         );
     }
 }
+
+#[gpui::test]
+fn a_changed_file_is_saved_beside_the_first_from_the_keys(cx: &mut TestAppContext) {
+    let server = Server::that_knows_its_limits();
+    let mut bench = Bench::with_the_cube(cx, &server, CUBE);
+
+    bench.type_text("; mine");
+    bench.press("enter");
+    bench.press("ctrl-shift-s");
+
+    assert!(bench.shows("name of the file"));
+
+    bench.press("escape");
+
+    assert!(!bench.shows("name of the file"));
+    assert!(bench.text_has_the_focus());
+
+    bench.press("ctrl-shift-s");
+    bench.press("enter");
+    bench.saves(&server, "gcodes/cube-2.gcode", &format!("; mine\n{CUBE}"));
+
+    assert_eq!(server.kept("gcodes/cube.gcode").as_deref(), Some(CUBE));
+    assert!(!bench.shows("name of the file"));
+    assert_eq!(
+        bench.edited(|editor| editor.title().to_owned()).as_deref(),
+        Some("cube-2.gcode")
+    );
+}
+
+#[gpui::test]
+fn a_macro_that_comes_out_past_the_axis_is_told_at_its_line(cx: &mut TestAppContext) {
+    let server = Server::that_knows_its_limits();
+
+    server.keep(
+        "config/printer.cfg",
+        "[gcode_macro PARK]\ngcode:\n    {% set z = 500 %}\n    G90\n    G1 Z{z}\n",
+    );
+    server.renders_macros_as(json!({"done": [
+        {"text": "G90", "written_in_line": 2},
+        {"text": "G1 Z500", "written_in_line": 3}
+    ]}));
+
+    let mut bench = Bench::live(cx, &server);
+
+    bench.window.simulate_resize(size(px(1280.0), px(2400.0)));
+    bench.click("Edit PARK");
+    bench.until_as_time_goes_by("the macro is tried out", |bench| {
+        bench
+            .edited(|editor| {
+                editor
+                    .mistakes()
+                    .iter()
+                    .any(|mistake| mistake.line == Some(3) && mistake.title.contains("500"))
+            })
+            .unwrap_or_default()
+    });
+
+    assert_eq!(server.heard_of("tiller.macros.try_out").len(), 1);
+}
