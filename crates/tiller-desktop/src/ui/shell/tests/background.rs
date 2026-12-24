@@ -2,7 +2,10 @@ use std::{cell::Cell, future::ready};
 
 use gpui::WindowDecorations;
 use serde_json::Value;
-use tiller_client::{Credential, LightsDeed, LightsDesk, LightsEdit, LightsKey, LightsSubject, Session, ShownLights, TidingKind};
+use tiller_client::{
+    Credential, LightsDeed, LightsDesk, LightsEdit, LightsKey, LightsSubject, Session, ShownLights,
+    TidingKind,
+};
 use tiller_link::{Address, Authorities};
 use tiller_tray::{Bus, PretendDesktop, ShownNotice};
 

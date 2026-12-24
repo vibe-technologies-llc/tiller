@@ -190,10 +190,8 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[S] MQTT with a real broker.** `tillerd` has only met the broker of its tests, written from the standard. **Done when**, with the owner present, it is connected to a
   Mosquitto with a login and with TLS under a certificate of its own, Home Assistant shows a print and the camera and forgets a sensor that is gone, and a plug and a meter with Tasmota or
   Zigbee2MQTT are switched and read, with the broker restarted in the middle.
-- **[M] The page for lights, in both apps.** `tillerd` lets strips on Klipper's pins and on a WLED follow a print (`lights.md`, `tiller.lights.*`), and no
-  app shows them. The strip drawn as it is, divided into named parts (chamber, logo, nozzle), colour and brightness for each, scenes, what is shown at each
-  stage and when it goes out. Works with nothing set up but which strip, everything can be changed, with a preview before it is kept. **Done when** both apps set up a pretend strip
-  of each kind, divide it, preview, press a scene and let it follow the print again.
+- **[M] [needs: The Android app] Lights on the phones.** The page for lights is in the desktop app and on the website. The phones' boundary has no snapshot and no `PrinterArea` for it,
+  nor its drafts and previews. **Done when** a strip is set up, previewed and lit in a colour from a phone, and it follows the print again.
 - **[S] Lights on real strips.** They have only met the simulator and a pretend WLED. **Done when**, with the owner present, a strip on Klipper's pins and one on a WLED follow
   a real print with no stutter in it, the order of the colours is right, and a macro's `SET_LED` and WLED's own app are left alone until the next stage.
 - **[S] [decision] Smooth animation on Klipper's pins while nothing prints.** What breathes, blinks or runs is shown still there. Recommended: leave it, since each step is a command to
