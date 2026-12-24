@@ -8,6 +8,8 @@ use crate::error::DesktopError;
 
 const SETTINGS_FILE: &str = "desktop.toml";
 const FOLDER: &str = "tiller";
+#[cfg(target_os = "linux")]
+const AUTOSTART: &str = "autostart";
 const FILMS: &str = "films";
 const DOWNLOADS: &str = "Downloads";
 const MOVES_IT: &str = "XDG_CONFIG_HOME";
@@ -16,6 +18,11 @@ pub fn settings_file() -> Result<PathBuf, DesktopError> {
     settings_folder(|name| env::var_os(name))
         .map(|folder| folder.join(SETTINGS_FILE))
         .ok_or(DesktopError::NoConfigFolder)
+}
+
+#[cfg(target_os = "linux")]
+pub fn autostart_folder() -> Option<PathBuf> {
+    autostart_folder_in(|name| env::var_os(name))
 }
 
 pub fn films_folder() -> Option<PathBuf> {
@@ -45,6 +52,11 @@ fn named_by_the_environment_alone(named: impl Fn(&str) -> Option<OsString>) -> O
 
 fn settings_folder(named: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
     config_folder(named).map(|folder| folder.join(FOLDER))
+}
+
+#[cfg(target_os = "linux")]
+fn autostart_folder_in(named: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
+    config_folder(named).map(|folder| folder.join(AUTOSTART))
 }
 
 #[cfg(target_os = "windows")]
@@ -110,6 +122,30 @@ mod tests {
         assert_eq!(folder(Some(""), Some("/home/someone")), usual);
         assert_eq!(folder(Some("relative"), Some("/home/someone")), usual);
         assert_eq!(folder(None, None), None);
+    }
+
+    #[test]
+    fn the_autostart_folder_sits_beside_tiller_in_the_config_folder() {
+        let autostart = |xdg: Option<&str>, home: Option<&str>| {
+            autostart_folder_in(|name| {
+                match name {
+                    "XDG_CONFIG_HOME" => xdg,
+                    "HOME" => home,
+                    _ => None,
+                }
+                .map(OsString::from)
+            })
+        };
+
+        assert_eq!(
+            autostart(Some("/elsewhere"), Some("/home/someone")),
+            Some(PathBuf::from("/elsewhere/autostart"))
+        );
+        assert_eq!(
+            autostart(None, Some("/home/someone")),
+            Some(PathBuf::from("/home/someone/.config/autostart"))
+        );
+        assert_eq!(autostart(None, None), None);
     }
 
     #[test]

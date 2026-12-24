@@ -39,6 +39,32 @@ impl TheWindow {
         bus: Option<Bus>,
         cx: &mut App,
     ) {
+        Self::begin(desk, decorations, bus, cx);
+        open(shown, cx);
+    }
+
+    pub fn start_in_the_tray(
+        desk: Entity<Desk>,
+        shown: Shown,
+        decorations: WindowDecorations,
+        bus: Option<Bus>,
+        cx: &mut App,
+    ) {
+        let herald = Self::begin(desk, decorations, bus, cx);
+
+        if herald.update(cx, Herald::wait_for_a_tray) {
+            return;
+        }
+
+        open(shown, cx);
+    }
+
+    fn begin(
+        desk: Entity<Desk>,
+        decorations: WindowDecorations,
+        bus: Option<Bus>,
+        cx: &mut App,
+    ) -> Entity<Herald> {
         let assistant = cx.new(|cx| Assistant::new(desk.clone(), cx));
         let herald = cx.new(|cx| Herald::new(desk.clone(), bus, cx));
 
@@ -61,13 +87,17 @@ impl TheWindow {
         });
         cx.set_app_identity(APP_ID, APP_ID);
         cx.set_quit_mode(QuitMode::Explicit);
-        cx.on_system_notification_response(move |response, cx| {
-            herald.update(cx, |herald, cx| {
-                herald.a_notice_was_pressed(&response.tag, cx);
-            });
+        cx.on_system_notification_response({
+            let herald = herald.clone();
+
+            move |response, cx| {
+                herald.update(cx, |herald, cx| {
+                    herald.a_notice_was_pressed(&response.tag, cx);
+                });
+            }
         });
         cx.on_window_closed(|cx, _| Self::was_closed(cx)).detach();
-        open(shown, cx);
+        herald
     }
 
     fn was_closed(cx: &mut App) {
@@ -125,8 +155,24 @@ impl TheWindow {
     pub fn answer(knocks: Knocks, cx: &App) {
         cx.spawn(async move |cx| {
             while let Some(knock) = knocks.next().await {
-                let knock = match knock {
-                    Knock::Raise(knock) => knock,
+                match knock {
+                    Knock::Raise(knock) => {
+                        cx.update(|cx| {
+                            if let Some(page) = knock.page {
+                                let desk = cx.global::<Self>().desk.clone();
+
+                                desk.update(cx, |desk, cx| desk.open_page(page, cx));
+                            }
+
+                            Self::show(cx);
+                        });
+                        knock.answer();
+                    }
+
+                    Knock::Stay(knock) => {
+                        cx.update(|_| {});
+                        knock.answer();
+                    }
 
                     Knock::Assistant(visitor) => {
                         cx.update(|cx| {
@@ -134,20 +180,8 @@ impl TheWindow {
 
                             assistant.update(cx, |assistant, cx| assistant.welcome(visitor, cx));
                         });
-                        continue;
                     }
-                };
-
-                cx.update(|cx| {
-                    if let Some(page) = knock.page {
-                        let desk = cx.global::<Self>().desk.clone();
-
-                        desk.update(cx, |desk, cx| desk.open_page(page, cx));
-                    }
-
-                    Self::show(cx);
-                });
-                knock.answer();
+                }
             }
         })
         .detach();
@@ -230,7 +264,7 @@ mod tests {
 
     use super::*;
     use crate::{
-        instance::{Claim, Timing, claim},
+        instance::{Arrival, Claim, Timing, claim},
         memory::Memory,
         test_folder,
         ui::prepare,
@@ -242,7 +276,7 @@ mod tests {
 
     fn start(folder: &TempDir, cx: &mut TestAppContext) -> Entity<Desk> {
         let settings = folder.path().join("desktop.toml");
-        let claimed = claim(folder.path(), None, Timing::USUAL).unwrap();
+        let claimed = claim(folder.path(), Arrival::Raise(None), Timing::USUAL).unwrap();
         let Claim::Ours(door) = claimed else {
             panic!("somebody else has the folder");
         };
@@ -270,9 +304,9 @@ mod tests {
         desk
     }
 
-    fn start_again(folder: &TempDir, page: Option<Page>, cx: &mut TestAppContext) {
+    fn start_again(folder: &TempDir, arrival: Arrival, cx: &mut TestAppContext) {
         let folder = folder.path().to_owned();
-        let second = thread::spawn(move || claim(&folder, page, Timing::USUAL));
+        let second = thread::spawn(move || claim(&folder, arrival, Timing::USUAL));
         let given_up_at = Instant::now() + PATIENCE;
 
         while !second.is_finished() {
@@ -296,11 +330,40 @@ mod tests {
 
         assert_eq!(cx.update(|cx| cx.active_window()), None);
 
-        start_again(&folder, Some(Page::Files), cx);
+        start_again(&folder, Arrival::Raise(Some(Page::Files)), cx);
 
         assert_eq!(cx.windows(), [window]);
         assert_eq!(cx.update(|cx| cx.active_window()), Some(window));
         assert_eq!(cx.read(|cx| desk.read(cx).page()), Page::Files);
+    }
+
+    #[gpui::test]
+    fn a_second_start_in_the_tray_leaves_the_window_as_it_is(cx: &mut TestAppContext) {
+        let folder = test_folder::that_outlives_the_app(cx);
+        let desk = start(&folder, cx);
+
+        let window = cx.windows()[0];
+
+        VisualTestContext::from_window(window, cx).deactivate_window();
+
+        assert_eq!(cx.update(|cx| cx.active_window()), None);
+
+        start_again(&folder, Arrival::InTheTray, cx);
+
+        assert_eq!(cx.windows(), [window]);
+        assert_eq!(cx.update(|cx| cx.active_window()), None);
+        assert_eq!(cx.read(|cx| desk.read(cx).page()), Page::Dashboard);
+
+        window
+            .update(cx, |_, window, _| window.remove_window())
+            .unwrap();
+        cx.run_until_parked();
+
+        assert_eq!(cx.windows(), []);
+
+        start_again(&folder, Arrival::InTheTray, cx);
+
+        assert_eq!(cx.windows(), []);
     }
 
     #[gpui::test]

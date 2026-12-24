@@ -148,6 +148,10 @@ impl Shell {
             overlays.update(cx, |overlays, cx| overlays.tell(notice, cx));
         }
 
+        let opened = desk.clone();
+
+        cx.defer(move |cx| opened.update(cx, Desk::window_opened));
+
         let mut shell = Self {
             desk,
             assistant,

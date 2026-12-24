@@ -1,5 +1,6 @@
 mod assets;
 mod assistant;
+mod autostart;
 mod browser;
 mod cameras;
 mod checking;
@@ -38,7 +39,7 @@ use crate::{
     desk::Desk,
     error::{DesktopError, tell},
     folders::settings_file,
-    instance::{Claim, Door, Timing, claim},
+    instance::{Arrival, Claim, Door, Timing, claim},
     memory::Memory,
     ui::{Quit, Shown},
     window::TheWindow,
@@ -52,6 +53,11 @@ const SETUP: &str = "setup";
 struct Arguments {
     #[arg(long, help = "The page to open, instead of the last one")]
     page: Option<String>,
+    #[arg(
+        long,
+        help = "Start in the tray with no window, until opened from there"
+    )]
+    in_the_tray: bool,
     #[arg(long, hide = true)]
     own_decorations: bool,
     #[command(subcommand)]
@@ -112,8 +118,9 @@ fn start(arguments: &Arguments) -> Result<(), DesktopError> {
         WindowDecorations::Server
     };
     let settings = settings_file();
+    let in_the_tray = arguments.in_the_tray;
 
-    let Place::Ours(door) = find_a_place(&settings, asked) else {
+    let Place::Ours(door) = find_a_place(&settings, asked, in_the_tray) else {
         return Ok(());
     };
 
@@ -135,7 +142,12 @@ fn start(arguments: &Arguments) -> Result<(), DesktopError> {
         let shown = asked.unwrap_or_else(|| Shown::Page(desk.read(cx).page()));
 
         cx.on_action(|_: &Quit, cx| TheWindow::quit(cx));
-        TheWindow::open(desk, shown, decorations, Some(Bus::OfTheSession), cx);
+
+        if in_the_tray {
+            TheWindow::start_in_the_tray(desk, shown, decorations, Some(Bus::OfTheSession), cx);
+        } else {
+            TheWindow::open(desk, shown, decorations, Some(Bus::OfTheSession), cx);
+        }
 
         if let Some(door) = door {
             TheWindow::answer(door.open(), cx);
@@ -145,21 +157,31 @@ fn start(arguments: &Arguments) -> Result<(), DesktopError> {
     Ok(())
 }
 
-fn find_a_place(settings: &Result<PathBuf, DesktopError>, asked: Option<Shown>) -> Place {
+fn find_a_place(
+    settings: &Result<PathBuf, DesktopError>,
+    asked: Option<Shown>,
+    in_the_tray: bool,
+) -> Place {
     let Some(folder) = settings.as_deref().ok().and_then(Path::parent) else {
         return Place::Ours(None);
     };
-    let page = match asked {
-        Some(Shown::Page(page)) => Some(page),
-        Some(Shown::Setup) => Some(Page::Machine),
-        Some(Shown::Editor | Shown::Camera | Shown::Parts | Shown::Overview) | None => None,
+    let arrival = if in_the_tray {
+        Arrival::InTheTray
+    } else {
+        let page = match asked {
+            Some(Shown::Page(page)) => Some(page),
+            Some(Shown::Setup) => Some(Page::Machine),
+            Some(Shown::Editor | Shown::Camera | Shown::Parts | Shown::Overview) | None => None,
+        };
+
+        Arrival::Raise(page)
     };
 
-    match claim(folder, page, Timing::USUAL) {
+    match claim(folder, arrival, Timing::USUAL) {
         Ok(Claim::Ours(door)) => Place::Ours(Some(door)),
 
         Ok(Claim::AlreadyOpen) => {
-            if asked == Some(Shown::Parts) {
+            if !in_the_tray && asked == Some(Shown::Parts) {
                 eprintln!("tiller: it is open already, and shows its parts only when it starts");
             }
 

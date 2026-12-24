@@ -66,6 +66,46 @@ pub enum DesktopError {
         source: io::Error,
     },
 
+    #[cfg(target_os = "linux")]
+    #[error("this system names no folder for startup entries")]
+    NoAutostartFolder,
+    #[cfg(target_os = "linux")]
+    #[error("the path of tiller could not be found")]
+    NoProgramPath(#[source] io::Error),
+    #[cfg(target_os = "linux")]
+    #[error("the path of tiller is not valid UTF-8, so a startup entry cannot name it")]
+    ProgramPathNotUtf8,
+    #[cfg(target_os = "linux")]
+    #[error("the path of tiller, {path}, is not absolute, so a startup entry cannot name it")]
+    ProgramPathNotAbsolute { path: PathBuf },
+    #[cfg(target_os = "linux")]
+    #[error("the path of tiller contains a control character, so a startup entry cannot name it")]
+    ProgramPathHasControlCharacters,
+    #[cfg(target_os = "linux")]
+    #[error("{path} was not written by tiller, so it was left alone")]
+    AutostartIsForeign { path: PathBuf },
+    #[cfg(target_os = "linux")]
+    #[error("{path} could not be read")]
+    AutostartUnreadable {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
+    #[cfg(target_os = "linux")]
+    #[error("{path} could not be written")]
+    AutostartNotWritten {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
+    #[cfg(target_os = "linux")]
+    #[error("{path} could not be removed")]
+    AutostartNotRemoved {
+        path: PathBuf,
+        #[source]
+        source: io::Error,
+    },
+
     #[cfg(any(target_os = "linux", test))]
     #[error("the system's secret store stayed locked")]
     SecretStoreStayedLocked,
@@ -75,6 +115,21 @@ pub enum DesktopError {
     KeyNotUnderstood,
     #[error("what the system's secret store holds for this printer is not a sign-in at Cloudflare")]
     PassNotUnderstood,
+}
+
+impl DesktopError {
+    #[cfg_attr(not(target_os = "linux"), allow(clippy::unused_self))]
+    pub fn is_foreign_autostart(&self) -> bool {
+        #[cfg(target_os = "linux")]
+        {
+            matches!(self, Self::AutostartIsForeign { .. })
+        }
+
+        #[cfg(not(target_os = "linux"))]
+        {
+            false
+        }
+    }
 }
 
 pub fn tell(error: &DesktopError) {

@@ -27,6 +27,8 @@ const UNFINISHED_DOOR_FILE: &str = "desktop.door.new";
 
 const RAISE: &str = "raise";
 const RAISED: &str = "raised";
+const STAY: &str = "stay";
+const HERE: &str = "here";
 const ASSISTANT: &str = "assistant";
 const LONGEST_LINE: usize = 128;
 const KEY_BYTES: usize = 16;
@@ -48,6 +50,12 @@ impl Timing {
     };
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Arrival {
+    Raise(Option<Page>),
+    InTheTray,
+}
+
 pub enum Claim {
     Ours(Door),
     AlreadyOpen,
@@ -67,11 +75,16 @@ pub struct Knocks {
 
 pub enum Knock {
     Raise(Raise),
+    Stay(Stay),
     Assistant(TcpStream),
 }
 
 pub struct Raise {
     pub page: Option<Page>,
+    answered: mpsc::SyncSender<()>,
+}
+
+pub struct Stay {
     answered: mpsc::SyncSender<()>,
 }
 
@@ -86,6 +99,7 @@ pub enum NotLetIn {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Wish {
     Raise(Option<Page>),
+    Stay,
     Assistant,
 }
 
@@ -95,7 +109,7 @@ struct Address {
     key: String,
 }
 
-pub fn claim(folder: &Path, page: Option<Page>, timing: Timing) -> Result<Claim, DesktopError> {
+pub fn claim(folder: &Path, arrival: Arrival, timing: Timing) -> Result<Claim, DesktopError> {
     let given_up_at = Instant::now() + timing.patience;
     let path = folder.join(LOCK_FILE);
     let unusable = |source| DesktopError::LockUnusable {
@@ -120,7 +134,7 @@ pub fn claim(folder: &Path, page: Option<Page>, timing: Timing) -> Result<Claim,
             Err(TryLockError::Error(source)) => return Err(unusable(source)),
         }
 
-        if knock(folder, page, given_up_at).is_ok() {
+        if knock(folder, arrival, given_up_at).is_ok() {
             return Ok(Claim::AlreadyOpen);
         }
 
@@ -209,6 +223,12 @@ impl Raise {
     }
 }
 
+impl Stay {
+    pub fn answer(self) {
+        let _the_caller_may_have_given_up = self.answered.send(());
+    }
+}
+
 impl Address {
     fn write(&self, folder: &Path) -> io::Result<()> {
         let unfinished = folder.join(UNFINISHED_DOOR_FILE);
@@ -252,8 +272,19 @@ fn let_in(
     let line = read_line(&mut caller, Instant::now() + timing.a_caller_speaks_within)?;
     let is_gone = |_| io::ErrorKind::BrokenPipe;
 
-    let page = match asked_for(&line, key)? {
-        Wish::Raise(page) => page,
+    let (answered, answer) = mpsc::sync_channel(1);
+    let reply = match asked_for(&line, key)? {
+        Wish::Raise(page) => {
+            told.try_send(Knock::Raise(Raise { page, answered }))
+                .map_err(is_gone)?;
+            RAISED
+        }
+
+        Wish::Stay => {
+            told.try_send(Knock::Stay(Stay { answered }))
+                .map_err(is_gone)?;
+            HERE
+        }
 
         Wish::Assistant => {
             caller.set_read_timeout(None)?;
@@ -264,16 +295,12 @@ fn let_in(
         }
     };
 
-    let (answered, answer) = mpsc::sync_channel(1);
-
-    told.try_send(Knock::Raise(Raise { page, answered }))
-        .map_err(is_gone)?;
     answer
         .recv_timeout(timing.the_window_answers_within)
         .map_err(|_| io::ErrorKind::TimedOut)?;
 
     caller.set_write_timeout(Some(timing.a_caller_speaks_within))?;
-    caller.write_all(format!("{RAISED}\n").as_bytes())
+    caller.write_all(format!("{reply}\n").as_bytes())
 }
 
 fn asked_for(line: &str, key: &str) -> io::Result<Wish> {
@@ -285,6 +312,7 @@ fn asked_for(line: &str, key: &str) -> io::Result<Wish> {
     match wish.split_once(' ') {
         _ if !is_one_of_us => Err(refused()),
         None if wish == RAISE => Ok(Wish::Raise(None)),
+        None if wish == STAY => Ok(Wish::Stay),
         None if wish == ASSISTANT => Ok(Wish::Assistant),
 
         Some((RAISE, page)) => Page::from_slug(page)
@@ -295,21 +323,25 @@ fn asked_for(line: &str, key: &str) -> io::Result<Wish> {
     }
 }
 
-fn knock(folder: &Path, page: Option<Page>, given_up_at: Instant) -> io::Result<()> {
+fn knock(folder: &Path, arrival: Arrival, given_up_at: Instant) -> io::Result<()> {
     let Address { port, process, key } = Address::read(folder)?;
     let door = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
-    let wish = page.map_or_else(
-        || RAISE.to_owned(),
-        |page| format!("{RAISE} {}", page.slug()),
-    );
+    let (wish, expected) = match arrival {
+        Arrival::Raise(None) => (RAISE.to_owned(), RAISED),
+        Arrival::Raise(Some(page)) => (format!("{RAISE} {}", page.slug()), RAISED),
+        Arrival::InTheTray => (STAY.to_owned(), HERE),
+    };
 
     let mut stream = TcpStream::connect_timeout(&door, left_until(given_up_at)?)?;
 
-    foreground::hand_over_to(process);
+    if matches!(arrival, Arrival::Raise(_)) {
+        foreground::hand_over_to(process);
+    }
+
     stream.set_write_timeout(Some(left_until(given_up_at)?))?;
     stream.write_all(format!("{key} {wish}\n").as_bytes())?;
 
-    if read_line(&mut stream, given_up_at)? == RAISED {
+    if read_line(&mut stream, given_up_at)? == expected {
         Ok(())
     } else {
         Err(io::ErrorKind::InvalidData.into())

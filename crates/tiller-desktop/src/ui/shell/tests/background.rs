@@ -2,12 +2,17 @@ use std::{cell::Cell, future::ready};
 
 use gpui::WindowDecorations;
 use serde_json::Value;
-use tiller_client::TidingKind;
+use tiller_client::{Credential, TidingKind};
 use tiller_link::{Address, Authorities};
 use tiller_tray::{Bus, PretendDesktop, ShownNotice};
 
-use super::{assistant::Client, *};
-use crate::{desk::NewPrinter, preferences::Allowed, window::TheWindow};
+use super::{assistant::Client, server::KEY, *};
+use crate::{
+    desk::NewPrinter,
+    preferences::Allowed,
+    vault::{Entry, Vault as _, pretend::Mood},
+    window::TheWindow,
+};
 
 const ENOUGH_ROUNDS_FOR_A_NOTICE: usize = 40;
 
@@ -25,11 +30,53 @@ impl<'a> App<'a> {
         servers: &[&Server],
         background: &str,
     ) -> Self {
+        let mut app = Self::start(
+            cx,
+            desktop,
+            servers,
+            background,
+            "",
+            Pretend::default(),
+            false,
+        );
+
+        app.until("the window is open", |app| app.cx.windows().len() == 1);
+        app
+    }
+
+    fn start_in_the_tray(
+        cx: &'a mut TestAppContext,
+        desktop: &PretendDesktop,
+        servers: &[&Server],
+        background: &str,
+        extra_printer_fields: &str,
+        vault: Pretend,
+    ) -> Self {
+        Self::start(
+            cx,
+            desktop,
+            servers,
+            background,
+            extra_printer_fields,
+            vault,
+            true,
+        )
+    }
+
+    fn start(
+        cx: &'a mut TestAppContext,
+        desktop: &PretendDesktop,
+        servers: &[&Server],
+        background: &str,
+        extra_printer_fields: &str,
+        vault: Pretend,
+        in_the_tray: bool,
+    ) -> Self {
         let folder = test_folder::that_outlives_the_app(cx);
         let settings = folder.path().join("desktop.toml");
         let printers = servers.iter().enumerate().map(|(index, server)| {
             format!(
-                "[[printers]]\nname = \"Printer {index}\"\naddress = \"{}\"\n",
+                "[[printers]]\nname = \"Printer {index}\"\naddress = \"{}\"\n{extra_printer_fields}",
                 server.address()
             )
         });
@@ -57,26 +104,35 @@ impl<'a> App<'a> {
             .detach();
 
             let memory = Memory::open(Ok(settings));
-            let desk = cx.new(|cx| Desk::new(memory, Rc::new(Pretend::default()), cx));
+            let desk = cx.new(|cx| Desk::new(memory, Rc::new(vault), cx));
 
-            TheWindow::open(
-                desk.clone(),
-                Shown::Page(Page::Dashboard),
-                WindowDecorations::Server,
-                Some(bus),
-                cx,
-            );
+            if in_the_tray {
+                TheWindow::start_in_the_tray(
+                    desk.clone(),
+                    Shown::Page(Page::Dashboard),
+                    WindowDecorations::Server,
+                    Some(bus),
+                    cx,
+                );
+            } else {
+                TheWindow::open(
+                    desk.clone(),
+                    Shown::Page(Page::Dashboard),
+                    WindowDecorations::Server,
+                    Some(bus),
+                    cx,
+                );
+            }
+
             desk
         });
-        let mut app = Self {
+
+        Self {
             cx,
             desk,
             folder,
             has_quit,
-        };
-
-        app.until("the window is open", |app| app.cx.windows().len() == 1);
-        app
+        }
     }
 
     fn settle(&mut self) {
@@ -541,4 +597,252 @@ fn closing_the_window_withdraws_the_question_and_tells_it(cx: &mut TestAppContex
 
     assert!(!is_asked);
     assert_eq!(second.heard("printer.print.pause"), 0);
+}
+
+#[gpui::test]
+fn starting_in_the_tray_opens_no_window_and_follows_the_printers(cx: &mut TestAppContext) {
+    let desktop = PretendDesktop::with_a_tray();
+    let first = Server::start("ready", "standby");
+    let second = Server::start("ready", "printing");
+
+    let mut app = App::start_in_the_tray(
+        cx,
+        &desktop,
+        &[&first, &second],
+        TOLD_ALREADY,
+        "",
+        Pretend::default(),
+    );
+
+    app.until_the_tray_says(&desktop, "Printer 1: Printing · 25 %");
+    app.cx.executor().advance_clock(Duration::from_secs(30));
+    app.settle();
+
+    assert_eq!(app.cx.windows(), []);
+    assert!(!app.has_quit.get());
+
+    finish(&second);
+
+    let notice = app.the_only_notice(&desktop);
+
+    assert_eq!(notice.title, "Printer 1 · Finished: benchy.gcode");
+
+    desktop.presses_the_notice(notice.id);
+    app.until("the window opens", |app| app.cx.windows().len() == 1);
+
+    assert_eq!(app.shown(), Some(second.address()));
+}
+
+#[gpui::test]
+fn starting_in_the_tray_waits_for_a_late_tray_and_keeps_the_window_closed(cx: &mut TestAppContext) {
+    let desktop = PretendDesktop::start();
+    let server = Server::start("ready", "standby");
+
+    let mut app = App::start_in_the_tray(
+        cx,
+        &desktop,
+        &[&server],
+        TOLD_ALREADY,
+        "",
+        Pretend::default(),
+    );
+
+    app.cx.executor().advance_clock(Duration::from_secs(5));
+    app.settle();
+
+    assert_eq!(app.cx.windows(), []);
+
+    desktop.opens_a_tray();
+    app.until_the_tray_says(&desktop, "Printer 0: Ready");
+    app.cx.executor().advance_clock(Duration::from_secs(30));
+    app.settle();
+
+    assert_eq!(app.cx.windows(), []);
+    assert!(!app.has_quit.get());
+}
+
+#[gpui::test]
+fn starting_in_the_tray_without_any_tray_opens_the_window_once_the_wait_passes(
+    cx: &mut TestAppContext,
+) {
+    let without_a_tray = PretendDesktop::start();
+    let server = Server::start("ready", "standby");
+
+    let mut app = App::start_in_the_tray(
+        cx,
+        &without_a_tray,
+        &[&server],
+        TOLD_ALREADY,
+        "",
+        Pretend::default(),
+    );
+
+    app.settle();
+
+    assert_eq!(app.cx.windows(), []);
+
+    app.cx.executor().advance_clock(Duration::from_secs(20));
+    app.until("the window opens", |app| app.cx.windows().len() == 1);
+
+    assert!(!app.has_quit.get());
+}
+
+#[gpui::test]
+fn starting_in_the_tray_opens_the_window_at_once_when_staying_in_the_tray_is_off(
+    cx: &mut TestAppContext,
+) {
+    let desktop = PretendDesktop::with_a_tray();
+    let server = Server::start("ready", "standby");
+
+    let mut app = App::start_in_the_tray(
+        cx,
+        &desktop,
+        &[&server],
+        "stays_in_the_tray = false",
+        "",
+        Pretend::default(),
+    );
+
+    app.until("the window opens at once", |app| {
+        app.cx.windows().len() == 1
+    });
+
+    assert!(!app.has_quit.get());
+}
+
+#[gpui::test]
+fn starting_in_the_tray_does_not_ask_the_secret_store_until_the_window_opens(
+    cx: &mut TestAppContext,
+) {
+    let desktop = PretendDesktop::with_a_tray();
+    let server = Server::that_forces_logins();
+    let vault = Pretend::default();
+    let secret = Credential::ApiKey(KEY.to_owned()).to_be_kept().unwrap();
+
+    cx.update(|cx| {
+        vault
+            .write(&Entry::key_of(&server.address()), "Printer 0", secret, cx)
+            .detach();
+    });
+
+    let writes = vault.times_asked();
+
+    vault.behave(Mood::Locked);
+
+    let mut app = App::start_in_the_tray(
+        cx,
+        &desktop,
+        &[&server],
+        TOLD_ALREADY,
+        "has_key = true\n",
+        vault.clone(),
+    );
+
+    app.until_the_tray_says(&desktop, "Printer 0: The printer asks for a key");
+
+    assert_eq!(app.cx.windows(), []);
+    assert_eq!(vault.times_asked(), writes);
+
+    vault.behave(Mood::Willing);
+    desktop.chooses("Open tiller");
+    app.until("the window opens", |app| app.cx.windows().len() == 1);
+    app.until_the_tray_says(&desktop, "Printer 0: Ready");
+
+    assert_eq!(vault.times_asked(), writes + 1);
+}
+
+#[cfg(target_os = "linux")]
+#[gpui::test]
+fn starting_when_logging_in_is_written_read_back_and_removed_from_its_settings_switch(
+    cx: &mut TestAppContext,
+) {
+    use std::path::PathBuf;
+
+    use crate::autostart::Autostart;
+
+    let server = Server::start("ready", "standby");
+    let mut bench = Bench::live(cx, &server);
+
+    let autostart_dir = bench.folder.path().join("autostart");
+    let entry = autostart_dir.join("tiller.desktop");
+
+    bench.click("settings");
+    bench.until("the switch is ready", |bench| {
+        bench.shows("Start when you log in")
+    });
+    bench.click("Start when you log in");
+    bench.until("the entry is written", |_| entry.exists());
+
+    let written = fs::read_to_string(&entry).unwrap();
+
+    assert!(written.contains("--in-the-tray\n"));
+    assert!(written.contains("X-Tiller-Autostart=true\n"));
+    assert!(!bench.saved().contains("autostart"));
+
+    bench.click("Stay in the tray");
+    bench.settle();
+
+    assert!(bench.shows("“Stay in the tray” is off, so tiller opens its window when you log in."));
+
+    bench.click("Start when you log in");
+    bench.until("the entry is removed even with stay off", |_| {
+        !entry.exists()
+    });
+
+    bench.click("Start when you log in");
+    bench.settle();
+
+    assert!(!entry.exists());
+
+    bench.click("Stay in the tray");
+    bench.click("Start when you log in");
+    bench.until("the entry is written again", |_| entry.exists());
+
+    let mut disabled = fs::read_to_string(&entry).unwrap();
+
+    disabled.push_str("Hidden=true\n");
+    fs::write(&entry, disabled).unwrap();
+
+    bench.click("dashboard");
+    bench.click("settings");
+    bench.settle();
+    bench.click("Start when you log in");
+    bench.until("the hidden flag is gone", |_| {
+        !fs::read_to_string(&entry).unwrap().contains("Hidden=true")
+    });
+
+    let foreign = "[Desktop Entry]\nType=Application\nName=tiller\nExec=/usr/local/bin/tiller\n";
+
+    fs::write(&entry, foreign).unwrap();
+    bench.click("dashboard");
+    bench.click("settings");
+    bench.until("the foreign entry is explained", |bench| {
+        bench.shows("Your autostart folder already has a tiller.desktop that tiller did not write, so it is left alone.")
+    });
+    bench.click("Start when you log in");
+    bench.settle();
+
+    assert_eq!(fs::read_to_string(&entry).unwrap(), foreign);
+
+    fs::remove_file(&entry).unwrap();
+
+    let desk = bench.window.read(|cx| bench.shell.read(cx).desk.clone());
+
+    desk.update(&mut bench.window, |desk, cx| {
+        desk.set_autostart(
+            Autostart::in_folder(autostart_dir.clone(), PathBuf::from("/bad\npath/tiller")),
+            cx,
+        );
+    });
+    bench.click("dashboard");
+    bench.click("settings");
+    bench.settle();
+    bench.click("Start when you log in");
+    bench.until("the unwritable path is explained", |bench| {
+        bench.shows(
+            "The path of tiller contains a control character, so a startup entry cannot name it.",
+        )
+    });
+
+    assert!(!entry.exists());
 }

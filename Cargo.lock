@@ -7514,6 +7514,7 @@ dependencies = [
  "parking_lot 0.13.0",
  "percent-encoding",
  "rcgen",
+ "rustix",
  "rusty_h264-common",
  "serde",
  "serde_json",

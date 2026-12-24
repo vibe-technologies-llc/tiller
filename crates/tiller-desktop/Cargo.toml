@@ -49,6 +49,7 @@ tokio-tungstenite.workspace = true
 gpui = { workspace = true, features = ["wayland", "x11"] }
 gpui_platform = { workspace = true, features = ["wayland", "x11"] }
 oo7.workspace = true
+rustix.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 gpui_platform = { workspace = true, features = ["runtime_shaders"] }

@@ -20,7 +20,7 @@ const SHORT_PATIENCE: Timing = Timing {
 };
 const STARTS_AT_ONCE: usize = 8;
 
-type Heard = Arc<Mutex<Vec<Option<Page>>>>;
+type Heard = Arc<Mutex<Vec<Arrival>>>;
 
 struct Window {
     heard: Heard,
@@ -54,7 +54,12 @@ fn answer_all(knocks: &Knocks, heard: &Heard, closed: &mpsc::Receiver<()>) {
     while closed.try_recv() == Err(mpsc::TryRecvError::Empty) {
         match knocks.knocks.try_recv() {
             Ok(Knock::Raise(knock)) => {
-                heard.lock().push(knock.page);
+                heard.lock().push(Arrival::Raise(knock.page));
+                knock.answer();
+            }
+
+            Ok(Knock::Stay(knock)) => {
+                heard.lock().push(Arrival::InTheTray);
                 knock.answer();
             }
 
@@ -72,15 +77,15 @@ fn folder() -> TempDir {
 }
 
 fn door(folder: &TempDir) -> Door {
-    match claim(folder.path(), None, QUICK).unwrap() {
+    match claim(folder.path(), Arrival::Raise(None), QUICK).unwrap() {
         Claim::Ours(door) => door,
         Claim::AlreadyOpen => panic!("somebody else has the folder"),
     }
 }
 
-fn is_already_open(folder: &TempDir, page: Option<Page>) -> bool {
+fn is_already_open(folder: &TempDir, arrival: Arrival) -> bool {
     matches!(
-        claim(folder.path(), page, QUICK).unwrap(),
+        claim(folder.path(), arrival, QUICK).unwrap(),
         Claim::AlreadyOpen
     )
 }
@@ -97,9 +102,20 @@ fn a_second_start_raises_the_first_and_hands_it_the_page() {
     let folder = folder();
     let window = Window::open(door(&folder));
 
-    assert!(is_already_open(&folder, None));
-    assert!(is_already_open(&folder, Some(Page::Console)));
-    assert_eq!(*window.heard.lock(), [None, Some(Page::Console)]);
+    assert!(is_already_open(&folder, Arrival::Raise(None)));
+    assert!(is_already_open(
+        &folder,
+        Arrival::Raise(Some(Page::Console))
+    ));
+    assert!(is_already_open(&folder, Arrival::InTheTray));
+    assert_eq!(
+        *window.heard.lock(),
+        [
+            Arrival::Raise(None),
+            Arrival::Raise(Some(Page::Console)),
+            Arrival::InTheTray,
+        ]
+    );
 
     window.close();
 
@@ -113,7 +129,7 @@ fn another_folder_is_another_tiller() {
     let first = Window::open(door(&one));
     let second = Window::open(door(&other));
 
-    assert!(is_already_open(&other, None));
+    assert!(is_already_open(&other, Arrival::Raise(None)));
     assert_eq!(first.heard.lock().len(), 0);
     assert_eq!(second.heard.lock().len(), 1);
 }
@@ -135,7 +151,7 @@ fn what_a_crash_left_behind_is_taken_over() {
 
     let _window = Window::open(door(&folder));
 
-    assert!(is_already_open(&folder, None));
+    assert!(is_already_open(&folder, Arrival::Raise(None)));
 }
 
 #[test]
@@ -146,13 +162,15 @@ fn of_starts_at_the_same_moment_one_opens_and_the_rest_raise_it() {
 
     thread::scope(|starts| {
         for _ in 0..STARTS_AT_ONCE {
-            starts.spawn(|| match claim(folder.path(), None, QUICK).unwrap() {
-                Claim::Ours(door) => windows.lock().push(Window::open(door)),
+            starts.spawn(
+                || match claim(folder.path(), Arrival::Raise(None), QUICK).unwrap() {
+                    Claim::Ours(door) => windows.lock().push(Window::open(door)),
 
-                Claim::AlreadyOpen => {
-                    opened.fetch_add(1, Ordering::Relaxed);
-                }
-            });
+                    Claim::AlreadyOpen => {
+                        opened.fetch_add(1, Ordering::Relaxed);
+                    }
+                },
+            );
         }
     });
 
@@ -165,7 +183,7 @@ fn a_window_that_does_not_answer_keeps_nobody_from_starting() {
     let folder = folder();
     let _frozen = door(&folder).open();
 
-    let claimed = claim(folder.path(), None, SHORT_PATIENCE);
+    let claimed = claim(folder.path(), Arrival::Raise(None), SHORT_PATIENCE);
 
     assert!(matches!(
         claimed,
@@ -181,7 +199,7 @@ fn a_folder_that_cannot_be_used_is_told_apart_from_an_open_window() {
     fs::write(&file, "").unwrap();
 
     assert!(matches!(
-        claim(&file, None, QUICK),
+        claim(&file, Arrival::Raise(None), QUICK),
         Err(DesktopError::LockUnusable { .. })
     ));
 }
@@ -201,6 +219,7 @@ fn a_stranger_is_neither_heard_nor_answered() {
         format!("{key} quit\n"),
         format!("{key} raise nowhere\n"),
         format!("{key} raise console more\n"),
+        format!("{key} stay more\n"),
         format!("{key} raise{}", "e".repeat(10_000)),
         format!("{key} raise"),
         "GET / HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n".to_owned(),
@@ -220,7 +239,7 @@ fn a_caller_that_dawdles_does_not_hold_the_door() {
 
     let silent = TcpStream::connect((Ipv4Addr::LOCALHOST, address.port)).unwrap();
 
-    assert!(is_already_open(&folder, None));
+    assert!(is_already_open(&folder, Arrival::Raise(None)));
 
     drop(silent);
 }

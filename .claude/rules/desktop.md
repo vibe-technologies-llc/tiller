@@ -217,7 +217,8 @@ Every page is built this way.
   starts the same tiller, and a crash leaves nothing that has to be cleared: the system lets go of the lock.
 - **It listens on a port of the loopback address**, written to `desktop.door` with a random key that only the owner can
   read. The same on every system, without a path too long for a Unix socket. Who has the key says a `Wish` in one short line
-  within a second: `raise` and the name of a page, or `assistant`, which keeps the connection (`assistant.md`). Anyone else
+  within a second: `raise` and the name of a page, `stay` for a start with `--in-the-tray` that leaves any window as it is
+  without handing over the foreground, or `assistant`, which keeps the connection (`assistant.md`). Anyone else
   is hung up on.
 - **The answer comes once the window was asked to come up**, so a start that is told nothing goes on trying: the lock, in
   case the first is closing, then the door. After `Timing::patience`, or where the folder takes no lock, it says so and
@@ -241,6 +242,17 @@ follows, words the tray's menu and carries out what is pressed, and `crates/till
   the icon, so on GNOME without its extension closing ends the app as before. The first time a notification says where it went.
   Should the tray vanish for `A_TRAY_COMES_BACK_WITHIN` while no window is open, the window comes back: nothing runs hidden.
   On macOS the app always outlives its window, so the switch is not there.
+- **`--in-the-tray` starts with no window** (`TheWindow::start_in_the_tray`), waiting `A_TRAY_COMES_BACK_WITHIN` for a tray to take the
+  icon since the desktop may start its tray after us at login. If none takes it in time, or `stays_in_the_tray` is off, or there is no bus,
+  the window opens instead: nothing runs hidden. A second start with `--in-the-tray` sends `stay` over the door and leaves any existing
+  window alone.
+- **Autostart (`autostart.rs`, Linux only)** writes `tiller.desktop` into `$XDG_CONFIG_HOME/autostart` (else `~/.config/autostart`) with
+  `X-Tiller-Autostart=true` and `Exec` naming the running binary quoted per the Desktop Entry Specification (stripping `/proc/self/exe`'s
+  `" (deleted)"` after an in-place update) with `--in-the-tray`, and removes it when turned off. The file itself is the truth: nothing about
+  it goes into `desktop.toml`, and `BackgroundCard` reads it off the main thread when Settings opens, so a removed file, `Hidden=true` or
+  `X-GNOME-Autostart-enabled=false` reads as off. A symlink or any file without `X-Tiller-Autostart=true` is foreign and never followed,
+  overwritten or removed (`rustix` `openat` with `O_NOFOLLOW` and atomic temp file plus rename in the same folder). Tests never touch the
+  owner's autostart folder (`Autostart::of_this_system` yields no folder under `cfg(test)`).
 - **Closing the window, quitting in the menu and a press that opens another printer all go through the editor's guard** (`Departure`).
 - **The menu's stop goes at once and asks nothing**, one entry for each printer with its name in it (`safety.md`). An entry has a
   number that is never given to another deed, so a press on a menu drawn a moment ago cannot stop another printer.
@@ -307,8 +319,10 @@ follows, words the tray's menu and carries out what is pressed, and `crates/till
 - **An entry belongs to one address and one kind**, the key or Cloudflare's pass, whose title ends in "(Cloudflare)", and is labelled `tiller: <printer's name>` on Linux, where a new name is written to
   it if the store is open. The other two systems find an entry by its title, so there it is `tiller: <address>` with the
   name as the account.
-- **`Desk` connects first and asks the store after**, only once the printer has refused and `has_key` is set. The stop
-  never waits for a prompt, and a printer that needs no key never causes one.
+- **`Desk` connects first and asks the store after**, only once the printer has refused, `has_key` is set and a window is open
+  (`!cx.windows().is_empty()`). The stop never waits for a prompt, a printer that needs no key never causes one, and starting with
+  `--in-the-tray` at login never pops up a keyring prompt; when a window opens (`Shell::new` -> `Desk::window_opened`), `mind_the_key` and
+  `mind_the_pass` run and ask the store as usual.
 - **The pass is asked for only once Cloudflare wants one**, so at home nobody meets a prompt because of it.
 - **Cloudflare's page opens in the system's browser**, by `browser.rs`, which only remembers the address in tests. The dialog waits for
   the answer; closing it ends the errand and its port.

@@ -15,7 +15,7 @@ use tiller_client::Page;
 use super::*;
 use crate::{
     desk::Desk,
-    instance::{Claim, claim},
+    instance::{Arrival, Claim, claim},
     memory::Memory,
     test_folder,
     ui::{Shown, prepare},
@@ -130,7 +130,8 @@ impl Client {
 
 fn start(folder: &TempDir, cx: &mut TestAppContext) -> Entity<Desk> {
     let settings = folder.path().join("desktop.toml");
-    let Claim::Ours(door) = claim(folder.path(), None, Timing::USUAL).unwrap() else {
+    let Claim::Ours(door) = claim(folder.path(), Arrival::Raise(None), Timing::USUAL).unwrap()
+    else {
         panic!("somebody else has the folder");
     };
 

@@ -59,6 +59,11 @@ printer.
 - **Closing the window leaves tiller in the tray**, or it could tell you nothing. The icon shows how far the print is. Its
   menu names each printer with its state and opens it, stops one at once, opens tiller and quits it.
 - **Settings, On this computer** turns that off, and the notifications, all or each kind.
+- **Start when you log in** (on Linux, off at first) writes `tiller.desktop` into your autostart folder
+  (`$XDG_CONFIG_HOME/autostart`, usually `~/.config/autostart`) so tiller starts in the tray with no window when you log
+  in, and removes it when turned off. It needs **Stay in the tray** and a desktop with a tray; without either, the window
+  opens instead so nothing runs hidden. What you change in your desktop's own startup settings is what the switch shows,
+  and a `tiller.desktop` that tiller did not write is left alone.
 - **What you do in the app yourself is not told**, nor what had already happened when it connected. If a print ended while the
   connection was gone, you are told once it is back.
 - **A printer that wants a key or a sign-in** may have to be opened once after starting tiller.

@@ -95,6 +95,20 @@ impl Herald {
         self.is_seen && self.desk.read(cx).background().stays_in_the_tray
     }
 
+    pub fn wait_for_a_tray(&mut self, cx: &mut Context<Self>) -> bool {
+        let may_wait = self.tray.is_some() && self.desk.read(cx).background().stays_in_the_tray;
+
+        if !may_wait {
+            return false;
+        }
+
+        if !self.is_seen {
+            self.wait_for_a_tray_to_come(cx);
+        }
+
+        true
+    }
+
     pub fn the_window_is_gone(&mut self, cx: &mut Context<Self>) {
         if self.desk.read(cx).background().said_that_it_stays {
             return;
@@ -155,20 +169,27 @@ impl Herald {
         self.desk
             .update(cx, |desk, cx| desk.learn_of_a_tray(is_seen, cx));
 
-        self.waiting_for_a_tray = (!is_seen).then(|| {
-            cx.spawn(async move |this, cx| {
-                cx.background_executor()
-                    .timer(A_TRAY_COMES_BACK_WITHIN)
-                    .await;
+        if is_seen {
+            self.waiting_for_a_tray = None;
+        } else {
+            self.wait_for_a_tray_to_come(cx);
+        }
 
-                let _the_app_may_be_gone = this.update(cx, |_, cx| {
-                    if cx.windows().is_empty() && !cfg!(target_os = "macos") {
-                        raise(cx);
-                    }
-                });
-            })
-        });
         self.follow_the_printers(cx);
+    }
+
+    fn wait_for_a_tray_to_come(&mut self, cx: &mut Context<Self>) {
+        self.waiting_for_a_tray = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(A_TRAY_COMES_BACK_WITHIN)
+                .await;
+
+            let _the_app_may_be_gone = this.update(cx, |_, cx| {
+                if cx.windows().is_empty() && !cfg!(target_os = "macos") {
+                    raise(cx);
+                }
+            });
+        }));
     }
 
     fn carry_out(&mut self, deed: Deed, cx: &mut Context<Self>) {

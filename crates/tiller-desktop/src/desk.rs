@@ -15,6 +15,7 @@ use tiller_client::{
 use tiller_link::{Address, Authorities, LinkError, LookOver, PassNews, Seen, Standing};
 
 use crate::{
+    autostart::Autostart,
     connection::{Connection, Destination, Heard, Moved},
     editing::Editing,
     error::{DesktopError, tell},
@@ -36,6 +37,7 @@ const PASS_KEPT_UNTIL_CLOSING: &str = "tiller uses the sign-in until it closes, 
 #[allow(clippy::struct_excessive_bools)]
 pub struct Desk {
     memory: Memory,
+    autostart: Autostart,
     vault: Rc<dyn Vault>,
     keys: HashMap<Address, Credential>,
     refused_keys: HashSet<Address>,
@@ -147,9 +149,14 @@ impl Desk {
             desk.leave(cx);
             ready(())
         });
+        #[cfg(not(test))]
+        let autostart = Autostart::of_this_system();
+        #[cfg(test)]
+        let autostart = Autostart::in_test_folder(memory.folder());
 
         let mut desk = Self {
             memory,
+            autostart,
             vault,
             keys: HashMap::new(),
             refused_keys: HashSet::new(),
@@ -266,6 +273,23 @@ impl Desk {
 
     pub fn background(&self) -> &Background {
         &self.memory.preferences.background
+    }
+
+    pub fn autostart(&self) -> &Autostart {
+        &self.autostart
+    }
+
+    #[cfg(all(test, target_os = "linux"))]
+    pub fn set_autostart(&mut self, autostart: Autostart, cx: &mut Context<Self>) {
+        self.autostart = autostart;
+        cx.notify();
+    }
+
+    pub fn window_opened(&mut self, cx: &mut Context<Self>) {
+        if let Some(connection) = self.connection.clone() {
+            self.mind_the_key(&connection, cx);
+            self.mind_the_pass(&connection, cx);
+        }
     }
 
     pub fn change_the_background(
@@ -1286,6 +1310,7 @@ impl Desk {
                 cx.notify();
             }
         } else if wants_a_key
+            && !cx.windows().is_empty()
             && self.search == Search::NotBegun
             && !self.refused_keys.contains(&address)
             && self
@@ -1353,6 +1378,7 @@ impl Desk {
 
         if wants_a_pass
             && is_kept
+            && !cx.windows().is_empty()
             && self.pass_search == Search::NotBegun
             && !self.passes.contains_key(address)
         {

@@ -45,6 +45,11 @@ impl Memory {
         }
     }
 
+    #[cfg(test)]
+    pub fn folder(&self) -> Option<&Path> {
+        self.file.as_deref().and_then(|file| file.path.parent())
+    }
+
     pub fn draft(&mut self) -> Option<Draft> {
         self.edition += 1;
 
