@@ -190,6 +190,8 @@ impl Memory {
     }
 
     pub fn take_for_begun(&mut self, id: u64, snapshot: &Snapshot) {
+        self.learn(snapshot);
+
         let is_told = matches!(Told::by(snapshot), Told::Print(_) | Told::NoPrint);
 
         if !is_told && self.last.is_none() {
@@ -422,6 +424,33 @@ mod tests {
 
         assert_eq!(klipper_of_the_print(900), None);
         assert_eq!(klipper_of_the_print(812), Some(klipper(812)));
+    }
+
+    #[test]
+    fn a_start_lost_with_the_link_counts_though_nobody_looked_since_nothing_was_printing() {
+        let idle = Snapshot {
+            state: KlippyState::Ready,
+            status: serde_json::from_value(json!({"print_stats": {"state": "standby"}})).unwrap(),
+            ..Snapshot::default()
+        };
+        let away = Snapshot {
+            before_the_link_went: Some(Arc::new(idle)),
+            ..Snapshot::default()
+        };
+        let mut memory = Memory::default();
+
+        let start = memory.add_start(PathBuf::from("a.gcode"), None);
+
+        memory.take_for_begun(start, &away);
+        memory.end_start(start);
+
+        assert_eq!(
+            memory.learn(&away),
+            Some(CurrentPrint {
+                stage: PrintStage::OutOfReach,
+                file: Some(PathBuf::from("a.gcode")),
+            })
+        );
     }
 
     #[test]

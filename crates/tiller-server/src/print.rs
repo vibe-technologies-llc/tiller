@@ -347,10 +347,8 @@ impl Start {
     }
 
     fn leave_to_what_klipper_shows(&self) {
-        self.shared.with_memory(|memory, snapshot| {
-            memory.take_for_begun(self.id, snapshot);
-            memory.learn(snapshot);
-        });
+        self.shared
+            .with_memory(|memory, snapshot| memory.take_for_begun(self.id, snapshot));
     }
 }
 
