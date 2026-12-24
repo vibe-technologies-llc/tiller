@@ -21,6 +21,7 @@ const LOW_BELOW: f32 = 640.0;
 pub enum Shown {
     Page(Page),
     Setup,
+    Editor,
     Parts,
 }
 

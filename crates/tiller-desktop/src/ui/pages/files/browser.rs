@@ -299,6 +299,7 @@ impl Browser {
     ) {
         let deeds = Deeds {
             controls: self.controls.clone(),
+            desk: self.desk.clone(),
             sending: self.sending.clone(),
             viewer: self.viewer.clone(),
             shows_hidden: self.layout.shows_hidden,

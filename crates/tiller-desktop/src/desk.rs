@@ -10,12 +10,13 @@ use std::{
 use gpui::{App, AppContext as _, Context, Entity, EventEmitter, Subscription, Task};
 use tiller_client::{
     CloudflarePass, Credential, FileLayout, Likeness, Look, Nearby, Notice, Page, Place,
-    Relocation, Session, SigningIn, Staying, TheKey, Topic, Units, format,
+    Relocation, Session, SigningIn, Staying, Subject, TheKey, Topic, Units, format,
 };
 use tiller_link::{Address, LinkError, LookOver, PassNews, Seen, Standing};
 
 use crate::{
     connection::{Connection, Destination, Heard, Moved},
+    editing::Editing,
     error::{DesktopError, tell},
     lookout::{Sighting, look_out},
     memory::Memory,
@@ -43,6 +44,7 @@ pub struct Desk {
     errands: Task<()>,
     connection: Option<Entity<Connection>>,
     is_setting_klipper_up: bool,
+    editing: Option<Entity<Editing>>,
     problem: Option<Arc<LinkError>>,
     untold: Vec<Notice>,
     looking: Option<Looking>,
@@ -88,7 +90,21 @@ pub struct MovedPrinter {
     pub to: Address,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Departure {
+    Page(Page),
+    Setup,
+    Printer(Address),
+    Removal(Address),
+    Closing,
+    Quitting,
+}
+
+pub struct HeldBack(pub Departure);
+
 impl EventEmitter<Notice> for Desk {}
+
+impl EventEmitter<HeldBack> for Desk {}
 
 impl Desk {
     pub fn new(
@@ -112,6 +128,7 @@ impl Desk {
             errands: Task::ready(()),
             connection: None,
             is_setting_klipper_up: false,
+            editing: None,
             problem: None,
             untold: unread.iter().map(settings_problem).collect(),
             looking: None,
@@ -633,6 +650,14 @@ impl Desk {
     }
 
     pub fn show(&mut self, address: Address, cx: &mut Context<Self>) {
+        let is_another = self
+            .shown()
+            .is_none_or(|printer| printer.address.0 != address);
+
+        if is_another && !self.lets_go(Departure::Printer(address.clone()), cx) {
+            return;
+        }
+
         self.memory.preferences.shown = Some(SavedAddress(address));
         self.save(cx);
         self.connect(cx);
@@ -669,6 +694,14 @@ impl Desk {
     }
 
     pub fn remove(&mut self, address: &Address, cx: &mut Context<Self>) {
+        let is_shown = self
+            .shown()
+            .is_some_and(|printer| printer.address.0 == *address);
+
+        if is_shown && !self.lets_go(Departure::Removal(address.clone()), cx) {
+            return;
+        }
+
         self.forget_the_key(address, cx);
         self.forget_the_pass(address, cx);
         self.memory
@@ -801,11 +834,64 @@ impl Desk {
     }
 
     pub fn open_the_setup(&mut self, cx: &mut Context<Self>) {
-        self.open_page(Page::Machine, cx);
-        self.is_setting_klipper_up = true;
+        if self.lets_go(Departure::Setup, cx) {
+            self.turn_to(Page::Machine, cx);
+            self.is_setting_klipper_up = true;
+        }
     }
 
     pub fn open_page(&mut self, page: Page, cx: &mut Context<Self>) {
+        if self.lets_go(Departure::Page(page), cx) {
+            self.turn_to(page, cx);
+        }
+    }
+
+    pub fn editing(&self) -> Option<&Entity<Editing>> {
+        self.editing.as_ref()
+    }
+
+    pub fn edit(&mut self, subject: Subject, cx: &mut Context<Self>) {
+        if let (Some(connection), None) = (&self.connection, &self.editing) {
+            self.editing = Some(cx.new(|cx| Editing::new(connection, subject, cx)));
+            cx.notify();
+        }
+    }
+
+    pub fn lets_go(&mut self, departure: Departure, cx: &mut Context<Self>) -> bool {
+        let is_held_back = self
+            .editing
+            .as_ref()
+            .is_some_and(|editing| editing.read(cx).is_unsaved());
+
+        if is_held_back {
+            cx.emit(HeldBack(departure));
+        } else {
+            self.put_the_text_away(cx);
+        }
+
+        !is_held_back
+    }
+
+    pub fn put_the_text_away(&mut self, cx: &mut Context<Self>) {
+        if let Some(editing) = self.editing.take() {
+            editing.update(cx, |editing, _| editing.put_away());
+            cx.notify();
+        }
+    }
+
+    pub fn depart(&mut self, departure: Departure, cx: &mut Context<Self>) {
+        self.put_the_text_away(cx);
+
+        match departure {
+            Departure::Page(page) => self.open_page(page, cx),
+            Departure::Setup => self.open_the_setup(cx),
+            Departure::Printer(address) => self.show(address, cx),
+            Departure::Removal(address) => self.remove(&address, cx),
+            Departure::Closing | Departure::Quitting => {}
+        }
+    }
+
+    fn turn_to(&mut self, page: Page, cx: &mut Context<Self>) {
         self.is_setting_klipper_up = false;
 
         if self.page() != page {
@@ -938,6 +1024,11 @@ impl Desk {
                             desk.follow_the_pass(&address, news.clone(), cx);
                         })
                         .detach();
+
+                        if let Some(editing) = &self.editing {
+                            editing.update(cx, |editing, cx| editing.move_to(&connection, cx));
+                        }
+
                         self.connection = Some(connection);
                     }
 

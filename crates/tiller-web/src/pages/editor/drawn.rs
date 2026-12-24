@@ -1,6 +1,4 @@
-use std::ops::Range;
-
-use tiller_client::{CodeInk, ShownRow, Tone};
+use tiller_client::{CodeInk, RowPart, ShownRow, Tone};
 
 #[derive(Clone, Debug, Hash, PartialEq, Eq)]
 pub struct DrawnRow {
@@ -29,15 +27,15 @@ pub struct Words {
 
 impl DrawnRow {
     pub fn of(row: &ShownRow) -> Self {
-        let edges = edges_of(row);
-        let mut parts = Vec::with_capacity(edges.len());
+        let looks = row.parts();
+        let mut parts = Vec::with_capacity(looks.len() + 1);
 
-        for pair in edges.windows(2) {
-            if row.caret == Some(pair[0]) {
+        for look in looks {
+            if row.caret == Some(look.range.start) {
                 parts.push(Part::Caret);
             }
 
-            parts.push(Part::Words(words_between(row, pair[0]..pair[1])));
+            parts.push(Part::Words(Words::of(row, look)));
         }
 
         if row.caret == Some(row.text.len()) {
@@ -54,46 +52,25 @@ impl DrawnRow {
     }
 }
 
-fn edges_of(row: &ShownRow) -> Vec<usize> {
-    let ranges = row
-        .spans
-        .iter()
-        .map(|span| &span.range)
-        .chain(row.mistakes.iter().map(|mistake| &mistake.range))
-        .chain(&row.selected)
-        .chain(&row.composed)
-        .chain(&row.found);
+impl Words {
+    fn of(row: &ShownRow, look: RowPart) -> Self {
+        let RowPart {
+            range,
+            ink,
+            is_selected,
+            is_found,
+            is_composed,
+            mistake,
+        } = look;
 
-    let mut edges: Vec<_> = ranges
-        .flat_map(|range| [range.start, range.end])
-        .chain(row.caret)
-        .chain([0, row.text.len()])
-        .collect();
-
-    edges.sort_unstable();
-    edges.dedup();
-    edges
-}
-
-fn words_between(row: &ShownRow, range: Range<usize>) -> Words {
-    let is_within = |whole: &Range<usize>| whole.start <= range.start && range.end <= whole.end;
-
-    Words {
-        ink: row
-            .spans
-            .iter()
-            .find(|span| is_within(&span.range))
-            .map_or(CodeInk::Plain, |span| span.ink),
-        is_selected: row.selected.as_ref().is_some_and(is_within),
-        is_found: row.found.iter().any(is_within),
-        is_composed: row.composed.as_ref().is_some_and(is_within),
-        mistake: row
-            .mistakes
-            .iter()
-            .filter(|mistake| is_within(&mistake.range))
-            .map(|mistake| mistake.tone)
-            .max_by_key(|tone| *tone == Tone::Danger),
-        text: row.text[range].to_owned(),
+        Self {
+            text: row.text[range].to_owned(),
+            ink,
+            is_selected,
+            is_found,
+            is_composed,
+            mistake,
+        }
     }
 }
 

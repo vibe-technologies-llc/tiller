@@ -185,6 +185,17 @@ impl TextField {
         }
     }
 
+    pub fn ask_for(
+        &mut self,
+        label: impl Into<SharedString>,
+        example: impl Into<SharedString>,
+        cx: &mut Context<Self>,
+    ) {
+        self.label = label.into();
+        self.placeholder = example.into();
+        cx.notify();
+    }
+
     pub fn cursor(&self) -> usize {
         self.edit.cursor()
     }

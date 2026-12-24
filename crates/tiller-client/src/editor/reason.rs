@@ -12,6 +12,7 @@ pub enum EditorReason {
     BeingFormatted,
     BeingChecked,
     NotExplained,
+    NothingChosen,
 }
 
 impl fmt::Display for EditorReason {
@@ -24,6 +25,7 @@ impl fmt::Display for EditorReason {
             Self::NothingToRedo => "Nothing to do again",
             Self::BeingFormatted => "It is being tidied up",
             Self::BeingChecked => "It is being checked",
+            Self::NothingChosen => "Nothing is chosen",
             Self::NotExplained => "This app does not know the language of this text yet",
         })
     }

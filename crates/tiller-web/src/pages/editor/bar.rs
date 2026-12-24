@@ -1,5 +1,5 @@
 use leptos::{ev::KeyboardEvent, html, prelude::*};
-use tiller_client::{Direction, EditorDeed, FoundInstruction, Search};
+use tiller_client::{Direction, Editor, EditorDeed, FoundInstruction, Search};
 
 use super::{Panel, Paper};
 use crate::{
@@ -45,7 +45,7 @@ pub fn Tools(paper: Paper) -> impl IntoView {
         <div
             class="editor-tools"
             role="group"
-            aria-label="What can be done with the text"
+            aria-label=Editor::DEEDS
             on:mousedown=move |event| event.prevent_default()
         >
             {EditorDeed::ALL.map(button).collect_view()}
@@ -149,7 +149,7 @@ pub fn FindBar(paper: Paper) -> impl IntoView {
                 on_press=move |()| go(Direction::Forward)
             />
             <Toggle label=Search::MINDS_CASE is_on=minds_case on_turn=mind />
-            <IconButton label="Put away" icon=Icon::Close on_press=move |()| close() />
+            <IconButton label=Editor::PUT_AWAY icon=Icon::Close on_press=move |()| close() />
         </div>
     }
 }

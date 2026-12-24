@@ -5,6 +5,7 @@ mod checking;
 mod clock;
 mod connection;
 mod desk;
+mod editing;
 mod errand;
 mod error;
 mod films;
@@ -123,12 +124,12 @@ fn start(arguments: &Arguments) -> Result<(), DesktopError> {
         desk.update(cx, |desk, cx| match asked {
             Some(Shown::Page(page)) => desk.open_page(page, cx),
             Some(Shown::Setup) => desk.open_the_setup(cx),
-            Some(Shown::Parts) | None => {}
+            Some(Shown::Editor | Shown::Parts) | None => {}
         });
 
         let shown = asked.unwrap_or_else(|| Shown::Page(desk.read(cx).page()));
 
-        cx.on_action(|_: &Quit, cx| cx.quit());
+        cx.on_action(|_: &Quit, cx| TheWindow::quit(cx));
         TheWindow::open(desk, shown, decorations, cx);
 
         if let Some(door) = door {
@@ -146,7 +147,7 @@ fn find_a_place(settings: &Result<PathBuf, DesktopError>, asked: Option<Shown>) 
     let page = match asked {
         Some(Shown::Page(page)) => Some(page),
         Some(Shown::Setup) => Some(Page::Machine),
-        Some(Shown::Parts) | None => None,
+        Some(Shown::Editor | Shown::Parts) | None => None,
     };
 
     match claim(folder, page, Timing::USUAL) {

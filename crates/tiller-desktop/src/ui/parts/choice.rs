@@ -20,6 +20,7 @@ enum Look {
     Named,
     NamedBeside,
     Segmented,
+    Grid,
 }
 
 #[derive(IntoElement)]
@@ -62,6 +63,13 @@ impl Choice {
     pub fn named_beside(self) -> Self {
         Self {
             look: Look::NamedBeside,
+            ..self
+        }
+    }
+
+    pub fn in_a_grid(self) -> Self {
+        Self {
+            look: Look::Grid,
             ..self
         }
     }
@@ -113,6 +121,7 @@ impl RenderOnce for Choice {
                 let option = match look {
                     Look::Segmented => segment(option, index, count, is_chosen, skin),
                     Look::Named | Look::NamedBeside => column(option, is_chosen, skin),
+                    Look::Grid => tile(option, is_chosen, skin),
                 };
 
                 option.when(!is_offered, |option| option.text_color(skin.muted))
@@ -126,16 +135,20 @@ impl RenderOnce for Choice {
             .flex()
             .flex_none()
             .relative()
-            .h(px(36.0))
             .rounded(px(6.0))
-            .border_1()
-            .border_color(skin.border)
-            .when(look != Look::Segmented, |options| {
-                options
+            .map(|options| match look {
+                Look::Grid => options.flex_wrap().gap(px(8.0)),
+
+                Look::Segmented => options.h(px(36.0)).border_1().border_color(skin.border),
+
+                Look::Named | Look::NamedBeside => options
+                    .h(px(36.0))
+                    .border_1()
+                    .border_color(skin.border)
                     .w(px(WIDTH))
                     .bg(skin.ground)
                     .font_family(MONO)
-                    .text_size(px(13.0))
+                    .text_size(px(13.0)),
             })
             .focus_visible(|options| skin.ring(options))
             .on_key_down(move |event: &KeyDownEvent, window, cx| {
@@ -158,7 +171,7 @@ impl RenderOnce for Choice {
                 None => options,
             });
 
-        if look == Look::Segmented {
+        if matches!(look, Look::Segmented | Look::Grid) {
             return options.into_any_element();
         }
 
@@ -180,6 +193,24 @@ impl RenderOnce for Choice {
             })
             .child(options)
             .into_any_element()
+    }
+}
+
+fn tile(option: Stateful<Div>, is_chosen: bool, skin: Skin) -> Stateful<Div> {
+    let option = option
+        .h(px(32.0))
+        .px(px(12.0))
+        .rounded(px(6.0))
+        .border_1()
+        .text_size(px(13.0));
+
+    if is_chosen {
+        option
+            .bg(skin.raised)
+            .border_color(skin.accent)
+            .text_color(skin.accent)
+    } else {
+        option.border_color(skin.border).text_color(skin.muted)
     }
 }
 

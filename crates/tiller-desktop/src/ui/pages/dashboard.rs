@@ -72,7 +72,7 @@ impl Dashboard {
         let moves = cx.new(|cx| MoveCard::new(controls, cx));
         let outputs = cx.new(|cx| OutputsCard::new(controls.clone(), cx));
         let lights = cx.new(|cx| LightsCard::new(controls.clone(), cx));
-        let macros = cx.new(|cx| MacrosCard::new(controls.clone(), cx));
+        let macros = cx.new(|cx| MacrosCard::new(controls.clone(), desk.clone(), cx));
 
         Self {
             setup_hint: Kept::inside(setup_hint, cx),

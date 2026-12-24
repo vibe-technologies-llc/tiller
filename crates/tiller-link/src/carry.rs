@@ -1,11 +1,11 @@
+mod cargo;
 mod form;
 mod landed;
 mod pieces;
 
 use std::{
-    fs::File,
-    io::{self, Read as _},
-    path::{Path, PathBuf},
+    io,
+    path::PathBuf,
     sync::{
         Arc,
         atomic::{AtomicU64, Ordering},
@@ -16,7 +16,7 @@ use std::{
 
 use async_channel::{Receiver, Sender, bounded};
 use futures_util::future::{Either, select};
-use tiller_client::words_of_a_refusal;
+use tiller_client::{Text, words_of_a_refusal};
 use tiller_protocol::Secret;
 use tokio::{
     io::{AsyncRead, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _, split},
@@ -25,7 +25,7 @@ use tokio::{
 };
 
 pub use self::pieces::Pieces;
-use self::{form::Form, landed::Landed};
+use self::{cargo::Cargo, form::Form, landed::Landed};
 use crate::{
     Address, LinkError,
     connect::{Refusal, Wire, refusal, wire},
@@ -35,7 +35,7 @@ use crate::{
 
 const THREAD_NAME: &str = "tiller-carry";
 const PIECE: usize = 64 * 1024;
-const LARGEST_REFUSAL: usize = 64 * 1024;
+const LARGEST_ANSWER: usize = 64 * 1024;
 const AFTER_A_BROKEN_PIPE: Duration = Duration::from_secs(2);
 
 #[derive(Clone)]
@@ -55,6 +55,11 @@ pub enum Load {
         name: String,
         fields: Vec<(&'static str, String)>,
     },
+    Post {
+        text: Text,
+        name: String,
+        fields: Vec<(&'static str, String)>,
+    },
     Download {
         into: PathBuf,
     },
@@ -63,10 +68,16 @@ pub enum Load {
     },
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Answered {
+    pub status: u16,
+    pub body: Vec<u8>,
+}
+
 pub struct Carry {
     moved: Arc<AtomicU64>,
     whole: Arc<AtomicU64>,
-    answered: Receiver<Result<(), LinkError>>,
+    answered: Receiver<Result<Answered, LinkError>>,
 }
 
 struct Porter<'a> {
@@ -122,6 +133,10 @@ impl Carry {
     }
 
     pub async fn finish(&self) -> Result<(), LinkError> {
+        self.answer().await.map(|_| ())
+    }
+
+    pub async fn answer(&self) -> Result<Answered, LinkError> {
         self.answered
             .recv()
             .await
@@ -133,7 +148,7 @@ async fn carry_while_wanted(
     haul: &Haul,
     trust: &Trust,
     [moved, whole]: [&AtomicU64; 2],
-    answer: &Sender<Result<(), LinkError>>,
+    answer: &Sender<Result<Answered, LinkError>>,
 ) {
     let porter = Porter { haul, moved, whole };
     let carried = Box::pin(porter.carry(trust));
@@ -145,12 +160,18 @@ async fn carry_while_wanted(
 }
 
 impl Porter<'_> {
-    async fn carry(&self, trust: &Trust) -> Result<(), LinkError> {
+    async fn carry(&self, trust: &Trust) -> Result<Answered, LinkError> {
         match &self.haul.load {
             Load::Upload { file, name, fields } => {
                 let form = Form::new(name, fields)?;
 
-                self.upload(file, &form, trust).await
+                self.upload(Cargo::on_disk(file)?, &form, trust).await
+            }
+
+            Load::Post { text, name, fields } => {
+                let form = Form::new(name, fields)?;
+
+                self.upload(Cargo::in_hands(text), &form, trust).await
             }
 
             Load::Download { into } => {
@@ -173,14 +194,13 @@ impl Porter<'_> {
         .await?
     }
 
-    async fn upload(&self, path: &Path, form: &Form, trust: &Trust) -> Result<(), LinkError> {
-        let not_read = |source| LinkError::FileNotRead {
-            file: path.to_owned(),
-            source,
-        };
-        let mut file = File::open(path).map_err(not_read)?;
-
-        let size = file.metadata().map_err(not_read)?.len();
+    async fn upload(
+        &self,
+        mut cargo: Cargo<'_>,
+        form: &Form,
+        trust: &Trust,
+    ) -> Result<Answered, LinkError> {
+        let wants_every_answer = matches!(cargo, Cargo::InHands { .. });
         let head = beginning(
             &self.haul.address,
             "POST",
@@ -188,7 +208,7 @@ impl Porter<'_> {
             &format!(
                 "Content-Type: {}\r\nContent-Length: {}\r\n",
                 form.kind(),
-                form.length_around() + size
+                form.length_around() + cargo.size()
             ),
             self.haul.pass.as_ref(),
         )?;
@@ -198,8 +218,7 @@ impl Porter<'_> {
         let sent = Box::pin(async {
             self.write(&mut writing, head.as_bytes()).await?;
             self.write(&mut writing, form.before()).await?;
-            self.write_the_file(&mut writing, &mut file, size, path)
-                .await?;
+            self.write_the_cargo(&mut writing, &mut cargo).await?;
             self.write(&mut writing, form.after()).await
         });
 
@@ -220,41 +239,31 @@ impl Porter<'_> {
             Either::Right((Err(problem), _)) => return Err(problem),
         };
 
-        if head.is_success() {
-            Ok(())
+        if wants_every_answer {
+            Ok(Answered {
+                status: head.status,
+                body: self.body_of(&head, begun, &mut reading).await,
+            })
+        } else if head.is_success() {
+            Ok(Answered {
+                status: head.status,
+                body: Vec::new(),
+            })
         } else {
             Err(self.refused(&head, begun, &mut reading).await)
         }
     }
 
-    async fn write_the_file(
+    async fn write_the_cargo(
         &self,
         wire: &mut (impl AsyncWrite + Unpin),
-        file: &mut File,
-        size: u64,
-        path: &Path,
+        cargo: &mut Cargo<'_>,
     ) -> Result<(), LinkError> {
-        let mut piece = vec![0; PIECE];
-        let mut left = size;
+        let mut piece = Vec::with_capacity(PIECE);
 
-        while left > 0 {
-            let room = usize::try_from(left).unwrap_or(PIECE).min(PIECE);
-            let read = match file.read(&mut piece[..room]) {
-                Ok(0) => return Err(LinkError::FileChanged(path.to_owned())),
-                Ok(read) => read,
-                Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
-
-                Err(source) => {
-                    return Err(LinkError::FileNotRead {
-                        file: path.to_owned(),
-                        source,
-                    });
-                }
-            };
-
-            self.write(wire, &piece[..read]).await?;
-            left -= read as u64;
-            self.moved.fetch_add(read as u64, Ordering::Relaxed);
+        while cargo.next(&mut piece)? {
+            self.write(wire, &piece).await?;
+            self.moved.fetch_add(piece.len() as u64, Ordering::Relaxed);
         }
 
         Ok(())
@@ -264,7 +273,7 @@ impl Porter<'_> {
         &self,
         landing: impl FnOnce() -> Result<Landing, LinkError>,
         trust: &Trust,
-    ) -> Result<(), LinkError> {
+    ) -> Result<Answered, LinkError> {
         let request = beginning(
             &self.haul.address,
             "GET",
@@ -309,13 +318,14 @@ impl Porter<'_> {
         }
 
         match landed {
-            Landing::OnDisk(landed) => landed.finish(),
-
-            Landing::InHands(pieces) => {
-                pieces.are_all_there();
-                Ok(())
-            }
+            Landing::OnDisk(landed) => landed.finish()?,
+            Landing::InHands(pieces) => pieces.are_all_there(),
         }
+
+        Ok(Answered {
+            status: head.status,
+            body: Vec::new(),
+        })
     }
 
     async fn land(
@@ -340,16 +350,16 @@ impl Porter<'_> {
         Ok(())
     }
 
-    async fn refused(
+    async fn body_of(
         &self,
         head: &Head,
         mut body: Vec<u8>,
         wire: &mut (impl AsyncRead + Unpin),
-    ) -> LinkError {
+    ) -> Vec<u8> {
         let is_complete = |body: &Vec<u8>| {
             head.length
                 .is_some_and(|length| body.len() as u64 >= length)
-                || body.len() >= LARGEST_REFUSAL
+                || body.len() >= LARGEST_ANSWER
         };
         let mut piece = [0; 4 * 1024];
 
@@ -360,6 +370,16 @@ impl Porter<'_> {
             }
         }
 
+        body
+    }
+
+    async fn refused(
+        &self,
+        head: &Head,
+        begun: Vec<u8>,
+        wire: &mut (impl AsyncRead + Unpin),
+    ) -> LinkError {
+        let body = self.body_of(head, begun, wire).await;
         let address = self.haul.address.clone();
 
         match words_of_a_refusal(&body) {

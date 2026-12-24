@@ -1,7 +1,7 @@
 use std::rc::Rc;
 
 use gpui::{App, Entity, Window};
-use tiller_client::{Action, FileDeed, FilePath, OfferedDeed, Session};
+use tiller_client::{Action, FileDeed, FilePath, OfferedDeed, Session, Subject};
 
 use super::{
     forms::{ask_for_a_new_name, ask_where_to},
@@ -9,6 +9,7 @@ use super::{
 };
 use crate::{
     connection::{Answer, Outcome},
+    desk::Desk,
     ui::{controls::Controls, pages::viewer::ViewerDesk},
 };
 
@@ -23,6 +24,7 @@ pub type OnDone = Rc<dyn Fn(Became, &mut Window, &mut App)>;
 #[derive(Clone)]
 pub struct Deeds {
     pub controls: Controls,
+    pub desk: Entity<Desk>,
     pub sending: Entity<Sending>,
     pub viewer: ViewerDesk,
     pub shows_hidden: bool,
@@ -31,9 +33,6 @@ pub struct Deeds {
 impl Deeds {
     pub fn offered_with_one(session: &Session, path: &FilePath) -> Vec<OfferedDeed> {
         FileDeed::with_one(session, path)
-            .into_iter()
-            .filter(|offered| offered.deed != FileDeed::Edit)
-            .collect()
     }
 
     pub fn does(
@@ -53,7 +52,13 @@ impl Deeds {
             FileDeed::Move => ask_where_to(self, paths, on_done, window, cx),
             FileDeed::Download => self.sending.update(cx, |_, cx| Sending::fetch(first, cx)),
             FileDeed::View => self.viewer.view(first, cx),
-            FileDeed::Edit | FileDeed::Select => {}
+            FileDeed::Select => {}
+
+            FileDeed::Edit => {
+                if let Some(subject) = Subject::of_a_file(&first) {
+                    self.desk.update(cx, |desk, cx| desk.edit(subject, cx));
+                }
+            }
 
             FileDeed::Print | FileDeed::Enqueue | FileDeed::Delete => {
                 let action = self

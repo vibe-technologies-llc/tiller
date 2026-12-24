@@ -1,6 +1,8 @@
 mod assistant_card;
+mod checks;
 mod clients;
 mod form_dialog;
+mod own_tests;
 mod presets;
 mod theme_editor;
 mod themes;
@@ -9,9 +11,12 @@ mod units;
 use gpui::{Context, Div, Entity, IntoElement, Render, Window, div, prelude::*, px};
 
 use self::{
-    assistant_card::AssistantCard, presets::PresetsCard, themes::ThemesCard, units::UnitsCard,
+    assistant_card::AssistantCard, checks::ChecksCard, own_tests::OwnTestsCard,
+    presets::PresetsCard, themes::ThemesCard, units::UnitsCard,
 };
 pub use self::{
+    checks::check_line,
+    own_tests::own_test_line,
     presets::{offered_line, preset_line},
     theme_editor::theme_sample,
     themes::theme_line,
@@ -34,6 +39,8 @@ struct OfThePrinter {
     themes: Kept<ThemesCard>,
     presets: Kept<PresetsCard>,
     units: Kept<UnitsCard>,
+    checks: Kept<ChecksCard>,
+    own_tests: Kept<OwnTestsCard>,
 }
 
 #[cfg(test)]
@@ -84,11 +91,15 @@ impl OfThePrinter {
         let themes = cx.new(|cx| ThemesCard::new(desk.clone(), controls.clone(), cx));
         let presets = cx.new(|cx| PresetsCard::new(controls.clone(), cx));
         let units = cx.new(|cx| UnitsCard::new(controls.clone(), cx));
+        let checks = cx.new(|cx| ChecksCard::new(controls, cx));
+        let own_tests = cx.new(|cx| OwnTestsCard::new(controls.clone(), cx));
 
         Self {
             themes: Kept::new(themes, cx),
             presets: Kept::new(presets, cx),
             units: Kept::new(units, cx),
+            checks: Kept::new(checks, cx),
+            own_tests: Kept::new(own_tests, cx),
         }
     }
 }
@@ -102,20 +113,23 @@ impl Render for Settings {
             return column().w_full().child(self.assistant.clone());
         };
 
-        let themes = column().child(cards.themes.show(window));
+        let look_and_checks = column()
+            .child(cards.themes.show(window))
+            .child(cards.checks.show(window));
         let others = column()
             .child(cards.presets.show(window))
             .child(cards.units.show(window))
-            .child(self.assistant.clone());
+            .child(self.assistant.clone())
+            .child(cards.own_tests.show(window));
 
         div().flex().gap(px(GAP)).map(|page| {
             if is_wide {
                 page.items_start()
-                    .child(themes.flex_1())
+                    .child(look_and_checks.flex_1())
                     .child(others.flex_1())
             } else {
                 page.flex_col()
-                    .child(themes.w_full())
+                    .child(look_and_checks.w_full())
                     .child(others.w_full())
             }
         })

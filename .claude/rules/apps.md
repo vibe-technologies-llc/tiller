@@ -472,7 +472,8 @@ transport and keeps to the same rules.
   carries a one-shot token, so a path never goes into words for a person or a log, and `LinkError::NothingThere` keeps it
   without its query.
 - **`Carry` moves a file** either way with progress, streamed from and to the disk: `Load::Upload` as a form, `Load::Download` beside its
-  target under a name of its own, which gets the real name only once it is whole. Dropping it gives up. It has no limit of size or
+  target under a name of its own, which gets the real name only once it is whole. `Load::Read` hands the pieces over and `Load::Post` sends a form out of
+  memory, for the viewer and the editor. What came back to a `Post` is told by `answer()` as it is, status and body, a refusal too. Dropping it gives up. It has no limit of size or
   of time, only of silence. What the server says to a refusal is `LinkError::RefusedInWords`.
 - **An address without a scheme takes no path**, since `http` and `https` would be equally likely. With a path the
   port is the scheme's own; without one `http` means Moonraker's 7125.

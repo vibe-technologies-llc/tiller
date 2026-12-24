@@ -1,5 +1,5 @@
 use serde_json::{Value, json};
-use tiller_client::{CaretStep, EditorDeed, EditorReason, Session, ViewerError};
+use tiller_client::{CaretStep, EditorDeed, EditorReason, FilePath, Session, ViewerError};
 
 use super::{field::Menu, pointer::Spot, typed::Stroke, *};
 use crate::{

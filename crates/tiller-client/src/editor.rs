@@ -11,6 +11,7 @@ mod macro_hunt;
 mod manuscript;
 mod mistakes;
 mod moving;
+mod parts;
 mod reading;
 mod reason;
 mod room;
@@ -29,20 +30,21 @@ use std::{sync::Arc, time::Duration};
 
 pub use self::{
     caret::{Caret, CaretStep, Removal},
-    deeds::{EditorDeed, ShownEditorDeed},
+    deeds::{ClipboardDeed, EditorDeed, ShownEditorDeed},
     errand::{Errand, ErrandResult, ErrandRun},
     find::{Direction, Search},
     ink::{CodeInk, InkSpan},
     knowledge::EditorKnowledge,
     lookup::{FoundInstruction, ShownExplanation, ShownParameter, code_within},
     mistakes::{Mistakes, ShownMistake, Underline},
+    parts::RowPart,
     reading::{Fetch, FetchId},
     reason::EditorReason,
     room::EditorRoom,
     rows::{InputWindow, ShownRow},
     saving::{SendId, Sending, ShownSaving},
     scroll::{Scroll, Thumb},
-    subject::{CodeLanguage, Subject},
+    subject::{CodeLanguage, Subject, WayBack},
     suggestions::Suggestions,
     text::Text,
     working::{EditorTask, EditorWork},
@@ -113,6 +115,10 @@ impl EditorBlank {
 }
 
 impl Editor {
+    pub const DEEDS: &str = "What can be done with the text";
+    pub const NAME: &str = "Editor";
+    pub const PUT_AWAY: &str = "Put away";
+
     pub fn within(room: EditorRoom) -> Self {
         Self {
             room,

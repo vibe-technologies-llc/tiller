@@ -12,7 +12,7 @@ use tiller_client::{
     DecodedFile, Decoding, Depth, FilePath, Session, SessionOptions, Topic, Viewer, ViewerError,
     ViewerRoom,
 };
-use tiller_link::{Carry, LinkError, Load, Pieces};
+use tiller_link::{Carry, Load, Pieces};
 use tiller_protocol::calls::server::ClientKind;
 
 use crate::{
@@ -183,7 +183,7 @@ async fn read(
     let carry = set_off(connection, path, Load::Read { into }, cx)
         .await
         .map(Rc::new)
-        .map_err(|problem| why(&problem))?;
+        .map_err(|problem| ViewerError::from(&problem))?;
     let _telling = tell_how_far(&carry, &decoded_so_far, viewing, cx);
 
     let decoded = cx
@@ -206,7 +206,7 @@ async fn read(
 
     match carry.finish().await {
         Ok(()) => Ok(decoded),
-        Err(problem) => Err(why(&problem.into())),
+        Err(problem) => Err((&ErrandError::from(problem)).into()),
     }
 }
 
@@ -232,21 +232,4 @@ fn tell_how_far(
             }
         }
     })
-}
-
-fn why(problem: &ErrandError) -> ViewerError {
-    match problem {
-        ErrandError::NotLetIn | ErrandError::Link(LinkError::Unauthorised(_)) => {
-            ViewerError::NotLetIn
-        }
-
-        ErrandError::Link(LinkError::NothingThere { .. }) => ViewerError::Gone,
-        ErrandError::Link(LinkError::TurnedDown { status, .. }) => ViewerError::Answered(*status),
-
-        ErrandError::Link(LinkError::RefusedInWords { words, .. }) => ViewerError::RefusedInWords {
-            words: words.clone(),
-        },
-
-        ErrandError::NotConnected | ErrandError::Link(_) => ViewerError::Lost,
-    }
 }

@@ -10,11 +10,14 @@ pub const LOG: &str = "Log";
 pub const CHANGED_LINES: &str = "ChangedLines";
 pub const COMMAND_LINE: &str = "CommandLine";
 pub const DIALOG: &str = "Dialog";
+pub const EDITOR: &str = "Editor";
+pub const CODE: &str = "Code";
+pub const BESIDE_THE_CODE: &str = "BesideTheCode";
 
 const COMMAND_LINES_TEXT: &str = "CommandLine > TextField";
 const ESCAPE: &str = "escape";
 
-actions!(tiller, [Quit, FocusNext, FocusPrevious]);
+actions!(tiller, [Quit, CloseWindow, FocusNext, FocusPrevious]);
 
 actions!(
     text_field,
@@ -36,6 +39,8 @@ actions!(
         DeleteForward,
         DeleteWordBack,
         DeleteWordForward,
+        DeleteToStart,
+        DeleteToEnd,
         Copy,
         Cut,
         Paste,
@@ -76,6 +81,8 @@ actions!(
     ]
 );
 
+actions!(editor, [Save, Find, FindPrevious]);
+
 actions!(
     queue,
     [MoveUp, MoveDown, MoveToFront, MoveToEnd, OneMore, OneLess]
@@ -96,6 +103,12 @@ struct Chords {
     delete_word_back: &'static str,
     delete_word_forward: &'static str,
     take_away: &'static str,
+    save: &'static str,
+    find: &'static str,
+    text_start: &'static str,
+    text_end: &'static str,
+    select_to_text_start: &'static str,
+    select_to_text_end: &'static str,
 }
 
 const ON_A_MAC: Chords = Chords {
@@ -113,6 +126,12 @@ const ON_A_MAC: Chords = Chords {
     delete_word_back: "alt-backspace",
     delete_word_forward: "alt-delete",
     take_away: "cmd-backspace",
+    save: "cmd-s",
+    find: "cmd-f",
+    text_start: "cmd-up",
+    text_end: "cmd-down",
+    select_to_text_start: "cmd-shift-up",
+    select_to_text_end: "cmd-shift-down",
 };
 
 const ELSEWHERE: Chords = Chords {
@@ -130,6 +149,12 @@ const ELSEWHERE: Chords = Chords {
     delete_word_back: "ctrl-backspace",
     delete_word_forward: "ctrl-delete",
     take_away: "delete",
+    save: "ctrl-s",
+    find: "ctrl-f",
+    text_start: "ctrl-home",
+    text_end: "ctrl-end",
+    select_to_text_start: "ctrl-shift-home",
+    select_to_text_end: "ctrl-shift-end",
 };
 
 pub fn is_the_stop_key(keystroke: &Keystroke) -> bool {
@@ -188,10 +213,20 @@ pub fn bind_keys(cx: &mut App) {
 
     cx.bind_keys(among_files(&chords));
     cx.bind_keys(in_the_queue(&chords));
-    cx.bind_keys(typing(&chords));
+    cx.bind_keys(around_the_code(&chords));
+
+    for context in [TEXT_FIELD, CODE] {
+        cx.bind_keys(typing(&chords, context));
+
+        if is_mac {
+            cx.bind_keys(typing_on_a_mac(context));
+        }
+    }
+
+    cx.bind_keys(in_the_code(&chords));
 
     if is_mac {
-        cx.bind_keys(typing_on_a_mac());
+        cx.bind_keys(in_the_code_on_a_mac());
     }
 }
 
@@ -232,8 +267,49 @@ fn in_the_queue(chords: &Chords) -> Vec<KeyBinding> {
     ]
 }
 
-fn typing(chords: &Chords) -> Vec<KeyBinding> {
-    let inside = Some(TEXT_FIELD);
+fn around_the_code(chords: &Chords) -> Vec<KeyBinding> {
+    vec![
+        KeyBinding::new(chords.save, Save, Some(EDITOR)),
+        KeyBinding::new(chords.find, Find, Some(EDITOR)),
+        KeyBinding::new(ESCAPE, Dismiss, Some(BESIDE_THE_CODE)),
+        KeyBinding::new("shift-enter", FindPrevious, Some(BESIDE_THE_CODE)),
+    ]
+}
+
+fn in_the_code(chords: &Chords) -> Vec<KeyBinding> {
+    let inside = Some(CODE);
+
+    vec![
+        KeyBinding::new("up", Previous, inside),
+        KeyBinding::new("down", Next, inside),
+        KeyBinding::new("pageup", PreviousPage, inside),
+        KeyBinding::new("pagedown", NextPage, inside),
+        KeyBinding::new("shift-up", ExtendUp, inside),
+        KeyBinding::new("shift-down", ExtendDown, inside),
+        KeyBinding::new("shift-pageup", ExtendPageUp, inside),
+        KeyBinding::new("shift-pagedown", ExtendPageDown, inside),
+        KeyBinding::new(chords.text_start, First, inside),
+        KeyBinding::new(chords.text_end, Last, inside),
+        KeyBinding::new(chords.select_to_text_start, ExtendToFirst, inside),
+        KeyBinding::new(chords.select_to_text_end, ExtendToLast, inside),
+        KeyBinding::new("shift-enter", Submit, inside),
+        KeyBinding::new("tab", Choose, inside),
+        KeyBinding::new(ESCAPE, Dismiss, inside),
+        KeyBinding::new("shift-f10", OpenMenu, inside),
+    ]
+}
+
+fn in_the_code_on_a_mac() -> Vec<KeyBinding> {
+    let inside = Some(CODE);
+
+    vec![
+        KeyBinding::new("cmd-backspace", DeleteToStart, inside),
+        KeyBinding::new("cmd-delete", DeleteToEnd, inside),
+    ]
+}
+
+fn typing(chords: &Chords, context: &str) -> Vec<KeyBinding> {
+    let inside = Some(context);
 
     vec![
         KeyBinding::new("left", Left, inside),
@@ -263,8 +339,8 @@ fn typing(chords: &Chords) -> Vec<KeyBinding> {
     ]
 }
 
-fn typing_on_a_mac() -> Vec<KeyBinding> {
-    let inside = Some(TEXT_FIELD);
+fn typing_on_a_mac(context: &str) -> Vec<KeyBinding> {
+    let inside = Some(context);
 
     vec![
         KeyBinding::new("cmd-left", Start, inside),

@@ -24,6 +24,27 @@ pub struct ShownEditorDeed {
     pub refused: Option<String>,
 }
 
+#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
+pub enum ClipboardDeed {
+    Cut,
+    Copy,
+    Paste,
+    SelectAll,
+}
+
+impl ClipboardDeed {
+    pub const ALL: [Self; 4] = [Self::Cut, Self::Copy, Self::Paste, Self::SelectAll];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Cut => "Cut",
+            Self::Copy => "Copy",
+            Self::Paste => "Paste",
+            Self::SelectAll => "Select everything",
+        }
+    }
+}
+
 impl EditorDeed {
     pub const ALL: [Self; 5] = [
         Self::Save,
@@ -101,6 +122,18 @@ impl Editor {
         };
 
         reason.map(Reason::from)
+    }
+
+    pub fn refuses_at_the_clipboard(&self, deed: ClipboardDeed) -> Option<Reason> {
+        let needs_a_selection = matches!(deed, ClipboardDeed::Cut | ClipboardDeed::Copy);
+
+        if !self.is_open() {
+            Some(EditorReason::StillArriving.into())
+        } else if needs_a_selection && !self.manuscript.caret().has_a_selection() {
+            Some(EditorReason::NothingChosen.into())
+        } else {
+            None
+        }
     }
 
     fn origin(&self) -> Option<&Origin> {

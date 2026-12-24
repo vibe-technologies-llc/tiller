@@ -5,7 +5,7 @@ use gpui::{
 
 use crate::{
     assistant::Assistant,
-    desk::Desk,
+    desk::{Departure, Desk},
     instance::{Knock, Knocks},
     ui::{SMALLEST, Shell, Shown, USUAL},
 };
@@ -57,6 +57,18 @@ impl TheWindow {
             }
 
             State::Open(_) | State::Closed => open(Shown::Page(page), cx),
+        }
+    }
+
+    pub fn quit(cx: &mut App) {
+        let desk = cx.try_global::<Self>().map(|kept| kept.desk.clone());
+        let may_quit = desk
+            .is_none_or(|desk| desk.update(cx, |desk, cx| desk.lets_go(Departure::Quitting, cx)));
+
+        if may_quit {
+            cx.quit();
+        } else {
+            Self::show(cx);
         }
     }
 

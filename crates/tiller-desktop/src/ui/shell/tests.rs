@@ -3,6 +3,7 @@ mod assistant;
 mod bed_mesh;
 mod console;
 mod dashboard;
+mod editor;
 mod files;
 mod held_port;
 mod history;

@@ -11,7 +11,7 @@ mod typed;
 
 use leptos::prelude::*;
 use tiller_client::{
-    Editor, EditorBlank, FilePath, FoundInstruction, Page, ShownExplanation, ShownMistake, Subject,
+    Editor, EditorBlank, FoundInstruction, ShownExplanation, ShownMistake, Subject, WayBack,
 };
 
 pub use self::desk::EditorDesk;
@@ -88,18 +88,10 @@ impl Paper {
     }
 }
 
-fn way_back(subject: &Subject) -> (String, String) {
-    match subject {
-        Subject::Macro { .. } => (
-            Route::path_to(Page::Dashboard),
-            Page::Dashboard.title().to_owned(),
-        ),
-
-        Subject::Gcode(path) | Subject::Configuration(path) => {
-            let folder: FilePath = path.parent().unwrap_or_default();
-
-            (Route::path_to_folder(&folder), folder.title())
-        }
+fn address_of(way_back: &WayBack) -> String {
+    match way_back {
+        WayBack::Page(page) => Route::path_to(*page),
+        WayBack::Folder(folder) => Route::path_to_folder(folder),
     }
 }
 
@@ -108,7 +100,7 @@ pub fn EditorPage(subject: Subject) -> impl IntoView {
     let desk = expect_context::<EditorDesk>();
     let paper = Paper::on(desk);
 
-    let (path, name) = way_back(&subject);
+    let way_back = subject.way_back();
     let title = subject.title().to_owned();
 
     desk.open(subject);
@@ -125,7 +117,7 @@ pub fn EditorPage(subject: Subject) -> impl IntoView {
     view! {
         <div class="editor" data-panel=move || paper.panel.get().map(Panel::name)>
             <header class="editor-head">
-                <a class="link back" href=path>{format!("← {name}")}</a>
+                <a class="link back" href=address_of(&way_back)>{way_back.label()}</a>
                 <h1>{title}</h1>
             </header>
             <Inside paper />
@@ -171,7 +163,7 @@ fn Desktop(paper: Paper) -> impl IntoView {
         view! {
             <span class="editor-put-away">
                 <IconButton
-                    label="Put away"
+                    label=Editor::PUT_AWAY
                     icon=Icon::Close
                     on_press=move |()| paper.go_back_to_the_text()
                 />

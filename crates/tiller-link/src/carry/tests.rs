@@ -169,6 +169,39 @@ async fn a_refusal_in_the_middle_of_an_upload_is_told_in_the_servers_words() {
 }
 
 #[tokio::test]
+async fn a_text_is_sent_from_memory_and_whatever_the_server_answers_is_handed_on() {
+    let written = "G1 X1\n".repeat(A_MEGABYTE / 2);
+    let refusal = r#"{"error": {"code": 403, "message": "File is loaded, upload not permitted"}}"#;
+
+    for (status, code, body) in [
+        ("201 Created", 201, r#"{"item": {"size": 3145728}}"#),
+        ("403 Forbidden", 403, refusal),
+    ] {
+        let server = Server::new().await;
+        let haul = server.haul(
+            "/server/files/upload",
+            Load::Post {
+                text: Text::from(written.as_bytes()),
+                name: "part.gcode".to_owned(),
+                fields: vec![("root", "gcodes".to_owned())],
+            },
+        );
+        let taken = server.answers(Takes::Everything, answer(status, body));
+        let carry = Carry::start(haul).unwrap();
+        let answered = carry.answer().await.unwrap();
+
+        let asked = String::from_utf8(taken.await.unwrap()).unwrap();
+
+        assert_eq!(answered.status, code);
+        assert_eq!(answered.body, body.as_bytes());
+        assert_eq!(carry.moved(), written.len() as u64);
+        assert!(asked.contains(&written));
+        assert!(asked.contains("filename=\"part.gcode\""));
+        assert!(asked.ends_with("--\r\n"));
+    }
+}
+
+#[tokio::test]
 async fn an_upload_nobody_wants_any_more_is_cut_off() {
     let folder = Folder::new();
     let file = folder.0.join("part.gcode");

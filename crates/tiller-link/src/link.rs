@@ -6,8 +6,8 @@ use std::{
 
 use parking_lot::Mutex;
 use tiller_client::{
-    Action, CloudflarePass, Credential, Depth, FilePath, FilmProbe, Likeness, PriceChange,
-    Question, Reach, Session, SessionError, Ticket,
+    Action, CloudflarePass, Credential, Depth, Editor, EditorWork, FilePath, FilmProbe, Likeness,
+    PriceChange, Question, Reach, Session, SessionError, Ticket,
 };
 use tiller_protocol::{
     Call,
@@ -161,6 +161,11 @@ impl Link {
 
     pub fn read_files_again(&self) {
         self.shared.change(|session, _| session.read_files_again());
+    }
+
+    pub fn go_on_editing(&self, editor: &mut Editor) -> EditorWork {
+        self.shared
+            .change(|session, now| editor.go_on(session, now))
     }
 
     pub fn read_check(&self, file: &FilePath) {

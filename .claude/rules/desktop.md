@@ -101,8 +101,9 @@ Every page is built this way.
 - **The viewer decodes and paints on the background executor** (`pages/viewer/viewing.rs`, `studio.rs`). Both end when the task or the token
   they hang on is dropped, so another file or a newer picture stops the old one half way. The pixels become a `RenderImage` for `paint_image`; the
   one before is taken out of the atlas by `drop_image` at the next render, or each frame of a drag would stay on the graphics card.
+- **`ask` (`ui/asking.rs`) puts a `Question` that is no action's** and calls back once, with no if it was closed or something took its place.
 - **A gap between two turns of the main thread is mostly the display**: whatever is redrawn goes at the pace the compositor
-  takes pictures. To judge a page, read the thread's own time in `/proc/thread-self/schedstat`.
+  takes pictures. To judge a page, read the thread's own time in `/proc/thread-self/schedstat`, or that of the process from outside (`editor.md`, "What it costs").
 - **A `Slider` may tell its value while dragged** (`while_dragged`) and go `without_a_head`, for what is only looked at.
 - **`HeightColours` is a global of its own beside `Skin`**, which is copied into every view and would be too large with 17 shades.
 - **gpui selects no text by itself.** `Log` marks from the `TextLayout`s of the rows it drew, by serial and byte, and copies.
@@ -115,6 +116,24 @@ Every page is built this way.
   again if it changed meanwhile, as `Connection::press_as_agreed` tells it. `Connection::press` is for what asks nothing.
   A press returns an `Answer`, which a button waits on; the refusal itself becomes a toast in one place, so a page never
   shows it.
+
+# The editor's page
+
+`Editor` of `tiller-client` decides (`editor.md`). `Editing` drives it, `ui/pages/editor/` draws it.
+
+- **`Desk::editing` is the one text that is open**, and `Shown::Editor` stands over the page while there is one. It outlives a lost connection, and follows the printer's next one.
+- **`turn`, `change` and `press` call the editor and then `go_on`**, which carries out its tasks (`editing/carrying.rs`). `look` is for reading that goes on with nothing.
+  A file arrives on the main thread in slices of 2 ms with a rest between, drawn ten times a second. Work runs on the background executor, and a text is sent from memory (`Load::Post`).
+- **Leaving with unsaved text is asked about once for every way out.** Whatever would lose it asks `Desk::lets_go(Departure)`; a no goes out as `HeldBack`, `Shell` puts the
+  question, and `Desk::depart` does what was meant. Another page, the setup, another printer, removing this one, closing the window and quitting are such ways. A new one goes through it too.
+- **`Lines` is an element of our own** (`lines.rs`): it asks for the rows that fit, shapes them, and leaves in `Painted` where they stand, which turns a press into a row and a
+  byte and tells an input method where the caret is. A row of ASCII over 1 KB is shaped only in the blocks of 256 columns in sight.
+- **Three contexts of keys**: `EDITOR` round everything (save, find), `CODE` the text, `BESIDE_THE_CODE` the find bar and the cards, where Escape goes back to the text. `typing` in
+  `ui/keys.rs` is the table the text shares with the fields.
+- **Tab takes a suggestion that was reached, else it leaves.**
+- **From 1200 px the cards stand beside the text**, `cached`. Below, `Side` lays one of them over it, and the find bar waits meanwhile. The page is as high as the window and scrolls inside, but
+  never lower than `LOWEST_EDITOR`.
+- **`Suggestion` is the line of a name** of the editor and of the console, and `Prose` a sentence with code in it.
 
 # The window
 

@@ -5,6 +5,7 @@ use gpui::{
 };
 
 use crate::ui::{
+    keys::CloseWindow,
     parts::{button::Button, icon::Icon},
     skin::Skin,
 };
@@ -94,7 +95,7 @@ fn strip(title: SharedString, window: &Window, skin: Skin) -> Div {
         })
         .child(
             Button::icon_only("close", "Close", Icon::Close)
-                .on_press(|window, _| window.remove_window()),
+                .on_press(|window, cx| window.dispatch_action(Box::new(CloseWindow), cx)),
         )
 }
 

@@ -1,6 +1,7 @@
 mod beds;
 mod checks;
 mod dashboard;
+mod editors;
 mod files;
 mod found;
 mod machine;
@@ -85,6 +86,7 @@ pub struct Showcase {
     masked: Entity<TextField>,
     beds: Vec<beds::Bed>,
     viewers: Vec<viewers::OpenExample>,
+    editors: Vec<editors::EditedExample>,
     numbers: Vec<Entity<NumberField>>,
     targets: Vec<Entity<TargetField>>,
     sliders: [Entity<Slider>; 2],
@@ -117,21 +119,6 @@ impl Showcase {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let actions = controls
-            .into_iter()
-            .flat_map(|controls| {
-                [
-                    (Action::Pause, Look::Plain),
-                    (Action::Resume, Look::Plain),
-                    (Action::Cancel, Look::Danger),
-                ]
-                .map(|(action, look)| (controls.clone(), action, look))
-            })
-            .map(|(controls, action, look)| {
-                cx.new(|cx| ActionButton::new(controls, action, look, cx))
-            })
-            .collect();
-
         let menu = cx.new(|cx| {
             Menu::new(
                 "File",
@@ -195,11 +182,12 @@ impl Showcase {
 
         let mut showcase = Self {
             overlays,
-            actions,
+            actions: Self::actions(controls, cx),
             texts: Self::texts(window, cx),
             masked: Self::masked(window, cx),
             beds: beds::beds(cx),
             viewers: viewers::viewers(cx),
+            editors: editors::editors(window, cx),
             numbers: Self::numbers(window, cx),
             targets: Self::targets(window, cx),
             sliders: Self::sliders(cx),
@@ -229,6 +217,23 @@ impl Showcase {
         }
 
         showcase
+    }
+
+    fn actions(controls: Option<Controls>, cx: &mut Context<Self>) -> Vec<Entity<ActionButton>> {
+        controls
+            .into_iter()
+            .flat_map(|controls| {
+                [
+                    (Action::Pause, Look::Plain),
+                    (Action::Resume, Look::Plain),
+                    (Action::Cancel, Look::Danger),
+                ]
+                .map(|(action, look)| (controls.clone(), action, look))
+            })
+            .map(|(controls, action, look)| {
+                cx.new(|cx| ActionButton::new(controls, action, look, cx))
+            })
+            .collect()
     }
 
     fn command(window: &mut Window, cx: &mut Context<Self>) -> Entity<CommandField> {
@@ -688,7 +693,8 @@ impl Render for Showcase {
             .child(numbers)
             .child(self.overlays())
             .children(self.beds.iter().map(beds::Bed::card))
-            .child(viewers::viewer(&self.viewers, skin));
+            .child(viewers::viewer(&self.viewers, skin))
+            .children(editors::shown(&self.editors, skin));
         let right = column()
             .child(choices)
             .child(

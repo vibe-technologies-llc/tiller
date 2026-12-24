@@ -6,9 +6,9 @@ use std::collections::HashMap;
 use async_channel::{Receiver, Sender};
 use gpui::{Context, EventEmitter, Task};
 use tiller_client::{
-    Action, CallError, CallId, Changes, CloudflarePass, CommandLine, Credential, Depth, FilePath,
-    FilmProbe, Likeness, Notice, Place, PriceChange, Question, Reach, Session, SessionError,
-    SessionOptions, SetupHint, Stranger, Ticket,
+    Action, CallError, CallId, Changes, CloudflarePass, CommandLine, Credential, Depth, Editor,
+    EditorWork, FilePath, FilmProbe, Likeness, Notice, Place, PriceChange, Question, Reach,
+    Session, SessionError, SessionOptions, SetupHint, Stranger, Ticket,
 };
 use tiller_link::{Address, Link, LinkError, LinkOptions, PassNews, Standing, Updates};
 use tiller_protocol::{
@@ -311,6 +311,10 @@ impl Connection {
 
     pub fn read_files_again(&self) {
         self.link.read_files_again();
+    }
+
+    pub fn go_on_editing(&self, editor: &mut Editor) -> EditorWork {
+        self.link.go_on_editing(editor)
     }
 
     pub fn read_check(&self, file: &FilePath) {

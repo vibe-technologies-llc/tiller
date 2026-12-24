@@ -2,6 +2,7 @@ mod bed_mesh;
 mod calendar;
 mod console;
 mod dashboard;
+mod editor;
 mod files;
 mod history;
 mod machine;
@@ -16,10 +17,14 @@ use gpui::{
     AnyView, Context, Div, Entity, FontWeight, IntoElement, Render, Role, ScrollHandle,
     SharedString, Window, div, prelude::*, px,
 };
-use tiller_client::{Page, SetupHead, Tone};
+use tiller_client::{Editor, Page, SetupHead, Tone};
 
 #[cfg(test)]
 pub use self::dashboard::Draws;
+#[cfg(not(test))]
+use self::editor::EditorPage;
+#[cfg(test)]
+pub use self::editor::EditorPage;
 #[cfg(test)]
 pub use self::files::FileList;
 #[cfg(test)]
@@ -42,11 +47,12 @@ pub use self::{
     bed_mesh::{BedMap, BedMesh, BedSurface},
     console::Console,
     dashboard::{Dashboard, arranged_card},
+    editor::{Paper, Room as EditorRoom, no_text, saving_line},
     files::{Files, check_shown, file_line, picture_of, transfer_line},
     history::{History, print_line},
     machine::{curves, endstop_list, note_line, power_line, run_shown, service_line, update_line},
     queue::{Queue, Room, queue_line},
-    settings::{offered_line, preset_line, theme_line, theme_sample},
+    settings::{check_line, offered_line, own_test_line, preset_line, theme_line, theme_sample},
     timelapse::{Timelapse, film_card, head_face},
     viewer::{OpenFile, ViewerPage, Viewing, nothing_open},
 };
@@ -64,6 +70,7 @@ use crate::{
 };
 
 const WIDEST: f32 = 1360.0;
+const LOWEST_EDITOR: f32 = 380.0;
 
 enum Built {
     Dashboard(Entity<Dashboard>),
@@ -77,6 +84,7 @@ enum Built {
     BedMesh(Entity<BedMesh>),
     Timelapse(Entity<Timelapse>),
     Viewer(Entity<ViewerPage>),
+    Editor(Entity<EditorPage>),
 }
 
 pub struct PageArea {
@@ -108,6 +116,7 @@ impl Built {
             Self::BedMesh(bed_mesh) => bed_mesh.clone().into(),
             Self::Timelapse(timelapse) => timelapse.clone().into(),
             Self::Viewer(viewer) => viewer.clone().into(),
+            Self::Editor(editor) => editor.clone().into(),
         }
     }
 }
@@ -246,6 +255,20 @@ impl PageArea {
                 Built::Viewer(cx.new(|cx| ViewerPage::new(files_desk.viewer(), cx)))
             }),
 
+            (Shown::Editor, Some(controls)) => {
+                let editing = self.desk.read(cx).editing().cloned();
+
+                editing
+                    .zip(self.files_desk.as_ref())
+                    .map(|(editing, files_desk)| {
+                        let desk = &self.desk;
+
+                        Built::Editor(cx.new(|cx| {
+                            EditorPage::new(&editing, desk, files_desk, controls, window, cx)
+                        }))
+                    })
+            }
+
             _ => None,
         };
     }
@@ -253,6 +276,14 @@ impl PageArea {
     #[cfg(test)]
     pub fn scroll(&self) -> &ScrollHandle {
         &self.scroll
+    }
+
+    #[cfg(test)]
+    pub fn editor(&self) -> Option<&Entity<EditorPage>> {
+        match &self.page {
+            Some(Built::Editor(editor)) => Some(editor),
+            _ => None,
+        }
     }
 
     #[cfg(test)]
@@ -359,6 +390,7 @@ impl Render for PageArea {
         let words = match self.shown {
             Shown::Page(page) => page.title(),
             Shown::Setup => SetupHead::TITLE,
+            Shown::Editor => Editor::NAME,
             Shown::Parts => "Parts",
         };
         let empty = match (self.shown, &self.page) {
@@ -378,16 +410,18 @@ impl Render for PageArea {
             _ => None,
         };
 
+        let is_editor = matches!(self.page, Some(Built::Editor(_)));
         let inside = div()
             .flex()
             .flex_col()
             .flex_none()
             .w_full()
-            .max_w(px(WIDEST))
+            .when(!is_editor, |inside| inside.max_w(px(WIDEST)))
             .p(px(24.0))
             .children(self.banner.clone())
             .map(|inside| match self.page {
                 Some(Built::Console(_)) => inside.min_h_full(),
+                Some(Built::Editor(_)) => inside.h_full().min_h(px(LOWEST_EDITOR)),
 
                 Some(Built::Dashboard(_) | Built::Files(_) | Built::Queue(_) | Built::Setup(_)) => {
                     inside
@@ -420,7 +454,9 @@ impl Render for PageArea {
 }
 
 fn shown_at(desk: &Desk) -> Shown {
-    if desk.is_setting_klipper_up() {
+    if desk.editing().is_some() {
+        Shown::Editor
+    } else if desk.is_setting_klipper_up() {
         Shown::Setup
     } else {
         Shown::Page(desk.page())
@@ -443,10 +479,10 @@ fn state_line(words: impl Into<SharedString>, tone: Tone, skin: Skin) -> Div {
         .child(div().min_w_0().child(words.into()))
 }
 
-fn title(words: &'static str) -> Div {
+fn title(words: impl Into<SharedString>) -> Div {
     div()
         .text_size(px(22.0))
         .line_height(px(29.0))
         .font_weight(FontWeight::SEMIBOLD)
-        .child(words)
+        .child(words.into())
 }

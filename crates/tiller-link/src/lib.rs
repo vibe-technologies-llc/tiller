@@ -21,7 +21,7 @@ mod vigil;
 
 pub use self::{
     address::Address,
-    carry::{Carry, Haul, Load, Pieces},
+    carry::{Answered, Carry, Haul, Load, Pieces},
     error::LinkError,
     fetch::{Errand, Fetch, Wanted},
     link::Link,

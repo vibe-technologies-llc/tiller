@@ -104,6 +104,13 @@ struct Printer {
 }
 
 #[derive(Default)]
+struct Form<'a> {
+    fields: Vec<(&'a str, &'a str)>,
+    file: &'a str,
+    text: &'a str,
+}
+
+#[derive(Default)]
 struct Visitor {
     is_known: bool,
 }
@@ -473,6 +480,36 @@ impl Printer {
         }
     }
 
+    fn take_an_upload(&mut self, body: &str) -> Value {
+        self.heard.push(format!("{UPLOAD} {body}"));
+
+        let form = Form::of(body);
+        let (root, folder) = (form.said("root"), form.said("path"));
+
+        let path = if folder.is_empty() {
+            form.file.to_owned()
+        } else {
+            format!("{folder}/{}", form.file)
+        };
+
+        self.changed_at += 1.0;
+        self.files
+            .insert(format!("{root}/{path}"), form.text.to_owned());
+
+        json!({
+            "action": "create_file",
+            "item": {
+                "root": root,
+                "path": path,
+                "modified": self.changed_at,
+                "size": form.text.len(),
+                "permissions": "rw"
+            },
+            "print_started": false,
+            "print_queued": false
+        })
+    }
+
     fn size_of(&self, gcode: &Value) -> usize {
         let path = format!("gcodes/{}", gcode.as_str().unwrap_or_default());
 
@@ -534,6 +571,43 @@ impl Printer {
                 }))
             })
             .collect()
+    }
+}
+
+impl<'a> Form<'a> {
+    fn of(body: &'a str) -> Self {
+        let mut form = Self::default();
+        let Some((boundary, _)) = body.split_once("\r\n") else {
+            return form;
+        };
+
+        for part in body.split(boundary) {
+            let Some((head, inside)) = part.split_once("\r\n\r\n") else {
+                continue;
+            };
+            let inside = inside.strip_suffix("\r\n").unwrap_or(inside);
+            let named = |name: &str| {
+                let (_, rest) = head.split_once(&format!("{name}=\""))?;
+
+                rest.split_once('"').map(|(said, _)| said)
+            };
+
+            match named("filename") {
+                Some(file) => (form.file, form.text) = (file, inside),
+                None => form
+                    .fields
+                    .push((named(" name").unwrap_or_default(), inside)),
+            }
+        }
+
+        form
+    }
+
+    fn said(&self, wanted: &str) -> &'a str {
+        self.fields
+            .iter()
+            .find(|(name, _)| *name == wanted)
+            .map_or("", |(_, said)| said)
     }
 }
 
@@ -630,6 +704,27 @@ impl Server {
         let server = Self::start("ready", job);
 
         server.equip();
+        server
+    }
+
+    pub fn that_knows_its_limits() -> Self {
+        let server = Self::equipped("standby");
+
+        server.printer.lock().status["configfile"]["settings"]
+            .as_object_mut()
+            .unwrap()
+            .extend(
+                json!({
+                    "printer": {
+                        "kinematics": "cartesian", "max_velocity": 300.0, "max_accel": 3000.0
+                    },
+                    "extruder": {"min_temp": 5.0, "max_temp": 280.0, "min_extrude_temp": 170.0},
+                    "gcode_macro park": {"gcode": "G91\nG1 Z10"}
+                })
+                .as_object()
+                .unwrap()
+                .clone(),
+            );
         server
     }
 
@@ -868,6 +963,10 @@ impl Server {
             .insert(path.to_owned(), text.to_owned());
     }
 
+    pub fn kept(&self, path: &str) -> Option<String> {
+        self.printer.lock().files.get(path).cloned()
+    }
+
     pub fn change_the_files(&self) {
         self.printer.lock().changed_at += 1.0;
     }
@@ -974,9 +1073,9 @@ async fn serve_a_file(mut stream: TcpStream, printer: Arc<Mutex<Printer>>) {
             stream.read_exact(&mut body).await?;
             printer
                 .lock()
-                .heard
-                .push(format!("{UPLOAD} {}", String::from_utf8_lossy(&body)));
-            b"{}".to_vec()
+                .take_an_upload(&String::from_utf8_lossy(&body))
+                .to_string()
+                .into_bytes()
         } else if path.starts_with(FOLDER_OF_PICTURES) {
             if !printer.lock().lets_a_picture_out(target) {
                 stream

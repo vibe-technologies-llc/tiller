@@ -4,19 +4,20 @@ mod tests;
 use std::time::Duration;
 
 use gpui::{
-    AnyElement, AnyView, Context, Entity, FocusHandle, Focusable as _, FontWeight, IntoElement,
-    KeyDownEvent, Pixels, Render, ScrollHandle, Size, StyleRefinement, Subscription, Window,
-    WindowBounds, div, prelude::*, px, size,
+    AnyElement, AnyView, App, Context, Entity, FocusHandle, Focusable as _, FontWeight,
+    IntoElement, KeyDownEvent, Pixels, Render, ScrollHandle, Size, StyleRefinement, Subscription,
+    Window, WindowBounds, div, prelude::*, px, size,
 };
 use tiller_client::{CloudflareSignIn, Notice, SigningIn, format};
 
 use crate::{
     assistant::Assistant,
     connection::{Connection, News},
-    desk::Desk,
+    desk::{Departure, Desk, HeldBack},
     preferences::WindowSize,
     ui::{
         adding::{Adding, AddingEvent},
+        asking::ask,
         assistant::AssistantAsks,
         banner::Banner,
         cloudflare::{ask_before_leaving_cloudflare, sign_in_at_cloudflare},
@@ -112,6 +113,19 @@ impl Shell {
             shell.tell(notice.clone(), cx);
         })
         .detach();
+        cx.subscribe_in(
+            &desk,
+            window,
+            |shell, _, HeldBack(departure): &HeldBack, window, cx| {
+                shell.ask_before_leaving_the_text(departure.clone(), window, cx);
+            },
+        )
+        .detach();
+        window.on_window_should_close(cx, {
+            let desk = desk.clone();
+
+            move |_, cx| desk.update(cx, |desk, cx| desk.lets_go(Departure::Closing, cx))
+        });
         cx.observe_window_bounds(window, Self::resized).detach();
         cx.observe_window_activation(window, |shell, window, cx| {
             if window.is_window_active() {
@@ -360,6 +374,43 @@ impl Shell {
             .update(cx, |overlays, cx| overlays.tell(notice, cx));
     }
 
+    fn ask_before_leaving_the_text(
+        &self,
+        departure: Departure,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let editing = self.desk.read(cx).editing();
+        let Some(question) = editing.and_then(|editing| editing.read(cx).editor().leaving()) else {
+            return;
+        };
+
+        let desk = self.desk.clone();
+        let on_answer = move |is_agreed, window: &mut Window, cx: &mut App| {
+            if is_agreed {
+                desk.update(cx, |desk, cx| desk.depart(departure.clone(), cx));
+
+                match departure {
+                    Departure::Closing => window.remove_window(),
+                    Departure::Quitting => cx.quit(),
+                    _ => {}
+                }
+            }
+        };
+
+        ask(question, &self.overlays, on_answer, window, cx);
+    }
+
+    fn close_the_window(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let may_close = self
+            .desk
+            .update(cx, |desk, cx| desk.lets_go(Departure::Closing, cx));
+
+        if may_close {
+            window.remove_window();
+        }
+    }
+
     #[cfg(test)]
     fn controls(&self) -> Option<Controls> {
         self.following.as_ref().map(|following| Controls {
@@ -598,6 +649,9 @@ impl Render for Shell {
             .font_family(SANS)
             .text_size(px(14.0))
             .line_height(px(21.0))
+            .on_action(cx.listener(|shell, _: &keys::CloseWindow, window, cx| {
+                shell.close_the_window(window, cx);
+            }))
             .on_action(cx.listener(|shell, _: &keys::FocusNext, window, cx| {
                 shell.move_focus(true, window, cx);
             }))

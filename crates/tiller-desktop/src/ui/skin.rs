@@ -62,6 +62,10 @@ pub struct CodeColours([Rgba; CodeInk::ALL.len()]);
 impl Global for CodeColours {}
 
 impl CodeColours {
+    pub fn of(cx: &App) -> Self {
+        *cx.global::<Self>()
+    }
+
     pub fn ink(self, ink: CodeInk) -> Rgba {
         self.0[ink as usize]
     }

@@ -7,6 +7,8 @@ paths:
   - "crates/tiller-client/tests/client/editor/**"
   - "crates/tiller-web/src/pages/editor.rs"
   - "crates/tiller-web/src/pages/editor/**"
+  - "crates/tiller-desktop/src/editing.rs"
+  - "crates/tiller-desktop/src/editing/**"
   - "crates/tiller-desktop/src/ui/pages/editor.rs"
   - "crates/tiller-desktop/src/ui/pages/editor/**"
 ---
@@ -15,17 +17,17 @@ paths:
 
 `Editor` in `tiller-client` is the whole editor without a screen: text, caret, rows, search, suggestions, explanations, mistakes, saving.
 A view turns events into calls, draws what the calls below answer, and carries out the tasks it is handed. A `match` on a
-`Meaning`, a sentence for a person or a decision in a view is a mistake: it belongs here. The website draws it (`web.md`, "The editor's page"); the
-desktop app does not yet.
+`Meaning`, a sentence for a person or a decision in a view is a mistake: it belongs here. The website draws it (`web.md`, "The editor's page")
+and the desktop app (`desktop.md`, "The editor's page").
 
 | Module | What |
 |---|---|
 | `text.rs`, `manuscript.rs` | The bytes, and their changes with undo |
 | `caret.rs`, `walking.rs`, `moving.rs`, `typing.rs` | The caret, characters and words, and what keys do |
-| `shown.rs`, `rows.rs`, `scroll.rs`, `ink.rs` | What a row looks like and which are in sight |
+| `shown.rs`, `parts.rs`, `rows.rs`, `scroll.rs`, `ink.rs` | What a row looks like, cut into pieces of one look (`ShownRow::parts`), and which are in sight |
 | `errand.rs`, `find.rs`, `mistakes.rs` | Long work in steps, searching, what the checks found |
 | `suggestions.rs`, `lookup.rs`, `knowledge.rs` | Names while typing, the search by meaning, what is known of the printer |
-| `subject.rs`, `listings.rs`, `reading.rs`, `macro_hunt.rs`, `saving.rs`, `deeds.rs` | What is edited, how it comes and goes back |
+| `subject.rs` with `WayBack`, `listings.rs`, `reading.rs`, `macro_hunt.rs`, `saving.rs`, `deeds.rs` | What is edited, how it comes and goes back |
 | `working.rs` | `go_on`, and the answers to its tasks |
 
 # How a view drives it
@@ -60,6 +62,7 @@ desktop app does not yet.
 | The lines | `rows()`, a `ShownRow` for each line in sight |
 | The scroll bar | `thumb()`, both numbers a share of the height; `None` if all is in sight |
 | The buttons | `deeds(&session)`: label, letter with Ctrl or ⌘, whether Shift, and why it is refused. `press(deed, &session)` |
+| The menu of a right press | `ClipboardDeed`, and `refuses_at_the_clipboard(deed)` for why one is off |
 | Below the text | `place_in_words()`, `saving(now)` with its bar, `mistakes_in_words()` |
 | The explanation | `explanation()`: only `title` and `summary` are always there |
 | The mistakes | `mistakes()`: at most 200. A press goes to `go_to_a_mistake(index)`, `fix` is the label of `mend(index)` |
@@ -154,6 +157,23 @@ The website's page, in a headless Firefox of 1200 px over the same file, `tiller
 | Wheel in every frame, the thumb over the whole file: longest frame | 18 ms |
 | The whole checked, longest frame | 9.8 s, 32 ms |
 | Saved after the answer to its question, longest frame | 2 s, 40 ms |
+
+The desktop app's page, in a window of 1280 by 820 over a file like it, `tillerd` on the same computer, which was busy with other builds. What is told is the
+processor time of the main thread between two waits, sampled from outside in `/proc/PID/task/PID/schedstat` against `voluntary_ctxt_switches`.
+
+| | The longest turn |
+|---|---|
+| Opened and all of it there after 0.2 s | 5 ms |
+| Wheel, the thumb over the whole file, arrows | 2.1 ms |
+| Typing, with suggestions and the explanation | 2.3 ms |
+| Finding | 1.9 ms |
+| The whole checked, 3.5 s | 1.8 ms |
+| Saved, under a second | 1.5 ms |
+| A file with 200 different mistakes: opened or typed into, scrolled | 12, 6 ms |
+
+- **The first text in a weight of a typeface costs 25 ms, once**, since `cosmic-text` then looks through every font installed (2000 there). So the editor
+  opens in the weights every page has. The first list of suggestions still pays it, for the bold of what was typed.
+- The app held 200 MB in memory with the file open.
 
 # Tests
 

@@ -22,7 +22,7 @@ impl Bench {
         bench
     }
 
-    fn page_scroll(&self) -> ScrollHandle {
+    pub fn page_scroll(&self) -> ScrollHandle {
         self.window.read(|cx| {
             let page = self.shell.read(cx).page.clone().unwrap();
 
@@ -38,7 +38,7 @@ impl Bench {
             .expect("what has the focus tells where it is")
     }
 
-    fn goes_round_in_sight(&mut self, keys: &'static str, area: &'static str) -> usize {
+    pub fn goes_round_in_sight(&mut self, keys: &'static str, area: &'static str) -> usize {
         self.tab_to_the_next(keys);
 
         let first = self.window.update(|window, cx| window.focused(cx));

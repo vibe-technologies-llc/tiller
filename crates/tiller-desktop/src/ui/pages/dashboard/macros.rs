@@ -1,10 +1,11 @@
 use gpui::{Context, Entity, IntoElement, Render, Role, SharedString, Window, div, prelude::*, px};
-use tiller_client::{DashboardCard, Macro, MacroForm, MacroList};
+use tiller_client::{DashboardCard, FileDeed, Macro, MacroForm, MacroList, Subject};
 use tiller_protocol::objects;
 
 use super::{fold, follow_what_there_is, grid, old_tag};
 use crate::{
     connection::{Connection, Feed, Watch},
+    desk::Desk,
     ui::{
         controls::{ActionButton, Controls},
         parts::{
@@ -23,6 +24,7 @@ const RUN: &str = "Run";
 
 pub struct MacrosCard {
     controls: Controls,
+    desk: Entity<Desk>,
     macros: Watch<Vec<Macro>>,
     is_old: Watch<bool>,
     list: MacroList,
@@ -32,6 +34,7 @@ pub struct MacrosCard {
 
 pub struct MacroRow {
     known: Macro,
+    desk: Entity<Desk>,
     form: MacroForm,
     fields: Vec<Entity<TextField>>,
     run: Entity<ActionButton>,
@@ -41,7 +44,7 @@ pub struct MacroRow {
 }
 
 impl MacrosCard {
-    pub fn new(controls: Controls, cx: &mut Context<Self>) -> Self {
+    pub fn new(controls: Controls, desk: Entity<Desk>, cx: &mut Context<Self>) -> Self {
         let connection = &controls.connection;
 
         Self {
@@ -53,6 +56,7 @@ impl MacrosCard {
             search: None,
             rows: Vec::new(),
             controls,
+            desk,
         }
     }
 
@@ -75,7 +79,7 @@ impl MacrosCard {
 }
 
 impl MacroRow {
-    fn new(controls: &Controls, known: Macro, cx: &mut Context<Self>) -> Self {
+    fn new(controls: &Controls, desk: Entity<Desk>, known: Macro, cx: &mut Context<Self>) -> Self {
         let form = MacroForm::of(&known);
         let look = if known.takes_parameters() {
             Look::Primary
@@ -89,6 +93,7 @@ impl MacroRow {
                     .named(RUN, format!("{RUN} {}", known.name))
             }),
             known,
+            desk,
             form,
             fields: Vec::new(),
             is_open: false,
@@ -187,7 +192,7 @@ impl Render for MacrosCard {
             &mut self.rows,
             &self.macros.get(),
             |row| &row.known,
-            |known, cx| MacroRow::new(&self.controls, known, cx),
+            |known, cx| MacroRow::new(&self.controls, self.desk.clone(), known, cx),
             cx,
         );
 
@@ -267,6 +272,19 @@ impl Render for MacroRow {
         } else {
             self.run.clone().into_any_element()
         };
+        let (desk, edited) = (self.desk.clone(), self.known.name.clone());
+        let edit = Button::icon_only(
+            "edit",
+            format!("{} {name}", FileDeed::Edit.label()),
+            FileDeed::Edit.icon(),
+        )
+        .on_press(move |_, cx| {
+            let subject = Subject::Macro {
+                name: edited.clone(),
+            };
+
+            desk.update(cx, |desk, cx| desk.edit(subject, cx));
+        });
         let about = div()
             .flex_1()
             .min_w_0()
@@ -295,6 +313,7 @@ impl Render for MacroRow {
                     .gap(px(12.0))
                     .min_h(px(38.0))
                     .child(about)
+                    .child(edit)
                     .child(div().flex_none().child(run)),
             )
             .when(self.is_open, |row| row.child(self.form()))

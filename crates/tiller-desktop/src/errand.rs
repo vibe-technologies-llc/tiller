@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use gpui::{AsyncApp, Entity};
 use thiserror::Error;
-use tiller_client::{Reason, Session, format, with_token};
+use tiller_client::{Reason, Session, ViewerError, format, with_token};
 use tiller_link::{Carry, Haul, LinkError, Load};
 use tiller_protocol::{Secret, calls::access::GetOneShotToken};
 
@@ -27,6 +27,22 @@ impl ErrandError {
             Self::NotConnected | Self::NotLetIn => self.to_string(),
             Self::Link(LinkError::RefusedInWords { words, .. }) => words.clone(),
             Self::Link(problem) => format::sentence(&problem.to_string()),
+        }
+    }
+}
+
+impl From<&ErrandError> for ViewerError {
+    fn from(problem: &ErrandError) -> Self {
+        match problem {
+            ErrandError::NotLetIn | ErrandError::Link(LinkError::Unauthorised(_)) => Self::NotLetIn,
+            ErrandError::Link(LinkError::NothingThere { .. }) => Self::Gone,
+            ErrandError::Link(LinkError::TurnedDown { status, .. }) => Self::Answered(*status),
+
+            ErrandError::Link(LinkError::RefusedInWords { words, .. }) => Self::RefusedInWords {
+                words: words.clone(),
+            },
+
+            ErrandError::NotConnected | ErrandError::Link(_) => Self::Lost,
         }
     }
 }
