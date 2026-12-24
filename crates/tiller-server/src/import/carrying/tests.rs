@@ -1,7 +1,7 @@
 use std::fs;
 
 use tempfile::TempDir;
-use tiller_config::{Config, HistoryField, HistoryStrategy, PowerKind, ReportedTotals};
+use tiller_config::{Config, HistoryField, HistoryStrategy, PowerKind, ReportedTotals, SensorKind};
 
 use super::*;
 
@@ -109,8 +109,14 @@ sync_rate: 7
 
 [sensor meter]
 type: mqtt
+state_topic: meter/state
+state_response_template: {set_result('degrees', payload|float)}
+[sensor scale]
+type: serial
 [mqtt]
 address: broker.lan
+username: voron
+password: {secrets.broker.password}
 [zeroconf]
 mdns_hostname: voron
 [simplyprint]
@@ -150,7 +156,7 @@ impl House {
 
         house.write(
             "moonraker.secrets",
-            r#"{"plug": {"password": "p\"w"}, "phone": {"topic": "voron"}, "host": {"password": "hunter2"}}"#,
+            r#"{"plug": {"password": "p\"w"}, "phone": {"topic": "voron"}, "host": {"password": "hunter2"}, "broker": {"password": "hunter2"}}"#,
         );
         house.write(
             "moonraker.asvc",
@@ -230,6 +236,8 @@ fn a_configuration_with_a_section_of_every_kind_gives_one_of_ours_that_loads() {
     };
 
     assert_eq!(plug.address.to_string(), "192.168.1.124:8080");
+    assert_eq!(config.sensor.keys().collect::<Vec<_>>(), ["meter"]);
+    assert!(config.mqtt.is_some());
     assert_eq!(plug.login.as_ref().unwrap().password.reveal(), "p\"w");
 
     assert_eq!(carried.notifiers.len(), 1);
@@ -262,8 +270,9 @@ fn everything_that_stays_behind_is_named_with_its_reason() {
         "[power radio]",
         "[power queue]",
         "[power macro]",
-        "[sensor meter]",
-        "[mqtt]",
+        "[power queue] command_payload",
+        "[sensor scale]",
+        "[mqtt] enable_moonraker_api",
         "[zeroconf] mdns_hostname",
         "[simplyprint]",
         "[ldap]",
@@ -293,7 +302,7 @@ fn everything_that_stays_behind_is_named_with_its_reason() {
         assert_eq!(why(&carried, silent), Vec::<&str>::new());
     }
 
-    assert_eq!(carried.left_out.len(), 33, "{:#?}", carried.left_out);
+    assert_eq!(carried.left_out.len(), 34, "{:#?}", carried.left_out);
     assert!(!format!("{:?}", carried.left_out).contains("hunter2"));
 }
 
@@ -323,14 +332,22 @@ fn options_of_an_older_moonraker_are_found_where_they_used_to_be() {
     assert_eq!(why(&carried, "[server] config_path").len(), 1);
 }
 
+const A_BROKER: &str = "
+[mqtt]
+address: broker.lan
+";
+
 const A_POWER_METER: &str = "
 [sensor mqtt_powermeter]
 type: mqtt
 name: Powermeter
 parameter_power:
   units=W
+  colour=red
 parameter_energy:
   units=kWh
+parameter_frequency:
+  units=Hz
 history_field_energy_consumption:
   parameter=energy
   desc=Printer energy consumption
@@ -351,29 +368,45 @@ history_field_broken:
 history_field_forgotten:
   desc=Of nothing
 state_topic: shellypro1pm-8cb113caba09/status/switch:0
+state_response_template:
+  {% set notification = payload|fromjson %}
+  {set_result(\"power\", notification[\"apower\"]|float)}
+  {set_result(\"voltage\", notification[\"voltage\"]|round(1))}
+  {set_result(\"current\", notification[\"current\"]|float)}
+  {set_result(\"energy\", notification[\"aenergy\"][\"by_minute\"][0]|float * 0.000001)}
 ";
 
 #[test]
-fn what_the_history_kept_of_a_sensor_is_told_as_our_configuration_writes_it() {
-    let carried = House::new().carry(A_POWER_METER);
-    let told = why(&carried, "[sensor mqtt_powermeter]");
-    let fields = told[0]
-        .lines()
-        .skip(1)
-        .map(str::trim)
-        .collect::<Vec<_>>()
-        .join("\n");
+fn a_sensor_comes_with_what_it_measures_and_what_the_history_kept_of_it() {
+    let carried = House::new().carry(&format!("{A_POWER_METER}{A_BROKER}"));
+    let config = loaded(&carried);
 
-    let ours = format!(
-        "[sensor.mqtt_powermeter]\ntype = \"http\"\nurl = \"http://a.lan/\"\nparameters.energy = {{}}\n\
-         parameters.current = {{}}\n{fields}\n"
+    let sensor = &config.sensor["mqtt_powermeter"];
+    let history = &sensor.history;
+
+    let SensorKind::Mqtt(kind) = &sensor.kind else {
+        panic!("a sensor over MQTT was expected");
+    };
+
+    assert_eq!(sensor.friendly_name.as_deref(), Some("Powermeter"));
+    assert_eq!(
+        kind.topic.as_str(),
+        "shellypro1pm-8cb113caba09/status/switch:0"
     );
-    let config = ConfigFile::read(Path::new(""), &ours).unwrap().config;
-    let history = &config.sensor["mqtt_powermeter"].history;
+    assert_eq!(
+        kind.paths
+            .iter()
+            .map(|(name, path)| (name.as_str(), path.as_deref()))
+            .collect::<Vec<_>>(),
+        [
+            ("current", Some("current")),
+            ("energy", Some("aenergy.by_minute.0")),
+            ("power", Some("apower")),
+        ]
+    );
+    assert_eq!(sensor.parameters["energy"].units.as_deref(), Some("kWh"));
+    assert!((sensor.parameters["energy"].scale - 0.000_001).abs() < 1e-12);
 
-    assert_eq!(told.len(), 1);
-    assert!(told[0].contains("[sensor.mqtt_powermeter]"), "{}", told[0]);
-    assert!(loaded(&carried).sensor.is_empty());
     assert_eq!(
         history.keys().collect::<Vec<_>>(),
         ["energy_consumption", "most"]
@@ -399,9 +432,145 @@ fn what_the_history_kept_of_a_sensor_is_told_as_our_configuration_writes_it() {
         ("history_field_most, colour", NO_SUCH_OPTION),
         ("history_field_broken", "median"),
         ("history_field_forgotten", "parameter"),
+        ("parameter_power, colour", NO_SUCH_OPTION),
+        ("parameter_frequency", "no value"),
+        ("state_response_template, voltage", "`path`"),
     ] {
         let told = why(&carried, &format!("[sensor mqtt_powermeter] {place}"));
 
+        assert_eq!(told.len(), 1, "{place}: {told:?}");
         assert!(told[0].contains(reason), "{place}: {told:?}");
+    }
+}
+
+#[test]
+fn the_broker_comes_first_and_without_letting_anybody_in() {
+    let house = House::new();
+
+    house.write("mqttpass", "from {a} file\n");
+
+    let carried = house.carry(&format!(
+        "[power lamp]\ntype: mqtt\ncommand_topic: lamp/set\nstate_topic: lamp\ncommand_payload: {{command}}\n\
+         [mqtt]\naddress: broker.lan\nenable_tls: True\nusername: voron\npassword_file: {}\n\
+         mqtt_protocol: v5\ninstance_name: voron\ndefault_qos: 1\nstatus_interval: 1.5\n\
+         status_objects:\n  webhooks\n  toolhead=position, homed_axes\npublish_split_status: yes\n",
+        house.0.path().join("mqttpass").display()
+    ));
+
+    let broker = loaded(&carried).mqtt.unwrap();
+    let login = broker.login.as_ref().unwrap();
+
+    assert_eq!((broker.host.as_str(), broker.port), ("broker.lan", 1883));
+    assert!(broker.encryption.is_some() && broker.publish_split_status);
+    assert!(broker.api.is_none() && broker.home_assistant.is_none());
+    assert_eq!(login.user, "voron");
+    assert_eq!(login.password.as_ref().unwrap().reveal(), "from {a} file");
+    assert_eq!(broker.status_objects.len(), 2);
+    assert_eq!(loaded(&carried).power.keys().collect::<Vec<_>>(), ["lamp"]);
+
+    assert_eq!(why(&carried, "[mqtt] enable_moonraker_api").len(), 1);
+    assert_eq!(why(&carried, "[mqtt] mqtt_protocol").len(), 1);
+    assert!(!format!("{:?}", carried.left_out).contains("from {a} file"));
+}
+
+#[test]
+fn a_broker_that_moonraker_reached_without_a_name_is_reached_without_a_password() {
+    let carried = House::new().carry(
+        "[mqtt]\naddress: broker.lan\npassword: hunter2\nenable_moonraker_api: no\nmqtt_protocol: v3.1.1\n",
+    );
+
+    assert!(loaded(&carried).mqtt.unwrap().login.is_none());
+    assert_eq!(why(&carried, "[mqtt] password").len(), 1);
+    assert_eq!(
+        why(&carried, "[mqtt] enable_moonraker_api"),
+        Vec::<&str>::new()
+    );
+    assert_eq!(why(&carried, "[mqtt] mqtt_protocol"), Vec::<&str>::new());
+    assert!(!format!("{:?}", carried.left_out).contains("hunter2"));
+}
+
+#[test]
+fn what_needs_a_broker_stays_behind_with_it() {
+    let carried = House::new().carry(&format!(
+        "{A_POWER_METER}[power lamp]\ntype: mqtt\ncommand_topic: a\nstate_topic: b\ncommand_payload: {{command}}\n"
+    ));
+    let config = loaded(&carried);
+
+    assert!(config.sensor.is_empty() && config.power.is_empty());
+
+    for place in ["[sensor mqtt_powermeter]", "[power lamp]"] {
+        let told = why(&carried, place);
+
+        assert_eq!(told.len(), 1, "{place}: {told:?}");
+        assert!(told[0].contains("[mqtt]"), "{place}: {told:?}");
+    }
+}
+
+#[test]
+fn a_plug_over_mqtt_is_switched_and_read_as_its_templates_did() {
+    let carried = House::new().carry(&format!(
+        "{A_BROKER}
+[power plug]
+type: mqtt
+qos: 1
+command_topic: cmnd/plug/POWER
+command_payload:
+  {{% if command == \"on\" %}}
+    TURN_ON
+  {{% else %}}
+    TURN_OFF
+  {{% endif %}}
+retain_command_state: False
+query_topic: cmnd/plug/STATE
+query_payload: ?
+query_after_command: True
+state_topic: stat/plug/RESULT
+state_timeout: 3
+state_response_template:
+  {{% set resp = payload|fromjson %}}
+  {{resp[\"POWER\"]}}
+off_when_shutdown: True
+locked_while_printing: True
+bound_service: KlipperScreen
+[power opposite]
+type: mqtt
+command_topic: a
+command_payload: {{'off' if command == 'on' else 'on'}}
+state_topic: b
+[power computed]
+type: mqtt
+command_topic: a
+command_payload: {{command}}
+state_topic: b
+state_response_template: {{'on' if payload == '1' else 'off'}}
+"
+    ));
+
+    let config = loaded(&carried);
+    let device = &config.power["plug"];
+
+    let PowerKind::Mqtt(plug) = &device.kind else {
+        panic!("a plug over MQTT was expected");
+    };
+    let query = plug.query.as_ref().unwrap();
+
+    assert_eq!(config.power.len(), 1);
+    assert!(device.locked_while_printing && device.off_when_shutdown_after.is_some());
+    assert_eq!(device.bound_services.len(), 1);
+    assert_eq!(
+        (plug.payload_on.as_str(), plug.payload_off.as_str()),
+        ("TURN_ON", "TURN_OFF")
+    );
+    assert_eq!(plug.status_key.as_deref(), Some("POWER"));
+    assert_eq!(plug.state_timeout.as_secs(), 3);
+    assert_eq!((query.payload.as_str(), query.after_command), ("?", true));
+
+    for place in [
+        "[power opposite] command_payload",
+        "[power opposite]",
+        "[power computed] state_response_template",
+        "[power computed]",
+    ] {
+        assert_eq!(why(&carried, place).len(), 1, "{place}");
     }
 }

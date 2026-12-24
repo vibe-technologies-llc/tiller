@@ -1,4 +1,5 @@
 pub const TIMELAPSE: &str = "timelapse";
+pub const BROKER: &str = "mqtt";
 pub const TOLD_ONCE: &str = "update_manager";
 
 pub const OF_ITS_OWN: [&str; 6] = [
@@ -274,7 +275,6 @@ pub const SECTIONS_NOT_TAKEN: &[(&str, &str)] = &[
         "estimating the time of a print from its file is not built into tillerd",
     ),
     ("ldap", "tillerd knows only users of its own"),
-    ("mqtt", "MQTT is not built into tillerd yet"),
     ("wled", "lights are not built into tillerd yet"),
     ("button", "buttons on pins are not built into tillerd"),
     ("paneldue", "a PanelDue is not built into tillerd"),
@@ -316,18 +316,38 @@ pub fn option_of_a_webcam(option: &str) -> Option<Takes> {
     }
 }
 
+pub fn option_of_the_broker(option: &str) -> Option<Takes> {
+    match option {
+        "address" | "client_id" | "instance_name" => Some(Takes::Text),
+        "username" | "password" => Some(Takes::Template),
+        "enable_tls" | "publish_split_status" => Some(Takes::Truth),
+        "port" | "status_interval" | "default_qos" | "api_qos" => Some(Takes::Number),
+        "status_objects" => Some(Takes::Lines),
+        _ => None,
+    }
+}
+
+pub fn option_of_a_sensor(option: &str) -> Option<Takes> {
+    match option {
+        "type" | "name" | "state_topic" => Some(Takes::Text),
+        "qos" => Some(Takes::Number),
+        _ => None,
+    }
+}
+
 pub fn option_of_a_power_device(option: &str) -> Option<Takes> {
     match option {
-        "type" | "pin" | "object_name" | "protocol" | "device" | "domain" | "address" => {
-            Some(Takes::Text)
-        }
+        "type" | "pin" | "object_name" | "protocol" | "device" | "domain" | "address"
+        | "command_topic" | "state_topic" | "query_topic" => Some(Takes::Text),
 
         "user" | "password" | "token" => Some(Takes::Template),
         "off_when_shutdown"
         | "on_when_job_queued"
         | "locked_while_printing"
         | "restart_klipper_when_powered"
-        | "restrict_action_processing" => Some(Takes::Truth),
+        | "restrict_action_processing"
+        | "retain_command_state"
+        | "query_after_command" => Some(Takes::Truth),
         "initial_state" => Some(Takes::OnOrOff),
         "off_when_shutdown_delay"
         | "restart_delay"
@@ -335,7 +355,9 @@ pub fn option_of_a_power_device(option: &str) -> Option<Takes> {
         | "timer"
         | "port"
         | "output_id"
-        | "status_delay" => Some(Takes::Number),
+        | "status_delay"
+        | "qos"
+        | "state_timeout" => Some(Takes::Number),
         "bound_services" => Some(Takes::Lines),
         _ => None,
     }

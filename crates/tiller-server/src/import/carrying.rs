@@ -1,6 +1,8 @@
+mod broker;
 mod known;
 mod power;
 mod sensors;
+mod templates;
 
 use std::path::Path;
 
@@ -20,6 +22,7 @@ use crate::timelapse;
 const ALLOWED_SERVICES: &str = "moonraker.asvc";
 const ITSELF: &str = "moonraker";
 const NO_SUCH_OPTION: &str = "tillerd has no such option";
+const NOTHING_WITHOUT_IT: &str = "it would not work without the above";
 const YES: [&str; 4] = ["1", "yes", "true", "on"];
 const NO: [&str; 4] = ["0", "no", "false", "off"];
 const THIS_COMPUTER: [&str; 2] = ["127.0.0.0/8", "::1"];
@@ -43,7 +46,12 @@ pub fn carry(conf: &Conf, data: &Path) -> Result<Carried, ImportError> {
         timelapse: serde_json::Map::new(),
     };
 
-    for (section, options) in conf.sections() {
+    let (broker, others) = conf
+        .sections()
+        .iter()
+        .partition::<Vec<_>, _>(|(section, _)| section == known::BROKER);
+
+    for (section, options) in broker.into_iter().chain(others) {
         carrier.take(section, options);
     }
 
@@ -85,9 +93,10 @@ impl Carrier {
         match (kind, name) {
             ("webcam", Some(name)) => self.take_webcam(section, name, options),
             ("power", Some(name)) => self.take_power_device(section, name, options),
-            ("sensor", Some(name)) => self.tell_of_a_sensor(section, name, options),
+            ("sensor", Some(name)) => self.take_sensor(section, name, options),
             ("notifier", Some(name)) => self.take_notifier(section, name, options),
             (known::TIMELAPSE, None) => self.take_timelapse(options),
+            (known::BROKER, None) => self.take_broker(options),
             ("zeroconf", None) => self.take_zeroconf(options),
             ("spoolman", None) => self.take_spoolman(options),
 
@@ -281,6 +290,17 @@ impl Carrier {
         options: &Options,
         takes: impl Fn(&str) -> Option<Takes>,
     ) {
+        if let Some(written) = self.read_whole_section(section, options, takes) {
+            self.keep(&format!("[{section}]"), &to, Value::Table(written));
+        }
+    }
+
+    fn read_whole_section(
+        &mut self,
+        section: &str,
+        options: &Options,
+        takes: impl Fn(&str) -> Option<Takes>,
+    ) -> Option<Table> {
         let mut written = Table::new();
 
         for (option, value) in options {
@@ -305,18 +325,15 @@ impl Carrier {
                     self.leave_out(place, why);
 
                     if takes == Takes::Template {
-                        self.leave_out(
-                            format!("[{section}]"),
-                            "it would not work without the above",
-                        );
+                        self.leave_out(format!("[{section}]"), NOTHING_WITHOUT_IT);
 
-                        return;
+                        return None;
                     }
                 }
             }
         }
 
-        self.keep(&format!("[{section}]"), &to, Value::Table(written));
+        Some(written)
     }
 
     fn let_somebody_in(&mut self) {

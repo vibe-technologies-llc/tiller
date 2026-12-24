@@ -61,7 +61,7 @@ It is all or nothing: if Moonraker goes away halfway, nothing was changed.
 | Totals | As Moonraker counted them, with those `tillerd` counted meanwhile |
 | Settings | Everything Mainsail, Fluidd and other apps keep, such as presets, macros and the layout |
 | Cameras | Those added in an app into the store, those of `moonraker.conf` into `tiller.toml` |
-| `moonraker.conf` | With every file it includes and the values of `moonraker.secrets`: server, access, job queue, cameras, power devices, Spoolman |
+| `moonraker.conf` | With every file it includes and the values of `moonraker.secrets`: server, access, job queue, cameras, power devices, the MQTT broker, sensors with what the history keeps of them, Spoolman |
 | Services | Those in `moonraker.asvc` that `tillerd` does not know by itself |
 | `[notifier]` | ntfy, Discord, Telegram, Matrix and JSON become receivers of notices ([`notices.md`](notices.md)). The words are `tillerd`'s own. A JSON address with a `?` stays behind |
 | Time-lapse | The plugin's settings. It is off until you turn it on ([`timelapse.md`](timelapse.md)) |
@@ -73,9 +73,12 @@ Your files need no import: `tillerd` uses the same `printer_data`.
 The import names each with its reason. The usual ones:
 
 - **Passwords and the API key.** Give slicers and phones the new key of `tillerd`.
-- **MQTT**, and the sensors and plugs that need it, lights, buttons, a PanelDue, SimplyPrint, LDAP: not built into `tillerd` yet.
-  Of a sensor the import prints its `history_field_…` lines as `tiller.toml` writes them. If the device answers over HTTP too, put them under it
-  ([`sensors.md`](sensors.md)). The totals of what sensors measured begin anew.
+- **Lights, buttons, a PanelDue, SimplyPrint, LDAP**: not built into `tillerd`.
+- **Commands over MQTT.** Moonraker takes them from whoever may write to the broker, `tillerd` from nobody until you name what may be called
+  ([`mqtt.md`](mqtt.md)).
+- **Templates that work something out.** Those of plugs and sensors over MQTT come along as the usual ones are written: a word for on and off, a place in a
+  message, a factor. One that does more is named, with the option that takes its place.
+- **The totals of what sensors measured.** They begin anew.
 - **`[update_manager]`.** Klipper is updated without being named. Every other repository needs a few lines of its own in
   `tiller.toml` ([`updates.md`](updates.md)); a program installed from a release, such as Mainsail, is not updated by `tillerd`.
 - **Power devices of the type `http`**, since Moonraker reads their answers with a template. [`power.md`](power.md) says how to write

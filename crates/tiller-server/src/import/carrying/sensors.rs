@@ -1,12 +1,20 @@
 use toml::{Table, Value};
 
-use super::{Carrier, NO_SUCH_OPTION, Takes, place_of, refusal_of, with};
+use super::{
+    Carrier, NO_SUCH_OPTION, NOTHING_WITHOUT_IT, Takes, known, place_of,
+    templates::{Measurement, measurements_in},
+};
 use crate::import::conf::Options;
 
 const HISTORY_FIELD: &str = "history_field_";
 const PARAMETER: &str = "parameter_";
-const LINE_BREAK: &str = "\n    ";
-const NOT_BUILT: &str = "a sensor of Moonraker's speaks MQTT, which is not built into tillerd yet";
+const TEMPLATE: &str = "state_response_template";
+const OVER_MQTT: &str = "mqtt";
+const TEMPLATE_NOT_READ: &str = "tillerd does not run its template: name the place of each number \
+                                 under [sensor.<name>.parameters] as `path` (docs/sensors.md)";
+const MEASUREMENT_NOT_READ: &str = "tillerd does not run its template: name the place of the \
+                                    number as `path`, and what it is multiplied by as `scale` \
+                                    (docs/sensors.md)";
 
 const OPTIONS_OF_A_HISTORY_FIELD: [(&str, &str, Takes); 9] = [
     ("parameter", "parameter", Takes::Text),
@@ -21,10 +29,114 @@ const OPTIONS_OF_A_HISTORY_FIELD: [(&str, &str, Takes); 9] = [
 ];
 
 impl Carrier {
-    pub(super) fn tell_of_a_sensor(&mut self, section: &str, name: &str, options: &Options) {
-        let mut sensor = with_the_parameters_of(options);
-        let mut history = Table::new();
+    pub(super) fn take_sensor(&mut self, section: &str, name: &str, options: &Options) {
+        let whole = format!("[{section}]");
+        let kind = options.get("type").map(|kind| kind.trim().to_lowercase());
 
+        if kind.as_deref() != Some(OVER_MQTT) {
+            self.leave_out(
+                whole,
+                "Moonraker itself knows only sensors of the type mqtt",
+            );
+            return;
+        }
+
+        let of_a_parameter = |option: &str| {
+            option.starts_with(PARAMETER) || option.starts_with(HISTORY_FIELD) || option == TEMPLATE
+        };
+        let plain = options
+            .iter()
+            .filter(|(option, _)| !of_a_parameter(option))
+            .map(|(option, value)| (option.clone(), value.clone()))
+            .chain([("type".to_owned(), OVER_MQTT.to_owned())])
+            .collect::<Options>();
+
+        let measurements = options
+            .get(TEMPLATE)
+            .and_then(|template| measurements_in(template));
+
+        let Some(measurements) = measurements else {
+            self.leave_out(place_of(section, TEMPLATE), TEMPLATE_NOT_READ);
+            self.leave_out(whole, NOTHING_WITHOUT_IT);
+            return;
+        };
+
+        let parameters = self.read_parameters(section, options, measurements);
+
+        if parameters.is_empty() {
+            self.leave_out(whole, NOTHING_WITHOUT_IT);
+            return;
+        }
+
+        let Some(mut sensor) = self.read_whole_section(section, &plain, known::option_of_a_sensor)
+        else {
+            return;
+        };
+
+        sensor.insert("parameters".to_owned(), Value::Table(parameters));
+
+        if self.keep(&whole, &["sensor", name], Value::Table(sensor)) {
+            self.take_history_of_a_sensor(section, name, options);
+        }
+    }
+
+    fn read_parameters(
+        &mut self,
+        section: &str,
+        options: &Options,
+        measurements: Vec<Measurement>,
+    ) -> Table {
+        let mut parameters = Table::new();
+
+        for Measurement { parameter, reading } in measurements {
+            let Some(reading) = reading else {
+                self.leave_out(
+                    format!("{}, {parameter}", place_of(section, TEMPLATE)),
+                    MEASUREMENT_NOT_READ,
+                );
+                continue;
+            };
+
+            let mut written = Table::new();
+
+            if let Some(path) = reading.path {
+                written.insert("path".to_owned(), Value::String(path));
+            }
+
+            if (reading.scale - 1.0).abs() > f64::EPSILON {
+                written.insert("scale".to_owned(), Value::Float(reading.scale));
+            }
+
+            parameters.insert(parameter, Value::Table(written));
+        }
+
+        for (option, written) in options {
+            let Some(name) = option.strip_prefix(PARAMETER) else {
+                continue;
+            };
+            let place = place_of(section, option);
+
+            let Some(Value::Table(parameter)) = parameters.get_mut(name) else {
+                self.leave_out(
+                    place,
+                    "the template gives it no value that tillerd can read",
+                );
+                continue;
+            };
+
+            for (key, value) in pairs_in(written) {
+                if key == "units" {
+                    parameter.insert(key.to_owned(), Value::String(value.to_owned()));
+                } else {
+                    self.leave_out(format!("{place}, {key}"), NO_SUCH_OPTION);
+                }
+            }
+        }
+
+        parameters
+    }
+
+    fn take_history_of_a_sensor(&mut self, section: &str, name: &str, options: &Options) {
         for (option, written) in options {
             let Some(field) = option.strip_prefix(HISTORY_FIELD) else {
                 continue;
@@ -32,27 +144,12 @@ impl Carrier {
             let place = place_of(section, option);
             let read = self.read_history_field(&place, written);
 
-            let with_it = with(
-                sensor.clone(),
-                &["history", field],
-                Value::Table(read.clone()),
+            self.keep(
+                &place,
+                &["sensor", name, "history", field],
+                Value::Table(read),
             );
-
-            match refusal_of(&with(
-                Table::new(),
-                &["sensor", name],
-                Value::Table(with_it.clone()),
-            )) {
-                None => {
-                    sensor = with_it;
-                    history.insert(field.to_owned(), Value::Table(read));
-                }
-
-                Some(why) => self.leave_out(place, why),
-            }
         }
-
-        self.leave_out(format!("[{section}]"), why_with(name, &history));
     }
 
     fn read_history_field(&mut self, place: &str, written: &str) -> Table {
@@ -86,67 +183,10 @@ impl Carrier {
     }
 }
 
-fn with_the_parameters_of(options: &Options) -> Table {
-    let named = options
-        .iter()
-        .filter_map(|(option, written)| Some((option.strip_prefix(PARAMETER)?, written.as_str())));
-    let of_the_history = options
-        .iter()
-        .filter(|(option, _)| option.starts_with(HISTORY_FIELD))
-        .flat_map(|(_, written)| pairs_in(written))
-        .filter_map(|(key, value)| (key == "parameter").then_some((value, "")));
-
-    let parameters = of_the_history
-        .chain(named)
-        .map(|(name, written)| {
-            let units = pairs_in(written)
-                .filter(|(key, _)| *key == "units")
-                .map(|(key, value)| (key.to_owned(), Value::String(value.to_owned())));
-
-            (name.to_owned(), Value::Table(units.collect()))
-        })
-        .collect();
-
-    Table::from_iter([
-        ("type".to_owned(), Value::String("http".to_owned())),
-        (
-            "url".to_owned(),
-            Value::String("http://127.0.0.1/".to_owned()),
-        ),
-        ("parameters".to_owned(), Value::Table(parameters)),
-    ])
-}
-
 fn pairs_in(written: &str) -> impl Iterator<Item = (&str, &str)> {
     written
         .lines()
         .filter_map(|line| line.split_once('='))
         .map(|(key, value)| (key.trim(), value.trim()))
         .filter(|(_, value)| !value.is_empty())
-}
-
-fn why_with(name: &str, history: &Table) -> String {
-    if history.is_empty() {
-        return NOT_BUILT.to_owned();
-    }
-
-    let fields = history
-        .iter()
-        .map(|(field, options)| format!("history.{field} = {options}"))
-        .collect::<Vec<_>>()
-        .join(LINE_BREAK);
-
-    let is_bare = name
-        .chars()
-        .all(|sign| sign.is_ascii_alphanumeric() || "_-".contains(sign));
-    let key = if is_bare {
-        name.to_owned()
-    } else {
-        Value::String(name.to_owned()).to_string()
-    };
-
-    format!(
-        "{NOT_BUILT}. If its device answers over HTTP, read it as [sensor.{key}] (docs/sensors.md) \
-         and the history keeps the same of it with{LINE_BREAK}{fields}"
-    )
 }

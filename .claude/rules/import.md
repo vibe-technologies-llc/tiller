@@ -43,12 +43,17 @@ What the store does with what is brought is in `store.md`, "What came from a Moo
 - **Its dialect is not Klipper's** (`conf.rs`): a comment behind a value needs a space before it, a deeper line goes on with a value, files are taken in
   where they are named and later ones win, an option of an older Moonraker may stand in `[server]`.
 - **`carrying/known.rs` is the list**: what is taken and how it is called here, what is not and why. An option in neither is told
-  as unknown, so nothing disappears in silence. What is built later, such as MQTT, moves from one to the other.
+  as unknown, so nothing disappears in silence. What is built later moves from one to the other.
 - **`tiller-config` judges**, not a copy of its checks: each option is tried against `ConfigFile::read`, and one that is refused stays out with the reason. A
   device or a camera is taken whole or not at all, as half of one might switch something it should not.
-- **A `[sensor]` speaks MQTT and stays out**, but what the history kept of it is told in our words (`carrying/sensors.rs`), ready to stand under a
-  sensor of ours, each `history_field_*` judged by `tiller-config`. Once MQTT is built these lines go into the table.
+- **`[mqtt]` is taken before all others**, since a device or a sensor behind the broker is refused without it. The port is always written, as Moonraker's stays 1883 with TLS.
+  Commands stay off, and that is told unless they were off before.
 - **Templates are not run.** `{secrets.…}` and `{data_path}` are filled in where Moonraker takes a template; anything else is told.
+- **The templates of plugs and sensors over MQTT are read** (`carrying/templates.rs`) for what our options say as well: a text for each command, the place of
+  a state, and for each `set_result` a place and a factor. Whatever is beyond that small part of Jinja, a condition on the payload above all, is told with the option that takes its
+  place and never guessed. A plug is then left out whole, of a sensor only that number.
+- **A command that says `off` to switch on stays out**, since `payload_on` is also read as a state (`mqtt.md`).
+- **Each `history_field_*` is judged by `tiller-config`** and stays out by itself.
 - The table is written, never a `Config`, whose secrets serialise as "hidden". A reason never repeats a secret.
 - **Nobody is let in who was not before**: without `trusted_clients` only this computer is trusted, not the home as by default.
 - **`tiller.toml` is written beside, 0600 and `create_new`**, in the data folder, which no root serves. The same text again is no new file.
