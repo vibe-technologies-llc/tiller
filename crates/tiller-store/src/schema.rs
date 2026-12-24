@@ -12,7 +12,11 @@ use crate::{
     stopped_klipper::StoppedKlipperRow,
 };
 
-pub const SCHEMA: u32 = 12;
+pub const SCHEMA: u32 = 13;
+pub const PRINTER_IDENTITY: &str = "tiller_identity";
+
+pub(crate) const PRINTER_SEED: TableDefinition<(), &[u8; 32]> =
+    TableDefinition::new(PRINTER_IDENTITY);
 
 pub(crate) const ABOUT: TableDefinition<&str, u32> = TableDefinition::new("about");
 pub(crate) const SCHEMA_KEY: &str = "schema";
@@ -59,6 +63,7 @@ const STEPS: [Step; SCHEMA as usize] = [
     make_imported,
     make_updates,
     find_the_newest_job_of_every_file,
+    make_printer_identity,
 ];
 
 pub(crate) fn upgrade(write: &WriteTransaction, found: u32) -> Result<(), StoreError> {
@@ -130,6 +135,12 @@ fn make_imported(write: &WriteTransaction) -> Result<(), StoreError> {
     write.open_table(IMPORTED_ITEMS)?;
     write.open_table(IMPORTED_JOBS)?;
     write.open_table(IMPORTED_TOTALS)?;
+
+    Ok(())
+}
+
+fn make_printer_identity(write: &WriteTransaction) -> Result<(), StoreError> {
+    write.open_table(PRINTER_SEED)?;
 
     Ok(())
 }

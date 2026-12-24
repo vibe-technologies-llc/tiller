@@ -90,6 +90,8 @@ pub enum LinkError {
         source: io::Error,
     },
 
+    #[error("the printer's likeness changed while connecting")]
+    LikenessChanged,
     #[error("{address} is another printer than the one tiller knows")]
     AnotherPrinter {
         address: Address,
@@ -157,7 +159,7 @@ impl LinkError {
     pub fn stranger(&self) -> Option<(&Address, &Stranger)> {
         match self {
             Self::AnotherPrinter { address, stranger } => Some((address, stranger)),
-            Self::NowhereFound { home, .. } => home.stranger(),
+            Self::NowhereFound { home, away } => home.stranger().or_else(|| away.stranger()),
             _ => None,
         }
     }

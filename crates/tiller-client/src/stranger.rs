@@ -6,6 +6,7 @@ const LONGEST_NAME: usize = 64;
 pub struct Stranger {
     pub seen: Likeness,
     pub was_shown_the_key: bool,
+    pub proof_failed: bool,
 }
 
 impl Stranger {
@@ -17,6 +18,19 @@ impl Stranger {
     }
 
     pub fn words(&self, name: &str, address: &str) -> String {
+        if self.proof_failed {
+            let change = if self.seen.public_key.is_some() {
+                "has a different signing key"
+            } else {
+                "could not prove it has the signing key"
+            };
+
+            return format!(
+                "The device at {address} {change} for {name}. It was shown no API key or login. \
+                 If you reinstalled tillerd or went back to Moonraker, check the address before you accept it."
+            );
+        }
+
         let itself = self
             .seen
             .hostname
@@ -53,6 +67,7 @@ mod tests {
                 ..Likeness::default()
             },
             was_shown_the_key,
+            proof_failed: false,
         }
     }
 

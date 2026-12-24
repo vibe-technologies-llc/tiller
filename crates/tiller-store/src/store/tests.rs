@@ -13,7 +13,7 @@ use crate::{
     QueuedJob, SCHEMA, SentLength, SpoolUse, StoppedKlipper, Tally, Totals,
     schema::{
         GCODE_CHECKS, GCODE_FILES, JOB_DETAILS, JOB_QUEUE, JOB_TOTALS, LAST_JOB, LAST_PRINT,
-        NEWEST_JOB_OF_FILE, SPOOL_USE, STOPPED_KLIPPER,
+        NEWEST_JOB_OF_FILE, PRINTER_SEED, SPOOL_USE, STOPPED_KLIPPER,
     },
 };
 
@@ -546,6 +546,7 @@ fn every_table_goes_into_a_backup_but_what_holds_only_now() {
         "spool_use",
         "known_updates",
         "unfinished_updates",
+        crate::PRINTER_IDENTITY,
     ]
     .map(str::to_owned);
 
@@ -1869,4 +1870,55 @@ fn a_total_outlasts_a_job_without_a_value_and_goes_with_its_field() {
     store.keep_job(None, &ended(3.0)).unwrap();
 
     assert_eq!(store.totals().unwrap().measured, []);
+}
+
+#[test]
+fn a_store_from_before_printer_proofs_keeps_its_data_and_starts_without_a_seed() {
+    let Bench { store, home } = Bench::new();
+
+    store.put_api_key("kept").unwrap();
+
+    let write = store.database.begin_write().unwrap();
+
+    assert!(write.delete_table(PRINTER_SEED).unwrap());
+
+    write
+        .open_table(ABOUT)
+        .unwrap()
+        .insert(SCHEMA_KEY, 12)
+        .unwrap();
+    write.commit().unwrap();
+    drop(store);
+
+    let store = Store::open(home.path(), Bounds::default()).unwrap();
+
+    assert_eq!(store.api_key().unwrap().as_deref(), Some("kept"));
+    assert!(store.printer_seed().unwrap().is_none());
+}
+
+#[test]
+fn a_backup_has_no_printer_seed_and_even_a_whole_file_cannot_replace_it_on_restore() {
+    let mut bench = Bench::new();
+
+    bench.store.put_printer_seed(&PrinterSeed([1; 32])).unwrap();
+    bench.store.back_up(&backup("one.db")).unwrap();
+    fs::copy(bench.home.path().join(FILE), bench.backup_path("copy.db")).unwrap();
+    bench.store.put_printer_seed(&PrinterSeed([2; 32])).unwrap();
+
+    for name in ["one.db", "copy.db"] {
+        bench.store.restore(&backup(name)).unwrap();
+
+        assert!(
+            matches!(bench.store.printer_seed().unwrap(), Some(PrinterSeed(seed)) if seed == [2; 32])
+        );
+    }
+
+    let database = Database::open(bench.backup_path("one.db")).unwrap();
+    let table = database
+        .begin_read()
+        .unwrap()
+        .open_table(PRINTER_SEED)
+        .unwrap();
+
+    assert!(table.get(()).unwrap().is_none());
 }

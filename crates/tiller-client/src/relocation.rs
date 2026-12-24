@@ -1,4 +1,9 @@
-use crate::Verdict;
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Verdict {
+    MayBe,
+    AnotherPrinter,
+    TellsNothing,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TheKey {

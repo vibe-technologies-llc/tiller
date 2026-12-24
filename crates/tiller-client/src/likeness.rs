@@ -10,6 +10,8 @@ const NO_HARDWARE: &str = "00:00:00:00:00:00";
 pub struct Likeness {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hostname: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub public_key: Option<String>,
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     pub hardware: BTreeSet<String>,
     #[serde(skip_serializing_if = "Not::not")]
@@ -38,15 +40,24 @@ impl Likeness {
             self.hardware.clone_from(&seen.hardware);
         }
 
+        self.public_key.clone_from(&seen.public_key);
         self.needs_no_key = seen.needs_no_key;
         true
     }
 
     pub fn is_unknown(&self) -> bool {
+        self.public_key.is_none() && self.has_no_name_or_cards()
+    }
+
+    pub(crate) fn has_no_name_or_cards(&self) -> bool {
         self.hostname.is_none() && self.hardware.is_empty()
     }
 
     pub fn may_be(&self, other: &Self) -> bool {
+        if self.public_key.is_some() {
+            return self.public_key == other.public_key;
+        }
+
         if !self.hardware.is_empty() && !other.hardware.is_empty() {
             return !self.hardware.is_disjoint(&other.hardware);
         }
@@ -58,6 +69,10 @@ impl Likeness {
     }
 
     pub(crate) fn shows(&self, known: &Self) -> bool {
+        if known.public_key.is_some() {
+            return self.public_key == known.public_key;
+        }
+
         if !self.hardware.is_empty() && !known.hardware.is_empty() {
             return !self.hardware.is_disjoint(&known.hardware);
         }
@@ -93,6 +108,7 @@ mod tests {
         Likeness {
             hostname: hostname.map(str::to_owned),
             hardware: hardware.iter().map(ToString::to_string).collect(),
+            public_key: None,
             needs_no_key: false,
         }
     }
@@ -138,6 +154,32 @@ mod tests {
             Some(likeness(Some("voron"), &[]))
         );
         assert_eq!(Likeness::from_what_was_kept("voron"), None);
+    }
+
+    #[test]
+    fn a_known_signing_key_is_never_forgotten_by_following_a_likeness() {
+        let older = likeness(Some("voron"), &["d8:3a:dd:00:00:01"]);
+        let mut known = Likeness {
+            public_key: Some("ours".to_owned()),
+            ..older.clone()
+        };
+        let other = Likeness {
+            public_key: Some("another".to_owned()),
+            ..older.clone()
+        };
+        let renamed = Likeness {
+            public_key: known.public_key.clone(),
+            ..likeness(Some("shed"), &["dc:a6:32:00:00:09"])
+        };
+
+        assert!(!known.follow(&older));
+        assert!(!known.follow(&other));
+        assert!(known.follow(&renamed));
+        assert_eq!(known, renamed);
+        assert_eq!(
+            Likeness::from_what_was_kept(&known.to_be_kept().unwrap()),
+            Some(known)
+        );
     }
 
     #[test]

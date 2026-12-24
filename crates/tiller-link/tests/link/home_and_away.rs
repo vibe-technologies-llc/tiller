@@ -33,6 +33,7 @@ fn the_printer_known() -> Likeness {
     Likeness {
         hostname: Some(HOSTNAME.to_owned()),
         hardware: BTreeSet::from([HARDWARE.to_owned()]),
+        public_key: None,
         needs_no_key: false,
     }
 }
@@ -222,6 +223,7 @@ async fn another_printer_at_the_same_address_gets_neither_key_nor_commands() {
         likeness: Some(Likeness {
             hostname: Some("ender".to_owned()),
             hardware: BTreeSet::from(["d8:3a:dd:00:00:02".to_owned()]),
+            public_key: None,
             needs_no_key: false,
         }),
         ..options(stranger.port, &access)
@@ -247,7 +249,11 @@ async fn another_printer_at_the_same_address_gets_neither_key_nor_commands() {
     );
     assert_eq!(
         asked.methods_until_closed().await,
-        ["machine.system_info", "printer.info"]
+        [
+            "tiller.access.prove_identity",
+            "machine.system_info",
+            "printer.info"
+        ]
     );
     assert!(!asked.frames.join("\n").contains(KEY));
 }
@@ -302,6 +308,7 @@ async fn a_home_that_suddenly_asks_for_a_key_is_not_taken_while_the_tunnel_stand
 
     let mut asked = stranger.accept().await;
 
+    asked.answer_until("tiller.access.prove_identity").await;
     asked.refuse_twice_for_want_of_a_key().await;
 
     let _away = access.accept_and_open().await;

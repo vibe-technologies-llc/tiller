@@ -50,6 +50,7 @@ mod queue;
 mod readable;
 mod readiness;
 mod reading_look;
+#[cfg(not(target_arch = "wasm32"))]
 mod recognition;
 mod refusal;
 mod relocation;
@@ -80,6 +81,8 @@ mod updates;
 mod viewer;
 mod ways;
 
+#[cfg(not(target_arch = "wasm32"))]
+pub use self::recognition::Recognition;
 pub use self::{
     action::{Action, Axis, Effect, Homing, MacroArgument, Offer, Question, Reason},
     backoff::Backoff,
@@ -165,9 +168,8 @@ pub use self::{
         QueueRow, QueueWork,
     },
     readiness::Readiness,
-    recognition::{Recognition, Verdict},
     refusal::words_of_a_refusal,
-    relocation::{Relocation, Staying, TheKey},
+    relocation::{Relocation, Staying, TheKey, Verdict},
     scale::{Misfit, Scale},
     session::{Known, Phase, Remembered, Session},
     settings::{

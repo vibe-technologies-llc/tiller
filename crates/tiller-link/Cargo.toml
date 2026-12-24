@@ -23,6 +23,7 @@ webpki-roots.workspace = true
 
 [dev-dependencies]
 base64.workspace = true
+ed25519-dalek.workspace = true
 form_urlencoded.workspace = true
 rcgen.workspace = true
 sha2.workspace = true

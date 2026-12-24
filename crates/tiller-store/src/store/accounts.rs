@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use super::Store;
 use crate::{
     StoreError,
-    schema::{ACCESS, USERS},
+    schema::{ACCESS, PRINTER_SEED, USERS},
 };
 
 const API_KEY: &str = "api_key";
@@ -49,7 +49,24 @@ impl Debug for User {
     }
 }
 
+pub struct PrinterSeed(pub [u8; 32]);
+
 impl Store {
+    pub fn printer_seed(&self) -> Result<Option<PrinterSeed>, StoreError> {
+        let table = self.database.begin_read()?.open_table(PRINTER_SEED)?;
+
+        Ok(table.get(())?.map(|seed| PrinterSeed(*seed.value())))
+    }
+
+    pub fn put_printer_seed(&mut self, seed: &PrinterSeed) -> Result<(), StoreError> {
+        let write = self.database.begin_write()?;
+
+        write.open_table(PRINTER_SEED)?.insert((), &seed.0)?;
+        write.commit()?;
+
+        Ok(())
+    }
+
     pub fn users(&self) -> Result<Vec<User>, StoreError> {
         users_in(&self.database.begin_read()?.open_table(USERS)?)
     }

@@ -89,8 +89,15 @@ only for a parameter typed `Value`, which gets what was sent.
 
 - **`Access::admit` is the one gate**: connecting, identifying, hearing notifications and every call go through
   it with a `Visitor` and a `Purpose`. The website itself is not behind it. Signing in, `access.refresh_jwt`,
-  `access.info` and an `identify` that brings a credential are open to a stranger; whatever else is refused is a 401,
-  `-32602` over JSON-RPC, as in Moonraker.
+  `access.info`, `tiller.access.prove_identity` and an `identify` that brings a credential are open to a stranger.
+  Other calls are refused with a 401, `-32602` over JSON-RPC, as in Moonraker.
+- **A stranger may ask the printer to prove itself.** `tiller.access.prove_identity` or
+  `POST /tiller/access/prove_identity` takes `{"challenge":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}`
+  for 32 zero bytes and answers `{"public_key":"…","signature":"…"}`, all three in unpadded base64url.
+  Only the bytes `tiller printer proof v1`, a zero byte and exactly 32 decoded bytes are signed, never a JWT
+  or a camera token. The key is separate from all users' keys. `Access` reads or creates it on first need
+  in one store turn and holds it for the life of the app. `Limits::proofs_per_second` and `proofs_per_address`
+  bound the work and the address book independently of logins, with one count for an IPv6 /64.
 - **Whoever calls through the MQTT broker is a `Visitor` too**, with fewer rights than any other (`mqtt.md`).
 - **A `Visitor` is judged once**, by `Access::visitor`, when the request or the connection comes in, so a one-shot
   token is spent once and an expiring token ends no open connection. In Moonraker's order: access token, one-shot

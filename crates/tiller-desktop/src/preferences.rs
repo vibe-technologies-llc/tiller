@@ -298,6 +298,7 @@ address = "https://prints.example/voron"
         preferences.printers[0].likeness = Some(Likeness {
             hostname: Some("bench".to_owned()),
             hardware: ["d8:3a:dd:00:00:01".to_owned()].into(),
+            public_key: Some("the public key".to_owned()),
             needs_no_key: true,
         });
         preferences.printers[1] = SavedPrinter {

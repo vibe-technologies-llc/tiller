@@ -19,6 +19,10 @@ pub enum AccessError {
     Refused(#[from] Refusal),
     #[error("{0} may not be called over MQTT")]
     NotOverABroker(String),
+    #[error("Invalid challenge, expected 32 bytes in unpadded base64url")]
+    InvalidChallenge,
+    #[error("Too many requests for proof, try again in 1 s")]
+    TooManyProofs,
     #[error("Invalid username or password")]
     WrongCredentials,
     #[error("Invalid Password")]
@@ -68,9 +72,12 @@ impl AccessError {
             | Self::InvalidRefreshToken
             | Self::NoLdap => StatusCode::UNAUTHORIZED,
 
-            Self::SlowDown { .. } | Self::TooManySignIns => StatusCode::TOO_MANY_REQUESTS,
+            Self::SlowDown { .. } | Self::TooManySignIns | Self::TooManyProofs => {
+                StatusCode::TOO_MANY_REQUESTS
+            }
 
-            Self::WrongPassword
+            Self::InvalidChallenge
+            | Self::WrongPassword
             | Self::UnknownSource
             | Self::NobodySignedIn
             | Self::SignedInAtCloudflare

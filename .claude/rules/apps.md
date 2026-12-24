@@ -515,11 +515,9 @@ transport and keeps to the same rules.
 - **A saved printer announced elsewhere is offered, never moved.** Offered is one with a plain IP address at home, whose `uuid` is
   announced at another and no longer at its own (`Nearby::moved`). An announcement is anybody's: nothing is changed and nothing
   sent before a press. Turned down, that address is not offered again.
-- **After the press the new address has to show itself** before anything is changed, by `Recognition`, asked with nothing that says
-  who asks. `Relocation::judge` says what comes of it: another printer changes nothing; one that shows a network card or the host
-  name known gets the key at once; one that tells nothing gets it only if it asks, as at home below, and is not taken at all
-  where the printer never had a key and there is a sign-in for the way outside. The limit below holds here too: a device made to
-  announce the `uuid` and to want a login first would be shown the key, after a press.
+- **After the press the new address has to show itself** before anything is changed. The announcement and its
+  `uuid` only suggest an address. `LookOver` asks without saying who asks. `Relocation::judge` takes the same
+  proof as at home below. A new connection asks afresh, even after a successful look.
 
 # At home and away
 
@@ -535,24 +533,31 @@ A printer has one address at home and may have one more outside, behind Cloudfla
 - **Changing over is a reconnect to the session.** The writer does it, between two frames and with nothing left unsent, so what
   was written went the old way, what waits for an answer is told lost, and nothing goes twice. An emergency stop is
   written to whichever connection stands, before the change is looked at.
-- **Home has to look like the printer known before it gets anything**, with one address as with two, by name, over https and
-  behind a path: `Recognition` asks two harmless questions and compares with `Likeness`, the built-in network cards and the
-  host name, and `Relocation::judge` says what comes of it, as after a move. A network card it knows ends the asking, so a
-  Klipper that hangs holds up nothing; what is not told within `Timing::home_answers_within` counts as not told. `AnotherPrinter`
-  gets nothing. Whoever shows nothing known, or tells nothing before a login, gets a key only if it asks, and one that asks although
-  this printer never did is not taken at all while there is a sign-in for the way outside. A printer without a likeness
-  is met with the key at once if it has one address, and with the key when asked if it has two.
-- **`Stranger` is what answers there instead**, in words for every app, out of `LinkError::stranger`. It is tried again like any
-  failed connection, so the right printer that comes back is met by itself. `IT_IS_THE_SAME` takes the likeness that was seen
-  (`Link::take_likeness`), for one whose network card and name were changed, and connects.
-- **The link holds the likeness, an app keeps what `Link::likeness` says** whenever `Topic::Ways` is told. `Likeness::follow` changes it only while it
-  still matches in something, so it may drift piece by piece, and what is not told this time stays. What is met through the
-  tunnel is ours whatever it looks like, since Cloudflare leads nowhere else, and is taken whole.
+- **A known signing key decides alone.** On each new socket, through the tunnel too, `Recognition` sends
+  `tiller.access.prove_identity` with a fresh 32 bytes from the system, alongside `machine.system_info` and
+  `printer.info`. A good signature from that key ends the asking, whatever the cards and name. A different key,
+  a bad signature, a missing method or silence by `Timing::home_answers_within` means `AnotherPrinter`. No API key,
+  login, refresh token or command goes to it. The Cloudflare pass still has to open the tunnel first.
+  The link checks the key again as it changes over, in case it learned one while looking for home.
+- **The first meeting is trusted.** The challenge goes with the introduction without waiting for another round trip.
+  The app keeps the verified public key only once the server lets it in (`server.info`), even with Klipper away.
+  A printer without a likeness is met with the key at once if it has one address, and with the key when asked if it has two.
+  A likeness kept before proofs learns the key when the cards or name match, before or after a login.
+  The website has no look before connecting. The verifier is left out of wasm.
+- **Without a known signing key**, as with a stock Moonraker, `Likeness` compares built-in network cards, then
+  the host name if it cannot compare cards. At home a match gets the key at once. One that tells nothing gets it
+  only if it asks, and is refused if the printer never had a key and there is a sign-in for the way outside.
+  A copy can still fool this check. If it looks different after the login, the link closes and
+  `was_shown_the_key` tells the person to change the key. Through the tunnel a stock printer may change cards.
+- **The link holds the likeness.** An app keeps what `Link::likeness` says whenever `Topic::Ways` is told.
+  `Likeness::follow` keeps what was not told again. Only the owner's press on `Stranger::IT_IS_THE_SAME`
+  (`Link::take_likeness`) replaces a known signing key or drops it for a return to Moonraker. Until then the
+  link tries again, so the right printer can come back by itself.
 - **`Likeness::needs_no_key` is that it let us in without one.** One that then asks is not refused, as its owner may have turned that on, but
   the advice says that this is new (`SigningIn::WANTED_ALL_OF_A_SUDDEN`).
-- **What that cannot tell**: a server made to look the same, or one that wants a login first where ours does too. It is
-  shown the key. If it then looks like another once Klipper is there, the connection is ended, and `was_shown_the_key` has the
-  person told to make a new one.
+- **A signature does not protect the connection.** Somebody in between over plain HTTP can still read what follows
+  or relay the challenge to the printer. Signing the address supplied by the app or the Host header would let a
+  relay repeat that too. An address or a card may change, and the announced `uuid` is public.
 - **`Place` words the two**, and `Standing::Connected` carries it.
 
 # Signing in to Cloudflare

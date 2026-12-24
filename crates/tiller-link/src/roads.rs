@@ -18,7 +18,7 @@ use crate::{
     connect::{Socket, connect, connect_through_cloudflare},
     fetch::{Errand, Request, exchange},
     renewal::Renewal,
-    shared::{Shared, Showing, moment},
+    shared::{Identity, Shared, Showing, moment},
     trust::Trust,
 };
 
@@ -41,6 +41,7 @@ pub struct Opened {
     pub address: Address,
     pub place: Place,
     pub showing: Showing,
+    pub identity: Identity,
 }
 
 impl Roads {
@@ -68,7 +69,7 @@ impl Roads {
     pub async fn open(&self) -> Result<Opened, LinkError> {
         let (home, away) = match (&self.home, &self.away) {
             (Some(home), Some(away)) => (home, away),
-            (Some(home), None) => return self.to_the_only_one(home).await,
+            (Some(home), None) => return self.recognised_at(home, self.timing.connecting).await,
             (None, Some(away)) => return self.through_the_tunnel_to(away).await,
             (None, None) => return Err(LinkError::ServerLeft),
         };
@@ -148,48 +149,44 @@ impl Roads {
         }
     }
 
-    async fn to_the_only_one(&self, home: &Address) -> Result<Opened, LinkError> {
-        let is_known = self
-            .shared
-            .likeness()
-            .is_some_and(|likeness| !likeness.is_unknown());
-
-        if is_known {
-            self.recognised_at(home, self.timing.connecting).await
-        } else {
-            self.straight_to(home).await
-        }
-    }
-
-    async fn straight_to(&self, home: &Address) -> Result<Opened, LinkError> {
-        let socket = connect(home, &self.trust, self.timing.connecting).await?;
-
-        Ok(Opened {
-            socket,
-            address: home.clone(),
-            place: Place::Home,
-            showing: Showing::AKey,
-        })
-    }
-
     async fn recognised_at(&self, home: &Address, limit: Duration) -> Result<Opened, LinkError> {
+        let socket = connect(home, &self.trust, limit).await?;
+
+        self.look_at(socket, home, Place::Home).await
+    }
+
+    async fn look_at(
+        &self,
+        mut socket: Socket,
+        address: &Address,
+        place: Place,
+    ) -> Result<Opened, LinkError> {
         let known = self.shared.likeness().unwrap_or_default();
-        let is_unknown = known.is_unknown();
-        let mut recognition = Recognition::of(known);
+        let outside = place == Place::Away;
 
-        let mut socket = connect(home, &self.trust, limit).await?;
+        if known.is_unknown() || (outside && known.public_key.is_none()) {
+            return Ok(Opened {
+                socket,
+                address: address.clone(),
+                place,
+                showing: if outside || self.are_two() {
+                    Showing::AKeyWhenAsked
+                } else {
+                    Showing::AKey
+                },
+                identity: Identity::Ask(challenge_number()?),
+            });
+        }
 
-        let verdict = if is_unknown {
-            Verdict::MayBe
-        } else {
-            recognise(
-                &mut recognition,
-                &mut socket,
-                home,
-                self.timing.home_answers_within,
-            )
-            .await?
-        };
+        let mut recognition = Recognition::of(known, challenge_number()?);
+
+        let verdict = recognise(
+            &mut recognition,
+            &mut socket,
+            address,
+            self.timing.home_answers_within,
+        )
+        .await?;
 
         let has_a_key = self.shared.read(|session| session.credential().is_some());
         let has_a_pass = self.are_two() && self.shared.pass().is_some();
@@ -197,28 +194,33 @@ impl Roads {
         let judged = Relocation::judge(verdict, recognition.is_proven(), has_a_key, has_a_pass);
 
         let showing = match judged {
+            Ok(TheKey::AtOnce) if outside => Showing::AKeyWhenAsked,
             Ok(TheKey::AtOnce) => Showing::AKey,
             Ok(TheKey::WhenAsked) => Showing::AKeyWhenAsked,
 
             Err(Staying::AnotherPrinter) => {
                 return Err(LinkError::AnotherPrinter {
-                    address: home.clone(),
+                    address: address.clone(),
                     stranger: Box::new(recognition.into_stranger()),
                 });
             }
 
             Err(Staying::AsksForAKeyAllOfASudden) => {
-                return Err(LinkError::AsksForAKeyAllOfASudden(home.clone()));
+                return Err(LinkError::AsksForAKeyAllOfASudden(address.clone()));
             }
 
-            Err(Staying::Unanswered) => return Err(LinkError::TimedOut(home.clone())),
+            Err(Staying::Unanswered) => return Err(LinkError::TimedOut(address.clone())),
         };
 
         Ok(Opened {
             socket,
-            address: home.clone(),
-            place: Place::Home,
+            address: address.clone(),
+            place,
             showing,
+            identity: Identity::Checked {
+                matched: recognition.is_proven(),
+                key: recognition.into_public_key(),
+            },
         })
     }
 
@@ -279,12 +281,7 @@ impl Roads {
             tried => tried?,
         };
 
-        Ok(Opened {
-            socket,
-            address: away.clone(),
-            place: Place::Away,
-            showing: Showing::AKeyWhenAsked,
-        })
+        self.look_at(socket, away, Place::Away).await
     }
 
     async fn pass_for_now(&self) -> Result<Option<CloudflarePass>, LinkError> {
@@ -302,6 +299,13 @@ impl Roads {
             }
         }
     }
+}
+
+pub fn challenge_number() -> Result<[u8; 32], LinkError> {
+    let mut bytes = [0; 32];
+
+    getrandom::fill(&mut bytes)?;
+    Ok(bytes)
 }
 
 pub async fn recognise(

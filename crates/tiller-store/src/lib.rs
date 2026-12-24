@@ -31,9 +31,9 @@ pub use self::{
     key::{KeyPath, Namespace},
     last_print::{KnownProcess, LastPrint},
     measured::{Measured, MeasuredTotal, Tally},
-    schema::SCHEMA,
+    schema::{PRINTER_IDENTITY, SCHEMA},
     spool_use::{FollowedExtruders, FollowedPrint, OwedLength, SentLength, SpoolUse},
     stopped_klipper::StoppedKlipper,
-    store::{Compacted, SigningKey, Store, StorePlace, User},
+    store::{Compacted, PrinterSeed, SigningKey, Store, StorePlace, User},
     update::{KnownUpdate, UnfinishedUpdate, UpdateStage, WayBack},
 };

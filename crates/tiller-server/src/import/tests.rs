@@ -240,6 +240,7 @@ fn a_moonraker() -> Recorded {
         "mainsail": {"general": {"printername": "Voron"}, "view": {"rows.per page": 1.1}},
         "fluidd": {"uiSettings": {"theme": {"color": "#2196F3"}}},
         "gcode_metadata": {"a.gcode": {}},
+        "tiller_identity": {"seed": "from elsewhere"},
         "moonraker": {"database": {"unsafe_shutdowns": 3}},
         "update_manager": {"klipper": {}},
         "webcams": {"55d3801e": {}},
@@ -301,6 +302,8 @@ async fn a_moonraker_is_brought_over_and_a_second_time_changes_nothing() {
     assert_eq!(items["timelapse"]["config"]["output_framerate"], 25);
     assert_eq!(items.get("moonraker"), None);
     assert_eq!(items.get("gcode_metadata"), None);
+    assert_eq!(items.get("tiller_identity"), None);
+    assert!(house.store().printer_seed().unwrap().is_none());
 
     let store = house.store();
     let brought = store.job(1).unwrap().unwrap();

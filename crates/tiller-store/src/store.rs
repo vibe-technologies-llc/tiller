@@ -14,7 +14,7 @@ use redb::{
 use serde_json::{Map, Value};
 
 pub use self::{
-    accounts::{SigningKey, User},
+    accounts::{PrinterSeed, SigningKey, User},
     place::StorePlace,
 };
 use crate::{

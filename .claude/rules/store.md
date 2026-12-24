@@ -62,6 +62,10 @@ exposes; everything with a shape of its own gets its own table in `schema.rs`.
 
 ## Users
 
+- **`tiller_identity` holds just this printer's Ed25519 seed** in a table of its own from schema 13. It starts
+  empty. The namespace is `FORBIDDEN`, so an import cannot supply it either. A backup leaves the table empty
+  and a restore leaves the live row alone, even from a whole file. Otherwise two hosts could prove the same
+  identity. Copying the live database itself copies the key.
 - `users` holds a row per user: the Argon2 hash, and the seed their tokens are signed with while they are signed in.
   `access` holds the API key. No database call reaches either.
 - **Restoring never brings an ended session back**: a signing key out of a backup is kept only if it is the one in use

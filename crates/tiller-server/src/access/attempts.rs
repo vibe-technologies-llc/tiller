@@ -74,7 +74,7 @@ fn pause_after(count: u32) -> Duration {
     }
 }
 
-fn household(address: IpAddr) -> IpAddr {
+pub(super) fn household(address: IpAddr) -> IpAddr {
     match address {
         IpAddr::V4(_) => address,
 

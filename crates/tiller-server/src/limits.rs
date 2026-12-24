@@ -7,6 +7,8 @@ use tiller_store::Bounds;
 pub struct Limits {
     pub connections: usize,
     pub strangers: usize,
+    pub proofs_per_second: usize,
+    pub proofs_per_address: usize,
     pub running_per_connection: usize,
     pub unread_replies: usize,
     pub unread_notifications: usize,
@@ -154,10 +156,13 @@ impl Default for MqttLimits {
 }
 
 impl Default for Limits {
+    #[allow(clippy::too_many_lines)]
     fn default() -> Self {
         Self {
             connections: 50,
             strangers: 10,
+            proofs_per_second: 256,
+            proofs_per_address: 16,
             running_per_connection: 1024,
             unread_replies: 256,
             unread_notifications: 1024,

@@ -1,6 +1,6 @@
 use std::future::ready;
 
-use tiller_client::{Place, Session, SessionOptions};
+use tiller_client::{Likeness, Place, Session, SessionOptions};
 use tiller_protocol::calls::server::ClientKind;
 use tokio::{
     io::{DuplexStream, duplex},
@@ -10,9 +10,21 @@ use tokio::{
 use tokio_tungstenite::{accept_async, tungstenite::protocol::Role};
 
 use super::*;
-use crate::{Standing, connect::connect, shared::Showing, trust::Trust};
+use crate::{
+    Standing,
+    connect::connect,
+    shared::{Identity, Showing},
+    trust::Trust,
+};
 
 const SMALLER_THAN_ONE_FRAME: usize = 16;
+
+fn stock() -> Identity {
+    Identity::Checked {
+        key: None,
+        matched: false,
+    }
+}
 
 fn shared() -> Shared {
     let options = SessionOptions::new("test", "0", ClientKind::Desktop);
@@ -35,6 +47,7 @@ async fn home_that_is_ready() -> Opened {
         address,
         place: Place::Home,
         showing: Showing::AKey,
+        identity: stock(),
     }
 }
 
@@ -84,7 +97,7 @@ async fn the_emergency_stop_overtakes_what_waits_behind_a_slow_connection() {
     let timing = Timing::default();
     let (ours, theirs) = pipe().await;
 
-    shared.opened(Place::Home, Showing::AKey);
+    shared.opened(Place::Home, Showing::AKey, &stock()).unwrap();
 
     for line in ["G28", "G1 X10", "G1 X20"] {
         type_a_line(&shared, line);
@@ -121,7 +134,7 @@ async fn a_server_that_takes_nothing_is_given_up() {
         (stream, sink)
     };
 
-    shared.opened(Place::Home, Showing::AKey);
+    shared.opened(Place::Home, Showing::AKey, &stock()).unwrap();
 
     let chatter = async {
         loop {
@@ -149,7 +162,7 @@ async fn a_stop_pressed_while_changing_over_goes_out_before_the_connection_is_le
     let timing = Timing::default();
     let (ours, theirs) = pipe().await;
 
-    shared.opened(Place::Away, Showing::AKey);
+    shared.opened(Place::Away, Showing::AKey, &stock()).unwrap();
     type_a_line(&shared, "G28");
     type_a_line(&shared, "M112");
 
@@ -175,4 +188,27 @@ async fn a_stop_pressed_while_changing_over_goes_out_before_the_connection_is_le
         shared.standing(),
         Standing::Connected(Place::Home)
     ));
+}
+
+#[test]
+fn a_proof_learned_while_looking_for_home_is_required_before_changing_over() {
+    let shared = shared();
+    let home = stock();
+
+    shared
+        .opened(Place::Away, Showing::AKeyWhenAsked, &stock())
+        .unwrap();
+
+    assert!(shared.next_frame().is_some());
+
+    shared.take_likeness(Likeness {
+        public_key: Some("ours".to_owned()),
+        ..Likeness::default()
+    });
+
+    let changed = shared.change_over_if_all_is_said(Place::Home, Showing::AKey, &home);
+
+    assert!(matches!(changed, Err(LinkError::LikenessChanged)));
+    assert_eq!(shared.standing().place(), Some(Place::Away));
+    assert!(shared.next_frame().is_none());
 }

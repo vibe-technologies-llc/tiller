@@ -1,3 +1,4 @@
+use base64::{Engine as _, prelude::BASE64_URL_SAFE_NO_PAD};
 use serde::{Deserialize, Serialize};
 
 use crate::{Call, Secret};
@@ -184,4 +185,45 @@ impl Call for RenewApiKey {
     const METHOD: &'static str = "access.post_api_key";
 
     type Reply = Secret;
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+pub struct ProveIdentity {
+    pub challenge: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+pub struct PrinterProof {
+    pub public_key: String,
+    pub signature: String,
+}
+
+impl Call for ProveIdentity {
+    const METHOD: &'static str = "tiller.access.prove_identity";
+
+    type Reply = PrinterProof;
+}
+
+impl ProveIdentity {
+    pub fn new(number: [u8; 32]) -> Self {
+        Self {
+            challenge: BASE64_URL_SAFE_NO_PAD.encode(number),
+        }
+    }
+
+    pub fn message(&self) -> Option<Vec<u8>> {
+        const LABEL: &[u8] = b"tiller printer proof v1\0";
+
+        if self.challenge.len() != 43 {
+            return None;
+        }
+
+        let number: [u8; 32] = BASE64_URL_SAFE_NO_PAD
+            .decode(&self.challenge)
+            .ok()?
+            .try_into()
+            .ok()?;
+
+        Some([LABEL, &number].concat())
+    }
 }

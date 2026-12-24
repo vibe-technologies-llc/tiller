@@ -4,8 +4,9 @@ use tiller_protocol::{
     Call, Notification, Secret,
     calls::access::{
         AccessAction, AccessInfo, CreateUser, DeleteUser, GetAccessInfo, GetApiKey,
-        GetOneShotToken, GetUser, ListUsers, LogIn, LogOut, LoggedIn, RefreshToken, RenewApiKey,
-        ResetPassword, TokenRefreshed, UserChanged, UserInfo, Username, Users,
+        GetOneShotToken, GetUser, ListUsers, LogIn, LogOut, LoggedIn, PrinterProof, ProveIdentity,
+        RefreshToken, RenewApiKey, ResetPassword, TokenRefreshed, UserChanged, UserInfo, Username,
+        Users,
     },
 };
 
@@ -17,6 +18,11 @@ use crate::{
 const LDAP: &str = "ldap";
 
 pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
+    registry.add(
+        ProveIdentity::METHOD,
+        Some(Route::post("/tiller/access/prove_identity")),
+        prove_identity,
+    )?;
     registry.add(LogIn::METHOD, Some(Route::post("/access/login")), log_in)?;
     registry.add(LogOut::METHOD, Some(Route::post("/access/logout")), log_out)?;
     registry.add(
@@ -283,5 +289,19 @@ async fn renew_api_key(context: Context, _asked: RenewApiKey) -> Result<Secret, 
         .app
         .store()
         .write(move |store| app.access().renew_api_key(store))
+        .await
+}
+
+async fn prove_identity(context: Context, asked: ProveIdentity) -> Result<PrinterProof, ApiError> {
+    let app = &context.app;
+
+    app.access()
+        .prove_identity(
+            app.store(),
+            app.limits(),
+            &context.visitor,
+            &asked,
+            Moment::now(),
+        )
         .await
 }

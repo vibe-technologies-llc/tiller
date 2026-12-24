@@ -80,7 +80,9 @@ async fn attempt(shared: &Shared, roads: &Roads, farewells: &mut JoinSet<()>) ->
     };
     let since = Instant::now();
 
-    shared.opened(current.place, current.showing);
+    if let Err(problem) = shared.opened(current.place, current.showing, &current.identity) {
+        return Attempt::Failed(problem);
+    }
 
     loop {
         let Opened {

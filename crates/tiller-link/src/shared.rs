@@ -8,7 +8,7 @@ use parking_lot::Mutex;
 use tiller_client::{CloudflarePass, Likeness, Place, Session, SessionError, Stranger};
 use tokio::sync::{Notify, watch};
 
-use crate::{News, PassNews, Standing};
+use crate::{LinkError, News, PassNews, Standing};
 
 pub struct Shared {
     state: Mutex<State>,
@@ -27,6 +27,18 @@ struct State {
     pass_was_over: bool,
     pass_news: Option<PassNews>,
     likeness: Option<Likeness>,
+    matched: bool,
+}
+
+pub enum Identity {
+    Ask([u8; 32]),
+    Checked { key: Option<String>, matched: bool },
+}
+
+impl Identity {
+    fn proves(&self, known: &str) -> bool {
+        matches!(self, Self::Checked {key: Some(key), ..} if key == known)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,6 +62,7 @@ impl Shared {
             pass_was_over: false,
             pass_news: None,
             likeness,
+            matched: false,
         };
 
         let shared = Self {
@@ -101,24 +114,35 @@ impl Shared {
         self.tell();
     }
 
-    pub fn opened(&self, place: Place, showing: Showing) {
-        self.state.lock().open(place, showing);
+    pub fn opened(
+        &self,
+        place: Place,
+        showing: Showing,
+        identity: &Identity,
+    ) -> Result<(), LinkError> {
+        self.state.lock().open(place, showing, identity)?;
         self.outgoing.notify_one();
         self.tell();
+        Ok(())
     }
 
-    pub fn change_over_if_all_is_said(&self, place: Place, showing: Showing) -> bool {
+    pub fn change_over_if_all_is_said(
+        &self,
+        place: Place,
+        showing: Showing,
+        identity: &Identity,
+    ) -> Result<bool, LinkError> {
         let mut state = self.state.lock();
 
         if state.session.has_unsent() || self.is_closing() {
-            return false;
+            return Ok(false);
         }
 
-        state.open(place, showing);
+        state.open(place, showing, identity)?;
         drop(state);
         self.outgoing.notify_one();
         self.tell();
-        true
+        Ok(true)
     }
 
     pub fn pass(&self) -> Option<CloudflarePass> {
@@ -282,11 +306,37 @@ impl Shared {
 }
 
 impl State {
-    fn open(&mut self, place: Place, showing: Showing) {
+    fn open(
+        &mut self,
+        place: Place,
+        showing: Showing,
+        identity: &Identity,
+    ) -> Result<(), LinkError> {
+        if let Some(key) = self
+            .likeness
+            .as_ref()
+            .and_then(|known| known.public_key.as_deref())
+            && !identity.proves(key)
+        {
+            return Err(LinkError::LikenessChanged);
+        }
+
         match showing {
             Showing::AKey => self.session.opened(moment()),
             Showing::AKeyWhenAsked => self.session.opened_without_showing_a_key(moment()),
         }
+
+        self.matched = match identity {
+            Identity::Ask(number) => {
+                self.session.ask_for_proof(*number);
+                self.likeness.as_ref().is_none_or(Likeness::is_unknown)
+            }
+
+            Identity::Checked { key, matched } => {
+                self.session.recognised_by(key.clone());
+                *matched
+            }
+        };
 
         let expects_no_key = place == Place::Home
             && self
@@ -296,6 +346,7 @@ impl State {
 
         self.session.expects_no_key(expects_no_key);
         self.stand(Standing::Connected(place));
+        Ok(())
     }
 
     fn compare_the_likeness(&mut self) -> Option<Stranger> {
@@ -305,11 +356,23 @@ impl State {
             .filter(|seen| !seen.is_unknown())?;
         let known = self.likeness.get_or_insert_default();
 
-        if known.follow(&seen) || known.may_be(&seen) {
+        if self.matched && known.public_key.is_none() {
+            known.public_key.clone_from(&seen.public_key);
+        }
+
+        if known.follow(&seen) {
+            self.matched = true;
             return None;
         }
 
-        if self.standing.place() == Some(Place::Away) {
+        if known.may_be(&seen) {
+            return None;
+        }
+
+        if self.standing.place() == Some(Place::Away)
+            && known.public_key.is_none()
+            && seen.public_key.is_none()
+        {
             *known = seen;
             return None;
         }
@@ -317,6 +380,7 @@ impl State {
         Some(Stranger {
             seen,
             was_shown_the_key: self.session.has_shown_its_key(),
+            proof_failed: false,
         })
     }
 

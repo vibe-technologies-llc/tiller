@@ -43,9 +43,9 @@ use tiller_protocol::{
     objects,
 };
 
-pub(crate) use self::introduction::UNAUTHORIZED;
+pub(crate) use self::introduction::is_about_who_we_are;
 use self::{
-    introduction::{Introduction, is_about_who_we_are},
+    introduction::Introduction,
     lights_asked::LightsAsked,
     pending::{Pending, PendingCalls, Step},
 };
@@ -122,6 +122,7 @@ pub struct Session {
     remembered: Option<Remembered>,
     hostname: Option<String>,
     likeness: Option<Likeness>,
+    public_key: Option<String>,
     expects_no_key: bool,
     ways: Ways,
     port: Port,
@@ -244,6 +245,7 @@ impl Session {
             remembered: options.remembered.take(),
             hostname: None,
             likeness: None,
+            public_key: None,
             expects_no_key: false,
             ways: Ways::default(),
             port: Port::default(),
@@ -326,6 +328,29 @@ impl Session {
 
     pub fn hostname(&self) -> Option<&str> {
         self.hostname.as_deref()
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn ask_for_proof(&mut self, number: [u8; 32]) {
+        let asked = tiller_protocol::calls::access::ProveIdentity::new(number);
+
+        self.ask(&asked, Step::PrinterProof(asked.clone()));
+    }
+
+    pub fn recognised_by(&mut self, key: Option<String>) {
+        self.public_key = key;
+        self.note_identity();
+    }
+
+    fn note_identity(&mut self) {
+        if self.server.is_some() && self.public_key.is_some() {
+            self.likeness = Some(Likeness {
+                public_key: self.public_key.clone(),
+                needs_no_key: !self.has_shown_its_key(),
+                ..Likeness::default()
+            });
+            self.changes.note(Topic::Ways);
+        }
     }
 
     pub fn take_likeness(&mut self) -> Option<Likeness> {
@@ -484,6 +509,7 @@ impl Session {
 
         self.host = None;
         self.likeness = None;
+        self.public_key = None;
         self.expects_no_key = false;
         self.refusal = None;
         self.serves_no_checks = false;
@@ -1706,6 +1732,15 @@ impl Session {
                 self.took_the_introduction(shows_a_key, answer.err().as_ref());
             }
 
+            #[cfg(not(target_arch = "wasm32"))]
+            Step::PrinterProof(asked) => {
+                if let Heard::Told(proof) =
+                    heard::<tiller_protocol::calls::access::ProveIdentity>(answer)
+                {
+                    self.recognised_by(crate::recognition::verified_key(&asked, proof));
+                }
+            }
+
             Step::ServerInfo => self.took_server_info(heard::<GetServerInfo>(answer)),
             Step::PrinterInfo => self.took_printer_info(heard::<GetPrinterInfo>(answer)),
 
@@ -1814,6 +1849,7 @@ impl Session {
 
         self.server = Some(info);
         self.learn_whether_spools_are_served();
+        self.note_identity();
 
         if matches!(state, KlippyState::Ready | KlippyState::Shutdown) {
             self.read_the_printer();
@@ -1887,6 +1923,7 @@ impl Session {
                 .as_ref()
                 .map(|host| host.hostname.clone())
                 .filter(|hostname| !hostname.is_empty()),
+            public_key: self.public_key.clone(),
             hardware: Likeness::hardware_of(&reply.system_info),
             needs_no_key: !self.has_shown_its_key(),
         });

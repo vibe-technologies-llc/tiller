@@ -83,7 +83,7 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
   an error before it reaches the session.
 - **`PrinterCredential` is opaque.** It goes in and is never read back. `NotAnAddress` does not repeat what was typed,
   which may hold a password.
-- **`likeness` is a text the app keeps beside the address** and hands to the next `PrinterConnection`, told by `PrinterArea::Likeness`. Without it
+- **`likeness` is a text the app keeps beside the address** and hands to the next `PrinterConnection`, told by `PrinterArea::Likeness`. Keep the whole JSON, including the optional `public_key`. Without it
   a stranger at the address would be shown the key (`apps.md`, "At home and away"). `ShownBanner::same_printer` is there when one
   answers, and `it_is_the_same_printer` is its press.
 - **A snapshot is of one moment**: the session and the link's standing come from one `Link::read_with_standing`.

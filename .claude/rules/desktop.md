@@ -213,7 +213,9 @@ Every page is built this way.
   secret store took.
 - **`SavedPrinter::address` is what a printer is known by**, in the file, the store and the menu. `other` is its second address and
   `is_outside` says which of the two leads through Cloudflare. An offered address that was turned down is `declined`, and
-  `likeness` is what the printer at home has to look like, changed by the link or by the press on the banner of a stranger. `uuid` is the one announced for its address at home, and
+  `likeness` holds the cards and name and, once learned, the public signing key for both ways.
+  Its optional `public_key` is read in the existing likeness table so older apps can still read the file.
+  Only the press on the banner of a stranger replaces the key. `uuid` is the one announced for its address at home, and
   `declined_move` an announced new address that was turned down.
 - **A `uuid` is learned from an announcement at the address at home**, once, and replaced only while the printer answers there.
   Never while a stranger does (`apps.md`, "At home and away").

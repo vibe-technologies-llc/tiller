@@ -277,7 +277,7 @@ impl Desk {
         let from = printer.at_home().cloned();
         let known = printer.likeness.clone().unwrap_or_default();
 
-        let looking = LookOver::start(moved.to.clone(), known, ANSWERS_WITHIN);
+        let looking = LookOver::start(moved.to.clone(), known.clone(), ANSWERS_WITHIN);
 
         self.moving = Some(cx.spawn(async move |this, cx| {
             let seen = match looking {
@@ -286,7 +286,7 @@ impl Desk {
             };
 
             let _the_app_may_be_gone = this.update(cx, |desk, cx| {
-                desk.looked_over(&moved, from.as_ref(), seen, cx);
+                desk.looked_over(&moved, from.as_ref(), &known, seen, cx);
             });
         }));
         cx.notify();
@@ -318,6 +318,7 @@ impl Desk {
         &mut self,
         moved: &MovedPrinter,
         from: Option<&Address>,
+        known: &Likeness,
         seen: Result<Seen, LinkError>,
         cx: &mut Context<Self>,
     ) {
@@ -328,7 +329,14 @@ impl Desk {
             .memory
             .preferences
             .printer_at(&moved.printer)
-            .filter(|printer| printer.at_home() == from);
+            .filter(|printer| {
+                printer.at_home() == from
+                    && printer
+                        .likeness
+                        .as_ref()
+                        .and_then(|seen| seen.public_key.as_ref())
+                        == known.public_key.as_ref()
+            });
         let Some(printer) = still_there else {
             return;
         };
@@ -1091,6 +1099,10 @@ impl Desk {
     }
 
     fn learn_of(&mut self, connection: &Entity<Connection>, cx: &mut Context<Self>) {
+        if self.connection.as_ref() != Some(connection) {
+            return;
+        }
+
         let connection = connection.read(cx);
         let address = connection.address().clone();
 

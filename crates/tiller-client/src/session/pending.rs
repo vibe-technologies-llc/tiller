@@ -67,10 +67,14 @@ pub enum Pending {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Step {
-    Identify { shows_a_key: bool },
+    Identify {
+        shows_a_key: bool,
+    },
     LogIn,
     Renew,
     LogOut,
+    #[cfg(not(target_arch = "wasm32"))]
+    PrinterProof(tiller_protocol::calls::access::ProveIdentity),
     ServerInfo,
     PrinterInfo,
     ReasonKlipperIsNotReady,
@@ -81,7 +85,9 @@ pub enum Step {
     GcodeHelp,
     TemperatureStore,
     GcodeStore,
-    Metadata { file: String },
+    Metadata {
+        file: String,
+    },
     PutBack,
     Prints,
     PrintTotals,
@@ -91,7 +97,9 @@ pub enum Step {
     PresetsOf(OtherApp),
     WaitingPower,
     Files(FileReading),
-    FileCheck { file: String },
+    FileCheck {
+        file: String,
+    },
     Queue(QueueReading),
     Setup(SetupReading),
     Computer(ComputerReading),
@@ -103,6 +111,11 @@ pub enum Step {
 
 impl Step {
     fn is_about_klipper(&self) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        if matches!(self, Self::PrinterProof(_)) {
+            return false;
+        }
+
         !matches!(
             self,
             Self::Prints

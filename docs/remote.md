@@ -98,6 +98,20 @@ If the app or a window that is open does not get as far as that:
 | there is no internet here, or the name is wrong | Look at the connection of the device in your hand |
 | a certificate has expired or is not valid yet | Set the clock of the device in your hand |
 
+## If the app says this does not look like your printer
+
+The desktop and phone apps remember a signing key the first time `tillerd` lets them in. They check it
+before sending your API key or login again, even if the printer has moved. A change of network card or name
+alone does not change this key.
+
+If you reinstalled `tillerd`, lost its store or went back to Moonraker, check the address on the printer's
+computer before choosing **It is the same printer**. A backup leaves the signing key behind. If you did
+none of these things, leave the warning alone and check which device now has that address.
+
+Use a network you trust for the first meeting and for plain HTTP. Someone in between can still pass the
+question on to the printer and read what follows. A stock Moonraker is recognised by its network cards
+and name, which another device can copy.
+
 ## Good to know
 
 - **Cloudflare can read what passes**: what you see, what you send, and the G-code you upload. It is encrypted on its way to

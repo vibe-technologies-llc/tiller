@@ -23,7 +23,7 @@ struct Door {
     access: Access,
     store: Store,
     now: Moment,
-    _home: TempDir,
+    home: TempDir,
 }
 
 impl Door {
@@ -39,7 +39,7 @@ impl Door {
             access: Access::open(rules, &store, limits).unwrap(),
             store,
             now: Moment::now(),
-            _home: home,
+            home,
         }
     }
 
@@ -152,6 +152,7 @@ fn whoever_is_at_home_comes_in_and_a_stranger_only_gets_to_sign_in() {
 
     for method in [
         "access.info",
+        "tiller.access.prove_identity",
         "access.login",
         "access.refresh_jwt",
         "server.connection.identify",
@@ -861,4 +862,67 @@ fn nothing_secret_is_printed() {
     for secret in [&session.access_token, &session.refresh_token, &key] {
         assert!(!printed.contains(secret.reveal()));
     }
+}
+
+#[tokio::test]
+async fn the_printer_proof_survives_a_restart_and_opens_neither_an_account_nor_a_camera() {
+    let mut door = Door::new();
+    let limits = Limits::default();
+    let asked = ProveIdentity::new([7; 32]);
+    let session = door.create("ada");
+    let visitor = door.comes(ELSEWHERE, None, "");
+
+    let user = door.comes_with_token(ELSEWHERE, &session.access_token);
+    let camera = door
+        .access
+        .camera_token(&user, CameraSeen::Ours("bed"), door.now.clock)
+        .unwrap();
+    let (camera_message, _) = camera.reveal().rsplit_once('.').unwrap();
+    let (access_message, _) = session.access_token.reveal().rsplit_once('.').unwrap();
+
+    let store = crate::StoreWork::new(door.store, &limits);
+    let proof = door
+        .access
+        .prove_identity(&store, &limits, &visitor, &asked, door.now)
+        .await
+        .unwrap();
+
+    for value in [&proof.public_key, &proof.signature] {
+        for token in [
+            Secret::new(value),
+            Secret::new(format!("{camera_message}.{value}")),
+            Secret::new(format!("{access_message}.{value}")),
+        ] {
+            let bearer = format!("Bearer {}", token.reveal());
+            let mut headers = axum::http::HeaderMap::new();
+
+            headers.insert("authorization", HeaderValue::from_str(&bearer).unwrap());
+
+            let sent =
+                door.access
+                    .visitor(ELSEWHERE.parse().unwrap(), &headers, "", None, door.now);
+
+            assert!(door.access.admit(&sent, SOME_CALL).is_err());
+            assert!(door.access.refresh(&token, door.now).is_err());
+            assert!(
+                door.access
+                    .camera_pass(&token, CameraSeen::Ours("bed"), door.now)
+                    .is_none()
+            );
+        }
+    }
+
+    drop(store);
+    drop(door.access);
+
+    let reopened = Store::open(door.home.path(), Bounds::default()).unwrap();
+    let access = Access::open(AccessSection::default(), &reopened, &limits).unwrap();
+    let store = crate::StoreWork::new(reopened, &limits);
+
+    let again = access
+        .prove_identity(&store, &limits, &visitor, &asked, door.now)
+        .await
+        .unwrap();
+
+    assert_eq!(again, proof);
 }

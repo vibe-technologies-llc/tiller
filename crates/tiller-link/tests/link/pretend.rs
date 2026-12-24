@@ -121,9 +121,20 @@ impl Client {
     }
 
     pub async fn answer(&mut self, request: &Value) {
+        if request["method"] == "tiller.access.prove_identity" {
+            self.say(&json!({"jsonrpc": "2.0", "id": request["id"],
+                "error":{"code":-32601,"message":"Method not found"}}))
+                .await;
+            return;
+        }
+
         let result = match request["method"].as_str().unwrap() {
             "server.connection.identify" => json!({"connection_id": 1}),
-            "server.info" => json!({"klippy_connected": true, "klippy_state": "ready"}),
+
+            "server.info" => {
+                json!({"klippy_connected": true, "klippy_state": "ready", "moonraker_version":"v0.9.3-0"})
+            }
+
             "printer.info" => json!({
                 "state": "ready",
                 "state_message": "Printer is ready",

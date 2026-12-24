@@ -1,45 +1,48 @@
 use std::collections::BTreeSet;
 
+use base64::{Engine as _, prelude::BASE64_URL_SAFE_NO_PAD};
+use ed25519_dalek::{Signature, VerifyingKey};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 use tiller_protocol::{
-    Call, ErrorCode, Id, Incoming, Request,
-    calls::{machine::GetSystemInfo, printer::GetPrinterInfo},
+    Call, Id, Incoming, Request,
+    calls::{
+        access::{PrinterProof, ProveIdentity},
+        machine::GetSystemInfo,
+        printer::GetPrinterInfo,
+    },
 };
 
-use crate::{Likeness, SessionError, Stranger, session::UNAUTHORIZED};
+use crate::{Likeness, SessionError, Stranger, Verdict, session::is_about_who_we_are};
 
 const HARDWARE: i64 = -1;
 const HOSTNAME: i64 = -2;
-const WHAT_IS_ASKED: [i64; 2] = [HARDWARE, HOSTNAME];
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Verdict {
-    MayBe,
-    AnotherPrinter,
-    TellsNothing,
-}
+const PROOF: i64 = -3;
+const WHAT_IS_ASKED: [i64; 3] = [PROOF, HARDWARE, HOSTNAME];
 
 #[derive(Debug)]
 pub struct Recognition {
     known: Likeness,
+    challenge: ProveIdentity,
     seen: Likeness,
     unanswered: Vec<i64>,
     refusals: usize,
 }
 
 impl Recognition {
-    pub fn of(known: Likeness) -> Self {
+    pub fn of(known: Likeness, number: [u8; 32]) -> Self {
         Self {
             known,
+            challenge: ProveIdentity::new(number),
             seen: Likeness::default(),
             unanswered: WHAT_IS_ASKED.to_vec(),
             refusals: 0,
         }
     }
 
-    pub fn frames(&self) -> Result<[String; 2], SessionError> {
+    pub fn frames(&self) -> Result<[String; 3], SessionError> {
         Ok([
+            frame(&self.challenge, PROOF)?,
             frame(&GetSystemInfo {}, HARDWARE)?,
             frame(&GetPrinterInfo {}, HOSTNAME)?,
         ])
@@ -49,8 +52,14 @@ impl Recognition {
         self.seen.shows(&self.known)
     }
 
+    pub fn into_public_key(self) -> Option<String> {
+        self.seen.public_key
+    }
+
     pub fn so_far(&self) -> Option<Verdict> {
-        let has_told_something = self.unanswered.len() < WHAT_IS_ASKED.len();
+        let has_told_something = self.known.public_key.is_some()
+            || !self.unanswered.contains(&HARDWARE)
+            || !self.unanswered.contains(&HOSTNAME);
 
         has_told_something.then(|| self.verdict())
     }
@@ -62,6 +71,7 @@ impl Recognition {
                 ..self.seen
             },
             was_shown_the_key: false,
+            proof_failed: self.known.public_key.is_some(),
         }
     }
 
@@ -80,6 +90,13 @@ impl Recognition {
         self.unanswered.retain(|waiting| *waiting != id);
 
         match response.into_result() {
+            answer if id == PROOF => {
+                self.seen.public_key = answer
+                    .ok()
+                    .and_then(told::<ProveIdentity>)
+                    .and_then(|proof| verified_key(&self.challenge, proof));
+            }
+
             Ok(answer) if id == HARDWARE => {
                 self.seen.hardware = told::<GetSystemInfo>(answer)
                     .map_or_else(BTreeSet::new, |reply| {
@@ -94,21 +111,21 @@ impl Recognition {
             }
 
             Err(refusal) => {
-                let asks_who_we_are =
-                    [UNAUTHORIZED, ErrorCode::INVALID_PARAMS].contains(&refusal.code);
-
-                self.refusals += usize::from(asks_who_we_are);
+                self.refusals += usize::from(is_about_who_we_are(&refusal));
             }
         }
 
-        let shows_its_hardware = !self.unanswered.contains(&HARDWARE) && self.is_proven();
-        let is_over = self.unanswered.is_empty() || shows_its_hardware;
+        let recognised = self.is_proven()
+            && (self.known.public_key.is_some() || !self.unanswered.contains(&HARDWARE));
+        let is_over =
+            self.unanswered.is_empty() || (!self.unanswered.contains(&PROOF) && recognised);
 
         Ok(is_over.then(|| self.verdict()))
     }
 
     fn verdict(&self) -> Verdict {
-        if self.refusals > 0 && self.seen.is_unknown() {
+        if self.refusals > 0 && self.seen.has_no_name_or_cards() && self.known.public_key.is_none()
+        {
             Verdict::TellsNothing
         } else if self.known.may_be(&self.seen) {
             Verdict::MayBe
@@ -116,6 +133,20 @@ impl Recognition {
             Verdict::AnotherPrinter
         }
     }
+}
+
+pub(crate) fn verified_key(asked: &ProveIdentity, proof: PrinterProof) -> Option<String> {
+    if proof.public_key.len() != 43 || proof.signature.len() != 86 {
+        return None;
+    }
+
+    let bytes = BASE64_URL_SAFE_NO_PAD.decode(&proof.public_key).ok()?;
+    let key = VerifyingKey::from_bytes(&bytes.try_into().ok()?).ok()?;
+    let signature =
+        Signature::from_slice(&BASE64_URL_SAFE_NO_PAD.decode(proof.signature).ok()?).ok()?;
+
+    key.verify_strict(&asked.message()?, &signature).ok()?;
+    Some(proof.public_key)
 }
 
 fn frame<C: Call>(call: &C, id: i64) -> Result<String, SessionError> {
@@ -141,6 +172,7 @@ mod tests {
         Likeness {
             hostname: Some("mainsailos".to_owned()),
             hardware: ["b8:27:eb:00:00:01".to_owned()].into(),
+            public_key: None,
             needs_no_key: false,
         }
     }
@@ -155,8 +187,19 @@ mod tests {
         frame.to_string()
     }
 
+    fn stock() -> Recognition {
+        let mut recognition = Recognition::of(known(), [7; 32]);
+        let missing = json!({"error":{"code":-32601,"message":"Method not found"}});
+
+        assert_eq!(
+            recognition.received(&answer(PROOF, &missing)).unwrap(),
+            None
+        );
+        recognition
+    }
+
     fn verdict_on(hardware: &Value, hostname: &Value) -> Option<Verdict> {
-        let mut recognition = Recognition::of(known());
+        let mut recognition = stock();
 
         assert_eq!(recognition.received(&answer(77, hostname)).unwrap(), None);
 
@@ -208,8 +251,8 @@ mod tests {
 
     #[test]
     fn a_printer_that_shows_its_hardware_is_not_kept_waiting_for_klipper() {
-        let mut ours = Recognition::of(known());
-        let mut a_friends = Recognition::of(known());
+        let mut ours = stock();
+        let mut a_friends = stock();
 
         assert_eq!(ours.so_far(), None);
 
@@ -227,7 +270,7 @@ mod tests {
 
     #[test]
     fn what_is_asked_of_a_stranger_says_nothing_of_who_asks() {
-        let frames = Recognition::of(known()).frames().unwrap().join("");
+        let frames = stock().frames().unwrap().join("");
 
         assert!(!frames.contains("mainsailos"));
         assert!(!frames.contains("b8:27"));

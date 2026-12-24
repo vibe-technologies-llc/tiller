@@ -14,7 +14,8 @@ use tiller_store::{BackupName, KeyPath, Namespace, Store, StoreError};
 
 use crate::{ApiError, App, Context, Registry, RegistryError, Route, notices, timelapse};
 
-const FORBIDDEN: [&str; 5] = [
+const FORBIDDEN: [&str; 6] = [
+    tiller_store::PRINTER_IDENTITY,
     "authorized_users",
     "cameras",
     "database",

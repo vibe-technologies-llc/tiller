@@ -4,7 +4,12 @@ use async_channel::{Receiver, bounded};
 use tiller_client::{Likeness, Recognition, Verdict};
 use tokio::runtime::Builder;
 
-use crate::{Address, LinkError, connect::connect, roads::recognise, trust::Trust};
+use crate::{
+    Address, LinkError,
+    connect::connect,
+    roads::{challenge_number, recognise},
+    trust::Trust,
+};
 
 const THREAD_NAME: &str = "tiller-look-over";
 
@@ -53,7 +58,7 @@ async fn look_over(
     limit: Duration,
 ) -> Result<Seen, LinkError> {
     let mut socket = connect(address, trust, limit).await?;
-    let mut recognition = Recognition::of(known);
+    let mut recognition = Recognition::of(known, challenge_number()?);
 
     let verdict = recognise(&mut recognition, &mut socket, address, limit).await?;
 

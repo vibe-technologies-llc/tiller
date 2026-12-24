@@ -154,7 +154,7 @@ where
         }
 
         if let Some(by) = &relieved_by
-            && shared.change_over_if_all_is_said(by.place, by.showing)
+            && shared.change_over_if_all_is_said(by.place, by.showing, &by.identity)?
             && let Some(by) = relieved_by.take()
         {
             return Ok(by);

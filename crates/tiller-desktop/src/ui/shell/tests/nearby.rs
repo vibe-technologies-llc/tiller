@@ -19,6 +19,11 @@ use crate::{
 const NOBODY: &str = "192.0.2.1";
 const UUID: &str = "4f2a9c";
 const NAME: &str = "Voron";
+const LOOK_OVER: [&str; 3] = [
+    "tiller.access.prove_identity",
+    "machine.system_info",
+    "printer.info",
+];
 
 struct Gone {
     old: Road,
@@ -37,7 +42,13 @@ impl Gone {
         }
     }
 
-    fn saved_as(&self, cx: &mut TestAppContext, has_key: bool, more: &str) -> Bench {
+    fn saved_as(
+        &self,
+        cx: &mut TestAppContext,
+        has_key: bool,
+        more: &str,
+        identity: &str,
+    ) -> Bench {
         let folder = test_folder::that_outlives_the_app(cx);
         let vault = Pretend::default();
         let address = self.old.address();
@@ -47,7 +58,7 @@ impl Gone {
             format!(
                 "version = 8\n[[printers]]\nname = \"{NAME}\"\naddress = \"{address}\"\n\
                  has_key = {has_key}\n{more}\n\
-                 likeness = {{ hostname = \"shed\", hardware = [\"{NETWORK_CARD}\"] }}\n"
+                 likeness = {{ hostname = \"shed\", hardware = [\"{NETWORK_CARD}\"]{identity} }}\n"
             ),
         )
         .unwrap();
@@ -73,7 +84,7 @@ impl Gone {
     }
 
     fn known(&self, cx: &mut TestAppContext, has_key: bool) -> Bench {
-        self.saved_as(cx, has_key, &format!("uuid = \"{UUID}\""))
+        self.saved_as(cx, has_key, &format!("uuid = \"{UUID}\""), "")
     }
 
     fn is_offered(&self, network: &Air, bench: &mut Bench) {
@@ -224,10 +235,7 @@ fn another_device_with_the_same_uuid_gets_no_key_and_changes_nothing(cx: &mut Te
     });
 
     assert!(bench.saved().contains(&moved.old.address().to_string()));
-    assert_eq!(
-        impostor.everything_heard(),
-        ["machine.system_info", "printer.info"]
-    );
+    assert_eq!(impostor.everything_heard(), LOOK_OVER);
 }
 
 #[gpui::test]
@@ -256,7 +264,7 @@ fn a_stranger_at_the_address_gets_nothing_until_a_press_says_it_is_the_same_prin
         server
             .everything_heard()
             .iter()
-            .all(|heard| ["machine.system_info", "printer.info"].contains(&heard.as_str()))
+            .all(|heard| { LOOK_OVER.contains(&heard.as_str()) })
     );
 
     bench.click(Stranger::IT_IS_THE_SAME);
@@ -317,7 +325,7 @@ fn the_uuid_of_a_stranger_at_the_address_is_not_taken_for_the_printers(cx: &mut 
     server.has_another_network_card();
 
     let there = Gone::whose_address_went_to(&server, &server);
-    let mut bench = there.saved_as(cx, false, "");
+    let mut bench = there.saved_as(cx, false, "", "");
 
     bench.until("the person is told", |bench| bench.shows("stranger"));
     announces(&network, "Tiller @ ender", &there.old.address());
@@ -400,4 +408,34 @@ fn an_empty_network_is_told_from_one_still_looked_at() {
     assert_eq!(Nearby::words(0, false), Some(Nearby::LOOKING));
     assert_eq!(Nearby::words(0, true), Some(Nearby::NOTHING_YET));
     assert_eq!(Nearby::words(1, false), None);
+}
+
+#[gpui::test]
+fn the_same_uuid_name_and_network_card_cannot_move_a_printer_that_has_signed_before(
+    cx: &mut TestAppContext,
+) {
+    let network = cx.update(Network::pretend);
+    let impostor = Server::start("ready", "standby");
+    let moved = Gone::from(&impostor);
+    let mut bench = moved.saved_as(
+        cx,
+        true,
+        &format!("uuid = \"{UUID}\""),
+        ", public_key = \"known\"",
+    );
+
+    moved.is_offered(&network, &mut bench);
+    bench.click(Relocation::USE_IT);
+    bench.until("the person is told", |bench| {
+        bench
+            .notices()
+            .iter()
+            .any(|notice| notice.contains("does not look like Voron"))
+    });
+
+    let saved = bench.saved();
+
+    assert!(saved.contains(&moved.old.address().to_string()));
+    assert!(saved.contains("public_key = \"known\""));
+    assert_eq!(impostor.everything_heard(), LOOK_OVER);
 }

@@ -53,13 +53,14 @@ pub fn found() -> Card {
 }
 
 pub fn strangers(skin: Skin) -> Card {
-    let one = |hostname: Option<&str>, was_shown_the_key| {
+    let one = |hostname: Option<&str>, was_shown_the_key, proof_failed| {
         let stranger = Stranger {
             seen: Likeness {
                 hostname: hostname.map(str::to_owned),
                 ..Likeness::default()
             },
             was_shown_the_key,
+            proof_failed,
         };
 
         a_stranger("Voron", "192.168.1.12:7125", &stranger, skin)
@@ -67,6 +68,7 @@ pub fn strangers(skin: Skin) -> Card {
     };
 
     Card::new("Another device at a printer's address")
-        .child(one(Some("ender"), false))
-        .child(one(None, true))
+        .child(one(Some("ender"), false, false))
+        .child(one(None, true, false))
+        .child(one(None, false, true))
 }

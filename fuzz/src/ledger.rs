@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use serde_json::Value;
 use tiller_client::{Action, Session};
 
-const ONLY_READS: [&str; 39] = [
+const ONLY_READS: [&str; 40] = [
     "access.login",
     "access.logout",
     "access.refresh_jwt",
@@ -35,6 +35,7 @@ const ONLY_READS: [&str; 39] = [
     "server.job_queue.status",
     "server.temperature_store",
     "server.webcams.list",
+    "tiller.access.prove_identity",
     "tiller.cameras.list",
     "tiller.cameras.options",
     "tiller.files.check",

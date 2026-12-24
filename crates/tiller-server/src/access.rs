@@ -5,6 +5,7 @@ mod error;
 mod moment;
 mod one_shot;
 mod passwords;
+mod proof;
 pub mod random;
 mod roster;
 mod tokens;
@@ -21,7 +22,7 @@ use tiller_config::AccessSection;
 use tiller_protocol::{
     Call as _, Secret,
     calls::{
-        access::{AccessInfo, GetAccessInfo, LogIn, RefreshToken, UserInfo},
+        access::{AccessInfo, GetAccessInfo, LogIn, ProveIdentity, RefreshToken, UserInfo},
         printer::EmergencyStop,
         server::Identify,
     },
@@ -49,7 +50,8 @@ use crate::{ApiError, Limits, ServerError, cloudflare::Voucher};
 pub const SOURCE: &str = "moonraker";
 const CLOUDFLARE: &str = "cloudflare";
 
-const OPEN_TO_ALL: [&str; 4] = [
+const OPEN_TO_ALL: [&str; 5] = [
+    ProveIdentity::METHOD,
     GetAccessInfo::METHOD,
     Identify::METHOD,
     LogIn::METHOD,
@@ -89,6 +91,7 @@ pub struct Access {
     roster: RwLock<Roster>,
     one_shot_tokens: Mutex<OneShotTokens>,
     attempts: Mutex<Attempts>,
+    identity: proof::Identity,
     passwords: Passwords,
     camera_tokens_last: Duration,
     ended: watch::Sender<()>,
@@ -114,6 +117,7 @@ impl Access {
             roster: RwLock::new(Roster::read(store, Secret::new(api_key), 0)?),
             one_shot_tokens: Mutex::new(OneShotTokens::new(limits.one_shot_tokens)),
             attempts: Mutex::default(),
+            identity: proof::Identity::default(),
             passwords: Passwords::new(limits.hashing_per_line, limits.strangers_signing_in),
             camera_tokens_last: limits.camera_addresses_last,
             ended: watch::Sender::default(),
