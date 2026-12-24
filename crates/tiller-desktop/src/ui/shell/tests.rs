@@ -272,6 +272,7 @@ impl Bench {
     fn warm_the_nozzle(&mut self, server: &Server, celsius: f64) {
         server.report(&json!({"extruder": {"temperature": celsius}}));
         self.until("the nozzle warms", |bench| bench.nozzle() == Some(celsius));
+        self.settle();
     }
 
     fn title(&mut self) -> String {
