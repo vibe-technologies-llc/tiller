@@ -16,7 +16,7 @@ tiller-protocol <- tiller-client <- tiller-link
 tiller-gcode    <- tiller-files
 tiller-macros   = klipper/*.cfg, embedded, what is written into their variables, and Klipper's configuration read and
                   changed as text to install them; config + protocol below it
-tiller-server   = camera + config + files + klippy + machine + macros + protocol + store   (tillerd)
+tiller-server   = camera + config + files + gcode + klippy + machine + macros + protocol + store   (tillerd)
 tiller-web      = client + gcode + theme                                  (wasm)
 tiller-desktop  = client + gcode + link + theme                           (tiller)
 tiller-mobile   = client + gcode + link + theme   -> android/, ios/
@@ -34,8 +34,8 @@ tiller-mobile   = client + gcode + link + theme   -> android/, ios/
 - **`tiller-camera`, `tiller-files`, `tiller-machine`, `tiller-store` and `tiller-klippy` do not know each other.** The
   server joins them: which cameras are plugged in reaches `tiller-camera` through its `Finder`.
 - **`tiller-macros` is apart so that its tests' template engine stays out of every binary**, and what installs
-  the macros gets the very files that were tested. In `tiller-gcode` that engine is behind the feature `rendering`, off
-  unless a binary asks for it (`gcode-check.md`).
+  the macros gets the very files that were tested. In `tiller-gcode` that engine is behind the feature `rendering`,
+  which `tillerd` alone turns on, for a program apart (`gcode-check.md`).
 - **Unknown printer objects pass through untouched.** `StatusTree` holds the JSON as it came; a typed
   view (`objects::Heater`) is read out of it where one is needed, and a field Klipper adds breaks nothing.
 

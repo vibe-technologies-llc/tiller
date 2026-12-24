@@ -15,7 +15,10 @@ pub use self::{
     effect::Effect,
     offer::{Offer, Question, Reason},
 };
-use crate::{Channel, FileWork, LightColor, Phase, Printer, format, printer::file_name};
+use crate::{
+    Channel, FileWork, LightColor, Phase, Printer, file_check::AskedCheck, format,
+    printer::file_name,
+};
 
 const MILLIMETRES_A_MINUTE: f64 = 60.0;
 const FULL_FAN: f64 = 255.0;
@@ -477,12 +480,25 @@ impl Action {
             _ => return None,
         };
 
+        let check = self.asked_check(printer);
+
         Some(Question {
             title,
-            consequence: consequence.to_owned(),
+            consequence: check.map_or_else(
+                || consequence.to_owned(),
+                |check| format!("{consequence}\n\n{}", check.words()),
+            ),
             yes: yes.to_owned(),
             no: no.to_owned(),
+            is_provisional: check.is_some_and(AskedCheck::is_awaited),
         })
+    }
+
+    fn asked_check<'a>(&self, printer: &'a Printer) -> Option<&'a AskedCheck> {
+        match self {
+            Self::Start { file } => printer.asked_check().filter(|check| check.is_about(file)),
+            _ => None,
+        }
     }
 }
 

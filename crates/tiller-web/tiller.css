@@ -1152,6 +1152,8 @@ button.row:hover {
 
 .dialog > p {
   color: var(--muted);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 .prices {

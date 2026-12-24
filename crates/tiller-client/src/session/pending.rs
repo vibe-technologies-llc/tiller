@@ -46,6 +46,7 @@ pub enum Step {
     Prices,
     WaitingPower,
     Files(FileReading),
+    FileCheck { file: String },
 }
 
 impl Step {

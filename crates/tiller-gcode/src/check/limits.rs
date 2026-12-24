@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+use serde::Serialize;
 use serde_json::{Map, Value};
 
 const COLDEST_TO_EXTRUDE: f64 = 170.0;
@@ -13,7 +14,7 @@ const EXTRUDER: &str = "extruder";
 const GENERIC_HEATER: &str = "heater_generic";
 const DRIVER: &str = "tmc";
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 pub struct ExtruderLimits {
     pub coldest: f64,
     pub longest_without_printing: f64,
@@ -22,14 +23,14 @@ pub struct ExtruderLimits {
     pub filament_area: f64,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
 pub struct HeaterLimits {
     pub lowest: Option<f64>,
     pub highest: Option<f64>,
     pub extruder: Option<ExtruderLimits>,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize)]
 pub struct Ends {
     pub lowest: Option<f64>,
     pub highest: Option<f64>,
@@ -57,21 +58,21 @@ impl Ends {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 pub enum Area {
     Rectangle([Ends; 2]),
     Circle(f64),
     Unknown,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 pub enum HomingOfZ {
     Upwards,
     Down { at: Option<[f64; 2]> },
     Unknown,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Limits {
     pub heaters: BTreeMap<String, HeaterLimits>,
     pub area: Area,

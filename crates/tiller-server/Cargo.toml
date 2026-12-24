@@ -29,7 +29,7 @@ parking_lot.workspace = true
 percent-encoding.workspace = true
 rsa.workspace = true
 rust-embed.workspace = true
-rustix.workspace = true
+rustix = { workspace = true, features = ["process"] }
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
@@ -38,12 +38,13 @@ thiserror.workspace = true
 tiller-camera.workspace = true
 tiller-config.workspace = true
 tiller-files.workspace = true
+tiller-gcode = { workspace = true, features = ["rendering"] }
 tiller-klippy.workspace = true
 tiller-machine.workspace = true
 tiller-macros.workspace = true
 tiller-protocol.workspace = true
 tiller-store.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["process"] }
 tokio-rustls.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
@@ -53,10 +54,8 @@ webpki-roots.workspace = true
 [dev-dependencies]
 rcgen.workspace = true
 rsa = { workspace = true, features = ["getrandom"] }
-rustix = { workspace = true, features = ["process"] }
 tempfile.workspace = true
 tiller-client.workspace = true
-tiller-gcode.workspace = true
 tiller-sim.workspace = true
 tokio-tungstenite.workspace = true
 zip.workspace = true

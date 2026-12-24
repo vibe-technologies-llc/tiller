@@ -12,7 +12,7 @@ use std::{
 use clap::Parser;
 use tiller_config::{ConfigFile, Overrides};
 use tiller_server::{
-    App, Ended, ListeningAddress, RecentLog, Release, ServerError, healthcheck, serve,
+    App, Ended, ListeningAddress, RecentLog, Release, ServerError, healthcheck, serve, work_apart,
 };
 use tokio::{
     runtime::{Builder, Runtime},
@@ -59,6 +59,8 @@ struct Arguments {
         help = "Ask the tillerd that was started the same way whether it answers, and exit"
     )]
     healthcheck: bool,
+    #[arg(long, hide = true)]
+    work_apart: bool,
 }
 
 impl Arguments {
@@ -72,6 +74,12 @@ impl Arguments {
 }
 
 fn main() -> ExitCode {
+    let arguments = Arguments::parse();
+
+    if arguments.work_apart {
+        return work_apart();
+    }
+
     let filter = EnvFilter::try_from_env("TILLER_LOG").unwrap_or_else(|_| EnvFilter::new("info"));
 
     let log = RecentLog::default();
@@ -82,7 +90,7 @@ fn main() -> ExitCode {
         .with(layer().with_ansi(false).with_writer(log.clone()))
         .init();
 
-    match run(&Arguments::parse(), &log) {
+    match run(&arguments, &log) {
         Ok(()) => ExitCode::SUCCESS,
 
         Err(error) => {

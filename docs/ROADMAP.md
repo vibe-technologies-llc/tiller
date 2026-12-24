@@ -89,15 +89,15 @@ what has to land first. Sections are in the order to work through them, and so a
   slicer and templates, and `accent` is only for what can be pressed. In both. **Done when** a stranger to G-code finds
   how to wait for the bed, puts it into a file and saves it, and a 100 MB file opens without the window freezing, and
   600 °C typed for 60 is caught before it is saved.
-- **[M] Macros tried out by `tillerd`.** The website has no template engine, so it checks a macro only as it stands. `tillerd`
-  turns on `rendering` of `tiller-gcode`, renders the text an editor sends and answers with a `Rendering`; only for who may
-  write the configuration, off the thread that answers others, since a template's memory has no limit. **Done when** a macro whose
-  `G1 Z` comes out past the end of the axis is told in both apps, and one that fills the memory does not take `tillerd` along.
-- **[M] A file checked when it arrives.** `tillerd` runs `tiller_gcode::check` over an upload beside its metadata, with the limits
-  of the printer it serves, and keeps what was found with them; again when the configuration changes. The question before a
-  print names what was found, worst first, and the print can be started all the same. A file never checked says so. In
-  both. **Done when** a file sliced for a larger printer says that it leaves the bed before it is started, and one with nothing
-  found is not called safe.
+- **[S] [needs: The G-code editor] A macro tried out from an editor.** `tillerd` tries a macro out and answers with what it comes out as
+  and what the checks find (`tiller.macros.try_out`), but no app asks yet. The website's editor asks it; beside a
+  stock Moonraker it checks the text only as it stands and says so. **Done when** a macro whose `G1 Z` comes out past the
+  end of the axis is told in both apps.
+- **[S] A macro without `G28` that leaves the axis.** The checks say nothing of `G90` and `G1 Z255` in a macro that does not home first,
+  since an offset may be in force, although a macro that parks seldom homes. **Done when** it is told as possible,
+  and our own macros still have nothing told of them.
+- **[S] Everything a check found, in the apps.** The question before a print names the three worst; the rest, with the
+  explanations, is only in the answer to `tiller.files.check`. **Done when** a file's own page or menu shows it all in both.
 - **[L] Configuration files.** The files page lists, uploads, renames and deletes them; opening one gets an editor that knows
   Klipper's syntax, and offers to restart Klipper after saving. A file changed by somebody else meanwhile is not written
   over unasked. In both. **Done when** `printer.cfg` can be edited and Klipper restarted from it.

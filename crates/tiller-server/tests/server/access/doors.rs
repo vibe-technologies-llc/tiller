@@ -314,6 +314,7 @@ async fn a_restored_backup_brings_back_its_users_and_judges_everybody_again() {
         json!([
             "items",
             "gcode_files",
+            "gcode_checks",
             "jobs",
             "job_details",
             "job_totals",

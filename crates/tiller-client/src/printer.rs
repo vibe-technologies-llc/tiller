@@ -35,7 +35,7 @@ pub use self::{
     pin::Pin,
     thermal::{ExtruderLimits, Heater, Sensor},
 };
-use crate::{Action, Reading, format};
+use crate::{Action, Reading, file_check::AskedCheck, format};
 
 const FINEST_KEPT_OFFSET: f64 = 0.000_5;
 
@@ -45,6 +45,7 @@ pub struct Printer {
     status: StatusTree,
     metadata: Option<FileMetadata>,
     waiting_power: Option<PowerAfterPrint>,
+    asked_check: Option<AskedCheck>,
     heaters: Vec<Heater>,
     sensors: Vec<Sensor>,
     fans: Vec<Fan>,
@@ -194,6 +195,14 @@ impl Printer {
 
     pub fn waiting_power(&self) -> Option<&PowerAfterPrint> {
         self.waiting_power.as_ref()
+    }
+
+    pub(crate) fn asked_check(&self) -> Option<&AskedCheck> {
+        self.asked_check.as_ref()
+    }
+
+    pub(crate) fn asked_check_mut(&mut self) -> &mut Option<AskedCheck> {
+        &mut self.asked_check
     }
 
     pub fn is_paused(&self) -> bool {

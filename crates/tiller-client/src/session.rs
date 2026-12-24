@@ -14,6 +14,7 @@ use tiller_protocol::{
     Call, ErrorCode, Id, Incoming, KlippyState, Notification, Request, Response, RpcError,
     calls::{
         access::{LogIn, RefreshToken},
+        checks::CheckFile,
         database::{DeleteItem, GetItem, PostItem},
         files::{GetDirectory, GetMetadata, ListRoots},
         history::{DeleteJob, GetJob, GetJobTotals, ListJobs},
@@ -44,6 +45,7 @@ use crate::{
     SessionError, SessionOptions, TemperatureHistory, Ticket, Topic, Ways,
     action::Order,
     console::Origin,
+    file_check::AskedCheck,
     files::{Batch, FileReading, Task},
     prices::{NAMESPACE, Prices, Write},
     reply::Reply,
@@ -115,6 +117,7 @@ pub struct Session {
     file_work: Vec<Batch>,
     typed: HashMap<i64, u64>,
     help: BTreeMap<String, String>,
+    serves_no_checks: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -211,6 +214,7 @@ impl Session {
             file_work: Vec::new(),
             typed: HashMap::new(),
             help: BTreeMap::new(),
+            serves_no_checks: false,
             options,
         }
     }
@@ -405,6 +409,7 @@ impl Session {
         self.server = None;
         self.host = None;
         self.refusal = None;
+        self.serves_no_checks = false;
 
         for (id, pending) in self.pending.take_all() {
             match pending {
@@ -504,6 +509,10 @@ impl Session {
             Offer::Refused(reason) => return Err(SessionError::NotOffered(reason)),
 
             Offer::Ask(question) if agreed_to != Some(&question) => {
+                self.look_up_the_check(action);
+
+                let question = self.offer(action).question().cloned().unwrap_or(question);
+
                 return Err(SessionError::NotAgreedTo(question));
             }
 
@@ -549,6 +558,61 @@ impl Session {
             Order::SaveConfig(save) if self.has_component(TILLER) => self.call(&save),
             Order::SaveConfig(save) => self.save_by_script(now, save),
             Order::CallOffPower => self.call(&CallOffPower {}),
+        }
+    }
+
+    fn look_up_the_check(&mut self, action: &Action) {
+        let Action::Start { file } = action else {
+            return;
+        };
+
+        if !self.has_component(TILLER) || self.serves_no_checks {
+            return;
+        }
+
+        let asked = self.printer.asked_check_mut();
+
+        if asked.as_ref().is_none_or(|asked| !asked.is_about(file)) {
+            *asked = Some(AskedCheck::about(file));
+        }
+
+        self.ask_for_the_check();
+    }
+
+    fn ask_for_the_check(&mut self) {
+        let Some(asked) = self.printer.asked_check_mut() else {
+            return;
+        };
+
+        asked.is_asked_for();
+
+        let file = asked.file().to_owned();
+        let call = CheckFile {
+            filename: file.clone(),
+        };
+
+        self.ask(&call, Step::FileCheck { file });
+        self.changes.note(Topic::Checks);
+    }
+
+    fn took_the_check(&mut self, file: &str, answer: Result<Value, RpcError>) {
+        let asked = self.printer.asked_check_mut();
+
+        let answer = match reply_to::<CheckFile>(answer) {
+            Reply::Told(check) => Ok(check),
+            Reply::Failed(words) => Err(words),
+
+            Reply::NotServed => {
+                *asked = None;
+                self.serves_no_checks = true;
+                self.changes.note(Topic::Checks);
+                return;
+            }
+        };
+
+        if let Some(asked) = asked.as_mut().filter(|asked| asked.is_about(file)) {
+            asked.took(answer);
+            self.changes.note(Topic::Checks);
         }
     }
 
@@ -1031,6 +1095,23 @@ impl Session {
                 self.change_prints(|prints| prints.follow_a_file(&change));
                 self.change_files(|files| files.follow(&change));
                 self.read_the_files();
+
+                if let Some(asked) = self.printer.asked_check_mut()
+                    && asked.is_touched_by(&change)
+                {
+                    asked.starts_over();
+                    self.ask_for_the_check();
+                }
+            }
+
+            Notification::FileChecked { check } => {
+                if self
+                    .printer
+                    .asked_check()
+                    .is_some_and(|asked| asked.is_about(&check.filename))
+                {
+                    self.ask_for_the_check();
+                }
             }
 
             Notification::WaitingPowerChanged { now } => self.set_waiting_power(now.waiting),
@@ -1124,6 +1205,8 @@ impl Session {
             }
 
             Step::WaitingPower => self.took_the_waiting_power(heard::<GetWaitingPower>(answer)),
+
+            Step::FileCheck { file } => self.took_the_check(&file, answer),
 
             Step::LogIn => self.took_the_login(heard::<LogIn>(answer)),
             Step::Renew => self.took_a_new_token(heard::<RefreshToken>(answer)),

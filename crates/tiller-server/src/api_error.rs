@@ -17,8 +17,8 @@ use tiller_protocol::calls::{cameras::NameError, timelapse::TimelapseOutOfRange}
 use tiller_store::StoreError;
 
 use crate::{
-    AccessError, CurrentPrint, DoorError, NamedPathError, NoticeError, StreamerError, UnseenPrint,
-    multipart::MultipartError, params::ParamsError,
+    AccessError, ApartError, CurrentPrint, DoorError, NamedPathError, NoticeError, StreamerError,
+    UnseenPrint, multipart::MultipartError, params::ParamsError,
 };
 
 #[derive(Debug, Error)]
@@ -172,6 +172,10 @@ pub enum ApiError {
     TimelapseOutOfRange(#[from] TimelapseOutOfRange),
     #[error("the time-lapse setting '{0}' is too long")]
     TimelapseTextTooLong(&'static str),
+    #[error("the macro was not tried out, since {}", in_full(.0))]
+    MacroNotTriedOut(#[source] ApartError),
+    #[error("a macro to be tried out has {0} bytes at most")]
+    MacroTooLong(usize),
     #[error("Invalid job uid: {0}")]
     JobMissing(String),
     #[error("Invalid `order` value: {0}")]
@@ -284,6 +288,7 @@ impl ApiError {
             | Self::CameraName(_)
             | Self::TimelapseOutOfRange(_)
             | Self::TimelapseTextTooLong(_)
+            | Self::MacroTooLong(_)
             | Self::InvalidOrder(_)
             | Self::TotalsDuringAJob
             | Self::FileToQueueMissing(_)
@@ -317,6 +322,7 @@ impl ApiError {
             }
 
             Self::Camera(error) => status_of_camera(error),
+            Self::MacroNotTriedOut(error) => error.status(),
             Self::Form(error) => status_of_form(error),
             Self::Files(error) => status_of_files(error),
             Self::Machine(error) => status_of_machine(error),

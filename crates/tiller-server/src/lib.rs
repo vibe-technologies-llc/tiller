@@ -2,11 +2,13 @@ mod access;
 mod agents;
 mod announcements;
 mod answered;
+mod apart;
 mod api_error;
 mod app;
 mod arguments;
 mod caller;
 mod cameras;
+mod checks;
 mod cloudflare;
 mod components;
 mod connection;
@@ -49,6 +51,7 @@ mod webcams;
 
 pub use self::{
     access::{Access, AccessError, Moment, Purpose, Refusal, Session, Verified, Visitor},
+    apart::{ApartError, work_apart},
     api_error::ApiError,
     app::App,
     cameras::streamers::NamedPathError,

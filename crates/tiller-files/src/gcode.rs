@@ -1,3 +1,5 @@
+use std::fs::File;
+
 use tiller_gcode::{GcodeError, Metadata, miniature_of, read_metadata};
 
 use crate::{
@@ -43,6 +45,36 @@ impl Files {
                 size: info.size,
                 modified: info.modified,
             }))
+    }
+
+    pub fn open_gcode(
+        &self,
+        path: &RelativePath,
+    ) -> Result<Option<(FileVersion, File)>, FilesError> {
+        if !is_readable_gcode(path) {
+            return Ok(None);
+        }
+
+        let address = Address::new(GCODE_ROOT, path.clone());
+        let found = self
+            .find(&address)?
+            .filter(|found| found.handle.is_file() && found.info().size > 0);
+
+        let Some(found) = found else {
+            return Ok(None);
+        };
+
+        let info = found.info();
+        let version = FileVersion {
+            size: info.size,
+            modified: info.modified,
+        };
+        let file = found
+            .handle
+            .read()
+            .map_err(FilesError::at(address.to_string()))?;
+
+        Ok(Some((version, file)))
     }
 
     pub fn read_gcode(&self, path: &RelativePath) -> Result<Option<GcodeReading>, FilesError> {

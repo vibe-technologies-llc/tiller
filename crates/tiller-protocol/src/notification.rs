@@ -8,6 +8,7 @@ use crate::{
         access::Username,
         announcements::{AnnouncementId, AnnouncementsChanged},
         cameras::CamerasChanged,
+        checks::FileChecked,
         extensions::AgentEvent,
         files::FileChange,
         history::HistoryChange,
@@ -38,6 +39,7 @@ pub enum Notification {
     WebcamsChanged { list: WebcamList },
     CamerasChanged { change: CamerasChanged },
     WaitingPowerChanged { now: WaitingPower },
+    FileChecked { check: FileChecked },
     Timelapse { event: TimelapseEvent },
     AgentEvent { event: AgentEvent },
     AnnouncementsChanged { change: AnnouncementsChanged },
@@ -76,6 +78,7 @@ const SERVICE_STATE_CHANGED: &str = "notify_service_state_changed";
 const WEBCAMS_CHANGED: &str = "notify_webcams_changed";
 const CAMERAS_CHANGED: &str = "notify_tiller_cameras_changed";
 const WAITING_POWER_CHANGED: &str = "notify_tiller_power_waiting_changed";
+const FILE_CHECKED: &str = "notify_tiller_file_checked";
 const TIMELAPSE_EVENT: &str = "notify_timelapse_event";
 const AGENT_EVENT: &str = "notify_agent_event";
 const ANNOUNCEMENT_UPDATE: &str = "notify_announcement_update";
@@ -146,6 +149,10 @@ impl Notification {
                 now: argument(method, &params, 0)?,
             },
 
+            FILE_CHECKED => Self::FileChecked {
+                check: argument(method, &params, 0)?,
+            },
+
             TIMELAPSE_EVENT => Self::Timelapse {
                 event: argument(method, &params, 0)?,
             },
@@ -192,6 +199,7 @@ impl Notification {
             Self::WebcamsChanged { .. } => WEBCAMS_CHANGED,
             Self::CamerasChanged { .. } => CAMERAS_CHANGED,
             Self::WaitingPowerChanged { .. } => WAITING_POWER_CHANGED,
+            Self::FileChecked { .. } => FILE_CHECKED,
             Self::Timelapse { .. } => TIMELAPSE_EVENT,
             Self::AgentEvent { .. } => AGENT_EVENT,
             Self::AnnouncementsChanged { .. } => ANNOUNCEMENT_UPDATE,
@@ -220,6 +228,7 @@ impl Notification {
             Self::WebcamsChanged { list } => json!([list]),
             Self::CamerasChanged { change } => json!([change]),
             Self::WaitingPowerChanged { now } => json!([now]),
+            Self::FileChecked { check } => json!([check]),
             Self::Timelapse { event } => json!([event]),
             Self::AgentEvent { event } => json!([event]),
             Self::AnnouncementsChanged { change } => json!([change]),
@@ -255,7 +264,10 @@ fn argument<T: DeserializeOwned>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::calls::power::{PowerAfterPrint, PowerChange};
+    use crate::calls::{
+        checks::CheckStanding,
+        power::{PowerAfterPrint, PowerChange},
+    };
 
     #[test]
     fn a_notification_survives_the_wire() {
@@ -280,6 +292,12 @@ mod tests {
                         change: PowerChange::Shutdown,
                         filename: "parts/benchy.gcode".to_owned(),
                     }),
+                },
+            },
+            Notification::FileChecked {
+                check: FileChecked {
+                    filename: "parts/benchy.gcode".to_owned(),
+                    standing: CheckStanding::Checked,
                 },
             },
             Notification::Unrecognised {

@@ -56,6 +56,8 @@ paths:
 - **What saves without a client to tell of it tries again itself**, every `Limits::save_again_after`: `print/follow.rs`,
   the history, the job queue, the time-lapse's recordings, what notices told, and the metadata, images, packages and Klipper's folders of the files component. An
   answer that a save failed means that nobody knows what is on disk.
+- **What may take all the memory or time it gets is done by a program apart** (`apart.rs`), `tillerd` started again with a hidden
+  argument: checking G-code and trying macros out (`gcode-check.md`).
 - **The website is embedded** by `web.rs` from `dist/web` in a release build and read from there while
   developing. An unknown path under an API prefix is a 404, any other gets `index.html`.
 

@@ -19,6 +19,7 @@ use tokio::time::{MissedTickBehavior, interval, sleep};
 use crate::{App, RecentLog, WayOut};
 
 const SAMPLES_BETWEEN_THROTTLE_CHECKS: u32 = 10;
+const THE_PROGRAM_THAT_RUNS: &str = "/proc/self/exe";
 const BEFORE_FOLLOWING_AGAIN: Duration = Duration::from_secs(10);
 
 pub struct Host {
@@ -27,6 +28,7 @@ pub struct Host {
     log: RecentLog,
     way_out: WayOut,
     has_the_usual_programs: bool,
+    own_program: Option<PathBuf>,
     started: Instant,
 }
 
@@ -38,6 +40,7 @@ impl Host {
             log: RecentLog::default(),
             way_out: WayOut::Nowhere,
             has_the_usual_programs: true,
+            own_program: None,
             started: Instant::now(),
         }
     }
@@ -68,6 +71,18 @@ impl Host {
         }
     }
 
+    #[must_use]
+    pub fn with_own_program(self, own_program: PathBuf) -> Self {
+        Self {
+            own_program: Some(own_program),
+            ..self
+        }
+    }
+
+    pub(crate) fn own_program(&self) -> Option<&Path> {
+        self.own_program.as_deref()
+    }
+
     pub(crate) fn programs(&self, looked_in_first: Option<&Path>) -> Programs {
         if self.has_the_usual_programs {
             Programs::usual(looked_in_first)
@@ -91,6 +106,7 @@ impl Host {
             log: RecentLog::default(),
             way_out: WayOut::Internet,
             has_the_usual_programs: true,
+            own_program: Some(PathBuf::from(THE_PROGRAM_THAT_RUNS)),
             started,
         }
     }

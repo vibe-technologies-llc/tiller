@@ -2,6 +2,7 @@ mod beside;
 mod follow;
 mod memory;
 mod purge;
+mod quiet;
 pub mod recorder;
 mod sight;
 mod starting;
@@ -30,7 +31,6 @@ use tokio::{
     time::timeout,
 };
 
-pub(crate) use self::beside::{klippers_beside_ours, refuse_if_one_prints};
 use self::memory::{Memory, Told};
 pub use self::{
     beside::UnseenPrint,
@@ -38,6 +38,10 @@ pub use self::{
     memory::is_one_file_to_klipper,
     sight::{Reading, Sight},
     starting::{ToPrint, command_printing, start_file},
+};
+pub(crate) use self::{
+    beside::{klippers_beside_ours, refuse_if_one_prints},
+    quiet::{prints_nothing, until_a_print_begins, until_nothing_prints},
 };
 use crate::{ApiError, files::GCODES};
 

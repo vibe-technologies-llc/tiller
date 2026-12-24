@@ -122,6 +122,7 @@ mod tests {
                 consequence: String::new(),
                 yes: String::new(),
                 no: String::new(),
+                is_provisional: false,
             }),
         );
 

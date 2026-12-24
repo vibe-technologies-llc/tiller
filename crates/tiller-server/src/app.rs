@@ -11,6 +11,7 @@ use crate::{
     access::Purpose,
     agents::Agents,
     cameras::{CameraWork, streamers::refuse_unfit_paths},
+    checks::Checks,
     cloudflare::CloudflareDoor,
     components::{self, PutOff},
     data_store::DataStore,
@@ -41,6 +42,7 @@ struct Shared {
     agents: Agents,
     files: FileWork,
     gcodes: GcodeWork,
+    checks: Checks,
     store: StoreWork,
     data_store: DataStore,
     host: Host,
@@ -112,6 +114,7 @@ impl App {
             cameras: CameraWork::new(&file.config.cameras, &host, &store, &limits)?,
             host,
             gcodes: GcodeWork::new(&limits),
+            checks: Checks::new(&limits),
             print,
             job_queue: JobQueue::new(
                 &file.config.job_queue,
@@ -173,6 +176,10 @@ impl App {
 
     pub fn gcodes(&self) -> &GcodeWork {
         &self.0.gcodes
+    }
+
+    pub(crate) fn checks(&self) -> &Checks {
+        &self.0.checks
     }
 
     pub fn store(&self) -> &StoreWork {

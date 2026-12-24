@@ -8,6 +8,7 @@ pub struct ShownQuestion {
     pub consequence: String,
     pub yes: String,
     pub no: String,
+    pub is_provisional: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -49,6 +50,7 @@ impl From<ShownQuestion> for Question {
             consequence: shown.consequence,
             yes: shown.yes,
             no: shown.no,
+            is_provisional: shown.is_provisional,
         }
     }
 }
@@ -60,6 +62,7 @@ impl From<Question> for ShownQuestion {
             consequence: question.consequence,
             yes: question.yes,
             no: question.no,
+            is_provisional: question.is_provisional,
         }
     }
 }

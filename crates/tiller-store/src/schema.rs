@@ -4,11 +4,11 @@ use redb::{
 };
 
 use crate::{
-    StoreError, gcode_file::GcodeRow, job::LastJobRow, last_print::LastPrintRow,
-    stopped_klipper::StoppedKlipperRow,
+    StoreError, gcode_check::GcodeCheckRow, gcode_file::GcodeRow, job::LastJobRow,
+    last_print::LastPrintRow, stopped_klipper::StoppedKlipperRow,
 };
 
-pub const SCHEMA: u32 = 7;
+pub const SCHEMA: u32 = 8;
 
 pub(crate) const ABOUT: TableDefinition<&str, u32> = TableDefinition::new("about");
 pub(crate) const SCHEMA_KEY: &str = "schema";
@@ -24,6 +24,8 @@ pub(crate) const LAST_JOB: TableDefinition<(), LastJobRow> = TableDefinition::ne
 pub(crate) const JOB_QUEUE: TableDefinition<(), &[u8]> = TableDefinition::new("job_queue");
 pub(crate) const STOPPED_KLIPPER: TableDefinition<(), StoppedKlipperRow> =
     TableDefinition::new("stopped_klipper");
+pub(crate) const GCODE_CHECKS: TableDefinition<u128, GcodeCheckRow> =
+    TableDefinition::new("gcode_checks");
 
 type Step = fn(&WriteTransaction) -> Result<(), StoreError>;
 
@@ -35,6 +37,7 @@ const STEPS: [Step; SCHEMA as usize] = [
     make_jobs,
     make_job_queue,
     make_stopped_klipper,
+    make_gcode_checks,
 ];
 
 pub(crate) fn upgrade(write: &WriteTransaction, found: u32) -> Result<(), StoreError> {
@@ -90,6 +93,12 @@ fn make_stopped_klipper(write: &WriteTransaction) -> Result<(), StoreError> {
     Ok(())
 }
 
+fn make_gcode_checks(write: &WriteTransaction) -> Result<(), StoreError> {
+    write.open_table(GCODE_CHECKS)?;
+
+    Ok(())
+}
+
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Knows {
     pub accounts: bool,
@@ -110,7 +119,11 @@ pub(crate) fn replace_all_but_about(
 ) -> Result<Vec<String>, StoreError> {
     empty(to, LAST_PRINT)?;
 
-    let mut tables = vec![replace(to, from, ITEMS)?, replace(to, from, GCODE_FILES)?];
+    let mut tables = vec![
+        replace(to, from, ITEMS)?,
+        replace(to, from, GCODE_FILES)?,
+        replace(to, from, GCODE_CHECKS)?,
+    ];
 
     if source.jobs {
         tables.extend([

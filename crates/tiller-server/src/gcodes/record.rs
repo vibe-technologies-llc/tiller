@@ -158,6 +158,14 @@ impl Record {
         ))
     }
 
+    pub fn uuid(&self) -> u128 {
+        self.file.uuid
+    }
+
+    pub fn version(&self) -> FileVersion {
+        self.version
+    }
+
     pub fn pictures_with_those_kept_out(&self) -> Vec<Picture> {
         kept_in(&self.file).map_or_default(|kept| [kept.pictures, kept.kept_out].concat())
     }

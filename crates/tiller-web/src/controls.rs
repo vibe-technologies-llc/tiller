@@ -1,5 +1,5 @@
 use leptos::prelude::*;
-use tiller_client::{Action, Question};
+use tiller_client::{Action, Question, Topic};
 
 use crate::{
     link::{Feed, Link, Outcome, Press, Sent, expect_link},
@@ -49,6 +49,21 @@ impl Controls {
     pub fn question(self) -> Option<Question> {
         self.asked
             .with_untracked(|asked| Some(asked.as_ref()?.question.clone()))
+    }
+
+    fn show_what_was_looked_up(self, now: Option<Question>) {
+        let shown = self
+            .asked
+            .get_untracked()
+            .filter(|asked| asked.question.is_provisional);
+
+        let Some(shown) = shown else {
+            return;
+        };
+
+        if let Some(question) = now.filter(|now| *now != shown.question) {
+            self.asked.set(Some(Asked { question, ..shown }));
+        }
     }
 
     pub fn answer_yes(self) {
@@ -125,6 +140,12 @@ pub fn Confirmation() -> impl IntoView {
         })
     });
 
+    let looked_up = link.follow(Feed::Topic(Topic::Checks), move |session| {
+        asked.with(|asked| session.offer(&asked.as_ref()?.action).question().cloned())
+    });
+
+    Effect::new(move |_| controls.show_what_was_looked_up(looked_up.get()));
+
     let dialog = move || {
         asked.get().map(|Asked { question, .. }| {
             let consequence = question.consequence;
@@ -185,5 +206,35 @@ mod tests {
         assert_eq!(bench.answer_everything()[0].0, "printer.print.cancel");
         assert_eq!(controls.question(), None);
         assert!(sent.read_untracked().is_some());
+    }
+
+    #[test]
+    fn what_was_looked_up_takes_the_place_of_the_question_that_waits_for_it() {
+        let bench = Bench::beside_tillerd(json!({
+            "print_stats": {"filename": "", "state": "standby"},
+            "virtual_sdcard": {"progress": 0.0}
+        }));
+        let controls = Controls::new(bench.link);
+        let start = Action::Start {
+            file: "benchy.gcode".to_owned(),
+        };
+
+        controls.press(&start, RwSignal::new(None));
+
+        let at_first = controls.question().unwrap();
+        let asked = bench.answer_everything();
+
+        let looked_up = bench
+            .link
+            .read(|session| session.offer(&start).question().cloned());
+
+        controls.show_what_was_looked_up(looked_up);
+
+        let then = controls.question().unwrap();
+
+        assert!(at_first.is_provisional);
+        assert_eq!(asked[0].0, "tiller.files.check");
+        assert!(!then.is_provisional);
+        assert!(then.consequence.contains("is not known"));
     }
 }

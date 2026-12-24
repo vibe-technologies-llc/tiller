@@ -131,6 +131,9 @@ paths:
 - What cannot be stored or written is still answered. An empty file, a `.ufp` still packed and anything else have no
   metadata: 404.
 
+- **What the check of a G-code file found** hangs on its record's uuid (`gcode_checks`, `gcode-check.md`): it goes along with a move and is
+  gone with the record.
+
 ## Packages
 
 - **A `.ufp` uploaded to `gcodes` is unpacked as it arrives** (`package.rs`) into `<name>.gcode`, and the package is

@@ -13,6 +13,7 @@ mod credential;
 mod dial;
 mod error;
 mod facts;
+mod file_check;
 mod files;
 pub mod format;
 mod history;

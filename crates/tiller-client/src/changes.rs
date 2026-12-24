@@ -20,6 +20,7 @@ pub enum Topic {
     Files,
     Ways,
     Power,
+    Checks,
 }
 
 #[derive(Clone, Debug)]

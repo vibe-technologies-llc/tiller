@@ -1,6 +1,11 @@
+use std::collections::BTreeSet;
+
 use redb::{ReadableDatabase as _, ReadableTable as _};
 
-use crate::{Store, StoreError, schema::GCODE_FILES};
+use crate::{
+    Store, StoreError,
+    schema::{GCODE_CHECKS, GCODE_FILES},
+};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct GcodeStamp {
@@ -98,10 +103,14 @@ impl Store {
 
         {
             let mut files = write.open_table(GCODE_FILES)?;
+            let mut checks = write.open_table(GCODE_CHECKS)?;
+
+            let mut replaced = BTreeSet::new();
+            let mut kept = BTreeSet::new();
 
             for (path, file) in changes {
                 let Some(GcodeFile { stamp, uuid, json }) = file else {
-                    files.remove(path.as_str())?;
+                    replaced.extend(files.remove(path.as_str())?.map(|row| row.value().3));
                     continue;
                 };
 
@@ -112,16 +121,20 @@ impl Store {
                     });
                 }
 
-                files.insert(
-                    path.as_str(),
-                    (
-                        stamp.reader,
-                        stamp.size,
-                        stamp.modified,
-                        *uuid,
-                        json.as_slice(),
-                    ),
-                )?;
+                let row = (
+                    stamp.reader,
+                    stamp.size,
+                    stamp.modified,
+                    *uuid,
+                    json.as_slice(),
+                );
+
+                replaced.extend(files.insert(path.as_str(), row)?.map(|row| row.value().3));
+                kept.insert(*uuid);
+            }
+
+            for gone in replaced.difference(&kept) {
+                checks.remove(gone)?;
             }
         }
 

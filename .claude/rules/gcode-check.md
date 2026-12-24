@@ -4,6 +4,13 @@ paths:
   - "crates/tiller-gcode/src/check/**"
   - "crates/tiller-gcode/tests/check/**"
   - "crates/tiller-macros/tests/purge/checked.rs"
+  - "crates/tiller-server/src/apart.rs"
+  - "crates/tiller-server/src/apart/**"
+  - "crates/tiller-server/src/checks.rs"
+  - "crates/tiller-server/src/checks/**"
+  - "crates/tiller-server/src/components/files/checks.rs"
+  - "crates/tiller-server/src/components/macros/**"
+  - "crates/tiller-client/src/file_check.rs"
 ---
 
 # Checking G-code before it runs
@@ -61,11 +68,48 @@ keeps nothing and sends nothing. `check_file` takes a reader, `Checker` takes pi
 - **`Rendering` is plain data**, so an app may get it from elsewhere. `render_macro` makes it with `minijinja`, behind the feature
   `rendering`: no parameters, the macro's own variables, a pretend printer that is homed, hot and idle.
 - **The website does not render.** `minijinja` would add 540 KB to its wasm, 200 KB as sent. The checks without it add 170 KB
-  and 70 KB. No binary turns the feature on so far; the tests of `tiller-macros` do.
+  and 70 KB. `tillerd` alone turns the feature on and tries a macro out for whoever asks (`tiller.macros.try_out`); so do the tests of
+  `tiller-macros`.
 - **What is undefined stops the rendering** instead of leaving a hole in a line, and then only what stands plainly is checked and
   the report says why. What `minijinja` cannot read is only possibly broken: Jinja2 may.
-- **The steps of a template are limited, its memory is not.** Render only what the printer's owner wrote.
+- **The steps of a template are limited, its memory is not.** Whoever renders bounds the memory from outside, as `tillerd` does
+  below, or renders only what the printer's owner wrote.
 - `gcode` for `check_macro` and `render_macro` is the text as Klipper has it or as the configuration has it, comments included.
+
+## In `tillerd`
+
+- **`VERSION` in `check.rs` is raised with every change of what the checks say**, or files keep the report of the older ones.
+- **Files and macros are checked in a program of its own** (`apart.rs`): `tillerd` itself with the hidden `--work-apart`, which reads an
+  errand on its standard input, a line of JSON and then the file, and answers with JSON. A template that fills the memory, or a
+  fault of the checker, ends that program and not `tillerd`. `main.rs` turns to it before anything else: no store, no
+  configuration, no socket, no D-Bus, no log. A test holds that.
+- **It bounds itself first**: 64 MiB of data (`RLIMIT_DATA`), the lowest priority, no core dump, and it ends with `tillerd`. `Limits` holds the
+  time for a file and for a macro and the length of an answer. What ended it is an `ApartError`, told in words.
+- **It is started from `/proc/self/exe`**, which is still the running version after a package replaced the file. A `Host` without its own
+  program (`Host::new`) checks nothing; a test gives it one with `with_own_program`.
+- **A file is checked after its metadata is kept**, one at a time, the one asked about last first, so neither the metadata nor the answer
+  to an upload waits. Checked unasked are files that arrive or change, and the newest `Limits::newest_files_checked_unasked` when
+  the configuration changed or a look-over read something. An older file is checked once somebody asks about it: hundreds of
+  them would keep a Pi busy for hours.
+- **Not while a print is on**, ours or another's on this host: Klipper needs the processor for its timing, and reading the card
+  competes with the print's own file. A check that is under way is ended as soon as a print begins and done again from the start.
+- **A report counts for three things**: the file (its record's uuid), the checker's `VERSION`, and the fingerprint of what the checks read
+  out of the configuration (`Printer`). So a changed PID value checks nothing anew, a new macro or a shorter axis does. The configuration is read from
+  Klipper each time it gets ready; while it is away the last one known counts.
+- **A check that failed is kept in memory only** and not tried again until the file or the configuration changes, or `tillerd` restarts.
+- **`tiller.files.check` answers the report or how it stands** (`CheckStanding`), and asking puts the file in line.
+  `notify_tiller_file_checked` says that one is done, without the report. A missing file is a 400: a 404 becomes "method not found", by
+  which an app knows a server without checks.
+- **Nothing found ever keeps a print from starting**, in `tillerd` or in an app.
+
+## In the question before a print
+
+- **`Session::press` on `Action::Start` looks the check up**, where the component `tiller` is, and the question carries it
+  (`file_check.rs`): the three worst with their lines, "and N more", or in words that nothing was found, or that it was not checked and why.
+  A server without the call, a stock Moonraker above all, is not spoken of.
+- **`Question::is_provisional` while that answer is awaited**, a moment as a rule. Only then may an app put the new question in the place
+  of the one shown. What is found later, or changes, is asked anew at the yes, as with any question (`apps.md`): a text must not
+  change under a finger. The yes is taken without the answer too, since no print waits for a check.
 
 ## Tests
 

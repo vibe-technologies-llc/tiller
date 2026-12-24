@@ -32,6 +32,9 @@ exposes; everything with a shape of its own gets its own table in `schema.rs`.
 
 - `gcode_files` maps a path in `gcodes` to the file's stamp, uuid and metadata as JSON. The highest bit of the stamp's reader
   says that images are owed (files.md).
+- `gcode_checks` maps the uuid of a record in `gcode_files` to what its check found, as JSON, with the checker's version and the
+  fingerprint of the printer it was made for (`gcode-check.md`). `keep_gcode_files` drops the row of a uuid that is gone. It is in the
+  backups, like the files' records.
 - `last_print` holds one row while a print is on: its file, Klipper's process, and since when Klipper is out of reach.
   One that was let go stays, over by any clock, until Klipper speaks (server.md).
 - `job_queue` holds one row, the queued jobs in their order as JSON: a field added later needs a default and no step. A job handed

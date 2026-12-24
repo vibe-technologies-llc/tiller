@@ -1,4 +1,5 @@
 mod announce;
+mod checks;
 mod download;
 mod klipper;
 mod metadata;
@@ -21,11 +22,14 @@ use tiller_files::{
 };
 use tiller_protocol::{
     Call,
-    calls::files::{
-        CopyFile, CreateDirectory, DeleteDirectory, DeleteFile, Directory, DirectoryEntry,
-        DiskUsage, FileAction, FileChange, FileEntry, FileRoot, GcodeDetails, GcodeMetadata,
-        GetDirectory, GetMetadata, ListFiles, ListRoots, ListThumbnails, ListedFile, MoveFile,
-        RootInfo, ScanMetadata, ThumbnailDetails, ZipFiles, Zipped,
+    calls::{
+        checks::CheckFile,
+        files::{
+            CopyFile, CreateDirectory, DeleteDirectory, DeleteFile, Directory, DirectoryEntry,
+            DiskUsage, FileAction, FileChange, FileEntry, FileRoot, GcodeDetails, GcodeMetadata,
+            GetDirectory, GetMetadata, ListFiles, ListRoots, ListThumbnails, ListedFile, MoveFile,
+            RootInfo, ScanMetadata, ThumbnailDetails, ZipFiles, Zipped,
+        },
     },
 };
 
@@ -99,11 +103,17 @@ pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
         Some(Route::get("/server/files/thumbnails")),
         thumbnails,
     )?;
+    registry.add(
+        CheckFile::METHOD,
+        Some(Route::post("/tiller/files/check")),
+        checks::check,
+    )?;
     registry.add(DeleteFile::METHOD, None, delete_file)
 }
 
 pub async fn run(app: &App) -> Infallible {
     tokio::select! {
+        never = checks::run(app) => never,
         never = watch::watch(app) => never,
         never = klipper::follow(app) => never,
         never = metadata::look_over(app) => never,

@@ -337,10 +337,13 @@ pub async fn follow(app: &App, change: &FileChange) {
         }
 
         FileAction::CreateFile | FileAction::ModifyFile | FileAction::MoveFile => {
-            if let Err(error) =
-                gcode_at(app, &here, Reading::IfChanged, Urgency::SomeoneWaits).await
-            {
-                tracing::warn!(%error, file = %here, "a file's metadata was not read");
+            match gcode_at(app, &here, Reading::IfChanged, Urgency::SomeoneWaits).await {
+                Ok(Some(_)) => app.checks().want(here),
+                Ok(None) => {}
+
+                Err(error) => {
+                    tracing::warn!(%error, file = %here, "a file's metadata was not read");
+                }
             }
         }
 
@@ -461,6 +464,7 @@ pub async fn look_over(app: &App) -> Infallible {
 
             Ok(read) => {
                 tracing::info!(read, "read the metadata of files found");
+                app.checks().look_over();
                 announce_root(app, GCODES).await;
             }
 

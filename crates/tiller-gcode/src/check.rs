@@ -30,3 +30,5 @@ pub use self::{
     problem::{ArcTrouble, Axis, HeatBound, Problem, TemplateTrouble},
     report::{Looked, Report, TriedOut},
 };
+
+pub const VERSION: u32 = 1;

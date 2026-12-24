@@ -420,6 +420,7 @@ impl FileWork {
             consequence,
             yes: yes.to_owned(),
             no: no.to_owned(),
+            is_provisional: false,
         })
     }
 }

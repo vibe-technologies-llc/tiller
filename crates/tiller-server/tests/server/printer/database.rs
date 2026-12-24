@@ -117,6 +117,7 @@ async fn the_documented_calls_work_over_http() {
                 "restored_tables": [
                     "items",
                     "gcode_files",
+                    "gcode_checks",
                     "jobs",
                     "job_details",
                     "job_totals",

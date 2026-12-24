@@ -16,6 +16,7 @@ pub struct Question {
     pub consequence: String,
     pub yes: String,
     pub no: String,
+    pub is_provisional: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]

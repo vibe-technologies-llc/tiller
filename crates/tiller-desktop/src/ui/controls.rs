@@ -1,11 +1,11 @@
 use gpui::{
-    App, Context, Entity, FocusHandle, IntoElement, Render, SharedString, Task, Window, div,
-    prelude::*, px,
+    App, Context, Entity, FocusHandle, IntoElement, Render, SharedString, Subscription, Task,
+    Window, div, prelude::*, px,
 };
-use tiller_client::{Action, Question, Step};
+use tiller_client::{Action, Changes, Question, Step, Topic};
 
 use crate::{
-    connection::{Answer, Connection, Feed, Press, Watch},
+    connection::{Answer, Connection, Feed, Heard, Press, Watch},
     ui::{
         overlays::Overlays,
         parts::button::{Button, Look},
@@ -39,6 +39,7 @@ struct Confirmation {
     refused: Watch<Option<SharedString>>,
     no: FocusHandle,
     on_sent: OnSent,
+    _looked_up: Subscription,
 }
 
 impl Controls {
@@ -80,6 +81,12 @@ impl Controls {
             question,
             no: cx.focus_handle().tab_stop(true),
             on_sent,
+            _looked_up: cx.subscribe(
+                &self.connection,
+                |asked: &mut Confirmation, connection, Heard(changes), cx| {
+                    asked.show_what_was_looked_up(&connection, changes, cx);
+                },
+            ),
         });
         let no = asked.read(cx).no.clone();
 
@@ -90,6 +97,26 @@ impl Controls {
 }
 
 impl Confirmation {
+    fn show_what_was_looked_up(
+        &mut self,
+        connection: &Entity<Connection>,
+        changes: &Changes,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.question.is_provisional || !changes.is_about(Topic::Checks) {
+            return;
+        }
+
+        let now = connection
+            .read(cx)
+            .read(|session| session.offer(&self.action).question().cloned());
+
+        if let Some(question) = now {
+            self.question = question;
+            cx.notify();
+        }
+    }
+
     fn answer_yes(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let press = self.controls.connection.update(cx, |connection, cx| {
             connection.press_as_agreed(&self.action, Some(&self.question), cx)

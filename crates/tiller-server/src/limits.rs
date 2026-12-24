@@ -74,6 +74,13 @@ pub struct Limits {
     pub timelapse_cut_short: u32,
     pub rest_before_a_render: Duration,
     pub look_for_a_print_beside_every: Duration,
+    pub file_checked_within: Duration,
+    pub files_waiting_for_a_check: usize,
+    pub newest_files_checked_unasked: usize,
+    pub macro_tried_within: Duration,
+    pub macros_waiting_to_be_tried: usize,
+    pub macro_bytes: usize,
+    pub report_bytes: usize,
 }
 
 impl Default for Limits {
@@ -152,6 +159,13 @@ impl Default for Limits {
             timelapse_cut_short: 3,
             rest_before_a_render: Duration::from_secs(5),
             look_for_a_print_beside_every: Duration::from_secs(10),
+            file_checked_within: Duration::from_mins(30),
+            files_waiting_for_a_check: 256,
+            newest_files_checked_unasked: 10,
+            macro_tried_within: Duration::from_secs(10),
+            macros_waiting_to_be_tried: 16,
+            macro_bytes: 256 * 1024,
+            report_bytes: 2 * 1024 * 1024,
         }
     }
 }

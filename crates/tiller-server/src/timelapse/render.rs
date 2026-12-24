@@ -1,8 +1,4 @@
-use std::{
-    convert::Infallible,
-    thread::available_parallelism,
-    time::{Duration, SystemTime},
-};
+use std::{convert::Infallible, thread::available_parallelism, time::SystemTime};
 
 use bytes::Bytes;
 use tiller_camera::{Film, Turned, encoders_for_a_film};
@@ -12,7 +8,7 @@ use tiller_protocol::calls::{
     timelapse::{FailedRender, RenderEvent, RenderedWith, TimelapseSettings},
     webcams::Webcam,
 };
-use tokio::time::{Instant, sleep};
+use tokio::time::sleep;
 
 use super::{
     Outcome, Progress, ROOT, TimelapseError, frames, naming,
@@ -26,7 +22,7 @@ use crate::{
     api_error::in_full,
     components::announce,
     files::Pace,
-    print::{klippers_beside_ours, refuse_if_one_prints},
+    print::{prints_nothing, until_a_print_begins, until_nothing_prints},
     webcams,
 };
 
@@ -34,7 +30,6 @@ const VIDEO: &str = ".mp4";
 const PREVIEW: &str = ".jpg";
 const PROGRAM: &str = "ffmpeg";
 const NEARLY_DONE: u32 = 99;
-const A_START_IS_SEEN_WITHIN: Duration = Duration::from_millis(250);
 
 struct Task {
     recording: Recording,
@@ -478,58 +473,4 @@ async fn arrive(app: &App, upload: Upload, name: &str) -> Result<(), ApiError> {
     announce(app, received.file);
 
     Ok(())
-}
-
-async fn until_nothing_prints(app: &App) {
-    let mut snapshots = app.klippy().watch();
-    let mut let_go = app.print().watch_what_is_let_go();
-
-    loop {
-        while app.print().current().is_some() {
-            tokio::select! {
-                _ = snapshots.changed() => {}
-                _ = let_go.changed() => {}
-            }
-        }
-
-        if prints_nothing(app).await {
-            return;
-        }
-
-        sleep(app.limits().look_for_a_print_beside_every).await;
-    }
-}
-
-async fn prints_nothing(app: &App) -> bool {
-    app.print().current().is_none()
-        && app.print().refuse_if_on().await.is_ok()
-        && nothing_prints_beside(app).await
-}
-
-async fn nothing_prints_beside(app: &App) -> bool {
-    match klippers_beside_ours(app).await {
-        Ok(klippers) => refuse_if_one_prints(app, &klippers).await.is_ok(),
-        Err(_) => true,
-    }
-}
-
-async fn until_a_print_begins(app: &App) {
-    let every = app.limits().look_for_a_print_beside_every;
-    let mut snapshots = app.klippy().watch();
-    let mut look_beside_at = Instant::now() + every;
-
-    while app.print().current().is_none() {
-        tokio::select! {
-            _ = snapshots.changed() => {}
-            () = sleep(A_START_IS_SEEN_WITHIN) => {}
-        }
-
-        if look_beside_at <= Instant::now() {
-            if !nothing_prints_beside(app).await {
-                return;
-            }
-
-            look_beside_at = Instant::now() + every;
-        }
-    }
 }

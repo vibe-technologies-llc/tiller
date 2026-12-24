@@ -1,3 +1,5 @@
+mod trying;
+
 use std::{path::Path, sync::Arc, time::SystemTime};
 
 use jiff::{Timestamp, tz::TimeZone};
@@ -5,9 +7,13 @@ use tiller_files::{Address, Change, Files, FilesError, RelativePath, Rewrite};
 use tiller_macros::{ConfigFolder, Plan, SHIPPED, Surroundings, name_of_the_copy};
 use tiller_protocol::{
     Call,
-    calls::macros::{LookAtMacros, MacroSetup, MacrosSetUp, SetUpMacros, SetupStep},
+    calls::{
+        checks::TryMacroOut,
+        macros::{LookAtMacros, MacroSetup, MacrosSetUp, SetUpMacros, SetupStep},
+    },
 };
 
+use self::trying::try_out;
 use super::files::announce;
 use crate::{
     ApiError, App, Context, Registry, RegistryError, Route,
@@ -28,6 +34,11 @@ pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
         SetUpMacros::METHOD,
         Some(Route::post("/tiller/macros/set_up")),
         set_up,
+    )?;
+    registry.add(
+        TryMacroOut::METHOD,
+        Some(Route::post("/tiller/macros/try_out")),
+        try_out,
     )
 }
 

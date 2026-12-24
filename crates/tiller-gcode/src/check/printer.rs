@@ -1,12 +1,13 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+use serde::Serialize;
 use serde_json::Value;
 
 use super::limits::Limits;
 
 const MACRO: &str = "gcode_macro";
 
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
 pub struct Printer {
     pub(super) limits: Option<Limits>,
     pub(super) macros: BTreeMap<String, Option<String>>,

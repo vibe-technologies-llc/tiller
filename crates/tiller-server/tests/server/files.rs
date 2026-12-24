@@ -1,4 +1,5 @@
 mod calls;
+mod checks;
 mod downloads;
 mod dropped_link;
 mod full_disk;

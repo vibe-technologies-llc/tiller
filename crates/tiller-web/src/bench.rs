@@ -8,11 +8,30 @@ use crate::{browser::since_the_epoch, link::Link};
 pub struct Bench {
     pub link: Link,
     status: Value,
+    server: Value,
     _owner: Owner,
 }
 
 impl Bench {
     pub fn with(status: Value) -> Self {
+        Self::beside(
+            json!({"klippy_connected": true, "klippy_state": "ready"}),
+            status,
+        )
+    }
+
+    pub fn beside_tillerd(status: Value) -> Self {
+        let server = json!({
+            "klippy_connected": true,
+            "klippy_state": "ready",
+            "moonraker_version": "v0.9.3",
+            "components": ["history", "tiller"]
+        });
+
+        Self::beside(server, status)
+    }
+
+    fn beside(server: Value, status: Value) -> Self {
         let owner = Owner::new();
 
         owner.set();
@@ -25,6 +44,7 @@ impl Bench {
         let bench = Self {
             link,
             status,
+            server,
             _owner: owner,
         };
 
@@ -41,7 +61,7 @@ impl Bench {
             let request: Request = serde_json::from_str(&frame).unwrap();
             let sent: Value = serde_json::from_str(&frame).unwrap();
             let result = match request.method.as_str() {
-                "server.info" => json!({"klippy_connected": true, "klippy_state": "ready"}),
+                "server.info" => self.server.clone(),
                 "printer.info" => json!({"state": "ready", "state_message": ""}),
 
                 "printer.objects.list" => {

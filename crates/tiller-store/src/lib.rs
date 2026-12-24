@@ -1,6 +1,7 @@
 mod backup;
 mod bounds;
 mod error;
+mod gcode_check;
 mod gcode_file;
 mod job;
 mod job_queue;
@@ -15,6 +16,7 @@ pub use self::{
     backup::{BackupName, Restored},
     bounds::Bounds,
     error::StoreError,
+    gcode_check::GcodeCheck,
     gcode_file::{GcodeFile, GcodeStamp},
     job::{Ending, Job, JobEnd, JobOrder, JobQuery, JobTotals},
     job_queue::QueuedJob,

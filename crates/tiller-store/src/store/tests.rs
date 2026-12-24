@@ -8,10 +8,11 @@ use tempfile::TempDir;
 
 use super::*;
 use crate::{
-    Ending, GcodeFile, GcodeStamp, Job, JobEnd, JobOrder, JobQuery, JobTotals, KnownProcess,
-    LastPrint, QueuedJob, SCHEMA, StoppedKlipper,
+    Ending, GcodeCheck, GcodeFile, GcodeStamp, Job, JobEnd, JobOrder, JobQuery, JobTotals,
+    KnownProcess, LastPrint, QueuedJob, SCHEMA, StoppedKlipper,
     schema::{
-        GCODE_FILES, JOB_DETAILS, JOB_QUEUE, JOB_TOTALS, LAST_JOB, LAST_PRINT, STOPPED_KLIPPER,
+        GCODE_CHECKS, GCODE_FILES, JOB_DETAILS, JOB_QUEUE, JOB_TOTALS, LAST_JOB, LAST_PRINT,
+        STOPPED_KLIPPER,
     },
 };
 
@@ -836,7 +837,7 @@ fn a_backup_that_knows_no_users_leaves_the_present_ones() {
 
     let restored = bench.store.restore(&backup("older.db")).unwrap();
 
-    assert_eq!(restored.tables, ["items", "gcode_files"]);
+    assert_eq!(restored.tables, ["items", "gcode_files", "gcode_checks"]);
     assert_eq!(bench.get("mainsail", "theme").unwrap(), "dark");
     assert_eq!(bench.store.users().unwrap(), [user("ada", Some(1))]);
     assert_eq!(bench.store.api_key().unwrap().as_deref(), Some("key"));
@@ -1410,4 +1411,98 @@ fn a_store_from_before_a_stopped_klipper_was_kept_is_brought_along() {
     store.keep_stopped_klipper(&stopped("1")).unwrap();
 
     assert_eq!(store.stopped_klipper().unwrap(), Some(stopped("1")));
+}
+
+fn checked(printer: u128) -> GcodeCheck {
+    GcodeCheck {
+        checker: 1,
+        printer,
+        json: br#"{"findings":[]}"#.to_vec(),
+    }
+}
+
+#[test]
+fn a_check_goes_along_with_its_file_and_is_gone_with_it() {
+    let bench = Bench::new();
+    let store = &bench.store;
+
+    let keep = |changes: &[(&str, Option<u128>)]| {
+        let changes: Vec<_> = changes
+            .iter()
+            .map(|(path, uuid)| ((*path).to_owned(), uuid.map(gcode_file)))
+            .collect();
+
+        store.keep_gcode_files(&changes).unwrap();
+    };
+    let check = |file| store.gcode_check(file).unwrap();
+
+    keep(&[
+        ("moved", Some(1)),
+        ("replaced", Some(2)),
+        ("deleted", Some(3)),
+    ]);
+
+    for file in 1..=3 {
+        store.keep_gcode_check(file, &checked(7)).unwrap();
+    }
+
+    keep(&[("moved", None), ("parts/moved", Some(1))]);
+    keep(&[("replaced", Some(4))]);
+    keep(&[("deleted", None)]);
+
+    assert_eq!(check(1), Some(checked(7)));
+    assert_eq!([check(2), check(3), check(4)], [None, None, None]);
+
+    store.keep_gcode_check(1, &checked(8)).unwrap();
+    keep(&[("parts/moved", Some(1))]);
+
+    assert_eq!(check(1), Some(checked(8)));
+}
+
+#[test]
+fn checks_go_into_backups_with_the_files_they_are_about() {
+    let bench = Bench::new();
+    let kept = |uuid| [("a.gcode".to_owned(), Some(gcode_file(uuid)))];
+
+    bench.store.keep_gcode_files(&kept(1)).unwrap();
+    bench.store.keep_gcode_check(1, &checked(7)).unwrap();
+    bench.store.back_up(&backup("one.db")).unwrap();
+    bench.store.keep_gcode_files(&kept(2)).unwrap();
+    bench.store.keep_gcode_check(2, &checked(7)).unwrap();
+    bench.store.restore(&backup("one.db")).unwrap();
+
+    assert_eq!(bench.store.gcode_check(1).unwrap(), Some(checked(7)));
+    assert_eq!(bench.store.gcode_check(2).unwrap(), None);
+}
+
+#[test]
+fn a_store_from_before_files_were_checked_is_brought_along() {
+    let Bench { store, home } = Bench::new();
+    let files = [("a.gcode".to_owned(), Some(gcode_file(1)))];
+
+    store.keep_gcode_files(&files).unwrap();
+
+    let write = store.database.begin_write().unwrap();
+
+    assert!(write.delete_table(GCODE_CHECKS).unwrap());
+
+    write
+        .open_table(ABOUT)
+        .unwrap()
+        .insert(SCHEMA_KEY, 7)
+        .unwrap();
+    write.commit().unwrap();
+    drop(store);
+
+    let store = Store::open(home.path(), Bounds::default()).unwrap();
+
+    assert_eq!(
+        store.gcode_files(["a.gcode"]).unwrap(),
+        [Some(gcode_file(1))]
+    );
+    assert_eq!(store.gcode_check(1).unwrap(), None);
+
+    store.keep_gcode_check(1, &checked(7)).unwrap();
+
+    assert_eq!(store.gcode_check(1).unwrap(), Some(checked(7)));
 }

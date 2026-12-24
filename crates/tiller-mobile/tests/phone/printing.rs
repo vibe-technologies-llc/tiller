@@ -67,13 +67,15 @@ fn starts_to_print(bench: &Bench, phone: &Phone) {
         file: FILE.to_owned(),
     };
 
-    let question = asks(&phone.printer, start.clone());
+    let mut question = asks(&phone.printer, start.clone());
 
     assert_eq!(question.title, "Print bracket.gcode?");
-    assert_eq!(
-        phone.printer.press(start, Some(question)).unwrap(),
-        Pressed::Sent
-    );
+
+    while let Pressed::Asks { question: anew } =
+        phone.printer.press(start.clone(), Some(question)).unwrap()
+    {
+        question = anew;
+    }
 
     phone.sees_in_time(bench, "a print", |printer| {
         state(printer).as_deref() == Some("Printing")
