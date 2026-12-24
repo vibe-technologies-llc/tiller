@@ -111,6 +111,13 @@ impl PrinterConnection {
         Ok(())
     }
 
+    pub fn trust_the_kept_authorities(&self, pem: String) -> Result<(), MobileError> {
+        let authorities = Authorities::kept(&pem).map_err(MobileError::UnfitAuthority)?;
+
+        self.core.trust_the_authorities(authorities);
+        Ok(())
+    }
+
     pub fn connect(&self) -> Result<(), MobileError> {
         self.core.connect()
     }

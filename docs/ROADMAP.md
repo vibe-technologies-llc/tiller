@@ -184,9 +184,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[S] Updates on a real computer.** `git` has met repositories in a folder of a test; `pip`, `apt-get` and PackageKit only pretenders. Open: how long a look and an update of
   Klipper take on a Raspberry Pi 3 with a slow card, a package that is built there under the unit's hardening, and Fedora's and Arch's PackageKit. **Done when**, with the owner
   present, Klipper goes forward and back on a Raspberry Pi.
-- **[S] An own certificate authority while adding a printer, and on the phones.** The desktop app takes one only for a printer that is saved, so one behind such a
-  proxy has to be added unseen first, with "Add it anyway". The phones' boundary cannot take one, though its refusal points to the setting. **Done when** the
-  desktop app offers it where the address is refused, and `tests/phone` reaches a printer with one.
 - **[S] Being found in a real home.** `tillerd` announces itself and the desktop app lists it (`server.md`, "Being found"), tried only
   between two programs in a network of their own. Open: beside Avahi on a Raspberry Pi, over Wi-Fi, from Windows and macOS with their firewalls,
   a stock Moonraker in the list, and an app for phones that looks for `_moonraker._tcp`. **Done when**, with the owner present, each

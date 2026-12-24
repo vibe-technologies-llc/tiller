@@ -476,12 +476,18 @@ impl Adding {
                     self.pass = None;
                     self.set_back(address, Icon::Key, words, "", Remedy::SignIn);
                 } else if matches!(*problem, LinkError::AuthorityUnknown(_)) {
-                    let words = format!(
-                        "The certificate of {address} comes from an authority that is not known \
-                         here."
-                    );
+                    let was_one_chosen = self.authorities.take().is_some();
+                    let words = if was_one_chosen {
+                        format!(
+                            "The certificate of {address} does not come from the authority chosen."
+                        )
+                    } else {
+                        format!(
+                            "The certificate of {address} comes from an authority that is not \
+                             known here."
+                        )
+                    };
 
-                    self.authorities = None;
                     self.set_back(
                         address,
                         Icon::Warning,
@@ -613,6 +619,7 @@ impl Adding {
             self.name.read(cx).text().to_owned(),
         )
     }
+
     fn remedy_button(&self, cx: &Context<Self>) -> Option<Button> {
         let acting = cx.entity();
 

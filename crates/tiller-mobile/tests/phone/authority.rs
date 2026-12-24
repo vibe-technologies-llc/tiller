@@ -240,6 +240,11 @@ fn a_wrong_authority_is_refused_in_a_finished_sentence_and_bad_server_certificat
         assert!(words.ends_with('.'), "{words}");
     }
 
+    phone
+        .printer
+        .trust_the_kept_authorities(pem("CERTIFICATE", old.der()))
+        .unwrap();
+
     let mut expired_server = named("localhost");
 
     expired_server.not_before = date_time_ymd(2001, 1, 1);

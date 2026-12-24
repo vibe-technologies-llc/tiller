@@ -236,12 +236,14 @@ fn an_authority_is_chosen_while_adding_a_printer_and_trusted_for_it_alone(cx: &m
     let key = KeyPair::generate().unwrap();
     let private = bench.folder.path().join("home.key");
     let ca_file = bench.folder.path().join("home.pem");
+    let other_ca = bench.folder.path().join("other.der");
     let ca_pem = Authorities::read(home.der(), crate::clock::since_the_epoch())
         .unwrap()
         .to_pem();
 
     fs::write(&private, key.serialize_der()).unwrap();
     fs::write(&ca_file, ca_pem).unwrap();
+    fs::write(&other_ca, authority("Other").der()).unwrap();
 
     bench.window.simulate_input(&first_proxy.address());
     bench.press("tab");
@@ -268,6 +270,17 @@ fn an_authority_is_chosen_while_adding_a_printer_and_trusted_for_it_alone(cx: &m
         bench.welcome_typed(),
         (first_proxy.address(), "Workshop".to_owned())
     );
+    assert_eq!(bench.printers(), [] as [String; 0]);
+
+    bench.picks(&other_ca);
+    bench.click(CHOOSE_IN_ADDING);
+    bench.until("an authority that is not the printer's is told", |bench| {
+        bench
+            .welcome_setback()
+            .is_some_and(|words| words.contains("does not come from the authority chosen"))
+    });
+
+    assert!(bench.shows(CHOOSE_IN_ADDING));
     assert_eq!(bench.printers(), [] as [String; 0]);
 
     bench.picks(&ca_file);

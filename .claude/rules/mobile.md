@@ -137,7 +137,8 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
   answers, and `it_is_the_same_printer` is its press.
 - **`trust_the_authorities` takes the printer's own certificate authorities as PEM text** (or `None` to clear them), before
   `connect`, for that connection alone. The phone app keeps the PEM beside the address, never the boundary; a wrong one is
-  refused with `MobileError::UnfitAuthority` in a finished sentence.
+  refused with `MobileError::UnfitAuthority` in a finished sentence. What the app kept goes to `trust_the_kept_authorities` on later starts,
+  which looks at no dates, so an authority that has expired since does not shut a phone out where the desktop app still gets in.
 - **A snapshot is of one moment**: the session and the link's standing come from one `Link::read_with_standing`.
 - **`tests/phone` uses the exported functions only**, against a real `tillerd` and `tiller-sim` in the same process, so
   it is for Linux. The simulator reports nothing, a shutdown included, until `advance` is called.
