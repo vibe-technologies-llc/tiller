@@ -54,7 +54,7 @@ paths:
   never repeated for its caller, since its commit may have landed. Opening checks every page, so it is tried once per
   `Limits::reopen_store_every`; until then, and while it fails, calls are refused with a 503 that names the likely full disk.
 - **What saves without a client to tell of it tries again itself**, every `Limits::save_again_after`: `print/follow.rs`,
-  the history, the job queue, what notices told, and the metadata, images, packages and Klipper's folders of the files component. An
+  the history, the job queue, the time-lapse's recordings, what notices told, and the metadata, images, packages and Klipper's folders of the files component. An
   answer that a save failed means that nobody knows what is on disk.
 - **The website is embedded** by `web.rs` from `dist/web` in a release build and read from there while
   developing. An unknown path under an API prefix is a 404, any other gets `index.html`.
@@ -396,7 +396,8 @@ What reaches a phone while no app is open (`docs/notices.md`). `notices.rs` hold
 
 - **`PROTECTED` namespaces are only read from outside, `FORBIDDEN` ones not even listed.** A component that keeps
   something of its own in a namespace adds it to one of them. `webcams` is open, as in Moonraker,
-  and so is `tiller_prices`, which our apps keep and `tillerd` never reads (`apps.md`).
+  and so are `tiller_prices`, which our apps keep and `tillerd` never reads (`apps.md`), and `timelapse`, as the plugin left it
+  (`timelapse.md`): what a client writes there counts at once.
 - **Compacting, backing up and restoring are refused during a print**, asked by `StoreWork::write_if` once the turn has come
   and the store is mended, so that nothing long lies between the answer and the work.
 - **Differs from Moonraker on purpose**: null is stored, where Moonraker answers that it was and keeps the old value; a

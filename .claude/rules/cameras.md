@@ -52,8 +52,8 @@ other streamers is in `webcams.rs` (server.md); passing their pictures on is bel
 - **`idle_frame_rate` holds while no print is on.**
 - **An encoder works if it encoded ten frames of `testsrc2`.** Tried once for each ffmpeg, boot and set of graphics
   devices, one at a time, `Bounds::encoder_trial` each, and kept in `tiller`/`encoders`. Only somebody who opened a
-  camera's settings or wants its video has them tried, never `tillerd` by itself, and during a print only the settings: a
-  video wanted then with none tried is made by `x264`.
+  camera's settings or wants its video has them tried, or the render of a time-lapse (`timelapse.md`), and during a print only
+  the settings: a video wanted then with none tried is made by `x264`.
 - **A slow viewer loses frames and holds up nobody.** Pictures: the newest is what everyone gets next. Video: a bounded
   queue, and whoever falls behind goes on at the next keyframe.
 

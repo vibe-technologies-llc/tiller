@@ -10,7 +10,7 @@ use tokio::{sync::Semaphore, task::spawn_blocking};
 
 use self::klipper::WhereKlipperIs;
 pub use self::klipper::{KlippersPlaces, Told};
-use crate::{ApiError, Limits};
+use crate::{ApiError, Limits, timelapse};
 
 pub const GCODES: &str = "gcodes";
 
@@ -65,6 +65,13 @@ fn places_in(section: &FilesSection) -> (Vec<Root>, Vec<Reserved>) {
         Root::new(GCODES, data.join("gcodes"), Access::ReadWrite),
         Root::new("config", data.join("config"), Access::ReadWrite),
         Root::new("logs", data.join("logs"), Access::ReadOnly),
+        Root::new(timelapse::ROOT, data.join("timelapse"), Access::ReadWrite),
+        Root::new(
+            timelapse::FRAMES,
+            data.join("timelapse_frames"),
+            Access::ReadOnly,
+        )
+        .made_if_missing(),
     ];
     let reserved = RESERVED_IN_DATA
         .map(|(name, path)| Reserved::new(name, data.join(path)))

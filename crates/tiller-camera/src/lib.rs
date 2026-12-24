@@ -6,6 +6,7 @@ mod child;
 mod choice;
 mod demand;
 mod error;
+mod film;
 mod finder;
 mod jpeg;
 mod network;
@@ -19,11 +20,13 @@ mod words;
 
 pub use self::{
     bounds::Bounds,
-    camera::{PictureViewer, VideoViewer},
+    camera::{PictureViewer, StandsReady, VideoViewer},
     cameras::{Cameras, OnTrial},
-    choice::{best_shown_as, chosen_among},
+    choice::{best_shown_as, chosen_among, encoders_for_a_film},
     error::CameraError,
+    film::{Film, Filming, Turned},
     finder::{Answer, Device, Finder},
+    jpeg::{size as size_of_a_picture, whole as whole_picture},
     network::NetworkStream,
     pictures::Picture,
     programs::Programs,

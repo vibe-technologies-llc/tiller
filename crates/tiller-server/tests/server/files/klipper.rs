@@ -8,8 +8,16 @@ use tokio::time::{sleep, timeout};
 
 use crate::files::printer::{Client, PATIENCE, Printer, no_computer};
 
-const OUR_OWN: [&str; 3] = ["gcodes", "config", "logs"];
-const WITH_KLIPPERS: [&str; 5] = ["gcodes", "config", "logs", "config_examples", "docs"];
+const OUR_OWN: [&str; 5] = ["gcodes", "config", "logs", "timelapse", "timelapse_frames"];
+const WITH_KLIPPERS: [&str; 7] = [
+    "gcodes",
+    "config",
+    "logs",
+    "timelapse",
+    "timelapse_frames",
+    "config_examples",
+    "docs",
+];
 
 fn install(folder: &Path, name: &str) {
     for (path, text) in [

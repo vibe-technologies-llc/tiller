@@ -164,6 +164,12 @@ impl Camera {
             interest: Interest::of(&self.shared, Kind::Snapshots)?,
         })
     }
+
+    pub fn stay_ready(&self) -> Result<StandsReady, CameraError> {
+        Ok(StandsReady {
+            _interest: Interest::of(&self.shared, Kind::Snapshots)?,
+        })
+    }
 }
 
 struct Interest {
@@ -293,12 +299,16 @@ impl VideoViewer {
     }
 }
 
+pub struct StandsReady {
+    _interest: Interest,
+}
+
 pub struct Snapshot {
     interest: Interest,
 }
 
 impl Snapshot {
-    pub async fn take(self) -> Result<Picture, CameraError> {
+    pub async fn take(self, not_before: Option<Instant>) -> Result<Picture, CameraError> {
         let shared = &self.interest.shared;
         let longest = shared.around.bounds.snapshot;
         let deadline = Instant::now() + longest;
@@ -308,7 +318,10 @@ impl Snapshot {
         let mut is_gone = shared.is_gone.subscribe();
 
         loop {
-            let newest = pictures.borrow_and_update().clone();
+            let newest = pictures
+                .borrow_and_update()
+                .clone()
+                .filter(|picture| not_before.is_none_or(|not_before| picture.taken >= not_before));
 
             if let Some(picture) = &newest
                 && picture.is_settled

@@ -11,7 +11,7 @@ use tiller_protocol::{
     calls::webcams::{Webcam, WebcamList, WebcamSource},
 };
 use tiller_store::{KeyPath, Namespace, Store, StoreError};
-use tokio::time::timeout;
+use tokio::time::{Instant, timeout};
 use uuid::Uuid;
 
 use crate::{
@@ -33,20 +33,41 @@ pub async fn all(app: &App) -> Result<Vec<Webcam>, ApiError> {
         .await
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fresh {
+    Lately,
+    TakenAfter(Instant),
+}
+
 pub async fn snapshot(app: &App, largest: usize) -> Option<Vec<u8>> {
     let known = all(app)
         .await
         .inspect_err(|error| tracing::warn!(%error, "the cameras were not read"))
         .ok()?;
-    let camera = known.iter().find(|webcam| {
-        webcam.enabled
-            && !webcam.snapshot_url.is_empty()
-            && (is_ours(&webcam.snapshot_url)
-                || !reach::leads_back_to_us(&webcam.snapshot_url, app.config()))
-    })?;
 
+    picture_of(app, with_pictures(app, &known, "")?, largest, Fresh::Lately).await
+}
+
+pub fn with_pictures<'a>(app: &App, known: &'a [Webcam], wanted: &str) -> Option<&'a Webcam> {
+    known
+        .iter()
+        .filter(|webcam| wanted.is_empty() || webcam.name == wanted || webcam.uid == wanted)
+        .find(|webcam| {
+            webcam.enabled
+                && !webcam.snapshot_url.is_empty()
+                && (is_ours(&webcam.snapshot_url)
+                    || !reach::leads_back_to_us(&webcam.snapshot_url, app.config()))
+        })
+}
+
+pub async fn picture_of(
+    app: &App,
+    camera: &Webcam,
+    largest: usize,
+    fresh: Fresh,
+) -> Option<Vec<u8>> {
     if is_ours(&camera.snapshot_url) {
-        return out_of_our_own(app, &camera.uid)
+        return out_of_our_own(app, &camera.uid, fresh)
             .await
             .filter(|picture| picture.len() <= largest);
     }
@@ -77,14 +98,19 @@ pub async fn snapshot(app: &App, largest: usize) -> Option<Vec<u8>> {
     }
 }
 
-async fn out_of_our_own(app: &App, uid: &str) -> Option<Vec<u8>> {
-    let taken = timeout(
-        app.limits().camera_picture,
-        app.cameras().engine().snapshot(uid),
-    )
-    .await
-    .inspect_err(|_| tracing::warn!("a camera of ours gave no picture in time"))
-    .ok()?;
+async fn out_of_our_own(app: &App, uid: &str, fresh: Fresh) -> Option<Vec<u8>> {
+    let engine = app.cameras().engine();
+    let picture = async {
+        match fresh {
+            Fresh::Lately => engine.snapshot(uid).await,
+            Fresh::TakenAfter(moment) => engine.snapshot_after(uid, moment).await,
+        }
+    };
+
+    let taken = timeout(app.limits().camera_picture, picture)
+        .await
+        .inspect_err(|_| tracing::warn!("a camera of ours gave no picture in time"))
+        .ok()?;
 
     taken
         .inspect_err(|error| tracing::warn!(%error, "a camera of ours gave no picture"))

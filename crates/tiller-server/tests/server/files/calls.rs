@@ -136,13 +136,23 @@ async fn reading_answers_as_documented_over_both_ways_in() {
             ("gcodes", "rw"),
             ("config", "rw"),
             ("logs", "r"),
+            ("timelapse", "rw"),
+            ("timelapse_frames", "r"),
             ("config_examples", "r"),
             ("docs", "r")
         ]
     );
     assert_eq!(
         info["result"]["registered_directories"],
-        json!(["gcodes", "config", "logs", "config_examples", "docs"])
+        json!([
+            "gcodes",
+            "config",
+            "logs",
+            "timelapse",
+            "timelapse_frames",
+            "config_examples",
+            "docs"
+        ])
     );
 }
 

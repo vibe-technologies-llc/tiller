@@ -469,9 +469,14 @@ impl Stopped {
     }
 
     pub async fn started(self, host: Host, limits: Limits) -> Printer {
+        self.started_configured(host, limits, Config::default())
+            .await
+    }
+
+    pub async fn started_configured(self, host: Host, limits: Limits, config: Config) -> Printer {
         Printer {
             klipper: self.klipper,
-            ..Printer::start_installed(host, self.home, limits, Config::default()).await
+            ..Printer::start_installed(host, self.home, limits, config).await
         }
     }
 }

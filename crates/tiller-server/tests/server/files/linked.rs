@@ -62,7 +62,15 @@ async fn a_linked_mainsail_cfg_is_served_read_only_once_its_folder_is_listed() {
     assert_eq!(shown, "r");
     assert_eq!(
         names,
-        ["gcodes", "config", "logs", "config_examples", "docs"]
+        [
+            "gcodes",
+            "config",
+            "logs",
+            "timelapse",
+            "timelapse_frames",
+            "config_examples",
+            "docs"
+        ]
     );
     assert_eq!(info["result"]["warnings"], json!([]));
     assert_eq!(saved.status, 400);

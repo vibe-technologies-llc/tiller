@@ -2,6 +2,7 @@ use std::{
     fmt::{self, Debug, Formatter, Write as _},
     fs::File,
     io::Write as _,
+    path::PathBuf,
     sync::Arc,
 };
 
@@ -150,6 +151,14 @@ impl Files {
 }
 
 impl Upload {
+    pub fn path(&self) -> PathBuf {
+        self.scratch.folder().real().join(self.scratch.name())
+    }
+
+    pub fn refuse_without_room(&self) -> Result<(), FilesError> {
+        self.files.room_for(0, self.scratch.folder())
+    }
+
     pub fn write(&mut self, bytes: &[u8]) -> Result<(), FilesError> {
         let failed = || FilesError::at("the upload");
 
@@ -280,7 +289,7 @@ impl Upload {
         let settling = if self.scratch.folder().stat().st_dev == into.folder.stat().st_dev {
             self.scratch
         } else {
-            let size = self.size;
+            let size = self.file.metadata().map_err(failed())?.len();
             let arrived = self.scratch.folder();
             let (beside, mut file) = files.scratch_file(&into.folder).map_err(failed())?;
 

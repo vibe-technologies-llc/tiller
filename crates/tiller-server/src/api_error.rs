@@ -13,7 +13,7 @@ use tiller_config::ConfigError;
 use tiller_files::FilesError;
 use tiller_klippy::KlippyError;
 use tiller_machine::MachineError;
-use tiller_protocol::calls::cameras::NameError;
+use tiller_protocol::calls::{cameras::NameError, timelapse::TimelapseOutOfRange};
 use tiller_store::StoreError;
 
 use crate::{
@@ -168,6 +168,10 @@ pub enum ApiError {
     Streamer(#[from] StreamerError),
     #[error(transparent)]
     Notice(#[from] NoticeError),
+    #[error(transparent)]
+    TimelapseOutOfRange(#[from] TimelapseOutOfRange),
+    #[error("the time-lapse setting '{0}' is too long")]
+    TimelapseTextTooLong(&'static str),
     #[error("Invalid job uid: {0}")]
     JobMissing(String),
     #[error("Invalid `order` value: {0}")]
@@ -277,6 +281,8 @@ impl ApiError {
             | Self::TooManyCameras(_)
             | Self::UnknownCameraAction(_)
             | Self::CameraName(_)
+            | Self::TimelapseOutOfRange(_)
+            | Self::TimelapseTextTooLong(_)
             | Self::InvalidOrder(_)
             | Self::TotalsDuringAJob
             | Self::FileToQueueMissing(_)
@@ -397,6 +403,7 @@ fn status_of_camera(error: &CameraError) -> StatusCode {
         | CameraError::NoEncoder
         | CameraError::PictureTooLarge(_)
         | CameraError::FragmentTooLarge(_)
+        | CameraError::NoSizeOfAFilm
         | CameraError::NoPictureStream
         | CameraError::NoVideoStream
         | CameraError::Unreadable(_) => StatusCode::SERVICE_UNAVAILABLE,

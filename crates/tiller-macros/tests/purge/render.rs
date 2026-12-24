@@ -1,6 +1,10 @@
 use std::{cell::RefCell, collections::BTreeMap, sync::LazyLock};
 
-use minijinja::{Environment, Error, ErrorKind, syntax::SyntaxConfig, value::Serde};
+use minijinja::{
+    Environment, Error, ErrorKind,
+    syntax::SyntaxConfig,
+    value::{Kwargs, Serde},
+};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
@@ -14,6 +18,7 @@ pub struct Rendered {
     pub gcode: Vec<String>,
     pub messages: Vec<String>,
     pub refusal: Option<String>,
+    pub called: Vec<(String, Value)>,
 }
 
 impl Rendered {
@@ -59,15 +64,19 @@ pub fn render_park(printer: &Printer, call: &Call) -> Rendered {
     )
 }
 
-struct Purge {
+struct Compiled {
     environment: Environment<'static>,
     variables: BTreeMap<String, BTreeMap<String, Value>>,
 }
 
-static PURGE_FILE: LazyLock<Vec<MacroSection>> =
-    LazyLock::new(|| MacroSection::read_all(tiller_macros::PURGE));
+static SECTIONS: LazyLock<Vec<MacroSection>> = LazyLock::new(|| {
+    [tiller_macros::PURGE, tiller_macros::TIMELAPSE]
+        .into_iter()
+        .flat_map(MacroSection::read_all)
+        .collect()
+});
 
-static COMPILED: LazyLock<Purge> = LazyLock::new(|| {
+static COMPILED: LazyLock<Compiled> = LazyLock::new(|| {
     let mut environment = Environment::new();
 
     environment.set_syntax(
@@ -86,15 +95,31 @@ static COMPILED: LazyLock<Purge> = LazyLock::new(|| {
         Err::<String, _>(Error::new(ErrorKind::InvalidOperation, "refused"))
     });
 
-    for section in PURGE_FILE.iter() {
+    environment.add_function(
+        "action_call_remote_method",
+        |method: String, arguments: Kwargs| {
+            let arguments = arguments
+                .args()
+                .map(|name| Ok((name.to_owned(), arguments.get::<minijinja::Value>(name)?)))
+                .collect::<Result<BTreeMap<_, _>, Error>>()?;
+
+            SAID.with_borrow_mut(|said| {
+                said.called
+                    .push((method, serde_json::to_value(arguments).unwrap()));
+            });
+            Ok("")
+        },
+    );
+
+    for section in SECTIONS.iter() {
         environment
             .add_template(&section.name, section.gcode())
             .unwrap();
     }
 
-    Purge {
+    Compiled {
         environment,
-        variables: PURGE_FILE
+        variables: SECTIONS
             .iter()
             .map(|section| (section.name.clone(), section.variables()))
             .collect(),
@@ -105,23 +130,35 @@ static COMPILED: LazyLock<Purge> = LazyLock::new(|| {
 struct Said {
     messages: Vec<String>,
     refusal: Option<String>,
+    called: Vec<(String, Value)>,
 }
 
 thread_local! {
     static SAID: RefCell<Said> = RefCell::default();
 }
 
-pub fn render_macro(name: &str, printer: &Printer, call: &Call) -> Rendered {
-    let mut purge_variables = COMPILED.variables["TILLER_PURGE"].clone();
+pub fn keeper_of_the_variables(name: &str) -> &'static str {
+    let is_of_the_purge = name.starts_with("TILLER_");
 
-    purge_variables.extend(call.variables.clone());
+    if is_of_the_purge {
+        "TILLER_PURGE"
+    } else {
+        "TIMELAPSE_TAKE_FRAME"
+    }
+}
+
+pub fn render_macro(name: &str, printer: &Printer, call: &Call) -> Rendered {
+    let keeper = keeper_of_the_variables(name);
+    let mut variables = COMPILED.variables[keeper].clone();
+
+    variables.extend(call.variables.clone());
 
     let mut status = printer.status();
 
-    status["gcode_macro TILLER_PURGE"] = json!(purge_variables);
+    status[format!("gcode_macro {keeper}")] = json!(variables);
 
-    let mut context: Map<String, Value> = if name == "TILLER_PURGE" {
-        purge_variables.into_iter().collect()
+    let mut context: Map<String, Value> = if name == keeper {
+        variables.into_iter().collect()
     } else {
         COMPILED.variables[name].clone().into_iter().collect()
     };
@@ -137,7 +174,11 @@ pub fn render_macro(name: &str, printer: &Printer, call: &Call) -> Rendered {
 
     let template = COMPILED.environment.get_template(name).unwrap();
     let output = template.render(Serde(context));
-    let Said { messages, refusal } = SAID.take();
+    let Said {
+        messages,
+        refusal,
+        called,
+    } = SAID.take();
 
     let text = match output {
         Ok(text) => text,
@@ -154,5 +195,6 @@ pub fn render_macro(name: &str, printer: &Printer, call: &Call) -> Rendered {
             .collect(),
         messages,
         refusal,
+        called,
     }
 }

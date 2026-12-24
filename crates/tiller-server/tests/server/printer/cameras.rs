@@ -239,7 +239,7 @@ async fn a_camera_found_is_put_on_with_nothing_but_its_device() {
 
     assert!(shown.starts_with("HTTP/1.1 200"), "{shown}");
     assert!(shown.contains("multipart/x-mixed-replace;boundary=tiller"));
-    assert!(shown.contains("Content-Type: image/jpeg\r\nContent-Length: 17\r\n\r\n"));
+    assert!(shown.contains("Content-Type: image/jpeg\r\nContent-Length: 27\r\n\r\n"));
     assert!(shown.contains("\r\n--tiller\r\n"));
 
     let cameras = until(&mut client, |cameras| {
@@ -278,7 +278,7 @@ async fn a_snapshot_and_the_usual_address_of_a_camera_work_without_nginx() {
 
         assert!(head.starts_with("HTTP/1.1 200"), "{target} {head}");
         assert!(head.contains("content-type: image/jpeg"), "{head}");
-        assert!(head.contains("content-length: 17"), "{head}");
+        assert!(head.contains("content-length: 27"), "{head}");
     }
 
     let (status, refused) = bench

@@ -68,6 +68,11 @@ pub struct Limits {
     pub notice_given_up_after: Duration,
     pub notice_too_old_after: Duration,
     pub pause_worth_a_notice: Duration,
+    pub timelapse_frames: u32,
+    pub timelapse_bytes: u64,
+    pub timelapse_cut_short: u32,
+    pub rest_before_a_render: Duration,
+    pub look_for_a_print_beside_every: Duration,
 }
 
 impl Default for Limits {
@@ -140,6 +145,11 @@ impl Default for Limits {
             notice_given_up_after: Duration::from_hours(3),
             notice_too_old_after: Duration::from_hours(6),
             pause_worth_a_notice: Duration::from_secs(10),
+            timelapse_frames: 20_000,
+            timelapse_bytes: 4 * 1024 * 1024 * 1024,
+            timelapse_cut_short: 3,
+            rest_before_a_render: Duration::from_secs(5),
+            look_for_a_print_beside_every: Duration::from_secs(10),
         }
     }
 }

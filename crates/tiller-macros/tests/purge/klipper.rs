@@ -61,6 +61,8 @@ fn length(parts: &[f64]) -> f64 {
 pub struct Motion {
     pub strokes: Vec<Stroke>,
     pub state: GcodeState,
+    pub frames_at: Vec<[f64; 4]>,
+    pub held_for: f64,
 }
 
 impl Motion {
@@ -70,6 +72,8 @@ impl Motion {
             state: printer.gcode.clone(),
             saved: HashMap::new(),
             strokes: Vec::new(),
+            frames_at: Vec::new(),
+            held_for: 0.0,
         };
 
         for line in script {
@@ -79,6 +83,8 @@ impl Motion {
         Ok(Self {
             strokes: machine.strokes,
             state: machine.state,
+            frames_at: machine.frames_at,
+            held_for: machine.held_for,
         })
     }
 
@@ -113,6 +119,8 @@ struct Machine<'a> {
     state: GcodeState,
     saved: HashMap<String, GcodeState>,
     strokes: Vec<Stroke>,
+    frames_at: Vec<[f64; 4]>,
+    held_for: f64,
 }
 
 impl Machine<'_> {
@@ -148,19 +156,40 @@ impl Machine<'_> {
                 self.saved.insert(name(&words), self.state.clone());
             }
 
-            "RESTORE_GCODE_STATE" => self.restore(&name(&words)),
+            "M400" => {}
+            "G4" => self.held_for += milliseconds(&words) / 1000.0,
+            "_TIMELAPSE_NEW_FRAME" => self.frames_at.push(self.state.position),
+            "RESTORE_GCODE_STATE" => return self.restore(&words),
             _ => panic!("an unknown command: {line}"),
         }
 
         Ok(())
     }
 
-    fn restore(&mut self, name: &str) {
-        let saved = self.saved[name].clone();
-        let position = self.state.position;
+    fn restore(&mut self, words: &[&str]) -> Result<(), Refusal> {
+        let saved = self.saved[&name(words)].clone();
+        let from = self.state.position;
 
-        self.state = GcodeState { position, ..saved };
-        self.state.base[3] += position[3] - saved.position[3];
+        self.state = GcodeState {
+            position: from,
+            ..saved
+        };
+        self.state.base[3] += from[3] - saved.position[3];
+
+        match words[1..] {
+            [] => Ok(()),
+
+            ["MOVE=1", speed] => {
+                self.state.position[..3].copy_from_slice(&saved.position[..3]);
+                self.travel(Stroke {
+                    from,
+                    to: self.state.position,
+                    speed: speed.strip_prefix("MOVE_SPEED=").unwrap().parse().unwrap(),
+                })
+            }
+
+            _ => panic!("an unknown way to restore: {words:?}"),
+        }
     }
 
     fn go(&mut self, words: &[&str]) -> Result<(), Refusal> {
@@ -181,12 +210,14 @@ impl Machine<'_> {
             }
         }
 
-        let stroke = Stroke {
+        self.travel(Stroke {
             from,
             to: self.state.position,
             speed: self.state.speed,
-        };
+        })
+    }
 
+    fn travel(&mut self, stroke: Stroke) -> Result<(), Refusal> {
         self.check_range(&stroke)?;
         self.check_extrusion(&stroke)?;
         self.strokes.push(stroke);
@@ -259,6 +290,10 @@ impl Machine<'_> {
 
 fn percentage(words: &[&str]) -> f64 {
     words[0].strip_prefix('S').unwrap().parse::<f64>().unwrap() / 100.0
+}
+
+fn milliseconds(words: &[&str]) -> f64 {
+    words[0].strip_prefix('P').unwrap().parse().unwrap()
 }
 
 fn name(words: &[&str]) -> String {

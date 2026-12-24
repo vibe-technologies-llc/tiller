@@ -8,7 +8,7 @@ use tiller_gcode::{
     },
     language::Reference,
 };
-use tiller_macros::PURGE;
+use tiller_macros::{PURGE, TIMELAPSE};
 
 use crate::{
     bed_mesh::MeshSection,
@@ -41,6 +41,12 @@ fn printers() -> [Printer; 4] {
     [square(180.0), square(235.0), square(350.0), round]
 }
 
+fn all_sections() -> impl Iterator<Item = MacroSection> {
+    [PURGE, TIMELAPSE]
+        .into_iter()
+        .flat_map(MacroSection::read_all)
+}
+
 fn settings_of(printer: &Printer) -> Value {
     let mut settings = printer.status()["configfile"]["settings"].clone();
 
@@ -66,7 +72,7 @@ fn settings_of(printer: &Printer) -> Value {
         }
     }
 
-    for section in MacroSection::read_all(PURGE) {
+    for section in all_sections() {
         settings[format!("gcode_macro {}", section.name)] = json!(section.options);
     }
 
@@ -112,7 +118,7 @@ fn our_macros_themselves_pass_the_check_as_an_editor_would_run_it() {
         let settings = settings_of(&printer);
         let known = KnownPrinter::from_settings(&settings);
 
-        for section in MacroSection::read_all(PURGE) {
+        for section in all_sections() {
             let gcode = section.gcode();
             let rendering = render_macro(&section.name, gcode, &settings);
 

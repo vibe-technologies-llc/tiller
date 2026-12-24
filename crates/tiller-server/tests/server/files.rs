@@ -17,5 +17,6 @@ mod packages;
 mod pretend_services;
 mod printer;
 mod printing;
+mod timelapse;
 mod uploads;
 mod webcams;

@@ -9,9 +9,9 @@ use tiller_protocol::{
         ListDatabase, PostItem, RestoreDatabase,
     },
 };
-use tiller_store::{BackupName, KeyPath, Namespace, StoreError};
+use tiller_store::{BackupName, KeyPath, Namespace, Store, StoreError};
 
-use crate::{ApiError, Context, Registry, RegistryError, Route, notices};
+use crate::{ApiError, App, Context, Registry, RegistryError, Route, notices, timelapse};
 
 const FORBIDDEN: [&str; 5] = [
     "authorized_users",
@@ -145,12 +145,14 @@ async fn get_item(context: Context, asked: GetItem) -> Result<DatabaseItem, ApiE
 async fn post_item(context: Context, asked: PostItem) -> Result<DatabaseItem, ApiError> {
     let namespace = writable(&asked.namespace)?;
     let key = path_of(&asked.key)?;
+    let app = context.app.clone();
 
     context
         .app
         .store()
         .write(move |store| {
             store.insert(&namespace, &key, &asked.value)?;
+            has_changed(&app, store, &asked.namespace);
 
             Ok(DatabaseItem {
                 namespace: asked.namespace,
@@ -164,11 +166,19 @@ async fn post_item(context: Context, asked: PostItem) -> Result<DatabaseItem, Ap
 async fn delete_item(context: Context, asked: DeleteItem) -> Result<DatabaseItem, ApiError> {
     let namespace = writable(&asked.namespace)?;
     let key = path_of(&asked.key)?;
+    let app = context.app.clone();
+    let name = asked.namespace.clone();
 
     let value = context
         .app
         .store()
-        .write(move |store| Ok(store.remove(&namespace, &key)?))
+        .write(move |store| {
+            let removed = store.remove(&namespace, &key)?;
+
+            has_changed(&app, store, &name);
+
+            Ok(removed)
+        })
         .await?;
 
     Ok(DatabaseItem {
@@ -176,6 +186,12 @@ async fn delete_item(context: Context, asked: DeleteItem) -> Result<DatabaseItem
         key: Some(asked.key),
         value,
     })
+}
+
+fn has_changed(app: &App, store: &Store, namespace: &str) {
+    if namespace == timelapse::NAMESPACE {
+        app.timelapse().follow(store);
+    }
 }
 
 async fn compact(context: Context, _asked: CompactDatabase) -> Result<DatabaseCompacted, ApiError> {
@@ -233,6 +249,7 @@ async fn restore(context: Context, asked: RestoreDatabase) -> Result<DatabaseRes
 
             app.access().follow_a_restore(store)?;
             app.notices().follow_a_restore(store);
+            app.timelapse().follow_a_restore(store);
             app.gcodes().look_over();
             app.cameras().follow(store)?;
 

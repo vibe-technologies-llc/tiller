@@ -14,4 +14,5 @@ mod render;
 mod section;
 mod settings;
 mod soundness;
+mod timelapse;
 mod towers;

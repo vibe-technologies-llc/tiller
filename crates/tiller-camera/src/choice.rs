@@ -1,7 +1,7 @@
 use tiller_protocol::calls::cameras::{
     Bitrate, CameraFormat, CameraSettings, CameraSize, CameraSource, Encoder, EncoderOffer,
     FrameSize, InputFormat, NetworkCamera, Preset, Profile, RateKind, Scheme, ShownAs, Threads,
-    VideoRate,
+    VideoRate, VideoSettings,
 };
 
 use crate::{
@@ -264,7 +264,7 @@ fn resized(
     (allowed != comes).then_some(allowed)
 }
 
-fn usual_threads(cores: usize) -> u32 {
+pub fn usual_threads(cores: usize) -> u32 {
     u32::try_from((cores / 2).clamp(1, MOST_USUAL_THREADS)).unwrap_or(1)
 }
 
@@ -322,6 +322,50 @@ fn encoder(question: &Question<'_>) -> Result<(Encoder, Option<String>), CameraE
 
 pub fn chosen_among(tried: &[EncoderOffer]) -> Option<Encoder> {
     automatic(tried).map(|(encoder, _)| encoder)
+}
+
+pub fn encoders_for_a_film(
+    asked: Option<&VideoSettings>,
+    tried: &[EncoderOffer],
+) -> Vec<(Encoder, Option<String>)> {
+    let device_of = |offer: &EncoderOffer| {
+        asked
+            .and_then(|video| video.device.as_ref())
+            .filter(|wanted| {
+                offer
+                    .devices
+                    .iter()
+                    .any(|device| device.works && device.path == **wanted)
+            })
+            .cloned()
+            .or_else(|| first_device_of(offer))
+    };
+    let the_one_asked_for = asked
+        .and_then(|video| video.encoder)
+        .and_then(|encoder| {
+            tried
+                .iter()
+                .find(|offer| offer.works && offer.encoder == encoder)
+        })
+        .map(|offer| (offer.encoder, device_of(offer)));
+    let in_software = tried
+        .iter()
+        .find(|offer| offer.works && !offer.encoder.is_hardware())
+        .map(|offer| (offer.encoder, None));
+
+    let mut encoders = Vec::new();
+
+    for encoder in the_one_asked_for
+        .or_else(|| automatic(tried))
+        .into_iter()
+        .chain(in_software)
+    {
+        if !encoders.contains(&encoder) {
+            encoders.push(encoder);
+        }
+    }
+
+    encoders
 }
 
 fn automatic(tried: &[EncoderOffer]) -> Option<(Encoder, Option<String>)> {

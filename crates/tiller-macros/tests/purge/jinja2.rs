@@ -4,17 +4,17 @@ use std::{
 };
 
 use serde_json::{Value, json};
-use tiller_macros::PURGE;
+use tiller_macros::{MacroFile, PURGE};
 
 use crate::{
     bed_mesh::MeshSection,
     printer::{Call, Printer, Rect},
-    render::{Rendered, render_macro},
+    render::{Rendered, keeper_of_the_variables, render_macro},
 };
 
 const SCRIPT: &str = include_str!("render.py");
 
-fn is_importable() -> bool {
+pub fn is_importable() -> bool {
     Command::new("python3")
         .args(["-I", "-c", "import jinja2"])
         .stderr(Stdio::null())
@@ -22,12 +22,13 @@ fn is_importable() -> bool {
         .is_ok_and(|status| status.success())
 }
 
-fn render_with_jinja2(cases: &[(&str, Printer, Call)]) -> Vec<Rendered> {
+fn render_with_jinja2(file: MacroFile, cases: &[(&str, Printer, Call)]) -> Vec<Rendered> {
     let cases: Vec<Value> = cases
         .iter()
         .map(|(name, printer, call)| {
             json!({
                 "macro": name,
+                "keeper": keeper_of_the_variables(name),
                 "status": printer.status(),
                 "variables": call.variables,
                 "params": call.params,
@@ -35,7 +36,7 @@ fn render_with_jinja2(cases: &[(&str, Printer, Call)]) -> Vec<Rendered> {
             })
         })
         .collect();
-    let request = json!({"config": PURGE.contents, "cases": cases});
+    let request = json!({"config": file.contents, "cases": cases});
 
     let mut python = Command::new("python3")
         .args(["-I", "-c", SCRIPT])
@@ -167,7 +168,11 @@ fn the_real_jinja2_renders_the_same_gcode() {
         })
         .collect();
 
-    let theirs = render_with_jinja2(&cases);
+    assert_rendered_alike(PURGE, &cases);
+}
+
+pub fn assert_rendered_alike(file: MacroFile, cases: &[(&str, Printer, Call)]) {
+    let theirs = render_with_jinja2(file, cases);
 
     assert_eq!(theirs.len(), cases.len());
 

@@ -47,6 +47,8 @@ pub enum CameraError {
     PictureTooLarge(usize),
     #[error("a piece of video is larger than {0} bytes")]
     FragmentTooLarge(usize),
+    #[error("the first picture of the video says nothing of its size")]
+    NoSizeOfAFilm,
     #[error("ffmpeg wrote something that is no picture")]
     NoPictureStream,
     #[error("ffmpeg wrote something that is no video")]

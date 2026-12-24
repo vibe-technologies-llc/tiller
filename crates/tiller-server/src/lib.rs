@@ -39,6 +39,7 @@ mod rpc;
 mod serve;
 mod socket;
 mod store;
+mod timelapse;
 mod turns;
 mod until;
 mod way_out;
@@ -71,5 +72,6 @@ pub use self::{
     restart::{Ended, Release},
     serve::serve,
     store::StoreWork,
+    timelapse::TimelapseError,
     way_out::{WayOut, WayOutError},
 };

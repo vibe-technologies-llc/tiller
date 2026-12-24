@@ -11,7 +11,7 @@ use std::{
 };
 
 use parking_lot::{Mutex, RwLock};
-use tiller_camera::{Cameras, OnTrial, Programs, Trials, best_shown_as};
+use tiller_camera::{Cameras, OnTrial, Trials, best_shown_as};
 use tiller_config::CamerasSection;
 use tiller_protocol::calls::cameras::{
     Camera, CameraSettings, CameraSource, snapshot_path, stream_path, video_path,
@@ -40,7 +40,7 @@ impl CameraWork {
         limits: &Limits,
     ) -> Result<Self, StoreError> {
         let machine = host.machine();
-        let programs = Programs::usual(section.programs.as_deref());
+        let programs = host.programs(section.programs.as_deref());
         let plugged_in = Arc::new(PluggedIn(machine.clone()));
 
         let trials = Trials::new(

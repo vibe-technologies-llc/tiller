@@ -6,6 +6,7 @@ use std::{
 };
 
 use parking_lot::Mutex;
+use tiller_camera::Programs;
 use tiller_config::{MachineSection, ServiceName, home_folder};
 use tiller_klippy::Snapshot;
 use tiller_machine::{Load, Machine, MachineError, Moment, Unit};
@@ -25,6 +26,7 @@ pub struct Host {
     home: Option<PathBuf>,
     log: RecentLog,
     way_out: WayOut,
+    has_the_usual_programs: bool,
     started: Instant,
 }
 
@@ -35,6 +37,7 @@ impl Host {
             home: None,
             log: RecentLog::default(),
             way_out: WayOut::Nowhere,
+            has_the_usual_programs: true,
             started: Instant::now(),
         }
     }
@@ -57,6 +60,22 @@ impl Host {
         Self { way_out, ..self }
     }
 
+    #[must_use]
+    pub fn without_the_usual_programs(self) -> Self {
+        Self {
+            has_the_usual_programs: false,
+            ..self
+        }
+    }
+
+    pub(crate) fn programs(&self, looked_in_first: Option<&Path>) -> Programs {
+        if self.has_the_usual_programs {
+            Programs::usual(looked_in_first)
+        } else {
+            Programs::in_folders(looked_in_first.map(Path::to_owned))
+        }
+    }
+
     pub(crate) fn this_computer(section: &MachineSection) -> Self {
         let named = section
             .services
@@ -71,6 +90,7 @@ impl Host {
             home: home_folder(),
             log: RecentLog::default(),
             way_out: WayOut::Internet,
+            has_the_usual_programs: true,
             started,
         }
     }

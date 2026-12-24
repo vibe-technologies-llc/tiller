@@ -21,6 +21,7 @@ use crate::{
     registry::Registry,
     restart::{Ended, InUse, Restart},
     store,
+    timelapse::Timelapse,
 };
 
 const DEFAULT_KLIPPY_SOCKET: &str = "/tmp/klippy_uds";
@@ -49,6 +50,7 @@ struct Shared {
     job_queue: JobQueue,
     put_off: PutOff,
     notices: Notices,
+    timelapse: Timelapse,
     restart: Restart,
     dropped_last: InUse,
 }
@@ -118,6 +120,7 @@ impl App {
             ),
             put_off: PutOff::default(),
             notices: Notices::open(&store),
+            timelapse: Timelapse::open(&store),
             store: StoreWork::new(store, &limits),
             data_store: DataStore::new(&file.config.data_store, limits.stored_line_bytes),
             file,
@@ -206,6 +209,10 @@ impl App {
 
     pub(crate) fn notices(&self) -> &Notices {
         &self.0.notices
+    }
+
+    pub(crate) fn timelapse(&self) -> &Timelapse {
+        &self.0.timelapse
     }
 
     pub(crate) fn restart(&self) -> &Restart {

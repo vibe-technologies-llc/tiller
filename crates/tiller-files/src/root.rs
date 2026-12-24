@@ -20,6 +20,7 @@ pub struct Root {
     name: String,
     folder: PathBuf,
     access: Access,
+    is_made: bool,
 }
 
 impl Root {
@@ -28,6 +29,15 @@ impl Root {
             name: name.into(),
             folder: folder.into(),
             access,
+            is_made: access == Access::ReadWrite,
+        }
+    }
+
+    #[must_use]
+    pub fn made_if_missing(self) -> Self {
+        Self {
+            is_made: true,
+            ..self
         }
     }
 
@@ -41,6 +51,10 @@ impl Root {
 
     pub fn access(&self) -> Access {
         self.access
+    }
+
+    pub(crate) fn is_made_if_missing(&self) -> bool {
+        self.is_made
     }
 
     pub(crate) fn settled_at(self, folder: PathBuf) -> Self {

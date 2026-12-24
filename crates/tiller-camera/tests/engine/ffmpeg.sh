@@ -7,6 +7,27 @@ case "$*" in
     cat "$here/encoders"
     exit 0
     ;;
+*image2pipe*)
+    if [ -e "$here/film_fails" ]; then
+        cat "$here/film_fails" >&2
+        exit 1
+    fi
+
+    for into in "$@"; do :; done
+
+    if [ "$into" = pipe:1 ]; then
+        cat
+        exit 0
+    fi
+
+    echo $$ >> "$here/films"
+    cat > "$into"
+
+    while [ -e "$here/film_lasts" ]; do
+        sleep 0.02
+    done
+    exit 0
+    ;;
 *-version*)
     echo "ffmpeg version 7.1-pretend Copyright"
     exit 0
@@ -60,7 +81,7 @@ while :; do
 
     if [ ! -e "$here/stuck" ]; then
         if [ -n "$pictures" ]; then
-            printf -- '--ffmpeg\r\nContent-type: image/jpeg\r\nContent-length: %d\r\n\r\n' 17 >&3
+            printf -- '--ffmpeg\r\nContent-type: image/jpeg\r\nContent-length: %d\r\n\r\n' 27 >&3
             cat "$here/picture" >&3
             printf '%06d\r\n' "$number" >&3
         fi

@@ -3,7 +3,7 @@ use std::{
     path::{self, Path, PathBuf},
 };
 
-use crate::{Access, Reserved, Root};
+use crate::{Reserved, Root};
 
 pub const EVERYTHING: &str = "/";
 
@@ -45,7 +45,7 @@ impl Places {
 }
 
 fn settled(root: Root) -> Option<Root> {
-    if root.access() == Access::ReadWrite && !root.folder().exists() {
+    if root.is_made_if_missing() && !root.folder().exists() {
         let _ = fs::create_dir(root.folder());
     }
 

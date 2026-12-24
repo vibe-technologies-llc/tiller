@@ -46,6 +46,7 @@ paths:
   refused is logged, and `klippy.log` is then the one in `logs`. Rolling it over (`machine.md`) asks the same of it again,
   may rename it where no root is, and leaves the watcher to tell of it, as of Klipper's own rotation.
 - **`moonraker.log` is `tillerd`'s own log**, never a file: a `moonraker.log` in `logs` is another program's.
+- **`timelapse` and `timelapse_frames` are roots of ours** (`timelapse.md`), the second read only to everybody but `Files::keep`.
 - **Every write is a `Scratch` renamed into place** (`.tiller-<run>-<n>.part`, hidden from every listing), so a file or
   folder is whole or absent. Dropping one removes it; `Files::sweep` removes those of earlier runs at the start.
   A folder is deleted by renaming it to one first. 64 MiB of the disk always stay free (`Limits::left_free_on_disk`), which a

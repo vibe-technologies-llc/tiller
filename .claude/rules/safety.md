@@ -49,6 +49,8 @@ A printer is a heater and motors in someone's home. These hold over convenience 
   Resuming brings it back to its height.
 - **Text from a person goes to Klipper as they wrote it.** A script we build ourselves takes numbers
   from typed values, never from formatted input, and finite ones only.
+- **Parking for a time-lapse is Klipper's alone** (`timelapse.md`): off until turned on, never paused or unhomed, back to the very place it
+  left, and held for a fixed time, never until a picture came.
 - **A print outlives us.** Nothing in `klipper/` calls `tillerd` and waits, and `tillerd` going away
   leaves every heater and motor as it was.
 - **Only `tiller-sim` in tests and development.** Never point a build at a printer on the network

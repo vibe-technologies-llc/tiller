@@ -22,7 +22,7 @@ use crate::{
     api_error::in_full, app::MOONRAKER_VERSION, params::NoParams, restart::start_again,
 };
 
-const COMPONENTS: [&str; 17] = [
+const COMPONENTS: [&str; 18] = [
     "announcements",
     "authorization",
     "data_store",
@@ -39,6 +39,7 @@ const COMPONENTS: [&str; 17] = [
     "proc_stats",
     "server",
     "tiller",
+    "timelapse",
     "webcam",
 ];
 const OUR_LOG: &str = "moonraker";

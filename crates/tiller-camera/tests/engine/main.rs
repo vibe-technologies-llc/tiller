@@ -1,4 +1,5 @@
 mod ffmpeg;
+mod film;
 mod pretend;
 
 use std::{
@@ -104,7 +105,7 @@ async fn a_slow_viewer_slows_nobody_and_goes_on_with_a_whole_picture() {
     }
 
     let newest = soon(slow_pictures.next()).await.unwrap();
-    let number = str::from_utf8(&newest.jpeg[11..]).unwrap();
+    let number = str::from_utf8(&newest.jpeg[21..]).unwrap();
 
     assert!(number.parse::<u32>().unwrap() >= 20, "{number}");
     assert!(matches!(

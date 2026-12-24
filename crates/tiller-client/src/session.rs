@@ -878,6 +878,7 @@ impl Session {
             | Notification::AnnouncementsChanged { .. }
             | Notification::AnnouncementDismissed { .. }
             | Notification::AnnouncementWoke { .. }
+            | Notification::Timelapse { .. }
             | Notification::Unrecognised { .. } => {}
         }
     }

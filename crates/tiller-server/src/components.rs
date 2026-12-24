@@ -12,6 +12,7 @@ mod notices;
 mod octoprint_compat;
 mod printer;
 mod server;
+mod timelapse;
 mod webcams;
 
 use std::convert::Infallible;
@@ -19,13 +20,13 @@ use std::convert::Infallible;
 use axum::Router;
 use tiller_config::Config;
 
-pub use self::cameras::StreamerError;
 pub(crate) use self::machine::PutOff;
+pub use self::{cameras::StreamerError, files::announce};
 use crate::{App, Registry, RegistryError, print};
 
 type Registration = fn(&mut Registry) -> Result<(), RegistryError>;
 
-const REGISTRATIONS: [Registration; 14] = [
+const REGISTRATIONS: [Registration; 15] = [
     access::register,
     announcements::register,
     cameras::register,
@@ -39,6 +40,7 @@ const REGISTRATIONS: [Registration; 14] = [
     notices::register,
     printer::register,
     server::register,
+    timelapse::register,
     webcams::register,
 ];
 
@@ -69,6 +71,7 @@ pub async fn run(app: &App) -> Infallible {
         never = Box::pin(notices::run(app)) => never,
         never = print::follow(app) => never,
         never = server::stopped_klipper::start_again_what_was_left(app) => never,
+        never = Box::pin(timelapse::run(app)) => never,
         never = webcams::run(app) => never,
     }
 }

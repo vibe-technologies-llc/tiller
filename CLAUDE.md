@@ -12,7 +12,7 @@ Tiller runs Klipper 3D printers. It replaces Moonraker and Mainsail with one Rus
 - **The phone apps** for Android and iOS, Compose and SwiftUI over the same Rust core.
 - **The web app** is the same pages as a website, for any browser on any device, with nothing to
   install. `tillerd` serves it itself; there is no nginx.
-- **Macros** shipped for Klipper, first of them adaptive purging, our own answer to KAMP.
+- **Macros** shipped for Klipper: adaptive purging, our own answer to KAMP, and those of the time-lapse.
 
 Every app speaks the Moonraker API, so it also works against a stock Moonraker.
 
@@ -47,6 +47,7 @@ Every app speaks the Moonraker API, so it also works against a stock Moonraker.
 | `docs/notices.md` | Being told on a phone when a print ends, for the printer's owner |
 | `docs/container.md` | `tillerd` in a container, and the way back to Moonraker, for the printer's owner |
 | `docs/cameras.md` | Cameras, for the printer's owner |
+| `docs/timelapse.md` | Time-lapse, for the printer's owner |
 | `docs/assistant.md` | Letting an AI assistant see a printer and ask, for its owner |
 | `docs/ROADMAP.md` | Open work |
 
@@ -115,6 +116,7 @@ Build output piles up as dependencies and code change: `cargo clean` now and the
 | `gcode-check.md` | Checking G-code before it runs: findings, the dry run, macros tried out, what is never claimed |
 | `machine.md` | The host: what is read where, services, power, polkit |
 | `cameras.md` | Cameras of our own: the program, encoders, what clients get, settings |
+| `timelapse.md` | Time-lapse: when a frame is taken, parking, what is kept, the render, what a print never waits for |
 | `klippy.md` | Klipper's socket and the simulator |
 | `purge.md` | Adaptive purging, parking and meshing: the macros, the numbers, what it must never do |
 | `apps.md` | What every app shares, and how they stay alike |

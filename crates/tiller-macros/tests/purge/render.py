@@ -27,14 +27,19 @@ def refuse(message):
 
 def render(templates, defaults, case):
     messages = []
-    variables = {**defaults, **case["variables"]}
-    status = {**case["status"], "gcode_macro TILLER_PURGE": variables}
-    context = dict(variables) if case["macro"] == "TILLER_PURGE" else {}
+    called = []
+    keeper = case["keeper"]
+    variables = {**defaults[keeper], **case["variables"]}
+    status = {**case["status"], "gcode_macro " + keeper: variables}
+    context = dict(variables) if case["macro"] == keeper else {}
     context["printer"] = Status(status)
     context["rawparams"] = case["rawparams"]
     context["params"] = case["params"]
     context["action_respond_info"] = lambda message: messages.append(message) or ""
     context["action_raise_error"] = refuse
+    context["action_call_remote_method"] = (
+        lambda method, **arguments: called.append([method, arguments]) or ""
+    )
 
     try:
         text, refusal = templates[case["macro"]].render(context), None
@@ -42,17 +47,19 @@ def render(templates, defaults, case):
         text, refusal = "", str(refused)
 
     gcode = [line.strip() for line in text.split("\n") if line.strip()]
-    return {"gcode": gcode, "messages": messages, "refusal": refusal}
+    return {"gcode": gcode, "messages": messages, "refusal": refusal, "called": called}
 
 
 request = json.load(sys.stdin)
 config = configparser.RawConfigParser(strict=False, inline_comment_prefixes=(";", "#"))
 config.read_string(request["config"])
-section = config["gcode_macro TILLER_PURGE"]
 defaults = {
-    option[len("variable_"):]: ast.literal_eval(value)
-    for option, value in section.items()
-    if option.startswith("variable_")
+    name.split()[1]: {
+        option[len("variable_"):]: ast.literal_eval(value)
+        for option, value in config[name].items()
+        if option.startswith("variable_")
+    }
+    for name in config.sections()
 }
 environment = jinja2.Environment("{%", "%}", "{", "}")
 templates = {

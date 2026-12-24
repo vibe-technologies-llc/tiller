@@ -1,11 +1,17 @@
-use std::{ffi::OsString, fmt::Display};
+use std::{ffi::OsString, fmt::Display, path::Path};
 
-use tiller_protocol::calls::cameras::{
-    Encoder, FrameSize, InputFormat, NetworkCamera, PictureQuality, Preset, Profile, Scheme,
-    VideoQuality,
+use tiller_protocol::calls::{
+    cameras::{
+        Encoder, FrameSize, InputFormat, NetworkCamera, PictureQuality, Preset, Profile, Scheme,
+        VideoQuality,
+    },
+    webcams::Rotation,
 };
 
-use crate::plan::{Encoding, Input, Pictures, Plan, Rate, Video};
+use crate::{
+    Film, Turned,
+    plan::{Encoding, Input, Pictures, Plan, Rate, Video},
+};
 
 const FRAMES_OF_A_TRIAL: u32 = 10;
 const SAME_RATE_WITHIN: f32 = 1.05;
@@ -21,6 +27,22 @@ const ALWAYS: [&str; 6] = [
     "error",
     "-filter_threads",
 ];
+const NAMED_COLOURS_OF_A_BROWSER: [&str; 8] = [
+    "-colorspace",
+    "bt709",
+    "-color_primaries",
+    "bt709",
+    "-color_trc",
+    "bt709",
+    "-color_range",
+    "tv",
+];
+const SECONDS_BETWEEN_KEYFRAMES_OF_A_FILM: u32 = 2;
+const PIXELS_PER_KILOBIT: u64 = 8_000;
+const USUAL_COARSENESS: u64 = 23;
+const FINEST_AT_A_BITRATE: u64 = 10;
+const LEAST_KILOBITS: u64 = 200;
+const MOST_KILOBITS: u64 = 25_000;
 const PLAYS_WHILE_IT_ARRIVES: &str = "+frag_every_frame+delay_moov+default_base_moof+skip_trailer";
 
 #[derive(Default)]
@@ -86,6 +108,105 @@ pub fn to_try(encoding: &Encoding, size: FrameSize) -> Vec<OsString> {
     write_video(&plan, &Video::Encoded(encoding.clone()), &mut arguments);
     arguments.add(["pipe:1"]);
     arguments.0
+}
+
+pub fn to_film(film: &Film, into: &Path) -> Vec<OsString> {
+    let mut arguments = Arguments::default();
+    let size = film.size;
+
+    let filters = turned_by(film.turned)
+        .into_iter()
+        .map(str::to_owned)
+        .chain([
+            format!(
+                "scale=w={}:h={}:force_original_aspect_ratio=decrease:{COLOURS_OF_A_BROWSER}",
+                size.width(),
+                size.height()
+            ),
+            format!("pad=w={}:h={}:x=-1:y=-1", size.width(), size.height()),
+            "setsar=1".to_owned(),
+            handed_over_to(film.encoder).to_owned(),
+        ])
+        .collect::<Vec<_>>();
+
+    arguments.add(ALWAYS).add(["1"]);
+    open_the_device(film.encoder, film.device.as_ref(), &mut arguments);
+    read_pictures_out_of_a_pipe(&mut arguments);
+    arguments.set("-framerate", film.frame_rate);
+    arguments.add(["-i", "pipe:0", "-an", "-vf", &filters.join(",")]);
+    arguments.add(["-c:v", name_in_ffmpeg(film.encoder)]);
+    arguments.set("-g", film.frame_rate * SECONDS_BETWEEN_KEYFRAMES_OF_A_FILM);
+    arguments.add(NAMED_COLOURS_OF_A_BROWSER);
+    keep_to_the_coarseness(film, &mut arguments);
+
+    if !film.encoder.is_hardware() {
+        arguments.set("-threads:v", film.threads);
+    }
+
+    arguments.add(["-movflags", "+faststart", "-f", "mp4", "-y"]);
+    arguments.add([into]);
+    arguments.0
+}
+
+pub fn to_turn(turned: Turned) -> Vec<OsString> {
+    let mut arguments = Arguments::default();
+    let filters = turned_by(turned).join(",");
+
+    arguments.add(ALWAYS).add(["1"]);
+    read_pictures_out_of_a_pipe(&mut arguments);
+    arguments.add(["-i", "pipe:0", "-an"]);
+
+    if !filters.is_empty() {
+        arguments.add(["-vf", &filters]);
+    }
+
+    arguments.add(["-frames:v", "1", "-c:v", "mjpeg", "-q:v", "3"]);
+    arguments.add(["-f", "image2pipe", "pipe:1"]);
+    arguments.0
+}
+
+fn read_pictures_out_of_a_pipe(arguments: &mut Arguments) {
+    arguments.set("-threads", DECODING_THREADS);
+    arguments.add(["-protocol_whitelist", "pipe"]);
+    arguments.add(["-f", "image2pipe", "-c:v", "mjpeg"]);
+}
+
+fn turned_by(turned: Turned) -> Vec<&'static str> {
+    let rotated: &[&str] = match turned.rotation {
+        Rotation::Upright => &[],
+        Rotation::Clockwise => &["transpose=clock"],
+        Rotation::UpsideDown => &["hflip", "vflip"],
+        Rotation::CounterClockwise => &["transpose=cclock"],
+    };
+
+    rotated
+        .iter()
+        .copied()
+        .chain(turned.flip_horizontal.then_some("hflip"))
+        .chain(turned.flip_vertical.then_some("vflip"))
+        .collect()
+}
+
+fn keep_to_the_coarseness(film: &Film, arguments: &mut Arguments) {
+    let coarseness = film.coarseness.to_string();
+
+    match film.encoder {
+        Encoder::X264 => arguments.add(["-preset", "veryfast", "-crf", &coarseness]),
+        Encoder::Vaapi => arguments.add(["-rc_mode", "CQP", "-qp", &coarseness]),
+        Encoder::QuickSync => arguments.add(["-global_quality", &coarseness]),
+        Encoder::Nvenc => arguments.add(["-rc", "vbr", "-cq", &coarseness, "-b:v", "0"]),
+
+        Encoder::V4l2 | Encoder::OpenH264 => {
+            arguments.add(["-b:v", &format!("{}k", kilobits_like(film))])
+        }
+    };
+}
+
+fn kilobits_like(film: &Film) -> u64 {
+    let usual = u64::from(film.size.area()) * u64::from(film.frame_rate) / PIXELS_PER_KILOBIT;
+    let coarser = u64::from(film.coarseness).max(FINEST_AT_A_BITRATE);
+
+    (usual * USUAL_COARSENESS / coarser).clamp(LEAST_KILOBITS, MOST_KILOBITS)
 }
 
 pub fn to_look_at(camera: &NetworkCamera) -> Vec<OsString> {
@@ -293,7 +414,11 @@ fn write_video(plan: &Plan, how: &Video, arguments: &mut Arguments) {
 }
 
 fn open_the_device_of(encoding: &Encoding, arguments: &mut Arguments) {
-    if let (Encoder::Vaapi, Some(device)) = (encoding.encoder, &encoding.device) {
+    open_the_device(encoding.encoder, encoding.device.as_ref(), arguments);
+}
+
+fn open_the_device(encoder: Encoder, device: Option<&String>, arguments: &mut Arguments) {
+    if let (Encoder::Vaapi, Some(device)) = (encoder, device) {
         arguments.add(["-vaapi_device", device]);
     }
 }
@@ -307,15 +432,10 @@ fn encode(plan: &Plan, encoding: &Encoding, arguments: &mut Arguments) {
         ),
         None => format!("scale={COLOURS_OF_A_BROWSER}"),
     };
-    let handed_over = match encoding.encoder {
-        Encoder::Vaapi => "format=nv12,hwupload",
-        Encoder::QuickSync | Encoder::Nvenc => "format=nv12",
-        Encoder::V4l2 | Encoder::X264 | Encoder::OpenH264 => "format=yuv420p",
-    };
 
     let filters = thinned_to(plan, encoding.frame_rate)
         .into_iter()
-        .chain([resized, handed_over.to_owned()])
+        .chain([resized, handed_over_to(encoding.encoder).to_owned()])
         .collect::<Vec<_>>();
 
     arguments.add(["-vf", &filters.join(",")]);
@@ -340,6 +460,14 @@ fn encode(plan: &Plan, encoding: &Encoding, arguments: &mut Arguments) {
 
     if !encoding.encoder.is_hardware() {
         arguments.set("-threads:v", encoding.threads);
+    }
+}
+
+fn handed_over_to(encoder: Encoder) -> &'static str {
+    match encoder {
+        Encoder::Vaapi => "format=nv12,hwupload",
+        Encoder::QuickSync | Encoder::Nvenc => "format=nv12",
+        Encoder::V4l2 | Encoder::X264 | Encoder::OpenH264 => "format=yuv420p",
     }
 }
 

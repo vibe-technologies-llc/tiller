@@ -29,8 +29,9 @@ use tiller_protocol::{
     },
 };
 
+pub use self::announce::announce;
 use self::{
-    announce::{announce, announce_root, permissions},
+    announce::{announce_root, permissions},
     metadata::{Reading, follow, gcode_at, kept_in_folder},
 };
 use crate::{

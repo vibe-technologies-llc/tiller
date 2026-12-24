@@ -1,7 +1,9 @@
 use std::{fs, os::unix::fs::PermissionsExt, path::Path};
 
 const PRETEND_FFMPEG: &str = include_str!("ffmpeg.sh");
-const PICTURE: [u8; 11] = [0xff, 0xd8, 0xff, 0xc4, 0, 2, 0xff, 0xda, 0, 2, 5];
+const PICTURE: [u8; 21] = [
+    0xff, 0xd8, 0xff, 0xc4, 0, 2, 0xff, 0xc0, 0, 8, 8, 0, 240, 1, 64, 0, 0xff, 0xda, 0, 2, 5,
+];
 const ENCODERS: &str = " V....D libx264              libx264 H.264\n \
                          V....D h264_nvenc           NVIDIA NVENC H.264 encoder\n";
 

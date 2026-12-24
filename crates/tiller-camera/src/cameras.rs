@@ -4,10 +4,10 @@ use parking_lot::Mutex;
 use tiller_protocol::calls::cameras::{
     CameraPhase, CameraSettings, CameraSource, CameraStanding, EncoderOffer,
 };
-use tokio::sync::watch;
+use tokio::{sync::watch, time::Instant};
 
 use crate::{
-    CameraError, Finder, PictureViewer, Programs, Trials, VideoViewer,
+    CameraError, Finder, PictureViewer, Programs, StandsReady, Trials, VideoViewer,
     bounds::Bounds,
     camera::{Camera, Surroundings},
     pictures::Picture,
@@ -132,7 +132,15 @@ impl Cameras {
     }
 
     pub async fn snapshot(&self, uid: &str) -> Result<Picture, CameraError> {
-        self.with(uid, Camera::snapshot)?.take().await
+        self.with(uid, Camera::snapshot)?.take(None).await
+    }
+
+    pub async fn snapshot_after(&self, uid: &str, moment: Instant) -> Result<Picture, CameraError> {
+        self.with(uid, Camera::snapshot)?.take(Some(moment)).await
+    }
+
+    pub fn stay_ready(&self, uid: &str) -> Result<StandsReady, CameraError> {
+        self.with(uid, Camera::stay_ready)
     }
 
     fn with<T>(

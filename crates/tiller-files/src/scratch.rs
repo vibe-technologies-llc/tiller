@@ -121,11 +121,20 @@ impl Files {
     }
 
     pub(crate) fn set_aside(&self, spot: &Spot, kind: FileType) -> io::Result<Scratch> {
-        let mut scratch = self.scratch(&spot.folder, kind)?;
+        self.scratch_out_of(&spot.folder, &spot.name, kind)
+    }
+
+    pub(crate) fn scratch_out_of(
+        &self,
+        folder: &Handle,
+        name: &OsStr,
+        kind: FileType,
+    ) -> io::Result<Scratch> {
+        let mut scratch = self.scratch(folder, kind)?;
 
         scratch.settled = true;
 
-        renameat(&spot.folder, &spot.name, &scratch.folder, &scratch.name)?;
+        renameat(folder, name, &scratch.folder, &scratch.name)?;
 
         scratch.settled = false;
 

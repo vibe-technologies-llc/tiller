@@ -17,6 +17,8 @@ pub struct Bounds {
     pub snapshot: Duration,
     pub encoder_trial: Duration,
     pub farewell: Duration,
+    pub film_takes_a_picture: Duration,
+    pub film_is_finished: Duration,
 }
 
 impl Default for Bounds {
@@ -37,6 +39,8 @@ impl Default for Bounds {
             snapshot: Duration::from_secs(10),
             encoder_trial: Duration::from_secs(10),
             farewell: Duration::from_secs(1),
+            film_takes_a_picture: Duration::from_secs(30),
+            film_is_finished: Duration::from_mins(5),
         }
     }
 }

@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use serde_json::Value;
-use tiller_macros::{MacroFile, PURGE};
+use tiller_macros::{MacroFile, PURGE, TIMELAPSE};
 
 const VARIABLE: &str = "variable_";
 
@@ -62,20 +62,36 @@ impl MacroSection {
         self.options
             .iter()
             .filter_map(|(option, text)| {
-                let literal = serde_json::from_str(&text.replace('\'', "\"")).ok()?;
+                let literal = serde_json::from_str(&as_json(text)).ok()?;
                 Some((option.strip_prefix(VARIABLE)?.to_owned(), literal))
             })
             .collect()
     }
 }
 
+fn as_json(literal: &str) -> String {
+    match literal {
+        "True" => "true".to_owned(),
+        "False" => "false".to_owned(),
+        _ => literal.replace('\'', "\""),
+    }
+}
+
 #[test]
 fn every_macro_has_a_name_and_says_what_it_does() {
-    let sections = MacroSection::read_all(PURGE);
+    let sections: Vec<MacroSection> = [PURGE, TIMELAPSE]
+        .into_iter()
+        .flat_map(MacroSection::read_all)
+        .collect();
     let beginnings = [
         ("TILLER_PURGE", "Prime the nozzle"),
         ("TILLER_PARK", "Bring the nozzle"),
         ("TILLER_MESH", "Probe the bed"),
+        ("TIMELAPSE_TAKE_FRAME", "Have a frame"),
+        ("_TIMELAPSE_NEW_FRAME", "Tell the server"),
+        ("_SET_TIMELAPSE_SETUP", "Take over the settings"),
+        ("HYPERLAPSE", "Take a frame every"),
+        ("TIMELAPSE_RENDER", "Have the video"),
     ];
 
     assert_eq!(sections.len(), beginnings.len());
@@ -88,19 +104,22 @@ fn every_macro_has_a_name_and_says_what_it_does() {
 
 #[test]
 fn nothing_in_the_file_reads_as_a_comment_to_klipper() {
-    for (number, line) in PURGE.contents.lines().enumerate() {
-        assert!(!line.contains(['#', ';']), "line {}: {line}", number + 1);
+    for file in [PURGE, TIMELAPSE] {
+        for (number, line) in file.contents.lines().enumerate() {
+            assert!(!line.contains(['#', ';']), "line {}: {line}", number + 1);
+        }
     }
 }
 
 #[test]
 fn every_variable_is_a_literal() {
-    let section = MacroSection::read(PURGE);
-    let written = section
-        .options
-        .keys()
-        .filter(|option| option.starts_with(VARIABLE))
-        .count();
+    for section in [PURGE, TIMELAPSE].map(MacroSection::read) {
+        let written = section
+            .options
+            .keys()
+            .filter(|option| option.starts_with(VARIABLE))
+            .count();
 
-    assert_eq!(section.variables().len(), written);
+        assert_eq!(section.variables().len(), written);
+    }
 }

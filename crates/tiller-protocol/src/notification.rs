@@ -14,6 +14,7 @@ use crate::{
         job_queue::JobQueueChange,
         machine::{ProcStatUpdate, ServiceStates, Throttled},
         power::WaitingPower,
+        timelapse::TimelapseEvent,
         webcams::WebcamList,
     },
 };
@@ -37,6 +38,7 @@ pub enum Notification {
     WebcamsChanged { list: WebcamList },
     CamerasChanged { change: CamerasChanged },
     WaitingPowerChanged { now: WaitingPower },
+    Timelapse { event: TimelapseEvent },
     AgentEvent { event: AgentEvent },
     AnnouncementsChanged { change: AnnouncementsChanged },
     AnnouncementDismissed { entry: AnnouncementId },
@@ -74,6 +76,7 @@ const SERVICE_STATE_CHANGED: &str = "notify_service_state_changed";
 const WEBCAMS_CHANGED: &str = "notify_webcams_changed";
 const CAMERAS_CHANGED: &str = "notify_tiller_cameras_changed";
 const WAITING_POWER_CHANGED: &str = "notify_tiller_power_waiting_changed";
+const TIMELAPSE_EVENT: &str = "notify_timelapse_event";
 const AGENT_EVENT: &str = "notify_agent_event";
 const ANNOUNCEMENT_UPDATE: &str = "notify_announcement_update";
 const ANNOUNCEMENT_DISMISSED: &str = "notify_announcement_dismissed";
@@ -143,6 +146,10 @@ impl Notification {
                 now: argument(method, &params, 0)?,
             },
 
+            TIMELAPSE_EVENT => Self::Timelapse {
+                event: argument(method, &params, 0)?,
+            },
+
             AGENT_EVENT => Self::AgentEvent {
                 event: argument(method, &params, 0)?,
             },
@@ -185,6 +192,7 @@ impl Notification {
             Self::WebcamsChanged { .. } => WEBCAMS_CHANGED,
             Self::CamerasChanged { .. } => CAMERAS_CHANGED,
             Self::WaitingPowerChanged { .. } => WAITING_POWER_CHANGED,
+            Self::Timelapse { .. } => TIMELAPSE_EVENT,
             Self::AgentEvent { .. } => AGENT_EVENT,
             Self::AnnouncementsChanged { .. } => ANNOUNCEMENT_UPDATE,
             Self::AnnouncementDismissed { .. } => ANNOUNCEMENT_DISMISSED,
@@ -212,6 +220,7 @@ impl Notification {
             Self::WebcamsChanged { list } => json!([list]),
             Self::CamerasChanged { change } => json!([change]),
             Self::WaitingPowerChanged { now } => json!([now]),
+            Self::Timelapse { event } => json!([event]),
             Self::AgentEvent { event } => json!([event]),
             Self::AnnouncementsChanged { change } => json!([change]),
 
@@ -274,8 +283,8 @@ mod tests {
                 },
             },
             Notification::Unrecognised {
-                method: "notify_timelapse_event".to_owned(),
-                params: json!([{"action": "render"}]),
+                method: "notify_active_spool_set".to_owned(),
+                params: json!([{"spool_id": 1}]),
             },
         ];
 
