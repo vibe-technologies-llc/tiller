@@ -7,6 +7,7 @@ publish.workspace = true
 
 [dependencies]
 base64.workspace = true
+ed25519-dalek.workspace = true
 form_urlencoded.workspace = true
 memchr.workspace = true
 percent-encoding.workspace = true
@@ -20,9 +21,6 @@ tiller-gcode.workspace = true
 tiller-protocol.workspace = true
 tiller-theme.workspace = true
 unicode-segmentation.workspace = true
-
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-ed25519-dalek.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

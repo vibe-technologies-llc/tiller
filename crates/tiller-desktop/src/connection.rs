@@ -564,12 +564,21 @@ impl Destination {
     }
 
     pub fn open(self) -> Result<(Link, Updates), LinkError> {
+        self.connect(false)
+    }
+
+    pub fn watch(self) -> Result<(Link, Updates), LinkError> {
+        self.connect(true)
+    }
+
+    fn connect(self, overview_only: bool) -> Result<(Link, Updates), LinkError> {
         let mut session =
             SessionOptions::new("tiller", env!("CARGO_PKG_VERSION"), ClientKind::Desktop);
 
         session.credential = self.credential;
         session.learns_the_ways = true;
-        session.reads_the_settings = true;
+        session.overview_only = overview_only;
+        session.reads_the_settings = !overview_only;
         session.dashboard_as_seen = self.dashboard;
 
         Link::start(LinkOptions {

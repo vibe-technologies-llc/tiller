@@ -972,3 +972,103 @@ fn a_time_left_nobody_knows_yet_is_a_dash_that_keeps_its_room() {
 
     assert_eq!(job.left.as_deref(), Some("–"));
 }
+
+#[test]
+fn overview_follows_each_print_and_drops_stale_readings_and_jobs() {
+    use crate::OverviewRow;
+
+    let mut printing = live_session();
+    let mut idle = live_session();
+    let mut locked = session();
+    let mut server = Server::new();
+
+    server.refuses.push("server.info");
+    locked.opened(START);
+    server.converse(&mut locked, START);
+
+    let read = |session: &Session| OverviewRow::of(session, START, |_| 0);
+    let report = |session: &mut Session, status: Value| {
+        let frame =
+            json!({"jsonrpc": "2.0", "method":"notify_status_update","params":[status,2.0]});
+
+        session.received(START, &frame.to_string()).unwrap();
+    };
+
+    report(
+        &mut printing,
+        json!({
+            "print_stats":{"state":"printing","filename":"folder/boat.gcode","print_duration":60.0},
+            "virtual_sdcard":{"progress":0.5}
+        }),
+    );
+
+    let row = read(&printing);
+    let job = row.job.unwrap();
+
+    assert_eq!(row.state, "Printing");
+    assert_eq!(job.name, "boat.gcode");
+    assert_eq!(job.left, Some(crate::format::duration(seconds(60))));
+    assert_eq!(row.temperatures.len(), 1);
+    assert_eq!(read(&idle).state, "Ready");
+    assert_eq!(read(&locked).words, OverviewRow::SIGN_IN);
+
+    report(&mut printing, json!({"pause_resume":{"is_paused":true}}));
+    report(
+        &mut idle,
+        json!({"webhooks":{"state":"shutdown","state_message":"Heater fault"}}),
+    );
+
+    assert_eq!(read(&printing).state, "Paused");
+    assert_eq!(read(&idle).words, "Heater fault");
+
+    printing.closed();
+
+    let gone = read(&printing);
+
+    assert!(gone.words.contains("No connection since"));
+    assert_eq!(gone.temperatures, [] as [(String, String); 0]);
+    assert!(gone.job.is_none());
+    assert!(gone.stop_refused.is_some());
+}
+
+#[test]
+fn overview_only_subscribes_to_the_fields_drawn_and_reads_nothing_else() {
+    let mut watching = session();
+    let mut server = Server::new();
+
+    watching.options.overview_only = true;
+    watching.opened(START);
+    server.converse(&mut watching, START);
+
+    assert_eq!(
+        server.asked,
+        [
+            "server.connection.identify",
+            "server.info",
+            "printer.info",
+            "printer.objects.list",
+            "printer.objects.subscribe"
+        ]
+    );
+    assert_eq!(watching.next_tick(), None);
+
+    let frame = json!({"jsonrpc":"2.0","method":"notify_status_update","params":[{"print_stats":{"filename":"a.gcode","state":"printing"}},1.0]});
+
+    watching.received(START, &frame.to_string()).unwrap();
+    watching.subscribe(
+        ["toolhead", "extruder", "gcode_macro HELLO", "print_stats"]
+            .map(str::to_owned)
+            .into(),
+    );
+
+    let sent: Value = serde_json::from_str(&watching.next_frame().unwrap()).unwrap();
+
+    assert_eq!(
+        sent["params"]["objects"],
+        json!({
+            "extruder":["temperature","target"],
+            "print_stats":["state","message","filename","print_duration"]
+        })
+    );
+    assert!(!watching.has_unsent());
+}

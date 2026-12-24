@@ -284,28 +284,31 @@ fn a_server_that_cannot_renew_just_now_is_asked_again_with_the_same_pass() {
 
 #[test]
 fn a_user_signed_out_elsewhere_is_asked_to_sign_in_again() {
-    let mut session = session_showing(annas_pass());
-    let mut gate = Gate::new();
-    let left = |name: &str| {
-        json!({
-            "jsonrpc": "2.0",
-            "method": "notify_user_logged_out",
-            "params": [{"username": name}]
-        })
-        .to_string()
-    };
+    for overview_only in [false, true] {
+        let mut session = session_showing(annas_pass());
+        let mut gate = Gate::new();
+        let left = |name: &str| {
+            json!({
+                "jsonrpc": "2.0",
+                "method": "notify_user_logged_out",
+                "params": [{"username": name}]
+            })
+            .to_string()
+        };
 
-    gate.open(&mut session, START);
-    session.received(START, &left("bert")).unwrap();
+        session.options.overview_only = overview_only;
+        gate.open(&mut session, START);
+        session.received(START, &left("bert")).unwrap();
 
-    assert_eq!(session.phase(), Phase::Live);
+        assert_eq!(session.phase(), Phase::Live);
 
-    gate.lets_in = false;
-    session.received(START, &left("anna")).unwrap();
-    gate.converse(&mut session, START);
+        gate.lets_in = false;
+        session.received(START, &left("anna")).unwrap();
+        gate.converse(&mut session, START);
 
-    assert!(session.wants_a_key());
-    assert_eq!(session.rejection(), Some(&Rejection::SignIn));
+        assert!(session.wants_a_key());
+        assert_eq!(session.rejection(), Some(&Rejection::SignIn));
+    }
 }
 
 #[test]

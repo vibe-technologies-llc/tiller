@@ -45,6 +45,7 @@ pub struct Desk {
     connection: Option<Entity<Connection>>,
     is_setting_klipper_up: bool,
     shows_parts: bool,
+    overview: bool,
     editing: Option<Entity<Editing>>,
     camera_set_up: Option<String>,
     problem: Option<Arc<LinkError>>,
@@ -95,6 +96,7 @@ pub struct MovedPrinter {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Departure {
     Page(Page),
+    Overview,
     Setup,
     Camera(String),
     Printer(Address),
@@ -132,6 +134,7 @@ impl Desk {
             connection: None,
             is_setting_klipper_up: false,
             shows_parts: false,
+            overview: false,
             editing: None,
             camera_set_up: None,
             problem: None,
@@ -684,6 +687,10 @@ impl Desk {
             return;
         }
 
+        if self.overview {
+            self.turn_to(Page::Dashboard, cx);
+        }
+
         self.memory.preferences.shown = Some(SavedAddress(address));
         self.save(cx);
         self.connect(cx);
@@ -894,6 +901,17 @@ impl Desk {
         }
     }
 
+    pub fn overview(&self) -> bool {
+        self.overview
+    }
+
+    pub fn open_overview(&mut self, cx: &mut Context<Self>) {
+        if self.printers().len() > 1 && self.lets_go(Departure::Overview, cx) {
+            self.overview = true;
+            cx.notify();
+        }
+    }
+
     pub fn open_page(&mut self, page: Page, cx: &mut Context<Self>) {
         if self.lets_go(Departure::Page(page), cx) {
             self.turn_to(page, cx);
@@ -937,6 +955,7 @@ impl Desk {
         self.put_the_text_away(cx);
 
         match departure {
+            Departure::Overview => self.open_overview(cx),
             Departure::Page(page) => self.open_page(page, cx),
             Departure::Setup => self.open_the_setup(cx),
             Departure::Camera(uid) => self.open_a_camera(&uid, cx),
@@ -947,6 +966,7 @@ impl Desk {
     }
 
     fn turn_to(&mut self, page: Page, cx: &mut Context<Self>) {
+        self.overview = false;
         self.is_setting_klipper_up = false;
         self.shows_parts = false;
         self.camera_set_up = None;
@@ -1037,6 +1057,8 @@ impl Desk {
     }
 
     pub fn connect(&mut self, cx: &mut Context<Self>) {
+        self.overview = false;
+
         let shown = self.shown().cloned();
         let address = shown.as_ref().map(|printer| &printer.address.0);
         let connected_to = self
@@ -1057,6 +1079,10 @@ impl Desk {
                         let connection = cx.new(|cx| Connection::new(opened, &printer, cx));
 
                         cx.subscribe(&connection, |desk, connection, Heard(changes), cx| {
+                            if desk.connection.as_ref() != Some(&connection) {
+                                return;
+                            }
+
                             if changes.is_about(Topic::Phase) {
                                 desk.mind_the_key(&connection, cx);
                             }
@@ -1084,6 +1110,10 @@ impl Desk {
                         })
                         .detach();
                         cx.subscribe(&connection, |desk, connection, news: &PassNews, cx| {
+                            if desk.connection.as_ref() != Some(&connection) {
+                                return;
+                            }
+
                             let address = connection.read(cx).address().clone();
 
                             desk.follow_the_pass(&address, news.clone(), cx);
@@ -1201,7 +1231,19 @@ impl Desk {
         }
     }
 
-    fn follow_the_pass(&mut self, address: &Address, news: PassNews, cx: &mut Context<Self>) {
+    pub fn learn_from_tile(&mut self, connection: &Entity<Connection>, cx: &mut Context<Self>) {
+        let connection = connection.read(cx);
+
+        if let Some(likeness) = connection.likeness()
+            && let Some(printer) = self.memory.preferences.printer_at_mut(connection.address())
+            && printer.likeness.as_ref() != Some(&likeness)
+        {
+            printer.likeness = Some(likeness);
+            self.save(cx);
+        }
+    }
+
+    pub fn follow_the_pass(&mut self, address: &Address, news: PassNews, cx: &mut Context<Self>) {
         match news {
             PassNews::Renewed(pass) => self.keep_the_pass(address, pass, cx),
 

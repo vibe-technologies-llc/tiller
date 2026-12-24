@@ -59,13 +59,19 @@ pub fn App() -> impl IntoView {
         }),
     ));
     provide_context(Eyes::open());
-    provide_context(Controls::new(link));
+
+    let controls = Controls::new(link);
+
+    provide_context(controls);
     provide_context(Desk::default());
 
     let hostname = link.follow(Feed::Printer, |session| {
         session.hostname().map(str::to_owned)
     });
     let printer_name = Signal::derive(move || hostname.get().unwrap_or_else(host));
+
+    provide_context(crate::overview::Printers::new(printer_name));
+
     let title = link.follow(Feed::Printer, move |session| {
         session.title(&printer_name.read())
     });
@@ -73,7 +79,10 @@ pub fn App() -> impl IntoView {
     Effect::new(move |_| document().set_title(&title.read()));
 
     Effect::new(move |_| {
-        router.route();
+        if router.route() == Route::Printers {
+            controls.leave_printer();
+        }
+
         pane.scroll_to(0);
     });
 
@@ -84,9 +93,9 @@ pub fn App() -> impl IntoView {
     });
 
     let asks_for_a_login = link.asks_for_a_login();
-    let shows_the_page = Memo::new(move |_| {
-        !asks_for_a_login.get() || editor.read(|editor| editor.leaving().is_some())
-    });
+    let show_login = Memo::new(move |_| asks_for_a_login.get() && shown.get() != Route::Printers);
+    let shows_the_page =
+        Memo::new(move |_| !show_login.get() || editor.read(|editor| editor.leaving().is_some()));
 
     view! {
         <div
@@ -104,9 +113,11 @@ pub fn App() -> impl IntoView {
                     node_ref=pane.node
                     on:scroll=move |_| pane.was_scrolled()
                 >
-                    <div class="page-inside" data-login=move || asks_for_a_login.get()>
-                        <Banner printer_name />
-                        <Show when=move || asks_for_a_login.get()>
+                    <div class="page-inside" data-login=move || show_login.get()>
+                        <Show when=move || shown.get() != Route::Printers>
+                            <Banner printer_name />
+                        </Show>
+                        <Show when=move || show_login.get()>
                             <SignInPage printer_name />
                         </Show>
                         {move || shows_the_page.get().then(|| content(shown.get()))}
@@ -122,6 +133,7 @@ pub fn App() -> impl IntoView {
 
 fn content(route: Route) -> AnyView {
     match route {
+        Route::Printers => view! { <crate::overview::Overview /> }.into_any(),
         Route::Page(page) => pages::view(page),
         Route::Print(id) => view! { <PrintPage id /> }.into_any(),
         Route::File(path) => view! { <FilePage path /> }.into_any(),

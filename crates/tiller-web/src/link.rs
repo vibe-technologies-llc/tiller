@@ -2,6 +2,7 @@ mod door;
 mod feeds;
 mod keeper;
 mod pass;
+mod remote;
 mod socket;
 
 use std::{collections::HashMap, time::Duration};
@@ -22,12 +23,14 @@ use tiller_protocol::{
     },
 };
 
+pub(crate) use self::remote::saved_identity;
 pub use self::{door::Answer as DoorAnswer, feeds::Feed, keeper::Standing, pass::Lasts};
 use self::{
     door::Remedy,
     feeds::{Feeds, announce},
     keeper::{Duty, Keeper},
     pass::{Elsewhere, Pass},
+    remote::Remote,
     socket::{Socket, SocketEvent},
 };
 use crate::{
@@ -75,6 +78,7 @@ pub fn expect_link() -> Link {
 }
 
 struct Line {
+    remote: Option<Remote>,
     session: Session,
     keeper: Keeper,
     socket: Option<Socket>,
@@ -99,6 +103,13 @@ pub(crate) fn options_of_the_page() -> SessionOptions {
     options
 }
 
+pub(crate) fn for_another_printer() -> (SessionOptions, Pass) {
+    let mut options = SessionOptions::new(NAME, VERSION, ClientKind::Web);
+
+    options.overview_only = true;
+    (options, Pass::default())
+}
+
 impl Link {
     pub fn start(toasts: Toasts) -> Self {
         let pass = Pass::as_kept();
@@ -106,14 +117,26 @@ impl Link {
 
         options.credential = pass.credential();
 
+        Self::begin(options, pass, None, toasts)
+    }
+
+    pub(crate) fn watch(address: &str, toasts: Toasts) -> Self {
+        let (options, pass) = for_another_printer();
+
+        Self::begin(options, pass, Some(Remote::at(address)), toasts)
+    }
+
+    fn begin(options: SessionOptions, pass: Pass, remote: Option<Remote>, toasts: Toasts) -> Self {
+        let at_home = remote.is_none();
         let idle = Line {
+            remote,
             session: Session::new(options),
             keeper: Keeper::new(),
             socket: None,
             feeds: Feeds::default(),
             pressed: HashMap::new(),
             timer: None,
-            may_load_again: false,
+            may_load_again: !at_home,
             pass,
             wall: LoginWall::default(),
             asks_for_a_login: RwSignal::new(false),
@@ -139,11 +162,17 @@ impl Link {
             on_cleanup(move || listener.remove());
         }
 
-        let elsewhere = window_event_listener_untyped("storage", move |_| {
-            link.follow_the_other_tabs();
-        });
+        if at_home {
+            let elsewhere = window_event_listener_untyped("storage", move |_| {
+                link.follow_the_other_tabs();
+            });
 
-        on_cleanup(move || elsewhere.remove());
+            on_cleanup(move || elsewhere.remove());
+        }
+
+        on_cleanup(move || {
+            link.line.try_update_value(Line::close);
+        });
 
         link.turn(|_| ());
         link
@@ -287,8 +316,10 @@ impl Link {
     }
 
     pub fn emergency_stop(self) -> Option<Sent> {
-        let label = Action::EmergencyStop.label();
+        self.stop_named(Action::EmergencyStop.label())
+    }
 
+    pub(crate) fn stop_named(self, label: String) -> Option<Sent> {
         self.turn(|line| {
             let stopped = line.session.emergency_stop();
 
@@ -471,6 +502,14 @@ impl Link {
 
     pub fn check_now(self) {
         self.turn(|line| {
+            if line.remote.is_some() {
+                if line.keeper.doubted(uptime()) == Some(Duty::Probe) {
+                    line.probe();
+                }
+
+                return;
+            }
+
             line.session.read_prices();
             line.session.read_settings();
             line.session.look_at_the_queue_again();
@@ -501,6 +540,7 @@ impl Link {
             standing: RwSignal::new(keeper.standing()),
             units: RwSignal::new(session.units()),
             line: StoredValue::new_local(Line {
+                remote: None,
                 session,
                 keeper,
                 socket: None,
@@ -544,7 +584,7 @@ impl Link {
         let is_asked = line.look_at_who_is_in();
         let asks_for_a_login = line.asks_for_a_login;
 
-        if changes.is_about(Topic::Settings) {
+        if line.remote.is_none() && changes.is_about(Topic::Settings) {
             keep_the_dashboard(line.session.settings().dashboard_as_seen().as_deref());
         }
 
@@ -607,18 +647,34 @@ impl Link {
         let is_refused = matches!(event, SocketEvent::Ended(_))
             && self.read(|session| session.phase() == Phase::Offline);
 
-        if is_refused {
+        if is_refused && self.line.with_value(|line| line.remote.is_none()) {
             self.ask_why();
         }
 
         self.turn(|line| match event {
             SocketEvent::Opened => {
-                line.got_in = false;
-                line.keeper.opened(uptime());
-                line.session.opened(since_the_epoch());
+                if let Some(remote) = &mut line.remote {
+                    if let Err(problem) = remote.ask(line.socket.as_ref()) {
+                        line.end(problem);
+                    }
+                } else {
+                    line.opened();
+                }
             }
 
             SocketEvent::Heard(text) => {
+                if let Some(remote) = &mut line.remote
+                    && remote.is_checking()
+                {
+                    match remote.heard(&text) {
+                        Ok(true) => line.opened(),
+                        Ok(false) => {}
+                        Err(problem) => line.end(problem),
+                    }
+
+                    return;
+                }
+
                 line.keeper.heard(uptime());
 
                 let _what_cannot_be_read_changes_nothing =
@@ -637,6 +693,21 @@ impl Link {
 }
 
 impl Line {
+    fn opened(&mut self) {
+        self.got_in = false;
+        self.keeper.opened(uptime());
+        self.session.opened(since_the_epoch());
+    }
+
+    fn close(&mut self) {
+        if let Some(timer) = self.timer.take() {
+            timer.clear();
+        }
+
+        self.socket = None;
+        self.session.closed();
+    }
+
     fn go_on(&mut self, link: Link) {
         while let Some(duty) = self.keeper.take_duty(uptime()) {
             match duty {
@@ -669,9 +740,12 @@ impl Line {
             return;
         }
 
-        link.ask_whether_a_login_is_wanted();
-
-        let url = socket_url(WEBSOCKET_PATH);
+        let url = if let Some(remote) = &self.remote {
+            remote.socket_url()
+        } else {
+            link.ask_whether_a_login_is_wanted();
+            socket_url(WEBSOCKET_PATH)
+        };
 
         match Socket::open(&url, move |event| link.told(event)) {
             Ok(socket) => self.socket = Some(socket),
@@ -713,7 +787,14 @@ impl Line {
 
     fn look_at_who_is_in(&mut self) -> bool {
         self.got_in |= matches!(self.session.phase(), Phase::Waiting | Phase::Live);
-        self.pass.follow(&self.session);
+
+        if let Some(remote) = &mut self.remote {
+            if self.got_in {
+                remote.remember();
+            }
+        } else {
+            self.pass.follow(&self.session);
+        }
 
         self.wall.look(&self.session, self.server_asks_for_a_login)
     }

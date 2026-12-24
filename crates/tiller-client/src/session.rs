@@ -624,6 +624,11 @@ impl Session {
 
     pub fn next_tick(&self) -> Option<Duration> {
         let retry = self.retry.map(|retry| retry.since + retry.after);
+
+        if self.options.overview_only {
+            return retry;
+        }
+
         let reading = match self.phase {
             Phase::Live => self.temperatures.next_due(),
             _ => None,
@@ -1115,6 +1120,10 @@ impl Session {
     fn advance(&mut self, now: Duration) {
         self.now = now;
 
+        if self.options.overview_only {
+            return;
+        }
+
         if self.phase == Phase::Live {
             if self.temperatures.record(now, || self.printer.readings()) {
                 self.changes.note(Topic::Temperatures);
@@ -1141,6 +1150,10 @@ impl Session {
             Phase::Opening => Some(self.retry_after(LONGEST_STEP)),
             Phase::Waiting | Phase::Refused => Some(self.retry_after(POLL)),
         };
+
+        if self.options.overview_only {
+            return;
+        }
 
         if phase == Phase::Live {
             self.follow_the_check(FollowedCheck::wants_an_answer);
@@ -1548,12 +1561,15 @@ impl Session {
             }
 
             Notification::StatusUpdate { status, .. } => self.heard_of_the_status(status),
-            Notification::GcodeResponse { line } => self.klipper_said(&line),
 
             Notification::UserLoggedOut { user } | Notification::UserDeleted { user } => {
                 self.somebody_was_signed_out(&user.username);
                 self.users_changed();
             }
+
+            _ if self.options.overview_only => {}
+
+            Notification::GcodeResponse { line } => self.klipper_said(&line),
 
             Notification::HistoryChanged { change } => {
                 self.change_files(|files| files.heard_of_a_print(&change.job));
@@ -1666,6 +1682,10 @@ impl Session {
 
         if tells_of_the_mesh {
             self.follow_the_mesh();
+        }
+
+        if self.options.overview_only {
+            return;
         }
 
         self.follow_the_file();
@@ -1902,9 +1922,13 @@ impl Session {
         }
 
         self.server = Some(info);
-        self.learn_whether_spools_are_served();
-        self.learn_whether_sensors_are_served();
-        self.read_the_receivers();
+
+        if !self.options.overview_only {
+            self.learn_whether_spools_are_served();
+            self.learn_whether_sensors_are_served();
+            self.read_the_receivers();
+        }
+
         self.note_identity();
 
         if matches!(state, KlippyState::Ready | KlippyState::Shutdown) {
@@ -1961,7 +1985,18 @@ impl Session {
     }
 
     fn subscribe(&mut self, names: Vec<String>) {
-        let objects: ObjectSelection = names.into_iter().map(|name| (name, None)).collect();
+        let objects: ObjectSelection = if self.options.overview_only {
+            names
+                .into_iter()
+                .filter_map(|name| {
+                    let fields = crate::overview::fields(&name)?;
+
+                    Some((name, Some(fields)))
+                })
+                .collect()
+        } else {
+            names.into_iter().map(|name| (name, None)).collect()
+        };
 
         self.ask(&SubscribeObjects { objects }, Step::Subscribe);
     }
@@ -2002,6 +2037,15 @@ impl Session {
         }
 
         self.enter(Phase::Live);
+
+        if self.options.overview_only {
+            if self.options.learns_the_ways {
+                self.ask(&GetSystemInfo {}, Step::SystemInfo);
+            }
+
+            return;
+        }
+
         self.ask(&GetGcodeHelp {}, Step::GcodeHelp);
         self.ask(&GetTemperatureStore::default(), Step::TemperatureStore);
 

@@ -50,8 +50,8 @@ pub use self::{
     film::{FilmAddress, read_a_part, whole_film},
     in_sight::{follow_the_tab, on_sight},
     kept::{
-        dashboard_as_kept, keep_the_dashboard, keep_the_layout, keep_the_look, keep_the_pass,
-        layout_as_kept, look_as_kept, pass_as_kept,
+        dashboard_as_kept, forget, keep_as, keep_the_dashboard, keep_the_layout, keep_the_look,
+        keep_the_pass, kept_as, layout_as_kept, look_as_kept, pass_as_kept,
     },
     once::{forget_loading_again, has_loaded_again, remember_loading_again},
     post::{Parcel, Posting},

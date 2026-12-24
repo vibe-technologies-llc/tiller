@@ -686,12 +686,16 @@ fn unsaved_text_holds_back_everything_that_would_lose_it(cx: &mut TestAppContext
     bench.edit_from_the_menu();
     bench.type_text("; mine");
 
-    for way_out in ["dashboard", "← G-codes"] {
+    for way_out in ["dashboard", "← G-codes", "All printers"] {
+        if way_out == "All printers" {
+            bench.click("Printers");
+        }
+
         bench.click(way_out);
 
         assert_eq!(
             bench.question().as_deref(),
-            Some("Leave cube.gcode without saving?"),
+            Some("Printer 0 · Leave cube.gcode without saving?"),
             "{way_out}"
         );
 

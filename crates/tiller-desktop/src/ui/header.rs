@@ -293,10 +293,15 @@ impl Header {
         )
     }
 
-    fn stop(&self, skin: Skin) -> AnyElement {
+    fn stop(&self, skin: Skin, cx: &Context<Self>) -> AnyElement {
         let refused = self.stop_refused.get().clone();
         let is_out_of_reach = refused.is_some();
-        let desk = self.desk.clone();
+        let connection = self.connection.clone();
+        let desk = self.desk.read(cx);
+        let name = desk
+            .shown()
+            .filter(|_| desk.printers().len() > 1)
+            .map(|printer| tiller_client::OverviewRow::stop(&printer.name));
         let ink = if is_out_of_reach {
             skin.muted
         } else {
@@ -308,7 +313,10 @@ impl Header {
             .debug_selector(|| "emergency-stop".to_owned())
             .keeps_in_sight(&self.stop)
             .role(Role::Button)
-            .aria_label(Action::EmergencyStop.label())
+            .aria_label(
+                name.clone()
+                    .unwrap_or_else(|| Action::EmergencyStop.label()),
+            )
             .aria_keyshortcuts(STOP_KEY.spelled_out)
             .aria_disabled(is_out_of_reach)
             .flex()
@@ -334,7 +342,11 @@ impl Header {
             .when_some(refused, |button, reason| {
                 button.tooltip(Tooltip::build(reason, None))
             })
-            .on_click(move |_, _, cx| desk.update(cx, |desk, cx| desk.emergency_stop(cx)))
+            .on_click(move |_, _, cx| {
+                connection.update(cx, |connection, cx| {
+                    connection.emergency_stop(cx);
+                });
+            })
             .child(Glyph::new(Icon::Stop))
             .child(
                 div()
@@ -345,7 +357,9 @@ impl Header {
                             .text_size(px(15.0))
                             .line_height(px(18.0))
                             .font_weight(FontWeight::SEMIBOLD)
-                            .child("Stop"),
+                            .max_w(px(190.0))
+                            .truncate()
+                            .child(name.unwrap_or_else(|| "Stop".to_owned())),
                     )
                     .child(
                         div()
@@ -414,7 +428,7 @@ impl Render for Header {
                                         .children(self.sign_of_an_assistant(true)),
                                 )
                                 .child(heaters)
-                                .child(self.stop(skin)),
+                                .child(self.stop(skin, cx)),
                         )
                         .when(has_a_job, |header| {
                             header.child(div().flex().pl(px(8.0)).child(job))
@@ -425,7 +439,7 @@ impl Render for Header {
                             .child(job)
                             .children(self.sign_of_an_assistant(false))
                             .child(heaters.flex_none())
-                            .child(self.stop(skin)),
+                            .child(self.stop(skin, cx)),
                     )
                 }
             })

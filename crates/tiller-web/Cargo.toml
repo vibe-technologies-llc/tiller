@@ -26,6 +26,7 @@ web-sys = {
         "ClipboardEvent",
         "CloseEvent",
         "CompositionEvent",
+        "Crypto",
         "CssStyleDeclaration",
         "DataTransfer",
         "DataTransferItem",

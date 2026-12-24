@@ -34,10 +34,13 @@ pub fn Header(printer_name: Signal<String>) -> impl IntoView {
         <header class="header" data-old=move || is_old.get()>
             <EmergencyStop />
             <div class="header-printer">
-                <p class="header-name">{printer_name}</p>
-                <p class="state" role="status" data-tone=move || state.get().0>
-                    {move || state.get().1}
-                </p>
+                <a class="all-printers" href="/dashboard/printers" title="All printers"
+                    aria-label=move || format!("{}, {}, all printers",printer_name.get(),state.get().1)>
+                    <span class="header-name">{printer_name} <Glyph icon=Icon::Down /></span>
+                    <span class="state" role="status" data-tone=move || state.get().0>
+                        {move || state.get().1}
+                    </span>
+                </a>
                 <WayHere />
             </div>
             <JobReadout />
@@ -82,6 +85,14 @@ fn WayHere() -> impl IntoView {
 #[component]
 fn EmergencyStop() -> impl IntoView {
     let link = expect_link();
+    let printers = expect_context::<crate::overview::Printers>();
+    let label = move || {
+        if printers.several() {
+            tiller_client::OverviewRow::stop(&printers.name.read())
+        } else {
+            "Stop".to_owned()
+        }
+    };
     let is_out_of_reach = link.follow(Feed::Printer, |session| {
         !session.offer(&Action::EmergencyStop).is_offered()
     });
@@ -90,7 +101,7 @@ fn EmergencyStop() -> impl IntoView {
         <button
             type="button"
             class="stop"
-            aria-label=Action::EmergencyStop.label()
+            aria-label=move || if printers.several() { label() } else { Action::EmergencyStop.label() }
             aria-keyshortcuts=STOP_KEY.spelled_out
             aria-disabled=move || is_out_of_reach.get().then_some("true")
             on:click=move |_| {
@@ -99,7 +110,7 @@ fn EmergencyStop() -> impl IntoView {
         >
             <Glyph icon=Icon::Stop />
             <span class="stop-words">
-                "Stop" <span class="stop-key">{STOP_KEY.shown}</span>
+                <span class="stop-name">{label}</span> <span class="stop-key">{STOP_KEY.shown}</span>
             </span>
         </button>
     }

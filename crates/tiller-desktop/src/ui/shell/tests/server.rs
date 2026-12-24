@@ -1069,6 +1069,10 @@ impl Server {
         format!("127.0.0.1:{}", self.port.number).parse().unwrap()
     }
 
+    pub fn connections(&self) -> usize {
+        self.news.receiver_count()
+    }
+
     pub fn heard_in_all(&self) -> usize {
         self.printer.lock().heard.len()
     }

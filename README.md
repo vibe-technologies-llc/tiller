@@ -42,6 +42,16 @@ trusted_proxies = ["192.168.1.2"]
 `tillerd` announces itself on your network, by the computer's name, so the desktop app and others that look for a Moonraker
 list it without an address typed. `announce = false` under `[server]` keeps it quiet.
 
+To watch several printers, choose the printer's name at the top. On the desktop, add a second printer and choose
+**All printers**. On the website, add each printer by address. This browser remembers the list. Choose a name to open
+that printer and sign in, or **Remove** to forget it. Each stop names one printer. The stop at the top and Shift+Esc
+always stop the printer open in the window.
+
+To let one printer's website watch another, allow just the first site's address on the second printer. For example,
+put `allowed_origins = ["http://workshop.local:7125"]` under `[server]` on the second printer. On Moonraker use
+`cors_domains` under `[authorization]`. This is separate from trusted networks and sign-in. A secure page needs an
+https address to watch another printer. Otherwise open its own website, or use the desktop app for Moonraker without one.
+
 [`docs/remote.md`](docs/remote.md) takes you from nothing to your printer behind a login page of Cloudflare's, reached
 from anywhere.
 

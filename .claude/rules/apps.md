@@ -81,6 +81,18 @@ browser has every control someone in the native app has.
   stays open.
 - Keyboard reach and visible focus on everything; no meaning by colour alone.
 
+# Several printers
+
+- **The overview keeps the current printer open.** Its tile reads the same session as the header. Each other tile owns
+  a separate connection for as long as it is shown. Opening another printer leaves the overview.
+- **`OverviewRow` in `tiller-client` gives each tile its words and figures** from the same summary, `ShownJob` and `ShownTemperature` as the
+  printer's own page. A printer out of reach loses its readings and job and says since when, from the last report
+  or the start of the watch if it never answered.
+- **`SessionOptions::overview_only`** subscribes to the fields for state, progress, time left and temperatures.
+  Identity and signing in still apply. No files, console, history, cameras or timer for recording temperatures.
+- **A question names the printer when there is more than one.** Changing printers dismisses it. A press and
+  its answer stay with the connection that took it, even when the owner has opened another in the meantime.
+
 # The history
 
 - **It is read only once a page wants it.** `Session::read_prints` takes a `Reach`, a count or a moment to go back to, and
@@ -583,7 +595,8 @@ A printer has one address at home and may have one more outside, behind Cloudfla
   The app keeps the verified public key only once the server lets it in (`server.info`), even with Klipper away.
   A printer without a likeness is met with the key at once if it has one address, and with the key when asked if it has two.
   A likeness kept before proofs learns the key when the cards or name match, before or after a login.
-  The website has no look before connecting. The verifier is left out of wasm.
+  The website trusts the host that served it. For another printer it checks first with the same verifier in wasm,
+  using a challenge from the browser, and never offers a credential.
 - **Without a known signing key**, as with a stock Moonraker, `Likeness` compares built-in network cards, then
   the host name if it cannot compare cards. At home a match gets the key at once. One that tells nothing gets it
   only if it asks, and is refused if the printer never had a key and there is a sign-in for the way outside.

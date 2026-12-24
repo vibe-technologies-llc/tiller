@@ -7,7 +7,7 @@ use tiller_protocol::{Request, calls::server::ClientKind};
 
 use crate::{
     browser::since_the_epoch,
-    link::{Link, options_of_the_page},
+    link::{Link, for_another_printer, options_of_the_page},
 };
 
 pub struct Bench {
@@ -23,6 +23,17 @@ impl Bench {
         Self::beside(
             json!({"klippy_connected": true, "klippy_state": "ready"}),
             status,
+        )
+    }
+
+    pub fn watching(status: Value) -> Self {
+        let (options, _) = for_another_printer();
+
+        Self::opened(
+            options,
+            json!({"klippy_connected":true, "klippy_state":"ready"}),
+            status,
+            HashMap::new(),
         )
     }
 

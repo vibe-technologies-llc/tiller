@@ -46,7 +46,7 @@ impl Heater {
         self.target > 0.0
     }
 
-    pub(super) fn is_one(object: &str) -> bool {
+    pub(crate) fn is_one(object: &str) -> bool {
         object == objects::HEATER_BED
             || names::is_extruder(object)
             || names::kind(object) == HEATER_GENERIC

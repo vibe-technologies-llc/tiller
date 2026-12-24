@@ -798,3 +798,121 @@ fn a_temperature_does_not_redraw_a_page_that_shows_none(cx: &mut TestAppContext)
     assert_ne!(bench.window.read(|cx| page.read(cx).times_drawn), before);
     assert!(bench.saved().contains("page = \"console\""));
 }
+
+#[gpui::test]
+fn overview_keeps_stops_and_questions_with_the_named_printer(cx: &mut TestAppContext) {
+    let first = Server::start("ready", "printing");
+    let mut second = Server::start("ready", "standby");
+
+    let mut bench = Bench::open(cx, &[&first, &second]);
+
+    bench.until("the first is followed", |bench| {
+        bench.phase() == Some(Phase::Live)
+    });
+    bench.ask(&Action::Cancel);
+
+    assert!(bench.question().unwrap().contains("Printer 0"));
+
+    bench.click("Printers");
+    bench.click("All printers");
+    bench.until("both printers are live", |bench| {
+        bench.shows("Printer 0 · Printing") && bench.shows("Printer 1 · Ready")
+    });
+
+    assert!(bench.question().is_none());
+    assert_eq!(second.heard("server.gcode_store"), 0);
+
+    bench.click("Stop Printer 1");
+    bench.until("only the second stops", |_| {
+        second.heard("printer.emergency_stop") == 1
+    });
+
+    assert_eq!(first.heard("printer.emergency_stop"), 0);
+
+    second.go_away();
+    first.report(&json!({"pause_resume":{"is_paused":true}}));
+    bench.until("one is gone and the other is paused", |bench| {
+        bench.shows("Printer 0 · Paused") && bench.shows("Printer 1 · Not connected")
+    });
+    bench.press("shift-escape");
+    bench.until("the shortcut stays with the open printer", |_| {
+        first.heard("printer.emergency_stop") == 1
+    });
+    bench.click("Open Printer 1");
+    second.come_back();
+    bench.until("the second printer is open", |bench| {
+        bench.title() == "Ready · Printer 1"
+    });
+
+    assert_eq!(second.heard("printer.print.cancel"), 0);
+    assert_eq!(first.heard("printer.print.cancel"), 0);
+}
+
+#[gpui::test]
+fn switching_printers_leaves_a_pending_call_and_a_question_with_the_first(cx: &mut TestAppContext) {
+    let first = Server::start("ready", "printing");
+    let second = Server::start("ready", "printing");
+
+    let mut bench = Bench::open(cx, &[&first, &second]);
+
+    bench.until("the first is followed", |bench| {
+        bench.phase() == Some(Phase::Live)
+    });
+    bench.ask(&Action::Cancel);
+
+    assert!(bench.question().unwrap().contains("Printer 0"));
+
+    let connection = bench.connection().unwrap();
+    let shell = bench.shell.clone();
+
+    let _pending = bench.window.update(|_, cx| {
+        let desk = shell.read(cx).desk.clone();
+        let pending = connection
+            .update(cx, |printer, cx| {
+                printer.press_and_listen(&Action::Pause, None, cx)
+            })
+            .unwrap();
+
+        desk.update(cx, |desk, cx| desk.show(second.address(), cx));
+        pending
+    });
+
+    bench.until(
+        "the second printer is open and the first has heard the pause",
+        |bench| {
+            bench.title().ends_with("Printing · Printer 1")
+                && first.heard("printer.print.pause") == 1
+        },
+    );
+
+    assert!(bench.question().is_none());
+    assert_eq!(second.heard("printer.print.pause"), 0);
+    assert_eq!(second.heard("printer.print.cancel"), 0);
+    assert_eq!(first.heard("printer.print.cancel"), 0);
+}
+
+#[gpui::test]
+fn leaving_the_overview_closes_only_the_extra_connections(cx: &mut TestAppContext) {
+    let first = Server::start("ready", "standby");
+    let second = Server::that_forces_logins();
+
+    let mut bench = Bench::open(cx, &[&first, &second]);
+
+    bench.until("the first is followed", |bench| {
+        bench.phase() == Some(Phase::Live)
+    });
+    bench.click("Printers");
+    bench.click("All printers");
+    bench.until("the other printer asks to sign in", |bench| {
+        bench.shows("Printer 1 · The printer asks for a key")
+    });
+
+    assert_eq!(first.connections(), 1);
+    assert_eq!(second.connections(), 1);
+
+    bench.click("Open Printer 0");
+    bench.until("the other socket closes", |_| second.connections() == 0);
+
+    assert_eq!(first.connections(), 1);
+    assert_eq!(first.heard("server.connection.identify"), 1);
+}

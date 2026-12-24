@@ -125,6 +125,7 @@ fn start(arguments: &Arguments) -> Result<(), DesktopError> {
 
         desk.update(cx, |desk, cx| match asked {
             Some(Shown::Page(page)) => desk.open_page(page, cx),
+            Some(Shown::Overview) => desk.open_overview(cx),
             Some(Shown::Setup) => desk.open_the_setup(cx),
             Some(Shown::Editor | Shown::Camera | Shown::Parts) | None => {}
         });
@@ -149,7 +150,7 @@ fn find_a_place(settings: &Result<PathBuf, DesktopError>, asked: Option<Shown>) 
     let page = match asked {
         Some(Shown::Page(page)) => Some(page),
         Some(Shown::Setup) => Some(Page::Machine),
-        Some(Shown::Editor | Shown::Camera | Shown::Parts) | None => None,
+        Some(Shown::Editor | Shown::Camera | Shown::Parts | Shown::Overview) | None => None,
     };
 
     match claim(folder, page, Timing::USUAL) {
@@ -171,6 +172,10 @@ fn find_a_place(settings: &Result<PathBuf, DesktopError>, asked: Option<Shown>) 
 }
 
 fn page_named(name: &str) -> Result<Shown, DesktopError> {
+    if name == "printers" {
+        return Ok(Shown::Overview);
+    }
+
     if name == PARTS {
         return Ok(Shown::Parts);
     }

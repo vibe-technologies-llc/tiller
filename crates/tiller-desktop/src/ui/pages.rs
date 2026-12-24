@@ -7,6 +7,7 @@ mod editor;
 mod files;
 mod history;
 mod machine;
+mod overview;
 mod queue;
 mod sections;
 mod settings;
@@ -80,6 +81,7 @@ const WIDEST: f32 = 1360.0;
 const LOWEST_EDITOR: f32 = 380.0;
 
 enum Built {
+    Overview(Entity<overview::Overview>),
     Dashboard(Entity<Dashboard>),
     Files(Entity<Files>),
     Queue(Entity<Queue>),
@@ -114,6 +116,7 @@ pub struct PageArea {
 impl Built {
     fn view(&self) -> AnyView {
         match self {
+            Self::Overview(overview) => overview.clone().into(),
             Self::Dashboard(dashboard) => dashboard.clone().into(),
             Self::Files(files) => files.clone().into(),
             Self::Queue(queue) => queue.clone().into(),
@@ -178,6 +181,10 @@ impl PageArea {
 
     fn build(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.page = match (self.shown, &self.controls) {
+            (Shown::Overview, Some(controls)) => Some(Built::Overview(
+                cx.new(|cx| overview::Overview::new(&self.desk, controls, cx)),
+            )),
+
             (Shown::Page(Page::Dashboard), Some(controls)) => {
                 self.files_desk.as_ref().map(|files_desk| {
                     let (viewer, scroll) = (files_desk.viewer(), self.scroll.clone());
@@ -434,6 +441,7 @@ impl Render for PageArea {
         }
 
         let words = match self.shown {
+            Shown::Overview => tiller_client::OverviewRow::TITLE,
             Shown::Page(page) => page.title(),
             Shown::Camera => Page::Cameras.title(),
             Shown::Setup => SetupHead::TITLE,
@@ -465,7 +473,9 @@ impl Render for PageArea {
             .w_full()
             .when(!is_editor, |inside| inside.max_w(px(WIDEST)))
             .p(px(24.0))
-            .children(self.banner.clone())
+            .when(self.shown != Shown::Overview, |inside| {
+                inside.children(self.banner.clone())
+            })
             .map(|inside| match self.page {
                 Some(Built::Console(_)) => inside.min_h_full(),
                 Some(Built::Editor(_)) => inside.h_full().min_h(px(LOWEST_EDITOR)),
@@ -507,6 +517,8 @@ impl Render for PageArea {
 fn shown_at(desk: &Desk) -> Shown {
     if desk.editing().is_some() {
         Shown::Editor
+    } else if desk.overview() {
+        Shown::Overview
     } else if desk.shows_parts() {
         Shown::Parts
     } else if desk.is_setting_klipper_up() {

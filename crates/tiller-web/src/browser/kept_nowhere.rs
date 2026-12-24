@@ -41,3 +41,19 @@ pub fn keep_the_pass(lasts: Lasts, pass: Option<&str>) {
         None => passes.remove(&place),
     });
 }
+
+thread_local! {
+    static LOCAL: RefCell<HashMap<String,String>> = RefCell::default();
+}
+
+pub fn kept_as(name: &str) -> Option<String> {
+    LOCAL.with_borrow(|kept| kept.get(name).cloned())
+}
+
+pub fn keep_as(name: &str, text: &str) {
+    LOCAL.with_borrow_mut(|kept| kept.insert(name.to_owned(), text.to_owned()));
+}
+
+pub fn forget(name: &str) {
+    LOCAL.with_borrow_mut(|kept| kept.remove(name));
+}

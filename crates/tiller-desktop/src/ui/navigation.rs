@@ -20,6 +20,7 @@ const LOW_BELOW: f32 = 640.0;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Shown {
     Page(Page),
+    Overview,
     Setup,
     Editor,
     Camera,
@@ -94,7 +95,7 @@ impl Render for Navigation {
         let mut stops = stops.into_iter();
 
         let links = Page::ALL.map(|page| {
-            let is_shown = page == shown;
+            let is_shown = page == shown && !self.desk.read(cx).overview();
             let desk = self.desk.clone();
             let mark = self.mark_on(page);
             let spoken = mark.as_ref().map_or_else(

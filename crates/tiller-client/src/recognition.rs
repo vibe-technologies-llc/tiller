@@ -52,6 +52,10 @@ impl Recognition {
         self.seen.shows(&self.known)
     }
 
+    pub fn seen(&self) -> &Likeness {
+        &self.seen
+    }
+
     pub fn into_public_key(self) -> Option<String> {
         self.seen.public_key
     }

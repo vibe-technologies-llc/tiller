@@ -66,6 +66,19 @@ pub fn Dialog(
     #[prop(into)] on_close: Callback<()>,
     children: ChildrenFn,
 ) -> impl IntoView {
+    let printers = use_context::<crate::overview::Printers>();
+    let title = move || {
+        let title = title.get();
+
+        if let Some(printers) = printers
+            && printers.several()
+            && title.ends_with('?')
+        {
+            format!("{} · {title}", printers.name.get())
+        } else {
+            title
+        }
+    };
     let open_dialogs = expect_context::<OpenDialogs>();
     let opener = StoredValue::new_local(focused());
     let title_id = StoredValue::new(fresh_id("dialog"));

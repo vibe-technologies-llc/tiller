@@ -6037,3 +6037,85 @@ button.link {
     overflow-wrap: anywhere;
     user-select: all;
 }
+
+.all-printers {
+  display: grid;
+  align-content: center;
+  min-height: 44px;
+  grid-template-columns: minmax(0, 1fr);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.header-name .glyph {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+}
+
+.stop-name {
+  overflow: hidden;
+  max-width: min(32vw, 190px);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.printer-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  gap: 16px;
+}
+
+.printer-tile {
+  overflow-wrap: anywhere;
+}
+
+.printer-tile .card-body {
+  gap: 10px;
+}
+
+.printer-tile .card-head a {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+}
+
+.printer-tile .stop {
+  grid-area: auto;
+  height: auto;
+  min-height: 48px;
+}
+
+.printer-address {
+  color: var(--muted);
+}
+
+.printer-reading {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+}
+
+.printer-form {
+  display: grid;
+  grid-template-columns: 1fr 2fr auto;
+  gap: 16px;
+  align-items: start;
+}
+
+.printer-form > :last-child {
+  margin-top: 24px;
+}
+
+@media (max-width: 800px) {
+  .printer-form {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .printer-form > :last-child {
+    margin-top: 0;
+  }
+}

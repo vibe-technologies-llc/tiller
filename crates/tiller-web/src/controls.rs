@@ -66,6 +66,10 @@ impl Controls {
         }
     }
 
+    pub fn leave_printer(self) {
+        self.asked.set(None);
+    }
+
     pub fn answer_yes(self) {
         let Some(asked) = self.asked.get_untracked() else {
             return;

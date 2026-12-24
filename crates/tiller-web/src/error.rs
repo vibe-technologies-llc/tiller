@@ -3,6 +3,12 @@ use tiller_client::format;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Error)]
 pub enum LinkError {
+    #[error(
+        "another printer may have this address. Check it before removing and adding the printer again"
+    )]
+    AnotherPrinter,
+    #[error("the browser cannot check this printer’s identity")]
+    CannotCheck,
     #[error("the browser does not allow this connection")]
     NotAllowed,
     #[error("the server could not be reached")]

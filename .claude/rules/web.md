@@ -13,7 +13,17 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
 `xtask`, `web-bindings`, behind the feature `bindings`, so that `cargo xtask` and the workspace build without
 `wasm-bindgen-cli-support`. `tiller-web` is an ordinary library; `xtask` asks for the `cdylib` itself.
 
-- **It talks to the host it was loaded from**, over one WebSocket carrying a `Session`.
+- **The shell talks to the host it was loaded from**, over one WebSocket carrying a `Session`.
+- **The printer name opens All printers** at `/dashboard/printers`. This origin's local storage keeps
+  `tiller-printers`, a name and a normalised http or https address per line separated by a tab, without credentials.
+  Removal also forgets the likeness under `tiller-identity-` followed by that address.
+- **Each other printer has its own `Link` while its tile is here.** `Remote` checks `Recognition` before opening
+  its session and keeps the likeness only on admission. Only the shell uses the page's pass, listens for changes
+  of sign-in in other tabs or writes the dashboard. Removing a tile or leaving closes its socket and clears its timer.
+- **Opening another printer follows a link to its own site**, also for signing in. A page over https gives only
+  that link for http. Another origin has to be allowed on the printer, independently of who may sign in.
+  A browser hides why a socket failed. Give both the address to check and a way to open the printer directly.
+  A stock Moonraker can be watched if it lets the page in. Where it serves no site, use the desktop app.
 - **Layouts work from 360 px up.** The sidebar becomes a bar at the bottom on a phone, and touch targets
   are at least 44 px there. Nothing scrolls the page sideways: what is wider scrolls inside a box of its own, and words of
   `.number`, which keeps its spaces, are let wrap where they are a sentence.
@@ -75,7 +85,7 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
   `visibilitychange`, `pageshow`, `online` and the window's `focus` check at once. A tab in sight behind another window is
   never hidden, so only `focus` tells that it came back.
 - **A refused handshake looks like an unreachable server**: a browser does not tell the status. So `link/door.rs` asks
-  `access.info` over HTTP after one, with redirects left alone, and words what Cloudflare said.
+  `access.info` over HTTP after one on the serving host, with redirects left alone, and words what Cloudflare said.
 - **Past the end of a session at Cloudflare the page loads itself again, once**, since only a page being opened gets the login.
   `browser/once.rs` remembers it for the tab until a connection has lasted `SETTLED_AFTER`; without that memory it does
   not load at all but offers a button, so it never goes round in circles.
@@ -84,7 +94,7 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
 
 # Signing in
 
-- **The login is drawn in the place of the page** (`pages/sign_in.rs`), under the header with its stop, and the address stays, so
+- **The login takes the place of any page except All printers** (`pages/sign_in.rs`), under the header with its stop, and the address stays, so
   somebody ends up where they were going. It is a real `<form>` with `autocomplete`, for password managers. An editor with unsaved
   text stays in the page, hidden, so that being signed out elsewhere loses nothing.
 - **Kept is what `Credential::to_be_kept` gives** (`link/pass.rs`), never a password or an access token: in `localStorage`, or in

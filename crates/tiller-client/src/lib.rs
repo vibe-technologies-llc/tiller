@@ -40,6 +40,7 @@ mod notices;
 mod one_shot;
 mod options;
 mod output;
+mod overview;
 mod page;
 mod picture;
 mod place;
@@ -51,7 +52,6 @@ mod readable;
 mod readiness;
 mod reading_look;
 mod receivers;
-#[cfg(not(target_arch = "wasm32"))]
 mod recognition;
 mod refusal;
 mod relocation;
@@ -84,8 +84,6 @@ mod users;
 mod viewer;
 mod ways;
 
-#[cfg(not(target_arch = "wasm32"))]
-pub use self::recognition::Recognition;
 pub use self::{
     action::{Action, Axis, Effect, Homing, MacroArgument, Offer, Question, Reason},
     backoff::Backoff,
@@ -154,6 +152,7 @@ pub use self::{
     one_shot::with_token,
     options::SessionOptions,
     output::{Knob, Output, ShownOutput},
+    overview::OverviewRow,
     page::Page,
     picture::{LARGEST_PICTURE, LONGEST_SIDE},
     place::Place,
@@ -175,6 +174,7 @@ pub use self::{
         Phone, QrCode, ReceiverCode, ReceiverDeed, ReceiverField, ReceiverForm, ReceiverReason,
         ReceiverRow, ReceiverText, Receivers, ShownReceivers, ShownTest,
     },
+    recognition::Recognition,
     refusal::words_of_a_refusal,
     relocation::{Relocation, Staying, TheKey, Verdict},
     scale::{Misfit, Scale},

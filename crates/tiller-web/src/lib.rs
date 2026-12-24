@@ -11,6 +11,7 @@ pub mod link;
 #[cfg(test)]
 mod literal_paths;
 mod navigation;
+mod overview;
 mod pages;
 mod pane;
 pub mod parts;

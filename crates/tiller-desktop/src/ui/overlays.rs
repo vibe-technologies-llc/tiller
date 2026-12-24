@@ -18,6 +18,7 @@ const WIDE_DIALOG_WIDTH: f32 = 1600.0;
 const TOAST_WIDTH: f32 = 400.0;
 
 pub struct Overlays {
+    pub printer: Option<String>,
     dialog: Option<Dialog>,
     notices: Notices,
 }
@@ -50,6 +51,7 @@ impl Room {
 impl Overlays {
     pub fn new() -> Self {
         Self {
+            printer: None,
             dialog: None,
             notices: Notices::default(),
         }
@@ -101,8 +103,16 @@ impl Overlays {
             None => window.focused(cx),
         };
 
+        let mut title = title.into();
+
+        if let Some(printer) = &self.printer
+            && title.ends_with('?')
+        {
+            title = format!("{printer} · {title}").into();
+        }
+
         self.dialog = Some(Dialog {
-            title: title.into(),
+            title,
             room,
             body: body.into(),
             inside: cx.focus_handle(),

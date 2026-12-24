@@ -65,6 +65,7 @@ pub struct Shell {
     page: Option<Entity<PageArea>>,
     welcome: Option<Entity<Adding>>,
     welcome_scroll: ScrollHandle,
+    overview: bool,
     title: String,
     root: FocusHandle,
     resizing: gpui::Task<()>,
@@ -158,6 +159,7 @@ impl Shell {
             page: None,
             welcome: None,
             welcome_scroll: ScrollHandle::new(),
+            overview: false,
             title: String::new(),
             root: root.clone(),
             resizing: gpui::Task::ready(()),
@@ -177,6 +179,12 @@ impl Shell {
         let has_printers = !desk.printers().is_empty();
         let shows_parts = desk.shows_parts();
 
+        let printer = desk
+            .shown()
+            .filter(|_| desk.printers().len() > 1)
+            .map(|printer| printer.name.clone());
+        let overview = desk.overview();
+
         if has_printers || shows_parts {
             self.welcome = None;
         } else if self.welcome.is_none() {
@@ -188,6 +196,16 @@ impl Shell {
             (None, None) => true,
             _ => false,
         };
+
+        self.overlays.update(cx, |overlays, cx| {
+            if !is_the_same || (overview && !self.overview) {
+                overlays.close(window, cx);
+            }
+
+            overlays.printer = printer;
+        });
+
+        self.overview = overview;
 
         if !is_the_same || (shows_parts && self.page.is_none()) {
             self.follow_another(connection, window, cx);
@@ -271,10 +289,10 @@ impl Shell {
         form
     }
 
-    fn offer_the_printers(&self, cx: &mut Context<Self>) {
-        let (desk, overlays) = (&self.desk, &self.overlays);
+    fn choices(&self, cx: &App) -> Vec<MenuItem> {
+        let desk = &self.desk;
         let known = desk.read(cx);
-        let shown = known.shown().cloned();
+        let shown = known.shown();
 
         let mut items: Vec<_> = known
             .printers()
@@ -287,9 +305,31 @@ impl Shell {
                     desk.update(cx, |desk, cx| desk.show(address.clone(), cx));
                 })
                 .icon(Icon::Printer)
-                .current(Some(printer) == shown.as_ref())
+                .current(Some(printer) == shown)
             })
             .collect();
+
+        if known.printers().len() > 1 {
+            let all = desk.clone();
+
+            items.push(
+                MenuItem::new(tiller_client::OverviewRow::TITLE, move |_, cx| {
+                    all.update(cx, Desk::open_overview);
+                })
+                .icon(Icon::Dashboard)
+                .starting_a_group(),
+            );
+        }
+
+        items
+    }
+
+    fn offer_the_printers(&self, cx: &mut Context<Self>) {
+        let (desk, overlays) = (&self.desk, &self.overlays);
+        let known = desk.read(cx);
+        let shown = known.shown().cloned();
+
+        let mut items = self.choices(cx);
 
         let (adding, around) = (desk.clone(), overlays.clone());
 

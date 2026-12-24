@@ -41,8 +41,8 @@ client <-stdio, MCP-> bridge.rs + mcp.rs <-the app's door-> visitors.rs -> host.
 - `Allowed` for each printer: `Nothing`, `Reading` (the default), `Asking`. **There is no level that acts unasked, and none is to
   be added.** `assistant_gcode` is a switch beside `Asking` and falls with it. The whole is off by default.
 - **A printer at `Nothing` is refused in the words for one that does not exist.**
-- **Only the printer shown is followed** (`desktop.md`), so tools work on that one. Acting tools name it all the same, so that a
-  person who switched meanwhile is not asked about another.
+- **Tools use only the printer open in the window** (`desktop.md`), even on All printers. The other tiles have no
+  tools. Acting tools name the printer so a person who switched meanwhile is never asked about another.
 - **The emergency stop goes without a question at `Reading` and `Asking`**, past the limits on calls and an open question. It is
   the one tool that passes over arguments it does not know: a stop is not refused for one word too many.
 - **It is the desktop app's alone.** A browser and a phone run nothing that an assistant's client could start.

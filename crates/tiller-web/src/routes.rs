@@ -11,6 +11,7 @@ const MACROS: &str = "macros";
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Route {
     Page(Page),
+    Printers,
     Print(String),
     Folder(FilePath),
     File(FilePath),
@@ -43,6 +44,10 @@ impl Route {
         #[cfg(debug_assertions)]
         if slug == "parts" {
             return Self::Parts;
+        }
+
+        if slug == "dashboard/printers" {
+            return Self::Printers;
         }
 
         if slug == SETUP {
@@ -162,7 +167,7 @@ impl Route {
             Self::Camera(_) => Some(Page::Cameras),
             #[cfg(debug_assertions)]
             Self::Parts => None,
-            Self::Unknown => None,
+            Self::Printers | Self::Unknown => None,
         }
     }
 }
@@ -335,6 +340,7 @@ mod tests {
         }
 
         assert_eq!(Route::of("/dashboard"), Route::Page(Page::Dashboard));
+        assert_eq!(Route::of("/dashboard/printers"), Route::Printers);
         assert_eq!(Route::of("/console/"), Route::Page(Page::Console));
     }
 

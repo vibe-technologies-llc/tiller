@@ -16,7 +16,13 @@ paths:
 - GPUI owns the main thread. `tiller-link` runs on a thread of its own with a small `tokio` runtime.
   Never block the main thread.
 - **`Desk` is the app's one model**: the saved printers, the page, and the `Connection` to the printer shown.
-  Only one printer is followed at a time.
+  With several saved, the printer menu offers All printers. `Desk::open_overview` goes through the editor's
+  guard like changing pages. This view lasts only in the window and leaves the saved page alone.
+- **The overview borrows the open connection.** For each other saved address a `Tile` owns a `Destination::watch`
+  connection with that printer's home and outside addresses, authorities, likeness and any key and pass already
+  in memory. Open the printer for a key from the secret store or to sign in. The tile gives changes of likeness
+  and pass back to `Desk` under that address. A `Watch` of the row and a `Kept` per tile limit redraws.
+  Leaving the overview drops these connections. The assistant uses only the connection in `Desk`.
 - **The link and the app share the `Session` behind a short lock**; neither owns it alone. Kept by the app,
   the opening, the pings and the frame to write next would wait for a window that is busy or hidden. Kept by
   the link's thread, every view would draw from a copy and a press would take a round trip to learn it is not

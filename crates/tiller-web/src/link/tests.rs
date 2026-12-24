@@ -231,3 +231,16 @@ fn a_tab_that_signed_in_for_itself_alone_does_not_follow_the_others() {
     assert!(!gate.asks());
     assert_eq!(kept(), [Some(annas_kept()), None]);
 }
+
+#[test]
+fn overview_never_introduces_another_printer_with_the_pass_of_this_page() {
+    keep_the_pass(Lasts::OnThisDevice, Some(&annas_kept()));
+
+    let (options, pass) = for_another_printer();
+
+    assert!(pass.credential().is_none());
+    assert!(options.credential.is_none());
+    assert!(options.overview_only);
+    assert!(!options.reads_the_settings);
+    assert_eq!(kept(), [None, Some(annas_kept())]);
+}

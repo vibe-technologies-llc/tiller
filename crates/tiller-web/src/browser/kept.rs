@@ -58,17 +58,17 @@ fn store_for(lasts: Lasts) -> Option<Storage> {
     }
 }
 
-fn kept_as(name: &str) -> Option<String> {
+pub fn kept_as(name: &str) -> Option<String> {
     kept_for_good()?.get_item(name).ok().flatten()
 }
 
-fn keep_as(name: &str, text: &str) {
+pub fn keep_as(name: &str, text: &str) {
     if let Some(kept) = kept_for_good() {
         let _a_browser_may_keep_nothing = kept.set_item(name, text);
     }
 }
 
-fn forget(name: &str) {
+pub fn forget(name: &str) {
     if let Some(kept) = kept_for_good() {
         let _a_browser_may_keep_nothing = kept.remove_item(name);
     }

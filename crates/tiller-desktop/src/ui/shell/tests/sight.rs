@@ -254,3 +254,25 @@ fn the_folders_in_a_dialog_scroll_to_the_one_tab_reaches(cx: &mut TestAppContext
     assert!(bench.goes_round_in_sight("tab", "dialog") > 20);
     assert!(bench.goes_round_in_sight("shift-tab", "dialog") > 20);
 }
+
+#[gpui::test]
+fn the_overview_keeps_both_open_buttons_and_both_stops_in_keyboard_reach(cx: &mut TestAppContext) {
+    let first = Server::start("ready", "standby");
+    let second = Server::start("ready", "printing");
+
+    let mut bench = Bench::open(cx, &[&first, &second]);
+
+    bench.until("the first is followed", |bench| {
+        bench.title() == "Ready · Printer 0"
+    });
+    bench.click("Printers");
+    bench.click("All printers");
+    bench.until("the second is followed", |bench| {
+        bench.shows("Printer 1 · Printing")
+    });
+    bench.window.simulate_resize(SMALLEST);
+    bench.settle();
+
+    assert_eq!(bench.goes_round_in_sight("tab", "page-area"), 4);
+    assert_eq!(bench.goes_round_in_sight("shift-tab", "page-area"), 4);
+}

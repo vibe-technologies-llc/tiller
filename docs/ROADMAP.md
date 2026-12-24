@@ -89,11 +89,10 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[S] The settings at a real Moonraker.** Themes, presets and units, and taking over the presets of Mainsail and Fluidd, have only met
   `tillerd`'s database and a scripted one. **Done when**, with the owner present, a theme and a preset kept in one app are there in the
   other at a stock Moonraker, and the presets of a Mainsail and a Fluidd in use are read right.
-- **[M] Several printers.** Switching, an overview of all. In both. **Done when** two simulated printers are watched side by side.
 - **[M] Notifications and the tray.** Finished, failed, paused, filament out; the
   tray with progress. On Linux, Windows and macOS. **Done when** a finished print is announced with the window
   closed.
-- **[M] [needs: Several printers] An assistant at any printer.** An assistant reads and asks only for the printer open in the
+- **[M] An assistant at any printer.** An assistant reads and asks only for the printer open in the
   window, since only that one is followed. **Done when** it reads one of two simulated printers while the other is shown, and
   a question about it names it and can be allowed without switching.
 - **[S] The website on real home screens.** Its manifest, icons and offline page have only met a headless Firefox. Open: whether Android's Chrome
