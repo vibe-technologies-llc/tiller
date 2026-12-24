@@ -10,8 +10,8 @@ use crate::{
     link::{Feed, Link},
     navigation::Navigation,
     pages::{
-        self, Desk, FilePage, FilesView, HistoryView, NoSuchPage, PrintPage, SetupPage, UploadDesk,
-        ViewerDesk,
+        self, CameraPage, Desk, Eyes, FilePage, FilesView, HistoryView, NoSuchPage, PrintPage,
+        SetupPage, UploadDesk, ViewerDesk,
     },
     pane::Pane,
     parts::{
@@ -46,6 +46,7 @@ pub fn App() -> impl IntoView {
     provide_context(FilesView::new(Callback::new(move |path: FilePath| {
         viewer.view(&path, router);
     })));
+    provide_context(Eyes::open());
     provide_context(Controls::new(link));
     provide_context(Desk::default());
 
@@ -105,6 +106,7 @@ fn content(route: Route) -> AnyView {
         Route::Print(id) => view! { <PrintPage id /> }.into_any(),
         Route::File(path) => view! { <FilePage path /> }.into_any(),
         Route::Setup => view! { <SetupPage /> }.into_any(),
+        Route::Camera(uid) => view! { <CameraPage uid /> }.into_any(),
         #[cfg(debug_assertions)]
         Route::Parts => view! { <crate::showcase::Showcase /> }.into_any(),
         Route::Folder(_) => pages::view(Page::Files),

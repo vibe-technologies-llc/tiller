@@ -14,6 +14,7 @@ pub enum Route {
     File(FilePath),
     View(FilePath),
     Setup,
+    Camera(String),
     #[cfg(debug_assertions)]
     Parts,
     Unknown,
@@ -40,6 +41,13 @@ impl Route {
             && !id.contains('/')
         {
             return Self::Print(id.to_owned());
+        }
+
+        if let Some((page, uid)) = slug.split_once('/')
+            && page == Page::Cameras.slug()
+            && !uid.contains('/')
+        {
+            return Self::Camera(uid.to_owned());
         }
 
         if let Some((page, address)) = slug.split_once('/')
@@ -85,6 +93,10 @@ impl Route {
         format!("/{SETUP}")
     }
 
+    pub fn path_to_camera(uid: &str) -> String {
+        format!("{}/{uid}", Self::path_to(Page::Cameras))
+    }
+
     pub fn path_to_folder(folder: &FilePath) -> String {
         if *folder == FilePath::default() {
             Self::path_to(Page::Files)
@@ -116,6 +128,7 @@ impl Route {
             Self::Folder(_) | Self::File(_) => Some(Page::Files),
             Self::View(_) => Some(Page::Viewer),
             Self::Setup => Some(Page::Machine),
+            Self::Camera(_) => Some(Page::Cameras),
             #[cfg(debug_assertions)]
             Self::Parts => None,
             Self::Unknown => None,
@@ -220,6 +233,16 @@ mod tests {
         assert_eq!(route.page(), Some(Page::History));
         assert_eq!(Route::of("/history/00002A/more"), Route::Unknown);
         assert_eq!(Route::of("/history/"), Route::Page(Page::History));
+    }
+
+    #[test]
+    fn the_settings_of_a_camera_have_an_address_of_their_own() {
+        let route = Route::of(&Route::path_to_camera("5f0c-11"));
+
+        assert_eq!(route, Route::Camera("5f0c-11".to_owned()));
+        assert_eq!(route.page(), Some(Page::Cameras));
+        assert_eq!(Route::of("/cameras/"), Route::Page(Page::Cameras));
+        assert_eq!(Route::of("/cameras/a/b"), Route::Unknown);
     }
 
     #[test]

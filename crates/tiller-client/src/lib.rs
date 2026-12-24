@@ -3,6 +3,7 @@ mod backoff;
 mod bars;
 mod blank;
 mod calendar;
+mod cameras;
 mod changes;
 mod chart;
 mod chart_moment;
@@ -81,6 +82,12 @@ pub use self::{
     bars::{Bar, BarSeries, Bars, Column, Unit},
     blank::Blank,
     calendar::{Day, Span},
+    cameras::{
+        Berth, Berths, Buffered, CameraChange, CameraDeed, CameraFeed, CameraFold, CameraKnob,
+        CameraOption, CameraPlace, CameraReason, CameraSetting, CameraSetup, CameraTurn, Cameras,
+        CamerasBlank, NetworkCameraForm, OfferedCamera, Onlooker, PictureRoom, ShownCamera,
+        VideoPlayer, VideoStep,
+    },
     changes::{Answer, Changes, Topic},
     chart::{Chart, ChartLine, Mark, Plot, Stroke},
     chart_moment::{ChartMoment, ValueThen},

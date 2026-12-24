@@ -138,6 +138,7 @@ impl Dashboard {
     fn card(&self, card: DashboardCard, window: &Window) -> AnyElement {
         match card {
             DashboardCard::Print => self.print.show(window),
+            DashboardCard::Camera => div().into_any_element(),
             DashboardCard::ExtrudeAndTune => self.tuning.show(window),
             DashboardCard::Outputs => self.outputs.show(window),
             DashboardCard::Lights => self.lights.show(window),

@@ -120,12 +120,13 @@ pub fn size(bytes: u64) -> String {
 
 pub fn sentence(words: &str) -> String {
     let mut characters = words.chars();
+    let missing_stop = (!words.ends_with(['.', '!', '?'])).then_some('.');
 
     characters.next().map_or_else(String::new, |first| {
         first
             .to_uppercase()
             .chain(characters)
-            .chain(['.'])
+            .chain(missing_stop)
             .collect()
     })
 }
@@ -378,6 +379,7 @@ mod tests {
             sentence("the server fell silent"),
             "The server fell silent."
         );
+        assert_eq!(sentence("cannot open it."), "Cannot open it.");
         assert_eq!(sentence(""), "");
     }
 }

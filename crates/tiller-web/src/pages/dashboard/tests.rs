@@ -576,7 +576,7 @@ fn a_reading_does_not_lay_the_dashboard_out_again_and_a_moved_card_does() {
     assert_eq!(
         sent[0].1["value"],
         json!([
-            ["extrude-and-tune", "outputs", "lights"],
+            ["camera", "extrude-and-tune", "outputs", "lights"],
             ["print", "temperatures", "moves", "macros"]
         ])
     );

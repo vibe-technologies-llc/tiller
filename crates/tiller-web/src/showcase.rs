@@ -1,11 +1,11 @@
 use leptos::prelude::*;
 use tiller_client::{
-    Action, BarSeries, BedShape, CardRow, Column, CommandLine, ConsoleEntry, ConsoleFilter,
-    ConsoleFilters, Endstops, Figure, FileCell, FileColumn, FileKind, FilePath, FileRow, Film,
-    Load, MachineNote, Notice, OfferedPreset, PowerRow, PresetRow, PrintRow, QueueRow, Ranked,
-    Scale, ServiceRow, ShownCheck, ShownLine, ShownRun, ShownSetting, ShownThemes, ShownViewer,
-    SurfaceView, ThemeChoice, ThemeRow, TimelapseHead, Tone, Unit, UpdateRow, UpdatesHead, Uploads,
-    Viewer, ViewerBlank, Vocabulary,
+    Action, BarSeries, BedShape, CameraSetting, CardRow, Column, CommandLine, ConsoleEntry,
+    ConsoleFilter, ConsoleFilters, Endstops, Figure, FileCell, FileColumn, FileKind, FilePath,
+    FileRow, Film, Load, MachineNote, Notice, OfferedPreset, PowerRow, PresetRow, PrintRow,
+    QueueRow, Ranked, Scale, ServiceRow, ShownCamera, ShownCheck, ShownLine, ShownRun,
+    ShownSetting, ShownThemes, ShownViewer, SurfaceView, ThemeChoice, ThemeRow, TimelapseHead,
+    Tone, Unit, UpdateRow, UpdatesHead, Uploads, Viewer, ViewerBlank, Vocabulary,
 };
 use tiller_theme::BUILT_IN;
 
@@ -14,10 +14,10 @@ use crate::{
     controls::ActionButton,
     link::expect_link,
     pages::{
-        ArrangedCard, BedMap, BedSurface, CheckShown, Curves, EndstopList, Faces, FileLine,
-        FilmCard, HeadFace, LayerControls, LegendList, NoteList, NothingOpen, OfferedLine,
-        PowerLine, PresetLine, PrintLine, QueueLine, RunShown, Seen, SendingList, ServiceLine,
-        SettingLine, ThemeList, ThemeSample, UpdateLine, ViewerCanvas,
+        ArrangedCard, BedMap, BedSurface, CameraFace, CheckShown, Curves, EndstopList, Faces,
+        FileLine, FilmCard, HeadFace, KnobLine, LayerControls, LegendList, NoteList, NothingOpen,
+        OfferedLine, PowerLine, PresetLine, PrintLine, QueueLine, RunShown, Seen, SendingList,
+        ServiceLine, SettingLine, ThemeList, ThemeSample, UpdateLine, ViewerCanvas,
     },
     parts::{
         bar_chart::BarChart,
@@ -92,6 +92,7 @@ pub fn Showcase() -> impl IntoView {
             <ConsoleParts />
             <Beds />
             <Timelapses />
+            <Cameras />
             <SettingsParts />
             <Viewers />
             <Icons />
@@ -987,6 +988,29 @@ fn Timelapses() -> impl IntoView {
         <Card title="Videos">
             <ul class="films">{films}</ul>
         </Card>
+    }
+}
+
+#[component]
+fn Cameras() -> impl IntoView {
+    let faces = ShownCamera::examples()
+        .into_iter()
+        .map(|camera| {
+            view! {
+                <Card title=camera.name.clone()>
+                    <CameraFace camera=Some(camera) />
+                </Card>
+            }
+        })
+        .collect_view();
+    let knobs = CameraSetting::examples()
+        .into_iter()
+        .map(|setting| view! { <KnobLine setting=Some(setting) on_change=|_| None /> })
+        .collect_view();
+
+    view! {
+        {faces}
+        <Card title="Settings of a camera">{knobs}</Card>
     }
 }
 

@@ -7,6 +7,7 @@ mod units;
 use leptos::prelude::*;
 use tiller_client::Page;
 
+pub use self::desk::{FormButtons, FormDesk};
 use self::{presets::PresetsCard, themes::ThemesCard, units::UnitsCard};
 #[cfg(debug_assertions)]
 pub use self::{

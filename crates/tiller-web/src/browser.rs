@@ -5,6 +5,7 @@ mod clock;
 mod clock;
 mod door;
 mod film;
+mod in_sight;
 #[cfg(not(test))]
 mod kept;
 #[cfg(test)]
@@ -16,6 +17,7 @@ mod post;
 #[cfg(test)]
 #[path = "browser/pretend_post.rs"]
 mod post;
+mod screen;
 mod small_file;
 #[cfg(not(test))]
 mod stream;
@@ -24,6 +26,7 @@ mod stream;
 mod stream;
 mod surroundings;
 mod uncovered;
+mod what_it_plays;
 
 use std::time::Duration;
 
@@ -38,13 +41,16 @@ pub use self::{
     clock::{seconds_east, since_the_epoch, uptime, wake_after},
     door::ask_at_the_door,
     film::{FilmAddress, read_a_part, whole_film},
+    in_sight::{follow_the_tab, on_sight},
     kept::{keep_the_layout, keep_the_look, layout_as_kept, look_as_kept},
     once::{forget_loading_again, has_loaded_again, remember_loading_again},
     post::{Parcel, Posting},
+    screen::{Screen, ScreenNews},
     small_file::{read_a_small_file, save_as_a_file},
     stream::{CallOff, Stream, let_the_page_live},
     surroundings::{dress_the_page, goes_dark},
     uncovered::{Uncovered, follow_the_uncovered},
+    what_it_plays::{is_protected, plays_playlists, plays_video},
 };
 
 const SECOND: Duration = Duration::from_secs(1);
@@ -117,10 +123,7 @@ pub fn copy(text: &str) -> bool {
 }
 
 pub fn socket_url(path: &str) -> String {
-    let is_encrypted = location()
-        .protocol()
-        .is_ok_and(|protocol| protocol == "https:");
-    let scheme = if is_encrypted { "wss" } else { "ws" };
+    let scheme = if is_protected() { "wss" } else { "ws" };
 
     format!("{scheme}://{}{path}", host())
 }

@@ -302,6 +302,26 @@ impl Link {
         self.turn(|line| line.session.read_timelapse_again());
     }
 
+    pub fn read_cameras(self) {
+        self.turn(|line| line.session.read_cameras());
+    }
+
+    pub fn read_cameras_again(self) {
+        self.turn(|line| line.session.read_cameras_again());
+    }
+
+    pub fn set_up_a_camera(self, uid: &str) {
+        self.turn(|line| line.session.set_up_a_camera(uid));
+    }
+
+    pub fn leave_the_camera_settings(self) {
+        self.turn(|line| line.session.leave_the_camera_settings());
+    }
+
+    pub fn try_the_encoders_again(self) {
+        self.turn(|line| line.session.try_the_encoders_again());
+    }
+
     pub fn read_updates(self) {
         self.turn(|line| line.session.read_updates());
     }
@@ -349,6 +369,7 @@ impl Link {
             line.session.look_at_the_computer_again();
             line.session.look_at_the_timelapse_again();
             line.session.look_at_the_updates_again();
+            line.session.look_at_the_cameras_again();
 
             if line.keeper.doubted(uptime()) == Some(Duty::Probe) {
                 line.probe();

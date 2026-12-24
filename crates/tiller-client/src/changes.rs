@@ -28,6 +28,7 @@ pub enum Topic {
     Machine,
     Load,
     Timelapse,
+    Cameras,
     Settings,
     Units,
     Updates,

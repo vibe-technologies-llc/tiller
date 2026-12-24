@@ -239,6 +239,29 @@ browser has every control someone in the native app has.
 - **The end of a render is told on every page**, by `Changes::told`, news that nobody asked for: `Notices::tell_quietly` makes it a `status` and
   no `alert`. It comes from the event alone, so that a page opened later does not tell of an old one.
 
+# The cameras
+
+- **`Cameras` in the session is read once a page wants it** (`Session::read_cameras`), kept right by `notify_tiller_cameras_changed` and
+  `notify_webcams_changed`. After a lost link the list stays, and how a camera stands is "Not known". Reading a list starts no camera.
+- **`ShownCamera` is a camera as it is drawn**, ours and those of other streamers in the order of `server.webcams.list`: name, state, trouble,
+  turn, the place of its snapshot and its `CameraFeed`, which says what to open or, in words with a link, why nothing is. An app only
+  brings the `Onlooker`: the host it came by, whether over https, and what it can play.
+- **No credential goes to another host.** `CameraPlace` tells ours from elsewhere, takes `http` and `https` alone, and a relative
+  address is ours only below a path of `[cameras.paths]`, else port 80 of the printer.
+- **Falling back is the onlooker's**: `give_up_the_video_of` one camera, for its trouble or since the picture never moved, and the feed
+  becomes pictures with the reason. A changed setting and opening the page try the video again. In `Standing` a `trouble` while the camera
+  starts or is live means that only its video cannot be made.
+- **`VideoPlayer` is the buffer as a state machine**: it takes what the socket says, the buffered range, the place and the time, and answers with one
+  `VideoStep` after another. A new `begins` empties the buffer.
+- **`Berths` bounds the connections**: two streams and one still at a time for each host, first come first served. Whoever waits for a stream shows stills.
+- **`CameraTurn` turns first and mirrors after**, as Mainsail does. A snapshot is saved unturned.
+- **`CameraSetup` is the page of one camera**: a few `CameraSetting`s, then `CameraFold`s, each with its `CameraKnob`, its bounds from
+  `CameraOptions` and why it is refused. A choice that cannot be made stays in the list with its reason.
+- **What is changed is a draft in the session, never the setting**: shown at once, tried on the camera (`tiller.cameras.try`), one errand at a time and the
+  newest next. "Keep" saves the changes over what is kept by then, so another app's stay. "Take back", leaving the page and a refused
+  try put it back, and a lost link does so and says it. Nothing is sent again.
+- **Another streamer's camera is only watched here.** It has no settings page; turning it is done where it was set up.
+
 # The G-code viewer
 
 - **`Viewer` is the page's state in every app, `Painting` its picture, `ShownViewer`, `Legend` and `ViewerBlank` its words.** An app brings the bytes

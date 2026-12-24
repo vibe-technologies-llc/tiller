@@ -159,7 +159,7 @@ fn a_card_is_moved_by_its_button_and_the_way_back_is_one_press(cx: &mut TestAppC
     bench.arranges();
     bench.click("Lights: into the second column");
     bench.until("it is kept", |_| {
-        first_column(&server) == json!(["print", "extrude-and-tune", "outputs"])
+        first_column(&server) == json!(["print", "camera", "extrude-and-tune", "outputs"])
     });
     bench.until("it is told", |bench| !bench.said_of_the_cards().is_empty());
 

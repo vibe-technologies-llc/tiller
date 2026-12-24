@@ -1,3 +1,4 @@
+mod cameras;
 mod checking;
 mod computer;
 mod introduction;
@@ -48,7 +49,7 @@ use self::{
     pending::{Pending, PendingCalls, Step},
 };
 use crate::{
-    Action, Answer, CallError, CallId, Changes, Computer, Console, Depth, FilePath, Files,
+    Action, Answer, CallError, CallId, Cameras, Changes, Computer, Console, Depth, FilePath, Files,
     KlipperSetup, Klippy, Light, Likeness, Notice, Offer, PriceChange, PrintHistory, PrintQueue,
     Printer, Question, QueueReason, QueueWork, Reach, Reason, SessionError, SessionOptions,
     Settings, TemperatureHistory, Ticket, Timelapse, Topic, Updates, Ways,
@@ -132,6 +133,7 @@ pub struct Session {
     setup: KlipperSetup,
     computer: Computer,
     timelapse: Timelapse,
+    cameras: Cameras,
     settings: Settings,
     updates: Updates,
     typed: HashMap<i64, u64>,
@@ -250,6 +252,7 @@ impl Session {
             setup: KlipperSetup::default(),
             computer: Computer::default(),
             timelapse: Timelapse::default(),
+            cameras: Cameras::default(),
             settings: Settings::default(),
             updates: Updates::default(),
             typed: HashMap::new(),
@@ -486,6 +489,7 @@ impl Session {
                 | Pending::SetUp { caller }
                 | Pending::PutAside { caller }
                 | Pending::Timelapse { caller, .. }
+                | Pending::Camera { caller, .. }
                 | Pending::Update { caller, .. } => {
                     self.settle(id, caller, Err(CallError::Lost));
                 }
@@ -500,7 +504,10 @@ impl Session {
                     self.settle(ticket, caller, Err(CallError::Lost));
                 }
 
-                Pending::Own(_) | Pending::FileTask { .. } | Pending::TimelapseSettings => {}
+                Pending::Own(_)
+                | Pending::FileTask { .. }
+                | Pending::TimelapseSettings
+                | Pending::CameraErrand => {}
             }
         }
 
@@ -515,6 +522,7 @@ impl Session {
         self.change_setup(KlipperSetup::lost);
         self.change_the_computer(Computer::lost);
         self.lose_the_timelapse();
+        self.lose_the_cameras();
         self.settings.lost();
         self.change_updates(Updates::lost);
 
@@ -546,6 +554,7 @@ impl Session {
 
         self.follow_the_check(|followed| followed.look_again_if_time(now));
         self.follow_what_is_unknown_about_the_updates();
+        self.look_at_what_has_settled_in_a_camera();
     }
 
     pub fn next_tick(&self) -> Option<Duration> {
@@ -555,9 +564,9 @@ impl Session {
             _ => None,
         };
 
-        let updates = match self.phase {
-            Phase::Waiting | Phase::Live => self.updates.next_look(),
-            _ => None,
+        let (updates, cameras) = match self.phase {
+            Phase::Waiting | Phase::Live => (self.updates.next_look(), self.cameras.next_look()),
+            _ => (None, None),
         };
 
         retry
@@ -565,6 +574,7 @@ impl Session {
             .chain(reading)
             .chain(updates)
             .chain(self.next_look_at_the_check())
+            .chain(cameras)
             .chain(self.elsewhere.quiet_at())
             .min()
     }
@@ -604,6 +614,7 @@ impl Session {
             Action::SetUp(work) => work.offer(self),
             Action::Machine(deed) => deed.offer(self),
             Action::Timelapse(deed) => deed.offer(self),
+            Action::Camera(deed) => deed.offer(self),
             Action::Settings(deed) => deed.offer(self),
             Action::Update(deed) => deed.offer(self),
             _ => action.offer(self.phase, &self.printer),
@@ -679,6 +690,7 @@ impl Session {
             Order::SetUp(work) => self.set_up_klipper(work),
             Order::Machine(deed) => self.work_on_the_machine(deed),
             Order::Timelapse(deed) => self.work_on_the_timelapse(deed),
+            Order::Camera(deed) => self.work_on_the_cameras(deed),
 
             Order::Settings(deed) => {
                 let writes = deed.writes(self).map_err(SessionError::NotOffered)?;
@@ -1061,6 +1073,7 @@ impl Session {
             self.change_setup(KlipperSetup::try_again);
             self.change_the_computer(Computer::try_again);
             self.change_timelapse(Timelapse::try_again);
+            self.change_cameras(Cameras::try_again);
             self.change_updates(Updates::try_again);
         }
 
@@ -1070,6 +1083,7 @@ impl Session {
         self.read_the_setup();
         self.read_the_computer();
         self.read_the_timelapse();
+        self.read_the_cameras();
         self.read_the_settings();
         self.read_the_updates();
         self.follow_the_check(|_| {});
@@ -1332,6 +1346,19 @@ impl Session {
                 self.a_timelapse_deed_was_answered(id, caller, response.into_result());
             }
 
+            Some(Pending::Camera { removes, caller }) => {
+                self.a_camera_deed_was_answered(
+                    id,
+                    removes.as_deref(),
+                    caller,
+                    response.into_result(),
+                );
+            }
+
+            Some(Pending::CameraErrand) => {
+                self.a_camera_errand_was_answered(response.into_result());
+            }
+
             Some(Pending::Update { deed, caller }) => {
                 self.an_update_was_answered(id, &deed, caller, response.into_result());
             }
@@ -1489,13 +1516,17 @@ impl Session {
             Notification::Timelapse { event } => self.heard_of_the_timelapse(event),
             Notification::UpdateResponded { response } => self.heard_of_an_update(&response),
             Notification::UpdatesRefreshed { status } => self.heard_of_the_updates(*status),
-            Notification::WebcamsChanged { list } => self.heard_of_the_cameras(&list.webcams),
+            Notification::CamerasChanged { change } => self.heard_of_our_cameras(change.cameras),
+
+            Notification::WebcamsChanged { list } => {
+                self.heard_of_the_cameras(&list.webcams);
+                self.heard_of_the_webcams(&list.webcams);
+            }
 
             Notification::SensorsChanged { .. }
             | Notification::ActiveSpoolSet { .. }
             | Notification::SpoolmanStatusChanged { .. }
             | Notification::UserCreated { .. }
-            | Notification::CamerasChanged { .. }
             | Notification::AgentEvent { .. }
             | Notification::AnnouncementsChanged { .. }
             | Notification::AnnouncementDismissed { .. }
@@ -1589,6 +1620,7 @@ impl Session {
             Step::Computer(reading) => self.took_the_computer(reading, answer),
             Step::Timelapse(reading) => self.took_the_timelapse(reading, answer),
             Step::Updates(reading) => self.took_the_updates(&reading, answer),
+            Step::Cameras(reading) => self.took_the_cameras(&reading, answer),
 
             Step::Prints => self.took_a_page_of_prints(answer),
 

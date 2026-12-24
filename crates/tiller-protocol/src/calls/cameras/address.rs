@@ -277,6 +277,20 @@ impl TryFrom<WrittenNetworkCamera> for NetworkCamera {
 }
 
 impl NetworkCamera {
+    pub fn written(
+        address: String,
+        user: Option<String>,
+        password: Option<CameraPassword>,
+    ) -> Result<Self, AddressError> {
+        WrittenNetworkCamera {
+            address,
+            user,
+            password,
+            has_password: false,
+        }
+        .try_into()
+    }
+
     pub fn with_credentials(&self) -> String {
         let CameraAddress {
             scheme,

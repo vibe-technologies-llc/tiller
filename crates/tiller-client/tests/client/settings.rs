@@ -819,7 +819,7 @@ fn shown(bench: &Bench) -> [Vec<&'static str>; 2] {
 }
 
 const USUAL: [&[&str]; 2] = [
-    &["print", "extrude-and-tune", "outputs", "lights"],
+    &["print", "camera", "extrude-and-tune", "outputs", "lights"],
     &["temperatures", "moves", "macros"],
 ];
 
@@ -912,11 +912,18 @@ fn the_buttons_of_a_card_move_it_a_row_or_across_and_stop_at_the_ends() {
 
     assert_eq!(
         columns(&bench)[0],
-        ["print", "extrude-and-tune", "moves", "outputs", "lights"]
+        [
+            "print",
+            "camera",
+            "moves",
+            "extrude-and-tune",
+            "outputs",
+            "lights"
+        ]
     );
     assert_eq!(
         row(&bench, DashboardCard::Moves).in_words,
-        "Move, 3 of 5 in the first column"
+        "Move, 3 of 6 in the first column"
     );
 }
 
@@ -934,13 +941,13 @@ fn a_card_dropped_beside_its_own_place_stays_and_one_dropped_back_leaves_nothing
         )
     };
 
-    assert_eq!([2, 3].map(|gap| into_gap(&bench, gap)), [None, None]);
+    assert_eq!([3, 4].map(|gap| into_gap(&bench, gap)), [None, None]);
 
     bench.press(&into_gap(&bench, 0).unwrap()).unwrap();
 
     assert!(kept.borrow()[OURS]["dashboard"]["columns"].is_array());
 
-    bench.press(&into_gap(&bench, 3).unwrap()).unwrap();
+    bench.press(&into_gap(&bench, 4).unwrap()).unwrap();
 
     assert_eq!(kept.borrow()[OURS], json!({"dashboard": {}}));
 }
@@ -958,9 +965,11 @@ fn the_print_can_be_moved_and_never_hidden_since_it_is_paused_there() {
     );
     assert!(bench.press(&hide).is_err());
 
-    let [_, down, ..] = row(&bench, DashboardCard::Print).deeds;
+    for _ in 0..2 {
+        let [_, down, ..] = row(&bench, DashboardCard::Print).deeds;
 
-    bench.press(&down.action).unwrap();
+        bench.press(&down.action).unwrap();
+    }
 
     assert_eq!(shown(&bench)[0], ["extrude-and-tune", "print"]);
 }
@@ -978,7 +987,7 @@ fn what_a_newer_app_put_on_the_dashboard_is_passed_over_and_kept() {
     assert_eq!(
         columns(&bench),
         [
-            vec!["print", "extrude-and-tune", "outputs", "lights"],
+            vec!["print", "camera", "extrude-and-tune", "outputs", "lights"],
             vec!["temperatures", "moves", "macros"]
         ]
     );
@@ -994,7 +1003,7 @@ fn what_a_newer_app_put_on_the_dashboard_is_passed_over_and_kept() {
         kept.borrow()[OURS]["dashboard"],
         json!({
             "columns": [
-                ["cameras", "print", "extrude-and-tune", "outputs"],
+                ["cameras", "print", "camera", "extrude-and-tune", "outputs"],
                 ["temperatures", "moves", "spools", "macros", "lights"]
             ],
             "hidden": {"cameras": true},
@@ -1038,7 +1047,7 @@ fn two_moves_one_after_the_other_add_up_before_the_settings_are_read_again() {
     assert!(bench.session.take_changes().is_about(Topic::Settings));
     assert_eq!(
         columns(&bench)[0],
-        ["extrude-and-tune", "print", "outputs", "lights"]
+        ["camera", "print", "extrude-and-tune", "outputs", "lights"]
     );
 }
 

@@ -104,6 +104,17 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
 - **A film plays in a dialog** (`timelapse/player.rs`), straight from its address, so that the browser asks for the pieces it needs. Behind a
   login it is loaded whole into an address of the page's own (`whole_film`), since a `<video>` asks many times and a token is good for once.
 - **Its length is read with a `Range`** (`read_a_part`), and an answer that is not 206 is not read on: it would be the whole film.
+- **A camera's video goes through `MediaSource`**, or `ManagedMediaSource`, which is all an iPhone has (`browser/screen.rs`): the steps come from
+  `VideoPlayer`. A browser with neither, or one that refuses to play unasked, sees pictures.
+- **`Eyes` is who may look**, one for the app: the onlooker, the camera in full size and the berths. A picture is in the page only
+  while its tab is seen, its frame is in sight (`browser/in_sight.rs`) and no other camera is in full size; else it is taken out and
+  its connection with it. An `<img>` loses its `src` first, or Firefox goes on loading.
+- **HTTP/1.1 has six connections for a host, over all tabs**, and a stream of pictures keeps one for good. So a page holds three at most,
+  two streams and one still (`Berths`), which two windows side by side can do and still load. Video goes over WebSockets, which browsers count apart.
+- **Full size is a dialog, never the browser's own full screen**, which would hide the emergency stop.
+- **A snapshot is a download** through `Fetch`; one at another host is a link in a new tab, since a page can neither name nor save it.
+- **A camera's settings are at `/cameras/UID`.** The page tells the session when it is opened and left, which is what ends a trial. On a narrow
+  screen the picture stays at the top while the settings scroll below it.
 - **`Picture` keeps its `<img>` while only the address changes**, so the last picture of a time-lapse stays until the next one is there.
 - **`follow_the_width` tells a picture its width** (`bed_mesh/room.rs`), through a `ResizeObserver`. The natively run tests get a fixed one.
 - **`Bench` in `bench.rs`** is that bench, for the tests of every page.
@@ -136,7 +147,7 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
 - **The rows of the macros all stay in the page**, `hidden` while folded away or not found, so what was typed into one is
   still there after a search.
 - **Links are plain `<a href>`.** `Router` catches the clicks it can serve and leaves modified ones to the browser.
-  It is ours because eleven pages, one of them with a page for each print (`/history/ID`), one with a page for each file and one with that of the setup, do not need `leptos_router`.
+  It is ours because eleven pages, some with a page for each print, file or camera and one with that of the setup, do not need `leptos_router`.
 - **Dialogs are drawn into `#dialogs`**, and what lies in `.behind-dialogs` turns `inert`, which keeps focus in.
   The header stays outside both: the emergency stop works over an open question. A dialog focuses its safe
   answer and gives focus back to what opened it.

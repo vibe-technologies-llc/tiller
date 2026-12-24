@@ -5,6 +5,7 @@ use tiller_protocol::{Call, calls::timelapse::RenderTimelapse};
 use super::keeping::Keeping;
 use crate::{
     MachineDeed, UpdateDeed,
+    cameras::CameraReading,
     files::FileReading,
     machine::ComputerReading,
     queue::{QueueErrand, QueueReading},
@@ -49,6 +50,11 @@ pub enum Pending {
         caller: Box<dyn Settle>,
     },
     TimelapseSettings,
+    Camera {
+        removes: Option<String>,
+        caller: Box<dyn Settle>,
+    },
+    CameraErrand,
     Update {
         deed: UpdateDeed,
         caller: Box<dyn Settle>,
@@ -87,6 +93,7 @@ pub enum Step {
     Computer(ComputerReading),
     Timelapse(TimelapseReading),
     Updates(UpdatesReading),
+    Cameras(CameraReading),
 }
 
 impl Step {
@@ -106,6 +113,7 @@ impl Step {
                 | Self::Computer(_)
                 | Self::Timelapse(_)
                 | Self::Updates(_)
+                | Self::Cameras(_)
         )
     }
 }

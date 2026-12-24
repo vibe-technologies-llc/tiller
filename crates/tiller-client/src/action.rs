@@ -16,8 +16,8 @@ pub use self::{
     offer::{Offer, Question, Reason},
 };
 use crate::{
-    Channel, FileWork, LightColor, MachineDeed, MeshDeed, Phase, Preset, Printer, QueueWork,
-    SettingsDeed, SettingsReason, SetupWork, TimelapseDeed, UpdateDeed, Warmth,
+    CameraDeed, Channel, FileWork, LightColor, MachineDeed, MeshDeed, Phase, Preset, Printer,
+    QueueWork, SettingsDeed, SettingsReason, SetupWork, TimelapseDeed, UpdateDeed, Warmth,
     file_check::AskedCheck, format, printer::file_name,
 };
 
@@ -90,6 +90,7 @@ pub enum Action {
     SetUp(SetupWork),
     Machine(MachineDeed),
     Timelapse(TimelapseDeed),
+    Camera(CameraDeed),
     RestartKlipper,
     RestartFirmware,
     CallOffPower,
@@ -133,6 +134,7 @@ pub(crate) enum Order {
     SetUp(SetupWork),
     Machine(MachineDeed),
     Timelapse(TimelapseDeed),
+    Camera(CameraDeed),
     RestartKlipper,
     RestartFirmware,
     CallOffPower,
@@ -213,6 +215,7 @@ impl Action {
             Self::SetUp(_) => SetupWork::LABEL.to_owned(),
             Self::Machine(deed) => deed.label(),
             Self::Timelapse(deed) => deed.label().to_owned(),
+            Self::Camera(deed) => deed.label().to_owned(),
             Self::RestartKlipper => "Restart Klipper".to_owned(),
             Self::RestartFirmware => "Restart firmware".to_owned(),
             Self::CallOffPower => "Call it off".to_owned(),
@@ -257,6 +260,7 @@ impl Action {
             Self::Files(work) => Order::Files(work.clone()),
             Self::Queue(work) => Order::Queue(work.clone()),
             Self::Timelapse(deed) => Order::Timelapse(deed.clone()),
+            Self::Camera(deed) => Order::Camera(deed.clone()),
             Self::Mesh(deed) => Order::Gcode(deed.script(printer)?),
             Self::SetUp(work) => Order::SetUp(work.clone()),
             Self::Machine(deed) => Order::Machine(deed.clone()),
@@ -346,6 +350,7 @@ impl Action {
                 | Self::SetUp(_)
                 | Self::Machine(_)
                 | Self::Timelapse(_)
+                | Self::Camera(_)
                 | Self::Settings(_)
                 | Self::Update(_)
         ) {
@@ -458,6 +463,7 @@ impl Action {
             | Self::SetUp(_)
             | Self::Machine(_)
             | Self::Timelapse(_)
+            | Self::Camera(_)
             | Self::Heat(_)
             | Self::Settings(_)
             | Self::Update(_)

@@ -4,6 +4,7 @@ use crate::{Lamp, MacroList, Output, Session};
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq, PartialOrd, Ord)]
 pub enum DashboardCard {
     Print,
+    Camera,
     ExtrudeAndTune,
     Outputs,
     Lights,
@@ -13,8 +14,9 @@ pub enum DashboardCard {
 }
 
 impl DashboardCard {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Print,
+        Self::Camera,
         Self::ExtrudeAndTune,
         Self::Outputs,
         Self::Lights,
@@ -26,6 +28,7 @@ impl DashboardCard {
     pub fn name(self) -> &'static str {
         match self {
             Self::Print => "print",
+            Self::Camera => "camera",
             Self::ExtrudeAndTune => "extrude-and-tune",
             Self::Outputs => "outputs",
             Self::Lights => "lights",
@@ -38,6 +41,7 @@ impl DashboardCard {
     pub fn title(self) -> &'static str {
         match self {
             Self::Print => "Print",
+            Self::Camera => "Camera",
             Self::ExtrudeAndTune => "Extrude and tune",
             Self::Outputs => "Fans and outputs",
             Self::Lights => "Lights",
@@ -49,7 +53,7 @@ impl DashboardCard {
 
     pub(super) fn usual_column(self) -> DashboardColumn {
         match self {
-            Self::Print | Self::ExtrudeAndTune | Self::Outputs | Self::Lights => {
+            Self::Print | Self::Camera | Self::ExtrudeAndTune | Self::Outputs | Self::Lights => {
                 DashboardColumn::First
             }
 
@@ -63,6 +67,7 @@ impl DashboardCard {
 
     pub(super) fn has_something_in_it(self, session: &Session) -> bool {
         match self {
+            Self::Camera => session.cameras().has_one_that_is_on(),
             Self::Outputs => !Output::all(session).is_empty(),
             Self::Lights => !Lamp::all(session).is_empty(),
             Self::Macros => !MacroList::all(session).is_empty(),

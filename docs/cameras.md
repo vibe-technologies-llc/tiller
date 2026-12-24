@@ -17,36 +17,50 @@ It takes USB cameras, a Raspberry Pi's own camera, and network cameras at an `ht
 
 ## Putting one on
 
-A camera that is plugged in is offered, not switched on. Until the apps have their page for it, one call does it. Look
-for its name, then add it:
+Open the page Cameras of the website. A camera that is plugged in is offered there, not switched on: press "Put on" and it is
+live. For one on the network press "Network camera" and enter the address from its manual, like `rtsp://192.168.1.30/live`,
+with its user and password if it asks for them. The desktop app has no such page yet.
 
-```
-curl http://printer.local:7125/tiller/cameras/list
-curl http://printer.local:7125/tiller/cameras/add -H 'Content-Type: application/json' \
-  -d '{"source": {"device": "/dev/v4l/by-id/usb-camera-index0"}}'
-```
+No camera at hand? The test picture is offered too, so you can try everything on it.
 
-A network camera is added with its address. Name and password stand beside it, not in it:
-
-```
--d '{"source": {"network": {"address": "rtsp://camera.lan/live", "user": "viewer", "password": "..."}}}'
-```
-
-It then appears in Mainsail, Fluidd and the phone apps like any other camera. You can rename, turn and mirror it there;
+It then appears in Mainsail, Fluidd and the phone apps like any other camera. You can rename, turn and mirror it there too;
 its address stays `tillerd`'s.
+
+## Watching
+
+- **The first camera is beside the print on the dashboard.** You can move or hide its card under "Arrange".
+- **"Full size"** makes one as large as the window and stops the others meanwhile. The emergency stop stays in sight.
+- **"Take a snapshot"** saves the picture of this moment, named after the camera and the time. It is saved as the camera sees
+  it, so a camera you turned on the page is not turned in the file.
+- **It rests while nobody looks**: in another tab, scrolled out of sight or on another page nothing is sent.
+- With many cameras that show pictures, two are smooth at a time and the others change about once a second. Those shown as video
+  are all smooth.
+
+## Its settings
+
+Press "Settings" at a camera. The picture stands beside them, and what you change is seen at once. **"Keep"** makes it last;
+**"Take back"**, or leaving the page, puts everything back as it was. What your computer or your camera cannot do is grey and
+says why.
+
+Everything is automatic to begin with. The most useful are the size, the pictures a second and how it is turned. Light, focus and
+exposure are there if your camera has them, and so is which chip or program encodes the video.
 
 ## Pictures or video
 
 - **Pictures** (MJPEG) work everywhere. Most USB cameras send them ready made, so they cost next to nothing.
 - **Video** (H.264) needs far less of the network and is what you want from afar. The computer has to encode it.
-  `tillerd` tries which encoders work, and takes a graphics chip before the processor.
+  `tillerd` tries which encoders work, and takes a graphics chip before the processor. Where a browser cannot play it, as on
+  older iPhones, or it does not arrive, the page shows pictures instead and says so.
 
 Everything runs at the lowest priority, so a print does not notice.
 
 ## Cameras of another streamer
 
 A streamer you already have, such as crowsnest, ustreamer, mjpg-streamer, camera-streamer or go2rtc, can stay. If its
-camera is set up as `/webcam/?action=stream`, nginx used to hand that to the streamer. Without nginx `tillerd` does it,
+camera is set up in Mainsail or Fluidd, the page Cameras shows it beside the others. It is turned and renamed there, where it was
+set up.
+
+If its address is `/webcam/?action=stream`, nginx used to hand that to the streamer. Without nginx `tillerd` does it,
 once you name the path and the streamer's port in `tiller.toml`:
 
 ```toml
@@ -65,6 +79,8 @@ once you name the path and the streamer's port in `tiller.toml`:
 - **`/webcam` is otherwise `tillerd`'s own first camera.** Once you name it here, it is the streamer's.
 - **Only pictures and video are passed on**, and only for watching: no pages of the streamer, and no WebRTC, which has to
   send something to it. Choose the MJPEG stream instead.
+- **What a browser cannot show by itself has a link to its own address**: WebRTC above all, HLS outside Safari, and a camera at a
+  plain `http` address while you came by `https`. For smoother video of such a camera, let `tillerd` show it as a network camera.
 - **It asks for the same login as everything else**, and the streamer never sees it. With forced logins Mainsail and
   Fluidd cannot show such a camera yet, only `tillerd`'s own.
 - **A path `tillerd` uses itself**, such as `/server`, or its own port keeps it from starting, and it says so.

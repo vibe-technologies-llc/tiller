@@ -1,4 +1,5 @@
 mod arranger;
+mod camera;
 mod chart;
 mod extrude_and_tune;
 mod lights;
@@ -17,9 +18,9 @@ use tiller_client::{Arranging, ColumnWidth, DashboardCard, Page, ShownDashboard}
 pub use self::arranger::ArrangedCard;
 pub use self::temperatures::follow_the_presets;
 use self::{
-    arranger::ArrangeTheDashboard, extrude_and_tune::ExtrudeAndTuneCard, lights::LightsCard,
-    macros::MacrosCard, moves::MoveCard, outputs::OutputsCard, print::PrintCard,
-    setup_hint::SetupHintCard, temperatures::TemperaturesCard,
+    arranger::ArrangeTheDashboard, camera::CameraCard, extrude_and_tune::ExtrudeAndTuneCard,
+    lights::LightsCard, macros::MacrosCard, moves::MoveCard, outputs::OutputsCard,
+    print::PrintCard, setup_hint::SetupHintCard, temperatures::TemperaturesCard,
 };
 use crate::{
     link::{Feed, Link, expect_link},
@@ -56,9 +57,12 @@ pub fn follow_the_dashboard(link: Link) -> Memo<ShownDashboard> {
 
 #[component]
 fn Cards(#[prop(into)] on_arrange: Callback<()>) -> impl IntoView {
-    let shown = follow_the_dashboard(expect_link());
+    let link = expect_link();
+    let shown = follow_the_dashboard(link);
     let first = Memo::new(move |_| shown.read().first.clone());
     let second = Memo::new(move |_| shown.read().second.clone());
+
+    link.read_cameras();
 
     view! {
         <div class="page-head">
@@ -101,6 +105,7 @@ fn columns(width: ColumnWidth) -> String {
 fn the_card(card: DashboardCard) -> AnyView {
     match card {
         DashboardCard::Print => view! { <PrintCard /> }.into_any(),
+        DashboardCard::Camera => view! { <CameraCard /> }.into_any(),
         DashboardCard::ExtrudeAndTune => view! { <ExtrudeAndTuneCard /> }.into_any(),
         DashboardCard::Outputs => view! { <OutputsCard /> }.into_any(),
         DashboardCard::Lights => view! { <LightsCard /> }.into_any(),

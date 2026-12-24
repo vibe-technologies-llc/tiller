@@ -9,6 +9,7 @@ pub fn Choice(
     #[prop(into)] chosen: Signal<usize>,
     #[prop(into)] on_choose: Callback<usize>,
     #[prop(optional, into)] refused: Signal<Option<String>>,
+    #[prop(optional, into)] refused_ones: Signal<Vec<usize>>,
     #[prop(optional)] is_segmented: bool,
 ) -> impl IntoView {
     let group = fresh_id("group");
@@ -41,9 +42,16 @@ pub fn Choice(
                         type="radio"
                         name=group.clone()
                         node_ref=radio
-                        aria-disabled=move || refused.read().is_some().then_some("true")
+                        aria-disabled=move || {
+                            let is_refused = refused.read().is_some()
+                                || refused_ones.read().contains(&index);
+
+                            is_refused.then_some("true")
+                        }
                         on:change=move |_| {
-                            if refused.read_untracked().is_none() {
+                            if refused.read_untracked().is_none()
+                                && !refused_ones.read_untracked().contains(&index)
+                            {
                                 on_choose.run(index);
                             }
                             pressed.notify();

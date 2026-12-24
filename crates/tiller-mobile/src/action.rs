@@ -76,6 +76,9 @@ pub enum PrinterAction {
     Timelapse {
         label: String,
     },
+    Camera {
+        label: String,
+    },
     Heat {
         label: String,
     },
@@ -155,6 +158,7 @@ impl PrinterAction {
             | Self::SetUp { .. }
             | Self::Machine { .. }
             | Self::Timelapse { .. }
+            | Self::Camera { .. }
             | Self::Heat { .. }
             | Self::Settings { .. }
             | Self::Update { .. } => Vec::new(),
@@ -264,6 +268,10 @@ impl TryFrom<PrinterAction> for Action {
                 return Err(MobileError::TimelapseNotBuilt { label });
             }
 
+            PrinterAction::Camera { label } => {
+                return Err(MobileError::CamerasNotBuilt { label });
+            }
+
             PrinterAction::Heat { label } => return Err(MobileError::PresetsNotBuilt { label }),
 
             PrinterAction::Settings { label } => {
@@ -351,6 +359,11 @@ impl From<Action> for PrinterAction {
             Action::Timelapse(deed) => Self::Timelapse {
                 label: Action::Timelapse(deed).label(),
             },
+
+            Action::Camera(deed) => Self::Camera {
+                label: deed.label().to_owned(),
+            },
+
             Action::Heat(preset) => Self::Heat { label: preset.name },
 
             Action::Settings(deed) => Self::Settings {
@@ -423,8 +436,8 @@ impl From<LightColor> for PrinterColor {
 #[cfg(test)]
 mod tests {
     use tiller_client::{
-        Clock, FilePath, FileWork, MachineDeed, MeshDeed, Preset, QueueWork, SettingsDeed,
-        SetupWork, TimelapseDeed, UnitChoice, UpdateDeed,
+        CameraDeed, Clock, FilePath, FileWork, MachineDeed, MeshDeed, Preset, QueueWork,
+        SettingsDeed, SetupWork, TimelapseDeed, UnitChoice, UpdateDeed,
     };
 
     use super::*;
@@ -588,6 +601,16 @@ mod tests {
         assert!(matches!(
             Action::try_from(action),
             Err(MobileError::TimelapseNotBuilt { .. })
+        ));
+    }
+
+    #[test]
+    fn a_deed_of_the_cameras_says_that_the_phones_have_no_page_for_it() {
+        let action = PrinterAction::from(Action::Camera(CameraDeed::Keep));
+
+        assert!(matches!(
+            Action::try_from(action),
+            Err(MobileError::CamerasNotBuilt { .. })
         ));
     }
 

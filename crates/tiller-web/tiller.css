@@ -494,6 +494,7 @@ a {
   border-radius: 6px;
   background: var(--raised);
   color: var(--text);
+  text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -4483,6 +4484,196 @@ p.film-reel {
   text-align: center;
 }
 
+.cameras {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+
+.camera-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr));
+  gap: 20px;
+  align-items: start;
+}
+
+.camera-tiles:empty {
+  display: none;
+}
+
+.camera-picture {
+  position: relative;
+  width: min(100%, calc(var(--tallest, 70vh) * var(--ratio)));
+  margin-inline: auto;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--ground);
+  aspect-ratio: var(--ratio);
+}
+
+.camera-lens {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--lens-width);
+  height: var(--lens-height);
+  transform: translate(-50%, -50%) var(--lens);
+}
+
+.camera-lens > :is(img, video) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.camera-picture:not([data-seen]) > .camera-lens {
+  visibility: hidden;
+}
+
+.camera-says {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  gap: 8px;
+  align-content: center;
+  justify-items: center;
+  padding: 16px;
+  overflow: auto;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.camera-says > p {
+  max-width: 44ch;
+  margin: 0;
+}
+
+.camera-says > p:empty {
+  display: none;
+}
+
+.camera-picture[data-seen] > .camera-says {
+  display: none;
+}
+
+.camera-stands {
+  display: grid;
+  gap: 4px;
+}
+
+.camera-stands > p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.camera-stands > p:empty {
+  display: none;
+}
+
+.camera-trouble {
+  color: var(--warning);
+}
+
+.camera-full {
+  --tallest: calc(100dvh - 290px);
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.dialog:has(.camera-full) {
+  top: calc(50% + 36px);
+  max-width: 1600px;
+  max-height: calc(100% - 96px);
+}
+
+.camera-desk {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.camera-desk-picture {
+  position: sticky;
+  z-index: 5;
+  top: 0;
+}
+
+.camera-news {
+  display: grid;
+  gap: 12px;
+}
+
+.camera-news > p {
+  margin: 0;
+}
+
+.camera-deeds {
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.listed-options {
+  display: grid;
+  gap: 4px;
+}
+
+.listed-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.listed-option:hover {
+  background: var(--hover);
+}
+
+.listed-option > input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.listed-option:has(:checked) {
+  border-color: var(--accent);
+  background: var(--raised);
+  color: var(--accent);
+}
+
+.listed-option:has([aria-disabled="true"]) {
+  background: none;
+  color: var(--muted);
+  cursor: default;
+}
+
+.listed-option:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.listed-words {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.listed-note {
+  color: var(--muted);
+  font-size: 13px;
+}
+
 @media (max-width: 1199px) {
   .mesh,
   .viewer,
@@ -4546,9 +4737,26 @@ p.film-reel {
   .timelapse-first {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  .camera-desk {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .camera-desk .camera-picture {
+    --tallest: 34vh;
+  }
 }
 
 @media (max-width: 599px) {
+  .camera-full {
+    --tallest: calc(100dvh - 380px);
+  }
+
+  .dialog:has(.camera-full) {
+    top: calc(50% + 61px);
+    max-height: calc(100% - 146px);
+  }
+
   .setup-rows > li {
     grid-template-columns: minmax(0, 1fr) auto;
   }

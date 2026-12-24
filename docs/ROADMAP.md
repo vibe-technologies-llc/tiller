@@ -96,12 +96,15 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   over unasked. In both. **Done when** `printer.cfg` can be edited and Klipper restarted from it.
 - **[S] The viewer on real files and phones.** Only made-up files, a headless Firefox and one desktop computer have been tried. **Done when**, with
   the owner present, a large file of a slicer of theirs has been turned in a phone's browser, Safari's too, and what stutters is mended.
-- **[L] Cameras.** Every camera live, one full size, the first beside the print on the dashboard;
-  rotation, snapshots. Putting one on takes one press, and its settings are a page with the picture beside them: resolution,
-  frame rate, encoder and hardware, quality or bitrate, exposure, focus and light, with what the host cannot do greyed out and
-  told why. Cameras of other streamers too. In both. **Done when** a stranger puts a camera on without reading anything, and
-  sees what a changed setting does before keeping it.
-- **[M] [needs: Cameras] WebRTC.** For cameras of streamers that speak nothing else, and for less delay at home. In both. **Done
+- **[L] Cameras in the desktop app.** The website has them: every camera live, one full size, the first beside the print on the
+  dashboard, putting one on, its settings with the picture beside them, those of other streamers. State, words and settings are in
+  `tiller-client` (`apps.md`); open is the page, the card on the dashboard, which is left out there so far, and
+  decoding video there or showing pictures instead. **Done when** a stranger puts a camera on in the desktop app without reading
+  anything, and sees what a changed setting does before keeping it.
+- **[S] The website's cameras in other browsers.** Only a headless Firefox has watched them. **Done when**, with the owner present, a
+  camera was watched as video in Chrome, in Safari on a Mac and on an iPhone, which has only `ManagedMediaSource`, and as
+  pictures on an iPhone older than that.
+- **[M] [needs: Cameras in the desktop app] WebRTC.** For cameras of streamers that speak nothing else, and for less delay at home. In both. **Done
   when** a pretend streamer's camera is seen.
 - **[S] The settings at a real Moonraker.** Themes, presets and units, and taking over the presets of Mainsail and Fluidd, have only met
   `tillerd`'s database and a scripted one. **Done when**, with the owner present, a theme and a preset kept in one app are there in the

@@ -1,11 +1,11 @@
 mod bed_mesh;
+mod cameras;
 mod console;
 mod dashboard;
 mod files;
 mod history;
 mod machine;
 mod no_such_page;
-mod not_built_yet;
 mod queue;
 mod settings;
 mod setup;
@@ -16,13 +16,14 @@ use leptos::prelude::*;
 use tiller_client::Page;
 
 use self::{
-    bed_mesh::BedMesh, console::Console, dashboard::Dashboard, files::Files, history::History,
-    machine::Machine, not_built_yet::NotBuiltYet, queue::Queue, settings::Settings,
-    timelapse::Timelapse, viewer::ViewerPage,
+    bed_mesh::BedMesh, cameras::Cameras, console::Console, dashboard::Dashboard, files::Files,
+    history::History, machine::Machine, queue::Queue, settings::Settings, timelapse::Timelapse,
+    viewer::ViewerPage,
 };
 #[cfg(debug_assertions)]
 pub use self::{
     bed_mesh::{BedMap, BedSurface},
+    cameras::{CameraFace, KnobLine},
     dashboard::ArrangedCard,
     files::{CheckShown, FileLine, SendingList},
     history::PrintLine,
@@ -33,6 +34,7 @@ pub use self::{
     viewer::{Faces, LayerControls, LegendList, NothingOpen, Seen, ViewerCanvas},
 };
 pub use self::{
+    cameras::{CameraPage, Eyes},
     console::Desk,
     files::{FilePage, FilesView, UploadDesk},
     history::{HistoryView, PrintPage},
@@ -53,6 +55,6 @@ pub fn view(page: Page) -> AnyView {
         Page::Timelapse => view! { <Timelapse /> }.into_any(),
         Page::Settings => view! { <Settings /> }.into_any(),
         Page::Viewer => view! { <ViewerPage /> }.into_any(),
-        Page::Cameras => view! { <NotBuiltYet page /> }.into_any(),
+        Page::Cameras => view! { <Cameras /> }.into_any(),
     }
 }

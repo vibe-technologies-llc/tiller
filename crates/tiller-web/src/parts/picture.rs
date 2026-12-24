@@ -6,7 +6,7 @@ use super::icon::{Glyph, Icon};
 use crate::link::{Feed, Link, expect_link};
 
 #[derive(Clone, PartialEq)]
-enum Source {
+pub enum Source {
     Nothing,
     At { path: String, address: String },
     Refused { path: String },
@@ -19,20 +19,20 @@ enum Way {
 }
 
 #[derive(Clone, Copy)]
-struct Request {
+pub struct Request {
     link: Link,
     asked: RwSignal<Option<(String, Way)>>,
 }
 
 impl Request {
-    fn new(link: Link) -> Self {
+    pub fn new(link: Link) -> Self {
         Self {
             link,
             asked: RwSignal::new(None),
         }
     }
 
-    fn make(self, path: Option<String>) {
+    pub fn make(self, path: Option<String>) {
         let asked = path.map(|path| {
             let way = if self.link.read(Session::needs_a_token) {
                 Way::Behind(self.link.ask_for_a_token())
@@ -46,7 +46,11 @@ impl Request {
         self.asked.set(asked);
     }
 
-    fn follow(self) -> Memo<Source> {
+    pub fn make_elsewhere(self, address: String) {
+        self.asked.set(Some((address, Way::Open)));
+    }
+
+    pub fn follow(self) -> Memo<Source> {
         self.link.follow(Feed::Answers, move |_| {
             self.asked.with(|asked| {
                 let Some((path, way)) = asked else {

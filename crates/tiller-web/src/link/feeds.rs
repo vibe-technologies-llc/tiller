@@ -43,6 +43,7 @@ impl Feed {
                     || changes.is_about(Topic::Setup)
                     || changes.is_about(Topic::Machine)
                     || changes.is_about(Topic::Timelapse)
+                    || changes.is_about(Topic::Cameras)
                     || changes.is_about(Topic::Settings)
                     || changes.is_about(Topic::Updates)
             }
