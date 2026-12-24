@@ -19,6 +19,8 @@ uniffi = { workspace = true, features = ["macro-scaffolding"] }
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 axum = { workspace = true, features = ["ws"] }
+base64.workspace = true
+rcgen.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
 tiller-config.workspace = true

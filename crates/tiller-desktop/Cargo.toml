@@ -39,6 +39,7 @@ gpui = { workspace = true, features = ["test-support"] }
 rcgen.workspace = true
 tempfile.workspace = true
 tokio.workspace = true
+tokio-rustls.workspace = true
 tokio-tungstenite.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]

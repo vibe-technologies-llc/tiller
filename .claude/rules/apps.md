@@ -540,7 +540,8 @@ transport and keeps to the same rules.
   never reaches another host, and the tunnel and Cloudflare's endpoints are asked with the public ones alone. Name and dates of
   the server's certificate are checked as ever, and there is no "accept anyway". webpki looks at no dates of an authority, so
   one is checked when it is added and not after. A certificate that is an authority cannot be the server's own. The website has
-  the browser's trust; the phones' boundary does not offer this yet.
+  the browser's trust; the desktop app also offers to choose a file while adding a printer, and the phones' boundary takes PEM
+  authorities per connection (`mobile.md`).
 - **`Fetch` is one errand over HTTP/1.0** on a thread of its own, up to a size and a time: a whole file, a part of one, or a form
   handed over (`Errand`). Dropping it gives up. It sends no credential of the printer's, and Cloudflare's token only when it is
   `Wanted` with one; `Request::written` in `fetch.rs` is the one place that writes it. Where the printer needs one, the path

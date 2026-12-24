@@ -7074,6 +7074,7 @@ dependencies = [
  "tiller-protocol",
  "tiller-theme",
  "tokio",
+ "tokio-rustls",
  "tokio-tungstenite 0.30.0",
  "toml 1.2.3+spec-1.1.0",
  "unicode-segmentation",
@@ -7210,7 +7211,9 @@ name = "tiller-mobile"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "base64 0.23.1",
  "parking_lot 0.13.0",
+ "rcgen",
  "serde_json",
  "tempfile",
  "thiserror 2.0.24",

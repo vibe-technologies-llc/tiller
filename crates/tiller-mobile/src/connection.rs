@@ -21,7 +21,7 @@ mod wishes;
 use std::sync::Arc;
 
 use tiller_client::{Likeness, Question, SessionOptions};
-use tiller_link::Address;
+use tiller_link::{Address, Authorities};
 use tiller_protocol::calls::server::ClientKind;
 
 use self::core::Core;
@@ -97,6 +97,18 @@ impl PrinterConnection {
 
     pub fn it_is_the_same_printer(&self) {
         self.core.it_is_the_same_printer();
+    }
+
+    pub fn trust_the_authorities(&self, pem: Option<String>) -> Result<(), MobileError> {
+        let authorities = pem
+            .as_deref()
+            .map(|text| Authorities::read(text.as_bytes(), clock::since_the_epoch()))
+            .transpose()
+            .map_err(MobileError::UnfitAuthority)?;
+
+        self.core
+            .trust_the_authorities(authorities.unwrap_or_default());
+        Ok(())
     }
 
     pub fn connect(&self) -> Result<(), MobileError> {

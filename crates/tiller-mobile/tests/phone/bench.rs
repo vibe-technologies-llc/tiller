@@ -135,6 +135,10 @@ impl Bench {
         }
     }
 
+    pub fn address(&self) -> SocketAddr {
+        self.address
+    }
+
     pub fn write_gcode(&self, name: &str, gcode: &str) {
         fs::write(self.home.path().join("data/gcodes").join(name), gcode).unwrap();
     }

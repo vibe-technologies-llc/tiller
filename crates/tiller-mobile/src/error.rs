@@ -2,7 +2,7 @@ use std::io;
 
 use thiserror::Error;
 use tiller_client::{SigningIn, format::sentence};
-use tiller_link::LinkError;
+use tiller_link::{AuthorityError, LinkError};
 
 #[derive(Debug, Error, uniffi::Error)]
 #[uniffi(flat_error)]
@@ -13,6 +13,8 @@ pub enum MobileError {
     EmptyCredential,
     #[error("What was kept of the printer's likeness cannot be read.")]
     LikenessNotUnderstood,
+    #[error("{}", sentence(&.0.to_string()))]
+    UnfitAuthority(#[source] AuthorityError),
     #[error("{}", sentence(&.0.to_string()))]
     LinkNotStarted(#[source] LinkError),
     #[error("This phone could not start another thread.")]

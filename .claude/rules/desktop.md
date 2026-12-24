@@ -230,7 +230,9 @@ Every page is built this way.
 - `dashboard` of a printer is its layout as last seen (`apps.md`), JSON in a string: TOML has no `null`, and what a newer app
   wrote is kept as it came.
 - `authority` of a printer is its own certificate authorities as PEM (`apps.md`, "The link"), added and taken away in `ui/authority.rs`,
-  reached from the printers' menu where the address at home is https. What is chosen is shown before it is kept.
+  reached from the printers' menu where the address at home is https. What is chosen is shown before it is kept. While adding a
+  printer (`ui/adding.rs`), a refusal for an unknown authority (`LinkError::AuthorityUnknown`) offers to choose a file beside
+  "Add it anyway", re-checks at once with it, and keeps it only once the printer is added.
 - No password, token or API key goes into it, only `has_key` and `has_pass` for a printer whose key or sign-in at Cloudflare the
   secret store took.
 - **`SavedPrinter::address` is what a printer is known by**, in the file, the store and the menu. `other` is its second address and

@@ -8,7 +8,7 @@ use tiller_client::{
     Action, CallError, CallId, Credential, Likeness, Notice, Notices, Offer, Question, Session,
     SessionError, SessionOptions, Ticket, UsersCard, Viewer, ViewerGrip, ViewerRoom,
 };
-use tiller_link::{Address, Link, LinkError, LinkOptions, Standing};
+use tiller_link::{Address, Authorities, Link, LinkError, LinkOptions, Standing};
 use tiller_protocol::calls::printer::Acknowledged;
 
 use super::{
@@ -28,6 +28,7 @@ pub struct Core {
     pub address: Address,
     pub bell: Bell,
     likeness: Option<Likeness>,
+    authorities: Mutex<Authorities>,
     options: SessionOptions,
     opening: Mutex<()>,
     line: Mutex<Option<Line>>,
@@ -69,6 +70,7 @@ impl Core {
             name,
             address,
             likeness,
+            authorities: Mutex::default(),
             credential: Mutex::new(options.credential.clone()),
             waiting: Mutex::default(),
             options,
@@ -105,6 +107,7 @@ impl Core {
         };
         let started = Link::start(LinkOptions {
             likeness: self.likeness(),
+            authorities: self.authorities.lock().clone(),
             ..LinkOptions::new(self.address.clone(), session)
         })
         .map_err(MobileError::LinkNotStarted)?;
@@ -203,6 +206,10 @@ impl Core {
             Some(run) => run.link.likeness(),
             None => self.likeness.clone(),
         }
+    }
+
+    pub fn trust_the_authorities(&self, authorities: Authorities) {
+        *self.authorities.lock() = authorities;
     }
 
     pub fn it_is_the_same_printer(&self) {

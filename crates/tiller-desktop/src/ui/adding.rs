@@ -5,7 +5,7 @@ use gpui::{
     div, prelude::*, px,
 };
 use tiller_client::{CloudflarePass, CloudflareSignIn, Credential, Nearby, SigningIn, format};
-use tiller_link::{Address, LinkError};
+use tiller_link::{Address, Authorities, LinkError};
 
 use crate::{
     checking::{Verdict, check},
@@ -14,6 +14,7 @@ use crate::{
     error::tell,
     lookout::{Sighting, look_out},
     ui::{
+        authority::pick_authorities,
         cloudflare::{CloudflareEvent, SigningInAway},
         found::{Found, FoundPrinter, Known},
         key_form::{KeyForm, KeyFormEvent},
@@ -35,6 +36,9 @@ const NOT_AN_ADDRESS: &str = "This is not an address of a printer.";
 const KEEPS_KNOCKING: &str = "It can be added all the same: tiller keeps trying until it answers.";
 const GUARDED_BY_ANOTHER: &str = "Something in front of the printer's server keeps this computer out, such as \
                                   a proxy with a login of its own, which tiller cannot answer.";
+const OWN_AUTHORITY: &str =
+    "If it is your own, choose its file; tiller trusts it for this printer alone.";
+const CHOOSE_AUTHORITY: &str = "Choose authority…";
 
 pub enum AddingEvent {
     Added,
@@ -47,11 +51,13 @@ pub struct Adding {
     name: Entity<TextField>,
     key: Option<Lock>,
     pass: Option<(Address, CloudflarePass)>,
+    authorities: Option<(Address, Authorities)>,
     signing_in: Option<Entity<SigningInAway>>,
     state: State,
     may_give_up: bool,
     search: Search,
     _looking: Task<()>,
+    picking: Task<()>,
 }
 
 enum Search {
@@ -67,6 +73,13 @@ struct Lock {
     form: Entity<KeyForm>,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Remedy {
+    None,
+    SignIn,
+    ChooseAuthority,
+}
+
 enum State {
     Asking,
     Mistyped(String),
@@ -78,7 +91,7 @@ enum State {
         icon: Icon,
         words: String,
         advice: &'static str,
-        asks_to_sign_in: bool,
+        remedy: Remedy,
     },
 }
 
@@ -118,6 +131,7 @@ impl Adding {
             name,
             key: None,
             pass: None,
+            authorities: None,
             signing_in: None,
             state: State::Asking,
             may_give_up,
@@ -126,6 +140,7 @@ impl Adding {
                 has_looked_a_while: false,
             },
             _looking: Self::look_out(cx),
+            picking: Task::ready(()),
         }
     }
 
@@ -267,6 +282,9 @@ impl Adding {
             .take_if(|lock| Some(&lock.address) != typed.as_ref());
         self.pass
             .take_if(|(address, _)| Some(&*address) != typed.as_ref());
+        self.authorities
+            .take_if(|(address, _)| Some(&*address) != typed.as_ref());
+        self.picking = Task::ready(());
         self.state = State::Asking;
         cx.notify();
     }
@@ -275,6 +293,8 @@ impl Adding {
         if matches!(self.state, State::Checking { .. }) {
             return;
         }
+
+        self.picking = Task::ready(());
 
         self.state = match self.typed_address(cx) {
             None => State::Mistyped(NOT_AN_ADDRESS.to_owned()),
@@ -322,6 +342,7 @@ impl Adding {
             outside: pass.is_some().then(|| address.clone()),
             pass,
             credential,
+            authorities: self.authorities_for(&address),
             ..Destination::at(address.clone())
         };
 
@@ -341,6 +362,52 @@ impl Adding {
             .as_ref()
             .filter(|(signed_in_at, _)| signed_in_at == address)
             .map(|(_, pass)| pass.clone())
+    }
+
+    fn authorities_for(&self, address: &Address) -> Authorities {
+        self.authorities
+            .as_ref()
+            .filter(|(vouched_for, _)| vouched_for == address)
+            .map_or_default(|(_, authorities)| authorities.clone())
+    }
+
+    fn choose_an_authority(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let State::SetBack { address, .. } = &self.state else {
+            return;
+        };
+        let address = address.clone();
+        let picked = pick_authorities(cx);
+
+        self.picking = cx.spawn_in(window, async move |this, cx| {
+            let Some(found) = picked.await else {
+                return;
+            };
+
+            let _the_form_may_be_gone = this.update_in(cx, |form, window, cx| {
+                if form.typed_address(cx).as_ref() != Some(&address) {
+                    return;
+                }
+
+                match found {
+                    Ok(authorities) => {
+                        form.authorities = Some((address, authorities));
+                        form.submit(window, cx);
+                    }
+
+                    Err(words) => {
+                        form.authorities = None;
+                        form.set_back(
+                            address,
+                            Icon::Warning,
+                            words,
+                            OWN_AUTHORITY,
+                            Remedy::ChooseAuthority,
+                        );
+                        cx.notify();
+                    }
+                }
+            });
+        });
     }
 
     fn sign_in_at_cloudflare(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -393,28 +460,43 @@ impl Adding {
                 );
 
                 self.ask_for_a_key(&address, window, cx);
-                self.set_back(address, Icon::Key, words, "");
+                self.set_back(address, Icon::Key, words, "", Remedy::None);
             }
 
             Verdict::TurnsAway { words } => {
                 let words = format!("{address} answers, but refuses: {words}");
 
-                self.set_back(address, Icon::Warning, words, KEEPS_KNOCKING);
+                self.set_back(address, Icon::Warning, words, KEEPS_KNOCKING, Remedy::None);
             }
 
             Verdict::OutOfReach(problem) => {
-                let advice = match *problem {
-                    LinkError::Unauthorised(_) => GUARDED_BY_ANOTHER,
-                    _ => KEEPS_KNOCKING,
-                };
-                let words = format::sentence(&problem.to_string());
-
                 if problem.is_answered_by_signing_in() {
+                    let words = format::sentence(&problem.to_string());
+
                     self.pass = None;
-                    self.set_back(address, Icon::Key, words, "");
-                    self.offer_to_sign_in();
+                    self.set_back(address, Icon::Key, words, "", Remedy::SignIn);
+                } else if matches!(*problem, LinkError::AuthorityUnknown(_)) {
+                    let words = format!(
+                        "The certificate of {address} comes from an authority that is not known \
+                         here."
+                    );
+
+                    self.authorities = None;
+                    self.set_back(
+                        address,
+                        Icon::Warning,
+                        words,
+                        OWN_AUTHORITY,
+                        Remedy::ChooseAuthority,
+                    );
                 } else {
-                    self.set_back(address, Icon::Unplugged, words, advice);
+                    let advice = match *problem {
+                        LinkError::Unauthorised(_) => GUARDED_BY_ANOTHER,
+                        _ => KEEPS_KNOCKING,
+                    };
+                    let words = format::sentence(&problem.to_string());
+
+                    self.set_back(address, Icon::Unplugged, words, advice, Remedy::None);
                 }
             }
         }
@@ -422,23 +504,21 @@ impl Adding {
         cx.notify();
     }
 
-    fn set_back(&mut self, address: Address, icon: Icon, words: String, advice: &'static str) {
+    fn set_back(
+        &mut self,
+        address: Address,
+        icon: Icon,
+        words: String,
+        advice: &'static str,
+        remedy: Remedy,
+    ) {
         self.state = State::SetBack {
             address,
             icon,
             words,
             advice,
-            asks_to_sign_in: false,
+            remedy,
         };
-    }
-
-    fn offer_to_sign_in(&mut self) {
-        if let State::SetBack {
-            asks_to_sign_in, ..
-        } = &mut self.state
-        {
-            *asks_to_sign_in = true;
-        }
     }
 
     fn ask_for_a_key(&mut self, address: &Address, window: &mut Window, cx: &mut Context<Self>) {
@@ -491,6 +571,11 @@ impl Adding {
             is_outside,
             credential,
             pass: self.pass_for(&address),
+            authorities: if is_outside {
+                Authorities::default()
+            } else {
+                self.authorities_for(&address)
+            },
             address,
         };
 
@@ -506,12 +591,62 @@ impl Adding {
 
     fn add_unreached(&mut self, cx: &mut Context<Self>) {
         if let State::SetBack {
-            address,
-            asks_to_sign_in,
-            ..
+            address, remedy, ..
         } = &self.state
         {
-            self.add(address.clone(), *asks_to_sign_in, None, None, cx);
+            self.add(address.clone(), *remedy == Remedy::SignIn, None, None, cx);
+        }
+    }
+
+    #[cfg(test)]
+    pub fn setback_words(&self) -> Option<&str> {
+        match &self.state {
+            State::SetBack { words, .. } => Some(words),
+            State::Asking | State::Mistyped(_) | State::Checking { .. } => None,
+        }
+    }
+
+    #[cfg(test)]
+    pub fn typed(&self, cx: &App) -> (String, String) {
+        (
+            self.address.read(cx).text().to_owned(),
+            self.name.read(cx).text().to_owned(),
+        )
+    }
+    fn remedy_button(&self, cx: &Context<Self>) -> Option<Button> {
+        let acting = cx.entity();
+
+        match self.state {
+            State::SetBack {
+                remedy: Remedy::SignIn,
+                ..
+            } => Some(
+                Button::new("sign-in-at-cloudflare", CloudflareSignIn::SIGN_IN)
+                    .icon(Icon::Key)
+                    .look(Look::Primary)
+                    .on_press(move |window, cx| {
+                        acting.update(cx, |form, cx| form.sign_in_at_cloudflare(window, cx));
+                    }),
+            ),
+
+            State::SetBack {
+                remedy: Remedy::ChooseAuthority,
+                ..
+            } => Some(
+                Button::new("choose-authority", CHOOSE_AUTHORITY)
+                    .look(Look::Primary)
+                    .on_press(move |window, cx| {
+                        acting.update(cx, |form, cx| form.choose_an_authority(window, cx));
+                    }),
+            ),
+
+            State::Asking
+            | State::Checking { .. }
+            | State::Mistyped(_)
+            | State::SetBack {
+                remedy: Remedy::None,
+                ..
+            } => None,
         }
     }
 }
@@ -524,7 +659,6 @@ impl Render for Adding {
 
         let form = cx.entity();
         let submitted = form.clone();
-        let signing_in = form.clone();
 
         let is_checking = matches!(self.state, State::Checking { .. });
         let mistyped = match &self.state {
@@ -542,21 +676,7 @@ impl Render for Adding {
             State::Asking | State::Checking { .. } | State::Mistyped(_) => None,
         };
         let is_set_back = setback.is_some();
-        let sign_in = matches!(
-            self.state,
-            State::SetBack {
-                asks_to_sign_in: true,
-                ..
-            }
-        )
-        .then(|| {
-            Button::new("sign-in-at-cloudflare", CloudflareSignIn::SIGN_IN)
-                .icon(Icon::Key)
-                .look(Look::Primary)
-                .on_press(move |window, cx| {
-                    signing_in.update(cx, |form, cx| form.sign_in_at_cloudflare(window, cx));
-                })
-        });
+        let remedy = self.remedy_button(cx);
 
         let press = |act: fn(&mut Self, &mut Context<Self>)| {
             let form = form.clone();
@@ -571,7 +691,7 @@ impl Render for Adding {
                 (false, false) => "Add printer",
             },
         )
-        .look(if sign_in.is_some() {
+        .look(if remedy.is_some() {
             Look::Plain
         } else {
             Look::Primary
@@ -612,7 +732,7 @@ impl Render for Adding {
                         )
                     })
                     .child(check)
-                    .children(sign_in),
+                    .children(remedy),
             )
     }
 }

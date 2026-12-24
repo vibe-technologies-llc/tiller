@@ -135,6 +135,9 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
 - **`likeness` is a text the app keeps beside the address** and hands to the next `PrinterConnection`, told by `PrinterArea::Likeness`. Keep the whole JSON, including the optional `public_key`. Without it
   a stranger at the address would be shown the key (`apps.md`, "At home and away"). `ShownBanner::same_printer` is there when one
   answers, and `it_is_the_same_printer` is its press.
+- **`trust_the_authorities` takes the printer's own certificate authorities as PEM text** (or `None` to clear them), before
+  `connect`, for that connection alone. The phone app keeps the PEM beside the address, never the boundary; a wrong one is
+  refused with `MobileError::UnfitAuthority` in a finished sentence.
 - **A snapshot is of one moment**: the session and the link's standing come from one `Link::read_with_standing`.
 - **`tests/phone` uses the exported functions only**, against a real `tillerd` and `tiller-sim` in the same process, so
   it is for Linux. The simulator reports nothing, a shutdown included, until `advance` is called.

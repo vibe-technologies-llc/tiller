@@ -73,6 +73,7 @@ pub struct NewPrinter {
     pub is_outside: bool,
     pub credential: Option<Credential>,
     pub pass: Option<CloudflarePass>,
+    pub authorities: Authorities,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -657,12 +658,14 @@ impl Desk {
             is_outside,
             credential,
             pass,
+            authorities,
         }: NewPrinter,
         cx: &mut Context<Self>,
     ) {
         if self.is_known(&address).is_none() {
             self.memory.preferences.printers.push(SavedPrinter {
                 is_outside,
+                authority: (!authorities.is_empty()).then(|| authorities.to_pem()),
                 ..SavedPrinter::new(name, address.clone())
             });
         }

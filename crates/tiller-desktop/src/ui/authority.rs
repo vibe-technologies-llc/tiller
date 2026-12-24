@@ -133,20 +133,24 @@ fn authorities_in(path: &Path) -> Result<Authorities, String> {
         .map_err(|problem| in_words(&problem.to_string()))
 }
 
+pub(crate) fn pick_authorities(cx: &mut App) -> Task<Option<Result<Authorities, String>>> {
+    let chosen = choose_a_file(cx);
+
+    cx.background_executor().spawn(async move {
+        match chosen.await {
+            Ok(Some(path)) => Some(authorities_in(&path)),
+            Ok(None) => None,
+            Err(problem) => Some(Err(in_words(&problem))),
+        }
+    })
+}
+
 impl OwnAuthority {
     fn choose(&mut self, cx: &mut Context<Self>) {
-        let chosen = choose_a_file(cx);
+        let picked = pick_authorities(cx);
 
         self.reading = cx.spawn(async move |this, cx| {
-            let found = match chosen.await {
-                Ok(Some(path)) => Some(
-                    cx.background_executor()
-                        .spawn(async move { authorities_in(&path) })
-                        .await,
-                ),
-                Ok(None) => None,
-                Err(problem) => Some(Err(in_words(&problem))),
-            };
+            let found = picked.await;
 
             let _the_dialog_may_be_gone = this.update(cx, |form, cx| {
                 match found {
