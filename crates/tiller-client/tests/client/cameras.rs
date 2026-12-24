@@ -1050,6 +1050,19 @@ fn a_camera_on_the_network_is_typed_with_its_problems_at_the_field() {
 }
 
 #[test]
+fn a_problem_with_an_address_never_repeats_what_may_be_a_password() {
+    let bench = Bench::new().open();
+
+    let mut form = NetworkCameraForm::new(&bench.session);
+
+    form.type_address("rtsp://guest:s3cret/x@camera".to_owned());
+
+    assert_eq!(form.enter(&bench.session), None);
+    assert!(!form.address_problem().unwrap().contains("s3cret"));
+    assert_eq!(form.refused(&bench.session), None);
+}
+
+#[test]
 fn a_snapshot_is_named_after_the_camera_and_the_moment() {
     let mut named = camera("nozzle", &test_picture());
 

@@ -7,6 +7,11 @@ paths:
   - "crates/tiller-client/src/viewer.rs"
   - "crates/tiller-client/src/viewer/**"
   - "crates/tiller-client/tests/client/viewer/**"
+  - "crates/tiller-mobile/src/connection/painter.rs"
+  - "crates/tiller-mobile/src/connection/viewer_hand.rs"
+  - "crates/tiller-mobile/src/connection/viewer_load.rs"
+  - "crates/tiller-mobile/src/shown/picture.rs"
+  - "crates/tiller-mobile/src/shown/viewer.rs"
   - "crates/tiller-web/src/browser/stream.rs"
   - "crates/tiller-web/src/pages/viewer.rs"
   - "crates/tiller-web/src/pages/viewer/**"
@@ -43,7 +48,8 @@ the painter. An app fetches the file, gives `Decoding` its pieces, gives a `Pain
 - **It is painted in the order of height, without a depth buffer, and that is exact**: one always looks from above, so what hides something is higher.
   Layers are sorted by height for that, for prints one after another. A depth buffer was tried, took twice as long and looked the same.
 - **`Painting::of` is cheap, `go_on` paints one piece and says whether it is done.** So a browser paints in slices and a desktop can drop one half way.
-  `ViewerScene` compares by what is shown, and one that is equal paints nothing.
+  `ViewerScene` compares by what is shown, and one that is equal paints nothing. A phone paints on a thread of its own
+  (`mobile.md`).
 - **What lies below the shown layer is taken from the painting before** where only the place of the print moved, so following costs one layer.
 - **`Easel` decides which picture is due**: a quick one while a hand leads it, the whole one after 160 ms of rest. From above the quick one leaves out the layers
   below; in space it is `Shell`, the outer walls of at most 120 layers. Following a print paints the whole at once.
@@ -76,3 +82,9 @@ Measured with the file of 101 MB on a desktop computer under heavy load from oth
 | While turning or sliding | 45 ms | 5 ms of ours; the rest is waiting for the display, as on any page |
 
 Decoding alone takes 0.9 s. A whole picture takes 0.09 s from above, 0.7 s in space, a quick one 0.02 s.
+
+On the phones' boundary, built with the `mobile` profile on the same kind of computer, with a made-up file of 91 MB, 600
+layers and short moves, on a picture of 720 by 960 pixels (2.8 MB, asked as 1080 by 1440 at a density of 3): decoding takes
+0.8 s and the process grows by about 20 MB. From above a quick picture takes 9 ms and the whole one about 15 ms after its
+rest, in space 35 ms and 1.7 s. A file of long lines only, 1.4 million of them across the bed, takes 20 s for the whole one in
+space, which is why a finger drops it.

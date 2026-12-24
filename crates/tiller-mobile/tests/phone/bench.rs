@@ -227,6 +227,25 @@ impl Bench {
         fs::write(films.join(name), "a film").unwrap();
     }
 
+    pub fn get(&self, path: &str) -> String {
+        let mut stream = TcpStream::connect(self.address).unwrap();
+
+        write!(
+            stream,
+            "GET {path} HTTP/1.1\r\nHost: {}\r\nConnection: close\r\n\r\n",
+            self.address
+        )
+        .unwrap();
+
+        let mut answer = String::new();
+
+        stream.read_to_string(&mut answer).unwrap();
+
+        assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
+
+        answer
+    }
+
     fn post(&self, path: &str, token: Option<&str>, body: &Value) -> Value {
         let authorization = token.map_or_else(String::new, |token| {
             format!("Authorization: Bearer {token}\r\n")

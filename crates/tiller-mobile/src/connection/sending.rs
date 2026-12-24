@@ -42,6 +42,23 @@ impl Sending {
         core: &Arc<Core>,
         enter: impl FnOnce() -> Option<Action>,
     ) -> Option<Pressed> {
+        self.save_by(core, enter, |action| core.press_made_here(action))
+    }
+
+    pub fn save_a_secret(
+        &self,
+        core: &Arc<Core>,
+        enter: impl FnOnce() -> Option<Action>,
+    ) -> Option<Pressed> {
+        self.save_by(core, enter, |action| core.press_without_keeping(action))
+    }
+
+    fn save_by(
+        &self,
+        core: &Arc<Core>,
+        enter: impl FnOnce() -> Option<Action>,
+        press: impl FnOnce(Action) -> (Pressed, Option<Ticket<Acknowledged>>),
+    ) -> Option<Pressed> {
         if self.is_waiting() {
             return Some(Pressed::Sent);
         }
@@ -51,7 +68,7 @@ impl Sending {
             return None;
         };
 
-        let (pressed, ticket) = core.press_made_here(action);
+        let (pressed, ticket) = press(action);
 
         self.hold(ticket);
         Some(pressed)

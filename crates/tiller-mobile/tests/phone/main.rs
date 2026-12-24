@@ -1,9 +1,11 @@
 #![cfg(target_os = "linux")]
 
 mod bench;
+mod cameras;
 mod forms;
 mod lifecycle;
 mod pages;
+mod painting;
 mod printing;
 mod rows;
 mod services;

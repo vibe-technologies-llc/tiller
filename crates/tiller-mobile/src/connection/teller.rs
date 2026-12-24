@@ -31,6 +31,7 @@ struct Picture {
     sign_in: ShownSignIn,
     credential: Option<String>,
     pages: Vec<(PrinterArea, Mark)>,
+    pictures: u64,
 }
 
 #[derive(PartialEq)]
@@ -59,7 +60,7 @@ pub fn start(core: Arc<Core>, listener: Box<dyn PrinterListener>) -> Result<(), 
         .map_err(MobileError::ThreadNotStarted)
 }
 
-fn tell(core: &Core, listener: &dyn PrinterListener) {
+fn tell(core: &Arc<Core>, listener: &dyn PrinterListener) {
     let mut last = None;
     let mut look_again = None;
 
@@ -74,13 +75,16 @@ fn tell(core: &Core, listener: &dyn PrinterListener) {
         let credential = core.credential().and_then(|kept| kept.to_be_kept());
         let is_protected = core.address.is_protected_on_the_way();
         let viewer = core.follow_the_viewer();
+        let pictures = core.painter.changes();
 
-        let (picture, until_counted) = core.look(|view| {
+        let (mut picture, until_counted) = core.look(|view| {
             (
                 Picture::of(view, notices, likeness, credential, is_protected, viewer),
                 is_counting(view).then_some(A_COUNTDOWNS_STEP),
             )
         });
+
+        picture.pictures = pictures;
 
         let areas = picture.unlike(last.as_ref());
 
@@ -123,6 +127,7 @@ impl Picture {
             sign_in: ShownSignIn::of(view, is_protected),
             credential,
             pages: marks(view, viewer),
+            pictures: 0,
         }
     }
 
@@ -178,6 +183,10 @@ impl Picture {
             ),
         ]
         .into_iter()
+        .chain([(
+            PrinterArea::Picture,
+            self.pictures != last.map_or(0, |last| last.pictures),
+        )])
         .filter_map(|(area, has_changed)| has_changed.then_some(area))
         .chain(self.pages.iter().filter_map(|(area, mark)| {
             let was = last.and_then(|last| last.pages.iter().find(|(known, _)| known == area));

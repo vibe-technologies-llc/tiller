@@ -1,14 +1,16 @@
 use std::sync::Arc;
 
 use tiller_client::{
-    Day, FileSearch, Look, Onlooker, PresetForm, PresetRow, ReceiverForm, ReceiverRow, Session,
-    ShownThemes, SigningWay, Span, SpoolPicker, ThemeForm, ThemeRow, Unfilled,
+    Day, FileSearch, Look, NetworkCameraForm, Onlooker, PresetForm, PresetRow, ReceiverForm,
+    ReceiverRow, Session, ShownThemes, SigningWay, Span, SpoolPicker, ThemeForm, ThemeRow,
+    Unfilled,
 };
 use tiller_link::{Address, Link};
 
 use super::{
     PrinterConnection,
     api_key::PrinterApiKey,
+    camera_desk::PrinterCameraForm,
     preset_desk::PrinterPresetForm,
     receiver_desk::PrinterReceiverForm,
     theme_desk::PrinterThemeForm,
@@ -271,13 +273,26 @@ impl PrinterConnection {
         let path = file.as_deref().map(file_path).transpose()?;
         let mut desk = self.core.viewer.lock();
 
-        if desk.viewer.named() != path.as_ref() {
+        let is_another = desk.viewer.named() != path.as_ref();
+
+        if is_another {
             desk.load += 1;
         }
 
         desk.viewer.name(path);
         desk.turns += 1;
+
+        let is_open = desk.viewer.is_open_as_named();
+
         drop(desk);
+
+        if is_another {
+            self.core.painter.end_the_thread();
+        }
+
+        if is_open {
+            self.core.stir_the_painter_if_it_can();
+        }
 
         self.core.wish(PrinterArea::Viewer, |_| {}, |_| {});
         Ok(())
@@ -298,6 +313,7 @@ impl PrinterConnection {
             Some((desk.load, path))
         })?;
 
+        self.core.stir_the_painter_if_it_can();
         self.core.bell.nudge();
 
         Some(ViewerLoad::new(
@@ -305,27 +321,6 @@ impl PrinterConnection {
             turn,
             path.served_at(),
         ))
-    }
-
-    pub fn viewer_go_to_layer(&self, layer: u32) {
-        let mut desk = self.core.viewer.lock();
-
-        desk.viewer
-            .go_to(usize::try_from(layer).unwrap_or(usize::MAX));
-        desk.turns += 1;
-        drop(desk);
-
-        self.core.bell.nudge();
-    }
-
-    pub fn viewer_follow(&self, follows: bool) {
-        let mut desk = self.core.viewer.lock();
-
-        desk.viewer.follow(follows);
-        desk.turns += 1;
-        drop(desk);
-
-        self.core.bell.nudge();
     }
 
     pub fn viewer(&self) -> ShownViewerPage {
@@ -345,6 +340,12 @@ impl PrinterConnection {
 
     pub fn cameras(&self) -> ShownCameras {
         self.core.look(ShownCameras::of)
+    }
+
+    pub fn new_network_camera(&self) -> Arc<PrinterCameraForm> {
+        let form = self.core.look(|view| NetworkCameraForm::new(view.session));
+
+        PrinterCameraForm::new(Arc::clone(&self.core), form)
     }
 
     pub fn read_timelapse(&self, films: u32) {

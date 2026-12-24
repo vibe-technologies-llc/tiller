@@ -1,5 +1,6 @@
 use tiller_client::{
-    Action, CameraDeed, CameraFeed, CameraPlace, CamerasBlank, OfferedCamera, ShownCamera,
+    Action, CameraDeed, CameraFeed, CameraPlace, CamerasBlank, NetworkCameraForm, OfferedCamera,
+    ShownCamera,
 };
 
 use super::common::ShownBlank;
@@ -11,6 +12,13 @@ pub struct ShownCameras {
     pub cameras: Vec<ShownCameraCard>,
     pub offered: Vec<ShownOfferedCamera>,
     pub test_picture: Option<ShownOfferedCamera>,
+    pub network_camera: Option<ShownNetworkCameraOffer>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct ShownNetworkCameraOffer {
+    pub label: String,
+    pub refused: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, uniffi::Record)]
@@ -75,6 +83,7 @@ impl ShownCameras {
                 cameras: Vec::new(),
                 offered: Vec::new(),
                 test_picture: None,
+                network_camera: None,
             };
         };
         let session = view.session;
@@ -92,6 +101,10 @@ impl ShownCameras {
                 .collect(),
             test_picture: OfferedCamera::can_be_added(session)
                 .then(|| ShownOfferedCamera::of(view, OfferedCamera::test_picture())),
+            network_camera: OfferedCamera::can_be_added(session).then(|| ShownNetworkCameraOffer {
+                label: NetworkCameraForm::OPEN.to_owned(),
+                refused: OfferedCamera::missing_program(session),
+            }),
         }
     }
 }

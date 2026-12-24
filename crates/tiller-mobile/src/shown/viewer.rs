@@ -1,4 +1,7 @@
-use tiller_client::{ShownViewer as Seen, Viewer, ViewerBlank, ViewerOffer};
+use tiller_client::{
+    Colouring, Legend, Nudge, ShownViewer as Seen, Viewer, ViewerBlank, ViewerCamera, ViewerFace,
+    ViewerOffer, ViewerStep,
+};
 
 use crate::{ShownTone, connection::View};
 
@@ -46,12 +49,47 @@ pub struct ShownOpenFile {
     pub notes: Vec<String>,
     pub offers: Vec<ShownViewerOffer>,
     pub spoken: String,
+    pub follow_label: String,
+    pub face: ShownViewerChoice,
+    pub colouring: ShownViewerChoice,
+    pub moves_label: String,
+    pub shows_moves: bool,
+    pub show_alone_hint: String,
+    pub steps: Vec<ShownViewerStep>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct ShownViewerChoice {
+    pub label: String,
+    pub options: Vec<String>,
+    pub chosen: u32,
+}
+
+#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq, uniffi::Enum)]
+pub enum PrinterViewerStep {
+    Left,
+    Right,
+    Higher,
+    Lower,
+    Closer,
+    Farther,
+    Whole,
+    LayerUp,
+    LayerDown,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct ShownViewerStep {
+    pub step: PrinterViewerStep,
+    pub label: String,
+    pub refused: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
 pub struct ShownLegendEntry {
     pub name: String,
     pub share: String,
+    pub colour: String,
     pub is_shown: bool,
 }
 
@@ -75,7 +113,7 @@ impl ShownViewerPage {
                     tone: transfer.tone.into(),
                 }),
             }),
-            open: Seen::of(session, viewer).map(Into::into),
+            open: Seen::of(session, viewer).map(|seen| ShownOpenFile::of(seen, viewer)),
         }
     }
 }
@@ -94,8 +132,17 @@ impl From<ViewerOffer> for ShownViewerOffer {
     }
 }
 
-impl From<Seen> for ShownOpenFile {
-    fn from(seen: Seen) -> Self {
+impl ShownOpenFile {
+    fn of(seen: Seen, viewer: &Viewer) -> Self {
+        let face = ViewerFace::ALL
+            .iter()
+            .position(|face| *face == viewer.camera().face)
+            .unwrap_or_default();
+        let colouring = Colouring::ALL
+            .iter()
+            .position(|colouring| *colouring == viewer.colouring())
+            .unwrap_or_default();
+
         Self {
             name: seen.name,
             folder: seen.folder,
@@ -110,12 +157,74 @@ impl From<Seen> for ShownOpenFile {
                 .map(|entry| ShownLegendEntry {
                     name: entry.name,
                     share: entry.share,
+                    colour: entry.hue.css(),
                     is_shown: entry.is_shown,
                 })
                 .collect(),
             notes: seen.notes,
             offers: seen.offers.into_iter().map(Into::into).collect(),
             spoken: seen.in_words,
+            follow_label: Viewer::FOLLOW.to_owned(),
+            face: ShownViewerChoice::new(ViewerFace::LABEL, ViewerFace::NAMES, face),
+            colouring: ShownViewerChoice::new(Colouring::LABEL, Colouring::NAMES, colouring),
+            moves_label: Viewer::MOVES.to_owned(),
+            shows_moves: viewer.shows_moves(),
+            show_alone_hint: Legend::SHOW_ALONE.to_owned(),
+            steps: ShownViewerStep::all(viewer),
+        }
+    }
+}
+
+impl ShownViewerChoice {
+    fn new<const OPTIONS: usize>(label: &str, names: [&str; OPTIONS], chosen: usize) -> Self {
+        Self {
+            label: label.to_owned(),
+            options: names.map(str::to_owned).to_vec(),
+            chosen: as_number(chosen),
+        }
+    }
+}
+
+impl ShownViewerStep {
+    fn all(viewer: &Viewer) -> Vec<Self> {
+        let at_the_top = viewer.layer() + 1 >= viewer.layers();
+        let at_the_bottom = viewer.layer() == 0;
+        let step = |step, label: &str, refused: Option<&str>| Self {
+            step,
+            label: label.to_owned(),
+            refused: refused.map(str::to_owned),
+        };
+
+        vec![
+            step(
+                PrinterViewerStep::LayerUp,
+                Viewer::LAYER_UP,
+                at_the_top.then_some(Viewer::AT_THE_TOP),
+            ),
+            step(
+                PrinterViewerStep::LayerDown,
+                Viewer::LAYER_DOWN,
+                at_the_bottom.then_some(Viewer::AT_THE_BOTTOM),
+            ),
+            step(PrinterViewerStep::Closer, ViewerCamera::CLOSER, None),
+            step(PrinterViewerStep::Farther, ViewerCamera::FARTHER, None),
+            step(PrinterViewerStep::Whole, ViewerCamera::WHOLE, None),
+        ]
+    }
+}
+
+impl From<PrinterViewerStep> for ViewerStep {
+    fn from(step: PrinterViewerStep) -> Self {
+        match step {
+            PrinterViewerStep::Left => Self::Aside(Nudge::Left),
+            PrinterViewerStep::Right => Self::Aside(Nudge::Right),
+            PrinterViewerStep::Higher => Self::Aside(Nudge::Higher),
+            PrinterViewerStep::Lower => Self::Aside(Nudge::Lower),
+            PrinterViewerStep::Closer => Self::Closer,
+            PrinterViewerStep::Farther => Self::Farther,
+            PrinterViewerStep::Whole => Self::Whole,
+            PrinterViewerStep::LayerUp => Self::LayerUp,
+            PrinterViewerStep::LayerDown => Self::LayerDown,
         }
     }
 }

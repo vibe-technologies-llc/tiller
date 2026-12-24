@@ -1,9 +1,11 @@
 mod api_key;
 mod bell;
+mod camera_desk;
 mod clock;
 mod core;
 mod desk;
 mod pages;
+mod painter;
 mod preset_desk;
 mod receiver_desk;
 mod run;
@@ -12,6 +14,7 @@ mod teller;
 mod theme_desk;
 mod user_desk;
 mod view;
+mod viewer_hand;
 mod viewer_load;
 mod wishes;
 
@@ -23,7 +26,8 @@ use tiller_protocol::calls::server::ClientKind;
 
 use self::core::Core;
 pub use self::{
-    api_key::PrinterApiKey, preset_desk::PrinterPresetForm, receiver_desk::PrinterReceiverForm,
+    api_key::PrinterApiKey, camera_desk::PrinterCameraForm, painter::PictureWish,
+    preset_desk::PrinterPresetForm, receiver_desk::PrinterReceiverForm,
     theme_desk::PrinterThemeForm, user_desk::PrinterUsersForm, view::View, viewer_load::ViewerLoad,
 };
 use crate::{

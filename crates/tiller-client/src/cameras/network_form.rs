@@ -27,6 +27,8 @@ impl NetworkCameraForm {
     pub const SAVE: &str = "Put on";
     pub const BACK: &str = "Back";
 
+    const ANY_ADDRESS: &str = "rtsp://camera";
+
     pub fn new(_session: &Session) -> Self {
         Self::default()
     }
@@ -68,7 +70,24 @@ impl NetworkCameraForm {
     pub fn address_problem(&self) -> Option<String> {
         let problem = self.camera().err()?;
 
-        self.was_entered.then(|| in_words(&problem))
+        self.was_entered
+            .then(|| in_words(&problem, self.address.contains('@')))
+    }
+
+    pub fn refused(&self, session: &Session) -> Option<String> {
+        let camera = self
+            .camera()
+            .or_else(|_| NetworkCamera::written(Self::ANY_ADDRESS.to_owned(), None, None))
+            .ok()?;
+        let put_on = CameraDeed::PutOn {
+            source: CameraSource::Network(camera),
+            name: None,
+        };
+
+        session
+            .offer(&put_on.into())
+            .reason()
+            .map(ToString::to_string)
     }
 
     pub fn name_problem(&self) -> Option<String> {
@@ -115,8 +134,12 @@ pub(super) fn name_problem(name: &str) -> Option<String> {
     Some(problem)
 }
 
-fn in_words(problem: &AddressError) -> String {
+fn in_words(problem: &AddressError, may_hold_a_password: bool) -> String {
     match problem {
+        AddressError::UnfitHost(_) | AddressError::UnfitPort(_) if may_hold_a_password => {
+            "It cannot be read as an address".to_owned()
+        }
+
         AddressError::UnknownScheme => {
             "It begins with http://, https://, rtsp:// or rtsps://".to_owned()
         }

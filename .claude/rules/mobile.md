@@ -41,7 +41,8 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
 `PrinterConnection` is one printer: a snapshot for each `PrinterArea`, `press` for every action, and a
 `PrinterListener` told which areas changed.
 
-- **Two threads of ours for each connection.** `tiller-follower` waits in `Updates::next_blocking` and books the
+- **Two threads of ours for each connection, and a third while a picture of toolpaths is wanted.** `tiller-follower` waits in
+  `Updates::next_blocking` and books the
   answers; `tiller-teller` compares a picture of every area with the last one and makes the callback. So a slow
   listener holds up neither the socket nor a stop. An area of the dashboard or the console is named only when something
   shown in it differs.
@@ -61,7 +62,11 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
   `ThemeForm`'s, so the stop can no more be hidden from a phone than from the website.
 - **A camera's settings are the session's draft**, not an object: `open_camera_settings`, `camera_settings`, and
   `PrinterCameraDeed::{Turn, SetNumber, Choose, Name}` pressed, which name a setting by its key. Keeping and taking back are
-  its buttons. The form of a camera on the network is not across yet.
+  its buttons.
+- **A camera on the network is added with a `PrinterCameraForm`** (`new_network_camera`), offered in
+  `ShownCameras::network_camera`. It is changed and removed like any camera of ours. Its address and login cannot be changed,
+  as in the other apps. The password is held by the form alone: `shown()` carries no typed text, the desk keeps no `Action`
+  that holds it (`Sending::save_a_secret`), and a refusal keeps what was typed.
 - **Statistics and one print** are asked for under `PrinterArea::History` (`read_statistics`, `open_print`). The charts come
   drawn for the size given, like the curves.
 - **Users are read once the server says it has them** (`read_users`, `PrinterArea::Users`), and again on a new link, which
@@ -80,11 +85,31 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
   by row. It and its parts print nothing with `Debug`.
 - **Pictures and files are paths to fetch**; the boundary fetches nothing. For the viewer `load_viewed_file` gives a
   `ViewerLoad`: the app fetches its `address` and hands it the pieces through `read`, then `has_read_all`. Naming another file or
-  loading again makes it deaf, so two loads never mix, from any threads. Painting the toolpaths is left out.
+  loading again makes it deaf, so two loads never mix, from any threads.
+- **The picture of the toolpaths is asked for with `show_picture`**, with its size in pixels, the phone's density and the four
+  colours of its theme (`panel`, `border`, `muted`, `text` as `#rrggbb`), and read with `picture()` once `PrinterArea::Picture`
+  is told. The app asks again when its size or theme changes, and after `disconnect`; `close_picture` when it leaves the page.
+  A change to what `Viewer` shows paints by itself, so the app keeps no timer.
+- **The pixels are `R G B A` in that order, row by row without padding, every alpha 255**, so premultiplied or not is the same.
+  That is what `Bitmap.Config.ARGB_8888` takes with `copyPixelsFromBuffer`, and a `CGImage` of 8 bits a part with
+  `premultipliedLast` in the default byte order. A test holds it. The picture is painted at most twice the size of the
+  phone's points (`ViewerRoom::Phone`), so it may be smaller than asked and is scaled to the view.
+- **A side of a picture is at most 4096 pixels and both together 4096 by 2048**, since we allocate it, and more than once: at
+  most about five times its bytes are held (the painting under way, the last whole one with the ground under it, the finished
+  picture), and `picture()` copies it once more.
+- **`tiller-painter` paints and nothing else does.** It follows the wish and the viewer's desk, `Easel` decides between the
+  quick and the whole picture, and between two pieces it looks whether a newer wish drops the painting. It holds neither the
+  session's lock nor the viewer's desk's while it paints, and it never calls the app: it rings the teller. Another file ends
+  the thread and its picture with it, `disconnect` and `close_picture` wait for it to end, and letting go of the connection
+  ends it for good. The picture is of the thread that made it, so two files never mix.
+- **Fingers go to `ViewerGrip`** (`viewer_take`, `viewer_move`, `viewer_let_go`) in pixels of the picture as asked: one turns
+  or shifts, two bring closer. Buttons are `viewer_step`, `viewer_face`, `viewer_colour_by`, `viewer_show_moves`,
+  `viewer_show_alone`, `viewer_go_to_layer` and `viewer_follow`.
 - **The offsets from UTC are handed over beforehand** (`keep_time_of`), each with the moment it begins: a moment has the last
   one begun, one before all of them the first, and without any it is UTC.
 - **Locks are taken in one order**: a run's desk, then the session, then the viewer's desk; a `ViewerLoad`'s decoding comes
-  before the viewer's desk and is never held with the session. Nothing long or foreign (decoding, a callback) runs while the
+  before the viewer's desk and is never held with the session. The painter's own locks are held with no other. Nothing long
+  or foreign (decoding, painting, a callback) runs while the
   session is locked, since the emergency stop needs that lock.
 - **A login is `sign_in` and `sign_out`**, the password used once: it goes to the open link, or waits for `connect`, and
   `disconnect` drops it. `credential_to_be_kept` is for the secret store alone, told by

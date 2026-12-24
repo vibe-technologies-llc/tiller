@@ -51,4 +51,8 @@ pub enum MobileError {
     NoSuchCameraChoice { setting: String },
     #[error("{words}")]
     UnfitCameraName { words: String },
+    #[error("A picture of {width} by {height} pixels cannot be painted.")]
+    NotAPictureSize { width: u32, height: u32 },
+    #[error("“{colour}” is not a colour.")]
+    NotAColour { colour: String },
 }

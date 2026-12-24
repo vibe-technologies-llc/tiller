@@ -78,6 +78,7 @@ impl ViewerLoad {
                 desk.turns += 1;
             }
         });
+        self.core.stir_the_painter_if_it_can();
         self.core.bell.nudge();
     }
 }

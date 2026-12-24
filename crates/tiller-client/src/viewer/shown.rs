@@ -24,9 +24,8 @@ impl ShownViewer {
         let Stage::Open { asked, file } = &viewer.stage else {
             return None;
         };
-        let is_named = viewer.named().is_none_or(|named| *named == asked.path);
 
-        if !is_named || file.layers() == 0 {
+        if !viewer.is_open_as_named() || file.layers() == 0 {
             return None;
         }
 

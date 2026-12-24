@@ -113,6 +113,13 @@ impl Viewer {
         self.named.as_ref()
     }
 
+    pub fn is_open_as_named(&self) -> bool {
+        matches!(
+            &self.stage,
+            Stage::Open { asked, .. } if self.named.as_ref().is_none_or(|named| *named == asked.path)
+        )
+    }
+
     pub fn has(&self, path: &FilePath) -> bool {
         matches!(
             &self.stage,

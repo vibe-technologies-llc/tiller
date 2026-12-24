@@ -24,6 +24,7 @@ pub enum PrinterArea {
     Spools,
     Receivers,
     Users,
+    Picture,
 }
 
 #[uniffi::export(callback_interface)]

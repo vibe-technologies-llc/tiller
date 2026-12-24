@@ -1,3 +1,4 @@
+mod camera_form;
 mod camera_setup;
 mod cameras;
 mod common;
@@ -13,6 +14,7 @@ mod movement;
 mod notice;
 mod outputs;
 mod page;
+mod picture;
 mod preset_form;
 mod print;
 mod queue;
@@ -31,11 +33,15 @@ mod viewer;
 
 pub(crate) use self::curves::plot;
 pub use self::{
+    camera_form::{PrinterCameraText, ShownCameraFormField, ShownNetworkCameraForm},
     camera_setup::{
         ShownCameraFold, ShownCameraKnob, ShownCameraLine, ShownCameraOption, ShownCameraSettings,
         ShownCameraSetup,
     },
-    cameras::{ShownAddress, ShownCameraCard, ShownCameraFeed, ShownCameras, ShownOfferedCamera},
+    cameras::{
+        ShownAddress, ShownCameraCard, ShownCameraFeed, ShownCameras, ShownNetworkCameraOffer,
+        ShownOfferedCamera,
+    },
     common::{ShownBlank, ShownFact},
     console::{ConsoleMark, ShownConsole, ShownKind, ShownLine},
     curves::{CurvePoint, ShownCurve, ShownCurves, ShownMark, ShownTrace},
@@ -53,6 +59,7 @@ pub use self::{
     notice::ShownNotice,
     outputs::{ShownChannel, ShownFan, ShownFilamentSensor, ShownLight, ShownOutputs, ShownPin},
     page::{ShownPage, pages},
+    picture::{PrinterPictureArea, PrinterViewerColours, ShownViewerPicture},
     preset_form::{PrinterPresetText, ShownPresetForm, ShownPresetHeater},
     print::{ShownPart, ShownPrint},
     queue::{ShownQueue, ShownQueueDeed, ShownQueueHead, ShownQueued},
@@ -84,7 +91,7 @@ pub use self::{
         ShownUsers,
     },
     viewer::{
-        ShownLegendEntry, ShownOpenFile, ShownReading, ShownViewerBlank, ShownViewerOffer,
-        ShownViewerPage,
+        PrinterViewerStep, ShownLegendEntry, ShownOpenFile, ShownReading, ShownViewerBlank,
+        ShownViewerChoice, ShownViewerOffer, ShownViewerPage, ShownViewerStep,
     },
 };

@@ -6,7 +6,7 @@ use std::{
 use parking_lot::Mutex;
 use tiller_client::{
     Action, CallError, CallId, Credential, Likeness, Notice, Notices, Offer, Question, Session,
-    SessionError, SessionOptions, Ticket, UsersCard, Viewer, ViewerRoom,
+    SessionError, SessionOptions, Ticket, UsersCard, Viewer, ViewerGrip, ViewerRoom,
 };
 use tiller_link::{Address, Link, LinkError, LinkOptions, Standing};
 use tiller_protocol::calls::printer::Acknowledged;
@@ -16,6 +16,7 @@ use super::{
     bell::Bell,
     clock::since_the_epoch,
     desk::{Desk, Press},
+    painter::Painter,
     run::Run,
     view::View,
     wishes::Wishes,
@@ -37,12 +38,14 @@ pub struct Core {
     zone: Mutex<Arc<Zone>>,
     keys: Mutex<Vec<Holder>>,
     pub viewer: Mutex<ViewerDesk>,
+    pub painter: Painter,
 }
 
 pub struct ViewerDesk {
     pub viewer: Viewer,
     pub load: u64,
     pub turns: u64,
+    pub grip: ViewerGrip,
 }
 
 struct Waiting {
@@ -77,7 +80,9 @@ impl Core {
                 viewer: Viewer::within(ViewerRoom::Phone),
                 load: 0,
                 turns: 0,
+                grip: ViewerGrip::default(),
             }),
+            painter: Painter::default(),
             opening: Mutex::default(),
             line: Mutex::default(),
             notices: Mutex::default(),
@@ -128,6 +133,7 @@ impl Core {
         };
 
         self.let_go_of_the_keys();
+        self.painter.let_go_and_wait();
 
         if let Some(run) = run {
             run.close_and_wait();
@@ -143,6 +149,7 @@ impl Core {
             run.link.close();
         }
 
+        self.painter.be_gone();
         self.bell.end();
     }
 
@@ -282,7 +289,25 @@ impl Core {
         }
     }
 
-    pub fn follow_the_viewer(&self) -> u64 {
+    pub fn change_the_viewer<T>(self: &Arc<Self>, change: impl FnOnce(&mut ViewerDesk) -> T) -> T {
+        let mut desk = self.viewer.lock();
+
+        let changed = change(&mut desk);
+
+        desk.turns += 1;
+        drop(desk);
+
+        self.stir_the_painter_if_it_can();
+        self.bell.nudge();
+
+        changed
+    }
+
+    pub fn stir_the_painter_if_it_can(self: &Arc<Self>) {
+        let _a_thread_that_cannot_start_is_told_by_show_picture = self.painter.stir(self);
+    }
+
+    pub fn follow_the_viewer(self: &Arc<Self>) -> u64 {
         let is_wanted = self
             .wishes
             .lock()
@@ -293,14 +318,22 @@ impl Core {
             return 0;
         }
 
-        if let Some(run) = self.run() {
+        let has_moved = self.run().is_some_and(|run| {
             run.link.read(|session| {
                 let mut desk = self.viewer.lock();
 
-                if desk.viewer.hear(session) {
+                let has_moved = desk.viewer.hear(session);
+
+                if has_moved {
                     desk.turns += 1;
                 }
-            });
+
+                has_moved
+            })
+        });
+
+        if has_moved {
+            self.stir_the_painter_if_it_can();
         }
 
         self.viewer.lock().turns
