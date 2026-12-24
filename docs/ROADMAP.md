@@ -110,12 +110,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   details. **Done when** each is filled and kept from `tests/phone`.
 - **[S] [decision] Setting up Klipper on a phone.** `PrinterAction::SetUp` is refused there, since `/setup` is no page of `Page::ALL`. Recommended: leave it to the website, which any
   phone opens, and say so in the app. **Done when** the owner has ruled and `mobile.md` says so, or it is filed as work.
-- **[S] Spools through the native boundary.** `SpoolCard`, `SpoolPicker` and `SpoolDeed` are in `tiller-client` and drawn by the other two apps;
-  `PrinterAction::Spool` is refused. **Done when** a spool is shown, chosen and taken away from `tests/phone`.
-- **[S] Sensors through the native boundary.** The phones get the curves of the sensors beside Klipper among those of the temperatures, but no
-  rows with their values and units, which the other two apps show. **Done when** a pretend sensor's rows are read from `tests/phone`.
-- **[S] Notices through the native boundary.** `ShownReceivers`, `ReceiverForm` and `ReceiverCode` are in `tiller-client` and drawn by the other two
-  apps; `PrinterAction::Receiver` is refused. **Done when** a receiver is set up, changed, tested and removed from `tests/phone`.
 - **[S] The generated Kotlin compiled.** Only the Swift has been, by a type check. **Done when** Gradle builds it.
 - **[L] The iOS app.** SwiftUI, built from Linux with xtool: printers, dashboard,
   files, console, cameras, the emergency stop. **Done when** it installs on a phone and runs a simulated print.
