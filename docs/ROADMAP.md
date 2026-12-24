@@ -81,7 +81,7 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   the owner present, a large file of a slicer of theirs has been turned in a phone's browser, Safari's too, and what stutters is mended.
 - **[S] The website's cameras in other browsers.** Only a headless Firefox has watched them. **Done when**, with the owner present, a
   camera was watched as video in Chrome, in Safari on a Mac and on an iPhone, which has only `ManagedMediaSource`, and as
-  pictures on an iPhone older than that.
+  pictures on an iPhone older than that, and an HLS camera behind a forced login in Safari.
 - **[S] The desktop app's cameras elsewhere.** They were seen on Linux alone, with video from VAAPI and x264. **Done when** video from OpenH264
   and from the encoder of a Pi is watched, and the page is seen on Windows and macOS.
 - **[M] WebRTC.** For cameras of streamers that speak nothing else, and for less delay at home. In both. **Done
@@ -174,12 +174,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[S] The host on a real computer.** The polkit rule, CAN queries, cameras and a Pi's throttling have only met
   pretenders. **Done when**, with the owner present, an installed `tillerd` restarts Klipper, rolls its log over, reboots and
   lists a CAN board.
-- **[S] Streamers' cameras named by a whole address where a login is needed.** One below a path of `[cameras.paths]` is seen by whoever
-  signs in if it is stored as the path alone. `docs/cameras.md` gives Mainsail `http://printer.local:7125/webcam/…`, which is told as stored, without a
-  token (`cameras.md`, "Where a login is needed"). **Done when** one that surely names this `tillerd` is told with a token in a test and one that may name another host is
-  not, or `docs/cameras.md` says to store the path wherever logins are forced.
-- **[M] HLS where a login is needed.** The pieces of a playlist are asked for without the query of its address, so a token there does not reach
-  them. **Done when** a signed-in user watches a pretend HLS camera where logins are forced, and the streamer never sees a token.
 - **[S] Power devices on real hardware.** Shelly, Tasmota, Home Assistant and pins have only met pretenders. Open: whether a Shelly told
   `on` forgets a `timer` still running, what a pin does when `tillerd` ends on a Raspberry Pi 4 and 5, and whether the names of
   its chips are the documented ones. **Done when**, with the owner present, a plug and a relay on a pin each follow a print and
