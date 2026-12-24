@@ -17,6 +17,8 @@ pub enum DesktopError {
     },
     #[error("no port on this computer could be opened for another start to reach this window")]
     NotListening(#[source] io::Error),
+    #[error("printers on this network cannot be looked for")]
+    CannotLookForPrinters(#[source] mdns_sd::Error),
     #[error("this system gives no random numbers")]
     NoRandomness(#[from] getrandom::Error),
     #[error("{path} could not be written, so another start would not find this window")]

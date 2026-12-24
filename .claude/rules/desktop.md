@@ -138,6 +138,14 @@ Every page is built this way.
   `is_outside` says which of the two leads through Cloudflare. An offered address that was turned down is `declined`, and
   `likeness` is what the printer at home has to look like.
 
+# Looking for printers
+
+- **`lookout.rs` listens for `_moonraker._tcp` while `Adding` is there**, in the dialog and on the first start, and ends its
+  thread and its questions when that is dropped. It is started off the main thread.
+- **The test build has no other than `lookout/pretend.rs`**, so no test asks the real network.
+- **A press puts the address into the field and goes the way of a typed one**, with the check, the key and the sign-in.
+- **Where it cannot be looked for, the list is not there** and stderr says why. Windows may ask its user whether tiller may use the network.
+
 # Keys
 
 - **`Vault` is the system's secret store**: the Secret Service through `oo7` on Linux, never its own file, and elsewhere

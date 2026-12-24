@@ -1,16 +1,21 @@
+use std::time::Duration;
+
 use gpui::{
     App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, Render, Task, Window,
     div, prelude::*, px,
 };
-use tiller_client::{CloudflarePass, CloudflareSignIn, Credential, SigningIn, format};
+use tiller_client::{CloudflarePass, CloudflareSignIn, Credential, Nearby, SigningIn, format};
 use tiller_link::{Address, LinkError};
 
 use crate::{
     checking::{Verdict, check},
     connection::Destination,
     desk::{Desk, NewPrinter},
+    error::tell,
+    lookout::{Sighting, look_out},
     ui::{
         cloudflare::{CloudflareEvent, SigningInAway},
+        found::{Found, FoundPrinter},
         key_form::{KeyForm, KeyFormEvent},
         parts::{
             button::{Button, Look},
@@ -25,6 +30,7 @@ use crate::{
 const ADDRESS_HELP: &str = "A name or an IP address, with the port if it is not 7125: voron.local or \
                             192.168.1.20:7130. Behind a proxy, the whole address, such as \
                             https://prints.example/voron.";
+const LOOKED_A_WHILE: Duration = Duration::from_secs(4);
 const NOT_AN_ADDRESS: &str = "This is not an address of a printer.";
 const KEEPS_KNOCKING: &str = "It can be added all the same: tiller keeps trying until it answers.";
 const GUARDED_BY_ANOTHER: &str = "Something in front of the printer's server keeps this computer out, such as \
@@ -44,6 +50,16 @@ pub struct Adding {
     signing_in: Option<Entity<SigningInAway>>,
     state: State,
     may_give_up: bool,
+    search: Search,
+    _looking: Task<()>,
+}
+
+enum Search {
+    UnderWay {
+        nearby: Nearby,
+        has_looked_a_while: bool,
+    },
+    Impossible,
 }
 
 struct Lock {
@@ -105,7 +121,109 @@ impl Adding {
             signing_in: None,
             state: State::Asking,
             may_give_up,
+            search: Search::UnderWay {
+                nearby: Nearby::default(),
+                has_looked_a_while: false,
+            },
+            _looking: Self::look_out(cx),
         }
+    }
+
+    fn look_out(cx: &mut Context<Self>) -> Task<()> {
+        let starting = look_out(cx);
+        let a_while = cx.background_executor().timer(LOOKED_A_WHILE);
+
+        cx.spawn(async move |this, cx| {
+            let lookout = match starting.await {
+                Ok(lookout) => lookout,
+
+                Err(problem) => {
+                    tell(&problem);
+
+                    let _the_form_may_be_gone = this.update(cx, |form, cx| {
+                        form.search = Search::Impossible;
+                        cx.notify();
+                    });
+
+                    return;
+                }
+            };
+
+            let waiting = cx.spawn({
+                let this = this.clone();
+
+                async move |cx| {
+                    a_while.await;
+
+                    let _the_form_may_be_gone = this.update(cx, Self::has_looked_a_while);
+                }
+            });
+
+            while let Some(sighting) = lookout.next().await {
+                let noted = this.update(cx, |form, cx| form.sees(&sighting, cx));
+
+                if noted.is_err() {
+                    return;
+                }
+            }
+
+            waiting.await;
+        })
+    }
+
+    fn sees(&mut self, sighting: &Sighting, cx: &mut Context<Self>) {
+        if let Search::UnderWay { nearby, .. } = &mut self.search {
+            match sighting {
+                Sighting::Appears(announced) => nearby.appears(announced),
+                Sighting::Leaves(id) => nearby.leaves(id),
+            }
+
+            cx.notify();
+        }
+    }
+
+    fn has_looked_a_while(&mut self, cx: &mut Context<Self>) {
+        if let Search::UnderWay {
+            has_looked_a_while, ..
+        } = &mut self.search
+        {
+            *has_looked_a_while = true;
+            cx.notify();
+        }
+    }
+
+    fn pick(&mut self, address: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.address
+            .update(cx, |field, cx| field.set_text(address.to_owned(), cx));
+        self.changed(cx);
+        window.focus(&self.address.focus_handle(cx), cx);
+        self.submit(window, cx);
+    }
+
+    fn found(&self, cx: &Context<Self>) -> Option<Found> {
+        let Search::UnderWay {
+            nearby,
+            has_looked_a_while,
+        } = &self.search
+        else {
+            return None;
+        };
+        let desk = self.desk.read(cx);
+        let form = cx.entity();
+
+        let printers = nearby.printers().into_iter().map(|printer| FoundPrinter {
+            is_added: printer
+                .address
+                .parse()
+                .is_ok_and(|address| desk.is_known(&address).is_some()),
+            printer: printer.clone(),
+        });
+
+        Some(Found::new(
+            printers.collect(),
+            *has_looked_a_while,
+            move |address, window, cx| form.update(cx, |form, cx| form.pick(address, window, cx)),
+        ))
     }
 
     fn typed_address(&self, cx: &App) -> Option<Address> {
@@ -431,6 +549,7 @@ impl Render for Adding {
             .flex()
             .flex_col()
             .gap(px(16.0))
+            .children(self.found(cx))
             .child(
                 Labelled::new("Address", &self.address)
                     .problem(mistyped)

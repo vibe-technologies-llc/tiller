@@ -8,6 +8,7 @@ mod desk;
 mod error;
 mod folders;
 mod instance;
+mod lookout;
 mod memory;
 mod preferences;
 #[cfg(test)]

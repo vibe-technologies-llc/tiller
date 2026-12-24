@@ -119,8 +119,10 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[M] Settings and themes.** Choose, import and edit a theme, presets, units, what is
   confirmed; kept on the server so every app agrees. In both. **Done when** a theme picked
   in one app is offered in the other.
-- **[M] Several printers.** Switching, an overview of all, finding them on the network. In
-  both. **Done when** two simulated printers are watched side by side.
+- **[S] A printer that moved.** The desktop app keeps the IP address it found a printer under, and a router may give that to another. The
+  `uuid` in the announcement tells it again. **Done when** a saved printer announced under a new address is offered as the same one,
+  and never changed without a press.
+- **[M] Several printers.** Switching, an overview of all. In both. **Done when** two simulated printers are watched side by side.
 - **[M] Notifications and the tray.** Finished, failed, paused, filament out; the
   tray with progress. On Linux, Windows and macOS. **Done when** a finished print is announced with the window
   closed.
@@ -225,8 +227,10 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[S] A home proxy's own certificate authority.** `tiller-link` trusts only the public ones, so a printer behind a
   proxy with a certificate of its owner's making is refused. **Done when** an authority added in an app's settings
   lets that printer in and no other.
-- **[S] Being found.** mDNS as `_moonraker._tcp`, so apps list the printer. **Done when** the
-  desktop app offers it without an address typed.
+- **[S] Being found in a real home.** `tillerd` announces itself and the desktop app lists it (`server.md`, "Being found"), tried only
+  between two programs in a network of their own. Open: beside Avahi on a Raspberry Pi, over Wi-Fi, from Windows and macOS with their firewalls,
+  a stock Moonraker in the list, and an app for phones that looks for `_moonraker._tcp`. **Done when**, with the owner present, each
+  finds the printer and the computer keeps its own name.
 
 ## Other services
 

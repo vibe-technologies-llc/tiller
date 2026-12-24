@@ -96,12 +96,13 @@ pub use self::{
     likeness::Likeness,
     macro_form::MacroForm,
     macro_list::MacroList,
-mesh::{
+    mesh::{
         BedShape, DrawnMap, DrawnSurface, Extreme, FlatMap, Flatness, Grade, HeightScale, MapCell,
         MapName, MapSide, Measuring, MeshBlank, MeshDeed, MeshFace, MeshMisfit, MeshProfile,
         MeshProfiles, MeshRow, MeshTable, Neighbour, Nudge, Piece, PointReading, ProbeWay, Probed,
         ScaleMark, SideName, SurfaceView, Turn, deviation,
-    }, nearby::{Announced, Nearby, NearbyPrinter},
+    },
+    nearby::{Announced, Nearby, NearbyPrinter},
     notice::Notice,
     notices::{Notices, Told},
     one_shot::with_token,

@@ -7,6 +7,7 @@ mod held_port;
 mod history;
 mod home_and_away;
 mod lined_up;
+mod nearby;
 mod pretend_setup;
 mod queue;
 mod roads;
