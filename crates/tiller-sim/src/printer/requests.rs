@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use serde_json::{Value, json};
 
 use super::{Host, Installation, Presence, SimulatedPrinter};
@@ -9,6 +11,8 @@ use crate::{
     sight::fields_of,
     version::SOFTWARE_VERSION,
 };
+
+const USUAL_CONFIG_FILE: &str = "/home/pi/printer_data/config/printer.cfg";
 
 const EARLY_ENDPOINTS: [&str; 12] = [
     "list_endpoints",
@@ -68,7 +72,12 @@ impl SimulatedPrinter {
             "info" => {
                 request.optional_dictionary("client_info")?;
 
-                return Ok(Some(info(klippy, host, &self.installation)));
+                return Ok(Some(info(
+                    klippy,
+                    host,
+                    &self.installation,
+                    self.plant.config_file.as_deref(),
+                )));
             }
 
             "emergency_stop" => klippy.shut_down("Shutdown due to webhooks request"),
@@ -148,7 +157,12 @@ fn template_of(request: &Request) -> Result<Fields, Refusal> {
         .unwrap_or_default())
 }
 
-fn info(klippy: &Klippy, host: Host, installation: &Installation) -> Value {
+fn info(
+    klippy: &Klippy,
+    host: Host,
+    installation: &Installation,
+    config_file: Option<&Path>,
+) -> Value {
     json!({
         "state": klippy.state(),
         "state_message": klippy.state_message(),
@@ -159,7 +173,7 @@ fn info(klippy: &Klippy, host: Host, installation: &Installation) -> Value {
         "user_id": host.user,
         "group_id": host.group,
         "log_file": installation.log_file,
-        "config_file": "/home/pi/printer_data/config/printer.cfg",
+        "config_file": config_file.unwrap_or(Path::new(USUAL_CONFIG_FILE)),
         "software_version": SOFTWARE_VERSION,
         "cpu_info": "4 core tiller-sim"
     })

@@ -8,7 +8,8 @@ Three macros that keep the start of a print close to the part:
 
 ## Setting it up
 
-Put `klipper/tiller-purge.cfg` beside `printer.cfg` and include it; all three are in it. `[exclude_object]` lets
+`tillerd` can do it for you, below, or you do it by hand: put `klipper/tiller-purge.cfg` beside `printer.cfg` and include
+it; all three are in it. `[exclude_object]` lets
 Klipper know where the parts are:
 
 ```
@@ -35,6 +36,45 @@ Turn on object labels in the slicer: "Label objects" in PrusaSlicer, "Exclude ob
 them is purged beside its part as well if `tillerd` starts the print.
 Remove the purge line and the `BED_MESH_CALIBRATE` you had before.
 
+### Letting `tillerd` do it
+
+Until the apps have a page for it, two calls do it. The first changes nothing. It says what your configuration lacks,
+which steps would put it right, each line they would change, and what to write into your `PRINT_START`:
+
+```
+curl http://printer/tiller/macros/look
+```
+
+The second does what you were shown. Give it the `token` from the first and the steps you want of those listed:
+
+```
+curl -X POST http://printer/tiller/macros/set_up -H 'Content-Type: application/json' -d '{
+  "token": "...",
+  "steps": [
+    {"kind": "put_in_place", "name": "tiller-purge.cfg"},
+    {"kind": "add_section", "name": "exclude_object"}
+  ]
+}'
+```
+
+Then restart Klipper. For other steps than those already chosen, look again with them, `{"steps": [...]}` sent to the first
+address, and use the token that comes back.
+
+- It also adds `[virtual_sdcard]`, `[pause_resume]` and `[display_status]` if nothing you include has them.
+- A file is changed only when you ask, and never if it changed since you looked. The old one stays beside it, as
+  `printer-20260131_101500.cfg`.
+- A newer version of the macros keeps your `variable_` lines. A copy you changed otherwise is replaced only if you ask for
+  exactly that, `replace_edited`, and what you had stays beside it.
+- Your `PRINT_START` is yours: you get the lines to write, and write them yourself.
+
+### Coming from KAMP
+
+The first call lists what is in `KAMP_Settings.cfg` and what becomes of each value. The step `take_kamp_settings` writes the amount, the
+flow, the height, the margin and the tip distance into the `variable_` lines of `tiller-purge.cfg`, and a blob if you purge
+with `VORON_PURGE`. `variable_mesh_margin` is `adaptive_margin` in `[bed_mesh]`, which you set yourself. Take KAMP's `[include]`
+lines out once your `PRINT_START` calls ours, above all `Adaptive_Meshing.cfg`, which replaces the `BED_MESH_CALIBRATE` that
+`TILLER_MESH` calls.
+
 ## Settings
 
 Set them on the call, `TILLER_PURGE STYLE=blob LENGTH=40`, or for good in `tiller.toml`:
@@ -56,10 +96,11 @@ length_mm = 40
 | `TIP_DISTANCE` | `tip_distance_mm` | 0 | 0, 1000 | Extra filament first, if it was left pulled back from the nozzle |
 | `RETRACT` | `retract_mm` | 0.5 | 0, 10 | Pulled back at the end. Set 0 if the first line starts thin |
 
-`tillerd` hands all of `[purge]` to the macro each time it starts a print, the defaults for what you did not write
-included, and the macro keeps it until Klipper restarts. So the `variable_` lines of the macro's file, which have the
-same names, count only for prints started without `tillerd`, such as at the printer's own display. `tillerd` does not
-start with a number outside its range, and says which one.
+The `variable_` lines of `tiller-purge.cfg` have the same names and are the other place to set them for good, after a restart
+of Klipper. `[purge]` wins over them: `tillerd` hands the macro what is written there each time it starts a print, and what
+the file says for the rest. A print started without `tillerd`, such as at the printer's own display after Klipper restarted, has the
+file's alone. `tillerd` does not start with a number outside its range in `[purge]`, and says which one; one in the
+file that is out of range counts as the default.
 
 Speeds and widths follow from these and from your nozzle and filament in `printer.cfg`. A line too long for the
 bed is folded.

@@ -53,9 +53,11 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[S] Purging on a real Klipper.** `TILLER_PURGE`, `TILLER_PARK` and `TILLER_MESH` have only met our own model of
   Klipper's checks. Run them in Klipper's batch mode, then on a printer with its owner present. **Done when** a mesh, a
   park, a line and a blob work cleanly on a rectangular bed and on a delta.
-- **[M] Installing the macros.** Put the files in place, add the `[include]`, show the
-  lines for `PRINT_START`, notice an older or edited copy, and offer to move from KAMP's settings. **Done
-  when** a fresh Klipper configuration purges after two presses.
+- **[M] A page for setting up Klipper.** `tillerd` tells what Klipper's configuration lacks and puts it right:
+  `tiller.macros.look` and `tiller.macros.set_up` (`installing.md`). Both apps need the page: what is there and what is missing in the
+  words that come with it, the steps to tick with the change they make shown line by line, a question before an edited copy
+  is replaced, KAMP's settings, the lines for `PRINT_START` to copy, and the restart. `tiller-timelapse.cfg` joins the list
+  `SHIPPED`. **Done when** a bare configuration is explained and purges after two presses and a restart, in both apps.
 
 ## The apps
 
@@ -251,9 +253,6 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[M] Bring everything along.** `tillerd import` reads history, database, webcams and
   users from a running Moonraker over its API, and turns `moonraker.conf` into `tiller.toml`, saying what it
   could not carry. **Done when** a recorded Moonraker is imported twice with the same result.
-- **[S] Klipper's side of the setup.** Say in words what `printer.cfg` lacks
-  (`virtual_sdcard`, `pause_resume`, `display_status`) and offer to add it. **Done when** a bare configuration is
-  explained.
 
 ## Shipping
 

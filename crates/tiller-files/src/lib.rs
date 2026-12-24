@@ -22,6 +22,7 @@ mod places;
 mod pour;
 mod relative;
 mod relocate;
+mod rewrite;
 mod root;
 mod scratch;
 mod settling;
@@ -47,6 +48,7 @@ pub use self::{
     listing::{Entry, ListedFile, Listing, is_gcode, is_packaged_gcode, is_readable_gcode},
     picture::Picture,
     relative::RelativePath,
+    rewrite::Rewrite,
     root::{Access, Reserved, Root},
     unpacked::Unpacked,
     upload::{Destination, Received, Upload},

@@ -23,6 +23,7 @@ mod hosts;
 mod http;
 mod job_queue;
 mod klipper;
+mod klippers_config;
 mod klippy_socket;
 mod limits;
 mod listening;

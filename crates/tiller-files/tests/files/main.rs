@@ -6,6 +6,7 @@ mod labels;
 mod linked;
 mod packages;
 mod pictures;
+mod rewriting;
 mod transfers;
 mod unpacked;
 mod watching;

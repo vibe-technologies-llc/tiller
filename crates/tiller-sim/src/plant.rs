@@ -1,6 +1,7 @@
-use std::time::Duration;
+use std::{path::PathBuf, time::Duration};
 
 use crate::{
+    config_on_disk::ConfigOnDisk,
     include::IncludedMacro,
     mesh::{Profiles, factory_profiles},
     toolhead::ENDSTOPS,
@@ -59,6 +60,8 @@ pub struct Plant {
     pub saved: Saved,
     pub is_config_protected: bool,
     pub included: Vec<IncludedMacro>,
+    pub config_file: Option<PathBuf>,
+    pub on_disk: ConfigOnDisk,
 }
 
 impl Plant {
@@ -87,6 +90,8 @@ impl Default for Plant {
             },
             is_config_protected: false,
             included: Vec::new(),
+            config_file: None,
+            on_disk: ConfigOnDisk::default(),
         }
     }
 }

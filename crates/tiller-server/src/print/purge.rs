@@ -1,12 +1,16 @@
 use std::time::Duration;
 
 use serde_json::{Map, Value, json};
+use tiller_config::PurgeSection;
 use tiller_files::RelativePath;
-use tiller_macros::{Area, MeasuredFile, PURGE_OBJECT, handover};
+use tiller_macros::{Area, LoadedConfig, MeasuredFile, PURGE_OBJECT, handover, purge_as_installed};
 use tiller_protocol::calls::files::{GcodeMetadata, LayerBounds};
 use tokio::time::timeout;
 
-use crate::{ApiError, App, gcodes::record::Record};
+use crate::{ApiError, App, gcodes::record::Record, klippers_config::loaded};
+
+const PURGE_MACRO: &str = "TILLER_PURGE";
+const PURGE_SECTION: &str = "purge";
 
 pub struct Handover(Option<String>);
 
@@ -18,12 +22,17 @@ impl Handover {
 
         let longest = app.limits().find_bounds_for_a_start;
 
-        let measured = found_in_time(longest, file, measured(app, file)).await;
+        let (measured, loaded) = tokio::join!(
+            found_in_time(longest, file, measured(app, file)),
+            loaded(app, longest)
+        );
 
         Self(variables_of_the_macro(app, |variables| {
-            handover(&app.config().purge, measured.as_ref(), |name| {
-                variables.contains_key(name)
-            })
+            handover(
+                &settings(app, loaded.as_ref(), variables),
+                measured.as_ref(),
+                |name| variables.contains_key(name),
+            )
         }))
     }
 
@@ -40,6 +49,32 @@ impl Handover {
                 tracing::warn!(%error, "TILLER_PURGE was not told of the file to print");
             }
         });
+    }
+}
+
+fn settings(
+    app: &App,
+    loaded: Option<&LoadedConfig>,
+    variables: &Map<String, Value>,
+) -> PurgeSection {
+    let written = app.config_file().written.get(PURGE_SECTION);
+
+    purge_as_installed(
+        &app.config().purge,
+        |key| written.is_some_and(|written| written.contains_key(key)),
+        |key| in_the_installed_file(loaded, variables, key),
+    )
+}
+
+fn in_the_installed_file(
+    loaded: Option<&LoadedConfig>,
+    variables: &Map<String, Value>,
+    key: &str,
+) -> Option<String> {
+    match (loaded, variables.get(key)?) {
+        (Some(loaded), _) => loaded.variable(PURGE_MACRO, key),
+        (None, Value::String(word)) => Some(word.clone()),
+        (None, now) => Some(now.to_string()),
     }
 }
 
@@ -106,9 +141,33 @@ fn area(bounds: LayerBounds) -> Area {
 
 #[cfg(test)]
 mod tests {
-    use std::future::{pending, ready};
+    use std::{
+        collections::BTreeMap,
+        future::{pending, ready},
+    };
 
     use super::*;
+
+    #[test]
+    fn a_klipper_that_does_not_tell_its_file_in_time_keeps_the_settings_it_has() {
+        let variables = Map::from_iter([
+            ("style".to_owned(), json!("blob")),
+            ("length_mm".to_owned(), json!(45.0)),
+        ]);
+        let loaded = LoadedConfig::new(BTreeMap::from([(
+            "gcode_macro TILLER_PURGE".to_owned(),
+            BTreeMap::from([("variable_length_mm".to_owned(), "50".to_owned())]),
+        )]));
+
+        let told = |loaded: Option<&LoadedConfig>, key: &str| {
+            in_the_installed_file(loaded, &variables, key)
+        };
+
+        assert_eq!(told(None, "style").as_deref(), Some("blob"));
+        assert_eq!(told(None, "length_mm").as_deref(), Some("45.0"));
+        assert_eq!(told(None, "height_mm"), None);
+        assert_eq!(told(Some(&loaded), "length_mm").as_deref(), Some("50"));
+    }
 
     #[tokio::test]
     async fn bounds_that_cannot_be_had_in_time_are_done_without() {

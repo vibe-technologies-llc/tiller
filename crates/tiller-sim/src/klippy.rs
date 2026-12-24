@@ -102,6 +102,7 @@ pub struct Klippy {
     endstops_to_save: [f64; 3],
     is_config_protected: bool,
     macros: Counted<Macros>,
+    absent: Vec<&'static str>,
     endstops: BTreeMap<&'static str, bool>,
     jobs: Jobs,
     events: Vec<Event>,
@@ -109,13 +110,20 @@ pub struct Klippy {
 
 impl Klippy {
     pub fn starting(now: Duration, plant: &Plant, gcodes: &Path) -> Self {
-        let macros = Macros::with(&plant.included);
+        let on_disk = &plant.on_disk;
+        let macros = Macros::with(&[&plant.included[..], &on_disk.macros].concat());
+
+        let config = if on_disk.fault.is_some() {
+            ConfigFile::unread()
+        } else {
+            ConfigFile::new(gcodes, &plant.saved, &macros).without(&on_disk.absent)
+        };
 
         Self {
             now,
             state: KlippyState::Startup,
             message: STARTING.to_owned(),
-            config: Counted::new(ConfigFile::new(gcodes, &plant.saved, &macros)),
+            config: Counted::new(config),
             toolhead: Toolhead::with_endstops(plant.saved.endstops),
             moves: GcodeMove::default(),
             extruder: Heater::new(EXTRUDER_ELEMENT, HOTTEST_EXTRUDER, plant.extruder),
@@ -137,6 +145,7 @@ impl Klippy {
             endstops_to_save: plant.saved.endstops,
             is_config_protected: plant.is_config_protected,
             macros: Counted::new(macros),
+            absent: on_disk.absent.clone(),
             endstops: BTreeMap::new(),
             jobs: Jobs::default(),
             events: Vec::new(),

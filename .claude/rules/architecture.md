@@ -14,7 +14,8 @@ tiller-protocol <- tiller-client <- tiller-link
                 <- tiller-sim
                 <- tiller-config
 tiller-gcode    <- tiller-files
-tiller-macros   = klipper/*.cfg, embedded, and what is written into their variables; config and protocol below it
+tiller-macros   = klipper/*.cfg, embedded, what is written into their variables, and Klipper's configuration read and
+                  changed as text to install them; config + protocol below it
 tiller-server   = camera + config + files + klippy + machine + macros + protocol + store   (tillerd)
 tiller-web      = client + gcode + theme                                  (wasm)
 tiller-desktop  = client + gcode + link + theme                           (tiller)

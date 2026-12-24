@@ -52,6 +52,10 @@ pub enum FilesError {
     Loaded,
     #[error("File {0} does not exist")]
     Missing(String),
+    #[error("{file} is larger than {limit} bytes")]
+    TooLargeToRead { file: String, limit: u64 },
+    #[error("{0} was changed meanwhile")]
+    ChangedMeanwhile(String),
     #[error("Directory does not exist ({0})")]
     FolderMissing(String),
     #[error("Invalid file path: {0}")]

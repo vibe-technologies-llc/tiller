@@ -54,6 +54,24 @@ impl ConfigFile {
         }
     }
 
+    pub fn unread() -> Self {
+        Self {
+            raw: json!({}),
+            settings: json!({}),
+            pending: BTreeMap::new(),
+        }
+    }
+
+    pub fn without(mut self, sections: &[&str]) -> Self {
+        for known in [&mut self.raw, &mut self.settings] {
+            if let Value::Object(known) = known {
+                known.retain(|name, _| !sections.contains(&name.as_str()));
+            }
+        }
+
+        self
+    }
+
     pub fn change(&mut self, section: String, options: Option<Value>) {
         self.pending.insert(section, options);
     }

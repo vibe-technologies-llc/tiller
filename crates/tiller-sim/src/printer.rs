@@ -6,6 +6,7 @@ use serde_json::{Map, Value};
 use tiller_protocol::{KlippyState, StatusTree, calls::printer::ObjectSelection};
 
 use crate::{
+    config_on_disk::ConfigOnDisk,
     connection::{Connection, ConnectionId, Fields, with_params},
     include::IncludedMacro,
     klippy::{Asker, Departure, Event, Klippy},
@@ -218,6 +219,10 @@ impl SimulatedPrinter {
         self.plant.included.extend(macros);
     }
 
+    pub fn read_config(&mut self, file: PathBuf) {
+        self.plant.config_file = Some(file);
+    }
+
     pub fn protect_config(&mut self) {
         self.plant.is_config_protected = true;
 
@@ -247,6 +252,11 @@ impl SimulatedPrinter {
     pub fn finish_startup(&mut self, arrival: Arrival) {
         self.startup = None;
 
+        let arrival = match (&self.plant.on_disk.fault, arrival) {
+            (Some(fault), Arrival::Ready) => Arrival::Failed(fault.clone()),
+            (_, arrival) => arrival,
+        };
+
         if arrival == Arrival::Ready {
             self.plant.is_mcu_halted = false;
         }
@@ -274,6 +284,11 @@ impl SimulatedPrinter {
 
     pub fn appear(&mut self, arrival: Arrival) {
         self.vanish();
+
+        if let Some(file) = &self.plant.config_file {
+            self.plant.on_disk = ConfigOnDisk::read(file);
+        }
+
         self.presence = Presence::Here(Box::new(Klippy::starting(
             self.now,
             &self.plant,

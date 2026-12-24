@@ -9,6 +9,7 @@ mod history;
 mod host;
 mod jobs;
 mod klippers_log;
+mod macros;
 mod prints_not_told_of;
 mod purge;
 mod rollover_cut_short;

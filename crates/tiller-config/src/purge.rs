@@ -65,6 +65,21 @@ impl PurgeSection {
         })
     }
 
+    pub fn set_number(&mut self, key: &str, value: f64) {
+        let number = match key {
+            "length_mm" => &mut self.length_mm,
+            "flow_mm3_per_s" => &mut self.flow_mm3_per_s,
+            "height_mm" => &mut self.height_mm,
+            "margin_mm" => &mut self.margin_mm,
+            "bed_margin_mm" => &mut self.bed_margin_mm,
+            "tip_distance_mm" => &mut self.tip_distance_mm,
+            "retract_mm" => &mut self.retract_mm,
+            _ => return,
+        };
+
+        *number = value;
+    }
+
     pub(crate) fn refuse_what_the_macro_refuses(&self) -> Result<(), ConfigError> {
         let refused = self
             .numbers()
@@ -118,6 +133,26 @@ mod tests {
                 retract_mm: 0.5,
             }
         );
+    }
+
+    #[test]
+    fn every_number_is_set_under_its_key() {
+        let unlike_any_default: f64 = 3.25;
+
+        for number in PurgeSection::default().numbers() {
+            let mut section = PurgeSection::default();
+
+            section.set_number(number.key, unlike_any_default);
+
+            let changed = section
+                .numbers()
+                .into_iter()
+                .filter(|now| now.value.to_bits() == unlike_any_default.to_bits())
+                .map(|now| now.key)
+                .collect::<Vec<_>>();
+
+            assert_eq!(changed, [number.key]);
+        }
     }
 
     #[test]

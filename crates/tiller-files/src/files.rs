@@ -37,6 +37,7 @@ pub struct Files {
     pub(crate) in_hand: Mutex<InHand>,
     pub(crate) known: Mutex<Option<Known>>,
     pub(crate) telling: RwLock<()>,
+    pub(crate) rewriting: Mutex<()>,
     pub(crate) run: String,
     pub(crate) scratches: AtomicU64,
 }
@@ -69,6 +70,7 @@ impl Files {
             in_hand: Mutex::default(),
             known: Mutex::default(),
             telling: RwLock::default(),
+            rewriting: Mutex::default(),
             run: name_of_this_run(),
             scratches: AtomicU64::default(),
         }

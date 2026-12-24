@@ -51,6 +51,8 @@ paths:
   folder is whole or absent. Dropping one removes it; `Files::sweep` removes those of earlier runs at the start.
   A folder is deleted by renaming it to one first. 64 MiB of the disk always stay free (`Limits::left_free_on_disk`), which a
   test changes with `Files::leave_free` to pretend a full disk.
+- **`Files::rewrite` changes several small files as one** (`rewrite.rs`, for Klipper's configuration): each is written beside the old
+  one first, compared once more with what the caller read, and renamed in the order given, a copy of the old one before it.
 - **The file being printed cannot be replaced, moved or deleted**, nor any folder above it.
   `Files` keeps no copy of which it is: `Files::unheld` asks the `Usage` given to `Files::open`, in `tillerd` the
   `PrintWatch`, right before each rename or unlink, and its guard is kept until after. While the file is not known,

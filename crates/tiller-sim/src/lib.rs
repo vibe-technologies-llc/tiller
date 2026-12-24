@@ -1,5 +1,6 @@
 mod command;
 mod config_file;
+mod config_on_disk;
 mod connection;
 mod counted;
 mod display;

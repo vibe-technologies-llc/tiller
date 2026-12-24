@@ -31,7 +31,7 @@ Every app speaks the Moonraker API, so it also works against a stock Moonraker.
 | `crates/tiller-files` | File roots, and everything done in them: listing, changing, uploads, downloads, G-code images, what others change. Linux only |
 | `crates/tiller-machine` | The host: services, load, devices, power, updates |
 | `crates/tiller-camera` | Cameras of our own: `ffmpeg` run as a program, encoders tried, pictures and video for every viewer. Linux only |
-| `crates/tiller-macros` | The files of `klipper/`, embedded, what `tillerd` writes into their variables, and the tests that render and drive them |
+| `crates/tiller-macros` | The files of `klipper/`, embedded, what `tillerd` writes into their variables, how they get into Klipper's configuration, and the tests that render and drive them |
 | `crates/tiller-server` | `tillerd`: the registry of endpoints, HTTP, WebSocket, the components |
 | `crates/tiller-web` | The website, Leptos compiled to wasm |
 | `crates/tiller-desktop` | `tiller`, the GPUI app |
@@ -119,6 +119,7 @@ Build output piles up as dependencies and code change: `cargo clean` now and the
 | `timelapse.md` | Time-lapse: when a frame is taken, parking, what is kept, the render, what a print never waits for |
 | `klippy.md` | Klipper's socket and the simulator |
 | `purge.md` | Adaptive purging, parking and meshing: the macros, the numbers, what it must never do |
+| `installing.md` | Putting the macros into Klipper's configuration: the two calls, versions, what is never written |
 | `apps.md` | What every app shares, and how they stay alike |
 | `web.md` | Leptos, the build, how it is served |
 | `desktop.md` | GPUI, the pin, threads |

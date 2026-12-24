@@ -51,7 +51,12 @@ impl Klippy {
         let mut names: Vec<String> = EARLY_OBJECTS.map(str::to_owned).to_vec();
 
         if self.has_loaded() {
-            names.extend(CONFIGURED_OBJECTS.map(str::to_owned));
+            names.extend(
+                CONFIGURED_OBJECTS
+                    .into_iter()
+                    .filter(|name| !self.absent.contains(name))
+                    .map(str::to_owned),
+            );
             names.extend(self.macros.sections().map(|(name, _)| name));
         }
 
@@ -68,7 +73,7 @@ impl Klippy {
             })),
 
             "configfile" => Some(self.config.status()),
-            _ if self.has_loaded() => self.configured_object(name),
+            _ if self.has_loaded() && !self.absent.contains(&name) => self.configured_object(name),
             _ => None,
         }
     }

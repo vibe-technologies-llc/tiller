@@ -432,6 +432,7 @@ fn status_of_files(error: &FilesError) -> StatusCode {
         FilesError::FolderReadOnly | FilesError::NotDeletable(_) => StatusCode::METHOD_NOT_ALLOWED,
         FilesError::ChecksumMismatch { .. } => StatusCode::UNPROCESSABLE_ENTITY,
         FilesError::PackageTooLarge { .. } => StatusCode::PAYLOAD_TOO_LARGE,
+        FilesError::ChangedMeanwhile(_) => StatusCode::CONFLICT,
 
         FilesError::NoRoom
         | FilesError::Archive(_)
@@ -454,6 +455,7 @@ fn status_of_files(error: &FilesError) -> StatusCode {
         | FilesError::Missing(_)
         | FilesError::FolderMissing(_)
         | FilesError::NotAFile(_)
+        | FilesError::TooLargeToRead { .. }
         | FilesError::AlreadyExists(_)
         | FilesError::NotEmpty(_)
         | FilesError::IntoItself(_)

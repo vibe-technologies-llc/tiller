@@ -1,5 +1,6 @@
 mod client;
 mod commands;
+mod config_on_disk;
 mod configuration;
 mod faults;
 mod printing;

@@ -141,6 +141,10 @@ impl Simulator {
         self.act(|printer| printer.include(macros))
     }
 
+    pub fn read_config(&self, file: impl Into<PathBuf>) -> Result<(), SimError> {
+        self.act(|printer| printer.read_config(file.into()))
+    }
+
     pub fn protect_config(&self) -> Result<(), SimError> {
         self.act(SimulatedPrinter::protect_config)
     }

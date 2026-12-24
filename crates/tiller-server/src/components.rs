@@ -8,6 +8,7 @@ mod files;
 mod history;
 mod job_queue;
 mod machine;
+mod macros;
 mod notices;
 mod octoprint_compat;
 mod printer;
@@ -26,7 +27,7 @@ use crate::{App, Registry, RegistryError, print};
 
 type Registration = fn(&mut Registry) -> Result<(), RegistryError>;
 
-const REGISTRATIONS: [Registration; 15] = [
+const REGISTRATIONS: [Registration; 16] = [
     access::register,
     announcements::register,
     cameras::register,
@@ -37,6 +38,7 @@ const REGISTRATIONS: [Registration; 15] = [
     history::register,
     job_queue::register,
     machine::register,
+    macros::register,
     notices::register,
     printer::register,
     server::register,

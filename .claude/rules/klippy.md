@@ -95,6 +95,10 @@ added to the simulator, never mocked in the test.
 - `Simulator::include` takes the text of a file of `[gcode_macro]` sections, there from Klipper's next start on, and
   `tiller-sim --include FILE` does so for a page with many of them. Their variables are real; called, they do nothing,
   as no template engine is here.
+- `Simulator::read_config` names a `printer.cfg` on the disk, read with its includes at every start from then on. Its macros and the
+  sections `virtual_sdcard`, `pause_resume`, `display_status` and `exclude_object` count, the rest of the printer stays the
+  simulator's own. A missing include or a macro defined twice keeps it from starting, and `info` names the file. Only `*` is a
+  pattern to it: it is a reader apart from the one in `tiller-macros`, so that one is not tested against itself.
 - Only mesh profiles and the Z endstop (`Z_OFFSET_APPLY_ENDSTOP`) can be pending. The saved ones live as long as the
   simulator, and the one way `SAVE_CONFIG` fails is a configuration that cannot be written (`Simulator::protect_config`).
 - `Simulator::fall_silent` is a Klipper that hangs: its socket stays open and takes in nothing until `speak_again`.

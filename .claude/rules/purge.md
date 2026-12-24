@@ -55,8 +55,8 @@ files.
   outline no later part is looked for.
 - **No bounds rather than wrong ones**: unlabelled parts printed one after another, or an unlabelled first
   layer longer than is read, give none, and the macro purges at the bed's edge.
-- **Settings are `[purge]` in `tiller.toml`**, written into the macro's variables; a parameter on the
-  call wins over them. Amounts are lengths of filament and flows in mm³/s, so a nozzle or filament
+- **Settings are `[purge]` in `tiller.toml`, or the `variable_` lines of the installed file for what `[purge]` leaves
+  out**, written into the macro's variables; a parameter on the call wins over them. Amounts are lengths of filament and flows in mm³/s, so a nozzle or filament
   change needs no retuning; the feed rate follows from them.
 - **It never leaves the bed or crosses the part.** The front of the part is tried first, then left,
   right and back; every candidate is held inside `axis_minimum`/`axis_maximum`, or the circle within them, less
@@ -103,6 +103,10 @@ files.
   loaded, since in the macro it would end the print. `bounds_minimum` and `bounds_maximum` are `[x,y]`, as are the
   two `_without_tower`, which are `[]` where the others hold for the mesh too; `bounds_file` is
   what `print_stats.filename` will say and `bounds_file_size` what `virtual_sdcard.file_size` will.
+- **What `[purge]` does not write is the installed file's** (`purge_as_installed`), read from `configfile.config` at every start and not
+  from the variables, which hold what the last start handed over. Klipper too slow to tell leaves them as they are. A value
+  out of range counts as unwritten, and then the default holds. So KAMP's settings, which are put into that file (`installing.md`),
+  hold for every print, though `tiller.toml` may be root's.
 - **`handover` in `tiller-macros` builds it, as one script**, which Klipper ends at the first refusal: `bounds_file` is
   emptied first and written last, so whatever fails between leaves no bounds rather than another file's. A file
   without bounds only empties it. A variable the installed copy lacks is left out, and all the bounds with one of theirs,
