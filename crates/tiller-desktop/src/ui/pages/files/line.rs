@@ -1,7 +1,7 @@
 use gpui::{AnyElement, Div, IntoElement, div, prelude::*, px};
 use tiller_client::{FileCell, FileColumn, FileKind, FileRow, Icon, Tone};
 
-use crate::ui::{parts::icon::Glyph, skin::Skin};
+use crate::ui::{fonts::EvenFigures as _, parts::icon::Glyph, skin::Skin};
 
 pub const ROW: f32 = 52.0;
 pub const NARROW_ROW: f32 = 64.0;
@@ -36,8 +36,11 @@ pub fn file_line(
     });
     let folder = (!row.is_being_printed && !row.folder.is_empty())
         .then(|| small().child(div().truncate().child(row.folder.clone())));
-    let in_short = (is_narrow && !row.is_being_printed)
-        .then(|| small().child(div().truncate().child(row.in_short.clone())));
+    let in_short = (is_narrow && !row.is_being_printed).then(|| {
+        small()
+            .even_figures()
+            .child(div().truncate().child(row.in_short.clone()))
+    });
     let cells = row.cells.iter().map(|one| cell(one, skin));
 
     div()
@@ -103,6 +106,7 @@ fn cell(cell: &FileCell, skin: Skin) -> Div {
         .justify_end()
         .gap(px(6.0))
         .w(px(COLUMN))
+        .even_figures()
         .text_size(px(13.0))
         .text_color(skin.muted)
         .children(outcome)

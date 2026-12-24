@@ -21,6 +21,7 @@ use crate::{
     editing::Editing,
     ui::{
         controls::{ActionButton, Controls},
+        fonts::EvenFigures as _,
         keys::{self, EDITOR},
         parts::{
             button::{Button, Look},
@@ -418,7 +419,7 @@ impl Paper {
             .children(
                 editor
                     .place_in_words()
-                    .map(|place| div().text_color(skin.muted).child(place)),
+                    .map(|place| div().even_figures().text_color(skin.muted).child(place)),
             )
             .children(mistakes)
             .children(working.map(|working| div().w(px(120.0)).child(working)))

@@ -1,7 +1,7 @@
 use gpui::{Div, IntoElement, Role, SharedString, Window, div, prelude::*, px};
 use tiller_client::Section;
 
-use crate::ui::{parts::card::Card, skin::Skin};
+use crate::ui::{fonts::EvenFigures as _, parts::card::Card, skin::Skin};
 
 const TWO_COLUMNS_FROM: f32 = 1000.0;
 const GAP: f32 = 20.0;
@@ -28,7 +28,7 @@ pub fn facts(section: &Section, skin: Skin) -> impl IntoElement + use<> {
                         .text_color(skin.muted)
                         .child(label.clone()),
                 )
-                .child(div().flex_1().min_w_0().child(value.clone()))
+                .child(div().flex_1().min_w_0().even_figures().child(value.clone()))
         })
         .collect();
 

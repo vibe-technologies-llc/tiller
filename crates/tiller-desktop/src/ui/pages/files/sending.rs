@@ -18,6 +18,7 @@ use crate::{
     folders,
     ui::{
         controls::{Controls, question_body},
+        fonts::EvenFigures as _,
         parts::{
             button::{Button, Look},
             progress::Progress,
@@ -668,6 +669,7 @@ pub fn transfer_line(
                         .flex()
                         .items_center()
                         .gap(px(6.0))
+                        .even_figures()
                         .text_size(px(13.0))
                         .text_color(skin.muted)
                         .child(

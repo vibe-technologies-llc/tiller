@@ -5,6 +5,7 @@ use gpui::{
 use tiller_client::{Icon, QueueDeed, QueueRow, Tone};
 
 use crate::ui::{
+    fonts::EvenFigures as _,
     parts::{icon::Glyph, tooltip::Tooltip},
     skin::Skin,
 };
@@ -168,8 +169,11 @@ fn name(row: &QueueRow, is_narrow: bool, skin: Skin) -> Div {
     });
     let folder = (row.note.is_none() && !place.is_empty())
         .then(|| small().child(div().truncate().child(place.clone())));
-    let in_short = (is_narrow && !row.in_short.is_empty())
-        .then(|| small().child(div().truncate().child(row.in_short.clone())));
+    let in_short = (is_narrow && !row.in_short.is_empty()).then(|| {
+        small()
+            .even_figures()
+            .child(div().truncate().child(row.in_short.clone()))
+    });
 
     div()
         .flex()
@@ -189,6 +193,7 @@ fn cell(width: f32, skin: Skin) -> Div {
         .flex_none()
         .items_end()
         .w(px(width))
+        .even_figures()
         .text_size(px(13.0))
         .line_height(px(18.0))
         .text_color(skin.muted)

@@ -17,7 +17,9 @@ standing preference.
   `good`, `warning`, `danger`; `heat` is for heaters and `cool` for fans and cooling.
 - Depth is `ground`, `panel`, `raised`, `hover`, each a step lighter, with one-pixel `border`s. No
   shadows, no gradients, small radii.
-- IBM Plex Sans for words, Lilex for every number, both in `assets/fonts` with their licences.
+- Inter for words, JetBrains Mono for every number, both in `assets/fonts` with their licences.
+  Inter's figures have different widths. Where a number among words ticks or stands in a column, `EvenFigures` in the desktop app and
+  `font-variant-numeric` in `tiller.css` (`.figures`) even them. Not everywhere, since `tnum` widens the hyphen too.
 - **A theme is a TOML file** naming a scheme and the tokens of `Palette`. A new token goes into every
   built-in theme, and older files without it keep loading with a value derived from the ones they have.
 - **A file of somebody else's brings colours and a name, nothing more**: at most `Theme::LARGEST_FILE`, colours only as `#rrggbb`, and

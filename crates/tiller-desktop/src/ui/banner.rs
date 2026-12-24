@@ -18,7 +18,7 @@ use crate::{
         cloudflare::sign_in_at_cloudflare,
         controls::{ActionButton, Controls},
         dialogs::ask_for_a_printer,
-        fonts::MONO,
+        fonts::{EvenFigures as _, MONO},
         parts::{
             button::{Button, Look},
             icon::{Glyph, Icon},
@@ -264,7 +264,11 @@ impl Banner {
         };
 
         banner
-            .child(format!("{problem} {next_attempt}"))
+            .child(
+                div()
+                    .even_figures()
+                    .child(format!("{problem} {next_attempt}")),
+            )
             .children(about_the_pass)
             .children(self.age(skin))
             .child(buttons().children(sign_in).child(self.try_now(standing)))
@@ -298,7 +302,7 @@ impl Banner {
 
         a_stranger(&name, &address.to_string(), stranger, skin)
             .children(from_outside)
-            .child(next_attempt(standing))
+            .child(div().even_figures().child(next_attempt(standing)))
             .children(self.age(skin))
             .child(
                 buttons()
@@ -327,7 +331,7 @@ impl Banner {
     fn parted(&self, parting: Parting, is_gone: bool, standing: &Standing, banner: Frame) -> Frame {
         banner.child(parting.words()).when(is_gone, |banner| {
             banner
-                .child(next_attempt(standing))
+                .child(div().even_figures().child(next_attempt(standing)))
                 .child(buttons().child(self.try_now(standing)))
         })
     }
