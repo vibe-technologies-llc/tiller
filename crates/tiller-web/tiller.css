@@ -3169,6 +3169,15 @@ button.row:hover {
   border-radius: 4px;
 }
 
+.theme-sample-code {
+  font: 13px/1.5 "Lilex", monospace;
+}
+
+.theme-sample-code > code {
+  font: inherit;
+  white-space: pre;
+}
+
 .theme-sample-lines > i {
   flex: 1;
   height: 4px;

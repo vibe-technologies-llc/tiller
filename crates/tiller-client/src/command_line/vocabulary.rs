@@ -121,7 +121,7 @@ impl Vocabulary {
         }
     }
 
-    pub(super) fn commands(&self) -> &[KnownCommand] {
+    pub(crate) fn commands(&self) -> &[KnownCommand] {
         &self.commands
     }
 

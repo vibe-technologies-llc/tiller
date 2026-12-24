@@ -227,6 +227,13 @@ pub(super) fn name_of(token: Token) -> String {
         Token::Low => "Low spots of a bed",
         Token::Level => "Level spots of a bed",
         Token::High => "High spots of a bed",
+        Token::Movement => "Moves in code",
+        Token::Extrusion => "Filament in code",
+        Token::Macros => "Macros in code",
+        Token::Numbers => "Numbers in code",
+        Token::Texts => "Texts in code",
+        Token::Marks => "Marks of a slicer in code",
+        Token::Templates => "Templates in code",
         Token::Line(line) => return format!("Line {} of a chart", line + 1),
     }
     .to_owned()

@@ -31,6 +31,9 @@ standing preference.
 - **The kinds of line in the G-code viewer have a palette of their own**, `PAINTED_HUES` in `tiller-client`, since a theme has six colours for
   lines and a file more kinds, and red here means a top and no danger. Each reads at 3:1 on the panel of every built-in theme;
   `every_colour_of_the_toolpaths_is_seen_on_every_built_in_theme` holds it. The bed, the moves and the nozzle use the theme's tokens.
+- **Code has seven tokens of its own**: `movement`, `extrusion`, `macros`, `numbers`, `texts`, `marks` (what a slicer says in a comment) and `templates`. Heating and fans
+  are `heat` and `cool`, comments `muted`, what is refused `danger`; a token for comments would always have been `muted` again. `CodeInk` in `tiller-client` says which is which.
+  `what_stands_side_by_side_in_code_is_told_apart_also_when_colour_blind` and `nothing_in_code_looks_like_what_can_be_pressed` hold the built-in themes to it.
 - **`low`, `level` and `high` colour a bed.** `Palette::heights` makes 17 shades of them, `height_ink` picks the ink that reads on all:
   `--height-0` to `--height-16` and `--height-ink` in the website. Low is violet and high amber, not `cool`, `heat` or
   `danger`, since a height is no state and no temperature. `a_number_reads_on_every_height_of_a_bed` and

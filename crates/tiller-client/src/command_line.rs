@@ -3,6 +3,7 @@ mod vocabulary;
 
 use std::ops::Range;
 
+pub(crate) use self::completion::best;
 use self::completion::completions;
 pub use self::{completion::Completion, vocabulary::Vocabulary};
 

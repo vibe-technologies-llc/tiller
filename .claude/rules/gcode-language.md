@@ -27,7 +27,8 @@ printer's macros and the state come from the caller. Everything hangs on one `Re
   shell command, with `#` a comment too. `G01` is not `G1`. The numbers and sums of a cable are recognised.
 - **A `LineState` is all that is carried from line to line**: `FILE` or `MACRO` to begin with, then inside a picture or an
   open template. `LineState::after` works it out without colouring, so an editor keeps one now and then and
-  colours only what is on the screen. Colouring returns the same one.
+  colours only what is on the screen. Colouring returns the same one. `LineState::is_settled_by` says of a line of a file whether the state
+  after it is the same whatever came before, so that an editor looks back no further.
 - **In a macro, `#` anywhere and a `;` after a space cut the line before Jinja sees it.** Templates are masked by single
   bytes of the same length, so every range is a place in the line as it was written.
 - **What Klipper answers differs, and so do the words**: an unknown instruction is only reported, a value it cannot read or

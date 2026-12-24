@@ -32,6 +32,10 @@ impl LineState {
         }
     }
 
+    pub fn is_settled_by(line_of_a_file: &[u8]) -> bool {
+        !line_of_a_file.trim_ascii_start().starts_with(b";")
+    }
+
     pub(super) fn is_in_a_macro(self) -> bool {
         matches!(self.0, Inside::Macro | Inside::Template(_))
     }
@@ -52,11 +56,11 @@ impl LineState {
     }
 
     fn after_a_line_of_a_file(self, line: &[u8]) -> Self {
-        let text = line.trim_ascii();
-
-        if !text.starts_with(b";") {
+        if Self::is_settled_by(line) {
             return Self::FILE;
         }
+
+        let text = line.trim_ascii();
 
         match marks::read(text) {
             Some(Mark::PictureBegins { .. }) => Self(Inside::Picture),

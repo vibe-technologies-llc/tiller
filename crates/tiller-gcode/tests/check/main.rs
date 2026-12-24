@@ -5,6 +5,7 @@ mod fixtures;
 #[path = "../language/lines.rs"]
 mod lines;
 mod macros;
+mod on_their_own;
 mod own_tests;
 mod properties;
 mod reading;

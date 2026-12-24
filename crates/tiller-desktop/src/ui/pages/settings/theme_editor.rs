@@ -1,13 +1,14 @@
 use gpui::{
     AnyElement, Context, Div, FontWeight, IntoElement, Role, div, prelude::*, px, relative,
 };
-use tiller_client::{Action, Session, ThemeForm};
+use tiller_client::{Action, CodeInk, Session, ThemeForm};
 use tiller_theme::{HEIGHTS, LINES, Theme, Token};
 
 use super::form_dialog::{FieldOf, Form, FormDialog};
 use crate::ui::{
+    fonts::MONO,
     parts::{choice::Choice, labelled::Labelled, text_field::Lettering},
-    skin::{HeightColours, Skin, paint},
+    skin::{CodeColours, HeightColours, Skin, paint},
 };
 
 const GAP: f32 = 16.0;
@@ -146,6 +147,7 @@ fn scheme(form: &ThemeForm, cx: &Context<FormDialog<ThemeForm>>) -> impl IntoEle
 
 pub fn theme_sample(theme: &Theme) -> impl IntoElement + use<> {
     let (skin, heights) = (Skin::from(theme), HeightColours::from(theme));
+    let inks = CodeColours::from(theme);
     let row = || div().flex().flex_wrap().items_center().gap(px(12.0));
     let pressed = |words: &'static str| {
         div()
@@ -180,6 +182,12 @@ pub fn theme_sample(theme: &Theme) -> impl IntoElement + use<> {
             .bg(heights.shade(shade))
             .text_color(heights.ink())
             .child(height)
+    });
+    let code = CodeInk::SAMPLES.map(|line| {
+        div().flex().children(
+            line.iter()
+                .map(|(ink, words)| div().text_color(inks.ink(*ink)).child(*words)),
+        )
     });
     let lines = (0..LINES).map(|line| {
         div()
@@ -219,6 +227,7 @@ pub fn theme_sample(theme: &Theme) -> impl IntoElement + use<> {
                     ),
             )
             .child(row().children(spots))
+            .child(row().font_family(MONO).text_size(px(13.0)).children(code))
             .child(row().children(lines)),
     )
 }

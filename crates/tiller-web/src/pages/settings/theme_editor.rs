@@ -1,5 +1,5 @@
 use leptos::prelude::*;
-use tiller_client::ThemeForm;
+use tiller_client::{CodeInk, ThemeForm};
 use tiller_theme::{HEIGHTS, LINES, Theme, Token};
 
 use super::desk::{FormButtons, FormDesk};
@@ -121,6 +121,20 @@ pub fn ThemeSample(#[prop(into)] theme: Signal<Option<Theme>>) -> impl IntoView 
     let lines = (0..LINES)
         .map(|line| view! { <i style=format!("background:var(--line-{line})")></i> })
         .collect_view();
+    let code = CodeInk::SAMPLES
+        .map(|line| {
+            let words = line
+                .iter()
+                .map(|(ink, words)| {
+                    let variable = ink.css_variable();
+
+                    view! { <span style=format!("color:var({variable})")>{*words}</span> }
+                })
+                .collect_view();
+
+            view! { <code>{words}</code> }
+        })
+        .collect_view();
     let heights = [
         (0, "-0.100"),
         (HEIGHTS / 2, "0.000"),
@@ -151,6 +165,7 @@ pub fn ThemeSample(#[prop(into)] theme: Signal<Option<Theme>>) -> impl IntoView 
                     <span class="stop">"Stop"</span>
                 </p>
                 <p class="theme-sample-row theme-sample-heights">{heights}</p>
+                <p class="theme-sample-row theme-sample-code">{code}</p>
                 <p class="theme-sample-row theme-sample-lines">{lines}</p>
             </div>
         </div>

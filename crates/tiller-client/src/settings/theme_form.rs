@@ -23,6 +23,15 @@ const STATES: [Token; 5] = [
     Token::Cool,
 ];
 const HEIGHTS: [Token; 3] = [Token::Low, Token::Level, Token::High];
+const CODE: [Token; 7] = [
+    Token::Movement,
+    Token::Extrusion,
+    Token::Macros,
+    Token::Numbers,
+    Token::Texts,
+    Token::Marks,
+    Token::Templates,
+];
 const LINES: [Token; 6] = [
     Token::Line(0),
     Token::Line(1),
@@ -51,11 +60,12 @@ impl ThemeForm {
     pub const NOT_A_COLOUR: &str = "Written as #rrggbb";
     pub const SAVE: &str = "Save";
     pub const BACK: &str = "Back";
-    pub const GROUPS: [(&str, &[Token]); 5] = [
+    pub const GROUPS: [(&str, &[Token]); 6] = [
         ("Surfaces", &SURFACES),
         ("Words and what can be pressed", &WORDS),
         ("States", &STATES),
         ("The bed", &HEIGHTS),
+        ("Code", &CODE),
         ("Charts", &LINES),
     ];
 

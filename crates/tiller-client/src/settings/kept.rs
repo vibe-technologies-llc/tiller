@@ -2,9 +2,14 @@ use std::collections::BTreeMap;
 
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
+use tiller_gcode::check::{OwnTest, Tests};
 use tiller_theme::{Theme, built_in};
 
-use super::{Preset, id_of, theme};
+use super::{
+    Preset,
+    checks::{id_of_a_test, kept_tests},
+    id_of, theme,
+};
 use crate::{
     Units,
     dashboard::{DASHBOARD, DashboardLayout},
@@ -16,6 +21,9 @@ const THEMES: &str = "themes";
 const PRESETS: &str = "presets";
 const UNITS: &str = "units";
 const PALETTE: &str = "palette";
+const CHECKS: &str = "checks";
+const SWITCHED_OFF: &str = "switched_off";
+const OWN: &str = "own";
 
 pub(super) const TEMPERATURE: &str = "temperature";
 pub(super) const CLOCK: &str = "clock";
@@ -29,6 +37,7 @@ pub(crate) struct KeptSettings {
     presets: BTreeMap<String, Preset>,
     units: Units,
     dashboard: DashboardLayout,
+    tests: Tests,
 }
 
 impl KeptSettings {
@@ -45,6 +54,7 @@ impl KeptSettings {
                 week: known(&units[WEEK]),
             },
             dashboard: DashboardLayout::read(&raw[DASHBOARD]),
+            tests: kept_tests(&raw[CHECKS]),
             raw,
         }
     }
@@ -74,6 +84,10 @@ impl KeptSettings {
 
     pub fn dashboard(&self) -> &DashboardLayout {
         &self.dashboard
+    }
+
+    pub fn tests(&self) -> &Tests {
+        &self.tests
     }
 
     pub(super) fn has_a_theme_at(&self, id: &str) -> bool {
@@ -152,6 +166,22 @@ impl KeptSettings {
 
     pub(super) fn put_unit(name: &str, value: Value) -> Write {
         Drawer::Settings.put(&[UNITS, name], value)
+    }
+
+    pub(super) fn switch_off(check: &str) -> Write {
+        Drawer::Settings.put(&[CHECKS, SWITCHED_OFF, check], json!(true))
+    }
+
+    pub(super) fn switch_on(check: &str) -> Write {
+        Drawer::Settings.clear(&[CHECKS, SWITCHED_OFF, check])
+    }
+
+    pub(super) fn put_test(test: &OwnTest) -> Write {
+        Drawer::Settings.put(&[CHECKS, OWN, &id_of_a_test(test)], json!(test))
+    }
+
+    pub(super) fn remove_test(test: &OwnTest) -> Write {
+        Drawer::Settings.clear(&[CHECKS, OWN, &id_of_a_test(test)])
     }
 }
 

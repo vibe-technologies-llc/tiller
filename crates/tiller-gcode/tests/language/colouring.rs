@@ -262,3 +262,31 @@ fn a_macros_line_shows_its_templates_and_every_instruction_between_them() {
         ],
     );
 }
+
+proptest! {
+    #[test]
+    fn what_came_before_a_settled_line_makes_no_difference_after_it(
+        lines in vec(line(), 1..12),
+        settled in line().prop_filter("a comment settles nothing", |line| {
+            LineState::is_settled_by(line.as_bytes())
+        }),
+    ) {
+        let before = lines
+            .iter()
+            .fold(LineState::FILE, |state, line| state.after(line.as_bytes()));
+
+        prop_assert_eq!(before.after(settled.as_bytes()), LineState::FILE);
+    }
+}
+
+#[test]
+fn a_comment_settles_nothing_since_it_may_be_a_line_of_a_picture() {
+    let begun = LineState::FILE.after(b"; thumbnail begin 32x32 100\n");
+
+    assert!(!LineState::is_settled_by(b"  ; iVBORw0KGgo\n"));
+    assert!(LineState::is_settled_by(b"G28 ; home\n"));
+    assert!(LineState::is_settled_by(b""));
+
+    assert_ne!(begun, LineState::FILE);
+    assert_eq!(begun.after(b"G28 ; home\n"), LineState::FILE);
+}

@@ -19,11 +19,18 @@ pub enum Token {
     Low,
     Level,
     High,
+    Movement,
+    Extrusion,
+    Macros,
+    Numbers,
+    Texts,
+    Marks,
+    Templates,
     Line(usize),
 }
 
 impl Token {
-    pub const ALL: [Self; 17 + LINES] = [
+    pub const ALL: [Self; 24 + LINES] = [
         Self::Ground,
         Self::Panel,
         Self::Raised,
@@ -41,6 +48,13 @@ impl Token {
         Self::Low,
         Self::Level,
         Self::High,
+        Self::Movement,
+        Self::Extrusion,
+        Self::Macros,
+        Self::Numbers,
+        Self::Texts,
+        Self::Marks,
+        Self::Templates,
         Self::Line(0),
         Self::Line(1),
         Self::Line(2),
@@ -70,6 +84,13 @@ impl Palette {
             Token::Low => self.low,
             Token::Level => self.level,
             Token::High => self.high,
+            Token::Movement => self.movement,
+            Token::Extrusion => self.extrusion,
+            Token::Macros => self.macros,
+            Token::Numbers => self.numbers,
+            Token::Texts => self.texts,
+            Token::Marks => self.marks,
+            Token::Templates => self.templates,
             Token::Line(line) => self.lines[line % LINES],
         }
     }
@@ -93,6 +114,13 @@ impl Palette {
             Token::Low => &mut self.low,
             Token::Level => &mut self.level,
             Token::High => &mut self.high,
+            Token::Movement => &mut self.movement,
+            Token::Extrusion => &mut self.extrusion,
+            Token::Macros => &mut self.macros,
+            Token::Numbers => &mut self.numbers,
+            Token::Texts => &mut self.texts,
+            Token::Marks => &mut self.marks,
+            Token::Templates => &mut self.templates,
             Token::Line(line) => &mut self.lines[line % LINES],
         };
 

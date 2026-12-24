@@ -3,7 +3,7 @@ use crate::{Colour, Palette, Token};
 const READABLE: f64 = 4.5;
 const SEEN: f64 = 3.0;
 const SURFACES: [Token; 4] = [Token::Ground, Token::Panel, Token::Raised, Token::Hover];
-const INKS: [Token; 8] = [
+const INKS: [Token; 15] = [
     Token::Text,
     Token::Muted,
     Token::Accent,
@@ -12,6 +12,13 @@ const INKS: [Token; 8] = [
     Token::Danger,
     Token::Heat,
     Token::Cool,
+    Token::Movement,
+    Token::Extrusion,
+    Token::Macros,
+    Token::Numbers,
+    Token::Texts,
+    Token::Marks,
+    Token::Templates,
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq)]

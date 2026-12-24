@@ -1,5 +1,5 @@
 use gpui::{App, BoxShadow, Global, Rgba, Styled, Window, WindowAppearance, px, rgb};
-use tiller_client::{ConsoleInk, Tone};
+use tiller_client::{CodeInk, ConsoleInk, Tone};
 use tiller_theme::{Colour, HEIGHTS, LINES, Theme};
 
 const BACKDROP: f32 = 0.8;
@@ -53,6 +53,23 @@ impl From<&Theme> for HeightColours {
             shades: theme.palette.heights(),
             ink: theme.palette.height_ink(),
         }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CodeColours([Rgba; CodeInk::ALL.len()]);
+
+impl Global for CodeColours {}
+
+impl CodeColours {
+    pub fn ink(self, ink: CodeInk) -> Rgba {
+        self.0[ink as usize]
+    }
+}
+
+impl From<&Theme> for CodeColours {
+    fn from(theme: &Theme) -> Self {
+        Self(CodeInk::ALL.map(|ink| paint(theme.palette.colour(ink.token()))))
     }
 }
 
@@ -120,12 +137,16 @@ impl Skin {
 
 pub fn wear(theme: &Theme, cx: &mut App) {
     let (skin, heights) = (Skin::from(theme), HeightColours::from(theme));
+    let code = CodeColours::from(theme);
 
-    let is_worn = cx.try_global() == Some(&skin) && cx.try_global() == Some(&heights);
+    let is_worn = cx.try_global() == Some(&skin)
+        && cx.try_global() == Some(&heights)
+        && cx.try_global() == Some(&code);
 
     if !is_worn {
         cx.set_global(skin);
         cx.set_global(heights);
+        cx.set_global(code);
         cx.refresh_windows();
     }
 }

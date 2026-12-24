@@ -37,6 +37,13 @@ pub struct Palette {
     pub low: Colour,
     pub level: Colour,
     pub high: Colour,
+    pub movement: Colour,
+    pub extrusion: Colour,
+    pub macros: Colour,
+    pub numbers: Colour,
+    pub texts: Colour,
+    pub marks: Colour,
+    pub templates: Colour,
     pub lines: [Colour; LINES],
 }
 
@@ -59,6 +66,13 @@ struct WrittenPalette {
     low: Option<Colour>,
     level: Option<Colour>,
     high: Option<Colour>,
+    movement: Option<Colour>,
+    extrusion: Option<Colour>,
+    macros: Option<Colour>,
+    numbers: Option<Colour>,
+    texts: Option<Colour>,
+    marks: Option<Colour>,
+    templates: Option<Colour>,
     lines: Option<[Colour; LINES]>,
 }
 
@@ -115,6 +129,8 @@ impl Theme {
 impl From<WrittenPalette> for Palette {
     fn from(written: WrittenPalette) -> Self {
         let WrittenPalette {
+            text,
+            accent,
             heat,
             cool,
             warning,
@@ -130,9 +146,9 @@ impl From<WrittenPalette> for Palette {
             raised: written.raised,
             hover: written.hover,
             border: written.border,
-            text: written.text,
+            text,
             muted,
-            accent: written.accent,
+            accent,
             accent_ink: written.accent_ink,
             good,
             warning,
@@ -142,11 +158,24 @@ impl From<WrittenPalette> for Palette {
             low: written.low.unwrap_or(cool),
             level: written.level.unwrap_or(muted),
             high: written.high.unwrap_or(heat),
+            movement: written.movement.unwrap_or(good),
+            extrusion: written.extrusion.unwrap_or(half_way(heat, danger)),
+            macros: written
+                .macros
+                .unwrap_or(half_way(accent, danger).towards(text, 0.25)),
+            numbers: written.numbers.unwrap_or(half_way(text, warning)),
+            texts: written.texts.unwrap_or(half_way(text, good)),
+            marks: written.marks.unwrap_or(half_way(cool, good)),
+            templates: written.templates.unwrap_or(warning),
             lines: written
                 .lines
                 .unwrap_or([heat, cool, warning, danger, good, muted]),
         }
     }
+}
+
+fn half_way(one: Colour, other: Colour) -> Colour {
+    one.towards(other, 0.5)
 }
 
 impl Palette {
@@ -175,7 +204,7 @@ impl Palette {
         }
     }
 
-    pub fn tokens(&self) -> [(&'static str, Colour); 17] {
+    pub fn tokens(&self) -> [(&'static str, Colour); 24] {
         [
             ("ground", self.ground),
             ("panel", self.panel),
@@ -194,6 +223,13 @@ impl Palette {
             ("low", self.low),
             ("level", self.level),
             ("high", self.high),
+            ("movement", self.movement),
+            ("extrusion", self.extrusion),
+            ("macros", self.macros),
+            ("numbers", self.numbers),
+            ("texts", self.texts),
+            ("marks", self.marks),
+            ("templates", self.templates),
         ]
     }
 }

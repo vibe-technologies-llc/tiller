@@ -1,6 +1,9 @@
+use tiller_gcode::check::{Check, OwnTest};
 use tiller_theme::Theme;
 
-use super::{Preset, SettingsReason, UnitChoice, first_free, id_of, kept::KeptSettings};
+use super::{
+    Preset, SettingsReason, UnitChoice, checks::switch, first_free, id_of, kept::KeptSettings,
+};
 use crate::{Action, DashboardDeed, Effect, Offer, Question, Reason, Session, kept::Write};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -13,6 +16,9 @@ pub enum SettingsDeed {
     TakeOver(Vec<Preset>),
     Measure(UnitChoice),
     Arrange(DashboardDeed),
+    SwitchCheck { check: Check, on: bool },
+    KeepTest(OwnTest),
+    DeleteTest(OwnTest),
 }
 
 impl SettingsDeed {
@@ -31,6 +37,10 @@ impl SettingsDeed {
             Self::TakeOver(_) => "Take them over".to_owned(),
             Self::Measure(choice) => choice.label().to_owned(),
             Self::Arrange(deed) => deed.label(),
+            Self::SwitchCheck { check, on: true } => format!("Check {}", check.title()),
+            Self::SwitchCheck { check, on: false } => format!("Do not check {}", check.title()),
+            Self::KeepTest(test) => format!("The test {}", test.title()),
+            Self::DeleteTest(test) => format!("Delete the test {}", test.title()),
         }
     }
 
@@ -92,6 +102,16 @@ impl SettingsDeed {
             Self::TakeOver(presets) => take_over(kept, presets)?,
             Self::Measure(choice) => vec![choice.write()],
             Self::Arrange(deed) => vec![deed.write(kept.dashboard())?],
+            Self::SwitchCheck { check, on } => switch(*check, *on).into_iter().collect(),
+            Self::KeepTest(test) => vec![KeptSettings::put_test(test)],
+
+            Self::DeleteTest(test) => {
+                if !kept.tests().own.contains(test) {
+                    return Err(Reason::NoSuchFile(test.title()));
+                }
+
+                vec![KeptSettings::remove_test(test)]
+            }
         })
     }
 

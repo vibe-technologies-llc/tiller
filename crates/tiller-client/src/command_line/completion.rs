@@ -16,8 +16,8 @@ pub struct Completion {
     pub name: String,
     pub words: String,
     pub found: Range<usize>,
-    pub(super) replaces: Range<usize>,
-    pub(super) writes: String,
+    pub(crate) replaces: Range<usize>,
+    pub(crate) writes: String,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -140,7 +140,7 @@ fn written(command: &KnownCommand) -> String {
     }
 }
 
-fn best<'a, T>(
+pub(crate) fn best<'a, T>(
     offered: impl Iterator<Item = &'a T>,
     query: &str,
     name: impl Fn(&T) -> &str,

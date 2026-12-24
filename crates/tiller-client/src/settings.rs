@@ -1,3 +1,4 @@
+mod checks;
 mod deed;
 mod kept;
 mod look;
@@ -10,9 +11,11 @@ mod theme;
 mod theme_form;
 mod unit_choice;
 
+use tiller_gcode::check::Tests;
 use tiller_theme::{Theme, built_in, default_theme};
 
 pub use self::{
+    checks::{CheckRow, OwnTestForm, OwnTestKind, OwnTestRow},
     deed::SettingsDeed,
     look::{Look, ThemeChoice},
     offered_preset::OfferedPreset,
@@ -56,6 +59,11 @@ impl Settings {
 
     pub fn theme(&self, id: &str) -> Option<Theme> {
         built_in(id).or_else(|| self.kept()?.themes().get(id).cloned())
+    }
+
+    pub fn tests(&self) -> Tests {
+        self.kept()
+            .map_or_else(Tests::default, |kept| kept.tests().clone())
     }
 
     pub(crate) fn kept(&self) -> Option<&KeptSettings> {

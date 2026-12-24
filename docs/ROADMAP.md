@@ -74,16 +74,17 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   pretended one in Firefox. **Done when**, with the owner present, an iPhone in Safari shows the console's line with its newest
   lines and the stop above the open keyboard, also after the page was dragged, a temperature field low on the dashboard stays in
   sight, closing the keyboard gives the whole page back, and pinching does not squeeze it.
-- **[L] The G-code editor.** Over `tiller_gcode::language` (`gcode-language.md`) and `tiller_gcode::check`
-  (`gcode-check.md`): highlighting, formatting, what the instruction, parameter or feature under the cursor means, the
-  search by meaning with a press that puts the instruction in, the printer's own macros among them. Mistakes are marked
-  while typing, and the checks run before saving, with the owner's own tests, each of which can be turned off and is
-  kept with the settings. For G-code files and for the `gcode:` of a macro. The theme needs colours for it first: it has
-  `heat`, `cool`, `warning` and `danger`, but none for movement, extrusion, macros, numbers, texts, comments, marks of a
-  slicer and templates, and `accent` is only for what can be pressed. In both. **Done when** a stranger to G-code finds
+- **[L] The G-code editor, drawn.** Everything but the views is there: `Editor` in `tiller-client`, and `editor.md` says how a view
+  drives it, with the colours in both theme editors. Left are its page in the website and in the desktop app: the lines with
+  caret, selection and an input method, finding, suggestions, the explanation, "What should happen?", the list of mistakes, saving
+  with its questions, the way in from the menu of a file and from a macro, and the page of the settings for the checks and the
+  owner's own tests (`CheckRow`, `OwnTestRow`, `OwnTestForm`). In both. **Done when** a stranger to G-code finds
   how to wait for the bed, puts it into a file and saves it, and a 100 MB file opens without the window freezing, and
   600 °C typed for 60 is caught before it is saved.
-- **[S] [needs: The G-code editor] A macro tried out from an editor.** `tillerd` tries a macro out and answers with what it comes out as
+- **[S] The owner's checks before a print too.** What is switched off and the owner's own tests count in the editor only; `tillerd`
+  checks every file with `Tests::default()`. **Done when** the question before a print tells what an own test finds, leaves out what is
+  switched off, and a change of either checks the files anew.
+- **[S] [needs: The G-code editor, drawn] A macro tried out from an editor.** `tillerd` tries a macro out and answers with what it comes out as
   and what the checks find (`tiller.macros.try_out`), but no app asks yet. The website's editor asks it; beside a
   stock Moonraker it checks the text only as it stands and says so. **Done when** a macro whose `G1 Z` comes out past the
   end of the axis is told in both apps.

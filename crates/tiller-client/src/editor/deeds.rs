@@ -1,0 +1,234 @@
+use std::time::Duration;
+
+use super::{
+    Editor, EditorReason, Formatting, ShownSaving, Stage, reading::Origin, saving::Target,
+    subject::Subject,
+};
+use crate::{Action, FilePath, Question, Reason, Session, action::server_listens};
+
+#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
+pub enum EditorDeed {
+    Save,
+    Undo,
+    Redo,
+    Format,
+    CheckAll,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ShownEditorDeed {
+    pub deed: EditorDeed,
+    pub label: &'static str,
+    pub letter: Option<char>,
+    pub needs_shift: bool,
+    pub refused: Option<String>,
+}
+
+impl EditorDeed {
+    pub const ALL: [Self; 5] = [
+        Self::Save,
+        Self::Undo,
+        Self::Redo,
+        Self::Format,
+        Self::CheckAll,
+    ];
+
+    fn label(self, has_a_selection: bool) -> &'static str {
+        match self {
+            Self::Save => "Save",
+            Self::Undo => "Undo",
+            Self::Redo => "Redo",
+            Self::Format if has_a_selection => "Tidy up the lines chosen",
+            Self::Format => "Tidy up",
+            Self::CheckAll => "Check the whole text",
+        }
+    }
+
+    fn letter(self) -> Option<char> {
+        match self {
+            Self::Save => Some('s'),
+            Self::Undo | Self::Redo => Some('z'),
+            Self::Format | Self::CheckAll => None,
+        }
+    }
+}
+
+impl Editor {
+    pub fn deeds(&self, session: &Session) -> Vec<ShownEditorDeed> {
+        let has_a_selection = self.manuscript.caret().has_a_selection();
+
+        EditorDeed::ALL
+            .into_iter()
+            .map(|deed| ShownEditorDeed {
+                deed,
+                label: deed.label(has_a_selection),
+                letter: deed.letter(),
+                needs_shift: deed == EditorDeed::Redo,
+                refused: self.refuses(deed, session).map(|reason| reason.to_string()),
+            })
+            .collect()
+    }
+
+    pub fn refuses(&self, deed: EditorDeed, session: &Session) -> Option<Reason> {
+        if !self.is_open() {
+            return Some(EditorReason::StillArriving.into());
+        }
+
+        let is_known = self.language().is_known();
+        let is_checked = self.mistakes.is_checked_whole(self.manuscript.revision());
+
+        let reason = match deed {
+            EditorDeed::Save => return self.refuses_to_save(session),
+
+            EditorDeed::Undo => {
+                (!self.manuscript.can_undo()).then_some(EditorReason::NothingToUndo)
+            }
+
+            EditorDeed::Redo => {
+                (!self.manuscript.can_redo()).then_some(EditorReason::NothingToRedo)
+            }
+
+            EditorDeed::Format | EditorDeed::CheckAll if !is_known => {
+                Some(EditorReason::NotExplained)
+            }
+
+            EditorDeed::Format => (!matches!(self.formatting, Formatting::Nothing))
+                .then_some(EditorReason::BeingFormatted),
+
+            EditorDeed::CheckAll => {
+                (self.mistakes.whole.is_some() && !is_checked).then_some(EditorReason::BeingChecked)
+            }
+        };
+
+        reason.map(Reason::from)
+    }
+
+    fn origin(&self) -> Option<&Origin> {
+        match &self.stage {
+            Stage::Open { origin, .. } => Some(origin),
+            _ => None,
+        }
+    }
+
+    fn refuses_to_save(&self, session: &Session) -> Option<Reason> {
+        if !self.is_unsaved() {
+            return Some(EditorReason::NothingToSave.into());
+        }
+
+        self.refuses_to_write(&self.origin()?.path, session)
+    }
+
+    fn refuses_to_write(&self, path: &FilePath, session: &Session) -> Option<Reason> {
+        if self.saving.is_busy() {
+            return Some(EditorReason::BeingSaved.into());
+        }
+
+        if let Err(reason) = server_listens(session.phase()) {
+            return Some(reason);
+        }
+
+        if session.file_in_print().as_ref() == Some(path) {
+            return Some(Reason::BeingPrinted(path.name().to_owned()));
+        }
+
+        path.parent()
+            .and_then(|folder| session.refuses_files_in(&folder))
+    }
+
+    pub fn press(&mut self, deed: EditorDeed, session: &Session) -> Result<(), Reason> {
+        if let Some(reason) = self.refuses(deed, session) {
+            return Err(reason);
+        }
+
+        match deed {
+            EditorDeed::Undo => self.undo(),
+            EditorDeed::Redo => self.redo(),
+            EditorDeed::Format => self.format(),
+            EditorDeed::CheckAll => self.check_all(),
+
+            EditorDeed::Save => {
+                if let Some(path) = self.origin().map(|origin| origin.path.clone()) {
+                    self.saving.begin(Target {
+                        path,
+                        is_another: false,
+                    });
+                }
+            }
+        }
+
+        Ok(())
+    }
+
+    pub fn save_as(&mut self, name: &str, session: &Session) -> Result<(), Reason> {
+        let Some(Subject::Gcode(path)) = &self.subject else {
+            return Err(Reason::UnfitName(name.to_owned()));
+        };
+
+        if !self.is_open() {
+            return Err(EditorReason::StillArriving.into());
+        }
+
+        let name = name.trim();
+        let another = path
+            .parent()
+            .and_then(|folder| folder.join(name))
+            .filter(FilePath::has_toolpaths)
+            .ok_or_else(|| Reason::UnfitName(name.to_owned()))?;
+
+        if another == *path {
+            return Err(Reason::SameName);
+        }
+
+        if let Some(reason) = self.refuses_to_write(&another, session) {
+            return Err(reason);
+        }
+
+        self.saving.begin(Target {
+            path: another,
+            is_another: true,
+        });
+
+        Ok(())
+    }
+
+    pub fn is_waiting_to_be_checked(&self) -> bool {
+        self.saving.is_checking()
+    }
+
+    pub fn save_without_the_check(&mut self, session: &Session) {
+        if let Some(target) = self.saving.target_once_checked() {
+            self.look_before_saving(session, target);
+        }
+    }
+
+    pub fn call_off_saving(&mut self) {
+        if self.saving.is_checking() || self.saving.question().is_some() {
+            self.saving.call_off();
+        }
+    }
+
+    pub fn saving(&self, now: Duration) -> Option<ShownSaving> {
+        self.saving.shown(now)
+    }
+
+    pub fn question(&self) -> Option<Question> {
+        self.saving.question()
+    }
+
+    pub fn answer(&mut self, is_agreed: bool, session: &Session) {
+        let is_about_findings = self.saving.asks_about_findings();
+
+        if let Some(target) = self.saving.answer(is_agreed) {
+            self.look_before_saving(session, target);
+        } else if is_about_findings {
+            self.go_to_the_worst_mistake();
+        }
+    }
+
+    pub fn after_saving(&self) -> Option<Action> {
+        let is_saved = self.saving.is_done() && !self.is_unsaved();
+
+        (is_saved && matches!(self.subject, Some(Subject::Macro { .. })))
+            .then_some(Action::RestartKlipper)
+    }
+}

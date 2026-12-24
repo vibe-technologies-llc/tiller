@@ -37,6 +37,13 @@ pub const GLACIER: BuiltIn = BuiltIn {
         low: Colour::hex(0x00b7_9bff),
         level: Colour::hex(0x007d_7d7d),
         high: Colour::hex(0x00ff_ab3d),
+        movement: Colour::hex(0x00ad_eca3),
+        extrusion: Colour::hex(0x00c2_8096),
+        macros: Colour::hex(0x00b2_7aee),
+        numbers: Colour::hex(0x00e5_cb44),
+        texts: Colour::hex(0x006b_ba7b),
+        marks: Colour::hex(0x0067_e6c8),
+        templates: Colour::hex(0x00e3_74d1),
         lines: [
             Colour::hex(0x00e7_6624),
             Colour::hex(0x0000_a888),
@@ -69,6 +76,13 @@ pub const MIDNIGHT: BuiltIn = BuiltIn {
         low: Colour::hex(0x00b0_93ff),
         level: Colour::hex(0x0076_7676),
         high: Colour::hex(0x00f9_a335),
+        movement: Colour::hex(0x00ab_f09a),
+        extrusion: Colour::hex(0x00bd_7388),
+        macros: Colour::hex(0x009f_69eb),
+        numbers: Colour::hex(0x00e3_c22d),
+        texts: Colour::hex(0x0054_c158),
+        marks: Colour::hex(0x0062_e2c4),
+        templates: Colour::hex(0x00e6_68d5),
         lines: [
             Colour::hex(0x00e7_6624),
             Colour::hex(0x0000_a888),
@@ -101,6 +115,13 @@ pub const FJORD: BuiltIn = BuiltIn {
         low: Colour::hex(0x00cc_b4ff),
         level: Colour::hex(0x0084_959c),
         high: Colour::hex(0x00ff_b65c),
+        movement: Colour::hex(0x0090_c73d),
+        extrusion: Colour::hex(0x00d7_9cac),
+        macros: Colour::hex(0x00bc_a0f2),
+        numbers: Colour::hex(0x00e3_c921),
+        texts: Colour::hex(0x0096_e78b),
+        marks: Colour::hex(0x0063_e4c5),
+        templates: Colour::hex(0x00ce_9fd3),
         lines: [
             Colour::hex(0x00ee_7034),
             Colour::hex(0x0000_ac8c),
@@ -133,6 +154,13 @@ pub const SNOWFIELD: BuiltIn = BuiltIn {
         low: Colour::hex(0x00a4_8ade),
         level: Colour::hex(0x00d3_dbe5),
         high: Colour::hex(0x00e3_9234),
+        movement: Colour::hex(0x0036_461c),
+        extrusion: Colour::hex(0x0088_1761),
+        macros: Colour::hex(0x0070_0acc),
+        numbers: Colour::hex(0x0030_260e),
+        texts: Colour::hex(0x0020_7403),
+        marks: Colour::hex(0x0005_4234),
+        templates: Colour::hex(0x007a_0696),
         lines: [
             Colour::hex(0x00d9_541a),
             Colour::hex(0x0000_907a),
@@ -160,7 +188,7 @@ pub fn built_in(name: &str) -> Option<Theme> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{HEIGHTS, ThemeError};
+    use crate::{HEIGHTS, ThemeError, Token};
 
     const SIGHTS: [(&str, [[f64; 3]; 3]); 4] = [
         (
@@ -250,6 +278,87 @@ mod tests {
                     );
                 }
             }
+        }
+    }
+
+    #[test]
+    fn what_stands_side_by_side_in_code_is_told_apart_also_when_colour_blind() {
+        const NAMES: [Token; 6] = [
+            Token::Movement,
+            Token::Extrusion,
+            Token::Macros,
+            Token::Heat,
+            Token::Cool,
+            Token::Text,
+        ];
+        const VALUES: [Token; 4] = [Token::Numbers, Token::Texts, Token::Templates, Token::Text];
+        const COMMENTS: [Token; 2] = [Token::Marks, Token::Muted];
+
+        for theme in BUILT_IN {
+            for beside_each_other in [&NAMES[..], &VALUES, &COMMENTS] {
+                for (index, one) in beside_each_other.iter().enumerate() {
+                    for other in &beside_each_other[..index] {
+                        for (sight, matrix) in SIGHTS {
+                            let [first, second] = [one, other]
+                                .map(|token| seen(theme.palette.colour(*token), matrix));
+
+                            let distance = distance(first, second);
+
+                            assert!(
+                                distance >= 14.0,
+                                "{}, {sight}: {one:?} and {other:?} are {distance:.1} apart",
+                                theme.name
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn nothing_in_code_looks_like_what_can_be_pressed() {
+        for theme in BUILT_IN {
+            for token in [
+                Token::Movement,
+                Token::Extrusion,
+                Token::Macros,
+                Token::Numbers,
+                Token::Texts,
+                Token::Marks,
+                Token::Templates,
+            ] {
+                let [ink, accent] = [token, Token::Accent]
+                    .map(|token| seen(theme.palette.colour(token), SIGHTS[0].1));
+
+                assert!(distance(ink, accent) >= 25.0, "{}, {token:?}", theme.name);
+            }
+        }
+    }
+
+    #[test]
+    fn a_theme_from_before_there_was_an_editor_gets_colours_for_code_that_read() {
+        const FOR_CODE: [&str; 7] = [
+            "movement =",
+            "extrusion =",
+            "macros =",
+            "numbers =",
+            "texts =",
+            "marks =",
+            "templates =",
+        ];
+
+        for theme in BUILT_IN {
+            let written = theme.theme().to_toml().unwrap();
+            let is_for_code = |line: &&str| FOR_CODE.iter().any(|token| line.starts_with(token));
+
+            let older: Vec<&str> = written.lines().filter(|line| !is_for_code(line)).collect();
+
+            let older = Theme::from_toml(&older.join("\n")).unwrap();
+
+            assert_eq!(written.lines().filter(is_for_code).count(), FOR_CODE.len());
+            assert_eq!(older.palette.movement, theme.palette.good);
+            assert_eq!(older.palette.faint(), [], "{}", theme.name);
         }
     }
 

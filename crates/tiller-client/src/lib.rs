@@ -12,6 +12,7 @@ mod console;
 mod credential;
 mod dashboard;
 mod dial;
+mod editor;
 mod error;
 mod facts;
 mod file_check;
@@ -93,6 +94,13 @@ pub use self::{
         DashboardDeed, DropPlace, OfferedCardDeed, ShownDashboard,
     },
     dial::Dial,
+    editor::{
+        CaretStep, CodeInk, CodeLanguage, Direction, Editor, EditorBlank, EditorDeed,
+        EditorKnowledge, EditorReason, EditorRoom, EditorTask, EditorWork, Errand as EditorErrand,
+        ErrandResult, ErrandRun, Fetch, FetchId, FoundInstruction, InkSpan, InputWindow, Removal,
+        Scroll, Search, SendId, Sending, ShownEditorDeed, ShownExplanation, ShownMistake,
+        ShownParameter, ShownRow, ShownSaving, Subject, Suggestions, Text, Thumb, Underline,
+    },
     error::{CloudflareError, SessionError},
     facts::Section,
     files::{
@@ -147,9 +155,9 @@ pub use self::{
     scale::{Misfit, Scale},
     session::{Known, Phase, Remembered, Session},
     settings::{
-        Look, OfferedPreset, Preset, PresetForm, PresetRow, Settings, SettingsDeed, SettingsReason,
-        ShownThemes, ThemeChoice, ThemeDeed, ThemeForm, ThemeRow, UnitChoice, file_name_of_a_theme,
-        take_in_a_theme,
+        CheckRow, Look, OfferedPreset, OwnTestForm, OwnTestKind, OwnTestRow, Preset, PresetForm,
+        PresetRow, Settings, SettingsDeed, SettingsReason, ShownThemes, ThemeChoice, ThemeDeed,
+        ThemeForm, ThemeRow, UnitChoice, file_name_of_a_theme, take_in_a_theme,
     },
     setup::{
         KampRow, KlipperSetup, LineKind, SetupBlank, SetupHead, SetupHint, SetupReason, SetupRow,

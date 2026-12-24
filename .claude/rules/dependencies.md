@@ -42,6 +42,7 @@ paths:
 | Fetching the keys of Cloudflare Access | `hyper`, `hyper-util` | `axum` brings both; the answer may come in chunks, which `httparse` alone does not undo |
 | Comparing secrets | `subtle` | In constant time |
 | Templates of macros | `minijinja`, `minijinja-contrib` with `pycompat` | Pure Rust, close to the Jinja2 Klipper uses, and the latter brings Python's methods on texts |
+| Finding text, and where a character ends, in the editor | `memchr`, `unicode-segmentation` | Pure Rust, 8 and 37 KB of wasm. The text itself is our own: `ropey` and `crop` hold UTF-8 only (`editor.md`) |
 | Randomness | `getrandom` | The system's own, no generator between |
 | Being found, and finding, over mDNS | `mdns-sd` with `async` alone | Pure Rust, looks after conflicts of names and networks that change, one thread in `tillerd` and one in the open dialog, under a megabyte. `libmdns` only announces, and `zeroconf` binds Avahi and Bonjour |
 | Outgoing TLS | `rustls` with `ring` | `graviola` needs AES instructions a Pi 4 lacks; `aws-lc` is a heavier C build |

@@ -2,11 +2,11 @@ use std::{cell::RefCell, rc::Rc, time::Duration};
 
 use serde_json::{Value, json};
 use tiller_client::{
-    Action, Arranging, CardRow, Clock, ColumnWidth, DashboardCard, DashboardColumn, DashboardDeed,
-    Degrees, DropPlace, FirstDay, JobCard, Look, Offer, OfferedPreset, PresetForm, PresetRow,
-    Reason, Session, SessionOptions, SettingsDeed, SettingsReason, ShownDashboard,
-    ShownTemperature, ShownThemes, ThemeChoice, ThemeForm, ThemeRow, Thermal, Topic, UnitChoice,
-    file_name_of_a_theme, take_in_a_theme,
+    Action, Arranging, CardRow, CheckRow, Clock, ColumnWidth, DashboardCard, DashboardColumn,
+    DashboardDeed, Degrees, DropPlace, FirstDay, JobCard, Look, Offer, OfferedPreset, OwnTestForm,
+    OwnTestKind, OwnTestRow, PresetForm, PresetRow, Reason, Session, SessionOptions, SettingsDeed,
+    SettingsReason, ShownDashboard, ShownTemperature, ShownThemes, ThemeChoice, ThemeForm,
+    ThemeRow, Thermal, Topic, UnitChoice, file_name_of_a_theme, take_in_a_theme,
 };
 use tiller_protocol::calls::server::ClientKind;
 use tiller_theme::{Colour, Scheme, Theme, Token, default_theme};
@@ -1051,4 +1051,100 @@ fn nothing_is_arranged_before_the_settings_are_read() {
     bench = bench.open();
 
     assert_eq!(arranging(&bench).refused, None);
+}
+
+#[test]
+fn what_is_checked_is_chosen_in_one_app_for_the_editor_of_every_other() {
+    let database = database(json!({"tiller_settings": {"checks": {
+        "switched_off": {"from_a_newer_app": true},
+        "own": {"colour": {"from_a_newer_app": 5}}
+    }}}));
+    let mut here = Bench::beside(&database).open();
+
+    let filament = |bench: &Bench| {
+        CheckRow::all(&bench.session)
+            .into_iter()
+            .find(|row| row.title == "Too much filament")
+            .unwrap()
+    };
+
+    assert!(filament(&here).is_on);
+
+    here.press(&filament(&here).press).unwrap();
+
+    let there = Bench::beside(&database).open();
+
+    assert!(!filament(&there).is_on);
+    assert_eq!(
+        CheckRow::all(&there.session)
+            .iter()
+            .filter(|row| !row.is_on)
+            .count(),
+        1
+    );
+
+    here.press(&filament(&here).press).unwrap();
+
+    assert!(filament(&here).is_on);
+    assert_eq!(
+        database.borrow()["tiller_settings"]["checks"],
+        json!({
+            "switched_off": {"from_a_newer_app": true},
+            "own": {"colour": {"from_a_newer_app": 5}}
+        })
+    );
+}
+
+#[test]
+fn a_test_of_ones_own_is_kept_once_for_each_kind_and_deleted_again() {
+    let database = empty();
+    let mut bench = Bench::beside(&database).open();
+    let mut form = OwnTestForm::default();
+
+    let titles = |bench: &Bench| {
+        OwnTestRow::all(&bench.session)
+            .into_iter()
+            .map(|row| row.title)
+            .collect::<Vec<_>>()
+    };
+
+    form.type_text("hot".to_owned());
+
+    assert_eq!(form.problem(&bench.session), None);
+    assert_eq!(form.enter(&bench.session), None);
+    assert_eq!(
+        form.problem(&bench.session).as_deref(),
+        Some("Not a number")
+    );
+
+    for highest in ["260", "250,5"] {
+        form.type_text(highest.to_owned());
+
+        let action = form.enter(&bench.session).unwrap();
+
+        bench.press(&action).unwrap();
+    }
+
+    form.choose(OwnTestKind::Never);
+    form.type_text(" save_config ".to_owned());
+
+    let action = form.enter(&bench.session).unwrap();
+
+    bench.press(&action).unwrap();
+
+    assert_eq!(
+        titles(&bench),
+        ["Never SAVE_CONFIG", "Nozzle at most 250.5 °C"]
+    );
+
+    form.type_text("G28 X".to_owned());
+
+    assert_eq!(form.enter(&bench.session), None);
+
+    let first = OwnTestRow::all(&bench.session).remove(0);
+
+    bench.press(&first.deletion).unwrap();
+
+    assert_eq!(titles(&bench), ["Nozzle at most 250.5 °C"]);
+    assert!(bench.press(&first.deletion).is_err());
 }

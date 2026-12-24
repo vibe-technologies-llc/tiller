@@ -267,9 +267,9 @@ browser has every control someone in the native app has.
 
 # The settings
 
-- **Themes, presets and units are kept in the server's database**, in the namespace `tiller_settings`, so every app has them, also
+- **Themes, presets, units and what is checked are kept in the server's database**, in the namespace `tiller_settings`, so every app has them, also
   at a stock Moonraker: `{"theme": "nord", "themes": {"nord": {...}}, "presets": {"pla": {"name", "targets": {"extruder": 215.0}}},
-  "units": {"temperature", "clock", "week"}, "dashboard": {...}}`. A preset's targets are in °C whatever is shown.
+  "units": {"temperature", "clock", "week"}, "checks": {"switched_off": {"temperatures": true}, "own": {...}}, "dashboard": {...}}`. The checks are `editor.md`'s. A preset's targets are in °C whatever is shown.
 - **`KeptReading` and `Drawer` in `kept.rs` are how anything of ours is kept there**, the prices too: only what changed is written,
   a value that cannot be read counts as not set, what a newer app added survives, it is read on every connection and when the
   window or tab comes back, and again after a write of our own. `reads_the_settings` turns it on; the phone apps' core has it off.

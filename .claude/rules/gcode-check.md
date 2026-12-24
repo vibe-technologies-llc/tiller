@@ -16,7 +16,8 @@ paths:
 # Checking G-code before it runs
 
 `tiller_gcode::check` reads a file or a macro and says what Klipper would refuse and what could do harm. It draws nothing,
-keeps nothing and sends nothing. `check_file` takes a reader, `Checker` takes pieces, `check_macro` a macro.
+keeps nothing and sends nothing. `check_file` takes a reader, `Checker` takes pieces, `check_macro` a macro,
+`check_lines` lines each on its own, as an editor has them while somebody types.
 
 | Module | What |
 |---|---|
@@ -77,6 +78,7 @@ keeps nothing and sends nothing. `check_file` takes a reader, `Checker` takes pi
   the report says why. What `minijinja` cannot read is only possibly broken: Jinja2 may.
 - **The steps of a template are limited, its memory is not.** Whoever renders bounds the memory from outside, as `tillerd` does
   below, or renders only what the printer's owner wrote.
+- **`check_lines` knows nothing before a line**, as the first pass over a macro does, so it tells only what is wrong wherever the line stands, and every place of it.
 - `gcode` for `check_macro` and `render_macro` is the text as Klipper has it or as the configuration has it, comments included.
 
 ## In `tillerd`
