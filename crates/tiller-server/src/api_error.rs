@@ -242,6 +242,7 @@ pub enum ApiError {
 }
 
 impl ApiError {
+    #[allow(clippy::too_many_lines)]
     pub fn status(&self) -> StatusCode {
         match self {
             Self::PathNotFound
