@@ -5,6 +5,7 @@ use tiller_protocol::calls::server::ClientKind;
 use tokio::{
     io::{DuplexStream, duplex},
     net::TcpListener,
+    time::advance,
 };
 use tokio_tungstenite::{accept_async, tungstenite::protocol::Role};
 
@@ -105,7 +106,7 @@ async fn the_emergency_stop_overtakes_what_waits_behind_a_slow_connection() {
     assert!(frames[2].contains("G28"));
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn a_server_that_takes_nothing_is_given_up() {
     let shared = shared();
     let address = "voron.local".parse().unwrap();
@@ -130,7 +131,7 @@ async fn a_server_that_takes_nothing_is_given_up() {
                 pending::<()>().await;
             }
 
-            yield_now().await;
+            advance(Duration::from_millis(1)).await;
         }
     };
     let problem = select! {
