@@ -39,6 +39,7 @@ use super::*;
 use crate::{memory::Memory, test_folder, ui::prepare, vault::pretend::Pretend};
 
 const PATIENCE: Duration = Duration::from_secs(5);
+const ROUNDS_WITHOUT_A_QUESTION: usize = 3;
 const BETWEEN_LOOKS: Duration = Duration::from_millis(2);
 const FRAMES_UNTIL_STILL: usize = 3;
 const REPEATS: usize = 20;
@@ -281,6 +282,23 @@ impl Bench {
         server.report(&json!({"extruder": {"temperature": celsius}}));
         self.until("the nozzle warms", |bench| bench.nozzle() == Some(celsius));
         self.settle();
+    }
+
+    fn until_nothing_is_asked_any_more(&mut self, server: &Server) {
+        let mut quiet_rounds = 0;
+        let mut celsius = 0.0;
+
+        while quiet_rounds < ROUNDS_WITHOUT_A_QUESTION {
+            let asked = server.heard_in_all();
+
+            celsius += 0.5;
+            self.warm_the_nozzle(server, celsius);
+            quiet_rounds = if server.heard_in_all() == asked {
+                quiet_rounds + 1
+            } else {
+                0
+            };
+        }
     }
 
     fn title(&mut self) -> String {
@@ -735,6 +753,7 @@ fn a_temperature_does_not_redraw_a_page_that_shows_none(cx: &mut TestAppContext)
     bench.until("the folder is read", |bench| {
         bench.shows("file benchy.gcode")
     });
+    bench.until_nothing_is_asked_any_more(&server);
 
     let page = bench
         .window

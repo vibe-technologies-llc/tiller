@@ -698,6 +698,10 @@ impl Server {
         format!("127.0.0.1:{}", self.port.number).parse().unwrap()
     }
 
+    pub fn heard_in_all(&self) -> usize {
+        self.printer.lock().heard.len()
+    }
+
     pub fn heard(&self, wanted: &str) -> usize {
         let printer = self.printer.lock();
 

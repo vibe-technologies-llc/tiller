@@ -44,6 +44,8 @@ Every page is built this way.
   rows stay cached. `follow_what_there_is` keeps the rows of what is still there.
 - **A cached view is drawn once more on the first frame after it was measured**, so a test that counts lets one reading
   pass first.
+- **A test that counts draws first calls `until_nothing_is_asked_any_more`**: an answer still on its way, such as the last prints or the roots, draws a page that a
+  temperature does not.
 - **`Grip` holds what was let go until the printer reports**, for a `Slider` and a `HeldSwitch`. It calls out only after the
   view is free again, so the callback may read or change the view.
 - **A page is a file in `ui/pages/`, and each of its cards a file in the folder of the page.** `PageArea` builds the page

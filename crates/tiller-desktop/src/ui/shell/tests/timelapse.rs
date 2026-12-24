@@ -9,8 +9,6 @@ use crate::{films::Played, test_folder, ui::pages::Timelapse};
 
 const POST: &str = "machine.timelapse.post_settings";
 const STATUS: &str = "tiller.timelapse.status";
-const CAMERAS: &str = "server.webcams.list";
-const FOLDER: &str = "server.files.get_directory";
 const DOWNLOAD: &str = "timelapse/timelapse_benchy.gcode_20261224_1031.mp4";
 const FILM_OF_NINE_SECONDS: &str =
     "\0\0\0\u{24}moov\0\0\0\u{1c}mvhd\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\u{a}\0\0\0\u{5a}";
@@ -179,13 +177,9 @@ fn a_reading_that_changes_nothing_shown_draws_nothing_again(cx: &mut TestAppCont
     let mut bench = Bench::with_the_timelapse(cx, &server);
 
     bench.until("everything is read", |bench| {
-        bench.shows("card Videos")
-            && bench.shows("Pictures: 80")
-            && server.heard(CAMERAS) > 0
-            && server.heard(FOLDER) > 0
+        bench.shows("card Videos") && bench.shows("Pictures: 80")
     });
-
-    bench.warm_the_nozzle(&server, 200.0);
+    bench.until_nothing_is_asked_any_more(&server);
     bench.draw_the_timelapse_once_it_is_measured();
 
     let before = bench.draws_of_the_timelapse();

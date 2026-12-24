@@ -9,7 +9,6 @@ const THOUSANDS: usize = 3000;
 const MOST_ROWS_IN_SIGHT: usize = 30;
 const STATUS: &str = "server.job_queue.status";
 const ORDER: &str = "tiller.queue.order";
-const METADATA: &str = "server.files.metadata";
 const START: &str = "server.job_queue.start";
 const REMOVE: &str = "server.job_queue.delete_job";
 const THREE: [&str; 3] = ["benchy.gcode", "clip.gcode", "parts/lid.gcode"];
@@ -268,12 +267,7 @@ fn a_temperature_does_not_draw_the_queue_again(cx: &mut TestAppContext) {
     let server = Server::that_lined_up(&THREE);
     let mut bench = Bench::with_three_lined_up(cx, &server);
 
-    let and_the_last_print = 1;
-
-    bench.until("every file is asked about", |_| {
-        server.heard(METADATA) == THREE.len() + and_the_last_print
-    });
-    bench.warm_the_nozzle(&server, 40.0);
+    bench.until_nothing_is_asked_any_more(&server);
 
     let list = bench.queue();
     let drawn = bench.window.read(|cx| list.read(cx).times_drawn);
