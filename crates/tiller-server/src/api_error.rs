@@ -13,7 +13,9 @@ use tiller_config::ConfigError;
 use tiller_files::FilesError;
 use tiller_klippy::KlippyError;
 use tiller_machine::MachineError;
-use tiller_protocol::calls::{cameras::NameError, timelapse::TimelapseOutOfRange};
+use tiller_protocol::calls::{
+    cameras::NameError, job_queue::JobQueueStatus, timelapse::TimelapseOutOfRange,
+};
 use tiller_store::StoreError;
 
 use crate::{
@@ -190,6 +192,12 @@ pub enum ApiError {
     QueuedJobMissing(String),
     #[error("the job queue holds at most {0} jobs")]
     JobQueueFull(usize),
+    #[error("The queue was changed meanwhile, so its order stays as it is")]
+    JobQueueChanged(JobQueueStatus),
+    #[error("The new order has to name every job in the queue once")]
+    JobOrderIncomplete,
+    #[error("{0} is being started and keeps its place")]
+    QueuedJobStarting(String),
     #[error("it was moved or deleted after it was queued")]
     QueuedFileGone,
     #[error("it was replaced after it was queued")]
@@ -296,6 +304,7 @@ impl ApiError {
             | Self::FileToQueueMissing(_)
             | Self::QueuedJobMissing(_)
             | Self::JobQueueFull(_)
+            | Self::JobOrderIncomplete
             | Self::QueuedFileGone
             | Self::QueuedFileReplaced
             | Self::StartCalledOff
@@ -344,7 +353,12 @@ impl ApiError {
             Self::AnnouncementsNotFetched => StatusCode::NOT_IMPLEMENTED,
 
             Self::VerbNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
-            Self::PrintNotStarted | Self::NothingToSteer => StatusCode::CONFLICT,
+
+            Self::PrintNotStarted
+            | Self::NothingToSteer
+            | Self::JobQueueChanged(_)
+            | Self::QueuedJobStarting(_) => StatusCode::CONFLICT,
+
             Self::Body(rejection) => rejection.status(),
             Self::Access(error) => error.status(),
             Self::Door(error) => error.status(),
@@ -366,9 +380,10 @@ impl ApiError {
         }
     }
 
-    pub(crate) fn words_of_the_agent(&self) -> Option<&Value> {
+    pub(crate) fn data(&self) -> Option<Value> {
         match self {
-            Self::AgentRefused { error, .. } => Some(error),
+            Self::AgentRefused { error, .. } => Some(error.clone()),
+            Self::JobQueueChanged(present) => serde_json::to_value(present).ok(),
             _ => None,
         }
     }
@@ -539,8 +554,8 @@ impl IntoResponse for ApiError {
         let status = self.status();
         let mut error = json!({"code": status.as_u16(), "message": self.to_string()});
 
-        if let Some(words) = self.words_of_the_agent() {
-            error["data"] = words.clone();
+        if let Some(data) = self.data() {
+            error["data"] = data;
         }
 
         (status, Json(json!({"error": error}))).into_response()

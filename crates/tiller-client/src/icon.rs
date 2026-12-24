@@ -63,6 +63,9 @@ icons! {
     MoveTo = "move-to",
     File = "file",
     Deeds = "deeds",
+    Grip = "grip",
+    ToFront = "to-front",
+    ToEnd = "to-end",
 }
 
 impl From<Page> for Icon {

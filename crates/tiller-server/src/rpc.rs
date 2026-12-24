@@ -142,7 +142,7 @@ impl From<ApiError> for Failure {
                 code,
                 message: error.to_string(),
             },
-            data: error.words_of_the_agent().cloned(),
+            data: error.data(),
         }
     }
 }

@@ -1,7 +1,7 @@
 use std::fmt;
 
 use super::Axis;
-use crate::{Channel, format};
+use crate::{Channel, QueueReason, format};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Offer {
@@ -67,6 +67,7 @@ pub enum Reason {
     NothingChosen,
     NotPrintable(String),
     NoQueue,
+    Queue(QueueReason),
 }
 
 impl Offer {
@@ -180,6 +181,7 @@ impl fmt::Display for Reason {
             Self::UnfitName(name) if name.is_empty() => "It needs a name",
 
             Self::BeingPrinted(name) => return write!(formatter, "{name} is being printed"),
+            Self::Queue(reason) => return reason.fmt(formatter),
             Self::NoSuchFile(name) => return write!(formatter, "{name} is not there anymore"),
             Self::NameTaken(name) => return write!(formatter, "There is a {name} here already"),
             Self::UnfitName(name) => return write!(formatter, "{name:?} cannot be a name"),

@@ -21,4 +21,6 @@ pub enum MobileError {
     NotAScale { lowest: f64, highest: f64 },
     #[error("The phone apps have no files page yet, so “{label}” does nothing here.")]
     FilesNotBuilt { label: String },
+    #[error("The phone apps have no queue page yet, so “{label}” does nothing here.")]
+    QueueNotBuilt { label: String },
 }

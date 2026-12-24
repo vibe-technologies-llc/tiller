@@ -61,6 +61,9 @@ pub enum PrinterAction {
     Files {
         label: String,
     },
+    Queue {
+        label: String,
+    },
 }
 
 #[derive(Clone, Debug, Hash, PartialEq, Eq, uniffi::Enum)]
@@ -125,7 +128,8 @@ impl PrinterAction {
             | Self::CallOffPower
             | Self::RestartKlipper
             | Self::RestartFirmware
-            | Self::Files { .. } => Vec::new(),
+            | Self::Files { .. }
+            | Self::Queue { .. } => Vec::new(),
         }
     }
 
@@ -220,6 +224,7 @@ impl TryFrom<PrinterAction> for Action {
             PrinterAction::RestartKlipper => Self::RestartKlipper,
             PrinterAction::RestartFirmware => Self::RestartFirmware,
             PrinterAction::Files { label } => return Err(MobileError::FilesNotBuilt { label }),
+            PrinterAction::Queue { label } => return Err(MobileError::QueueNotBuilt { label }),
         })
     }
 }
@@ -283,6 +288,9 @@ impl From<Action> for PrinterAction {
             Action::Files(work) => Self::Files {
                 label: Action::Files(work).label(),
             },
+            Action::Queue(work) => Self::Queue {
+                label: Action::Queue(work).label(),
+            },
         }
     }
 }
@@ -345,7 +353,7 @@ impl From<LightColor> for PrinterColor {
 
 #[cfg(test)]
 mod tests {
-    use tiller_client::{FilePath, FileWork};
+    use tiller_client::{FilePath, FileWork, QueueWork};
 
     use super::*;
 
@@ -458,6 +466,16 @@ mod tests {
         assert!(matches!(
             Action::try_from(action),
             Err(MobileError::FilesNotBuilt { .. })
+        ));
+    }
+
+    #[test]
+    fn work_on_the_queue_says_that_the_phones_have_no_page_for_it() {
+        let action = PrinterAction::from(Action::Queue(QueueWork::Start));
+
+        assert!(matches!(
+            Action::try_from(action),
+            Err(MobileError::QueueNotBuilt { .. })
         ));
     }
 

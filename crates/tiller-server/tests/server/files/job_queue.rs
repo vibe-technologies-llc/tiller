@@ -1167,3 +1167,60 @@ async fn macros_pause_the_queue_and_start_it() {
         [&printing("restless.gcode"), &printing("b.gcode")]
     );
 }
+
+#[tokio::test]
+async fn an_order_is_told_to_everybody_survives_a_restart_and_is_not_forced_on_a_changed_queue() {
+    let mut queued = Queued::with(automatic()).await;
+
+    let ada = queued.token_of("ada").await;
+
+    queued.post(&["a.gcode", "b.gcode"]).await;
+    queued.post_as(&ada, "c.gcode").await;
+
+    let before = queued.status().await;
+    let ids = kept_of(&before)
+        .iter()
+        .map(|job| job[1])
+        .collect::<Vec<_>>();
+    let order = json!({"seen": ids, "wanted": [ids[2], ids[0], ids[1]]});
+
+    let ordered = queued
+        .listener
+        .ask("tiller.queue.order", order.clone())
+        .await;
+    let told = loop {
+        let change = queued.listener.next_change().await;
+
+        if change["action"] == "state_changed" {
+            break change;
+        }
+    };
+    let again = queued.printer.json("POST /tiller/queue/order", order).await;
+    let refused = again.json()["error"].take();
+
+    assert_eq!(
+        names_in(&ordered["result"]),
+        ["c.gcode", "a.gcode", "b.gcode"]
+    );
+    assert_eq!(told["updated_queue"][0]["job_id"], *ids[2]);
+    assert_eq!(told["queue_state"], "paused");
+    assert_eq!(again.status, 409);
+    assert_eq!(names_in(&refused["data"]), names_in(&ordered["result"]));
+    assert_eq!(queued.scripts(), [""; 0]);
+
+    let queued = queued.restarted(automatic()).await;
+    let after = queued.status().await;
+
+    assert_eq!(kept_of(&after), kept_of(&ordered["result"]));
+
+    queued.press("POST /server/job_queue/start").await;
+    queued.klipper_has(1).await;
+
+    assert_eq!(queued.scripts(), [printing("c.gcode")]);
+
+    queued.printer.klipper().advance(A_MOMENT).unwrap();
+    queued.printer.sees_job(JobState::Printing).await;
+    queued.finish_the_print();
+
+    assert_eq!(queued.history(1).await[0]["user"], "ada");
+}

@@ -110,3 +110,15 @@ impl Call for JumpJobQueue {
 
     type Reply = JobQueueStatus;
 }
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct OrderJobQueue {
+    pub seen: Vec<String>,
+    pub wanted: Vec<String>,
+}
+
+impl Call for OrderJobQueue {
+    const METHOD: &'static str = "tiller.queue.order";
+
+    type Reply = JobQueueStatus;
+}

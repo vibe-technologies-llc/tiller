@@ -18,6 +18,7 @@ pub enum Topic {
     Console,
     Prints,
     Files,
+    Queue,
     Ways,
     Power,
     Checks,

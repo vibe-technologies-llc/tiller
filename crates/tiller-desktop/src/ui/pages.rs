@@ -3,6 +3,7 @@ mod console;
 mod dashboard;
 mod files;
 mod history;
+mod queue;
 mod sections;
 mod settings;
 
@@ -18,11 +19,14 @@ pub use self::dashboard::Draws;
 pub use self::files::FileList;
 #[cfg(test)]
 pub use self::history::PrintList;
+#[cfg(test)]
+pub use self::queue::QueueList;
 pub use self::{
     console::Console,
     dashboard::Dashboard,
     files::{Files, file_line, picture_of, transfer_line},
     history::{History, print_line},
+    queue::{Queue, Room, queue_line},
 };
 use self::{console::ConsoleDesk, files::FilesDesk, settings::Settings};
 use crate::{
@@ -41,6 +45,7 @@ const WIDEST: f32 = 1360.0;
 enum Built {
     Dashboard(Entity<Dashboard>),
     Files(Entity<Files>),
+    Queue(Entity<Queue>),
     History(Entity<History>),
     Console(Entity<Console>),
     Settings(Entity<Settings>),
@@ -66,6 +71,7 @@ impl Built {
         match self {
             Self::Dashboard(dashboard) => dashboard.clone().into(),
             Self::Files(files) => files.clone().into(),
+            Self::Queue(queue) => queue.clone().into(),
             Self::History(history) => history.clone().into(),
             Self::Console(console) => console.clone().into(),
             Self::Settings(settings) => settings.clone().into(),
@@ -138,6 +144,12 @@ impl PageArea {
                     })
                 }
 
+                (Shown::Page(Page::Queue), Some(controls)) => {
+                    Some(Built::Queue(cx.new(|cx| {
+                        Queue::new(controls, &self.desk, self.scroll.clone(), window, cx)
+                    })))
+                }
+
                 (Shown::Page(Page::History), Some(controls)) => {
                     Some(Built::History(cx.new(|cx| {
                         History::new(controls.clone(), self.scroll.clone(), window, cx)
@@ -190,6 +202,14 @@ impl PageArea {
     }
 
     #[cfg(test)]
+    pub fn queue(&self) -> Option<&Entity<Queue>> {
+        match &self.page {
+            Some(Built::Queue(queue)) => Some(queue),
+            _ => None,
+        }
+    }
+
+    #[cfg(test)]
     pub fn history(&self) -> Option<&Entity<History>> {
         match &self.page {
             Some(Built::History(history)) => Some(history),
@@ -234,7 +254,7 @@ impl Render for PageArea {
             .children(self.banner.clone())
             .map(|inside| match self.page {
                 Some(Built::Console(_)) => inside.min_h_full(),
-                Some(Built::Files(_)) => inside,
+                Some(Built::Files(_) | Built::Queue(_)) => inside,
                 _ => inside.child(title(words).pb(px(20.0))),
             })
             .children(self.page.as_ref().map(Built::view))

@@ -119,6 +119,28 @@ browser has every control someone in the native app has.
 - **"Last printed" is known from the metadata, its outcome only from the history**, so an app that shows the column reads the last
   100 prints too.
 
+# The queue
+
+- **`PrintQueue` in the session is what the server says is lined up**, read once a page wants it (`Session::read_queue`), kept right by
+  `notify_job_queue_changed`, and read again after a reconnect, after a refusal and when the window or tab comes back. A stock
+  Moonraker says nothing of a jump, so there it is read after each work. A reading overtaken by an announcement is done again.
+- **A row is a run of the same file**, shown as ×N, and that is a way of showing only: the server keeps single jobs. The first job
+  stands alone once it is handed to Klipper (`loading`, `starting`), and nothing moves it or goes before it.
+- **`QueueWork` is what `Action::Queue` does**, made with the queue as it was seen: the ids in their order go along. One made for
+  a queue that has changed since is refused, by the session or by the server, and the queue is read again. It is
+  never worked out anew for the queue that is there now, since nobody saw that one.
+- **Any order needs `tiller.queue.order`** (server.md). A stock Moonraker has only the jump to the front, so there a move goes to the
+  front, one more goes to the end, and all else is refused in words. Taking jobs out and adding them again would make
+  another order too, but loses them if the link drops in between, and gives them new ids.
+- **`QueueDeed` is what menus, keys and buttons offer**, `QueueWork::into_gap` what a drop does, and `place_making_way` where each
+  row stands while one is dragged. `QueueEcho` says what came of it to a screen reader, once the queue shows it.
+- **Starting the queue asks what `Action::Start` of its first file would ask**, all of it, and adds what follows. So whatever is learnt
+  about starting a file holds here too. Whether the queue goes on by itself comes from `automatic_transition` in `server.config`.
+- **Why it waits is read from the console** (`// Job queue paused: ...`), the only place it is told. A stock Moonraker says nothing.
+- **How long a job takes is the slicer's word**, summed up: "at least" where a file tells none, and no moment of ending from that
+  file on. A moment is rounded up to five minutes, with "≈". What clearing the bed takes is not in it.
+- **Who queued a job is not shown**: Moonraker's shape has no place for it.
+
 # What the filament cost
 
 - **Prices are the owner's, kept in the server's database**, in the namespace `tiller_prices`, so every app has them, also at a

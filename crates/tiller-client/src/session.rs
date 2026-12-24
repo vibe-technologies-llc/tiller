@@ -18,6 +18,7 @@ use tiller_protocol::{
         database::{DeleteItem, GetItem, PostItem},
         files::{GetDirectory, GetMetadata, ListRoots},
         history::{DeleteJob, GetJob, GetJobTotals, ListJobs},
+        job_queue::{GetJobQueue, JobQueueStatus, PauseJobQueue, StartJobQueue},
         machine::GetSystemInfo,
         power::{CallOffPower, GetWaitingPower, PowerAfterPrint, WaitingPower},
         printer::{
@@ -41,13 +42,15 @@ use self::{
 };
 use crate::{
     Action, Answer, CallError, CallId, Changes, Console, Depth, FilePath, Files, Klippy, Light,
-    Likeness, Notice, Offer, PriceChange, PrintHistory, Printer, Question, Reach, Reason,
-    SessionError, SessionOptions, TemperatureHistory, Ticket, Topic, Ways,
+    Likeness, Notice, Offer, PriceChange, PrintHistory, PrintQueue, Printer, Question, QueueReason,
+    QueueWork, Reach, Reason, SessionError, SessionOptions, TemperatureHistory, Ticket, Topic,
+    Ways,
     action::Order,
     console::Origin,
     file_check::AskedCheck,
     files::{Batch, FileReading, Task},
     prices::{NAMESPACE, Prices, Write},
+    queue::{Halted, QueueErrand, QueueReading, QueueTask},
     reply::Reply,
     ticket::{Settle, issue},
     ways::Port,
@@ -57,6 +60,7 @@ const POLL: Duration = Duration::from_secs(2);
 const LONGEST_STEP: Duration = Duration::from_secs(30);
 const STOP_AS_GCODE: &str = "M112";
 const HISTORY: &str = "history";
+const JOB_QUEUE: &str = "job_queue";
 const TILLER: &str = "tiller";
 const KLIPPER_LEFT: &str = "Klippy Disconnected";
 const UNKNOWN_SHAPE: &str = "The server answered in a shape this app does not know.";
@@ -115,6 +119,7 @@ pub struct Session {
     prints: PrintHistory,
     files: Files,
     file_work: Vec<Batch>,
+    queue: PrintQueue,
     typed: HashMap<i64, u64>,
     help: BTreeMap<String, String>,
     serves_no_checks: bool,
@@ -212,6 +217,7 @@ impl Session {
             prints: PrintHistory::default(),
             files: Files::default(),
             file_work: Vec::new(),
+            queue: PrintQueue::default(),
             typed: HashMap::new(),
             help: BTreeMap::new(),
             serves_no_checks: false,
@@ -320,6 +326,20 @@ impl Session {
         self.read_the_files();
     }
 
+    pub fn queue(&self) -> &PrintQueue {
+        &self.queue
+    }
+
+    pub fn read_queue(&mut self) {
+        self.change_queue(PrintQueue::want);
+        self.read_the_queue();
+    }
+
+    pub fn read_queue_again(&mut self) {
+        self.change_queue(PrintQueue::try_again);
+        self.read_the_queue();
+    }
+
     pub fn read_prices(&mut self) {
         self.prints.look_at_the_prices_again();
         self.read_the_history();
@@ -420,6 +440,10 @@ impl Session {
                     self.settle(id, caller, Err(CallError::Lost));
                 }
 
+                Pending::QueueTask { ticket, caller, .. } => {
+                    self.settle(ticket, caller, Err(CallError::Lost));
+                }
+
                 Pending::Own(_) | Pending::FileTask { .. } => {}
             }
         }
@@ -430,6 +454,7 @@ impl Session {
 
         self.change_prints(PrintHistory::lost);
         self.change_files(Files::lost);
+        self.change_queue(PrintQueue::lost);
 
         self.enter(Phase::Offline);
         self.lose_klipper();
@@ -495,6 +520,7 @@ impl Session {
     pub fn offer(&self, action: &Action) -> Offer {
         match action {
             Action::Files(work) => work.offer(self),
+            Action::Queue(work) => work.offer(self),
             _ => action.offer(self.phase, &self.printer),
         }
     }
@@ -553,6 +579,12 @@ impl Session {
                 Ok(self.work_on_files(tasks))
             }
 
+            Order::Queue(work) => {
+                let errand = work.errand(self).map_err(SessionError::NotOffered)?;
+
+                self.work_on_the_queue(errand)
+            }
+
             Order::RestartKlipper => self.call(&RestartKlipper {}),
             Order::RestartFirmware => self.call(&RestartFirmware {}),
             Order::SaveConfig(save) if self.has_component(TILLER) => self.call(&save),
@@ -562,13 +594,19 @@ impl Session {
     }
 
     fn look_up_the_check(&mut self, action: &Action) {
-        let Action::Start { file } = action else {
-            return;
-        };
-
         if !self.has_component(TILLER) || self.serves_no_checks {
             return;
         }
+
+        let starts = match action {
+            Action::Start { file } => Some(file),
+            Action::Queue(QueueWork::Start) => self.queue.jobs().first().map(|job| &job.filename),
+            _ => None,
+        };
+
+        let Some(file) = starts else {
+            return;
+        };
 
         let asked = self.printer.asked_check_mut();
 
@@ -760,6 +798,90 @@ impl Session {
         self.go_on_with_the_files(id);
     }
 
+    fn work_on_the_queue(
+        &mut self,
+        mut errand: QueueErrand,
+    ) -> Result<Ticket<Acknowledged>, SessionError> {
+        let ticket = self.pending.next_id();
+        let first = errand
+            .next()
+            .ok_or(SessionError::NotOffered(QueueReason::Empty.into()))?;
+
+        let (told, caller) = issue(CallId(ticket), first.method());
+
+        self.send_to_the_queue(&first)
+            .map(|number| {
+                self.pending.insert(
+                    number,
+                    Pending::QueueTask {
+                        ticket,
+                        errand,
+                        caller,
+                    },
+                );
+                told
+            })
+            .map_err(SessionError::Unwritable)
+    }
+
+    fn send_to_the_queue(&mut self, task: &QueueTask) -> Result<i64, serde_json::Error> {
+        match task {
+            QueueTask::Order(call) => self.send(call),
+            QueueTask::Jump(call) => self.send(call),
+            QueueTask::Add(call) => self.send(call),
+            QueueTask::Remove(call) => self.send(call),
+            QueueTask::Pause => self.send(&PauseJobQueue {}),
+            QueueTask::Start => self.send(&StartJobQueue {}),
+        }
+    }
+
+    fn a_queue_task_was_answered(
+        &mut self,
+        ticket: i64,
+        mut errand: QueueErrand,
+        caller: Box<dyn Settle>,
+        answer: Result<Value, RpcError>,
+    ) {
+        let settled = match answer {
+            Ok(value) => {
+                errand.was_done(
+                    serde_json::from_value::<JobQueueStatus>(value)
+                        .ok()
+                        .as_ref(),
+                );
+
+                match errand.next().map(|next| self.send_to_the_queue(&next)) {
+                    Some(Ok(number)) => {
+                        self.pending.insert(
+                            number,
+                            Pending::QueueTask {
+                                ticket,
+                                errand,
+                                caller,
+                            },
+                        );
+                        return;
+                    }
+
+                    Some(Err(unwritable)) => Err(RpcError {
+                        code: ErrorCode::INTERNAL,
+                        message: unwritable.to_string(),
+                    }),
+
+                    None => Ok(serde_json::json!("ok")),
+                }
+            }
+
+            Err(refusal) => Err(refusal),
+        };
+
+        if settled.is_err() || !self.has_component(TILLER) {
+            self.look_at_the_queue_again();
+        }
+
+        self.settle(ticket, caller, settled.map_err(CallError::Refused));
+    }
+
     fn note_a_command(&mut self, now: Duration, id: CallId, text: &str, origin: Origin) {
         let serial = self.console.command(now, text, origin);
 
@@ -818,10 +940,12 @@ impl Session {
         if phase == Phase::Refused {
             self.change_prints(PrintHistory::try_again);
             self.change_files(Files::try_again);
+            self.change_queue(PrintQueue::try_again);
         }
 
         self.read_the_history();
         self.read_the_files();
+        self.read_the_queue();
     }
 
     fn change_files<T>(&mut self, change: impl FnOnce(&mut Files) -> T) -> T {
@@ -879,6 +1003,66 @@ impl Session {
             }
         });
         self.read_the_files();
+    }
+
+    fn change_queue<T>(&mut self, change: impl FnOnce(&mut PrintQueue) -> T) -> T {
+        let before = self.queue.revision();
+        let result = change(&mut self.queue);
+
+        if self.queue.revision() != before {
+            self.changes.note(Topic::Queue);
+        }
+
+        result
+    }
+
+    pub fn look_at_the_queue_again(&mut self) {
+        self.change_queue(PrintQueue::look_again);
+        self.read_the_queue();
+    }
+
+    fn read_the_queue(&mut self) {
+        if !self.queue.is_used() || !matches!(self.phase, Phase::Waiting | Phase::Live) {
+            return;
+        }
+
+        if self.server.is_some() && !self.has_component(JOB_QUEUE) {
+            self.change_queue(PrintQueue::is_not_served);
+            return;
+        }
+
+        while let Some(reading) = self.queue.next_reading() {
+            let step = Step::Queue(reading.clone());
+
+            match reading {
+                QueueReading::Status => self.ask(&GetJobQueue {}, step),
+                QueueReading::Settings => self.ask(&GetServerConfig {}, step),
+                QueueReading::Details(filename) => self.ask(&GetMetadata { filename }, step),
+            }
+        }
+    }
+
+    fn took_the_queue(&mut self, reading: &QueueReading, answer: Result<Value, RpcError>) {
+        self.change_queue(|queue| match reading {
+            QueueReading::Status => queue.took_the_status(reply_to::<GetJobQueue>(answer)),
+            QueueReading::Settings => queue.took_the_settings(reply_to::<GetServerConfig>(answer)),
+
+            QueueReading::Details(file) => {
+                queue.took_the_details(file, reply_to::<GetMetadata>(answer));
+            }
+        });
+        self.learn_why_the_queue_waits();
+        self.read_the_queue();
+    }
+
+    fn learn_why_the_queue_waits(&mut self) {
+        let before = self.queue.revision();
+
+        self.queue.learn_why(|| Halted::last_told_in(&self.console));
+
+        if self.queue.revision() != before {
+            self.changes.note(Topic::Queue);
+        }
     }
 
     fn change_prints<T>(&mut self, change: impl FnOnce(&mut PrintHistory) -> T) -> T {
@@ -1008,6 +1192,14 @@ impl Session {
                 self.a_file_task_was_answered(batch, about, response.into_result());
             }
 
+            Some(Pending::QueueTask {
+                ticket,
+                errand,
+                caller,
+            }) => {
+                self.a_queue_task_was_answered(ticket, errand, caller, response.into_result());
+            }
+
             Some(Pending::Own(step)) => self.took(step, response.into_result()),
             None => {}
         }
@@ -1079,6 +1271,12 @@ impl Session {
             Notification::GcodeResponse { line } => {
                 self.console.response(self.now, &line);
                 self.changes.note(Topic::Console);
+
+                let halted = self.console.entries().next_back().and_then(Halted::told_in);
+
+                if let Some(halted) = halted {
+                    self.change_queue(|queue| queue.heard_why(halted));
+                }
             }
 
             Notification::UserLoggedOut { user } | Notification::UserDeleted { user } => {
@@ -1095,6 +1293,8 @@ impl Session {
                 self.change_prints(|prints| prints.follow_a_file(&change));
                 self.change_files(|files| files.follow(&change));
                 self.read_the_files();
+                self.change_queue(|queue| queue.follow_a_file(&change));
+                self.read_the_queue();
 
                 if let Some(asked) = self.printer.asked_check_mut()
                     && asked.is_touched_by(&change)
@@ -1114,10 +1314,19 @@ impl Session {
                 }
             }
 
+            Notification::JobQueueChanged { change } => {
+                self.change_queue(|queue| queue.heard_of(change));
+
+                if self.has_component(TILLER) {
+                    self.read_the_queue();
+                } else {
+                    self.look_at_the_queue_again();
+                }
+            }
+
             Notification::WaitingPowerChanged { now } => self.set_waiting_power(now.waiting),
 
-            Notification::JobQueueChanged { .. }
-            | Notification::PowerChanged { .. }
+            Notification::PowerChanged { .. }
             | Notification::UserCreated { .. }
             | Notification::ProcStatUpdate { .. }
             | Notification::CpuThrottled { .. }
@@ -1163,21 +1372,24 @@ impl Session {
         }
     }
 
+    fn took_a_page_of_prints(&mut self, answer: Result<Value, RpcError>) {
+        let heard = match reply_to::<ListJobs>(answer) {
+            Reply::Told(list) => Reply::Told(list.jobs),
+            Reply::NotServed => Reply::NotServed,
+            Reply::Failed(words) => Reply::Failed(words),
+        };
+
+        self.change_prints(|prints| prints.took_a_page(heard));
+        self.read_the_history();
+    }
+
     fn took(&mut self, step: Step, answer: Result<Value, RpcError>) {
         match step {
             Step::PutBack => {}
             Step::Files(reading) => self.took_files(&reading, answer),
+            Step::Queue(reading) => self.took_the_queue(&reading, answer),
 
-            Step::Prints => {
-                let heard = match reply_to::<ListJobs>(answer) {
-                    Reply::Told(list) => Reply::Told(list.jobs),
-                    Reply::NotServed => Reply::NotServed,
-                    Reply::Failed(words) => Reply::Failed(words),
-                };
-
-                self.change_prints(|prints| prints.took_a_page(heard));
-                self.read_the_history();
-            }
+            Step::Prints => self.took_a_page_of_prints(answer),
 
             Step::PrintTotals => {
                 if let Heard::Told(totals) = heard::<GetJobTotals>(answer) {
@@ -1273,6 +1485,7 @@ impl Session {
                 if let Heard::Told(store) = heard::<GetGcodeStore>(answer) {
                     self.console.seed(store.gcode_store);
                     self.changes.note(Topic::Console);
+                    self.learn_why_the_queue_waits();
                 }
             }
 

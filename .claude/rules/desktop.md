@@ -57,6 +57,10 @@ Every page is built this way.
   file is not sent. `Over` draws what is being sent and the place for a drop, over the page and below the header.
 - **The list of the files gives its focus to what stands in for it** while a folder is read or empty, or gpui would
   hand it to the window and the keys would be lost. Its keys are the context `FILES` beside `LIST`; Backspace goes up.
+- **The queue (`queue/list.rs`) is dragged with gpui's own dragging.** `on_drag_move` keeps where the pointer is, the rows make way in
+  the next frame, and `Viewport::pull` moves the page along near its edges. gpui has let go of the drag before it calls `on_drop`, so
+  `has_active_drag` is for drawing only. The ghost is drawn from the corner of what was grabbed: put it at `held_at`.
+  Its keys are the context `QUEUE` beside `LIST`.
 - **A `Menu` opens at its button or, with `open_at`, at any place**, as for a right click. An item that is off tells why.
 - **A ring around a row is a child laid over it**, not a border, which would shift what is in the row.
 - **A page that shows nothing of the printer's objects follows the topics alone**: the history hears `Topic::Prints` and
@@ -149,7 +153,8 @@ Every page is built this way.
 # Tests
 
 - `#[gpui::test]` with gpui's `test-support`. `ui/shell/tests/server.rs` is a scripted server on localhost that can go
-  away and come back. It keeps files, takes uploads and remembers `everything_heard`.
+  away and come back. It keeps files and a queue (`lined_up.rs`), takes uploads
+  and remembers `everything_heard`.
 - **`run_until_parked` draws nothing**: use `run_until_parked_with_frame`. A click by Enter needs the key's release too, and
   no other key let go in between: press Tab and Enter one after the other.
 - gpui's timers stand still until `advance_clock`; the link's own run in real time.

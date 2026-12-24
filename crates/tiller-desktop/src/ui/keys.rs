@@ -5,6 +5,7 @@ pub const NUMBER_FIELD: &str = "NumberField";
 pub const MENU: &str = "Menu";
 pub const LIST: &str = "List";
 pub const FILES: &str = "Files";
+pub const QUEUE: &str = "Queue";
 pub const LOG: &str = "Log";
 pub const COMMAND_LINE: &str = "CommandLine";
 pub const DIALOG: &str = "Dialog";
@@ -74,6 +75,11 @@ actions!(
     ]
 );
 
+actions!(
+    queue,
+    [MoveUp, MoveDown, MoveToFront, MoveToEnd, OneMore, OneLess]
+);
+
 struct Chords {
     quit: &'static str,
     select_all: &'static str,
@@ -88,7 +94,7 @@ struct Chords {
     select_word_right: &'static str,
     delete_word_back: &'static str,
     delete_word_forward: &'static str,
-    delete_file: &'static str,
+    take_away: &'static str,
 }
 
 const ON_A_MAC: Chords = Chords {
@@ -105,7 +111,7 @@ const ON_A_MAC: Chords = Chords {
     select_word_right: "alt-shift-right",
     delete_word_back: "alt-backspace",
     delete_word_forward: "alt-delete",
-    delete_file: "cmd-backspace",
+    take_away: "cmd-backspace",
 };
 
 const ELSEWHERE: Chords = Chords {
@@ -122,7 +128,7 @@ const ELSEWHERE: Chords = Chords {
     select_word_right: "ctrl-shift-right",
     delete_word_back: "ctrl-backspace",
     delete_word_forward: "ctrl-delete",
-    delete_file: "delete",
+    take_away: "delete",
 };
 
 pub fn is_the_stop_key(keystroke: &Keystroke) -> bool {
@@ -178,6 +184,7 @@ pub fn bind_keys(cx: &mut App) {
     }
 
     cx.bind_keys(among_files(&chords));
+    cx.bind_keys(in_the_queue(&chords));
     cx.bind_keys(typing(&chords));
 
     if is_mac {
@@ -198,10 +205,27 @@ fn among_files(chords: &Chords) -> Vec<KeyBinding> {
         KeyBinding::new("space", Toggle, inside),
         KeyBinding::new(ESCAPE, Dismiss, inside),
         KeyBinding::new("f2", Rename, inside),
-        KeyBinding::new(chords.delete_file, Delete, inside),
+        KeyBinding::new(chords.take_away, Delete, inside),
         KeyBinding::new("shift-f10", OpenMenu, inside),
         KeyBinding::new("backspace", GoUp, inside),
         KeyBinding::new(chords.select_all, SelectAll, inside),
+    ]
+}
+
+fn in_the_queue(chords: &Chords) -> Vec<KeyBinding> {
+    let inside = Some(QUEUE);
+
+    vec![
+        KeyBinding::new("alt-up", MoveUp, inside),
+        KeyBinding::new("alt-down", MoveDown, inside),
+        KeyBinding::new("alt-home", MoveToFront, inside),
+        KeyBinding::new("alt-end", MoveToEnd, inside),
+        KeyBinding::new("+", OneMore, inside),
+        KeyBinding::new("=", OneMore, inside),
+        KeyBinding::new("-", OneLess, inside),
+        KeyBinding::new(chords.take_away, Delete, inside),
+        KeyBinding::new("shift-f10", OpenMenu, inside),
+        KeyBinding::new(ESCAPE, Dismiss, inside),
     ]
 }
 

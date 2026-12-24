@@ -2562,6 +2562,164 @@ button.row:hover {
   display: none;
 }
 
+.queue {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.queue-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 36px;
+}
+
+.queue-says {
+  display: grid;
+  gap: 4px;
+}
+
+.queue-says > p {
+  max-width: 72ch;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.queue-says > p:empty {
+  display: none;
+}
+
+.queue-headline {
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.queue-headline::before {
+  top: 7px;
+}
+
+.queue-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.queue-table .files-heads,
+.queue-table .file,
+.queue-shown > .file {
+  grid-template-columns: 24px 40px minmax(0, 1fr) 108px 112px 88px 104px 36px;
+  padding: 0 8px;
+}
+
+.queue-table {
+  container-type: inline-size;
+}
+
+.queue-table .files-heads {
+  text-align: right;
+}
+
+.queue-table .queue-print {
+  grid-column: 2 / 4;
+  text-align: left;
+}
+
+.queue-table .queue-often {
+  text-align: center;
+}
+
+.queue-table .file {
+  background: var(--panel);
+  cursor: default;
+}
+
+.queue-table .file:hover {
+  background: var(--hover);
+}
+
+.queue-table .file[aria-selected="true"] {
+  background: var(--raised);
+}
+
+.queue-table [data-dragging] {
+  cursor: grabbing;
+}
+
+.queue-table [data-dragging] > .file {
+  transform: translateY(var(--by));
+}
+
+.queue-table .file[data-dragged] {
+  z-index: 2;
+  background: var(--raised);
+  box-shadow: 0 0 0 1px var(--accent);
+  transform: translateY(var(--by));
+  cursor: grabbing;
+}
+
+.queue-grip {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: var(--muted);
+  cursor: grab;
+  touch-action: none;
+}
+
+.queue-grip[data-held] {
+  visibility: hidden;
+}
+
+.queue-grip .glyph {
+  width: 20px;
+  height: 20px;
+}
+
+.queue-wide {
+  overflow-x: auto;
+}
+
+.queue-wide > .queue-table {
+  width: 900px;
+}
+
+.queue-count {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) 36px;
+  align-items: center;
+  text-align: center;
+}
+
+.queue-each {
+  display: block;
+  font-size: 12px;
+}
+
+@container (max-width: 860px) {
+  .queue-table .files-heads,
+  .queue-table .file {
+    grid-template-columns: 24px 40px minmax(0, 1fr) 108px 112px 104px 36px;
+  }
+
+  .queue-table .queue-filament {
+    display: none;
+  }
+}
+
+.queue-table[data-narrow] .file {
+  grid-template-columns: 40px 48px minmax(0, 1fr) 44px;
+  column-gap: 8px;
+  padding: 0 4px 0 0;
+}
+
+.queue-table[data-narrow] .queue-count {
+  display: none;
+}
+
 .sending {
   position: sticky;
   z-index: 4;
@@ -3327,6 +3485,10 @@ button.row:hover {
   }
 
   .switch-track::before {
+    transition: transform 120ms ease-out;
+  }
+
+  .queue-table [data-dragging] > .file:not([data-dragged]) {
     transition: transform 120ms ease-out;
   }
 

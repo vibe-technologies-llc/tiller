@@ -297,6 +297,14 @@ impl Connection {
         self.link.read_files_again();
     }
 
+    pub fn read_queue(&self) {
+        self.link.read_queue();
+    }
+
+    pub fn read_queue_again(&self) {
+        self.link.read_queue_again();
+    }
+
     pub fn read_prices(&self) {
         self.link.read_prices();
     }
@@ -314,6 +322,7 @@ impl Connection {
     pub fn check_now(&self) {
         self.link.check_now();
         self.link.read_prices();
+        self.link.look_at_the_queue_again();
     }
 
     pub fn close_and_wait(&self) {

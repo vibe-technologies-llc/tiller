@@ -5,6 +5,8 @@ mod files;
 mod held_port;
 mod history;
 mod home_and_away;
+mod lined_up;
+mod queue;
 mod roads;
 mod server;
 mod signing_in;

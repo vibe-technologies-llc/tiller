@@ -1,7 +1,7 @@
 use gpui::{
     Bounds, Context, IntoElement, Pixels, Point, ScrollHandle, Styled as _, canvas, point, px,
 };
-use tiller_client::InSight;
+use tiller_client::{InSight, pull_at_an_edge};
 
 const HEIGHT_BEFORE_IT_IS_MEASURED: f64 = 800.0;
 
@@ -75,6 +75,23 @@ impl Viewport {
 
             self.scroll.set_offset(point(offset.x, offset.y - further));
         }
+    }
+
+    pub fn pull(&self, held_at: Pixels) -> bool {
+        let page = self.scroll.bounds();
+        let before = self.scroll.offset();
+
+        let by = pull_at_an_edge(
+            f64::from(f32::from(held_at)),
+            f64::from(f32::from(page.top())),
+            f64::from(f32::from(page.bottom())),
+        );
+        let lowest = -self.scroll.max_offset().y;
+
+        let after = (before.y - pixels(by)).clamp(lowest.min(px(0.0)), px(0.0));
+
+        self.scroll.set_offset(point(before.x, after));
+        after != before.y
     }
 
     fn shows_the_first_at_the_top_of_the_page(&self, row: f32) -> bool {

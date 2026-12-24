@@ -38,6 +38,7 @@ mod place;
 mod prices;
 mod printer;
 mod prints;
+mod queue;
 mod readiness;
 mod recognition;
 mod refusal;
@@ -86,7 +87,7 @@ pub use self::{
     history::{Reading, TemperatureHistory},
     hold::Hold,
     icon::Icon,
-    in_sight::InSight,
+    in_sight::{InSight, pull_at_an_edge},
     job_card::{Afterwards, Deed, Fact, JobCard},
     lamp::{Lamp, ShownLight, Tint},
     likeness::Likeness,
@@ -108,6 +109,10 @@ pub use self::{
     prints::{
         AboutPrint, Ending, Figure, FoundPrints, HistoryBlank, LookedUp, Outcome, PastPrint,
         PrintHistory, PrintOrder, PrintRow, PrintSearch, Ranked, Reach, Statistics,
+    },
+    queue::{
+        OfferedQueueDeed, PrintQueue, QueueBlank, QueueDeed, QueueEcho, QueueHead, QueueReason,
+        QueueRow, QueueWork,
     },
     readiness::Readiness,
     recognition::{Recognition, Verdict},

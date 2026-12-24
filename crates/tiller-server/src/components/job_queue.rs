@@ -8,8 +8,8 @@ use tiller_klippy::{KlippyError, KlippyEvent};
 use tiller_protocol::{
     Call, KlippyState,
     calls::job_queue::{
-        GetJobQueue, JobQueueStatus, JumpJobQueue, PauseJobQueue, QueueJobs, QueueState,
-        StartJobQueue, UnqueueJobs,
+        GetJobQueue, JobQueueStatus, JumpJobQueue, OrderJobQueue, PauseJobQueue, QueueJobs,
+        QueueState, StartJobQueue, UnqueueJobs,
     },
     objects::JobState,
 };
@@ -50,6 +50,11 @@ pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
         JumpJobQueue::METHOD,
         Some(Route::post("/server/job_queue/jump")),
         jump,
+    )?;
+    registry.add(
+        OrderJobQueue::METHOD,
+        Some(Route::post("/tiller/queue/order")),
+        order,
     )
 }
 
@@ -118,6 +123,15 @@ async fn jump(context: Context, asked: JumpJobQueue) -> Result<JobQueueStatus, A
     let now = app.host().now().unix;
 
     job_queue::change_in_turn(app, |queue| queue.jump(&asked.job_id, now)).await?;
+
+    Ok(told(app))
+}
+
+async fn order(context: Context, asked: OrderJobQueue) -> Result<JobQueueStatus, ApiError> {
+    let app = &context.app;
+    let now = app.host().now().unix;
+
+    job_queue::change_in_turn(app, |queue| queue.order(&asked.seen, &asked.wanted, now)).await?;
 
     Ok(told(app))
 }

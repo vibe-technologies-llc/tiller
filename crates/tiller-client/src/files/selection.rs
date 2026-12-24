@@ -21,7 +21,7 @@ pub enum Jump {
 }
 
 impl Jump {
-    fn from(self, index: Option<usize>, last: usize) -> usize {
+    pub fn from(self, index: Option<usize>, last: usize) -> usize {
         let Some(index) = index else {
             return match self {
                 Self::Last | Self::Up | Self::PageUp(_) => last,

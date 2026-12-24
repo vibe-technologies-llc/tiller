@@ -23,7 +23,10 @@ impl Feed {
                 .any(|topic| changes.is_about(topic));
 
         match self {
-            Self::Printer => is_everyones || !changes.objects.is_empty(),
+            Self::Printer => {
+                is_everyones || !changes.objects.is_empty() || changes.is_about(Topic::Queue)
+            }
+
             Self::Object(name) => is_everyones || changes.touches(name),
             Self::Topic(topic) => changes.is_about(*topic),
         }

@@ -13,7 +13,7 @@ use tokio::{
 };
 use tokio_tungstenite::{accept_async, tungstenite::Message};
 
-use super::held_port::HeldPort;
+use super::{held_port::HeldPort, lined_up::LinedUp};
 
 pub const KEY: &str = "0f1e2d3c4b5a69788796a5b4c3d2e1f0";
 pub const PASSWORD: &str = "correct horse";
@@ -45,12 +45,14 @@ struct Printer {
     heard: Vec<String>,
     prints: Vec<Value>,
     database: Value,
+    queue: Option<LinedUp>,
     files: BTreeMap<String, String>,
     changed_at: f64,
     issued: usize,
     unspent: Vec<String>,
     spent: usize,
     refused_pictures: usize,
+    news: broadcast::Sender<String>,
 }
 
 #[derive(Default)]
@@ -144,12 +146,16 @@ impl Printer {
             _ => method.to_owned(),
         });
 
+        if let Some(answer) = self.answer_about_the_queue(method, request) {
+            return answer;
+        }
+
         let result = match method {
             "server.info" => json!({
                 "klippy_connected": true,
                 "klippy_state": self.klippy,
                 "moonraker_version": "v0.9.3",
-                "components": ["history"]
+                "components": self.components()
             }),
             "printer.info" => json!({
                 "state": self.klippy,
@@ -252,6 +258,39 @@ impl Printer {
 
             _ => json!({"jsonrpc": "2.0", "id": request["id"], "result": result}),
         }
+    }
+
+    fn answer_about_the_queue(&mut self, method: &str, request: &Value) -> Option<Value> {
+        let queue = self.queue.as_mut().filter(|_| {
+            method.starts_with("server.job_queue.") || method.starts_with("tiller.queue.")
+        })?;
+        let answer = queue.answer(method, &request["params"]);
+
+        if answer.is_ok() && queue.has_changed() {
+            let _nobody_may_listen = self.news.send(queue.change().to_string());
+        }
+
+        Some(match answer {
+            Ok(result) => json!({"jsonrpc": "2.0", "id": request["id"], "result": result}),
+
+            Err(words) => json!({
+                "jsonrpc": "2.0",
+                "id": request["id"],
+                "error": {"code": 409, "message": words}
+            }),
+        })
+    }
+
+    fn components(&self) -> Vec<&'static str> {
+        let of_the_queue: &[&str] = match self.queue {
+            Some(_) => &["job_queue", "tiller"],
+            None => &[],
+        };
+
+        ["history"]
+            .into_iter()
+            .chain(of_the_queue.iter().copied())
+            .collect()
     }
 
     fn keep_or_tell(&mut self, item: &Value) -> Value {
@@ -370,6 +409,7 @@ impl Printer {
 
 impl Server {
     pub fn start(klippy: &'static str, job: &str) -> Self {
+        let news = broadcast::channel(16).0;
         let printer = Printer {
             klippy,
             status: json!({
@@ -394,17 +434,20 @@ impl Server {
             heard: Vec::new(),
             prints: Vec::new(),
             database: json!({}),
+            queue: None,
             files: BTreeMap::new(),
             changed_at: 1.0,
             issued: 0,
             unspent: Vec::new(),
             spent: 0,
             refused_pictures: 0,
+            news: news.clone(),
         };
+
         let mut server = Self {
             port: HeldPort::take(),
             printer: Arc::new(Mutex::new(printer)),
-            news: broadcast::channel(16).0,
+            news,
             running: None,
         };
 
@@ -472,6 +515,35 @@ impl Server {
 
         server.printer.lock().prints = newest_first;
         server
+    }
+
+    pub fn that_lined_up(files: &[&str]) -> Self {
+        let server = Self::start("ready", "standby");
+
+        server.printer.lock().queue = Some(LinedUp::of(files));
+        server
+    }
+
+    pub fn lined_up(&self) -> Vec<String> {
+        let printer = self.printer.lock();
+
+        printer.queue.as_ref().map_or_else(Vec::new, LinedUp::files)
+    }
+
+    pub fn line_up_without_a_word(&self, file: &str) {
+        if let Some(queue) = &mut self.printer.lock().queue {
+            queue.add(file);
+        }
+    }
+
+    pub fn line_up(&self, file: &str) {
+        self.line_up_without_a_word(file);
+
+        let printer = self.printer.lock();
+
+        if let Some(queue) = &printer.queue {
+            self.news.send(queue.change().to_string()).unwrap();
+        }
     }
 
     pub fn kept_in(&self, namespace: &str) -> Value {

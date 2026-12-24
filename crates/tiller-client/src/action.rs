@@ -16,7 +16,7 @@ pub use self::{
     offer::{Offer, Question, Reason},
 };
 use crate::{
-    Channel, FileWork, LightColor, Phase, Printer, file_check::AskedCheck, format,
+    Channel, FileWork, LightColor, Phase, Printer, QueueWork, file_check::AskedCheck, format,
     printer::file_name,
 };
 
@@ -84,6 +84,7 @@ pub enum Action {
         name: String,
     },
     Files(FileWork),
+    Queue(QueueWork),
     RestartKlipper,
     RestartFirmware,
     CallOffPower,
@@ -120,6 +121,7 @@ pub(crate) enum Order {
     DeletePrint { id: String },
     SaveConfig(SaveConfig),
     Files(FileWork),
+    Queue(QueueWork),
     RestartKlipper,
     RestartFirmware,
     CallOffPower,
@@ -193,6 +195,7 @@ impl Action {
             Self::ExcludeObject { .. } => "Leave out".to_owned(),
             Self::DeletePrint { .. } => "Delete entry".to_owned(),
             Self::Files(work) => work.label().to_owned(),
+            Self::Queue(work) => work.label().to_owned(),
             Self::RestartKlipper => "Restart Klipper".to_owned(),
             Self::RestartFirmware => "Restart firmware".to_owned(),
             Self::CallOffPower => "Call it off".to_owned(),
@@ -232,6 +235,7 @@ impl Action {
 
             Self::DeletePrint { id, .. } => Order::DeletePrint { id: id.clone() },
             Self::Files(work) => Order::Files(work.clone()),
+            Self::Queue(work) => Order::Queue(work.clone()),
 
             Self::Start { file } => Order::Start {
                 file: script::checked_file(file)?,
@@ -307,7 +311,10 @@ impl Action {
 
         server_listens(phase)?;
 
-        if matches!(self, Self::DeletePrint { .. } | Self::Files(_)) {
+        if matches!(
+            self,
+            Self::DeletePrint { .. } | Self::Files(_) | Self::Queue(_)
+        ) {
             return Ok(());
         }
 
@@ -405,6 +412,7 @@ impl Action {
             | Self::CallOffPower
             | Self::DeletePrint { .. }
             | Self::Files(_)
+            | Self::Queue(_)
             | Self::SetTemperature { .. }
             | Self::SetFan { .. }
             | Self::SetPin { .. }

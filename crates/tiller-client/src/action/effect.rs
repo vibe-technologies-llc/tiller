@@ -12,6 +12,7 @@ impl Session {
     pub fn effect(&self, action: &Action) -> Result<Effect, Reason> {
         match action {
             Action::Files(work) => work.effect(self),
+            Action::Queue(work) => work.effect(self),
             _ => action.effect(self.phase(), self.printer()),
         }
     }

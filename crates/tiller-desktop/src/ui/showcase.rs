@@ -1,4 +1,5 @@
 mod files;
+mod queue;
 
 use gpui::{
     AnyElement, App, Context, Entity, FocusHandle, IntoElement, Render, Window, div, prelude::*, px,
@@ -650,6 +651,7 @@ impl Render for Showcase {
             .child(self.statistics())
             .child(prints(skin))
             .child(files::files(skin))
+            .child(queue::queue(skin))
             .child(self.console(cx))
             .child(progresses())
             .child(icons(skin))

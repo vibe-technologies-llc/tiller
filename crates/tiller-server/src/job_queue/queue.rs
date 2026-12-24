@@ -1,4 +1,7 @@
-use std::{collections::VecDeque, mem};
+use std::{
+    collections::{HashMap, VecDeque},
+    mem,
+};
 
 use tiller_config::JobQueueSection;
 use tiller_files::{FileVersion, RelativePath};
@@ -194,6 +197,43 @@ impl Queue {
         Ok(())
     }
 
+    pub fn order(&mut self, seen: &[String], wanted: &[String], now: f64) -> Result<(), ApiError> {
+        if !self.jobs.iter().map(|job| &job.id).eq(seen) {
+            return Err(ApiError::JobQueueChanged(self.status(now)));
+        }
+
+        let places: HashMap<_, _> = wanted
+            .iter()
+            .enumerate()
+            .map(|(place, id)| (id.as_str(), place))
+            .collect();
+        let is_whole = wanted.len() == self.jobs.len()
+            && self
+                .jobs
+                .iter()
+                .all(|job| places.contains_key(job.id.as_str()));
+
+        if !is_whole {
+            return Err(ApiError::JobOrderIncomplete);
+        }
+
+        if let Some((place, job)) = self.job_with_klipper()
+            && places[job.id.as_str()] != place
+        {
+            return Err(ApiError::QueuedJobStarting(job.file.to_string()));
+        }
+
+        self.jobs
+            .make_contiguous()
+            .sort_by_key(|job| places[job.id.as_str()]);
+
+        if seen != wanted {
+            self.tell_jobs(JobQueueAction::StateChanged, now);
+        }
+
+        Ok(())
+    }
+
     pub fn pause(&mut self) {
         self.times_called_off += 1;
         self.brake = Brake::ByAPerson;
@@ -347,6 +387,18 @@ impl Queue {
     fn stop(&mut self) {
         self.running.take_if(|running| !running.is_with_klipper);
         self.enter(QueueState::Paused);
+    }
+
+    fn job_with_klipper(&self) -> Option<(usize, &Job)> {
+        let running = self
+            .running
+            .as_ref()
+            .filter(|running| running.is_with_klipper)?;
+
+        self.jobs
+            .iter()
+            .enumerate()
+            .find(|(_, job)| running.given_away.as_ref() == Some(&job.id))
     }
 
     fn is_loading(&self, load: Load) -> bool {

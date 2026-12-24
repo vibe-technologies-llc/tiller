@@ -241,6 +241,14 @@ impl Link {
         self.turn(|line| line.session.read_files_again());
     }
 
+    pub fn read_queue(self) {
+        self.turn(|line| line.session.read_queue());
+    }
+
+    pub fn read_queue_again(self) {
+        self.turn(|line| line.session.read_queue_again());
+    }
+
     pub fn read_prices(self) {
         self.turn(|line| line.session.read_prices());
     }
@@ -262,6 +270,7 @@ impl Link {
     pub fn check_now(self) {
         self.turn(|line| {
             line.session.read_prices();
+            line.session.look_at_the_queue_again();
 
             if line.keeper.doubted(uptime()) == Some(Duty::Probe) {
                 line.probe();

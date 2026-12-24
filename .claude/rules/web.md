@@ -68,6 +68,11 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
   tells its progress, and asks for a one-shot token right before where there is a login. A download is a link with such a token.
 - **Files dropped anywhere on the page go into the open folder**, and rows are dragged onto a folder or a crumb. The
   two are told apart by what is dragged (`dropped.rs`). The place that shows it stays below the header with the stop.
+- **The queue is dragged by pointer events** (`pages/queue/drag.rs`), not by the browser's own dragging, which no phone has: by its
+  grip with a finger, so the page still scrolls, and anywhere on the row with a mouse. The page is pulled along at its
+  edges, Escape puts the row back.
+- **`Memo::track()` does not work the memo out**, so what it depends on wakes nobody: in a memo or an effect read it with `get` or `with`.
+- **`every_second` needs the browser**, so a part takes the minute as a signal, and a test hands in a stored one.
 - **The files' columns and order are in `localStorage`** (`browser/kept.rs`), as `FileLayout::written`, which reads what it does not know as the usual.
 - **Tests run natively**, over `Link::over(session)`, which has no socket: the bench takes the frames and answers them. The
   clock of the browser is `browser/still_clock.rs` there.

@@ -160,6 +160,19 @@ impl Link {
         self.shared.change(|session, _| session.read_files_again());
     }
 
+    pub fn read_queue(&self) {
+        self.shared.change(|session, _| session.read_queue());
+    }
+
+    pub fn read_queue_again(&self) {
+        self.shared.change(|session, _| session.read_queue_again());
+    }
+
+    pub fn look_at_the_queue_again(&self) {
+        self.shared
+            .change(|session, _| session.look_at_the_queue_again());
+    }
+
     pub fn read_prices(&self) {
         self.shared.change(|session, _| session.read_prices());
     }

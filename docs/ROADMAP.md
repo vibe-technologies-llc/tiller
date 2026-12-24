@@ -104,8 +104,8 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[L] Configuration files.** The files page lists, uploads, renames and deletes them; opening one gets an editor that knows
   Klipper's syntax, and offers to restart Klipper after saving. A file changed by somebody else meanwhile is not written
   over unasked. In both. **Done when** `printer.cfg` can be edited and Klipper restarted from it.
-- **[M] Queue.** Adding, ordering, counts, pausing. In both. **Done when** the
-  order can be changed by dragging and by keyboard.
+- **[S] Who queued a job.** The server knows it and hands it to the history, but the shape of a queued job is Moonraker's and has no
+  field for it, so it needs a call of our own. In both. **Done when** the queue page names the person beside each print.
 - **[M] Bed mesh.** A surface that turns, a flat map, numbers, profiles, calibrating. In
   both. **Done when** a corner that is too low is seen without reading a number.
 - **[L] G-code viewer.** Toolpaths by layer, coloured by feature, speed or tool,

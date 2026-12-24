@@ -1,6 +1,10 @@
 use std::collections::BTreeMap;
 
-use crate::{files::FileReading, ticket::Settle};
+use crate::{
+    files::FileReading,
+    queue::{QueueErrand, QueueReading},
+    ticket::Settle,
+};
 
 pub enum Pending {
     Caller(Box<dyn Settle>),
@@ -19,6 +23,11 @@ pub enum Pending {
     FileTask {
         batch: i64,
         about: String,
+    },
+    QueueTask {
+        ticket: i64,
+        errand: QueueErrand,
+        caller: Box<dyn Settle>,
     },
 }
 
@@ -47,13 +56,19 @@ pub enum Step {
     WaitingPower,
     Files(FileReading),
     FileCheck { file: String },
+    Queue(QueueReading),
 }
 
 impl Step {
     fn is_about_klipper(&self) -> bool {
         !matches!(
             self,
-            Self::Prints | Self::PrintTotals | Self::OnePrint | Self::Prices | Self::Files(_)
+            Self::Prints
+                | Self::PrintTotals
+                | Self::OnePrint
+                | Self::Prices
+                | Self::Files(_)
+                | Self::Queue(_)
         )
     }
 }

@@ -5,6 +5,7 @@ pub mod choice;
 pub mod command_line;
 mod edit;
 pub mod empty;
+pub mod facts;
 pub mod figures;
 pub mod glow;
 mod grip;

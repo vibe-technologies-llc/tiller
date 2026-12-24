@@ -1,7 +1,9 @@
 use std::time::Duration;
 
 use serde_json::{Value, json};
-use tiller_client::{Action, Phase, Question, Session, SessionError, SessionOptions, Topic};
+use tiller_client::{
+    Action, Phase, Question, QueueWork, Session, SessionError, SessionOptions, Topic,
+};
 use tiller_protocol::{Request, calls::server::ClientKind};
 
 const NOW: Duration = Duration::from_secs(1_700_000_000);
@@ -307,4 +309,60 @@ fn what_was_found_is_forgotten_with_the_link() {
 
     assert!(question.consequence.contains("The file was checked."));
     assert_eq!(forgotten, tiller_client::Printer::default());
+}
+
+#[test]
+fn starting_the_queue_says_what_was_found_in_its_first_file() {
+    let mut session = session(&["history", "job_queue", "tiller"]);
+    let start_the_queue = Action::Queue(QueueWork::Start);
+
+    session.read_queue();
+
+    while let Some(request) = next(&mut session) {
+        let result = match request.method.as_str() {
+            "server.job_queue.status" => json!({
+                "queue_state": "paused",
+                "queued_jobs": [
+                    {"filename": FILE, "job_id": "1", "time_added": 0.0, "time_in_queue": 0.0},
+                    {"filename": "b.gcode", "job_id": "2", "time_added": 0.0, "time_in_queue": 0.0}
+                ]
+            }),
+            _ => json!({}),
+        };
+
+        answer(&mut session, &request, &result);
+    }
+
+    let at_first = match session.press(NOW, &start_the_queue, None) {
+        Err(SessionError::NotAgreedTo(question)) => question,
+        other => panic!("a question was expected, not {other:?}"),
+    };
+
+    let request = next(&mut session).unwrap();
+
+    assert!(at_first.is_provisional);
+    assert_eq!(request.method, CHECK);
+
+    answer(
+        &mut session,
+        &request,
+        &checked(&[finding(
+            "ends_the_print",
+            "certain",
+            "X 300 mm is out of reach",
+            40,
+        )]),
+    );
+
+    let offer = session.offer(&start_the_queue);
+    let question = offer.question().unwrap();
+
+    assert!(!question.is_provisional);
+    assert!(question.consequence.contains("X 300 mm is out of reach"));
+
+    session
+        .press(NOW, &start_the_queue, Some(question))
+        .unwrap();
+
+    assert_eq!(next(&mut session).unwrap().method, "server.job_queue.start");
 }

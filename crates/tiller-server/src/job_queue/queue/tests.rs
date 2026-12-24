@@ -491,3 +491,97 @@ fn why_jobs_from_before_a_restart_wait_is_said_once_and_only_while_they_do() {
         assert_eq!(said(queue), []);
     }
 }
+
+fn named(ids: &[&str]) -> Vec<String> {
+    ids.iter().map(ToString::to_string).collect()
+}
+
+#[test]
+fn a_new_order_keeps_every_job_as_it_was_and_starts_none() {
+    let mut queue = with(&["b", "c", "d"], queue(true, true), false);
+
+    let mut before = queue.jobs_to_keep();
+
+    queue
+        .order(&named(&["b", "c", "d"]), &named(&["d", "b", "c"]), NOW)
+        .unwrap();
+
+    assert_eq!(ids(&queue), ["d", "b", "c"]);
+    assert_eq!((queue.state(), queue.load()), (QueueState::Paused, None));
+    assert_eq!(
+        told(&mut queue),
+        [(JobQueueAction::StateChanged, QueueState::Paused, Some(3))]
+    );
+
+    before.rotate_right(1);
+
+    assert_eq!(queue.jobs_to_keep(), before);
+
+    let as_it_is = named(&["d", "b", "c"]);
+
+    queue.order(&as_it_is, &as_it_is, NOW).unwrap();
+
+    assert_eq!(told(&mut queue), []);
+}
+
+#[test]
+fn an_order_made_from_another_queue_or_not_of_all_its_jobs_changes_nothing() {
+    let mut queue = with(&["b", "c", "d"], queue(true, false), false);
+
+    let present = queue.status(NOW);
+
+    for seen in [&["b", "c"][..], &["c", "b", "d"], &["b", "c", "d", "e"]] {
+        let refusal = queue.order(&named(seen), &named(&["d", "c", "b"]), NOW);
+
+        assert!(matches!(refusal, Err(ApiError::JobQueueChanged(told)) if told == present));
+    }
+
+    for wanted in [
+        &["d", "c"][..],
+        &["d", "d", "c"],
+        &["d", "c", "x"],
+        &["b", "c", "d", "d"],
+    ] {
+        let refusal = queue.order(&named(&["b", "c", "d"]), &named(wanted), NOW);
+
+        assert!(matches!(refusal, Err(ApiError::JobOrderIncomplete)));
+    }
+
+    assert_eq!(queue.status(NOW), present);
+    assert_eq!(told(&mut queue), []);
+}
+
+#[test]
+fn a_job_with_klipper_keeps_its_place_while_those_after_it_change_theirs() {
+    let (mut queue, load) = loading(&["b", "c", "d"]);
+    let seen = named(&["b", "c", "d"]);
+
+    assert!(starts(&mut queue, load, "b"));
+
+    queue.pause();
+
+    assert!(matches!(
+        queue.order(&seen, &named(&["c", "b", "d"]), NOW),
+        Err(ApiError::QueuedJobStarting(file)) if file == "b.gcode"
+    ));
+
+    queue.order(&seen, &named(&["b", "d", "c"]), NOW).unwrap();
+    queue.is_started(load, "b", NOW);
+
+    assert_eq!(ids(&queue), ["d", "c"]);
+}
+
+#[test]
+fn an_order_changed_while_the_next_job_is_loading_starts_the_one_now_in_front() {
+    let (mut queue, load) = loading(&["b", "c"]);
+
+    queue.give_away_next(load).unwrap();
+    queue
+        .order(&named(&["b", "c"]), &named(&["c", "b"]), NOW)
+        .unwrap();
+
+    assert_eq!(kept(&queue), ["c"]);
+    assert!(!queue.may_start(load, "b"));
+    assert!(starts(&mut queue, load, "c"));
+    assert_eq!(kept(&queue), ["b"]);
+}

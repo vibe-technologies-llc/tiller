@@ -1,6 +1,8 @@
 use std::ops::Range;
 
 const SPARE: usize = 6;
+const EDGE: f64 = 56.0;
+const FASTEST_PULL: f64 = 14.0;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct InSight {
@@ -41,6 +43,18 @@ impl InSight {
     }
 }
 
+pub fn pull_at_an_edge(at: f64, top: f64, bottom: f64) -> f64 {
+    let into_the_edge = if at < top + EDGE {
+        at - (top + EDGE)
+    } else if at > bottom - EDGE {
+        at - (bottom - EDGE)
+    } else {
+        0.0
+    };
+
+    (into_the_edge / EDGE).clamp(-1.0, 1.0) * FASTEST_PULL
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -70,5 +84,15 @@ mod tests {
         assert_eq!(looking_at(100.0).above_to_show(2), None);
         assert_eq!(looking_at(100.0).above_to_show(1), Some(50.0));
         assert_eq!(looking_at(100.0).above_to_show(12), Some(150.0));
+    }
+
+    #[test]
+    fn the_page_is_pulled_along_near_its_edges_and_faster_towards_them() {
+        let pull = |at| pull_at_an_edge(at, 0.0, 600.0);
+
+        assert!(pull(300.0).abs() < f64::EPSILON);
+        assert!(pull(20.0) < 0.0 && pull(5.0) < pull(20.0));
+        assert!(pull(580.0) > 0.0);
+        assert!((pull(5000.0) - FASTEST_PULL).abs() < f64::EPSILON);
     }
 }

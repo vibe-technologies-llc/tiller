@@ -4,3 +4,4 @@ mod conversation;
 mod dashboard;
 mod files;
 mod history;
+mod queue;

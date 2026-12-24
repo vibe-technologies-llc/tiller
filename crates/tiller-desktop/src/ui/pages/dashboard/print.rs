@@ -1,8 +1,7 @@
 use gpui::{
-    AnyElement, Context, Entity, FontWeight, IntoElement, Render, Role, SharedString, Window, div,
-    prelude::*, px,
+    AnyElement, Context, Entity, FontWeight, IntoElement, Render, Window, div, prelude::*, px,
 };
-use tiller_client::{Action, Afterwards, Blank, Fact, JobCard};
+use tiller_client::{Action, Afterwards, Blank, JobCard};
 
 use super::old_tag;
 use crate::{
@@ -12,7 +11,7 @@ use crate::{
         controls::{ActionButton, Controls},
         fonts::MONO,
         parts::{
-            button::Look, card::Card, empty::Empty, icon::Icon, picture::Picture,
+            button::Look, card::Card, empty::Empty, facts::facts, icon::Icon, picture::Picture,
             progress::Progress, tooltip::Tooltip,
         },
         skin::Skin,
@@ -21,6 +20,7 @@ use crate::{
 
 const PICTURE_SIDE: u32 = 120;
 const DENSEST_SCREEN: u32 = 2;
+const COLUMNS_OF_FACTS: u16 = 2;
 const LONGEST_MESSAGE: f32 = 160.0;
 
 pub struct PrintCard {
@@ -199,43 +199,6 @@ fn progress(card: &JobCard, skin: Skin) -> AnyElement {
         .into_any_element()
 }
 
-fn facts(card: &JobCard, skin: Skin) -> AnyElement {
-    let ink = if card.is_old { skin.muted } else { skin.text };
-    let facts = card.facts.iter().map(|Fact { label, value }| {
-        div()
-            .id(SharedString::from(*label))
-            .role(Role::ListItem)
-            .aria_label(format!("{label}: {value}"))
-            .flex()
-            .flex_col()
-            .min_w_0()
-            .child(
-                div()
-                    .text_size(px(12.0))
-                    .line_height(px(18.0))
-                    .text_color(skin.muted)
-                    .child(*label),
-            )
-            .child(
-                div()
-                    .font_family(MONO)
-                    .text_size(px(13.0))
-                    .text_color(ink)
-                    .child(value.clone()),
-            )
-    });
-
-    div()
-        .id("facts")
-        .role(Role::List)
-        .aria_label("About the print")
-        .grid()
-        .grid_cols(2)
-        .gap(px(12.0))
-        .children(facts)
-        .into_any_element()
-}
-
 fn what_follows(afterwards: &Afterwards, call_off: Entity<ActionButton>) -> AnyElement {
     div()
         .debug_selector(|| "what follows the print".to_owned())
@@ -270,7 +233,13 @@ impl Render for PrintCard {
             .when(card.is_old, |view| view.tool(old_tag(skin)))
             .child(self.about(card, skin))
             .when(card.can_end, |view| view.child(progress(card, skin)))
-            .child(facts(card, skin))
+            .child(facts(
+                "About the print",
+                &card.facts,
+                COLUMNS_OF_FACTS,
+                if card.is_old { skin.muted } else { skin.text },
+                skin,
+            ))
             .when_some(card.afterwards.as_ref(), |view, afterwards| {
                 view.child(what_follows(afterwards, self.call_off.clone()))
             })

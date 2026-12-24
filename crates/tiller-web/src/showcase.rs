@@ -1,14 +1,14 @@
 use leptos::prelude::*;
 use tiller_client::{
     Action, BarSeries, Column, CommandLine, ConsoleEntry, ConsoleFilter, ConsoleFilters, Figure,
-    FileCell, FileColumn, FileKind, FilePath, FileRow, Notice, PrintRow, Ranked, Scale, Tone, Unit,
-    Uploads, Vocabulary,
+    FileCell, FileColumn, FileKind, FilePath, FileRow, Notice, PrintRow, QueueRow, Ranked, Scale,
+    Tone, Unit, Uploads, Vocabulary,
 };
 
 use crate::{
     browser::since_the_epoch,
     controls::ActionButton,
-    pages::{FileLine, PrintLine, SendingList},
+    pages::{FileLine, PrintLine, QueueLine, SendingList},
     parts::{
         bar_chart::BarChart,
         button::{Button, IconButton, Look},
@@ -70,6 +70,7 @@ pub fn Showcase() -> impl IntoView {
             <Overlays />
             <Statistics />
             <Prints />
+            <Queued />
             <FileParts />
             <ConsoleParts />
             <Icons />
@@ -615,6 +616,77 @@ fn Prints() -> impl IntoView {
                 <ul class="prints-list" style="--row:80px;--rows:2">
                     {lines}
                 </ul>
+            </div>
+        </Card>
+    }
+}
+
+#[component]
+fn Queued() -> impl IntoView {
+    let row = |name: &str, count, note, is_being_started| QueueRow {
+        id: name.to_owned(),
+        file: name.to_owned(),
+        name: name.to_owned(),
+        folder: "brackets".to_owned(),
+        picture: None,
+        count,
+        time: "3 h 45 min".to_owned(),
+        time_each: (count > 1).then(|| "1 h 15 min".to_owned()),
+        filament: "37.2 g".to_owned(),
+        ends: "≈ 18:35".to_owned(),
+        note,
+        is_being_started,
+        in_short: format!("×{count} · 3 h 45 min · 37.2 g · done ≈ 18:35"),
+        in_words: name.to_owned(),
+    };
+    let rows = [
+        (row("bracket.gcode", 1, Some("Being started"), true), false),
+        (row("benchy.gcode", 3, None, false), false),
+        (
+            row("a_rather_long_name_for_a_clip_v12.gcode", 1, None, false),
+            true,
+        ),
+    ];
+
+    let lines = move || {
+        rows.clone()
+            .into_iter()
+            .enumerate()
+            .map(|(index, (row, is_dragged))| {
+                let reason = row
+                    .is_being_started
+                    .then(|| "bracket.gcode is being started".to_owned());
+                let refused = Signal::stored([reason.clone(), reason]);
+                let row = Signal::stored(row);
+
+                view! {
+                    <div
+                        class="file"
+                        role="listitem"
+                        style=format!("--at:{index};--by:-18px")
+                        data-dragged=is_dragged
+                        aria-selected=if index == 1 { "true" } else { "false" }
+                    >
+                        <QueueLine row refused on_count=|_| {} on_deeds=|_| {} />
+                    </div>
+                }
+            })
+            .collect_view()
+    };
+
+    view! {
+        <Card title="What is lined up">
+            <div class="queue-table files-table" data-narrow=true>
+                <div class="files-list" role="list" style="--row:72px;--rows:3">
+                    {lines()}
+                </div>
+            </div>
+            <div class="queue-wide">
+                <div class="queue-table files-table">
+                    <div class="files-list" role="list" style="--row:56px;--rows:3">
+                        {lines()}
+                    </div>
+                </div>
             </div>
         </Card>
     }
