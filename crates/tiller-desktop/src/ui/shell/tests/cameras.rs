@@ -73,6 +73,23 @@ impl Bench {
         })
     }
 
+    fn opens_the_settings(&mut self, button: &'static str) {
+        self.until("the settings of the camera are open", |bench| {
+            bench.has_a_camera_open() || {
+                bench.click_if_still_shown(button);
+                bench.has_a_camera_open()
+            }
+        });
+    }
+
+    fn has_a_camera_open(&self) -> bool {
+        self.window.read(|cx| {
+            let page = self.shell.read(cx).page.clone();
+
+            page.is_some_and(|page| page.read(cx).camera().is_some())
+        })
+    }
+
     fn one_camera(&self) -> Entity<OneCamera> {
         self.window.read(|cx| {
             let page = self.shell.read(cx).page.clone().unwrap();
@@ -244,7 +261,7 @@ fn a_changed_setting_is_seen_before_it_is_kept_and_taken_back_on_leaving(cx: &mu
     let server = Server::that_shows(&cameras);
     let mut bench = Bench::with_the_cameras(cx, &server);
 
-    bench.click("Settings of nozzle");
+    bench.opens_the_settings("Settings of nozzle");
 
     let picture = bench.picture_beside_its_settings();
 
@@ -287,7 +304,7 @@ fn a_camera_is_removed_only_after_a_yes(cx: &mut TestAppContext) {
     let mut bench = Bench::with_the_cameras(cx, &server);
 
     bench.window.simulate_resize(size(px(1280.0), px(2400.0)));
-    bench.click("Settings of nozzle");
+    bench.opens_the_settings("Settings of nozzle");
     bench.until("its settings are read", |bench| bench.shows("Remove"));
     bench.click("Remove");
 
@@ -658,7 +675,7 @@ fn the_picture_stays_in_view_while_its_settings_are_scrolled(cx: &mut TestAppCon
     let server = Server::that_shows(&cameras);
     let mut bench = Bench::with_the_cameras(cx, &server);
 
-    bench.click("Settings of nozzle");
+    bench.opens_the_settings("Settings of nozzle");
     bench.window.simulate_resize(size(px(720.0), px(560.0)));
     bench.until("its settings are read", |bench| {
         bench.shows("Swap left and right")
@@ -693,7 +710,7 @@ fn tab_through_a_cameras_settings_leaves_each_control_in_sight_and_none_under_th
     let mut bench = Bench::with_the_cameras(cx, &server);
 
     bench.window.simulate_resize(size(px(1000.0), px(2600.0)));
-    bench.click("Settings of nozzle");
+    bench.opens_the_settings("Settings of nozzle");
     bench.until("its settings are read", |bench| {
         bench.shows("Swap left and right")
     });
