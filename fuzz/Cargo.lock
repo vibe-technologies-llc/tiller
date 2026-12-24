@@ -1905,6 +1905,7 @@ dependencies = [
 name = "tiller-fuzz"
 version = "0.1.0"
 dependencies = [
+ "arbitrary",
  "axum",
  "base64 0.23.1",
  "cap",
@@ -1926,6 +1927,7 @@ dependencies = [
  "tiller-theme",
  "tokio",
  "tower-service",
+ "zip",
 ]
 
 [[package]]

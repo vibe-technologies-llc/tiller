@@ -121,3 +121,13 @@ fn a_line_without_an_end_is_passed_over_and_not_kept() {
 
     assert_eq!(steps(&decoder.finish()).len(), 1);
 }
+
+#[test]
+fn a_piece_that_thinning_makes_longer_is_counted_for_what_it_is() {
+    let gcode = "M83\n".to_owned() + &"G1 X0.1 Y0 F100 E1\nG1 X0 Y0 F500 E1\n".repeat(4000);
+
+    let paths = decode_within(gcode.as_bytes(), TIGHT);
+
+    assert!(paths.bytes_held() <= TIGHT + 2 * LARGEST_PIECE);
+    assert_ne!(steps(&paths).len(), 0);
+}

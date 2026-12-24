@@ -1,0 +1,9 @@
+s
+Door
+http://viewer:p%40ss@cam.lan:8080/live
+https://cam.lan/snap
+ipstream
+viewer
+
+http://cam.lan:8080
+viewer

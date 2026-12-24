@@ -1,0 +1,9 @@
+
+Door
+rtsp://[2001:db8::7]:554/live
+
+webrtc-mediamtx
+admin
+secret
+rtsp://[2001:db8::7]:554/other
+admin

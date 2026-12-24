@@ -20,10 +20,14 @@ fn plan(folder: &MadeUpConfig, chosen: Option<&[SetupStep]>) -> Plan {
     Plan::make(folder, &around, chosen)
 }
 
-fn assert_keeps_every_line(before: &[u8], after: &[u8]) {
-    let mut kept = after.split_inclusive(|byte| *byte == b'\n');
+fn ends_a_line(byte: u8) -> bool {
+    matches!(byte, b'\r' | b'\n')
+}
 
-    for line in before.split_inclusive(|byte| *byte == b'\n') {
+fn assert_keeps_every_line(before: &[u8], after: &[u8]) {
+    let mut kept = after.split_inclusive(|byte| ends_a_line(*byte));
+
+    for line in before.split_inclusive(|byte| ends_a_line(*byte)) {
         assert!(
             kept.any(|kept| kept.trim_ascii_end() == line.trim_ascii_end()),
             "{:?} is gone",

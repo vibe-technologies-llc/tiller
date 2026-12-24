@@ -1,0 +1,29 @@
+[mqtt]
+address: broker.lan
+username: tiller
+password: {secrets.some.password}
+enable_moonraker_api: true
+
+[power lamp]
+type: mqtt
+command_topic: cmnd/lamp
+command_payload:
+    {% if command == "on" %}ON{% else %}OFF{% endif %}
+state_topic: stat/lamp
+
+[power heater]
+type: tasmota
+address: 10.0.0.4
+locked_while_printing: true
+
+[sensor amps]
+type: mqtt
+state_topic: amps
+state_response_template:
+  {set_result("watts", payload|float)}
+parameter_watts:
+  units=W
+history_field_energy:
+  parameter=watts
+  desc=Energy
+  strategy=accumulate

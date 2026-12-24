@@ -401,7 +401,7 @@ impl ToolpathDecoder {
             let before = piece.bytes();
 
             *piece = GRAINS[grain].thin(piece);
-            self.paths.held -= before - piece.bytes().min(before);
+            self.paths.held = self.paths.held - before + piece.bytes();
             left = left.saturating_sub(before);
         }
     }

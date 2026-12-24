@@ -137,4 +137,12 @@ mod tests {
             "[include a.cfg]\n[include t.cfg]\n"
         );
     }
+
+    #[test]
+    fn a_line_ended_by_a_bare_return_is_a_line_of_its_own() {
+        assert_eq!(
+            with_added("[include a.cfg]\rx: 1\n", Some("t.cfg"), &[]),
+            "[include a.cfg]\r\n[include t.cfg]\nx: 1\n"
+        );
+    }
 }

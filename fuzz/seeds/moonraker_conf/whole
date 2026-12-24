@@ -1,0 +1,37 @@
+[server]
+host: 0.0.0.0
+port: 7125
+klippy_uds_address: ~/printer_data/comms/klippy.sock
+
+[file_manager]
+enable_object_processing: True
+
+[authorization]
+trusted_clients:
+    10.0.0.0/8
+    127.0.0.0/8
+cors_domains:
+    http://*.lan
+force_logins: false
+
+[octoprint_compat]
+[history]
+[job_queue]
+load_on_startup: true
+
+[webcam top]
+stream_url: /webcam/?action=stream
+snapshot_url: /webcam/?action=snapshot
+target_fps: 15
+
+[notifier phone]
+url: ntfy://voron
+events: *
+
+[timelapse]
+output_framerate: 30
+
+[update_manager program]
+type: git_repo
+path: program
+origin: https://example.com/program.git

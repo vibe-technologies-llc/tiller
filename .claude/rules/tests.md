@@ -42,9 +42,9 @@ The whole suite takes seconds, and stays that way.
 - **Run one from `fuzz/`**: `nice cargo +nightly fuzz run toolpaths corpus/toolpaths seeds/toolpaths -- -dict=dictionaries/gcode.dict
   -max_total_time=600 -rss_limit_mb=2048 -timeout=10`. The first folder is the one written to, so `seeds/` stays as it is.
   `corpus/` and `artifacts/` are ignored by git.
-- **Dictionaries** are by kind of input: `json` for `json_rpc`, `rpc_batches` and `klippy_*`, `form` for `multipart`, `address` for `paths` and
-  `requests`, `template` for `macro_check`, `theme` for `themes`, `klipper_config` for that target and `macro_setup`, none for `thumbnails`,
-  `gcode` for the rest.
+- **Dictionaries** are by kind of input: `json` for `json_rpc`, `rpc_batches` and `klippy_*`, `form` for `multipart`, `address` for `paths`,
+  `requests` and `camera_places`, `template` for `macro_check`, `theme` for `themes`, `klipper_config` for that target and `macro_setup`,
+  `moonraker` for `moonraker_conf`, none for `thumbnails`, `packages` and `session`, `gcode` for the rest.
 - **A crash, or an input that takes long, is mended in its crate with an ordinary test beside its kin.** Nothing in `fuzz/` stands in for one.
 - **A target checks what is promised beyond not panicking**: read in pieces as read at once, written and read again the same, formatted
   twice as once, places on bounds of characters, limits kept.
@@ -52,4 +52,11 @@ The whole suite takes seconds, and stays that way.
 - **What is private stays private** and is reached from outside: Klipper's frames through `Klippy::bridge()`, its messages through a pretend
   socket on a paused clock, forms and named paths through the router of `tillerd` called in process. `rpc_batches` calls only what looks.
 - **A target keeps its folders under `tiller-fuzz` in the temporary folder.** libFuzzer ends without destructors, so the next start sweeps up.
-- **Not reached**: `.ufp` and `.3mf` packages, the `Session` of the apps, the reader of `moonraker.conf`, the addresses of cameras.
+- **`packages`** uploads and unpacks a `.ufp`, made up or raw, and bounds what one costs in memory. A `.3mf` is not a package `tillerd`
+  reads.
+- **`session`** drives one `Session` through frames, lost links, presses and moments. Its `Ledger` holds that nothing goes out but what was
+  pressed in this link and the reads of `ONLY_READS`: a read the session learns is added there.
+- **The replies of `session` and `camera_places`** are `fuzz/replies.json`, recorded from `tiller-sim` behind `tillerd`, with a made-up
+  machine. A call whose reply opens more of an app belongs there.
+- **`moonraker_conf`** goes through `tiller_server::import`, **`camera_places`** through `NetworkCamera`, `CameraAddress` and what a
+  `Session` shows of webcams. The server's own adding of a token and resolving of a camera's host are not reached.

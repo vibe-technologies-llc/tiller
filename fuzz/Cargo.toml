@@ -11,6 +11,7 @@ cargo-fuzz = true
 [workspace]
 
 [dependencies]
+arbitrary = "1.5.0"
 axum = { version = "0.8.9", default-features = false }
 base64 = { version = "0.23.1", default-features = false, features = ["alloc"] }
 cap = "0.1.2"
@@ -32,6 +33,7 @@ tiller-server.path = "../crates/tiller-server"
 tiller-theme.path = "../crates/tiller-theme"
 tokio = { version = "1.55.0", default-features = false, features = ["test-util"] }
 tower-service = "0.3.3"
+zip = { version = "9.10.1", default-features = false, features = ["deflate-flate2", "jiff-1"] }
 
 [lints.rust]
 unsafe_code = "deny"
@@ -46,6 +48,13 @@ must_use_candidate = "allow"
 
 [profile.release]
 debug = "line-tables-only"
+
+[[bin]]
+name = "camera_places"
+path = "fuzz_targets/camera_places.rs"
+test = false
+doc = false
+bench = false
 
 [[bin]]
 name = "colouring"
@@ -125,6 +134,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "moonraker_conf"
+path = "fuzz_targets/moonraker_conf.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "multipart"
 path = "fuzz_targets/multipart.rs"
 test = false
@@ -134,6 +150,13 @@ bench = false
 [[bin]]
 name = "object_labels"
 path = "fuzz_targets/object_labels.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "packages"
+path = "fuzz_targets/packages.rs"
 test = false
 doc = false
 bench = false
@@ -162,6 +185,13 @@ bench = false
 [[bin]]
 name = "searching"
 path = "fuzz_targets/searching.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "session"
+path = "fuzz_targets/session.rs"
 test = false
 doc = false
 bench = false
