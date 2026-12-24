@@ -1,6 +1,6 @@
 mod owed;
 
-use std::convert::Infallible;
+use std::{convert::Infallible, future::pending};
 
 use serde::Deserialize;
 use serde_json::{Map, Value};
@@ -8,13 +8,13 @@ use tiller_files::{Files, RelativePath};
 use tiller_protocol::{
     Call, Notification,
     calls::history::{
-        AllTotals, DeleteJob, DeletedJobs, FoundJob, GetJob, GetJobTotals, HistoryAction,
-        HistoryChange, HistoryJob, JobList, JobStatus, JobTotals, LastTotals, ListJobs,
-        ResetJobTotals,
+        AllTotals, AuxiliaryField, DeleteJob, DeletedJobs, FoundJob, GetJob, GetJobTotals,
+        HistoryAction, HistoryChange, HistoryJob, JobList, JobStatus, JobTotals, LastTotals,
+        ListJobs, ResetJobTotals,
     },
 };
 use tiller_store::{Ending, Job, JobOrder, JobQuery, Store, StoreError};
-use tokio::time::Instant;
+use tokio::{sync::watch::Receiver, time::Instant};
 
 use self::owed::Owed;
 use crate::{
@@ -23,6 +23,7 @@ use crate::{
     gcodes::record::{LastJob, Record},
     params::ParamsError,
     print::recorder::{Entry, Recorder, Step},
+    spoolman::Spoolman,
     until::until,
 };
 
@@ -198,10 +199,15 @@ pub async fn run(app: &App) -> Infallible {
     let mut owed = Owed::default();
     let mut snapshots = app.klippy().watch();
     let mut let_go = app.print().watch_what_is_let_go();
+    let mut spools = app.spoolman().map(Spoolman::watch_active);
 
     loop {
         snapshots.mark_unchanged();
         let_go.mark_unchanged();
+
+        if let Some(spools) = &mut spools {
+            recorder.is_fed_from(*spools.borrow_and_update());
+        }
 
         let sight = app.print().sight();
         let now = app.host().now().unix;
@@ -221,9 +227,20 @@ pub async fn run(app: &App) -> Infallible {
         tokio::select! {
             _ = snapshots.changed() => {}
             _ = let_go.changed() => {}
+            () = another_spool(&mut spools) => {}
             () = until(owed.due_at()) => {}
         }
     }
+}
+
+async fn another_spool(spools: &mut Option<Receiver<Option<i64>>>) {
+    if let Some(spools) = spools
+        && spools.changed().await.is_ok()
+    {
+        return;
+    }
+
+    pending::<()>().await;
 }
 
 async fn write_what_is_owed(app: &App, recorder: &mut Recorder, owed: &mut Owed) {
@@ -392,7 +409,22 @@ fn describe(files: &Files, id: u64, job: &Job) -> HistoryJob {
         total_duration: job.total_duration,
         filament_used: job.filament_used,
         metadata: job.metadata.clone(),
-        auxiliary_data: Vec::new(),
+        auxiliary_data: job
+            .spools
+            .as_deref()
+            .map(told_of_spools)
+            .into_iter()
+            .collect(),
+    }
+}
+
+fn told_of_spools(spools: &[i64]) -> AuxiliaryField {
+    AuxiliaryField {
+        provider: "spoolman".to_owned(),
+        name: "spool_ids".to_owned(),
+        value: spools.into(),
+        description: "Spool IDs used".to_owned(),
+        units: None,
     }
 }
 

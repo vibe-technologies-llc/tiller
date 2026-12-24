@@ -289,13 +289,19 @@ impl Printer {
     }
 
     async fn left_by_a_crash_now<T>(&self, look: impl Fn(&Store) -> T) -> T {
+        let CrashedStore(folder) = self.a_crash_leaves().await;
+
+        look(&Store::open(folder.path(), Bounds::default()).unwrap())
+    }
+
+    pub async fn a_crash_leaves(&self) -> CrashedStore {
         loop {
             let folder = tempfile::tempdir().unwrap();
 
             fs::copy(self.at(STORE), folder.path().join(STORE)).unwrap();
 
-            if let Ok(store) = Store::open(folder.path(), Bounds::default()) {
-                return look(&store);
+            if Store::open(folder.path(), Bounds::default()).is_ok() {
+                return CrashedStore(folder);
             }
 
             sleep(Duration::from_millis(1)).await;
@@ -448,6 +454,8 @@ impl Printer {
     }
 }
 
+pub struct CrashedStore(TempDir);
+
 pub struct Stopped {
     home: TempDir,
     klipper: Option<Simulator>,
@@ -467,6 +475,12 @@ impl Stopped {
         let (id, job) = store.jobs(&newest).unwrap().remove(0);
 
         store.keep_job(Some(id), &Job { end: None, ..job }).unwrap();
+    }
+
+    pub fn finds(&self, CrashedStore(folder): CrashedStore) {
+        let kept = self.home.path().join("data").join(STORE);
+
+        fs::copy(folder.path().join(STORE), kept).unwrap();
     }
 
     pub async fn started(self, host: Host, limits: Limits) -> Printer {

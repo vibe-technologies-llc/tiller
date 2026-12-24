@@ -241,3 +241,34 @@ fn a_job_that_ended_while_we_were_away_gets_the_best_end_that_is_known() {
     assert_eq!(end(&[Sight::LetGo]), unknown);
     assert_eq!(end(&[printing(500.0, 20.0)]), unknown);
 }
+
+#[test]
+fn a_job_knows_every_spool_it_was_fed_from() {
+    let mut recorder = recorder();
+
+    recorder.is_fed_from(Some(7));
+
+    let begun = seen(&mut recorder, &printing(100.0, 0.0), 1000.0);
+
+    for spool in [Some(3), None, Some(7), Some(9)] {
+        recorder.is_fed_from(spool);
+    }
+
+    let ended = seen(
+        &mut recorder,
+        &over(JobState::Complete, 110.0, 10.0),
+        1010.0,
+    );
+    let next = seen(&mut recorder, &printing(200.0, 0.0), 1100.0);
+
+    assert_eq!(begun[0].1.spools, Some(vec![7]));
+    assert_eq!(ended[0].1.spools, Some(vec![7, 3, 9]));
+    assert_eq!(next[0].1.spools, Some(vec![9]));
+}
+
+#[test]
+fn a_job_says_nothing_of_spools_where_nobody_follows_them() {
+    let begun = seen(&mut recorder(), &printing(100.0, 0.0), 1000.0);
+
+    assert_eq!(begun[0].1.spools, None);
+}

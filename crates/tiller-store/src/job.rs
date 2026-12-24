@@ -36,17 +36,29 @@ pub struct Job {
     pub end: Option<JobEnd>,
     #[serde(skip)]
     pub metadata: Map<String, Value>,
+    #[serde(skip)]
+    pub spools: Option<Vec<i64>>,
 }
 
 impl Job {
     pub fn is_the_same_as(&self, other: &Self) -> bool {
         self.file == other.file && self.start.to_bits() == other.start.to_bits()
     }
+
+    fn with(self, details: JobDetails) -> Self {
+        Self {
+            metadata: details.metadata,
+            spools: details.spools,
+            ..self
+        }
+    }
 }
 
 #[derive(Debug, Default, Deserialize, Serialize)]
 struct JobDetails {
     metadata: Map<String, Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    spools: Option<Vec<i64>>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize, Serialize)]
@@ -163,14 +175,9 @@ impl Store {
             }
 
             let id = id.value();
+            let job: Job = serde_json::from_slice(job.value())?;
 
-            found.push((
-                id,
-                Job {
-                    metadata: metadata_in(&details, id)?,
-                    ..serde_json::from_slice(job.value())?
-                },
-            ));
+            found.push((id, job.with(details_in(&details, id)?)));
         }
 
         Ok(found)
@@ -284,6 +291,7 @@ fn put(write: &WriteTransaction, id: Option<u64>, job: &Job) -> Result<u64, Stor
     let row = serde_json::to_vec(job)?;
     let details = serde_json::to_vec(&JobDetails {
         metadata: job.metadata.clone(),
+        spools: job.spools.clone(),
     })?;
 
     write.open_table(JOBS)?.insert(id, row.as_slice())?;
@@ -332,22 +340,19 @@ fn job_in(
         return Ok(None);
     };
 
-    Ok(Some(Job {
-        metadata: metadata_in(details, id)?,
-        ..job
-    }))
+    Ok(Some(job.with(details_in(details, id)?)))
 }
 
-fn metadata_in(
+fn details_in(
     details: &impl ReadableTable<u64, &'static [u8]>,
     id: u64,
-) -> Result<Map<String, Value>, StoreError> {
+) -> Result<JobDetails, StoreError> {
     let details = details
         .get(id)?
         .map(|row| serde_json::from_slice::<JobDetails>(row.value()))
         .transpose()?;
 
-    Ok(details.unwrap_or_default().metadata)
+    Ok(details.unwrap_or_default())
 }
 
 fn totals_in(totals: &impl ReadableTable<(), &'static [u8]>) -> Result<JobTotals, StoreError> {

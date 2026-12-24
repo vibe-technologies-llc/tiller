@@ -1,6 +1,7 @@
 mod beside;
 mod follow;
 mod memory;
+mod met;
 mod purge;
 mod quiet;
 pub mod recorder;
@@ -36,6 +37,7 @@ pub use self::{
     beside::UnseenPrint,
     follow::{follow, keep_at_the_end},
     memory::is_one_file_to_klipper,
+    met::PrintMet,
     sight::{Reading, Sight},
     starting::{ToPrint, command_printing, start_file},
 };

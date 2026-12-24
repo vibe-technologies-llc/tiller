@@ -88,6 +88,13 @@ pub struct Limits {
     pub rest_after_power_on: Duration,
     pub print_waits_for_power: Duration,
     pub klipper_restarted_after_power_within: Duration,
+    pub spoolman_answer: Duration,
+    pub spoolman_answer_bytes: usize,
+    pub spoolman_request_bytes: usize,
+    pub spoolman_requests: usize,
+    pub spoolman_again_after: Duration,
+    pub spoolman_settles_within: Duration,
+    pub keep_spool_use_every: Duration,
 }
 
 impl Default for Limits {
@@ -180,6 +187,13 @@ impl Default for Limits {
             rest_after_power_on: Duration::from_secs(2),
             print_waits_for_power: Duration::from_mins(1),
             klipper_restarted_after_power_within: Duration::from_mins(2),
+            spoolman_answer: Duration::from_secs(10),
+            spoolman_answer_bytes: 16 * 1024 * 1024,
+            spoolman_request_bytes: 1024 * 1024,
+            spoolman_requests: 4,
+            spoolman_again_after: Duration::from_secs(2),
+            spoolman_settles_within: Duration::from_secs(20),
+            keep_spool_use_every: Duration::from_mins(5),
         }
     }
 }

@@ -9,6 +9,7 @@ mod overrides;
 mod power;
 mod purge;
 mod service;
+mod spoolman;
 mod store_size;
 mod streamer;
 mod transition_delay;
@@ -34,6 +35,7 @@ pub use self::{
     },
     purge::{PurgeNumber, PurgeSection, PurgeStyle},
     service::ServiceName,
+    spoolman::{SpoolmanSection, SpoolmanUrl, SyncRate},
     store_size::{GcodeStoreSize, StoreSize, TemperatureStoreSize},
     streamer::{StreamerPath, StreamerSection},
     transition_delay::TransitionDelay,

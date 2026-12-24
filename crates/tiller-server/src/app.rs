@@ -22,6 +22,7 @@ use crate::{
     power::Power,
     registry::Registry,
     restart::{Ended, InUse, Restart},
+    spoolman::Spoolman,
     store,
     timelapse::Timelapse,
 };
@@ -53,6 +54,7 @@ struct Shared {
     job_queue: JobQueue,
     put_off: PutOff,
     power: Power,
+    spoolman: Option<Spoolman>,
     notices: Notices,
     timelapse: Timelapse,
     restart: Restart,
@@ -104,8 +106,20 @@ impl App {
             limits.klipper_says_whether_it_prints,
         ));
 
+        let spoolman = match &file.config.spoolman {
+            Some(section) => Some(Spoolman::new(
+                section,
+                store.spool_use()?,
+                host.way_out().clone(),
+                &klippy,
+                &limits,
+            )),
+            None => None,
+        };
+
         Ok(Self(Arc::new(Shared {
             power: Power::new(&file.config.power, &host, &klippy, &limits),
+            spoolman,
             klippy,
             files: FileWork::new(
                 &file,
@@ -219,6 +233,10 @@ impl App {
 
     pub(crate) fn power(&self) -> &Power {
         &self.0.power
+    }
+
+    pub(crate) fn spoolman(&self) -> Option<&Spoolman> {
+        self.0.spoolman.as_ref()
     }
 
     pub(crate) fn notices(&self) -> &Notices {

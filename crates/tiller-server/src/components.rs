@@ -14,6 +14,7 @@ mod octoprint_compat;
 mod power;
 mod printer;
 mod server;
+mod spoolman;
 mod timelapse;
 mod webcams;
 
@@ -28,7 +29,7 @@ use crate::{App, Registry, RegistryError, print};
 
 type Registration = fn(&mut Registry) -> Result<(), RegistryError>;
 
-const REGISTRATIONS: [Registration; 17] = [
+const REGISTRATIONS: [Registration; 18] = [
     access::register,
     announcements::register,
     cameras::register,
@@ -44,6 +45,7 @@ const REGISTRATIONS: [Registration; 17] = [
     power::register,
     printer::register,
     server::register,
+    spoolman::register,
     timelapse::register,
     webcams::register,
 ];
@@ -76,6 +78,7 @@ pub async fn run(app: &App) -> Infallible {
         never = Box::pin(power::run(app)) => never,
         never = print::follow(app) => never,
         never = server::stopped_klipper::start_again_what_was_left(app) => never,
+        never = Box::pin(spoolman::run(app)) => never,
         never = Box::pin(timelapse::run(app)) => never,
         never = webcams::run(app) => never,
     }

@@ -3,9 +3,9 @@ use std::{mem, time::Duration};
 use tiller_protocol::{KlippyState, objects::JobState};
 use tiller_store::{Ending, Job, JobEnd};
 
-use super::{Reading, Sight, is_one_file_to_klipper};
+use super::{PrintMet, Reading, Sight};
 
-const CLOCKS_AGREE_WITHIN: f64 = 1.0;
+const MOST_SPOOLS_OF_A_JOB: usize = 100;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Step {
@@ -33,6 +33,7 @@ struct Open {
 pub struct Recorder {
     open: Option<Open>,
     idle: Option<Reading>,
+    fed_from: Option<Vec<i64>>,
     keep_every: Duration,
 }
 
@@ -46,6 +47,7 @@ impl Recorder {
                 kept_at: None,
             }),
             idle: None,
+            fed_from: None,
             keep_every,
         }
     }
@@ -85,6 +87,22 @@ impl Recorder {
         }
     }
 
+    pub fn is_fed_from(&mut self, spool: Option<i64>) {
+        self.fed_from = Some(spool.into_iter().collect());
+
+        let Some(open) = &mut self.open else {
+            return;
+        };
+        let spools = open.job.spools.get_or_insert_default();
+
+        if let Some(spool) = spool
+            && !spools.contains(&spool)
+            && spools.len() < MOST_SPOOLS_OF_A_JOB
+        {
+            spools.push(spool);
+        }
+    }
+
     pub fn is_kept(&mut self, id: u64, kept: Job) {
         if let Some(open) = &mut self.open
             && open.job.is_the_same_as(&kept)
@@ -101,7 +119,7 @@ impl Recorder {
             return Some(self.begin(reading, now));
         };
 
-        if !open.goes_on_in(reading) {
+        if !open.met().goes_on_in(reading) {
             return self.end_unseen();
         }
 
@@ -141,7 +159,7 @@ impl Recorder {
         match klipper {
             KlippyState::Ready => {
                 let told = last
-                    .filter(|last| open.ended_in(last))
+                    .filter(|last| open.met().ended_in(last))
                     .and_then(|last| Some((last, ending_told_by(last)?)));
 
                 let Some((last, how)) = told else {
@@ -166,12 +184,13 @@ impl Recorder {
             file: reading.file.clone(),
             user: None,
             start: now - reading.stats.total_duration,
-            start_by_klippers_clock: start_by_klippers_clock(reading),
+            start_by_klippers_clock: reading.start_by_klippers_clock(),
             total_duration: 0.0,
             print_duration: 0.0,
             filament_used: 0.0,
             end: None,
             metadata: serde_json::Map::new(),
+            spools: self.fed_from.clone(),
         };
 
         job.take_numbers_from(reading);
@@ -223,21 +242,12 @@ impl Open {
         }
     }
 
-    fn goes_on_in(&self, reading: &Reading) -> bool {
-        self.is_no_further_than(reading)
-            && (start_by_klippers_clock(reading) - self.job.start_by_klippers_clock).abs()
-                < CLOCKS_AGREE_WITHIN
-    }
-
-    fn ended_in(&self, last: &Reading) -> bool {
-        self.is_no_further_than(last)
-            && start_by_klippers_clock(last)
-                > self.job.start_by_klippers_clock - CLOCKS_AGREE_WITHIN
-    }
-
-    fn is_no_further_than(&self, reading: &Reading) -> bool {
-        is_one_file_to_klipper(&self.job.file, &reading.file)
-            && reading.stats.total_duration >= self.job.total_duration
+    fn met(&self) -> PrintMet<'_> {
+        PrintMet {
+            file: &self.job.file,
+            start_by_klippers_clock: self.job.start_by_klippers_clock,
+            total_duration: self.job.total_duration,
+        }
     }
 }
 
@@ -251,10 +261,6 @@ impl TakesNumbers for Job {
         self.print_duration = reading.stats.print_duration;
         self.filament_used = reading.stats.filament_used;
     }
-}
-
-fn start_by_klippers_clock(reading: &Reading) -> f64 {
-    reading.eventtime - reading.stats.total_duration
 }
 
 fn ending_told_by(reading: &Reading) -> Option<Ending> {

@@ -13,5 +13,6 @@ pub mod notices;
 pub mod power;
 pub mod printer;
 pub mod server;
+pub mod spoolman;
 pub mod timelapse;
 pub mod webcams;

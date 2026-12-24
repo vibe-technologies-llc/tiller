@@ -46,6 +46,7 @@ tiller-protocol.workspace = true
 tiller-store.workspace = true
 tokio = { workspace = true, features = ["process"] }
 tokio-rustls.workspace = true
+tokio-tungstenite.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 uuid.workspace = true
@@ -57,7 +58,6 @@ rsa = { workspace = true, features = ["getrandom"] }
 tempfile.workspace = true
 tiller-client.workspace = true
 tiller-sim.workspace = true
-tokio-tungstenite.workspace = true
 zip.workspace = true
 
 [lints]

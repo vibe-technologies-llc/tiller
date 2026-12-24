@@ -8,11 +8,12 @@ use tempfile::TempDir;
 
 use super::*;
 use crate::{
-    Ending, GcodeCheck, GcodeFile, GcodeStamp, Job, JobEnd, JobOrder, JobQuery, JobTotals,
-    KnownProcess, LastPrint, QueuedJob, SCHEMA, StoppedKlipper,
+    Ending, FollowedExtruders, FollowedPrint, GcodeCheck, GcodeFile, GcodeStamp, Job, JobEnd,
+    JobOrder, JobQuery, JobTotals, KnownProcess, LastPrint, OwedLength, QueuedJob, SCHEMA,
+    SentLength, SpoolUse, StoppedKlipper,
     schema::{
         GCODE_CHECKS, GCODE_FILES, JOB_DETAILS, JOB_QUEUE, JOB_TOTALS, LAST_JOB, LAST_PRINT,
-        STOPPED_KLIPPER,
+        SPOOL_USE, STOPPED_KLIPPER,
     },
 };
 
@@ -537,7 +538,14 @@ fn every_table_goes_into_a_backup_but_what_holds_only_now() {
     bench.store.back_up(&backup("all.db")).unwrap();
 
     let restored = bench.store.restore(&backup("all.db")).unwrap();
-    let not_copied = ["about", "last_print", "job_queue", "stopped_klipper"].map(str::to_owned);
+    let not_copied = [
+        "about",
+        "last_print",
+        "job_queue",
+        "stopped_klipper",
+        "spool_use",
+    ]
+    .map(str::to_owned);
 
     let copied = restored.tables.into_iter().chain(not_copied);
 
@@ -1001,6 +1009,7 @@ fn job(start: f64) -> Job {
         filament_used: 7.83,
         end: None,
         metadata: Map::from_iter([("slicer".to_owned(), json!("Cura"))]),
+        spools: None,
     }
 }
 
@@ -1505,4 +1514,88 @@ fn a_store_from_before_files_were_checked_is_brought_along() {
     store.keep_gcode_check(1, &checked(7)).unwrap();
 
     assert_eq!(store.gcode_check(1).unwrap(), Some(checked(7)));
+}
+
+fn used_from(spool: i64) -> SpoolUse {
+    SpoolUse {
+        active: Some(spool),
+        owed: vec![OwedLength {
+            spool,
+            length: 12.5,
+        }],
+        followed: Some(FollowedExtruders {
+            spool: Some(spool),
+            furthest: [("extruder".to_owned(), 840.25)].into(),
+            print: Some(FollowedPrint {
+                file: "parts/hook.gcode".to_owned(),
+                start_by_klippers_clock: 100.5,
+                total_duration: 60.0,
+            }),
+        }),
+        sent: Some(SentLength {
+            spool,
+            used_before: 3.0,
+            at_most: Some(12.5),
+        }),
+    }
+}
+
+#[test]
+fn a_restored_backup_leaves_what_spools_are_owed_as_it_is_and_holds_none() {
+    let bench = Bench::new();
+
+    bench.store.keep_spool_use(&used_from(1)).unwrap();
+    bench.store.back_up(&backup("one.db")).unwrap();
+    fs::copy(bench.home.path().join(FILE), bench.backup_path("copied.db")).unwrap();
+    bench.store.keep_spool_use(&used_from(2)).unwrap();
+
+    for name in ["one.db", "copied.db"] {
+        bench.store.restore(&backup(name)).unwrap();
+
+        assert_eq!(bench.store.spool_use().unwrap(), used_from(2), "{name}");
+    }
+
+    let backed_up = Database::open(bench.backup_path("one.db")).unwrap();
+    let table = backed_up.begin_read().unwrap().open_table(SPOOL_USE);
+
+    assert!(table.unwrap().get(()).unwrap().is_none());
+}
+
+#[test]
+fn a_store_from_before_spools_were_followed_is_brought_along() {
+    let Bench { store, home } = Bench::new();
+    let printed = Job {
+        spools: Some(vec![3]),
+        ..ended(2.0)
+    };
+
+    store.keep_job(None, &ended(1.0)).unwrap();
+
+    let write = store.database.begin_write().unwrap();
+
+    assert!(write.delete_table(SPOOL_USE).unwrap());
+
+    write
+        .open_table(JOB_DETAILS)
+        .unwrap()
+        .insert(1, br#"{"metadata":{"slicer":"Cura"}}"#.as_slice())
+        .unwrap();
+    write
+        .open_table(ABOUT)
+        .unwrap()
+        .insert(SCHEMA_KEY, 8)
+        .unwrap();
+    write.commit().unwrap();
+    drop(store);
+
+    let store = Store::open(home.path(), Bounds::default()).unwrap();
+
+    assert_eq!(store.spool_use().unwrap(), SpoolUse::default());
+    assert_eq!(store.job(1).unwrap(), Some(ended(1.0)));
+
+    store.keep_spool_use(&used_from(3)).unwrap();
+    store.keep_job(None, &printed).unwrap();
+
+    assert_eq!(store.spool_use().unwrap(), used_from(3));
+    assert_eq!(store.job(2).unwrap(), Some(printed));
 }

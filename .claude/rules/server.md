@@ -54,7 +54,7 @@ paths:
   never repeated for its caller, since its commit may have landed. Opening checks every page, so it is tried once per
   `Limits::reopen_store_every`; until then, and while it fails, calls are refused with a 503 that names the likely full disk.
 - **What saves without a client to tell of it tries again itself**, every `Limits::save_again_after`: `print/follow.rs`,
-  the history, the job queue, the time-lapse's recordings, what notices told, and the metadata, images, packages and Klipper's folders of the files component. An
+  the history, the job queue, the time-lapse's recordings, what notices told, the filament used, and the metadata, images, packages and Klipper's folders of the files component. An
   answer that a save failed means that nobody knows what is on disk.
 - **What may take all the memory or time it gets is done by a program apart** (`apart.rs`), `tillerd` started again with a hidden
   argument: checking G-code and trying macros out (`gcode-check.md`).
@@ -416,7 +416,7 @@ What reaches a phone while no app is open (`docs/notices.md`). `notices.rs` hold
 ## Configuration
 
 `tiller.toml`, `/etc/tiller/tiller.toml` when installed. Every key has a default that works, so an empty
-or missing file runs; only a `[webcam.name]`, once written, needs its `stream_url`, and a `[power.name]` its `type` and where the device is. An unknown key is refused by name, since that is what catches a typo; a key we
+or missing file runs; only a `[webcam.name]`, once written, needs its `stream_url`, a `[power.name]` its `type` and where the device is, and `[spoolman]` its `server`. An unknown key is refused by name, since that is what catches a typo; a key we
 retire stays accepted and warns. `server.config` shows clients the whole configuration, so a secret in it
 needs a type that serialises as something else. A fault in the file is told by line and column, without what is written there. A path is taken as it is written, best a whole one: `~` stands for nothing,
 and a relative one starts where `tillerd` was started.

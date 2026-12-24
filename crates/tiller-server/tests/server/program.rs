@@ -9,7 +9,8 @@ use std::{
 };
 
 use rustix::process::{Pid, Signal, kill_process};
-use tokio::net::TcpSocket;
+
+use crate::held_port::HeldPort;
 
 const PATIENCE: Duration = Duration::from_secs(20);
 const RESTARTS_IN_A_ROW: u32 = 20;
@@ -21,25 +22,6 @@ impl Drop for Program {
     fn drop(&mut self) {
         let _ = self.0.kill();
         let _ = self.0.wait();
-    }
-}
-
-struct HeldPort {
-    number: u16,
-    _held: TcpSocket,
-}
-
-impl HeldPort {
-    fn take() -> Self {
-        let held = TcpSocket::new_v4().unwrap();
-
-        held.set_reuseaddr(true).unwrap();
-        held.bind("127.0.0.1:0".parse().unwrap()).unwrap();
-
-        Self {
-            number: held.local_addr().unwrap().port(),
-            _held: held,
-        }
     }
 }
 

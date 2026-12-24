@@ -20,7 +20,7 @@ use tiller_store::StoreError;
 
 use crate::{
     AccessError, ApartError, CurrentPrint, DoorError, NamedPathError, NoticeError, PowerError,
-    StreamerError, UnseenPrint, multipart::MultipartError, params::ParamsError,
+    SpoolmanError, StreamerError, UnseenPrint, multipart::MultipartError, params::ParamsError,
 };
 
 #[derive(Debug, Error)]
@@ -172,6 +172,8 @@ pub enum ApiError {
     Notice(#[from] NoticeError),
     #[error(transparent)]
     Power(#[from] PowerError),
+    #[error(transparent)]
+    Spoolman(#[from] SpoolmanError),
     #[error(transparent)]
     TimelapseOutOfRange(#[from] TimelapseOutOfRange),
     #[error("the time-lapse setting '{0}' is too long")]
@@ -363,6 +365,7 @@ impl ApiError {
             Self::Access(error) => error.status(),
             Self::Door(error) => error.status(),
             Self::Notice(error) => error.status(),
+            Self::Spoolman(error) => error.status(),
             Self::Streamer(error) => error.status(),
 
             Self::UnknownHost(_)

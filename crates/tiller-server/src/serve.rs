@@ -5,6 +5,7 @@ use tokio::{net::TcpListener, time::sleep};
 
 use crate::{
     App, Ended, ServerError, announcements::announce, components, host, job_queue, print, router,
+    spoolman,
 };
 
 pub async fn serve(
@@ -58,6 +59,7 @@ pub async fn serve(
     };
 
     print::keep_at_the_end(&app).await;
+    spoolman::keep_at_the_end(&app).await;
     components::end(&app).await;
 
     ended

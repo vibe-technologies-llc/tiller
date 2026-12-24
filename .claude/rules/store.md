@@ -41,6 +41,8 @@ exposes; everything with a shape of its own gets its own table in `schema.rs`.
   to Klipper is no longer in it (server.md).
 - `stopped_klipper` holds one row while Klipper's service is stopped to roll its log over: the unit, systemd's name for the run
   and the boot (`machine.md`). It is in no backup, and a restore leaves it as it is.
+- `spool_use` holds one row: the active spool and the filament not yet reported (`spoolman.md`). It is in no backup, and a restore leaves it as it
+  is, since what it says of a spool Spoolman has taken by now. Its JSON gets a default for a field added later, and no step.
 - `jobs`, `job_details`, `job_totals` and `last_job` are the history, below.
 
 ## Items
@@ -64,8 +66,8 @@ exposes; everything with a shape of its own gets its own table in `schema.rs`.
 ## The history
 
 - **`jobs` holds a small row per job, `job_details` its metadata**, so passing over thousands to find a page of fifty reads
-  little. Both are JSON: a field added later needs a default and no step. What Spoolman and sensors say of a job goes
-  into `JobDetails`.
+  little. Both are JSON: a field added later needs a default and no step. What others say of a job goes
+  into `JobDetails`: the spools it used, and once they are built the sensors.
 - **`last_job` holds the newest number given and the job in progress.** A number is never given again, unlike in
   Moonraker, or a file would show another one's job. At most one job is in progress: a new one interrupts one left over.
 - **Totals are kept, not computed**, so deleting a job leaves them, as in Moonraker. A job counts once, when it ends.

@@ -98,4 +98,12 @@ pub enum ConfigError {
     },
     #[error("`timer` is {timer}, but this device counts whole seconds")]
     PowerTimerNotWhole { timer: f64 },
+    #[error(
+        "`server` in [spoolman] is the address of Spoolman, such as `http://192.168.0.123:7912`, without a login, a query or `..`"
+    )]
+    SpoolmanUrl,
+    #[error(
+        "`sync_rate` in [spoolman] is {seconds}, but has to be a number of seconds from {least} to {most}"
+    )]
+    SpoolmanSyncRate { seconds: f64, least: f64, most: f64 },
 }

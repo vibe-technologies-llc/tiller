@@ -73,6 +73,14 @@ locked_while_printing = true
 restart_klipper_when_powered = true
 ```
 
+[Spoolman](https://github.com/Donkie/Spoolman) learns what each print used, over an outage and a restart too.
+[`docs/spoolman.md`](docs/spoolman.md) has the macros and what is counted:
+
+```toml
+[spoolman]
+server = "http://192.168.1.50:7912"
+```
+
 ## Trying it on a printer, and going back
 
 `tillerd` runs in a container beside Moonraker, or in its place, and one command brings Moonraker and Mainsail back

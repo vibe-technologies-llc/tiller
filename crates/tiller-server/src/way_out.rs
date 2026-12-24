@@ -90,6 +90,10 @@ impl WayOutError {
     }
 }
 
+pub(crate) trait Wire: AsyncRead + AsyncWrite + Send + Unpin {}
+
+impl<T: AsyncRead + AsyncWrite + Send + Unpin> Wire for T {}
+
 #[derive(Clone, Debug, Default)]
 pub enum WayOut {
     #[default]
@@ -117,7 +121,7 @@ impl Origin {
         }
     }
 
-    fn authority(&self) -> String {
+    pub(crate) fn authority(&self) -> String {
         let host = if self.host.contains(':') {
             format!("[{}]", self.host)
         } else {
@@ -193,19 +197,19 @@ impl WayOut {
         let deadline = Instant::now() + within;
         let too_long = |_| WayOutError::TookTooLong { seconds };
 
-        if to.is_encrypted {
-            let stream = timeout_at(deadline, self.connect_encrypted(to))
-                .await
-                .map_err(too_long)??;
+        let wire = timeout_at(deadline, self.connect(to))
+            .await
+            .map_err(too_long)??;
 
-            exchange(stream, request, largest, deadline, seconds).await
+        exchange(wire, request, largest, deadline, seconds).await
+    }
+
+    pub(crate) async fn connect(&self, to: &Origin) -> Result<Box<dyn Wire>, WayOutError> {
+        Ok(if to.is_encrypted {
+            Box::new(self.connect_encrypted(to).await?)
         } else {
-            let stream = timeout_at(deadline, self.connect_at_home(to))
-                .await
-                .map_err(too_long)??;
-
-            exchange(stream, request, largest, deadline, seconds).await
-        }
+            Box::new(self.connect_at_home(to).await?)
+        })
     }
 
     pub(crate) async fn is_outside(&self, to: &Origin, within: Duration) -> bool {
@@ -332,19 +336,16 @@ where
     Ok(Opened { answer, connection })
 }
 
-async fn exchange<S>(
-    stream: S,
+async fn exchange(
+    wire: Box<dyn Wire>,
     request: Request<Body>,
     largest: usize,
     deadline: Instant,
     seconds: u64,
-) -> Result<Answered, WayOutError>
-where
-    S: AsyncRead + AsyncWrite + Send + Unpin + 'static,
-{
+) -> Result<Answered, WayOutError> {
     let unanswered = |_| WayOutError::NoAnswer { seconds };
 
-    let Opened { answer, connection } = timeout_at(deadline, open(stream, request))
+    let Opened { answer, connection } = timeout_at(deadline, open(wire, request))
         .await
         .map_err(unanswered)?
         .map_err(WayOutError::Broken)?;

@@ -73,6 +73,7 @@ Docker `docker.service` if it was not, and leaves it enabled.
 
 - Use one of the two to queue and start prints: each has a job queue of its own.
 - A macro that calls `shutdown_machine` or `reboot_machine` reaches both. Moonraker does it; `tillerd` says in the console that it cannot.
+- Write `[spoolman]` into the configuration of only one of the two, or the filament is taken off your spool twice.
 - A file renamed in one can lose its picture in the other. Reading its metadata again brings it back.
 
 ## What a container cannot do

@@ -94,6 +94,8 @@ What holds while both run, or one after the other, read out of both sources:
   both.
 - **Klipper calls a remote method on every client that registered it.** With both there, `shutdown_machine` is asked
   of both, and `pause_job_queue` and `start_job_queue` move two queues. In a container ours only says that it cannot.
+- **Both report to a Spoolman they are both configured for**, so the filament counts twice. Neither can see it; `docs/container.md` says to
+  configure one.
 - Moonraker's `enable_object_processing` rewrites whatever arrives in `gcodes`, our uploads included.
 - History, users and settings are each one's own.
 

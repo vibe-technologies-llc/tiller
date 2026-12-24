@@ -8,13 +8,15 @@
   notices that cannot be kept as asked, `NamedPathError`, a path that cannot be
   given to a streamer, `StreamerError`, why a streamer showed nothing, `DeliveryError`, why a notice did not arrive,
   `PowerError`, a power device that is not switched, with `DeviceTrouble`, why it did not answer, and `CalledOff`, why the print waiting for it
-  was not started, `TimelapseError`, why a frame or a video was not made, `ApartError`, why a file was not checked or a macro not tried out, and `RegistryError`, a mistake in our own wiring. `tiller-client` has `CloudflareError` beside
+  was not started, `SpoolmanError`, why a request was not passed on to Spoolman, with `SpoolmanTrouble`, why it gave no
+  answer, `TimelapseError`, why a frame or a video was not made, `ApartError`, why a file was not checked or a macro not tried out, and `RegistryError`, a mistake in our own wiring. `tiller-client` has `CloudflareError` beside
   `SessionError`, for a sign-in that did not come about.
 - `ConfigFault` in `tiller-macros` is what is wrong in a configuration read there. It is told beside what was found and ends nothing.
 - One variant per failure, named for what went wrong, carrying typed data: `NewerSchema { found,
   supported }`. Never a catch-all holding a message (`Other(String)`).
 - The strings that are a payload are the words of whoever refused: Klipper's in `KlippyError::Refused`,
   systemd's in `MachineError::Refused`, ffmpeg's in `CameraError::Ended` and `NetworkCamera`, without passwords,
+  Spoolman's in `SpoolmanTrouble::Refused`,
   the server's to an upload in `LinkError::RefusedInWords`. They reach the person unchanged, since "Must home axis first" is
   the answer.
 - A source is kept with `#[source]` or `#[from]`, so the binaries can print the whole chain.

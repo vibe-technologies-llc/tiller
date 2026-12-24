@@ -15,6 +15,7 @@ use crate::{
         job_queue::JobQueueChange,
         machine::{ProcStatUpdate, ServiceStates, Throttled},
         power::{PowerDevice, WaitingPower},
+        spoolman::{ActiveSpool, SpoolmanConnection},
         timelapse::TimelapseEvent,
         webcams::WebcamList,
     },
@@ -40,6 +41,8 @@ pub enum Notification {
     CamerasChanged { change: CamerasChanged },
     WaitingPowerChanged { now: WaitingPower },
     PowerChanged { device: PowerDevice },
+    ActiveSpoolSet { now: ActiveSpool },
+    SpoolmanStatusChanged { now: SpoolmanConnection },
     FileChecked { check: FileChecked },
     Timelapse { event: TimelapseEvent },
     AgentEvent { event: AgentEvent },
@@ -79,6 +82,8 @@ const SERVICE_STATE_CHANGED: &str = "notify_service_state_changed";
 const WEBCAMS_CHANGED: &str = "notify_webcams_changed";
 const CAMERAS_CHANGED: &str = "notify_tiller_cameras_changed";
 const POWER_CHANGED: &str = "notify_power_changed";
+const ACTIVE_SPOOL_SET: &str = "notify_active_spool_set";
+const SPOOLMAN_STATUS_CHANGED: &str = "notify_spoolman_status_changed";
 const WAITING_POWER_CHANGED: &str = "notify_tiller_power_waiting_changed";
 const FILE_CHECKED: &str = "notify_tiller_file_checked";
 const TIMELAPSE_EVENT: &str = "notify_timelapse_event";
@@ -155,6 +160,14 @@ impl Notification {
                 device: argument(method, &params, 0)?,
             },
 
+            ACTIVE_SPOOL_SET => Self::ActiveSpoolSet {
+                now: argument(method, &params, 0)?,
+            },
+
+            SPOOLMAN_STATUS_CHANGED => Self::SpoolmanStatusChanged {
+                now: argument(method, &params, 0)?,
+            },
+
             FILE_CHECKED => Self::FileChecked {
                 check: argument(method, &params, 0)?,
             },
@@ -206,6 +219,8 @@ impl Notification {
             Self::CamerasChanged { .. } => CAMERAS_CHANGED,
             Self::WaitingPowerChanged { .. } => WAITING_POWER_CHANGED,
             Self::PowerChanged { .. } => POWER_CHANGED,
+            Self::ActiveSpoolSet { .. } => ACTIVE_SPOOL_SET,
+            Self::SpoolmanStatusChanged { .. } => SPOOLMAN_STATUS_CHANGED,
             Self::FileChecked { .. } => FILE_CHECKED,
             Self::Timelapse { .. } => TIMELAPSE_EVENT,
             Self::AgentEvent { .. } => AGENT_EVENT,
@@ -236,6 +251,8 @@ impl Notification {
             Self::CamerasChanged { change } => json!([change]),
             Self::WaitingPowerChanged { now } => json!([now]),
             Self::PowerChanged { device } => json!([device]),
+            Self::ActiveSpoolSet { now } => json!([now]),
+            Self::SpoolmanStatusChanged { now } => json!([now]),
             Self::FileChecked { check } => json!([check]),
             Self::Timelapse { event } => json!([event]),
             Self::AgentEvent { event } => json!([event]),
@@ -310,8 +327,8 @@ mod tests {
                 },
             },
             Notification::Unrecognised {
-                method: "notify_active_spool_set".to_owned(),
-                params: json!([{"spool_id": 1}]),
+                method: "notify_sensor_update".to_owned(),
+                params: json!([{"sensor1": {"humidity": 28.9}}]),
             },
         ];
 
@@ -368,6 +385,12 @@ mod tests {
                     "locked_while_printing": false,
                     "type": "gpio"
                 }]),
+            ),
+            (ACTIVE_SPOOL_SET, json!([{"spool_id": 1}])),
+            (ACTIVE_SPOOL_SET, json!([{"spool_id": null}])),
+            (
+                SPOOLMAN_STATUS_CHANGED,
+                json!([{"spoolman_connected": false}]),
             ),
             (
                 ANNOUNCEMENT_DISMISSED,

@@ -42,6 +42,7 @@ mod restart;
 mod rpc;
 mod serve;
 mod socket;
+mod spoolman;
 mod store;
 mod timelapse;
 mod turns;
@@ -77,6 +78,7 @@ pub use self::{
     registry::{Endpoint, Handler, Registry, RegistryError, Resolver, Route, Verb},
     restart::{Ended, Release},
     serve::serve,
+    spoolman::{SpoolmanError, SpoolmanTrouble},
     store::StoreWork,
     timelapse::TimelapseError,
     way_out::{WayOut, WayOutError},

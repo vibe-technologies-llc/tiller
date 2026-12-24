@@ -14,6 +14,10 @@ pub struct Reading {
 }
 
 impl Reading {
+    pub fn start_by_klippers_clock(&self) -> f64 {
+        self.eventtime - self.stats.total_duration
+    }
+
     fn of(snapshot: &Snapshot) -> Option<Self> {
         let stats = snapshot.status.read::<PrintStats>(PRINT_STATS)?;
         let file = file_shown_in(&snapshot.status)
@@ -40,6 +44,10 @@ pub enum Sight {
 }
 
 impl Sight {
+    pub fn shown_by(snapshot: &Snapshot) -> Self {
+        Self::of(snapshot, false)
+    }
+
     pub(super) fn of(snapshot: &Snapshot, was_let_go: bool) -> Self {
         match Told::by(snapshot) {
             Told::Print(_) => Reading::of(snapshot).map_or(Self::Unclear, Self::Printing),

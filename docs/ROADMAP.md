@@ -234,8 +234,13 @@ what has to land first. Sections are in the order to work through them, and so a
 
 ## Other services
 
-- **[M] Spoolman.** The active spool, use reported by length, the proxy, a picker in the apps.
-  **Done when** a simulated print takes its filament off a spool.
+- **[M] Spools in our apps.** `tillerd` speaks to Spoolman already (`spoolman.md`); what is missing is the picker in both apps: the
+  active spool with its colour, material and what is left, a list to choose from and to search, none, what is not reported yet,
+  and that Spoolman is away. It works against a stock Moonraker too, so it uses the proxy with `use_v2_response` and follows
+  `notify_active_spool_set` and `notify_spoolman_status_changed`, which the session passes over today.
+  **Done when** both apps choose, change and take away a spool against a pretend Spoolman.
+- **[S] A real Spoolman.** Only pretenders have been tried, with the real Mainsail before them. **Done when**, with the owner present, a print through
+  `tillerd` lowers a spool by what the file says, with Spoolman restarted in its middle.
 - **[M] A page for notices.** `tillerd` tells phones already (`server.md`, "Notices"); what is missing is the page in both apps:
   one press that sets ntfy up and shows its QR code, one for Android (`ntfy://`) and one for iPhone (`https://`), with the warnings
   in the answer and what to install first; then the list, everything a receiver can choose, adding the other services, and

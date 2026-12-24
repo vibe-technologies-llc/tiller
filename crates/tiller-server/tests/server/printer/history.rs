@@ -22,6 +22,7 @@ fn printed(start: f64) -> Job {
             at: Some(start + 18.5),
         }),
         metadata: Map::from_iter([("slicer".to_owned(), json!("Cura"))]),
+        spools: None,
     }
 }
 

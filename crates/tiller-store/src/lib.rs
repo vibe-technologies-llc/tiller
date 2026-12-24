@@ -9,6 +9,7 @@ mod key;
 mod last_print;
 mod nested;
 mod schema;
+mod spool_use;
 mod stopped_klipper;
 mod store;
 
@@ -23,6 +24,7 @@ pub use self::{
     key::{KeyPath, Namespace},
     last_print::{KnownProcess, LastPrint},
     schema::SCHEMA,
+    spool_use::{FollowedExtruders, FollowedPrint, OwedLength, SentLength, SpoolUse},
     stopped_klipper::StoppedKlipper,
     store::{Compacted, SigningKey, Store, StorePlace, User},
 };

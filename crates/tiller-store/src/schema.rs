@@ -8,7 +8,7 @@ use crate::{
     last_print::LastPrintRow, stopped_klipper::StoppedKlipperRow,
 };
 
-pub const SCHEMA: u32 = 8;
+pub const SCHEMA: u32 = 9;
 
 pub(crate) const ABOUT: TableDefinition<&str, u32> = TableDefinition::new("about");
 pub(crate) const SCHEMA_KEY: &str = "schema";
@@ -26,6 +26,7 @@ pub(crate) const STOPPED_KLIPPER: TableDefinition<(), StoppedKlipperRow> =
     TableDefinition::new("stopped_klipper");
 pub(crate) const GCODE_CHECKS: TableDefinition<u128, GcodeCheckRow> =
     TableDefinition::new("gcode_checks");
+pub(crate) const SPOOL_USE: TableDefinition<(), &[u8]> = TableDefinition::new("spool_use");
 
 type Step = fn(&WriteTransaction) -> Result<(), StoreError>;
 
@@ -38,6 +39,7 @@ const STEPS: [Step; SCHEMA as usize] = [
     make_job_queue,
     make_stopped_klipper,
     make_gcode_checks,
+    make_spool_use,
 ];
 
 pub(crate) fn upgrade(write: &WriteTransaction, found: u32) -> Result<(), StoreError> {
@@ -95,6 +97,12 @@ fn make_stopped_klipper(write: &WriteTransaction) -> Result<(), StoreError> {
 
 fn make_gcode_checks(write: &WriteTransaction) -> Result<(), StoreError> {
     write.open_table(GCODE_CHECKS)?;
+
+    Ok(())
+}
+
+fn make_spool_use(write: &WriteTransaction) -> Result<(), StoreError> {
+    write.open_table(SPOOL_USE)?;
 
     Ok(())
 }

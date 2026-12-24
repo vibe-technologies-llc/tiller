@@ -45,6 +45,7 @@ const COMPONENTS: [&str; 18] = [
 const OUR_LOG: &str = "moonraker";
 const KLIPPERS_LOG: &str = "klipper";
 const DEVICES_THAT_SWITCH_POWER: &str = "power";
+const TRACKER_OF_SPOOLS: &str = "spoolman";
 const API_VERSION: [u32; 3] = [1, 5, 0];
 
 #[derive(Deserialize)]
@@ -101,6 +102,7 @@ fn components(app: &App) -> Vec<String> {
     let mut components = COMPONENTS
         .into_iter()
         .chain(power)
+        .chain(app.spoolman().map(|_| TRACKER_OF_SPOOLS))
         .map(str::to_owned)
         .collect::<Vec<_>>();
 

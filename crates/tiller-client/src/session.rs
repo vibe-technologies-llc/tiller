@@ -1327,6 +1327,8 @@ impl Session {
             Notification::WaitingPowerChanged { now } => self.set_waiting_power(now.waiting),
 
             Notification::PowerChanged { .. }
+            | Notification::ActiveSpoolSet { .. }
+            | Notification::SpoolmanStatusChanged { .. }
             | Notification::UserCreated { .. }
             | Notification::ProcStatUpdate { .. }
             | Notification::CpuThrottled { .. }
