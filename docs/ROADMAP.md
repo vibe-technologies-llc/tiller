@@ -112,6 +112,8 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   phone opens, and say so in the app. **Done when** the owner has ruled and `mobile.md` says so, or it is filed as work.
 - **[S] Spools through the native boundary.** `SpoolCard`, `SpoolPicker` and `SpoolDeed` are in `tiller-client` and drawn by the other two apps;
   `PrinterAction::Spool` is refused. **Done when** a spool is shown, chosen and taken away from `tests/phone`.
+- **[S] Sensors through the native boundary.** The phones get the curves of the sensors beside Klipper among those of the temperatures, but no
+  rows with their values and units, which the other two apps show. **Done when** a pretend sensor's rows are read from `tests/phone`.
 - **[S] The generated Kotlin compiled.** Only the Swift has been, by a type check. **Done when** Gradle builds it.
 - **[L] The iOS app.** SwiftUI, built from Linux with xtool: printers, dashboard,
   files, console, cameras, the emergency stop. **Done when** it installs on a phone and runs a simulated print.
@@ -226,9 +228,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   to when nothing prints. A strip that does not answer never holds up a print. Mainsail's calls for WLED (`machine.wled.*`) are
   served. **Done when** a pretend strip of each kind follows a simulated print from heating to done, and the number of commands sent to
   Klipper during it stays under a bound a test holds.
-- **[S] Sensors in our apps.** `tillerd` reads them (`sensors.md`), and only other clients show them. Their values and curves among the
-  temperatures of both apps, against a stock Moonraker too, from `server.sensors.*` and `notify_sensor_update`, which the session passes
-  over today. **Done when** both apps show a pretend sensor with its unit and its curve.
 
 ## Coming from Moonraker
 

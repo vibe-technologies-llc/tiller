@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use serde_json::Value;
 use tiller_client::{Action, Session};
 
-const ONLY_READS: [&str; 40] = [
+const ONLY_READS: [&str; 45] = [
     "access.login",
     "access.logout",
     "access.refresh_jwt",
@@ -33,6 +33,11 @@ const ONLY_READS: [&str; 40] = [
     "server.history.totals",
     "server.info",
     "server.job_queue.status",
+    "server.sensors.list",
+    "server.sensors.measurements",
+    "server.spoolman.get_spool_id",
+    "server.spoolman.proxy",
+    "server.spoolman.status",
     "server.temperature_store",
     "server.webcams.list",
     "tiller.access.prove_identity",
@@ -139,6 +144,7 @@ impl Ledger {
 
             Action::Settings(_) => self.may_write("server.database."),
             Action::Update(_) => self.may_write("machine.update."),
+            Action::Spool(_) => self.may_write("server.spoolman.post_spool_id"),
 
             Action::SaveConfig => {
                 self.grant(SCRIPT);
