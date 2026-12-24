@@ -194,7 +194,7 @@ pub struct SavedReceiver {
     pub subscription: Option<Subscription>,
 }
 
-#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 pub struct AddReceiver {
     #[serde(default)]
     pub service: NoticeService,
@@ -226,7 +226,7 @@ impl Call for AddReceiver {
     type Reply = SavedReceiver;
 }
 
-#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 pub struct ChangeReceiver {
     pub id: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]

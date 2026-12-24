@@ -3,34 +3,27 @@
 `tillerd` can tell your phone that a print finished, failed or paused, wherever you are and without any app of ours being
 open. The easiest way is **ntfy**, a free app that needs no account.
 
-There is no page for this in the apps yet. Until there is, the calls below set it up; run them on a computer at home, with
-your printer's address in place of `printer.local:7125`. If your printer asks for a login, add
-`-H "X-Api-Key: <your key>"`.
+It is set up on the **Settings** page of the website or the desktop app, on the card **Notices**. The phone apps have no
+such page yet.
 
 ## ntfy, in a minute
 
 1. Install **ntfy** on your phone, from the App Store, Google Play or F-Droid.
-2. Ask `tillerd` for an address:
+2. Press **Set up notices on a phone**.
+3. Choose **Android** or **iPhone** and scan the QR code with your phone's camera. On Android ntfy opens and asks to
+   subscribe. On an iPhone the address opens; in ntfy, press **+** and enter its last part as the topic.
+4. Press **Send a test**.
 
-   ```sh
-   curl -X POST http://printer.local:7125/tiller/notices/receiver
-   ```
-
-3. The answer holds an `address` such as `https://ntfy.sh/k3b9...`. In the app, press **+**, and enter the last part of it as
-   the topic. Write it down now: it is not shown again.
-4. Send yourself a test, with the `id` from the same answer:
-
-   ```sh
-   curl -X POST "http://printer.local:7125/tiller/notices/test?id=<id>"
-   ```
+The address and its QR code are shown only then, and never again. If you miss them, remove the receiver and set up a new
+one.
 
 **Whoever knows the address reads the notices**, so show it to nobody else. It is made at random and cannot be guessed. The
 notices go through `ntfy.sh`, whose operators can read them: the name of the file, how long it took, Klipper's message, the
 address a press opens, and the picture if you ask for one. Nobody can do anything to your printer with it: a notice has no
 buttons, and a press only opens your printer's page.
 
-If you run a server of ntfy's yourself, name it: `-H "Content-Type: application/json" -d '{"address": "https://ntfy.example.com",
-"token": "tk_..."}'`. On your home network it may begin with `http://`; anywhere else it has to be `https://`.
+If you run a server of ntfy's yourself, press **Another service**, choose **ntfy** and give its address under **Server**,
+with a token if it wants one. On your home network it may begin with `http://`; anywhere else it has to be `https://`.
 
 ## What you are told
 
@@ -45,35 +38,25 @@ If you run a server of ntfy's yourself, name it: `-H "Content-Type: application/
 | A share of the print is done | `share` | off |
 | The job queue waits for you, also after `tillerd` started again | `queue_waits` | off |
 
-Each receiver has its own choice. Change one with its `id` and only what is to change:
+Each receiver has its own choice. The pencil beside it on the card changes what it is told, and the switch turns it off
+without forgetting it.
 
-```sh
-curl -X POST http://printer.local:7125/tiller/notices/change -H "Content-Type: application/json" -d '{
-  "id": "<id>",
-  "events": ["finished", "failed", "paused", "shutdown", "share"],
-  "shares": [50, 90],
-  "quiet": {"enabled": true, "from": "22:00", "until": "07:00"},
-  "picture": "preview"
-}'
-```
-
-- **`quiet`** is a time in which only failures and shutdowns come through. The rest is not sent later.
-- **`picture`** is `none`, `preview` (the slicer's picture of the file) or `camera` (a snapshot of the first camera). It leaves your
-  house with the notice, so it is `none` until you choose otherwise.
-- **`opens`** is the page a press opens. Without it, that is your name at Cloudflare if you have one (`docs/remote.md`), else
-  the printer's address at home.
-- **`enabled`** switches a receiver off without forgetting it, and **`name`** names it.
+- **Quiet time** is a time in which only failures and shutdowns come through. The rest is not sent later.
+- **Picture** is none, the preview (the slicer's picture of the file) or the camera (a snapshot of the first one). It
+  leaves your house with the notice, so it is none until you choose otherwise.
+- **A press opens** a page. Left empty, that is your name at Cloudflare if you have one (`docs/remote.md`), else the
+  printer's address at home.
 
 A pause is told after ten seconds, so the short ones of timelapse macros stay quiet. If the service or your internet is
 down, `tillerd` tries again for three hours. A print never waits for any of it.
 
-`GET /tiller/notices/list` lists the receivers, and `DELETE /tiller/notices/receiver?id=<id>` removes one.
-
 ## Other services
+
+**Another service** on the card adds Discord, Telegram, Matrix, a JSON notifier or a webhook of your own.
 
 Had you `[notifier]` sections for Moonraker? [`tillerd import`](moonraker.md) turns those for ntfy, Discord, Telegram, Matrix and JSON into receivers.
 
-Add them with the same call as ntfy, `POST /tiller/notices/receiver`, and one of these:
+Without an app, add them with `POST /tiller/notices/receiver` and one of these:
 
 | Service | What it needs |
 |---|---|
@@ -128,6 +111,29 @@ with the fields Apprise sends, and the `Authorization` it had: the user and pass
 `type` is `success` when a print finished, `failure` when one failed or Klipper shut down, `warning` for a pause, a cancel or a queue that
 waits, and `info` for the rest. From Moonraker it was always `info`. `attachments` is empty without a `picture`. What is
 new is better told with a webhook, whose fields say more.
+
+## Without an app
+
+The same is done with calls, from a computer at home, with your printer's address in place of `printer.local:7125`. If
+your printer asks for a login, add `-H "X-Api-Key: <your key>"`.
+
+```sh
+curl -X POST http://printer.local:7125/tiller/notices/receiver
+curl -X POST "http://printer.local:7125/tiller/notices/test?id=<id>"
+curl -X POST http://printer.local:7125/tiller/notices/change -H "Content-Type: application/json" -d '{
+  "id": "<id>",
+  "events": ["finished", "failed", "paused", "shutdown", "share"],
+  "shares": [50, 90],
+  "quiet": {"enabled": true, "from": "22:00", "until": "07:00"},
+  "picture": "preview"
+}'
+curl http://printer.local:7125/tiller/notices/list
+curl -X DELETE "http://printer.local:7125/tiller/notices/receiver?id=<id>"
+```
+
+The first answer holds the `address` to subscribe to, shown only then, and the `id` the others want. A change takes only
+what is to change; `opens`, `enabled` and `name` can be given too. For a server of ntfy's yourself, add
+`-H "Content-Type: application/json" -d '{"address": "https://ntfy.example.com", "token": "tk_..."}'` to the first call.
 
 ## From a macro
 

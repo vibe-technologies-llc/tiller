@@ -10,6 +10,7 @@ base64.workspace = true
 form_urlencoded.workspace = true
 memchr.workspace = true
 percent-encoding.workspace = true
+qrcodegen.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

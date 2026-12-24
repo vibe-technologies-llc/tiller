@@ -9,6 +9,7 @@ mod history;
 mod machine;
 mod mesh;
 mod queue;
+mod receivers;
 mod sensors;
 mod settings;
 mod setup;

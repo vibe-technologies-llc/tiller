@@ -18,6 +18,7 @@ use super::{
     lined_up::LinedUp,
     pretend_cameras::{PretendCameras, target_of},
     pretend_host::PretendHost,
+    pretend_notices::PretendNotices,
     pretend_sensors::PretendSensors,
     pretend_setup::PretendSetup,
     pretend_spools::PretendSpools,
@@ -103,6 +104,7 @@ struct Printer {
     updates: Option<PretendUpdates>,
     spools: Option<PretendSpools>,
     has_sensors: bool,
+    notices: Option<PretendNotices>,
     check: Option<Value>,
     rendering: Option<Value>,
     files: BTreeMap<String, String>,
@@ -238,7 +240,8 @@ impl Printer {
                 self.has_sensors
                     .then(|| PretendSensors::answer(method))
                     .flatten()
-            });
+            })
+            .or_else(|| self.notices.as_mut()?.answer(method, params));
         let result = by_a_part.unwrap_or_else(|| self.result_of(method, request));
 
         json!({"jsonrpc": "2.0", "id": request["id"], "result": result})
@@ -431,6 +434,7 @@ impl Printer {
             .chain(of_the_cameras.iter().copied())
             .chain(self.spools.as_ref().map(|_| PretendSpools::PART))
             .chain(self.has_sensors.then_some(PretendSensors::PART))
+            .chain(self.notices.as_ref().map(|_| PretendNotices::PART))
             .collect()
     }
 
@@ -678,6 +682,7 @@ impl Server {
             updates: None,
             spools: None,
             has_sensors: false,
+            notices: None,
             check: None,
             rendering: None,
             files: BTreeMap::new(),
@@ -850,6 +855,13 @@ impl Server {
         let server = Self::start("ready", job);
 
         server.printer.lock().has_sensors = true;
+        server
+    }
+
+    pub fn that_sends_notices() -> Self {
+        let server = Self::start("ready", "standby");
+
+        server.printer.lock().notices = Some(PretendNotices::default());
         server
     }
 

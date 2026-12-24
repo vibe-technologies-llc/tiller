@@ -23,6 +23,7 @@ paths:
 | Desktop UI | `gpui`, `gpui_platform` | From git, pinned by `rev`, both at the same one |
 | Letting the first window come forward, on Windows | `windows-sys` | One call, and `clap` brings the crate anyway |
 | Secrets on Linux | `oo7` with `native_crypto` | Pure Rust, and `gpui` brings it anyway; its own calls there give no label and cannot tell a dismissed prompt. Elsewhere `gpui`'s are enough, so no `keyring` |
+| QR codes for subscribing to notices | `qrcodegen` | Pure Rust with no dependencies, gives the modules alone, so each app draws them and no `image` comes along |
 | Thumbnails | `png`, `qoi` | Pure Rust, only to turn a QOI into a PNG; `image` carries far more |
 | Files relative to a handle, inotify, netlink, CAN, V4L2 | `rustix` | Pure Rust system calls. `cap-std` refuses the links between roots we follow |
 | Pins of the computer | `gpiocdev` with `uapi_v2` alone | Pure Rust over the kernel's character device. `libgpiod` is C, and `rustix` has no calls for it |

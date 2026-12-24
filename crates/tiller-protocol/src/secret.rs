@@ -1,6 +1,7 @@
 use std::fmt::{self, Debug, Formatter};
 
 use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
+use subtle::ConstantTimeEq as _;
 
 #[derive(Clone, Serialize)]
 #[serde(transparent)]
@@ -15,6 +16,14 @@ impl Secret {
         &self.0
     }
 }
+
+impl PartialEq for Secret {
+    fn eq(&self, other: &Self) -> bool {
+        self.0.as_bytes().ct_eq(other.0.as_bytes()).into()
+    }
+}
+
+impl Eq for Secret {}
 
 impl Debug for Secret {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {

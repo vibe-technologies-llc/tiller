@@ -1225,6 +1225,43 @@ button.row:hover {
   padding: 0;
 }
 
+.qr {
+  justify-self: center;
+  width: 260px;
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 4px;
+}
+
+.address-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.address-line > span {
+  flex: 1 1 180px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.receivers .machine-row-deeds {
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+.receivers .switch {
+  width: 100%;
+}
+
+.tested {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+}
+
 .dialog-buttons {
   display: flex;
   flex-wrap: wrap;

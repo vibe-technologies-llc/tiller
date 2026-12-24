@@ -69,6 +69,12 @@ browser has every control someone in the native app has.
   one is a file and a line in `icon.rs`.
 - **`Trouble` words the banner** (`Trouble::over` the line and the session), `Page::will_hold` an empty page, and `Notices` is the pile of toasts: three at once, equal
   ones counted as one, none leaving by itself, since a refusal nobody saw is worse than one too many.
+- **Notices are a card of the Settings page**, there only where the component `tiller` is. `ShownReceivers` is the card,
+  `ReceiverRow` a receiver as listed, `ReceiverForm` what is typed, with which field belongs to which service, and
+  `ReceiverCode` what a phone subscribes with, its QR codes drawn by each app from `QrCode`. A code is kept only when the
+  answer was asked for by a press on a card still there, and `forget_the_code` lets it go; every way of closing its dialog
+  calls it, and neither it nor a token is printed by `Debug` or kept anywhere. `tillerd` tells of no change to the
+  receivers, so the list is read on opening the card and after a change of our own. Only removing asks.
 - **`ShownJob` is what a header says of the print.** While it is under way a time left nobody knows is a dash, which keeps
   its room; once the printer is out of reach or in trouble nothing is said of it.
 - **Shift+Esc stops the printer in every app with a keyboard**, `STOP_KEY` in words: from any field, over any dialog, which

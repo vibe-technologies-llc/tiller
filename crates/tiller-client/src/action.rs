@@ -17,8 +17,8 @@ pub use self::{
 };
 use crate::{
     CameraDeed, Channel, FileWork, LightColor, MachineDeed, MeshDeed, Phase, Preset, Printer,
-    QueueWork, SettingsDeed, SettingsReason, SetupWork, SpoolDeed, TimelapseDeed, UpdateDeed,
-    Warmth, file_check::AskedCheck, format, printer::file_name,
+    QueueWork, ReceiverDeed, SettingsDeed, SettingsReason, SetupWork, SpoolDeed, TimelapseDeed,
+    UpdateDeed, Warmth, file_check::AskedCheck, format, printer::file_name,
 };
 
 const MILLIMETRES_A_MINUTE: f64 = 60.0;
@@ -92,6 +92,7 @@ pub enum Action {
     Timelapse(TimelapseDeed),
     Camera(CameraDeed),
     Spool(SpoolDeed),
+    Receiver(ReceiverDeed),
     RestartKlipper,
     RestartFirmware,
     CallOffPower,
@@ -137,6 +138,7 @@ pub(crate) enum Order {
     Timelapse(TimelapseDeed),
     Camera(CameraDeed),
     Spool(SpoolDeed),
+    Receiver(ReceiverDeed),
     RestartKlipper,
     RestartFirmware,
     CallOffPower,
@@ -219,6 +221,7 @@ impl Action {
             Self::Timelapse(deed) => deed.label().to_owned(),
             Self::Camera(deed) => deed.label().to_owned(),
             Self::Spool(deed) => deed.label().to_owned(),
+            Self::Receiver(deed) => deed.label().to_owned(),
             Self::RestartKlipper => "Restart Klipper".to_owned(),
             Self::RestartFirmware => "Restart firmware".to_owned(),
             Self::CallOffPower => "Call it off".to_owned(),
@@ -265,6 +268,7 @@ impl Action {
             Self::Timelapse(deed) => Order::Timelapse(deed.clone()),
             Self::Camera(deed) => Order::Camera(deed.clone()),
             Self::Spool(deed) => Order::Spool(deed.clone()),
+            Self::Receiver(deed) => Order::Receiver(deed.clone()),
             Self::Mesh(deed) => Order::Gcode(deed.script(printer)?),
             Self::SetUp(work) => Order::SetUp(work.clone()),
             Self::Machine(deed) => Order::Machine(deed.clone()),
@@ -356,6 +360,7 @@ impl Action {
                 | Self::Timelapse(_)
                 | Self::Camera(_)
                 | Self::Spool(_)
+                | Self::Receiver(_)
                 | Self::Settings(_)
                 | Self::Update(_)
         ) {
@@ -470,6 +475,7 @@ impl Action {
             | Self::Timelapse(_)
             | Self::Camera(_)
             | Self::Spool(_)
+            | Self::Receiver(_)
             | Self::Heat(_)
             | Self::Settings(_)
             | Self::Update(_)

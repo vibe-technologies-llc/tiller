@@ -3,11 +3,11 @@ use tiller_client::{
     Action, BarSeries, BedShape, CameraSetting, CardRow, CheckRow, Column, CommandLine,
     ConsoleEntry, ConsoleFilter, ConsoleFilters, DashboardCard, Editor, EditorBlank, Endstops,
     Figure, FileCell, FileColumn, FileKind, FilePath, FileRow, Film, Load, MachineNote, Notice,
-    OfferedPreset, PowerRow, PresetRow, PrintRow, QueueRow, Ranked, Scale, SensorRow, ServiceRow,
-    ShownCamera, ShownCheck, ShownLine, ShownRun, ShownSaving, ShownSetting, ShownThemes,
-    ShownViewer, SpoolCard, SpoolChoice, SpoolChoices, SpoolPicker, SurfaceView, ThemeChoice,
-    ThemeRow, TimelapseHead, Tone, Unit, UpdateRow, UpdatesHead, Uploads, Viewer, ViewerBlank,
-    Vocabulary,
+    OfferedPreset, PowerRow, PresetRow, PrintRow, QrCode, QueueRow, Ranked, ReceiverRow, Scale,
+    SensorRow, ServiceRow, ShownCamera, ShownCheck, ShownLine, ShownRun, ShownSaving, ShownSetting,
+    ShownThemes, ShownViewer, SpoolCard, SpoolChoice, SpoolChoices, SpoolPicker, SurfaceView,
+    ThemeChoice, ThemeRow, TimelapseHead, Tone, Unit, UpdateRow, UpdatesHead, Uploads, Viewer,
+    ViewerBlank, Vocabulary,
 };
 use tiller_theme::BUILT_IN;
 
@@ -19,9 +19,9 @@ use crate::{
         ArrangedCard, BedMap, BedSurface, Blank, CameraFace, CheckLine, CheckShown, Curves,
         EditorDesk, EndstopList, Faces, FileLine, FilmCard, HeadFace, Inside, KnobLine,
         LayerControls, LegendList, NoteList, NothingOpen, OfferedLine, OwnTestLine, Paper,
-        PowerLine, PresetLine, PrintLine, QueueLine, RunShown, SavingLine, Seen, SendingList,
-        SensorList, ServiceLine, SettingLine, SpoolChoiceList, SpoolFace, ThemeList, ThemeSample,
-        UpdateLine, ViewerCanvas,
+        PowerLine, PresetLine, PrintLine, QueueLine, ReceiverLine, RunShown, SavingLine, Seen,
+        SendingList, SensorList, ServiceLine, SettingLine, SpoolChoiceList, SpoolFace, ThemeList,
+        ThemeSample, UpdateLine, ViewerCanvas,
     },
     parts::{
         bar_chart::BarChart,
@@ -40,6 +40,7 @@ use crate::{
         menu::{Menu, MenuDeed, MenuItem, Popup, PopupMenu},
         number_field::NumberField,
         progress::Progress,
+        qr::QrPicture,
         ranking::Ranking,
         slider::Slider,
         switch::Switch,
@@ -1161,6 +1162,19 @@ fn SettingsParts() -> impl IntoView {
         <Card title="A theme tried on">{samples}</Card>
         <Card title="Temperature presets">
             <ul class="machine-rows">{presets} <OfferedLine offered=OfferedPreset::example() /></ul>
+        </Card>
+        <Card title="Notices">
+            <ul class="machine-rows receivers">
+                <ReceiverLine
+                    row=Signal::stored(ReceiverRow::example())
+                    on_switch=Callback::new(|_| None)
+                    on_test=|()| {}
+                    on_change=|()| {}
+                    on_remove=|()| {}
+                />
+            </ul>
+            {QrCode::example()
+                .map(|code| view! { <QrPicture code label="An example of a QR code" /> })}
         </Card>
     }
 }

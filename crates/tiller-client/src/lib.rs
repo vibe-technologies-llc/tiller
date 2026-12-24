@@ -50,6 +50,7 @@ mod queue;
 mod readable;
 mod readiness;
 mod reading_look;
+mod receivers;
 #[cfg(not(target_arch = "wasm32"))]
 mod recognition;
 mod refusal;
@@ -169,6 +170,10 @@ pub use self::{
         QueueRow, QueueWork,
     },
     readiness::Readiness,
+    receivers::{
+        Phone, QrCode, ReceiverCode, ReceiverDeed, ReceiverField, ReceiverForm, ReceiverReason,
+        ReceiverRow, ReceiverText, Receivers, ShownReceivers, ShownTest,
+    },
     refusal::words_of_a_refusal,
     relocation::{Relocation, Staying, TheKey, Verdict},
     scale::{Misfit, Scale},

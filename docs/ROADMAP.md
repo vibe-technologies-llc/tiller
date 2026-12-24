@@ -114,6 +114,8 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   `PrinterAction::Spool` is refused. **Done when** a spool is shown, chosen and taken away from `tests/phone`.
 - **[S] Sensors through the native boundary.** The phones get the curves of the sensors beside Klipper among those of the temperatures, but no
   rows with their values and units, which the other two apps show. **Done when** a pretend sensor's rows are read from `tests/phone`.
+- **[S] Notices through the native boundary.** `ShownReceivers`, `ReceiverForm` and `ReceiverCode` are in `tiller-client` and drawn by the other two
+  apps; `PrinterAction::Receiver` is refused. **Done when** a receiver is set up, changed, tested and removed from `tests/phone`.
 - **[S] The generated Kotlin compiled.** Only the Swift has been, by a type check. **Done when** Gradle builds it.
 - **[L] The iOS app.** SwiftUI, built from Linux with xtool: printers, dashboard,
   files, console, cameras, the emergency stop. **Done when** it installs on a phone and runs a simulated print.
@@ -211,11 +213,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 
 - **[S] A real Spoolman.** Only pretenders have been tried, with the real Mainsail before them. **Done when**, with the owner present, a print through
   `tillerd` lowers a spool by what the file says, with Spoolman restarted in its middle.
-- **[M] A page for notices.** `tillerd` tells phones already (`server.md`, "Notices"); what is missing is the page in both apps:
-  one press that sets ntfy up and shows its QR code, one for Android (`ntfy://`) and one for iPhone (`https://`), with the warnings
-  in the answer and what to install first; then the list, everything a receiver can choose, adding the other services, and
-  a test with its outcome. The topic is shown only then and never again, and the page says so. **Done when** both apps set a
-  receiver up, change, test and remove it against a pretend server.
 - **[S] MQTT with a real broker.** `tillerd` has only met the broker of its tests, written from the standard. **Done when**, with the owner present, it is connected to a
   Mosquitto with a login and with TLS under a certificate of its own, Home Assistant shows a print and the camera and forgets a sensor that is gone, and a plug and a meter with Tasmota or
   Zigbee2MQTT are switched and read, with the broker restarted in the middle.

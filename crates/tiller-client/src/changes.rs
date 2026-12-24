@@ -31,6 +31,7 @@ pub enum Topic {
     Timelapse,
     Cameras,
     Spools,
+    Receivers,
     Settings,
     Units,
     Updates,

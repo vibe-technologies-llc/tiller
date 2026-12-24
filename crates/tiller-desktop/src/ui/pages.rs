@@ -56,7 +56,10 @@ pub use self::{
     history::{History, print_line},
     machine::{curves, endstop_list, note_line, power_line, run_shown, service_line, update_line},
     queue::{Queue, Room, queue_line},
-    settings::{check_line, offered_line, own_test_line, preset_line, theme_line, theme_sample},
+    settings::{
+        check_line, offered_line, own_test_line, preset_line, receiver_line, theme_line,
+        theme_sample,
+    },
     timelapse::{Timelapse, film_card, head_face},
     viewer::{OpenFile, ViewerPage, Viewing, nothing_open},
 };

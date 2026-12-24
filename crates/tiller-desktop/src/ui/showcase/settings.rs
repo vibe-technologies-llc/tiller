@@ -1,11 +1,13 @@
 use gpui::{App, Context, Window, div, prelude::*, px};
-use tiller_client::{Look, OfferedPreset, PresetRow, ShownThemes, ThemeChoice};
+use tiller_client::{
+    Look, OfferedPreset, PresetRow, QrCode, ReceiverRow, ShownThemes, ThemeChoice,
+};
 use tiller_theme::BUILT_IN;
 
 use super::REFUSED;
 use crate::ui::{
-    pages::{offered_line, preset_line, theme_line, theme_sample},
-    parts::{button::Button, card::Card},
+    pages::{offered_line, preset_line, receiver_line, theme_line, theme_sample},
+    parts::{button::Button, card::Card, qr::QrPicture, switch::Switch},
     skin::Skin,
 };
 
@@ -14,7 +16,7 @@ pub fn settings<V: 'static>(
     on_look: fn(&mut V, Look),
     window: &mut Window,
     cx: &mut Context<V>,
-) -> [Card; 3] {
+) -> [Card; 4] {
     let skin = Skin::of(cx);
     let showcase = cx.entity();
 
@@ -70,5 +72,32 @@ pub fn settings<V: 'static>(
         Card::new("Temperature presets")
             .children(presets)
             .child(offered_line(&OfferedPreset::example(), taker, skin)),
+        notices(skin),
     ]
+}
+
+fn notices(skin: Skin) -> Card {
+    let row = ReceiverRow::example();
+    let switch = Switch::new(
+        "told",
+        format!("Tell {}", row.name),
+        row.is_on,
+        |_, _, _| {},
+    );
+    let code = QrCode::example().map(|code| {
+        div()
+            .flex()
+            .child(QrPicture::new(code, "An example of a QR code"))
+    });
+
+    Card::new("Notices")
+        .child(receiver_line(
+            &row,
+            switch,
+            |_, _| {},
+            |_, _| {},
+            |_, _| {},
+            skin,
+        ))
+        .children(code)
 }

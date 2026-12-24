@@ -18,6 +18,7 @@ impl Session {
             Action::Timelapse(deed) => deed.effect(self),
             Action::Camera(deed) => deed.effect(self),
             Action::Spool(deed) => deed.effect(self),
+            Action::Receiver(deed) => deed.effect(self),
             Action::Settings(deed) => deed.effect(self),
             Action::Update(deed) => deed.effect(self),
             _ => action.effect(self.phase(), self.printer()),

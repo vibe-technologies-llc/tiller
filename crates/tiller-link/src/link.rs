@@ -323,6 +323,19 @@ impl Link {
             .change(|session, _| session.film_was_measured(probe));
     }
 
+    pub fn read_receivers(&self) {
+        self.shared.change(|session, _| session.read_receivers());
+    }
+
+    pub fn read_receivers_again(&self) {
+        self.shared
+            .change(|session, _| session.read_receivers_again());
+    }
+
+    pub fn forget_the_code(&self) {
+        self.shared.change(|session, _| session.forget_the_code());
+    }
+
     pub fn read_settings(&self) {
         self.shared.change(|session, _| session.read_settings());
     }

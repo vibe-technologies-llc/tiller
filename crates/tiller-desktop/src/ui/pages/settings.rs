@@ -2,6 +2,7 @@ mod assistant_card;
 mod checks;
 mod clients;
 pub(super) mod form_dialog;
+mod notices;
 mod own_tests;
 mod presets;
 mod theme_editor;
@@ -9,13 +10,15 @@ mod themes;
 mod units;
 
 use gpui::{Context, Div, Entity, IntoElement, Render, Window, div, prelude::*, px};
+use tiller_client::ShownReceivers;
 
 use self::{
-    assistant_card::AssistantCard, checks::ChecksCard, own_tests::OwnTestsCard,
-    presets::PresetsCard, themes::ThemesCard, units::UnitsCard,
+    assistant_card::AssistantCard, checks::ChecksCard, notices::NoticesCard,
+    own_tests::OwnTestsCard, presets::PresetsCard, themes::ThemesCard, units::UnitsCard,
 };
 pub use self::{
     checks::check_line,
+    notices::receiver_line,
     own_tests::own_test_line,
     presets::{offered_line, preset_line},
     theme_editor::theme_sample,
@@ -23,6 +26,7 @@ pub use self::{
 };
 use crate::{
     assistant::Assistant,
+    connection::{Feed, Watch},
     desk::Desk,
     ui::{controls::Controls, parts::kept::Kept, skin::Skin},
 };
@@ -36,6 +40,8 @@ pub struct Settings {
 }
 
 struct OfThePrinter {
+    notices: Kept<NoticesCard>,
+    has_notices: Watch<bool>,
     themes: Kept<ThemesCard>,
     presets: Kept<PresetsCard>,
     units: Kept<UnitsCard>,
@@ -86,6 +92,7 @@ impl OfThePrinter {
         let connection = controls.connection.read(cx);
 
         connection.read_settings();
+        connection.read_receivers();
         connection.look_for_presets_elsewhere();
 
         let themes = cx.new(|cx| ThemesCard::new(desk.clone(), controls.clone(), cx));
@@ -93,8 +100,14 @@ impl OfThePrinter {
         let units = cx.new(|cx| UnitsCard::new(controls.clone(), cx));
         let checks = cx.new(|cx| ChecksCard::new(controls, cx));
         let own_tests = cx.new(|cx| OwnTestsCard::new(controls.clone(), cx));
+        let notices = cx.new(|cx| NoticesCard::new(controls.clone(), cx));
+        let has_notices = Watch::new(&controls.connection, Feed::Printer, cx, |session| {
+            ShownReceivers::of(session).is_some()
+        });
 
         Self {
+            notices: Kept::new(notices, cx),
+            has_notices,
             themes: Kept::new(themes, cx),
             presets: Kept::new(presets, cx),
             units: Kept::new(units, cx),
@@ -116,7 +129,9 @@ impl Render for Settings {
         let look_and_checks = column()
             .child(cards.themes.show(window))
             .child(cards.checks.show(window));
+        let notices = cards.has_notices.get().then(|| cards.notices.show(window));
         let others = column()
+            .children(notices)
             .child(cards.presets.show(window))
             .child(cards.units.show(window))
             .child(self.assistant.clone())

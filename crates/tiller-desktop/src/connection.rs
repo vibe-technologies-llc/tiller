@@ -425,6 +425,18 @@ impl Connection {
         self.link.film_was_measured(probe);
     }
 
+    pub fn read_receivers(&self) {
+        self.link.read_receivers();
+    }
+
+    pub fn read_receivers_again(&self) {
+        self.link.read_receivers_again();
+    }
+
+    pub fn forget_the_code(&self) {
+        self.link.forget_the_code();
+    }
+
     pub fn read_settings(&self) {
         self.link.read_settings();
     }

@@ -98,6 +98,9 @@ pub enum PrinterAction {
     Spool {
         label: String,
     },
+    Receiver {
+        label: String,
+    },
     Heat {
         name: String,
         targets: Vec<PrinterTarget>,
@@ -185,6 +188,7 @@ impl PrinterAction {
             | Self::Timelapse { .. }
             | Self::Camera { .. }
             | Self::Spool { .. }
+            | Self::Receiver { .. }
             | Self::Settings { .. }
             | Self::Update { .. } => Vec::new(),
         }
@@ -286,6 +290,7 @@ impl PrinterAction {
             Self::Timelapse { deed } => return deed.action(session),
             Self::Camera { deed } => deed.action(),
             Self::Spool { label } => return Err(MobileError::SpoolsNotBuilt { label }),
+            Self::Receiver { label } => return Err(MobileError::NoticesNotBuilt { label }),
             Self::Heat { name, targets } => extras::heat(&name, &targets),
             Self::Settings { deed } => deed.action(),
             Self::Update { deed } => Action::Update(deed.into()),
@@ -362,6 +367,10 @@ impl From<Action> for PrinterAction {
             Action::Camera(deed) => Self::Camera { deed: deed.into() },
 
             Action::Spool(deed) => Self::Spool {
+                label: deed.label().to_owned(),
+            },
+
+            Action::Receiver(deed) => Self::Receiver {
                 label: deed.label().to_owned(),
             },
 

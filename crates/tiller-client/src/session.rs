@@ -5,6 +5,7 @@ mod introduction;
 mod keeping;
 mod lights_asked;
 mod pending;
+mod receivers;
 mod sensing;
 mod setting_up;
 mod spools;
@@ -53,7 +54,7 @@ use self::{
 use crate::{
     Action, Answer, CallError, CallId, Cameras, Changes, Computer, Console, Depth, FilePath, Files,
     KlipperSetup, Klippy, Light, Likeness, Notice, Offer, PriceChange, PrintHistory, PrintQueue,
-    Printer, Question, QueueReason, QueueWork, Reach, Reason, Sensors, SessionError,
+    Printer, Question, QueueReason, QueueWork, Reach, Reason, Receivers, Sensors, SessionError,
     SessionOptions, Settings, Spools, TemperatureHistory, Ticket, Timelapse, Topic, Updates, Ways,
     action::Order,
     console::Origin,
@@ -140,6 +141,7 @@ pub struct Session {
     cameras: Cameras,
     spools: Spools,
     sensors: Sensors,
+    receivers: Receivers,
     settings: Settings,
     updates: Updates,
     typed: HashMap<i64, u64>,
@@ -264,6 +266,7 @@ impl Session {
             cameras: Cameras::default(),
             spools: Spools::default(),
             sensors: Sensors::new(options.history),
+            receivers: Receivers::default(),
             settings: Settings::before_reading(options.dashboard_as_seen.take().as_deref()),
             updates: Updates::default(),
             typed: HashMap::new(),
@@ -538,6 +541,11 @@ impl Session {
                     self.settle(id, caller, Err(CallError::Lost));
                 }
 
+                Pending::Receiver { deed, caller } => {
+                    self.a_receiver_deed_was_cut_short(deed);
+                    self.settle(id, caller, Err(CallError::Lost));
+                }
+
                 Pending::QueueTask { ticket, caller, .. } => {
                     self.settle(ticket, caller, Err(CallError::Lost));
                 }
@@ -569,6 +577,7 @@ impl Session {
         self.lose_the_cameras();
         self.change_spools(Spools::lost);
         self.change_sensors(Sensors::lost);
+        self.change_receivers(Receivers::lost);
         self.settings.lost();
         self.change_updates(Updates::lost);
 
@@ -669,6 +678,7 @@ impl Session {
             Action::Timelapse(deed) => deed.offer(self),
             Action::Camera(deed) => deed.offer(self),
             Action::Spool(deed) => deed.offer(self),
+            Action::Receiver(deed) => deed.offer(self),
             Action::Settings(deed) => deed.offer(self),
             Action::Update(deed) => deed.offer(self),
             _ => action.offer(self.phase, &self.printer),
@@ -746,6 +756,7 @@ impl Session {
             Order::Timelapse(deed) => self.work_on_the_timelapse(deed),
             Order::Camera(deed) => self.work_on_the_cameras(deed),
             Order::Spool(deed) => self.choose_a_spool(&deed),
+            Order::Receiver(deed) => self.work_on_the_receivers(&deed),
 
             Order::Settings(deed) => {
                 let writes = deed.writes(self).map_err(SessionError::NotOffered)?;
@@ -1152,6 +1163,7 @@ impl Session {
         self.read_the_cameras();
         self.read_the_spools();
         self.read_the_sensors();
+        self.read_the_receivers();
         self.read_the_settings();
         self.read_the_updates();
         self.follow_the_check(|_| {});
@@ -1431,6 +1443,10 @@ impl Session {
                 self.an_update_was_answered(id, &deed, caller, response.into_result());
             }
 
+            Some(Pending::Receiver { deed, caller }) => {
+                self.a_receiver_deed_was_answered(id, deed, caller, response.into_result());
+            }
+
             Some(Pending::Spool { caller }) => {
                 self.a_spool_was_chosen(id, caller, response.into_result());
             }
@@ -1705,6 +1721,7 @@ impl Session {
             Step::Cameras(reading) => self.took_the_cameras(&reading, answer),
             Step::Spools(reading) => self.took_the_spools(&reading, answer),
             Step::Sensors(reading) => self.took_the_sensors(reading, answer),
+            Step::Receivers => self.took_the_receivers(answer),
 
             Step::Prints => self.took_a_page_of_prints(answer),
 
@@ -1867,6 +1884,7 @@ impl Session {
         self.server = Some(info);
         self.learn_whether_spools_are_served();
         self.learn_whether_sensors_are_served();
+        self.read_the_receivers();
         self.note_identity();
 
         if matches!(state, KlippyState::Ready | KlippyState::Shutdown) {

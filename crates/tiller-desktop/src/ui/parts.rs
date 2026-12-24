@@ -23,6 +23,7 @@ pub mod picture;
 pub mod pictures;
 pub mod progress;
 pub mod prose;
+pub mod qr;
 pub mod ranking;
 pub mod reach;
 pub mod room;

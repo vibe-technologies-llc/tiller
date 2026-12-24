@@ -32,7 +32,9 @@ pub use self::{
     history::PrintLine,
     machine::{Curves, EndstopList, NoteList, PowerLine, RunShown, ServiceLine, UpdateLine},
     queue::QueueLine,
-    settings::{CheckLine, OfferedLine, OwnTestLine, PresetLine, ThemeList, ThemeSample},
+    settings::{
+        CheckLine, OfferedLine, OwnTestLine, PresetLine, ReceiverLine, ThemeList, ThemeSample,
+    },
     timelapse::{FilmCard, HeadFace, SettingLine},
     viewer::{Faces, LayerControls, LegendList, NothingOpen, Seen, ViewerCanvas},
 };

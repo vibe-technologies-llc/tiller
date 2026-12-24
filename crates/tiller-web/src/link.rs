@@ -431,6 +431,18 @@ impl Link {
         self.turn(|line| line.session.film_was_measured(probe));
     }
 
+    pub fn read_receivers(self) {
+        self.turn(|line| line.session.read_receivers());
+    }
+
+    pub fn read_receivers_again(self) {
+        self.turn(|line| line.session.read_receivers_again());
+    }
+
+    pub fn forget_the_code(self) {
+        self.turn(|line| line.session.forget_the_code());
+    }
+
     pub fn read_settings(self) {
         self.turn(|line| line.session.read_settings());
     }

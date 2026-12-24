@@ -18,6 +18,7 @@ pub mod option_list;
 pub mod picture;
 pub mod plot;
 pub mod progress;
+pub mod qr;
 pub mod ranking;
 pub mod say_once;
 pub mod slider;

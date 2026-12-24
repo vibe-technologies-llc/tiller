@@ -9,6 +9,7 @@ use crate::{
     files::FileReading,
     machine::ComputerReading,
     queue::{QueueErrand, QueueReading},
+    receivers::ReceiverDeed,
     sensors::Reading as SensorReading,
     settings::OtherApp,
     setup::SetupReading,
@@ -60,6 +61,10 @@ pub enum Pending {
     Spool {
         caller: Box<dyn Settle>,
     },
+    Receiver {
+        deed: ReceiverDeed,
+        caller: Box<dyn Settle>,
+    },
     Update {
         deed: UpdateDeed,
         caller: Box<dyn Settle>,
@@ -109,6 +114,7 @@ pub enum Step {
     Cameras(CameraReading),
     Spools(SpoolsReading),
     Sensors(SensorReading),
+    Receivers,
 }
 
 impl Step {
@@ -136,6 +142,7 @@ impl Step {
                 | Self::Cameras(_)
                 | Self::Spools(_)
                 | Self::Sensors(_)
+                | Self::Receivers
         )
     }
 }
