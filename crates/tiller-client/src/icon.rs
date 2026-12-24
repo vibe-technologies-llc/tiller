@@ -1,4 +1,4 @@
-use crate::Page;
+use crate::{Nudge, Page};
 
 macro_rules! icons {
     ($($icon:ident = $name:literal,)*) => {
@@ -63,9 +63,22 @@ icons! {
     MoveTo = "move-to",
     File = "file",
     Deeds = "deeds",
+    TurnLeft = "turn-left",
+    TurnRight = "turn-right",
     Grip = "grip",
     ToFront = "to-front",
     ToEnd = "to-end",
+}
+
+impl From<Nudge> for Icon {
+    fn from(nudge: Nudge) -> Self {
+        match nudge {
+            Nudge::Left => Self::TurnLeft,
+            Nudge::Right => Self::TurnRight,
+            Nudge::Higher => Self::Up,
+            Nudge::Lower => Self::Down,
+        }
+    }
 }
 
 impl From<Page> for Icon {

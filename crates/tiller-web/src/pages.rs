@@ -1,3 +1,4 @@
+mod bed_mesh;
 mod console;
 mod dashboard;
 mod files;
@@ -10,20 +11,21 @@ use leptos::prelude::*;
 use tiller_client::Page;
 
 use self::{
-    console::Console, dashboard::Dashboard, files::Files, history::History,
+    bed_mesh::BedMesh, console::Console, dashboard::Dashboard, files::Files, history::History,
     not_built_yet::NotBuiltYet, queue::Queue,
+};
+#[cfg(debug_assertions)]
+pub use self::{
+    bed_mesh::{BedMap, BedSurface},
+    files::{FileLine, SendingList},
+    history::PrintLine,
+    queue::QueueLine,
 };
 pub use self::{
     console::Desk,
     files::{FilePage, FilesView, UploadDesk},
     history::{HistoryView, PrintPage},
     no_such_page::NoSuchPage,
-};
-#[cfg(debug_assertions)]
-pub use self::{
-    files::{FileLine, SendingList},
-    history::PrintLine,
-    queue::QueueLine,
 };
 
 pub fn view(page: Page) -> AnyView {
@@ -33,6 +35,7 @@ pub fn view(page: Page) -> AnyView {
         Page::Queue => view! { <Queue /> }.into_any(),
         Page::History => view! { <History /> }.into_any(),
         Page::Console => view! { <Console /> }.into_any(),
+        Page::BedMesh => view! { <BedMesh /> }.into_any(),
         _ => view! { <NotBuiltYet page /> }.into_any(),
     }
 }

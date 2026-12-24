@@ -64,6 +64,9 @@ pub enum PrinterAction {
     Queue {
         label: String,
     },
+    Mesh {
+        label: String,
+    },
 }
 
 #[derive(Clone, Debug, Hash, PartialEq, Eq, uniffi::Enum)]
@@ -129,7 +132,8 @@ impl PrinterAction {
             | Self::RestartKlipper
             | Self::RestartFirmware
             | Self::Files { .. }
-            | Self::Queue { .. } => Vec::new(),
+            | Self::Queue { .. }
+            | Self::Mesh { .. } => Vec::new(),
         }
     }
 
@@ -225,6 +229,7 @@ impl TryFrom<PrinterAction> for Action {
             PrinterAction::RestartFirmware => Self::RestartFirmware,
             PrinterAction::Files { label } => return Err(MobileError::FilesNotBuilt { label }),
             PrinterAction::Queue { label } => return Err(MobileError::QueueNotBuilt { label }),
+            PrinterAction::Mesh { label } => return Err(MobileError::MeshNotBuilt { label }),
         })
     }
 }
@@ -291,6 +296,9 @@ impl From<Action> for PrinterAction {
             Action::Queue(work) => Self::Queue {
                 label: Action::Queue(work).label(),
             },
+            Action::Mesh(deed) => Self::Mesh {
+                label: Action::Mesh(deed).label(),
+            },
         }
     }
 }
@@ -353,7 +361,7 @@ impl From<LightColor> for PrinterColor {
 
 #[cfg(test)]
 mod tests {
-    use tiller_client::{FilePath, FileWork, QueueWork};
+    use tiller_client::{FilePath, FileWork, MeshDeed, QueueWork};
 
     use super::*;
 
@@ -476,6 +484,16 @@ mod tests {
         assert!(matches!(
             Action::try_from(action),
             Err(MobileError::QueueNotBuilt { .. })
+        ));
+    }
+
+    #[test]
+    fn a_deed_of_the_bed_mesh_says_that_the_phones_have_no_page_for_it() {
+        let action = PrinterAction::from(Action::Mesh(MeshDeed::Clear));
+
+        assert!(matches!(
+            Action::try_from(action),
+            Err(MobileError::MeshNotBuilt { .. })
         ));
     }
 

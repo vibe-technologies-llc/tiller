@@ -223,7 +223,7 @@ fn column() -> Div {
     div().flex().flex_col().min_w_0().gap(px(GAP))
 }
 
-fn old_tag(skin: Skin) -> impl IntoElement {
+pub fn old_tag(skin: Skin) -> impl IntoElement {
     div()
         .pr(px(8.0))
         .text_size(px(13.0))

@@ -41,8 +41,10 @@ pub enum SimError {
     VariableNotALiteral { variable: String, value: String },
     #[error("could not wait for ctrl-c")]
     Interrupt(#[source] io::Error),
-    #[error("the speed is not a number")]
-    SpeedNotANumber(#[from] ParseFloatError),
+    #[error("this is not a number")]
+    NotANumber(#[from] ParseFloatError),
+    #[error("\"{0}\" is not a place and a depth, as 15,15,0.2 is")]
+    NotADent(String),
     #[error("a speed of {found} is not above 0 and at most {highest}")]
     SpeedOutOfRange { found: f64, highest: f64 },
 }

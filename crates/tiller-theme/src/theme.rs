@@ -5,6 +5,10 @@ use serde::{Deserialize, Serialize};
 use crate::{Colour, ThemeError};
 
 pub const LINES: usize = 6;
+pub const HEIGHTS: usize = 17;
+
+const HIGHEST: usize = HEIGHTS - 1;
+const LEVEL: usize = HIGHEST / 2;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -30,6 +34,9 @@ pub struct Palette {
     pub danger: Colour,
     pub heat: Colour,
     pub cool: Colour,
+    pub low: Colour,
+    pub level: Colour,
+    pub high: Colour,
     pub lines: [Colour; LINES],
 }
 
@@ -49,6 +56,9 @@ struct WrittenPalette {
     danger: Colour,
     heat: Colour,
     cool: Colour,
+    low: Option<Colour>,
+    level: Option<Colour>,
+    high: Option<Colour>,
     lines: Option<[Colour; LINES]>,
 }
 
@@ -78,6 +88,12 @@ impl Theme {
         for (index, colour) in self.palette.lines.into_iter().enumerate() {
             let _ = write!(css, "--line-{index}:{colour};");
         }
+
+        for (index, colour) in self.palette.heights().into_iter().enumerate() {
+            let _ = write!(css, "--height-{index}:{colour};");
+        }
+
+        let _ = write!(css, "--height-ink:{};", self.palette.height_ink());
 
         css
     }
@@ -110,6 +126,9 @@ impl From<WrittenPalette> for Palette {
             danger,
             heat,
             cool,
+            low: written.low.unwrap_or(cool),
+            level: written.level.unwrap_or(muted),
+            high: written.high.unwrap_or(heat),
             lines: written
                 .lines
                 .unwrap_or([heat, cool, warning, danger, good, muted]),
@@ -118,7 +137,32 @@ impl From<WrittenPalette> for Palette {
 }
 
 impl Palette {
-    pub fn tokens(&self) -> [(&'static str, Colour); 14] {
+    #[allow(clippy::cast_precision_loss)]
+    pub fn heights(&self) -> [Colour; HEIGHTS] {
+        std::array::from_fn(|index| {
+            let share = index.abs_diff(LEVEL) as f64 / LEVEL as f64;
+            let end = if index < LEVEL { self.low } else { self.high };
+
+            self.level.towards(end, share)
+        })
+    }
+
+    pub fn height_ink(&self) -> Colour {
+        let at_worst = |ink: Colour| {
+            self.heights()
+                .into_iter()
+                .map(|height| ink.contrast(height))
+                .fold(f64::INFINITY, f64::min)
+        };
+
+        if at_worst(self.text) > at_worst(self.ground) {
+            self.text
+        } else {
+            self.ground
+        }
+    }
+
+    pub fn tokens(&self) -> [(&'static str, Colour); 17] {
         [
             ("ground", self.ground),
             ("panel", self.panel),
@@ -134,6 +178,9 @@ impl Palette {
             ("danger", self.danger),
             ("heat", self.heat),
             ("cool", self.cool),
+            ("low", self.low),
+            ("level", self.level),
+            ("high", self.high),
         ]
     }
 }

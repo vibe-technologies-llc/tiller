@@ -1,3 +1,4 @@
+mod bed_mesh;
 mod calendar;
 mod console;
 mod dashboard;
@@ -22,6 +23,7 @@ pub use self::history::PrintList;
 #[cfg(test)]
 pub use self::queue::QueueList;
 pub use self::{
+    bed_mesh::{BedMap, BedMesh, BedSurface},
     console::Console,
     dashboard::Dashboard,
     files::{Files, file_line, picture_of, transfer_line},
@@ -49,6 +51,7 @@ enum Built {
     History(Entity<History>),
     Console(Entity<Console>),
     Settings(Entity<Settings>),
+    BedMesh(Entity<BedMesh>),
 }
 
 pub struct PageArea {
@@ -75,6 +78,7 @@ impl Built {
             Self::History(history) => history.clone().into(),
             Self::Console(console) => console.clone().into(),
             Self::Settings(settings) => settings.clone().into(),
+            Self::BedMesh(bed_mesh) => bed_mesh.clone().into(),
         }
     }
 }
@@ -168,8 +172,20 @@ impl PageArea {
                     cx.new(|cx| Settings::new(&self.desk, &self.assistant, cx)),
                 )),
 
+                (Shown::Page(Page::BedMesh), Some(controls)) => Some(Built::BedMesh(
+                    cx.new(|cx| BedMesh::new(controls, window, cx)),
+                )),
+
                 _ => None,
             };
+    }
+
+    #[cfg(test)]
+    pub fn bed_mesh(&self) -> Option<&Entity<BedMesh>> {
+        match &self.page {
+            Some(Built::BedMesh(bed_mesh)) => Some(bed_mesh),
+            _ => None,
+        }
     }
 
     #[cfg(test)]

@@ -49,6 +49,7 @@ use crate::{
     console::Origin,
     file_check::AskedCheck,
     files::{Batch, FileReading, Task},
+    mesh::Measurement,
     prices::{NAMESPACE, Prices, Write},
     queue::{Halted, QueueErrand, QueueReading, QueueTask},
     reply::Reply,
@@ -123,6 +124,7 @@ pub struct Session {
     typed: HashMap<i64, u64>,
     help: BTreeMap<String, String>,
     serves_no_checks: bool,
+    measurement: Option<Measurement>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -221,6 +223,7 @@ impl Session {
             typed: HashMap::new(),
             help: BTreeMap::new(),
             serves_no_checks: false,
+            measurement: None,
             options,
         }
     }
@@ -260,6 +263,10 @@ impl Session {
         self.lights_asked
             .get(object)
             .or_else(|| self.printer.light(object))
+    }
+
+    pub(crate) fn measurement(&self) -> Option<&Measurement> {
+        self.measurement.as_ref()
     }
 
     pub(crate) fn now(&self) -> Duration {
@@ -555,6 +562,7 @@ impl Session {
                 let ticket = self.run(now, script, Origin::Pressed)?;
 
                 self.note_the_light(action, &ticket);
+                self.note_the_measurement(action, &ticket);
 
                 Ok(ticket)
             }
@@ -661,6 +669,13 @@ impl Session {
             let light = light.clone().set_to(*led, *color);
 
             self.lights_asked.ask(light, ticket.clone());
+        }
+    }
+
+    fn note_the_measurement(&mut self, action: &Action, ticket: &Ticket<Acknowledged>) {
+        if matches!(action, Action::Mesh(deed) if deed.measures()) {
+            self.measurement = Some(Measurement::asked_for(ticket.id()));
+            self.changes.note(Topic::Mesh);
         }
     }
 
@@ -1209,6 +1224,14 @@ impl Session {
         let method = caller.method();
         let problem = caller.settle(answer);
 
+        if self
+            .measurement
+            .take_if(|measurement| measurement.ends_with(CallId(id)))
+            .is_some()
+        {
+            self.changes.note(Topic::Mesh);
+        }
+
         if let Some(command) = self.typed.remove(&id)
             && let Some(problem) = &problem
         {
@@ -1223,6 +1246,25 @@ impl Session {
             method,
             problem,
         });
+    }
+
+    fn klipper_said(&mut self, line: &str) {
+        self.console.response(self.now, line);
+        self.changes.note(Topic::Console);
+
+        let halted = self.console.entries().next_back().and_then(Halted::told_in);
+
+        if let Some(halted) = halted {
+            self.change_queue(|queue| queue.heard_why(halted));
+        }
+
+        if self
+            .measurement
+            .as_mut()
+            .is_some_and(|measurement| measurement.heard(line))
+        {
+            self.changes.note(Topic::Mesh);
+        }
     }
 
     fn notified(&mut self, notification: Notification) {
@@ -1268,16 +1310,7 @@ impl Session {
                 self.follow_the_file();
             }
 
-            Notification::GcodeResponse { line } => {
-                self.console.response(self.now, &line);
-                self.changes.note(Topic::Console);
-
-                let halted = self.console.entries().next_back().and_then(Halted::told_in);
-
-                if let Some(halted) = halted {
-                    self.change_queue(|queue| queue.heard_why(halted));
-                }
-            }
+            Notification::GcodeResponse { line } => self.klipper_said(&line),
 
             Notification::UserLoggedOut { user } | Notification::UserDeleted { user } => {
                 self.somebody_was_signed_out(&user.username);

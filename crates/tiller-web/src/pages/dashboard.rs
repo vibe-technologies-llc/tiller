@@ -37,7 +37,7 @@ pub fn Dashboard() -> impl IntoView {
 }
 
 #[component]
-fn OldTag(is_old: Memo<bool>) -> impl IntoView {
+pub fn OldTag(is_old: Memo<bool>) -> impl IntoView {
     view! {
         <span class="old-tag" role="status">
             {move || is_old.get().then_some("Not up to date")}

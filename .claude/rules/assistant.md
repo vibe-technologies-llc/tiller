@@ -47,6 +47,9 @@ client <-stdio, MCP-> bridge.rs + mcp.rs <-the app's door-> visitors.rs -> host.
   the one tool that passes over arguments it does not know: a stop is not refused for one word too many.
 - **It is the desktop app's alone.** A browser and a phone run nothing that an assistant's client could start.
 
+- **An assistant may read the bed mesh but is offered no `MeshDeed`.** Measuring sends the nozzle to the bed, which somebody has to have
+  cleared, and a wrong profile shows only in the next first layer.
+
 # The question
 
 - A deed becomes a `Ground`: the `Proposal` (title, words, the very script, the orders) and the job it was made in. **It is worked

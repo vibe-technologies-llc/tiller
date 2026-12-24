@@ -22,6 +22,7 @@ pub enum Topic {
     Ways,
     Power,
     Checks,
+    Mesh,
 }
 
 #[derive(Clone, Debug)]

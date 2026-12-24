@@ -167,6 +167,13 @@ fn sections(gcodes: &Path, endstops: [f64; 3]) -> Map<String, Value> {
         "display_status": {},
         "exclude_object": {},
         "idle_timeout": {"timeout": IDLE_TIMEOUT.as_secs_f64()},
+        "probe": {
+            "pin": "PC2",
+            "x_offset": 0.0,
+            "y_offset": 0.0,
+            "z_offset": 1.5,
+            "samples": 1
+        },
         "bed_mesh": {
             "speed": 50.0,
             "horizontal_move_z": 5.0,

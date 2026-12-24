@@ -24,3 +24,7 @@ standing preference.
   `every_ink_reads_on_every_surface_it_is_drawn_on` holds the built-in themes to it.
 - Chart lines take their colours from `lines`, six in a fixed order that neighbours in it can be told apart by, also when
   colour-blind. A line keeps its colour whatever else is shown, and its name stands beside it in the ink of text.
+- **`low`, `level` and `high` colour a bed.** `Palette::heights` makes 17 shades of them, `height_ink` picks the ink that reads on all:
+  `--height-0` to `--height-16` and `--height-ink` in the website. Low is violet and high amber, not `cool`, `heat` or
+  `danger`, since a height is no state and no temperature. `a_number_reads_on_every_height_of_a_bed` and
+  `low_level_and_high_are_told_apart_also_when_colour_blind` hold them.

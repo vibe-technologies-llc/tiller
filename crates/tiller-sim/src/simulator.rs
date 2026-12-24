@@ -15,6 +15,7 @@ use tokio::{runtime::Handle, sync::Notify, task::JoinHandle};
 use crate::{
     error::SimError,
     include::IncludedMacro,
+    mesh::Dent,
     printer::{Arrival, Installation, SimulatedPrinter},
     socket::Socket,
 };
@@ -143,6 +144,10 @@ impl Simulator {
 
     pub fn read_config(&self, file: impl Into<PathBuf>) -> Result<(), SimError> {
         self.act(|printer| printer.read_config(file.into()))
+    }
+
+    pub fn dent_the_bed(&self, at: [f64; 2], depth: f64) -> Result<(), SimError> {
+        self.act(|printer| printer.dent_the_bed(Dent { at, depth }))
     }
 
     pub fn protect_config(&self) -> Result<(), SimError> {

@@ -12,7 +12,7 @@ use crate::{
 
 const EARLY_OBJECTS: [&str; 3] = ["gcode", "webhooks", "configfile"];
 
-const CONFIGURED_OBJECTS: [&str; 25] = [
+const CONFIGURED_OBJECTS: [&str; 26] = [
     "mcu",
     "heaters",
     "heater_bed",
@@ -30,6 +30,7 @@ const CONFIGURED_OBJECTS: [&str; 25] = [
     "pause_resume",
     "display_status",
     "exclude_object",
+    "probe",
     "bed_mesh",
     "stepper_enable",
     "motion_report",
@@ -122,6 +123,7 @@ impl Klippy {
             "pause_resume" => json!({"is_paused": self.pauses.is_paused}),
             "display_status" => self.display.status(self.sd.progress()),
             "exclude_object" => self.exclusion.status(),
+            "probe" => json!({"name": "probe", "last_query": false, "last_z_result": 0.0}),
             "bed_mesh" => self.mesh.status(),
             "idle_timeout" => self.idle.status(self.now),
             "system_stats" => self.system_status(),

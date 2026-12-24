@@ -3094,7 +3094,271 @@ button.row:hover {
   color: var(--text);
 }
 
+.mesh {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.mesh-side {
+  display: grid;
+  gap: 20px;
+}
+
+.bed-picture {
+  margin: 0;
+}
+
+.bed-surface,
+.bed-map {
+  position: relative;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.bed-surface {
+  cursor: grab;
+}
+
+.bed-surface[data-turning] {
+  cursor: grabbing;
+}
+
+.bed-map {
+  cursor: crosshair;
+}
+
+.bed-picture svg {
+  display: block;
+  width: 100%;
+}
+
+.bed-floor {
+  fill: none;
+  stroke: var(--border);
+}
+
+.bed-posts {
+  fill: none;
+  stroke: var(--muted);
+  stroke-dasharray: 2 4;
+}
+
+.bed-line {
+  fill: none;
+  stroke: var(--height-ink);
+  stroke-linecap: round;
+  stroke-opacity: 0.35;
+}
+
+.bed-side,
+.bed-extreme-name,
+.bed-number {
+  dominant-baseline: central;
+  font-size: 12px;
+  text-anchor: middle;
+}
+
+.bed-side {
+  fill: var(--muted);
+}
+
+.bed-side[data-beside] {
+  text-anchor: end;
+}
+
+.bed-extreme {
+  fill: var(--text);
+  stroke: var(--panel);
+  stroke-width: 2;
+}
+
+.bed-extreme-name {
+  fill: var(--text);
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--panel);
+  stroke-linejoin: round;
+  stroke-width: 4px;
+}
+
+.bed-number {
+  fill: var(--height-ink);
+  font-family: "Lilex", monospace;
+}
+
+.bed-extreme-cell {
+  stroke: var(--text);
+  stroke-width: 2;
+}
+
+.bed-pointed {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+
+.surface-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.surface-turns {
+  gap: 4px;
+}
+
+.heights-legend {
+  display: grid;
+  gap: 4px;
+}
+
+.heights-shades {
+  display: flex;
+  height: 12px;
+  overflow: hidden;
+  border-radius: 4px;
+}
+
+.heights-shades > span {
+  flex: 1;
+}
+
+.heights-marks {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.bed-numbers {
+  max-height: 60vh;
+  overflow: auto;
+}
+
+.bed-table {
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.bed-table :is(th, td) {
+  padding: 6px 10px;
+  text-align: right;
+}
+
+.bed-table th {
+  position: sticky;
+  background: var(--panel);
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.bed-table thead th {
+  z-index: 1;
+  top: 0;
+}
+
+.bed-table :is(tbody th, thead th:first-child) {
+  left: 0;
+}
+
+.bed-table thead th:first-child {
+  z-index: 2;
+}
+
+.flatness {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 4px 10px;
+}
+
+.flatness > .glyph {
+  color: var(--tone);
+}
+
+.flatness > :not(.glyph, h3) {
+  grid-column: 2;
+}
+
+.flatness > p {
+  color: var(--muted);
+}
+
+.measuring {
+  display: grid;
+  gap: 8px;
+}
+
+.profile {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 52px;
+  padding: 8px 0;
+}
+
+.profile + .profile {
+  border-top: 1px solid var(--border);
+}
+
+.profile:first-child {
+  padding-top: 0;
+}
+
+.profile-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.profile-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-range {
+  color: var(--tone);
+  font-size: 13px;
+}
+
+.profile-loaded {
+  color: var(--good);
+}
+
+.save-as {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+}
+
+.save-as > .field {
+  display: contents;
+}
+
+.save-as > .field > :is(label, .field-problem) {
+  grid-column: 1 / -1;
+}
+
+.save-as > .field > .field-problem {
+  order: 1;
+}
+
+.unsaved {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  padding: 12px;
+  border: 1px solid var(--warning);
+  border-radius: 6px;
+}
+
 @media (max-width: 1199px) {
+  .mesh,
   .dashboard,
   .statistics {
     grid-template-columns: minmax(0, 1fr);
@@ -3402,6 +3666,27 @@ button.row:hover {
 
   .past-sections > .card {
     margin-bottom: 16px;
+  }
+
+  .mesh,
+  .mesh-side {
+    gap: 16px;
+  }
+
+  .mesh .segments {
+    width: 100%;
+  }
+
+  .bed-table {
+    font-size: 12px;
+  }
+
+  .bed-table :is(th, td) {
+    padding: 6px 5px;
+  }
+
+  .mesh .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .toasts {

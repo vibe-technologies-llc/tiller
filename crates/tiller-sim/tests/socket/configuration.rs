@@ -135,6 +135,29 @@ async fn a_configuration_that_cannot_be_written_is_refused_and_stays_pending() {
 }
 
 #[tokio::test]
+async fn a_dent_in_the_bed_is_found_by_the_next_mesh() {
+    let bench = Bench::ready();
+    let mut client = bench.connect().await;
+    let front_left = |bench: &Bench| {
+        object(bench, "bed_mesh")["probed_matrix"][0][0]
+            .as_f64()
+            .unwrap()
+    };
+
+    let before = front_left(&bench);
+
+    bench.simulator.dent_the_bed([15.0, 15.0], 0.25).unwrap();
+
+    assert!((front_left(&bench) - before).abs() < f64::EPSILON);
+
+    run(&bench, &mut client, "G28\nBED_MESH_CALIBRATE")
+        .await
+        .unwrap();
+
+    assert!(front_left(&bench) < before - 0.2);
+}
+
+#[tokio::test]
 async fn an_adaptive_mesh_probes_only_around_the_objects() {
     let bench = Bench::ready();
     let mut client = bench.connect().await;

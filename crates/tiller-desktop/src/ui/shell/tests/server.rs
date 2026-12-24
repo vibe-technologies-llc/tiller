@@ -471,6 +471,25 @@ impl Server {
         server
     }
 
+    pub fn with_a_bed_mesh(job: &str, mesh: &Value) -> Self {
+        let server = Self::start("ready", job);
+
+        {
+            let status = &mut server.printer.lock().status;
+
+            status["bed_mesh"] = mesh.clone();
+            status["probe"] = json!({"last_query": false});
+            status["configfile"]["settings"]["probe"] = json!({"z_offset": 1.5});
+            status["configfile"]["settings"]["bed_mesh"] = json!({
+                "mesh_min": [10.0, 10.0],
+                "mesh_max": [210.0, 210.0],
+                "probe_count": [3, 3]
+            });
+        }
+
+        server
+    }
+
     pub fn equipped(job: &str) -> Self {
         let server = Self::start("ready", job);
 

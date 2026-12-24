@@ -80,6 +80,12 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
   lights, then the temperatures, the moves and last the macros, the longest. A
   card goes into one of the two `.dashboard-column`s, which follow each other on a narrower screen.
 
+- **The bed's surface is one string of paths** (`bed_mesh/surface.rs`), set with `inner_html`: a drag draws hundreds of patches
+  anew for each frame, and an element of Leptos for each was too slow on a phone. Only numbers and names of ours go into it. The names, the extremes
+  and the point are ordinary elements above it.
+- **A finger turns the bed sideways and still scrolls the page**, through `touch-action: pan-y`. Seen from higher or lower it is by
+  the buttons there.
+- **`follow_the_width` tells a picture its width** (`bed_mesh/room.rs`), through a `ResizeObserver`. The natively run tests get a fixed one.
 - **`Bench` in `bench.rs`** is that bench, for the tests of every page.
 - **The console fills the page's height**, so its line stays above the keyboard: `interactive-widget=resizes-content` lets the
   page shrink with it, and on a low phone the navigation, the heaters and the filters give way while the line has the

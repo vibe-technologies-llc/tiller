@@ -1,6 +1,6 @@
 use gpui::{App, BoxShadow, Global, Rgba, Styled, px, rgb};
 use tiller_client::{ConsoleInk, Tone};
-use tiller_theme::{Colour, LINES, Theme};
+use tiller_theme::{Colour, HEIGHTS, LINES, Theme};
 
 const BACKDROP: f32 = 0.8;
 const SELECTION: f32 = 0.35;
@@ -24,6 +24,37 @@ pub struct Skin {
 }
 
 impl Global for Skin {}
+
+#[derive(Clone, Copy, Debug)]
+pub struct HeightColours {
+    shades: [Colour; HEIGHTS],
+    ink: Colour,
+}
+
+impl Global for HeightColours {}
+
+impl HeightColours {
+    pub fn of(cx: &App) -> Self {
+        *cx.global::<Self>()
+    }
+
+    pub fn shade(self, shade: usize) -> Rgba {
+        paint(self.shades[shade.min(HEIGHTS - 1)])
+    }
+
+    pub fn ink(self) -> Rgba {
+        paint(self.ink)
+    }
+}
+
+impl From<&Theme> for HeightColours {
+    fn from(theme: &Theme) -> Self {
+        Self {
+            shades: theme.palette.heights(),
+            ink: theme.palette.height_ink(),
+        }
+    }
+}
 
 impl Skin {
     pub fn of(cx: &App) -> Self {

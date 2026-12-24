@@ -10,6 +10,7 @@ use crate::{
     connection::{Connection, ConnectionId, Fields, with_params},
     include::IncludedMacro,
     klippy::{Asker, Departure, Event, Klippy},
+    mesh::Dent,
     plant::{Plant, Powers, SENSOR_PERIOD},
     refusal::Refusal,
     request::{Request, answer},
@@ -221,6 +222,14 @@ impl SimulatedPrinter {
 
     pub fn read_config(&mut self, file: PathBuf) {
         self.plant.config_file = Some(file);
+    }
+
+    pub fn dent_the_bed(&mut self, dent: Dent) {
+        self.plant.dent = Some(dent);
+
+        if let Some(klippy) = self.klippy() {
+            klippy.dent_the_bed(dent);
+        }
     }
 
     pub fn protect_config(&mut self) {

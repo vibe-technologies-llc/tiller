@@ -68,6 +68,9 @@ Every page is built this way.
 - **The console fills the page and scrolls inside**, unlike the others. `ConsoleDesk` keeps its draft and filters over a change of
   page. `Log` is gpui's `list` with `FollowMode::Tail`, spliced line by line, never reset: only rows in sight are drawn,
   and the read one stays. It is `cached`, or the blinking caret would redraw it.
+- **The bed's surface and map are a `canvas`** (`bed_mesh/surface.rs`, `map.rs`) with their names as elements above it. The width is known only
+  once it was laid out, so the first frame uses an assumed one. A drag is heard at the window, or it would end at the edge.
+- **`HeightColours` is a global of its own beside `Skin`**, which is copied into every view and would be too large with 17 shades.
 - **gpui selects no text by itself.** `Log` marks from the `TextLayout`s of the rows it drew, by serial and byte, and copies.
 - **A suggestion cannot be the active descendant of a text field** in gpui, whose list is no child of it, so `describe` puts the
   reached one into the field's description for a screen reader.

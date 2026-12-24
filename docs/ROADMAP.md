@@ -106,8 +106,9 @@ what has to land first. Sections are in the order to work through them, and so a
   over unasked. In both. **Done when** `printer.cfg` can be edited and Klipper restarted from it.
 - **[S] Who queued a job.** The server knows it and hands it to the history, but the shape of a queued job is Moonraker's and has no
   field for it, so it needs a call of our own. In both. **Done when** the queue page names the person beside each print.
-- **[M] Bed mesh.** A surface that turns, a flat map, numbers, profiles, calibrating. In
-  both. **Done when** a corner that is too low is seen without reading a number.
+- **[S] A bed measurement begun elsewhere.** The bed mesh page counts the points only of a measurement pressed in the same app.
+  One from a macro, a print or another app is silent until its mesh is there. **Done when** its points are counted too,
+  and a probe used for something else is not taken for one.
 - **[L] G-code viewer.** Toolpaths by layer, coloured by feature, speed or tool,
   following the print. Decoded once in `tiller-gcode`. In both. **Done when** a 100 MB file opens without the
   window freezing.

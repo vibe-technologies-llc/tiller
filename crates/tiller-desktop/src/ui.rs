@@ -27,13 +27,19 @@ pub use self::{
     navigation::Shown,
     shell::{SMALLEST, Shell, USUAL},
 };
-use self::{keys::bind_keys, skin::Skin};
+use self::{
+    keys::bind_keys,
+    skin::{HeightColours, Skin},
+};
 
 pub fn prepare(cx: &mut App) {
     if let Err(problem) = fonts::load_fonts(cx) {
         eprintln!("tiller: the bundled fonts could not be loaded: {problem:#}");
     }
 
-    cx.set_global(Skin::from(&tiller_theme::default_theme()));
+    let theme = tiller_theme::default_theme();
+
+    cx.set_global(Skin::from(&theme));
+    cx.set_global(HeightColours::from(&theme));
     bind_keys(cx);
 }

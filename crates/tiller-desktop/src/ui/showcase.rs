@@ -1,3 +1,4 @@
+mod beds;
 mod files;
 mod queue;
 
@@ -72,6 +73,7 @@ pub struct Showcase {
     actions: Vec<Entity<ActionButton>>,
     texts: [Entity<TextField>; 3],
     masked: Entity<TextField>,
+    beds: Vec<beds::Bed>,
     numbers: Vec<Entity<NumberField>>,
     targets: Vec<Entity<TargetField>>,
     sliders: [Entity<Slider>; 2],
@@ -183,6 +185,7 @@ impl Showcase {
             actions,
             texts: Self::texts(window, cx),
             masked: Self::masked(window, cx),
+            beds: beds::beds(cx),
             numbers: Self::numbers(window, cx),
             targets: Self::targets(window, cx),
             sliders: Self::sliders(cx),
@@ -641,7 +644,8 @@ impl Render for Showcase {
             .child(self.buttons(cx))
             .child(texts)
             .child(numbers)
-            .child(self.overlays());
+            .child(self.overlays())
+            .children(self.beds.iter().map(beds::Bed::card));
         let right = column()
             .child(choices)
             .child(

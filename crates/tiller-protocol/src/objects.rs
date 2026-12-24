@@ -9,7 +9,7 @@ mod output;
 mod webhooks;
 
 pub use self::{
-    bed_mesh::{BedMesh, BedMeshProfile, HeightGrid},
+    bed_mesh::{BedMesh, BedMeshProfile, BedMeshSettings, HeightGrid},
     configfile::{
         ExtruderSettings, HeaterSettings, LightSettings, MacroSettings, OutputPinSettings,
     },

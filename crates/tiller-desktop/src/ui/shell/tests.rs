@@ -1,4 +1,5 @@
 mod assistant;
+mod bed_mesh;
 mod console;
 mod dashboard;
 mod files;

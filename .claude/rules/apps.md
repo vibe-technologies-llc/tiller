@@ -96,6 +96,30 @@ browser has every control someone in the native app has.
 - **Printing again is `Action::Start`**, offered only while the file is there and is the one that was printed.
   `Action::DeletePrint` needs the server only, so it is offered while Klipper is away.
 
+# The bed mesh
+
+- **`BedShape` is the bed as every view of it reads it**, made only of points that were probed. What Klipper interpolates (`mesh_matrix`)
+  is not drawn as if it had been measured. On a round bed Klipper makes up the corners; they are left out everywhere.
+- **Low and high are told from the median of the points, the "Middle height"**, not from Klipper's zero, which is wherever the bed
+  was homed: a bed that is flat but 0.3 mm off would be all one colour. Every height has its side in words, "0.21 mm low".
+- **`Flatness` says how good it is**, by the range that is shown: good up to 0.20 mm, fair up to 0.40, poor beyond. The rule
+  stands on the page, since nobody can look it up. "Once levelled" is the range that stays without the slope.
+- **`HeightScale` never spans less than 0.2 mm each way**, so a flat bed stays pale and does not look like a mountain range. Its
+  17 shades are `tiller_theme::HEIGHTS`, which a test in each app compares.
+- **`BedShape::surface` and `FlatMap::draw` place everything** in the pixels they are given, the surface from the back to the front, with
+  the side names, the two extremes and the point under the pointer. `Turn` and `Nudge` turn it, for a drag and the arrow keys alike. Patches overlap
+  by a hair, or the ground would shine through between them.
+- **`MeshDeed` is all that can be done**, behind `Action::Mesh`. Measuring, loading, removing and unloading are refused during a
+  print, saving is not, since it moves nothing and changes no height. Measuring homes first where an axis is not homed, and the
+  question says so, with the number of points and whether the bed is warm.
+- **`BED_MESH_CALIBRATE PROFILE=` saves by itself**, and `default` can be saved no other way: `SAVE=default` is refused by Klipper. There
+  is no renaming; it is saving under another name and removing the old one.
+- **A profile is kept for good only by saving the configuration.** `MeshProfiles::unsaved` names what a restart would forget or bring
+  back, from `save_config_pending_items`, with `Action::SaveConfig` beside it.
+- **Progress is told only of a measurement pressed in this app**, counted from the probe's lines on the console (`Topic::Mesh`),
+  since Klipper reports none. One begun elsewhere shows its result when it is done.
+- **`MeshBlank` words the page without a mesh**: which of none measured, none loaded, no `[bed_mesh]` or no printer it is.
+
 # The files
 
 - **`Files` in the session is a tree of folders, each read once it is wanted.** `Session::read_files` names the open folder

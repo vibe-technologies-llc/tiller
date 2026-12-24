@@ -34,6 +34,9 @@ pub const GLACIER: BuiltIn = BuiltIn {
         danger: Colour::hex(0x00f0_6a75),
         heat: Colour::hex(0x00ff_8a5c),
         cool: Colour::hex(0x0058_c7e8),
+        low: Colour::hex(0x00b7_9bff),
+        level: Colour::hex(0x007d_7d7d),
+        high: Colour::hex(0x00ff_ab3d),
         lines: [
             Colour::hex(0x00e7_6624),
             Colour::hex(0x0000_a888),
@@ -63,6 +66,9 @@ pub const MIDNIGHT: BuiltIn = BuiltIn {
         danger: Colour::hex(0x00ee_606c),
         heat: Colour::hex(0x00ff_8351),
         cool: Colour::hex(0x004c_bfe2),
+        low: Colour::hex(0x00b0_93ff),
+        level: Colour::hex(0x0076_7676),
+        high: Colour::hex(0x00f9_a335),
         lines: [
             Colour::hex(0x00e7_6624),
             Colour::hex(0x0000_a888),
@@ -92,6 +98,9 @@ pub const FJORD: BuiltIn = BuiltIn {
         danger: Colour::hex(0x00f4_8f97),
         heat: Colour::hex(0x00f5_a27f),
         cool: Colour::hex(0x0083_d0e4),
+        low: Colour::hex(0x00cc_b4ff),
+        level: Colour::hex(0x0084_959c),
+        high: Colour::hex(0x00ff_b65c),
         lines: [
             Colour::hex(0x00ee_7034),
             Colour::hex(0x0000_ac8c),
@@ -121,6 +130,9 @@ pub const SNOWFIELD: BuiltIn = BuiltIn {
         danger: Colour::hex(0x00b8_2633),
         heat: Colour::hex(0x00a9_4312),
         cool: Colour::hex(0x000c_6a86),
+        low: Colour::hex(0x00a4_8ade),
+        level: Colour::hex(0x00d3_dbe5),
+        high: Colour::hex(0x00e3_9234),
         lines: [
             Colour::hex(0x00d9_541a),
             Colour::hex(0x0000_907a),
@@ -148,9 +160,40 @@ pub fn built_in(name: &str) -> Option<Theme> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::HEIGHTS;
 
     const READABLE: f64 = 4.5;
     const SEEN: f64 = 3.0;
+    const SIGHTS: [(&str, [[f64; 3]; 3]); 4] = [
+        (
+            "full sight",
+            [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+        ),
+        (
+            "without red",
+            [
+                [0.152_286, 1.052_583, -0.204_868],
+                [0.114_503, 0.786_281, 0.099_216],
+                [-0.003_882, -0.048_116, 1.051_998],
+            ],
+        ),
+        (
+            "without green",
+            [
+                [0.367_322, 0.860_646, -0.227_968],
+                [0.280_085, 0.672_501, 0.047_413],
+                [-0.011_820, 0.042_940, 0.968_881],
+            ],
+        ),
+        (
+            "without blue",
+            [
+                [1.255_528, -0.076_749, -0.178_779],
+                [-0.078_411, 0.930_809, 0.147_602],
+                [0.004_733, 0.691_367, 0.303_900],
+            ],
+        ),
+    ];
 
     #[test]
     fn every_ink_reads_on_every_surface_it_is_drawn_on() {
@@ -217,6 +260,112 @@ mod tests {
                 assert!(contrast >= SEEN, "{}: {line} is {contrast:.2}", theme.name);
             }
         }
+    }
+
+    #[test]
+    fn a_number_reads_on_every_height_of_a_bed() {
+        for theme in BUILT_IN {
+            let ink = theme.palette.height_ink();
+
+            for height in theme.palette.heights() {
+                let contrast = ink.contrast(height);
+
+                assert!(
+                    contrast >= READABLE,
+                    "{}: {ink} on {height} is {contrast:.2}",
+                    theme.name
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn low_level_and_high_are_told_apart_also_when_colour_blind() {
+        for theme in BUILT_IN {
+            let Palette {
+                low, level, high, ..
+            } = theme.palette;
+
+            for (one, other, least) in [(low, high, 30.0), (low, level, 20.0), (level, high, 20.0)]
+            {
+                for (sight, matrix) in SIGHTS {
+                    let distance = distance(seen(one, matrix), seen(other, matrix));
+
+                    assert!(
+                        distance >= least,
+                        "{}, {sight}: {one} and {other} are {distance:.1} apart",
+                        theme.name
+                    );
+                }
+            }
+        }
+    }
+
+    fn linear(colour: Colour) -> [f64; 3] {
+        [colour.red, colour.green, colour.blue].map(|channel| {
+            let share = f64::from(channel) / 255.0;
+
+            if share <= 0.040_45 {
+                share / 12.92
+            } else {
+                ((share + 0.055) / 1.055).powf(2.4)
+            }
+        })
+    }
+
+    fn times(matrix: [[f64; 3]; 3], vector: [f64; 3]) -> [f64; 3] {
+        matrix.map(|row| {
+            row.iter()
+                .zip(vector)
+                .map(|(factor, value)| factor * value)
+                .sum()
+        })
+    }
+
+    fn seen(colour: Colour, sight: [[f64; 3]; 3]) -> [f64; 3] {
+        let to_xyz = [
+            [0.4124, 0.3576, 0.1805],
+            [0.2126, 0.7152, 0.0722],
+            [0.0193, 0.1192, 0.9505],
+        ];
+        let white = [0.9505, 1.0, 1.089];
+        let light = times(sight, linear(colour)).map(|channel| channel.clamp(0.0, 1.0));
+
+        let xyz = times(to_xyz, light);
+        let [x, y, z] = std::array::from_fn(|axis| (xyz[axis] / white[axis]).cbrt());
+
+        [116.0 * y - 16.0, 500.0 * (x - y), 200.0 * (y - z)]
+    }
+
+    fn distance(one: [f64; 3], other: [f64; 3]) -> f64 {
+        one.iter()
+            .zip(other)
+            .map(|(one, other)| (one - other).powi(2))
+            .sum::<f64>()
+            .sqrt()
+    }
+
+    #[test]
+    fn a_theme_from_before_beds_had_heights_gets_them_from_its_heat_and_its_cold() {
+        let theme = default_theme();
+        let written = toml::to_string(&theme).unwrap();
+        let is_a_height = |line: &&str| {
+            ["low =", "level =", "high ="]
+                .iter()
+                .any(|token| line.starts_with(token))
+        };
+
+        let older: Vec<&str> = written.lines().filter(|line| !is_a_height(line)).collect();
+
+        let older = Theme::from_toml(&older.join("\n")).unwrap();
+
+        assert_eq!(written.lines().filter(is_a_height).count(), 3);
+        assert_eq!(older.palette.low, theme.palette.cool);
+        assert_eq!(older.palette.level, theme.palette.muted);
+        assert_eq!(older.palette.high, theme.palette.heat);
+        assert_eq!(older.palette.heights()[0], older.palette.low);
+        assert_eq!(older.palette.heights()[HEIGHTS / 2], older.palette.level);
+        assert_eq!(older.palette.heights()[HEIGHTS - 1], older.palette.high);
     }
 
     #[test]

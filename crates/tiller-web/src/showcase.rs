@@ -1,14 +1,14 @@
 use leptos::prelude::*;
 use tiller_client::{
-    Action, BarSeries, Column, CommandLine, ConsoleEntry, ConsoleFilter, ConsoleFilters, Figure,
-    FileCell, FileColumn, FileKind, FilePath, FileRow, Notice, PrintRow, QueueRow, Ranked, Scale,
-    Tone, Unit, Uploads, Vocabulary,
+    Action, BarSeries, BedShape, Column, CommandLine, ConsoleEntry, ConsoleFilter, ConsoleFilters,
+    Figure, FileCell, FileColumn, FileKind, FilePath, FileRow, Notice, PrintRow, QueueRow, Ranked,
+    Scale, SurfaceView, Tone, Unit, Uploads, Vocabulary,
 };
 
 use crate::{
     browser::since_the_epoch,
     controls::ActionButton,
-    pages::{FileLine, PrintLine, QueueLine, SendingList},
+    pages::{BedMap, BedSurface, FileLine, PrintLine, QueueLine, SendingList},
     parts::{
         bar_chart::BarChart,
         button::{Button, IconButton, Look},
@@ -73,6 +73,7 @@ pub fn Showcase() -> impl IntoView {
             <Queued />
             <FileParts />
             <ConsoleParts />
+            <Beds />
             <Icons />
             <Card title="Empty state">
                 <Empty
@@ -740,4 +741,21 @@ fn ConsoleParts() -> impl IntoView {
             <CommandField prompt />
         </Card>
     }
+}
+
+#[component]
+fn Beds() -> impl IntoView {
+    BedShape::examples()
+        .into_iter()
+        .map(|(name, shape)| {
+            let looked_at = RwSignal::new(SurfaceView::default());
+
+            view! {
+                <Card title=name>
+                    <BedSurface shape=shape.clone() looked_at />
+                    <BedMap shape />
+                </Card>
+            }
+        })
+        .collect_view()
 }

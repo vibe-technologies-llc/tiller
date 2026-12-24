@@ -101,5 +101,7 @@ added to the simulator, never mocked in the test.
   pattern to it: it is a reader apart from the one in `tiller-macros`, so that one is not tested against itself.
 - Only mesh profiles and the Z endstop (`Z_OFFSET_APPLY_ENDSTOP`) can be pending. The saved ones live as long as the
   simulator, and the one way `SAVE_CONFIG` fails is a configuration that cannot be written (`Simulator::protect_config`).
+- `Simulator::dent_the_bed`, `tiller-sim --dent X,Y,DEPTH`, gives the bed a low spot that the next measurement finds. Measuring tells
+  each point on the console as Klipper's probe does, `// probe: at X,Y bed will contact at z=Z`.
 - `Simulator::fall_silent` is a Klipper that hangs: its socket stays open and takes in nothing until `speak_again`.
 - `Simulator::install` says which folder and log `info` names; without it they are those of a Raspberry Pi.

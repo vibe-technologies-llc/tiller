@@ -14,7 +14,7 @@ description: Build, serve and screenshot tiller's website without a printer or a
    --config FILE` in the background. A socket's path is at most 107 bytes: in a deep folder give a relative one to both
    programs and start them there. Stop it by PID.
    For a live printer, first run `cargo run -p tiller-sim -- --socket SCRATCH/klippy.sock --gcodes
-   SCRATCH/data/gcodes`, with `--include FILE` for macros of your own, and start a print with `curl -X POST '…/printer/print/start?filename=NAME'`.
+   SCRATCH/data/gcodes`, with `--include FILE` for macros of your own and `--dent 15,15,0.3` for a low corner in the next bed mesh, and start a print with `curl -X POST '…/printer/print/start?filename=NAME'`.
 3. Screenshot: `node .claude/skills/website/shot.mjs http://127.0.0.1:17125/ shot.png 1280x800`, then look at
    the picture. It drives a headless Firefox with a profile of its own and prints what the page logs. Use
    `390x844` for a phone.

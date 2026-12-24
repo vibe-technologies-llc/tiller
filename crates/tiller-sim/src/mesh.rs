@@ -22,6 +22,22 @@ type Matrix = Vec<Vec<f64>>;
 pub type Profiles = BTreeMap<String, Surface>;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Dent {
+    pub at: [f64; 2],
+    pub depth: f64,
+}
+
+impl Dent {
+    const REACH: f64 = 90.0;
+
+    fn depth_at(self, [x, y]: [f64; 2]) -> f64 {
+        let distance = (x - self.at[0]).hypot(y - self.at[1]);
+
+        self.depth * (1.0 - distance / Self::REACH).max(0.0)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Area {
     pub minimum: [f64; 2],
     pub maximum: [f64; 2],
@@ -190,16 +206,11 @@ pub struct Surface {
 }
 
 impl Surface {
-    fn probed(grid: Grid, calibration: u32) -> Self {
+    fn probed(grid: Grid, height_at: impl Fn([f64; 2]) -> f64) -> Self {
         let points = (0..grid.count[1])
             .map(|row| {
                 (0..grid.count[0])
-                    .map(|column| {
-                        let x = grid.coordinate(0, column);
-                        let y = grid.coordinate(1, row);
-
-                        bed_height(x, y, calibration)
-                    })
+                    .map(|column| height_at([grid.coordinate(0, column), grid.coordinate(1, row)]))
                     .collect()
             })
             .collect();
@@ -252,17 +263,23 @@ pub struct BedMesh {
     active: Option<(String, Surface)>,
     profiles: Profiles,
     calibrations: u32,
+    dent: Option<Dent>,
 }
 
 impl BedMesh {
-    pub fn new(saved: &Profiles) -> Self {
+    pub fn new(saved: &Profiles, dent: Option<Dent>) -> Self {
         Self {
             active: saved
                 .get(DEFAULT_PROFILE)
                 .map(|surface| (DEFAULT_PROFILE.to_owned(), surface.clone())),
             profiles: saved.clone(),
             calibrations: 0,
+            dent,
         }
+    }
+
+    pub fn dent(&mut self, dent: Dent) {
+        self.dent = Some(dent);
     }
 
     pub fn profiles(&self) -> &Profiles {
@@ -278,8 +295,10 @@ impl BedMesh {
         self.calibrations += 1;
     }
 
-    pub fn height_at(&self, [x, y]: [f64; 2]) -> f64 {
-        bed_height(x, y, self.calibrations)
+    pub fn height_at(&self, at: [f64; 2]) -> f64 {
+        let dent = self.dent.map_or(0.0, |dent| dent.depth_at(at));
+
+        rounded(bed_height(at, self.calibrations) - dent, 6)
     }
 
     pub fn finish_calibration(&mut self, grid: Grid, profile: Option<&str>) {
@@ -288,7 +307,7 @@ impl BedMesh {
             str::to_owned,
         );
 
-        self.active = Some((name, Surface::probed(grid, self.calibrations)));
+        self.active = Some((name, Surface::probed(grid, |at| self.height_at(at))));
     }
 
     pub fn save(&mut self, profile: &str) -> bool {
@@ -356,11 +375,16 @@ impl BedMesh {
 pub fn factory_profiles() -> Profiles {
     Grid::over(Area::CONFIGURED)
         .into_iter()
-        .map(|grid| (DEFAULT_PROFILE.to_owned(), Surface::probed(grid, 0)))
+        .map(|grid| {
+            (
+                DEFAULT_PROFILE.to_owned(),
+                Surface::probed(grid, |at| bed_height(at, 0)),
+            )
+        })
         .collect()
 }
 
-fn bed_height(x: f64, y: f64, calibration: u32) -> f64 {
+fn bed_height([x, y]: [f64; 2], calibration: u32) -> f64 {
     let across = x / AXIS_MAXIMUM[0] - 0.5;
     let along = y / AXIS_MAXIMUM[1] - 0.5;
 
@@ -416,7 +440,7 @@ mod tests {
 
     #[test]
     fn the_mesh_passes_through_every_probed_point() {
-        let mesh = BedMesh::new(&factory_profiles());
+        let mesh = BedMesh::new(&factory_profiles(), None);
 
         let status = mesh.status();
         let fine = &status["mesh_matrix"];

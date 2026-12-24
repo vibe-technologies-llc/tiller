@@ -3,7 +3,7 @@ use std::{path::PathBuf, time::Duration};
 use crate::{
     config_on_disk::ConfigOnDisk,
     include::IncludedMacro,
-    mesh::{Profiles, factory_profiles},
+    mesh::{Dent, Profiles, factory_profiles},
     toolhead::ENDSTOPS,
 };
 
@@ -58,6 +58,7 @@ pub struct Plant {
     pub has_filament: bool,
     pub is_mcu_halted: bool,
     pub saved: Saved,
+    pub dent: Option<Dent>,
     pub is_config_protected: bool,
     pub included: Vec<IncludedMacro>,
     pub config_file: Option<PathBuf>,
@@ -88,6 +89,7 @@ impl Default for Plant {
                 meshes: factory_profiles(),
                 endstops: ENDSTOPS,
             },
+            dent: None,
             is_config_protected: false,
             included: Vec::new(),
             config_file: None,

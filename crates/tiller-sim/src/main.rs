@@ -47,6 +47,20 @@ struct Arguments {
         help = "A file of [gcode_macro] sections the printer has besides"
     )]
     include: Option<PathBuf>,
+    #[arg(
+        long,
+        value_parser = parse_dent,
+        allow_hyphen_values = true,
+        value_name = "X,Y,DEPTH",
+        help = "Where the bed is dented and how deep, in mm, as the next mesh finds it"
+    )]
+    dent: Option<Dent>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Dent {
+    at: [f64; 2],
+    depth: f64,
 }
 
 fn main() -> ExitCode {
@@ -83,6 +97,10 @@ async fn simulate(arguments: &Arguments) -> Result<(), SimError> {
 
     if let Some(macros) = &arguments.include {
         start_with(&simulator, macros)?;
+    }
+
+    if let Some(Dent { at, depth }) = arguments.dent {
+        simulator.dent_the_bed(at, depth)?;
     }
 
     println!(
@@ -122,6 +140,21 @@ async fn keep_time(simulator: &Simulator, speed: f64) -> Result<(), SimError> {
 
         simulator.advance((now - last).mul_f64(speed))?;
         last = now;
+    }
+}
+
+fn parse_dent(text: &str) -> Result<Dent, SimError> {
+    let numbers = text
+        .split(',')
+        .map(|number| number.trim().parse())
+        .collect::<Result<Vec<f64>, _>>()?;
+
+    match numbers[..] {
+        [x, y, depth] if numbers.iter().all(|number| number.is_finite()) => {
+            Ok(Dent { at: [x, y], depth })
+        }
+
+        _ => Err(SimError::NotADent(text.to_owned())),
     }
 }
 

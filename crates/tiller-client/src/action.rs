@@ -16,8 +16,8 @@ pub use self::{
     offer::{Offer, Question, Reason},
 };
 use crate::{
-    Channel, FileWork, LightColor, Phase, Printer, QueueWork, file_check::AskedCheck, format,
-    printer::file_name,
+    Channel, FileWork, LightColor, MeshDeed, Phase, Printer, QueueWork, file_check::AskedCheck,
+    format, printer::file_name,
 };
 
 const MILLIMETRES_A_MINUTE: f64 = 60.0;
@@ -85,6 +85,7 @@ pub enum Action {
     },
     Files(FileWork),
     Queue(QueueWork),
+    Mesh(MeshDeed),
     RestartKlipper,
     RestartFirmware,
     CallOffPower,
@@ -196,6 +197,7 @@ impl Action {
             Self::DeletePrint { .. } => "Delete entry".to_owned(),
             Self::Files(work) => work.label().to_owned(),
             Self::Queue(work) => work.label().to_owned(),
+            Self::Mesh(deed) => deed.label().to_owned(),
             Self::RestartKlipper => "Restart Klipper".to_owned(),
             Self::RestartFirmware => "Restart firmware".to_owned(),
             Self::CallOffPower => "Call it off".to_owned(),
@@ -236,6 +238,7 @@ impl Action {
             Self::DeletePrint { id, .. } => Order::DeletePrint { id: id.clone() },
             Self::Files(work) => Order::Files(work.clone()),
             Self::Queue(work) => Order::Queue(work.clone()),
+            Self::Mesh(deed) => Order::Gcode(deed.script(printer)?),
 
             Self::Start { file } => Order::Start {
                 file: script::checked_file(file)?,
@@ -408,6 +411,13 @@ impl Action {
                 refuse_if(part.is_excluded, Reason::AlreadyExcluded)
             }
 
+            Self::Mesh(deed) => {
+                needs(objects::BED_MESH)?;
+                deed.reason_during_a_print(printer.is_paused())
+                    .filter(|_| is_active)
+                    .map_or(Ok(()), Err)
+            }
+
             Self::EmergencyStop
             | Self::CallOffPower
             | Self::DeletePrint { .. }
@@ -426,6 +436,10 @@ impl Action {
     }
 
     fn question(&self, printer: &Printer) -> Option<Question> {
+        if let Self::Mesh(deed) = self {
+            return deed.question(printer);
+        }
+
         let (title, consequence, yes, no) = match self {
             Self::Cancel => (
                 format!("Cancel {}?", printed(printer)),

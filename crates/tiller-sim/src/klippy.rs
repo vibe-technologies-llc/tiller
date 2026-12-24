@@ -23,7 +23,7 @@ use crate::{
     idle::Idle,
     led::Led,
     macros::{Macros, RemoteCall},
-    mesh::BedMesh,
+    mesh::{BedMesh, Dent},
     plant::{BED_ELEMENT, EXTRUDER_ELEMENT, Plant, Powers, Saved},
     print_stats::PrintStats,
     refusal::Refusal,
@@ -140,7 +140,7 @@ impl Klippy {
             pauses: Pauses::default(),
             idle: Idle::default(),
             exclusion: ExcludeObject::default(),
-            mesh: Counted::new(BedMesh::new(&plant.saved.meshes)),
+            mesh: Counted::new(BedMesh::new(&plant.saved.meshes, plant.dent)),
             led: Led::default(),
             endstops_to_save: plant.saved.endstops,
             is_config_protected: plant.is_config_protected,
@@ -166,6 +166,10 @@ impl Klippy {
 
     pub fn has_loaded(&self) -> bool {
         matches!(self.state, KlippyState::Ready | KlippyState::Shutdown)
+    }
+
+    pub fn dent_the_bed(&mut self, dent: Dent) {
+        self.mesh.change().dent(dent);
     }
 
     pub fn become_ready(&mut self) {

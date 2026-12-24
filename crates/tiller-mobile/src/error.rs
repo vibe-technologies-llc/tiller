@@ -23,4 +23,6 @@ pub enum MobileError {
     FilesNotBuilt { label: String },
     #[error("The phone apps have no queue page yet, so “{label}” does nothing here.")]
     QueueNotBuilt { label: String },
+    #[error("The phone apps have no bed mesh page yet, so “{label}” does nothing here.")]
+    MeshNotBuilt { label: String },
 }
