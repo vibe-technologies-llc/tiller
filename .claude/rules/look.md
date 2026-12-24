@@ -28,6 +28,9 @@ standing preference.
   `every_ink_reads_on_every_surface_it_is_drawn_on` holds the built-in themes to it.
 - Chart lines take their colours from `lines`, six in a fixed order that neighbours in it can be told apart by, also when
   colour-blind. A line keeps its colour whatever else is shown, and its name stands beside it in the ink of text.
+- **The kinds of line in the G-code viewer have a palette of their own**, `PAINTED_HUES` in `tiller-client`, since a theme has six colours for
+  lines and a file more kinds, and red here means a top and no danger. Each reads at 3:1 on the panel of every built-in theme;
+  `every_colour_of_the_toolpaths_is_seen_on_every_built_in_theme` holds it. The bed, the moves and the nozzle use the theme's tokens.
 - **`low`, `level` and `high` colour a bed.** `Palette::heights` makes 17 shades of them, `height_ink` picks the ink that reads on all:
   `--height-0` to `--height-16` and `--height-ink` in the website. Low is violet and high amber, not `cool`, `heat` or
   `danger`, since a height is no state and no temperature. `a_number_reads_on_every_height_of_a_bed` and

@@ -98,6 +98,7 @@ impl OpenFile {
                 },
                 cx,
             )
+            .without_a_head()
             .while_dragged(move |place, _, cx| go(place, cx))
         });
 
@@ -255,7 +256,7 @@ impl OpenFile {
         let line = (seen.layers > 1).then(|| {
             div()
                 .flex()
-                .items_end()
+                .items_center()
                 .gap(px(8.0))
                 .child(down)
                 .child(div().flex_1().min_w_0().child(self.slider.clone()))

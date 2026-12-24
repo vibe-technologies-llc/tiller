@@ -47,13 +47,17 @@ pub fn NothingOpen(
                     />
                 </div>
             </Show>
-            {move || offer.get().map(|offer| view! { <Offered offer on_load /> })}
+            {move || offer.get().map(|offer| view! { <Offered offer look=Look::Primary on_load /> })}
         </Empty>
     }
 }
 
 #[component]
-pub fn Offered(offer: ViewerOffer, on_load: Callback<FilePath>) -> impl IntoView {
+pub fn Offered(
+    offer: ViewerOffer,
+    #[prop(into)] look: Signal<Look>,
+    on_load: Callback<FilePath>,
+) -> impl IntoView {
     let ViewerOffer {
         path,
         label,
@@ -63,7 +67,7 @@ pub fn Offered(offer: ViewerOffer, on_load: Callback<FilePath>) -> impl IntoView
     view! {
         <Button
             label
-            look=Look::Primary
+            look
             refused=Signal::stored(refused)
             on_press=move |()| on_load.run(path.clone())
         />

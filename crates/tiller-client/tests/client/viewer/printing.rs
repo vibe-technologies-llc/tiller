@@ -93,10 +93,7 @@ fn another_file_on_the_printer_is_offered_and_not_followed() {
 
     assert_eq!(shown.printed, None);
     assert!(!shown.can_follow);
-    assert_eq!(
-        shown.offers[0].label,
-        "View another.gcode, which is on the printer"
-    );
+    assert_eq!(shown.offers[0].label, "View the file being printed");
 }
 
 #[test]

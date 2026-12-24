@@ -594,6 +594,7 @@ a {
 .card-tools {
   display: flex;
   gap: 4px;
+  align-items: center;
 }
 
 .card-body {
@@ -4579,6 +4580,10 @@ p.film-reel {
 
   .mesh .segments {
     width: 100%;
+  }
+
+  .viewer .segment {
+    padding: 0 10px;
   }
 
   .bed-table {

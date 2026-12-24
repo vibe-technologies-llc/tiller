@@ -102,6 +102,11 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
 - **`Picture` keeps its `<img>` while only the address changes**, so the last picture of a time-lapse stays until the next one is there.
 - **`follow_the_width` tells a picture its width** (`bed_mesh/room.rs`), through a `ResizeObserver`. The natively run tests get a fixed one.
 - **`Bench` in `bench.rs`** is that bench, for the tests of every page.
+- **The viewer works in slices between frames** (`pages/viewer/desk.rs`, `studio.rs`), since a page has one thread and a worker would need a second
+  wasm: 12 ms of decoding, 10 ms of painting, then the browser has its turn. The file comes through `browser/stream.rs`, read as
+  it arrives and never held whole. `ViewerDesk` lives as long as the app, so an open file is still there after another page.
+- **The picture is a `<canvas>` given finished pixels**, an `img` whose name is the line in words. A finger on it moves the print and never
+  the page (`touch-action: none`), so it leaves room beside itself; the wheel scrolls the page and zooms only with Ctrl.
 - **The console fills the page's height**, so its line stays above the keyboard: `interactive-widget=resizes-content` lets the
   page shrink with it, and on a low phone the navigation, the heaters and the filters give way while the line has the
   focus. The stop stays.

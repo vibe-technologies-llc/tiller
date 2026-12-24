@@ -228,3 +228,6 @@ inherits = "release"
 opt-level = "z"
 lto = "fat"
 panic = "abort"
+
+[profile.web.package.tiller-gcode]
+opt-level = 3

@@ -175,7 +175,7 @@ fn Opened(
                             offers
                                 .get()
                                 .into_iter()
-                                .map(|offer| view! { <Offered offer on_load /> })
+                                .map(|offer| view! { <Offered offer look=Look::Plain on_load /> })
                                 .collect_view()
                         }}
                     </div>
@@ -228,7 +228,6 @@ pub fn Faces(seen: Seen) -> impl IntoView {
                 is_segmented=true
             />
             <div class="cluster surface-turns">
-                {steps}
                 <Show when=move || is_moved.get()>
                     <Button
                         label=ViewerCamera::WHOLE
@@ -236,6 +235,7 @@ pub fn Faces(seen: Seen) -> impl IntoView {
                         on_press=move |()| seen.change(|viewer| viewer.step(ViewerStep::Whole))
                     />
                 </Show>
+                {steps}
             </div>
         </div>
     }

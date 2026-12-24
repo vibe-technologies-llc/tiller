@@ -13,8 +13,8 @@ use super::{
 };
 use crate::ui::{parts::viewport::pixels, skin::Skin};
 
-const TALLER_BY: f64 = 0.74;
-const LOWEST: f64 = 260.0;
+const TALLER_BY: f64 = 0.62;
+const LOWEST: f64 = 300.0;
 const HIGHEST: f64 = 600.0;
 const WIDTH_BEFORE_IT_IS_MEASURED: f64 = 560.0;
 const A_TURN_OF_THE_WHEEL: f64 = 0.002;

@@ -14,8 +14,8 @@ use crate::{
     pages::bed_mesh::{follow_the_width, place_under},
 };
 
-const TALLER_BY: f64 = 0.74;
-const LOWEST: f64 = 260.0;
+const TALLER_BY: f64 = 0.62;
+const LOWEST: f64 = 300.0;
 const HIGHEST: f64 = 600.0;
 const A_TURN_OF_THE_WHEEL: f64 = 0.002;
 const GLACIER: [Hue; 4] = [

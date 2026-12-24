@@ -82,7 +82,13 @@ impl RenderOnce for Card {
                             .font_weight(FontWeight::SEMIBOLD)
                             .child(self.title),
                     )
-                    .child(div().flex().gap(px(4.0)).children(self.tools)),
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(4.0))
+                            .children(self.tools),
+                    ),
             )
             .child(
                 div()

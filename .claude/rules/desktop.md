@@ -89,6 +89,12 @@ Every page is built this way.
 - **`NumberField::report` and `Menu::say` follow a value that changes elsewhere**; what somebody is typing stays.
 - **The bed's surface and map are a `canvas`** (`bed_mesh/surface.rs`, `map.rs`) with their names as elements above it. The width is known only
   once it was laid out, so the first frame uses an assumed one. A drag is heard at the window, or it would end at the edge.
+- **The viewer decodes and paints on the background executor** (`pages/viewer/viewing.rs`, `studio.rs`). Both end when the task or the token
+  they hang on is dropped, so another file or a newer picture stops the old one half way. The pixels become a `RenderImage` for `paint_image`; the
+  one before is taken out of the atlas by `drop_image` at the next render, or each frame of a drag would stay on the graphics card.
+- **A gap between two turns of the main thread is mostly the display**: whatever is redrawn goes at the pace the compositor
+  takes pictures. To judge a page, read the thread's own time in `/proc/thread-self/schedstat`.
+- **A `Slider` may tell its value while dragged** (`while_dragged`) and go `without_a_head`, for what is only looked at.
 - **`HeightColours` is a global of its own beside `Skin`**, which is copied into every view and would be too large with 17 shades.
 - **gpui selects no text by itself.** `Log` marks from the `TextLayout`s of the rows it drew, by serial and byte, and copies.
 - **A suggestion cannot be the active descendant of a text field** in gpui, whose list is no child of it, so `describe` puts the

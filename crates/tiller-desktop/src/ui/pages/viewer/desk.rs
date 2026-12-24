@@ -33,10 +33,20 @@ impl ViewerDesk {
     }
 
     pub fn button(&self, path: FilePath) -> Button {
+        let button = Button::new("view", FileDeed::View.label()).icon(FileDeed::View.icon());
+
+        self.pressed(button, path)
+    }
+
+    pub fn small_button(&self, path: FilePath) -> Button {
+        let button = Button::icon_only("view", FileDeed::View.label(), FileDeed::View.icon());
+
+        self.pressed(button, path)
+    }
+
+    fn pressed(&self, button: Button, path: FilePath) -> Button {
         let desk = self.clone();
 
-        Button::new("view", FileDeed::View.label())
-            .icon(FileDeed::View.icon())
-            .on_press(move |_, cx| desk.view(path.clone(), cx))
+        button.on_press(move |_, cx| desk.view(path.clone(), cx))
     }
 }

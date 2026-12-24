@@ -15,6 +15,7 @@ tiller-protocol <- tiller-client <- tiller-link
                 <- tiller-config
 tiller-theme    <- tiller-client
 tiller-gcode    <- tiller-files
+                <- tiller-client
 tiller-macros   = klipper/*.cfg, embedded, what is written into their variables, and Klipper's configuration read and
                   changed as text to install them; config + protocol below it
 tiller-server   = camera + config + files + gcode + klippy + machine + macros + protocol + store   (tillerd)
@@ -28,6 +29,8 @@ tiller-mobile   = client + gcode + link + theme   -> android/, ios/
 - **`tiller-client` is everything an app needs that is not a screen or a socket.** `Session` is told what
   arrived and hands out what to send. An app adds a transport and its drawing;
   `tiller-link` is that transport everywhere but in a browser.
+- **`tiller-client` paints the toolpaths, `tiller-gcode` has the brush** (`Canvas`), because it is the crate optimised where the rest is not
+  (`viewer.md`).
 - **`tillerd` is for Linux, the apps are for everything.** Nothing an app links may need Unix.
 - **The apps never see `tillerd`'s insides.** What passes between them is in `tiller-protocol`.
 - **A component of the server knows the crates below it, not other components.** What two of them need

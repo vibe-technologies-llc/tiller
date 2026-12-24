@@ -234,6 +234,9 @@ impl Render for PrintCard {
 
         Card::new("Print")
             .when(card.is_old, |view| view.tool(old_tag(skin)))
+            .when_some(card.viewing.clone(), |view, path| {
+                view.tool(self.viewer.small_button(path))
+            })
             .child(self.about(card, skin))
             .when(card.can_end, |view| view.child(progress(card, skin)))
             .child(facts(
@@ -249,10 +252,8 @@ impl Render for PrintCard {
             .child(
                 div()
                     .flex()
-                    .flex_wrap()
                     .gap(px(8.0))
                     .child(self.next.clone())
-                    .children(card.viewing.clone().map(|path| self.viewer.button(path)))
                     .when(card.can_end, |buttons| buttons.child(self.cancel.clone())),
             )
     }

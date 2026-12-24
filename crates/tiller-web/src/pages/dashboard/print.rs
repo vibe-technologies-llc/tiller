@@ -8,7 +8,7 @@ use crate::{
     link::{Feed, Link, expect_link},
     pages::ViewerDesk,
     parts::{
-        button::{Button, Look},
+        button::{IconButton, Look},
         card::Card,
         empty::Empty,
         icon::Icon,
@@ -37,7 +37,7 @@ pub fn PrintCard() -> impl IntoView {
     };
 
     view! {
-        <Card title="Print" tools=move || view! { <OldTag is_old /> }>
+        <Card title="Print" tools=move || view! { <OldTag is_old /> <Viewing card /> }>
             {inside}
         </Card>
     }
@@ -119,7 +119,6 @@ fn Print(card: Memo<Option<JobCard>>) -> impl IntoView {
             <WhatFollows card />
             <div class="print-buttons">
                 <NextDeed card />
-                <Viewing card />
                 <Show when=move || is_running.get()>
                     <ActionButton action=Action::Cancel look=Look::Danger />
                 </Show>
@@ -142,7 +141,7 @@ fn Viewing(card: Memo<Option<JobCard>>) -> impl IntoView {
 
     view! {
         <Show when=move || path.read().is_some()>
-            <Button
+            <IconButton
                 label=FileDeed::View.label()
                 icon=FileDeed::View.icon()
                 on_press=press

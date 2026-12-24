@@ -49,6 +49,9 @@ paths:
 - **A development build optimises only what the tests spend their time in**: hashing, RSA, templates, JSON, pictures,
   `tiller-gcode` and `tiller-sim`, each named in the root `Cargo.toml`. Everything at `opt-level = 2` took three times as
   long to build. A crate joins the list when a profile of the tests shows it, measured both ways.
+- **The website is built for size, `tiller-gcode` in it for speed** (`profile.web.package`): 10 KB more, and a file of 100 MB opens in the
+  viewer in half the time.
+- **No `wgpu` and no `image` of our own for the viewer**: it is painted by ourselves (`viewer.md`).
 - **No debug information in a development build**; a panic still says its file and line. For line numbers in a backtrace
   or for a debugger, `CARGO_PROFILE_DEV_DEBUG=line-tables-only` or `full`.
 - **A heavy dependency of a tool is optional**, behind the `required-features` of its binary: `web-bindings` of `xtask`,

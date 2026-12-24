@@ -47,9 +47,7 @@ impl ShownViewer {
             .file_in_print()
             .filter(|path| *path != asked.path)
             .map(|path| {
-                let label = format!("View {}, which is on the printer", path.name());
-
-                ViewerOffer::called(session, path, label)
+                ViewerOffer::called(session, path, "View the file being printed".to_owned())
             });
 
         let in_words = [

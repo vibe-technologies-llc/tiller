@@ -10,7 +10,8 @@
   `PowerError`, a power device that is not switched, with `DeviceTrouble`, why it did not answer, and `CalledOff`, why the print waiting for it
   was not started, `SpoolmanError`, why a request was not passed on to Spoolman, with `SpoolmanTrouble`, why it gave no
   answer, `BeaconError`, why the printer is not announced, `SensorTrouble`, why a sensor gave no value, `TimelapseError`, why a frame or a video was not made, `UpdateError`, why something was not updated, `ApartError`, why a file was not checked or a macro not tried out, `ImportError`, why nothing was brought from a Moonraker, and `RegistryError`, a mistake in our own wiring. `tiller-client` has `CloudflareError` beside
-  `SessionError`, for a sign-in that did not come about.
+  `SessionError`, for a sign-in that did not come about, and `ViewerError`, why a file's toolpaths cannot be seen. `tiller-desktop` has
+  `ErrandError`, why a file was not fetched or sent.
 - `ToolError` in `tiller-machine` is why `git`, `pip`, `apt-get` or PackageKit did not do what they were asked, or a repository is not touched.
 - `ConfigFault` in `tiller-macros` is what is wrong in a configuration read there. It is told beside what was found and ends nothing.
 - One variant per failure, named for what went wrong, carrying typed data: `NewerSchema { found,

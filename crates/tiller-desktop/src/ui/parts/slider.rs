@@ -29,6 +29,7 @@ pub struct Slider {
     reported: f64,
     refused: Option<SharedString>,
     said_above: Option<SharedString>,
+    has_a_head: bool,
     grip: Grip,
     on_drag: Option<OnDrag>,
     bounds: Bounds<Pixels>,
@@ -58,6 +59,7 @@ impl Slider {
             reported,
             refused: None,
             said_above: None,
+            has_a_head: true,
             grip: Grip::new(on_release, cx),
             on_drag: None,
             bounds: Bounds::default(),
@@ -68,6 +70,13 @@ impl Slider {
     pub fn refused(self, reason: impl Into<SharedString>) -> Self {
         Self {
             refused: Some(reason.into()),
+            ..self
+        }
+    }
+
+    pub fn without_a_head(self) -> Self {
+        Self {
+            has_a_head: false,
             ..self
         }
     }
@@ -310,7 +319,7 @@ impl Render for Slider {
             .id("slider")
             .flex()
             .flex_col()
-            .child(self.head(value, skin))
+            .children(self.has_a_head.then(|| self.head(value, skin)))
             .child(track)
             .children(self.own_reason().map(|reason| {
                 div()

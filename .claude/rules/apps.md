@@ -222,6 +222,13 @@ browser has every control someone in the native app has.
 - **The end of a render is told on every page**, by `Changes::told`, news that nobody asked for: `Notices::tell_quietly` makes it a `status` and
   no `alert`. It comes from the event alone, so that a page opened later does not tell of an old one.
 
+# The G-code viewer
+
+- **`Viewer` is the page's state in every app, `Painting` its picture, `ShownViewer`, `Legend` and `ViewerBlank` its words.** An app brings the bytes
+  and shows the pixels. How it decodes, paints and what it costs is in `viewer.md`.
+- **`ViewerOffer` is the one way in**, in the menu of a file, at the print on the dashboard and at a print of the history. It is looking and
+  no `Action`.
+
 # What the filament cost
 
 - **Prices are the owner's, kept in the server's database**, in the namespace `tiller_prices`, so every app has them, also at a
