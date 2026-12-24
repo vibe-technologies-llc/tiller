@@ -172,15 +172,11 @@ fn each_way_a_streamer_fails_is_told_apart() {
         streamer.behaves(manner);
 
         let usual = call(&streamer, signalling, path);
-        let answers_within = if manner == StreamerManner::IsSilent {
-            SHORT
-        } else {
-            usual.answers_within
-        };
+        let short_only_for = |the_one, usual| if manner == the_one { SHORT } else { usual };
 
         let watched = watch(WebRtcCall {
-            answers_within,
-            connects_within: SHORT,
+            answers_within: short_only_for(StreamerManner::IsSilent, usual.answers_within),
+            connects_within: short_only_for(StreamerManner::IsOutOfReach, usual.connects_within),
             shows_within: SHORT * 2,
             ..usual
         });
