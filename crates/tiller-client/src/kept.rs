@@ -1,6 +1,7 @@
 use std::mem;
 
 use serde_json::{Value, json};
+use tiller_gcode::check::Tests;
 use tiller_protocol::calls::database::{DeleteItem, GetItem, ItemKey, PostItem};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -168,7 +169,7 @@ impl Drawer {
     fn namespace(self) -> String {
         match self {
             Self::Prices => "tiller_prices",
-            Self::Settings => "tiller_settings",
+            Self::Settings => Tests::NAMESPACE,
         }
         .to_owned()
     }

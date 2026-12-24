@@ -1,3 +1,4 @@
+mod kept;
 mod line;
 
 use std::{collections::VecDeque, sync::Arc};
@@ -7,9 +8,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
 use tiller_files::RelativePath;
-use tiller_gcode::check::{Printer, VERSION};
+use tiller_gcode::check::{Printer, Tests, VERSION};
 use tiller_protocol::calls::checks::GcodeReport;
-use tiller_store::GcodeCheck;
+use tiller_store::{GcodeCheck, Store};
 use tokio::sync::{Notify, watch};
 
 use self::line::Line;
@@ -46,19 +47,29 @@ impl PrinterAsTold {
 
 #[derive(Debug)]
 pub struct KnownPrinter {
-    pub told: PrinterAsTold,
+    pub told: Arc<PrinterAsTold>,
+    pub tests: Tests,
     pub fingerprint: u128,
 }
 
 impl KnownPrinter {
-    pub fn new(told: PrinterAsTold) -> Result<Self, serde_json::Error> {
-        let what_matters = serde_json::to_vec(&told.printer())?;
+    fn new(told: Arc<PrinterAsTold>, tests: Tests) -> Result<Self, serde_json::Error> {
+        let mut what_matters = serde_json::to_vec(&told.printer())?;
+
+        if tests != Tests::default() {
+            serde_json::to_writer(&mut what_matters, &tests)?;
+        }
+
         let fingerprint = Sha256::digest(&what_matters)
             .iter()
             .take(size_of::<u128>())
             .fold(0, |sum, byte| sum << 8 | u128::from(*byte));
 
-        Ok(Self { told, fingerprint })
+        Ok(Self {
+            told,
+            tests,
+            fingerprint,
+        })
     }
 
     pub fn is_what_it_was_made_for(&self, check: &GcodeCheck) -> bool {
@@ -80,6 +91,7 @@ struct Remembered {
 
 pub struct Checks {
     pub macros: Turns,
+    tests: Mutex<Tests>,
     printer: watch::Sender<Option<Arc<KnownPrinter>>>,
     line: Mutex<Line>,
     is_wanted: Notify,
@@ -89,9 +101,10 @@ pub struct Checks {
 }
 
 impl Checks {
-    pub fn new(limits: &Limits) -> Self {
+    pub fn open(limits: &Limits, store: &Store) -> Self {
         Self {
             macros: Turns::new(1, limits.macros_waiting_to_be_tried),
+            tests: Mutex::new(kept::kept_in(store).unwrap_or_default()),
             printer: watch::Sender::new(None),
             line: Mutex::new(Line::new(limits.files_waiting_for_a_check)),
             is_wanted: Notify::new(),
@@ -109,7 +122,40 @@ impl Checks {
         self.printer.subscribe()
     }
 
-    pub fn meet(&self, printer: KnownPrinter) {
+    pub fn tests(&self) -> Tests {
+        self.tests.lock().clone()
+    }
+
+    pub fn meet(&self, told: PrinterAsTold) {
+        let tests = self.tests.lock();
+
+        self.now_judges_by(Arc::new(told), tests.clone());
+    }
+
+    pub fn follow(&self, store: &Store) {
+        let mut tests = self.tests.lock();
+
+        let Some(kept) = kept::kept_in(store).filter(|kept| *kept != *tests) else {
+            return;
+        };
+
+        *tests = kept;
+
+        if let Some(known) = self.printer() {
+            self.now_judges_by(Arc::clone(&known.told), tests.clone());
+        }
+    }
+
+    fn now_judges_by(&self, told: Arc<PrinterAsTold>, tests: Tests) {
+        let printer = match KnownPrinter::new(told, tests) {
+            Ok(printer) => printer,
+
+            Err(error) => {
+                tracing::warn!(%error, "the printer's limits cannot be written down");
+                return;
+            }
+        };
+
         let is_another = self.printer.send_if_modified(|known| {
             let is_another = known
                 .as_ref()

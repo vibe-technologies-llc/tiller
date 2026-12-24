@@ -116,9 +116,8 @@ async fn get_to_know_the_printer(app: &App) -> Infallible {
             pending::<()>().await;
         }
 
-        match ask_klipper(app).await.map(KnownPrinter::new) {
-            Ok(Ok(printer)) => app.checks().meet(printer),
-            Ok(Err(error)) => tracing::warn!(%error, "the printer's limits cannot be written down"),
+        match ask_klipper(app).await {
+            Ok(told) => app.checks().meet(told),
 
             Err(error) => {
                 tracing::debug!(%error, "klipper did not tell its configuration");
@@ -252,7 +251,7 @@ async fn check_and_keep(
         return Ok(());
     };
 
-    let checked = apart::check_file(app, &printer.told, file).await;
+    let checked = apart::check_file(app, &printer.told, &printer.tests, file).await;
 
     let standing = match checked {
         Ok(report) => {

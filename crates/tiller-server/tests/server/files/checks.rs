@@ -23,6 +23,9 @@ use crate::files::printer::{Client, Form, LONG_PRINT, PATIENCE, Printer, no_comp
 const CHECK: &str = "tiller.files.check";
 const TRY_OUT: &str = "tiller.macros.try_out";
 const CHECKED: &str = "notify_tiller_file_checked";
+const STORE: &str = "server.database.post_item";
+const FORGET: &str = "server.database.delete_item";
+const SETTINGS: &str = "tiller_settings";
 
 const LONGEST_PRINT: Duration = Duration::from_hours(1);
 const FOR_A_LARGER_PRINTER: &str =
@@ -30,6 +33,9 @@ const FOR_A_LARGER_PRINTER: &str =
 const NOTHING_WRONG: &str = "G28\nG90\nG1 Z10 F600\nG1 X10 Y10 F6000\n";
 const FILLS_THE_MEMORY: &str = "{% set ns = namespace(text='xxxxxxxxxxxxxxxx') %}\n\
      {% for _ in range(40) %}{% set ns.text = ns.text ~ ns.text %}{% endfor %}\nM117 { ns.text }\n";
+const HOTTER_THAN_THE_OWNER_WANTS: &str = "G28\nM104 S270\nM104 S0\n";
+const TOO_HOT: &str = "Your own test: Nozzle at most 260 °C";
+const OUT_OF_REACH: &str = "X 990 mm is out of reach";
 const TAKES_FOREVER: &str = "{% for a in range(100000) %}{% for b in range(100000) %}\
      { a * b }{% endfor %}{% endfor %}\n";
 
@@ -163,6 +169,156 @@ async fn a_changed_configuration_has_a_file_checked_anew() {
     assert_eq!(meanwhile["standing"], "checked");
 
     after.await;
+}
+
+async fn keep(client: &mut Client, key: &str, value: Value) {
+    let item = json!({"namespace": SETTINGS, "key": key, "value": value});
+    let stored = client.ask(STORE, item).await;
+
+    assert!(stored["error"].is_null(), "{stored}");
+}
+
+async fn forget(client: &mut Client, key: &str) {
+    let removed = client
+        .ask(FORGET, json!({"namespace": SETTINGS, "key": key}))
+        .await;
+
+    assert!(removed["error"].is_null(), "{removed}");
+}
+
+async fn once_told(client: &mut Client, file: &str, expected: &[&str]) -> Value {
+    once(client, file, |standing| {
+        standing["standing"] == "checked" && titles(&standing["report"]) == expected
+    })
+    .await["report"]
+        .take()
+}
+
+async fn keep_the_nozzle_below_260(client: &mut Client) {
+    keep(
+        client,
+        "checks.own.nozzle_at_most",
+        json!({"nozzle_at_most": 260.0}),
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn a_test_of_the_owners_counts_before_a_print_until_it_is_taken_back() {
+    let printer = printer().await;
+    let mut client = printer.connect().await;
+
+    printer.put("gcodes/hot.gcode", HOTTER_THAN_THE_OWNER_WANTS);
+    once_told(&mut client, "hot.gcode", &[]).await;
+
+    keep_the_nozzle_below_260(&mut client).await;
+
+    once_told(&mut client, "hot.gcode", &[TOO_HOT]).await;
+
+    let tried = client
+        .ask(TRY_OUT, json!({"name": "HEAT", "gcode": "M104 S270\n"}))
+        .await["result"]
+        .take();
+
+    assert!(titles(&tried["report"]).contains(&TOO_HOT), "{tried}");
+
+    forget(&mut client, "checks").await;
+
+    once_told(&mut client, "hot.gcode", &[]).await;
+}
+
+#[tokio::test]
+async fn a_check_switched_off_is_said_to_be_and_finds_nothing_until_it_is_on_again() {
+    let printer = printer().await;
+    let mut client = printer.connect().await;
+
+    printer.put("gcodes/large.gcode", FOR_A_LARGER_PRINTER);
+    once_told(&mut client, "large.gcode", &[OUT_OF_REACH]).await;
+
+    keep(&mut client, "checks.switched_off.reach", json!(true)).await;
+
+    let without = once_told(&mut client, "large.gcode", &[]).await;
+
+    forget(&mut client, "checks.switched_off.reach").await;
+
+    once_told(&mut client, "large.gcode", &[OUT_OF_REACH]).await;
+
+    assert!(
+        without["looked_at"].to_string().contains("Switched off"),
+        "{without}"
+    );
+}
+
+#[tokio::test]
+async fn a_restart_keeps_the_reports_made_for_what_is_still_checked() {
+    let printer = printer().await;
+    let mut client = printer.connect().await;
+
+    keep_the_nozzle_below_260(&mut client).await;
+    printer.put("gcodes/hot.gcode", HOTTER_THAN_THE_OWNER_WANTS);
+    once_told(&mut client, "hot.gcode", &[TOO_HOT]).await;
+
+    let none_could_be_made = Limits {
+        file_checked_within: Duration::ZERO,
+        ..limits()
+    };
+    let printer = printer
+        .started_anew_on(a_computer(), none_could_be_made)
+        .await;
+    let mut client = printer.connect().await;
+
+    let kept = once(&mut client, "hot.gcode", |standing| {
+        standing["standing"] == "checked" || standing["standing"] == "failed"
+    })
+    .await;
+
+    assert_eq!(titles(&kept["report"]), [TOO_HOT]);
+}
+
+#[tokio::test]
+async fn what_cannot_be_read_of_the_checks_is_passed_over() {
+    let printer = printer().await;
+    let mut client = printer.connect().await;
+
+    keep(&mut client, "checks", json!("everything")).await;
+    printer.put("gcodes/large.gcode", FOR_A_LARGER_PRINTER);
+    once_told(&mut client, "large.gcode", &[OUT_OF_REACH]).await;
+
+    keep(
+        &mut client,
+        "checks",
+        json!({
+            "switched_off": {"nonsense": true, "reach": "yes"},
+            "own": {"bed_at_most": "hot", "nozzle_at_most": {"nozzle_at_most": 260.0}}
+        }),
+    )
+    .await;
+    printer.put("gcodes/hot.gcode", HOTTER_THAN_THE_OWNER_WANTS);
+
+    once_told(&mut client, "hot.gcode", &[TOO_HOT]).await;
+    once_told(&mut client, "large.gcode", &[OUT_OF_REACH]).await;
+}
+
+#[tokio::test]
+async fn a_restored_store_brings_its_checks_back_with_it() {
+    let printer = printer().await;
+    let mut client = printer.connect().await;
+    let backup = json!({"filename": "with_the_test"});
+
+    keep_the_nozzle_below_260(&mut client).await;
+    client
+        .ask("server.database.post_backup", backup.clone())
+        .await;
+    forget(&mut client, "checks").await;
+    printer.put("gcodes/hot.gcode", HOTTER_THAN_THE_OWNER_WANTS);
+    once_told(&mut client, "hot.gcode", &[]).await;
+
+    let restored = client.ask("server.database.restore", backup).await;
+    let mut client = printer.connect().await;
+
+    assert!(restored["error"].is_null(), "{restored}");
+
+    once_told(&mut client, "hot.gcode", &[TOO_HOT]).await;
 }
 
 #[tokio::test]
@@ -358,6 +514,7 @@ fn the_program_that_works_apart_opens_nothing_of_what_tillerd_opens() {
     let config = folder.path().join("tiller.toml");
     let errand = json!({
         "printer": {"settings": {}, "instructions": [], "has_every_instruction": false},
+        "tests": {},
         "work": {"try_macro": {"name": "FINE", "gcode": "M117 fine\n"}}
     });
 

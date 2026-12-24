@@ -1,6 +1,7 @@
 use std::{path::Path, time::SystemTime};
 
 use serde_json::Value;
+use tiller_gcode::check::Tests;
 use tiller_protocol::{
     Call,
     calls::database::{
@@ -196,6 +197,10 @@ fn has_changed(app: &App, store: &Store, namespace: &str) {
     if namespace == timelapse::NAMESPACE {
         app.timelapse().follow(store);
     }
+
+    if namespace == Tests::NAMESPACE {
+        app.checks().follow(store);
+    }
 }
 
 async fn compact(context: Context, _asked: CompactDatabase) -> Result<DatabaseCompacted, ApiError> {
@@ -254,6 +259,7 @@ async fn restore(context: Context, asked: RestoreDatabase) -> Result<DatabaseRes
             app.access().follow_a_restore(store)?;
             app.notices().follow_a_restore(store);
             app.timelapse().follow_a_restore(store);
+            app.checks().follow(store);
             app.gcodes().look_over();
             app.cameras().follow(store)?;
 

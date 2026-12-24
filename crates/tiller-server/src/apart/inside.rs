@@ -92,22 +92,29 @@ fn read_the_errand(told: &mut io::StdinLock<'_>) -> io::Result<Value> {
 
     told.read_until(b'\n', &mut errand)?;
 
-    let Errand { printer, work } = serde_json::from_slice::<Errand<PrinterAsTold>>(&errand)?;
+    let Errand {
+        printer,
+        tests,
+        work,
+    } = serde_json::from_slice::<Errand<PrinterAsTold, Tests>>(&errand)?;
 
     drop(errand);
 
     Ok(match work {
-        Work::CheckFile => serde_json::to_value(check(&printer, told)?)?,
-        Work::TryMacro { name, gcode } => serde_json::to_value(try_macro(&printer, &name, &gcode))?,
+        Work::CheckFile => serde_json::to_value(check(&printer, tests, told)?)?,
+
+        Work::TryMacro { name, gcode } => {
+            serde_json::to_value(try_macro(&printer, tests, &name, &gcode))?
+        }
     })
 }
 
-fn check(printer: &PrinterAsTold, gcode: impl Read) -> io::Result<GcodeReport> {
+fn check(printer: &PrinterAsTold, tests: Tests, gcode: impl Read) -> io::Result<GcodeReport> {
     let checked = check_file(
         gcode,
         &Reference::default(),
         &printer.printer(),
-        Tests::default(),
+        tests,
         |_| ControlFlow::Continue(()),
     );
 
@@ -117,14 +124,14 @@ fn check(printer: &PrinterAsTold, gcode: impl Read) -> io::Result<GcodeReport> {
     }
 }
 
-fn try_macro(printer: &PrinterAsTold, name: &str, gcode: &str) -> TriedMacro {
+fn try_macro(printer: &PrinterAsTold, tests: Tests, name: &str, gcode: &str) -> TriedMacro {
     let rendering = render_macro(name, gcode, &printer.settings);
     let report = check_macro(
         gcode,
         &rendering,
         &Reference::default(),
         &printer.printer(),
-        Tests::default(),
+        tests,
     );
 
     TriedMacro {

@@ -430,8 +430,8 @@ What reaches a phone while no app is open (`docs/notices.md`). `notices.rs` hold
 
 - **`PROTECTED` namespaces are only read from outside, `FORBIDDEN` ones not even listed.** A component that keeps
   something of its own in a namespace adds it to one of them. `webcams` is open, as in Moonraker,
-  and so are `tiller_prices` and `tiller_settings`, which our apps keep and `tillerd` never reads (`apps.md`), and `timelapse`, as the plugin left it
-  (`timelapse.md`): what a client writes there counts at once.
+  and so are `tiller_prices` and `tiller_settings`, which our apps keep (`apps.md`) and of which `tillerd` reads only `checks`
+  (`gcode-check.md`), and `timelapse`, as the plugin left it (`timelapse.md`): what a client writes there counts at once.
 - **Compacting, backing up and restoring are refused during a print**, asked by `StoreWork::write_if` once the turn has come
   and the store is mended, so that nothing long lies between the answer and the work.
 - **Differs from Moonraker on purpose**: null is stored, where Moonraker answers that it was and keeps the old value; a

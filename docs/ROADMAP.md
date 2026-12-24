@@ -92,9 +92,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[S] Paste with the mouse in the website's editor.** The text field lies hidden at the caret, so a right press on the lines offers the
   browser's own menu without Cut, Copy and Paste. **Done when** a right press on the text pastes in Firefox and Chrome, or the page has
   a menu of its own for it.
-- **[S] The owner's checks before a print too.** What is switched off and the owner's own tests count in the editor only; `tillerd`
-  checks every file with `Tests::default()`. **Done when** the question before a print tells what an own test finds, leaves out what is
-  switched off, and a change of either checks the files anew.
 - **[S] [needs: The G-code editor in the desktop app] A macro tried out from an editor.** `tillerd` tries a macro out and answers with what it comes out as
   and what the checks find (`tiller.macros.try_out`), but no app asks yet. The website's editor asks it; beside a
   stock Moonraker it checks the text only as it stands and says so. **Done when** a macro whose `G1 Z` comes out past the

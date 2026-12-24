@@ -181,6 +181,27 @@ fn the_question_before_a_print_names_what_was_found_worst_first_and_the_print_st
 }
 
 #[test]
+fn the_question_before_a_print_tells_what_a_test_of_the_owners_finds() {
+    let mut own = finding(
+        "temperatures",
+        "certain",
+        "Your own test: Nozzle at most 260 °C",
+        2,
+    );
+
+    own["check"] = Value::Null;
+    own["severity"] = json!("can_harm");
+
+    let (_, question) = told(&checked(&[own]));
+
+    assert_eq!(
+        said_of_the_check(&question),
+        "The check of the file found:\n\
+         – Can do harm: Your own test: Nozzle at most 260 °C (line\u{a0}2)"
+    );
+}
+
+#[test]
 fn a_file_with_nothing_found_or_never_checked_says_so_and_is_not_called_safe() {
     let standings = [
         (checked(&[]), "The file was checked. Nothing was found."),

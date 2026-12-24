@@ -19,9 +19,10 @@ pub async fn try_out(context: Context, asked: TryMacroOut) -> Result<TriedMacro,
 
     let known = app.checks().printer();
     let nothing = PrinterAsTold::nothing();
-    let printer = known.as_ref().map_or(&nothing, |known| &known.told);
+    let printer = known.as_ref().map_or(&nothing, |known| &*known.told);
+    let tests = app.checks().tests();
 
-    apart::try_macro(app, printer, asked.name, asked.gcode)
+    apart::try_macro(app, printer, &tests, asked.name, asked.gcode)
         .await
         .map_err(ApiError::MacroNotTriedOut)
 }

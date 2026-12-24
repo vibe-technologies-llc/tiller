@@ -1,7 +1,5 @@
-use std::collections::BTreeMap;
-
-use serde_json::{Value, json};
-use tiller_gcode::check::{Check, OwnTest, Tests};
+use serde_json::json;
+use tiller_gcode::check::{Check, OwnTest};
 
 use super::{KeptSettings, SettingsDeed};
 use crate::{Action, Misfit, Scale, Session, kept::Write, readable::readable};
@@ -62,7 +60,8 @@ pub struct OwnTestForm {
 
 impl CheckRow {
     pub const TITLE: &str = "What is checked";
-    pub const ABOUT: &str = "In the editor of every app. What is switched off is not told there.";
+    pub const ABOUT: &str =
+        "In the editor of every app and before a print. What is switched off is not told.";
 
     pub fn all(session: &Session) -> Vec<Self> {
         let tests = session.settings().tests();
@@ -242,20 +241,4 @@ pub(super) fn switch(check: Check, on: bool) -> Option<Write> {
     } else {
         KeptSettings::switch_off(name)
     })
-}
-
-pub(super) fn kept_tests(checks: &Value) -> Tests {
-    let entries = |name: &str| checks[name].as_object().into_iter().flatten();
-
-    let own: BTreeMap<_, _> = entries("own")
-        .filter_map(|(id, test)| Some((id, serde_json::from_value(test.clone()).ok()?)))
-        .collect();
-
-    Tests {
-        own: own.into_values().collect(),
-        switched_off: entries("switched_off")
-            .filter(|(_, is_off)| **is_off == json!(true))
-            .filter_map(|(check, _)| serde_json::from_value(json!(check)).ok())
-            .collect(),
-    }
 }

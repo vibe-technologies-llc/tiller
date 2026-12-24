@@ -1,6 +1,7 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
 
 use super::checks::Check;
 
@@ -36,6 +37,27 @@ impl OwnTest {
 }
 
 impl Tests {
+    pub const NAMESPACE: &str = "tiller_settings";
+    pub const KEY: &str = "checks";
+    pub const SWITCHED_OFF: &str = "switched_off";
+    pub const OWN: &str = "own";
+
+    pub fn kept(value: &Value) -> Self {
+        let entries = |name: &str| value[name].as_object().into_iter().flatten();
+
+        let own: BTreeMap<_, _> = entries(Self::OWN)
+            .filter_map(|(id, test)| Some((id, OwnTest::deserialize(test).ok()?)))
+            .collect();
+
+        Self {
+            own: own.into_values().collect(),
+            switched_off: entries(Self::SWITCHED_OFF)
+                .filter(|(_, is_off)| **is_off == json!(true))
+                .filter_map(|(check, _)| Check::deserialize(&json!(check)).ok())
+                .collect(),
+        }
+    }
+
     pub fn is_on(&self, check: Check) -> bool {
         !self.switched_off.contains(&check)
     }

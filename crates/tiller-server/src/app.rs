@@ -174,7 +174,7 @@ impl App {
             updates: Updates::open(&host, &store)?,
             host,
             gcodes: GcodeWork::new(&limits),
-            checks: Checks::new(&limits),
+            checks: Checks::open(&limits, &store),
             print,
             job_queue: JobQueue::new(
                 &file.config.job_queue,

@@ -107,8 +107,8 @@ desktop app does not yet.
 - **What Klipper refuses, what ends the print and what can do harm is asked about before saving**, the three worst with their lines. "Look at it first" goes to the worst. Saving stays the person's
   choice. Nothing is ever called safe.
 - **A macro is checked as it stands.** `Rendering::NotHere` in `errand.rs` is the seam where the answer of `tiller.macros.try_out` goes.
-- **Which checks are on, and the owner's own tests, are in `tiller_settings`** under `checks` (`settings/checks.rs`): `CheckRow::all`, `OwnTestRow::all` and `OwnTestForm` are the page for it. They count in the editor. `tillerd`'s
-  check before a print does not know them yet (roadmap).
+- **Which checks are on, and the owner's own tests, are in `tiller_settings`** under `checks` (`settings/checks.rs`): `CheckRow::all`, `OwnTestRow::all` and `OwnTestForm` are the page for it. They count in the editor and in
+  `tillerd`'s checks of files and macros (`gcode-check.md`, "In `tillerd`").
 
 # Saving
 

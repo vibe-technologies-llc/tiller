@@ -101,14 +101,18 @@ keeps nothing and sends nothing. `check_file` takes a reader, `Checker` takes pi
   program (`Host::new`) checks nothing; a test gives it one with `with_own_program`.
 - **A file is checked after its metadata is kept**, one at a time, the one asked about last first, so neither the metadata nor the answer
   to an upload waits. Checked unasked are files that arrive or change, and the newest `Limits::newest_files_checked_unasked` when
-  the configuration changed or a look-over read something. An older file is checked once somebody asks about it: hundreds of
+  the configuration or the `Tests` changed or a look-over read something. An older file is checked once somebody asks about it: hundreds of
   them would keep a Pi busy for hours.
 - **Not while a print is on**, ours or another's on this host: Klipper needs the processor for its timing, and reading the card
   competes with the print's own file. A check that is under way is ended as soon as a print begins and done again from the start.
-- **A report counts for three things**: the file (its record's uuid), the checker's `VERSION`, and the fingerprint of what the checks read
-  out of the configuration (`Printer`). So a changed PID value checks nothing anew, a new macro or a shorter axis does. The configuration is read from
-  Klipper each time it gets ready; while it is away the last one known counts.
-- **A check that failed is kept in memory only** and not tried again until the file or the configuration changes, or `tillerd` restarts.
+- **What is switched off and the owner's own tests count for files and macros alike.** They are kept in the database, namespace `tiller_settings`,
+  key `checks`, and `Tests::kept` is the one reader of them, for the apps too. It passes over what it cannot read. `tillerd` reads them at the start
+  and after every write to that namespace and every restore (`checks.rs`, `checks/kept.rs`), and hands them to the program apart in the errand.
+- **A report counts for three things**: the file (its record's uuid), the checker's `VERSION`, and the fingerprint of what the checks judge by:
+  what they read out of the configuration (`Printer`) and the `Tests`. So a changed PID value checks nothing anew, a new macro, a shorter axis or a
+  new test does. With nothing switched off and no test it is the fingerprint of the `Printer` alone, so reports of before `Tests` counted still do.
+  The configuration is read from Klipper each time it gets ready; while it is away the last one known counts.
+- **A check that failed is kept in memory only** and not tried again until the file, the configuration or the `Tests` change, or `tillerd` restarts.
 - **`tiller.files.check` answers the report or how it stands** (`CheckStanding`), and asking puts the file in line.
   `notify_tiller_file_checked` says that one is done, without the report. A missing file is a 400: a 404 becomes "method not found", by
   which an app knows a server without checks.

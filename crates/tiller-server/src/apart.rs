@@ -11,6 +11,7 @@ use axum::http::StatusCode;
 use rustix::process::Signal;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use thiserror::Error;
+use tiller_gcode::check::Tests;
 use tiller_protocol::calls::checks::{GcodeReport, TriedMacro};
 use tokio::{
     fs::File,
@@ -67,8 +68,9 @@ impl ApartError {
 }
 
 #[derive(Debug, Deserialize, Serialize)]
-struct Errand<Told> {
+struct Errand<Told, Judged> {
     printer: Told,
+    tests: Judged,
     work: Work,
 }
 
@@ -82,10 +84,11 @@ enum Work {
 pub async fn check_file(
     app: &App,
     printer: &PrinterAsTold,
+    tests: &Tests,
     file: fs::File,
 ) -> Result<GcodeReport, ApartError> {
     let longest = app.limits().file_checked_within;
-    let done = run(app, printer, Work::CheckFile, Some(file));
+    let done = run(app, printer, tests, Work::CheckFile, Some(file));
 
     timeout(longest, done)
         .await
@@ -97,11 +100,12 @@ pub async fn check_file(
 pub async fn try_macro(
     app: &App,
     printer: &PrinterAsTold,
+    tests: &Tests,
     name: String,
     gcode: String,
 ) -> Result<TriedMacro, ApartError> {
     let longest = app.limits().macro_tried_within;
-    let done = run(app, printer, Work::TryMacro { name, gcode }, None);
+    let done = run(app, printer, tests, Work::TryMacro { name, gcode }, None);
 
     timeout(longest, done)
         .await
@@ -113,14 +117,19 @@ pub async fn try_macro(
 async fn run<T: DeserializeOwned>(
     app: &App,
     printer: &PrinterAsTold,
+    tests: &Tests,
     work: Work,
     file: Option<fs::File>,
 ) -> Result<T, ApartError> {
     let program = app.host().own_program().ok_or(ApartError::NoProgram)?;
     let limit = app.limits().report_bytes;
 
-    let mut errand =
-        serde_json::to_vec(&Errand { printer, work }).map_err(ApartError::NotHandedOver)?;
+    let errand = Errand {
+        printer,
+        tests,
+        work,
+    };
+    let mut errand = serde_json::to_vec(&errand).map_err(ApartError::NotHandedOver)?;
 
     errand.push(b'\n');
 
