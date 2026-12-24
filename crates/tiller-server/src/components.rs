@@ -53,6 +53,10 @@ pub fn transfers(config: &Config) -> Router<App> {
         .merge(cameras::transfers(&config.cameras))
 }
 
+pub async fn end(app: &App) {
+    server::stopped_klipper::start_again_before_the_end(app).await;
+}
+
 pub async fn run(app: &App) -> Infallible {
     tokio::select! {
         never = Box::pin(files::run(app)) => never,
@@ -63,6 +67,7 @@ pub async fn run(app: &App) -> Infallible {
         never = machine::run(app) => never,
         never = Box::pin(notices::run(app)) => never,
         never = print::follow(app) => never,
+        never = server::stopped_klipper::start_again_what_was_left(app) => never,
         never = webcams::run(app) => never,
     }
 }

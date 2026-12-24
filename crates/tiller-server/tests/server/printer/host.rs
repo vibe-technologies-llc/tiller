@@ -65,14 +65,24 @@ impl Kernel for CountingKernel {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Hang {
+    Before(ServiceAction),
+    After(ServiceAction),
+}
+
 #[derive(Default)]
 pub struct Services {
+    pub hangs: Option<Hang>,
+    pub is_hanging: bool,
     pub cannot_start: bool,
     pub never_stop: bool,
     pub watched: Option<PathBuf>,
     pub taken_at_a_stop: Option<PathBuf>,
     pub seen: Vec<Vec<String>>,
+    stopping: HashSet<String>,
     stopped: HashSet<String>,
+    started: usize,
 }
 
 impl Services {
@@ -87,22 +97,50 @@ impl Services {
             self.seen.push(names);
         }
 
-        if action == ServiceAction::Stop && !self.never_stop {
+        if action == ServiceAction::Stop && self.never_stop {
+            self.stopping.insert(service.to_owned());
+        } else if action == ServiceAction::Stop {
             self.stopped.insert(service.to_owned());
 
             if let Some(taken) = &self.taken_at_a_stop {
                 fs::remove_file(taken).unwrap();
             }
         } else if action == ServiceAction::Start {
-            self.stopped.remove(service);
+            self.stopping.remove(service);
+
+            if self.stopped.remove(service) {
+                self.started += 1;
+            }
         }
+    }
+
+    fn state_of(&self, service: &str) -> (&'static str, &'static str) {
+        if self.stopped.contains(service) {
+            ("inactive", "dead")
+        } else if self.stopping.contains(service) {
+            ("deactivating", "stop-sigterm")
+        } else {
+            ("active", "running")
+        }
+    }
+
+    pub fn runs(&self, service: &str) -> bool {
+        self.state_of(service).0 == "active"
+    }
+
+    fn hangs_here(&mut self, place: Hang) -> bool {
+        let hangs = self.hangs == Some(place);
+
+        self.is_hanging |= hangs;
+        hangs
     }
 }
 
+#[derive(Clone)]
 struct PretendManager {
     done: Arc<Mutex<Vec<String>>>,
     services: Arc<Mutex<Services>>,
-    changes: Mutex<Option<UnboundedReceiver<Unit>>>,
+    changes: Arc<Mutex<Option<UnboundedReceiver<Unit>>>>,
     refuses: bool,
 }
 
@@ -123,11 +161,9 @@ impl ServiceManager for PretendManager {
                 .into_iter()
                 .filter(|name| allowed.kind_of(name).is_some())
                 .map(|name| {
-                    if self.services.lock().stopped.contains(name) {
-                        unit(name, "inactive", "dead")
-                    } else {
-                        unit(name, "active", "running")
-                    }
+                    let (active_state, sub_state) = self.services.lock().state_of(name);
+
+                    unit(name, active_state, sub_state)
                 })
                 .collect())
         })
@@ -153,12 +189,20 @@ impl ServiceManager for PretendManager {
         })
     }
 
+    fn last_run<'a>(&'a self, _service: &'a Service) -> Answer<'a, String> {
+        Box::pin(async { Ok(format!("run {}", self.services.lock().started)) })
+    }
+
     fn act<'a>(&'a self, action: ServiceAction, service: &'a Service) -> Answer<'a, ()> {
         Box::pin(async move {
             if self.refuses {
                 return Err(MachineError::NotPermitted {
                     deed: Deed::Service(action, service.clone()),
                 });
+            }
+
+            if self.services.lock().hangs_here(Hang::Before(action)) {
+                pending::<()>().await;
             }
 
             self.done.lock().push(format!("{action} {}", service.name));
@@ -171,6 +215,10 @@ impl ServiceManager for PretendManager {
             }
 
             self.services.lock().act(action, &service.name);
+
+            if self.services.lock().hangs_here(Hang::After(action)) {
+                pending::<()>().await;
+            }
 
             Ok(())
         })
@@ -197,7 +245,8 @@ pub struct Computer {
     root: TempDir,
     done: Arc<Mutex<Vec<String>>>,
     pub services: Arc<Mutex<Services>>,
-    samples: Arc<AtomicUsize>,
+    kernel: CountingKernel,
+    manager: PretendManager,
     changes: UnboundedSender<Unit>,
 }
 
@@ -205,15 +254,19 @@ impl Computer {
     pub fn build(refuses: bool) -> (Self, Host) {
         let root = tempfile::tempdir().unwrap();
         let (changes, incoming) = unbounded_channel();
-        let kernel = CountingKernel::default();
-        let done = Arc::default();
-        let services = Arc::default();
+        let manager = PretendManager {
+            done: Arc::default(),
+            services: Arc::default(),
+            changes: Arc::new(Mutex::new(Some(incoming))),
+            refuses,
+        };
 
         let computer = Self {
             root,
-            done: Arc::clone(&done),
-            services: Arc::clone(&services),
-            samples: kernel.samples.clone(),
+            done: Arc::clone(&manager.done),
+            services: Arc::clone(&manager.services),
+            kernel: CountingKernel::default(),
+            manager,
             changes,
         };
 
@@ -222,22 +275,35 @@ impl Computer {
             &format!("proc/{}/cgroup", process::id()),
             "0::/system.slice/klipper.service\n",
         );
+        computer.boots("first boot");
         computer.throttle("0");
 
-        let manager = PretendManager {
-            done,
-            services,
-            changes: Mutex::new(Some(incoming)),
-            refuses,
-        };
+        let host = computer.host();
+
+        (computer, host)
+    }
+
+    pub fn host(&self) -> Host {
         let start = Moment {
             unix: 0.0,
             since_start: Duration::ZERO,
         };
 
-        let machine = Machine::new(computer.root.path(), kernel, manager, Vec::new(), start);
+        Host::new(Machine::new(
+            self.root.path(),
+            self.kernel.clone(),
+            self.manager.clone(),
+            Vec::new(),
+            start,
+        ))
+    }
 
-        (computer, Host::new(machine))
+    pub fn boots(&self, id: &str) {
+        self.write("proc/sys/kernel/random/boot_id", id);
+    }
+
+    pub fn somebody(&self, action: ServiceAction, service: &str) {
+        self.services.lock().act(action, service);
     }
 
     pub fn write(&self, path: &str, text: &str) {
@@ -432,7 +498,7 @@ async fn what_polkit_forbids_is_explained_and_warned_about() {
 async fn the_load_is_told_only_while_someone_listens() {
     let (computer, host) = Computer::build(false);
     let bench = bench_on(host).await;
-    let samples = || computer.samples.load(Ordering::Relaxed);
+    let samples = || computer.kernel.samples.load(Ordering::Relaxed);
     let before = samples();
 
     sleep(Duration::from_millis(100)).await;

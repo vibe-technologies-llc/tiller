@@ -203,9 +203,6 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[S] The host on a real computer.** The polkit rule, CAN queries, cameras and a Pi's throttling have only met
   pretenders. **Done when**, with the owner present, an installed `tillerd` restarts Klipper, rolls its log over, reboots and
   lists a CAN board.
-- **[S] A rollover cut short.** `server.logs.rollover` stops Klipper's service and starts it again a few seconds later. If
-  `tillerd` ends in between, Klipper stays stopped until somebody starts it. **Done when** a `tillerd` stopped or started again
-  amid a rollover leaves Klipper running.
 - **[S] Saving the configuration during a print.** `SAVE_CONFIG` restarts Klipper and so ends the print. Klipper
   does not refuse it, unlike what `safety.md` asks of a restart. **Done when** a page that saves the configuration
   cannot end a simulated print.

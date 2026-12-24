@@ -21,13 +21,14 @@ use tokio::{
 };
 
 use crate::{
-    AllowedServices, CaptureDevice, HostWarning, Kernel, Load, MachineError, PowerAction, Process,
-    RunningKernel, RunningKlipper, Service, ServiceAction, ServiceKind, ServiceManager, Sighting,
-    Systemd, Unit, cpu, distribution, journal,
+    AfterTheRun, AllowedServices, CaptureDevice, HostWarning, Kernel, Load, MachineError,
+    PowerAction, Process, RunningKernel, RunningKlipper, Service, ServiceAction, ServiceKind,
+    ServiceManager, ServiceRun, Sighting, Systemd, Unit, cpu, distribution, journal,
     kernel::NoKernel,
     klippers,
     manager::NoServiceManager,
     network, process,
+    run::{is_stopped, is_stopped_or_stopping},
     sampler::Sampler,
     sd_card, serial,
     throttling::{Throttling, is_a_raspberry_pi},
@@ -37,7 +38,6 @@ use crate::{
 
 const LONGEST_READING: Duration = Duration::from_secs(5);
 const BETWEEN_LOOKS_AT_A_STOPPING_SERVICE: Duration = Duration::from_millis(100);
-const STATES_OF_A_STOPPED_UNIT: [&str; 2] = ["inactive", "failed"];
 const OLDEST_SAMPLE_TOLD: Duration = Duration::from_secs(2);
 const USUAL_CAN_INTERFACE: &str = "can0";
 const USUAL_KLIPPER: &str = "klipper";
@@ -77,7 +77,7 @@ struct Shared {
     asking_the_firmware: sync::Mutex<()>,
     asking_the_can_bus: sync::Mutex<()>,
     asking_the_journal: sync::Mutex<()>,
-    rolling_klippers_log: sync::Mutex<()>,
+    acting_on_klippers_service: sync::Mutex<()>,
 }
 
 impl Machine {
@@ -134,7 +134,7 @@ impl Machine {
             asking_the_firmware: sync::Mutex::default(),
             asking_the_can_bus: sync::Mutex::default(),
             asking_the_journal: sync::Mutex::default(),
-            rolling_klippers_log: sync::Mutex::default(),
+            acting_on_klippers_service: sync::Mutex::default(),
         }))
     }
 
@@ -394,8 +394,47 @@ impl Machine {
             .unwrap_or_else(|_| Err(MachineError::StillRunning(service.name.clone())))
     }
 
-    pub async fn turn_to_roll_klippers_log(&self) -> sync::MutexGuard<'_, ()> {
-        self.0.rolling_klippers_log.lock().await
+    pub async fn turn_on_klippers_service(&self) -> sync::MutexGuard<'_, ()> {
+        self.0.acting_on_klippers_service.lock().await
+    }
+
+    pub async fn run_of(&self, service: &Service) -> Result<ServiceRun, MachineError> {
+        Ok(ServiceRun {
+            unit: service.name.clone(),
+            run: in_time(self.0.manager.last_run(service)).await?,
+            boot: self.this_boot().await?,
+        })
+    }
+
+    pub async fn what_followed(&self, before: &ServiceRun) -> Result<AfterTheRun, MachineError> {
+        if self.this_boot().await? != before.boot {
+            return Ok(AfterTheRun::AnotherBoot);
+        }
+
+        let units = self.units().await?;
+        let found = units.into_iter().find(|unit| unit.name == before.unit);
+
+        let Some((unit, kind)) =
+            found.and_then(|unit| Some((unit, self.0.allowed.kind_of(&before.unit)?)))
+        else {
+            return Ok(AfterTheRun::Uninstalled);
+        };
+
+        if !is_stopped_or_stopping(&unit.state) {
+            return Ok(AfterTheRun::RunsNow);
+        }
+
+        let service = Service {
+            name: unit.name,
+            kind,
+        };
+        let last = in_time(self.0.manager.last_run(&service)).await?;
+
+        if last.is_empty() || last == before.run {
+            Ok(AfterTheRun::NothingSince(service))
+        } else {
+            Ok(AfterTheRun::RanAgain)
+        }
     }
 
     pub async fn refuse_inside_a_container(&self, action: PowerAction) -> Result<(), MachineError> {
@@ -454,7 +493,12 @@ impl Machine {
         Ok(units
             .iter()
             .filter(|unit| unit.name == service.name)
-            .all(|unit| STATES_OF_A_STOPPED_UNIT.contains(&unit.state.active_state.as_str())))
+            .all(|unit| is_stopped(&unit.state)))
+    }
+
+    async fn this_boot(&self) -> Result<String, MachineError> {
+        self.blocking(|shared| process::this_boot(&shared.tree).unwrap_or_default())
+            .await
     }
 
     async fn units(&self) -> Result<Vec<Unit>, MachineError> {

@@ -25,8 +25,12 @@ struct Stat {
     started: u64,
 }
 
+pub fn this_boot(tree: &Tree) -> Option<String> {
+    tree.line(BOOT_ID)
+}
+
 pub fn identify(tree: &Tree, id: u32) -> Option<Process> {
-    let boot = tree.line(BOOT_ID)?;
+    let boot = this_boot(tree)?;
     let stat = Stat::read(&fs::read(path_of(tree, id)).ok()?)?;
 
     (!stat.is_dead).then_some(Process {
@@ -37,7 +41,7 @@ pub fn identify(tree: &Tree, id: u32) -> Option<Process> {
 }
 
 pub fn look_for(tree: &Tree, process: &Process) -> Sighting {
-    let Some(boot) = tree.line(BOOT_ID) else {
+    let Some(boot) = this_boot(tree) else {
         return Sighting::OutOfSight;
     };
 

@@ -8,6 +8,7 @@ mod machine;
 mod manager;
 mod network;
 mod process;
+mod run;
 mod sampler;
 mod sd_card;
 mod serial;
@@ -29,6 +30,7 @@ pub use self::{
     machine::{CanTurn, Machine, Moment},
     manager::{Answer, NoServiceManager, ServiceManager, Unit},
     process::{Process, Sighting},
+    run::{AfterTheRun, ServiceRun},
     sampler::Load,
     services::{AllowedServices, Deed, PowerAction, Service, ServiceAction, ServiceKind},
     systemd::Systemd,

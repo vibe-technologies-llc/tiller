@@ -8,6 +8,7 @@ mod key;
 mod last_print;
 mod nested;
 mod schema;
+mod stopped_klipper;
 mod store;
 
 pub use self::{
@@ -20,5 +21,6 @@ pub use self::{
     key::{KeyPath, Namespace},
     last_print::{KnownProcess, LastPrint},
     schema::SCHEMA,
+    stopped_klipper::StoppedKlipper,
     store::{Compacted, SigningKey, Store, StorePlace, User},
 };

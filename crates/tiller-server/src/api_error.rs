@@ -198,6 +198,8 @@ pub enum ApiError {
     KlippersServiceUnknown,
     #[error("Unable to detect path to Klipper log file")]
     KlippersLogUnknown,
+    #[error("tillerd is ending, so the log stays as it is")]
+    RolloverCutShort,
     #[error("KLIPPER IS STOPPED: {unit} could not be started again, start it by hand")]
     KlipperNotStartedAgain {
         unit: String,
@@ -336,6 +338,7 @@ impl ApiError {
 
             Self::TooManyConnections
             | Self::KlipperNotReady
+            | Self::RolloverCutShort
             | Self::Klippy(_)
             | Self::StoreOutOfOrder => StatusCode::SERVICE_UNAVAILABLE,
         }

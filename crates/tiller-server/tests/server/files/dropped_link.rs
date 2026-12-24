@@ -38,6 +38,10 @@ impl ServiceManager for PretendManager {
         Box::pin(pending())
     }
 
+    fn last_run<'a>(&'a self, _service: &'a Service) -> Answer<'a, String> {
+        Box::pin(async { Ok(String::new()) })
+    }
+
     fn act<'a>(&'a self, _action: ServiceAction, _service: &'a Service) -> Answer<'a, ()> {
         Box::pin(async { Ok(()) })
     }

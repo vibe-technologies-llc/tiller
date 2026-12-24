@@ -1,4 +1,5 @@
 mod klippers_log;
+pub(super) mod stopped_klipper;
 
 use std::sync::Arc;
 

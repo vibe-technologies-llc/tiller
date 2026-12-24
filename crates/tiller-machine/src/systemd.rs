@@ -5,7 +5,7 @@ use tiller_protocol::calls::machine::ServiceState;
 use tokio::sync::Mutex;
 use zbus::{
     Connection, DBusError as _, MatchRule, Message, MessageStream, OwnedObjectPath, OwnedVariant,
-    connection::Builder, fdo, message::Type, proxy,
+    connection::Builder, fdo, message::Type, proxy, proxy::CacheProperties,
 };
 
 use crate::{
@@ -50,6 +50,8 @@ trait Manager {
         patterns: &[&str],
     ) -> zbus::Result<Vec<ListedUnit>>;
 
+    fn load_unit(&self, name: &str) -> zbus::Result<OwnedObjectPath>;
+
     fn start_unit(&self, name: &str, mode: &str) -> zbus::Result<OwnedObjectPath>;
 
     fn stop_unit(&self, name: &str, mode: &str) -> zbus::Result<OwnedObjectPath>;
@@ -58,6 +60,15 @@ trait Manager {
 
     #[zbus(property(emits_changed_signal = "false"))]
     fn virtualization(&self) -> zbus::Result<String>;
+}
+
+#[proxy(
+    interface = "org.freedesktop.systemd1.Unit",
+    default_service = "org.freedesktop.systemd1"
+)]
+trait LoadedUnit {
+    #[zbus(property(emits_changed_signal = "false"), name = "InvocationID")]
+    fn invocation_id(&self) -> zbus::Result<Vec<u8>>;
 }
 
 #[proxy(
@@ -194,6 +205,30 @@ impl ServiceManager for Systemd {
         })
     }
 
+    fn last_run<'a>(&'a self, service: &'a Service) -> Answer<'a, String> {
+        Box::pin(async move {
+            let manager = self.manager().await?;
+
+            let run = async {
+                let path = manager
+                    .load_unit(&format!("{}{SUFFIX}", service.name))
+                    .await?;
+
+                LoadedUnitProxy::builder(manager.inner().connection())
+                    .path(path)
+                    .cache_properties(CacheProperties::No)
+                    .build()
+                    .await?
+                    .invocation_id()
+                    .await
+            };
+
+            run.await
+                .map(|id| hexadecimal(&id))
+                .map_err(MachineError::Unreachable)
+        })
+    }
+
     fn act<'a>(&'a self, action: ServiceAction, service: &'a Service) -> Answer<'a, ()> {
         Box::pin(async move {
             let manager = self.manager().await?;
@@ -245,6 +280,17 @@ impl ServiceManager for Systemd {
                 .map_err(MachineError::Unreachable)
         })
     }
+}
+
+fn hexadecimal(id: &[u8]) -> String {
+    if id.iter().all(|byte| *byte == 0) {
+        return String::new();
+    }
+
+    id.iter()
+        .flat_map(|byte| [byte >> 4, byte & 0x0f])
+        .filter_map(|digit| char::from_digit(digit.into(), 16))
+        .collect()
 }
 
 fn loaded_and_allowed(listed: ListedUnit, allowed: &AllowedServices) -> Option<Unit> {

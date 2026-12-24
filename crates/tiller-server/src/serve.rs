@@ -58,6 +58,7 @@ pub async fn serve(
     };
 
     print::keep_at_the_end(&app).await;
+    components::end(&app).await;
 
     ended
 }

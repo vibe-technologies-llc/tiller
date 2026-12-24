@@ -5,12 +5,12 @@ use std::{fs, os::unix::fs::PermissionsExt as _, time::Duration};
 
 use serde_json::{Value, json};
 use tiller_machine::{
-    HostWarning, Machine, MachineError, Moment, NoServiceManager, PowerAction, ServiceAction,
-    ServiceKind,
+    AfterTheRun, HostWarning, Machine, MachineError, Moment, NoServiceManager, PowerAction,
+    ServiceAction, ServiceKind, ServiceRun,
 };
 
 use self::{
-    pretend::{PretendKernel, PretendManager},
+    pretend::{PretendKernel, PretendManager, Run},
     trees::{Built, container, pi_4, x86_laptop},
 };
 
@@ -590,4 +590,67 @@ async fn the_user_is_named_and_sudo_is_never_available() {
         })
     );
     assert_eq!(pi.sudo_info(true).await.unwrap().sudo_access, Some(false));
+}
+
+#[tokio::test]
+async fn a_service_we_stopped_is_told_from_one_that_ran_since() {
+    const BOOT_ID: &str = "proc/sys/kernel/random/boot_id";
+
+    let tree = pi_4();
+    let manager = manager_of_the_pi();
+
+    let pi = machine(&tree, &manager);
+
+    tree.file(BOOT_ID, "first boot\n");
+
+    let klipper = pi.service("klipper-voron").await.unwrap();
+    let before = pi.run_of(&klipper).await.unwrap();
+
+    for (active_state, id, followed) in [
+        ("active", "first run", AfterTheRun::RunsNow),
+        ("activating", "second run", AfterTheRun::RunsNow),
+        (
+            "deactivating",
+            "first run",
+            AfterTheRun::NothingSince(klipper.clone()),
+        ),
+        (
+            "inactive",
+            "first run",
+            AfterTheRun::NothingSince(klipper.clone()),
+        ),
+        (
+            "failed",
+            "first run",
+            AfterTheRun::NothingSince(klipper.clone()),
+        ),
+        ("inactive", "", AfterTheRun::NothingSince(klipper.clone())),
+        ("inactive", "second run", AfterTheRun::RanAgain),
+    ] {
+        *manager.run.lock() = Run { active_state, id };
+
+        assert_eq!(pi.what_followed(&before).await.unwrap(), followed);
+    }
+
+    *manager.run.lock() = Run {
+        active_state: "inactive",
+        ..Run::default()
+    };
+    tree.file(BOOT_ID, "second boot\n");
+
+    assert_eq!(
+        pi.what_followed(&before).await.unwrap(),
+        AfterTheRun::AnotherBoot
+    );
+
+    let elsewhere = ServiceRun {
+        unit: "klipper-gone".to_owned(),
+        boot: "second boot".to_owned(),
+        ..before
+    };
+
+    assert_eq!(
+        pi.what_followed(&elsewhere).await.unwrap(),
+        AfterTheRun::Uninstalled
+    );
 }

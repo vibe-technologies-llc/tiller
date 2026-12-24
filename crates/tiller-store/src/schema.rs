@@ -3,9 +3,12 @@ use redb::{
     WriteTransaction,
 };
 
-use crate::{StoreError, gcode_file::GcodeRow, job::LastJobRow, last_print::LastPrintRow};
+use crate::{
+    StoreError, gcode_file::GcodeRow, job::LastJobRow, last_print::LastPrintRow,
+    stopped_klipper::StoppedKlipperRow,
+};
 
-pub const SCHEMA: u32 = 6;
+pub const SCHEMA: u32 = 7;
 
 pub(crate) const ABOUT: TableDefinition<&str, u32> = TableDefinition::new("about");
 pub(crate) const SCHEMA_KEY: &str = "schema";
@@ -19,6 +22,8 @@ pub(crate) const JOB_DETAILS: TableDefinition<u64, &[u8]> = TableDefinition::new
 pub(crate) const JOB_TOTALS: TableDefinition<(), &[u8]> = TableDefinition::new("job_totals");
 pub(crate) const LAST_JOB: TableDefinition<(), LastJobRow> = TableDefinition::new("last_job");
 pub(crate) const JOB_QUEUE: TableDefinition<(), &[u8]> = TableDefinition::new("job_queue");
+pub(crate) const STOPPED_KLIPPER: TableDefinition<(), StoppedKlipperRow> =
+    TableDefinition::new("stopped_klipper");
 
 type Step = fn(&WriteTransaction) -> Result<(), StoreError>;
 
@@ -29,6 +34,7 @@ const STEPS: [Step; SCHEMA as usize] = [
     make_last_print,
     make_jobs,
     make_job_queue,
+    make_stopped_klipper,
 ];
 
 pub(crate) fn upgrade(write: &WriteTransaction, found: u32) -> Result<(), StoreError> {
@@ -74,6 +80,12 @@ fn make_jobs(write: &WriteTransaction) -> Result<(), StoreError> {
 
 fn make_job_queue(write: &WriteTransaction) -> Result<(), StoreError> {
     write.open_table(JOB_QUEUE)?;
+
+    Ok(())
+}
+
+fn make_stopped_klipper(write: &WriteTransaction) -> Result<(), StoreError> {
+    write.open_table(STOPPED_KLIPPER)?;
 
     Ok(())
 }

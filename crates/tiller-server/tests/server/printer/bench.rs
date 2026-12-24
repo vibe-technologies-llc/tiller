@@ -195,22 +195,7 @@ impl Bench {
     }
 
     pub async fn connect_to(&self, path: &str) -> Result<Client, u16> {
-        let stream = TcpStream::connect(self.address).await.unwrap();
-        let connected = client_async(format!("ws://{}{path}", self.address), stream).await;
-
-        match connected {
-            Ok((socket, _)) => Ok(Client {
-                socket,
-                last_id: 0,
-                heard: VecDeque::new(),
-            }),
-
-            Err(tokio_tungstenite::tungstenite::Error::Http(refused)) => {
-                Err(refused.status().as_u16())
-            }
-
-            Err(other) => panic!("a refusal was expected, not {other}"),
-        }
+        Client::connect(self.address, path).await
     }
 
     pub async fn get(&self, target: &str) -> (u16, Value) {
@@ -260,6 +245,25 @@ pub struct Client {
 }
 
 impl Client {
+    pub async fn connect(address: SocketAddr, path: &str) -> Result<Self, u16> {
+        let stream = TcpStream::connect(address).await.unwrap();
+        let connected = client_async(format!("ws://{address}{path}"), stream).await;
+
+        match connected {
+            Ok((socket, _)) => Ok(Self {
+                socket,
+                last_id: 0,
+                heard: VecDeque::new(),
+            }),
+
+            Err(tokio_tungstenite::tungstenite::Error::Http(refused)) => {
+                Err(refused.status().as_u16())
+            }
+
+            Err(other) => panic!("a refusal was expected, not {other}"),
+        }
+    }
+
     pub async fn send(&mut self, message: &Value) {
         self.socket
             .send(Message::text(message.to_string()))

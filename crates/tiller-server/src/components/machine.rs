@@ -15,6 +15,7 @@ use tiller_protocol::{
 };
 
 pub use self::from_macros::run;
+use super::server::stopped_klipper::somebody_else_decided;
 use crate::{
     ApiError, App, Context, Registry, RegistryError, Route,
     host::find_klippers_unit,
@@ -183,12 +184,26 @@ async fn act(
     let machine = app.host().machine();
     let service = machine.service(&wanted.service).await?;
 
-    refuse_to_act_on(app, &service).await?;
+    if !machine.runs_klipper(&service) {
+        act_on(app, action, &service).await?;
 
-    tracing::info!(%action, service = service.name, "a client acts on a service");
-    machine.act(action, &service).await?;
+        return Ok(DONE);
+    }
+
+    let _turn = machine.turn_on_klippers_service().await;
+
+    act_on(app, action, &service).await?;
+    somebody_else_decided(app, &service).await;
 
     Ok(DONE)
+}
+
+async fn act_on(app: &App, action: ServiceAction, service: &Service) -> Result<(), ApiError> {
+    refuse_to_act_on(app, service).await?;
+
+    tracing::info!(%action, service = service.name, "a client acts on a service");
+
+    Ok(app.host().machine().act(action, service).await?)
 }
 
 pub(crate) async fn refuse_to_act_on(app: &App, service: &Service) -> Result<(), ApiError> {

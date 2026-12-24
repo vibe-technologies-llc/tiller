@@ -21,6 +21,8 @@ pub trait ServiceManager: Send + Sync {
         tell: &'a (dyn Fn(Unit) + Send + Sync),
     ) -> Answer<'a, Infallible>;
 
+    fn last_run<'a>(&'a self, service: &'a Service) -> Answer<'a, String>;
+
     fn act<'a>(&'a self, action: ServiceAction, service: &'a Service) -> Answer<'a, ()>;
 
     fn power(&self, action: PowerAction) -> Answer<'_, ()>;
@@ -46,6 +48,10 @@ impl ServiceManager for NoServiceManager {
         _allowed: &'a AllowedServices,
         _tell: &'a (dyn Fn(Unit) + Send + Sync),
     ) -> Answer<'a, Infallible> {
+        nobody()
+    }
+
+    fn last_run<'a>(&'a self, _service: &'a Service) -> Answer<'a, String> {
         nobody()
     }
 

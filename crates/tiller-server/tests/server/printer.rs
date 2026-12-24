@@ -11,6 +11,7 @@ mod jobs;
 mod klippers_log;
 mod prints_not_told_of;
 mod purge;
+mod rollover_cut_short;
 mod status;
 mod stores;
 mod webcams;

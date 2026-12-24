@@ -229,6 +229,10 @@ impl Connections {
         self.closing.send_replace(true);
     }
 
+    pub(crate) fn is_closing(&self) -> bool {
+        *self.closing.borrow()
+    }
+
     pub(crate) async fn closing(&self) {
         let mut closing = self.closing.subscribe();
 

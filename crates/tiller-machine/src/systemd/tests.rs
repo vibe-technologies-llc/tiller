@@ -7,6 +7,8 @@ use zbus::{Guid, interface};
 use super::*;
 use crate::ServiceKind;
 
+const KLIPPERS_UNIT: &str = "/org/freedesktop/systemd1/unit/klipper_2eservice";
+const NEVER_STARTED: &str = "/org/freedesktop/systemd1/unit/klipper_2d2_2eservice";
 const PATIENCE: Duration = Duration::from_secs(10);
 
 type Calls = Arc<Lock<Vec<String>>>;
@@ -26,6 +28,10 @@ struct PretendManager {
 struct PretendLogin {
     calls: Calls,
     mood: Mood,
+}
+
+struct PretendUnit {
+    invocation: Vec<u8>,
 }
 
 fn listed(name: &str, load_state: &str) -> ListedUnit {
@@ -93,6 +99,14 @@ impl PretendManager {
             .to_vec()
     }
 
+    fn load_unit(&self, name: &str) -> OwnedObjectPath {
+        OwnedObjectPath::try_from(match name {
+            "klipper.service" => KLIPPERS_UNIT,
+            _ => NEVER_STARTED,
+        })
+        .unwrap()
+    }
+
     fn start_unit(&self, name: &str, mode: &str) -> fdo::Result<OwnedObjectPath> {
         self.job("start", name, mode)
     }
@@ -108,6 +122,14 @@ impl PretendManager {
     #[zbus(property)]
     fn virtualization(&self) -> String {
         "kvm".to_owned()
+    }
+}
+
+#[interface(name = "org.freedesktop.systemd1.Unit")]
+impl PretendUnit {
+    #[zbus(property, name = "InvocationID")]
+    fn invocation_id(&self) -> Vec<u8> {
+        self.invocation.clone()
     }
 }
 
@@ -157,6 +179,18 @@ async fn pretend(mood: Mood) -> (Systemd, Connection, Calls) {
             PretendManager {
                 calls: calls.clone(),
                 mood,
+            },
+        )
+        .serve_at(
+            KLIPPERS_UNIT,
+            PretendUnit {
+                invocation: vec![0xbd, 0xa7, 0x05],
+            },
+        )
+        .serve_at(
+            NEVER_STARTED,
+            PretendUnit {
+                invocation: vec![0; 16],
             },
         )
         .serve_at(
@@ -225,6 +259,20 @@ async fn an_action_reaches_the_unit_it_names() {
         ]
     );
     assert!(systemd.may_power().await.unwrap());
+}
+
+#[tokio::test]
+async fn a_run_is_known_by_what_systemd_calls_it() {
+    let (systemd, _serving, _) = pretend(Mood::Obliging).await;
+    let run = async |name| {
+        systemd
+            .last_run(&service(name, ServiceKind::Klipper))
+            .await
+            .unwrap()
+    };
+
+    assert_eq!(run("klipper").await, "bda705");
+    assert_eq!(run("klipper-2").await, "");
 }
 
 #[tokio::test]

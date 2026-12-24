@@ -48,6 +48,18 @@ paths:
   done. One still running after `Limits::klipper_stops_within` keeps its log.
 - **Klipper is started again whatever went wrong after the stop.** Only a stop that was refused outright leaves it at
   that. A start that fails is said first, in capitals, in place of anything else that went wrong.
+- **A `tillerd` that ends in between still has Klipper started** (`components/server/stopped_klipper.rs`). What is about to be
+  stopped is written to the store before the print is asked about, and taken out once the start is with systemd. Whoever finds it
+  there at the next start starts Klipper. Ending in good order and `server.restart` do so before they are through, within
+  `Limits::klipper_started_again_within`, and leave the log as it is; a rollover that has not stopped Klipper by then does not begin.
+- **Started is only what is as we left it**: the same boot, the unit stopped or stopping, and systemd's `InvocationID` still that
+  of the run we stopped. Another ID means that somebody started and stopped it since, another boot that it is for systemd to
+  say what runs. A unit that systemd forgot, one stopped that nothing refers to, has no ID and is started. Whoever stops Klipper by
+  hand while it is stopped already leaves no trace, and it is started.
+- **No print is asked about before that start**, since what systemd says is stopped prints nothing.
+- **A start that systemd refused is owed on**, for the next `tillerd` to try. D-Bus out of reach is tried again at once.
+- **Start, stop and restart of a service of Klipper's kind wait for the rollover's turn**, and ask about the print after it. So a
+  stop pressed amid one is carried out in the end, and what a person decided is no longer owed.
 - **Never over a file**: the folder is held open, what has the name is looked at again, and `RENAME_NOREPLACE` renames it.
   Moonraker deletes what is in the way.
 

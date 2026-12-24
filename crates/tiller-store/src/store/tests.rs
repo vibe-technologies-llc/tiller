@@ -9,8 +9,10 @@ use tempfile::TempDir;
 use super::*;
 use crate::{
     Ending, GcodeFile, GcodeStamp, Job, JobEnd, JobOrder, JobQuery, JobTotals, KnownProcess,
-    LastPrint, QueuedJob, SCHEMA,
-    schema::{GCODE_FILES, JOB_DETAILS, JOB_QUEUE, JOB_TOTALS, LAST_JOB, LAST_PRINT},
+    LastPrint, QueuedJob, SCHEMA, StoppedKlipper,
+    schema::{
+        GCODE_FILES, JOB_DETAILS, JOB_QUEUE, JOB_TOTALS, LAST_JOB, LAST_PRINT, STOPPED_KLIPPER,
+    },
 };
 
 struct Bench {
@@ -534,7 +536,7 @@ fn every_table_goes_into_a_backup_but_what_holds_only_now() {
     bench.store.back_up(&backup("all.db")).unwrap();
 
     let restored = bench.store.restore(&backup("all.db")).unwrap();
-    let not_copied = ["about", "last_print", "job_queue"].map(str::to_owned);
+    let not_copied = ["about", "last_print", "job_queue", "stopped_klipper"].map(str::to_owned);
 
     let copied = restored.tables.into_iter().chain(not_copied);
 
@@ -1335,4 +1337,77 @@ fn a_store_from_before_the_job_queue_was_kept_is_brought_along() {
     store.keep_job_queue(&[queued("a", None)]).unwrap();
 
     assert_eq!(store.job_queue().unwrap(), [queued("a", None)]);
+}
+
+fn stopped(run: &str) -> StoppedKlipper {
+    StoppedKlipper {
+        unit: "klipper".to_owned(),
+        run: run.to_owned(),
+        boot: "first boot".to_owned(),
+    }
+}
+
+#[test]
+fn a_klipper_we_stopped_is_there_after_reopening_until_it_is_started() {
+    let Bench { store, home } = Bench::new();
+
+    assert_eq!(store.stopped_klipper().unwrap(), None);
+
+    store.keep_stopped_klipper(&stopped("1")).unwrap();
+    store.keep_stopped_klipper(&stopped("2")).unwrap();
+    drop(store);
+
+    let store = Store::open(home.path(), Bounds::default()).unwrap();
+
+    assert_eq!(store.stopped_klipper().unwrap(), Some(stopped("2")));
+
+    store.forget_stopped_klipper().unwrap();
+    store.forget_stopped_klipper().unwrap();
+
+    assert_eq!(store.stopped_klipper().unwrap(), None);
+}
+
+#[test]
+fn a_restored_backup_neither_brings_a_stopped_klipper_nor_forgets_one() {
+    let bench = Bench::new();
+
+    bench.store.keep_stopped_klipper(&stopped("then")).unwrap();
+    bench.store.back_up(&backup("one.db")).unwrap();
+    bench.store.keep_stopped_klipper(&stopped("now")).unwrap();
+    bench.store.restore(&backup("one.db")).unwrap();
+
+    assert_eq!(bench.store.stopped_klipper().unwrap(), Some(stopped("now")));
+
+    bench.store.forget_stopped_klipper().unwrap();
+    bench.store.restore(&backup("one.db")).unwrap();
+
+    assert_eq!(bench.store.stopped_klipper().unwrap(), None);
+}
+
+#[test]
+fn a_store_from_before_a_stopped_klipper_was_kept_is_brought_along() {
+    let Bench { store, home } = Bench::new();
+
+    store.keep_job_queue(&[queued("a", None)]).unwrap();
+
+    let write = store.database.begin_write().unwrap();
+
+    assert!(write.delete_table(STOPPED_KLIPPER).unwrap());
+
+    write
+        .open_table(ABOUT)
+        .unwrap()
+        .insert(SCHEMA_KEY, 6)
+        .unwrap();
+    write.commit().unwrap();
+    drop(store);
+
+    let store = Store::open(home.path(), Bounds::default()).unwrap();
+
+    assert_eq!(store.stopped_klipper().unwrap(), None);
+    assert_eq!(store.job_queue().unwrap(), [queued("a", None)]);
+
+    store.keep_stopped_klipper(&stopped("1")).unwrap();
+
+    assert_eq!(store.stopped_klipper().unwrap(), Some(stopped("1")));
 }

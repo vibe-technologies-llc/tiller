@@ -36,6 +36,8 @@ exposes; everything with a shape of its own gets its own table in `schema.rs`.
   One that was let go stays, over by any clock, until Klipper speaks (server.md).
 - `job_queue` holds one row, the queued jobs in their order as JSON: a field added later needs a default and no step. A job handed
   to Klipper is no longer in it (server.md).
+- `stopped_klipper` holds one row while Klipper's service is stopped to roll its log over: the unit, systemd's name for the run
+  and the boot (`machine.md`). It is in no backup, and a restore leaves it as it is.
 - `jobs`, `job_details`, `job_totals` and `last_job` are the history, below.
 
 ## Items

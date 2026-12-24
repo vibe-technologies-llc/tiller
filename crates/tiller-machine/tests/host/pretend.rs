@@ -121,11 +121,26 @@ impl Kernel for PretendKernel {
     }
 }
 
+pub struct Run {
+    pub active_state: &'static str,
+    pub id: &'static str,
+}
+
+impl Default for Run {
+    fn default() -> Self {
+        Self {
+            active_state: "active",
+            id: "first run",
+        }
+    }
+}
+
 #[derive(Clone, Default)]
 pub struct PretendManager {
     pub units: Vec<&'static str>,
     pub inside: &'static str,
     pub done: Arc<Mutex<Vec<String>>>,
+    pub run: Arc<Mutex<Run>>,
 }
 
 impl ServiceManager for PretendManager {
@@ -138,7 +153,7 @@ impl ServiceManager for PretendManager {
                 .map(|name| Unit {
                     name: (*name).to_owned(),
                     state: ServiceState {
-                        active_state: "active".to_owned(),
+                        active_state: self.run.lock().active_state.to_owned(),
                         sub_state: "running".to_owned(),
                     },
                 })
@@ -152,6 +167,10 @@ impl ServiceManager for PretendManager {
         _tell: &'a (dyn Fn(Unit) + Send + Sync),
     ) -> Answer<'a, Infallible> {
         Box::pin(pending())
+    }
+
+    fn last_run<'a>(&'a self, _service: &'a Service) -> Answer<'a, String> {
+        Box::pin(async { Ok(self.run.lock().id.to_owned()) })
     }
 
     fn act<'a>(&'a self, action: ServiceAction, service: &'a Service) -> Answer<'a, ()> {
