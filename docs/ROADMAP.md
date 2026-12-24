@@ -74,15 +74,11 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[S] The website's editor on real phones.** Only a headless Firefox with a pretended finger has been tried. **Done when**, with the owner
   present, a line is typed, corrected and pasted in Chrome on Android and in Safari on an iPhone, with their keyboards' suggestions and a
   language that is composed, and a screen reader tells the line, the suggestions and the mistakes.
-- **[S] Save under another name.** `Editor::save_as` writes a second file and asks before it takes a name in use, but no app offers it.
-  In both. **Done when** a changed file is saved beside the first one from either app.
 - **[S] The editor's mouse menu in real browsers.** A right press lays the field under the pointer (`web.md`), checked only in a headless
   Firefox, which opens no menu. **Done when** Cut, Copy, Paste and Select all have been chosen from the menu in Firefox and Chrome, on
   Windows too, and the menu key opens it at the caret.
-- **[S] A macro tried out from an editor.** `tillerd` tries a macro out and answers with what it comes out as
-  and what the checks find (`tiller.macros.try_out`), but no app asks yet. The website's editor asks it; beside a
-  stock Moonraker it checks the text only as it stands and says so. **Done when** a macro whose `G1 Z` comes out past the
-  end of the axis is told in both apps.
+- **[S] A long explanation beside the desktop editor.** In the side panel of the desktop app the explanation under a mistake is cut off at the
+  right edge. **Done when** it wraps, in the narrowest panel too.
 - **[S] The page of parts stays open with a printer set.** The desktop app started with `--page parts` jumps to the dashboard once a saved
   printer has a theme of its own, since any change at the desk replaces the page. **Done when** it stays until another page is chosen.
 - **[L] Configuration files.** The files page lists, uploads, renames and deletes them; opening one gets an editor that knows
