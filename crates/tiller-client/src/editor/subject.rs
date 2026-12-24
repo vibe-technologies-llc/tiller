@@ -17,18 +17,36 @@ pub enum WayBack {
 pub enum CodeLanguage {
     Gcode,
     Macro,
+    Configuration,
     Unexplained,
 }
 
 impl Subject {
     pub fn of_a_file(path: &FilePath) -> Option<Self> {
-        path.has_toolpaths().then(|| Self::Gcode(path.clone()))
+        if path.has_toolpaths() {
+            return Some(Self::Gcode(path.clone()));
+        }
+
+        let ending = path.ending()?.to_ascii_lowercase();
+
+        (path.root() == "config"
+            && matches!(ending.as_str(), "cfg" | "conf" | "txt" | "ini" | "toml"))
+        .then(|| Self::Configuration(path.clone()))
     }
 
     pub fn language(&self) -> CodeLanguage {
         match self {
             Self::Gcode(_) => CodeLanguage::Gcode,
             Self::Macro { .. } => CodeLanguage::Macro,
+
+            Self::Configuration(path)
+                if path.ending().is_some_and(|ending| {
+                    ending.eq_ignore_ascii_case("cfg") || ending.eq_ignore_ascii_case("conf")
+                }) =>
+            {
+                CodeLanguage::Configuration
+            }
+
             Self::Configuration(_) => CodeLanguage::Unexplained,
         }
     }
@@ -61,6 +79,10 @@ impl WayBack {
 }
 
 impl CodeLanguage {
+    pub(super) fn can_format(self) -> bool {
+        matches!(self, Self::Macro | Self::Gcode)
+    }
+
     pub(super) fn is_known(self) -> bool {
         self != Self::Unexplained
     }

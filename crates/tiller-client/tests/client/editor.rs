@@ -44,6 +44,7 @@ struct Desk {
     now: Duration,
     status: Value,
     answers_directories: bool,
+    permissions: &'static str,
     adds_on_arrival: &'static [u8],
     refuses_uploads: Option<(u16, &'static str)>,
     in_pieces_of: usize,
@@ -121,6 +122,7 @@ impl Desk {
             now: NOW,
             status: status(),
             answers_directories: true,
+            permissions: "rw",
             adds_on_arrival: b"",
             refuses_uploads: None,
             in_pieces_of: 7,
@@ -168,7 +170,7 @@ impl Desk {
                     "filename": name,
                     "modified": file.modified,
                     "size": file.bytes.len(),
-                    "permissions": "rw"
+                    "permissions": self.permissions
                 })
             })
             .collect();

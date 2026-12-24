@@ -1,9 +1,10 @@
+pub use tiller_gcode::language::without_comment;
+use tiller_gcode::language::{ConfigLine, ConfigState};
+
 use super::{
     lines::lines_of,
     section::{OptionText, Section},
 };
-
-const INCLUDE: &str = "include ";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Item {
@@ -26,74 +27,57 @@ pub struct ConfigText {
 impl ConfigText {
     pub fn read(text: &str) -> Self {
         let mut read = Self::default();
-        let mut inside = false;
-        let mut indent = None;
+        let mut state = ConfigState::default();
 
         for (index, line) in lines_of(text).enumerate() {
             let number = index + 1;
-            let spoken = without_comment(line.text);
-            let value = spoken.trim();
+            let part = state.read(line.text);
 
-            if let Some(spec) = included_by(spoken) {
-                read.items.push(Item::Include {
+            match part {
+                ConfigLine::Include(spec) => read.items.push(Item::Include {
                     spec: spec.to_owned(),
                     line: number,
-                });
-                inside = false;
-                indent = None;
-                continue;
-            }
-
-            let section = read.last_section().filter(|_| inside);
-            let depth = spoken.len() - spoken.trim_start().len();
-
-            if value.is_empty() {
-                let is_empty = without_hash(line.text).trim().is_empty();
-
-                if let Some(option) = section.and_then(|section| section.options.last_mut())
-                    && is_empty
-                {
-                    option.lines.push(String::new());
-                }
-
-                continue;
-            }
-
-            if indent.is_some_and(|indent| depth > indent)
-                && let Some(option) = section.and_then(|section| section.options.last_mut())
-            {
-                option.lines.push(value.to_owned());
-                option.last_line = number;
-                continue;
-            }
-
-            indent = Some(depth);
-
-            if let Some(name) = header_of(value) {
-                read.items.push(Item::Section(Section {
+                }),
+                ConfigLine::Section(name) => read.items.push(Item::Section(Section {
                     name: name.to_owned(),
                     line: number,
                     options: Vec::new(),
-                }));
-                inside = true;
-                continue;
-            }
+                })),
 
-            let section = read.last_section().filter(|_| inside);
+                ConfigLine::Blank | ConfigLine::Saved | ConfigLine::Comment => {
+                    if part != ConfigLine::Comment
+                        && let Some(option) = read
+                            .last_section()
+                            .and_then(|section| section.options.last_mut())
+                    {
+                        option.lines.push(String::new());
+                    }
+                }
 
-            match (section, value.split_once(['=', ':'])) {
-                (None, _) => read
-                    .faults
-                    .push(TextFault::OutsideOfSections { line: number }),
+                _ => {
+                    let Some(section) = read.last_section() else {
+                        state = ConfigState::default();
+                        read.faults
+                            .push(TextFault::OutsideOfSections { line: number });
+                        continue;
+                    };
 
-                (Some(_), None) => read.faults.push(TextFault::WithoutAValue { line: number }),
-
-                (Some(section), Some((name, value))) => section.options.push(OptionText {
-                    name: name.trim_end().to_lowercase(),
-                    lines: vec![value.trim().to_owned()],
-                    first_line: number,
-                    last_line: number,
-                }),
+                    if let ConfigLine::Option { name, value } = part {
+                        section.options.push(OptionText {
+                            name: name.to_lowercase(),
+                            lines: vec![value.to_owned()],
+                            first_line: number,
+                            last_line: number,
+                        });
+                    } else if let ConfigLine::Continued(value) = part
+                        && let Some(option) = section.options.last_mut()
+                    {
+                        option.lines.push(value.to_owned());
+                        option.last_line = number;
+                    } else {
+                        read.faults.push(TextFault::WithoutAValue { line: number });
+                    }
+                }
             }
         }
 
@@ -106,34 +90,6 @@ impl ConfigText {
             Item::Include { .. } => None,
         }
     }
-}
-
-pub fn without_comment(line: &str) -> &str {
-    let line = without_hash(line);
-
-    let comment = line.match_indices(';').find(|(at, _)| {
-        line[..*at]
-            .chars()
-            .next_back()
-            .is_none_or(char::is_whitespace)
-    });
-
-    comment.map_or(line, |(at, _)| &line[..at])
-}
-
-fn without_hash(line: &str) -> &str {
-    line.split('#').next().unwrap_or_default()
-}
-
-fn header_of(line: &str) -> Option<&str> {
-    let inside = line.strip_prefix('[')?;
-    let name = &inside[..inside.rfind(']')?];
-
-    (!name.is_empty()).then_some(name)
-}
-
-fn included_by(line: &str) -> Option<&str> {
-    Some(header_of(line)?.strip_prefix(INCLUDE)?.trim())
 }
 
 #[cfg(test)]

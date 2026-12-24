@@ -13,6 +13,7 @@ use tiller_gcode::{
 };
 
 use super::{
+    configuration::{Checked, Checking},
     find::Hunt,
     knowledge::EditorKnowledge,
     manuscript::{Revision, Swap},
@@ -38,6 +39,7 @@ pub(super) struct Wish(Arc<AtomicBool>);
 #[derive(Clone, Debug)]
 pub(super) enum Task {
     CheckTheFile,
+    CheckConfiguration(Option<Text>),
     CheckTheMacro(Rendering),
     CheckLines(Vec<Range<usize>>),
     Find(Box<Hunt>),
@@ -59,6 +61,7 @@ pub struct ErrandResult {
 #[derive(Debug)]
 pub(super) enum Outcome {
     Report(Box<Report>),
+    Configuration(Checked),
 
     Lines {
         looked_at: Vec<Range<usize>>,
@@ -86,6 +89,7 @@ enum Doing<'a> {
         at: usize,
     },
 
+    CheckingConfiguration(Box<Checking<'a>>),
     CheckingAMacro {
         rendering: &'a Rendering,
         report: Option<Box<Report>>,
@@ -149,6 +153,10 @@ impl Errand {
                 at: 0,
             },
 
+            Task::CheckConfiguration(original) => {
+                Doing::CheckingConfiguration(Box::new(Checking::new(knowledge, original.as_ref())))
+            }
+
             Task::CheckTheMacro(rendering) => Doing::CheckingAMacro {
                 rendering,
                 report: None,
@@ -203,6 +211,8 @@ impl ErrandRun<'_> {
                 end < text.len()
             }
 
+            Doing::CheckingConfiguration(check) => check.go_on(text),
+
             Doing::CheckingAMacro { rendering, report } => {
                 *report = Some(Box::new(check_macro(
                     &one_sign_for_a_byte(&text.read(0..text.len())),
@@ -244,6 +254,7 @@ impl ErrandRun<'_> {
     #[allow(clippy::cast_precision_loss)]
     pub fn fraction(&self) -> f64 {
         let (done, whole) = match &self.doing {
+            Doing::CheckingConfiguration(check) => (check.at, self.errand.text.len()),
             Doing::Checking { at, .. } => (*at, self.errand.text.len()),
             Doing::Finding(hunt) => (hunt.looked_at(), self.errand.text.len()),
             Doing::Formatting(formatting) => (formatting.at, formatting.end),
@@ -264,6 +275,11 @@ impl ErrandRun<'_> {
 
         let result = match self.doing {
             Doing::Checking { checker, .. } => Outcome::Report(Box::new(checker.finish())),
+
+            Doing::CheckingConfiguration(check) => {
+                Outcome::Configuration(check.finish(&self.errand.text))
+            }
+
             Doing::CheckingAMacro { report, .. } => Outcome::Report(report?),
 
             Doing::CheckingLines { found, .. } => Outcome::Lines {

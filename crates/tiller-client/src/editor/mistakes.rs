@@ -1,8 +1,9 @@
 use std::{cmp::Reverse, ops::Range};
 
-use tiller_gcode::check::{Certainty, Finding, Report, Severity};
+use tiller_gcode::check::{Certainty, ConfigProblem, Finding, Problem, Report, Severity};
 
 use super::{
+    configuration::Checked,
     errand::Wish,
     manuscript::{Moved, Revision, Swap},
     text::Text,
@@ -92,6 +93,12 @@ impl Mistake {
 
     fn matters(&self) -> bool {
         self.finding.severity() >= Severity::CanHarm
+            || matches!(
+                self.finding.problem,
+                Problem::Configuration(
+                    ConfigProblem::ChangedAutosave | ConfigProblem::DamagedAutosave
+                )
+            )
     }
 }
 
@@ -224,18 +231,46 @@ impl Mistakes {
     }
 
     pub(super) fn took_a_report(&mut self, report: Report, of: Revision, text: &Text) {
+        self.took_whole(report.summary(), report.findings, report.left_out, of, text);
+    }
+
+    pub(super) fn took_configuration(&mut self, checked: Checked, of: Revision, text: &Text) {
+        let count = checked.findings.len();
+        let mut summary = if count == 0 {
+            "Nothing was found.".to_owned()
+        } else {
+            format!("{} to look at.", format::counted(count, "thing"))
+        };
+
+        if checked.skipped_lines > 0 {
+            summary.push_str(" Some lines were too long or could not be read.");
+        }
+
+        if checked.left_out > 0 {
+            summary.push_str(" Only the first 200 are shown.");
+        }
+
+        summary.push_str(" Klipper has the last word.");
+
+        self.took_whole(summary, checked.findings, checked.left_out, of, text);
+    }
+
+    fn took_whole(
+        &mut self,
+        summary: String,
+        findings: Vec<Finding>,
+        left_out: u64,
+        of: Revision,
+        text: &Text,
+    ) {
         self.whole = None;
         self.is_whole_due = false;
         self.is_asked_for = false;
         self.unchecked.clear();
 
-        self.report = Some(Told {
-            of,
-            summary: report.summary(),
-        });
-        self.left_out = report.left_out;
-        self.list = report
-            .findings
+        self.report = Some(Told { of, summary });
+        self.left_out = left_out;
+        self.list = findings
             .into_iter()
             .map(|finding| Mistake::of(finding, 0, text))
             .collect();
@@ -309,7 +344,11 @@ impl Mistakes {
             ),
             title: finding.problem.title(),
             explanation: finding.problem.explanation(),
-            severity: finding.severity().in_words(),
+            severity: if is_refused_configuration(finding) {
+                "Klipper refuses it"
+            } else {
+                finding.severity().in_words()
+            },
             certainty: finding.certainty.in_words(),
             tone: tone_of(finding),
             times: (finding.count > 1).then(|| format!("{} times, here first", finding.count)),
@@ -372,7 +411,16 @@ impl Mistakes {
     }
 }
 
+fn is_refused_configuration(finding: &Finding) -> bool {
+    matches!(finding.problem, Problem::Configuration(_))
+        && finding.severity() == Severity::EndsThePrint
+}
+
 fn what_happens(finding: &Finding) -> &'static str {
+    if is_refused_configuration(finding) {
+        return "Klipper refuses it";
+    }
+
     match (finding.severity(), finding.certainty) {
         (Severity::EndsThePrint, Certainty::Certain) => "Ends the print",
         (Severity::EndsThePrint, Certainty::Possible) => "May end the print",

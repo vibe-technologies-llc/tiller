@@ -61,7 +61,11 @@ fn explain(line: &[u8], before: LineState) {
 }
 
 fuzz_target!(|text: &[u8]| {
-    for first in [LineState::FILE, LineState::MACRO] {
+    for first in [
+        LineState::FILE,
+        LineState::MACRO,
+        LineState::configuration(),
+    ] {
         text.split_inclusive(|byte| *byte == b'\n')
             .fold(first, |before, line| {
                 explain(line, before);

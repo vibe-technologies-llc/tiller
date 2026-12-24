@@ -9,6 +9,7 @@ publish.workspace = true
 sha2.workspace = true
 thiserror.workspace = true
 tiller-config.workspace = true
+tiller-gcode.workspace = true
 tiller-protocol.workspace = true
 
 [dev-dependencies]

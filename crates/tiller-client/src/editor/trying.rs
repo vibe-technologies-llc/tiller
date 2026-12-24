@@ -9,7 +9,7 @@ use tiller_protocol::{
 use super::manuscript::Revision;
 use crate::{CallError, Session, Ticket};
 
-const ANSWERS_WITHIN: Duration = Duration::from_secs(4);
+pub(super) const ANSWERS_WITHIN: Duration = Duration::from_secs(4);
 
 #[derive(Debug, Default)]
 pub struct TryingOut {

@@ -135,9 +135,8 @@ impl Route {
 
     pub fn path_to_edit(subject: &Subject) -> Option<String> {
         let place = match subject {
-            Subject::Gcode(path) => path.clone(),
+            Subject::Gcode(path) | Subject::Configuration(path) => path.clone(),
             Subject::Macro { name } => FilePath::parse(MACROS)?.join(name)?,
-            Subject::Configuration(_) => return None,
         };
 
         Some(format!("/{EDIT}/{}", place.as_an_address()))
@@ -397,8 +396,11 @@ mod tests {
         assert_eq!(Route::Edit(file).page(), Some(Page::Files));
         assert_eq!(Route::Edit(park).page(), Some(Page::Dashboard));
 
-        assert_eq!(Route::path_to_edit(&configuration), None);
-        assert_eq!(Route::of("/edit/config/printer.cfg"), Route::Unknown);
+        let address = Route::path_to_edit(&configuration).unwrap();
+
+        assert_eq!(address, "/edit/config/printer.cfg");
+        assert_eq!(Route::of(&address), Route::Edit(configuration));
+        assert_eq!(Route::of("/edit/config/drawing.png"), Route::Unknown);
         assert_eq!(Route::of("/edit/macros"), Route::Unknown);
         assert_eq!(Route::of("/edit"), Route::Unknown);
     }

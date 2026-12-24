@@ -354,6 +354,8 @@ impl Side {
             .id(index)
             .role(Role::ListItem)
             .aria_label(mistake.title.replace('`', ""))
+            .w_full()
+            .min_w_0()
             .flex()
             .flex_col()
             .items_start()
@@ -376,7 +378,13 @@ impl Side {
                     .child(div().text_color(skin.tone(mistake.tone)).child(said))
                     .children(mistake.times.clone().map(|times| quiet(skin).child(times))),
             )
-            .child(quiet(skin).w_full().child(Prose::of(&mistake.explanation)))
+            .child(
+                quiet(skin)
+                    .w_full()
+                    .min_w_0()
+                    .whitespace_normal()
+                    .child(Prose::of(&mistake.explanation)),
+            )
             .children(fix)
             .into_any_element()
     }

@@ -1980,6 +1980,7 @@ dependencies = [
  "sha2",
  "thiserror",
  "tiller-config",
+ "tiller-gcode",
  "tiller-protocol",
 ]
 

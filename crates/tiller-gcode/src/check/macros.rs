@@ -40,12 +40,18 @@ pub fn check_macro(
     printer: &Printer,
     tests: Tests,
 ) -> Report {
-    let mut notes = Notes::new(tests.clone());
-    let mut not_followed = Vec::new();
+    let mut plain = MacroReader::new(reference, printer, tests.clone());
 
     let source = Source::of(gcode);
 
-    read_plainly(&source, reference, printer, &mut notes, &mut not_followed);
+    for (number, (starts_at, line)) in (1..).zip(&source.lines) {
+        plain.line(number, *starts_at, line.as_bytes());
+    }
+
+    plain.end_macro();
+
+    let mut notes = plain.notes;
+    let not_followed = plain.not_followed;
 
     let tried_out = match rendering {
         Rendering::NotHere => TriedOut::NotHere,
@@ -155,30 +161,40 @@ impl<'a> Source<'a> {
     }
 }
 
-fn read_plainly(
-    source: &Source<'_>,
-    reference: &Reference,
-    printer: &Printer,
-    notes: &mut Notes,
-    not_followed: &mut Vec<String>,
-) {
-    let mut state = LineState::MACRO;
-    let mut blocks = Blocks::default();
+#[derive(Debug)]
+pub struct MacroReader<'a> {
+    state: LineState,
+    reader: Reader<'a>,
+    dry_run: DryRun<'a>,
+    blocks: Blocks,
+    notes: Notes,
+    not_followed: Vec<String>,
+}
 
-    let mut reader = Reader::new(reference, printer);
-    let mut dry_run = DryRun::new(Kind::Macro, reference, printer, &[]);
+impl<'a> MacroReader<'a> {
+    pub fn new(reference: &'a Reference, printer: &'a Printer, tests: Tests) -> Self {
+        Self {
+            state: LineState::MACRO,
+            reader: Reader::new(reference, printer),
+            dry_run: DryRun::new(Kind::Macro, reference, printer, &[]),
+            blocks: Blocks::default(),
+            notes: Notes::new(tests),
+            not_followed: Vec::new(),
+        }
+    }
 
-    for (number, (starts_at, line)) in (1..).zip(&source.lines) {
-        let line = line.as_bytes();
-        let read = Line::read(line, state);
+    pub fn line(&mut self, number: u64, starts_at: u64, line: &[u8]) {
+        let read = Line::read(line, self.state);
+        let notes = &mut self.notes;
+        let not_followed = &mut self.not_followed;
 
-        notes.begin(number, *starts_at);
-        blocks.line(line, &read, state, notes);
-        state = read.after;
+        notes.begin(number, starts_at);
+        self.blocks.line(line, &read, self.state, notes);
+        self.state = read.after;
 
         for statement in &read.statements {
             let given = Given::of(line, &read, statement);
-            let effect = reader.statement(&given, notes);
+            let effect = self.reader.statement(&given, notes);
 
             if effect == Effect::Macro
                 && not_followed.len() < MOST_NAMED
@@ -187,12 +203,20 @@ fn read_plainly(
                 not_followed.push(given.name.clone().into_owned());
             }
 
-            dry_run.forget_everything();
-            dry_run.statement(effect, &given, notes);
+            self.dry_run.forget_everything();
+            self.dry_run.statement(effect, &given, notes);
         }
     }
 
-    blocks.finish(notes);
+    pub fn end_macro(&mut self) {
+        self.state = LineState::MACRO;
+        std::mem::take(&mut self.blocks).finish(&mut self.notes);
+    }
+
+    pub fn finish(mut self) -> (Vec<Finding>, u64) {
+        self.end_macro();
+        self.notes.findings.in_order()
+    }
 }
 
 fn try_out(lines: &[RenderedLine], reference: &Reference, printer: &Printer, notes: &mut Notes) {

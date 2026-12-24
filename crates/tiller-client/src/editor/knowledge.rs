@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Value, json};
 use tiller_gcode::{
@@ -18,6 +18,7 @@ pub struct EditorKnowledge {
     pub(super) tests: Tests,
     pub(super) vocabulary: Vocabulary,
     pub(super) names: BTreeSet<String>,
+    pub(super) sections: BTreeMap<String, Vec<String>>,
 }
 
 impl Default for EditorKnowledge {
@@ -28,6 +29,7 @@ impl Default for EditorKnowledge {
             tests: Tests::default(),
             vocabulary: Vocabulary::default(),
             names: BTreeSet::new(),
+            sections: BTreeMap::new(),
         }
     }
 }
@@ -74,6 +76,19 @@ impl EditorKnowledge {
             tests: session.settings().tests(),
             vocabulary: Vocabulary::of(session),
             names,
+            sections: settings
+                .as_object()
+                .into_iter()
+                .flatten()
+                .map(|(name, section)| {
+                    let options = section
+                        .as_object()
+                        .into_iter()
+                        .flat_map(|options| options.keys().cloned())
+                        .collect();
+                    (name.clone(), options)
+                })
+                .collect(),
         }
     }
 

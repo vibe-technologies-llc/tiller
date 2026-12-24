@@ -182,7 +182,7 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
 
 `Editor` of `tiller-client` decides (`editor.md`); `pages/editor/` turns events into its calls and draws its answers.
 
-- **`/edit/gcodes/a/b.gcode` and `/edit/macros/NAME`** are the addresses, in `PAGES` of `tiller-server/src/web.rs` like every other.
+- **`/edit/gcodes/a/b.gcode`, `/edit/config/printer.cfg` and `/edit/macros/NAME`** are the addresses, in `PAGES` of `tiller-server/src/web.rs` like every other.
 - **A text saved under another name keeps its page.** `Router::is_now_called` puts the new address in place of the old without telling the route's readers, so the page is not
   built anew and the caret and the undo stay.
 - **`EditorDesk` lives as long as the app and holds one text**, closed with its page. `turn`, `change` and `try_to` call the editor and then `go_on`, which carries

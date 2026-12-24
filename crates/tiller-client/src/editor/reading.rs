@@ -49,12 +49,13 @@ struct Fetching {
     came: u64,
     was_handed_out: bool,
     is_over: bool,
+    contains_nul: bool,
 }
 
 #[derive(Debug)]
 pub struct Reading {
     goal: Goal,
-    listings: Listings,
+    pub(super) listings: Listings,
     fetching: Option<Fetching>,
     bytes: Vec<u8>,
     room: EditorRoom,
@@ -105,6 +106,7 @@ impl Reading {
 
     pub fn arrived<'b>(&mut self, bytes: &'b [u8]) -> Option<&'b [u8]> {
         if let Some(fetching) = &mut self.fetching {
+            fetching.contains_nul |= bytes.contains(&0);
             fetching.came += bytes.len() as u64;
             fetching.download.has_moved(fetching.came);
         }
@@ -146,6 +148,13 @@ impl Reading {
                 hunt.has_the_file(fetching.fetch.path.clone(), None);
                 self.bytes.clear();
                 self.fetching = None;
+            }
+
+            (Goal::File(path), Ok(())) if path.root() == CONFIG && fetching.contains_nul => {
+                return Err(format!(
+                    "{} contains zero bytes. Only text files can be edited.",
+                    path.name()
+                ));
             }
 
             (Goal::File(_), Ok(())) => {}
@@ -230,6 +239,15 @@ impl Reading {
             match (self.listings.version_of(session, &wanted)?, &mut self.goal) {
                 (There::NotToldYet, _) => return Ok(Progress::Waits),
 
+                (There::File(version), Goal::File(path))
+                    if path.root() == CONFIG && version.is_read_only =>
+                {
+                    return Err(format!(
+                        "{} is read only. Download it to read it.",
+                        path.name()
+                    ));
+                }
+
                 (There::File(version), _) if version.size > largest => {
                     return Err(self.too_large(&wanted, version.size));
                 }
@@ -247,6 +265,7 @@ impl Reading {
                         download: Download::new(wanted.name(), version.size, now),
                         was_handed_out: false,
                         is_over: false,
+                        contains_nul: false,
                     });
                 }
 
@@ -273,7 +292,7 @@ impl Reading {
     }
 }
 
-fn main_file(session: &Session) -> FilePath {
+pub(super) fn main_file(session: &Session) -> FilePath {
     let told = session
         .host()
         .and_then(|host| host.config_file.rsplit(['/', '\\']).next())

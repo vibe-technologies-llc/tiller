@@ -3,7 +3,7 @@ use std::ops::Range;
 use tiller_gcode::language::LineState;
 
 use super::{
-    Editor, Formatting, FoundInstruction, ShownExplanation,
+    CodeLanguage, Editor, Formatting, FoundInstruction, ShownExplanation,
     caret::{Caret, CaretStep, Removal},
     manuscript::{Hand, Swap},
     suggestions::AskedAt,
@@ -85,6 +85,11 @@ impl Editor {
         self.forget_the_state_after(first);
         self.search.moved(&moved);
         self.mistakes.moved(&moved);
+
+        if self.checked_config.take().is_some() {
+            self.trying.forget();
+        }
+
         self.saving.forget_what_was_said();
         self.suggestions.close();
         self.was_touched = true;
@@ -231,7 +236,7 @@ impl Editor {
     }
 
     pub fn format(&mut self) {
-        if self.is_open() && self.language().is_known() {
+        if self.is_open() && self.language().can_format() {
             self.formatting = Formatting::Due;
         }
     }
@@ -319,6 +324,23 @@ impl Editor {
         let Some((line, before, caret)) = self.line_with_the_caret() else {
             return;
         };
+
+        if self.language() == CodeLanguage::Configuration
+            && str::from_utf8(&line)
+                .ok()
+                .and_then(|line| before.gcode_in(line))
+                .is_none()
+        {
+            let start = self.manuscript.caret().head() - caret;
+            let above = self
+                .manuscript
+                .text()
+                .read(start.saturating_sub(LONGEST_EXPLAINED)..start);
+
+            self.suggestions
+                .suggest_configuration(&line, caret, &above, &self.knowledge);
+            return;
+        }
 
         self.suggestions.suggest(
             &AskedAt {

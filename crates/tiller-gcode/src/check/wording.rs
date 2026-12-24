@@ -1,6 +1,6 @@
 use super::{
     own_tests::OwnTest,
-    problem::{ArcTrouble, HeatBound, Problem, TemplateTrouble},
+    problem::{ArcTrouble, ConfigProblem, HeatBound, Problem, TemplateTrouble},
 };
 use crate::language::units::{Unit, plain};
 
@@ -11,6 +11,7 @@ const MINUTE: f64 = 60.0;
 impl Problem {
     pub fn title(&self) -> String {
         match self {
+            Self::Configuration(problem) => problem.title().to_owned(),
             Self::UnknownInstruction { name, .. } => format!("{name} is not known"),
             Self::MisnumberedInstruction { name, meant } => format!("{name} is not {meant}"),
             Self::OtherPrintersInstruction { name, .. } => format!("Klipper has no {name}"),
@@ -122,6 +123,7 @@ impl Problem {
 
     pub fn explanation(&self) -> String {
         match self {
+            Self::Configuration(problem) => problem.explanation().to_owned(),
             Self::UnknownInstruction { nearest, .. } => format!(
                 "Klipper says that it does not know it and goes on with the next line, so whatever it was for does not happen.{}",
                 did_you_mean(nearest.as_deref())
@@ -265,4 +267,48 @@ fn acceleration(acceleration: f64) -> String {
 
 fn rounded(number: f64) -> f64 {
     (number * 100.0).round() / 100.0
+}
+
+impl ConfigProblem {
+    fn title(self) -> &'static str {
+        match self {
+            Self::OutsideSection => "An option outside a section",
+            Self::MissingSeparator => "Neither a section nor an option",
+            Self::RepeatedSection => "The same section twice",
+            Self::MissingInclude => "The file to include is missing",
+            Self::ContinuedOption => "Part of the value above",
+            Self::DamagedAutosave => "Klipper cannot read the saved block",
+            Self::ChangedAutosave => "The block saved by Klipper has changed",
+        }
+    }
+
+    fn explanation(self) -> &'static str {
+        match self {
+            Self::OutsideSection => {
+                "Put a section name in square brackets before its options. An include ends the section above it."
+            }
+
+            Self::MissingSeparator => {
+                "Put a section name in square brackets or separate an option from its value with : or =."
+            }
+
+            Self::RepeatedSection => "Klipper reads both sets of options as one section.",
+
+            Self::MissingInclude => {
+                "Klipper needs a file of this name beside the file that includes it. Check the name and folder."
+            }
+
+            Self::ContinuedOption => {
+                "The space or tab at the start makes this part of the previous value. Line it up with the option above to start another one."
+            }
+
+            Self::DamagedAutosave => {
+                "Klipper ignores the saved settings if the header or a line below it has lost its mark. Keep your settings above the block."
+            }
+
+            Self::ChangedAutosave => {
+                "SAVE_CONFIG writes this block again. Put changes you want to keep above it."
+            }
+        }
+    }
 }

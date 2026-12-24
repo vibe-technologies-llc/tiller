@@ -1,4 +1,5 @@
 mod caret;
+mod configuration;
 mod deeds;
 mod errand;
 mod examples;
@@ -72,12 +73,15 @@ pub struct Editor {
     composed: Option<std::ops::Range<usize>>,
     scroll: Scroll,
     state: Option<KnownState>,
+    configuration_states: Vec<KnownState>,
     knowledge: Arc<EditorKnowledge>,
     search: Search,
     suggestions: Suggestions,
     mistakes: Mistakes,
     formatting: Formatting,
     saving: Saving,
+    listed: listings::Listings,
+    checked_config: Option<(manuscript::Revision, configuration::Checked)>,
     naming: Option<Naming>,
     trying: TryingOut,
     was_touched: bool,
@@ -202,6 +206,7 @@ impl Editor {
         self.knowledge = knowledge;
         self.mistakes.call_off();
         self.mistakes.everything_is_new();
+        self.checked_config = None;
         self.trying.forget();
     }
 

@@ -136,6 +136,8 @@ Every page is built this way.
 - **Tab takes a suggestion that was reached, else it leaves.**
 - **From 1200 px the cards stand beside the text**, `cached`. Below, `Side` lays one of them over it, and the find bar waits meanwhile. The page is as high as the window and scrolls inside, but
   never lower than `LOWEST_EDITOR`.
+- **A mistake and its explanation both take the width of the card and can shrink to fit.** Keep `whitespace_normal` on the explanation
+  so `Prose` wraps even in the narrowest overlay.
 - **Save as is an icon beside Save.** With words it pushed the line of the mistakes off a window of 720 by 560.
 - **`Suggestion` is the line of a name** of the editor and of the console, and `Prose` a sentence with code in it.
 

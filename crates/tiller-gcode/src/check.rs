@@ -25,11 +25,11 @@ pub use self::{
     checks::{Check, NeedsLimits},
     finding::{Certainty, Finding, Fix, Place, Severity},
     limits::{Area, Ends, ExtruderLimits, HeaterLimits, HomingOfZ, Limits},
-    macros::{RenderedLine, Rendering, check_macro},
+    macros::{MacroReader, RenderedLine, Rendering, check_macro},
     on_their_own::check_lines,
     own_tests::{OwnTest, Tests},
     printer::Printer,
-    problem::{ArcTrouble, Axis, HeatBound, Problem, TemplateTrouble},
+    problem::{ArcTrouble, Axis, ConfigProblem, HeatBound, Problem, TemplateTrouble},
     report::{Looked, Report, TriedOut},
 };
 

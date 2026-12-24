@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use tiller_protocol::calls::files::{Directory, GetDirectory, Uploaded};
+use tiller_protocol::calls::files::{Directory, GetDirectory, Permissions, Uploaded};
 
 use crate::{CallError, FilePath, Session, Ticket, format};
 
@@ -10,6 +10,7 @@ const SAME_MOMENT: f64 = 0.001;
 pub struct Version {
     modified: f64,
     pub size: u64,
+    pub is_read_only: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -30,6 +31,7 @@ impl Version {
         Self {
             modified: uploaded.item.modified,
             size: uploaded.item.size,
+            is_read_only: false,
         }
     }
 
@@ -39,6 +41,12 @@ impl Version {
 }
 
 impl Listings {
+    pub fn is_missing(&self, folder: &FilePath, name: &str) -> bool {
+        self.known
+            .get(folder)
+            .is_some_and(|known| !known.contains_key(name))
+    }
+
     pub fn look(
         &mut self,
         session: &mut Session,
@@ -107,6 +115,8 @@ fn names_in(directory: &Directory) -> BTreeMap<String, Option<Version>> {
         let version = Version {
             modified: file.modified,
             size: file.size,
+            is_read_only: file.permissions != Permissions::ReadWrite
+                || directory.root_info.permissions != Permissions::ReadWrite,
         };
 
         (file.filename.clone(), Some(version))

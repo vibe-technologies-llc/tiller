@@ -19,8 +19,8 @@ const LOOKED_BACK_AT_MOST: usize = 2 * 1024 * 1024;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct KnownState {
-    line: usize,
-    state: LineState,
+    pub(super) line: usize,
+    pub(super) state: LineState,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -167,6 +167,23 @@ impl Editor {
             CodeLanguage::Unexplained => return LineState::FILE,
             CodeLanguage::Macro => self.follow(0, LineState::MACRO, line),
 
+            CodeLanguage::Configuration => {
+                let count = self
+                    .configuration_states
+                    .partition_point(|known| known.line <= line);
+
+                if let Some(known) = self.configuration_states[..count].last()
+                    && self
+                        .state
+                        .is_none_or(|last| last.line > line || last.line < known.line)
+                {
+                    self.state = Some(*known);
+                }
+
+                let settled = self.settled_line_before(line);
+                self.follow(settled, LineState::configuration(), line)
+            }
+
             CodeLanguage::Gcode => {
                 let settled = self.settled_line_before(line);
 
@@ -190,7 +207,7 @@ impl Editor {
 
         while start < until {
             let end = text
-                .end_with_the_break(start + LOOKED_BACK_AT_ONCE)
+                .end_with_the_break((start + LOOKED_BACK_AT_ONCE).min(until))
                 .min(until);
 
             state = text
@@ -215,12 +232,23 @@ impl Editor {
         let mut end = line;
 
         while end > furthest && end > known {
-            let start = text.start_of_the_line_with(end.saturating_sub(LOOKED_BACK_AT_ONCE));
+            let start = text
+                .start_of_the_line_with(end.saturating_sub(LOOKED_BACK_AT_ONCE))
+                .max(furthest)
+                .max(known);
             let written = text.read(start..end);
             let mut place = end;
 
             for line in written.split_inclusive(|byte| *byte == b'\n').rev() {
-                if LineState::is_settled_by(line) {
+                if self.language() == CodeLanguage::Configuration {
+                    if line.first().is_some_and(|first| {
+                        first.is_ascii()
+                            && !first.is_ascii_whitespace()
+                            && !matches!(first, b';' | b'#')
+                    }) {
+                        return place - line.len();
+                    }
+                } else if LineState::is_settled_by(line) {
                     return place;
                 }
 
@@ -235,6 +263,12 @@ impl Editor {
 
     pub(super) fn forget_the_state_after(&mut self, place: usize) {
         self.state = self.state.filter(|known| known.line <= place);
+
+        let count = self
+            .configuration_states
+            .partition_point(|known| known.line <= place);
+
+        self.configuration_states.truncate(count);
     }
 
     fn window(&self) -> Range<usize> {

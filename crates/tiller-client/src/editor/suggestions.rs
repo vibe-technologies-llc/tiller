@@ -67,6 +67,74 @@ impl Suggestions {
         self.reached = self.reached.and_then(|reached| reached.checked_sub(1));
     }
 
+    pub(super) fn suggest_configuration(
+        &mut self,
+        line: &[u8],
+        caret: usize,
+        above: &[u8],
+        knowledge: &EditorKnowledge,
+    ) {
+        self.close();
+
+        let Ok(line) = str::from_utf8(line) else {
+            return;
+        };
+        let Some((before, after)) = line.split_at_checked(caret) else {
+            return;
+        };
+
+        if !after.is_empty() || line.len() > LONGEST_LINE {
+            return;
+        }
+
+        let (names, query, suffix, words) = if let Some(query) = before.strip_prefix('[') {
+            (
+                knowledge.sections.keys().collect::<Vec<_>>(),
+                query,
+                "]",
+                "Section on this printer",
+            )
+        } else {
+            let section = above
+                .rsplit(|byte| *byte == b'\n')
+                .filter_map(|line| str::from_utf8(line).ok())
+                .find_map(|line| {
+                    line.strip_prefix('[')?
+                        .split_once(']')
+                        .map(|(name, _)| name)
+                });
+
+            let Some(options) = section.and_then(|name| knowledge.sections.get(name)) else {
+                return;
+            };
+            (
+                options.iter().collect(),
+                before,
+                ": ",
+                "Option on this printer",
+            )
+        };
+
+        if query.is_empty()
+            || !query
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b' '))
+        {
+            return;
+        }
+
+        self.list = best(names.into_iter(), query, String::as_str)
+            .into_iter()
+            .map(|(name, found)| Completion {
+                name: name.clone(),
+                words: words.to_owned(),
+                writes: format!("{name}{suffix}"),
+                replaces: caret - query.len()..caret,
+                found,
+            })
+            .collect();
+    }
+
     pub(super) fn suggest(&mut self, asked: &AskedAt<'_>, knowledge: &EditorKnowledge) {
         self.reached = None;
         self.list = suggested(asked, knowledge).unwrap_or_default();

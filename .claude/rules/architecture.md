@@ -17,7 +17,7 @@ tiller-theme    <- tiller-client
 tiller-gcode    <- tiller-files
                 <- tiller-client
 tiller-macros   = klipper/*.cfg, embedded, what is written into their variables, and Klipper's configuration read and
-                  changed as text to install them; config + protocol below it
+                  changed as text to install them, with config + gcode + protocol below it
 tiller-server   = camera + config + files + firmware + gcode + klippy + machine + macros + protocol + store   (tillerd)
 tiller-web      = client + gcode + theme                                  (wasm)
 tiller-desktop  = client + gcode + link + theme                           (tiller)

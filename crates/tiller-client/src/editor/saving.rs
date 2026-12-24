@@ -69,6 +69,7 @@ enum Clash {
     Changed,
     Gone,
     Taken,
+    Pending,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -85,6 +86,7 @@ struct Job {
     text: Text,
     look: Look,
     may_replace: bool,
+    knows_about_pending: bool,
 }
 
 #[derive(Debug)]
@@ -189,6 +191,7 @@ impl Saving {
             revision,
             text,
             may_replace: false,
+            knows_about_pending: false,
             look: Look::File {
                 listings: Listings::default(),
                 known,
@@ -210,6 +213,7 @@ impl Saving {
             revision,
             text,
             may_replace: false,
+            knows_about_pending: false,
             look: Look::Macro {
                 name: name.to_owned(),
                 reading: Box::new(reading),
@@ -249,9 +253,14 @@ impl Saving {
         match mem::take(&mut self.stage) {
             Stage::AskingAboutFindings(target, _) => is_agreed.then_some(target),
 
-            Stage::AskingAboutTheServer(mut job, _) => {
+            Stage::AskingAboutTheServer(mut job, clash) => {
                 if is_agreed {
-                    job.may_replace = true;
+                    if clash == Clash::Pending {
+                        job.knows_about_pending = true;
+                    } else {
+                        job.may_replace = true;
+                    }
+
                     self.stage = Stage::Looking(job);
                 }
 
@@ -279,7 +288,7 @@ impl Saving {
             Err(words) => Stage::Failed(words),
             Ok(Looked::NotToldYet) => Stage::Looking(job),
 
-            Ok(Looked::Clashes(clash)) if !job.may_replace => {
+            Ok(Looked::Clashes(clash)) if clash == Clash::Pending || !job.may_replace => {
                 Stage::AskingAboutTheServer(job, clash)
             }
 
@@ -430,7 +439,25 @@ impl Job {
 
         match &mut self.look {
             Look::File { listings, known } => {
+                if !self.knows_about_pending
+                    && path == &super::reading::main_file(session)
+                    && session
+                        .known()
+                        .printer
+                        .raw("configfile")
+                        .and_then(|config| config.get("save_config_pending"))
+                        .is_some_and(|pending| pending == true)
+                {
+                    *listings = Listings::default();
+                    self.may_replace = false;
+                    return Ok(Looked::Clashes(Clash::Pending));
+                }
+
                 let there = listings.version_of(session, path)?;
+
+                if matches!(there, There::File(version) if version.is_read_only) {
+                    return Err(format!("{} is read only.", path.name()));
+                }
 
                 let refused = path
                     .parent()
@@ -449,6 +476,14 @@ impl Job {
                     (There::Nothing, _, true) => Looked::Free,
                     (There::File(_), _, true) => Looked::Clashes(Clash::Taken),
                     (There::Nothing, _, false) => Looked::Clashes(Clash::Gone),
+
+                    (There::File(there), Some(known), false) if path.root() == "config" => {
+                        if there == *known {
+                            Looked::Free
+                        } else {
+                            Looked::Clashes(Clash::Changed)
+                        }
+                    }
 
                     (There::File(there), Some(known), false) if there.is_same_as(*known) => {
                         Looked::Free
@@ -522,6 +557,12 @@ impl Job {
         };
 
         match clash {
+            Clash::Pending => (
+                format!("Save {name} with changes waiting in Klipper?"),
+                "Klipper has settings waiting for SAVE_CONFIG. It will replace the saved block and comment out matching settings in this file. Restarting first loses the waiting changes.".to_owned(),
+                "Save anyway",
+                "Do not save",
+            ),
             Clash::Changed => (
                 format!("Replace {name}?"),
                 "Somebody else changed it since it was opened here. What they changed is gone \

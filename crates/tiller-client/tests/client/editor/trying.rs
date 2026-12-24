@@ -75,6 +75,25 @@ impl Desk {
 }
 
 #[test]
+fn a_macro_in_a_configuration_is_tried_out_alone_and_told_in_file_lines() {
+    let mut desk = Desk::with_a_macro(comes_out_at(500));
+
+    desk.tried.clear();
+    desk.somebody_else_writes(CONFIGURATION, &format!("{LIFT}[mcu]\nserial: /dev/tty\n"));
+    desk.open(Subject::of_a_file(&super::path(CONFIGURATION)).unwrap());
+    desk.rest();
+
+    let [(_, asked)] = desk.tried.as_slice() else {
+        panic!("{:?}", desk.tried);
+    };
+
+    assert_eq!(asked["name"], "LIFT");
+    assert_eq!(asked["gcode"], LIFT.split_once("gcode:\n").unwrap().1);
+    assert_eq!(desk.past_the_axis(), Some(5), "{:?}", desk.mistakes());
+    assert_eq!(desk.row(5).mistakes.len(), 1);
+}
+
+#[test]
 fn a_macro_that_comes_out_past_the_axis_is_told_at_the_line_it_was_written_in() {
     let mut desk = Desk::with_a_macro(comes_out_at(500));
 

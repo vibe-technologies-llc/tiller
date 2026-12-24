@@ -69,9 +69,12 @@ impl CodeInk {
         match meaning {
             Meaning::Instruction(family) => Self::of_a_family(family),
             Meaning::Blank | Meaning::Parameter => Self::Plain,
+            Meaning::Section => Self::Macros,
+            Meaning::OptionName => Self::Movement,
+            Meaning::Pin => Self::Extrusion,
             Meaning::Number => Self::Numbers,
             Meaning::Text => Self::Texts,
-            Meaning::Feature | Meaning::Layer | Meaning::Object => Self::Marks,
+            Meaning::Autosave | Meaning::Feature | Meaning::Layer | Meaning::Object => Self::Marks,
             Meaning::Template => Self::Templates,
             Meaning::Refused => Self::Refused,
 

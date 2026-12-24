@@ -2,7 +2,7 @@ use std::ops::Range;
 
 use super::{
     colouring::{Meaning, meaning_of_comment, meaning_of_value},
-    line_state::LineState,
+    line_state::{Inside, LineState},
     marks::{self, Mark},
     phrases::{self, Value, Values},
     reference::{Absent, Entry, Family, Instruction, Parameter, Reference},
@@ -57,6 +57,31 @@ impl Explanation {
 
 impl Reference {
     pub fn explain(&self, line: &[u8], before: LineState, at: usize) -> Option<Explanation> {
+        if let Inside::Configuration(_) = before.0 {
+            if line.starts_with(b"#*#") {
+                return Some(Explanation::new(
+                    0..line.len(),
+                    Meaning::Autosave,
+                    "Saved by Klipper",
+                    "Leave this block to Klipper. SAVE_CONFIG writes it again.",
+                ));
+            }
+
+            let (start, state) = before.gcode_in(str::from_utf8(line).ok()?)?;
+
+            let mut explained = self.explain(&line[start..], state, at.checked_sub(start)?)?;
+
+            explained.range = start + explained.range.start..start + explained.range.end;
+
+            for parameter in &mut explained.parameters {
+                if let Some(range) = &mut parameter.range {
+                    *range = start + range.start..start + range.end;
+                }
+            }
+
+            return Some(explained);
+        }
+
         let read = Line::read(line, before);
 
         if let Some(template) = read

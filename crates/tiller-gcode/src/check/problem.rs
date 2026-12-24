@@ -44,8 +44,20 @@ pub enum HeatBound {
     Reason(f64),
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ConfigProblem {
+    OutsideSection,
+    MissingSeparator,
+    RepeatedSection,
+    MissingInclude,
+    ContinuedOption,
+    DamagedAutosave,
+    ChangedAutosave,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Problem {
+    Configuration(ConfigProblem),
     UnknownInstruction {
         name: String,
         nearest: Option<String>,
@@ -277,13 +289,18 @@ impl Problem {
                 Check::WhilePrinting
             }
 
-            Self::OwnTestFailed { .. } => return None,
+            Self::Configuration(_) | Self::OwnTestFailed { .. } => return None,
         })
     }
 
     pub fn severity(&self) -> Severity {
         match self {
-            Self::RefusedInstruction { .. }
+            Self::Configuration(
+                ConfigProblem::OutsideSection
+                | ConfigProblem::MissingSeparator
+                | ConfigProblem::MissingInclude,
+            )
+            | Self::RefusedInstruction { .. }
             | Self::NotANumber { .. }
             | Self::NoValue { .. }
             | Self::NoEqualsSign { .. }
@@ -331,7 +348,8 @@ impl Problem {
 
             Self::MissingSection { section, .. } if section == "gcode_arcs" => Severity::CanHarm,
 
-            Self::UnknownInstruction { .. }
+            Self::Configuration(_)
+            | Self::UnknownInstruction { .. }
             | Self::OtherPrintersInstruction { .. }
             | Self::MissingSection { .. }
             | Self::CommentWithHash
@@ -352,6 +370,7 @@ impl Problem {
     pub fn is_same_as(&self, other: &Self) -> bool {
         mem::discriminant(self) == mem::discriminant(other)
             && match (self, other) {
+                (Self::Configuration(one), Self::Configuration(other)) => one == other,
                 (Self::ArcRefused(one), Self::ArcRefused(other)) => one == other,
                 (Self::BrokenTemplate(one), Self::BrokenTemplate(other)) => one == other,
 

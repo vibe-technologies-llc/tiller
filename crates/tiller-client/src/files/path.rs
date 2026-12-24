@@ -137,7 +137,7 @@ impl FilePath {
         self.is_a_gcode() && !is_a_package
     }
 
-    fn ending(&self) -> Option<&str> {
+    pub(crate) fn ending(&self) -> Option<&str> {
         let (stem, ending) = self.name().rsplit_once('.')?;
 
         (!stem.is_empty()).then_some(ending)

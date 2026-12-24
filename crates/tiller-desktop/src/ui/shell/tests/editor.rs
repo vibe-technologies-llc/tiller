@@ -234,6 +234,42 @@ fn a_question_answered_with_yes_saves_what_was_asked_about(cx: &mut TestAppConte
 }
 
 #[gpui::test]
+fn the_configuration_opens_from_files_and_restarts_klipper_only_after_a_yes(
+    cx: &mut TestAppContext,
+) {
+    let server = Server::that_knows_its_limits();
+
+    server.keep("config/printer.cfg", MACROS);
+
+    let mut bench = Bench::live(cx, &server);
+
+    bench.click("files");
+    bench.until("the roots are there", |bench| bench.shows("Place Config"));
+    bench.click("Place Config");
+    bench.until("the configuration is there", |bench| {
+        bench.shows("file printer.cfg")
+    });
+
+    let row = bench.window.debug_bounds("file printer.cfg").unwrap();
+
+    bench.press_the_right_button(row.center());
+    bench.click("Edit");
+    bench.until_as_time_goes_by("the file is open", |bench| {
+        bench.edited(Editor::is_open) == Some(true)
+    });
+    bench.press("ctrl-end");
+    bench.type_text("max: 10");
+    bench.press("ctrl-s");
+    bench.saves(&server, "config/printer.cfg", &format!("{MACROS}max: 10"));
+    bench.click("Restart Klipper");
+
+    assert_eq!(server.heard("printer.restart"), 0);
+
+    bench.click("Restart");
+    bench.until("klipper is told", |_| server.heard("printer.restart") == 1);
+}
+
+#[gpui::test]
 fn a_macro_is_opened_from_the_dashboard_changed_and_saved(cx: &mut TestAppContext) {
     let server = Server::that_knows_its_limits();
 

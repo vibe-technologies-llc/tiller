@@ -211,6 +211,30 @@ fn what_should_happen_is_found_and_put_in_with_its_value_chosen() {
 }
 
 #[test]
+fn a_configuration_opened_from_its_address_can_be_saved_and_klipper_restarted() {
+    let page = Page::beside(Bench::with(status()), "printer.cfg", MACROS);
+
+    let Route::Edit(subject) = Route::of("/edit/config/printer.cfg") else {
+        panic!()
+    };
+
+    Stream::serves(Ok(vec![Ok(MACROS)]));
+    page.desk().open(subject);
+    page.settle();
+    page.write_at_the_end_of(4, " F600");
+    page.save();
+
+    assert_eq!(
+        let_the_upload_end("config", "printer.cfg"),
+        MACROS.replace("Z10", "Z10 F600")
+    );
+    assert_eq!(
+        page.desk().read(Editor::after_saving),
+        Some(tiller_client::Action::RestartKlipper)
+    );
+}
+
+#[test]
 fn a_macro_is_saved_into_the_file_it_stands_in_and_asks_for_a_restart() {
     let page = Page::beside(Bench::with(status()), "printer.cfg", MACROS);
 

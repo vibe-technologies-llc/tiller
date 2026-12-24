@@ -25,7 +25,7 @@ and the desktop app (`desktop.md`, "The editor's page").
 | `text.rs`, `manuscript.rs` | The bytes, and their changes with undo |
 | `caret.rs`, `walking.rs`, `moving.rs`, `typing.rs` | The caret, characters and words, and what keys do |
 | `shown.rs`, `parts.rs`, `rows.rs`, `scroll.rs`, `ink.rs` | What a row looks like, cut into pieces of one look (`ShownRow::parts`), and which are in sight |
-| `errand.rs`, `find.rs`, `mistakes.rs` | Long work in steps, searching, what the checks found |
+| `errand.rs`, `find.rs`, `mistakes.rs`, `configuration.rs` | Long work in steps, searching, what the checks found |
 | `suggestions.rs`, `lookup.rs`, `knowledge.rs` | Names while typing, the search by meaning, what is known of the printer |
 | `subject.rs` with `WayBack`, `listings.rs`, `reading.rs`, `macro_hunt.rs`, `saving.rs`, `naming.rs`, `deeds.rs` | What is edited, how it comes and goes back |
 | `trying.rs` | A macro tried out by the server |
@@ -36,7 +36,7 @@ and the desktop app (`desktop.md`, "The editor's page").
 1. **Make one with `Editor::within(room)`**, kept as long as the page or longer: `EditorRoom::Computer`, `Browser`, or `Phone` where the pointer is coarse.
 2. **Tell it what is known**: `knows(Arc::new(EditorKnowledge::of(&session)))`, at the start and whenever `EditorKnowledge::is_outdated_by(&changes)`. That
    takes 1 to 2 ms, so not on every change.
-3. **Open with `open(&session, subject)`**. `Subject::of_a_file(&path)` is `None` for what has no editor yet, and then no app offers one.
+3. **Open with `open(&session, subject)`**. `Subject::of_a_file(&path)` is `None` for what has no editor. The Config menu says why Edit is off.
    `Subject::Macro { name }` is a macro's `gcode:`.
 4. **After every event call `go_on(&mut session, now)`**: a key, a press, a change of the session, the end of a task, the time it asked for. It is cheap, and
    it hands each task out once. `again_at` is when to call it again if nothing else happens; one timer, set anew each time.
@@ -104,11 +104,12 @@ and the desktop app (`desktop.md`, "The editor's page").
 - **Undo swaps bytes back.** Typing is one step up to a new word, a move of the caret or a save; pasting, a fix, a suggestion and tidying up are one each. `Revision` names a
   text, so going back to what was saved counts as saved. The oldest steps go once they hold more than `EditorRoom` gives them.
 - **Characters are graphemes** (`unicode-segmentation`, 37 KB of wasm, and gpui's fields use it anyway); words end where Klipper's do.
-- **What a line is coloured after is found by looking back** to a line that settles it (`LineState::is_settled_by`), at most 2 MiB. Only a picture in comments goes on that long.
+- **What a line is coloured after is found by looking back** to a line that settles it (`LineState::is_settled_by`), at most 2 MiB. For a configuration, start at the last unindented line of settings.
+  The whole check also keeps a `LineState` every 16 KiB, up to the first change, so a jump into a long `gcode:` reads only a little.
 
 # Mistakes
 
-- **400 ms after typing rests the changed lines are checked each on its own** (`check_lines`), which knows nothing of what stands before them. After 1.5 s the whole is, up to 4 MiB in the desktop app
+- **In a G-code file, 400 ms after typing rests the changed lines are checked each on its own** (`check_lines`), which knows nothing of what stands before them. After 1.5 s the whole is, up to 4 MiB in the desktop app
   and 1 MiB in a browser. **The whole is always checked before saving**, however large. `is_waiting_to_be_checked()` is that moment, and `save_without_the_check` and `call_off_saving` are the ways out of it.
 - **What Klipper refuses, what ends the print and what can do harm is asked about before saving**, the three worst with their lines. "Look at it first" goes to the worst. Saving stays the person's
   choice. Nothing is ever called safe.
@@ -130,9 +131,32 @@ and the desktop app (`desktop.md`, "The editor's page").
   printed, as long as the other name is not. Ctrl or ⌘ with Shift and S opens it. The name proposed counts up (`cube-2.gcode`); a taken one is asked about like any other clash.
 - **A macro is found anew before it is saved**, through `[include]` with `*` and `?`, the last of a name winning as in Klipper, and only its `gcode:` is put back. What others changed around it
   stays, unasked; only a change of the macro itself is asked about. Character sets (`[ab]`) in an include are not followed. `after_saving()` offers to restart Klipper, through the session like any action.
-- **`Subject::Configuration` is the seam for "Configuration files"**: it opens, edits and saves without colours, explanations and checks. `CodeLanguage` decides the three, and `of_a_file` hides it until then.
+- **Under `config`, `Subject::Configuration` opens `.cfg` and `.conf` as `CodeLanguage::Configuration`**, and `.txt`, `.ini` and `.toml` as plain text.
+  Neither has Format or Save as. A zero byte stops opening. Read-only files and folders are for downloading. Permissions are checked again before saving.
+- **A configuration can be saved during a print.** The exact time and size in the listing must still agree. `after_saving` offers `RestartKlipper`,
+  which the session refuses while printing. Plain text gets no such offer.
+- **Pending settings in Klipper are a separate question before saving the main file**, even when skipping the check. `SAVE_CONFIG` reads the file again,
+  comments out settings it supplies and replaces the generated block. An include conflict or a damaged block can stop it. Restarting loses pending settings.
+
+# Klipper's configuration
+
+- **`EditorKnowledge` takes section and option names from `configfile.settings` for suggestions.** Plugins can add others. An unknown name is no mistake.
+- **`Checking` reads a whole file in steps of 4 KiB**, finishing the line. It counts lines over 64 KiB or outside UTF-8 as skipped. It checks section
+  and option syntax, options outside a section, repeated sections, indentation and the `#*#` block, comparing the block with what was opened or last saved.
+  It remembers up to 16,384 section names of at most 256 bytes. `Checked` looks up the first 200 literal relative includes in folders already listed.
+  A pattern can match nothing. At most 200 findings are shown.
+- **`MacroReader` reads embedded G-code as it stands**, with the printer's limits, tests and file lines. Only named `gcode:` bodies in `[gcode_macro …]`
+  are also tried out by `tillerd`, one at a time, at most 16 of up to 16 KiB each with 4 s for the lot. Only the name and body go.
+  The same local `check_macro` checks the rendering. New findings go back to the lines of the file. A change drops the pending check.
 
 # What it costs
+
+Configuration files in a native release build, with 60 rows at nine jumps after checking. The timings are for local work, without the network.
+
+| File | Longest 60 rows | Whole check | Longest step |
+|---|---|---|---|
+| 2,000 sections, 6,000 lines, 96,890 bytes | 0.03 ms | 1.12 ms | 0.13 ms |
+| One `gcode:` of 6,000 lines, 174,026 bytes | 0.17 ms | 4.51 ms | 0.13 ms |
 
 A made-up file of 100 MB and 3.45 million lines, one desktop computer, a release build; the website's in node with a wasm built like it.
 

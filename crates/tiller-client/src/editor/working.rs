@@ -1,5 +1,6 @@
 use std::{mem, ops::Range, sync::Arc, time::Duration};
 
+use tiller_gcode::check::Rendering;
 use tiller_protocol::calls::checks::TryMacroOut;
 
 use super::{
@@ -38,11 +39,14 @@ impl Editor {
         }
 
         self.go_on_opening(session, now);
-        self.trying
-            .take_the_answer(session, self.manuscript.revision(), now);
-        self.go_on_saving(session, now);
 
         let mut work = EditorWork::default();
+
+        self.trying
+            .take_the_answer(session, self.manuscript.revision(), now);
+        work.tasks
+            .extend(self.go_on_checking_configuration(session, now));
+        self.go_on_saving(session, now);
 
         let fetches = [
             match &mut self.stage {
@@ -64,6 +68,68 @@ impl Editor {
         work
     }
 
+    fn go_on_checking_configuration(
+        &mut self,
+        session: &mut Session,
+        now: Duration,
+    ) -> Option<EditorTask> {
+        let (revision, checked) = self.checked_config.as_mut()?;
+        let wish = self.mistakes.whole.as_ref()?;
+        let Some(Subject::Configuration(path)) = &self.subject else {
+            return None;
+        };
+
+        if checked.awaiting_report {
+            return None;
+        }
+
+        let until = *checked
+            .until
+            .get_or_insert(now + super::trying::ANSWERS_WITHIN);
+
+        while now < until
+            && let Some(body) = checked.macros.front()
+        {
+            let rendering = self
+                .trying
+                .rendering(session, *revision, now, || TryMacroOut {
+                    name: body.name.clone(),
+                    gcode: body.gcode.clone(),
+                })?;
+
+            self.trying.forget();
+
+            if matches!(rendering, Rendering::NotHere) {
+                break;
+            }
+
+            if matches!(
+                rendering,
+                Rendering::Done(_) | Rendering::NotUnderstood { .. }
+            ) {
+                checked.awaiting_report = true;
+                return Some(EditorTask::Work(Box::new(Errand {
+                    of: *revision,
+                    wish: wish.clone(),
+                    text: Text::from(body.gcode.as_bytes()),
+                    knowledge: Arc::clone(&self.knowledge),
+                    task: Task::CheckTheMacro(rendering),
+                })));
+            }
+
+            checked.macros.pop_front();
+        }
+
+        self.trying.forget();
+
+        let (revision, mut checked) = self.checked_config.take()?;
+
+        checked.check_includes(session, path, &self.listed);
+        self.mistakes
+            .took_configuration(checked, revision, self.manuscript.text());
+        None
+    }
+
     fn go_on_opening(&mut self, session: &mut Session, now: Duration) {
         if let (Stage::Opening(None), Some(subject)) = (&self.stage, &self.subject) {
             self.stage = Stage::Opening(self.reading_of(subject, session));
@@ -81,6 +147,10 @@ impl Editor {
                 if let Some(text) = text {
                     text.pieces(0..text.len())
                         .for_each(|piece| self.manuscript.arrive(piece));
+                }
+
+                if matches!(self.subject, Some(Subject::Configuration(_))) {
+                    self.listed = mem::take(&mut reading.listings);
                 }
 
                 self.stage = Stage::Open {
@@ -292,6 +362,12 @@ impl Editor {
             .into_iter()
             .map(|rest| self.rests_since + rest)
             .chain(self.trying.gives_up_at())
+            .chain(
+                self.checked_config
+                    .as_ref()
+                    .and_then(|(_, checked)| checked.until)
+                    .filter(|until| *until > now),
+            )
             .min();
     }
 
@@ -319,6 +395,16 @@ impl Editor {
                     now,
                     question,
                 )?)
+            }
+
+            Some(Subject::Configuration(_)) => {
+                let Stage::Open {
+                    as_on_the_printer, ..
+                } = &self.stage
+                else {
+                    return None;
+                };
+                Task::CheckConfiguration(self.is_unsaved().then(|| as_on_the_printer.clone()))
             }
 
             _ => Task::CheckTheFile,
@@ -362,8 +448,17 @@ impl Editor {
         let text: Text = self.manuscript.text().clone();
 
         match done.result {
+            Outcome::Configuration(mut checked) if is_awaited(self.mistakes.whole.as_ref()) => {
+                self.configuration_states = mem::take(&mut checked.states);
+                self.checked_config = Some((done.of, checked));
+            }
+
             Outcome::Report(report) if is_awaited(self.mistakes.whole.as_ref()) => {
-                self.mistakes.took_a_report(*report, done.of, &text);
+                if let Some((_, checked)) = &mut self.checked_config {
+                    checked.took_macro(*report, &text);
+                } else {
+                    self.mistakes.took_a_report(*report, done.of, &text);
+                }
             }
 
             Outcome::Lines { looked_at, found } if is_awaited(self.mistakes.lines.as_ref()) => {
@@ -403,7 +498,7 @@ impl Editor {
                 }
             }
 
-            Outcome::Report(_) | Outcome::Lines { .. } => {}
+            Outcome::Configuration(_) | Outcome::Report(_) | Outcome::Lines { .. } => {}
         }
     }
 }

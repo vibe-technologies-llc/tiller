@@ -1,7 +1,8 @@
 use std::ops::Range;
 
 use super::{
-    line_state::LineState,
+    configuration::{ConfigLine, Configuration, ValueKind},
+    line_state::{Inside, LineState},
     marks::{self, Mark, SignKind},
     reference::{Entry, Family, Reference},
     syntax::{self, Form, Line, Statement, Word, is_a_space},
@@ -11,6 +12,10 @@ use super::{
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 pub enum Meaning {
     Blank,
+    Section,
+    OptionName,
+    Pin,
+    Autosave,
     Instruction(Family),
     Parameter,
     Equals,
@@ -36,6 +41,10 @@ pub struct Span {
 
 impl Reference {
     pub fn colour(&self, line: &[u8], before: LineState) -> (Vec<Span>, LineState) {
+        if let Inside::Configuration(config) = before.0 {
+            return self.colour_configuration(line, config);
+        }
+
         let read = Line::read(line, before);
         let mut painter = Painter::of(line);
 
@@ -59,6 +68,67 @@ impl Reference {
         let spans = overlay(line, spans, unreadable_bytes(line));
 
         (spans, read.after)
+    }
+
+    fn colour_configuration(&self, bytes: &[u8], config: Configuration) -> (Vec<Span>, LineState) {
+        let mut painter = Painter::of(bytes);
+        let Ok(line) = str::from_utf8(bytes) else {
+            painter.paint(0..bytes.len(), Meaning::Refused);
+            return (painter.spans, LineState(Inside::Configuration(config)));
+        };
+
+        let read = config.read(line);
+        let kind = read.after.state.kind();
+
+        match read.part {
+            ConfigLine::Saved => painter.paint(0..bytes.len(), Meaning::Autosave),
+
+            ConfigLine::Include(_) | ConfigLine::Section(_) => {
+                painter.paint(read.text, Meaning::Section);
+            }
+
+            ConfigLine::Unreadable => painter.paint(read.text, Meaning::Refused),
+            ConfigLine::Blank | ConfigLine::Comment => {}
+
+            ConfigLine::Option { .. } | ConfigLine::Continued(_) => {
+                if let ConfigLine::Option { name, .. } = read.part {
+                    let end = read.text.start + name.len();
+
+                    painter.paint(read.text.start..end, Meaning::OptionName);
+                    painter.paint(end..read.value.start, Meaning::Equals);
+                }
+
+                let offset = read.value.start;
+                let value = &line[read.value];
+
+                if kind == ValueKind::Gcode {
+                    let (spans, _) =
+                        self.colour(value.as_bytes(), LineState::with_template(read.open));
+
+                    for span in spans {
+                        painter.paint(
+                            offset + span.range.start..offset + span.range.end,
+                            span.meaning,
+                        );
+                    }
+                } else if kind == ValueKind::Template {
+                    let templates = super::templates::scan(value.as_bytes(), read.open);
+
+                    for template in templates.found {
+                        painter.paint(
+                            offset + template.range.start..offset + template.range.end,
+                            Meaning::Template,
+                        );
+                    }
+                } else {
+                    painter.values(value, offset, kind);
+                }
+            }
+        }
+
+        painter.paint(read.comment..bytes.len(), Meaning::Comment);
+
+        (painter.spans, LineState(Inside::Configuration(read.after)))
     }
 
     fn paint_statement(
@@ -207,6 +277,22 @@ impl<'a> Painter<'a> {
             line,
             spans: Vec::new(),
             at: 0,
+        }
+    }
+
+    fn values(&mut self, value: &str, mut offset: usize, kind: ValueKind) {
+        for piece in value.split_inclusive([',', ' ', '\t']) {
+            let word = piece.trim_end_matches([',', ' ', '\t']);
+            let meaning = if kind == ValueKind::Pin {
+                Meaning::Pin
+            } else if word.parse::<f64>().is_ok_and(f64::is_finite) {
+                Meaning::Number
+            } else {
+                Meaning::Text
+            };
+
+            self.paint(offset..offset + word.len(), meaning);
+            offset += piece.len();
         }
     }
 

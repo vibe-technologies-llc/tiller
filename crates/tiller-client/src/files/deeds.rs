@@ -69,7 +69,11 @@ impl FileDeed {
         .filter(|deed| match deed {
             Self::Print | Self::Enqueue => path.is_a_gcode() && !is_a_folder,
             Self::View => path.has_toolpaths() && !is_a_folder,
-            Self::Edit => Subject::of_a_file(path).is_some() && !is_a_folder,
+
+            Self::Edit => {
+                (Subject::of_a_file(path).is_some() || path.root() == "config") && !is_a_folder
+            }
+
             Self::Download => !is_a_folder,
             _ => true,
         })
@@ -100,6 +104,37 @@ impl FileDeed {
     }
 
     fn offered(self, session: &Session, paths: &[FilePath]) -> OfferedDeed {
+        if let [path] = paths
+            && self == Self::Edit
+            && path.root() == "config"
+        {
+            let refused = if Subject::of_a_file(path).is_none() {
+                Some("Only .cfg, .conf, .ini, .toml and .txt files can be edited here".to_owned())
+            } else if session
+                .files()
+                .item(path)
+                .is_some_and(|item| item.is_read_only)
+            {
+                Some("This file is read only".to_owned())
+            } else if !session.files().may_be_changed(path)
+                || path.parent().is_some_and(|folder| {
+                    session
+                        .files()
+                        .item(&folder)
+                        .is_some_and(|item| item.is_read_only)
+                })
+            {
+                Some(Reason::ReadOnly.to_string())
+            } else {
+                None
+            };
+
+            return OfferedDeed {
+                deed: self,
+                refused,
+            };
+        }
+
         let refused = match self.action(session, paths) {
             Some(action) => session.offer(&action).reason().cloned(),
             None if matches!(self, Self::Rename | Self::Move) => refuses_to_go(session, paths),

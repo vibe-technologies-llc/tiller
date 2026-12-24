@@ -68,6 +68,9 @@ keeps nothing and sends nothing. `check_file` takes a reader, `Checker` takes pi
 
 ## Macros
 
+- **`MacroReader` is the first pass in steps.** Give `line` the original line number and byte offset. `end_macro` closes open blocks and resets
+  the template state between bodies in a configuration. `finish` returns the findings and how many were left out.
+
 - **Two passes.** Each statement on its own as it stands, with nothing known before it; then, if there is a `Rendering`, the
   whole as it comes out, whose findings are `Possible` and told at the line they were written in.
 - **In the whole, a `G90` of the macro's own counts its places from the printer's origin** unless the macro itself moved that with `G92`, since

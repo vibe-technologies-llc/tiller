@@ -14,6 +14,7 @@ printer's macros and the state come from the caller. Everything hangs on one `Re
 | Module | What |
 |---|---|
 | `syntax.rs`, `templates.rs` | A line as Klipper takes it apart, and the Jinja in a macro's `gcode:` |
+| `configuration.rs` | Sections, includes, options and continued values for both the installer and the editor |
 | `line_state.rs` | The little that crosses lines |
 | `marks.rs` | What slicers mean by a comment: features, layers, objects, pictures, settings |
 | `reference/` | The instructions, a file per kind, and `foreign.rs` for what Klipper does not take |
@@ -29,6 +30,9 @@ printer's macros and the state come from the caller. Everything hangs on one `Re
   open template. `LineState::after` works it out without colouring, so an editor keeps one now and then and
   colours only what is on the screen. Colouring returns the same one. `LineState::is_settled_by` says of a line of a file whether the state
   after it is the same whatever came before, so that an editor looks back no further.
+- **`LineState::configuration()` begins a Klipper file.** `ConfigState::read` follows indentation across blank lines and comments. An include at column one ends a section.
+  `#` cuts the line before Klipper looks for an include, then `;` at the start or after white space cuts the rest. `gcode` and `*_gcode`
+  take the macro reader, including an inline value. Other templates keep Jinja across lines. `#*#` has its own meaning and explanation.
 - **In a macro, `#` anywhere and a `;` after a space cut the line before Jinja sees it.** Templates are masked by single
   bytes of the same length, so every range is a place in the line as it was written.
 - **What Klipper answers differs, and so do the words**: an unknown instruction is only reported, a value it cannot read or

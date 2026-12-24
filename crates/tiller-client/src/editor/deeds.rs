@@ -83,7 +83,12 @@ impl Editor {
 
         EditorDeed::ALL
             .into_iter()
-            .filter(|deed| *deed != EditorDeed::SaveAs || self.file().is_some())
+            .filter(|deed| match deed {
+                EditorDeed::SaveAs => self.file().is_some(),
+                EditorDeed::Format => self.language().can_format(),
+                EditorDeed::CheckAll => self.language().is_known(),
+                _ => true,
+            })
             .map(|deed| ShownEditorDeed {
                 deed,
                 label: deed.label(has_a_selection),
@@ -120,6 +125,7 @@ impl Editor {
                 Some(EditorReason::NotExplained)
             }
 
+            EditorDeed::Format if !self.language().can_format() => Some(EditorReason::NotGcode),
             EditorDeed::Format => (!matches!(self.formatting, Formatting::Nothing))
                 .then_some(EditorReason::BeingFormatted),
 
@@ -304,7 +310,11 @@ impl Editor {
     pub fn after_saving(&self) -> Option<Action> {
         let is_saved = self.saving.is_done() && !self.is_unsaved();
 
-        (is_saved && matches!(self.subject, Some(Subject::Macro { .. })))
-            .then_some(Action::RestartKlipper)
+        (is_saved
+            && matches!(
+                self.language(),
+                super::CodeLanguage::Macro | super::CodeLanguage::Configuration
+            ))
+        .then_some(Action::RestartKlipper)
     }
 }
