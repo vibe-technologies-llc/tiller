@@ -34,6 +34,7 @@ mod notices;
 mod offered;
 mod origin;
 mod params;
+mod power;
 mod print;
 mod recent_log;
 mod registry;
@@ -70,6 +71,7 @@ pub use self::{
     multipart::MultipartError,
     notices::{DeliveryError, NoticeError},
     params::{ParamsError, Wanted},
+    power::{CalledOff, DeviceTrouble, PowerError},
     print::{CurrentPrint, PrintStage, PrintWatch, UnseenPrint},
     recent_log::RecentLog,
     registry::{Endpoint, Handler, Registry, RegistryError, Resolver, Route, Verb},

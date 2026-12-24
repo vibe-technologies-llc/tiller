@@ -216,8 +216,14 @@ what has to land first. Sections are in the order to work through them, and so a
   cannot simply stand in such an address: a relative one may lead to nginx on port 80 rather than to us, which would then read
   the token. Whole addresses have to be told first, per asker, and taken back when a client writes them. **Done when** a
   signed-in user sees a pretend streamer's camera where logins are forced, and no longer after signing out.
-- **[M] Power devices.** GPIO, Klipper pins, HTTP, Tasmota, Shelly, Home Assistant, MQTT; off
-  after a print, on before one, locked while printing. **Done when** a pretend relay follows a simulated print.
+- **[S] Power devices in the apps.** `tillerd` switches them (`power.md`), and only other clients show it. A list on the Machine page of both
+  apps with a switch for each, those locked during a print greyed out, their trouble in words, and beside a print the device
+  that goes off after it (`tiller.power.waiting`, `devices`), which one press calls off already. **Done when** both apps
+  switch a pretend relay and show it change when somebody else does.
+- **[S] Power devices on real hardware.** Shelly, Tasmota, Home Assistant and pins have only met pretenders. Open: whether a Shelly told
+  `on` forgets a `timer` still running, what a pin does when `tillerd` ends on a Raspberry Pi 4 and 5, and whether the names of
+  its chips are the documented ones. **Done when**, with the owner present, a plug and a relay on a pin each follow a print and
+  `docs/power.md` says what a pin does.
 - **[L] Updates.** Klipper and other Git repositories, system packages, tiller itself; shown
   before they are run, rolled back when they fail. **Done when** a repository goes forward and back in a test.
 - **[S] A home proxy's own certificate authority.** `tiller-link` trusts only the public ones, so a printer behind a
@@ -238,7 +244,7 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[S] [needs: Bring everything along] Notifiers of Moonraker.** `[notifier]` sections of a `moonraker.conf` name their services as Apprise does.
   **Done when** `tillerd import` turns those for ntfy, Discord, Telegram, Matrix and JSON into receivers and names the ones it
   cannot.
-- **[M] MQTT.** Status out, API in, Home Assistant discovery. **Done when** a broker in
+- **[M] MQTT.** Status out, API in, Home Assistant discovery, and power devices with `type = "mqtt"`, which are refused as not built. **Done when** a broker in
   a test sees a print.
 - **[L] Addressable lights.** ARGB strips built in, those on Klipper's
   own pins (`neopixel`, `dotstar`) and those on a WLED controller. A page in both apps: the strip drawn as it is, divided into

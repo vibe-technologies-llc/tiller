@@ -47,6 +47,7 @@ Every app speaks the Moonraker API, so it also works against a stock Moonraker.
 | `docs/notices.md` | Being told on a phone when a print ends, for the printer's owner |
 | `docs/container.md` | `tillerd` in a container, and the way back to Moonraker, for the printer's owner |
 | `docs/cameras.md` | Cameras, for the printer's owner |
+| `docs/power.md` | Relays, smart plugs and pins, for the printer's owner |
 | `docs/timelapse.md` | Time-lapse, for the printer's owner |
 | `docs/assistant.md` | Letting an AI assistant see a printer and ask, for its owner |
 | `docs/ROADMAP.md` | Open work |
@@ -118,6 +119,7 @@ Build output piles up as dependencies and code change: `cargo clean` now and the
 | `cameras.md` | Cameras of our own: the program, encoders, what clients get, settings |
 | `timelapse.md` | Time-lapse: when a frame is taken, parking, what is kept, the render, what a print never waits for |
 | `klippy.md` | Klipper's socket and the simulator |
+| `power.md` | Power devices: kinds, the lock, on before a print, what is done by itself |
 | `purge.md` | Adaptive purging, parking and meshing: the macros, the numbers, what it must never do |
 | `installing.md` | Putting the macros into Klipper's configuration: the two calls, versions, what is never written |
 | `apps.md` | What every app shares, and how they stay alike |

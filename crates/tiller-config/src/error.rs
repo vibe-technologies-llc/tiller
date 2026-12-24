@@ -2,6 +2,8 @@ use std::{io, path::PathBuf};
 
 use thiserror::Error;
 
+use crate::{PowerType, Unreadable};
+
 #[derive(Debug, Error)]
 pub enum ConfigError {
     #[error("could not read {}", path.display())]
@@ -14,8 +16,10 @@ pub enum ConfigError {
     Parse {
         path: PathBuf,
         #[source]
-        source: toml::de::Error,
+        source: Unreadable,
     },
+    #[error("the configuration cannot be shown")]
+    Unwritable(#[source] toml::ser::Error),
     #[error(
         "\"{pattern}\" is not a pattern of origins: a `*` may stand for a port or a subdomain, but not end a domain"
     )]
@@ -55,4 +59,43 @@ pub enum ConfigError {
         least: f64,
         most: f64,
     },
+    #[error("power devices of the type {kind} are not built yet")]
+    PowerNotBuilt { kind: PowerType },
+    #[error("a power device of the type {kind} needs `{option}`")]
+    PowerOptionMissing {
+        kind: PowerType,
+        option: &'static str,
+    },
+    #[error("a power device of the type {kind} does not take `{option}`")]
+    PowerOptionUnfit {
+        kind: PowerType,
+        option: &'static str,
+    },
+    #[error("a power device cannot be named {name:?}")]
+    PowerName { name: String },
+    #[error(
+        "`address` is the name or the address of the device in the network, such as `192.168.1.124` or `plug.lan:8080`, without a scheme, a path or a login"
+    )]
+    PowerAddress,
+    #[error(
+        "the address of a power device begins with `http://` or `https://` and carries no login: `user` and `password` are options of their own"
+    )]
+    PowerUrl,
+    #[error("\"{pin}\" is not a pin: `gpio26`, `gpiochip0/gpio26` and `!gpio26` are")]
+    PowerPin { pin: String },
+    #[error("\"{object}\" cannot be switched: `output_pin my_pin` and `gcode_macro MY_MACRO` can")]
+    PowerObject { object: String },
+    #[error("`{option}` cannot be \"{name}\": `switch.printer` is a device, `switch` a domain")]
+    PowerEntity { option: &'static str, name: String },
+    #[error("a device of Klipper's cannot be bound to {service}, which it depends on")]
+    PowerBoundToItself { service: String },
+    #[error("`{option}` is {seconds}, but has to be a number of seconds from {least} to {most}")]
+    PowerSeconds {
+        option: &'static str,
+        seconds: f64,
+        least: f64,
+        most: f64,
+    },
+    #[error("`timer` is {timer}, but this device counts whole seconds")]
+    PowerTimerNotWhole { timer: f64 },
 }

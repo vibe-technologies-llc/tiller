@@ -11,6 +11,7 @@ mod machine;
 mod macros;
 mod notices;
 mod octoprint_compat;
+mod power;
 mod printer;
 mod server;
 mod timelapse;
@@ -21,13 +22,13 @@ use std::convert::Infallible;
 use axum::Router;
 use tiller_config::Config;
 
-pub(crate) use self::machine::PutOff;
+pub(crate) use self::machine::{PutOff, act_on_service, refuse_to_act_on_service, runs_klipper};
 pub use self::{cameras::StreamerError, files::announce};
 use crate::{App, Registry, RegistryError, print};
 
 type Registration = fn(&mut Registry) -> Result<(), RegistryError>;
 
-const REGISTRATIONS: [Registration; 16] = [
+const REGISTRATIONS: [Registration; 17] = [
     access::register,
     announcements::register,
     cameras::register,
@@ -40,6 +41,7 @@ const REGISTRATIONS: [Registration; 16] = [
     machine::register,
     macros::register,
     notices::register,
+    power::register,
     printer::register,
     server::register,
     timelapse::register,
@@ -69,8 +71,9 @@ pub async fn run(app: &App) -> Infallible {
         never = data_store::run(app) => never,
         never = history::run(app) => never,
         never = job_queue::run(app) => never,
-        never = machine::run(app) => never,
+        never = Box::pin(machine::run(app)) => never,
         never = Box::pin(notices::run(app)) => never,
+        never = Box::pin(power::run(app)) => never,
         never = print::follow(app) => never,
         never = server::stopped_klipper::start_again_what_was_left(app) => never,
         never = Box::pin(timelapse::run(app)) => never,

@@ -232,9 +232,9 @@ WebSocket upgrades included, in `Cf-Access-Jwt-Assertion`. `docs/remote.md` is t
 - **`/klippysocket` is a connection of its own to Klipper**, untouched both ways. It passes the same gate
   (`Purpose::Bridge`) and takes one of the connections `Limits` allows.
 
-- **`start_file` in `print/starting.rs` is the one way a file is started**, by a person, an upload or the queue: it marks
-  the start, does what has to come before the command, asks `may_still_start` and in the same step hands the command to
-  Klipper, behind what `TILLER_PURGE` is told of the file (`purge.md`). New work goes between the mark and that question,
+- **`start_file` in `print/starting.rs` is the one way a file is started**, by a person, an upload or the queue: it switches on
+  what the print needs and waits for Klipper (`power.md`), marks the start, does what has to come before the command, asks `may_still_start` and in the same step hands the command to
+  Klipper, behind what `TILLER_PURGE` is told of the file (`purge.md`). Other new work goes between the mark and that question,
   never after it, and is bounded in time.
 
 ## The job queue
@@ -412,9 +412,9 @@ What reaches a phone while no app is open (`docs/notices.md`). `notices.rs` hold
 ## Configuration
 
 `tiller.toml`, `/etc/tiller/tiller.toml` when installed. Every key has a default that works, so an empty
-or missing file runs; only a `[webcam.name]`, once written, needs its `stream_url`. An unknown key is refused by name, since that is what catches a typo; a key we
+or missing file runs; only a `[webcam.name]`, once written, needs its `stream_url`, and a `[power.name]` its `type` and where the device is. An unknown key is refused by name, since that is what catches a typo; a key we
 retire stays accepted and warns. `server.config` shows clients the whole configuration, so a secret in it
-needs a type that serialises as something else. A path is taken as it is written, best a whole one: `~` stands for nothing,
+needs a type that serialises as something else. A fault in the file is told by line and column, without what is written there. A path is taken as it is written, best a whole one: `~` stands for nothing,
 and a relative one starts where `tillerd` was started.
 
 **Without IPv6, IPv4** (`listening.rs`): where the default `[::]` fails because a kernel has no such family

@@ -19,6 +19,7 @@ use crate::{
     gcodes::GcodeWork,
     job_queue::{self, JobQueue},
     notices::Notices,
+    power::Power,
     registry::Registry,
     restart::{Ended, InUse, Restart},
     store,
@@ -51,6 +52,7 @@ struct Shared {
     print: Arc<PrintWatch>,
     job_queue: JobQueue,
     put_off: PutOff,
+    power: Power,
     notices: Notices,
     timelapse: Timelapse,
     restart: Restart,
@@ -103,6 +105,7 @@ impl App {
         ));
 
         Ok(Self(Arc::new(Shared {
+            power: Power::new(&file.config.power, &host, &klippy, &limits),
             klippy,
             files: FileWork::new(
                 &file,
@@ -212,6 +215,10 @@ impl App {
 
     pub(crate) fn put_off(&self) -> &PutOff {
         &self.0.put_off
+    }
+
+    pub(crate) fn power(&self) -> &Power {
+        &self.0.power
     }
 
     pub(crate) fn notices(&self) -> &Notices {

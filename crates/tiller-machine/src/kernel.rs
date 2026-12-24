@@ -1,8 +1,9 @@
 mod can;
+mod gpio;
 mod netlink;
 mod v4l2;
 
-use std::{collections::BTreeMap, io, net::IpAddr, path::Path, time::Duration};
+use std::{collections::BTreeMap, io, net::IpAddr, path::Path, sync::Arc, time::Duration};
 
 use rustix::{
     process::getuid,
@@ -30,6 +31,12 @@ pub struct Camera {
     pub capabilities: u32,
     pub modes: Vec<V4l2Mode>,
     pub formats: Vec<CameraFormat>,
+}
+
+pub trait OutputLine: Send + Sync {
+    fn is_high(&self) -> io::Result<bool>;
+
+    fn drive(&self, is_high: bool) -> io::Result<()>;
 }
 
 pub trait Kernel: Send + Sync {
@@ -67,6 +74,15 @@ pub trait Kernel: Send + Sync {
 
     fn unassigned_can_nodes(&self, _interface: u32) -> io::Result<Vec<CanNode>> {
         Ok(Vec::new())
+    }
+
+    fn output_line(
+        &self,
+        _chip: &Path,
+        _line: u32,
+        _is_high_at_first: bool,
+    ) -> io::Result<Arc<dyn OutputLine>> {
+        Err(io::ErrorKind::Unsupported.into())
     }
 }
 
@@ -111,6 +127,15 @@ impl Kernel for RunningKernel {
 
     fn unassigned_can_nodes(&self, interface: u32) -> io::Result<Vec<CanNode>> {
         can::unassigned_nodes(interface)
+    }
+
+    fn output_line(
+        &self,
+        chip: &Path,
+        line: u32,
+        is_high_at_first: bool,
+    ) -> io::Result<Arc<dyn OutputLine>> {
+        gpio::output_line(chip, line, is_high_at_first)
     }
 }
 

@@ -82,12 +82,12 @@ paths:
 
 - **`switch_power` is the one way to it**, for the endpoints and for the macros that call `shutdown_machine` and
   `reboot_machine`, and refuses during a print.
-- **`from_macros.rs` serves those two.** Klipper waits for no answer, so a refusal is logged and told in the console. Status is up
+- **`from_macros.rs` serves those two and `set_device_power`** (`power.md`). Klipper waits for no answer, so a refusal is logged and told in the console. Status is up
   to a quarter of a second old, so `print().catch_up()` asks Klipper and waits until the status shows the print,
   whose end is then waited for.
-- **`after_print.rs` decides about what waits for a print's end** (safety.md), without clock or link. One wish waits at a time;
-  the last one asked for counts.
-- **`PutOff` holds that wish** for the loop and for `tiller.power.waiting` and `tiller.power.call_off`. It is taken out under its lock before
+- **`after_print.rs` decides about what waits for a print's end** (safety.md), without clock or link. What waits is a `Deed`: one for the computer, where
+  the last one asked for counts, and one for each device to be switched off. The computer comes last.
+- **`PutOff` holds those wishes** for the loop and for `tiller.power.waiting` and `tiller.power.call_off`, which takes all of them. One is taken out under the lock before
   it is carried out, so one that was called off is never done, and calling off what is being done already is an error.
   `notify_tiller_power_waiting_changed` is sent under the same lock, so the last one heard is what is true.
 - **A `tillerd` run by hand has the real systemd of the computer it is on.** Behind a simulator, never print a file that calls

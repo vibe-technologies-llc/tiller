@@ -44,6 +44,7 @@ const COMPONENTS: [&str; 18] = [
 ];
 const OUR_LOG: &str = "moonraker";
 const KLIPPERS_LOG: &str = "klipper";
+const DEVICES_THAT_SWITCH_POWER: &str = "power";
 const API_VERSION: [u32; 3] = [1, 5, 0];
 
 #[derive(Deserialize)]
@@ -94,13 +95,26 @@ fn warnings(app: &App) -> Vec<String> {
     warnings
 }
 
+fn components(app: &App) -> Vec<String> {
+    let power = (!app.power().devices().is_empty()).then_some(DEVICES_THAT_SWITCH_POWER);
+
+    let mut components = COMPONENTS
+        .into_iter()
+        .chain(power)
+        .map(str::to_owned)
+        .collect::<Vec<_>>();
+
+    components.sort_unstable();
+    components
+}
+
 async fn info(context: Context, _params: NoParams) -> Result<ServerInfo, ApiError> {
     let klippy_state = context.app.klippy().read(|snapshot| snapshot.state);
 
     Ok(ServerInfo {
         klippy_connected: klippy_state != KlippyState::Disconnected,
         klippy_state,
-        components: COMPONENTS.map(str::to_owned).to_vec(),
+        components: components(&context.app),
         failed_components: Vec::new(),
         registered_directories: context.app.files().root_names(),
         warnings: warnings(&context.app),

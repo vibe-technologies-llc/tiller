@@ -5,16 +5,38 @@ use std::{
 
 use parking_lot::Mutex;
 use tiller_machine::{
-    Address, AllowedServices, Answer, Camera, Kernel, PowerAction, Service, ServiceAction,
-    ServiceManager, Unit,
+    Address, AllowedServices, Answer, Camera, Kernel, OutputLine, PowerAction, Service,
+    ServiceAction, ServiceManager, Unit,
 };
 use tiller_protocol::calls::{
     cameras::{CameraFormat, CameraSize, ControlKind, DeviceControl, FrameSize, InputFormat},
     machine::{CanNode, ServiceState, V4l2Mode},
 };
 
+#[derive(Default)]
+pub struct PretendLine(Mutex<bool>);
+
+impl PretendLine {
+    pub fn is_high_now(&self) -> bool {
+        *self.0.lock()
+    }
+}
+
+impl OutputLine for PretendLine {
+    fn is_high(&self) -> io::Result<bool> {
+        Ok(self.is_high_now())
+    }
+
+    fn drive(&self, is_high: bool) -> io::Result<()> {
+        *self.0.lock() = is_high;
+
+        Ok(())
+    }
+}
+
 #[derive(Clone, Default)]
 pub struct PretendKernel {
+    pub line: Arc<PretendLine>,
     pub spent: Arc<Mutex<Duration>>,
     pub controls_set: Arc<Mutex<Vec<(String, i32)>>>,
 }
@@ -109,6 +131,21 @@ impl Kernel for PretendKernel {
         self.controls_set.lock().push((key.to_owned(), value));
 
         Ok(())
+    }
+
+    fn output_line(
+        &self,
+        chip: &Path,
+        line: u32,
+        is_high_at_first: bool,
+    ) -> io::Result<Arc<dyn OutputLine>> {
+        if !chip.ends_with("dev/gpiochip0") || line != 26 {
+            return Err(io::ErrorKind::NotFound.into());
+        }
+
+        self.line.drive(is_high_at_first)?;
+
+        Ok(self.line.clone())
     }
 
     fn unassigned_can_nodes(&self, interface: u32) -> io::Result<Vec<CanNode>> {

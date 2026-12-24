@@ -81,6 +81,13 @@ pub struct Limits {
     pub macros_waiting_to_be_tried: usize,
     pub macro_bytes: usize,
     pub report_bytes: usize,
+    pub power_answer: Duration,
+    pub power_asked_again_after: Duration,
+    pub initial_power_within: Duration,
+    pub klipper_met_within: Duration,
+    pub rest_after_power_on: Duration,
+    pub print_waits_for_power: Duration,
+    pub klipper_restarted_after_power_within: Duration,
 }
 
 impl Default for Limits {
@@ -166,6 +173,13 @@ impl Default for Limits {
             macros_waiting_to_be_tried: 16,
             macro_bytes: 256 * 1024,
             report_bytes: 2 * 1024 * 1024,
+            power_answer: Duration::from_secs(5),
+            power_asked_again_after: Duration::from_secs(10),
+            initial_power_within: Duration::from_mins(5),
+            klipper_met_within: Duration::from_secs(5),
+            rest_after_power_on: Duration::from_secs(2),
+            print_waits_for_power: Duration::from_mins(1),
+            klipper_restarted_after_power_within: Duration::from_mins(2),
         }
     }
 }

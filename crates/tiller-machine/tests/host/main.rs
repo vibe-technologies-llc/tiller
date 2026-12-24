@@ -654,3 +654,46 @@ async fn a_service_we_stopped_is_told_from_one_that_ran_since() {
         AfterTheRun::Uninstalled
     );
 }
+
+#[tokio::test]
+async fn a_pin_starts_switched_off_and_an_inverted_one_is_on_while_it_is_low() {
+    let tree = pi_4();
+    let kernel = PretendKernel::default();
+    let line = kernel.line.clone();
+
+    let pi = Machine::new(
+        tree.root(),
+        kernel,
+        manager_of_the_pi(),
+        Vec::new(),
+        at(0.0),
+    );
+
+    for is_inverted in [false, true] {
+        let pin = pi
+            .output_line("gpiochip0".to_owned(), 26, is_inverted)
+            .await
+            .unwrap();
+
+        assert!(!pin.is_on().await.unwrap());
+        assert_eq!(line.is_high_now(), is_inverted);
+
+        pin.switch(true).await.unwrap();
+
+        assert!(pin.is_on().await.unwrap());
+        assert_eq!(line.is_high_now(), !is_inverted);
+    }
+}
+
+#[tokio::test]
+async fn a_pin_that_cannot_be_had_is_named() {
+    let tree = pi_4();
+    let pi = machine(&tree, &manager_of_the_pi());
+
+    let refused = pi.output_line("gpiochip1".to_owned(), 4, false).await.err();
+    let Some(MachineError::Gpio { pin, .. }) = refused else {
+        panic!("a pin of a chip that is not there");
+    };
+
+    assert_eq!(pin, "gpiochip1/gpio4");
+}

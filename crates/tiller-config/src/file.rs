@@ -6,7 +6,10 @@ use std::{
 
 use toml::{Table, Value};
 
-use crate::{Config, ConfigError, Overrides};
+use crate::{Config, ConfigError, Overrides, Unreadable};
+
+const POWER: &str = "power";
+const LONGEST_NAME_OF_A_DEVICE: usize = 64;
 
 pub type WrittenSections = BTreeMap<String, BTreeMap<String, String>>;
 
@@ -48,17 +51,22 @@ impl ConfigFile {
 
         let unparsed = |source| ConfigError::Parse {
             path: path.to_owned(),
-            source,
+            source: Unreadable::within(&text, source),
         };
 
         let config: Config = toml::from_str(&text).map_err(unparsed)?;
 
         config.purge.refuse_what_the_macro_refuses()?;
+        refuse_unfit_names_of_devices(&config)?;
+
+        let mut sections: Table = toml::from_str(&text).map_err(unparsed)?;
+
+        hide_what_is_secret(&mut sections, &config).map_err(ConfigError::Unwritable)?;
 
         Ok(Self {
             config,
             path: Some(path.to_owned()),
-            written: as_written(toml::from_str(&text).map_err(unparsed)?),
+            written: as_written(sections),
             overrides: Overrides::default(),
         })
     }
@@ -71,6 +79,38 @@ impl From<Config> for ConfigFile {
             ..Self::default()
         }
     }
+}
+
+fn refuse_unfit_names_of_devices(config: &Config) -> Result<(), ConfigError> {
+    let is_unfit = |name: &&String| {
+        name.trim().is_empty()
+            || name.len() > LONGEST_NAME_OF_A_DEVICE
+            || name.contains(char::is_control)
+    };
+
+    match config.power.keys().find(is_unfit) {
+        Some(name) => Err(ConfigError::PowerName { name: name.clone() }),
+        None => Ok(()),
+    }
+}
+
+fn hide_what_is_secret(sections: &mut Table, config: &Config) -> Result<(), toml::ser::Error> {
+    let Some(Value::Table(devices)) = sections.get_mut(POWER) else {
+        return Ok(());
+    };
+
+    let mut shown = Table::try_from(&config.power)?;
+
+    for (name, options) in devices {
+        let written = options.as_table().cloned().unwrap_or_default();
+
+        if let Some(Value::Table(mut told)) = shown.remove(name) {
+            told.retain(|option, _| written.contains_key(option));
+            *options = Value::Table(told);
+        }
+    }
+
+    Ok(())
 }
 
 fn as_written(sections: Table) -> WrittenSections {

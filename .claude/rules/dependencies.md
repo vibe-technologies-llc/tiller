@@ -25,6 +25,7 @@ paths:
 | Secrets on Linux | `oo7` with `native_crypto` | Pure Rust, and `gpui` brings it anyway; its own calls there give no label and cannot tell a dismissed prompt. Elsewhere `gpui`'s are enough, so no `keyring` |
 | Thumbnails | `png`, `qoi` | Pure Rust, only to turn a QOI into a PNG; `image` carries far more |
 | Files relative to a handle, inotify, netlink, CAN, V4L2 | `rustix` | Pure Rust system calls. `cap-std` refuses the links between roots we follow |
+| Pins of the computer | `gpiocdev` with `uapi_v2` alone | Pure Rust over the kernel's character device. `libgpiod` is C, and `rustix` has no calls for it |
 | The `uuid` of a file or a camera | `uuid` | Moonraker's clients expect its form. Random, or from the name for a configured camera |
 | Archives | `zip` over `flate2` with `rust_backend` | `flate2` is named by `tiller-files` only to choose its backend |
 | Reading and encoding cameras | the program `ffmpeg` | Every binding links C libraries, and a program that crashes or hangs is only replaced |

@@ -21,7 +21,7 @@ use tokio::{
 };
 
 use crate::{
-    AfterTheRun, AllowedServices, CaptureDevice, HostWarning, Kernel, Load, MachineError,
+    AfterTheRun, AllowedServices, CaptureDevice, GpioLine, HostWarning, Kernel, Load, MachineError,
     PowerAction, Process, RunningKernel, RunningKlipper, Service, ServiceAction, ServiceKind,
     ServiceManager, ServiceRun, Sighting, Systemd, Unit, cpu, distribution, journal,
     kernel::NoKernel,
@@ -301,6 +301,18 @@ impl Machine {
             machine: self,
             _one_at_a_time: self.0.asking_the_can_bus.lock().await,
         }
+    }
+
+    pub async fn output_line(
+        &self,
+        chip: String,
+        line: u32,
+        is_inverted: bool,
+    ) -> Result<GpioLine, MachineError> {
+        self.blocking(move |shared| {
+            GpioLine::open(&shared.tree, &*shared.kernel, &chip, line, is_inverted)
+        })
+        .await?
     }
 
     pub async fn sudo_info(&self, check_access: bool) -> Result<SudoInfo, MachineError> {

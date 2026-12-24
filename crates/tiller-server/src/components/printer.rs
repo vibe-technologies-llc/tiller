@@ -139,12 +139,15 @@ async fn endstops(context: Context, _params: NoParams) -> Result<Value, ApiError
 async fn emergency_stop(context: Context, _params: NoParams) -> Result<Value, ApiError> {
     let stop = context.app.klippy().emergency_stop();
 
+    context.app.power().somebody_steps_in();
     job_queue::halt(&context.app, &Halt::EmergencyStop);
 
     Ok(or_done(stop.await?))
 }
 
 async fn script(context: Context, Script { script }: Script) -> Result<Value, ApiError> {
+    context.app.power().somebody_sends_a_command();
+
     run(&context.app, &script).await
 }
 
@@ -177,6 +180,7 @@ async fn refuse_if_busy(app: &App) -> Result<(), ApiError> {
 }
 
 async fn leave(context: &Context, command: &str) -> Result<Value, ApiError> {
+    context.app.power().somebody_steps_in();
     context.app.print().refuse_if_on().await?;
 
     match run(&context.app, command).await {

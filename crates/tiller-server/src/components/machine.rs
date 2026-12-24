@@ -4,7 +4,7 @@ mod put_off;
 
 use futures_util::future::join;
 use serde::Deserialize;
-use tiller_machine::{PowerAction, RunningKlipper, Service, ServiceAction};
+use tiller_machine::{MachineError, PowerAction, RunningKlipper, Service, ServiceAction};
 use tiller_protocol::{
     Call,
     calls::{
@@ -140,12 +140,18 @@ async fn waiting_power(context: Context, _params: NoParams) -> Result<WaitingPow
 
 async fn call_off_power(context: Context, _params: NoParams) -> Result<Acknowledged, ApiError> {
     let app = &context.app;
-    let action = app.put_off().call_off(app).ok_or(ApiError::NoPowerWaits)?;
+    let deeds = app.put_off().call_off(app);
 
-    tracing::info!(%action, "a client calls off what a macro asked for");
-    app.tell_console(format!(
-        "// A macro asked to {action}. Somebody called that off."
-    ));
+    if deeds.is_empty() {
+        return Err(ApiError::NoPowerWaits);
+    }
+
+    for deed in deeds {
+        tracing::info!(%deed, "a client calls off what a macro asked for");
+        app.tell_console(format!(
+            "// A macro asked to {deed}. Somebody called that off."
+        ));
+    }
 
     Ok(Acknowledged::Ok)
 }
@@ -210,16 +216,23 @@ async fn act(
     action: ServiceAction,
     wanted: WantedService,
 ) -> Result<&'static str, ApiError> {
-    find_klippers_unit(&context.app).await?;
+    act_on_service(&context.app, action, &wanted.service).await?;
 
-    let app = &context.app;
+    Ok(DONE)
+}
+
+pub(crate) async fn act_on_service(
+    app: &App,
+    action: ServiceAction,
+    name: &str,
+) -> Result<(), ApiError> {
+    find_klippers_unit(app).await?;
+
     let machine = app.host().machine();
-    let service = machine.service(&wanted.service).await?;
+    let service = machine.service(name).await?;
 
     if !machine.runs_klipper(&service) {
-        act_on(app, action, &service).await?;
-
-        return Ok(DONE);
+        return act_on(app, action, &service).await;
     }
 
     let _turn = machine.turn_on_klippers_service().await;
@@ -227,7 +240,26 @@ async fn act(
     act_on(app, action, &service).await?;
     somebody_else_decided(app, &service).await;
 
-    Ok(DONE)
+    Ok(())
+}
+
+pub(crate) async fn refuse_to_act_on_service(app: &App, name: &str) -> Result<(), ApiError> {
+    match find(app, name).await {
+        Ok(service) => refuse_to_act_on(app, &service).await,
+        Err(_nothing_to_act_on) => Ok(()),
+    }
+}
+
+pub(crate) async fn runs_klipper(app: &App, name: &str) -> bool {
+    find(app, name)
+        .await
+        .is_ok_and(|service| app.host().machine().runs_klipper(&service))
+}
+
+async fn find(app: &App, name: &str) -> Result<Service, MachineError> {
+    find_klippers_unit(app).await?;
+
+    app.host().machine().service(name).await
 }
 
 async fn act_on(app: &App, action: ServiceAction, service: &Service) -> Result<(), ApiError> {

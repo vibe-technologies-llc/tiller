@@ -3,7 +3,7 @@ use tiller_files::{FileVersion, RelativePath};
 use tiller_klippy::KlippyError;
 
 use super::purge::Handover;
-use crate::{ApiError, App, files::Pace, klipper};
+use crate::{ApiError, App, files::Pace, klipper, power::before_a_print::switch_on_what_it_needs};
 
 #[derive(Debug)]
 pub struct ToPrint {
@@ -24,7 +24,11 @@ pub async fn start_file(
     } = wanted;
     let command = command_printing(&file)?;
 
+    let powered = switch_on_what_it_needs(app, &file).await?;
     let start = app.print().start(&file, app.files().all(), user)?;
+
+    app.power().refuse_if_one_is_going_off()?;
+
     let handover = Handover::prepare(app, &file).await;
 
     if let Some(version) = only_as {
@@ -32,6 +36,7 @@ pub async fn start_file(
     }
 
     may_still_start()?;
+    powered.refuse_if_something_happened(app)?;
     handover.send(app);
 
     let answer = klipper::run(app, &command).await;

@@ -17,8 +17,8 @@ use tiller_protocol::calls::{cameras::NameError, timelapse::TimelapseOutOfRange}
 use tiller_store::StoreError;
 
 use crate::{
-    AccessError, ApartError, CurrentPrint, DoorError, NamedPathError, NoticeError, StreamerError,
-    UnseenPrint, multipart::MultipartError, params::ParamsError,
+    AccessError, ApartError, CurrentPrint, DoorError, NamedPathError, NoticeError, PowerError,
+    StreamerError, UnseenPrint, multipart::MultipartError, params::ParamsError,
 };
 
 #[derive(Debug, Error)]
@@ -169,6 +169,8 @@ pub enum ApiError {
     #[error(transparent)]
     Notice(#[from] NoticeError),
     #[error(transparent)]
+    Power(#[from] PowerError),
+    #[error(transparent)]
     TimelapseOutOfRange(#[from] TimelapseOutOfRange),
     #[error("the time-lapse setting '{0}' is too long")]
     TimelapseTextTooLong(&'static str),
@@ -300,6 +302,7 @@ impl ApiError {
             | Self::PrinterIsPaused
             | Self::KlipperBusy
             | Self::NoPowerWaits
+            | Self::Power(_)
             | Self::LogUnknown(_)
             | Self::NoLogFile
             | Self::KlippersServiceUnknown
@@ -524,9 +527,10 @@ fn status_of_machine(error: &MachineError) -> StatusCode {
         | MachineError::Unreachable(_)
         | MachineError::TookTooLong => StatusCode::SERVICE_UNAVAILABLE,
 
-        MachineError::Refused { .. } | MachineError::CanBus { .. } | MachineError::BrokenOff => {
-            StatusCode::INTERNAL_SERVER_ERROR
-        }
+        MachineError::Refused { .. }
+        | MachineError::CanBus { .. }
+        | MachineError::Gpio { .. }
+        | MachineError::BrokenOff => StatusCode::INTERNAL_SERVER_ERROR,
     }
 }
 

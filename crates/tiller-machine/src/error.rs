@@ -37,6 +37,12 @@ pub enum MachineError {
         #[source]
         source: io::Error,
     },
+    #[error("the pin {pin} of this computer cannot be used")]
+    Gpio {
+        pin: String,
+        #[source]
+        source: io::Error,
+    },
     #[error("reading about this computer was broken off")]
     BrokenOff,
 }

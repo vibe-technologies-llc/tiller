@@ -1,4 +1,7 @@
-use std::time::Duration;
+use std::{
+    fmt::{self, Display, Formatter},
+    time::Duration,
+};
 
 use thiserror::Error;
 use tiller_machine::PowerAction;
@@ -32,9 +35,38 @@ pub struct Patience {
     pub rest: Duration,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Deed {
+    SwitchOff(String),
+    Computer(PowerAction),
+}
+
+impl Deed {
+    pub fn is_the_last_to_be_done(&self) -> bool {
+        matches!(self, Self::Computer(_))
+    }
+
+    pub fn takes_the_place_of(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Computer(_), Self::Computer(_)) => true,
+            (Self::SwitchOff(device), Self::SwitchOff(other)) => device == other,
+            _ => false,
+        }
+    }
+}
+
+impl Display for Deed {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::SwitchOff(device) => write!(formatter, "switch {device} off"),
+            Self::Computer(action) => action.fmt(formatter),
+        }
+    }
+}
+
 #[derive(Debug)]
 pub struct AfterPrint {
-    pub action: PowerAction,
+    pub deed: Deed,
     print: Reading,
     asked_at: Instant,
     ended_at: Option<Instant>,
@@ -42,9 +74,9 @@ pub struct AfterPrint {
 }
 
 impl AfterPrint {
-    pub fn new(action: PowerAction, print: Reading, now: Instant, patience: Patience) -> Self {
+    pub fn new(deed: Deed, print: Reading, now: Instant, patience: Patience) -> Self {
         Self {
-            action,
+            deed,
             print,
             asked_at: now,
             ended_at: None,
@@ -149,7 +181,7 @@ mod tests {
         let print = reading("a.gcode", JobState::Printing, 90.0);
 
         (
-            AfterPrint::new(PowerAction::ShutDown, print, now, PATIENCE),
+            AfterPrint::new(Deed::Computer(PowerAction::ShutDown), print, now, PATIENCE),
             now,
         )
     }

@@ -9,8 +9,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     CloudflareSection, ConfigError, ConfigFile, GcodeStoreSize, HostPattern, Network,
-    OriginPattern, PurgeSection, ServiceName, StoreSize, StreamerPath, StreamerSection,
-    TemperatureStoreSize, TransitionDelay, WebcamSection,
+    OriginPattern, PowerSection, PurgeSection, ServiceName, StoreSize, StreamerPath,
+    StreamerSection, TemperatureStoreSize, TransitionDelay, WebcamSection,
 };
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
@@ -28,6 +28,7 @@ pub struct Config {
     pub job_queue: JobQueueSection,
     pub cameras: CamerasSection,
     pub webcam: BTreeMap<String, WebcamSection>,
+    pub power: BTreeMap<String, PowerSection>,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]

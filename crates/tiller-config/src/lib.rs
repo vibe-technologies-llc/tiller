@@ -6,11 +6,13 @@ mod host;
 mod network;
 mod origin;
 mod overrides;
+mod power;
 mod purge;
 mod service;
 mod store_size;
 mod streamer;
 mod transition_delay;
+mod unreadable;
 mod webcam;
 
 pub use self::{
@@ -25,10 +27,16 @@ pub use self::{
     network::Network,
     origin::OriginPattern,
     overrides::Overrides,
+    power::{
+        AskedWith, DeviceAddress, DeviceSecret, DeviceUrl, GpioPin, GpioSection,
+        HomeAssistantSection, HttpSection, InitialState, KlipperObject, KlipperSection, Login,
+        PowerKind, PowerSection, PowerType, ShellySection, TasmotaSection,
+    },
     purge::{PurgeNumber, PurgeSection, PurgeStyle},
     service::ServiceName,
     store_size::{GcodeStoreSize, StoreSize, TemperatureStoreSize},
     streamer::{StreamerPath, StreamerSection},
     transition_delay::TransitionDelay,
+    unreadable::Unreadable,
     webcam::WebcamSection,
 };

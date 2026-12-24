@@ -1,6 +1,7 @@
 mod cpu;
 mod distribution;
 mod error;
+mod gpio;
 mod journal;
 mod kernel;
 mod klippers;
@@ -25,7 +26,8 @@ mod warning;
 
 pub use self::{
     error::MachineError,
-    kernel::{Address, Camera, Kernel, NoKernel, RunningKernel},
+    gpio::GpioLine,
+    kernel::{Address, Camera, Kernel, NoKernel, OutputLine, RunningKernel},
     klippers::RunningKlipper,
     machine::{CanTurn, Machine, Moment},
     manager::{Answer, NoServiceManager, ServiceManager, Unit},

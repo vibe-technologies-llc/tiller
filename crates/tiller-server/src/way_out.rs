@@ -11,7 +11,7 @@ use std::{
 
 use axum::body::{Body, to_bytes};
 use hyper::{
-    Request, Response, StatusCode, body::Incoming, client::conn::http1::Builder, header,
+    HeaderMap, Request, Response, StatusCode, body::Incoming, client::conn::http1::Builder, header,
     http::request,
 };
 use hyper_util::rt::TokioIo;
@@ -143,6 +143,7 @@ impl Display for Origin {
 
 pub struct Answered {
     pub status: StatusCode,
+    pub headers: HeaderMap,
     pub body: Result<Vec<u8>, WayOutError>,
 }
 
@@ -348,6 +349,7 @@ where
         .map_err(unanswered)?
         .map_err(WayOutError::Broken)?;
     let status = answer.status();
+    let headers = answer.headers().clone();
 
     let reading = timeout_at(deadline, to_bytes(Body::new(answer.into_body()), largest));
 
@@ -361,7 +363,11 @@ where
             .map_err(|source| WayOutError::UnreadableAnswer { largest, source })
     });
 
-    Ok(Answered { status, body })
+    Ok(Answered {
+        status,
+        headers,
+        body,
+    })
 }
 
 fn trusting(authorities: Arc<RootCertStore>) -> Result<TlsConnector, WayOutError> {

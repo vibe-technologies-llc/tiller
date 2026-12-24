@@ -61,6 +61,18 @@ Without nginx, `tillerd` hands `/webcam` to a camera streamer on the same comput
 "/webcam" = { port = 8080 }
 ```
 
+A relay, a smart plug or a pin can be on before a print, locked during it and off after it.
+[`docs/power.md`](docs/power.md) has every kind:
+
+```toml
+[power.printer]
+type = "shelly"
+address = "192.168.1.60"
+on_when_job_queued = true
+locked_while_printing = true
+restart_klipper_when_powered = true
+```
+
 ## Trying it on a printer, and going back
 
 `tillerd` runs in a container beside Moonraker, or in its place, and one command brings Moonraker and Mainsail back

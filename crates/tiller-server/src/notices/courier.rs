@@ -62,7 +62,7 @@ impl Courier<'_> {
             .send(letter.to, request, letter.body, LARGEST_ANSWER, self.within)
             .await;
 
-        let Answered { status, body } = match answered {
+        let Answered { status, body, .. } = match answered {
             Ok(answered) => answered,
             Err(source) => return Err(DeliveryError::NotHandedOver { host, source }),
         };

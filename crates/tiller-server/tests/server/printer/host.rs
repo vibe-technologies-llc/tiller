@@ -328,7 +328,7 @@ impl Computer {
         self.done.lock().clone()
     }
 
-    async fn does(&self, deed: &str) {
+    pub async fn does(&self, deed: &str) {
         let is_done = timeout(PATIENCE, async {
             while !self.done().iter().any(|done| done == deed) {
                 sleep(Duration::from_millis(5)).await;

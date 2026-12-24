@@ -8,7 +8,7 @@ A printer is a heater and motors in someone's home. These hold over convenience 
 - **Nothing is replayed.** `Session::closed` empties what was not sent. A person presses again.
   Reconnecting only reads: identify, list, subscribe. Calls in flight are told they were lost.
 - **Refused during a print** (`printing` or `paused`): updates, reboot, shutdown, restarting Klipper or
-  its service, rolling over Klipper's log, restoring a store, switching off a power device marked `locked_while_printing`. The
+  its service, rolling over Klipper's log, restoring a store, switching a power device marked `locked_while_printing`, also for a macro that says `force`. The
   server decides, not the button, through `print().refuse_if_on()`. So is starting
   another print. The emergency stop, cancelling and `FIRMWARE_RESTART` after a shutdown stay allowed.
 - **`SAVE_CONFIG` restarts Klipper, which does so even during a print.** What we build saves only through
@@ -24,7 +24,9 @@ A printer is a heater and motors in someone's home. These hold over convenience 
   complete and nothing else happened since. After anything else it pauses, says why, and waits for a person
   (`server.md`, "The job queue"). So does a queue from before `tillerd` started again. `automatic_transition`,
   `load_on_startup` and `queue_gcode_uploads` are off by default.
-- **Power asked for by a macro during a print waits for its end**, since a macro at the end of a file runs while Klipper
+- **A print that waits for its power never starts late** (`power.md`): it is sent only once Klipper is ready within a minute and nobody
+  stopped, cancelled, restarted, sent a command or switched the device off since.
+- **Power asked for by a macro during a print waits for its end**, the computer's as that of a locked device, since a macro at the end of a file runs while Klipper
   still says `printing`. The console says so. It is done once the print is complete, cancelled or reset and
   `Limits::rest_before_power` has passed, in which the last moves are made. Any other print, a failed one, Klipper going away or
   shutting down, and `Limits::power_waits_for_a_print` call it off, and so does a person with one press at the print

@@ -93,6 +93,7 @@ pub async fn picture_of(
         Answered {
             status: StatusCode::OK,
             body,
+            ..
         } => body.ok(),
         Answered { .. } => None,
     }

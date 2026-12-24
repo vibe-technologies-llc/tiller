@@ -14,7 +14,7 @@ use crate::{
         history::HistoryChange,
         job_queue::JobQueueChange,
         machine::{ProcStatUpdate, ServiceStates, Throttled},
-        power::WaitingPower,
+        power::{PowerDevice, WaitingPower},
         timelapse::TimelapseEvent,
         webcams::WebcamList,
     },
@@ -39,6 +39,7 @@ pub enum Notification {
     WebcamsChanged { list: WebcamList },
     CamerasChanged { change: CamerasChanged },
     WaitingPowerChanged { now: WaitingPower },
+    PowerChanged { device: PowerDevice },
     FileChecked { check: FileChecked },
     Timelapse { event: TimelapseEvent },
     AgentEvent { event: AgentEvent },
@@ -77,6 +78,7 @@ const CPU_THROTTLED: &str = "notify_cpu_throttled";
 const SERVICE_STATE_CHANGED: &str = "notify_service_state_changed";
 const WEBCAMS_CHANGED: &str = "notify_webcams_changed";
 const CAMERAS_CHANGED: &str = "notify_tiller_cameras_changed";
+const POWER_CHANGED: &str = "notify_power_changed";
 const WAITING_POWER_CHANGED: &str = "notify_tiller_power_waiting_changed";
 const FILE_CHECKED: &str = "notify_tiller_file_checked";
 const TIMELAPSE_EVENT: &str = "notify_timelapse_event";
@@ -149,6 +151,10 @@ impl Notification {
                 now: argument(method, &params, 0)?,
             },
 
+            POWER_CHANGED => Self::PowerChanged {
+                device: argument(method, &params, 0)?,
+            },
+
             FILE_CHECKED => Self::FileChecked {
                 check: argument(method, &params, 0)?,
             },
@@ -199,6 +205,7 @@ impl Notification {
             Self::WebcamsChanged { .. } => WEBCAMS_CHANGED,
             Self::CamerasChanged { .. } => CAMERAS_CHANGED,
             Self::WaitingPowerChanged { .. } => WAITING_POWER_CHANGED,
+            Self::PowerChanged { .. } => POWER_CHANGED,
             Self::FileChecked { .. } => FILE_CHECKED,
             Self::Timelapse { .. } => TIMELAPSE_EVENT,
             Self::AgentEvent { .. } => AGENT_EVENT,
@@ -228,6 +235,7 @@ impl Notification {
             Self::WebcamsChanged { list } => json!([list]),
             Self::CamerasChanged { change } => json!([change]),
             Self::WaitingPowerChanged { now } => json!([now]),
+            Self::PowerChanged { device } => json!([device]),
             Self::FileChecked { check } => json!([check]),
             Self::Timelapse { event } => json!([event]),
             Self::AgentEvent { event } => json!([event]),
@@ -292,6 +300,7 @@ mod tests {
                         change: PowerChange::Shutdown,
                         filename: "parts/benchy.gcode".to_owned(),
                     }),
+                    devices: Vec::new(),
                 },
             },
             Notification::FileChecked {
@@ -349,6 +358,15 @@ mod tests {
                         "source": "moonlight",
                         "feed": "moonlight"
                     }]
+                }]),
+            ),
+            (
+                POWER_CHANGED,
+                json!([{
+                    "device": "printer",
+                    "status": "on",
+                    "locked_while_printing": false,
+                    "type": "gpio"
                 }]),
             ),
             (

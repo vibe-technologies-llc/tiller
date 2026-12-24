@@ -135,6 +135,7 @@ pub async fn enqueue(
         .await?;
 
     let now = app.host().now().unix;
+    let is_a_job_queued = !found.is_empty();
     let jobs = found
         .into_iter()
         .zip(names)
@@ -153,7 +154,13 @@ pub async fn enqueue(
         let a_print_goes_on = what_the_printer_does(app) == Printer::Busy;
 
         queue.add(jobs, reset, a_print_goes_on, now)
-    })
+    })?;
+
+    if is_a_job_queued {
+        app.power().a_job_is_queued();
+    }
+
+    Ok(())
 }
 
 pub fn what_the_printer_does(app: &App) -> Printer {
