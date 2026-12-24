@@ -4,7 +4,7 @@ use tiller_client::{FilePath, Page};
 use crate::{
     appearance::Appearance,
     banner::Banner,
-    browser::host,
+    browser::{Uncovered, follow_the_uncovered, host},
     controls::{Confirmation, Controls},
     header::Header,
     link::{Feed, Link},
@@ -30,6 +30,7 @@ pub fn App() -> impl IntoView {
     let router = Router::start();
     let open_dialogs = OpenDialogs::default();
     let pane = Pane::new();
+    let uncovered = follow_the_uncovered();
     let viewer = ViewerDesk::new(link).goes_on_by_itself();
 
     listen_for_the_stop_key(link);
@@ -70,7 +71,11 @@ pub fn App() -> impl IntoView {
     });
 
     view! {
-        <div class="shell" style=move || appearance.css()>
+        <div
+            class="shell"
+            style=move || appearance.css() + &uncovered.get().map_or_default(Uncovered::css)
+            data-low=move || uncovered.get().is_some_and(Uncovered::is_low)
+        >
             <Header printer_name />
             <div class="behind-dialogs" inert=move || open_dialogs.cover_the_page()>
                 <Navigation />

@@ -578,12 +578,21 @@ fn FileParts() -> impl IntoView {
         }
     };
 
-    view! {
-        <Card title="Files">
+    let lines = move || {
+        view! {
             <div class="files-shown" role="list">
                 {line("Brackets", FileKind::Folder, false, None)}
                 {line("benchy.gcode", FileKind::Gcode, true, Some(("Finished", Tone::Good)))}
                 {line("printer.cfg", FileKind::Other, false, Some(("Failed", Tone::Danger)))}
+            </div>
+        }
+    };
+
+    view! {
+        <Card title="Files">
+            <div class="files-table" data-narrow=true>{lines()}</div>
+            <div class="showcase-wide">
+                <div class="files-table">{lines()}</div>
             </div>
             <SendingList list on_call_off=|_| {} />
             <div class="cluster">
@@ -709,7 +718,7 @@ fn Queued() -> impl IntoView {
                     {lines()}
                 </div>
             </div>
-            <div class="queue-wide">
+            <div class="showcase-wide">
                 <div class="queue-table files-table">
                     <div class="files-list" role="list" style="--row:56px;--rows:3">
                         {lines()}

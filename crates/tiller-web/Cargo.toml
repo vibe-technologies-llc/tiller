@@ -70,6 +70,7 @@ web-sys = {
         "Selection",
         "Storage",
         "Url",
+        "VisualViewport",
         "WebSocket",
         "WheelEvent",
         "Window",

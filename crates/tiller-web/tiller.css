@@ -1118,6 +1118,10 @@ button.row:hover {
   font-size: 13px;
 }
 
+.row-words.number {
+  white-space: pre-wrap;
+}
+
 .backdrop {
   position: absolute;
   z-index: 10;
@@ -2568,6 +2572,10 @@ button.row:hover {
   border-top: 1px solid var(--border);
 }
 
+.files-table[data-narrow] .files-shown > .file {
+  height: 68px;
+}
+
 .files-list > .file:hover {
   background: var(--hover);
 }
@@ -3388,11 +3396,11 @@ button.row:hover {
   height: 20px;
 }
 
-.queue-wide {
+.showcase-wide {
   overflow-x: auto;
 }
 
-.queue-wide > .queue-table {
+.showcase-wide > .files-table {
   width: 900px;
 }
 
@@ -3715,7 +3723,7 @@ button.row:hover {
   bottom: calc(100% + 4px);
   left: 0;
   max-height: min(328px, 40vh);
-  max-height: min(328px, 40dvh);
+  max-height: min(328px, calc(var(--uncovered, 100dvh) * 0.4));
   padding: 4px;
   overflow-y: auto;
   border: 1px solid var(--border);
@@ -4662,11 +4670,13 @@ p.film-reel {
 
   .chosen-tools .filters-end .button {
     gap: 6px;
-    padding: 0 8px;
+    padding: 0 6px;
     font-size: 13px;
   }
 
   .chosen-tools .filters-end {
+    flex-wrap: wrap;
+    gap: 4px;
     width: 100%;
     margin: 0;
   }
@@ -4878,6 +4888,16 @@ p.film-reel {
 @media (max-width: 599px) and (max-height: 480px) {
   .shell:has(.command-field:focus) :is(.navigation, .console-head, .header-heaters) {
     display: none;
+  }
+}
+
+@media (max-width: 599px) {
+  .shell[data-low]:has(.command-field:focus) :is(.navigation, .console-head, .header-heaters) {
+    display: none;
+  }
+
+  .shell[data-low]:has(.command-field:focus) .console {
+    min-height: 0;
   }
 }
 

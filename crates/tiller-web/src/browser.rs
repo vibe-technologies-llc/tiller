@@ -23,6 +23,7 @@ mod stream;
 #[path = "browser/pretend_stream.rs"]
 mod stream;
 mod surroundings;
+mod uncovered;
 
 use std::time::Duration;
 
@@ -43,6 +44,7 @@ pub use self::{
     small_file::{read_a_small_file, save_as_a_file},
     stream::{CallOff, Stream, let_the_page_live},
     surroundings::{dress_the_page, goes_dark},
+    uncovered::{Uncovered, follow_the_uncovered},
 };
 
 const SECOND: Duration = Duration::from_secs(1);

@@ -73,9 +73,10 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[S] The dashboard before its layout is read.** Until the settings were read, both apps draw the usual layout, so an owner's own jumps into
   place on each load. `Look` already remembers the theme for this. **Done when** a dashboard laid out by its owner opens as it was
   last seen, and one changed elsewhere meanwhile follows once it is read.
-- **[S] The console above an iPhone's keyboard.** Safari ignores `interactive-widget`, so the keyboard covers the line until the
-  page is scrolled by hand. Follow `visualViewport` in the shell. **Done when** the line and the stop are both in sight over
-  the open keyboard of an iPhone.
+- **[S] The console above an iPhone's keyboard, seen on one.** The shell follows `visualViewport` (`web.md`), tried only with a
+  pretended one in Firefox. **Done when**, with the owner present, an iPhone in Safari shows the console's line with its newest
+  lines and the stop above the open keyboard, also after the page was dragged, a temperature field low on the dashboard stays in
+  sight, closing the keyboard gives the whole page back, and pinching does not squeeze it.
 - **[L] The G-code editor.** Over `tiller_gcode::language` (`gcode-language.md`) and `tiller_gcode::check`
   (`gcode-check.md`): highlighting, formatting, what the instruction, parameter or feature under the cursor means, the
   search by meaning with a press that puts the instruction in, the printer's own macros among them. Mistakes are marked
@@ -111,8 +112,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[S] A printer's theme changed elsewhere.** An open desktop app was seen to keep the old theme of a printer after the website had
   changed it, until it was started again. **Done when** a test changes it beside an open app of either kind and the app follows, or a
   rule says why not.
-- **[S] The page of parts on a phone.** The website's page of parts, `cargo xtask web debug`, is wider than a phone because of its card of
-  files. **Done when** it does not scroll sideways at 360 pixels, and neither does the files page itself.
 - **[S] A printer that moved.** The desktop app keeps the IP address it found a printer under, and a router may give that to another. The
   `uuid` in the announcement tells it again. **Done when** a saved printer announced under a new address is offered as the same one,
   and never changed without a press.

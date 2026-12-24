@@ -15,7 +15,8 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
 
 - **It talks to the host it was loaded from**, over one WebSocket carrying a `Session`.
 - **Layouts work from 360 px up.** The sidebar becomes a bar at the bottom on a phone, and touch targets
-  are at least 44 px there.
+  are at least 44 px there. Nothing scrolls the page sideways: what is wider scrolls inside a box of its own, and words of
+  `.number`, which keeps its spaces, are let wrap where they are a sentence.
 - **Colours come from the theme's CSS variables**, never written in `tiller.css`. The one exception is
   `body`'s background, seen before the wasm has run.
 - **`cargo xtask web debug`** builds with debug assertions, which adds `/parts`: every part in every state. A new
@@ -114,6 +115,11 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
 - **The console fills the page's height**, so its line stays above the keyboard: `interactive-widget=resizes-content` lets the
   page shrink with it, and on a low phone the navigation, the heaters and the filters give way while the line has the
   focus. The stop stays.
+- **Safari leaves the page its height under the keyboard**, so there the shell takes the height and the place of
+  `visualViewport` (`browser/uncovered.rs`), and only while that is lower than the layout viewport and not pinched. No media
+  query hears of it: the shell is marked `data-low`, at the same height, for the rules of a low phone, and carries
+  `--uncovered` for what would be a share of `dvh`. The focused field is scrolled into sight again after a change of height,
+  since the shell moves under Safari's own scroll.
 - **`Log` keeps the read line in place itself** (`log/place.rs`), with `overflow-anchor: none`: Safari anchors nothing, and
   two of them would correct each other. It moves once before a frame is drawn, and compares with the height it moved at
   last, so that lines not yet scrolled to are not taken for somebody reading.
