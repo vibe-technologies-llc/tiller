@@ -9,7 +9,7 @@ use std::rc::Rc;
 use gpui::{App, Task};
 use tiller_link::Address;
 
-use crate::error::DesktopError;
+use crate::error::{DesktopError, tell};
 
 pub type Errand<T> = Task<Result<T, DesktopError>>;
 
@@ -67,6 +67,22 @@ impl Entry {
             Kind::Pass => format!("{name} (Cloudflare)"),
         }
     }
+}
+
+pub fn carry(vault: Rc<dyn Vault>, from: Entry, to: Entry, name: String, cx: &App) -> Errand<bool> {
+    cx.spawn(async move |cx| {
+        let Some(secret) = cx.update(|cx| vault.read(&from, cx)).await? else {
+            return Ok(false);
+        };
+
+        cx.update(|cx| vault.write(&to, &name, secret, cx)).await?;
+
+        if let Err(problem) = cx.update(|cx| vault.forget(&from, cx)).await {
+            tell(&problem);
+        }
+
+        Ok(true)
+    })
 }
 
 pub fn of_this_system() -> Rc<dyn Vault> {

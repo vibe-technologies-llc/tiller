@@ -10,12 +10,12 @@ use tiller_link::{Address, LinkError};
 use crate::{
     checking::{Verdict, check},
     connection::Destination,
-    desk::{Desk, NewPrinter},
+    desk::{Desk, MovedPrinter, NewPrinter},
     error::tell,
     lookout::{Sighting, look_out},
     ui::{
         cloudflare::{CloudflareEvent, SigningInAway},
-        found::{Found, FoundPrinter},
+        found::{Found, FoundPrinter, Known},
         key_form::{KeyForm, KeyFormEvent},
         parts::{
             button::{Button, Look},
@@ -178,6 +178,8 @@ impl Adding {
                 Sighting::Leaves(id) => nearby.leaves(id),
             }
 
+            self.desk
+                .update(cx, |desk, cx| desk.learn_announced(nearby, cx));
             cx.notify();
         }
     }
@@ -200,6 +202,12 @@ impl Adding {
         self.submit(window, cx);
     }
 
+    fn use_the_new_address(&mut self, moved: MovedPrinter, cx: &mut Context<Self>) {
+        self.desk
+            .update(cx, |desk, cx| desk.use_the_new_address(moved, cx));
+        cx.emit(AddingEvent::Added);
+    }
+
     fn found(&self, cx: &Context<Self>) -> Option<Found> {
         let Search::UnderWay {
             nearby,
@@ -210,19 +218,41 @@ impl Adding {
         };
         let desk = self.desk.read(cx);
         let form = cx.entity();
+        let moving = form.clone();
 
-        let printers = nearby.printers().into_iter().map(|printer| FoundPrinter {
-            is_added: printer
-                .address
-                .parse()
-                .is_ok_and(|address| desk.is_known(&address).is_some()),
-            printer: printer.clone(),
+        let moved = desk
+            .printers()
+            .iter()
+            .filter_map(|saved| desk.where_now(saved, nearby))
+            .collect::<Vec<_>>();
+        let printers = nearby.printers().into_iter().map(|printer| {
+            let address = printer.address.parse::<Address>().ok();
+            let known = match moved
+                .iter()
+                .find(|moved| Some(&moved.to) == address.as_ref())
+            {
+                Some(moved) => Known::Moved(moved.clone()),
+
+                None if address.is_some_and(|address| desk.is_known(&address).is_some()) => {
+                    Known::Added
+                }
+
+                None => Known::No,
+            };
+
+            FoundPrinter {
+                printer: printer.clone(),
+                known,
+            }
         });
 
         Some(Found::new(
             printers.collect(),
             *has_looked_a_while,
             move |address, window, cx| form.update(cx, |form, cx| form.pick(address, window, cx)),
+            move |moved, _, cx| {
+                moving.update(cx, |form, cx| form.use_the_new_address(moved.clone(), cx));
+            },
         ))
     }
 
@@ -464,7 +494,13 @@ impl Adding {
             address,
         };
 
-        self.desk.update(cx, |desk, cx| desk.add(added, cx));
+        self.desk.update(cx, |desk, cx| {
+            desk.add(added, cx);
+
+            if let Search::UnderWay { nearby, .. } = &self.search {
+                desk.learn_announced(nearby, cx);
+            }
+        });
         cx.emit(AddingEvent::Added);
     }
 

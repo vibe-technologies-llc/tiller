@@ -6,7 +6,7 @@ use tiller_link::{Address, LinkError};
 
 use crate::error::DesktopError;
 
-const SUPPORTED: u32 = 6;
+const SUPPORTED: u32 = 7;
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 pub struct Preferences {
@@ -47,6 +47,10 @@ pub struct SavedPrinter {
     pub has_pass: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub likeness: Option<Likeness>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub uuid: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub declined_move: Option<SavedAddress>,
     #[serde(default, skip_serializing_if = "Allowed::is_usual")]
     pub assistant: Allowed,
     #[serde(default, skip_serializing_if = "is_false")]
@@ -120,6 +124,8 @@ impl SavedPrinter {
             has_key: false,
             has_pass: false,
             likeness: None,
+            uuid: None,
+            declined_move: None,
             assistant: Allowed::default(),
             assistant_gcode: false,
         }
@@ -337,7 +343,7 @@ address = "https://prints.example/voron"
 
         let written = preferences.write().unwrap();
 
-        assert!(written.starts_with("version = 6\n"));
+        assert!(written.starts_with("version = 7\n"));
         assert_eq!(read(&written).unwrap(), preferences);
     }
 
@@ -364,6 +370,23 @@ address = "https://prints.example/voron"
     }
 
     #[test]
+    fn a_file_of_the_sixth_version_knows_no_uuid_and_one_learned_is_kept() {
+        let mut preferences = read(&FIRST_VERSION.replace("version = 1", "version = 6")).unwrap();
+
+        assert!(
+            preferences
+                .printers
+                .iter()
+                .all(|printer| { printer.uuid.is_none() && printer.declined_move.is_none() })
+        );
+
+        preferences.printers[0].uuid = Some("4f2a".to_owned());
+        preferences.printers[0].declined_move = Some(SavedAddress("192.168.1.40".parse().unwrap()));
+
+        assert_eq!(read(&preferences.write().unwrap()).unwrap(), preferences);
+    }
+
+    #[test]
     fn what_is_missing_or_unknown_falls_back_without_losing_the_printers() {
         let sparse = read(
             "version = 1\npage = \"telescope\"\n[[printers]]\nname = \"A\"\naddress = \"a.local\"\n",
@@ -377,10 +400,10 @@ address = "https://prints.example/voron"
     #[test]
     fn a_newer_file_and_one_that_is_not_ours_are_told_apart() {
         assert!(matches!(
-            read("version = 7\n[[printers]]\nname = 4\n"),
+            read("version = 8\n[[printers]]\nname = 4\n"),
             Err(DesktopError::NewerSettings {
-                found: 7,
-                supported: 6,
+                found: 8,
+                supported: 7,
                 ..
             })
         ));

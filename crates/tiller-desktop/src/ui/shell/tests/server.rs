@@ -22,6 +22,7 @@ pub const KEY: &str = "0f1e2d3c4b5a69788796a5b4c3d2e1f0";
 pub const PASSWORD: &str = "correct horse";
 pub const PASS: &str = "refresh-";
 
+pub const NETWORK_CARD: &str = "d8:3a:dd:00:00:01";
 const UNAUTHORIZED: &str = "Unauthorized";
 
 const FILE_ASKED_FOR: &[u8] = b"GET /server/files/";
@@ -82,6 +83,7 @@ struct Printer {
     refusal: Option<(&'static str, &'static str)>,
     host: Option<&'static str>,
     forces_logins: bool,
+    network_card: &'static str,
     sign_ins: usize,
     heard: Vec<String>,
     prints: Vec<Value>,
@@ -349,7 +351,7 @@ impl Printer {
         }
 
         json!({"system_info": {"network": {"eth0": {
-            "mac_address": "d8:3a:dd:00:00:01",
+            "mac_address": self.network_card,
             "ip_addresses": [
                 {"family": "ipv4", "address": "192.168.1.20", "is_link_local": false}
             ]
@@ -558,6 +560,7 @@ impl Server {
             refusal: None,
             host: None,
             forces_logins: false,
+            network_card: NETWORK_CARD,
             sign_ins: 0,
             heard: Vec::new(),
             prints: Vec::new(),
@@ -796,6 +799,10 @@ impl Server {
 
         server.printer.lock().forces_logins = true;
         server
+    }
+
+    pub fn has_another_network_card(&self) {
+        self.printer.lock().network_card = "dc:a6:32:00:00:09";
     }
 
     pub fn force_logins(&self) {

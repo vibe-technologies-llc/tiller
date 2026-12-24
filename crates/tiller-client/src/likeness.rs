@@ -30,6 +30,17 @@ impl Likeness {
         }
     }
 
+    pub(crate) fn shows(&self, known: &Self) -> bool {
+        if !self.hardware.is_empty() && !known.hardware.is_empty() {
+            return !self.hardware.is_disjoint(&known.hardware);
+        }
+
+        self.hostname
+            .as_ref()
+            .zip(known.hostname.as_ref())
+            .is_some_and(|(seen, ours)| seen.eq_ignore_ascii_case(ours))
+    }
+
     pub(crate) fn hardware_of(system: &SystemInfo) -> BTreeSet<String> {
         system
             .network
@@ -78,5 +89,8 @@ mod tests {
         assert!(ours.may_be(&likeness(Some("VORON"), &[])));
         assert!(!ours.may_be(&likeness(Some("ender"), &[])));
         assert!(ours.may_be(&Likeness::default()));
+        assert!(likeness(Some("VORON"), &[]).shows(&ours));
+        assert!(!Likeness::default().shows(&ours));
+        assert!(!ours.shows(&Likeness::default()));
     }
 }

@@ -9,20 +9,22 @@ use std::{
 
 use gpui::{App, AppContext as _, Context, Entity, EventEmitter, Subscription, Task};
 use tiller_client::{
-    CloudflarePass, Credential, FileLayout, Look, Notice, Page, Place, Session, SigningIn, Topic,
-    Units, format,
+    CloudflarePass, Credential, FileLayout, Look, Nearby, Notice, Page, Place, Relocation, Session,
+    SigningIn, Staying, TheKey, Topic, Units, format,
 };
-use tiller_link::{Address, LinkError, PassNews};
+use tiller_link::{Address, LinkError, LookOver, PassNews, Seen, Standing};
 
 use crate::{
     connection::{Connection, Destination, Heard, Moved},
     error::{DesktopError, tell},
+    lookout::{Sighting, look_out},
     memory::Memory,
     preferences::{Allowed, SavedAddress, SavedPrinter, WindowSize},
-    vault::{Entry, Errand, Vault},
+    vault::{Entry, Errand, Kind, Vault, carry},
 };
 
 const SAVED_AFTER: Duration = Duration::from_millis(400);
+const ANSWERS_WITHIN: Duration = Duration::from_secs(5);
 const NOT_REMEMBERED: &str = "Changes made now are forgotten when tiller closes.";
 
 const KEPT_UNTIL_CLOSING: &str = "tiller uses the key until it closes, and asks for it again after \
@@ -43,6 +45,8 @@ pub struct Desk {
     is_setting_klipper_up: bool,
     problem: Option<Arc<LinkError>>,
     untold: Vec<Notice>,
+    looking: Option<Looking>,
+    moving: Option<Task<()>>,
     saving: Task<()>,
     _quitting: Subscription,
 }
@@ -72,6 +76,18 @@ pub struct OtherWay {
     pub place: Place,
 }
 
+struct Looking {
+    nearby: Nearby,
+    _task: Task<()>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MovedPrinter {
+    pub printer: Address,
+    pub name: String,
+    pub to: Address,
+}
+
 impl EventEmitter<Notice> for Desk {}
 
 impl Desk {
@@ -98,6 +114,8 @@ impl Desk {
             is_setting_klipper_up: false,
             problem: None,
             untold: unread.iter().map(settings_problem).collect(),
+            looking: None,
+            moving: None,
             saving: Task::ready(()),
             _quitting: quitting,
         };
@@ -166,6 +184,308 @@ impl Desk {
             .is_some_and(|SavedAddress(declined)| *declined == address);
 
         (!is_declined && address != printer.address.0).then_some(OtherWay { address, place })
+    }
+
+    pub fn moved_printer(&self) -> Option<MovedPrinter> {
+        let looking = self.looking.as_ref()?;
+
+        self.where_now(self.shown()?, &looking.nearby)
+    }
+
+    pub fn where_now(&self, printer: &SavedPrinter, nearby: &Nearby) -> Option<MovedPrinter> {
+        let from = printer.at_home()?.plain_socket()?;
+        let found = nearby.moved(printer.uuid.as_deref()?, from)?;
+        let to: Address = found.address.parse().ok()?;
+
+        let is_declined = printer
+            .declined_move
+            .as_ref()
+            .is_some_and(|SavedAddress(declined)| *declined == to);
+
+        (!is_declined && self.is_known(&to).is_none()).then(|| MovedPrinter {
+            printer: printer.address.0.clone(),
+            name: printer.name.clone(),
+            to,
+        })
+    }
+
+    pub fn is_moving(&self) -> bool {
+        self.moving.is_some()
+    }
+
+    pub fn learn_announced(&mut self, nearby: &Nearby, cx: &mut Context<Self>) {
+        let answering_at_home = self.connection.as_ref().and_then(|connection| {
+            let connection = connection.read(cx);
+
+            matches!(connection.standing(), Standing::Connected(Place::Home))
+                .then(|| connection.address().clone())
+        });
+        let mut has_learned = false;
+
+        for printer in &mut self.memory.preferences.printers {
+            let announced = printer
+                .at_home()
+                .and_then(Address::plain_socket)
+                .and_then(|socket| nearby.uuid_at(socket));
+            let may_replace = answering_at_home.as_ref() == Some(&printer.address.0);
+
+            if let Some(uuid) = announced
+                && printer.uuid.as_deref() != Some(uuid)
+                && (printer.uuid.is_none() || may_replace)
+            {
+                printer.uuid = Some(uuid.to_owned());
+                has_learned = true;
+            }
+        }
+
+        if has_learned {
+            self.save(cx);
+            cx.notify();
+        }
+    }
+
+    pub fn use_the_new_address(&mut self, moved: MovedPrinter, cx: &mut Context<Self>) {
+        let Some(printer) = self.memory.preferences.printer_at(&moved.printer) else {
+            return;
+        };
+        let from = printer.at_home().cloned();
+        let known = printer.likeness.clone().unwrap_or_default();
+
+        let looking = LookOver::start(moved.to.clone(), known, ANSWERS_WITHIN);
+
+        self.moving = Some(cx.spawn(async move |this, cx| {
+            let seen = match looking {
+                Ok(looking) => looking.finish().await,
+                Err(problem) => Err(problem),
+            };
+
+            let _the_app_may_be_gone = this.update(cx, |desk, cx| {
+                desk.looked_over(&moved, from.as_ref(), seen, cx);
+            });
+        }));
+        cx.notify();
+    }
+
+    pub fn decline_the_new_address(&mut self, moved: MovedPrinter, cx: &mut Context<Self>) {
+        if let Some(printer) = self.memory.preferences.printer_at_mut(&moved.printer) {
+            printer.declined_move = Some(SavedAddress(moved.to));
+            self.save(cx);
+            cx.notify();
+        }
+    }
+
+    fn looked_over(
+        &mut self,
+        moved: &MovedPrinter,
+        from: Option<&Address>,
+        seen: Result<Seen, LinkError>,
+        cx: &mut Context<Self>,
+    ) {
+        self.moving = None;
+        cx.notify();
+
+        let still_there = self
+            .memory
+            .preferences
+            .printer_at(&moved.printer)
+            .filter(|printer| printer.at_home() == from);
+        let Some(printer) = still_there else {
+            return;
+        };
+
+        if self.is_known(&moved.to).is_some() {
+            return;
+        }
+
+        let judged = match seen {
+            Ok(Seen { verdict, is_proven }) => Relocation::judge(
+                verdict,
+                is_proven,
+                self.has_a_key_for(printer),
+                self.has_a_pass_for(printer),
+            ),
+
+            Err(problem) => {
+                tell(&DesktopError::NewAddressNotReached(problem));
+                Err(Staying::Unanswered)
+            }
+        };
+
+        match judged {
+            Ok(the_key) => self.relocate(moved, the_key, cx),
+
+            Err(staying) => cx.emit(Notice {
+                title: Relocation::NOT_CHANGED.to_owned(),
+                words: staying.words(&moved.name, &moved.to.to_string()),
+            }),
+        }
+    }
+
+    fn relocate(&mut self, moved: &MovedPrinter, the_key: TheKey, cx: &mut Context<Self>) {
+        let MovedPrinter {
+            printer: old, to, ..
+        } = moved;
+        let Some(printer) = self.memory.preferences.printer_at(old) else {
+            return;
+        };
+        let is_outside = printer.is_outside;
+        let name = printer.name.clone();
+        let kept = [
+            (self.has_a_key_for(printer)).then_some(Kind::Key),
+            (self.has_a_pass_for(printer)).then_some(Kind::Pass),
+        ];
+
+        let held = self.keys.remove(old);
+        let new = if is_outside { old } else { to };
+
+        if the_key == TheKey::AtOnce
+            && let Some(credential) = held
+        {
+            self.keys.insert(new.clone(), credential);
+        }
+
+        if let Some(printer) = self.memory.preferences.printer_at_mut(old) {
+            printer.declined_move = None;
+
+            if is_outside {
+                printer.other = Some(SavedAddress(to.clone()));
+            } else {
+                printer.address = SavedAddress(to.clone());
+            }
+        }
+
+        if !is_outside {
+            if self.memory.preferences.shown == Some(SavedAddress(old.clone())) {
+                self.memory.preferences.shown = Some(SavedAddress(to.clone()));
+            }
+
+            if let Some(pass) = self.passes.remove(old) {
+                self.passes.insert(to.clone(), pass);
+            }
+
+            self.refused_keys.remove(old);
+
+            for kind in kept.into_iter().flatten() {
+                self.carry_along(kind, old, to, name.clone(), cx);
+            }
+        }
+
+        self.save(cx);
+        self.connect_anew(cx);
+    }
+
+    fn carry_along(
+        &mut self,
+        kind: Kind,
+        old: &Address,
+        new: &Address,
+        name: String,
+        cx: &mut Context<Self>,
+    ) {
+        let entry = |address: &Address| Entry {
+            address: address.clone(),
+            kind,
+        };
+        let (from, to) = (entry(old), entry(new));
+        let vault = Rc::clone(&self.vault);
+        let new = new.clone();
+
+        self.run_an_errand(
+            move |_, cx| carry(vault, from, to, name, cx),
+            move |desk, carried, cx| {
+                let is_kept = matches!(carried, Ok(true));
+
+                if let Some(printer) = desk.memory.preferences.printer_at_mut(&new) {
+                    match kind {
+                        Kind::Key => printer.has_key = is_kept,
+                        Kind::Pass => printer.has_pass = is_kept,
+                    }
+
+                    desk.save(cx);
+                    cx.notify();
+                }
+
+                if let Err(problem) = carried {
+                    tell(&problem);
+
+                    let title = match kind {
+                        Kind::Key => Relocation::KEY_LEFT_BEHIND,
+                        Kind::Pass => Relocation::PASS_LEFT_BEHIND,
+                    };
+
+                    cx.emit(Notice {
+                        title: title.to_owned(),
+                        words: Relocation::left_behind(&format::sentence(&problem.to_string())),
+                    });
+                }
+            },
+            cx,
+        );
+    }
+
+    fn mind_the_lookout(&mut self, connection: &Entity<Connection>, cx: &mut Context<Self>) {
+        if self.connection.as_ref() != Some(connection) {
+            return;
+        }
+
+        match connection.read(cx).standing() {
+            Standing::Waiting { .. } | Standing::Connected(Place::Away) => {
+                let may_move = self.shown().is_some_and(|printer| {
+                    printer.uuid.is_some()
+                        && printer.at_home().and_then(Address::plain_socket).is_some()
+                });
+
+                if may_move && self.looking.is_none() {
+                    self.looking = Some(Looking {
+                        nearby: Nearby::default(),
+                        _task: Self::listen_for_printers(cx),
+                    });
+                }
+            }
+
+            Standing::Connected(Place::Home) => {
+                if self.looking.take().is_some() {
+                    cx.notify();
+                }
+            }
+
+            Standing::Connecting { .. } | Standing::Closed => {}
+        }
+    }
+
+    fn listen_for_printers(cx: &mut Context<Self>) -> Task<()> {
+        let starting = look_out(cx);
+
+        cx.spawn(async move |this, cx| {
+            let lookout = match starting.await {
+                Ok(lookout) => lookout,
+                Err(problem) => return tell(&problem),
+            };
+
+            while let Some(sighting) = lookout.next().await {
+                let noted = this.update(cx, |desk, cx| desk.sees(&sighting, cx));
+
+                if noted.is_err() {
+                    return;
+                }
+            }
+        })
+    }
+
+    fn sees(&mut self, sighting: &Sighting, cx: &mut Context<Self>) {
+        let Some(looking) = &mut self.looking else {
+            return;
+        };
+
+        match sighting {
+            Sighting::Appears(announced) => looking.nearby.appears(announced),
+            Sighting::Leaves(id) => looking.nearby.leaves(id),
+        }
+
+        let nearby = looking.nearby.clone();
+
+        self.learn_announced(&nearby, cx);
+        cx.notify();
     }
 
     pub fn has_a_key_for(&self, printer: &SavedPrinter) -> bool {
@@ -545,6 +865,7 @@ impl Desk {
             self.problem = None;
             self.search = Search::default();
             self.pass_search = Search::default();
+            self.looking = None;
 
             if let Some(printer) = shown {
                 match self.destination_of(&printer.address.0).open() {
@@ -567,6 +888,7 @@ impl Desk {
                         .detach();
                         cx.subscribe(&connection, |desk, connection, _: &Moved, cx| {
                             desk.mind_the_pass(&connection, cx);
+                            desk.mind_the_lookout(&connection, cx);
                         })
                         .detach();
                         cx.subscribe(&connection, |desk, connection, news: &PassNews, cx| {

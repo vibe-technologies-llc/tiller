@@ -1,13 +1,81 @@
 use std::net::IpAddr;
 
-use async_channel::Sender;
-use tiller_client::{Announced, Nearby};
+use tiller_client::{Announced, Credential, Nearby, Relocation};
 use tiller_link::Address;
 
-use super::*;
-use crate::lookout::{Sighting, pretend::Network};
+use super::{
+    roads::Road,
+    server::{KEY, NETWORK_CARD},
+    *,
+};
+use crate::{
+    lookout::{
+        Sighting,
+        pretend::{Air, Network},
+    },
+    vault::{Entry, Vault as _},
+};
 
 const NOBODY: &str = "192.0.2.1";
+const UUID: &str = "4f2a9c";
+const NAME: &str = "Voron";
+
+struct Gone {
+    old: Road,
+    new: Road,
+}
+
+impl Gone {
+    fn from(server: &Server) -> Self {
+        let mut old = Road::at_home(server);
+
+        old.go_away();
+
+        Self {
+            old,
+            new: Road::at_home(server),
+        }
+    }
+
+    fn saved_as(&self, cx: &mut TestAppContext, has_key: bool, more: &str) -> Bench {
+        let folder = test_folder::that_outlives_the_app(cx);
+        let vault = Pretend::default();
+        let address = self.old.address();
+
+        fs::write(
+            folder.path().join("desktop.toml"),
+            format!(
+                "version = 7\n[[printers]]\nname = \"{NAME}\"\naddress = \"{address}\"\n\
+                 has_key = {has_key}\n{more}\n\
+                 likeness = {{ hostname = \"shed\", hardware = [\"{NETWORK_CARD}\"] }}\n"
+            ),
+        )
+        .unwrap();
+
+        cx.executor().allow_parking();
+        cx.update(prepare);
+
+        if has_key {
+            let secret = Credential::ApiKey(KEY.to_owned()).to_be_kept().unwrap();
+
+            cx.update(|cx| vault.write(&Entry::key_of(&address), NAME, secret, cx))
+                .detach();
+        }
+
+        Bench::start(cx, folder, vault)
+    }
+
+    fn known(&self, cx: &mut TestAppContext, has_key: bool) -> Bench {
+        self.saved_as(cx, has_key, &format!("uuid = \"{UUID}\""))
+    }
+
+    fn is_offered(&self, network: &Air, bench: &mut Bench) {
+        announces(network, "Tiller @ shed", &self.new.address());
+        bench.until("the new address is offered", |bench| {
+            bench.shows(Relocation::USE_IT)
+        });
+    }
+}
 
 fn announced(name: &str, address: &Address) -> Announced {
     Announced {
@@ -16,13 +84,12 @@ fn announced(name: &str, address: &Address) -> Announced {
         addresses: vec![address.host().parse::<IpAddr>().unwrap()],
         port: address.port(),
         route_prefix: String::new(),
+        uuid: UUID.to_owned(),
     }
 }
 
-fn announces(network: &Sender<Sighting>, name: &str, address: &Address) {
-    let sighting = Sighting::Appears(announced(name, address));
-
-    network.send_blocking(sighting).unwrap();
+fn announces(network: &Air, name: &str, address: &Address) {
+    network.says(Sighting::Appears(announced(name, address)));
 }
 
 #[gpui::test]
@@ -40,11 +107,9 @@ fn a_printer_found_on_the_network_is_added_without_an_address_typed(cx: &mut Tes
 
     assert_eq!(server.everything_heard(), Vec::<String>::new());
 
-    network
-        .send_blocking(Sighting::Leaves(
-            "Moonraker @ attic._moonraker._tcp.local.".to_owned(),
-        ))
-        .unwrap();
+    network.says(Sighting::Leaves(
+        "Moonraker @ attic._moonraker._tcp.local.".to_owned(),
+    ));
     bench.until("the one that left is not offered", |bench| {
         !bench.shows("Add Moonraker @ attic")
     });
@@ -55,7 +120,7 @@ fn a_printer_found_on_the_network_is_added_without_an_address_typed(cx: &mut Tes
     });
 
     assert_eq!(bench.printers(), ["shed"]);
-    assert_eq!(network.receiver_count(), 1);
+    assert_eq!(network.listeners(), 0);
 }
 
 #[gpui::test]
@@ -94,6 +159,135 @@ fn without_a_way_to_look_an_address_is_typed_as_ever(cx: &mut TestAppContext) {
     bench.press("enter");
     bench.until("the printer is followed", |bench| {
         bench.phase() == Some(Phase::Live)
+    });
+}
+
+#[gpui::test]
+fn a_printer_that_moved_is_offered_and_after_a_press_followed_with_its_key(
+    cx: &mut TestAppContext,
+) {
+    let network = cx.update(Network::pretend);
+    let server = Server::that_forces_logins();
+    let moved = Gone::from(&server);
+    let mut bench = moved.known(cx, true);
+
+    moved.is_offered(&network, &mut bench);
+
+    assert!(bench.shows("moved"));
+    assert!(bench.saved().contains(&moved.old.address().to_string()));
+    assert_eq!(server.everything_heard(), Vec::<String>::new());
+
+    bench.click(Relocation::USE_IT);
+    bench.until("the printer is followed", |bench| {
+        bench.phase() == Some(Phase::Live)
+    });
+
+    let saved = bench.saved();
+
+    assert!(saved.contains(&moved.new.address().to_string()), "{saved}");
+    assert!(!saved.contains(&moved.old.address().to_string()), "{saved}");
+    assert!(saved.contains("has_key = true"), "{saved}");
+    assert!(!bench.shows("moved"));
+    assert_eq!(network.listeners(), 0);
+
+    let mut bench = bench.restart();
+
+    bench.until("the key is found under the new address", |bench| {
+        bench.phase() == Some(Phase::Live)
+    });
+}
+
+#[gpui::test]
+fn another_device_with_the_same_uuid_gets_no_key_and_changes_nothing(cx: &mut TestAppContext) {
+    let network = cx.update(Network::pretend);
+    let impostor = Server::start("ready", "standby");
+
+    impostor.has_another_network_card();
+
+    let moved = Gone::from(&impostor);
+    let mut bench = moved.known(cx, true);
+
+    moved.is_offered(&network, &mut bench);
+    bench.click(Relocation::USE_IT);
+    bench.until("the person is told", |bench| {
+        bench
+            .notices()
+            .iter()
+            .any(|notice| notice.contains("does not look like Voron"))
+    });
+
+    assert!(bench.saved().contains(&moved.old.address().to_string()));
+    assert_eq!(
+        impostor.everything_heard(),
+        ["machine.system_info", "printer.info"]
+    );
+}
+
+#[gpui::test]
+fn a_new_address_turned_down_is_not_offered_again(cx: &mut TestAppContext) {
+    let network = cx.update(Network::pretend);
+    let server = Server::start("ready", "standby");
+    let moved = Gone::from(&server);
+    let mut bench = moved.known(cx, false);
+
+    moved.is_offered(&network, &mut bench);
+    bench.click(Relocation::KEEP_THE_OLD);
+
+    assert!(!bench.shows("moved"));
+
+    let saved = bench.saved();
+
+    assert!(saved.contains("declined_move"), "{saved}");
+    assert!(saved.contains(&format!("address = \"{}\"", moved.old.address())));
+
+    let mut bench = bench.restart();
+
+    bench.until("it is looked for again", |_| network.listeners() == 1);
+
+    assert!(!bench.shows("moved"));
+    assert_eq!(server.everything_heard(), Vec::<String>::new());
+}
+
+#[gpui::test]
+fn the_list_of_found_printers_offers_the_new_address_of_a_saved_one(cx: &mut TestAppContext) {
+    let network = cx.update(Network::pretend);
+    let server = Server::start("ready", "standby");
+    let moved = Gone::from(&server);
+    let mut bench = moved.known(cx, false);
+
+    moved.is_offered(&network, &mut bench);
+    bench.click("Printers");
+    bench.click("Add a printer");
+    bench.until("the line says which printer it is", |bench| {
+        bench.shows("Use that address for Voron")
+    });
+
+    assert!(!bench.shows("Add Tiller @ shed"));
+
+    bench.click("Use that address for Voron");
+    bench.until("the printer is followed", |bench| {
+        bench.phase() == Some(Phase::Live)
+    });
+
+    assert_eq!(bench.printers(), [NAME]);
+    assert!(bench.saved().contains(&moved.new.address().to_string()));
+}
+
+#[gpui::test]
+fn a_printer_saved_before_learns_its_uuid_from_an_announcement_at_its_address(
+    cx: &mut TestAppContext,
+) {
+    let network = cx.update(Network::pretend);
+    let server = Server::start("ready", "standby");
+    let mut bench = Bench::live(cx, &server);
+
+    assert!(!bench.saved().contains("uuid"));
+
+    announces(&network, "Tiller @ shed", &server.address());
+    bench.click("Printers");
+    bench.click("Add a printer");
+    bench.until("it is remembered", |bench| {
+        bench.saved().contains(&format!("uuid = \"{UUID}\""))
     });
 }
 

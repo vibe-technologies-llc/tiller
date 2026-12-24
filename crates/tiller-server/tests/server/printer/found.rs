@@ -86,6 +86,7 @@ impl Browser {
                     .collect::<BTreeMap<_, _>>();
 
                 self.nearby.appears(&Announced {
+                    uuid: told["uuid"].clone(),
                     id: found.fullname.clone(),
                     name: instance_name_unescaped(&found.fullname),
                     addresses: found

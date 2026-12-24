@@ -5,6 +5,7 @@ mod error;
 mod fetch;
 mod landing;
 mod link;
+mod look_over;
 mod options;
 mod renewal;
 mod roads;
@@ -24,6 +25,7 @@ pub use self::{
     error::LinkError,
     fetch::{Errand, Fetch, Wanted},
     link::Link,
+    look_over::{LookOver, Seen},
     options::{LinkOptions, Timing},
     sign_in::SignIn,
     standing::Standing,

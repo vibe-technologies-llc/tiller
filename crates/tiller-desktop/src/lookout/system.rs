@@ -7,6 +7,7 @@ use crate::error::DesktopError;
 
 const MOONRAKER: &str = "_moonraker._tcp.local.";
 const ROUTE_PREFIX: &str = "route_prefix";
+const UUID: &str = "uuid";
 
 pub struct Lookout {
     daemon: ServiceDaemon,
@@ -34,11 +35,14 @@ impl Lookout {
                 ServiceEvent::ServiceResolved(found) => {
                     let route_prefix = found.get_property_val_str(ROUTE_PREFIX);
 
+                    let uuid = found.get_property_val_str(UUID);
+
                     return Some(Sighting::Appears(Announced {
                         name: instance_name_unescaped(&found.fullname),
                         addresses: found.addresses.iter().map(ScopedIp::to_ip_addr).collect(),
                         port: found.port,
                         route_prefix: route_prefix.unwrap_or_default().to_owned(),
+                        uuid: uuid.unwrap_or_default().to_owned(),
                         id: found.fullname,
                     }));
                 }

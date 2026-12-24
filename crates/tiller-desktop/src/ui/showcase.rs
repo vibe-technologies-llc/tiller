@@ -2,6 +2,7 @@ mod beds;
 mod checks;
 mod dashboard;
 mod files;
+mod found;
 mod machine;
 mod queue;
 mod settings;
@@ -697,6 +698,7 @@ impl Render for Showcase {
             .child(self.statistics())
             .child(prints(skin))
             .child(files::files(skin))
+            .child(found::found())
             .child(checks::checks(skin))
             .child(queue::queue(skin))
             .child(dashboard::arranged_cards(skin))

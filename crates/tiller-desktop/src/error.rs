@@ -1,6 +1,7 @@
 use std::{error::Error as StdError, io, path::PathBuf};
 
 use thiserror::Error;
+use tiller_link::LinkError;
 
 #[derive(Debug, Error)]
 pub enum DesktopError {
@@ -19,6 +20,8 @@ pub enum DesktopError {
     NotListening(#[source] io::Error),
     #[error("printers on this network cannot be looked for")]
     CannotLookForPrinters(#[source] mdns_sd::Error),
+    #[error("the printer's new address could not be asked who is there")]
+    NewAddressNotReached(#[source] LinkError),
     #[error("this system gives no random numbers")]
     NoRandomness(#[from] getrandom::Error),
     #[error("{path} could not be written, so another start would not find this window")]

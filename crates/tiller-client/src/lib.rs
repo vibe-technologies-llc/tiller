@@ -49,6 +49,7 @@ mod readable;
 mod readiness;
 mod recognition;
 mod refusal;
+mod relocation;
 mod reply;
 mod scale;
 mod session;
@@ -153,6 +154,7 @@ pub use self::{
     readiness::Readiness,
     recognition::{Recognition, Verdict},
     refusal::words_of_a_refusal,
+    relocation::{Relocation, Staying, TheKey},
     scale::{Misfit, Scale},
     session::{Known, Phase, Remembered, Session},
     settings::{

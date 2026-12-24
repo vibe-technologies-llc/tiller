@@ -1,8 +1,12 @@
-use std::{collections::BTreeMap, net::IpAddr};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    net::{IpAddr, SocketAddr},
+};
 
 use crate::{natural::by_name, readable::readable};
 
 const LONGEST_NAME: usize = 64;
+const LONGEST_UUID: usize = 64;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Announced {
@@ -11,12 +15,15 @@ pub struct Announced {
     pub addresses: Vec<IpAddr>,
     pub port: u16,
     pub route_prefix: String,
+    pub uuid: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NearbyPrinter {
     pub name: String,
     pub address: String,
+    pub uuid: Option<String>,
+    pub sockets: BTreeSet<SocketAddr>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -41,6 +48,12 @@ impl NearbyPrinter {
                 name
             },
             address,
+            uuid: told_apart_by(&announced.uuid),
+            sockets: announced
+                .addresses
+                .iter()
+                .map(|address| SocketAddr::new(*address, announced.port))
+                .collect(),
         })
     }
 }
@@ -81,6 +94,32 @@ impl Nearby {
         self.0.remove(id);
     }
 
+    pub fn uuid_at(&self, socket: SocketAddr) -> Option<&str> {
+        let mut there = self
+            .0
+            .values()
+            .filter(|printer| printer.sockets.contains(&socket))
+            .filter_map(|printer| printer.uuid.as_deref());
+
+        let first = there.next()?;
+
+        there.all(|other| other == first).then_some(first)
+    }
+
+    pub fn moved(&self, uuid: &str, from: SocketAddr) -> Option<&NearbyPrinter> {
+        let same = || {
+            self.0
+                .values()
+                .filter(|printer| printer.uuid.as_deref() == Some(uuid))
+        };
+
+        if same().any(|printer| printer.sockets.contains(&from)) {
+            return None;
+        }
+
+        same().min_by(|one, other| by_name(&one.address, &other.address))
+    }
+
     pub fn printers(&self) -> Vec<&NearbyPrinter> {
         let mut printers = self.0.values().collect::<Vec<_>>();
 
@@ -98,6 +137,14 @@ impl Nearby {
 
         listed
     }
+}
+
+fn told_apart_by(uuid: &str) -> Option<String> {
+    let is_plain = uuid
+        .bytes()
+        .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-');
+
+    (is_plain && (1..=LONGEST_UUID).contains(&uuid.len())).then(|| uuid.to_owned())
 }
 
 fn best_of(addresses: &[IpAddr]) -> Option<IpAddr> {
@@ -143,6 +190,7 @@ mod tests {
                 .collect(),
             port: 7125,
             route_prefix: String::new(),
+            uuid: String::new(),
         }
     }
 
@@ -205,6 +253,47 @@ mod tests {
         ]);
 
         assert_eq!(told(&nearby), []);
+    }
+
+    fn with_uuid(uuid: &str, name: &str, addresses: &[&str]) -> Announced {
+        Announced {
+            uuid: uuid.to_owned(),
+            ..announced(name, addresses)
+        }
+    }
+
+    fn socket(address: &str) -> SocketAddr {
+        address.parse().unwrap()
+    }
+
+    #[test]
+    fn a_uuid_announced_elsewhere_alone_is_a_printer_that_moved() {
+        let elsewhere = nearby(&[with_uuid("abc", "voron", &["192.168.1.40"])]);
+        let still_there_too = nearby(&[
+            with_uuid("abc", "voron", &["192.168.1.40", "192.168.1.20"]),
+            with_uuid("abc", "clone", &["192.168.1.41"]),
+        ]);
+        let from = socket("192.168.1.20:7125");
+
+        assert_eq!(
+            elsewhere.moved("abc", from).map(|found| &*found.address),
+            Some("192.168.1.40:7125")
+        );
+        assert_eq!(elsewhere.moved("abd", from), None);
+        assert_eq!(still_there_too.moved("abc", from), None);
+        assert_eq!(still_there_too.uuid_at(from), Some("abc"));
+        assert_eq!(elsewhere.uuid_at(from), None);
+    }
+
+    #[test]
+    fn a_uuid_that_is_no_plain_word_is_not_kept() {
+        let long = "a".repeat(LONGEST_UUID + 1);
+
+        for uuid in ["", "a b", "a\n", long.as_str()] {
+            let nearby = nearby(&[with_uuid(uuid, "voron", &["192.168.1.2"])]);
+
+            assert_eq!(nearby.printers()[0].uuid, None, "{uuid:?}");
+        }
     }
 
     #[test]

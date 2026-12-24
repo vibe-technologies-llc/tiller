@@ -1,6 +1,6 @@
 use std::{
     fmt,
-    net::{IpAddr, Ipv6Addr},
+    net::{IpAddr, Ipv6Addr, SocketAddr},
     str::FromStr,
 };
 
@@ -93,6 +93,16 @@ impl Address {
 
     pub fn port(&self) -> u16 {
         self.port
+    }
+
+    pub fn plain_socket(&self) -> Option<SocketAddr> {
+        if self.is_secure || !self.prefix.is_empty() {
+            return None;
+        }
+
+        let host = self.host().parse().ok()?;
+
+        Some(SocketAddr::new(host, self.port))
     }
 
     pub(crate) fn authority(&self) -> String {

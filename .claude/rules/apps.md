@@ -448,7 +448,15 @@ transport and keeps to the same rules.
 - **IPv4 at home first**, then other IPv4, then IPv6. A link-local IPv6 address needs a zone, which an `Address` has no place for.
 - **One behind a `route_prefix` is not offered**, since that is a path in an outsider's words. It is typed.
 - **A printer is saved with its IP address**, which a router may give to another later. A name would not do: ours goes with
-  `tillerd`, and not every system finds `.local`.
+  `tillerd`, and not every system finds `.local`. So the announced `uuid` is remembered with it, and tells it again.
+- **A saved printer announced elsewhere is offered, never moved.** Offered is one with a plain IP address at home, whose `uuid` is
+  announced at another and no longer at its own (`Nearby::moved`). An announcement is anybody's: nothing is changed and nothing
+  sent before a press. Turned down, that address is not offered again.
+- **After the press the new address has to show itself** before anything is changed, by `Recognition`, asked with nothing that says
+  who asks. `Relocation::judge` says what comes of it: another printer changes nothing; one that shows a network card or the host
+  name known gets the key at once; one that tells nothing gets it only if it asks, as at home below, and is not taken at all
+  where the printer never had a key and there is a sign-in for the way outside. The limit below holds here too: a device made to
+  announce the `uuid` and to want a login first would be shown the key, after a press.
 
 # At home and away
 

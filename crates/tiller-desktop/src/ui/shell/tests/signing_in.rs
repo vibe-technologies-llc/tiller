@@ -72,7 +72,7 @@ impl Bench {
         });
     }
 
-    fn notices(&self) -> Vec<String> {
+    pub(super) fn notices(&self) -> Vec<String> {
         self.window.read(|cx| {
             let overlays = self.shell.read(cx).overlays.read(cx);
 

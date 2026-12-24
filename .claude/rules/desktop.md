@@ -154,7 +154,7 @@ Every page is built this way.
 
 # What is remembered
 
-- `tiller/desktop.toml` in the platform's configuration folder, with a `version`, now 6. A new shape raises it and reads the
+- `tiller/desktop.toml` in the platform's configuration folder, with a `version`, now 7. A new shape raises it and reads the
   older ones; `a_file_of_the_first_version_is_read_whole_and_written_back_the_same` stays.
 - **A file that is newer or cannot be read is never written over.** The app says so and works without remembering.
 - `[look]` is what this computer shows, with copies of the themes it uses, and is not of one printer: "The printer's" follows
@@ -163,12 +163,18 @@ Every page is built this way.
   secret store took.
 - **`SavedPrinter::address` is what a printer is known by**, in the file, the store and the menu. `other` is its second address and
   `is_outside` says which of the two leads through Cloudflare. An offered address that was turned down is `declined`, and
-  `likeness` is what the printer at home has to look like.
+  `likeness` is what the printer at home has to look like. `uuid` is the one announced for its address at home, and
+  `declined_move` an announced new address that was turned down.
+- **A `uuid` is learned from an announcement at the address at home**, once, and replaced only while the printer answers there.
+- **A new address takes along what is kept under the old one** (`vault::carry`): read, written under the new, then forgotten, as
+  one errand, so that a key asked for meanwhile is read after it. A key that could not be carried stays where it was, and the
+  person is told.
 
 # Looking for printers
 
-- **`lookout.rs` listens for `_moonraker._tcp` while `Adding` is there**, in the dialog and on the first start, and ends its
-  thread and its questions when that is dropped. It is started off the main thread.
+- **`lookout.rs` listens for `_moonraker._tcp` while `Adding` is there**, in the dialog and on the first start, and for the `Desk`
+  while the printer shown has a `uuid` and cannot be reached at home, waiting or followed from outside, until it connects at
+  home. It ends its thread and its questions when that is dropped, and is started off the main thread.
 - **The test build has no other than `lookout/pretend.rs`**, so no test asks the real network.
 - **A press puts the address into the field and goes the way of a typed one**, with the check, the key and the sign-in.
 - **Where it cannot be looked for, the list is not there** and stderr says why. Windows may ask its user whether tiller may use the network.

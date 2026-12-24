@@ -5,14 +5,15 @@ use gpui::{
     Window, div, prelude::*, px,
 };
 use tiller_client::{
-    CloudflareSignIn, Parting, Place, Session, SigningIn, Summary, Tone, Trouble, format,
+    CloudflareSignIn, Parting, Place, Relocation, Session, SigningIn, Summary, Tone, Trouble,
+    format,
 };
 use tiller_link::{LinkError, Standing};
 
 use crate::{
     clock::since_the_epoch,
     connection::{Feed, Watch},
-    desk::{Desk, OtherWay, Search},
+    desk::{Desk, MovedPrinter, OtherWay, Search},
     ui::{
         cloudflare::sign_in_at_cloudflare,
         controls::{ActionButton, Controls},
@@ -137,6 +138,36 @@ impl Banner {
                 buttons()
                     .child(Button::new("take-it", Place::TAKE_IT).on_press(answer(true)))
                     .child(Button::new("decline-it", Place::DECLINE_IT).on_press(answer(false))),
+            )
+    }
+
+    fn moved(&self, moved: MovedPrinter, is_moving: bool, skin: Skin) -> Frame {
+        let words = Relocation::offer(&moved.name, &moved.to.to_string());
+        let (taking, keeping) = (self.desk.clone(), self.desk.clone());
+        let (taken, kept) = (moved.clone(), moved);
+
+        frame(Tone::Quiet, Icon::Plus, words, skin)
+            .called("moved")
+            .child(
+                buttons()
+                    .child(
+                        Button::new("use-new-address", Relocation::USE_IT)
+                            .busy(is_moving)
+                            .on_press(move |_, cx| {
+                                taking.update(cx, |desk, cx| {
+                                    desk.use_the_new_address(taken.clone(), cx);
+                                });
+                            }),
+                    )
+                    .child(
+                        Button::new("keep-old-address", Relocation::KEEP_THE_OLD).on_press(
+                            move |_, cx| {
+                                keeping.update(cx, |desk, cx| {
+                                    desk.decline_the_new_address(kept.clone(), cx);
+                                });
+                            },
+                        ),
+                    ),
             )
     }
 
@@ -361,11 +392,16 @@ impl Render for Banner {
             }
         });
 
+        let desk = self.desk.read(cx);
+        let moved = desk
+            .moved_printer()
+            .map(|moved| self.moved(moved, desk.is_moving(), skin));
         let aside = self.aside(skin, cx);
 
         div().children(
             shown
                 .into_iter()
+                .chain(moved)
                 .chain(aside)
                 .map(|banner| div().pb(px(20.0)).child(banner)),
         )

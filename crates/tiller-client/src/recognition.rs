@@ -44,6 +44,10 @@ impl Recognition {
         ])
     }
 
+    pub fn is_proven(&self) -> bool {
+        self.seen.shows(&self.known)
+    }
+
     pub fn received(&mut self, text: &str) -> Result<Option<Verdict>, SessionError> {
         let Incoming::Response(response) = Incoming::parse(text)? else {
             return Ok(None);

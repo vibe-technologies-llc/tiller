@@ -4,7 +4,7 @@ use futures_util::{
     SinkExt as _, StreamExt as _,
     future::{Either, select},
 };
-use tiller_client::{Backoff, CloudflarePass, GoodFor, Likeness, Place, Recognition, Verdict};
+use tiller_client::{Backoff, CloudflarePass, GoodFor, Place, Recognition, Verdict};
 use tokio::{
     select,
     time::{sleep, timeout},
@@ -166,9 +166,12 @@ impl Roads {
         let verdict = if is_unknown {
             Verdict::MayBe
         } else {
-            timeout(limit, recognise(known, &mut socket, home))
-                .await
-                .unwrap_or_else(|_| Err(LinkError::TimedOut(home.clone())))?
+            timeout(
+                limit,
+                recognise(&mut Recognition::of(known), &mut socket, home),
+            )
+            .await
+            .unwrap_or_else(|_| Err(LinkError::TimedOut(home.clone())))?
         };
 
         let showing = match verdict {
@@ -277,14 +280,12 @@ impl Roads {
     }
 }
 
-async fn recognise(
-    known: Likeness,
+pub async fn recognise(
+    recognition: &mut Recognition,
     socket: &mut Socket,
     home: &Address,
 ) -> Result<Verdict, LinkError> {
     let not_a_server = || LinkError::NotAPrintersServer(home.clone());
-
-    let mut recognition = Recognition::of(known);
 
     for frame in recognition.frames().map_err(|_| not_a_server())? {
         socket
