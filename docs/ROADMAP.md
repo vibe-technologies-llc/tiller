@@ -256,6 +256,3 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   for them. **Done when** CI runs its tests on both.
 - **[S] On a Pi.** Memory and load of `tillerd` during a print on a Raspberry Pi 3.
   **Done when** the numbers are in the README and lower than Moonraker's.
-- **[S] Fuzz what a camera sends to the desktop app.** The parts of a stream of pictures (`tiller-link`), the head and the pieces of a video, and
-  `rusty_h264-decoder` behind them, which is young, all read what another streamer sends. **Done when** each has a target that ran for ten
-  minutes clean.
