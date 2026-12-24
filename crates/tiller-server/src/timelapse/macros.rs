@@ -1,6 +1,7 @@
 use std::{collections::BTreeMap, convert::Infallible, time::Duration};
 
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
+use tiller_firmware::Request;
 use tiller_macros::{
     Awaited, HEAD_IS_HELD, HYPERLAPSE_METHOD, NEW_FRAME_METHOD, OLDER_RENDER_IS_AWAITED,
     RENDER_METHOD, SAVE_FRAMES_METHOD, SETUP_OBJECT, time_lapse_setup,
@@ -58,7 +59,7 @@ pub async fn hear(app: &App) -> Infallible {
 pub async fn keep_told(app: &App) -> Infallible {
     let work = app.timelapse();
     let _held = app
-        .klippy()
+        .firmware()
         .hold(BTreeMap::from([HEAD_IS_HELD, OLDER_RENDER_IS_AWAITED].map(
             |awaited| {
                 (
@@ -68,14 +69,14 @@ pub async fn keep_told(app: &App) -> Infallible {
             },
         )));
 
-    let mut snapshots = app.klippy().watch();
+    let mut snapshots = app.firmware().watch();
     let mut settings = work.settings.subscribe();
     let mut told = None;
 
     loop {
         snapshots.mark_unchanged();
 
-        let is_there = app.klippy().read(|snapshot| {
+        let is_there = app.firmware().read(|snapshot| {
             snapshot.state == KlippyState::Ready
                 && snapshot.objects.iter().any(|object| object == SETUP_OBJECT)
         });
@@ -101,7 +102,7 @@ pub fn let_the_head_go(app: &App) {
 }
 
 fn let_go(app: &App, awaited: Awaited) {
-    let is_awaited = app.klippy().read(|snapshot| {
+    let is_awaited = app.firmware().read(|snapshot| {
         snapshot
             .status
             .raw(awaited.object)
@@ -114,8 +115,7 @@ fn let_go(app: &App, awaited: Awaited) {
 }
 
 fn send(app: &App, script: &str) {
-    let params = Map::from_iter([("script".to_owned(), json!(script))]);
-    let call = app.klippy().call("gcode/script", &params);
+    let call = app.firmware().ask(Request::RunScript(script));
 
     tokio::spawn(async move {
         if let Err(error) = call.await {
@@ -145,6 +145,8 @@ fn is_true(argument: Option<&Value>) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
 
     fn cycle(arguments: &Value) -> Option<Duration> {

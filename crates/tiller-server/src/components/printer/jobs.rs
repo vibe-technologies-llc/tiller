@@ -1,6 +1,7 @@
 use serde::Deserialize;
-use serde_json::{Map, Value};
+use serde_json::Value;
 use tiller_files::RelativePath;
+use tiller_firmware::Request;
 
 use crate::{
     ApiError, Context,
@@ -32,16 +33,16 @@ pub async fn pause(context: Context, _params: NoParams) -> Result<Value, ApiErro
     context.app.power().somebody_steps_in();
     job_queue::halt_if_loading(&context.app, &Halt::PausePressed);
 
-    ask(&context.app, "pause_resume/pause", &Map::new()).await
+    ask(&context.app, Request::Pause).await
 }
 
 pub async fn resume(context: Context, _params: NoParams) -> Result<Value, ApiError> {
-    ask(&context.app, "pause_resume/resume", &Map::new()).await
+    ask(&context.app, Request::Resume).await
 }
 
 pub async fn cancel(context: Context, _params: NoParams) -> Result<Value, ApiError> {
     context.app.power().somebody_steps_in();
     job_queue::halt(&context.app, &Halt::CancelPressed);
 
-    ask(&context.app, "pause_resume/cancel", &Map::new()).await
+    ask(&context.app, Request::Cancel).await
 }

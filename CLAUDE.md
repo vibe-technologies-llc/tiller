@@ -25,7 +25,8 @@ Every app speaks the Moonraker API, so it also works against a stock Moonraker.
 | `crates/tiller-theme` | Colour tokens, the built-in themes, theme files. Builds for wasm |
 | `crates/tiller-client` | What every app shares: the session, the printer as known, pages, icons, wording. Builds for wasm |
 | `crates/tiller-link` | The WebSocket under a session, with reconnecting, for the desktop and phone apps |
-| `crates/tiller-klippy` | Client for Klipper's API socket |
+| `crates/tiller-firmware` | What `tillerd` needs of whatever runs the printer: asking, the stop, status, output |
+| `crates/tiller-klippy` | Client for Klipper's API socket, the one firmware there is |
 | `crates/tiller-config` | `tiller.toml` |
 | `crates/tiller-store` | What is kept on disk, on `redb` |
 | `crates/tiller-files` | File roots, and everything done in them: listing, changing, uploads, downloads, G-code images, what others change. Linux only |
@@ -126,6 +127,7 @@ Build output piles up as dependencies and code change: `cargo clean` now and the
 | `machine.md` | The host: what is read where, services, power, polkit |
 | `cameras.md` | Cameras of our own: the program, encoders, what clients get, settings |
 | `timelapse.md` | Time-lapse: when a frame is taken, parking, what is kept, the render, what a print never waits for |
+| `firmware.md` | The seam where Klipper is: what an implementation owes, what is Klipper's alone |
 | `klippy.md` | Klipper's socket and the simulator |
 | `power.md` | Power devices: kinds, the lock, on before a print, what is done by itself |
 | `updates.md` | Git repositories forward and back, what is undone after a kill, what is only listed, and how both apps show it |

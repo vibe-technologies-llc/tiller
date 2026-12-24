@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use tiller_config::KlipperObject;
-use tiller_klippy::{Hold, Klippy, Snapshot};
+use tiller_firmware::{Firmware, Hold, Snapshot};
 use tiller_protocol::{KlippyState, StatusTree, calls::printer::ObjectSelection};
 use tokio::time::timeout;
 
@@ -16,9 +16,9 @@ pub struct KlipperPin {
 }
 
 impl KlipperPin {
-    pub fn new(klippy: &Klippy, object: KlipperObject, longest: Duration) -> Self {
+    pub fn new(firmware: &dyn Firmware, object: KlipperObject, longest: Duration) -> Self {
         Self {
-            _hold: klippy.hold(value_of(&object)),
+            _hold: firmware.hold(value_of(&object)),
             object,
             longest,
         }
@@ -42,9 +42,9 @@ impl KlipperPin {
     }
 
     pub async fn look(&self, app: &App) -> Result<Switch, DeviceTrouble> {
-        app.klippy().read(|snapshot| self.shown_by(snapshot))?;
+        app.firmware().read(|snapshot| self.shown_by(snapshot))?;
 
-        let asked = app.klippy().query(value_of(&self.object));
+        let asked = app.firmware().query(value_of(&self.object));
         let told = timeout(self.longest, asked)
             .await
             .map_err(|_| DeviceTrouble::KlipperSilent)??;
@@ -63,12 +63,12 @@ impl KlipperPin {
             KlipperObject::GcodeMacro(name) => format!("{name} VALUE={value}"),
         };
 
-        app.klippy()
+        app.firmware()
             .read(|snapshot| refuse_unless_ready(snapshot.state))?;
 
         match timeout(self.longest, klipper::run(app, &script)).await {
             Ok(Ok(_)) => until_it_follows(to, Duration::ZERO, || self.look(app)).await,
-            Ok(Err(ApiError::Klippy(error))) => Err(error.into()),
+            Ok(Err(ApiError::Firmware(error))) => Err(error.into()),
             Ok(Err(_)) => Err(DeviceTrouble::KlipperNotReady),
             Err(_) => Err(DeviceTrouble::KlipperBusy { wanted: to }),
         }

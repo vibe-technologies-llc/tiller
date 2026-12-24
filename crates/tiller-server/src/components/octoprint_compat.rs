@@ -9,7 +9,7 @@ use axum::{
 };
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Map, Value, json};
-use tiller_klippy::Snapshot;
+use tiller_firmware::Snapshot;
 use tiller_protocol::{
     Call as _, KlippyState, StatusTree,
     calls::{
@@ -212,7 +212,7 @@ async fn version(caller: Caller) -> Result<Json<Value>, ApiError> {
 async fn server(caller: Caller) -> Result<Json<Value>, ApiError> {
     let app = caller.admitted(METHOD)?;
     let is_ready = app
-        .klippy()
+        .firmware()
         .read(|snapshot| snapshot.state == KlippyState::Ready);
 
     Ok(Json(json!({
@@ -286,7 +286,7 @@ async fn settings(caller: Caller) -> Result<Json<Value>, ApiError> {
 
 async fn job(caller: Caller) -> Result<Json<Value>, ApiError> {
     let app = caller.admitted(METHOD)?;
-    let state = app.klippy().read(State::of);
+    let state = app.firmware().read(State::of);
 
     Ok(Json(json!({
         "job": {
@@ -315,7 +315,7 @@ async fn steer(
     let app = caller.admitted(METHOD)?;
 
     let steering = Steering::of(asked(query, &headers, &body)?)?;
-    let state = app.klippy().read(State::of);
+    let state = app.firmware().read(State::of);
 
     let method = steering.method_in(state);
 
@@ -333,7 +333,7 @@ async fn steer(
 async fn printer(caller: Caller) -> Result<Json<Value>, ApiError> {
     let app = caller.admitted(METHOD)?;
     let (state, temperatures) = app
-        .klippy()
+        .firmware()
         .read(|snapshot| (State::of(snapshot), temperatures_in(&snapshot.status)));
 
     Ok(Json(json!({
@@ -344,7 +344,7 @@ async fn printer(caller: Caller) -> Result<Json<Value>, ApiError> {
 
 async fn printer_profiles(caller: Caller) -> Result<Json<Value>, ApiError> {
     let app = caller.admitted(METHOD)?;
-    let sensors = app.klippy().read(|snapshot| sensors_in(&snapshot.status));
+    let sensors = app.firmware().read(|snapshot| sensors_in(&snapshot.status));
     let has = |heater: &str| sensors.iter().any(|sensor| sensor == heater);
     let axis = |speed: f64| json!({"speed": speed, "inverted": false});
 

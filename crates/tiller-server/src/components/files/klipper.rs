@@ -11,7 +11,7 @@ use crate::{
 };
 
 pub async fn follow(app: &App) -> Infallible {
-    let mut snapshots = app.klippy().watch();
+    let mut snapshots = app.firmware().watch();
     let mut last = None;
     let mut unsaved = None;
     let mut save_again_at = None;

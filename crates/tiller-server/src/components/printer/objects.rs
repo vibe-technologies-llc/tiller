@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use serde::Deserialize;
 use serde_json::{Map, Value};
-use tiller_klippy::{KlippyError, Subscription};
+use tiller_firmware::{FirmwareError, Request, Subscription};
 use tiller_protocol::{
     KlippyState, Notification,
     calls::printer::{ObjectSelection, ObjectStatus},
@@ -19,13 +19,13 @@ pub struct Wanted {
 }
 
 pub async fn list(context: Context, _params: NoParams) -> Result<Value, ApiError> {
-    ask(&context.app, "objects/list", &Map::new()).await
+    ask(&context.app, Request::ListObjects).await
 }
 
 pub async fn query(context: Context, Wanted { objects }: Wanted) -> Result<ObjectStatus, ApiError> {
     let names: Vec<String> = objects.keys().cloned().collect();
 
-    let status = context.app.klippy().query(objects).await?;
+    let status = context.app.firmware().query(objects).await?;
 
     Ok(naming_all(names, status))
 }
@@ -46,7 +46,7 @@ pub async fn subscribe(
     refuse_without_klipper(&app)?;
 
     let turn = connection.following().start_over();
-    let subscription = app.klippy().subscribe(objects).await;
+    let subscription = app.firmware().subscribe(objects).await;
 
     refuse_without_klipper(&app)?;
 
@@ -96,8 +96,8 @@ impl Follower {
 }
 
 fn refuse_without_klipper(app: &App) -> Result<(), ApiError> {
-    match app.klippy().read(|snapshot| snapshot.state) {
-        KlippyState::Disconnected => Err(KlippyError::Disconnected.into()),
+    match app.firmware().read(|snapshot| snapshot.state) {
+        KlippyState::Disconnected => Err(FirmwareError::Disconnected.into()),
         _ => Ok(()),
     }
 }

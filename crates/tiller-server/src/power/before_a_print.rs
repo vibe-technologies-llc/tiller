@@ -256,7 +256,7 @@ async fn until_klipper_is_ready(
         was_ready,
     };
 
-    let mut snapshots = app.klippy().watch();
+    let mut snapshots = app.firmware().watch();
     let mut happenings = power.meanwhile.subscribe();
     let mut restarts = power.restart.subscribe();
 

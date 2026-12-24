@@ -2,7 +2,8 @@ use std::{fs, path::PathBuf, time::Duration};
 
 use serde_json::{Map, Value, json};
 use tempfile::TempDir;
-use tiller_klippy::{Call, Klippy, KlippyError, Snapshot};
+use tiller_firmware::{FirmwareError, Snapshot};
+use tiller_klippy::{Call, Klippy};
 use tiller_protocol::{KlippyState, StatusTree, calls::printer::ObjectSelection};
 use tiller_sim::{Arrival, Simulator};
 
@@ -124,9 +125,9 @@ pub fn status(value: Value) -> StatusTree {
     serde_json::from_value(value).unwrap()
 }
 
-pub fn refusal(reply: Result<Value, KlippyError>) -> String {
+pub fn refusal(reply: Result<Value, FirmwareError>) -> String {
     match reply {
-        Err(KlippyError::Refused { message }) => message,
+        Err(FirmwareError::Refused { message }) => message,
         other => panic!("{other:?} is no refusal"),
     }
 }

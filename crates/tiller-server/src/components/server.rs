@@ -122,7 +122,7 @@ fn components(app: &App) -> Vec<String> {
 }
 
 async fn info(context: Context, _params: NoParams) -> Result<ServerInfo, ApiError> {
-    let klippy_state = context.app.klippy().read(|snapshot| snapshot.state);
+    let klippy_state = context.app.firmware().read(|snapshot| snapshot.state);
 
     Ok(ServerInfo {
         klippy_connected: klippy_state != KlippyState::Disconnected,

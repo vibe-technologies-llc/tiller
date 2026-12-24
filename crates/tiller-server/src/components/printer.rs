@@ -3,8 +3,8 @@ mod objects;
 mod passed_through;
 
 use serde::Deserialize;
-use serde_json::{Map, Value, json};
-use tiller_klippy::KlippyError;
+use serde_json::{Value, json};
+use tiller_firmware::{FirmwareError, Request};
 use tiller_protocol::{
     Call,
     calls::printer::{
@@ -125,19 +125,19 @@ pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
 }
 
 async fn info(context: Context, _params: NoParams) -> Result<Value, ApiError> {
-    ask(&context.app, "info", &Map::new()).await
+    ask(&context.app, Request::Info).await
 }
 
 async fn help(context: Context, _params: NoParams) -> Result<Value, ApiError> {
-    ask(&context.app, "gcode/help", &Map::new()).await
+    ask(&context.app, Request::GcodeHelp).await
 }
 
 async fn endstops(context: Context, _params: NoParams) -> Result<Value, ApiError> {
-    ask(&context.app, "query_endstops/status", &Map::new()).await
+    ask(&context.app, Request::QueryEndstops).await
 }
 
 async fn emergency_stop(context: Context, _params: NoParams) -> Result<Value, ApiError> {
-    let stop = context.app.klippy().emergency_stop();
+    let stop = context.app.firmware().emergency_stop();
 
     context.app.power().somebody_steps_in();
     job_queue::halt(&context.app, &Halt::EmergencyStop);
@@ -167,8 +167,7 @@ async fn save_config(context: Context, save: SaveConfig) -> Result<Value, ApiErr
 }
 
 async fn refuse_if_busy(app: &App) -> Result<(), ApiError> {
-    let nothing = Map::from_iter([("script".to_owned(), json!(""))]);
-    let whatever_was_sent_before = ask(app, "gcode/script", &nothing);
+    let whatever_was_sent_before = ask(app, Request::RunScript(""));
 
     timeout(
         app.limits().klipper_gets_to_a_save,
@@ -184,7 +183,7 @@ async fn leave(context: &Context, command: &str) -> Result<Value, ApiError> {
     context.app.print().refuse_if_on().await?;
 
     match run(&context.app, command).await {
-        Err(ApiError::Klippy(KlippyError::HungUp)) => Ok(json!(DONE)),
+        Err(ApiError::Firmware(FirmwareError::HungUp)) => Ok(json!(DONE)),
         outcome => outcome,
     }
 }

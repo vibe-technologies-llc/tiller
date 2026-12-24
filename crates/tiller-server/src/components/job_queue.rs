@@ -4,7 +4,7 @@ mod loading;
 use std::{convert::Infallible, future::pending};
 
 use futures_util::FutureExt as _;
-use tiller_klippy::{KlippyError, KlippyEvent};
+use tiller_firmware::{FirmwareError, FirmwareEvent};
 use tiller_protocol::{
     Call, KlippyState,
     calls::job_queue::{
@@ -145,8 +145,8 @@ pub async fn run(app: &App) -> Infallible {
 }
 
 async fn go_through(app: &App) -> Infallible {
-    let mut events = app.klippy().events();
-    let mut snapshots = app.klippy().watch();
+    let mut events = app.firmware().events();
+    let mut snapshots = app.firmware().watch();
     let mut observer = Observer::new(app);
     let mut loading: Option<Loading> = None;
 
@@ -202,11 +202,11 @@ impl<'a> Observer<'a> {
         }
     }
 
-    fn hear(&mut self, event: &Result<KlippyEvent, KlippyError>) {
+    fn hear(&mut self, event: &Result<FirmwareEvent, FirmwareError>) {
         match event {
-            Ok(KlippyEvent::Output { .. }) => {}
+            Ok(FirmwareEvent::Output { .. }) => {}
 
-            Ok(KlippyEvent::State {
+            Ok(FirmwareEvent::State {
                 state: KlippyState::Ready,
                 ..
             }) => {
@@ -219,7 +219,7 @@ impl<'a> Observer<'a> {
                 self.say_what_waits();
             }
 
-            Ok(KlippyEvent::State { state, .. }) => {
+            Ok(FirmwareEvent::State { state, .. }) => {
                 self.lose_klipper(&Halt::KlipperLeft(*state));
                 self.was_klipper_ready = false;
             }
@@ -277,7 +277,7 @@ impl<'a> Observer<'a> {
 }
 
 fn is_klipper_ready(app: &App) -> bool {
-    app.klippy()
+    app.firmware()
         .read(|snapshot| snapshot.state == KlippyState::Ready)
 }
 

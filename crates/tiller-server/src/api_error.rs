@@ -11,7 +11,7 @@ use thiserror::Error;
 use tiller_camera::CameraError;
 use tiller_config::ConfigError;
 use tiller_files::FilesError;
-use tiller_klippy::KlippyError;
+use tiller_firmware::FirmwareError;
 use tiller_machine::MachineError;
 use tiller_protocol::calls::{
     cameras::NameError, job_queue::JobQueueStatus, timelapse::TimelapseOutOfRange,
@@ -21,7 +21,7 @@ use tiller_store::StoreError;
 use crate::{
     AccessError, ApartError, CurrentPrint, DoorError, MqttError, NamedPathError, NoticeError,
     PowerError, SpoolmanError, StreamerError, UnseenPrint, UpdateError, multipart::MultipartError,
-    params::ParamsError,
+    params::ParamsError, runs_the_printer::KlippyError,
 };
 
 #[derive(Debug, Error)]
@@ -258,7 +258,9 @@ pub enum ApiError {
     #[error("Internal Server Error")]
     UnwritableReply(#[source] serde_json::Error),
     #[error(transparent)]
-    Klippy(#[from] KlippyError),
+    Firmware(#[from] FirmwareError),
+    #[error(transparent)]
+    KlippersSocket(#[from] KlippyError),
     #[error(transparent)]
     Machine(#[from] MachineError),
     #[error(transparent)]
@@ -348,9 +350,9 @@ impl ApiError {
             | Self::AnnouncementMissing(_)
             | Self::FeedUnknown(_)
             | Self::FeedNotStored(_)
-            | Self::Klippy(KlippyError::Refused { .. } | KlippyError::RemoteMethodTaken { .. }) => {
-                StatusCode::BAD_REQUEST
-            }
+            | Self::Firmware(
+                FirmwareError::Refused { .. } | FirmwareError::RemoteMethodTaken { .. },
+            ) => StatusCode::BAD_REQUEST,
 
             Self::Camera(error) => status_of_camera(error),
             Self::MacroNotTriedOut(error) => error.status(),
@@ -397,7 +399,8 @@ impl ApiError {
             Self::TooManyConnections
             | Self::KlipperNotReady
             | Self::RolloverCutShort
-            | Self::Klippy(_)
+            | Self::Firmware(_)
+            | Self::KlippersSocket(_)
             | Self::StoreOutOfOrder => StatusCode::SERVICE_UNAVAILABLE,
         }
     }

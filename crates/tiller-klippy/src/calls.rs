@@ -3,13 +3,12 @@ use std::collections::{HashMap, VecDeque};
 use parking_lot::Mutex;
 use serde::Serialize;
 use serde_json::{Value, json};
+use tiller_firmware::FirmwareError;
 use tokio::sync::{Notify, oneshot};
-
-use crate::KlippyError;
 
 const MOST_WAITING: usize = 4096;
 
-pub type Reply = Result<Value, KlippyError>;
+pub type Reply = Result<Value, FirmwareError>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Priority {
@@ -92,9 +91,9 @@ impl Calls {
         line.last_id += 1;
 
         let refusal = if !line.is_open {
-            Some(KlippyError::Disconnected)
+            Some(FirmwareError::Disconnected)
         } else if priority == Priority::InTurn && line.waiting.len() >= MOST_WAITING {
-            Some(KlippyError::TooManyCalls {
+            Some(FirmwareError::TooManyCalls {
                 limit: MOST_WAITING,
             })
         } else {
@@ -188,7 +187,7 @@ mod tests {
 
         assert!(matches!(
             refused.try_recv(),
-            Ok(Err(KlippyError::TooManyCalls { .. }))
+            Ok(Err(FirmwareError::TooManyCalls { .. }))
         ));
         assert!(stop.try_recv().is_err());
         assert!(waiting.iter_mut().all(|(_, reply)| reply.is_empty()));

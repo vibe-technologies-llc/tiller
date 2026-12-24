@@ -82,7 +82,7 @@ impl Printer {
     }
 
     pub async fn reaches(&self, state: KlippyState) {
-        let mut snapshots = self.app.klippy().watch();
+        let mut snapshots = self.app.firmware().watch();
 
         timeout(
             PATIENCE,

@@ -198,7 +198,7 @@ pub async fn run(app: &App) -> Infallible {
     let mut recorder = Recorder::new(left_in_progress(app).await, app.limits().keep_job_every)
         .that_measures(app.sensors().tracked_fields());
     let mut owed = Owed::default();
-    let mut snapshots = app.klippy().watch();
+    let mut snapshots = app.firmware().watch();
     let mut let_go = app.print().watch_what_is_let_go();
     let mut spools = app.spoolman().map(Spoolman::watch_active);
 

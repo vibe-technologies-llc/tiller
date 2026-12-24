@@ -330,7 +330,7 @@ impl Printer {
     }
 
     pub async fn reaches(&self, state: KlippyState) {
-        let mut snapshots = self.app.klippy().watch();
+        let mut snapshots = self.app.firmware().watch();
 
         let reached = snapshots.wait_for(|snapshot| snapshot.state == state);
 
@@ -342,7 +342,7 @@ impl Printer {
     }
 
     pub async fn sees_job(&self, state: JobState) {
-        let mut snapshots = self.app.klippy().watch();
+        let mut snapshots = self.app.firmware().watch();
 
         let seen = snapshots.wait_for(|snapshot| {
             snapshot

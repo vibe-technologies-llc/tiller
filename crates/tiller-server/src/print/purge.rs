@@ -1,8 +1,9 @@
 use std::time::Duration;
 
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 use tiller_config::PurgeSection;
 use tiller_files::RelativePath;
+use tiller_firmware::Request;
 use tiller_macros::{Area, LoadedConfig, MeasuredFile, PURGE_OBJECT, handover, purge_as_installed};
 use tiller_protocol::calls::files::{GcodeMetadata, LayerBounds};
 use tokio::time::timeout;
@@ -41,8 +42,7 @@ impl Handover {
             return;
         };
 
-        let params = Map::from_iter([("script".to_owned(), json!(script))]);
-        let call = app.klippy().call("gcode/script", &params);
+        let call = app.firmware().ask(Request::RunScript(&script));
 
         tokio::spawn(async move {
             if let Err(error) = call.await {
@@ -79,7 +79,7 @@ fn in_the_installed_file(
 }
 
 fn variables_of_the_macro<T>(app: &App, look: impl FnOnce(&Map<String, Value>) -> T) -> Option<T> {
-    app.klippy().read(|snapshot| {
+    app.firmware().read(|snapshot| {
         let variables = snapshot.status.raw(PURGE_OBJECT)?.as_object()?;
 
         (!variables.is_empty()).then(|| look(variables))
@@ -145,6 +145,8 @@ mod tests {
         collections::BTreeMap,
         future::{pending, ready},
     };
+
+    use serde_json::json;
 
     use super::*;
 

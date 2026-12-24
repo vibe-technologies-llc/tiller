@@ -7,12 +7,12 @@ use axum::{
     response::Response,
 };
 use futures_util::{Sink, SinkExt as _, Stream, StreamExt as _};
-use tiller_klippy::{Bridge, SocketReader, SocketWriter};
 use tokio::time::{Instant, MissedTickBehavior, interval_at, timeout};
 
 use crate::{
     ApiError, App, Limits,
     access::{Purpose, Visitor},
+    runs_the_printer::{Bridge, SocketReader, SocketWriter},
 };
 
 #[derive(Debug)]
@@ -30,8 +30,9 @@ pub async fn upgrade(
 ) -> Result<Response, ApiError> {
     app.access().admit(&visitor, Purpose::Bridge)?;
 
+    let klipper = app.klipper().ok_or(ApiError::PathNotFound)?;
     let slot = app.connections().reserve(true)?;
-    let bridge = app.klippy().bridge().await?;
+    let bridge = klipper.bridge().await?;
     let longest = app.limits().request_bytes;
 
     Ok(upgrade

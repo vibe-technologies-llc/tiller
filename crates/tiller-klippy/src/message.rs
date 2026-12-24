@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
+use tiller_firmware::FirmwareError;
 
 use crate::KlippyError;
 
@@ -38,7 +39,7 @@ struct RawMessage {
 pub enum Message {
     Reply {
         id: u64,
-        outcome: Result<Value, KlippyError>,
+        outcome: Result<Value, FirmwareError>,
     },
     Update {
         update: Update,
@@ -65,7 +66,7 @@ impl Message {
                 ..
             } => Self::Reply {
                 id,
-                outcome: Err(KlippyError::Refused { message }),
+                outcome: Err(FirmwareError::Refused { message }),
             },
 
             RawMessage {
@@ -137,7 +138,7 @@ mod tests {
 
         assert!(matches!(
             Message::read(text.as_bytes()).unwrap(),
-            Message::Reply { id: 4, outcome: Err(KlippyError::Refused { message }) }
+            Message::Reply { id: 4, outcome: Err(FirmwareError::Refused { message }) }
                 if message == "Must home"
         ));
     }

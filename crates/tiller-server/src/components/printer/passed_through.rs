@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use serde_json::{Map, Value};
 
-use crate::{ApiError, App, Context, Handler, klipper::ask};
+use crate::{ApiError, App, Context, Handler, klipper::or_done};
 
 const FOR_THE_LINK_ALONE: [&str; 3] = [
     "gcode/subscribe_output",
@@ -14,7 +14,7 @@ const SHAPE_OF_A_STREAM: &str = "response_template";
 pub fn resolve(app: &App, method: &str) -> Option<Handler> {
     let wanted = method.strip_prefix("printer.")?;
 
-    let endpoint = app.klippy().read(|snapshot| {
+    let endpoint = app.klipper()?.read(|snapshot| {
         snapshot
             .endpoints
             .iter()
@@ -42,5 +42,7 @@ async fn pass_on(
         return Err(ApiError::StreamOutsideTheBridge);
     }
 
-    ask(&context.app, &endpoint, &params).await
+    let klipper = context.app.klipper().ok_or(ApiError::MethodNotFound)?;
+
+    Ok(or_done(klipper.call(&endpoint, &params).await?))
 }

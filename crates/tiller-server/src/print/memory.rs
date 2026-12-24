@@ -1,7 +1,7 @@
 use std::{collections::BTreeMap, path::PathBuf, sync::Arc};
 
 use serde::Deserialize as _;
-use tiller_klippy::Snapshot;
+use tiller_firmware::Snapshot;
 use tiller_protocol::{
     KlippyState,
     objects::{JobState, PRINT_STATS},
@@ -124,7 +124,7 @@ impl Memory {
 
         match told {
             Told::Print(print) => {
-                self.told_by = snapshot.klippers_process();
+                self.told_by = snapshot.process();
                 self.last = Some(LastPrint {
                     file: name_of(print.file.as_ref()),
                     klipper: self.klipper_met_in(snapshot),
@@ -254,7 +254,7 @@ impl Memory {
     }
 
     fn klipper_met_in(&self, snapshot: &Snapshot) -> Option<KnownProcess> {
-        let process = snapshot.klippers_process()?;
+        let process = snapshot.process()?;
         let before = self.last.as_ref().and_then(|last| last.klipper.as_ref());
 
         [self.klipper.as_ref(), before]
@@ -276,7 +276,7 @@ fn name_of(file: Option<&PathBuf>) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use serde_json::json;
-    use tiller_klippy::Peer;
+    use tiller_firmware::Peer;
 
     use super::*;
 

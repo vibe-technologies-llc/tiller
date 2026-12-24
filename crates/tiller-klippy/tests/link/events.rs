@@ -1,5 +1,5 @@
 use serde_json::json;
-use tiller_klippy::{KlippyError, KlippyEvent};
+use tiller_firmware::{Firmware as _, FirmwareError, FirmwareEvent};
 use tiller_protocol::KlippyState;
 
 use crate::bench::{Bench, run};
@@ -16,9 +16,9 @@ async fn output_and_states_come_in_order() {
 
     while heard.last() != Some(&"Ready: Printer is ready".to_owned()) {
         heard.push(match events.next().await.unwrap() {
-            KlippyEvent::Output { line } => line,
+            FirmwareEvent::Output { line } => line,
 
-            KlippyEvent::State { state, reason } => {
+            FirmwareEvent::State { state, reason } => {
                 format!("{state:?}: {}", reason.trim().lines().next().unwrap())
             }
         });
@@ -52,11 +52,11 @@ async fn a_listener_that_falls_behind_is_told_how_much_it_missed() {
 
     assert!(matches!(
         events.next().await,
-        Err(KlippyError::Missed { count: 76 })
+        Err(FirmwareError::Missed { count: 76 })
     ));
     assert!(matches!(
         events.next().await,
-        Ok(KlippyEvent::Output { .. })
+        Ok(FirmwareEvent::Output { .. })
     ));
     assert_eq!(
         bench.klippy.read(|snapshot| snapshot.state),
@@ -78,7 +78,7 @@ async fn a_remote_method_is_registered_again_after_a_restart() {
     assert_eq!(&beep.next().await.unwrap(), params);
     assert!(matches!(
         bench.klippy.register_remote_method("beep"),
-        Err(KlippyError::RemoteMethodTaken { name }) if name == "beep"
+        Err(FirmwareError::RemoteMethodTaken { name }) if name == "beep"
     ));
 
     bench.restart().await;
@@ -108,6 +108,9 @@ async fn a_name_given_back_is_free_at_once_and_ends_whoever_followed_it() {
         .call_remote_method("beep", params.as_object().unwrap())
         .unwrap();
 
-    assert!(matches!(calls.next().await, Err(KlippyError::Disconnected)));
+    assert!(matches!(
+        calls.next().await,
+        Err(FirmwareError::Disconnected)
+    ));
     assert_eq!(next.next().await.unwrap()["frequency"], 300);
 }

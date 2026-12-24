@@ -8,7 +8,7 @@ paths:
 
 ```
 tiller-protocol <- tiller-client <- tiller-link
-                <- tiller-klippy
+                <- tiller-firmware <- tiller-klippy
                 <- tiller-machine
                 <- tiller-camera
                 <- tiller-sim
@@ -18,7 +18,7 @@ tiller-gcode    <- tiller-files
                 <- tiller-client
 tiller-macros   = klipper/*.cfg, embedded, what is written into their variables, and Klipper's configuration read and
                   changed as text to install them; config + protocol below it
-tiller-server   = camera + config + files + gcode + klippy + machine + macros + protocol + store   (tillerd)
+tiller-server   = camera + config + files + firmware + gcode + klippy + machine + macros + protocol + store   (tillerd)
 tiller-web      = client + gcode + theme                                  (wasm)
 tiller-desktop  = client + gcode + link + theme                           (tiller)
 tiller-mobile   = client + gcode + link + theme   -> android/, ios/
@@ -37,6 +37,7 @@ tiller-mobile   = client + gcode + link + theme   -> android/, ios/
   goes on `App` or into an event.
 - **`tiller-camera`, `tiller-files`, `tiller-machine`, `tiller-store` and `tiller-klippy` do not know each other.** The
   server joins them: which cameras are plugged in reaches `tiller-camera` through its `Finder`.
+- **`tiller-firmware` is what `tillerd` needs of whatever runs the printer** (`firmware.md`), and Klipper is reached through it.
 - **`tiller-macros` is apart so that its tests' template engine stays out of every binary**, and what installs
   the macros gets the very files that were tested. In `tiller-gcode` that engine is behind the feature `rendering`,
   which `tillerd` alone turns on, for a program apart (`gcode-check.md`).

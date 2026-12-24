@@ -245,7 +245,7 @@ impl Place {
         until("klipper", async || {
             tillerd
                 .app
-                .klippy()
+                .firmware()
                 .read(|snapshot| snapshot.state == KlippyState::Ready)
                 && tillerd.app.print().current().is_none()
         })
@@ -503,7 +503,7 @@ async fn a_klipper_that_does_not_come_back_is_brought_back_to_what_ran() {
     until("klipper", async || {
         tillerd
             .app
-            .klippy()
+            .firmware()
             .read(|snapshot| snapshot.state == KlippyState::Ready)
     })
     .await;
@@ -621,7 +621,7 @@ async fn an_update_cut_short_waits_for_the_end_of_a_print_and_is_told_meanwhile(
     until("the print", async || {
         tillerd
             .app
-            .klippy()
+            .firmware()
             .read(|snapshot| snapshot.state == KlippyState::Ready)
     })
     .await;

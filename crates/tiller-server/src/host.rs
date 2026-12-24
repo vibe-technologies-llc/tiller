@@ -8,7 +8,7 @@ use std::{
 use parking_lot::Mutex;
 use tiller_camera::{Priority, Programs};
 use tiller_config::{MachineSection, ServiceName, home_folder};
-use tiller_klippy::Snapshot;
+use tiller_firmware::Snapshot;
 use tiller_machine::{Load, Machine, MachineError, Moment, Tools, Unit};
 use tiller_protocol::{
     Notification,
@@ -181,7 +181,7 @@ impl Host {
 }
 
 pub async fn find_klippers_unit(app: &App) -> Result<(), MachineError> {
-    match app.klippy().read(Snapshot::klippers_process) {
+    match app.firmware().read(Snapshot::process) {
         Some(process) => app.host().machine().klipper_runs_as(process).await,
         None => Ok(()),
     }

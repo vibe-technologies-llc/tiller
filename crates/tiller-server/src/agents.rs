@@ -8,7 +8,7 @@ use std::{
 
 use parking_lot::Mutex;
 use serde_json::{Map, Value, json};
-use tiller_klippy::{KlippyError, Registration, RemoteCalls};
+use tiller_firmware::{FirmwareError, Registration, RemoteCalls};
 use tiller_protocol::{
     Notification,
     calls::{
@@ -304,7 +304,7 @@ impl Agents {
             return Err(ApiError::TooManyAgentMethods { limit });
         }
 
-        let (registration, calls) = app.klippy().register_remote_method(&method)?.split();
+        let (registration, calls) = app.firmware().register_remote_method(&method)?.split();
 
         affairs.methods.push(registration);
         tokio::spawn(pass_on(app.clone(), Arc::clone(&agent), method, calls));
@@ -357,7 +357,7 @@ async fn pass_on(app: App, agent: Arc<Agent>, method: String, mut calls: RemoteC
 
             Ok(_) => {}
 
-            Err(error @ KlippyError::Missed { .. }) => {
+            Err(error @ FirmwareError::Missed { .. }) => {
                 tracing::warn!(method, %error, "an agent was not told of every call");
             }
 

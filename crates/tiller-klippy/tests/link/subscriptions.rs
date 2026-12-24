@@ -1,5 +1,5 @@
 use serde_json::json;
-use tiller_klippy::Subscription;
+use tiller_firmware::{Firmware as _, Subscription};
 use tiller_protocol::{
     KlippyState, StatusTree,
     objects::{JobState, PRINT_STATS, PrintStats},

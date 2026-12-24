@@ -291,7 +291,7 @@ async fn nobody_listens_for_calls_unless_that_is_turned_on() {
 
     assert_eq!(broker.all_said(RESPONSE), []);
     assert_eq!(
-        bench.app.klippy().read(|snapshot| snapshot.state),
+        bench.app.firmware().read(|snapshot| snapshot.state),
         KlippyState::Ready
     );
 }
@@ -479,7 +479,7 @@ async fn a_broker_that_comes_back_hears_the_present_and_nothing_of_the_meantime(
 
     let _seen_by_somebody_else = bench
         .app
-        .klippy()
+        .firmware()
         .hold([("gcode_move".to_owned(), None)].into());
 
     for percent in [120, 130, 140] {

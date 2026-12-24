@@ -259,7 +259,7 @@ async fn the_printer_is_described_as_moonraker_describes_it_to_octoprint_clients
     printer.put("gcodes/now.gcode", LONG_PRINT);
     timeout(
         PATIENCE,
-        printer.app.klippy().watch().wait_for(|snapshot| {
+        printer.app.firmware().watch().wait_for(|snapshot| {
             ["extruder", "heater_bed"]
                 .iter()
                 .all(|heater| snapshot.status.raw(heater).is_some())

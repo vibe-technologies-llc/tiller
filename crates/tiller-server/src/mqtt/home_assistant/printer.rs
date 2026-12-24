@@ -2,7 +2,7 @@ use std::{collections::BTreeMap, time::Duration};
 
 use jiff::Timestamp;
 use serde_json::{Map, Value, json};
-use tiller_klippy::Snapshot;
+use tiller_firmware::Snapshot;
 use tiller_protocol::{
     KlippyState,
     calls::{files::GcodeDetails, printer::ObjectSelection},

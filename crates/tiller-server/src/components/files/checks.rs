@@ -1,9 +1,9 @@
 use std::{collections::BTreeMap, convert::Infallible, future::pending, sync::Arc};
 
-use serde_json::{Map, Value};
+use serde_json::Value;
 use tiller_files::{FilesError, ListedFile, RelativePath, is_readable_gcode};
+use tiller_firmware::{FirmwareError, Request};
 use tiller_gcode::check::VERSION;
-use tiller_klippy::KlippyError;
 use tiller_protocol::{
     KlippyState, Notification,
     calls::checks::{CheckFile, CheckStanding, FileCheck, FileChecked, GcodeReport},
@@ -26,7 +26,6 @@ use crate::{
 const SETTINGS: &str = "settings";
 const GCODE: &str = "gcode";
 const COMMANDS: &str = "commands";
-const HELP: &str = "gcode/help";
 
 pub async fn run(app: &App) -> Infallible {
     if app.host().own_program().is_none() {
@@ -105,7 +104,7 @@ pub async fn check(context: Context, asked: CheckFile) -> Result<FileCheck, ApiE
 }
 
 async fn get_to_know_the_printer(app: &App) -> Infallible {
-    let mut snapshots = app.klippy().watch();
+    let mut snapshots = app.firmware().watch();
     let is_ready = |state: KlippyState| state == KlippyState::Ready;
 
     loop {
@@ -134,14 +133,14 @@ async fn get_to_know_the_printer(app: &App) -> Infallible {
     }
 }
 
-async fn ask_klipper(app: &App) -> Result<PrinterAsTold, KlippyError> {
+async fn ask_klipper(app: &App) -> Result<PrinterAsTold, FirmwareError> {
     let only = |field: &str| Some(vec![field.to_owned()]);
     let asked = BTreeMap::from([
         (CONFIGFILE.to_owned(), only(SETTINGS)),
         (GCODE.to_owned(), only(COMMANDS)),
     ]);
 
-    let told = app.klippy().query(asked).await?.status;
+    let told = app.firmware().query(asked).await?.status;
     let field = |object: &str, field: &str| told.raw(object).and_then(|told| told.get(field));
     let names = |of: &Value| {
         of.as_object()
@@ -160,7 +159,7 @@ async fn ask_klipper(app: &App) -> Result<PrinterAsTold, KlippyError> {
         });
     }
 
-    let help = app.klippy().call(HELP, &Map::new()).await?;
+    let help = app.firmware().ask(Request::GcodeHelp).await?;
 
     Ok(PrinterAsTold {
         settings,

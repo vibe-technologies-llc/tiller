@@ -82,8 +82,8 @@ async fn klippers(app: &App) -> Option<Place> {
 }
 
 fn told_by_klipper(app: &App) -> Option<Told> {
-    app.klippy().read(|snapshot| {
-        snapshot.klippers_process()?;
+    app.firmware().read(|snapshot| {
+        snapshot.process()?;
 
         let info = snapshot.info.as_ref()?;
 

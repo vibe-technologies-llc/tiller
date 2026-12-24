@@ -177,7 +177,7 @@ async fn refuse_unencrypted_outside(app: &App, address: Option<&str>) -> Result<
 }
 
 fn display_of(app: &App) -> String {
-    app.klippy()
+    app.firmware()
         .read(|snapshot| snapshot.info.as_ref().map(|info| info.hostname.clone()))
         .filter(|name| !name.is_empty())
         .unwrap_or_else(|| "3D printer".to_owned())

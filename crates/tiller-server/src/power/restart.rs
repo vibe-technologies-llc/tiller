@@ -1,5 +1,6 @@
 use std::{convert::Infallible, time::Duration};
 
+use tiller_firmware::FirmwareError;
 use tiller_protocol::KlippyState;
 use tokio::time::{Instant, timeout};
 
@@ -122,7 +123,7 @@ impl Power {
 pub async fn run(app: &App) -> Infallible {
     let power = app.power();
 
-    let mut snapshots = app.klippy().watch();
+    let mut snapshots = app.firmware().watch();
     let mut wishes = power.restart.subscribe();
     let mut meanwhile = power.meanwhile.subscribe();
 
@@ -165,7 +166,8 @@ async fn send(app: &App) -> Result<(), ApiError> {
     tracing::info!("restarting klipper, since the power came on");
 
     match timeout(KLIPPER_LEAVES_WITHIN, klipper::run(app, RESTART)).await {
-        Ok(Err(ApiError::Klippy(tiller_klippy::KlippyError::HungUp)) | Ok(_)) | Err(_) => Ok(()),
+        Ok(Err(ApiError::Firmware(FirmwareError::HungUp)) | Ok(_)) | Err(_) => Ok(()),
+
         Ok(Err(error)) => Err(error),
     }
 }

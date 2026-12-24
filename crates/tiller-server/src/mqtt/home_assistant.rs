@@ -97,25 +97,25 @@ impl Teller<'_> {
 
     async fn keep_telling(&self) -> Result<Infallible, MqttError> {
         let every = self.app.limits().mqtt.home_assistant_told_every;
-        let klippy = self.app.klippy();
+        let firmware = self.app.firmware();
 
-        let mut snapshots = klippy.watch();
+        let mut snapshots = firmware.watch();
         let mut known = self.what_is_kept().await;
         let mut announced = None::<Announced>;
         let mut facts = Facts::default();
         let mut told = Value::Null;
         let mut told_at = Instant::now();
         let mut state = "";
-        let mut hold = klippy.hold(objects_shown(&[]));
+        let mut hold = firmware.hold(objects_shown(&[]));
 
         loop {
             snapshots.mark_unchanged();
 
             let camera = match &announced {
-                Some(announced) if klippy.read(word_in) == state => announced.camera.clone(),
+                Some(announced) if firmware.read(word_in) == state => announced.camera.clone(),
                 _ => self.camera_address().await,
             };
-            let thermometers = match klippy.read(Thermometer::all_in) {
+            let thermometers = match firmware.read(Thermometer::all_in) {
                 Some(thermometers) => Some(thermometers),
                 None if known.is_empty() => Some(Vec::new()),
                 None => announced.as_ref().map(|told| told.thermometers.clone()),
@@ -131,7 +131,7 @@ impl Teller<'_> {
                     .as_ref()
                     .is_some_and(|told| told.offers_the_same_as(&present))
                 {
-                    hold = klippy.hold(objects_shown(&present.thermometers));
+                    hold = firmware.hold(objects_shown(&present.thermometers));
                     known = self.announce(&present, &known).await?;
                     told = Value::Null;
                 }
@@ -146,7 +146,7 @@ impl Teller<'_> {
                 .map_or(&[][..], |announced| &announced.thermometers);
             let now = self.app.host().now().unix;
 
-            let printer = klippy.read(|snapshot| facts.shown(snapshot, thermometers, now));
+            let printer = firmware.read(|snapshot| facts.shown(snapshot, thermometers, now));
             let is_new = state != printer.state;
 
             if is_new {

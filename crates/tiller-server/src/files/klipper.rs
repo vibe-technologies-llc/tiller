@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use tiller_files::{Files, FilesError, KlippersLog, Root};
-use tiller_klippy::Snapshot;
+use tiller_firmware::Snapshot;
 use tiller_store::{KeyPath, Namespace, Store, StoreError};
 
 use crate::ApiError;

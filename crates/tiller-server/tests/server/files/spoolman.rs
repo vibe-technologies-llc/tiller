@@ -93,7 +93,7 @@ fn extruded(printer: &Printer) -> f64 {
 }
 
 async fn is_seen(printer: &Printer, extruded: f64) {
-    let mut snapshots = printer.app.klippy().watch();
+    let mut snapshots = printer.app.firmware().watch();
 
     let seen = snapshots.wait_for(|snapshot| {
         snapshot

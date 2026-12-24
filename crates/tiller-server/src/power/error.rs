@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use hyper::StatusCode;
 use thiserror::Error;
-use tiller_klippy::KlippyError;
+use tiller_firmware::FirmwareError;
 use tiller_machine::MachineError;
 use tiller_protocol::KlippyState;
 
@@ -40,7 +40,7 @@ pub enum DeviceTrouble {
     #[error("Klipper is busy. It switches {wanted} once Klipper gets to it, if ever")]
     KlipperBusy { wanted: Switch },
     #[error(transparent)]
-    Klipper(#[from] KlippyError),
+    Klipper(#[from] FirmwareError),
 }
 
 #[derive(Debug, Error)]

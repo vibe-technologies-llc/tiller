@@ -1,6 +1,7 @@
 use std::time::SystemTime;
 
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
+use tiller_firmware::Request;
 use tiller_protocol::KlippyState;
 
 use crate::{ApiError, App};
@@ -10,17 +11,11 @@ pub const DONE: &str = "ok";
 pub async fn run(app: &App, script: &str) -> Result<Value, ApiError> {
     keep_in_console(app, script);
 
-    let params = Map::from_iter([("script".to_owned(), json!(script))]);
-
-    ask(app, "gcode/script", &params).await
+    ask(app, Request::RunScript(script)).await
 }
 
-pub async fn ask(
-    app: &App,
-    endpoint: &str,
-    params: &Map<String, Value>,
-) -> Result<Value, ApiError> {
-    Ok(or_done(app.klippy().call(endpoint, params).await?))
+pub async fn ask(app: &App, request: Request<'_>) -> Result<Value, ApiError> {
+    Ok(or_done(app.firmware().ask(request).await?))
 }
 
 pub fn or_done(answer: Value) -> Value {
@@ -38,7 +33,7 @@ pub fn or_done(answer: Value) -> Value {
 
 fn keep_in_console(app: &App, script: &str) {
     let is_klipper_there = app
-        .klippy()
+        .firmware()
         .read(|snapshot| snapshot.state != KlippyState::Disconnected);
 
     if is_klipper_there {

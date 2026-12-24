@@ -22,13 +22,10 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   Mainsail and KlipperScreen run a print through `tillerd`, and
   "upload and print" prints from OrcaSlicer, PrusaSlicer and Cura.
 
-- **[L] A seam where Klipper is.** `tillerd` may one day drive a program of our own in Klipper's place, and today some forty files of
-  `tiller-server` name `tiller_klippy` themselves. Only the seam, not the replacement: what `tillerd` needs of whatever runs the printer, in
-  one place, with Klipper as the one that is there. **Done when** no component of `tillerd` names `tiller_klippy`, a pretend firmware without
-  a socket runs a print through `tillerd` in a test, and nothing a client sees has changed.
-- **[L] [deferred] [needs: A seam where Klipper is] Our own in place of Klipper.** Motion planning, heaters, the boards' protocol and G-code in Rust, behind
-  that seam, so that a printer runs without Klipper. Deferred: nothing of it is begun, and no choice elsewhere is made for its sake. Klipper stays
-  supported beside it. **Done when** the owner has taken it up and it is broken down into entries of its own.
+- **[L] [deferred] Our own in place of Klipper.** Motion planning, heaters, the boards' protocol and G-code in Rust, behind
+  the seam `.claude/rules/firmware.md` describes, so that a printer runs without Klipper. Deferred: nothing of it is begun, and no
+  choice elsewhere is made for its sake. Klipper stays supported beside it. **Done when** the owner has taken it up and it is broken
+  down into entries of its own.
 
 ## Files and jobs
 

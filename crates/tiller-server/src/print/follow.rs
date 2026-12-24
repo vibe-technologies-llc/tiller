@@ -8,12 +8,12 @@ use crate::{ApiError, App, until::until};
 
 pub async fn follow(app: &App) -> Infallible {
     let print = app.print();
-    let mut snapshots = app.klippy().watch();
+    let mut snapshots = app.firmware().watch();
     let mut met = None;
     let mut save_again_at = None;
 
     loop {
-        let klipper = snapshots.borrow_and_update().klippers_process();
+        let klipper = snapshots.borrow_and_update().process();
 
         if klipper != met {
             met = klipper;

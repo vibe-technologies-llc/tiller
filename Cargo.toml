@@ -7,6 +7,7 @@ default-members = [
     "crates/tiller-config",
     "crates/tiller-desktop",
     "crates/tiller-files",
+    "crates/tiller-firmware",
     "crates/tiller-gcode",
     "crates/tiller-klippy",
     "crates/tiller-link",
@@ -42,6 +43,7 @@ tiller-camera.path = "crates/tiller-camera"
 tiller-client.path = "crates/tiller-client"
 tiller-config.path = "crates/tiller-config"
 tiller-files.path = "crates/tiller-files"
+tiller-firmware.path = "crates/tiller-firmware"
 tiller-gcode.path = "crates/tiller-gcode"
 tiller-klippy.path = "crates/tiller-klippy"
 tiller-link.path = "crates/tiller-link"

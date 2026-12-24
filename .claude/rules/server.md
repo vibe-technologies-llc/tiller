@@ -18,7 +18,7 @@ paths:
   They take a `Caller`, which gives up the `App` only through `Caller::admitted`, asking `Access::admit` with a
   method name of their own (`server.files.upload`, `server.files.download`). A wildcard route that means a
   registered method calls it through `Context::call`.
-- **`App` is a cheap clone** holding what components share: `app.klippy()` is the link to Klipper, `app.print()`
+- **`App` is a cheap clone** holding what components share: `app.firmware()` is the link to what runs the printer (`firmware.md`), `app.print()`
   knows whether a print is on. It starts the link, so it is made inside a tokio runtime. Without `klippy.socket`
   the link looks at `/tmp/klippy_uds`, and without `files.data` the store is made in `~/printer_data`, so a test
   always sets both. `~/klipper` is assumed only by a `Host` with a home, which `App::new` alone gives it. `gcodes().until_looked_over()` waits for the files to be settled.

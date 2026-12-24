@@ -3,22 +3,24 @@ use std::{path::PathBuf, sync::Arc};
 use parking_lot::Mutex;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
+use tiller_firmware::{FirmwareEvent, Peer, Slot, Snapshot};
 use tiller_protocol::{
     KlippyState,
     calls::printer::{ObjectList, ObjectSelection, ObjectStatus, PrinterInfo},
+    objects::{WEBHOOKS, Webhooks},
 };
 use tokio::sync::{broadcast, watch};
 
 use crate::{
-    KlippyError, KlippyEvent, Peer, Snapshot,
+    KlippyError,
     board::{Board, NoParams},
     calls::{Asker, Calls, Step},
-    events::EVENTS_KEPT,
     message::{Message, Template, Update},
     remote_methods::RemoteMethods,
     selection::{Reach, Selection},
-    subscription::Slot,
 };
+
+const EVENTS_KEPT: usize = 1024;
 
 #[derive(Debug, Deserialize)]
 struct EndpointList {
@@ -30,7 +32,7 @@ pub struct Link {
     pub path: PathBuf,
     pub calls: Calls,
     pub remote_methods: RemoteMethods,
-    pub events: broadcast::Sender<KlippyEvent>,
+    pub events: broadcast::Sender<FirmwareEvent>,
     pub snapshot: watch::Sender<Snapshot>,
     board: Mutex<Board>,
 }
@@ -191,7 +193,7 @@ impl Link {
 
             Update::Output => {
                 if let Some(Value::String(line)) = params.remove("response") {
-                    let _ = self.events.send(KlippyEvent::Output { line });
+                    let _ = self.events.send(FirmwareEvent::Output { line });
                 }
             }
 
@@ -216,7 +218,7 @@ impl Link {
             snapshot.eventtime = update.eventtime;
             snapshot.status.merge(update.status.clone());
 
-            if snapshot.adopt_state_from_status() {
+            if adopt_state_from_status(snapshot) {
                 self.announce_state(snapshot);
             }
 
@@ -237,7 +239,7 @@ impl Link {
 
             snapshot.eventtime = full.eventtime;
 
-            if snapshot.adopt_state_from_status() {
+            if adopt_state_from_status(snapshot) {
                 self.announce_state(snapshot);
             }
 
@@ -252,11 +254,28 @@ impl Link {
     }
 
     fn announce_state(&self, snapshot: &Snapshot) {
-        let _ = self.events.send(KlippyEvent::State {
+        let _ = self.events.send(FirmwareEvent::State {
             state: snapshot.state,
             reason: snapshot.reason.clone(),
         });
     }
+}
+
+fn adopt_state_from_status(snapshot: &mut Snapshot) -> bool {
+    let Some(webhooks) = snapshot.status.read::<Webhooks>(WEBHOOKS) else {
+        return false;
+    };
+    let has_changed = snapshot.state != webhooks.state;
+
+    snapshot.state = webhooks.state;
+    snapshot.reason.clone_from(&webhooks.state_message);
+
+    if let Some(info) = &mut snapshot.info {
+        info.state = webhooks.state;
+        info.state_message = webhooks.state_message;
+    }
+
+    has_changed
 }
 
 pub fn without_nulls(mut value: Value) -> Value {

@@ -205,7 +205,7 @@ async fn signing_out_reaches_the_open_connections_of_that_user() {
     printer.klipper.advance(Duration::from_secs(1)).unwrap();
     printer
         .app
-        .klippy()
+        .firmware()
         .watch()
         .wait_for(|snapshot| {
             snapshot

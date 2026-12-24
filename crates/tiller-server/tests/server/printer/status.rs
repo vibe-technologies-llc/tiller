@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 
 use serde_json::{Value, json};
+use tiller_firmware::Request;
 use tiller_protocol::{
     KlippyState, StatusTree, calls::printer::ObjectSelection, objects::JobState,
 };
@@ -220,13 +221,8 @@ async fn the_answer_to_a_subscription_comes_before_its_first_update() {
 
         bench
             .app
-            .klippy()
-            .call(
-                "gcode/script",
-                json!({"script": format!("M104 S{round}")})
-                    .as_object()
-                    .unwrap(),
-            )
+            .firmware()
+            .ask(Request::RunScript(&format!("M104 S{round}")))
             .await
             .unwrap();
 

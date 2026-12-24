@@ -1,6 +1,6 @@
 use std::{collections::BTreeMap, convert::Infallible, time::Duration};
 
-use tiller_klippy::Snapshot;
+use tiller_firmware::Snapshot;
 use tiller_protocol::{
     calls::timelapse::TimelapseMode,
     objects::{JobState, PRINT_STATS, PrintStats},
@@ -24,7 +24,7 @@ pub async fn follow_the_printer(app: &App) -> Infallible {
     let left_open = work.job_left_open().map(|job| (NOT_KEPT_ANYWHERE, job));
 
     let mut recorder = Recorder::new(left_open, Duration::MAX);
-    let mut snapshots = app.klippy().watch();
+    let mut snapshots = app.firmware().watch();
     let mut let_go = app.print().watch_what_is_let_go();
     let mut settings = work.settings.subscribe();
     let mut layers = None;
@@ -41,7 +41,7 @@ pub async fn follow_the_printer(app: &App) -> Infallible {
 
         if needs_layers != layers.is_some() {
             layers = needs_layers.then(|| {
-                app.klippy().hold(BTreeMap::from([(
+                app.firmware().hold(BTreeMap::from([(
                     PRINT_STATS.to_owned(),
                     Some(vec!["info".to_owned()]),
                 )]))

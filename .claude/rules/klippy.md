@@ -18,7 +18,7 @@ paths:
 
 ## The link
 
-`Klippy` is a cloneable handle on one connection, kept by a task that ends with the last handle, subscription,
+`Klippy` is a cloneable handle on one connection and the one `Firmware` there is (`firmware.md` says what it owes). It is kept by a task that ends with the last handle, subscription,
 listener or call.
 
 - **`Link` is the state machine**: bytes in, requests queued in `Calls`, no socket and no clock. `connection.rs`
@@ -26,15 +26,15 @@ listener or call.
   own, or an update read after it would be overwritten by the older answer.
 - **`call` queues at once**, before it is awaited, so two calls keep their order. Dropping it takes back what is not
   written yet. The stop has a queue of its own, ahead of the other and without a limit, and dropping its call does
-  not take it back. When Klipper goes, what was not sent ends in `Disconnected`, what was sent
-  and not answered in `HungUp`.
-- **Locks are taken in the order snapshot, board, calls.** Whoever holds a borrowed `Snapshot` (inside `read`, or
-  from `watch`) stalls the reader and must not `subscribe`; calling and stopping are safe. Copy out what is needed.
+  not take it back. When Klipper goes, whatever has no answer ends in `HungUp`, sent or not, and nothing is sent later;
+  what is asked while it is away ends in `Disconnected`.
+- **Locks are taken in the order snapshot, board, calls**, so whoever holds a borrowed `Snapshot` stalls the reader and must not
+  `follow`; calling and stopping are safe. Copy out what is needed.
 - **Before `ready` only `webhooks`, `configfile` and `gcode` are subscribed to**, whatever was asked: `get_status` of
   a half-loaded object can take Klipper down. A stop during startup stays that way until the restart.
 - **`Ready` is announced together with the full status**, so whoever hears it finds the printer's objects there. The
   state always comes from `webhooks`, never from `info`.
-- **`Snapshot::klippers_process` is there only if the process listening on the socket is the one Klipper says it is.**
+- **`Snapshot::process` is there only if the process listening on the socket is the one Klipper says it is.**
   Otherwise the socket is forwarded or in another container, and the number may be somebody else's here.
 - **`Snapshot::before_the_link_went` is the last one before the hang-up**, there until Klipper speaks again. A word of Klipper's and the
   hang-up may be read in one go, and a watcher sees only the newest snapshot. `print/memory.rs` hears it out first.

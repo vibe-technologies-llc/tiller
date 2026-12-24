@@ -1,4 +1,5 @@
 use serde_json::{Value, json};
+use tiller_firmware::FirmwareError;
 use tiller_klippy::{Bridge, KlippyError, glance_at};
 use tiller_protocol::KlippyState;
 use tiller_sim::Arrival;
@@ -46,11 +47,11 @@ async fn a_bridge_ends_with_klipper_and_is_refused_without_it() {
 
     assert!(matches!(
         bridge.reader.next().await,
-        Err(KlippyError::HungUp)
+        Err(KlippyError::Firmware(FirmwareError::HungUp))
     ));
     assert!(matches!(
         bench.klippy.bridge().await,
-        Err(KlippyError::Disconnected)
+        Err(KlippyError::Firmware(FirmwareError::Disconnected))
     ));
 }
 
@@ -64,7 +65,7 @@ async fn a_glance_tells_the_state_and_what_was_asked_for_and_leaves_nothing_behi
 
     assert_eq!(seen.state, KlippyState::Ready);
     assert_eq!(seen.status, status(json!({"fan": {"speed": 0.0}})));
-    assert_eq!(seen.klippers_process(), Some(std::process::id()));
+    assert_eq!(seen.process(), Some(std::process::id()));
 
     klipper
         .until(|simulator| simulator.connection_count() == 0)

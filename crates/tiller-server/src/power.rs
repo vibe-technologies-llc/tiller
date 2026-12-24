@@ -22,7 +22,7 @@ use std::{
 
 use parking_lot::Mutex;
 use tiller_config::{InitialState, PowerSection};
-use tiller_klippy::Klippy;
+use tiller_firmware::Firmware;
 use tiller_machine::ServiceAction;
 use tiller_protocol::{
     KlippyState,
@@ -103,7 +103,7 @@ impl Power {
     pub fn new(
         sections: &BTreeMap<String, PowerSection>,
         host: &Host,
-        klippy: &Klippy,
+        firmware: &dyn Firmware,
         mqtt: &Arc<Mqtt>,
         limits: &Limits,
     ) -> Self {
@@ -115,7 +115,7 @@ impl Power {
                         name,
                         section.clone(),
                         host,
-                        klippy,
+                        firmware,
                         mqtt,
                         limits,
                     ))
@@ -368,7 +368,7 @@ where
 }
 
 fn klippers_state(app: &App) -> KlippyState {
-    app.klippy().read(|snapshot| snapshot.state)
+    app.firmware().read(|snapshot| snapshot.state)
 }
 
 fn is_over(moment: Option<Instant>, now: Instant) -> bool {

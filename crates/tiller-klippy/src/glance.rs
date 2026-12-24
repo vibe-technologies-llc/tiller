@@ -2,14 +2,15 @@ use std::path::Path;
 
 use serde::Serialize;
 use serde_json::{Value, json};
+use tiller_firmware::Snapshot;
 use tiller_protocol::{
     KlippyState,
     calls::printer::{ObjectSelection, ObjectStatus, PrinterInfo},
 };
 
 use crate::{
-    KlippyError, Snapshot, SocketReader, SocketWriter, board::NoParams, klippy::Query,
-    link::without_nulls, message::Message, selection::Selection, socket::connect,
+    KlippyError, SocketReader, SocketWriter, board::NoParams, klippy::Query, link::without_nulls,
+    message::Message, selection::Selection, socket::connect,
 };
 
 pub async fn glance_at(path: &Path, objects: ObjectSelection) -> Result<Snapshot, KlippyError> {
@@ -66,7 +67,7 @@ impl Questions {
             if let Message::Reply { id, outcome } = Message::read(&self.reader.next().await?)?
                 && id == self.last_id
             {
-                return outcome;
+                return Ok(outcome?);
             }
         }
     }

@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use serde_json::{Map, Value, json};
-use tiller_klippy::Snapshot;
+use tiller_firmware::Snapshot;
 use tiller_protocol::{
     KlippyState,
     objects::{HEATERS, Heaters},

@@ -3,7 +3,7 @@ use std::{convert::Infallible, future::pending, ops::ControlFlow, sync::Arc, tim
 use futures_util::future::join_all;
 use serde::Deserialize;
 use serde_json::{Map, Value};
-use tiller_klippy::Snapshot;
+use tiller_firmware::Snapshot;
 use tiller_protocol::{
     Call, KlippyState,
     calls::power::{
@@ -202,7 +202,7 @@ async fn poll(app: &App, device: &Arc<Device>) -> Infallible {
 }
 
 async fn follow_klipper(app: &App, device: &Arc<Device>) -> Infallible {
-    let mut snapshots = app.klippy().watch();
+    let mut snapshots = app.firmware().watch();
     let mut was_ready = false;
 
     loop {
@@ -297,7 +297,7 @@ async fn switch_off_after_each_shutdown(
     device: &Arc<Device>,
     delay: Duration,
 ) -> Infallible {
-    let mut snapshots = app.klippy().watch();
+    let mut snapshots = app.firmware().watch();
 
     let mut before = snapshots.borrow_and_update().state;
 

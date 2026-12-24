@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use tiller_klippy::Snapshot;
+use tiller_firmware::Snapshot;
 use tiller_protocol::{KlippyState, calls::spoolman::PendingReport};
 use tiller_store::{FollowedExtruders, FollowedPrint, OwedLength, SentLength, SpoolUse};
 

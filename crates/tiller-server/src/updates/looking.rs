@@ -1,7 +1,7 @@
 use std::{collections::BTreeMap, convert::Infallible};
 
 use serde::{Deserialize, Serialize};
-use tiller_klippy::Snapshot;
+use tiller_firmware::Snapshot;
 use tiller_protocol::{
     Notification,
     calls::updates::{GitRepository, UpdateStatus},
@@ -148,13 +148,13 @@ pub(super) fn known_after(app: &App, place: &Place, seen: &GitRepository) -> Kno
 }
 
 pub(crate) async fn follow_places(app: &App) -> Infallible {
-    let mut snapshots = app.klippy().watch();
+    let mut snapshots = app.firmware().watch();
     let mut looked_at = BTreeMap::new();
 
     loop {
         let folder = |snapshot: &Snapshot| {
             snapshot
-                .klippers_process()
+                .process()
                 .and(snapshot.info.as_ref())
                 .map(|info| (info.klipper_path.clone(), info.python_path.clone()))
         };

@@ -6,7 +6,7 @@ use futures_util::{SinkExt as _, StreamExt as _};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use tiller_config::Config;
-use tiller_klippy::Snapshot;
+use tiller_firmware::Snapshot;
 use tiller_machine::Machine;
 use tiller_protocol::{
     KlippyState, StatusTree,
@@ -168,7 +168,7 @@ impl Bench {
     }
 
     pub async fn sees(&self, what: &str, holds: impl FnMut(&Snapshot) -> bool) {
-        let mut snapshots = self.app.klippy().watch();
+        let mut snapshots = self.app.firmware().watch();
 
         let seen = timeout(PATIENCE, snapshots.wait_for(holds)).await.is_ok();
 

@@ -1,7 +1,7 @@
 use std::pin::Pin;
 
 use futures_util::FutureExt as _;
-use tiller_klippy::KlippyError;
+use tiller_firmware::FirmwareError;
 use tiller_protocol::{
     KlippyState,
     objects::{PAUSE_RESUME, PauseResume},
@@ -96,7 +96,7 @@ async fn start_the_next_job(app: App, load: Load) {
         match answer {
             Err(ApiError::StartCalledOff) => {}
 
-            Ok(_) | Err(ApiError::Klippy(KlippyError::HungUp)) => {
+            Ok(_) | Err(ApiError::Firmware(FirmwareError::HungUp)) => {
                 let now = app.host().now().unix;
 
                 job_queue::change(&app, |queue| queue.is_started(load, &job.id, now));
@@ -123,7 +123,7 @@ fn refuse_unless_the_printer_is_free(app: &App, cause: Cause) -> Result<(), ApiE
         return Err(ApiError::PrintIsOn(print));
     }
 
-    let (state, is_paused) = app.klippy().read(|snapshot| {
+    let (state, is_paused) = app.firmware().read(|snapshot| {
         let pauses = snapshot.status.read::<PauseResume>(PAUSE_RESUME);
 
         (

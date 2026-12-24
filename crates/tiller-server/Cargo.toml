@@ -40,6 +40,7 @@ thiserror.workspace = true
 tiller-camera.workspace = true
 tiller-config.workspace = true
 tiller-files.workspace = true
+tiller-firmware.workspace = true
 tiller-gcode = { workspace = true, features = ["rendering"] }
 tiller-klippy.workspace = true
 tiller-machine.workspace = true

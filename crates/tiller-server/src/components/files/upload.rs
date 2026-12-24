@@ -8,7 +8,7 @@ use axum::{
 };
 use percent_encoding::utf8_percent_encode;
 use tiller_files::{Destination, RelativePath, Upload};
-use tiller_klippy::KlippyError;
+use tiller_firmware::FirmwareError;
 use tiller_protocol::calls::files::Uploaded;
 
 use super::{DEFAULT_ROOT, announce::announce, metadata::follow};
@@ -169,7 +169,7 @@ async fn printed_or_queued(context: Context, file: &str) -> Fate {
 
     match context.start_printing(file).await {
         Ok(()) => return Fate::Started,
-        Err(ApiError::Klippy(KlippyError::HungUp)) => return Fate::OnlyStored,
+        Err(ApiError::Firmware(FirmwareError::HungUp)) => return Fate::OnlyStored,
         Err(_) if !app.config().files.queue_gcode_uploads => return Fate::OnlyStored,
         Err(_) => {}
     }

@@ -1,5 +1,6 @@
 use std::collections::VecDeque;
 
+use tiller_firmware::FirmwareError;
 use tiller_protocol::StatusTree;
 
 use super::*;
@@ -97,11 +98,11 @@ fn status(value: Value) -> StatusTree {
 #[test]
 fn klippers_process_is_known_only_when_it_is_the_one_listening() {
     let mut klipper = Klipper::connected("ready", &json!({}));
-    let process = |klipper: &Klipper| klipper.link.snapshot.borrow().klippers_process();
+    let process = |klipper: &Klipper| klipper.link.snapshot.borrow().process();
 
     assert_eq!(process(&klipper), Some(812));
 
-    klipper.link.closed(&KlippyError::HungUp);
+    klipper.link.closed(&FirmwareError::HungUp.into());
     klipper.asked.clear();
 
     assert_eq!(process(&klipper), None);
@@ -128,7 +129,7 @@ fn a_field_that_a_restart_took_away_is_null_and_the_rest_comes_whole() {
         Some(status(json!({"probe": {"offset": 1.5, "name": "bltouch"}})))
     );
 
-    klipper.link.closed(&KlippyError::HungUp);
+    klipper.link.closed(&FirmwareError::HungUp.into());
     klipper.connect("startup", &json!({"webhooks": {"state": "startup"}}));
 
     assert_eq!(unread(&probe), None);
@@ -207,18 +208,18 @@ fn what_klipper_said_last_is_there_until_it_speaks_again_however_often_nobody_an
     let mut klipper = Klipper::connected("ready", &printing);
     let before = |klipper: &Klipper| klipper.link.snapshot.borrow().before_the_link_went.clone();
 
-    klipper.link.closed(&KlippyError::HungUp);
+    klipper.link.closed(&FirmwareError::HungUp.into());
 
     let left = before(&klipper).unwrap();
 
-    klipper.link.closed(&KlippyError::HungUp);
+    klipper.link.closed(&FirmwareError::HungUp.into());
 
     assert_eq!(left.status, status(printing.clone()));
-    assert_eq!(left.klippers_process(), Some(812));
+    assert_eq!(left.process(), Some(812));
     assert!(Arc::ptr_eq(&left, &before(&klipper).unwrap()));
 
     klipper.connect("ready", &printing);
-    klipper.link.closed(&KlippyError::HungUp);
+    klipper.link.closed(&FirmwareError::HungUp.into());
 
     let left_later = before(&klipper).unwrap();
 
@@ -233,7 +234,7 @@ fn a_subscriber_that_waits_is_let_go_when_klipper_hangs_up() {
 
     assert_eq!(unread(&fan), None);
 
-    klipper.link.closed(&KlippyError::HungUp);
+    klipper.link.closed(&FirmwareError::HungUp.into());
 
     assert_eq!(unread(&fan), Some(StatusTree::default()));
 }

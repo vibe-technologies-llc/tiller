@@ -1,7 +1,7 @@
 use std::future::pending;
 
 use serde_json::{Map, Value};
-use tiller_klippy::{KlippyError, RemoteMethod};
+use tiller_firmware::{FirmwareError, RemoteMethod};
 
 use crate::App;
 
@@ -10,7 +10,7 @@ pub struct OfferedToMacros(Option<RemoteMethod>);
 impl OfferedToMacros {
     pub fn named(app: &App, name: &str) -> Self {
         let method = app
-            .klippy()
+            .firmware()
             .register_remote_method(name)
             .inspect_err(|error| tracing::error!(%error, "macros cannot call it"))
             .ok();
@@ -29,7 +29,7 @@ impl OfferedToMacros {
 
         match method.next().await {
             Ok(arguments) => arguments,
-            Err(KlippyError::Missed { .. }) => Map::new(),
+            Err(FirmwareError::Missed { .. }) => Map::new(),
             Err(_) => pending().await,
         }
     }

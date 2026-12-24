@@ -62,7 +62,7 @@ struct Teller<'a> {
 
 impl Teller<'_> {
     async fn follow(&self, app: &App, selection: ObjectSelection) -> MqttError {
-        let mut subscription = app.klippy().subscribe(selection).await;
+        let mut subscription = app.firmware().subscribe(selection).await;
 
         let mut status = subscription.initial().clone();
 

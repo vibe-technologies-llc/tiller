@@ -23,7 +23,7 @@ paths:
   `klipper-1`, `klipper_mcu`), the webcam streamers, our own and `[machine] services`; the unit acted on is the one
   systemd listed. Everything else is refused before systemd is asked.
 - **The same list stands in `packaging/tillerd.rules`**; a test compares the two. Change both.
-- **Klipper's unit is the one its process runs in**, from the control group of `Snapshot::klippers_process`, remembered
+- **Klipper's unit is the one its process runs in**, from the control group of `Snapshot::process`, remembered
   after it is gone. A number only told, by a Klipper on another host, is not taken, or another printer would pass for ours.
   It counts as Klipper whatever its name, so a print protects it. `klipper` until then.
 - **A `Process` is a number, its start time and the boot**, since numbers are used again. `look_for` says `Gone` only

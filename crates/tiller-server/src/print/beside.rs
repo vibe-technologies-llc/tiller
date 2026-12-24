@@ -2,12 +2,15 @@ use std::{path::Path, time::Duration};
 
 use futures_util::future::try_join_all;
 use thiserror::Error;
-use tiller_klippy::{KlippyError, glance_at};
 use tiller_machine::{MachineError, RunningKlipper};
 use tokio::time::timeout;
 
 use super::{memory::Told, what_tells_of_a_print};
-use crate::{ApiError, App, api_error::in_full};
+use crate::{
+    ApiError, App,
+    api_error::in_full,
+    runs_the_printer::{KlippyError, glance_at},
+};
 
 #[derive(Debug, Error)]
 pub enum UnseenPrint {
@@ -24,7 +27,9 @@ pub(crate) async fn klippers_beside_ours(app: &App) -> Result<Vec<RunningKlipper
     let ours = machine.klippers_unit();
     let is_ours = |klipper: &RunningKlipper| match &ours {
         Some(unit) => klipper.unit == *unit,
-        None => klipper.socket.as_deref() == Some(app.klippy().path()),
+        None => app
+            .klipper()
+            .is_some_and(|ours| klipper.socket.as_deref() == Some(ours.path())),
     };
 
     let running = machine.running_klippers().await?;

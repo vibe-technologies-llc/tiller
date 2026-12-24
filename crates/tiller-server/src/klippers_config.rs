@@ -20,7 +20,7 @@ pub struct ToldOfTheConfig {
 }
 
 pub async fn told(app: &App, within: Duration) -> ToldOfTheConfig {
-    let (file, klipper) = app.klippy().read(|snapshot| {
+    let (file, klipper) = app.firmware().read(|snapshot| {
         let info = snapshot.info.as_ref();
         let named = |path: &String| (!path.is_empty()).then(|| PathBuf::from(path));
 
@@ -40,7 +40,7 @@ pub async fn told(app: &App, within: Duration) -> ToldOfTheConfig {
 pub async fn loaded(app: &App, within: Duration) -> Option<LoadedConfig> {
     let wanted = BTreeMap::from([(CONFIGFILE.to_owned(), Some(vec![AS_WRITTEN.to_owned()]))]);
 
-    let answer = timeout(within, app.klippy().query(wanted))
+    let answer = timeout(within, app.firmware().query(wanted))
         .await
         .ok()?
         .ok()?;

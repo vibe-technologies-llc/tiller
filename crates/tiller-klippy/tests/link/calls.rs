@@ -1,7 +1,8 @@
 use std::{future::poll_fn, pin::Pin, task::Poll};
 
 use serde_json::json;
-use tiller_klippy::{Call, KlippyError};
+use tiller_firmware::{Firmware as _, FirmwareError};
+use tiller_klippy::Call;
 use tiller_protocol::KlippyState;
 use tiller_sim::Arrival;
 
@@ -141,7 +142,7 @@ async fn a_call_in_flight_is_told_that_klipper_went_away_and_is_not_repeated() {
         .await;
     bench.simulator.drop_connections();
 
-    assert!(matches!(heating.await, Err(KlippyError::HungUp)));
+    assert!(matches!(heating.await, Err(FirmwareError::HungUp)));
 
     bench.settle_after_reconnecting().await;
 
@@ -158,8 +159,8 @@ async fn nothing_waits_for_a_klipper_that_is_away() {
     let script = run(&bench.klippy, "M104 S200").await;
     let stop = bench.klippy.emergency_stop().await;
 
-    assert!(matches!(script, Err(KlippyError::Disconnected)));
-    assert!(matches!(stop, Err(KlippyError::Disconnected)));
+    assert!(matches!(script, Err(FirmwareError::Disconnected)));
+    assert!(matches!(stop, Err(FirmwareError::Disconnected)));
 
     bench.simulator.come_back(Arrival::Ready).unwrap();
     bench.settle_after_reconnecting().await;

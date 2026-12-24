@@ -1,6 +1,7 @@
 use std::{collections::BTreeMap, sync::Arc};
 
 use serde::Serialize;
+use tiller_firmware::{Slot, Snapshot};
 use tiller_protocol::{StatusTree, calls::printer::ObjectStatus, objects::WEBHOOKS};
 
 use crate::{
@@ -8,8 +9,6 @@ use crate::{
     changes::{changed, gone},
     message::{Template, Update},
     selection::{Reach, Selection},
-    snapshot::Snapshot,
-    subscription::Slot,
 };
 
 #[derive(Clone, Copy, Debug, Default)]

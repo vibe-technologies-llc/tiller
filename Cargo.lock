@@ -7049,6 +7049,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "tiller-firmware"
+version = "0.1.0"
+dependencies = [
+ "parking_lot 0.13.0",
+ "serde_json",
+ "thiserror 2.0.24",
+ "tiller-protocol",
+ "tokio",
+]
+
+[[package]]
 name = "tiller-gcode"
 version = "0.1.0"
 dependencies = [
@@ -7072,6 +7083,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "thiserror 2.0.24",
+ "tiller-firmware",
  "tiller-protocol",
  "tiller-sim",
  "tokio",
@@ -7202,6 +7214,7 @@ dependencies = [
  "tiller-client",
  "tiller-config",
  "tiller-files",
+ "tiller-firmware",
  "tiller-gcode",
  "tiller-klippy",
  "tiller-machine",

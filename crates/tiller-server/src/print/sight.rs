@@ -1,4 +1,4 @@
-use tiller_klippy::Snapshot;
+use tiller_firmware::Snapshot;
 use tiller_protocol::{
     KlippyState,
     objects::{PRINT_STATS, PrintStats},

@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use futures_util::future::join;
-use tiller_klippy::Snapshot;
+use tiller_firmware::Snapshot;
 use tiller_machine::{MachineError, ServiceAction, ServiceKind};
 use tiller_protocol::KlippyState;
 use tokio::time::timeout;
@@ -31,7 +31,7 @@ pub(super) async fn refuse_if_anything_prints(app: &App) -> Result<(), ApiError>
 pub(super) async fn refuse_unfit_services(app: &App, place: &Place) -> Result<(), ApiError> {
     let machine = app.host().machine();
     let is_connected = app
-        .klippy()
+        .firmware()
         .read(|snapshot| snapshot.state != KlippyState::Disconnected);
 
     for name in &place.services {
@@ -79,7 +79,7 @@ struct Link(Option<Arc<Snapshot>>);
 
 impl Link {
     fn that_stands(app: &App) -> Option<Self> {
-        app.klippy().read(|snapshot| {
+        app.firmware().read(|snapshot| {
             (snapshot.state != KlippyState::Disconnected)
                 .then(|| Self(snapshot.before_the_link_went.clone()))
         })
@@ -96,7 +96,7 @@ impl Link {
 
     async fn comes_back(self, app: &App) -> Result<(), ApiError> {
         let within = app.limits().updates.klipper_back_within;
-        let mut snapshots = app.klippy().watch();
+        let mut snapshots = app.firmware().watch();
 
         timeout(
             within,

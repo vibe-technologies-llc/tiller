@@ -9,7 +9,7 @@ use crate::App;
 const A_START_IS_SEEN_WITHIN: Duration = Duration::from_millis(250);
 
 pub(crate) async fn until_klipper_is_met(app: &App) {
-    let mut snapshots = app.klippy().watch();
+    let mut snapshots = app.firmware().watch();
 
     let met = snapshots.wait_for(|snapshot| snapshot.state != KlippyState::Disconnected);
 
@@ -19,7 +19,7 @@ pub(crate) async fn until_klipper_is_met(app: &App) {
 }
 
 pub(crate) async fn until_nothing_prints(app: &App) {
-    let mut snapshots = app.klippy().watch();
+    let mut snapshots = app.firmware().watch();
     let mut let_go = app.print().watch_what_is_let_go();
 
     loop {
@@ -53,7 +53,7 @@ async fn nothing_prints_beside(app: &App) -> bool {
 
 pub(crate) async fn until_a_print_begins(app: &App) {
     let every = app.limits().look_for_a_print_beside_every;
-    let mut snapshots = app.klippy().watch();
+    let mut snapshots = app.firmware().watch();
     let mut look_beside_at = Instant::now() + every;
 
     while app.print().current().is_none() {

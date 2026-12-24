@@ -7,7 +7,7 @@ use std::{
 
 use parking_lot::Mutex;
 use tiller_config::{PowerKind, PowerSection};
-use tiller_klippy::{Klippy, Snapshot};
+use tiller_firmware::{Firmware, Snapshot};
 use tiller_protocol::{
     Notification,
     calls::power::{PowerDevice, PowerDeviceKind, PowerState},
@@ -62,7 +62,7 @@ impl Device {
         name: &str,
         section: PowerSection,
         host: &Host,
-        klippy: &Klippy,
+        firmware: &dyn Firmware,
         mqtt: &Arc<Mqtt>,
         limits: &Limits,
     ) -> Self {
@@ -75,7 +75,7 @@ impl Device {
             PowerKind::Gpio(gpio) => Driver::Pin(Pin::new(host.machine().clone(), gpio.pin)),
 
             PowerKind::Klipper(pin) => {
-                Driver::Klipper(KlipperPin::new(klippy, pin.object, limits.power_answer))
+                Driver::Klipper(KlipperPin::new(firmware, pin.object, limits.power_answer))
             }
 
             PowerKind::Tasmota(section) => Driver::Tasmota(Tasmota::new(wire, section)),

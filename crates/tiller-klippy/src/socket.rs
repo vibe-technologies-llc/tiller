@@ -4,6 +4,7 @@ use std::{
     path::Path,
 };
 
+use tiller_firmware::{FirmwareError, Peer};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::{
@@ -13,7 +14,7 @@ use tokio::{
 };
 
 use crate::{
-    KlippyError, Peer,
+    KlippyError,
     frame::{FrameReader, TERMINATOR},
 };
 
@@ -72,7 +73,7 @@ impl SocketReader {
             let length = self.half.read(&mut self.buffer).await.map_err(read_error)?;
 
             if length == 0 {
-                return Err(KlippyError::HungUp);
+                return Err(FirmwareError::HungUp.into());
             }
 
             self.messages
@@ -97,7 +98,7 @@ impl SocketWriter {
 
 fn read_error(source: io::Error) -> KlippyError {
     match source.kind() {
-        ErrorKind::ConnectionReset => KlippyError::HungUp,
+        ErrorKind::ConnectionReset => FirmwareError::HungUp.into(),
         _ => KlippyError::Read(source),
     }
 }

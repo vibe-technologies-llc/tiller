@@ -12,7 +12,7 @@ use std::{collections::BTreeMap, convert::Infallible, future::pending, time::Dur
 use parking_lot::Mutex;
 use serde_json::{Map, Value};
 use tiller_config::SpoolmanSection;
-use tiller_klippy::{Hold, Klippy};
+use tiller_firmware::{Firmware, Hold};
 use tiller_protocol::{
     Notification,
     calls::spoolman::{ActiveSpool, SpoolmanConnection, SpoolmanStatus},
@@ -52,7 +52,7 @@ impl Spoolman {
         section: &SpoolmanSection,
         before: SpoolUse,
         way_out: WayOut,
-        klippy: &Klippy,
+        firmware: &dyn Firmware,
         limits: &Limits,
     ) -> Self {
         let fields = [POSITION, EXTRUDER].map(str::to_owned).to_vec();
@@ -67,7 +67,7 @@ impl Spoolman {
             connected: watch::Sender::new(false),
             turns: Semaphore::new(limits.spoolman_requests),
             largest_request: limits.spoolman_request_bytes,
-            _hold: klippy.hold(BTreeMap::from([(TOOLHEAD.to_owned(), Some(fields))])),
+            _hold: firmware.hold(BTreeMap::from([(TOOLHEAD.to_owned(), Some(fields))])),
         }
     }
 
@@ -129,7 +129,7 @@ impl Spoolman {
 }
 
 fn follow(app: &App, ledger: &mut Ledger) {
-    let (before, now) = app.klippy().read(|snapshot| {
+    let (before, now) = app.firmware().read(|snapshot| {
         let before = snapshot
             .before_the_link_went
             .as_deref()
@@ -188,7 +188,7 @@ async fn run_with(app: &App, spoolman: &Spoolman) -> Infallible {
 }
 
 async fn follow_the_extruder(app: &App, spoolman: &Spoolman) -> Infallible {
-    let mut snapshots = app.klippy().watch();
+    let mut snapshots = app.firmware().watch();
 
     loop {
         snapshots.mark_unchanged();

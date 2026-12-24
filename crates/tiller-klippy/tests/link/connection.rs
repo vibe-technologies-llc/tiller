@@ -1,5 +1,6 @@
 use serde_json::json;
-use tiller_klippy::{Klippy, KlippyEvent};
+use tiller_firmware::{Firmware as _, FirmwareEvent};
+use tiller_klippy::Klippy;
 use tiller_protocol::KlippyState;
 use tiller_sim::Arrival;
 
@@ -82,7 +83,7 @@ async fn a_shutdown_is_noticed_with_its_reason_and_survives_reconnecting() {
     bench.advance(0.25);
 
     let announced = loop {
-        if let KlippyEvent::State { state, reason } = events.next().await.unwrap() {
+        if let FirmwareEvent::State { state, reason } = events.next().await.unwrap() {
             break (state, reason);
         }
     };
@@ -110,7 +111,7 @@ async fn a_dropped_connection_is_made_again() {
         let mut states = Vec::new();
 
         while states.last() != Some(&KlippyState::Ready) {
-            if let KlippyEvent::State { state, .. } = events.next().await.unwrap() {
+            if let FirmwareEvent::State { state, .. } = events.next().await.unwrap() {
                 states.push(state);
             }
         }

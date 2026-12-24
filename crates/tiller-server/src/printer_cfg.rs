@@ -1,7 +1,7 @@
 use std::{convert::Infallible, fs, future::pending, path::Path};
 
 use parking_lot::Mutex;
-use tiller_klippy::Snapshot;
+use tiller_firmware::Snapshot;
 use tiller_macros::what_a_print_lacks;
 use tiller_protocol::KlippyState;
 
@@ -22,7 +22,7 @@ pub struct PrinterCfg {
 }
 
 pub fn warnings(app: &App) -> Vec<String> {
-    let mut warnings = app.klippy().read(|snapshot| {
+    let mut warnings = app.firmware().read(|snapshot| {
         if has_said_what_it_has(snapshot) {
             what_a_print_lacks(|name| snapshot.objects.iter().any(|object| object == name))
         } else {
@@ -40,7 +40,7 @@ pub fn warnings(app: &App) -> Vec<String> {
 }
 
 pub async fn follow(app: &App) -> Infallible {
-    let mut snapshots = app.klippy().watch();
+    let mut snapshots = app.firmware().watch();
 
     loop {
         if snapshots.wait_for(has_said_what_it_has).await.is_err() {

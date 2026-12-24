@@ -5,4 +5,5 @@ mod files;
 mod held_port;
 mod printer;
 mod program;
+mod seam;
 mod way_in;

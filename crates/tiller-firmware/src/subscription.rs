@@ -1,10 +1,8 @@
-use std::sync::Arc;
+use std::{any::Any, sync::Arc};
 
 use parking_lot::Mutex;
-use tiller_protocol::calls::printer::ObjectStatus;
+use tiller_protocol::{StatusTree, calls::printer::ObjectStatus};
 use tokio::sync::Notify;
-
-use crate::Klippy;
 
 #[derive(Debug, Default)]
 pub struct Slot {
@@ -44,20 +42,29 @@ impl Slot {
 }
 
 #[derive(Debug)]
-#[must_use = "the objects leave the snapshot when it is dropped"]
-pub struct Hold {
-    pub(crate) _subscription: Subscription,
-}
-
-#[derive(Debug)]
 pub struct Subscription {
-    pub(crate) klippy: Klippy,
-    pub(crate) id: u64,
-    pub(crate) slot: Arc<Slot>,
-    pub(crate) initial: ObjectStatus,
+    slot: Arc<Slot>,
+    initial: ObjectStatus,
+    _followed_until_dropped: Box<dyn Any + Send + Sync>,
 }
 
 impl Subscription {
+    pub fn new(slot: Arc<Slot>, followed_until_dropped: impl Send + Sync + 'static) -> Self {
+        Self {
+            slot,
+            initial: ObjectStatus {
+                eventtime: 0.0,
+                status: StatusTree::default(),
+            },
+            _followed_until_dropped: Box::new(followed_until_dropped),
+        }
+    }
+
+    pub async fn begun(mut self) -> Self {
+        self.initial = self.next().await;
+        self
+    }
+
     pub fn initial(&self) -> &ObjectStatus {
         &self.initial
     }
@@ -67,8 +74,16 @@ impl Subscription {
     }
 }
 
-impl Drop for Subscription {
-    fn drop(&mut self) {
-        self.klippy.link.leave(self.id);
+#[derive(Debug)]
+#[must_use = "the objects leave the snapshot when it is dropped"]
+pub struct Hold {
+    _subscription: Subscription,
+}
+
+impl Hold {
+    pub fn new(subscription: Subscription) -> Self {
+        Self {
+            _subscription: subscription,
+        }
     }
 }

@@ -1,6 +1,6 @@
 use std::{collections::BTreeMap, convert::Infallible, pin::pin, time::Duration};
 
-use tiller_klippy::{Hold, Snapshot};
+use tiller_firmware::{Hold, Snapshot};
 use tiller_protocol::{
     KlippyState,
     calls::{files::GcodeDetails, notices::NoticeEvent, printer::ObjectSelection},
@@ -55,7 +55,7 @@ pub async fn watch(app: &App) -> Infallible {
 
 async fn follow_the_printer(app: &App, mut watcher: Watcher) {
     let mut receivers = app.notices().watch();
-    let mut snapshots = app.klippy().watch();
+    let mut snapshots = app.firmware().watch();
     let mut let_go = app.print().watch_what_is_let_go();
     let mut held = Held::default();
     let mut facts = Facts::default();
@@ -199,13 +199,13 @@ struct Held {
 impl Held {
     fn hold(&mut self, app: &App, selection: ObjectSelection) {
         if self.hold.is_none() || self.selection != selection {
-            self.hold = Some(app.klippy().hold(selection.clone()));
+            self.hold = Some(app.firmware().hold(selection.clone()));
             self.selection = selection;
         }
     }
 
     fn wait_for_everything(&mut self, app: &App) -> Option<Instant> {
-        if app.klippy().read(|snapshot| self.is_shown_in(snapshot)) {
+        if app.firmware().read(|snapshot| self.is_shown_in(snapshot)) {
             self.incomplete_since = None;
             return None;
         }

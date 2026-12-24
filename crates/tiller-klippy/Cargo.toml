@@ -10,6 +10,7 @@ parking_lot.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
+tiller-firmware.workspace = true
 tiller-protocol.workspace = true
 tokio.workspace = true
 

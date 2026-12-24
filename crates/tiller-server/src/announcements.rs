@@ -1,26 +1,26 @@
 use std::convert::Infallible;
 
-use tiller_klippy::KlippyEvent;
+use tiller_firmware::FirmwareEvent;
 use tiller_protocol::{KlippyState, Notification};
 use tokio::task::yield_now;
 
 use crate::App;
 
 pub async fn announce(app: &App) -> Infallible {
-    let mut events = app.klippy().events();
+    let mut events = app.firmware().events();
     let mut announced = state_now(app);
 
     tracing::info!(state = ?announced, "klipper was met in this state");
 
     loop {
         let state = match events.next().await {
-            Ok(KlippyEvent::Output { line }) => {
+            Ok(FirmwareEvent::Output { line }) => {
                 app.tell_console(line);
                 let_the_writers_catch_up().await;
                 continue;
             }
 
-            Ok(KlippyEvent::State { state, reason }) => {
+            Ok(FirmwareEvent::State { state, reason }) => {
                 tracing::info!(?state, reason, "klipper changed its state");
                 state
             }
@@ -48,7 +48,7 @@ async fn let_the_writers_catch_up() {
 }
 
 fn state_now(app: &App) -> KlippyState {
-    app.klippy().read(|snapshot| snapshot.state)
+    app.firmware().read(|snapshot| snapshot.state)
 }
 
 fn notification_of(state: KlippyState) -> Option<Notification> {

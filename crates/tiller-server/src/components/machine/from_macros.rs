@@ -25,7 +25,7 @@ pub async fn run(app: &App) -> Infallible {
     let mut shut_down = OfferedToMacros::named(app, SHUT_DOWN);
     let mut reboot = OfferedToMacros::named(app, REBOOT);
     let mut set_device_power = OfferedToMacros::named(app, SET_DEVICE_POWER);
-    let mut snapshots = app.klippy().watch();
+    let mut snapshots = app.firmware().watch();
 
     loop {
         let look_at = look_again(app).await;

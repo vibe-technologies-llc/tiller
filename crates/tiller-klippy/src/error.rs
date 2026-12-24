@@ -1,6 +1,7 @@
 use std::{error::Error, io, path::PathBuf};
 
 use thiserror::Error;
+use tiller_firmware::FirmwareError;
 
 #[derive(Debug, Error)]
 pub enum KlippyError {
@@ -10,26 +11,16 @@ pub enum KlippyError {
         #[source]
         source: io::Error,
     },
-    #[error("Klippy Host not connected")]
-    Disconnected,
-    #[error("Klippy Disconnected")]
-    HungUp,
     #[error("could not read from klippy")]
     Read(#[source] io::Error),
     #[error("could not write to klippy")]
     Write(#[source] io::Error),
-    #[error("{message}")]
-    Refused { message: String },
     #[error("a message from klippy is longer than {limit} bytes")]
     MessageTooLong { limit: usize },
     #[error("a message from klippy is not json")]
     Malformed(#[from] serde_json::Error),
-    #[error("{limit} calls are already waiting to be sent to klippy")]
-    TooManyCalls { limit: usize },
-    #[error("{count} messages from klippy came faster than they were read and were lost")]
-    Missed { count: u64 },
-    #[error("Remote method ({name}) already registered")]
-    RemoteMethodTaken { name: String },
+    #[error(transparent)]
+    Firmware(#[from] FirmwareError),
 }
 
 impl KlippyError {

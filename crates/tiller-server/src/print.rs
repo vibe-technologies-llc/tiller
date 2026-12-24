@@ -19,7 +19,7 @@ use std::{
 use parking_lot::Mutex;
 use serde_json::Value;
 use tiller_files::{Address, Files, InUse, RelativePath, Usage};
-use tiller_klippy::{Hold, Klippy, Snapshot};
+use tiller_firmware::{Firmware, Hold, Snapshot};
 use tiller_macros::PURGE_OBJECT;
 use tiller_protocol::{
     KlippyState, StatusTree,
@@ -115,7 +115,7 @@ fn file_shown_in(status: &StatusTree) -> Option<PathBuf> {
 
 #[derive(Debug)]
 struct Shared {
-    klippy: Klippy,
+    firmware: Arc<dyn Firmware>,
     memory: Mutex<Memory>,
     changed: Notify,
     was_let_go: watch::Sender<()>,
@@ -125,7 +125,7 @@ impl Shared {
     fn with_memory<T>(&self, work: impl FnOnce(&mut Memory, &Snapshot) -> T) -> T {
         let mut memory = self.memory.lock();
 
-        let done = self.klippy.read(|snapshot| work(&mut memory, snapshot));
+        let done = self.firmware.read(|snapshot| work(&mut memory, snapshot));
 
         if !memory.is_on_disk() {
             self.changed.notify_one();
@@ -143,11 +143,15 @@ pub struct PrintWatch {
 }
 
 impl PrintWatch {
-    pub(crate) fn new(klippy: Klippy, last: Option<LastPrint>, longest_answer: Duration) -> Self {
+    pub(crate) fn new(
+        firmware: Arc<dyn Firmware>,
+        last: Option<LastPrint>,
+        longest_answer: Duration,
+    ) -> Self {
         let fields =
             |names: &[&str]| Some(names.iter().copied().map(str::to_owned).collect::<Vec<_>>());
 
-        let hold = klippy.hold(BTreeMap::from([
+        let hold = firmware.hold(BTreeMap::from([
             (PRINT_STATS.to_owned(), fields(&OF_PRINT_STATS)),
             (
                 VIRTUAL_SDCARD.to_owned(),
@@ -159,7 +163,7 @@ impl PrintWatch {
 
         Self {
             shared: Arc::new(Shared {
-                klippy,
+                firmware,
                 memory: Mutex::new(Memory::from_disk(last)),
                 changed: Notify::new(),
                 was_let_go: watch::Sender::default(),
@@ -187,7 +191,7 @@ impl PrintWatch {
             return Ok(());
         }
 
-        let mut snapshots = self.shared.klippy.watch();
+        let mut snapshots = self.shared.firmware.watch();
 
         let shown = snapshots.wait_for(|snapshot| matches!(Told::by(snapshot), Told::Print(_)));
 
@@ -202,7 +206,7 @@ impl PrintWatch {
 
         asked.insert(WEBHOOKS.to_owned(), None);
 
-        let answer = self.shared.klippy.query(asked);
+        let answer = self.shared.firmware.query(asked);
         let told = timeout(self.longest_answer, answer).await.ok()?.ok()?;
 
         Some(Told::by(&Snapshot {
@@ -328,7 +332,7 @@ impl Start {
         self.is_with_klipper = true;
 
         tokio::spawn(async move {
-            let mut snapshots = self.shared.klippy.watch();
+            let mut snapshots = self.shared.firmware.watch();
 
             let shows = snapshots.wait_for(|snapshot| {
                 snapshot.state != KlippyState::Ready || stats_of(snapshot) != self.stats_before
@@ -387,6 +391,7 @@ mod tests {
     use tiller_files::{Access, Root};
 
     use super::*;
+    use crate::runs_the_printer::RunsThePrinter;
 
     fn told(state: KlippyState, status: Value) -> Option<CurrentPrint> {
         Memory::default().learn(&Snapshot {
@@ -487,12 +492,9 @@ mod tests {
     #[tokio::test]
     async fn a_file_that_is_being_deleted_is_not_started_and_leaves_no_print_behind() {
         let folder = tempfile::tempdir().unwrap();
+        let away = RunsThePrinter::klipper_at(&folder.path().join("nobody.sock"));
         let usage = Arc::new(StartingMidway {
-            print: PrintWatch::new(
-                Klippy::start(folder.path().join("nobody.sock")),
-                None,
-                Duration::ZERO,
-            ),
+            print: PrintWatch::new(Arc::clone(away.firmware()), None, Duration::ZERO),
             files: OnceLock::new(),
             refusals: Mutex::default(),
         });

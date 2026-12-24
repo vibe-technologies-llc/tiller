@@ -170,7 +170,9 @@ pub fn what_the_printer_does(app: &App) -> Printer {
         Some(PrintStage::Starting | PrintStage::Printing | PrintStage::Paused) => Printer::Busy,
         Some(PrintStage::NotKnownYet | PrintStage::OutOfReach) => Printer::PerhapsPrinting,
 
-        None if app.klippy().read(|snapshot| snapshot.state) == KlippyState::Ready => Printer::Idle,
+        None if app.firmware().read(|snapshot| snapshot.state) == KlippyState::Ready => {
+            Printer::Idle
+        }
 
         None => Printer::Away,
     }

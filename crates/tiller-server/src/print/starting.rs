@@ -1,6 +1,6 @@
 use serde_json::Value;
 use tiller_files::{FileVersion, RelativePath};
-use tiller_klippy::KlippyError;
+use tiller_firmware::FirmwareError;
 
 use super::purge::Handover;
 use crate::{ApiError, App, files::Pace, klipper, power::before_a_print::switch_on_what_it_needs};
@@ -42,7 +42,10 @@ pub async fn start_file(
 
     let answer = klipper::run(app, &command).await;
 
-    if matches!(answer, Ok(_) | Err(ApiError::Klippy(KlippyError::HungUp))) {
+    if matches!(
+        answer,
+        Ok(_) | Err(ApiError::Firmware(FirmwareError::HungUp))
+    ) {
         start.remember_until_status_shows_it();
     }
 

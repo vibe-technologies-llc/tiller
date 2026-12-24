@@ -45,6 +45,7 @@ mod recent_log;
 mod registry;
 mod restart;
 mod rpc;
+mod runs_the_printer;
 mod sensors;
 mod serve;
 mod socket;

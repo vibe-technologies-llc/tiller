@@ -1,7 +1,7 @@
 use std::{path::Path, sync::Arc, time::SystemTime};
 
 use tiller_config::{Config, ConfigFile};
-use tiller_klippy::Klippy;
+use tiller_firmware::Firmware;
 use tiller_machine::Machine;
 use tiller_protocol::Notification;
 
@@ -24,6 +24,7 @@ use crate::{
     printer_cfg::PrinterCfg,
     registry::Registry,
     restart::{Ended, InUse, Restart},
+    runs_the_printer::{Klippy, RunsThePrinter},
     sensors::Sensors,
     spoolman::Spoolman,
     store,
@@ -53,7 +54,7 @@ struct Shared {
     data_store: DataStore,
     host: Host,
     cameras: CameraWork,
-    klippy: Klippy,
+    printer: RunsThePrinter,
     print: Arc<PrintWatch>,
     job_queue: JobQueue,
     put_off: PutOff,
@@ -88,12 +89,30 @@ impl App {
     pub fn assemble_on(
         host: Host,
         file: impl Into<ConfigFile>,
+        registry: Registry,
+        limits: Limits,
+    ) -> Result<Self, ServerError> {
+        Self::assemble_around(None, host, file.into(), registry, limits)
+    }
+
+    pub fn assemble_without_klipper(
+        firmware: Arc<dyn Firmware>,
+        host: Host,
+        file: impl Into<ConfigFile>,
+        registry: Registry,
+        limits: Limits,
+    ) -> Result<Self, ServerError> {
+        Self::assemble_around(Some(firmware), host, file.into(), registry, limits)
+    }
+
+    fn assemble_around(
+        firmware: Option<Arc<dyn Firmware>>,
+        host: Host,
+        file: ConfigFile,
         mut registry: Registry,
         limits: Limits,
     ) -> Result<Self, ServerError> {
         components::register(&mut registry)?;
-
-        let file = file.into();
 
         refuse_unfit_paths(&file.config, &registry)?;
 
@@ -105,11 +124,18 @@ impl App {
             .cloudflare
             .clone()
             .map(|section| CloudflareDoor::new(section, host.way_out().clone(), &limits));
-        let socket = file.config.klippy.socket.as_deref();
-        let klippy = Klippy::start(socket.unwrap_or(Path::new(DEFAULT_KLIPPY_SOCKET)));
+
+        let printer = if let Some(firmware) = firmware {
+            RunsThePrinter::other_than_klipper(firmware)
+        } else {
+            let socket = file.config.klippy.socket.as_deref();
+
+            RunsThePrinter::klipper_at(socket.unwrap_or(Path::new(DEFAULT_KLIPPY_SOCKET)))
+        };
+        let firmware = printer.firmware().as_ref();
 
         let print = Arc::new(PrintWatch::new(
-            klippy.clone(),
+            Arc::clone(printer.firmware()),
             store.last_print()?,
             limits.klipper_says_whether_it_prints,
         ));
@@ -119,7 +145,7 @@ impl App {
                 section,
                 store.spool_use()?,
                 host.way_out().clone(),
-                &klippy,
+                firmware,
                 &limits,
             )),
             None => None,
@@ -132,11 +158,11 @@ impl App {
         ));
 
         Ok(Self(Arc::new(Shared {
-            power: Power::new(&file.config.power, &host, &klippy, &mqtt, &limits),
+            power: Power::new(&file.config.power, &host, firmware, &mqtt, &limits),
             sensors: Sensors::new(&file.config.sensor, &mqtt),
             mqtt,
             spoolman,
-            klippy,
+            printer,
             files: FileWork::new(
                 &file,
                 host.home(),
@@ -237,8 +263,12 @@ impl App {
         &self.0.cameras
     }
 
-    pub fn klippy(&self) -> &Klippy {
-        &self.0.klippy
+    pub fn firmware(&self) -> &dyn Firmware {
+        self.0.printer.firmware().as_ref()
+    }
+
+    pub(crate) fn klipper(&self) -> Option<&Klippy> {
+        self.0.printer.klipper()
     }
 
     pub fn print(&self) -> &PrintWatch {

@@ -4,7 +4,7 @@ use std::{
 };
 
 use serde::Deserialize;
-use tiller_klippy::Hold;
+use tiller_firmware::Hold;
 use tiller_protocol::{
     Call,
     calls::{
@@ -79,7 +79,7 @@ pub async fn run(app: &App) -> Infallible {
 fn sample(app: &App) -> BTreeSet<String> {
     let mut temperatures = app.data_store().temperatures.lock();
 
-    app.klippy()
+    app.firmware()
         .read(|snapshot| temperatures.sample(&snapshot.status));
     temperatures.listed().clone()
 }
@@ -90,5 +90,5 @@ fn hold_all_of<'a>(app: &App, objects: impl IntoIterator<Item = &'a str>) -> Hol
         .map(|object| (object.to_owned(), None))
         .collect::<BTreeMap<_, _>>();
 
-    app.klippy().hold(selection)
+    app.firmware().hold(selection)
 }

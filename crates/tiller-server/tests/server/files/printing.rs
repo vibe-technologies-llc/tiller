@@ -232,7 +232,7 @@ async fn an_upload_klipper_will_not_print_is_stored_all_the_same() {
         PATIENCE,
         printer
             .app
-            .klippy()
+            .firmware()
             .watch()
             .wait_for(|snapshot| snapshot.state == KlippyState::Shutdown),
     )
