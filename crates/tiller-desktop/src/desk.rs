@@ -12,7 +12,7 @@ use tiller_client::{
     CloudflarePass, Credential, FileLayout, Likeness, Look, Nearby, Notice, Page, Place,
     Relocation, Session, SigningIn, Staying, Subject, TheKey, Topic, Units, format,
 };
-use tiller_link::{Address, LinkError, LookOver, PassNews, Seen, Standing};
+use tiller_link::{Address, Authorities, LinkError, LookOver, PassNews, Seen, Standing};
 
 use crate::{
     connection::{Connection, Destination, Heard, Moved},
@@ -44,6 +44,7 @@ pub struct Desk {
     errands: Task<()>,
     connection: Option<Entity<Connection>>,
     is_setting_klipper_up: bool,
+    shows_parts: bool,
     editing: Option<Entity<Editing>>,
     camera_set_up: Option<String>,
     problem: Option<Arc<LinkError>>,
@@ -130,6 +131,7 @@ impl Desk {
             errands: Task::ready(()),
             connection: None,
             is_setting_klipper_up: false,
+            shows_parts: false,
             editing: None,
             camera_set_up: None,
             problem: None,
@@ -552,6 +554,15 @@ impl Desk {
         self.is_setting_klipper_up
     }
 
+    pub fn shows_parts(&self) -> bool {
+        self.shows_parts
+    }
+
+    pub fn show_the_parts(&mut self, cx: &mut Context<Self>) {
+        self.shows_parts = true;
+        cx.notify();
+    }
+
     pub fn camera_set_up(&self) -> Option<&str> {
         self.camera_set_up.as_deref()
     }
@@ -725,6 +736,27 @@ impl Desk {
             .retain(|printer| printer.address.0 != *address);
         self.save(cx);
         self.connect(cx);
+    }
+
+    pub fn trust_the_authorities(
+        &mut self,
+        address: &Address,
+        authorities: &Authorities,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(printer) = self.memory.preferences.printer_at_mut(address) {
+            printer.authority = (!authorities.is_empty()).then(|| authorities.to_pem());
+            self.save(cx);
+
+            if self
+                .shown()
+                .is_some_and(|shown| shown.address.0 == *address)
+            {
+                self.connect_anew(cx);
+            }
+
+            cx.notify();
+        }
     }
 
     pub fn sign_in(&mut self, address: &Address, credential: Credential, cx: &mut Context<Self>) {
@@ -916,6 +948,7 @@ impl Desk {
 
     fn turn_to(&mut self, page: Page, cx: &mut Context<Self>) {
         self.is_setting_klipper_up = false;
+        self.shows_parts = false;
         self.camera_set_up = None;
 
         if self.page() != page {

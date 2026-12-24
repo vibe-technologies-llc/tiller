@@ -1,5 +1,6 @@
 mod arranging;
 mod assistant;
+mod authority;
 mod bed_mesh;
 mod cameras;
 mod console;
@@ -12,6 +13,7 @@ mod home_and_away;
 mod lined_up;
 mod machine;
 mod nearby;
+mod parts;
 mod pretend_cameras;
 mod pretend_host;
 mod pretend_setup;
@@ -90,13 +92,22 @@ impl Bench {
     }
 
     fn start(cx: &mut TestAppContext, folder: Rc<TempDir>, vault: Pretend) -> Self {
+        Self::start_showing(cx, folder, vault, Shown::Page(Page::Dashboard))
+    }
+
+    fn start_showing(
+        cx: &mut TestAppContext,
+        folder: Rc<TempDir>,
+        vault: Pretend,
+        shown: Shown,
+    ) -> Self {
         let memory = Memory::open(Ok(folder.path().join("desktop.toml")));
 
         let desk = cx.update(|cx| cx.new(|cx| Desk::new(memory, Rc::new(vault.clone()), cx)));
         let (shell, window) = cx.add_window_view(|window, cx| {
             let assistant = cx.new(|cx| Assistant::new(desk.clone(), cx));
 
-            Shell::new(desk, assistant, Shown::Page(Page::Dashboard), window, cx)
+            Shell::new(desk, assistant, shown, window, cx)
         });
 
         window.simulate_resize(size(px(1280.0), px(800.0)));

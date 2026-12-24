@@ -16,8 +16,8 @@ use tiller_protocol::{
 use tokio::{runtime::Builder, select};
 
 use crate::{
-    LinkError, LinkOptions, Standing, Updates, roads::Roads, run::keep_connected, shared::Shared,
-    surroundings::mind_the_surroundings, trust::Trust,
+    LinkError, LinkOptions, Standing, Updates, Vouching, roads::Roads, run::keep_connected,
+    shared::Shared, surroundings::mind_the_surroundings, trust::Trust,
 };
 
 const THREAD_NAME: &str = "tiller-link";
@@ -38,7 +38,13 @@ impl Drop for Ending {
 
 impl Link {
     pub fn start(options: LinkOptions) -> Result<(Self, Updates), LinkError> {
-        let trust = Trust::in_public_authorities()?;
+        let is_at_home = options.away.as_ref() != Some(&options.address);
+        let vouching = if is_at_home {
+            Vouching::at_home(options.address.clone(), options.authorities)
+        } else {
+            Vouching::default()
+        };
+        let trust = Trust::vouched(&vouching)?;
         let runtime = Builder::new_current_thread()
             .enable_all()
             .build()

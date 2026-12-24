@@ -1,6 +1,7 @@
 mod adding;
 mod asking;
 mod assistant;
+mod authority;
 mod banner;
 mod cloudflare;
 mod controls;

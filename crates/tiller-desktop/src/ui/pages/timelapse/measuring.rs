@@ -73,6 +73,7 @@ fn read(connection: &Connection, path: String, part: FilmPart) -> Option<Fetch> 
 
     Fetch::start(Wanted {
         address: address.clone(),
+        vouching: connection.vouching(),
         path,
         pass,
         largest: length,

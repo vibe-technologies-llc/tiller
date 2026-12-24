@@ -64,6 +64,8 @@ Every page is built this way.
 - **What stays at the top of an area while the rest scrolls under it is wrapped in `StaysAtTheTop`**, as the picture on a camera's settings page. Its height
   is taken off the top of the area, wherever it is at the moment, since scrolling brings it there. A control inside it is told by its place in the
   element tree, never by its bounds, which a control hidden under it shares: it moves along, so the cover hides nothing of it.
+- **The page of parts is the `Desk`'s** (`show_the_parts`), so that a theme or anything else that changes at the desk leaves it, and
+  only choosing a page puts it away. `--page parts` starts there.
 - **A page is a file in `ui/pages/`, and each of its cards a file in the folder of the page.** `PageArea` builds the page
   shown and drops the one left.
 - **A list of thousands in the page's own scroll** (`history/print_list.rs`) draws the rows `InSight` names, at places of
@@ -204,13 +206,15 @@ Every page is built this way.
 
 # What is remembered
 
-- `tiller/desktop.toml` in the platform's configuration folder, with a `version`, now 9. A new shape raises it and reads the
+- `tiller/desktop.toml` in the platform's configuration folder, with a `version`, now 10. A new shape raises it and reads the
   older ones; `a_file_of_the_first_version_is_read_whole_and_written_back_the_same` stays.
 - **A file that is newer or cannot be read is never written over.** The app says so and works without remembering.
 - `[look]` is what this computer shows, with copies of the themes it uses, and is not of one printer: "The printer's" follows
   whichever is open.
 - `dashboard` of a printer is its layout as last seen (`apps.md`), JSON in a string: TOML has no `null`, and what a newer app
   wrote is kept as it came.
+- `authority` of a printer is its own certificate authorities as PEM (`apps.md`, "The link"), added and taken away in `ui/authority.rs`,
+  reached from the printers' menu where the address at home is https. What is chosen is shown before it is kept.
 - No password, token or API key goes into it, only `has_key` and `has_pass` for a printer whose key or sign-in at Cloudflare the
   secret store took.
 - **`SavedPrinter::address` is what a printer is known by**, in the file, the store and the menu. `other` is its second address and

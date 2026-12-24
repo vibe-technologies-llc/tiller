@@ -117,6 +117,7 @@ rumqttc-v4-next = { version = "0.35.0", default-features = false }
 rust-embed = "8.14.0"
 rustix = { version = "1.1.7", default-features = false, features = ["fs", "std"] }
 rusty_h264-common = "1.0.0"
+rustls-webpki = { version = "0.103.17", default-features = false, features = ["std"] }
 rusty_h264-decoder = "1.0.0"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
@@ -155,6 +156,7 @@ windows-sys = {
     default-features = false,
     features = ["Win32_UI_WindowsAndMessaging"]
 }
+x509-parser = "0.18.1"
 zbus = { version = "6.8.0", default-features = false, features = ["proxy", "tokio"] }
 zip = { version = "9.10.1", default-features = false, features = ["deflate-flate2", "jiff-1"] }
 

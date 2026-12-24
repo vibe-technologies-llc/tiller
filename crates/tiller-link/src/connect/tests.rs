@@ -178,7 +178,7 @@ async fn a_certificate_nobody_vouches_for_is_not_trusted() {
     });
     let problem = problem_at(&format!("https://localhost:{port}")).await;
 
-    assert!(matches!(problem, LinkError::CertificateNotTrusted { .. }));
+    assert!(matches!(problem, LinkError::AuthorityUnknown(_)));
     assert!(server.await.unwrap());
 }
 

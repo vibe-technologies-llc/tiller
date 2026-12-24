@@ -343,17 +343,18 @@ impl Reach {
         } else {
             path
         };
-        let (address, pass) = self
+        let (address, vouching, pass) = self
             .0
             .read_with(cx, |connection, _| {
                 let (address, pass) = connection.is_answering_at();
 
-                (address.clone(), pass)
+                (address.clone(), connection.vouching(), pass)
             })
             .map_err(|_| Trouble::ours(UNREACHABLE))?;
 
         let fetch = Fetch::start(Wanted {
             address,
+            vouching,
             path,
             largest,
             limit: FETCHED_WITHIN,

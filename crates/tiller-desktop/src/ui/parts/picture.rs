@@ -158,10 +158,12 @@ impl Picture {
     }
 
     fn download(&self, path: String, cx: &mut Context<Self>) -> Task<Option<RenderImage>> {
-        let (address, pass) = self.connection.read(cx).is_answering_at();
+        let connection = self.connection.read(cx);
+        let (address, pass) = connection.is_answering_at();
 
         let wanted = Wanted {
             address: address.clone(),
+            vouching: connection.vouching(),
             path,
             pass,
             largest: LARGEST_PICTURE,

@@ -46,6 +46,8 @@ paths:
 | Finding text, and where a character ends, in the editor | `memchr`, `unicode-segmentation` | Pure Rust, 8 and 37 KB of wasm. The text itself is our own: `ropey` and `crop` hold UTF-8 only (`editor.md`) |
 | Randomness | `getrandom` | The system's own, no generator between |
 | Being found, and finding, over mDNS | `mdns-sd` with `async` alone | Pure Rust, looks after conflicts of names and networks that change, one thread in `tillerd` and one in the open dialog, under a megabyte. `libmdns` only announces, and `zeroconf` binds Avahi and Bonjour |
+| Reading a certificate of the owner's authority | `x509-parser` | Pure Rust, and `Cargo.lock` had it already. `rustls` and `webpki` tell no name, date or whether it is an authority |
+| Telling why `rustls` refused a certificate | `rustls-webpki` | The one `rustls` uses, at its version: an authority shown as the server's own is only known by its error |
 | Outgoing TLS | `rustls` with `ring` | `graviola` needs AES instructions a Pi 4 lacks; `aws-lc` is a heavier C build |
 | Whom outgoing TLS trusts | `webpki-roots` | The same on every system, with nothing Unix-only |
 

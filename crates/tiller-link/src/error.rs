@@ -43,6 +43,17 @@ pub enum LinkError {
     CertificateNotValidYet(Address),
     #[error("the certificate {0} shows was made for another name")]
     CertificateForAnotherName(Address),
+    #[error(
+        "the certificate of {0} comes from an authority that is not known here; if it is your \
+         own, add it under \"Certificate authority\" for the printer"
+    )]
+    AuthorityUnknown(Address),
+    #[error(
+        "the server at {0} shows an authority in place of a certificate of its own; make one, sign a \
+         certificate for this name with it, and add the authority under \"Certificate \
+         authority\" for the printer"
+    )]
+    AuthorityShownAsTheServer(Address),
     #[error("the certificate of {address} is not trusted")]
     CertificateNotTrusted {
         address: Address,
@@ -178,4 +189,31 @@ impl LinkError {
             _ => false,
         }
     }
+}
+
+#[derive(Debug, PartialEq, Error)]
+pub enum AuthorityError {
+    #[error("the file is larger than 64 KB, so it is no certificate")]
+    TooLarge,
+    #[error("the file holds no certificate in PEM or DER form")]
+    NoCertificate,
+    #[error("the file holds a private key, which tiller never wants: choose the certificate alone")]
+    PrivateKey,
+    #[error("a certificate in the file cannot be read")]
+    Unreadable,
+    #[error(
+        "{0} is a certificate but no authority: make an authority, sign the printer's certificate \
+         with it, and add the authority"
+    )]
+    NotAnAuthority(String),
+    #[error("{0} is out of date")]
+    Expired(String),
+    #[error("{0} does not hold yet, or this device's clock is wrong")]
+    NotValidYet(String),
+    #[error("{name} cannot be used as an authority")]
+    Unusable {
+        name: String,
+        #[source]
+        source: rustls::Error,
+    },
 }

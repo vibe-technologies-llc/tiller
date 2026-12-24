@@ -54,6 +54,12 @@ impl Address {
         self.is_secure
     }
 
+    pub(crate) fn is_the_same_server(&self, other: &Self) -> bool {
+        self.is_secure == other.is_secure
+            && self.host.eq_ignore_ascii_case(&other.host)
+            && self.port == other.port
+    }
+
     pub fn is_protected_on_the_way(&self) -> bool {
         self.is_secure || self.is_on_this_computer()
     }

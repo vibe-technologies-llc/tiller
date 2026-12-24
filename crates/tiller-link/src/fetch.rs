@@ -12,7 +12,7 @@ use tokio::{
 };
 
 use crate::{
-    Address, LinkError,
+    Address, LinkError, Vouching,
     connect::{Refusal, SIGN_OF_CLOUDFLARE, refusal, wire},
     trust::Trust,
 };
@@ -29,6 +29,7 @@ const PARTIAL: u16 = 206;
 #[derive(Clone)]
 pub struct Wanted {
     pub address: Address,
+    pub vouching: Vouching,
     pub path: String,
     pub largest: usize,
     pub limit: Duration,
@@ -56,7 +57,7 @@ impl From<&Post> for Errand {
 
 impl Fetch {
     pub fn start(wanted: Wanted) -> Result<Self, LinkError> {
-        let trust = Trust::in_public_authorities()?;
+        let trust = Trust::vouched(&wanted.vouching)?;
         let runtime = Builder::new_current_thread()
             .enable_all()
             .build()
@@ -104,6 +105,7 @@ async fn fetch(wanted: &Wanted, trust: &Trust) -> Result<Vec<u8>, LinkError> {
 async fn ask(wanted: &Wanted, trust: &Trust) -> Result<Vec<u8>, LinkError> {
     let Wanted {
         address,
+        vouching: _,
         path,
         largest,
         limit,

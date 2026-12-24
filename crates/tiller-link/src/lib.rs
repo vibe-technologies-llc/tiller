@@ -1,4 +1,5 @@
 mod address;
+mod authority;
 mod broadcast;
 mod carry;
 mod connect;
@@ -22,9 +23,10 @@ mod vigil;
 
 pub use self::{
     address::Address,
+    authority::{Authorities, Authority, Vouching},
     broadcast::{Audience, Broadcast, BroadcastKind, Followed, Piece},
     carry::{Answered, Carry, Haul, Load, Pieces},
-    error::LinkError,
+    error::{AuthorityError, LinkError},
     fetch::{Errand, Fetch, Wanted},
     link::Link,
     look_over::{LookOver, Seen},

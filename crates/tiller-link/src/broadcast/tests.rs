@@ -76,6 +76,7 @@ impl Told {
 fn followed(port: u16, kind: BroadcastKind) -> Followed {
     Followed {
         address: format!("http://127.0.0.1:{port}/voron").parse().unwrap(),
+        vouching: Vouching::default(),
         path: "/camera?action=stream".to_owned(),
         pass: None,
         kind,

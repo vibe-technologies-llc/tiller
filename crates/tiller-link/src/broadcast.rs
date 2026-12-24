@@ -18,7 +18,7 @@ use tokio_tungstenite::tungstenite::Message;
 
 use self::parts::Parts;
 use crate::{
-    Address, LinkError,
+    Address, LinkError, Vouching,
     connect::{Refusal, Socket, Wire, connect_to_a_camera, refusal, wire},
     fetch::{Head, beginning, nothing_there, read_the_head},
     trust::Trust,
@@ -32,6 +32,7 @@ const LARGEST_REFUSAL: usize = 16 * 1024;
 #[derive(Clone)]
 pub struct Followed {
     pub address: Address,
+    pub vouching: Vouching,
     pub path: String,
     pub pass: Option<Secret>,
     pub kind: BroadcastKind,
@@ -76,7 +77,7 @@ enum Source {
 
 impl Broadcast {
     pub fn follow(followed: Followed, mut audience: impl Audience) -> Result<Self, LinkError> {
-        let trust = Trust::in_public_authorities()?;
+        let trust = Trust::vouched(&followed.vouching)?;
         let runtime = Builder::new_current_thread()
             .enable_all()
             .build()

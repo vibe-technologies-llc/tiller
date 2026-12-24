@@ -6,13 +6,14 @@ use std::{
 
 use tiller_client::{CloudflarePass, Likeness, SessionOptions};
 
-use crate::Address;
+use crate::{Address, Authorities};
 
 pub struct LinkOptions {
     pub address: Address,
     pub away: Option<Address>,
     pub pass: Option<CloudflarePass>,
     pub likeness: Option<Likeness>,
+    pub authorities: Authorities,
     pub session: SessionOptions,
     pub timing: Timing,
     pub roll: Box<dyn FnMut() -> u32 + Send>,
@@ -42,6 +43,7 @@ impl LinkOptions {
             away: None,
             pass: None,
             likeness: None,
+            authorities: Authorities::default(),
             session,
             timing: Timing::default(),
             roll: Box::new(roll),

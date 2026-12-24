@@ -7054,6 +7054,7 @@ dependencies = [
  "oo7",
  "parking_lot 0.13.0",
  "percent-encoding",
+ "rcgen",
  "rusty_h264-common",
  "rusty_h264-decoder",
  "serde",
@@ -7145,6 +7146,7 @@ dependencies = [
  "httparse",
  "parking_lot 0.13.0",
  "rcgen",
+ "rustls-webpki",
  "serde",
  "serde_json",
  "sha2 0.11.3",
@@ -7155,6 +7157,7 @@ dependencies = [
  "tokio-rustls",
  "tokio-tungstenite 0.30.0",
  "webpki-roots",
+ "x509-parser",
 ]
 
 [[package]]

@@ -27,7 +27,7 @@ use tokio::{
 pub use self::pieces::Pieces;
 use self::{cargo::Cargo, form::Form, landed::Landed};
 use crate::{
-    Address, LinkError,
+    Address, LinkError, Vouching,
     connect::{Refusal, Wire, refusal, wire},
     fetch::{Head, beginning, nothing_there, read_the_head},
     trust::Trust,
@@ -41,6 +41,7 @@ const AFTER_A_BROKEN_PIPE: Duration = Duration::from_secs(2);
 #[derive(Clone)]
 pub struct Haul {
     pub address: Address,
+    pub vouching: Vouching,
     pub path: String,
     pub pass: Option<Secret>,
     pub load: Load,
@@ -93,7 +94,7 @@ enum Landing {
 
 impl Carry {
     pub fn start(haul: Haul) -> Result<Self, LinkError> {
-        let trust = Trust::in_public_authorities()?;
+        let trust = Trust::vouched(&haul.vouching)?;
         let runtime = Builder::new_current_thread()
             .enable_all()
             .build()

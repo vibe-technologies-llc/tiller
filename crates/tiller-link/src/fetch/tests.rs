@@ -20,6 +20,7 @@ async fn run(answer: &'static [u8], prefix: &str, path: &str, errand: Errand) ->
     let port = listener.local_addr().unwrap().port();
     let wanted = Wanted {
         address: format!("http://127.0.0.1:{port}{prefix}").parse().unwrap(),
+        vouching: Vouching::default(),
         path: path.to_owned(),
         largest: 10,
         limit: LIMIT,
@@ -160,6 +161,7 @@ async fn a_path_that_would_break_the_request_is_never_sent() {
     for path in ["no/slash", "/a b", "/a\r\nX-Api-Key: b", "/ł"] {
         let wanted = Wanted {
             address: "127.0.0.1:1".parse().unwrap(),
+            vouching: Vouching::default(),
             path: path.to_owned(),
             largest: 10,
             limit: LIMIT,
@@ -179,6 +181,7 @@ async fn a_server_that_never_answers_is_given_up_on_and_so_is_a_file_nobody_want
     let port = listener.local_addr().unwrap().port();
     let wanted = |limit| Wanted {
         address: format!("127.0.0.1:{port}").parse().unwrap(),
+        vouching: Vouching::default(),
         path: PATH.to_owned(),
         largest: 10,
         limit,

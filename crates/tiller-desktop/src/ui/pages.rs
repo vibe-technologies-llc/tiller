@@ -153,11 +153,7 @@ impl PageArea {
         .detach();
 
         let mut area = Self {
-            shown: if parts.is_some() {
-                Shown::Parts
-            } else {
-                shown_at(desk.read(cx))
-            },
+            shown: shown_at(desk.read(cx)),
             banner,
             parts,
             files_desk: controls
@@ -398,6 +394,11 @@ impl PageArea {
     }
 
     #[cfg(test)]
+    pub fn shown(&self) -> Shown {
+        self.shown
+    }
+
+    #[cfg(test)]
     pub fn cameras(&self) -> Option<&Entity<Cameras>> {
         match &self.page {
             Some(Built::Cameras(cameras)) => Some(cameras),
@@ -503,6 +504,8 @@ impl Render for PageArea {
 fn shown_at(desk: &Desk) -> Shown {
     if desk.editing().is_some() {
         Shown::Editor
+    } else if desk.shows_parts() {
+        Shown::Parts
     } else if desk.is_setting_klipper_up() {
         Shown::Setup
     } else if desk.camera_set_up().is_some() {

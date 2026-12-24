@@ -29,3 +29,16 @@ pub fn written_out(moment: Duration) -> Option<String> {
             .to_string(),
     )
 }
+
+pub fn day_of(moment: Duration) -> Option<String> {
+    let there = i64::try_from(moment.as_secs())
+        .ok()
+        .and_then(|seconds| Timestamp::from_second(seconds).ok())?;
+
+    Some(
+        there
+            .to_zoned_datetime(TimeZone::system())
+            .strftime("%-d %B %Y")
+            .to_string(),
+    )
+}

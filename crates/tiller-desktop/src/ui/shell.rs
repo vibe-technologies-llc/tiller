@@ -9,6 +9,7 @@ use gpui::{
     Window, WindowBounds, div, prelude::*, px, size,
 };
 use tiller_client::{CloudflareSignIn, Notice, SigningIn, format};
+use tiller_link::Address;
 
 use crate::{
     assistant::Assistant,
@@ -19,6 +20,7 @@ use crate::{
         adding::{Adding, AddingEvent},
         asking::ask,
         assistant::AssistantAsks,
+        authority::{self, ask_for_an_authority},
         banner::Banner,
         cloudflare::{ask_before_leaving_cloudflare, sign_in_at_cloudflare},
         controls::Controls,
@@ -63,7 +65,6 @@ pub struct Shell {
     page: Option<Entity<PageArea>>,
     welcome: Option<Entity<Adding>>,
     welcome_scroll: ScrollHandle,
-    shows_parts: bool,
     title: String,
     root: FocusHandle,
     resizing: gpui::Task<()>,
@@ -83,6 +84,10 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        if shown == Shown::Parts {
+            desk.update(cx, Desk::show_the_parts);
+        }
+
         let overlays = cx.new(|_| Overlays::new());
         let assistant_asks = cx.new(|cx| AssistantAsks::new(assistant.clone(), window, cx));
         let navigation = cx.new(|cx| Navigation::new(desk.clone(), cx));
@@ -153,7 +158,6 @@ impl Shell {
             page: None,
             welcome: None,
             welcome_scroll: ScrollHandle::new(),
-            shows_parts: shown == Shown::Parts,
             title: String::new(),
             root: root.clone(),
             resizing: gpui::Task::ready(()),
@@ -171,8 +175,9 @@ impl Shell {
         let desk = self.desk.read(cx);
         let connection = desk.connection().cloned();
         let has_printers = !desk.printers().is_empty();
+        let shows_parts = desk.shows_parts();
 
-        if has_printers || self.shows_parts {
+        if has_printers || shows_parts {
             self.welcome = None;
         } else if self.welcome.is_none() {
             self.welcome = Some(self.welcome(window, cx));
@@ -184,7 +189,7 @@ impl Shell {
             _ => false,
         };
 
-        if !is_the_same || (self.shows_parts && self.page.is_none()) {
+        if !is_the_same || (shows_parts && self.page.is_none()) {
             self.follow_another(connection, window, cx);
         }
 
@@ -207,7 +212,7 @@ impl Shell {
             connection,
             overlays: self.overlays.clone(),
         });
-        let parts = std::mem::take(&mut self.shows_parts).then(|| {
+        let parts = self.desk.read(cx).shows_parts().then(|| {
             let (controls, overlays) = (controls.clone(), self.overlays.clone());
 
             AnyView::from(cx.new(|cx| Showcase::new(controls, overlays, window, cx)))
@@ -334,6 +339,17 @@ impl Shell {
                 })
                 .icon(Icon::Machine),
             );
+
+            if shown.at_home().is_some_and(Address::is_secure) || shown.authority.is_some() {
+                let (trusting, around, printer) = (desk.clone(), overlays.clone(), shown.clone());
+
+                items.push(
+                    MenuItem::new(authority::TITLE, move |window, cx| {
+                        ask_for_an_authority(&trusting, &around, &printer, window, cx);
+                    })
+                    .icon(Icon::Key),
+                );
+            }
 
             if shown.outside().is_some() {
                 let (signing, around, printer) = (desk.clone(), overlays.clone(), shown.clone());

@@ -489,6 +489,13 @@ transport and keeps to the same rules.
 - **`check_now` never cuts an attempt short.** It ends a wait, or makes a connection prove itself within
   `Timing::probe`.
 - **A redirect is reported, not followed**: the session sends its credential to whoever answers.
+- **A home proxy's own certificate authority belongs to one saved printer.** `Authorities` are read from a PEM or DER file and
+  trusted beside the public ones for the server at that printer's address at home (scheme, host and port), for the socket and every
+  errand (`Vouching`, a field of `Fetch`, `Carry` and `Broadcast`). `Trust` picks by the address it connects to, so a `Vouching`
+  never reaches another host, and the tunnel and Cloudflare's endpoints are asked with the public ones alone. Name and dates of
+  the server's certificate are checked as ever, and there is no "accept anyway". webpki looks at no dates of an authority, so
+  one is checked when it is added and not after. A certificate that is an authority cannot be the server's own. The website has
+  the browser's trust; the phones' boundary does not offer this yet.
 - **`Fetch` is one errand over HTTP/1.0** on a thread of its own, up to a size and a time: a whole file, a part of one, or a form
   handed over (`Errand`). Dropping it gives up. It sends no credential of the printer's, and Cloudflare's token only when it is
   `Wanted` with one; `Request::written` in `fetch.rs` is the one place that writes it. Where the printer needs one, the path

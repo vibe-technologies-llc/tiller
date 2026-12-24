@@ -3,7 +3,7 @@ use std::time::Duration;
 use gpui::{AsyncApp, Entity};
 use thiserror::Error;
 use tiller_client::{Reason, Session, ViewerError, format, with_token};
-use tiller_link::{Address, Carry, Haul, LinkError, Load};
+use tiller_link::{Address, Carry, Haul, LinkError, Load, Vouching};
 use tiller_protocol::{Secret, calls::access::GetOneShotToken};
 
 use crate::connection::{Asked, Connection};
@@ -49,6 +49,7 @@ impl From<&ErrandError> for ViewerError {
 
 pub struct WayIn {
     pub address: Address,
+    pub vouching: Vouching,
     pub path: String,
     pub pass: Option<Secret>,
 }
@@ -75,6 +76,7 @@ pub async fn way_in(
 
         WayIn {
             address: address.clone(),
+            vouching: connection.vouching(),
             path,
             pass,
         }
@@ -89,12 +91,14 @@ pub async fn set_off(
 ) -> Result<Carry, ErrandError> {
     let WayIn {
         address,
+        vouching,
         path,
         pass,
     } = way_in(connection, path, cx).await?;
 
     Ok(Carry::start(Haul {
         address,
+        vouching,
         path,
         pass,
         load,

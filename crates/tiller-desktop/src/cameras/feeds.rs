@@ -24,12 +24,14 @@ pub async fn follow(
     let decoder = cx.update(|cx| Arc::clone(cx.image_decoder()));
     let WayIn {
         address,
+        vouching,
         path,
         pass,
     } = way_to(connection, place, place.address().to_owned(), cx).await?;
 
     let followed = Followed {
         address,
+        vouching,
         path,
         pass,
         kind,
@@ -57,12 +59,14 @@ pub async fn take_a_still(
     let decoder = cx.update(|cx| Arc::clone(cx.image_decoder()));
     let WayIn {
         address,
+        vouching,
         path,
         pass,
     } = way_to(connection, place, place.asked_anew(count), cx).await?;
 
     let fetch = Fetch::start(Wanted {
         address,
+        vouching,
         path,
         pass,
         largest: LARGEST_PICTURE,
@@ -93,8 +97,11 @@ async fn way_to(
         CameraPlace::Elsewhere(_) => {
             let (address, path) = Address::of_a_camera(&asked)?;
 
+            let vouching = connection.read_with(cx, |connection, _| connection.vouching());
+
             Ok(WayIn {
                 address,
+                vouching,
                 path,
                 pass: None,
             })

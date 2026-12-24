@@ -58,6 +58,7 @@ impl Server {
     fn haul(&self, path: &str, load: Load) -> Haul {
         Haul {
             address: self.address.clone(),
+            vouching: Vouching::default(),
             path: path.to_owned(),
             pass: None,
             load,

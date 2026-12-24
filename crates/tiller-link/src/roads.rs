@@ -53,7 +53,11 @@ impl Roads {
         timing: Timing,
     ) -> Self {
         Self {
-            renewal: Renewal::new(Arc::clone(&shared), trust.clone(), timing.connecting),
+            renewal: Renewal::new(
+                Arc::clone(&shared),
+                trust.in_public_authorities_alone(),
+                timing.connecting,
+            ),
             home: (away.as_ref() != Some(&address)).then_some(address),
             shared,
             away,
@@ -255,8 +259,8 @@ impl Roads {
             .filter(|_| away.is_protected_on_the_way())
             .map(CloudflarePass::token);
 
-        let tried =
-            connect_through_cloudflare(away, &self.trust, self.timing.connecting, pass).await;
+        let trust = self.trust.in_public_authorities_alone();
+        let tried = connect_through_cloudflare(away, &trust, self.timing.connecting, pass).await;
 
         let socket = match tried {
             Err(
@@ -271,7 +275,7 @@ impl Roads {
                     limit: self.timing.connecting,
                 };
 
-                return Err(match exchange(&request, &self.trust).await {
+                return Err(match exchange(&request, &trust).await {
                     Ok(answered) if matches!(answered.status, 403 | 503) => answered.refusal(away),
 
                     Ok(_) | Err(_) => problem,

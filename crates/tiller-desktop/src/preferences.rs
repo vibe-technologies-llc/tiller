@@ -2,11 +2,11 @@ use std::path::Path;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use tiller_client::{FileLayout, Likeness, Look, Page};
-use tiller_link::{Address, LinkError};
+use tiller_link::{Address, Authorities, AuthorityError, LinkError};
 
 use crate::error::DesktopError;
 
-const SUPPORTED: u32 = 9;
+const SUPPORTED: u32 = 10;
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 pub struct Preferences {
@@ -57,6 +57,8 @@ pub struct SavedPrinter {
     pub assistant_gcode: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dashboard: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub authority: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
@@ -131,7 +133,14 @@ impl SavedPrinter {
             assistant: Allowed::default(),
             assistant_gcode: false,
             dashboard: None,
+            authority: None,
         }
+    }
+
+    pub fn authorities(&self) -> Result<Authorities, AuthorityError> {
+        self.authority
+            .as_deref()
+            .map_or_else(|| Ok(Authorities::default()), Authorities::kept)
     }
 
     pub fn at_home(&self) -> Option<&Address> {
@@ -348,7 +357,7 @@ address = "https://prints.example/voron"
 
         let written = preferences.write().unwrap();
 
-        assert!(written.starts_with("version = 9\n"));
+        assert!(written.starts_with("version = 10\n"));
         assert_eq!(read(&written).unwrap(), preferences);
     }
 
@@ -409,7 +418,29 @@ address = "https://prints.example/voron"
 
         let written = preferences.write().unwrap();
 
-        assert!(written.starts_with("version = 9\n"));
+        assert!(written.starts_with("version = 10\n"));
+        assert_eq!(read(&written).unwrap(), preferences);
+    }
+
+    #[test]
+    fn a_file_of_the_ninth_version_knows_no_authority_and_one_added_is_kept() {
+        let ninth = FIRST_VERSION.replace("version = 1", "version = 9");
+        let mut preferences = read(&ninth).unwrap();
+
+        assert_eq!(preferences, read(FIRST_VERSION).unwrap());
+        assert!(
+            preferences
+                .printers
+                .iter()
+                .all(|printer| { printer.authorities() == Ok(Authorities::default()) })
+        );
+
+        preferences.printers[0].authority =
+            Some("-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n".to_owned());
+
+        let written = preferences.write().unwrap();
+
+        assert!(written.starts_with("version = 10\n"));
         assert_eq!(read(&written).unwrap(), preferences);
     }
 
@@ -427,10 +458,10 @@ address = "https://prints.example/voron"
     #[test]
     fn a_newer_file_and_one_that_is_not_ours_are_told_apart() {
         assert!(matches!(
-            read("version = 10\n[[printers]]\nname = 4\n"),
+            read("version = 11\n[[printers]]\nname = 4\n"),
             Err(DesktopError::NewerSettings {
-                found: 10,
-                supported: 9,
+                found: 11,
+                supported: 10,
                 ..
             })
         ));

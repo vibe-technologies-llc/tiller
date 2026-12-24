@@ -10,7 +10,9 @@ use tiller_client::{
     EditorWork, FilePath, FilmProbe, Likeness, Notice, Place, PriceChange, Question, Reach,
     Session, SessionError, SessionOptions, SetupHint, Stranger, Ticket,
 };
-use tiller_link::{Address, Link, LinkError, LinkOptions, PassNews, Standing, Updates};
+use tiller_link::{
+    Address, Authorities, Link, LinkError, LinkOptions, PassNews, Standing, Updates, Vouching,
+};
 use tiller_protocol::{
     Call, Secret,
     calls::{macros::SetupStep, printer::Acknowledged, server::ClientKind},
@@ -23,6 +25,7 @@ pub struct Connection {
     address: Address,
     at_home: Option<Address>,
     outside: Option<Address>,
+    vouching: Vouching,
     link: Link,
     standing: Standing,
     pressed: HashMap<CallId, Pressed>,
@@ -116,6 +119,9 @@ impl Connection {
             address: printer.address.0.clone(),
             at_home: printer.at_home().cloned(),
             outside: printer.outside().cloned(),
+            vouching: printer.at_home().map_or_else(Vouching::default, |home| {
+                Vouching::at_home(home.clone(), printer.authorities().unwrap_or_default())
+            }),
             standing: link.standing(),
             link,
             pressed: HashMap::new(),
@@ -150,6 +156,10 @@ impl Connection {
             (_, _, Some(home)) => (home, None),
             (_, _, None) => (&self.address, None),
         }
+    }
+
+    pub fn vouching(&self) -> Vouching {
+        self.vouching.clone()
     }
 
     pub fn pass(&self) -> Option<CloudflarePass> {
@@ -513,6 +523,7 @@ pub struct Destination {
     pub likeness: Option<Likeness>,
     pub credential: Option<Credential>,
     pub dashboard: Option<String>,
+    pub authorities: Authorities,
 }
 
 impl Destination {
@@ -524,6 +535,7 @@ impl Destination {
             likeness: None,
             credential: None,
             dashboard: None,
+            authorities: Authorities::default(),
         }
     }
 
@@ -534,6 +546,7 @@ impl Destination {
             outside: printer.outside().cloned(),
             likeness: printer.likeness.clone(),
             dashboard: printer.dashboard.clone(),
+            authorities: printer.authorities().unwrap_or_default(),
             ..Self::at(address.clone())
         }
     }
@@ -551,6 +564,7 @@ impl Destination {
             away: self.outside,
             pass: self.pass,
             likeness: self.likeness,
+            authorities: self.authorities,
             ..LinkOptions::new(self.address, session)
         })
     }
