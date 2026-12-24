@@ -65,6 +65,9 @@ keeps nothing and sends nothing. `check_file` takes a reader, `Checker` takes pi
 
 - **Two passes.** Each statement on its own as it stands, with nothing known before it; then, if there is a `Rendering`, the
   whole as it comes out, whose findings are `Possible` and told at the line they were written in.
+- **In the whole, a `G90` of the macro's own counts its places from the printer's origin** unless the macro itself moved that with `G92`, since
+  a macro that parks seldom homes. An offset may be in force, which is why it is only `Possible`. Without a `G90` or `G28` of its own nothing is told of its
+  places: whoever called it may have said `G91`.
 - **`Rendering` is plain data**, so an app may get it from elsewhere. `render_macro` makes it with `minijinja`, behind the feature
   `rendering`: no parameters, the macro's own variables, a pretend printer that is homed, hot and idle.
 - **The website does not render.** `minijinja` would add 540 KB to its wasm, 200 KB as sent. The checks without it add 170 KB
@@ -78,7 +81,8 @@ keeps nothing and sends nothing. `check_file` takes a reader, `Checker` takes pi
 
 ## In `tillerd`
 
-- **`VERSION` in `check.rs` is raised with every change of what the checks say**, or files keep the report of the older ones.
+- **`VERSION` in `check.rs` is raised with every change of what the checks say of a file**, or files keep the report of the older ones. What is said of
+  a macro is kept nowhere.
 - **Files and macros are checked in a program of its own** (`apart.rs`): `tillerd` itself with the hidden `--work-apart`, which reads an
   errand on its standard input, a line of JSON and then the file, and answers with JSON. A template that fills the memory, or a
   fault of the checker, ends that program and not `tillerd`. `main.rs` turns to it before anything else: no store, no

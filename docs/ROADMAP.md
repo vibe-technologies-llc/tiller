@@ -85,9 +85,6 @@ what has to land first. Sections are in the order to work through them, and so a
   and what the checks find (`tiller.macros.try_out`), but no app asks yet. The website's editor asks it; beside a
   stock Moonraker it checks the text only as it stands and says so. **Done when** a macro whose `G1 Z` comes out past the
   end of the axis is told in both apps.
-- **[S] A macro without `G28` that leaves the axis.** The checks say nothing of `G90` and `G1 Z255` in a macro that does not home first,
-  since an offset may be in force, although a macro that parks seldom homes. **Done when** it is told as possible,
-  and our own macros still have nothing told of them.
 - **[S] Everything a check found, in the apps.** The question before a print names the three worst; the rest, with the
   explanations, is only in the answer to `tiller.files.check`. **Done when** a file's own page or menu shows it all in both.
 - **[L] Configuration files.** The files page lists, uploads, renames and deletes them; opening one gets an editor that knows

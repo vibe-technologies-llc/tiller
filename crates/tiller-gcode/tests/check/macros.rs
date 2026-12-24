@@ -117,6 +117,65 @@ fn a_rendering_from_elsewhere_is_told_at_the_lines_it_came_from() {
     assert_eq!(report.tried_out, TriedOut::WithDefaults);
 }
 
+fn tried_out_as_it_stands(gcode: &str) -> Report {
+    let lines = (1..)
+        .zip(gcode.lines())
+        .map(|(written_in_line, text)| RenderedLine {
+            text: text.to_owned(),
+            written_in_line,
+        })
+        .collect();
+
+    check_with(gcode, &Rendering::Done(lines))
+}
+
+#[test]
+fn a_macro_that_does_not_home_and_leaves_an_axis_is_told_so_as_possible() {
+    let cases = [
+        ("G90\nG1 Z255\n", "2 ends? x1 Z 255 mm is out of reach"),
+        (
+            "G90\nG1 X-20 F3000\n",
+            "2 ends? x1 X -20 mm is out of reach",
+        ),
+        (
+            "G91\nG1 Z10\nG90\nG1 Z190\nG91\nG1 Z15\n",
+            "6 ends? x1 Z 205 mm is out of reach",
+        ),
+        (
+            "SET_GCODE_OFFSET Z=6\nG90\nG1 Z195\n",
+            "3 ends? x1 Z 201 mm is out of reach",
+        ),
+        (
+            "SAVE_GCODE_STATE NAME=x\nG90\nG1 Z5\nRESTORE_GCODE_STATE NAME=x\nG90\nG1 Z255\n",
+            "6 ends? x1 Z 255 mm is out of reach",
+        ),
+    ];
+
+    for (gcode, told) in cases {
+        assert_eq!(all_told(&tried_out_as_it_stands(gcode)), [told], "{gcode}");
+        assert_eq!(all_told(&plainly(gcode)), Vec::<String>::new(), "{gcode}");
+    }
+}
+
+#[test]
+fn a_macro_is_not_told_to_leave_an_axis_where_it_moves_the_origin_or_does_not_say_how_it_counts() {
+    let cases = [
+        "G1 Z255\n",
+        "G91\nG1 Z255\n",
+        "G90\nG1 X10 Y10 Z190\n",
+        "G92 Z0\nG90\nG1 Z255\n",
+        "G92\nG90\nG1 X255\n",
+        "SET_GCODE_OFFSET Z=-60\nG90\nG1 Z255\n",
+        "RESTORE_GCODE_STATE NAME=of_somebody_else\nG90\nG1 Z255\n",
+    ];
+
+    for gcode in cases {
+        let report = tried_out_as_it_stands(gcode);
+
+        assert_eq!(all_told(&report), Vec::<String>::new(), "{gcode}");
+    }
+}
+
 #[cfg(feature = "rendering")]
 mod tried_out {
     use tiller_gcode::check::render_macro;

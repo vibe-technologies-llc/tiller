@@ -30,6 +30,7 @@ pub enum Homed {
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Modes {
     base: Place,
+    base_is_the_callers: [bool; 3],
     shift: Place,
     are_places: Option<bool>,
     are_totals: Option<bool>,
@@ -41,6 +42,7 @@ struct Modes {
 impl Modes {
     const TO_BEGIN_WITH: Self = Self {
         base: [Some(0.0); 4],
+        base_is_the_callers: [false; 3],
         shift: [Some(0.0); 4],
         are_places: Some(true),
         are_totals: Some(true),
@@ -51,6 +53,7 @@ impl Modes {
 
     const PRESUMED: Self = Self {
         base: [None; 4],
+        base_is_the_callers: [true; 3],
         are_totals: None,
         speed: None,
         ..Self::TO_BEGIN_WITH
@@ -58,6 +61,7 @@ impl Modes {
 
     const UNKNOWN: Self = Self {
         base: [None; 4],
+        base_is_the_callers: [false; 3],
         shift: [None; 4],
         are_places: None,
         are_totals: None,
@@ -190,6 +194,18 @@ impl Motion {
 
     pub fn set_places(&mut self, are_places: bool) {
         self.modes.are_places = Some(are_places);
+
+        if are_places {
+            self.presume_the_caller_moved_no_origin();
+        }
+    }
+
+    fn presume_the_caller_moved_no_origin(&mut self) {
+        for axis in 0..E {
+            if self.modes.base_is_the_callers[axis] {
+                self.modes.base[axis] = self.modes.shift[axis];
+            }
+        }
     }
 
     pub fn set_totals(&mut self, are_totals: bool) {
@@ -290,6 +306,7 @@ impl Motion {
 
         if given == [Amount::Absent; 4] {
             self.modes.base = self.at;
+            self.modes.base_is_the_callers = [false; 3];
             return;
         }
 
@@ -301,8 +318,12 @@ impl Motion {
                 Amount::Is(value) => Some(value),
             };
 
-            if axis == E && value.is_some() {
-                self.at[E].get_or_insert(0.0);
+            if axis == E {
+                if value.is_some() {
+                    self.at[E].get_or_insert(0.0);
+                }
+            } else {
+                self.modes.base_is_the_callers[axis] = false;
             }
 
             self.modes.base[axis] = self.at[axis].zip(value).map(|(at, value)| at - value);
