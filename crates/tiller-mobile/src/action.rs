@@ -99,6 +99,9 @@ pub enum PrinterAction {
     Camera {
         deed: PrinterCameraDeed,
     },
+    Users {
+        label: String,
+    },
     Spool {
         deed: PrinterSpoolDeed,
     },
@@ -191,6 +194,7 @@ impl PrinterAction {
             | Self::Machine { .. }
             | Self::Timelapse { .. }
             | Self::Camera { .. }
+            | Self::Users { .. }
             | Self::Spool { .. }
             | Self::Receiver { .. }
             | Self::Settings { .. }
@@ -295,6 +299,7 @@ impl PrinterAction {
             Self::Camera { deed } => deed.action(),
             Self::Spool { deed } => Action::Spool(deed.into()),
             Self::Receiver { deed } => deed.action(),
+            Self::Users { label } => return Err(MobileError::UsersNotBuilt { label }),
             Self::Heat { name, targets } => extras::heat(&name, &targets),
             Self::Settings { deed } => deed.action(),
             Self::Update { deed } => Action::Update(deed.into()),
@@ -372,6 +377,9 @@ impl From<Action> for PrinterAction {
 
             Action::Spool(deed) => Self::Spool { deed: deed.into() },
             Action::Receiver(deed) => Self::Receiver { deed: deed.into() },
+            Action::Users(deed) => Self::Users {
+                label: deed.label().to_owned(),
+            },
 
             Action::Heat(preset) => Self::Heat {
                 name: preset.name,
@@ -448,8 +456,8 @@ impl From<LightColor> for PrinterColor {
 mod tests {
     use tiller_client::{
         CameraDeed, Clock, FilePath, FileWork, MachineDeed, MeshDeed, Preset, QueueWork,
-        ReceiverDeed, SessionOptions, SettingsDeed, SetupWork, SpoolDeed, TimelapseDeed,
-        UnitChoice, UpdateDeed,
+        ReceiverDeed, SessionOptions, SettingsDeed, SetupWork, ShownKey, SpoolDeed, TimelapseDeed,
+        UnitChoice, UpdateDeed, UserForm, UsersCard,
     };
     use tiller_protocol::calls::server::ClientKind;
 
@@ -620,6 +628,28 @@ mod tests {
             action.into_action(&session),
             Err(MobileError::SetupNotBuilt { .. })
         ));
+    }
+
+    #[test]
+    fn user_actions_cross_only_as_a_label_and_are_refused() {
+        let session = Session::new(SessionOptions::new("tiller", "1", ClientKind::Mobile));
+
+        for action in [
+            UsersCard::read(),
+            UserForm::Add.enter("anna", "secret", "secret").unwrap(),
+            UserForm::Password.enter("old", "new", "new").unwrap(),
+            UsersCard::remove("anna"),
+            ShownKey::default().show(),
+            UsersCard::renew(),
+        ] {
+            let expected = action.label();
+            let carried = PrinterAction::from(action);
+
+            assert!(matches!(
+                carried.into_action(&session),
+                Err(MobileError::UsersNotBuilt { label }) if label == expected
+            ));
+        }
     }
 
     #[test]

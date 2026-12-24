@@ -80,6 +80,16 @@ impl Typed {
 
 #[component]
 pub fn SignInPage(printer_name: Signal<String>) -> impl IntoView {
+    view! {
+        <section class="sign-in card">
+            <h1>{move || SigningIn::to(&printer_name.read())}</h1>
+            <SignInForm required=true />
+        </section>
+    }
+}
+
+#[component]
+pub fn SignInForm(required: bool) -> impl IntoView {
     let link = expect_link();
     let typed = Typed::new(link);
     let standing = link.standing();
@@ -107,7 +117,7 @@ pub fn SignInPage(printer_name: Signal<String>) -> impl IntoView {
         answer.with(|(rejected, _)| {
             rejected
                 .clone()
-                .unwrap_or_else(|| SigningIn::WANTED.to_owned())
+                .or_else(|| required.then(|| SigningIn::WANTED.to_owned()))
         })
     };
     let fields = move || match typed.way_chosen() {
@@ -116,8 +126,6 @@ pub fn SignInPage(printer_name: Signal<String>) -> impl IntoView {
     };
 
     view! {
-        <section class="sign-in card">
-            <h1>{move || SigningIn::to(&printer_name.read())}</h1>
             <p role="status">{words}</p>
             {(!is_protected_on_the_way())
                 .then(|| {
@@ -162,7 +170,6 @@ pub fn SignInPage(printer_name: Signal<String>) -> impl IntoView {
                     {move || (!is_connected.get()).then_some(SigningIn::NOT_CONNECTED)}
                 </p>
             </form>
-        </section>
     }
 }
 

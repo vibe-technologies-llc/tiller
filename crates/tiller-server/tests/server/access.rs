@@ -5,6 +5,7 @@ mod cameras;
 mod cloudflare;
 mod connections;
 mod doors;
+mod managing_users;
 mod pretend_access;
 mod primes;
 mod proof;

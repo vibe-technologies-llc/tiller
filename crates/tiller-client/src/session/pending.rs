@@ -1,6 +1,9 @@
-use std::collections::BTreeMap;
+use std::{
+    collections::BTreeMap,
+    sync::{OnceLock, Weak},
+};
 
-use tiller_protocol::{Call, calls::timelapse::RenderTimelapse};
+use tiller_protocol::{Call, Secret, calls::timelapse::RenderTimelapse};
 
 use super::keeping::Keeping;
 use crate::{
@@ -58,6 +61,10 @@ pub enum Pending {
         caller: Box<dyn Settle>,
     },
     CameraErrand,
+    User {
+        caller: Box<dyn Settle>,
+        show: Option<Weak<OnceLock<Secret>>>,
+    },
     Spool {
         caller: Box<dyn Settle>,
     },
@@ -115,6 +122,7 @@ pub enum Step {
     Spools(SpoolsReading),
     Sensors(SensorReading),
     Receivers,
+    Users,
 }
 
 impl Step {
@@ -140,6 +148,7 @@ impl Step {
                 | Self::Timelapse(_)
                 | Self::Updates(_)
                 | Self::Cameras(_)
+                | Self::Users
                 | Self::Spools(_)
                 | Self::Sensors(_)
                 | Self::Receivers

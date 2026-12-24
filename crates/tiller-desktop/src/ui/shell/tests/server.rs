@@ -27,6 +27,7 @@ use super::{
 };
 
 pub const KEY: &str = "0f1e2d3c4b5a69788796a5b4c3d2e1f0";
+pub const RENEWED_KEY: &str = "renewed-api-key";
 pub const PASSWORD: &str = "correct horse";
 pub const PASS: &str = "refresh-";
 
@@ -89,8 +90,11 @@ struct Printer {
     klippy: &'static str,
     status: Value,
     refusal: Option<(&'static str, &'static str)>,
+    lose_answer: Option<&'static str>,
     host: Option<&'static str>,
     forces_logins: bool,
+    api_key: &'static str,
+    users: Vec<String>,
     network_card: &'static str,
     sign_ins: usize,
     heard: Vec<String>,
@@ -126,6 +130,7 @@ struct Form<'a> {
 #[derive(Default)]
 struct Visitor {
     is_known: bool,
+    used_key: bool,
 }
 
 impl Printer {
@@ -167,17 +172,28 @@ impl Printer {
             "server.connection.identify" => {
                 let shows_a_key =
                     params["api_key"].is_string() || params["access_token"].is_string();
-                let is_right =
-                    params["api_key"] == KEY || params["access_token"] == self.access_token();
+                let is_right = params["api_key"] == self.api_key
+                    || params["access_token"] == self.access_token();
 
                 if shows_a_key && !is_right {
                     Err((-32602, "Invalid API Key"))
                 } else if is_right || is_let_in {
                     visitor.is_known |= is_right;
+                    visitor.used_key = params["api_key"] == self.api_key;
                     Ok(json!({"connection_id": 1}))
                 } else {
                     Err((-32602, UNAUTHORIZED))
                 }
+            }
+
+            "access.get_user" if is_let_in => {
+                let name = if visitor.used_key {
+                    "_API_KEY_USER_"
+                } else {
+                    "anna"
+                };
+
+                Ok(json!({"username":name,"source":"moonraker"}))
             }
 
             _ if is_let_in => return self.answer(request),
@@ -248,6 +264,10 @@ impl Printer {
     }
 
     fn result_of(&mut self, method: &str, request: &Value) -> Value {
+        if method.starts_with("access.") {
+            return self.answer_about_access(method, request);
+        }
+
         match method {
             "server.info" => json!({
                 "klippy_connected": true,
@@ -335,11 +355,48 @@ impl Printer {
 
             "server.files.list" => self.listed(request["params"]["root"].as_str().unwrap()),
 
-            "access.oneshot_token" => self.token_for_one_errand(),
-
             "server.temperature_store" => json!({}),
             "printer.gcode.help" => json!({"BED_MESH_CLEAR": "Clear the Mesh"}),
             "server.gcode_store" => json!({"gcode_store": []}),
+            _ => json!("ok"),
+        }
+    }
+
+    fn answer_about_access(&mut self, method: &str, request: &Value) -> Value {
+        match method {
+            "access.users.list" => {
+                let users = self
+                    .users
+                    .iter()
+                    .map(|name| json!({"username":name,"source":"moonraker"}))
+                    .collect::<Vec<_>>();
+
+                json!({"users":users})
+            }
+
+            "access.post_user" => {
+                let name = request["params"]["username"].as_str().unwrap();
+
+                self.users.push(name.to_owned());
+                json!({"username":name,"source":"moonraker","action":"user_created","token":"new","refresh_token":"new-pass"})
+            }
+
+            "access.delete_user" => {
+                let name = &request["params"]["username"];
+
+                self.users.retain(|user| user != name);
+                json!({"username":name,"action":"user_deleted"})
+            }
+
+            "access.user.password" => json!({"username":"anna","action":"user_password_reset"}),
+            "access.get_api_key" => json!(self.api_key),
+
+            "access.post_api_key" => {
+                self.api_key = RENEWED_KEY;
+                json!(self.api_key)
+            }
+
+            "access.oneshot_token" => self.token_for_one_errand(),
             _ => json!("ok"),
         }
     }
@@ -426,6 +483,7 @@ impl Printer {
 
         ["history"]
             .into_iter()
+            .chain(self.forces_logins.then_some("authorization"))
             .chain(of_the_queue.iter().copied())
             .chain(self.computer.as_ref().map(|_| "power"))
             .chain(of_the_recorder.iter().copied())
@@ -667,8 +725,11 @@ impl Server {
                 "virtual_sdcard": {"progress": 0.25, "is_active": job == "printing"}
             }),
             refusal: None,
+            lose_answer: None,
             host: None,
             forces_logins: false,
+            api_key: KEY,
+            users: vec!["anna".to_owned()],
             network_card: NETWORK_CARD,
             sign_ins: 0,
             heard: Vec::new(),
@@ -1056,6 +1117,14 @@ impl Server {
         self.printer.lock().refusal = Some((method, words));
     }
 
+    pub fn lose_the_answer(&self, method: &'static str) {
+        self.printer.lock().lose_answer = Some(method);
+    }
+
+    pub fn stop_refusing(&self) {
+        self.printer.lock().refusal = None;
+    }
+
     pub fn report(&self, status: &Value) {
         self.tell("notify_status_update", &json!([status, 2.0]));
     }
@@ -1222,10 +1291,15 @@ async fn talk(
                 Some(Ok(Message::Text(text))) => {
                     let request = serde_json::from_str(&text).unwrap();
 
-                    printer
-                        .lock()
-                        .answer_at_the_door(&mut visitor, &request)
-                        .to_string()
+                    let mut printer = printer.lock();
+                    let answer = printer.answer_at_the_door(&mut visitor, &request);
+
+                    if printer.lose_answer.is_some_and(|method| request["method"] == method) {
+                        printer.lose_answer = None;
+                        return;
+                    }
+
+                    answer.to_string()
                 }
 
                 Some(Ok(_)) => continue,

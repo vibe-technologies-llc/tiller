@@ -6032,3 +6032,8 @@ button.link {
     opacity: 0;
   }
 }
+
+.shown-api-key {
+    overflow-wrap: anywhere;
+    user-select: all;
+}

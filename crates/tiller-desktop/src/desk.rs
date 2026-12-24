@@ -1061,6 +1061,14 @@ impl Desk {
                                 desk.mind_the_key(&connection, cx);
                             }
 
+                            if changes.is_about(Topic::ApiKey) {
+                                let connection = connection.read(cx);
+
+                                if let Some(key @ Credential::ApiKey(_)) = connection.credential() {
+                                    desk.keep(&connection.address().clone(), key, cx);
+                                }
+                            }
+
                             if changes.is_about(Topic::Settings) {
                                 desk.follow_the_settings(&connection, cx);
                             }

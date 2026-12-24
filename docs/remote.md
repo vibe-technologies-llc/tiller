@@ -140,3 +140,11 @@ while the `https://` name of your tunnel installs it.
 - **What tillerd keeps**: the address somebody logged in with stands in the print history beside each print they started, in
   the store on the printer's computer, until you delete the job. Everybody who may use the printer sees it there. Backups
   of the store hold it as well, and no log does.
+
+## Users and the API key
+
+Once you have signed in as a local user, open **Settings** to see who can sign in. Add a user with the same password twice, change your own password with the old one, or remove another user. Removing a user ends its sessions. The person who adds a user remains signed in.
+
+The API key is for programs such as slicers. Show it only when you need to copy it, then leave Settings to hide it again. Renewing it stops every program using the old key, including this app when it signed in with that key. The app saves the replacement for you. A local user can change the key. A Cloudflare sign-in, a trusted network and an API key do not have a local password to change.
+
+Use HTTPS when the printer is reached beyond the same computer. On plain HTTP, passwords and API keys travel openly.

@@ -1215,8 +1215,8 @@ mod tests {
     #[test]
     fn nothing_that_is_never_offered_has_a_tool() {
         for word in [
-            "restart", "reboot", "shutdown", "power", "user", "login", "key", "update", "delete",
-            "limit", "save", "allow",
+            "restart", "reboot", "shutdown", "power", "user", "login", "key", "password", "access",
+            "account", "update", "delete", "limit", "save", "allow",
         ] {
             assert!(
                 Tool::ALL.iter().all(|tool| !tool.name().contains(word)),

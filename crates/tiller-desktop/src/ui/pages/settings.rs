@@ -8,6 +8,7 @@ mod presets;
 mod theme_editor;
 mod themes;
 mod units;
+mod users;
 
 use gpui::{Context, Div, Entity, IntoElement, Render, Window, div, prelude::*, px};
 use tiller_client::ShownReceivers;
@@ -15,6 +16,7 @@ use tiller_client::ShownReceivers;
 use self::{
     assistant_card::AssistantCard, checks::ChecksCard, notices::NoticesCard,
     own_tests::OwnTestsCard, presets::PresetsCard, themes::ThemesCard, units::UnitsCard,
+    users::Users,
 };
 pub use self::{
     checks::check_line,
@@ -42,6 +44,7 @@ pub struct Settings {
 struct OfThePrinter {
     notices: Kept<NoticesCard>,
     has_notices: Watch<bool>,
+    users: Kept<Users>,
     themes: Kept<ThemesCard>,
     presets: Kept<PresetsCard>,
     units: Kept<UnitsCard>,
@@ -95,6 +98,7 @@ impl OfThePrinter {
         connection.read_receivers();
         connection.look_for_presets_elsewhere();
 
+        let users = cx.new(|cx| Users::new(controls.clone(), cx));
         let themes = cx.new(|cx| ThemesCard::new(desk.clone(), controls.clone(), cx));
         let presets = cx.new(|cx| PresetsCard::new(controls.clone(), cx));
         let units = cx.new(|cx| UnitsCard::new(controls.clone(), cx));
@@ -108,6 +112,7 @@ impl OfThePrinter {
         Self {
             notices: Kept::new(notices, cx),
             has_notices,
+            users: Kept::new(users, cx),
             themes: Kept::new(themes, cx),
             presets: Kept::new(presets, cx),
             units: Kept::new(units, cx),
@@ -135,7 +140,8 @@ impl Render for Settings {
             .child(cards.presets.show(window))
             .child(cards.units.show(window))
             .child(self.assistant.clone())
-            .child(cards.own_tests.show(window));
+            .child(cards.own_tests.show(window))
+            .child(cards.users.show(window));
 
         div().flex().gap(px(GAP)).map(|page| {
             if is_wide {

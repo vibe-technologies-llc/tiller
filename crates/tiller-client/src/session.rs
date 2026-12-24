@@ -11,6 +11,7 @@ mod setting_up;
 mod spools;
 mod timelapse;
 mod updating;
+mod users;
 
 use std::{
     collections::{BTreeMap, HashMap, VecDeque},
@@ -66,6 +67,7 @@ use crate::{
     queue::{Halted, QueueErrand, QueueReading, QueueTask},
     reply::Reply,
     ticket::{Settle, issue},
+    users::Accounts,
     ways::Port,
 };
 
@@ -142,6 +144,7 @@ pub struct Session {
     spools: Spools,
     sensors: Sensors,
     receivers: Receivers,
+    pub(crate) accounts: Accounts,
     settings: Settings,
     updates: Updates,
     typed: HashMap<i64, u64>,
@@ -267,6 +270,7 @@ impl Session {
             spools: Spools::default(),
             sensors: Sensors::new(options.history),
             receivers: Receivers::default(),
+            accounts: Accounts::default(),
             settings: Settings::before_reading(options.dashboard_as_seen.take().as_deref()),
             updates: Updates::default(),
             typed: HashMap::new(),
@@ -523,6 +527,10 @@ impl Session {
 
         for (id, pending) in self.pending.take_all() {
             match pending {
+                Pending::User { caller, .. } => {
+                    self.lost_user_answer(id, caller);
+                }
+
                 Pending::Machine { deed, caller } => {
                     let answer = self.a_machine_deed_was_cut_short(&deed);
 
@@ -579,6 +587,7 @@ impl Session {
         self.change_sensors(Sensors::lost);
         self.change_receivers(Receivers::lost);
         self.settings.lost();
+        self.accounts = Accounts::default();
         self.change_updates(Updates::lost);
 
         self.enter(Phase::Offline);
@@ -677,6 +686,7 @@ impl Session {
             Action::Machine(deed) => deed.offer(self),
             Action::Timelapse(deed) => deed.offer(self),
             Action::Camera(deed) => deed.offer(self),
+            Action::Users(deed) => deed.offer(self),
             Action::Spool(deed) => deed.offer(self),
             Action::Receiver(deed) => deed.offer(self),
             Action::Settings(deed) => deed.offer(self),
@@ -755,6 +765,7 @@ impl Session {
             Order::Machine(deed) => self.work_on_the_machine(deed),
             Order::Timelapse(deed) => self.work_on_the_timelapse(deed),
             Order::Camera(deed) => self.work_on_the_cameras(deed),
+            Order::Users(deed) => self.manage_users(deed),
             Order::Spool(deed) => self.choose_a_spool(&deed),
             Order::Receiver(deed) => self.work_on_the_receivers(&deed),
 
@@ -1447,6 +1458,10 @@ impl Session {
                 self.a_receiver_deed_was_answered(id, deed, caller, response.into_result());
             }
 
+            Some(Pending::User { caller, show }) => {
+                self.took_user_answer(id, caller, show, response.into_result());
+            }
+
             Some(Pending::Spool { caller }) => {
                 self.a_spool_was_chosen(id, caller, response.into_result());
             }
@@ -1537,6 +1552,7 @@ impl Session {
 
             Notification::UserLoggedOut { user } | Notification::UserDeleted { user } => {
                 self.somebody_was_signed_out(&user.username);
+                self.users_changed();
             }
 
             Notification::HistoryChanged { change } => {
@@ -1623,8 +1639,9 @@ impl Session {
 
             Notification::SensorsChanged { changed } => self.heard_of_the_sensors(&changed),
 
-            Notification::UserCreated { .. }
-            | Notification::AgentEvent { .. }
+            Notification::UserCreated { .. } => self.users_changed(),
+
+            Notification::AgentEvent { .. }
             | Notification::AnnouncementsChanged { .. }
             | Notification::AnnouncementDismissed { .. }
             | Notification::AnnouncementWoke { .. }
@@ -1709,6 +1726,17 @@ impl Session {
         self.read_the_history();
     }
 
+    fn took_the_prices(&mut self, answer: Result<Value, RpcError>) {
+        let prices = match reply_to::<GetItem>(answer) {
+            Reply::Told(item) => Ok(Prices::kept(&item.value)),
+            Reply::NotServed => Ok(Prices::default()),
+            Reply::Failed(words) => Err(words),
+        };
+
+        self.change_prints(|prints| prints.took_the_prices(prices));
+        self.read_the_history();
+    }
+
     fn took(&mut self, step: Step, answer: Result<Value, RpcError>) {
         match step {
             Step::PutBack => {}
@@ -1719,6 +1747,7 @@ impl Session {
             Step::Timelapse(reading) => self.took_the_timelapse(reading, answer),
             Step::Updates(reading) => self.took_the_updates(&reading, answer),
             Step::Cameras(reading) => self.took_the_cameras(&reading, answer),
+            Step::Users => self.took_users(answer),
             Step::Spools(reading) => self.took_the_spools(&reading, answer),
             Step::Sensors(reading) => self.took_the_sensors(reading, answer),
             Step::Receivers => self.took_the_receivers(answer),
@@ -1740,16 +1769,7 @@ impl Session {
                 self.change_prints(|prints| prints.took_the_looked_up(job));
             }
 
-            Step::Prices => {
-                let prices = match reply_to::<GetItem>(answer) {
-                    Reply::Told(item) => Ok(Prices::kept(&item.value)),
-                    Reply::NotServed => Ok(Prices::default()),
-                    Reply::Failed(words) => Err(words),
-                };
-
-                self.change_prints(|prints| prints.took_the_prices(prices));
-                self.read_the_history();
-            }
+            Step::Prices => self.took_the_prices(answer),
 
             Step::Settings => self.took_the_settings(answer),
             Step::PresetsOf(app) => self.took_presets_of(app, answer),

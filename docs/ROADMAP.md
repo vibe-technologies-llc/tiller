@@ -110,6 +110,8 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   details. **Done when** each is filled and kept from `tests/phone`.
 - **[S] [decision] Setting up Klipper on a phone.** `PrinterAction::SetUp` is refused there, since `/setup` is no page of `Page::ALL`. Recommended: leave it to the website, which any
   phone opens, and say so in the app. **Done when** the owner has ruled and `mobile.md` says so, or it is filed as work.
+- **[S] Users through the native boundary.** `UsersCard`, `UserForm` and `ShownKey` are in `tiller-client` and drawn by the other two apps;
+  `PrinterAction::Users` is refused. **Done when** a user is added and removed, a password changed and the API key renewed from `tests/phone`.
 - **[S] The generated Kotlin compiled.** Only the Swift has been, by a type check. **Done when** Gradle builds it.
 - **[L] The iOS app.** SwiftUI, built from Linux with xtool: printers, dashboard,
   files, console, cameras, the emergency stop. **Done when** it installs on a phone and runs a simulated print.
@@ -167,8 +169,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   with it; whether Cloudflare passes the bearer on; whether it says when the renewal ends; and how a policy that no longer lets somebody
   in answers a renewal. **Done when**, with the owner present and their account, a printer is reached from outside through a tunnel in
   a browser and in the desktop app, which stays signed in overnight, and `docs/remote.md` matches what the dashboard shows.
-- **[M] Managing who may come in.** Users, passwords and the API key, on a page of every app. **Done when** a user is
-  added, changes their password and is removed, and the API key is renewed, without another client.
 - **[S] Signing in on a slow host.** Argon2 takes 19 MiB and two passes. **Done when** it has been timed on a Raspberry
   Pi 3 during a print.
 - **[S] The host on a real computer.** The polkit rule, CAN queries, cameras and a Pi's throttling have only met

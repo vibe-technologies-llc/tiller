@@ -80,6 +80,7 @@ mod tuning;
 mod typed_target;
 mod units;
 mod updates;
+mod users;
 mod viewer;
 mod ways;
 
@@ -216,6 +217,7 @@ pub use self::{
         CommitRow, ShownRun, UpdateDeed, UpdateReason, UpdateRow, Updates, UpdatesBlank,
         UpdatesHead,
     },
+    users::{ShownKey, UserDeed, UserForm, UserReason, UserRow, UsersCard},
     viewer::{
         Colouring, DecodedFile, Decoding, Easel, GettingReady, Hue, Legend, LegendEntry, LegendKey,
         PAINTED_HUES, PaintedArea, Painting, PaintingDue, Printed, ShownViewer, Viewer,

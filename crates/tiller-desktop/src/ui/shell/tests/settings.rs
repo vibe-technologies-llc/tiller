@@ -3,7 +3,11 @@ use serde_json::{Value, json};
 use tiller_client::{Clock, Degrees, Page, Session, ShownThemes};
 use tiller_theme::{Colour, Theme, Token, default_theme};
 
-use super::{Bench, server::Server};
+use super::{
+    Bench,
+    server::{KEY, PASS, PASSWORD, RENEWED_KEY, Server},
+    signing_in::Way,
+};
 use crate::ui::{
     pages::{Settings, SettingsDrawn},
     skin::{Skin, paint},
@@ -28,6 +32,16 @@ impl Bench {
         self.until("the settings are read", |bench| {
             bench.shown().refused.is_none()
         });
+    }
+
+    fn submit_user_form(&mut self, button: &'static str, first: &str) {
+        self.click(button);
+        self.window.simulate_input(first);
+        self.click("New password");
+        self.window.simulate_input("replacement");
+        self.click("Repeat new password");
+        self.window.simulate_input("replacement");
+        self.press("enter");
     }
 
     fn settings(&self) -> Entity<Settings> {
@@ -383,4 +397,130 @@ fn escape_closes_a_dialog_after_the_stop_was_clicked_beside_it_and_never_stops_f
     bench.until_nothing_is_asked_any_more(&server);
 
     assert_eq!(server.heard("printer.emergency_stop"), 2);
+}
+
+#[gpui::test]
+fn managing_users_from_settings_keeps_the_login_and_changes_only_the_chosen_account(
+    cx: &mut TestAppContext,
+) {
+    let server = Server::that_forces_logins();
+    let mut bench = Bench::signed_in(cx, &server, Way::User);
+
+    bench.open_the_settings();
+    bench.until("the users are listed", |bench| bench.shows("Remove anna"));
+    bench.click("Remove anna");
+
+    assert!(bench.question().is_none());
+
+    for (button, first, method) in [
+        ("Add user", "bob", "access.post_user"),
+        ("Change password", PASSWORD, "access.user.password"),
+    ] {
+        bench.submit_user_form(button, first);
+        bench.until("the form was submitted", |bench| {
+            server.heard(method) == 1 && bench.question().is_none() && bench.shows("Remove bob")
+        });
+    }
+
+    bench.click("Remove bob");
+
+    assert_eq!(bench.question().as_deref(), Some("Remove bob?"));
+    assert_eq!(server.heard("access.delete_user"), 0);
+
+    bench.click("Remove");
+    bench.until("bob is gone", |bench| !bench.shows("Remove bob"));
+
+    assert!(bench.vault.holds(PASS));
+    assert!(!bench.vault.holds("replacement"));
+}
+
+#[gpui::test]
+fn managing_users_renews_only_after_a_yes_and_writes_the_vault_once(cx: &mut TestAppContext) {
+    let server = Server::that_forces_logins();
+    let mut bench = Bench::signed_in(cx, &server, Way::ApiKey);
+
+    bench.until("the key is kept", |bench| bench.vault.holds(KEY));
+
+    let before = bench.vault.times_asked();
+
+    bench.open_the_settings();
+    bench.until("the key is offered", |bench| bench.shows("Show API key"));
+    bench.click("Show API key");
+    bench.until("the key is shown", |bench| bench.shows("Copy API key"));
+    bench.click(Page::Dashboard.slug());
+    bench.open_the_settings();
+    bench.until("the key is hidden again", |bench| {
+        bench.shows("Show API key")
+    });
+
+    assert!(!bench.shows("Copy API key"));
+    assert_eq!(bench.vault.times_asked(), before);
+
+    bench.click("Renew API key");
+
+    assert_eq!(bench.question().as_deref(), Some("Renew the API key?"));
+    assert_eq!(server.heard("access.post_api_key"), 0);
+
+    bench.click("Renew");
+    bench.until("the new key is kept", |bench| {
+        bench.vault.holds(RENEWED_KEY)
+    });
+
+    assert_eq!(server.heard("access.post_api_key"), 1);
+    assert!(!bench.vault.holds(KEY));
+    assert_eq!(bench.vault.times_asked(), before + 1);
+}
+
+#[gpui::test]
+fn managing_users_keeps_the_fields_and_shows_the_refusal_until_corrected(cx: &mut TestAppContext) {
+    let server = Server::that_forces_logins();
+    let mut bench = Bench::signed_in(cx, &server, Way::User);
+
+    bench.open_the_settings();
+    bench.until("the users are listed", |bench| bench.shows("Remove anna"));
+
+    for (button, first, method, refusal) in [
+        (
+            "Add user",
+            "bob",
+            "access.post_user",
+            "User bob already exists",
+        ),
+        (
+            "Change password",
+            PASSWORD,
+            "access.user.password",
+            "Invalid Password",
+        ),
+    ] {
+        server.refuse(method, refusal);
+        bench.submit_user_form(button, first);
+        bench.until("the form says why", |bench| bench.shows(refusal));
+
+        assert_eq!(bench.question().as_deref(), Some(button));
+        assert_eq!(server.heard(method), 1);
+
+        server.stop_refusing();
+        bench.press("enter");
+        bench.until("the same fields were accepted", |bench| {
+            server.heard(method) == 2 && bench.question().is_none()
+        });
+    }
+}
+
+#[gpui::test]
+fn managing_users_keeps_the_form_open_when_the_answer_is_lost(cx: &mut TestAppContext) {
+    let server = Server::that_forces_logins();
+    let mut bench = Bench::signed_in(cx, &server, Way::User);
+
+    bench.open_the_settings();
+    bench.until("the users are listed", |bench| bench.shows("Remove anna"));
+    server.lose_the_answer("access.post_user");
+    bench.submit_user_form("Add user", "bob");
+    bench.until("the form says the answer was lost", |bench| {
+        bench.shows("The connection was lost before the answer came. Look at the printer before pressing again.")
+    });
+
+    assert_eq!(bench.question().as_deref(), Some("Add user"));
+    assert_eq!(server.heard("access.post_user"), 1);
 }

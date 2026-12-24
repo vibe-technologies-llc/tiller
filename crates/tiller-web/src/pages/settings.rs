@@ -6,6 +6,7 @@ mod presets;
 mod theme_editor;
 mod themes;
 mod units;
+mod users;
 
 use leptos::prelude::*;
 use tiller_client::Page;
@@ -18,6 +19,7 @@ use self::{
     presets::PresetsCard,
     themes::ThemesCard,
     units::UnitsCard,
+    users::Users,
 };
 #[cfg(debug_assertions)]
 pub use self::{
@@ -50,6 +52,7 @@ pub fn Settings() -> impl IntoView {
                 <PresetsCard />
                 <OwnTestsCard />
                 <UnitsCard />
+                <Users />
             </div>
         </div>
     }

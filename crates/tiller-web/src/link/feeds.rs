@@ -47,6 +47,7 @@ impl Feed {
                     || changes.is_about(Topic::Cameras)
                     || changes.is_about(Topic::Spools)
                     || changes.is_about(Topic::Receivers)
+                    || changes.is_about(Topic::Users)
                     || changes.is_about(Topic::Settings)
                     || changes.is_about(Topic::Updates)
             }

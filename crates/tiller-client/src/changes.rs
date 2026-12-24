@@ -32,6 +32,8 @@ pub enum Topic {
     Cameras,
     Spools,
     Receivers,
+    Users,
+    ApiKey,
     Settings,
     Units,
     Updates,

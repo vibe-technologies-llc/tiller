@@ -6,7 +6,7 @@ use tiller_protocol::{
 };
 
 use super::{Heard, LONGEST_STEP, Phase, Session, pending::Step};
-use crate::{Credential, Rejection, SessionError};
+use crate::{Credential, Rejection, SessionError, Topic};
 
 pub const UNAUTHORIZED: ErrorCode = ErrorCode(401);
 const HAS_NO_USERS: &str = "this server has no users";
@@ -83,6 +83,13 @@ impl Introduction {
 }
 
 impl Session {
+    pub(super) fn take_renewed_key(&mut self, key: &Secret) {
+        if let Some(Credential::ApiKey(held)) = &mut self.introduction.credential {
+            key.reveal().clone_into(held);
+            self.changes.note(Topic::ApiKey);
+        }
+    }
+
     pub fn credential(&self) -> Option<&Credential> {
         self.introduction.credential.as_ref()
     }

@@ -487,6 +487,19 @@ the time since the Unix epoch; the console shows it beside the server's own.
 - `SigningIn` and `Rejection` hold the words, `SigningWay::credential` turns what was typed into one, or says which field is empty, `Address::is_protected_on_the_way` says when to warn that a key travels in
   the open.
 
+# Users and the API key
+
+- **`UsersCard` comes last in the right column of Settings** on the website and desktop. It reads `access.get_user`
+  and `access.users.list` where the server has `authorization`. User notifications refresh the list. Only a local user
+  can change their own password. Keep the form and its fields open on a refusal or a lost answer.
+- **Throw away both tokens that come back from adding a user.** They belong to the new user. The person who
+  added them keeps their own login.
+- **Only the open view holds a `ShownKey`.** The call holds a weak reference so a late reply cannot put a key
+  back after hiding it or leaving Settings. Keep the key out of snapshots, notices and debug output.
+- **Renewal asks first.** An app signed in with the API key replaces its credential and keeps it for the same
+  length of time. Only `Topic::ApiKey` tells the desktop to write that replacement. If the answer is lost, hide
+  the key and say that it may have changed and how to get back in. Never send the renewal again by itself.
+
 # The link
 
 `Link` in `tiller-link` runs a `Session` over a WebSocket on a thread of its own. The website has its own

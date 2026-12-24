@@ -53,8 +53,9 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
   be long is given in pieces: files, the queue, the history and the mesh take a first row and a count.
 - **An action crosses as data where a phone composes it**, and as an opaque `CarriedDeed` where only `tiller-client` makes it
   (a camera put on or changed, a theme or a test kept, a time-lapse setting as a button). It is turned back with the session,
-  which `Delete` of files and a time-lapse setting need. `PrinterAction::SetUp` alone is refused: the phones have no page for
-  setting up Klipper yet.
+  which `Delete` of files and a time-lapse setting need. `PrinterAction::SetUp` and
+  `Users` alone are refused: the phones have no page for setting up Klipper nor for users and the API key yet. Of the latter
+  only the label crosses.
 - **Spools are asked for like a page** (`read_spools`, `PrinterArea::Spools`): `spool_card`, and after `open_the_spool_list`
   `spool_choices`, whose search lives in the connection so a new link opens the list again. Both are `None` without Spoolman.
 - **Sensors beside Klipper are rows of `temperatures()`** (`others`), so the dashboard's area is named only when a value, a name

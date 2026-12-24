@@ -1,5 +1,6 @@
 mod klipper;
 mod signing_in;
+mod users;
 
 use serde_json::json;
 use tiller_protocol::calls::server::ClientKind;

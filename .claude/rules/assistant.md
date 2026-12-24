@@ -81,6 +81,7 @@ client <-stdio, MCP-> bridge.rs + mcp.rs <-the app's door-> visitors.rs -> host.
   not for it to change.
 - **Nor is `Action::Receiver`**, and no tool tells of receivers: where a printer's news goes is a person's to say, and
   what a phone subscribes with is a secret.
+- **Never offer `Action::Users`.** No tool may read the user list or API key or change a user, password or key.
 - **A new file goes through the G-code switch** and never replaces one: replacing is deleting. In `config` it may hold
   `[gcode_macro …]` sections only.
 
