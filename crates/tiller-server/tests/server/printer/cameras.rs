@@ -704,3 +704,44 @@ async fn a_program_that_fails_is_told_in_its_own_words() {
     assert_eq!(status, 503);
     assert_eq!(refused["error"]["message"], "The lens fell off");
 }
+
+#[tokio::test]
+async fn deleting_a_camera_on_trial_ends_the_trial_and_refuses_saving_it_again() {
+    let (_computer, bench) = start().await;
+    let mut client = bench.connect().await;
+
+    let mut camera = added(&mut client, json!("test_picture")).await;
+
+    let uid = camera["uid"].as_str().unwrap().to_owned();
+    let mut settings = camera["settings"].take();
+
+    settings["name"] = json!("Nozzle");
+
+    client
+        .ask(TRY, json!({"uid": uid, "settings": settings}))
+        .await
+        .unwrap();
+    client
+        .ask("tiller.cameras.delete", json!({"uid": uid}))
+        .await
+        .unwrap();
+
+    assert_eq!(
+        client.ask(LIST, json!({})).await.unwrap()["cameras"],
+        json!([])
+    );
+
+    let saved = client
+        .ask(SAVE, json!({"uid": uid, "settings": settings}))
+        .await;
+    let tried = client
+        .ask(TRY, json!({"uid": uid, "settings": settings}))
+        .await;
+
+    assert_eq!(saved.unwrap_err().0, -32601);
+    assert_eq!(tried.unwrap_err().0, -32601);
+    assert_eq!(
+        client.ask(LIST, json!({})).await.unwrap()["cameras"],
+        json!([])
+    );
+}

@@ -34,6 +34,6 @@ pub use self::{
     watching::{CameraStand, VideoHope},
 };
 pub(crate) use self::{
-    draft::{CameraErrand, CameraWaits, Finish},
+    draft::{CameraErrand, CameraWaits, Finish, NextErrand},
     store::CameraReading,
 };

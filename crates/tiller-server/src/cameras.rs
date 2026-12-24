@@ -24,11 +24,22 @@ pub use self::devices::PluggedIn;
 use self::kept::KeptCamera;
 use crate::{App, Host, Limits};
 
+struct Trial {
+    trial: OnTrial,
+    is_new: bool,
+}
+
+impl Trial {
+    fn uid(&self) -> &str {
+        self.trial.uid()
+    }
+}
+
 pub struct CameraWork {
     engine: Cameras,
     plugged_in: Arc<PluggedIn>,
     kept: RwLock<BTreeMap<String, KeptCamera>>,
-    on_trial: Mutex<HashMap<u64, OnTrial>>,
+    on_trial: Mutex<HashMap<u64, Trial>>,
     raspberry_pi_modules: OnceCell<Vec<(u8, String)>>,
     places_at_streamers: Arc<Semaphore>,
 }
@@ -97,7 +108,24 @@ impl CameraWork {
             .map(|(uid, camera)| (uid.clone(), camera.settings.clone()))
             .collect();
 
-        *self.kept.write() = kept;
+        let ended: Vec<_> = {
+            let mut current = self.kept.write();
+            let mut on_trial = self.on_trial.lock();
+
+            *current = kept;
+
+            let gone: Vec<_> = on_trial
+                .iter()
+                .filter(|(_, trial)| !trial.is_new && !current.contains_key(trial.uid()))
+                .map(|(connection, _)| *connection)
+                .collect();
+
+            gone.into_iter()
+                .filter_map(|connection| on_trial.remove(&connection))
+                .collect()
+        };
+
+        drop(ended);
         self.engine.keep(settings);
 
         Ok(())
@@ -133,17 +161,27 @@ impl CameraWork {
     }
 
     pub fn all(&self) -> Vec<Camera> {
-        let on_trial = self
-            .on_trial
-            .lock()
-            .values()
-            .map(|trial| trial.uid().to_owned())
-            .filter(|uid| self.kept(uid).is_none())
-            .collect::<Vec<_>>();
+        let (mut cameras, new_trials) = {
+            let kept = self.kept.read();
+            let on_trial = self.on_trial.lock();
 
-        let mut cameras = self.saved();
+            let mut cameras: Vec<_> = kept
+                .iter()
+                .map(|(uid, kept)| self.described(uid, &kept.settings, true))
+                .collect();
 
-        cameras.extend(on_trial.iter().filter_map(|uid| self.camera(uid)));
+            cameras.sort_by_cached_key(|camera| camera.settings.name.as_str().to_lowercase());
+
+            let new_trials: Vec<_> = on_trial
+                .values()
+                .filter(|trial| trial.is_new && !kept.contains_key(trial.uid()))
+                .map(|trial| trial.uid().to_owned())
+                .collect();
+
+            (cameras, new_trials)
+        };
+
+        cameras.extend(new_trials.iter().filter_map(|uid| self.camera(uid)));
         cameras
     }
 
@@ -182,17 +220,45 @@ impl CameraWork {
             .map(|trial| trial.uid().to_owned())
     }
 
+    pub fn new_uid_on_trial_by(&self, connection: u64) -> Option<String> {
+        self.on_trial
+            .lock()
+            .get(&connection)
+            .filter(|trial| trial.is_new)
+            .map(|trial| trial.uid().to_owned())
+    }
+
     pub fn settings_on_trial(&self, uid: &str) -> Option<CameraSettings> {
         self.engine
             .settings_in_use(uid)
             .map(|settings| CameraSettings::clone(&settings))
     }
 
-    pub fn try_out(&self, connection: u64, uid: &str, settings: CameraSettings) {
-        let trial = self.engine.try_out(uid, settings);
-        let before = self.on_trial.lock().insert(connection, trial);
+    pub fn try_out(
+        &self,
+        connection: u64,
+        uid: &str,
+        is_new: bool,
+        settings: CameraSettings,
+    ) -> bool {
+        let before = {
+            let kept = self.kept.read();
+            let mut on_trial = self.on_trial.lock();
+
+            if !is_new && !kept.contains_key(uid) {
+                return false;
+            }
+
+            let trial = Trial {
+                trial: self.engine.try_out(uid, settings),
+                is_new,
+            };
+
+            on_trial.insert(connection, trial)
+        };
 
         drop(before);
+        true
     }
 
     pub fn end_trial_of(&self, connection: u64) {

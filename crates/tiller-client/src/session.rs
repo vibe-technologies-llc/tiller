@@ -1480,13 +1480,8 @@ impl Session {
                 self.a_timelapse_deed_was_answered(id, caller, response.into_result());
             }
 
-            Some(Pending::Camera { removes, caller }) => {
-                self.a_camera_deed_was_answered(
-                    id,
-                    removes.as_deref(),
-                    caller,
-                    response.into_result(),
-                );
+            Some(Pending::Camera { caller }) => {
+                self.a_camera_deed_was_answered(id, caller, response.into_result());
             }
 
             Some(Pending::CameraErrand) => {

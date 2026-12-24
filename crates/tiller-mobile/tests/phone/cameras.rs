@@ -167,3 +167,72 @@ fn a_camera_on_the_network_is_added_changed_and_removed() {
     assert_eq!(later.text(PrinterCameraText::Password), PASSWORD);
     assert!(!everything_said(printer).contains(PASSWORD));
 }
+
+#[test]
+fn a_camera_removed_while_its_settings_are_still_being_kept() {
+    let camera_there = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = format!("rtsp://{}/live", camera_there.local_addr().unwrap());
+
+    let bench = Bench::of(Kind {
+        has_a_computer: true,
+        ..Kind::default()
+    });
+    let phone = Phone::connected(&bench);
+    let printer = &phone.printer;
+
+    printer.read_cameras();
+    phone.sees_in_time(&bench, "a network camera on offer", |printer| {
+        printer
+            .cameras()
+            .network_camera
+            .is_some_and(|offer| offer.refused.is_none())
+    });
+
+    let form = printer.new_network_camera();
+
+    form.type_text(PrinterCameraText::Address, address);
+    form.type_text(PrinterCameraText::Name, "Shelf".to_owned());
+    form.type_text(PrinterCameraText::User, "viewer".to_owned());
+    form.type_text(PrinterCameraText::Password, PASSWORD.to_owned());
+
+    assert_eq!(form.save(), Some(Pressed::Sent));
+
+    phone.sees_in_time(&bench, "the camera", |printer| {
+        !printer.cameras().cameras.is_empty()
+    });
+
+    let camera = printer.cameras().cameras.remove(0);
+
+    printer.open_camera_settings(camera.id);
+    phone.sees_in_time(&bench, "its settings", |printer| {
+        printer
+            .camera_settings()
+            .is_some_and(|settings| settings.setup.is_some())
+    });
+
+    let renamed = PrinterCameraDeed::Name {
+        name: "Nozzle".to_owned(),
+    };
+
+    assert_eq!(
+        agree(printer, &PrinterAction::Camera { deed: renamed }),
+        Pressed::Sent
+    );
+
+    let setup = printer.camera_settings().unwrap().setup.unwrap();
+
+    assert_eq!(agree(printer, &setup.keep.action), Pressed::Sent);
+
+    printer.close_camera_settings();
+
+    let remove = printer.cameras().cameras.remove(0).remove.unwrap();
+
+    assert_eq!(agree(printer, &remove.action), Pressed::Sent);
+
+    phone.sees_in_time(&bench, "no camera", |printer| {
+        printer.cameras().cameras.is_empty()
+    });
+
+    assert!(bench.get("/tiller/cameras/list").contains("\"cameras\":[]"));
+    assert_eq!(printer.notices(), Vec::new());
+}

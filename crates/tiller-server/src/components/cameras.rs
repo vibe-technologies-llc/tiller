@@ -391,16 +391,17 @@ async fn save(context: Context, asked: SaveCamera) -> Result<CameraItem, ApiErro
         .as_ref()
         .map(|connection| connection.id());
 
-    let on_trial = connection.and_then(|id| app.cameras().uid_on_trial_by(id));
+    let new_on_trial = connection.and_then(|id| app.cameras().new_uid_on_trial_by(id));
 
-    let is_new_on_trial = |uid: &String| app.cameras().kept(uid).is_none();
-    let uid = asked
-        .uid
-        .or_else(|| on_trial.clone().filter(is_new_on_trial));
+    let (uid, must_exist) = match asked.uid {
+        Some(uid) if new_on_trial.as_ref() == Some(&uid) => (Some(uid), false),
+        Some(uid) => (Some(uid), true),
+        None => (new_on_trial, false),
+    };
 
-    if let Some(uid) = &uid
+    if must_exist
+        && let Some(uid) = &uid
         && app.cameras().kept(uid).is_none()
-        && on_trial.as_ref() != Some(uid)
     {
         return Err(ApiError::CameraMissing(uid.clone()));
     }
@@ -419,6 +420,8 @@ async fn save(context: Context, asked: SaveCamera) -> Result<CameraItem, ApiErro
 
         let camera = if let Some(before) = kept::all(store)?.remove(&uid) {
             before.with(settings)
+        } else if must_exist {
+            return Err(ApiError::CameraMissing(uid));
         } else {
             refuse_one_too_many(app, store)?;
             KeptCamera::new(settings)
@@ -472,22 +475,27 @@ async fn try_out(
 ) -> Result<CameraItem, ApiError> {
     let app = &context.app;
     let cameras = app.cameras();
-    let on_trial = cameras
-        .uid_on_trial_by(connection.id())
-        .filter(|uid| cameras.kept(uid).is_none());
+    let new_on_trial = cameras.new_uid_on_trial_by(connection.id());
 
-    if let Some(uid) = &asked.uid
+    let (uid, is_new) = match asked.uid {
+        Some(uid) if new_on_trial.as_ref() == Some(&uid) => (Some(uid), true),
+        Some(uid) => (Some(uid), false),
+        None => (new_on_trial, true),
+    };
+
+    if !is_new
+        && let Some(uid) = &uid
         && cameras.kept(uid).is_none()
-        && on_trial.as_ref() != Some(uid)
     {
         return Err(ApiError::CameraMissing(uid.clone()));
     }
 
-    let uid = asked.uid.or(on_trial);
     let settings = checked(app, uid.as_deref(), asked.settings).await?;
     let uid = uid.unwrap_or_else(|| Uuid::new_v4().to_string());
 
-    cameras.try_out(connection.id(), &uid, settings);
+    if !cameras.try_out(connection.id(), &uid, is_new, settings) {
+        return Err(ApiError::CameraMissing(uid));
+    }
 
     if app.connections().get(connection.id()).is_none() {
         cameras.end_trial_of(connection.id());

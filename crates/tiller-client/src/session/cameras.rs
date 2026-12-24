@@ -19,7 +19,7 @@ use super::{
 };
 use crate::{
     CallError, CallId, CameraDeed, CameraReason, Cameras, SessionError, Ticket, Topic,
-    cameras::{CameraErrand, CameraReading, CameraWaits},
+    cameras::{CameraErrand, CameraReading, CameraWaits, Finish, NextErrand},
     ticket::{Settle, issue},
 };
 
@@ -140,7 +140,7 @@ impl Session {
         });
 
         self.settle_as_lost(forgotten);
-        self.read_the_cameras();
+        self.go_on_with_the_cameras();
     }
 
     pub(super) fn heard_of_our_cameras(&mut self, now: Vec<Camera>) {
@@ -151,7 +151,7 @@ impl Session {
         let forgotten = self.change_cameras(|cameras| cameras.hold_ours(now));
 
         self.settle_as_lost(forgotten);
-        self.read_the_cameras();
+        self.go_on_with_the_cameras();
     }
 
     pub(super) fn heard_of_the_webcams(&mut self, webcams: &[Webcam]) {
@@ -174,41 +174,41 @@ impl Session {
         deed: CameraDeed,
     ) -> Result<Ticket<Acknowledged>, SessionError> {
         if let Some(finish) = deed.finish() {
-            return Ok(
-                self.wait_for_a_camera_errand(|cameras, waiting| cameras.finish(finish, waiting))
-            );
+            let method = match finish {
+                Finish::Keep => SaveCamera::METHOD,
+                Finish::TakeBack => EndCameraTrial::METHOD,
+            };
+
+            return Ok(self.wait_for_a_camera_errand(method, |cameras, waiting| {
+                cameras.finish(finish, waiting)
+            }));
         }
 
         match deed {
-            CameraDeed::Change(change) => {
-                Ok(self
-                    .wait_for_a_camera_errand(|cameras, waiting| cameras.change(change, waiting)))
-            }
+            CameraDeed::Change(change) => Ok(self
+                .wait_for_a_camera_errand(TryCamera::METHOD, |cameras, waiting| {
+                    cameras.change(change, waiting)
+                })),
 
             CameraDeed::PutOn { source, name } => {
-                self.do_with_a_camera(&AddCamera { source, name }, None)
+                self.do_with_a_camera(&AddCamera { source, name })
             }
 
-            CameraDeed::Switch { uid, is_on } => {
-                let mut settings = self
-                    .cameras
-                    .settings_of(&uid)
-                    .ok_or(SessionError::NotOffered(CameraReason::NotThere.into()))?;
+            CameraDeed::Switch { uid, is_on } => Ok(self.wait_for_a_camera_errand(
+                SaveCamera::METHOD,
+                |cameras, waiting| {
+                    cameras.switch(uid, is_on, waiting);
+                    None
+                },
+            )),
 
-                settings.enabled = is_on;
-
-                self.do_with_a_camera(
-                    &SaveCamera {
-                        uid: Some(uid),
-                        settings,
-                    },
-                    None,
-                )
-            }
-
-            CameraDeed::Remove { uid, .. } => {
-                self.do_with_a_camera(&DeleteCamera { uid: uid.clone() }, Some(uid))
-            }
+            CameraDeed::Remove { uid, .. } => Ok(self.wait_for_a_camera_errand(
+                DeleteCamera::METHOD,
+                |cameras, waiting| {
+                    cameras.remove(uid, waiting);
+                    None
+                },
+            )),
 
             CameraDeed::Keep | CameraDeed::TakeBack => {
                 Err(SessionError::NotOffered(CameraReason::NotOpen.into()))
@@ -219,13 +219,11 @@ impl Session {
     fn do_with_a_camera<C: Call>(
         &mut self,
         call: &C,
-        removes: Option<String>,
     ) -> Result<Ticket<Acknowledged>, SessionError> {
         let number = self.send(call).map_err(SessionError::Unwritable)?;
         let (ticket, caller) = issue(CallId(number), C::METHOD);
 
-        self.pending
-            .insert(number, Pending::Camera { removes, caller });
+        self.pending.insert(number, Pending::Camera { caller });
 
         Ok(ticket)
     }
@@ -233,25 +231,14 @@ impl Session {
     pub(super) fn a_camera_deed_was_answered(
         &mut self,
         id: i64,
-        removes: Option<&str>,
         caller: Box<dyn Settle>,
         answer: Result<Value, RpcError>,
     ) {
         let settled = answer.map(|value| {
-            let item = serde_json::from_value::<CameraItem>(value).ok();
+            if let Ok(item) = serde_json::from_value::<CameraItem>(value) {
+                self.change_cameras(|cameras| cameras.hold_one(item.camera));
+            }
 
-            let forgotten = self.change_cameras(|cameras| match (removes, item) {
-                (Some(uid), _) => cameras.drop_one(uid),
-
-                (None, Some(item)) => {
-                    cameras.hold_one(item.camera);
-                    Vec::new()
-                }
-
-                (None, None) => Vec::new(),
-            });
-
-            self.settle_as_lost(forgotten);
             DONE.into()
         });
 
@@ -261,10 +248,11 @@ impl Session {
 
     fn wait_for_a_camera_errand(
         &mut self,
+        method: &'static str,
         ask: impl FnOnce(&mut Cameras, CameraWaits) -> Option<CameraWaits>,
     ) -> Ticket<Acknowledged> {
         let id = self.pending.next_id();
-        let (ticket, caller) = issue(CallId(id), TryCamera::METHOD);
+        let (ticket, caller) = issue(CallId(id), method);
 
         let turned_away = self.change_cameras(|cameras| ask(cameras, CameraWaits { id, caller }));
 
@@ -274,30 +262,45 @@ impl Session {
     }
 
     fn go_on_with_the_cameras(&mut self) {
-        if matches!(self.phase, Phase::Waiting | Phase::Live)
-            && let Some(errand) = self.cameras.next_errand()
-        {
-            let sent = match errand {
-                CameraErrand::Try { uid, settings } => self.send(&TryCamera {
-                    uid: Some(uid),
-                    settings: *settings,
-                }),
+        if matches!(self.phase, Phase::Waiting | Phase::Live) {
+            loop {
+                match self.cameras.next_errand() {
+                    NextErrand::None => break,
 
-                CameraErrand::Keep { uid, settings } => self.send(&SaveCamera {
-                    uid: Some(uid),
-                    settings: *settings,
-                }),
+                    NextErrand::Refused(callers) => {
+                        self.settle_as_gone(callers);
+                    }
 
-                CameraErrand::EndTheTrial => self.send(&EndCameraTrial {}),
-            };
+                    NextErrand::Send(errand) => {
+                        let sent = match errand {
+                            CameraErrand::Try { uid, settings } => self.send(&TryCamera {
+                                uid: Some(uid),
+                                settings: *settings,
+                            }),
 
-            match sent {
-                Ok(number) => self.pending.insert(number, Pending::CameraErrand),
+                            CameraErrand::Keep { uid, settings }
+                            | CameraErrand::Switch { uid, settings } => self.send(&SaveCamera {
+                                uid: Some(uid),
+                                settings: *settings,
+                            }),
 
-                Err(unwritable) => self.a_camera_errand_was_answered(Err(RpcError {
-                    code: ErrorCode::INTERNAL,
-                    message: unwritable.to_string(),
-                })),
+                            CameraErrand::Remove { uid } => self.send(&DeleteCamera { uid }),
+                            CameraErrand::EndTheTrial => self.send(&EndCameraTrial {}),
+                        };
+
+                        match sent {
+                            Ok(number) => {
+                                self.pending.insert(number, Pending::CameraErrand);
+                                break;
+                            }
+
+                            Err(unwritable) => self.a_camera_errand_was_answered(Err(RpcError {
+                                code: ErrorCode::INTERNAL,
+                                message: unwritable.to_string(),
+                            })),
+                        }
+                    }
+                }
             }
         }
 
@@ -312,7 +315,7 @@ impl Session {
             .and_then(|value| serde_json::from_value::<CameraItem>(value).ok())
             .map(|item| item.camera);
 
-        let answered = self
+        let (answered, forgotten) = self
             .change_cameras(|cameras| cameras.errand_was_answered(refusal.is_none(), camera, now));
 
         for waiting in answered {
@@ -324,12 +327,26 @@ impl Session {
             self.settle(waiting.id, waiting.caller, answer);
         }
 
+        self.settle_as_lost(forgotten);
         self.go_on_with_the_cameras();
     }
 
     fn settle_as_lost(&mut self, waiting: Vec<CameraWaits>) {
         for CameraWaits { id, caller } in waiting {
             self.settle(id, caller, Err(CallError::Lost));
+        }
+    }
+
+    fn settle_as_gone(&mut self, waiting: Vec<CameraWaits>) {
+        for CameraWaits { id, caller } in waiting {
+            self.settle(
+                id,
+                caller,
+                Err(CallError::Refused(RpcError {
+                    code: ErrorCode::INVALID_PARAMS,
+                    message: CameraReason::NotThere.to_string(),
+                })),
+            );
         }
     }
 }

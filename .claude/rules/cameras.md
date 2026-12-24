@@ -169,7 +169,9 @@ other streamers is in `webcams.rs` (server.md); passing their pictures on is bel
 - **`CameraSettings` in `tiller-protocol` is the one type**, for the store, the calls and the pages, and builds for wasm.
   `CameraOptions` carries what a page needs: ranges, defaults, formats, controls, every encoder with why it does not work.
 - **`tiller.cameras.try` runs unsaved settings for one connection.** They fall back when it ends the trial, saves, or goes.
-  A new camera on trial is in the list with `is_saved: false` and is not in `server.webcams.list`.
+  A new camera on trial is in the list with `is_saved: false` and is not in `server.webcams.list`. Removing a kept camera ends
+  every trial on it, and `tiller.cameras.save` or `try` with an existing camera's uid refuses with `CameraMissing` once it is gone
+  rather than creating it anew.
 - **Kept in the namespace `cameras`**, closed to the database's calls: `settings`, and `shown` for what only Moonraker's
   clients know (icon, location, `extra_data`). An edit made in Mainsail lands in the same record. Addresses are ours: one
   that is changed there is refused, its token apart.

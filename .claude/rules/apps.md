@@ -282,8 +282,10 @@ browser has every control someone in the native app has.
 - **`CameraSetup` is the page of one camera**: a few `CameraSetting`s, then `CameraFold`s, each with its `CameraKnob`, its bounds from
   `CameraOptions` and why it is refused. A choice that cannot be made stays in the list with its reason.
 - **What is changed is a draft in the session, never the setting**: shown at once, tried on the camera (`tiller.cameras.try`), one errand at a time and the
-  newest next. "Keep" saves the changes over what is kept by then, so another app's stay. "Take back", leaving the page and a refused
-  try put it back, and a lost link does so and says it. Nothing is sent again.
+  newest next. "Keep" saves the changes over what is kept by then, so another app's stay; leaving after pressing "Keep" finishes keeping
+  what was pressed (including any trial still on its way). Switching or removing a camera waits in the same queue so presses keep their
+  order, and a queued change or switch for a camera that vanished refuses instead of dropping silently. "Take back", leaving without keeping
+  and a refused try put it back, and a lost link does so and says it. Nothing is sent again.
 - **Another streamer's camera is only watched here.** It has no settings page; turning it is done where it was set up.
 
 # The G-code viewer

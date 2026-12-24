@@ -57,7 +57,6 @@ pub enum Pending {
     },
     TimelapseSettings,
     Camera {
-        removes: Option<String>,
         caller: Box<dyn Settle>,
     },
     CameraErrand,

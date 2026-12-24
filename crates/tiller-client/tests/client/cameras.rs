@@ -1104,3 +1104,109 @@ fn the_dashboard_has_a_card_of_a_camera_only_while_one_is_on() {
     assert_eq!(ShownCamera::first(&bench.session, &onlooker()), None);
     assert!(!has_the_card(&Bench::new().open()));
 }
+
+#[test]
+fn keeping_then_leaving_and_removing_sends_the_kept_change_before_the_removal() {
+    let mut bench = Bench::new()
+        .with("nozzle", &test_picture())
+        .open()
+        .setting_up("nozzle");
+
+    let rename = bench.setting("name").typed("Bed").unwrap();
+    let remove = bench.setup().remove;
+
+    let renamed = bench.session.press(NOW, &rename, None).unwrap();
+    let kept = bench
+        .session
+        .press(NOW, &CameraSetup::keep(), None)
+        .unwrap();
+
+    bench.session.leave_the_camera_settings();
+
+    let Err(SessionError::NotAgreedTo(question)) = bench.session.press(NOW, &remove, None) else {
+        panic!("nothing was asked");
+    };
+    let removed = bench.session.press(NOW, &remove, Some(&question)).unwrap();
+
+    bench.converse();
+
+    let methods: Vec<_> = bench
+        .asked
+        .iter()
+        .filter(|(method, _)| matches!(method.as_str(), TRY | SAVE | DELETE))
+        .map(|(method, _)| method.as_str())
+        .collect();
+
+    assert_eq!(methods, [TRY, SAVE, DELETE]);
+    assert_eq!(settings(&bench.asked_for(SAVE)[0]).name.as_str(), "Bed");
+    assert!(matches!(renamed.outcome(), Some(Ok(_))));
+    assert!(matches!(kept.outcome(), Some(Ok(_))));
+    assert!(matches!(removed.outcome(), Some(Ok(_))));
+    assert_eq!(bench.shown(), []);
+}
+
+#[test]
+fn switching_right_after_keeping_and_leaving_keeps_the_new_name() {
+    let mut bench = Bench::new()
+        .with("nozzle", &test_picture())
+        .open()
+        .setting_up("nozzle");
+
+    let rename = bench.setting("name").typed("Bed").unwrap();
+    let switch = CameraDeed::Switch {
+        uid: "nozzle".to_owned(),
+        is_on: false,
+    };
+
+    bench.session.press(NOW, &rename, None).unwrap();
+
+    let kept = bench
+        .session
+        .press(NOW, &CameraSetup::keep(), None)
+        .unwrap();
+
+    bench.session.leave_the_camera_settings();
+
+    let switched = bench.session.press(NOW, &switch.into(), None).unwrap();
+
+    bench.converse();
+
+    let saved: Vec<_> = bench.asked_for(SAVE).iter().map(settings).collect();
+
+    assert_eq!(saved.len(), 2);
+    assert_eq!(saved[0].name.as_str(), "Bed");
+    assert!(saved[0].enabled);
+    assert_eq!(saved[1].name.as_str(), "Bed");
+    assert!(!saved[1].enabled);
+    assert!(matches!(kept.outcome(), Some(Ok(_))));
+    assert!(matches!(switched.outcome(), Some(Ok(_))));
+}
+
+#[test]
+fn a_keep_waiting_for_a_camera_deleted_elsewhere_is_refused() {
+    let mut bench = Bench::new()
+        .with("nozzle", &test_picture())
+        .open()
+        .setting_up("nozzle");
+
+    let rename = bench.setting("name").typed("Bed").unwrap();
+
+    bench.session.press(NOW, &rename, None).unwrap();
+
+    let kept = bench
+        .session
+        .press(NOW, &CameraSetup::keep(), None)
+        .unwrap();
+
+    bench.session.leave_the_camera_settings();
+    bench.cameras.clear();
+    bench.refusals.insert(TRY, "no camera with id nozzle");
+    bench.hear("notify_tiller_cameras_changed", &json!([{"cameras": []}]));
+    bench.converse();
+
+    assert!(matches!(
+        kept.outcome(),
+        Some(Err(CallError::Refused(refusal))) if refusal.message == CameraReason::NotThere.to_string()
+    ));
+    assert_eq!(bench.asked_for(SAVE), NOTHING_ASKED);
+}

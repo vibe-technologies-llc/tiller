@@ -6,9 +6,7 @@ use tiller_protocol::calls::{
     webcams::{Webcam, WebcamList},
 };
 
-use super::{
-    CameraChange, CameraErrand, CameraWaits, Finish, draft::Drafts, place::needs_the_paths,
-};
+use super::{CameraChange, CameraWaits, Finish, NextErrand, draft::Drafts, place::needs_the_paths};
 use crate::reply::Reply;
 
 const CONTROLS_SETTLE_WITHIN: Duration = Duration::from_millis(800);
@@ -177,10 +175,6 @@ impl Cameras {
 
     pub(super) fn settings_as_changed(&self, camera: &Camera) -> CameraSettings {
         self.drafts.over(&camera.uid, &camera.settings)
-    }
-
-    pub(crate) fn settings_of(&self, uid: &str) -> Option<CameraSettings> {
-        self.ours_called(uid).map(|camera| camera.settings.clone())
     }
 
     pub(super) fn has_changes(&self, camera: &Camera) -> bool {
@@ -427,7 +421,17 @@ impl Cameras {
         self.drafts.finish(finish, waiting)
     }
 
-    pub(crate) fn next_errand(&mut self) -> Option<CameraErrand> {
+    pub(crate) fn switch(&mut self, uid: String, is_on: bool, waiting: CameraWaits) {
+        self.changed();
+        self.drafts.switch(uid, is_on, waiting);
+    }
+
+    pub(crate) fn remove(&mut self, uid: String, waiting: CameraWaits) {
+        self.changed();
+        self.drafts.remove(uid, waiting);
+    }
+
+    pub(crate) fn next_errand(&mut self) -> NextErrand {
         let Self { drafts, list, .. } = self;
 
         drafts.next_errand(|uid| {
@@ -443,19 +447,30 @@ impl Cameras {
         was_done: bool,
         camera: Option<Camera>,
         now: Duration,
-    ) -> Vec<CameraWaits> {
+    ) -> (Vec<CameraWaits>, Vec<CameraWaits>) {
         let answered = self.drafts.answered(was_done);
 
-        if let Some(camera) = camera {
-            self.hold_one(camera);
-        }
+        let forgotten = match (answered.removed.as_deref(), camera) {
+            (Some(uid), _) => self.drop_one(uid),
+
+            (None, Some(camera)) => {
+                self.hold_one(camera);
+                Vec::new()
+            }
+
+            (None, None) => Vec::new(),
+        };
 
         if answered.touched_the_device {
             self.controls_settled = Some(now + CONTROLS_SETTLE_WITHIN);
         }
 
+        if answered.refreshes_list {
+            self.look_again();
+        }
+
         self.changed();
-        answered.callers
+        (answered.callers, forgotten)
     }
 
     pub(crate) fn hold_one(&mut self, camera: Camera) {
