@@ -63,7 +63,7 @@ It is all or nothing: if Moonraker goes away halfway, nothing was changed.
 | Cameras | Those added in an app into the store, those of `moonraker.conf` into `tiller.toml` |
 | `moonraker.conf` | With every file it includes and the values of `moonraker.secrets`: server, access, job queue, cameras, power devices, Spoolman |
 | Services | Those in `moonraker.asvc` that `tillerd` does not know by itself |
-| `[notifier]` | ntfy, Discord, Telegram and Matrix become receivers of notices ([`notices.md`](notices.md)). The words are `tillerd`'s own |
+| `[notifier]` | ntfy, Discord, Telegram, Matrix and JSON become receivers of notices ([`notices.md`](notices.md)). The words are `tillerd`'s own. A JSON address with a `?` stays behind |
 | Time-lapse | The plugin's settings. It is off until you turn it on ([`timelapse.md`](timelapse.md)) |
 
 Your files need no import: `tillerd` uses the same `printer_data`.

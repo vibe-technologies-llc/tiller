@@ -1,11 +1,11 @@
-use std::time::Duration;
+use std::{fs, time::Duration};
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use jiff::{Timestamp, ToSpan as _, tz::TimeZone};
 use serde_json::{Value, json};
 use tiller_config::Config;
 use tiller_protocol::objects::{JobState, PRINT_STATS, VIRTUAL_SDCARD};
-use tiller_server::{Limits, RecentLog};
+use tiller_server::{Limits, Order, RecentLog, import};
 use tokio::time::{sleep, timeout};
 use tracing_subscriber::{EnvFilter, fmt::layer, layer::SubscriberExt as _, registry};
 
@@ -26,6 +26,7 @@ const TOKEN: &str = "tk_AgQdq7mVBoFD37zQVN29RhuMzNIz2";
 const TELEGRAM_TOKEN: &str = "123456:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw";
 const DISCORD_HOOK: &str =
     "https://discord.com/api/webhooks/1140000000000000000/w0rdsThatNobodyMayKnowAtAll";
+const APPRISE_HOOK: &str = "https://apprise.example/in/aSecretPartOfThePath/";
 const HOOK: &str = "https://hook.example/in/aSecretPartOfThePath?key=andAnotherSecretThere";
 
 fn brisk() -> Limits {
@@ -348,7 +349,7 @@ async fn a_notice_is_not_sent_after_a_redirect() {
     );
 }
 
-fn every_service() -> [Value; 5] {
+fn every_service() -> [Value; 6] {
     [
         json!({"address": "https://ntfy.example", "token": TOKEN}),
         json!({"service": "webhook", "address": HOOK, "token": TOKEN}),
@@ -360,6 +361,7 @@ fn every_service() -> [Value; 5] {
             "token": TOKEN,
             "to": "!printers:matrix.example"
         }),
+        json!({"service": "apprise_json", "address": APPRISE_HOOK, "token": TOKEN}),
     ]
 }
 
@@ -384,9 +386,11 @@ async fn every_service_is_spoken_to_in_its_own_way() {
             ("discord.com", 1),
             ("api.telegram.org", 1),
             ("matrix.example", 1),
+            ("apprise.example", 1),
         ])
         .await;
-    let [ntfy, webhook, discord, telegram, matrix] = letters.each_ref().map(|told| &told[0]);
+    let [ntfy, webhook, discord, telegram, matrix, apprise] =
+        letters.each_ref().map(|told| &told[0]);
     let bearer = format!("Bearer {TOKEN}");
 
     assert_eq!(ntfy.header("authorization"), bearer);
@@ -451,6 +455,68 @@ async fn every_service_is_spoken_to_in_its_own_way() {
     ));
     assert_eq!(matrix.header("authorization"), bearer);
     assert_eq!(matrix.json()["msgtype"], "m.text");
+
+    assert_eq!(apprise.line, "POST /in/aSecretPartOfThePath/ HTTP/1.1");
+    assert_eq!(apprise.header("authorization"), bearer);
+    assert_eq!(
+        apprise.json(),
+        json!({
+            "version": "1.0",
+            "title": posted["title"],
+            "message": posted["text"],
+            "attachments": [],
+            "type": "success"
+        })
+    );
+}
+
+#[tokio::test]
+async fn a_json_notifier_of_moonrakers_is_brought_over_with_its_login() {
+    let home = tempfile::tempdir().unwrap();
+    let data = home.path().join("data");
+    let conf = data.join("config/moonraker.conf");
+
+    fs::create_dir_all(data.join("config")).unwrap();
+    fs::write(
+        &conf,
+        "[notifier house]\nurl: jsons://ada:hunter2@apprise.example/in\nevents: *\n",
+    )
+    .unwrap();
+
+    let mut config = Config::default();
+
+    config.files.data = Some(data);
+
+    let order = Order {
+        conf: Some(conf),
+        ..Order::default()
+    };
+    let report = import(order, &config.into()).await.unwrap().to_string();
+
+    let pretend = Pretend::start().await;
+    let printer = Printer::start_on(pretend.host(), home, None, brisk()).await;
+
+    let listed = ask(&printer, "GET /tiller/notices/list").await;
+    let receiver = &listed["receivers"][0];
+    let tested = call(
+        &printer,
+        "POST /tiller/notices/test",
+        json!({"id": receiver["id"]}),
+    )
+    .await;
+    let letter = pretend.gets_only("apprise.example", 1).await.remove(0);
+
+    assert!(!format!("{report}{listed}").contains("hunter2"));
+    assert_eq!(receiver["name"], "house");
+    assert_eq!(receiver["service"], "apprise_json");
+    assert_eq!(receiver["has_token"], true);
+    assert_eq!(tested["arrived"], true);
+    assert_eq!(letter.line, "POST /in HTTP/1.1");
+    assert_eq!(
+        letter.header("authorization"),
+        format!("Basic {}", STANDARD.encode("ada:hunter2"))
+    );
+    assert_eq!(letter.json()["type"], "info");
 }
 
 #[tokio::test]
@@ -486,13 +552,14 @@ async fn the_preview_of_the_file_goes_along_where_it_is_asked_for() {
 
     prints(&printer, "pictured.gcode", JobState::Complete).await;
 
-    let [ntfy, webhook, discord, telegram, matrix] = pretend
+    let [ntfy, webhook, discord, telegram, matrix, apprise] = pretend
         .each_gets_only([
             ("ntfy.example", 1),
             ("hook.example", 1),
             ("discord.com", 1),
             ("api.telegram.org", 1),
             ("matrix.example", 3),
+            ("apprise.example", 1),
         ])
         .await;
 
@@ -519,6 +586,14 @@ async fn the_preview_of_the_file_goes_along_where_it_is_asked_for() {
     assert_eq!(
         webhook.json()["picture"],
         json!({"type": "image/png", "data": STANDARD.encode(&png)})
+    );
+    assert_eq!(
+        apprise[0].json()["attachments"],
+        json!([{
+            "filename": "print.png",
+            "base64": STANDARD.encode(&png),
+            "mimetype": "image/png"
+        }])
     );
     assert!(carries_it(discord));
     assert!(discord.text().contains("name=\"payload_json\""));
@@ -932,6 +1007,7 @@ async fn no_secret_shows_in_an_answer_an_error_or_the_log() {
         ("discord.com", "w0rdsThatNobodyMayKnowAtAll"),
         ("api.telegram.org", TELEGRAM_TOKEN),
         ("matrix.example", TOKEN),
+        ("apprise.example", "aSecretPartOfThePath"),
     ] {
         let gives_it_away = json!({"error": format!("no {secret} here")});
 

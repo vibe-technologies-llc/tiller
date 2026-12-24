@@ -48,7 +48,9 @@ What the store does with what is brought is in `store.md`, "What came from a Moo
 - The table is written, never a `Config`, whose secrets serialise as "hidden". A reason never repeats a secret.
 - **Nobody is let in who was not before**: without `trusted_clients` only this computer is trusted, not the home as by default.
 - **`tiller.toml` is written beside, 0600 and `create_new`**, in the data folder, which no root serves. The same text again is no new file.
-- A `[notifier]` becomes a receiver whose id is made of its name, so it is the same one each time. JSON is not taken: Apprise's fields are not ours.
+- A `[notifier]` becomes a receiver whose id is made of its name, so it is the same one each time. One that posts JSON
+  becomes the service `apprise_json`, which sends Apprise's fields, with its login. Headers, other methods and renamed fields, which Apprise reads
+  behind a `?`, are not taken, and then the notifier stays out, or it would be refused at every notice.
 
 ## What `printer.cfg` lacks
 

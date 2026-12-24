@@ -71,7 +71,7 @@ down, `tillerd` tries again for three hours. A print never waits for any of it.
 
 ## Other services
 
-Had you `[notifier]` sections for Moonraker? [`tillerd import`](moonraker.md) turns those for ntfy, Discord, Telegram and Matrix into receivers.
+Had you `[notifier]` sections for Moonraker? [`tillerd import`](moonraker.md) turns those for ntfy, Discord, Telegram, Matrix and JSON into receivers.
 
 Add them with the same call as ntfy, `POST /tiller/notices/receiver`, and one of these:
 
@@ -80,6 +80,7 @@ Add them with the same call as ntfy, `POST /tiller/notices/receiver`, and one of
 | Discord | `{"service": "discord", "address": "https://discord.com/api/webhooks/..."}`, from the channel's settings, **Integrations** |
 | Telegram | `{"service": "telegram", "token": "123456:ABC...", "to": "123456789"}`: the token from `@BotFather`, and the number of your chat with the bot. Write to the bot first |
 | Matrix | `{"service": "matrix", "address": "https://matrix.example.com", "token": "...", "to": "!room:example.com"}`, in a room without encryption |
+| What Moonraker posted JSON to | `{"service": "apprise_json", "address": "https://example.com/hook", "token": "..."}`, the token only if it wants one |
 | Anything else | `{"service": "webhook", "address": "https://example.com/hook", "token": "..."}`, the token only if it wants one |
 
 Tokens and addresses are kept in the printer's store and never shown again.
@@ -108,6 +109,25 @@ followed.
 ```
 
 `event` is one of the names above, `macro` or `test`; `urgency` is `normal`, `high` or `urgent`; what does not apply is `null`.
+
+### What a JSON notifier of Moonraker's gets
+
+Moonraker sends its notices through Apprise, and whatever took those from `json://` or `jsons://` can go on doing so. It gets a `POST`
+with the fields Apprise sends, and the `Authorization` it had: the user and password of the old address, or `Bearer <token>`.
+
+```json
+{
+  "version": "1.0",
+  "title": "Finished: benchy.gcode",
+  "message": "It took 1 h 12 min and 4.2 m of filament.",
+  "attachments": [{"filename": "print.png", "base64": "<base64>", "mimetype": "image/png"}],
+  "type": "success"
+}
+```
+
+`type` is `success` when a print finished, `failure` when one failed or Klipper shut down, `warning` for a pause, a cancel or a queue that
+waits, and `info` for the rest. From Moonraker it was always `info`. `attachments` is empty without a `picture`. What is
+new is better told with a webhook, whose fields say more.
 
 ## From a macro
 

@@ -400,6 +400,8 @@ What reaches a phone while no app is open (`docs/notices.md`). `notices.rs` hold
 - **Tokens, topics, rooms' keys and the path of a webhook are secrets.** `Address` prints only where it leads, a list says
   `has_token`, and a reason that repeats part of one is dropped. The topic is told once, in the answer to `add`, or to the
   `change` that made a new one. A stored token never goes to another address than the one it was given for.
+- **`apprise_json` sends the fields of Apprise's `json://`** (`custom_json.py` there is the reference) for whoever took Moonraker's. `type` is
+  Apprise's own word for how it went. New fields go into `webhook`, never there.
 - **There is no service for e-mail.** It would bring about ten crates and a form of six fields, and a webhook reaches whatever of the
   owner's sends mail.
 - **No notice carries an action.** A press opens a page; whoever reads the topic could press the rest.

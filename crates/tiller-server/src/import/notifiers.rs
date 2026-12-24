@@ -1,3 +1,4 @@
+use percent_encoding::percent_decode_str;
 use serde_json::Value;
 use tiller_protocol::{
     Secret,
@@ -10,6 +11,8 @@ use crate::notices::{Receiver, Service, Wanted};
 
 const HOSTED_NTFY: &str = "ntfy.sh";
 const BOTH_WAYS: &str = "one address is taken, without a login and without `?`";
+const JSON_WITHOUT_OPTIONS: &str =
+    "an address that posts JSON is taken without `?` and what follows it";
 const WORDS_OF_OURS: &str = "tillerd words its notices itself";
 
 type NotTaken = Vec<(String, String)>;
@@ -101,6 +104,11 @@ fn events_of(written: &str, not_taken: &mut NotTaken) -> Vec<NoticeEvent> {
 fn service_of(url: &str) -> Result<Service, String> {
     let (scheme, rest) = url.split_once("://").ok_or("its url names no service")?;
     let scheme = scheme.to_lowercase();
+
+    if matches!(scheme.as_str(), "json" | "jsons") {
+        return json(scheme == "jsons", rest);
+    }
+
     let rest = rest.trim_end_matches('/');
 
     if rest.contains(['?', '#']) && scheme != "matrix" && scheme != "matrixs" {
@@ -145,7 +153,7 @@ fn service_of(url: &str) -> Result<Service, String> {
         )?,
         "https" if parts.first() == Some(&HOSTED_NTFY) => ntfy(true, &parts)?,
 
-        "json" | "jsons" | "form" | "forms" | "xml" | "xmls" => {
+        "form" | "forms" | "xml" | "xmls" => {
             return Err(
                 "a webhook of tillerd's is told in other fields: add it anew (docs/notices.md)"
                     .to_owned(),
@@ -184,6 +192,39 @@ fn ntfy(is_encrypted: bool, parts: &[&str]) -> Result<Service, String> {
 
     Service::ntfy_at(&format!("{scheme}://{server}"), topic, token)
         .map_err(|error| error.to_string())
+}
+
+fn json(is_encrypted: bool, rest: &str) -> Result<Service, String> {
+    if rest.contains(['?', '#']) {
+        return Err(JSON_WITHOUT_OPTIONS.to_owned());
+    }
+
+    let (authority, path) = match rest.split_once('/') {
+        Some((authority, path)) => (authority, format!("/{path}")),
+        None => (rest, String::new()),
+    };
+    let (login, server) = match authority.rsplit_once('@') {
+        Some((login, server)) => (Some(login_in(login)?), server),
+        None => (None, authority),
+    };
+    let scheme = if is_encrypted { "https" } else { "http" };
+
+    Service::apprise_json_at(&format!("{scheme}://{server}{path}"), login)
+        .map_err(|error| error.to_string())
+}
+
+fn login_in(written: &str) -> Result<(Secret, Secret), String> {
+    let (user, password) = written
+        .split_once(':')
+        .ok_or("a user is taken only together with a password")?;
+    let read = |part: &str| {
+        percent_decode_str(part)
+            .decode_utf8()
+            .map(Secret::new)
+            .map_err(|_| "its login cannot be read".to_owned())
+    };
+
+    Ok((read(user)?, read(password)?))
 }
 
 fn matrix(is_encrypted: bool, parts: &[&str]) -> Result<Service, String> {
@@ -254,6 +295,18 @@ mod tests {
                 "matrixs://secret@matrix.example.com/!room:example.com",
                 json!({"kind": "matrix", "server": "https://matrix.example.com/", "token": "secret", "room": "!room:example.com"}),
             ),
+            (
+                "json://192.168.1.9:8123/api/hook/",
+                json!({"kind": "apprise_json", "address": "http://192.168.1.9:8123/api/hook/", "credential": null}),
+            ),
+            (
+                "jsons://ada:hunter%402@home.example",
+                json!({
+                    "kind": "apprise_json",
+                    "address": "https://home.example/",
+                    "credential": {"login": {"user": "ada", "password": "hunter@2"}}
+                }),
+            ),
         ] {
             assert_eq!(read_url(url), Ok(wanted), "{url}");
         }
@@ -263,6 +316,9 @@ mod tests {
     fn what_cannot_be_sent_the_same_way_is_told_and_no_secret_with_it() {
         for url in [
             "json://hunter2@home.lan/hook",
+            "json://home.lan/hook?+Authorization=hunter2",
+            "json://ada:hunter2@1.1.1.1/hook",
+            "xml://home.lan/hunter2",
             "mailto://ada:hunter2@example.com",
             "ntfy://ada:hunter2@ntfy.lan/topic",
             "ntfy://ntfy.lan/one/hunter2",

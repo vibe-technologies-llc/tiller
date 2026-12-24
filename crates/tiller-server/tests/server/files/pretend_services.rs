@@ -21,13 +21,14 @@ use tokio_rustls::{
 
 use crate::files::printer::{PATIENCE, no_computer};
 
-pub const HOSTS: [&str; 6] = [
+pub const HOSTS: [&str; 7] = [
     "ntfy.sh",
     "ntfy.example",
     "hook.example",
     "discord.com",
     "api.telegram.org",
     "matrix.example",
+    "apprise.example",
 ];
 pub const CAMERA: &str = "camera.example";
 

@@ -45,6 +45,7 @@ pub enum NoticeService {
     Discord,
     Telegram,
     Matrix,
+    AppriseJson,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]

@@ -1,3 +1,4 @@
+mod apprise_json;
 mod discord;
 mod matrix;
 mod ntfy;
@@ -10,7 +11,10 @@ use tiller_protocol::{
     calls::notices::{NoticeService, Subscription},
 };
 
-use self::{discord::Discord, matrix::Matrix, ntfy::Ntfy, telegram::Telegram, webhook::Webhook};
+use self::{
+    apprise_json::AppriseJson, discord::Discord, matrix::Matrix, ntfy::Ntfy, telegram::Telegram,
+    webhook::Webhook,
+};
 use super::{DeliveryError, NoticeError, address::Address, courier::Courier, notice::ToDeliver};
 use crate::{ApiError, way_out::Origin};
 
@@ -58,6 +62,7 @@ pub enum Service {
     Discord(Discord),
     Telegram(Telegram),
     Matrix(Matrix),
+    AppriseJson(AppriseJson),
 }
 
 impl Service {
@@ -68,6 +73,7 @@ impl Service {
             NoticeService::Discord => Self::Discord(Discord::make(&mut wanted)?),
             NoticeService::Telegram => Self::Telegram(Telegram::make(&mut wanted)?),
             NoticeService::Matrix => Self::Matrix(Matrix::make(&mut wanted)?),
+            NoticeService::AppriseJson => Self::AppriseJson(AppriseJson::make(&mut wanted)?),
         };
 
         wanted.is_used_up(kind)?;
@@ -79,6 +85,13 @@ impl Service {
         Ntfy::at(server, topic, token).map(Self::Ntfy)
     }
 
+    pub fn apprise_json_at(
+        address: &str,
+        login: Option<(Secret, Secret)>,
+    ) -> Result<Self, NoticeError> {
+        AppriseJson::at(address, login).map(Self::AppriseJson)
+    }
+
     pub fn changed(&self, mut wanted: Wanted) -> Result<Self, ApiError> {
         let service = match self {
             Self::Ntfy(ntfy) => Self::Ntfy(ntfy.changed(&mut wanted)?),
@@ -86,6 +99,7 @@ impl Service {
             Self::Discord(discord) => Self::Discord(discord.changed(&mut wanted)?),
             Self::Telegram(telegram) => Self::Telegram(telegram.changed(&mut wanted)?),
             Self::Matrix(matrix) => Self::Matrix(matrix.changed(&mut wanted)?),
+            Self::AppriseJson(json) => Self::AppriseJson(json.changed(&mut wanted)?),
         };
 
         wanted.is_used_up(self.kind())?;
@@ -100,6 +114,7 @@ impl Service {
             Self::Discord(_) => NoticeService::Discord,
             Self::Telegram(_) => NoticeService::Telegram,
             Self::Matrix(_) => NoticeService::Matrix,
+            Self::AppriseJson(_) => NoticeService::AppriseJson,
         }
     }
 
@@ -110,6 +125,7 @@ impl Service {
             Self::Discord(_) => "Discord",
             Self::Telegram(_) => "Telegram",
             Self::Matrix(_) => "Matrix",
+            Self::AppriseJson(_) => "JSON",
         }
     }
 
@@ -120,15 +136,19 @@ impl Service {
             Self::Discord(discord) => discord.origin().clone(),
             Self::Telegram(_) => Telegram::origin(),
             Self::Matrix(matrix) => matrix.origin().clone(),
+            Self::AppriseJson(json) => json.origin().clone(),
         }
     }
 
     pub fn as_apprise_would_write_it(&self) -> String {
-        let host = self.origin().host;
+        let Origin {
+            host, is_encrypted, ..
+        } = self.origin();
 
         match self {
             Self::Ntfy(_) => format!("ntfy://{host}"),
-            Self::Webhook(_) => format!("json://{host}"),
+            Self::AppriseJson(_) if is_encrypted => format!("jsons://{host}"),
+            Self::Webhook(_) | Self::AppriseJson(_) => format!("json://{host}"),
             Self::Discord(_) => "discord://".to_owned(),
             Self::Telegram(_) => "tgram://".to_owned(),
             Self::Matrix(_) => format!("matrix://{host}"),
@@ -137,7 +157,7 @@ impl Service {
 
     pub fn to(&self) -> Option<&str> {
         match self {
-            Self::Ntfy(_) | Self::Webhook(_) | Self::Discord(_) => None,
+            Self::Ntfy(_) | Self::Webhook(_) | Self::Discord(_) | Self::AppriseJson(_) => None,
             Self::Telegram(telegram) => Some(telegram.chat()),
             Self::Matrix(matrix) => Some(matrix.room()),
         }
@@ -149,6 +169,7 @@ impl Service {
             Self::Webhook(webhook) => webhook.has_token(),
             Self::Discord(_) => false,
             Self::Telegram(_) | Self::Matrix(_) => true,
+            Self::AppriseJson(json) => json.has_token(),
         }
     }
 
@@ -174,6 +195,7 @@ impl Service {
             Self::Discord(discord) => discord.deliver(courier, given).await,
             Self::Telegram(telegram) => telegram.deliver(courier, given).await,
             Self::Matrix(matrix) => matrix.deliver(courier, given).await,
+            Self::AppriseJson(json) => json.deliver(courier, given).await,
         }
     }
 }
