@@ -26,6 +26,8 @@ The whole suite takes seconds, and stays that way.
   - What is to happen while `tillerd` is away goes into `Printer::stopped_while`. Before the stop it is still seen.
   - A Klipper is ended in a test only after `knows_the_process_that_prints`: one nobody has looked at yet is out of sight, not gone.
   - A request heard by a pretend server is not yet an answer the app has. Wait for what the app shows.
+- **A number worked out from rounded G-code allows for what the rounding makes of it**, not for the rounding alone: a thousandth
+  on a path of a quarter of a millimetre is several thousandths on the bead's width.
 - **What is costly to make is made once**: a `LazyLock` for a compiled template or a pattern of `proptest`, the primes in
   `tests/server/access/primes.rs` for RSA keys. Those keys are for tests alone and sign nothing real.
 - **A test named `within_a_second` measures**, so nextest runs it alone, and first, while nothing has to be waited for.

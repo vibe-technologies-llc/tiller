@@ -3,12 +3,13 @@ use std::f64::consts::PI;
 use proptest::{prelude::*, sample::select, test_runner::Config};
 
 use crate::{
-    klipper::{Motion, Stroke},
+    klipper::Motion,
     printer::{Call, GcodeState, Printer, Rect, Tool},
     render::{Rendered, render},
 };
 
 pub const ROUNDING: f64 = 0.002;
+pub const LAST_DECIMAL: f64 = 0.001;
 pub const HOP: f64 = 2.0;
 
 #[derive(Clone, Debug)]
@@ -55,14 +56,18 @@ impl Settings {
         call
     }
 
-    fn half_width(&self, printer: &Printer, motion: &Motion) -> f64 {
+    fn least_half_width(&self, printer: &Printer, motion: &Motion) -> f64 {
         let volume = self.length * printer.tool().filament_area();
 
         if self.style == "blob" {
             (3.0 * volume / (2.0 * PI)).cbrt()
         } else {
-            let path: f64 = motion.deposits().map(Stroke::travel).sum();
-            volume / path / self.height / 2.0
+            let longest_path_that_rounds_to_this: f64 = motion
+                .deposits()
+                .map(|stroke| stroke.travel() + LAST_DECIMAL)
+                .sum();
+
+            volume / longest_path_that_rounds_to_this / self.height / 2.0
         }
     }
 }
@@ -299,7 +304,7 @@ fn assert_sound(printer: &Printer, settings: &Settings, call: &Call, parts: &[Re
     assert_plain_numbers(&rendered);
 
     let motion = Motion::run(printer, &rendered.gcode).unwrap();
-    let half_width = settings.half_width(printer, &motion);
+    let half_width = settings.least_half_width(printer, &motion);
     let floor = printer.gcode.base[2];
 
     assert_restored(&printer.gcode, &motion.state);
@@ -357,6 +362,28 @@ pub fn thorough() -> Config {
         failure_persistence: None,
         ..Config::default()
     }
+}
+
+#[test]
+fn a_line_of_a_quarter_of_a_millimetre_is_sound_though_its_ends_are_rounded() {
+    let mut printer = Printer::cartesian(80.0, 80.0);
+    let mut tool = Tool::with_nozzle("extruder", 1.2);
+
+    tool.longest_push = 20.0;
+    printer.tools = vec![tool];
+
+    let settings = Settings {
+        style: "line",
+        length: 0.5,
+        flow: 0.5,
+        height: 1.243_458_185_922_285,
+        margin: 0.0,
+        bed_margin: 0.0,
+        tip_distance: 0.0,
+        retract: 0.0,
+    };
+
+    assert!(assert_sound(&printer, &settings, &settings.call(), &[]));
 }
 
 proptest! {

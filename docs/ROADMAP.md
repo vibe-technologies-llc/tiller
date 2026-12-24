@@ -32,6 +32,11 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[S] Metadata against real files.** Only OrcaSlicer's own output has been read; the other fixtures were written
   from Moonraker's patterns. Slice one model in each of Cura, PrusaSlicer, SuperSlicer, BambuStudio, Simplify3D,
   ideaMaker, KiriMoto and IceSL. **Done when** each gives what Moonraker gives, or a rule says why not.
+- **[S] The pretend ffmpeg starves on a busy machine.** `tiller-camera` starts every program at the lowest priority in a
+  group of its own, and so its tests' `ffmpeg.sh`: with 90 busy processes on 16 cores it got 7 ms of processor time in 15 s, so
+  `a_slow_viewer_slows_nobody_and_goes_on_with_a_whole_picture`, which waits for 30 pieces, runs into nextest's 30 s now and then.
+  Fewer pieces and fewer forks a frame did not help. **Done when** the pieces of that test do not depend on what else runs, the
+  priority is still tested, and it holds beside 90 busy processes.
 - **[S] Our cameras on real hardware.** `tillerd`'s own cameras have met ffmpeg's test picture, VAAPI on one AMD chip and
   a pretend network camera. **Done when**, with the owner present, a USB camera with its controls, a Raspberry Pi's
   camera and the encoder of its board are watched as pictures and as video, and NVENC and Quick Sync where there is one.
