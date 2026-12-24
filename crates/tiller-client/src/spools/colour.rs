@@ -46,7 +46,7 @@ fn dye(text: &str) -> Option<Dye> {
     })
 }
 
-fn named(colour: Colour) -> &'static str {
+pub(crate) fn named(colour: Colour) -> &'static str {
     let [red, green, blue] =
         [colour.red, colour.green, colour.blue].map(|channel| f64::from(channel) / 255.0);
 

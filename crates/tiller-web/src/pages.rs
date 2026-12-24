@@ -5,6 +5,7 @@ mod dashboard;
 mod editor;
 mod files;
 mod history;
+mod lights;
 mod machine;
 mod no_such_page;
 mod queue;
@@ -19,8 +20,8 @@ use tiller_client::Page;
 
 use self::{
     bed_mesh::BedMesh, cameras::Cameras, console::Console, dashboard::Dashboard, files::Files,
-    history::History, machine::Machine, queue::Queue, settings::Settings, timelapse::Timelapse,
-    viewer::ViewerPage,
+    history::History, lights::Lights, machine::Machine, queue::Queue, settings::Settings,
+    timelapse::Timelapse, viewer::ViewerPage,
 };
 #[cfg(debug_assertions)]
 pub use self::{
@@ -30,6 +31,7 @@ pub use self::{
     editor::{Blank, Inside, Paper, SavingLine},
     files::{CheckShown, FileLine, SendingList},
     history::PrintLine,
+    lights::{LightsLine, StripDrawing},
     machine::{Curves, EndstopList, NoteList, PowerLine, RunShown, ServiceLine, UpdateLine},
     queue::QueueLine,
     settings::{
@@ -59,6 +61,7 @@ pub fn view(page: Page) -> AnyView {
         Page::Console => view! { <Console /> }.into_any(),
         Page::BedMesh => view! { <BedMesh /> }.into_any(),
         Page::Machine => view! { <Machine /> }.into_any(),
+        Page::Lights => view! { <Lights /> }.into_any(),
         Page::Timelapse => view! { <Timelapse /> }.into_any(),
         Page::Settings => view! { <Settings /> }.into_any(),
         Page::Viewer => view! { <ViewerPage /> }.into_any(),

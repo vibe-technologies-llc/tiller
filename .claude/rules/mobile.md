@@ -46,7 +46,7 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
   answers; `tiller-teller` compares a picture of every area with the last one and makes the callback. So a slow
   listener holds up neither the socket nor a stop. An area of the dashboard or the console is named only when something
   shown in it differs.
-- **Every page of `Page::ALL` has a snapshot and a `PrinterArea`**, with the temperature curves and the sign-in beside them.
+- **Every page of `Page::ALL` but the lights has a snapshot and a `PrinterArea`**, with the temperature curves and the sign-in beside them.
   A page is asked for first (`open_folder`, `read_queue`, `read_history`, `read_machine`, …) and its area is told only after
   that. The wishes live in the connection, so a new link reads them again.
 - **The teller does not build a page to compare it.** It marks each wanted one with the circumstances of the printer, the

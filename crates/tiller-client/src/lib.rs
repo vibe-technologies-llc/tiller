@@ -26,6 +26,7 @@ mod in_sight;
 mod job_card;
 mod kept;
 mod lamp;
+mod lights;
 mod likeness;
 mod login_wall;
 mod machine;
@@ -133,6 +134,12 @@ pub use self::{
     in_sight::{InSight, pull_at_an_edge},
     job_card::{Afterwards, Deed, Fact, JobCard},
     lamp::{Lamp, ShownLight, Tint},
+    lights::{
+        ColourKnob, DrawnCell, DrawnMark, DrawnStrip, Lights, LightsBlank, LightsDeed, LightsDesk,
+        LightsEdit, LightsGroup, LightsItem, LightsItems, LightsKey, LightsKnob, LightsReason,
+        LightsSetting, LightsSubject, PartLine, PressTarget, QuickLights, QuickStrip, SceneRow,
+        ShownLights, StageRow, StripCard, StripPicture, TitledPicture, TypedColour,
+    },
     likeness::Likeness,
     login_wall::LoginWall,
     machine::{

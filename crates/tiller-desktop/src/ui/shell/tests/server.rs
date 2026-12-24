@@ -18,6 +18,7 @@ use super::{
     lined_up::LinedUp,
     pretend_cameras::{PretendCameras, SIGNALS_BELOW, target_of, target_of_a_signal},
     pretend_host::PretendHost,
+    pretend_lights::PretendLights,
     pretend_notices::PretendNotices,
     pretend_sensors::PretendSensors,
     pretend_setup::PretendSetup,
@@ -107,6 +108,7 @@ struct Printer {
     cameras: Option<PretendCameras>,
     updates: Option<PretendUpdates>,
     spools: Option<PretendSpools>,
+    lights: Option<PretendLights>,
     has_sensors: bool,
     notices: Option<PretendNotices>,
     check: Option<Value>,
@@ -252,6 +254,7 @@ impl Printer {
             .or_else(|| self.cameras.as_ref()?.answer(method, params))
             .or_else(|| self.updates.as_mut()?.answer(method))
             .or_else(|| self.spools.as_mut()?.answer(method, params))
+            .or_else(|| self.lights.as_mut()?.answer(method, params))
             .or_else(|| {
                 self.has_sensors
                     .then(|| PretendSensors::answer(method))
@@ -494,6 +497,7 @@ impl Printer {
             .chain(of_the_checks.iter().copied())
             .chain(of_the_cameras.iter().copied())
             .chain(self.spools.as_ref().map(|_| PretendSpools::PART))
+            .chain(self.lights.as_ref().map(|_| PretendLights::PART))
             .chain(self.has_sensors.then_some(PretendSensors::PART))
             .chain(self.notices.as_ref().map(|_| PretendNotices::PART))
             .collect()
@@ -745,6 +749,7 @@ impl Server {
             cameras: None,
             updates: None,
             spools: None,
+            lights: None,
             has_sensors: false,
             notices: None,
             check: None,
@@ -913,6 +918,32 @@ impl Server {
 
         server.printer.lock().spools = Some(PretendSpools::default());
         server
+    }
+
+    pub fn with_lights(job: &str) -> Self {
+        let server = Self::start("ready", job);
+
+        server.printer.lock().lights = Some(PretendLights::default());
+        server
+    }
+
+    pub fn change_the_lights(&self, change: impl FnOnce(&mut Value)) {
+        let status = {
+            let mut printer = self.printer.lock();
+
+            let lights = printer.lights.as_mut().unwrap();
+
+            change(&mut lights.status);
+            lights.status.clone()
+        };
+
+        self.tell("notify_tiller_lights_changed", &json!([status]));
+    }
+
+    pub fn follows(&self) -> Value {
+        let printer = self.printer.lock();
+
+        printer.lights.as_ref().unwrap().status["strips"][0]["follows"].clone()
     }
 
     pub fn with_sensors(job: &str) -> Self {

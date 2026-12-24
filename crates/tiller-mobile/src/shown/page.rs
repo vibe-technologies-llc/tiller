@@ -10,6 +10,7 @@ pub struct ShownPage {
 pub fn pages() -> Vec<ShownPage> {
     Page::ALL
         .into_iter()
+        .filter(|page| *page != Page::Lights)
         .map(|page| ShownPage {
             slug: page.slug().to_owned(),
             title: page.title().to_owned(),

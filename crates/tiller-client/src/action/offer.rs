@@ -2,8 +2,9 @@ use std::fmt;
 
 use super::Axis;
 use crate::{
-    CameraReason, Channel, EditorReason, MeshMisfit, QueueReason, ReceiverReason, SettingsReason,
-    SetupReason, SpoolReason, TimelapseReason, UpdateReason, UserReason, Warmth, format,
+    CameraReason, Channel, EditorReason, LightsReason, MeshMisfit, QueueReason, ReceiverReason,
+    SettingsReason, SetupReason, SpoolReason, TimelapseReason, UpdateReason, UserReason, Warmth,
+    format,
 };
 
 #[derive(Clone, Debug, PartialEq)]
@@ -77,6 +78,7 @@ pub enum Reason {
     Timelapse(TimelapseReason),
     Camera(CameraReason),
     Spool(SpoolReason),
+    Lights(LightsReason),
     Receiver(ReceiverReason),
     Users(UserReason),
     Settings(SettingsReason),
@@ -194,6 +196,7 @@ impl fmt::Display for Reason {
             Self::Camera(reason) => return reason.fmt(formatter),
             Self::Users(reason) => return reason.fmt(formatter),
             Self::Spool(reason) => return reason.fmt(formatter),
+            Self::Lights(reason) => return reason.fmt(formatter),
             Self::Receiver(reason) => return reason.fmt(formatter),
             Self::Settings(reason) => return reason.fmt(formatter),
             Self::Update(reason) => return reason.fmt(formatter),

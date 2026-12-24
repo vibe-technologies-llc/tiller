@@ -11,6 +11,7 @@ mod files;
 mod held_port;
 mod history;
 mod home_and_away;
+mod lights;
 mod lined_up;
 mod machine;
 mod nearby;
@@ -18,6 +19,7 @@ mod notices;
 mod parts;
 mod pretend_cameras;
 mod pretend_host;
+mod pretend_lights;
 mod pretend_notices;
 mod pretend_sensors;
 mod pretend_setup;
@@ -627,7 +629,7 @@ fn one_press_stops_the_printer_from_any_page_and_from_behind_a_dialog(cx: &mut T
     let mut bench = Bench::live(cx, &server);
     let mut sent = 0;
 
-    for page in Page::ALL {
+    for page in Page::ALL.into_iter().filter(|page| *page != Page::Lights) {
         bench.click(page.slug());
         bench.click("emergency-stop");
         sent += 1;

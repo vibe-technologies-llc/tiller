@@ -4475,6 +4475,197 @@ button.row:hover {
   border-radius: 6px;
 }
 
+.lights,
+.strip,
+.strip-drawing,
+.strip-pictured,
+.strip-colours,
+.quick-lights,
+.lights-settings,
+.lights-setting,
+.lights-items,
+.lights-colour,
+.lights-choice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.lights {
+  position: relative;
+  gap: 20px;
+}
+
+.lights p,
+.strip-drawing p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.strip {
+  gap: 12px;
+}
+
+.lights h3,
+.quick-lights h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.strip-drawing,
+.strip-pictured,
+.lights-items,
+.lights-colour {
+  gap: 8px;
+}
+
+.strip-colours,
+.lights-settings {
+  gap: 16px;
+}
+
+.lights-setting {
+  gap: 4px;
+}
+
+.lights-choice {
+  gap: 6px;
+}
+
+.strip-area {
+  position: relative;
+}
+
+.strip-lights {
+  display: block;
+  width: 100%;
+}
+
+.strip-lights rect {
+  stroke: var(--muted);
+  stroke-width: 1px;
+}
+
+.strip-mark {
+  position: absolute;
+  overflow: hidden;
+  height: 20px;
+  padding-top: 2px;
+  border-top: 2px solid var(--muted);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.strip-parts,
+.strip-troubles,
+.lights-list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.strip-parts > li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  overflow-wrap: anywhere;
+}
+
+.strip-part-number {
+  min-width: 1.5em;
+  color: var(--muted);
+}
+
+.strip-troubles,
+.lights-problem {
+  color: var(--warning);
+}
+
+:is(.strip-troubles, .nav-link)[hidden],
+.lights-problem:empty {
+  display: none;
+}
+
+.lights-more {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: start;
+}
+
+.lights-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  min-height: 40px;
+}
+
+.lights-row-words {
+  display: grid;
+  flex: 1 1 140px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+:is(.lights-choice, .lights-items) > .segments {
+  flex-wrap: wrap;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+:is(.lights-choice, .lights-items) .segment {
+  flex: 1 1 auto;
+  min-width: 0;
+  border-radius: 0;
+  box-shadow: 0 1px 0 var(--border);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.lights-colour-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.typed-colour {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: end;
+}
+
+.typed-colour > .field {
+  flex: 0 1 240px;
+}
+
+.quick-lights {
+  gap: 8px;
+}
+
+.lamp + .quick-lights {
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.quick-lights-head,
+.quick-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.quick-strip > .tipped:first-child {
+  flex: 1 1 200px;
+}
+
 .timelapse {
   position: relative;
   display: grid;
@@ -5465,7 +5656,8 @@ button.link {
     columns: 1;
   }
 
-  .timelapse-first {
+  .timelapse-first,
+  .lights-more {
     grid-template-columns: minmax(0, 1fr);
   }
 

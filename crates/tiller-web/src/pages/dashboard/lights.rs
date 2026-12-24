@@ -1,8 +1,12 @@
 use leptos::prelude::*;
-use tiller_client::{Action, Channel, DashboardCard, Lamp, ShownLight, Tint};
+use tiller_client::{
+    Action, Channel, DashboardCard, Lamp, LightsDeed, Page, QuickLights, QuickStrip, SceneRow,
+    ShownLight, ShownLights, Tint,
+};
 
 use super::OldTag;
 use crate::{
+    controls::{ActionButton, Controls},
     link::{Feed, Link, Sent, expect_link},
     parts::{
         button::{Button, Look},
@@ -14,6 +18,7 @@ use crate::{
         slider::Slider,
         switch::HeldSwitch,
     },
+    routes::Route,
 };
 
 #[component]
@@ -22,7 +27,10 @@ pub fn LightsCard() -> impl IntoView {
     let lamps = link.follow(Feed::Printer, Lamp::all);
     let shared = follow_the_lights_refusal(link);
     let is_old = link.is_old();
-    let has_any = Memo::new(move |_| !lamps.read().is_empty());
+    let quick = follow_the_quick_lights(link);
+    let has_strips = Memo::new(move |_| quick.read().is_some());
+
+    let has_any = Memo::new(move |_| !lamps.read().is_empty() || has_strips.get());
 
     view! {
         <Show when=move || has_any.get()>
@@ -32,8 +40,96 @@ pub fn LightsCard() -> impl IntoView {
                         <LampControls lamp />
                     </For>
                 </SayOnce>
+                <Show when=move || has_strips.get()>
+                    <QuickStrips quick />
+                </Show>
             </Card>
         </Show>
+    }
+}
+
+pub fn follow_the_quick_lights(link: Link) -> Memo<Option<QuickLights>> {
+    link.follow(Feed::Lights, QuickLights::of)
+}
+
+#[component]
+fn QuickStrips(quick: Memo<Option<QuickLights>>) -> impl IntoView {
+    let strips = move || quick.with(|quick| Some(quick.as_ref()?.strips.clone()));
+    let scenes = Memo::new(move |_| {
+        quick.with(|quick| quick.as_ref().map_or_default(|quick| quick.scenes.clone()))
+    });
+
+    view! {
+        <div class="quick-lights">
+            <div class="quick-lights-head">
+                <h3>{QuickLights::TITLE}</h3>
+                <a class="link" href=Route::path_to(Page::Lights)>
+                    {QuickLights::PAGE}
+                </a>
+            </div>
+            <For
+                each=move || strips().unwrap_or_default()
+                key=|strip| strip.strip.clone()
+                let(strip)
+            >
+                <QuickLine quick strip />
+            </For>
+            <Show when=move || !scenes.read().is_empty()>
+                <div class="tints" role="group" aria-label=ShownLights::SCENES>
+                    <For each=move || scenes.get() key=|scene| format!("{scene:?}") let(scene)>
+                        <SceneButton scene />
+                    </For>
+                </div>
+            </Show>
+        </div>
+    }
+}
+
+#[component]
+fn QuickLine(quick: Memo<Option<QuickLights>>, strip: QuickStrip) -> impl IntoView {
+    let link = expect_link();
+    let id = strip.strip.clone();
+    let now = Memo::new(move |_| {
+        quick.with(|quick| {
+            quick
+                .as_ref()
+                .and_then(|quick| quick.strips.iter().find(|now| now.strip == id))
+                .cloned()
+                .unwrap_or_else(|| strip.clone())
+        })
+    });
+
+    view! {
+        <div class="quick-strip">
+            <HeldSwitch
+                label=move || now.read().name.clone()
+                is_on=move || now.read().is_used
+                refused=Signal::derive(move || now.read().turn_refused.clone())
+                on_turn=move |is_on| link.press(&now.read_untracked().turned(is_on))
+            />
+            {move || {
+                now.read().follow.clone().map(|follow| {
+                    let spoken = format!("{}: {}", now.read().name, LightsDeed::FOLLOW);
+
+                    view! { <ActionButton action=follow spoken look=Look::Bare /> }
+                })
+            }}
+        </div>
+    }
+}
+
+#[component]
+fn SceneButton(scene: SceneRow) -> impl IntoView {
+    let controls = expect_context::<Controls>();
+    let sent = RwSignal::new(None);
+    let apply = scene.apply;
+
+    view! {
+        <Button
+            label=scene.name
+            glow=scene.glow
+            on_press=move |()| controls.press(&apply, sent)
+        />
     }
 }
 

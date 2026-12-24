@@ -36,6 +36,7 @@ pub struct Navigation {
 struct Warned {
     connection: Entity<Connection>,
     words: Watch<Option<String>>,
+    has_lights: Watch<bool>,
 }
 
 impl Navigation {
@@ -63,8 +64,15 @@ impl Navigation {
             return;
         }
 
+        if let Some(connection) = &connection {
+            connection.read(cx).read_lights();
+        }
+
         self.warned = connection.map(|connection| Warned {
             words: Watch::new(&connection, Feed::Printer, cx, MachineNote::mark),
+            has_lights: Watch::new(&connection, Feed::Lights, cx, |session| {
+                Page::Lights.is_offered(session)
+            }),
             connection,
         });
     }
@@ -73,6 +81,18 @@ impl Navigation {
         let warned = self.warned.as_ref().filter(|_| page == Page::Machine)?;
 
         warned.words.get().clone()
+    }
+
+    fn pages(&self, shown: Page) -> Vec<Page> {
+        let has_lights = self
+            .warned
+            .as_ref()
+            .is_some_and(|warned| *warned.has_lights.get());
+
+        Page::ALL
+            .into_iter()
+            .filter(|page| *page != Page::Lights || has_lights || *page == shown)
+            .collect()
     }
 
     pub fn width(window: &Window) -> f32 {
@@ -86,15 +106,17 @@ fn is_narrow(window: &Window) -> bool {
 
 impl Render for Navigation {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let stops = Page::ALL.map(|page| a_stop(page.slug(), window, cx));
         let skin = Skin::of(cx);
         let is_narrow = is_narrow(window);
         let is_low = window.viewport_size().height < px(LOW_BELOW);
         let shown = self.desk.read(cx).page();
+        let pages = self.pages(shown);
+        let stops = pages
+            .iter()
+            .map(|page| a_stop(page.slug(), window, cx))
+            .collect::<Vec<_>>();
 
-        let mut stops = stops.into_iter();
-
-        let links = Page::ALL.map(|page| {
+        let links = pages.into_iter().zip(stops).map(|(page, stop)| {
             let is_shown = page == shown && !self.desk.read(cx).overview();
             let desk = self.desk.clone();
             let mark = self.mark_on(page);
@@ -130,10 +152,7 @@ impl Render for Navigation {
                         .children(mark.map(|_| warning_mark(skin))),
                 );
 
-            let link = match stops.next() {
-                Some(stop) => link.keeps_in_sight(&stop),
-                None => link,
-            };
+            let link = link.keeps_in_sight(&stop);
 
             if is_narrow {
                 link.flex_col()

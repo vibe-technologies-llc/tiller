@@ -2,10 +2,10 @@ use std::time::Duration;
 
 use tiller_client::{
     Action, Axis, CameraSetup, Chart, CheckRow, CommandLine, FileDeed, FilePath, JobCard, Lamp,
-    MachineDeed, MacroForm, MacroList, OfferedCamera, Onlooker, Output, OwnTestRow, Plot,
-    PresetRow, PrintRow, QueueDeed, Readiness, Session, SetupRow, SetupWork, ShownAxis,
-    ShownCamera, ShownDashboard, ShownJob, ShownOutput, ShownTemperature, Thermal, TimelapseDeed,
-    Tint, UpdateDeed, UpdateRow, Vocabulary,
+    LightsDeed, LightsDesk, MachineDeed, MacroForm, MacroList, OfferedCamera, Onlooker, Output,
+    OwnTestRow, Plot, PresetRow, PrintRow, QueueDeed, QuickLights, Readiness, Session, SetupRow,
+    SetupWork, ShownAxis, ShownCamera, ShownDashboard, ShownJob, ShownLights, ShownOutput,
+    ShownTemperature, Thermal, TimelapseDeed, Tint, UpdateDeed, UpdateRow, Vocabulary,
 };
 
 #[derive(Debug, Default)]
@@ -21,6 +21,7 @@ pub fn views_of(session: &Session, typed: f64) -> Views {
     views.the_files_and_prints(session);
     views.the_computer_and_updates(session);
     views.the_settings_and_cameras(session, typed);
+    views.the_lights(session);
 
     views
 }
@@ -172,6 +173,44 @@ impl Views {
         self.actions.push(Action::Timelapse(TimelapseDeed::Render));
         self.actions
             .push(Action::Timelapse(TimelapseDeed::SavePictures));
+    }
+
+    fn the_lights(&mut self, session: &Session) {
+        let _ = QuickLights::of(session);
+
+        if let Some(desk) = LightsDesk::of(session) {
+            self.drawn_names.push(desk.title.clone());
+            self.actions.push(desk.preview());
+            self.actions.push(LightsDeed::Keep.into());
+
+            for picture in desk
+                .pictures
+                .into_iter()
+                .filter_map(|titled| titled.picture)
+            {
+                let _ = picture.laid_out(360.0);
+            }
+        }
+
+        let Some(shown) = ShownLights::of(session) else {
+            return;
+        };
+
+        for scene in shown.scenes {
+            self.drawn_names.push(scene.name);
+            self.actions.push(scene.apply);
+            self.actions.push(scene.delete);
+        }
+
+        for strip in shown.strips {
+            self.drawn_names.push(strip.name.clone());
+            self.drawn_names.extend(strip.troubles.clone());
+            self.actions.push(strip.turned(!strip.is_used));
+            self.actions.push(strip.tinted(1, Tint::ALL[0]));
+            self.actions.push(strip.darkened(0));
+            self.actions.extend(strip.follow);
+            self.actions.extend(strip.forget);
+        }
     }
 
     fn the_settings_and_cameras(&mut self, session: &Session, typed: f64) {

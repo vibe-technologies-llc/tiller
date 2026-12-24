@@ -17,6 +17,7 @@ pub enum Feed {
     Printer,
     Object(String),
     Topic(Topic),
+    Lights,
     Answers,
     Knowledge,
 }
@@ -46,6 +47,7 @@ impl Feed {
                     || changes.is_about(Topic::Timelapse)
                     || changes.is_about(Topic::Cameras)
                     || changes.is_about(Topic::Spools)
+                    || changes.is_about(Topic::Lights)
                     || changes.is_about(Topic::Receivers)
                     || changes.is_about(Topic::Users)
                     || changes.is_about(Topic::Settings)
@@ -54,6 +56,7 @@ impl Feed {
 
             Self::Object(name) => is_everyones() || changes.touches(name),
             Self::Topic(topic) => changes.is_about(*topic) || changes.is_about(Topic::Units),
+            Self::Lights => is_everyones() || changes.is_about(Topic::Lights),
             Self::Answers => !changes.answers.is_empty(),
             Self::Knowledge => EditorKnowledge::is_outdated_by(changes),
         }
@@ -122,5 +125,8 @@ mod tests {
         assert!(!bed.is_touched_by(&about(Topic::Temperatures)));
         assert!(!Feed::Printer.is_touched_by(&about(Topic::Console)));
         assert!(!Feed::Printer.is_touched_by(&about(Topic::Load)));
+        assert!(Feed::Lights.is_touched_by(&about(Topic::Lights)));
+        assert!(Feed::Lights.is_touched_by(&about(Topic::Klippy)));
+        assert!(!Feed::Lights.is_touched_by(&moved(&["extruder"])));
     }
 }

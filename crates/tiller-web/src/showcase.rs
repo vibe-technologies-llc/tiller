@@ -2,12 +2,12 @@ use leptos::prelude::*;
 use tiller_client::{
     Action, BarSeries, BedShape, CameraSetting, CardRow, CheckRow, Column, CommandLine,
     ConsoleEntry, ConsoleFilter, ConsoleFilters, DashboardCard, Editor, EditorBlank, Endstops,
-    Figure, FileCell, FileColumn, FileKind, FilePath, FileRow, Film, Load, MachineNote, Notice,
-    OfferedPreset, PowerRow, PresetRow, PrintRow, QrCode, QueueRow, Ranked, ReceiverRow, Scale,
-    SensorRow, ServiceRow, ShownCamera, ShownCheck, ShownLine, ShownRun, ShownSaving, ShownSetting,
-    ShownThemes, ShownViewer, SpoolCard, SpoolChoice, SpoolChoices, SpoolPicker, SurfaceView,
-    ThemeChoice, ThemeRow, TimelapseHead, Tone, Unit, UpdateRow, UpdatesHead, Uploads, Viewer,
-    ViewerBlank, Vocabulary,
+    Figure, FileCell, FileColumn, FileKind, FilePath, FileRow, Film, LightsSetting, Load,
+    MachineNote, Notice, OfferedPreset, PowerRow, PresetRow, PrintRow, QrCode, QueueRow, Ranked,
+    ReceiverRow, Scale, SensorRow, ServiceRow, ShownCamera, ShownCheck, ShownLine, ShownRun,
+    ShownSaving, ShownSetting, ShownThemes, ShownViewer, SpoolCard, SpoolChoice, SpoolChoices,
+    SpoolPicker, StripPicture, SurfaceView, ThemeChoice, ThemeRow, TimelapseHead, Tone, Unit,
+    UpdateRow, UpdatesHead, Uploads, Viewer, ViewerBlank, Vocabulary,
 };
 use tiller_theme::BUILT_IN;
 
@@ -18,10 +18,10 @@ use crate::{
     pages::{
         ArrangedCard, BedMap, BedSurface, Blank, CameraFace, CheckLine, CheckShown, Curves,
         EditorDesk, EndstopList, Faces, FileLine, FilmCard, HeadFace, Inside, KnobLine,
-        LayerControls, LegendList, NoteList, NothingOpen, OfferedLine, OwnTestLine, Paper,
-        PowerLine, PresetLine, PrintLine, QueueLine, ReceiverLine, RunShown, SavingLine, Seen,
-        SendingList, SensorList, ServiceLine, SettingLine, SpoolChoiceList, SpoolFace, ThemeList,
-        ThemeSample, UpdateLine, ViewerCanvas,
+        LayerControls, LegendList, LightsLine, NoteList, NothingOpen, OfferedLine, OwnTestLine,
+        Paper, PowerLine, PresetLine, PrintLine, QueueLine, ReceiverLine, RunShown, SavingLine,
+        Seen, SendingList, SensorList, ServiceLine, SettingLine, SpoolChoiceList, SpoolFace,
+        StripDrawing, ThemeList, ThemeSample, UpdateLine, ViewerCanvas,
     },
     parts::{
         bar_chart::BarChart,
@@ -98,6 +98,7 @@ pub fn Showcase() -> impl IntoView {
             <Beds />
             <Timelapses />
             <Cameras />
+            <StripsOfLights />
             <Spools />
             <OtherSensors />
             <SettingsParts />
@@ -1028,6 +1029,26 @@ fn Cameras() -> impl IntoView {
     view! {
         {faces}
         <Card title="Settings of a camera">{knobs}</Card>
+    }
+}
+
+#[component]
+fn StripsOfLights() -> impl IntoView {
+    let picture = |lights| Signal::stored(StripPicture::for_show(lights));
+
+    view! {
+        <Card title="Strips of lights">
+            <StripDrawing picture=picture(12) />
+            <StripDrawing picture=picture(300) />
+            <div class="lights-settings">
+                {LightsSetting::for_show()
+                    .into_iter()
+                    .map(|setting| {
+                        view! { <LightsLine setting=Signal::stored(Some(setting)) on_change=|_| {} /> }
+                    })
+                    .collect_view()}
+            </div>
+        </Card>
     }
 }
 

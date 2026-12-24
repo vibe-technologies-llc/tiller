@@ -6,6 +6,7 @@ mod dashboard;
 mod editor;
 mod files;
 mod history;
+mod lights;
 mod machine;
 mod overview;
 mod queue;
@@ -55,6 +56,7 @@ pub use self::{
     editor::{Paper, Room as EditorRoom, no_text, saving_line},
     files::{Files, check_shown, file_line, picture_of, transfer_line},
     history::{History, print_line},
+    lights::{Lights, LightsKnobs, StripDrawing},
     machine::{curves, endstop_list, note_line, power_line, run_shown, service_line, update_line},
     queue::{Queue, Room, queue_line},
     settings::{
@@ -92,6 +94,7 @@ enum Built {
     Settings(Entity<Settings>),
     BedMesh(Entity<BedMesh>),
     Timelapse(Entity<Timelapse>),
+    Lights(Entity<Lights>),
     Cameras(Entity<Cameras>),
     Camera(Entity<OneCamera>),
     Viewer(Entity<ViewerPage>),
@@ -126,6 +129,7 @@ impl Built {
             Self::Setup(setup) => setup.clone().into(),
             Self::Settings(settings) => settings.clone().into(),
             Self::BedMesh(bed_mesh) => bed_mesh.clone().into(),
+            Self::Lights(lights) => lights.clone().into(),
             Self::Timelapse(timelapse) => timelapse.clone().into(),
             Self::Cameras(cameras) => cameras.clone().into(),
             Self::Camera(camera) => camera.clone().into(),
@@ -242,10 +246,8 @@ impl PageArea {
             }
 
             (Shown::Setup, Some(controls)) => {
-                let scroll = self.scroll.clone();
-
                 Some(Built::Setup(cx.new(|cx| {
-                    Setup::new(controls, &self.desk, scroll, window, cx)
+                    Setup::new(controls, &self.desk, self.scroll.clone(), window, cx)
                 })))
             }
 
@@ -266,6 +268,10 @@ impl PageArea {
                     )
                 })
             }
+
+            (Shown::Page(Page::Lights), Some(controls)) => Some(Built::Lights(
+                cx.new(|cx| Lights::new(controls, self.scroll.clone(), cx)),
+            )),
 
             (Shown::Page(Page::Cameras), Some(controls)) => Some(Built::Cameras(
                 cx.new(|cx| Cameras::new(controls, &self.desk, window, cx)),
@@ -396,6 +402,14 @@ impl PageArea {
     }
 
     #[cfg(test)]
+    pub fn lights(&self) -> Option<&Entity<Lights>> {
+        match &self.page {
+            Some(Built::Lights(lights)) => Some(lights),
+            _ => None,
+        }
+    }
+
+    #[cfg(test)]
     pub fn timelapse(&self) -> Option<&Entity<Timelapse>> {
         match &self.page {
             Some(Built::Timelapse(timelapse)) => Some(timelapse),
@@ -485,6 +499,7 @@ impl Render for PageArea {
                     | Built::Files(_)
                     | Built::Queue(_)
                     | Built::Setup(_)
+                    | Built::Lights(_)
                     | Built::Camera(_),
                 ) => inside,
 

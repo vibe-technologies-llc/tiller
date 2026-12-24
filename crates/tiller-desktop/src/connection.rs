@@ -7,8 +7,9 @@ use async_channel::{Receiver, Sender};
 use gpui::{Context, EventEmitter, Task};
 use tiller_client::{
     Action, CallError, CallId, Changes, CloudflarePass, CommandLine, Credential, Depth, Editor,
-    EditorWork, FilePath, FilmProbe, Likeness, Notice, Place, PriceChange, Question, Reach,
-    Session, SessionError, SessionOptions, SetupHint, Stranger, Ticket,
+    EditorWork, FilePath, FilmProbe, LightsEdit, LightsSubject, Likeness, Notice, Place,
+    PriceChange, Question, Reach, Session, SessionError, SessionOptions, SetupHint, Stranger,
+    Ticket,
 };
 use tiller_link::{
     Address, Authorities, Link, LinkError, LinkOptions, PassNews, Standing, Updates, Vouching,
@@ -385,6 +386,30 @@ impl Connection {
         self.link.read_cameras_again();
     }
 
+    pub fn read_lights(&self) {
+        self.link.read_lights();
+    }
+
+    pub fn read_lights_again(&self) {
+        self.link.read_lights_again();
+    }
+
+    pub fn open_the_lights(&self, subject: &LightsSubject) {
+        self.link.open_the_lights(subject);
+    }
+
+    pub fn edit_the_lights(&self, edit: LightsEdit) {
+        self.link.edit_the_lights(edit);
+    }
+
+    pub fn close_the_lights(&self) {
+        self.link.close_the_lights();
+    }
+
+    pub fn leave_the_lights(&self) {
+        self.link.leave_the_lights();
+    }
+
     pub fn read_spools(&self) {
         self.link.read_spools();
     }
@@ -478,6 +503,7 @@ impl Connection {
         self.link.look_at_the_updates_again();
         self.link.look_at_the_cameras_again();
         self.link.look_at_the_spools_again();
+        self.link.look_at_the_lights_again();
     }
 
     pub fn close(&self) {

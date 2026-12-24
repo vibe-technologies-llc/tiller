@@ -1,3 +1,5 @@
+use crate::Session;
+
 #[derive(Clone, Copy, Debug, Default, Hash, PartialEq, Eq)]
 pub enum Page {
     #[default]
@@ -10,12 +12,13 @@ pub enum Page {
     Viewer,
     Cameras,
     Timelapse,
+    Lights,
     Machine,
     Settings,
 }
 
 impl Page {
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
         Self::Dashboard,
         Self::Files,
         Self::Queue,
@@ -25,6 +28,7 @@ impl Page {
         Self::Viewer,
         Self::Cameras,
         Self::Timelapse,
+        Self::Lights,
         Self::Machine,
         Self::Settings,
     ];
@@ -44,6 +48,7 @@ impl Page {
             Self::Viewer => "G-code viewer",
             Self::Cameras => "Cameras",
             Self::Timelapse => "Time-lapse",
+            Self::Lights => "Lights",
             Self::Machine => "Machine",
             Self::Settings => "Settings",
         }
@@ -60,6 +65,7 @@ impl Page {
             Self::Viewer => "The toolpaths of a file, layer by layer, will be here.",
             Self::Cameras => "The printer's cameras will be here.",
             Self::Timelapse => "Short videos of your prints will be here.",
+            Self::Lights => "Strips of lights that follow a print will be here.",
             Self::Machine => "The computer's load, its services, devices and logs will be here.",
             Self::Settings => "Themes, units and presets will be here.",
         }
@@ -76,9 +82,14 @@ impl Page {
             Self::Viewer => "viewer",
             Self::Cameras => "cameras",
             Self::Timelapse => "timelapse",
+            Self::Lights => "lights",
             Self::Machine => "machine",
             Self::Settings => "settings",
         }
+    }
+
+    pub fn is_offered(self, session: &Session) -> bool {
+        self != Self::Lights || session.lights().has_strips()
     }
 
     pub fn from_slug(slug: &str) -> Option<Self> {

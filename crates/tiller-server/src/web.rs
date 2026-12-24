@@ -21,7 +21,7 @@ const API_PREFIXES: [&str; 8] = [
     "webcam/",
 ];
 
-const PAGES: [&str; 13] = [
+const PAGES: [&str; 14] = [
     "bed-mesh",
     "cameras",
     "console",
@@ -29,6 +29,7 @@ const PAGES: [&str; 13] = [
     "edit",
     "files",
     "history",
+    "lights",
     "machine",
     "queue",
     "settings",

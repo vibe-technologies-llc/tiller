@@ -6,8 +6,8 @@ use std::{
 
 use parking_lot::Mutex;
 use tiller_client::{
-    Action, CloudflarePass, Credential, Depth, Editor, EditorWork, FilePath, FilmProbe, Likeness,
-    PriceChange, Question, Reach, Session, SessionError, Ticket,
+    Action, CloudflarePass, Credential, Depth, Editor, EditorWork, FilePath, FilmProbe, LightsEdit,
+    LightsSubject, Likeness, PriceChange, Question, Reach, Session, SessionError, Ticket,
 };
 use tiller_protocol::{
     Call,
@@ -282,6 +282,37 @@ impl Link {
     pub fn close_the_spool_list(&self) {
         self.shared
             .change(|session, _| session.close_the_spool_list());
+    }
+
+    pub fn read_lights(&self) {
+        self.shared.change(|session, _| session.read_lights());
+    }
+
+    pub fn read_lights_again(&self) {
+        self.shared.change(|session, _| session.read_lights_again());
+    }
+
+    pub fn look_at_the_lights_again(&self) {
+        self.shared
+            .change(|session, _| session.look_at_the_lights_again());
+    }
+
+    pub fn open_the_lights(&self, subject: &LightsSubject) {
+        self.shared
+            .change(|session, _| session.open_the_lights(subject));
+    }
+
+    pub fn edit_the_lights(&self, edit: LightsEdit) {
+        self.shared
+            .change(|session, _| session.edit_the_lights(edit));
+    }
+
+    pub fn close_the_lights(&self) {
+        self.shared.change(|session, _| session.close_the_lights());
+    }
+
+    pub fn leave_the_lights(&self) {
+        self.shared.change(|session, _| session.leave_the_lights());
     }
 
     pub fn set_up_a_camera(&self, uid: &str) {

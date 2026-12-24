@@ -14,6 +14,7 @@ pub enum Feed {
     Printer,
     Object(String),
     Topic(Topic),
+    Lights,
 }
 
 impl Feed {
@@ -33,6 +34,7 @@ impl Feed {
                     || changes.is_about(Topic::Timelapse)
                     || changes.is_about(Topic::Cameras)
                     || changes.is_about(Topic::Spools)
+                    || changes.is_about(Topic::Lights)
                     || changes.is_about(Topic::Receivers)
                     || changes.is_about(Topic::Users)
                     || changes.is_about(Topic::Settings)
@@ -40,6 +42,7 @@ impl Feed {
             }
 
             Self::Object(name) => is_everyones || changes.touches(name),
+            Self::Lights => is_everyones || changes.is_about(Topic::Lights),
             Self::Topic(topic) => changes.is_about(*topic) || changes.is_about(Topic::Units),
         }
     }

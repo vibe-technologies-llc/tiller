@@ -2,13 +2,15 @@ use gpui::{
     App, Context, Entity, IntoElement, Render, Role, SharedString, WeakEntity, Window, div,
     prelude::*, px,
 };
-use tiller_client::{Action, Channel, DashboardCard, Lamp, Session, ShownLight, Tint};
+use tiller_client::{Action, Channel, DashboardCard, Lamp, QuickLights, Session, ShownLight, Tint};
 
 use super::{fold, follow_what_there_is, grid, is_wide, old_tag};
 use crate::{
     connection::{Answer, Connection, Feed, Watch},
+    desk::Desk,
     ui::{
         controls::Controls,
+        pages::lights::QuickStrips,
         parts::{
             button::Button,
             card::Card,
@@ -31,6 +33,8 @@ pub struct LightsCard {
     shared: Watch<Option<SharedString>>,
     is_old: Watch<bool>,
     pub rows: Vec<Kept<LampRow>>,
+    strips: Entity<QuickStrips>,
+    has_strips: Watch<bool>,
 }
 
 pub struct LampRow {
@@ -56,7 +60,7 @@ struct Part {
 }
 
 impl LightsCard {
-    pub fn new(controls: Controls, cx: &mut Context<Self>) -> Self {
+    pub fn new(controls: Controls, desk: &Entity<Desk>, cx: &mut Context<Self>) -> Self {
         let connection = &controls.connection;
 
         Self {
@@ -66,6 +70,10 @@ impl LightsCard {
                 session.known().old_since.is_some()
             }),
             rows: Vec::new(),
+            strips: cx.new(|cx| QuickStrips::new(&controls, desk, cx)),
+            has_strips: Watch::new(connection, Feed::Lights, cx, |session| {
+                QuickLights::of(session).is_some()
+            }),
             controls,
         }
     }
@@ -330,6 +338,15 @@ impl Render for LightsCard {
             .said_once(self.shared.get().clone())
             .when(*self.is_old.get(), |card| card.tool(old_tag(skin)))
             .children(rows)
+            .when(*self.has_strips.get(), |card| {
+                card.child(
+                    div()
+                        .when(!self.rows.is_empty(), |strips| {
+                            strips.pt(px(16.0)).border_t_1().border_color(skin.border)
+                        })
+                        .child(self.strips.clone()),
+                )
+            })
     }
 }
 

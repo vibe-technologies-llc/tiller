@@ -6,6 +6,7 @@ mod dashboard;
 mod editor;
 mod files;
 mod history;
+mod lights;
 mod machine;
 mod mesh;
 mod queue;

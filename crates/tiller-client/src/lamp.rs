@@ -269,7 +269,7 @@ impl Tint {
         glow(self.color(false)).unwrap_or_default()
     }
 
-    fn color(self, has_white: bool) -> LightColor {
+    pub(crate) fn color(self, has_white: bool) -> LightColor {
         LightColor::from(match self {
             Self::White if has_white => [0.0, 0.0, 0.0, 1.0],
             Self::White => [1.0, 1.0, 1.0, 0.0],

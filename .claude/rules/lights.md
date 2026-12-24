@@ -12,6 +12,14 @@ paths:
   - "crates/tiller-server/src/components/wled.rs"
   - "crates/tiller-server/tests/server/printer/lights.rs"
   - "crates/tiller-server/tests/server/printer/pretend_wled.rs"
+  - "crates/tiller-client/src/lights.rs"
+  - "crates/tiller-client/src/lights/**"
+  - "crates/tiller-client/src/session/lights.rs"
+  - "crates/tiller-client/tests/client/lights.rs"
+  - "crates/tiller-web/src/pages/lights.rs"
+  - "crates/tiller-web/src/pages/lights/**"
+  - "crates/tiller-desktop/src/ui/pages/lights.rs"
+  - "crates/tiller-desktop/src/ui/pages/lights/**"
   - "docs/lights.md"
 ---
 
@@ -89,3 +97,25 @@ and no print waits for a light.
 - **Every call answers the whole `LightsStatus`**, and `notify_tiller_lights_changed` carries it at most once in `told_every`.
 - Settings of a strip that is gone stay until `tiller.lights.forget_strip`.
 - **`machine.wled.*` is Moonraker's**, from `components/wled.py`, there only with a `[wled]`. Neither Mainsail nor Fluidd has a page for it: their light panels send `SET_LED`.
+
+## The page
+
+- **A page of its own, `Page::Lights`, its link only where there is a strip** (`Page::is_offered`) or while somebody is at it. Set up once, it needs room a card on the
+  dashboard has not, and most printers have no strip. The navigation asks once per connection, only a server with the component `tiller`, and `overview_only` never does.
+  Opened without a strip, by its address, the page says what would put one there; on a stock Moonraker or an older `tillerd`, that the server has none.
+- **The card Lights of the dashboard has the strips below Klipper's own lights** (`QuickLights`): one switch each, following again, the scenes. No card of its own, and nothing
+  without a strip. The same LEDs may be in the card twice, as Klipper's light and as a strip, so the heading says what the switch of a strip does.
+- **The switch comes first**: a strip with nothing but `is_used` works. Dividing, looks and scenes are behind "Set up", "Change" and "New scene", and open in place of the lists.
+- **A strip is drawn from the answer, a draft with `picture_of`** (`StripPicture`), asking nobody. `laid_out(width)` breaks it into rows of whole cells for both apps, so 300 lights
+  fit in 296 px. A part is marked under its lights by its number, by its name where there is room, and told in words below. No colour is the only sign of anything.
+- **Nothing on the page moves**, in either app. A strip on Klipper's pins stands still itself, a WLED's pixels in the status are a still picture, and whatever moved here would
+  be out of step with the light. That it breathes, blinks or runs is told in words. So there is nothing to stop for reduced motion, and an unchanged strip is not drawn again.
+- **A draft is in the `Session`** (`Draft`), not in the view: it outlives leaving the page and a lost link, and only "Discard" and "Keep" end it. Edits are `LightsEdit`, no `Action`s. What
+  another app keeps meanwhile is told and not merged.
+- **A preview (`Trial`) is what we want shown and what the server has taken**, one call at a time and always the newest. A second press, closing, leaving, another deed and a lost link end it.
+  The page says "the lights show this" only once it was answered, and that it is over only by a status read after our last answer, since `notify_tiller_lights_changed` may be from before.
+- **The website ends it on `beforeunload`, and on `pagehide` for browsers without the former**: Firefox no longer writes to a socket at `pagehide`. The desktop app that is quit, and a browser
+  that is killed, leave it to run out.
+- **What `StripFollows` is, is said with how long it lasts.** A press on a strip on Klipper's pins while the printer heats says that the strip waits, or it would look lost.
+- **Only what cannot work is refused**: turning a strip on or off and forgetting it need only that it is known, a colour that it is there and turned on. Nothing is refused for a print.
+- The phones have no page yet (`mobile.md`).

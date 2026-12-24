@@ -5,6 +5,7 @@ mod dashboard;
 mod editors;
 mod files;
 mod found;
+mod lights;
 mod machine;
 mod queue;
 mod sensors;
@@ -98,6 +99,7 @@ pub struct Showcase {
     charts: [Entity<BarChart>; 3],
     changed_lines: Entity<ChangedLines>,
     knobs: Entity<Knobs>,
+    lights: lights::StripsOfLights,
     log: Entity<Log>,
     command: Entity<CommandField>,
     lines: Vec<ConsoleEntry>,
@@ -203,6 +205,7 @@ impl Showcase {
             list,
             charts: Self::charts(cx),
             knobs: cameras::knobs(window, cx),
+            lights: lights::StripsOfLights::new(window, cx),
             changed_lines: cx.new(|cx| {
                 let label = ShownChange::label_of("printer.cfg");
 
@@ -725,6 +728,7 @@ impl Render for Showcase {
             .child(updates::updates(skin))
             .child(timelapse::timelapse(skin))
             .child(cameras::cameras(&self.knobs, skin))
+            .child(self.lights.card())
             .children(of_the_settings)
             .child(self.console(cx))
             .child(progresses())

@@ -83,7 +83,7 @@ impl Dashboard {
         let spool = cx.new(|cx| SpoolCardView::new(controls.clone(), cx));
         let moves = cx.new(|cx| MoveCard::new(controls, cx));
         let outputs = cx.new(|cx| OutputsCard::new(controls.clone(), cx));
-        let lights = cx.new(|cx| LightsCard::new(controls.clone(), cx));
+        let lights = cx.new(|cx| LightsCard::new(controls.clone(), desk, cx));
         let macros = cx.new(|cx| MacrosCard::new(controls.clone(), desk.clone(), cx));
 
         Self {

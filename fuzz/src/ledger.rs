@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use serde_json::Value;
 use tiller_client::{Action, Session};
 
-const ONLY_READS: [&str; 49] = [
+const ONLY_READS: [&str; 50] = [
     "access.get_api_key",
     "access.get_user",
     "access.login",
@@ -47,6 +47,7 @@ const ONLY_READS: [&str; 49] = [
     "tiller.cameras.list",
     "tiller.cameras.options",
     "tiller.files.check",
+    "tiller.lights.status",
     "tiller.macros.look",
     "tiller.notices.list",
     "tiller.power.waiting",
@@ -150,6 +151,7 @@ impl Ledger {
             Action::Update(_) => self.may_write("machine.update."),
             Action::Users(_) => self.may_write("access."),
             Action::Receiver(_) => self.may_write("tiller.notices."),
+            Action::Lights(_) => self.may_write("tiller.lights."),
             Action::Spool(_) => self.may_write("server.spoolman.post_spool_id"),
 
             Action::SaveConfig => {

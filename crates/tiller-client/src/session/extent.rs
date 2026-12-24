@@ -74,6 +74,7 @@ impl Session {
 
     pub(super) fn learn_what_is_served(&mut self) {
         self.learn_whether_spools_are_served();
+        self.learn_whether_lights_are_served();
         self.learn_whether_sensors_are_served();
         self.read_the_receivers();
     }

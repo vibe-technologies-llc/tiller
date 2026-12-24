@@ -6,8 +6,8 @@ use arbitrary::Unstructured;
 use libfuzzer_sys::fuzz_target;
 use serde_json::Value;
 use tiller_client::{
-    Action, Axis, Credential, Depth, FilePath, Homing, MacroArgument, MeshDeed, Phase, ProbeWay,
-    Reach, Session, SessionOptions,
+    Action, Axis, Credential, Depth, FilePath, Homing, LightsEdit, LightsKey, LightsSubject,
+    MacroArgument, MeshDeed, Phase, ProbeWay, Reach, Session, SessionOptions,
 };
 use tiller_fuzz::{
     Ledger, a_notification, a_reply, recorded_reply, some_number, some_text, views_of,
@@ -118,7 +118,7 @@ impl Run {
         let session = &mut self.session;
         let folder = FilePath::gcodes();
 
-        match input.int_in_range(0..=15)? {
+        match input.int_in_range(0..=18)? {
             0 => session.read_prints(Reach::newest(input.int_in_range(0..=200)?)),
             1 => session.read_files(&folder, Depth::Here),
             2 => session.read_queue(),
@@ -134,6 +134,20 @@ impl Run {
             12 => session.leave_the_camera_settings(),
             13 => session.look_up_print(&some_text(input)?),
             14 => session.try_the_encoders_again(),
+            15 => session.read_lights(),
+
+            16 => {
+                let subject = made_up_subject(input)?;
+
+                session.open_the_lights(&subject);
+            }
+
+            17 => {
+                let edit = made_up_edit(input)?;
+
+                session.edit_the_lights(edit);
+            }
+
             _ => session.look_for_presets_elsewhere(),
         }
 
@@ -255,6 +269,30 @@ fn credential(input: &mut Unstructured<'_>) -> arbitrary::Result<Credential> {
             username: "ok".to_owned(),
             password: "password".to_owned(),
         },
+    })
+}
+
+fn made_up_subject(input: &mut Unstructured<'_>) -> arbitrary::Result<LightsSubject> {
+    Ok(match input.int_in_range(0..=4)? {
+        0 => LightsSubject::Stages,
+        1 => LightsSubject::Scene(None),
+        2 => LightsSubject::Scene(Some("Evening".to_owned())),
+        3 => LightsSubject::Strip("wled desk".to_owned()),
+        _ => LightsSubject::Strip("neopixel case".to_owned()),
+    })
+}
+
+fn made_up_edit(input: &mut Unstructured<'_>) -> arbitrary::Result<LightsEdit> {
+    let key = *input.choose(&LightsKey::ALL)?;
+
+    Ok(match input.int_in_range(0..=7)? {
+        0 => LightsEdit::Progress(some_number(input)?),
+        1 => LightsEdit::Pick(input.arbitrary()?),
+        2 | 3 => LightsEdit::Add,
+        4 => LightsEdit::Remove,
+        5 => LightsEdit::Put(key, some_number(input)?),
+        6 => LightsEdit::Choose(key, input.int_in_range(0..=8)?),
+        _ => LightsEdit::Write(key, some_text(input)?),
     })
 }
 

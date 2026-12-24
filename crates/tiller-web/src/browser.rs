@@ -4,6 +4,11 @@ mod clock;
 #[cfg(test)]
 #[path = "browser/still_clock.rs"]
 mod clock;
+#[cfg(not(test))]
+mod closing;
+#[cfg(test)]
+#[path = "browser/never_closing.rs"]
+mod closing;
 mod door;
 #[cfg(not(test))]
 mod errand;
@@ -47,6 +52,7 @@ use web_sys::{
 pub use self::{
     calling::{Called, WebRtcCall, plays_webrtc},
     clock::{seconds_east, since_the_epoch, uptime, wake_after},
+    closing::on_closing,
     door::ask_at_the_door,
     errand::begin,
     film::{FilmAddress, read_a_part, whole_film},

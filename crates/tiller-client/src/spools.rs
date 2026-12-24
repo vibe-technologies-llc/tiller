@@ -7,7 +7,6 @@ mod reason;
 mod spool;
 mod store;
 
-pub(crate) use self::store::Reading as SpoolsReading;
 pub use self::{
     card::SpoolCard,
     deed::SpoolDeed,
@@ -16,3 +15,4 @@ pub use self::{
     spool::ShownSpool,
     store::Spools,
 };
+pub(crate) use self::{colour::named as name_of_a_colour, store::Reading as SpoolsReading};

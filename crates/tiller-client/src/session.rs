@@ -4,6 +4,7 @@ mod computer;
 mod extent;
 mod introduction;
 mod keeping;
+mod lights;
 mod lights_asked;
 mod own_deeds;
 mod pending;
@@ -59,9 +60,10 @@ use self::{
 pub(crate) use self::{introduction::is_about_who_we_are, own_deeds::OwnDeeds};
 use crate::{
     Action, Answer, CallError, CallId, Cameras, Changes, Computer, Console, Depth, FilePath, Files,
-    KlipperSetup, Klippy, Light, Likeness, Notice, Offer, PriceChange, PrintHistory, PrintQueue,
-    Printer, Question, QueueReason, QueueWork, Reach, Reason, Receivers, Sensors, SessionError,
-    SessionOptions, Settings, Spools, TemperatureHistory, Ticket, Timelapse, Topic, Updates, Ways,
+    KlipperSetup, Klippy, Light, Lights, Likeness, Notice, Offer, PriceChange, PrintHistory,
+    PrintQueue, Printer, Question, QueueReason, QueueWork, Reach, Reason, Receivers, Sensors,
+    SessionError, SessionOptions, Settings, Spools, TemperatureHistory, Ticket, Timelapse, Topic,
+    Updates, Ways,
     action::Order,
     console::Origin,
     file_check::{AskedCheck, FollowedCheck},
@@ -149,6 +151,7 @@ pub struct Session {
     timelapse: Timelapse,
     cameras: Cameras,
     spools: Spools,
+    lights: Lights,
     sensors: Sensors,
     receivers: Receivers,
     pub(crate) accounts: Accounts,
@@ -278,6 +281,7 @@ impl Session {
             timelapse: Timelapse::default(),
             cameras: Cameras::default(),
             spools: Spools::default(),
+            lights: Lights::default(),
             sensors: Sensors::new(options.history),
             receivers: Receivers::default(),
             accounts: Accounts::default(),
@@ -555,6 +559,7 @@ impl Session {
                 | Pending::PutAside { caller }
                 | Pending::Camera { caller, .. }
                 | Pending::Update { caller, .. }
+                | Pending::Lights { caller, .. }
                 | Pending::Spool { caller } => {
                     self.settle(id, caller, Err(CallError::Lost));
                 }
@@ -586,7 +591,10 @@ impl Session {
                     self.settle(ticket, caller, Err(CallError::Lost));
                 }
 
-                Pending::Own(_) | Pending::FileTask { .. } | Pending::CameraErrand => {}
+                Pending::Own(_)
+                | Pending::FileTask { .. }
+                | Pending::LightsPreview
+                | Pending::CameraErrand => {}
             }
         }
 
@@ -605,6 +613,7 @@ impl Session {
         self.lose_the_timelapse();
         self.lose_the_cameras();
         self.change_spools(Spools::lost);
+        self.change_lights(Lights::lost);
         self.change_sensors(Sensors::lost);
         self.change_receivers(Receivers::lost);
         self.settings.lost();
@@ -646,6 +655,7 @@ impl Session {
         self.follow_what_is_unknown_about_the_updates();
         self.look_at_what_has_settled_in_a_camera();
         self.look_at_what_has_settled_in_spoolman();
+        self.look_whether_the_preview_lasts();
     }
 
     pub fn next_tick(&self) -> Option<Duration> {
@@ -660,14 +670,15 @@ impl Session {
             _ => None,
         };
 
-        let (updates, cameras, spools) = match self.phase {
+        let (updates, cameras, spools, lights) = match self.phase {
             Phase::Waiting | Phase::Live => (
                 self.updates.next_look(),
                 self.cameras.next_look(),
                 self.spools.next_look(),
+                self.lights.next_look(),
             ),
 
-            _ => (None, None, None),
+            _ => (None, None, None, None),
         };
 
         retry
@@ -677,6 +688,7 @@ impl Session {
             .chain(self.next_look_at_the_check())
             .chain(cameras)
             .chain(spools)
+            .chain(lights)
             .chain(self.elsewhere.quiet_at())
             .min()
     }
@@ -723,6 +735,7 @@ impl Session {
             Action::Camera(deed) => deed.offer(self),
             Action::Users(deed) => deed.offer(self),
             Action::Spool(deed) => deed.offer(self),
+            Action::Lights(deed) => deed.offer(self),
             Action::Receiver(deed) => deed.offer(self),
             Action::Settings(deed) => deed.offer(self),
             Action::Update(deed) => deed.offer(self),
@@ -809,6 +822,7 @@ impl Session {
             Order::Camera(deed) => self.work_on_the_cameras(deed),
             Order::Users(deed) => self.manage_users(deed),
             Order::Spool(deed) => self.choose_a_spool(&deed),
+            Order::Lights(deed) => self.work_on_the_lights(deed),
             Order::Receiver(deed) => self.work_on_the_receivers(deed, agreed_to.cloned()),
             Order::Settings(deed) => self.keep_a_setting(deed, agreed_to.cloned()),
 
@@ -1222,6 +1236,7 @@ impl Session {
             self.change_timelapse(Timelapse::try_again);
             self.change_cameras(Cameras::try_again);
             self.change_spools(Spools::try_again);
+            self.change_lights(Lights::try_again);
             self.change_sensors(Sensors::try_again);
             self.change_updates(Updates::try_again);
         }
@@ -1234,6 +1249,7 @@ impl Session {
         self.read_the_timelapse();
         self.read_the_cameras();
         self.read_the_spools();
+        self.read_the_lights();
         self.read_the_sensors();
         self.read_the_receivers();
         self.read_the_settings();
@@ -1533,6 +1549,14 @@ impl Session {
                 self.a_spool_was_chosen(id, caller, response.into_result());
             }
 
+            Some(Pending::Lights { keeps, caller }) => {
+                self.a_lights_deed_was_answered(id, keeps, caller, response.into_result());
+            }
+
+            Some(Pending::LightsPreview) => {
+                self.a_preview_was_answered(response.into_result());
+            }
+
             Some(Pending::Own(step)) => self.took(step, response.into_result()),
             None => {}
         }
@@ -1692,12 +1716,13 @@ impl Session {
                 self.heard_of_spoolman(now.spoolman_connected);
             }
 
+            Notification::LightsChanged { now } => self.heard_of_the_lights(*now),
+
             Notification::SensorsChanged { changed } => self.heard_of_the_sensors(&changed),
 
             Notification::UserCreated { .. } => self.users_changed(),
 
             Notification::AgentEvent { .. }
-            | Notification::LightsChanged { .. }
             | Notification::AnnouncementsChanged { .. }
             | Notification::AnnouncementDismissed { .. }
             | Notification::AnnouncementWoke { .. }
@@ -1834,6 +1859,7 @@ impl Session {
             Step::Cameras(reading) => self.took_the_cameras(&reading, answer),
             Step::Users => self.took_users(answer),
             Step::Spools(reading) => self.took_the_spools(&reading, answer),
+            Step::Lights => self.took_the_lights(answer),
             Step::Sensors(reading) => self.took_the_sensors(reading, answer),
             Step::Receivers => self.took_the_receivers(answer),
 

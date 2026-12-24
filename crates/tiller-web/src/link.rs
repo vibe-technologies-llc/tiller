@@ -10,8 +10,8 @@ use std::{collections::HashMap, time::Duration};
 use leptos::{prelude::*, task::spawn_local};
 use tiller_client::{
     Action, Answer, CallId, CommandLine, Credential, Depth, Editor, EditorWork, FilePath,
-    FilmProbe, LoginWall, Notice, Phase, PriceChange, Question, Reach, Session, SessionError,
-    SessionOptions, SetupHint, SigningIn, Ticket, Topic, Units,
+    FilmProbe, LightsEdit, LightsSubject, LoginWall, Notice, Phase, PriceChange, Question, Reach,
+    Session, SessionError, SessionOptions, SetupHint, SigningIn, Ticket, Topic, Units,
 };
 use tiller_protocol::{
     Secret, WEBSOCKET_PATH,
@@ -422,6 +422,30 @@ impl Link {
         self.turn(|line| line.session.read_cameras_again());
     }
 
+    pub fn read_lights(self) {
+        self.turn(|line| line.session.read_lights());
+    }
+
+    pub fn read_lights_again(self) {
+        self.turn(|line| line.session.read_lights_again());
+    }
+
+    pub fn open_the_lights(self, subject: &LightsSubject) {
+        self.turn(|line| line.session.open_the_lights(subject));
+    }
+
+    pub fn edit_the_lights(self, edit: LightsEdit) {
+        self.turn(|line| line.session.edit_the_lights(edit));
+    }
+
+    pub fn close_the_lights(self) {
+        self.turn(|line| line.session.close_the_lights());
+    }
+
+    pub fn leave_the_lights(self) {
+        self.turn(|line| line.session.leave_the_lights());
+    }
+
     pub fn read_spools(self) {
         self.turn(|line| line.session.read_spools());
     }
@@ -519,6 +543,7 @@ impl Link {
             line.session.look_at_the_updates_again();
             line.session.look_at_the_cameras_again();
             line.session.look_at_the_spools_again();
+            line.session.look_at_the_lights_again();
 
             if line.keeper.doubted(uptime()) == Some(Duty::Probe) {
                 line.probe();

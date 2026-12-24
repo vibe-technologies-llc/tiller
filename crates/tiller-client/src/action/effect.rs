@@ -19,6 +19,7 @@ impl Session {
             Action::Camera(deed) => deed.effect(self),
             Action::Users(deed) => deed.effect(self),
             Action::Spool(deed) => deed.effect(self),
+            Action::Lights(deed) => deed.effect(self),
             Action::Receiver(deed) => deed.effect(self),
             Action::Settings(deed) => deed.effect(self),
             Action::Update(deed) => deed.effect(self),

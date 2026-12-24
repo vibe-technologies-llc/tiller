@@ -77,7 +77,7 @@ impl DashboardCard {
             Self::Camera => session.cameras().has_one_that_is_on(),
             Self::Spool => session.spools().is_served(),
             Self::Outputs => !Output::all(session).is_empty(),
-            Self::Lights => !Lamp::all(session).is_empty(),
+            Self::Lights => !Lamp::all(session).is_empty() || session.lights().has_strips(),
             Self::Macros => !MacroList::all(session).is_empty(),
             Self::Print | Self::ExtrudeAndTune | Self::Temperatures | Self::Moves => true,
         }

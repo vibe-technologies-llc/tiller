@@ -107,6 +107,9 @@ pub enum PrinterAction {
     Spool {
         deed: PrinterSpoolDeed,
     },
+    Lights {
+        deed: Arc<CarriedDeed>,
+    },
     Receiver {
         deed: PrinterReceiverDeed,
     },
@@ -201,6 +204,7 @@ impl PrinterAction {
             | Self::Camera { .. }
             | Self::Users { .. }
             | Self::Spool { .. }
+            | Self::Lights { .. }
             | Self::Receiver { .. }
             | Self::Settings { .. }
             | Self::Update { .. } => Vec::new(),
@@ -304,7 +308,7 @@ impl PrinterAction {
             Self::Camera { deed } => return deed.action(session),
             Self::Spool { deed } => Action::Spool(deed.into()),
             Self::Receiver { deed } => deed.action(),
-            Self::Users { deed } => deed.action(),
+            Self::Users { deed } | Self::Lights { deed } => deed.action(),
             Self::Heat { name, targets } => extras::heat(&name, &targets),
             Self::Settings { deed } => deed.action(),
             Self::Update { deed } => Action::Update(deed.into()),
@@ -382,6 +386,10 @@ impl From<Action> for PrinterAction {
 
             Action::Spool(deed) => Self::Spool { deed: deed.into() },
             Action::Receiver(deed) => Self::Receiver { deed: deed.into() },
+            Action::Lights(deed) => Self::Lights {
+                deed: CarriedDeed::holding(Action::Lights(deed)),
+            },
+
             Action::Users(deed) => Self::Users {
                 deed: CarriedDeed::holding(Action::Users(deed)),
             },
@@ -460,9 +468,9 @@ impl From<LightColor> for PrinterColor {
 #[cfg(test)]
 mod tests {
     use tiller_client::{
-        CameraDeed, Clock, FilePath, FileWork, MachineDeed, MeshDeed, Preset, QueueWork,
-        ReceiverDeed, SessionOptions, SettingsDeed, SetupWork, ShownKey, SpoolDeed, TimelapseDeed,
-        UnitChoice, UpdateDeed, UserForm, UsersCard,
+        CameraDeed, Clock, FilePath, FileWork, LightsDeed, MachineDeed, MeshDeed, Preset,
+        QueueWork, ReceiverDeed, SessionOptions, SettingsDeed, SetupWork, ShownKey, SpoolDeed,
+        TimelapseDeed, UnitChoice, UpdateDeed, UserForm, UsersCard,
     };
     use tiller_protocol::calls::server::ClientKind;
 
@@ -591,6 +599,7 @@ mod tests {
             Action::Update(UpdateDeed::Everything),
             Action::Heat(preset),
             clock.action(),
+            Action::Lights(LightsDeed::Keep),
             Action::Spool(SpoolDeed::TakeAway),
             Action::Spool(SpoolDeed::Choose {
                 id: 2,

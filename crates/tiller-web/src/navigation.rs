@@ -13,13 +13,20 @@ use crate::{
 #[component]
 pub fn Navigation() -> impl IntoView {
     let router = expect_context::<Router>();
-    let warned = expect_link().follow(Feed::Printer, MachineNote::mark);
+    let link = expect_link();
+    let warned = link.follow(Feed::Printer, MachineNote::mark);
+
+    let has_lights = link.follow(Feed::Lights, |session| Page::Lights.is_offered(session));
+    let is_shown = move |page: Page| page != Page::Lights || has_lights.get() || router.is_at(page);
+
+    link.read_lights();
 
     let links = Page::ALL.map(|page| {
         view! {
             <a
                 class="nav-link"
                 class:is-in-the-menu=!Page::MOST_USED.contains(&page)
+                hidden=move || !is_shown(page)
                 href=Route::path_to(page)
                 aria-current=move || router.is_at(page).then_some("page")
             >
@@ -34,6 +41,7 @@ pub fn Navigation() -> impl IntoView {
         Page::ALL
             .into_iter()
             .filter(|page| !Page::MOST_USED.contains(page))
+            .filter(move |page| is_shown(*page))
     };
     let items = move || {
         others()

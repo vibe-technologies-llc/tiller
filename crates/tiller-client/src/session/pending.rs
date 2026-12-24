@@ -68,6 +68,11 @@ pub enum Pending {
     Spool {
         caller: Box<dyn Settle>,
     },
+    Lights {
+        keeps: bool,
+        caller: Box<dyn Settle>,
+    },
+    LightsPreview,
     Receiver {
         ticket: i64,
         deed: ReceiverDeed,
@@ -122,6 +127,7 @@ pub enum Step {
     Updates(UpdatesReading),
     Cameras(CameraReading),
     Spools(SpoolsReading),
+    Lights,
     Sensors(SensorReading),
     Receivers,
     Users,
@@ -166,6 +172,7 @@ impl Step {
                 | Self::Cameras(_)
                 | Self::Users
                 | Self::Spools(_)
+                | Self::Lights
                 | Self::Sensors(_)
                 | Self::Receivers
         )

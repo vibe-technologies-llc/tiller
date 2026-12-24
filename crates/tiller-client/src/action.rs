@@ -16,9 +16,10 @@ pub use self::{
     offer::{Offer, Question, Reason},
 };
 use crate::{
-    CameraDeed, Channel, FileWork, LightColor, MachineDeed, MeshDeed, Phase, Preset, Printer,
-    QueueWork, ReceiverDeed, SettingsDeed, SettingsReason, SetupWork, SpoolDeed, TimelapseDeed,
-    UpdateDeed, UserDeed, Warmth, file_check::AskedCheck, format, printer::file_name,
+    CameraDeed, Channel, FileWork, LightColor, LightsDeed, MachineDeed, MeshDeed, Phase, Preset,
+    Printer, QueueWork, ReceiverDeed, SettingsDeed, SettingsReason, SetupWork, SpoolDeed,
+    TimelapseDeed, UpdateDeed, UserDeed, Warmth, file_check::AskedCheck, format,
+    printer::file_name,
 };
 
 const MILLIMETRES_A_MINUTE: f64 = 60.0;
@@ -92,6 +93,7 @@ pub enum Action {
     Timelapse(TimelapseDeed),
     Camera(CameraDeed),
     Spool(SpoolDeed),
+    Lights(LightsDeed),
     Receiver(ReceiverDeed),
     Users(UserDeed),
     RestartKlipper,
@@ -139,6 +141,7 @@ pub(crate) enum Order {
     Timelapse(TimelapseDeed),
     Camera(CameraDeed),
     Spool(SpoolDeed),
+    Lights(LightsDeed),
     Receiver(ReceiverDeed),
     Users(UserDeed),
     RestartKlipper,
@@ -224,6 +227,7 @@ impl Action {
             Self::Camera(deed) => deed.label().to_owned(),
             Self::Users(deed) => deed.label().to_owned(),
             Self::Spool(deed) => deed.label().to_owned(),
+            Self::Lights(deed) => deed.label(),
             Self::Receiver(deed) => deed.label().to_owned(),
             Self::RestartKlipper => "Restart Klipper".to_owned(),
             Self::RestartFirmware => "Restart firmware".to_owned(),
@@ -272,6 +276,7 @@ impl Action {
             Self::Camera(deed) => Order::Camera(deed.clone()),
             Self::Users(deed) => Order::Users(deed.clone()),
             Self::Spool(deed) => Order::Spool(deed.clone()),
+            Self::Lights(deed) => Order::Lights(deed.clone()),
             Self::Receiver(deed) => Order::Receiver(deed.clone()),
             Self::Mesh(deed) => Order::Gcode(deed.script(printer)?),
             Self::SetUp(work) => Order::SetUp(work.clone()),
@@ -365,6 +370,7 @@ impl Action {
                 | Self::Camera(_)
                 | Self::Users(_)
                 | Self::Spool(_)
+                | Self::Lights(_)
                 | Self::Receiver(_)
                 | Self::Settings(_)
                 | Self::Update(_)
@@ -481,6 +487,7 @@ impl Action {
             | Self::Camera(_)
             | Self::Users(_)
             | Self::Spool(_)
+            | Self::Lights(_)
             | Self::Receiver(_)
             | Self::Heat(_)
             | Self::Settings(_)

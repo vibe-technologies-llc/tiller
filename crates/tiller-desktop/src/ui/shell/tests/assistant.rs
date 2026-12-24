@@ -17,10 +17,11 @@ const LONG_ENOUGH_TO_LAPSE: Duration = Duration::from_secs(46);
 const UNTIL_QUESTIONS_COUNT_ANEW: Duration = Duration::from_secs(301);
 const SECONDS_UNTIL_AN_ANSWER: usize = 15;
 const PRINTER: &str = "Printer 0";
-const ONLY_READS: [&str; 14] = [
+const ONLY_READS: [&str; 15] = [
     "tiller.access.prove_identity",
     "tiller.cameras.list",
     "tiller.files.check",
+    "tiller.lights.status",
     "tiller.macros.look",
     "tiller.power.waiting",
     "server.",

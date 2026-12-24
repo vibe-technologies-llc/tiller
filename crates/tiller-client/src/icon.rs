@@ -71,6 +71,7 @@ icons! {
     ToFront = "to-front",
     ToEnd = "to-end",
     Timelapse = "timelapse",
+    Lights = "lights",
     Play = "play",
     Across = "across",
     Seen = "seen",
@@ -100,6 +101,7 @@ impl From<Page> for Icon {
             Page::Viewer => Self::Viewer,
             Page::Cameras => Self::Cameras,
             Page::Timelapse => Self::Timelapse,
+            Page::Lights => Self::Lights,
             Page::Machine => Self::Machine,
             Page::Settings => Self::Settings,
         }

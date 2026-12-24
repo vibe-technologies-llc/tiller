@@ -17,7 +17,7 @@ browser has every control someone in the native app has.
 - **State, words and numbers live in `tiller-client`**: what is shown, how a temperature or a duration
   reads, which actions are offered and why one is not, what a press sends. If two apps would hold the
   same `match`, it belongs there.
-- **`Page::ALL` is the list of pages** for all. A page added to one is added to the others, or an entry
+- **`Page::ALL` is the list of pages** for all. `Page::is_offered` leaves the lights out of a navigation where there is no strip (`lights.md`). A page added to one is added to the others, or an entry
   in the roadmap says which is missing.
 - **A view never builds G-code or JSON.** It asks `tiller-client` for the action.
 - **Every state is drawn**: not connected, Klipper starting, shut down with its reason, in error, ready,
