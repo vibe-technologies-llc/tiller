@@ -156,6 +156,7 @@ pub struct Head {
     pub is_from_cloudflare: bool,
     body_starts_at: usize,
     pub length: Option<u64>,
+    pub kind: Option<String>,
 }
 
 impl Head {
@@ -299,6 +300,10 @@ impl Request<'_> {
     }
 }
 
+pub fn is_fit_for_a_request(path: &str) -> bool {
+    path.starts_with('/') && path.bytes().all(|byte| byte.is_ascii_graphic())
+}
+
 pub fn beginning(
     address: &Address,
     method: &str,
@@ -306,7 +311,7 @@ pub fn beginning(
     own_heads: &str,
     pass: Option<&Secret>,
 ) -> Result<String, LinkError> {
-    if !path.starts_with('/') || !path.bytes().all(|byte| byte.is_ascii_graphic()) {
+    if !is_fit_for_a_request(path) {
         return Err(nothing_there(address, path));
     }
 
@@ -397,6 +402,7 @@ fn understand(read: &[u8], address: &Address) -> Result<Option<Head>, LinkError>
         is_from_cloudflare: header(SIGN_OF_CLOUDFLARE).is_some(),
         body_starts_at,
         length,
+        kind: header("content-type").map(str::to_owned),
     }))
 }
 

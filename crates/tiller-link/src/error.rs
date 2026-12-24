@@ -68,6 +68,10 @@ pub enum LinkError {
     TurnedDown { address: Address, status: u16 },
     #[error("the server at {address} has nothing at {path}")]
     NothingThere { address: Address, path: String },
+    #[error("the address of the camera at {host} cannot be asked")]
+    UnfitCameraAddress { host: String },
+    #[error("what {0} sends is no stream of pictures")]
+    NoPictures(Address),
     #[error("{words}")]
     RefusedInWords { address: Address, words: String },
 

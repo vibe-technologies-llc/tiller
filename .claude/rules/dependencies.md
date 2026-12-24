@@ -29,6 +29,7 @@ paths:
 | The `uuid` of a file or a camera | `uuid` | Moonraker's clients expect its form. Random, or from the name for a configured camera |
 | Archives | `zip` over `flate2` with `rust_backend` | `flate2` is named by `tiller-files` only to choose its backend |
 | Reading and encoding cameras | the program `ffmpeg` | Every binding links C libraries, and a program that crashes or hangs is only replaced |
+| Decoding H.264 in the desktop app | `rusty_h264-decoder` | Pure Rust, and gave the very pictures ffmpeg did on our streams. `openh264` builds C, `rust_h264` took three times as long |
 | D-Bus | `zbus` with `tokio` | Pure Rust. The `dbus` crate binds `libdbus` |
 | Local time in names, in the quiet time of notices, and in the desktop app | `jiff` | Pure Rust, reads the system's own zone. On Windows it carries the zones, which the system has in another form |
 | Spoolman's events in `tillerd` | `tokio-tungstenite` | The one `tiller-link` uses. `axum` brings an older one with it, for the server's side, and does not offer it to us |
@@ -48,7 +49,7 @@ paths:
 | Outgoing TLS | `rustls` with `ring` | `graviola` needs AES instructions a Pi 4 lacks; `aws-lc` is a heavier C build |
 | Whom outgoing TLS trusts | `webpki-roots` | The same on every system, with nothing Unix-only |
 
-- **A development build optimises only what the tests spend their time in**: hashing, RSA, templates, JSON, pictures,
+- **A development build optimises only what the tests spend their time in**: hashing, RSA, templates, JSON, pictures, H.264,
   `tiller-gcode` and `tiller-sim`, each named in the root `Cargo.toml`. Everything at `opt-level = 2` took three times as
   long to build. A crate joins the list when a profile of the tests shows it, measured both ways.
 - **The website is built for size, `tiller-gcode` in it for speed** (`profile.web.package`): 10 KB more, and a file of 100 MB opens in the

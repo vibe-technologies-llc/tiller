@@ -70,7 +70,10 @@ pub fn TileButtons(
         camera.with(|camera| {
             let camera = camera.as_ref().filter(|camera| camera.is_ours)?;
 
-            Some((Route::path_to_camera(&camera.uid), camera.name.clone()))
+            Some((
+                Route::path_to_camera(&camera.uid),
+                camera.settings_in_words(),
+            ))
         })
     });
 
@@ -90,8 +93,8 @@ pub fn TileButtons(
                 />
             })}
             <Snapshot camera />
-            {move || settings.get().filter(|_| !is_in_full).map(|(path, name)| view! {
-                <a class="button bare" href=path aria-label=format!("Settings of {name}")>
+            {move || settings.get().filter(|_| !is_in_full).map(|(path, spoken)| view! {
+                <a class="button bare" href=path aria-label=spoken>
                     <Glyph icon=Icon::Settings />
                     <span>{ShownCamera::SETTINGS}</span>
                 </a>

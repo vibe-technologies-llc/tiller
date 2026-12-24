@@ -45,6 +45,7 @@ pub struct Desk {
     connection: Option<Entity<Connection>>,
     is_setting_klipper_up: bool,
     editing: Option<Entity<Editing>>,
+    camera_set_up: Option<String>,
     problem: Option<Arc<LinkError>>,
     untold: Vec<Notice>,
     looking: Option<Looking>,
@@ -94,6 +95,7 @@ pub struct MovedPrinter {
 pub enum Departure {
     Page(Page),
     Setup,
+    Camera(String),
     Printer(Address),
     Removal(Address),
     Closing,
@@ -129,6 +131,7 @@ impl Desk {
             connection: None,
             is_setting_klipper_up: false,
             editing: None,
+            camera_set_up: None,
             problem: None,
             untold: unread.iter().map(settings_problem).collect(),
             looking: None,
@@ -541,6 +544,10 @@ impl Desk {
         self.is_setting_klipper_up
     }
 
+    pub fn camera_set_up(&self) -> Option<&str> {
+        self.camera_set_up.as_deref()
+    }
+
     pub fn window(&self) -> Option<WindowSize> {
         self.memory.preferences.window
     }
@@ -840,6 +847,13 @@ impl Desk {
         }
     }
 
+    pub fn open_a_camera(&mut self, uid: &str, cx: &mut Context<Self>) {
+        if self.lets_go(Departure::Camera(uid.to_owned()), cx) {
+            self.turn_to(Page::Cameras, cx);
+            self.camera_set_up = Some(uid.to_owned());
+        }
+    }
+
     pub fn open_page(&mut self, page: Page, cx: &mut Context<Self>) {
         if self.lets_go(Departure::Page(page), cx) {
             self.turn_to(page, cx);
@@ -885,6 +899,7 @@ impl Desk {
         match departure {
             Departure::Page(page) => self.open_page(page, cx),
             Departure::Setup => self.open_the_setup(cx),
+            Departure::Camera(uid) => self.open_a_camera(&uid, cx),
             Departure::Printer(address) => self.show(address, cx),
             Departure::Removal(address) => self.remove(&address, cx),
             Departure::Closing | Departure::Quitting => {}
@@ -893,6 +908,7 @@ impl Desk {
 
     fn turn_to(&mut self, page: Page, cx: &mut Context<Self>) {
         self.is_setting_klipper_up = false;
+        self.camera_set_up = None;
 
         if self.page() != page {
             self.memory.preferences.page = page;

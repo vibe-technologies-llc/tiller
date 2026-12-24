@@ -25,6 +25,7 @@ pub struct FieldOf<F> {
     pub example: &'static str,
     pub text: String,
     pub lettering: Lettering,
+    pub is_masked: bool,
     pub take: Take<F>,
 }
 
@@ -97,13 +98,15 @@ impl<F: Form> FormDialog<F> {
             example,
             text,
             lettering,
+            is_masked,
             take,
         }: FieldOf<F>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> (Entity<TextField>, Subscription) {
         let field = cx.new(|cx| {
-            let mut field = TextField::new(label, example, window, cx).lettering(lettering);
+            let field = TextField::new(label, example, window, cx).lettering(lettering);
+            let mut field = if is_masked { field.masked() } else { field };
 
             field.set_text(text, cx);
             field

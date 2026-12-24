@@ -128,6 +128,7 @@ impl Form for OwnTestForm {
             example: self.kind().example(),
             text: self.text().to_owned(),
             lettering: Lettering::Code,
+            is_masked: false,
             take: Box::new(Self::type_text),
         }]
     }

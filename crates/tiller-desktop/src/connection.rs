@@ -358,6 +358,27 @@ impl Connection {
 
         self.await_the_answer(SetupHint::PUTTING_ASIDE.to_owned(), sent, cx)
     }
+
+    pub fn read_cameras(&self) {
+        self.link.read_cameras();
+    }
+
+    pub fn read_cameras_again(&self) {
+        self.link.read_cameras_again();
+    }
+
+    pub fn set_up_a_camera(&self, uid: &str) {
+        self.link.set_up_a_camera(uid);
+    }
+
+    pub fn leave_the_camera_settings(&self) {
+        self.link.leave_the_camera_settings();
+    }
+
+    pub fn try_the_encoders_again(&self) {
+        self.link.try_the_encoders_again();
+    }
+
     pub fn read_timelapse(&self) {
         self.link.read_timelapse();
     }
@@ -409,6 +430,7 @@ impl Connection {
         self.link.look_at_the_computer_again();
         self.link.look_at_the_timelapse_again();
         self.link.look_at_the_updates_again();
+        self.link.look_at_the_cameras_again();
     }
 
     pub fn close_and_wait(&self) {

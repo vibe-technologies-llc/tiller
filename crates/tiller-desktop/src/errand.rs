@@ -3,7 +3,7 @@ use std::time::Duration;
 use gpui::{AsyncApp, Entity};
 use thiserror::Error;
 use tiller_client::{Reason, Session, ViewerError, format, with_token};
-use tiller_link::{Carry, Haul, LinkError, Load};
+use tiller_link::{Address, Carry, Haul, LinkError, Load};
 use tiller_protocol::{Secret, calls::access::GetOneShotToken};
 
 use crate::connection::{Asked, Connection};
@@ -47,12 +47,17 @@ impl From<&ErrandError> for ViewerError {
     }
 }
 
-pub async fn set_off(
+pub struct WayIn {
+    pub address: Address,
+    pub path: String,
+    pub pass: Option<Secret>,
+}
+
+pub async fn way_in(
     connection: &Entity<Connection>,
     path: String,
-    load: Load,
     cx: &mut AsyncApp,
-) -> Result<Carry, ErrandError> {
+) -> Result<WayIn, ErrandError> {
     let asked = connection.update(cx, |connection, _| ask_for_a_token(connection))?;
 
     let path = match asked {
@@ -65,11 +70,28 @@ pub async fn set_off(
         }
     };
 
-    let (address, pass) = connection.read_with(cx, |connection, _| {
+    Ok(connection.read_with(cx, |connection, _| {
         let (address, pass) = connection.is_answering_at();
 
-        (address.clone(), pass)
-    });
+        WayIn {
+            address: address.clone(),
+            path,
+            pass,
+        }
+    }))
+}
+
+pub async fn set_off(
+    connection: &Entity<Connection>,
+    path: String,
+    load: Load,
+    cx: &mut AsyncApp,
+) -> Result<Carry, ErrandError> {
+    let WayIn {
+        address,
+        path,
+        pass,
+    } = way_in(connection, path, cx).await?;
 
     Ok(Carry::start(Haul {
         address,

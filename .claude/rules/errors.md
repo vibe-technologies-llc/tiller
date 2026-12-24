@@ -11,7 +11,7 @@
   was not started, `SpoolmanError`, why a request was not passed on to Spoolman, with `SpoolmanTrouble`, why it gave no
   answer, `MqttError`, why nothing went to or came from the broker, `BeaconError`, why the printer is not announced, `SensorTrouble`, why a sensor gave no value, `TimelapseError`, why a frame or a video was not made, `UpdateError`, why something was not updated, `ApartError`, why a file was not checked or a macro not tried out, `ImportError`, why nothing was brought from a Moonraker, and `RegistryError`, a mistake in our own wiring. `tiller-client` has `CloudflareError` beside
   `SessionError`, for a sign-in that did not come about, and `ViewerError`, why a file's toolpaths cannot be seen. `tiller-desktop` has
-  `ErrandError`, why a file was not fetched or sent.
+  `ErrandError`, why a file was not fetched or sent, and `PictureTrouble`, why a camera shows nothing.
 - `FirmwareError` in `tiller-firmware` is why what runs the printer did not answer, in Moonraker's words. `KlippyError` in `tiller-klippy` is
   what went wrong at Klipper's socket, with the former among it.
 - `ToolError` in `tiller-machine` is why `git`, `pip`, `apt-get` or PackageKit did not do what they were asked, or a repository is not touched.

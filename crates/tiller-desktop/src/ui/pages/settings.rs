@@ -1,7 +1,7 @@
 mod assistant_card;
 mod checks;
 mod clients;
-mod form_dialog;
+pub(super) mod form_dialog;
 mod own_tests;
 mod presets;
 mod theme_editor;

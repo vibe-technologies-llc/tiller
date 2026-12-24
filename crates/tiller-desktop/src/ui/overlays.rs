@@ -5,7 +5,6 @@ use gpui::{
 use tiller_client::{Notice, Notices};
 
 use crate::ui::{
-    keys::{self, DIALOG},
     parts::{
         button::Button,
         icon::Icon,
@@ -15,6 +14,7 @@ use crate::ui::{
 };
 
 const DIALOG_WIDTH: f32 = 440.0;
+const WIDE_DIALOG_WIDTH: f32 = 1600.0;
 const TOAST_WIDTH: f32 = 400.0;
 
 pub struct Overlays {
@@ -22,12 +22,29 @@ pub struct Overlays {
     notices: Notices,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Room {
+    #[default]
+    ForWords,
+    ForAPicture,
+}
+
 struct Dialog {
     title: SharedString,
+    room: Room,
     body: AnyView,
     inside: FocusHandle,
     scroll: ScrollHandle,
     opened_from: Option<FocusHandle>,
+}
+
+impl Room {
+    fn width(self) -> f32 {
+        match self {
+            Self::ForWords => DIALOG_WIDTH,
+            Self::ForAPicture => WIDE_DIALOG_WIDTH,
+        }
+    }
 }
 
 impl Overlays {
@@ -56,6 +73,29 @@ impl Overlays {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.open_with(Room::ForWords, title, body, first, window, cx);
+    }
+
+    pub fn open_wide(
+        &mut self,
+        title: impl Into<SharedString>,
+        body: impl Into<AnyView>,
+        first: &FocusHandle,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.open_with(Room::ForAPicture, title, body, first, window, cx);
+    }
+
+    fn open_with(
+        &mut self,
+        room: Room,
+        title: impl Into<SharedString>,
+        body: impl Into<AnyView>,
+        first: &FocusHandle,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let opened_from = match self.dialog.take() {
             Some(replaced) => replaced.opened_from,
             None => window.focused(cx),
@@ -63,6 +103,7 @@ impl Overlays {
 
         self.dialog = Some(Dialog {
             title: title.into(),
+            room,
             body: body.into(),
             inside: cx.focus_handle(),
             scroll: ScrollHandle::new(),
@@ -143,17 +184,13 @@ impl Overlays {
                         .id("dialog")
                         .debug_selector(|| "dialog".to_owned())
                         .track_focus(&dialog.inside)
-                        .key_context(DIALOG)
                         .role(Role::Dialog)
                         .aria_label(dialog.title.clone())
-                        .on_action(cx.listener(|overlays, _: &keys::Dismiss, window, cx| {
-                            overlays.close(window, cx);
-                        }))
                         .flex()
                         .flex_col()
                         .gap(px(12.0))
                         .w_full()
-                        .max_w(px(DIALOG_WIDTH))
+                        .max_w(px(dialog.room.width()))
                         .max_h_full()
                         .overflow_y_scroll()
                         .track_scroll(&dialog.scroll)

@@ -22,6 +22,7 @@ pub enum Shown {
     Page(Page),
     Setup,
     Editor,
+    Camera,
     Parts,
 }
 

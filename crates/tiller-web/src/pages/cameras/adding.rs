@@ -77,7 +77,7 @@ fn Offers() -> impl IntoView {
 
 #[component]
 pub fn OfferedLine(offered: OfferedCamera) -> impl IntoView {
-    let spoken = format!("Put on {}", offered.name);
+    let spoken = offered.in_words();
 
     view! {
         <li>

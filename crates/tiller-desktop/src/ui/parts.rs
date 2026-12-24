@@ -18,6 +18,7 @@ pub mod list;
 pub mod log;
 pub mod menu;
 pub mod number_field;
+pub mod option_list;
 pub mod picture;
 pub mod pictures;
 pub mod progress;

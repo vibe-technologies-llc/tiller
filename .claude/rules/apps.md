@@ -245,15 +245,20 @@ browser has every control someone in the native app has.
   `notify_webcams_changed`. After a lost link the list stays, and how a camera stands is "Not known". Reading a list starts no camera.
 - **`ShownCamera` is a camera as it is drawn**, ours and those of other streamers in the order of `server.webcams.list`: name, state, trouble,
   turn, the place of its snapshot and its `CameraFeed`, which says what to open or, in words with a link, why nothing is. An app only
-  brings the `Onlooker`: the host it came by, whether over https, and what it can play.
+  brings the `Onlooker`: the host it came by, whether over https, and what it can play. `plays_addresses` is for a browser, which loads what
+  an address names by itself.
 - **No credential goes to another host.** `CameraPlace` tells ours from elsewhere, takes `http` and `https` alone, and a relative
   address is ours only below a path of `[cameras.paths]`, else port 80 of the printer.
 - **Falling back is the onlooker's**: `give_up_the_video_of` one camera, for its trouble or since the picture never moved, and the feed
   becomes pictures with the reason. A changed setting and opening the page try the video again. In `Standing` a `trouble` while the camera
-  starts or is live means that only its video cannot be made.
+  starts or is live means that only its video cannot be made. `VideoHope` says when that is so: at once if it came while somebody watched, only
+  once it stays if it was there before, and never while a picture is seen. `VideoHope::MOVES_WITHIN` is how long a video may take to begin.
+- **`CameraStand` is how the picture itself stands**, and `ShownCamera::says` what is written in its place. A picture that breaks off is tried
+  again after `Backoff::for_a_picture`, for as long as somebody looks.
 - **`VideoPlayer` is the buffer as a state machine**: it takes what the socket says, the buffered range, the place and the time, and answers with one
   `VideoStep` after another. A new `begins` empties the buffer.
 - **`Berths` bounds the connections**: two streams and one still at a time for each host, first come first served. Whoever waits for a stream shows stills.
+  Only the website needs them, since a browser has few connections for a host.
 - **`CameraTurn` turns first and mirrors after**, as Mainsail does. A snapshot is saved unturned.
 - **`CameraSetup` is the page of one camera**: a few `CameraSetting`s, then `CameraFold`s, each with its `CameraKnob`, its bounds from
   `CameraOptions` and why it is refused. A choice that cannot be made stays in the list with its reason.

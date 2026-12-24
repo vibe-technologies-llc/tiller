@@ -226,6 +226,36 @@ impl Link {
         self.shared
             .change(|session, _| session.look_for_devices_again());
     }
+
+    pub fn read_cameras(&self) {
+        self.shared.change(|session, _| session.read_cameras());
+    }
+
+    pub fn read_cameras_again(&self) {
+        self.shared
+            .change(|session, _| session.read_cameras_again());
+    }
+
+    pub fn look_at_the_cameras_again(&self) {
+        self.shared
+            .change(|session, _| session.look_at_the_cameras_again());
+    }
+
+    pub fn set_up_a_camera(&self, uid: &str) {
+        self.shared
+            .change(|session, _| session.set_up_a_camera(uid));
+    }
+
+    pub fn leave_the_camera_settings(&self) {
+        self.shared
+            .change(|session, _| session.leave_the_camera_settings());
+    }
+
+    pub fn try_the_encoders_again(&self) {
+        self.shared
+            .change(|session, _| session.try_the_encoders_again());
+    }
+
     pub fn read_timelapse(&self) {
         self.shared.change(|session, _| session.read_timelapse());
     }

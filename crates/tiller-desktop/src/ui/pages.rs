@@ -1,5 +1,6 @@
 mod bed_mesh;
 mod calendar;
+mod cameras;
 mod console;
 mod dashboard;
 mod editor;
@@ -19,6 +20,8 @@ use gpui::{
 };
 use tiller_client::{Editor, Page, SetupHead, Tone};
 
+#[cfg(test)]
+pub use self::cameras::{LivePicture, Tile};
 #[cfg(test)]
 pub use self::dashboard::Draws;
 #[cfg(not(test))]
@@ -45,6 +48,7 @@ pub use self::setup::Setup;
 use self::setup::Setup;
 pub use self::{
     bed_mesh::{BedMap, BedMesh, BedSurface},
+    cameras::{Cameras, Knobs, OneCamera, face_of, offer_line},
     console::Console,
     dashboard::{Dashboard, arranged_card},
     editor::{Paper, Room as EditorRoom, no_text, saving_line},
@@ -83,6 +87,8 @@ enum Built {
     Settings(Entity<Settings>),
     BedMesh(Entity<BedMesh>),
     Timelapse(Entity<Timelapse>),
+    Cameras(Entity<Cameras>),
+    Camera(Entity<OneCamera>),
     Viewer(Entity<ViewerPage>),
     Editor(Entity<EditorPage>),
 }
@@ -115,6 +121,8 @@ impl Built {
             Self::Settings(settings) => settings.clone().into(),
             Self::BedMesh(bed_mesh) => bed_mesh.clone().into(),
             Self::Timelapse(timelapse) => timelapse.clone().into(),
+            Self::Cameras(cameras) => cameras.clone().into(),
+            Self::Camera(camera) => camera.clone().into(),
             Self::Viewer(viewer) => viewer.clone().into(),
             Self::Editor(editor) => editor.clone().into(),
         }
@@ -176,7 +184,9 @@ impl PageArea {
                     let (viewer, scroll) = (files_desk.viewer(), self.scroll.clone());
 
                     Built::Dashboard(
-                        cx.new(|cx| Dashboard::new(controls, &self.desk, viewer, scroll, cx)),
+                        cx.new(|cx| {
+                            Dashboard::new(controls, &self.desk, viewer, scroll, window, cx)
+                        }),
                     )
                 })
             }
@@ -247,6 +257,22 @@ impl PageArea {
                 self.files_desk.as_ref().map(|files_desk| {
                     Built::Timelapse(
                         cx.new(|cx| Timelapse::new(controls, &self.desk, files_desk, window, cx)),
+                    )
+                })
+            }
+
+            (Shown::Page(Page::Cameras), Some(controls)) => Some(Built::Cameras(
+                cx.new(|cx| Cameras::new(controls, &self.desk, window, cx)),
+            )),
+
+            (Shown::Camera, Some(controls)) => {
+                let uid = self.desk.read(cx).camera_set_up().map(str::to_owned);
+
+                uid.map(|uid| {
+                    let scroll = self.scroll.clone();
+
+                    Built::Camera(
+                        cx.new(|cx| OneCamera::new(controls, &self.desk, &uid, scroll, window, cx)),
                     )
                 })
             }
@@ -372,6 +398,22 @@ impl PageArea {
     }
 
     #[cfg(test)]
+    pub fn cameras(&self) -> Option<&Entity<Cameras>> {
+        match &self.page {
+            Some(Built::Cameras(cameras)) => Some(cameras),
+            _ => None,
+        }
+    }
+
+    #[cfg(test)]
+    pub fn camera(&self) -> Option<&Entity<OneCamera>> {
+        match &self.page {
+            Some(Built::Camera(camera)) => Some(camera),
+            _ => None,
+        }
+    }
+
+    #[cfg(test)]
     pub fn history(&self) -> Option<&Entity<History>> {
         match &self.page {
             Some(Built::History(history)) => Some(history),
@@ -389,6 +431,7 @@ impl Render for PageArea {
 
         let words = match self.shown {
             Shown::Page(page) => page.title(),
+            Shown::Camera => Page::Cameras.title(),
             Shown::Setup => SetupHead::TITLE,
             Shown::Editor => Editor::NAME,
             Shown::Parts => "Parts",
@@ -423,9 +466,13 @@ impl Render for PageArea {
                 Some(Built::Console(_)) => inside.min_h_full(),
                 Some(Built::Editor(_)) => inside.h_full().min_h(px(LOWEST_EDITOR)),
 
-                Some(Built::Dashboard(_) | Built::Files(_) | Built::Queue(_) | Built::Setup(_)) => {
-                    inside
-                }
+                Some(
+                    Built::Dashboard(_)
+                    | Built::Files(_)
+                    | Built::Queue(_)
+                    | Built::Setup(_)
+                    | Built::Camera(_),
+                ) => inside,
 
                 _ => inside.child(title(words).pb(px(20.0))),
             })
@@ -458,6 +505,8 @@ fn shown_at(desk: &Desk) -> Shown {
         Shown::Editor
     } else if desk.is_setting_klipper_up() {
         Shown::Setup
+    } else if desk.camera_set_up().is_some() {
+        Shown::Camera
     } else {
         Shown::Page(desk.page())
     }
@@ -479,10 +528,10 @@ fn state_line(words: impl Into<SharedString>, tone: Tone, skin: Skin) -> Div {
         .child(div().min_w_0().child(words.into()))
 }
 
-fn title(words: impl Into<SharedString>) -> Div {
+fn title(words: impl IntoElement) -> Div {
     div()
         .text_size(px(22.0))
         .line_height(px(29.0))
         .font_weight(FontWeight::SEMIBOLD)
-        .child(words.into())
+        .child(words)
 }

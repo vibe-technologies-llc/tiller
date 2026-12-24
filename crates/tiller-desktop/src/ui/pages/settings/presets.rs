@@ -237,6 +237,7 @@ impl Form for PresetForm {
             example: Self::NAME_EXAMPLE,
             text: self.name().to_owned(),
             lettering: Lettering::Words,
+            is_masked: false,
             take: Box::new(Self::type_name),
         };
         let targets = self.heaters().enumerate().map(|(index, heater)| FieldOf {
@@ -244,6 +245,7 @@ impl Form for PresetForm {
             example: Self::LEFT_ALONE,
             text: self.target(index).to_owned(),
             lettering: Lettering::Figures,
+            is_masked: false,
             take: Box::new(move |form: &mut Self, text| form.type_target(index, text)),
         });
 

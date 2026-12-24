@@ -31,6 +31,7 @@ pub struct Choice {
     names: Vec<SharedString>,
     chosen: usize,
     refused: Option<SharedString>,
+    refused_ones: Vec<usize>,
     on_choose: OnChoose,
 }
 
@@ -49,6 +50,7 @@ impl Choice {
             names: names.into_iter().map(Into::into).collect(),
             chosen,
             refused: None,
+            refused_ones: Vec::new(),
             on_choose: Rc::new(on_choose),
         }
     }
@@ -56,6 +58,13 @@ impl Choice {
     pub fn refused(self, reason: Option<impl Into<SharedString>>) -> Self {
         Self {
             refused: reason.map(Into::into),
+            ..self
+        }
+    }
+
+    pub fn refused_ones(self, refused_ones: Vec<usize>) -> Self {
+        Self {
+            refused_ones,
             ..self
         }
     }
@@ -93,6 +102,8 @@ impl RenderOnce for Choice {
         let on_choose = self.on_choose;
         let label = self.label.clone();
         let look = self.look;
+        let refused_ones = self.refused_ones;
+        let not_by_key = refused_ones.clone();
 
         let options = self
             .names
@@ -100,6 +111,7 @@ impl RenderOnce for Choice {
             .enumerate()
             .map(move |(index, name)| {
                 let is_chosen = index == chosen;
+                let is_offered = is_offered && !refused_ones.contains(&index);
                 let on_choose = Rc::clone(&on_choose);
                 let selector = format!("{label} {name}");
 
@@ -109,6 +121,7 @@ impl RenderOnce for Choice {
                     .role(Role::RadioButton)
                     .aria_label(name.clone())
                     .aria_toggled(is_chosen.into())
+                    .aria_disabled(!is_offered)
                     .flex()
                     .items_center()
                     .when(is_offered, |option| {
@@ -152,7 +165,8 @@ impl RenderOnce for Choice {
             })
             .focus_visible(|options| skin.ring(options))
             .on_key_down(move |event: &KeyDownEvent, window, cx| {
-                let next = moved_by(&event.keystroke.key, chosen, count).filter(|_| is_offered);
+                let next = moved_past(&not_by_key, &event.keystroke.key, chosen, count)
+                    .filter(|_| is_offered);
 
                 if let Some(next) = next {
                     cx.stop_propagation();
@@ -175,25 +189,28 @@ impl RenderOnce for Choice {
             return options.into_any_element();
         }
 
-        div()
-            .flex()
-            .items_center()
-            .justify_between()
-            .flex_wrap()
-            .gap_x(px(12.0))
-            .gap_y(px(4.0))
-            .when(look == Look::Named, |choice| {
-                choice.child(
-                    div()
-                        .min_w_0()
-                        .text_size(px(13.0))
-                        .text_color(skin.muted)
-                        .child(self.label),
-                )
-            })
-            .child(options)
-            .into_any_element()
+        let name = (look == Look::Named).then_some(self.label);
+
+        beside_its_name(name, options, skin).into_any_element()
     }
+}
+
+fn beside_its_name(name: Option<SharedString>, options: impl IntoElement, skin: Skin) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .justify_between()
+        .flex_wrap()
+        .gap_x(px(12.0))
+        .gap_y(px(4.0))
+        .children(name.map(|name| {
+            div()
+                .min_w_0()
+                .text_size(px(13.0))
+                .text_color(skin.muted)
+                .child(name)
+        }))
+        .child(options)
 }
 
 fn tile(option: Stateful<Div>, is_chosen: bool, skin: Skin) -> Stateful<Div> {
@@ -258,6 +275,25 @@ fn segment(
         .hover(|segment| segment.bg(skin.hover))
 }
 
+pub fn moved_past(refused: &[usize], key: &str, chosen: usize, count: usize) -> Option<usize> {
+    let onwards = match key {
+        "home" => "right",
+        "end" => "left",
+        key => key,
+    };
+    let mut next = moved_by(key, chosen, count)?;
+
+    for _ in 0..count {
+        if !refused.contains(&next) {
+            return Some(next);
+        }
+
+        next = moved_by(onwards, next, count)?;
+    }
+
+    None
+}
+
 fn moved_by(key: &str, chosen: usize, count: usize) -> Option<usize> {
     let last = count.checked_sub(1)?;
 
@@ -285,5 +321,13 @@ mod tests {
         assert_eq!(moved_by("end", 0, 4), Some(3));
         assert_eq!(moved_by("enter", 1, 4), None);
         assert_eq!(moved_by("down", 0, 0), None);
+    }
+
+    #[test]
+    fn the_arrows_pass_over_what_cannot_be_chosen() {
+        assert_eq!(moved_past(&[1, 2], "right", 0, 4), Some(3));
+        assert_eq!(moved_past(&[0], "home", 3, 4), Some(1));
+        assert_eq!(moved_past(&[3], "end", 0, 4), Some(2));
+        assert_eq!(moved_past(&[0, 1], "right", 0, 2), None);
     }
 }

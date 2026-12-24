@@ -549,7 +549,7 @@ fn a_camera_says_how_it_stands_in_words() {
 }
 
 #[test]
-fn a_camera_of_another_streamer_is_shown_as_a_browser_can_or_told_in_words_with_a_link() {
+fn a_camera_of_another_streamer_is_shown_as_the_app_can_or_told_in_words_with_a_link() {
     let still = "http://a.lan/still";
     let stream = "http://a.lan/stream";
     let feed = |service: &str, snapshot: &str, onlooker: &Onlooker| {
@@ -567,6 +567,10 @@ fn a_camera_of_another_streamer_is_shown_as_a_browser_can_or_told_in_words_with_
     };
     let plays_playlists = Onlooker {
         plays_playlists: true,
+        ..onlooker()
+    };
+    let plays_addresses = Onlooker {
+        plays_addresses: true,
         ..onlooker()
     };
     let protected = Onlooker {
@@ -596,7 +600,24 @@ fn a_camera_of_another_streamer_is_shown_as_a_browser_can_or_told_in_words_with_
     );
     assert_eq!(
         feed("hlsstream", "", &onlooker()),
-        unseen("This browser cannot play its kind of video (HLS).")
+        unseen("Its kind of video (HLS) cannot be played here.")
+    );
+    assert_eq!(
+        feed("ipstream", still, &plays_addresses),
+        CameraFeed::Played {
+            address: elsewhere(stream)
+        }
+    );
+    assert_eq!(
+        feed("ipstream", still, &onlooker()),
+        CameraFeed::Stills {
+            still: elsewhere(still),
+            every: Duration::from_secs(1)
+        }
+    );
+    assert_eq!(
+        feed("ipstream", "", &onlooker()),
+        unseen("Its kind of video cannot be played here.")
     );
     assert_eq!(
         feed("webrtc-mediamtx", "", &onlooker()),

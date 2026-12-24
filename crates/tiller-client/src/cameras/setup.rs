@@ -117,6 +117,8 @@ struct Settings<'a> {
 }
 
 impl CameraSetup {
+    pub const PICTURE: &str = "What it sees";
+    pub const SETTINGS: &str = "Settings";
     pub const KEEP: &str = "Keep";
     pub const TAKE_BACK: &str = "Take back";
     pub const BACK: &str = "All cameras";

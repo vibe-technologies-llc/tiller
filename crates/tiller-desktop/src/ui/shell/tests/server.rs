@@ -14,8 +14,13 @@ use tokio::{
 use tokio_tungstenite::{accept_async, tungstenite::Message};
 
 use super::{
-    held_port::HeldPort, lined_up::LinedUp, pretend_host::PretendHost, pretend_setup::PretendSetup,
-    pretend_updates::PretendUpdates, recorder::Recorder,
+    held_port::HeldPort,
+    lined_up::LinedUp,
+    pretend_cameras::{PretendCameras, target_of},
+    pretend_host::PretendHost,
+    pretend_setup::PretendSetup,
+    pretend_updates::PretendUpdates,
+    recorder::Recorder,
 };
 
 pub const KEY: &str = "0f1e2d3c4b5a69788796a5b4c3d2e1f0";
@@ -92,6 +97,7 @@ struct Printer {
     setup: Option<PretendSetup>,
     computer: Option<PretendHost>,
     recorder: Option<Recorder>,
+    cameras: Option<PretendCameras>,
     updates: Option<PretendUpdates>,
     check: Option<Value>,
     files: BTreeMap<String, String>,
@@ -220,6 +226,7 @@ impl Printer {
             .and_then(|setup| setup.answer(method, params))
             .or_else(|| self.computer.as_mut()?.answer(method, params))
             .or_else(|| self.recorder.as_mut()?.answer(method, params))
+            .or_else(|| self.cameras.as_ref()?.answer(method, params))
             .or_else(|| self.updates.as_mut()?.answer(method));
         let result = by_a_part.unwrap_or_else(|| self.result_of(method, request));
 
@@ -388,6 +395,11 @@ impl Printer {
             None => &[],
         };
 
+        let of_the_cameras: &[&str] = match self.cameras {
+            Some(_) => &["webcam", "tiller"],
+            None => &[],
+        };
+
         let of_the_checks: &[&str] = match self.check {
             Some(_) => &["tiller"],
             None => &[],
@@ -400,6 +412,7 @@ impl Printer {
             .chain(of_the_recorder.iter().copied())
             .chain(of_the_updates.iter().copied())
             .chain(of_the_checks.iter().copied())
+            .chain(of_the_cameras.iter().copied())
             .collect()
     }
 
@@ -643,6 +656,7 @@ impl Server {
             setup: None,
             computer: None,
             recorder: None,
+            cameras: None,
             updates: None,
             check: None,
             files: BTreeMap::new(),
@@ -845,6 +859,14 @@ impl Server {
         self.tell("notify_klippy_disconnected", &json!([]));
         self.tell("notify_klippy_ready", &json!([]));
     }
+
+    pub fn that_shows(cameras: &PretendCameras) -> Self {
+        let server = Self::start("ready", "standby");
+
+        server.printer.lock().cameras = Some(cameras.clone());
+        server
+    }
+
     pub fn that_records(job: &str) -> Self {
         let server = Self::start("ready", job);
 
@@ -1111,6 +1133,22 @@ async fn talk(
     printer: Arc<Mutex<Printer>>,
     mut news: broadcast::Receiver<String>,
 ) {
+    if let Some(target) = target_of(&stream).await {
+        let cameras = {
+            let mut printer = printer.lock();
+
+            let is_let_in = printer.lets_a_picture_out(&target);
+
+            printer.cameras.clone().filter(|_| is_let_in)
+        };
+
+        if let Some(cameras) = cameras {
+            cameras.show(stream, target).await;
+        }
+
+        return;
+    }
+
     if is_about_a_file(&stream).await {
         serve_a_file(stream, printer).await;
         return;

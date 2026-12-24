@@ -1,11 +1,11 @@
 use std::time::Duration;
 
 use leptos::{html, prelude::*};
-use tiller_client::{CameraPlace, ShownCamera};
+use tiller_client::{CameraPlace, CameraStand, ShownCamera, VideoHope};
 
 use super::{
     eyes::{Eyes, Seat},
-    live::{Sight, Stand},
+    live::Sight,
     nap::Nap,
 };
 use crate::{
@@ -16,8 +16,6 @@ use crate::{
 
 const STILLS_WHILE_IT_WAITS: Duration = Duration::from_secs(1);
 const MEASURED_EVERY: Duration = Duration::from_millis(500);
-const LONGEST_FOR_A_STILL: Duration = Duration::from_secs(12);
-const TROUBLE_MAY_BE_OLD_FOR: Duration = Duration::from_secs(4);
 
 type Shown = Signal<Option<ShownCamera>>;
 
@@ -69,7 +67,7 @@ pub fn Streamed(
         if let Some(still) = still.clone() {
             view! { <Taken camera still every=STILLS_WHILE_IT_WAITS sight /> }.into_any()
         } else {
-            sight.is(Stand::Waits);
+            sight.is(CameraStand::Waits);
             ().into_any()
         }
     }
@@ -89,7 +87,7 @@ fn Stream(camera: Shown, place: CameraPlace, sight: Sight) -> impl IntoView {
 
     let ask = move || place.with_value(|place| ask_for(request, place));
     let fail = move || {
-        sight.is(Stand::NotComing);
+        sight.is(CameraStand::NotComing);
         nap.try_again(ask);
     };
 
@@ -201,7 +199,7 @@ pub fn Taken(camera: Shown, still: CameraPlace, every: Duration, sight: Sight) -
     let next = move || taking.want_the_next();
     let fail = move || {
         if taking.is_done() {
-            sight.is(Stand::NotComing);
+            sight.is(CameraStand::NotComing);
             nap.try_again(next);
         }
     };
@@ -218,7 +216,7 @@ pub fn Taken(camera: Shown, still: CameraPlace, every: Duration, sight: Sight) -
 
     Effect::new(move |_| {
         if taking.ask_when_it_may() {
-            nap.wake_after(LONGEST_FOR_A_STILL, fail);
+            nap.wake_after(ShownCamera::LONGEST_FOR_A_STILL, fail);
         }
     });
 
@@ -251,7 +249,7 @@ pub fn Played(camera: Shown, address: CameraPlace, sight: Sight) -> impl IntoVie
 
     move || {
         if !has_room.get() {
-            sight.is(Stand::Waits);
+            sight.is(CameraStand::Waits);
             return ().into_any();
         }
 
@@ -278,7 +276,7 @@ pub fn Played(camera: Shown, address: CameraPlace, sight: Sight) -> impl IntoVie
                 prop:muted=true
                 playsinline
                 on:loadeddata=move |_| measure(screen, sight)
-                on:error=move |_| sight.is(Stand::Unplayable)
+                on:error=move |_| sight.is(CameraStand::Unplayable)
             ></video>
         }
         .into_any()
@@ -294,18 +292,12 @@ pub fn Video(camera: Shown, path: String, sight: Sight) -> impl IntoView {
     let source = request.follow();
     let nap = Nap::new();
     let settling = Nap::new();
-    let has_settled = RwSignal::new(false);
+    let has_settled = Trigger::new();
+    let hope = StoredValue::new(VideoHope::default());
     let path = StoredValue::new(CameraPlace::AtTheServer(path));
 
     let trouble = Memo::new(move |_| {
-        camera.with(|camera| {
-            let camera = camera.as_ref()?;
-
-            camera
-                .is_without_video
-                .then(|| camera.trouble.clone())
-                .flatten()
-        })
+        camera.with(|camera| Some(camera.as_ref()?.trouble_of_its_video()?.to_owned()))
     });
     let give_up = move |trouble: Option<String>| {
         if let Some(Some(uid)) =
@@ -317,7 +309,7 @@ pub fn Video(camera: Shown, path: String, sight: Sight) -> impl IntoView {
 
     let ask = move || path.with_value(|path| ask_for(request, path));
     let fail = move || {
-        sight.is(Stand::NotComing);
+        sight.is(CameraStand::NotComing);
         nap.try_again(ask);
     };
     let hear = move |news| match news {
@@ -327,7 +319,10 @@ pub fn Video(camera: Shown, path: String, sight: Sight) -> impl IntoView {
     };
 
     ask();
-    settling.wake_after(TROUBLE_MAY_BE_OLD_FOR, move || has_settled.set(true));
+    settling.wake_after(VideoHope::TROUBLE_MAY_BE_OLD_FOR, move || {
+        hope.update_value(VideoHope::settle);
+        has_settled.notify();
+    });
 
     Effect::new(move |_| {
         let Some(screen) = screen.get() else {
@@ -345,16 +340,19 @@ pub fn Video(camera: Shown, path: String, sight: Sight) -> impl IntoView {
         }
     });
 
-    Effect::new(move |was_without: Option<bool>| {
+    Effect::new(move |_| {
         let trouble = trouble.get();
-        let is_without = trouble.is_some();
-        let is_new = has_settled.get() || was_without == Some(false);
+        let is_seen = sight.is_seen();
 
-        if is_without && is_new && !sight.is_seen() {
+        has_settled.track();
+
+        let is_lost = hope
+            .try_update_value(|hope| hope.is_lost(trouble.is_some(), is_seen))
+            .unwrap_or_default();
+
+        if is_lost {
             give_up(trouble);
         }
-
-        is_without
     });
 
     view! {

@@ -5,9 +5,6 @@ use tiller_client::Backoff;
 
 use crate::browser::{roll, wake_after};
 
-const FIRST_PAUSE: Duration = Duration::from_secs(1);
-const LONGEST_PAUSE: Duration = Duration::from_secs(15);
-
 #[derive(Clone, Copy)]
 pub struct Nap {
     timer: StoredValue<Option<TimeoutHandle>, LocalStorage>,
@@ -18,7 +15,7 @@ impl Nap {
     pub fn new() -> Self {
         let nap = Self {
             timer: StoredValue::new_local(None),
-            pauses: StoredValue::new(Backoff::new(FIRST_PAUSE, LONGEST_PAUSE)),
+            pauses: StoredValue::new(Backoff::for_a_picture()),
         };
 
         on_cleanup(move || nap.call_off());
@@ -32,12 +29,11 @@ impl Nap {
     }
 
     pub fn try_again(self, again: impl FnOnce() + 'static) {
-        let pause = self
-            .pauses
-            .try_update_value(|pauses| pauses.wait(roll()))
-            .unwrap_or(LONGEST_PAUSE);
+        let pause = self.pauses.try_update_value(|pauses| pauses.wait(roll()));
 
-        self.wake_after(pause, again);
+        if let Some(pause) = pause {
+            self.wake_after(pause, again);
+        }
     }
 
     pub fn it_went_well(self) {

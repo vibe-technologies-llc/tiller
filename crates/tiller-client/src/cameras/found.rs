@@ -40,6 +40,10 @@ impl OfferedCamera {
             .collect()
     }
 
+    pub fn in_words(&self) -> String {
+        format!("Put on {}", self.name)
+    }
+
     pub fn test_picture() -> Self {
         Self {
             name: "Test picture".to_owned(),

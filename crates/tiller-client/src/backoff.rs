@@ -1,5 +1,8 @@
 use std::time::Duration;
 
+const FIRST_FOR_A_PICTURE: Duration = Duration::from_secs(1);
+const LONGEST_FOR_A_PICTURE: Duration = Duration::from_secs(15);
+
 #[derive(Clone, Copy, Debug)]
 pub struct Backoff {
     first: Duration,
@@ -14,6 +17,10 @@ impl Backoff {
             longest,
             next: first.min(longest),
         }
+    }
+
+    pub fn for_a_picture() -> Self {
+        Self::new(FIRST_FOR_A_PICTURE, LONGEST_FOR_A_PICTURE)
     }
 
     pub fn wait(&mut self, roll: u32) -> Duration {

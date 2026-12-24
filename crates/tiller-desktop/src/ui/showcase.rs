@@ -1,4 +1,5 @@
 mod beds;
+mod cameras;
 mod checks;
 mod dashboard;
 mod editors;
@@ -26,7 +27,7 @@ use crate::{
         controls::{ActionButton, Controls, question_body},
         fonts::MONO,
         overlays::Overlays,
-        pages::print_line,
+        pages::{Knobs, print_line},
         parts::{
             bar_chart::BarChart,
             button::{Button, Look},
@@ -94,6 +95,7 @@ pub struct Showcase {
     list: Entity<List>,
     charts: [Entity<BarChart>; 3],
     changed_lines: Entity<ChangedLines>,
+    knobs: Entity<Knobs>,
     log: Entity<Log>,
     command: Entity<CommandField>,
     lines: Vec<ConsoleEntry>,
@@ -113,12 +115,7 @@ struct Example {
 }
 
 impl Showcase {
-    pub fn new(
-        controls: Option<Controls>,
-        overlays: Entity<Overlays>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Self {
+    fn menu(window: &mut Window, cx: &mut Context<Self>) -> Entity<Menu> {
         let menu = cx.new(|cx| {
             Menu::new(
                 "File",
@@ -163,6 +160,15 @@ impl Showcase {
             );
         });
 
+        menu
+    }
+
+    pub fn new(
+        controls: Option<Controls>,
+        overlays: Entity<Overlays>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let list = cx.new(|cx| List::new("Files", LONG_LIST, file_row, cx));
 
         cx.subscribe(&list, |showcase, _, Chosen(index), cx| {
@@ -191,9 +197,10 @@ impl Showcase {
             numbers: Self::numbers(window, cx),
             targets: Self::targets(window, cx),
             sliders: Self::sliders(cx),
-            menu,
+            menu: Self::menu(window, cx),
             list,
             charts: Self::charts(cx),
+            knobs: cameras::knobs(window, cx),
             changed_lines: cx.new(|cx| {
                 let label = ShownChange::label_of("printer.cfg");
 
@@ -713,6 +720,7 @@ impl Render for Showcase {
             .child(machine::machine(skin))
             .child(updates::updates(skin))
             .child(timelapse::timelapse(skin))
+            .child(cameras::cameras(&self.knobs, skin))
             .children(of_the_settings)
             .child(self.console(cx))
             .child(progresses())

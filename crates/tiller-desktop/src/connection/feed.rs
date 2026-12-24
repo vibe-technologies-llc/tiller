@@ -31,6 +31,7 @@ impl Feed {
                     || changes.is_about(Topic::Setup)
                     || changes.is_about(Topic::Machine)
                     || changes.is_about(Topic::Timelapse)
+                    || changes.is_about(Topic::Cameras)
                     || changes.is_about(Topic::Settings)
                     || changes.is_about(Topic::Updates)
             }
@@ -83,6 +84,7 @@ mod tests {
         assert!(!bed.is_touched_by(&about(Topic::Temperatures)));
         assert!(!Feed::Printer.is_touched_by(&about(Topic::Console)));
         assert!(Feed::Printer.is_touched_by(&about(Topic::Timelapse)));
+        assert!(Feed::Printer.is_touched_by(&about(Topic::Cameras)));
         assert!(Feed::Topic(Topic::Console).is_touched_by(&about(Topic::Console)));
         assert!(!Feed::Topic(Topic::Console).is_touched_by(&moved(&["extruder"])));
     }

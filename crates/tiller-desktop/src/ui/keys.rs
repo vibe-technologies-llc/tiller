@@ -9,7 +9,6 @@ pub const QUEUE: &str = "Queue";
 pub const LOG: &str = "Log";
 pub const CHANGED_LINES: &str = "ChangedLines";
 pub const COMMAND_LINE: &str = "CommandLine";
-pub const DIALOG: &str = "Dialog";
 pub const EDITOR: &str = "Editor";
 pub const CODE: &str = "Code";
 pub const BESIDE_THE_CODE: &str = "BesideTheCode";
@@ -169,7 +168,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new(chords.quit, Quit, None),
         KeyBinding::new("tab", FocusNext, None),
         KeyBinding::new("shift-tab", FocusPrevious, None),
-        KeyBinding::new(ESCAPE, Dismiss, Some(DIALOG)),
+        KeyBinding::new(ESCAPE, Dismiss, None),
         KeyBinding::new(ESCAPE, Dismiss, Some(NUMBER_FIELD)),
         KeyBinding::new(ESCAPE, Dismiss, Some(MENU)),
         KeyBinding::new(ESCAPE, Dismiss, Some(COMMAND_LINE)),

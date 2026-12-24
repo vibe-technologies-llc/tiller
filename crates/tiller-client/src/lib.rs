@@ -86,9 +86,9 @@ pub use self::{
     calendar::{Day, Span},
     cameras::{
         Berth, Berths, Buffered, CameraChange, CameraDeed, CameraFeed, CameraFold, CameraKnob,
-        CameraOption, CameraPlace, CameraReason, CameraSetting, CameraSetup, CameraTurn, Cameras,
-        CamerasBlank, NetworkCameraForm, OfferedCamera, Onlooker, PictureRoom, ShownCamera,
-        VideoPlayer, VideoStep,
+        CameraOption, CameraPlace, CameraReason, CameraSetting, CameraSetup, CameraStand,
+        CameraTurn, Cameras, CamerasBlank, NetworkCameraForm, OfferedCamera, Onlooker, PictureRoom,
+        ShownCamera, VideoHope, VideoPlayer, VideoStep,
     },
     changes::{Answer, Changes, Topic},
     chart::{Chart, ChartLine, Mark, Plot, Stroke},

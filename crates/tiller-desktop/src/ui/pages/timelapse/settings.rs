@@ -15,6 +15,7 @@ use crate::{
             card::Card,
             choice::Choice,
             icon::{Glyph, Icon},
+            labelled::named_above,
             menu::{Menu, MenuItem, Trigger},
             number_field::{NumberField, Settled},
             switch::Switch,
@@ -263,7 +264,7 @@ impl SettingsCard {
                 .segmented()
                 .refused(setting.refused.clone());
 
-                labelled(setting.label, div().flex().child(choice), skin)
+                named_above(setting.label, div().flex().child(choice), skin)
             }
 
             SettingKnob::Number { .. } => match self.numbers.get(name) {
@@ -271,7 +272,7 @@ impl SettingsCard {
                 None => gpui::Empty.into_any_element(),
             },
 
-            SettingKnob::Menu { .. } => labelled(
+            SettingKnob::Menu { .. } => named_above(
                 setting.label,
                 div().flex().children(self.menus.get(name).cloned()),
                 skin,
@@ -357,21 +358,6 @@ impl Render for SettingsCard {
 
         Card::new(TITLE).children(first).children(folds)
     }
-}
-
-fn labelled(label: &'static str, control: impl IntoElement, skin: Skin) -> AnyElement {
-    div()
-        .flex()
-        .flex_col()
-        .gap(px(6.0))
-        .child(
-            div()
-                .text_size(px(13.0))
-                .text_color(skin.muted)
-                .child(label),
-        )
-        .child(control)
-        .into_any_element()
 }
 
 fn chosen_in(setting: &ShownSetting) -> SharedString {

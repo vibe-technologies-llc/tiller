@@ -358,3 +358,29 @@ fn a_theme_being_edited_stays_as_typed_when_a_change_is_told(cx: &mut TestAppCon
 
     assert!(bench.shows("theme nord"));
 }
+
+#[gpui::test]
+fn escape_closes_a_dialog_after_the_stop_was_clicked_beside_it_and_never_stops_for_it(
+    cx: &mut TestAppContext,
+) {
+    let server = started(json!({}));
+    let mut bench = Bench::at_the_settings(cx, &server);
+
+    bench.click("New preset");
+    bench.click("emergency-stop");
+
+    assert!(bench.question().is_some());
+
+    bench.press("shift-escape");
+
+    assert!(bench.question().is_some());
+
+    bench.press("escape");
+
+    assert_eq!(bench.question(), None);
+
+    bench.press("escape");
+    bench.until_nothing_is_asked_any_more(&server);
+
+    assert_eq!(server.heard("printer.emergency_stop"), 2);
+}

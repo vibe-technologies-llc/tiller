@@ -20,7 +20,12 @@ use tokio_tungstenite::{
     },
 };
 
-use crate::{Address, LinkError, fetch::USER_AGENT, trust::Trust};
+use crate::{
+    Address, LinkError,
+    broadcast::Followed,
+    fetch::{USER_AGENT, is_fit_for_a_request, nothing_there},
+    trust::Trust,
+};
 
 pub const SIGN_OF_CLOUDFLARE: &str = "cf-ray";
 const LARGEST_MESSAGE: usize = 64 * 1024 * 1024;
@@ -36,10 +41,20 @@ pub async fn connect(
     trust: &Trust,
     limit: Duration,
 ) -> Result<Socket, LinkError> {
-    timeout(limit, open(address, trust, limit, None))
-        .await
-        .unwrap_or_else(|_| Err(LinkError::TimedOut(address.clone())))?
-        .map_err(|error| turned_away(address, error))
+    timeout(
+        limit,
+        open(
+            address,
+            &address.websocket(),
+            trust,
+            limit,
+            None,
+            LARGEST_MESSAGE,
+        ),
+    )
+    .await
+    .unwrap_or_else(|_| Err(LinkError::TimedOut(address.clone())))?
+    .map_err(|error| turned_away(address, error))
 }
 
 pub async fn connect_through_cloudflare(
@@ -48,11 +63,54 @@ pub async fn connect_through_cloudflare(
     limit: Duration,
     pass: Option<&Secret>,
 ) -> Result<Socket, LinkError> {
-    timeout(limit, open(address, trust, limit, Some(headers(pass))))
-        .await
-        .unwrap_or_else(|_| Err(LinkError::TimedOut(address.clone())))
-        .map_err(without_internet)?
-        .map_err(|error| turned_away(address, error))
+    timeout(
+        limit,
+        open(
+            address,
+            &address.websocket(),
+            trust,
+            limit,
+            Some(headers(pass)),
+            LARGEST_MESSAGE,
+        ),
+    )
+    .await
+    .unwrap_or_else(|_| Err(LinkError::TimedOut(address.clone())))
+    .map_err(without_internet)?
+    .map_err(|error| turned_away(address, error))
+}
+
+pub async fn connect_to_a_camera(followed: &Followed, trust: &Trust) -> Result<Socket, LinkError> {
+    let Followed {
+        address,
+        path,
+        pass,
+        largest,
+        first_within,
+        ..
+    } = followed;
+
+    if !is_fit_for_a_request(path) {
+        return Err(nothing_there(address, path));
+    }
+
+    let opened = open(
+        address,
+        &address.socket_at(path),
+        trust,
+        *first_within,
+        Some(headers(pass.as_ref())),
+        *largest,
+    )
+    .await?;
+
+    opened.map_err(|error| match error {
+        SocketError::Http(response) if matches!(response.status().as_u16(), 404 | 410) => {
+            nothing_there(address, path)
+        }
+
+        error => turned_away(address, error),
+    })
 }
 
 fn headers(pass: Option<&Secret>) -> HeaderMap {
@@ -71,12 +129,14 @@ fn headers(pass: Option<&Secret>) -> HeaderMap {
 
 async fn open(
     address: &Address,
+    url: &str,
     trust: &Trust,
     limit: Duration,
     headers: Option<HeaderMap>,
+    largest: usize,
 ) -> Result<Result<Socket, SocketError>, LinkError> {
     let wire = wire(address, trust, limit).await?;
-    let mut request = match address.websocket().into_client_request() {
+    let mut request = match url.into_client_request() {
         Ok(request) => request,
         Err(error) => return Ok(Err(error)),
     };
@@ -84,8 +144,8 @@ async fn open(
     request.headers_mut().extend(headers.unwrap_or_default());
 
     let config = WebSocketConfig::default()
-        .max_message_size(Some(LARGEST_MESSAGE))
-        .max_frame_size(Some(LARGEST_MESSAGE));
+        .max_message_size(Some(largest))
+        .max_frame_size(Some(largest));
 
     Ok(client_async_with_config(request, wire, Some(config))
         .await

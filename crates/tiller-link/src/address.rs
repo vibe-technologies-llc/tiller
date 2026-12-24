@@ -1,5 +1,5 @@
 use std::{
-    fmt,
+    fmt::{self, Write as _},
     net::{IpAddr, Ipv6Addr, SocketAddr},
     str::FromStr,
 };
@@ -22,12 +22,32 @@ pub struct Address {
 
 impl Address {
     pub fn websocket(&self) -> String {
+        self.socket_at(WEBSOCKET_PATH)
+    }
+
+    pub(crate) fn socket_at(&self, path: &str) -> String {
         let scheme = if self.is_secure { "wss" } else { "ws" };
 
         format!(
-            "{scheme}://{}:{}{}{WEBSOCKET_PATH}",
+            "{scheme}://{}:{}{}{path}",
             self.host, self.port, self.prefix
         )
+    }
+
+    pub fn of_a_camera(url: &str) -> Result<(Self, String), LinkError> {
+        let whole = url.split_once('#').map_or(url, |(before, _)| before);
+        let (scheme, rest) = whole.split_once("://").unwrap_or_default();
+
+        let written = format!("{}://{}", scheme.to_ascii_lowercase(), in_ascii(rest));
+
+        Self::split_off(&written).ok_or_else(|| LinkError::UnfitCameraAddress {
+            host: rest
+                .split(['/', '?'])
+                .next()
+                .and_then(|authority| authority.rsplit('@').next())
+                .unwrap_or_default()
+                .to_owned(),
+        })
     }
 
     pub fn is_secure(&self) -> bool {
@@ -167,6 +187,18 @@ fn read(text: &str) -> Option<Address> {
         host: host.to_owned(),
         port,
         prefix: prefix.to_owned(),
+    })
+}
+
+fn in_ascii(text: &str) -> String {
+    text.bytes().fold(String::new(), |mut written, byte| {
+        if byte.is_ascii_graphic() {
+            written.push(byte.into());
+        } else {
+            let _a_string_takes_everything = write!(written, "%{byte:02X}");
+        }
+
+        written
     })
 }
 
@@ -311,6 +343,30 @@ mod tests {
         ] {
             assert_eq!(split(url), None, "{url:?}");
         }
+    }
+
+    #[test]
+    fn the_address_of_a_camera_is_read_as_a_browser_does_and_told_without_a_password() {
+        let split = |url| {
+            Address::of_a_camera(url)
+                .map(|(address, path)| (address.origin(), path))
+                .unwrap()
+        };
+
+        assert_eq!(
+            split("HTTP://camera.lan:8080/live view?action=stream#top"),
+            (
+                "http://camera.lan:8080".to_owned(),
+                "/live%20view?action=stream".to_owned()
+            )
+        );
+
+        let refused = Address::of_a_camera("http://me:secret@camera.lan/live").unwrap_err();
+
+        assert_eq!(
+            refused.to_string(),
+            "the address of the camera at camera.lan cannot be asked"
+        );
     }
 
     #[test]

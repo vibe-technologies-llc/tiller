@@ -28,7 +28,7 @@ use crate::{
     desk::Desk,
     ui::{
         controls::Controls,
-        pages::viewer::ViewerDesk,
+        pages::{cameras::FirstCamera, viewer::ViewerDesk},
         parts::{
             button::{Button, Look},
             kept::Kept,
@@ -44,6 +44,7 @@ const BUTTON_INSET: f32 = 15.0;
 pub struct Dashboard {
     setup_hint: Kept<SetupHintCard>,
     print: Kept<PrintCard>,
+    camera: Kept<FirstCamera>,
     tuning: Kept<ExtrudeAndTuneCard>,
     temperatures: Entity<TemperaturesCard>,
     moves: Kept<MoveCard>,
@@ -63,11 +64,13 @@ impl Dashboard {
         desk: &Entity<Desk>,
         viewer: &ViewerDesk,
         scroll: ScrollHandle,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
         let setup_hint = cx.new(|cx| SetupHintCard::new(controls, desk, cx));
         let print = cx.new(|cx| PrintCard::new(controls, viewer.clone(), cx));
 
+        let camera = cx.new(|cx| FirstCamera::new(controls, desk, window, cx));
         let tuning = cx.new(|cx| ExtrudeAndTuneCard::new(controls, cx));
         let moves = cx.new(|cx| MoveCard::new(controls, cx));
         let outputs = cx.new(|cx| OutputsCard::new(controls.clone(), cx));
@@ -77,6 +80,7 @@ impl Dashboard {
         Self {
             setup_hint: Kept::inside(setup_hint, cx),
             print: Kept::new(print, cx),
+            camera: Kept::new(camera, cx),
             tuning: Kept::new(tuning, cx),
             moves: Kept::new(moves, cx),
             outputs: Kept::new(outputs, cx),
@@ -138,7 +142,7 @@ impl Dashboard {
     fn card(&self, card: DashboardCard, window: &Window) -> AnyElement {
         match card {
             DashboardCard::Print => self.print.show(window),
-            DashboardCard::Camera => div().into_any_element(),
+            DashboardCard::Camera => self.camera.show(window),
             DashboardCard::ExtrudeAndTune => self.tuning.show(window),
             DashboardCard::Outputs => self.outputs.show(window),
             DashboardCard::Lights => self.lights.show(window),
@@ -146,6 +150,11 @@ impl Dashboard {
             DashboardCard::Moves => self.moves.show(window),
             DashboardCard::Macros => self.macros.show(window),
         }
+    }
+
+    #[cfg(test)]
+    pub fn camera(&self) -> &Entity<FirstCamera> {
+        self.camera.view()
     }
 
     #[cfg(test)]

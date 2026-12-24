@@ -2,6 +2,8 @@ use std::{collections::VecDeque, mem, time::Duration};
 
 use tiller_protocol::calls::cameras::VideoNews;
 
+use super::VideoHope;
+
 const CLOSE_ENOUGH: f64 = 0.4;
 const LAGGING: f64 = 1.2;
 const FAR_BEHIND: f64 = 5.0;
@@ -11,7 +13,6 @@ const AS_IT_COMES: f64 = 1.0;
 const KEPT_BEHIND: f64 = 4.0;
 const MOST_BEHIND: f64 = 20.0;
 const MOST_WAITING_BYTES: usize = 16 * 1024 * 1024;
-const MOVES_WITHIN: Duration = Duration::from_secs(25);
 const A_MOVE: f64 = 0.05;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -90,7 +91,7 @@ impl VideoPlayer {
     }
 
     pub fn has_waited_too_long(&self, now: Duration) -> bool {
-        !self.is_moving && now.saturating_sub(self.opened) > MOVES_WITHIN
+        !self.is_moving && now.saturating_sub(self.opened) > VideoHope::MOVES_WITHIN
     }
 
     pub fn next(

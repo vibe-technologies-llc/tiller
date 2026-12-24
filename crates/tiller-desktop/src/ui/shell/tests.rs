@@ -1,6 +1,7 @@
 mod arranging;
 mod assistant;
 mod bed_mesh;
+mod cameras;
 mod console;
 mod dashboard;
 mod editor;
@@ -11,6 +12,7 @@ mod home_and_away;
 mod lined_up;
 mod machine;
 mod nearby;
+mod pretend_cameras;
 mod pretend_host;
 mod pretend_setup;
 mod pretend_updates;

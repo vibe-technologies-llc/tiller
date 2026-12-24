@@ -61,7 +61,7 @@ fn Seen(uid: String, setup: Memo<Option<CameraSetup>>) -> impl IntoView {
 
     view! {
         <div class="camera-desk-picture">
-            <section class="card" aria-label="What it sees">
+            <section class="card" aria-label=CameraSetup::PICTURE>
                 <div class="card-body">
                     <CameraFace camera />
                     <div class="camera-news" data-changed=is_changed>
@@ -112,7 +112,7 @@ fn Knobs(uid: String, setup: Memo<Option<CameraSetup>>) -> impl IntoView {
     };
 
     view! {
-        <Card title="Settings">
+        <Card title=CameraSetup::SETTINGS>
             <KnobLines lines=first on_change=change />
             {move || (0..folds.get()).map(fold).collect_view()}
             <div class="cluster camera-deeds">

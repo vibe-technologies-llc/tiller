@@ -1,4 +1,5 @@
 mod address;
+mod broadcast;
 mod carry;
 mod connect;
 mod error;
@@ -21,6 +22,7 @@ mod vigil;
 
 pub use self::{
     address::Address,
+    broadcast::{Audience, Broadcast, BroadcastKind, Followed, Piece},
     carry::{Answered, Carry, Haul, Load, Pieces},
     error::LinkError,
     fetch::{Errand, Fetch, Wanted},

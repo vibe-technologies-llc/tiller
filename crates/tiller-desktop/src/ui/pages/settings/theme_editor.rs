@@ -27,6 +27,7 @@ impl Form for ThemeForm {
             example: "",
             text: self.name().to_owned(),
             lettering: Lettering::Words,
+            is_masked: false,
             take: Box::new(Self::type_name),
         };
         let colours = tokens().map(|token| FieldOf {
@@ -34,6 +35,7 @@ impl Form for ThemeForm {
             example: "",
             text: self.text(token).to_owned(),
             lettering: Lettering::Figures,
+            is_masked: false,
             take: Box::new(move |form: &mut Self, text| form.type_colour(token, text)),
         });
 

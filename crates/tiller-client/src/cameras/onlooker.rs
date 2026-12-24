@@ -2,16 +2,20 @@ use std::collections::BTreeMap;
 
 const NEVER_CAME: &str = "Its video did not arrive.";
 
+#[allow(clippy::struct_excessive_bools)]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Onlooker {
     pub host: String,
     pub is_protected: bool,
     pub plays_video: bool,
     pub plays_playlists: bool,
+    pub plays_addresses: bool,
     pub gave_up_the_video_of: BTreeMap<String, String>,
 }
 
 impl Onlooker {
+    pub const UNKNOWN_VIDEO: &str = "Its kind of video cannot be played here.";
+
     pub fn give_up_the_video_of(&mut self, uid: &str, trouble: Option<String>) {
         self.gave_up_the_video_of.insert(
             uid.to_owned(),

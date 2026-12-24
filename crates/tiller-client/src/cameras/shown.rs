@@ -57,11 +57,9 @@ impl ShownCamera {
     pub const SETTINGS: &str = "Settings";
     pub const LINK: &str = "Open it at its own address";
     pub const OPEN_THE_PICTURE: &str = "Open its picture";
-    pub const COMING: &str = "Getting the picture";
-    pub const NOT_COMING: &str = "The picture does not come. It is tried again.";
-    pub const WAITS: &str = "It waits until another camera makes room.";
+    pub const SNAPSHOT_NOT_SAVED: &str = "The snapshot was not saved";
     pub const RESTS: &str = "It rests while nobody looks.";
-    pub const UNPLAYABLE: &str = "This browser cannot play it.";
+    pub const LONGEST_FOR_A_STILL: Duration = Duration::from_secs(12);
 
     pub fn all(session: &Session, onlooker: &Onlooker) -> Vec<Self> {
         let cameras = session.cameras();
@@ -104,6 +102,14 @@ impl ShownCamera {
 
     pub fn in_words(&self) -> String {
         format!("What the camera {} sees", self.name)
+    }
+
+    pub fn spoken(&self, deed: &str) -> String {
+        format!("{deed}, {}", self.name)
+    }
+
+    pub fn settings_in_words(&self) -> String {
+        format!("Settings of {}", self.name)
     }
 
     pub fn name_of_a_snapshot(
@@ -276,7 +282,9 @@ fn feed_of_another(
             CameraFeed::Pictures { stream, still }
         }
 
-        (Way::Played, Some(address), _) => CameraFeed::Played { address },
+        (Way::Played, Some(address), _) if onlooker.plays_addresses => {
+            CameraFeed::Played { address }
+        }
 
         (Way::Playlist, Some(address), _) if onlooker.plays_playlists => {
             CameraFeed::Played { address }
@@ -284,11 +292,13 @@ fn feed_of_another(
 
         (_, _, Some(still)) => stills(still, STILLS_INSTEAD),
 
+        (Way::Played, Some(_), None) => unseen(Onlooker::UNKNOWN_VIDEO),
+
         (Way::Pictures | Way::Stills | Way::Played, None, None) => {
             unseen("It was set up without an address that can be asked.")
         }
 
-        (Way::Playlist, _, None) => unseen("This browser cannot play its kind of video (HLS)."),
+        (Way::Playlist, _, None) => unseen("Its kind of video (HLS) cannot be played here."),
         (Way::WebRtc, _, None) => unseen("It speaks WebRTC only, which is not shown here yet."),
         (Way::Page, _, None) => unseen("It is a page of its own."),
         (Way::Unknown, _, None) => unseen("Its kind of video is not known here."),

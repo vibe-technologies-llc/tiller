@@ -17,9 +17,9 @@ It takes USB cameras, a Raspberry Pi's own camera, and network cameras at an `ht
 
 ## Putting one on
 
-Open the page Cameras of the website. A camera that is plugged in is offered there, not switched on: press "Put on" and it is
+Open the page Cameras of the website or the desktop app. A camera that is plugged in is offered there, not switched on: press "Put on" and it is
 live. For one on the network press "Network camera" and enter the address from its manual, like `rtsp://192.168.1.30/live`,
-with its user and password if it asks for them. The desktop app has no such page yet.
+with its user and password if it asks for them.
 
 No camera at hand? The test picture is offered too, so you can try everything on it.
 
@@ -32,9 +32,9 @@ its address stays `tillerd`'s.
 - **"Full size"** makes one as large as the window and stops the others meanwhile. The emergency stop stays in sight.
 - **"Take a snapshot"** saves the picture of this moment, named after the camera and the time. It is saved as the camera sees
   it, so a camera you turned on the page is not turned in the file.
-- **It rests while nobody looks**: in another tab, scrolled out of sight or on another page nothing is sent.
-- With many cameras that show pictures, two are smooth at a time and the others change about once a second. Those shown as video
-  are all smooth.
+- **It rests while nobody looks**: in another tab, in a hidden window, scrolled out of sight or on another page nothing is sent.
+- With many cameras that show pictures, a browser shows two smoothly at a time and the others change about once a second. Those shown as video
+  are all smooth, and in the desktop app all are.
 
 ## Its settings
 

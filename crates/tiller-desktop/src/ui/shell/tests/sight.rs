@@ -4,11 +4,12 @@ use tiller_client::Page;
 
 use super::{
     Bench,
+    pretend_cameras::{PretendCameras, camera},
     server::{Server, a_report_of},
 };
 use crate::ui::{SMALLEST, parts::sight};
 
-const MOST_STOPS: usize = 300;
+pub(super) const MOST_STOPS: usize = 300;
 const ROUNDING: Pixels = px(1.0);
 
 impl Bench {
@@ -30,7 +31,7 @@ impl Bench {
         })
     }
 
-    fn tab_to_the_next(&mut self, keys: &'static str) -> Bounds<Pixels> {
+    pub(super) fn tab_to_the_next(&mut self, keys: &'static str) -> Bounds<Pixels> {
         self.window.update(|_, cx| sight::last_seen(cx));
         self.press(keys);
         self.window
@@ -62,7 +63,7 @@ impl Bench {
     }
 }
 
-fn assert_in_sight(control: Bounds<Pixels>, view: Bounds<Pixels>) {
+pub(super) fn assert_in_sight(control: Bounds<Pixels>, view: Bounds<Pixels>) {
     let is_higher_than_the_view = control.size.height > view.size.height;
 
     assert!(
@@ -119,6 +120,19 @@ fn tab_through_the_machine_leaves_each_control_in_sight(cx: &mut TestAppContext)
     assert!(bench.page_scroll().max_offset().y > px(500.0));
     assert!(bench.goes_round_in_sight("tab", "page-area") > 5);
     assert!(bench.goes_round_in_sight("shift-tab", "page-area") > 5);
+}
+
+#[gpui::test]
+fn tab_through_the_cameras_leaves_each_control_in_sight(cx: &mut TestAppContext) {
+    let cameras = PretendCameras::of(["back", "front"].map(|uid| camera(uid, "pictures")).into());
+    let server = Server::that_shows(&cameras);
+    let mut bench = Bench::at_the_smallest(cx, &server, Page::Cameras);
+
+    bench.until("the cameras are there", |bench| bench.shows("card front"));
+
+    assert!(bench.page_scroll().max_offset().y > px(500.0));
+    assert!(bench.goes_round_in_sight("tab", "page-area") > 7);
+    assert!(bench.goes_round_in_sight("shift-tab", "page-area") > 7);
 }
 
 #[gpui::test]

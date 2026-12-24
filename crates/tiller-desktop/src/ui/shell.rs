@@ -493,6 +493,20 @@ impl Shell {
         }
     }
 
+    fn dismiss_the_dialog(
+        &mut self,
+        _: &keys::Dismiss,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.overlays.read(cx).is_open() {
+            self.overlays
+                .update(cx, |overlays, cx| overlays.close(window, cx));
+        } else {
+            cx.propagate();
+        }
+    }
+
     fn titled(&mut self, window: &mut Window, cx: &Context<Self>) {
         let name = self
             .desk
@@ -658,6 +672,7 @@ impl Render for Shell {
             .on_action(cx.listener(|shell, _: &keys::FocusPrevious, window, cx| {
                 shell.move_focus(false, window, cx);
             }))
+            .on_action(cx.listener(Self::dismiss_the_dialog))
     }
 }
 

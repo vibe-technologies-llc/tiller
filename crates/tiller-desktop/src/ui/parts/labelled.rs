@@ -1,5 +1,6 @@
 use gpui::{
-    App, Entity, Focusable as _, IntoElement, RenderOnce, SharedString, Window, div, prelude::*, px,
+    AnyElement, App, Entity, Focusable as _, IntoElement, RenderOnce, SharedString, Window, div,
+    prelude::*, px,
 };
 
 use crate::ui::{parts::text_field::TextField, skin::Skin};
@@ -77,4 +78,23 @@ impl RenderOnce for Labelled {
                     .map(|words| small().text_color(skin.muted).child(words)),
             )
     }
+}
+
+pub fn named_above(
+    label: impl Into<SharedString>,
+    control: impl IntoElement,
+    skin: Skin,
+) -> AnyElement {
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(6.0))
+        .child(
+            div()
+                .text_size(px(13.0))
+                .text_color(skin.muted)
+                .child(label.into()),
+        )
+        .child(control)
+        .into_any_element()
 }

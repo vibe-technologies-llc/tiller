@@ -61,6 +61,9 @@ Every page is built this way.
   never `track_focus`, and a scroll area that may hold one is wrapped in `ScrollsToTheFocus` with a tracked handle. `tab_index` alone
   gives no handle to follow: `a_stop` does. It happens once, when the focus changed by the keyboard, the inner area first; a dialog or
   menu that closes leaves the page where it was (`stays_where_it_is`), and what lies over an area says so with `covers_what_is_below`.
+- **What stays at the top of an area while the rest scrolls under it is wrapped in `StaysAtTheTop`**, as the picture on a camera's settings page. Its height
+  is taken off the top of the area, wherever it is at the moment, since scrolling brings it there. A control inside it is told by its place in the
+  element tree, never by its bounds, which a control hidden under it shares: it moves along, so the cover hides nothing of it.
 - **A page is a file in `ui/pages/`, and each of its cards a file in the folder of the page.** `PageArea` builds the page
   shown and drops the one left.
 - **A list of thousands in the page's own scroll** (`history/print_list.rs`) draws the rows `InSight` names, at places of
@@ -125,7 +128,7 @@ Every page is built this way.
 - **`turn`, `change` and `press` call the editor and then `go_on`**, which carries out its tasks (`editing/carrying.rs`). `look` is for reading that goes on with nothing.
   A file arrives on the main thread in slices of 2 ms with a rest between, drawn ten times a second. Work runs on the background executor, and a text is sent from memory (`Load::Post`).
 - **Leaving with unsaved text is asked about once for every way out.** Whatever would lose it asks `Desk::lets_go(Departure)`; a no goes out as `HeldBack`, `Shell` puts the
-  question, and `Desk::depart` does what was meant. Another page, the setup, another printer, removing this one, closing the window and quitting are such ways. A new one goes through it too.
+  question, and `Desk::depart` does what was meant. Another page, the setup, a camera's settings, another printer, removing this one, closing the window and quitting are such ways. A new one goes through it too.
 - **`Lines` is an element of our own** (`lines.rs`): it asks for the rows that fit, shapes them, and leaves in `Painted` where they stand, which turns a press into a row and a
   byte and tells an input method where the caret is. A row of ASCII over 1 KB is shaped only in the blocks of 256 columns in sight.
 - **Three contexts of keys**: `EDITOR` round everything (save, find), `CODE` the text, `BESIDE_THE_CODE` the find bar and the cards, where Escape goes back to the text. `typing` in
@@ -135,6 +138,26 @@ Every page is built this way.
   never lower than `LOWEST_EDITOR`.
 - **`Suggestion` is the line of a name** of the editor and of the console, and `Prose` a sentence with code in it.
 
+# The cameras
+
+- **Video is decoded by us, not left out**: `tillerd` sends H.264 to every app, and a camera that shows it alone would else be a page of
+  excuses. `rusty_h264-decoder` is pure Rust and takes 1 to 2 ms for a picture of 720p, 5 to 6 at 1080p. It knows no B frames, which `tillerd` never
+  makes. What it cannot decode falls back to pictures with the reason, as in a browser.
+- **`Stage` is the seam.** Whatever feeds a picture hands `Pixels` or an image to a `Stage`, which turns and shrinks it to what `Wish` asks for,
+  and `LivePicture` shows what comes out. Another kind of feed, as WebRTC would be, is one more arm in `LivePicture::watch` and changes nothing else.
+- **Each watched camera has one thread, `tiller-camera`** (`Broadcast` in `tiller-link`), which reads, decodes and makes the colours. The channel to
+  the view holds one picture and the newest replaces it, so a busy window skips pictures and never falls behind. Dropping the `Broadcast` ends it.
+- **A picture is watched only while it can be seen** (`Eyes`, `LivePicture::is_looked_at`): the window is visible, the picture is in sight and drawn, and no other is
+  in full size. One not drawn for two seconds counts as out of sight, which is how a card that is hidden or replaced by `Arranger` rests.
+- **The picture is an entity of its own in a `Kept` tile**, so a new one draws its own tile alone, and the one before leaves the atlas by `drop_image` at the next render.
+  `a_picture_draws_its_own_tile_alone_and_leaves_no_old_one_behind` holds both. The tile hears `Reshaped` when the shape changes.
+- **Another streamer gets no key and no token** (`cameras/feeds.rs`); ours are fetched as every file is, through `errand::way_in`.
+- **Full size is `Overlays::open_wide`**, a dialog, so the header with the stop stays free.
+- **One camera's settings are `Shown::Camera`**, opened by `Desk::open_a_camera` and not remembered. Its page holds the trial: dropping it takes back what was not kept.
+  The picture is moved along with the scroll. It lets the wheel through (`block_mouse_except_scroll`), or the page would stand still under it.
+- **What it costs is judged with a release build**: three cameras of 720p at 15 a second took 11 % of a core and the main thread 4 %. A development build takes about twenty times
+  that for the pictures.
+
 # The window
 
 - **The emergency stop is outside every dialog.** Its button is in the header, which no backdrop covers, and
@@ -143,7 +166,8 @@ Every page is built this way.
   was never heard would then swallow a real press. A stop too many is the right mistake. A key binding cannot tell a
   repeat, so the stop is not one. gpui never sets `is_held` on X11.
 - **`Overlays` holds the one dialog and the toasts.** Tab goes round the dialog and the header, Escape closes, and
-  focus returns to where it was. A dialog opens on its harmless answer.
+  focus returns to where it was. Escape is heard at the window's root (`Shell::dismiss_the_dialog`), since a click on the stop takes the focus out of the
+  dialog. Whatever has the focus and a use for Escape of its own, as an open menu, comes first. A dialog opens on its harmless answer.
 - **An assistant's question stands above everything but the header** and takes no focus (`assistant.md`). Tab reaches it, from
   inside a dialog too.
 - **What cannot be pressed takes a reason** (`refused`), shown to the pointer and on focus. It stays reachable by
@@ -228,8 +252,8 @@ Every page is built this way.
 # Tests
 
 - `#[gpui::test]` with gpui's `test-support`. `ui/shell/tests/server.rs` is a scripted server on localhost that can go
-  away and come back. It keeps files, a queue (`lined_up.rs`), a configuration to set up (`pretend_setup.rs`) and a time-lapse
-  (`recorder.rs`), takes uploads
+  away and come back. It keeps files, a queue (`lined_up.rs`), a configuration to set up (`pretend_setup.rs`), a time-lapse
+  (`recorder.rs`) and cameras (`pretend_cameras.rs`), which send a picture when told to, takes uploads
   and remembers `everything_heard`.
 - **`run_until_parked` draws nothing**: use `run_until_parked_with_frame`. A click by Enter needs the key's release too, and
   no other key let go in between: press Tab and Enter one after the other.

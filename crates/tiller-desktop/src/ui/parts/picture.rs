@@ -1,15 +1,16 @@
 use std::{sync::Arc, time::Duration};
 
 use gpui::{
-    AnyElement, Context, Div, Entity, ImageDecodeLimits, ImageDecoder, ImageFormat, IntoElement,
-    ObjectFit, Render, RenderImage, Task, Window, div, img, prelude::*, px,
+    AnyElement, Context, Div, Entity, ImageDecoder, IntoElement, ObjectFit, Render, RenderImage,
+    Task, Window, div, img, prelude::*, px,
 };
-use tiller_client::{LARGEST_PICTURE, LONGEST_SIDE, Phase, Session, with_token};
+use tiller_client::{LARGEST_PICTURE, Phase, Session, with_token};
 use tiller_link::{Errand, Fetch, Wanted};
 use tiller_protocol::calls::access::GetOneShotToken;
 
 use crate::{
     connection::{Connection, Feed, Heard},
+    raster::decoded,
     ui::{
         parts::icon::{Glyph, Icon},
         skin::Skin,
@@ -17,12 +18,8 @@ use crate::{
 };
 
 const PATIENCE: Duration = Duration::from_secs(15);
-const BYTES_A_PIXEL: u64 = 4;
-const LARGEST_WHEN_DRAWN: u64 = LONGEST_SIDE as u64 * LONGEST_SIDE as u64 * BYTES_A_PIXEL;
 const GLYPH: f32 = 32.0;
 const SMALL_GLYPH: f32 = 22.0;
-const PNG: &[u8] = b"\x89PNG\r\n\x1a\n";
-const JPEG: &[u8] = b"\xff\xd8\xff";
 
 type Look = Box<dyn Fn(&Session) -> Option<String>>;
 
@@ -194,27 +191,7 @@ impl Picture {
 async fn fetch(wanted: Wanted, decoder: &dyn ImageDecoder) -> Option<RenderImage> {
     let bytes = Fetch::start(wanted).ok()?.finish().await.ok()?;
 
-    decoder
-        .decode(
-            &bytes,
-            Some(&format_of(&bytes)?),
-            ImageDecodeLimits {
-                max_image_bytes: LARGEST_WHEN_DRAWN,
-                max_frame_bytes: LARGEST_WHEN_DRAWN,
-            },
-        )
-        .ok()
-        .flatten()
-}
-
-fn format_of(bytes: &[u8]) -> Option<ImageFormat> {
-    if bytes.starts_with(PNG) {
-        Some(ImageFormat::PNG)
-    } else if bytes.starts_with(JPEG) {
-        Some(ImageFormat::JPEG)
-    } else {
-        None
-    }
+    decoded(&bytes, decoder)
 }
 
 fn room(skin: Skin) -> Div {
@@ -245,18 +222,5 @@ impl Render for Picture {
                     .colour(skin.muted),
             ),
         })
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_a_png_and_a_jpeg_are_taken_for_a_picture() {
-        assert_eq!(format_of(b"\x89PNG\r\n\x1a\n..."), Some(ImageFormat::PNG));
-        assert_eq!(format_of(b"\xff\xd8\xff\xe0..."), Some(ImageFormat::JPEG));
-        assert_eq!(format_of(b"<svg onload=\"...\">"), None);
-        assert_eq!(format_of(b""), None);
     }
 }

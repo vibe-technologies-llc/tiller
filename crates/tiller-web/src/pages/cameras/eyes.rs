@@ -31,6 +31,7 @@ impl Eyes {
             is_protected: is_protected(),
             plays_video: plays_video(),
             plays_playlists: plays_playlists(),
+            plays_addresses: true,
             ..Onlooker::default()
         };
 

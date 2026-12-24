@@ -90,15 +90,12 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   over unasked. In both. **Done when** `printer.cfg` can be edited and Klipper restarted from it.
 - **[S] The viewer on real files and phones.** Only made-up files, a headless Firefox and one desktop computer have been tried. **Done when**, with
   the owner present, a large file of a slicer of theirs has been turned in a phone's browser, Safari's too, and what stutters is mended.
-- **[L] Cameras in the desktop app.** The website has them: every camera live, one full size, the first beside the print on the
-  dashboard, putting one on, its settings with the picture beside them, those of other streamers. State, words and settings are in
-  `tiller-client` (`apps.md`); open is the page, the card on the dashboard, which is left out there so far, and
-  decoding video there or showing pictures instead. **Done when** a stranger puts a camera on in the desktop app without reading
-  anything, and sees what a changed setting does before keeping it.
 - **[S] The website's cameras in other browsers.** Only a headless Firefox has watched them. **Done when**, with the owner present, a
   camera was watched as video in Chrome, in Safari on a Mac and on an iPhone, which has only `ManagedMediaSource`, and as
   pictures on an iPhone older than that.
-- **[M] [needs: Cameras in the desktop app] WebRTC.** For cameras of streamers that speak nothing else, and for less delay at home. In both. **Done
+- **[S] The desktop app's cameras elsewhere.** They were seen on Linux alone, with video from VAAPI and x264. **Done when** video from OpenH264
+  and from the encoder of a Pi is watched, and the page is seen on Windows and macOS.
+- **[M] WebRTC.** For cameras of streamers that speak nothing else, and for less delay at home. In both. **Done
   when** a pretend streamer's camera is seen.
 - **[S] The settings at a real Moonraker.** Themes, presets and units, and taking over the presets of Mainsail and Fluidd, have only met
   `tillerd`'s database and a scripted one. **Done when**, with the owner present, a theme and a preset kept in one app are there in the
@@ -258,6 +255,9 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   never Docker outside of CI. Nor has a camera been plugged into a computer while it ran, or a Pi's encoder been tried from it. **Done when**,
   with the owner present, a Raspberry Pi with Docker goes beside, instead and back, each across a reboot, with Mainsail and KlipperScreen
   following, and shows a USB camera plugged in after the start.
+- **[S] [decision] The H.264 decoder in the packages.** The desktop app decodes a camera's video with `rusty_h264-decoder`, and some
+  distributions, such as Fedora, restrict decoders for it because of its patents. Without it a camera is shown as pictures. Recommended: keep it in our own packages, and put it behind a
+  feature that a distribution can turn off.
 - **[S] [decision] Where the image is published.** Building it on a Pi takes long, and a registry shows the project's name.
   Recommended: attach it to each release as a file that `docker load` reads, and add a registry later. **Done when** the owner has
   chosen and it is filed as work.
@@ -275,5 +275,8 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[S] Ten minutes of fuzzing for each target.** The twenty targets of `fuzz/` have run for a hundred seconds at a time at
   most, and what they found is mended. `file_check`, `later_parts`, `macro_setup`, `searching` and `toolpaths` manage few inputs a second.
   **Done when** each has run for ten minutes clean, as `.claude/rules/tests.md` says.
+- **[S] Fuzz what a camera sends to the desktop app.** The parts of a stream of pictures (`tiller-link`), the head and the pieces of a video, and
+  `rusty_h264-decoder` behind them, which is young, all read what another streamer sends. **Done when** each has a target that ran for ten
+  minutes clean.
 - **[S] Fuzz what no target reaches yet.** `.ufp` and `.3mf` packages, the `Session` of the apps, the reader of `moonraker.conf`,
   the addresses of cameras. **Done when** each has a target that ran for ten minutes clean.

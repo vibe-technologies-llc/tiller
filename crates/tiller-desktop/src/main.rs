@@ -1,6 +1,7 @@
 mod assets;
 mod assistant;
 mod browser;
+mod cameras;
 mod checking;
 mod clock;
 mod connection;
@@ -14,6 +15,7 @@ mod instance;
 mod lookout;
 mod memory;
 mod preferences;
+mod raster;
 #[cfg(test)]
 mod test_folder;
 mod ui;
@@ -124,7 +126,7 @@ fn start(arguments: &Arguments) -> Result<(), DesktopError> {
         desk.update(cx, |desk, cx| match asked {
             Some(Shown::Page(page)) => desk.open_page(page, cx),
             Some(Shown::Setup) => desk.open_the_setup(cx),
-            Some(Shown::Editor | Shown::Parts) | None => {}
+            Some(Shown::Editor | Shown::Camera | Shown::Parts) | None => {}
         });
 
         let shown = asked.unwrap_or_else(|| Shown::Page(desk.read(cx).page()));
@@ -147,7 +149,7 @@ fn find_a_place(settings: &Result<PathBuf, DesktopError>, asked: Option<Shown>) 
     let page = match asked {
         Some(Shown::Page(page)) => Some(page),
         Some(Shown::Setup) => Some(Page::Machine),
-        Some(Shown::Editor | Shown::Parts) | None => None,
+        Some(Shown::Editor | Shown::Camera | Shown::Parts) | None => None,
     };
 
     match claim(folder, page, Timing::USUAL) {

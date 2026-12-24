@@ -926,3 +926,41 @@ fn tab_through_many_mistakes_leaves_each_in_sight_and_the_page_where_it_is(
     assert!(bench.goes_round_in_sight("shift-tab", "beside") > 10);
     assert_eq!(bench.page_scroll().offset().y, px(0.0));
 }
+
+#[gpui::test]
+fn a_cameras_settings_open_over_unsaved_text_only_once_it_may_go(cx: &mut TestAppContext) {
+    let server = Server::that_knows_its_limits();
+    let mut bench = Bench::with_the_cube(cx, &server, CUBE);
+
+    let desk = bench.window.read(|cx| bench.shell.read(cx).desk.clone());
+
+    bench.type_text("; mine");
+
+    for (answer, opened) in [("emergency-stop", None), ("Leave", Some("nozzle"))] {
+        bench
+            .window
+            .update(|_, cx| desk.update(cx, |desk, cx| desk.open_a_camera("nozzle", cx)));
+        bench.settle();
+
+        assert_eq!(
+            bench.question().as_deref(),
+            Some("Leave cube.gcode without saving?")
+        );
+
+        bench.click(answer);
+        bench.press("escape");
+
+        assert_eq!(bench.question(), None);
+        assert_eq!(
+            bench
+                .window
+                .read(|cx| desk.read(cx).camera_set_up().map(str::to_owned))
+                .as_deref(),
+            opened
+        );
+        assert_eq!(
+            bench.edited(Editor::is_unsaved) == Some(true),
+            opened.is_none()
+        );
+    }
+}

@@ -72,7 +72,8 @@ other streamers is in `webcams.rs` (server.md); passing their pictures on is bel
 - **Video is fragmented MP4 over a WebSocket**, `/tiller/camera/<uid>/video`: a text `{"begins":{"codec":"avc1…"}}`, the
   head, then a fragment a frame, from a keyframe on. Another `begins` means a new head: a player empties its buffer. It
   goes through any tunnel `tillerd` goes through. A page plays it with `MediaSource`, which unlike `WebCodecs` needs no
-  secure context: `mode = "sequence"`, a little faster while it lags, a jump only when far behind.
+  secure context: `mode = "sequence"`, a little faster while it lags, a jump only when far behind. The desktop app decodes it itself, without
+  B frames (`desktop.md`), so no encoder may be told to make any.
 - **It is encoded in the colours a browser assumes** (BT.709, limited range), or red comes out orange.
 - **Watching is admitted as `tiller.cameras.watch`**, and ends when the right to it does. An `<img>` sends no header, so
   where a login is needed it takes a one-shot token, `?token=`, or an address with a camera token.

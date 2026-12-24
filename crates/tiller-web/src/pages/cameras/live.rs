@@ -1,5 +1,5 @@
 use leptos::{html, prelude::*};
-use tiller_client::{CameraFeed, CameraTurn, ShownCamera};
+use tiller_client::{CameraFeed, CameraStand, CameraTurn, ShownCamera};
 
 use super::{
     eyes::Eyes,
@@ -7,43 +7,21 @@ use super::{
 };
 use crate::browser::on_sight;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Stand {
-    #[default]
-    Coming,
-    Seen,
-    NotComing,
-    Waits,
-    Unplayable,
-}
-
 #[derive(Clone, Copy)]
 pub struct Sight {
-    stand: RwSignal<Stand>,
+    stand: RwSignal<CameraStand>,
     size: RwSignal<Option<(u32, u32)>>,
-}
-
-impl Stand {
-    fn words(self) -> &'static str {
-        match self {
-            Self::Coming => ShownCamera::COMING,
-            Self::Seen => "",
-            Self::NotComing => ShownCamera::NOT_COMING,
-            Self::Waits => ShownCamera::WAITS,
-            Self::Unplayable => ShownCamera::UNPLAYABLE,
-        }
-    }
 }
 
 impl Sight {
     pub fn new() -> Self {
         Self {
-            stand: RwSignal::new(Stand::Coming),
+            stand: RwSignal::new(CameraStand::Coming),
             size: RwSignal::new(None),
         }
     }
 
-    pub fn is(self, stand: Stand) {
+    pub fn is(self, stand: CameraStand) {
         let _the_picture_may_be_gone = self.stand.try_maybe_update(|now| {
             let is_another = *now != stand;
 
@@ -64,11 +42,11 @@ impl Sight {
             (is_another, ())
         });
 
-        self.is(Stand::Seen);
+        self.is(CameraStand::Seen);
     }
 
     pub fn is_seen(self) -> bool {
-        self.stand.get() == Stand::Seen
+        self.stand.get() == CameraStand::Seen
     }
 }
 
@@ -102,7 +80,7 @@ pub fn LivePicture(
     });
 
     let picture = move || {
-        sight.is(Stand::Coming);
+        sight.is(CameraStand::Coming);
 
         let feed = feed.get().filter(|_| is_looked_at.get())?;
 
@@ -123,15 +101,16 @@ pub fn LivePicture(
         })
     };
 
-    let words = move || match feed.get() {
-        Some(CameraFeed::Unseen { words, .. }) => words,
-        _ if !is_looked_at.get() => ShownCamera::RESTS.to_owned(),
-        _ => sight.stand.get().words().to_owned(),
+    let words = move || {
+        camera.with(|camera| {
+            camera.as_ref().map_or_default(|camera| {
+                camera
+                    .says(sight.stand.get(), is_looked_at.get())
+                    .to_owned()
+            })
+        })
     };
-    let link = move || match feed.get() {
-        Some(CameraFeed::Unseen { link, .. }) => link,
-        _ => None,
-    };
+    let link = move || camera.with(|camera| Some(camera.as_ref()?.link()?.to_owned()));
 
     let room = move || {
         let shape = sight.size.get().or(shape.get()).unwrap_or((16, 9));

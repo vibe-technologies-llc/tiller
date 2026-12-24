@@ -14,6 +14,7 @@ mod setup;
 mod shown;
 mod store;
 mod turn;
+mod watching;
 
 pub use self::{
     berths::{Berth, Berths},
@@ -30,6 +31,7 @@ pub use self::{
     shown::{CameraFeed, ShownCamera},
     store::Cameras,
     turn::{CameraTurn, PictureRoom},
+    watching::{CameraStand, VideoHope},
 };
 pub(crate) use self::{
     draft::{CameraErrand, CameraWaits, Finish},

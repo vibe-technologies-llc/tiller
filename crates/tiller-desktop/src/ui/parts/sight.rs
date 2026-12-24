@@ -1,4 +1,4 @@
-use std::panic;
+use std::{mem, panic};
 
 use gpui::{
     AnyElement, App, Bounds, Element, ElementId, FocusHandle, Global, GlobalElementId,
@@ -7,7 +7,7 @@ use gpui::{
 };
 
 const ROOM: Pixels = px(8.0);
-const LEAST_LEFT_ABOVE_A_COVER: Pixels = px(60.0);
+const LEAST_LEFT_IN_SIGHT: Pixels = px(60.0);
 
 #[derive(Default)]
 struct Sight {
@@ -15,6 +15,7 @@ struct Sight {
     is_sought: bool,
     found: Option<Found>,
     covers: Vec<Bounds<Pixels>>,
+    covers_at_the_top: Vec<Bounds<Pixels>>,
     #[cfg(test)]
     seen: Option<Bounds<Pixels>>,
 }
@@ -23,7 +24,13 @@ impl Global for Sight {}
 
 struct Found {
     control: Bounds<Pixels>,
-    areas: Vec<ScrollHandle>,
+    is_on_a_cover: bool,
+    areas: Vec<Area>,
+}
+
+struct Area {
+    scroll: ScrollHandle,
+    covers_at_the_top: Vec<Bounds<Pixels>>,
 }
 
 pub fn follow_the_focus(window: &Window, cx: &mut App) {
@@ -32,6 +39,7 @@ pub fn follow_the_focus(window: &Window, cx: &mut App) {
     let sight = cx.default_global::<Sight>();
 
     sight.covers.clear();
+    sight.covers_at_the_top.clear();
 
     if sight.focused != focused {
         sight.is_sought = is_by_keyboard && focused.is_some();
@@ -77,6 +85,7 @@ fn tells_where_it_is(focus: &FocusHandle) -> impl IntoElement + use<> {
             sight.is_sought = false;
             sight.found = Some(Found {
                 control: bounds,
+                is_on_a_cover: false,
                 areas: Vec::new(),
             });
             window.defer(cx, bring_into_sight);
@@ -109,19 +118,27 @@ pub fn covers_what_is_below() -> impl IntoElement {
 
 fn bring_into_sight(window: &mut Window, cx: &mut App) {
     let sight = cx.default_global::<Sight>();
-    let Some(Found { mut control, areas }) = sight.found.take() else {
+    let Some(Found {
+        mut control, areas, ..
+    }) = sight.found.take()
+    else {
         return;
     };
     let mut has_moved = false;
 
-    for area in areas {
-        let view = uncovered(area.bounds(), control, &sight.covers);
-        let before = area.offset();
-        let lowest = -area.max_offset().y;
+    for Area {
+        scroll,
+        covers_at_the_top,
+    } in areas
+    {
+        let below_the_covers = below(scroll.bounds(), control, &covers_at_the_top);
+        let view = uncovered(below_the_covers, control, &sight.covers);
+        let before = scroll.offset();
+        let lowest = -scroll.max_offset().y;
 
         let after = (before.y + shift(control, view)).clamp(lowest.min(px(0.0)), px(0.0));
 
-        area.set_offset(point(before.x, after));
+        scroll.set_offset(point(before.x, after));
         control.origin.y += after - before.y;
         control = control.intersect(&view);
         has_moved |= after != before.y;
@@ -132,6 +149,25 @@ fn bring_into_sight(window: &mut Window, cx: &mut App) {
     }
 }
 
+fn below(
+    view: Bounds<Pixels>,
+    control: Bounds<Pixels>,
+    covers: &[Bounds<Pixels>],
+) -> Bounds<Pixels> {
+    let top = covers
+        .iter()
+        .filter(|cover| lies_over(cover, control))
+        .map(|cover| view.top() + cover.size.height)
+        .filter(|top| *top + LEAST_LEFT_IN_SIGHT <= view.bottom())
+        .fold(view.top(), Pixels::max);
+
+    Bounds::from_corners(point(view.left(), top), view.bottom_right())
+}
+
+fn lies_over(cover: &Bounds<Pixels>, control: Bounds<Pixels>) -> bool {
+    cover.left() < control.right() && control.left() < cover.right()
+}
+
 fn uncovered(
     view: Bounds<Pixels>,
     control: Bounds<Pixels>,
@@ -139,8 +175,8 @@ fn uncovered(
 ) -> Bounds<Pixels> {
     let bottom = covers
         .iter()
-        .filter(|cover| cover.left() < control.right() && control.left() < cover.right())
-        .filter(|cover| cover.top() >= view.top() + LEAST_LEFT_ABOVE_A_COVER)
+        .filter(|cover| lies_over(cover, control))
+        .filter(|cover| cover.top() >= view.top() + LEAST_LEFT_IN_SIGHT)
         .fold(view.bottom(), |bottom, cover| bottom.min(cover.top()));
 
     Bounds::from_corners(view.origin, point(view.right(), bottom))
@@ -161,21 +197,98 @@ fn shift(control: Bounds<Pixels>, view: Bounds<Pixels>) -> Pixels {
     }
 }
 
-pub struct ScrollsToTheFocus {
-    scroll: ScrollHandle,
+pub type ScrollsToTheFocus = Around<ScrollHandle>;
+pub type StaysAtTheTop = Around<Cover>;
+
+pub struct Around<P> {
+    place: P,
     child: AnyElement,
+}
+
+pub struct Cover;
+
+trait Place: 'static {
+    fn prepaint(
+        &self,
+        child: &mut AnyElement,
+        bounds: Bounds<Pixels>,
+        window: &mut Window,
+        cx: &mut App,
+    );
 }
 
 impl ScrollsToTheFocus {
     pub fn new(scroll: &ScrollHandle, child: impl IntoElement) -> Self {
         Self {
-            scroll: scroll.clone(),
+            place: scroll.clone(),
             child: child.into_any_element(),
         }
     }
 }
 
-impl Element for ScrollsToTheFocus {
+impl StaysAtTheTop {
+    pub fn new(child: impl IntoElement) -> Self {
+        Self {
+            place: Cover,
+            child: child.into_any_element(),
+        }
+    }
+}
+
+impl Place for ScrollHandle {
+    fn prepaint(
+        &self,
+        child: &mut AnyElement,
+        _: Bounds<Pixels>,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let around = mem::take(&mut cx.default_global::<Sight>().covers_at_the_top);
+        let is_inside = holds_the_control(child, window, cx);
+
+        let sight = cx.default_global::<Sight>();
+        let own = mem::replace(&mut sight.covers_at_the_top, around);
+
+        if is_inside && let Some(found) = &mut sight.found {
+            let is_on_a_cover = mem::take(&mut found.is_on_a_cover);
+
+            found.areas.push(Area {
+                scroll: self.clone(),
+                covers_at_the_top: if is_on_a_cover { Vec::new() } else { own },
+            });
+        }
+    }
+}
+
+impl Place for Cover {
+    fn prepaint(
+        &self,
+        child: &mut AnyElement,
+        bounds: Bounds<Pixels>,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let is_inside = holds_the_control(child, window, cx);
+        let sight = cx.default_global::<Sight>();
+
+        sight.covers_at_the_top.push(bounds);
+
+        if is_inside && let Some(found) = &mut sight.found {
+            found.is_on_a_cover = true;
+        }
+    }
+}
+
+fn holds_the_control(child: &mut AnyElement, window: &mut Window, cx: &mut App) -> bool {
+    let is_found = |cx: &mut App| cx.default_global::<Sight>().found.is_some();
+    let was_found_before = is_found(cx);
+
+    child.prepaint(window, cx);
+
+    !was_found_before && is_found(cx)
+}
+
+impl<P: Place> Element for Around<P> {
     type RequestLayoutState = ();
     type PrepaintState = ();
 
@@ -201,18 +314,12 @@ impl Element for ScrollsToTheFocus {
         &mut self,
         _: Option<&GlobalElementId>,
         _: Option<&InspectorElementId>,
-        _: Bounds<Pixels>,
+        bounds: Bounds<Pixels>,
         (): &mut (),
         window: &mut Window,
         cx: &mut App,
     ) {
-        let was_found_before = cx.default_global::<Sight>().found.is_some();
-
-        self.child.prepaint(window, cx);
-
-        if !was_found_before && let Some(found) = &mut cx.default_global::<Sight>().found {
-            found.areas.push(self.scroll.clone());
-        }
+        self.place.prepaint(&mut self.child, bounds, window, cx);
     }
 
     fn paint(
@@ -274,5 +381,22 @@ mod tests {
         );
         assert_eq!(uncovered(view, control, &[beside]), view);
         assert_eq!(uncovered(view, control, &[band(10.0, 500.0)]), view);
+    }
+
+    #[test]
+    fn a_cover_at_the_top_takes_its_height_wherever_it_is_until_the_view_is_scrolled() {
+        let view = band(100.0, 400.0);
+        let control = band(120.0, 36.0);
+        let beside = Bounds::new(point(px(200.0), px(100.0)), size(px(50.0), px(200.0)));
+
+        for top in [100.0, 180.0] {
+            assert_eq!(
+                below(view, control, &[band(top, 200.0)]),
+                band(300.0, 200.0)
+            );
+        }
+
+        assert_eq!(below(view, control, &[beside]), view);
+        assert_eq!(below(view, control, &[band(100.0, 380.0)]), view);
     }
 }
