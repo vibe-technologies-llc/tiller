@@ -18,6 +18,7 @@ mod transition_delay;
 mod unreadable;
 mod updates;
 mod webcam;
+mod wled;
 
 pub use self::{
     cloudflare::{CloudflareAudience, CloudflareSection, CloudflareTeam, PublicHost},
@@ -52,4 +53,5 @@ pub use self::{
     unreadable::Unreadable,
     updates::{KLIPPER, ReleaseAddress, RepositorySection, UpdatesSection},
     webcam::WebcamSection,
+    wled::{LightLevel, WledPreset, WledSection},
 };

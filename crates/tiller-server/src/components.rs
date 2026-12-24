@@ -7,6 +7,7 @@ mod extensions;
 mod files;
 mod history;
 mod job_queue;
+mod lights;
 mod machine;
 mod macros;
 mod mqtt;
@@ -20,6 +21,7 @@ mod spoolman;
 mod timelapse;
 mod updates;
 mod webcams;
+mod wled;
 
 use std::convert::Infallible;
 
@@ -35,7 +37,7 @@ use crate::{App, Registry, RegistryError, print, printer_cfg};
 
 type Registration = fn(&mut Registry) -> Result<(), RegistryError>;
 
-const REGISTRATIONS: [Registration; 21] = [
+const REGISTRATIONS: [Registration; 23] = [
     access::register,
     announcements::register,
     cameras::register,
@@ -45,6 +47,7 @@ const REGISTRATIONS: [Registration; 21] = [
     files::register,
     history::register,
     job_queue::register,
+    lights::register,
     machine::register,
     macros::register,
     mqtt::register,
@@ -57,6 +60,7 @@ const REGISTRATIONS: [Registration; 21] = [
     timelapse::register,
     updates::register,
     webcams::register,
+    wled::register,
 ];
 
 pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
@@ -82,6 +86,7 @@ pub async fn run(app: &App) -> Infallible {
         never = data_store::run(app) => never,
         never = history::run(app) => never,
         never = job_queue::run(app) => never,
+        never = Box::pin(crate::lights::run(app)) => never,
         never = Box::pin(machine::run(app)) => never,
         never = Box::pin(crate::mqtt::run(app)) => never,
         never = Box::pin(notices::run(app)) => never,
@@ -94,5 +99,6 @@ pub async fn run(app: &App) -> Infallible {
         never = Box::pin(timelapse::run(app)) => never,
         never = Box::pin(updates::run(app)) => never,
         never = webcams::run(app) => never,
+        never = Box::pin(wled::run(app)) => never,
     }
 }

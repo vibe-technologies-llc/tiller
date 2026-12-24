@@ -11,7 +11,7 @@ use crate::{
     CloudflareSection, ConfigError, ConfigFile, GcodeStoreSize, HostPattern, MqttSection, Network,
     OriginPattern, PowerSection, PurgeSection, RepositorySection, SensorSection, ServiceName,
     SpoolmanSection, StoreSize, StreamerPath, StreamerSection, TemperatureStoreSize,
-    TransitionDelay, UpdatesSection, WebcamSection,
+    TransitionDelay, UpdatesSection, WebcamSection, WledSection,
 };
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
@@ -33,6 +33,7 @@ pub struct Config {
     pub webcam: BTreeMap<String, WebcamSection>,
     pub power: BTreeMap<String, PowerSection>,
     pub sensor: BTreeMap<String, SensorSection>,
+    pub wled: BTreeMap<String, WledSection>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub spoolman: Option<SpoolmanSection>,
     pub updates: UpdatesSection,

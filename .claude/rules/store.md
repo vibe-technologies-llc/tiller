@@ -46,6 +46,8 @@ exposes; everything with a shape of its own gets its own table in `schema.rs`.
 - `known_updates` holds a row per repository, and one for the packages of the system and for tiller: what was seen last, where it is and the way back
   (`updates.md`). `unfinished_updates` holds one while a repository is being moved. Both are JSON: a field added later needs a default and no step.
   They are in no backup, and a restore leaves them as they are, since they speak of folders on this disk.
+- `lights` holds one row, from schema 14: strips, looks and scenes as JSON (`lights.md`). A field added later needs a default and no step. It is in the backups, and a
+  restore is followed at once.
 - `jobs`, `job_details`, `job_totals`, `last_job` and `newest_job_of_file` are the history, below.
 - `imported_items`, `imported_jobs` and `imported_totals` remember what was last brought from a Moonraker, below.
 

@@ -185,6 +185,7 @@ async fn the_documented_calls_work_over_http() {
                     "gcode_files",
                     "gcode_checks",
                     "imported_items",
+                    "lights",
                     "jobs",
                     "job_details",
                     "job_totals",

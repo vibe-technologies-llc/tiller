@@ -99,6 +99,7 @@ pub struct Limits {
     pub spoolman_again_after: Duration,
     pub spoolman_settles_within: Duration,
     pub keep_spool_use_every: Duration,
+    pub lights: LightLimits,
     pub mqtt: MqttLimits,
     pub updates: UpdateLimits,
 }
@@ -118,6 +119,45 @@ impl Default for UpdateLimits {
             undone_again_after: Duration::from_mins(1),
             release_answer: Duration::from_secs(15),
             release_bytes: 4 * 1024 * 1024,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LightLimits {
+    pub lines_in_a_script: usize,
+    pub lines_in_a_print: usize,
+    pub lines_kept_for_stages: usize,
+    pub rest_in_a_print: Duration,
+    pub rest_after_a_press: Duration,
+    pub rest_while_idle: Duration,
+    pub rest_after_a_refusal: Duration,
+    pub klipper_shows_within: Duration,
+    pub wled_answer: Duration,
+    pub wled_again_after: Duration,
+    pub wled_again_after_at_most: Duration,
+    pub look_at_a_wled_every: Duration,
+    pub preview: Duration,
+    pub told_every: Duration,
+}
+
+impl Default for LightLimits {
+    fn default() -> Self {
+        Self {
+            lines_in_a_script: 64,
+            lines_in_a_print: 1000,
+            lines_kept_for_stages: 250,
+            rest_in_a_print: Duration::from_secs(10),
+            rest_after_a_press: Duration::from_secs(1),
+            rest_while_idle: Duration::from_millis(250),
+            rest_after_a_refusal: Duration::from_mins(1),
+            klipper_shows_within: Duration::from_secs(1),
+            wled_answer: Duration::from_secs(5),
+            wled_again_after: Duration::from_secs(2),
+            wled_again_after_at_most: Duration::from_mins(1),
+            look_at_a_wled_every: Duration::from_secs(10),
+            preview: Duration::from_secs(20),
+            told_every: Duration::from_secs(1),
         }
     }
 }
@@ -257,6 +297,7 @@ impl Default for Limits {
             spoolman_again_after: Duration::from_secs(2),
             spoolman_settles_within: Duration::from_secs(20),
             keep_spool_use_every: Duration::from_mins(5),
+            lights: LightLimits::default(),
             mqtt: MqttLimits::default(),
             updates: UpdateLimits::default(),
         }

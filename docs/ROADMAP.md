@@ -201,15 +201,15 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[S] MQTT with a real broker.** `tillerd` has only met the broker of its tests, written from the standard. **Done when**, with the owner present, it is connected to a
   Mosquitto with a login and with TLS under a certificate of its own, Home Assistant shows a print and the camera and forgets a sensor that is gone, and a plug and a meter with Tasmota or
   Zigbee2MQTT are switched and read, with the broker restarted in the middle.
-- **[L] Addressable lights.** ARGB strips built in, those on Klipper's
-  own pins (`neopixel`, `dotstar`) and those on a WLED controller. A page in both apps: the strip drawn as it is, divided into
-  named parts (chamber, logo, nozzle), colour and brightness for each, scenes, and what the light does by itself: heating as a
-  bar that fills, progress along the strip, paused, failed, done, off after a while. Works with nothing set up but which strip,
-  and everything can be changed, with a preview before it is kept. Animations run on WLED itself. On Klipper's pins every change is
-  a command among the print's own, so during a print they are few, bounded and never waited for, and smooth animation is left
-  to when nothing prints. A strip that does not answer never holds up a print. Mainsail's calls for WLED (`machine.wled.*`) are
-  served. **Done when** a pretend strip of each kind follows a simulated print from heating to done, and the number of commands sent to
-  Klipper during it stays under a bound a test holds.
+- **[M] The page for lights, in both apps.** `tillerd` lets strips on Klipper's pins and on a WLED follow a print (`lights.md`, `tiller.lights.*`), and no
+  app shows them. The strip drawn as it is, divided into named parts (chamber, logo, nozzle), colour and brightness for each, scenes, what is shown at each
+  stage and when it goes out. Works with nothing set up but which strip, everything can be changed, with a preview before it is kept. **Done when** both apps set up a pretend strip
+  of each kind, divide it, preview, press a scene and let it follow the print again.
+- **[S] Lights on real strips.** They have only met the simulator and a pretend WLED. **Done when**, with the owner present, a strip on Klipper's pins and one on a WLED follow
+  a real print with no stutter in it, the order of the colours is right, and a macro's `SET_LED` and WLED's own app are left alone until the next stage.
+- **[S] [decision] Smooth animation on Klipper's pins while nothing prints.** What breathes, blinks or runs is shown still there. Recommended: leave it, since each step is a command to
+  Klipper and a WLED animates by itself. **Done when** the owner has ruled and `lights.md` says so, or it is filed as work.
+- **[S] [deferred] Other lights.** Klipper's `led` and `pca9533`, a WLED on a serial port, lights over MQTT. **Done when** somebody asks for one, and it follows a print like a strip.
 
 ## Coming from Moonraker
 

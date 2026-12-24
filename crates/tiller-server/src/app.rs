@@ -18,6 +18,7 @@ use crate::{
     files::{FileWork, KlippersPlaces},
     gcodes::GcodeWork,
     job_queue::{self, JobQueue},
+    lights::Lights,
     mqtt::Mqtt,
     notices::Notices,
     power::Power,
@@ -62,6 +63,7 @@ struct Shared {
     mqtt: Arc<Mqtt>,
     power: Power,
     sensors: Sensors,
+    lights: Lights,
     spoolman: Option<Spoolman>,
     notices: Notices,
     timelapse: Timelapse,
@@ -160,6 +162,7 @@ impl App {
         Ok(Self(Arc::new(Shared {
             power: Power::new(&file.config.power, &host, firmware, &mqtt, &limits),
             sensors: Sensors::new(&file.config.sensor, &mqtt),
+            lights: Lights::open(&store, &file.config.wled, &host, &limits),
             mqtt,
             spoolman,
             printer,
@@ -293,6 +296,10 @@ impl App {
 
     pub(crate) fn sensors(&self) -> &Sensors {
         &self.0.sensors
+    }
+
+    pub(crate) fn lights(&self) -> &Lights {
+        &self.0.lights
     }
 
     pub(crate) fn spoolman(&self) -> Option<&Spoolman> {

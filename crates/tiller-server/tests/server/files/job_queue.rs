@@ -204,7 +204,7 @@ impl Queued {
     }
 
     async fn loading(config: Config) -> Self {
-        let mut queued = Self::behind_a_print(config).await;
+        let mut queued = Box::pin(Self::behind_a_print(config)).await;
 
         queued.finish_the_print();
         queued.listener.hears_state("loading").await;

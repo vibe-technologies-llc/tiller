@@ -68,6 +68,8 @@ A printer is a heater and motors in someone's home. These hold over convenience 
   from typed values, never from formatted input, and finite ones only.
 - **Parking for a time-lapse is Klipper's alone** (`timelapse.md`): off until turned on, never paused or unhomed, back to the very place it
   left, and held for a fixed time, never until a picture came.
+- **Lights come after the print** (`lights.md`): what they send Klipper by themselves is few, bounded for a whole print and spaced out, one script at a time,
+  and nothing waits for it. They are no safety device, and nothing is decided by them.
 - **A print outlives us.** Nothing in `klipper/` calls `tillerd` and waits, and `tillerd` going away
   leaves every heater and motor as it was.
 - **Only `tiller-sim` in tests and development.** Never point a build at a printer on the network

@@ -30,6 +30,7 @@ mod json_path;
 mod klipper;
 mod klippers_config;
 mod klippy_socket;
+mod lights;
 mod limits;
 mod listening;
 mod mqtt;
@@ -77,7 +78,8 @@ pub use self::{
     host::Host,
     http::router,
     import::{ImportError, Order, Report, import},
-    limits::{Limits, MqttLimits, UpdateLimits},
+    lights::{LightTrouble, StripError},
+    limits::{LightLimits, Limits, MqttLimits, UpdateLimits},
     listening::ListeningAddress,
     mqtt::MqttError,
     multipart::MultipartError,

@@ -13,7 +13,7 @@ use crate::{
     QueuedJob, SCHEMA, SentLength, SpoolUse, StoppedKlipper, Tally, Totals,
     schema::{
         GCODE_CHECKS, GCODE_FILES, JOB_DETAILS, JOB_QUEUE, JOB_TOTALS, LAST_JOB, LAST_PRINT,
-        NEWEST_JOB_OF_FILE, PRINTER_SEED, SPOOL_USE, STOPPED_KLIPPER,
+        LIGHTS, NEWEST_JOB_OF_FILE, PRINTER_SEED, SPOOL_USE, STOPPED_KLIPPER,
     },
 };
 
@@ -850,7 +850,13 @@ fn a_backup_that_knows_no_users_leaves_the_present_ones() {
 
     assert_eq!(
         restored.tables,
-        ["items", "gcode_files", "gcode_checks", "imported_items"]
+        [
+            "items",
+            "gcode_files",
+            "gcode_checks",
+            "imported_items",
+            "lights"
+        ]
     );
     assert_eq!(bench.get("mainsail", "theme").unwrap(), "dark");
     assert_eq!(bench.store.users().unwrap(), [user("ada", Some(1))]);
@@ -1921,4 +1927,52 @@ fn a_backup_has_no_printer_seed_and_even_a_whole_file_cannot_replace_it_on_resto
         .unwrap();
 
     assert!(table.get(()).unwrap().is_none());
+}
+
+#[test]
+fn a_store_from_before_there_were_lights_is_brought_along() {
+    let home = tempfile::tempdir().unwrap();
+    let store = Store::open(home.path(), Bounds::default()).unwrap();
+
+    store.put_api_key("kept").unwrap();
+    store.keep_lights(&json!({"strips": {}})).unwrap();
+
+    let write = store.database.begin_write().unwrap();
+
+    assert!(write.delete_table(LIGHTS).unwrap());
+
+    write
+        .open_table(ABOUT)
+        .unwrap()
+        .insert(SCHEMA_KEY, 13)
+        .unwrap();
+    write.commit().unwrap();
+    drop(store);
+
+    let store = Store::open(home.path(), Bounds::default()).unwrap();
+
+    assert_eq!(store.api_key().unwrap().as_deref(), Some("kept"));
+    assert_eq!(store.lights().unwrap(), None);
+
+    let lights = json!({"strips": {"wled case": {"is_used": true}}});
+
+    store.keep_lights(&lights).unwrap();
+    drop(store);
+
+    let store = Store::open(home.path(), Bounds::default()).unwrap();
+
+    assert_eq!(store.lights().unwrap(), Some(lights));
+}
+
+#[test]
+fn a_backup_brings_the_lights_back_as_they_were() {
+    let bench = Bench::new();
+    let (before, after) = (json!({"off": 1}), json!({"off": 2}));
+
+    bench.store.keep_lights(&before).unwrap();
+    bench.store.back_up(&backup("one.db")).unwrap();
+    bench.store.keep_lights(&after).unwrap();
+    bench.store.restore(&backup("one.db")).unwrap();
+
+    assert_eq!(bench.store.lights().unwrap(), Some(before));
 }

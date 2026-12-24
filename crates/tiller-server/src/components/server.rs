@@ -51,6 +51,7 @@ const DEVICES_THAT_SWITCH_POWER: &str = "power";
 const SENSORS: &str = "sensor";
 const BROKER: &str = "mqtt";
 const TRACKER_OF_SPOOLS: &str = "spoolman";
+const STRIPS_OF_WLED: &str = "wled";
 const API_VERSION: [u32; 3] = [1, 5, 0];
 
 #[derive(Deserialize)]
@@ -114,6 +115,7 @@ fn components(app: &App) -> Vec<String> {
         .chain((!app.sensors().is_empty()).then_some(SENSORS))
         .chain(app.mqtt().is_configured().then_some(BROKER))
         .chain(app.spoolman().map(|_| TRACKER_OF_SPOOLS))
+        .chain((!app.lights().controllers().is_empty()).then_some(STRIPS_OF_WLED))
         .map(str::to_owned)
         .collect::<Vec<_>>();
 

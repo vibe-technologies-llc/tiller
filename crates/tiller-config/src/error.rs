@@ -118,6 +118,12 @@ pub enum ConfigError {
     },
     #[error("a sensor cannot be named {name:?}")]
     SensorName { name: String },
+    #[error("a WLED cannot be named {name:?}")]
+    WledName { name: String },
+    #[error("a preset of WLED is from 1 to 250, not {0}")]
+    WledPreset(i64),
+    #[error("a colour's share is from 0 to 1, not {0}")]
+    LightLevel(f64),
     #[error("a parameter of a sensor cannot be named {name:?}: letters, digits, `_` and `-` can")]
     SensorParameter { name: String },
     #[error("{units:?} cannot be the units of a parameter: a few letters such as \"%\" can")]

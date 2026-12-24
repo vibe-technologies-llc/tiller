@@ -273,6 +273,7 @@ async fn restore(context: Context, asked: RestoreDatabase) -> Result<DatabaseRes
             app.access().follow_a_restore(store)?;
             app.notices().follow_a_restore(store);
             app.timelapse().follow_a_restore(store);
+            app.lights().follow_a_restore(store);
             app.checks().follow(store);
             app.gcodes().look_over();
             app.cameras().follow(store)?;

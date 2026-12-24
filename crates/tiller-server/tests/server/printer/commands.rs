@@ -124,7 +124,13 @@ async fn a_batch_of_scripts_keeps_its_order() {
 
     client.send(&Value::Array(batch)).await;
 
-    assert_eq!(client.receive().await.as_array().unwrap().len(), 100);
+    let answers = loop {
+        if let Value::Array(answers) = client.receive().await {
+            break answers;
+        }
+    };
+
+    assert_eq!(answers.len(), 100);
     assert_eq!(bench.simulator.scripts(), scripts);
 }
 

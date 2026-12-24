@@ -16,6 +16,7 @@ use crate::{
         files::FileChange,
         history::HistoryChange,
         job_queue::JobQueueChange,
+        lights::LightsStatus,
         machine::{ProcStatUpdate, ServiceStates, Throttled},
         power::{PowerDevice, WaitingPower},
         sensors::{SensorsChanged, of_the_numbers},
@@ -48,6 +49,7 @@ pub enum Notification {
     WaitingPowerChanged { now: WaitingPower },
     PowerChanged { device: PowerDevice },
     SensorsChanged { changed: SensorsChanged },
+    LightsChanged { now: Box<LightsStatus> },
     ActiveSpoolSet { now: ActiveSpool },
     SpoolmanStatusChanged { now: SpoolmanConnection },
     FileChecked { check: FileChecked },
@@ -93,6 +95,7 @@ const CAMERAS_CHANGED: &str = "notify_tiller_cameras_changed";
 const SETTINGS_CHANGED: &str = "notify_tiller_settings_changed";
 const POWER_CHANGED: &str = "notify_power_changed";
 const SENSOR_UPDATE: &str = "notify_sensor_update";
+const LIGHTS_CHANGED: &str = "notify_tiller_lights_changed";
 const ACTIVE_SPOOL_SET: &str = "notify_active_spool_set";
 const SPOOLMAN_STATUS_CHANGED: &str = "notify_spoolman_status_changed";
 const WAITING_POWER_CHANGED: &str = "notify_tiller_power_waiting_changed";
@@ -184,6 +187,10 @@ impl Notification {
                     .collect(),
             },
 
+            LIGHTS_CHANGED => Self::LightsChanged {
+                now: argument(method, &params, 0)?,
+            },
+
             ACTIVE_SPOOL_SET => Self::ActiveSpoolSet {
                 now: argument(method, &params, 0)?,
             },
@@ -253,6 +260,7 @@ impl Notification {
             Self::WaitingPowerChanged { .. } => WAITING_POWER_CHANGED,
             Self::PowerChanged { .. } => POWER_CHANGED,
             Self::SensorsChanged { .. } => SENSOR_UPDATE,
+            Self::LightsChanged { .. } => LIGHTS_CHANGED,
             Self::ActiveSpoolSet { .. } => ACTIVE_SPOOL_SET,
             Self::SpoolmanStatusChanged { .. } => SPOOLMAN_STATUS_CHANGED,
             Self::FileChecked { .. } => FILE_CHECKED,
@@ -289,6 +297,7 @@ impl Notification {
             Self::WaitingPowerChanged { now } => json!([now]),
             Self::PowerChanged { device } => json!([device]),
             Self::SensorsChanged { changed } => json!([changed]),
+            Self::LightsChanged { now } => json!([now]),
             Self::ActiveSpoolSet { now } => json!([now]),
             Self::SpoolmanStatusChanged { now } => json!([now]),
             Self::FileChecked { check } => json!([check]),

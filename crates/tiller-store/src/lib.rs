@@ -8,6 +8,7 @@ mod job;
 mod job_queue;
 mod key;
 mod last_print;
+mod lights;
 mod measured;
 mod nested;
 mod schema;

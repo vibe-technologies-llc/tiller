@@ -61,7 +61,7 @@ It is all or nothing: if Moonraker goes away halfway, nothing was changed.
 | Totals | As Moonraker counted them, with those `tillerd` counted meanwhile |
 | Settings | Everything Mainsail, Fluidd and other apps keep, such as presets, macros and the layout |
 | Cameras | Those added in an app into the store, those of `moonraker.conf` into `tiller.toml` |
-| `moonraker.conf` | With every file it includes and the values of `moonraker.secrets`: server, access, job queue, cameras, power devices, the MQTT broker, sensors with what the history keeps of them, Spoolman |
+| `moonraker.conf` | With every file it includes and the values of `moonraker.secrets`: server, access, job queue, cameras, power devices, WLED strips, the MQTT broker, sensors with what the history keeps of them, Spoolman |
 | Services | Those in `moonraker.asvc` that `tillerd` does not know by itself |
 | `[update_manager]` | Each Git repository whose folder is there, with its Python environment and the services restarted after it. Klipper needs no settings |
 | `[notifier]` | ntfy, Discord, Telegram, Matrix and JSON become receivers of notices ([`notices.md`](notices.md)). The words are `tillerd`'s own. A JSON address with a `?` stays behind |
@@ -74,7 +74,8 @@ Your files need no import: `tillerd` uses the same `printer_data`.
 The import names each with its reason. The usual ones:
 
 - **Passwords and the API key.** Give slicers and phones the new key of `tillerd`.
-- **Lights, buttons, a PanelDue, SimplyPrint, LDAP**: not built into `tillerd`.
+- **A WLED on a serial port.** Only one in the network is supported ([`lights.md`](lights.md)).
+- **Buttons, a PanelDue, SimplyPrint, LDAP**: not built into `tillerd`.
 - **Commands over MQTT.** Moonraker takes them from whoever may write to the broker, `tillerd` from nobody until you name what may be called
   ([`mqtt.md`](mqtt.md)).
 - **Templates that work something out.** Those of plugs and sensors over MQTT come along as the usual ones are written: a word for on and off, a place in a

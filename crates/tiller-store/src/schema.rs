@@ -12,7 +12,7 @@ use crate::{
     stopped_klipper::StoppedKlipperRow,
 };
 
-pub const SCHEMA: u32 = 13;
+pub const SCHEMA: u32 = 14;
 pub const PRINTER_IDENTITY: &str = "tiller_identity";
 
 pub(crate) const PRINTER_SEED: TableDefinition<(), &[u8; 32]> =
@@ -48,6 +48,8 @@ pub(crate) const KNOWN_UPDATES: TableDefinition<&str, &[u8]> =
 pub(crate) const UNFINISHED_UPDATES: TableDefinition<&str, &[u8]> =
     TableDefinition::new("unfinished_updates");
 
+pub(crate) const LIGHTS: TableDefinition<(), &[u8]> = TableDefinition::new("lights");
+
 type Step = fn(&WriteTransaction) -> Result<(), StoreError>;
 
 const STEPS: [Step; SCHEMA as usize] = [
@@ -64,6 +66,7 @@ const STEPS: [Step; SCHEMA as usize] = [
     make_updates,
     find_the_newest_job_of_every_file,
     make_printer_identity,
+    make_lights,
 ];
 
 pub(crate) fn upgrade(write: &WriteTransaction, found: u32) -> Result<(), StoreError> {
@@ -145,6 +148,12 @@ fn make_printer_identity(write: &WriteTransaction) -> Result<(), StoreError> {
     Ok(())
 }
 
+fn make_lights(write: &WriteTransaction) -> Result<(), StoreError> {
+    write.open_table(LIGHTS)?;
+
+    Ok(())
+}
+
 fn make_updates(write: &WriteTransaction) -> Result<(), StoreError> {
     write.open_table(KNOWN_UPDATES)?;
     write.open_table(UNFINISHED_UPDATES)?;
@@ -177,6 +186,7 @@ pub(crate) fn replace_all_but_about(
         replace(to, from, GCODE_FILES)?,
         replace(to, from, GCODE_CHECKS)?,
         replace(to, from, IMPORTED_ITEMS)?,
+        replace(to, from, LIGHTS)?,
     ];
 
     if source.jobs {

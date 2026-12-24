@@ -685,3 +685,52 @@ fn what_a_repository_loses_and_what_is_none_is_named() {
 
     assert_eq!(services.len(), 3, "{services:?}");
 }
+
+#[test]
+fn a_wled_comes_along_with_where_it_is_and_what_it_starts_with() {
+    let carried = House::new().carry(
+        "
+[wled case]
+type: http
+address: wled.lan
+port: 8080
+initial_preset: -1
+initial_red: 0.25
+chain_count: 60
+timeout: 3
+
+[wled desk]
+type: http
+address: 192.168.1.9
+port: 80
+initial_preset: 4
+
+[wled shelf]
+type: serial
+serial: /dev/ttyUSB0
+",
+    );
+
+    let config = loaded(&carried);
+    let case = &config.wled["case"];
+
+    assert_eq!(config.wled.keys().collect::<Vec<_>>(), ["case", "desk"]);
+    assert_eq!(case.address.to_string(), "wled.lan:8080");
+    assert_eq!(case.initial_preset, None);
+    assert!((case.initial_red.get() - 0.25).abs() < f64::EPSILON);
+    assert_eq!(config.wled["desk"].address.to_string(), "192.168.1.9");
+    assert_eq!(config.wled["desk"].initial_preset.unwrap().get(), 4);
+
+    assert_eq!(
+        why(&carried, "[wled case] chain_count"),
+        ["the WLED says that itself"]
+    );
+    assert_eq!(
+        why(&carried, "[wled case] timeout"),
+        ["tillerd has no such option"]
+    );
+    assert_eq!(
+        why(&carried, "[wled shelf]"),
+        ["tillerd speaks to a WLED over HTTP in the network alone"]
+    );
+}

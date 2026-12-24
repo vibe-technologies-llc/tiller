@@ -62,6 +62,7 @@ What the store does with what is brought is in `store.md`, "What came from a Moo
   none; one that changes it without a `virtualenv` is refused, so an `env` is told and not guessed from. Services are those Moonraker would restart: by
   default the section's name, only where `moonraker.asvc` or `tillerd` itself knows it. `klipper` is written as it is, and where the data folder is not
   the usual one the owner is told to check the unit's name. `klipper` and `moonraker` themselves get no section.
+- **`[wled NAME]` becomes `[wled.NAME]`** if it is reached over HTTP; one on a serial port is told. `chain_count` and `color_order` stay behind, as the WLED says those itself.
 - A `[notifier]` becomes a receiver whose id is made of its name, so it is the same one each time. One that posts JSON
   becomes the service `apprise_json`, which sends Apprise's fields, with its login. Headers, other methods and renamed fields, which Apprise reads
   behind a `?`, are not taken, and then the notifier stays out, or it would be refused at every notice.

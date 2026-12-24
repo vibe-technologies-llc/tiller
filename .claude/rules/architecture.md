@@ -29,6 +29,7 @@ tiller-mobile   = client + gcode + link + theme   -> android/, ios/
 - **`tiller-client` is everything an app needs that is not a screen or a socket.** `Session` is told what
   arrived and hands out what to send. An app adds a transport and its drawing;
   `tiller-link` is that transport everywhere but in a browser.
+- **What lights show is worked out in `tiller-protocol`** (`lights.md`), since `tillerd` sends the picture an app previews.
 - **`tiller-link` reads what a camera sends**: the parts of a stream of pictures (`Parts`) and the video (`Video`, down to
   the decoded planes). Colours, turning and drawing are the app's. `Video` and the decoder are behind its feature `video`,
   off by default and turned on by the desktop app and `fuzz/` alone, so the phones' libraries hold no decoder.

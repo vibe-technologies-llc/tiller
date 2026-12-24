@@ -1,6 +1,7 @@
 mod call;
 pub mod calls;
 mod klippy;
+pub mod lights;
 mod notification;
 pub mod objects;
 mod rpc;

@@ -54,6 +54,7 @@ Every app speaks the Moonraker API, so it also works against a stock Moonraker.
 | `docs/updates.md` | Updating Klipper and other programs, going back, recovering, for the printer's owner |
 | `docs/sensors.md` | Thermometers and meters Klipper does not know, for the printer's owner |
 | `docs/timelapse.md` | Time-lapse, for the printer's owner |
+| `docs/lights.md` | Strips of lights that follow a print, for the printer's owner |
 | `docs/mqtt.md` | An MQTT broker, Home Assistant, plugs and sensors behind it, for the printer's owner |
 | `docs/spoolman.md` | Filament taken off a spool in Spoolman, for the printer's owner |
 | `docs/assistant.md` | Letting an AI assistant see a printer and ask, for its owner |
@@ -137,6 +138,7 @@ Build output piles up as dependencies and code change: `cargo clean` now and the
 | `mqtt.md` | MQTT: the link, topics, who may command through a broker, Home Assistant, what is never late |
 | `spoolman.md` | Spoolman: what counts as used, why it is counted once, the proxy, the differences from Moonraker |
 | `sensors.md` | Sensors beside Klipper: sources, the curve, when one is silent, what the history keeps of one |
+| `lights.md` | Addressable lights: the pictures, who wins, the bound on Klipper's pins, WLED |
 | `purge.md` | Adaptive purging, parking and meshing: the macros, the numbers, what it must never do |
 | `installing.md` | Putting the macros into Klipper's configuration: the two calls, versions, what is never written |
 | `apps.md` | What every app shares, and how they stay alike |

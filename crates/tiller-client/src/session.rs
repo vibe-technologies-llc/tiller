@@ -1658,6 +1658,7 @@ impl Session {
             Notification::UserCreated { .. } => self.users_changed(),
 
             Notification::AgentEvent { .. }
+            | Notification::LightsChanged { .. }
             | Notification::AnnouncementsChanged { .. }
             | Notification::AnnouncementDismissed { .. }
             | Notification::AnnouncementWoke { .. }

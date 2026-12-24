@@ -274,7 +274,6 @@ pub const SECTIONS_NOT_TAKEN: &[(&str, &str)] = &[
         "estimating the time of a print from its file is not built into tillerd",
     ),
     ("ldap", "tillerd knows only users of its own"),
-    ("wled", "lights are not built into tillerd yet"),
     ("button", "buttons on pins are not built into tillerd"),
     ("paneldue", "a PanelDue is not built into tillerd"),
     ("simplyprint", "SimplyPrint is not built into tillerd"),
@@ -330,6 +329,18 @@ pub fn option_of_a_sensor(option: &str) -> Option<Takes> {
     match option {
         "type" | "name" | "state_topic" => Some(Takes::Text),
         "qos" => Some(Takes::Number),
+        _ => None,
+    }
+}
+
+pub fn option_of_a_wled(option: &str) -> Option<Takes> {
+    match option {
+        "address" => Some(Takes::Text),
+
+        "initial_preset" | "initial_red" | "initial_green" | "initial_blue" | "initial_white" => {
+            Some(Takes::Number)
+        }
+
         _ => None,
     }
 }

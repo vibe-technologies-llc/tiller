@@ -447,6 +447,7 @@ What reaches a phone while no app is open (`docs/notices.md`). `notices.rs` hold
   `notify_tiller_settings_changed` with `{"namespace"}` and nothing of the content, ours and not Moonraker's: after every write
   and delete that succeeded, and for both after a restore, ahead of the hang-up. It is sent in the store's turn, so ahead of the
   reply, and each write is told by itself: the apps join a burst (`apps.md`).
+- **The lights are read anew after a restore** (`follow_a_restore`, `lights.md`).
 - **Compacting, backing up and restoring are refused during a print**, asked by `StoreWork::write_if` once the turn has come
   and the store is mended, so that nothing long lies between the answer and the work.
 - **Differs from Moonraker on purpose**: null is stored, where Moonraker answers that it was and keeps the old value; a

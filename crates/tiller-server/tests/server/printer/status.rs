@@ -231,7 +231,13 @@ async fn the_answer_to_a_subscription_comes_before_its_first_update() {
             .await;
         bench.advance(0.25);
 
-        let first = client.receive().await;
+        let first = loop {
+            let message = client.receive().await;
+
+            if message["method"] != "notify_tiller_lights_changed" {
+                break message;
+            }
+        };
 
         assert_eq!(first["id"], 1);
 

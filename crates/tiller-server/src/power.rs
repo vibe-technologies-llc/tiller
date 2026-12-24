@@ -33,7 +33,7 @@ use tokio::{
     time::{Instant, sleep},
 };
 
-pub(crate) use self::over_http::basic;
+pub(crate) use self::over_http::{basic, origin_of};
 use self::restart::Restart;
 pub use self::{
     device::Device,

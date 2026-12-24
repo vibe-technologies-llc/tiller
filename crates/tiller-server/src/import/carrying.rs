@@ -4,6 +4,7 @@ mod power;
 mod repository;
 mod sensors;
 mod templates;
+mod wled;
 
 use std::path::Path;
 
@@ -101,6 +102,7 @@ impl Carrier {
             ("webcam", Some(name)) => self.take_webcam(section, name, options),
             ("power", Some(name)) => self.take_power_device(section, name, options),
             ("sensor", Some(name)) => self.take_sensor(section, name, options),
+            ("wled", Some(name)) => self.take_wled(section, name, options),
             ("notifier", Some(name)) => self.take_notifier(section, name, options),
             (UPDATE_MANAGER, Some(name)) => self.take_repository(section, name, options),
             (known::TIMELAPSE, None) => self.take_timelapse(options),

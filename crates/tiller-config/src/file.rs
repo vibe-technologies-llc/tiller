@@ -100,8 +100,12 @@ fn refuse_unfit_names_of_devices(config: &Config) -> Result<(), ConfigError> {
         return Err(ConfigError::PowerName { name: name.clone() });
     }
 
-    match config.sensor.keys().find(is_unfit) {
-        Some(name) => Err(ConfigError::SensorName { name: name.clone() }),
+    if let Some(name) = config.sensor.keys().find(is_unfit) {
+        return Err(ConfigError::SensorName { name: name.clone() });
+    }
+
+    match config.wled.keys().find(is_unfit) {
+        Some(name) => Err(ConfigError::WledName { name: name.clone() }),
         None => Ok(()),
     }
 }
