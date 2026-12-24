@@ -44,6 +44,10 @@ impl<T: PartialEq> KeptReading<T> {
         self.is_wanted |= self.awaited == Awaited::Nothing;
     }
 
+    pub fn may_have_changed_since_asked(&mut self) {
+        self.is_wanted = true;
+    }
+
     pub fn were_changed(&mut self) {
         self.is_wanted = true;
 

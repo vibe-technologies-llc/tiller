@@ -22,7 +22,8 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
 - **`cargo xtask web debug`** builds with debug assertions, which adds `/parts`: every part in every state. A new
   part goes there too.
 - **`Appearance` writes the theme's variables into the page**, and into `theme-color`. What this browser remembers (`Look`) is worn
-  before the socket is open, so a page loaded again does not flash.
+  before the socket is open, so a page loaded again does not flash. The dashboard's layout as last seen is kept beside it
+  (`apps.md`): one origin is one printer. `Link` writes it as the session tells of settings, without an effect, so tests see it.
 - **No JavaScript of our own** beyond the four lines in `index.html`, and nothing loaded from another
   host: a printer's network may have no internet.
 - **Size matters on a Pi's Wi-Fi.** The `web` profile optimises for size; a dependency that adds more
@@ -49,7 +50,8 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
 - **`Keeper` decides, `Link` does.** Waits, deadlines and probes are a state machine without a browser, tested
   natively. A browser offers no ping, so a quiet server is asked for `server.info`.
 - **A hidden tab's timers sleep.** A late timer therefore asks for a sign of life before it gives up, and
-  `visibilitychange`, `pageshow` and `online` check at once.
+  `visibilitychange`, `pageshow`, `online` and the window's `focus` check at once. A tab in sight behind another window is
+  never hidden, so only `focus` tells that it came back.
 - **A refused handshake looks like an unreachable server**: a browser does not tell the status. So `link/door.rs` asks
   `access.info` over HTTP after one, with redirects left alone, and words what Cloudflare said.
 - **Past the end of a session at Cloudflare the page loads itself again, once**, since only a page being opened gets the login.

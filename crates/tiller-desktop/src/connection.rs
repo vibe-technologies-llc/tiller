@@ -469,6 +469,7 @@ pub struct Destination {
     pub pass: Option<CloudflarePass>,
     pub likeness: Option<Likeness>,
     pub credential: Option<Credential>,
+    pub dashboard: Option<String>,
 }
 
 impl Destination {
@@ -479,6 +480,7 @@ impl Destination {
             pass: None,
             likeness: None,
             credential: None,
+            dashboard: None,
         }
     }
 
@@ -488,6 +490,7 @@ impl Destination {
         Self {
             outside: printer.outside().cloned(),
             likeness: printer.likeness.clone(),
+            dashboard: printer.dashboard.clone(),
             ..Self::at(address.clone())
         }
     }
@@ -499,6 +502,7 @@ impl Destination {
         session.credential = self.credential;
         session.learns_the_ways = true;
         session.reads_the_settings = true;
+        session.dashboard_as_seen = self.dashboard;
 
         Link::start(LinkOptions {
             away: self.outside,

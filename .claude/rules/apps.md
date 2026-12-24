@@ -299,6 +299,9 @@ browser has every control someone in the native app has.
 - **`KeptReading` and `Drawer` in `kept.rs` are how anything of ours is kept there**, the prices too: only what changed is written,
   a value that cannot be read counts as not set, what a newer app added survives, it is read on every connection and when the
   window or tab comes back, and again after a write of our own. `reads_the_settings` turns it on; the phone apps' core has it off.
+  `read_settings` while a reading is under way asks once more after it, since that one may have been answered before the change.
+- **No server tells of a change to what is kept.** So an app whose window stays in front follows a theme or a layout changed
+  elsewhere only when it next reads: its window or tab coming back, a reconnect, the settings or the arranging opened.
 - **`SettingsDeed` is every change**, an `Action` like any other, allowed during a print and while Klipper is away. Only deleting asks.
   Until the settings were read nothing is changed, or a free name would be a guess.
 - **A device shows the printer's theme until it is told otherwise.** `ThemeChoice` is that, one light and one dark theme that go with
@@ -333,6 +336,10 @@ browser has every control someone in the native app has.
 - **`Arranging` is the page while it is arranged**: `CardRow` with its four `OfferedCardDeed`s, which do by keyboard what a drag does, the words and
   the refusals. `DropPlace` says from the pointer where a card would go, by the nearer column first and the row after.
 - **The print cannot be hidden**, only moved: pausing, cancelling and calling off a shutdown are on its card. A `hidden` that names it is ignored.
+- **The dashboard opens as this device saw it last**, one for each printer. `Settings::dashboard_as_seen` is what an app keeps: the
+  `dashboard` part as the server had it, as text, so what a newer app wrote survives, and nothing for the usual layout.
+  `SessionOptions::dashboard_as_seen` hands it to the next session, which draws it until the settings are read and also when they
+  cannot be. They count as not read meanwhile, so nothing is arranged and nothing is ever written from the copy.
 - **A card has to fit the narrowest column**, about 300 px wide in a window of 1200, by its own width and not by the window's.
 
 # The console

@@ -9,7 +9,7 @@ use leptos::{prelude::*, task::spawn_local};
 use tiller_client::{
     Action, Answer, CallId, CommandLine, Depth, Editor, EditorWork, FilePath, FilmProbe, Notice,
     Phase, PriceChange, Question, Reach, Session, SessionError, SessionOptions, SetupHint, Ticket,
-    Units,
+    Topic, Units,
 };
 use tiller_protocol::{
     Secret, WEBSOCKET_PATH,
@@ -30,8 +30,9 @@ use self::{
 };
 use crate::{
     browser::{
-        ask_at_the_door, forget_loading_again, has_loaded_again, load_again,
-        remember_loading_again, roll, since_the_epoch, socket_url, uptime, wake_after,
+        ask_at_the_door, dashboard_as_kept, forget_loading_again, has_loaded_again,
+        keep_the_dashboard, load_again, remember_loading_again, roll, since_the_epoch, socket_url,
+        uptime, wake_after,
     },
     error::LinkError,
     parts::toast::Toasts,
@@ -41,7 +42,7 @@ const NAME: &str = "tiller";
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const LOOK_AT_THE_BUFFER_AGAIN: Duration = Duration::from_millis(10);
 const SHORTEST_NAP: Duration = Duration::from_millis(1);
-const RETURNING: [&str; 3] = ["online", "pageshow", "visibilitychange"];
+const RETURNING: [&str; 4] = ["focus", "online", "pageshow", "visibilitychange"];
 
 pub type Sent = Ticket<Acknowledged>;
 
@@ -81,15 +82,19 @@ struct Line {
     may_load_again: bool,
 }
 
+pub(crate) fn options_of_the_page() -> SessionOptions {
+    let mut options = SessionOptions::new(NAME, VERSION, ClientKind::Web);
+
+    options.learns_the_ways = true;
+    options.reads_the_settings = true;
+    options.dashboard_as_seen = dashboard_as_kept();
+    options
+}
+
 impl Link {
     pub fn start(toasts: Toasts) -> Self {
-        let mut options = SessionOptions::new(NAME, VERSION, ClientKind::Web);
-
-        options.learns_the_ways = true;
-        options.reads_the_settings = true;
-
         let idle = Line {
-            session: Session::new(options),
+            session: Session::new(options_of_the_page()),
             keeper: Keeper::new(),
             socket: None,
             feeds: Feeds::default(),
@@ -435,6 +440,10 @@ impl Link {
         let refusals = line.refusals(&changes.answers);
         let standing = line.keeper.standing();
         let units = line.session.units();
+
+        if changes.is_about(Topic::Settings) {
+            keep_the_dashboard(line.session.settings().dashboard_as_seen().as_deref());
+        }
 
         drop(line);
 

@@ -255,7 +255,7 @@ impl Session {
             computer: Computer::default(),
             timelapse: Timelapse::default(),
             cameras: Cameras::default(),
-            settings: Settings::default(),
+            settings: Settings::before_reading(options.dashboard_as_seen.take().as_deref()),
             updates: Updates::default(),
             typed: HashMap::new(),
             help: BTreeMap::new(),

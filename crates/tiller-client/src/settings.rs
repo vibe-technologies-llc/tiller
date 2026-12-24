@@ -41,9 +41,21 @@ const MOST_ALIKE: u32 = 1000;
 pub struct Settings {
     pub(crate) reading: KeptReading<KeptSettings>,
     pub(crate) elsewhere: Elsewhere,
+    as_last_seen: KeptSettings,
 }
 
 impl Settings {
+    pub(crate) fn before_reading(dashboard_as_seen: Option<&str>) -> Self {
+        Self {
+            as_last_seen: dashboard_as_seen.map_or_default(KeptSettings::of_a_dashboard_as_seen),
+            ..Self::default()
+        }
+    }
+
+    pub fn dashboard_as_seen(&self) -> Option<String> {
+        self.kept_or_as_last_seen().dashboard_if_laid_out()
+    }
+
     pub fn is_known(&self) -> bool {
         self.reading.kept().is_some()
     }
@@ -76,7 +88,11 @@ impl Settings {
     }
 
     pub(crate) fn dashboard(&self) -> DashboardLayout {
-        self.kept().map_or_default(|kept| kept.dashboard().clone())
+        self.kept_or_as_last_seen().dashboard().clone()
+    }
+
+    fn kept_or_as_last_seen(&self) -> &KeptSettings {
+        self.kept().unwrap_or(&self.as_last_seen)
     }
 
     pub(crate) fn lost(&mut self) {

@@ -52,6 +52,15 @@ impl KeptSettings {
         }
     }
 
+    pub fn of_a_dashboard_as_seen(text: &str) -> Self {
+        serde_json::from_str::<Value>(text)
+            .map_or_default(|dashboard| Self::read(json!({ DASHBOARD: dashboard })))
+    }
+
+    pub fn dashboard_if_laid_out(&self) -> Option<String> {
+        (self.dashboard != DashboardLayout::default()).then(|| self.raw[DASHBOARD].to_string())
+    }
+
     pub fn after(&self, write: &Write) -> Self {
         let mut raw = self.raw.clone();
 

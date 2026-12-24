@@ -22,6 +22,7 @@ struct Bench {
     database: Database,
     state: &'static str,
     refuses_the_write: Option<usize>,
+    is_unreadable: bool,
     asked: Vec<(String, Value)>,
 }
 
@@ -35,11 +36,25 @@ impl Bench {
 
         options.reads_the_settings = reads_the_settings;
 
+        Self::with(database, options)
+    }
+
+    fn remembering(database: &Database, dashboard: &str) -> Self {
+        let mut options = SessionOptions::new("test", "1", ClientKind::Other);
+
+        options.reads_the_settings = true;
+        options.dashboard_as_seen = Some(dashboard.to_owned());
+
+        Self::with(database, options)
+    }
+
+    fn with(database: &Database, options: SessionOptions) -> Self {
         Self {
             session: Session::new(options),
             database: Rc::clone(database),
             state: "standby",
             refuses_the_write: None,
+            is_unreadable: false,
             asked: Vec::new(),
         }
     }
@@ -96,6 +111,10 @@ impl Bench {
             }
 
             "printer.gcode.script" => json!({"result": "ok"}),
+
+            "server.database.get_item" if self.is_unreadable => {
+                json!({"error": {"code": 500, "message": "The disk is gone"}})
+            }
 
             "server.database.get_item" => {
                 let kept = place(&self.database.borrow(), params);
@@ -1156,4 +1175,115 @@ fn a_test_of_ones_own_is_kept_once_for_each_kind_and_deleted_again() {
 
     assert_eq!(titles(&bench), ["Nozzle at most 250.5 °C"]);
     assert!(bench.press(&first.deletion).is_err());
+}
+
+const TEMPERATURES_FIRST: &str = r#"{"columns":[["temperatures","print","a-card-of-tomorrow"]]}"#;
+
+fn first_of_the_first_column(bench: &Bench) -> DashboardCard {
+    ShownDashboard::of(&bench.session).first[0]
+}
+
+fn laid_out(columns: &Value) -> Database {
+    let kept = empty();
+
+    kept.borrow_mut()[OURS] = json!({"dashboard": {"columns": columns}});
+    kept
+}
+
+#[test]
+fn a_dashboard_is_drawn_as_last_seen_and_nothing_is_written_from_it() {
+    let kept = empty();
+    let mut bench = Bench::remembering(&kept, TEMPERATURES_FIRST);
+
+    assert_eq!(
+        first_of_the_first_column(&bench),
+        DashboardCard::Temperatures
+    );
+
+    bench.session.opened(NOW);
+
+    let hide = arrange(DashboardDeed::Hide(DashboardCard::Moves));
+
+    assert!(!bench.session.offer(&hide).is_offered());
+    assert!(bench.session.press(NOW, &hide, None).is_err());
+    assert_eq!(
+        first_of_the_first_column(&bench),
+        DashboardCard::Temperatures
+    );
+    assert_eq!(
+        bench.session.settings().dashboard_as_seen(),
+        Some(TEMPERATURES_FIRST.to_owned())
+    );
+}
+
+#[test]
+fn a_dashboard_changed_elsewhere_follows_once_it_is_read_and_the_usual_one_is_not_remembered() {
+    let changed = laid_out(&json!([["moves", "print"]]));
+    let bench = Bench::remembering(&changed, TEMPERATURES_FIRST).open();
+
+    assert_eq!(first_of_the_first_column(&bench), DashboardCard::Moves);
+    assert!(
+        bench
+            .session
+            .settings()
+            .dashboard_as_seen()
+            .unwrap()
+            .contains("moves")
+    );
+
+    let untouched = Bench::remembering(&empty(), TEMPERATURES_FIRST).open();
+
+    assert_eq!(first_of_the_first_column(&untouched), DashboardCard::Print);
+    assert_eq!(untouched.session.settings().dashboard_as_seen(), None);
+}
+
+#[test]
+fn a_dashboard_that_cannot_be_read_from_the_server_stays_as_last_seen() {
+    let mut bench = Bench::remembering(&empty(), TEMPERATURES_FIRST);
+
+    bench.is_unreadable = true;
+
+    let bench = bench.open();
+
+    assert!(bench.session.settings().problem().is_some());
+    assert_eq!(
+        first_of_the_first_column(&bench),
+        DashboardCard::Temperatures
+    );
+}
+
+#[test]
+fn what_cannot_be_read_from_memory_is_nothing_remembered() {
+    for memory in ["", "no layout", "7", r#"{"columns": 7}"#] {
+        let bench = Bench::remembering(&empty(), memory);
+
+        assert_eq!(first_of_the_first_column(&bench), DashboardCard::Print);
+        assert_eq!(bench.session.settings().dashboard_as_seen(), None);
+    }
+}
+
+#[test]
+fn a_theme_changed_while_a_reading_is_under_way_is_read_after_it() {
+    let kept = empty();
+    let mut bench = Bench::beside(&kept).open();
+    let mut look = Look::default();
+
+    bench.session.read_settings();
+
+    let asked: Value = serde_json::from_str(&bench.session.next_frame().unwrap()).unwrap();
+    let mut before_the_change = bench.answer("server.database.get_item", &asked["params"]);
+
+    before_the_change["jsonrpc"] = json!("2.0");
+    before_the_change["id"] = asked["id"].clone();
+    kept.borrow_mut()[OURS] = json!({"theme": "nord", "themes": {"nord": nord()}});
+
+    bench.session.read_settings();
+    bench
+        .session
+        .received(NOW, &before_the_change.to_string())
+        .unwrap();
+    bench.converse();
+
+    assert!(look.follow(bench.session.settings()));
+    assert_eq!(look.theme(true), nord());
 }

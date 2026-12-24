@@ -1,7 +1,14 @@
-use gpui::{Bounds, Modifiers, MouseButton, Pixels, TestAppContext, point, px, size};
+use std::fs;
+
+use gpui::{
+    Bounds, Modifiers, MouseButton, Pixels, TestAppContext, TestBackgroundExecutorExt as _, point,
+    px, size,
+};
 use serde_json::{Value, json};
+use tiller_client::Phase;
 
 use super::{Bench, server::Server};
+use crate::{test_folder, ui::prepare, vault::pretend::Pretend};
 
 const OURS: &str = "tiller_settings";
 const OPEN: &str = "Arrange the dashboard";
@@ -263,4 +270,52 @@ fn a_temperature_redraws_no_other_card_where_the_owner_moved_them(cx: &mut TestA
     assert!(after.rows[0] > before.rows[0]);
     assert_eq!((after.print, after.tuning), (before.print, before.tuning));
     assert_eq!((after.axes, after.chart), (before.axes, before.chart));
+}
+
+const TEMPERATURES_FIRST: &str = r#"{"columns":[["temperatures","print"]]}"#;
+
+#[gpui::test]
+fn the_dashboard_is_in_its_owners_order_before_the_printer_has_answered(cx: &mut TestAppContext) {
+    let folder = test_folder::that_outlives_the_app(cx);
+
+    fs::write(
+        folder.path().join("desktop.toml"),
+        format!(
+            "version = 9\n[[printers]]\nname = \"Away\"\naddress = \"127.0.0.1:9\"\n\
+             dashboard = '{TEMPERATURES_FIRST}'\n"
+        ),
+    )
+    .unwrap();
+    cx.executor().allow_parking();
+    cx.update(prepare);
+
+    let mut bench = Bench::start(cx, folder, Pretend::default());
+
+    assert_ne!(bench.phase(), Some(Phase::Live));
+    assert!(bench.bounds_of(TEMPERATURES).top() < bench.bounds_of(PRINT).top());
+}
+
+#[gpui::test]
+fn the_dashboard_is_remembered_for_the_printer_and_follows_one_changed_elsewhere(
+    cx: &mut TestAppContext,
+) {
+    let server = Server::equipped("standby");
+    let mut bench = Bench::equipped(cx, &server);
+
+    bench.kept_by_another_app(&server, &json!({"columns": [["temperatures", "print"]]}));
+    bench.until("it is shown", |bench| {
+        bench.bounds_of(TEMPERATURES).top() < bench.bounds_of(PRINT).top()
+    });
+
+    assert!(bench.saved().contains("dashboard = "));
+
+    server.keep_in(OURS, json!({}));
+
+    let mut bench = bench.restart();
+
+    bench.until("what was changed meanwhile follows", |bench| {
+        bench.shows(PRINT) && bench.bounds_of(PRINT).top() <= bench.bounds_of(TEMPERATURES).top()
+    });
+
+    assert!(!bench.saved().contains("dashboard = "));
 }

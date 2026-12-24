@@ -62,7 +62,7 @@ impl Session {
     }
 
     pub fn read_settings(&mut self) {
-        self.settings.reading.look_again();
+        self.settings.reading.may_have_changed_since_asked();
         self.read_the_settings();
     }
 

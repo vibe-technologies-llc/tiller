@@ -154,11 +154,13 @@ Every page is built this way.
 
 # What is remembered
 
-- `tiller/desktop.toml` in the platform's configuration folder, with a `version`, now 8. A new shape raises it and reads the
+- `tiller/desktop.toml` in the platform's configuration folder, with a `version`, now 9. A new shape raises it and reads the
   older ones; `a_file_of_the_first_version_is_read_whole_and_written_back_the_same` stays.
 - **A file that is newer or cannot be read is never written over.** The app says so and works without remembering.
 - `[look]` is what this computer shows, with copies of the themes it uses, and is not of one printer: "The printer's" follows
   whichever is open.
+- `dashboard` of a printer is its layout as last seen (`apps.md`), JSON in a string: TOML has no `null`, and what a newer app
+  wrote is kept as it came.
 - No password, token or API key goes into it, only `has_key` and `has_pass` for a printer whose key or sign-in at Cloudflare the
   secret store took.
 - **`SavedPrinter::address` is what a printer is known by**, in the file, the store and the menu. `other` is its second address and

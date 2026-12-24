@@ -6,7 +6,7 @@ use tiller_link::{Address, LinkError};
 
 use crate::error::DesktopError;
 
-const SUPPORTED: u32 = 8;
+const SUPPORTED: u32 = 9;
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 pub struct Preferences {
@@ -55,6 +55,8 @@ pub struct SavedPrinter {
     pub assistant: Allowed,
     #[serde(default, skip_serializing_if = "is_false")]
     pub assistant_gcode: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dashboard: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
@@ -128,6 +130,7 @@ impl SavedPrinter {
             declined_move: None,
             assistant: Allowed::default(),
             assistant_gcode: false,
+            dashboard: None,
         }
     }
 
@@ -344,7 +347,7 @@ address = "https://prints.example/voron"
 
         let written = preferences.write().unwrap();
 
-        assert!(written.starts_with("version = 8\n"));
+        assert!(written.starts_with("version = 9\n"));
         assert_eq!(read(&written).unwrap(), preferences);
     }
 
@@ -388,6 +391,28 @@ address = "https://prints.example/voron"
     }
 
     #[test]
+    fn a_file_of_the_eighth_version_is_read_whole_and_a_dashboard_learned_is_kept() {
+        let eighth = FIRST_VERSION.replace("version = 1", "version = 8");
+        let mut preferences = read(&eighth).unwrap();
+
+        assert_eq!(preferences, read(FIRST_VERSION).unwrap());
+        assert!(
+            preferences
+                .printers
+                .iter()
+                .all(|printer| printer.dashboard.is_none())
+        );
+
+        preferences.printers[0].dashboard =
+            Some(r#"{"columns":[["moves"],["print"]],"of_tomorrow":null}"#.to_owned());
+
+        let written = preferences.write().unwrap();
+
+        assert!(written.starts_with("version = 9\n"));
+        assert_eq!(read(&written).unwrap(), preferences);
+    }
+
+    #[test]
     fn what_is_missing_or_unknown_falls_back_without_losing_the_printers() {
         let sparse = read(
             "version = 1\npage = \"telescope\"\n[[printers]]\nname = \"A\"\naddress = \"a.local\"\n",
@@ -401,10 +426,10 @@ address = "https://prints.example/voron"
     #[test]
     fn a_newer_file_and_one_that_is_not_ours_are_told_apart() {
         assert!(matches!(
-            read("version = 9\n[[printers]]\nname = 4\n"),
+            read("version = 10\n[[printers]]\nname = 4\n"),
             Err(DesktopError::NewerSettings {
-                found: 9,
-                supported: 8,
+                found: 10,
+                supported: 9,
                 ..
             })
         ));

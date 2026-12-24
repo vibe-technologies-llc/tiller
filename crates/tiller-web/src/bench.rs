@@ -5,7 +5,10 @@ use serde_json::{Value, json};
 use tiller_client::{Session, SessionOptions};
 use tiller_protocol::{Request, calls::server::ClientKind};
 
-use crate::{browser::since_the_epoch, link::Link};
+use crate::{
+    browser::since_the_epoch,
+    link::{Link, options_of_the_page},
+};
 
 pub struct Bench {
     pub link: Link,
@@ -36,6 +39,20 @@ impl Bench {
 
     pub fn beside(server: Value, status: Value) -> Self {
         Self::opened(session_options(), server, status, HashMap::new())
+    }
+
+    pub fn before_the_server_answers() -> Self {
+        let owner = Owner::new();
+
+        owner.set();
+
+        Self {
+            link: Link::over(Session::new(options_of_the_page())),
+            status: Value::Null,
+            server: Value::Null,
+            answers: HashMap::new(),
+            _owner: owner,
+        }
     }
 
     pub fn keeping(settings: &Value, status: Value) -> Self {

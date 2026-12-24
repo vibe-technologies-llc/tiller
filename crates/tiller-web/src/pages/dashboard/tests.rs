@@ -6,8 +6,8 @@ use std::sync::{
 use leptos::prelude::*;
 use serde_json::{Value, json};
 use tiller_client::{
-    Action, Axis, DashboardCard, DashboardColumn, DropPlace, JobCard, Lamp, Output, Stride,
-    Strides, Thermal, Tuning,
+    Action, Axis, DashboardCard, DashboardColumn, DropPlace, JobCard, Lamp, Output, ShownDashboard,
+    Stride, Strides, Thermal, Tuning,
 };
 
 use super::{
@@ -27,6 +27,7 @@ use super::{
 };
 use crate::{
     bench::Bench,
+    browser::{dashboard_as_kept, keep_the_dashboard},
     controls::Controls,
     link::Feed,
     pane::Pane,
@@ -609,4 +610,35 @@ fn a_card_is_moved_and_hidden_by_its_buttons_and_the_print_stays() {
     let moved = asked_after(DashboardCard::Print, 1).unwrap();
 
     assert_eq!(moved.1["key"], json!(["dashboard", "columns"]));
+}
+
+#[test]
+fn a_page_opens_with_the_dashboard_this_browser_saw_last() {
+    keep_the_dashboard(Some(r#"{"columns": [["temperatures", "print"]]}"#));
+
+    let bench = Bench::before_the_server_answers();
+
+    assert_eq!(
+        bench
+            .link
+            .read(|session| ShownDashboard::of(session).first[0]),
+        DashboardCard::Temperatures
+    );
+}
+
+#[test]
+fn the_dashboard_that_is_read_is_remembered_and_the_usual_one_is_forgotten() {
+    let laid_out = json!({"dashboard": {"columns": [["temperatures", "print"]]}});
+    let mut bench = Bench::keeping(&laid_out, status());
+
+    assert!(dashboard_as_kept().unwrap().contains("temperatures"));
+
+    bench.answers(
+        "server.database.get_item",
+        json!({"namespace": "tiller_settings", "key": null, "value": {}}),
+    );
+    bench.link.check_now();
+    bench.answer_everything();
+
+    assert_eq!(dashboard_as_kept(), None);
 }

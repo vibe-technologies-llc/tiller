@@ -49,7 +49,10 @@ pub use self::{
     errand::begin,
     film::{FilmAddress, read_a_part, whole_film},
     in_sight::{follow_the_tab, on_sight},
-    kept::{keep_the_layout, keep_the_look, layout_as_kept, look_as_kept},
+    kept::{
+        dashboard_as_kept, keep_the_dashboard, keep_the_layout, keep_the_look, layout_as_kept,
+        look_as_kept,
+    },
     once::{forget_loading_again, has_loaded_again, remember_loading_again},
     post::{Parcel, Posting},
     screen::{Screen, ScreenNews},

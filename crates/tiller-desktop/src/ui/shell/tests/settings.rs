@@ -89,6 +89,12 @@ impl Bench {
         self.settle();
     }
 
+    fn leave_the_window_and_come_back(&mut self) {
+        self.window.deactivate_window();
+        self.window.update(|window, _| window.activate_window());
+        self.settle();
+    }
+
     pub(super) fn look_again(&mut self) {
         let connection = self.connection().unwrap();
 
@@ -287,4 +293,18 @@ fn a_unit_changes_every_page_and_a_reading_that_changes_nothing_draws_nothing(
     bench.window.simulate_input("410");
     bench.press("enter");
     bench.until("it heats", |_| server.heard(HEATS) == 1);
+}
+
+#[gpui::test]
+fn a_theme_changed_elsewhere_is_worn_when_the_window_comes_back(cx: &mut TestAppContext) {
+    let server = started(json!({}));
+    let mut bench = Bench::live(cx, &server);
+
+    bench.until_nothing_is_asked_any_more(&server);
+    server.keep_in(OURS, json!({"theme": "nord", "themes": {"nord": nord()}}));
+
+    assert!(!bench.wears(NORD));
+
+    bench.leave_the_window_and_come_back();
+    bench.until("it is worn", |bench| bench.wears(NORD));
 }

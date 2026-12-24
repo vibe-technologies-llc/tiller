@@ -22,6 +22,7 @@ pub struct SessionOptions {
     pub remembered: Option<Remembered>,
     pub learns_the_ways: bool,
     pub reads_the_settings: bool,
+    pub dashboard_as_seen: Option<String>,
 }
 
 impl SessionOptions {
@@ -37,6 +38,7 @@ impl SessionOptions {
             remembered: None,
             learns_the_ways: false,
             reads_the_settings: false,
+            dashboard_as_seen: None,
         }
     }
 

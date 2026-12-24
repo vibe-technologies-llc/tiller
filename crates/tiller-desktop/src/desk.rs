@@ -849,12 +849,33 @@ impl Desk {
     }
 
     fn follow_the_settings(&mut self, connection: &Entity<Connection>, cx: &mut Context<Self>) {
+        let connection = connection.read(cx);
+        let address = connection.address().clone();
         let mut look = self.look().clone();
 
-        connection
-            .read(cx)
-            .read(|session| look.follow(session.settings()));
+        let dashboard = connection.read(|session| {
+            look.follow(session.settings());
+            session.settings().dashboard_as_seen()
+        });
+
         self.take_the_look(look, cx);
+        self.remember_the_dashboard(&address, dashboard, cx);
+    }
+
+    fn remember_the_dashboard(
+        &mut self,
+        address: &Address,
+        dashboard: Option<String>,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(printer) = self.memory.preferences.printer_at_mut(address) else {
+            return;
+        };
+
+        if printer.dashboard != dashboard {
+            printer.dashboard = dashboard;
+            self.save(cx);
+        }
     }
 
     pub fn window_resized(&mut self, size: WindowSize, cx: &mut Context<Self>) {
