@@ -11,6 +11,7 @@ use web_sys::{FocusOptions, HtmlTextAreaElement};
 
 use super::{
     desk::EditorDesk,
+    pointer::Spot,
     typed::{Change, Field, Held, Meant, Stroke, meant_by, stroke_of, units_in},
 };
 use crate::browser::is_a_mac;
@@ -18,10 +19,20 @@ use crate::browser::is_a_mac;
 const PLAIN_TEXT: &str = "text/plain";
 const NOBODY_KNOWS_THE_KEY: &str = "Process";
 
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Menu {
+    #[default]
+    Shut,
+
+    AtTheCaret,
+    UnderThePointer(Spot),
+}
+
 #[derive(Clone, Copy)]
 pub struct Typing {
     pub desk: EditorDesk,
     pub node: NodeRef<html::Textarea>,
+    pub menu: RwSignal<Menu>,
     shown: StoredValue<Field>,
     composed: StoredValue<Option<String>>,
     on_find: Callback<()>,
@@ -32,6 +43,7 @@ impl Typing {
         Self {
             desk,
             node: NodeRef::new(),
+            menu: RwSignal::default(),
             shown: StoredValue::default(),
             composed: StoredValue::default(),
             on_find,
@@ -48,6 +60,42 @@ impl Typing {
         }
 
         self.show();
+    }
+
+    pub fn lie_under(self, pointer: Spot) {
+        self.menu.set(Menu::UnderThePointer(pointer));
+        self.take_the_focus();
+    }
+
+    pub fn offer_the_menu(self) {
+        if self.menu.get_untracked() == Menu::Shut {
+            self.menu.set(Menu::AtTheCaret);
+        }
+    }
+
+    pub fn put_the_menu_away(self) {
+        if self
+            .menu
+            .try_get_untracked()
+            .is_some_and(|menu| menu != Menu::Shut)
+        {
+            self.menu.set(Menu::Shut);
+        }
+    }
+
+    pub fn take_what_the_menu_chose(self) {
+        let Some(node) = self.node.get_untracked() else {
+            return;
+        };
+
+        let is_all = self.menu.get_untracked() != Menu::Shut
+            && self
+                .shown
+                .with_value(|shown| shown.is_chosen_as_a_whole(&node.value(), &selected_in(&node)));
+
+        if is_all {
+            self.change(Editor::select_all);
+        }
     }
 
     pub fn has_the_focus(self) -> bool {
@@ -92,6 +140,8 @@ impl Typing {
     }
 
     fn before_input(self, event: &InputEvent) {
+        self.put_the_menu_away();
+
         let Some(meant) = meant_by(&event.input_type()).filter(|_| event.cancelable()) else {
             return;
         };
@@ -176,12 +226,16 @@ impl Typing {
     }
 
     fn copy(self, event: &ClipboardEvent) {
+        self.put_the_menu_away();
+
         if let Some(copied) = self.desk.read(Editor::copied) {
             put_on_the_board(event, &copied);
         }
     }
 
     fn cut(self, event: &ClipboardEvent) {
+        self.put_the_menu_away();
+
         if let Some(copied) = self.desk.read(Editor::copied) {
             put_on_the_board(event, &copied);
             self.change(|editor| {
@@ -191,6 +245,8 @@ impl Typing {
     }
 
     fn paste(self, event: &ClipboardEvent) {
+        self.put_the_menu_away();
+
         let pasted = event
             .clipboard_data()
             .and_then(|board| board.get_data(PLAIN_TEXT).ok());
@@ -203,6 +259,8 @@ impl Typing {
     }
 
     fn take_key(self, event: &KeyboardEvent) {
+        self.put_the_menu_away();
+
         let key = event.key();
 
         if event.is_composing() || key == NOBODY_KNOWS_THE_KEY {
@@ -280,6 +338,7 @@ impl Typing {
 
     fn leave(self) {
         self.composed.set_value(None);
+        self.put_the_menu_away();
 
         if self.desk.read(|editor| editor.suggestions().is_open()) {
             self.change(|editor| {
@@ -362,6 +421,9 @@ pub fn TypingField(
             class="code-field"
             node_ref=typing.node
             style=style
+            data-under-the-pointer=move || {
+                matches!(typing.menu.get(), Menu::UnderThePointer(_))
+            }
             aria-label=label
             aria-autocomplete="list"
             aria-controls=move || is_suggesting.get().then(|| list_id.clone())

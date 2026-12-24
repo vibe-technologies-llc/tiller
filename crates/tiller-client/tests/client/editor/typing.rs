@@ -510,3 +510,40 @@ fn the_examples_show_mistakes_a_selection_names_and_what_was_found() {
         .any(|row| !row.found.is_empty())));
     assert!(has(|(rows, _)| rows.len() == 5));
 }
+
+#[test]
+fn a_press_for_a_menu_keeps_the_selection_it_is_on_and_else_moves_the_caret() {
+    let mut desk = Desk::opened("G28\nG1 X10\nM84\n");
+
+    desk.editor.press_at(0, 1, false);
+    desk.editor.press_at(1, 2, true);
+
+    let chosen = desk.editor.caret();
+
+    desk.editor.press_for_a_menu(0, 1);
+    desk.editor.press_for_a_menu(1, 0);
+    desk.editor.press_for_a_menu(1, 2);
+
+    assert_eq!(desk.editor.caret(), chosen);
+
+    desk.editor.press_for_a_menu(1, 4);
+
+    assert!(!desk.editor.caret().has_a_selection());
+    assert_eq!(desk.editor.copied(), None);
+    assert_eq!(desk.editor.line_of_the_caret(), 1);
+}
+
+#[test]
+fn a_line_chosen_with_its_break_is_not_chosen_on_the_line_below() {
+    let mut desk = Desk::opened("G28\nM84\n");
+
+    desk.editor.select_the_line_at(0);
+    desk.editor.press_for_a_menu(0, 3);
+
+    assert_eq!(desk.editor.copied().as_deref(), Some("G28\n"));
+
+    desk.editor.press_for_a_menu(1, 0);
+
+    assert_eq!(desk.editor.copied(), None);
+    assert_eq!(desk.editor.line_of_the_caret(), 1);
+}

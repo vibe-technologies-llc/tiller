@@ -4977,6 +4977,17 @@ p.film-reel {
   caret-color: transparent;
   pointer-events: none;
   resize: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.code-field[data-under-the-pointer] {
+  position: fixed;
+  z-index: 7;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  pointer-events: auto;
 }
 
 .code-track {

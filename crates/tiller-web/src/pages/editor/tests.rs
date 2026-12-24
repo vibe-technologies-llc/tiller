@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
 use tiller_client::{CaretStep, EditorDeed, EditorReason, Session, ViewerError};
 
-use super::{typed::Stroke, *};
+use super::{field::Menu, pointer::Spot, typed::Stroke, *};
 use crate::{
     bench::Bench,
     browser::{Answered, Posting, Stream},
@@ -328,4 +328,21 @@ fn keys_type_find_and_complete() {
 
     assert!(typing.press(Stroke::Complete));
     assert!(page.text().contains("PARK"));
+}
+
+#[test]
+fn the_field_lies_under_the_pointer_until_the_next_key_or_wheel() {
+    let page = Page::of_a_file(CUBE);
+    let typing = page.paper.typing;
+    let pointer = Spot { x: 200.0, y: 90.0 };
+
+    page.desk().turn(Editor::select_all);
+    typing.lie_under(pointer);
+
+    assert_eq!(typing.menu.get_untracked(), Menu::UnderThePointer(pointer));
+    assert_eq!(page.desk().read(Editor::copied).as_deref(), Some(CUBE));
+
+    typing.put_the_menu_away();
+
+    assert_eq!(typing.menu.get_untracked(), Menu::Shut);
 }

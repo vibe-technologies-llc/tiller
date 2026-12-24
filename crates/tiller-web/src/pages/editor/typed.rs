@@ -66,6 +66,10 @@ impl Field {
         within(units.start)..within(units.end)
     }
 
+    pub fn is_chosen_as_a_whole(&self, now: &str, selected: &Range<usize>) -> bool {
+        now == self.text && *selected != self.selected && *selected == (0..units_in(now))
+    }
+
     pub fn chosen_anew(&self, now: &Range<usize>) -> Option<Range<usize>> {
         (*now != self.selected).then(|| self.within_the_line(now))
     }
@@ -331,6 +335,15 @@ mod tests {
         assert_eq!(field.chosen_anew(&(7..7)), None);
         assert_eq!(field.chosen_anew(&(3..4)), Some(2..3));
         assert_eq!(field.chosen_anew(&(0..99)), Some(0..6));
+    }
+
+    #[test]
+    fn all_of_the_field_is_chosen_only_by_select_all() {
+        let field = field("G28", 1..1);
+
+        assert!(field.is_chosen_as_a_whole("\nG28\n", &(0..5)));
+        assert!(!field.is_chosen_as_a_whole("\nG28\n", &(1..4)));
+        assert!(!field.is_chosen_as_a_whole("\nG29\n", &(0..5)));
     }
 
     #[test]

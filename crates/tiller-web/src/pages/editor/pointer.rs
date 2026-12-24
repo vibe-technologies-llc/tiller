@@ -1,5 +1,7 @@
 use std::time::Duration;
 
+const MAIN_BUTTON: i16 = 0;
+const SECONDARY_BUTTON: i16 = 2;
 const SAME_PLACE: f64 = 24.0;
 const SAME_PRESS: Duration = Duration::from_millis(400);
 const A_MOVE: f64 = 4.0;
@@ -143,6 +145,10 @@ impl Finger {
     }
 }
 
+pub fn asks_for_the_menu(button: i16, ctrl: bool, is_a_mac: bool) -> bool {
+    button == SECONDARY_BUTTON || (button == MAIN_BUTTON && ctrl && is_a_mac)
+}
+
 pub fn milliseconds(duration: Duration) -> f64 {
     duration.as_secs_f64() * 1000.0
 }
@@ -179,6 +185,15 @@ mod tests {
         assert_eq!(presses.press(HERE, at(600)), Chosen::Place);
         assert_eq!(presses.press(elsewhere, at(700)), Chosen::Place);
         assert_eq!(presses.press(elsewhere, at(1700)), Chosen::Place);
+    }
+
+    #[test]
+    fn the_right_button_asks_for_the_menu_and_on_a_mac_so_does_ctrl_with_the_left() {
+        assert!(asks_for_the_menu(2, false, false));
+        assert!(asks_for_the_menu(0, true, true));
+        assert!(!asks_for_the_menu(0, true, false));
+        assert!(!asks_for_the_menu(0, false, true));
+        assert!(!asks_for_the_menu(1, false, false));
     }
 
     #[test]

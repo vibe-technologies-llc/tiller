@@ -204,6 +204,24 @@ impl Editor {
         self.place_in_the_row(self.manuscript.caret().to(place, selects), row);
     }
 
+    pub fn press_for_a_menu(&mut self, row: usize, byte: usize) {
+        let place = self.place_in_a_row(row, byte);
+
+        if !self.is_within_the_selection(place, row) {
+            self.press_at(row, byte, false);
+        }
+    }
+
+    fn is_within_the_selection(&self, place: usize, row: usize) -> bool {
+        let text = self.manuscript.text();
+        let selected = self.manuscript.caret().range();
+        let start_of_the_row = text.start_of_line(row.min(text.lines() - 1));
+
+        let is_at_its_end = place == selected.end && start_of_the_row < selected.end;
+
+        !selected.is_empty() && (selected.contains(&place) || is_at_its_end)
+    }
+
     pub fn select_the_word_at(&mut self, row: usize, byte: usize) {
         let place = self.place_in_a_row(row, byte);
         let word = word_around(self.manuscript.text(), place);

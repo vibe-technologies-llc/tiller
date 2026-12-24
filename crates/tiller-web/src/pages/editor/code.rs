@@ -6,11 +6,11 @@ use web_sys::{Element, HtmlElement, Node, PointerEvent, Range, WheelEvent};
 use super::{
     desk::EditorDesk,
     drawn::{DrawnRow, Part, Words},
-    field::{Typing, TypingField},
-    pointer::{Chosen, Finger, Grip, Presses, Spot, coast},
+    field::{Menu, Typing, TypingField},
+    pointer::{Chosen, Finger, Grip, Presses, Spot, asks_for_the_menu, coast},
 };
 use crate::{
-    browser::{on_resize, uptime},
+    browser::{is_a_mac, on_resize, uptime},
     parts::{
         completions::{CompletionList, id_of},
         fresh_id, toned,
@@ -175,7 +175,18 @@ impl CodeView {
 
         self.stop_moving();
 
-        if event.button() != 0 || !event.is_primary() {
+        if !event.is_primary() {
+            return;
+        }
+
+        if asks_for_the_menu(event.button(), event.ctrl_key(), is_a_mac()) {
+            self.press_for_a_menu(at);
+            return;
+        }
+
+        self.typing.put_the_menu_away();
+
+        if event.button() != 0 {
             return;
         }
 
@@ -199,6 +210,23 @@ impl CodeView {
         }
     }
 
+    fn press_for_a_menu(self, at: Spot) {
+        let Some(hit) = self.hit(at) else {
+            return;
+        };
+
+        self.desk()
+            .turn(|editor| editor.press_for_a_menu(hit.row, hit.byte));
+
+        let caret = self.desk().read(Editor::caret);
+
+        self.change_the_hand(|hand| {
+            hand.grip = Grip::Nothing;
+            hand.brought = Some(caret);
+        });
+        self.typing.lie_under(at);
+    }
+
     fn count_the_press(self, at: Spot) -> Chosen {
         self.change_the_hand(|hand| hand.presses.press(at, uptime()))
     }
@@ -215,6 +243,10 @@ impl CodeView {
 
     fn pointer_move(self, event: &PointerEvent) {
         let at = spot_of(event);
+
+        if event.buttons() == 0 {
+            self.typing.put_the_menu_away();
+        }
 
         match self.hand.get_value().grip {
             Grip::Selecting { pointer, .. } if pointer == event.pointer_id() => {
@@ -310,6 +342,7 @@ impl CodeView {
 
         event.prevent_default();
         self.stop_moving();
+        self.typing.put_the_menu_away();
 
         match event.delta_mode() {
             LINES => self.desk().turn(|editor| editor.scroll_by(down)),
@@ -513,6 +546,10 @@ pub fn Code(typing: Typing, #[prop(into)] label: Signal<String>) -> impl IntoVie
     });
 
     let place = move || {
+        if let Menu::UnderThePointer(Spot { x, y }) = typing.menu.get() {
+            return format!("left:{x}px;top:{y}px");
+        }
+
         let Place { left, top, .. } = view.place.get();
 
         format!("left:{left}px;top:{}px", top.max(0.0))
@@ -531,6 +568,8 @@ pub fn Code(typing: Typing, #[prop(into)] label: Signal<String>) -> impl IntoVie
                 on:pointermove=move |event| view.pointer_move(&event)
                 on:pointerup=move |event| view.pointer_up(&event)
                 on:pointercancel=move |_| view.pointer_lost()
+                on:contextmenu=move |_| typing.offer_the_menu()
+                on:select=move |_| typing.take_what_the_menu_chose()
             >
                 <div class="code-row code-probe" aria-hidden="true" node_ref=view.probe></div>
                 <div

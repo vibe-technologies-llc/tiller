@@ -83,9 +83,9 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   language that is composed, and a screen reader tells the line, the suggestions and the mistakes.
 - **[S] Save under another name.** `Editor::save_as` writes a second file and asks before it takes a name in use, but no app offers it.
   In both. **Done when** a changed file is saved beside the first one from either app.
-- **[S] Paste with the mouse in the website's editor.** The text field lies hidden at the caret, so a right press on the lines offers the
-  browser's own menu without Cut, Copy and Paste. **Done when** a right press on the text pastes in Firefox and Chrome, or the page has
-  a menu of its own for it.
+- **[S] The editor's mouse menu in real browsers.** A right press lays the field under the pointer (`web.md`), checked only in a headless
+  Firefox, which opens no menu. **Done when** Cut, Copy, Paste and Select all have been chosen from the menu in Firefox and Chrome, on
+  Windows too, and the menu key opens it at the caret.
 - **[S] [needs: The G-code editor in the desktop app] A macro tried out from an editor.** `tillerd` tries a macro out and answers with what it comes out as
   and what the checks find (`tiller.macros.try_out`), but no app asks yet. The website's editor asks it; beside a
   stock Moonraker it checks the text only as it stands and says so. **Done when** a macro whose `G1 Z` comes out past the

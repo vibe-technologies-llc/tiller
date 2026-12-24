@@ -75,6 +75,7 @@ desktop app does not yet.
 - **Every range in a row is in bytes of `row.text`**, the caret and the marks too. `row.units_before(byte)` and `byte_after(unit)` turn them into the UTF-16 of a browser and back.
 - **`row.text` is not the bytes of the file**: a tab is spaces up to the next stop of four, a control sign its picture, and an unreadable byte `�`. A place in it goes back through `press_at(row.index, byte, selects)`,
   `select_the_word_at` and `select_the_line_at`, for one, two and three presses. While dragging, `press_at` with `true`.
+- **A press that asks for a menu is `press_for_a_menu`**: on the selection it keeps it, elsewhere it moves the caret there.
 - **A press never moves the row under it**: the text scrolls only if that row is not wholly in sight, where every other move of the caret keeps a few rows around it.
 - **`has_room_for` keeps the line of the caret in sight** if it was, so a phone's keyboard that opens does not cover it.
 - **A line of more than 16 KiB is cut** (`is_cut`, with `ShownRow::CUT` to say so). It is saved whole.

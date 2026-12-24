@@ -155,6 +155,13 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
   downwards, only sideways: a file of 100 MB would be too high for it.
 - **All typing goes into a hidden `textarea`** (`field.rs`) that lies at the caret and holds the line the editor names. `beforeinput` is taken over where it can be cancelled; what cannot, as an input method's or some
   phone keyboards', is let happen and read as the difference (`typed.rs`). A break stands before and after the line there, so that a phone's Backspace is heard at its edges.
+- **The mouse's menu is the browser's own, on that field.** A right press (Ctrl with the left button on a Mac) lays the `textarea`, 44 px
+  and `position: fixed`, under the pointer before `contextmenu` asks what is there, so Cut, Copy and Paste come as the events the field
+  already takes, with no permission to read the clipboard, which plain `http://` does not have. It goes back to the caret at the next
+  key, wheel, press or move without a button. Its Select all is heard as the `select` of the whole field while a menu may be open,
+  and means the whole text. The menu key and Shift+F10 need nothing: the field has the focus at the caret.
+- **An element takes 26 attributes and handlers at most** in Leptos, and one more panics when the page is drawn, which no native test
+  does. The field is full, so `contextmenu` and `select` are heard on `.code` around it.
 - **Tab takes a suggestion that was reached, else it leaves**, so nobody is caught in the text. Shift+Esc stays the stop's.
 - **From 1200 px the explanation and the mistakes stand beside the text.** Below, one line under it tells what the caret is at, and "What should happen?", the
   explanation and the mistakes each open over it as a sheet. Under a phone's keyboard the title and the line of the mistakes give way.
