@@ -28,7 +28,7 @@ use tiller_protocol::{
         access::{LogIn, RefreshToken},
         checks::CheckFile,
         database::GetItem,
-        files::{GetDirectory, GetMetadata, ListRoots},
+        files::{FileChange, GetDirectory, GetMetadata, ListRoots},
         history::{DeleteJob, GetJob, GetJobTotals, ListJobs},
         job_queue::{GetJobQueue, GetQueuePeople, JobQueueStatus, PauseJobQueue, StartJobQueue},
         machine::{GetSystemInfo, SystemInfoReply},
@@ -1578,22 +1578,7 @@ impl Session {
                 self.a_print_was_heard_of();
             }
 
-            Notification::FileListChanged { change } => {
-                self.change_prints(|prints| prints.follow_a_file(&change));
-                self.change_files(|files| files.follow(&change));
-                self.read_the_files();
-                self.change_queue(|queue| queue.follow_a_file(&change));
-                self.read_the_queue();
-                self.the_setup_follows_a_file(&change);
-                self.the_check_follows_a_file(&change);
-
-                if let Some(asked) = self.printer.asked_check_mut()
-                    && asked.is_touched_by(&change)
-                {
-                    asked.starts_over();
-                    self.ask_for_the_check();
-                }
-            }
+            Notification::FileListChanged { change } => self.heard_of_the_files(&change),
 
             Notification::FileChecked { check } => {
                 self.a_file_was_checked(&check.filename);
@@ -1663,6 +1648,23 @@ impl Session {
             | Notification::AnnouncementDismissed { .. }
             | Notification::AnnouncementWoke { .. }
             | Notification::Unrecognised { .. } => {}
+        }
+    }
+
+    fn heard_of_the_files(&mut self, change: &FileChange) {
+        self.change_prints(|prints| prints.follow_a_file(change));
+        self.change_files(|files| files.follow(change));
+        self.read_the_files();
+        self.change_queue(|queue| queue.follow_a_file(change));
+        self.read_the_queue();
+        self.the_setup_follows_a_file(change);
+        self.the_check_follows_a_file(change);
+
+        if let Some(asked) = self.printer.asked_check_mut()
+            && asked.is_touched_by(change)
+        {
+            asked.starts_over();
+            self.ask_for_the_check();
         }
     }
 
