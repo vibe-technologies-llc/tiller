@@ -1,7 +1,7 @@
 use std::fs;
 
 use tempfile::TempDir;
-use tiller_config::{Config, PowerKind};
+use tiller_config::{Config, HistoryField, HistoryStrategy, PowerKind, ReportedTotals};
 
 use super::*;
 
@@ -321,4 +321,87 @@ fn options_of_an_older_moonraker_are_found_where_they_used_to_be() {
     assert_eq!(config.data_store.temperature_store_size.get(), 700);
     assert!(config.files.enable_object_processing);
     assert_eq!(why(&carried, "[server] config_path").len(), 1);
+}
+
+const A_POWER_METER: &str = "
+[sensor mqtt_powermeter]
+type: mqtt
+name: Powermeter
+parameter_power:
+  units=W
+parameter_energy:
+  units=kWh
+history_field_energy_consumption:
+  parameter=energy
+  desc=Printer energy consumption
+  strategy=DELTA
+  units=kWh
+  init_tracker=false
+  exclude_paused=false
+  report_total=true
+  report_maximum=true
+  precision=6
+history_field_most:
+  parameter=current
+  strategy=maximum
+  colour=red
+history_field_broken:
+  parameter=power
+  strategy=median
+history_field_forgotten:
+  desc=Of nothing
+state_topic: shellypro1pm-8cb113caba09/status/switch:0
+";
+
+#[test]
+fn what_the_history_kept_of_a_sensor_is_told_as_our_configuration_writes_it() {
+    let carried = House::new().carry(A_POWER_METER);
+    let told = why(&carried, "[sensor mqtt_powermeter]");
+    let fields = told[0]
+        .lines()
+        .skip(1)
+        .map(str::trim)
+        .collect::<Vec<_>>()
+        .join("\n");
+
+    let ours = format!(
+        "[sensor.mqtt_powermeter]\ntype = \"http\"\nurl = \"http://a.lan/\"\nparameters.energy = {{}}\n\
+         parameters.current = {{}}\n{fields}\n"
+    );
+    let config = ConfigFile::read(Path::new(""), &ours).unwrap().config;
+    let history = &config.sensor["mqtt_powermeter"].history;
+
+    assert_eq!(told.len(), 1);
+    assert!(told[0].contains("[sensor.mqtt_powermeter]"), "{}", told[0]);
+    assert!(loaded(&carried).sensor.is_empty());
+    assert_eq!(
+        history.keys().collect::<Vec<_>>(),
+        ["energy_consumption", "most"]
+    );
+    assert_eq!(
+        history["energy_consumption"],
+        HistoryField {
+            parameter: "energy".to_owned(),
+            description: "Printer energy consumption".to_owned(),
+            strategy: HistoryStrategy::Delta,
+            units: Some("kWh".to_owned()),
+            init_tracker: false,
+            exclude_paused: false,
+            reports: ReportedTotals {
+                total: true,
+                maximum: true
+            },
+            precision: Some(6),
+        }
+    );
+
+    for (place, reason) in [
+        ("history_field_most, colour", NO_SUCH_OPTION),
+        ("history_field_broken", "median"),
+        ("history_field_forgotten", "parameter"),
+    ] {
+        let told = why(&carried, &format!("[sensor mqtt_powermeter] {place}"));
+
+        assert!(told[0].contains(reason), "{place}: {told:?}");
+    }
 }

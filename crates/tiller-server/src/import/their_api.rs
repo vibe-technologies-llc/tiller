@@ -7,10 +7,7 @@ use serde_json::{Map, Value};
 use tiller_config::DeviceUrl;
 use tiller_protocol::{
     Secret,
-    calls::{
-        access::Users,
-        history::{AllTotals, JobTotals},
-    },
+    calls::{access::Users, history::AllTotals},
 };
 
 use super::ImportError;
@@ -175,10 +172,8 @@ impl<'a> Moonraker<'a> {
         }
     }
 
-    pub async fn totals(&mut self) -> Result<JobTotals, ImportError> {
-        self.read::<AllTotals>("/server/history/totals")
-            .await
-            .map(|all| all.job_totals)
+    pub async fn totals(&mut self) -> Result<AllTotals, ImportError> {
+        self.read("/server/history/totals").await
     }
 
     pub async fn namespaces(&mut self) -> Result<Vec<String>, ImportError> {

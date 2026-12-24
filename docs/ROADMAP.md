@@ -261,8 +261,6 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[S] Sensors in our apps.** `tillerd` reads them (`sensors.md`), and only other clients show them. Their values and curves among the
   temperatures of both apps, against a stock Moonraker too, from `server.sensors.*` and `notify_sensor_update`, which the session passes
   over today. **Done when** both apps show a pretend sensor with its unit and its curve.
-- **[S] Sensors in the history.** Moonraker's `history_field_*`: what a print drew in kWh, the warmest the enclosure got. **Done
-  when** Mainsail's history shows a pretend meter's use for each job.
 
 ## Coming from Moonraker
 

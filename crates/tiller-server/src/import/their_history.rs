@@ -2,11 +2,12 @@ use std::collections::HashSet;
 
 use serde_json::Value;
 use tiller_protocol::calls::history::{AuxiliaryField, HistoryJob, JobStatus, JobTotals};
-use tiller_store::{Ending, Job, JobEnd};
+use tiller_store::{Ending, Job, JobEnd, Measured};
 
 const TOLD_ELSEWHERE: [&str; 3] = ["filename", "job_id", "print_start_time"];
 const LONGEST_NAME: usize = 4096;
 const LARGEST_METADATA: usize = 1024 * 1024;
+const LARGEST_MEASUREMENTS: usize = 64 * 1024;
 const SPOOLS: (&str, &str) = ("spoolman", "spool_ids");
 
 #[derive(Debug, Default, PartialEq)]
@@ -33,11 +34,14 @@ pub fn read(theirs: Vec<Value>) -> Read {
             continue;
         }
 
-        if !job.auxiliary_data.iter().all(is_about_spools) {
+        let mut job = as_ours(job);
+
+        if serde_json::to_vec(&job.measured).map_or(0, |bytes| bytes.len()) > LARGEST_MEASUREMENTS {
+            job.measured.clear();
             read.without_measurements += 1;
         }
 
-        read.jobs.push(as_ours(job));
+        read.jobs.push(job);
     }
 
     read
@@ -65,6 +69,13 @@ fn as_ours(theirs: HistoryJob) -> Job {
         .find(|field| is_about_spools(field))
         .and_then(|field| serde_json::from_value(field.value.clone()).ok());
 
+    let measured = theirs
+        .auxiliary_data
+        .into_iter()
+        .filter(|field| !is_about_spools(field))
+        .map(as_measured)
+        .collect();
+
     let mut metadata = theirs.metadata;
 
     metadata.retain(|key, _| !TOLD_ELSEWHERE.contains(&key.as_str()));
@@ -84,6 +95,18 @@ fn as_ours(theirs: HistoryJob) -> Job {
         end,
         metadata,
         spools,
+        measured,
+    }
+}
+
+fn as_measured(theirs: AuxiliaryField) -> Measured {
+    Measured {
+        provider: theirs.provider,
+        name: theirs.name,
+        description: theirs.description,
+        units: theirs.units,
+        value: theirs.value,
+        tally: None,
     }
 }
 

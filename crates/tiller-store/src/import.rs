@@ -5,7 +5,7 @@ use serde_json::Value;
 use sha2::{Digest as _, Sha256};
 
 use crate::{
-    GcodeFile, Job, JobTotals, KeyPath, Namespace, Store, StoreError, gcode_file,
+    GcodeFile, Job, JobTotals, KeyPath, Namespace, Store, StoreError, Totals, gcode_file,
     job::{find_the_newest_job_of_every_file, newest_job_in, totals_in, write_rows},
     nested,
     schema::{
@@ -401,7 +401,7 @@ fn add_totals(
     let mut remembered = write.open_table(IMPORTED_TOTALS)?;
     let mut totals = write.open_table(JOB_TOTALS)?;
 
-    let last = totals_in(&remembered)?;
+    let last: JobTotals = totals_in(&remembered)?;
 
     if last == theirs {
         return Ok(());
@@ -416,7 +416,11 @@ fn add_totals(
         .without(since_the_last_import)
         .without(recorded_by_both);
 
-    let now = serde_json::to_vec(&totals_in(&totals)?.and(added))?;
+    let ours: Totals = totals_in(&totals)?;
+    let now = serde_json::to_vec(&Totals {
+        jobs: ours.jobs.and(added),
+        ..ours
+    })?;
 
     totals.insert((), now.as_slice())?;
     remembered.insert((), serde_json::to_vec(&theirs)?.as_slice())?;

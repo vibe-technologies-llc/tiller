@@ -8,6 +8,7 @@ mod job;
 mod job_queue;
 mod key;
 mod last_print;
+mod measured;
 mod nested;
 mod schema;
 mod spool_use;
@@ -25,10 +26,11 @@ pub use self::{
         Brought, BroughtItem, Fate, HistoryBrought, ImportedHistory, NewNumbers,
         RecordBesideTheHistory, WhatCame, WhenDifferent,
     },
-    job::{Ending, Job, JobEnd, JobOrder, JobQuery, JobTotals},
+    job::{Ending, Job, JobEnd, JobOrder, JobQuery, JobTotals, Totals},
     job_queue::QueuedJob,
     key::{KeyPath, Namespace},
     last_print::{KnownProcess, LastPrint},
+    measured::{Measured, MeasuredTotal, Tally},
     schema::SCHEMA,
     spool_use::{FollowedExtruders, FollowedPrint, OwedLength, SentLength, SpoolUse},
     stopped_klipper::StoppedKlipper,

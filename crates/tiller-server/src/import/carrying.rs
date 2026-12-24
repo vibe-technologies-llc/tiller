@@ -1,5 +1,6 @@
 mod known;
 mod power;
+mod sensors;
 
 use std::path::Path;
 
@@ -84,6 +85,7 @@ impl Carrier {
         match (kind, name) {
             ("webcam", Some(name)) => self.take_webcam(section, name, options),
             ("power", Some(name)) => self.take_power_device(section, name, options),
+            ("sensor", Some(name)) => self.tell_of_a_sensor(section, name, options),
             ("notifier", Some(name)) => self.take_notifier(section, name, options),
             (known::TIMELAPSE, None) => self.take_timelapse(options),
             ("zeroconf", None) => self.take_zeroconf(options),

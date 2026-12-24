@@ -1,3 +1,5 @@
+use serde_json::json;
+use tiller_config::{HistoryField, HistoryStrategy, ReportedTotals};
 use tiller_protocol::objects::PrintStats;
 
 use super::*;
@@ -271,4 +273,55 @@ fn a_job_says_nothing_of_spools_where_nobody_follows_them() {
     let begun = seen(&mut recorder(), &printing(100.0, 0.0), 1000.0);
 
     assert_eq!(begun[0].1.spools, None);
+}
+
+fn that_adds_up(exclude_paused: bool) -> Recorder {
+    recorder().that_measures(vec![TrackedField {
+        provider: "sensor plug".to_owned(),
+        name: "sum".to_owned(),
+        asked: HistoryField {
+            parameter: "power".to_owned(),
+            description: "power tracker".to_owned(),
+            strategy: HistoryStrategy::Accumulate,
+            units: None,
+            init_tracker: false,
+            exclude_paused,
+            reports: ReportedTotals::default(),
+            precision: None,
+        },
+    }])
+}
+
+#[test]
+fn what_sensors_say_counts_only_while_the_print_is_seen_and_in_a_pause_as_asked() {
+    for (exclude_paused, sum) in [(false, 1111.0), (true, 1011.0)] {
+        let mut recorder = that_adds_up(exclude_paused);
+
+        let mut hears_during = |sight: &Sight, value: f64| {
+            let entries = seen(&mut recorder, sight, 1000.0);
+
+            recorder.hears(&Measurement {
+                provider: "sensor plug".to_owned(),
+                parameter: "power".to_owned(),
+                value: Some(value),
+            });
+
+            entries
+        };
+
+        hears_during(&over(JobState::Standby, 99.0, 0.0), 10_000.0);
+        hears_during(&printing(100.0, 1.0), 1.0);
+        hears_during(
+            &Sight::Printing(reading(JobState::Paused, 101.0, 2.0)),
+            100.0,
+        );
+        hears_during(&printing(102.0, 3.0), 10.0);
+        hears_during(&Sight::Unclear, 10_000.0);
+        hears_during(&printing(103.0, 4.0), 1000.0);
+
+        let ended = hears_during(&over(JobState::Complete, 104.0, 5.0), 10_000.0);
+
+        assert_eq!(steps(&ended), [(Step::Ends, Some(Ending::Completed))]);
+        assert_eq!(ended[0].1.measured[0].value, json!(sum));
+    }
 }

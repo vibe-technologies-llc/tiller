@@ -124,6 +124,16 @@ pub enum ConfigError {
     SensorParameter { name: String },
     #[error("{units:?} cannot be the units of a parameter: a few letters such as \"%\" can")]
     SensorUnits { units: String },
+    #[error(
+        "what a sensor gives the history cannot be named {name:?}: letters, digits, `_` and `-` can"
+    )]
+    SensorHistoryName { name: String },
+    #[error("`history.{field}` is of `{parameter}`, which is no parameter of this sensor")]
+    SensorHistoryParameter { field: String, parameter: String },
+    #[error("{description:?} cannot be a `description` in the history: a few words can")]
+    SensorHistoryDescription { description: String },
+    #[error("`precision` is {precision}, but the history shows {most} decimal places at most")]
+    SensorHistoryPrecision { precision: u8, most: u8 },
     #[error("`scale` is {scale}, but has to be a number other than 0")]
     SensorScale { scale: f64 },
     #[error(

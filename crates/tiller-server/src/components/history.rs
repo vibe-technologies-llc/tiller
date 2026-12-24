@@ -13,7 +13,7 @@ use tiller_protocol::{
         ListJobs, ResetJobTotals,
     },
 };
-use tiller_store::{Ending, Job, JobOrder, JobQuery, Store, StoreError};
+use tiller_store::{Ending, Job, JobOrder, JobQuery, Measured, Store, StoreError};
 use tokio::{sync::watch::Receiver, time::Instant};
 
 use self::owed::Owed;
@@ -124,12 +124,12 @@ async fn totals(context: Context, _asked: GetJobTotals) -> Result<AllTotals, Api
     let totals = context
         .app
         .store()
-        .read(|store| Ok(store.job_totals()?))
+        .read(|store| Ok(store.totals()?))
         .await?;
 
     Ok(AllTotals {
-        job_totals: told(totals),
-        auxiliary_totals: Vec::new(),
+        job_totals: told(totals.jobs),
+        auxiliary_totals: context.app.sensors().told_totals(&totals.measured),
     })
 }
 
@@ -144,13 +144,13 @@ async fn reset_totals(context: Context, _asked: ResetJobTotals) -> Result<LastTo
                 return Err(ApiError::TotalsDuringAJob);
             }
 
-            Ok(store.reset_job_totals()?)
+            Ok(store.reset_totals()?)
         })
         .await?;
 
     Ok(LastTotals {
-        last_totals: told(last),
-        last_auxiliary_totals: Vec::new(),
+        last_totals: told(last.jobs),
+        last_auxiliary_totals: context.app.sensors().told_totals(&last.measured),
     })
 }
 
@@ -195,7 +195,8 @@ async fn delete_job(context: Context, asked: DeleteJob) -> Result<DeletedJobs, A
 }
 
 pub async fn run(app: &App) -> Infallible {
-    let mut recorder = Recorder::new(left_in_progress(app).await, app.limits().keep_job_every);
+    let mut recorder = Recorder::new(left_in_progress(app).await, app.limits().keep_job_every)
+        .that_measures(app.sensors().tracked_fields());
     let mut owed = Owed::default();
     let mut snapshots = app.klippy().watch();
     let mut let_go = app.print().watch_what_is_let_go();
@@ -207,6 +208,10 @@ pub async fn run(app: &App) -> Infallible {
 
         if let Some(spools) = &mut spools {
             recorder.is_fed_from(*spools.borrow_and_update());
+        }
+
+        for measurement in app.sensors().take_what_was_heard() {
+            recorder.hears(&measurement);
         }
 
         let sight = app.print().sight();
@@ -228,6 +233,7 @@ pub async fn run(app: &App) -> Infallible {
             _ = snapshots.changed() => {}
             _ = let_go.changed() => {}
             () = another_spool(&mut spools) => {}
+            () = app.sensors().hear_more() => {}
             () = until(owed.due_at()) => {}
         }
     }
@@ -414,6 +420,7 @@ fn describe(files: &Files, id: u64, job: &Job) -> HistoryJob {
             .as_deref()
             .map(told_of_spools)
             .into_iter()
+            .chain(job.measured.iter().map(told_of_a_sensor))
             .collect(),
     }
 }
@@ -425,6 +432,16 @@ fn told_of_spools(spools: &[i64]) -> AuxiliaryField {
         value: spools.into(),
         description: "Spool IDs used".to_owned(),
         units: None,
+    }
+}
+
+fn told_of_a_sensor(measured: &Measured) -> AuxiliaryField {
+    AuxiliaryField {
+        provider: measured.provider.clone(),
+        name: measured.name.clone(),
+        value: measured.value.clone(),
+        description: measured.description.clone(),
+        units: measured.units.clone(),
     }
 }
 

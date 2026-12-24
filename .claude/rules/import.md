@@ -31,6 +31,8 @@ What the store does with what is brought is in `store.md`, "What came from a Moo
   job's metadata has them. One read before the import learns it from the import, one read later from the history.
 - A camera of its configuration goes into the store only without `--config`, else it would be there twice. One with the name of
   another one here stays out.
+- **What sensors measured comes with each job**, of whatever shape, up to 64 KiB. Its totals do not: they are of fields Moonraker
+  has configured, and ours begin anew. The import says so.
 - The time-lapse settings come one by one, those of `[timelapse]` over those of the database, as the plugin has it. The plugin is on unless
   told otherwise and ours off, so `enabled` comes only where it is written, and else the owner is told.
 - **No password is ever made up.** Moonraker gives no hashes, so users are named and nothing is stored for them. The API key and the active
@@ -44,6 +46,8 @@ What the store does with what is brought is in `store.md`, "What came from a Moo
   as unknown, so nothing disappears in silence. What is built later, such as MQTT, moves from one to the other.
 - **`tiller-config` judges**, not a copy of its checks: each option is tried against `ConfigFile::read`, and one that is refused stays out with the reason. A
   device or a camera is taken whole or not at all, as half of one might switch something it should not.
+- **A `[sensor]` speaks MQTT and stays out**, but what the history kept of it is told in our words (`carrying/sensors.rs`), ready to stand under a
+  sensor of ours, each `history_field_*` judged by `tiller-config`. Once MQTT is built these lines go into the table.
 - **Templates are not run.** `{secrets.…}` and `{data_path}` are filled in where Moonraker takes a template; anything else is told.
 - The table is written, never a `Config`, whose secrets serialise as "hidden". A reason never repeats a secret.
 - **Nobody is let in who was not before**: without `trusted_clients` only this computer is trusted, not the home as by default.

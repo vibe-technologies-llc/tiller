@@ -71,7 +71,11 @@ exposes; everything with a shape of its own gets its own table in `schema.rs`.
 
 - **`jobs` holds a small row per job, `job_details` its metadata**, so passing over thousands to find a page of fifty reads
   little. Both are JSON: a field added later needs a default and no step. What others say of a job goes
-  into `JobDetails`: the spools it used, and once they are built the sensors.
+  into `JobDetails`: the spools it used, and what sensors measured (`Measured`).
+- **While a job goes on, a `Measured` has its `Tally`**: the unrounded value, the last one heard, how many, and what of it is reported. That
+  is enough to go on after a restart, and for the store to add up a job it interrupts itself. It is dropped when the job ends.
+- **`job_totals` has the totals of the sensors beside those of the jobs** (`Totals`). They are those of the job that ended last: a field it no longer
+  had is gone, as Moonraker has it, one without a value keeps its own.
 - **`last_job` holds the newest number given and the job in progress.** A number is never given again, unlike in
   Moonraker, or a file would show another one's job. At most one job is in progress: a new one interrupts one left over.
 - **`newest_job_of_file` maps a file's name to its newest job**, so what a file was last printed as is one look, however long the history is.

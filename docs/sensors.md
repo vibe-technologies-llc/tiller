@@ -63,6 +63,47 @@ The folder `hwmon3` may be `hwmon4` after the next start. Write the name the chi
 `grep . /sys/class/hwmon/*/name` shows them, and `grep . /sys/class/thermal/*/type` those of the thermal zones. Two chips
 with the same name have to be told apart by their folders.
 
+## In the history of prints
+
+What a print drew, or how warm the enclosure got, can stand beside each print. Give the sensor a line for every number the history
+is to keep, with a name of your own:
+
+```toml
+[sensor.printer]
+type = "http"
+url = "http://192.168.1.61/cm?cmnd=Status%208"
+parameters.energy = { path = "StatusSNS.ENERGY.Total", units = "kWh" }
+parameters.power = { path = "StatusSNS.ENERGY.Power", units = "W" }
+history.used = { parameter = "energy", description = "Energy used", strategy = "delta", report_total = true, precision = 3 }
+history.most = { parameter = "power", description = "Most power", strategy = "maximum" }
+```
+
+Mainsail shows them as columns of its history and in the details of a print, and what `report_total` adds up among the statistics.
+
+| `strategy` | What a print gets |
+|---|---|
+| `basic` | The last value, if you name none |
+| `delta` | How much the value grew: for a meter that counts on. Take one that does not begin anew at midnight |
+| `average` | The average of all values |
+| `maximum`, `minimum` | The highest, the lowest |
+| `accumulate` | All values added up: for a device that says what it used since it was last asked |
+| `collect` | Every different value, the last hundred of them. It has no totals |
+
+| Option | Without it | What it does |
+|---|---|---|
+| `parameter` | | Which number of this sensor |
+| `description` | the parameter's name with "tracker" | The title in the history |
+| `units` | those of the parameter | |
+| `init_tracker` | `false` | Begin with the value from before the print. With `delta`, what was used up to the first look counts as well |
+| `exclude_paused` | `false` | Leave out what is measured while the print is paused |
+| `report_total` | `false` | Add up all prints |
+| `report_maximum` | `false` | Keep the highest of all prints |
+| `precision` | | Decimal places |
+
+A look is taken every `poll_interval`, so what happened since the last one is missing at the end. If `tillerd` starts again in the middle of
+a print, the print goes on counting; of an average the last five minutes before may be missing. Totals are kept for as long as the line is there: a print that
+ends without it, or under another name, lets them go.
+
 ## All options
 
 | Option | Without it | What it does |
@@ -72,6 +113,7 @@ with the same name have to be told apart by their folders.
 | `poll_interval` | `10` | Seconds between two looks, from 1 to a day |
 | `sensor_store_size` | `1200` | How many seconds of the curve are kept, in memory alone |
 | `parameters.NAME` | | One number: `path` or `file`, `units`, `scale` |
+| `history.NAME` | | What each print keeps of a number, as above |
 
 ## When one falls silent
 

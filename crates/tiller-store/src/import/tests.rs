@@ -6,7 +6,7 @@ use tempfile::TempDir;
 
 use super::*;
 use crate::{
-    BackupName, Bounds, Ending, GcodeFile, GcodeStamp, JobEnd, JobOrder, JobQuery,
+    BackupName, Bounds, Ending, GcodeFile, GcodeStamp, JobEnd, JobOrder, JobQuery, Measured, Tally,
     schema::{ABOUT, SCHEMA, SCHEMA_KEY},
 };
 
@@ -113,6 +113,7 @@ fn job(start: f64) -> Job {
         }),
         metadata: Map::from_iter([("size".to_owned(), json!(start))]),
         spools: Some(vec![2]),
+        measured: Vec::new(),
     }
 }
 
@@ -300,7 +301,7 @@ fn totals_grow_by_what_was_added_since_also_after_a_reset_on_either_side() {
     let jobs = [job(100.0), job(200.0), job(300.0), job(400.0)];
 
     bench.bring_history(jobs[..2].to_vec(), totals_of(&jobs[..2]));
-    bench.store.reset_job_totals().unwrap();
+    bench.store.reset_totals().unwrap();
     bench.bring_history(jobs[..3].to_vec(), totals_of(&jobs[..3]));
 
     assert_eq!(bench.store.job_totals().unwrap().jobs, 1);
@@ -447,4 +448,46 @@ fn a_store_in_use_is_told_apart_from_one_that_is_damaged() {
 
     assert!(refused.is_open_elsewhere());
     assert_eq!(bench.value(), None);
+}
+
+#[test]
+fn what_sensors_measured_comes_with_a_job_and_the_totals_of_ours_stay() {
+    let bench = Bench::new();
+    let energy = Measured {
+        provider: "sensor plug".to_owned(),
+        name: "energy".to_owned(),
+        description: "energy tracker".to_owned(),
+        units: Some("kWh".to_owned()),
+        value: json!([1, "two"]),
+        tally: None,
+    };
+    let ours = Job {
+        measured: vec![Measured {
+            tally: Some(Tally {
+                value: Some(0.5),
+                reports_total: true,
+                ..Tally::default()
+            }),
+            ..energy.clone()
+        }],
+        ..job(500.0)
+    };
+    let theirs = vec![Job {
+        measured: vec![energy.clone()],
+        ..job(100.0)
+    }];
+
+    bench.store.keep_job(None, &ours).unwrap();
+
+    let totals = bench.store.totals().unwrap();
+
+    bench.bring_history(theirs.clone(), totals_of(&theirs));
+
+    let brought = bench.store.job(2).unwrap().unwrap();
+    let after = bench.store.totals().unwrap();
+
+    assert_eq!(brought.measured, [energy]);
+    assert_eq!(after.jobs.jobs, 2);
+    assert_eq!(after.measured, totals.measured);
+    assert_eq!(after.measured[0].total, Some(0.5));
 }

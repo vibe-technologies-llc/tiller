@@ -128,7 +128,7 @@ Build output piles up as dependencies and code change: `cargo clean` now and the
 | `power.md` | Power devices: kinds, the lock, on before a print, what is done by itself |
 | `updates.md` | Git repositories forward and back, what is undone after a kill, what is only listed |
 | `spoolman.md` | Spoolman: what counts as used, why it is counted once, the proxy, the differences from Moonraker |
-| `sensors.md` | Sensors beside Klipper: sources, the curve, when one is silent |
+| `sensors.md` | Sensors beside Klipper: sources, the curve, when one is silent, what the history keeps of one |
 | `purge.md` | Adaptive purging, parking and meshing: the macros, the numbers, what it must never do |
 | `installing.md` | Putting the macros into Klipper's configuration: the two calls, versions, what is never written |
 | `apps.md` | What every app shares, and how they stay alike |

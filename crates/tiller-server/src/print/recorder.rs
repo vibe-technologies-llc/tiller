@@ -4,6 +4,7 @@ use tiller_protocol::{KlippyState, objects::JobState};
 use tiller_store::{Ending, Job, JobEnd};
 
 use super::{PrintMet, Reading, Sight};
+use crate::sensors::{Measurement, Stage, TrackedField, Tracking};
 
 const MOST_SPOOLS_OF_A_JOB: usize = 100;
 
@@ -34,6 +35,8 @@ pub struct Recorder {
     open: Option<Open>,
     idle: Option<Reading>,
     fed_from: Option<Vec<i64>>,
+    tracking: Tracking,
+    stage: Option<Stage>,
     keep_every: Duration,
 }
 
@@ -48,8 +51,20 @@ impl Recorder {
             }),
             idle: None,
             fed_from: None,
+            tracking: Tracking::default(),
+            stage: None,
             keep_every,
         }
+    }
+
+    pub fn that_measures(mut self, fields: Vec<TrackedField>) -> Self {
+        self.tracking = Tracking::of(fields);
+
+        if let Some(open) = &mut self.open {
+            open.job.measured = self.tracking.go_on(&open.job.measured);
+        }
+
+        self
     }
 
     pub fn that_keeps_nothing() -> Self {
@@ -60,7 +75,19 @@ impl Recorder {
         self.open.is_some()
     }
 
+    pub fn hears(&mut self, measurement: &Measurement) {
+        let job = self
+            .open
+            .as_mut()
+            .zip(self.stage)
+            .map(|(open, stage)| (open.job.measured.as_mut_slice(), stage));
+
+        self.tracking.hear(measurement, job);
+    }
+
     pub fn look(&mut self, sight: &Sight, now: f64) -> Option<Entry> {
+        self.stage = stage_in(sight);
+
         match sight {
             Sight::Unclear => {
                 self.lose_sight();
@@ -191,6 +218,7 @@ impl Recorder {
             end: None,
             metadata: serde_json::Map::new(),
             spools: self.fed_from.clone(),
+            measured: self.tracking.begin(),
         };
 
         job.take_numbers_from(reading);
@@ -260,6 +288,14 @@ impl TakesNumbers for Job {
         self.total_duration = reading.stats.total_duration;
         self.print_duration = reading.stats.print_duration;
         self.filament_used = reading.stats.filament_used;
+    }
+}
+
+fn stage_in(sight: &Sight) -> Option<Stage> {
+    match sight {
+        Sight::Printing(reading) if reading.stats.state == JobState::Paused => Some(Stage::Paused),
+        Sight::Printing(_) => Some(Stage::Printing),
+        Sight::NotPrinting { .. } | Sight::LetGo | Sight::Unclear => None,
     }
 }
 

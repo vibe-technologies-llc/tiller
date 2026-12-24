@@ -37,8 +37,9 @@ pub use self::{
     },
     purge::{PurgeNumber, PurgeSection, PurgeStyle},
     sensor::{
-        FileSensor, HttpSensor, SensorCredential, SensorFile, SensorFolder, SensorKind,
-        SensorParameter, SensorSection, SensorType, SensorUrl,
+        FileSensor, HistoryField, HistoryStrategy, HttpSensor, ReportedTotals, SensorCredential,
+        SensorFile, SensorFolder, SensorKind, SensorParameter, SensorSection, SensorType,
+        SensorUrl,
     },
     service::ServiceName,
     spoolman::{SpoolmanSection, SpoolmanUrl, SyncRate},

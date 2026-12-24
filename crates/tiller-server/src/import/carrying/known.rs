@@ -275,10 +275,6 @@ pub const SECTIONS_NOT_TAKEN: &[(&str, &str)] = &[
     ),
     ("ldap", "tillerd knows only users of its own"),
     ("mqtt", "MQTT is not built into tillerd yet"),
-    (
-        "sensor",
-        "a sensor of Moonraker's speaks MQTT, which is not built into tillerd yet",
-    ),
     ("wled", "lights are not built into tillerd yet"),
     ("button", "buttons on pins are not built into tillerd"),
     ("paneldue", "a PanelDue is not built into tillerd"),

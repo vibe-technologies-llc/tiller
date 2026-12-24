@@ -9,7 +9,7 @@ use hyper::StatusCode;
 use parking_lot::Mutex;
 use serde_json::json;
 use tempfile::TempDir;
-use tiller_store::{JobOrder, JobQuery};
+use tiller_store::{JobOrder, JobQuery, Measured};
 use tokio::net::TcpListener;
 
 use super::*;
@@ -162,7 +162,9 @@ async fn answer(
         }
 
         "/server/history/totals" => {
-            json!({"job_totals": recorded.totals, "auxiliary_totals": []})
+            json!({"job_totals": recorded.totals, "auxiliary_totals": [
+                {"provider": "sensor meter", "field": "power", "maximum": 4.1, "total": 28.7}
+            ]})
         }
 
         "/server/database/list" => {
@@ -305,6 +307,17 @@ async fn a_moonraker_is_brought_over_and_a_second_time_changes_nothing() {
 
     assert_eq!(brought.file, "test/part 1.gcode");
     assert_eq!(brought.spools, Some(vec![3]));
+    assert_eq!(
+        brought.measured,
+        [Measured {
+            provider: "sensor meter".to_owned(),
+            name: "power".to_owned(),
+            description: "Use".to_owned(),
+            units: Some("kWh".to_owned()),
+            value: json!(4.1),
+            tally: None,
+        }]
+    );
     assert_eq!(brought.metadata.get("job_id"), None);
     assert_eq!(store.job_totals().unwrap().jobs, 7);
     assert_eq!(store.users().unwrap(), []);
@@ -327,7 +340,11 @@ async fn nothing_but_reading_is_asked_of_moonraker() {
 
 #[tokio::test]
 async fn what_stays_behind_is_told() {
-    let house = House::with(a_moonraker()).await;
+    let mut moonraker = a_moonraker();
+
+    moonraker.jobs[0]["auxiliary_data"][1]["value"] = json!("a".repeat(70_000));
+
+    let house = House::with(moonraker).await;
 
     let told = house.import().await.unwrap().to_string();
 
@@ -335,7 +352,8 @@ async fn what_stays_behind_is_told() {
         "Moonraker v0.9.3-0",
         "1 not over yet",
         "prints (1): what Moonraker keeps of them cannot be read",
-        "prints (4): they came without what sensors measured",
+        "prints (1): they came without what sensors measured",
+        "totals (1): what sensors measured is added up anew",
         "the API key",
         "the active spool",
         "Add your users again, with a password: ada",

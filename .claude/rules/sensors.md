@@ -8,6 +8,8 @@ paths:
   - "crates/tiller-server/src/sensors/**"
   - "crates/tiller-server/src/components/sensors.rs"
   - "crates/tiller-server/tests/server/printer/sensors.rs"
+  - "crates/tiller-server/tests/server/files/measured.rs"
+  - "crates/tiller-store/src/measured.rs"
   - "docs/sensors.md"
 ---
 
@@ -36,5 +38,13 @@ shows whatever `type` says.
 - **Mainsail reads the units from `server.config`**, `config["sensor NAME"]["parameter_VALUE"].units`, so that reply has these sections
   beside ours. It shows the values under Miscellaneous and never asks for the curve.
 - **Without a `[sensor]` the calls are unknown** and the component `sensor` is not listed, or Mainsail would ask for them.
-- **`history_field_*` is not built**; `history_fields` is an empty list.
+- **`history.NAME` is Moonraker's `history_field_NAME`**, with `description` for `desc`. `Tracking` (`sensors/tracking.rs`) has no clock and
+  gives what Moonraker's trackers give, held against their own results for every strategy, with and without `init_tracker` and
+  `exclude_paused`. Each value read is one measurement, also when it is the same again.
+- **Two things differ, since Moonraker's would be wrong**: `init_tracker` does nothing while nobody has heard the sensor, or a meter would count
+  from 0; and `basic` begins empty instead of with the value of the job before.
+- **`Heard` carries measurements to the history**, whose `Recorder` alone holds the job. They are handed over before the next look at the
+  print, so one counts for the print it was taken in. While the print is out of sight none counts, and a `delta` catches up.
+- **Mainsail makes its columns out of `server.config`** as well, `history_field_NAME` with `desc`, `units` and `parameter`; the values come from
+  `auxiliary_data`, the totals from `auxiliary_totals`, found by `provider`, which is `sensor NAME`.
 - **No sensor steers anything**: not the power, not a print.

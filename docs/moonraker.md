@@ -57,7 +57,7 @@ It is all or nothing: if Moonraker goes away halfway, nothing was changed.
 
 | | |
 |---|---|
-| Prints | All that are over, with their metadata and spools, in their order, and each file shows when it was last printed. A print that is on comes with the next import |
+| Prints | All that are over, with their metadata, spools and what sensors measured, in their order, and each file shows when it was last printed. A print that is on comes with the next import |
 | Totals | As Moonraker counted them, with those `tillerd` counted meanwhile |
 | Settings | Everything Mainsail, Fluidd and other apps keep, such as presets, macros and the layout |
 | Cameras | Those added in an app into the store, those of `moonraker.conf` into `tiller.toml` |
@@ -74,6 +74,8 @@ The import names each with its reason. The usual ones:
 
 - **Passwords and the API key.** Give slicers and phones the new key of `tillerd`.
 - **MQTT**, and the sensors and plugs that need it, lights, buttons, a PanelDue, SimplyPrint, LDAP: not built into `tillerd` yet.
+  Of a sensor the import prints its `history_field_…` lines as `tiller.toml` writes them. If the device answers over HTTP too, put them under it
+  ([`sensors.md`](sensors.md)). The totals of what sensors measured begin anew.
 - **`[update_manager]`.** Klipper is updated without being named. Every other repository needs a few lines of its own in
   `tiller.toml` ([`updates.md`](updates.md)); a program installed from a release, such as Mainsail, is not updated by `tillerd`.
 - **Power devices of the type `http`**, since Moonraker reads their answers with a template. [`power.md`](power.md) says how to write

@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{
     FileSensor, HttpSensor, SensorCredential, SensorFile, SensorKind, SensorParameter,
-    SensorSection, SensorType, SensorUrl,
+    SensorSection, SensorType, SensorUrl, history::WrittenHistoryField,
 };
 use crate::{ConfigError, DeviceSecret, Login, StoreSize, TemperatureStoreSize};
 
@@ -13,7 +13,7 @@ const LEAST_POLL_INTERVAL: f64 = 1.0;
 const MOST_POLL_INTERVAL: f64 = 24.0 * 3600.0;
 const USUAL_STORE_SIZE: usize = 1200;
 const LONGEST_NAME: usize = 64;
-const LONGEST_UNITS: usize = 16;
+pub(super) const LONGEST_UNITS: usize = 16;
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -36,6 +36,8 @@ pub struct WrittenSensor {
     sensor_store_size: Option<TemperatureStoreSize>,
     #[serde(default)]
     parameters: BTreeMap<String, WrittenParameter>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    history: BTreeMap<String, WrittenHistoryField>,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
@@ -176,7 +178,7 @@ impl WrittenParameter {
     }
 }
 
-fn is_a_name(name: &str) -> bool {
+pub(super) fn is_a_name(name: &str) -> bool {
     !name.is_empty()
         && name.len() <= LONGEST_NAME
         && name
@@ -184,7 +186,7 @@ fn is_a_name(name: &str) -> bool {
             .all(|sign| sign.is_ascii_alphanumeric() || "_-".contains(sign))
 }
 
-fn is_short_text(text: &str, longest: usize) -> bool {
+pub(super) fn is_short_text(text: &str, longest: usize) -> bool {
     !text.trim().is_empty() && text.chars().count() <= longest && !text.contains(char::is_control)
 }
 
@@ -202,10 +204,18 @@ impl TryFrom<WrittenSensor> for SensorSection {
             return Err(ConfigError::SensorName { name: name.clone() });
         }
 
+        let parameters = written.read_parameters()?;
+        let history = written
+            .history
+            .iter()
+            .map(|(name, field)| Ok((name.clone(), field.read(name, &parameters)?)))
+            .collect::<Result<_, ConfigError>>()?;
+
         Ok(Self {
             kind,
             friendly_name: written.name.clone(),
-            parameters: written.read_parameters()?,
+            parameters,
+            history,
             poll_interval: poll_interval(written.poll_interval.unwrap_or(USUAL_POLL_INTERVAL))?,
             store_size: written
                 .sensor_store_size

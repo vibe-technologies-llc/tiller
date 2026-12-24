@@ -1,9 +1,10 @@
 use redb::{ReadableDatabase as _, ReadableTable, Table, WriteTransaction};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Map, Value};
 
 use crate::{
     Store, StoreError,
+    measured::{Measured, MeasuredTotal, totals_after},
     schema::{JOB_DETAILS, JOB_TOTALS, JOBS, LAST_JOB, NEWEST_JOB_OF_FILE},
 };
 
@@ -38,6 +39,8 @@ pub struct Job {
     pub metadata: Map<String, Value>,
     #[serde(skip)]
     pub spools: Option<Vec<i64>>,
+    #[serde(skip)]
+    pub measured: Vec<Measured>,
 }
 
 impl Job {
@@ -49,6 +52,7 @@ impl Job {
         Self {
             metadata: details.metadata,
             spools: details.spools,
+            measured: details.measured,
             ..self
         }
     }
@@ -64,6 +68,8 @@ struct JobDetails {
     metadata: Map<String, Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     spools: Option<Vec<i64>>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    measured: Vec<Measured>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize, Serialize)]
@@ -74,6 +80,23 @@ pub struct JobTotals {
     pub filament_used: f64,
     pub longest_total_duration: f64,
     pub longest_print_duration: f64,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
+pub struct Totals {
+    #[serde(flatten)]
+    pub jobs: JobTotals,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub measured: Vec<MeasuredTotal>,
+}
+
+impl Totals {
+    fn with(&self, job: &Job) -> Self {
+        Self {
+            jobs: self.jobs.with(job),
+            measured: totals_after(&self.measured, &job.measured),
+        }
+    }
 }
 
 impl JobTotals {
@@ -269,10 +292,14 @@ impl Store {
     }
 
     pub fn job_totals(&self) -> Result<JobTotals, StoreError> {
+        Ok(self.totals()?.jobs)
+    }
+
+    pub fn totals(&self) -> Result<Totals, StoreError> {
         totals_in(&self.database.begin_read()?.open_table(JOB_TOTALS)?)
     }
 
-    pub fn reset_job_totals(&self) -> Result<JobTotals, StoreError> {
+    pub fn reset_totals(&self) -> Result<Totals, StoreError> {
         let write = self.database.begin_write()?;
         let last = totals_in(&write.open_table(JOB_TOTALS)?)?;
 
@@ -340,7 +367,8 @@ fn put(write: &WriteTransaction, id: Option<u64>, job: &Job) -> Result<u64, Stor
     if has_ended_now {
         let mut totals = write.open_table(JOB_TOTALS)?;
 
-        let now = serde_json::to_vec(&totals_in(&totals)?.with(job))?;
+        let last: Totals = totals_in(&totals)?;
+        let now = serde_json::to_vec(&last.with(job))?;
 
         totals.insert((), now.as_slice())?;
     }
@@ -358,6 +386,14 @@ pub(crate) fn write_rows(write: &WriteTransaction, id: u64, job: &Job) -> Result
     let details = serde_json::to_vec(&JobDetails {
         metadata: job.metadata.clone(),
         spools: job.spools.clone(),
+        measured: match job.end {
+            Some(_) => job
+                .measured
+                .iter()
+                .map(Measured::without_its_tally)
+                .collect(),
+            None => job.measured.clone(),
+        },
     })?;
 
     write.open_table(JOBS)?.insert(id, row.as_slice())?;
@@ -487,9 +523,9 @@ fn details_in(
     Ok(details.unwrap_or_default())
 }
 
-pub(crate) fn totals_in(
+pub(crate) fn totals_in<T: DeserializeOwned + Default>(
     totals: &impl ReadableTable<(), &'static [u8]>,
-) -> Result<JobTotals, StoreError> {
+) -> Result<T, StoreError> {
     let totals = totals
         .get(())?
         .map(|row| serde_json::from_slice(row.value()))

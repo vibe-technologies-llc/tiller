@@ -23,6 +23,7 @@ fn printed(start: f64) -> Job {
         }),
         metadata: Map::from_iter([("slicer".to_owned(), json!("Cura"))]),
         spools: None,
+        measured: Vec::new(),
     }
 }
 

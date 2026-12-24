@@ -1,4 +1,5 @@
 mod file;
+mod history;
 mod kinds;
 mod url;
 mod written;
@@ -10,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use self::written::WrittenSensor;
 pub use self::{
     file::{SensorFile, SensorFolder},
+    history::{HistoryField, HistoryStrategy, ReportedTotals},
     kinds::{FileSensor, HttpSensor, SensorCredential, SensorKind, SensorParameter, SensorType},
     url::SensorUrl,
 };
@@ -21,6 +23,7 @@ pub struct SensorSection {
     pub kind: SensorKind,
     pub friendly_name: Option<String>,
     pub parameters: BTreeMap<String, SensorParameter>,
+    pub history: BTreeMap<String, HistoryField>,
     pub poll_interval: Duration,
     pub store_size: TemperatureStoreSize,
     written: Box<WrittenSensor>,

@@ -33,13 +33,13 @@ struct Said {
 }
 
 #[derive(Clone)]
-struct PretendSensor {
+pub struct PretendSensor {
     address: SocketAddr,
     said: Arc<Mutex<Said>>,
 }
 
 impl PretendSensor {
-    async fn start(answer: Value) -> Self {
+    pub async fn start(answer: Value) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let sensor = Self {
             address: listener.local_addr().unwrap(),
@@ -58,15 +58,19 @@ impl PretendSensor {
         sensor
     }
 
-    fn says(&self, answer: Option<Value>) {
+    pub fn says(&self, answer: Option<Value>) {
         self.said.lock().answer = answer;
+    }
+
+    pub fn url(&self) -> String {
+        format!("http://{}/state", self.address)
     }
 
     fn section(&self) -> SensorSection {
         serde_json::from_value(json!({
             "type": "http",
             "name": "The chamber",
-            "url": format!("http://{}/state", self.address),
+            "url": self.url(),
             "token": TOKEN,
             "poll_interval": 1,
             "sensor_store_size": 5,
@@ -102,7 +106,7 @@ fn quick() -> Limits {
     }
 }
 
-fn within_reach(host: Host) -> Host {
+pub fn within_reach(host: Host) -> Host {
     host.with_way_out(WayOut::Only {
         address: "127.0.0.1:9".parse().unwrap(),
         authorities: Arc::new(RootCertStore::empty()),

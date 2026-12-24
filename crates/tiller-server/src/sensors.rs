@@ -1,7 +1,9 @@
 mod error;
+mod heard;
 mod number;
 mod over_http;
 mod readings;
+mod tracking;
 
 use std::{collections::BTreeMap, convert::Infallible, future::pending, pin::pin, time::Duration};
 
@@ -12,12 +14,22 @@ use tiller_config::{SensorFile, SensorKind, SensorSection};
 use tiller_machine::MeasuredFile;
 use tiller_protocol::{
     Notification,
-    calls::sensors::{ParameterInfo, SensorSource, SensorStatus, SensorsChanged},
+    calls::{
+        history::AuxiliaryTotal,
+        sensors::{ParameterInfo, SensorSource, SensorStatus, SensorsChanged},
+    },
 };
+use tiller_store::MeasuredTotal;
 use tokio::time::{MissedTickBehavior, interval, sleep, timeout};
 
-pub use self::error::SensorTrouble;
-use self::readings::{News, Readings};
+pub use self::{
+    error::SensorTrouble,
+    tracking::{Measurement, Stage, TrackedField, Tracking},
+};
+use self::{
+    heard::Heard,
+    readings::{News, Readings},
+};
 use crate::{ApiError, App, Host, Limits};
 
 const BETWEEN_LOOKS_AFTER_A_MISS: Duration = Duration::from_secs(10);
@@ -26,7 +38,10 @@ const PATIENCE_IN_ANSWERS: u32 = 2;
 type Values = BTreeMap<String, Result<f64, SensorTrouble>>;
 type Look = Result<Values, SensorTrouble>;
 
-pub struct Sensors(BTreeMap<String, Sensor>);
+pub struct Sensors {
+    all: BTreeMap<String, Sensor>,
+    heard: Heard,
+}
 
 pub struct Sensor {
     section: SensorSection,
@@ -35,30 +50,53 @@ pub struct Sensor {
 
 impl Sensors {
     pub fn new(sections: &BTreeMap<String, SensorSection>) -> Self {
-        Self(
-            sections
+        Self {
+            all: sections
                 .iter()
                 .map(|(id, section)| (id.clone(), Sensor::new(section.clone())))
                 .collect(),
-        )
+            heard: Heard::default(),
+        }
     }
 
     pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
+        self.all.is_empty()
     }
 
     pub fn all(&self) -> &BTreeMap<String, Sensor> {
-        &self.0
+        &self.all
+    }
+
+    pub fn tracked_fields(&self) -> Vec<TrackedField> {
+        self.all
+            .iter()
+            .flat_map(|(id, sensor)| sensor.tracked_fields(id))
+            .collect()
+    }
+
+    pub fn told_totals(&self, kept: &[MeasuredTotal]) -> Vec<AuxiliaryTotal> {
+        self.tracked_fields()
+            .iter()
+            .filter_map(|field| field.total(kept))
+            .collect()
+    }
+
+    pub fn take_what_was_heard(&self) -> impl Iterator<Item = Measurement> {
+        self.heard.take().into_iter()
+    }
+
+    pub async fn hear_more(&self) {
+        self.heard.more().await;
     }
 
     pub fn find(&self, id: &str) -> Result<&Sensor, ApiError> {
-        self.0
+        self.all
             .get(id)
             .ok_or_else(|| ApiError::SensorUnknown(id.to_owned()))
     }
 
     pub fn warnings(&self) -> impl Iterator<Item = String> {
-        self.0.iter().flat_map(|(id, sensor)| {
+        self.all.iter().flat_map(|(id, sensor)| {
             sensor
                 .readings
                 .lock()
@@ -71,14 +109,14 @@ impl Sensors {
     }
 
     pub fn sections_as_moonraker_names_them(&self) -> Map<String, Value> {
-        self.0
+        self.all
             .iter()
-            .map(|(id, sensor)| (format!("sensor {id}"), sensor.as_moonraker_writes_it(id)))
+            .map(|(id, sensor)| (as_moonraker_names_it(id), sensor.as_moonraker_writes_it(id)))
             .collect()
     }
 
     fn record(&self) -> SensorsChanged {
-        self.0
+        self.all
             .iter()
             .filter_map(|(id, sensor)| Some((id.clone(), sensor.readings.lock().record()?)))
             .collect()
@@ -102,12 +140,29 @@ impl Sensor {
             source: self.source(),
             values: self.readings.lock().values(),
             parameter_info: is_extended.then(|| self.parameter_info()),
-            history_fields: is_extended.then(Vec::new),
+            history_fields: is_extended.then(|| {
+                self.tracked_fields(id)
+                    .iter()
+                    .map(TrackedField::info)
+                    .collect()
+            }),
         }
     }
 
     pub fn curves(&self) -> BTreeMap<String, Vec<f64>> {
         self.readings.lock().curves()
+    }
+
+    fn tracked_fields(&self, id: &str) -> Vec<TrackedField> {
+        self.section
+            .history
+            .iter()
+            .map(|(name, asked)| TrackedField {
+                provider: as_moonraker_names_it(id),
+                name: name.clone(),
+                asked: asked.clone(),
+            })
+            .collect()
     }
 
     fn friendly_name<'a>(&'a self, id: &'a str) -> &'a str {
@@ -150,6 +205,23 @@ impl Sensor {
                 .collect();
 
             section.insert(format!("parameter_{name}"), Value::Object(units));
+        }
+
+        for (name, field) in &self.section.history {
+            section.insert(
+                format!("history_field_{name}"),
+                json!({
+                    "parameter": field.parameter,
+                    "desc": field.description,
+                    "strategy": field.strategy.name(),
+                    "units": field.units,
+                    "init_tracker": field.init_tracker,
+                    "exclude_paused": field.exclude_paused,
+                    "report_total": field.reports.total,
+                    "report_maximum": field.reports.maximum,
+                    "precision": field.precision,
+                }),
+            );
         }
 
         Value::Object(section)
@@ -198,11 +270,32 @@ impl Sensor {
         number::scaled(number, scale)
     }
 
-    fn take(&self, id: &str, look: Look) {
+    fn take(&self, id: &str, look: Look) -> Vec<Measurement> {
+        let of_this_look = |parameter: &str, value: Option<f64>| {
+            let is_for_the_history = self
+                .section
+                .history
+                .values()
+                .any(|field| field.parameter == parameter);
+
+            is_for_the_history.then(|| Measurement {
+                provider: as_moonraker_names_it(id),
+                parameter: parameter.to_owned(),
+                value,
+            })
+        };
+
+        let mut heard = look
+            .iter()
+            .flatten()
+            .filter_map(|(parameter, value)| of_this_look(parameter, Some(*value.as_ref().ok()?)))
+            .collect::<Vec<_>>();
+
         for news in self.readings.lock().take(look) {
             match news {
                 News::IsSilent { parameter, why } => {
                     tracing::warn!(sensor = id, parameter, why, "a sensor gives no value");
+                    heard.extend(of_this_look(&parameter, None));
                 }
 
                 News::SpeaksAgain { parameter } => {
@@ -210,6 +303,8 @@ impl Sensor {
                 }
             }
         }
+
+        heard
     }
 
     fn rest(&self) -> Duration {
@@ -219,6 +314,10 @@ impl Sensor {
             self.section.poll_interval
         }
     }
+}
+
+fn as_moonraker_names_it(id: &str) -> String {
+    format!("sensor {id}")
 }
 
 fn measured_file(file: &SensorFile) -> MeasuredFile {
@@ -248,6 +347,7 @@ pub async fn run(app: &App) -> Infallible {
 }
 
 async fn follow(app: &App, id: &str, sensor: &Sensor) -> Infallible {
+    let heard = &app.sensors().heard;
     let patience = app.limits().sensor_answer * PATIENCE_IN_ANSWERS;
 
     loop {
@@ -257,11 +357,11 @@ async fn follow(app: &App, id: &str, sensor: &Sensor) -> Infallible {
             let look = loop {
                 match timeout(patience, &mut look).await {
                     Ok(look) => break look,
-                    Err(_) => sensor.take(id, Err(SensorTrouble::TookTooLong(patience))),
+                    Err(_) => heard.add(sensor.take(id, Err(SensorTrouble::TookTooLong(patience)))),
                 }
             };
 
-            sensor.take(id, look);
+            heard.add(sensor.take(id, look));
         }
 
         sleep(sensor.rest()).await;

@@ -19,7 +19,10 @@ use serde_json::{Map, Value};
 use tiller_config::{Config, ConfigFile, home_folder};
 use tiller_protocol::{
     Secret,
-    calls::webcams::{Webcam, WebcamSource},
+    calls::{
+        history::AllTotals,
+        webcams::{Webcam, WebcamSource},
+    },
 };
 use tiller_store::{
     Brought, BroughtItem, HistoryBrought, KeyPath, Namespace, Store, StoreError, WhenDifferent,
@@ -275,7 +278,10 @@ async fn bring_history(
     let Some(jobs) = jobs else {
         return Ok(());
     };
-    let totals = moonraker.totals().await?;
+    let AllTotals {
+        job_totals,
+        auxiliary_totals,
+    } = moonraker.totals().await?;
 
     let read = their_history::read(jobs);
 
@@ -286,7 +292,7 @@ async fn bring_history(
         ),
         (
             read.without_measurements,
-            "they came without what sensors measured, which is not built into tillerd yet",
+            "they came without what sensors measured, which is far too much",
         ),
     ] {
         if count > 0 {
@@ -296,9 +302,16 @@ async fn bring_history(
         }
     }
 
+    if !auxiliary_totals.is_empty() {
+        report.left_out.push(LeftOut::new(
+            format!("totals ({})", auxiliary_totals.len()),
+            "what sensors measured is added up anew by tillerd, while each print keeps its own",
+        ));
+    }
+
     bringing.history = Some(HistoryBrought {
         jobs: read.jobs,
-        totals: their_history::totals(&totals),
+        totals: their_history::totals(&job_totals),
     });
 
     Ok(())

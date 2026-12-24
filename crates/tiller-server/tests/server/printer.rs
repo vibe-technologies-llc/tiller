@@ -17,7 +17,7 @@ mod purge;
 mod relay;
 mod rollover_cut_short;
 mod saving;
-mod sensors;
+pub mod sensors;
 mod status;
 mod stores;
 mod tillerd;

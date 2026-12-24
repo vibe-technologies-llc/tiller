@@ -1,7 +1,6 @@
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 use crate::Call;
 
@@ -28,6 +27,22 @@ pub struct ParameterInfo {
     pub units: Option<String>,
 }
 
+#[allow(clippy::struct_excessive_bools)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+pub struct HistoryFieldInfo {
+    pub field: String,
+    pub provider: String,
+    pub description: String,
+    pub strategy: String,
+    pub units: Option<String>,
+    pub init_tracker: bool,
+    pub exclude_paused: bool,
+    pub report_total: bool,
+    pub report_maximum: bool,
+    pub precision: Option<i64>,
+    pub parameter: String,
+}
+
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 pub struct SensorStatus {
     pub id: String,
@@ -38,7 +53,7 @@ pub struct SensorStatus {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parameter_info: Option<Vec<ParameterInfo>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub history_fields: Option<Vec<Value>>,
+    pub history_fields: Option<Vec<HistoryFieldInfo>>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]

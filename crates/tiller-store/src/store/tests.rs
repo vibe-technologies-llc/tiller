@@ -9,8 +9,8 @@ use tempfile::TempDir;
 use super::*;
 use crate::{
     Ending, FollowedExtruders, FollowedPrint, GcodeCheck, GcodeFile, GcodeStamp, Job, JobEnd,
-    JobOrder, JobQuery, JobTotals, KnownProcess, LastPrint, OwedLength, QueuedJob, SCHEMA,
-    SentLength, SpoolUse, StoppedKlipper,
+    JobOrder, JobQuery, JobTotals, KnownProcess, LastPrint, Measured, MeasuredTotal, OwedLength,
+    QueuedJob, SCHEMA, SentLength, SpoolUse, StoppedKlipper, Tally, Totals,
     schema::{
         GCODE_CHECKS, GCODE_FILES, JOB_DETAILS, JOB_QUEUE, JOB_TOTALS, LAST_JOB, LAST_PRINT,
         NEWEST_JOB_OF_FILE, SPOOL_USE, STOPPED_KLIPPER,
@@ -1015,6 +1015,7 @@ fn job(start: f64) -> Job {
         end: None,
         metadata: Map::from_iter([("slicer".to_owned(), json!("Cura"))]),
         spools: None,
+        measured: Vec::new(),
     }
 }
 
@@ -1170,7 +1171,7 @@ fn a_deleted_job_stays_in_the_totals_and_its_number_is_not_given_again() {
     assert_eq!(bench.store.jobs(&newest(9)).unwrap(), []);
 
     assert_eq!(bench.store.keep_job(Some(4), &ended(4.0)).unwrap(), 4);
-    assert_eq!(bench.store.reset_job_totals().unwrap().jobs, 4);
+    assert_eq!(bench.store.reset_totals().unwrap().jobs.jobs, 4);
     assert_eq!(bench.store.job_totals().unwrap(), JobTotals::default());
 }
 
@@ -1688,4 +1689,184 @@ fn a_store_from_before_spools_were_followed_is_brought_along() {
 
     assert_eq!(store.spool_use().unwrap(), used_from(3));
     assert_eq!(store.job(2).unwrap(), Some(printed));
+}
+
+fn used(energy: f64, warmest: f64) -> Vec<Measured> {
+    let measured = |name: &str, value: f64, tally: Tally| Measured {
+        provider: "sensor plug".to_owned(),
+        name: name.to_owned(),
+        description: format!("{name} tracker"),
+        units: None,
+        value: json!(value),
+        tally: Some(Tally {
+            value: Some(value),
+            ..tally
+        }),
+    };
+
+    vec![
+        measured(
+            "energy",
+            energy,
+            Tally {
+                reports_total: true,
+                reports_maximum: true,
+                ..Tally::default()
+            },
+        ),
+        measured(
+            "warmest",
+            warmest,
+            Tally {
+                reports_maximum: true,
+                ..Tally::default()
+            },
+        ),
+        measured("untold", 1.0, Tally::default()),
+    ]
+}
+
+fn measured_total(field: &str, maximum: Option<f64>, total: Option<f64>) -> MeasuredTotal {
+    MeasuredTotal {
+        provider: "sensor plug".to_owned(),
+        field: field.to_owned(),
+        maximum,
+        total,
+    }
+}
+
+#[test]
+fn a_store_from_before_sensors_were_in_the_history_is_brought_along() {
+    let Bench { store, home } = Bench::new();
+
+    store.keep_job(None, &ended(1.0)).unwrap();
+
+    let write = store.database.begin_write().unwrap();
+
+    write
+        .open_table(JOB_DETAILS)
+        .unwrap()
+        .insert(
+            1,
+            br#"{"metadata":{"slicer":"Cura"},"spools":[3]}"#.as_slice(),
+        )
+        .unwrap();
+    write
+        .open_table(JOB_TOTALS)
+        .unwrap()
+        .insert(
+            (),
+            br#"{"jobs":7,"total_duration":70.5,"print_duration":60.25,"filament_used":9.0,"longest_total_duration":20.0,"longest_print_duration":18.0}"#
+                .as_slice(),
+        )
+        .unwrap();
+    write.commit().unwrap();
+    drop(store);
+
+    let store = Store::open(home.path(), Bounds::default()).unwrap();
+    let before = store.totals().unwrap();
+
+    assert_eq!(store.job(1).unwrap().unwrap().spools, Some(vec![3]));
+    assert_eq!(store.job(1).unwrap().unwrap().measured, []);
+    assert_eq!((before.jobs.jobs, before.measured), (7, Vec::new()));
+
+    let printed = Job {
+        measured: used(0.5, 41.0),
+        ..ended(2.0)
+    };
+
+    store.keep_job(None, &printed).unwrap();
+
+    let after = store.totals().unwrap();
+
+    assert_eq!((after.jobs.jobs, after.jobs.total_duration), (8, 71.5));
+    assert_eq!(
+        after.measured,
+        [
+            measured_total("energy", Some(0.5), Some(0.5)),
+            measured_total("warmest", Some(41.0), None),
+        ]
+    );
+}
+
+#[test]
+fn what_a_job_measured_goes_on_after_reopening_and_counts_once_when_it_ends() {
+    let Bench { store, home } = Bench::new();
+    let going_on = Job {
+        measured: used(0.5, 41.0),
+        ..job(1.0)
+    };
+
+    let id = store.keep_job(None, &going_on).unwrap();
+
+    drop(store);
+
+    let store = Store::open(home.path(), Bounds::default()).unwrap();
+
+    assert_eq!(store.job_in_progress().unwrap(), Some((id, going_on)));
+
+    let over = Job {
+        measured: used(2.0, 39.0),
+        ..ended(1.0)
+    };
+
+    for _ in 0..2 {
+        store.keep_job(Some(id), &over).unwrap();
+    }
+
+    store
+        .keep_job(
+            None,
+            &Job {
+                measured: used(1.0, 44.0),
+                ..ended(2.0)
+            },
+        )
+        .unwrap();
+
+    let kept = store.job(id).unwrap().unwrap().measured;
+    let totals = store.totals().unwrap().measured;
+
+    assert_eq!(kept[0].value, json!(2.0));
+    assert!(kept.iter().all(|measured| measured.tally.is_none()));
+    assert_eq!(
+        totals,
+        [
+            measured_total("energy", Some(2.0), Some(3.0)),
+            measured_total("warmest", Some(44.0), None),
+        ]
+    );
+    assert_eq!(store.reset_totals().unwrap().measured, totals);
+    assert_eq!(store.totals().unwrap(), Totals::default());
+}
+
+#[test]
+fn a_total_outlasts_a_job_without_a_value_and_goes_with_its_field() {
+    let store = Bench::new().store;
+    let mut silent = used(9.0, 9.0);
+
+    for measured in &mut silent {
+        measured.tally.as_mut().unwrap().value = None;
+    }
+
+    for (start, measured) in [(1.0, used(0.5, 41.0)), (2.0, silent)] {
+        let job = Job {
+            measured,
+            ..ended(start)
+        };
+
+        store.keep_job(None, &job).unwrap();
+    }
+
+    assert_eq!(
+        store.totals().unwrap().measured,
+        [
+            measured_total("energy", Some(0.5), Some(0.5)),
+            measured_total("warmest", Some(41.0), None),
+        ]
+    );
+
+    store.keep_job(None, &ended(3.0)).unwrap();
+
+    assert_eq!(store.totals().unwrap().measured, []);
 }

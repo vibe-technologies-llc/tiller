@@ -11,6 +11,7 @@ mod klipper;
 mod large;
 mod linked;
 mod logs;
+mod measured;
 mod metadata;
 mod notices;
 mod objects;

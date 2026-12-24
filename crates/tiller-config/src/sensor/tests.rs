@@ -42,7 +42,7 @@ fn every_example_for_the_owner_is_a_configuration() {
         .map(|rest| rest.split("```").next().unwrap())
         .collect::<Vec<_>>();
 
-    assert_eq!(examples.len(), 4);
+    assert_eq!(examples.len(), 5);
 
     for example in examples {
         assert_eq!(file(example).unwrap().config.sensor.len(), 1, "{example}");
@@ -104,6 +104,49 @@ fn a_file_is_named_by_its_device_and_moonrakers_store_size_holds() {
     assert_eq!(
         board.parameters["temperature"].scale.to_bits(),
         1.0_f64.to_bits()
+    );
+}
+
+#[test]
+fn what_the_history_keeps_of_a_sensor_has_moonrakers_defaults_and_the_units_of_its_parameter() {
+    let plug = sensor(
+        "type = \"http\"\nurl = \"http://plug.lan/\"\n\
+         parameters.energy = { path = \"e\", units = \"kWh\" }\n\
+         parameters.power = { path = \"p\" }\n\
+         history.used = { parameter = \"energy\", description = \"Energy used\", strategy = \"delta\", \
+         units = \"Wh\", init_tracker = true, exclude_paused = true, report_total = true, \
+         report_maximum = true, precision = 3 }\n\
+         history.meter = { parameter = \"energy\" }",
+    );
+
+    assert_eq!(
+        plug.history["used"],
+        HistoryField {
+            parameter: "energy".to_owned(),
+            description: "Energy used".to_owned(),
+            strategy: HistoryStrategy::Delta,
+            units: Some("Wh".to_owned()),
+            init_tracker: true,
+            exclude_paused: true,
+            reports: ReportedTotals {
+                total: true,
+                maximum: true
+            },
+            precision: Some(3),
+        }
+    );
+    assert_eq!(
+        plug.history["meter"],
+        HistoryField {
+            parameter: "energy".to_owned(),
+            description: "energy tracker".to_owned(),
+            strategy: HistoryStrategy::Basic,
+            units: Some("kWh".to_owned()),
+            init_tracker: false,
+            exclude_paused: false,
+            reports: ReportedTotals::default(),
+            precision: None,
+        }
     );
 }
 
@@ -201,6 +244,58 @@ fn what_a_sensor_cannot_do_is_refused_by_name() {
         file("[sensor.\"\"]\ntype = \"http\"\nurl = \"http://a/\"\nparameters.t = {}\n"),
         Err(ConfigError::SensorName { .. })
     ));
+}
+
+#[test]
+fn what_the_history_cannot_keep_of_a_sensor_is_refused_by_name() {
+    let http = "type = \"http\"\nurl = \"http://a/\"\n";
+
+    for (options, reason) in [
+        (
+            format!("{http}{PARAMETER}history.\"a b\" = {{ parameter = \"temperature\" }}"),
+            "cannot be named \"a b\"",
+        ),
+        (
+            format!("{http}{PARAMETER}history.warmest = {{ parameter = \"humidity\" }}"),
+            "which is no parameter",
+        ),
+        (
+            format!("{http}{PARAMETER}history.warmest = {{ strategy = \"maximum\" }}"),
+            "parameter",
+        ),
+        (
+            format!(
+                "{http}{PARAMETER}history.warmest = {{ parameter = \"temperature\", \
+                 strategy = \"median\" }}"
+            ),
+            "median",
+        ),
+        (
+            format!(
+                "{http}{PARAMETER}history.warmest = {{ parameter = \"temperature\", desc = \"a\" }}"
+            ),
+            "desc",
+        ),
+        (
+            format!(
+                "{http}{PARAMETER}history.warmest = {{ parameter = \"temperature\", \
+                 description = \"\" }}"
+            ),
+            "cannot be a `description`",
+        ),
+        (
+            format!(
+                "{http}{PARAMETER}history.warmest = {{ parameter = \"temperature\", \
+                 precision = 16 }}"
+            ),
+            "15 decimal places",
+        ),
+    ] {
+        let refused = refusal(&options);
+
+        assert!(refused.contains(reason), "{options}: {refused}");
+        assert!(refused.contains("sensor.chamber"), "{options}: {refused}");
+    }
 }
 
 #[test]
