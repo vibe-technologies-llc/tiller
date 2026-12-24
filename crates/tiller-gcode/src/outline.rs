@@ -33,6 +33,24 @@ impl Default for Outline {
 }
 
 impl Outline {
+    pub fn around(corners: &[[f64; 2]]) -> Self {
+        let mut outline = Self::default();
+
+        for corner in corners {
+            outline.draw(&Stroke::straight(None, *corner));
+        }
+
+        outline
+    }
+
+    pub fn distance_to(&self, point: [f64; 2]) -> f64 {
+        TOWARDS
+            .iter()
+            .zip(&self.reached)
+            .map(|([x, y], reached)| point[0] * x + point[1] * y - reached)
+            .fold(0.0, f64::max)
+    }
+
     pub fn draw(&mut self, stroke: &Stroke) {
         for end in stroke.ends() {
             if self.last_drawn.replace(end) != Some(end) {
@@ -181,6 +199,17 @@ mod tests {
         assert!(circle.iter().all(|[x, y]| {
             ((x - 100.0).hypot(y - 100.0) - 50.0).abs() < 2.0 / PARTS_OF_A_MILLIMETRE
         }));
+    }
+
+    #[test]
+    fn a_point_is_as_far_as_the_nearest_side_or_corner_and_not_at_all_inside() {
+        let square = Outline::around(&[[10.0, 10.0], [20.0, 10.0], [20.0, 20.0], [10.0, 20.0]]);
+
+        let is_about = |point, wanted: f64| (square.distance_to(point) - wanted).abs() < 0.03;
+
+        assert!(is_about([15.0, 12.0], 0.0));
+        assert!(is_about([15.0, 25.0], 5.0));
+        assert!(is_about([23.0, 24.0], 5.0));
     }
 
     #[test]

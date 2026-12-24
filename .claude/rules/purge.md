@@ -37,14 +37,22 @@ files.
 - **A first layer is read to its end, labelled or not**, up to 16 MiB past the first. Where a labelled one goes on further
   the bounds are the outlines and what was seen of the rest, never nothing: the outlines hold by themselves.
 - **Of labelled parts printed one after another every first layer is looked up and read** (`later_parts.rs`), since OrcaSlicer
-  draws a brim just before its part. It names the part on every layer, so where one ends and the next begins is found by
-  halving: some 7 MiB of a file of 300 are read, 64 MiB at most, after which the bounds are what was seen. All drawn no
-  higher than the file's first layer counts as on it, so brims, ears and supports are those drawn, for each part its own.
+  draws a brim just before its part. Where one ends and the next begins is found by halving: some 6 MiB of a file of 300 with
+  four parts are read, about 1 MiB more for each further part, 64 MiB at most, after which the bounds are what was seen. All
+  drawn no higher than the file's first layer counts as on it, so brims, ears and supports are those drawn, for each part its own.
+- **Whose place it is in the middle of a file** (`printed_part.rs`): the next label tells, as OrcaSlicer names the part on every
+  layer. PrusaSlicer 2.7.3 and later name it only once, so after a whole layer without a label, or where two
+  parts share a name as one file added twice does there, the outlines tell too: eight strokes within 1 mm of one and clear of
+  all others. A skirt, a tower, custom code and what lies elsewhere tell nothing. Only after 256 KiB with nothing
+  within an outline, as of a raft or a stretch of supports alone, does the outline count that is more than twice as near as the next.
+  A place lower than an earlier one of the same part is another part's, whatever the outlines say. An outline is taken as its
+  convex hull, since nothing else is printed by object within that.
 - **A brim is never worked out from the settings.** OrcaSlicer's default, `auto_brim`, takes its width, up to 18 mm and mostly
   none, from the mesh, the filament and the speeds, and one part may have settings of its own; the file says neither.
-- **What is not claimed**: PrusaSlicer names a part only once, so where the next label is more than 4 MiB away the search ends, and
-  supports of later parts are missed. Their brims are not, as it draws all of them before the first part. Of parts that share
-  one name only the first is looked at.
+- **What is not claimed**: where neither a label nor an outline tells within 4 MiB whose place it is, as with outlines on top of
+  each other, the search ends, and supports of the parts not yet found are missed; so are those past the 64 MiB, some sixty
+  large parts on. PrusaSlicer's brims are not, as it draws all of them before the first part. Where one object has no
+  outline no later part is looked for.
 - **No bounds rather than wrong ones**: unlabelled parts printed one after another, or an unlabelled first
   layer longer than is read, give none, and the macro purges at the bed's edge.
 - **Settings are `[purge]` in `tiller.toml`**, written into the macro's variables; a parameter on the

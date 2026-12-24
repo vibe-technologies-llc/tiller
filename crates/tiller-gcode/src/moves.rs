@@ -66,6 +66,10 @@ impl Mark {
     }
 }
 
+pub fn begins_a_layer(comment: &str) -> bool {
+    matches!(Mark::parse(comment), Some(Mark::NextLayer { .. }))
+}
+
 fn feature(name: &str) -> Feature {
     let is_a_skirt = name
         .get(..SKIRT.len())

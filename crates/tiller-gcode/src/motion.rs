@@ -82,7 +82,7 @@ struct Arc {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Stroke {
     from: Option<[f64; 2]>,
-    to: [f64; 2],
+    pub to: [f64; 2],
     pub height: Option<f64>,
     arc: Option<Arc>,
 }

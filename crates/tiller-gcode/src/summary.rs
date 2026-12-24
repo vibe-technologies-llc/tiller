@@ -32,7 +32,12 @@ pub fn read_metadata(gcode: impl Read + Seek) -> Result<GcodeSummary, GcodeError
     }
 
     if let Some(label) = scan.first_label_of_parts_one_after_another() {
-        later_parts::draw_their_first_layers(&mut lines, label, &mut scan.moves.first_layer)?;
+        later_parts::draw_their_first_layers(
+            &mut lines,
+            label,
+            &scan.objects.found,
+            &mut scan.moves.first_layer,
+        )?;
     }
 
     let measured = first_layer_bounds(&scan);

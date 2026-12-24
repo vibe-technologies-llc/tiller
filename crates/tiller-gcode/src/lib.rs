@@ -17,6 +17,7 @@ mod object;
 mod object_marks;
 mod object_names;
 mod outline;
+mod printed_part;
 mod scan;
 mod slicer;
 mod summary;

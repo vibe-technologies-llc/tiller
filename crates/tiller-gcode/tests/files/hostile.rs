@@ -144,6 +144,34 @@ proptest! {
     }
 }
 
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(32))]
+
+    #[test]
+    fn parts_looked_for_in_any_mix_of_lines_are_read_without_a_panic(
+        parts in vec(vec(line(), 1..40), 2..4),
+        names in prop_oneof![Just(["a", "b"]), Just(["a", "a"])],
+    ) {
+        let [one, other] = names;
+        let printed: String = parts
+            .iter()
+            .map(|lines| {
+                let lines = lines.concat();
+
+                lines.repeat(400_000 / lines.len() + 1)
+            })
+            .collect();
+
+        let gcode = format!(
+            "EXCLUDE_OBJECT_DEFINE NAME={one} POLYGON=[[0,0],[50,50]]\n\
+             EXCLUDE_OBJECT_DEFINE NAME={other} POLYGON=[[100,0],[150,50]]\n\
+             EXCLUDE_OBJECT_START NAME={one}\n{printed}\n; complete_objects = 1\n"
+        );
+
+        assert_sane(&read_metadata(Cursor::new(gcode)).unwrap());
+    }
+}
+
 #[test]
 fn what_is_too_long_is_left_out_and_reported() {
     let gcode = format!(

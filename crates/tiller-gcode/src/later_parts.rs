@@ -1,16 +1,18 @@
 use std::io::{Read, Seek};
 
 use crate::{
-    GcodeError,
+    GcodeError, PrintObject,
     first_layer::FirstLayer,
     lines::{Content, Lines},
     motion::Command,
-    moves::Moves,
+    moves::{self, Moves},
     object::{self, Boundary},
+    printed_part::{AT_THE_PART, Evidence, HOWEVER_FAR, Parts, Place},
 };
 
 const WORTH_READING_THROUGH: u64 = 256 * 1024;
-const FARTHEST_NEXT_LABEL: u64 = 4 * 1024 * 1024;
+const NOTHING_WITHIN_AN_OUTLINE: u64 = 256 * 1024;
+const FARTHEST_THAT_TELLS: u64 = 4 * 1024 * 1024;
 const MOST_READ: u64 = 64 * 1024 * 1024;
 
 #[derive(Debug)]
@@ -19,34 +21,36 @@ pub struct FirstLabel {
     pub moves_so_far: Moves,
 }
 
-#[derive(Debug)]
-struct Label {
-    offset: u64,
-    object: String,
-}
-
-impl Label {
-    fn parse(offset: u64, code: &[u8]) -> Option<Self> {
-        if Boundary::parse(code) != Some(Boundary::Start) {
-            return None;
-        }
-
-        Some(Self {
-            offset,
-            object: object::name_in(&String::from_utf8_lossy(code))?.to_owned(),
-        })
-    }
-}
-
 enum Search {
-    Found(Label),
+    Found(Place),
     NoneBeforeTheEnd,
     GivenUp,
+}
+
+#[derive(Debug, Default)]
+struct Unlabelled {
+    is_the_layer_drawn: Option<bool>,
+}
+
+impl Unlabelled {
+    fn begin_a_layer(&mut self) -> bool {
+        self.is_the_layer_drawn.replace(false) == Some(true)
+    }
+
+    fn awaits_a_stroke(&self) -> bool {
+        self.is_the_layer_drawn == Some(false)
+    }
+
+    fn draw(&mut self) {
+        self.is_the_layer_drawn = self.is_the_layer_drawn.map(|_| true);
+    }
 }
 
 struct LaterParts<'a, R> {
     lines: &'a mut Lines<R>,
     moves: Moves,
+    parts: Parts,
+    asks_the_outlines: bool,
     first_layer: &'a mut FirstLayer,
     most_read: u64,
 }
@@ -54,13 +58,17 @@ struct LaterParts<'a, R> {
 pub fn draw_their_first_layers<R: Read + Seek>(
     lines: &mut Lines<R>,
     first_label: FirstLabel,
+    objects: &[PrintObject],
     first_layer: &mut FirstLayer,
 ) -> Result<(), GcodeError> {
     let most_read = lines.bytes_read() + MOST_READ;
+    let parts = Parts::of(objects);
 
     LaterParts {
         lines,
         moves: first_label.moves_so_far,
+        asks_the_outlines: parts.share_names(),
+        parts,
         first_layer,
         most_read,
     }
@@ -69,43 +77,55 @@ pub fn draw_their_first_layers<R: Read + Seek>(
 
 impl<R: Read + Seek> LaterParts<'_, R> {
     fn draw_from(&mut self, first_label: u64) -> Result<(), GcodeError> {
-        let Search::Found(mut label) = self.next_label(first_label, self.lines.size())? else {
+        let Search::Found(mut place) = self.place_after(first_label, self.lines.size())? else {
             return Ok(());
         };
 
-        while let Some(late) = self.late_label_of_the_same_object(label)?
+        while let Some(late) = self.late_place_of_the_same_part(place)?
             && let Some(next) = self.draw_the_part_after(&late)?
         {
-            label = next;
+            place = next;
         }
 
         Ok(())
     }
 
-    fn late_label_of_the_same_object(
+    fn late_place_of_the_same_part(
         &mut self,
-        mut label: Label,
-    ) -> Result<Option<Label>, GcodeError> {
+        mut place: Place,
+    ) -> Result<Option<Place>, GcodeError> {
         let mut end = self.lines.size();
 
-        while end - label.offset > WORTH_READING_THROUGH {
-            let middle = label.offset.midpoint(end);
+        while end - place.offset > WORTH_READING_THROUGH {
+            let middle = place.offset.midpoint(end);
 
-            match self.next_label(middle, end)? {
-                Search::Found(later) if later.object == label.object => label = later,
+            match self.place_after(middle, end)? {
+                Search::Found(later) if later.is_further_up_the_part_of(&place) => place = later,
                 Search::Found(_) | Search::NoneBeforeTheEnd => end = middle,
                 Search::GivenUp => return Ok(None),
             }
         }
 
-        Ok(Some(label))
+        Ok(Some(place))
     }
 
-    fn next_label(&mut self, from: u64, end: u64) -> Result<Search, GcodeError> {
+    fn place_after(&mut self, from: u64, end: u64) -> Result<Search, GcodeError> {
+        let mut moves = self.moves.after_a_skip();
+        let mut evidence = Evidence::default();
+        let mut unlabelled = Unlabelled::default();
+
         self.lines.seek_to_line_after(from)?;
 
         while self.lines.position() < end {
-            let is_too_far = self.lines.position() > from + FARTHEST_NEXT_LABEL;
+            let is_too_far = self.lines.position() > from + FARTHEST_THAT_TELLS;
+
+            self.asks_the_outlines |= is_too_far;
+
+            if self.asks_the_outlines
+                && let Some(place) = evidence.place()
+            {
+                return Ok(Search::Found(place));
+            }
 
             if is_too_far || self.has_read_enough() {
                 return Ok(Search::GivenUp);
@@ -115,20 +135,58 @@ impl<R: Read + Seek> LaterParts<'_, R> {
                 break;
             };
 
-            if let Some(Content::Code(code)) = line.content()
-                && let Some(label) = Label::parse(line.offset, code)
+            let code = match line.content() {
+                Some(Content::Code(code)) => code,
+
+                Some(Content::Comment(comment)) => {
+                    let comment = comment.trim_start_matches(';').trim();
+
+                    moves.read_comment(comment);
+
+                    if moves::begins_a_layer(comment) {
+                        self.asks_the_outlines |= unlabelled.begin_a_layer();
+                    }
+
+                    continue;
+                }
+
+                None => continue,
+            };
+
+            if let Some(boundary) = Boundary::parse(code) {
+                if let Some(place) = place_labelled(&self.parts, line.offset, boundary, code) {
+                    return Ok(Search::Found(place));
+                }
+
+                evidence.forget();
+                unlabelled = Unlabelled::default();
+
+                continue;
+            }
+
+            let is_worth_parsing = !evidence.has_told() || unlabelled.awaits_a_stroke();
+
+            if is_worth_parsing
+                && line.ends
+                && let Some(command) = Command::parse(code)
+                && let Some((stroke, drawn)) = moves.stroke_of(&command)
             {
-                return Ok(Search::Found(label));
+                let farthest = farthest_that_counts(line.offset.saturating_sub(from));
+
+                evidence.read(line.offset, (&stroke, drawn), &mut self.parts, farthest);
+                unlabelled.draw();
             }
         }
 
         Ok(Search::NoneBeforeTheEnd)
     }
 
-    fn draw_the_part_after(&mut self, late: &Label) -> Result<Option<Label>, GcodeError> {
+    fn draw_the_part_after(&mut self, late: &Place) -> Result<Option<Place>, GcodeError> {
         let mut next_part = None;
+        let mut evidence = Evidence::default();
 
         self.moves.skip();
+        self.moves.read_boundary(Boundary::Start);
         self.lines.seek_to_line_after(late.offset)?;
 
         while !self.has_read_enough()
@@ -149,17 +207,27 @@ impl<R: Read + Seek> LaterParts<'_, R> {
 
             if let Some(boundary) = Boundary::parse(code) {
                 self.moves.read_boundary(boundary);
+                evidence.forget();
 
-                next_part = Label::parse(line.offset, code)
-                    .filter(|label| label.object != late.object)
+                next_part = place_labelled(&self.parts, line.offset, boundary, code)
+                    .filter(|place| place.part != late.part)
                     .or(next_part);
 
                 continue;
             }
 
-            let is_above_the_first_layer = Command::parse(code)
-                .and_then(|command| self.moves.stroke_of(&command))
-                .is_some_and(|(stroke, drawn)| !self.first_layer.draw_later_part(&stroke, drawn));
+            let Some((stroke, drawn)) =
+                Command::parse(code).and_then(|command| self.moves.stroke_of(&command))
+            else {
+                continue;
+            };
+
+            if self.asks_the_outlines && next_part.is_none() {
+                evidence.read(line.offset, (&stroke, drawn), &mut self.parts, AT_THE_PART);
+                next_part = evidence.place().filter(|place| place.part != late.part);
+            }
+
+            let is_above_the_first_layer = !self.first_layer.draw_later_part(&stroke, drawn);
 
             if is_above_the_first_layer && next_part.is_some() {
                 break;
@@ -172,4 +240,24 @@ impl<R: Read + Seek> LaterParts<'_, R> {
     fn has_read_enough(&self) -> bool {
         self.lines.bytes_read() >= self.most_read
     }
+}
+
+fn farthest_that_counts(read_so_far: u64) -> f64 {
+    if read_so_far > NOTHING_WITHIN_AN_OUTLINE {
+        HOWEVER_FAR
+    } else {
+        AT_THE_PART
+    }
+}
+
+fn place_labelled(parts: &Parts, offset: u64, boundary: Boundary, code: &[u8]) -> Option<Place> {
+    if boundary != Boundary::Start {
+        return None;
+    }
+
+    Some(Place {
+        offset,
+        part: parts.named(object::name_in(&String::from_utf8_lossy(code))?)?,
+        height: None,
+    })
 }
