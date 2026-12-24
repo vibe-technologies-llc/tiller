@@ -7,6 +7,7 @@ mod moves;
 mod outputs;
 mod print;
 mod setup_hint;
+mod spool;
 mod strides;
 mod temperatures;
 
@@ -19,9 +20,13 @@ use tiller_client::{Arranging, ColumnWidth, DashboardCard, Icon, Page, ShownDash
 use self::{
     arranger::Arranger, extrude_and_tune::ExtrudeAndTuneCard, lights::LightsCard,
     macros::MacrosCard, moves::MoveCard, outputs::OutputsCard, print::PrintCard,
-    setup_hint::SetupHintCard, temperatures::TemperaturesCard,
+    setup_hint::SetupHintCard, spool::SpoolCardView, temperatures::TemperaturesCard,
 };
-pub use self::{arranger::arranged_card, print::what_follows};
+pub use self::{
+    arranger::arranged_card,
+    print::what_follows,
+    spool::{spool_face, spool_row},
+};
 use super::title;
 use crate::{
     connection::{Feed, Watch},
@@ -46,6 +51,7 @@ pub struct Dashboard {
     print: Kept<PrintCard>,
     camera: Kept<FirstCamera>,
     tuning: Kept<ExtrudeAndTuneCard>,
+    spool: Kept<SpoolCardView>,
     temperatures: Entity<TemperaturesCard>,
     moves: Kept<MoveCard>,
     outputs: Kept<OutputsCard>,
@@ -72,6 +78,7 @@ impl Dashboard {
 
         let camera = cx.new(|cx| FirstCamera::new(controls, desk, window, cx));
         let tuning = cx.new(|cx| ExtrudeAndTuneCard::new(controls, cx));
+        let spool = cx.new(|cx| SpoolCardView::new(controls.clone(), cx));
         let moves = cx.new(|cx| MoveCard::new(controls, cx));
         let outputs = cx.new(|cx| OutputsCard::new(controls.clone(), cx));
         let lights = cx.new(|cx| LightsCard::new(controls.clone(), cx));
@@ -82,6 +89,7 @@ impl Dashboard {
             print: Kept::new(print, cx),
             camera: Kept::new(camera, cx),
             tuning: Kept::new(tuning, cx),
+            spool: Kept::new(spool, cx),
             moves: Kept::new(moves, cx),
             outputs: Kept::new(outputs, cx),
             lights: Kept::new(lights, cx),
@@ -144,6 +152,7 @@ impl Dashboard {
             DashboardCard::Print => self.print.show(window),
             DashboardCard::Camera => self.camera.show(window),
             DashboardCard::ExtrudeAndTune => self.tuning.show(window),
+            DashboardCard::Spool => self.spool.show(window),
             DashboardCard::Outputs => self.outputs.show(window),
             DashboardCard::Lights => self.lights.show(window),
             DashboardCard::Temperatures => self.temperatures.clone().into_any_element(),

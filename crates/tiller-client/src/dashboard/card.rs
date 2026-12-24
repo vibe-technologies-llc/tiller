@@ -6,6 +6,7 @@ pub enum DashboardCard {
     Print,
     Camera,
     ExtrudeAndTune,
+    Spool,
     Outputs,
     Lights,
     Temperatures,
@@ -14,10 +15,11 @@ pub enum DashboardCard {
 }
 
 impl DashboardCard {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Print,
         Self::Camera,
         Self::ExtrudeAndTune,
+        Self::Spool,
         Self::Outputs,
         Self::Lights,
         Self::Temperatures,
@@ -30,6 +32,7 @@ impl DashboardCard {
             Self::Print => "print",
             Self::Camera => "camera",
             Self::ExtrudeAndTune => "extrude-and-tune",
+            Self::Spool => "spool",
             Self::Outputs => "outputs",
             Self::Lights => "lights",
             Self::Temperatures => "temperatures",
@@ -43,6 +46,7 @@ impl DashboardCard {
             Self::Print => "Print",
             Self::Camera => "Camera",
             Self::ExtrudeAndTune => "Extrude and tune",
+            Self::Spool => "Spool",
             Self::Outputs => "Fans and outputs",
             Self::Lights => "Lights",
             Self::Temperatures => "Temperatures",
@@ -53,9 +57,12 @@ impl DashboardCard {
 
     pub(super) fn usual_column(self) -> DashboardColumn {
         match self {
-            Self::Print | Self::Camera | Self::ExtrudeAndTune | Self::Outputs | Self::Lights => {
-                DashboardColumn::First
-            }
+            Self::Print
+            | Self::Camera
+            | Self::ExtrudeAndTune
+            | Self::Spool
+            | Self::Outputs
+            | Self::Lights => DashboardColumn::First,
 
             Self::Temperatures | Self::Moves | Self::Macros => DashboardColumn::Second,
         }
@@ -68,11 +75,16 @@ impl DashboardCard {
     pub(super) fn has_something_in_it(self, session: &Session) -> bool {
         match self {
             Self::Camera => session.cameras().has_one_that_is_on(),
+            Self::Spool => session.spools().is_served(),
             Self::Outputs => !Output::all(session).is_empty(),
             Self::Lights => !Lamp::all(session).is_empty(),
             Self::Macros => !MacroList::all(session).is_empty(),
             Self::Print | Self::ExtrudeAndTune | Self::Temperatures | Self::Moves => true,
         }
+    }
+
+    pub(super) fn is_known_here(self, session: &Session) -> bool {
+        self != Self::Spool || session.spools().is_served()
     }
 
     pub(super) fn named(name: &str) -> Option<Self> {

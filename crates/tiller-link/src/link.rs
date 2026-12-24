@@ -246,6 +246,29 @@ impl Link {
             .change(|session, _| session.look_at_the_cameras_again());
     }
 
+    pub fn read_spools(&self) {
+        self.shared.change(|session, _| session.read_spools());
+    }
+
+    pub fn read_spools_again(&self) {
+        self.shared.change(|session, _| session.read_spools_again());
+    }
+
+    pub fn look_at_the_spools_again(&self) {
+        self.shared
+            .change(|session, _| session.look_at_the_spools_again());
+    }
+
+    pub fn open_the_spool_list(&self) {
+        self.shared
+            .change(|session, _| session.open_the_spool_list());
+    }
+
+    pub fn close_the_spool_list(&self) {
+        self.shared
+            .change(|session, _| session.close_the_spool_list());
+    }
+
     pub fn set_up_a_camera(&self, uid: &str) {
         self.shared
             .change(|session, _| session.set_up_a_camera(uid));

@@ -19,8 +19,8 @@ trust. A Spoolman that asks for a login of its own is not supported.
 
 ## Choosing a spool
 
-Choose the spool in Mainsail's Spoolman panel, in Fluidd or in KlipperScreen. It stays chosen until you choose another one, also
-over a restart. `tiller` itself shows no spools yet.
+Press "Change" on the "Spool" card of the dashboard, in the website or the desktop app, or choose it in Mainsail's Spoolman panel,
+in Fluidd or in KlipperScreen. It stays chosen until you choose another one, also over a restart. The phone apps have no spools yet.
 
 Macros can do it too, for a printer that changes filament by itself. Put these into your `printer.cfg`:
 

@@ -49,6 +49,7 @@ mod prints;
 mod queue;
 mod readable;
 mod readiness;
+mod reading_look;
 mod recognition;
 mod refusal;
 mod relocation;
@@ -62,6 +63,7 @@ mod shortcut;
 mod shown_axis;
 mod shown_job;
 mod signing_in;
+mod spools;
 mod step;
 mod stranger;
 mod strides;
@@ -182,6 +184,10 @@ pub use self::{
     shown_axis::ShownAxis,
     shown_job::ShownJob,
     signing_in::{Rejection, SigningIn, SigningWay, Unfilled},
+    spools::{
+        ShownSpool, SpoolCard, SpoolChoice, SpoolChoices, SpoolDeed, SpoolPicker, SpoolReason,
+        Spools,
+    },
     step::Step,
     stranger::Stranger,
     strides::{Stride, Strides},

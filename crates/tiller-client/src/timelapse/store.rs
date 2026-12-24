@@ -7,7 +7,7 @@ use tiller_protocol::calls::{
 };
 
 use super::changes::{SettingChanges, Waiting};
-use crate::{FilePath, reply::Reply};
+use crate::{FilePath, reading_look::ReadingLook, reply::Reply};
 
 const FRAMES: &str = "timelapse_frames";
 const OUR_CAMERAS: &str = "/tiller/camera/";
@@ -27,16 +27,6 @@ enum Stage {
     Read,
     Absent,
     Failed(String),
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-enum Look {
-    #[default]
-    Due,
-    UnderWay {
-        is_outdated: bool,
-    },
-    Done,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -82,37 +72,11 @@ pub struct Timelapse {
     cameras: Option<Vec<Camera>>,
     looked: Duration,
     was_printing: bool,
-    settings_look: Look,
-    recorded_look: Look,
-    cameras_look: Look,
+    settings_look: ReadingLook,
+    recorded_look: ReadingLook,
+    cameras_look: ReadingLook,
     lengths: HashMap<FilePath, (Option<Duration>, Option<Duration>)>,
     revision: u64,
-}
-
-impl Look {
-    fn begin(&mut self) -> bool {
-        let is_due = *self == Self::Due;
-
-        if is_due {
-            *self = Self::UnderWay { is_outdated: false };
-        }
-
-        is_due
-    }
-
-    fn end(&mut self) {
-        *self = match self {
-            Self::UnderWay { is_outdated: true } | Self::Due => Self::Due,
-            Self::UnderWay { is_outdated: false } | Self::Done => Self::Done,
-        };
-    }
-
-    fn again(&mut self) {
-        *self = match self {
-            Self::UnderWay { .. } => Self::UnderWay { is_outdated: true },
-            Self::Due | Self::Done => Self::Due,
-        };
-    }
 }
 
 impl Camera {
@@ -254,15 +218,15 @@ impl Timelapse {
     pub(crate) fn try_again(&mut self) {
         if matches!(self.stage, Stage::Absent | Stage::Failed(_)) {
             self.stage = Stage::Unread;
-            self.settings_look = Look::Due;
+            self.settings_look = ReadingLook::Due;
             self.changed();
         }
     }
 
     pub(crate) fn lost(&mut self) -> Vec<Waiting> {
-        self.settings_look = Look::Due;
-        self.recorded_look = Look::Due;
-        self.cameras_look = Look::Due;
+        self.settings_look = ReadingLook::Due;
+        self.recorded_look = ReadingLook::Due;
+        self.cameras_look = ReadingLook::Due;
         self.render = None;
 
         if !self.is_known() {

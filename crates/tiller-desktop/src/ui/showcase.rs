@@ -9,6 +9,7 @@ mod machine;
 mod queue;
 mod settings;
 mod setup;
+mod spools;
 mod timelapse;
 mod updates;
 mod viewers;
@@ -716,6 +717,7 @@ impl Render for Showcase {
             .child(checks::checks(skin))
             .child(queue::queue(skin))
             .child(dashboard::arranged_cards(skin))
+            .child(spools::spools(skin))
             .child(setup::setup(self.changed_lines.clone()))
             .child(machine::machine(skin))
             .child(updates::updates(skin))

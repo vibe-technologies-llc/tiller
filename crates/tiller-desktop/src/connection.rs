@@ -367,6 +367,22 @@ impl Connection {
         self.link.read_cameras_again();
     }
 
+    pub fn read_spools(&self) {
+        self.link.read_spools();
+    }
+
+    pub fn read_spools_again(&self) {
+        self.link.read_spools_again();
+    }
+
+    pub fn open_the_spool_list(&self) {
+        self.link.open_the_spool_list();
+    }
+
+    pub fn close_the_spool_list(&self) {
+        self.link.close_the_spool_list();
+    }
+
     pub fn set_up_a_camera(&self, uid: &str) {
         self.link.set_up_a_camera(uid);
     }
@@ -431,6 +447,7 @@ impl Connection {
         self.link.look_at_the_timelapse_again();
         self.link.look_at_the_updates_again();
         self.link.look_at_the_cameras_again();
+        self.link.look_at_the_spools_again();
     }
 
     pub fn close_and_wait(&self) {

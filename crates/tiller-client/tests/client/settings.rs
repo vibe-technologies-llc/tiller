@@ -21,6 +21,7 @@ struct Bench {
     session: Session,
     database: Database,
     state: &'static str,
+    components: Vec<&'static str>,
     refuses_the_write: Option<usize>,
     is_unreadable: bool,
     asked: Vec<(String, Value)>,
@@ -53,6 +54,7 @@ impl Bench {
             session: Session::new(options),
             database: Rc::clone(database),
             state: "standby",
+            components: vec!["database"],
             refuses_the_write: None,
             is_unreadable: false,
             asked: Vec::new(),
@@ -85,6 +87,11 @@ impl Bench {
         }
     }
 
+    fn with_spoolman(mut self) -> Self {
+        self.components.push("spoolman");
+        self
+    }
+
     fn open(mut self) -> Self {
         self.session.opened(NOW);
         self.converse();
@@ -113,7 +120,7 @@ impl Bench {
 
         match method {
             "server.info" => json!({"result": {
-                "klippy_connected": true, "klippy_state": "ready", "components": ["database"],
+                "klippy_connected": true, "klippy_state": "ready", "components": self.components,
                 "moonraker_version": "v0.9.3"
             }}),
 
@@ -1041,13 +1048,36 @@ fn what_a_newer_app_put_on_the_dashboard_is_passed_over_and_kept() {
         kept.borrow()[OURS]["dashboard"],
         json!({
             "columns": [
-                ["cameras", "print", "camera", "extrude-and-tune", "outputs"],
+                ["cameras", "print", "camera", "extrude-and-tune", "spool", "outputs"],
                 ["temperatures", "moves", "spools", "macros", "lights"]
             ],
             "hidden": {"cameras": true},
             "width": "enormous",
             "colour": "blue"
         })
+    );
+}
+
+#[test]
+fn a_layout_kept_before_there_were_spools_gets_the_card_in_its_usual_place() {
+    let kept = database(json!({OURS: {"dashboard": {
+        "columns": [["print", "camera", "extrude-and-tune", "outputs"], ["moves"]]
+    }}}));
+
+    let without = Bench::beside(&kept).open();
+    let with = Bench::beside(&kept).with_spoolman().open();
+
+    assert!(!columns(&without)[0].contains(&"spool"));
+    assert_eq!(
+        columns(&with)[0],
+        [
+            "print",
+            "camera",
+            "extrude-and-tune",
+            "spool",
+            "outputs",
+            "lights"
+        ]
     );
 }
 

@@ -19,6 +19,7 @@ use super::{
     pretend_cameras::{PretendCameras, target_of},
     pretend_host::PretendHost,
     pretend_setup::PretendSetup,
+    pretend_spools::PretendSpools,
     pretend_updates::PretendUpdates,
     recorder::Recorder,
 };
@@ -99,6 +100,7 @@ struct Printer {
     recorder: Option<Recorder>,
     cameras: Option<PretendCameras>,
     updates: Option<PretendUpdates>,
+    spools: Option<PretendSpools>,
     check: Option<Value>,
     rendering: Option<Value>,
     files: BTreeMap<String, String>,
@@ -228,7 +230,8 @@ impl Printer {
             .or_else(|| self.computer.as_mut()?.answer(method, params))
             .or_else(|| self.recorder.as_mut()?.answer(method, params))
             .or_else(|| self.cameras.as_ref()?.answer(method, params))
-            .or_else(|| self.updates.as_mut()?.answer(method));
+            .or_else(|| self.updates.as_mut()?.answer(method))
+            .or_else(|| self.spools.as_mut()?.answer(method, params));
         let result = by_a_part.unwrap_or_else(|| self.result_of(method, request));
 
         json!({"jsonrpc": "2.0", "id": request["id"], "result": result})
@@ -419,6 +422,7 @@ impl Printer {
             .chain(of_the_updates.iter().copied())
             .chain(of_the_checks.iter().copied())
             .chain(of_the_cameras.iter().copied())
+            .chain(self.spools.as_ref().map(|_| PretendSpools::PART))
             .collect()
     }
 
@@ -664,6 +668,7 @@ impl Server {
             recorder: None,
             cameras: None,
             updates: None,
+            spools: None,
             check: None,
             rendering: None,
             files: BTreeMap::new(),
@@ -822,6 +827,13 @@ impl Server {
         let server = Self::on_a_computer(job);
 
         server.printer.lock().updates = Some(PretendUpdates::with_two_commits_to_come());
+        server
+    }
+
+    pub fn that_keeps_spools(job: &str) -> Self {
+        let server = Self::start("ready", job);
+
+        server.printer.lock().spools = Some(PretendSpools::default());
         server
     }
 

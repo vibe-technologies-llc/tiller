@@ -122,8 +122,14 @@ impl Arranging {
 }
 
 fn rows(session: &Session, layout: &DashboardLayout, column: DashboardColumn) -> Vec<CardRow> {
-    let cards: Vec<_> = layout.cards(column).collect();
-    let across: Vec<_> = layout.cards(column.other()).collect();
+    let listed = |column| {
+        layout
+            .cards(column)
+            .filter(|card| card.is_known_here(session))
+            .collect::<Vec<_>>()
+    };
+    let cards = listed(column);
+    let across = listed(column.other());
 
     cards
         .iter()

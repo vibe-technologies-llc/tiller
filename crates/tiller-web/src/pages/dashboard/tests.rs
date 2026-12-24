@@ -23,6 +23,7 @@ use super::{
     moves::follow_the_axis,
     outputs::{follow_the_output, follow_the_outputs_refusal},
     print::follow_the_print,
+    spool::{choose, follow_the_spool, follow_the_spools},
     temperatures::follow_the_temperature,
 };
 use crate::{
@@ -577,7 +578,7 @@ fn a_reading_does_not_lay_the_dashboard_out_again_and_a_moved_card_does() {
     assert_eq!(
         sent[0].1["value"],
         json!([
-            ["camera", "extrude-and-tune", "outputs", "lights"],
+            ["camera", "extrude-and-tune", "spool", "outputs", "lights"],
             ["print", "temperatures", "moves", "macros"]
         ])
     );
@@ -641,4 +642,85 @@ fn the_dashboard_that_is_read_is_remembered_and_the_usual_one_is_forgotten() {
     bench.answer_everything();
 
     assert_eq!(dashboard_as_kept(), None);
+}
+
+fn beside_spoolman(status: Value) -> Bench {
+    let mut bench = Bench::beside(
+        json!({
+            "klippy_connected": true, "klippy_state": "ready",
+            "moonraker_version": "v0.9.3", "components": ["spoolman"]
+        }),
+        status,
+    );
+    let listed = json!([
+        {"id": 3, "filament": {"name": "Galaxy Black"}},
+        {"id": 7, "filament": {"name": "Signal Red"}}
+    ]);
+
+    bench.answers(
+        "server.spoolman.status",
+        json!({"spoolman_connected": true, "pending_reports": [], "spool_id": null}),
+    );
+    bench.answers(
+        "server.spoolman.proxy",
+        json!({"response": listed, "error": null}),
+    );
+    bench.link.open_the_spool_list();
+    bench.answer_everything();
+
+    bench
+}
+
+#[test]
+fn a_spool_is_chosen_changed_and_taken_away() {
+    let mut bench = beside_spoolman(idle());
+
+    let controls = Controls::new(bench.link);
+    let card = follow_the_spool(bench.link);
+    let choices = follow_the_spools(bench.link, RwSignal::new(String::new()));
+    let sent = RwSignal::new(None);
+    let title = move || card.get_untracked().spool.map(|spool| spool.title);
+
+    for (row, chosen, shown) in [
+        (1, json!(3), Some("Galaxy Black")),
+        (2, json!(7), Some("Signal Red")),
+        (0, Value::Null, None),
+    ] {
+        let choice = choices.get_untracked().rows[row].clone();
+
+        bench.answers("server.spoolman.post_spool_id", json!({"spool_id": chosen}));
+        choose(controls, &choice, sent);
+
+        let asked = bench.answer_everything();
+
+        assert_eq!(asked[0].0, "server.spoolman.post_spool_id");
+        assert_eq!(title().as_deref(), shown);
+    }
+}
+
+#[test]
+fn the_spool_is_changed_under_a_print_only_after_a_yes() {
+    let bench = beside_spoolman(status());
+
+    let controls = Controls::new(bench.link);
+    let choices = follow_the_spools(bench.link, RwSignal::new("galaxy".to_owned()));
+    let choice = choices.get_untracked().rows[1].clone();
+
+    choose(controls, &choice, RwSignal::new(None));
+
+    assert_eq!(bench.answer_everything(), []);
+    assert_eq!(
+        controls.question().unwrap().title,
+        "Change to Galaxy Black during this print?"
+    );
+
+    controls.answer_yes();
+
+    assert_eq!(
+        bench.answer_everything()[0],
+        (
+            "server.spoolman.post_spool_id".to_owned(),
+            json!({"spool_id": 3})
+        )
+    );
 }

@@ -17,8 +17,8 @@ pub use self::{
 };
 use crate::{
     CameraDeed, Channel, FileWork, LightColor, MachineDeed, MeshDeed, Phase, Preset, Printer,
-    QueueWork, SettingsDeed, SettingsReason, SetupWork, TimelapseDeed, UpdateDeed, Warmth,
-    file_check::AskedCheck, format, printer::file_name,
+    QueueWork, SettingsDeed, SettingsReason, SetupWork, SpoolDeed, TimelapseDeed, UpdateDeed,
+    Warmth, file_check::AskedCheck, format, printer::file_name,
 };
 
 const MILLIMETRES_A_MINUTE: f64 = 60.0;
@@ -91,6 +91,7 @@ pub enum Action {
     Machine(MachineDeed),
     Timelapse(TimelapseDeed),
     Camera(CameraDeed),
+    Spool(SpoolDeed),
     RestartKlipper,
     RestartFirmware,
     CallOffPower,
@@ -135,6 +136,7 @@ pub(crate) enum Order {
     Machine(MachineDeed),
     Timelapse(TimelapseDeed),
     Camera(CameraDeed),
+    Spool(SpoolDeed),
     RestartKlipper,
     RestartFirmware,
     CallOffPower,
@@ -216,6 +218,7 @@ impl Action {
             Self::Machine(deed) => deed.label(),
             Self::Timelapse(deed) => deed.label().to_owned(),
             Self::Camera(deed) => deed.label().to_owned(),
+            Self::Spool(deed) => deed.label().to_owned(),
             Self::RestartKlipper => "Restart Klipper".to_owned(),
             Self::RestartFirmware => "Restart firmware".to_owned(),
             Self::CallOffPower => "Call it off".to_owned(),
@@ -261,6 +264,7 @@ impl Action {
             Self::Queue(work) => Order::Queue(work.clone()),
             Self::Timelapse(deed) => Order::Timelapse(deed.clone()),
             Self::Camera(deed) => Order::Camera(deed.clone()),
+            Self::Spool(deed) => Order::Spool(deed.clone()),
             Self::Mesh(deed) => Order::Gcode(deed.script(printer)?),
             Self::SetUp(work) => Order::SetUp(work.clone()),
             Self::Machine(deed) => Order::Machine(deed.clone()),
@@ -351,6 +355,7 @@ impl Action {
                 | Self::Machine(_)
                 | Self::Timelapse(_)
                 | Self::Camera(_)
+                | Self::Spool(_)
                 | Self::Settings(_)
                 | Self::Update(_)
         ) {
@@ -464,6 +469,7 @@ impl Action {
             | Self::Machine(_)
             | Self::Timelapse(_)
             | Self::Camera(_)
+            | Self::Spool(_)
             | Self::Heat(_)
             | Self::Settings(_)
             | Self::Update(_)

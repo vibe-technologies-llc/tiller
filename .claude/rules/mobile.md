@@ -53,8 +53,8 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
   be long is given in pieces: files, the queue, the history and the mesh take a first row and a count.
 - **An action crosses as data where a phone composes it**, and as an opaque `CarriedDeed` where only `tiller-client` makes it
   (a camera put on or changed, a theme or a test kept, a time-lapse setting as a button). It is turned back with the session,
-  which `Delete` of files and a time-lapse setting need. `PrinterAction::SetUp` alone is refused: the phones have no page for setting up
-  Klipper.
+  which `Delete` of files and a time-lapse setting need. `PrinterAction::SetUp` and `Spool` alone are refused: the phones have no
+  page for setting up Klipper, and no spools yet.
 - **Pictures and files are paths to fetch**; the boundary fetches nothing. For the viewer `load_viewed_file` gives a
   `ViewerLoad`: the app fetches its `address` and hands it the pieces through `read`, then `has_read_all`. Naming another file or
   loading again makes it deaf, so two loads never mix, from any threads. Painting the toolpaths is left out.

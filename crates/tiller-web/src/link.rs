@@ -391,6 +391,22 @@ impl Link {
         self.turn(|line| line.session.read_cameras_again());
     }
 
+    pub fn read_spools(self) {
+        self.turn(|line| line.session.read_spools());
+    }
+
+    pub fn read_spools_again(self) {
+        self.turn(|line| line.session.read_spools_again());
+    }
+
+    pub fn open_the_spool_list(self) {
+        self.turn(|line| line.session.open_the_spool_list());
+    }
+
+    pub fn close_the_spool_list(self) {
+        self.turn(|line| line.session.close_the_spool_list());
+    }
+
     pub fn set_up_a_camera(self, uid: &str) {
         self.turn(|line| line.session.set_up_a_camera(uid));
     }
@@ -451,6 +467,7 @@ impl Link {
             line.session.look_at_the_timelapse_again();
             line.session.look_at_the_updates_again();
             line.session.look_at_the_cameras_again();
+            line.session.look_at_the_spools_again();
 
             if line.keeper.doubted(uptime()) == Some(Duty::Probe) {
                 line.probe();

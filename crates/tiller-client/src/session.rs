@@ -6,6 +6,7 @@ mod keeping;
 mod lights_asked;
 mod pending;
 mod setting_up;
+mod spools;
 mod timelapse;
 mod updating;
 
@@ -52,7 +53,7 @@ use crate::{
     Action, Answer, CallError, CallId, Cameras, Changes, Computer, Console, Depth, FilePath, Files,
     KlipperSetup, Klippy, Light, Likeness, Notice, Offer, PriceChange, PrintHistory, PrintQueue,
     Printer, Question, QueueReason, QueueWork, Reach, Reason, SessionError, SessionOptions,
-    Settings, TemperatureHistory, Ticket, Timelapse, Topic, Updates, Ways,
+    Settings, Spools, TemperatureHistory, Ticket, Timelapse, Topic, Updates, Ways,
     action::Order,
     console::Origin,
     file_check::{AskedCheck, FollowedCheck},
@@ -135,6 +136,7 @@ pub struct Session {
     computer: Computer,
     timelapse: Timelapse,
     cameras: Cameras,
+    spools: Spools,
     settings: Settings,
     updates: Updates,
     typed: HashMap<i64, u64>,
@@ -256,6 +258,7 @@ impl Session {
             computer: Computer::default(),
             timelapse: Timelapse::default(),
             cameras: Cameras::default(),
+            spools: Spools::default(),
             settings: Settings::before_reading(options.dashboard_as_seen.take().as_deref()),
             updates: Updates::default(),
             typed: HashMap::new(),
@@ -501,7 +504,8 @@ impl Session {
                 | Pending::PutAside { caller }
                 | Pending::Timelapse { caller, .. }
                 | Pending::Camera { caller, .. }
-                | Pending::Update { caller, .. } => {
+                | Pending::Update { caller, .. }
+                | Pending::Spool { caller } => {
                     self.settle(id, caller, Err(CallError::Lost));
                 }
 
@@ -534,6 +538,7 @@ impl Session {
         self.change_the_computer(Computer::lost);
         self.lose_the_timelapse();
         self.lose_the_cameras();
+        self.change_spools(Spools::lost);
         self.settings.lost();
         self.change_updates(Updates::lost);
 
@@ -566,6 +571,7 @@ impl Session {
         self.follow_the_check(|followed| followed.look_again_if_time(now));
         self.follow_what_is_unknown_about_the_updates();
         self.look_at_what_has_settled_in_a_camera();
+        self.look_at_what_has_settled_in_spoolman();
     }
 
     pub fn next_tick(&self) -> Option<Duration> {
@@ -575,9 +581,14 @@ impl Session {
             _ => None,
         };
 
-        let (updates, cameras) = match self.phase {
-            Phase::Waiting | Phase::Live => (self.updates.next_look(), self.cameras.next_look()),
-            _ => (None, None),
+        let (updates, cameras, spools) = match self.phase {
+            Phase::Waiting | Phase::Live => (
+                self.updates.next_look(),
+                self.cameras.next_look(),
+                self.spools.next_look(),
+            ),
+
+            _ => (None, None, None),
         };
 
         retry
@@ -586,6 +597,7 @@ impl Session {
             .chain(updates)
             .chain(self.next_look_at_the_check())
             .chain(cameras)
+            .chain(spools)
             .chain(self.elsewhere.quiet_at())
             .min()
     }
@@ -626,6 +638,7 @@ impl Session {
             Action::Machine(deed) => deed.offer(self),
             Action::Timelapse(deed) => deed.offer(self),
             Action::Camera(deed) => deed.offer(self),
+            Action::Spool(deed) => deed.offer(self),
             Action::Settings(deed) => deed.offer(self),
             Action::Update(deed) => deed.offer(self),
             _ => action.offer(self.phase, &self.printer),
@@ -702,6 +715,7 @@ impl Session {
             Order::Machine(deed) => self.work_on_the_machine(deed),
             Order::Timelapse(deed) => self.work_on_the_timelapse(deed),
             Order::Camera(deed) => self.work_on_the_cameras(deed),
+            Order::Spool(deed) => self.choose_a_spool(&deed),
 
             Order::Settings(deed) => {
                 let writes = deed.writes(self).map_err(SessionError::NotOffered)?;
@@ -1085,6 +1099,7 @@ impl Session {
             self.change_the_computer(Computer::try_again);
             self.change_timelapse(Timelapse::try_again);
             self.change_cameras(Cameras::try_again);
+            self.change_spools(Spools::try_again);
             self.change_updates(Updates::try_again);
         }
 
@@ -1095,6 +1110,7 @@ impl Session {
         self.read_the_computer();
         self.read_the_timelapse();
         self.read_the_cameras();
+        self.read_the_spools();
         self.read_the_settings();
         self.read_the_updates();
         self.follow_the_check(|_| {});
@@ -1374,6 +1390,10 @@ impl Session {
                 self.an_update_was_answered(id, &deed, caller, response.into_result());
             }
 
+            Some(Pending::Spool { caller }) => {
+                self.a_spool_was_chosen(id, caller, response.into_result());
+            }
+
             Some(Pending::Own(step)) => self.took(step, response.into_result()),
             None => {}
         }
@@ -1538,9 +1558,13 @@ impl Session {
                 self.heard_of_the_webcams(&list.webcams);
             }
 
+            Notification::ActiveSpoolSet { now } => self.heard_of_the_active_spool(now),
+
+            Notification::SpoolmanStatusChanged { now } => {
+                self.heard_of_spoolman(now.spoolman_connected);
+            }
+
             Notification::SensorsChanged { .. }
-            | Notification::ActiveSpoolSet { .. }
-            | Notification::SpoolmanStatusChanged { .. }
             | Notification::UserCreated { .. }
             | Notification::AgentEvent { .. }
             | Notification::AnnouncementsChanged { .. }
@@ -1571,6 +1595,7 @@ impl Session {
 
         self.follow_the_file();
         self.follow_the_job_for_the_timelapse();
+        self.follow_the_job_for_the_spools();
     }
 
     fn follow_the_mesh(&mut self) {
@@ -1636,6 +1661,7 @@ impl Session {
             Step::Timelapse(reading) => self.took_the_timelapse(reading, answer),
             Step::Updates(reading) => self.took_the_updates(&reading, answer),
             Step::Cameras(reading) => self.took_the_cameras(&reading, answer),
+            Step::Spools(reading) => self.took_the_spools(&reading, answer),
 
             Step::Prints => self.took_a_page_of_prints(answer),
 
@@ -1787,6 +1813,7 @@ impl Session {
         }
 
         self.server = Some(info);
+        self.learn_whether_spools_are_served();
 
         if matches!(state, KlippyState::Ready | KlippyState::Shutdown) {
             self.read_the_printer();

@@ -11,6 +11,7 @@ use crate::{
     queue::{QueueErrand, QueueReading},
     settings::OtherApp,
     setup::SetupReading,
+    spools::SpoolsReading,
     ticket::Settle,
     timelapse::TimelapseReading,
     updates::UpdatesReading,
@@ -55,6 +56,9 @@ pub enum Pending {
         caller: Box<dyn Settle>,
     },
     CameraErrand,
+    Spool {
+        caller: Box<dyn Settle>,
+    },
     Update {
         deed: UpdateDeed,
         caller: Box<dyn Settle>,
@@ -94,6 +98,7 @@ pub enum Step {
     Timelapse(TimelapseReading),
     Updates(UpdatesReading),
     Cameras(CameraReading),
+    Spools(SpoolsReading),
 }
 
 impl Step {
@@ -114,6 +119,7 @@ impl Step {
                 | Self::Timelapse(_)
                 | Self::Updates(_)
                 | Self::Cameras(_)
+                | Self::Spools(_)
         )
     }
 }

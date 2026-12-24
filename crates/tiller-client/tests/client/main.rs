@@ -11,6 +11,7 @@ mod mesh;
 mod queue;
 mod settings;
 mod setup;
+mod spools;
 mod timelapse;
 mod updates;
 mod viewer;

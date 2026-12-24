@@ -26,7 +26,7 @@ use self::{
 pub use self::{
     bed_mesh::{BedMap, BedSurface},
     cameras::{CameraFace, KnobLine},
-    dashboard::ArrangedCard,
+    dashboard::{ArrangedCard, SpoolChoiceList, SpoolFace},
     editor::{Blank, Inside, Paper, SavingLine},
     files::{CheckShown, FileLine, SendingList},
     history::PrintLine,

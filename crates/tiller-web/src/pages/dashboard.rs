@@ -8,6 +8,7 @@ mod moves;
 mod outputs;
 mod print;
 mod setup_hint;
+mod spool;
 mod strides;
 mod temperatures;
 
@@ -16,11 +17,14 @@ use tiller_client::{Arranging, ColumnWidth, DashboardCard, Page, ShownDashboard}
 
 #[cfg(debug_assertions)]
 pub use self::arranger::ArrangedCard;
+#[cfg(debug_assertions)]
+pub use self::spool::{SpoolChoiceList, SpoolFace};
 pub use self::temperatures::follow_the_presets;
 use self::{
     arranger::ArrangeTheDashboard, camera::CameraCard, extrude_and_tune::ExtrudeAndTuneCard,
     lights::LightsCard, macros::MacrosCard, moves::MoveCard, outputs::OutputsCard,
-    print::PrintCard, setup_hint::SetupHintCard, temperatures::TemperaturesCard,
+    print::PrintCard, setup_hint::SetupHintCard, spool::SpoolCardOnDashboard,
+    temperatures::TemperaturesCard,
 };
 use crate::{
     link::{Feed, Link, expect_link},
@@ -63,6 +67,7 @@ fn Cards(#[prop(into)] on_arrange: Callback<()>) -> impl IntoView {
     let second = Memo::new(move |_| shown.read().second.clone());
 
     link.read_cameras();
+    link.read_spools();
 
     view! {
         <div class="page-head">
@@ -107,6 +112,7 @@ fn the_card(card: DashboardCard) -> AnyView {
         DashboardCard::Print => view! { <PrintCard /> }.into_any(),
         DashboardCard::Camera => view! { <CameraCard /> }.into_any(),
         DashboardCard::ExtrudeAndTune => view! { <ExtrudeAndTuneCard /> }.into_any(),
+        DashboardCard::Spool => view! { <SpoolCardOnDashboard /> }.into_any(),
         DashboardCard::Outputs => view! { <OutputsCard /> }.into_any(),
         DashboardCard::Lights => view! { <LightsCard /> }.into_any(),
         DashboardCard::Temperatures => view! { <TemperaturesCard /> }.into_any(),

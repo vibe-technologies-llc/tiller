@@ -1,12 +1,12 @@
 use leptos::prelude::*;
 use tiller_client::{
     Action, BarSeries, BedShape, CameraSetting, CardRow, CheckRow, Column, CommandLine,
-    ConsoleEntry, ConsoleFilter, ConsoleFilters, Editor, EditorBlank, Endstops, Figure, FileCell,
-    FileColumn, FileKind, FilePath, FileRow, Film, Load, MachineNote, Notice, OfferedPreset,
-    PowerRow, PresetRow, PrintRow, QueueRow, Ranked, Scale, ServiceRow, ShownCamera, ShownCheck,
-    ShownLine, ShownRun, ShownSaving, ShownSetting, ShownThemes, ShownViewer, SurfaceView,
-    ThemeChoice, ThemeRow, TimelapseHead, Tone, Unit, UpdateRow, UpdatesHead, Uploads, Viewer,
-    ViewerBlank, Vocabulary,
+    ConsoleEntry, ConsoleFilter, ConsoleFilters, DashboardCard, Editor, EditorBlank, Endstops,
+    Figure, FileCell, FileColumn, FileKind, FilePath, FileRow, Film, Load, MachineNote, Notice,
+    OfferedPreset, PowerRow, PresetRow, PrintRow, QueueRow, Ranked, Scale, ServiceRow, ShownCamera,
+    ShownCheck, ShownLine, ShownRun, ShownSaving, ShownSetting, ShownThemes, ShownViewer,
+    SpoolCard, SpoolChoice, SpoolChoices, SpoolPicker, SurfaceView, ThemeChoice, ThemeRow,
+    TimelapseHead, Tone, Unit, UpdateRow, UpdatesHead, Uploads, Viewer, ViewerBlank, Vocabulary,
 };
 use tiller_theme::BUILT_IN;
 
@@ -19,7 +19,8 @@ use crate::{
         EditorDesk, EndstopList, Faces, FileLine, FilmCard, HeadFace, Inside, KnobLine,
         LayerControls, LegendList, NoteList, NothingOpen, OfferedLine, OwnTestLine, Paper,
         PowerLine, PresetLine, PrintLine, QueueLine, RunShown, SavingLine, Seen, SendingList,
-        ServiceLine, SettingLine, ThemeList, ThemeSample, UpdateLine, ViewerCanvas,
+        ServiceLine, SettingLine, SpoolChoiceList, SpoolFace, ThemeList, ThemeSample, UpdateLine,
+        ViewerCanvas,
     },
     parts::{
         bar_chart::BarChart,
@@ -95,6 +96,7 @@ pub fn Showcase() -> impl IntoView {
             <Beds />
             <Timelapses />
             <Cameras />
+            <Spools />
             <SettingsParts />
             <Editors />
             <Viewers />
@@ -1014,6 +1016,37 @@ fn Cameras() -> impl IntoView {
     view! {
         {faces}
         <Card title="Settings of a camera">{knobs}</Card>
+    }
+}
+
+#[component]
+fn Spools() -> impl IntoView {
+    let faces = SpoolCard::examples()
+        .into_iter()
+        .map(|card| {
+            view! {
+                <Card title=DashboardCard::Spool.title()>
+                    <SpoolFace card=Signal::stored(card) on_try_again=|()| {} />
+                </Card>
+            }
+        })
+        .collect_view();
+    let choices = SpoolChoices {
+        rows: SpoolChoice::examples().into(),
+        words: Some("No spool is about “petg”".to_owned()),
+        can_try_again: false,
+        refused: None,
+    };
+
+    view! {
+        {faces}
+        <Card title=SpoolPicker::TITLE>
+            <SpoolChoiceList
+                choices=Signal::stored(choices)
+                on_choose=|_| {}
+                on_try_again=|()| {}
+            />
+        </Card>
     }
 }
 

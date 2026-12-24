@@ -297,6 +297,23 @@ browser has every control someone in the native app has.
 - **Several materials are shared out by the slicer's weights, only when the print finished**: a cancelled one did not use them in
   those shares. It then costs at least its weight at the cheapest of its prices, once all of them have one.
 
+# Spools
+
+- **`Spools` is what is known of Spoolman, `SpoolCard` the card on the dashboard, `SpoolPicker` with `SpoolChoices` the dialog** that "Change" opens.
+  An app only draws them. Choosing and taking away are `SpoolDeed`, an `Action`, allowed during a print since filament is
+  changed in a pause; it asks only while a print is under way and not paused (`safety.md`).
+- **Nothing of it where the server lists no component `spoolman`**: no card, no row on the arranging page and no word.
+- **Nothing is polled.** The active spool comes from `server.spoolman.status`, the acknowledgement of a choice and
+  `notify_active_spool_set`; the spool itself and the list from Spoolman through `server.spoolman.proxy`. They are read again when
+  Spoolman comes back, and after a print once more ten seconds later, when the last of what it used has been reported.
+- **While Spoolman is away** what was known last stays, marked as such, and no change is offered. A lost link is not Spoolman
+  being away: `connected` is unknown until the server has said.
+- **The list is read only while the dialog is open**, shows 100 rows at most and says how many there are. Archived spools are left
+  out. An odd field loses that field, never the row; only a row without a number is dropped.
+- **Spoolman has no name for a colour**, so the search and the line under a spool use one derived from its value
+  (`spools/colour.rs`). The colours of a swatch are data, not the theme's.
+- **The search ignores case and accents**, every word has to be found.
+
 # The settings
 
 - **Themes, presets, units and what is checked are kept in the server's database**, in the namespace `tiller_settings`, so every app has them, also

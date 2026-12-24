@@ -1772,6 +1772,94 @@ button.row:hover {
   background: var(--line, transparent);
 }
 
+.spool-name {
+  display: flex;
+  flex: 1 1 14em;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.spool-words {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.spool-swatch {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+}
+
+.spool-swatch[data-unknown] {
+  border-style: dashed;
+}
+
+.spool-left {
+  display: grid;
+  gap: 6px;
+}
+
+.spool-away {
+  color: var(--warning);
+}
+
+.spool-away:empty {
+  display: none;
+}
+
+.spool-choices {
+  display: grid;
+  gap: 4px;
+  list-style: none;
+}
+
+.spool-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.spool-choice:hover {
+  background: var(--hover);
+}
+
+.spool-choice[aria-current="true"] {
+  border-color: var(--accent);
+  background: var(--raised);
+}
+
+.spool-choice[aria-disabled="true"] {
+  color: var(--muted);
+  cursor: default;
+}
+
+.spool-none {
+  flex: 1;
+}
+
+.spool-amount {
+  color: var(--muted);
+}
+
+.spool-chosen:not(:empty) {
+  color: var(--accent);
+}
+
 .thermals {
   display: grid;
 }

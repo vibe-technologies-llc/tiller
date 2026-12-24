@@ -45,4 +45,6 @@ pub enum MobileError {
     },
     #[error("This is not a kept sign-in.")]
     SignInNotUnderstood,
+    #[error("The phone apps have no spools yet, so “{label}” does nothing here.")]
+    SpoolsNotBuilt { label: String },
 }
