@@ -19,6 +19,10 @@ port=${TILLER_PORT:-7125}
 trial_port=${TILLER_TRIAL_PORT:-7126}
 service=${MOONRAKER_SERVICE:-moonraker}
 
+every_camera='81:*'
+first_graphics_chip=226:128
+second_graphics_chip=226:129
+
 patience_with_tillerd=60
 patience_with_moonraker=90
 
@@ -80,6 +84,18 @@ find_the_image() {
     done
 
     give_up "Neither docker nor podman has an image named $image. Load it first: docker load --input <file>"
+}
+
+is_podman() {
+    "$program" --version 2>/dev/null | grep -qi podman
+}
+
+rules_devices() {
+    [ "$(within 30 "$program" info --format '{{.Host.Security.Rootless}}' 2>/dev/null)" != true ]
+}
+
+number_of_the_group() {
+    getent group "$1" | cut -d: -f3
 }
 
 who_answers_on() {
@@ -200,10 +216,7 @@ end_what_the_container_program_left_running() {
 
 start_after_a_reboot() {
     unit=docker
-
-    if "$program" --version 2>/dev/null | grep -qi podman; then
-        unit=podman-restart
-    fi
+    ! is_podman || unit=podman-restart
 
     if ! systemctl is-enabled --quiet "$unit.service"; then
         say "Enabling $unit.service, so that the container is there after a reboot."
@@ -221,7 +234,24 @@ run_tillerd_on() {
         --log-opt max-size=10m \
         --env "HOME=$home" --env "USER=$user" --env "TILLER_CONTAINER=$container" \
         --env "TILLER_DATA=$data" --env "TILLER_PORT=$own_port" --env "TILLER_SOCKET=$socket" \
-        --volume "$data:$data"
+        --volume "$data:$data" --volume /dev:/dev:ro
+
+    if is_podman; then
+        set -- "$@" --mount type=devpts,destination=/dev/pts
+    else
+        set -- "$@" --tmpfs /dev/pts
+    fi
+
+    if rules_devices; then
+        for device in "$every_camera" "$first_graphics_chip" "$second_graphics_chip"; do
+            set -- "$@" --device-cgroup-rule "c $device rw"
+        done
+    fi
+
+    for group in video render; do
+        number=$(number_of_the_group "$group")
+        [ -z "$number" ] || set -- "$@" --group-add "$number"
+    done
 
     case $socket in
         "$data"/*) ;;

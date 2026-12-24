@@ -19,6 +19,8 @@ scenarios=(
     during_a_print
     behind_a_sign_in
     what_the_image_does
+    a_picture_of_its_own
+    neither_cameras_nor_graphics_chips
     by_compose
 )
 [ "$#" -eq 0 ] || scenarios=("$@")
@@ -40,14 +42,41 @@ done
 
 test -n "$program" || { echo "no container program has the image $image" >&2; exit 2; }
 
-if [ "$program" = podman ] && [ "$(id -u)" -ne 0 ]; then
-    printf '[containers]\nuserns = "keep-id"\n' >"$work/containers.conf"
-    export CONTAINERS_CONF_OVERRIDE=$work/containers.conf
+rootless=
+[ "$program" != podman ] || [ "$(id -u)" -eq 0 ] || rootless=yes
+
+mapfile -t cameras_of_this_computer < <(compgen -G '/dev/video*')
+
+if [ "$program" != podman ] && [ "${#cameras_of_this_computer[@]}" -gt 0 ]; then
+    echo "this computer has cameras, and only podman can keep them out of the test" >&2
+    exit 2
 fi
 
 fail() {
     echo "FAILED: $*"
     exit 1
+}
+
+keep_podman_from() {
+    local covered
+
+    {
+        echo '[containers]'
+        [ -z "$rootless" ] || echo 'userns = "keep-id"'
+        echo 'volumes = ['
+
+        for covered in "$@"; do
+            if [ -d "$covered" ]; then
+                printf '  "%s:%s:ro",\n' "$STAGE/nothing" "$covered"
+            else
+                printf '  "/dev/null:%s",\n' "$covered"
+            fi
+        done
+
+        echo ']'
+    } >"$STAGE/containers.conf"
+
+    export CONTAINERS_CONF_OVERRIDE=$STAGE/containers.conf
 }
 
 free_ports() {
@@ -81,7 +110,7 @@ furnish() {
     data=$STAGE/home/printer_data
     export STAGE
 
-    mkdir -p "$STAGE/enabled" "$STAGE/home/klipper/klippy" "$data"/{comms,config,database,gcodes/parts,logs,systemd}
+    mkdir -p "$STAGE/enabled" "$STAGE/nothing" "$STAGE/home/klipper/klippy" "$data"/{comms,config,database,gcodes/parts,logs,systemd}
     : >"$STAGE/enabled/moonraker.service"
     : >"$STAGE/systemctl"
     : >"$STAGE/unexpected"
@@ -109,6 +138,7 @@ furnish() {
     export TILLER_PORT TILLER_TRIAL_PORT TILLER_SOCKET TILLER_CONTAINER TILLER_IMAGE TILLER_CONFIG
     PATH=$PRETENDERS/bin:$PATH
 
+    keep_podman_from "${cameras_of_this_computer[@]}"
     start_klipper
     systemctl start moonraker.service
     wait_until moonraker
@@ -123,11 +153,15 @@ clear_away() {
 }
 
 picture_of_the_data() {
+    local ours=(
+        "(" -path ./comms -o -path ./tiller.redb -o -path ./timelapse -o -path ./timelapse_frames -o -name .thumbs ")"
+    )
+
     (
         cd "$data"
-        find . \( -path ./comms -o -path ./tiller.redb -o -name .thumbs \) -prune -o -printf '%P %y %m %U:%G\n' | sort
-        find . \( -path ./comms -o -path ./tiller.redb -o -name .thumbs \) -prune -o -type f -printf '%P %T@\n' | sort
-        find . \( -path ./comms -o -path ./tiller.redb -o -name .thumbs \) -prune -o -type f -print0 | sort -z | xargs -0 sha256sum
+        find . "${ours[@]}" -prune -o -printf '%P %y %m %U:%G\n' | sort
+        find . "${ours[@]}" -prune -o -type f -printf '%P %T@\n' | sort
+        find . "${ours[@]}" -prune -o -type f -print0 | sort -z | xargs -0 sha256sum
     )
 }
 
@@ -456,6 +490,90 @@ what_the_image_does() {
     expect_back
 }
 
+the_test_picture() {
+    local camera
+
+    camera=$(curl --silent --fail --json '{"source": "test_picture"}' \
+        "http://127.0.0.1:$TILLER_TRIAL_PORT/tiller/cameras/add") || fail "the test picture was not taken as a camera"
+    camera=$(python3 -c 'import json, sys; print(json.loads(sys.argv[1])["result"]["camera"]["snapshot_url"])' "$camera")
+
+    curl --silent --fail --retry 5 --retry-all-errors "http://127.0.0.1:$TILLER_TRIAL_PORT$camera" \
+        >"$STAGE/picture.jpeg" || fail "no picture came"
+    is_a_whole_picture "$STAGE/picture.jpeg" || fail "what came is no picture"
+}
+
+is_a_whole_picture() {
+    python3 - "$1" <<'END'
+import sys
+
+with open(sys.argv[1], "rb") as file:
+    picture = file.read()
+
+print(f"a picture of {len(picture)} bytes")
+is_whole = picture.startswith(b"\xff\xd8\xff") and picture.rstrip(b"\0").endswith(b"\xff\xd9")
+sys.exit(not (is_whole and len(picture) > 10_000))
+END
+}
+
+encoders() {
+    curl --silent --fail --max-time 120 --json '{}' "http://127.0.0.1:$TILLER_TRIAL_PORT/tiller/cameras/options"
+}
+
+inside() {
+    "$program" exec "$TILLER_CONTAINER" "$@"
+}
+
+a_picture_of_its_own() {
+    local offered chip
+
+    switch beside
+    the_test_picture
+
+    [ "$(inside stat --format '%d %i' /dev)" = "$(/usr/bin/stat --format '%d %i' /dev)" ] ||
+        fail "a camera plugged in later would not be seen"
+    ! inside ls /dev/pts | grep '[0-9]' || fail "the terminals of the computer are in the container"
+
+    offered=$(encoders) || fail "nothing is told about encoders"
+    echo "$offered"
+    works_in x264 "$offered" || fail "no video can be made"
+
+    for chip in $(compgen -G '/dev/dri/renderD*'); do
+        says "\"$chip\"" "$offered" || fail "$chip is not in the container"
+    done
+
+    switch back
+    expect_back
+}
+
+neither_cameras_nor_graphics_chips() {
+    : >"$STAGE/no-groups"
+
+    [ ! -d /dev/dri ] || keep_podman_from "${cameras_of_this_computer[@]}" /dev/dri
+
+    switch instead
+    expect_instead
+    switch back
+    expect_back
+
+    switch beside
+    expect_beside
+    says 'no graphics device' "$(encoders)" || fail "there is a graphics chip, so this proves nothing"
+    the_test_picture
+
+    switch back
+    expect_back
+}
+
+works_in() {
+    python3 - "$1" "$2" <<'END'
+import json
+import sys
+
+offers = json.loads(sys.argv[2])["result"]["encoders"]
+sys.exit(not any(offer["encoder"] == sys.argv[1] and offer["works"] for offer in offers))
+END
+}
+
 by_compose() {
     local user group
     user=$(/usr/bin/id -u)
@@ -493,9 +611,21 @@ play() {
 
 declare -A playing
 
-if ! "$program" compose version >/dev/null 2>&1; then
-    echo "skipped by_compose: $program has no compose here"
-    mapfile -t scenarios < <(printf '%s\n' "${scenarios[@]}" | grep -vx by_compose)
+leave_out() {
+    local scenario=$1 why=$2
+
+    echo "skipped $scenario: $why"
+    mapfile -t scenarios < <(printf '%s\n' "${scenarios[@]}" | grep -vx "$scenario")
+}
+
+if [ -n "$rootless" ]; then
+    leave_out by_compose "podman without root takes no rules for devices"
+elif ! "$program" compose version >/dev/null 2>&1; then
+    leave_out by_compose "$program has no compose here"
+fi
+
+if [ "$program" != podman ] && compgen -G '/dev/dri/renderD*' >/dev/null; then
+    leave_out neither_cameras_nor_graphics_chips "only podman can keep the graphics chip of this computer out of it"
 fi
 
 for scenario in "${scenarios[@]}"; do

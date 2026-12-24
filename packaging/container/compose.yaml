@@ -7,6 +7,15 @@ services:
     network_mode: host
     pid: host
     user: "${TILLER_UID:-1000}:${TILLER_GID:-1000}"
+    group_add:
+      - "${TILLER_VIDEO_GID:-44}"
+      - "${TILLER_RENDER_GID:-65534}"
+    device_cgroup_rules:
+      - c 81:* rw
+      - c 226:128 rw
+      - c 226:129 rw
+    tmpfs:
+      - /dev/pts
     read_only: true
     cap_drop:
       - ALL
@@ -22,6 +31,7 @@ services:
       TILLER_PORT: ${TILLER_TRIAL_PORT:-7126}
       TILLER_SOCKET: ${TILLER_HOME:-/home/pi}/printer_data/comms/klippy.sock
     volumes:
+      - /dev:/dev:ro
       - ${TILLER_HOME:-/home/pi}/printer_data:${TILLER_HOME:-/home/pi}/printer_data
       - ${TILLER_HOME:-/home/pi}/klipper:${TILLER_HOME:-/home/pi}/klipper:ro
       - /etc/localtime:/etc/localtime:ro

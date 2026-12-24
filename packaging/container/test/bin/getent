@@ -1,2 +1,8 @@
 #!/bin/sh
-printf '%s:x:%s:%s::%s:/bin/sh\n' "$2" "$(/usr/bin/id -u)" "$(/usr/bin/id -g)" "$STAGE/home"
+case $1 in
+    group)
+        [ ! -e "$STAGE/no-groups" ] || exit 2
+        exec /usr/bin/getent "$@"
+        ;;
+    *) printf '%s:x:%s:%s::%s:/bin/sh\n' "$2" "$(/usr/bin/id -u)" "$(/usr/bin/id -g)" "$STAGE/home" ;;
+esac

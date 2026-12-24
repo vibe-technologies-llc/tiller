@@ -12,7 +12,21 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     packaging/build.sh tiller-server \
     && packaging/install.sh server /installed /usr/share/licenses/tiller
 
-FROM docker.io/library/debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c
+FROM docker.io/library/debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
+
+RUN apt-get update \
+    && case "$(dpkg --print-architecture)" in \
+        amd64) \
+            apt-get install --yes --no-install-recommends \
+                ffmpeg i965-va-driver intel-media-va-driver mesa-va-drivers \
+            ;; \
+        *) \
+            apt-get install --yes --no-install-recommends ffmpeg \
+                && dpkg --purge --force-depends libgl1-mesa-dri libllvm19 libz3-4 mesa-libgallium \
+            ;; \
+    esac \
+    && ffmpeg -version \
+    && rm -rf /var/cache/apt /var/lib/apt/lists/*
 
 COPY --from=build /installed/usr/bin/tillerd /usr/bin/tillerd
 COPY --from=build /installed/usr/share/licenses /usr/share/licenses

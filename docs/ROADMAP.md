@@ -265,12 +265,9 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 ## Shipping
 
 - **[S] The container on a real host.** The switch has only met a pretend Moonraker and `systemctl`, under rootless Podman, and
-  never Docker outside of CI. **Done when**, with the owner present, a Raspberry Pi with Docker goes beside, instead and back,
-  each across a reboot, with Mainsail and KlipperScreen following.
-- **[M] Cameras from the container.** The image has no `ffmpeg` and the switch passes no device in, so `tillerd` shows no
-  camera of its own there. `ffmpeg` and the drivers for graphics chips in the image, `/dev/video*` and `/dev/dri` with the
-  groups `video` and `render` passed in where the host has them, a camera plugged in later included. **Done when** the
-  switch's test sees the test picture out of the container, and a host without either device starts as before.
+  never Docker outside of CI. Nor has a camera been plugged into a computer while it ran, or a Pi's encoder been tried from it. **Done when**,
+  with the owner present, a Raspberry Pi with Docker goes beside, instead and back, each across a reboot, with Mainsail and KlipperScreen
+  following, and shows a USB camera plugged in after the start.
 - **[S] [decision] Where the image is published.** Building it on a Pi takes long, and a registry shows the project's name.
   Recommended: attach it to each release as a file that `docker load` reads, and add a registry later. **Done when** the owner has
   chosen and it is filed as work.

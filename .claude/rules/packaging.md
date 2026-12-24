@@ -74,12 +74,29 @@ embedded, the macros, the systemd unit) and **`tiller`** (the desktop app, its e
   mounted, never the socket, which Klipper makes anew. `pid: host` lets Klipper's process be seen (klippy.md); without
   it a print out of reach counts for a day. The host's network keeps nginx on loopback, where it is a trusted proxy,
   and the visitors' addresses, which a bridge replaces with its own for IPv6 and for the host itself.
+- **The computer's `/dev` is mounted, read-only, and rules say what may be opened**: `81:*`, video4linux, and `226:128` and `226:129`, the
+  render nodes of two graphics chips, never `card*`, which is the screen. `--device` hands over only what is there when the container is
+  made: a camera plugged in later stays unseen, and one that is gone keeps the container from starting after a reboot. Folders under `/dev`
+  go with their last device, so they cannot be mounted either. `/dev` is always there, so a host without a device is no case of its own.
+- **`/dev` brings the terminals of whoever is logged in**, so `/dev/pts` is covered: by a `devpts` of its own under Podman, whose `--tmpfs`
+  would copy the terminals in, and by an empty `tmpfs` under Docker, which knows no `devpts`. So `docker exec` works only without `--tty`.
+- **The groups `video` and `render` go in as the host's numbers**, and only where it has them. In `compose.yaml`, which cannot ask, they
+  default to Debian's 44 and to 65534, nobody's.
+- **Rootless Podman refuses rules for devices**, so there the script gives none, and what the user may open on the host is what counts. The
+  switch runs as root; this is for the test, which leaves `compose.yaml` out there.
+- **Out of reach**: a Raspberry Pi's own camera, which needs `rpicam-vid` and the media and DMA nodes, and NVENC, which needs NVIDIA's
+  container toolkit.
 - **Neither D-Bus nor any privilege is given.** Our polkit rule allows a unit's control group, which a container is
   not, so services and power stay out of reach, and `server.info` warns of it. Do not widen the rule for it.
-- **Debian slim, not musl on an empty base**: `tillerd` links no C and would run there at 15 MB instead of 92, but
-  musl's allocator made listing files cost two to three times the processor time on four cores.
+- **Debian slim, not musl on an empty base**: `ffmpeg` and the drivers come from its packages, and musl's allocator made
+  listing files cost two to three times the processor time on four cores.
+- **The base is Debian 13 while `tillerd` is built on 12**, as for the package. The Mesa of 12 knows no AMD chip newer than 2022.
+- **`ffmpeg` is most of the image**: 585 MB on `amd64`, 215 packed, of which it and the drivers are 470. `arm64` gets no VAAPI drivers,
+  since its boards have no such chip, and loses Mesa and LLVM, 190 MB which `ffmpeg` pulls in for a window it never opens. That has to be
+  forced, since other packages name them; `ffmpeg -version` in the build shows that it still starts.
 - **`test/run.sh <image> <tiller-sim>` goes there and back** with a pretend Moonraker and `systemctl`, on ports of its
-  own, also with a `tillerd` that does not start and cut off halfway. It needs `docker` or `podman`, rootless too.
+  own, also with a `tillerd` that does not start and cut off halfway. It needs `docker` or `podman`, rootless too. **It opens no camera of this
+  computer**: Podman puts `/dev/null` in the place of each, and with Docker, which cannot, it refuses to run where there is one.
 
 ## Beside Moonraker
 

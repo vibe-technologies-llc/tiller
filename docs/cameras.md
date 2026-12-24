@@ -13,7 +13,7 @@ It takes USB cameras, a Raspberry Pi's own camera, and network cameras at an `ht
 `tillerd` tells you if one is missing. The service has access to cameras and graphics chips through the groups `video` and
 `render`. If you start `tillerd` yourself, your user has to be in both.
 
-A container needs `ffmpeg` and the driver inside it, and `/dev/video*` and `/dev/dri` passed in.
+[In a container](container.md#cameras) all of it is there already, except for a Raspberry Pi's own camera and NVIDIA's encoder.
 
 ## Putting one on
 

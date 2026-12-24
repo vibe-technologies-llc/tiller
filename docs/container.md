@@ -49,6 +49,25 @@ not find Klipper, or the script is cut off halfway, it goes back by itself. It s
 
 A newer image is taken up by loading it, then `back` and `instead`.
 
+## Cameras
+
+[Cameras](cameras.md) are put on as with an installed `tillerd`, and so is the [time-lapse](timelapse.md). `ffmpeg` is in the image, and the
+script lets the container use what your computer has. There is nothing to set up, and nothing is missed if it has neither camera nor
+graphics chip. So far this has been tried with a test picture and an AMD chip, not with a real camera.
+
+- **USB cameras**, also one plugged in later, and **network cameras**.
+- **The graphics chips of Intel and AMD** in a PC, up to two of them, encode video. Without one the processor does.
+- **The encoder of a Raspberry Pi 4 or older** is handed over too.
+
+These do not work from a container:
+
+- **A Raspberry Pi's own camera**, the one on the ribbon cable. Let a streamer such as crowsnest keep it, and name it under
+  [`[cameras.paths]`](cameras.md#cameras-of-another-streamer), or install `tillerd` as a package.
+- **NVIDIA's encoder**, which needs NVIDIA's own container toolkit. The processor encodes instead.
+
+The container sees the names of everything in `/dev`, but may open only cameras and graphics chips. That is what lets it find a
+camera you plug in later. `status`, `back` and a reboot do not mind if a camera is gone.
+
 ## What does not come along
 
 - **Moonraker's database is neither read nor changed by itself.** Under `tillerd`, Mainsail starts with its default settings, and there
@@ -63,6 +82,7 @@ A newer image is taken up by loading it, then `back` and `instead`.
 Moonraker's files and yours stay byte for byte as they were, apart from what you change yourself. New are:
 
 - `tiller.redb`, where `tillerd` keeps its own things. Moonraker never looks at it. Delete it once you are done.
+- `timelapse/` and `timelapse_frames/`, empty until you turn on the [time-lapse](timelapse.md).
 - `backup/database/`, only if you make a backup with `tillerd`.
 - `gcodes/**/.thumbs/`, the pictures of your files. Both programs write them, under the same names.
 - `.tiller-in-place`, while `tillerd` is in Moonraker's place.
@@ -83,7 +103,8 @@ Docker `docker.service` if it was not, and leaves it enabled.
 
 - **Shut down or restart the computer**, or the services on it, Klipper's included, also from a macro. `RESTART` and
   `FIRMWARE_RESTART` work, as they go to Klipper itself. Else `sudo systemctl restart klipper` in a terminal.
-- **List serial devices and cameras** of the computer. Cameras already set up as an address work.
+- **Show a Raspberry Pi's own camera, or encode on an NVIDIA card**, see [Cameras](#cameras).
+- **Open a terminal inside it** with `docker exec --tty`. Without `--tty` it works.
 - **Follow a link out of `printer_data`**, such as Mainsail's `mainsail.cfg`, also with `linked` under `[files]`: the folder it leads to is
   not in the container.
 - **See a disk mounted into `printer_data` after it started**, until the container is started again.
@@ -109,6 +130,10 @@ with several printers.
 from the environment or a `.env` file. The switch to port 7125 is the script's: compose cannot stop Moonraker, and both would
 want the port after a reboot. `back` takes a container started by compose away as well.
 
+For cameras and graphics chips it needs the numbers of two groups, which differ between computers. `getent group video render` shows
+them; write them into `TILLER_VIDEO_GID` and `TILLER_RENDER_GID`. Without them the first is 44, as on Debian, and graphics chips stay
+unused. Podman has to run it as root: without, it takes no rules for devices.
+
 The container uses the network of the computer, and that is meant so. Behind a bridge, visitors by way of nginx, over IPv6 or
 from the computer itself come from the bridge's address: `tillerd` cannot tell who is at home, and Mainsail through nginx is
 asked to sign in. Nor could apps find the printer by themselves.
@@ -119,4 +144,5 @@ asked to sign in. Nor could apps find the printer by themselves.
 docker build --file packaging/container/Containerfile --tag tiller .
 ```
 
-With Podman add `--format docker`, or the image loses its health check. It takes long on a Raspberry Pi.
+With Podman add `--format docker`, or the image loses its health check. It takes long on a Raspberry Pi. The finished image is about
+600 MB, 220 MB packed, nearly all of it `ffmpeg` and the drivers for graphics chips.
