@@ -1,6 +1,6 @@
 const MAGIC: [char; 3] = ['*', '?', '['];
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Hash, PartialEq, Eq)]
 pub struct Pattern(Vec<String>);
 
 impl Pattern {

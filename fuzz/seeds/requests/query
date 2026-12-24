@@ -1,0 +1,3 @@
+application/json
+/printer/objects/query?toolhead=position,homed_axes&extruder
+{}

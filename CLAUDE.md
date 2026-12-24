@@ -42,6 +42,7 @@ Every app speaks the Moonraker API, so it also works against a stock Moonraker.
 | `crates/tiller-sim` | `tiller-sim`, a pretend Klipper for tests and for working without a printer |
 | `klipper/` | Macros installed into Klipper's configuration |
 | `packaging/` | Debian/Ubuntu, Fedora and Arch packages, the systemd unit, the container and its switch |
+| `fuzz/` | Targets for `cargo-fuzz`, a project of its own outside the workspace |
 | `xtask/` | `cargo xtask`: the checks, the web build and, behind a feature, the wasm bindings |
 | `docs/purging.md` | Adaptive purging, parking and meshing, for the printer's owner |
 | `docs/remote.md` | Reaching a printer from outside through Cloudflare, for its owner |
@@ -87,6 +88,7 @@ Every app speaks the Moonraker API, so it also works against a stock Moonraker.
 | Lint | `cargo clippy --workspace --all-targets -- -D warnings` |
 | Format | `rust-formatter .` (check: `rust-formatter --check .`) |
 | No-comment check | `cargo xtask comments` |
+| Fuzz one target, from `fuzz/` | `cargo +nightly fuzz run <target> corpus/<target> seeds/<target> -- -max_total_time=600 -rss_limit_mb=2048 -timeout=10` |
 | Build the website into `dist/web` | `cargo xtask web`, with the page of parts `cargo xtask web debug` |
 | Pretend printer | `cargo run -p tiller-sim -- --socket /tmp/tiller-sim.sock --gcodes <folder>` |
 | Server | `cargo run -p tiller-server -- --config tiller.toml` |
@@ -115,7 +117,7 @@ Build output piles up as dependencies and code change: `cargo clean` now and the
 | `safety.md` | What may be sent to a printer, and when (always loaded) |
 | `architecture.md` | Which crate may depend on which, and where a thing belongs |
 | `dependencies.md` | Versions, pure Rust, the choices already made, the profile of a development build |
-| `tests.md` | One binary per crate, what keeps the tests fast |
+| `tests.md` | One binary per crate, what keeps the tests fast, fuzzing |
 | `moonraker-api.md` | Compatibility: names, shapes, codes, where the reference is |
 | `server.md` | Registry, components, connections, who may come in, the door to Cloudflare, notices, configuration |
 | `store.md` | Tables, schema, migrations |

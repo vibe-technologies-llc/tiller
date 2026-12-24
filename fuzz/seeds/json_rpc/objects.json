@@ -1,0 +1,1 @@
+{"configfile":{"settings":{"bed_mesh":{"mesh_min":[10,10],"mesh_max":[200,200],"probe_count":[5,5]},"extruder":{"max_temp":280}}},"print_stats":{"state":"printing","filename":"a.gcode"},"exclude_object":{"objects":[{"name":"A"}],"excluded_objects":[]},"heaters":{"available_heaters":["extruder"]}}

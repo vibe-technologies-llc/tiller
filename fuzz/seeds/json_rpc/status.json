@@ -1,0 +1,1 @@
+{"jsonrpc":"2.0","method":"notify_status_update","params":[{"toolhead":{"position":[1.5,2,0.2,7],"homed_axes":"xyz"},"extruder":{"temperature":210.1,"target":210},"bed_mesh":{"probed_matrix":[[0.1,-0.1],[0,0.2]],"mesh_min":[0,0],"mesh_max":[200,200]}},12.5]}

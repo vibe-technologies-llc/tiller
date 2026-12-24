@@ -28,3 +28,7 @@ rustc-ice-*.txt
 .claude/settings.local.json
 .claude/worktrees/
 __pycache__/
+
+/fuzz/artifacts/
+/fuzz/corpus/
+/fuzz/coverage/

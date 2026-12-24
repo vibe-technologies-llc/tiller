@@ -24,6 +24,7 @@ Klipper's configuration is the owner's. `tillerd` says how it stands and, asked 
 - **Klipper's files are read as Klipper reads them** (`klipper_config/`): `configparser` with Klipper's own ways of cutting
   comments, values that go on, `[include]` with Python's `glob`, relative to the file that includes. It was compared with Klipper's
   `configfile.py` over thousands of random files. Bytes that are no UTF-8 are a fault that is told.
+  The first hundred faults are told, then that there are more: every one becomes a note in the app, and a file of junk has one per line.
 - **What cannot be read is never taken for missing.** An include that leads outside, is refused or too large hides sections
   (`ConfigFault::hides_sections`). Then `configfile.config`, what Klipper loaded, tells what is there; without Klipper it is
   `out_of_sight` and nothing is offered. An include that is merely not there hides nothing, and Klipper does not start with it.

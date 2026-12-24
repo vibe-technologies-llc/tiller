@@ -385,6 +385,26 @@ fn a_file_that_cannot_be_read_is_never_taken_for_one_that_lacks_something() {
 }
 
 #[test]
+fn of_countless_mistakes_the_first_are_told_and_a_file_left_unread_still_counts() {
+    let junk = "junk\n".repeat(200_000);
+    let wrong = Folder::of(&[(MAIN, &junk)]).look();
+    let blind = Folder::of(&[(MAIN, &format!("{junk}[include /etc/more.cfg]\n"))]).look();
+
+    assert_eq!(wrong.notes.len(), 101);
+    assert_eq!(
+        wrong.notes[0],
+        "line 1 of printer.cfg belongs to no section, so Klipper does not start."
+    );
+    assert_eq!(
+        wrong.notes[100],
+        "more than 100 things are wrong in the configuration, and the rest is not listed."
+    );
+    assert_eq!(state(&wrong), MacrosState::Missing);
+    assert_eq!(blind.notes, wrong.notes);
+    assert_eq!(state(&blind), MacrosState::OutOfSight);
+}
+
+#[test]
 fn what_cannot_be_changed_is_refused_even_when_it_is_asked_for() {
     let mut folder = Folder::of(&[(MAIN, "[printer]\n")]);
 

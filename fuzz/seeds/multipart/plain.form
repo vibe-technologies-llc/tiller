@@ -1,0 +1,12 @@
+multipart/form-data; boundary=XX
+--XX
+Content-Disposition: form-data; name="root"
+
+gcodes
+--XX
+Content-Disposition: form-data; name="file"; filename="a.gcode"
+Content-Type: application/octet-stream
+
+G28
+
+--XX--

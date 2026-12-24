@@ -1,0 +1,1 @@
+{"jsonrpc":"2.0","method":"printer.objects.query","params":{"objects":{"toolhead":null}},"id":5}

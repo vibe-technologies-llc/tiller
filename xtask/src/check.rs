@@ -18,14 +18,23 @@ const TOOLS: [&str; 7] = [
     "xtask/bindings,tiller-bindgen/cli",
 ];
 
+const FUZZ: [&str; 4] = [
+    "clippy",
+    "--manifest-path",
+    "fuzz/Cargo.toml",
+    "--all-targets",
+];
+
 pub fn check() -> Result<(), XtaskError> {
     look_for_comments(&[])?;
     run("rust-formatter", &["--check", "."])?;
+    run("rust-formatter", &["--check", "fuzz"])?;
 
     let native = ["clippy", "--workspace", "--all-targets"];
 
     run("cargo", &[&native[..], &DENY_WARNINGS].concat())?;
     run("cargo", &[&WEB[..], &DENY_WARNINGS].concat())?;
     run("cargo", &[&TOOLS[..], &DENY_WARNINGS].concat())?;
+    run("cargo", &[&FUZZ[..], &DENY_WARNINGS].concat())?;
     run("cargo", &["nextest", "run", "--workspace"])
 }

@@ -1,0 +1,7 @@
+;MESH:a.stl
+G1 X1 Y1 E1
+====
+;MESH:NONMESH
+;LAYER:4
+====
+;TIME_ELAPSED:3.5

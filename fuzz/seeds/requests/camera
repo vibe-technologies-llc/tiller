@@ -1,0 +1,3 @@
+application/json
+/webcam/?action=snapshot&token=abc
+{}

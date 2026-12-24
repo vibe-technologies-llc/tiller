@@ -1,0 +1,1 @@
+[{"jsonrpc":"2.0","method":"server.info","id":1},{"jsonrpc":"2.0","method":"server.files.list","params":{"root":"gcodes"},"id":"b"},{"jsonrpc":"2.0","method":"server.info"},1]

@@ -1,0 +1,1 @@
+{"jsonrpc":"2.0","method":"server.files.get_directory","params":{"path":"gcodes","extended":true},"id":3}

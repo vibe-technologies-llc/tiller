@@ -462,6 +462,16 @@ mod tests {
     }
 
     #[test]
+    fn a_theme_whose_file_could_not_be_read_again_is_not_written() {
+        let theme = Theme {
+            name: "\u{1}".repeat(Theme::LARGEST_FILE / 2),
+            ..default_theme()
+        };
+
+        assert!(matches!(theme.to_toml(), Err(ThemeError::TooLarge { .. })));
+    }
+
+    #[test]
     fn a_colour_that_is_not_one_is_refused() {
         for text in ["4c9dff", "#4c9df", "#+c9dff", "#4c9dfff", ""] {
             assert!(text.parse::<Colour>().is_err(), "{text}");

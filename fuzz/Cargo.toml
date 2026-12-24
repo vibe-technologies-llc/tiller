@@ -1,0 +1,188 @@
+[package]
+name = "tiller-fuzz"
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-only"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[workspace]
+
+[dependencies]
+axum = { version = "0.8.9", default-features = false }
+base64 = { version = "0.23.1", default-features = false, features = ["alloc"] }
+cap = "0.1.2"
+futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
+libfuzzer-sys = "0.4.13"
+parking_lot = "0.13.0"
+percent-encoding = "2.3.2"
+serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
+tiller-client.path = "../crates/tiller-client"
+tiller-config.path = "../crates/tiller-config"
+tiller-files.path = "../crates/tiller-files"
+tiller-firmware.path = "../crates/tiller-firmware"
+tiller-gcode = { path = "../crates/tiller-gcode", features = ["rendering"] }
+tiller-klippy.path = "../crates/tiller-klippy"
+tiller-machine.path = "../crates/tiller-machine"
+tiller-macros.path = "../crates/tiller-macros"
+tiller-protocol.path = "../crates/tiller-protocol"
+tiller-server.path = "../crates/tiller-server"
+tiller-theme.path = "../crates/tiller-theme"
+tokio = { version = "1.55.0", default-features = false, features = ["test-util"] }
+tower-service = "0.3.3"
+
+[lints.rust]
+unsafe_code = "deny"
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(fuzzing)"] }
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+must_use_candidate = "allow"
+
+[profile.release]
+debug = "line-tables-only"
+
+[[bin]]
+name = "colouring"
+path = "fuzz_targets/colouring.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "file_check"
+path = "fuzz_targets/file_check.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "formatting"
+path = "fuzz_targets/formatting.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "json_rpc"
+path = "fuzz_targets/json_rpc.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "klipper_config"
+path = "fuzz_targets/klipper_config.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "klippy_frames"
+path = "fuzz_targets/klippy_frames.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "klippy_messages"
+path = "fuzz_targets/klippy_messages.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "later_parts"
+path = "fuzz_targets/later_parts.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "macro_check"
+path = "fuzz_targets/macro_check.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "macro_setup"
+path = "fuzz_targets/macro_setup.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "metadata"
+path = "fuzz_targets/metadata.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "multipart"
+path = "fuzz_targets/multipart.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "object_labels"
+path = "fuzz_targets/object_labels.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "paths"
+path = "fuzz_targets/paths.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "requests"
+path = "fuzz_targets/requests.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "rpc_batches"
+path = "fuzz_targets/rpc_batches.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "searching"
+path = "fuzz_targets/searching.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "themes"
+path = "fuzz_targets/themes.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "thumbnails"
+path = "fuzz_targets/thumbnails.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "toolpaths"
+path = "fuzz_targets/toolpaths.rs"
+test = false
+doc = false
+bench = false

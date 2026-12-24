@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use super::{
     folder::ConfigFolder,
     pattern::{Pattern, is_magic, is_matched},
@@ -7,6 +9,7 @@ use super::{
 use crate::ConfigFault;
 
 const MOST_FILES: usize = 512;
+const MOST_FAULTS: usize = 100;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReadFile {
@@ -31,8 +34,9 @@ pub struct WholeConfig {
     pub files: Vec<ReadFile>,
     pub sections: Vec<FoundSection>,
     pub faults: Vec<ConfigFault>,
-    included: Vec<Pattern>,
+    included: HashSet<Pattern>,
     read: usize,
+    misses_sections: bool,
 }
 
 impl WholeConfig {
@@ -48,7 +52,7 @@ impl WholeConfig {
     }
 
     pub fn has_seen_everything(&self) -> bool {
-        !self.faults.iter().any(ConfigFault::hides_sections)
+        !self.misses_sections
     }
 
     pub fn includes(&self, path: &str) -> bool {
@@ -226,15 +230,21 @@ impl WholeConfig {
     }
 
     fn note(&mut self, pattern: Pattern) {
-        if !self.included.contains(&pattern) {
-            self.included.push(pattern);
-        }
+        self.included.insert(pattern);
     }
 
     fn fault(&mut self, fault: ConfigFault) {
-        if !self.faults.contains(&fault) {
-            self.faults.push(fault);
+        self.misses_sections |= fault.hides_sections();
+
+        if self.faults.len() > MOST_FAULTS || self.faults.contains(&fault) {
+            return;
         }
+
+        self.faults.push(if self.faults.len() == MOST_FAULTS {
+            ConfigFault::TooManyFaults { limit: MOST_FAULTS }
+        } else {
+            fault
+        });
     }
 }
 

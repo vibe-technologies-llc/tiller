@@ -398,19 +398,18 @@ fn stem(word: &str) -> String {
         .find(|short| short.chars().count() >= SHORTEST_STEM)
         .unwrap_or(word);
 
-    let mut letters = short.chars().rev();
+    let mut letters = short.chars();
 
-    let doubled = letters.next() == letters.next()
+    let last = letters.next_back();
+    let without_the_last = letters.as_str();
+
+    let doubled = last == letters.next_back()
         && short.len() < word.len()
         && short.chars().count() > SHORTEST_STEM
         && !short.ends_with("ss")
         && !short.ends_with("ll");
 
-    if doubled {
-        short[..short.len() - 1].to_owned()
-    } else {
-        short.to_owned()
-    }
+    if doubled { without_the_last } else { short }.to_owned()
 }
 
 fn likeness(asked: &str, known: &str) -> Option<u32> {

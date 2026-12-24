@@ -1,0 +1,12 @@
+multipart/form-data; boundary=q
+before
+--q
+content-disposition: form-data; name=root
+
+config
+--q
+content-disposition: form-data; name=file; filename*=UTF-8''c%C3%A4.cfg
+
+[printer]
+--q--
+after

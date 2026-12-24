@@ -87,18 +87,28 @@ impl Theme {
     pub const LARGEST_FILE: usize = 16 * 1024;
 
     pub fn from_toml(text: &str) -> Result<Self, ThemeError> {
-        if text.len() > Self::LARGEST_FILE {
-            return Err(ThemeError::TooLarge {
-                found: text.len(),
-                most: Self::LARGEST_FILE,
-            });
-        }
+        Self::refuse_if_too_large(text)?;
 
         Ok(toml::from_str(text)?)
     }
 
     pub fn to_toml(&self) -> Result<String, ThemeError> {
-        Ok(toml::to_string(self)?)
+        let written = toml::to_string(self)?;
+
+        Self::refuse_if_too_large(&written)?;
+
+        Ok(written)
+    }
+
+    fn refuse_if_too_large(file: &str) -> Result<(), ThemeError> {
+        if file.len() > Self::LARGEST_FILE {
+            return Err(ThemeError::TooLarge {
+                found: file.len(),
+                most: Self::LARGEST_FILE,
+            });
+        }
+
+        Ok(())
     }
 
     pub fn css_variables(&self) -> String {

@@ -16,6 +16,8 @@ pub enum ConfigFault {
     NotText(String),
     #[error("more than {limit} files belong to the configuration, and the rest was not read")]
     TooManyFiles { limit: usize },
+    #[error("more than {limit} things are wrong in the configuration, and the rest is not listed")]
+    TooManyFaults { limit: usize },
     #[error("line {line} of {file} belongs to no section, so Klipper does not start")]
     OutsideOfSections { file: String, line: usize },
     #[error("line {line} of {file} is an option without a value, so Klipper does not start")]

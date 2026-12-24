@@ -1,0 +1,18 @@
+multipart/form-data; boundary="a b"
+--a b
+Content-Disposition: form-data; name="path"
+
+sub/deeper
+--a b
+Content-Disposition: form-data; name="checksum"
+
+00
+--a b
+Content-Disposition: form-data; name="print"
+
+false
+--a b
+Content-Disposition: form-data; name="file"; filename="../b.gcode"
+
+G1 X1
+--a b--

@@ -160,6 +160,15 @@ fn nothing_is_found_for_nothing() {
     }
 }
 
+#[test]
+fn a_doubled_letter_of_any_alphabet_is_taken_off_whole() {
+    assert_eq!(names(&REFERENCE, "aaééing", 5), [""; 0]);
+    assert_eq!(
+        names(&REFERENCE, "stopping", 1),
+        names(&REFERENCE, "stop", 1)
+    );
+}
+
 proptest! {
     #[test]
     fn any_words_find_the_same_every_time_and_no_more_than_asked_for(

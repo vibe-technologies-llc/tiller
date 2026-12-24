@@ -289,5 +289,8 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   for them. **Done when** CI runs its tests on both.
 - **[S] On a Pi.** Memory and load of `tillerd` during a print on a Raspberry Pi 3.
   **Done when** the numbers are in the README and lower than Moonraker's.
-- **[M] Fuzz what comes from outside.** Socket frames, JSON-RPC, G-code, thumbnails,
-  `RelativePath`, themes. **Done when** each target runs for ten minutes clean.
+- **[S] Ten minutes of fuzzing for each target.** The twenty targets of `fuzz/` have run for a hundred seconds at a time at
+  most, and what they found is mended. `file_check`, `later_parts`, `macro_setup`, `searching` and `toolpaths` manage few inputs a second.
+  **Done when** each has run for ten minutes clean, as `.claude/rules/tests.md` says.
+- **[S] Fuzz what no target reaches yet.** `.ufp` and `.3mf` packages, the `Session` of the apps, the reader of `moonraker.conf`,
+  the addresses of cameras. **Done when** each has a target that ran for ten minutes clean.
