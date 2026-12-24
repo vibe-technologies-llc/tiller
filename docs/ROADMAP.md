@@ -109,6 +109,11 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[S] The settings at a real Moonraker.** Themes, presets and units, and taking over the presets of Mainsail and Fluidd, have only met
   `tillerd`'s database and a scripted one. **Done when**, with the owner present, a theme and a preset kept in one app are there in the
   other at a stock Moonraker, and the presets of a Mainsail and a Fluidd in use are read right.
+- **[S] A printer's theme changed elsewhere.** An open desktop app was seen to keep the old theme of a printer after the website had
+  changed it, until it was started again. **Done when** a test changes it beside an open app of either kind and the app follows, or a
+  rule says why not.
+- **[S] The page of parts on a phone.** The website's page of parts, `cargo xtask web debug`, is wider than a phone because of its card of
+  files. **Done when** it does not scroll sideways at 360 pixels, and neither does the files page itself.
 - **[S] A printer that moved.** The desktop app keeps the IP address it found a printer under, and a router may give that to another. The
   `uuid` in the announcement tells it again. **Done when** a saved printer announced under a new address is offered as the same one,
   and never changed without a press.
@@ -208,11 +213,6 @@ what has to land first. Sections are in the order to work through them, and so a
   `on` forgets a `timer` still running, what a pin does when `tillerd` ends on a Raspberry Pi 4 and 5, and whether the names of
   its chips are the documented ones. **Done when**, with the owner present, a plug and a relay on a pin each follow a print and
   `docs/power.md` says what a pin does.
-- **[M] Updates in the apps.** `tillerd` updates (`updates.md`), and only other clients show it. On the Machine page of both apps: every updater with
-  its version and what is new, the commits to read before a press, dirty and diverged told in words, forward, back, both recoveries with what
-  `tiller.updates.recovery` says is thrown away in the question, all of them asked about, and the steps followed as they come
-  (`notify_update_response`, `notify_update_refreshed`, which the session passes over today). Against a stock Moonraker too, which has no such question.
-  **Done when** both apps bring a repository of a test forward and back and show a step that failed.
 - **[M] [decision] Rights to install packages of the system.** They are listed and not installed: the unit has `NoNewPrivileges`, and the polkit rule
   allows nothing of PackageKit's. Recommended: a second rule the owner copies into place by hand, allowing `org.freedesktop.packagekit.system-update` and
   `system-sources-refresh` to `tillerd@<user>` alone, and `UpdatePackages` with only trusted ones. It installs signed updates of configured sources and nothing

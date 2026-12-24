@@ -185,6 +185,10 @@ browser has every control someone in the native app has.
   low, is told on the page and not marked.
 - The log files come from the file store (`logs`); no app shows the inside of one.
 
+# Updates
+
+`updates.md`, "In the apps".
+
 # Setting up Klipper
 
 - **No page of its own in `Page::ALL`**: it is opened from a card on the page of the machine, which is always there, and from a hint on

@@ -346,6 +346,14 @@ impl Connection {
         self.link.read_timelapse_again();
     }
 
+    pub fn read_updates(&self) {
+        self.link.read_updates();
+    }
+
+    pub fn read_updates_again(&self) {
+        self.link.read_updates_again();
+    }
+
     pub fn film_was_measured(&self, probe: FilmProbe) {
         self.link.film_was_measured(probe);
     }
@@ -380,6 +388,7 @@ impl Connection {
         self.link.look_at_the_setup_again();
         self.link.look_at_the_computer_again();
         self.link.look_at_the_timelapse_again();
+        self.link.look_at_the_updates_again();
     }
 
     pub fn close_and_wait(&self) {

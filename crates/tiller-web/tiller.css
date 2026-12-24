@@ -2866,6 +2866,90 @@ button.row:hover {
   justify-content: end;
 }
 
+.updates {
+  gap: 16px;
+}
+
+.update-said {
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+.update-run {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.update-run[hidden] {
+  display: none;
+}
+
+.updates .machine-row-text {
+  flex-basis: 120px;
+}
+
+.updates .machine-row-deeds {
+  margin-left: auto;
+}
+
+.update-steps {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--ground);
+  font-size: 13px;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.update-details {
+  display: grid;
+  flex: 1 0 100%;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 4px 0 8px 14px;
+  border-left: 2px solid var(--border);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.update-commits {
+  display: grid;
+  gap: 10px;
+}
+
+.update-commits > li {
+  display: flex;
+  gap: 4px 12px;
+  align-items: baseline;
+}
+
+.update-commit {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.update-commit-sign {
+  flex: none;
+  color: var(--muted);
+  font-family: "Lilex", monospace;
+}
+
+.update-tag {
+  flex: none;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--muted);
+}
+
 .themes {
   display: grid;
   gap: 4px;

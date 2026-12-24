@@ -276,6 +276,10 @@ async fn klipper_in(client: &mut Client) -> Value {
     client.ask(STATUS, json!({})).await.unwrap()["version_info"]["klipper"].take()
 }
 
+async fn warnings_of_the_server(client: &mut Client) -> String {
+    client.ask("server.info", json!({})).await.unwrap()["warnings"].to_string()
+}
+
 async fn is_looked_at(client: &mut Client) {
     while klipper_in(client).await["repo_detected"] != true {
         sleep(BETWEEN_LOOKS).await;
@@ -606,7 +610,13 @@ async fn an_update_cut_short_waits_for_the_end_of_a_print_and_is_told_meanwhile(
 
     let told = klipper_in(&mut client).await["warnings"].to_string();
 
+    let to_every_app = warnings_of_the_server(&mut client).await;
+
     assert!(told.contains("once nothing prints"), "{told}");
+    assert!(
+        to_every_app.contains("klipper: An update was cut short"),
+        "{to_every_app}"
+    );
 
     until("the print", async || {
         tillerd
@@ -634,6 +644,14 @@ async fn an_update_cut_short_waits_for_the_end_of_a_print_and_is_told_meanwhile(
     })
     .await;
     until("the update undone", async || place.program() == "one").await;
+    until("the end of the warning", async || {
+        let mut client = tillerd.client().await;
+
+        !warnings_of_the_server(&mut client)
+            .await
+            .contains("An update was cut short")
+    })
+    .await;
 }
 
 #[tokio::test]
@@ -717,7 +735,12 @@ async fn neither_a_print_nor_another_update_begins_while_one_runs() {
         );
     }
 
-    assert_eq!(client.ask(STATUS, json!({})).await.unwrap()["busy"], true);
+    let status = client.ask(STATUS, json!({})).await.unwrap();
+    let warnings = warnings_of_the_server(&mut client).await;
+
+    assert_eq!(status["busy"], true);
+    assert_eq!(status["version_info"]["klipper"]["warnings"], json!([]));
+    assert!(!warnings.contains("cut short"), "{warnings}");
     assert!(
         client
             .ask("printer.emergency_stop", json!({}))

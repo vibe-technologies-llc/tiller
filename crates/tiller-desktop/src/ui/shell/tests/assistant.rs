@@ -230,7 +230,14 @@ fn acted(server: &Server) -> Vec<String> {
 }
 
 fn a_bench_for(cx: &mut TestAppContext, job: &str, allowed: Allowed) -> (Server, Bench, Client) {
-    let server = Server::equipped(job);
+    a_bench_at(cx, Server::equipped(job), allowed)
+}
+
+fn a_bench_at(
+    cx: &mut TestAppContext,
+    server: Server,
+    allowed: Allowed,
+) -> (Server, Bench, Client) {
     let mut bench = Bench::live(cx, &server);
 
     bench.let_in(&server, allowed, true);
@@ -761,6 +768,19 @@ fn every_reading_tool_answers_and_nothing_is_sent_by_it(cx: &mut TestAppContext)
     assert!(explained["data"]["lines"][0]["means"]["summary"].is_string());
     assert_ne!(found["data"]["commands"], json!([]));
     assert_eq!(acted(&server), [""; 0]);
+}
+
+#[gpui::test]
+fn what_went_wrong_with_an_update_does_not_reach_it(cx: &mut TestAppContext) {
+    let server = Server::that_updates("standby");
+
+    server.cut_the_update_short();
+
+    let (_server, mut bench, mut client) = a_bench_at(cx, server, Allowed::Reading);
+
+    let state = client.call(&mut bench, "get_printer_state", &json!({}));
+
+    assert_eq!(state["data"]["warnings"], json!(["something is amiss"]));
 }
 
 #[gpui::test]

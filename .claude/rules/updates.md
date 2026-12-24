@@ -10,6 +10,14 @@ paths:
   - "crates/tiller-server/src/updates/**"
   - "crates/tiller-server/src/components/updates.rs"
   - "crates/tiller-server/tests/server/printer/updates.rs"
+  - "crates/tiller-client/src/updates.rs"
+  - "crates/tiller-client/src/updates/**"
+  - "crates/tiller-client/src/session/updating.rs"
+  - "crates/tiller-client/tests/client/updates.rs"
+  - "crates/tiller-web/src/pages/machine/updates.rs"
+  - "crates/tiller-web/src/pages/machine/updates/**"
+  - "crates/tiller-desktop/src/ui/pages/machine/updates.rs"
+  - "crates/tiller-desktop/src/ui/pages/machine/updates/**"
   - "docs/updates.md"
 ---
 
@@ -54,6 +62,9 @@ Git repositories go forward and back. The packages of the system are listed. til
   a write cut short leaves it. Anything else was changed by a person: nothing is touched and it is said (`undo.rs`). So is a branch or commit that is
   neither. A lock Git left behind is removed once no `git` works in the folder.
 - What cannot be undone is given up after a few tries and stands as a warning until an update or a recovery goes well.
+- **An update cut short, given up or recovered in part is among `warnings` of `server.info` too** (`updates::warnings`), so every client's page of the
+  machine says it without having asked for the updates. Nothing else about updates is put there. While something changes none is called cut short,
+  since its row in the store is that of the one under way.
 - **Rolling back is one step**, to where the last update began, while the repository is still where it left it.
 - **Python packages are installed only if their list changed** between the two commits, by the environment's own `python -m pip`. Without
   a known environment such an update is refused before anything moves.
@@ -76,7 +87,9 @@ Git repositories go forward and back. The packages of the system are listed. til
 
 ## Moonraker's shapes
 
-- `configured_type` is `git_repo`, `system` or `zip`. Unknown texts are `?`. KlipperScreen fails on an empty updater, so what is not known is left out: `system` until
+- **The sentences an app reads the end and the state out of are constants of the protocol** (`UpdateResponse`, `GitRepository`), since Moonraker's shapes
+  have no field for them. Reword them there, for the server and the apps at once.
+- `configured_type` is `git_repo`, `system` or `zip`. A stock Moonraker has more: `web` is read beside them, and what nobody knows as `Updater::Other`. Unknown texts are `?`. KlipperScreen fails on an empty updater, so what is not known is left out: `system` until
   it was listed once. `github_*` are null, since no forge is asked about its limits.
 - `moonraker` means tiller, which is shown under `tiller`.
 - `full` updates every other repository first and Klipper last, leaves out what cannot be updated and says so, and ends at the first that fails.
@@ -87,3 +100,24 @@ Git repositories go forward and back. The packages of the system are listed. til
   allows no more, and installing is refused with `PackagesNotPermitted`. Which rights to give is the owner's to decide.
 - **tiller is not updated from here** (`ComesAsAPackage`), as there is no signed release to check a download against. `[updates] tiller_release` names an address that
   answers with a `tag_name`; it is empty, and nobody is asked, until the owner writes one.
+
+## In the apps
+
+- **`Updates` in the session is read once the Machine page wants it** (`Session::read_updates`), kept right by `notify_update_refreshed`, and read again after
+  an end, an answer, a reconnect and when the window or tab comes back. Reading fetches nothing: only `UpdateDeed::Look` does, on a press.
+  Where `server.info` names no `update_manager` the card is left out.
+- **`UpdateDeed` is all that can be done**, behind `Action::Update`, and each one asks a question, looking included. `UpdateReason` greys out what is known to be
+  refused, what lasts before what passes: a repository that was changed says so also during a print. All else comes in the server's words.
+- **A recovery is agreed to only once its question says what is lost.** A press asks `tiller.updates.recovery` anew, the question stands provisional until
+  the answer came, and `Session::refuses_a_yes` holds the yes back, in the dialog and in `press`. If `tillerd` cannot tell, the question says why
+  and a yes counts, or a damaged repository could never be recovered. A stock Moonraker is not asked, and the question says that it cannot tell.
+- **`Run` follows the steps by `application` and `proc_id`**, whoever began them. Its end is read out of the last message (`Ending`): well, failed, undone, not
+  undone, recovered in part. An answer to our own call ends it only if no last step came. Its end is told quietly on every page.
+- **After a lost link nothing is guessed.** The run stands as out of sight until a step comes or the status says that the server is not busy, and then its end is "not heard".
+  Our own call counts as lost and is never sent again. While the server is busy with something unseen the status is read every five seconds.
+- **Steps have a topic of their own** (`Topic::UpdateSteps`), so a line that comes draws the run and not the rows. The last twelve lines are kept, a download in one.
+- **An update that waits marks nothing in the navigation.** Something is nearly always newer, a mark that is always there is read by nobody, and pressing it
+  is no duty. Only what went wrong marks, by the warnings of `server.info`. A stock Moonraker tells nothing there, so with it the row alone says so.
+- **Beside a stock Moonraker the questions say what it does differently**: a failed step is not undone, commits of one's own are thrown away by an update and changes by
+  going back, the folder is deleted by a hard recovery. `web`, `zip` and unknown kinds go forward as it does them, and back where it tells a way.
+- **Whatever comes out of a repository goes through `readable()`** and is drawn as text only.

@@ -2,7 +2,8 @@ use std::fmt;
 
 use super::Axis;
 use crate::{
-    Channel, MeshMisfit, QueueReason, SettingsReason, SetupReason, TimelapseReason, Warmth, format,
+    Channel, MeshMisfit, QueueReason, SettingsReason, SetupReason, TimelapseReason, UpdateReason,
+    Warmth, format,
 };
 
 #[derive(Clone, Debug, PartialEq)]
@@ -75,6 +76,7 @@ pub enum Reason {
     Setup(SetupReason),
     Timelapse(TimelapseReason),
     Settings(SettingsReason),
+    Update(UpdateReason),
 }
 
 impl Offer {
@@ -185,6 +187,7 @@ impl fmt::Display for Reason {
             Self::Setup(reason) => return reason.fmt(formatter),
             Self::Timelapse(reason) => return reason.fmt(formatter),
             Self::Settings(reason) => return reason.fmt(formatter),
+            Self::Update(reason) => return reason.fmt(formatter),
             Self::NoSuchFile(name) => return write!(formatter, "{name} is not there anymore"),
             Self::NameTaken(name) => return write!(formatter, "There is a {name} here already"),
             Self::UnfitName(name) => return write!(formatter, "{name:?} cannot be a name"),

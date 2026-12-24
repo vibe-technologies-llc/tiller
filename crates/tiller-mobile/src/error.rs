@@ -37,4 +37,6 @@ pub enum MobileError {
     PresetsNotBuilt { label: String },
     #[error("The phone apps have no settings page yet, so “{label}” does nothing here.")]
     SettingsNotBuilt { label: String },
+    #[error("The phone apps have no page of updates yet, so “{label}” does nothing here.")]
+    UpdatesNotBuilt { label: String },
 }

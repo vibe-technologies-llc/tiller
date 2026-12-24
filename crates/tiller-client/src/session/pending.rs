@@ -4,7 +4,7 @@ use tiller_protocol::{Call, calls::timelapse::RenderTimelapse};
 
 use super::keeping::Keeping;
 use crate::{
-    MachineDeed,
+    MachineDeed, UpdateDeed,
     files::FileReading,
     machine::ComputerReading,
     queue::{QueueErrand, QueueReading},
@@ -12,6 +12,7 @@ use crate::{
     setup::SetupReading,
     ticket::Settle,
     timelapse::TimelapseReading,
+    updates::UpdatesReading,
 };
 
 pub enum Pending {
@@ -48,6 +49,10 @@ pub enum Pending {
         caller: Box<dyn Settle>,
     },
     TimelapseSettings,
+    Update {
+        deed: UpdateDeed,
+        caller: Box<dyn Settle>,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -81,6 +86,7 @@ pub enum Step {
     Setup(SetupReading),
     Computer(ComputerReading),
     Timelapse(TimelapseReading),
+    Updates(UpdatesReading),
 }
 
 impl Step {
@@ -98,6 +104,7 @@ impl Step {
                 | Self::Setup(_)
                 | Self::Computer(_)
                 | Self::Timelapse(_)
+                | Self::Updates(_)
         )
     }
 }

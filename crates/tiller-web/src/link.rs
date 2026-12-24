@@ -298,6 +298,14 @@ impl Link {
         self.turn(|line| line.session.read_timelapse_again());
     }
 
+    pub fn read_updates(self) {
+        self.turn(|line| line.session.read_updates());
+    }
+
+    pub fn read_updates_again(self) {
+        self.turn(|line| line.session.read_updates_again());
+    }
+
     pub fn film_was_measured(self, probe: FilmProbe) {
         self.turn(|line| line.session.film_was_measured(probe));
     }
@@ -336,6 +344,7 @@ impl Link {
             line.session.look_at_the_setup_again();
             line.session.look_at_the_computer_again();
             line.session.look_at_the_timelapse_again();
+            line.session.look_at_the_updates_again();
 
             if line.keeper.doubted(uptime()) == Some(Duty::Probe) {
                 line.probe();

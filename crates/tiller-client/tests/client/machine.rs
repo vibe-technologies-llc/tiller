@@ -706,6 +706,29 @@ fn a_farewell_that_came_to_nothing_is_forgotten() {
 }
 
 #[test]
+fn what_the_host_runs_inside_is_told_only_where_it_is_known() {
+    let told = |kind: &str, name: &str| {
+        let mut host = Bench::new();
+
+        host.system["virtualization"] = json!({"virt_type": kind, "virt_identifier": name});
+
+        Section::about_the_computer(&host.open().session, |_| 0)
+            .unwrap()
+            .facts
+            .into_iter()
+            .find_map(|(label, value)| (label == "Runs inside").then_some(value))
+    };
+
+    assert_eq!(told("unknown", "unknown"), None);
+    assert_eq!(told("none", "none"), None);
+    assert_eq!(told("container", "unknown").as_deref(), Some("container"));
+    assert_eq!(
+        told("container", "docker").as_deref(),
+        Some("docker, a container")
+    );
+}
+
+#[test]
 fn a_server_inside_a_container_offers_no_power_over_the_computer_around_it() {
     let mut inside = Bench::new();
 

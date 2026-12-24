@@ -5,6 +5,7 @@ mod queue;
 mod settings;
 mod setup;
 mod timelapse;
+mod updates;
 mod viewers;
 
 use gpui::{
@@ -697,6 +698,7 @@ impl Render for Showcase {
             .child(queue::queue(skin))
             .child(setup::setup(self.changed_lines.clone()))
             .child(machine::machine(skin))
+            .child(updates::updates(skin))
             .child(timelapse::timelapse(skin))
             .children(of_the_settings)
             .child(self.console(cx))

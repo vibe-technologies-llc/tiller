@@ -6,6 +6,7 @@ mod logs;
 mod notes;
 mod power;
 mod services;
+mod updates;
 
 use gpui::{Context, Div, Entity, IntoElement, Render, Window, div, prelude::*, px};
 use tiller_client::{MachineDeed, SetupHead, Topic};
@@ -19,10 +20,15 @@ use self::{
     notes::Notes,
     power::PowerCard,
     services::ServicesCard,
+    updates::UpdatesCard,
 };
 pub use self::{
-    endstops::endstop_list, load::curves, notes::note_line, power::power_line,
+    endstops::endstop_list,
+    load::curves,
+    notes::note_line,
+    power::power_line,
     services::service_line,
+    updates::{run_shown, update_line},
 };
 use super::{
     files::{FilesDesk, Over},
@@ -55,6 +61,7 @@ pub struct Machine {
     versions: Kept<Versions>,
     power: Kept<PowerCard>,
     services: Kept<ServicesCard>,
+    updates: Kept<UpdatesCard>,
     endstops: Kept<EndstopsCard>,
     logs: Kept<LogsCard>,
     devices: Kept<DevicesCard>,
@@ -71,6 +78,7 @@ pub struct CardsDrawn {
     pub computer: usize,
     pub services: usize,
     pub power: usize,
+    pub updates: usize,
 }
 
 struct Buttons<K>(Vec<(K, Entity<ActionButton>)>);
@@ -154,6 +162,7 @@ impl Machine {
 
         connection.read(cx).read_setup();
         connection.read(cx).read_computer();
+        connection.read(cx).read_updates();
 
         let notes = cx.new(|cx| Notes::new(connection, cx));
         let load = cx.new(|cx| LoadCard::new(connection, cx));
@@ -161,6 +170,7 @@ impl Machine {
         let versions = cx.new(|cx| Versions::new(connection, cx));
         let power = cx.new(|cx| PowerCard::new(controls.clone(), cx));
         let services = cx.new(|cx| ServicesCard::new(controls.clone(), cx));
+        let updates = cx.new(|cx| UpdatesCard::new(controls.clone(), cx));
         let endstops = cx.new(|cx| EndstopsCard::new(controls, cx));
         let logs = cx.new(|cx| LogsCard::new(controls, desk, files, cx));
         let devices = cx.new(|cx| DevicesCard::new(controls.clone(), cx));
@@ -175,6 +185,7 @@ impl Machine {
             versions: Kept::new(versions, cx),
             power: Kept::new(power, cx),
             services: Kept::new(services, cx),
+            updates: Kept::new(updates, cx),
             endstops: Kept::new(endstops, cx),
             logs: Kept::new(logs, cx),
             devices: Kept::new(devices, cx),
@@ -196,6 +207,7 @@ impl Machine {
             computer: self.computer.view().read(cx).times_drawn,
             services: self.services.view().read(cx).times_drawn,
             power: self.power.view().read(cx).times_drawn,
+            updates: self.updates.view().read(cx).rows_drawn(cx),
         }
     }
 
@@ -239,6 +251,7 @@ impl Render for Machine {
         let what_it_runs = column()
             .child(with_room_below(setting_up))
             .child(self.services.show(window))
+            .child(self.updates.show(window))
             .child(self.endstops.show(window))
             .child(self.logs.show(window))
             .child(self.devices.show(window));

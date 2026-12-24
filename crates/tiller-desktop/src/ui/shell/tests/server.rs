@@ -15,7 +15,7 @@ use tokio_tungstenite::{accept_async, tungstenite::Message};
 
 use super::{
     held_port::HeldPort, lined_up::LinedUp, pretend_host::PretendHost, pretend_setup::PretendSetup,
-    recorder::Recorder,
+    pretend_updates::PretendUpdates, recorder::Recorder,
 };
 
 pub const KEY: &str = "0f1e2d3c4b5a69788796a5b4c3d2e1f0";
@@ -52,6 +52,7 @@ struct Printer {
     setup: Option<PretendSetup>,
     computer: Option<PretendHost>,
     recorder: Option<Recorder>,
+    updates: Option<PretendUpdates>,
     files: BTreeMap<String, String>,
     changed_at: f64,
     issued: usize,
@@ -170,7 +171,8 @@ impl Printer {
             .as_mut()
             .and_then(|setup| setup.answer(method, params))
             .or_else(|| self.computer.as_mut()?.answer(method, params))
-            .or_else(|| self.recorder.as_mut()?.answer(method, params));
+            .or_else(|| self.recorder.as_mut()?.answer(method, params))
+            .or_else(|| self.updates.as_mut()?.answer(method));
         let result = by_a_part.unwrap_or_else(|| self.result_of(method, request));
 
         json!({"jsonrpc": "2.0", "id": request["id"], "result": result})
@@ -183,7 +185,7 @@ impl Printer {
                 "klippy_state": self.klippy,
                 "moonraker_version": "v0.9.3",
                 "components": self.components(),
-                "warnings": self.computer.as_ref().map_or(&[][..], |_| &["something is amiss"])
+                "warnings": self.warnings()
             }),
             "printer.info" => json!({
                 "state": self.klippy,
@@ -308,6 +310,13 @@ impl Printer {
         }}}})
     }
 
+    fn warnings(&self) -> Vec<&'static str> {
+        let of_the_computer = self.computer.as_ref().map(|_| "something is amiss");
+        let of_the_updates = self.updates.as_ref().and_then(PretendUpdates::warning);
+
+        of_the_computer.into_iter().chain(of_the_updates).collect()
+    }
+
     fn components(&self) -> Vec<&'static str> {
         let of_the_queue: &[&str] = match self.queue {
             Some(_) => &["job_queue", "tiller"],
@@ -319,11 +328,17 @@ impl Printer {
             None => &[],
         };
 
+        let of_the_updates: &[&str] = match self.updates {
+            Some(_) => &[PretendUpdates::PART, "tiller"],
+            None => &[],
+        };
+
         ["history"]
             .into_iter()
             .chain(of_the_queue.iter().copied())
             .chain(self.computer.as_ref().map(|_| "power"))
             .chain(of_the_recorder.iter().copied())
+            .chain(of_the_updates.iter().copied())
             .collect()
     }
 
@@ -499,6 +514,7 @@ impl Server {
             setup: None,
             computer: None,
             recorder: None,
+            updates: None,
             files: BTreeMap::new(),
             changed_at: 1.0,
             issued: 0,
@@ -620,6 +636,19 @@ impl Server {
         server.printer.lock().computer = Some(PretendHost::default());
         server.keep("logs/klippy.log", "Klipper wrote this");
         server
+    }
+
+    pub fn that_updates(job: &str) -> Self {
+        let server = Self::on_a_computer(job);
+
+        server.printer.lock().updates = Some(PretendUpdates::with_two_commits_to_come());
+        server
+    }
+
+    pub fn cut_the_update_short(&self) {
+        if let Some(updates) = &mut self.printer.lock().updates {
+            updates.were_cut_short = true;
+        }
     }
 
     pub fn change_the_setup(&self, change: impl FnOnce(&mut PretendSetup)) {

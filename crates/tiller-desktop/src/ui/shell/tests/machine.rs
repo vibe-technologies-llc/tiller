@@ -45,7 +45,7 @@ impl Bench {
         })
     }
 
-    fn cards_drawn(&self) -> CardsDrawn {
+    pub(super) fn cards_drawn(&self) -> CardsDrawn {
         let machine = self.machine();
 
         self.window.read(|cx| machine.read(cx).draws(cx))

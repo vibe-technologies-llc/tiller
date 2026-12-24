@@ -30,6 +30,8 @@ pub enum Topic {
     Timelapse,
     Settings,
     Units,
+    Updates,
+    UpdateSteps,
 }
 
 #[derive(Clone, Debug)]

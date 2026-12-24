@@ -5,6 +5,7 @@ mod lights_asked;
 mod pending;
 mod setting_up;
 mod timelapse;
+mod updating;
 
 use std::{
     collections::{BTreeMap, HashMap, VecDeque},
@@ -48,7 +49,7 @@ use crate::{
     Action, Answer, CallError, CallId, Changes, Computer, Console, Depth, FilePath, Files,
     KlipperSetup, Klippy, Light, Likeness, Notice, Offer, PriceChange, PrintHistory, PrintQueue,
     Printer, Question, QueueReason, QueueWork, Reach, Reason, SessionError, SessionOptions,
-    Settings, TemperatureHistory, Ticket, Timelapse, Topic, Ways,
+    Settings, TemperatureHistory, Ticket, Timelapse, Topic, Updates, Ways,
     action::Order,
     console::Origin,
     file_check::AskedCheck,
@@ -130,6 +131,7 @@ pub struct Session {
     computer: Computer,
     timelapse: Timelapse,
     settings: Settings,
+    updates: Updates,
     typed: HashMap<i64, u64>,
     help: BTreeMap<String, String>,
     serves_no_checks: bool,
@@ -245,6 +247,7 @@ impl Session {
             computer: Computer::default(),
             timelapse: Timelapse::default(),
             settings: Settings::default(),
+            updates: Updates::default(),
             typed: HashMap::new(),
             help: BTreeMap::new(),
             serves_no_checks: false,
@@ -469,7 +472,8 @@ impl Session {
                 | Pending::Deletion { caller, .. }
                 | Pending::SetUp { caller }
                 | Pending::PutAside { caller }
-                | Pending::Timelapse { caller, .. } => {
+                | Pending::Timelapse { caller, .. }
+                | Pending::Update { caller, .. } => {
                     self.settle(id, caller, Err(CallError::Lost));
                 }
 
@@ -498,6 +502,7 @@ impl Session {
         self.change_the_computer(Computer::lost);
         self.lose_the_timelapse();
         self.settings.lost();
+        self.change_updates(Updates::lost);
 
         self.enter(Phase::Offline);
         self.lose_klipper();
@@ -520,6 +525,8 @@ impl Session {
         if self.retry.is_some_and(|retry| retry.is_due(now)) {
             self.look_again();
         }
+
+        self.follow_what_is_unknown_about_the_updates();
     }
 
     pub fn next_tick(&self) -> Option<Duration> {
@@ -529,7 +536,12 @@ impl Session {
             _ => None,
         };
 
-        retry.into_iter().chain(reading).min()
+        let updates = match self.phase {
+            Phase::Waiting | Phase::Live => self.updates.next_look(),
+            _ => None,
+        };
+
+        retry.into_iter().chain(reading).chain(updates).min()
     }
 
     pub fn next_frame(&mut self) -> Option<String> {
@@ -568,6 +580,7 @@ impl Session {
             Action::Machine(deed) => deed.offer(self),
             Action::Timelapse(deed) => deed.offer(self),
             Action::Settings(deed) => deed.offer(self),
+            Action::Update(deed) => deed.offer(self),
             _ => action.offer(self.phase, &self.printer),
         }
     }
@@ -583,6 +596,7 @@ impl Session {
 
             Offer::Ask(question) if agreed_to != Some(&question) => {
                 self.look_up_the_check(action);
+                self.ask_what_is_lost(action);
 
                 let question = self.offer(action).question().cloned().unwrap_or(question);
 
@@ -590,6 +604,10 @@ impl Session {
             }
 
             Offer::Ask(_) | Offer::Ready => {}
+        }
+
+        if let Some(reason) = self.refuses_a_yes(action) {
+            return Err(SessionError::NotOffered(reason));
         }
 
         match action
@@ -643,6 +661,7 @@ impl Session {
                 self.keep(Drawer::Settings, writes)
             }
 
+            Order::Update(deed) => self.work_on_the_updates(deed),
             Order::RestartKlipper => self.call(&RestartKlipper {}),
             Order::RestartFirmware => self.call(&RestartFirmware {}),
             Order::SaveConfig(save) if self.has_component(TILLER) => self.call(&save),
@@ -1013,6 +1032,7 @@ impl Session {
             self.change_setup(KlipperSetup::try_again);
             self.change_the_computer(Computer::try_again);
             self.change_timelapse(Timelapse::try_again);
+            self.change_updates(Updates::try_again);
         }
 
         self.read_the_history();
@@ -1022,6 +1042,7 @@ impl Session {
         self.read_the_computer();
         self.read_the_timelapse();
         self.read_the_settings();
+        self.read_the_updates();
     }
 
     fn change_files<T>(&mut self, change: impl FnOnce(&mut Files) -> T) -> T {
@@ -1277,6 +1298,10 @@ impl Session {
                 self.a_timelapse_deed_was_answered(id, caller, response.into_result());
             }
 
+            Some(Pending::Update { deed, caller }) => {
+                self.an_update_was_answered(id, &deed, caller, response.into_result());
+            }
+
             Some(Pending::Own(step)) => self.took(step, response.into_result()),
             None => {}
         }
@@ -1439,6 +1464,8 @@ impl Session {
             Notification::ProcStatUpdate { stats } => self.heard_of_the_load(&stats),
 
             Notification::Timelapse { event } => self.heard_of_the_timelapse(event),
+            Notification::UpdateResponded { response } => self.heard_of_an_update(&response),
+            Notification::UpdatesRefreshed { status } => self.heard_of_the_updates(*status),
             Notification::WebcamsChanged { list } => self.heard_of_the_cameras(&list.webcams),
 
             Notification::SensorsChanged { .. }
@@ -1450,8 +1477,6 @@ impl Session {
             | Notification::AnnouncementsChanged { .. }
             | Notification::AnnouncementDismissed { .. }
             | Notification::AnnouncementWoke { .. }
-            | Notification::UpdateResponded { .. }
-            | Notification::UpdatesRefreshed { .. }
             | Notification::Unrecognised { .. } => {}
         }
     }
@@ -1505,6 +1530,7 @@ impl Session {
             Step::Setup(reading) => self.took_the_setup(reading, answer),
             Step::Computer(reading) => self.took_the_computer(reading, answer),
             Step::Timelapse(reading) => self.took_the_timelapse(reading, answer),
+            Step::Updates(reading) => self.took_the_updates(&reading, answer),
 
             Step::Prints => self.took_a_page_of_prints(answer),
 

@@ -238,7 +238,7 @@ fn warnings(state: &State) -> Vec<String> {
     let detached = state
         .branch
         .is_none()
-        .then(|| "Detached HEAD detected".to_owned());
+        .then(|| GitRepository::DETACHED.to_owned());
     let follows_nothing = state
         .branch
         .as_ref()
@@ -249,12 +249,8 @@ fn warnings(state: &State) -> Vec<String> {
                 line(branch, LONGEST_NAME)
             )
         });
-    let dirty = (!state.is_clean()).then(|| {
-        format!(
-            "Repo is dirty.  Detected the following modified files: {}",
-            named(&state.changed)
-        )
-    });
+    let dirty =
+        (!state.is_clean()).then(|| format!("{}{}", GitRepository::DIRTY, named(&state.changed)));
 
     [detached, follows_nothing, dirty]
         .into_iter()
@@ -271,7 +267,8 @@ fn anomalies(state: &State) -> Vec<String> {
     });
     let diverged = (state.ahead > 0).then(|| {
         format!(
-            "Repo has diverged from remote: {} commits are only here",
+            "{}: {} commits are only here",
+            GitRepository::DIVERGED,
             state.ahead
         )
     });

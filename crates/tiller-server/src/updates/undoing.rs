@@ -1,6 +1,7 @@
 use std::convert::Infallible;
 
 use tiller_machine::ToolError;
+use tiller_protocol::calls::updates::GitRepository;
 use tiller_store::{UnfinishedUpdate, UpdateStage};
 use tokio::time::sleep;
 
@@ -147,8 +148,8 @@ pub(crate) async fn undo_what_is_owed(app: &App) -> Infallible {
 
             Err(error) => {
                 let left = format!(
-                    "An update was cut short and could not be undone, so look at it yourself or \
-                     recover it: {}",
+                    "{} and could not be undone, so look at it yourself or recover it: {}",
+                    GitRepository::CUT_SHORT,
                     in_full(&error)
                 );
 

@@ -231,6 +231,20 @@ impl Link {
             .change(|session, _| session.look_at_the_timelapse_again());
     }
 
+    pub fn read_updates(&self) {
+        self.shared.change(|session, _| session.read_updates());
+    }
+
+    pub fn read_updates_again(&self) {
+        self.shared
+            .change(|session, _| session.read_updates_again());
+    }
+
+    pub fn look_at_the_updates_again(&self) {
+        self.shared
+            .change(|session, _| session.look_at_the_updates_again());
+    }
+
     pub fn film_was_measured(&self, probe: FilmProbe) {
         self.shared
             .change(|session, _| session.film_was_measured(probe));

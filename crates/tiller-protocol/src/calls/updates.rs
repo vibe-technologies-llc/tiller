@@ -135,6 +135,9 @@ pub enum Updater {
     System(SystemPackages),
     GitRepo(Box<GitRepository>),
     Zip(Box<ReleasedProgram>),
+    Web(Box<ReleasedProgram>),
+    #[serde(untagged)]
+    Other(Box<ReleasedProgram>),
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
@@ -218,6 +221,28 @@ pub struct UpdateResponse {
     pub complete: bool,
 }
 
+impl UpdateResponse {
+    pub const FINISHED: &str = "Finished";
+    pub const FAILED: &str = "Error: ";
+    pub const AS_IT_WAS_BEFORE: &str = "is as it was before, since it failed";
+    pub const NOT_AS_IT_WAS_BEFORE: &str = "failed and is NOT as it was before yet";
+    pub const RECOVERED_IN_PART: &str = "is recovered, but not all that follows went well";
+}
+
+impl GitRepository {
+    pub const DIRTY: &str = "Repo is dirty.  Detected the following modified files: ";
+    pub const DETACHED: &str = "Detached HEAD detected";
+    pub const DIVERGED: &str = "Repo has diverged from remote";
+    pub const CUT_SHORT: &str = "An update was cut short";
+    pub const RECOVERED_IN_PART: &str = "It was recovered, but not all that follows went well";
+
+    pub fn went_wrong_in(warning: &str) -> bool {
+        [Self::CUT_SHORT, Self::RECOVERED_IN_PART]
+            .into_iter()
+            .any(|sign| warning.contains(sign))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -283,5 +308,41 @@ mod tests {
         let read: UpdateStatus = serde_json::from_value(documented.clone()).unwrap();
 
         assert_eq!(serde_json::to_value(read).unwrap(), documented);
+    }
+
+    #[test]
+    fn the_kinds_of_a_stock_moonraker_are_read_also_those_nobody_here_knows() {
+        let program = |kind: &str| {
+            json!({
+                "configured_type": kind,
+                "name": "a_program",
+                "version": "v1.0.0",
+                "remote_version": "v1.1.0",
+                "changelog_url": "?"
+            })
+        };
+        let status = json!({
+            "busy": true,
+            "version_info": {
+                "one": program("zip"),
+                "two": program("web"),
+                "three": program("python"),
+                "four": program("a kind of tomorrow")
+            }
+        });
+
+        let read: UpdateStatus = serde_json::from_value(status).unwrap();
+        let told = |name: &str| read.version_info[name].clone();
+
+        assert!(matches!(told("one"), Updater::Zip(_)));
+        assert!(matches!(told("two"), Updater::Web(_)));
+
+        for name in ["three", "four"] {
+            let Updater::Other(program) = told(name) else {
+                panic!("{name} is of a kind that is known");
+            };
+
+            assert_eq!(program.remote_version, "v1.1.0");
+        }
     }
 }

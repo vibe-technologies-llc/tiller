@@ -13,8 +13,8 @@ mod timelapse;
 mod viewer;
 
 use gpui::{
-    AnyView, Context, Div, Entity, FontWeight, IntoElement, Render, Role, ScrollHandle, Window,
-    div, prelude::*, px,
+    AnyView, Context, Div, Entity, FontWeight, IntoElement, Render, Role, ScrollHandle,
+    SharedString, Window, div, prelude::*, px,
 };
 use tiller_client::{Page, SetupHead, Tone};
 
@@ -44,7 +44,7 @@ pub use self::{
     dashboard::Dashboard,
     files::{Files, file_line, picture_of, transfer_line},
     history::{History, print_line},
-    machine::{curves, endstop_list, note_line, power_line, service_line},
+    machine::{curves, endstop_list, note_line, power_line, run_shown, service_line, update_line},
     queue::{Queue, Room, queue_line},
     settings::{offered_line, preset_line, theme_line, theme_sample},
     timelapse::{Timelapse, film_card, head_face},
@@ -414,7 +414,7 @@ fn shown_at(desk: &Desk) -> Shown {
     }
 }
 
-fn state_line(words: &'static str, tone: Tone, skin: Skin) -> Div {
+fn state_line(words: impl Into<SharedString>, tone: Tone, skin: Skin) -> Div {
     div()
         .flex()
         .items_center()
@@ -427,7 +427,7 @@ fn state_line(words: &'static str, tone: Tone, skin: Skin) -> Div {
                 .rounded_full()
                 .bg(skin.tone(tone)),
         )
-        .child(div().min_w_0().child(words))
+        .child(div().min_w_0().child(words.into()))
 }
 
 fn title(words: &'static str) -> Div {

@@ -82,6 +82,9 @@ pub enum PrinterAction {
     Settings {
         label: String,
     },
+    Update {
+        label: String,
+    },
 }
 
 #[derive(Clone, Debug, Hash, PartialEq, Eq, uniffi::Enum)]
@@ -153,7 +156,8 @@ impl PrinterAction {
             | Self::Machine { .. }
             | Self::Timelapse { .. }
             | Self::Heat { .. }
-            | Self::Settings { .. } => Vec::new(),
+            | Self::Settings { .. }
+            | Self::Update { .. } => Vec::new(),
         }
     }
 
@@ -265,6 +269,8 @@ impl TryFrom<PrinterAction> for Action {
             PrinterAction::Settings { label } => {
                 return Err(MobileError::SettingsNotBuilt { label });
             }
+
+            PrinterAction::Update { label } => return Err(MobileError::UpdatesNotBuilt { label }),
         })
     }
 }
@@ -350,6 +356,10 @@ impl From<Action> for PrinterAction {
             Action::Settings(deed) => Self::Settings {
                 label: deed.label(),
             },
+
+            Action::Update(deed) => Self::Update {
+                label: deed.label(),
+            },
         }
     }
 }
@@ -414,7 +424,7 @@ impl From<LightColor> for PrinterColor {
 mod tests {
     use tiller_client::{
         Clock, FilePath, FileWork, MachineDeed, MeshDeed, Preset, QueueWork, SettingsDeed,
-        SetupWork, TimelapseDeed, UnitChoice,
+        SetupWork, TimelapseDeed, UnitChoice, UpdateDeed,
     };
 
     use super::*;
@@ -578,6 +588,16 @@ mod tests {
         assert!(matches!(
             Action::try_from(action),
             Err(MobileError::TimelapseNotBuilt { .. })
+        ));
+    }
+
+    #[test]
+    fn an_update_says_that_the_phones_have_no_page_for_it() {
+        let action = PrinterAction::from(Action::Update(UpdateDeed::Everything));
+
+        assert!(matches!(
+            Action::try_from(action),
+            Err(MobileError::UpdatesNotBuilt { .. })
         ));
     }
 

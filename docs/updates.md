@@ -1,9 +1,22 @@
 # Updates
 
 `tillerd` updates Klipper and other programs that live in a Git repository, shows you what is new before anything runs, and goes back by
-itself when a step fails. Mainsail, Fluidd and KlipperScreen show it in the places you know.
+itself when a step fails. In tiller's own apps it is on the page **Machine**. Mainsail, Fluidd and KlipperScreen show it in the places you know.
 
 Nothing is looked for or updated by itself. You press.
+
+## On the page Machine
+
+- **Look for updates** asks the internet what is new. What you see before is from the last look.
+- **Details** of a program lists its new commits, what keeps it from being updated, and the ways back.
+- Every button asks before it does anything, and says what will happen: which version it goes to, whether Klipper restarts, and before a recovery what
+  is thrown away.
+- The steps show as they come, also those of an update begun in another app. If the connection drops, the page looks again once it is back. It
+  tells you if it did not hear how an update ended.
+- An update that waits is not marked in the navigation. One that went wrong and could not be undone is, until it is put right.
+
+With a stock Moonraker the same page works through what Moonraker offers. It cannot say what a recovery throws away, and it does not undo an update that
+failed. The questions tell you so.
 
 ## Klipper
 

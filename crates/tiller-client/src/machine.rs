@@ -26,4 +26,4 @@ pub use self::{
     services::ServiceRow,
     store::Computer,
 };
-pub(crate) use self::{power::off_after_this_print, store::Reading as ComputerReading};
+pub(crate) use self::{part::Part, power::off_after_this_print, store::Reading as ComputerReading};

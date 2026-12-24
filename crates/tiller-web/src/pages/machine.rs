@@ -6,6 +6,7 @@ mod logs;
 mod notes;
 mod power;
 mod services;
+mod updates;
 
 use leptos::prelude::*;
 use tiller_client::{Page, SetupHead, Topic};
@@ -19,10 +20,16 @@ use self::{
     notes::Notes,
     power::PowerDevices,
     services::Services,
+    updates::UpdatesCard,
 };
 #[cfg(debug_assertions)]
 pub use self::{
-    endstops::EndstopList, load::Curves, notes::NoteList, power::PowerLine, services::ServiceLine,
+    endstops::EndstopList,
+    load::Curves,
+    notes::NoteList,
+    power::PowerLine,
+    services::ServiceLine,
+    updates::{RunShown, UpdateLine},
 };
 use crate::{
     link::{Feed, expect_link},
@@ -41,6 +48,7 @@ pub fn Machine() -> impl IntoView {
 
     link.read_setup();
     link.read_computer();
+    link.read_updates();
 
     view! {
         <h1>{Page::Machine.title()}</h1>
@@ -57,6 +65,7 @@ pub fn Machine() -> impl IntoView {
                     <SettingUp />
                 </Show>
                 <Services />
+                <UpdatesCard />
                 <EndstopsCard />
                 <LogsCard />
                 <Devices />

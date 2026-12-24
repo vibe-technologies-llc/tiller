@@ -76,7 +76,7 @@ impl Controls {
         let title = question.title.clone();
         let asked = cx.new(|cx| Confirmation {
             controls: self.clone(),
-            refused: refusal_of(&self.connection, action.clone(), cx),
+            refused: refusal_of_a_yes(&self.connection, action.clone(), cx),
             action,
             question,
             no: cx.focus_handle().tab_stop(true),
@@ -291,6 +291,18 @@ impl Render for ActionButton {
                 button.update(cx, |button, cx| button.press(window, cx));
             })
     }
+}
+
+fn refusal_of_a_yes<V: 'static>(
+    connection: &Entity<Connection>,
+    action: Action,
+    cx: &mut Context<V>,
+) -> Watch<Option<SharedString>> {
+    Watch::new(connection, Feed::Printer, cx, move |session| {
+        session
+            .refuses_a_yes(&action)
+            .map(|reason| reason.to_string().into())
+    })
 }
 
 pub fn refusal_of<V: 'static>(

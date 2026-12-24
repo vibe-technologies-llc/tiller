@@ -1,6 +1,7 @@
 use axum::http::StatusCode;
 use thiserror::Error;
 use tiller_machine::ToolError;
+use tiller_protocol::calls::updates::UpdateResponse;
 
 use crate::{ApiError, api_error::in_full};
 
@@ -35,14 +36,15 @@ pub enum UpdateError {
     KlipperStaysAway { seconds: u64 },
     #[error("There is nothing {0} could be rolled back to")]
     NoWayBack(String),
-    #[error("{name} is as it was before, since it failed: {}", in_full(.why))]
+    #[error("{name} {}: {}", UpdateResponse::AS_IT_WAS_BEFORE, in_full(.why))]
     AsItWasBefore {
         name: String,
         #[source]
         why: Box<ApiError>,
     },
     #[error(
-        "{name} failed and is NOT as it was before yet: {}. It is tried again. What failed: {}",
+        "{name} {}: {}. It is tried again. What failed: {}",
+        UpdateResponse::NOT_AS_IT_WAS_BEFORE,
         in_full(.trouble),
         in_full(.why)
     )]
@@ -52,7 +54,7 @@ pub enum UpdateError {
         why: Box<ApiError>,
         trouble: Box<ApiError>,
     },
-    #[error("{name} is recovered, but not all that follows went well: {}", in_full(.why))]
+    #[error("{name} {}: {}", UpdateResponse::RECOVERED_IN_PART, in_full(.why))]
     RecoveredInPart {
         name: String,
         #[source]

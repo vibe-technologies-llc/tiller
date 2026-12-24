@@ -10,6 +10,7 @@ use tiller_protocol::{
     calls::{
         files::{GcodeDetails, GcodeMetadata, ListedFile},
         history::{AllTotals, HistoryJob, JobList},
+        updates::GitRepository,
     },
     objects::{self, JobState},
 };
@@ -122,7 +123,12 @@ fn warnings(session: &Session) -> Vec<String> {
             .iter()
             .map(|component| format!("The server's part {component} did not start"));
 
-        server.warnings.iter().cloned().chain(failed)
+        server
+            .warnings
+            .iter()
+            .filter(|warning| !GitRepository::went_wrong_in(warning))
+            .cloned()
+            .chain(failed)
     });
     let from_klipper = session
         .known()

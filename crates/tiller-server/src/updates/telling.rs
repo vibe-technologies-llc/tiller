@@ -27,8 +27,8 @@ impl<'a> Telling<'a> {
 
     pub fn end<T>(&self, how: Result<T, ApiError>) -> Result<T, ApiError> {
         let message = match &how {
-            Ok(_) => "Finished".to_owned(),
-            Err(error) => format!("Error: {}", in_full(error)),
+            Ok(_) => UpdateResponse::FINISHED.to_owned(),
+            Err(error) => format!("{}{}", UpdateResponse::FAILED, in_full(error)),
         };
 
         self.send(message, true);

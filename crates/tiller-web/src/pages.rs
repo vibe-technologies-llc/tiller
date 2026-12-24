@@ -25,7 +25,7 @@ pub use self::{
     bed_mesh::{BedMap, BedSurface},
     files::{FileLine, SendingList},
     history::PrintLine,
-    machine::{Curves, EndstopList, NoteList, PowerLine, ServiceLine},
+    machine::{Curves, EndstopList, NoteList, PowerLine, RunShown, ServiceLine, UpdateLine},
     queue::QueueLine,
     settings::{OfferedLine, PresetLine, ThemeList, ThemeSample},
     timelapse::{FilmCard, HeadFace, SettingLine},

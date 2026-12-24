@@ -17,8 +17,8 @@ pub use self::{
 };
 use crate::{
     Channel, FileWork, LightColor, MachineDeed, MeshDeed, Phase, Preset, Printer, QueueWork,
-    SettingsDeed, SettingsReason, SetupWork, TimelapseDeed, Warmth, file_check::AskedCheck, format,
-    printer::file_name,
+    SettingsDeed, SettingsReason, SetupWork, TimelapseDeed, UpdateDeed, Warmth,
+    file_check::AskedCheck, format, printer::file_name,
 };
 
 const MILLIMETRES_A_MINUTE: f64 = 60.0;
@@ -95,6 +95,7 @@ pub enum Action {
     CallOffPower,
     Heat(Preset),
     Settings(SettingsDeed),
+    Update(UpdateDeed),
 }
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
@@ -136,6 +137,7 @@ pub(crate) enum Order {
     RestartFirmware,
     CallOffPower,
     Settings(SettingsDeed),
+    Update(UpdateDeed),
 }
 
 impl Axis {
@@ -216,6 +218,7 @@ impl Action {
             Self::CallOffPower => "Call it off".to_owned(),
             Self::Heat(preset) => preset.name.clone(),
             Self::Settings(deed) => deed.label(),
+            Self::Update(deed) => deed.label(),
         }
     }
 
@@ -259,6 +262,7 @@ impl Action {
             Self::Machine(deed) => Order::Machine(deed.clone()),
             Self::Heat(preset) => Order::Gcode(heat(printer, preset)?),
             Self::Settings(deed) => Order::Settings(deed.clone()),
+            Self::Update(deed) => Order::Update(deed.clone()),
 
             Self::Start { file } => Order::Start {
                 file: script::checked_file(file)?,
@@ -343,6 +347,7 @@ impl Action {
                 | Self::Machine(_)
                 | Self::Timelapse(_)
                 | Self::Settings(_)
+                | Self::Update(_)
         ) {
             return Ok(());
         }
@@ -455,6 +460,7 @@ impl Action {
             | Self::Timelapse(_)
             | Self::Heat(_)
             | Self::Settings(_)
+            | Self::Update(_)
             | Self::SetTemperature { .. }
             | Self::SetFan { .. }
             | Self::SetPin { .. }

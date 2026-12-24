@@ -134,9 +134,8 @@ pub fn Confirmation() -> impl IntoView {
     let refused = link.follow(Feed::Printer, move |session| {
         asked.with(|asked| {
             session
-                .offer(&asked.as_ref()?.action)
-                .reason()
-                .map(ToString::to_string)
+                .refuses_a_yes(&asked.as_ref()?.action)
+                .map(|reason| reason.to_string())
         })
     });
 

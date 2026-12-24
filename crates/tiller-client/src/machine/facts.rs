@@ -8,6 +8,7 @@ const BYTES_IN_A_KILOBYTE: u64 = 1024;
 const LOOPBACK: &str = "lo";
 const OURS: &str = "tiller-";
 const NO_VIRTUALIZATION: &str = "none";
+const UNKNOWN_VIRTUALIZATION: &str = "unknown";
 
 impl Section {
     pub fn about_the_computer(
@@ -101,12 +102,16 @@ fn written(text: &str) -> Option<&str> {
 
 fn inside(system: &SystemInfo) -> Option<String> {
     let virtualization = &system.virtualization;
-    let kind = written(&virtualization.virt_type).filter(|kind| *kind != NO_VIRTUALIZATION)?;
+    let says_something = |text: &&str| ![NO_VIRTUALIZATION, UNKNOWN_VIRTUALIZATION].contains(text);
 
-    Some(match written(&virtualization.virt_identifier) {
-        Some(name) if name != NO_VIRTUALIZATION => format!("{name}, a {kind}"),
-        _ => kind.to_owned(),
-    })
+    let kind = written(&virtualization.virt_type).filter(says_something)?;
+
+    Some(
+        match written(&virtualization.virt_identifier).filter(says_something) {
+            Some(name) => format!("{name}, a {kind}"),
+            None => kind.to_owned(),
+        },
+    )
 }
 
 fn addresses(system: &SystemInfo) -> Vec<String> {

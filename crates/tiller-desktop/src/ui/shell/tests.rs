@@ -11,6 +11,7 @@ mod machine;
 mod nearby;
 mod pretend_host;
 mod pretend_setup;
+mod pretend_updates;
 mod queue;
 mod recorder;
 mod roads;
@@ -19,6 +20,7 @@ mod settings;
 mod setup;
 mod signing_in;
 mod timelapse;
+mod updates;
 mod viewer;
 
 use std::{

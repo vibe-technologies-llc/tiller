@@ -74,6 +74,8 @@ client <-stdio, MCP-> bridge.rs + mcp.rs <-the app's door-> visitors.rs -> host.
 - **Nor is `Action::SetUp`**: the lines it writes are to be read by a person on the page that shows them.
 - **Nor is `Action::Machine`**: switching the computer, a service or a device off cuts the assistant's own way back, and a device may be more
   than the printer. `asking.rs` names the actions it offers one by one, so a new one stays out until somebody lists it.
+- **Nor is `Action::Update`**, and no tool tells of updates: what a repository says of its commits is an outsider's text, and an update runs an
+  outsider's program. The warnings of `server.info` go without those of updates (`GitRepository::went_wrong_in`).
 - **Nor is `Action::Timelapse`**: its settings can make the nozzle leave the print at every layer, and it deletes videos.
 - **Nor are `Action::Heat` and `Action::Settings`**: a target it wants it proposes itself, by number, and what every app shows is
   not for it to change.

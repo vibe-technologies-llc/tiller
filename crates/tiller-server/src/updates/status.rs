@@ -17,10 +17,11 @@ const OUR_VERSION: &str = concat!("v", env!("CARGO_PKG_VERSION"));
 
 pub(crate) async fn status(app: &App) -> UpdateStatus {
     let updates = app.updates();
+    let mut cut_short = updates.cut_short();
 
     let repositories = places(app).await.into_values().map(|place| {
         let known = updates.known(&place.name);
-        let unfinished = updates.unfinished(&place.name);
+        let unfinished = cut_short.remove(&place.name);
 
         let shown = repository(&place, known, unfinished);
 
@@ -42,6 +43,32 @@ pub(crate) async fn status(app: &App) -> UpdateStatus {
         version_info,
         ..UpdateStatus::default()
     }
+}
+
+pub(crate) fn warnings(app: &App) -> Vec<String> {
+    let updates = app.updates();
+    let known = updates.known.lock().clone();
+
+    let given_up = known
+        .into_iter()
+        .filter_map(|(name, known)| Some((name, known.trouble?)));
+    let waiting = updates
+        .cut_short()
+        .into_iter()
+        .map(|(name, update)| (name, to_be_undone(&update)));
+
+    given_up
+        .chain(waiting)
+        .map(|(name, trouble)| format!("{name}: {trouble}"))
+        .collect()
+}
+
+fn to_be_undone(update: &UnfinishedUpdate) -> String {
+    format!(
+        "{}. It is undone, back to {}, once nothing prints",
+        GitRepository::CUT_SHORT,
+        update.version
+    )
 }
 
 fn repository(
@@ -81,12 +108,9 @@ fn repository(
     shown.name.clone_from(&place.name);
     shown.rollback_version = way_back.unwrap_or_else(|| UNKNOWN.to_owned());
     shown.warnings.extend(known.trouble);
-    shown.warnings.extend(unfinished.map(|update| {
-        format!(
-            "An update was cut short. It is undone, back to {}, once nothing prints",
-            update.version
-        )
-    }));
+    shown
+        .warnings
+        .extend(unfinished.map(|update| to_be_undone(&update)));
 
     shown
 }

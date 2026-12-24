@@ -128,7 +128,7 @@ Build output piles up as dependencies and code change: `cargo clean` now and the
 | `timelapse.md` | Time-lapse: when a frame is taken, parking, what is kept, the render, what a print never waits for |
 | `klippy.md` | Klipper's socket and the simulator |
 | `power.md` | Power devices: kinds, the lock, on before a print, what is done by itself |
-| `updates.md` | Git repositories forward and back, what is undone after a kill, what is only listed |
+| `updates.md` | Git repositories forward and back, what is undone after a kill, what is only listed, and how both apps show it |
 | `mqtt.md` | MQTT: the link, topics, who may command through a broker, Home Assistant, what is never late |
 | `spoolman.md` | Spoolman: what counts as used, why it is counted once, the proxy, the differences from Moonraker |
 | `sensors.md` | Sensors beside Klipper: sources, the curve, when one is silent, what the history keeps of one |

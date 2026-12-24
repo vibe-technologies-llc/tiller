@@ -3,8 +3,9 @@ use tiller_client::{
     Action, BarSeries, BedShape, Column, CommandLine, ConsoleEntry, ConsoleFilter, ConsoleFilters,
     Endstops, Figure, FileCell, FileColumn, FileKind, FilePath, FileRow, Film, Load, MachineNote,
     Notice, OfferedPreset, PowerRow, PresetRow, PrintRow, QueueRow, Ranked, Scale, ServiceRow,
-    ShownLine, ShownSetting, ShownThemes, ShownViewer, SurfaceView, ThemeChoice, ThemeRow,
-    TimelapseHead, Tone, Unit, Uploads, Viewer, ViewerBlank, Vocabulary,
+    ShownLine, ShownRun, ShownSetting, ShownThemes, ShownViewer, SurfaceView, ThemeChoice,
+    ThemeRow, TimelapseHead, Tone, Unit, UpdateRow, UpdatesHead, Uploads, Viewer, ViewerBlank,
+    Vocabulary,
 };
 use tiller_theme::BUILT_IN;
 
@@ -15,8 +16,8 @@ use crate::{
     pages::{
         BedMap, BedSurface, Curves, EndstopList, Faces, FileLine, FilmCard, HeadFace,
         LayerControls, LegendList, NoteList, NothingOpen, OfferedLine, PowerLine, PresetLine,
-        PrintLine, QueueLine, Seen, SendingList, ServiceLine, SettingLine, ThemeList, ThemeSample,
-        ViewerCanvas,
+        PrintLine, QueueLine, RunShown, Seen, SendingList, ServiceLine, SettingLine, ThemeList,
+        ThemeSample, UpdateLine, ViewerCanvas,
     },
     parts::{
         bar_chart::BarChart,
@@ -85,6 +86,7 @@ pub fn Showcase() -> impl IntoView {
             <FileParts />
             <SettingUp />
             <OfTheMachine />
+            <OfTheUpdates />
             <ConsoleParts />
             <Beds />
             <Timelapses />
@@ -781,6 +783,28 @@ fn OfTheMachine() -> impl IntoView {
             <ul class="machine-rows">{services}</ul>
             <ul class="power-rows">{devices}</ul>
             <EndstopList asked=Signal::stored(Some(Endstops::example())) />
+        </Card>
+    }
+}
+
+#[component]
+fn OfTheUpdates() -> impl IntoView {
+    let programs = UpdateRow::examples()
+        .into_iter()
+        .map(|row| {
+            let is_open = row.name == "klipper";
+
+            view! { <UpdateLine row=Signal::stored(row) is_open /> }
+        })
+        .collect_view();
+    let runs = ShownRun::examples()
+        .into_iter()
+        .map(|run| view! { <RunShown run=Signal::stored(Some(run)) /> })
+        .collect_view();
+
+    view! {
+        <Card title=UpdatesHead::TITLE>
+            {runs} <ul class="machine-rows updates">{programs}</ul>
         </Card>
     }
 }

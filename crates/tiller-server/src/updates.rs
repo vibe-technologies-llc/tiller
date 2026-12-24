@@ -22,7 +22,7 @@ pub(crate) use self::{
     looking::{follow_places, refresh},
     moving::{go_back, go_forward, go_forward_with_all},
     recovering::{plan, recover},
-    status::status,
+    status::{status, warnings},
     undoing::undo_what_is_owed,
 };
 use crate::{ApiError, App, Host};
@@ -146,6 +146,14 @@ impl Updates {
 
     fn unfinished_ones(&self) -> BTreeMap<String, UnfinishedUpdate> {
         self.unfinished.lock().clone()
+    }
+
+    fn cut_short(&self) -> BTreeMap<String, UnfinishedUpdate> {
+        if self.refuse_while_something_changes().is_ok() {
+            self.unfinished_ones()
+        } else {
+            BTreeMap::new()
+        }
     }
 }
 

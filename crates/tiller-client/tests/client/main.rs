@@ -10,4 +10,5 @@ mod queue;
 mod settings;
 mod setup;
 mod timelapse;
+mod updates;
 mod viewer;

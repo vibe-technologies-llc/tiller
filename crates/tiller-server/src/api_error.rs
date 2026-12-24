@@ -420,10 +420,15 @@ impl ApiError {
 }
 
 pub(crate) fn in_full(error: &dyn error::Error) -> String {
-    successors(Some(error), |error| error.source())
+    successors(error.source(), |error| error.source())
         .map(ToString::to_string)
-        .collect::<Vec<_>>()
-        .join(": ")
+        .fold(error.to_string(), |told, source| {
+            if told.contains(&source) {
+                told
+            } else {
+                format!("{told}: {source}")
+            }
+        })
 }
 
 impl From<CameraError> for ApiError {

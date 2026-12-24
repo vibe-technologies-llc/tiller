@@ -1,7 +1,7 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use tiller_machine::Repository;
-use tiller_protocol::calls::updates::{NewCommit, RecoveryPlan, ThrownAway};
+use tiller_protocol::calls::updates::{GitRepository, NewCommit, RecoveryPlan, ThrownAway};
 
 use super::{
     UpdateError, changing,
@@ -143,12 +143,10 @@ async fn follow_up(
     let mut known = known_after(app, place, &look(app, place).await);
 
     known.way_back = None;
-    known.trouble = followed.as_ref().err().map(|error| {
-        format!(
-            "It was recovered, but not all that follows went well: {}",
-            in_full(error)
-        )
-    });
+    known.trouble = followed
+        .as_ref()
+        .err()
+        .map(|error| format!("{}: {}", GitRepository::RECOVERED_IN_PART, in_full(error)));
     settle(app, &place.name, known).await?;
 
     followed.map_err(|why| {
