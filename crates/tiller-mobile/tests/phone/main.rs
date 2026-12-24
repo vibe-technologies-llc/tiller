@@ -1,6 +1,7 @@
 #![cfg(target_os = "linux")]
 
 mod bench;
+mod forms;
 mod lifecycle;
 mod pages;
 mod printing;

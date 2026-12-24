@@ -1,3 +1,4 @@
+mod camera_setup;
 mod cameras;
 mod common;
 mod console;
@@ -12,6 +13,7 @@ mod movement;
 mod notice;
 mod outputs;
 mod page;
+mod preset_form;
 mod print;
 mod queue;
 mod receivers;
@@ -19,13 +21,20 @@ mod settings;
 mod sign_in;
 mod spools;
 mod standing;
+mod statistics;
 mod temperatures;
+mod theme_form;
 mod timelapse;
 mod tone;
+mod users;
 mod viewer;
 
 pub(crate) use self::curves::plot;
 pub use self::{
+    camera_setup::{
+        ShownCameraFold, ShownCameraKnob, ShownCameraLine, ShownCameraOption, ShownCameraSettings,
+        ShownCameraSetup,
+    },
     cameras::{ShownAddress, ShownCameraCard, ShownCameraFeed, ShownCameras, ShownOfferedCamera},
     common::{ShownBlank, ShownFact},
     console::{ConsoleMark, ShownConsole, ShownKind, ShownLine},
@@ -44,6 +53,7 @@ pub use self::{
     notice::ShownNotice,
     outputs::{ShownChannel, ShownFan, ShownFilamentSensor, ShownLight, ShownOutputs, ShownPin},
     page::{ShownPage, pages},
+    preset_form::{PrinterPresetText, ShownPresetForm, ShownPresetHeater},
     print::{ShownPart, ShownPrint},
     queue::{ShownQueue, ShownQueueDeed, ShownQueueHead, ShownQueued},
     receivers::{
@@ -58,12 +68,21 @@ pub use self::{
     sign_in::ShownSignIn,
     spools::{ShownSpool, ShownSpoolCard, ShownSpoolChoice, ShownSpoolChoices},
     standing::{ShownBanner, ShownStanding},
+    statistics::{
+        PrinterSpan, ShownAboutPrint, ShownBar, ShownChartBars, ShownFigure, ShownPrintDetails,
+        ShownRanked, ShownRanking, ShownStatistics,
+    },
     temperatures::{ShownHeater, ShownSensor, ShownSensorRow, ShownTemperatures},
+    theme_form::{PrinterThemeText, ShownThemeColour, ShownThemeForm, ShownThemeGroup},
     timelapse::{
         ShownFilm, ShownRendering, ShownSettingKnob, ShownTimelapse, ShownTimelapseHead,
         ShownTimelapseSetting, ShownToSetUp,
     },
     tone::ShownTone,
+    users::{
+        PrinterUserForm, PrinterUserText, ShownApiKey, ShownEntry, ShownUser, ShownUserForm,
+        ShownUsers,
+    },
     viewer::{
         ShownLegendEntry, ShownOpenFile, ShownReading, ShownViewerBlank, ShownViewerOffer,
         ShownViewerPage,

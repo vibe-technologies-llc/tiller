@@ -82,7 +82,7 @@ pub fn PresetLine(
     #[prop(into)] on_edit: Callback<()>,
     #[prop(into)] on_delete: Callback<()>,
 ) -> impl IntoView {
-    let edit = format!("Change {}", row.name);
+    let edit = row.change_words();
     let delete = format!("Delete {}", row.name);
 
     view! {
@@ -158,18 +158,20 @@ pub fn OfferedLine(offered: OfferedPreset) -> impl IntoView {
 #[component]
 fn Fields(desk: FormDesk<PresetForm>) -> impl IntoView {
     let heaters = desk.form.with_untracked(|form| {
-        form.as_ref()
-            .map_or_default(|form| form.heaters().map(str::to_owned).collect::<Vec<_>>())
+        form.as_ref().map_or_default(|form| {
+            (0..form.heaters().len())
+                .map(|index| form.label_of_heater(index))
+                .collect::<Vec<_>>()
+        })
     });
-    let unit = desk.read(PresetForm::unit).get_untracked();
 
     let targets = heaters
         .into_iter()
         .enumerate()
-        .map(|(index, name)| {
+        .map(|(index, label)| {
             view! {
                 <TextField
-                    label=format!("{name}, {unit}")
+                    label
                     placeholder=PresetForm::LEFT_ALONE
                     value=desk.read(move |form| form.target(index).to_owned())
                     problem=desk.read(move |form| form.target_problem(index))

@@ -128,6 +128,12 @@ impl PresetForm {
         self.degrees.sign()
     }
 
+    pub fn label_of_heater(&self, index: usize) -> String {
+        self.fields
+            .get(index)
+            .map_or_default(|field| format!("{}, {}", field.name, self.degrees.sign()))
+    }
+
     pub fn target(&self, index: usize) -> &str {
         self.fields
             .get(index)

@@ -52,17 +52,29 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
   counts of the `Topic`s it follows and what was asked, so an area of a page can be told when nothing shown differs. What can
   be long is given in pieces: files, the queue, the history and the mesh take a first row and a count.
 - **An action crosses as data where a phone composes it**, and as an opaque `CarriedDeed` where only `tiller-client` makes it
-  (a camera put on or changed, a theme or a test kept, a time-lapse setting as a button). It is turned back with the session,
-  which `Delete` of files and a time-lapse setting need. `PrinterAction::SetUp` and
-  `Users` alone are refused: the phones have no page for setting up Klipper nor for users and the API key yet. Of the latter
-  only the label crosses.
+  (a camera put on, a theme or a test kept, a time-lapse setting as a button, what is done to users). It is turned back with
+  the session, which `Delete` of files, a time-lapse setting and a camera's setting need. `PrinterAction::SetUp` alone is
+  refused: the phones have no page for setting up Klipper yet.
+- **A form is an object holding what is typed** (`PrinterReceiverForm`, `PrinterPresetForm`, `PrinterThemeForm`,
+  `PrinterUsersForm`): `shown()` carries no typed password, `text(slot)` gives one field at a time, and `save` returns `None`
+  while a field has a problem, then tells `is_waiting` and `is_kept`. A theme's preview, faintness and refusal are
+  `ThemeForm`'s, so the stop can no more be hidden from a phone than from the website.
+- **A camera's settings are the session's draft**, not an object: `open_camera_settings`, `camera_settings`, and
+  `PrinterCameraDeed::{Turn, SetNumber, Choose, Name}` pressed, which name a setting by its key. Keeping and taking back are
+  its buttons. The form of a camera on the network is not across yet.
+- **Statistics and one print** are asked for under `PrinterArea::History` (`read_statistics`, `open_print`). The charts come
+  drawn for the size given, like the curves.
+- **Users are read once the server says it has them** (`read_users`, `PrinterArea::Users`), and again on a new link, which
+  `Session::closed` had emptied.
+- **The API key lives only in a `PrinterApiKey`.** `show` asks for it, `revealed` gives it, and it is let go by `hide`, by
+  `disconnect`, with the object, and when the key is renewed or the users are lost. The desk keeps no `Action` that holds it,
+  and the teller nothing to compare.
 - **Spools are asked for like a page** (`read_spools`, `PrinterArea::Spools`): `spool_card`, and after `open_the_spool_list`
   `spool_choices`, whose search lives in the connection so a new link opens the list again. Both are `None` without Spoolman.
 - **Sensors beside Klipper are rows of `temperatures()`** (`others`), so the dashboard's area is named only when a value, a name
   or a range differs. Their spark lines move with time and are in `temperature_curves().traces`, by the row's `key`.
 - **Notices are asked for with `read_receivers`** (`PrinterArea::Receivers`, not `Notices`, which are the toasts).
-  `PrinterReceiverForm` is an object holding what is typed: `shown()` carries no typed text, `text(slot)` gives one at a
-  time, and `save` returns `None` while a field has a problem, then tells `is_waiting` and `is_kept`.
+  The `shown()` of `PrinterReceiverForm` carries no typed text at all.
 - **The code of a receiver is read by `receiver_code`** until `forget_the_code`, which every way of closing it calls;
   `disconnect` forgets it too. It has the address to open for each kind of phone beside the picture, whose modules come row
   by row. It and its parts print nothing with `Debug`.
@@ -89,7 +101,8 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
   why no method of ours is called `close`, nor any field `object`.
 - **`press` returns `Asks` until it is given the very question it asked.** The answer to one question, "Cancel
   benchy.gcode?", does not pass for another; the session compares and sends in one step. `emergency_stop` never asks.
-- **A refusal is both returned and told as a notice.** One that Klipper makes later comes only as a notice.
+- **A refusal is both returned and told as a notice.** One that Klipper makes later comes only as a notice, and so does what
+  the session has to tell by itself (`Changes::told`), such as that the API key may have changed.
 - **Shares cross as percent**, as they are shown; `PrinterControl` says what is tuned. A number that is not finite is
   an error before it reaches the session.
 - **`PrinterCredential` is opaque.** It goes in and is never read back. `NotAnAddress` does not repeat what was typed,

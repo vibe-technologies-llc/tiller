@@ -7,6 +7,8 @@ mod queue;
 mod receivers;
 mod spools;
 
+use std::sync::Arc;
+
 use tiller_client::{Action, Axis, Channel, Homing, LightColor, MacroArgument, Session};
 
 pub(crate) use self::files::file_path;
@@ -100,7 +102,7 @@ pub enum PrinterAction {
         deed: PrinterCameraDeed,
     },
     Users {
-        label: String,
+        deed: Arc<CarriedDeed>,
     },
     Spool {
         deed: PrinterSpoolDeed,
@@ -155,6 +157,9 @@ impl PrinterAction {
     fn numbers(&self) -> Vec<f64> {
         match self {
             Self::Tune { value, .. }
+            | Self::Camera {
+                deed: PrinterCameraDeed::SetNumber { value, .. },
+            }
             | Self::Timelapse {
                 deed: PrinterTimelapseDeed::SetNumber { value, .. },
             } => vec![*value],
@@ -296,10 +301,10 @@ impl PrinterAction {
             Self::SetUp { label } => return Err(MobileError::SetupNotBuilt { label }),
             Self::Machine { deed } => Action::Machine(deed.into()),
             Self::Timelapse { deed } => return deed.action(session),
-            Self::Camera { deed } => deed.action(),
+            Self::Camera { deed } => return deed.action(session),
             Self::Spool { deed } => Action::Spool(deed.into()),
             Self::Receiver { deed } => deed.action(),
-            Self::Users { label } => return Err(MobileError::UsersNotBuilt { label }),
+            Self::Users { deed } => deed.action(),
             Self::Heat { name, targets } => extras::heat(&name, &targets),
             Self::Settings { deed } => deed.action(),
             Self::Update { deed } => Action::Update(deed.into()),
@@ -378,7 +383,7 @@ impl From<Action> for PrinterAction {
             Action::Spool(deed) => Self::Spool { deed: deed.into() },
             Action::Receiver(deed) => Self::Receiver { deed: deed.into() },
             Action::Users(deed) => Self::Users {
-                label: deed.label().to_owned(),
+                deed: CarriedDeed::holding(Action::Users(deed)),
             },
 
             Action::Heat(preset) => Self::Heat {
@@ -631,24 +636,23 @@ mod tests {
     }
 
     #[test]
-    fn user_actions_cross_only_as_a_label_and_are_refused() {
+    fn a_user_deed_is_carried_as_it_went_out_and_says_no_secret() {
         let session = Session::new(SessionOptions::new("tiller", "1", ClientKind::Mobile));
 
         for action in [
             UsersCard::read(),
-            UserForm::Add.enter("anna", "secret", "secret").unwrap(),
-            UserForm::Password.enter("old", "new", "new").unwrap(),
+            UserForm::Add.enter("anna", "hunter2", "hunter2").unwrap(),
+            UserForm::Password
+                .enter("hunter1", "hunter2", "hunter2")
+                .unwrap(),
             UsersCard::remove("anna"),
             ShownKey::default().show(),
             UsersCard::renew(),
         ] {
-            let expected = action.label();
-            let carried = PrinterAction::from(action);
+            let carried = PrinterAction::from(action.clone());
 
-            assert!(matches!(
-                carried.into_action(&session),
-                Err(MobileError::UsersNotBuilt { label }) if label == expected
-            ));
+            assert!(!format!("{carried:?}").contains("hunter"));
+            assert_eq!(carried.into_action(&session).unwrap(), action);
         }
     }
 

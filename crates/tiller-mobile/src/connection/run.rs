@@ -44,6 +44,9 @@ impl Run {
 
                     core.heard_of_the_credential(credential);
 
+                    core.follow_the_users(&follows);
+                    core.tell_news(news.changes.told);
+
                     for answer in &news.changes.answers {
                         core.settle(&follows, answer.call, answer.problem.as_ref());
                     }

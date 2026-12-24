@@ -15,7 +15,7 @@ use serde_json::Value;
 use tempfile::TempDir;
 use tiller_config::Config;
 use tiller_machine::{Machine, Moment, NoKernel, NoServiceManager};
-use tiller_mobile::{PrinterArea, PrinterConnection, PrinterListener};
+use tiller_mobile::{PrinterArea, PrinterConnection, PrinterCredential, PrinterListener};
 use tiller_server::{App, Ended, Host, Limits, Registry, ServerError, WayOut, serve};
 use tiller_sim::{Arrival, Simulator};
 use tokio::{
@@ -150,6 +150,20 @@ impl Bench {
             printer: self.connection_to_one_like(likeness, Box::new(Telling(tell))),
             heard,
         }
+    }
+
+    pub fn phone_with(&self, credential: Arc<PrinterCredential>) -> Phone {
+        let (tell, heard) = channel();
+        let printer = PrinterConnection::new(
+            "Shed".to_owned(),
+            self.address.to_string(),
+            Some(credential),
+            None,
+            Box::new(Telling(tell)),
+        )
+        .unwrap();
+
+        Phone { printer, heard }
     }
 
     pub fn connection(&self, listener: Box<dyn PrinterListener>) -> Arc<PrinterConnection> {

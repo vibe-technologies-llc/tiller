@@ -14,6 +14,7 @@ thiserror.workspace = true
 tiller-client.workspace = true
 tiller-link.workspace = true
 tiller-protocol.workspace = true
+tiller-theme.workspace = true
 uniffi = { workspace = true, features = ["macro-scaffolding"] }
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]

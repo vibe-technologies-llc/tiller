@@ -45,6 +45,10 @@ pub enum MobileError {
     },
     #[error("This is not a kept sign-in.")]
     SignInNotUnderstood,
-    #[error("The phone apps cannot manage users yet, so “{label}” does nothing here.")]
-    UsersNotBuilt { label: String },
+    #[error("The camera has no setting “{setting}” to change.")]
+    UnknownCameraSetting { setting: String },
+    #[error("The setting “{setting}” of the camera cannot be set to that.")]
+    NoSuchCameraChoice { setting: String },
+    #[error("{words}")]
+    UnfitCameraName { words: String },
 }

@@ -104,6 +104,10 @@ impl Preset {
 }
 
 impl PresetRow {
+    pub fn change_words(&self) -> String {
+        format!("Change {}", self.name)
+    }
+
     pub fn examples() -> Vec<Self> {
         [
             ("PLA", "Extruder 210 °C, Bed 60 °C"),

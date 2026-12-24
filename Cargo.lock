@@ -7221,6 +7221,7 @@ dependencies = [
  "tiller-protocol",
  "tiller-server",
  "tiller-sim",
+ "tiller-theme",
  "tokio",
  "tokio-rustls",
  "uniffi",

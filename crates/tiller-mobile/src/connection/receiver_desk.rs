@@ -1,13 +1,10 @@
 use std::sync::Arc;
 
 use parking_lot::Mutex;
-use tiller_client::{Action, ReceiverDeed, ReceiverForm, Session, Ticket};
-use tiller_protocol::calls::{
-    notices::{AddReceiver, ChangeReceiver},
-    printer::Acknowledged,
-};
+use tiller_client::{Action, ReceiverDeed, ReceiverForm, Session};
+use tiller_protocol::calls::notices::{AddReceiver, ChangeReceiver};
 
-use super::core::Core;
+use super::{core::Core, sending::Sending};
 use crate::{Pressed, PrinterReceiverText, ShownReceiverForm};
 
 #[derive(uniffi::Object)]
@@ -15,7 +12,7 @@ pub struct PrinterReceiverForm {
     core: Arc<Core>,
     id: Option<String>,
     form: Mutex<ReceiverForm>,
-    sent: Mutex<Option<Ticket<Acknowledged>>>,
+    sending: Sending,
 }
 
 impl PrinterReceiverForm {
@@ -24,7 +21,7 @@ impl PrinterReceiverForm {
             core,
             id,
             form: Mutex::new(form),
-            sent: Mutex::default(),
+            sending: Sending::default(),
         })
     }
 
@@ -47,27 +44,17 @@ impl PrinterReceiverForm {
         change(&mut self.form.lock());
         self.core.bell.nudge();
     }
-
-    fn is_waiting(&self) -> bool {
-        self.sent.lock().as_ref().is_some_and(Ticket::is_waiting)
-    }
 }
 
 #[uniffi::export]
 impl PrinterReceiverForm {
     pub fn shown(&self) -> ShownReceiverForm {
         self.core.look(|view| {
-            let is_kept = self
-                .sent
-                .lock()
-                .as_ref()
-                .is_some_and(|ticket| matches!(ticket.outcome(), Some(Ok(_))));
-
             ShownReceiverForm::of(
                 &self.form.lock(),
                 self.refusal(view.session),
-                self.is_waiting(),
-                is_kept,
+                self.sending.is_waiting(),
+                self.sending.is_kept(),
             )
         })
     }
@@ -97,20 +84,8 @@ impl PrinterReceiverForm {
     }
 
     pub fn save(&self) -> Option<Pressed> {
-        if self.is_waiting() {
-            return Some(Pressed::Sent);
-        }
-
-        let action = self.core.look(|view| self.form.lock().enter(view.session));
-
-        let Some(action) = action else {
-            self.core.bell.nudge();
-            return None;
-        };
-
-        let (pressed, ticket) = self.core.press_made_here(action);
-
-        *self.sent.lock() = ticket;
-        Some(pressed)
+        self.sending.save(&self.core, || {
+            self.core.look(|view| self.form.lock().enter(view.session))
+        })
     }
 }

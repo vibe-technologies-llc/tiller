@@ -21,7 +21,6 @@ use crate::{
 };
 
 const PICTURE: u32 = 240;
-const PRINT_AGAIN: &str = "Print again";
 
 pub fn follow_one(
     link: Link,
@@ -82,7 +81,7 @@ fn Everything(about: AboutPrint) -> impl IntoView {
         (Some(action), _) => view! {
             <ActionButton
                 action
-                label=Signal::stored(PRINT_AGAIN.to_owned())
+                label=Signal::stored(AboutPrint::PRINT_AGAIN.to_owned())
                 look=Look::Primary
                 icon=Icon::Restart
             />
@@ -91,7 +90,7 @@ fn Everything(about: AboutPrint) -> impl IntoView {
 
         (None, Some(reason)) => view! {
             <Button
-                label=PRINT_AGAIN
+                label=AboutPrint::PRINT_AGAIN
                 icon=Icon::Restart
                 refused=reason.to_owned()
                 on_press=|()| {}

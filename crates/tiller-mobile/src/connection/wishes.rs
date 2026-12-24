@@ -15,7 +15,10 @@ pub struct FolderWish {
 pub struct Wishes {
     pub files: Option<FolderWish>,
     pub history: Option<usize>,
+    pub statistics: Option<Reach>,
+    pub print: Option<String>,
     pub cameras: Option<Onlooker>,
+    pub camera_setup: Option<String>,
     pub films: Option<usize>,
     pub spool_picker: Option<SpoolPicker>,
     asked: HashMap<PrinterArea, u64>,
@@ -43,8 +46,20 @@ impl Wishes {
             read_the_history(link, newest);
         }
 
+        if let Some(reach) = self.statistics {
+            read_the_statistics(link, reach);
+        }
+
+        if let Some(id) = &self.print {
+            look_up_the_print(link, id);
+        }
+
         if self.cameras.is_some() {
             link.read_cameras();
+        }
+
+        if let Some(uid) = &self.camera_setup {
+            link.set_up_a_camera(uid);
         }
 
         if self.films.is_some() {
@@ -75,6 +90,16 @@ impl Wishes {
 
 pub fn read_the_history(link: &Link, newest: usize) {
     link.read_prints(Reach::newest(newest));
+    link.read_prices();
+}
+
+pub fn read_the_statistics(link: &Link, reach: Reach) {
+    link.read_prints(reach);
+    link.read_prices();
+}
+
+pub fn look_up_the_print(link: &Link, id: &str) {
+    link.look_up_print(id);
     link.read_prices();
 }
 

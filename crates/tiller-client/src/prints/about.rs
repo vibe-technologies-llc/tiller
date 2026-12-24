@@ -35,6 +35,8 @@ pub struct AboutPrint {
 }
 
 impl AboutPrint {
+    pub const PRINT_AGAIN: &str = "Print again";
+
     pub fn of(
         session: &Session,
         print: &PastPrint,

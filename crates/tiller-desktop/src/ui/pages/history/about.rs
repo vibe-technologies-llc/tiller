@@ -24,7 +24,6 @@ use crate::{
 
 const PICTURE_SIDE: f32 = 240.0;
 const PICTURE_PIXELS: u32 = 480;
-const PRINT_AGAIN: &str = "Print again";
 const GAP: f32 = 20.0;
 const BARE_PADDING: f32 = 15.0;
 
@@ -113,7 +112,9 @@ impl About {
             self.again = again.map(|action| {
                 let button = button(action.clone(), Look::Primary, cx);
 
-                button.update(cx, |button, cx| button.turn_into(action, PRINT_AGAIN, cx));
+                button.update(cx, |button, cx| {
+                    button.turn_into(action, AboutPrint::PRINT_AGAIN, cx);
+                });
                 button
             });
             self.deletion = deletion.map(|action| button(action, Look::Danger, cx));
@@ -134,7 +135,7 @@ impl About {
             .child(about.headline);
         let not_again = about
             .not_again
-            .map(|reason| Button::new("not-again", PRINT_AGAIN).refused(Some(reason)));
+            .map(|reason| Button::new("not-again", AboutPrint::PRINT_AGAIN).refused(Some(reason)));
         let buttons = div()
             .flex()
             .gap(px(8.0))

@@ -74,6 +74,14 @@ struct Pile {
 }
 
 impl Statistics {
+    pub const AT_A_GLANCE: &str = "In this time";
+    pub const NONE_ENDED: &str = "No print ended in this time.";
+    pub const FILAMENT: &str = "Filament";
+    pub const HOURS: &str = "Hours printed";
+    pub const ENDINGS: &str = "How prints ended";
+    pub const MATERIALS: &str = "Filament by material";
+    pub const FILES: &str = "Printed most";
+    pub const ALL_TIME: &str = "Since the server counts";
     pub const ABOUT_ALL_TIME: &str = "Counted by the server itself, so prints whose entry was \
                                       deleted are in it. Everything above comes from the entries.";
 

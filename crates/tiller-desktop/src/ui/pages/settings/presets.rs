@@ -158,8 +158,7 @@ pub fn preset_line(
     on_delete: impl Fn(&mut Window, &mut App) + 'static,
     skin: Skin,
 ) -> Stateful<Div> {
-    let edit = Button::icon_only("edit", format!("Change {}", row.name), Icon::Pencil)
-        .refused(refused.clone());
+    let edit = Button::icon_only("edit", row.change_words(), Icon::Pencil).refused(refused.clone());
     let delete =
         Button::icon_only("delete", format!("Delete {}", row.name), Icon::Bin).refused(refused);
 
@@ -240,8 +239,8 @@ impl Form for PresetForm {
             is_masked: false,
             take: Box::new(Self::type_name),
         };
-        let targets = self.heaters().enumerate().map(|(index, heater)| FieldOf {
-            label: format!("{heater}, {}", self.unit()).into(),
+        let targets = (0..self.heaters().len()).map(|index| FieldOf {
+            label: self.label_of_heater(index).into(),
             example: Self::LEFT_ALONE,
             text: self.target(index).to_owned(),
             lettering: Lettering::Figures,
@@ -262,16 +261,12 @@ impl Form for PresetForm {
             return gpui::Empty.into_any_element();
         };
 
-        let targets = form
-            .heaters()
-            .zip(targets)
-            .enumerate()
-            .map(|(index, (heater, field))| {
-                div().w(relative(0.5)).p(px(GAP / 2.0)).child(
-                    Labelled::new(format!("{heater}, {}", form.unit()), field)
-                        .problem(form.target_problem(index)),
-                )
-            });
+        let targets = targets.iter().enumerate().map(|(index, field)| {
+            div().w(relative(0.5)).p(px(GAP / 2.0)).child(
+                Labelled::new(form.label_of_heater(index), field)
+                    .problem(form.target_problem(index)),
+            )
+        });
 
         div()
             .flex()

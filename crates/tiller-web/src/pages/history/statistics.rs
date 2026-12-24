@@ -103,23 +103,23 @@ fn Numbers(shown: Memo<Shown>) -> impl IntoView {
     let is_empty = part(shown, |statistics| statistics.is_empty);
 
     view! {
-        <section class="card glance" aria-label="In this time">
+        <section class="card glance" aria-label=Statistics::AT_A_GLANCE>
             <Figures figures />
         </section>
         <Show
             when=move || !is_empty.get()
-            fallback=|| view! { <p class="quiet">"No print ended in this time."</p> }
+            fallback=|| view! { <p class="quiet">Statistics::NONE_ENDED</p> }
         >
             <div class="statistics">
-                <Chart title="Filament" series=filament line=FILAMENT_LINE />
-                <Chart title="Hours printed" series=hours line=HOURS_LINE />
-                <Ranks title="How prints ended" ranked=endings />
+                <Chart title=Statistics::FILAMENT series=filament line=FILAMENT_LINE />
+                <Chart title=Statistics::HOURS series=hours line=HOURS_LINE />
+                <Ranks title=Statistics::ENDINGS ranked=endings />
                 <Ranks
-                    title="Filament by material"
+                    title=Statistics::MATERIALS
                     ranked=materials
                     tools=move || view! { <PricesButton refused=no_prices /> }
                 />
-                <Ranks title="Printed most" ranked=files />
+                <Ranks title=Statistics::FILES ranked=files />
                 <AllTime figures=all_time />
             </div>
             <ul class="notes">
@@ -164,7 +164,7 @@ fn Ranks(
 fn AllTime(figures: Memo<Vec<Figure>>) -> impl IntoView {
     view! {
         <Show when=move || !figures.read().is_empty()>
-            <Card title="Since the server counts">
+            <Card title=Statistics::ALL_TIME>
                 <Figures figures />
                 <p class="quiet">{Statistics::ABOUT_ALL_TIME}</p>
             </Card>

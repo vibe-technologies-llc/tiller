@@ -1,11 +1,13 @@
 use std::sync::Arc;
 
 use tiller_client::{
-    Action, CameraDeed, Preset, Session, SettingsDeed, TimelapseChoices, TimelapseDeed,
+    Action, CameraDeed, CameraSetup, Preset, Session, SettingsDeed, TimelapseChoices, TimelapseDeed,
 };
 
 use super::{carried::CarriedDeed, files::file_path};
 use crate::MobileError;
+
+const CAMERA_NAME: &str = "name";
 
 #[derive(Clone, Debug, PartialEq, uniffi::Enum)]
 pub enum PrinterTimelapseDeed {
@@ -24,6 +26,10 @@ pub enum PrinterCameraDeed {
     Keep,
     TakeBack,
     Remove { uid: String, name: String },
+    Turn { setting: String, is_on: bool },
+    SetNumber { setting: String, value: f64 },
+    Choose { setting: String, option: u32 },
+    Name { name: String },
     AsShown { deed: Arc<CarriedDeed> },
 }
 
@@ -124,8 +130,65 @@ impl From<TimelapseDeed> for PrinterTimelapseDeed {
 }
 
 impl PrinterCameraDeed {
-    pub(super) fn action(&self) -> Action {
-        Action::Camera(match self {
+    pub(super) fn action(&self, session: &Session) -> Result<Action, MobileError> {
+        let setting = |name: &str| {
+            let found = CameraSetup::of(session).and_then(|setup| {
+                let folded = setup.folds.into_iter().flat_map(|fold| fold.settings);
+
+                setup
+                    .first
+                    .into_iter()
+                    .chain(folded)
+                    .find(|shown| shown.key == name)
+            });
+
+            found.ok_or_else(|| MobileError::UnknownCameraSetting {
+                setting: name.to_owned(),
+            })
+        };
+
+        Ok(Action::Camera(match self {
+            Self::Turn {
+                setting: name,
+                is_on,
+            } => {
+                return setting(name)?.turned(*is_on).ok_or_else(|| {
+                    MobileError::UnknownCameraSetting {
+                        setting: name.clone(),
+                    }
+                });
+            }
+
+            Self::SetNumber {
+                setting: name,
+                value,
+            } => {
+                return setting(name)?.at(*value).ok_or_else(|| {
+                    MobileError::UnknownCameraSetting {
+                        setting: name.clone(),
+                    }
+                });
+            }
+
+            Self::Choose {
+                setting: name,
+                option,
+            } => {
+                let option = usize::try_from(*option).unwrap_or(usize::MAX);
+
+                return setting(name)?.choosing(option).ok_or_else(|| {
+                    MobileError::NoSuchCameraChoice {
+                        setting: name.clone(),
+                    }
+                });
+            }
+
+            Self::Name { name } => {
+                return setting(CAMERA_NAME)?
+                    .typed(name)
+                    .map_err(|words| MobileError::UnfitCameraName { words });
+            }
+
             Self::Switch { uid, is_on } => CameraDeed::Switch {
                 uid: uid.clone(),
                 is_on: *is_on,
@@ -136,8 +199,8 @@ impl PrinterCameraDeed {
                 uid: uid.clone(),
                 name: name.clone(),
             },
-            Self::AsShown { deed } => return deed.action(),
-        })
+            Self::AsShown { deed } => return Ok(deed.action()),
+        }))
     }
 }
 

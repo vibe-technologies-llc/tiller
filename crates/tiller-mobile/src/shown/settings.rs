@@ -1,8 +1,10 @@
 use tiller_client::{
-    CheckRow, Clock, Degrees, FirstDay, Look, Preset, PresetRow, SettingsDeed, ShownThemes,
-    ThemeRow, UnitChoice,
+    CheckRow, Clock, Degrees, FirstDay, Look, Preset, PresetForm, PresetRow, SettingsDeed,
+    ShownThemes, ThemeDeed, ThemeRow, UnitChoice,
 };
+use tiller_theme::Palette;
 
+use super::ShownEntry;
 use crate::{ShownButton, connection::View};
 
 #[derive(Clone, Debug, PartialEq, uniffi::Record)]
@@ -10,6 +12,7 @@ pub struct ShownSettings {
     pub refused: Option<String>,
     pub themes: Vec<ShownTheme>,
     pub presets: Vec<ShownPreset>,
+    pub new_preset: ShownEntry,
     pub no_preset_words: Option<String>,
     pub units: Vec<ShownUnit>,
     pub checks: Vec<ShownCheckSwitch>,
@@ -23,6 +26,8 @@ pub struct ShownTheme {
     pub is_picked: bool,
     pub tokens: Vec<ShownToken>,
     pub pick: ShownButton,
+    pub copy_label: String,
+    pub change_label: Option<String>,
     pub delete: Option<ShownButton>,
 }
 
@@ -34,7 +39,9 @@ pub struct ShownToken {
 
 #[derive(Clone, Debug, PartialEq, uniffi::Record)]
 pub struct ShownPreset {
+    pub id: String,
     pub name: String,
+    pub change_label: String,
     pub words: String,
     pub spoken: String,
     pub heat: ShownButton,
@@ -82,6 +89,8 @@ impl ShownSettings {
             presets: presets
                 .into_iter()
                 .map(|row| ShownPreset {
+                    change_label: row.change_words(),
+                    id: row.id,
                     name: row.name,
                     words: row.words,
                     spoken: row.spoken,
@@ -89,6 +98,10 @@ impl ShownSettings {
                     delete: view.button(row.deletion),
                 })
                 .collect(),
+            new_preset: ShownEntry {
+                label: PresetForm::NEW.to_owned(),
+                refused: PresetForm::why_not(session),
+            },
             no_preset_words,
             units: units(view),
             checks: CheckRow::all(session)
@@ -116,21 +129,27 @@ impl ShownTheme {
 
         Self {
             pick,
+            copy_label: ThemeDeed::Copy.label().to_owned(),
+            change_label: row.is_kept().then(|| ThemeDeed::Change.label().to_owned()),
             delete: row.deletion.map(|action| view.button(action)),
-            tokens: row
-                .theme
-                .palette
-                .tokens()
-                .map(|(name, colour)| ShownToken {
-                    name: name.to_owned(),
-                    colour: colour.to_string(),
-                })
-                .into(),
+            tokens: ShownToken::all_of(&row.theme.palette),
             id: row.id,
             name: row.name,
             words: row.words,
             is_picked: row.is_picked,
         }
+    }
+}
+
+impl ShownToken {
+    pub(super) fn all_of(palette: &Palette) -> Vec<Self> {
+        palette
+            .tokens()
+            .map(|(name, colour)| Self {
+                name: name.to_owned(),
+                colour: colour.to_string(),
+            })
+            .into()
     }
 }
 

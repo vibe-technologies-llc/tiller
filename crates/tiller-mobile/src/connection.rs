@@ -1,11 +1,16 @@
+mod api_key;
 mod bell;
 mod clock;
 mod core;
 mod desk;
 mod pages;
+mod preset_desk;
 mod receiver_desk;
 mod run;
+mod sending;
 mod teller;
+mod theme_desk;
+mod user_desk;
 mod view;
 mod viewer_load;
 mod wishes;
@@ -17,7 +22,10 @@ use tiller_link::Address;
 use tiller_protocol::calls::server::ClientKind;
 
 use self::core::Core;
-pub use self::{receiver_desk::PrinterReceiverForm, view::View, viewer_load::ViewerLoad};
+pub use self::{
+    api_key::PrinterApiKey, preset_desk::PrinterPresetForm, receiver_desk::PrinterReceiverForm,
+    theme_desk::PrinterThemeForm, user_desk::PrinterUsersForm, view::View, viewer_load::ViewerLoad,
+};
 use crate::{
     MobileError, Pressed, PrinterAction, PrinterCredential, PrinterListener, ShownConsole,
     ShownMacro, ShownMovement, ShownNotice, ShownOffer, ShownOutputs, ShownPrint, ShownQuestion,

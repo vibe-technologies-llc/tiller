@@ -241,6 +241,7 @@ fn marks(view: &View, viewer: u64) -> Vec<(PrinterArea, Mark)> {
         ),
         mark(PrinterArea::Spools, &[Topic::Spools], 0),
         mark(PrinterArea::Receivers, &[Topic::Receivers], 0),
+        mark(PrinterArea::Users, &[Topic::Users, Topic::ApiKey], 0),
     ]
     .into_iter()
     .flatten()

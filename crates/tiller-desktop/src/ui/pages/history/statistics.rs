@@ -52,8 +52,8 @@ impl StatisticsPanel {
         };
 
         let mut panel = Self {
-            filament: chart("Filament", FILAMENT_LINE, cx),
-            hours: chart("Hours printed", HOURS_LINE, cx),
+            filament: chart(Statistics::FILAMENT, FILAMENT_LINE, cx),
+            hours: chart(Statistics::HOURS, HOURS_LINE, cx),
             _following: on_news(&controls.connection, cx, Self::look_again),
             controls,
             span: Span::Month,
@@ -124,11 +124,7 @@ impl StatisticsPanel {
         if statistics.is_empty {
             return stacked()
                 .child(figures)
-                .child(
-                    div()
-                        .text_color(skin.muted)
-                        .child("No print ended in this time."),
-                )
+                .child(div().text_color(skin.muted).child(Statistics::NONE_ENDED))
                 .into_any_element();
         }
 
@@ -149,7 +145,7 @@ impl StatisticsPanel {
             .look(Look::Bare)
             .refused(self.no_prices.clone())
             .on_press(move |window, cx| ask_for_the_prices(&controls, window, cx));
-        let all_time = Card::new("Since the server counts")
+        let all_time = Card::new(Statistics::ALL_TIME)
             .child(Figures::new(
                 statistics.all_time.clone(),
                 COLUMNS_OF_ALL_TIME,
@@ -171,17 +167,17 @@ impl StatisticsPanel {
             .child(figures)
             .child(side_by_side(
                 is_wide,
-                chart("Filament", &self.filament),
-                Some(chart("Hours printed", &self.hours)),
+                chart(Statistics::FILAMENT, &self.filament),
+                Some(chart(Statistics::HOURS, &self.hours)),
             ))
             .child(side_by_side(
                 is_wide,
-                ranks("How prints ended", &statistics.endings),
-                Some(ranks("Filament by material", &statistics.materials).tool(prices)),
+                ranks(Statistics::ENDINGS, &statistics.endings),
+                Some(ranks(Statistics::MATERIALS, &statistics.materials).tool(prices)),
             ))
             .child(side_by_side(
                 is_wide,
-                ranks("Printed most", &statistics.files),
+                ranks(Statistics::FILES, &statistics.files),
                 (!statistics.all_time.is_empty()).then_some(all_time),
             ))
             .child(notes)

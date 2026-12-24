@@ -188,6 +188,7 @@ impl UsersCard {
     pub const RENEW: &str = "Renew API key";
     pub const REMOVE: &str = "Remove";
     pub const READ: &str = "Read users";
+    pub const NOT_READ: &str = "The users of this printer are not read yet.";
     pub(crate) const PASSWORD_CHANGED: &str = "Password changed";
     pub(crate) const API_KEY_RENEWED: &str = "API key renewed";
     pub(crate) const API_KEY_RENEWED_WORDS: &str =

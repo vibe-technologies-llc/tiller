@@ -1,14 +1,18 @@
-use std::{sync::Arc, time::Duration};
+use std::{
+    sync::{Arc, Weak},
+    time::Duration,
+};
 
 use parking_lot::Mutex;
 use tiller_client::{
     Action, CallError, CallId, Credential, Likeness, Notice, Notices, Offer, Question, Session,
-    SessionError, SessionOptions, Ticket, Viewer, ViewerRoom,
+    SessionError, SessionOptions, Ticket, UsersCard, Viewer, ViewerRoom,
 };
 use tiller_link::{Address, Link, LinkError, LinkOptions, Standing};
 use tiller_protocol::calls::printer::Acknowledged;
 
 use super::{
+    api_key::Holder,
     bell::Bell,
     clock::since_the_epoch,
     desk::{Desk, Press},
@@ -31,6 +35,7 @@ pub struct Core {
     waiting: Mutex<Option<Waiting>>,
     wishes: Mutex<Wishes>,
     zone: Mutex<Arc<Zone>>,
+    keys: Mutex<Vec<Holder>>,
     pub viewer: Mutex<ViewerDesk>,
 }
 
@@ -67,6 +72,7 @@ impl Core {
             bell: Bell::default(),
             wishes: Mutex::default(),
             zone: Mutex::default(),
+            keys: Mutex::default(),
             viewer: Mutex::new(ViewerDesk {
                 viewer: Viewer::within(ViewerRoom::Phone),
                 load: 0,
@@ -121,6 +127,8 @@ impl Core {
             self.shut()
         };
 
+        self.let_go_of_the_keys();
+
         if let Some(run) = run {
             run.close_and_wait();
             run.link.forget_the_code();
@@ -136,6 +144,51 @@ impl Core {
         }
 
         self.bell.end();
+    }
+
+    pub fn look_after(&self, key: Holder) {
+        let mut keys = self.keys.lock();
+
+        keys.retain(|held| held.strong_count() > 0);
+        keys.push(key);
+    }
+
+    pub fn read_users(&self) {
+        if let Some(run) = self.run() {
+            run.desk.lock().users_are_there(false);
+            self.follow_the_users(&run);
+        }
+    }
+
+    pub fn follow_the_users(&self, run: &Run) {
+        let is_wanted = self
+            .wishes
+            .lock()
+            .times_asked_for(PrinterArea::Users)
+            .is_some();
+
+        if !is_wanted {
+            return;
+        }
+
+        let is_there = run.link.read(UsersCard::available);
+
+        if run.desk.lock().users_are_there(is_there) {
+            let _not_offered_is_read_later = run.link.press(&UsersCard::read(), None);
+        }
+    }
+
+    pub fn tell_news(&self, news: Vec<Notice>) {
+        for notice in news {
+            self.notices.lock().tell_quietly(notice);
+            self.bell.nudge();
+        }
+    }
+
+    fn let_go_of_the_keys(&self) {
+        for held in self.keys.lock().iter().filter_map(Weak::upgrade) {
+            held.lock().let_go();
+        }
     }
 
     pub fn likeness(&self) -> Option<Likeness> {
@@ -343,6 +396,14 @@ impl Core {
     }
 
     pub fn press_made_here(&self, action: Action) -> (Pressed, Option<Ticket<Acknowledged>>) {
+        self.press_here(action, true)
+    }
+
+    pub fn press_without_keeping(&self, action: Action) -> (Pressed, Option<Ticket<Acknowledged>>) {
+        self.press_here(action, false)
+    }
+
+    fn press_here(&self, action: Action, is_kept: bool) -> (Pressed, Option<Ticket<Acknowledged>>) {
         let run = self.run();
         let sent = run
             .as_ref()
@@ -351,7 +412,7 @@ impl Core {
         let ticket = sent.as_ref().ok().cloned();
         let press = Press {
             label: action.label(),
-            action: Some(action),
+            action: is_kept.then_some(action),
             tuned: None,
         };
 

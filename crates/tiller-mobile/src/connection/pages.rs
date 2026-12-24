@@ -1,21 +1,30 @@
 use std::sync::Arc;
 
 use tiller_client::{
-    FileSearch, Onlooker, ReceiverForm, ReceiverRow, SigningWay, SpoolPicker, Unfilled,
+    Day, FileSearch, Look, Onlooker, PresetForm, PresetRow, ReceiverForm, ReceiverRow, Session,
+    ShownThemes, SigningWay, Span, SpoolPicker, ThemeForm, ThemeRow, Unfilled,
 };
 use tiller_link::{Address, Link};
 
 use super::{
     PrinterConnection,
+    api_key::PrinterApiKey,
+    preset_desk::PrinterPresetForm,
     receiver_desk::PrinterReceiverForm,
+    theme_desk::PrinterThemeForm,
+    user_desk::PrinterUsersForm,
     viewer_load::ViewerLoad,
-    wishes::{FolderWish, read_the_history, read_the_machine, read_the_timelapse},
+    wishes::{
+        FolderWish, look_up_the_print, read_the_history, read_the_machine, read_the_statistics,
+        read_the_timelapse,
+    },
 };
 use crate::{
-    MobileError, Pressed, PrinterArea, ShownCameras, ShownCurves, ShownFiles, ShownHistory,
-    ShownMachine, ShownMesh, ShownQueue, ShownReceiverCode, ShownReceiversCard, ShownSettings,
-    ShownSignIn, ShownSpoolCard, ShownSpoolChoices, ShownTimelapse, ShownViewerPage, ZoneChange,
-    action::file_path, shown::plot, zone::Zone,
+    MobileError, Pressed, PrinterArea, PrinterSpan, PrinterUserForm, ShownCameraSettings,
+    ShownCameras, ShownCurves, ShownFiles, ShownHistory, ShownMachine, ShownMesh,
+    ShownPrintDetails, ShownQueue, ShownReceiverCode, ShownReceiversCard, ShownSettings,
+    ShownSignIn, ShownSpoolCard, ShownSpoolChoices, ShownStatistics, ShownTimelapse, ShownUsers,
+    ShownViewerPage, ZoneChange, action::file_path, shown::plot, zone::Zone,
 };
 
 #[uniffi::export]
@@ -117,6 +126,139 @@ impl PrinterConnection {
         self.core.look(|view| ShownHistory::of(view, first, count))
     }
 
+    pub fn read_statistics(&self, span: PrinterSpan) {
+        let now = super::clock::since_the_epoch();
+        let reach = self
+            .core
+            .look(|view| Span::from(span).reach(Day::of(now, view.seconds_east())));
+
+        self.core.wish(
+            PrinterArea::History,
+            |wishes| wishes.statistics = Some(reach),
+            |link| read_the_statistics(link, reach),
+        );
+    }
+
+    pub fn statistics(
+        &self,
+        span: PrinterSpan,
+        width: f64,
+        height: f64,
+    ) -> Result<ShownStatistics, MobileError> {
+        if !(width.is_finite() && height.is_finite()) {
+            return Err(MobileError::NotANumber);
+        }
+
+        Ok(self
+            .core
+            .look(|view| ShownStatistics::of(view, span.into(), width, height)))
+    }
+
+    pub fn open_print(&self, id: String) {
+        let asked = id.clone();
+
+        self.core.wish(
+            PrinterArea::History,
+            |wishes| wishes.print = Some(asked),
+            |link| look_up_the_print(link, &id),
+        );
+    }
+
+    pub fn print_details(&self) -> Option<ShownPrintDetails> {
+        self.core.look(ShownPrintDetails::of)
+    }
+
+    pub fn close_print(&self) {
+        self.core
+            .wish(PrinterArea::History, |wishes| wishes.print = None, |_| {});
+    }
+
+    pub fn open_camera_settings(&self, uid: String) {
+        let onlooker = self.onlooker();
+        let asked = uid.clone();
+
+        self.core.wish(
+            PrinterArea::Cameras,
+            |wishes| {
+                wishes.cameras = Some(onlooker);
+                wishes.camera_setup = Some(asked);
+            },
+            |link| link.set_up_a_camera(&uid),
+        );
+    }
+
+    pub fn camera_settings(&self) -> Option<ShownCameraSettings> {
+        self.core.look(ShownCameraSettings::of)
+    }
+
+    pub fn close_camera_settings(&self) {
+        self.core.wish(
+            PrinterArea::Cameras,
+            |wishes| wishes.camera_setup = None,
+            Link::leave_the_camera_settings,
+        );
+    }
+
+    pub fn try_the_encoders_again(&self) {
+        self.core
+            .wish(PrinterArea::Cameras, |_| {}, Link::try_the_encoders_again);
+    }
+
+    pub fn new_preset(&self) -> Arc<PrinterPresetForm> {
+        let form = self.core.look(|view| PresetForm::new(view.session));
+
+        PrinterPresetForm::new(Arc::clone(&self.core), form)
+    }
+
+    pub fn change_preset(&self, id: String) -> Option<Arc<PrinterPresetForm>> {
+        let form = self.core.look(|view| {
+            let row = PresetRow::all(view.session)
+                .into_iter()
+                .find(|row| row.id == id)?;
+
+            Some(PresetForm::of(view.session, &row.id, &row.preset))
+        })?;
+
+        Some(PrinterPresetForm::new(Arc::clone(&self.core), form))
+    }
+
+    pub fn copy_theme(&self, id: String) -> Option<Arc<PrinterThemeForm>> {
+        let form = self.core.look(|view| {
+            theme_row(view.session, &id).map(|row| ThemeForm::like(view.session, &row))
+        })?;
+
+        Some(PrinterThemeForm::new(Arc::clone(&self.core), form))
+    }
+
+    pub fn change_theme(&self, id: String) -> Option<Arc<PrinterThemeForm>> {
+        let form = self.core.look(|view| {
+            theme_row(view.session, &id)
+                .filter(ThemeRow::is_kept)
+                .map(|row| ThemeForm::of(&row))
+        })?;
+
+        Some(PrinterThemeForm::new(Arc::clone(&self.core), form))
+    }
+
+    pub fn read_users(&self) {
+        self.core.wish(PrinterArea::Users, |_| {}, |_| {});
+        self.core.read_users();
+    }
+
+    pub fn users(&self) -> Option<ShownUsers> {
+        let is_protected = self.core.address.is_protected_on_the_way();
+
+        self.core.look(|view| ShownUsers::of(view, is_protected))
+    }
+
+    pub fn new_user_form(&self, form: PrinterUserForm) -> Arc<PrinterUsersForm> {
+        PrinterUsersForm::new(Arc::clone(&self.core), form)
+    }
+
+    pub fn api_key(&self) -> Arc<PrinterApiKey> {
+        PrinterApiKey::new(Arc::clone(&self.core))
+    }
+
     pub fn read_bed_mesh(&self) {
         self.core.wish(PrinterArea::BedMesh, |_| {}, |_| {});
     }
@@ -192,11 +334,7 @@ impl PrinterConnection {
     }
 
     pub fn read_cameras(&self) {
-        let onlooker = Onlooker {
-            host: self.core.address.host().to_owned(),
-            is_protected: self.core.address.is_secure(),
-            ..Onlooker::default()
-        };
+        let onlooker = self.onlooker();
 
         self.core.wish(
             PrinterArea::Cameras,
@@ -346,4 +484,21 @@ impl PrinterConnection {
 
         Ok(self.core.look(|view| ShownCurves::of(view, plot)))
     }
+}
+
+impl PrinterConnection {
+    fn onlooker(&self) -> Onlooker {
+        Onlooker {
+            host: self.core.address.host().to_owned(),
+            is_protected: self.core.address.is_secure(),
+            ..Onlooker::default()
+        }
+    }
+}
+
+fn theme_row(session: &Session, id: &str) -> Option<ThemeRow> {
+    ShownThemes::of(Some(session), &Look::default(), false)
+        .rows
+        .into_iter()
+        .find(|row| row.id == id)
 }

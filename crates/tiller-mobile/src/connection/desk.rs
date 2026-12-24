@@ -12,6 +12,7 @@ pub struct Desk {
     ticks: HashMap<Topic, u64>,
     turns: u64,
     wall: LoginWall,
+    reads_the_users: bool,
 }
 
 pub struct Press {
@@ -42,6 +43,13 @@ impl Desk {
 
     pub fn wall(&self) -> LoginWall {
         self.wall
+    }
+
+    pub fn users_are_there(&mut self, is_there: bool) -> bool {
+        let is_news = is_there && !self.reads_the_users;
+
+        self.reads_the_users = is_there;
+        is_news
     }
 
     pub fn ticks_of(&self, topics: &[Topic]) -> u64 {
