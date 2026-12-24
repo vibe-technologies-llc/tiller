@@ -21,7 +21,7 @@ const KEY: &str = "the-key-of-the-printer";
 
 fn hasty() -> Timing {
     Timing {
-        home_alone: Duration::from_millis(50),
+        home_alone: PATIENCE,
         look_home_first: Duration::from_millis(20),
         look_home_longest: Duration::from_millis(50),
         look_around: NEVER,
@@ -77,6 +77,31 @@ async fn next_pass_news(updates: &Updates) -> PassNews {
             return pass;
         }
     }
+}
+
+#[tokio::test]
+async fn a_home_that_takes_a_connection_and_stays_silent_does_not_hold_up_the_tunnel() {
+    let mut access = PretendAccess::start().await;
+
+    let pass = a_pass(&access).await;
+    let silent = PretendServer::start().await;
+
+    let (link, updates) = Link::start(LinkOptions {
+        pass: Some(pass),
+        timing: Timing {
+            home_alone: Duration::from_millis(50),
+            home_answers_within: NEVER,
+            ..hasty()
+        },
+        ..options(silent.port, &access)
+    })
+    .unwrap();
+
+    let mut away = access.accept().await;
+
+    away.answer_until(LAST_AT_OPENING).await;
+
+    until(&link, &updates, is_live_at(Place::Away)).await;
 }
 
 #[tokio::test]
