@@ -20,6 +20,7 @@ uniffi = { workspace = true, features = ["macro-scaffolding"] }
 serde_json.workspace = true
 tempfile.workspace = true
 tiller-config.workspace = true
+tiller-machine.workspace = true
 tiller-server.workspace = true
 tiller-sim.workspace = true
 tokio.workspace = true

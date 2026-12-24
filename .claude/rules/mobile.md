@@ -55,12 +55,16 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
   (a camera put on or changed, a theme or a test kept, a time-lapse setting as a button). It is turned back with the session,
   which `Delete` of files and a time-lapse setting need. `PrinterAction::SetUp` alone is refused: the phones have no page for setting up
   Klipper.
-- **Pictures and files are paths to fetch**; the boundary fetches nothing. For the viewer the app fetches what
-  `load_viewed_file` names and hands it in pieces to `viewer_read`, and the snapshot says what the page says. Painting the toolpaths
-  is left out.
-- **The offset from UTC is asked of the app** (`PrinterZone`), from inside the snapshot call with the session locked, so it
-  must not call back into the connection. Without one it is UTC.
-- **A login is `sign_in` and `sign_out`**, the password used once. `credential_to_be_kept` is for the secret store alone, told by
+- **Pictures and files are paths to fetch**; the boundary fetches nothing. For the viewer `load_viewed_file` gives a
+  `ViewerLoad`: the app fetches its `address` and hands it the pieces through `read`, then `has_read_all`. Naming another file or
+  loading again makes it deaf, so two loads never mix, from any threads. Painting the toolpaths is left out.
+- **The offsets from UTC are handed over beforehand** (`keep_time_of`), each with the moment it begins: a moment has the last
+  one begun, one before all of them the first, and without any it is UTC.
+- **Locks are taken in one order**: a run's desk, then the session, then the viewer's desk; a `ViewerLoad`'s decoding comes
+  before the viewer's desk and is never held with the session. Nothing long or foreign (decoding, a callback) runs while the
+  session is locked, since the emergency stop needs that lock.
+- **A login is `sign_in` and `sign_out`**, the password used once: it goes to the open link, or waits for `connect`, and
+  `disconnect` drops it. `credential_to_be_kept` is for the secret store alone, told by
   `PrinterArea::Credential`; `None` after there was one means forget it. `PrinterCredential::from_what_was_kept` opens the next
   connection with it. Where a way is not encrypted, `signing_in` says so.
 - **The callback carries no data and comes on a thread of ours.** The app goes to its main thread and reads the

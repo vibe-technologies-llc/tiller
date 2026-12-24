@@ -1,22 +1,24 @@
 use std::sync::Arc;
 
-use tiller_client::{Decoding, FileSearch, Onlooker, SigningWay, Unfilled, ViewerRoom};
+use tiller_client::{FileSearch, Onlooker, SigningWay, Unfilled};
 use tiller_link::{Address, Link};
 
 use super::{
     PrinterConnection,
+    viewer_load::ViewerLoad,
     wishes::{FolderWish, read_the_history, read_the_machine, read_the_timelapse},
 };
 use crate::{
-    MobileError, Pressed, PrinterArea, PrinterZone, ShownCameras, ShownCurves, ShownFiles,
-    ShownHistory, ShownMachine, ShownMesh, ShownQueue, ShownSettings, ShownSignIn, ShownTimelapse,
-    ShownViewerPage, action::file_path, shown::plot,
+    MobileError, Pressed, PrinterArea, ShownCameras, ShownCurves, ShownFiles, ShownHistory,
+    ShownMachine, ShownMesh, ShownQueue, ShownSettings, ShownSignIn, ShownTimelapse,
+    ShownViewerPage, ZoneChange, action::file_path, shown::plot, zone::Zone,
 };
 
 #[uniffi::export]
 impl PrinterConnection {
-    pub fn keep_time_of(&self, zone: Box<dyn PrinterZone>) {
-        self.core.keep_the_time_of(Arc::from(zone));
+    pub fn keep_time_of(&self, changes: Vec<ZoneChange>) -> Result<(), MobileError> {
+        self.core.keep_the_time_of(Zone::of(changes)?);
+        Ok(())
     }
 
     pub fn sign_in(
@@ -123,6 +125,10 @@ impl PrinterConnection {
         let path = file.as_deref().map(file_path).transpose()?;
         let mut desk = self.core.viewer.lock();
 
+        if desk.viewer.named() != path.as_ref() {
+            desk.load += 1;
+        }
+
         desk.viewer.name(path);
         desk.turns += 1;
         drop(desk);
@@ -131,49 +137,28 @@ impl PrinterConnection {
         Ok(())
     }
 
-    pub fn load_viewed_file(&self) -> Option<String> {
+    pub fn load_viewed_file(&self) -> Option<Arc<ViewerLoad>> {
         let now = super::clock::since_the_epoch();
-        let path = self.core.viewer.lock().viewer.named().cloned()?;
 
-        self.core.look(|view| {
+        let (turn, path) = self.core.look(|view| {
             let mut desk = self.core.viewer.lock();
 
+            let path = desk.viewer.named().cloned()?;
+
+            desk.load += 1;
             desk.viewer.load(view.session, &path, now);
-            desk.decoding = Some(Decoding::within(ViewerRoom::Phone));
             desk.turns += 1;
-        });
+
+            Some((desk.load, path))
+        })?;
+
         self.core.bell.nudge();
 
-        Some(path.served_at())
-    }
-
-    pub fn viewer_read(&self, piece: Vec<u8>) {
-        let mut desk = self.core.viewer.lock();
-
-        let desk = &mut *desk;
-
-        if let Some(decoding) = &mut desk.decoding {
-            decoding.read(&piece);
-            desk.viewer.has_read(decoding.bytes_read());
-            desk.turns += 1;
-        }
-
-        self.core.bell.nudge();
-    }
-
-    pub fn viewer_has_read_all(&self) {
-        let Some(decoding) = self.core.viewer.lock().decoding.take() else {
-            return;
-        };
-        let file = Arc::new(decoding.finish().finish());
-
-        self.core.look(|view| {
-            let mut desk = self.core.viewer.lock();
-
-            desk.viewer.open(view.session, file);
-            desk.turns += 1;
-        });
-        self.core.bell.nudge();
+        Some(ViewerLoad::new(
+            Arc::clone(&self.core),
+            turn,
+            path.served_at(),
+        ))
     }
 
     pub fn viewer_go_to_layer(&self, layer: u32) {

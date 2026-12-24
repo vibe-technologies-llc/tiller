@@ -35,6 +35,14 @@ pub enum MobileError {
     UsernameMissing,
     #[error("{}", SigningIn::PASSWORD_MISSING)]
     PasswordMissing,
+    #[error(
+        "The phone gave a time zone that cannot be: {offset_seconds} seconds from UTC since \
+         {since_epoch_seconds}."
+    )]
+    ZoneOutOfReason {
+        since_epoch_seconds: i64,
+        offset_seconds: i32,
+    },
     #[error("This is not a kept sign-in.")]
     SignInNotUnderstood,
 }

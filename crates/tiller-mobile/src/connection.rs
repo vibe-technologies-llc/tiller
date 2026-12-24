@@ -6,6 +6,7 @@ mod pages;
 mod run;
 mod teller;
 mod view;
+mod viewer_load;
 mod wishes;
 
 use std::sync::Arc;
@@ -15,7 +16,7 @@ use tiller_link::Address;
 use tiller_protocol::calls::server::ClientKind;
 
 use self::core::Core;
-pub use self::view::View;
+pub use self::{view::View, viewer_load::ViewerLoad};
 use crate::{
     MobileError, Pressed, PrinterAction, PrinterCredential, PrinterListener, ShownConsole,
     ShownMacro, ShownMovement, ShownNotice, ShownOffer, ShownOutputs, ShownPrint, ShownQuestion,

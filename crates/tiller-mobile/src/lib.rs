@@ -6,6 +6,7 @@ mod listener;
 mod number;
 mod offer;
 mod shown;
+mod zone;
 
 pub use self::{
     action::{
@@ -14,10 +15,10 @@ pub use self::{
         PrinterQueueWork, PrinterSettingsDeed, PrinterTarget, PrinterTimelapseDeed,
         PrinterUpdateDeed,
     },
-    connection::PrinterConnection,
+    connection::{PrinterConnection, ViewerLoad},
     credential::PrinterCredential,
     error::MobileError,
-    listener::{PrinterArea, PrinterListener, PrinterZone},
+    listener::{PrinterArea, PrinterListener},
     number::{ShownScale, TypedNumber, read_number, show_number, step_number, written_number},
     offer::{Pressed, ShownButton, ShownOffer, ShownQuestion},
     shown::{
@@ -38,6 +39,7 @@ pub use self::{
         ShownUnitChoice, ShownUpdateRun, ShownUpdates, ShownUpdatesHead, ShownViewerBlank,
         ShownViewerOffer, ShownViewerPage, pages,
     },
+    zone::ZoneChange,
 };
 
 uniffi::setup_scaffolding!();

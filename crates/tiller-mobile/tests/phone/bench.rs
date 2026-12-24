@@ -2,6 +2,7 @@ use std::{
     fs,
     io::{Read, Write},
     net::{SocketAddr, TcpStream},
+    os::unix::fs::PermissionsExt,
     path::Path,
     sync::{
         Arc,
@@ -13,8 +14,9 @@ use std::{
 use serde_json::Value;
 use tempfile::TempDir;
 use tiller_config::Config;
+use tiller_machine::{Machine, Moment, NoKernel, NoServiceManager};
 use tiller_mobile::{PrinterArea, PrinterConnection, PrinterListener};
-use tiller_server::{App, Ended, Limits, Registry, ServerError, serve};
+use tiller_server::{App, Ended, Host, Limits, Registry, ServerError, serve};
 use tiller_sim::{Arrival, Simulator};
 use tokio::{
     net::{TcpListener, TcpSocket},
@@ -27,6 +29,8 @@ use tokio::{
 pub const PATIENCE: Duration = Duration::from_secs(8);
 
 const KLIPPY: &str = "klippy.sock";
+const COMPUTER: &str = "computer";
+const PROGRAMS: &str = "programs";
 const A_MOMENT: Duration = Duration::from_millis(10);
 const SIMULATED_STEP: Duration = Duration::from_millis(250);
 
@@ -35,9 +39,15 @@ pub struct Bench {
     address: SocketAddr,
     server: Option<Server>,
     _port_held_while_the_server_is_away: TcpSocket,
-    forces_logins: bool,
+    kind: Kind,
     home: TempDir,
     runtime: Runtime,
+}
+
+#[derive(Clone, Copy, Default)]
+pub struct Kind {
+    pub forces_logins: bool,
+    pub has_a_computer: bool,
 }
 
 struct Server {
@@ -66,15 +76,19 @@ impl PrinterListener for Telling {
 
 impl Bench {
     pub fn start() -> Self {
-        Self::with_logins(false)
+        Self::of(Kind::default())
     }
 
-    pub fn with_logins(forces_logins: bool) -> Self {
+    pub fn of(kind: Kind) -> Self {
         let runtime = Runtime::new().unwrap();
         let home = tempfile::tempdir().unwrap();
         let gcodes = home.path().join("data/gcodes");
 
         fs::create_dir_all(&gcodes).unwrap();
+
+        if kind.has_a_computer {
+            build_a_computer(home.path());
+        }
 
         let port = TcpSocket::new_v4().unwrap();
 
@@ -85,7 +99,7 @@ impl Bench {
         let (klipper, server) = runtime.block_on(async {
             let klipper =
                 Simulator::start(home.path().join(KLIPPY), gcodes, Arrival::Ready).unwrap();
-            let server = Server::start(home.path(), address, forces_logins).await;
+            let server = Server::start(home.path(), address, kind).await;
 
             (klipper, server)
         });
@@ -95,7 +109,7 @@ impl Bench {
             address,
             server: Some(server),
             _port_held_while_the_server_is_away: port,
-            forces_logins,
+            kind,
             home,
             runtime,
         }
@@ -138,12 +152,57 @@ impl Bench {
     }
 
     pub fn add_user(&self, name: &str, password: &str) {
-        let body = serde_json::json!({"username": name, "password": password}).to_string();
+        self.post(
+            "/access/user",
+            None,
+            &serde_json::json!({"username": name, "password": password}),
+        );
+    }
+
+    pub fn add_another_user(&self, known: (&str, &str), name: &str, password: &str) {
+        let signed_in = self.post(
+            "/access/login",
+            None,
+            &serde_json::json!({"username": known.0, "password": known.1}),
+        );
+        let token = signed_in["result"]["token"].as_str().unwrap();
+
+        self.post(
+            "/access/user",
+            Some(token),
+            &serde_json::json!({"username": name, "password": password}),
+        );
+    }
+
+    pub fn add_camera_of_another_streamer(&self, name: &str) {
+        self.post(
+            "/server/webcams/item",
+            None,
+            &serde_json::json!({
+                "name": name,
+                "stream_url": "/webcam/?action=stream",
+                "snapshot_url": "/webcam/?action=snapshot",
+            }),
+        );
+    }
+
+    pub fn write_film(&self, name: &str) {
+        let films = self.home.path().join("data/timelapse");
+
+        fs::create_dir_all(&films).unwrap();
+        fs::write(films.join(name), "a film").unwrap();
+    }
+
+    fn post(&self, path: &str, token: Option<&str>, body: &Value) -> Value {
+        let authorization = token.map_or_else(String::new, |token| {
+            format!("Authorization: Bearer {token}\r\n")
+        });
+        let body = body.to_string();
         let mut stream = TcpStream::connect(self.address).unwrap();
 
         write!(
             stream,
-            "POST /access/user HTTP/1.1\r\nHost: {}\r\nContent-Type: application/json\r\n\
+            "POST {path} HTTP/1.1\r\nHost: {}\r\nContent-Type: application/json\r\n{authorization}\
              Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
             self.address,
             body.len()
@@ -155,6 +214,10 @@ impl Bench {
         stream.read_to_string(&mut answer).unwrap();
 
         assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
+
+        let (_head, body) = answer.split_once("\r\n\r\n").unwrap();
+
+        serde_json::from_str(body).unwrap()
     }
 
     pub fn server_leaves(&mut self) {
@@ -169,11 +232,9 @@ impl Bench {
     }
 
     pub fn server_returns(&mut self) {
-        let server = self.runtime.block_on(Server::start(
-            self.home.path(),
-            self.address,
-            self.forces_logins,
-        ));
+        let server =
+            self.runtime
+                .block_on(Server::start(self.home.path(), self.address, self.kind));
 
         self.server = Some(server);
     }
@@ -218,17 +279,25 @@ impl Bench {
 }
 
 impl Server {
-    async fn start(home: &Path, address: SocketAddr, forces_logins: bool) -> Self {
+    async fn start(home: &Path, address: SocketAddr, kind: Kind) -> Self {
         let mut config = Config::default();
 
         config.files.data = Some(home.join("data"));
         config.files.klipper = Some(home.join("klipper"));
         config.klippy.socket = Some(home.join(KLIPPY));
-        config.access.force_logins = forces_logins;
+        config.access.force_logins = kind.forces_logins;
+
+        if kind.has_a_computer {
+            config.cameras.programs = Some(home.join(PROGRAMS));
+            config.updates.system_packages = false;
+        }
 
         let app = timeout(PATIENCE, async {
             loop {
-                match App::assemble(config.clone(), Registry::default(), Limits::default()) {
+                let host = host_on(home, kind);
+
+                match App::assemble_on(host, config.clone(), Registry::default(), Limits::default())
+                {
                     Ok(app) => return app,
                     Err(_the_store_is_not_let_go_of_yet) => tokio::time::sleep(A_MOMENT).await,
                 }
@@ -245,6 +314,43 @@ impl Server {
 
         Self { stop, serving }
     }
+}
+
+fn host_on(home: &Path, kind: Kind) -> Host {
+    if !kind.has_a_computer {
+        return Host::new(Machine::absent());
+    }
+
+    let start = Moment {
+        unix: 0.0,
+        since_start: Duration::ZERO,
+    };
+    let machine = Machine::new(
+        home.join(COMPUTER),
+        NoKernel,
+        NoServiceManager,
+        Vec::new(),
+        start,
+    );
+
+    Host::new(machine).without_the_usual_programs()
+}
+
+fn build_a_computer(home: &Path) {
+    let proc = home.join(COMPUTER).join("proc");
+    let ffmpeg = home.join(PROGRAMS).join("ffmpeg");
+
+    fs::create_dir_all(proc.join("self")).unwrap();
+    fs::create_dir_all(home.join(PROGRAMS)).unwrap();
+
+    fs::write(proc.join("stat"), "cpu 100 0 100 800\ncpu0 100 0 100 800\n").unwrap();
+    fs::write(
+        proc.join("meminfo"),
+        "MemTotal: 4000000 kB\nMemAvailable: 3000000 kB\n",
+    )
+    .unwrap();
+    fs::write(&ffmpeg, "#!/bin/sh\necho ffmpeg version 7.1\n").unwrap();
+    fs::set_permissions(&ffmpeg, fs::Permissions::from_mode(0o755)).unwrap();
 }
 
 impl Phone {

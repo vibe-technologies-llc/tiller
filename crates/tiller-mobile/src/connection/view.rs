@@ -4,7 +4,7 @@ use tiller_client::{Action, Deed, Dial, Printer, Session};
 use tiller_link::Standing;
 
 use super::{desk::Desk, wishes::Wishes};
-use crate::{PrinterControl, PrinterZone, ShownButton, ShownDial, ShownScale};
+use crate::{PrinterControl, ShownButton, ShownDial, ShownScale, zone::Zone};
 
 pub struct View<'a> {
     pub session: &'a Session,
@@ -13,7 +13,7 @@ pub struct View<'a> {
     pub now: Duration,
     pub desk: &'a Desk,
     pub wishes: &'a Wishes,
-    pub zone: Option<&'a dyn PrinterZone>,
+    pub zone: &'a Zone,
 }
 
 impl View<'_> {
@@ -54,11 +54,7 @@ impl View<'_> {
     }
 
     pub fn seconds_east(&self) -> impl Fn(Duration) -> i32 + '_ {
-        |at| {
-            self.zone.map_or(0, |zone| {
-                zone.seconds_east(i64::try_from(at.as_secs()).unwrap_or_default())
-            })
-        }
+        |at| self.zone.seconds_east(at)
     }
 
     pub fn dial(&self, control: PrinterControl, dial: &Dial) -> ShownDial {

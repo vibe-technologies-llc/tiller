@@ -7203,6 +7203,7 @@ dependencies = [
  "tiller-client",
  "tiller-config",
  "tiller-link",
+ "tiller-machine",
  "tiller-protocol",
  "tiller-server",
  "tiller-sim",

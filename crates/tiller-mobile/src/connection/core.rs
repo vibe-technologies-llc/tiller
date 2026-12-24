@@ -16,7 +16,7 @@ use super::{
     view::View,
     wishes::Wishes,
 };
-use crate::{MobileError, Pressed, PrinterAction, PrinterArea, PrinterZone, ShownNotice};
+use crate::{MobileError, Pressed, PrinterAction, PrinterArea, ShownNotice, zone::Zone};
 
 pub struct Core {
     pub name: String,
@@ -28,16 +28,21 @@ pub struct Core {
     line: Mutex<Option<Line>>,
     notices: Mutex<Notices>,
     credential: Mutex<Option<Credential>>,
-    login_source: Mutex<Option<String>>,
+    waiting: Mutex<Option<Waiting>>,
     wishes: Mutex<Wishes>,
-    zone: Mutex<Option<Arc<dyn PrinterZone>>>,
+    zone: Mutex<Arc<Zone>>,
     pub viewer: Mutex<ViewerDesk>,
 }
 
 pub struct ViewerDesk {
     pub viewer: Viewer,
-    pub decoding: Option<tiller_client::Decoding>,
+    pub load: u64,
     pub turns: u64,
+}
+
+struct Waiting {
+    password: Credential,
+    source: Option<String>,
 }
 
 struct Line {
@@ -57,14 +62,14 @@ impl Core {
             address,
             likeness,
             credential: Mutex::new(options.credential.clone()),
-            login_source: Mutex::default(),
+            waiting: Mutex::default(),
             options,
             bell: Bell::default(),
             wishes: Mutex::default(),
             zone: Mutex::default(),
             viewer: Mutex::new(ViewerDesk {
                 viewer: Viewer::within(ViewerRoom::Phone),
-                decoding: None,
+                load: 0,
                 turns: 0,
             }),
             opening: Mutex::default(),
@@ -95,7 +100,10 @@ impl Core {
         let run = Run::follow(self, started)?;
 
         self.wishes.lock().read_again(&run.link);
-        self.say_where_the_user_is_known(&run.link);
+
+        if let Some(Waiting { password, source }) = self.waiting.lock().take() {
+            run.link.sign_in_at(password, source);
+        }
 
         let mut line = self.line.lock();
 
@@ -106,10 +114,16 @@ impl Core {
     }
 
     pub fn disconnect(&self) {
-        let run = self.shut();
+        let run = {
+            let _not_while_connecting = self.opening.lock();
+
+            *self.waiting.lock() = None;
+            self.shut()
+        };
 
         if let Some(run) = run {
             run.close_and_wait();
+            forget_a_password(&run.link);
         }
 
         self.bell.wait_until_silent();
@@ -167,8 +181,8 @@ impl Core {
         self.wishes.lock().clone()
     }
 
-    pub fn keep_the_time_of(&self, zone: Arc<dyn PrinterZone>) {
-        *self.zone.lock() = Some(zone);
+    pub fn keep_the_time_of(&self, zone: Zone) {
+        *self.zone.lock() = Arc::new(zone);
         self.bell.nudge();
     }
 
@@ -177,25 +191,23 @@ impl Core {
     }
 
     pub fn heard_of_the_credential(&self, credential: Option<Credential>) {
-        *self.credential.lock() = credential;
+        *self.credential.lock() = credential.filter(|credential| !is_a_password(credential));
     }
 
-    fn say_where_the_user_is_known(&self, link: &Link) {
-        let waiting = self
-            .credential()
-            .filter(|credential| matches!(credential, Credential::Password { .. }));
+    pub fn sign_in(&self, password: Credential, source: Option<String>) {
+        let _not_while_connecting = self.opening.lock();
+        let open = self
+            .line
+            .lock()
+            .as_ref()
+            .filter(|line| line.is_open)
+            .map(|line| Arc::clone(&line.run));
 
-        if let Some(credential) = waiting {
-            link.sign_in_at(credential, self.login_source.lock().clone());
-        }
-    }
+        *self.credential.lock() = None;
 
-    pub fn sign_in(&self, credential: Credential, source: Option<String>) {
-        *self.credential.lock() = Some(credential.clone());
-        self.login_source.lock().clone_from(&source);
-
-        if let Some(run) = self.run() {
-            run.link.sign_in_at(credential, source);
+        match open {
+            Some(run) => run.link.sign_in_at(password, source),
+            None => *self.waiting.lock() = Some(Waiting { password, source }),
         }
 
         self.bell.nudge();
@@ -205,6 +217,7 @@ impl Core {
         let signed_out = self.run().map_or(Ok(()), |run| run.link.sign_out());
 
         *self.credential.lock() = None;
+        *self.waiting.lock() = None;
         self.bell.nudge();
 
         match signed_out {
@@ -248,7 +261,7 @@ impl Core {
     pub fn look<T>(&self, look: impl FnOnce(&View) -> T) -> T {
         let now = since_the_epoch();
         let wishes = self.wishes();
-        let zone = self.zone.lock().clone();
+        let zone = Arc::clone(&self.zone.lock());
 
         let Some(run) = self.run() else {
             return look(&View {
@@ -258,7 +271,7 @@ impl Core {
                 now,
                 desk: &Desk::default(),
                 wishes: &wishes,
-                zone: zone.as_deref(),
+                zone: &zone,
             });
         };
         let desk = run.desk.lock();
@@ -271,7 +284,7 @@ impl Core {
                 now,
                 desk: &desk,
                 wishes: &wishes,
-                zone: zone.as_deref(),
+                zone: &zone,
             })
         })
     }
@@ -416,5 +429,15 @@ impl Core {
             line.is_open = false;
             Arc::clone(&line.run)
         })
+    }
+}
+
+fn is_a_password(credential: &Credential) -> bool {
+    matches!(credential, Credential::Password { .. })
+}
+
+fn forget_a_password(link: &Link) {
+    if link.read(|session| session.credential().is_some_and(is_a_password)) {
+        let _nothing_is_sent_on_a_closed_link = link.sign_out();
     }
 }

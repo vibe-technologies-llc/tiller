@@ -1,10 +1,15 @@
+use std::time::Duration;
+
 use tiller_mobile::{
     Pressed, PrinterAction, PrinterArea, PrinterConnection, PrinterFileDeed, PrinterFileWork,
+    ShownCameraFeed,
 };
 
-use crate::bench::{Bench, Phone};
+use crate::bench::{Bench, Kind, Phone};
 
 const PICTURE_SIZE: (f64, f64) = (300.0, 200.0);
+const MOVES_IN_A_BIG_PIECE: usize = 2_000_000;
+const UNTIL_THE_DECODING_HAS_BEGUN: Duration = Duration::from_millis(100);
 
 fn cube() -> String {
     let layer = "G1 X10 Y0 E1 F1200\nG1 X10 Y10 E1\nG1 X0 Y10 E1\nG1 X0 Y0 E1\n";
@@ -159,12 +164,12 @@ fn a_file_is_shown_layer_by_layer_from_the_bytes_the_app_fetched() {
             .is_some_and(|blank| blank.load.is_some())
     });
 
-    let fetch = printer.load_viewed_file().unwrap();
+    let load = printer.load_viewed_file().unwrap();
 
-    assert_eq!(fetch, "/server/files/gcodes/part-01.gcode");
+    assert_eq!(load.address(), "/server/files/gcodes/part-01.gcode");
 
-    printer.viewer_read(cube().into_bytes());
-    printer.viewer_has_read_all();
+    load.read(cube().into_bytes());
+    load.has_read_all();
     phone.hears("the layers", |printer| printer.viewer().layers == 2);
 
     let open = printer.viewer().open.unwrap();
@@ -208,6 +213,178 @@ fn cameras_the_time_lapse_the_machine_and_the_curves_are_told_by_their_areas() {
     });
 
     assert!(printer.temperature_curves(f64::NAN, 200.0, 600).is_err());
+}
+
+#[test]
+fn a_camera_of_another_streamer_is_listed_with_its_paths() {
+    let bench = Bench::start();
+
+    bench.add_camera_of_another_streamer("bed");
+
+    let phone = Phone::connected(&bench);
+    let printer = &phone.printer;
+
+    printer.read_cameras();
+    phone.sees_in_time(&bench, "the camera", |printer| {
+        !printer.cameras().cameras.is_empty()
+    });
+
+    let camera = printer.cameras().cameras.remove(0);
+    let ShownCameraFeed::Pictures { stream } = camera.feed else {
+        panic!("{:?}", camera.feed);
+    };
+
+    assert_eq!(camera.name, "bed");
+    assert_eq!(stream.address, "http://127.0.0.1/webcam/?action=stream");
+    assert_eq!(
+        camera.snapshot.unwrap().address,
+        "http://127.0.0.1/webcam/?action=snapshot"
+    );
+    assert_eq!(camera.switch, None);
+}
+
+#[test]
+fn a_camera_of_our_own_is_put_on_and_switched_off() {
+    let bench = Bench::of(Kind {
+        has_a_computer: true,
+        ..Kind::default()
+    });
+    let phone = Phone::connected(&bench);
+    let printer = &phone.printer;
+
+    printer.read_cameras();
+    phone.sees_in_time(&bench, "the test picture on offer", |printer| {
+        printer.cameras().test_picture.is_some()
+    });
+
+    let put_on = printer.cameras().test_picture.unwrap().button.action;
+
+    assert_eq!(press_and_agree(printer, put_on), Pressed::Sent);
+
+    phone.sees_in_time(&bench, "the camera", |printer| {
+        printer
+            .cameras()
+            .cameras
+            .first()
+            .is_some_and(|camera| camera.switch.is_some() && camera.is_on)
+    });
+
+    let switch = printer.cameras().cameras.remove(0).switch.unwrap();
+
+    assert_eq!(press_and_agree(printer, switch.action), Pressed::Sent);
+
+    phone.sees_in_time(&bench, "the camera off", |printer| {
+        printer
+            .cameras()
+            .cameras
+            .first()
+            .is_some_and(|camera| !camera.is_on)
+    });
+}
+
+#[test]
+fn a_time_lapse_film_is_listed() {
+    let bench = Bench::start();
+
+    bench.write_film("timelapse_benchy.mp4");
+
+    let phone = Phone::connected(&bench);
+    let printer = &phone.printer;
+
+    printer.read_timelapse(12);
+    phone.sees_in_time(&bench, "the film", |printer| {
+        !printer.timelapse().films.is_empty()
+    });
+
+    let film = printer.timelapse().films.remove(0);
+
+    assert_eq!(film.path, "timelapse/timelapse_benchy.mp4");
+    assert!(film.is_a_video);
+}
+
+#[test]
+fn the_load_of_the_computer_and_what_can_be_updated_are_listed() {
+    let bench = Bench::of(Kind {
+        has_a_computer: true,
+        ..Kind::default()
+    });
+    let phone = Phone::connected(&bench);
+    let printer = &phone.printer;
+
+    printer.read_machine();
+    phone.sees_in_time(&bench, "the load", |printer| {
+        !printer.machine().load.is_empty()
+    });
+    phone.sees_in_time(&bench, "what can be updated", |printer| {
+        !printer.machine().updates.rows.is_empty()
+    });
+
+    let updates = printer.machine().updates;
+
+    assert!(updates.rows.iter().any(|row| row.name == "tiller"));
+}
+
+#[test]
+fn what_is_long_is_decoded_without_holding_up_the_stop() {
+    let (bench, phone) = with_files();
+    let printer = &phone.printer;
+
+    printer
+        .view_file(Some("gcodes/part-01.gcode".to_owned()))
+        .unwrap();
+    phone.hears("the file to load", |printer| {
+        printer
+            .viewer()
+            .blank
+            .is_some_and(|blank| blank.load.is_some())
+    });
+
+    let load = printer.load_viewed_file().unwrap();
+    let piece = "G1 X10 Y10 E1\nG1 X0 Y0 E1\n".repeat(MOVES_IN_A_BIG_PIECE);
+
+    let decoding = std::thread::spawn(move || load.read(piece.into_bytes()));
+
+    std::thread::sleep(UNTIL_THE_DECODING_HAS_BEGUN);
+
+    let _a_snapshot = (printer.standing(), printer.viewer(), printer.temperatures());
+
+    assert_eq!(printer.emergency_stop(), Pressed::Sent);
+    assert!(!decoding.is_finished());
+
+    bench.klipper_is_stopped();
+    decoding.join().unwrap();
+}
+
+#[test]
+fn what_was_handed_over_for_another_file_is_not_shown() {
+    let (_bench, phone) = with_files();
+    let printer = &phone.printer;
+
+    printer
+        .view_file(Some("gcodes/part-01.gcode".to_owned()))
+        .unwrap();
+    phone.hears("the file to load", |printer| {
+        printer
+            .viewer()
+            .blank
+            .is_some_and(|blank| blank.load.is_some())
+    });
+
+    let older = printer.load_viewed_file().unwrap();
+    let newer = printer.load_viewed_file().unwrap();
+
+    older.read(cube().into_bytes());
+    older.has_read_all();
+
+    assert!(printer.viewer().open.is_none());
+
+    printer
+        .view_file(Some("gcodes/part-02.gcode".to_owned()))
+        .unwrap();
+    newer.read(cube().into_bytes());
+    newer.has_read_all();
+
+    assert!(printer.viewer().open.is_none());
 }
 
 #[test]

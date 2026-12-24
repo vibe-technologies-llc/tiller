@@ -1,12 +1,22 @@
+use std::time::Duration;
+
 use tiller_mobile::{MobileError, Pressed, PrinterConnection, PrinterCredential};
 
-use crate::bench::{Bench, Phone};
+use crate::bench::{Bench, Kind, Phone};
 
 const USER: &str = "anna";
 const PASSWORD: &str = "a long enough password";
+const LONG_ENOUGH_TO_LOG_IN: Duration = Duration::from_secs(2);
+
+fn locked() -> Bench {
+    Bench::of(Kind {
+        forces_logins: true,
+        ..Kind::default()
+    })
+}
 
 fn walled() -> (Bench, Phone) {
-    let bench = Bench::with_logins(true);
+    let bench = locked();
 
     bench.add_user(USER, PASSWORD);
 
@@ -75,6 +85,97 @@ fn a_printer_that_asks_for_a_login_is_followed_by_name_and_password() {
     phone.hears("the wall again", |printer| printer.signing_in().is_asked);
 
     assert_eq!(printer.credential_to_be_kept(), None);
+}
+
+fn is_still_shut_out(bench: &Bench, printer: &PrinterConnection) {
+    printer.connect().unwrap();
+    bench.until("the wall", || printer.signing_in().is_asked);
+
+    std::thread::sleep(LONG_ENOUGH_TO_LOG_IN);
+
+    assert!(printer.signing_in().is_asked);
+    assert_eq!(printer.signing_in().signed_in_as, None);
+    assert_eq!(printer.credential_to_be_kept(), None);
+}
+
+#[test]
+fn a_refused_password_is_never_sent_again() {
+    let (bench, phone) = walled();
+    let printer = &phone.printer;
+
+    printer
+        .sign_in("bert".to_owned(), PASSWORD.to_owned(), None)
+        .unwrap();
+    phone.hears("a refusal", |printer| {
+        printer.signing_in().refused.is_some()
+    });
+    printer.disconnect();
+
+    bench.add_another_user((USER, PASSWORD), "bert", PASSWORD);
+
+    is_still_shut_out(&bench, printer);
+}
+
+#[test]
+fn a_password_still_waiting_is_dropped_by_disconnecting() {
+    let (mut bench, phone) = walled();
+
+    bench.server_leaves();
+    phone.hears("the server gone", |printer| !is_ready(printer));
+    phone
+        .printer
+        .sign_in(USER.to_owned(), PASSWORD.to_owned(), None)
+        .unwrap();
+    phone.printer.disconnect();
+    bench.server_returns();
+
+    is_still_shut_out(&bench, &phone.printer);
+
+    let never_connected = bench.phone().printer;
+
+    never_connected
+        .sign_in(USER.to_owned(), PASSWORD.to_owned(), None)
+        .unwrap();
+    never_connected.disconnect();
+
+    is_still_shut_out(&bench, &never_connected);
+}
+
+#[test]
+fn a_password_given_before_connecting_is_sent_once_the_link_is_open() {
+    let bench = locked();
+
+    bench.add_user(USER, PASSWORD);
+
+    let printer = bench.phone().printer;
+
+    printer
+        .sign_in(USER.to_owned(), PASSWORD.to_owned(), None)
+        .unwrap();
+    printer.connect().unwrap();
+
+    bench.until("a printer that is ready", || is_ready(&printer));
+}
+
+#[test]
+fn where_the_user_is_known_reaches_the_server() {
+    let (_bench, phone) = walled();
+    let printer = &phone.printer;
+
+    printer
+        .sign_in(
+            USER.to_owned(),
+            PASSWORD.to_owned(),
+            Some("ldap".to_owned()),
+        )
+        .unwrap();
+    phone.hears("a refusal", |printer| {
+        printer.signing_in().refused.is_some()
+    });
+
+    let refused = printer.signing_in().refused.unwrap();
+
+    assert!(refused.to_lowercase().contains("ldap"), "{refused}");
 }
 
 #[test]

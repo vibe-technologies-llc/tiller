@@ -10,6 +10,7 @@ pub struct ShownCameras {
     pub blank: Option<ShownBlank>,
     pub cameras: Vec<ShownCameraCard>,
     pub offered: Vec<ShownOfferedCamera>,
+    pub test_picture: Option<ShownOfferedCamera>,
 }
 
 #[derive(Clone, Debug, PartialEq, uniffi::Record)]
@@ -73,6 +74,7 @@ impl ShownCameras {
                 blank: None,
                 cameras: Vec::new(),
                 offered: Vec::new(),
+                test_picture: None,
             };
         };
         let session = view.session;
@@ -86,12 +88,20 @@ impl ShownCameras {
                 .collect(),
             offered: OfferedCamera::all(session)
                 .into_iter()
-                .map(|offered| ShownOfferedCamera {
-                    button: view.labelled(&offered.in_words(), offered.action.clone()),
-                    name: offered.name,
-                    words: offered.words.to_owned(),
-                })
+                .map(|offered| ShownOfferedCamera::of(view, offered))
                 .collect(),
+            test_picture: OfferedCamera::can_be_added(session)
+                .then(|| ShownOfferedCamera::of(view, OfferedCamera::test_picture())),
+        }
+    }
+}
+
+impl ShownOfferedCamera {
+    fn of(view: &View, offered: OfferedCamera) -> Self {
+        Self {
+            button: view.labelled(&offered.in_words(), offered.action.clone()),
+            name: offered.name,
+            words: offered.words.to_owned(),
         }
     }
 }
