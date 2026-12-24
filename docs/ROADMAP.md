@@ -91,6 +91,8 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   pictures on an iPhone older than that.
 - **[S] The desktop app's cameras elsewhere.** They were seen on Linux alone, with video from VAAPI and x264. **Done when** video from OpenH264
   and from the encoder of a Pi is watched, and the page is seen on Windows and macOS.
+- **[S] The website's mismatch as it loads.** Firefox often logs "Hydration completed but contains mismatches", though the website is not rendered
+  on a server. **Done when** the cause is found and it is gone, or `web.md` says why it means nothing.
 - **[M] WebRTC.** For cameras of streamers that speak nothing else, and for less delay at home. In both. **Done
   when** a pretend streamer's camera is seen.
 - **[S] The settings at a real Moonraker.** Themes, presets and units, and taking over the presets of Mainsail and Fluidd, have only met
@@ -115,6 +117,8 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   details. **Done when** each is filled and kept from `tests/phone`.
 - **[S] [decision] Setting up Klipper on a phone.** `PrinterAction::SetUp` is refused there, since `/setup` is no page of `Page::ALL`. Recommended: leave it to the website, which any
   phone opens, and say so in the app. **Done when** the owner has ruled and `mobile.md` says so, or it is filed as work.
+- **[S] Spools through the native boundary.** `SpoolCard`, `SpoolPicker` and `SpoolDeed` are in `tiller-client` and drawn by the other two apps;
+  `PrinterAction::Spool` is refused. **Done when** a spool is shown, chosen and taken away from `tests/phone`.
 - **[S] The generated Kotlin compiled.** Only the Swift has been, by a type check. **Done when** Gradle builds it.
 - **[L] The iOS app.** SwiftUI, built from Linux with xtool: printers, dashboard,
   files, console, cameras, the emergency stop. **Done when** it installs on a phone and runs a simulated print.
@@ -214,11 +218,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 
 ## Other services
 
-- **[M] Spools in our apps.** `tillerd` speaks to Spoolman already (`spoolman.md`); what is missing is the picker in both apps: the
-  active spool with its colour, material and what is left, a list to choose from and to search, none, what is not reported yet,
-  and that Spoolman is away. It works against a stock Moonraker too, so it uses the proxy with `use_v2_response` and follows
-  `notify_active_spool_set` and `notify_spoolman_status_changed`, which the session passes over today.
-  **Done when** both apps choose, change and take away a spool against a pretend Spoolman.
 - **[S] A real Spoolman.** Only pretenders have been tried, with the real Mainsail before them. **Done when**, with the owner present, a print through
   `tillerd` lowers a spool by what the file says, with Spoolman restarted in its middle.
 - **[M] A page for notices.** `tillerd` tells phones already (`server.md`, "Notices"); what is missing is the page in both apps:
