@@ -1,6 +1,6 @@
 use std::net::IpAddr;
 
-use tiller_client::{Announced, Credential, Nearby, Relocation};
+use tiller_client::{Announced, Credential, Nearby, Relocation, Stranger};
 use tiller_link::Address;
 
 use super::{
@@ -45,7 +45,7 @@ impl Gone {
         fs::write(
             folder.path().join("desktop.toml"),
             format!(
-                "version = 7\n[[printers]]\nname = \"{NAME}\"\naddress = \"{address}\"\n\
+                "version = 8\n[[printers]]\nname = \"{NAME}\"\naddress = \"{address}\"\n\
                  has_key = {has_key}\n{more}\n\
                  likeness = {{ hostname = \"shed\", hardware = [\"{NETWORK_CARD}\"] }}\n"
             ),
@@ -63,6 +63,13 @@ impl Gone {
         }
 
         Bench::start(cx, folder, vault)
+    }
+
+    fn whose_address_went_to(stranger: &Server, ours: &Server) -> Self {
+        Self {
+            old: Road::at_home(stranger),
+            new: Road::at_home(ours),
+        }
     }
 
     fn known(&self, cx: &mut TestAppContext, has_key: bool) -> Bench {
@@ -221,6 +228,103 @@ fn another_device_with_the_same_uuid_gets_no_key_and_changes_nothing(cx: &mut Te
         impostor.everything_heard(),
         ["machine.system_info", "printer.info"]
     );
+}
+
+#[gpui::test]
+fn a_stranger_at_the_address_gets_nothing_until_a_press_says_it_is_the_same_printer(
+    cx: &mut TestAppContext,
+) {
+    let _network = cx.update(Network::pretend);
+    let server = Server::start("ready", "standby");
+
+    server.has_another_network_card();
+
+    let there = Gone::whose_address_went_to(&server, &server);
+    let mut bench = there.known(cx, true);
+
+    bench.until("the person is told", |bench| bench.shows("stranger"));
+    bench.click("emergency-stop");
+    bench.until("the stop is said not to be sent", |bench| {
+        !bench.notices().is_empty()
+    });
+
+    let saved = bench.saved();
+
+    assert!(!bench.shows("banner"));
+    assert!(saved.contains(NETWORK_CARD), "{saved}");
+    assert!(
+        server
+            .everything_heard()
+            .iter()
+            .all(|heard| ["machine.system_info", "printer.info"].contains(&heard.as_str()))
+    );
+
+    bench.click(Stranger::IT_IS_THE_SAME);
+    bench.until("the printer is followed", |bench| {
+        bench.phase() == Some(Phase::Live)
+    });
+
+    let saved = bench.saved();
+
+    assert!(!bench.shows("stranger"));
+    assert!(!saved.contains(NETWORK_CARD), "{saved}");
+    assert!(saved.contains("dc:a6:32:00:00:09"), "{saved}");
+
+    let mut bench = bench.restart();
+
+    bench.until("it is known from now on", |bench| {
+        bench.phase() == Some(Phase::Live)
+    });
+}
+
+#[gpui::test]
+fn a_printer_whose_address_went_to_a_stranger_is_looked_for_and_offered_where_it_is(
+    cx: &mut TestAppContext,
+) {
+    let network = cx.update(Network::pretend);
+    let stranger = Server::start("ready", "standby");
+    let ours = Server::start("ready", "standby");
+
+    stranger.has_another_network_card();
+
+    let moved = Gone::whose_address_went_to(&stranger, &ours);
+    let mut bench = moved.known(cx, false);
+
+    bench.until("the person is told", |bench| bench.shows("stranger"));
+    bench.click(Stranger::LOOK_FOR_IT);
+
+    assert!(bench.shows("found"));
+
+    bench.press("escape");
+    moved.is_offered(&network, &mut bench);
+
+    assert!(!bench.shows(Stranger::LOOK_FOR_IT));
+
+    bench.click(Relocation::USE_IT);
+    bench.until("the printer is followed", |bench| {
+        bench.phase() == Some(Phase::Live)
+    });
+
+    assert!(!bench.shows("stranger"));
+    assert!(bench.saved().contains(&moved.new.address().to_string()));
+}
+
+#[gpui::test]
+fn the_uuid_of_a_stranger_at_the_address_is_not_taken_for_the_printers(cx: &mut TestAppContext) {
+    let network = cx.update(Network::pretend);
+    let server = Server::start("ready", "standby");
+
+    server.has_another_network_card();
+
+    let there = Gone::whose_address_went_to(&server, &server);
+    let mut bench = there.saved_as(cx, false, "");
+
+    bench.until("the person is told", |bench| bench.shows("stranger"));
+    announces(&network, "Tiller @ ender", &there.old.address());
+    bench.click(Stranger::LOOK_FOR_IT);
+    bench.until("it is announced", |bench| bench.shows("Add Tiller @ ender"));
+
+    assert!(!bench.saved().contains("uuid"));
 }
 
 #[gpui::test]

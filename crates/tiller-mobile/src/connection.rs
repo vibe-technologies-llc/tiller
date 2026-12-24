@@ -8,7 +8,7 @@ mod view;
 
 use std::sync::Arc;
 
-use tiller_client::{Action, Question, SessionOptions};
+use tiller_client::{Action, Likeness, Question, SessionOptions};
 use tiller_link::Address;
 use tiller_protocol::calls::server::ClientKind;
 
@@ -40,6 +40,7 @@ impl PrinterConnection {
         name: String,
         address: String,
         credential: Option<Arc<PrinterCredential>>,
+        likeness: Option<String>,
         listener: Box<dyn PrinterListener>,
     ) -> Result<Arc<Self>, MobileError> {
         let address: Address = address.parse().map_err(|_| MobileError::NotAnAddress)?;
@@ -47,12 +48,18 @@ impl PrinterConnection {
             "" => address.host().to_owned(),
             name => name.to_owned(),
         };
+        let likeness = likeness
+            .map(|kept| {
+                Likeness::from_what_was_kept(&kept).ok_or(MobileError::LikenessNotUnderstood)
+            })
+            .transpose()?;
         let options = SessionOptions {
+            learns_the_ways: true,
             credential: credential.map(|credential| credential.0.clone()),
             ..SessionOptions::new(CLIENT_NAME, env!("CARGO_PKG_VERSION"), ClientKind::Mobile)
         };
 
-        let core = Arc::new(Core::new(name, address, options));
+        let core = Arc::new(Core::new(name, address, likeness, options));
 
         teller::start(Arc::clone(&core), listener)?;
 
@@ -65,6 +72,14 @@ impl PrinterConnection {
 
     pub fn address(&self) -> String {
         self.core.address.to_string()
+    }
+
+    pub fn likeness(&self) -> Option<String> {
+        self.core.likeness()?.to_be_kept()
+    }
+
+    pub fn it_is_the_same_printer(&self) {
+        self.core.it_is_the_same_printer();
     }
 
     pub fn connect(&self) -> Result<(), MobileError> {

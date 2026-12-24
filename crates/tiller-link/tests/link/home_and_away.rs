@@ -33,6 +33,7 @@ fn the_printer_known() -> Likeness {
     Likeness {
         hostname: Some(HOSTNAME.to_owned()),
         hardware: BTreeSet::from([HARDWARE.to_owned()]),
+        needs_no_key: false,
     }
 }
 
@@ -221,6 +222,7 @@ async fn another_printer_at_the_same_address_gets_neither_key_nor_commands() {
         likeness: Some(Likeness {
             hostname: Some("ender".to_owned()),
             hardware: BTreeSet::from(["d8:3a:dd:00:00:02".to_owned()]),
+            needs_no_key: false,
         }),
         ..options(stranger.port, &access)
     };
@@ -248,6 +250,41 @@ async fn another_printer_at_the_same_address_gets_neither_key_nor_commands() {
         ["machine.system_info", "printer.info"]
     );
     assert!(!asked.frames.join("\n").contains(KEY));
+}
+
+#[tokio::test]
+async fn a_printer_with_another_network_card_met_through_the_tunnel_is_known_by_it_at_home() {
+    let mut access = PretendAccess::start().await;
+
+    let pass = a_pass(&access).await;
+    let port = HeldPort::take();
+
+    let mut options = LinkOptions {
+        pass: Some(pass),
+        likeness: Some(Likeness {
+            hardware: BTreeSet::from(["d8:3a:dd:00:00:02".to_owned()]),
+            ..the_printer_known()
+        }),
+        ..options(port.number, &access)
+    };
+
+    options.session.learns_the_ways = true;
+
+    let (link, updates) = Link::start(options).unwrap();
+
+    let mut away = access.accept().await;
+
+    away.answer_until("machine.system_info").await;
+    until(&link, &updates, |link| {
+        link.likeness()
+            .is_some_and(|known| known.hardware.contains(HARDWARE))
+    })
+    .await;
+
+    let home = PretendServer::start_at(&port).await;
+    let _at_home = home.accept_and_open().await;
+
+    until(&link, &updates, is_live_at(Place::Home)).await;
 }
 
 #[tokio::test]

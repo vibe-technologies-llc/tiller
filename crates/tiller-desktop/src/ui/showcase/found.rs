@@ -1,13 +1,15 @@
 use std::collections::BTreeSet;
 
 use gpui::prelude::*;
-use tiller_client::{Nearby, NearbyPrinter};
+use tiller_client::{Likeness, Nearby, NearbyPrinter, Stranger};
 
 use crate::{
     desk::MovedPrinter,
     ui::{
+        banner::{a_stranger, buttons, it_is_the_same},
         found::{Found, FoundPrinter, Known},
         parts::card::Card,
+        skin::Skin,
     },
 };
 
@@ -48,4 +50,23 @@ pub fn found() -> Card {
         ))
         .child(Found::new(Vec::new(), false, |_, _, _| {}, |_, _, _| {}))
         .child(Found::new(Vec::new(), true, |_, _, _| {}, |_, _, _| {}))
+}
+
+pub fn strangers(skin: Skin) -> Card {
+    let one = |hostname: Option<&str>, was_shown_the_key| {
+        let stranger = Stranger {
+            seen: Likeness {
+                hostname: hostname.map(str::to_owned),
+                ..Likeness::default()
+            },
+            was_shown_the_key,
+        };
+
+        a_stranger("Voron", "192.168.1.12:7125", &stranger, skin)
+            .child(buttons().child(it_is_the_same(|_, _| {})))
+    };
+
+    Card::new("Another device at a printer's address")
+        .child(one(Some("ender"), false))
+        .child(one(None, true))
 }

@@ -93,16 +93,35 @@ impl Bench {
     }
 
     pub fn phone(&self) -> Phone {
+        self.phone_that_knows(None)
+    }
+
+    pub fn phone_that_knows(&self, likeness: Option<String>) -> Phone {
         let (tell, heard) = channel();
 
         Phone {
-            printer: self.connection(Box::new(Telling(tell))),
+            printer: self.connection_to_one_like(likeness, Box::new(Telling(tell))),
             heard,
         }
     }
 
     pub fn connection(&self, listener: Box<dyn PrinterListener>) -> Arc<PrinterConnection> {
-        PrinterConnection::new("Shed".to_owned(), self.address.to_string(), None, listener).unwrap()
+        self.connection_to_one_like(None, listener)
+    }
+
+    pub fn connection_to_one_like(
+        &self,
+        likeness: Option<String>,
+        listener: Box<dyn PrinterListener>,
+    ) -> Arc<PrinterConnection> {
+        PrinterConnection::new(
+            "Shed".to_owned(),
+            self.address.to_string(),
+            None,
+            likeness,
+            listener,
+        )
+        .unwrap()
     }
 
     pub fn server_leaves(&mut self) {

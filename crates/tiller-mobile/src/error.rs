@@ -11,6 +11,8 @@ pub enum MobileError {
     NotAnAddress,
     #[error("The key or the token is empty.")]
     EmptyCredential,
+    #[error("What was kept of the printer's likeness cannot be read.")]
+    LikenessNotUnderstood,
     #[error("{}", sentence(&.0.to_string()))]
     LinkNotStarted(#[source] LinkError),
     #[error("This phone could not start another thread.")]

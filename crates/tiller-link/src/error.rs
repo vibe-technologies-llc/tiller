@@ -1,7 +1,7 @@
 use std::{io, path::PathBuf, sync::Arc};
 
 use thiserror::Error;
-use tiller_client::CloudflareError;
+use tiller_client::{CloudflareError, Stranger};
 use tokio_rustls::rustls;
 use tokio_tungstenite::tungstenite;
 
@@ -86,8 +86,11 @@ pub enum LinkError {
         source: io::Error,
     },
 
-    #[error("{0} is another printer than the one tiller knows")]
-    AnotherPrinter(Address),
+    #[error("{address} is another printer than the one tiller knows")]
+    AnotherPrinter {
+        address: Address,
+        stranger: Box<Stranger>,
+    },
     #[error("{0} asks for a key, which the printer at home never did")]
     AsksForAKeyAllOfASudden(Address),
 
@@ -137,13 +140,28 @@ impl LinkError {
             Self::NowhereFound { home, away } => {
                 let is_worth_telling = matches!(
                     **home,
-                    Self::AnotherPrinter(_) | Self::AsksForAKeyAllOfASudden(_)
+                    Self::AnotherPrinter { .. } | Self::AsksForAKeyAllOfASudden(_)
                 );
 
                 matches!(**away, Self::AsksToSignIn(_)) && !is_worth_telling
             }
 
             _ => false,
+        }
+    }
+
+    pub fn stranger(&self) -> Option<(&Address, &Stranger)> {
+        match self {
+            Self::AnotherPrinter { address, stranger } => Some((address, stranger)),
+            Self::NowhereFound { home, .. } => home.stranger(),
+            _ => None,
+        }
+    }
+
+    pub fn from_outside(&self) -> Option<&Self> {
+        match self {
+            Self::NowhereFound { away, .. } => Some(away),
+            _ => None,
         }
     }
 

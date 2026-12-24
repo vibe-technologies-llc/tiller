@@ -112,10 +112,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[S] A printer's theme changed elsewhere.** An open desktop app was seen to keep the old theme of a printer after the website had
   changed it, until it was started again. **Done when** a test changes it beside an open app of either kind and the app follows, or a
   rule says why not.
-- **[M] An address another printer took.** A printer with one address is connected to without asking who is there, so another
-  server that a router gave that address is followed under the saved name, is shown the key kept for it, and its `likeness`
-  replaces the one known. **Done when** the desktop app and the phones hold back the key from what does not look like the printer
-  known, say so, and keep the likeness.
 - **[M] Several printers.** Switching, an overview of all. In both. **Done when** two simulated printers are watched side by side.
 - **[M] Notifications and the tray.** Finished, failed, paused, filament out; the
   tray with progress. On Linux, Windows and macOS. **Done when** a finished print is announced with the window

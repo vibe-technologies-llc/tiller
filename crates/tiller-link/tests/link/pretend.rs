@@ -21,6 +21,7 @@ pub const SCRIPT: &str = "printer.gcode.script";
 
 pub struct PretendServer {
     listener: TcpListener,
+    hardware: &'static str,
     pub port: u16,
 }
 
@@ -28,6 +29,7 @@ pub struct Client {
     pub socket: WebSocketStream<TcpStream>,
     pub head: String,
     pub frames: Vec<String>,
+    pub hardware: &'static str,
 }
 
 impl PretendServer {
@@ -43,7 +45,15 @@ impl PretendServer {
         let listener = TcpListener::bind(("127.0.0.1", port)).await.unwrap();
         let port = listener.local_addr().unwrap().port();
 
-        Self { listener, port }
+        Self {
+            listener,
+            hardware: HARDWARE,
+            port,
+        }
+    }
+
+    pub fn with_the_network_card(self, hardware: &'static str) -> Self {
+        Self { hardware, ..self }
     }
 
     pub async fn accept(&self) -> Client {
@@ -52,7 +62,10 @@ impl PretendServer {
             .unwrap()
             .unwrap();
 
-        Client::welcome(stream).await
+        Client {
+            hardware: self.hardware,
+            ..Client::welcome(stream).await
+        }
     }
 
     pub async fn accept_and_open(&self) -> Client {
@@ -71,6 +84,7 @@ impl Client {
             socket: accept_async(stream).await.unwrap(),
             head,
             frames: Vec::new(),
+            hardware: HARDWARE,
         }
     }
 
@@ -116,7 +130,7 @@ impl Client {
                 "hostname": HOSTNAME
             }),
             "machine.system_info" => json!({
-                "system_info": {"network": {"eth0": {"mac_address": HARDWARE}}}
+                "system_info": {"network": {"eth0": {"mac_address": self.hardware}}}
             }),
             "printer.objects.list" => json!({"objects": ["extruder"]}),
             "printer.objects.subscribe" => json!({

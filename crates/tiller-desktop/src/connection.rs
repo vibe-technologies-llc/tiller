@@ -8,7 +8,7 @@ use gpui::{Context, EventEmitter, Task};
 use tiller_client::{
     Action, CallError, CallId, Changes, CloudflarePass, CommandLine, Credential, Depth, FilePath,
     FilmProbe, Likeness, Notice, Place, PriceChange, Question, Reach, Session, SessionError,
-    SessionOptions, SetupHint, Ticket,
+    SessionOptions, SetupHint, Stranger, Ticket,
 };
 use tiller_link::{Address, Link, LinkError, LinkOptions, PassNews, Standing, Updates};
 use tiller_protocol::{
@@ -158,6 +158,18 @@ impl Connection {
 
     pub fn take_pass(&self, pass: Option<CloudflarePass>) {
         self.link.take_pass(pass);
+    }
+
+    pub fn likeness(&self) -> Option<Likeness> {
+        self.link.likeness()
+    }
+
+    pub fn take_likeness(&self, likeness: Likeness) {
+        self.link.take_likeness(likeness);
+    }
+
+    pub fn stranger(&self) -> Option<(&Address, &Stranger)> {
+        self.standing.problem().and_then(LinkError::stranger)
     }
 
     pub fn standing(&self) -> &Standing {

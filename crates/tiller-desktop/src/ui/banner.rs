@@ -5,10 +5,10 @@ use gpui::{
     Window, div, prelude::*, px,
 };
 use tiller_client::{
-    CloudflareSignIn, Parting, Place, Relocation, Session, SigningIn, Summary, Tone, Trouble,
-    format,
+    CloudflareSignIn, Parting, Place, Relocation, Session, SigningIn, Stranger, Summary, Tone,
+    Trouble, format,
 };
-use tiller_link::{LinkError, Standing};
+use tiller_link::{Address, LinkError, Standing};
 
 use crate::{
     clock::since_the_epoch,
@@ -17,6 +17,7 @@ use crate::{
     ui::{
         cloudflare::sign_in_at_cloudflare,
         controls::{ActionButton, Controls},
+        dialogs::ask_for_a_printer,
         fonts::MONO,
         parts::{
             button::{Button, Look},
@@ -269,6 +270,49 @@ impl Banner {
             .child(buttons().children(sign_in).child(self.try_now(standing)))
     }
 
+    fn a_stranger(
+        &self,
+        (address, stranger): (&Address, &Stranger),
+        standing: &Standing,
+        skin: Skin,
+        cx: &Context<Self>,
+    ) -> Frame {
+        let name = self.printer_name(cx);
+        let from_outside = standing
+            .problem()
+            .and_then(LinkError::from_outside)
+            .map(|problem| format::sentence(&format!("From outside: {problem}")));
+        let sign_in = standing
+            .problem()
+            .is_some_and(LinkError::is_answered_by_signing_in)
+            .then(|| self.sign_in_at_cloudflare(CloudflareSignIn::SIGN_IN));
+        let is_found_already = self.desk.read(cx).moved_printer().is_some();
+
+        let (taking, seen) = (self.desk.clone(), stranger.seen.clone());
+        let (desk, overlays) = (self.desk.clone(), self.controls.overlays.clone());
+
+        let look_for_it = (!is_found_already).then(|| {
+            Button::new("look-for-it", Stranger::LOOK_FOR_IT)
+                .on_press(move |window, cx| ask_for_a_printer(&desk, &overlays, window, cx))
+        });
+
+        a_stranger(&name, &address.to_string(), stranger, skin)
+            .children(from_outside)
+            .child(next_attempt(standing))
+            .children(self.age(skin))
+            .child(
+                buttons()
+                    .children(look_for_it)
+                    .child(it_is_the_same(move |_, cx| {
+                        taking.update(cx, |desk, cx| {
+                            desk.it_is_the_same_printer(seen.clone(), cx);
+                        });
+                    }))
+                    .children(sign_in)
+                    .child(self.try_now(standing)),
+            )
+    }
+
     fn try_now(&self, standing: &Standing) -> Button {
         let already_trying =
             matches!(standing, Standing::Connecting { .. }).then_some(Trouble::ALREADY_TRYING);
@@ -368,7 +412,12 @@ impl Render for Banner {
             .connection
             .read(cx)
             .read(|session| Trouble::over(standing.line(), session));
-        let shown = trouble.map(|trouble| {
+        let stranger = standing
+            .problem()
+            .and_then(LinkError::stranger)
+            .map(|met| self.a_stranger(met, &standing, skin, cx));
+        let shown = stranger.or_else(|| {
+            let trouble = trouble?;
             let banner = frame(
                 trouble.tone(),
                 trouble.icon(),
@@ -376,7 +425,7 @@ impl Render for Banner {
                 skin,
             );
 
-            match &trouble {
+            Some(match &trouble {
                 Trouble::Reaching => banner,
                 Trouble::Away => self.away(&standing, banner, skin, cx),
 
@@ -389,7 +438,7 @@ impl Render for Banner {
                 }
 
                 Trouble::Klipper(summary) => self.with_klipper(summary, banner, skin),
-            }
+            })
         });
 
         let desk = self.desk.read(cx);
@@ -408,7 +457,17 @@ impl Render for Banner {
     }
 }
 
-struct Frame {
+pub fn a_stranger(name: &str, address: &str, stranger: &Stranger, skin: Skin) -> Frame {
+    frame(Tone::Warning, Icon::Warning, Stranger::headline(name), skin)
+        .called("stranger")
+        .child(stranger.words(name, address))
+}
+
+pub fn it_is_the_same(on_press: impl Fn(&mut Window, &mut App) + 'static) -> Button {
+    Button::new("it-is-the-same", Stranger::IT_IS_THE_SAME).on_press(on_press)
+}
+
+pub struct Frame {
     name: &'static str,
     tone: Tone,
     icon: Icon,
@@ -488,6 +547,6 @@ fn next_attempt(standing: &Standing) -> String {
     Trouble::next_attempt(until, since_the_epoch())
 }
 
-fn buttons() -> gpui::Div {
+pub fn buttons() -> gpui::Div {
     div().flex().flex_wrap().gap(px(8.0)).pt(px(4.0))
 }

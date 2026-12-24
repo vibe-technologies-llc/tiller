@@ -154,7 +154,7 @@ Every page is built this way.
 
 # What is remembered
 
-- `tiller/desktop.toml` in the platform's configuration folder, with a `version`, now 7. A new shape raises it and reads the
+- `tiller/desktop.toml` in the platform's configuration folder, with a `version`, now 8. A new shape raises it and reads the
   older ones; `a_file_of_the_first_version_is_read_whole_and_written_back_the_same` stays.
 - **A file that is newer or cannot be read is never written over.** The app says so and works without remembering.
 - `[look]` is what this computer shows, with copies of the themes it uses, and is not of one printer: "The printer's" follows
@@ -163,9 +163,10 @@ Every page is built this way.
   secret store took.
 - **`SavedPrinter::address` is what a printer is known by**, in the file, the store and the menu. `other` is its second address and
   `is_outside` says which of the two leads through Cloudflare. An offered address that was turned down is `declined`, and
-  `likeness` is what the printer at home has to look like. `uuid` is the one announced for its address at home, and
+  `likeness` is what the printer at home has to look like, changed by the link or by the press on the banner of a stranger. `uuid` is the one announced for its address at home, and
   `declined_move` an announced new address that was turned down.
 - **A `uuid` is learned from an announcement at the address at home**, once, and replaced only while the printer answers there.
+  Never while a stranger does (`apps.md`, "At home and away").
 - **A new address takes along what is kept under the old one** (`vault::carry`): read, written under the new, then forgotten, as
   one errand, so that a key asked for meanwhile is read after it. A key that could not be carried stays where it was, and the
   person is told.

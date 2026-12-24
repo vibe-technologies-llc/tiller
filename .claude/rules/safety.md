@@ -39,6 +39,9 @@ A printer is a heater and motors in someone's home. These hold over convenience 
   `POST /printer/emergency_stop` is served throughout. What has arrived by then, a stop above all, is still carried out.
 - **Changing between home and the tunnel is a reconnect** (`apps.md`, "At home and away"): nothing is replayed and nothing sent
   twice. A stop goes over the connection that stands, before a change; one pressed while none stands is dropped like all else.
+- **What does not look like the printer known is sent no stop either** (`apps.md`, "At home and away"): there is no connection to it, and the
+  button says so as it does without one. Looking first costs one round trip on connecting, and at most
+  `Timing::home_answers_within` where a server answers only a part.
 - **A window from outside loses its socket, and with it the stop, when its session at Cloudflare ends** (server.md, "The door
   to Cloudflare"), until the person logs in again. That is accepted, since somebody shut out must not keep the printer. The
   desktop app renews its sign-in and connects again by itself, for as long as Cloudflare lets it.

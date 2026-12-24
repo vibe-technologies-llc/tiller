@@ -1,6 +1,6 @@
 use tiller_protocol::{KlippyState, objects::JobState};
 
-use crate::{Action, Phase, Rejection, Session, SigningIn, format};
+use crate::{Action, Phase, Session, SigningIn, format};
 
 const NOT_RUNNING: &str = "The server answers, but Klipper does not. Its service may be stopped, or \
                            still loading.";
@@ -47,9 +47,15 @@ impl Session {
 
             Phase::Refused if self.wants_a_key() => {
                 return Summary {
-                    advice: self
-                        .rejection()
-                        .map_or(SigningIn::WANTED, Rejection::advice),
+                    advice: match self.rejection() {
+                        Some(rejection) => rejection.advice(),
+
+                        None if self.asks_for_a_key_all_of_a_sudden() => {
+                            SigningIn::WANTED_ALL_OF_A_SUDDEN
+                        }
+
+                        None => SigningIn::WANTED,
+                    },
                     ..trouble(Tone::Warning, SigningIn::HEADLINE, "")
                 };
             }

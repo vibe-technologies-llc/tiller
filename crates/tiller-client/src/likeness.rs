@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::{collections::BTreeSet, ops::Not};
 
 use serde::{Deserialize, Serialize};
 use tiller_protocol::calls::machine::SystemInfo;
@@ -12,9 +12,36 @@ pub struct Likeness {
     pub hostname: Option<String>,
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     pub hardware: BTreeSet<String>,
+    #[serde(skip_serializing_if = "Not::not")]
+    pub needs_no_key: bool,
 }
 
 impl Likeness {
+    pub fn to_be_kept(&self) -> Option<String> {
+        serde_json::to_string(self).ok()
+    }
+
+    pub fn from_what_was_kept(text: &str) -> Option<Self> {
+        serde_json::from_str(text).ok()
+    }
+
+    pub fn follow(&mut self, seen: &Self) -> bool {
+        if !self.is_unknown() && !seen.shows(self) {
+            return false;
+        }
+
+        if seen.hostname.is_some() {
+            self.hostname.clone_from(&seen.hostname);
+        }
+
+        if !seen.hardware.is_empty() {
+            self.hardware.clone_from(&seen.hardware);
+        }
+
+        self.needs_no_key = seen.needs_no_key;
+        true
+    }
+
     pub fn is_unknown(&self) -> bool {
         self.hostname.is_none() && self.hardware.is_empty()
     }
@@ -66,7 +93,51 @@ mod tests {
         Likeness {
             hostname: hostname.map(str::to_owned),
             hardware: hardware.iter().map(ToString::to_string).collect(),
+            needs_no_key: false,
         }
+    }
+
+    #[test]
+    fn a_likeness_drifts_piece_by_piece_and_never_jumps_to_another_printer() {
+        let mut known = likeness(Some("voron"), &["b8:27:eb:00:00:01", "b8:27:eb:00:00:02"]);
+        let with_a_new_card = likeness(Some("voron"), &["b8:27:eb:00:00:02", "b8:27:eb:00:00:03"]);
+        let renamed = likeness(Some("trident"), &["b8:27:eb:00:00:03"]);
+        let another = likeness(Some("trident"), &["dc:a6:32:00:00:09"]);
+
+        assert!(known.follow(&with_a_new_card));
+        assert_eq!(known, with_a_new_card);
+        assert!(known.follow(&renamed));
+        assert!(!known.follow(&another));
+        assert_eq!(known, renamed);
+    }
+
+    #[test]
+    fn what_a_printer_does_not_tell_this_time_stays_known() {
+        let mut known = likeness(Some("voron"), &["b8:27:eb:00:00:01"]);
+
+        assert!(known.follow(&likeness(Some("voron"), &[])));
+        assert!(known.follow(&likeness(None, &["b8:27:eb:00:00:01"])));
+        assert_eq!(known, likeness(Some("voron"), &["b8:27:eb:00:00:01"]));
+        assert!(!known.follow(&Likeness::default()));
+    }
+
+    #[test]
+    fn a_likeness_that_was_kept_is_read_back_the_same_also_an_older_one() {
+        let known = Likeness {
+            needs_no_key: true,
+            ..likeness(Some("voron"), &["b8:27:eb:00:00:01"])
+        };
+        let older = r#"{"hostname":"voron"}"#;
+
+        assert_eq!(
+            Likeness::from_what_was_kept(&known.to_be_kept().unwrap()),
+            Some(known)
+        );
+        assert_eq!(
+            Likeness::from_what_was_kept(older),
+            Some(likeness(Some("voron"), &[]))
+        );
+        assert_eq!(Likeness::from_what_was_kept("voron"), None);
     }
 
     #[test]

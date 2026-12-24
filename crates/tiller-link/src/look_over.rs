@@ -2,7 +2,7 @@ use std::{thread, time::Duration};
 
 use async_channel::{Receiver, bounded};
 use tiller_client::{Likeness, Recognition, Verdict};
-use tokio::{runtime::Builder, time::timeout};
+use tokio::runtime::Builder;
 
 use crate::{Address, LinkError, connect::connect, roads::recognise, trust::Trust};
 
@@ -55,9 +55,7 @@ async fn look_over(
     let mut socket = connect(address, trust, limit).await?;
     let mut recognition = Recognition::of(known);
 
-    let verdict = timeout(limit, recognise(&mut recognition, &mut socket, address))
-        .await
-        .unwrap_or_else(|_| Err(LinkError::TimedOut(address.clone())))?;
+    let verdict = recognise(&mut recognition, &mut socket, address, limit).await?;
 
     Ok(Seen {
         verdict,

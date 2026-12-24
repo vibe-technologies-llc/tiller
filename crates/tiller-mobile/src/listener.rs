@@ -8,6 +8,7 @@ pub enum PrinterArea {
     Macros,
     Console,
     Notices,
+    Likeness,
 }
 
 #[uniffi::export(callback_interface)]

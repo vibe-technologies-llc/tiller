@@ -27,7 +27,7 @@ use tiller_protocol::{
         files::{GetDirectory, GetMetadata, ListRoots},
         history::{DeleteJob, GetJob, GetJobTotals, ListJobs},
         job_queue::{GetJobQueue, GetQueuePeople, JobQueueStatus, PauseJobQueue, StartJobQueue},
-        machine::GetSystemInfo,
+        machine::{GetSystemInfo, SystemInfoReply},
         power::{CallOffPower, GetWaitingPower, WaitingPower},
         printer::{
             Acknowledged, CancelPrint, EmergencyStop, GetGcodeHelp, GetPrinterInfo, ListObjects,
@@ -121,6 +121,7 @@ pub struct Session {
     remembered: Option<Remembered>,
     hostname: Option<String>,
     likeness: Option<Likeness>,
+    expects_no_key: bool,
     ways: Ways,
     port: Port,
     asked_about: Option<AskedFile>,
@@ -240,6 +241,7 @@ impl Session {
             remembered: options.remembered.take(),
             hostname: None,
             likeness: None,
+            expects_no_key: false,
             ways: Ways::default(),
             port: Port::default(),
             asked_about: None,
@@ -321,8 +323,12 @@ impl Session {
         self.hostname.as_deref()
     }
 
-    pub fn likeness(&self) -> Option<&Likeness> {
-        self.likeness.as_ref()
+    pub fn take_likeness(&mut self) -> Option<Likeness> {
+        self.likeness.take()
+    }
+
+    pub fn expects_no_key(&mut self, is_expected: bool) {
+        self.expects_no_key = is_expected;
     }
 
     pub fn ways(&self) -> &Ways {
@@ -472,6 +478,8 @@ impl Session {
         }
 
         self.host = None;
+        self.likeness = None;
+        self.expects_no_key = false;
         self.refusal = None;
         self.serves_no_checks = false;
 
@@ -1692,17 +1700,7 @@ impl Session {
                 }
             }
 
-            Step::SystemInfo => {
-                if let Heard::Told(reply) = heard::<GetSystemInfo>(answer) {
-                    self.ways
-                        .learn_the_one_at_home(&reply.system_info, self.port);
-                    self.likeness = Some(Likeness {
-                        hostname: self.hostname.clone(),
-                        hardware: Likeness::hardware_of(&reply.system_info),
-                    });
-                    self.changes.note(Topic::Ways);
-                }
-            }
+            Step::SystemInfo => self.took_the_system_info(heard::<GetSystemInfo>(answer)),
 
             Step::GcodeHelp => {
                 if let Heard::Told(help) = heard::<GetGcodeHelp>(answer) {
@@ -1840,6 +1838,25 @@ impl Session {
         let objects: ObjectSelection = names.into_iter().map(|name| (name, None)).collect();
 
         self.ask(&SubscribeObjects { objects }, Step::Subscribe);
+    }
+
+    fn took_the_system_info(&mut self, heard: Heard<SystemInfoReply>) {
+        let Heard::Told(reply) = heard else {
+            return;
+        };
+
+        self.ways
+            .learn_the_one_at_home(&reply.system_info, self.port);
+        self.likeness = Some(Likeness {
+            hostname: self
+                .host
+                .as_ref()
+                .map(|host| host.hostname.clone())
+                .filter(|hostname| !hostname.is_empty()),
+            hardware: Likeness::hardware_of(&reply.system_info),
+            needs_no_key: !self.has_shown_its_key(),
+        });
+        self.changes.note(Topic::Ways);
     }
 
     fn meet(&mut self, host: PrinterInfo) {

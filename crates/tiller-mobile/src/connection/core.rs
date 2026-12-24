@@ -2,10 +2,10 @@ use std::{sync::Arc, time::Duration};
 
 use parking_lot::Mutex;
 use tiller_client::{
-    Action, CallError, CallId, Notice, Notices, Offer, Question, Session, SessionError,
+    Action, CallError, CallId, Likeness, Notice, Notices, Offer, Question, Session, SessionError,
     SessionOptions, Ticket,
 };
-use tiller_link::{Address, Link, LinkOptions, Standing};
+use tiller_link::{Address, Link, LinkError, LinkOptions, Standing};
 use tiller_protocol::calls::printer::Acknowledged;
 
 use super::{
@@ -21,6 +21,7 @@ pub struct Core {
     pub name: String,
     pub address: Address,
     pub bell: Bell,
+    likeness: Option<Likeness>,
     options: SessionOptions,
     opening: Mutex<()>,
     line: Mutex<Option<Line>>,
@@ -33,10 +34,16 @@ struct Line {
 }
 
 impl Core {
-    pub fn new(name: String, address: Address, options: SessionOptions) -> Self {
+    pub fn new(
+        name: String,
+        address: Address,
+        likeness: Option<Likeness>,
+        options: SessionOptions,
+    ) -> Self {
         Self {
             name,
             address,
+            likeness,
             options,
             bell: Bell::default(),
             opening: Mutex::default(),
@@ -58,8 +65,11 @@ impl Core {
                 .and_then(|before| before.link.read(Session::remember)),
             ..self.options.clone()
         };
-        let started = Link::start(LinkOptions::new(self.address.clone(), session))
-            .map_err(MobileError::LinkNotStarted)?;
+        let started = Link::start(LinkOptions {
+            likeness: self.likeness(),
+            ..LinkOptions::new(self.address.clone(), session)
+        })
+        .map_err(MobileError::LinkNotStarted)?;
         let run = Run::follow(self, started)?;
 
         let mut line = self.line.lock();
@@ -86,6 +96,27 @@ impl Core {
         }
 
         self.bell.end();
+    }
+
+    pub fn likeness(&self) -> Option<Likeness> {
+        match self.run() {
+            Some(run) => run.link.likeness(),
+            None => self.likeness.clone(),
+        }
+    }
+
+    pub fn it_is_the_same_printer(&self) {
+        let Some(run) = self.run() else {
+            return;
+        };
+
+        let standing = run.link.standing();
+        let met = standing.problem().and_then(LinkError::stranger);
+
+        if let Some((_, stranger)) = met {
+            run.link.take_likeness(stranger.seen.clone());
+            self.bell.nudge();
+        }
     }
 
     pub fn check_now(&self) {

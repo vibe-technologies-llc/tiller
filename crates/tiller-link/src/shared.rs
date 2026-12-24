@@ -5,7 +5,7 @@ use std::{
 
 use async_channel::{Receiver, Sender};
 use parking_lot::Mutex;
-use tiller_client::{CloudflarePass, Likeness, Place, Session, SessionError};
+use tiller_client::{CloudflarePass, Likeness, Place, Session, SessionError, Stranger};
 use tokio::sync::{Notify, watch};
 
 use crate::{News, PassNews, Standing};
@@ -172,13 +172,12 @@ impl Shared {
     }
 
     pub fn likeness(&self) -> Option<Likeness> {
-        let state = self.state.lock();
+        self.state.lock().likeness.clone()
+    }
 
-        state
-            .session
-            .likeness()
-            .or(state.likeness.as_ref())
-            .cloned()
+    pub fn take_likeness(&self, likeness: Likeness) {
+        self.state.lock().likeness = Some(likeness);
+        self.doubt();
     }
 
     pub fn ended(&self, standing: Standing) {
@@ -190,8 +189,16 @@ impl Shared {
         self.tell();
     }
 
-    pub fn received(&self, text: &str) -> Result<(), SessionError> {
-        self.change(|session, now| session.received(now, text))
+    pub fn received(&self, text: &str) -> Result<Option<Stranger>, SessionError> {
+        let mut state = self.state.lock();
+
+        let received = state.session.received(moment(), text);
+        let stranger = state.compare_the_likeness();
+
+        drop(state);
+        self.outgoing.notify_one();
+        self.tell();
+        received.map(|()| stranger)
     }
 
     pub fn keep_time(&self) -> Option<Duration> {
@@ -281,7 +288,36 @@ impl State {
             Showing::AKeyWhenAsked => self.session.opened_without_showing_a_key(moment()),
         }
 
+        let expects_no_key = place == Place::Home
+            && self
+                .likeness
+                .as_ref()
+                .is_some_and(|likeness| likeness.needs_no_key);
+
+        self.session.expects_no_key(expects_no_key);
         self.stand(Standing::Connected(place));
+    }
+
+    fn compare_the_likeness(&mut self) -> Option<Stranger> {
+        let seen = self
+            .session
+            .take_likeness()
+            .filter(|seen| !seen.is_unknown())?;
+        let known = self.likeness.get_or_insert_default();
+
+        if known.follow(&seen) || known.may_be(&seen) {
+            return None;
+        }
+
+        if self.standing.place() == Some(Place::Away) {
+            *known = seen;
+            return None;
+        }
+
+        Some(Stranger {
+            seen,
+            was_shown_the_key: self.session.has_shown_its_key(),
+        })
     }
 
     fn stand(&mut self, standing: Standing) {

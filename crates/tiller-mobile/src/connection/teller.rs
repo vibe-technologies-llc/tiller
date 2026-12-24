@@ -4,6 +4,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+use tiller_client::Likeness;
 use tiller_link::Standing;
 
 use super::{bell::Woken, core::Core, view::View};
@@ -25,6 +26,7 @@ struct Picture {
     macros: Vec<ShownMacro>,
     console: ConsoleMark,
     notices: Vec<ShownNotice>,
+    likeness: Option<Likeness>,
 }
 
 pub fn start(core: Arc<Core>, listener: Box<dyn PrinterListener>) -> Result<(), MobileError> {
@@ -46,9 +48,11 @@ fn tell(core: &Core, listener: &dyn PrinterListener) {
 
         let until_released = core.let_go_of_what_has_settled();
         let notices = core.notices();
+        let likeness = core.likeness();
+
         let (picture, until_counted) = core.look(|view| {
             (
-                Picture::of(view, notices),
+                Picture::of(view, notices, likeness),
                 is_counting(view).then_some(A_COUNTDOWNS_STEP),
             )
         });
@@ -73,7 +77,7 @@ fn is_counting(view: &View) -> bool {
 }
 
 impl Picture {
-    fn of(view: &View, notices: Vec<ShownNotice>) -> Self {
+    fn of(view: &View, notices: Vec<ShownNotice>, likeness: Option<Likeness>) -> Self {
         Self {
             standing: ShownStanding::of(view),
             print: ShownPrint::of(view),
@@ -83,6 +87,7 @@ impl Picture {
             macros: ShownMacro::all(view),
             console: ConsoleMark::of(view),
             notices,
+            likeness,
         }
     }
 
@@ -123,6 +128,10 @@ impl Picture {
             (
                 PrinterArea::Notices,
                 differs(|one, other| one.notices == other.notices),
+            ),
+            (
+                PrinterArea::Likeness,
+                differs(|one, other| one.likeness == other.likeness),
             ),
         ]
         .into_iter()

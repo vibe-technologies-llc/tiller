@@ -1,5 +1,5 @@
-use tiller_client::{Action, Summary, Trouble, format::sentence};
-use tiller_link::Standing;
+use tiller_client::{Action, Icon, Stranger, Summary, Tone, Trouble, format::sentence};
+use tiller_link::{LinkError, Standing};
 
 use crate::{ShownButton, ShownOffer, ShownTone, connection::View};
 
@@ -24,6 +24,7 @@ pub struct ShownBanner {
     pub age: Option<String>,
     pub remedies: Vec<ShownButton>,
     pub try_now: Option<ShownOffer>,
+    pub same_printer: Option<ShownOffer>,
 }
 
 impl ShownStanding {
@@ -45,6 +46,10 @@ impl ShownStanding {
 
 impl ShownBanner {
     fn of(view: &View) -> Option<Self> {
+        if let Some(banner) = Self::of_a_stranger(view) {
+            return Some(banner);
+        }
+
         let trouble = Trouble::over(view.standing.line(), view.session)?;
 
         let bare = Self {
@@ -56,6 +61,7 @@ impl ShownBanner {
             age: None,
             remedies: Vec::new(),
             try_now: None,
+            same_printer: None,
         };
         let age = view
             .old_since()
@@ -94,6 +100,30 @@ impl ShownBanner {
             },
         })
     }
+
+    fn of_a_stranger(view: &View) -> Option<Self> {
+        let (address, stranger) = view.standing.problem().and_then(LinkError::stranger)?;
+
+        let words = stranger.words(view.name, &address.to_string());
+
+        Some(Self {
+            tone: Tone::Warning.into(),
+            icon: Icon::Warning.name().to_owned(),
+            headline: Stranger::headline(view.name),
+            explanation: Some(format!("{words} {}", next_attempt(view))),
+            klippers_words: None,
+            age: view
+                .old_since()
+                .map(|since| Trouble::age_of_what_is_shown(since, view.now)),
+            remedies: Vec::new(),
+            try_now: Some(try_now(view.standing)),
+            same_printer: Some(ShownOffer {
+                label: Stranger::IT_IS_THE_SAME.to_owned(),
+                refused: None,
+                question: None,
+            }),
+        })
+    }
 }
 
 fn why_nobody_answers(view: &View) -> String {
@@ -101,12 +131,17 @@ fn why_nobody_answers(view: &View) -> String {
         .standing
         .problem()
         .map_or_default(|problem| sentence(&problem.to_string()));
+
+    format!("{problem} {}", next_attempt(view))
+}
+
+fn next_attempt(view: &View) -> String {
     let until = match view.standing {
         Standing::Waiting { until, .. } => Some(*until),
         Standing::Connecting { .. } | Standing::Connected(_) | Standing::Closed => None,
     };
 
-    format!("{problem} {}", Trouble::next_attempt(until, view.now))
+    Trouble::next_attempt(until, view.now)
 }
 
 fn try_now(standing: &Standing) -> ShownOffer {

@@ -699,6 +699,7 @@ impl Render for Showcase {
             .child(prints(skin))
             .child(files::files(skin))
             .child(found::found())
+            .child(found::strangers(skin))
             .child(checks::checks(skin))
             .child(queue::queue(skin))
             .child(dashboard::arranged_cards(skin))

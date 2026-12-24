@@ -16,6 +16,9 @@ const SIGN_IN_ENDED: &str = "The sign-in has ended: it ran out, or the user was 
 impl SigningIn {
     pub const HEADLINE: &str = "The printer asks for a key";
     pub const WANTED: &str = "It lets in only who shows its API key or signs in as a user.";
+    pub const WANTED_ALL_OF_A_SUDDEN: &str = "It lets in only who shows its API key or signs in as a user. Until now it let tiller in \
+         without. Unless somebody changed that, another device may have the printer's address: \
+         look before you type a key.";
 
     pub const SIGN_IN: &str = "Sign in";
     pub const SIGN_OUT: &str = "Sign out";

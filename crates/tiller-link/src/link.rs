@@ -6,8 +6,8 @@ use std::{
 
 use parking_lot::Mutex;
 use tiller_client::{
-    Action, CloudflarePass, Credential, Depth, FilePath, FilmProbe, PriceChange, Question, Reach,
-    Session, SessionError, Ticket,
+    Action, CloudflarePass, Credential, Depth, FilePath, FilmProbe, Likeness, PriceChange,
+    Question, Reach, Session, SessionError, Ticket,
 };
 use tiller_protocol::{
     Call,
@@ -281,6 +281,14 @@ impl Link {
 
     pub fn take_pass(&self, pass: Option<CloudflarePass>) {
         self.shared.take_pass(pass);
+    }
+
+    pub fn likeness(&self) -> Option<Likeness> {
+        self.shared.likeness()
+    }
+
+    pub fn take_likeness(&self, likeness: Likeness) {
+        self.shared.take_likeness(likeness);
     }
 
     pub fn check_now(&self) {

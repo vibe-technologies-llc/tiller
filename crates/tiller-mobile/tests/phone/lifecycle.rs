@@ -99,7 +99,8 @@ fn threads_of_ours() -> usize {
 #[test]
 fn what_cannot_be_an_address_is_a_typed_error_that_repeats_no_password() {
     for typed in ["", "https://owner:hunter2@voron", "ftp://voron"] {
-        let made = PrinterConnection::new(String::new(), typed.to_owned(), None, Box::new(Deaf));
+        let made =
+            PrinterConnection::new(String::new(), typed.to_owned(), None, None, Box::new(Deaf));
 
         let Err(problem) = made else {
             panic!("{typed:?} was taken");
@@ -116,6 +117,7 @@ fn a_printer_without_a_name_goes_by_its_address() {
         " ".to_owned(),
         "voron.local".to_owned(),
         None,
+        None,
         Box::new(Deaf),
     )
     .unwrap();
@@ -124,6 +126,69 @@ fn a_printer_without_a_name_goes_by_its_address() {
     assert_eq!(printer.address(), "voron.local:7125");
     assert_eq!(printer.standing().headline, "Not connected");
     assert!(matches!(printer.emergency_stop(), Pressed::Refused { .. }));
+}
+
+#[test]
+fn a_stranger_at_the_address_is_told_and_one_press_takes_it_as_the_same_printer() {
+    let bench = Bench::start();
+    let known = r#"{"hostname":"a-printer-that-is-gone"}"#.to_owned();
+
+    let phone = bench.phone_that_knows(Some(known.clone()));
+    let printer = &phone.printer;
+
+    printer.connect().unwrap();
+    phone.hears("a stranger", |printer| {
+        printer
+            .standing()
+            .banner
+            .is_some_and(|banner| banner.same_printer.is_some())
+    });
+
+    assert_eq!(printer.likeness(), Some(known.clone()));
+    assert!(matches!(printer.emergency_stop(), Pressed::Refused { .. }));
+
+    printer.it_is_the_same_printer();
+    phone.hears("the printer", |printer| {
+        printer.standing().headline == "Ready"
+    });
+
+    let taken = printer.likeness().unwrap();
+
+    assert_ne!(taken, known);
+
+    printer.disconnect();
+
+    assert_eq!(printer.likeness().as_ref(), Some(&taken));
+
+    let another_start = bench.phone_that_knows(Some(taken));
+
+    another_start.printer.connect().unwrap();
+    another_start.hears("the printer it knows", |printer| {
+        printer.standing().headline == "Ready"
+    });
+}
+
+#[test]
+fn a_likeness_is_told_once_the_printer_is_met_and_one_that_cannot_be_read_is_an_error() {
+    let bench = Bench::start();
+    let phone = bench.phone();
+
+    assert_eq!(phone.printer.likeness(), None);
+
+    phone.printer.connect().unwrap();
+    phone.hears("what the printer is like", |printer| {
+        printer.likeness().is_some()
+    });
+
+    let made = PrinterConnection::new(
+        String::new(),
+        "voron.local".to_owned(),
+        None,
+        Some("voron".to_owned()),
+        Box::new(Deaf),
+    );
+
+    assert!(matches!(made, Err(MobileError::LikenessNotUnderstood)));
 }
 
 #[test]

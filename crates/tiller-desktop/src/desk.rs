@@ -9,8 +9,8 @@ use std::{
 
 use gpui::{App, AppContext as _, Context, Entity, EventEmitter, Subscription, Task};
 use tiller_client::{
-    CloudflarePass, Credential, FileLayout, Look, Nearby, Notice, Page, Place, Relocation, Session,
-    SigningIn, Staying, TheKey, Topic, Units, format,
+    CloudflarePass, Credential, FileLayout, Likeness, Look, Nearby, Notice, Page, Place,
+    Relocation, Session, SigningIn, Staying, TheKey, Topic, Units, format,
 };
 use tiller_link::{Address, LinkError, LookOver, PassNews, Seen, Standing};
 
@@ -220,6 +220,11 @@ impl Desk {
             matches!(connection.standing(), Standing::Connected(Place::Home))
                 .then(|| connection.address().clone())
         });
+        let taken_by_a_stranger = self.connection.as_ref().and_then(|connection| {
+            let connection = connection.read(cx);
+
+            connection.stranger().map(|_| connection.address().clone())
+        });
         let mut has_learned = false;
 
         for printer in &mut self.memory.preferences.printers {
@@ -229,7 +234,8 @@ impl Desk {
                 .and_then(|socket| nearby.uuid_at(socket));
             let may_replace = answering_at_home.as_ref() == Some(&printer.address.0);
 
-            if let Some(uuid) = announced
+            if taken_by_a_stranger.as_ref() != Some(&printer.address.0)
+                && let Some(uuid) = announced
                 && printer.uuid.as_deref() != Some(uuid)
                 && (printer.uuid.is_none() || may_replace)
             {
@@ -264,6 +270,20 @@ impl Desk {
             });
         }));
         cx.notify();
+    }
+
+    pub fn it_is_the_same_printer(&mut self, seen: Likeness, cx: &mut Context<Self>) {
+        let Some(connection) = self.connection.clone() else {
+            return;
+        };
+        let connection = connection.read(cx);
+
+        if let Some(printer) = self.memory.preferences.printer_at_mut(connection.address()) {
+            printer.likeness = Some(seen.clone());
+            connection.take_likeness(seen);
+            self.save(cx);
+            cx.notify();
+        }
     }
 
     pub fn decline_the_new_address(&mut self, moved: MovedPrinter, cx: &mut Context<Self>) {
@@ -946,20 +966,17 @@ impl Desk {
         let connection = connection.read(cx);
         let address = connection.address().clone();
 
-        let (likeness, is_the_one_outside) = connection.read(|session| {
-            let is_the_one_outside =
-                address.is_secure() && session.ways().leads_away(address.host());
-
-            (session.likeness().cloned(), is_the_one_outside)
-        });
+        let likeness = connection.likeness();
+        let is_the_one_outside = connection
+            .read(|session| address.is_secure() && session.ways().leads_away(address.host()));
 
         let Some(printer) = self.memory.preferences.printer_at_mut(&address) else {
             return;
         };
-        let is_another = likeness.is_some() && likeness != printer.likeness;
+        let has_changed = likeness.is_some() && likeness != printer.likeness;
         let was_taken_for_home = is_the_one_outside && !printer.is_outside;
 
-        if is_another {
+        if has_changed {
             printer.likeness = likeness;
         }
 
@@ -968,7 +985,7 @@ impl Desk {
             printer.other = None;
         }
 
-        if is_another || was_taken_for_home {
+        if has_changed || was_taken_for_home {
             self.save(cx);
         }
 

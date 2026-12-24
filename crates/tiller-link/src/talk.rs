@@ -106,6 +106,13 @@ where
                     return LinkError::NotAPrintersServer(address.clone());
                 }
 
+                Ok(Some(stranger)) => {
+                    return LinkError::AnotherPrinter {
+                        address: address.clone(),
+                        stranger: Box::new(stranger),
+                    };
+                }
+
                 _ => has_understood = true,
             }
         }

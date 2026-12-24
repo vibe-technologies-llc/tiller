@@ -62,6 +62,7 @@ mod shown_axis;
 mod shown_job;
 mod signing_in;
 mod step;
+mod stranger;
 mod strides;
 mod summary;
 mod tell_apart;
@@ -179,6 +180,7 @@ pub use self::{
     shown_job::ShownJob,
     signing_in::{Rejection, SigningIn},
     step::Step,
+    stranger::Stranger,
     strides::{Stride, Strides},
     summary::{Summary, Tone},
     thermals::{ShownTemperature, Thermal},

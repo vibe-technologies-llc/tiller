@@ -495,12 +495,24 @@ A printer has one address at home and may have one more outside, behind Cloudfla
 - **Changing over is a reconnect to the session.** The writer does it, between two frames and with nothing left unsent, so what
   was written went the old way, what waits for an answer is told lost, and nothing goes twice. An emergency stop is
   written to whichever connection stands, before the change is looked at.
-- **Home has to look like the printer known before it gets anything**: `Recognition` asks two harmless questions and
-  compares with `Likeness`, the built-in network cards and the host name. `AnotherPrinter` gets nothing. An unknown likeness,
-  or a server that tells nothing before a login, gets a key only if it asks, and one that asks although this printer never
-  did is not taken at all while there is a sign-in for the way outside.
-- **What that cannot tell**: a server made to look the same, or one that wants a login first where ours does too. It would be
-  shown the key.
+- **Home has to look like the printer known before it gets anything**, with one address as with two, by name, over https and
+  behind a path: `Recognition` asks two harmless questions and compares with `Likeness`, the built-in network cards and the
+  host name, and `Relocation::judge` says what comes of it, as after a move. A network card it knows ends the asking, so a
+  Klipper that hangs holds up nothing; what is not told within `Timing::home_answers_within` counts as not told. `AnotherPrinter`
+  gets nothing. Whoever shows nothing known, or tells nothing before a login, gets a key only if it asks, and one that asks although
+  this printer never did is not taken at all while there is a sign-in for the way outside. A printer without a likeness
+  is met with the key at once if it has one address, and with the key when asked if it has two.
+- **`Stranger` is what answers there instead**, in words for every app, out of `LinkError::stranger`. It is tried again like any
+  failed connection, so the right printer that comes back is met by itself. `IT_IS_THE_SAME` takes the likeness that was seen
+  (`Link::take_likeness`), for one whose network card and name were changed, and connects.
+- **The link holds the likeness, an app keeps what `Link::likeness` says** whenever `Topic::Ways` is told. `Likeness::follow` changes it only while it
+  still matches in something, so it may drift piece by piece, and what is not told this time stays. What is met through the
+  tunnel is ours whatever it looks like, since Cloudflare leads nowhere else, and is taken whole.
+- **`Likeness::needs_no_key` is that it let us in without one.** One that then asks is not refused, as its owner may have turned that on, but
+  the advice says that this is new (`SigningIn::WANTED_ALL_OF_A_SUDDEN`).
+- **What that cannot tell**: a server made to look the same, or one that wants a login first where ours does too. It is
+  shown the key. If it then looks like another once Klipper is there, the connection is ended, and `was_shown_the_key` has the
+  person told to make a new one.
 - **`Place` words the two**, and `Standing::Connected` carries it.
 
 # Signing in to Cloudflare

@@ -4,7 +4,9 @@ use futures_util::{
     SinkExt as _, StreamExt as _,
     future::{Either, select},
 };
-use tiller_client::{Backoff, CloudflarePass, GoodFor, Place, Recognition, Verdict};
+use tiller_client::{
+    Backoff, CloudflarePass, GoodFor, Place, Recognition, Relocation, Staying, TheKey, Verdict,
+};
 use tokio::{
     select,
     time::{sleep, timeout},
@@ -66,7 +68,7 @@ impl Roads {
     pub async fn open(&self) -> Result<Opened, LinkError> {
         let (home, away) = match (&self.home, &self.away) {
             (Some(home), Some(away)) => (home, away),
-            (Some(home), None) => return self.straight_to(home).await,
+            (Some(home), None) => return self.to_the_only_one(home).await,
             (None, Some(away)) => return self.through_the_tunnel_to(away).await,
             (None, None) => return Err(LinkError::ServerLeft),
         };
@@ -146,6 +148,19 @@ impl Roads {
         }
     }
 
+    async fn to_the_only_one(&self, home: &Address) -> Result<Opened, LinkError> {
+        let is_known = self
+            .shared
+            .likeness()
+            .is_some_and(|likeness| !likeness.is_unknown());
+
+        if is_known {
+            self.recognised_at(home, self.timing.connecting).await
+        } else {
+            self.straight_to(home).await
+        }
+    }
+
     async fn straight_to(&self, home: &Address) -> Result<Opened, LinkError> {
         let socket = connect(home, &self.trust, self.timing.connecting).await?;
 
@@ -160,34 +175,43 @@ impl Roads {
     async fn recognised_at(&self, home: &Address, limit: Duration) -> Result<Opened, LinkError> {
         let known = self.shared.likeness().unwrap_or_default();
         let is_unknown = known.is_unknown();
+        let mut recognition = Recognition::of(known);
 
         let mut socket = connect(home, &self.trust, limit).await?;
 
         let verdict = if is_unknown {
             Verdict::MayBe
         } else {
-            timeout(
-                limit,
-                recognise(&mut Recognition::of(known), &mut socket, home),
+            recognise(
+                &mut recognition,
+                &mut socket,
+                home,
+                self.timing.home_answers_within,
             )
-            .await
-            .unwrap_or_else(|_| Err(LinkError::TimedOut(home.clone())))?
+            .await?
         };
 
-        let showing = match verdict {
-            Verdict::MayBe if is_unknown => Showing::AKeyWhenAsked,
-            Verdict::MayBe => Showing::AKey,
-            Verdict::AnotherPrinter => return Err(LinkError::AnotherPrinter(home.clone())),
+        let has_a_key = self.shared.read(|session| session.credential().is_some());
+        let has_a_pass = self.are_two() && self.shared.pass().is_some();
 
-            Verdict::TellsNothing => {
-                let has_a_key = self.shared.read(|session| session.credential().is_some());
+        let judged = Relocation::judge(verdict, recognition.is_proven(), has_a_key, has_a_pass);
 
-                if !has_a_key && self.shared.pass().is_some() {
-                    return Err(LinkError::AsksForAKeyAllOfASudden(home.clone()));
-                }
+        let showing = match judged {
+            Ok(TheKey::AtOnce) => Showing::AKey,
+            Ok(TheKey::WhenAsked) => Showing::AKeyWhenAsked,
 
-                Showing::AKeyWhenAsked
+            Err(Staying::AnotherPrinter) => {
+                return Err(LinkError::AnotherPrinter {
+                    address: home.clone(),
+                    stranger: Box::new(recognition.into_stranger()),
+                });
             }
+
+            Err(Staying::AsksForAKeyAllOfASudden) => {
+                return Err(LinkError::AsksForAKeyAllOfASudden(home.clone()));
+            }
+
+            Err(Staying::Unanswered) => return Err(LinkError::TimedOut(home.clone())),
         };
 
         Ok(Opened {
@@ -281,6 +305,21 @@ impl Roads {
 }
 
 pub async fn recognise(
+    recognition: &mut Recognition,
+    socket: &mut Socket,
+    home: &Address,
+    limit: Duration,
+) -> Result<Verdict, LinkError> {
+    match timeout(limit, hear_out(recognition, socket, home)).await {
+        Ok(heard) => heard,
+
+        Err(_) => recognition
+            .so_far()
+            .ok_or_else(|| LinkError::TimedOut(home.clone())),
+    }
+}
+
+async fn hear_out(
     recognition: &mut Recognition,
     socket: &mut Socket,
     home: &Address,

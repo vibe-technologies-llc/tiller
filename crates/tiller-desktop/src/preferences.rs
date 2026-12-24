@@ -6,7 +6,7 @@ use tiller_link::{Address, LinkError};
 
 use crate::error::DesktopError;
 
-const SUPPORTED: u32 = 7;
+const SUPPORTED: u32 = 8;
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 pub struct Preferences {
@@ -295,6 +295,7 @@ address = "https://prints.example/voron"
         preferences.printers[0].likeness = Some(Likeness {
             hostname: Some("bench".to_owned()),
             hardware: ["d8:3a:dd:00:00:01".to_owned()].into(),
+            needs_no_key: true,
         });
         preferences.printers[1] = SavedPrinter {
             is_outside: true,
@@ -343,7 +344,7 @@ address = "https://prints.example/voron"
 
         let written = preferences.write().unwrap();
 
-        assert!(written.starts_with("version = 7\n"));
+        assert!(written.starts_with("version = 8\n"));
         assert_eq!(read(&written).unwrap(), preferences);
     }
 
@@ -400,10 +401,10 @@ address = "https://prints.example/voron"
     #[test]
     fn a_newer_file_and_one_that_is_not_ours_are_told_apart() {
         assert!(matches!(
-            read("version = 8\n[[printers]]\nname = 4\n"),
+            read("version = 9\n[[printers]]\nname = 4\n"),
             Err(DesktopError::NewerSettings {
-                found: 8,
-                supported: 7,
+                found: 9,
+                supported: 8,
                 ..
             })
         ));

@@ -86,6 +86,10 @@ impl Session {
         self.introduction.credential.as_ref()
     }
 
+    pub fn has_shown_its_key(&self) -> bool {
+        self.credential().is_some() && !self.introduction.waits_to_be_asked
+    }
+
     pub fn needs_a_token(&self) -> bool {
         self.credential().is_some()
     }
@@ -105,6 +109,10 @@ impl Session {
         self.phase == Phase::Refused
             && self.credential().is_none()
             && self.refusal.as_ref().is_some_and(is_about_who_we_are)
+    }
+
+    pub(crate) fn asks_for_a_key_all_of_a_sudden(&self) -> bool {
+        self.expects_no_key && self.rejection().is_none() && self.wants_a_key()
     }
 
     pub fn sign_in(&mut self, now: Duration, credential: Credential) {
