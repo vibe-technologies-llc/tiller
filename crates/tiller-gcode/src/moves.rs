@@ -92,7 +92,7 @@ fn feature(name: &str) -> Feature {
     }
 }
 
-#[derive(Debug, Default)]
+#[derive(Clone, Copy, Debug, Default)]
 pub struct Temperatures {
     pub extruder: Option<f64>,
     pub bed: Option<f64>,
@@ -108,12 +108,13 @@ pub struct Moves {
     highest_printed: Option<f64>,
     highest_marked: Option<f64>,
     pub waited_for: Temperatures,
+    commented_temperatures: Temperatures,
     pub first_layer: FirstLayer,
 }
 
 impl Moves {
     pub fn read_command(&mut self, command: &Command) {
-        self.read_temperature(command);
+        record_temperature(&mut self.waited_for, command);
 
         let Some((stroke, drawn)) = self.stroke_of(command) else {
             return;
@@ -132,17 +133,6 @@ impl Moves {
 
     pub fn read_boundary(&mut self, boundary: Boundary) {
         self.drawn.is_in_an_object = boundary == Boundary::Start;
-    }
-
-    fn read_temperature(&mut self, command: &Command) {
-        let target = match (command.letter, command.number) {
-            (b'M', 109) => &mut self.waited_for.extruder,
-            (b'M', 190) => &mut self.waited_for.bed,
-            (b'M', 191) => &mut self.waited_for.chamber,
-            _ => return,
-        };
-
-        *target = target.or_else(|| command.value(b'S').filter(|degrees| *degrees > 0.0));
     }
 
     pub fn read_comment(&mut self, comment: &str) {
@@ -168,7 +158,13 @@ impl Moves {
                 }
             }
 
-            None => {}
+            None => {
+                if self.first_layer.height().is_none()
+                    && let Some(command) = Command::parse(comment.as_bytes())
+                {
+                    record_temperature(&mut self.commented_temperatures, &command);
+                }
+            }
         }
     }
 
@@ -202,6 +198,31 @@ impl Moves {
     pub fn marked_layer_height(&self, index: usize) -> Option<f64> {
         *self.layer_heights.get(index)?
     }
+
+    pub fn first_layer_temperatures(&self) -> Temperatures {
+        Temperatures {
+            extruder: self
+                .waited_for
+                .extruder
+                .or(self.commented_temperatures.extruder),
+            bed: self.waited_for.bed.or(self.commented_temperatures.bed),
+            chamber: self
+                .waited_for
+                .chamber
+                .or(self.commented_temperatures.chamber),
+        }
+    }
+}
+
+fn record_temperature(temperatures: &mut Temperatures, command: &Command) {
+    let target = match (command.letter, command.number) {
+        (b'M', 109) => &mut temperatures.extruder,
+        (b'M', 190) => &mut temperatures.bed,
+        (b'M', 191) => &mut temperatures.chamber,
+        _ => return,
+    };
+
+    *target = target.or_else(|| command.value(b'S').filter(|degrees| *degrees > 0.0));
 }
 
 fn higher(one: Option<f64>, other: Option<f64>) -> Option<f64> {

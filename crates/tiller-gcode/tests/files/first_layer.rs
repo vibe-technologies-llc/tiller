@@ -335,3 +335,67 @@ fn a_brim_never_makes_bounds_of_unlabelled_parts_printed_one_after_another() {
 
     assert_eq!(read(&gcode).first_layer_bounds, None);
 }
+
+#[test]
+fn cura_without_an_adhesion_setting_counts_a_touching_or_uncertain_skirt_as_part() {
+    let cura = |skirt: &str, part: &str, settings: &str| {
+        format!(
+            ";FLAVOR:Marlin\n;Generated with Cura_SteamEngine 5.14.1\n\
+             M83\n;LAYER:0\nG1 Z0.2\n;TYPE:SKIRT\n{skirt}{part};LAYER:1\nG1 Z0.4\n{settings}"
+        )
+    };
+    let part = format!(";TYPE:WALL-OUTER\n{}", square(50.0, 70.0));
+    let touching = format!("{}{}", square(49.6, 70.4), square(46.0, 74.0));
+    let clear = square(46.0, 74.0);
+
+    let untouched_brim = read(&cura(&touching, &part, ""));
+    let untouched_skirt = read(&cura(&clear, &part, ""));
+    let chosen_close_skirt = read(&cura(
+        &touching,
+        &part,
+        ";SETTING_3 {\"global_quality\": \"adhesion_type = skirt\"}\n",
+    ));
+    let skirt_without_part = read(&cura(&clear, "", ""));
+
+    assert_eq!(untouched_brim.first_layer_bounds, Some(bounds(46.0, 74.0)));
+    assert_eq!(untouched_skirt.first_layer_bounds, Some(bounds(50.0, 70.0)));
+    assert_eq!(
+        chosen_close_skirt.first_layer_bounds,
+        Some(bounds(50.0, 70.0))
+    );
+    assert_eq!(
+        skirt_without_part.first_layer_bounds,
+        Some(bounds(46.0, 74.0))
+    );
+}
+
+#[test]
+fn commented_waits_in_start_gcode_give_temperatures_when_no_real_wait_appears() {
+    let commented = format!(
+        ";FLAVOR:Marlin\n;Generated with Cura_SteamEngine 5.14.1\n\
+         ; M190 S60\n; M109 S215\nPRINT_START BED=60 EXTRUDER=215\n\
+         M83\n;LAYER:0\nG1 Z0.2\n{};LAYER:1\nG1 Z0.4\n; M109 S50\n",
+        square(50.0, 70.0)
+    );
+    let real_wins = format!(
+        ";FLAVOR:Marlin\n;Generated with Cura_SteamEngine 5.14.1\n\
+         ; M190 S55\n; M109 S200\nM190 S65\nM109 S220\n\
+         M83\n;LAYER:0\nG1 Z0.2\n{};LAYER:1\nG1 Z0.4\n",
+        square(50.0, 70.0)
+    );
+    let end_only = format!(
+        ";FLAVOR:Marlin\n;Generated with Cura_SteamEngine 5.14.1\n\
+         M83\n;LAYER:0\nG1 Z0.2\n{};LAYER:1\nG1 Z0.4\n; M109 S60\n",
+        square(50.0, 70.0)
+    );
+
+    let from_comments = read(&commented);
+    let from_commands = read(&real_wins);
+    let from_end = read(&end_only);
+
+    assert_eq!(from_comments.first_layer_bed_temp, Some(60.0));
+    assert_eq!(from_comments.first_layer_extr_temp, Some(215.0));
+    assert_eq!(from_commands.first_layer_bed_temp, Some(65.0));
+    assert_eq!(from_commands.first_layer_extr_temp, Some(220.0));
+    assert_eq!(from_end.first_layer_extr_temp, None);
+}

@@ -24,8 +24,12 @@ files.
   they were measured from, so stale ones are not used: a print started at the printer's own display may be of another
   file, or of one sliced again under the same name. With neither, it purges at the front edge of the bed.
 - **The first layer's bounds are the part's**: extruding moves without the start code and the skirt. Slicers that call a
-  brim a skirt (PrusaSlicer, Cura) are told apart by their settings, and a brim counts as part. Without layer marks a
-  layer ends where the nozzle prints higher, and a lone line narrower than 5 mm before that is a purge.
+  brim a skirt (PrusaSlicer, Cura) are told apart by their settings, and a brim counts as part. Because Cura only writes
+  changed settings into `;SETTING_3` and defaults to a brim for many printers, a Cura file whose `;SETTING_3` does not
+  name `adhesion_type` treats `;TYPE:SKIRT` as a skirt only when the whole first layer was read, a part was drawn on it,
+  and every sampled point of `;TYPE:SKIRT` lies more than 1.5 mm outside the part's 32-direction convex hull (`Outline`);
+  otherwise it counts as part. Without layer marks a layer ends where the nozzle prints higher, and a lone line narrower
+  than 5 mm before that is a purge.
 - **Where every object has an outline the bounds are the outlines and what they miss** (`Layer::missed_by_the_outlines`):
   a brim, raft or support, labelled or not, and any line outside every object that nothing names. An object's other lines
   never widen its outline, nor does a skirt, so a file with no brim, support or tower has exactly the

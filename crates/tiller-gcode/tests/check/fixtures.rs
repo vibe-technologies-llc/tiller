@@ -4,7 +4,7 @@ use tiller_gcode::check::{Certainty, Printer, Report, Severity};
 
 use crate::shared::{all_told, check_on, printer};
 
-const FIXTURES: [(&str, &[&str]); 11] = [
+const FIXTURES: [(&str, &[&str]); 20] = [
     (
         "bambu-studio",
         &[
@@ -38,6 +38,29 @@ const FIXTURES: [(&str, &[&str]); 11] = [
         &["39 look x6 Faster than this printer is set up for"],
     ),
     ("prusa-slicer", &["28 look x1 Nothing turns the bed off"]),
+    (
+        "real-bambu-studio",
+        &[
+            "648 look? x2 M639 is not known",
+            "666 look x12 SET_VELOCITY_LIMIT knows no ACCEL_TO_DECEL",
+            "668 look x25 Faster than this printer is set up for",
+            "992 look x7 More acceleration than this printer is set up for",
+        ],
+    ),
+    ("real-cura-brim", &[]),
+    ("real-cura-default", &[]),
+    ("real-cura-none", &[]),
+    ("real-cura-skirt", &[]),
+    ("real-cura-two", &[]),
+    ("real-kiri-moto", &[]),
+    (
+        "real-prusa-slicer",
+        &["23 look x1 Nothing turns the bed off"],
+    ),
+    (
+        "real-super-slicer",
+        &["38 look x1 Nothing turns the bed off"],
+    ),
     ("simplify3d-4", &["24 look x1 Nothing turns the bed off"]),
     (
         "simplify3d-5",

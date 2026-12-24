@@ -7,7 +7,7 @@ const CURA_SETTINGS: &str = "SETTING_3 ";
 const MOST_VALUES: usize = 100;
 const LONGEST_CURA_SETTING: usize = 40;
 
-const KEYS: [&str; 99] = [
+const KEYS: [&str; 101] = [
     "--- filament used",
     "--- print time",
     "Bounding Box",
@@ -77,6 +77,8 @@ const KEYS: [&str; 99] = [
     "nozzle_diameter_mm_0",
     "nozzle_temperature",
     "nozzle_temperature_initial_layer",
+    "outputBedTemp",
+    "outputTemp",
     "printMaterial",
     "print_height_mm",
     "print_sequence",
@@ -115,10 +117,16 @@ pub struct Notes {
     cura: CuraSettings,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum CuraAdhesion {
+    Brim,
+    Other,
+}
+
 #[derive(Debug, Default)]
 struct CuraSettings {
     end_of_the_last: String,
-    has_a_brim: bool,
+    adhesion: Option<CuraAdhesion>,
     prints_one_at_a_time: bool,
 }
 
@@ -126,7 +134,15 @@ impl CuraSettings {
     fn read(&mut self, chunk: &str) {
         let text = format!("{}{chunk}", self.end_of_the_last);
 
-        self.has_a_brim |= text.contains("adhesion_type = brim");
+        if text.contains("adhesion_type = brim") {
+            self.adhesion = Some(CuraAdhesion::Brim);
+        } else if text.contains("adhesion_type = skirt")
+            || text.contains("adhesion_type = none")
+            || text.contains("adhesion_type = raft")
+        {
+            self.adhesion = Some(CuraAdhesion::Other);
+        }
+
         self.prints_one_at_a_time |= text.contains("print_sequence = one_at_a_time");
 
         let characters_before = text.chars().count().saturating_sub(LONGEST_CURA_SETTING);
@@ -220,7 +236,11 @@ impl Notes {
 
         (has_width && is_wanted && !has_a_name_of_its_own)
             || skirt_touches_the_part
-            || self.cura.has_a_brim
+            || self.cura.adhesion == Some(CuraAdhesion::Brim)
+    }
+
+    pub fn cura_adhesion_is_chosen(&self) -> bool {
+        self.cura.adhesion.is_some()
     }
 }
 

@@ -26,6 +26,10 @@ pub struct Slicer {
 }
 
 impl Slicer {
+    pub fn is_cura(&self) -> bool {
+        self.family == Family::Cura
+    }
+
     pub fn identify(comment: &str) -> Option<Self> {
         let after = |mark: &str| {
             comment
@@ -111,7 +115,7 @@ pub fn read(slicer: Option<Slicer>, notes: &Notes, moves: &Moves) -> Metadata {
 }
 
 fn from_the_moves(metadata: Metadata, moves: &Moves) -> Metadata {
-    let waited_for = &moves.waited_for;
+    let waited_for = moves.first_layer_temperatures();
 
     Metadata {
         object_height: metadata.object_height.or(moves.highest()),

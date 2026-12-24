@@ -1,8 +1,14 @@
 use std::io::{Read, Seek};
 
 use crate::{
-    GcodeError, Metadata, PrintObject, Thumbnail, first_layer::Measured, later_parts, lines::Lines,
-    motion::Command, moves::Moves, scan::Scan, slicer,
+    GcodeError, Metadata, PrintObject, Thumbnail,
+    first_layer::Measured,
+    later_parts,
+    lines::Lines,
+    motion::Command,
+    moves::Moves,
+    scan::Scan,
+    slicer::{self, Slicer},
 };
 
 const TAIL: u64 = 1024 * 1024;
@@ -64,7 +70,12 @@ pub fn read_metadata(gcode: impl Read + Seek) -> Result<GcodeSummary, GcodeError
 
 fn first_layer_bounds(scan: &Scan) -> Option<Measured> {
     let first_layer = &scan.moves.first_layer;
-    let is_the_skirt_a_brim = scan.notes.is_a_brim_written_as_a_skirt();
+    let is_cura = scan.slicer.as_ref().is_some_and(Slicer::is_cura);
+
+    let is_the_skirt_a_brim = scan.notes.is_a_brim_written_as_a_skirt()
+        || (is_cura
+            && !scan.notes.cura_adhesion_is_chosen()
+            && first_layer.skirt_might_be_a_brim());
 
     if let Some(outlines) = scan.objects.bounds() {
         return first_layer.bounds_beside(outlines, is_the_skirt_a_brim);

@@ -9,7 +9,7 @@ use uuid::Uuid;
 
 use crate::ApiError;
 
-const READER: u32 = 6;
+const READER: u32 = 7;
 const OWES_PICTURES: u32 = 1 << 31;
 
 const LAST_JOB: &str = "last_job";

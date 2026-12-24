@@ -154,6 +154,15 @@ impl Stroke {
         self.arc.is_some()
     }
 
+    pub fn midpoint(&self) -> Option<[f64; 2]> {
+        let from = self.from.filter(|_| !self.is_an_arc())?;
+
+        Some([
+            f64::midpoint(from[0], self.to[0]),
+            f64::midpoint(from[1], self.to[1]),
+        ])
+    }
+
     pub fn bulge(&self, [x, y]: [f64; 2]) -> Option<[f64; 2]> {
         let turn = self.turn()?;
 

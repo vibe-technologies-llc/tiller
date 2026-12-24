@@ -1,7 +1,9 @@
-use crate::{Bounds, motion::Stroke};
+use crate::{Bounds, motion::Stroke, outline::Outline};
 
 const SAME_HEIGHT: f64 = 1e-4;
 const THINNER_THAN_A_PART: f64 = 5.0;
+const MOST_SKIRT_POINTS: usize = 4096;
+const CLEAR_OF_THE_PART: f64 = 1.5;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Feature {
@@ -35,13 +37,70 @@ pub struct Measured {
     pub without_the_tower: Option<Bounds>,
 }
 
+#[derive(Debug)]
+struct SkirtPoints {
+    kept: Vec<[f64; 2]>,
+    seen: usize,
+    stride: usize,
+}
+
+impl Default for SkirtPoints {
+    fn default() -> Self {
+        Self {
+            kept: Vec::new(),
+            seen: 0,
+            stride: 1,
+        }
+    }
+}
+
+impl SkirtPoints {
+    fn record(&mut self, stroke: &Stroke) {
+        if let Some(midpoint) = stroke.midpoint() {
+            self.push(midpoint);
+        } else if stroke.is_an_arc() {
+            for point in stroke.extremes() {
+                self.push(point);
+            }
+        } else {
+            self.push(stroke.to);
+        }
+    }
+
+    fn push(&mut self, point: [f64; 2]) {
+        let should_keep = self.seen.is_multiple_of(self.stride);
+
+        self.seen += 1;
+
+        if !should_keep {
+            return;
+        }
+
+        if self.kept.len() == MOST_SKIRT_POINTS {
+            let mut write = 0;
+
+            for read in (0..self.kept.len()).step_by(2) {
+                self.kept[write] = self.kept[read];
+                write += 1;
+            }
+
+            self.kept.truncate(write);
+            self.stride = self.stride.saturating_mul(2);
+        }
+
+        self.kept.push(point);
+    }
+}
+
 #[derive(Debug, Default)]
 struct Layer {
     height: Option<f64>,
     part: Option<Bounds>,
+    part_outline: Outline,
     missed_by_the_outlines: Option<Bounds>,
     prime_tower: Option<Bounds>,
     skirt: Option<Bounds>,
+    skirt_points: SkirtPoints,
     next_begins: bool,
     ended: bool,
 }
@@ -57,9 +116,18 @@ impl Layer {
 
     fn draw(&mut self, stroke: &Stroke, drawn: Drawn) {
         let bounds = match drawn.feature {
-            Feature::Part | Feature::BrimOrSupport => &mut self.part,
+            Feature::Part | Feature::BrimOrSupport => {
+                self.part_outline.draw(stroke);
+                &mut self.part
+            }
+
             Feature::PrimeTower => &mut self.prime_tower,
-            Feature::Skirt => &mut self.skirt,
+
+            Feature::Skirt => {
+                self.skirt_points.record(stroke);
+                &mut self.skirt
+            }
+
             Feature::StartCode => return,
         };
 
@@ -180,6 +248,20 @@ impl FirstLayer {
 
     pub fn height(&self) -> Option<f64> {
         self.layer().height
+    }
+
+    pub fn skirt_might_be_a_brim(&self) -> bool {
+        let layer = self.layer();
+
+        if self.is_given_up || layer.part_outline.is_empty() || layer.skirt_points.kept.is_empty() {
+            return true;
+        }
+
+        layer
+            .skirt_points
+            .kept
+            .iter()
+            .any(|point| layer.part_outline.distance_to(*point) <= CLEAR_OF_THE_PART)
     }
 
     pub fn bounds(&self, is_the_skirt_a_brim: bool) -> Option<Measured> {

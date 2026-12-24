@@ -84,10 +84,13 @@ paths:
   read; a new question about the middle is counted there too.
 - **Notes are gathered before the slicer is known**, since Cura signs below its values. A new key goes in
   `notes::KEYS`, sorted, and is given its field in that slicer's file under `slicer/`.
-- **Where a slicer says nothing, the moves do**: heights, and the temperatures waited for.
+- **Where a slicer says nothing, the moves do**: heights, and the temperatures waited for (or a commented `; M109`,
+  `; M190` or `; M191` before the first extrusion when no real wait appears, as Cura's Klipper start G-code writes).
 - **Metadata differs from Moonraker's on purpose** where Moonraker drops or misreads what is there: every
-  filament of BambuStudio is added up, its bed temperature is that of the chosen plate, an empty list is
-  left out, a purge or the final lift is not the print's height.
+  filament of BambuStudio is added up and kept in `filament_weights`, its `model printing time` total is read on Bambu
+  printers too, its bed temperature is that of the chosen plate, Kiri:Moto's zero `firstLayerNozzleTemp` or
+  `firstLayerBedTemp` falls back to `outputTemp` or `outputBedTemp`, an empty list or text is left out, and a purge or
+  the final lift is not the print's height.
 - **What the server adds to `Metadata`**: size, times, uuid, file name, `thumbnails` with their paths, and the file's last
   job as `job_id` and `print_start_time`.
 - A QOI comes out as PNG, up to 1024x1024; a larger one stays QOI.

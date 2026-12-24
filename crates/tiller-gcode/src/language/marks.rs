@@ -398,7 +398,7 @@ const fn feature(
 static FEATURES: [FeatureText; 25] = [
     feature(
         "Outer wall",
-        "outer wall|external perimeter|wall outer|outer perimeter|shell",
+        "outer wall|external perimeter|wall outer|outer perimeter|shell|shells",
         "The outermost line of the part, the one you see and touch",
         "It is printed slower than the rest, since every flaw in it shows and it sets the size of the part.",
     ),
