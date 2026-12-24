@@ -185,11 +185,12 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[S] The host on a real computer.** The polkit rule, CAN queries, cameras and a Pi's throttling have only met
   pretenders. **Done when**, with the owner present, an installed `tillerd` restarts Klipper, rolls its log over, reboots and
   lists a CAN board.
-- **[M] Streamers' cameras where a login is needed.** A path of `[cameras.paths]` takes a one-shot or an access token, but an
-  `<img>` at the stored address brings neither, so with forced logins only our own cameras are seen. A camera token (`cameras.md`)
-  cannot simply stand in such an address: a relative one may lead to nginx on port 80 rather than to us, which would then read
-  the token. Whole addresses have to be told first, per asker, and taken back when a client writes them. **Done when** a
-  signed-in user sees a pretend streamer's camera where logins are forced, and no longer after signing out.
+- **[S] Streamers' cameras named by a whole address where a login is needed.** One below a path of `[cameras.paths]` is seen by whoever
+  signs in if it is stored as the path alone. `docs/cameras.md` gives Mainsail `http://printer.local:7125/webcam/…`, which is told as stored, without a
+  token (`cameras.md`, "Where a login is needed"). **Done when** one that surely names this `tillerd` is told with a token in a test and one that may name another host is
+  not, or `docs/cameras.md` says to store the path wherever logins are forced.
+- **[M] HLS where a login is needed.** The pieces of a playlist are asked for without the query of its address, so a token there does not reach
+  them. **Done when** a signed-in user watches a pretend HLS camera where logins are forced, and the streamer never sees a token.
 - **[S] Power devices on real hardware.** Shelly, Tasmota, Home Assistant and pins have only met pretenders. Open: whether a Shelly told
   `on` forgets a `timer` still running, what a pin does when `tillerd` ends on a Raspberry Pi 4 and 5, and whether the names of
   its chips are the documented ones. **Done when**, with the owner present, a plug and a relay on a pin each follow a print and
