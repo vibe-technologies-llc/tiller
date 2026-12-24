@@ -265,6 +265,8 @@ what has to land first. Sections are in the order to work through them, and so a
 
 ## Coming from Moonraker
 
+- **[S] JSON notifiers of Moonraker.** `tillerd import` names a `[notifier]` that posts JSON and does not carry it, since Apprise's fields
+  are not ours (`notices.md` for the owner lists ours). **Done when** one becomes a receiver that sends the fields Apprise sends.
 - **[S] A real Moonraker.** `tillerd import` has only met a recorded one, written from Moonraker's documentation. **Done when**, with the
   owner present, a copy of a printer's `printer_data` with its own Moonraker is brought over and Mainsail shows its history, settings and
   cameras as before.
