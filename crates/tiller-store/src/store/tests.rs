@@ -13,7 +13,7 @@ use crate::{
     SentLength, SpoolUse, StoppedKlipper,
     schema::{
         GCODE_CHECKS, GCODE_FILES, JOB_DETAILS, JOB_QUEUE, JOB_TOTALS, LAST_JOB, LAST_PRINT,
-        SPOOL_USE, STOPPED_KLIPPER,
+        NEWEST_JOB_OF_FILE, SPOOL_USE, STOPPED_KLIPPER,
     },
 };
 
@@ -1172,6 +1172,91 @@ fn a_deleted_job_stays_in_the_totals_and_its_number_is_not_given_again() {
     assert_eq!(bench.store.keep_job(Some(4), &ended(4.0)).unwrap(), 4);
     assert_eq!(bench.store.reset_job_totals().unwrap().jobs, 4);
     assert_eq!(bench.store.job_totals().unwrap(), JobTotals::default());
+}
+
+fn ended_of(file: &str, start: f64) -> Job {
+    Job {
+        file: file.to_owned(),
+        ..ended(start)
+    }
+}
+
+fn newest_of(store: &Store, file: &str) -> Option<u64> {
+    store.newest_job_of(file).unwrap().map(|(id, _)| id)
+}
+
+#[test]
+fn the_newest_job_of_a_file_is_known_and_the_one_before_once_it_is_deleted() {
+    let bench = Bench::new();
+    let store = &bench.store;
+
+    for (start, file) in [(1.0, "a"), (2.0, "b"), (3.0, "a"), (4.0, "b")] {
+        store.keep_job(None, &ended_of(file, start)).unwrap();
+    }
+
+    store.back_up(&backup("four.db")).unwrap();
+
+    assert_eq!(
+        store.newest_job_of("a").unwrap(),
+        Some((3, ended_of("a", 3.0)))
+    );
+    assert_eq!(store.newest_job_of("c").unwrap(), None);
+
+    store.keep_job(Some(3), &ended_of("a", 3.0)).unwrap();
+    store.delete_job(1).unwrap();
+    store.delete_job(4).unwrap();
+
+    assert_eq!(
+        ["a", "b"].map(|file| newest_of(store, file)),
+        [Some(3), Some(2)]
+    );
+
+    store.delete_job(3).unwrap();
+
+    assert_eq!(
+        ["a", "b"].map(|file| newest_of(store, file)),
+        [None, Some(2)]
+    );
+
+    store.delete_all_jobs().unwrap();
+
+    assert_eq!(newest_of(store, "b"), None);
+
+    store.restore(&backup("four.db")).unwrap();
+
+    assert_eq!(
+        ["a", "b"].map(|file| newest_of(store, file)),
+        [Some(3), Some(4)]
+    );
+}
+
+#[test]
+fn a_store_from_before_the_newest_job_of_a_file_was_kept_is_brought_along() {
+    let Bench { store, home } = Bench::new();
+
+    for (start, file) in [(1.0, "a"), (2.0, "b"), (3.0, "a")] {
+        store.keep_job(None, &ended_of(file, start)).unwrap();
+    }
+
+    let write = store.database.begin_write().unwrap();
+
+    write.delete_table(NEWEST_JOB_OF_FILE).unwrap();
+    write
+        .open_table(ABOUT)
+        .unwrap()
+        .insert(SCHEMA_KEY, 11)
+        .unwrap();
+    write.commit().unwrap();
+    drop(store);
+
+    let store = Store::open(home.path(), Bounds::default()).unwrap();
+
+    assert_eq!(
+        ["a", "b"].map(|file| newest_of(&store, file)),
+        [Some(3), Some(2)]
+    );
+    assert_eq!(ids(&store.jobs(&newest(9)).unwrap()), [3, 2, 1]);
+    assert_eq!(store.job_totals().unwrap().jobs, 3);
 }
 
 #[test]

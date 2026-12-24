@@ -1,16 +1,16 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use redb::{ReadableTable as _, Table, WriteTransaction};
 use serde_json::Value;
 use sha2::{Digest as _, Sha256};
 
 use crate::{
-    Job, JobTotals, KeyPath, Namespace, Store, StoreError,
-    job::{totals_in, write_rows},
+    GcodeFile, Job, JobTotals, KeyPath, Namespace, Store, StoreError, gcode_file,
+    job::{find_the_newest_job_of_every_file, newest_job_in, totals_in, write_rows},
     nested,
     schema::{
         GCODE_FILES, IMPORTED_ITEMS, IMPORTED_JOBS, IMPORTED_TOTALS, ITEMS, JOB_DETAILS,
-        JOB_TOTALS, JOBS, LAST_JOB,
+        JOB_TOTALS, JOBS, LAST_JOB, NEWEST_JOB_OF_FILE,
     },
     store::record_in,
 };
@@ -71,11 +71,18 @@ pub struct WhatCame {
 
 pub type NewNumbers = BTreeMap<u64, u64>;
 
+#[derive(Debug)]
+pub struct RecordBesideTheHistory<'a> {
+    pub file: GcodeFile,
+    pub new_numbers: &'a NewNumbers,
+    pub newest_job_if_brought: Option<(u64, Job)>,
+}
+
 impl Store {
     pub fn import(
         &self,
         brought: &Brought,
-        renumbered_record: impl Fn(&[u8], &NewNumbers) -> Option<Vec<u8>>,
+        changed_record: impl Fn(&RecordBesideTheHistory<'_>) -> Option<Vec<u8>>,
     ) -> Result<WhatCame, StoreError> {
         let write = self.database.begin_write()?;
 
@@ -87,7 +94,7 @@ impl Store {
 
         let history = match &brought.history {
             Some(history) => {
-                import_history(&write, history, brought.when_different, renumbered_record)?
+                import_history(&write, history, brought.when_different, changed_record)?
             }
 
             None => ImportedHistory::default(),
@@ -156,7 +163,7 @@ fn import_history(
     write: &WriteTransaction,
     HistoryBrought { jobs, totals }: &HistoryBrought,
     when_different: WhenDifferent,
-    renumbered_record: impl Fn(&[u8], &NewNumbers) -> Option<Vec<u8>>,
+    changed_record: impl Fn(&RecordBesideTheHistory<'_>) -> Option<Vec<u8>>,
 ) -> Result<ImportedHistory, StoreError> {
     let ours = our_jobs(write)?;
 
@@ -169,7 +176,8 @@ fn import_history(
     if !new.is_empty() {
         let numbers = put_in_between(write, &ours, &new)?;
 
-        renumber_records(write, &numbers, renumbered_record)?;
+        find_the_newest_job_of_every_file(write)?;
+        change_records(write, &numbers, &new, changed_record)?;
     }
 
     add_totals(write, *totals, recorded_by_both)?;
@@ -326,35 +334,59 @@ fn move_row(
     Ok(())
 }
 
-fn renumber_records(
+fn change_records(
     write: &WriteTransaction,
-    numbers: &NewNumbers,
-    renumbered_record: impl Fn(&[u8], &NewNumbers) -> Option<Vec<u8>>,
+    new_numbers: &NewNumbers,
+    brought: &[&Job],
+    changed_record: impl Fn(&RecordBesideTheHistory<'_>) -> Option<Vec<u8>>,
 ) -> Result<(), StoreError> {
-    if numbers.is_empty() {
-        return Ok(());
-    }
+    let printed = brought
+        .iter()
+        .map(|job| job.file.as_str())
+        .collect::<HashSet<_>>();
+
+    let newest = write.open_table(NEWEST_JOB_OF_FILE)?;
+    let jobs = write.open_table(JOBS)?;
+    let details = write.open_table(JOB_DETAILS)?;
 
     let mut files = write.open_table(GCODE_FILES)?;
     let mut changed = Vec::new();
 
     for entry in files.iter()? {
         let (path, file) = entry?;
-        let (reader, size, modified, uuid, json) = file.value();
+        let path = path.value();
 
-        if let Some(json) = renumbered_record(json, numbers) {
+        let record = RecordBesideTheHistory {
+            file: gcode_file::read(file.value()),
+            new_numbers,
+            newest_job_if_brought: if printed.contains(path) {
+                newest_job_in(&newest, &jobs, &details, path)?
+            } else {
+                None
+            },
+        };
+
+        if let Some(json) = changed_record(&record) {
             changed.push((
-                path.value().to_owned(),
-                (reader, size, modified, uuid),
-                json,
+                path.to_owned(),
+                GcodeFile {
+                    json,
+                    ..record.file
+                },
             ));
         }
     }
 
-    for (path, (reader, size, modified, uuid), json) in changed {
+    for (path, GcodeFile { stamp, uuid, json }) in changed {
         files.insert(
             path.as_str(),
-            (reader, size, modified, uuid, json.as_slice()),
+            (
+                stamp.reader,
+                stamp.size,
+                stamp.modified,
+                uuid,
+                json.as_slice(),
+            ),
         )?;
     }
 

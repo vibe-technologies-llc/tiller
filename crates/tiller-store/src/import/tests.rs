@@ -25,10 +25,14 @@ impl Bench {
 
     fn import(&self, brought: &Brought) -> WhatCame {
         self.store
-            .import(brought, |record, numbers| {
-                let last = str::from_utf8(record).ok()?.parse().ok()?;
+            .import(brought, |record| {
+                let last = str::from_utf8(&record.file.json).ok()?.parse().ok()?;
+                let renumbered = record.new_numbers.get(&last).copied();
+                let brought = record.newest_job_if_brought.as_ref().map(|(id, _)| *id);
 
-                numbers.get(&last).map(|new| new.to_string().into_bytes())
+                brought
+                    .or(renumbered)
+                    .map(|new| new.to_string().into_bytes())
             })
             .unwrap()
     }
@@ -199,6 +203,27 @@ fn older_jobs_come_before_ours_and_no_number_is_given_twice() {
         ]
     );
     assert_eq!(bench.store.keep_job(None, &job(900.0)).unwrap(), 9);
+}
+
+#[test]
+fn a_file_whose_print_was_brought_is_shown_with_it_and_no_other_file() {
+    let bench = Bench::new();
+    let files = ["hook.gcode", "other.gcode"].map(|name| (name.to_owned(), Some(gcode_file(0))));
+
+    bench.store.keep_gcode_files(&files).unwrap();
+    bench.bring_history(vec![job(50.0), job(200.0)], JobTotals::default());
+
+    let newest = bench.store.newest_job_of("hook.gcode").unwrap();
+    let kept = bench
+        .store
+        .gcode_files(["hook.gcode", "other.gcode"])
+        .unwrap()
+        .into_iter()
+        .map(|file| file.unwrap().json)
+        .collect::<Vec<_>>();
+
+    assert_eq!(newest, Some((2, job(200.0))));
+    assert_eq!(kept, [b"2", b"0"]);
 }
 
 #[test]

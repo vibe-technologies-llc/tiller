@@ -23,7 +23,9 @@ pub struct GcodeFile {
 
 pub(crate) type GcodeRow = (u32, u64, f64, u128, &'static [u8]);
 
-fn read((reader, size, modified, uuid, json): (u32, u64, f64, u128, &[u8])) -> GcodeFile {
+pub(crate) fn read(
+    (reader, size, modified, uuid, json): (u32, u64, f64, u128, &[u8]),
+) -> GcodeFile {
     GcodeFile {
         stamp: GcodeStamp {
             reader,

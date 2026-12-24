@@ -46,7 +46,7 @@ exposes; everything with a shape of its own gets its own table in `schema.rs`.
 - `known_updates` holds a row per repository, and one for the packages of the system and for tiller: what was seen last, where it is and the way back
   (`updates.md`). `unfinished_updates` holds one while a repository is being moved. Both are JSON: a field added later needs a default and no step.
   They are in no backup, and a restore leaves them as they are, since they speak of folders on this disk.
-- `jobs`, `job_details`, `job_totals` and `last_job` are the history, below.
+- `jobs`, `job_details`, `job_totals`, `last_job` and `newest_job_of_file` are the history, below.
 - `imported_items`, `imported_jobs` and `imported_totals` remember what was last brought from a Moonraker, below.
 
 ## Items
@@ -74,6 +74,8 @@ exposes; everything with a shape of its own gets its own table in `schema.rs`.
   into `JobDetails`: the spools it used, and once they are built the sensors.
 - **`last_job` holds the newest number given and the job in progress.** A number is never given again, unlike in
   Moonraker, or a file would show another one's job. At most one job is in progress: a new one interrupts one left over.
+- **`newest_job_of_file` maps a file's name to its newest job**, so what a file was last printed as is one look, however long the history is.
+  `write_rows` and the deletions keep it. An import, which moves numbers, and the step that made the table read every job once.
 - **Totals are kept, not computed**, so deleting a job leaves them, as in Moonraker. A job counts once, when it ends.
 - `keep_job` writes over a row only if it is the same job, so what was begun before a restore spoils nothing after it.
 
@@ -87,7 +89,8 @@ exposes; everything with a shape of its own gets its own table in `schema.rs`.
 - **A job is known by its file and start**, and `imported_jobs` remembers it also once it is deleted here. One that both recorded, side by
   side, has the same file and ran at the same time: ours stays and it is not counted again.
 - **Lists go by number, so older jobs need smaller ones.** Ours from the first later one on get new numbers above all given so far, as no
-  number is given twice, and with them `last_job` and the records in `gcode_files`, whose JSON the caller changes.
+  number is given twice, and with them `last_job` and the records in `gcode_files`, whose JSON the caller changes. It is given the newest
+  job of a file with it, where one of that file was brought.
 - Of the totals only what Moonraker added since the last time is added to ours. Fewer jobs than then means that they were reset there.
 
 ## Backups

@@ -514,7 +514,7 @@ fn put_into(
         },
     };
 
-    let came = store.import(&brought, record::renumbered)?;
+    let came = store.import(&brought, record::after_an_import)?;
 
     report.take_in(names, came, has_history);
 

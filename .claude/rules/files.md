@@ -99,7 +99,8 @@ paths:
   `READER`) is the file's. Nothing is remembered beside the store. A parser that reads more raises `READER` in
   `gcodes/record.rs`, and every file is read again.
 - **A file's last job is part of its record** (`last_job`), written by the history. So it goes along with a move and is
-  gone with what it belonged to when the file is replaced; a copy starts without one. Reading the same file again keeps it.
+  gone with what it belonged to when the file is replaced; a copy starts without one. Reading the same file again keeps it. A file
+  without one is looked up in the history by its name (`Store::newest_job_of`), and that job counts if its metadata has this size and time.
 - **Record and images change together, inside one `store.write` turn that looks at the disk again**, so a reading and a
   deletion cannot pass each other. Images are staged before the turn and renamed in it.
 - **An image's name comes from the G-code's own path and its checked size**: `.thumbs/<stem>-<w>x<h>.<ext>`, beside the

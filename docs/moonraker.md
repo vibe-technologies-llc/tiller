@@ -57,7 +57,7 @@ It is all or nothing: if Moonraker goes away halfway, nothing was changed.
 
 | | |
 |---|---|
-| Prints | All that are over, with their metadata and spools, in their order. A print that is on comes with the next import |
+| Prints | All that are over, with their metadata and spools, in their order, and each file shows when it was last printed. A print that is on comes with the next import |
 | Totals | As Moonraker counted them, with those `tillerd` counted meanwhile |
 | Settings | Everything Mainsail, Fluidd and other apps keep, such as presets, macros and the layout |
 | Cameras | Those added in an app into the store, those of `moonraker.conf` into `tiller.toml` |

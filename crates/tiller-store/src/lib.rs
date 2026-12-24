@@ -22,8 +22,8 @@ pub use self::{
     gcode_check::GcodeCheck,
     gcode_file::{GcodeFile, GcodeStamp},
     import::{
-        Brought, BroughtItem, Fate, HistoryBrought, ImportedHistory, NewNumbers, WhatCame,
-        WhenDifferent,
+        Brought, BroughtItem, Fate, HistoryBrought, ImportedHistory, NewNumbers,
+        RecordBesideTheHistory, WhatCame, WhenDifferent,
     },
     job::{Ending, Job, JobEnd, JobOrder, JobQuery, JobTotals},
     job_queue::QueuedJob,

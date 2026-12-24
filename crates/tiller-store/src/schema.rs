@@ -4,11 +4,15 @@ use redb::{
 };
 
 use crate::{
-    StoreError, gcode_check::GcodeCheckRow, gcode_file::GcodeRow, job::LastJobRow,
-    last_print::LastPrintRow, stopped_klipper::StoppedKlipperRow,
+    StoreError,
+    gcode_check::GcodeCheckRow,
+    gcode_file::GcodeRow,
+    job::{LastJobRow, find_the_newest_job_of_every_file},
+    last_print::LastPrintRow,
+    stopped_klipper::StoppedKlipperRow,
 };
 
-pub const SCHEMA: u32 = 11;
+pub const SCHEMA: u32 = 12;
 
 pub(crate) const ABOUT: TableDefinition<&str, u32> = TableDefinition::new("about");
 pub(crate) const SCHEMA_KEY: &str = "schema";
@@ -21,6 +25,8 @@ pub(crate) const JOBS: TableDefinition<u64, &[u8]> = TableDefinition::new("jobs"
 pub(crate) const JOB_DETAILS: TableDefinition<u64, &[u8]> = TableDefinition::new("job_details");
 pub(crate) const JOB_TOTALS: TableDefinition<(), &[u8]> = TableDefinition::new("job_totals");
 pub(crate) const LAST_JOB: TableDefinition<(), LastJobRow> = TableDefinition::new("last_job");
+pub(crate) const NEWEST_JOB_OF_FILE: TableDefinition<&str, u64> =
+    TableDefinition::new("newest_job_of_file");
 pub(crate) const JOB_QUEUE: TableDefinition<(), &[u8]> = TableDefinition::new("job_queue");
 pub(crate) const STOPPED_KLIPPER: TableDefinition<(), StoppedKlipperRow> =
     TableDefinition::new("stopped_klipper");
@@ -52,6 +58,7 @@ const STEPS: [Step; SCHEMA as usize] = [
     make_spool_use,
     make_imported,
     make_updates,
+    find_the_newest_job_of_every_file,
 ];
 
 pub(crate) fn upgrade(write: &WriteTransaction, found: u32) -> Result<(), StoreError> {
@@ -167,6 +174,7 @@ pub(crate) fn replace_all_but_about(
             replace(to, from, JOB_DETAILS)?,
             replace(to, from, JOB_TOTALS)?,
             replace(to, from, LAST_JOB)?,
+            replace(to, from, NEWEST_JOB_OF_FILE)?,
             replace(to, from, IMPORTED_JOBS)?,
             replace(to, from, IMPORTED_TOTALS)?,
         ]);

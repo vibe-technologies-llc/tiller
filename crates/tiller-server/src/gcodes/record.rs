@@ -2,7 +2,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use tiller_files::{FileVersion, Files, Picture, RelativePath};
 use tiller_protocol::calls::files::{GcodeDetails, GcodeMetadata, ThumbnailInfo};
-use tiller_store::{GcodeFile, GcodeStamp, NewNumbers, Store, StoreError};
+use tiller_store::{
+    GcodeFile, GcodeStamp, Job, NewNumbers, RecordBesideTheHistory, Store, StoreError,
+};
 use uuid::Uuid;
 
 use crate::ApiError;
@@ -117,15 +119,64 @@ pub fn last_job_of(file: &GcodeFile, version: FileVersion) -> Option<LastJob> {
         .last_job
 }
 
-pub fn renumbered(json: &[u8], numbers: &NewNumbers) -> Option<Vec<u8>> {
-    let mut contents = serde_json::from_slice::<Value>(json).ok()?;
+pub fn last_job_in_the_history(
+    store: &Store,
+    path: &RelativePath,
+    version: FileVersion,
+) -> Result<Option<LastJob>, StoreError> {
+    let newest = store.newest_job_of(&path.to_string())?;
 
-    let id = contents.get_mut(LAST_JOB)?.get_mut("id")?;
-    let new = numbers.get(&number_in(id.as_str()?)?)?;
+    Ok(newest.and_then(|(id, job)| print_of(version.size, version.modified, id, &job)))
+}
 
-    *id = uid_of(*new).into();
+fn print_of(size: u64, modified: f64, id: u64, job: &Job) -> Option<LastJob> {
+    let told = |key| job.metadata.get(key);
+    let is_of_this_version = told("size").and_then(Value::as_u64) == Some(size)
+        && told("modified")
+            .and_then(Value::as_f64)
+            .is_some_and(|then| then.to_bits() == modified.to_bits());
+
+    is_of_this_version.then(|| LastJob {
+        id: uid_of(id),
+        start: job.start,
+    })
+}
+
+pub fn after_an_import(record: &RecordBesideTheHistory<'_>) -> Option<Vec<u8>> {
+    let RecordBesideTheHistory {
+        file: GcodeFile { stamp, json, .. },
+        new_numbers,
+        newest_job_if_brought,
+    } = record;
+
+    let mut contents = serde_json::from_slice::<Map<String, Value>>(json).ok()?;
+
+    let known = contents
+        .get(LAST_JOB)
+        .and_then(|job| LastJob::deserialize(job).ok());
+    let brought = newest_job_if_brought
+        .as_ref()
+        .and_then(|(id, job)| print_of(stamp.size, stamp.modified, *id, job))
+        .filter(|brought| {
+            known
+                .as_ref()
+                .is_none_or(|known| known.start < brought.start)
+        });
+
+    let last = brought.or_else(|| renumbered(known.as_ref()?, new_numbers))?;
+
+    contents.insert(LAST_JOB.to_owned(), json!(last));
 
     serde_json::to_vec(&contents).ok()
+}
+
+fn renumbered(job: &LastJob, numbers: &NewNumbers) -> Option<LastJob> {
+    let new = numbers.get(&number_in(&job.id)?)?;
+
+    Some(LastJob {
+        id: uid_of(*new),
+        start: job.start,
+    })
 }
 
 pub fn uid_of(number: u64) -> String {

@@ -27,6 +27,8 @@ What the store does with what is brought is in `store.md`, "What came from a Moo
 
 - Moonraker's own namespaces and those `components/database.rs` keeps from clients are left out; `webcams` comes from
   `server.webcams.list`, which names what older versions stored otherwise. A call that Moonraker refuses costs only what it was for.
+- **A file shows the last print that was brought** (`gcodes/record.rs`), if that was of this version of the file, by size and time of change as the
+  job's metadata has them. One read before the import learns it from the import, one read later from the history.
 - A camera of its configuration goes into the store only without `--config`, else it would be there twice. One with the name of
   another one here stays out.
 - The time-lapse settings come one by one, those of `[timelapse]` over those of the database, as the plugin has it. The plugin is on unless

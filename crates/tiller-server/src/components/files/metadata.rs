@@ -21,8 +21,8 @@ use crate::{
     gcodes::{
         owed::Debt,
         record::{
-            Keeping, details_of, is_by_this_reader, is_of, last_job_of, metadata_of, owes_pictures,
-            pictures_of, stamp_of,
+            Keeping, details_of, is_by_this_reader, is_of, last_job_in_the_history, last_job_of,
+            metadata_of, owes_pictures, pictures_of, stamp_of,
         },
     },
     turns::Urgency,
@@ -222,6 +222,14 @@ async fn keep(
                 )));
             }
 
+            let last_job = match before
+                .as_ref()
+                .and_then(|before| last_job_of(before, read.version))
+            {
+                Some(known) => Some(known),
+                None => last_job_in_the_history(store, &path, read.version)?,
+            };
+
             let pictures = read.keep_pictures();
             let file = GcodeFile {
                 stamp: stamp_of(read.version, &read.kept_out),
@@ -230,9 +238,7 @@ async fn keep(
                     metadata: &read.metadata,
                     pictures: &pictures,
                     kept_out: &read.kept_out,
-                    last_job: before
-                        .as_ref()
-                        .and_then(|before| last_job_of(before, read.version)),
+                    last_job,
                 })
                 .map_err(StoreError::from)?,
             };

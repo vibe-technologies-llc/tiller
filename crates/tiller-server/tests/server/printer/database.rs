@@ -123,6 +123,7 @@ async fn the_documented_calls_work_over_http() {
                     "job_details",
                     "job_totals",
                     "last_job",
+                    "newest_job_of_file",
                     "imported_jobs",
                     "imported_totals",
                     "users",

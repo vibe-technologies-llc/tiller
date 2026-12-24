@@ -320,6 +320,7 @@ async fn a_restored_backup_brings_back_its_users_and_judges_everybody_again() {
             "job_details",
             "job_totals",
             "last_job",
+            "newest_job_of_file",
             "imported_jobs",
             "imported_totals",
             "users",

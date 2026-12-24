@@ -271,9 +271,6 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[S] A real Moonraker.** `tillerd import` has only met a recorded one, written from Moonraker's documentation. **Done when**, with the
   owner present, a copy of a printer's `printer_data` with its own Moonraker is brought over and Mainsail shows its history, settings and
   cameras as before.
-- **[S] When a file was last printed, from brought history.** Mainsail marks files by their last print, which a file's record learns only from
-  prints `tillerd` followed (`gcodes/record.rs`, `last_job`). A file read for the first time could look into the history for it, by name and by
-  the time it was changed. **Done when** a file that only an imported print knows shows that print's time and status.
 
 ## Shipping
 

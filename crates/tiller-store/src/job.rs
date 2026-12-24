@@ -1,10 +1,10 @@
-use redb::{ReadableDatabase as _, ReadableTable, WriteTransaction};
+use redb::{ReadableDatabase as _, ReadableTable, Table, WriteTransaction};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::{
     Store, StoreError,
-    schema::{JOB_DETAILS, JOB_TOTALS, JOBS, LAST_JOB},
+    schema::{JOB_DETAILS, JOB_TOTALS, JOBS, LAST_JOB, NEWEST_JOB_OF_FILE},
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
@@ -52,6 +52,11 @@ impl Job {
             ..self
         }
     }
+}
+
+#[derive(Deserialize)]
+struct OfAFile {
+    file: String,
 }
 
 #[derive(Debug, Default, Deserialize, Serialize)]
@@ -167,6 +172,17 @@ impl Store {
         job_in(&read.open_table(JOBS)?, &read.open_table(JOB_DETAILS)?, id)
     }
 
+    pub fn newest_job_of(&self, file: &str) -> Result<Option<(u64, Job)>, StoreError> {
+        let read = self.database.begin_read()?;
+
+        newest_job_in(
+            &read.open_table(NEWEST_JOB_OF_FILE)?,
+            &read.open_table(JOBS)?,
+            &read.open_table(JOB_DETAILS)?,
+            file,
+        )
+    }
+
     pub fn job_in_progress(&self) -> Result<Option<(u64, Job)>, StoreError> {
         let read = self.database.begin_read()?;
         let last = read.open_table(LAST_JOB)?.get(())?.map(|row| row.value());
@@ -219,13 +235,19 @@ impl Store {
 
     pub fn delete_job(&self, id: u64) -> Result<bool, StoreError> {
         let write = self.database.begin_write()?;
-        let was_there = write.open_table(JOBS)?.remove(id)?.is_some();
+        let deleted = row_in(&write.open_table(JOBS)?, id)?;
 
+        write.open_table(JOBS)?.remove(id)?;
         write.open_table(JOB_DETAILS)?.remove(id)?;
         forget_in_progress(&write, |in_progress| in_progress == id)?;
+
+        if let Some(deleted) = &deleted {
+            find_another_newest_job_of(&write, &deleted.file, id)?;
+        }
+
         write.commit()?;
 
-        Ok(was_there)
+        Ok(deleted.is_some())
     }
 
     pub fn delete_all_jobs(&self) -> Result<Vec<u64>, StoreError> {
@@ -239,6 +261,7 @@ impl Store {
 
         write.open_table(JOBS)?.retain(|_, _| false)?;
         write.open_table(JOB_DETAILS)?.retain(|_, _| false)?;
+        write.open_table(NEWEST_JOB_OF_FILE)?.retain(|_, _| false)?;
         forget_in_progress(&write, |_| true)?;
         write.commit()?;
 
@@ -341,6 +364,62 @@ pub(crate) fn write_rows(write: &WriteTransaction, id: u64, job: &Job) -> Result
     write
         .open_table(JOB_DETAILS)?
         .insert(id, details.as_slice())?;
+    note_the_newest(&mut write.open_table(NEWEST_JOB_OF_FILE)?, &job.file, id)
+}
+
+fn note_the_newest(
+    newest: &mut Table<'_, &'static str, u64>,
+    file: &str,
+    id: u64,
+) -> Result<(), StoreError> {
+    let is_newer = newest.get(file)?.is_none_or(|known| known.value() < id);
+
+    if is_newer {
+        newest.insert(file, id)?;
+    }
+
+    Ok(())
+}
+
+pub(crate) fn find_the_newest_job_of_every_file(
+    write: &WriteTransaction,
+) -> Result<(), StoreError> {
+    let mut newest = write.open_table(NEWEST_JOB_OF_FILE)?;
+
+    newest.retain(|_, _| false)?;
+
+    for row in write.open_table(JOBS)?.iter()? {
+        let (id, job) = row?;
+        let OfAFile { file } = serde_json::from_slice(job.value())?;
+
+        note_the_newest(&mut newest, &file, id.value())?;
+    }
+
+    Ok(())
+}
+
+fn find_another_newest_job_of(
+    write: &WriteTransaction,
+    file: &str,
+    deleted: u64,
+) -> Result<(), StoreError> {
+    let mut newest = write.open_table(NEWEST_JOB_OF_FILE)?;
+
+    if newest.get(file)?.map(|known| known.value()) != Some(deleted) {
+        return Ok(());
+    }
+
+    newest.remove(file)?;
+
+    for row in write.open_table(JOBS)?.range(..deleted)?.rev() {
+        let (id, job) = row?;
+        let job: OfAFile = serde_json::from_slice(job.value())?;
+
+        if job.file == file {
+            newest.insert(file, id.value())?;
+            break;
+        }
+    }
 
     Ok(())
 }
@@ -381,6 +460,19 @@ fn job_in(
     };
 
     Ok(Some(job.with(details_in(details, id)?)))
+}
+
+pub(crate) fn newest_job_in(
+    newest: &impl ReadableTable<&'static str, u64>,
+    jobs: &impl ReadableTable<u64, &'static [u8]>,
+    details: &impl ReadableTable<u64, &'static [u8]>,
+    file: &str,
+) -> Result<Option<(u64, Job)>, StoreError> {
+    let Some(id) = newest.get(file)?.map(|known| known.value()) else {
+        return Ok(None);
+    };
+
+    Ok(job_in(jobs, details, id)?.map(|job| (id, job)))
 }
 
 fn details_in(
