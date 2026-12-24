@@ -14,13 +14,21 @@ moved into `CLAUDE.md`, a rules file or the code.
 | `[L]` | Crosses crates, or needs a design settled first |
 
 `[decision]` marks an entry for the owner to rule on; it carries a recommendation. `[needs: ...]` names
-what has to land first. Sections are in the order to work through them, and so are the entries in one.
+what has to land first. `[deferred]` marks what is wanted one day and not worked on until the owner says so. Sections are in the order to work through them, and so are the entries in one.
 
 ## Foundations
 
 - **[S] Printer endpoints on a real Klipper.** Only the simulator has been tried. **Done when**, with the owner present,
   Mainsail and KlipperScreen run a print through `tillerd`, and
   "upload and print" prints from OrcaSlicer, PrusaSlicer and Cura.
+
+- **[L] A seam where Klipper is.** `tillerd` may one day drive a program of our own in Klipper's place, and today some forty files of
+  `tiller-server` name `tiller_klippy` themselves. Only the seam, not the replacement: what `tillerd` needs of whatever runs the printer, in
+  one place, with Klipper as the one that is there. **Done when** no component of `tillerd` names `tiller_klippy`, a pretend firmware without
+  a socket runs a print through `tillerd` in a test, and nothing a client sees has changed.
+- **[L] [deferred] [needs: A seam where Klipper is] Our own in place of Klipper.** Motion planning, heaters, the boards' protocol and G-code in Rust, behind
+  that seam, so that a printer runs without Klipper. Deferred: nothing of it is begun, and no choice elsewhere is made for its sake. Klipper stays
+  supported beside it. **Done when** the owner has taken it up and it is broken down into entries of its own.
 
 ## Files and jobs
 
