@@ -1,5 +1,5 @@
 use super::*;
-use crate::{Rejection, SigningIn};
+use crate::{LoginWall, Rejection, SigningIn};
 
 const KEY: &str = "0f1e2d3c4b5a69788796a5b4c3d2e1f0";
 const PASSWORD: &str = "correct horse";
@@ -424,4 +424,64 @@ fn a_token_to_fetch_with_is_needed_only_by_a_session_that_holds_a_credential() {
 
         assert!(session.needs_a_token());
     }
+}
+
+#[test]
+fn the_login_stands_until_the_printer_lets_somebody_in() {
+    let mut session = session();
+    let mut gate = Gate::new();
+    let mut wall = LoginWall::default();
+
+    assert!(!wall.look(&session, None));
+
+    gate.open(&mut session, START);
+
+    assert!(wall.look(&session, None));
+
+    session.sign_in(START, anna_with("wrong"));
+
+    assert!(wall.look(&session, None));
+
+    gate.converse(&mut session, START);
+
+    assert!(wall.look(&session, None));
+
+    session.closed();
+
+    assert!(wall.look(&session, None));
+
+    gate.open(&mut session, START + seconds(1));
+    session.sign_in(START, anna_with(PASSWORD));
+    gate.converse(&mut session, START + seconds(1));
+
+    assert!(!wall.look(&session, None));
+}
+
+#[test]
+fn a_server_that_is_away_is_no_login_and_one_that_says_so_is() {
+    let session = session();
+    let mut wall = LoginWall::default();
+
+    let away = wall.look(&session, None);
+    let trusting = wall.look(&session, Some(false));
+    let asking = wall.look(&session, Some(true));
+    let with_a_pass = LoginWall::default().look(&session_showing(annas_pass()), Some(true));
+
+    assert_eq!(
+        [away, trusting, asking, with_a_pass],
+        [false, false, true, false]
+    );
+}
+
+#[test]
+fn a_credential_forgotten_here_is_not_told_to_the_server() {
+    let mut session = session_showing(annas_pass());
+    let mut gate = Gate::new();
+
+    gate.open(&mut session, START);
+    session.forget_credential(START);
+    gate.converse(&mut session, START);
+
+    assert_eq!(session.credential(), None);
+    assert_eq!(gate.times(LOGOUTS), 0);
 }

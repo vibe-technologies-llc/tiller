@@ -50,8 +50,8 @@ pub use self::{
     film::{FilmAddress, read_a_part, whole_film},
     in_sight::{follow_the_tab, on_sight},
     kept::{
-        dashboard_as_kept, keep_the_dashboard, keep_the_layout, keep_the_look, layout_as_kept,
-        look_as_kept,
+        dashboard_as_kept, keep_the_dashboard, keep_the_layout, keep_the_look, keep_the_pass,
+        layout_as_kept, look_as_kept, pass_as_kept,
     },
     once::{forget_loading_again, has_loaded_again, remember_loading_again},
     post::{Parcel, Posting},
@@ -79,6 +79,14 @@ pub fn host() -> String {
 
 pub fn hostname() -> String {
     location().hostname().unwrap_or_default()
+}
+
+pub fn is_protected_on_the_way() -> bool {
+    is_protected() || is_this_computer(&hostname())
+}
+
+fn is_this_computer(hostname: &str) -> bool {
+    hostname == "localhost" || hostname == "[::1]" || hostname.starts_with("127.")
 }
 
 pub fn load_again() {
@@ -194,4 +202,23 @@ pub fn on_resize(element: &Element, told: impl Fn() + 'static) {
     on_cleanup(move || {
         watching.try_with_value(|(observer, _)| observer.disconnect());
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_this_computer_is_reached_without_a_way_through_others() {
+        let local = [
+            "localhost",
+            "127.0.0.1",
+            "[::1]",
+            "printer.local",
+            "192.168.1.5",
+        ]
+        .map(is_this_computer);
+
+        assert_eq!(local, [true, true, true, false, false]);
+    }
 }

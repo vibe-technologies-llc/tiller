@@ -60,6 +60,20 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
 - **A page cannot change over**, being bound to the host it came from. Where that host is `cloudflare.host` the header says "Away",
   with what is slower and a link to the printer's own address.
 
+# Signing in
+
+- **The login is drawn in the place of the page** (`pages/sign_in.rs`), under the header with its stop, and the address stays, so
+  somebody ends up where they were going. It is a real `<form>` with `autocomplete`, for password managers. An editor with unsaved
+  text stays in the page, hidden, so that being signed out elsewhere loses nothing.
+- **Kept is what `Credential::to_be_kept` gives** (`link/pass.rs`), never a password or an access token: in `localStorage`, or in
+  `sessionStorage` where "keep me signed in" is off. It is written once the printer let us in with it and removed when refused.
+- **Other tabs hear of it by the `storage` event**: they forget it, or sign in with it. A tab that signed in for itself alone does not.
+  Other devices hear `notify_user_logged_out`.
+- **A connection that got in is not used for another credential**: `Link` drops it and connects anew, since Moonraker identifies only
+  once, and after forgetting an API key `tillerd` would go on letting the old one in.
+- **A picture, a download, an upload or a camera brings a one-shot token** (`apps.md`). Nothing else of a credential goes into an address.
+- **`access.info` is asked beside every attempt to connect**, never before it, so that nothing holds up the socket and the stop.
+
 # Pages and tests
 
 - **A page is a file in `pages/`, and each of its cards a file in the folder of the page.** What a card follows is a function

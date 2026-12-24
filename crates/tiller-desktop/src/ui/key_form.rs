@@ -2,7 +2,7 @@ use gpui::{
     App, Context, Entity, EventEmitter, FocusHandle, Focusable, IntoElement, Render, Window, div,
     prelude::*, px,
 };
-use tiller_client::{Credential, SigningIn};
+use tiller_client::{Credential, SigningIn, SigningWay, Unfilled};
 use tiller_link::Address;
 
 use crate::ui::{
@@ -21,26 +21,14 @@ pub enum KeyFormEvent {
     Submitted,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-enum Way {
-    #[default]
-    ApiKey,
-    User,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Missing {
-    ApiKey,
-    Username,
-    Password,
-}
+const WAYS: [SigningWay; 2] = [SigningWay::ApiKey, SigningWay::User];
 
 pub struct KeyForm {
-    way: Way,
+    way: SigningWay,
     api_key: Entity<TextField>,
     username: Entity<TextField>,
     password: Entity<TextField>,
-    missing: Option<Missing>,
+    missing: Option<Unfilled>,
     is_protected_on_the_way: bool,
 }
 
@@ -49,29 +37,8 @@ impl EventEmitter<KeyFormEvent> for KeyForm {}
 impl Focusable for KeyForm {
     fn focus_handle(&self, cx: &App) -> FocusHandle {
         match self.way {
-            Way::ApiKey => self.api_key.focus_handle(cx),
-            Way::User => self.username.focus_handle(cx),
-        }
-    }
-}
-
-impl Way {
-    const ALL: [Self; 2] = [Self::ApiKey, Self::User];
-
-    fn label(self) -> &'static str {
-        match self {
-            Self::ApiKey => SigningIn::API_KEY,
-            Self::User => SigningIn::USER,
-        }
-    }
-}
-
-impl Missing {
-    fn words(self) -> &'static str {
-        match self {
-            Self::ApiKey => SigningIn::API_KEY_MISSING,
-            Self::Username => SigningIn::USERNAME_MISSING,
-            Self::Password => SigningIn::PASSWORD_MISSING,
+            SigningWay::ApiKey => self.api_key.focus_handle(cx),
+            SigningWay::User => self.username.focus_handle(cx),
         }
     }
 }
@@ -97,7 +64,7 @@ impl KeyForm {
         }
 
         Self {
-            way: Way::default(),
+            way: SigningWay::default(),
             api_key,
             username,
             password,
@@ -107,53 +74,28 @@ impl KeyForm {
     }
 
     pub fn credential(&mut self, cx: &mut Context<Self>) -> Option<Credential> {
-        let read = match self.way {
-            Way::ApiKey => self.read_the_api_key(cx),
-            Way::User => self.read_the_user(cx),
-        };
+        let read = self.way.credential(
+            self.api_key.read(cx).text(),
+            self.username.read(cx).text(),
+            self.password.read(cx).text(),
+        );
 
         self.missing = read.as_ref().err().copied();
         cx.notify();
         read.ok()
     }
 
-    fn read_the_api_key(&self, cx: &App) -> Result<Credential, Missing> {
-        let key = self.api_key.read(cx).text().trim();
-
-        if key.is_empty() {
-            Err(Missing::ApiKey)
-        } else {
-            Ok(Credential::ApiKey(key.to_owned()))
-        }
-    }
-
-    fn read_the_user(&self, cx: &App) -> Result<Credential, Missing> {
-        let username = self.username.read(cx).text().trim();
-        let password = self.password.read(cx).text();
-
-        if username.is_empty() {
-            Err(Missing::Username)
-        } else if password.is_empty() {
-            Err(Missing::Password)
-        } else {
-            Ok(Credential::Password {
-                username: username.to_owned(),
-                password: password.to_owned(),
-            })
-        }
-    }
-
-    fn choose(&mut self, way: Way, cx: &mut Context<Self>) {
+    fn choose(&mut self, way: SigningWay, cx: &mut Context<Self>) {
         self.way = way;
         self.missing = None;
         cx.emit(KeyFormEvent::Changed);
         cx.notify();
     }
 
-    fn problem_of(&self, fields: Missing) -> Option<&'static str> {
+    fn problem_of(&self, fields: Unfilled) -> Option<&'static str> {
         self.missing
             .filter(|missing| *missing == fields)
-            .map(Missing::words)
+            .map(Unfilled::words)
     }
 }
 
@@ -161,20 +103,20 @@ impl Render for KeyForm {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let skin = Skin::of(cx);
         let form = cx.entity();
-        let selected = Way::ALL.iter().position(|way| *way == self.way);
+        let selected = WAYS.iter().position(|way| *way == self.way);
 
         let fields = match self.way {
-            Way::ApiKey => vec![
+            SigningWay::ApiKey => vec![
                 Labelled::new(SigningIn::API_KEY, &self.api_key)
-                    .problem(self.problem_of(Missing::ApiKey))
+                    .problem(self.problem_of(Unfilled::ApiKey))
                     .help(SigningIn::API_KEY_HELP),
             ],
 
-            Way::User => vec![
+            SigningWay::User => vec![
                 Labelled::new(SigningIn::USERNAME, &self.username)
-                    .problem(self.problem_of(Missing::Username)),
+                    .problem(self.problem_of(Unfilled::Username)),
                 Labelled::new(SigningIn::PASSWORD, &self.password)
-                    .problem(self.problem_of(Missing::Password))
+                    .problem(self.problem_of(Unfilled::Password))
                     .help(SigningIn::PASSWORD_HELP),
             ],
         };
@@ -186,10 +128,10 @@ impl Render for KeyForm {
             .child(Tabs::new(
                 "ways",
                 SigningIn::SIGN_IN,
-                Way::ALL.map(Way::label),
+                WAYS.map(SigningWay::label),
                 selected.unwrap_or_default(),
                 move |index, _, cx| {
-                    if let Some(way) = Way::ALL.get(index) {
+                    if let Some(way) = WAYS.get(index) {
                         form.update(cx, |form, cx| form.choose(*way, cx));
                     }
                 },

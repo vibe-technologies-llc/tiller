@@ -66,13 +66,7 @@ pub fn ask_for_a_key(
     let signing = cx.new(|cx| Signing::new(desk, overlays, address, form, window, cx));
 
     overlays.update(cx, |overlays, cx| {
-        overlays.open(
-            format!("{} to {}", SigningIn::SIGN_IN, printer.name),
-            signing,
-            &first,
-            window,
-            cx,
-        );
+        overlays.open(SigningIn::to(&printer.name), signing, &first, window, cx);
     });
 }
 
@@ -89,10 +83,7 @@ pub fn ask_before_signing_out(
             .read(cx)
             .read(|session| session.signed_in_as().map(str::to_owned))
     });
-    let consequence = match username {
-        Some(username) => SigningIn::ends_everywhere(&username),
-        None => SigningIn::KEY_IS_FORGOTTEN.to_owned(),
-    };
+    let consequence = SigningIn::what_signing_out_does(username.as_deref());
 
     let question = cx.new(|cx| SigningOut {
         desk: desk.clone(),
@@ -105,7 +96,7 @@ pub fn ask_before_signing_out(
 
     overlays.update(cx, |overlays, cx| {
         overlays.open(
-            format!("{} of {}?", SigningIn::SIGN_OUT, printer.name),
+            SigningIn::out_of(&printer.name),
             question,
             &first,
             window,
@@ -239,7 +230,7 @@ impl Render for Signing {
                         Button::new(
                             "sign-in",
                             if is_checking {
-                                "Signing in"
+                                SigningIn::SIGNING_IN
                             } else {
                                 SigningIn::SIGN_IN
                             },
@@ -259,7 +250,7 @@ impl Render for SigningOut {
         let overlays = self.overlays.clone();
         let asked = cx.entity();
 
-        let no = Button::new("no", "Stay signed in")
+        let no = Button::new("no", SigningIn::STAY_SIGNED_IN)
             .focus(&self.no)
             .on_press(move |window, cx| {
                 overlays.update(cx, |overlays, cx| overlays.close(window, cx));

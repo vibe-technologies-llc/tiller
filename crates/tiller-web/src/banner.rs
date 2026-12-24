@@ -28,6 +28,7 @@ pub fn Banner(printer_name: Signal<String>) -> impl IntoView {
 
     let trouble = link.follow(Feed::Printer, move |session| {
         Trouble::over(line(standing.get()), session)
+            .filter(|trouble| !(matches!(trouble, Trouble::Klipper(_)) && session.wants_a_key()))
     });
 
     move || {

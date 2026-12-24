@@ -1,9 +1,12 @@
-use std::cell::RefCell;
+use std::{cell::RefCell, collections::HashMap};
 
 use tiller_client::{FileLayout, Look};
 
+use crate::link::Lasts;
+
 thread_local! {
     static DASHBOARD: RefCell<Option<String>> = const { RefCell::new(None) };
+    static PASSES: RefCell<HashMap<bool, String>> = RefCell::default();
 }
 
 pub fn layout_as_kept() -> FileLayout {
@@ -24,4 +27,17 @@ pub fn dashboard_as_kept() -> Option<String> {
 
 pub fn keep_the_dashboard(dashboard: Option<&str>) {
     DASHBOARD.set(dashboard.map(ToOwned::to_owned));
+}
+
+pub fn pass_as_kept(lasts: Lasts) -> Option<String> {
+    PASSES.with_borrow(|passes| passes.get(&(lasts == Lasts::OnThisDevice)).cloned())
+}
+
+pub fn keep_the_pass(lasts: Lasts, pass: Option<&str>) {
+    let place = lasts == Lasts::OnThisDevice;
+
+    PASSES.with_borrow_mut(|passes| match pass {
+        Some(pass) => passes.insert(place, pass.to_owned()),
+        None => passes.remove(&place),
+    });
 }

@@ -11,7 +11,7 @@ use crate::{
     navigation::Navigation,
     pages::{
         self, CameraPage, Desk, EditorDesk, EditorPage, Eyes, FilePage, FilesView, HistoryView,
-        NoSuchPage, PrintPage, SetupPage, UploadDesk, ViewerDesk,
+        NoSuchPage, PrintPage, SetupPage, SignInPage, UploadDesk, ViewerDesk,
     },
     pane::Pane,
     parts::{
@@ -83,6 +83,11 @@ pub fn App() -> impl IntoView {
         route => route,
     });
 
+    let asks_for_a_login = link.asks_for_a_login();
+    let shows_the_page = Memo::new(move |_| {
+        !asks_for_a_login.get() || editor.read(|editor| editor.leaving().is_some())
+    });
+
     view! {
         <div
             class="shell"
@@ -99,9 +104,12 @@ pub fn App() -> impl IntoView {
                     node_ref=pane.node
                     on:scroll=move |_| pane.was_scrolled()
                 >
-                    <div class="page-inside">
+                    <div class="page-inside" data-login=move || asks_for_a_login.get()>
                         <Banner printer_name />
-                        {move || content(shown.get())}
+                        <Show when=move || asks_for_a_login.get()>
+                            <SignInPage printer_name />
+                        </Show>
+                        {move || shows_the_page.get().then(|| content(shown.get()))}
                     </div>
                 </main>
             </div>

@@ -169,10 +169,10 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 
 ## Host and safety
 
-- **[M] Signing in from the website and the phones.** `Session::sign_in` and `sign_out` and the words are there, and the
-  desktop app uses them. The website asks `access.info` over HTTP first, since a browser cannot tell a refused WebSocket
-  from a server that is away. **Done when** a printer with `force_logins` is used from each app, its print's picture shown, and signing out ends
-  every open window.
+- **[M] [needs: The Android app] Signing in from the phones.** `Session::sign_in` and `sign_out`, `LoginWall`, `SigningWay` and the words are
+  in `tiller-client`, and the desktop app and the website use them. The phones need a login in the place of the page, the refresh token in
+  the Keychain or Keystore, and pictures with one-shot tokens. **Done when** a printer with `force_logins` is used from each phone app, its
+  print's picture shown, and signing out ends every open window.
 - **[M] [needs: The Android app] Home and away on the phones.** `tiller-link` keeps both addresses, changes over and renews, and
   `tiller-client` words it. The phones' boundary takes one address and no pass: it needs both, `PassNews`, a landing by
   the app's own link instead of a loopback port, and the system's word that the network changed. **Done when** a simulated printer is

@@ -433,10 +433,15 @@ the time since the Unix epoch; the console shows it beside the server's own.
   connection introduces itself without one, since a trusted computer is let in all the same. Any other failure keeps it
   and tries again with the poll.
 - **`wants_a_key()` is the moment to ask a person**, or a secret store.
+- **`LoginWall` says when a login stands in the place of a page**: from `wants_a_key()`, or the server's `access.info` over HTTP
+  (`asked_for_by`: forced logins, or a way that is not trusted) while no credential is held. It stays up while what was typed is
+  tried and while the link is gone, and falls only once the printer lets somebody in. A server that answers neither way asks for
+  nothing.
+- **`forget_credential` drops one without telling the server**, for what was signed out somewhere else. `sign_out` tells it, for a user.
 - **Stock Moonraker identifies a connection only once.** After one that got in, another key needs a new connection.
 - **Signing a user out ends their sessions on every device**, Moonraker keeps one key pair for each, and the question
   says so. An API key is only forgotten.
-- `SigningIn` and `Rejection` hold the words, `Address::is_protected_on_the_way` says when to warn that a key travels in
+- `SigningIn` and `Rejection` hold the words, `SigningWay::credential` turns what was typed into one, or says which field is empty, `Address::is_protected_on_the_way` says when to warn that a key travels in
   the open.
 
 # The link

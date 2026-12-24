@@ -1,15 +1,16 @@
 mod door;
 mod feeds;
 mod keeper;
+mod pass;
 mod socket;
 
 use std::{collections::HashMap, time::Duration};
 
 use leptos::{prelude::*, task::spawn_local};
 use tiller_client::{
-    Action, Answer, CallId, CommandLine, Depth, Editor, EditorWork, FilePath, FilmProbe, Notice,
-    Phase, PriceChange, Question, Reach, Session, SessionError, SessionOptions, SetupHint, Ticket,
-    Topic, Units,
+    Action, Answer, CallId, CommandLine, Credential, Depth, Editor, EditorWork, FilePath,
+    FilmProbe, LoginWall, Notice, Phase, PriceChange, Question, Reach, Session, SessionError,
+    SessionOptions, SetupHint, SigningIn, Ticket, Topic, Units,
 };
 use tiller_protocol::{
     Secret, WEBSOCKET_PATH,
@@ -21,11 +22,12 @@ use tiller_protocol::{
     },
 };
 
-pub use self::{door::Answer as DoorAnswer, feeds::Feed, keeper::Standing};
+pub use self::{door::Answer as DoorAnswer, feeds::Feed, keeper::Standing, pass::Lasts};
 use self::{
     door::Remedy,
     feeds::{Feeds, announce},
     keeper::{Duty, Keeper},
+    pass::{Elsewhere, Pass},
     socket::{Socket, SocketEvent},
 };
 use crate::{
@@ -80,6 +82,12 @@ struct Line {
     pressed: HashMap<CallId, String>,
     timer: Option<TimeoutHandle>,
     may_load_again: bool,
+    pass: Pass,
+    wall: LoginWall,
+    asks_for_a_login: RwSignal<bool>,
+    server_asks_for_a_login: Option<bool>,
+    got_in: bool,
+    opens_sockets: bool,
 }
 
 pub(crate) fn options_of_the_page() -> SessionOptions {
@@ -93,14 +101,25 @@ pub(crate) fn options_of_the_page() -> SessionOptions {
 
 impl Link {
     pub fn start(toasts: Toasts) -> Self {
+        let pass = Pass::as_kept();
+        let mut options = options_of_the_page();
+
+        options.credential = pass.credential();
+
         let idle = Line {
-            session: Session::new(options_of_the_page()),
+            session: Session::new(options),
             keeper: Keeper::new(),
             socket: None,
             feeds: Feeds::default(),
             pressed: HashMap::new(),
             timer: None,
             may_load_again: false,
+            pass,
+            wall: LoginWall::default(),
+            asks_for_a_login: RwSignal::new(false),
+            server_asks_for_a_login: None,
+            got_in: false,
+            opens_sockets: true,
         };
 
         let link = Self {
@@ -120,6 +139,12 @@ impl Link {
             on_cleanup(move || listener.remove());
         }
 
+        let elsewhere = window_event_listener_untyped("storage", move |_| {
+            link.follow_the_other_tabs();
+        });
+
+        on_cleanup(move || elsewhere.remove());
+
         link.turn(|_| ());
         link
     }
@@ -134,6 +159,43 @@ impl Link {
 
     pub fn units(self) -> Signal<Units> {
         self.units.into()
+    }
+
+    pub fn asks_for_a_login(self) -> Signal<bool> {
+        self.line.with_value(|line| line.asks_for_a_login).into()
+    }
+
+    pub fn sign_in(self, credential: Credential, lasts: Lasts) {
+        self.turn(|line| {
+            line.pass.start_anew(lasts);
+            line.sign_in(credential);
+        });
+    }
+
+    pub fn sign_out(self) {
+        let refused = self.turn(|line| line.sign_out().err());
+
+        if let Some(problem) = refused {
+            self.toasts
+                .show(Notice::not_sent(SigningIn::SIGN_OUT, &problem));
+        }
+    }
+
+    pub fn follow_the_other_tabs(self) {
+        self.turn(|line| match line.pass.changed_elsewhere() {
+            Elsewhere::SignedOut => {
+                line.start_over();
+                line.session.forget_credential(since_the_epoch());
+            }
+
+            Elsewhere::SignedIn(credential) => {
+                if line.session.credential().is_none() && !line.got_in {
+                    line.sign_in(credential);
+                }
+            }
+
+            Elsewhere::Nothing => {}
+        });
     }
 
     pub fn follow<T>(
@@ -402,6 +464,10 @@ impl Link {
 
         keeper.opened(uptime());
 
+        let mut pass = Pass::as_kept();
+
+        pass.follow(&session);
+
         Self {
             standing: RwSignal::new(keeper.standing()),
             units: RwSignal::new(session.units()),
@@ -413,6 +479,12 @@ impl Link {
                 pressed: HashMap::new(),
                 timer: None,
                 may_load_again: true,
+                pass,
+                wall: LoginWall::default(),
+                asks_for_a_login: RwSignal::new(false),
+                server_asks_for_a_login: None,
+                got_in: false,
+                opens_sockets: false,
             }),
             toasts: Toasts::default(),
         }
@@ -440,12 +512,18 @@ impl Link {
         let refusals = line.refusals(&changes.answers);
         let standing = line.keeper.standing();
         let units = line.session.units();
+        let is_asked = line.look_at_who_is_in();
+        let asks_for_a_login = line.asks_for_a_login;
 
         if changes.is_about(Topic::Settings) {
             keep_the_dashboard(line.session.settings().dashboard_as_seen().as_deref());
         }
 
         drop(line);
+
+        if asks_for_a_login.get_untracked() != is_asked {
+            asks_for_a_login.set(is_asked);
+        }
 
         if self.units.get_untracked() != units {
             self.units.set(units);
@@ -467,9 +545,19 @@ impl Link {
         result
     }
 
+    fn ask_whether_a_login_is_wanted(self) {
+        spawn_local(async move {
+            let said = ask_at_the_door()
+                .await
+                .and_then(|(_, words)| LoginWall::asked_for_by(&words));
+
+            self.turn(|line| line.server_asks_for_a_login = said);
+        });
+    }
+
     fn ask_why(self) {
         spawn_local(async move {
-            let Some(answer) = ask_at_the_door().await else {
+            let Some((answer, _)) = ask_at_the_door().await else {
                 return;
             };
 
@@ -496,6 +584,7 @@ impl Link {
 
         self.turn(|line| match event {
             SocketEvent::Opened => {
+                line.got_in = false;
                 line.keeper.opened(uptime());
                 line.session.opened(since_the_epoch());
             }
@@ -522,14 +611,7 @@ impl Line {
     fn go_on(&mut self, link: Link) {
         while let Some(duty) = self.keeper.take_duty(uptime()) {
             match duty {
-                Duty::Connect => {
-                    let url = socket_url(WEBSOCKET_PATH);
-
-                    match Socket::open(&url, move |event| link.told(event)) {
-                        Ok(socket) => self.socket = Some(socket),
-                        Err(problem) => self.end(problem),
-                    }
-                }
+                Duty::Connect => self.connect(link),
 
                 Duty::Probe => self.probe(),
                 Duty::GiveUp(problem) => self.end(problem),
@@ -551,6 +633,60 @@ impl Line {
 
         self.keeper.wrote(uptime(), is_all_gone);
         self.sleep(link, is_all_gone);
+    }
+
+    fn connect(&mut self, link: Link) {
+        if !self.opens_sockets {
+            return;
+        }
+
+        link.ask_whether_a_login_is_wanted();
+
+        let url = socket_url(WEBSOCKET_PATH);
+
+        match Socket::open(&url, move |event| link.told(event)) {
+            Ok(socket) => self.socket = Some(socket),
+            Err(problem) => self.end(problem),
+        }
+    }
+
+    fn start_over(&mut self) {
+        self.socket = None;
+        self.session.closed();
+        self.keeper.start_over();
+        self.got_in = false;
+    }
+
+    fn sign_in(&mut self, credential: Credential) {
+        if self.got_in {
+            self.start_over();
+        }
+
+        self.session.sign_in(since_the_epoch(), credential);
+    }
+
+    fn sign_out(&mut self) -> Result<(), SessionError> {
+        if self.session.phase() == Phase::Offline {
+            return Err(SessionError::NotConnected);
+        }
+
+        let is_a_user = self.session.signed_in_as().is_some();
+
+        if !is_a_user {
+            self.start_over();
+        }
+
+        self.session.sign_out(since_the_epoch())?;
+        self.pass.forget();
+
+        Ok(())
+    }
+
+    fn look_at_who_is_in(&mut self) -> bool {
+        self.got_in |= matches!(self.session.phase(), Phase::Waiting | Phase::Live);
+        self.pass.follow(&self.session);
+
+        self.wall.look(&self.session, self.server_asks_for_a_login)
     }
 
     fn probe(&mut self) {
@@ -644,3 +780,6 @@ impl Line {
             .collect()
     }
 }
+
+#[cfg(test)]
+mod tests;

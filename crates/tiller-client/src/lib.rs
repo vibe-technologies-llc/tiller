@@ -27,6 +27,7 @@ mod job_card;
 mod kept;
 mod lamp;
 mod likeness;
+mod login_wall;
 mod machine;
 mod macro_form;
 mod macro_list;
@@ -126,6 +127,7 @@ pub use self::{
     job_card::{Afterwards, Deed, Fact, JobCard},
     lamp::{Lamp, ShownLight, Tint},
     likeness::Likeness,
+    login_wall::LoginWall,
     machine::{
         CanRow, Computer, DeviceGroup, DeviceRow, EndstopRow, Endstops, Load, LoadCurve, LogRow,
         Logs, MachineBlank, MachineDeed, MachineNote, Parting, PowerRow, ServiceRow,
@@ -179,7 +181,7 @@ pub use self::{
     shortcut::{STOP_KEY, Shortcut},
     shown_axis::ShownAxis,
     shown_job::ShownJob,
-    signing_in::{Rejection, SigningIn},
+    signing_in::{Rejection, SigningIn, SigningWay, Unfilled},
     step::Step,
     stranger::Stranger,
     strides::{Stride, Strides},

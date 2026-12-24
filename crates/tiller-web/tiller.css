@@ -651,6 +651,42 @@ a {
   gap: 6px;
 }
 
+.page-inside[data-login] > :not(.banner, .sign-in) {
+  display: none;
+}
+
+.sign-in {
+  display: grid;
+  gap: 16px;
+  width: 100%;
+  max-width: 400px;
+  margin-inline: auto;
+  padding: 20px 16px;
+  overflow-wrap: anywhere;
+}
+
+.sign-in-form {
+  display: grid;
+  gap: 12px;
+}
+
+.sign-in-warning {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  color: var(--warning);
+  font-size: 13px;
+}
+
+.sign-in-form > button {
+  min-height: 44px;
+  justify-content: center;
+}
+
+.sign-in .segment {
+  min-height: 44px;
+}
+
 .field > label,
 .slider-head > label {
   color: var(--muted);

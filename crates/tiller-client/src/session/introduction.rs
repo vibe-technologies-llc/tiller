@@ -121,16 +121,20 @@ impl Session {
         self.introduce_again();
     }
 
+    pub fn forget_credential(&mut self, now: Duration) {
+        self.now = now;
+        self.introduction = Introduction::default();
+        self.introduce_again();
+    }
+
     pub fn sign_out(&mut self, now: Duration) -> Result<(), SessionError> {
-        let was_a_user = self.signed_in_as().is_some();
+        if self.signed_in_as().is_none() {
+            self.forget_credential(now);
+            return Ok(());
+        }
 
         self.now = now;
         self.introduction = Introduction::default();
-
-        if !was_a_user {
-            self.introduce_again();
-            return Ok(());
-        }
 
         if self.phase == Phase::Offline {
             return Err(SessionError::NotConnected);

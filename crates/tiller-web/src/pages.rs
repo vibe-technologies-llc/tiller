@@ -10,6 +10,7 @@ mod no_such_page;
 mod queue;
 mod settings;
 mod setup;
+mod sign_in;
 mod timelapse;
 mod viewer;
 
@@ -43,6 +44,7 @@ pub use self::{
     history::{HistoryView, PrintPage},
     no_such_page::NoSuchPage,
     setup::SetupPage,
+    sign_in::SignInPage,
     viewer::ViewerDesk,
 };
 

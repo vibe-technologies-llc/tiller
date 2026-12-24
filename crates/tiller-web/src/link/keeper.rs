@@ -149,6 +149,14 @@ impl Keeper {
         }
     }
 
+    pub fn start_over(&mut self) {
+        self.backoff.reset();
+        self.last_problem = None;
+        self.stage = Stage::Waiting {
+            until: Duration::ZERO,
+        };
+    }
+
     pub fn ended(&mut self, now: Duration, problem: LinkError, roll: u32) {
         if let Stage::Open { since, .. } = self.stage
             && now >= since + SETTLED_AFTER
