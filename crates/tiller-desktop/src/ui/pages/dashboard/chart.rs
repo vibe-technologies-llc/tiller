@@ -18,6 +18,7 @@ const TOP: f32 = 10.0;
 const HEIGHT: f32 = 180.0;
 const LEVELS: f32 = 40.0;
 const NAMES: f32 = 128.0;
+const HALF_A_LABEL: f32 = 12.0;
 const LINE_HEIGHT: f32 = 16.0;
 const LABEL_WIDTH: f32 = 60.0;
 const WIDTH_BEFORE_IT_IS_MEASURED: f32 = 480.0;
@@ -31,6 +32,7 @@ pub struct TemperatureChart {
     area: Bounds<Pixels>,
     pointed: Option<f64>,
     focus: FocusHandle,
+    is_narrow: bool,
     #[cfg(test)]
     pub times_drawn: usize,
 }
@@ -51,9 +53,15 @@ impl TemperatureChart {
             area: Bounds::default(),
             pointed: None,
             focus: cx.focus_handle().tab_stop(true),
+            is_narrow: false,
             #[cfg(test)]
             times_drawn: 0,
         }
+    }
+
+    pub fn squeeze(&mut self, is_narrow: bool, cx: &mut Context<Self>) {
+        self.is_narrow = is_narrow;
+        cx.notify();
     }
 
     fn width(&self) -> f32 {
@@ -346,6 +354,15 @@ impl Render for TemperatureChart {
             .children(pointed.as_ref().map(|moment| hair(moment, skin)))
             .children(pointed.as_ref().map(|moment| readout(moment, skin)));
 
+        let names = div().relative().flex_none();
+        let names = if self.is_narrow {
+            names.w(px(HALF_A_LABEL))
+        } else {
+            names
+                .w(px(NAMES))
+                .children(chart.lines.iter().map(|line| name(line, skin)))
+        };
+
         div()
             .size_full()
             .pt(px(TOP))
@@ -367,13 +384,7 @@ impl Render for TemperatureChart {
                             .children(chart.levels.iter().map(level)),
                     )
                     .child(area)
-                    .child(
-                        div()
-                            .relative()
-                            .flex_none()
-                            .w(px(NAMES))
-                            .children(chart.lines.iter().map(|line| name(line, skin))),
-                    ),
+                    .child(names),
             )
             .child(
                 div()

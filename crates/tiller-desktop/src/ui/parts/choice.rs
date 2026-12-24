@@ -166,7 +166,9 @@ impl RenderOnce for Choice {
             .flex()
             .items_center()
             .justify_between()
-            .gap(px(12.0))
+            .flex_wrap()
+            .gap_x(px(12.0))
+            .gap_y(px(4.0))
             .when(look == Look::Named, |choice| {
                 choice.child(
                     div()

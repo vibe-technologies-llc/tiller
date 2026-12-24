@@ -41,7 +41,7 @@ use self::setup::Setup;
 pub use self::{
     bed_mesh::{BedMap, BedMesh, BedSurface},
     console::Console,
-    dashboard::Dashboard,
+    dashboard::{Dashboard, arranged_card},
     files::{Files, file_line, picture_of, transfer_line},
     history::{History, print_line},
     machine::{curves, endstop_list, note_line, power_line, run_shown, service_line, update_line},
@@ -164,9 +164,11 @@ impl PageArea {
         self.page = match (self.shown, &self.controls) {
             (Shown::Page(Page::Dashboard), Some(controls)) => {
                 self.files_desk.as_ref().map(|files_desk| {
-                    let viewer = files_desk.viewer();
+                    let (viewer, scroll) = (files_desk.viewer(), self.scroll.clone());
 
-                    Built::Dashboard(cx.new(|cx| Dashboard::new(controls, &self.desk, viewer, cx)))
+                    Built::Dashboard(
+                        cx.new(|cx| Dashboard::new(controls, &self.desk, viewer, scroll, cx)),
+                    )
                 })
             }
 
@@ -381,7 +383,11 @@ impl Render for PageArea {
             .children(self.banner.clone())
             .map(|inside| match self.page {
                 Some(Built::Console(_)) => inside.min_h_full(),
-                Some(Built::Files(_) | Built::Queue(_) | Built::Setup(_)) => inside,
+
+                Some(Built::Dashboard(_) | Built::Files(_) | Built::Queue(_) | Built::Setup(_)) => {
+                    inside
+                }
+
                 _ => inside.child(title(words).pb(px(20.0))),
             })
             .children(self.page.as_ref().map(Built::view))

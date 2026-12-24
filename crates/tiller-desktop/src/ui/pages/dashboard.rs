@@ -1,3 +1,4 @@
+mod arranger;
 mod chart;
 mod extrude_and_tune;
 mod lights;
@@ -9,15 +10,19 @@ mod setup_hint;
 mod strides;
 mod temperatures;
 
-use gpui::{Context, Div, Entity, IntoElement, Render, Window, div, prelude::*, px, relative};
-use tiller_client::{Lamp, MacroList, Output};
-
-pub use self::print::what_follows;
-use self::{
-    extrude_and_tune::ExtrudeAndTuneCard, lights::LightsCard, macros::MacrosCard, moves::MoveCard,
-    outputs::OutputsCard, print::PrintCard, setup_hint::SetupHintCard,
-    temperatures::TemperaturesCard,
+use gpui::{
+    AnyElement, Context, Div, Entity, FocusHandle, IntoElement, Point, Render, ScrollHandle,
+    Window, div, prelude::*, px, relative,
 };
+use tiller_client::{Arranging, ColumnWidth, DashboardCard, Icon, Page, ShownDashboard};
+
+use self::{
+    arranger::Arranger, extrude_and_tune::ExtrudeAndTuneCard, lights::LightsCard,
+    macros::MacrosCard, moves::MoveCard, outputs::OutputsCard, print::PrintCard,
+    setup_hint::SetupHintCard, temperatures::TemperaturesCard,
+};
+pub use self::{arranger::arranged_card, print::what_follows};
+use super::title;
 use crate::{
     connection::{Feed, Watch},
     desk::Desk,
@@ -45,14 +50,11 @@ pub struct Dashboard {
     outputs: Kept<OutputsCard>,
     lights: Kept<LightsCard>,
     macros: Kept<MacrosCard>,
-    has: Watch<Has>,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-struct Has {
-    outputs: bool,
-    lights: bool,
-    macros: bool,
+    shown: Watch<ShownDashboard>,
+    arranger: Option<Entity<Arranger>>,
+    controls: Controls,
+    scroll: ScrollHandle,
+    arrange: FocusHandle,
 }
 
 impl Dashboard {
@@ -60,6 +62,7 @@ impl Dashboard {
         controls: &Controls,
         desk: &Entity<Desk>,
         viewer: &ViewerDesk,
+        scroll: ScrollHandle,
         cx: &mut Context<Self>,
     ) -> Self {
         let setup_hint = cx.new(|cx| SetupHintCard::new(controls, desk, cx));
@@ -79,13 +82,74 @@ impl Dashboard {
             outputs: Kept::new(outputs, cx),
             lights: Kept::new(lights, cx),
             macros: Kept::new(macros, cx),
-            has: Watch::new(&controls.connection, Feed::Printer, cx, |session| Has {
-                outputs: !Output::all(session).is_empty(),
-                lights: !Lamp::all(session).is_empty(),
-                macros: !MacroList::all(session).is_empty(),
-            }),
+            shown: Watch::new(&controls.connection, Feed::Printer, cx, ShownDashboard::of),
             temperatures: cx.new(|cx| TemperaturesCard::new(controls.clone(), cx)),
+            arranger: None,
+            controls: controls.clone(),
+            scroll,
+            arrange: cx.focus_handle().tab_stop(true),
         }
+    }
+
+    fn begin_to_arrange(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let dashboard = cx.weak_entity();
+        let on_done = move |window: &mut Window, cx: &mut gpui::App| {
+            let _it_may_be_gone =
+                dashboard.update(cx, |dashboard, cx| dashboard.has_arranged(window, cx));
+        };
+        let arranger = cx.new(|cx| Arranger::new(&self.controls, self.scroll.clone(), on_done, cx));
+
+        self.controls.connection.read(cx).read_settings();
+        self.scroll.set_offset(Point::default());
+        arranger.update(cx, |arranger, cx| arranger.take_the_focus(window, cx));
+        self.arranger = Some(arranger);
+        cx.notify();
+    }
+
+    fn has_arranged(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.arranger = None;
+        self.scroll.set_offset(Point::default());
+        window.focus(&self.arrange, cx);
+        cx.notify();
+    }
+
+    fn head(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let dashboard = cx.weak_entity();
+        let arrange = Button::new("arrange", Arranging::OPEN)
+            .spoken(Some(Arranging::TITLE.into()))
+            .icon(Icon::Pencil)
+            .look(Look::Bare)
+            .focus(&self.arrange)
+            .on_press(move |window, cx| {
+                let _it_may_be_gone = dashboard.update(cx, |dashboard, cx| {
+                    dashboard.begin_to_arrange(window, cx);
+                });
+            });
+
+        div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .min_h(px(36.0))
+            .child(title(Page::Dashboard.title()))
+            .child(arrange)
+    }
+
+    fn card(&self, card: DashboardCard, window: &Window) -> AnyElement {
+        match card {
+            DashboardCard::Print => self.print.show(window),
+            DashboardCard::ExtrudeAndTune => self.tuning.show(window),
+            DashboardCard::Outputs => self.outputs.show(window),
+            DashboardCard::Lights => self.lights.show(window),
+            DashboardCard::Temperatures => self.temperatures.clone().into_any_element(),
+            DashboardCard::Moves => self.moves.show(window),
+            DashboardCard::Macros => self.macros.show(window),
+        }
+    }
+
+    #[cfg(test)]
+    pub fn arranger(&self) -> Option<&Entity<Arranger>> {
+        self.arranger.as_ref()
     }
 
     #[cfg(test)]
@@ -153,39 +217,42 @@ pub struct Draws {
 
 impl Render for Dashboard {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if let Some(arranger) = &self.arranger {
+            return arranger.clone().into_any_element();
+        }
+
         let hint = self
             .setup_hint
             .view()
             .read(cx)
             .has_something_to_say()
             .then(|| self.setup_hint.show(window));
-        let is_wide = is_wide(window);
-        let has = *self.has.get();
-        let the_print = column()
-            .child(self.print.show(window))
-            .child(self.tuning.show(window))
-            .when(has.outputs, |column| {
-                column.child(self.outputs.show(window))
-            })
-            .when(has.lights, |column| column.child(self.lights.show(window)));
-        let the_machine = column()
-            .child(self.temperatures.clone())
-            .child(self.moves.show(window))
-            .when(has.macros, |column| column.child(self.macros.show(window)));
+
+        let shown = self.shown.get();
+        let is_beside = is_wide(window) && shown.is_in_two_columns();
+        let share = f32::from(shown.width.twelfths()) / f32::from(ColumnWidth::WHOLE);
+        let [first, second] = [&shown.first, &shown.second].map(|cards| {
+            (!cards.is_empty())
+                .then(|| column().children(cards.iter().map(|card| self.card(*card, window))))
+        });
 
         let cards = div().flex().gap(px(GAP)).map(|page| {
-            if is_wide {
+            if is_beside {
                 page.items_start()
-                    .child(the_print.flex_none().w(relative(0.41)))
-                    .child(the_machine.flex_1())
+                    .children(first.map(|first| first.flex_none().w(relative(share))))
+                    .children(second.map(Styled::flex_1))
             } else {
                 page.flex_col()
-                    .child(the_print.w_full())
-                    .child(the_machine.w_full())
+                    .children(first.map(Styled::w_full))
+                    .children(second.map(Styled::w_full))
             }
         });
 
-        column().children(hint).child(cards)
+        column()
+            .child(self.head(cx))
+            .children(hint)
+            .child(cards)
+            .into_any_element()
     }
 }
 

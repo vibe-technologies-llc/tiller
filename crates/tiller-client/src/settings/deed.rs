@@ -1,7 +1,7 @@
 use tiller_theme::Theme;
 
 use super::{Preset, SettingsReason, UnitChoice, first_free, id_of, kept::KeptSettings};
-use crate::{Action, Effect, Offer, Question, Reason, Session, kept::Write};
+use crate::{Action, DashboardDeed, Effect, Offer, Question, Reason, Session, kept::Write};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum SettingsDeed {
@@ -12,6 +12,7 @@ pub enum SettingsDeed {
     DeletePreset { id: String, name: String },
     TakeOver(Vec<Preset>),
     Measure(UnitChoice),
+    Arrange(DashboardDeed),
 }
 
 impl SettingsDeed {
@@ -29,6 +30,7 @@ impl SettingsDeed {
             Self::TakeOver(presets) if presets.len() == 1 => "Take it over".to_owned(),
             Self::TakeOver(_) => "Take them over".to_owned(),
             Self::Measure(choice) => choice.label().to_owned(),
+            Self::Arrange(deed) => deed.label(),
         }
     }
 
@@ -89,6 +91,7 @@ impl SettingsDeed {
 
             Self::TakeOver(presets) => take_over(kept, presets)?,
             Self::Measure(choice) => vec![choice.write()],
+            Self::Arrange(deed) => vec![deed.write(kept.dashboard())?],
         })
     }
 

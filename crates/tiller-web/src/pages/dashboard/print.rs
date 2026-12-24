@@ -1,5 +1,5 @@
 use leptos::prelude::*;
-use tiller_client::{Action, Afterwards, Blank, FileDeed, JobCard, Tone};
+use tiller_client::{Action, Afterwards, Blank, DashboardCard, FileDeed, JobCard, Tone};
 
 use super::OldTag;
 use crate::{
@@ -37,7 +37,7 @@ pub fn PrintCard() -> impl IntoView {
     };
 
     view! {
-        <Card title="Print" tools=move || view! { <OldTag is_old /> <Viewing card /> }>
+        <Card title=DashboardCard::Print.title() tools=move || view! { <OldTag is_old /> <Viewing card /> }>
             {inside}
         </Card>
     }

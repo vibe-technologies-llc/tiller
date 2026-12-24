@@ -1,5 +1,5 @@
 use gpui::{Context, Entity, IntoElement, Render, Role, SharedString, Window, div, prelude::*, px};
-use tiller_client::{Macro, MacroForm, MacroList};
+use tiller_client::{DashboardCard, Macro, MacroForm, MacroList};
 use tiller_protocol::objects;
 
 use super::{fold, follow_what_there_is, grid, old_tag};
@@ -223,7 +223,7 @@ impl Render for MacrosCard {
             )
         });
 
-        Card::new("Macros")
+        Card::new(DashboardCard::Macros.title())
             .when(*self.is_old.get(), |card| card.tool(old_tag(skin)))
             .children(search.map(|field| Labelled::new(MacroList::SEARCH, &field)))
             .child(

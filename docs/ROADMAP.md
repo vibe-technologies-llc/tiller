@@ -70,8 +70,9 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[S] Keys in a real secret store.** The Secret Service code has only met the desktop skill's pretender, the one for
   the Keychain and the Credential Manager has only been compiled. **Done when**, with the owner present, a printer that
   asks for a login is followed after a restart on GNOME, KDE, Windows and macOS, and a dismissed prompt is told in words.
-- **[M] The dashboard laid out by its owner.** Which cards, in what order and how wide, kept beside the themes and presets in
-  `tiller_settings` (`apps.md`). In both. **Done when** a card moved in one app is in the same place in the other.
+- **[S] The dashboard before its layout is read.** Until the settings were read, both apps draw the usual layout, so an owner's own jumps into
+  place on each load. `Look` already remembers the theme for this. **Done when** a dashboard laid out by its owner opens as it was
+  last seen, and one changed elsewhere meanwhile follows once it is read.
 - **[S] The console above an iPhone's keyboard.** Safari ignores `interactive-widget`, so the keyboard covers the line until the
   page is scrolled by hand. Follow `visualViewport` in the shell. **Done when** the line and the stop are both in sight over
   the open keyboard of an iPhone.

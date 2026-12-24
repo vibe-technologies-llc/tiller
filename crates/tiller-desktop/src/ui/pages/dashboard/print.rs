@@ -1,7 +1,7 @@
 use gpui::{
     AnyElement, Context, Entity, FontWeight, IntoElement, Render, Window, div, prelude::*, px,
 };
-use tiller_client::{Action, Afterwards, Blank, JobCard};
+use tiller_client::{Action, Afterwards, Blank, DashboardCard, JobCard};
 
 use super::old_tag;
 use crate::{
@@ -228,11 +228,11 @@ impl Render for PrintCard {
         let Some(card) = card.as_ref() else {
             let blank = *self.blank.get();
 
-            return Card::new("Print")
+            return Card::new(DashboardCard::Print.title())
                 .child(Empty::new(Icon::Printer, blank.title, blank.words).in_a_card());
         };
 
-        Card::new("Print")
+        Card::new(DashboardCard::Print.title())
             .when(card.is_old, |view| view.tool(old_tag(skin)))
             .when_some(card.viewing.clone(), |view, path| {
                 view.tool(self.viewer.small_button(path))

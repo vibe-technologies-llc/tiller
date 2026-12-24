@@ -2,10 +2,11 @@ use std::{cell::RefCell, rc::Rc, time::Duration};
 
 use serde_json::{Value, json};
 use tiller_client::{
-    Action, Clock, Degrees, FirstDay, JobCard, Look, Offer, OfferedPreset, PresetForm, PresetRow,
-    Reason, Session, SessionOptions, SettingsDeed, SettingsReason, ShownTemperature, ShownThemes,
-    ThemeChoice, ThemeForm, ThemeRow, Thermal, Topic, UnitChoice, file_name_of_a_theme,
-    take_in_a_theme,
+    Action, Arranging, CardRow, Clock, ColumnWidth, DashboardCard, DashboardColumn, DashboardDeed,
+    Degrees, DropPlace, FirstDay, JobCard, Look, Offer, OfferedPreset, PresetForm, PresetRow,
+    Reason, Session, SessionOptions, SettingsDeed, SettingsReason, ShownDashboard,
+    ShownTemperature, ShownThemes, ThemeChoice, ThemeForm, ThemeRow, Thermal, Topic, UnitChoice,
+    file_name_of_a_theme, take_in_a_theme,
 };
 use tiller_protocol::calls::server::ClientKind;
 use tiller_theme::{Colour, Scheme, Theme, Token, default_theme};
@@ -791,4 +792,263 @@ fn nothing_is_kept_before_it_was_read_and_an_app_that_does_not_ask_never_reads()
 
     assert_eq!(phone.asked, []);
     assert_eq!(phone.session.units().degrees, Degrees::Celsius);
+}
+
+fn arrange(deed: DashboardDeed) -> Action {
+    SettingsDeed::Arrange(deed).action()
+}
+
+fn arranging(bench: &Bench) -> Arranging {
+    Arranging::of(&bench.session)
+}
+
+fn row(bench: &Bench, card: DashboardCard) -> CardRow {
+    arranging(bench).row(card).unwrap().clone()
+}
+
+fn columns(bench: &Bench) -> [Vec<&'static str>; 2] {
+    let Arranging { first, second, .. } = arranging(bench);
+
+    [first, second].map(|column| column.iter().map(|row| row.card.name()).collect())
+}
+
+fn shown(bench: &Bench) -> [Vec<&'static str>; 2] {
+    let shown = ShownDashboard::of(&bench.session);
+
+    [shown.first, shown.second].map(|column| column.into_iter().map(DashboardCard::name).collect())
+}
+
+const USUAL: [&[&str]; 2] = [
+    &["print", "extrude-and-tune", "outputs", "lights"],
+    &["temperatures", "moves", "macros"],
+];
+
+#[test]
+fn a_card_moved_in_one_app_is_in_the_same_place_in_the_other() {
+    let kept = empty();
+    let mut desktop = Bench::beside(&kept).printing().open();
+    let mut website = Bench::beside(&kept).open();
+
+    assert_eq!(columns(&desktop), USUAL);
+    assert_eq!(
+        shown(&desktop),
+        [
+            vec!["print", "extrude-and-tune"],
+            vec!["temperatures", "moves"]
+        ]
+    );
+
+    let across = arranging(&desktop)
+        .dropped(
+            DashboardCard::Temperatures,
+            DropPlace {
+                column: DashboardColumn::First,
+                gap: 1,
+            },
+        )
+        .unwrap();
+
+    desktop.press(&across).unwrap();
+    desktop
+        .press(&arrange(DashboardDeed::Hide(DashboardCard::Moves)))
+        .unwrap();
+    desktop.press(&Arranging::widen(ColumnWidth::Half)).unwrap();
+    website.session.read_settings();
+    website.converse();
+
+    assert!(website.session.take_changes().is_about(Topic::Settings));
+    assert_eq!(
+        shown(&website),
+        [vec!["print", "temperatures", "extrude-and-tune"], vec![]]
+    );
+    assert_eq!(arranging(&website), {
+        desktop.session.take_changes();
+        arranging(&desktop)
+    });
+    assert_eq!(
+        ShownDashboard::of(&website.session).width,
+        ColumnWidth::Half
+    );
+    assert!(!ShownDashboard::of(&website.session).is_in_two_columns());
+
+    website.press(&Arranging::as_usual()).unwrap();
+    desktop.session.read_settings();
+    desktop.converse();
+
+    assert_eq!(columns(&desktop), USUAL);
+    assert_eq!(kept.borrow()[OURS], json!({}));
+    assert!(!website.session.offer(&Arranging::as_usual()).is_offered());
+}
+
+#[test]
+fn the_buttons_of_a_card_move_it_a_row_or_across_and_stop_at_the_ends() {
+    let mut bench = Bench::beside(&empty()).open();
+    let deeds = |bench: &Bench| row(bench, DashboardCard::Moves).deeds;
+
+    let [up, down, across, hide] = deeds(&bench);
+
+    assert_eq!(
+        [&up.label, &down.label, &across.label, &hide.label],
+        [
+            "Move: one up",
+            "Move: one down",
+            "Move: into the first column",
+            "Move: hide"
+        ]
+    );
+
+    bench.press(&up.action).unwrap();
+
+    assert_eq!(columns(&bench)[1], ["moves", "temperatures", "macros"]);
+    assert!(deeds(&bench)[0].refused.is_some());
+
+    bench.press(&deeds(&bench)[1].action).unwrap();
+    bench.press(&deeds(&bench)[1].action).unwrap();
+
+    assert_eq!(columns(&bench)[1], ["temperatures", "macros", "moves"]);
+    assert!(deeds(&bench)[1].refused.is_some());
+
+    bench.press(&deeds(&bench)[2].action).unwrap();
+
+    assert_eq!(
+        columns(&bench)[0],
+        ["print", "extrude-and-tune", "moves", "outputs", "lights"]
+    );
+    assert_eq!(
+        row(&bench, DashboardCard::Moves).in_words,
+        "Move, 3 of 5 in the first column"
+    );
+}
+
+#[test]
+fn a_card_dropped_beside_its_own_place_stays_and_one_dropped_back_leaves_nothing_written() {
+    let kept = empty();
+    let mut bench = Bench::beside(&kept).open();
+    let into_gap = |bench: &Bench, gap| {
+        arranging(bench).dropped(
+            DashboardCard::Outputs,
+            DropPlace {
+                column: DashboardColumn::First,
+                gap,
+            },
+        )
+    };
+
+    assert_eq!([2, 3].map(|gap| into_gap(&bench, gap)), [None, None]);
+
+    bench.press(&into_gap(&bench, 0).unwrap()).unwrap();
+
+    assert!(kept.borrow()[OURS]["dashboard"]["columns"].is_array());
+
+    bench.press(&into_gap(&bench, 3).unwrap()).unwrap();
+
+    assert_eq!(kept.borrow()[OURS], json!({"dashboard": {}}));
+}
+
+#[test]
+fn the_print_can_be_moved_and_never_hidden_since_it_is_paused_there() {
+    let kept = database(json!({OURS: {"dashboard": {"hidden": {"print": true}}}}));
+    let mut bench = Bench::beside(&kept).printing().open();
+    let hide = arrange(DashboardDeed::Hide(DashboardCard::Print));
+
+    assert_eq!(shown(&bench)[0], ["print", "extrude-and-tune"]);
+    assert_eq!(
+        bench.session.offer(&hide).reason(),
+        Some(&SettingsReason::DrivesThePrint.into())
+    );
+    assert!(bench.press(&hide).is_err());
+
+    let [_, down, ..] = row(&bench, DashboardCard::Print).deeds;
+
+    bench.press(&down.action).unwrap();
+
+    assert_eq!(shown(&bench)[0], ["extrude-and-tune", "print"]);
+}
+
+#[test]
+fn what_a_newer_app_put_on_the_dashboard_is_passed_over_and_kept() {
+    let kept = database(json!({OURS: {"dashboard": {
+        "columns": [["cameras", "print", "extrude-and-tune", "print"], ["spools", "macros"]],
+        "hidden": {"cameras": true, "lights": true},
+        "width": "enormous",
+        "colour": "blue"
+    }}}));
+    let mut bench = Bench::beside(&kept).open();
+
+    assert_eq!(
+        columns(&bench),
+        [
+            vec!["print", "extrude-and-tune", "outputs", "lights"],
+            vec!["temperatures", "moves", "macros"]
+        ]
+    );
+    assert_eq!(arranging(&bench).width, ColumnWidth::Usual);
+    assert_eq!(row(&bench, DashboardCard::Lights).note, Some("Hidden"));
+
+    let [_, _, across, show] = row(&bench, DashboardCard::Lights).deeds;
+
+    bench.press(&show.action).unwrap();
+    bench.press(&across.action).unwrap();
+
+    assert_eq!(
+        kept.borrow()[OURS]["dashboard"],
+        json!({
+            "columns": [
+                ["cameras", "print", "extrude-and-tune", "outputs"],
+                ["temperatures", "moves", "spools", "macros", "lights"]
+            ],
+            "hidden": {"cameras": true},
+            "width": "enormous",
+            "colour": "blue"
+        })
+    );
+}
+
+#[test]
+fn a_layout_that_cannot_be_read_is_the_usual_one() {
+    for nonsense in [
+        json!("wide"),
+        json!({"columns": "print", "hidden": 3, "width": []}),
+        json!({"columns": [3, {"print": 1}, [7, null]]}),
+    ] {
+        let bench = Bench::beside(&database(json!({OURS: {"dashboard": nonsense}}))).open();
+
+        assert_eq!(columns(&bench), USUAL);
+        assert_eq!(arranging(&bench).width, ColumnWidth::Usual);
+    }
+}
+
+#[test]
+fn two_moves_one_after_the_other_add_up_before_the_settings_are_read_again() {
+    let mut bench = Bench::beside(&empty()).open();
+
+    let [_, down, ..] = row(&bench, DashboardCard::Print).deeds;
+    let ticket = bench.session.press(NOW, &down.action, None).unwrap();
+    let frame: Value = serde_json::from_str(&bench.session.next_frame().unwrap()).unwrap();
+
+    bench
+        .session
+        .received(
+            NOW,
+            &json!({"jsonrpc": "2.0", "id": frame["id"], "result": {}}).to_string(),
+        )
+        .unwrap();
+
+    assert!(matches!(ticket.outcome(), Some(Ok(_))));
+    assert!(bench.session.take_changes().is_about(Topic::Settings));
+    assert_eq!(
+        columns(&bench)[0],
+        ["extrude-and-tune", "print", "outputs", "lights"]
+    );
+}
+
+#[test]
+fn nothing_is_arranged_before_the_settings_are_read() {
+    let mut bench = Bench::beside(&empty());
+
+    assert!(arranging(&bench).refused.is_some());
+
+    bench = bench.open();
+
+    assert_eq!(arranging(&bench).refused, None);
 }

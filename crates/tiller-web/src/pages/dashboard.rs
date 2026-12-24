@@ -1,3 +1,4 @@
+mod arranger;
 mod chart;
 mod extrude_and_tune;
 mod lights;
@@ -10,33 +11,102 @@ mod strides;
 mod temperatures;
 
 use leptos::prelude::*;
-use tiller_client::Page;
+use tiller_client::{Arranging, ColumnWidth, DashboardCard, Page, ShownDashboard};
 
+#[cfg(debug_assertions)]
+pub use self::arranger::ArrangedCard;
 pub use self::temperatures::follow_the_presets;
 use self::{
-    extrude_and_tune::ExtrudeAndTuneCard, lights::LightsCard, macros::MacrosCard, moves::MoveCard,
-    outputs::OutputsCard, print::PrintCard, setup_hint::SetupHintCard,
-    temperatures::TemperaturesCard,
+    arranger::ArrangeTheDashboard, extrude_and_tune::ExtrudeAndTuneCard, lights::LightsCard,
+    macros::MacrosCard, moves::MoveCard, outputs::OutputsCard, print::PrintCard,
+    setup_hint::SetupHintCard, temperatures::TemperaturesCard,
+};
+use crate::{
+    link::{Feed, Link, expect_link},
+    pane::Pane,
+    parts::{
+        button::{Button, Look},
+        icon::Icon,
+    },
 };
 
 #[component]
 pub fn Dashboard() -> impl IntoView {
+    let pane = expect_context::<Pane>();
+    let is_arranged = RwSignal::new(false);
+
+    let turn_to = move |is_arranged_now: bool| {
+        is_arranged.set(is_arranged_now);
+        pane.scroll_to(0);
+        pane.take_the_focus();
+    };
+
+    move || {
+        if is_arranged.get() {
+            view! { <ArrangeTheDashboard on_done=move |()| turn_to(false) /> }.into_any()
+        } else {
+            view! { <Cards on_arrange=move |()| turn_to(true) /> }.into_any()
+        }
+    }
+}
+
+pub fn follow_the_dashboard(link: Link) -> Memo<ShownDashboard> {
+    link.follow(Feed::Printer, ShownDashboard::of)
+}
+
+#[component]
+fn Cards(#[prop(into)] on_arrange: Callback<()>) -> impl IntoView {
+    let shown = follow_the_dashboard(expect_link());
+    let first = Memo::new(move |_| shown.read().first.clone());
+    let second = Memo::new(move |_| shown.read().second.clone());
+
     view! {
-        <h1>{Page::Dashboard.title()}</h1>
+        <div class="page-head">
+            <h1>{Page::Dashboard.title()}</h1>
+            <Button
+                label=Arranging::OPEN
+                spoken=Arranging::TITLE.to_owned()
+                look=Look::Bare
+                icon=Icon::Pencil
+                on_press=on_arrange
+            />
+        </div>
         <SetupHintCard />
-        <div class="dashboard">
+        <div
+            class="dashboard"
+            data-alone=move || !shown.read().is_in_two_columns()
+            style=move || columns(shown.read().width)
+        >
             <div class="dashboard-column">
-                <PrintCard />
-                <ExtrudeAndTuneCard />
-                <OutputsCard />
-                <LightsCard />
+                <For each=move || first.get() key=|card| *card let(card)>
+                    {the_card(card)}
+                </For>
             </div>
             <div class="dashboard-column">
-                <TemperaturesCard />
-                <MoveCard />
-                <MacrosCard />
+                <For each=move || second.get() key=|card| *card let(card)>
+                    {the_card(card)}
+                </For>
             </div>
         </div>
+    }
+}
+
+fn columns(width: ColumnWidth) -> String {
+    let first = width.twelfths();
+    let second = ColumnWidth::WHOLE - first;
+
+    format!("--first:{first}fr;--second:{second}fr")
+}
+
+fn the_card(card: DashboardCard) -> AnyView {
+    match card {
+        DashboardCard::Print => view! { <PrintCard /> }.into_any(),
+        DashboardCard::ExtrudeAndTune => view! { <ExtrudeAndTuneCard /> }.into_any(),
+        DashboardCard::Outputs => view! { <OutputsCard /> }.into_any(),
+        DashboardCard::Lights => view! { <LightsCard /> }.into_any(),
+        DashboardCard::Temperatures => view! { <TemperaturesCard /> }.into_any(),
+        DashboardCard::Moves => view! { <MoveCard /> }.into_any(),
+        DashboardCard::Macros => view! { <MacrosCard /> }.into_any(),
     }
 }
 

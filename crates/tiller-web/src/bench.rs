@@ -35,20 +35,38 @@ impl Bench {
     }
 
     pub fn beside(server: Value, status: Value) -> Self {
+        Self::opened(session_options(), server, status, HashMap::new())
+    }
+
+    pub fn keeping(settings: &Value, status: Value) -> Self {
+        let mut options = session_options();
+
+        options.reads_the_settings = true;
+
+        Self::opened(
+            options,
+            json!({"klippy_connected": true, "klippy_state": "ready"}),
+            status,
+            HashMap::from([("server.database.get_item", kept(settings))]),
+        )
+    }
+
+    fn opened(
+        options: SessionOptions,
+        server: Value,
+        status: Value,
+        answers: HashMap<&'static str, Value>,
+    ) -> Self {
         let owner = Owner::new();
 
         owner.set();
 
-        let link = Link::over(Session::new(SessionOptions::new(
-            "test",
-            "1",
-            ClientKind::Web,
-        )));
+        let link = Link::over(Session::new(options));
         let bench = Self {
             link,
             status,
             server,
-            answers: HashMap::new(),
+            answers,
             _owner: owner,
         };
 
@@ -109,4 +127,12 @@ impl Bench {
                 .unwrap();
         });
     }
+}
+
+fn session_options() -> SessionOptions {
+    SessionOptions::new("test", "1", ClientKind::Web)
+}
+
+fn kept(settings: &Value) -> Value {
+    json!({"namespace": "tiller_settings", "key": null, "value": settings})
 }

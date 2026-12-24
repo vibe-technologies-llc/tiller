@@ -1,3 +1,4 @@
+mod arranging;
 mod assistant;
 mod bed_mesh;
 mod console;

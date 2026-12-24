@@ -1,5 +1,5 @@
 use leptos::prelude::*;
-use tiller_client::{Action, Axis, Homing, Readiness, ShownAxis, Strides};
+use tiller_client::{Action, Axis, DashboardCard, Homing, Readiness, ShownAxis, Strides};
 
 use super::{OldTag, strides::StepButtons};
 use crate::{
@@ -22,7 +22,7 @@ pub fn MoveCard() -> impl IntoView {
     let along_z = RwSignal::new(up_and_down.usual);
 
     view! {
-        <Card title="Move" tools=move || view! { <OldTag is_old /> }>
+        <Card title=DashboardCard::Moves.title() tools=move || view! { <OldTag is_old /> }>
             <Choice
                 label=across.label
                 names=across.sizes()

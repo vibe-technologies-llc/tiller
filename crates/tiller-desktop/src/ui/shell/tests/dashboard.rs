@@ -32,7 +32,7 @@ const UNTIL_IT_SHOWS_THE_REPORT: Duration = Duration::from_secs(1);
 const TARGETS: [&str; 4] = ["7", "70", "110", "0"];
 
 impl Bench {
-    fn dashboard(&self) -> Entity<Dashboard> {
+    pub(super) fn dashboard(&self) -> Entity<Dashboard> {
         self.window.read(|cx| {
             let page = self.shell.read(cx).page.clone().unwrap();
 
@@ -55,7 +55,7 @@ impl Bench {
         bench
     }
 
-    fn equipped(cx: &mut TestAppContext, server: &Server) -> Self {
+    pub(super) fn equipped(cx: &mut TestAppContext, server: &Server) -> Self {
         let bench = Self::live(cx, server);
 
         bench.window.simulate_resize(size(px(1280.0), px(2400.0)));
@@ -124,7 +124,7 @@ impl Bench {
         self.window.read(|cx| dashboard.read(cx).z_offset(cx))
     }
 
-    fn draws(&self) -> Draws {
+    pub(super) fn draws(&self) -> Draws {
         let dashboard = self.dashboard();
 
         self.settle();

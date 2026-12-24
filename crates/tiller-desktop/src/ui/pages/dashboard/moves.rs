@@ -1,8 +1,8 @@
 use gpui::{
-    Context, Entity, IntoElement, Render, Role, SharedString, StyleRefinement, Window, div,
+    Context, Entity, IntoElement, Pixels, Render, Role, SharedString, StyleRefinement, Window, div,
     prelude::*, px,
 };
-use tiller_client::{Action, Axis, Homing, Readiness, ShownAxis, Strides};
+use tiller_client::{Action, Axis, DashboardCard, Homing, Readiness, ShownAxis, Strides};
 
 use super::{old_tag, strides::StepButtons};
 use crate::{
@@ -10,14 +10,35 @@ use crate::{
     ui::{
         controls::{ActionButton, Controls},
         fonts::MONO,
-        parts::{button::Look, card::Card, choice::Choice},
+        parts::{button::Look, card::Card, choice::Choice, room::follow_the_width},
         skin::Skin,
     },
 };
 
 const ROW: f32 = 36.0;
-const STEP: f32 = 64.0;
-const HOME: f32 = 72.0;
+const NARROW: f32 = 330.0;
+const USUAL_SIZES: Sizes = Sizes {
+    name: 20.0,
+    position: 18.0,
+    step: 64.0,
+    home: 72.0,
+    gap: 8.0,
+};
+const NARROW_SIZES: Sizes = Sizes {
+    name: 12.0,
+    position: 15.0,
+    step: 56.0,
+    home: 60.0,
+    gap: 6.0,
+};
+
+struct Sizes {
+    name: f32,
+    position: f32,
+    step: f32,
+    home: f32,
+    gap: f32,
+}
 
 pub struct MoveCard {
     readiness: Watch<SharedString>,
@@ -41,6 +62,7 @@ pub struct AxisRow {
     shown: Watch<ShownAxis>,
     steps: StepButtons,
     home: Entity<ActionButton>,
+    is_narrow: bool,
     #[cfg(test)]
     pub times_drawn: usize,
 }
@@ -140,7 +162,7 @@ impl Render for MoveCard {
 
         let skin = Skin::of(cx);
 
-        Card::new("Move")
+        Card::new(DashboardCard::Moves.title())
             .when(*self.is_old.get(), |card| card.tool(old_tag(skin)))
             .children(
                 self.across_the_bed
@@ -184,8 +206,18 @@ impl AxisRow {
                     .named("Home", spoken)
                     .filling()
             }),
+            is_narrow: false,
             #[cfg(test)]
             times_drawn: 0,
+        }
+    }
+
+    fn fit_into(&mut self, width: Pixels, cx: &mut Context<Self>) {
+        let is_narrow = width < px(NARROW);
+
+        if self.is_narrow != is_narrow {
+            self.is_narrow = is_narrow;
+            cx.notify();
         }
     }
 
@@ -204,6 +236,11 @@ impl Render for AxisRow {
 
         let skin = Skin::of(cx);
         let shown = self.shown.get();
+        let sizes = if self.is_narrow {
+            NARROW_SIZES
+        } else {
+            USUAL_SIZES
+        };
         let is_certain = shown.is_homed && !shown.is_old;
         let button = |width: f32, button: &Entity<ActionButton>| {
             div().flex_none().w(px(width)).child(button.clone())
@@ -213,14 +250,16 @@ impl Render for AxisRow {
             .id("axis")
             .role(Role::Group)
             .aria_label(format!("{}: {}", self.axis, shown.position))
+            .relative()
             .size_full()
             .flex()
             .items_center()
-            .gap(px(8.0))
+            .gap(px(sizes.gap))
+            .child(follow_the_width(Self::fit_into, cx))
             .child(
                 div()
                     .flex_none()
-                    .w(px(20.0))
+                    .w(px(sizes.name))
                     .font_weight(gpui::FontWeight::SEMIBOLD)
                     .child(self.axis.to_string()),
             )
@@ -229,12 +268,12 @@ impl Render for AxisRow {
                     .flex_1()
                     .min_w_0()
                     .font_family(MONO)
-                    .text_size(px(18.0))
+                    .text_size(px(sizes.position))
                     .when(!is_certain, |position| position.text_color(skin.muted))
                     .child(shown.position.clone()),
             )
-            .child(button(STEP, &self.steps.back).font_family(MONO))
-            .child(button(STEP, &self.steps.forth).font_family(MONO))
-            .child(button(HOME, &self.home))
+            .child(button(sizes.step, &self.steps.back).font_family(MONO))
+            .child(button(sizes.step, &self.steps.forth).font_family(MONO))
+            .child(button(sizes.home, &self.home))
     }
 }

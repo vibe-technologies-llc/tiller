@@ -5,14 +5,19 @@ use std::sync::{
 
 use leptos::prelude::*;
 use serde_json::{Value, json};
-use tiller_client::{Action, Axis, JobCard, Lamp, Output, Stride, Strides, Thermal, Tuning};
+use tiller_client::{
+    Action, Axis, DashboardCard, DashboardColumn, DropPlace, JobCard, Lamp, Output, Stride,
+    Strides, Thermal, Tuning,
+};
 
 use super::{
+    arranger::Arranger,
     chart::follow_the_curve,
     extrude_and_tune::{
         follow_the_dial, follow_the_tuning_refusal, follow_the_z_offset,
         follow_whether_the_z_offset_can_be_kept,
     },
+    follow_the_dashboard,
     lights::{LampHandle, follow_the_light, follow_the_lights_refusal},
     macros::{MacroEntry, follow_the_macros},
     moves::follow_the_axis,
@@ -24,6 +29,7 @@ use crate::{
     bench::Bench,
     controls::Controls,
     link::Feed,
+    pane::Pane,
     parts::{slider::Handle, target_field::Entry},
 };
 
@@ -542,4 +548,65 @@ fn a_klipper_that_shut_down_is_said_once_for_each_card() {
         cards.map(|card| card.get_untracked()),
         [(); 3].map(|()| Some("Klipper has shut down. Restart it first".to_owned()))
     );
+}
+
+#[test]
+fn a_reading_does_not_lay_the_dashboard_out_again_and_a_moved_card_does() {
+    let bench = Bench::keeping(&json!({}), status());
+    let shown = follow_the_dashboard(bench.link);
+    let drawn = counted(shown);
+    let before = draws(&drawn);
+
+    bench.report(&json!({"extruder": {"temperature": 190.0}}));
+
+    assert_eq!(draws(&drawn), before);
+
+    let arranger = Arranger::new(bench.link, Pane::new(), Controls::new(bench.link));
+    let to_the_top_of_the_second = DropPlace {
+        column: DashboardColumn::Second,
+        gap: 0,
+    };
+
+    arranger.drop_at(DashboardCard::Print, to_the_top_of_the_second);
+    arranger.drop_at(DashboardCard::Temperatures, to_the_top_of_the_second);
+
+    let sent = bench.answer_everything();
+
+    assert_eq!(sent[0].0, "server.database.post_item");
+    assert_eq!(
+        sent[0].1["value"],
+        json!([
+            ["extrude-and-tune", "outputs", "lights"],
+            ["print", "temperatures", "moves", "macros"]
+        ])
+    );
+    assert!(
+        sent[1..]
+            .iter()
+            .all(|(method, _)| method == "server.database.get_item")
+    );
+}
+
+#[test]
+fn a_card_is_moved_and_hidden_by_its_buttons_and_the_print_stays() {
+    let kept = json!({"dashboard": {
+        "columns": [["print", "extrude-and-tune"], ["temperatures", "moves"]]
+    }});
+    let bench = Bench::keeping(&kept, status());
+    let arranger = Arranger::new(bench.link, Pane::new(), Controls::new(bench.link));
+
+    let asked_after = |card, deed| {
+        arranger.press(card, deed);
+        bench.answer_everything().first().cloned()
+    };
+
+    let hidden = asked_after(DashboardCard::Moves, 3).unwrap();
+
+    assert_eq!(hidden.1["key"], json!(["dashboard", "hidden", "moves"]));
+    assert_eq!(asked_after(DashboardCard::Print, 3), None);
+    assert_eq!(asked_after(DashboardCard::Print, 0), None);
+
+    let moved = asked_after(DashboardCard::Print, 1).unwrap();
+
+    assert_eq!(moved.1["key"], json!(["dashboard", "columns"]));
 }

@@ -7,7 +7,6 @@ use leptos::{
 };
 use tiller_client::{
     Action, OfferedQueueDeed, QueueDeed, QueueEcho, QueueRow, QueueWork, Reason, Session,
-    pull_at_an_edge,
 };
 use wasm_bindgen::JsCast as _;
 use web_sys::{Element, HtmlElement};
@@ -356,17 +355,8 @@ impl Table {
             return;
         }
 
-        if let Some(pane) = self.pane.node.get_untracked() {
-            let edge = pane.get_bounding_client_rect();
-            let pull = pull_at_an_edge(self.held_at.get_value(), edge.top(), edge.bottom());
-
-            #[allow(clippy::cast_possible_truncation)]
-            let by = pull.round() as i32;
-
-            if by != 0 {
-                pane.set_scroll_top(pane.scroll_top() + by);
-                self.drag_on();
-            }
+        if self.pane.pull(self.held_at.get_value()) {
+            self.drag_on();
         }
 
         request_animation_frame(move || self.pull_along());

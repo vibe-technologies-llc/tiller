@@ -1,5 +1,5 @@
 use leptos::prelude::*;
-use tiller_client::{Action, Dial, Readiness, Strides, Tuning};
+use tiller_client::{Action, DashboardCard, Dial, Readiness, Strides, Tuning};
 
 use super::{OldTag, strides::StepButtons};
 use crate::{
@@ -15,7 +15,7 @@ pub fn ExtrudeAndTuneCard() -> impl IntoView {
     let shared = follow_the_tuning_refusal(link);
 
     view! {
-        <Card title="Extrude and tune" tools=move || view! { <OldTag is_old /> }>
+        <Card title=DashboardCard::ExtrudeAndTune.title() tools=move || view! { <OldTag is_old /> }>
             <SayOnce reason=shared>
                 <Filament shared />
                 <ZOffset />

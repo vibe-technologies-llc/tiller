@@ -1,5 +1,5 @@
 use leptos::prelude::*;
-use tiller_client::{Action, Channel, Lamp, ShownLight, Tint};
+use tiller_client::{Action, Channel, DashboardCard, Lamp, ShownLight, Tint};
 
 use super::OldTag;
 use crate::{
@@ -26,7 +26,7 @@ pub fn LightsCard() -> impl IntoView {
 
     view! {
         <Show when=move || has_any.get()>
-            <Card title="Lights" tools=move || view! { <OldTag is_old /> }>
+            <Card title=DashboardCard::Lights.title() tools=move || view! { <OldTag is_old /> }>
                 <SayOnce reason=shared>
                     <For each=move || lamps.get() key=|lamp| format!("{lamp:?}") let(lamp)>
                         <LampControls lamp />

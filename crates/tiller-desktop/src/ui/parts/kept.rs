@@ -14,6 +14,7 @@ pub struct Kept<V> {
 #[derive(Clone, Copy, PartialEq)]
 struct Measured {
     height: Pixels,
+    width: Pixels,
     in_a_window_of: Size<Pixels>,
 }
 
@@ -40,27 +41,46 @@ impl<V: Render> Kept<V> {
         let known = self
             .measured
             .get()
-            .filter(|measured| measured.in_a_window_of == in_a_window_of);
+            .filter(|known| known.in_a_window_of == in_a_window_of);
 
-        if let Some(Measured { height, .. }) = known {
-            return self
-                .view
-                .clone()
-                .cached(StyleRefinement::default().w_full().h(height))
-                .into_any_element();
-        }
+        let shown = if let Some(known) = known {
+            let style = StyleRefinement::default().w_full().h(known.height);
 
-        let measured = Rc::clone(&self.measured);
+            self.view.clone().cached(style).into_any_element()
+        } else {
+            self.view.clone().into_any_element()
+        };
+
+        let (measured, view) = (Rc::clone(&self.measured), self.view.downgrade());
 
         div()
             .w_full()
-            .on_children_prepainted(move |bounds, _, _| {
-                measured.set(bounds.first().map(|bounds| Measured {
-                    height: bounds.size.height,
-                    in_a_window_of,
-                }));
+            .on_children_prepainted(move |bounds, window, cx| {
+                let [across, shown] = bounds[..] else {
+                    return;
+                };
+                let width = across.size.width;
+
+                match known {
+                    None => measured.set(Some(Measured {
+                        height: shown.size.height,
+                        width,
+                        in_a_window_of,
+                    })),
+
+                    Some(known) if known.width != width => {
+                        let view = view.clone();
+
+                        window.defer(cx, move |_, cx| {
+                            let _the_view_may_be_gone = view.update(cx, |_, cx| cx.notify());
+                        });
+                    }
+
+                    Some(_) => {}
+                }
             })
-            .child(self.view.clone())
+            .child(div().w_full())
+            .child(shown)
             .into_any_element()
     }
 

@@ -1,5 +1,5 @@
 use leptos::prelude::*;
-use tiller_client::{Blank, Preset, PresetRow, ShownTemperature, Thermal};
+use tiller_client::{Blank, DashboardCard, Preset, PresetRow, ShownTemperature, Thermal};
 
 use super::{OldTag, chart::TemperatureChart};
 use crate::{
@@ -45,7 +45,7 @@ pub fn TemperaturesCard() -> impl IntoView {
     };
 
     view! {
-        <Card title="Temperatures" tools=move || view! { <OldTag is_old /> }>
+        <Card title=DashboardCard::Temperatures.title() tools=move || view! { <OldTag is_old /> }>
             {inside}
         </Card>
     }

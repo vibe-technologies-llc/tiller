@@ -1,5 +1,5 @@
 use leptos::prelude::*;
-use tiller_client::{Macro, MacroForm, MacroList, MacroParameter};
+use tiller_client::{DashboardCard, Macro, MacroForm, MacroList, MacroParameter};
 use tiller_protocol::objects;
 
 use super::OldTag;
@@ -22,7 +22,7 @@ pub fn MacrosCard() -> impl IntoView {
 
     view! {
         <Show when=move || has_any.get()>
-            <Card title="Macros" tools=move || view! { <OldTag is_old /> }>
+            <Card title=DashboardCard::Macros.title() tools=move || view! { <OldTag is_old /> }>
                 <Macros macros />
             </Card>
         </Show>

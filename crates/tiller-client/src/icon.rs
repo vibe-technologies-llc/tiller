@@ -70,6 +70,9 @@ icons! {
     ToEnd = "to-end",
     Timelapse = "timelapse",
     Play = "play",
+    Across = "across",
+    Seen = "seen",
+    Hidden = "hidden",
 }
 
 impl From<Nudge> for Icon {

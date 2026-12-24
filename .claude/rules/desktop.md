@@ -44,6 +44,11 @@ Every page is built this way.
   follows from its content, at the height measured last. It measures again only when the card itself is notified, so what
   changes the height of a view inside is watched by the card. A cached view is laid out as a root, so it states its width
   (`w_full`) or shrinks to its content. `a_temperature_redraws_its_own_row_and_nothing_else` holds it.
+- **`Kept` measures anew when it is shown at another width**, as after a change of the columns. Its height would else be the one of before, and the
+  next card would lie over it. `a_card_that_gets_another_width_is_measured_anew` holds it.
+- **`follow_the_width` tells a view its own width** (`parts/room.rs`), for rows that go into two lines or draw smaller in a narrow column.
+- **The dashboard is drawn as the owner has it** (`apps.md`), and draws its own title beside "Arrange". While it is arranged, `Arranger` stands in for
+  the cards, which stay. It is dragged as the queue is, and `Ghost` is the name under the pointer in both.
 - **`Kept::inside` is for a row whose own height changes**: it wakes the card, which is then measured anew, while the other
   rows stay cached. `follow_what_there_is` keeps the rows of what is still there.
 - **A cached view is drawn once more on the first frame after it was measured**, so a test that counts lets one reading

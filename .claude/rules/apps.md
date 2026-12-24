@@ -259,7 +259,7 @@ browser has every control someone in the native app has.
 
 - **Themes, presets and units are kept in the server's database**, in the namespace `tiller_settings`, so every app has them, also
   at a stock Moonraker: `{"theme": "nord", "themes": {"nord": {...}}, "presets": {"pla": {"name", "targets": {"extruder": 215.0}}},
-  "units": {"temperature", "clock", "week"}}`. A preset's targets are in °C whatever is shown.
+  "units": {"temperature", "clock", "week"}, "dashboard": {...}}`. A preset's targets are in °C whatever is shown.
 - **`KeptReading` and `Drawer` in `kept.rs` are how anything of ours is kept there**, the prices too: only what changed is written,
   a value that cannot be read counts as not set, what a newer app added survives, it is read on every connection and when the
   window or tab comes back, and again after a write of our own. `reads_the_settings` turns it on; the phone apps' core has it off.
@@ -279,6 +279,25 @@ browser has every control someone in the native app has.
   hand. `Topic::Units` wakes whatever shows one. What goes to Klipper, G-code, its checks and what Klipper says stay in °C, and
   lengths and weights metric, as every slicer and Klipper have them.
 - **Nothing says what is confirmed**: every question there is, is one of `safety.md`, and those cannot be switched off.
+- **What the server acknowledged is known at once** (`KeptReading::become_as_written`), before it is read again. A second press worked out
+  from what stood there before the first would otherwise undo it.
+
+# The dashboard as its owner has it
+
+- **One layout for the printer, in every app**: `"dashboard": {"columns": [["print", ...], ["temperatures", ...]], "hidden": {"lights": true},
+  "width": "narrow" | "half" | "wide"}`. The usual is never written: moving back to it, showing a card and the usual width clear their part,
+  and "Back to the usual" clears all with one press and no question, since it touches no printer.
+- **`DashboardCard::ALL` is the list of cards**, with the name each is kept under, which never changes. A new card gets a name, a title and a place in
+  the usual layout there, and each app draws it in one `match`. An owner's layout that does not name it gets it behind the card that
+  comes before it in the usual one.
+- **A name this app does not know is passed over and kept in its place** when something else is moved, so an older app does not undo a newer one.
+  What cannot be read is the usual, a card named twice counts once, and columns beyond the second belong to the second.
+- **`ShownDashboard` is what is drawn**, without what is hidden. An empty column gives its room to the other. On a narrow screen the whole
+  first column comes before the second.
+- **`Arranging` is the page while it is arranged**: `CardRow` with its four `OfferedCardDeed`s, which do by keyboard what a drag does, the words and
+  the refusals. `DropPlace` says from the pointer where a card would go, by the nearer column first and the row after.
+- **The print cannot be hidden**, only moved: pausing, cancelling and calling off a shutdown are on its card. A `hidden` that names it is ignored.
+- **A card has to fit the narrowest column**, about 300 px wide in a window of 1200, by its own width and not by the window's.
 
 # The console
 

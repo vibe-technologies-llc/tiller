@@ -1,4 +1,5 @@
 mod beds;
+mod dashboard;
 mod files;
 mod machine;
 mod queue;
@@ -696,6 +697,7 @@ impl Render for Showcase {
             .child(prints(skin))
             .child(files::files(skin))
             .child(queue::queue(skin))
+            .child(dashboard::arranged_cards(skin))
             .child(setup::setup(self.changed_lines.clone()))
             .child(machine::machine(skin))
             .child(updates::updates(skin))

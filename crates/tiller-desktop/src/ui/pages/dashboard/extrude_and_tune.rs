@@ -2,7 +2,7 @@ use gpui::{
     App, Context, Div, Entity, FontWeight, IntoElement, Render, SharedString, Window, div,
     prelude::*, px,
 };
-use tiller_client::{Action, Dial, Readiness, Strides, Tuning};
+use tiller_client::{Action, DashboardCard, Dial, Readiness, Strides, Tuning};
 
 use super::{old_tag, strides::StepButtons};
 use crate::{
@@ -220,7 +220,7 @@ impl Render for ExtrudeAndTuneCard {
 
         let sliders = below(skin).children(self.tunings.iter().map(|tuned| tuned.slider.clone()));
 
-        Card::new("Extrude and tune")
+        Card::new(DashboardCard::ExtrudeAndTune.title())
             .said_once(shared)
             .when(is_old, |card| card.tool(old_tag(skin)))
             .child(filament)

@@ -7,6 +7,7 @@ use tiller_theme::{Theme, built_in};
 use super::{Preset, id_of, theme};
 use crate::{
     Units,
+    dashboard::{DASHBOARD, DashboardLayout},
     kept::{Drawer, Write},
 };
 
@@ -27,6 +28,7 @@ pub(crate) struct KeptSettings {
     themes: BTreeMap<String, Theme>,
     presets: BTreeMap<String, Preset>,
     units: Units,
+    dashboard: DashboardLayout,
 }
 
 impl KeptSettings {
@@ -42,8 +44,16 @@ impl KeptSettings {
                 clock: known(&units[CLOCK]),
                 week: known(&units[WEEK]),
             },
+            dashboard: DashboardLayout::read(&raw[DASHBOARD]),
             raw,
         }
+    }
+
+    pub fn after(&self, write: &Write) -> Self {
+        let mut raw = self.raw.clone();
+
+        write.carry_out(&mut raw);
+        Self::read(raw)
     }
 
     pub fn theme_for_all(&self) -> Option<&str> {
@@ -60,6 +70,10 @@ impl KeptSettings {
 
     pub fn units(&self) -> Units {
         self.units
+    }
+
+    pub fn dashboard(&self) -> &DashboardLayout {
+        &self.dashboard
     }
 
     pub(super) fn has_a_theme_at(&self, id: &str) -> bool {

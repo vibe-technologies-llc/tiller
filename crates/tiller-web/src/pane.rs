@@ -1,5 +1,5 @@
 use leptos::{html, prelude::*};
-use tiller_client::InSight;
+use tiller_client::{InSight, pull_at_an_edge};
 use web_sys::Element;
 
 #[derive(Clone, Copy)]
@@ -45,6 +45,24 @@ impl Pane {
             #[allow(clippy::cast_possible_truncation)]
             node.set_scroll_top(node.scroll_top() + (above - sight.above).round() as i32);
         }
+    }
+
+    pub fn pull(self, held_at: f64) -> bool {
+        let Some(node) = self.node.get_untracked() else {
+            return false;
+        };
+
+        let edge = node.get_bounding_client_rect();
+        let pull = pull_at_an_edge(held_at, edge.top(), edge.bottom());
+
+        #[allow(clippy::cast_possible_truncation)]
+        let by = pull.round() as i32;
+
+        if by != 0 {
+            node.set_scroll_top(node.scroll_top() + by);
+        }
+
+        by != 0
     }
 
     pub fn take_the_focus(self) {

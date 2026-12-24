@@ -1,11 +1,11 @@
 use leptos::prelude::*;
 use tiller_client::{
-    Action, BarSeries, BedShape, Column, CommandLine, ConsoleEntry, ConsoleFilter, ConsoleFilters,
-    Endstops, Figure, FileCell, FileColumn, FileKind, FilePath, FileRow, Film, Load, MachineNote,
-    Notice, OfferedPreset, PowerRow, PresetRow, PrintRow, QueueRow, Ranked, Scale, ServiceRow,
-    ShownLine, ShownRun, ShownSetting, ShownThemes, ShownViewer, SurfaceView, ThemeChoice,
-    ThemeRow, TimelapseHead, Tone, Unit, UpdateRow, UpdatesHead, Uploads, Viewer, ViewerBlank,
-    Vocabulary,
+    Action, BarSeries, BedShape, CardRow, Column, CommandLine, ConsoleEntry, ConsoleFilter,
+    ConsoleFilters, Endstops, Figure, FileCell, FileColumn, FileKind, FilePath, FileRow, Film,
+    Load, MachineNote, Notice, OfferedPreset, PowerRow, PresetRow, PrintRow, QueueRow, Ranked,
+    Scale, ServiceRow, ShownLine, ShownRun, ShownSetting, ShownThemes, ShownViewer, SurfaceView,
+    ThemeChoice, ThemeRow, TimelapseHead, Tone, Unit, UpdateRow, UpdatesHead, Uploads, Viewer,
+    ViewerBlank, Vocabulary,
 };
 use tiller_theme::BUILT_IN;
 
@@ -14,7 +14,7 @@ use crate::{
     controls::ActionButton,
     link::expect_link,
     pages::{
-        BedMap, BedSurface, Curves, EndstopList, Faces, FileLine, FilmCard, HeadFace,
+        ArrangedCard, BedMap, BedSurface, Curves, EndstopList, Faces, FileLine, FilmCard, HeadFace,
         LayerControls, LegendList, NoteList, NothingOpen, OfferedLine, PowerLine, PresetLine,
         PrintLine, QueueLine, RunShown, Seen, SendingList, ServiceLine, SettingLine, ThemeList,
         ThemeSample, UpdateLine, ViewerCanvas,
@@ -83,6 +83,7 @@ pub fn Showcase() -> impl IntoView {
             <Statistics />
             <Prints />
             <Queued />
+            <ArrangedCards />
             <FileParts />
             <SettingUp />
             <OfTheMachine />
@@ -714,6 +715,23 @@ fn Queued() -> impl IntoView {
                         {lines()}
                     </div>
                 </div>
+            </div>
+        </Card>
+    }
+}
+
+#[component]
+fn ArrangedCards() -> impl IntoView {
+    let [print, hidden, refused] = CardRow::examples();
+    let held = hidden.clone();
+    let line = |row: CardRow, held_by| view! { <ArrangedCard row=Signal::stored(row) held_by=Signal::stored(held_by) on_deed=|_| {} /> };
+
+    view! {
+        <Card title="Cards of the dashboard being arranged">
+            <div class="arranged-list">
+                {line(print, None)} {line(hidden, None)} {line(refused, None)}
+                {line(held, Some((12.0, -18.0)))}
+                <div class="arranged-gap" style="--gap:1" />
             </div>
         </Card>
     }

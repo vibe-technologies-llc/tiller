@@ -49,7 +49,8 @@ A printer is a heater and motors in someone's home. These hold over convenience 
   the thing ("Cancel benchy.gcode?"). Pause, resume and stop are not asked about. The session itself sends nothing without a
   yes to the very question it would ask at that moment (`apps.md`), so an app cannot forget to ask.
 - **A temperature preset pressed during a print asks first**, since one press changes several heaters under it. Idle, it does not.
-- **No theme hides the stop**: one in which it can hardly be seen is refused (`look.md`).
+- **No theme hides the stop**: one in which it can hardly be seen is refused (`look.md`). No layout of the dashboard hides the card of the print,
+  where it is paused and cancelled (`apps.md`).
 - **Klipper is the authority on limits.** An app greys out what `toolhead` says cannot be done, but
   never relies on it: a refusal from Klipper is shown in its own words.
 - **Paused is not idle.** Homing Z, or all axes, and jogging Z down are refused: the nozzle would run into the print.

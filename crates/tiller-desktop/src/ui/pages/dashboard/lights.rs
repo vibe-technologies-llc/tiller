@@ -2,7 +2,7 @@ use gpui::{
     App, Context, Entity, IntoElement, Render, Role, SharedString, WeakEntity, Window, div,
     prelude::*, px,
 };
-use tiller_client::{Action, Channel, Lamp, Session, ShownLight, Tint};
+use tiller_client::{Action, Channel, DashboardCard, Lamp, Session, ShownLight, Tint};
 
 use super::{fold, follow_what_there_is, grid, is_wide, old_tag};
 use crate::{
@@ -326,7 +326,7 @@ impl Render for LightsCard {
                 .child(row.show(window))
         });
 
-        Card::new("Lights")
+        Card::new(DashboardCard::Lights.title())
             .said_once(self.shared.get().clone())
             .when(*self.is_old.get(), |card| card.tool(old_tag(skin)))
             .children(rows)

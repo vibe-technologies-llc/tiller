@@ -1,6 +1,6 @@
 use std::mem;
 
-use serde_json::Value;
+use serde_json::{Value, json};
 use tiller_protocol::calls::database::{DeleteItem, GetItem, ItemKey, PostItem};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -67,6 +67,17 @@ impl<T: PartialEq> KeptReading<T> {
         asks
     }
 
+    pub fn become_as_written(&mut self, written: impl FnOnce(&T) -> T) -> bool {
+        let Some(written) = self.kept.as_ref().map(written) else {
+            return false;
+        };
+
+        let is_new = self.kept.as_ref() != Some(&written);
+
+        self.kept = Some(written);
+        is_new
+    }
+
     pub fn took(&mut self, answer: Result<T, String>) -> bool {
         if mem::take(&mut self.awaited) != Awaited::Answer {
             return false;
@@ -102,6 +113,33 @@ impl Write {
     pub fn takes_away(&self) -> bool {
         matches!(self, Self::Delete(_))
     }
+
+    pub fn carry_out(&self, drawer: &mut Value) {
+        let key = match self {
+            Self::Post(item) => &item.key,
+            Self::Delete(item) => &item.key,
+        };
+        let ItemKey::Listed(place) = key else {
+            return;
+        };
+        let Some((last, above)) = place.split_last() else {
+            return;
+        };
+
+        let above = above
+            .iter()
+            .fold(drawer, |place, part| &mut an_object(place)[part]);
+
+        match self {
+            Self::Post(item) => an_object(above)[last] = item.value.clone(),
+
+            Self::Delete(_) => {
+                if let Some(above) = above.as_object_mut() {
+                    above.remove(last);
+                }
+            }
+        }
+    }
 }
 
 impl Drawer {
@@ -134,6 +172,14 @@ impl Drawer {
         }
         .to_owned()
     }
+}
+
+fn an_object(value: &mut Value) -> &mut Value {
+    if !value.is_object() {
+        *value = json!({});
+    }
+
+    value
 }
 
 pub(crate) fn key(place: &[&str]) -> ItemKey {

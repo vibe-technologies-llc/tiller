@@ -26,7 +26,7 @@ use crate::{
 pub(super) struct Keeping {
     ticket: i64,
     drawer: Drawer,
-    takes_away: bool,
+    current: Write,
     wrote_something: bool,
     rest: VecDeque<Write>,
     caller: Box<dyn Settle>,
@@ -95,14 +95,30 @@ impl Session {
         };
 
         if self.settings.reading.took(kept) {
-            self.changes.note(Topic::Settings);
-
-            if self.printer.measure_in(self.settings.units()) {
-                self.changes.note(Topic::Units);
-            }
+            self.tell_of_new_settings();
         }
 
         self.read_the_settings();
+    }
+
+    fn know_what_was_written(&mut self, drawer: Drawer, write: &Write) {
+        let is_new = drawer == Drawer::Settings
+            && self
+                .settings
+                .reading
+                .become_as_written(|kept| kept.after(write));
+
+        if is_new {
+            self.tell_of_new_settings();
+        }
+    }
+
+    fn tell_of_new_settings(&mut self) {
+        self.changes.note(Topic::Settings);
+
+        if self.printer.measure_in(self.settings.units()) {
+            self.changes.note(Topic::Units);
+        }
     }
 
     pub(super) fn took_presets_of(&mut self, app: OtherApp, answer: Result<Value, RpcError>) {
@@ -132,7 +148,7 @@ impl Session {
             Pending::Keeping(Keeping {
                 ticket: number,
                 drawer,
-                takes_away: first.takes_away(),
+                current: first,
                 wrote_something: false,
                 rest,
                 caller,
@@ -149,20 +165,22 @@ impl Session {
     ) {
         let answer = match answer {
             Err(refusal)
-                if !(keeping.takes_away && refusal.code == ErrorCode::METHOD_NOT_FOUND) =>
+                if !(keeping.current.takes_away()
+                    && refusal.code == ErrorCode::METHOD_NOT_FOUND) =>
             {
                 Err(CallError::Refused(refusal))
             }
 
             Ok(_) | Err(_) => {
                 keeping.wrote_something = true;
+                self.know_what_was_written(keeping.drawer, &keeping.current);
 
                 match keeping.rest.pop_front() {
                     None => Ok(json!("ok")),
 
                     Some(next) => match self.send_a_write(&next) {
                         Ok(number) => {
-                            keeping.takes_away = next.takes_away();
+                            keeping.current = next;
                             self.pending.insert(number, Pending::Keeping(keeping));
                             return;
                         }

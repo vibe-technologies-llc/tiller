@@ -28,7 +28,7 @@ pub(crate) use self::{
     kept::KeptSettings,
     offered_preset::{Elsewhere, OtherApp},
 };
-use crate::{Units, kept::KeptReading};
+use crate::{Units, dashboard::DashboardLayout, kept::KeptReading};
 
 const LONGEST_NAME: usize = 40;
 const MOST_ALIKE: u32 = 1000;
@@ -64,6 +64,10 @@ impl Settings {
 
     pub(crate) fn units(&self) -> Units {
         self.kept().map_or_default(KeptSettings::units)
+    }
+
+    pub(crate) fn dashboard(&self) -> DashboardLayout {
+        self.kept().map_or_default(|kept| kept.dashboard().clone())
     }
 
     pub(crate) fn lost(&mut self) {

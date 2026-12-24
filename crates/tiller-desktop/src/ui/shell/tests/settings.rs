@@ -89,7 +89,7 @@ impl Bench {
         self.settle();
     }
 
-    fn look_again(&mut self) {
+    pub(super) fn look_again(&mut self) {
         let connection = self.connection().unwrap();
 
         self.window.read(|cx| connection.read(cx).check_now());

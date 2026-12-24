@@ -87,9 +87,13 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
 - **The files' columns and order are in `localStorage`** (`browser/kept.rs`), as `FileLayout::written`, which reads what it does not know as the usual.
 - **Tests run natively**, over `Link::over(session)`, which has no socket: the bench takes the frames and answers them. The
   clock of the browser is `browser/still_clock.rs` there.
-- **The dashboard has two columns from 1200 px**, as in the desktop app: the print, what tunes it, the outputs and the
-  lights, then the temperatures, the moves and last the macros, the longest. A
-  card goes into one of the two `.dashboard-column`s, which follow each other on a narrower screen.
+- **The dashboard has two columns from 1200 px**, as in the desktop app, filled as the owner has it (`apps.md`): `--first` and `--second` are
+  their shares, and they follow each other on a narrower screen. A card that another app moved keeps its elements, unless it changes the column.
+- **Each `.dashboard-column` is the container `cards`**, so its cards change by `@container cards`, not by the width of the window: a narrow
+  column of a wide window is as tight as a phone.
+- **Arranging takes the place of the cards** (`dashboard/arranger.rs`). It is dragged like the queue, by the grip with a finger, and pulls the page along with
+  `Pane::pull`. The pressed button is found again by its id once its card was drawn elsewhere, and keeps the focus.
+- **`Bench::keeping` is a bench whose settings were read**; without it a test finds everything about them refused.
 
 - **The bed's surface is one string of paths** (`bed_mesh/surface.rs`), set with `inner_html`: a drag draws hundreds of patches
   anew for each frame, and an element of Leptos for each was too slow on a phone. Only numbers and names of ours go into it. The names, the extremes

@@ -10,6 +10,7 @@ mod cloudflare;
 mod command_line;
 mod console;
 mod credential;
+mod dashboard;
 mod dial;
 mod error;
 mod facts;
@@ -87,6 +88,10 @@ pub use self::{
         Console, ConsoleEntry, ConsoleFilter, ConsoleFilters, ConsoleInk, ConsoleKind, Reader,
     },
     credential::Credential,
+    dashboard::{
+        Arranging, CardRow, ColumnOnScreen, ColumnWidth, DashboardCard, DashboardColumn,
+        DashboardDeed, DropPlace, OfferedCardDeed, ShownDashboard,
+    },
     dial::Dial,
     error::{CloudflareError, SessionError},
     facts::Section,

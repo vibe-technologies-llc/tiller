@@ -1245,15 +1245,122 @@ button.row:hover {
 
 .dashboard {
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  grid-template-columns: minmax(0, var(--first)) minmax(0, var(--second));
   gap: 20px;
   align-items: start;
 }
 
+.dashboard[data-alone] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .dashboard-column {
+  container: cards / inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 20px;
+}
+
+.dashboard-column:empty {
+  display: none;
+}
+
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 36px;
+}
+
+.arranging {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.arranging > .field-problem:empty {
+  display: none;
+}
+
+.arranging-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: start;
+}
+
+.arranged-list {
+  --row: 56px;
+
+  position: relative;
+  user-select: none;
+}
+
+.arranged {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) repeat(4, auto);
+  align-items: center;
+  height: var(--row);
+  padding-right: 8px;
+}
+
+.arranged:not(:first-child) {
+  border-top: 1px solid var(--border);
+}
+
+.arranged[data-hidden] > .arranged-name {
+  color: var(--muted);
+}
+
+.arranged[data-held] {
+  position: relative;
+  z-index: 2;
+  background: var(--raised);
+  box-shadow: 0 0 0 1px var(--accent);
+  cursor: grabbing;
+}
+
+.arranged-grip {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: var(--muted);
+  cursor: grab;
+  touch-action: none;
+}
+
+.arranged-grip .glyph {
+  width: 20px;
+  height: 20px;
+}
+
+.arranged-name {
+  display: grid;
+  line-height: 1.3;
+}
+
+.arranged-name > .quiet {
+  font-size: 13px;
+}
+
+.arranged-nothing {
+  display: grid;
+  align-items: center;
+  min-height: var(--row);
+  padding: 8px 16px;
+}
+
+.arranged-gap {
+  position: absolute;
+  z-index: 3;
+  top: calc(var(--row) * var(--gap) - 1px);
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background: var(--accent);
+  pointer-events: none;
 }
 
 .steps-both-ways {
@@ -4497,57 +4604,6 @@ p.film-reel {
     align-content: center;
   }
 
-  .axis {
-    grid-template-columns: 1ch minmax(7ch, 1fr) 56px 56px 60px;
-    gap: 6px;
-  }
-
-  .axis-position {
-    font-size: 15px;
-  }
-
-  .print {
-    grid-template-columns: 88px minmax(0, 1fr);
-  }
-
-  .print-picture {
-    height: 88px;
-  }
-
-  .print-name {
-    font-size: 16px;
-  }
-
-  .print-buttons > * {
-    flex: 1;
-  }
-
-  .print-buttons .button {
-    width: 100%;
-    min-width: 0;
-  }
-
-  .thermal {
-    grid-template-columns: 12px minmax(0, 1fr) 9ch 52px;
-    row-gap: 6px;
-  }
-
-  .thermal[data-settable] {
-    padding: 10px 0;
-  }
-
-  .thermal > .target {
-    grid-column: 2 / 4;
-  }
-
-  .chart {
-    grid-template-columns: 36px minmax(0, 1fr) 0;
-  }
-
-  .chart-names {
-    display: none;
-  }
-
   .readout {
     max-width: 72%;
   }
@@ -4695,7 +4751,76 @@ p.film-reel {
   }
 }
 
+@container cards (max-width: 399px) {
+  .axis {
+    grid-template-columns: 1ch minmax(7ch, 1fr) 56px 56px 60px;
+    gap: 6px;
+  }
+
+  .axis-position {
+    font-size: 15px;
+  }
+
+  .print {
+    grid-template-columns: 88px minmax(0, 1fr);
+  }
+
+  .print-picture {
+    height: 88px;
+  }
+
+  .print-name {
+    font-size: 16px;
+  }
+
+  .print-buttons > * {
+    flex: 1;
+  }
+
+  .print-buttons .button {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+@container cards (max-width: 519px) {
+  .thermal {
+    grid-template-columns: 12px minmax(0, 1fr) 9ch 52px;
+    row-gap: 6px;
+  }
+
+  .thermal[data-settable] {
+    padding: 10px 0;
+  }
+
+  .thermal > .target {
+    grid-column: 2 / 4;
+  }
+
+  .chart {
+    grid-template-columns: 36px minmax(0, 1fr) 0;
+  }
+
+  .chart-names {
+    display: none;
+  }
+}
+
+@media (max-width: 899px) {
+  .arranging-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 599px), (pointer: coarse) {
+  .arranged-list {
+    --row: 68px;
+  }
+
+  .arranged {
+    padding-right: 0;
+  }
+
   .colour-field > input {
     height: 44px;
   }

@@ -21,6 +21,7 @@ use crate::{
         controls::Controls,
         keys::{self, LIST, QUEUE},
         parts::{
+            ghost::Ghost,
             icon::Glyph,
             menu::{Menu, MenuItem},
             pictures::{Pictured, Pictures},
@@ -34,7 +35,6 @@ const NARROW: f32 = 640.0;
 const WIDE: f32 = 860.0;
 const PICTURE_PIXELS: u32 = 96;
 const PAGE: usize = 8;
-const BESIDE_THE_POINTER: f32 = 14.0;
 const BETWEEN_PULLS: Duration = Duration::from_millis(16);
 
 pub struct QueueList {
@@ -59,11 +59,6 @@ pub struct QueueList {
 
 #[derive(Clone)]
 struct Dragged(String);
-
-struct DraggedPrint {
-    name: SharedString,
-    held_at: Point<Pixels>,
-}
 
 struct Held {
     id: String,
@@ -500,10 +495,7 @@ impl QueueList {
                 let name = SharedString::from(row.name.clone());
 
                 line.on_drag(Dragged(id.clone()), move |_, held_at, _, cx| {
-                    cx.new(|_| DraggedPrint {
-                        name: name.clone(),
-                        held_at,
-                    })
+                    Ghost::of(name.clone(), held_at, cx)
                 })
             })
             .child(queue_line(
@@ -630,29 +622,6 @@ fn ring(skin: Skin) -> Div {
         .right_0()
         .border_1()
         .border_color(skin.accent)
-}
-
-impl Render for DraggedPrint {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let skin = Skin::of(cx);
-
-        div()
-            .pl(self.held_at.x + px(BESIDE_THE_POINTER))
-            .pt(self.held_at.y)
-            .child(
-                div()
-                    .px(px(12.0))
-                    .py(px(6.0))
-                    .rounded(px(6.0))
-                    .border_1()
-                    .border_color(skin.accent)
-                    .bg(skin.raised)
-                    .text_color(skin.text)
-                    .text_size(px(13.0))
-                    .whitespace_nowrap()
-                    .child(self.name.clone()),
-            )
-    }
 }
 
 impl Render for QueueList {
