@@ -93,9 +93,8 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   other at a stock Moonraker, and the presets of a Mainsail and a Fluidd in use are read right.
 - **[S] The tray and the notifications on real desktops.** The desktop app has only met a pretend tray on Linux, and its code for Windows and macOS has never run. **Done
   when**, with the owner present, KDE, GNOME with and without its extension, Windows and macOS each show the icon with its progress, announce a finished print with the window
-  closed, and open the window from the notification. On macOS that needs the app as a bundle ("Windows and macOS builds").
-- **[S] Starting with the computer.** The desktop app tells of prints only once somebody has started it. **Done when** a switch in the settings starts it in the tray, with no window, at login on
-  Linux, and it is off by default.
+  closed, and open the window from the notification. KDE and GNOME also start it in the tray at login, with a printer whose key is in
+  the secret store asking for nothing until the window opens. On macOS that needs the app as a bundle ("Windows and macOS builds").
 - **[S] The website on real home screens.** Its manifest, icons and offline page have only met a headless Firefox. Open: whether Android's Chrome
   installs it over plain `http://` or makes a shortcut that keeps its bar; whether an iPhone's status bar stays readable with a theme unlike the
   phone's own light or dark; and whether the stop and the bottom bar clear the notch and the home bar both ways up. **Done when**, with the owner present, an
