@@ -19,12 +19,13 @@ mod surroundings;
 mod talk;
 mod trust;
 mod updates;
+mod video;
 mod vigil;
 
 pub use self::{
     address::Address,
     authority::{Authorities, Authority, Vouching},
-    broadcast::{Audience, Broadcast, BroadcastKind, Followed, Piece},
+    broadcast::{Audience, Broadcast, BroadcastKind, Followed, Parts, Piece},
     carry::{Answered, Carry, Haul, Load, Pieces},
     error::{AuthorityError, LinkError},
     fetch::{Errand, Fetch, Wanted},
@@ -34,4 +35,5 @@ pub use self::{
     sign_in::SignIn,
     standing::Standing,
     updates::{News, PassNews, Updates},
+    video::{ColourTags, Video},
 };

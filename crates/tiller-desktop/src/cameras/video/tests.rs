@@ -1,3 +1,5 @@
+use tiller_link::LinkError;
+
 use super::*;
 use crate::cameras::test_pictures::{FIVE_RED_THEN_FIVE_BLUE, SIZE, as_tillerd_sends_it};
 
@@ -91,7 +93,10 @@ fn what_no_decoder_here_knows_is_told_as_such() {
 
     let refused = Video::default().take(&pieces[0]).unwrap_err();
 
-    assert!(matches!(refused, PictureTrouble::UnknownVideo(None)));
+    assert!(matches!(
+        refused,
+        PictureTrouble::UnknownVideo(LinkError::UnreadableVideoHead)
+    ));
 }
 
 #[test]

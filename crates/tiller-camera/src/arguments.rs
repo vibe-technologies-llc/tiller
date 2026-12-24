@@ -18,6 +18,8 @@ const SAME_RATE_WITHIN: f32 = 1.05;
 const DECODING_THREADS: u32 = 2;
 
 const COLOURS_OF_A_BROWSER: &str = "out_color_matrix=bt709:out_range=tv";
+const FRAMES_SAY_THEIR_COLOURS: &str =
+    "setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709";
 
 const ALWAYS: [&str; 6] = [
     "-hide_banner",
@@ -125,6 +127,7 @@ pub fn to_film(film: &Film, into: &Path) -> Vec<OsString> {
             ),
             format!("pad=w={}:h={}:x=-1:y=-1", size.width(), size.height()),
             "setsar=1".to_owned(),
+            FRAMES_SAY_THEIR_COLOURS.to_owned(),
             handed_over_to(film.encoder).to_owned(),
         ])
         .collect::<Vec<_>>();
@@ -435,7 +438,11 @@ fn encode(plan: &Plan, encoding: &Encoding, arguments: &mut Arguments) {
 
     let filters = thinned_to(plan, encoding.frame_rate)
         .into_iter()
-        .chain([resized, handed_over_to(encoding.encoder).to_owned()])
+        .chain([
+            resized,
+            FRAMES_SAY_THEIR_COLOURS.to_owned(),
+            handed_over_to(encoding.encoder).to_owned(),
+        ])
         .collect::<Vec<_>>();
 
     arguments.add(["-vf", &filters.join(",")]);

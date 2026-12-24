@@ -4,6 +4,7 @@ use crate::LinkError;
 
 const LARGEST_HEAD: usize = 16 * 1024;
 const LONGEST_BOUNDARY: usize = 200;
+const LINE_END: usize = 2;
 const KIND: &str = "multipart/x-mixed-replace";
 const ENDS_OF_A_HEAD: [&[u8]; 2] = [b"\r\n\r\n", b"\n\n"];
 
@@ -69,6 +70,10 @@ impl Parts {
                         return self.wait_within(LARGEST_HEAD, ENDS_OF_A_HEAD[0].len());
                     };
 
+                    if at > LARGEST_HEAD {
+                        return Err(LinkError::TooLarge);
+                    }
+
                     let length = length_in(&self.unread[..at]);
 
                     if length.is_some_and(|length| length > self.largest) {
@@ -95,13 +100,20 @@ impl Parts {
 
                 Place::InAPicture { length: None } => {
                     let Some(at) = self.find(&self.boundary) else {
-                        return self.wait_within(self.largest, self.boundary.len());
+                        let most = self.largest.saturating_add(LINE_END);
+
+                        return self.wait_within(most, self.boundary.len());
                     };
 
                     let rest = self.unread.split_off(at);
                     let mut picture = mem::replace(&mut self.unread, rest);
 
                     without_the_line_end(&mut picture);
+
+                    if picture.len() > self.largest {
+                        return Err(LinkError::TooLarge);
+                    }
+
                     self.go_on(Place::BeforeABoundary);
                     return Ok(Some(picture));
                 }
@@ -230,6 +242,34 @@ mod tests {
         assert!(refused(
             &[&b"--boundarydonotcross"[..], &vec![b'x'; 20 * 1024]].concat()
         ));
+    }
+
+    #[test]
+    fn what_is_too_large_is_refused_also_when_its_end_came_with_it() {
+        let outcome = |stream: &[u8]| {
+            let mut parts = Parts::announced_in(KIND_OF_A_STREAMER, 10).unwrap();
+
+            parts.take(stream);
+            parts.next_picture()
+        };
+        let bare = |length: usize| {
+            [
+                &b"--boundarydonotcross\r\n\r\n"[..],
+                &vec![7; length],
+                b"\r\n--boundarydonotcross",
+            ]
+            .concat()
+        };
+        let long_head = [
+            &b"--boundarydonotcross\r\nX: "[..],
+            &vec![b'x'; LARGEST_HEAD],
+            b"\r\n\r\n",
+        ]
+        .concat();
+
+        assert!(matches!(outcome(&bare(10)), Ok(Some(picture)) if picture.len() == 10));
+        assert!(matches!(outcome(&bare(11)), Err(LinkError::TooLarge)));
+        assert!(matches!(outcome(&long_head), Err(LinkError::TooLarge)));
     }
 
     #[test]

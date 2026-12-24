@@ -74,7 +74,10 @@ other streamers is in `webcams.rs` (server.md); passing their pictures on is bel
   goes through any tunnel `tillerd` goes through. A page plays it with `MediaSource`, which unlike `WebCodecs` needs no
   secure context: `mode = "sequence"`, a little faster while it lags, a jump only when far behind. The desktop app decodes it itself, without
   B frames (`desktop.md`), so no encoder may be told to make any.
-- **It is encoded in the colours a browser assumes** (BT.709, limited range), or red comes out orange.
+- **It is encoded in the colours a browser assumes** (BT.709, limited range), or red comes out orange, **and says so**:
+  `setparams` puts matrix, primaries, transfer and range on every frame before the encoder, live and in a film. The
+  `-colorspace` options alone leave primaries and transfer unsaid with `libopenh264`, and the bitstream filter
+  `h264_metadata` writes them into the H.264 alone, so the MP4 has no `colr`.
 - **Watching is admitted as `tiller.cameras.watch`**, and ends when the right to it does. An `<img>` sends no header, so
   where a login is needed it takes a one-shot token, `?token=`, or an address with a camera token.
 - **`tiller.cameras.*` give paths, `server.webcams.*` whole addresses**, made for each asker from the `Host` they came by

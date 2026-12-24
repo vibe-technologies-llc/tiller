@@ -20,7 +20,6 @@ mdns-sd.workspace = true
 parking_lot.workspace = true
 percent-encoding.workspace = true
 rusty_h264-common.workspace = true
-rusty_h264-decoder.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 subtle.workspace = true

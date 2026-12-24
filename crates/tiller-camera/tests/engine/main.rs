@@ -569,6 +569,7 @@ async fn the_real_ffmpeg_gives_pictures_and_video() {
         return;
     }
 
+    let ffprobe = programs.ffprobe();
     let nothing = tempfile::tempdir().unwrap();
     let cameras = Cameras::new(
         programs.clone(),
@@ -604,12 +605,41 @@ async fn the_real_ffmpeg_gives_pictures_and_video() {
 
     assert!(codec.starts_with("avc1."), "{codec}");
     assert_eq!(head.get(4..8), Some(&b"ftyp"[..]));
-    assert!(matches!(
-        soon(video.next()).await,
-        Some(VideoPiece::Fragment {
-            is_keyframe: true,
-            ..
-        })
-    ));
+
+    let Some(VideoPiece::Fragment {
+        data,
+        is_keyframe: true,
+    }) = soon(video.next()).await
+    else {
+        panic!("a video goes on from a keyframe");
+    };
+
     assert!(soon(pictures.next()).await.is_some());
+
+    if let Some(ffprobe) = ffprobe {
+        let into = nothing.path().join("live.mp4");
+
+        fs::write(&into, [head, data].concat()).unwrap();
+
+        let told = Command::new(ffprobe)
+            .args(["-v", "error", "-show_entries"])
+            .arg("stream=color_range,color_space,color_transfer,color_primaries")
+            .args(["-of", "default=noprint_wrappers=1"])
+            .arg(&into)
+            .output()
+            .unwrap();
+
+        assert_eq!(
+            String::from_utf8(told.stdout)
+                .unwrap()
+                .lines()
+                .collect::<Vec<_>>(),
+            [
+                "color_range=tv",
+                "color_space=bt709",
+                "color_transfer=bt709",
+                "color_primaries=bt709",
+            ]
+        );
+    }
 }

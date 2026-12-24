@@ -83,6 +83,14 @@ pub enum LinkError {
     UnfitCameraAddress { host: String },
     #[error("what {0} sends is no stream of pictures")]
     NoPictures(Address),
+    #[error("the head of the camera's video cannot be read")]
+    UnreadableVideoHead,
+    #[error("the camera's video is larger than this app takes")]
+    VideoTooLarge,
+    #[error("the camera's video has more pictures in one piece than this app takes")]
+    CrowdedVideo,
+    #[error("the camera's video could not be decoded")]
+    UndecodableVideo(#[source] rusty_h264_decoder::DecodeError),
     #[error("{words}")]
     RefusedInWords { address: Address, words: String },
 

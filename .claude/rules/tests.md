@@ -44,7 +44,8 @@ The whole suite takes seconds, and stays that way.
   `corpus/` and `artifacts/` are ignored by git.
 - **Dictionaries** are by kind of input: `json` for `json_rpc`, `rpc_batches` and `klippy_*`, `form` for `multipart`, `address` for `paths`,
   `requests` and `camera_places`, `template` for `macro_check`, `theme` for `themes`, `klipper_config` for that target, `macro_setup` and the configuration lines in `colouring`,
-  `moonraker` for `moonraker_conf`, none for `thumbnails`, `packages` and `session`, `gcode` for the rest.
+  `moonraker` for `moonraker_conf`, none for `thumbnails`, `packages`, `session`, `camera_parts` and `video`, `gcode` for the
+  rest.
 - **A crash, or an input that takes long, is mended in its crate with an ordinary test beside its kin.** Nothing in `fuzz/` stands in for one.
 - **A target checks what is promised beyond not panicking**: read in pieces as read at once, written and read again the same, formatted
   twice as once, places on bounds of characters, limits kept.
@@ -58,5 +59,7 @@ The whole suite takes seconds, and stays that way.
   pressed in this link and the reads of `ONLY_READS`: a read the session learns is added there.
 - **The replies of `session` and `camera_places`** are `fuzz/replies.json`, recorded from `tiller-sim` behind `tillerd`, with a made-up
   machine. A call whose reply opens more of an app belongs there.
+- **`camera_parts`** reads a stream of pictures at once and in small pieces, which must come to the same. **`video`** plays
+  its input as a camera's video, and again between a good head and a good keyframe, which must still be shown.
 - **`moonraker_conf`** goes through `tiller_server::import`, **`camera_places`** through `NetworkCamera`, `CameraAddress` and what a
   `Session` shows of webcams. The server's own adding of a token and resolving of a camera's host are not reached.

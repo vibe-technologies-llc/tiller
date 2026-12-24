@@ -1,6 +1,10 @@
 ---
 paths:
   - "crates/tiller-desktop/**"
+  - "crates/tiller-link/src/video.rs"
+  - "crates/tiller-link/src/video/**"
+  - "crates/tiller-link/src/broadcast.rs"
+  - "crates/tiller-link/src/broadcast/**"
 ---
 
 # The desktop app
@@ -148,6 +152,12 @@ Every page is built this way.
 - **Video is decoded by us, not left out**: `tillerd` sends H.264 to every app, and a camera that shows it alone would else be a page of
   excuses. `rusty_h264-decoder` is pure Rust and takes 1 to 2 ms for a picture of 720p, 5 to 6 at 1080p. It knows no B frames, which `tillerd` never
   makes. What it cannot decode falls back to pictures with the reason, as in a browser.
+- **`tiller_link::Video` reads the head and the pieces and drives the decoder**, without gpui so that `fuzz/` reaches it;
+  the app paints what comes out (`cameras/video.rs`). What another streamer sends is bounded before the decoder hears
+  of it (`video/bounds.rs`), since the decoder takes pictures of many times our size: sides of `LONGEST_SIDE`, 16
+  reference pictures, and two pictures in a piece, or those of an interlaced stream would pile up inside it.
+- **Every whole picture gets a decoder of its own**, with the head's parameters before it. A picture left unfinished by a
+  broken piece would otherwise cost the keyframe after it too.
 - **`Stage` is the seam.** Whatever feeds a picture hands `Pixels` or an image to a `Stage`, which turns and shrinks it to what `Wish` asks for,
   and `LivePicture` shows what comes out. Another kind of feed, as WebRTC would be, is one more arm in `LivePicture::watch` and changes nothing else.
 - **Each watched camera has one thread, `tiller-camera`** (`Broadcast` in `tiller-link`), which reads, decodes and makes the colours. The channel to

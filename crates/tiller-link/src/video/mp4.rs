@@ -1,5 +1,3 @@
-use super::colours::{Colours, Matrix};
-
 const START_OF_A_UNIT: &[u8] = &[0, 0, 0, 1];
 const HEAD: usize = 8;
 const LONG_HEAD: usize = 16;
@@ -8,17 +6,33 @@ const BEFORE_THE_BOXES_OF_AN_ENTRY: usize = 78;
 const WAY_TO_THE_ENTRIES: [&[u8; 4]; 6] = [b"moov", b"trak", b"mdia", b"minf", b"stbl", b"stsd"];
 const FULL_RANGE: u8 = 0x80;
 const COUNT_OF_SEQUENCES: u8 = 0x1f;
+const BT709: u16 = 1;
 
 pub const KIND_OF_A_UNIT: u8 = 0x1f;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ColourTags {
+    pub matrix: u16,
+    pub is_full_range: bool,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Head {
     parameters: Vec<u8>,
     bytes_of_a_length: usize,
-    pub colours: Colours,
+    pub colours: ColourTags,
 }
 
 struct Boxes<'a>(&'a [u8]);
+
+impl Default for ColourTags {
+    fn default() -> Self {
+        Self {
+            matrix: BT709,
+            is_full_range: false,
+        }
+    }
+}
 
 impl<'a> Iterator for Boxes<'a> {
     type Item = (&'a [u8], &'a [u8]);
@@ -134,16 +148,16 @@ fn read_the_configuration(written: &[u8]) -> Option<(Vec<u8>, usize)> {
     Some((parameters, usize::from(head[4] & 3) + 1))
 }
 
-fn read_the_colours(written: &[u8]) -> Option<Colours> {
+fn read_the_colours(written: &[u8]) -> Option<ColourTags> {
     let numbers = written.strip_prefix(b"nclx")?;
     let [_, _, _, _, high, low, range, ..] = *numbers else {
         return None;
     };
 
-    Some(Colours::new(
-        Matrix::numbered(u16::from_be_bytes([high, low])),
-        range & FULL_RANGE != 0,
-    ))
+    Some(ColourTags {
+        matrix: u16::from_be_bytes([high, low]),
+        is_full_range: range & FULL_RANGE != 0,
+    })
 }
 
 #[cfg(test)]
@@ -190,10 +204,13 @@ mod tests {
             read.parameters(),
             [0, 0, 0, 1, 0x67, 0x64, 0, 0, 0, 1, 0x68]
         );
-        assert_eq!(read.colours, Colours::default());
+        assert_eq!(read.colours, ColourTags::default());
         assert_eq!(
             Head::read(&full).unwrap().colours,
-            Colours::new(Matrix::Bt601, true)
+            ColourTags {
+                matrix: 6,
+                is_full_range: true
+            }
         );
     }
 

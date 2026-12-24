@@ -15,6 +15,7 @@ const PICTURES: Wanted = Wanted {
 };
 const FIRST: &str = "-hide_banner -nostdin -nostats -loglevel error -filter_threads 1";
 const READ: &str = "-fflags nobuffer -threads 2";
+const TAGGED: &str = "setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709";
 const TO_FIVE: &str = "-an -flush_packets 1 -f mp4 -movflags \
                        +frag_every_frame+delay_moov+default_base_moof+skip_trailer pipe:5";
 
@@ -175,41 +176,41 @@ fn each_encoder_is_told_the_same_in_its_own_words() {
     assert_eq!(
         encoded_by(Encoder::Vaapi, Some("/dev/dri/renderD128"), kilobits),
         format!(
-            "-vf scale=out_color_matrix=bt709:out_range=tv,format=nv12,hwupload -c:v h264_vaapi -g 30 -bf 0 \
+            "-vf scale=out_color_matrix=bt709:out_range=tv,{TAGGED},format=nv12,hwupload -c:v h264_vaapi -g 30 -bf 0 \
              -async_depth 1 {limited} {TO_FIVE}"
         )
     );
     assert_eq!(
         encoded_by(Encoder::QuickSync, None, quality),
         format!(
-            "-vf scale=out_color_matrix=bt709:out_range=tv,format=nv12 -c:v h264_qsv -g 30 -bf 0 -async_depth 1 \
+            "-vf scale=out_color_matrix=bt709:out_range=tv,{TAGGED},format=nv12 -c:v h264_qsv -g 30 -bf 0 -async_depth 1 \
              -look_ahead 0 -global_quality 25 {TO_FIVE}"
         )
     );
     assert_eq!(
         encoded_by(Encoder::Nvenc, None, quality),
         format!(
-            "-vf scale=out_color_matrix=bt709:out_range=tv,format=nv12 -c:v h264_nvenc -g 30 -bf 0 -tune ull \
+            "-vf scale=out_color_matrix=bt709:out_range=tv,{TAGGED},format=nv12 -c:v h264_nvenc -g 30 -bf 0 -tune ull \
              -zerolatency 1 -rc vbr -cq 25 -b:v 0 {TO_FIVE}"
         )
     );
     assert_eq!(
         encoded_by(Encoder::V4l2, None, kilobits),
         format!(
-            "-vf scale=out_color_matrix=bt709:out_range=tv,format=yuv420p -c:v h264_v4l2m2m -g 30 -b:v 3000k {TO_FIVE}"
+            "-vf scale=out_color_matrix=bt709:out_range=tv,{TAGGED},format=yuv420p -c:v h264_v4l2m2m -g 30 -b:v 3000k {TO_FIVE}"
         )
     );
     assert_eq!(
         encoded_by(Encoder::X264, None, quality),
         format!(
-            "-vf scale=out_color_matrix=bt709:out_range=tv,format=yuv420p -c:v libx264 -g 30 -tune zerolatency -crf 25 \
+            "-vf scale=out_color_matrix=bt709:out_range=tv,{TAGGED},format=yuv420p -c:v libx264 -g 30 -tune zerolatency -crf 25 \
              -preset superfast -threads:v 2 {TO_FIVE}"
         )
     );
     assert_eq!(
         encoded_by(Encoder::OpenH264, None, quality),
         format!(
-            "-vf scale=out_color_matrix=bt709:out_range=tv,format=yuv420p -c:v libopenh264 -g 30 -b:v 1382k \
+            "-vf scale=out_color_matrix=bt709:out_range=tv,{TAGGED},format=yuv420p -c:v libopenh264 -g 30 -b:v 1382k \
              -maxrate 1382k -bufsize 1382k -threads:v 2 {TO_FIVE}"
         )
     );

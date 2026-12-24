@@ -16,7 +16,7 @@ use tokio::{
 };
 use tokio_tungstenite::tungstenite::Message;
 
-use self::parts::Parts;
+pub use self::parts::Parts;
 use crate::{
     Address, LinkError, Vouching,
     connect::{Refusal, Socket, Wire, connect_to_a_camera, refusal, wire},

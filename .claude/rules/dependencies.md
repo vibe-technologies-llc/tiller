@@ -29,7 +29,7 @@ paths:
 | The `uuid` of a file or a camera | `uuid` | Moonraker's clients expect its form. Random, or from the name for a configured camera |
 | Archives | `zip` over `flate2` with `rust_backend` | `flate2` is named by `tiller-files` only to choose its backend |
 | Reading and encoding cameras | the program `ffmpeg` | Every binding links C libraries, and a program that crashes or hangs is only replaced |
-| Decoding H.264 in the desktop app | `rusty_h264-decoder` | Pure Rust, and gave the very pictures ffmpeg did on our streams. `openh264` builds C, `rust_h264` took three times as long. Every package includes it, with no feature to leave it out: the owner's decision, patents considered |
+| Decoding H.264 in the desktop app | `rusty_h264-decoder`, driven by `tiller-link` | Pure Rust, and gave the very pictures ffmpeg did on our streams. `openh264` builds C, `rust_h264` took three times as long. Every package includes it, with no feature to leave it out: the owner's decision, patents considered |
 | D-Bus | `zbus` with `tokio` | Pure Rust. The `dbus` crate binds `libdbus` |
 | Local time in names, in the quiet time of notices, and in the desktop app | `jiff` | Pure Rust, reads the system's own zone. On Windows it carries the zones, which the system has in another form |
 | Spoolman's events in `tillerd` | `tokio-tungstenite` | The one `tiller-link` uses. `axum` brings an older one with it, for the server's side, and does not offer it to us |

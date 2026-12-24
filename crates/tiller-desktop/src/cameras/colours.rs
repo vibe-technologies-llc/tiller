@@ -1,4 +1,5 @@
 use rusty_h264_common::YuvFrame;
+use tiller_link::ColourTags;
 
 use super::pixels::{BYTES_A_PIXEL, Pixels, byte};
 
@@ -75,6 +76,10 @@ impl Colours {
             green_of_v: fixed(red_of_v * red / green),
             blue_of_u: fixed(blue_of_u),
         }
+    }
+
+    pub fn tagged(tags: ColourTags) -> Self {
+        Self::new(Matrix::numbered(tags.matrix), tags.is_full_range)
     }
 
     pub fn paint(self, frame: &YuvFrame, times: usize) -> Pixels {
