@@ -7,7 +7,7 @@ use crate::{
     motion::Command,
     moves::{self, Moves},
     object::{self, Boundary},
-    printed_part::{AT_THE_PART, Evidence, HOWEVER_FAR, Parts, Place},
+    printed_part::{AT_THE_PART, Evidence, HOWEVER_FAR, Part, Parts, Place},
 };
 
 const WORTH_READING_THROUGH: u64 = 256 * 1024;
@@ -22,7 +22,10 @@ pub struct FirstLabel {
 }
 
 enum Search {
-    Found(Place),
+    Found {
+        place: Place,
+        is_past_another_label: bool,
+    },
     NoneBeforeTheEnd,
     GivenUp,
 }
@@ -77,14 +80,23 @@ pub fn draw_their_first_layers<R: Read + Seek>(
 
 impl<R: Read + Seek> LaterParts<'_, R> {
     fn draw_from(&mut self, first_label: u64) -> Result<(), GcodeError> {
-        let Search::Found(mut place) = self.place_after(first_label, self.lines.size())? else {
-            return Ok(());
+        let mut place = match self.place_after(first_label, self.lines.size())? {
+            Search::Found {
+                place,
+                is_past_another_label: false,
+            } => Some(place),
+
+            Search::Found { .. } | Search::NoneBeforeTheEnd => {
+                self.draw_up_to_the_next_part(first_label, None)?
+            }
+
+            Search::GivenUp => None,
         };
 
-        while let Some(late) = self.late_place_of_the_same_part(place)?
-            && let Some(next) = self.draw_the_part_after(&late)?
+        while let Some(told) = place
+            && let Some(late) = self.late_place_of_the_same_part(told)?
         {
-            place = next;
+            place = self.draw_up_to_the_next_part(late.offset, Some(&late.part))?;
         }
 
         Ok(())
@@ -100,8 +112,11 @@ impl<R: Read + Seek> LaterParts<'_, R> {
             let middle = place.offset.midpoint(end);
 
             match self.place_after(middle, end)? {
-                Search::Found(later) if later.is_further_up_the_part_of(&place) => place = later,
-                Search::Found(_) | Search::NoneBeforeTheEnd => end = middle,
+                Search::Found { place: later, .. } if later.is_further_up_the_part_of(&place) => {
+                    place = later;
+                }
+
+                Search::Found { .. } | Search::NoneBeforeTheEnd => end = middle,
                 Search::GivenUp => return Ok(None),
             }
         }
@@ -113,6 +128,7 @@ impl<R: Read + Seek> LaterParts<'_, R> {
         let mut moves = self.moves.after_a_skip();
         let mut evidence = Evidence::default();
         let mut unlabelled = Unlabelled::default();
+        let mut labels_begun = 0_usize;
 
         self.lines.seek_to_line_after(from)?;
 
@@ -124,7 +140,10 @@ impl<R: Read + Seek> LaterParts<'_, R> {
             if self.asks_the_outlines
                 && let Some(place) = evidence.place()
             {
-                return Ok(Search::Found(place));
+                return Ok(Search::Found {
+                    place,
+                    is_past_another_label: labels_begun > 1,
+                });
             }
 
             if is_too_far || self.has_read_enough() {
@@ -154,8 +173,13 @@ impl<R: Read + Seek> LaterParts<'_, R> {
             };
 
             if let Some(boundary) = Boundary::parse(code) {
+                labels_begun += usize::from(boundary == Boundary::Start);
+
                 if let Some(place) = place_labelled(&self.parts, line.offset, boundary, code) {
-                    return Ok(Search::Found(place));
+                    return Ok(Search::Found {
+                        place,
+                        is_past_another_label: labels_begun > 1,
+                    });
                 }
 
                 evidence.forget();
@@ -181,13 +205,19 @@ impl<R: Read + Seek> LaterParts<'_, R> {
         Ok(Search::NoneBeforeTheEnd)
     }
 
-    fn draw_the_part_after(&mut self, late: &Place) -> Result<Option<Place>, GcodeError> {
+    fn draw_up_to_the_next_part(
+        &mut self,
+        from: u64,
+        part: Option<&Part>,
+    ) -> Result<Option<Place>, GcodeError> {
+        let is_another = |place: &Place| part != Some(&place.part);
+
         let mut next_part = None;
         let mut evidence = Evidence::default();
 
         self.moves.skip();
         self.moves.read_boundary(Boundary::Start);
-        self.lines.seek_to_line_after(late.offset)?;
+        self.lines.seek_to_line_after(from)?;
 
         while !self.has_read_enough()
             && let Some(line) = self.lines.next()?
@@ -210,7 +240,7 @@ impl<R: Read + Seek> LaterParts<'_, R> {
                 evidence.forget();
 
                 next_part = place_labelled(&self.parts, line.offset, boundary, code)
-                    .filter(|place| place.part != late.part)
+                    .filter(is_another)
                     .or(next_part);
 
                 continue;
@@ -224,7 +254,7 @@ impl<R: Read + Seek> LaterParts<'_, R> {
 
             if self.asks_the_outlines && next_part.is_none() {
                 evidence.read(line.offset, (&stroke, drawn), &mut self.parts, AT_THE_PART);
-                next_part = evidence.place().filter(|place| place.part != late.part);
+                next_part = evidence.place().filter(is_another);
             }
 
             let is_above_the_first_layer = !self.first_layer.draw_later_part(&stroke, drawn);

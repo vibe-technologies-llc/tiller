@@ -231,6 +231,67 @@ fn are_the_same(one: Bounds, other: Bounds) -> bool {
         .all(|(one, other)| (one - other).abs() < 0.002)
 }
 
+fn slight(reach: [f64; 4]) -> Part {
+    Part {
+        side: 10.0,
+        reach,
+        layers: 1,
+        layers_of_support_alone: 0,
+        rings_in_a_layer: 1,
+    }
+}
+
+fn of_one_name(parts: Vec<Part>) -> Plate {
+    Plate {
+        parts,
+        naming: Naming::OneName,
+        extruder: Extruder::Absolute,
+        lifts_between_moves: false,
+        raises_with_relative_moves: false,
+        purges_between_parts: false,
+    }
+}
+
+fn bounds_read_from(plate: &Plate) -> Bounds {
+    let metadata = read_metadata(Cursor::new(plate.sliced())).unwrap().metadata;
+
+    metadata.first_layer_bounds.unwrap()
+}
+
+#[track_caller]
+fn assert_every_support_is_within_the_bounds(plate: &Plate) {
+    let bounds = bounds_read_from(plate);
+    let wanted = plate.around_every_support();
+
+    assert!(
+        are_the_same(bounds, wanted),
+        "{bounds:?} and not {wanted:?}"
+    );
+}
+
+#[test]
+fn the_support_of_a_part_of_too_few_strokes_to_be_told_by_its_outline_is_within_the_bounds() {
+    let plate = of_one_name(vec![
+        slight([3.199, 0.0, 1.79, 0.0]),
+        slight([0.0, 0.0, 0.0, 3.84]),
+    ]);
+
+    assert_every_support_is_within_the_bounds(&plate);
+}
+
+#[test]
+fn the_support_of_a_tall_part_after_one_of_too_few_strokes_is_within_the_bounds() {
+    let tall = Part {
+        layers: 100,
+        rings_in_a_layer: 100,
+        ..slight([0.0, 0.0, 0.0, 7.5])
+    };
+
+    let plate = of_one_name(vec![slight([4.0; 4]), tall]);
+
+    assert_every_support_is_within_the_bounds(&plate);
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(24))]
 
@@ -238,8 +299,7 @@ proptest! {
     fn the_supports_of_every_part_are_within_the_bounds_whatever_is_printed_around_them(
         plate in plate(),
     ) {
-        let metadata = read_metadata(Cursor::new(plate.sliced())).unwrap().metadata;
-        let bounds = metadata.first_layer_bounds.unwrap();
+        let bounds = bounds_read_from(&plate);
 
         prop_assert!(
             are_the_same(bounds, plate.around_every_support()),

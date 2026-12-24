@@ -45,6 +45,8 @@ files.
   parts share a name as one file added twice does there, the outlines tell too: eight strokes within 1 mm of one and clear of
   all others. A skirt, a tower, custom code and what lies elsewhere tell nothing. Only after 256 KiB with nothing
   within an outline, as of a raft or a stretch of supports alone, does the outline count that is more than twice as near as the next.
+  A part of one name with another and of fewer strokes than that is never told. It is passed over in the search, and its first layer
+  is drawn on the way from the part before it, or from the first label, to the next one told or the end of the file.
   A place lower than an earlier one of the same part is another part's, whatever the outlines say. An outline is taken as its
   convex hull, since nothing else is printed by object within that.
 - **A brim is never worked out from the settings.** OrcaSlicer's default, `auto_brim`, takes its width, up to 18 mm and mostly

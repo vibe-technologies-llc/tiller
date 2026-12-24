@@ -92,10 +92,6 @@ what has to land first. Sections are in the order to work through them, and so a
   and a probe used for something else is not taken for one.
 - **[S] The viewer on real files and phones.** Only made-up files, a headless Firefox and one desktop computer have been tried. **Done when**, with
   the owner present, a large file of a slicer of theirs has been turned in a phone's browser, Safari's too, and what stutters is mended.
-- **[S] Two parts that touch in the bounds of an object.** The property test
-  `the_supports_of_every_part_are_within_the_bounds_whatever_is_printed_around_them` fails now and then: two parts of one name, one layer each,
-  with reaches `[3.199, 0, 1.79, 0]` and `[0, 0, 0, 3.84]`, give bounds that end at y 10 instead of 13.84. **Done when** that case is a test of its
-  own and either the bounds or the property is put right.
 - **[L] Cameras.** Every camera live, one full size, the first beside the print on the dashboard;
   rotation, snapshots. Putting one on takes one press, and its settings are a page with the picture beside them: resolution,
   frame rate, encoder and hardware, quality or bitrate, exposure, focus and light, with what the host cannot do greyed out and

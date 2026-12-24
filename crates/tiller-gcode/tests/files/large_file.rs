@@ -287,6 +287,8 @@ struct SlicedPart {
     name: &'static str,
     corner: [u32; 2],
     support: u32,
+    rings_of_support: usize,
+    rings_of_wall: usize,
     mebibytes: u64,
 }
 
@@ -297,6 +299,8 @@ fn four_sliced_parts() -> [SlicedPart; 4] {
         name,
         corner,
         support,
+        rings_of_support: 200,
+        rings_of_wall: 1000,
         mebibytes,
     };
 
@@ -340,14 +344,14 @@ impl SlicedPart {
     fn drawn_on_every_layer(&self) -> String {
         format!(
             ";TYPE:Support material\n{};TYPE:Perimeter\n{}G1 E-.8 F2100\n",
-            self.ring(self.support).repeat(200),
-            self.ring(0).repeat(1000)
+            self.ring(self.support).repeat(self.rings_of_support),
+            self.ring(0).repeat(self.rings_of_wall)
         )
     }
 
     fn printed(&self) -> Vec<(String, u64)> {
         let drawn = self.drawn_on_every_layer();
-        let layers = self.mebibytes * MEBIBYTE / drawn.len() as u64;
+        let layers = (self.mebibytes * MEBIBYTE / drawn.len() as u64).max(1);
         let name = self.name;
 
         let layer = |index: u64| {
@@ -416,6 +420,26 @@ fn large_parts_of_one_name_are_told_apart_by_their_outlines() {
         name: "cube_stl",
         ..part
     });
+
+    let (summary, bytes_read) = read(sliced_by_prusaslicer(&parts));
+
+    assert_eq!(
+        summary.metadata.first_layer_bounds,
+        Some(AROUND_EVERY_SUPPORT_OF_THE_FOUR)
+    );
+    assert!(bytes_read < 7 * MEBIBYTE, "{bytes_read} bytes");
+}
+
+#[test]
+fn a_part_of_too_few_strokes_to_be_told_costs_no_reading_through_of_the_large_ones_after_it() {
+    let mut parts = four_sliced_parts().map(|part| SlicedPart {
+        name: "cube_stl",
+        ..part
+    });
+
+    parts[0].rings_of_support = 1;
+    parts[0].rings_of_wall = 1;
+    parts[0].mebibytes = 0;
 
     let (summary, bytes_read) = read(sliced_by_prusaslicer(&parts));
 
