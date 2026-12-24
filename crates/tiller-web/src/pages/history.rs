@@ -8,7 +8,7 @@ use std::time::Duration;
 use leptos::prelude::*;
 use tiller_client::{Day, HistoryBlank, Page, Phase, PrintSearch, Session, Span, Topic};
 
-pub use self::about::PrintPage;
+pub use self::about::{Facts, PrintPage};
 #[cfg(debug_assertions)]
 pub use self::prints::PrintLine;
 use self::{prints::Prints, statistics::StatisticsPanel};

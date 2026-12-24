@@ -1,4 +1,4 @@
-use std::{io, sync::Arc};
+use std::{io, path::PathBuf, sync::Arc};
 
 use thiserror::Error;
 use tiller_client::CloudflareError;
@@ -68,6 +68,23 @@ pub enum LinkError {
     TurnedDown { address: Address, status: u16 },
     #[error("the server at {address} has nothing at {path}")]
     NothingThere { address: Address, path: String },
+    #[error("{words}")]
+    RefusedInWords { address: Address, words: String },
+
+    #[error("{} could not be read", .file.display())]
+    FileNotRead {
+        file: PathBuf,
+        #[source]
+        source: io::Error,
+    },
+    #[error("{} became shorter while it was sent", .0.display())]
+    FileChanged(PathBuf),
+    #[error("{} could not be written", .file.display())]
+    FileNotWritten {
+        file: PathBuf,
+        #[source]
+        source: io::Error,
+    },
 
     #[error("{0} is another printer than the one tiller knows")]
     AnotherPrinter(Address),

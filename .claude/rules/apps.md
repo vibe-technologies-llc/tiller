@@ -96,6 +96,29 @@ browser has every control someone in the native app has.
 - **Printing again is `Action::Start`**, offered only while the file is there and is the one that was printed.
   `Action::DeletePrint` needs the server only, so it is offered while Klipper is away.
 
+# The files
+
+- **`Files` in the session is a tree of folders, each read once it is wanted.** `Session::read_files` names the open folder
+  and how deep to look (`Depth::Below` for a search, up to a thousand folders), `look_into_folder` one more, for a drop or for how much a folder
+  holds. One reading at a time, the open folder first.
+- **`notify_filelist_changed` is followed in the tree** (`Files::follow`). It carries no details of a G-code, so those of a
+  new file are asked for one by one, of more than a dozen by reading their folder anew. A reading that a change overtook
+  is done again. After a reconnect all is stale, shown as it was until it is read.
+- **`FilePath` is a path with its root in front**, already checked: no `..`, no empty part. It alone turns into what the server serves
+  and into the `/files/...` of an address.
+- **`FileLayout` is the choice of columns, the order and the hidden files**, kept by each app for itself. What has no value comes
+  last whichever way is sorted, folders first, names as a person reads them (`natural.rs`).
+- **`FileDeed` is what the menus and buttons offer** for one or for several, each with its `Reason`. `FileWork` is what `Action::Files`
+  does: several are sent eight at a time, one refused holds up no other, and what was not sent dies with the link. Nothing
+  above or at the file being printed is moved or deleted.
+- **A name that is taken is asked about**: an upload or a move onto a file that is there gets a `Question`. `Uploads`
+  puts it for every file apart from sending, so one that waits for its answer holds up no other, and looks at the folder
+  again right before its turn. A `.ufp` is compared by the name its G-code gets.
+- **An app moves the bytes, `Uploads` and `Download` say what is shown of it.** Uploads go one after another and are never tried
+  again by themselves.
+- **"Last printed" is known from the metadata, its outcome only from the history**, so an app that shows the column reads the last
+  100 prints too.
+
 # What the filament cost
 
 - **Prices are the owner's, kept in the server's database**, in the namespace `tiller_prices`, so every app has them, also at a
@@ -237,6 +260,9 @@ transport and keeps to the same rules.
   `Wanted` with one; `Request::written` in `fetch.rs` is the one place that writes it. Where the printer needs one, the path
   carries a one-shot token, so a path never goes into words for a person or a log, and `LinkError::NothingThere` keeps it
   without its query.
+- **`Carry` moves a file** either way with progress, streamed from and to the disk: `Load::Upload` as a form, `Load::Download` beside its
+  target under a name of its own, which gets the real name only once it is whole. Dropping it gives up. It has no limit of size or
+  of time, only of silence. What the server says to a refusal is `LinkError::RefusedInWords`.
 - **An address without a scheme takes no path**, since `http` and `https` would be equally likely. With a path the
   port is the scheme's own; without one `http` means Moonraker's 7125.
 

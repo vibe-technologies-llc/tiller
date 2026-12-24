@@ -2,18 +2,17 @@ use std::rc::Rc;
 
 use gpui::{
     AnyElement, App, Context, Div, Entity, FocusHandle, FontWeight, IntoElement, Render,
-    SharedString, Subscription, Window, div, prelude::*, px,
+    Subscription, Window, div, prelude::*, px,
 };
-use tiller_client::{AboutPrint, Action, HistoryBlank, LookedUp, Section, Session};
+use tiller_client::{AboutPrint, Action, HistoryBlank, LookedUp, Session};
 
-use super::{nothing_to_show, on_news};
+use super::{super::sections::sections, nothing_to_show, on_news};
 use crate::{
     clock::{seconds_east, since_the_epoch},
     ui::{
         controls::{ActionButton, Controls},
         parts::{
             button::{Button, Look},
-            card::Card,
             picture::Picture,
         },
         skin::Skin,
@@ -22,7 +21,6 @@ use crate::{
 
 const PICTURE_SIDE: f32 = 240.0;
 const PICTURE_PIXELS: u32 = 480;
-const TWO_COLUMNS_FROM: f32 = 1000.0;
 const PRINT_AGAIN: &str = "Print again";
 const GAP: f32 = 20.0;
 const BARE_PADDING: f32 = 15.0;
@@ -188,66 +186,9 @@ fn tell(session: &Session, id: &str) -> Told {
     }
 }
 
-fn facts(section: &Section, skin: Skin) -> Card {
-    let facts = section.facts.iter().map(|(label, value)| {
-        let spoken = format!("{label}: {value}");
-        let selector = spoken.clone();
-
-        div()
-            .id(SharedString::from(label.clone()))
-            .role(gpui::Role::ListItem)
-            .debug_selector(|| selector)
-            .aria_label(spoken)
-            .flex()
-            .gap(px(12.0))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .text_color(skin.muted)
-                    .child(label.clone()),
-            )
-            .child(div().flex_1().min_w_0().child(value.clone()))
-    });
-
-    Card::new(section.title).child(
-        div()
-            .id("facts")
-            .role(gpui::Role::List)
-            .flex()
-            .flex_col()
-            .gap(px(8.0))
-            .children(facts),
-    )
-}
-
-fn sections(about: &AboutPrint, is_wide: bool, skin: Skin) -> Div {
-    let half = about.sections.len().div_ceil(2);
-    let columns = if is_wide {
-        about.sections.chunks(half.max(1)).collect()
-    } else {
-        vec![about.sections.as_slice()]
-    };
-
-    div()
-        .flex()
-        .items_start()
-        .gap(px(GAP))
-        .children(columns.into_iter().map(|column| {
-            div()
-                .flex()
-                .flex_col()
-                .flex_1()
-                .min_w_0()
-                .gap(px(GAP))
-                .children(column.iter().map(|section| facts(section, skin)))
-        }))
-}
-
 impl Render for About {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let skin = Skin::of(cx);
-        let is_wide = window.viewport_size().width >= px(TWO_COLUMNS_FROM);
         let go_back = self.go_back.clone();
         let back = div().flex().ml(px(-BARE_PADDING)).child(
             Button::new("back", "← All prints")
@@ -259,7 +200,7 @@ impl Render for About {
         let below: Vec<AnyElement> = match &self.told {
             Ok(about) => vec![
                 self.head(about, skin).into_any_element(),
-                sections(about, is_wide, skin).into_any_element(),
+                sections(&about.sections, window, skin).into_any_element(),
             ],
 
             Err(blank) => blank

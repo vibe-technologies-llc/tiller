@@ -58,6 +58,9 @@ pub enum PrinterAction {
     CallOffPower,
     RestartKlipper,
     RestartFirmware,
+    Files {
+        label: String,
+    },
 }
 
 #[derive(Clone, Debug, Hash, PartialEq, Eq, uniffi::Enum)]
@@ -121,7 +124,8 @@ impl PrinterAction {
             | Self::SaveConfig
             | Self::CallOffPower
             | Self::RestartKlipper
-            | Self::RestartFirmware => Vec::new(),
+            | Self::RestartFirmware
+            | Self::Files { .. } => Vec::new(),
         }
     }
 
@@ -215,6 +219,7 @@ impl TryFrom<PrinterAction> for Action {
             PrinterAction::CallOffPower => Self::CallOffPower,
             PrinterAction::RestartKlipper => Self::RestartKlipper,
             PrinterAction::RestartFirmware => Self::RestartFirmware,
+            PrinterAction::Files { label } => return Err(MobileError::FilesNotBuilt { label }),
         })
     }
 }
@@ -275,6 +280,9 @@ impl From<Action> for PrinterAction {
             Action::CallOffPower => Self::CallOffPower,
             Action::RestartKlipper => Self::RestartKlipper,
             Action::RestartFirmware => Self::RestartFirmware,
+            Action::Files(work) => Self::Files {
+                label: Action::Files(work).label(),
+            },
         }
     }
 }
@@ -337,6 +345,8 @@ impl From<LightColor> for PrinterColor {
 
 #[cfg(test)]
 mod tests {
+    use tiller_client::{FilePath, FileWork};
+
     use super::*;
 
     const NO_NUMBERS: [f64; 3] = [f64::NAN, f64::INFINITY, f64::NEG_INFINITY];
@@ -434,6 +444,21 @@ mod tests {
 
             assert_eq!(PrinterAction::from(there), action);
         }
+    }
+
+    #[test]
+    fn work_on_files_says_that_the_phones_have_no_page_for_it() {
+        let folder = FileWork::NewFolder {
+            folder: FilePath::gcodes(),
+            name: "parts".into(),
+        };
+
+        let action = PrinterAction::from(Action::Files(folder));
+
+        assert!(matches!(
+            Action::try_from(action),
+            Err(MobileError::FilesNotBuilt { .. })
+        ));
     }
 
     #[test]

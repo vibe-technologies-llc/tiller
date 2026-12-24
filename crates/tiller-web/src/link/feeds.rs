@@ -34,7 +34,10 @@ impl Feed {
         };
 
         match self {
-            Self::Printer => is_everyones() || !changes.objects.is_empty(),
+            Self::Printer => {
+                is_everyones() || !changes.objects.is_empty() || changes.is_about(Topic::Files)
+            }
+
             Self::Object(name) => is_everyones() || changes.touches(name),
             Self::Topic(topic) => changes.is_about(*topic),
             Self::Answers => !changes.answers.is_empty(),

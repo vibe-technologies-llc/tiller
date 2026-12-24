@@ -7,8 +7,8 @@ use std::{collections::HashMap, time::Duration};
 
 use leptos::{prelude::*, task::spawn_local};
 use tiller_client::{
-    Action, Answer, CallId, CommandLine, Notice, Phase, PriceChange, Question, Reach, Session,
-    SessionError, SessionOptions, Ticket,
+    Action, Answer, CallId, CommandLine, Depth, FilePath, Notice, Phase, PriceChange, Question,
+    Reach, Session, SessionError, SessionOptions, Ticket,
 };
 use tiller_protocol::{
     Secret, WEBSOCKET_PATH,
@@ -229,6 +229,18 @@ impl Link {
         self.turn(|line| line.session.look_up_print(id));
     }
 
+    pub fn read_files(self, folder: &FilePath, depth: Depth) {
+        self.turn(|line| line.session.read_files(folder, depth));
+    }
+
+    pub fn look_into_folder(self, folder: &FilePath, depth: Depth) {
+        self.turn(|line| line.session.look_into_folder(folder, depth));
+    }
+
+    pub fn read_files_again(self) {
+        self.turn(|line| line.session.read_files_again());
+    }
+
     pub fn read_prices(self) {
         self.turn(|line| line.session.read_prices());
     }
@@ -241,6 +253,10 @@ impl Link {
         })
         .map_err(|notice| self.toasts.show(notice))
         .ok()
+    }
+
+    pub fn tell(self, notice: Notice) {
+        self.toasts.show(notice);
     }
 
     pub fn check_now(self) {

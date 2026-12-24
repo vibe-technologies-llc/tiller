@@ -8,7 +8,12 @@ use super::{
     cost::Till,
     weight::{Scales, Weight},
 };
-use crate::{Action, Session, Tone, calendar::day_and_time, format};
+use crate::{
+    Action, Section, Session, Tone,
+    calendar::day_and_time,
+    facts::{Facts, slicer_settings},
+    format,
+};
 
 const NOBODY_SIGNED_IN: &str = "Nobody signed in";
 const FILE_IS_GONE: &str = "The file is gone or was changed since";
@@ -27,14 +32,6 @@ pub struct AboutPrint {
     pub not_again: Option<&'static str>,
     pub deletion: Option<Action>,
 }
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Section {
-    pub title: &'static str,
-    pub facts: Vec<(String, String)>,
-}
-
-struct Facts(Vec<(String, String)>);
 
 impl AboutPrint {
     pub fn of(
@@ -58,7 +55,7 @@ impl AboutPrint {
             },
             Section {
                 title: "Settings",
-                facts: settings(print),
+                facts: slicer_settings(&print.details),
             },
             Section {
                 title: "File",
@@ -87,22 +84,6 @@ impl AboutPrint {
             }),
             not_again: (is_over && !print.is_file_there).then_some(FILE_IS_GONE),
             deletion: is_over.then(|| print.deletion()),
-        }
-    }
-}
-
-impl Facts {
-    fn new() -> Self {
-        Self(Vec::new())
-    }
-
-    fn add(&mut self, label: &str, value: impl Into<String>) {
-        self.0.push((label.to_owned(), value.into()));
-    }
-
-    fn add_if<T>(&mut self, label: &str, value: Option<T>, shown: impl FnOnce(T) -> String) {
-        if let Some(value) = value {
-            self.add(label, shown(value));
         }
     }
 }
@@ -197,39 +178,12 @@ fn filament(print: &PastPrint, scales: Scales, till: Option<Till>) -> Vec<(Strin
         format::length,
     );
     facts.add_if("It weighs", details.filament_weight_total, format::weight);
-    facts.add_if("Material", print.material(), |material| material);
-    facts.add_if("Filament", print.filament_name(), |name| name);
-    facts.add_if("Changes", details.filament_change_count, |count| {
-        count.to_string()
-    });
-    facts.0
-}
-
-fn settings(print: &PastPrint) -> Vec<(String, String)> {
-    let mut facts = Facts::new();
-    let details = &print.details;
-    let warmth = |celsius| format::target(Some(celsius));
-
-    facts.add_if("Nozzle, first layer", details.first_layer_extr_temp, warmth);
-    facts.add_if("Bed, first layer", details.first_layer_bed_temp, warmth);
-    facts.add_if("Chamber", details.chamber_temp, warmth);
-    facts.add_if("Layers", details.layer_count, |count| count.to_string());
-    facts.add_if("Layer height", details.layer_height, millimetres);
-    facts.add_if("First layer", details.first_layer_height, millimetres);
-    facts.add_if("Height", details.object_height, millimetres);
-    facts.add_if("Nozzle", details.nozzle_diameter, millimetres);
+    facts.add_the_material(details);
     facts.0
 }
 
 fn file(print: &PastPrint) -> Vec<(String, String)> {
     let mut facts = Facts::new();
-    let details = &print.details;
-    let printer = [&details.printer_model, &details.printer_variant]
-        .into_iter()
-        .flatten()
-        .cloned()
-        .collect::<Vec<_>>()
-        .join(", ");
 
     facts.add(
         "The file",
@@ -240,24 +194,8 @@ fn file(print: &PastPrint) -> Vec<(String, String)> {
         },
     );
     facts.add_if("Size", print.size, format::size);
-    facts.add_if(
-        "Slicer",
-        details.slicer.as_deref(),
-        |slicer| match &details.slicer_version {
-            Some(version) => format!("{slicer} {version}"),
-            None => slicer.to_owned(),
-        },
-    );
-    facts.add_if(
-        "Sliced for",
-        (!printer.is_empty()).then_some(printer),
-        |name| name,
-    );
+    facts.add_the_slicer(&print.details);
     facts.0
-}
-
-fn millimetres(length: f64) -> String {
-    format!("{} mm", format::position(length))
 }
 
 fn measured(field: &AuxiliaryField) -> (String, String) {

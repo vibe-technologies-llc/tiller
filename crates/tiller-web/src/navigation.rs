@@ -39,6 +39,7 @@ pub fn Navigation() -> impl IntoView {
                 icon: Some(page.into()),
                 does: MenuDeed::Go(Route::path_to(page)),
                 is_current: router.is_at(page),
+                refused: None,
             })
             .collect::<Vec<_>>()
     };

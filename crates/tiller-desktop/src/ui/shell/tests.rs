@@ -1,6 +1,7 @@
 mod assistant;
 mod console;
 mod dashboard;
+mod files;
 mod held_port;
 mod history;
 mod home_and_away;
@@ -714,9 +715,15 @@ fn a_refusal_is_told_in_klippers_words_and_piles_up_as_one(cx: &mut TestAppConte
 #[gpui::test]
 fn a_temperature_does_not_redraw_a_page_that_shows_none(cx: &mut TestAppContext) {
     let server = Server::start("ready", "standby");
+
+    server.keep("gcodes/benchy.gcode", "G28");
+
     let mut bench = Bench::live(cx, &server);
 
     bench.click("files");
+    bench.until("the folder is read", |bench| {
+        bench.shows("file benchy.gcode")
+    });
 
     let page = bench
         .window

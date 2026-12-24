@@ -1,4 +1,5 @@
 mod address;
+mod carry;
 mod connect;
 mod error;
 mod fetch;
@@ -19,6 +20,7 @@ mod vigil;
 
 pub use self::{
     address::Address,
+    carry::{Carry, Haul, Load},
     error::LinkError,
     fetch::{Errand, Fetch, Wanted},
     link::Link,

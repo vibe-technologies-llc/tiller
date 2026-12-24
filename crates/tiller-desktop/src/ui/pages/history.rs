@@ -5,20 +5,18 @@ mod print_list;
 mod prints;
 mod statistics;
 
-use std::time::Duration;
-
 use gpui::{
     AnyView, Context, Entity, IntoElement, Pixels, Point, Render, ScrollHandle, Subscription, Task,
     Window, div, prelude::*, px,
 };
-use tiller_client::{Day, HistoryBlank, Topic};
+use tiller_client::{HistoryBlank, Topic};
 
 pub use self::line::print_line;
 #[cfg(test)]
 pub use self::print_list::PrintList;
 use self::{about::About, print_list::Opened, prints::Prints, statistics::StatisticsPanel};
+use super::calendar::{on_every_new_day, today};
 use crate::{
-    clock::{seconds_east, since_the_epoch},
     connection::{Connection, Heard},
     ui::{
         controls::Controls,
@@ -28,7 +26,6 @@ use crate::{
 
 const TABS: [&str; 2] = ["Prints", "Statistics"];
 const GAP: f32 = 16.0;
-const BETWEEN_LOOKS_AT_THE_CALENDAR: Duration = Duration::from_secs(60);
 
 pub struct History {
     controls: Controls,
@@ -58,7 +55,7 @@ impl History {
             _opening: cx.subscribe_in(&list, window, |history, _, Opened(id), window, cx| {
                 history.open(id, window, cx);
             }),
-            _watching_the_calendar: Self::watch_the_calendar(cx),
+            _watching_the_calendar: on_every_new_day(cx, Self::look_again),
             controls,
             scroll,
             tab: 0,
@@ -69,38 +66,16 @@ impl History {
         }
     }
 
-    fn watch_the_calendar(cx: &mut Context<Self>) -> Task<()> {
-        let mut day = today();
+    fn look_again(&mut self, cx: &mut Context<Self>) {
+        self.prints.update(cx, Prints::look_again);
 
-        cx.spawn(async move |this, cx| {
-            loop {
-                cx.background_executor()
-                    .timer(BETWEEN_LOOKS_AT_THE_CALENDAR)
-                    .await;
+        if let Some(statistics) = &self.statistics {
+            statistics.update(cx, StatisticsPanel::look_again);
+        }
 
-                if day == today() {
-                    continue;
-                }
-
-                day = today();
-
-                let told = this.update(cx, |history, cx| {
-                    history.prints.update(cx, Prints::look_again);
-
-                    if let Some(statistics) = &history.statistics {
-                        statistics.update(cx, StatisticsPanel::look_again);
-                    }
-
-                    if let Some(about) = &history.about {
-                        about.update(cx, About::look_again);
-                    }
-                });
-
-                if told.is_err() {
-                    return;
-                }
-            }
-        })
+        if let Some(about) = &self.about {
+            about.update(cx, About::look_again);
+        }
     }
 
     fn open(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
@@ -168,10 +143,6 @@ impl Render for History {
             .child(tabs)
             .child(panel)
     }
-}
-
-fn today() -> Day {
-    Day::of(since_the_epoch(), seconds_east)
 }
 
 fn on_news<V: 'static>(

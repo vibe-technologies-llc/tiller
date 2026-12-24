@@ -1,6 +1,6 @@
 use std::{io, net::SocketAddr, time::Duration};
 
-use serde::Deserialize;
+use tiller_client::words_of_a_refusal;
 use tiller_protocol::Secret;
 use tokio::{
     io::{AsyncRead, AsyncWrite},
@@ -212,24 +212,11 @@ pub fn refusal(address: Address, refused: &Refusal<'_>) -> LinkError {
     }
 }
 
-#[derive(Deserialize)]
-struct Refused {
-    error: Reason,
-}
-
-#[derive(Deserialize)]
-struct Reason {
-    message: String,
-}
-
 fn refusal_through_cloudflare(address: Address, refused: &Refusal<'_>) -> LinkError {
-    let from_the_printer = serde_json::from_slice::<Refused>(refused.body).ok();
+    let from_the_printer = words_of_a_refusal(refused.body);
 
     match (refused.status, from_the_printer) {
-        (403 | 503, Some(refused)) => LinkError::DoorClosed {
-            address,
-            words: refused.error.message,
-        },
+        (403 | 503, Some(words)) => LinkError::DoorClosed { address, words },
 
         (401 | 300..=399, _) => LinkError::AsksToSignIn(address),
         (403, None) => LinkError::NotOnTheList(address),

@@ -1,8 +1,6 @@
-use std::{collections::HashMap, time::Duration};
-
 use gpui::{
-    AnyElement, Bounds, Context, Entity, EventEmitter, FocusHandle, IntoElement, Pixels, Render,
-    Role, ScrollHandle, Task, Window, canvas, div, point, prelude::*, px,
+    AnyElement, Context, Entity, EventEmitter, FocusHandle, IntoElement, Render, Role,
+    ScrollHandle, Window, div, prelude::*, px,
 };
 use tiller_client::{FoundPrints, InSight, PrintRow};
 
@@ -12,18 +10,17 @@ use crate::{
     connection::Connection,
     ui::{
         keys::{self, LIST},
-        parts::picture::Picture,
+        parts::{
+            pictures::{Pictured, Pictures},
+            viewport::{Viewport, pixels},
+        },
         skin::Skin,
     },
 };
 
 const NARROW: f32 = 720.0;
 const PICTURE_PIXELS: u32 = 112;
-const HEIGHT_BEFORE_IT_IS_MEASURED: f64 = 800.0;
 const PAGE: usize = 8;
-const PICTURES_AT_ONCE: usize = 4;
-const PICTURES_KEPT: usize = 60;
-const SCROLLING_RESTS: Duration = Duration::from_millis(120);
 
 pub struct Opened(pub String);
 
@@ -31,24 +28,16 @@ pub struct Reached(pub usize);
 
 pub struct PrintList {
     connection: Entity<Connection>,
-    scroll: ScrollHandle,
+    viewport: Viewport,
     found: FoundPrints,
     selected: Option<usize>,
-    place: Option<Place>,
-    pictures: HashMap<String, (String, Entity<Picture>)>,
-    fetching: Option<Task<()>>,
+    pictures: Pictures,
     reached: usize,
     focus: FocusHandle,
     #[cfg(test)]
     pub rows_drawn: usize,
     #[cfg(test)]
     pub times_drawn: usize,
-}
-
-#[derive(Clone, Copy, PartialEq)]
-struct Place {
-    below_the_top_of_the_page: Pixels,
-    width: Pixels,
 }
 
 impl EventEmitter<Opened> for PrintList {}
@@ -63,13 +52,11 @@ impl PrintList {
         cx: &mut Context<Self>,
     ) -> Self {
         Self {
+            pictures: Pictures::new(connection.clone()),
             connection,
-            scroll,
+            viewport: Viewport::new(scroll),
             found,
             selected: None,
-            place: None,
-            pictures: HashMap::new(),
-            fetching: None,
             reached: 0,
             focus: cx.focus_handle().tab_stop(true),
             #[cfg(test)]
@@ -95,41 +82,15 @@ impl PrintList {
     }
 
     fn is_narrow(&self) -> bool {
-        self.place.is_some_and(|place| place.width < px(NARROW))
+        self.viewport.is_narrower_than(NARROW)
+    }
+
+    fn row_height(&self) -> f32 {
+        if self.is_narrow() { NARROW_ROW } else { ROW }
     }
 
     fn sight(&self) -> InSight {
-        let row = f64::from(if self.is_narrow() { NARROW_ROW } else { ROW });
-
-        match self.place {
-            Some(place) => InSight {
-                row,
-                above: f64::from(f32::from(
-                    -self.scroll.offset().y - place.below_the_top_of_the_page,
-                )),
-                height: f64::from(f32::from(self.scroll.bounds().size.height)),
-            },
-
-            None => InSight {
-                row,
-                above: 0.0,
-                height: HEIGHT_BEFORE_IT_IS_MEASURED,
-            },
-        }
-    }
-
-    fn measured(&mut self, list: Bounds<Pixels>, cx: &mut Context<Self>) {
-        let place = Place {
-            below_the_top_of_the_page: list.top()
-                - self.scroll.bounds().top()
-                - self.scroll.offset().y,
-            width: list.size.width,
-        };
-
-        if self.place != Some(place) {
-            self.place = Some(place);
-            cx.notify();
-        }
+        self.viewport.sight(self.row_height())
     }
 
     fn select(&mut self, index: usize, cx: &mut Context<Self>) {
@@ -137,15 +98,8 @@ impl PrintList {
             return;
         };
         let index = index.min(last);
-        let sight = self.sight();
 
-        if let Some(above) = sight.above_to_show(index) {
-            let further = pixels(above - sight.above);
-            let offset = self.scroll.offset();
-
-            self.scroll.set_offset(point(offset.x, offset.y - further));
-        }
-
+        self.viewport.bring_into_sight(self.row_height(), index);
         self.selected = Some(index);
         cx.notify();
     }
@@ -168,43 +122,16 @@ impl PrintList {
     }
 
     fn fetch_what_is_missing(&mut self, rows: &[(usize, PrintRow)], cx: &mut Context<Self>) {
-        let is_fetched = |row: &PrintRow| {
-            let known = self.pictures.get(&row.id).map(|(path, _)| path);
-
-            known == row.picture.as_ref()
-        };
-        let missing: Vec<_> = rows
+        let rows: Vec<_> = rows
             .iter()
-            .filter(|(_, row)| !is_fetched(row))
-            .filter_map(|(_, row)| Some((row.id.clone(), row.picture.clone()?)))
-            .take(PICTURES_AT_ONCE)
+            .map(|(_, row)| Pictured {
+                id: row.id.clone(),
+                path: row.picture.clone(),
+            })
             .collect();
 
-        self.fetching = (!missing.is_empty()).then(|| {
-            cx.spawn(async move |this, cx| {
-                cx.background_executor().timer(SCROLLING_RESTS).await;
-
-                let _the_list_may_be_gone = this.update(cx, |list, cx| {
-                    for (id, path) in missing {
-                        let connection = list.connection.clone();
-                        let wanted = path.clone();
-
-                        let picture = cx.new(|cx| {
-                            Picture::new(connection, move |_| Some(wanted.clone()), cx).small()
-                        });
-
-                        list.pictures.insert(id, (path, picture));
-                    }
-
-                    cx.notify();
-                });
-            })
-        });
-
-        if self.pictures.len() > PICTURES_KEPT {
-            self.pictures
-                .retain(|id, _| rows.iter().any(|(_, row)| row.id == *id));
-        }
+        self.pictures
+            .fetch_what_is_missing(&rows, |list: &mut Self| &mut list.pictures, cx);
     }
 
     fn rows_in_sight(&self, cx: &Context<Self>) -> Vec<(usize, PrintRow)> {
@@ -238,10 +165,7 @@ impl PrintList {
         let is_selected = self.selected == Some(index);
         let selector = format!("print {}", row.id);
 
-        let picture = match self.pictures.get(&row.id) {
-            Some((_, picture)) => picture.clone().into_any_element(),
-            None => Picture::nothing_yet(skin),
-        };
+        let picture = self.pictures.of(&row.id, skin);
 
         div()
             .id(gpui::SharedString::from(row.id.clone()))
@@ -267,11 +191,6 @@ impl PrintList {
             .child(print_line(row, picture, is_narrow, skin))
             .into_any_element()
     }
-}
-
-#[allow(clippy::cast_possible_truncation)]
-fn pixels(length: f64) -> Pixels {
-    px(length as f32)
 }
 
 impl Render for PrintList {
@@ -302,20 +221,7 @@ impl Render for PrintList {
             .iter()
             .map(|(index, row)| self.row(*index, row, is_reached_by_keyboard, skin, cx))
             .collect();
-        let list = cx.weak_entity();
-        let measure = canvas(
-            move |bounds, window, cx| {
-                let list = list.clone();
-
-                window.defer(cx, move |_, cx| {
-                    let _the_list_may_be_gone =
-                        list.update(cx, |list, cx| list.measured(bounds, cx));
-                });
-            },
-            |_, (), _, _| {},
-        )
-        .absolute()
-        .size_full();
+        let measure = Viewport::measuring(cx, |list: &mut Self| &mut list.viewport);
 
         div()
             .id("prints")

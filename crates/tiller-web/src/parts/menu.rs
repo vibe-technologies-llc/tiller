@@ -11,12 +11,15 @@ use super::{
     icon::{Glyph, Icon},
 };
 
+const ROOM_AT_THE_EDGE: f64 = 8.0;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MenuItem {
     pub label: String,
     pub icon: Option<Icon>,
     pub does: MenuDeed,
     pub is_current: bool,
+    pub refused: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -51,6 +54,13 @@ struct Sheet {
     whole: NodeRef<html::Div>,
     button: NodeRef<html::Button>,
     list: NodeRef<html::Div>,
+    opener: StoredValue<Option<HtmlElement>, LocalStorage>,
+}
+
+#[derive(Clone, Copy)]
+pub struct Popup {
+    sheet: Sheet,
+    place: RwSignal<(i32, i32)>,
 }
 
 impl Sheet {
@@ -60,6 +70,7 @@ impl Sheet {
             whole: NodeRef::new(),
             button: NodeRef::new(),
             list: NodeRef::new(),
+            opener: StoredValue::new_local(None),
         }
     }
 
@@ -74,6 +85,8 @@ impl Sheet {
 
         if let Some(button) = self.button.get_untracked() {
             let _it_is_only_focus = button.focus();
+        } else if let Some(opener) = self.opener.get_value() {
+            let _it_is_only_focus = opener.focus();
         }
     }
 
@@ -83,6 +96,22 @@ impl Sheet {
         self.whole
             .get_untracked()
             .is_some_and(|whole| whole.contains(node.as_ref()))
+    }
+
+    fn close_on_a_press_outside(self) {
+        let outside = window_event_listener(ev::pointerdown, move |event| {
+            if !self.holds(event.target()) {
+                self.close();
+            }
+        });
+
+        on_cleanup(move || outside.remove());
+    }
+
+    fn leave(self, event: &FocusEvent) {
+        if event.related_target().is_some() && !self.holds(event.related_target()) {
+            self.close();
+        }
     }
 
     fn focus_the_first_item(self) {
@@ -124,6 +153,98 @@ impl Sheet {
     }
 }
 
+impl Default for Popup {
+    fn default() -> Self {
+        Self {
+            sheet: Sheet::new(),
+            place: RwSignal::new((0, 0)),
+        }
+    }
+}
+
+impl Popup {
+    pub fn open(self, place: (i32, i32), opener: Option<HtmlElement>) {
+        self.sheet.opener.set_value(opener);
+        self.place.set(place);
+        self.sheet.is_open.set(true);
+    }
+
+    pub fn is_open(self) -> bool {
+        self.sheet.is_open.get()
+    }
+
+    fn fit_into_the_window(self) {
+        let Some(list) = self.sheet.list.get() else {
+            return;
+        };
+        let size = |value: Result<wasm_bindgen::JsValue, _>| {
+            value.ok().and_then(|value| value.as_f64()).unwrap_or(0.0)
+        };
+
+        let sheet = list.get_bounding_client_rect();
+        let room = (
+            size(window().inner_width()) - sheet.width() - ROOM_AT_THE_EDGE,
+            size(window().inner_height()) - sheet.height() - ROOM_AT_THE_EDGE,
+        );
+        let (left, top) = self.place.get();
+        let fitting = |wanted: i32, room: f64| f64::from(wanted).min(room).max(ROOM_AT_THE_EDGE);
+
+        let style = format!(
+            "left:{}px;top:{}px",
+            fitting(left, room.0),
+            fitting(top, room.1)
+        );
+
+        let _it_stays_where_it_was = list.set_attribute("style", &style);
+    }
+}
+
+#[component]
+pub fn PopupMenu(
+    popup: Popup,
+    #[prop(into)] label: Signal<String>,
+    #[prop(into)] items: Signal<Vec<MenuItem>>,
+    #[prop(into)] on_choose: Callback<usize>,
+) -> impl IntoView {
+    let sheet = popup.sheet;
+
+    Effect::new(move |_| {
+        popup.fit_into_the_window();
+        sheet.focus_the_first_item();
+    });
+    sheet.close_on_a_press_outside();
+
+    move || {
+        popup.is_open().then(|| {
+            let entries = items
+                .get()
+                .into_iter()
+                .map(|item| view! { <Entry item sheet on_choose=Some(on_choose) /> })
+                .collect_view();
+
+            view! {
+                <div
+                    node_ref=sheet.whole
+                    on:keydown=move |event| {
+                        event.stop_propagation();
+                        sheet.take_key(&event);
+                    }
+                    on:focusout=move |event| sheet.leave(&event)
+                >
+                    <div
+                        class="menu-list popup"
+                        role="menu"
+                        aria-label=label
+                        node_ref=sheet.list
+                    >
+                        {entries}
+                    </div>
+                </div>
+            }
+        })
+    }
+}
+
 #[component]
 pub fn Menu(
     #[prop(into)] label: Signal<String>,
@@ -139,19 +260,7 @@ pub fn Menu(
 
     Effect::new(move |_| sheet.focus_the_first_item());
 
-    let outside = window_event_listener(ev::pointerdown, move |event| {
-        if !sheet.holds(event.target()) {
-            sheet.close();
-        }
-    });
-
-    on_cleanup(move || outside.remove());
-
-    let on_leave = move |event: FocusEvent| {
-        if event.related_target().is_some() && !sheet.holds(event.related_target()) {
-            sheet.close();
-        }
-    };
+    sheet.close_on_a_press_outside();
 
     let list = move || {
         is_open.get().then(|| {
@@ -180,7 +289,7 @@ pub fn Menu(
             class="menu"
             node_ref=sheet.whole
             on:keydown=move |event| sheet.take_key(&event)
-            on:focusout=on_leave
+            on:focusout=move |event| sheet.leave(&event)
         >
             <button
                 type="button"
@@ -202,8 +311,15 @@ pub fn Menu(
 fn Entry(item: MenuItem, sheet: Sheet, on_choose: Option<Callback<usize>>) -> impl IntoView {
     let inside = view! {
         {item.icon.map(|icon| view! { <Glyph icon /> })}
-        <span>{item.label}</span>
+        <span class="menu-words">
+            {item.label}
+            {item
+                .refused
+                .clone()
+                .map(|reason| view! { <span class="menu-reason">{reason}</span> })}
+        </span>
     };
+    let is_refused = item.refused.is_some();
     let current = item.is_current.then_some("true");
 
     match item.does {
@@ -228,7 +344,11 @@ fn Entry(item: MenuItem, sheet: Sheet, on_choose: Option<Callback<usize>>) -> im
                 role="menuitem"
                 tabindex="-1"
                 aria-current=current
+                aria-disabled=is_refused.then_some("true")
                 on:click=move |_| {
+                    if is_refused {
+                        return;
+                    }
                     sheet.close_and_return();
                     if let Some(on_choose) = on_choose {
                         on_choose.run(index);

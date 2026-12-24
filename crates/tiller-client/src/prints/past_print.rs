@@ -7,15 +7,13 @@ use tiller_protocol::calls::{
 };
 
 use super::Outcome;
-use crate::{Action, picture, prices::key_of, printer::file_name};
+use crate::{Action, material, picture, prices::key_of, printer::file_name};
 
 const MODIFIED: &str = "modified";
 const SIZE: &str = "size";
 const TRUSTED_WITHOUT_A_NAME: &str = "_TRUSTED_USER_";
 const HOLDER_OF_THE_KEY: &str = "_API_KEY_USER_";
 const AN_APP_WITH_THE_KEY: &str = "An app with the API key";
-const BETWEEN_NAMES: [char; 2] = [';', ','];
-const AROUND_NAMES: [char; 4] = ['[', ']', '"', ' '];
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct PastPrint {
@@ -50,15 +48,11 @@ impl PastPrint {
     }
 
     pub fn material(&self) -> Option<String> {
-        let mut used: Vec<_> = self.used().into_iter().map(|(kind, _)| kind).collect();
-
-        used.sort_by_cached_key(|kind| (key_of(kind), *kind));
-        used.dedup_by_key(|kind| key_of(kind));
-        (!used.is_empty()).then(|| used.join(" + "))
+        material::kinds(&self.details)
     }
 
     pub(crate) fn materials(&self) -> BTreeMap<String, Option<f64>> {
-        let used = self.used();
+        let used = material::used(&self.details);
         let whole: Option<f64> = used.iter().map(|(_, weight)| *weight).sum();
 
         let mut shares = BTreeMap::new();
@@ -77,30 +71,8 @@ impl PastPrint {
         shares
     }
 
-    fn used(&self) -> Vec<(&str, Option<f64>)> {
-        let kinds = names_in(self.details.filament_type.as_deref().unwrap_or_default());
-        let weights = self.details.filament_weights.as_deref().unwrap_or_default();
-
-        let tells_what_was_used =
-            weights.len() == kinds.len() && weights.iter().any(|weight| *weight > 0.0);
-
-        if !tells_what_was_used {
-            return kinds.into_iter().map(|kind| (kind, None)).collect();
-        }
-
-        kinds
-            .into_iter()
-            .zip(weights)
-            .filter(|(_, weight)| **weight > 0.0)
-            .map(|(kind, weight)| (kind, Some(*weight)))
-            .collect()
-    }
-
     pub fn filament_name(&self) -> Option<String> {
-        let mut names = names_in(self.details.filament_name.as_deref()?);
-
-        names.dedup();
-        (!names.is_empty()).then(|| names.join(", "))
+        material::names(&self.details)
     }
 
     pub fn picture(&self, pixels: u32) -> Option<String> {
@@ -172,21 +144,6 @@ fn starter(user: String) -> Option<String> {
         HOLDER_OF_THE_KEY => Some(AN_APP_WITH_THE_KEY.to_owned()),
         _ => Some(user),
     }
-}
-
-fn names_in(text: &str) -> Vec<&str> {
-    let is_a_list = text.starts_with('[');
-    let parts: Vec<_> = if is_a_list {
-        text.split("\",").collect()
-    } else {
-        text.split(BETWEEN_NAMES).collect()
-    };
-
-    parts
-        .into_iter()
-        .map(|name| name.trim_matches(AROUND_NAMES))
-        .filter(|name| !name.is_empty())
-        .collect()
 }
 
 fn span(seconds: f64) -> Duration {

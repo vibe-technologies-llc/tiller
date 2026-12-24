@@ -12,6 +12,8 @@ mod console;
 mod credential;
 mod dial;
 mod error;
+mod facts;
+mod files;
 pub mod format;
 mod history;
 mod hold;
@@ -22,6 +24,8 @@ mod lamp;
 mod likeness;
 mod macro_form;
 mod macro_list;
+mod material;
+mod natural;
 mod notice;
 mod notices;
 mod one_shot;
@@ -35,6 +39,8 @@ mod printer;
 mod prints;
 mod readiness;
 mod recognition;
+mod refusal;
+mod reply;
 mod scale;
 mod session;
 mod shared_reason;
@@ -70,6 +76,12 @@ pub use self::{
     credential::Credential,
     dial::Dial,
     error::{CloudflareError, SessionError},
+    facts::Section,
+    files::{
+        AboutFile, Depth, Download, FileBlank, FileCell, FileColumn, FileDeed, FileItem, FileKind,
+        FileLayout, FileOrder, FilePath, FileRow, FileSearch, FileWork, Files, FoundFiles, Jump,
+        OfferedDeed, Selection, ShownTransfer, ShownUpload, Upload, UploadId, UploadStage, Uploads,
+    },
     history::{Reading, TemperatureHistory},
     hold::Hold,
     icon::Icon,
@@ -94,10 +106,11 @@ pub use self::{
     },
     prints::{
         AboutPrint, Ending, Figure, FoundPrints, HistoryBlank, LookedUp, Outcome, PastPrint,
-        PrintHistory, PrintOrder, PrintRow, PrintSearch, Ranked, Reach, Section, Statistics,
+        PrintHistory, PrintOrder, PrintRow, PrintSearch, Ranked, Reach, Statistics,
     },
     readiness::Readiness,
     recognition::{Recognition, Verdict},
+    refusal::words_of_a_refusal,
     scale::{Misfit, Scale},
     session::{Known, Phase, Remembered, Session},
     shared_reason::shared_reason,

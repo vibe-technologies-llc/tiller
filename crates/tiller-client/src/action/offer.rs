@@ -54,6 +54,18 @@ pub enum Reason {
     NotAboveZero,
     NotANumber,
     UnfitText(String),
+    BeingPrinted(String),
+    ReadOnly,
+    NoSuchFile(String),
+    NameTaken(String),
+    SameName,
+    UnfitName(String),
+    AlreadyThere(String),
+    IntoItself(String),
+    FolderNotRead(String),
+    NothingChosen,
+    NotPrintable(String),
+    NoQueue,
 }
 
 impl Offer {
@@ -159,6 +171,31 @@ impl fmt::Display for Reason {
             }
 
             Self::NotFound(name) => return write!(formatter, "The printer has no {name}"),
+
+            Self::ReadOnly => "The server lets nobody change this folder",
+            Self::SameName => "That is its name already",
+            Self::NothingChosen => "Nothing is chosen",
+            Self::NoQueue => "This server keeps no queue",
+            Self::UnfitName(name) if name.is_empty() => "It needs a name",
+
+            Self::BeingPrinted(name) => return write!(formatter, "{name} is being printed"),
+            Self::NoSuchFile(name) => return write!(formatter, "{name} is not there anymore"),
+            Self::NameTaken(name) => return write!(formatter, "There is a {name} here already"),
+            Self::UnfitName(name) => return write!(formatter, "{name:?} cannot be a name"),
+            Self::AlreadyThere(name) => return write!(formatter, "{name} is there already"),
+
+            Self::IntoItself(name) => {
+                return write!(formatter, "{name} cannot go into itself");
+            }
+
+            Self::FolderNotRead(name) => {
+                return write!(formatter, "What is in {name} is not known yet");
+            }
+
+            Self::NotPrintable(name) => {
+                return write!(formatter, "{name} is no file Klipper prints");
+            }
+
             Self::UnfitText(text) if text.is_empty() => "Nothing was given",
 
             Self::UnfitText(text) => {

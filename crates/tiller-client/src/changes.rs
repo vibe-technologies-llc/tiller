@@ -17,6 +17,7 @@ pub enum Topic {
     Temperatures,
     Console,
     Prints,
+    Files,
     Ways,
     Power,
 }

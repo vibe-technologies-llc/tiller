@@ -15,7 +15,7 @@ pub use self::{
     effect::Effect,
     offer::{Offer, Question, Reason},
 };
-use crate::{Channel, LightColor, Phase, Printer, format, printer::file_name};
+use crate::{Channel, FileWork, LightColor, Phase, Printer, format, printer::file_name};
 
 const MILLIMETRES_A_MINUTE: f64 = 60.0;
 const FULL_FAN: f64 = 255.0;
@@ -80,6 +80,7 @@ pub enum Action {
         id: String,
         name: String,
     },
+    Files(FileWork),
     RestartKlipper,
     RestartFirmware,
     CallOffPower,
@@ -115,6 +116,7 @@ pub(crate) enum Order {
     Start { file: String },
     DeletePrint { id: String },
     SaveConfig(SaveConfig),
+    Files(FileWork),
     RestartKlipper,
     RestartFirmware,
     CallOffPower,
@@ -187,6 +189,7 @@ impl Action {
             Self::Start { .. } => "Print".to_owned(),
             Self::ExcludeObject { .. } => "Leave out".to_owned(),
             Self::DeletePrint { .. } => "Delete entry".to_owned(),
+            Self::Files(work) => work.label().to_owned(),
             Self::RestartKlipper => "Restart Klipper".to_owned(),
             Self::RestartFirmware => "Restart firmware".to_owned(),
             Self::CallOffPower => "Call it off".to_owned(),
@@ -225,6 +228,7 @@ impl Action {
             Self::KeepZOffset => Order::SaveConfig(keep_z_offset(printer)?),
 
             Self::DeletePrint { id, .. } => Order::DeletePrint { id: id.clone() },
+            Self::Files(work) => Order::Files(work.clone()),
 
             Self::Start { file } => Order::Start {
                 file: script::checked_file(file)?,
@@ -298,14 +302,9 @@ impl Action {
             return Ok(());
         }
 
-        match phase {
-            Phase::Offline => return Err(Reason::NotConnected),
-            Phase::Refused => return Err(Reason::RefusedByServer),
-            Phase::Opening => return Err(Reason::StillReading),
-            Phase::Waiting | Phase::Live => {}
-        }
+        server_listens(phase)?;
 
-        if matches!(self, Self::DeletePrint { .. }) {
+        if matches!(self, Self::DeletePrint { .. } | Self::Files(_)) {
             return Ok(());
         }
 
@@ -402,6 +401,7 @@ impl Action {
             Self::EmergencyStop
             | Self::CallOffPower
             | Self::DeletePrint { .. }
+            | Self::Files(_)
             | Self::SetTemperature { .. }
             | Self::SetFan { .. }
             | Self::SetPin { .. }
@@ -483,6 +483,15 @@ impl Action {
             yes: yes.to_owned(),
             no: no.to_owned(),
         })
+    }
+}
+
+pub(crate) fn server_listens(phase: Phase) -> Result<(), Reason> {
+    match phase {
+        Phase::Offline => Err(Reason::NotConnected),
+        Phase::Refused => Err(Reason::RefusedByServer),
+        Phase::Opening => Err(Reason::StillReading),
+        Phase::Waiting | Phase::Live => Ok(()),
     }
 }
 

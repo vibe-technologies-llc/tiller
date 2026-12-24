@@ -61,6 +61,14 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
 - **A list of thousands draws the rows in sight only**, at places worked out by `InSight`, in the page's own scroll. `Pane` is
   that scroll: a page takes it from the context to follow it and to come back to its place.
 - **`HistoryView` outlives the page of the history**, so going back from a print finds the tab, the search and the place.
+- **The address is the open folder**, `/files/gcodes/parts/`, and without the slash at its end a file's own page. A folder
+  written without it is put right in place (`go_instead`), so going back does not meet it again. `FilesView` keeps the search, the selection and the
+  place in each folder.
+- **`UploadDesk` lives as long as the app**, so an upload goes on while another page is open. It sends with `XMLHttpRequest`, the one that
+  tells its progress, and asks for a one-shot token right before where there is a login. A download is a link with such a token.
+- **Files dropped anywhere on the page go into the open folder**, and rows are dragged onto a folder or a crumb. The
+  two are told apart by what is dragged (`dropped.rs`). The place that shows it stays below the header with the stop.
+- **The files' columns and order are in `localStorage`** (`browser/kept.rs`), as `FileLayout::written`, which reads what it does not know as the usual.
 - **Tests run natively**, over `Link::over(session)`, which has no socket: the bench takes the frames and answers them. The
   clock of the browser is `browser/still_clock.rs` there.
 - **The dashboard has two columns from 1200 px**, as in the desktop app: the print, what tunes it, the outputs and the
@@ -84,7 +92,7 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
 - **The rows of the macros all stay in the page**, `hidden` while folded away or not found, so what was typed into one is
   still there after a search.
 - **Links are plain `<a href>`.** `Router` catches the clicks it can serve and leaves modified ones to the browser.
-  It is ours because ten pages, one of them with a page for each print (`/history/ID`), do not need `leptos_router`.
+  It is ours because ten pages, one of them with a page for each print (`/history/ID`) and one with a page for each file, do not need `leptos_router`.
 - **Dialogs are drawn into `#dialogs`**, and what lies in `.behind-dialogs` turns `inert`, which keeps focus in.
   The header stays outside both: the emergency stop works over an open question. A dialog focuses its safe
   answer and gives focus back to what opened it.

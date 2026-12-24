@@ -50,7 +50,15 @@ Every page is built this way.
   shown and drops the one left.
 - **A list of thousands in the page's own scroll** (`history/print_list.rs`) draws the rows `InSight` names, at places of
   their own in an element of the full height, and is one tab stop with the keys of `LIST`. It has no entity for each row.
-  Its pictures are fetched a few at a time, only once scrolling rests, and the ones far away are dropped.
+  `Viewport` measures it against the page and scrolls to a row, and `Pictures` fetches pictures a few at a time, only once
+  scrolling rests, and drops the ones far away. The files (`files/list.rs`) are the same list with a selection.
+- **`FilesDesk` outlives the page of the files**: the open folder, and `Sending`, which uploads one after another and downloads
+  through `Carry`. Its question about a name that is taken waits until no other dialog is open; closed without an answer, the
+  file is not sent. `Over` draws what is being sent and the place for a drop, over the page and below the header.
+- **The list of the files gives its focus to what stands in for it** while a folder is read or empty, or gpui would
+  hand it to the window and the keys would be lost. Its keys are the context `FILES` beside `LIST`; Backspace goes up.
+- **A `Menu` opens at its button or, with `open_at`, at any place**, as for a right click. An item that is off tells why.
+- **A ring around a row is a child laid over it**, not a border, which would shift what is in the row.
 - **A page that shows nothing of the printer's objects follows the topics alone**: the history hears `Topic::Prints` and
   `Topic::Phase`. `a_temperature_does_not_draw_the_history_again` holds it.
 - **The console fills the page and scrolls inside**, unlike the others. `ConsoleDesk` keeps its draft and filters over a change of
@@ -109,7 +117,7 @@ Every page is built this way.
 
 # What is remembered
 
-- `tiller/desktop.toml` in the platform's configuration folder, with a `version`, now 4. A new shape raises it and reads the
+- `tiller/desktop.toml` in the platform's configuration folder, with a `version`, now 5. A new shape raises it and reads the
   older ones; `a_file_of_the_first_version_is_read_whole_and_written_back_the_same` stays.
 - **A file that is newer or cannot be read is never written over.** The app says so and works without remembering.
 - No password, token or API key goes into it, only `has_key` and `has_pass` for a printer whose key or sign-in at Cloudflare the

@@ -10,7 +10,10 @@ pub struct Effect {
 
 impl Session {
     pub fn effect(&self, action: &Action) -> Result<Effect, Reason> {
-        action.effect(self.phase(), self.printer())
+        match action {
+            Action::Files(work) => work.effect(self),
+            _ => action.effect(self.phase(), self.printer()),
+        }
     }
 }
 

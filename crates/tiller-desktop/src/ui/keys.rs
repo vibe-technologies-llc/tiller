@@ -4,6 +4,7 @@ pub const TEXT_FIELD: &str = "TextField";
 pub const NUMBER_FIELD: &str = "NumberField";
 pub const MENU: &str = "Menu";
 pub const LIST: &str = "List";
+pub const FILES: &str = "Files";
 pub const LOG: &str = "Log";
 pub const COMMAND_LINE: &str = "CommandLine";
 pub const DIALOG: &str = "Dialog";
@@ -56,6 +57,23 @@ actions!(
     ]
 );
 
+actions!(
+    files,
+    [
+        ExtendUp,
+        ExtendDown,
+        ExtendPageUp,
+        ExtendPageDown,
+        ExtendToFirst,
+        ExtendToLast,
+        Toggle,
+        Rename,
+        Delete,
+        OpenMenu,
+        GoUp
+    ]
+);
+
 struct Chords {
     quit: &'static str,
     select_all: &'static str,
@@ -70,6 +88,7 @@ struct Chords {
     select_word_right: &'static str,
     delete_word_back: &'static str,
     delete_word_forward: &'static str,
+    delete_file: &'static str,
 }
 
 const ON_A_MAC: Chords = Chords {
@@ -86,6 +105,7 @@ const ON_A_MAC: Chords = Chords {
     select_word_right: "alt-shift-right",
     delete_word_back: "alt-backspace",
     delete_word_forward: "alt-delete",
+    delete_file: "cmd-backspace",
 };
 
 const ELSEWHERE: Chords = Chords {
@@ -102,6 +122,7 @@ const ELSEWHERE: Chords = Chords {
     select_word_right: "ctrl-shift-right",
     delete_word_back: "ctrl-backspace",
     delete_word_forward: "ctrl-delete",
+    delete_file: "delete",
 };
 
 pub fn is_the_stop_key(keystroke: &Keystroke) -> bool {
@@ -156,11 +177,32 @@ pub fn bind_keys(cx: &mut App) {
         ]);
     }
 
+    cx.bind_keys(among_files(&chords));
     cx.bind_keys(typing(&chords));
 
     if is_mac {
         cx.bind_keys(typing_on_a_mac());
     }
+}
+
+fn among_files(chords: &Chords) -> Vec<KeyBinding> {
+    let inside = Some(FILES);
+
+    vec![
+        KeyBinding::new("shift-up", ExtendUp, inside),
+        KeyBinding::new("shift-down", ExtendDown, inside),
+        KeyBinding::new("shift-pageup", ExtendPageUp, inside),
+        KeyBinding::new("shift-pagedown", ExtendPageDown, inside),
+        KeyBinding::new("shift-home", ExtendToFirst, inside),
+        KeyBinding::new("shift-end", ExtendToLast, inside),
+        KeyBinding::new("space", Toggle, inside),
+        KeyBinding::new(ESCAPE, Dismiss, inside),
+        KeyBinding::new("f2", Rename, inside),
+        KeyBinding::new(chords.delete_file, Delete, inside),
+        KeyBinding::new("shift-f10", OpenMenu, inside),
+        KeyBinding::new("backspace", GoUp, inside),
+        KeyBinding::new(chords.select_all, SelectAll, inside),
+    ]
 }
 
 fn typing(chords: &Chords) -> Vec<KeyBinding> {

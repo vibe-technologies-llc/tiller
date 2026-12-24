@@ -38,7 +38,7 @@ pub struct Server {
 struct Printer {
     klippy: &'static str,
     status: Value,
-    refusal: Option<&'static str>,
+    refusal: Option<(&'static str, &'static str)>,
     host: Option<&'static str>,
     forces_logins: bool,
     sign_ins: usize,
@@ -221,6 +221,11 @@ impl Printer {
                     {"family": "ipv4", "address": "192.168.1.20", "is_link_local": false}
                 ]
             }}}}),
+
+            "server.files.roots" | "server.files.get_directory" | "server.files.move" => {
+                self.answer_about_files(method, &request["params"])
+            }
+
             "server.files.list" => self.listed(request["params"]["root"].as_str().unwrap()),
 
             "access.oneshot_token" => {
@@ -239,7 +244,7 @@ impl Printer {
         };
 
         match self.refusal {
-            Some(words) if method == "printer.gcode.script" => json!({
+            Some((refused, words)) if method == refused => json!({
                 "jsonrpc": "2.0",
                 "id": request["id"],
                 "error": {"code": 400, "message": words}
@@ -283,6 +288,67 @@ impl Printer {
             self.refused_pictures += 1;
             false
         }
+    }
+
+    fn answer_about_files(&mut self, method: &str, params: &Value) -> Value {
+        let place = |name: &str| params[name].as_str().unwrap();
+
+        match method {
+            "server.files.roots" => json!([
+                {"name": "gcodes", "path": "/data/gcodes", "permissions": "rw"},
+                {"name": "config", "path": "/data/config", "permissions": "rw"}
+            ]),
+
+            "server.files.get_directory" => self.folder(place("path")),
+
+            _ => {
+                let text = self.files.remove(place("source")).unwrap_or_default();
+
+                self.files.insert(place("dest").to_owned(), text);
+                json!("ok")
+            }
+        }
+    }
+
+    fn folder(&self, path: &str) -> Value {
+        let mut folders = BTreeMap::new();
+        let mut files = Vec::new();
+
+        for (name, text) in &self.files {
+            let inside = name
+                .strip_prefix(path)
+                .and_then(|rest| rest.strip_prefix('/'));
+
+            match inside.map(|rest| rest.split_once('/').ok_or(rest)) {
+                None => {}
+
+                Some(Ok((folder, _))) => {
+                    folders.insert(
+                        folder,
+                        json!({
+                            "dirname": folder,
+                            "modified": self.changed_at,
+                            "size": 40,
+                            "permissions": "rw"
+                        }),
+                    );
+                }
+
+                Some(Err(file)) => files.push(json!({
+                    "filename": file,
+                    "modified": self.changed_at,
+                    "size": text.len(),
+                    "permissions": "rw"
+                })),
+            }
+        }
+
+        json!({
+            "dirs": folders.into_values().collect::<Vec<_>>(),
+            "files": files,
+            "disk_usage": {"total": 3_000_000, "used": 1_000_000, "free": 2_000_000},
+            "root_info": {"name": path.split('/').next(), "permissions": "rw"}
+        })
     }
 
     fn listed(&self, root: &str) -> Value {
@@ -484,7 +550,11 @@ impl Server {
     }
 
     pub fn refuse_scripts(&self, words: &'static str) {
-        self.printer.lock().refusal = Some(words);
+        self.refuse("printer.gcode.script", words);
+    }
+
+    pub fn refuse(&self, method: &'static str, words: &'static str) {
+        self.printer.lock().refusal = Some((method, words));
     }
 
     pub fn report(&self, status: &Value) {

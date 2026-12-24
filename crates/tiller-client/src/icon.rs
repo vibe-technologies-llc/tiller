@@ -57,6 +57,12 @@ icons! {
     Maximise = "maximise",
     Restore = "restore",
     Assistant = "assistant",
+    Upload = "upload",
+    Download = "download",
+    NewFolder = "new-folder",
+    MoveTo = "move-to",
+    File = "file",
+    Deeds = "deeds",
 }
 
 impl From<Page> for Icon {

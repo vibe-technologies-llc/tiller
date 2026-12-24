@@ -9,9 +9,8 @@ mod search;
 mod statistics;
 mod weight;
 
-pub(crate) use self::history::Heard as HeardOfPrints;
 pub use self::{
-    about::{AboutPrint, Section},
+    about::AboutPrint,
     blank::HistoryBlank,
     history::{LookedUp, PrintHistory, Reach},
     outcome::{Ending, Outcome},

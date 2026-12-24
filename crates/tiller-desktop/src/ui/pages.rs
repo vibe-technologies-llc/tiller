@@ -1,6 +1,9 @@
+mod calendar;
 mod console;
 mod dashboard;
+mod files;
 mod history;
+mod sections;
 mod settings;
 
 use gpui::{
@@ -12,13 +15,16 @@ use tiller_client::Page;
 #[cfg(test)]
 pub use self::dashboard::Draws;
 #[cfg(test)]
+pub use self::files::FileList;
+#[cfg(test)]
 pub use self::history::PrintList;
 pub use self::{
     console::Console,
     dashboard::Dashboard,
+    files::{Files, file_line, picture_of, transfer_line},
     history::{History, print_line},
 };
-use self::{console::ConsoleDesk, settings::Settings};
+use self::{console::ConsoleDesk, files::FilesDesk, settings::Settings};
 use crate::{
     assistant::Assistant,
     desk::Desk,
@@ -34,6 +40,7 @@ const WIDEST: f32 = 1360.0;
 
 enum Built {
     Dashboard(Entity<Dashboard>),
+    Files(Entity<Files>),
     History(Entity<History>),
     Console(Entity<Console>),
     Settings(Entity<Settings>),
@@ -45,6 +52,7 @@ pub struct PageArea {
     controls: Option<Controls>,
     page: Option<Built>,
     console_desk: ConsoleDesk,
+    files_desk: Option<FilesDesk>,
     desk: Entity<Desk>,
     assistant: Entity<Assistant>,
     scroll: ScrollHandle,
@@ -57,6 +65,7 @@ impl Built {
     fn view(&self) -> AnyView {
         match self {
             Self::Dashboard(dashboard) => dashboard.clone().into(),
+            Self::Files(files) => files.clone().into(),
             Self::History(history) => history.clone().into(),
             Self::Console(console) => console.clone().into(),
             Self::Settings(settings) => settings.clone().into(),
@@ -95,6 +104,9 @@ impl PageArea {
             },
             banner,
             parts,
+            files_desk: controls
+                .as_ref()
+                .map(|controls| FilesDesk::new(controls, window, cx)),
             controls,
             page: None,
             console_desk: ConsoleDesk::default(),
@@ -110,31 +122,42 @@ impl PageArea {
     }
 
     fn build(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.page = match (self.shown, &self.controls) {
-            (Shown::Page(Page::Dashboard), Some(controls)) => {
-                Some(Built::Dashboard(cx.new(|cx| Dashboard::new(controls, cx))))
-            }
+        self.page =
+            match (self.shown, &self.controls) {
+                (Shown::Page(Page::Dashboard), Some(controls)) => {
+                    Some(Built::Dashboard(cx.new(|cx| Dashboard::new(controls, cx))))
+                }
 
-            (Shown::Page(Page::History), Some(controls)) => {
-                Some(Built::History(cx.new(|cx| {
-                    History::new(controls.clone(), self.scroll.clone(), window, cx)
-                })))
-            }
+                (Shown::Page(Page::Files), Some(controls)) => {
+                    self.files_desk.as_ref().map(|files_desk| {
+                        let scroll = self.scroll.clone();
 
-            (Shown::Page(Page::Console), Some(controls)) => {
-                let desk = self.console_desk.clone();
+                        Built::Files(cx.new(|cx| {
+                            Files::new(controls, &self.desk, files_desk, scroll, window, cx)
+                        }))
+                    })
+                }
 
-                Some(Built::Console(
-                    cx.new(|cx| Console::new(controls, desk, window, cx)),
-                ))
-            }
+                (Shown::Page(Page::History), Some(controls)) => {
+                    Some(Built::History(cx.new(|cx| {
+                        History::new(controls.clone(), self.scroll.clone(), window, cx)
+                    })))
+                }
 
-            (Shown::Page(Page::Settings), _) => Some(Built::Settings(
-                cx.new(|cx| Settings::new(&self.desk, &self.assistant, cx)),
-            )),
+                (Shown::Page(Page::Console), Some(controls)) => {
+                    let desk = self.console_desk.clone();
 
-            _ => None,
-        };
+                    Some(Built::Console(
+                        cx.new(|cx| Console::new(controls, desk, window, cx)),
+                    ))
+                }
+
+                (Shown::Page(Page::Settings), _) => Some(Built::Settings(
+                    cx.new(|cx| Settings::new(&self.desk, &self.assistant, cx)),
+                )),
+
+                _ => None,
+            };
     }
 
     #[cfg(test)]
@@ -154,6 +177,19 @@ impl PageArea {
     }
 
     #[cfg(test)]
+    pub fn files(&self) -> Option<&Entity<Files>> {
+        match &self.page {
+            Some(Built::Files(files)) => Some(files),
+            _ => None,
+        }
+    }
+
+    #[cfg(test)]
+    pub fn files_desk(&self) -> Option<&FilesDesk> {
+        self.files_desk.as_ref()
+    }
+
+    #[cfg(test)]
     pub fn history(&self) -> Option<&Entity<History>> {
         match &self.page {
             Some(Built::History(history)) => Some(history),
@@ -163,7 +199,7 @@ impl PageArea {
 }
 
 impl Render for PageArea {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         #[cfg(test)]
         {
             self.times_drawn += 1;
@@ -183,6 +219,11 @@ impl Render for PageArea {
             _ => None,
         };
 
+        let over = match &self.page {
+            Some(Built::Files(files)) => Some(files.read(cx).over().clone()),
+            _ => None,
+        };
+
         let inside = div()
             .flex()
             .flex_col()
@@ -191,12 +232,10 @@ impl Render for PageArea {
             .max_w(px(WIDEST))
             .p(px(24.0))
             .children(self.banner.clone())
-            .map(|inside| {
-                if matches!(self.page, Some(Built::Console(_))) {
-                    inside.min_h_full()
-                } else {
-                    inside.child(title(words).pb(px(20.0)))
-                }
+            .map(|inside| match self.page {
+                Some(Built::Console(_)) => inside.min_h_full(),
+                Some(Built::Files(_)) => inside,
+                _ => inside.child(title(words).pb(px(20.0))),
             })
             .children(self.page.as_ref().map(Built::view))
             .children(empty)
@@ -215,6 +254,7 @@ impl Render for PageArea {
                     .overflow_y_scroll()
                     .child(inside),
             )
+            .children(over)
             .child(Scrollbar::new("page-scrollbar", &self.scroll))
     }
 }

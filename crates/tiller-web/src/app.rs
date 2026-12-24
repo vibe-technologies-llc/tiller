@@ -1,4 +1,5 @@
 use leptos::prelude::*;
+use tiller_client::Page;
 
 use crate::{
     banner::Banner,
@@ -7,7 +8,7 @@ use crate::{
     header::Header,
     link::{Feed, Link},
     navigation::Navigation,
-    pages::{self, Desk, HistoryView, NoSuchPage, PrintPage},
+    pages::{self, Desk, FilePage, FilesView, HistoryView, NoSuchPage, PrintPage, UploadDesk},
     pane::Pane,
     parts::{
         dialog::{LAYER_ID, OpenDialogs, PAGE_ID},
@@ -33,6 +34,8 @@ pub fn App() -> impl IntoView {
     provide_context(toasts);
     provide_context(pane);
     provide_context(HistoryView::new());
+    provide_context(FilesView::new());
+    provide_context(UploadDesk::new(link).goes_on_by_itself());
     provide_context(Controls::new(link));
     provide_context(Desk::default());
 
@@ -51,6 +54,11 @@ pub fn App() -> impl IntoView {
         pane.scroll_to(0);
     });
 
+    let shown = Memo::new(move |_| match router.route() {
+        Route::Folder(_) => Route::Page(Page::Files),
+        route => route,
+    });
+
     view! {
         <div class="shell" style=move || theme.read().css_variables()>
             <Header printer_name />
@@ -65,7 +73,7 @@ pub fn App() -> impl IntoView {
                 >
                     <div class="page-inside">
                         <Banner printer_name />
-                        {move || content(router.route())}
+                        {move || content(shown.get())}
                     </div>
                 </main>
             </div>
@@ -80,8 +88,10 @@ fn content(route: Route) -> AnyView {
     match route {
         Route::Page(page) => pages::view(page),
         Route::Print(id) => view! { <PrintPage id /> }.into_any(),
+        Route::File(path) => view! { <FilePage path /> }.into_any(),
         #[cfg(debug_assertions)]
         Route::Parts => view! { <crate::showcase::Showcase /> }.into_any(),
+        Route::Folder(_) => pages::view(Page::Files),
         Route::Unknown => view! { <NoSuchPage /> }.into_any(),
     }
 }

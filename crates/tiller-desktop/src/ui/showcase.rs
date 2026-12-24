@@ -1,3 +1,5 @@
+mod files;
+
 use gpui::{
     AnyElement, App, Context, Entity, FocusHandle, IntoElement, Render, Window, div, prelude::*, px,
 };
@@ -149,6 +151,9 @@ impl Showcase {
                 vec![
                     item("Rename").icon(Icon::Pencil),
                     item("Move").current(true),
+                    item("Print")
+                        .icon(Icon::Printer)
+                        .refused(Some("Not during a print")),
                     item("Delete").icon(Icon::Bin).starting_a_group(),
                 ],
                 cx,
@@ -644,6 +649,7 @@ impl Render for Showcase {
             )
             .child(self.statistics())
             .child(prints(skin))
+            .child(files::files(skin))
             .child(self.console(cx))
             .child(progresses())
             .child(icons(skin))

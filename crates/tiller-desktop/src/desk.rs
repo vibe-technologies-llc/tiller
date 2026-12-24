@@ -8,7 +8,9 @@ use std::{
 };
 
 use gpui::{App, AppContext as _, Context, Entity, EventEmitter, Subscription, Task};
-use tiller_client::{CloudflarePass, Credential, Notice, Page, Place, SigningIn, Topic, format};
+use tiller_client::{
+    CloudflarePass, Credential, FileLayout, Notice, Page, Place, SigningIn, Topic, format,
+};
 use tiller_link::{Address, LinkError, PassNews};
 
 use crate::{
@@ -457,6 +459,20 @@ impl Desk {
             self.save(cx);
         }
 
+        cx.notify();
+    }
+
+    pub fn files_layout(&self) -> &FileLayout {
+        &self.memory.preferences.files
+    }
+
+    pub fn change_the_files_layout(
+        &mut self,
+        change: impl FnOnce(&mut FileLayout),
+        cx: &mut Context<Self>,
+    ) {
+        change(&mut self.memory.preferences.files);
+        self.save(cx);
         cx.notify();
     }
 

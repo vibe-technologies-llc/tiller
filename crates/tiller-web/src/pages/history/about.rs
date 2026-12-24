@@ -129,7 +129,7 @@ fn Everything(about: AboutPrint) -> impl IntoView {
 }
 
 #[component]
-fn Facts(section: Section) -> impl IntoView {
+pub fn Facts(section: Section) -> impl IntoView {
     let facts = section
         .facts
         .into_iter()

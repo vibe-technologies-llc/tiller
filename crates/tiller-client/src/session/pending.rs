@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use crate::ticket::Settle;
+use crate::{files::FileReading, ticket::Settle};
 
 pub enum Pending {
     Caller(Box<dyn Settle>),
@@ -15,6 +15,10 @@ pub enum Pending {
     PriceWrite {
         takes_away: bool,
         caller: Box<dyn Settle>,
+    },
+    FileTask {
+        batch: i64,
+        about: String,
     },
 }
 
@@ -41,13 +45,14 @@ pub enum Step {
     OnePrint,
     Prices,
     WaitingPower,
+    Files(FileReading),
 }
 
 impl Step {
     fn is_about_klipper(&self) -> bool {
         !matches!(
             self,
-            Self::Prints | Self::PrintTotals | Self::OnePrint | Self::Prices
+            Self::Prints | Self::PrintTotals | Self::OnePrint | Self::Prices | Self::Files(_)
         )
     }
 }

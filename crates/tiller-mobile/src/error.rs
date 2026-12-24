@@ -19,4 +19,6 @@ pub enum MobileError {
     NotANumber,
     #[error("Nothing lies between {lowest} and {highest}.")]
     NotAScale { lowest: f64, highest: f64 },
+    #[error("The phone apps have no files page yet, so “{label}” does nothing here.")]
+    FilesNotBuilt { label: String },
 }

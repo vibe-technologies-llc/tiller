@@ -6,14 +6,14 @@ use httparse::{EMPTY_HEADER, Response, Status};
 use tiller_client::Post;
 use tiller_protocol::Secret;
 use tokio::{
-    io::{AsyncReadExt as _, AsyncWriteExt as _},
+    io::{AsyncRead, AsyncReadExt as _, AsyncWriteExt as _},
     runtime::Builder,
     time::timeout,
 };
 
 use crate::{
     Address, LinkError,
-    connect::{Refusal, SIGN_OF_CLOUDFLARE, Wire, refusal, wire},
+    connect::{Refusal, SIGN_OF_CLOUDFLARE, refusal, wire},
     trust::Trust,
 };
 
@@ -150,12 +150,18 @@ pub struct Answered {
     pub body: Vec<u8>,
 }
 
-struct Head {
-    status: u16,
-    location: Option<String>,
-    is_from_cloudflare: bool,
+pub struct Head {
+    pub status: u16,
+    pub location: Option<String>,
+    pub is_from_cloudflare: bool,
     body_starts_at: usize,
-    length: Option<u64>,
+    pub length: Option<u64>,
+}
+
+impl Head {
+    pub fn is_success(&self) -> bool {
+        matches!(self.status, OK | CREATED)
+    }
 }
 
 struct Portion {
@@ -269,10 +275,6 @@ impl Request<'_> {
         let (address, path) = (self.address, self.path);
         let is_fit = |text: &str| text.bytes().all(|byte| matches!(byte, b' '..=b'~'));
 
-        if !path.starts_with('/') || !path.bytes().all(|byte| byte.is_ascii_graphic()) {
-            return Err(nothing_there(address, path));
-        }
-
         let (method, own_heads, body) = match self.errand {
             Errand::Whole => ("GET", String::new(), &[][..]),
 
@@ -291,27 +293,42 @@ impl Request<'_> {
             ),
         };
 
-        let mut written = format!(
-            "{method} {}{path} HTTP/1.0\r\nHost: {}\r\nUser-Agent: {USER_AGENT}\r\nAccept: */*\r\n\
-             {own_heads}Connection: close\r\n",
-            address.prefix(),
-            address.authority(),
-        );
-
-        if let Some(pass) = self.pass {
-            written.push_str("Authorization: Bearer ");
-            written.push_str(pass.reveal());
-            written.push_str("\r\n");
-        }
-
-        written.push_str("\r\n");
+        let written = beginning(address, method, path, &own_heads, self.pass)?;
 
         Ok([written.as_bytes(), body].concat())
     }
 }
 
-async fn read_the_head(
-    wire: &mut Box<dyn Wire>,
+pub fn beginning(
+    address: &Address,
+    method: &str,
+    path: &str,
+    own_heads: &str,
+    pass: Option<&Secret>,
+) -> Result<String, LinkError> {
+    if !path.starts_with('/') || !path.bytes().all(|byte| byte.is_ascii_graphic()) {
+        return Err(nothing_there(address, path));
+    }
+
+    let mut written = format!(
+        "{method} {}{path} HTTP/1.0\r\nHost: {}\r\nUser-Agent: {USER_AGENT}\r\nAccept: */*\r\n\
+         {own_heads}Connection: close\r\n",
+        address.prefix(),
+        address.authority(),
+    );
+
+    if let Some(pass) = pass {
+        written.push_str("Authorization: Bearer ");
+        written.push_str(pass.reveal());
+        written.push_str("\r\n");
+    }
+
+    written.push_str("\r\n");
+    Ok(written)
+}
+
+pub async fn read_the_head(
+    wire: &mut (impl AsyncRead + Unpin),
     address: &Address,
 ) -> Result<(Head, Vec<u8>), LinkError> {
     let mut read = Vec::new();
@@ -383,7 +400,7 @@ fn understand(read: &[u8], address: &Address) -> Result<Option<Head>, LinkError>
     }))
 }
 
-fn nothing_there(address: &Address, path: &str) -> LinkError {
+pub fn nothing_there(address: &Address, path: &str) -> LinkError {
     LinkError::NothingThere {
         address: address.clone(),
         path: path

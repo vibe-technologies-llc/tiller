@@ -2,7 +2,8 @@ use std::rc::Rc;
 
 use gpui::{
     Anchor, AnyElement, App, Bounds, Context, FocusHandle, IntoElement, MouseDownEvent, Pixels,
-    Render, Role, SharedString, Window, anchored, canvas, deferred, div, point, prelude::*, px,
+    Point, Render, Role, SharedString, Size, Window, anchored, canvas, deferred, div, point,
+    prelude::*, px,
 };
 
 use crate::ui::{
@@ -23,6 +24,7 @@ pub struct MenuItem {
     icon: Option<Icon>,
     is_current: bool,
     starts_a_group: bool,
+    refused: Option<SharedString>,
     on_choose: OnChoose,
 }
 
@@ -31,6 +33,7 @@ pub enum Trigger {
     #[default]
     Button,
     Bare,
+    Nowhere,
 }
 
 pub struct Menu {
@@ -41,6 +44,7 @@ pub struct Menu {
     reached: Option<usize>,
     is_open: bool,
     focus: FocusHandle,
+    opened_from: Option<FocusHandle>,
     inside: FocusHandle,
     bounds: Bounds<Pixels>,
 }
@@ -55,6 +59,7 @@ impl MenuItem {
             icon: None,
             is_current: false,
             starts_a_group: false,
+            refused: None,
             on_choose: Rc::new(on_choose),
         }
     }
@@ -68,6 +73,13 @@ impl MenuItem {
 
     pub fn current(self, is_current: bool) -> Self {
         Self { is_current, ..self }
+    }
+
+    pub fn refused(self, reason: Option<impl Into<SharedString>>) -> Self {
+        Self {
+            refused: reason.map(Into::into),
+            ..self
+        }
     }
 
     pub fn starting_a_group(self) -> Self {
@@ -102,9 +114,32 @@ impl Menu {
             reached: None,
             is_open: false,
             focus: cx.focus_handle().tab_stop(true),
+            opened_from: None,
             inside,
             bounds: Bounds::default(),
         }
+    }
+
+    pub fn without_a_button(
+        label: impl Into<SharedString>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let no_face = |_: &mut Window, _: &mut App| gpui::Empty.into_any_element();
+
+        Self::new(label, Trigger::Nowhere, no_face, window, cx)
+    }
+
+    pub fn open_at(
+        &mut self,
+        place: Point<Pixels>,
+        opened_from: &FocusHandle,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.bounds = Bounds::new(place, Size::default());
+        self.opened_from = Some(opened_from.clone());
+        self.show(window, cx);
     }
 
     pub fn offer(&mut self, items: Vec<MenuItem>, cx: &mut Context<Self>) {
@@ -117,22 +152,26 @@ impl Menu {
         if self.is_open {
             self.close(window, cx);
         } else {
-            self.is_open = true;
-            self.reached = window
-                .last_input_was_keyboard()
-                .then(|| self.items.iter().position(|item| item.is_current))
-                .map(Option::unwrap_or_default);
-
-            window.focus(&self.inside, cx);
-            cx.notify();
+            self.show(window, cx);
         }
+    }
+
+    fn show(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.is_open = true;
+        self.reached = window
+            .last_input_was_keyboard()
+            .then(|| self.items.iter().position(|item| item.is_current))
+            .map(Option::unwrap_or_default);
+
+        window.focus(&self.inside, cx);
+        cx.notify();
     }
 
     fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.is_open = false;
 
         if self.inside.is_focused(window) {
-            window.focus(&self.focus, cx);
+            window.focus(self.opened_from.as_ref().unwrap_or(&self.focus), cx);
         }
 
         cx.notify();
@@ -142,6 +181,10 @@ impl Menu {
         let Some(item) = self.items.get(index).cloned() else {
             return;
         };
+
+        if item.refused.is_some() {
+            return;
+        }
 
         self.close(window, cx);
         window.defer(cx, move |window, cx| (item.on_choose)(window, cx));
@@ -160,56 +203,81 @@ impl Menu {
         cx.notify();
     }
 
-    fn list(&self, skin: Skin, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let items = self.items.iter().enumerate().map(|(index, item)| {
-            let is_reached = self.reached == Some(index);
-            let selector = item.label.to_string();
-
+    fn row(
+        &self,
+        index: usize,
+        item: &MenuItem,
+        skin: Skin,
+        cx: &Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let is_reached = self.reached == Some(index);
+        let selector = item.label.to_string();
+        let spoken = match &item.refused {
+            Some(reason) => format!("{}. {reason}", item.label).into(),
+            None => item.label.clone(),
+        };
+        let is_offered = item.refused.is_none();
+        let reason = item.refused.clone().map(|reason| {
             div()
-                .when(item.starts_a_group, |group| {
-                    group
-                        .mt(px(4.0))
-                        .pt(px(4.0))
-                        .border_t_1()
-                        .border_color(skin.border)
-                })
-                .child(
-                    div()
-                        .id(index)
-                        .debug_selector(|| selector)
-                        .role(Role::MenuItem)
-                        .aria_label(item.label.clone())
-                        .aria_selected(item.is_current)
-                        .flex()
-                        .items_center()
-                        .gap(px(12.0))
-                        .h(px(40.0))
-                        .px(px(12.0))
-                        .rounded(px(5.0))
-                        .cursor_pointer()
-                        .text_color(if item.is_current {
-                            skin.accent
-                        } else {
-                            skin.text
-                        })
-                        .when(is_reached, |row| row.bg(skin.hover))
-                        .hover(|row| row.bg(skin.hover))
-                        .on_click(cx.listener(move |menu, _, window, cx| {
-                            menu.choose(index, window, cx);
-                        }))
-                        .children(item.icon.map(Glyph::new))
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .truncate()
-                                .child(item.label.clone()),
-                        )
-                        .when(item.is_current, |row| {
-                            row.child(Glyph::new(Icon::Check).size(px(16.0)))
-                        }),
-                )
+                .truncate()
+                .text_size(px(12.0))
+                .line_height(px(16.0))
+                .child(reason)
         });
+
+        div()
+            .when(item.starts_a_group, |group| {
+                group
+                    .mt(px(4.0))
+                    .pt(px(4.0))
+                    .border_t_1()
+                    .border_color(skin.border)
+            })
+            .child(
+                div()
+                    .id(index)
+                    .debug_selector(|| selector)
+                    .role(Role::MenuItem)
+                    .aria_label(spoken)
+                    .aria_selected(item.is_current)
+                    .flex()
+                    .items_center()
+                    .gap(px(12.0))
+                    .min_h(px(40.0))
+                    .py(px(4.0))
+                    .px(px(12.0))
+                    .rounded(px(5.0))
+                    .when(is_offered, Styled::cursor_pointer)
+                    .text_color(match (is_offered, item.is_current) {
+                        (false, _) => skin.muted,
+                        (true, true) => skin.accent,
+                        (true, false) => skin.text,
+                    })
+                    .when(is_reached, |row| row.bg(skin.hover))
+                    .hover(|row| row.bg(skin.hover))
+                    .on_click(cx.listener(move |menu, _, window, cx| {
+                        menu.choose(index, window, cx);
+                    }))
+                    .children(item.icon.map(Glyph::new))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .child(div().truncate().child(item.label.clone()))
+                            .children(reason),
+                    )
+                    .when(item.is_current, |row| {
+                        row.child(Glyph::new(Icon::Check).size(px(16.0)))
+                    }),
+            )
+    }
+
+    fn list(&self, skin: Skin, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let items = self
+            .items
+            .iter()
+            .enumerate()
+            .map(|(index, item)| self.row(index, item, skin, cx));
 
         let panel = div()
             .id("items")
@@ -266,6 +334,11 @@ impl Render for Menu {
         let skin = Skin::of(cx);
         let face = (self.draw_face)(window, cx);
         let list = self.is_open.then(|| self.list(skin, cx));
+
+        if self.trigger == Trigger::Nowhere {
+            return div().children(list).into_any_element();
+        }
+
         let menu = cx.entity();
         let selector = self.label.to_string();
 
@@ -304,5 +377,6 @@ impl Render for Menu {
             .child(measure)
             .child(face)
             .children(list)
+            .into_any_element()
     }
 }

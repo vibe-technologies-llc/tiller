@@ -1,0 +1,99 @@
+use std::rc::Rc;
+
+use gpui::{App, Entity, Window};
+use tiller_client::{Action, FileDeed, FilePath};
+
+use super::{
+    forms::{ask_for_a_new_name, ask_where_to},
+    sending::Sending,
+};
+use crate::{
+    connection::{Answer, Outcome},
+    ui::controls::Controls,
+};
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Became {
+    Gone,
+    Renamed(FilePath),
+}
+
+pub type OnDone = Rc<dyn Fn(Became, &mut Window, &mut App)>;
+
+#[derive(Clone)]
+pub struct Deeds {
+    pub controls: Controls,
+    pub sending: Entity<Sending>,
+    pub shows_hidden: bool,
+}
+
+impl Deeds {
+    pub fn does(
+        &self,
+        deed: FileDeed,
+        paths: Vec<FilePath>,
+        on_done: OnDone,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let Some(first) = paths.first().cloned() else {
+            return;
+        };
+
+        match deed {
+            FileDeed::Rename => ask_for_a_new_name(&self.controls, first, on_done, window, cx),
+            FileDeed::Move => ask_where_to(self, paths, on_done, window, cx),
+            FileDeed::Download => self.sending.update(cx, |_, cx| Sending::fetch(first, cx)),
+            FileDeed::Select => {}
+
+            FileDeed::Print | FileDeed::Enqueue | FileDeed::Delete => {
+                let action = self
+                    .controls
+                    .connection
+                    .read(cx)
+                    .read(|session| deed.action(session, &paths));
+
+                if let Some(action) = action {
+                    let on_answer = move |outcome, window: &mut Window, cx: &mut App| {
+                        if outcome == Outcome::Done && deed == FileDeed::Delete {
+                            on_done(Became::Gone, window, cx);
+                        }
+                    };
+
+                    press(&self.controls, &action, on_answer, window, cx);
+                }
+            }
+        }
+    }
+}
+
+pub fn press(
+    controls: &Controls,
+    action: &Action,
+    on_answer: impl FnOnce(Outcome, &mut Window, &mut App) + 'static,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let (told, sent) = async_channel::bounded::<Answer>(1);
+
+    window
+        .spawn(cx, async move |cx| {
+            let Ok(answer) = sent.recv().await else {
+                return;
+            };
+            let Ok(outcome) = answer.recv().await else {
+                return;
+            };
+
+            let _the_window_may_be_gone = cx.update(|window, cx| on_answer(outcome, window, cx));
+        })
+        .detach();
+    controls.press(
+        action,
+        move |answer, _| {
+            let _sent_only_once = told.try_send(answer);
+        },
+        window,
+        cx,
+    );
+}

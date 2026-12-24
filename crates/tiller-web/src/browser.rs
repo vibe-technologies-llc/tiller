@@ -4,18 +4,30 @@ mod clock;
 #[path = "browser/still_clock.rs"]
 mod clock;
 mod door;
+#[cfg(not(test))]
+mod kept;
+#[cfg(test)]
+#[path = "browser/kept_nowhere.rs"]
+mod kept;
 mod once;
+#[cfg(not(test))]
+mod post;
+#[cfg(test)]
+#[path = "browser/pretend_post.rs"]
+mod post;
 
 use std::time::Duration;
 
 use leptos::prelude::*;
 use wasm_bindgen::{JsCast as _, closure::Closure};
-use web_sys::{Element, ResizeObserver, js_sys::Math};
+use web_sys::{Element, HtmlAnchorElement, ResizeObserver, js_sys::Math};
 
 pub use self::{
     clock::{seconds_east, since_the_epoch, uptime, wake_after},
     door::ask_at_the_door,
+    kept::{keep_the_layout, layout_as_kept},
     once::{forget_loading_again, has_loaded_again, remember_loading_again},
+    post::{Parcel, Posting},
 };
 
 const SECOND: Duration = Duration::from_secs(1);
@@ -35,6 +47,19 @@ pub fn hostname() -> String {
 
 pub fn load_again() {
     let _the_browser_decides = location().reload();
+}
+
+pub fn download(address: &str, name: &str) {
+    let link = document()
+        .create_element("a")
+        .ok()
+        .and_then(|link| link.dyn_into::<HtmlAnchorElement>().ok());
+
+    if let Some(link) = link {
+        link.set_href(address);
+        link.set_download(name);
+        link.click();
+    }
 }
 
 pub fn socket_url(path: &str) -> String {

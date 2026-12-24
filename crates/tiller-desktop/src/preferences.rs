@@ -1,12 +1,12 @@
 use std::path::Path;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
-use tiller_client::{Likeness, Page};
+use tiller_client::{FileLayout, Likeness, Page};
 use tiller_link::{Address, LinkError};
 
 use crate::error::DesktopError;
 
-const SUPPORTED: u32 = 4;
+const SUPPORTED: u32 = 5;
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 pub struct Preferences {
@@ -22,6 +22,8 @@ pub struct Preferences {
     pub window: Option<WindowSize>,
     #[serde(default, skip_serializing_if = "is_false")]
     pub assistant: bool,
+    #[serde(default, skip_serializing_if = "is_usual")]
+    pub files: FileLayout,
     #[serde(default)]
     pub printers: Vec<SavedPrinter>,
 }
@@ -197,6 +199,10 @@ fn is_false(flag: &bool) -> bool {
     !flag
 }
 
+fn is_usual(layout: &FileLayout) -> bool {
+    *layout == FileLayout::default()
+}
+
 fn page_of_a_slug<'de, D: Deserializer<'de>>(source: D) -> Result<Page, D::Error> {
     let slug = String::deserialize(source)?;
 
@@ -210,6 +216,8 @@ fn slug_of_a_page<S: Serializer>(page: &Page, target: S) -> Result<S::Ok, S::Err
 
 #[cfg(test)]
 mod tests {
+    use tiller_client::{FileColumn, FilePath};
+
     use super::*;
 
     const FIRST_VERSION: &str = r#"
@@ -308,6 +316,25 @@ address = "https://prints.example/voron"
     }
 
     #[test]
+    fn a_file_of_the_fourth_version_shows_files_as_usual_and_a_choice_of_columns_is_kept() {
+        let mut preferences = read(&FIRST_VERSION.replace("version = 1", "version = 4")).unwrap();
+
+        assert_eq!(preferences.files, FileLayout::default());
+        assert!(!preferences.write().unwrap().contains("[files]"));
+
+        preferences.files.show(FileColumn::Size, false);
+        preferences
+            .files
+            .sort_by(&FilePath::gcodes(), Some(FileColumn::Time));
+        preferences.files.shows_hidden = true;
+
+        let written = preferences.write().unwrap();
+
+        assert!(written.starts_with("version = 5\n"));
+        assert_eq!(read(&written).unwrap(), preferences);
+    }
+
+    #[test]
     fn what_is_missing_or_unknown_falls_back_without_losing_the_printers() {
         let sparse = read(
             "version = 1\npage = \"telescope\"\n[[printers]]\nname = \"A\"\naddress = \"a.local\"\n",
@@ -321,10 +348,10 @@ address = "https://prints.example/voron"
     #[test]
     fn a_newer_file_and_one_that_is_not_ours_are_told_apart() {
         assert!(matches!(
-            read("version = 5\n[[printers]]\nname = 4\n"),
+            read("version = 6\n[[printers]]\nname = 4\n"),
             Err(DesktopError::NewerSettings {
-                found: 5,
-                supported: 4,
+                found: 6,
+                supported: 5,
                 ..
             })
         ));

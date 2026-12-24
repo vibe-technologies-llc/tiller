@@ -36,6 +36,17 @@ impl Pane {
         }
     }
 
+    pub fn bring_into_sight(self, list: &Element, row: f64, index: usize) {
+        let sight = self.sight_of(list, row);
+
+        if let Some(above) = sight.above_to_show(index)
+            && let Some(node) = self.node.get_untracked()
+        {
+            #[allow(clippy::cast_possible_truncation)]
+            node.set_scroll_top(node.scroll_top() + (above - sight.above).round() as i32);
+        }
+    }
+
     pub fn take_the_focus(self) {
         if let Some(node) = self.node.get_untracked() {
             let _it_is_only_focus = node.focus();

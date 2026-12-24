@@ -1,0 +1,366 @@
+mod form;
+mod landed;
+
+use std::{
+    fs::File,
+    io::{self, Read as _},
+    path::{Path, PathBuf},
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering},
+    },
+    thread,
+    time::Duration,
+};
+
+use async_channel::{Receiver, Sender, bounded};
+use futures_util::future::{Either, select};
+use tiller_client::words_of_a_refusal;
+use tiller_protocol::Secret;
+use tokio::{
+    io::{AsyncRead, AsyncReadExt as _, AsyncWrite, AsyncWriteExt as _, split},
+    runtime::Builder,
+    time::timeout,
+};
+
+use self::{form::Form, landed::Landed};
+use crate::{
+    Address, LinkError,
+    connect::{Refusal, Wire, refusal, wire},
+    fetch::{Head, beginning, nothing_there, read_the_head},
+    trust::Trust,
+};
+
+const THREAD_NAME: &str = "tiller-carry";
+const PIECE: usize = 64 * 1024;
+const LARGEST_REFUSAL: usize = 64 * 1024;
+const AFTER_A_BROKEN_PIPE: Duration = Duration::from_secs(2);
+
+#[derive(Clone)]
+pub struct Haul {
+    pub address: Address,
+    pub path: String,
+    pub pass: Option<Secret>,
+    pub load: Load,
+    pub silence: Duration,
+    pub answers_within: Duration,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Load {
+    Upload {
+        file: PathBuf,
+        name: String,
+        fields: Vec<(&'static str, String)>,
+    },
+    Download {
+        into: PathBuf,
+    },
+}
+
+pub struct Carry {
+    moved: Arc<AtomicU64>,
+    answered: Receiver<Result<(), LinkError>>,
+}
+
+struct Porter<'a> {
+    haul: &'a Haul,
+    moved: &'a AtomicU64,
+}
+
+impl Carry {
+    pub fn start(haul: Haul) -> Result<Self, LinkError> {
+        let trust = Trust::in_public_authorities()?;
+        let runtime = Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .map_err(LinkError::RuntimeNotStarted)?;
+        let (answer, answered) = bounded(1);
+        let moved = Arc::new(AtomicU64::new(0));
+        let counted = Arc::clone(&moved);
+
+        thread::Builder::new()
+            .name(THREAD_NAME.to_owned())
+            .spawn(move || {
+                runtime.block_on(carry_while_wanted(&haul, &trust, &counted, &answer));
+                runtime.shutdown_background();
+            })
+            .map_err(LinkError::ThreadNotStarted)?;
+
+        Ok(Self { moved, answered })
+    }
+
+    pub fn moved(&self) -> u64 {
+        self.moved.load(Ordering::Relaxed)
+    }
+
+    pub async fn finish(&self) -> Result<(), LinkError> {
+        self.answered
+            .recv()
+            .await
+            .unwrap_or_else(|_| Err(LinkError::ServerLeft))
+    }
+}
+
+async fn carry_while_wanted(
+    haul: &Haul,
+    trust: &Trust,
+    moved: &AtomicU64,
+    answer: &Sender<Result<(), LinkError>>,
+) {
+    let porter = Porter { haul, moved };
+    let carried = Box::pin(porter.carry(trust));
+    let given_up = Box::pin(answer.closed());
+
+    if let Either::Left((carried, _)) = select(carried, given_up).await {
+        let _nobody_waits_any_more = answer.try_send(carried);
+    }
+}
+
+impl Porter<'_> {
+    async fn carry(&self, trust: &Trust) -> Result<(), LinkError> {
+        match &self.haul.load {
+            Load::Upload { file, name, fields } => {
+                let form = Form::new(name, fields)?;
+
+                self.upload(file, &form, trust).await
+            }
+
+            Load::Download { into } => self.download(into, trust).await,
+        }
+    }
+
+    async fn wire(&self, trust: &Trust) -> Result<Box<dyn Wire>, LinkError> {
+        self.within(
+            self.haul.silence,
+            wire(&self.haul.address, trust, self.haul.silence),
+        )
+        .await?
+    }
+
+    async fn upload(&self, path: &Path, form: &Form, trust: &Trust) -> Result<(), LinkError> {
+        let not_read = |source| LinkError::FileNotRead {
+            file: path.to_owned(),
+            source,
+        };
+        let mut file = File::open(path).map_err(not_read)?;
+
+        let size = file.metadata().map_err(not_read)?.len();
+        let head = beginning(
+            &self.haul.address,
+            "POST",
+            &self.haul.path,
+            &format!(
+                "Content-Type: {}\r\nContent-Length: {}\r\n",
+                form.kind(),
+                form.length_around() + size
+            ),
+            self.haul.pass.as_ref(),
+        )?;
+
+        let (mut reading, mut writing) = split(self.wire(trust).await?);
+        let answer = Box::pin(read_the_head(&mut reading, &self.haul.address));
+        let sent = Box::pin(async {
+            self.write(&mut writing, head.as_bytes()).await?;
+            self.write(&mut writing, form.before()).await?;
+            self.write_the_file(&mut writing, &mut file, size, path)
+                .await?;
+            self.write(&mut writing, form.after()).await
+        });
+
+        let (head, begun) = match select(answer, sent).await {
+            Either::Left((answer, _)) => answer?,
+
+            Either::Right((Ok(()), answer)) => {
+                self.within(self.haul.answers_within, answer).await??
+            }
+
+            Either::Right((Err(broke @ LinkError::Unreachable { .. }), answer)) => {
+                match timeout(AFTER_A_BROKEN_PIPE, answer).await {
+                    Ok(Ok(refused)) => refused,
+                    Ok(Err(_)) | Err(_) => return Err(broke),
+                }
+            }
+
+            Either::Right((Err(problem), _)) => return Err(problem),
+        };
+
+        if head.is_success() {
+            Ok(())
+        } else {
+            Err(self.refused(&head, begun, &mut reading).await)
+        }
+    }
+
+    async fn write_the_file(
+        &self,
+        wire: &mut (impl AsyncWrite + Unpin),
+        file: &mut File,
+        size: u64,
+        path: &Path,
+    ) -> Result<(), LinkError> {
+        let mut piece = vec![0; PIECE];
+        let mut left = size;
+
+        while left > 0 {
+            let room = usize::try_from(left).unwrap_or(PIECE).min(PIECE);
+            let read = match file.read(&mut piece[..room]) {
+                Ok(0) => return Err(LinkError::FileChanged(path.to_owned())),
+                Ok(read) => read,
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+
+                Err(source) => {
+                    return Err(LinkError::FileNotRead {
+                        file: path.to_owned(),
+                        source,
+                    });
+                }
+            };
+
+            self.write(wire, &piece[..read]).await?;
+            left -= read as u64;
+            self.moved.fetch_add(read as u64, Ordering::Relaxed);
+        }
+
+        Ok(())
+    }
+
+    async fn download(&self, into: &Path, trust: &Trust) -> Result<(), LinkError> {
+        let request = beginning(
+            &self.haul.address,
+            "GET",
+            &self.haul.path,
+            "",
+            self.haul.pass.as_ref(),
+        )?;
+        let mut wire = self.wire(trust).await?;
+
+        self.write(&mut wire, request.as_bytes()).await?;
+
+        let (head, begun) = self
+            .within(
+                self.haul.answers_within,
+                read_the_head(&mut wire, &self.haul.address),
+            )
+            .await??;
+
+        if !head.is_success() {
+            return Err(self.refused(&head, begun, &mut wire).await);
+        }
+
+        let mut landed = Landed::begin(into)?;
+        let mut left = head.length;
+        let mut piece = vec![0; PIECE];
+
+        self.land(&mut landed, &begun, &mut left)?;
+
+        while left != Some(0) {
+            match self.read(&mut wire, &mut piece).await? {
+                0 if left.is_none() => break,
+                0 => return Err(LinkError::ServerLeft),
+                read => self.land(&mut landed, &piece[..read], &mut left)?,
+            }
+        }
+
+        landed.finish()
+    }
+
+    fn land(
+        &self,
+        landed: &mut Landed,
+        piece: &[u8],
+        left: &mut Option<u64>,
+    ) -> Result<(), LinkError> {
+        let within = usize::try_from(left.unwrap_or(u64::MAX)).unwrap_or(usize::MAX);
+        let piece = &piece[..piece.len().min(within)];
+
+        landed.take(piece)?;
+        *left = left.map(|left| left - piece.len() as u64);
+        self.moved.fetch_add(piece.len() as u64, Ordering::Relaxed);
+        Ok(())
+    }
+
+    async fn refused(
+        &self,
+        head: &Head,
+        mut body: Vec<u8>,
+        wire: &mut (impl AsyncRead + Unpin),
+    ) -> LinkError {
+        let is_complete = |body: &Vec<u8>| {
+            head.length
+                .is_some_and(|length| body.len() as u64 >= length)
+                || body.len() >= LARGEST_REFUSAL
+        };
+        let mut piece = [0; 4 * 1024];
+
+        while !is_complete(&body) {
+            match self.read(wire, &mut piece).await {
+                Ok(0) | Err(_) => break,
+                Ok(read) => body.extend_from_slice(&piece[..read]),
+            }
+        }
+
+        let address = self.haul.address.clone();
+
+        match words_of_a_refusal(&body) {
+            Some(words) if head.status != 401 => LinkError::RefusedInWords { address, words },
+
+            _ if matches!(head.status, 404 | 410) => nothing_there(&address, &self.haul.path),
+
+            _ => refusal(
+                address,
+                &Refusal {
+                    status: head.status,
+                    location: head.location.as_deref(),
+                    is_from_cloudflare: head.is_from_cloudflare,
+                    body: &body,
+                },
+            ),
+        }
+    }
+
+    async fn write(
+        &self,
+        wire: &mut (impl AsyncWrite + Unpin),
+        bytes: &[u8],
+    ) -> Result<(), LinkError> {
+        let written = async {
+            wire.write_all(bytes).await?;
+            wire.flush().await
+        };
+
+        self.within(self.haul.silence, written)
+            .await?
+            .map_err(|source| self.broke(source))
+    }
+
+    async fn read(
+        &self,
+        wire: &mut (impl AsyncRead + Unpin),
+        piece: &mut [u8],
+    ) -> Result<usize, LinkError> {
+        self.within(self.haul.silence, wire.read(piece))
+            .await?
+            .map_err(|source| self.broke(source))
+    }
+
+    async fn within<T>(
+        &self,
+        limit: Duration,
+        doing: impl Future<Output = T>,
+    ) -> Result<T, LinkError> {
+        timeout(limit, doing)
+            .await
+            .map_err(|_| LinkError::TimedOut(self.haul.address.clone()))
+    }
+
+    fn broke(&self, source: io::Error) -> LinkError {
+        LinkError::Unreachable {
+            address: self.haul.address.clone(),
+            source,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

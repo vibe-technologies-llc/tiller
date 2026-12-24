@@ -16,6 +16,7 @@ pub mod log;
 pub mod menu;
 pub mod number_field;
 pub mod picture;
+pub mod pictures;
 pub mod progress;
 pub mod ranking;
 mod reach;
@@ -27,6 +28,7 @@ pub mod target_field;
 pub mod text_field;
 pub mod toggle;
 pub mod tooltip;
+pub mod viewport;
 
 #[cfg(test)]
 mod tests;

@@ -49,7 +49,7 @@ impl Page {
     pub fn will_hold(self) -> &'static str {
         match self {
             Self::Dashboard => "The print, temperatures and movement will be here.",
-            Self::Files => "G-code files and Klipper's configuration will be here.",
+            Self::Files => "G-code files, Klipper's configuration and its logs will be here.",
             Self::Queue => "Prints lined up to run one after another will be here.",
             Self::History => "Finished prints, with time and filament, will be here.",
             Self::Console => "What is sent to Klipper, and what it answers, will be here.",

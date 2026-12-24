@@ -1,13 +1,14 @@
 use leptos::prelude::*;
 use tiller_client::{
     Action, BarSeries, Column, CommandLine, ConsoleEntry, ConsoleFilter, ConsoleFilters, Figure,
-    Notice, PrintRow, Ranked, Scale, Tone, Unit, Vocabulary,
+    FileCell, FileColumn, FileKind, FilePath, FileRow, Notice, PrintRow, Ranked, Scale, Tone, Unit,
+    Uploads, Vocabulary,
 };
 
 use crate::{
     browser::since_the_epoch,
     controls::ActionButton,
-    pages::PrintLine,
+    pages::{FileLine, PrintLine, SendingList},
     parts::{
         bar_chart::BarChart,
         button::{Button, IconButton, Look},
@@ -21,7 +22,7 @@ use crate::{
         icon::{Glyph, Icon},
         list::{List, Row},
         log::Log,
-        menu::{Menu, MenuDeed, MenuItem},
+        menu::{Menu, MenuDeed, MenuItem, Popup, PopupMenu},
         number_field::NumberField,
         progress::Progress,
         ranking::Ranking,
@@ -69,6 +70,7 @@ pub fn Showcase() -> impl IntoView {
             <Overlays />
             <Statistics />
             <Prints />
+            <FileParts />
             <ConsoleParts />
             <Icons />
             <Card title="Empty state">
@@ -244,6 +246,7 @@ fn Choices() -> impl IntoView {
             icon: None,
             does: MenuDeed::Choose(index),
             is_current: index == 1,
+            refused: None,
         })
         .collect::<Vec<_>>();
 
@@ -477,6 +480,95 @@ fn Statistics() -> impl IntoView {
                 line=0
             />
             <Ranking label="Outcomes" ranked />
+        </Card>
+    }
+}
+
+#[component]
+fn FileParts() -> impl IntoView {
+    let popup = Popup::default();
+    let deed = |label: &str, icon, refused: Option<&str>| MenuItem {
+        label: label.to_owned(),
+        icon: Some(icon),
+        does: MenuDeed::Choose(0),
+        is_current: false,
+        refused: refused.map(str::to_owned),
+    };
+    let items = vec![
+        deed("Print", Icon::Printer, None),
+        deed("Download", Icon::Download, None),
+        deed("Delete", Icon::Bin, Some("benchy.gcode is being printed")),
+    ];
+
+    let mut uploads = Uploads::default();
+    let folder = FilePath::default();
+
+    uploads.add(&folder, "bracket.gcode", 14_300_000);
+
+    let done = uploads.add(&folder, "benchy.gcode", 2_400_000);
+    let refused = uploads.add(
+        &folder,
+        "a-name-longer-than-there-is-room-for-in-one-line.gcode",
+        9,
+    );
+
+    uploads.end(done, Ok(()));
+    uploads.end(
+        refused,
+        Err("File is loaded, upload not permitted".to_owned()),
+    );
+
+    let list = uploads.shown(since_the_epoch());
+    let line = |name: &str, kind, is_being_printed, outcome| {
+        let cell = |column, text: &str, outcome| FileCell {
+            column,
+            text: text.to_owned(),
+            outcome,
+        };
+        let cells = vec![
+            cell(FileColumn::Size, "2.4 MB", None),
+            cell(FileColumn::LastPrinted, "Yesterday 18:04", outcome),
+        ];
+        let row = FileRow {
+            path: FilePath::default().join(name).unwrap_or_default(),
+            name: name.to_owned(),
+            folder: "parts".to_owned(),
+            kind,
+            picture: None,
+            cells,
+            in_short: "2.4 MB · Yesterday 18:04".to_owned(),
+            is_being_printed,
+            in_words: name.to_owned(),
+        };
+
+        view! {
+            <div class="file" role="listitem" style="--columns:2">
+                <span class="file-check"></span>
+                <FileLine row href="/parts".to_owned() />
+            </div>
+        }
+    };
+
+    view! {
+        <Card title="Files">
+            <div class="files-shown" role="list">
+                {line("Brackets", FileKind::Folder, false, None)}
+                {line("benchy.gcode", FileKind::Gcode, true, Some(("Finished", Tone::Good)))}
+                {line("printer.cfg", FileKind::Other, false, Some(("Failed", Tone::Danger)))}
+            </div>
+            <SendingList list on_call_off=|_| {} />
+            <div class="cluster">
+                <button
+                    type="button"
+                    class="button"
+                    on:click=move |event| {
+                        popup.open((event.client_x(), event.client_y()), None);
+                    }
+                >
+                    "A menu where it is pressed"
+                </button>
+            </div>
+            <PopupMenu popup label="Deeds" items on_choose=|_| {} />
         </Card>
     }
 }

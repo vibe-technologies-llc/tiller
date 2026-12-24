@@ -96,9 +96,9 @@ what has to land first. Sections are in the order to work through them, and so a
   print names what was found, worst first, and the print can be started all the same. A file never checked says so. In
   both. **Done when** a file sliced for a larger printer says that it leaves the bed before it is started, and one with nothing
   found is not called safe.
-- **[L] Files.** Folders, sorting, columns, search, thumbnails, upload by
-  dropping, move, rename, delete, print, add to the queue; the configuration files with an editor that knows
-  Klipper's syntax. In both. **Done when** `printer.cfg` can be edited and Klipper restarted from it.
+- **[L] Configuration files.** The files page lists, uploads, renames and deletes them; opening one gets an editor that knows
+  Klipper's syntax, and offers to restart Klipper after saving. A file changed by somebody else meanwhile is not written
+  over unasked. In both. **Done when** `printer.cfg` can be edited and Klipper restarted from it.
 - **[M] Queue.** Adding, ordering, counts, pausing. In both. **Done when** the
   order can be changed by dragging and by keyboard.
 - **[M] Bed mesh.** A surface that turns, a flat map, numbers, profiles, calibrating. In

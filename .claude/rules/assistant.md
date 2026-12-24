@@ -65,6 +65,8 @@ client <-stdio, MCP-> bridge.rs + mcp.rs <-the app's door-> visitors.rs -> host.
 - **`forbidden.rs` holds what is never run**, looked for in G-code, in new files, in the values of a macro's parameters and in the
   macros it calls, read as Klipper reads a line: `N5SAVE_CONFIG` and `M 112` count. A template can still put a command together
   that nobody finds; the person sees the macro's text.
+- **`Action::Files` is not offered**: moving, renaming and deleting files is a person's, and so is filling the queue, which may
+  go on to print it unasked.
 - **A new file goes through the G-code switch** and never replaces one: replacing is deleting. In `config` it may hold
   `[gcode_macro …]` sections only.
 

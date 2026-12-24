@@ -159,6 +159,7 @@ fn Filters() -> impl IntoView {
         icon: None,
         does: MenuDeed::Choose(index),
         is_current,
+        refused: None,
     };
     let endings = move || {
         PrintSearch::ENDINGS

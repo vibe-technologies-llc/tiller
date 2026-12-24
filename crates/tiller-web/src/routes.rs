@@ -1,5 +1,5 @@
 use leptos::{ev, prelude::*};
-use tiller_client::Page;
+use tiller_client::{FilePath, Page};
 use wasm_bindgen::{JsCast as _, JsValue};
 use web_sys::{Element, MouseEvent};
 
@@ -9,6 +9,8 @@ const HOME: &str = "/";
 pub enum Route {
     Page(Page),
     Print(String),
+    Folder(FilePath),
+    File(FilePath),
     #[cfg(debug_assertions)]
     Parts,
     Unknown,
@@ -33,6 +35,18 @@ impl Route {
             return Self::Print(id.to_owned());
         }
 
+        if let Some((page, address)) = slug.split_once('/')
+            && page == Page::Files.slug()
+        {
+            let is_a_folder = path.ends_with('/') || !address.contains('/');
+
+            return match FilePath::from_an_address(address) {
+                Some(folder) if is_a_folder => Self::Folder(folder),
+                Some(file) => Self::File(file),
+                None => Self::Unknown,
+            };
+        }
+
         if slug.is_empty() {
             Self::Page(Page::default())
         } else {
@@ -52,10 +66,31 @@ impl Route {
         format!("{}/{id}", Self::path_to(Page::History))
     }
 
+    pub fn path_to_folder(folder: &FilePath) -> String {
+        if *folder == FilePath::default() {
+            Self::path_to(Page::Files)
+        } else {
+            format!("{}/{}/", Self::path_to(Page::Files), folder.as_an_address())
+        }
+    }
+
+    pub fn path_to_file(file: &FilePath) -> String {
+        format!("{}/{}", Self::path_to(Page::Files), file.as_an_address())
+    }
+
+    pub fn open_folder(&self) -> Option<FilePath> {
+        match self {
+            Self::Page(Page::Files) => Some(FilePath::default()),
+            Self::Folder(folder) => Some(folder.clone()),
+            _ => None,
+        }
+    }
+
     fn page(&self) -> Option<Page> {
         match self {
             Self::Page(page) => Some(*page),
             Self::Print(_) => Some(Page::History),
+            Self::Folder(_) | Self::File(_) => Some(Page::Files),
             #[cfg(debug_assertions)]
             Self::Parts => None,
             Self::Unknown => None,
@@ -95,7 +130,7 @@ impl Router {
         self.0.with(Route::page) == Some(page)
     }
 
-    fn go(self, path: &str) {
+    pub fn go(self, path: &str) {
         let is_somewhere_else = location()
             .pathname()
             .is_ok_and(|current| current.as_str() != path);
@@ -103,6 +138,15 @@ impl Router {
         if is_somewhere_else && let Ok(history) = window().history() {
             let _the_page_changes_either_way =
                 history.push_state_with_url(&JsValue::NULL, "", Some(path));
+        }
+
+        self.0.set(Route::of(path));
+    }
+
+    pub fn go_instead(self, path: &str) {
+        if let Ok(history) = window().history() {
+            let _the_page_changes_either_way =
+                history.replace_state_with_url(&JsValue::NULL, "", Some(path));
         }
 
         self.0.set(Route::of(path));
@@ -156,6 +200,27 @@ mod tests {
     #[test]
     fn what_the_server_serves_itself_is_left_to_the_browser() {
         assert_eq!(Route::of("/server/files/gcodes/a.gcode"), Route::Unknown);
-        assert_eq!(Route::of("/files/a"), Route::Unknown);
+    }
+
+    #[test]
+    fn a_folder_and_a_file_have_addresses_that_lead_back_to_them() {
+        let folder = FilePath::parse("gcodes/50% ł #1").unwrap();
+        let file = folder.join("a b?.gcode").unwrap();
+
+        assert_eq!(
+            Route::of(&Route::path_to_folder(&folder)),
+            Route::Folder(folder)
+        );
+        assert_eq!(
+            Route::of(&Route::path_to_file(&file)),
+            Route::File(file.clone())
+        );
+        assert_eq!(
+            Route::of("/files/config"),
+            Route::Folder(FilePath::parse("config").unwrap())
+        );
+        assert_eq!(Route::path_to_folder(&FilePath::default()), "/files");
+        assert_eq!(Route::File(file).page(), Some(Page::Files));
+        assert_eq!(Route::of("/files/gcodes/%2e%2e/a"), Route::Unknown);
     }
 }

@@ -15,6 +15,7 @@ use tiller_protocol::{
     calls::{
         access::{LogIn, RefreshToken},
         database::{DeleteItem, GetItem, PostItem},
+        files::{GetDirectory, GetMetadata, ListRoots},
         history::{DeleteJob, GetJob, GetJobTotals, ListJobs},
         machine::GetSystemInfo,
         power::{CallOffPower, GetWaitingPower, PowerAfterPrint, WaitingPower},
@@ -38,13 +39,14 @@ use self::{
     pending::{Pending, PendingCalls, Step},
 };
 use crate::{
-    Action, Answer, CallError, CallId, Changes, Console, Klippy, Light, Likeness, Notice, Offer,
-    PriceChange, PrintHistory, Printer, Question, Reach, Reason, SessionError, SessionOptions,
-    TemperatureHistory, Ticket, Topic, Ways,
+    Action, Answer, CallError, CallId, Changes, Console, Depth, FilePath, Files, Klippy, Light,
+    Likeness, Notice, Offer, PriceChange, PrintHistory, Printer, Question, Reach, Reason,
+    SessionError, SessionOptions, TemperatureHistory, Ticket, Topic, Ways,
     action::Order,
     console::Origin,
+    files::{Batch, FileReading, Task},
     prices::{NAMESPACE, Prices, Write},
-    prints::HeardOfPrints,
+    reply::Reply,
     ticket::{Settle, issue},
     ways::Port,
 };
@@ -109,6 +111,8 @@ pub struct Session {
     temperatures: TemperatureHistory,
     console: Console,
     prints: PrintHistory,
+    files: Files,
+    file_work: Vec<Batch>,
     typed: HashMap<i64, u64>,
     help: BTreeMap<String, String>,
 }
@@ -203,6 +207,8 @@ impl Session {
             temperatures: TemperatureHistory::new(options.history),
             console: Console::new(options.console_entries),
             prints: PrintHistory::default(),
+            files: Files::default(),
+            file_work: Vec::new(),
             typed: HashMap::new(),
             help: BTreeMap::new(),
             options,
@@ -289,6 +295,25 @@ impl Session {
         if self.prints.look_up(id) {
             self.read_the_history();
         }
+    }
+
+    pub fn files(&self) -> &Files {
+        &self.files
+    }
+
+    pub fn read_files(&mut self, folder: &FilePath, depth: Depth) {
+        self.files.want(folder, depth);
+        self.read_the_files();
+    }
+
+    pub fn look_into_folder(&mut self, folder: &FilePath, depth: Depth) {
+        self.files.want_also(folder, depth);
+        self.read_the_files();
+    }
+
+    pub fn read_files_again(&mut self) {
+        self.change_files(Files::try_again);
+        self.read_the_files();
     }
 
     pub fn read_prices(&mut self) {
@@ -390,11 +415,16 @@ impl Session {
                     self.settle(id, caller, Err(CallError::Lost));
                 }
 
-                Pending::Own(_) => {}
+                Pending::Own(_) | Pending::FileTask { .. } => {}
             }
         }
 
+        for batch in mem::take(&mut self.file_work) {
+            self.settle(batch.id, batch.caller, Err(CallError::Lost));
+        }
+
         self.change_prints(PrintHistory::lost);
+        self.change_files(Files::lost);
 
         self.enter(Phase::Offline);
         self.lose_klipper();
@@ -458,7 +488,10 @@ impl Session {
     }
 
     pub fn offer(&self, action: &Action) -> Offer {
-        action.offer(self.phase, &self.printer)
+        match action {
+            Action::Files(work) => work.offer(self),
+            _ => action.offer(self.phase, &self.printer),
+        }
     }
 
     pub fn press(
@@ -504,6 +537,13 @@ impl Session {
             Order::Cancel => self.call(&CancelPrint {}),
             Order::Start { file } => self.call(&StartPrint { filename: file }),
             Order::DeletePrint { id } => self.delete_print(id),
+
+            Order::Files(work) => {
+                let tasks = work.tasks(self).map_err(SessionError::NotOffered)?;
+
+                Ok(self.work_on_files(tasks))
+            }
+
             Order::RestartKlipper => self.call(&RestartKlipper {}),
             Order::RestartFirmware => self.call(&RestartFirmware {}),
             Order::SaveConfig(save) if self.has_component(TILLER) => self.call(&save),
@@ -594,6 +634,68 @@ impl Session {
         Ok(ticket)
     }
 
+    fn work_on_files(&mut self, tasks: Vec<Task>) -> Ticket<Acknowledged> {
+        let id = self.pending.next_id();
+        let method = tasks.first().map_or("", Task::method);
+
+        let (ticket, caller) = issue(CallId(id), method);
+
+        self.file_work.push(Batch::new(id, caller, tasks));
+        self.go_on_with_the_files(id);
+        ticket
+    }
+
+    fn go_on_with_the_files(&mut self, id: i64) {
+        let Some(index) = self.file_work.iter().position(|batch| batch.id == id) else {
+            return;
+        };
+
+        while let Some(task) = self.file_work[index].next() {
+            let about = task.about();
+            let sent = match task {
+                Task::DeleteFile(call) => self.send(&call),
+                Task::DeleteDirectory(call) => self.send(&call),
+                Task::Move(call) => self.send(&call),
+                Task::NewFolder(call) => self.send(&call),
+                Task::Enqueue(call) => self.send(&call),
+            };
+
+            match sent {
+                Ok(number) => {
+                    self.pending
+                        .insert(number, Pending::FileTask { batch: id, about });
+                }
+
+                Err(unwritable) => self.file_work[index].answered(
+                    about,
+                    Err(RpcError {
+                        code: ErrorCode::INTERNAL,
+                        message: unwritable.to_string(),
+                    }),
+                ),
+            }
+        }
+
+        if self.file_work[index].is_done() {
+            let (id, caller, answer) = self.file_work.swap_remove(index).end();
+
+            self.settle(id, caller, answer.map_err(CallError::Refused));
+        }
+    }
+
+    fn a_file_task_was_answered(
+        &mut self,
+        id: i64,
+        about: String,
+        answer: Result<Value, RpcError>,
+    ) {
+        if let Some(batch) = self.file_work.iter_mut().find(|batch| batch.id == id) {
+            batch.answered(about, answer);
+        }
+
+        self.go_on_with_the_files(id);
+    }
+
     fn note_a_command(&mut self, now: Duration, id: CallId, text: &str, origin: Origin) {
         let serial = self.console.command(now, text, origin);
 
@@ -651,9 +753,68 @@ impl Session {
 
         if phase == Phase::Refused {
             self.change_prints(PrintHistory::try_again);
+            self.change_files(Files::try_again);
         }
 
         self.read_the_history();
+        self.read_the_files();
+    }
+
+    fn change_files<T>(&mut self, change: impl FnOnce(&mut Files) -> T) -> T {
+        let before = self.files.revision();
+        let result = change(&mut self.files);
+
+        if self.files.revision() != before {
+            self.changes.note(Topic::Files);
+        }
+
+        result
+    }
+
+    fn read_the_files(&mut self) {
+        if !matches!(self.phase, Phase::Waiting | Phase::Live) {
+            return;
+        }
+
+        match self.files.next_reading() {
+            Some(FileReading::Roots) => {
+                self.ask(&ListRoots {}, Step::Files(FileReading::Roots));
+            }
+
+            Some(FileReading::Folder(path)) => {
+                let call = GetDirectory {
+                    path: Some(path.to_string()),
+                    extended: true,
+                };
+
+                self.ask(&call, Step::Files(FileReading::Folder(path)));
+            }
+
+            Some(FileReading::Details(path)) => {
+                let call = GetMetadata {
+                    filename: path.in_its_root().to_owned(),
+                };
+
+                self.ask(&call, Step::Files(FileReading::Details(path)));
+            }
+
+            None => {}
+        }
+    }
+
+    fn took_files(&mut self, reading: &FileReading, answer: Result<Value, RpcError>) {
+        self.change_files(|files| match reading {
+            FileReading::Roots => files.took_the_roots(reply_to::<ListRoots>(answer)),
+
+            FileReading::Folder(path) => {
+                files.took_a_folder(path, reply_to::<GetDirectory>(answer));
+            }
+
+            FileReading::Details(path) => {
+                files.took_the_details(path, reply_to::<GetMetadata>(answer));
+            }
+        });
+        self.read_the_files();
     }
 
     fn change_prints<T>(&mut self, change: impl FnOnce(&mut PrintHistory) -> T) -> T {
@@ -779,6 +940,10 @@ impl Session {
                 self.settle(id, caller, answer);
             }
 
+            Some(Pending::FileTask { batch, about }) => {
+                self.a_file_task_was_answered(batch, about, response.into_result());
+            }
+
             Some(Pending::Own(step)) => self.took(step, response.into_result()),
             None => {}
         }
@@ -857,12 +1022,15 @@ impl Session {
             }
 
             Notification::HistoryChanged { change } => {
+                self.change_files(|files| files.heard_of_a_print(&change.job));
                 self.change_prints(|prints| prints.heard_of(change.job));
                 self.read_the_history();
             }
 
             Notification::FileListChanged { change } => {
                 self.change_prints(|prints| prints.follow_a_file(&change));
+                self.change_files(|files| files.follow(&change));
+                self.read_the_files();
             }
 
             Notification::WaitingPowerChanged { now } => self.set_waiting_power(now.waiting),
@@ -916,12 +1084,13 @@ impl Session {
     fn took(&mut self, step: Step, answer: Result<Value, RpcError>) {
         match step {
             Step::PutBack => {}
+            Step::Files(reading) => self.took_files(&reading, answer),
 
             Step::Prints => {
-                let heard = match heard_of_prints::<ListJobs>(answer) {
-                    HeardOfPrints::Told(list) => HeardOfPrints::Told(list.jobs),
-                    HeardOfPrints::NotServed => HeardOfPrints::NotServed,
-                    HeardOfPrints::Failed(words) => HeardOfPrints::Failed(words),
+                let heard = match reply_to::<ListJobs>(answer) {
+                    Reply::Told(list) => Reply::Told(list.jobs),
+                    Reply::NotServed => Reply::NotServed,
+                    Reply::Failed(words) => Reply::Failed(words),
                 };
 
                 self.change_prints(|prints| prints.took_a_page(heard));
@@ -944,10 +1113,10 @@ impl Session {
             }
 
             Step::Prices => {
-                let prices = match heard_of_prints::<GetItem>(answer) {
-                    HeardOfPrints::Told(item) => Ok(Prices::kept(&item.value)),
-                    HeardOfPrints::NotServed => Ok(Prices::default()),
-                    HeardOfPrints::Failed(words) => Err(words),
+                let prices = match reply_to::<GetItem>(answer) {
+                    Reply::Told(item) => Ok(Prices::kept(&item.value)),
+                    Reply::NotServed => Ok(Prices::default()),
+                    Reply::Failed(words) => Err(words),
                 };
 
                 self.change_prints(|prints| prints.took_the_prices(prices));
@@ -1265,17 +1434,15 @@ where
     }
 }
 
-fn heard_of_prints<C: Call>(answer: Result<Value, RpcError>) -> HeardOfPrints<C::Reply>
+fn reply_to<C: Call>(answer: Result<Value, RpcError>) -> Reply<C::Reply>
 where
     C::Reply: DeserializeOwned,
 {
     match answer {
-        Ok(value) => serde_json::from_value(value).map_or_else(
-            |_| HeardOfPrints::Failed(UNKNOWN_SHAPE.to_owned()),
-            HeardOfPrints::Told,
-        ),
-        Err(error) if error.code == ErrorCode::METHOD_NOT_FOUND => HeardOfPrints::NotServed,
-        Err(error) => HeardOfPrints::Failed(error.message),
+        Ok(value) => serde_json::from_value(value)
+            .map_or_else(|_| Reply::Failed(UNKNOWN_SHAPE.to_owned()), Reply::Told),
+        Err(error) if error.code == ErrorCode::METHOD_NOT_FOUND => Reply::NotServed,
+        Err(error) => Reply::Failed(error.message),
     }
 }
 

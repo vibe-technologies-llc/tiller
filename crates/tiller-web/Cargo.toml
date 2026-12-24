@@ -17,16 +17,25 @@ wasm-bindgen-futures.workspace = true
 web-sys = {
     workspace = true,
     features = [
+        "Blob",
         "ClipboardEvent",
         "CloseEvent",
         "DataTransfer",
+        "DataTransferItem",
+        "DataTransferItemList",
         "Document",
         "DomRect",
+        "DragEvent",
         "Element",
         "EventTarget",
+        "File",
+        "FileList",
+        "FileSystemEntry",
         "FocusEvent",
+        "FormData",
         "Headers",
         "History",
+        "HtmlAnchorElement",
         "HtmlCollection",
         "HtmlElement",
         "HtmlInputElement",
@@ -37,6 +46,7 @@ web-sys = {
         "Node",
         "Performance",
         "PointerEvent",
+        "ProgressEvent",
         "RequestCache",
         "RequestInit",
         "RequestRedirect",
@@ -48,7 +58,10 @@ web-sys = {
         "Selection",
         "Storage",
         "WebSocket",
-        "Window"
+        "Window",
+        "XmlHttpRequest",
+        "XmlHttpRequestEventTarget",
+        "XmlHttpRequestUpload"
     ]
 }
 

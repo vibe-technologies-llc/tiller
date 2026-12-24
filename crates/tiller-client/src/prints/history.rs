@@ -6,7 +6,10 @@ use tiller_protocol::calls::{
 };
 
 use super::PastPrint;
-use crate::prices::{PriceReading, Prices};
+use crate::{
+    prices::{PriceReading, Prices},
+    reply::Reply,
+};
 
 const PAGE: u32 = 100;
 const SHARED_WITH_THE_LAST_PAGE: u32 = 1;
@@ -43,12 +46,6 @@ pub enum LookedUp {
     Found(Arc<PastPrint>),
     Reading,
     Missing,
-}
-
-pub(crate) enum Heard<T> {
-    Told(T),
-    NotServed,
-    Failed(String),
 }
 
 #[derive(Debug, Default)]
@@ -369,20 +366,20 @@ impl PrintHistory {
         }
     }
 
-    pub(crate) fn took_a_page(&mut self, heard: Heard<Vec<HistoryJob>>) {
+    pub(crate) fn took_a_page(&mut self, reply: Reply<Vec<HistoryJob>>) {
         if std::mem::take(&mut self.awaited) == Awaited::OutdatedPage {
             return;
         }
 
-        match heard {
-            Heard::NotServed => self.is_not_served(),
+        match reply {
+            Reply::NotServed => self.is_not_served(),
 
-            Heard::Failed(words) => {
+            Reply::Failed(words) => {
                 self.stage = Stage::Failed(words);
                 self.changed();
             }
 
-            Heard::Told(jobs) => {
+            Reply::Told(jobs) => {
                 let page = jobs.into_iter().map(|job| Arc::new(job.into())).collect();
 
                 self.add_a_page(page);

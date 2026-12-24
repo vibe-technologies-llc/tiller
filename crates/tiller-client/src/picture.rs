@@ -7,7 +7,7 @@ pub const LARGEST_PICTURE: usize = 4 * 1024 * 1024;
 pub const LONGEST_SIDE: u32 = 2048;
 
 const SERVED_AT: &str = "/server/files/gcodes";
-const NOT_IN_A_SEGMENT: &AsciiSet = &NON_ALPHANUMERIC
+pub(crate) const NOT_IN_A_SEGMENT: &AsciiSet = &NON_ALPHANUMERIC
     .remove(b'-')
     .remove(b'.')
     .remove(b'_')

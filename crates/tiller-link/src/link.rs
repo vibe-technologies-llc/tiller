@@ -6,7 +6,8 @@ use std::{
 
 use parking_lot::Mutex;
 use tiller_client::{
-    Action, CloudflarePass, Credential, PriceChange, Question, Reach, Session, SessionError, Ticket,
+    Action, CloudflarePass, Credential, Depth, FilePath, PriceChange, Question, Reach, Session,
+    SessionError, Ticket,
 };
 use tiller_protocol::{Call, calls::printer::Acknowledged};
 use tokio::{runtime::Builder, select};
@@ -143,6 +144,20 @@ impl Link {
 
     pub fn look_up_print(&self, id: &str) {
         self.shared.change(|session, _| session.look_up_print(id));
+    }
+
+    pub fn read_files(&self, folder: &FilePath, depth: Depth) {
+        self.shared
+            .change(|session, _| session.read_files(folder, depth));
+    }
+
+    pub fn look_into_folder(&self, folder: &FilePath, depth: Depth) {
+        self.shared
+            .change(|session, _| session.look_into_folder(folder, depth));
+    }
+
+    pub fn read_files_again(&self) {
+        self.shared.change(|session, _| session.read_files_again());
     }
 
     pub fn read_prices(&self) {
