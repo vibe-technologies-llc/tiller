@@ -51,8 +51,9 @@ A newer image is taken up by loading it, then `back` and `instead`.
 
 ## What does not come along
 
-- **Moonraker's database is neither read nor changed.** Under `tillerd`, Mainsail starts with its default settings, and there
-  are no users, no API key and no history from before. Back at Moonraker all of it is there again.
+- **Moonraker's database is neither read nor changed by itself.** Under `tillerd`, Mainsail starts with its default settings, and there
+  is no history from before, until you bring both over with [`tillerd import`](moonraker.md#in-a-container). Do that while Moonraker still
+  runs. Users and the API key never come along. Back at Moonraker all of it is there again.
 - **If Moonraker asked for a sign-in, `tillerd` does not** until you give it a user and `force_logins`: whoever is on your network
   comes in. A slicer that sends Moonraker's API key is refused; take the key out of its settings.
 - **Prints made meanwhile are in the history of `tillerd` only.**

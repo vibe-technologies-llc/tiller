@@ -71,6 +71,8 @@ down, `tillerd` tries again for three hours. A print never waits for any of it.
 
 ## Other services
 
+Had you `[notifier]` sections for Moonraker? [`tillerd import`](moonraker.md) turns those for ntfy, Discord, Telegram and Matrix into receivers.
+
 Add them with the same call as ntfy, `POST /tiller/notices/receiver`, and one of these:
 
 | Service | What it needs |

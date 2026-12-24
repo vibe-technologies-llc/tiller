@@ -46,6 +46,7 @@ Every app speaks the Moonraker API, so it also works against a stock Moonraker.
 | `docs/remote.md` | Reaching a printer from outside through Cloudflare, for its owner |
 | `docs/notices.md` | Being told on a phone when a print ends, for the printer's owner |
 | `docs/container.md` | `tillerd` in a container, and the way back to Moonraker, for the printer's owner |
+| `docs/moonraker.md` | Coming from Moonraker with `tillerd import`, for the printer's owner |
 | `docs/cameras.md` | Cameras, for the printer's owner |
 | `docs/power.md` | Relays, smart plugs and pins, for the printer's owner |
 | `docs/sensors.md` | Thermometers and meters Klipper does not know, for the printer's owner |
@@ -86,6 +87,7 @@ Every app speaks the Moonraker API, so it also works against a stock Moonraker.
 | Build the website into `dist/web` | `cargo xtask web`, with the page of parts `cargo xtask web debug` |
 | Pretend printer | `cargo run -p tiller-sim -- --socket /tmp/tiller-sim.sock --gcodes <folder>` |
 | Server | `cargo run -p tiller-server -- --config tiller.toml` |
+| Come from a Moonraker | `cargo run -p tiller-server -- --config tiller.toml import --from <address> --config <moonraker.conf>` |
 | Desktop app | `cargo run -p tiller-desktop -- --page dashboard` |
 | The running desktop app as an MCP server | `cargo run -p tiller-desktop -- mcp` |
 
@@ -114,6 +116,7 @@ Build output piles up as dependencies and code change: `cargo clean` now and the
 | `moonraker-api.md` | Compatibility: names, shapes, codes, where the reference is |
 | `server.md` | Registry, components, connections, who may come in, the door to Cloudflare, notices, configuration |
 | `store.md` | Tables, schema, migrations |
+| `import.md` | Coming from Moonraker: what is read and never sent, `moonraker.conf` into `tiller.toml`, what stays behind |
 | `files.md` | Roots, paths, uploads, metadata |
 | `gcode-language.md` | Colouring, formatting, explaining and finding G-code: how Klipper reads a line, the reference |
 | `gcode-check.md` | Checking G-code before it runs: findings, the dry run, macros tried out, what is never claimed |

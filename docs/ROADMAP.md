@@ -246,9 +246,6 @@ what has to land first. Sections are in the order to work through them, and so a
   in the answer and what to install first; then the list, everything a receiver can choose, adding the other services, and
   a test with its outcome. The topic is shown only then and never again, and the page says so. **Done when** both apps set a
   receiver up, change, test and remove it against a pretend server.
-- **[S] [needs: Bring everything along] Notifiers of Moonraker.** `[notifier]` sections of a `moonraker.conf` name their services as Apprise does.
-  **Done when** `tillerd import` turns those for ntfy, Discord, Telegram, Matrix and JSON into receivers and names the ones it
-  cannot.
 - **[M] MQTT.** Status out, API in, Home Assistant discovery, and power devices and sensors with `type = "mqtt"`, which are refused as not built. **Done when** a broker in
   a test sees a print.
 - **[L] Addressable lights.** ARGB strips built in, those on Klipper's
@@ -268,9 +265,12 @@ what has to land first. Sections are in the order to work through them, and so a
 
 ## Coming from Moonraker
 
-- **[M] Bring everything along.** `tillerd import` reads history, database, webcams and
-  users from a running Moonraker over its API, and turns `moonraker.conf` into `tiller.toml`, saying what it
-  could not carry. **Done when** a recorded Moonraker is imported twice with the same result.
+- **[S] A real Moonraker.** `tillerd import` has only met a recorded one, written from Moonraker's documentation. **Done when**, with the
+  owner present, a copy of a printer's `printer_data` with its own Moonraker is brought over and Mainsail shows its history, settings and
+  cameras as before.
+- **[S] When a file was last printed, from brought history.** Mainsail marks files by their last print, which a file's record learns only from
+  prints `tillerd` followed (`gcodes/record.rs`, `last_job`). A file read for the first time could look into the history for it, by name and by
+  the time it was changed. **Done when** a file that only an imported print knows shows that print's time and status.
 
 ## Shipping
 

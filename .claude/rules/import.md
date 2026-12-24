@@ -1,0 +1,54 @@
+---
+paths:
+  - "crates/tiller-server/src/import.rs"
+  - "crates/tiller-server/src/import/**"
+  - "crates/tiller-server/src/printer_cfg.rs"
+  - "crates/tiller-store/src/import.rs"
+  - "crates/tiller-store/src/import/**"
+  - "docs/moonraker.md"
+---
+
+# Coming from Moonraker
+
+`tillerd import` brings a Moonraker over: `--from` over its API into the store, `--config` out of its files into a `tiller.toml`.
+What the store does with what is brought is in `store.md`, "What came from a Moonraker".
+
+- **Only `GET` is ever sent** (`their_api.rs`), and a test holds it against the recorded Moonraker. What comes back is an outsider's: each answer,
+  all of them together, the prints and the namespaces have a bound in `Bounds`, each answer a time.
+- **It opens the store itself, and `redb`'s lock keeps it out while a `tillerd` runs.** That refusal is the design: a second writer
+  could not damage the store, but the running server would remember the old one. A print goes on without `tillerd`, so stopping it costs
+  nothing. `--config` alone needs the store only where there are notifiers or time-lapse settings.
+- **Everything is read before anything is written**, then written in one transaction, so a Moonraker that goes away halfway changed nothing.
+  The `tiller.toml` comes last: a second run finds the store as it left it and writes what is missing.
+- **It runs as the data folder's owner.** Files of root's in there would keep `tillerd` out, so anybody else is refused.
+- **A `moonraker.conf` in the `config` of another data folder is refused**, or one printer's settings would go into another's store.
+
+## Out of the API
+
+- Moonraker's own namespaces and those `components/database.rs` keeps from clients are left out; `webcams` comes from
+  `server.webcams.list`, which names what older versions stored otherwise. A call that Moonraker refuses costs only what it was for.
+- A camera of its configuration goes into the store only without `--config`, else it would be there twice. One with the name of
+  another one here stays out.
+- The time-lapse settings come one by one, those of `[timelapse]` over those of the database, as the plugin has it. The plugin is on unless
+  told otherwise and ours off, so `enabled` comes only where it is written, and else the owner is told.
+- **No password is ever made up.** Moonraker gives no hashes, so users are named and nothing is stored for them. The API key and the active
+  spool stay behind as well, named.
+
+## Out of `moonraker.conf`
+
+- **Its dialect is not Klipper's** (`conf.rs`): a comment behind a value needs a space before it, a deeper line goes on with a value, files are taken in
+  where they are named and later ones win, an option of an older Moonraker may stand in `[server]`.
+- **`carrying/known.rs` is the list**: what is taken and how it is called here, what is not and why. An option in neither is told
+  as unknown, so nothing disappears in silence. What is built later, such as MQTT, moves from one to the other.
+- **`tiller-config` judges**, not a copy of its checks: each option is tried against `ConfigFile::read`, and one that is refused stays out with the reason. A
+  device or a camera is taken whole or not at all, as half of one might switch something it should not.
+- **Templates are not run.** `{secrets.…}` and `{data_path}` are filled in where Moonraker takes a template; anything else is told.
+- The table is written, never a `Config`, whose secrets serialise as "hidden". A reason never repeats a secret.
+- **Nobody is let in who was not before**: without `trusted_clients` only this computer is trusted, not the home as by default.
+- **`tiller.toml` is written beside, 0600 and `create_new`**, in the data folder, which no root serves. The same text again is no new file.
+- A `[notifier]` becomes a receiver whose id is made of its name, so it is the same one each time. JSON is not taken: Apprise's fields are not ours.
+
+## What `printer.cfg` lacks
+
+`printer_cfg.rs` says in `server.info` which of `[virtual_sdcard]`, `[pause_resume]` and `[display_status]` Klipper has not loaded, by
+its own list of objects, and when it prints out of another folder than our `gcodes`. The folder is asked for once each time Klipper gets ready.

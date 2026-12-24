@@ -417,7 +417,8 @@ What reaches a phone while no app is open (`docs/notices.md`). `notices.rs` hold
 - **Receivers are kept in memory and written through** to the `notices` namespace, which is `FORBIDDEN`. One that cannot be read
   is left where it is, and a restore reads them anew.
 - **For Moonraker's clients** `server.notifiers.list` names them without their secrets, and a macro reaches one with
-  `action_call_remote_method("notify", name=..., message=...)`. A `[notifier]` section is not read.
+  `action_call_remote_method("notify", name=..., message=...)`. `[notifier]` sections of a `moonraker.conf` come
+  in through `tillerd import` (`import.md`).
 
 ## The database
 
@@ -448,3 +449,4 @@ that is written, `::` included, is taken at its word, and any other failure, a p
 
 `--port`, `--socket` and `--data`, or `TILLER_PORT`, `TILLER_SOCKET` and `TILLER_DATA`, win over the file (`Overrides`), also after `server.restart` reads it again. `--healthcheck`
 asks the `tillerd` started the same way over HTTP; a 401 is an answer too, so a server that asks for a sign-in is well.
+`import` is a program of its own under the same options (`import.md`).

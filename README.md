@@ -94,6 +94,15 @@ parameters.temperature = { path = "bme280.0.temperature", units = "°C" }
 server = "http://192.168.1.50:7912"
 ```
 
+## Coming from Moonraker
+
+`tillerd import` brings your prints, the settings of Mainsail and Fluidd, your cameras and `moonraker.conf` over, and says what it
+cannot. Moonraker is only read. [`docs/moonraker.md`](docs/moonraker.md) takes you through it:
+
+```sh
+tillerd import --from 127.0.0.1:7125 --config ~/printer_data/config/moonraker.conf
+```
+
 ## Trying it on a printer, and going back
 
 `tillerd` runs in a container beside Moonraker, or in its place, and one command brings Moonraker and Mainsail back
