@@ -126,9 +126,14 @@ fn tab_through_the_machine_leaves_each_control_in_sight(cx: &mut TestAppContext)
 fn tab_through_the_cameras_leaves_each_control_in_sight(cx: &mut TestAppContext) {
     let cameras = PretendCameras::of(["back", "front"].map(|uid| camera(uid, "pictures")).into());
     let server = Server::that_shows(&cameras);
-    let mut bench = Bench::at_the_smallest(cx, &server, Page::Cameras);
+    let mut bench = Bench::live(cx, &server);
 
+    bench.click(Page::Cameras.slug());
     bench.until("the cameras are there", |bench| bench.shows("card front"));
+    bench.until_it_is_seen("back");
+    bench.until_it_is_seen("front");
+    bench.window.simulate_resize(SMALLEST);
+    bench.settle();
 
     assert!(bench.page_scroll().max_offset().y > px(500.0));
     assert!(bench.goes_round_in_sight("tab", "page-area") > 7);

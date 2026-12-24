@@ -178,7 +178,7 @@ impl Bench {
         })
     }
 
-    fn until_it_is_seen(&mut self, uid: &str) {
+    pub(super) fn until_it_is_seen(&mut self, uid: &str) {
         let picture = self.picture(uid);
 
         self.until("the picture is seen", |bench| bench.is_seen(&picture));
