@@ -4,6 +4,12 @@ paths:
   - "crates/tiller-config/src/streamer.rs"
   - "crates/tiller-protocol/src/calls/cameras.rs"
   - "crates/tiller-protocol/src/calls/cameras/**"
+  - "crates/tiller-protocol/src/calls/webcams/**"
+  - "crates/tiller-client/src/cameras/webrtc.rs"
+  - "crates/tiller-link/src/webrtc.rs"
+  - "crates/tiller-link/src/webrtc/**"
+  - "crates/tiller-link/src/pretend_streamer.rs"
+  - "crates/tiller-web/src/browser/calling.rs"
   - "crates/tiller-server/src/cameras.rs"
   - "crates/tiller-server/src/cameras/**"
   - "crates/tiller-server/src/components/cameras.rs"
@@ -106,7 +112,7 @@ other streamers is in `webcams.rs` (server.md); passing their pictures on is bel
   `SERVED_BESIDE_THE_REGISTRY`, so a new one is added there, and the pages in `web.rs`, which a test compares with `Page::ALL`.
 - **The streamer gets a request we wrote**: `GET`, path, query, our name. No header of the client's goes along, so neither a credential nor
   an address can, and `token`, `access_token`, `camera_token` and `hls_token` are taken out of the query. A `HEAD` asks with a `GET`, which
-  streamers know. Anything else is a 405: WebRTC posts, and is not passed on.
+  streamers know. Anything else is a 405, but for the signalling of WebRTC (below).
 - **Only a 200 with pictures, video or a playlist comes back**, also audio and binary pieces with the right HLS token.
   The head is ours. We keep the type and length unless we rewrite the playlist, and drop cookies and redirects.
   Any other type or status is a 502.
@@ -129,8 +135,8 @@ other streamers is in `webcams.rs` (server.md); passing their pictures on is bel
   or `server.allowed_hosts` tells us nothing about where the viewer would go. Their localhost, local addresses,
   the machine's name and its `.local` name may lead elsewhere. Behind a proxy even the scheme and ports can differ.
   The Cloudflare door still checks each request and a visitor vouched for there needs no camera token.
-- **A stream gets one for `SERVICES_SEEN_WITH_ONE_REQUEST` or `hlsstream`.** WebRTC posts and pages are not passed on.
-  Their snapshots still get one.
+- **A stream gets one for `SERVICES_SEEN_WITH_ONE_REQUEST` or `hlsstream`.** WebRTC takes several requests and our apps bring a one-shot token to each,
+  so its address is told as it is stored; pages are not passed on. The snapshots of both still get one.
 - **The token is bound to what the streamer is asked for**: port, path and the whole query (`AtStreamer::as_signed`), not to a record in the list. go2rtc
   tells its cameras apart by the query alone. So two records with one address share it, and an edited or deleted record leaves the old
   address good until it ends with the login or by age: its user may watch every named path anyway. A path that is given another port ends it.
@@ -163,6 +169,54 @@ other streamers is in `webcams.rs` (server.md); passing their pictures on is bel
   Sliding playlists are signed anew on every reload with the original end. `notify_webcams_changed` gives a fresh
   starting address halfway through. A player that ignores it has to reopen the camera when the old address ends.
   Signing out stops the next request, including for a piece already listed.
+
+## WebRTC
+
+A streamer's camera set up in Mainsail or Fluidd as `webrtc-camerastreamer`, `webrtc-go2rtc` or `webrtc-mediamtx` is seen over WebRTC in both apps.
+`webrtc-janus` is not: a session of many calls and a plugin's own language, for one streamer few still run.
+
+- **`Signalling` in `tiller-protocol` is what the three say**, shared by both apps and `tillerd`. camera-streamer is asked first and makes
+  the offer; go2rtc (`POST /api/webrtc?src=…`) and mediamtx (WHEP, `POST …/whep`) answer ours. A message is read into `FromAViewer` or `FromAStreamer`
+  and written anew, so nothing but `type`, `id` and `sdp` gets through.
+- **The viewer only receives.** A description from a viewer needs `recvonly` or `inactive` in every section, and no data channel. No microphone or
+  camera is ever asked for. Of go2rtc's query only `src` is kept, since `dst` publishes to it.
+- **No STUN and no TURN, whoever's**, and a streamer that names some is not listened to: no address leaves the home. So it works at home and hardly
+  anywhere else, which is what the falling back is for. An owner naming a server of their own is not built.
+- **Everything is told at once.** Neither app sends addresses later: a browser waits `KNOWS_ITS_ADDRESSES_WITHIN` for its own, the desktop app has them.
+
+### Through a named path
+
+- **`POST` and `DELETE` on a named path are signalling or a 405** (`components/cameras/signalling.rs`): an enabled camera in the list has to have one of the three
+  services and the very same port, path and query. Nothing else can be posted to a streamer, and no other camera of it.
+- **The same care as for pictures**: admitted as `tiller.cameras.watch`, a request we wrote with our name alone, no credential, a place among
+  `Limits::streams_passed_on` while it lasts, all within `Limits::camera_picture`, at most `Signalling::LARGEST_MESSAGE` either way, no redirect followed.
+- **The answer is written anew too.** A WHEP session is told as a `Location` below the named path, its name checked, and only such a name can be deleted.
+- **The media does not pass through `tillerd`**, so signing out does not end a picture somebody sees at home. The apps end it with the link.
+- **Mainsail's client for camera-streamer works through a path.** Its one for go2rtc wants a WebSocket and its one for mediamtx `OPTIONS` and `PATCH`,
+  which stay refused.
+- `tests/server/access/signalling.rs` and the part `camera_places/signalling.rs` of the fuzz target hold all this.
+
+### In the apps
+
+- **The desktop app speaks it itself** (`tiller-link`, `webrtc`), with `str0m`: no I/O and no threads of its own, on the camera's thread. Weighed against
+  `tillerd` doing it once and handing on its own video: that puts the same crates and a writer of MP4 on every Raspberry Pi, costs it
+  work for each viewer, helps nobody at a stock Moonraker, and the website needs none of it. Measured by crates new to `Cargo.lock`: `str0m` 36, `rtc` 42
+  and an alpha, `webrtc` 65.
+- **`webrtc/crypto.rs` is the provider of its cryptography**, over RustCrypto's crates and `rcgen` with `ring`. The ready one, `str0m`'s `rust-crypto`,
+  switches on `rcgen` with `aws-lc-rs`, which builds C.
+- **It opens a socket only at the address that leads to the streamer**, so no other network of the computer is told. H.264 alone is offered, as the
+  decoder knows nothing else; the browser offers what it has.
+- **`WebRtcHope` has the times and says what comes next**, the same in both: no way found within `CONNECTS_WITHIN`, five seconds, and a camera never seen
+  gives way at once to its single pictures, with a sentence of `WebRtcTrouble`. One that was seen is tried three times before. Without single pictures it is tried again and again,
+  except for what stays as it is. A new link, opening the page and another address at home or away try the video once more.
+- **HLS and MJPEG of the same streamer are not guessed.** A record holds one stream and a snapshot, so the snapshot is the next best there is.
+- **A session ends when nobody sees it or the link is lost**: a WHEP session is deleted, the others hear the goodbye of DTLS. One left while it connects
+  is connected first and then left, or its streamer would send into the void until it notices. One that shows no video known here is ended too.
+- **One picture, one session.** The dashboard's small picture and the one in full size hand it over, as with every feed (`Eyes`).
+- **A page at https cannot ask a streamer at `http`**, but it can through a named path, and its single pictures too.
+- **`PretendStreamer` is the streamer of the tests** (feature `test-support` of `tiller-link`): every kind, films in red and blue, and each way to fail.
+  For a page run it by hand at the address of the network card, since browsers leave out 127.0.0.1.
+- **Not met yet**: a real camera-streamer, go2rtc and mediamtx, Chrome and Safari, the desktop app on Windows and macOS.
 
 ## Settings
 

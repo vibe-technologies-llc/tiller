@@ -1,5 +1,5 @@
 use gpui::{Context, Entity, EntityId, Window, WindowVisibility};
-use tiller_client::{Onlooker, Phase, ShownCamera, Topic};
+use tiller_client::{Onlooker, Phase, Session, ShownCamera, Topic};
 use tiller_link::Address;
 
 use crate::connection::{Connection, Heard, Moved};
@@ -31,8 +31,11 @@ impl Eyes {
             }
         })
         .detach();
-        cx.subscribe(connection, |eyes, _, Moved, cx| eyes.look_again(cx))
-            .detach();
+        cx.subscribe(connection, |eyes, _, Moved, cx| {
+            eyes.onlooker.try_every_video_again();
+            eyes.look_again(cx);
+        })
+        .detach();
         cx.observe_window_visibility(window, |eyes, visibility: WindowVisibility, _, cx| {
             eyes.is_window_seen = visibility.is_visible();
             cx.notify();
@@ -42,6 +45,7 @@ impl Eyes {
         let onlooker = Onlooker {
             host: host_of(connection.read(cx)),
             plays_video: true,
+            plays_webrtc: true,
             ..Onlooker::default()
         };
 
@@ -111,7 +115,13 @@ impl Eyes {
     fn look_again(&mut self, cx: &mut Context<Self>) {
         let connection = self.connection.read(cx);
 
+        let is_back = connection.read(Session::phase) == Phase::Live && !self.seen.is_live;
+
         self.onlooker.host = host_of(connection);
+
+        if is_back {
+            self.onlooker.try_every_video_again();
+        }
 
         let seen = Seen::through(connection, &self.onlooker);
 

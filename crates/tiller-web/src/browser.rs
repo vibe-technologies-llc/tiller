@@ -1,3 +1,4 @@
+mod calling;
 #[cfg(not(test))]
 mod clock;
 #[cfg(test)]
@@ -44,6 +45,7 @@ use web_sys::{
 };
 
 pub use self::{
+    calling::{Called, WebRtcCall, plays_webrtc},
     clock::{seconds_east, since_the_epoch, uptime, wake_after},
     door::ask_at_the_door,
     errand::begin,

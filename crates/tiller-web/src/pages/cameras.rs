@@ -6,6 +6,7 @@ mod knob;
 mod live;
 mod nap;
 mod setup;
+mod talked;
 mod tile;
 
 use leptos::prelude::*;

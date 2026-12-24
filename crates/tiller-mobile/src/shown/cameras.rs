@@ -1,6 +1,6 @@
 use tiller_client::{
     Action, CameraDeed, CameraFeed, CameraPlace, CamerasBlank, NetworkCameraForm, OfferedCamera,
-    ShownCamera,
+    Onlooker, ShownCamera,
 };
 
 use super::common::ShownBlank;
@@ -183,6 +183,11 @@ impl From<CameraFeed> for ShownCameraFeed {
 
             CameraFeed::Played { address } => Self::Played {
                 address: address.into(),
+            },
+
+            CameraFeed::WebRtc { address, .. } => Self::Unseen {
+                words: Onlooker::UNKNOWN_VIDEO.to_owned(),
+                link: Some(address.address().to_owned()),
             },
 
             CameraFeed::Unseen { words, link } => Self::Unseen { words, link },

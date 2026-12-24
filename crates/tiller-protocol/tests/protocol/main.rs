@@ -3,6 +3,7 @@ mod files;
 mod history;
 mod job_queue;
 mod machine;
+mod signalling;
 mod stores;
 mod timelapse;
 mod webcams;

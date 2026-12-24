@@ -46,19 +46,25 @@ impl Developing {
 
 impl Audience for Developing {
     fn take(&mut self, piece: Piece) -> ControlFlow<()> {
-        match piece {
-            Piece::Picture(bytes) => self.picture = Some(bytes),
-            Piece::Words(_) => {}
+        let taken = match piece {
+            Piece::Video(piece) => self.video.take(&piece),
+            Piece::Units(picture) => self.video.take_units(&picture),
+            Piece::Words(_) => Ok(()),
 
-            Piece::Video(piece) => {
-                if let Err(why) = self.video.take(&piece) {
-                    self.stage.is_over(why);
-                    return ControlFlow::Break(());
-                }
+            Piece::Picture(bytes) => {
+                self.picture = Some(bytes);
+                Ok(())
+            }
+        };
+
+        match taken {
+            Ok(()) => ControlFlow::Continue(()),
+
+            Err(why) => {
+                self.stage.is_over(why);
+                ControlFlow::Break(())
             }
         }
-
-        ControlFlow::Continue(())
     }
 
     fn is_up_to_date(&mut self) -> ControlFlow<()> {

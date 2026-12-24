@@ -54,7 +54,7 @@ pub struct Cameras {
     stage: Stage,
     list: CameraList,
     webcams: Option<Vec<Webcam>>,
-    paths: Vec<String>,
+    paths: Option<Vec<String>>,
     list_look: Look,
     webcams_look: Look,
     paths_look: Look,
@@ -154,7 +154,11 @@ impl Cameras {
     }
 
     pub(super) fn paths(&self) -> &[String] {
-        &self.paths
+        self.paths.as_deref().unwrap_or_default()
+    }
+
+    pub(super) fn waits_for_the_paths(&self) -> bool {
+        self.is_ours && self.paths.is_none()
     }
 
     pub(super) fn options(&self) -> &Options {
@@ -342,19 +346,19 @@ impl Cameras {
     pub(crate) fn took_the_paths(&mut self, reply: Reply<ServerConfig>) {
         self.paths_look.end();
 
-        let Reply::Told(config) = reply else {
-            return;
+        let paths = match reply {
+            Reply::Told(config) => config
+                .config
+                .get("cameras")
+                .and_then(|cameras| cameras.get("paths"))
+                .and_then(|paths| paths.as_object())
+                .map_or_default(|paths| paths.keys().cloned().collect()),
+
+            _ => self.paths().to_vec(),
         };
 
-        let paths: Vec<_> = config
-            .config
-            .get("cameras")
-            .and_then(|cameras| cameras.get("paths"))
-            .and_then(|paths| paths.as_object())
-            .map_or_default(|paths| paths.keys().cloned().collect());
-
-        if self.paths != paths {
-            self.paths = paths;
+        if self.paths.as_ref() != Some(&paths) {
+            self.paths = Some(paths);
             self.changed();
         }
     }

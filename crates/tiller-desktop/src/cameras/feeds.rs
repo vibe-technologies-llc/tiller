@@ -2,12 +2,13 @@ use std::{sync::Arc, time::Duration};
 
 use gpui::{AsyncApp, Entity};
 use tiller_client::{CameraPlace, LARGEST_PICTURE, ShownCamera, VideoHope};
-use tiller_link::{Address, Broadcast, BroadcastKind, Errand, Fetch, Followed, Wanted};
+use tiller_link::{Address, Broadcast, BroadcastKind, Errand, Fetch, Followed, Wanted, WebRtcCall};
+use tiller_protocol::calls::webcams::Signalling;
 
 use super::{Developing, PictureTrouble, Stage};
 use crate::{
     connection::Connection,
-    errand::{WayIn, way_in},
+    errand::{WayIn, way_in, way_in_for_a_call},
     raster::decoded,
 };
 
@@ -47,6 +48,29 @@ pub async fn follow(
         followed,
         Developing::new(stage, decoder),
     )?)
+}
+
+pub fn call(
+    connection: &Entity<Connection>,
+    place: &CameraPlace,
+    signalling: Signalling,
+    stage: Stage,
+    cx: &mut AsyncApp,
+) -> Result<Broadcast, PictureTrouble> {
+    let decoder = cx.update(|cx| Arc::clone(cx.image_decoder()));
+    let asked = place.address().to_owned();
+    let (way, tokens) = match place {
+        CameraPlace::AtTheServer(_) => way_in_for_a_call(connection, asked, cx),
+        CameraPlace::Elsewhere(_) => (way_elsewhere(connection, &asked, cx)?, None),
+    };
+
+    let call = WebRtcCall {
+        pass: way.pass,
+        tokens,
+        ..WebRtcCall::new(way.address, way.vouching, way.path, signalling)
+    };
+
+    Ok(Broadcast::call(call, Developing::new(stage, decoder))?)
 }
 
 pub async fn take_a_still(
@@ -94,17 +118,23 @@ async fn way_to(
     match place {
         CameraPlace::AtTheServer(_) => Ok(way_in(connection, asked, cx).await?),
 
-        CameraPlace::Elsewhere(_) => {
-            let (address, path) = Address::of_a_camera(&asked)?;
-
-            let vouching = connection.read_with(cx, |connection, _| connection.vouching());
-
-            Ok(WayIn {
-                address,
-                vouching,
-                path,
-                pass: None,
-            })
-        }
+        CameraPlace::Elsewhere(_) => way_elsewhere(connection, &asked, cx),
     }
+}
+
+fn way_elsewhere(
+    connection: &Entity<Connection>,
+    asked: &str,
+    cx: &mut AsyncApp,
+) -> Result<WayIn, PictureTrouble> {
+    let (address, path) = Address::of_a_camera(asked)?;
+
+    let vouching = connection.read_with(cx, |connection, _| connection.vouching());
+
+    Ok(WayIn {
+        address,
+        vouching,
+        path,
+        pass: None,
+    })
 }

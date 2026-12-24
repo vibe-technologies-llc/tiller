@@ -5,7 +5,7 @@ use tiller_client::{
     Action, CallError, CameraChange, CameraDeed, CameraFeed, CameraKnob, CameraPlace, CameraReason,
     CameraSetting, CameraSetup, CamerasBlank, DashboardCard, NetworkCameraForm, OfferedCamera,
     Onlooker, Phase, Reason, Session, SessionError, SessionOptions, ShownCamera, ShownDashboard,
-    Tone, Topic,
+    Tone, Topic, WebRtcTrouble,
 };
 use tiller_protocol::{
     Request,
@@ -15,7 +15,7 @@ use tiller_protocol::{
             video_path,
         },
         server::ClientKind,
-        webcams::Rotation,
+        webcams::{Rotation, Signalling},
     },
 };
 
@@ -621,7 +621,7 @@ fn a_camera_of_another_streamer_is_shown_as_the_app_can_or_told_in_words_with_a_
     );
     assert_eq!(
         feed("webrtc-mediamtx", "", &onlooker()),
-        unseen("It speaks WebRTC only, which is not shown here yet.")
+        unseen("It speaks WebRTC only, which cannot be shown here.")
     );
     assert_eq!(
         feed("webrtc-mediamtx", still, &onlooker()),
@@ -634,6 +634,91 @@ fn a_camera_of_another_streamer_is_shown_as_the_app_can_or_told_in_words_with_a_
         feed("mjpegstreamer", still, &protected),
         CameraFeed::Unseen { words, link: Some(link) }
             if words.contains("protected by https") && link == stream
+    ));
+}
+
+#[test]
+fn a_camera_that_speaks_webrtc_is_seen_through_it_until_it_is_given_up() {
+    let still = "http://a.lan/still";
+    let shown = |service: &str, snapshot: &str, onlooker: &Onlooker| {
+        let bench = Bench::new()
+            .stock()
+            .beside(webcam("door", service, "http://a.lan/bed", snapshot))
+            .open();
+
+        ShownCamera::all(&bench.session, onlooker).remove(0)
+    };
+    let stills = CameraFeed::Stills {
+        still: CameraPlace::Elsewhere(still.to_owned()),
+        every: Duration::from_secs(1),
+    };
+    let unseen = |words: &str| CameraFeed::Unseen {
+        words: words.to_owned(),
+        link: Some("http://a.lan/bed".to_owned()),
+    };
+
+    let mut watching = Onlooker {
+        plays_webrtc: true,
+        ..onlooker()
+    };
+
+    for (service, signalling, address) in [
+        (
+            "webrtc-camerastreamer",
+            Signalling::CameraStreamer,
+            "http://a.lan/bed",
+        ),
+        (
+            "webrtc-go2rtc",
+            Signalling::Go2Rtc,
+            "http://a.lan/api/webrtc",
+        ),
+        ("webrtc-mediamtx", Signalling::Whep, "http://a.lan/bed/whep"),
+    ] {
+        assert_eq!(
+            shown(service, still, &watching).feed,
+            CameraFeed::WebRtc {
+                signalling,
+                address: CameraPlace::Elsewhere(address.to_owned())
+            }
+        );
+    }
+
+    assert_eq!(shown("webrtc-janus", still, &watching).feed, stills);
+    assert_eq!(
+        shown("webrtc-janus", "", &watching).feed,
+        unseen("Its kind of WebRTC is not known here.")
+    );
+
+    let why = WebRtcTrouble::NoWayThrough.to_string();
+
+    watching.give_up_the_video_of("door", Some(why.clone()));
+
+    let instead = shown("webrtc-mediamtx", still, &watching);
+
+    assert_eq!(instead.feed, stills);
+    assert_eq!(
+        instead.trouble,
+        Some(format!("Shown as single pictures. {why}"))
+    );
+    assert_eq!(shown("webrtc-mediamtx", "", &watching).feed, unseen(&why));
+
+    let protected = Onlooker {
+        is_protected: true,
+        plays_webrtc: true,
+        ..onlooker()
+    };
+
+    assert_eq!(
+        shown("webrtc-mediamtx", "https://a.lan/still", &protected).feed,
+        CameraFeed::Stills {
+            still: CameraPlace::Elsewhere("https://a.lan/still".to_owned()),
+            every: Duration::from_secs(1),
+        }
+    );
+    assert!(matches!(
+        shown("webrtc-mediamtx", still, &protected).feed,
+        CameraFeed::Unseen { words, .. } if words.contains("protected by https")
     ));
 }
 
@@ -666,6 +751,49 @@ fn an_address_without_a_host_is_ours_only_below_a_path_that_is_passed_on() {
         stream(&bench),
         CameraPlace::AtTheServer("/webcam/?action=stream".to_owned())
     );
+}
+
+#[test]
+fn a_camera_on_a_named_path_is_not_called_before_the_paths_are_known() {
+    let mut bench = Bench::new().beside(webcam(
+        "door",
+        "webrtc-mediamtx",
+        "/streamer/door",
+        "/streamer/still",
+    ));
+
+    let watching = Onlooker {
+        plays_webrtc: true,
+        ..onlooker()
+    };
+
+    bench.paths = json!({"/streamer": "http://127.0.0.1:8889"});
+    bench.session.opened(NOW);
+    bench.session.read_cameras();
+
+    let mut feeds = Vec::new();
+
+    while let Some(frame) = bench.session.next_frame() {
+        bench.answer(&frame);
+        feeds.extend(
+            ShownCamera::all(&bench.session, &watching)
+                .into_iter()
+                .map(|camera| camera.feed),
+        );
+    }
+
+    feeds.dedup();
+
+    let waiting = CameraFeed::Unseen {
+        words: "Getting the picture".to_owned(),
+        link: None,
+    };
+    let seen = CameraFeed::WebRtc {
+        signalling: Signalling::Whep,
+        address: CameraPlace::AtTheServer("/streamer/door/whep".to_owned()),
+    };
+
+    assert_eq!(feeds, [waiting, seen]);
 }
 
 #[test]

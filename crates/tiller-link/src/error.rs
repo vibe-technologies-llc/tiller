@@ -1,7 +1,11 @@
 use std::{io, path::PathBuf, sync::Arc};
 
+#[cfg(feature = "webrtc")]
+use str0m::{RtcError, error::SdpError};
 use thiserror::Error;
 use tiller_client::{CloudflareError, Stranger};
+#[cfg(feature = "webrtc")]
+use tiller_protocol::calls::webcams::SignallingError;
 use tokio_rustls::rustls;
 use tokio_tungstenite::tungstenite;
 
@@ -95,6 +99,35 @@ pub enum LinkError {
     #[cfg(feature = "video")]
     #[error("the camera's video could not be decoded")]
     UndecodableVideo(#[source] rusty_h264_decoder::DecodeError),
+    #[cfg(feature = "webrtc")]
+    #[error("what the streamer at {address} said about its video was not understood")]
+    SignalNotUnderstood {
+        address: Address,
+        #[source]
+        source: SignallingError,
+    },
+    #[cfg(feature = "webrtc")]
+    #[error("the connection the streamer at {address} offers cannot be read")]
+    UnfitOffer {
+        address: Address,
+        #[source]
+        source: SdpError,
+    },
+    #[cfg(feature = "webrtc")]
+    #[error("the streamer at {0} has no video in H.264")]
+    NoKnownVideo(Address),
+    #[cfg(feature = "webrtc")]
+    #[error("no way was found for the camera's video from the streamer to here")]
+    NoWayThrough,
+    #[cfg(feature = "webrtc")]
+    #[error("no port on this device could be opened for the camera's video")]
+    NoPortForVideo(#[source] io::Error),
+    #[cfg(feature = "webrtc")]
+    #[error("the connection for the camera's video broke")]
+    BrokenVideoConnection(#[source] RtcError),
+    #[cfg(feature = "webrtc")]
+    #[error("the app has no token to be let in with")]
+    NoToken,
     #[error("{words}")]
     RefusedInWords { address: Address, words: String },
 

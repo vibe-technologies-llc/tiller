@@ -19,7 +19,7 @@ pub struct VideoHope {
 }
 
 impl CameraStand {
-    fn words(self) -> &'static str {
+    pub(super) fn words(self) -> &'static str {
         match self {
             Self::Coming => "Getting the picture",
             Self::Seen => "",
@@ -53,6 +53,10 @@ impl ShownCamera {
             _ if !is_looked_at => Self::RESTS,
             _ => stand.words(),
         }
+    }
+
+    pub fn is_called(&self) -> bool {
+        matches!(self.feed, CameraFeed::WebRtc { .. })
     }
 
     pub fn link(&self) -> Option<&str> {

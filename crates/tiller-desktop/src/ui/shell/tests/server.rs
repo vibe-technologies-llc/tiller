@@ -16,7 +16,7 @@ use tokio_tungstenite::{accept_async, tungstenite::Message};
 use super::{
     held_port::HeldPort,
     lined_up::LinedUp,
-    pretend_cameras::{PretendCameras, target_of},
+    pretend_cameras::{PretendCameras, SIGNALS_BELOW, target_of, target_of_a_signal},
     pretend_host::PretendHost,
     pretend_notices::PretendNotices,
     pretend_sensors::PretendSensors,
@@ -434,7 +434,10 @@ impl Printer {
     fn answer_about_the_host(&self, method: &str) -> Value {
         if method == "server.config" {
             return json!({
-                "config": {"server": {"port": 7125}, "cloudflare": {"host": self.host}},
+                "config": {
+                    "server": {"port": 7125}, "cloudflare": {"host": self.host},
+                    "cameras": {"paths": {SIGNALS_BELOW: "http://127.0.0.1"}}
+                },
                 "orig": {},
                 "files": []
             });
@@ -1272,6 +1275,22 @@ async fn talk(
 
         if let Some(cameras) = cameras {
             cameras.show(stream, target).await;
+        }
+
+        return;
+    }
+
+    if let Some(target) = target_of_a_signal(&stream).await {
+        let cameras = {
+            let mut printer = printer.lock();
+
+            let is_let_in = printer.lets_a_picture_out(&target);
+
+            printer.cameras.clone().filter(|_| is_let_in)
+        };
+
+        if let Some(cameras) = cameras {
+            cameras.pass_on(stream).await;
         }
 
         return;

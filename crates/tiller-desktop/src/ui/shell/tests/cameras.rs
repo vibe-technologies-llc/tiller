@@ -1,3 +1,5 @@
+mod webrtc;
+
 use std::{fs, time::Duration};
 
 use gpui::{Entity, TestAppContext, TestBackgroundExecutorExt as _, WindowVisibility, px, size};

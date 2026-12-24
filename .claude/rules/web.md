@@ -154,6 +154,9 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
 - **Its length is read with a `Range`** (`read_a_part`), and an answer that is not 206 is not read on: it would be the whole film.
 - **A camera's video goes through `MediaSource`**, or `ManagedMediaSource`, which is all an iPhone has (`browser/screen.rs`): the steps come from
   `VideoPlayer`. A browser with neither, or one that refuses to play unasked, sees pictures.
+- **WebRTC is the browser's own** (`browser/calling.rs`, `cameras/talked.rs`): one task signals, shows and watches, looking four times a second instead
+  of listening, and ends the session itself. What was received is counted by `getStats`, since Firefox counts no frames of a stream on its `<video>`. `keepalive` lets the
+  farewell outlive the page. A login's token is awaited there, one for each request.
 - **`Eyes` is who may look**, one for the app: the onlooker, the camera in full size and the berths. A picture is in the page only
   while its tab is seen, its frame is in sight (`browser/in_sight.rs`) and no other camera is in full size; else it is taken out and
   its connection with it. An `<img>` loses its `src` first, or Firefox goes on loading.

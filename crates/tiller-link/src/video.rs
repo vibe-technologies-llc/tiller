@@ -1,19 +1,23 @@
 mod bounds;
 mod mp4;
+mod sequence;
 
 use std::mem;
 
-use rusty_h264_common::YuvFrame;
+use rusty_h264_common::{YuvFrame, nal::split_annex_b};
 use rusty_h264_decoder::{DecodeError, Decoder};
 
 pub use self::mp4::ColourTags;
 use self::{
     bounds::pictures_begun_within_bounds,
     mp4::{Head, KIND_OF_A_UNIT, pictures_in, write_a_unit},
+    sequence::colours_in,
 };
 use crate::LinkError;
 
 const A_WHOLE_PICTURE: u8 = 5;
+const A_SEQUENCE: u8 = 7;
+const PARAMETERS: [u8; 2] = [A_SEQUENCE, 8];
 const MOST_FAILURES: usize = 5;
 const MOST_FAILURES_OF_AN_UNKNOWN_KIND: usize = 1;
 const MOST_OUT_OF_ORDER: usize = 16;
@@ -46,7 +50,48 @@ impl Video {
             return Ok(());
         };
 
-        pictures_in(piece).try_for_each(|picture| film.take(picture))
+        pictures_in(piece).try_for_each(|picture| {
+            let units = film.head.units(picture).collect::<Vec<_>>();
+
+            film.take(&units)
+        })
+    }
+
+    pub fn take_units(&mut self, picture: &[u8]) -> Result<(), LinkError> {
+        let units = split_annex_b(picture)
+            .into_iter()
+            .filter(|unit| !unit.is_empty())
+            .collect::<Vec<_>>();
+        let sequence = units.iter().find(|unit| kind_of(unit) == A_SEQUENCE);
+
+        let units = if let Some(sequence) = sequence {
+            let (parameters, pictures) = units
+                .iter()
+                .partition::<Vec<&[u8]>, _>(|unit| PARAMETERS.contains(&kind_of(unit)));
+            let mut written = Vec::new();
+
+            for unit in parameters {
+                write_a_unit(unit, &mut written);
+            }
+
+            let is_new = self
+                .film
+                .as_ref()
+                .is_none_or(|film| film.head.parameters() != written);
+
+            if is_new {
+                self.film = Some(Film::new(Head::of(written, colours_in(sequence))));
+            }
+
+            pictures
+        } else {
+            units
+        };
+
+        match &mut self.film {
+            Some(film) if !units.is_empty() => film.take(&units),
+            _ => Ok(()),
+        }
     }
 
     pub fn take_newest(&mut self) -> Option<(YuvFrame, ColourTags)> {
@@ -77,11 +122,8 @@ impl Film {
         }
     }
 
-    fn take(&mut self, picture: &[u8]) -> Result<(), LinkError> {
-        let is_whole = self
-            .head
-            .units(picture)
-            .any(|unit| unit[0] & KIND_OF_A_UNIT == A_WHOLE_PICTURE);
+    fn take(&mut self, units: &[&[u8]]) -> Result<(), LinkError> {
+        let is_whole = units.iter().any(|unit| kind_of(unit) == A_WHOLE_PICTURE);
 
         if self.waits_for_a_whole_picture && !is_whole && self.failures > 0 {
             return Ok(());
@@ -95,7 +137,7 @@ impl Film {
             written.extend_from_slice(self.head.parameters());
         }
 
-        for unit in self.head.units(picture) {
+        for unit in units {
             write_a_unit(unit, &mut written);
         }
 
@@ -177,6 +219,10 @@ impl Film {
         self.waits_for_a_whole_picture = true;
         Ok(())
     }
+}
+
+fn kind_of(unit: &[u8]) -> u8 {
+    unit[0] & KIND_OF_A_UNIT
 }
 
 #[cfg(test)]

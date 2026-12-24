@@ -162,7 +162,11 @@ impl Bench {
     }
 
     fn until(&mut self, what: &str, holds: impl Fn(&mut Self) -> bool) {
-        let given_up_at = Instant::now() + PATIENCE;
+        self.until_within(PATIENCE, what, holds);
+    }
+
+    fn until_within(&mut self, patience: Duration, what: &str, holds: impl Fn(&mut Self) -> bool) {
+        let given_up_at = Instant::now() + patience;
 
         loop {
             self.settle();

@@ -167,14 +167,18 @@ Every page is built this way.
 - **Every whole picture gets a decoder of its own**, with the head's parameters before it. A picture left unfinished by a
   broken piece would otherwise cost the keyframe after it too.
 - **`Stage` is the seam.** Whatever feeds a picture hands `Pixels` or an image to a `Stage`, which turns and shrinks it to what `Wish` asks for,
-  and `LivePicture` shows what comes out. Another kind of feed, as WebRTC would be, is one more arm in `LivePicture::watch` and changes nothing else.
+  and `LivePicture` shows what comes out. Another kind of feed is one more arm in `LivePicture::begin`,
+  as WebRTC is (`LivePicture::call`), and changes nothing else.
 - **Each watched camera has one thread, `tiller-camera`** (`Broadcast` in `tiller-link`), which reads, decodes and makes the colours. The channel to
   the view holds one picture and the newest replaces it, so a busy window skips pictures and never falls behind. Dropping the `Broadcast` ends it.
 - **A picture is watched only while it can be seen** (`Eyes`, `LivePicture::is_looked_at`): the window is visible, the picture is in sight and drawn, and no other is
   in full size. One not drawn for two seconds counts as out of sight, which is how a card that is hidden or replaced by `Arranger` rests.
 - **The picture is an entity of its own in a `Kept` tile**, so a new one draws its own tile alone, and the one before leaves the atlas by `drop_image` at the next render.
   `a_picture_draws_its_own_tile_alone_and_leaves_no_old_one_behind` holds both. The tile hears `Reshaped` when the shape changes.
-- **Another streamer gets no key and no token** (`cameras/feeds.rs`); ours are fetched as every file is, through `errand::way_in`.
+- **Another streamer gets no key and no token** (`cameras/feeds.rs`); ours are fetched as every file is, through `errand::way_in`. A WebRTC session makes several
+  requests on its own thread, the last after its view is gone, so it asks for a token when it needs one (`way_in_for_a_call`).
+- **A session of WebRTC rests without a link** (`ShownCamera::is_called`), as its video does not come over it and would go on. In a test a picture held
+  by the test itself keeps its session: drop it before leaving the page.
 - **Full size is `Overlays::open_wide`**, a dialog, so the header with the stop stays free.
 - **One camera's settings are `Shown::Camera`**, opened by `Desk::open_a_camera` and not remembered. Its page holds the trial: dropping it takes back what was not kept.
   The picture is moved along with the scroll. It lets the wheel through (`block_mouse_except_scroll`), or the page would stand still under it.

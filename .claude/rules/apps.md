@@ -275,6 +275,8 @@ browser has every control someone in the native app has.
   becomes pictures with the reason. A changed setting and opening the page try the video again. In `Standing` a `trouble` while the camera
   starts or is live means that only its video cannot be made. `VideoHope` says when that is so: at once if it came while somebody watched, only
   once it stays if it was there before, and never while a picture is seen. `VideoHope::MOVES_WITHIN` is how long a video may take to begin.
+- **WebRTC is `CameraFeed::WebRtc`**, with the `Signalling` and the address to speak to. `WebRtcHope` has its limits and says after each `WebRtcTrouble` whether to try again
+  or give up, and the words are the same in both (cameras.md). The phones see its single pictures or a link.
 - **`CameraStand` is how the picture itself stands**, and `ShownCamera::says` what is written in its place. A picture that breaks off is tried
   again after `Backoff::for_a_picture`, for as long as somebody looks.
 - **`VideoPlayer` is the buffer as a state machine**: it takes what the socket says, the buffered range, the place and the time, and answers with one

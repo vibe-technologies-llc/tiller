@@ -95,7 +95,7 @@ pub use self::{
         Berth, Berths, Buffered, CameraChange, CameraDeed, CameraFeed, CameraFold, CameraKnob,
         CameraOption, CameraPlace, CameraReason, CameraSetting, CameraSetup, CameraStand,
         CameraTurn, Cameras, CamerasBlank, NetworkCameraForm, OfferedCamera, Onlooker, PictureRoom,
-        ShownCamera, VideoHope, VideoPlayer, VideoStep,
+        ShownCamera, VideoHope, VideoPlayer, VideoStep, WebRtcHope, WebRtcNext, WebRtcTrouble,
     },
     changes::{Answer, Changes, Topic},
     chart::{Chart, ChartLine, Mark, Plot, Stroke},

@@ -6,21 +6,41 @@ license.workspace = true
 publish.workspace = true
 
 [features]
+test-support = ["webrtc"]
 video = ["dep:rusty_h264-common", "dep:rusty_h264-decoder"]
+webrtc = [
+    "video",
+    "dep:aes",
+    "dep:aes-gcm",
+    "dep:ctr",
+    "dep:dimpl",
+    "dep:hmac",
+    "dep:rcgen",
+    "dep:sha1",
+    "dep:str0m"
+]
 
 [dependencies]
+aes = { workspace = true, optional = true }
+aes-gcm = { workspace = true, optional = true }
 async-channel.workspace = true
 base64.workspace = true
+ctr = { workspace = true, optional = true }
+dimpl = { workspace = true, optional = true }
 futures-util.workspace = true
 getrandom.workspace = true
+hmac = { workspace = true, optional = true }
 httparse.workspace = true
 parking_lot.workspace = true
+rcgen = { workspace = true, optional = true }
 rustls-webpki.workspace = true
 rusty_h264-common = { workspace = true, optional = true }
 rusty_h264-decoder = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true
+sha1 = { workspace = true, optional = true }
 sha2.workspace = true
+str0m = { workspace = true, optional = true }
 thiserror.workspace = true
 tiller-client.workspace = true
 tiller-protocol.workspace = true
@@ -34,6 +54,7 @@ x509-parser.workspace = true
 ed25519-dalek.workspace = true
 form_urlencoded.workspace = true
 rcgen.workspace = true
+tiller-link = { workspace = true, features = ["test-support"] }
 tokio = { workspace = true, features = ["test-util"] }
 
 [lints]

@@ -2,10 +2,10 @@ use std::time::Duration;
 
 use tiller_protocol::calls::{
     cameras::{Camera, CameraPhase, CameraSettings, FrameSize, RunningCamera, ShownAs},
-    webcams::Webcam,
+    webcams::{Signalling, Webcam},
 };
 
-use super::{CameraPlace, CameraTurn, Onlooker};
+use super::{CameraPlace, CameraStand, CameraTurn, Onlooker, place::needs_the_paths};
 use crate::{Session, Tone, calendar::date_and_time, format, readable::readable};
 
 const LONGEST_NAME: usize = 64;
@@ -27,6 +27,10 @@ pub enum CameraFeed {
         every: Duration,
     },
     Played {
+        address: CameraPlace,
+    },
+    WebRtc {
+        signalling: Signalling,
         address: CameraPlace,
     },
     Unseen {
@@ -150,8 +154,9 @@ fn ours(session: &Session, camera: &Camera, onlooker: &Onlooker) -> ShownCamera 
     let feed = feed_of_ours(camera, &settings, onlooker);
     let gave_up = || {
         onlooker
-            .why_it_gave_up_the_video_of(&camera.uid)
+            .why_the_video_was_given_up(&camera.uid)
             .filter(|_| matches!(feed, CameraFeed::Pictures { .. }))
+            .map(|why| format!("Shown as pictures. {why}"))
     };
 
     let (state, tone) = if is_on && is_old {
@@ -216,13 +221,26 @@ fn of_another(session: &Session, webcam: &Webcam, onlooker: &Onlooker) -> ShownC
     let place = |written: &str| CameraPlace::of(written, session.cameras().paths(), onlooker);
     let snapshot = place(&webcam.snapshot_url).filter(|place| !place.is_kept_from(onlooker));
 
-    let feed = feed_of_another(
-        webcam,
-        place(&webcam.stream_url),
-        snapshot.clone(),
-        onlooker,
-    );
-    let is_seen = !matches!(feed, CameraFeed::Unseen { .. });
+    let waits = Way::of(&webcam.service).is_webrtc()
+        && needs_the_paths(&webcam.stream_url)
+        && session.cameras().waits_for_the_paths();
+
+    let feed = if waits {
+        CameraFeed::Unseen {
+            words: CameraStand::Coming.words().to_owned(),
+            link: None,
+        }
+    } else {
+        feed_of_another(
+            webcam,
+            place(&webcam.stream_url),
+            place(&stream_address(webcam)),
+            snapshot.clone(),
+            onlooker,
+        )
+    };
+    let is_seen = waits || !matches!(feed, CameraFeed::Unseen { .. });
+    let is_instead = is_instead(webcam, &feed);
 
     ShownCamera {
         uid: webcam.uid.clone(),
@@ -241,8 +259,13 @@ fn of_another(session: &Session, webcam: &Webcam, onlooker: &Onlooker) -> ShownC
             "Not shown here".to_owned()
         },
         tone: Tone::Quiet,
-        trouble: is_instead(webcam, &feed).then(|| {
-            "Shown as single pictures, since its video cannot be shown here yet.".to_owned()
+        trouble: is_instead.then(|| {
+            onlooker
+                .why_the_video_was_given_up(&webcam.uid)
+                .map_or_else(
+                    || "Shown as single pictures, since its video cannot be shown here.".to_owned(),
+                    |why| format!("Shown as single pictures. {why}"),
+                )
         }),
         is_without_video: false,
         feed,
@@ -252,20 +275,23 @@ fn of_another(session: &Session, webcam: &Webcam, onlooker: &Onlooker) -> ShownC
 
 fn feed_of_another(
     webcam: &Webcam,
+    written: Option<CameraPlace>,
     stream: Option<CameraPlace>,
     still: Option<CameraPlace>,
     onlooker: &Onlooker,
 ) -> CameraFeed {
-    let link = stream.as_ref().map(|stream| stream.address().to_owned());
+    let way = Way::of(&webcam.service);
+    let link = written.map(|written| written.address().to_owned());
     let unseen = |words: &str| CameraFeed::Unseen {
         words: words.to_owned(),
         link: link.clone(),
     };
 
-    if stream
+    let is_kept_out = stream
         .as_ref()
-        .is_some_and(|stream| stream.is_kept_from(onlooker))
-    {
+        .is_some_and(|stream| stream.is_kept_from(onlooker));
+
+    if is_kept_out && !(way.is_webrtc() && still.is_some()) {
         return unseen(
             "This page is protected by https and the camera is not, so the browser keeps it out. At \
              home, at the printer's own address, it is shown.",
@@ -275,7 +301,7 @@ fn feed_of_another(
     let stills = |still: CameraPlace, every| CameraFeed::Stills { still, every };
     let at_its_pace = Duration::from_secs(1) / webcam.target_fps.clamp(1, FASTEST_STILLS);
 
-    match (Way::of(&webcam.service), stream, still) {
+    match (way, stream, still) {
         (Way::Stills, _, Some(still)) => stills(still, at_its_pace),
 
         (Way::Pictures | Way::Stills, Some(stream), still) => {
@@ -290,16 +316,32 @@ fn feed_of_another(
             CameraFeed::Played { address }
         }
 
+        (Way::WebRtc(Some(signalling)), Some(address), _)
+            if !is_kept_out && onlooker.can_see_webrtc_of(&webcam.uid) =>
+        {
+            CameraFeed::WebRtc {
+                signalling,
+                address,
+            }
+        }
+
         (_, _, Some(still)) => stills(still, STILLS_INSTEAD),
 
         (Way::Played, Some(_), None) => unseen(Onlooker::UNKNOWN_VIDEO),
 
-        (Way::Pictures | Way::Stills | Way::Played, None, None) => {
+        (Way::Pictures | Way::Stills | Way::Played | Way::WebRtc(Some(_)), None, None) => {
             unseen("It was set up without an address that can be asked.")
         }
 
         (Way::Playlist, _, None) => unseen("Its kind of video (HLS) cannot be played here."),
-        (Way::WebRtc, _, None) => unseen("It speaks WebRTC only, which is not shown here yet."),
+        (Way::WebRtc(None), _, None) => unseen("Its kind of WebRTC is not known here."),
+
+        (Way::WebRtc(Some(_)), Some(_), None) => unseen(
+            onlooker
+                .why_the_video_was_given_up(&webcam.uid)
+                .unwrap_or("It speaks WebRTC only, which cannot be shown here."),
+        ),
+
         (Way::Page, _, None) => unseen("It is a page of its own."),
         (Way::Unknown, _, None) => unseen("Its kind of video is not known here."),
     }
@@ -312,7 +354,7 @@ enum Way {
     Played,
     Playlist,
     Page,
-    WebRtc,
+    WebRtc(Option<Signalling>),
     Unknown,
 }
 
@@ -324,10 +366,21 @@ impl Way {
             "ipstream" => Self::Played,
             "hlsstream" => Self::Playlist,
             "iframe" => Self::Page,
-            service if service.starts_with("webrtc") => Self::WebRtc,
+            service if service.starts_with("webrtc") => Self::WebRtc(Signalling::of(service)),
             _ => Self::Unknown,
         }
     }
+
+    fn is_webrtc(self) -> bool {
+        matches!(self, Self::WebRtc(_))
+    }
+}
+
+fn stream_address(webcam: &Webcam) -> String {
+    Signalling::of(&webcam.service).map_or_else(
+        || webcam.stream_url.clone(),
+        |signalling| signalling.address(&webcam.stream_url),
+    )
 }
 
 fn is_instead(webcam: &Webcam, feed: &CameraFeed) -> bool {

@@ -86,6 +86,14 @@ impl Head {
         })
     }
 
+    pub fn of(parameters: Vec<u8>, colours: ColourTags) -> Self {
+        Self {
+            parameters,
+            bytes_of_a_length: 0,
+            colours,
+        }
+    }
+
     pub fn parameters(&self) -> &[u8] {
         &self.parameters
     }

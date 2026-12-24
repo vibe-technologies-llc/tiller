@@ -10,6 +10,7 @@ pub struct Onlooker {
     pub plays_video: bool,
     pub plays_playlists: bool,
     pub plays_addresses: bool,
+    pub plays_webrtc: bool,
     pub gave_up_the_video_of: BTreeMap<String, String>,
 }
 
@@ -35,9 +36,11 @@ impl Onlooker {
         self.plays_video && !self.gave_up_the_video_of.contains_key(uid)
     }
 
-    pub(super) fn why_it_gave_up_the_video_of(&self, uid: &str) -> Option<String> {
-        self.gave_up_the_video_of
-            .get(uid)
-            .map(|why| format!("Shown as pictures. {why}"))
+    pub(super) fn can_see_webrtc_of(&self, uid: &str) -> bool {
+        self.plays_webrtc && !self.gave_up_the_video_of.contains_key(uid)
+    }
+
+    pub(super) fn why_the_video_was_given_up(&self, uid: &str) -> Option<&str> {
+        self.gave_up_the_video_of.get(uid).map(String::as_str)
     }
 }

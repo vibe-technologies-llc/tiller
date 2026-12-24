@@ -10,7 +10,7 @@ mod video;
 
 use self::developing::Developing;
 pub use self::{
-    feeds::{follow, take_a_still},
+    feeds::{call, follow, take_a_still},
     stage::{Shot, Stage, Wish, stage},
     trouble::PictureTrouble,
 };

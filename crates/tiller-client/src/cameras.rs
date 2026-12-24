@@ -15,6 +15,7 @@ mod shown;
 mod store;
 mod turn;
 mod watching;
+mod webrtc;
 
 pub use self::{
     berths::{Berth, Berths},
@@ -32,6 +33,7 @@ pub use self::{
     store::Cameras,
     turn::{CameraTurn, PictureRoom},
     watching::{CameraStand, VideoHope},
+    webrtc::{WebRtcHope, WebRtcNext, WebRtcTrouble},
 };
 pub(crate) use self::{
     draft::{CameraErrand, CameraWaits, Finish, NextErrand},

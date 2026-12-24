@@ -2,6 +2,8 @@
 
 #[path = "camera_places/hls.rs"]
 mod hls;
+#[path = "camera_places/signalling.rs"]
+mod signalling;
 
 use std::{sync::LazyLock, time::Duration};
 
@@ -149,7 +151,11 @@ fn places_of(camera: &ShownCamera) -> Vec<&CameraPlace> {
     let feed = match &camera.feed {
         CameraFeed::Pictures { stream, still } => [Some(stream), still.as_ref()],
         CameraFeed::Stills { still, .. } => [Some(still), None],
-        CameraFeed::Played { address } => [Some(address), None],
+
+        CameraFeed::Played { address } | CameraFeed::WebRtc { address, .. } => {
+            [Some(address), None]
+        }
+
         CameraFeed::Video { .. } | CameraFeed::Unseen { .. } => [None, None],
     };
 
@@ -198,6 +204,10 @@ fuzz_target!(|input: &str| {
         return hls::check(playlist);
     }
 
+    if let Some(said) = input.strip_prefix("signalling\n") {
+        return signalling::check(said);
+    }
+
     let mut lines = input.split('\n');
     let mut line = || lines.next().unwrap_or_default();
 
@@ -239,6 +249,7 @@ fuzz_target!(|input: &str| {
         is_protected: chosen.contains('s'),
         plays_playlists: chosen.contains('p'),
         plays_video: chosen.contains('v'),
+        plays_webrtc: chosen.contains('w'),
         ..Onlooker::default()
     };
 

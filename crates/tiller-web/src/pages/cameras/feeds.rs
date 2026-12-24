@@ -17,9 +17,9 @@ use crate::{
 const STILLS_WHILE_IT_WAITS: Duration = Duration::from_secs(1);
 const MEASURED_EVERY: Duration = Duration::from_millis(500);
 
-type Shown = Signal<Option<ShownCamera>>;
+pub type Shown = Signal<Option<ShownCamera>>;
 
-fn name_of(camera: Shown) -> Memo<String> {
+pub fn name_of(camera: Shown) -> Memo<String> {
     Memo::new(move |_| camera.with(|camera| camera.as_ref().map_or_default(ShownCamera::in_words)))
 }
 
@@ -372,7 +372,7 @@ pub fn Video(camera: Shown, path: String, sight: Sight) -> impl IntoView {
     }
 }
 
-fn measure(screen: NodeRef<html::Video>, sight: Sight) {
+pub fn measure(screen: NodeRef<html::Video>, sight: Sight) {
     if let Some(screen) = screen.get_untracked() {
         sight.shows((screen.video_width(), screen.video_height()));
     }

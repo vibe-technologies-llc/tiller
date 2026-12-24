@@ -10,7 +10,8 @@
   `PowerError`, a power device that is not switched, with `DeviceTrouble`, why it did not answer, and `CalledOff`, why the print waiting for it
   was not started, `SpoolmanError`, why a request was not passed on to Spoolman, with `SpoolmanTrouble`, why it gave no
   answer, `MqttError`, why nothing went to or came from the broker, `BeaconError`, why the printer is not announced, `SensorTrouble`, why a sensor gave no value, `TimelapseError`, why a frame or a video was not made, `UpdateError`, why something was not updated, `StripError`, a strip, part or scene that cannot be lit or kept as asked, with `LightTrouble`, why a WLED did not answer, `ApartError`, why a file was not checked or a macro not tried out, `ImportError`, why nothing was brought from a Moonraker, and `RegistryError`, a mistake in our own wiring. `tiller-client` has `CloudflareError` beside
-  `SessionError`, for a sign-in that did not come about, and `ViewerError`, why a file's toolpaths cannot be seen. `tiller-link` has `AuthorityError` beside `LinkError`, why a file is not taken for a certificate authority. `tiller-desktop` has
+  `SessionError`, for a sign-in that did not come about, `ViewerError`, why a file's toolpaths cannot be seen, and `WebRtcTrouble`, why a camera's WebRTC shows nothing, in finished
+  sentences. `tiller-protocol` has `SignallingError`, what is wrong with a message of a camera's signalling. `tiller-link` has `AuthorityError` beside `LinkError`, why a file is not taken for a certificate authority. `tiller-desktop` has
   `ErrandError`, why a file was not fetched or sent, and `PictureTrouble`, why a camera shows nothing.
 - `tiller-protocol` has `LightsError`, settings of lights that do not fit, and `ColourError`, a text that is no colour.
 - `FirmwareError` in `tiller-firmware` is why what runs the printer did not answer, in Moonraker's words. `KlippyError` in `tiller-klippy` is

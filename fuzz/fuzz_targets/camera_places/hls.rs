@@ -121,6 +121,7 @@ pub fn check(input: &str) {
 
     for line in shown
         .lines()
+        .map(|line| line.trim_end_matches('\r'))
         .filter(|line| !line.starts_with('#') && !line.is_empty())
     {
         let path = line.split('?').next().unwrap();

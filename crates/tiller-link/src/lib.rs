@@ -9,6 +9,8 @@ mod landing;
 mod link;
 mod look_over;
 mod options;
+#[cfg(feature = "test-support")]
+mod pretend_streamer;
 mod renewal;
 mod roads;
 mod run;
@@ -22,9 +24,15 @@ mod updates;
 #[cfg(feature = "video")]
 mod video;
 mod vigil;
+#[cfg(feature = "webrtc")]
+mod webrtc;
 
+#[cfg(feature = "test-support")]
+pub use self::pretend_streamer::{Manner as StreamerManner, PretendStreamer};
 #[cfg(feature = "video")]
 pub use self::video::{ColourTags, Video};
+#[cfg(feature = "webrtc")]
+pub use self::webrtc::{TokensOnDemand, WebRtcCall};
 pub use self::{
     address::Address,
     authority::{Authorities, Authority, Vouching},

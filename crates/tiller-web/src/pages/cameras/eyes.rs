@@ -4,7 +4,7 @@ use leptos::prelude::*;
 use tiller_client::{Berth, Berths, CameraPlace, Onlooker, ShownCamera, Topic};
 
 use crate::{
-    browser::{follow_the_tab, hostname, is_protected, plays_playlists, plays_video},
+    browser::{follow_the_tab, hostname, is_protected, plays_playlists, plays_video, plays_webrtc},
     link::{Feed, Link},
 };
 
@@ -25,17 +25,35 @@ pub struct Seat {
 }
 
 impl Eyes {
-    pub fn open() -> Self {
+    pub fn open(link: Link) -> Self {
         let onlooker = Onlooker {
             host: hostname(),
             is_protected: is_protected(),
             plays_video: plays_video(),
             plays_playlists: plays_playlists(),
             plays_addresses: true,
+            plays_webrtc: plays_webrtc(),
             ..Onlooker::default()
         };
 
-        Self::of(onlooker, follow_the_tab().into())
+        let eyes = Self::of(onlooker, follow_the_tab().into());
+
+        eyes.look_afresh_whenever_it_is_back(link);
+        eyes
+    }
+
+    fn look_afresh_whenever_it_is_back(self, link: Link) {
+        let is_old = link.is_old();
+
+        Effect::new(move |was_old: Option<bool>| {
+            let is_old = is_old.get();
+
+            if was_old == Some(true) && !is_old {
+                self.try_every_video_again();
+            }
+
+            is_old
+        });
     }
 
     pub fn of(onlooker: Onlooker, is_tab_seen: Signal<bool>) -> Self {

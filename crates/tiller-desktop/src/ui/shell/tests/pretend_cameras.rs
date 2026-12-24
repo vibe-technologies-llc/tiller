@@ -1,11 +1,11 @@
-use std::{collections::BTreeMap, sync::Arc};
+use std::{collections::BTreeMap, net::SocketAddr, sync::Arc};
 
 use futures_util::{SinkExt as _, StreamExt as _};
 use parking_lot::Mutex;
 use serde_json::{Value, json};
 use tiller_protocol::calls::cameras::{CameraRanges, snapshot_path, stream_path, video_path};
 use tokio::{
-    io::{AsyncReadExt as _, AsyncWriteExt as _},
+    io::{AsyncReadExt as _, AsyncWriteExt as _, copy_bidirectional},
     net::TcpStream,
     sync::broadcast,
 };
@@ -16,6 +16,7 @@ use crate::cameras::test_pictures::{FIVE_RED_THEN_FIVE_BLUE, RED_JPEG, as_tiller
 const BEGINNING: &[u8] = b"HTTP/1.1 200 OK\r\nContent-Type: multipart/x-mixed-replace; \
     boundary=picture\r\n\r\n";
 const CANNOT: &[u8] = b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n";
+pub const SIGNALS_BELOW: &str = "/streamer";
 const LONGEST_HEAD: usize = 2048;
 const UNKNOWN_KIND: &[u8] = b"hvcC";
 const KNOWN_KIND: &[u8] = b"avcC";
@@ -42,6 +43,7 @@ struct Studio {
     cameras: Vec<Value>,
     found: Vec<Value>,
     others: Vec<Value>,
+    streamer: Option<SocketAddr>,
     manners: BTreeMap<String, Manner>,
     heads: Vec<String>,
     watched: BTreeMap<String, usize>,
@@ -93,6 +95,7 @@ impl PretendCameras {
             cameras,
             found: Vec::new(),
             others: Vec::new(),
+            streamer: None,
             manners: BTreeMap::new(),
             heads: Vec::new(),
             watched: BTreeMap::new(),
@@ -109,6 +112,18 @@ impl PretendCameras {
 
     pub fn beside(&self, webcam: Value) {
         self.0.lock().others.push(webcam);
+    }
+
+    pub fn passes_signals_on_to(&self, streamer: SocketAddr) {
+        self.0.lock().streamer = Some(streamer);
+    }
+
+    pub async fn pass_on(self, mut stream: TcpStream) {
+        let streamer = self.0.lock().streamer.unwrap();
+
+        let mut streamer = TcpStream::connect(streamer).await.unwrap();
+
+        let _the_app_may_be_gone = copy_bidirectional(&mut stream, &mut streamer).await;
     }
 
     pub fn behaves(&self, uid: &str, manner: Manner) {
@@ -393,6 +408,20 @@ pub async fn target_of(stream: &TcpStream) -> Option<String> {
     let is_a_cameras = target.starts_with("/tiller/camera/") || target.contains("?action=");
 
     is_a_cameras.then_some(target)
+}
+
+pub async fn target_of_a_signal(stream: &TcpStream) -> Option<String> {
+    let mut start = [0; LONGEST_HEAD];
+
+    let length = stream.peek(&mut start).await.ok()?;
+    let start = String::from_utf8_lossy(&start[..length]);
+    let target = ["POST ", "DELETE "]
+        .into_iter()
+        .find_map(|verb| start.strip_prefix(verb))?
+        .split(' ')
+        .next()?;
+
+    target.starts_with(SIGNALS_BELOW).then(|| target.to_owned())
 }
 
 async fn read_the_head(stream: &mut TcpStream, cameras: &PretendCameras) -> std::io::Result<()> {

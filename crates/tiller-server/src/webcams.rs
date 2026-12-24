@@ -201,13 +201,7 @@ pub fn seen_by(app: &App, visitor: &Visitor, webcam: Webcam, now: SystemTime) ->
 
     let told = |address: &str, hls: bool| {
         let site = visitor.came_to()?;
-        let path = path_of(address);
-
-        if path != address && address.strip_suffix(path)? != site {
-            return None;
-        }
-
-        let here = PassedOnHere::of(path, &app.config().cameras.paths)?;
+        let here = passed_on_here(app, visitor, address)?;
         let whole = format!("{site}{}", here.path_and_query);
 
         if hls {
@@ -246,6 +240,17 @@ pub fn seen_by(app: &App, visitor: &Visitor, webcam: Webcam, now: SystemTime) ->
         snapshot_url: snapshot_url.unwrap_or(webcam.snapshot_url),
         ..webcam
     }
+}
+
+pub fn passed_on_here(app: &App, visitor: &Visitor, address: &str) -> Option<PassedOnHere> {
+    let path = path_of(address);
+    let is_whole = path != address;
+
+    if is_whole && address.strip_suffix(path)? != visitor.came_to()? {
+        return None;
+    }
+
+    PassedOnHere::of(path, &app.config().cameras.paths)
 }
 
 fn one_of_ours_seen_by(app: &App, visitor: &Visitor, webcam: Webcam, now: SystemTime) -> Webcam {

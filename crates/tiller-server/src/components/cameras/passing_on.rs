@@ -17,6 +17,7 @@ use axum::{
 use futures_util::{StreamExt as _, stream};
 use thiserror::Error;
 use tiller_config::CamerasSection;
+use tiller_protocol::calls::webcams::SignallingError;
 use tokio::{
     net::TcpStream,
     sync::{
@@ -27,7 +28,10 @@ use tokio::{
     time::timeout,
 };
 
-use super::watching::{METHOD, NOT_KEPT, NOT_NAMED_TO_OTHERS, Watcher, until_watching_ends};
+use super::{
+    signalling::{end, say},
+    watching::{METHOD, NOT_KEPT, NOT_NAMED_TO_OTHERS, Watcher, until_watching_ends},
+};
 use crate::{
     AccessError, ApiError, App, Refusal,
     caller::Caller,
@@ -86,6 +90,26 @@ pub enum StreamerError {
     },
     #[error("the streamer on port {port} gave an invalid or unsupported playlist")]
     InvalidPlaylist { port: NonZeroU16 },
+    #[error("a streamer is not told that, since {0}")]
+    NotSignalling(#[source] SignallingError),
+    #[error("what a streamer is told has to be text of {largest} bytes at most")]
+    QuestionUnreadable {
+        largest: usize,
+        #[source]
+        source: axum::Error,
+    },
+    #[error("the answer of the streamer on port {port} was not understood, since {source}")]
+    SignalNotUnderstood {
+        port: NonZeroU16,
+        source: SignallingError,
+    },
+    #[error("the answer of the streamer on port {port} could not be read within {largest} bytes")]
+    AnswerUnreadable {
+        port: NonZeroU16,
+        largest: usize,
+        #[source]
+        source: axum::Error,
+    },
 }
 
 impl StreamerError {
@@ -97,20 +121,26 @@ impl StreamerError {
             | Self::Refused { .. }
             | Self::PlaylistUnreadable { .. }
             | Self::InvalidPlaylist { .. }
+            | Self::SignalNotUnderstood { .. }
+            | Self::AnswerUnreadable { .. }
             | Self::NoPictures { .. } => StatusCode::BAD_GATEWAY,
 
             Self::TookTooLong { .. } => StatusCode::GATEWAY_TIMEOUT,
             Self::TooManyWatched { .. } => StatusCode::SERVICE_UNAVAILABLE,
+            Self::NotSignalling(_) => StatusCode::BAD_REQUEST,
+            Self::QuestionUnreadable { .. } => StatusCode::PAYLOAD_TOO_LARGE,
         }
     }
 }
 
 pub fn routes(section: &CamerasSection) -> Router<App> {
+    let passed_on = || get(from_a_streamer).post(say).delete(end);
+
     section.paths.keys().fold(Router::new(), |router, path| {
         router
-            .route(path.as_str(), get(from_a_streamer))
-            .route(&format!("{path}/"), get(from_a_streamer))
-            .route(&format!("{path}/{{*rest}}"), get(from_a_streamer))
+            .route(path.as_str(), passed_on())
+            .route(&format!("{path}/"), passed_on())
+            .route(&format!("{path}/{{*rest}}"), passed_on())
     })
 }
 
@@ -164,22 +194,46 @@ async fn answer_to(app: &App, asked: &AtStreamer) -> Result<Opened, StreamerErro
         .body(Body::empty())
         .map_err(|source| StreamerError::Unaskable { port, source })?;
 
-    let answering = async {
-        let stream = TcpStream::connect(asked.authority())
-            .await
-            .map_err(|source| StreamerError::Unreachable { port, source })?;
-
-        open(stream, request)
-            .await
-            .map_err(|source| StreamerError::BrokenOff { port, source })
-    };
-
-    timeout(within, answering)
+    timeout(within, opened_at(asked, request))
         .await
         .map_err(|_| StreamerError::TookTooLong {
             port,
             seconds: within.as_secs(),
         })?
+}
+
+pub(super) async fn opened_at(
+    asked: &AtStreamer,
+    request: Request<Body>,
+) -> Result<Opened, StreamerError> {
+    let port = asked.port;
+    let stream = TcpStream::connect(asked.authority())
+        .await
+        .map_err(|source| StreamerError::Unreachable { port, source })?;
+
+    open(stream, request)
+        .await
+        .map_err(|source| StreamerError::BrokenOff { port, source })
+}
+
+pub(super) fn guarded_head(kind: HeaderValue) -> HeaderMap {
+    HeaderMap::from_iter([
+        (CONTENT_TYPE, kind),
+        (CACHE_CONTROL, HeaderValue::from_static(NOT_KEPT)),
+        (PRAGMA, HeaderValue::from_static("no-cache")),
+        (
+            REFERRER_POLICY,
+            HeaderValue::from_static(NOT_NAMED_TO_OTHERS),
+        ),
+        (
+            CONTENT_SECURITY_POLICY,
+            HeaderValue::from_static(NO_PAGE_OF_OURS),
+        ),
+        (
+            X_CONTENT_TYPE_OPTIONS,
+            HeaderValue::from_static(NOTHING_BUT_ITS_TYPE),
+        ),
+    ])
 }
 
 fn head_for(
@@ -216,23 +270,7 @@ fn head_for(
         .cloned()
         .ok_or(StreamerError::NoPictures { port })?;
 
-    let mut head = HeaderMap::from_iter([
-        (CONTENT_TYPE, kind),
-        (CACHE_CONTROL, HeaderValue::from_static(NOT_KEPT)),
-        (PRAGMA, HeaderValue::from_static("no-cache")),
-        (
-            REFERRER_POLICY,
-            HeaderValue::from_static(NOT_NAMED_TO_OTHERS),
-        ),
-        (
-            CONTENT_SECURITY_POLICY,
-            HeaderValue::from_static(NO_PAGE_OF_OURS),
-        ),
-        (
-            X_CONTENT_TYPE_OPTIONS,
-            HeaderValue::from_static(NOTHING_BUT_ITS_TYPE),
-        ),
-    ]);
+    let mut head = guarded_head(kind);
 
     if let Some(length) = opened.answer.body().size_hint().exact() {
         head.insert(CONTENT_LENGTH, length.into());

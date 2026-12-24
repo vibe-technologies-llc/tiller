@@ -58,7 +58,7 @@ pub fn App() -> impl IntoView {
             }
         }),
     ));
-    provide_context(Eyes::open());
+    provide_context(Eyes::open(link));
 
     let controls = Controls::new(link);
 

@@ -4,6 +4,7 @@ use tiller_client::{CameraFeed, CameraStand, CameraTurn, ShownCamera};
 use super::{
     eyes::Eyes,
     feeds::{Played, Streamed, Taken, Video},
+    talked::Talked,
 };
 use crate::browser::on_sight;
 
@@ -47,6 +48,10 @@ impl Sight {
 
     pub fn is_seen(self) -> bool {
         self.stand.get() == CameraStand::Seen
+    }
+
+    pub fn is_seen_now(self) -> bool {
+        self.stand.try_get_untracked() == Some(CameraStand::Seen)
     }
 }
 
@@ -96,6 +101,11 @@ pub fn LivePicture(
             }
 
             CameraFeed::Played { address } => view! { <Played camera address sight /> }.into_any(),
+
+            CameraFeed::WebRtc {
+                signalling,
+                address,
+            } => view! { <Talked camera signalling address sight /> }.into_any(),
 
             CameraFeed::Unseen { .. } => ().into_any(),
         })

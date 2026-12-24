@@ -1,0 +1,5 @@
+signalling
+POST
+api/webrtc?src=bed
+{"type":"answer","sdp":"v=0\r\n"}
+{"type":"offer","sdp":"v=0\r\nm=video 9 UDP 96\r\na=recvonly\r\n"}

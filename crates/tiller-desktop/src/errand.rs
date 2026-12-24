@@ -1,9 +1,10 @@
 use std::time::Duration;
 
+use async_channel::bounded;
 use gpui::{AsyncApp, Entity};
 use thiserror::Error;
 use tiller_client::{Reason, Session, ViewerError, format, with_token};
-use tiller_link::{Address, Carry, Haul, LinkError, Load, Vouching};
+use tiller_link::{Address, Carry, Haul, LinkError, Load, TokensOnDemand, Vouching};
 use tiller_protocol::{Secret, calls::access::GetOneShotToken};
 
 use crate::connection::{Asked, Connection};
@@ -54,6 +55,19 @@ pub struct WayIn {
     pub pass: Option<Secret>,
 }
 
+impl WayIn {
+    fn to(connection: &Connection, path: String) -> Self {
+        let (address, pass) = connection.is_answering_at();
+
+        Self {
+            address: address.clone(),
+            vouching: connection.vouching(),
+            path,
+            pass,
+        }
+    }
+}
+
 pub async fn way_in(
     connection: &Entity<Connection>,
     path: String,
@@ -71,16 +85,42 @@ pub async fn way_in(
         }
     };
 
-    Ok(connection.read_with(cx, |connection, _| {
-        let (address, pass) = connection.is_answering_at();
+    Ok(connection.read_with(cx, |connection, _| WayIn::to(connection, path)))
+}
 
-        WayIn {
-            address: address.clone(),
-            vouching: connection.vouching(),
-            path,
-            pass,
+pub fn way_in_for_a_call(
+    connection: &Entity<Connection>,
+    path: String,
+    cx: &mut AsyncApp,
+) -> (WayIn, Option<TokensOnDemand>) {
+    let needs_tokens =
+        connection.read_with(cx, |connection, _| connection.read(Session::needs_a_token));
+    let way = connection.read_with(cx, |connection, _| WayIn::to(connection, path));
+
+    (way, needs_tokens.then(|| tokens_from(connection, cx)))
+}
+
+fn tokens_from(connection: &Entity<Connection>, cx: &mut AsyncApp) -> TokensOnDemand {
+    let (tokens, wanted) = bounded::<async_channel::Sender<Secret>>(1);
+    let connection = connection.downgrade();
+
+    cx.spawn(async move |cx| {
+        while let Ok(waits) = wanted.recv().await {
+            let Ok(asked) = connection.update(cx, |connection, _| ask_for_a_token(connection))
+            else {
+                return;
+            };
+
+            if let Ok(Some(asked)) = asked
+                && let Ok(token) = asked.answer().await
+            {
+                let _the_call_may_be_over = waits.try_send(token);
+            }
         }
-    }))
+    })
+    .detach();
+
+    tokens
 }
 
 pub async fn set_off(

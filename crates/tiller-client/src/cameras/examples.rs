@@ -77,7 +77,7 @@ impl ShownCamera {
                 ..camera(
                     "Door",
                     unseen(
-                        "It speaks WebRTC only, which is not shown here yet.",
+                        "It speaks WebRTC only, which cannot be shown here.",
                         Some("http://camera.lan:8889/door"),
                     ),
                     "Not shown here",

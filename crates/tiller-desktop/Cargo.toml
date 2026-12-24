@@ -26,7 +26,7 @@ subtle.workspace = true
 thiserror.workspace = true
 tiller-client.workspace = true
 tiller-gcode.workspace = true
-tiller-link = { workspace = true, features = ["video"] }
+tiller-link = { workspace = true, features = ["video", "webrtc"] }
 tiller-protocol.workspace = true
 tiller-theme.workspace = true
 tiller-tray.workspace = true
@@ -39,6 +39,7 @@ futures-util.workspace = true
 gpui = { workspace = true, features = ["test-support"] }
 rcgen.workspace = true
 tempfile.workspace = true
+tiller-link = { workspace = true, features = ["test-support"] }
 tiller-tray = { workspace = true, features = ["pretend"] }
 tokio.workspace = true
 tokio-rustls.workspace = true

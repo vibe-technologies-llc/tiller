@@ -14,13 +14,15 @@ use gpui::{
 use parking_lot::Mutex;
 use tiller_client::{
     Backoff, CameraFeed, CameraPlace, CameraStand, CameraTurn, Onlooker, ShownCamera, VideoHope,
+    WebRtcHope, WebRtcNext, WebRtcTrouble,
 };
 use tiller_link::{Address, BroadcastKind};
+use tiller_protocol::calls::webcams::Signalling;
 
 use super::eyes::Eyes;
 use crate::{
     browser::open_in_the_browser,
-    cameras::{PictureTrouble, Shot, Wish, follow, stage, take_a_still},
+    cameras::{PictureTrouble, Shot, Wish, call, follow, stage, take_a_still},
     clock::since_the_epoch,
     connection::Connection,
     ui::{
@@ -148,7 +150,8 @@ impl LivePicture {
 
         let camera = eyes.camera(&self.uid).cloned();
         let looks_at = eyes.looks_at().clone();
-        let is_looked_at = self.is_in_sight && eyes.may_look(self.is_in_full);
+        let is_reached = eyes.is_live() || !camera.as_ref().is_some_and(ShownCamera::is_called);
+        let is_looked_at = self.is_in_sight && eyes.may_look(self.is_in_full) && is_reached;
         let is_back = eyes.is_live() && !self.is_live && self.stand != CameraStand::Seen;
 
         let feed_of = |camera: &Option<ShownCamera>| camera.as_ref().map(|now| now.feed.clone());
@@ -202,6 +205,11 @@ impl LivePicture {
 
             Some(CameraFeed::Stills { still, every }) => Some(self.take_stills(still, every, cx)),
 
+            Some(CameraFeed::WebRtc {
+                signalling,
+                address,
+            }) => Some(self.call(address, signalling, cx)),
+
             Some(CameraFeed::Played { .. }) => {
                 self.stand = CameraStand::Unplayable;
                 None
@@ -230,6 +238,36 @@ impl LivePicture {
                 };
 
                 let nap = this.update(cx, |picture, cx| picture.is_over(&why, kind, cx));
+                let Ok(Some(nap)) = nap else {
+                    return;
+                };
+
+                cx.background_executor().timer(nap).await;
+            }
+        })
+    }
+
+    fn call(&self, place: CameraPlace, signalling: Signalling, cx: &mut Context<Self>) -> Task<()> {
+        let wish = Arc::clone(&self.wish);
+        let connection = self.eyes.read(cx).connection().clone();
+
+        cx.spawn(async move |this, cx| {
+            let mut hope = WebRtcHope::default();
+
+            loop {
+                let (stage, shots) = stage(&wish);
+
+                let why = match call(&connection, &place, signalling, stage, cx) {
+                    Ok(_until_it_is_over) => hang_all(&this, &shots, cx).await,
+                    Err(why) => Some(why),
+                };
+                let Some(why) = why else {
+                    return;
+                };
+
+                let nap = this.update(cx, |picture, cx| {
+                    picture.a_call_is_over((&why).into(), &mut hope, cx)
+                });
                 let Ok(Some(nap)) = nap else {
                     return;
                 };
@@ -286,6 +324,34 @@ impl LivePicture {
             }
 
             _ => Some(self.is_not_coming(cx)),
+        }
+    }
+
+    fn a_call_is_over(
+        &mut self,
+        trouble: WebRtcTrouble,
+        hope: &mut WebRtcHope,
+        cx: &mut Context<Self>,
+    ) -> Option<Duration> {
+        if self.stand == CameraStand::Seen {
+            hope.is_seen();
+        }
+
+        let has_next_best = self
+            .camera
+            .as_ref()
+            .is_some_and(|camera| camera.snapshot.is_some());
+
+        match hope.after(trouble, has_next_best) {
+            WebRtcNext::TryAgainIn(nap) => {
+                self.is_not_coming(cx);
+                Some(nap)
+            }
+
+            WebRtcNext::GiveUp => {
+                self.give_up_the_video(Some(trouble.to_string()), cx);
+                None
+            }
         }
     }
 

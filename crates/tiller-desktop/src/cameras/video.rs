@@ -8,6 +8,12 @@ impl Video {
         self.0.take(piece).map_err(PictureTrouble::UnknownVideo)
     }
 
+    pub fn take_units(&mut self, picture: &[u8]) -> Result<(), PictureTrouble> {
+        self.0
+            .take_units(picture)
+            .map_err(PictureTrouble::UnknownVideo)
+    }
+
     pub fn develop(&mut self, times: impl FnOnce((usize, usize)) -> usize) -> Option<Pixels> {
         let (frame, tags) = self.0.take_newest()?;
 

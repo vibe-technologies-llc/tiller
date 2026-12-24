@@ -22,8 +22,8 @@ pub const USER_AGENT: &str = concat!("tiller/", env!("CARGO_PKG_VERSION"));
 const LARGEST_HEAD: usize = 16 * 1024;
 const MOST_HEADERS: usize = 64;
 
-const OK: u16 = 200;
-const CREATED: u16 = 201;
+pub const OK: u16 = 200;
+pub const CREATED: u16 = 201;
 const PARTIAL: u16 = 206;
 
 #[derive(Clone)]
@@ -42,6 +42,7 @@ pub enum Errand {
     Whole,
     Part { from: u64, length: usize },
     Hand { kind: String, body: Vec<u8> },
+    Remove,
 }
 
 pub struct Fetch(Receiver<Result<Vec<u8>, LinkError>>);
@@ -147,7 +148,7 @@ pub struct Request<'a> {
 
 pub struct Answered {
     pub status: u16,
-    location: Option<String>,
+    pub location: Option<String>,
     is_from_cloudflare: bool,
     pub body: Vec<u8>,
 }
@@ -280,6 +281,7 @@ impl Request<'_> {
 
         let (method, own_heads, body) = match self.errand {
             Errand::Whole => ("GET", String::new(), &[][..]),
+            Errand::Remove => ("DELETE", String::new(), &[][..]),
 
             Errand::Part { from, length } => {
                 let last = from.saturating_add(*length as u64).saturating_sub(1);

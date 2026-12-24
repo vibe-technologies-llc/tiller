@@ -77,9 +77,8 @@ once you name the path and the streamer's port in `tiller.toml`:
 - **Mainsail looks for such a path on port 80.** Without forced logins, if `tillerd` serves another port, enter the
   whole address, for example `http://printer.local:7125/webcam/?action=stream`.
 - **`/webcam` is otherwise `tillerd`'s own first camera.** Once you name it here, it is the streamer's.
-- **Only pictures and video are passed on**, and only for watching: no pages of the streamer, and no WebRTC, which has to
-  send something to it. Choose the MJPEG stream instead.
-- **What a browser cannot show by itself has a link to its own address**: WebRTC above all, HLS outside Safari, and a camera at a
+- **Only pictures and video are passed on**, and only for watching: no pages of the streamer.
+- **What a browser cannot show by itself has a link to its own address**: HLS outside Safari, and a camera at a
   plain `http` address while you came by `https`. For smoother video of such a camera, let `tillerd` show it as a network camera.
 - **If you force logins, store the path alone**, for example `/webcam/?action=stream`. Whoever signs in gets a
   whole address at the site they came by. The streamer never sees the login. If you store a whole address, it
@@ -89,6 +88,28 @@ once you name the path and the streamer's port in `tiller.toml`:
   same folder as the playlist that names them or below it. Use simple file names and paths without a host.
   If a player stops after a day, reopen the camera to get a fresh address.
 - **A path `tillerd` uses itself**, such as `/server`, or its own port keeps it from starting, and it says so.
+
+### WebRTC
+
+A camera set up in Mainsail or Fluidd as WebRTC of **camera-streamer**, **go2rtc** or **MediaMTX** is shown in the browser and in the desktop app, with
+hardly any delay. The phone apps show its single pictures. Janus is not supported.
+
+- **The video goes straight from the streamer to you, so it works at home.** From elsewhere, through Cloudflare for example, it usually finds no way.
+  You then see single pictures after a few seconds, and a sentence that says why. Give the camera a snapshot address for that.
+- **Nobody outside is asked for help.** Many programs ask a server of Google's for your address on the internet; this does not.
+- **Your microphone and camera are never used.** It only receives.
+- **If you come by `https` or force logins, name the streamer's path** as above, and enter the path as the camera's address:
+
+```toml
+[cameras.paths]
+"/go2rtc" = { port = 1984 }
+"/camera" = { port = 8080 }
+"/mediamtx" = { port = 8889 }
+```
+
+  Then the address is `/go2rtc/api/webrtc?src=bed`, `/camera/webrtc` or `/mediamtx/bed`. `tillerd` passes on what has to be said to start the video and
+  nothing else. Without a path, go2rtc answers a page of another address only with `origin: "*"` under `api:` in its own settings.
+- **The desktop app plays H.264 alone.** A streamer that sends only VP8 or H.265 is shown there as single pictures.
 
 ## Good to know
 

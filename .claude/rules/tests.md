@@ -65,4 +65,6 @@ The whole suite takes seconds, and stays that way.
   its input as a camera's video, and again between a good head and a good keyframe, which must still be shown.
 - **`moonraker_conf`** goes through `tiller_server::import`, **`camera_places`** through `NetworkCamera`, `CameraAddress` and what a
   `Session` shows of webcams. Inputs starting with `hls` on a line of its own go through a pretend streamer behind
-  the router with forced logins. The streamer hears no token and the signed pieces stay in the camera's folder.
+  the router with forced logins. The streamer hears no token and the signed pieces stay in the camera's folder. Those starting with `signalling` are posted to
+  or deleted from a pretend streamer's cameras, which must hear nothing but signalling that receives.
+- **A target may start several `tillerd`**: each `Scratch` is a folder of its own below that of the run.
