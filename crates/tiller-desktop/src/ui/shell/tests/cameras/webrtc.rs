@@ -137,10 +137,8 @@ fn in_full_size_the_session_changes_hands_and_out_of_sight_none_is_left(cx: &mut
         .window
         .simulate_visibility_change(WindowVisibility::Hidden);
     bench.until("nobody watches behind other windows", |_| {
-        streamer.viewers() == 0
+        streamer.viewers() == 0 && ended(&streamer) == begun(&streamer)
     });
-
-    assert_eq!(ended(&streamer), begun(&streamer));
 }
 
 #[gpui::test]

@@ -189,10 +189,9 @@ impl Bench {
     }
 
     fn click(&mut self, selector: &'static str) {
-        assert!(
-            self.click_if_still_shown(selector),
-            "{selector:?} is not on the screen"
-        );
+        self.until(&format!("{selector:?} is on the screen"), |bench| {
+            bench.click_if_still_shown(selector)
+        });
     }
 
     fn click_if_still_shown(&mut self, selector: &'static str) -> bool {

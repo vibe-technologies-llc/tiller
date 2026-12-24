@@ -148,7 +148,9 @@ fn the_files_take_the_clock_of_another_app(cx: &mut TestAppContext) {
 
     bench.another_app_wants_twelve_hours(&server);
 
-    assert!(bench.window.read(|cx| list.read(cx).times_drawn) > before);
+    bench.until("the list is drawn with the other clock", |bench| {
+        bench.window.read(|cx| list.read(cx).times_drawn) > before
+    });
 }
 
 #[gpui::test]
