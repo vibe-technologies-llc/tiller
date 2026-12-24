@@ -108,11 +108,13 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 
 ## The phone apps
 
-- **[M] The other pages through the native boundary.** `tiller-mobile` exports the dashboard, the console and their
-  actions. Files, history, the queue, the mesh, cameras, the machine and the temperature curves follow as
-  `tiller-client` learns them. **Done when** no page of `Page::ALL` lacks a snapshot.
-- **[S] A user's login through the native boundary.** A connection takes an API key or a token, not a name and a
-  password. **Done when** a printer that asks for a login is followed by one.
+- **[M] Toolpaths painted through the native boundary.** `ViewerLoad` decodes a file and the viewer's snapshot has its legend, layer and place, but no
+  picture. `Painting` makes finished pixels once it has a scene, inks and an area to paint. **Done when** a phone gets the picture of a layer, turned too,
+  and no painting runs while the session is locked.
+- **[M] The forms of the pages through the native boundary.** A camera's settings, the editing of presets and themes, the history's statistics and a print's
+  details. **Done when** each is filled and kept from `tests/phone`.
+- **[S] [decision] Setting up Klipper on a phone.** `PrinterAction::SetUp` is refused there, since `/setup` is no page of `Page::ALL`. Recommended: leave it to the website, which any
+  phone opens, and say so in the app. **Done when** the owner has ruled and `mobile.md` says so, or it is filed as work.
 - **[S] The generated Kotlin compiled.** Only the Swift has been, by a type check. **Done when** Gradle builds it.
 - **[L] The iOS app.** SwiftUI, built from Linux with xtool: printers, dashboard,
   files, console, cameras, the emergency stop. **Done when** it installs on a phone and runs a simulated print.
