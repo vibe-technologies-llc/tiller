@@ -171,10 +171,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   `tiller-client` words it. The phones' boundary takes one address and no pass: it needs both, `PassNews`, a landing by
   the app's own link instead of a loopback port, and the system's word that the network changed. **Done when** a simulated printer is
   followed from home over the pretend Access and back on both phones.
-- **[M] A printer proves who it is.** At home an app tells its printer by network cards and host name, which anyone can copy and a
-  server that asks for a login does not say. Recommended: `tillerd` keeps a key pair, an app remembers the public half at the
-  first meeting and has a number of its own signed before it shows an API key or a login. A stock Moonraker keeps the likeness.
-  **Done when** a copy of the printer's words at its address gets no key in a test.
 - **[S] Cloudflare for real.** Only a pretend Access has been met, and its Managed OAuth is written from the documentation. Open:
   whether the assertion for an app's token carries `type` `app` and how long it lasts, since `tillerd` ends a connection
   with it; whether Cloudflare passes the bearer on; whether it says when the renewal ends; and how a policy that no longer lets somebody
