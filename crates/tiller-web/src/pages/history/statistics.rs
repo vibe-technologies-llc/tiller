@@ -108,7 +108,7 @@ fn Numbers(shown: Memo<Shown>) -> impl IntoView {
         </section>
         <Show
             when=move || !is_empty.get()
-            fallback=|| view! { <p class="quiet">Statistics::NONE_ENDED</p> }
+            fallback=|| view! { <p class="quiet">{Statistics::NONE_ENDED}</p> }
         >
             <div class="statistics">
                 <Chart title=Statistics::FILAMENT series=filament line=FILAMENT_LINE />

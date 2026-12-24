@@ -8,6 +8,8 @@ mod controls;
 pub mod error;
 mod header;
 pub mod link;
+#[cfg(test)]
+mod literal_paths;
 mod navigation;
 mod pages;
 mod pane;
