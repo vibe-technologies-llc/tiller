@@ -4,6 +4,7 @@ pub mod card;
 pub mod changed_lines;
 pub mod choice;
 pub mod command_line;
+pub mod completions;
 pub mod dialog;
 pub mod empty;
 pub mod figures;
@@ -35,7 +36,7 @@ use tiller_client::Tone;
 
 static LAST_ID: AtomicU32 = AtomicU32::new(0);
 
-fn fresh_id(kind: &str) -> String {
+pub fn fresh_id(kind: &str) -> String {
     format!("{kind}-{}", LAST_ID.fetch_add(1, Ordering::Relaxed))
 }
 

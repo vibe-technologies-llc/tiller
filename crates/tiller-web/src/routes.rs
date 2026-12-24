@@ -1,10 +1,12 @@
 use leptos::{ev, prelude::*};
-use tiller_client::{FilePath, Page};
+use tiller_client::{FilePath, Page, Subject};
 use wasm_bindgen::{JsCast as _, JsValue};
 use web_sys::{Element, MouseEvent};
 
 const HOME: &str = "/";
 const SETUP: &str = "setup";
+const EDIT: &str = "edit";
+const MACROS: &str = "macros";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Route {
@@ -13,6 +15,7 @@ pub enum Route {
     Folder(FilePath),
     File(FilePath),
     View(FilePath),
+    Edit(Subject),
     Setup,
     Camera(String),
     #[cfg(debug_assertions)]
@@ -20,8 +23,18 @@ pub enum Route {
     Unknown,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Departure {
+    pub path: String,
+    pub is_a_way_back: bool,
+}
+
 #[derive(Clone, Copy)]
-pub struct Router(RwSignal<Route>);
+pub struct Router {
+    route: RwSignal<Route>,
+    address: StoredValue<String>,
+    guard: StoredValue<Option<Callback<Departure, bool>>>,
+}
 
 impl Route {
     pub fn of(path: &str) -> Self {
@@ -70,6 +83,13 @@ impl Route {
                 .map_or(Self::Unknown, Self::View);
         }
 
+        if let Some((EDIT, address)) = slug.split_once('/') {
+            return FilePath::from_an_address(address)
+                .as_ref()
+                .and_then(subject_at)
+                .map_or(Self::Unknown, Self::Edit);
+        }
+
         if slug.is_empty() {
             Self::Page(Page::default())
         } else {
@@ -113,6 +133,16 @@ impl Route {
         format!("{}/{}", Self::path_to(Page::Viewer), file.as_an_address())
     }
 
+    pub fn path_to_edit(subject: &Subject) -> Option<String> {
+        let place = match subject {
+            Subject::Gcode(path) => path.clone(),
+            Subject::Macro { name } => FilePath::parse(MACROS)?.join(name)?,
+            Subject::Configuration(_) => return None,
+        };
+
+        Some(format!("/{EDIT}/{}", place.as_an_address()))
+    }
+
     pub fn open_folder(&self) -> Option<FilePath> {
         match self {
             Self::Page(Page::Files) => Some(FilePath::default()),
@@ -127,6 +157,8 @@ impl Route {
             Self::Print(_) => Some(Page::History),
             Self::Folder(_) | Self::File(_) => Some(Page::Files),
             Self::View(_) => Some(Page::Viewer),
+            Self::Edit(Subject::Macro { .. }) => Some(Page::Dashboard),
+            Self::Edit(_) => Some(Page::Files),
             Self::Setup => Some(Page::Machine),
             Self::Camera(_) => Some(Page::Cameras),
             #[cfg(debug_assertions)]
@@ -138,7 +170,11 @@ impl Route {
 
 impl Router {
     pub fn start() -> Self {
-        let router = Self(RwSignal::new(here()));
+        let router = Self {
+            route: RwSignal::new(here()),
+            address: StoredValue::new(address()),
+            guard: StoredValue::new(None),
+        };
 
         let clicks = window_event_listener(ev::click, move |event| {
             if let Some(path) = path_to_follow(&event) {
@@ -146,7 +182,7 @@ impl Router {
                 router.go(&path);
             }
         });
-        let moves = window_event_listener(ev::popstate, move |_| router.0.set(here()));
+        let moves = window_event_listener(ev::popstate, move |_| router.was_moved_by_the_browser());
 
         on_cleanup(move || {
             clicks.remove();
@@ -156,29 +192,70 @@ impl Router {
         router
     }
 
+    pub fn is_guarded_by(self, guard: Callback<Departure, bool>) {
+        self.guard.set_value(Some(guard));
+    }
+
+    fn may_go(self, path: &str, is_a_way_back: bool) -> bool {
+        if self.route.with_untracked(|route| *route == Route::of(path)) {
+            return true;
+        }
+
+        self.guard.get_value().is_none_or(|guard| {
+            guard.run(Departure {
+                path: path.to_owned(),
+                is_a_way_back,
+            })
+        })
+    }
+
+    fn was_moved_by_the_browser(self) {
+        let path = address();
+
+        if self.may_go(&path, true) {
+            self.is_now_at(&path);
+        } else {
+            self.address.with_value(|stays| add_to_the_history(stays));
+        }
+    }
+
+    fn is_now_at(self, path: &str) {
+        self.address.set_value(path.to_owned());
+        self.route.set(Route::of(path));
+    }
+
+    pub fn leave_for(self, departure: &Departure) {
+        if departure.is_a_way_back {
+            if let Ok(history) = window().history() {
+                let _the_browser_tells_when_it_is_there = history.back();
+            }
+        } else {
+            self.go(&departure.path);
+        }
+    }
+
     pub fn route(self) -> Route {
-        self.0.get()
+        self.route.get()
     }
 
     pub fn route_untracked(self) -> Route {
-        self.0.get_untracked()
+        self.route.get_untracked()
     }
 
     pub fn is_at(self, page: Page) -> bool {
-        self.0.with(Route::page) == Some(page)
+        self.route.with(Route::page) == Some(page)
     }
 
     pub fn go(self, path: &str) {
-        let is_somewhere_else = location()
-            .pathname()
-            .is_ok_and(|current| current.as_str() != path);
-
-        if is_somewhere_else && let Ok(history) = window().history() {
-            let _the_page_changes_either_way =
-                history.push_state_with_url(&JsValue::NULL, "", Some(path));
+        if !self.may_go(path, false) {
+            return;
         }
 
-        self.0.set(Route::of(path));
+        if address() != path {
+            add_to_the_history(path);
+        }
+
+        self.is_now_at(path);
     }
 
     pub fn go_instead(self, path: &str) {
@@ -187,14 +264,35 @@ impl Router {
                 history.replace_state_with_url(&JsValue::NULL, "", Some(path));
         }
 
-        self.0.set(Route::of(path));
+        self.is_now_at(path);
     }
 }
 
+fn subject_at(place: &FilePath) -> Option<Subject> {
+    if place.root() == MACROS {
+        let name = place.in_its_root();
+
+        (!name.is_empty() && !name.contains('/')).then(|| Subject::Macro {
+            name: name.to_owned(),
+        })
+    } else {
+        Subject::of_a_file(place)
+    }
+}
+
+fn add_to_the_history(path: &str) {
+    if let Ok(history) = window().history() {
+        let _the_page_changes_either_way =
+            history.push_state_with_url(&JsValue::NULL, "", Some(path));
+    }
+}
+
+fn address() -> String {
+    location().pathname().unwrap_or_default()
+}
+
 fn here() -> Route {
-    location()
-        .pathname()
-        .map_or(Route::Unknown, |path| Route::of(&path))
+    Route::of(&address())
 }
 
 fn path_to_follow(event: &MouseEvent) -> Option<String> {
@@ -264,6 +362,29 @@ mod tests {
         assert_eq!(route.page(), Some(Page::Viewer));
         assert_eq!(Route::of("/viewer"), Route::Page(Page::Viewer));
         assert_eq!(Route::of("/viewer/config/printer.cfg"), Route::Unknown);
+    }
+
+    #[test]
+    fn a_file_and_a_macro_that_are_edited_have_addresses_of_their_own() {
+        let file = Subject::Gcode(FilePath::of_a_gcode("50% ł/a b?.gcode").unwrap());
+        let park = Subject::Macro {
+            name: "_PARK".to_owned(),
+        };
+        let configuration = Subject::Configuration(FilePath::parse("config/printer.cfg").unwrap());
+
+        let to_the_file = Route::path_to_edit(&file).unwrap();
+        let to_the_macro = Route::path_to_edit(&park).unwrap();
+
+        assert_eq!(to_the_macro, "/edit/macros/_PARK");
+        assert_eq!(Route::of(&to_the_file), Route::Edit(file.clone()));
+        assert_eq!(Route::of(&to_the_macro), Route::Edit(park.clone()));
+        assert_eq!(Route::Edit(file).page(), Some(Page::Files));
+        assert_eq!(Route::Edit(park).page(), Some(Page::Dashboard));
+
+        assert_eq!(Route::path_to_edit(&configuration), None);
+        assert_eq!(Route::of("/edit/config/printer.cfg"), Route::Unknown);
+        assert_eq!(Route::of("/edit/macros"), Route::Unknown);
+        assert_eq!(Route::of("/edit"), Route::Unknown);
     }
 
     #[test]

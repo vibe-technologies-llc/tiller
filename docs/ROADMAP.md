@@ -77,17 +77,25 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   pretended one in Firefox. **Done when**, with the owner present, an iPhone in Safari shows the console's line with its newest
   lines and the stop above the open keyboard, also after the page was dragged, a temperature field low on the dashboard stays in
   sight, closing the keyboard gives the whole page back, and pinching does not squeeze it.
-- **[L] The G-code editor, drawn.** Everything but the views is there: `Editor` in `tiller-client`, and `editor.md` says how a view
-  drives it, with the colours in both theme editors. Left are its page in the website and in the desktop app: the lines with
+- **[L] The G-code editor in the desktop app.** The website has it: its page, the way in from the menu of a file and from a macro, and
+  the settings for the checks and the owner's own tests. The desktop app draws none of it yet: the lines with
   caret, selection and an input method, finding, suggestions, the explanation, "What should happen?", the list of mistakes, saving
-  with its questions, the way in from the menu of a file and from a macro, and the page of the settings for the checks and the
-  owner's own tests (`CheckRow`, `OwnTestRow`, `OwnTestForm`). In both. **Done when** a stranger to G-code finds
+  with its questions, both ways in (`FileDeed::Edit` is left out of its menu until then), and the settings (`CheckRow`, `OwnTestRow`,
+  `OwnTestForm`). `editor.md` says how a view drives it. **Done when**, in the desktop app, a stranger to G-code finds
   how to wait for the bed, puts it into a file and saves it, and a 100 MB file opens without the window freezing, and
   600 °C typed for 60 is caught before it is saved.
+- **[S] The website's editor on real phones.** Only a headless Firefox with a pretended finger has been tried. **Done when**, with the owner
+  present, a line is typed, corrected and pasted in Chrome on Android and in Safari on an iPhone, with their keyboards' suggestions and a
+  language that is composed, and a screen reader tells the line, the suggestions and the mistakes.
+- **[S] Save under another name.** `Editor::save_as` writes a second file and asks before it takes a name in use, but no app offers it.
+  In both. **Done when** a changed file is saved beside the first one from either app.
+- **[S] Paste with the mouse in the website's editor.** The text field lies hidden at the caret, so a right press on the lines offers the
+  browser's own menu without Cut, Copy and Paste. **Done when** a right press on the text pastes in Firefox and Chrome, or the page has
+  a menu of its own for it.
 - **[S] The owner's checks before a print too.** What is switched off and the owner's own tests count in the editor only; `tillerd`
   checks every file with `Tests::default()`. **Done when** the question before a print tells what an own test finds, leaves out what is
   switched off, and a change of either checks the files anew.
-- **[S] [needs: The G-code editor, drawn] A macro tried out from an editor.** `tillerd` tries a macro out and answers with what it comes out as
+- **[S] [needs: The G-code editor in the desktop app] A macro tried out from an editor.** `tillerd` tries a macro out and answers with what it comes out as
   and what the checks find (`tiller.macros.try_out`), but no app asks yet. The website's editor asks it; beside a
   stock Moonraker it checks the text only as it stands and says so. **Done when** a macro whose `G1 Z` comes out past the
   end of the axis is told in both apps.

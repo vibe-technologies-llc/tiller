@@ -4,6 +4,11 @@ mod clock;
 #[path = "browser/still_clock.rs"]
 mod clock;
 mod door;
+#[cfg(not(test))]
+mod errand;
+#[cfg(test)]
+#[path = "browser/errand_at_once.rs"]
+mod errand;
 mod film;
 mod in_sight;
 #[cfg(not(test))]
@@ -18,6 +23,7 @@ mod post;
 #[path = "browser/pretend_post.rs"]
 mod post;
 mod screen;
+mod slice;
 mod small_file;
 #[cfg(not(test))]
 mod stream;
@@ -40,18 +46,22 @@ use web_sys::{
 pub use self::{
     clock::{seconds_east, since_the_epoch, uptime, wake_after},
     door::ask_at_the_door,
+    errand::begin,
     film::{FilmAddress, read_a_part, whole_film},
     in_sight::{follow_the_tab, on_sight},
     kept::{keep_the_layout, keep_the_look, layout_as_kept, look_as_kept},
     once::{forget_loading_again, has_loaded_again, remember_loading_again},
     post::{Parcel, Posting},
     screen::{Screen, ScreenNews},
+    slice::Slice,
     small_file::{read_a_small_file, save_as_a_file},
     stream::{CallOff, Stream, let_the_page_live},
     surroundings::{dress_the_page, goes_dark},
     uncovered::{Uncovered, follow_the_uncovered},
     what_it_plays::{is_protected, plays_playlists, plays_video},
 };
+#[cfg(test)]
+pub use self::{errand::at_once, post::Answered};
 
 const SECOND: Duration = Duration::from_secs(1);
 
@@ -155,6 +165,13 @@ pub fn is_held_in_a_hand() -> bool {
         .ok()
         .flatten()
         .is_some_and(|coarse| coarse.matches())
+}
+
+pub fn is_a_mac() -> bool {
+    window()
+        .navigator()
+        .platform()
+        .is_ok_and(|platform| platform.starts_with("Mac") || platform.starts_with("iP"))
 }
 
 pub fn pixels_for_one() -> f64 {

@@ -104,11 +104,12 @@ pub use self::{
     },
     dial::Dial,
     editor::{
-        CaretStep, CodeInk, CodeLanguage, Direction, Editor, EditorBlank, EditorDeed,
+        Caret, CaretStep, CodeInk, CodeLanguage, Direction, Editor, EditorBlank, EditorDeed,
         EditorKnowledge, EditorReason, EditorRoom, EditorTask, EditorWork, Errand as EditorErrand,
         ErrandResult, ErrandRun, Fetch, FetchId, FoundInstruction, InkSpan, InputWindow, Removal,
         Scroll, Search, SendId, Sending, ShownEditorDeed, ShownExplanation, ShownMistake,
         ShownParameter, ShownRow, ShownSaving, Subject, Suggestions, Text, Thumb, Underline,
+        code_within,
     },
     error::{CloudflareError, SessionError},
     facts::Section,
@@ -166,9 +167,9 @@ pub use self::{
     scale::{Misfit, Scale},
     session::{Known, Phase, Remembered, Session},
     settings::{
-        CheckRow, Look, OfferedPreset, OwnTestForm, OwnTestKind, OwnTestRow, Preset, PresetForm,
-        PresetRow, Settings, SettingsDeed, SettingsReason, ShownThemes, ThemeChoice, ThemeDeed,
-        ThemeForm, ThemeRow, UnitChoice, file_name_of_a_theme, take_in_a_theme,
+        Check, CheckRow, Look, OfferedPreset, OwnTestForm, OwnTestKind, OwnTestRow, Preset,
+        PresetForm, PresetRow, Settings, SettingsDeed, SettingsReason, ShownThemes, ThemeChoice,
+        ThemeDeed, ThemeForm, ThemeRow, UnitChoice, file_name_of_a_theme, take_in_a_theme,
     },
     setup::{
         KampRow, KlipperSetup, LineKind, SetupBlank, SetupHead, SetupHint, SetupReason, SetupRow,

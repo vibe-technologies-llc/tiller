@@ -21,11 +21,12 @@ const API_PREFIXES: [&str; 8] = [
     "webcam/",
 ];
 
-const PAGES: [&str; 12] = [
+const PAGES: [&str; 13] = [
     "bed-mesh",
     "cameras",
     "console",
     "dashboard",
+    "edit",
     "files",
     "history",
     "machine",
@@ -89,7 +90,7 @@ mod tests {
                 .into_iter()
                 .all(|page| is_on_the_website(page.slug()))
         );
-        assert!(is_on_the_website("setup"));
+        assert!(is_on_the_website("setup") && is_on_the_website("edit"));
         assert!(!is_on_the_website("webcam"));
     }
 

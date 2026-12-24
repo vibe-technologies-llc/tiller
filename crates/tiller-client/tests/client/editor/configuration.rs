@@ -60,6 +60,19 @@ fn a_macro_is_put_back_where_it_was_and_the_rest_of_the_file_stays() {
 }
 
 #[test]
+fn the_caret_stays_behind_its_word_when_a_macro_is_indented_and_ended_for_saving() {
+    let mut desk = desk();
+
+    desk.editor.go_to_line(3);
+    desk.editor.type_text("G28 X");
+    desk.editor.press(EditorDeed::Save, &desk.session).unwrap();
+    desk.work();
+    desk.editor.type_text(" Y");
+
+    assert_eq!(desk.row(3).text, "    G28 X Y");
+}
+
+#[test]
 fn what_others_changed_around_a_macro_is_kept_without_a_question() {
     let mut desk = desk();
 

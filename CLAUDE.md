@@ -124,7 +124,7 @@ Build output piles up as dependencies and code change: `cargo clean` now and the
 | `gcode-language.md` | Colouring, formatting, explaining and finding G-code: how Klipper reads a line, the reference |
 | `viewer.md` | The G-code viewer: decoding toolpaths, the limits, painting without the graphics card, what it costs |
 | `gcode-check.md` | Checking G-code before it runs: findings, the dry run, macros tried out, what is never claimed |
-| `editor.md` | The G-code editor without its views: how one is drawn and driven, the text, mistakes, saving, what it costs |
+| `editor.md` | The G-code editor in `tiller-client`: how a view draws and drives it, the text, mistakes, saving, what it costs |
 | `machine.md` | The host: what is read where, services, power, polkit |
 | `cameras.md` | Cameras of our own: the program, encoders, what clients get, settings |
 | `timelapse.md` | Time-lapse: when a frame is taken, parking, what is kept, the render, what a print never waits for |

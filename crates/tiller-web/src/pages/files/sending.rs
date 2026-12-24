@@ -185,7 +185,7 @@ impl UploadDesk {
                 move |sent| {
                     self.uploads.update(|uploads| uploads.has_sent(id, sent));
                 },
-                move |outcome| self.end(id, outcome),
+                move |answer| self.end(id, answer.outcome()),
             )
         });
 

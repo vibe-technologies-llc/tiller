@@ -148,6 +148,7 @@ impl Hunt {
 
 impl Search {
     pub const LABEL: &str = "Find in the text";
+    pub const LETTER: char = 'f';
     pub const NEXT: &str = "Next";
     pub const PREVIOUS: &str = "Previous";
     pub const MINDS_CASE: &str = "Match upper and lower case";

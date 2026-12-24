@@ -1,15 +1,10 @@
-use std::{
-    pin::pin,
-    task::{Context, Poll, Waker},
-};
-
 use serde_json::{Value, json};
 use tiller_client::{PaintedArea, ViewerError, ViewerInks, ViewerRoom};
 
 use super::{canvas::follow_the_scene, *};
 use crate::{
     bench::Bench,
-    browser::{CallOff, Stream},
+    browser::{CallOff, Stream, at_once},
 };
 
 const GCODE: &str = "\
@@ -40,13 +35,6 @@ fn file() -> FilePath {
 
 fn after(words: &str) -> usize {
     GCODE.find(words).unwrap() + words.len() + 1
-}
-
-fn at_once<T>(future: impl Future<Output = T>) -> T {
-    match pin!(future).poll(&mut Context::from_waker(Waker::noop())) {
-        Poll::Ready(outcome) => outcome,
-        Poll::Pending => panic!("nothing it waits for ever comes"),
-    }
 }
 
 fn seen(bench: &Bench) -> (ViewerDesk, Seen) {

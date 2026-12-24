@@ -1,7 +1,7 @@
 use std::rc::Rc;
 
 use gpui::{App, Entity, Window};
-use tiller_client::{Action, FileDeed, FilePath};
+use tiller_client::{Action, FileDeed, FilePath, OfferedDeed, Session};
 
 use super::{
     forms::{ask_for_a_new_name, ask_where_to},
@@ -29,6 +29,13 @@ pub struct Deeds {
 }
 
 impl Deeds {
+    pub fn offered_with_one(session: &Session, path: &FilePath) -> Vec<OfferedDeed> {
+        FileDeed::with_one(session, path)
+            .into_iter()
+            .filter(|offered| offered.deed != FileDeed::Edit)
+            .collect()
+    }
+
     pub fn does(
         &self,
         deed: FileDeed,
@@ -46,7 +53,7 @@ impl Deeds {
             FileDeed::Move => ask_where_to(self, paths, on_done, window, cx),
             FileDeed::Download => self.sending.update(cx, |_, cx| Sending::fetch(first, cx)),
             FileDeed::View => self.viewer.view(first, cx),
-            FileDeed::Select => {}
+            FileDeed::Edit | FileDeed::Select => {}
 
             FileDeed::Print | FileDeed::Enqueue | FileDeed::Delete => {
                 let action = self

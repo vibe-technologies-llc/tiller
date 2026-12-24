@@ -3,7 +3,7 @@ use std::ops::Range;
 use tiller_gcode::language::LineState;
 
 use super::{
-    CodeInk, CodeLanguage, Editor, InkSpan,
+    CodeInk, CodeLanguage, Editor, EditorRoom, InkSpan,
     ink::inked,
     manuscript::{Hand, Swap},
     mistakes::Underline,
@@ -327,12 +327,23 @@ impl Editor {
         self.has_changed();
         self.composed = (!written.is_empty()).then_some(start..start + written.len());
         self.show_the_caret();
+
+        if self.room == EditorRoom::Phone && is_a_part_of_a_name(&written) {
+            self.suggest(false);
+        }
     }
 
     pub fn compose_no_more(&mut self) {
         self.composed = None;
         self.manuscript.end_the_group();
     }
+}
+
+fn is_a_part_of_a_name(text: &str) -> bool {
+    !text.is_empty()
+        && text
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
 }
 
 fn units_in(bytes: &[u8]) -> usize {

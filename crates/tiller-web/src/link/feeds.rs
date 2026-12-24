@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use leptos::prelude::{ArcTrigger, Notify as _};
-use tiller_client::{Changes, Topic};
+use tiller_client::{Changes, EditorKnowledge, Topic};
 use tiller_protocol::objects;
 
 const MEANT_FOR_EVERY_VIEW: [Topic; 5] = [
@@ -18,6 +18,7 @@ pub enum Feed {
     Object(String),
     Topic(Topic),
     Answers,
+    Knowledge,
 }
 
 #[derive(Default)]
@@ -51,6 +52,7 @@ impl Feed {
             Self::Object(name) => is_everyones() || changes.touches(name),
             Self::Topic(topic) => changes.is_about(*topic) || changes.is_about(Topic::Units),
             Self::Answers => !changes.answers.is_empty(),
+            Self::Knowledge => EditorKnowledge::is_outdated_by(changes),
         }
     }
 }

@@ -1,5 +1,7 @@
 use leptos::prelude::*;
-use tiller_client::{DashboardCard, Macro, MacroForm, MacroList, MacroParameter};
+use tiller_client::{
+    DashboardCard, FileDeed, Macro, MacroForm, MacroList, MacroParameter, Subject,
+};
 use tiller_protocol::objects;
 
 use super::OldTag;
@@ -7,10 +9,11 @@ use crate::{
     controls::{ActionButton, Controls},
     link::{Feed, Link, Outcome, Sent, expect_link},
     parts::{
-        button::{Button, Look},
+        button::{Button, IconButton, Look},
         card::Card,
         text_field::TextField,
     },
+    routes::{Route, Router},
 };
 
 #[component]
@@ -82,6 +85,10 @@ fn MacroRow(known: Macro, shown: Memo<Vec<String>>) -> impl IntoView {
     let is_open = RwSignal::new(false);
     let entry = MacroEntry::new(expect_link(), expect_context::<Controls>(), &known);
     let object = known.object.clone();
+    let router = expect_context::<Router>();
+    let address = Route::path_to_edit(&Subject::Macro {
+        name: known.name.clone(),
+    });
 
     let run = if known.takes_parameters() {
         view! {
@@ -113,7 +120,18 @@ fn MacroRow(known: Macro, shown: Memo<Vec<String>>) -> impl IntoView {
                     .clone()
                     .map(|words| view! { <p class="macro-words">{words}</p> })}
             </div>
-            {run}
+            <span class="macro-deeds">
+                <IconButton
+                    label=format!("{} {}", FileDeed::Edit.label(), known.name)
+                    icon=FileDeed::Edit.icon()
+                    on_press=move |()| {
+                        if let Some(address) = &address {
+                            router.go(address);
+                        }
+                    }
+                />
+                {run}
+            </span>
             <Show when=move || is_open.get()>
                 <Parameters entry parameters=known.parameters.clone() name=known.name.clone() />
             </Show>

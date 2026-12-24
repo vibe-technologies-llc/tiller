@@ -1,4 +1,4 @@
-use std::{cell::Cell, rc::Rc, sync::Arc, time::Duration};
+use std::{cell::Cell, rc::Rc, sync::Arc};
 
 use leptos::{prelude::*, task::spawn_local};
 use tiller_client::{
@@ -7,13 +7,12 @@ use tiller_client::{
 use tiller_protocol::Secret;
 
 use crate::{
-    browser::{CallOff, Stream, is_held_in_a_hand, let_the_page_live, since_the_epoch, uptime},
+    browser::{CallOff, Slice, Stream, is_held_in_a_hand, since_the_epoch},
     link::{Feed, Link},
     routes::{Route, Router},
 };
 
 const DECODED_AT_ONCE: usize = 64 * 1024;
-const LONGEST_SLICE: Duration = Duration::from_millis(12);
 
 #[derive(Clone, Copy)]
 pub struct ViewerDesk {
@@ -28,20 +27,9 @@ struct UnderWay {
     _call_off: Rc<CallOff>,
 }
 
-struct Slice(Duration);
-
 impl Drop for UnderWay {
     fn drop(&mut self) {
         self.is_wanted.set(false);
-    }
-}
-
-impl Slice {
-    async fn rest_when_it_is_time(&mut self) {
-        if uptime().saturating_sub(self.0) >= LONGEST_SLICE {
-            let_the_page_live().await;
-            self.0 = uptime();
-        }
     }
 }
 
@@ -174,7 +162,7 @@ impl ViewerDesk {
     ) -> Result<DecodedFile, ViewerError> {
         let mut stream = Stream::open(address, call_off).await?;
         let mut decoding = Decoding::within(self.viewer.read_untracked().room());
-        let mut slice = Slice(uptime());
+        let mut slice = Slice::begin();
 
         if let Some(size) = stream.size().filter(|_| is_wanted.get()) {
             self.viewer.update(|viewer| viewer.is_as_large_as(size));

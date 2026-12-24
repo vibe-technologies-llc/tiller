@@ -1,11 +1,12 @@
 use leptos::prelude::*;
 use tiller_client::{
-    Action, BarSeries, BedShape, CameraSetting, CardRow, Column, CommandLine, ConsoleEntry,
-    ConsoleFilter, ConsoleFilters, Endstops, Figure, FileCell, FileColumn, FileKind, FilePath,
-    FileRow, Film, Load, MachineNote, Notice, OfferedPreset, PowerRow, PresetRow, PrintRow,
-    QueueRow, Ranked, Scale, ServiceRow, ShownCamera, ShownCheck, ShownLine, ShownRun,
-    ShownSetting, ShownThemes, ShownViewer, SurfaceView, ThemeChoice, ThemeRow, TimelapseHead,
-    Tone, Unit, UpdateRow, UpdatesHead, Uploads, Viewer, ViewerBlank, Vocabulary,
+    Action, BarSeries, BedShape, CameraSetting, CardRow, CheckRow, Column, CommandLine,
+    ConsoleEntry, ConsoleFilter, ConsoleFilters, Editor, EditorBlank, Endstops, Figure, FileCell,
+    FileColumn, FileKind, FilePath, FileRow, Film, Load, MachineNote, Notice, OfferedPreset,
+    PowerRow, PresetRow, PrintRow, QueueRow, Ranked, Scale, ServiceRow, ShownCamera, ShownCheck,
+    ShownLine, ShownRun, ShownSaving, ShownSetting, ShownThemes, ShownViewer, SurfaceView,
+    ThemeChoice, ThemeRow, TimelapseHead, Tone, Unit, UpdateRow, UpdatesHead, Uploads, Viewer,
+    ViewerBlank, Vocabulary,
 };
 use tiller_theme::BUILT_IN;
 
@@ -14,9 +15,10 @@ use crate::{
     controls::ActionButton,
     link::expect_link,
     pages::{
-        ArrangedCard, BedMap, BedSurface, CameraFace, CheckShown, Curves, EndstopList, Faces,
-        FileLine, FilmCard, HeadFace, KnobLine, LayerControls, LegendList, NoteList, NothingOpen,
-        OfferedLine, PowerLine, PresetLine, PrintLine, QueueLine, RunShown, Seen, SendingList,
+        ArrangedCard, BedMap, BedSurface, Blank, CameraFace, CheckLine, CheckShown, Curves,
+        EditorDesk, EndstopList, Faces, FileLine, FilmCard, HeadFace, Inside, KnobLine,
+        LayerControls, LegendList, NoteList, NothingOpen, OfferedLine, OwnTestLine, Paper,
+        PowerLine, PresetLine, PrintLine, QueueLine, RunShown, SavingLine, Seen, SendingList,
         ServiceLine, SettingLine, ThemeList, ThemeSample, UpdateLine, ViewerCanvas,
     },
     parts::{
@@ -94,6 +96,7 @@ pub fn Showcase() -> impl IntoView {
             <Timelapses />
             <Cameras />
             <SettingsParts />
+            <Editors />
             <Viewers />
             <Icons />
             <Card title="Empty state">
@@ -1011,6 +1014,61 @@ fn Cameras() -> impl IntoView {
     view! {
         {faces}
         <Card title="Settings of a camera">{knobs}</Card>
+    }
+}
+
+#[component]
+fn Editors() -> impl IntoView {
+    let link = expect_link();
+
+    let editors = Editor::examples()
+        .into_iter()
+        .map(|(title, editor)| {
+            let paper = Paper::on(EditorDesk::over(link, editor));
+
+            view! {
+                <Card title>
+                    <div class="editor">
+                        <Inside paper />
+                    </div>
+                </Card>
+            }
+        })
+        .collect_view();
+    let blanks = EditorBlank::examples()
+        .map(|blank| view! { <Blank blank=Some(blank) on_again=|()| {} /> })
+        .collect_view();
+    let savings = ShownSaving::examples()
+        .map(|saving| view! { <SavingLine saving=Some(saving) /> })
+        .collect_view();
+    let checks = link
+        .read(CheckRow::all)
+        .into_iter()
+        .take(2)
+        .zip([None, Some(REFUSED.to_owned())])
+        .map(|(row, refused)| {
+            view! {
+                <CheckLine
+                    title=row.title
+                    about=row.about
+                    is_on=row.is_on
+                    refused
+                    on_turn=|_| None
+                />
+            }
+        })
+        .collect_view();
+
+    view! {
+        {editors}
+        <Card title="No text to edit">{blanks}</Card>
+        <Card title="Saving a text">{savings}</Card>
+        <Card title="Checks">
+            <ul class="checks">{checks}</ul>
+            <ul class="machine-rows">
+                <OwnTestLine title="Nozzle at most 260 °C".to_owned() on_delete=|()| {} />
+            </ul>
+        </Card>
     }
 }
 

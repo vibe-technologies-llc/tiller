@@ -108,6 +108,11 @@ pub struct Saved {
     pub text: Text,
 }
 
+impl ShownSaving {
+    pub const WITHOUT_THE_CHECK: &str = "Save without the check";
+    pub const CALL_OFF: &str = "Do not save";
+}
+
 impl Sending {
     pub const SENT_TO: &str = "/server/files/upload";
 

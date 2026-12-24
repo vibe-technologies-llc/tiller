@@ -2,6 +2,7 @@ mod bed_mesh;
 mod cameras;
 mod console;
 mod dashboard;
+mod editor;
 mod files;
 mod history;
 mod machine;
@@ -25,17 +26,19 @@ pub use self::{
     bed_mesh::{BedMap, BedSurface},
     cameras::{CameraFace, KnobLine},
     dashboard::ArrangedCard,
+    editor::{Blank, Inside, Paper, SavingLine},
     files::{CheckShown, FileLine, SendingList},
     history::PrintLine,
     machine::{Curves, EndstopList, NoteList, PowerLine, RunShown, ServiceLine, UpdateLine},
     queue::QueueLine,
-    settings::{OfferedLine, PresetLine, ThemeList, ThemeSample},
+    settings::{CheckLine, OfferedLine, OwnTestLine, PresetLine, ThemeList, ThemeSample},
     timelapse::{FilmCard, HeadFace, SettingLine},
     viewer::{Faces, LayerControls, LegendList, NothingOpen, Seen, ViewerCanvas},
 };
 pub use self::{
     cameras::{CameraPage, Eyes},
     console::Desk,
+    editor::{EditorDesk, EditorPage},
     files::{FilePage, FilesView, UploadDesk},
     history::{HistoryView, PrintPage},
     no_such_page::NoSuchPage,

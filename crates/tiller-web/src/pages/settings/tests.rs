@@ -2,13 +2,14 @@ use std::iter;
 
 use serde_json::{Value, json};
 use tiller_client::{
-    Degrees, Look, OfferedPreset, PresetForm, PresetRow, Session, SessionOptions, SettingsDeed,
-    ShownTemperature, ShownThemes, ThemeChoice, ThemeRow, UnitChoice,
+    Degrees, Look, OfferedPreset, OwnTestForm, PresetForm, PresetRow, Session, SessionOptions,
+    SettingsDeed, ShownTemperature, ShownThemes, ThemeChoice, ThemeRow, UnitChoice,
 };
 use tiller_protocol::{Request, calls::server::ClientKind};
 use tiller_theme::{Colour, Theme, Token, default_theme};
 
 use super::{
+    checks::{follow_the_checks, follow_the_tests, turn},
     desk::FormDesk,
     presets::follow_what_is_offered,
     themes::{follow_the_themes, pick, take_in},
@@ -155,6 +156,15 @@ impl App {
                     let place = path().fold(kept, |place, part| &mut place[part.as_str()]);
 
                     *place = params["value"].clone();
+                });
+                json!({"result": {}})
+            }
+
+            "server.database.delete_item" => {
+                self.database.update_value(|kept| {
+                    let place = path().fold(kept, |place, part| &mut place[part.as_str()]);
+
+                    *place = Value::Null;
                 });
                 json!({"result": {}})
             }
@@ -399,4 +409,60 @@ fn a_unit_changed_elsewhere_is_shown_at_once_and_a_reading_that_changes_nothing_
     computer.link.change(Session::closed);
 
     assert!(watched.get_untracked().3.is_some());
+}
+
+#[test]
+fn a_check_is_switched_off_and_a_test_of_ones_own_kept_and_deleted() {
+    let printer = Printer::keeping(json!({}));
+    let app = printer.app();
+    let check = follow_the_checks(app.link).get_untracked()[0].check;
+
+    let is_on = move || {
+        follow_the_checks(app.link)
+            .get_untracked()
+            .into_iter()
+            .find(|row| row.check == check)
+            .unwrap()
+            .is_on
+    };
+    let desk = FormDesk::<OwnTestForm>::new(app.link);
+    let titles = move || -> Vec<_> {
+        follow_the_tests(app.link)
+            .get_untracked()
+            .into_iter()
+            .map(|row| row.title)
+            .collect()
+    };
+
+    assert!(is_on());
+    assert!(turn(app.link, check, true).is_none());
+
+    turn(app.link, check, false);
+    app.answer_everything();
+
+    assert!(!is_on());
+
+    desk.open(|_| OwnTestForm::default());
+    desk.save(OwnTestForm::enter);
+
+    assert!(desk.problem(OwnTestForm::problem).get_untracked().is_some());
+
+    desk.change(|form| form.type_text("250".to_owned()));
+    desk.save(OwnTestForm::enter);
+    app.answer_everything();
+
+    let kept = titles();
+
+    assert_eq!(kept.len(), 1);
+    assert!(kept[0].contains("250"), "{kept:?}");
+
+    let deletion = follow_the_tests(app.link).get_untracked()[0]
+        .deletion
+        .clone();
+
+    app.controls.press(&deletion, RwSignal::new(None));
+    app.controls.answer_yes();
+    app.answer_everything();
+
+    assert_eq!(titles(), Vec::<String>::new());
 }

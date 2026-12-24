@@ -176,6 +176,7 @@ fn instruction(text: &str) -> Result<String, String> {
 
 impl OwnTestForm {
     pub const NEW: &str = "New test";
+    pub const KIND: &str = "What it is about";
     pub const SAVE: &str = "Save";
     pub const BACK: &str = "Back";
 

@@ -7,8 +7,9 @@ use std::{collections::HashMap, time::Duration};
 
 use leptos::{prelude::*, task::spawn_local};
 use tiller_client::{
-    Action, Answer, CallId, CommandLine, Depth, FilePath, FilmProbe, Notice, Phase, PriceChange,
-    Question, Reach, Session, SessionError, SessionOptions, SetupHint, Ticket, Units,
+    Action, Answer, CallId, CommandLine, Depth, Editor, EditorWork, FilePath, FilmProbe, Notice,
+    Phase, PriceChange, Question, Reach, Session, SessionError, SessionOptions, SetupHint, Ticket,
+    Units,
 };
 use tiller_protocol::{
     Secret, WEBSOCKET_PATH,
@@ -158,6 +159,19 @@ impl Link {
                 Some(Some(Err(_))) => Outcome::Refused,
             })
         })
+    }
+
+    pub fn wakes(self, feed: Feed) {
+        let trigger = self
+            .line
+            .try_update_value(|line| line.feeds.trigger(feed))
+            .unwrap_or_default();
+
+        trigger.track();
+    }
+
+    pub fn go_on_editing(self, editor: &mut Editor) -> EditorWork {
+        self.turn(|line| editor.go_on(&mut line.session, since_the_epoch()))
     }
 
     pub fn read<T>(self, look: impl FnOnce(&Session) -> T) -> T {

@@ -140,6 +140,25 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
 - **`FormDesk` is a form of `tiller-client` in a dialog**, for a preset and a theme: open, typed into, sent, and closed once it was kept.
   Its effects belong into the component, since a test run natively has no executor for them.
 
+# The editor's page
+
+`Editor` of `tiller-client` decides (`editor.md`); `pages/editor/` turns events into its calls and draws its answers.
+
+- **`/edit/gcodes/a/b.gcode` and `/edit/macros/NAME`** are the addresses, in `PAGES` of `tiller-server/src/web.rs` like every other.
+- **`EditorDesk` lives as long as the app and holds one text**, closed with its page. `turn`, `change` and `try_to` call the editor and then `go_on`, which carries
+  out its tasks; a view reads through `follow_the_text`, or `follow` where it needs the session too. `Paper` is that desk with the focus and what lies open over the text.
+- **Leaving with unsaved text is asked about once for every way out.** `Router::is_guarded_by` holds back a link and Back alike: the address is put back before the question, and
+  `leave_for` goes on after it. Closing the tab gets the browser's own question.
+- **A line is keyed by all that it shows** (`DrawnRow`), so a key draws the one line anew and scrolling only what comes in. There is no scroll of the browser
+  downwards, only sideways: a file of 100 MB would be too high for it.
+- **All typing goes into a hidden `textarea`** (`field.rs`) that lies at the caret and holds the line the editor names. `beforeinput` is taken over where it can be cancelled; what cannot, as an input method's or some
+  phone keyboards', is let happen and read as the difference (`typed.rs`). A break stands before and after the line there, so that a phone's Backspace is heard at its edges.
+- **Tab takes a suggestion that was reached, else it leaves**, so nobody is caught in the text. Shift+Esc stays the stop's.
+- **From 1200 px the explanation and the mistakes stand beside the text.** Below, one line under it tells what the caret is at, and "What should happen?", the
+  explanation and the mistakes each open over it as a sheet. Under a phone's keyboard the title and the line of the mistakes give way.
+- **`CompletionList` is the list of names** of the editor and of the console.
+- **`Slice`** (`browser/slice.rs`) is the 12 ms of work and the turn of the page after them, for the viewer and the editor. `Parcel::of_pieces` builds a large upload in such slices.
+
 # The shell and its parts
 
 - **`Handle` holds what was let go until the printer reports**, for a `Slider` and a `HeldSwitch`. A plain `Switch` is for what

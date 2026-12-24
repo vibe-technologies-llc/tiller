@@ -306,7 +306,7 @@ fn files_are_added_to_the_queue_in_one_call_where_there_is_a_queue() {
 }
 
 #[test]
-fn the_toolpaths_of_a_gcode_can_be_viewed_and_of_nothing_else() {
+fn a_gcode_can_be_viewed_and_edited_and_nothing_else() {
     let mut bench = Bench::live(&[
         ("gcodes/benchy.gcode", a_gcode(3000.0, 12.0)),
         ("gcodes/packed.ufp", a_gcode(3000.0, 12.0)),
@@ -316,14 +316,16 @@ fn the_toolpaths_of_a_gcode_can_be_viewed_and_of_nothing_else() {
 
     bench.open("gcodes");
 
-    let can_be_viewed = |name: &str| {
-        FileDeed::with_one(&bench.session, &path(name))
-            .iter()
-            .any(|offered| offered.deed == FileDeed::View && offered.refused.is_none())
+    let offers = |name: &str| {
+        [FileDeed::View, FileDeed::Edit].map(|deed| {
+            FileDeed::with_one(&bench.session, &path(name))
+                .iter()
+                .any(|offered| offered.deed == deed && offered.refused.is_none())
+        })
     };
 
-    assert!(can_be_viewed("gcodes/benchy.gcode"));
-    assert!(!can_be_viewed("gcodes/packed.ufp"));
-    assert!(!can_be_viewed("gcodes/notes.txt"));
-    assert!(!can_be_viewed("gcodes/parts"));
+    assert_eq!(offers("gcodes/benchy.gcode"), [true, true]);
+    assert_eq!(offers("gcodes/packed.ufp"), [false, false]);
+    assert_eq!(offers("gcodes/notes.txt"), [false, false]);
+    assert_eq!(offers("gcodes/parts"), [false, false]);
 }

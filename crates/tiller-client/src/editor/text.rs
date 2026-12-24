@@ -130,6 +130,13 @@ impl Text {
         })
     }
 
+    pub(super) fn characters_in(&self, range: Range<usize>) -> usize {
+        self.pieces(range)
+            .flatten()
+            .filter(|byte| !matches!(byte, 0x80..=0xBF))
+            .count()
+    }
+
     pub(super) fn read(&self, range: Range<usize>) -> Cow<'_, [u8]> {
         let range = self.within(range);
         let mut pieces = self.pieces(range.clone());

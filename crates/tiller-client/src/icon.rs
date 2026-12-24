@@ -52,6 +52,7 @@ icons! {
     Up = "up",
     Printer = "printer",
     Pencil = "pencil",
+    Code = "code",
     Key = "key",
     Bin = "bin",
     Maximise = "maximise",

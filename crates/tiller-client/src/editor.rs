@@ -1,6 +1,7 @@
 mod caret;
 mod deeds;
 mod errand;
+mod examples;
 mod find;
 mod ink;
 mod knowledge;
@@ -27,13 +28,13 @@ mod working;
 use std::{sync::Arc, time::Duration};
 
 pub use self::{
-    caret::{CaretStep, Removal},
+    caret::{Caret, CaretStep, Removal},
     deeds::{EditorDeed, ShownEditorDeed},
     errand::{Errand, ErrandResult, ErrandRun},
     find::{Direction, Search},
     ink::{CodeInk, InkSpan},
     knowledge::EditorKnowledge,
-    lookup::{FoundInstruction, ShownExplanation, ShownParameter},
+    lookup::{FoundInstruction, ShownExplanation, ShownParameter, code_within},
     mistakes::{Mistakes, ShownMistake, Underline},
     reading::{Fetch, FetchId},
     reason::EditorReason,
@@ -54,7 +55,7 @@ use self::{
     rows::KnownState,
     saving::Saving,
 };
-use crate::{Question, Session, ShownTransfer};
+use crate::{Question, Session, ShownTransfer, action::server_listens};
 
 #[derive(Debug, Default)]
 pub struct Editor {
@@ -81,7 +82,7 @@ enum Stage {
     #[default]
     Nothing,
 
-    Opening(Box<Reading>),
+    Opening(Option<Box<Reading>>),
 
     Open {
         origin: Origin,
@@ -124,13 +125,19 @@ impl Editor {
         self.call_everything_off();
 
         *self = Self {
-            stage: Stage::Opening(Box::new(Reading::of(&subject, self.room, session))),
+            stage: Stage::Opening(self.reading_of(&subject, session)),
             subject: Some(subject),
             knowledge: Arc::clone(&self.knowledge),
             last_id: self.last_id,
             scroll: self.scroll.at_the_top(),
             ..Self::within(self.room)
         };
+    }
+
+    fn reading_of(&self, subject: &Subject, session: &Session) -> Option<Box<Reading>> {
+        server_listens(session.phase())
+            .is_ok()
+            .then(|| Box::new(Reading::of(subject, self.room, session)))
     }
 
     pub fn close(&mut self) {
@@ -201,7 +208,7 @@ impl Editor {
             Stage::Opening(reading) => Some(EditorBlank {
                 title: format!("Opening {title}"),
                 words: "It can be changed once all of it is here.".to_owned(),
-                transfer: reading.shown(now),
+                transfer: reading.as_ref().and_then(|reading| reading.shown(now)),
                 can_be_tried_again: false,
             }),
 

@@ -1,5 +1,8 @@
+use std::sync::Arc;
+
 use tiller_client::{
-    CaretStep, CodeInk, Direction, EditorDeed, EditorRoom, EditorTask, Removal, Subject,
+    CaretStep, CodeInk, Direction, Editor, EditorDeed, EditorKnowledge, EditorRoom, EditorTask,
+    FoundInstruction, Removal, ShownRow, Subject,
 };
 
 use super::{CUBE, Desk, PLATE, path};
@@ -331,12 +334,67 @@ fn the_caret_keeps_its_column_over_shorter_lines_and_stays_in_sight() {
 }
 
 #[test]
+fn a_press_on_a_row_in_sight_does_not_move_the_text_under_the_finger() {
+    let mut desk = Desk::opened(&"G28 X\n".repeat(200));
+
+    desk.editor.has_room_for(10.0);
+    desk.editor.scroll_by(50.0);
+
+    let top = desk.editor.scroll().top();
+
+    desk.editor.press_at(50, 1, false);
+
+    assert!((desk.editor.scroll().top() - top).abs() < f64::EPSILON);
+
+    desk.editor.select_the_word_at(59, 1);
+
+    assert!((desk.editor.scroll().top() - top).abs() < f64::EPSILON);
+
+    desk.editor.select_the_line_at(59);
+
+    assert!((desk.editor.scroll().top() - top).abs() < f64::EPSILON);
+
+    desk.editor.press_at(60, 1, true);
+
+    assert!((desk.editor.scroll().top() - top - 1.0).abs() < f64::EPSILON);
+}
+
+#[test]
+fn what_is_chosen_is_counted_in_characters_and_then_in_lines() {
+    let mut desk = Desk::opened("; 60 °C\nG28\nM84\n");
+
+    let mut chosen = |from: (usize, usize), to: (usize, usize)| {
+        desk.editor.press_at(from.0, from.1, false);
+        desk.editor.press_at(to.0, to.1, true);
+
+        desk.editor.place_in_words().unwrap()
+    };
+
+    assert_eq!(
+        chosen((1, 0), (1, 1)),
+        "Line 2 of 4, column 2, 1 character chosen"
+    );
+    assert_eq!(
+        chosen((0, 5), (0, 8)),
+        "Line 1 of 4, column 8, 2 characters chosen"
+    );
+    assert_eq!(
+        chosen((0, 0), (1, 0)),
+        "Line 2 of 4, column 1, 1 line chosen"
+    );
+    assert_eq!(
+        chosen((0, 0), (1, 2)),
+        "Line 2 of 4, column 3, 2 lines chosen"
+    );
+}
+
+#[test]
 fn a_file_too_large_for_where_it_is_opened_is_refused_in_words() {
     let mut desk = Desk::with(&[(PLATE, CUBE)]);
     let large = "G28\n".repeat(20 * 1024 * 1024);
 
     desk.somebody_else_writes(PLATE, &large);
-    desk.editor = tiller_client::Editor::within(EditorRoom::Phone);
+    desk.editor = Editor::within(EditorRoom::Phone);
     desk.open(Subject::of_a_file(&path(PLATE)).unwrap());
 
     let blank = desk.editor.blank(desk.now).unwrap();
@@ -344,4 +402,111 @@ fn a_file_too_large_for_where_it_is_opened_is_refused_in_words() {
     assert_eq!(blank.title, "cube.gcode was not opened");
     assert!(blank.words.contains("83.8 MB"), "{}", blank.words);
     assert!(blank.words.contains("desktop app"), "{}", blank.words);
+}
+
+#[test]
+fn a_phone_that_composes_every_word_is_still_offered_names_and_a_computer_is_not() {
+    for (room, is_offered) in [(EditorRoom::Phone, true), (EditorRoom::Browser, false)] {
+        let mut desk = Desk::with(&[(PLATE, CUBE)]);
+
+        desk.editor = Editor::within(room);
+        desk.editor
+            .knows(Arc::new(EditorKnowledge::of(&desk.session)));
+        desk.open(Subject::of_a_file(&path(PLATE)).unwrap());
+        desk.editor.enter();
+        desk.editor.go(CaretStep::Up, false);
+        desk.editor.compose(None, "bed", Some(3..3));
+
+        assert_eq!(desk.editor.suggestions().is_open(), is_offered, "{room:?}");
+
+        if is_offered {
+            desk.editor.take_a_suggestion(0);
+
+            assert_eq!(desk.editor.input_window().composed, None);
+            assert!(!desk.text().contains("bed\n"), "{}", desk.text());
+        }
+    }
+}
+
+#[test]
+fn the_line_typed_on_stays_in_sight_when_a_keyboard_takes_half_the_room() {
+    let mut desk = Desk::opened(&"G28\n".repeat(200));
+
+    desk.editor.has_room_for(20.0);
+    desk.editor.press_at(17, 0, false);
+    desk.editor.has_room_for(6.0);
+
+    assert!(desk.editor.rows().iter().any(|row| row.caret.is_some()));
+
+    desk.editor.drag_the_thumb_to(1.0);
+    desk.editor.has_room_for(4.0);
+
+    assert!(desk.editor.rows().iter().all(|row| row.caret.is_none()));
+}
+
+#[test]
+fn the_line_with_the_caret_is_told_to_whoever_does_not_see_it() {
+    let mut desk = Desk::opened("G28\n\n\tM84 ;off\n");
+
+    let told = [1, 2, 3].map(|line| {
+        desk.editor.go_to_line(line);
+        desk.editor.line_in_words()
+    });
+
+    assert_eq!(told, ["Line 1, G28", "Line 2, empty", "Line 3, M84 ;off"]);
+}
+
+#[test]
+fn what_klipper_does_not_take_is_found_but_not_put_in() {
+    let desk = Desk::opened(CUBE);
+
+    let found = desk.editor.look_up("park head");
+    let foreign = found.iter().find(|found| found.name == "G27").unwrap();
+    let waits = &desk.editor.look_up("wait for the bed")[0];
+
+    assert_eq!(foreign.refused(), Some(FoundInstruction::NOT_FOR_KLIPPER));
+    assert_eq!((waits.name.as_str(), waits.refused()), ("M190", None));
+}
+
+#[test]
+fn a_file_asked_for_before_the_printer_is_reached_is_opened_once_it_is() {
+    let mut desk = Desk::with(&[(PLATE, CUBE)]);
+
+    desk.session.closed();
+    desk.open(Subject::of_a_file(&path(PLATE)).unwrap());
+
+    assert_eq!(
+        desk.editor.blank(desk.now).unwrap().title,
+        "Opening cube.gcode"
+    );
+
+    desk.session.opened(desk.now);
+    desk.converse();
+    desk.work();
+
+    assert_eq!(desk.text(), CUBE);
+}
+
+#[test]
+fn the_examples_show_mistakes_a_selection_names_and_what_was_found() {
+    let mut examples = Editor::examples();
+
+    let mut rows = examples.iter_mut().map(|(_, editor)| {
+        editor.has_room_for(20.0);
+        (editor.rows(), editor.suggestions().is_open())
+    });
+
+    let mut has = |look: fn(&(Vec<ShownRow>, bool)) -> bool| look(&rows.next().unwrap());
+
+    assert!(has(|(rows, _)| rows
+        .iter()
+        .any(|row| !row.mistakes.is_empty())));
+    assert!(has(|(rows, _)| rows
+        .iter()
+        .any(|row| row.is_selected_to_the_edge)));
+    assert!(has(|(_, is_offering)| *is_offering));
+    assert!(has(|(rows, _)| rows
+        .iter()
+        .any(|row| !row.found.is_empty())));
+    assert!(has(|(rows, _)| rows.len() == 5));
 }

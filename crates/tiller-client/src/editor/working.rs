@@ -42,7 +42,7 @@ impl Editor {
 
         let fetches = [
             match &mut self.stage {
-                Stage::Opening(reading) => reading.due(),
+                Stage::Opening(Some(reading)) => reading.due(),
                 _ => None,
             },
             self.saving.fetch_due(),
@@ -61,7 +61,11 @@ impl Editor {
     }
 
     fn go_on_opening(&mut self, session: &mut Session, now: Duration) {
-        let Stage::Opening(reading) = &mut self.stage else {
+        if let (Stage::Opening(None), Some(subject)) = (&self.stage, &self.subject) {
+            self.stage = Stage::Opening(self.reading_of(subject, session));
+        }
+
+        let Stage::Opening(Some(reading)) = &mut self.stage else {
             return;
         };
 
@@ -153,7 +157,7 @@ impl Editor {
     }
 
     pub fn arrived(&mut self, id: FetchId, bytes: &[u8]) {
-        if let Stage::Opening(reading) = &mut self.stage
+        if let Stage::Opening(Some(reading)) = &mut self.stage
             && reading.is_waiting_for(id)
         {
             if let Some(bytes) = reading.arrived(bytes) {
@@ -165,7 +169,7 @@ impl Editor {
     }
 
     pub fn fetched(&mut self, id: FetchId, outcome: Result<(), ViewerError>) {
-        if let Stage::Opening(reading) = &mut self.stage
+        if let Stage::Opening(Some(reading)) = &mut self.stage
             && reading.is_waiting_for(id)
         {
             if let Err(words) = reading.ended(outcome) {
@@ -221,13 +225,7 @@ impl Editor {
 
         if matches!(self.search.stage, SearchStage::Due) {
             if has_paused || self.search.goes_to.is_some() {
-                let wish = Wish::new();
-                let from = self.manuscript.caret().range().start;
-
-                let hunt = self.search.begin(from, wish.clone());
-
-                work.tasks
-                    .push(self.errand(wish, Task::Find(Box::new(hunt))));
+                work.tasks.push(self.begin_the_search());
             } else {
                 rests_wanted.push(REST_BEFORE_A_LOOK);
             }
@@ -291,7 +289,16 @@ impl Editor {
             .map(|rest| self.rests_since + rest);
     }
 
-    fn check_the_whole(&mut self) -> EditorTask {
+    pub(super) fn begin_the_search(&mut self) -> EditorTask {
+        let wish = Wish::new();
+        let from = self.manuscript.caret().range().start;
+
+        let hunt = self.search.begin(from, wish.clone());
+
+        self.errand(wish, Task::Find(Box::new(hunt)))
+    }
+
+    pub(super) fn check_the_whole(&mut self) -> EditorTask {
         let wish = Wish::new();
 
         self.mistakes.whole = Some(wish.clone());

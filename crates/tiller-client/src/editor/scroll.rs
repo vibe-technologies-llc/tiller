@@ -52,8 +52,16 @@ impl Scroll {
     }
 
     pub(super) fn bring(&mut self, line: usize, lines: usize) {
+        self.bring_keeping(ROWS_KEPT_AROUND, line, lines);
+    }
+
+    pub(super) fn bring_what_was_pressed(&mut self, line: usize, lines: usize) {
+        self.bring_keeping(0.0, line, lines);
+    }
+
+    fn bring_keeping(&mut self, around: f64, line: usize, lines: usize) {
         let line = as_rows(line);
-        let kept = ROWS_KEPT_AROUND.min((self.rows - 1.0) / 2.0).max(0.0);
+        let kept = around.min((self.rows - 1.0) / 2.0).max(0.0);
 
         let is_far = line < self.top - self.rows || line > self.top + 2.0 * self.rows;
         let is_above = line - kept < self.top;

@@ -311,7 +311,7 @@ impl Editor {
         Some((written, state, head - line.start))
     }
 
-    fn suggest(&mut self, was_just_completed: bool) {
+    pub(super) fn suggest(&mut self, was_just_completed: bool) {
         if !self.language().is_known() {
             return;
         }
@@ -342,6 +342,7 @@ impl Editor {
             .start_of_the_line_with(self.manuscript.caret().head());
         let replaced = line + taken.replaces.start..line + taken.replaces.end;
 
+        self.composed = None;
         self.write(replaced, &taken.writes, Hand::DoesOneThing);
 
         if taken.writes.ends_with(' ') {
@@ -375,10 +376,14 @@ impl Editor {
     pub(super) fn caret_after(&self, swaps: &[Swap]) -> Caret {
         let caret = self.manuscript.caret();
 
+        let goes_on_after = |swap: &Swap, place: usize| {
+            swap.range.start == place && matches!(swap.text.byte(0), Some(b'\r' | b'\n'))
+        };
+
         let carried = |place: usize| {
             swaps
                 .iter()
-                .filter(|swap| swap.range.end <= place)
+                .filter(|swap| swap.range.end <= place && !goes_on_after(swap, place))
                 .fold(place, |place, swap| {
                     place + swap.text.len() - swap.range.len()
                 })

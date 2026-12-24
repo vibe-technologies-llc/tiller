@@ -11,6 +11,7 @@ mod theme;
 mod theme_form;
 mod unit_choice;
 
+pub use tiller_gcode::check::Check;
 use tiller_gcode::check::Tests;
 use tiller_theme::{Theme, built_in, default_theme};
 

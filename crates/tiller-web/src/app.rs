@@ -1,5 +1,5 @@
 use leptos::prelude::*;
-use tiller_client::{FilePath, Page};
+use tiller_client::{FilePath, Page, Subject};
 
 use crate::{
     appearance::Appearance,
@@ -10,8 +10,8 @@ use crate::{
     link::{Feed, Link},
     navigation::Navigation,
     pages::{
-        self, CameraPage, Desk, Eyes, FilePage, FilesView, HistoryView, NoSuchPage, PrintPage,
-        SetupPage, UploadDesk, ViewerDesk,
+        self, CameraPage, Desk, EditorDesk, EditorPage, Eyes, FilePage, FilesView, HistoryView,
+        NoSuchPage, PrintPage, SetupPage, UploadDesk, ViewerDesk,
     },
     pane::Pane,
     parts::{
@@ -33,6 +33,8 @@ pub fn App() -> impl IntoView {
     let uncovered = follow_the_uncovered();
     let viewer = ViewerDesk::new(link).goes_on_by_itself();
 
+    let editor = EditorDesk::new(link).goes_on_by_itself(router);
+
     listen_for_the_stop_key(link);
     provide_context(link);
     provide_context(appearance);
@@ -43,9 +45,19 @@ pub fn App() -> impl IntoView {
     provide_context(HistoryView::new());
     provide_context(UploadDesk::new(link).goes_on_by_itself());
     provide_context(viewer);
-    provide_context(FilesView::new(Callback::new(move |path: FilePath| {
-        viewer.view(&path, router);
-    })));
+    provide_context(editor);
+    provide_context(FilesView::new(
+        Callback::new(move |path: FilePath| viewer.view(&path, router)),
+        Callback::new(move |path: FilePath| {
+            let address = Subject::of_a_file(&path)
+                .as_ref()
+                .and_then(Route::path_to_edit);
+
+            if let Some(address) = address {
+                router.go(&address);
+            }
+        }),
+    ));
     provide_context(Eyes::open());
     provide_context(Controls::new(link));
     provide_context(Desk::default());
@@ -105,6 +117,7 @@ fn content(route: Route) -> AnyView {
         Route::Page(page) => pages::view(page),
         Route::Print(id) => view! { <PrintPage id /> }.into_any(),
         Route::File(path) => view! { <FilePage path /> }.into_any(),
+        Route::Edit(subject) => view! { <EditorPage subject /> }.into_any(),
         Route::Setup => view! { <SetupPage /> }.into_any(),
         Route::Camera(uid) => view! { <CameraPage uid /> }.into_any(),
         #[cfg(debug_assertions)]

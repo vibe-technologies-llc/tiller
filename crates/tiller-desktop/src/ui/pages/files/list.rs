@@ -11,7 +11,10 @@ use tiller_client::{
 };
 use tiller_protocol::objects::JobState;
 
-use super::line::{COLUMN, GAP, NARROW_ROW, ROW, file_line, heading, picture_of};
+use super::{
+    deeds::Deeds,
+    line::{COLUMN, GAP, NARROW_ROW, ROW, file_line, heading, picture_of},
+};
 use crate::{
     clock::{seconds_east, since_the_epoch},
     connection::{Connection, Feed, Watch},
@@ -275,7 +278,7 @@ impl FileList {
             .connection
             .read(cx)
             .read(|session| match paths.as_slice() {
-                [one] => FileDeed::with_one(session, one),
+                [one] => Deeds::offered_with_one(session, one),
                 several => FileDeed::with_several(session, several),
             });
         let list = cx.weak_entity();

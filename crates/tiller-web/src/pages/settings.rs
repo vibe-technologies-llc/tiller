@@ -1,3 +1,4 @@
+mod checks;
 mod desk;
 mod presets;
 mod theme_editor;
@@ -8,12 +9,18 @@ use leptos::prelude::*;
 use tiller_client::Page;
 
 pub use self::desk::{FormButtons, FormDesk};
-use self::{presets::PresetsCard, themes::ThemesCard, units::UnitsCard};
 #[cfg(debug_assertions)]
 pub use self::{
+    checks::{CheckLine, OwnTestLine},
     presets::{OfferedLine, PresetLine},
     theme_editor::ThemeSample,
     themes::ThemeList,
+};
+use self::{
+    checks::{ChecksCard, OwnTestsCard},
+    presets::PresetsCard,
+    themes::ThemesCard,
+    units::UnitsCard,
 };
 use crate::link::expect_link;
 
@@ -29,9 +36,11 @@ pub fn Settings() -> impl IntoView {
         <div class="machine">
             <div class="machine-side">
                 <ThemesCard />
+                <ChecksCard />
             </div>
             <div class="machine-side">
                 <PresetsCard />
+                <OwnTestsCard />
                 <UnitsCard />
             </div>
         </div>

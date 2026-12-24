@@ -3,7 +3,7 @@ use tiller_client::{Credential, FileOrder, FileWork, SessionOptions, UploadStage
 use tiller_protocol::{Request, calls::server::ClientKind};
 
 use super::{about::follow_one, check::follow_the_check, *};
-use crate::browser::{Parcel, Posting};
+use crate::browser::{Answered, Parcel, Posting};
 
 const THOUSANDS: u32 = 5_000;
 const PIXELS: u32 = 40;
@@ -169,6 +169,7 @@ fn parcel(name: &str) -> Parcel {
     Parcel {
         name: name.to_owned(),
         size: 100,
+        ..Parcel::default()
     }
 }
 
@@ -304,7 +305,10 @@ fn files_dropped_onto_the_page_go_one_after_another_into_the_open_folder() {
     assert_eq!(stages(desk)[1], "50 % of 100 B");
 
     desk.answer(true);
-    (posted[0].has_ended)(Err("No space left on device".to_owned()));
+    (posted[0].has_ended)(Answered {
+        status: 500,
+        body: br#"{"error": {"code": 500, "message": "No space left on device"}}"#.to_vec(),
+    });
     desk.go_on();
 
     let posted = Posting::all().split_off(before);

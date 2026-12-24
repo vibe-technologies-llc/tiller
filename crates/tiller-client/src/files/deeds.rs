@@ -1,11 +1,12 @@
 use super::{FilePath, FileWork, work::may_go};
-use crate::{Action, Icon, Reason, Session};
+use crate::{Action, Icon, Reason, Session, Subject};
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 pub enum FileDeed {
     Print,
     Enqueue,
     View,
+    Edit,
     Download,
     Rename,
     Move,
@@ -25,6 +26,7 @@ impl FileDeed {
             Self::Print => "Print",
             Self::Enqueue => "Add to queue",
             Self::View => "View toolpaths",
+            Self::Edit => "Edit",
             Self::Download => "Download",
             Self::Rename => "Rename",
             Self::Move => "Move",
@@ -38,6 +40,7 @@ impl FileDeed {
             Self::Print => Icon::Printer,
             Self::Enqueue => Icon::Queue,
             Self::View => Icon::Viewer,
+            Self::Edit => Icon::Code,
             Self::Download => Icon::Download,
             Self::Rename => Icon::Pencil,
             Self::Move => Icon::MoveTo,
@@ -56,6 +59,7 @@ impl FileDeed {
             Self::Print,
             Self::Enqueue,
             Self::View,
+            Self::Edit,
             Self::Download,
             Self::Rename,
             Self::Move,
@@ -65,6 +69,7 @@ impl FileDeed {
         .filter(|deed| match deed {
             Self::Print | Self::Enqueue => path.is_a_gcode() && !is_a_folder,
             Self::View => path.has_toolpaths() && !is_a_folder,
+            Self::Edit => Subject::of_a_file(path).is_some() && !is_a_folder,
             Self::Download => !is_a_folder,
             _ => true,
         })
@@ -87,7 +92,10 @@ impl FileDeed {
             }),
             Self::Enqueue => Some(FileWork::enqueue(paths.iter().cloned())),
             Self::Delete => Some(FileWork::delete(session, paths.iter().cloned())),
-            Self::View | Self::Download | Self::Rename | Self::Move | Self::Select => None,
+
+            Self::View | Self::Edit | Self::Download | Self::Rename | Self::Move | Self::Select => {
+                None
+            }
         }
     }
 

@@ -68,7 +68,7 @@ impl About {
         });
         let check = cx.new(|cx| FileCheck::new(&connection, path.clone(), cx));
         let offered = Watch::new(&connection, Feed::Printer, cx, move |session| {
-            FileDeed::with_one(session, &asked)
+            Deeds::offered_with_one(session, &asked)
         });
 
         if let Some(folder) = path.parent() {

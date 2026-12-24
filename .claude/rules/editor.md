@@ -15,7 +15,8 @@ paths:
 
 `Editor` in `tiller-client` is the whole editor without a screen: text, caret, rows, search, suggestions, explanations, mistakes, saving.
 A view turns events into calls, draws what the calls below answer, and carries out the tasks it is handed. A `match` on a
-`Meaning`, a sentence for a person or a decision in a view is a mistake: it belongs here. No view is built yet.
+`Meaning`, a sentence for a person or a decision in a view is a mistake: it belongs here. The website draws it (`web.md`, "The editor's page"); the
+desktop app does not yet.
 
 | Module | What |
 |---|---|
@@ -74,6 +75,8 @@ A view turns events into calls, draws what the calls below answer, and carries o
 - **Every range in a row is in bytes of `row.text`**, the caret and the marks too. `row.units_before(byte)` and `byte_after(unit)` turn them into the UTF-16 of a browser and back.
 - **`row.text` is not the bytes of the file**: a tab is spaces up to the next stop of four, a control sign its picture, and an unreadable byte `�`. A place in it goes back through `press_at(row.index, byte, selects)`,
   `select_the_word_at` and `select_the_line_at`, for one, two and three presses. While dragging, `press_at` with `true`.
+- **A press never moves the row under it**: the text scrolls only if that row is not wholly in sight, where every other move of the caret keeps a few rows around it.
+- **`has_room_for` keeps the line of the caret in sight** if it was, so a phone's keyboard that opens does not cover it.
 - **A line of more than 16 KiB is cut** (`is_cut`, with `ShownRow::CUT` to say so). It is saved whole.
 - **`CodeInk` is the colour**: `ink.css_variable()` in the website, `CodeColours` beside `Skin` in the desktop app. `CodeInk::SAMPLES` is what theme editors show.
 - **A mistake is underlined as well as listed**, in the colour of its `tone`, wavy where that can be drawn. Colour never carries it alone.
@@ -137,8 +140,19 @@ A made-up file of 100 MB and 3.45 million lines, one desktop computer, a release
 
 - **A change of every line holds the old text for the undo**: another 100 MB. Finding holds up to a million places.
 - **The largest file** is 1 GiB in the desktop app, 256 MiB in a browser and 64 MiB on a phone, said in words before anything is fetched.
-- **The website grows by 37 KB while no page uses the editor, and by about 640 KB, 240 KB as sent, with all of it in use.** Most is the language's reference and the checks,
+- **The website grew by 923 KB, 346 KB as sent, with its page of the editor**, from 4.94 to 5.87 MB. Most is the language's reference and the checks,
   which nothing in the website called before (`gcode-language.md`, `gcode-check.md`).
+
+The website's page, in a headless Firefox of 1200 px over the same file, `tillerd` on the same computer, which was busy with other builds. A frame is 17 ms there.
+
+| | |
+|---|---|
+| The first lines seen, all of it there | 0.9 s, 1.1 s |
+| The longest pause between two frames while it opens | 103 ms, once; usually 17 ms |
+| A key until it is painted, usual and longest | 8, 11 ms |
+| Wheel in every frame, the thumb over the whole file: longest frame | 18 ms |
+| The whole checked, longest frame | 9.8 s, 32 ms |
+| Saved after the answer to its question, longest frame | 2 s, 40 ms |
 
 # Tests
 

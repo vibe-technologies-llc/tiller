@@ -12,6 +12,7 @@ use super::{
         word_around, word_before,
     },
 };
+use crate::format;
 
 impl Editor {
     pub fn caret(&self) -> Caret {
@@ -27,7 +28,22 @@ impl Editor {
     }
 
     pub fn has_room_for(&mut self, rows: f64) {
-        self.scroll.resize(rows, self.manuscript.text().lines());
+        let lines = self.manuscript.text().lines();
+        let line = self.line_of_the_caret();
+
+        let was_in_sight = self.scroll.in_sight(lines).contains(&line);
+
+        self.scroll.resize(rows, lines);
+
+        if was_in_sight {
+            self.scroll.bring(line, lines);
+        }
+    }
+
+    pub fn line_of_the_caret(&self) -> usize {
+        self.manuscript
+            .text()
+            .line_at(self.manuscript.caret().head())
     }
 
     pub fn scroll_by(&mut self, rows: f64) {
@@ -168,31 +184,40 @@ impl Editor {
         self.show_the_caret();
     }
 
-    pub(super) fn show_the_caret(&mut self) {
-        let text = self.manuscript.text();
-        let line = text.line_at(self.manuscript.caret().head());
+    fn place_in_the_row(&mut self, caret: Caret, row: usize) {
+        let was_at = self.scroll;
 
-        self.scroll.bring(line, text.lines());
+        self.place(caret);
+        self.scroll = was_at;
+        self.scroll
+            .bring_what_was_pressed(row, self.manuscript.text().lines());
+    }
+
+    pub(super) fn show_the_caret(&mut self) {
+        self.scroll
+            .bring(self.line_of_the_caret(), self.manuscript.text().lines());
     }
 
     pub fn press_at(&mut self, row: usize, byte: usize, selects: bool) {
         let place = self.place_in_a_row(row, byte);
 
-        self.place(self.manuscript.caret().to(place, selects));
+        self.place_in_the_row(self.manuscript.caret().to(place, selects), row);
     }
 
     pub fn select_the_word_at(&mut self, row: usize, byte: usize) {
         let place = self.place_in_a_row(row, byte);
         let word = word_around(self.manuscript.text(), place);
 
-        self.select(&word);
+        self.place_in_the_row(Caret::selecting(word.start, word.end), row);
     }
 
     pub fn select_the_line_at(&mut self, row: usize) {
         let text = self.manuscript.text();
         let start = text.start_of_line(row.min(text.lines() - 1));
 
-        self.select(&(start..text.end_with_the_break(start)));
+        let end = text.end_with_the_break(start);
+
+        self.place_in_the_row(Caret::selecting(start, end), row);
     }
 
     pub fn select_all(&mut self) {
@@ -228,16 +253,31 @@ impl Editor {
         let place = format!("Line {line} of {}, column {column}", text.lines());
 
         Some(if caret.has_a_selection() {
-            let lines = text.line_at(selected.end) - text.line_at(selected.start) + 1;
+            let first = text.line_at(selected.start);
+            let last = text.line_at(selected.end - 1);
+            let is_within_a_line = text.line_at(selected.end) == first;
 
-            if lines == 1 {
-                format!("{place}, {} bytes chosen", selected.len())
+            let chosen = if is_within_a_line {
+                format::counted(text.characters_in(selected), "character")
             } else {
-                format!("{place}, {lines} lines chosen")
-            }
+                format::counted(last - first + 1, "line")
+            };
+
+            format!("{place}, {chosen} chosen")
         } else {
             place
         })
+    }
+
+    pub fn line_in_words(&self) -> String {
+        let line = self.line_of_the_caret();
+        let start = self.manuscript.text().start_of_line(line);
+        let written = self.shown_line(start).text;
+
+        match written.trim() {
+            "" => format!("Line {}, empty", line + 1),
+            written => format!("Line {}, {written}", line + 1),
+        }
     }
 
     pub fn look_for(&mut self, words: &str, minds_case: bool) {

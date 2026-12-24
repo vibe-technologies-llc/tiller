@@ -4,11 +4,12 @@ use leptos::{
     html,
     prelude::*,
 };
-use tiller_client::{CommandLine, Completion, Vocabulary};
-use web_sys::{HtmlInputElement, ScrollIntoViewOptions, ScrollLogicalPosition};
+use tiller_client::{CommandLine, Vocabulary};
+use web_sys::HtmlInputElement;
 
 use super::{
     button::{Button, Look},
+    completions::{CompletionList, id_of},
     fresh_id,
 };
 
@@ -226,29 +227,18 @@ pub fn CommandField(
 
     Effect::new(move |_| prompt.show());
 
+    let reached = Memo::new(move |_| line.read().reached());
     let suggestions = move || {
         is_open.get().then(|| {
-            let options = completions
-                .get()
-                .into_iter()
-                .enumerate()
-                .map(|(index, completion)| {
-                    let id = id_of(&list_id, index);
-
-                    view! { <Suggestion prompt id index completion /> }
-                })
-                .collect_view();
+            let id = list_id.clone();
 
             view! {
-                <ul
-                    class="suggestions"
-                    role="listbox"
-                    id=list_id.clone()
-                    aria-label=CommandLine::SUGGESTIONS
-                    on:mousedown=move |event| keep_the_focus(&event)
-                >
-                    {options}
-                </ul>
+                <CompletionList
+                    list=completions
+                    reached
+                    id
+                    on_take=move |index| prompt.take(index)
+                />
             }
         })
     };
@@ -289,40 +279,6 @@ pub fn CommandField(
                 {move || line.read().in_words()}
             </span>
         </div>
-    }
-}
-
-fn id_of(list: &str, index: usize) -> String {
-    format!("{list}-{index}")
-}
-
-#[component]
-fn Suggestion(prompt: Prompt, id: String, index: usize, completion: Completion) -> impl IntoView {
-    let option = NodeRef::<html::Li>::new();
-    let is_reached = Memo::new(move |_| prompt.line.read().reached() == Some(index));
-    let [before, found, after] = completion.around_the_found().map(str::to_owned);
-
-    Effect::new(move |_| {
-        if let Some(option) = option.get().filter(|_| is_reached.get()) {
-            let nearest = ScrollIntoViewOptions::new();
-
-            nearest.set_block(ScrollLogicalPosition::Nearest);
-            option.scroll_into_view_with_scroll_into_view_options(&nearest);
-        }
-    });
-
-    view! {
-        <li
-            class="suggestion"
-            role="option"
-            id=id
-            aria-selected=move || if is_reached.get() { "true" } else { "false" }
-            node_ref=option
-            on:click=move |_| prompt.take(index)
-        >
-            <span class="suggestion-name">{before} <b>{found}</b> {after}</span>
-            <span class="suggestion-words">{completion.words}</span>
-        </li>
     }
 }
 
