@@ -87,8 +87,10 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   pictures on an iPhone older than that, and an HLS camera behind a forced login in Safari.
 - **[S] The desktop app's cameras elsewhere.** They were seen on Linux alone, with video from VAAPI and x264. **Done when** video from OpenH264
   and from the encoder of a Pi is watched, and the page is seen on Windows and macOS.
-- **[M] WebRTC.** For cameras of streamers that speak nothing else, and for less delay at home. In both. **Done
-  when** a pretend streamer's camera is seen.
+- **[S] WebRTC at real streamers.** It has only met a pretend streamer and Firefox. **Done when**, with the owner present, a real camera-streamer,
+  go2rtc and MediaMTX are watched in Firefox, Chrome, Safari and the desktop app, also on Windows and macOS, and through a named path.
+- **[M] [deferred] More of WebRTC.** Janus, a STUN or TURN server the owner names for watching from outside, and Mainsail's own clients for go2rtc (a
+  WebSocket) and MediaMTX (`OPTIONS` and `PATCH`) through a named path. Until somebody asks: single pictures are shown instead.
 - **[S] The settings at a real Moonraker.** Themes, presets and units, and taking over the presets of Mainsail and Fluidd, have only met
   `tillerd`'s database and a scripted one. **Done when**, with the owner present, a theme and a preset kept in one app are there in the
   other at a stock Moonraker, and the presets of a Mainsail and a Fluidd in use are read right.
