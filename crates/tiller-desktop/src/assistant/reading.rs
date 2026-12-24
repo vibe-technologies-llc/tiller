@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use serde_json::{Map, Value, json};
 use tiller_client::{
-    ConsoleKind, Heater, Reading, Sensor, Session, ShownCheck, TemperatureHistory,
+    ConsoleKind, Heater, Reading, Sensor, SensorReading, Session, ShownCheck, TemperatureHistory,
 };
 use tiller_gcode::language::{
     Entry, Explanation, LineState, OwnInstruction, OwnParameter, ParameterHere, Reference,
@@ -27,6 +27,7 @@ const LONGEST_MESSAGE: usize = 4_000;
 const LARGEST_CONSOLE: usize = 24 * 1024;
 const MOST_WARNINGS: usize = 20;
 const MOST_POINTS: usize = 30;
+const MOST_OTHER_SENSORS: usize = 64;
 const MOST_EXPLAINED: usize = 20;
 const MOST_FOUND: usize = 8;
 const EXTRUDER: &str = "extruder";
@@ -197,9 +198,22 @@ pub fn temperatures(session: &Session, minutes: usize) -> Value {
         })
         .collect();
 
+    let others: Vec<_> = SensorReading::all(session)
+        .into_iter()
+        .take(MOST_OTHER_SENSORS)
+        .map(|reading| {
+            json!({
+                "name": bounded(&reading.name, LONGEST_NAME),
+                "value": reading.value.map(|value| rounded(value, 3)),
+                "unit": reading.unit
+            })
+        })
+        .collect();
+
     json!({
         "heaters": heaters,
         "sensors": sensors,
+        "other_sensors": others,
         "past_seconds_between_points": step as u64 * TemperatureHistory::INTERVAL.as_secs(),
         "past_ends_at": history.newest_at().and_then(written_out)
     })

@@ -2,7 +2,8 @@
 
 `tillerd` reads sensors Klipper knows nothing of: a thermometer in the enclosure, a plug that measures what the printer
 draws, the temperature of the computer's own disk. Mainsail shows them under Miscellaneous. The last twenty minutes are kept as a curve
-for every app that draws one; Mainsail does not yet.
+for every app that draws one; Mainsail does not yet. Tiller's website and desktop app show each value among the temperatures: a unit of
+°C or °F is drawn in the same chart, any other with a small line of its own.
 
 Every sensor is a section of `tiller.toml`, and every number it gives a parameter with a name of its own. `tillerd` reads the
 file when it starts. `units` is shown as you write it.

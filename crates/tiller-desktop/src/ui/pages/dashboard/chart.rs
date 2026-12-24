@@ -27,7 +27,7 @@ const LABEL: &str = "Temperatures of the last 20 minutes. The arrow keys read th
 
 pub struct TemperatureChart {
     connection: Entity<Connection>,
-    _newest: Watch<Option<Duration>>,
+    _newest: Watch<(Option<Duration>, u64)>,
     _is_old: Watch<bool>,
     area: Bounds<Pixels>,
     pointed: Option<f64>,
@@ -44,7 +44,12 @@ impl TemperatureChart {
                 &connection,
                 Feed::Topic(Topic::Temperatures),
                 cx,
-                |session| session.temperatures().newest_at(),
+                |session| {
+                    (
+                        session.temperatures().newest_at(),
+                        session.sensors().revision(),
+                    )
+                },
             ),
             _is_old: Watch::new(&connection, Feed::Printer, cx, |session| {
                 session.known().old_since.is_some()

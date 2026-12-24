@@ -6,6 +6,7 @@ mod macros;
 mod moves;
 mod outputs;
 mod print;
+mod sensors;
 mod setup_hint;
 mod spool;
 mod strides;
@@ -25,6 +26,7 @@ use self::{
 pub use self::{
     arranger::arranged_card,
     print::what_follows,
+    sensors::sensor_line,
     spool::{spool_face, spool_row},
 };
 use super::title;

@@ -3,10 +3,11 @@ use tiller_client::{
     Action, BarSeries, BedShape, CameraSetting, CardRow, CheckRow, Column, CommandLine,
     ConsoleEntry, ConsoleFilter, ConsoleFilters, DashboardCard, Editor, EditorBlank, Endstops,
     Figure, FileCell, FileColumn, FileKind, FilePath, FileRow, Film, Load, MachineNote, Notice,
-    OfferedPreset, PowerRow, PresetRow, PrintRow, QueueRow, Ranked, Scale, ServiceRow, ShownCamera,
-    ShownCheck, ShownLine, ShownRun, ShownSaving, ShownSetting, ShownThemes, ShownViewer,
-    SpoolCard, SpoolChoice, SpoolChoices, SpoolPicker, SurfaceView, ThemeChoice, ThemeRow,
-    TimelapseHead, Tone, Unit, UpdateRow, UpdatesHead, Uploads, Viewer, ViewerBlank, Vocabulary,
+    OfferedPreset, PowerRow, PresetRow, PrintRow, QueueRow, Ranked, Scale, SensorRow, ServiceRow,
+    ShownCamera, ShownCheck, ShownLine, ShownRun, ShownSaving, ShownSetting, ShownThemes,
+    ShownViewer, SpoolCard, SpoolChoice, SpoolChoices, SpoolPicker, SurfaceView, ThemeChoice,
+    ThemeRow, TimelapseHead, Tone, Unit, UpdateRow, UpdatesHead, Uploads, Viewer, ViewerBlank,
+    Vocabulary,
 };
 use tiller_theme::BUILT_IN;
 
@@ -19,8 +20,8 @@ use crate::{
         EditorDesk, EndstopList, Faces, FileLine, FilmCard, HeadFace, Inside, KnobLine,
         LayerControls, LegendList, NoteList, NothingOpen, OfferedLine, OwnTestLine, Paper,
         PowerLine, PresetLine, PrintLine, QueueLine, RunShown, SavingLine, Seen, SendingList,
-        ServiceLine, SettingLine, SpoolChoiceList, SpoolFace, ThemeList, ThemeSample, UpdateLine,
-        ViewerCanvas,
+        SensorList, ServiceLine, SettingLine, SpoolChoiceList, SpoolFace, ThemeList, ThemeSample,
+        UpdateLine, ViewerCanvas,
     },
     parts::{
         bar_chart::BarChart,
@@ -97,6 +98,7 @@ pub fn Showcase() -> impl IntoView {
             <Timelapses />
             <Cameras />
             <Spools />
+            <OtherSensors />
             <SettingsParts />
             <Editors />
             <Viewers />
@@ -828,6 +830,15 @@ fn OfTheMachine() -> impl IntoView {
             <ul class="machine-rows">{services}</ul>
             <ul class="power-rows">{devices}</ul>
             <EndstopList asked=Signal::stored(Some(Endstops::example())) />
+        </Card>
+    }
+}
+
+#[component]
+fn OtherSensors() -> impl IntoView {
+    view! {
+        <Card title=DashboardCard::Temperatures.title()>
+            <SensorList rows=Signal::stored(SensorRow::examples()) />
         </Card>
     }
 }

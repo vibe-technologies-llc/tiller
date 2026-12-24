@@ -1,6 +1,6 @@
 use std::{ops::RangeInclusive, time::Duration};
 
-use crate::{Degrees, Reading, Session, Thermal, format};
+use crate::{Degrees, Reading, Session, Thermal, format, sensors};
 
 const PLAUSIBLE: RangeInclusive<f64> = -273.15..=2000.0;
 const ROOM_FOR_A_LEVEL: f64 = 34.0;
@@ -58,23 +58,45 @@ impl Curve {
         let history = session.temperatures();
         let degrees = session.units().degrees;
 
-        Thermal::all(session)
-            .into_iter()
-            .filter_map(|thermal| {
-                let readings = history.readings(&thermal.object)?;
+        let of_klipper = Thermal::all(session).into_iter().filter_map(|thermal| {
+            let readings = history.readings(&thermal.object)?;
 
-                Some(Self {
-                    name: thermal.name,
-                    colour: thermal.line?,
-                    degrees,
-                    newest_first: readings
-                        .rev()
-                        .take(seconds.saturating_add(1))
-                        .map(|reading| in_degrees(believable(reading), degrees))
-                        .collect(),
-                })
+            Some(Self {
+                name: thermal.name,
+                colour: thermal.line?,
+                degrees,
+                newest_first: readings
+                    .rev()
+                    .take(seconds.saturating_add(1))
+                    .map(|reading| in_degrees(believable(reading), degrees))
+                    .collect(),
             })
-            .collect()
+        });
+        let of_sensors = sensors::listed(session).into_iter().filter_map(|listed| {
+            let unit = listed.unit()?.clone();
+            let colour = listed.line?;
+            let readings = session.sensors().history().readings(&listed.key)?;
+
+            Some(Self {
+                name: listed.name,
+                colour,
+                degrees,
+                newest_first: readings
+                    .rev()
+                    .take(seconds.saturating_add(1))
+                    .map(|reading| {
+                        let celsius = Reading {
+                            temperature: reading.temperature.map(|told| unit.celsius(told)),
+                            ..Reading::default()
+                        };
+
+                        in_degrees(believable(&celsius), degrees)
+                    })
+                    .collect(),
+            })
+        });
+
+        of_klipper.chain(of_sensors).collect()
     }
 
     fn temperatures(&self) -> impl Iterator<Item = f64> {
@@ -241,6 +263,27 @@ impl Range {
             })
             .collect()
     }
+}
+
+pub(crate) fn strokes_between(
+    plot: Plot,
+    newest_second: u64,
+    newest_first: &[Reading],
+    lowest: f64,
+    highest: f64,
+) -> Vec<Stroke> {
+    let height_of = |value: f64| {
+        let share = if highest > lowest {
+            (value - lowest) / (highest - lowest)
+        } else {
+            0.5
+        };
+
+        rounded((1.0 - share) * plot.height)
+    };
+
+    Columns::over(plot, newest_second)
+        .strokes(newest_first, |reading| reading.temperature.map(height_of))
 }
 
 struct Columns {

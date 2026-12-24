@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
+use serde_json::Value;
 
 use crate::Call;
 
@@ -9,6 +10,17 @@ pub type SensorValues = BTreeMap<String, f64>;
 pub type SensorsChanged = BTreeMap<String, SensorValues>;
 
 pub type SensorMeasurements = BTreeMap<String, BTreeMap<String, Vec<f64>>>;
+
+fn numbers_alone<'de, D: Deserializer<'de>>(deserializer: D) -> Result<SensorValues, D::Error> {
+    BTreeMap::<String, Value>::deserialize(deserializer).map(of_the_numbers)
+}
+
+pub(crate) fn of_the_numbers(values: BTreeMap<String, Value>) -> SensorValues {
+    values
+        .into_iter()
+        .filter_map(|(parameter, value)| Some((parameter, value.as_f64()?)))
+        .collect()
+}
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -49,6 +61,7 @@ pub struct SensorStatus {
     pub friendly_name: String,
     #[serde(rename = "type")]
     pub source: SensorSource,
+    #[serde(deserialize_with = "numbers_alone")]
     pub values: SensorValues,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parameter_info: Option<Vec<ParameterInfo>>,

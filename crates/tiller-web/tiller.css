@@ -1917,6 +1917,59 @@ button.row:hover {
   color: var(--muted);
 }
 
+.sensors {
+  display: grid;
+}
+
+.sensor {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
+  min-height: 36px;
+  border-top: 1px solid var(--border);
+}
+
+.sensor-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sensor-value {
+  text-align: right;
+}
+
+.sensor[data-silent] .sensor-value,
+.sensor[data-old] :is(.sensor-value, .sensor-name) {
+  color: var(--muted);
+}
+
+.sensor-trace {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding-bottom: 8px;
+}
+
+.sensor-trace > .curve {
+  flex: 1 1 100px;
+  width: auto;
+  height: 24px;
+  overflow: visible;
+}
+
+.sensor[data-old] .curve > path {
+  stroke: var(--muted);
+}
+
+.sensor-range {
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .target-field {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto 36px;

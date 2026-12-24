@@ -84,6 +84,7 @@ client <-stdio, MCP-> bridge.rs + mcp.rs <-the app's door-> visitors.rs -> host.
 
 # Answers
 
+- **`get_temperatures` gives the sensors beside Klipper too**, as `other_sensors`: name, value and unit, temperatures in °C, no past.
 - **Every answer leaves through `Reply::fit_to_leave`**: known keys, values named like a secret, logins in addresses and home folders
   are taken out, a webhook's address and one of a notifier's own scheme (`tgram://…`) whole, and what cannot be seen is shown as `⟨U+200B⟩`. Our words and the printer's go in two blocks, the second
   introduced as data. A text of the printer's never goes into `words`.

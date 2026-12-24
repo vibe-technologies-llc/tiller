@@ -17,7 +17,10 @@ const MIDDLE: f64 = 0.5;
 
 pub fn follow_the_curve(link: Link, width: Signal<f64>) -> Memo<Chart> {
     let newest = link.follow(Feed::Topic(Topic::Temperatures), |session| {
-        session.temperatures().newest_at()
+        (
+            session.temperatures().newest_at(),
+            session.sensors().revision(),
+        )
     });
     let is_old = link.is_old();
 

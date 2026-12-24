@@ -444,7 +444,7 @@ impl Tool {
                 "Gives every heater and temperature sensor in degrees Celsius: now, the target, \
                  the limits, and the last minutes as a short series, oldest first. Use it for \
                  heating problems, for thermal shutdowns, or to see whether something is still \
-                 warming up."
+                 warming up. `other_sensors` are those beside Klipper, each value in its own unit."
             }
 
             Self::ReadConsole => {

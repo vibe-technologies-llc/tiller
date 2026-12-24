@@ -723,6 +723,23 @@ fn no_answer_holds_a_key(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn sensors_beside_klipper_are_read_with_the_temperatures(cx: &mut TestAppContext) {
+    let (_server, mut bench, mut client) =
+        a_bench_at(cx, Server::with_sensors("standby"), Allowed::Reading);
+
+    bench.until("the sensor is listed", |bench| {
+        bench.shows("sensor Box · temperature")
+    });
+
+    let reply = client.call(&mut bench, "get_temperatures", &json!({}));
+
+    assert_eq!(
+        reply["data"]["other_sensors"][1],
+        json!({"name": "Box · temperature", "value": 31.5, "unit": "°C"})
+    );
+}
+
+#[gpui::test]
 fn a_sign_in_at_cloudflare_never_leaves(cx: &mut TestAppContext) {
     let (server, mut bench, mut client) = a_bench_for(cx, "standby", Allowed::Reading);
 

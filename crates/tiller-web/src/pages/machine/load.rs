@@ -1,9 +1,9 @@
 use leptos::prelude::*;
-use tiller_client::{Load, LoadCurve, Plot, Stroke, Topic};
+use tiller_client::{Load, LoadCurve, Plot, Topic};
 
 use crate::{
     link::{Feed, expect_link},
-    parts::card::Card,
+    parts::{card::Card, plot::path_along},
 };
 
 const PLOT: Plot = Plot {
@@ -11,22 +11,6 @@ const PLOT: Plot = Plot {
     height: 48.0,
     span: Load::SPAN,
 };
-
-fn path_along(strokes: &[Stroke]) -> String {
-    strokes
-        .iter()
-        .flat_map(|stroke| {
-            let last = stroke.last().copied();
-            let points = stroke.iter().copied().enumerate().map(|(at, [x, y])| {
-                let command = if at == 0 { 'M' } else { 'L' };
-
-                format!("{command}{x} {y}")
-            });
-
-            points.chain(last.map(|[x, y]| format!("L{x} {y}")))
-        })
-        .collect()
-}
 
 #[component]
 pub fn LoadCard() -> impl IntoView {
@@ -99,17 +83,5 @@ fn Curve(name: &'static str, load: Signal<Option<Load>>) -> impl IntoView {
                 <path d=path />
             </svg>
         </li>
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_curve_is_drawn_stroke_by_stroke_and_a_single_point_is_a_dot() {
-        let strokes = [vec![[0.0, 10.0], [20.0, 12.5]], vec![[40.0, 8.0]]];
-
-        assert_eq!(path_along(&strokes), "M0 10L20 12.5L20 12.5M40 8L40 8");
     }
 }

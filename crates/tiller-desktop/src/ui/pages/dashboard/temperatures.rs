@@ -9,6 +9,7 @@ use tiller_client::{
 use super::{
     chart::{self, TemperatureChart},
     old_tag,
+    sensors::SensorList,
 };
 use crate::{
     connection::{Feed, Watch},
@@ -41,6 +42,8 @@ pub struct TemperaturesCard {
     pub preset_buttons: Vec<(PresetRow, Entity<ActionButton>)>,
     pub chart: Entity<TemperatureChart>,
     pub rows: Vec<Entity<ThermalRow>>,
+    pub sensors: Entity<SensorList>,
+    sensors_height: Pixels,
     is_narrow: bool,
 }
 
@@ -63,6 +66,17 @@ struct Setting {
 impl TemperaturesCard {
     pub fn new(controls: Controls, cx: &mut Context<Self>) -> Self {
         let connection = &controls.connection;
+        let sensors = cx.new(|cx| SensorList::new(connection, cx));
+
+        cx.observe(&sensors, |card, sensors, cx| {
+            let height = sensors.read(cx).height();
+
+            if card.sensors_height != height {
+                card.sensors_height = height;
+                cx.notify();
+            }
+        })
+        .detach();
 
         Self {
             thermals: Watch::new(connection, Feed::Printer, cx, Thermal::all),
@@ -74,6 +88,8 @@ impl TemperaturesCard {
             preset_buttons: Vec::new(),
             chart: cx.new(|cx| TemperatureChart::new(connection.clone(), cx)),
             rows: Vec::new(),
+            sensors_height: sensors.read(cx).height(),
+            sensors,
             is_narrow: false,
             controls,
         }
@@ -183,7 +199,7 @@ impl Render for TemperaturesCard {
 
         let skin = Skin::of(cx);
 
-        if self.rows.is_empty() {
+        if self.rows.is_empty() && self.sensors.read(cx).is_empty() {
             let blank = *self.blank.get();
 
             return Card::new(DashboardCard::Temperatures.title())
@@ -224,6 +240,15 @@ impl Render for TemperaturesCard {
                     .flex_col()
                     .children(rows),
             )
+            .when(!self.sensors.read(cx).is_empty(), |card| {
+                card.child(
+                    self.sensors.clone().cached(
+                        StyleRefinement::default()
+                            .w_full()
+                            .h(self.sensors.read(cx).height()),
+                    ),
+                )
+            })
     }
 }
 

@@ -314,6 +314,20 @@ browser has every control someone in the native app has.
   (`spools/colour.rs`). The colours of a swatch are data, not the theme's.
 - **The search ignores case and accents**, every word has to be found.
 
+# Sensors beside Klipper
+
+- **`SensorRow` is a row for each value of each `[sensor]`**, on the temperatures card below Klipper's own, in the website and the desktop app.
+  Nothing can be set and nothing steers. It is there only where `server.info` lists the component `sensor`.
+- **The list is read with `extended`** for the units. A Moonraker without `parameter_info` is asked for `server.config` once, where Mainsail reads
+  them. The curves are read once each time the printer is followed, after the list, and gone on with once a second, as the server keeps them.
+- **A notification holds the whole values of every sensor it names**, as Moonraker's does, so a parameter missing there is silent: "no value",
+  never 0, and a gap in its curve. The server's curve has no gaps, so that of a silent value is not read.
+- **A unit that means °C or °F is a temperature**: it reads in the owner's unit and is drawn in the chart, in the inks after Klipper's rows.
+  **Any other never gets on that axis**: a spark line of its own, with its range in words.
+- **Decimals and room come from all that was seen of a value**, at most three decimals. Temperatures have one, as everywhere.
+- **Names and units are the server's words**: control characters go and both are cut short (`sensors/unit.rs`).
+- **The phones have no rows yet**; their curves, from the same `Chart`, include the temperature sensors.
+
 # The settings
 
 - **Themes, presets, units and what is checked are kept in the server's database**, in the namespace `tiller_settings`, so every app has them, also

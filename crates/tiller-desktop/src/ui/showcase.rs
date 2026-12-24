@@ -7,6 +7,7 @@ mod files;
 mod found;
 mod machine;
 mod queue;
+mod sensors;
 mod settings;
 mod setup;
 mod spools;
@@ -718,6 +719,7 @@ impl Render for Showcase {
             .child(queue::queue(skin))
             .child(dashboard::arranged_cards(skin))
             .child(spools::spools(skin))
+            .child(sensors::sensors(skin))
             .child(setup::setup(self.changed_lines.clone()))
             .child(machine::machine(skin))
             .child(updates::updates(skin))

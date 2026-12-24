@@ -16,6 +16,7 @@ pub enum Topic {
     Klippy,
     PrintedFile,
     Temperatures,
+    Sensors,
     Console,
     Prints,
     Files,

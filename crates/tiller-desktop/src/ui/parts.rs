@@ -29,6 +29,7 @@ pub mod room;
 pub mod scroll;
 pub mod sight;
 pub mod slider;
+pub mod spark;
 pub mod suggestion;
 pub mod switch;
 pub mod tabs;

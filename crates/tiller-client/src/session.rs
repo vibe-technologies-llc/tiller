@@ -5,6 +5,7 @@ mod introduction;
 mod keeping;
 mod lights_asked;
 mod pending;
+mod sensing;
 mod setting_up;
 mod spools;
 mod timelapse;
@@ -52,8 +53,8 @@ use self::{
 use crate::{
     Action, Answer, CallError, CallId, Cameras, Changes, Computer, Console, Depth, FilePath, Files,
     KlipperSetup, Klippy, Light, Likeness, Notice, Offer, PriceChange, PrintHistory, PrintQueue,
-    Printer, Question, QueueReason, QueueWork, Reach, Reason, SessionError, SessionOptions,
-    Settings, Spools, TemperatureHistory, Ticket, Timelapse, Topic, Updates, Ways,
+    Printer, Question, QueueReason, QueueWork, Reach, Reason, Sensors, SessionError,
+    SessionOptions, Settings, Spools, TemperatureHistory, Ticket, Timelapse, Topic, Updates, Ways,
     action::Order,
     console::Origin,
     file_check::{AskedCheck, FollowedCheck},
@@ -138,6 +139,7 @@ pub struct Session {
     timelapse: Timelapse,
     cameras: Cameras,
     spools: Spools,
+    sensors: Sensors,
     settings: Settings,
     updates: Updates,
     typed: HashMap<i64, u64>,
@@ -261,6 +263,7 @@ impl Session {
             timelapse: Timelapse::default(),
             cameras: Cameras::default(),
             spools: Spools::default(),
+            sensors: Sensors::new(options.history),
             settings: Settings::before_reading(options.dashboard_as_seen.take().as_deref()),
             updates: Updates::default(),
             typed: HashMap::new(),
@@ -565,6 +568,7 @@ impl Session {
         self.lose_the_timelapse();
         self.lose_the_cameras();
         self.change_spools(Spools::lost);
+        self.change_sensors(Sensors::lost);
         self.settings.lost();
         self.change_updates(Updates::lost);
 
@@ -1089,8 +1093,14 @@ impl Session {
     fn advance(&mut self, now: Duration) {
         self.now = now;
 
-        if self.phase == Phase::Live && self.temperatures.record(now, || self.printer.readings()) {
-            self.changes.note(Topic::Temperatures);
+        if self.phase == Phase::Live {
+            if self.temperatures.record(now, || self.printer.readings()) {
+                self.changes.note(Topic::Temperatures);
+            }
+
+            if self.sensors.record(now) {
+                self.changes.note(Topic::Sensors);
+            }
         }
 
         if self.phase != Phase::Offline {
@@ -1113,8 +1123,11 @@ impl Session {
         if phase == Phase::Live {
             self.follow_the_check(FollowedCheck::wants_an_answer);
             self.temperatures.resume(self.now);
+            self.sensors.resume(self.now);
         } else {
             self.temperatures.interrupt();
+            self.sensors.interrupt();
+            self.sensors.leaves_live();
         }
 
         if phase == Phase::Refused {
@@ -1126,6 +1139,7 @@ impl Session {
             self.change_timelapse(Timelapse::try_again);
             self.change_cameras(Cameras::try_again);
             self.change_spools(Spools::try_again);
+            self.change_sensors(Sensors::try_again);
             self.change_updates(Updates::try_again);
         }
 
@@ -1137,6 +1151,7 @@ impl Session {
         self.read_the_timelapse();
         self.read_the_cameras();
         self.read_the_spools();
+        self.read_the_sensors();
         self.read_the_settings();
         self.read_the_updates();
         self.follow_the_check(|_| {});
@@ -1590,8 +1605,9 @@ impl Session {
                 self.heard_of_spoolman(now.spoolman_connected);
             }
 
-            Notification::SensorsChanged { .. }
-            | Notification::UserCreated { .. }
+            Notification::SensorsChanged { changed } => self.heard_of_the_sensors(&changed),
+
+            Notification::UserCreated { .. }
             | Notification::AgentEvent { .. }
             | Notification::AnnouncementsChanged { .. }
             | Notification::AnnouncementDismissed { .. }
@@ -1688,6 +1704,7 @@ impl Session {
             Step::Updates(reading) => self.took_the_updates(&reading, answer),
             Step::Cameras(reading) => self.took_the_cameras(&reading, answer),
             Step::Spools(reading) => self.took_the_spools(&reading, answer),
+            Step::Sensors(reading) => self.took_the_sensors(reading, answer),
 
             Step::Prints => self.took_a_page_of_prints(answer),
 
@@ -1849,6 +1866,7 @@ impl Session {
 
         self.server = Some(info);
         self.learn_whether_spools_are_served();
+        self.learn_whether_sensors_are_served();
         self.note_identity();
 
         if matches!(state, KlippyState::Ready | KlippyState::Shutdown) {

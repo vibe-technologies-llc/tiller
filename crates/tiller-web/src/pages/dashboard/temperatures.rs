@@ -1,7 +1,9 @@
 use leptos::prelude::*;
-use tiller_client::{Blank, DashboardCard, Preset, PresetRow, ShownTemperature, Thermal};
+use tiller_client::{
+    Blank, DashboardCard, Preset, PresetRow, SensorRow, ShownTemperature, Thermal, Topic,
+};
 
-use super::{OldTag, chart::TemperatureChart};
+use super::{OldTag, chart::TemperatureChart, sensors::SensorList};
 use crate::{
     controls::ActionButton,
     link::{Feed, Link, expect_link},
@@ -14,7 +16,9 @@ pub fn TemperaturesCard() -> impl IntoView {
     let thermals = link.follow(Feed::Printer, Thermal::all);
     let blank = link.follow(Feed::Printer, Blank::without_temperatures);
     let is_old = link.is_old();
-    let has_any = Memo::new(move |_| !thermals.read().is_empty());
+    let sensors = follow_the_sensors(link);
+
+    let has_any = Memo::new(move |_| !thermals.read().is_empty() || !sensors.read().is_empty());
 
     let inside = move || {
         if !has_any.get() {
@@ -40,6 +44,7 @@ pub fn TemperaturesCard() -> impl IntoView {
                     <ThermalRow thermal />
                 </For>
             </ul>
+            <SensorList rows=sensors />
         }
         .into_any()
     };
@@ -49,6 +54,10 @@ pub fn TemperaturesCard() -> impl IntoView {
             {inside}
         </Card>
     }
+}
+
+pub fn follow_the_sensors(link: Link) -> Memo<Vec<SensorRow>> {
+    link.follow(Feed::Topic(Topic::Sensors), SensorRow::all)
 }
 
 pub fn follow_the_temperature(link: Link, object: String) -> Memo<ShownTemperature> {

@@ -1,13 +1,14 @@
-use gpui::{
-    Bounds, Context, Entity, IntoElement, PathBuilder, Pixels, Render, Rgba, Role, Window, canvas,
-    div, point, prelude::*, px,
-};
-use tiller_client::{Load, LoadCurve, Plot, Stroke, Topic};
+use gpui::{Context, Entity, IntoElement, Render, Role, Window, div, prelude::*, px};
+use tiller_client::{Load, LoadCurve, Plot, Topic};
 
 use super::{quiet, with_room_below};
 use crate::{
     connection::{Connection, Feed, Watch},
-    ui::{fonts::MONO, parts::card::Card, skin::Skin},
+    ui::{
+        fonts::MONO,
+        parts::{card::Card, spark::spark},
+        skin::Skin,
+    },
 };
 
 const PLOT: Plot = Plot {
@@ -15,7 +16,6 @@ const PLOT: Plot = Plot {
     height: 48.0,
     span: Load::SPAN,
 };
-const THICK: f32 = 1.5;
 
 pub struct LoadCard {
     load: Watch<Option<Load>>,
@@ -32,36 +32,6 @@ impl LoadCard {
             #[cfg(test)]
             times_drawn: 0,
         }
-    }
-}
-
-#[allow(clippy::cast_possible_truncation)]
-fn place([x, y]: [f64; 2], area: Bounds<Pixels>) -> gpui::Point<Pixels> {
-    let along = area.size.width * (x / PLOT.width) as f32;
-    let down = area.size.height * (y / PLOT.height) as f32;
-
-    area.origin + point(along, down)
-}
-
-fn draw(stroke: &Stroke, area: Bounds<Pixels>, colour: Rgba, window: &mut Window) {
-    let Some((first, others)) = stroke.split_first() else {
-        return;
-    };
-    let mut path = PathBuilder::stroke(px(THICK));
-    let begin = place(*first, area);
-
-    path.move_to(begin);
-
-    for next in others {
-        path.line_to(place(*next, area));
-    }
-
-    if others.is_empty() {
-        path.line_to(begin - point(px(THICK), px(0.0)));
-    }
-
-    if let Ok(path) = path.build() {
-        window.paint_path(path, colour);
     }
 }
 
@@ -103,17 +73,7 @@ fn curve(curve: &LoadCurve, is_old: bool, skin: Skin) -> impl IntoElement + use<
                 .h(px(PLOT.height as f32))
                 .border_b_1()
                 .border_color(skin.border)
-                .child(
-                    canvas(
-                        |_, _, _| {},
-                        move |area, (), window, _| {
-                            for stroke in &strokes {
-                                draw(stroke, area, ink, window);
-                            }
-                        },
-                    )
-                    .size_full(),
-                ),
+                .child(spark(strokes, PLOT, ink)),
         )
 }
 

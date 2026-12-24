@@ -9,6 +9,7 @@ use crate::{
     files::FileReading,
     machine::ComputerReading,
     queue::{QueueErrand, QueueReading},
+    sensors::Reading as SensorReading,
     settings::OtherApp,
     setup::SetupReading,
     spools::SpoolsReading,
@@ -107,6 +108,7 @@ pub enum Step {
     Updates(UpdatesReading),
     Cameras(CameraReading),
     Spools(SpoolsReading),
+    Sensors(SensorReading),
 }
 
 impl Step {
@@ -133,6 +135,7 @@ impl Step {
                 | Self::Updates(_)
                 | Self::Cameras(_)
                 | Self::Spools(_)
+                | Self::Sensors(_)
         )
     }
 }

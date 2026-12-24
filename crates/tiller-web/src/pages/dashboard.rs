@@ -7,6 +7,7 @@ mod macros;
 mod moves;
 mod outputs;
 mod print;
+mod sensors;
 mod setup_hint;
 mod spool;
 mod strides;
@@ -17,6 +18,8 @@ use tiller_client::{Arranging, ColumnWidth, DashboardCard, Page, ShownDashboard}
 
 #[cfg(debug_assertions)]
 pub use self::arranger::ArrangedCard;
+#[cfg(debug_assertions)]
+pub use self::sensors::SensorList;
 #[cfg(debug_assertions)]
 pub use self::spool::{SpoolChoiceList, SpoolFace};
 pub use self::temperatures::follow_the_presets;

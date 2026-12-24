@@ -18,6 +18,7 @@ use super::{
     lined_up::LinedUp,
     pretend_cameras::{PretendCameras, target_of},
     pretend_host::PretendHost,
+    pretend_sensors::PretendSensors,
     pretend_setup::PretendSetup,
     pretend_spools::PretendSpools,
     pretend_updates::PretendUpdates,
@@ -101,6 +102,7 @@ struct Printer {
     cameras: Option<PretendCameras>,
     updates: Option<PretendUpdates>,
     spools: Option<PretendSpools>,
+    has_sensors: bool,
     check: Option<Value>,
     rendering: Option<Value>,
     files: BTreeMap<String, String>,
@@ -231,7 +233,12 @@ impl Printer {
             .or_else(|| self.recorder.as_mut()?.answer(method, params))
             .or_else(|| self.cameras.as_ref()?.answer(method, params))
             .or_else(|| self.updates.as_mut()?.answer(method))
-            .or_else(|| self.spools.as_mut()?.answer(method, params));
+            .or_else(|| self.spools.as_mut()?.answer(method, params))
+            .or_else(|| {
+                self.has_sensors
+                    .then(|| PretendSensors::answer(method))
+                    .flatten()
+            });
         let result = by_a_part.unwrap_or_else(|| self.result_of(method, request));
 
         json!({"jsonrpc": "2.0", "id": request["id"], "result": result})
@@ -423,6 +430,7 @@ impl Printer {
             .chain(of_the_checks.iter().copied())
             .chain(of_the_cameras.iter().copied())
             .chain(self.spools.as_ref().map(|_| PretendSpools::PART))
+            .chain(self.has_sensors.then_some(PretendSensors::PART))
             .collect()
     }
 
@@ -669,6 +677,7 @@ impl Server {
             cameras: None,
             updates: None,
             spools: None,
+            has_sensors: false,
             check: None,
             rendering: None,
             files: BTreeMap::new(),
@@ -834,6 +843,13 @@ impl Server {
         let server = Self::start("ready", job);
 
         server.printer.lock().spools = Some(PretendSpools::default());
+        server
+    }
+
+    pub fn with_sensors(job: &str) -> Self {
+        let server = Self::start("ready", job);
+
+        server.printer.lock().has_sensors = true;
         server
     }
 

@@ -24,7 +24,7 @@ use super::{
     outputs::{follow_the_output, follow_the_outputs_refusal},
     print::follow_the_print,
     spool::{choose, follow_the_spool, follow_the_spools},
-    temperatures::follow_the_temperature,
+    temperatures::{follow_the_sensors, follow_the_temperature},
 };
 use crate::{
     bench::Bench,
@@ -723,4 +723,43 @@ fn the_spool_is_changed_under_a_print_only_after_a_yes() {
             json!({"spool_id": 3})
         )
     );
+}
+
+#[test]
+fn a_sensor_beside_klipper_has_a_row_with_its_unit_and_line() {
+    let mut bench = Bench::beside(
+        json!({
+            "klippy_connected": true, "klippy_state": "ready",
+            "moonraker_version": "v0.9.3", "components": ["sensor"]
+        }),
+        status(),
+    );
+
+    let rows = follow_the_sensors(bench.link);
+
+    bench.answers(
+        "server.sensors.list",
+        json!({"sensors": {"box": {
+            "id": "box", "friendly_name": "Box", "type": "file", "values": {"humidity": 45.5},
+            "parameter_info": [{"name": "humidity", "units": "%"}]
+        }}}),
+    );
+    bench.answers(
+        "server.sensors.measurements",
+        json!({"box": {"humidity": [40.0, 45.5]}}),
+    );
+    bench.hear(&json!({
+        "jsonrpc": "2.0", "method": "notify_sensor_update",
+        "params": [{"box": {"humidity": 45.5}}]
+    }));
+    bench.answer_everything();
+
+    let row = rows.get_untracked().remove(0);
+
+    assert_eq!((row.name.as_str(), row.value.as_str()), ("Box", "45.5 %"));
+    assert_eq!(row.trace.unwrap().range, "40.0 % to 45.5 %");
+
+    bench.report(&json!({"extruder": {"temperature": 214.2}}));
+
+    assert_eq!(rows.get_untracked()[0].value, "45.5 %");
 }

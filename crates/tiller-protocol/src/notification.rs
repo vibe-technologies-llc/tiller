@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use thiserror::Error;
@@ -16,7 +18,7 @@ use crate::{
         job_queue::JobQueueChange,
         machine::{ProcStatUpdate, ServiceStates, Throttled},
         power::{PowerDevice, WaitingPower},
-        sensors::SensorsChanged,
+        sensors::{SensorsChanged, of_the_numbers},
         spoolman::{ActiveSpool, SpoolmanConnection},
         timelapse::TimelapseEvent,
         updates::{UpdateResponse, UpdateStatus},
@@ -176,7 +178,10 @@ impl Notification {
             },
 
             SENSOR_UPDATE => Self::SensorsChanged {
-                changed: argument(method, &params, 0)?,
+                changed: argument::<BTreeMap<String, BTreeMap<String, Value>>>(method, &params, 0)?
+                    .into_iter()
+                    .map(|(sensor, values)| (sensor, of_the_numbers(values)))
+                    .collect(),
             },
 
             ACTIVE_SPOOL_SET => Self::ActiveSpoolSet {

@@ -56,6 +56,7 @@ mod refusal;
 mod relocation;
 mod reply;
 mod scale;
+mod sensors;
 mod session;
 mod settings;
 mod setup;
@@ -171,6 +172,7 @@ pub use self::{
     refusal::words_of_a_refusal,
     relocation::{Relocation, Staying, TheKey, Verdict},
     scale::{Misfit, Scale},
+    sensors::{SensorReading, SensorRow, SensorTrace, Sensors},
     session::{Known, Phase, Remembered, Session},
     settings::{
         Check, CheckRow, Look, OfferedPreset, OwnTestForm, OwnTestKind, OwnTestRow, Preset,
