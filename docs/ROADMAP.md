@@ -54,6 +54,9 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 
 ## The apps
 
+- **[S] Two quick presses kept in order.** `tillerd` carries out the calls of one connection side by side. Cameras go through one queue in the session for that (`cameras/draft.rs`), other things do
+  not: a preset or theme kept and deleted at once may come back, since keeping it writes it anew; removing or switching a receiver of notices may overtake its change; and a render of the time-lapse may start
+  before the setting pressed just before it. **Done when** each keeps the order it was pressed in, in `tiller-client`, with a test that answers late.
 - **[S] [needs: gpui] One stop for one press on X11.** gpui marks a repeated key as held on Wayland, Windows and macOS but
   never on X11, where Shift+Esc held down still sends a stop for every repeat. gpui already recognises the repeat when it
   drops the release before it. **Done when** its `KeyDownEvent` says so there and the pin is raised.
@@ -104,9 +107,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 
 ## The phone apps
 
-- **[S] A camera removed while its settings are still being kept.** A test of the phones' boundary that closed the settings while Keep was on its way and then pressed Remove lost the
-  new name and kept the camera in about 1 run of 30, and nothing was said. The cause may be in `tiller-client` or `tillerd`, so the other apps may have it too. **Done when** the cause is
-  found, and whoever presses both gets both or is told what was refused.
 - **[S] [decision] Setting up Klipper on a phone.** `PrinterAction::SetUp` is refused there, since `/setup` is no page of `Page::ALL`. Recommended: leave it to the website, which any
   phone opens, and say so in the app. **Done when** the owner has ruled and `mobile.md` says so, or it is filed as work.
 - **[S] The generated Kotlin compiled.** Only the Swift has been, by a type check. **Done when** Gradle builds it.
