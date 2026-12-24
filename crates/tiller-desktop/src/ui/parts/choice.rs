@@ -104,6 +104,10 @@ impl RenderOnce for Choice {
         let look = self.look;
         let refused_ones = self.refused_ones;
         let not_by_key = refused_ones.clone();
+        let has_words = self
+            .names
+            .iter()
+            .any(|name| name.contains(char::is_alphabetic));
 
         let options = self
             .names
@@ -160,7 +164,7 @@ impl RenderOnce for Choice {
                     .border_color(skin.border)
                     .w(px(WIDTH))
                     .bg(skin.ground)
-                    .font_family(MONO)
+                    .when(!has_words, |options| options.font_family(MONO))
                     .text_size(px(13.0)),
             })
             .focus_visible(|options| skin.ring(options))

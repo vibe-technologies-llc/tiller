@@ -16,6 +16,8 @@ pub fn Choice(
     let pressed = Trigger::new();
     let option = if is_segmented {
         "segment"
+    } else if names.iter().any(|name| name.contains(char::is_alphabetic)) {
+        "option"
     } else {
         "option number"
     };
