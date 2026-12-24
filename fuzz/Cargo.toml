@@ -26,7 +26,7 @@ tiller-files.path = "../crates/tiller-files"
 tiller-firmware.path = "../crates/tiller-firmware"
 tiller-gcode = { path = "../crates/tiller-gcode", features = ["rendering"] }
 tiller-klippy.path = "../crates/tiller-klippy"
-tiller-link.path = "../crates/tiller-link"
+tiller-link = { path = "../crates/tiller-link", features = ["video"] }
 tiller-machine.path = "../crates/tiller-machine"
 tiller-macros.path = "../crates/tiller-macros"
 tiller-protocol.path = "../crates/tiller-protocol"

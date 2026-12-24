@@ -19,9 +19,12 @@ mod surroundings;
 mod talk;
 mod trust;
 mod updates;
+#[cfg(feature = "video")]
 mod video;
 mod vigil;
 
+#[cfg(feature = "video")]
+pub use self::video::{ColourTags, Video};
 pub use self::{
     address::Address,
     authority::{Authorities, Authority, Vouching},
@@ -35,5 +38,4 @@ pub use self::{
     sign_in::SignIn,
     standing::Standing,
     updates::{News, PassNews, Updates},
-    video::{ColourTags, Video},
 };

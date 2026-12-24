@@ -26,7 +26,7 @@ subtle.workspace = true
 thiserror.workspace = true
 tiller-client.workspace = true
 tiller-gcode.workspace = true
-tiller-link.workspace = true
+tiller-link = { workspace = true, features = ["video"] }
 tiller-protocol.workspace = true
 tiller-theme.workspace = true
 toml.workspace = true
