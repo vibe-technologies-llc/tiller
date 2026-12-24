@@ -2,10 +2,14 @@ mod error;
 mod heard;
 mod number;
 mod over_http;
+mod over_mqtt;
 mod readings;
 mod tracking;
 
-use std::{collections::BTreeMap, convert::Infallible, future::pending, pin::pin, time::Duration};
+use std::{
+    collections::BTreeMap, convert::Infallible, future::pending, pin::pin, sync::Arc,
+    time::Duration,
+};
 
 use futures_util::future::join_all;
 use parking_lot::Mutex;
@@ -28,9 +32,10 @@ pub use self::{
 };
 use self::{
     heard::Heard,
+    over_mqtt::OverMqtt,
     readings::{News, Readings},
 };
-use crate::{ApiError, App, Host, Limits};
+use crate::{ApiError, App, Host, Limits, mqtt::Mqtt};
 
 const BETWEEN_LOOKS_AFTER_A_MISS: Duration = Duration::from_secs(10);
 const PATIENCE_IN_ANSWERS: u32 = 2;
@@ -46,14 +51,15 @@ pub struct Sensors {
 pub struct Sensor {
     section: SensorSection,
     readings: Mutex<Readings>,
+    over_mqtt: Option<OverMqtt>,
 }
 
 impl Sensors {
-    pub fn new(sections: &BTreeMap<String, SensorSection>) -> Self {
+    pub fn new(sections: &BTreeMap<String, SensorSection>, mqtt: &Arc<Mqtt>) -> Self {
         Self {
             all: sections
                 .iter()
-                .map(|(id, section)| (id.clone(), Sensor::new(section.clone())))
+                .map(|(id, section)| (id.clone(), Sensor::new(section.clone(), mqtt)))
                 .collect(),
             heard: Heard::default(),
         }
@@ -124,12 +130,17 @@ impl Sensors {
 }
 
 impl Sensor {
-    fn new(section: SensorSection) -> Self {
+    fn new(section: SensorSection, mqtt: &Arc<Mqtt>) -> Self {
         let readings = Readings::new(section.parameters.keys(), section.store_size.get());
+        let over_mqtt = match &section.kind {
+            SensorKind::Mqtt(sensor) => Some(OverMqtt::new(mqtt, sensor)),
+            SensorKind::Http(_) | SensorKind::File(_) => None,
+        };
 
         Self {
             section,
             readings: Mutex::new(readings),
+            over_mqtt,
         }
     }
 
@@ -173,6 +184,7 @@ impl Sensor {
         match self.section.kind {
             SensorKind::Http(_) => SensorSource::Http,
             SensorKind::File(_) => SensorSource::File,
+            SensorKind::Mqtt(_) => SensorSource::Mqtt,
         }
     }
 
@@ -248,16 +260,22 @@ impl Sensor {
             SensorKind::Http(sensor) => {
                 let body = over_http::ask(host, limits, sensor).await?;
 
-                let value = |(parameter, path): (&String, &Option<String>)| {
-                    let value = number::in_an_answer(&body, path.as_deref())
-                        .and_then(|number| self.scaled(parameter, number));
-
-                    (parameter.clone(), value)
-                };
-
-                Ok(sensor.paths.iter().map(value).collect())
+                Ok(self.values_in(&body, &sensor.paths))
             }
+
+            SensorKind::Mqtt(_) => Ok(Values::new()),
         }
+    }
+
+    fn values_in(&self, body: &[u8], paths: &BTreeMap<String, Option<String>>) -> Values {
+        let value = |(parameter, path): (&String, &Option<String>)| {
+            let value = number::in_an_answer(body, path.as_deref())
+                .and_then(|number| self.scaled(parameter, number));
+
+            (parameter.clone(), value)
+        };
+
+        paths.iter().map(value).collect()
     }
 
     fn scaled(&self, parameter: &str, number: f64) -> Result<f64, SensorTrouble> {
@@ -347,6 +365,39 @@ pub async fn run(app: &App) -> Infallible {
 }
 
 async fn follow(app: &App, id: &str, sensor: &Sensor) -> Infallible {
+    match (&sensor.section.kind, &sensor.over_mqtt) {
+        (SensorKind::Mqtt(section), Some(broker)) => {
+            listen(app, id, sensor, broker, &section.paths).await
+        }
+
+        _ => poll(app, id, sensor).await,
+    }
+}
+
+async fn listen(
+    app: &App,
+    id: &str,
+    sensor: &Sensor,
+    broker: &OverMqtt,
+    paths: &BTreeMap<String, Option<String>>,
+) -> Infallible {
+    loop {
+        let (look, is_a_measurement) = match broker.next(sensor.section.poll_interval).await {
+            Ok(message) => (
+                Ok(sensor.values_in(&message.payload, paths)),
+                !message.is_retained,
+            ),
+            Err(away) => (Err(away.into()), true),
+        };
+
+        let mut heard = sensor.take(id, look);
+
+        heard.retain(|measurement| is_a_measurement || measurement.value.is_none());
+        app.sensors().heard.add(heard);
+    }
+}
+
+async fn poll(app: &App, id: &str, sensor: &Sensor) -> Infallible {
     let heard = &app.sensors().heard;
     let patience = app.limits().sensor_answer * PATIENCE_IN_ANSWERS;
 

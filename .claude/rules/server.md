@@ -91,6 +91,7 @@ only for a parameter typed `Value`, which gets what was sent.
   it with a `Visitor` and a `Purpose`. The website itself is not behind it. Signing in, `access.refresh_jwt`,
   `access.info` and an `identify` that brings a credential are open to a stranger; whatever else is refused is a 401,
   `-32602` over JSON-RPC, as in Moonraker.
+- **Whoever calls through the MQTT broker is a `Visitor` too**, with fewer rights than any other (`mqtt.md`).
 - **A `Visitor` is judged once**, by `Access::visitor`, when the request or the connection comes in, so a one-shot
   token is spent once and an expiring token ends no open connection. In Moonraker's order: access token, one-shot
   token, API key, forced logins, trusted network. A wrong access token or API key is refused even at home.

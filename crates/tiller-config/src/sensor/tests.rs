@@ -178,7 +178,15 @@ fn what_a_sensor_cannot_do_is_refused_by_name() {
     let http = "type = \"http\"\nurl = \"http://a/\"\n";
 
     for (options, reason) in [
-        ("type = \"mqtt\"".to_owned(), "mqtt are not built yet"),
+        ("type = \"mqtt\"".to_owned(), "needs `state_topic`"),
+        (
+            format!("type = \"mqtt\"\nstate_topic = \"a\"\n{PARAMETER}poll_interval = 5"),
+            "does not take `poll_interval`",
+        ),
+        (
+            format!("{http}{PARAMETER}state_topic = \"a\""),
+            "does not take `state_topic`",
+        ),
         ("type = \"zigbee\"".to_owned(), "zigbee"),
         (format!("type = \"http\"\n{PARAMETER}"), "needs `url`"),
         (http.to_owned(), "needs `parameters`"),

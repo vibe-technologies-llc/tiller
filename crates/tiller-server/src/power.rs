@@ -5,6 +5,7 @@ mod error;
 mod home_assistant;
 mod klipper_pin;
 mod over_http;
+mod over_mqtt;
 mod pin;
 mod plain_http;
 mod restart;
@@ -40,7 +41,7 @@ pub use self::{
     restart::run as restart_klipper_when_powered,
     wishes::{Asker, Wish},
 };
-use crate::{ApiError, App, Host, Limits, components};
+use crate::{ApiError, App, Host, Limits, components, mqtt::Mqtt};
 
 const LOOKS_UNTIL_IT_FOLLOWS: usize = 5;
 const BETWEEN_LOOKS: Duration = Duration::from_millis(250);
@@ -103,13 +104,21 @@ impl Power {
         sections: &BTreeMap<String, PowerSection>,
         host: &Host,
         klippy: &Klippy,
+        mqtt: &Arc<Mqtt>,
         limits: &Limits,
     ) -> Self {
         Self {
             devices: sections
                 .iter()
                 .map(|(name, section)| {
-                    Arc::new(Device::new(name, section.clone(), host, klippy, limits))
+                    Arc::new(Device::new(
+                        name,
+                        section.clone(),
+                        host,
+                        klippy,
+                        mqtt,
+                        limits,
+                    ))
                 })
                 .collect(),
             meanwhile: watch::Sender::default(),

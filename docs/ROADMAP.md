@@ -249,8 +249,9 @@ what has to land first. Sections are in the order to work through them, and so a
   in the answer and what to install first; then the list, everything a receiver can choose, adding the other services, and
   a test with its outcome. The topic is shown only then and never again, and the page says so. **Done when** both apps set a
   receiver up, change, test and remove it against a pretend server.
-- **[M] MQTT.** Status out, API in, Home Assistant discovery, and power devices and sensors with `type = "mqtt"`, which are refused as not built. **Done when** a broker in
-  a test sees a print.
+- **[S] MQTT with a real broker.** `tillerd` has only met the broker of its tests, written from the standard. **Done when**, with the owner present, it is connected to a
+  Mosquitto with a login and with TLS under a certificate of its own, Home Assistant shows a print and the camera and forgets a sensor that is gone, and a plug and a meter with Tasmota or
+  Zigbee2MQTT are switched and read, with the broker restarted in the middle.
 - **[L] Addressable lights.** ARGB strips built in, those on Klipper's
   own pins (`neopixel`, `dotstar`) and those on a WLED controller. A page in both apps: the strip drawn as it is, divided into
   named parts (chamber, logo, nozzle), colour and brightness for each, scenes, and what the light does by itself: heating as a

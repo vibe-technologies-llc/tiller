@@ -6,10 +6,11 @@ use std::{
 
 use toml::{Table, Value};
 
-use crate::{Config, ConfigError, Overrides, Unreadable};
+use crate::{Config, ConfigError, Overrides, PowerKind, SensorKind, Unreadable};
 
 const POWER: &str = "power";
 const SENSOR: &str = "sensor";
+const MQTT: &str = "mqtt";
 const LONGEST_NAME_OF_A_DEVICE: usize = 64;
 
 pub type WrittenSections = BTreeMap<String, BTreeMap<String, String>>;
@@ -63,6 +64,7 @@ impl ConfigFile {
 
         config.purge.refuse_what_the_macro_refuses()?;
         refuse_unfit_names_of_devices(&config)?;
+        refuse_devices_without_their_broker(&config)?;
         refuse_unfit_repositories(&config)?;
 
         let mut sections: Table = toml::from_str(text).map_err(unparsed)?;
@@ -104,6 +106,31 @@ fn refuse_unfit_names_of_devices(config: &Config) -> Result<(), ConfigError> {
     }
 }
 
+fn refuse_devices_without_their_broker(config: &Config) -> Result<(), ConfigError> {
+    if config.mqtt.is_some() {
+        return Ok(());
+    }
+
+    let power = config
+        .power
+        .iter()
+        .find(|(_, device)| matches!(device.kind, PowerKind::Mqtt(_)))
+        .map(|(name, _)| (POWER, name));
+    let sensor = config
+        .sensor
+        .iter()
+        .find(|(_, sensor)| matches!(sensor.kind, SensorKind::Mqtt(_)))
+        .map(|(name, _)| (SENSOR, name));
+
+    match power.or(sensor) {
+        Some((section, name)) => Err(ConfigError::MqttMissing {
+            section,
+            name: name.clone(),
+        }),
+        None => Ok(()),
+    }
+}
+
 fn refuse_unfit_repositories(config: &Config) -> Result<(), ConfigError> {
     config
         .repository
@@ -115,6 +142,12 @@ fn hide_what_is_secret(sections: &mut Table, config: &Config) -> Result<(), toml
     show_as_told(sections, POWER, Table::try_from(&config.power)?);
     show_as_told(sections, SENSOR, Table::try_from(&config.sensor)?);
 
+    if let Some(mqtt) = &config.mqtt
+        && let Some(options) = sections.get_mut(MQTT)
+    {
+        show_what_was_written(options, Table::try_from(mqtt)?);
+    }
+
     Ok(())
 }
 
@@ -124,13 +157,17 @@ fn show_as_told(sections: &mut Table, section: &str, mut shown: Table) {
     };
 
     for (name, options) in devices {
-        let written = options.as_table().cloned().unwrap_or_default();
-
-        if let Some(Value::Table(mut told)) = shown.remove(name) {
-            told.retain(|option, _| written.contains_key(option));
-            *options = Value::Table(told);
+        if let Some(Value::Table(told)) = shown.remove(name) {
+            show_what_was_written(options, told);
         }
     }
+}
+
+fn show_what_was_written(options: &mut Value, mut told: Table) {
+    let written = options.as_table().cloned().unwrap_or_default();
+
+    told.retain(|option, _| written.contains_key(option));
+    *options = Value::Table(told);
 }
 
 fn as_written(sections: Table) -> WrittenSections {

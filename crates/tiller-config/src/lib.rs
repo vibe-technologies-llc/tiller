@@ -3,6 +3,7 @@ mod config;
 mod error;
 mod file;
 mod host;
+mod mqtt;
 mod network;
 mod origin;
 mod overrides;
@@ -27,19 +28,21 @@ pub use self::{
     error::ConfigError,
     file::{ConfigFile, WrittenSections},
     host::HostPattern,
+    mqtt::{MqttApi, MqttEncryption, MqttLogin, MqttQos, MqttSection, MqttTopic, StatusObject},
     network::Network,
     origin::OriginPattern,
     overrides::Overrides,
     power::{
         AskedWith, DeviceAddress, DeviceSecret, DeviceUrl, GpioPin, GpioSection,
         HomeAssistantSection, HttpSection, InitialState, KlipperObject, KlipperSection, Login,
-        PowerKind, PowerSection, PowerType, ShellySection, TasmotaSection,
+        MqttPowerSection, MqttQuery, PowerKind, PowerSection, PowerType, ShellySection,
+        TasmotaSection,
     },
     purge::{PurgeNumber, PurgeSection, PurgeStyle},
     sensor::{
-        FileSensor, HistoryField, HistoryStrategy, HttpSensor, ReportedTotals, SensorCredential,
-        SensorFile, SensorFolder, SensorKind, SensorParameter, SensorSection, SensorType,
-        SensorUrl,
+        FileSensor, HistoryField, HistoryStrategy, HttpSensor, MqttSensor, ReportedTotals,
+        SensorCredential, SensorFile, SensorFolder, SensorKind, SensorParameter, SensorSection,
+        SensorType, SensorUrl,
     },
     service::ServiceName,
     spoolman::{SpoolmanSection, SpoolmanUrl, SyncRate},

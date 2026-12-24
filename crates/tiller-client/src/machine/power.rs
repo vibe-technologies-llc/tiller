@@ -99,6 +99,7 @@ fn kind(kind: PowerDeviceKind) -> &'static str {
         PowerDeviceKind::Shelly => "Shelly",
         PowerDeviceKind::HomeAssistant => "Home Assistant",
         PowerDeviceKind::Http => "Switched by a web request",
+        PowerDeviceKind::Mqtt => "Over MQTT",
         PowerDeviceKind::Unrecognised => "Device",
     }
 }

@@ -1,5 +1,7 @@
 use std::{
     fmt::{self, Debug, Formatter},
+    future::pending,
+    sync::Arc,
     time::Duration,
 };
 
@@ -14,10 +16,10 @@ use tokio::{sync::Notify, time::Instant};
 
 use super::{
     DeviceTrouble, PowerError, Switch, Switched, home_assistant::HomeAssistant, is_over,
-    klipper_pin::KlipperPin, over_http::Wire, pin::Pin, plain_http::PlainHttp, shelly::Shelly,
-    tasmota::Tasmota, wishes::Wishes,
+    klipper_pin::KlipperPin, over_http::Wire, over_mqtt::OverMqtt, pin::Pin, plain_http::PlainHttp,
+    shelly::Shelly, tasmota::Tasmota, wishes::Wishes,
 };
-use crate::{App, Host, Limits, api_error::in_full};
+use crate::{App, Host, Limits, api_error::in_full, mqtt::Mqtt};
 
 enum Driver {
     Pin(Pin),
@@ -26,6 +28,7 @@ enum Driver {
     Shelly(Shelly),
     HomeAssistant(HomeAssistant),
     PlainHttp(PlainHttp),
+    OverMqtt(OverMqtt),
 }
 
 #[derive(Debug)]
@@ -60,6 +63,7 @@ impl Device {
         section: PowerSection,
         host: &Host,
         klippy: &Klippy,
+        mqtt: &Arc<Mqtt>,
         limits: &Limits,
     ) -> Self {
         let wire = Wire {
@@ -82,6 +86,10 @@ impl Device {
             }
 
             PowerKind::Http(section) => Driver::PlainHttp(PlainHttp::new(wire, section)),
+
+            PowerKind::Mqtt(section) => {
+                Driver::OverMqtt(OverMqtt::new(mqtt, section, limits.power_answer))
+            }
         };
 
         Self {
@@ -126,6 +134,13 @@ impl Device {
         match &self.driver {
             Driver::Klipper(pin) => Some(pin.shown_by(snapshot)),
             _ => None,
+        }
+    }
+
+    pub async fn it_says_something(&self) {
+        match &self.driver {
+            Driver::OverMqtt(plug) => plug.something_changes().await,
+            _ => pending().await,
         }
     }
 
@@ -196,6 +211,7 @@ impl Device {
             Driver::Shelly(plug) => plug.look().await,
             Driver::HomeAssistant(home) => home.look().await,
             Driver::PlainHttp(relay) => relay.look().await,
+            Driver::OverMqtt(plug) => plug.look().await,
         }?;
 
         let mut standing = self.standing.lock();
@@ -219,6 +235,7 @@ impl Device {
             Driver::Shelly(plug) => plug.switch(to).await,
             Driver::HomeAssistant(home) => home.switch(to).await,
             Driver::PlainHttp(relay) => relay.switch(to).await,
+            Driver::OverMqtt(plug) => plug.switch(to).await,
         }
     }
 
@@ -335,6 +352,7 @@ impl Device {
                 PowerKind::Shelly(_) => PowerDeviceKind::Shelly,
                 PowerKind::HomeAssistant(_) => PowerDeviceKind::HomeAssistant,
                 PowerKind::Http(_) => PowerDeviceKind::Http,
+                PowerKind::Mqtt(_) => PowerDeviceKind::Mqtt,
             },
             is_shutdown: self.is_klippers().then_some(standing.is_shutdown),
         }

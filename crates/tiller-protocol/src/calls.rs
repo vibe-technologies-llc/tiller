@@ -9,6 +9,7 @@ pub mod history;
 pub mod job_queue;
 pub mod machine;
 pub mod macros;
+pub mod mqtt;
 pub mod notices;
 pub mod power;
 pub mod printer;

@@ -4276,6 +4276,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "mqttbytes-core-next"
+version = "0.35.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ce8c5522d88f3aa40fd5639754944b44932aa5a49a980f2e7e8a32bad844ad7b"
+dependencies = [
+ "bytes",
+ "thiserror 2.0.24",
+]
+
+[[package]]
 name = "multiversion"
 version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5950,6 +5960,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "rumqttc-core-next"
+version = "0.35.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "74c0ec585af44e96b4e54c87bf85d21288d6e77ca99b3c1dcb41bbc0f064f635"
+dependencies = [
+ "thiserror 2.0.24",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
+name = "rumqttc-v4-next"
+version = "0.35.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a5e1ab978b72e3b48f3e5a3ecea6a75be311552d677edc2af3daf152ba053d41"
+dependencies = [
+ "bytes",
+ "fixedbitset",
+ "flume",
+ "futures-util",
+ "log",
+ "mqttbytes-core-next",
+ "rumqttc-core-next",
+ "thiserror 2.0.24",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
 name = "rust-embed"
 version = "8.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7150,6 +7189,7 @@ dependencies = [
  "percent-encoding",
  "rcgen",
  "rsa",
+ "rumqttc-v4-next",
  "rust-embed",
  "rustix",
  "serde",
@@ -7383,6 +7423,20 @@ dependencies = [
  "log",
  "tokio",
  "tungstenite 0.30.0",
+]
+
+[[package]]
+name = "tokio-util"
+version = "0.7.20"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e464cf451ba96ebfc6f9b6542f17ee8b8956e33f1e40d9690624e59d7a7f8a4b"
+dependencies = [
+ "bytes",
+ "futures-core",
+ "futures-sink",
+ "libc",
+ "pin-project-lite",
+ "tokio",
 ]
 
 [[package]]

@@ -9,6 +9,7 @@ mod history;
 mod job_queue;
 mod machine;
 mod macros;
+mod mqtt;
 mod notices;
 mod octoprint_compat;
 mod power;
@@ -34,7 +35,7 @@ use crate::{App, Registry, RegistryError, print, printer_cfg};
 
 type Registration = fn(&mut Registry) -> Result<(), RegistryError>;
 
-const REGISTRATIONS: [Registration; 20] = [
+const REGISTRATIONS: [Registration; 21] = [
     access::register,
     announcements::register,
     cameras::register,
@@ -46,6 +47,7 @@ const REGISTRATIONS: [Registration; 20] = [
     job_queue::register,
     machine::register,
     macros::register,
+    mqtt::register,
     notices::register,
     power::register,
     printer::register,
@@ -81,6 +83,7 @@ pub async fn run(app: &App) -> Infallible {
         never = history::run(app) => never,
         never = job_queue::run(app) => never,
         never = Box::pin(machine::run(app)) => never,
+        never = Box::pin(crate::mqtt::run(app)) => never,
         never = Box::pin(notices::run(app)) => never,
         never = Box::pin(power::run(app)) => never,
         never = print::follow(app) => never,

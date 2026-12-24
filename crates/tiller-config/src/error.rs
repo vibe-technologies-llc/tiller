@@ -59,8 +59,6 @@ pub enum ConfigError {
         least: f64,
         most: f64,
     },
-    #[error("power devices of the type {kind} are not built yet")]
-    PowerNotBuilt { kind: PowerType },
     #[error("a power device of the type {kind} needs `{option}`")]
     PowerOptionMissing {
         kind: PowerType,
@@ -96,6 +94,8 @@ pub enum ConfigError {
         least: f64,
         most: f64,
     },
+    #[error("`payload_on` and `payload_off` are the same, so nothing would switch the device")]
+    PowerPayloadsAlike,
     #[error("`timer` is {timer}, but this device counts whole seconds")]
     PowerTimerNotWhole { timer: f64 },
     #[error(
@@ -106,8 +106,6 @@ pub enum ConfigError {
         "`sync_rate` in [spoolman] is {seconds}, but has to be a number of seconds from {least} to {most}"
     )]
     SpoolmanSyncRate { seconds: f64, least: f64, most: f64 },
-    #[error("sensors of the type {kind} are not built yet")]
-    SensorNotBuilt { kind: SensorType },
     #[error("a sensor of the type {kind} needs `{option}`")]
     SensorOptionMissing {
         kind: SensorType,
@@ -152,6 +150,36 @@ pub enum ConfigError {
         "`poll_interval` of a sensor is {seconds}, but has to be a number of seconds from {least} to {most}"
     )]
     SensorPollInterval { seconds: f64, least: f64, most: f64 },
+    #[error(
+        "{topic:?} is not a topic to be named here: one of up to 512 bytes, without `+`, `#`, and `$` in front, is"
+    )]
+    MqttTopic { topic: String },
+    #[error("a quality of service is 0, 1 or 2, not {qos}")]
+    MqttQos { qos: u8 },
+    #[error(
+        "{object:?} in `status_objects` is no object: `webhooks` and `toolhead=position,print_time` are"
+    )]
+    MqttStatusObject { object: String },
+    #[error(
+        "`status_interval` in [mqtt] is {seconds}, but has to be 0, or a number of seconds from {least} to {most}"
+    )]
+    MqttStatusInterval { seconds: f64, least: f64, most: f64 },
+    #[error("`port` in [mqtt] cannot be 0")]
+    MqttPort,
+    #[error("`password` in [mqtt] needs `username`")]
+    MqttPasswordAlone,
+    #[error("{id:?} cannot be the `client_id` in [mqtt]: up to 128 bytes of plain text can")]
+    MqttClientId { id: String },
+    #[error("`certificate` in [mqtt] needs `enable_tls = true`")]
+    MqttCertificateWithoutTls,
+    #[error("`certificate` in [mqtt] is a whole path, from `/` on: {} is none", path.display())]
+    MqttCertificatePath { path: PathBuf },
+    #[error(
+        "`enable_moonraker_api` in [mqtt] lets whoever may write to the broker act on the printer, so it needs `api_user`, whose rights they get, or `api_methods`, the calls they may make"
+    )]
+    MqttApiForAnybody,
+    #[error("[{section}.{name}] is of the type mqtt and needs the broker, which [mqtt] names")]
+    MqttMissing { section: &'static str, name: String },
     #[error(
         "`tiller_release` in [updates] is the address that tells of the newest release, such as \
          `https://forge.example.com/api/releases/latest`: with `https://` and without a login"

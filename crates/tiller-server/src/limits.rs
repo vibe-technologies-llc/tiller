@@ -97,6 +97,7 @@ pub struct Limits {
     pub spoolman_again_after: Duration,
     pub spoolman_settles_within: Duration,
     pub keep_spool_use_every: Duration,
+    pub mqtt: MqttLimits,
     pub updates: UpdateLimits,
 }
 
@@ -115,6 +116,39 @@ impl Default for UpdateLimits {
             undone_again_after: Duration::from_mins(1),
             release_answer: Duration::from_secs(15),
             release_bytes: 4 * 1024 * 1024,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MqttLimits {
+    pub answer: Duration,
+    pub keep_alive: Duration,
+    pub again_after: Duration,
+    pub again_after_at_most: Duration,
+    pub waiting_messages: usize,
+    pub message_bytes: usize,
+    pub reply_bytes: usize,
+    pub running_calls: usize,
+    pub longest_wait: Duration,
+    pub waits: usize,
+    pub home_assistant_told_every: Duration,
+}
+
+impl Default for MqttLimits {
+    fn default() -> Self {
+        Self {
+            answer: Duration::from_secs(10),
+            keep_alive: Duration::from_secs(20),
+            again_after: Duration::from_secs(2),
+            again_after_at_most: Duration::from_secs(30),
+            waiting_messages: 64,
+            message_bytes: 1024 * 1024,
+            reply_bytes: 8 * 1024 * 1024,
+            running_calls: 32,
+            longest_wait: Duration::from_hours(1),
+            waits: 32,
+            home_assistant_told_every: Duration::from_secs(10),
         }
     }
 }
@@ -218,6 +252,7 @@ impl Default for Limits {
             spoolman_again_after: Duration::from_secs(2),
             spoolman_settles_within: Duration::from_secs(20),
             keep_spool_use_every: Duration::from_mins(5),
+            mqtt: MqttLimits::default(),
             updates: UpdateLimits::default(),
         }
     }

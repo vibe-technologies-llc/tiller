@@ -6,7 +6,7 @@ use std::{
 use serde::{Deserialize, Serialize};
 
 use super::{SensorFile, SensorUrl};
-use crate::{DeviceSecret, Login};
+use crate::{DeviceSecret, Login, MqttQos, MqttTopic};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -30,6 +30,7 @@ impl Display for SensorType {
 pub enum SensorKind {
     Http(HttpSensor),
     File(FileSensor),
+    Mqtt(MqttSensor),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -42,6 +43,13 @@ pub struct HttpSensor {
 #[derive(Clone, Debug, PartialEq)]
 pub struct FileSensor {
     pub files: BTreeMap<String, SensorFile>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct MqttSensor {
+    pub topic: MqttTopic,
+    pub qos: Option<MqttQos>,
+    pub paths: BTreeMap<String, Option<String>>,
 }
 
 #[derive(Clone, Debug, PartialEq)]

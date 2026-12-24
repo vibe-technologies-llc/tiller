@@ -4,12 +4,14 @@ use hyper::StatusCode;
 use thiserror::Error;
 use tiller_machine::MachineError;
 
-use crate::WayOutError;
+use crate::{MqttError, WayOutError};
 
 #[derive(Debug, Error)]
 pub enum SensorTrouble {
     #[error(transparent)]
     Unreached(#[from] WayOutError),
+    #[error(transparent)]
+    Broker(#[from] MqttError),
     #[error("it refused the login")]
     LoginRefused,
     #[error("it answered {0}")]

@@ -1,4 +1,5 @@
 pub mod owed;
+pub mod printed;
 pub mod record;
 pub mod short_of_room;
 

@@ -117,7 +117,7 @@ type = "gpio"
 pin = "gpiochip0/gpio26"
 ```
 
-**MQTT** is not built yet, and `type = "mqtt"` says so. Most plugs that speak it also answer over HTTP.
+**A plug behind an MQTT broker** is `type = "mqtt"`. [`mqtt.md`](mqtt.md) has the broker, an example for Tasmota and Zigbee2MQTT, and the options.
 
 ## Every option
 

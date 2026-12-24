@@ -874,12 +874,15 @@ async fn can_be_called_off_in_every_way(config: Config) {
 
 #[tokio::test]
 async fn the_wait_between_two_jobs_can_be_called_off_in_every_way() {
-    can_be_called_off_in_every_way(waiting_an_hour_between_jobs()).await;
+    Box::pin(can_be_called_off_in_every_way(
+        waiting_an_hour_between_jobs(),
+    ))
+    .await;
 }
 
 #[tokio::test]
 async fn the_gcode_between_two_jobs_can_be_called_off_in_every_way() {
-    can_be_called_off_in_every_way(warming_between_jobs()).await;
+    Box::pin(can_be_called_off_in_every_way(warming_between_jobs())).await;
 }
 
 #[tokio::test]

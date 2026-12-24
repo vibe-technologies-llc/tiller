@@ -188,12 +188,16 @@ async fn poll(app: &App, device: &Arc<Device>) -> Infallible {
             }
         }
 
-        sleep(if does_answer {
+        let rest = if does_answer {
             device.section().poll_interval
         } else {
             app.limits().power_asked_again_after
-        })
-        .await;
+        };
+
+        tokio::select! {
+            () = sleep(rest) => {}
+            () = device.it_says_something() => {}
+        }
     }
 }
 

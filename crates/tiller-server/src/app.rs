@@ -18,6 +18,7 @@ use crate::{
     files::{FileWork, KlippersPlaces},
     gcodes::GcodeWork,
     job_queue::{self, JobQueue},
+    mqtt::Mqtt,
     notices::Notices,
     power::Power,
     printer_cfg::PrinterCfg,
@@ -57,6 +58,7 @@ struct Shared {
     job_queue: JobQueue,
     put_off: PutOff,
     printer_cfg: PrinterCfg,
+    mqtt: Arc<Mqtt>,
     power: Power,
     sensors: Sensors,
     spoolman: Option<Spoolman>,
@@ -123,9 +125,16 @@ impl App {
             None => None,
         };
 
+        let mqtt = Arc::new(Mqtt::new(
+            file.config.mqtt.clone(),
+            host.way_out().clone(),
+            &limits,
+        ));
+
         Ok(Self(Arc::new(Shared {
-            power: Power::new(&file.config.power, &host, &klippy, &limits),
-            sensors: Sensors::new(&file.config.sensor),
+            power: Power::new(&file.config.power, &host, &klippy, &mqtt, &limits),
+            sensors: Sensors::new(&file.config.sensor, &mqtt),
+            mqtt,
             spoolman,
             klippy,
             files: FileWork::new(
@@ -242,6 +251,10 @@ impl App {
 
     pub(crate) fn put_off(&self) -> &PutOff {
         &self.0.put_off
+    }
+
+    pub(crate) fn mqtt(&self) -> &Arc<Mqtt> {
+        &self.0.mqtt
     }
 
     pub(crate) fn power(&self) -> &Power {

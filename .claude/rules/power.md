@@ -26,7 +26,7 @@ Moonraker's `[power name]` as `[power.name]` of `tiller.toml`, its calls under `
   to those on the network, `before_a_print.rs`, `restart.rs`. **`components/power.rs`** has the calls and one future for each device
   that looks at it, times it and takes up what macros and the job queue wished for.
 - **`PowerSection` is typed after what a kind can do**; an option it does not take is refused by name. `written.rs` keeps what
-  was written for `server.config`. `mqtt` is a known type that answers `PowerNotBuilt`: its driver joins `Driver`.
+  was written for `server.config`. A device over MQTT is in `mqtt.md`.
 - **A secret is a `DeviceSecret`, an address a `DeviceUrl`**: hidden when serialised and in `Debug`, the latter but for its origin. A fault
   in `tiller.toml` is `Unreadable`, which names line and column and repeats nothing that is written there, since `toml`'s own shows the
   line. An address comes from the configuration alone: no call takes one.
@@ -67,6 +67,7 @@ Moonraker's `[power name]` as `[power.name]` of `tiller.toml`, its calls under `
 
 ## Kinds
 
+- **`mqtt` needs `[mqtt]`** (`ConfigError::MqttMissing`), and is looked at when it speaks, never polled.
 - **Shelly** is asked at `/shelly` which generation it is, again after any trouble. The later one takes a digest (RFC 7616, SHA-256) and
   only that: a password never goes to it in the clear.
 - **Tasmota's delay is a `Backlog`**, and an empty one takes it back before switching on.

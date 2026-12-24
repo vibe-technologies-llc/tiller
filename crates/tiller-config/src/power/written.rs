@@ -7,10 +7,10 @@ use serde::{Deserialize, Serialize};
 
 use super::{
     AskedWith, DeviceAddress, DeviceSecret, DeviceUrl, GpioPin, GpioSection, HomeAssistantSection,
-    HttpSection, InitialState, KlipperObject, KlipperSection, Login, PowerKind, PowerSection,
-    ShellySection, TasmotaSection, kinds::is_a_name,
+    HttpSection, InitialState, KlipperObject, KlipperSection, Login, MqttPowerSection, MqttQuery,
+    PowerKind, PowerSection, ShellySection, TasmotaSection, kinds::is_a_name,
 };
-use crate::{ConfigError, ServiceName};
+use crate::{ConfigError, MqttQos, MqttTopic, ServiceName};
 
 const USUAL_USER: &str = "admin";
 const USUAL_DOMAIN: &str = "switch";
@@ -23,6 +23,9 @@ const SHORTEST_TIMER: f64 = 0.001;
 const USUAL_POLL_INTERVAL: f64 = 30.0;
 const USUAL_STATUS_DELAY: f64 = 1.0;
 const USUAL_RESTART_DELAY: f64 = 1.0;
+const USUAL_PAYLOAD_ON: &str = "on";
+const USUAL_PAYLOAD_OFF: &str = "off";
+const USUAL_STATE_TIMEOUT: f64 = 2.0;
 const SERVICES_OF_KLIPPER: [&str; 2] = ["klipper", "klipper_mcu"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
@@ -125,6 +128,27 @@ pub struct WrittenPower {
     method: Option<AskedWith>,
     #[serde(skip_serializing_if = "Option::is_none")]
     status_key: Option<String>,
+
+    #[serde(skip_serializing_if = "Option::is_none")]
+    qos: Option<MqttQos>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    command_topic: Option<MqttTopic>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    payload_on: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    payload_off: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    retain_command_state: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    state_topic: Option<MqttTopic>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    state_timeout: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    query_topic: Option<MqttTopic>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    query_payload: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    query_after_command: Option<bool>,
 }
 
 fn yes() -> bool {
@@ -133,29 +157,35 @@ fn yes() -> bool {
 
 impl WrittenPower {
     fn needed<T: Clone>(&self, option: &'static str, value: Option<&T>) -> Result<T, ConfigError> {
-        value.cloned().ok_or(ConfigError::PowerOptionMissing {
+        value.cloned().ok_or_else(|| self.missing(option))
+    }
+
+    fn missing(&self, option: &'static str) -> ConfigError {
+        ConfigError::PowerOptionMissing {
             kind: self.kind,
             option,
-        })
+        }
     }
 
     fn refuse_what_it_does_not_take(&self) -> Result<(), ConfigError> {
-        use PowerType::{Gpio, HomeAssistant, Http, KlipperDevice, Shelly, Tasmota};
+        use PowerType::{Gpio, HomeAssistant, Http, KlipperDevice, Mqtt, Shelly, Tasmota};
 
         let over_the_network: &[PowerType] = &[Tasmota, Shelly, HomeAssistant];
         let polled: &[PowerType] = &[Tasmota, Shelly, HomeAssistant, Http];
+        let switched_from_outside: &[PowerType] =
+            &[Gpio, Tasmota, Shelly, HomeAssistant, Http, Mqtt];
         let with_a_login: &[PowerType] = &[Tasmota, Shelly, Http];
 
-        let options: [(&'static str, bool, &[PowerType]); 19] = [
+        let options: [(&'static str, bool, &[PowerType]); 29] = [
             (
                 "off_when_shutdown",
                 self.off_when_shutdown,
-                &[Gpio, Tasmota, Shelly, HomeAssistant, Http],
+                switched_from_outside,
             ),
             (
                 "restart_klipper_when_powered",
                 self.restart_klipper_when_powered,
-                &[Gpio, Tasmota, Shelly, HomeAssistant, Http],
+                switched_from_outside,
             ),
             ("poll_interval", self.poll_interval.is_some(), polled),
             (
@@ -185,7 +215,25 @@ impl WrittenPower {
                 &[Http],
             ),
             ("method", self.method.is_some(), &[Http]),
-            ("status_key", self.status_key.is_some(), &[Http]),
+            ("status_key", self.status_key.is_some(), &[Http, Mqtt]),
+            ("qos", self.qos.is_some(), &[Mqtt]),
+            ("command_topic", self.command_topic.is_some(), &[Mqtt]),
+            ("payload_on", self.payload_on.is_some(), &[Mqtt]),
+            ("payload_off", self.payload_off.is_some(), &[Mqtt]),
+            (
+                "retain_command_state",
+                self.retain_command_state.is_some(),
+                &[Mqtt],
+            ),
+            ("state_topic", self.state_topic.is_some(), &[Mqtt]),
+            ("state_timeout", self.state_timeout.is_some(), &[Mqtt]),
+            ("query_topic", self.query_topic.is_some(), &[Mqtt]),
+            ("query_payload", self.query_payload.is_some(), &[Mqtt]),
+            (
+                "query_after_command",
+                self.query_after_command.is_some(),
+                &[Mqtt],
+            ),
         ];
 
         match options
@@ -246,8 +294,6 @@ impl WrittenPower {
 
     fn read_kind(&self) -> Result<PowerKind, ConfigError> {
         Ok(match self.kind {
-            PowerType::Mqtt => return Err(ConfigError::PowerNotBuilt { kind: self.kind }),
-
             PowerType::Gpio => PowerKind::Gpio(GpioSection {
                 pin: self.needed("pin", self.pin.as_ref())?,
                 on_for_at_most: self.timer()?,
@@ -283,6 +329,47 @@ impl WrittenPower {
                 switched_with: self.method.unwrap_or_default(),
                 login: self.login(),
                 status_key: self.status_key.clone(),
+            }),
+
+            PowerType::Mqtt => PowerKind::Mqtt(self.read_mqtt()?),
+        })
+    }
+
+    fn read_mqtt(&self) -> Result<MqttPowerSection, ConfigError> {
+        let payload = |written: Option<&String>, usual: &str| {
+            written.cloned().unwrap_or_else(|| usual.to_owned())
+        };
+        let payload_on = payload(self.payload_on.as_ref(), USUAL_PAYLOAD_ON);
+        let payload_off = payload(self.payload_off.as_ref(), USUAL_PAYLOAD_OFF);
+
+        if payload_on == payload_off {
+            return Err(ConfigError::PowerPayloadsAlike);
+        }
+
+        if self.query_topic.is_none()
+            && (self.query_payload.is_some() || self.query_after_command.is_some())
+        {
+            return Err(self.missing("query_topic"));
+        }
+
+        Ok(MqttPowerSection {
+            qos: self.qos,
+            command_topic: self.needed("command_topic", self.command_topic.as_ref())?,
+            payload_on,
+            payload_off,
+            retain_command_state: self.retain_command_state.unwrap_or_default(),
+            state_topic: self.needed("state_topic", self.state_topic.as_ref())?,
+            state_timeout: seconds(
+                "state_timeout",
+                self.state_timeout.unwrap_or(USUAL_STATE_TIMEOUT),
+                0.1,
+                60.0,
+            )?,
+            status_key: self.status_key.clone(),
+            query: self.query_topic.clone().map(|topic| MqttQuery {
+                topic,
+                payload: self.query_payload.clone().unwrap_or_default(),
+                after_command: self.query_after_command.unwrap_or_default(),
             }),
         })
     }

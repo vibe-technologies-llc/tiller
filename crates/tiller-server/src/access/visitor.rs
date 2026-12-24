@@ -1,7 +1,7 @@
 use std::{
     fmt::{self, Debug, Formatter},
     future::pending,
-    net::{IpAddr, SocketAddr},
+    net::{IpAddr, Ipv4Addr, SocketAddr},
     sync::Arc,
 };
 
@@ -9,7 +9,7 @@ use axum::http::{HeaderMap, header};
 use tiller_config::Network;
 use tiller_protocol::Secret;
 
-use super::Refusal;
+use super::{Refusal, broker_rights::BrokerRights};
 use crate::cloudflare::{Voucher, came_through_cloudflare};
 
 const FORWARDED_FOR: &str = "x-forwarded-for";
@@ -21,6 +21,7 @@ pub(super) enum Guest {
     Trusted,
     Vouched(Voucher),
     KeyHolder(Secret),
+    Broker(BrokerRights),
     User { name: String, key_id: String },
 }
 
@@ -55,6 +56,21 @@ impl Visitor {
             voucher,
             standing: Err(Refusal::Unknown),
             came_to: site_named_in(headers),
+        }
+    }
+
+    pub(super) fn over_a_broker(rights: BrokerRights, restores: u64) -> Self {
+        Self {
+            whereabouts: Whereabouts {
+                address: IpAddr::from(Ipv4Addr::UNSPECIFIED),
+                is_the_callers_own: false,
+            },
+            voucher: None,
+            standing: Ok(Pass {
+                guest: Guest::Broker(rights),
+                restores,
+            }),
+            came_to: None,
         }
     }
 

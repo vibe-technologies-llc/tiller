@@ -92,10 +92,7 @@ async fn call(context: &Context, method: &str, params: Option<Value>) -> Result<
         }
     };
 
-    let _running = match &context.connection {
-        Some(connection) => connection.claim(method)?,
-        None => None,
-    };
+    let _running = context.claim(method)?;
 
     Ok(context.clone().call(method, params).await?)
 }

@@ -7,12 +7,16 @@ use tiller_machine::MachineError;
 use tiller_protocol::KlippyState;
 
 use super::Switch;
-use crate::{WayOutError, api_error::in_full};
+use crate::{MqttError, WayOutError, api_error::in_full};
 
 #[derive(Debug, Error)]
 pub enum DeviceTrouble {
     #[error(transparent)]
     Unreached(#[from] WayOutError),
+    #[error(transparent)]
+    Broker(#[from] MqttError),
+    #[error("it said nothing on `{topic}` within {} s", .within.as_secs_f64())]
+    SilentOverMqtt { topic: String, within: Duration },
     #[error("it refused the login")]
     LoginRefused,
     #[error("it answered {0}")]

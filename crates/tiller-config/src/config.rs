@@ -8,7 +8,7 @@ use std::{
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    CloudflareSection, ConfigError, ConfigFile, GcodeStoreSize, HostPattern, Network,
+    CloudflareSection, ConfigError, ConfigFile, GcodeStoreSize, HostPattern, MqttSection, Network,
     OriginPattern, PowerSection, PurgeSection, RepositorySection, SensorSection, ServiceName,
     SpoolmanSection, StoreSize, StreamerPath, StreamerSection, TemperatureStoreSize,
     TransitionDelay, UpdatesSection, WebcamSection,
@@ -28,6 +28,8 @@ pub struct Config {
     pub data_store: DataStoreSection,
     pub job_queue: JobQueueSection,
     pub cameras: CamerasSection,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mqtt: Option<MqttSection>,
     pub webcam: BTreeMap<String, WebcamSection>,
     pub power: BTreeMap<String, PowerSection>,
     pub sensor: BTreeMap<String, SensorSection>,

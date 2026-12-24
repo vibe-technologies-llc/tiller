@@ -28,6 +28,7 @@ A printer is a heater and motors in someone's home. These hold over convenience 
   `load_on_startup` and `queue_gcode_uploads` are off by default.
 - **A print that waits for its power never starts late** (`power.md`): it is sent only once Klipper is ready within a minute and nobody
   stopped, cancelled, restarted, sent a command or switched the device off since.
+- **Through an MQTT broker nobody commands unless the owner names what** (`mqtt.md`), nothing the broker had kept is carried out, and the stop always is.
 - **Power asked for by a macro during a print waits for its end**, the computer's as that of a locked device, since a macro at the end of a file runs while Klipper
   still says `printing`. The console says so. It is done once the print is complete, cancelled or reset and
   `Limits::rest_before_power` has passed, in which the last moves are made. Any other print, a failed one, Klipper going away or

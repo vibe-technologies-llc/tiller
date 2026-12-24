@@ -3,10 +3,12 @@ use std::{collections::BTreeMap, time::Duration};
 use serde::{Deserialize, Serialize};
 
 use super::{
-    FileSensor, HttpSensor, SensorCredential, SensorFile, SensorKind, SensorParameter,
+    FileSensor, HttpSensor, MqttSensor, SensorCredential, SensorFile, SensorKind, SensorParameter,
     SensorSection, SensorType, SensorUrl, history::WrittenHistoryField,
 };
-use crate::{ConfigError, DeviceSecret, Login, StoreSize, TemperatureStoreSize};
+use crate::{
+    ConfigError, DeviceSecret, Login, MqttQos, MqttTopic, StoreSize, TemperatureStoreSize,
+};
 
 const USUAL_POLL_INTERVAL: f64 = 10.0;
 const LEAST_POLL_INTERVAL: f64 = 1.0;
@@ -30,6 +32,10 @@ pub struct WrittenSensor {
     password: Option<DeviceSecret>,
     #[serde(skip_serializing_if = "Option::is_none")]
     token: Option<DeviceSecret>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    state_topic: Option<MqttTopic>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    qos: Option<MqttQos>,
     #[serde(skip_serializing_if = "Option::is_none")]
     poll_interval: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -62,29 +68,34 @@ impl WrittenSensor {
     }
 
     fn refuse_what_it_does_not_take(&self) -> Result<(), ConfigError> {
+        use SensorType::{File, Http, Mqtt};
+
         let in_a_parameter =
             |is_written: fn(&WrittenParameter) -> bool| self.parameters.values().any(is_written);
 
-        let options = [
-            ("url", self.url.is_some(), SensorType::Http),
-            ("user", self.user.is_some(), SensorType::Http),
-            ("password", self.password.is_some(), SensorType::Http),
-            ("token", self.token.is_some(), SensorType::Http),
+        let options: [(&'static str, bool, &[SensorType]); 9] = [
+            ("url", self.url.is_some(), &[Http]),
+            ("user", self.user.is_some(), &[Http]),
+            ("password", self.password.is_some(), &[Http]),
+            ("token", self.token.is_some(), &[Http]),
+            ("state_topic", self.state_topic.is_some(), &[Mqtt]),
+            ("qos", self.qos.is_some(), &[Mqtt]),
+            ("poll_interval", self.poll_interval.is_some(), &[Http, File]),
             (
                 "path",
                 in_a_parameter(|parameter| parameter.path.is_some()),
-                SensorType::Http,
+                &[Http, Mqtt],
             ),
             (
                 "file",
                 in_a_parameter(|parameter| parameter.file.is_some()),
-                SensorType::File,
+                &[File],
             ),
         ];
 
         match options
             .into_iter()
-            .find(|(_, is_written, taker)| *is_written && *taker != self.kind)
+            .find(|(_, is_written, takers)| *is_written && !takers.contains(&self.kind))
         {
             Some((option, ..)) => Err(ConfigError::SensorOptionUnfit {
                 kind: self.kind,
@@ -109,18 +120,28 @@ impl WrittenSensor {
         })
     }
 
+    fn paths(&self) -> BTreeMap<String, Option<String>> {
+        self.parameters
+            .iter()
+            .map(|(name, parameter)| (name.clone(), parameter.path.clone()))
+            .collect()
+    }
+
     fn read_kind(&self) -> Result<SensorKind, ConfigError> {
         Ok(match self.kind {
-            SensorType::Mqtt => return Err(ConfigError::SensorNotBuilt { kind: self.kind }),
-
             SensorType::Http => SensorKind::Http(HttpSensor {
                 url: self.url.clone().ok_or_else(|| self.missing("url"))?,
                 credential: self.credential()?,
-                paths: self
-                    .parameters
-                    .iter()
-                    .map(|(name, parameter)| (name.clone(), parameter.path.clone()))
-                    .collect(),
+                paths: self.paths(),
+            }),
+
+            SensorType::Mqtt => SensorKind::Mqtt(MqttSensor {
+                topic: self
+                    .state_topic
+                    .clone()
+                    .ok_or_else(|| self.missing("state_topic"))?,
+                qos: self.qos,
+                paths: self.paths(),
             }),
 
             SensorType::File => SensorKind::File(FileSensor {

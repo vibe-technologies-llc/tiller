@@ -49,6 +49,7 @@ const OUR_LOG: &str = "moonraker";
 const KLIPPERS_LOG: &str = "klipper";
 const DEVICES_THAT_SWITCH_POWER: &str = "power";
 const SENSORS: &str = "sensor";
+const BROKER: &str = "mqtt";
 const TRACKER_OF_SPOOLS: &str = "spoolman";
 const API_VERSION: [u32; 3] = [1, 5, 0];
 
@@ -98,6 +99,7 @@ fn warnings(app: &App) -> Vec<String> {
 
     warnings.extend(app.files().warnings());
     warnings.extend(app.sensors().warnings());
+    warnings.extend(app.mqtt().warnings(app));
     warnings.extend(printer_cfg::warnings(app));
     warnings
 }
@@ -109,6 +111,7 @@ fn components(app: &App) -> Vec<String> {
         .into_iter()
         .chain(power)
         .chain((!app.sensors().is_empty()).then_some(SENSORS))
+        .chain(app.mqtt().is_configured().then_some(BROKER))
         .chain(app.spoolman().map(|_| TRACKER_OF_SPOOLS))
         .map(str::to_owned)
         .collect::<Vec<_>>();

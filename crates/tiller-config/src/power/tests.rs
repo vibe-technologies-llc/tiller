@@ -119,7 +119,27 @@ fn every_kind_is_read_with_its_own_options() {
 fn what_a_device_cannot_do_is_refused_by_name() {
     for (options, reason) in [
         ("type = \"tasmota\"", "tasmota needs `address`"),
-        ("type = \"mqtt\"", "mqtt are not built yet"),
+        ("type = \"mqtt\"", "mqtt needs `command_topic`"),
+        (
+            "type = \"mqtt\"\ncommand_topic = \"a\"\nstate_topic = \"b/#\"",
+            "is not a topic",
+        ),
+        (
+            "type = \"mqtt\"\ncommand_topic = \"a\"\nstate_topic = \"b\"\npoll_interval = 5",
+            "does not take `poll_interval`",
+        ),
+        (
+            "type = \"mqtt\"\ncommand_topic = \"a\"\nstate_topic = \"b\"\npayload_on = \"off\"",
+            "are the same",
+        ),
+        (
+            "type = \"mqtt\"\ncommand_topic = \"a\"\nstate_topic = \"b\"\nquery_payload = \"?\"",
+            "needs `query_topic`",
+        ),
+        (
+            "type = \"gpio\"\npin = \"gpio1\"\nstate_topic = \"a\"",
+            "does not take `state_topic`",
+        ),
         ("type = \"hue\"", "hue"),
         ("type = \"gpio\"\npin = \"26\"", "\"26\" is not a pin"),
         ("type = \"gpio\"\npin = \"gpio+1\"", "is not a pin"),

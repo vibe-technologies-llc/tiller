@@ -19,8 +19,8 @@ Moonraker's `[sensor name]` as `[sensor.name]` of `tiller.toml`, its calls `serv
 `notify_sensor_update`. The reference is `components/sensor.py`, which knows `mqtt` alone. `http` and `file` are ours; Mainsail
 shows whatever `type` says.
 
-- **`SensorSection` is typed after what a kind can do**, as `PowerSection` is, and `written.rs` keeps what was written. `mqtt` is a
-  known type that answers `SensorNotBuilt`: its source joins `SensorKind` and hands `Sensor::take` what it hears.
+- **`SensorSection` is typed after what a kind can do**, as `PowerSection` is, and `written.rs` keeps what was written. `mqtt`
+  is Moonraker's own type, heard and not asked (`mqtt.md`), with `path` and `scale` in place of its `state_response_template`.
 - **An address comes from the configuration alone** and is asked through `WayOut`, so `http://` stays at home and a redirect
   is not followed. A login or a token is a `DeviceSecret`.
 - **A file is read below four folders of `/sys` and nowhere else** (`SensorFolder`): one device, one file, both plain names, 4096 bytes.

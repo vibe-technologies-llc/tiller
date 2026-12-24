@@ -32,6 +32,7 @@ paths:
 | D-Bus | `zbus` with `tokio` | Pure Rust. The `dbus` crate binds `libdbus` |
 | Local time in names, in the quiet time of notices, and in the desktop app | `jiff` | Pure Rust, reads the system's own zone. On Windows it carries the zones, which the system has in another form |
 | Spoolman's events in `tillerd` | `tokio-tungstenite` | The one `tiller-link` uses. `axum` brings an older one with it, for the server's side, and does not offer it to us |
+| MQTT | `rumqttc-v4-next` without features | Pure Rust, small, looked after, and takes a connection of ours, so TLS and what may be reached stay with `WayOut`. `rumqttc` does not and stands still, `paho-mqtt` is C, the others bring macros, UniFFI or are for microcontrollers |
 | Reading the head of an HTTP answer | `httparse` | The WebSocket client brings it anyway; a whole HTTP client for one picture would not be worth it |
 | Speaking MCP | our own `assistant/mcp.rs` | A dozen kinds of message on two threads. `rmcp` brings a `tokio` runtime, `schemars`, macros and `uuid` with it |
 | Multipart forms | our own `multipart.rs` | `multer`, under `axum`'s, holds a part's head in memory however long it is |

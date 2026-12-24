@@ -70,7 +70,7 @@ pub enum WayOutError {
     TookTooLong { seconds: u64 },
     #[error("it took the request and did not answer within {seconds} s")]
     NoAnswer { seconds: u64 },
-    #[error("an address without encryption (http) is only used on the home network")]
+    #[error("an address without encryption is only used on the home network")]
     OutsideHome,
 }
 
@@ -91,9 +91,9 @@ impl WayOutError {
     }
 }
 
-pub(crate) trait Wire: AsyncRead + AsyncWrite + Send + Unpin {}
+pub(crate) trait Wire: AsyncRead + AsyncWrite + Send + Sync + Unpin {}
 
-impl<T: AsyncRead + AsyncWrite + Send + Unpin> Wire for T {}
+impl<T: AsyncRead + AsyncWrite + Send + Sync + Unpin> Wire for T {}
 
 #[derive(Clone, Debug, Default)]
 pub enum WayOut {
@@ -216,8 +216,16 @@ impl WayOut {
     }
 
     pub(crate) async fn connect(&self, to: &Origin) -> Result<Box<dyn Wire>, WayOutError> {
+        self.connect_trusting(to, None).await
+    }
+
+    pub(crate) async fn connect_trusting(
+        &self,
+        to: &Origin,
+        only: Option<Arc<RootCertStore>>,
+    ) -> Result<Box<dyn Wire>, WayOutError> {
         Ok(if to.is_encrypted {
-            Box::new(self.connect_encrypted(to).await?)
+            Box::new(self.connect_encrypted(to, only).await?)
         } else {
             Box::new(self.connect_at_home(to).await?)
         })
@@ -243,7 +251,11 @@ impl WayOut {
         (is_at_home(address) && !address.is_loopback()).then_some(address)
     }
 
-    async fn connect_encrypted(&self, to: &Origin) -> Result<TlsStream<TcpStream>, WayOutError> {
+    async fn connect_encrypted(
+        &self,
+        to: &Origin,
+        only: Option<Arc<RootCertStore>>,
+    ) -> Result<TlsStream<TcpStream>, WayOutError> {
         let name =
             ServerName::try_from(to.host.clone()).map_err(|source| WayOutError::UnfitName {
                 host: to.host.clone(),
@@ -264,7 +276,7 @@ impl WayOut {
             } => (TcpStream::connect(address).await, authorities.clone()),
         };
 
-        trusting(authorities)?
+        trusting(only.unwrap_or(authorities))?
             .connect(name, stream.map_err(WayOutError::Unreachable)?)
             .await
             .map_err(WayOutError::NotEncrypted)

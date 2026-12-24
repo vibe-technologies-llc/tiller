@@ -12,7 +12,10 @@ use self::written::WrittenSensor;
 pub use self::{
     file::{SensorFile, SensorFolder},
     history::{HistoryField, HistoryStrategy, ReportedTotals},
-    kinds::{FileSensor, HttpSensor, SensorCredential, SensorKind, SensorParameter, SensorType},
+    kinds::{
+        FileSensor, HttpSensor, MqttSensor, SensorCredential, SensorKind, SensorParameter,
+        SensorType,
+    },
     url::SensorUrl,
 };
 use crate::TemperatureStoreSize;

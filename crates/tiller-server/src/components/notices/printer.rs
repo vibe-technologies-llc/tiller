@@ -1,6 +1,5 @@
 use std::{collections::BTreeMap, convert::Infallible, pin::pin, time::Duration};
 
-use tiller_files::RelativePath;
 use tiller_klippy::{Hold, Snapshot};
 use tiller_protocol::{
     KlippyState,
@@ -14,7 +13,7 @@ use tokio::time::Instant;
 
 use crate::{
     ApiError, App,
-    gcodes::record::Record,
+    gcodes::printed::{details_of, progress_of},
     notices::{
         self, Interest, Kept, Outcome, Patience, Receiver, Seen, Shown, Watcher, WhyPaused,
         keep_what_was_told, what_was_told,
@@ -272,22 +271,6 @@ impl Facts {
     }
 }
 
-async fn details_of(app: &App, file: &str) -> Option<GcodeDetails> {
-    let path = RelativePath::parse(file).ok()?;
-    let files = app.files().all().clone();
-
-    app.store()
-        .read(move |store| {
-            let record = Record::find(store, &files, &path)?;
-
-            Ok(record.map(|record| record.metadata()).transpose()?)
-        })
-        .await
-        .ok()
-        .flatten()
-        .map(|metadata| metadata.details)
-}
-
 fn shown_in(snapshot: &Snapshot, facts: &Facts) -> Shown {
     let status = &snapshot.status;
     let details = facts.details.as_ref();
@@ -327,26 +310,9 @@ fn why_paused(snapshot: &Snapshot) -> WhyPaused {
         .map_or(WhyPaused::NotTold, WhyPaused::DisplaySays)
 }
 
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_precision_loss,
-    clippy::cast_sign_loss
-)]
+#[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 fn share_of(card: &VirtualSdcard, details: Option<&GcodeDetails>) -> u8 {
-    let printed_part =
-        details.and_then(|details| details.gcode_start_byte.zip(details.gcode_end_byte));
-
-    let done = match printed_part {
-        Some((start, end)) if start < end => {
-            let position = card.file_position.clamp(start, end);
-
-            (position - start) as f64 / (end - start) as f64
-        }
-
-        _ => card.progress,
-    };
-
-    (done * 100.0).clamp(0.0, LARGEST_SHARE) as u8
+    (progress_of(card, details) * 100.0).clamp(0.0, LARGEST_SHARE) as u8
 }
 
 #[cfg(test)]

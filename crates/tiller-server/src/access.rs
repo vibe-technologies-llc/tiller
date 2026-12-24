@@ -1,4 +1,5 @@
 mod attempts;
+mod broker_rights;
 mod camera_token;
 mod error;
 mod moment;
@@ -28,6 +29,7 @@ use tiller_protocol::{
 use tiller_store::{Store, User};
 use tokio::sync::watch;
 
+pub(crate) use self::broker_rights::BrokerRights;
 use self::{
     attempts::Attempts,
     one_shot::OneShotTokens,
@@ -56,6 +58,7 @@ const OPEN_TO_ALL: [&str; 4] = [
 
 const TRUSTED_USER: &str = "_TRUSTED_USER_";
 const API_KEY_USER: &str = "_API_KEY_USER_";
+const BROKER_USER: &str = "_MQTT_USER_";
 
 const LONGEST_NAME: usize = 255;
 
@@ -132,6 +135,10 @@ impl Access {
         visitor
     }
 
+    pub(crate) fn visitor_over_a_broker(&self, rights: BrokerRights) -> Visitor {
+        Visitor::over_a_broker(rights, self.roster.read().restores())
+    }
+
     pub fn introduce(
         &self,
         visitor: &Visitor,
@@ -152,6 +159,14 @@ impl Access {
     }
 
     pub fn admit(&self, visitor: &Visitor, purpose: Purpose<'_>) -> Result<(), AccessError> {
+        if let Ok(Pass {
+            guest: Guest::Broker(rights),
+            ..
+        }) = &visitor.standing
+        {
+            return self.admit_a_broker(rights, purpose);
+        }
+
         let needs_nobody_to_be_known = match purpose {
             Purpose::Connect => true,
             Purpose::Call(EmergencyStop::METHOD) => self.without_a_credential(visitor).is_ok(),
@@ -164,6 +179,34 @@ impl Access {
         } else {
             Err(Refusal::Unknown.into())
         }
+    }
+
+    fn admit_a_broker(
+        &self,
+        rights: &BrokerRights,
+        purpose: Purpose<'_>,
+    ) -> Result<(), AccessError> {
+        let Purpose::Call(method) = purpose else {
+            return Err(Refusal::Unknown.into());
+        };
+
+        if !rights.include(method) {
+            return Err(AccessError::NotOverABroker(method.to_owned()));
+        }
+
+        if method == EmergencyStop::METHOD || self.acts_for_somebody(rights) {
+            Ok(())
+        } else {
+            Err(Refusal::Unknown.into())
+        }
+    }
+
+    fn acts_for_somebody(&self, rights: &BrokerRights) -> bool {
+        rights.user().is_none_or(|name| self.has_user(name))
+    }
+
+    pub(crate) fn has_user(&self, name: &str) -> bool {
+        self.roster.read().find(name).is_some()
     }
 
     pub async fn no_longer_admits(&self, visitor: &Visitor, purpose: Purpose<'_>) {
@@ -223,18 +266,29 @@ impl Access {
             Guest::KeyHolder(_) => Ok(not_ours(API_KEY_USER, SOURCE)),
             Guest::Vouched(voucher) => Ok(not_ours(voucher.name(), CLOUDFLARE)),
 
-            Guest::User { name, .. } => self
-                .roster
-                .read()
-                .find(name)
-                .map(|account| described(&account.user))
-                .ok_or(AccessError::Refused(Refusal::Unknown)),
+            Guest::Broker(rights) => match rights.user() {
+                Some(name) => self.account_of(name),
+                None => Ok(not_ours(BROKER_USER, SOURCE)),
+            },
+
+            Guest::User { name, .. } => self.account_of(name),
         }
+    }
+
+    fn account_of(&self, name: &str) -> Result<UserInfo, AccessError> {
+        self.roster
+            .read()
+            .find(name)
+            .map(|account| described(&account.user))
+            .ok_or(AccessError::Refused(Refusal::Unknown))
     }
 
     pub fn name_of(&self, visitor: &Visitor) -> Result<String, AccessError> {
         match &visitor.pass()?.guest {
-            Guest::Trusted | Guest::KeyHolder(_) => Err(AccessError::NobodySignedIn),
+            Guest::Trusted | Guest::KeyHolder(_) | Guest::Broker(_) => {
+                Err(AccessError::NobodySignedIn)
+            }
+
             Guest::Vouched(_) => Err(AccessError::SignedInAtCloudflare),
             Guest::User { .. } => Ok(self.user_behind(visitor)?.username),
         }
@@ -573,6 +627,8 @@ impl Access {
             Guest::Trusted => !was_restored_since || self.trusts_where_it_is(visitor).is_ok(),
             Guest::Vouched(_) => true,
 
+            Guest::Broker(rights) => self.acts_for_somebody(rights),
+
             Guest::KeyHolder(key) => !was_restored_since || self.roster.read().is_the_api_key(key),
 
             Guest::User { name, key_id } => self
@@ -647,7 +703,7 @@ impl Session {
 }
 
 pub(crate) fn is_reserved(name: &str) -> bool {
-    [TRUSTED_USER, API_KEY_USER].contains(&name)
+    [TRUSTED_USER, API_KEY_USER, BROKER_USER].contains(&name)
 }
 
 fn described(user: &User) -> UserInfo {

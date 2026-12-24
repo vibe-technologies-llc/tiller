@@ -17,6 +17,8 @@ pub enum Refusal {
 pub enum AccessError {
     #[error(transparent)]
     Refused(#[from] Refusal),
+    #[error("{0} may not be called over MQTT")]
+    NotOverABroker(String),
     #[error("Invalid username or password")]
     WrongCredentials,
     #[error("Invalid Password")]
@@ -78,6 +80,8 @@ impl AccessError {
             | Self::OwnUser(_)
             | Self::UnfitUsername { .. }
             | Self::UnfitPassword { .. } => StatusCode::BAD_REQUEST,
+
+            Self::NotOverABroker(_) => StatusCode::FORBIDDEN,
 
             Self::NoRandomness(_) | Self::Hashing(_) | Self::HashingStopped => {
                 StatusCode::INTERNAL_SERVER_ERROR

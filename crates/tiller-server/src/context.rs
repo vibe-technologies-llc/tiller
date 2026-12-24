@@ -2,8 +2,14 @@ use std::{panic::AssertUnwindSafe, sync::Arc};
 
 use futures_util::FutureExt as _;
 use serde_json::{Map, Value, json};
-use tiller_protocol::{Call as _, calls::printer::StartPrint};
-use tokio::time::timeout;
+use tiller_protocol::{
+    Call as _,
+    calls::printer::{EmergencyStop, StartPrint},
+};
+use tokio::{
+    sync::{OwnedSemaphorePermit, Semaphore},
+    time::timeout,
+};
 
 use crate::{
     ApiError, App, Connection, Handler,
@@ -18,6 +24,7 @@ pub struct Context {
     pub visitor: Arc<Visitor>,
     pub connection: Option<Arc<Connection>>,
     pub answered: Answered,
+    pub(crate) places: Option<Arc<Semaphore>>,
 }
 
 impl Context {
@@ -29,6 +36,18 @@ impl Context {
 
             Ok(endpoint) => Ok(endpoint.handler.clone()),
             Err(error) => self.app.registry().resolve(&self.app, method).ok_or(error),
+        }
+    }
+
+    pub(crate) fn claim(&self, method: &str) -> Result<Option<OwnedSemaphorePermit>, ApiError> {
+        match (&self.connection, &self.places) {
+            (Some(connection), _) => connection.claim(method),
+            (None, Some(places)) if method != EmergencyStop::METHOD => places
+                .clone()
+                .try_acquire_owned()
+                .map(Some)
+                .map_err(|_| ApiError::TooManyCalls),
+            (None, _) => Ok(None),
         }
     }
 

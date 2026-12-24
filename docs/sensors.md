@@ -63,6 +63,10 @@ The folder `hwmon3` may be `hwmon4` after the next start. Write the name the chi
 `grep . /sys/class/hwmon/*/name` shows them, and `grep . /sys/class/thermal/*/type` those of the thermal zones. Two chips
 with the same name have to be told apart by their folders.
 
+## Behind an MQTT broker
+
+A sensor that speaks MQTT is `type = "mqtt"` with its `state_topic`. [`mqtt.md`](mqtt.md) has the broker and an example.
+
 ## In the history of prints
 
 What a print drew, or how warm the enclosure got, can stand beside each print. Give the sensor a line for every number the history
@@ -108,9 +112,9 @@ ends without it, or under another name, lets them go.
 
 | Option | Without it | What it does |
 |---|---|---|
-| `type` | | `http` or `file` |
+| `type` | | `http`, `file` or `mqtt` |
 | `name` | the section's name | What the apps call it |
-| `poll_interval` | `10` | Seconds between two looks, from 1 to a day |
+| `poll_interval` | `10` | Seconds between two looks, from 1 to a day. One over MQTT is not asked, it speaks |
 | `sensor_store_size` | `1200` | How many seconds of the curve are kept, in memory alone |
 | `parameters.NAME` | | One number: `path` or `file`, `units`, `scale` |
 | `history.NAME` | | What each print keeps of a number, as above |
@@ -119,5 +123,3 @@ ends without it, or under another name, lets them go.
 
 A single miss changes nothing. After three in a row the value is gone, the curve stops, and Mainsail shows a warning that says why, until
 the sensor answers again.
-
-`type = "mqtt"` is not there yet.

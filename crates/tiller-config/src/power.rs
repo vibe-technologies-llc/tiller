@@ -13,7 +13,8 @@ pub use self::{
     address::{DeviceAddress, DeviceUrl},
     kinds::{
         AskedWith, GpioPin, GpioSection, HomeAssistantSection, HttpSection, KlipperObject,
-        KlipperSection, Login, PowerKind, ShellySection, TasmotaSection,
+        KlipperSection, Login, MqttPowerSection, MqttQuery, PowerKind, ShellySection,
+        TasmotaSection,
     },
     secret::DeviceSecret,
     switch::InitialState,

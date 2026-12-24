@@ -31,6 +31,7 @@ pub enum PowerDeviceKind {
     #[serde(rename = "homeassistant")]
     HomeAssistant,
     Http,
+    Mqtt,
     #[serde(other)]
     Unrecognised,
 }

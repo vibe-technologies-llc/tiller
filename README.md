@@ -86,6 +86,15 @@ url = "http://192.168.1.70/sensors"
 parameters.temperature = { path = "bme280.0.temperature", units = "°C" }
 ```
 
+An MQTT broker hears what the printer does, Home Assistant shows it, and plugs and meters behind the broker work with it.
+[`docs/mqtt.md`](docs/mqtt.md) says how, and what to think of before commands come in that way:
+
+```toml
+[mqtt]
+address = "192.168.1.10"
+home_assistant = true
+```
+
 [Spoolman](https://github.com/Donkie/Spoolman) learns what each print used, over an outage and a restart too.
 [`docs/spoolman.md`](docs/spoolman.md) has the macros and what is counted:
 

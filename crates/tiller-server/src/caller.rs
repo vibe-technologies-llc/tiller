@@ -70,6 +70,7 @@ impl Caller {
             visitor: self.visitor,
             connection: None,
             answered,
+            places: None,
         }
     }
 }

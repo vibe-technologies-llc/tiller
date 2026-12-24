@@ -168,6 +168,11 @@ pub async fn where_a_press_leads(app: &App) -> Option<String> {
         return Some(format!("https://{}", door.host.as_str()));
     }
 
+    where_it_is_at_home(app).await
+}
+
+pub async fn where_it_is_at_home(app: &App) -> Option<String> {
+    let config = app.config();
     let server = &config.server;
 
     if server.address.is_loopback() {

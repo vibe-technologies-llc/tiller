@@ -32,6 +32,7 @@ mod klippers_config;
 mod klippy_socket;
 mod limits;
 mod listening;
+mod mqtt;
 mod multipart;
 mod notices;
 mod offered;
@@ -75,8 +76,9 @@ pub use self::{
     host::Host,
     http::router,
     import::{ImportError, Order, Report, import},
-    limits::{Limits, UpdateLimits},
+    limits::{Limits, MqttLimits, UpdateLimits},
     listening::ListeningAddress,
+    mqtt::MqttError,
     multipart::MultipartError,
     notices::{DeliveryError, NoticeError},
     params::{ParamsError, Wanted},

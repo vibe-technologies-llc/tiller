@@ -86,6 +86,7 @@ async fn answer(
             .and_then(|id| app.connections().get(id)),
         app,
         answered,
+        places: None,
     };
 
     let result = context.call(method, arguments.params).await?;
@@ -133,6 +134,7 @@ async fn json_rpc(
         visitor: Arc::new(visitor),
         connection: None,
         answered,
+        places: None,
     };
 
     Ok(match rpc::answer(&context, &body?).await {

@@ -111,6 +111,7 @@ qoi = { version = "0.4.1", default-features = false, features = ["alloc"] }
 rcgen = { version = "0.14.12", default-features = false, features = ["ring"] }
 redb = "5.0.1"
 rsa = { version = "0.10.0", default-features = false, features = ["pkcs1v15"] }
+rumqttc-v4-next = { version = "0.35.0", default-features = false }
 rust-embed = "8.14.0"
 rustix = { version = "1.1.7", default-features = false, features = ["fs", "std"] }
 serde = { version = "1.0.230", features = ["derive"] }

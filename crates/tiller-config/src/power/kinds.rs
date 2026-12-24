@@ -6,7 +6,7 @@ use std::{
 use serde::{Deserialize, Serialize};
 
 use super::{DeviceAddress, DeviceSecret, DeviceUrl};
-use crate::ConfigError;
+use crate::{ConfigError, MqttQos, MqttTopic};
 
 const USUAL_CHIP: &str = "gpiochip0";
 const CHIP: &str = "gpiochip";
@@ -21,6 +21,7 @@ pub enum PowerKind {
     Shelly(ShellySection),
     HomeAssistant(HomeAssistantSection),
     Http(HttpSection),
+    Mqtt(MqttPowerSection),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -71,6 +72,26 @@ pub struct HttpSection {
     pub switched_with: AskedWith,
     pub login: Option<Login>,
     pub status_key: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct MqttPowerSection {
+    pub qos: Option<MqttQos>,
+    pub command_topic: MqttTopic,
+    pub payload_on: String,
+    pub payload_off: String,
+    pub retain_command_state: bool,
+    pub state_topic: MqttTopic,
+    pub state_timeout: Duration,
+    pub status_key: Option<String>,
+    pub query: Option<MqttQuery>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MqttQuery {
+    pub topic: MqttTopic,
+    pub payload: String,
+    pub after_command: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]

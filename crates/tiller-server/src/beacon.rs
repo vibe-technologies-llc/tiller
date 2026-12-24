@@ -207,7 +207,7 @@ fn announcement(
     })
 }
 
-async fn identity_of(app: &App, port: u16) -> Identity {
+pub(crate) async fn identity_of(app: &App, port: u16) -> Identity {
     let machine = app.host().machine();
 
     let host_name = machine.host_name().await.ok().flatten();

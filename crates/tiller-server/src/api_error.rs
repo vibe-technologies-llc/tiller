@@ -19,8 +19,8 @@ use tiller_protocol::calls::{
 use tiller_store::StoreError;
 
 use crate::{
-    AccessError, ApartError, CurrentPrint, DoorError, NamedPathError, NoticeError, PowerError,
-    SpoolmanError, StreamerError, UnseenPrint, UpdateError, multipart::MultipartError,
+    AccessError, ApartError, CurrentPrint, DoorError, MqttError, NamedPathError, NoticeError,
+    PowerError, SpoolmanError, StreamerError, UnseenPrint, UpdateError, multipart::MultipartError,
     params::ParamsError,
 };
 
@@ -177,6 +177,14 @@ pub enum ApiError {
     Update(#[from] UpdateError),
     #[error("No valid sensor named {0}")]
     SensorUnknown(String),
+    #[error("{}", in_full(.0))]
+    Mqtt(#[from] MqttError),
+    #[error("Wildcards may not be used")]
+    WildcardInTopic,
+    #[error("'{0}' is not a topic")]
+    UnfitTopic(String),
+    #[error("a quality of service is 0, 1 or 2, not {0}")]
+    UnfitQuality(u8),
     #[error(transparent)]
     Spoolman(#[from] SpoolmanError),
     #[error(transparent)]
@@ -320,6 +328,9 @@ impl ApiError {
             | Self::NoPowerWaits
             | Self::Power(_)
             | Self::SensorUnknown(_)
+            | Self::WildcardInTopic
+            | Self::UnfitTopic(_)
+            | Self::UnfitQuality(_)
             | Self::LogUnknown(_)
             | Self::NoLogFile
             | Self::KlippersServiceUnknown
@@ -371,6 +382,7 @@ impl ApiError {
             Self::Access(error) => error.status(),
             Self::Door(error) => error.status(),
             Self::Notice(error) => error.status(),
+            Self::Mqtt(error) => error.status(),
             Self::Spoolman(error) => error.status(),
             Self::Streamer(error) => error.status(),
             Self::Update(error) => error.status(),

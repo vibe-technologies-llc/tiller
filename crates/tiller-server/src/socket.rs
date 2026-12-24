@@ -144,6 +144,7 @@ async fn take(app: &App, connection: &Arc<Connection>, message: Message) {
         visitor: connection.visitor(),
         connection: Some(connection.clone()),
         answered,
+        places: None,
     };
 
     start_in_turn(answer(context, connection.clone(), message, answering)).await;
