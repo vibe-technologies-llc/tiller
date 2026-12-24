@@ -250,8 +250,86 @@ jobs:
           tiller --version
           systemd-analyze verify tillerd@nobody.service
 
+  windows:
+    needs: version
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Install stable Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build the installer
+        run: packaging/windows/build.ps1 assets
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: tiller-windows-x86_64
+          path: assets/*.exe
+          if-no-files-found: error
+
+  try-windows:
+    needs: windows
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: tiller-windows-x86_64
+          path: assets
+      - name: Install, start and uninstall
+        run: packaging/windows/try.ps1 assets screen
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: screen-windows-x86_64
+          path: screen
+          if-no-files-found: ignore
+
+  macos:
+    needs: version
+    runs-on: macos-15
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Install the build dependencies
+        run: brew install librsvg
+      - name: Install stable Rust
+        run: |
+          rustup toolchain install stable --profile minimal --target aarch64-apple-darwin --target x86_64-apple-darwin
+          rustup default stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build the disk image
+        run: packaging/macos/build.sh assets
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: tiller-macos
+          path: assets/*.dmg
+          if-no-files-found: error
+
+  try-macos:
+    needs: macos
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: tiller-macos
+          path: assets
+      - name: Mount, start and remove
+        run: packaging/macos/try.sh assets screen
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: screen-macos
+          path: screen
+          if-no-files-found: ignore
+
   attach:
-    needs: [install-deb, install-rpm, install-arch, try-container]
+    needs: [install-deb, install-rpm, install-arch, try-container, try-windows, try-macos]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -268,5 +346,7 @@ jobs:
           merge-multiple: true
       - name: Attach the packages to the release
         run: |
+          (cd assets && sha256sum *) >SHA256SUMS
+          mv SHA256SUMS assets/SHA256SUMS
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes ''
           gh release upload "$GITHUB_REF_NAME" assets/* --clobber

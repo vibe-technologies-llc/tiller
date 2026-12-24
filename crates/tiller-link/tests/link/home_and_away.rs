@@ -426,6 +426,7 @@ async fn what_stands_in_the_way_outside_is_said_in_words() {
     }
 }
 
+#[cfg(unix)]
 #[tokio::test]
 async fn a_token_is_never_sent_where_others_can_read_along() {
     let access = PretendAccess::start().await;

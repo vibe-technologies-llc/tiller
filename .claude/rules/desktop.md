@@ -225,7 +225,13 @@ Every page is built this way.
   case the first is closing, then the door. After `Timing::patience`, or where the folder takes no lock, it says so and
   opens a window of its own.
 - **Coming to the front is for the system to grant.** Windows wants the second start to hand it over, the one `unsafe`
-  call, in `instance/foreground.rs`. Under Wayland gpui has no way to pass on an activation token.
+  call in `instance/foreground.rs`. Under Wayland gpui has no way to pass on an activation token.
+- **No console window on Windows, yet terminal output still reaches a caller.** `main.rs` sets `windows_subsystem = "windows"`
+  outside tests, and `console.rs` holds the one `unsafe` call that attaches to a parent console when standard streams are
+  not already redirected — preserving piped stdio for `tiller mcp` and script redirection while letting `--help`, `--version`
+  and errors reach an interactive terminal. `build.rs` embeds icon ID `1` (which gpui loads for the window) and version metadata.
+- **macOS bundle identifier is `app.tiller.desktop`** (`packaging/macos/plist.py`) and must never change, because macOS ties
+  settings, Keychain entries and permissions to it. Notifications on macOS require running inside that bundle.
 - `Knocks` holds the lock: a closure that takes only its channel would let go of it.
 
 # The tray and the notifications

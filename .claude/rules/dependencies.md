@@ -21,7 +21,8 @@ paths:
 | Website | `leptos`, client-side only | Rust, so it shares `tiller-client` with the desktop app |
 | Website bindings | `wasm-bindgen`, `wasm-bindgen-cli-support` | One exact version for both, so no tool is installed |
 | Desktop UI | `gpui`, `gpui_platform` | From git, pinned by `rev`, both at the same one |
-| Letting the first window come forward, on Windows | `windows-sys` | One call, and `clap` brings the crate anyway |
+| Letting the first window come forward and attaching to a parent console, on Windows | `windows-sys` | Two small `unsafe` calls (`foreground.rs`, `console.rs`), and `clap` brings the crate anyway |
+| Windows executable icon and version resource | `embed-resource`, `resvg` (Windows `build-dependencies`) | Both are already in `Cargo.lock` via `gpui` / `gpui_platform_windows`; `embed-resource` emits raw `.res` files that MSVC `link.exe` merges with gpui's manifest without `LNK1241` |
 | Secrets on Linux | `oo7` with `native_crypto` | Pure Rust, and `gpui` brings it anyway; its own calls there give no label and cannot tell a dismissed prompt. Elsewhere `gpui`'s are enough, so no `keyring` |
 | QR codes for subscribing to notices | `qrcodegen` | Pure Rust with no dependencies, gives the modules alone, so each app draws them and no `image` comes along |
 | Thumbnails | `png`, `qoi` | Pure Rust, only to turn a QOI into a PNG; `image` carries far more |

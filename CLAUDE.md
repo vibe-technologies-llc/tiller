@@ -42,7 +42,7 @@ Every app speaks the Moonraker API, so it also works against a stock Moonraker.
 | `android/`, `ios/` | The phone apps, not started |
 | `crates/tiller-sim` | `tiller-sim`, a pretend Klipper for tests and for working without a printer |
 | `klipper/` | Macros installed into Klipper's configuration |
-| `packaging/` | Debian/Ubuntu, Fedora and Arch packages, the systemd unit, the container and its switch |
+| `packaging/` | Debian/Ubuntu, Fedora and Arch packages, Windows installer, macOS disk image, the systemd unit, the container and its switch |
 | `fuzz/` | Targets for `cargo-fuzz`, a project of its own outside the workspace |
 | `xtask/` | `cargo xtask`: the checks, the web build and, behind a feature, the wasm bindings |
 | `docs/purging.md` | Adaptive purging, parking and meshing, for the printer's owner |
@@ -59,6 +59,7 @@ Every app speaks the Moonraker API, so it also works against a stock Moonraker.
 | `docs/mqtt.md` | An MQTT broker, Home Assistant, plugs and sensors behind it, for the printer's owner |
 | `docs/spoolman.md` | Filament taken off a spool in Spoolman, for the printer's owner |
 | `docs/assistant.md` | Letting an AI assistant see a printer and ask, for its owner |
+| `docs/desktop.md` | Installing the desktop app on Windows, macOS and Linux, unsigned-build warnings and SHA-256 checks, for its owner |
 | `docs/ROADMAP.md` | Open work |
 
 ## Invariants

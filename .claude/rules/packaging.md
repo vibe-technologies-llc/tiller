@@ -15,6 +15,8 @@ embedded, the macros, the systemd unit) and **`tiller`** (the desktop app, its e
 | `packaging/fedora` | Fedora, `x86_64` and `aarch64`; `tiller.spec` |
 | `packaging/container` | The image, `amd64` and `arm64`; the script that switches; a compose file; `test/` |
 | `packaging/arch` | Arch, `x86_64` and `aarch64`; `PKGBUILD` builds the checkout around it, `git/` its committed `HEAD` or `TILLER_GIT_SOURCE` |
+| `packaging/windows` | Windows `x86_64` per-user Inno Setup installer; `build.ps1 [output]`, `try.ps1 [assets] [screen]`, `tiller.iss` |
+| `packaging/macos` | macOS universal (`arm64` + `x86_64`) `tiller.app` and `.dmg`; `build.sh [output]`, `try.sh [assets] [screen]`, `plist.py` |
 
 - **`packaging/build.sh` compiles and `packaging/install.sh` places the files** for all three. A new file in
   a package goes into `install.sh`, and into the spec's `%files`. `build.sh` takes the packages to build, and without any
@@ -118,13 +120,41 @@ What holds while both run, or one after the other, read out of both sources:
 - Moonraker's `enable_object_processing` rewrites whatever arrives in `gcodes`, our uploads included.
 - History, users and settings are each one's own.
 
+## Windows and macOS
+
+- **`packaging/icon.py`** makes `.ico` and `.icns` from `packaging/tiller.svg` using `rsvg-convert` or `magick`
+  (and `iconutil` on macOS, or direct PNG-in-ICNS packing elsewhere).
+- **Windows** (`packaging/windows/`): Inno Setup 7.1.1 (free, fetched with a pinned URL and SHA-256 because
+  `windows-2025` has neither Inno Setup nor NSIS, and WiX v6 asks for a maintenance fee for commercial use).
+  Installs for the current user (`PrivilegesRequired=lowest`, `%LOCALAPPDATA%\Programs\tiller`) with a Start menu
+  shortcut carrying `AppUserModelID: "tiller"` to match `APP_ID` in `tiller-desktop`. Upgrades over an existing
+  install (`AppId=tiller`, `UsePreviousAppDir=yes`) and warns in words via Windows Restart Manager
+  (`CloseApplications=yes`) if tiller is running. Uninstalling leaves `%APPDATA%\tiller` alone.
+- **`crates/tiller-desktop/build.rs`** renders `packaging/tiller.svg` with `resvg` into `tiller.ico` and embeds
+  icon ID `1` (which gpui's `load_icon` loads) and a `VERSIONINFO` resource from `Cargo.toml` via
+  `embed-resource::compile_for` — matching `gpui_platform_windows` so MSVC `link.exe` merges the raw `.res` files
+  without `LNK1241`.
+- **macOS** (`packaging/macos/`): universal binary (`aarch64-apple-darwin` and `x86_64-apple-darwin` joined by
+  `lipo`) built with `MACOSX_DEPLOYMENT_TARGET=12.0` (matching gpui's minimum macOS 12.0). `plist.py` writes
+  `Info.plist` from `Cargo.toml`'s version with `CFBundleIdentifier` set to `app.tiller.desktop` — this identifier
+  names no person or repository and must never change, because macOS ties settings, Keychain items and permissions
+  to it. Signed ad hoc (`codesign --sign -`) and packed into `tiller-<version>-macos.dmg` with an `Applications`
+  link.
+- Both `packaging/windows/build.ps1` and `packaging/macos/build.sh` remap builder paths out of the binaries via
+  `CARGO_ENCODED_RUSTFLAGS`, matching `packaging/build.sh`.
+- Neither Windows nor macOS builds are signed with a paid certificate; `docs/desktop.md` explains the first-run
+  warnings and how to verify `SHA256SUMS`.
+
 ## CI
 
 `ci.yml` runs on every push to `master` and every pull request: the same steps as `cargo xtask check`, then
-the website and the desktop app on Windows. `macos.yml` builds it on macOS by itself, since that runner can
-take hours to come and a waiting job holds back every later run of its workflow. `packages.yml` builds every package on
-a `v*` tag or by hand, installs each in a clean container and, on a tag, attaches them to the release. The image is
-built and tried there with Docker, by the same `test/run.sh`, and attached with its script as a file for `docker load`. Arch has no
-official `aarch64` image, so a third party's is pinned by digest. `pacman` runs with `--disable-sandbox`, since a
-container may not set up Landlock. Actions are pinned by commit. No secret is needed by
-any of them.
+the website, and on Windows clippy, `tiller-link` and `tiller-tray` tests under `cargo nextest`, and a build of
+the desktop app. `macos.yml` runs the same lint, `tiller-link` and `tiller-tray` tests, and desktop build on macOS
+by itself, since that runner can take hours to come and a waiting job holds back every later run of its workflow.
+`packages.yml` builds every package on a `v*` tag or by hand, installs each in a clean container (or silently on
+Windows and macOS, opening a window, capturing a screenshot under a `screen-*` artifact, closing and uninstalling
+while checking that settings remain) and, on a tag, writes `SHA256SUMS` and attaches all `tiller-*` assets to the
+release. The image is built and tried there with Docker, by the same `test/run.sh`, and attached with its script as
+a file for `docker load`. Arch has no official `aarch64` image, so a third party's is pinned by digest. `pacman`
+runs with `--disable-sandbox`, since a container may not set up Landlock. Actions are pinned by commit. No secret
+is needed by any of them.

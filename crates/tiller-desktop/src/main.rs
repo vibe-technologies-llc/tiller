@@ -1,3 +1,5 @@
+#![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
+
 mod assets;
 mod assistant;
 mod autostart;
@@ -6,6 +8,7 @@ mod cameras;
 mod checking;
 mod clock;
 mod connection;
+mod console;
 mod desk;
 mod editing;
 mod errand;
@@ -82,6 +85,8 @@ enum Place {
 }
 
 fn main() -> ExitCode {
+    console::attach_to_parent();
+
     let arguments = Arguments::parse();
     let done = match &arguments.command {
         Some(Command::Mcp { folder }) => serve_an_assistant(folder.as_deref()),

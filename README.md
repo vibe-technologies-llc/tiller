@@ -48,7 +48,8 @@ that printer and sign in, or **Remove** to forget it. Each stop names one printe
 always stop the printer open in the window.
 
 The desktop app stays in the tray when you close its window and tells you when a print finished, failed, paused or ran out
-of filament. [`docs/notices.md`](docs/notices.md) says how, and how to be told on your phone.
+of filament. [`docs/desktop.md`](docs/desktop.md) covers installing it on Windows, macOS and Linux, and
+[`docs/notices.md`](docs/notices.md) says how notices work, also on your phone.
 
 To let one printer's website watch another, allow just the first site's address on the second printer. For example,
 put `allowed_origins = ["http://workshop.local:7125"]` under `[server]` on the second printer. On Moonraker use

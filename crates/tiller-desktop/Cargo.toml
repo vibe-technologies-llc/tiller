@@ -58,5 +58,9 @@ gpui_platform = { workspace = true, features = ["runtime_shaders"] }
 jiff = { workspace = true, features = ["tzdb-bundle-platform"] }
 windows-sys.workspace = true
 
+[target.'cfg(windows)'.build-dependencies]
+embed-resource.workspace = true
+resvg.workspace = true
+
 [lints]
 workspace = true
