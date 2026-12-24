@@ -1,10 +1,10 @@
 use serde_json::Value;
 use tiller_protocol::{
-    Call, RpcError,
+    Call, ErrorCode, RpcError,
     calls::{
         notices::{
-            ChangeReceiver, ListReceivers, ReceiverTest, RemoveReceiver, SavedReceiver,
-            TestReceiver,
+            AddReceiver, ChangeReceiver, ListReceivers, ReceiverTest, RemoveReceiver,
+            SavedReceiver, TestReceiver,
         },
         printer::Acknowledged,
     },
@@ -14,9 +14,10 @@ use super::{
     Phase, Session, TILLER,
     pending::{Pending, Step},
     reply_to,
+    turns::{Subject, Waiting, check_again},
 };
 use crate::{
-    CallError, CallId, ReceiverDeed, Receivers, SessionError, Ticket, Topic,
+    CallError, CallId, Question, ReceiverDeed, Receivers, SessionError, Ticket, Topic,
     receivers::ReceiversReading,
     ticket::{Settle, issue},
 };
@@ -80,60 +81,123 @@ impl Session {
 
     pub(super) fn work_on_the_receivers(
         &mut self,
-        deed: &ReceiverDeed,
-    ) -> Result<Ticket<Acknowledged>, SessionError> {
-        match deed {
-            ReceiverDeed::Add(call) => self.do_with_a_receiver(call.as_ref(), deed.clone()),
-            ReceiverDeed::Change(call) => self.do_with_a_receiver(call.as_ref(), deed.clone()),
-
-            ReceiverDeed::Switch { id, is_on } => {
-                let call = ChangeReceiver {
-                    id: id.clone(),
-                    enabled: Some(*is_on),
-                    ..ChangeReceiver::default()
-                };
-
-                self.do_with_a_receiver(&call, deed.clone())
-            }
-
-            ReceiverDeed::Test { id } => {
-                let call = TestReceiver { id: id.clone() };
-                let ticket = self.do_with_a_receiver(&call, deed.clone())?;
-
-                self.change_receivers(|receivers| receivers.test_is_under_way(call.id));
-
-                Ok(ticket)
-            }
-
-            ReceiverDeed::Remove { id, .. } => {
-                self.do_with_a_receiver(&RemoveReceiver { id: id.clone() }, deed.clone())
-            }
-        }
-    }
-
-    fn do_with_a_receiver<C: Call>(
-        &mut self,
-        call: &C,
         deed: ReceiverDeed,
+        agreed_to: Option<Question>,
     ) -> Result<Ticket<Acknowledged>, SessionError> {
-        let number = self.send(call).map_err(SessionError::Unwritable)?;
-        let (ticket, caller) = issue(CallId(number), C::METHOD);
-
         if matches!(deed, ReceiverDeed::Add(_) | ReceiverDeed::Change(_)) {
             self.change_receivers(Receivers::wants_the_code);
         }
 
-        self.pending
-            .insert(number, Pending::Receiver { deed, caller });
+        let id = self.pending.next_id();
+        let (ticket, caller) = issue(CallId(id), method_of(&deed));
+
+        let Some(subject) = subject_of(&deed) else {
+            self.send_receiver(None, deed, id, caller)
+                .map_err(|(problem, _)| problem)?;
+            return Ok(ticket);
+        };
+
+        let waiting = Waiting::Receiver {
+            deed,
+            agreed_to,
+            ticket: id,
+            caller,
+        };
+
+        if let Some(Waiting::Receiver {
+            deed,
+            ticket: id,
+            caller,
+            ..
+        }) = self.turns.enter(subject.clone(), waiting)
+            && let Err((problem, _)) = self.send_receiver(Some(subject.clone()), deed, id, caller)
+        {
+            self.turns.finish(&subject);
+            return Err(problem);
+        }
 
         Ok(ticket)
     }
 
+    pub(super) fn send_waiting_receiver(
+        &mut self,
+        subject: Subject,
+        deed: ReceiverDeed,
+        agreed_to: Option<&Question>,
+        ticket: i64,
+        caller: Box<dyn Settle>,
+    ) -> bool {
+        if let Err(refusal) = check_again(deed.offer(self), agreed_to) {
+            self.settle(ticket, caller, Err(CallError::Refused(refusal)));
+            return false;
+        }
+
+        if let Err((problem, caller)) = self.send_receiver(Some(subject), deed, ticket, caller) {
+            self.settle(
+                ticket,
+                caller,
+                Err(CallError::Refused(RpcError {
+                    code: ErrorCode::INTERNAL,
+                    message: problem.to_string(),
+                })),
+            );
+            return false;
+        }
+
+        true
+    }
+
+    fn send_receiver(
+        &mut self,
+        subject: Option<Subject>,
+        deed: ReceiverDeed,
+        ticket: i64,
+        caller: Box<dyn Settle>,
+    ) -> Result<(), (SessionError, Box<dyn Settle>)> {
+        let sent = match &deed {
+            ReceiverDeed::Add(call) => self.send(call.as_ref()),
+            ReceiverDeed::Change(call) => self.send(call.as_ref()),
+
+            ReceiverDeed::Switch { id, is_on } => self.send(&ChangeReceiver {
+                id: id.clone(),
+                enabled: Some(*is_on),
+                ..ChangeReceiver::default()
+            }),
+
+            ReceiverDeed::Test { id } => self.send(&TestReceiver { id: id.clone() }),
+            ReceiverDeed::Remove { id, .. } => self.send(&RemoveReceiver { id: id.clone() }),
+        };
+
+        let number = match sent {
+            Ok(number) => number,
+            Err(problem) => return Err((SessionError::Unwritable(problem), caller)),
+        };
+
+        if let ReceiverDeed::Test { id } = &deed {
+            let id = id.clone();
+
+            self.change_receivers(|receivers| receivers.test_is_under_way(id));
+        }
+
+        self.pending.insert(
+            number,
+            Pending::Receiver {
+                ticket,
+                deed,
+                caller,
+                subject,
+            },
+        );
+
+        Ok(())
+    }
+
     pub(super) fn a_receiver_deed_was_answered(
         &mut self,
-        id: i64,
+        ticket: i64,
         deed: ReceiverDeed,
         caller: Box<dyn Settle>,
+        subject: Option<Subject>,
         answer: Result<Value, RpcError>,
     ) {
         let settled = match answer {
@@ -157,7 +221,12 @@ impl Session {
             }
         };
 
-        self.settle(id, caller, settled);
+        self.settle(ticket, caller, settled);
+
+        if let Some(subject) = subject {
+            self.finish_a_turn(&subject);
+        }
+
         self.read_the_receivers();
     }
 
@@ -189,5 +258,25 @@ impl Session {
                 }
             }
         }
+    }
+}
+
+fn subject_of(deed: &ReceiverDeed) -> Option<Subject> {
+    match deed {
+        ReceiverDeed::Add(_) => None,
+        ReceiverDeed::Change(call) => Some(Subject::Receiver(call.id.clone())),
+
+        ReceiverDeed::Switch { id, .. }
+        | ReceiverDeed::Test { id }
+        | ReceiverDeed::Remove { id, .. } => Some(Subject::Receiver(id.clone())),
+    }
+}
+
+fn method_of(deed: &ReceiverDeed) -> &'static str {
+    match deed {
+        ReceiverDeed::Add(_) => AddReceiver::METHOD,
+        ReceiverDeed::Change(_) | ReceiverDeed::Switch { .. } => ChangeReceiver::METHOD,
+        ReceiverDeed::Test { .. } => TestReceiver::METHOD,
+        ReceiverDeed::Remove { .. } => RemoveReceiver::METHOD,
     }
 }

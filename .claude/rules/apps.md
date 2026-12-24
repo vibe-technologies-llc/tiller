@@ -247,8 +247,10 @@ browser has every control someone in the native app has.
   the plugin `moonraker-timelapse` the page has `lastframeinfo` instead, and says nothing of missed pictures or their reason.
 - **`TimelapseHead` is what is going on**, with the last picture or, before the first, what the camera sees. `TimelapseChoices` is what can
   be set: the switch, the few that matter, and folds. `SettingKnob` says what draws a `ShownSetting`; its bounds are `TimelapseSettings::numbers`.
-- **One setting is sent at a time, only what changed.** What is turned meanwhile waits and goes together after the answer. It is shown as
-  turned at once and springs back if refused; what was not answered when the link broke is not sent again.
+- **One setting is sent at a time, only what changed.** What is turned meanwhile waits and goes together after the answer, and `Render`
+  and `SavePictures` wait in the same turn (`session/turns.rs`) so a video or pack never overtakes the setting pressed just before it.
+  Every waiting press is checked again against the server's settings right before it is sent, is shown as turned at once and springs back
+  if refused; what was not answered when the link broke is dropped and never sent again.
 - **What makes parking begin asks a question during a print**, since the next layer would park without anybody having seen it work. No other
   setting does.
 - **`ToSetUp` says what Klipper lacks**: the macros, beside the plugin always, at `tillerd` only for parking by layer; or a print that tells no
@@ -400,6 +402,11 @@ the phones are told by `tillerd` (`server.md`).
 - **Nothing says what is confirmed**: every question there is, is one of `safety.md`, and those cannot be switched off.
 - **What the server acknowledged is known at once** (`KeptReading::become_as_written`), before it is read again. A second press worked out
   from what stood there before the first would otherwise undo it.
+- **Presses about the same subject wait their turn** (`session/turns.rs`): themes, presets, units, the dashboard, checks, prices, each
+  receiver of notices by its id, and the time-lapse each keep one call in flight and send the next only once it is answered, checking it
+  again right before sending without asking an already-agreed question twice unless it no longer fits. Unrelated subjects never wait for
+  each other, and printer actions, the emergency stop above all, go nowhere near it. Everything waiting is settled as lost when the
+  link drops, so nothing is replayed after a reconnect.
 
 # The dashboard as its owner has it
 

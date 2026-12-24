@@ -5,7 +5,7 @@ use std::{
 
 use tiller_protocol::{Call, Secret, calls::timelapse::RenderTimelapse};
 
-use super::{extent::Extent, keeping::Keeping};
+use super::{extent::Extent, keeping::Keeping, turns::Subject};
 use crate::{
     MachineDeed, UpdateDeed,
     cameras::CameraReading,
@@ -18,7 +18,7 @@ use crate::{
     setup::SetupReading,
     spools::SpoolsReading,
     ticket::Settle,
-    timelapse::TimelapseReading,
+    timelapse::{SettingWaits, TimelapseReading},
     updates::UpdatesReading,
 };
 
@@ -53,9 +53,10 @@ pub enum Pending {
         caller: Box<dyn Settle>,
     },
     Timelapse {
+        ticket: i64,
         caller: Box<dyn Settle>,
     },
-    TimelapseSettings,
+    TimelapseSettings(Vec<SettingWaits>),
     Camera {
         caller: Box<dyn Settle>,
     },
@@ -68,8 +69,10 @@ pub enum Pending {
         caller: Box<dyn Settle>,
     },
     Receiver {
+        ticket: i64,
         deed: ReceiverDeed,
         caller: Box<dyn Settle>,
+        subject: Option<Subject>,
     },
     Update {
         deed: UpdateDeed,
@@ -201,12 +204,17 @@ impl PendingCalls {
     }
 
     pub fn take_renders(&mut self) -> Vec<(i64, Box<dyn Settle>)> {
-        let is_a_render = |pending: &mut Pending| matches!(pending, Pending::Timelapse { caller } if caller.method() == RenderTimelapse::METHOD);
+        let is_a_render = |pending: &mut Pending| {
+            matches!(
+                pending,
+                Pending::Timelapse { caller, .. } if caller.method() == RenderTimelapse::METHOD
+            )
+        };
 
         self.waiting
             .extract_if(.., |_, pending| is_a_render(pending))
-            .filter_map(|(id, pending)| match pending {
-                Pending::Timelapse { caller } => Some((id, caller)),
+            .filter_map(|(_, pending)| match pending {
+                Pending::Timelapse { ticket, caller } => Some((ticket, caller)),
                 _ => None,
             })
             .collect()

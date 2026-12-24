@@ -12,6 +12,7 @@ mod sensing;
 mod setting_up;
 mod spools;
 mod timelapse;
+mod turns;
 mod updating;
 mod users;
 
@@ -53,6 +54,7 @@ use self::{
     introduction::Introduction,
     lights_asked::LightsAsked,
     pending::{Pending, PendingCalls, Step},
+    turns::{Subject, Turns, Waiting},
 };
 pub(crate) use self::{introduction::is_about_who_we_are, own_deeds::OwnDeeds};
 use crate::{
@@ -120,6 +122,7 @@ pub struct Session {
     retry: Option<Retry>,
     outgoing: VecDeque<String>,
     pending: PendingCalls,
+    turns: Turns<Subject, Waiting>,
     changes: Changes,
     server: Option<ServerInfo>,
     host: Option<PrinterInfo>,
@@ -245,6 +248,7 @@ impl Session {
             retry: None,
             outgoing: VecDeque::new(),
             pending: PendingCalls::default(),
+            turns: Turns::default(),
             changes: Changes::default(),
             server: None,
             host: None,
@@ -461,7 +465,7 @@ impl Session {
             return Err(SessionError::NotConnected);
         }
 
-        self.keep(Drawer::Prices, vec![change.write()])
+        self.keep_a_price(change.clone())
     }
 
     pub(crate) fn help(&self) -> &BTreeMap<String, String> {
@@ -549,19 +553,30 @@ impl Session {
                 | Pending::Deletion { caller, .. }
                 | Pending::SetUp { caller }
                 | Pending::PutAside { caller }
-                | Pending::Timelapse { caller, .. }
                 | Pending::Camera { caller, .. }
                 | Pending::Update { caller, .. }
                 | Pending::Spool { caller } => {
                     self.settle(id, caller, Err(CallError::Lost));
                 }
 
-                Pending::Receiver { deed, caller } => {
-                    self.a_receiver_deed_was_cut_short(deed);
-                    self.settle(id, caller, Err(CallError::Lost));
+                Pending::Timelapse { ticket, caller }
+                | Pending::QueueTask { ticket, caller, .. } => {
+                    self.settle(ticket, caller, Err(CallError::Lost));
                 }
 
-                Pending::QueueTask { ticket, caller, .. } => {
+                Pending::TimelapseSettings(callers) => {
+                    for waiting in callers {
+                        self.settle(waiting.id, waiting.caller, Err(CallError::Lost));
+                    }
+                }
+
+                Pending::Receiver {
+                    ticket,
+                    deed,
+                    caller,
+                    ..
+                } => {
+                    self.a_receiver_deed_was_cut_short(deed);
                     self.settle(ticket, caller, Err(CallError::Lost));
                 }
 
@@ -571,12 +586,11 @@ impl Session {
                     self.settle(ticket, caller, Err(CallError::Lost));
                 }
 
-                Pending::Own(_)
-                | Pending::FileTask { .. }
-                | Pending::TimelapseSettings
-                | Pending::CameraErrand => {}
+                Pending::Own(_) | Pending::FileTask { .. } | Pending::CameraErrand => {}
             }
         }
+
+        self.lose_waiting();
 
         for batch in mem::take(&mut self.file_work) {
             self.settle(batch.id, batch.caller, Err(CallError::Lost));
@@ -791,17 +805,12 @@ impl Session {
 
             Order::SetUp(work) => self.set_up_klipper(work),
             Order::Machine(deed) => self.work_on_the_machine(deed),
-            Order::Timelapse(deed) => self.work_on_the_timelapse(deed),
+            Order::Timelapse(deed) => self.work_on_the_timelapse(deed, agreed_to.cloned()),
             Order::Camera(deed) => self.work_on_the_cameras(deed),
             Order::Users(deed) => self.manage_users(deed),
             Order::Spool(deed) => self.choose_a_spool(&deed),
-            Order::Receiver(deed) => self.work_on_the_receivers(&deed),
-
-            Order::Settings(deed) => {
-                let writes = deed.writes(self).map_err(SessionError::NotOffered)?;
-
-                self.keep(Drawer::Settings, writes)
-            }
+            Order::Receiver(deed) => self.work_on_the_receivers(deed, agreed_to.cloned()),
+            Order::Settings(deed) => self.keep_a_setting(deed, agreed_to.cloned()),
 
             Order::Update(deed) => self.work_on_the_updates(deed),
 
@@ -1481,12 +1490,12 @@ impl Session {
                 self.settle(id, caller, answer);
             }
 
-            Some(Pending::TimelapseSettings) => {
-                self.the_timelapse_settings_were_answered(response.into_result());
+            Some(Pending::TimelapseSettings(callers)) => {
+                self.the_timelapse_settings_were_answered(callers, response.into_result());
             }
 
-            Some(Pending::Timelapse { caller, .. }) => {
-                self.a_timelapse_deed_was_answered(id, caller, response.into_result());
+            Some(Pending::Timelapse { ticket, caller }) => {
+                self.a_timelapse_deed_was_answered(ticket, caller, response.into_result());
             }
 
             Some(Pending::Camera { caller }) => {
@@ -1501,8 +1510,19 @@ impl Session {
                 self.an_update_was_answered(id, &deed, caller, response.into_result());
             }
 
-            Some(Pending::Receiver { deed, caller }) => {
-                self.a_receiver_deed_was_answered(id, deed, caller, response.into_result());
+            Some(Pending::Receiver {
+                ticket,
+                deed,
+                caller,
+                subject,
+            }) => {
+                self.a_receiver_deed_was_answered(
+                    ticket,
+                    deed,
+                    caller,
+                    subject,
+                    response.into_result(),
+                );
             }
 
             Some(Pending::User { caller, show }) => {

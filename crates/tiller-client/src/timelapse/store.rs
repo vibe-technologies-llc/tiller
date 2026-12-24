@@ -6,7 +6,7 @@ use tiller_protocol::calls::{
     webcams::{Webcam, WebcamList},
 };
 
-use super::changes::{SettingChanges, Waiting};
+use super::changes::with;
 use crate::{FilePath, reading_look::ReadingLook, reply::Reply};
 
 const FRAMES: &str = "timelapse_frames";
@@ -66,7 +66,7 @@ pub struct Timelapse {
     stage: Stage,
     told: TimelapseSettings,
     shown: TimelapseSettings,
-    changes: SettingChanges,
+    in_flight: Map<String, Value>,
     recorded: Recorded,
     render: Option<Render>,
     cameras: Option<Vec<Camera>>,
@@ -125,6 +125,10 @@ impl Timelapse {
 
     pub(crate) fn settings(&self) -> &TimelapseSettings {
         &self.shown
+    }
+
+    pub(crate) fn told(&self) -> &TimelapseSettings {
+        &self.told
     }
 
     pub(super) fn recorded(&self) -> &Recorded {
@@ -223,7 +227,7 @@ impl Timelapse {
         }
     }
 
-    pub(crate) fn lost(&mut self) -> Vec<Waiting> {
+    pub(crate) fn lost(&mut self) {
         self.settings_look = ReadingLook::Due;
         self.recorded_look = ReadingLook::Due;
         self.cameras_look = ReadingLook::Due;
@@ -233,11 +237,9 @@ impl Timelapse {
             self.stage = Stage::Unread;
         }
 
-        let callers = self.changes.lost();
-
-        self.show();
+        self.in_flight.clear();
+        self.show_with([]);
         self.changed();
-        callers
     }
 
     pub(crate) fn is_not_served(&mut self) {
@@ -286,7 +288,6 @@ impl Timelapse {
             Reply::Failed(_) if self.is_known() => Stage::Read,
             Reply::Failed(words) => Stage::Failed(words),
         };
-        self.show();
 
         if self.stage != before {
             self.changed();
@@ -436,17 +437,12 @@ impl Timelapse {
         has_changed && self.is_used
     }
 
-    pub(crate) fn change(&mut self, setting: &str, value: Value, waiting: Waiting) {
-        self.changes.add(setting, value, waiting);
-        self.show();
+    pub(crate) fn set_in_flight(&mut self, changed: Map<String, Value>) {
+        self.in_flight = changed;
     }
 
-    pub(crate) fn next_change(&mut self) -> Option<Map<String, Value>> {
-        self.changes.begin_the_next()
-    }
-
-    pub(crate) fn change_was_answered(&mut self, told: Option<TimelapseSettings>) -> Vec<Waiting> {
-        let callers = self.changes.is_answered();
+    pub(crate) fn change_was_answered(&mut self, told: Option<TimelapseSettings>) {
+        self.in_flight.clear();
 
         if let Some(told) = told {
             self.told = told;
@@ -455,8 +451,28 @@ impl Timelapse {
         }
 
         self.recorded_look.again();
-        self.show();
-        callers
+    }
+
+    pub(crate) fn show_with<'a>(
+        &mut self,
+        waiting: impl IntoIterator<Item = (&'a str, &'a Value)>,
+    ) {
+        let mut combined = self.in_flight.clone();
+
+        for (setting, value) in waiting {
+            combined.insert(setting.to_owned(), value.clone());
+        }
+
+        let shown = if combined.is_empty() {
+            self.told.clone()
+        } else {
+            with(&self.told, combined)
+        };
+
+        if self.shown != shown {
+            self.shown = shown;
+            self.changed();
+        }
     }
 
     pub(crate) fn measured(
@@ -481,15 +497,6 @@ impl Timelapse {
         match known {
             Some(known) if self.recorded.pictures == pictures => Some(known.clone()),
             _ => Some(LastPicture { file, heard: now }),
-        }
-    }
-
-    fn show(&mut self) {
-        let shown = self.changes.over(&self.told);
-
-        if self.shown != shown {
-            self.shown = shown;
-            self.changed();
         }
     }
 

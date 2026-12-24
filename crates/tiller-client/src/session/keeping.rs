@@ -13,9 +13,11 @@ use super::{
     Phase, Session,
     pending::{Pending, Step},
     reply_to,
+    turns::{Subject, Waiting, check_again},
 };
 use crate::{
-    CallError, CallId, Reason, SessionError, Settings, SettingsReason, Ticket, Topic, Units,
+    CallError, CallId, PriceChange, Question, Reason, SessionError, Settings, SettingsDeed,
+    SettingsReason, Ticket, Topic, Units,
     action::server_listens,
     kept::{Drawer, Write},
     reply::Reply,
@@ -24,6 +26,7 @@ use crate::{
 };
 
 pub(super) struct Keeping {
+    subject: Subject,
     ticket: i64,
     drawer: Drawer,
     current: Write,
@@ -146,24 +149,203 @@ impl Session {
         }
     }
 
-    pub(super) fn keep(
+    pub(super) fn keep_a_setting(
         &mut self,
+        deed: SettingsDeed,
+        agreed_to: Option<Question>,
+    ) -> Result<Ticket<Acknowledged>, SessionError> {
+        let subject = subject_of(&deed);
+        let id = self.pending.next_id();
+        let (ticket, caller) = issue(CallId(id), PostItem::METHOD);
+
+        let waiting = Waiting::Settings {
+            deed,
+            agreed_to,
+            ticket: id,
+            caller,
+        };
+
+        if let Some(Waiting::Settings {
+            deed,
+            ticket: id,
+            caller,
+            ..
+        }) = self.turns.enter(subject.clone(), waiting)
+        {
+            let writes = match deed.writes(self) {
+                Ok(writes) => writes,
+
+                Err(reason) => {
+                    self.turns.finish(&subject);
+                    return Err(SessionError::NotOffered(reason));
+                }
+            };
+
+            if let Err(problem) =
+                self.begin_keeping(subject.clone(), Drawer::Settings, writes, id, caller)
+            {
+                self.turns.finish(&subject);
+                return Err(problem);
+            }
+        }
+
+        Ok(ticket)
+    }
+
+    pub(super) fn keep_a_price(
+        &mut self,
+        change: PriceChange,
+    ) -> Result<Ticket<Acknowledged>, SessionError> {
+        let id = self.pending.next_id();
+        let (ticket, caller) = issue(CallId(id), PostItem::METHOD);
+
+        let waiting = Waiting::Price {
+            change,
+            ticket: id,
+            caller,
+        };
+
+        if let Some(Waiting::Price {
+            change,
+            ticket: id,
+            caller,
+        }) = self.turns.enter(Subject::Prices, waiting)
+            && let Err(problem) = self.begin_keeping(
+                Subject::Prices,
+                Drawer::Prices,
+                vec![change.write()],
+                id,
+                caller,
+            )
+        {
+            self.turns.finish(&Subject::Prices);
+            return Err(problem);
+        }
+
+        Ok(ticket)
+    }
+
+    pub(super) fn send_waiting_setting(
+        &mut self,
+        subject: Subject,
+        deed: &SettingsDeed,
+        agreed_to: Option<&Question>,
+        ticket: i64,
+        caller: Box<dyn Settle>,
+    ) -> bool {
+        if let Err(refusal) = check_again(deed.offer(self), agreed_to) {
+            self.settle(ticket, caller, Err(CallError::Refused(refusal)));
+            return false;
+        }
+
+        let writes = match deed.writes(self) {
+            Ok(writes) => writes,
+
+            Err(reason) => {
+                self.settle(
+                    ticket,
+                    caller,
+                    Err(CallError::Refused(RpcError {
+                        code: ErrorCode::INVALID_PARAMS,
+                        message: reason.to_string(),
+                    })),
+                );
+                return false;
+            }
+        };
+
+        if let Err((problem, caller)) =
+            self.begin_keeping_or_return(subject, Drawer::Settings, writes, ticket, caller)
+        {
+            self.settle(
+                ticket,
+                caller,
+                Err(CallError::Refused(RpcError {
+                    code: ErrorCode::INTERNAL,
+                    message: problem.to_string(),
+                })),
+            );
+            return false;
+        }
+
+        true
+    }
+
+    pub(super) fn send_waiting_price(
+        &mut self,
+        change: &PriceChange,
+        ticket: i64,
+        caller: Box<dyn Settle>,
+    ) -> bool {
+        if self.phase == Phase::Offline {
+            self.settle(
+                ticket,
+                caller,
+                Err(CallError::Refused(RpcError {
+                    code: ErrorCode::INVALID_PARAMS,
+                    message: Reason::NotConnected.to_string(),
+                })),
+            );
+            return false;
+        }
+
+        if let Err((problem, caller)) = self.begin_keeping_or_return(
+            Subject::Prices,
+            Drawer::Prices,
+            vec![change.write()],
+            ticket,
+            caller,
+        ) {
+            self.settle(
+                ticket,
+                caller,
+                Err(CallError::Refused(RpcError {
+                    code: ErrorCode::INTERNAL,
+                    message: problem.to_string(),
+                })),
+            );
+            return false;
+        }
+
+        true
+    }
+
+    fn begin_keeping(
+        &mut self,
+        subject: Subject,
         drawer: Drawer,
         writes: Vec<Write>,
-    ) -> Result<Ticket<Acknowledged>, SessionError> {
+        ticket: i64,
+        caller: Box<dyn Settle>,
+    ) -> Result<(), SessionError> {
+        self.begin_keeping_or_return(subject, drawer, writes, ticket, caller)
+            .map_err(|(problem, _)| problem)
+    }
+
+    fn begin_keeping_or_return(
+        &mut self,
+        subject: Subject,
+        drawer: Drawer,
+        writes: Vec<Write>,
+        ticket: i64,
+        caller: Box<dyn Settle>,
+    ) -> Result<(), (SessionError, Box<dyn Settle>)> {
         let mut rest = VecDeque::from(writes);
 
-        let first = rest
-            .pop_front()
-            .ok_or(SessionError::NotOffered(Reason::NothingChosen))?;
-        let number = self.send_a_write(&first)?;
+        let Some(first) = rest.pop_front() else {
+            return Err((SessionError::NotOffered(Reason::NothingChosen), caller));
+        };
 
-        let (ticket, caller) = issue(CallId(number), PostItem::METHOD);
+        let number = match self.send_a_write(&first) {
+            Ok(number) => number,
+            Err(problem) => return Err((problem, caller)),
+        };
 
         self.pending.insert(
             number,
             Pending::Keeping(Keeping {
-                ticket: number,
+                subject,
+                ticket,
                 drawer,
                 current: first,
                 wrote_something: false,
@@ -172,7 +354,7 @@ impl Session {
             }),
         );
 
-        Ok(ticket)
+        Ok(())
     }
 
     pub(super) fn a_write_was_answered(
@@ -212,23 +394,24 @@ impl Session {
         };
 
         if keeping.wrote_something {
-            self.look_into_it_again(keeping.drawer);
+            match keeping.drawer {
+                Drawer::Prices => self.prints.prices_were_changed(),
+                Drawer::Settings => self.settings.reading.were_changed(),
+            }
         }
 
         self.settle(keeping.ticket, keeping.caller, answer);
+        self.finish_a_turn(&keeping.subject);
+
+        if keeping.wrote_something {
+            self.look_into_it_again(keeping.drawer);
+        }
     }
 
     fn look_into_it_again(&mut self, drawer: Drawer) {
         match drawer {
-            Drawer::Prices => {
-                self.prints.prices_were_changed();
-                self.read_the_history();
-            }
-
-            Drawer::Settings => {
-                self.settings.reading.were_changed();
-                self.read_the_settings();
-            }
+            Drawer::Prices => self.read_the_history(),
+            Drawer::Settings => self.read_the_settings(),
         }
     }
 
@@ -238,5 +421,24 @@ impl Session {
             Write::Delete(call) => self.send::<DeleteItem>(call),
         }
         .map_err(SessionError::Unwritable)
+    }
+}
+
+fn subject_of(deed: &SettingsDeed) -> Subject {
+    match deed {
+        SettingsDeed::KeepTheme { .. }
+        | SettingsDeed::DeleteTheme { .. }
+        | SettingsDeed::ThemeForAll { .. } => Subject::Themes,
+
+        SettingsDeed::KeepPreset { .. }
+        | SettingsDeed::DeletePreset { .. }
+        | SettingsDeed::TakeOver(_) => Subject::Presets,
+
+        SettingsDeed::Measure(_) => Subject::Units,
+        SettingsDeed::Arrange(_) => Subject::Dashboard,
+
+        SettingsDeed::SwitchCheck { .. }
+        | SettingsDeed::KeepTest(_)
+        | SettingsDeed::DeleteTest(_) => Subject::Checks,
     }
 }

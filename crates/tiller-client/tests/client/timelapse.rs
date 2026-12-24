@@ -2,7 +2,7 @@ use std::{collections::BTreeMap, time::Duration};
 
 use serde_json::{Map, Value, json};
 use tiller_client::{
-    Action, FilmProbe, Films, Notice, Offer, Page, Phase, Reason, Session, SessionError,
+    Action, CallError, FilmProbe, Films, Notice, Offer, Page, Phase, Reason, Session, SessionError,
     SessionOptions, SettingKnob, ShownSetting, TimelapseBlank, TimelapseChoices, TimelapseDeed,
     TimelapseHead, TimelapseReason, ToSetUp, Tone, Topic,
 };
@@ -856,4 +856,234 @@ fn the_page_has_a_name_an_address_and_a_place_of_its_own() {
     assert_eq!(Page::from_slug("timelapse"), Some(Page::Timelapse));
     assert_eq!(Page::Timelapse.title(), "Time-lapse");
     assert!(!Page::MOST_USED.contains(&Page::Timelapse));
+}
+
+#[test]
+fn a_render_and_packing_wait_for_a_setting_pressed_just_before() {
+    let mut bench = Bench::new().with_pictures(5).open();
+
+    let set = bench.setting("output_framerate").at(24.0);
+
+    let setting = bench.session.press(NOW, &set, None).unwrap();
+    let render = bench
+        .session
+        .press(NOW, &TimelapseDeed::Render.into(), None)
+        .unwrap();
+    let pack = bench
+        .session
+        .press(NOW, &TimelapseDeed::SavePictures.into(), None)
+        .unwrap();
+
+    let first = bench.session.next_frame().unwrap();
+
+    assert!(first.contains("machine.timelapse.post_settings"));
+    assert_eq!(bench.session.next_frame(), None);
+
+    bench.answer(&first);
+
+    let second = bench.session.next_frame().unwrap();
+
+    assert!(second.contains("machine.timelapse.render"));
+    assert!(matches!(setting.outcome(), Some(Ok(_))));
+    assert!(render.is_waiting());
+    assert!(pack.is_waiting());
+
+    let rest: Vec<_> = std::iter::from_fn(|| bench.session.next_frame()).collect();
+
+    assert!(
+        !rest
+            .iter()
+            .any(|frame| frame.contains("machine.timelapse.saveframes"))
+    );
+
+    bench.answer(&second);
+
+    for frame in rest {
+        bench.answer(&frame);
+    }
+
+    let third = bench.session.next_frame().unwrap();
+
+    assert!(third.contains("machine.timelapse.saveframes"));
+    assert!(matches!(render.outcome(), Some(Ok(_))));
+    assert!(pack.is_waiting());
+
+    bench.answer(&third);
+    bench.converse();
+
+    assert!(matches!(pack.outcome(), Some(Ok(_))));
+}
+
+#[test]
+fn a_refused_timelapse_setting_springs_back_and_a_render_behind_it_still_runs() {
+    let mut bench = Bench::new().with_pictures(5).open();
+
+    bench
+        .refusals
+        .insert("machine.timelapse.post_settings", "Invalid value");
+
+    let set = bench.setting("output_framerate").at(24.0);
+    let setting = bench.session.press(NOW, &set, None).unwrap();
+    let render = bench
+        .session
+        .press(NOW, &TimelapseDeed::Render.into(), None)
+        .unwrap();
+
+    assert!(matches!(
+        bench.setting("output_framerate").knob,
+        SettingKnob::Number { value, .. } if (value - 24.0).abs() < f64::EPSILON
+    ));
+
+    let first = bench.session.next_frame().unwrap();
+
+    assert!(first.contains("machine.timelapse.post_settings"));
+    assert_eq!(bench.session.next_frame(), None);
+
+    bench.answer(&first);
+
+    let changes = bench.session.take_changes();
+    let second = bench.session.next_frame().unwrap();
+
+    assert!(matches!(
+        setting.outcome(),
+        Some(Err(CallError::Refused(problem))) if problem.message == "Invalid value"
+    ));
+    assert!(
+        changes
+            .answers
+            .iter()
+            .any(|answer| answer.call == setting.id() && answer.problem.is_some())
+    );
+    assert!(matches!(
+        bench.setting("output_framerate").knob,
+        SettingKnob::Number { value, .. } if (value - 30.0).abs() < f64::EPSILON
+    ));
+    assert!(second.contains("machine.timelapse.render"));
+
+    bench.answer(&second);
+    bench.converse();
+
+    assert!(matches!(render.outcome(), Some(Ok(_))));
+}
+
+#[test]
+fn a_render_waiting_when_the_link_drops_is_lost_and_never_sent_again() {
+    let mut bench = Bench::new().with_pictures(5).open();
+
+    let set = bench.setting("output_framerate").at(24.0);
+
+    let setting = bench.session.press(NOW, &set, None).unwrap();
+    let render = bench
+        .session
+        .press(NOW, &TimelapseDeed::Render.into(), None)
+        .unwrap();
+
+    assert!(bench.session.next_frame().is_some());
+    assert_eq!(bench.session.next_frame(), None);
+
+    bench.session.closed();
+
+    assert!(matches!(setting.outcome(), Some(Err(CallError::Lost))));
+    assert!(matches!(render.outcome(), Some(Err(CallError::Lost))));
+
+    bench.connect();
+
+    assert_eq!(
+        bench.asked_for("machine.timelapse.post_settings"),
+        NOTHING_ASKED
+    );
+    assert_eq!(bench.asked_for("machine.timelapse.render"), NOTHING_ASKED);
+}
+
+#[test]
+fn a_waiting_timelapse_press_is_checked_again_before_it_is_sent() {
+    let mut bench = Bench::new().with_pictures(5).open();
+
+    let set = bench.setting("output_framerate").at(24.0);
+
+    let setting = bench.session.press(NOW, &set, None).unwrap();
+    let render = bench
+        .session
+        .press(NOW, &TimelapseDeed::Render.into(), None)
+        .unwrap();
+    let pack = bench
+        .session
+        .press(NOW, &TimelapseDeed::SavePictures.into(), None)
+        .unwrap();
+
+    let first = bench.session.next_frame().unwrap();
+
+    bench.hear(
+        "notify_status_update",
+        &json!([{"print_stats": {"state": "printing", "filename": "clip.gcode"}}, 2.0]),
+    );
+    bench.answer(&first);
+    bench.converse();
+
+    assert!(matches!(setting.outcome(), Some(Ok(_))));
+    assert!(matches!(
+        render.outcome(),
+        Some(Err(CallError::Refused(problem)))
+            if problem.message == TimelapseReason::MadeAfterThePrint.to_string()
+    ));
+    assert!(matches!(
+        pack.outcome(),
+        Some(Err(CallError::Refused(problem))) if problem.message == Reason::Printing.to_string()
+    ));
+    assert_eq!(bench.asked_for("machine.timelapse.render"), NOTHING_ASKED);
+    assert_eq!(
+        bench.asked_for("machine.timelapse.saveframes"),
+        NOTHING_ASKED
+    );
+
+    let mut idle = Bench::new().open();
+
+    let turn_on = idle.choices().switch.turned(true);
+    let park_nozzle = idle.setting("parkhead").turned(true);
+
+    let enabled = idle.session.press(NOW, &turn_on, None).unwrap();
+    let parked = idle.session.press(NOW, &park_nozzle, None).unwrap();
+    let first = idle.session.next_frame().unwrap();
+
+    idle.hear(
+        "notify_status_update",
+        &json!([{"print_stats": {"state": "printing", "filename": "clip.gcode"}}, 2.0]),
+    );
+    idle.answer(&first);
+    idle.converse();
+
+    assert!(matches!(enabled.outcome(), Some(Ok(_))));
+    assert!(matches!(parked.outcome(), Some(Err(CallError::Refused(_)))));
+    assert!(!idle.setting("parkhead").is_on());
+    assert_eq!(
+        idle.asked_for("machine.timelapse.post_settings"),
+        [json!({"enabled": true})]
+    );
+
+    let mut printing = Bench::new().recording(5).open();
+
+    let speed = printing.setting("output_framerate").at(24.0);
+    let park_nozzle = printing.setting("parkhead").turned(true);
+    let question = printing
+        .session
+        .offer(&park_nozzle)
+        .question()
+        .cloned()
+        .unwrap();
+
+    let slowed = printing.session.press(NOW, &speed, None).unwrap();
+    let parked = printing
+        .session
+        .press(NOW, &park_nozzle, Some(&question))
+        .unwrap();
+
+    printing.converse();
+
+    assert!(matches!(slowed.outcome(), Some(Ok(_))));
+    assert!(matches!(parked.outcome(), Some(Ok(_))));
+    assert!(printing.setting("parkhead").is_on());
+    assert_eq!(
+        printing.asked_for("machine.timelapse.post_settings"),
+        [json!({"output_framerate": 24}), json!({"parkhead": true})]
+    );
 }

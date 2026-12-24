@@ -1,6 +1,6 @@
-use serde_json::Value;
+use serde_json::{Map, Value};
 use tiller_protocol::{
-    Call, RpcError,
+    Call, ErrorCode, RpcError,
     calls::{
         printer::Acknowledged,
         timelapse::{
@@ -15,13 +15,14 @@ use super::{
     Session, TILLER,
     pending::{Pending, Step},
     reply_to,
+    turns::{Subject, Waiting, check_again},
 };
 use crate::{
-    CallError, CallId, FilmProbe, Notice, Phase, Reason, SessionError, Ticket, Timelapse,
+    CallError, CallId, FilmProbe, Notice, Phase, Question, Reason, SessionError, Ticket, Timelapse,
     TimelapseDeed, Topic,
     reply::Reply,
     ticket::{Settle, issue},
-    timelapse::{SettingChange, SettingWaits, TimelapseReading, of_an_ended_render},
+    timelapse::{SettingWaits, TimelapseReading, of_an_ended_render},
 };
 
 const TIMELAPSE: &str = "timelapse";
@@ -69,9 +70,7 @@ impl Session {
     }
 
     pub(super) fn lose_the_timelapse(&mut self) {
-        for waiting in self.change_timelapse(Timelapse::lost) {
-            self.settle(waiting.id, waiting.caller, Err(CallError::Lost));
-        }
+        self.change_timelapse(Timelapse::lost);
     }
 
     pub(super) fn read_the_timelapse(&mut self) {
@@ -126,12 +125,18 @@ impl Session {
                 timelapse.took_the_cameras(reply_to::<ListWebcams>(answer));
             }
         });
+
+        if reading == TimelapseReading::Settings {
+            self.refresh_timelapse_shown();
+        }
+
         self.read_the_timelapse();
     }
 
     pub(super) fn work_on_the_timelapse(
         &mut self,
         deed: TimelapseDeed,
+        agreed_to: Option<Question>,
     ) -> Result<Ticket<Acknowledged>, SessionError> {
         if let Some(files) = deed.files(self) {
             let tasks = files.tasks(self).map_err(SessionError::NotOffered)?;
@@ -139,69 +144,278 @@ impl Session {
             return Ok(self.work_on_files(tasks));
         }
 
+        if matches!(deed, TimelapseDeed::Delete { .. }) {
+            return Err(SessionError::NotOffered(Reason::NothingChosen));
+        }
+
+        if let TimelapseDeed::Set(ref change) = deed
+            && change.changes_nothing(self.timelapse.settings())
+        {
+            let id = self.pending.next_id();
+            let (ticket, caller) = issue(CallId(id), PostTimelapseSettings::METHOD);
+
+            self.settle(id, caller, Ok(DONE.into()));
+
+            return Ok(ticket);
+        }
+
+        let id = self.pending.next_id();
+        let (ticket, caller) = issue(CallId(id), method_of(&deed));
+
+        let waiting = Waiting::Timelapse {
+            deed,
+            agreed_to,
+            ticket: id,
+            caller,
+        };
+
+        if let Some(Waiting::Timelapse {
+            deed,
+            ticket: id,
+            caller,
+            ..
+        }) = self.turns.enter(Subject::Timelapse, waiting)
+        {
+            let sent = match deed {
+                TimelapseDeed::Set(change) => {
+                    let (setting, value) = change.into_parts();
+
+                    let changed = Map::from_iter([(setting.to_owned(), value)]);
+
+                    self.send_timelapse_settings(changed, vec![SettingWaits { id, caller }])
+                }
+
+                TimelapseDeed::SavePictures => self.do_at_the_timelapse(&SaveFrames {}, id, caller),
+                TimelapseDeed::Render => self.do_at_the_timelapse(&RenderTimelapse {}, id, caller),
+
+                TimelapseDeed::Delete { .. } => {
+                    Err(SessionError::NotOffered(Reason::NothingChosen))
+                }
+            };
+
+            if let Err(problem) = sent {
+                self.turns.finish(&Subject::Timelapse);
+                return Err(problem);
+            }
+        } else {
+            self.refresh_timelapse_shown();
+        }
+
+        Ok(ticket)
+    }
+
+    pub(super) fn send_waiting_timelapse(
+        &mut self,
+        deed: TimelapseDeed,
+        agreed_to: Option<&Question>,
+        ticket: i64,
+        caller: Box<dyn Settle>,
+    ) -> bool {
         match deed {
-            TimelapseDeed::Set(change) => Ok(self.change_a_timelapse_setting(change)),
-            TimelapseDeed::SavePictures => self.do_at_the_timelapse(&SaveFrames {}),
-            TimelapseDeed::Render => self.do_at_the_timelapse(&RenderTimelapse {}),
-            TimelapseDeed::Delete { .. } => Err(SessionError::NotOffered(Reason::NothingChosen)),
+            TimelapseDeed::Set(first) => {
+                self.send_waiting_timelapse_settings(first, agreed_to.cloned(), ticket, caller)
+            }
+
+            TimelapseDeed::Render | TimelapseDeed::SavePictures => {
+                if let Err(refusal) =
+                    check_again(deed.offer_with(self, self.timelapse.told()), agreed_to)
+                {
+                    self.settle(ticket, caller, Err(CallError::Refused(refusal)));
+                    return false;
+                }
+
+                let sent = if matches!(deed, TimelapseDeed::Render) {
+                    self.send(&RenderTimelapse {})
+                } else {
+                    self.send(&SaveFrames {})
+                };
+
+                match sent {
+                    Ok(number) => {
+                        self.pending
+                            .insert(number, Pending::Timelapse { ticket, caller });
+                        true
+                    }
+
+                    Err(unwritable) => {
+                        self.settle(
+                            ticket,
+                            caller,
+                            Err(CallError::Refused(RpcError {
+                                code: ErrorCode::INTERNAL,
+                                message: unwritable.to_string(),
+                            })),
+                        );
+                        false
+                    }
+                }
+            }
+
+            TimelapseDeed::Delete { .. } => false,
+        }
+    }
+
+    fn send_waiting_timelapse_settings(
+        &mut self,
+        first: crate::SettingChange,
+        agreed_to: Option<Question>,
+        ticket: i64,
+        caller: Box<dyn Settle>,
+    ) -> bool {
+        let mut batch = vec![(first, agreed_to, ticket, caller)];
+
+        while let Some(Waiting::Timelapse {
+            deed: TimelapseDeed::Set(next),
+            agreed_to,
+            ticket,
+            caller,
+        }) = self.turns.pop_front_if(&Subject::Timelapse, |waiting| {
+            matches!(
+                waiting,
+                Waiting::Timelapse {
+                    deed: TimelapseDeed::Set(_),
+                    ..
+                }
+            )
+        }) {
+            batch.push((next, agreed_to, ticket, caller));
+        }
+
+        let mut tentative = self.timelapse.told().clone();
+        let mut changed = Map::new();
+        let mut callers = Vec::new();
+
+        for (change, agreed_to, ticket, caller) in batch {
+            let offer = TimelapseDeed::Set(change.clone()).offer_with(self, &tentative);
+
+            if let Err(refusal) = check_again(offer, agreed_to.as_ref()) {
+                self.settle(ticket, caller, Err(CallError::Refused(refusal)));
+                continue;
+            }
+
+            tentative = change.over(&tentative);
+
+            let (setting, value) = change.into_parts();
+
+            changed.insert(setting.to_owned(), value);
+            callers.push(SettingWaits { id: ticket, caller });
+        }
+
+        if changed.is_empty() {
+            self.refresh_timelapse_shown();
+            return false;
+        }
+
+        if tentative == *self.timelapse.told() {
+            for waiting in callers {
+                self.settle(waiting.id, waiting.caller, Ok(DONE.into()));
+            }
+
+            self.refresh_timelapse_shown();
+            return false;
+        }
+
+        match self.send(&PostTimelapseSettings {
+            changed: changed.clone(),
+        }) {
+            Ok(number) => {
+                self.change_timelapse(|timelapse| timelapse.set_in_flight(changed));
+                self.refresh_timelapse_shown();
+                self.pending
+                    .insert(number, Pending::TimelapseSettings(callers));
+                true
+            }
+
+            Err(unwritable) => {
+                let refusal = RpcError {
+                    code: ErrorCode::INTERNAL,
+                    message: unwritable.to_string(),
+                };
+
+                for waiting in callers {
+                    self.settle(
+                        waiting.id,
+                        waiting.caller,
+                        Err(CallError::Refused(refusal.clone())),
+                    );
+                }
+
+                self.refresh_timelapse_shown();
+                false
+            }
         }
     }
 
     fn do_at_the_timelapse<C: Call>(
         &mut self,
         call: &C,
-    ) -> Result<Ticket<Acknowledged>, SessionError> {
+        ticket: i64,
+        caller: Box<dyn Settle>,
+    ) -> Result<(), SessionError> {
         let number = self.send(call).map_err(SessionError::Unwritable)?;
-        let (ticket, caller) = issue(CallId(number), C::METHOD);
 
-        self.pending.insert(number, Pending::Timelapse { caller });
+        self.pending
+            .insert(number, Pending::Timelapse { ticket, caller });
 
-        Ok(ticket)
+        Ok(())
     }
 
-    fn change_a_timelapse_setting(&mut self, change: SettingChange) -> Ticket<Acknowledged> {
-        let id = self.pending.next_id();
-        let (ticket, caller) = issue(CallId(id), PostTimelapseSettings::METHOD);
+    fn send_timelapse_settings(
+        &mut self,
+        changed: Map<String, Value>,
+        callers: Vec<SettingWaits>,
+    ) -> Result<(), SessionError> {
+        let number = self
+            .send(&PostTimelapseSettings {
+                changed: changed.clone(),
+            })
+            .map_err(SessionError::Unwritable)?;
 
-        if change.changes_nothing(self.timelapse.settings()) {
-            self.settle(id, caller, Ok(DONE.into()));
-        } else {
-            let (setting, value) = change.into_parts();
+        self.change_timelapse(|timelapse| timelapse.set_in_flight(changed));
+        self.refresh_timelapse_shown();
+        self.pending
+            .insert(number, Pending::TimelapseSettings(callers));
 
-            self.change_timelapse(|timelapse| {
-                timelapse.change(setting, value, SettingWaits { id, caller });
-            });
-            self.send_the_timelapse_settings();
-        }
-
-        ticket
+        Ok(())
     }
 
-    fn send_the_timelapse_settings(&mut self) {
-        let Some(changed) = self.timelapse.next_change() else {
-            return;
-        };
+    fn refresh_timelapse_shown(&mut self) {
+        let waiting: Vec<_> = self
+            .turns
+            .waiting(&Subject::Timelapse)
+            .filter_map(|waiting| match waiting {
+                Waiting::Timelapse {
+                    deed: TimelapseDeed::Set(change),
+                    ..
+                } => {
+                    let (setting, value) = change.parts();
 
-        match self.send(&PostTimelapseSettings { changed }) {
-            Ok(number) => self.pending.insert(number, Pending::TimelapseSettings),
+                    Some((setting, value.clone()))
+                }
 
-            Err(unwritable) => {
-                self.the_timelapse_settings_were_answered(Err(RpcError {
-                    code: tiller_protocol::ErrorCode::INTERNAL,
-                    message: unwritable.to_string(),
-                }));
-            }
-        }
+                _ => None,
+            })
+            .collect();
+
+        self.change_timelapse(|timelapse| {
+            timelapse.show_with(waiting.iter().map(|(setting, value)| (*setting, value)));
+        });
     }
 
-    pub(super) fn the_timelapse_settings_were_answered(&mut self, answer: Result<Value, RpcError>) {
+    pub(super) fn the_timelapse_settings_were_answered(
+        &mut self,
+        callers: Vec<SettingWaits>,
+        answer: Result<Value, RpcError>,
+    ) {
         let refusal = answer.as_ref().err().cloned();
         let told = match reply_to::<PostTimelapseSettings>(answer) {
             Reply::Told(settings) => Some(settings),
             Reply::NotServed | Reply::Failed(_) => None,
         };
 
-        for waiting in self.change_timelapse(|timelapse| timelapse.change_was_answered(told)) {
+        self.change_timelapse(|timelapse| timelapse.change_was_answered(told));
+
+        for waiting in callers {
             let answer = refusal.clone().map_or_else(
                 || Ok(DONE.into()),
                 |refusal| Err(CallError::Refused(refusal)),
@@ -210,13 +424,14 @@ impl Session {
             self.settle(waiting.id, waiting.caller, answer);
         }
 
-        self.send_the_timelapse_settings();
+        self.finish_a_turn(&Subject::Timelapse);
+        self.refresh_timelapse_shown();
         self.read_the_timelapse();
     }
 
     pub(super) fn a_timelapse_deed_was_answered(
         &mut self,
-        id: i64,
+        ticket: i64,
         caller: Box<dyn Settle>,
         answer: Result<Value, RpcError>,
     ) {
@@ -228,11 +443,12 @@ impl Session {
         }
 
         self.settle(
-            id,
+            ticket,
             caller,
             answer.map(|_| DONE.into()).map_err(CallError::Refused),
         );
         self.change_timelapse(Timelapse::heard_of_a_print);
+        self.finish_a_turn(&Subject::Timelapse);
         self.read_the_timelapse();
     }
 
@@ -261,8 +477,15 @@ impl Session {
     }
 
     fn the_video_is_on_its_way(&mut self) {
-        for (id, caller) in self.pending.take_renders() {
-            self.settle(id, caller, Ok(DONE.into()));
+        let renders = self.pending.take_renders();
+        let had_one = !renders.is_empty();
+
+        for (ticket, caller) in renders {
+            self.settle(ticket, caller, Ok(DONE.into()));
+        }
+
+        if had_one {
+            self.finish_a_turn(&Subject::Timelapse);
         }
     }
 
@@ -281,5 +504,14 @@ impl Session {
         if self.change_timelapse(|timelapse| timelapse.follow_the_job(is_printing)) {
             self.read_the_timelapse();
         }
+    }
+}
+
+fn method_of(deed: &TimelapseDeed) -> &'static str {
+    match deed {
+        TimelapseDeed::Set(_) => PostTimelapseSettings::METHOD,
+        TimelapseDeed::SavePictures => SaveFrames::METHOD,
+        TimelapseDeed::Render => RenderTimelapse::METHOD,
+        TimelapseDeed::Delete { .. } => "",
     }
 }

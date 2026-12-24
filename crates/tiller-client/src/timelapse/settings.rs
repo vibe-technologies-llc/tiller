@@ -104,10 +104,14 @@ impl SettingChange {
         label_of(self.setting)
     }
 
-    pub(super) fn over(&self, settings: &TimelapseSettings) -> TimelapseSettings {
+    pub(crate) fn over(&self, settings: &TimelapseSettings) -> TimelapseSettings {
         let changed = Map::from_iter([(self.setting.to_owned(), self.value.clone())]);
 
         with(settings, changed)
+    }
+
+    pub(crate) fn parts(&self) -> (&'static str, &Value) {
+        (self.setting, &self.value)
     }
 
     pub(super) fn refused(&self, settings: &TimelapseSettings) -> Option<TimelapseReason> {

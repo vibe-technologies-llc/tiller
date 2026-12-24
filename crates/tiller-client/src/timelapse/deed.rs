@@ -1,4 +1,4 @@
-use tiller_protocol::calls::timelapse::TimelapseMode;
+use tiller_protocol::calls::timelapse::{TimelapseMode, TimelapseSettings};
 
 use super::{SettingChange, TimelapseReason, film::Film};
 use crate::{
@@ -28,7 +28,14 @@ impl TimelapseDeed {
     }
 
     pub(crate) fn offer(&self, session: &Session) -> Offer {
-        match (self.refused(session), self.question(session)) {
+        self.offer_with(session, session.timelapse().settings())
+    }
+
+    pub(crate) fn offer_with(&self, session: &Session, settings: &TimelapseSettings) -> Offer {
+        match (
+            self.refused_with(session, settings),
+            self.question_with(session, settings),
+        ) {
             (Some(reason), _) => Offer::Refused(reason),
             (None, Some(question)) => Offer::Ask(question),
             (None, None) => Offer::Ready,
@@ -69,6 +76,10 @@ impl TimelapseDeed {
     }
 
     fn refused(&self, session: &Session) -> Option<Reason> {
+        self.refused_with(session, session.timelapse().settings())
+    }
+
+    fn refused_with(&self, session: &Session, settings: &TimelapseSettings) -> Option<Reason> {
         if let Err(reason) = server_listens(session.phase()) {
             return Some(reason);
         }
@@ -88,16 +99,20 @@ impl TimelapseDeed {
         }
 
         match self {
-            Self::Set(change) => change.refused(timelapse.settings()).map(Into::into),
-            Self::Render => no_video_now(session),
+            Self::Set(change) => change.refused(settings).map(Into::into),
+            Self::Render => no_video_now(session, settings),
             Self::SavePictures => no_packing_now(session),
             Self::Delete { .. } => None,
         }
     }
 
     fn question(&self, session: &Session) -> Option<Question> {
+        self.question_with(session, session.timelapse().settings())
+    }
+
+    fn question_with(&self, session: &Session, settings: &TimelapseSettings) -> Option<Question> {
         let (title, consequence, yes, no) = match self {
-            Self::Set(change) if parks_from_now_on(change, session) => (
+            Self::Set(change) if parks_from_now_on(change, session, settings) => (
                 PARKING_BEGINS.to_owned(),
                 WHAT_PARKING_DOES,
                 "Park it",
@@ -136,18 +151,21 @@ impl From<TimelapseReason> for Reason {
     }
 }
 
-fn parks_from_now_on(change: &SettingChange, session: &Session) -> bool {
-    let parks = |settings: &tiller_protocol::calls::timelapse::TimelapseSettings| {
+fn parks_from_now_on(
+    change: &SettingChange,
+    session: &Session,
+    before: &TimelapseSettings,
+) -> bool {
+    let parks = |settings: &TimelapseSettings| {
         settings.enabled && settings.parkhead && settings.mode == TimelapseMode::LayerMacro
     };
 
-    let before = session.timelapse().settings();
     let after = change.over(before);
 
     session.printer().has_a_job() && !parks(before) && parks(&after)
 }
 
-fn no_video_now(session: &Session) -> Option<Reason> {
+fn no_video_now(session: &Session, settings: &TimelapseSettings) -> Option<Reason> {
     let timelapse = session.timelapse();
     let recorded = timelapse.recorded();
     let is_printing = session.printer().has_a_job();
@@ -164,7 +182,7 @@ fn no_video_now(session: &Session) -> Option<Reason> {
         return Some(TimelapseReason::NoPictures.into());
     }
 
-    let comes_by_itself = timelapse.settings().autorender || recorded.waits_for_its_video;
+    let comes_by_itself = settings.autorender || recorded.waits_for_its_video;
 
     (is_printing && comes_by_itself).then(|| TimelapseReason::MadeAfterThePrint.into())
 }

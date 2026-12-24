@@ -645,3 +645,248 @@ fn nothing_is_offered_while_the_link_is_down_and_the_list_stays() {
         Some("Not connected to the printer")
     );
 }
+
+#[test]
+fn a_receiver_removed_or_switched_while_changed_waits_for_its_answer() {
+    let mut bench = Bench::new()
+        .with(vec![
+            receiver("id1", "Anna", "ntfy"),
+            receiver("id2", "Bob", "ntfy"),
+        ])
+        .open();
+
+    let rows = bench.shown().unwrap().rows;
+    let anna = rows[0].clone();
+    let bob = rows[1].clone();
+    let mut form = ReceiverForm::of(&bench.session, &anna.receiver);
+
+    form.type_text(ReceiverText::Name, "Workshop".to_owned());
+
+    let change = form.enter(&bench.session).unwrap();
+    let question = bench
+        .session
+        .offer(&anna.removal)
+        .question()
+        .cloned()
+        .unwrap();
+
+    let changed = bench.session.press(NOW, &change, None).unwrap();
+    let switched = bench.session.press(NOW, &anna.switch, None).unwrap();
+    let removed = bench
+        .session
+        .press(NOW, &anna.removal, Some(&question))
+        .unwrap();
+
+    let first: Value = serde_json::from_str(&bench.session.next_frame().unwrap()).unwrap();
+
+    assert_eq!(first["method"], CHANGE);
+    assert_eq!(first["params"]["id"], json!("id1"));
+    assert_eq!(bench.session.next_frame(), None);
+
+    let bob_switched = bench.session.press(NOW, &bob.switch, None).unwrap();
+    let other: Value = serde_json::from_str(&bench.session.next_frame().unwrap()).unwrap();
+
+    assert_eq!(other["method"], CHANGE);
+    assert_eq!(other["params"]["id"], json!("id2"));
+    assert_eq!(bench.session.next_frame(), None);
+
+    let mut reply_change = bench.answer(CHANGE, &first["params"]);
+
+    reply_change["jsonrpc"] = json!("2.0");
+    reply_change["id"] = first["id"].clone();
+    bench
+        .session
+        .received(NOW, &reply_change.to_string())
+        .unwrap();
+
+    let second: Value = serde_json::from_str(&bench.session.next_frame().unwrap()).unwrap();
+
+    assert_eq!(second["method"], CHANGE);
+    assert_eq!(second["params"]["enabled"], json!(false));
+    assert!(matches!(changed.outcome(), Some(Ok(_))));
+    assert!(switched.is_waiting());
+    assert!(removed.is_waiting());
+
+    let frames: Vec<Value> = std::iter::from_fn(|| bench.session.next_frame())
+        .map(|frame| serde_json::from_str(&frame).unwrap())
+        .collect();
+
+    assert!(!frames.iter().any(|frame| frame["method"] == REMOVE));
+
+    for frame in [other, second].into_iter().chain(frames) {
+        let mut reply = bench.answer(frame["method"].as_str().unwrap(), &frame["params"]);
+
+        reply["jsonrpc"] = json!("2.0");
+        reply["id"] = frame["id"].clone();
+        bench.session.received(NOW, &reply.to_string()).unwrap();
+    }
+
+    let third: Value = serde_json::from_str(&bench.session.next_frame().unwrap()).unwrap();
+
+    assert_eq!(third["method"], REMOVE);
+    assert_eq!(third["params"]["id"], json!("id1"));
+    assert!(matches!(switched.outcome(), Some(Ok(_))));
+    assert!(removed.is_waiting());
+
+    let mut reply_remove = bench.answer(REMOVE, &third["params"]);
+
+    reply_remove["jsonrpc"] = json!("2.0");
+    reply_remove["id"] = third["id"].clone();
+    bench
+        .session
+        .received(NOW, &reply_remove.to_string())
+        .unwrap();
+    bench.converse();
+
+    assert!(matches!(removed.outcome(), Some(Ok(_))));
+    assert!(matches!(bob_switched.outcome(), Some(Ok(_))));
+    assert_eq!(bench.shown().unwrap().rows.len(), 1);
+    assert_eq!(bench.row().id, "id2");
+    assert!(!bench.row().is_on);
+}
+
+#[test]
+fn a_refused_receiver_change_is_told_and_a_removal_behind_it_still_runs() {
+    let mut bench = Bench::new()
+        .with(vec![receiver("id1", "Anna", "ntfy")])
+        .open();
+
+    let anna = bench.row();
+    let mut form = ReceiverForm::of(&bench.session, &anna.receiver);
+
+    form.type_text(ReceiverText::Name, "Workshop".to_owned());
+
+    let change = form.enter(&bench.session).unwrap();
+    let question = bench
+        .session
+        .offer(&anna.removal)
+        .question()
+        .cloned()
+        .unwrap();
+
+    let changed = bench.session.press(NOW, &change, None).unwrap();
+    let removed = bench
+        .session
+        .press(NOW, &anna.removal, Some(&question))
+        .unwrap();
+
+    let first: Value = serde_json::from_str(&bench.session.next_frame().unwrap()).unwrap();
+
+    assert_eq!(first["method"], CHANGE);
+    assert_eq!(bench.session.next_frame(), None);
+
+    let refused = json!({
+        "jsonrpc": "2.0",
+        "id": first["id"],
+        "error": {"code": 400, "message": "there is a receiver of notices called 'x' already"}
+    });
+
+    bench.session.received(NOW, &refused.to_string()).unwrap();
+
+    let news = bench.session.take_changes();
+    let second: Value = serde_json::from_str(&bench.session.next_frame().unwrap()).unwrap();
+
+    assert!(matches!(
+        changed.outcome(),
+        Some(Err(CallError::Refused(problem))) if problem.message.contains("already")
+    ));
+    assert!(
+        news.answers
+            .iter()
+            .any(|answer| answer.call == changed.id() && answer.problem.is_some())
+    );
+    assert_eq!(second["method"], REMOVE);
+
+    let mut reply = bench.answer(REMOVE, &second["params"]);
+
+    reply["jsonrpc"] = json!("2.0");
+    reply["id"] = second["id"].clone();
+    bench.session.received(NOW, &reply.to_string()).unwrap();
+    bench.converse();
+
+    assert!(matches!(removed.outcome(), Some(Ok(_))));
+    assert_eq!(bench.shown().unwrap().rows, []);
+}
+
+#[test]
+fn a_receiver_press_waiting_when_the_link_drops_is_lost_and_never_sent_again() {
+    let mut bench = Bench::new()
+        .with(vec![receiver("id1", "Anna", "ntfy")])
+        .open();
+
+    let anna = bench.row();
+    let mut form = ReceiverForm::of(&bench.session, &anna.receiver);
+
+    form.type_text(ReceiverText::Name, "Workshop".to_owned());
+
+    let change = form.enter(&bench.session).unwrap();
+    let question = bench
+        .session
+        .offer(&anna.removal)
+        .question()
+        .cloned()
+        .unwrap();
+
+    let changed = bench.session.press(NOW, &change, None).unwrap();
+    let removed = bench
+        .session
+        .press(NOW, &anna.removal, Some(&question))
+        .unwrap();
+
+    assert!(bench.session.next_frame().is_some());
+    assert_eq!(bench.session.next_frame(), None);
+
+    bench.session.closed();
+
+    assert!(matches!(changed.outcome(), Some(Err(CallError::Lost))));
+    assert!(matches!(removed.outcome(), Some(Err(CallError::Lost))));
+
+    bench.asked.clear();
+    bench.session.opened(NOW);
+    bench.converse();
+
+    assert_eq!(bench.sent(CHANGE).len(), 0);
+    assert_eq!(bench.sent(REMOVE).len(), 0);
+    assert_eq!(bench.shown().unwrap().rows.len(), 1);
+}
+
+#[test]
+fn a_switch_waiting_behind_a_removal_of_the_same_receiver_is_refused() {
+    let mut bench = Bench::new()
+        .with(vec![receiver("id1", "Anna", "ntfy")])
+        .open();
+
+    let anna = bench.row();
+    let question = bench
+        .session
+        .offer(&anna.removal)
+        .question()
+        .cloned()
+        .unwrap();
+
+    let removed = bench
+        .session
+        .press(NOW, &anna.removal, Some(&question))
+        .unwrap();
+    let switched = bench.session.press(NOW, &anna.switch, None).unwrap();
+
+    let first: Value = serde_json::from_str(&bench.session.next_frame().unwrap()).unwrap();
+
+    assert_eq!(first["method"], REMOVE);
+    assert_eq!(bench.session.next_frame(), None);
+
+    let mut reply = bench.answer(REMOVE, &first["params"]);
+
+    reply["jsonrpc"] = json!("2.0");
+    reply["id"] = first["id"].clone();
+    bench.session.received(NOW, &reply.to_string()).unwrap();
+    bench.converse();
+
+    assert!(matches!(removed.outcome(), Some(Ok(_))));
+    assert!(matches!(
+        switched.outcome(),
+        Some(Err(CallError::Refused(problem)))
+            if problem.message == ReceiverReason::NotThere.to_string()
+    ));
+    assert_eq!(bench.sent(CHANGE).len(), 0);
+}

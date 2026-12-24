@@ -2,11 +2,12 @@ use std::{cell::RefCell, rc::Rc, time::Duration};
 
 use serde_json::{Value, json};
 use tiller_client::{
-    Action, Arranging, CardRow, CheckRow, Clock, ColumnWidth, DashboardCard, DashboardColumn,
-    DashboardDeed, Degrees, DropPlace, FirstDay, JobCard, Look, Offer, OfferedPreset, OwnTestForm,
-    OwnTestKind, OwnTestRow, PresetForm, PresetRow, Reason, Session, SessionOptions, SettingsDeed,
-    SettingsReason, ShownDashboard, ShownTemperature, ShownThemes, ThemeChoice, ThemeForm,
-    ThemeRow, Thermal, Topic, UnitChoice, file_name_of_a_theme, take_in_a_theme,
+    Action, Arranging, CallError, CardRow, CheckRow, Clock, ColumnWidth, DashboardCard,
+    DashboardColumn, DashboardDeed, Degrees, DropPlace, FirstDay, JobCard, Look, Offer,
+    OfferedPreset, OwnTestForm, OwnTestKind, OwnTestRow, PresetForm, PresetRow, Reason, Session,
+    SessionOptions, SettingsDeed, SettingsReason, ShownDashboard, ShownTemperature, ShownThemes,
+    ThemeChoice, ThemeForm, ThemeRow, Thermal, Topic, UnitChoice, file_name_of_a_theme,
+    take_in_a_theme,
 };
 use tiller_protocol::calls::server::ClientKind;
 use tiller_theme::{Colour, Scheme, Theme, Token, default_theme};
@@ -1410,4 +1411,205 @@ fn a_second_press_stands_when_the_first_is_told_back_before_it_is_read_again() {
     );
     assert!(row(&bench, DashboardCard::Lights).is_hidden);
     assert!(row(&bench, DashboardCard::Macros).is_hidden);
+}
+
+#[test]
+fn a_preset_kept_and_deleted_at_once_waits_for_the_first_answer_and_stays_gone() {
+    let kept = database(json!({OURS: {"presets": {"pla": pla()}}}));
+    let mut bench = Bench::beside(&kept).open();
+
+    let row = PresetRow::all(&bench.session).remove(0);
+    let mut form = PresetForm::of(&bench.session, &row.id, &row.preset);
+
+    form.type_name("PETG".to_owned());
+
+    let keep = form.enter(&bench.session).unwrap();
+    let delete = row.deletion;
+    let question = bench.session.offer(&delete).question().cloned().unwrap();
+
+    let kept_ticket = bench.session.press(NOW, &keep, None).unwrap();
+    let deleted_ticket = bench.session.press(NOW, &delete, Some(&question)).unwrap();
+
+    let first: Value = serde_json::from_str(&bench.session.next_frame().unwrap()).unwrap();
+
+    assert_eq!(first["method"], POST);
+    assert_eq!(bench.session.next_frame(), None);
+
+    let theme = SettingsDeed::KeepTheme {
+        id: None,
+        theme: nord(),
+    }
+    .action();
+    let theme_ticket = bench.session.press(NOW, &theme, None).unwrap();
+    let stop_ticket = bench
+        .session
+        .press(NOW, &Action::EmergencyStop, None)
+        .unwrap();
+
+    let urgent: Value = serde_json::from_str(&bench.session.next_frame().unwrap()).unwrap();
+    let beside: Value = serde_json::from_str(&bench.session.next_frame().unwrap()).unwrap();
+
+    assert_eq!(urgent["method"], "printer.emergency_stop");
+    assert_eq!(beside["method"], POST);
+    assert_eq!(beside["params"]["key"], json!(["themes", "nord"]));
+    assert_eq!(bench.session.next_frame(), None);
+
+    let mut answered = bench.answer(POST, &first["params"]);
+
+    answered["jsonrpc"] = json!("2.0");
+    answered["id"] = first["id"].clone();
+    bench.session.received(NOW, &answered.to_string()).unwrap();
+
+    let second: Value = serde_json::from_str(&bench.session.next_frame().unwrap()).unwrap();
+
+    assert_eq!(second["method"], "server.database.delete_item");
+    assert!(matches!(kept_ticket.outcome(), Some(Ok(_))));
+    assert!(deleted_ticket.is_waiting());
+
+    for frame in [urgent, beside, second] {
+        let mut reply = bench.answer(frame["method"].as_str().unwrap(), &frame["params"]);
+
+        reply["jsonrpc"] = json!("2.0");
+        reply["id"] = frame["id"].clone();
+        bench.session.received(NOW, &reply.to_string()).unwrap();
+    }
+
+    bench.converse();
+
+    assert!(matches!(deleted_ticket.outcome(), Some(Ok(_))));
+    assert!(matches!(theme_ticket.outcome(), Some(Ok(_))));
+    assert!(stop_ticket.outcome().is_some());
+    assert_eq!(bench.presets(), []);
+    assert_eq!(kept.borrow()[OURS]["presets"], json!({}));
+}
+
+#[test]
+fn a_refused_setting_change_is_told_and_a_deletion_behind_it_still_runs() {
+    let kept = database(json!({OURS: {"presets": {"pla": pla()}}}));
+    let mut bench = Bench::beside(&kept).open();
+
+    let row = PresetRow::all(&bench.session).remove(0);
+    let mut form = PresetForm::of(&bench.session, &row.id, &row.preset);
+
+    form.type_name("PETG".to_owned());
+
+    let keep = form.enter(&bench.session).unwrap();
+    let delete = row.deletion;
+    let question = bench.session.offer(&delete).question().cloned().unwrap();
+
+    let kept_ticket = bench.session.press(NOW, &keep, None).unwrap();
+    let deleted_ticket = bench.session.press(NOW, &delete, Some(&question)).unwrap();
+
+    let first: Value = serde_json::from_str(&bench.session.next_frame().unwrap()).unwrap();
+
+    assert_eq!(first["method"], POST);
+    assert_eq!(bench.session.next_frame(), None);
+
+    let refused = json!({
+        "jsonrpc": "2.0",
+        "id": first["id"],
+        "error": {"code": 500, "message": "The disk is full"}
+    });
+
+    bench.session.received(NOW, &refused.to_string()).unwrap();
+
+    let changes = bench.session.take_changes();
+    let second: Value = serde_json::from_str(&bench.session.next_frame().unwrap()).unwrap();
+
+    assert!(matches!(
+        kept_ticket.outcome(),
+        Some(Err(CallError::Refused(problem))) if problem.message == "The disk is full"
+    ));
+    assert!(
+        changes
+            .answers
+            .iter()
+            .any(|answer| answer.call == kept_ticket.id() && answer.problem.is_some())
+    );
+    assert_eq!(second["method"], "server.database.delete_item");
+
+    let mut reply = bench.answer("server.database.delete_item", &second["params"]);
+
+    reply["jsonrpc"] = json!("2.0");
+    reply["id"] = second["id"].clone();
+    bench.session.received(NOW, &reply.to_string()).unwrap();
+    bench.converse();
+
+    assert!(matches!(deleted_ticket.outcome(), Some(Ok(_))));
+    assert_eq!(bench.presets(), []);
+    assert_eq!(kept.borrow()[OURS]["presets"], json!({}));
+}
+
+#[test]
+fn a_setting_press_waiting_when_the_link_drops_is_lost_and_never_sent_again() {
+    let kept = database(json!({OURS: {"presets": {"pla": pla()}}}));
+    let mut bench = Bench::beside(&kept).open();
+
+    let row = PresetRow::all(&bench.session).remove(0);
+    let mut form = PresetForm::of(&bench.session, &row.id, &row.preset);
+
+    form.type_name("PETG".to_owned());
+
+    let keep = form.enter(&bench.session).unwrap();
+    let delete = row.deletion;
+    let question = bench.session.offer(&delete).question().cloned().unwrap();
+
+    let kept_ticket = bench.session.press(NOW, &keep, None).unwrap();
+    let deleted_ticket = bench.session.press(NOW, &delete, Some(&question)).unwrap();
+
+    assert!(bench.session.next_frame().is_some());
+    assert_eq!(bench.session.next_frame(), None);
+
+    bench.session.closed();
+
+    assert!(matches!(kept_ticket.outcome(), Some(Err(CallError::Lost))));
+    assert!(matches!(
+        deleted_ticket.outcome(),
+        Some(Err(CallError::Lost))
+    ));
+
+    bench.asked.clear();
+    bench.session.opened(NOW);
+    bench.converse();
+
+    assert!(
+        !bench
+            .asked
+            .iter()
+            .any(|(method, _)| method == POST || method == "server.database.delete_item")
+    );
+    assert_eq!(bench.presets().len(), 1);
+}
+
+#[test]
+fn a_theme_deleted_before_picking_it_for_all_refuses_the_waiting_pick() {
+    let kept = database(json!({OURS: {"themes": {"nord": nord()}}}));
+    let mut bench = Bench::beside(&kept).open();
+
+    let delete = bench.theme("nord").deletion.unwrap();
+    let question = bench.session.offer(&delete).question().cloned().unwrap();
+    let pick = SettingsDeed::ThemeForAll {
+        id: "nord".to_owned(),
+        name: "Nord".to_owned(),
+    }
+    .action();
+
+    let deleted = bench.session.press(NOW, &delete, Some(&question)).unwrap();
+    let picked = bench.session.press(NOW, &pick, None).unwrap();
+
+    let first: Value = serde_json::from_str(&bench.session.next_frame().unwrap()).unwrap();
+
+    assert_eq!(first["method"], "server.database.delete_item");
+    assert_eq!(bench.session.next_frame(), None);
+
+    let mut reply = bench.answer("server.database.delete_item", &first["params"]);
+
+    reply["jsonrpc"] = json!("2.0");
+    reply["id"] = first["id"].clone();
+    bench.session.received(NOW, &reply.to_string()).unwrap();
+    bench.converse();
+
+    assert!(matches!(deleted.outcome(), Some(Ok(_))));
+    assert!(matches!(picked.outcome(), Some(Err(CallError::Refused(_)))));
+    assert_eq!(bench.writes(), 0);
 }

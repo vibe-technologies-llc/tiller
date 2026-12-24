@@ -8,8 +8,10 @@ use std::{
 };
 
 use futures_util::{SinkExt as _, StreamExt as _};
-use tiller_client::{CallError, Phase, Place, SessionError};
+use serde_json::json;
+use tiller_client::{CallError, Phase, Place, SessionError, TimelapseChoices, TimelapseDeed};
 use tiller_link::{LinkError, Standing, Timing};
+use tiller_protocol::calls::timelapse::TimelapseSettings;
 use tokio::{sync::Notify, time::timeout};
 use tokio_tungstenite::tungstenite::Message;
 
@@ -336,4 +338,119 @@ async fn a_link_that_is_dropped_lets_go_of_the_server() {
 
     while let Some(Ok(_)) = timeout(PATIENCE, client.socket.next()).await.unwrap() {}
     while timeout(PATIENCE, updates.next()).await.unwrap().is_some() {}
+}
+
+#[tokio::test]
+async fn a_render_waiting_for_an_unanswered_setting_ends_with_the_links_silence() {
+    let timing = Timing {
+        ping_after: Duration::from_millis(50),
+        silence: Duration::from_millis(200),
+        first_wait: NEVER,
+        longest_wait: NEVER,
+        ..Timing::default()
+    };
+    let server = PretendServer::start().await;
+
+    let (link, updates) = link_to(server.port, timing);
+
+    let mut client = server.accept().await;
+
+    loop {
+        let request = client.next_request().await;
+        let method = request["method"].as_str().unwrap().to_owned();
+
+        if method == "server.info" {
+            client
+                .say(&json!({
+                    "jsonrpc": "2.0",
+                    "id": request["id"],
+                    "result": {
+                        "klippy_connected": true,
+                        "klippy_state": "ready",
+                        "moonraker_version": "v0.9.3-0",
+                        "components": ["tiller", "timelapse", "webcam"]
+                    }
+                }))
+                .await;
+        } else {
+            client.answer(&request).await;
+        }
+
+        if method == "server.gcode_store" {
+            break;
+        }
+    }
+
+    until(&link, &updates, is_live).await;
+    link.read_timelapse();
+
+    let settings = serde_json::to_value(TimelapseSettings::default()).unwrap();
+
+    loop {
+        let request = client.next_request().await;
+        let method = request["method"].as_str().unwrap().to_owned();
+        let result = match method.as_str() {
+            "machine.timelapse.get_settings" => settings.clone(),
+
+            "tiller.timelapse.status" => json!({
+                "print": "benchy.gcode",
+                "is_recording": false,
+                "frames": 5,
+                "missed_frames": 0,
+                "last_frame": "3/frame000005.jpg",
+                "is_waiting_to_be_rendered": false,
+                "render_progress": null,
+                "trouble": null
+            }),
+
+            "server.webcams.list" => json!({"webcams": []}),
+            _ => json!("ok"),
+        };
+
+        client
+            .say(&json!({"jsonrpc": "2.0", "id": request["id"], "result": result}))
+            .await;
+
+        if method == "server.webcams.list" {
+            break;
+        }
+    }
+
+    until(&link, &updates, |link| {
+        link.read(|session| {
+            TimelapseChoices::of(session).is_some()
+                && session.offer(&TimelapseDeed::Render.into()).is_offered()
+        })
+    })
+    .await;
+
+    let change = link.read(|session| {
+        let choices = TimelapseChoices::of(session).unwrap();
+
+        choices
+            .first
+            .into_iter()
+            .find(|shown| shown.setting == "output_framerate")
+            .unwrap()
+            .at(24.0)
+    });
+
+    let setting = link.press(&change, None).unwrap();
+    let render = link.press(&TimelapseDeed::Render.into(), None).unwrap();
+
+    let asked = client.next_request().await;
+
+    assert_eq!(asked["method"], "machine.timelapse.post_settings");
+
+    until(&link, &updates, is_waiting).await;
+
+    assert!(matches!(link.standing().problem(), Some(LinkError::Silent)));
+    assert!(matches!(setting.outcome(), Some(Err(CallError::Lost))));
+    assert!(matches!(render.outcome(), Some(Err(CallError::Lost))));
+    assert!(
+        !client
+            .frames
+            .iter()
+            .any(|frame| frame.contains("machine.timelapse.render"))
+    );
 }

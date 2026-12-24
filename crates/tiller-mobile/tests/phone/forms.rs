@@ -190,6 +190,58 @@ fn a_preset_is_made_changed_and_removed() {
     });
 }
 
+#[test]
+fn a_preset_kept_and_deleted_at_once_stays_gone() {
+    let bench = Bench::start();
+    let phone = Phone::connected(&bench);
+    let printer = &phone.printer;
+    let kept = |printer: &PrinterConnection, name: &str| {
+        printer
+            .settings()
+            .presets
+            .into_iter()
+            .find(|preset| preset.name == name)
+    };
+
+    phone.sees_in_time(&bench, "that a preset can be made", |printer| {
+        printer.settings().new_preset.refused.is_none()
+    });
+
+    let heater = PrinterPresetText::Heater { heater: 0 };
+
+    for name in ["Test ABS", "Test PLA"] {
+        let form = printer.new_preset();
+
+        form.type_text(PrinterPresetText::Name, name.to_owned());
+        form.type_text(heater, "210".to_owned());
+
+        assert_eq!(form.save(), Some(Pressed::Sent));
+
+        phone.sees_in_time(&bench, "the preset", |printer| {
+            form.shown().is_kept && kept(printer, name).is_some()
+        });
+    }
+
+    let made = kept(printer, "Test PLA").unwrap();
+    let change = printer.change_preset(made.id).unwrap();
+
+    change.type_text(PrinterPresetText::Name, "Test PETG".to_owned());
+
+    assert_eq!(change.save(), Some(Pressed::Sent));
+    assert_eq!(agree(printer, &made.delete.action), Pressed::Sent);
+
+    phone.sees_in_time(&bench, "the preset gone", |printer| {
+        kept(printer, "Test PLA").is_none() && kept(printer, "Test PETG").is_none()
+    });
+
+    let stored = bench.get("/server/database/item?namespace=tiller_settings");
+
+    assert!(stored.contains("Test ABS"), "{stored}");
+    assert!(!stored.contains("Test PETG"), "{stored}");
+    assert!(!stored.contains("Test PLA"), "{stored}");
+    assert_eq!(printer.notices(), Vec::new());
+}
+
 fn colour_of(form: &PrinterThemeForm, group: usize, colour: usize) -> PrinterThemeText {
     form.shown().groups[group].colours[colour].slot
 }
