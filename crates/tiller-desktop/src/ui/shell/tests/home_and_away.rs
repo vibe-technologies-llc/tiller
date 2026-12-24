@@ -232,11 +232,14 @@ fn an_offered_address_is_kept_with_the_printer(cx: &mut TestAppContext) {
     assert!(!bench.shows("offer"));
     assert!(bench.shows("At home"));
 
+    bench.until("the computer is known again by its address", |bench| {
+        bench.saved().contains("d8:3a:dd:00:00:01")
+    });
+
     let saved = bench.saved();
 
     assert!(
         saved.contains("other = \"https://printer.example.com:443\""),
         "{saved}"
     );
-    assert!(saved.contains("d8:3a:dd:00:00:01"), "{saved}");
 }
