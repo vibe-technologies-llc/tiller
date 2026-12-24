@@ -91,8 +91,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   pictures on an iPhone older than that.
 - **[S] The desktop app's cameras elsewhere.** They were seen on Linux alone, with video from VAAPI and x264. **Done when** video from OpenH264
   and from the encoder of a Pi is watched, and the page is seen on Windows and macOS.
-- **[S] The website's mismatch as it loads.** Firefox often logs "Hydration completed but contains mismatches", though the website is not rendered
-  on a server. **Done when** the cause is found and it is gone, or `web.md` says why it means nothing.
 - **[M] WebRTC.** For cameras of streamers that speak nothing else, and for less delay at home. In both. **Done
   when** a pretend streamer's camera is seen.
 - **[S] The settings at a real Moonraker.** Themes, presets and units, and taking over the presets of Mainsail and Fluidd, have only met
@@ -105,8 +103,10 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[M] [needs: Several printers] An assistant at any printer.** An assistant reads and asks only for the printer open in the
   window, since only that one is followed. **Done when** it reads one of two simulated printers while the other is shown, and
   a question about it names it and can be allowed without switching.
-- **[M] Install the website as an app.** A manifest, icons, an offline page. **Done
-  when** a phone opens it from its home screen without a browser bar.
+- **[S] The website on real home screens.** Its manifest, icons and offline page have only met a headless Firefox. Open: whether Android's Chrome
+  installs it over plain `http://` or makes a shortcut that keeps its bar; whether an iPhone's status bar stays readable with a theme unlike the
+  phone's own light or dark; and whether the stop and the bottom bar clear the notch and the home bar both ways up. **Done when**, with the owner present, an
+  iPhone and an Android phone open it from the home screen without a browser bar, at home and behind Cloudflare Access, and `web.md` says what was seen.
 
 ## The phone apps
 
