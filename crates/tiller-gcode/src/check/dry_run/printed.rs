@@ -88,5 +88,5 @@ fn column(at: f64) -> Option<usize> {
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     (-FARTHEST..FARTHEST)
         .contains(&at)
-        .then(|| ((at + FARTHEST) / CELL) as usize)
+        .then_some(((at + FARTHEST) / CELL) as usize)
 }

@@ -67,7 +67,7 @@ impl Fan {
 
 impl Pin {
     pub fn dial(&self) -> Option<Dial> {
-        self.is_pwm.then(|| Dial {
+        self.is_pwm.then_some(Dial {
             value: self.value,
             scale: Scale {
                 lowest: 0.0,

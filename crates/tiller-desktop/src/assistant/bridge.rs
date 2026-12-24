@@ -55,7 +55,7 @@ pub struct Bridge<W> {
 }
 
 pub fn serve(folder: &Path) -> io::Result<()> {
-    Bridge::new(folder, io::stdout()).run(BufReader::new(io::stdin()))
+    Bridge::new(folder, io::stdout()).run(io::stdin().lock())
 }
 
 impl<W> Clone for Out<W> {
