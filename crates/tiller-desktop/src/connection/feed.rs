@@ -1,7 +1,12 @@
 use tiller_client::{Changes, Topic};
 use tiller_protocol::objects;
 
-const MEANT_FOR_EVERY_VIEW: [Topic; 3] = [Topic::Phase, Topic::Klippy, Topic::PrintedFile];
+const MEANT_FOR_EVERY_VIEW: [Topic; 4] = [
+    Topic::Phase,
+    Topic::Klippy,
+    Topic::PrintedFile,
+    Topic::Power,
+];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Feed {

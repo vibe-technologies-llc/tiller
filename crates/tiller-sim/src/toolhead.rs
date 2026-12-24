@@ -58,9 +58,10 @@ impl Default for PressureAdvance {
     }
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct Toolhead {
     commanded: Position,
+    endstops: [f64; 3],
     is_homed: [bool; 3],
     is_enabled: [bool; 4],
     pub limits: Limits,
@@ -69,6 +70,22 @@ pub struct Toolhead {
 }
 
 impl Toolhead {
+    pub fn with_endstops(endstops: [f64; 3]) -> Self {
+        Self {
+            commanded: Position::default(),
+            endstops,
+            is_homed: [false; 3],
+            is_enabled: [false; 4],
+            limits: Limits::default(),
+            pressure_advance: PressureAdvance::default(),
+            motion: Motion::default(),
+        }
+    }
+
+    pub fn endstop(&self, axis: Axis) -> f64 {
+        self.endstops[axis.index()]
+    }
+
     pub fn commanded(&self) -> Position {
         self.commanded
     }
@@ -95,7 +112,7 @@ impl Toolhead {
     }
 
     pub fn is_at_endstop(&self, axis: Axis) -> bool {
-        self.is_homed(axis) && self.motion.position()[axis.index()] <= ENDSTOPS[axis.index()]
+        self.is_homed(axis) && self.motion.position()[axis.index()] <= self.endstop(axis)
     }
 
     pub fn move_to(
@@ -147,7 +164,7 @@ impl Toolhead {
         let index = axis.index();
         let mut found = self.commanded;
 
-        found[index] = ENDSTOPS[index];
+        found[index] = self.endstop(axis);
 
         let speed = HOMING_SPEEDS[index].min(self.limits.max_velocity);
         let seconds = travel(self.commanded, found) / speed + HOMING_RETRACT_SECONDS;

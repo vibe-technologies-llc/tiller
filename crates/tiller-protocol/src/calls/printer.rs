@@ -183,3 +183,32 @@ impl Call for RestartFirmware {
 
     type Reply = Acknowledged;
 }
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+pub struct SaveConfig {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub z_offset: Option<ZReference>,
+}
+
+#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ZReference {
+    Probe,
+    Endstop,
+}
+
+impl SaveConfig {
+    pub fn script(&self) -> &'static str {
+        match self.z_offset {
+            None => "SAVE_CONFIG",
+            Some(ZReference::Probe) => "Z_OFFSET_APPLY_PROBE\nSAVE_CONFIG",
+            Some(ZReference::Endstop) => "Z_OFFSET_APPLY_ENDSTOP\nSAVE_CONFIG",
+        }
+    }
+}
+
+impl Call for SaveConfig {
+    const METHOD: &'static str = "tiller.printer.save_config";
+
+    type Reply = Acknowledged;
+}

@@ -29,7 +29,7 @@ const COMMANDS_WITHOUT_HELP: [&str; 29] = [
     "M73", "M82", "M83", "M84",
 ];
 
-const COMMANDS_WITH_HELP: [(&str, &str); 30] = [
+const COMMANDS_WITH_HELP: [(&str, &str); 31] = [
     ("BED_MESH_CALIBRATE", "Perform Mesh Bed Leveling"),
     (
         "BED_MESH_CLEAR",
@@ -93,6 +93,7 @@ const COMMANDS_WITH_HELP: [(&str, &str); 30] = [
     ),
     ("SET_VELOCITY_LIMIT", "Set printer velocity limits"),
     ("TURN_OFF_HEATERS", "Turn off all heaters"),
+    ("Z_OFFSET_APPLY_ENDSTOP", "Adjust the z endstop_position"),
 ];
 
 fn is_available(name: &str, is_ready: bool, has_loaded: bool) -> bool {
@@ -199,6 +200,7 @@ impl Klippy {
             "SAVE_CONFIG" => self.save_config(job),
             "M18" | "M84" => done(|| self.toolhead.turn_motors_off()),
             "SET_GCODE_OFFSET" => self.set_offset(command),
+            "Z_OFFSET_APPLY_ENDSTOP" => done(|| self.apply_offset_to_the_endstop()),
 
             "SAVE_GCODE_STATE" => {
                 done(|| self.moves.save(command.text("NAME").unwrap_or("default")))

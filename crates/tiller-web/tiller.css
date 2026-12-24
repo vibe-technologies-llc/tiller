@@ -1540,6 +1540,18 @@ button.row:hover {
   white-space: pre-wrap;
 }
 
+.print-afterwards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.print-afterwards > p {
+  margin: 0;
+}
+
 .print-buttons {
   display: flex;
   flex-wrap: wrap;

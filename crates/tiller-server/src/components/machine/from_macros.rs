@@ -16,24 +16,23 @@ pub async fn run(app: &App) -> Infallible {
     let mut shut_down = OfferedToMacros::named(app, SHUT_DOWN);
     let mut reboot = OfferedToMacros::named(app, REBOOT);
     let mut snapshots = app.klippy().watch();
-    let mut put_off = None;
 
     loop {
-        let look_at = look_again(app, &mut put_off).await;
+        let look_at = look_again(app).await;
 
         let action = tokio::select! {
             () = shut_down.is_called() => PowerAction::ShutDown,
             () = reboot.is_called() => PowerAction::Reboot,
-            _ = snapshots.changed(), if put_off.is_some() => continue,
-            () = until(look_at), if put_off.is_some() => continue,
+            _ = snapshots.changed(), if app.put_off().is_any() => continue,
+            () = until(look_at), if app.put_off().is_any() => continue,
         };
 
         tracing::info!(%action, "a macro asked for it");
-        take_up(app, action, &mut put_off).await;
+        take_up(app, action).await;
     }
 }
 
-async fn take_up(app: &App, action: PowerAction, put_off: &mut Option<AfterPrint>) {
+async fn take_up(app: &App, action: PowerAction) {
     if let Err(error) = app.print().catch_up().await {
         return tell_why_not(app, action, &error);
     }
@@ -42,12 +41,12 @@ async fn take_up(app: &App, action: PowerAction, put_off: &mut Option<AfterPrint
 
     match (sight, app.print().current()) {
         (_, None) => {
-            *put_off = None;
+            app.put_off().call_off(app);
             carry_out(app, action).await;
         }
 
         (Sight::Printing(print), Some(_)) => {
-            if put_off.as_ref().is_some_and(|wish| wish.action == action) {
+            if app.put_off().is(action) {
                 return;
             }
 
@@ -56,34 +55,32 @@ async fn take_up(app: &App, action: PowerAction, put_off: &mut Option<AfterPrint
                 print.file
             ));
 
-            *put_off = Some(AfterPrint::new(
-                action,
-                print,
-                Instant::now(),
-                Patience {
-                    for_the_print: app.limits().power_waits_for_a_print,
-                    rest: app.limits().rest_before_power,
-                },
-            ));
+            let patience = Patience {
+                for_the_print: app.limits().power_waits_for_a_print,
+                rest: app.limits().rest_before_power,
+            };
+            let wish = AfterPrint::new(action, print, Instant::now(), patience);
+
+            app.put_off().until_the_print_is_over(app, wish);
         }
 
         (_, Some(print)) => tell_why_not(app, action, &ApiError::PrintIsOn(print)),
     }
 }
 
-async fn look_again(app: &App, put_off: &mut Option<AfterPrint>) -> Option<Instant> {
-    let wish = put_off.as_mut()?;
-    let action = wish.action;
+async fn look_again(app: &App) -> Option<Instant> {
     let sight = app.print().sight();
     let is_a_print_on = app.print().current().is_some();
 
-    match wish.look(&sight, is_a_print_on, Instant::now()) {
+    let (action, step) = app
+        .put_off()
+        .look(app, &sight, is_a_print_on, Instant::now())?;
+
+    match step {
         Step::WaitUntil(moment) => return Some(moment),
         Step::GoAhead => carry_out(app, action).await,
         Step::CallOff(why) => tell_why_not(app, action, &why),
     }
-
-    *put_off = None;
 
     None
 }

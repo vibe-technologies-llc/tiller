@@ -17,10 +17,11 @@ use tiller_protocol::{
         database::{DeleteItem, GetItem, PostItem},
         history::{DeleteJob, GetJob, GetJobTotals, ListJobs},
         machine::GetSystemInfo,
+        power::{CallOffPower, GetWaitingPower, PowerAfterPrint, WaitingPower},
         printer::{
             Acknowledged, CancelPrint, EmergencyStop, GetGcodeHelp, GetPrinterInfo, ListObjects,
             ObjectSelection, PausePrint, PrinterInfo, RestartFirmware, RestartKlipper, ResumePrint,
-            RunGcode, StartPrint, SubscribeObjects,
+            RunGcode, SaveConfig, StartPrint, SubscribeObjects,
         },
         server::{
             GetFileMetadata, GetGcodeStore, GetServerConfig, GetServerInfo, GetTemperatureStore,
@@ -52,6 +53,8 @@ const POLL: Duration = Duration::from_secs(2);
 const LONGEST_STEP: Duration = Duration::from_secs(30);
 const STOP_AS_GCODE: &str = "M112";
 const HISTORY: &str = "history";
+const TILLER: &str = "tiller";
+const KLIPPER_LEFT: &str = "Klippy Disconnected";
 const UNKNOWN_SHAPE: &str = "The server answered in a shape this app does not know.";
 
 const USUAL_OBJECTS: [&str; 16] = [
@@ -381,6 +384,7 @@ impl Session {
         for (id, pending) in self.pending.take_all() {
             match pending {
                 Pending::Caller(caller)
+                | Pending::ConfigSave { caller }
                 | Pending::Deletion { caller, .. }
                 | Pending::PriceWrite { caller, .. } => {
                     self.settle(id, caller, Err(CallError::Lost));
@@ -502,6 +506,9 @@ impl Session {
             Order::DeletePrint { id } => self.delete_print(id),
             Order::RestartKlipper => self.call(&RestartKlipper {}),
             Order::RestartFirmware => self.call(&RestartFirmware {}),
+            Order::SaveConfig(save) if self.has_component(TILLER) => self.call(&save),
+            Order::SaveConfig(save) => self.save_by_script(now, save),
+            Order::CallOffPower => self.call(&CallOffPower {}),
         }
     }
 
@@ -552,6 +559,23 @@ impl Session {
         let ticket = self.call(&call)?;
 
         self.note_a_command(now, ticket.id(), &call.script, origin);
+
+        Ok(ticket)
+    }
+
+    fn save_by_script(
+        &mut self,
+        now: Duration,
+        save: SaveConfig,
+    ) -> Result<Ticket<Acknowledged>, SessionError> {
+        let call = RunGcode {
+            script: save.script().to_owned(),
+        };
+        let number = self.send(&call).map_err(SessionError::Unwritable)?;
+        let (ticket, caller) = issue(CallId(number), RunGcode::METHOD);
+
+        self.pending.insert(number, Pending::ConfigSave { caller });
+        self.note_a_command(now, ticket.id(), &call.script, Origin::Pressed);
 
         Ok(ticket)
     }
@@ -739,6 +763,10 @@ impl Session {
                 );
             }
 
+            Some(Pending::ConfigSave { caller }) => {
+                self.settle(id, caller, unless_klipper_left(response.into_result()));
+            }
+
             Some(Pending::Deletion { id: print, caller }) => {
                 let answer = self.print_was_deleted(&print, response.into_result());
 
@@ -837,6 +865,8 @@ impl Session {
                 self.change_prints(|prints| prints.follow_a_file(&change));
             }
 
+            Notification::WaitingPowerChanged { now } => self.set_waiting_power(now.waiting),
+
             Notification::JobQueueChanged { .. }
             | Notification::UserCreated { .. }
             | Notification::ProcStatUpdate { .. }
@@ -922,6 +952,8 @@ impl Session {
                 self.change_prints(|prints| prints.took_the_prices(prices));
                 self.read_the_history();
             }
+
+            Step::WaitingPower => self.took_the_waiting_power(heard::<GetWaitingPower>(answer)),
 
             Step::LogIn => self.took_the_login(heard::<LogIn>(answer)),
             Step::Renew => self.took_a_new_token(heard::<RefreshToken>(answer)),
@@ -1114,6 +1146,10 @@ impl Session {
             self.ask(&GetSystemInfo {}, Step::SystemInfo);
         }
 
+        if self.has_component(TILLER) {
+            self.ask(&GetWaitingPower {}, Step::WaitingPower);
+        }
+
         self.console.store_asked();
         self.ask(
             &GetGcodeStore {
@@ -1161,6 +1197,18 @@ impl Session {
         }
     }
 
+    fn took_the_waiting_power(&mut self, heard: Heard<WaitingPower>) {
+        if let Heard::Told(power) = heard {
+            self.set_waiting_power(power.waiting);
+        }
+    }
+
+    fn set_waiting_power(&mut self, waiting: Option<PowerAfterPrint>) {
+        if self.printer.set_waiting_power(waiting) {
+            self.changes.note(Topic::Power);
+        }
+    }
+
     fn believe_webhooks(&mut self) {
         if let Some(told) = self.printer.webhooks() {
             self.set_klippy(told.state, told.message);
@@ -1195,6 +1243,13 @@ impl Session {
         }
 
         self.set_klippy(KlippyState::Disconnected, String::new());
+    }
+}
+
+fn unless_klipper_left(answer: Result<Value, RpcError>) -> Result<Value, CallError> {
+    match answer {
+        Err(refusal) if refusal.message == KLIPPER_LEFT => Ok(serde_json::json!("ok")),
+        answer => answer.map_err(CallError::Refused),
     }
 }
 

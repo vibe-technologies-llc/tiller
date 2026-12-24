@@ -445,3 +445,36 @@ async fn only_macros_with_literal_variables_can_be_included() {
         assert!(refusal.contains(words), "{refusal}");
     }
 }
+
+#[tokio::test]
+async fn an_offset_applied_to_the_endstop_is_part_of_it_once_the_configuration_is_saved() {
+    let bench = Bench::ready();
+    let mut client = bench.connect().await;
+    let endstop = |bench: &Bench| {
+        object(bench, "configfile")["settings"]["stepper_z"]["position_endstop"].clone()
+    };
+
+    client.script("Z_OFFSET_APPLY_ENDSTOP").await.unwrap();
+
+    assert_eq!(object(&bench, "configfile")["save_config_pending"], false);
+
+    client
+        .script("SET_GCODE_OFFSET Z=-0.05\nZ_OFFSET_APPLY_ENDSTOP")
+        .await
+        .unwrap();
+
+    assert_eq!(
+        object(&bench, "configfile")["save_config_pending_items"],
+        json!({"stepper_z": {"position_endstop": "0.050"}})
+    );
+    assert_eq!(endstop(&bench), 0.0);
+
+    let mut client = save_config(&bench, &mut client).await;
+
+    assert_eq!(endstop(&bench), 0.05);
+    assert_eq!(object(&bench, "gcode_move")["homing_origin"][2], 0.0);
+
+    run(&bench, &mut client, "G28 Z").await.unwrap();
+
+    assert_eq!(object(&bench, "toolhead")["position"][2], 0.05);
+}

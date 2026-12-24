@@ -491,7 +491,7 @@ impl Server {
         self.tell("notify_status_update", &json!([status, 2.0]));
     }
 
-    fn tell(&self, method: &str, params: &Value) {
+    pub fn tell(&self, method: &str, params: &Value) {
         let news = json!({"jsonrpc": "2.0", "method": method, "params": params});
 
         self.news.send(news.to_string()).unwrap();

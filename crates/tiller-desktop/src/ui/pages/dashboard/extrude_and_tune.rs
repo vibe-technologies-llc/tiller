@@ -23,6 +23,8 @@ pub struct ExtrudeAndTuneCard {
     z_offset: Watch<SharedString>,
     offset_steps: StepButtons,
     clear: Entity<ActionButton>,
+    can_be_kept: Watch<bool>,
+    keep: Entity<ActionButton>,
     tunings: Vec<Tuned>,
     #[cfg(test)]
     pub times_drawn: usize,
@@ -58,6 +60,13 @@ impl ExtrudeAndTuneCard {
             clear: cx.new(|cx| {
                 ActionButton::new(controls.clone(), Action::SetZOffset(0.0), Look::Bare, cx)
                     .named("Clear", "Clear the Z offset")
+            }),
+            can_be_kept: Watch::new(connection, Feed::Printer, cx, |session| {
+                session.known().printer.has_an_offset_to_keep()
+            }),
+            keep: cx.new(|cx| {
+                ActionButton::new(controls.clone(), Action::KeepZOffset, Look::Bare, cx)
+                    .named("Keep", "Keep the Z offset")
             }),
             tunings: Tuning::ALL
                 .map(|tuning| Tuned::of(tuning, controls, cx))
@@ -198,7 +207,10 @@ impl Render for ExtrudeAndTuneCard {
                     .when(is_old, |offset| offset.text_color(skin.muted))
                     .child(self.z_offset.get().clone()),
             )
-            .child(self.clear.clone());
+            .child(self.clear.clone())
+            .when(*self.can_be_kept.get(), |offset| {
+                offset.child(self.keep.clone())
+            });
         let z_offset = below(skin).child(offset_now).children(Self::steps(
             "z-offset",
             &self.offset_steps,

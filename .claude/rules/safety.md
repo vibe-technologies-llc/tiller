@@ -11,6 +11,10 @@ A printer is a heater and motors in someone's home. These hold over convenience 
   its service, rolling over Klipper's log, restoring a store, switching off a power device marked `locked_while_printing`. The
   server decides, not the button, through `print().refuse_if_on()`. So is starting
   another print. The emergency stop, cancelling and `FIRMWARE_RESTART` after a shutdown stay allowed.
+- **`SAVE_CONFIG` restarts Klipper, which does so even during a print.** What we build saves only through
+  `tiller.printer.save_config`, in an app `Action::SaveConfig` or `Action::KeepZOffset`. The server refuses it during a print and
+  behind other work, which may be about to start one (server.md). A stock Moonraker is sent the script, so there the app's
+  own refusal is the only guard. What a person types is not looked into.
 - **Klipper itself is asked before anything that a print forbids**, since status is up to a quarter of a second old and a print may have been
   started at the display. One that is gone, or does not answer within `Limits::klipper_says_whether_it_prints`, holds nothing
   up beyond that: what was known before counts, and a restart is the way out. The emergency stop asks nobody.
@@ -23,7 +27,8 @@ A printer is a heater and motors in someone's home. These hold over convenience 
 - **Power asked for by a macro during a print waits for its end**, since a macro at the end of a file runs while Klipper
   still says `printing`. The console says so. It is done once the print is complete, cancelled or reset and
   `Limits::rest_before_power` has passed, in which the last moves are made. Any other print, a failed one, Klipper going away or
-  shutting down, and `Limits::power_waits_for_a_print` call it off. Klipper is asked again right before.
+  shutting down, and `Limits::power_waits_for_a_print` call it off, and so does a person with one press at the print
+  (`tiller.power.call_off`), also in that rest. Klipper is asked again right before.
 - **A restore of the store leaves the apps without a socket for a moment** (server.md), ours for half a second, Mainsail
   for one. That is accepted because a restore is refused during a print, somebody just asked for it, and
   `POST /printer/emergency_stop` is served throughout. What has arrived by then, a stop above all, is still carried out.

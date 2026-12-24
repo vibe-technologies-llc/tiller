@@ -214,6 +214,11 @@ WebSocket upgrades included, in `Cf-Access-Jwt-Assertion`. `docs/remote.md` is t
   it looks at quotes, so control characters are refused. An empty name would shut the printer down.
 - **`printer.gcode.restart` and `printer.gcode.firmware_restart` are ours**, or passing them through would go around
   the refusal. A script a person typed is not looked into, `RESTART` included, nor is what goes over the bridge.
+- **`tiller.printer.save_config` saves the configuration** and refuses during a print. A start that waits in Klipper's queue
+  would be ended by a save behind it, so an empty script goes first: if Klipper has not come to it within
+  `Limits::klipper_gets_to_a_save` the save is refused as busy and never sent, and then the print is asked about again.
+  `z_offset` (`probe` or `endstop`) puts the tuned offset into the configuration first. The script is `SaveConfig::script`,
+  shared with the apps. Every page that saves uses this call.
 - **What Klipper lists and we do not know is passed through**, looked up at each call by a resolver
   (`resolve_at_call_time`), after our own names. Never the three endpoints the link itself depends on, nor a call with
   a `response_template`: both would put strangers' messages into the link.

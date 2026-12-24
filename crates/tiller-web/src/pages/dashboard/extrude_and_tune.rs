@@ -37,6 +37,12 @@ pub fn follow_the_z_offset(link: Link) -> Memo<String> {
     })
 }
 
+pub fn follow_whether_the_z_offset_can_be_kept(link: Link) -> Memo<bool> {
+    link.follow(Feed::Printer, |session| {
+        session.known().printer.has_an_offset_to_keep()
+    })
+}
+
 pub fn follow_the_dial(link: Link, tuning: Tuning) -> Memo<Dial> {
     link.follow(Feed::Printer, move |session| tuning.dial(session))
 }
@@ -73,6 +79,7 @@ fn ZOffset() -> impl IntoView {
     let strides = Strides::of_the_z_offset();
     let chosen = RwSignal::new(strides.usual);
     let shown = follow_the_z_offset(link);
+    let can_be_kept = follow_whether_the_z_offset_can_be_kept(link);
 
     view! {
         <div class="section">
@@ -85,6 +92,14 @@ fn ZOffset() -> impl IntoView {
                     spoken="Clear the Z offset".to_owned()
                     look=Look::Bare
                 />
+                <Show when=move || can_be_kept.get()>
+                    <ActionButton
+                        action=Action::KeepZOffset
+                        label=Signal::stored("Keep".to_owned())
+                        spoken="Keep the Z offset".to_owned()
+                        look=Look::Bare
+                    />
+                </Show>
             </div>
             <Choice
                 label=strides.label

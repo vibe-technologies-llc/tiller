@@ -20,6 +20,7 @@ impl Action {
 
         let script = match self.order(printer)? {
             Order::Gcode(script) | Order::Move { script, .. } => Some(script),
+            Order::SaveConfig(save) => Some(save.script().to_owned()),
             _ => None,
         };
         let (title, words) = self.in_words(printer);

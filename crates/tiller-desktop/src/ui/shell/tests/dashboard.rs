@@ -475,6 +475,64 @@ fn the_z_offset_is_tuned_during_a_print_and_follows_the_printer(cx: &mut TestApp
 }
 
 #[gpui::test]
+fn a_tuned_z_offset_is_kept_after_the_print_and_only_once_it_is_agreed_to(cx: &mut TestAppContext) {
+    let server = Server::start("ready", "printing");
+    let mut bench = Bench::whole_page(cx, &server);
+    let saved = "Z_OFFSET_APPLY_ENDSTOP\nSAVE_CONFIG";
+
+    server.report(&standing_at(100.0));
+    server.report(&json!({
+        "configfile": {"settings": {
+            "stepper_z": {"endstop_pin": "^PA1", "position_endstop": 0.5}
+        }}
+    }));
+    bench.until("the offset is known", |bench| {
+        bench.z_offset() == "0.000 mm"
+    });
+
+    assert!(!bench.shows("Keep the Z offset"));
+
+    server.report(&json!({"gcode_move": {"homing_origin": [0.0, 0.0, -0.05, 0.0]}}));
+    bench.until("the offset can be kept", |bench| {
+        bench.shows("Keep the Z offset")
+    });
+    bench.click("Keep the Z offset");
+
+    assert!(!bench.shows("Keep"));
+
+    server.report(&json!({"print_stats": {"state": "complete"}}));
+    bench.until("the print is over", |bench| bench.shows("Print again"));
+    bench.click("Keep the Z offset");
+
+    assert_eq!(server.heard(saved), 0);
+
+    bench.click("Keep");
+    bench.until("it is saved", |_| server.heard(saved) == 1);
+}
+
+#[gpui::test]
+fn a_shutdown_that_waits_for_the_print_is_called_off_with_one_press(cx: &mut TestAppContext) {
+    let server = Server::start("ready", "printing");
+    let mut bench = Bench::whole_page(cx, &server);
+    let changed = "notify_tiller_power_waiting_changed";
+
+    assert!(!bench.shows("what follows the print"));
+
+    server.tell(
+        changed,
+        &json!([{"waiting": {"change": "shutdown", "filename": "benchy.gcode"}}]),
+    );
+    bench.until("it is shown", |bench| bench.shows("what follows the print"));
+    bench.click("Call it off");
+    bench.until("it is called off", |_| {
+        server.heard("tiller.power.call_off") == 1
+    });
+
+    server.tell(changed, &json!([{"waiting": null}]));
+    bench.until("it is gone", |bench| !bench.shows("what follows the print"));
+}
+
+#[gpui::test]
 fn the_speed_is_sent_when_its_slider_is_let_go(cx: &mut TestAppContext) {
     let server = Server::start("ready", "printing");
     let mut bench = Bench::whole_page(cx, &server);

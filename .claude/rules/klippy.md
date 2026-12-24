@@ -95,7 +95,7 @@ added to the simulator, never mocked in the test.
 - `Simulator::include` takes the text of a file of `[gcode_macro]` sections, there from Klipper's next start on, and
   `tiller-sim --include FILE` does so for a page with many of them. Their variables are real; called, they do nothing,
   as no template engine is here.
-- Only mesh profiles can be pending. The saved ones live as long as the simulator, and the one way `SAVE_CONFIG`
-  fails is a configuration that cannot be written (`Simulator::protect_config`).
+- Only mesh profiles and the Z endstop (`Z_OFFSET_APPLY_ENDSTOP`) can be pending. The saved ones live as long as the
+  simulator, and the one way `SAVE_CONFIG` fails is a configuration that cannot be written (`Simulator::protect_config`).
 - `Simulator::fall_silent` is a Klipper that hangs: its socket stays open and takes in nothing until `speak_again`.
 - `Simulator::install` says which folder and log `info` names; without it they are those of a Raspberry Pi.

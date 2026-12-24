@@ -13,6 +13,7 @@ use crate::{
         history::HistoryChange,
         job_queue::JobQueueChange,
         machine::{ProcStatUpdate, ServiceStates, Throttled},
+        power::WaitingPower,
         webcams::WebcamList,
     },
 };
@@ -35,6 +36,7 @@ pub enum Notification {
     ServiceStateChanged { services: ServiceStates },
     WebcamsChanged { list: WebcamList },
     CamerasChanged { change: CamerasChanged },
+    WaitingPowerChanged { now: WaitingPower },
     AgentEvent { event: AgentEvent },
     AnnouncementsChanged { change: AnnouncementsChanged },
     AnnouncementDismissed { entry: AnnouncementId },
@@ -71,6 +73,7 @@ const CPU_THROTTLED: &str = "notify_cpu_throttled";
 const SERVICE_STATE_CHANGED: &str = "notify_service_state_changed";
 const WEBCAMS_CHANGED: &str = "notify_webcams_changed";
 const CAMERAS_CHANGED: &str = "notify_tiller_cameras_changed";
+const WAITING_POWER_CHANGED: &str = "notify_tiller_power_waiting_changed";
 const AGENT_EVENT: &str = "notify_agent_event";
 const ANNOUNCEMENT_UPDATE: &str = "notify_announcement_update";
 const ANNOUNCEMENT_DISMISSED: &str = "notify_announcement_dismissed";
@@ -136,6 +139,10 @@ impl Notification {
                 change: argument(method, &params, 0)?,
             },
 
+            WAITING_POWER_CHANGED => Self::WaitingPowerChanged {
+                now: argument(method, &params, 0)?,
+            },
+
             AGENT_EVENT => Self::AgentEvent {
                 event: argument(method, &params, 0)?,
             },
@@ -177,6 +184,7 @@ impl Notification {
             Self::ServiceStateChanged { .. } => SERVICE_STATE_CHANGED,
             Self::WebcamsChanged { .. } => WEBCAMS_CHANGED,
             Self::CamerasChanged { .. } => CAMERAS_CHANGED,
+            Self::WaitingPowerChanged { .. } => WAITING_POWER_CHANGED,
             Self::AgentEvent { .. } => AGENT_EVENT,
             Self::AnnouncementsChanged { .. } => ANNOUNCEMENT_UPDATE,
             Self::AnnouncementDismissed { .. } => ANNOUNCEMENT_DISMISSED,
@@ -203,6 +211,7 @@ impl Notification {
             Self::ServiceStateChanged { services } => json!([services]),
             Self::WebcamsChanged { list } => json!([list]),
             Self::CamerasChanged { change } => json!([change]),
+            Self::WaitingPowerChanged { now } => json!([now]),
             Self::AgentEvent { event } => json!([event]),
             Self::AnnouncementsChanged { change } => json!([change]),
 
@@ -237,6 +246,7 @@ fn argument<T: DeserializeOwned>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::calls::power::{PowerAfterPrint, PowerChange};
 
     #[test]
     fn a_notification_survives_the_wire() {
@@ -251,6 +261,17 @@ mod tests {
             },
             Notification::CamerasChanged {
                 change: CamerasChanged::default(),
+            },
+            Notification::WaitingPowerChanged {
+                now: WaitingPower::default(),
+            },
+            Notification::WaitingPowerChanged {
+                now: WaitingPower {
+                    waiting: Some(PowerAfterPrint {
+                        change: PowerChange::Shutdown,
+                        filename: "parts/benchy.gcode".to_owned(),
+                    }),
+                },
             },
             Notification::Unrecognised {
                 method: "notify_timelapse_event".to_owned(),

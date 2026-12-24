@@ -8,6 +8,7 @@ mod names;
 mod parts;
 mod pin;
 mod thermal;
+mod z_reference;
 
 use std::mem;
 
@@ -15,13 +16,14 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 use tiller_protocol::{
     StatusTree,
-    calls::server::FileMetadata,
+    calls::{power::PowerAfterPrint, printer::ZReference, server::FileMetadata},
     objects::{
         self, BedMesh, GcodeMove, Heaters, JobState, MotionReport, PauseResume, Toolhead, Webhooks,
     },
 };
 
 pub(crate) use self::job::{file_name, words_for};
+use self::z_reference::z_reference;
 pub use self::{
     fan::Fan,
     filament::FilamentSensor,
@@ -35,11 +37,14 @@ pub use self::{
 };
 use crate::{Action, Reading, format};
 
+const FINEST_KEPT_OFFSET: f64 = 0.000_5;
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Printer {
     klippy: Klippy,
     status: StatusTree,
     metadata: Option<FileMetadata>,
+    waiting_power: Option<PowerAfterPrint>,
     heaters: Vec<Heater>,
     sensors: Vec<Sensor>,
     fans: Vec<Fan>,
@@ -159,6 +164,14 @@ impl Printer {
         self.gcode_move.homing_origin[2]
     }
 
+    pub fn z_reference(&self) -> Option<ZReference> {
+        z_reference(&self.status)
+    }
+
+    pub fn has_an_offset_to_keep(&self) -> bool {
+        self.z_offset().abs() >= FINEST_KEPT_OFFSET && self.z_reference().is_some()
+    }
+
     pub fn shown_z_offset(&self) -> String {
         if self.has(objects::GCODE_MOVE) {
             format::offset(self.z_offset())
@@ -177,6 +190,10 @@ impl Printer {
 
     pub fn metadata(&self) -> Option<&FileMetadata> {
         self.metadata.as_ref()
+    }
+
+    pub fn waiting_power(&self) -> Option<&PowerAfterPrint> {
+        self.waiting_power.as_ref()
     }
 
     pub fn is_paused(&self) -> bool {
@@ -218,6 +235,13 @@ impl Printer {
     pub(crate) fn set_metadata(&mut self, metadata: Option<FileMetadata>) {
         self.metadata = metadata;
         self.job = Job::read(&self.status, self.metadata.as_ref());
+    }
+
+    pub(crate) fn set_waiting_power(&mut self, waiting: Option<PowerAfterPrint>) -> bool {
+        let is_new = self.waiting_power != waiting;
+
+        self.waiting_power = waiting;
+        is_new
     }
 
     pub(crate) fn forget(&mut self) -> Self {

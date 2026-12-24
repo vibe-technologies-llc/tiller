@@ -69,9 +69,6 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[M] [needs: Settings and themes] The dashboard laid out by its owner.** Which cards, in what order and how wide, and
   temperature presets that set several heaters with one press. In both. **Done when** a card moved and a preset saved in
   one app are there in the other.
-- **[S] [needs: Saving the configuration during a print] Keeping a tuned Z offset.** The offset tuned on the dashboard is lost
-  when Klipper restarts. `Z_OFFSET_APPLY_PROBE` or `Z_OFFSET_APPLY_ENDSTOP` with `SAVE_CONFIG` keeps it. In both. **Done
-  when** an offset tuned in one print is there after a restart.
 - **[S] The console above an iPhone's keyboard.** Safari ignores `interactive-widget`, so the keyboard covers the line until the
   page is scrolled by hand. Follow `visualViewport` in the shell. **Done when** the line and the stop are both in sight over
   the open keyboard of an iPhone.
@@ -203,9 +200,6 @@ what has to land first. Sections are in the order to work through them, and so a
 - **[S] The host on a real computer.** The polkit rule, CAN queries, cameras and a Pi's throttling have only met
   pretenders. **Done when**, with the owner present, an installed `tillerd` restarts Klipper, rolls its log over, reboots and
   lists a CAN board.
-- **[S] Saving the configuration during a print.** `SAVE_CONFIG` restarts Klipper and so ends the print. Klipper
-  does not refuse it, unlike what `safety.md` asks of a restart. **Done when** a page that saves the configuration
-  cannot end a simulated print.
 - **[M] Streamers' cameras where a login is needed.** A path of `[cameras.paths]` takes a one-shot or an access token, but an
   `<img>` at the stored address brings neither, so with forced logins only our own cameras are seen. A camera token (`cameras.md`)
   cannot simply stand in such an address: a relative one may lead to nginx on port 80 rather than to us, which would then read
@@ -215,8 +209,6 @@ what has to land first. Sections are in the order to work through them, and so a
   after a print, on before one, locked while printing. **Done when** a pretend relay follows a simulated print.
 - **[L] Updates.** Klipper and other Git repositories, system packages, tiller itself; shown
   before they are run, rolled back when they fail. **Done when** a repository goes forward and back in a test.
-- **[S] Calling off a macro's shutdown.** One that waits for the end of a print is said in the console, but no app shows it or
-  takes it back. **Done when** a person can call it off with one press.
 - **[S] A home proxy's own certificate authority.** `tiller-link` trusts only the public ones, so a printer behind a
   proxy with a certificate of its owner's making is refused. **Done when** an authority added in an app's settings
   lets that printer in and no other.

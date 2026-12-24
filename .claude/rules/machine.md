@@ -87,6 +87,11 @@ paths:
   whose end is then waited for.
 - **`after_print.rs` decides about what waits for a print's end** (safety.md), without clock or link. One wish waits at a time;
   the last one asked for counts.
+- **`PutOff` holds that wish** for the loop and for `tiller.power.waiting` and `tiller.power.call_off`. It is taken out under its lock before
+  it is carried out, so one that was called off is never done, and calling off what is being done already is an error.
+  `notify_tiller_power_waiting_changed` is sent under the same lock, so the last one heard is what is true.
+- **A `tillerd` run by hand has the real systemd of the computer it is on.** Behind a simulator, never print a file that calls
+  `shutdown_machine` or `reboot_machine`: it would be done. Those are tried in tests, with a pretend one.
 
 ## Load
 

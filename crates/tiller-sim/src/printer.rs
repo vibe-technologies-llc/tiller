@@ -373,7 +373,7 @@ impl SimulatedPrinter {
                 } => self.send_answer(connection, id, outcome),
 
                 Event::Answer { .. } => {}
-                Event::Saved(meshes) => self.plant.saved_meshes = meshes,
+                Event::Saved(saved) => self.plant.saved = saved,
                 Event::Left(departure) => self.leave(departure),
             }
         }

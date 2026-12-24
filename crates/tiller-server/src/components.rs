@@ -20,6 +20,7 @@ use axum::Router;
 use tiller_config::Config;
 
 pub use self::cameras::StreamerError;
+pub(crate) use self::machine::PutOff;
 use crate::{App, Registry, RegistryError, print};
 
 type Registration = fn(&mut Registry) -> Result<(), RegistryError>;

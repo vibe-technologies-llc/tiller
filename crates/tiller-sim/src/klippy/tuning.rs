@@ -1,10 +1,12 @@
+use serde_json::json;
+
 use super::{
     Departure, Event, Klippy,
     jobs::{DONE, Job, Outcome},
 };
 use crate::{
     command::Command,
-    config_file::mesh_section,
+    config_file::{POSITION_OF_THE_ENDSTOP, Z_STEPPER, mesh_section},
     heater::HeaterName,
     led::{CHAIN_COUNT, Color, LED},
     literal::parse_literal,
@@ -12,11 +14,14 @@ use crate::{
         ADAPTIVE_MARGIN, Adaptation, Area, DEFAULT_PROFILE, FEWEST_PROBES, Grid, MESH_MAXIMUM,
         MESH_MINIMUM, Surface,
     },
+    plant::Saved,
+    position::Axis,
     refusal::Refusal,
     toolhead::LONGEST_SMOOTH_TIME,
 };
 
 const FAN_FULL: f64 = 255.0;
+const Z: usize = 2;
 
 impl Klippy {
     pub(super) fn heat(
@@ -283,7 +288,10 @@ impl Klippy {
     }
 
     pub(super) fn save_config(&mut self, job: &mut Job) -> Outcome {
-        if self.mesh.profiles().is_empty() {
+        let way = self.endstops_to_save[Z] - self.toolhead.endstop(Axis::Z);
+        let has_moved_the_endstop = way.abs() > f64::EPSILON;
+
+        if self.mesh.profiles().is_empty() && !has_moved_the_endstop {
             return DONE;
         }
 
@@ -291,8 +299,33 @@ impl Klippy {
             return Err(Refusal::ConfigNotWritten);
         }
 
-        self.events.push(Event::Saved(self.mesh.profiles().clone()));
+        self.events.push(Event::Saved(Saved {
+            meshes: self.mesh.profiles().clone(),
+            endstops: self.endstops_to_save,
+        }));
         self.leave(Departure::Restart, job)
+    }
+
+    pub(super) fn apply_offset_to_the_endstop(&mut self) {
+        let offset = self.moves.now.origin[Z];
+
+        if offset == 0.0 {
+            self.respond_info("Nothing to do: Z Offset is 0");
+            return;
+        }
+
+        let written = format!("{:.3}", self.toolhead.endstop(Axis::Z) - offset);
+
+        self.endstops_to_save[Z] = written.parse().unwrap_or_default();
+        self.config.change().change(
+            Z_STEPPER.to_owned(),
+            Some(json!({POSITION_OF_THE_ENDSTOP: written})),
+        );
+        self.respond_info(&format!(
+            "{Z_STEPPER}: {POSITION_OF_THE_ENDSTOP}: {written}\n\
+             The SAVE_CONFIG command will update the printer config file\n\
+             with the above and restart the printer."
+        ));
     }
 
     pub(super) fn manage_mesh_profile(&mut self, command: &Command) -> Outcome {

@@ -35,6 +35,11 @@ browser has every control someone in the native app has.
 - **`JobCard` is a print as the dashboard shows it**, running or ended, with the one `Deed` that comes next. `Thermal` is a row
   of the temperatures, `ShownTemperature` what changes in it, so that the rows stand still while a reading moves. `Blank`
   words a card with nothing in it.
+- **`JobCard::afterwards` is what a macro asked for after the print**, with the press that calls it off. The session asks for it when
+  it goes live and hears of each change (`Topic::Power`), only where the component `tiller` is.
+- **`Order::SaveConfig` is `tiller.printer.save_config`, or its script where the component `tiller` is missing.** There Klipper going
+  away to restart is the answer, not a failure. `Printer::z_reference` says from Klipper's settings whether the Z offset belongs
+  to the probe or the endstop, as Klipper decides it; where neither is certain, keeping it is not offered.
 - **`Output` is a fan or a pin as a row**, and its `Knob` says what draws it: a slider, a switch, or only what is read, for what
   Klipper drives by itself. `ShownOutput` is what changes in it. A card with nothing in it is left out here, since most
   printers lack one kind or another.

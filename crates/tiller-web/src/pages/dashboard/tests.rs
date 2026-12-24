@@ -9,7 +9,10 @@ use tiller_client::{Action, Axis, JobCard, Lamp, Output, Stride, Strides, Therma
 
 use super::{
     chart::follow_the_curve,
-    extrude_and_tune::{follow_the_dial, follow_the_tuning_refusal, follow_the_z_offset},
+    extrude_and_tune::{
+        follow_the_dial, follow_the_tuning_refusal, follow_the_z_offset,
+        follow_whether_the_z_offset_can_be_kept,
+    },
     lights::{LampHandle, follow_the_light, follow_the_lights_refusal},
     macros::{MacroEntry, follow_the_macros},
     moves::follow_the_axis,
@@ -133,6 +136,75 @@ fn the_print_follows_the_printer() {
 
     assert_eq!(read(|card| card.share.clone()), "50.0 %");
     assert_eq!(read(|card| card.deed.label.clone()), "Resume");
+}
+
+#[test]
+fn a_shutdown_that_waits_is_shown_with_the_print_until_nothing_waits_any_more() {
+    let bench = Bench::with(status());
+    let card = follow_the_print(bench.link);
+    let words = || {
+        card.with_untracked(|card| {
+            let afterwards = card.as_ref()?.afterwards.as_ref()?;
+
+            Some(afterwards.words)
+        })
+    };
+    let hears_that_waiting_is = |waiting: Value| {
+        bench.hear(&json!({
+            "jsonrpc": "2.0",
+            "method": "notify_tiller_power_waiting_changed",
+            "params": [{"waiting": waiting}]
+        }));
+    };
+
+    assert_eq!(words(), None);
+
+    hears_that_waiting_is(json!({"change": "shutdown", "filename": "benchy.gcode"}));
+
+    assert_eq!(words(), Some("The computer switches off after this print"));
+
+    Controls::new(bench.link).press(&Action::CallOffPower, RwSignal::new(None));
+
+    assert_eq!(bench.answer_everything()[0].0, "tiller.power.call_off");
+
+    hears_that_waiting_is(Value::Null);
+
+    assert_eq!(words(), None);
+}
+
+#[test]
+fn a_tuned_z_offset_is_kept_after_the_print_and_only_once_it_is_agreed_to() {
+    let bench = Bench::with(status());
+    let controls = Controls::new(bench.link);
+    let can_be_kept = follow_whether_the_z_offset_can_be_kept(bench.link);
+    let keep = || controls.press(&Action::KeepZOffset, RwSignal::new(None));
+
+    assert!(!can_be_kept.get_untracked());
+
+    bench.report(&json!({
+        "configfile": {"settings": {
+            "stepper_z": {"endstop_pin": "probe:z_virtual_endstop"}
+        }},
+        "gcode_move": {"homing_origin": [0.0, 0.0, -0.05, 0.0]}
+    }));
+    bench.answer_everything();
+    keep();
+
+    assert!(can_be_kept.get_untracked());
+    assert_eq!(controls.question(), None);
+
+    bench.report(&json!({"print_stats": {"state": "complete"}}));
+    bench.answer_everything();
+    keep();
+
+    assert_eq!(bench.answer_everything(), []);
+
+    controls.answer_yes();
+
+    assert_eq!(
+        scripts(&bench.answer_everything()),
+        ["Z_OFFSET_APPLY_PROBE\nSAVE_CONFIG"]
+    );
 }
 
 #[test]

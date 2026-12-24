@@ -18,6 +18,7 @@ pub enum Topic {
     Console,
     Prints,
     Ways,
+    Power,
 }
 
 #[derive(Clone, Debug)]

@@ -135,6 +135,8 @@ async fn a_print_begun_at_the_display_a_moment_ago_refuses_what_would_end_it() {
         &[
             ("printer.restart", json!({})),
             ("printer.firmware_restart", json!({})),
+            ("tiller.printer.save_config", json!({})),
+            ("tiller.printer.save_config", json!({"z_offset": "endstop"})),
             (START, of("klipper")),
             (STOP, of("klipper")),
             (RESTART, of("klipper")),

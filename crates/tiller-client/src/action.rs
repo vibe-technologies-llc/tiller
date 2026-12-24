@@ -6,6 +6,7 @@ use std::fmt;
 
 use tiller_protocol::{
     KlippyState,
+    calls::printer::SaveConfig,
     objects::{self, JobState},
 };
 
@@ -60,6 +61,8 @@ pub enum Action {
     SetFlow(f64),
     SetZOffset(f64),
     AdjustZOffset(f64),
+    KeepZOffset,
+    SaveConfig,
     RunMacro {
         name: String,
         arguments: Vec<MacroArgument>,
@@ -79,6 +82,7 @@ pub enum Action {
     },
     RestartKlipper,
     RestartFirmware,
+    CallOffPower,
 }
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
@@ -110,8 +114,10 @@ pub(crate) enum Order {
     Cancel,
     Start { file: String },
     DeletePrint { id: String },
+    SaveConfig(SaveConfig),
     RestartKlipper,
     RestartFirmware,
+    CallOffPower,
 }
 
 impl Axis {
@@ -172,6 +178,8 @@ impl Action {
             Self::SetFlow(_) => "Set flow".to_owned(),
             Self::SetZOffset(_) => "Set Z offset".to_owned(),
             Self::AdjustZOffset(_) => "Adjust Z offset".to_owned(),
+            Self::KeepZOffset => "Keep Z offset".to_owned(),
+            Self::SaveConfig => "Save configuration".to_owned(),
             Self::RunMacro { name, .. } => name.clone(),
             Self::Pause => "Pause".to_owned(),
             Self::Resume => "Resume".to_owned(),
@@ -181,6 +189,7 @@ impl Action {
             Self::DeletePrint { .. } => "Delete entry".to_owned(),
             Self::RestartKlipper => "Restart Klipper".to_owned(),
             Self::RestartFirmware => "Restart firmware".to_owned(),
+            Self::CallOffPower => "Call it off".to_owned(),
         }
     }
 
@@ -211,6 +220,9 @@ impl Action {
             Self::Cancel => Order::Cancel,
             Self::RestartKlipper => Order::RestartKlipper,
             Self::RestartFirmware => Order::RestartFirmware,
+            Self::CallOffPower => Order::CallOffPower,
+            Self::SaveConfig => Order::SaveConfig(SaveConfig::default()),
+            Self::KeepZOffset => Order::SaveConfig(keep_z_offset(printer)?),
 
             Self::DeletePrint { id, .. } => Order::DeletePrint { id: id.clone() },
 
@@ -297,6 +309,13 @@ impl Action {
             return Ok(());
         }
 
+        if *self == Self::CallOffPower {
+            return printer
+                .waiting_power()
+                .map(|_| ())
+                .ok_or(Reason::NoPowerWaits);
+        }
+
         let may_restart = matches!(self, Self::RestartKlipper | Self::RestartFirmware);
 
         match printer.klippy().state {
@@ -321,7 +340,9 @@ impl Action {
         };
 
         match self {
-            Self::RestartKlipper | Self::RestartFirmware => refuse_if(is_active, Reason::Printing),
+            Self::RestartKlipper | Self::RestartFirmware | Self::SaveConfig | Self::KeepZOffset => {
+                refuse_if(is_active, Reason::Printing)
+            }
 
             Self::Start { .. } => {
                 needs(objects::VIRTUAL_SDCARD)?;
@@ -379,6 +400,7 @@ impl Action {
             }
 
             Self::EmergencyStop
+            | Self::CallOffPower
             | Self::DeletePrint { .. }
             | Self::SetTemperature { .. }
             | Self::SetFan { .. }
@@ -433,6 +455,22 @@ impl Action {
                 "Restart Klipper and its boards?".to_owned(),
                 "Heaters and motors go off, and the printer has to be homed again.",
                 "Restart",
+                "Back",
+            ),
+
+            Self::SaveConfig => (
+                "Save the configuration?".to_owned(),
+                "Klipper restarts to take it up. Heaters and motors go off, and the printer has to be \
+                 homed again.",
+                "Save",
+                "Back",
+            ),
+
+            Self::KeepZOffset => (
+                format!("Keep the Z offset of {}?", printer.shown_z_offset()),
+                "It becomes part of Klipper's configuration, so it reads 0 from then on. Klipper \
+                 restarts for that: heaters and motors go off, and the printer has to be homed again.",
+                "Keep",
                 "Back",
             ),
 
@@ -604,6 +642,20 @@ fn z_offset(printer: &Printer, key: &str, millimetres: f64) -> Result<Order, Rea
     };
 
     Ok(Order::Gcode(script.finish()))
+}
+
+fn keep_z_offset(printer: &Printer) -> Result<SaveConfig, Reason> {
+    let reference = printer
+        .z_reference()
+        .ok_or(Reason::NowhereToKeepTheOffset)?;
+
+    if !printer.has_an_offset_to_keep() {
+        return Err(Reason::NoOffsetToKeep);
+    }
+
+    Ok(SaveConfig {
+        z_offset: Some(reference),
+    })
 }
 
 fn relative_move(

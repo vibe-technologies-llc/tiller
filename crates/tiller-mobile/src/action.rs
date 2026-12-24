@@ -53,6 +53,9 @@ pub enum PrinterAction {
         id: String,
         name: String,
     },
+    KeepZOffset,
+    SaveConfig,
+    CallOffPower,
     RestartKlipper,
     RestartFirmware,
 }
@@ -114,6 +117,9 @@ impl PrinterAction {
             | Self::Start { .. }
             | Self::LeaveOut { .. }
             | Self::DeletePrint { .. }
+            | Self::KeepZOffset
+            | Self::SaveConfig
+            | Self::CallOffPower
             | Self::RestartKlipper
             | Self::RestartFirmware => Vec::new(),
         }
@@ -204,6 +210,9 @@ impl TryFrom<PrinterAction> for Action {
             PrinterAction::Start { file } => Self::Start { file },
             PrinterAction::LeaveOut { part } => Self::ExcludeObject { name: part },
             PrinterAction::DeletePrint { id, name } => Self::DeletePrint { id, name },
+            PrinterAction::KeepZOffset => Self::KeepZOffset,
+            PrinterAction::SaveConfig => Self::SaveConfig,
+            PrinterAction::CallOffPower => Self::CallOffPower,
             PrinterAction::RestartKlipper => Self::RestartKlipper,
             PrinterAction::RestartFirmware => Self::RestartFirmware,
         })
@@ -261,6 +270,9 @@ impl From<Action> for PrinterAction {
             Action::Start { file } => Self::Start { file },
             Action::ExcludeObject { name } => Self::LeaveOut { part: name },
             Action::DeletePrint { id, name } => Self::DeletePrint { id, name },
+            Action::KeepZOffset => Self::KeepZOffset,
+            Action::SaveConfig => Self::SaveConfig,
+            Action::CallOffPower => Self::CallOffPower,
             Action::RestartKlipper => Self::RestartKlipper,
             Action::RestartFirmware => Self::RestartFirmware,
         }
@@ -410,6 +422,9 @@ mod tests {
                 id: "0000A1".into(),
                 name: "a.gcode".into(),
             },
+            PrinterAction::KeepZOffset,
+            PrinterAction::SaveConfig,
+            PrinterAction::CallOffPower,
             PrinterAction::RestartKlipper,
             PrinterAction::RestartFirmware,
         ];

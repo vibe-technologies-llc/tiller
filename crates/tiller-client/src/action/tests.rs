@@ -1,5 +1,8 @@
 use serde_json::{Value, json};
-use tiller_protocol::StatusTree;
+use tiller_protocol::{
+    StatusTree,
+    calls::printer::{SaveConfig, ZReference},
+};
 
 use super::*;
 use crate::{Klippy, LightColor};
@@ -214,9 +217,21 @@ fn every_action() -> Vec<Action> {
         Action::Cancel,
         start("a.gcode"),
         exclude("PART_(1)"),
+        Action::KeepZOffset,
+        Action::SaveConfig,
         Action::RestartKlipper,
         Action::RestartFirmware,
     ]
+}
+
+fn tuned(mut printer: Printer) -> Printer {
+    printer.merge(tree(json!({
+        "configfile": {"settings": {
+            "stepper_z": {"endstop_pin": "^PA1", "position_endstop": 0.5}
+        }},
+        "gcode_move": {"homing_origin": [0.0, 0.0, -0.05, 0.0]}
+    })));
+    printer
 }
 
 #[test]
@@ -539,6 +554,8 @@ fn a_print_decides_what_may_be_pressed() {
 
     for action in [
         start("a.gcode"),
+        Action::KeepZOffset,
+        Action::SaveConfig,
         Action::RestartKlipper,
         Action::RestartFirmware,
     ] {
@@ -572,11 +589,42 @@ fn a_print_decides_what_may_be_pressed() {
 }
 
 #[test]
+fn an_offset_is_kept_where_the_printer_finds_the_bed_and_never_during_a_print() {
+    let keep = Action::KeepZOffset;
+    let idle = tuned(printer());
+    let cleared = json!({"gcode_move": {"homing_origin": [0.0, 0.0, 0.000_4, 0.0]}});
+    let kept = SaveConfig {
+        z_offset: Some(ZReference::Endstop),
+    };
+
+    assert_eq!(keep.order(&idle), Ok(Order::SaveConfig(kept)));
+    assert_eq!(
+        offered(&keep, &idle).question().unwrap().title,
+        "Keep the Z offset of -0.050 mm?"
+    );
+
+    for busy in [printing(), paused()] {
+        let busy = tuned(busy);
+
+        assert_eq!(reason(&keep, &busy), Reason::Printing);
+        assert_eq!(reason(&Action::SaveConfig, &busy), Reason::Printing);
+    }
+
+    let mut at_zero = idle;
+
+    at_zero.merge(tree(cleared));
+
+    assert_eq!(reason(&keep, &at_zero), Reason::NoOffsetToKeep);
+    assert_eq!(reason(&keep, &printer()), Reason::NowhereToKeepTheOffset);
+}
+
+#[test]
 fn what_cannot_be_undone_is_asked_about_by_name() {
     let asked = [
         (Action::Cancel, printing(), "Cancel benchy.gcode?"),
         (exclude("PART_(1)"), printing(), "Leave out PART_(1)?"),
         (Action::RestartKlipper, printer(), "Restart Klipper?"),
+        (Action::SaveConfig, printer(), "Save the configuration?"),
         (
             Action::RestartFirmware,
             printer(),

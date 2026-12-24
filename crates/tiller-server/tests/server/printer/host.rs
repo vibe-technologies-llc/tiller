@@ -605,6 +605,9 @@ async fn a_computer_that_tells_nothing_still_answers_every_reading() {
 }
 
 pub const REBOOT_FROM_A_MACRO: &str = "CALL_REMOTE_METHOD METHOD=reboot_machine";
+const WAITING: &str = "tiller.power.waiting";
+const CALL_OFF: &str = "tiller.power.call_off";
+const POWER_CHANGED: &str = "notify_tiller_power_waiting_changed";
 const PUT_OFF: &str = "// A macro asked to restart this computer. That is done once the print of \
                        end.gcode has ended.";
 
@@ -625,9 +628,15 @@ fn write_a_print_that_ends_in_a_reboot(bench: &Bench) {
 
 async fn printed_until_the_reboot_is_put_off(host: Host) -> (Bench, Client) {
     let bench = bench_on(host).await;
+    let client = print_until_the_reboot_is_put_off(&bench).await;
+
+    (bench, client)
+}
+
+async fn print_until_the_reboot_is_put_off(bench: &Bench) -> Client {
     let mut client = bench.connect().await;
 
-    write_a_print_that_ends_in_a_reboot(&bench);
+    write_a_print_that_ends_in_a_reboot(bench);
     client
         .ask("printer.print.start", json!({"filename": "end.gcode"}))
         .await
@@ -637,7 +646,7 @@ async fn printed_until_the_reboot_is_put_off(host: Host) -> (Bench, Client) {
     bench.advance(60.0);
     hears_line(&mut client, PUT_OFF).await;
 
-    (bench, client)
+    client
 }
 
 #[tokio::test]
@@ -741,6 +750,81 @@ async fn a_stop_calls_off_what_a_macro_put_off() {
     sleep(Duration::from_millis(150)).await;
 
     assert_eq!(computer.done(), Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn what_waits_for_the_end_of_a_print_is_listed_and_never_done_once_it_is_called_off() {
+    let (computer, host) = Computer::build(false);
+    let (bench, mut client) = printed_until_the_reboot_is_put_off(host).await;
+    let nothing = json!({"waiting": null});
+    let waits = json!({"waiting": {"change": "reboot", "filename": "end.gcode"}});
+
+    assert_eq!(client.hears(POWER_CHANGED).await, json!([waits]));
+    assert_eq!(client.ask(WAITING, json!({})).await, Ok(waits.clone()));
+    assert_eq!(
+        bench.get("/tiller/power/waiting").await,
+        (200, json!({"result": waits}))
+    );
+    assert_eq!(client.ask(CALL_OFF, json!({})).await, Ok(json!("ok")));
+    assert_eq!(client.hears(POWER_CHANGED).await, json!([nothing]));
+
+    hears_line(
+        &mut client,
+        "// A macro asked to restart this computer. Somebody called that off.",
+    )
+    .await;
+
+    assert_eq!(client.ask(WAITING, json!({})).await, Ok(nothing));
+    assert_eq!(
+        client.ask(CALL_OFF, json!({})).await,
+        Err((400, "Nothing waits for the end of a print".to_owned()))
+    );
+
+    bench.advance(300.0);
+    bench.sees_job(JobState::Complete).await;
+    sleep(Duration::from_millis(300)).await;
+
+    assert_eq!(computer.done(), Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn it_can_still_be_called_off_in_the_rest_after_the_print() {
+    let (computer, host) = Computer::build(false);
+    let limits = Limits {
+        rest_before_power: Duration::from_secs(1),
+        ..Limits::default()
+    };
+
+    let bench = Bench::start_on(host, Arrival::Ready, limits).await;
+
+    bench.reaches(KlippyState::Ready).await;
+
+    let mut client = print_until_the_reboot_is_put_off(&bench).await;
+
+    bench.advance(300.0);
+    bench.sees_job(JobState::Complete).await;
+
+    assert_eq!(client.ask(CALL_OFF, json!({})).await, Ok(json!("ok")));
+
+    sleep(Duration::from_millis(1200)).await;
+
+    assert_eq!(computer.done(), Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn every_app_hears_that_nothing_waits_any_more_once_it_is_carried_out() {
+    let (computer, host) = Computer::build(false);
+    let (bench, mut client) = printed_until_the_reboot_is_put_off(host).await;
+
+    client.hears(POWER_CHANGED).await;
+    bench.advance(300.0);
+
+    assert_eq!(
+        client.hears(POWER_CHANGED).await,
+        json!([{"waiting": null}])
+    );
+
+    computer.does("restart this computer").await;
 }
 
 #[tokio::test]

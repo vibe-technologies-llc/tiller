@@ -74,7 +74,7 @@ pub use self::{
     hold::Hold,
     icon::Icon,
     in_sight::InSight,
-    job_card::{Deed, Fact, JobCard},
+    job_card::{Afterwards, Deed, Fact, JobCard},
     lamp::{Lamp, ShownLight, Tint},
     likeness::Likeness,
     macro_form::MacroForm,

@@ -52,6 +52,10 @@ impl AfterPrint {
         }
     }
 
+    pub fn file(&self) -> &str {
+        &self.print.file
+    }
+
     pub fn look(&mut self, sight: &Sight, is_a_print_on: bool, now: Instant) -> Step {
         match sight {
             Sight::Printing(reading) => self.follow(reading, now),

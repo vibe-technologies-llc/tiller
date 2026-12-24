@@ -10,12 +10,13 @@ use tiller_protocol::{
     calls::printer::{
         CancelPrint, EmergencyStop, GetGcodeHelp, GetPrinterInfo, ListObjects, PausePrint,
         QueryEndstops, QueryObjects, RestartFirmware, RestartKlipper, ResumePrint, RunGcode,
-        StartPrint, SubscribeObjects,
+        SaveConfig, StartPrint, SubscribeObjects,
     },
 };
+use tokio::time::timeout;
 
 use crate::{
-    ApiError, Context, Registry, RegistryError, Route,
+    ApiError, App, Context, Registry, RegistryError, Route,
     job_queue::{self, Halt},
     klipper::{DONE, ask, or_done, run},
     params::NoParams,
@@ -84,6 +85,11 @@ pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
         firmware_restart,
     )?;
     registry.add(
+        SaveConfig::METHOD,
+        Some(post("/tiller/printer/save_config")),
+        save_config,
+    )?;
+    registry.add(
         "printer.gcode.restart",
         Some(post("/printer/gcode/restart")),
         restart,
@@ -148,6 +154,26 @@ async fn restart(context: Context, _params: NoParams) -> Result<Value, ApiError>
 
 async fn firmware_restart(context: Context, _params: NoParams) -> Result<Value, ApiError> {
     leave(&context, "FIRMWARE_RESTART").await
+}
+
+async fn save_config(context: Context, save: SaveConfig) -> Result<Value, ApiError> {
+    context.app.print().refuse_if_on().await?;
+    refuse_if_busy(&context.app).await?;
+
+    leave(&context, save.script()).await
+}
+
+async fn refuse_if_busy(app: &App) -> Result<(), ApiError> {
+    let nothing = Map::from_iter([("script".to_owned(), json!(""))]);
+    let whatever_was_sent_before = ask(app, "gcode/script", &nothing);
+
+    timeout(
+        app.limits().klipper_gets_to_a_save,
+        whatever_was_sent_before,
+    )
+    .await
+    .map_err(|_| ApiError::KlipperBusy)?
+    .map(|_| ())
 }
 
 async fn leave(context: &Context, command: &str) -> Result<Value, ApiError> {

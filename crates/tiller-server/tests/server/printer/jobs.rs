@@ -7,11 +7,12 @@ use tiller_server::{CurrentPrint, PrintStage};
 use crate::printer::bench::{Bench, Client};
 
 const START: &str = "printer.print.start";
-const RESTARTS: [&str; 4] = [
+const RESTARTS: [&str; 5] = [
     "printer.restart",
     "printer.firmware_restart",
     "printer.gcode.restart",
     "printer.gcode.firmware_restart",
+    "tiller.printer.save_config",
 ];
 
 async fn starts_and_restarts_are_refused(bench: &Bench, client: &mut Client, words: &str) {
@@ -25,10 +26,10 @@ async fn starts_and_restarts_are_refused(bench: &Bench, client: &mut Client, wor
         );
     }
 
-    assert_eq!(
-        bench.post("/printer/firmware_restart", &json!({})).await.0,
-        400
-    );
+    for path in ["/printer/firmware_restart", "/tiller/printer/save_config"] {
+        assert_eq!(bench.post(path, &json!({})).await.0, 400, "{path}");
+    }
+
     assert_eq!(bench.simulator.scripts(), scripts);
 }
 

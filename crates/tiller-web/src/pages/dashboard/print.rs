@@ -1,5 +1,5 @@
 use leptos::prelude::*;
-use tiller_client::{Action, Blank, JobCard, Tone};
+use tiller_client::{Action, Afterwards, Blank, JobCard, Tone};
 
 use super::OldTag;
 use crate::{
@@ -109,6 +109,7 @@ fn Print(card: Memo<Option<JobCard>>) -> impl IntoView {
                 </div>
             </Show>
             <Facts card />
+            <WhatFollows card />
             <div class="print-buttons">
                 <NextDeed card />
                 <Show when=move || is_running.get()>
@@ -155,6 +156,25 @@ fn Facts(card: Memo<Option<JobCard>>) -> impl IntoView {
                 }
             />
         </dl>
+    }
+}
+
+#[component]
+fn WhatFollows(card: Memo<Option<JobCard>>) -> impl IntoView {
+    let afterwards = Memo::new(move |_| card.with(|card| card.as_ref()?.afterwards.clone()));
+
+    move || {
+        afterwards.get().map(|Afterwards { words, deed }| {
+            view! {
+                <div class="print-afterwards">
+                    <p role="status">{words}</p>
+                    <ActionButton
+                        action=deed.action
+                        label=Signal::stored(deed.label)
+                    />
+                </div>
+            }
+        })
     }
 }
 

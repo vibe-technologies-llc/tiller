@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use tiller_protocol::objects::JobState;
+use tiller_protocol::{calls::power::PowerChange, objects::JobState};
 
 use crate::{
     Action, Job, Layer, Printer, Session, Tone, format, format::UNKNOWN, printer::words_for,
@@ -19,6 +19,7 @@ pub struct JobCard {
     pub left: Option<String>,
     pub facts: Vec<Fact>,
     pub deed: Deed,
+    pub afterwards: Option<Afterwards>,
     pub can_end: bool,
     pub is_old: bool,
 }
@@ -33,6 +34,12 @@ pub struct Fact {
 pub struct Deed {
     pub action: Action,
     pub label: String,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Afterwards {
+    pub words: &'static str,
+    pub deed: Deed,
 }
 
 impl JobCard {
@@ -77,6 +84,10 @@ impl JobCard {
                 facts_of_an_ended_print(job)
             },
             deed: deed(printer),
+            afterwards: printer
+                .waiting_power()
+                .filter(|_| !is_old)
+                .map(|power| afterwards(power.change)),
             can_end: has_a_job,
             is_old,
         })
@@ -107,6 +118,19 @@ fn deed(printer: &Printer) -> Deed {
             file: printer.job().file.clone(),
         },
         label: "Print again".to_owned(),
+    }
+}
+
+fn afterwards(change: PowerChange) -> Afterwards {
+    Afterwards {
+        words: match change {
+            PowerChange::Shutdown => "The computer switches off after this print",
+            PowerChange::Reboot => "The computer restarts after this print",
+        },
+        deed: Deed {
+            label: Action::CallOffPower.label(),
+            action: Action::CallOffPower,
+        },
     }
 }
 

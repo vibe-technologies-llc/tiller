@@ -1,20 +1,25 @@
 mod after_print;
 mod from_macros;
+mod put_off;
 
 use futures_util::future::join;
 use serde::Deserialize;
 use tiller_machine::{PowerAction, RunningKlipper, Service, ServiceAction};
 use tiller_protocol::{
     Call,
-    calls::machine::{
-        CanNodes, GetProcStats, GetSudoInfo, GetSystemInfo, ListSerialDevices, ListUsbDevices,
-        ListVideoDevices, ProcStats, QueryCanNodes, RebootMachine, RestartService, SerialDevices,
-        ShutDownMachine, StartService, StopService, SudoInfo, SystemInfoReply, UsbDevices,
-        VideoDevices,
+    calls::{
+        machine::{
+            CanNodes, GetProcStats, GetSudoInfo, GetSystemInfo, ListSerialDevices, ListUsbDevices,
+            ListVideoDevices, ProcStats, QueryCanNodes, RebootMachine, RestartService,
+            SerialDevices, ShutDownMachine, StartService, StopService, SudoInfo, SystemInfoReply,
+            UsbDevices, VideoDevices,
+        },
+        power::{CallOffPower, GetWaitingPower, WaitingPower},
+        printer::Acknowledged,
     },
 };
 
-pub use self::from_macros::run;
+pub use self::{from_macros::run, put_off::PutOff};
 use super::server::stopped_klipper::somebody_else_decided;
 use crate::{
     ApiError, App, Context, Registry, RegistryError, Route,
@@ -115,7 +120,34 @@ pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
         )?;
     }
 
+    registry.add(
+        GetWaitingPower::METHOD,
+        get("/tiller/power/waiting"),
+        waiting_power,
+    )?;
+    registry.add(
+        CallOffPower::METHOD,
+        Some(Route::post("/tiller/power/call_off")),
+        call_off_power,
+    )?;
+
     Ok(())
+}
+
+async fn waiting_power(context: Context, _params: NoParams) -> Result<WaitingPower, ApiError> {
+    Ok(context.app.put_off().told())
+}
+
+async fn call_off_power(context: Context, _params: NoParams) -> Result<Acknowledged, ApiError> {
+    let app = &context.app;
+    let action = app.put_off().call_off(app).ok_or(ApiError::NoPowerWaits)?;
+
+    tracing::info!(%action, "a client calls off what a macro asked for");
+    app.tell_console(format!(
+        "// A macro asked to {action}. Somebody called that off."
+    ));
+
+    Ok(Acknowledged::Ok)
 }
 
 async fn system_info(context: Context, _params: NoParams) -> Result<SystemInfoReply, ApiError> {

@@ -12,7 +12,7 @@ use crate::{
     agents::Agents,
     cameras::{CameraWork, streamers::refuse_unfit_paths},
     cloudflare::CloudflareDoor,
-    components,
+    components::{self, PutOff},
     data_store::DataStore,
     files::{FileWork, KlippersPlaces},
     gcodes::GcodeWork,
@@ -47,6 +47,7 @@ struct Shared {
     klippy: Klippy,
     print: Arc<PrintWatch>,
     job_queue: JobQueue,
+    put_off: PutOff,
     notices: Notices,
     restart: Restart,
     dropped_last: InUse,
@@ -115,6 +116,7 @@ impl App {
                 limits.queued_jobs,
                 job_queue::jobs_kept_in(&store)?,
             ),
+            put_off: PutOff::default(),
             notices: Notices::open(&store),
             store: StoreWork::new(store, &limits),
             data_store: DataStore::new(&file.config.data_store, limits.stored_line_bytes),
@@ -196,6 +198,10 @@ impl App {
 
     pub(crate) fn job_queue(&self) -> &JobQueue {
         &self.0.job_queue
+    }
+
+    pub(crate) fn put_off(&self) -> &PutOff {
+        &self.0.put_off
     }
 
     pub(crate) fn notices(&self) -> &Notices {

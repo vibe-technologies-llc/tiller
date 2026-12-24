@@ -188,6 +188,10 @@ pub enum ApiError {
     StartCalledOff,
     #[error("Klipper is not ready")]
     KlipperNotReady,
+    #[error("Klipper is busy, so nothing was saved. Try again once it is done")]
+    KlipperBusy,
+    #[error("Nothing waits for the end of a print")]
+    NoPowerWaits,
     #[error("the printer is paused")]
     PrinterIsPaused,
     #[error("Unknown application {0}")]
@@ -282,6 +286,8 @@ impl ApiError {
             | Self::QueuedFileReplaced
             | Self::StartCalledOff
             | Self::PrinterIsPaused
+            | Self::KlipperBusy
+            | Self::NoPowerWaits
             | Self::LogUnknown(_)
             | Self::NoLogFile
             | Self::KlippersServiceUnknown

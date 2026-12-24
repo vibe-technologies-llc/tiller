@@ -3,6 +3,7 @@ use std::time::Duration;
 use crate::{
     include::IncludedMacro,
     mesh::{Profiles, factory_profiles},
+    toolhead::ENDSTOPS,
 };
 
 pub const AMBIENT: f64 = 22.0;
@@ -42,6 +43,12 @@ pub struct Powers {
     pub bed: f64,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct Saved {
+    pub meshes: Profiles,
+    pub endstops: [f64; 3],
+}
+
 #[derive(Clone, Debug)]
 pub struct Plant {
     pub extruder: f64,
@@ -49,7 +56,7 @@ pub struct Plant {
     pub chamber: f64,
     pub has_filament: bool,
     pub is_mcu_halted: bool,
-    pub saved_meshes: Profiles,
+    pub saved: Saved,
     pub is_config_protected: bool,
     pub included: Vec<IncludedMacro>,
 }
@@ -74,7 +81,10 @@ impl Default for Plant {
             chamber: AMBIENT,
             has_filament: true,
             is_mcu_halted: false,
-            saved_meshes: factory_profiles(),
+            saved: Saved {
+                meshes: factory_profiles(),
+                endstops: ENDSTOPS,
+            },
             is_config_protected: false,
             included: Vec::new(),
         }

@@ -7,12 +7,10 @@ use crate::{
     idle::IDLE_TIMEOUT,
     led::{CHAIN_COUNT, LED_OBJECT},
     macros::Macros,
-    mesh::{
-        ADAPTIVE_MARGIN, MESH_MAXIMUM, MESH_MINIMUM, POINTS_BETWEEN_PROBES, PROBES_PER_AXIS,
-        Profiles,
-    },
+    mesh::{ADAPTIVE_MARGIN, MESH_MAXIMUM, MESH_MINIMUM, POINTS_BETWEEN_PROBES, PROBES_PER_AXIS},
+    plant::Saved,
     toolhead::{
-        AXIS_MAXIMUM, AXIS_MINIMUM, ENDSTOPS, HOMING_SPEEDS, MAX_ACCEL, MAX_EXTRUDE_ONLY_DISTANCE,
+        AXIS_MAXIMUM, AXIS_MINIMUM, HOMING_SPEEDS, MAX_ACCEL, MAX_EXTRUDE_ONLY_DISTANCE,
         MAX_EXTRUDE_ONLY_VELOCITY, MAX_VELOCITY, MAX_Z_VELOCITY, MINIMUM_CRUISE_RATIO,
         PRESSURE_ADVANCE, SMOOTH_TIME, SQUARE_CORNER_VELOCITY,
     },
@@ -26,8 +24,8 @@ pub struct ConfigFile {
 }
 
 impl ConfigFile {
-    pub fn new(gcodes: &Path, saved: &Profiles, macros: &Macros) -> Self {
-        let mut sections = sections(gcodes);
+    pub fn new(gcodes: &Path, saved: &Saved, macros: &Macros) -> Self {
+        let mut sections = sections(gcodes, saved.endstops);
 
         for (name, options) in macros.sections() {
             sections.insert(name, options);
@@ -42,7 +40,7 @@ impl ConfigFile {
             .map(|(name, options)| (name.to_lowercase(), options))
             .collect();
 
-        for (profile, surface) in saved {
+        for (profile, surface) in &saved.meshes {
             let name = mesh_section(profile);
 
             settings.insert(name.to_lowercase(), surface.options());
@@ -71,11 +69,14 @@ impl ConfigFile {
     }
 }
 
+pub const Z_STEPPER: &str = "stepper_z";
+pub const POSITION_OF_THE_ENDSTOP: &str = "position_endstop";
+
 pub fn mesh_section(profile: &str) -> String {
     format!("bed_mesh {profile}")
 }
 
-fn sections(gcodes: &Path) -> Map<String, Value> {
+fn sections(gcodes: &Path, endstops: [f64; 3]) -> Map<String, Value> {
     let sections = json!({
         "printer": {
             "kinematics": "corexy",
@@ -86,9 +87,9 @@ fn sections(gcodes: &Path) -> Map<String, Value> {
             "square_corner_velocity": SQUARE_CORNER_VELOCITY
         },
         "mcu": {"serial": "/dev/serial/by-id/usb-Klipper_simulated-if00"},
-        "stepper_x": stepper(0),
-        "stepper_y": stepper(1),
-        "stepper_z": stepper(2),
+        "stepper_x": stepper(0, endstops),
+        "stepper_y": stepper(1, endstops),
+        "stepper_z": stepper(2, endstops),
         "extruder": {
             "nozzle_diameter": 0.4,
             "filament_diameter": 1.75,
@@ -166,11 +167,11 @@ fn sections(gcodes: &Path) -> Map<String, Value> {
     }
 }
 
-fn stepper(axis: usize) -> Value {
+fn stepper(axis: usize, endstops: [f64; 3]) -> Value {
     json!({
         "position_min": AXIS_MINIMUM[axis],
         "position_max": AXIS_MAXIMUM[axis],
-        "position_endstop": ENDSTOPS[axis],
+        "position_endstop": endstops[axis],
         "homing_speed": HOMING_SPEEDS[axis]
     })
 }

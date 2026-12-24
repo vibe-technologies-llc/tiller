@@ -2,7 +2,7 @@ use gpui::{
     AnyElement, Context, Entity, FontWeight, IntoElement, Render, Role, SharedString, Window, div,
     prelude::*, px,
 };
-use tiller_client::{Action, Blank, Fact, JobCard};
+use tiller_client::{Action, Afterwards, Blank, Fact, JobCard};
 
 use super::old_tag;
 use crate::{
@@ -29,6 +29,7 @@ pub struct PrintCard {
     pub picture: Entity<Picture>,
     next: Entity<ActionButton>,
     cancel: Entity<ActionButton>,
+    call_off: Entity<ActionButton>,
     #[cfg(test)]
     pub times_drawn: usize,
 }
@@ -62,6 +63,7 @@ impl PrintCard {
             picture,
             next: button(Action::Pause, Look::Plain, cx),
             cancel: button(Action::Cancel, Look::Danger, cx),
+            call_off: button(Action::CallOffPower, Look::Plain, cx),
             #[cfg(test)]
             times_drawn: 0,
         };
@@ -234,6 +236,19 @@ fn facts(card: &JobCard, skin: Skin) -> AnyElement {
         .into_any_element()
 }
 
+fn what_follows(afterwards: &Afterwards, call_off: Entity<ActionButton>) -> AnyElement {
+    div()
+        .debug_selector(|| "what follows the print".to_owned())
+        .flex()
+        .flex_wrap()
+        .items_center()
+        .justify_between()
+        .gap(px(8.0))
+        .child(div().min_w_0().child(afterwards.words))
+        .child(call_off)
+        .into_any_element()
+}
+
 impl Render for PrintCard {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         #[cfg(test)]
@@ -256,6 +271,9 @@ impl Render for PrintCard {
             .child(self.about(card, skin))
             .when(card.can_end, |view| view.child(progress(card, skin)))
             .child(facts(card, skin))
+            .when_some(card.afterwards.as_ref(), |view, afterwards| {
+                view.child(what_follows(afterwards, self.call_off.clone()))
+            })
             .child(
                 div()
                     .flex()

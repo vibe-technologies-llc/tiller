@@ -9,6 +9,9 @@ pub enum Pending {
         id: String,
         caller: Box<dyn Settle>,
     },
+    ConfigSave {
+        caller: Box<dyn Settle>,
+    },
     PriceWrite {
         takes_away: bool,
         caller: Box<dyn Settle>,
@@ -37,6 +40,7 @@ pub enum Step {
     PrintTotals,
     OnePrint,
     Prices,
+    WaitingPower,
 }
 
 impl Step {
