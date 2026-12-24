@@ -51,7 +51,7 @@ impl Controls {
             .with_untracked(|asked| Some(asked.as_ref()?.question.clone()))
     }
 
-    fn show_what_was_looked_up(self, now: Option<Question>) {
+    pub fn show_what_was_looked_up(self, now: Option<Question>) {
         let shown = self
             .asked
             .get_untracked()

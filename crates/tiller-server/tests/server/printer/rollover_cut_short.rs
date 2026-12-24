@@ -28,6 +28,7 @@ type Meddle = fn(&Computer);
 struct Tillerd {
     runtime: Option<Runtime>,
     address: SocketAddr,
+    app: App,
     stop: Option<oneshot::Sender<()>>,
     ended: JoinHandle<Result<Ended, ServerError>>,
 }
@@ -58,6 +59,14 @@ impl Tillerd {
             .await
             .unwrap()
             .unwrap()
+            .unwrap()
+    }
+
+    async fn owes_a_start(&self) -> bool {
+        self.app
+            .store()
+            .read(|store| Ok(store.stopped_klipper()?.is_some()))
+            .await
             .unwrap()
     }
 
@@ -143,6 +152,7 @@ impl Place {
 
         drop(inside);
 
+        let kept = app.clone();
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
         let listener = listener.into_std().unwrap();
@@ -158,6 +168,7 @@ impl Place {
         Tillerd {
             runtime: Some(runtime),
             address,
+            app: kept,
             stop: Some(stop),
             ended,
         }
@@ -176,6 +187,11 @@ impl Place {
         {
             sleep(BETWEEN_LOOKS).await;
         }
+
+        until("that nothing prints", async || {
+            tillerd.app.print().current().is_none()
+        })
+        .await;
 
         client
             .call(ROLLOVER, json!({"application": "klipper"}))
@@ -205,7 +221,7 @@ impl Place {
         let is_running = async || self.is_answered(&tillerd).await;
 
         until("tillerd", is_running).await;
-        sleep(Duration::from_millis(100)).await;
+        until("the start settled", async || !tillerd.owes_a_start().await).await;
         drop(tillerd);
     }
 

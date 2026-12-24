@@ -225,10 +225,22 @@ fn the_start_of_the_queue_is_asked_about_like_the_start_of_a_print() {
 
     controls.press(&start, sent);
 
-    let question: Question = controls.question().unwrap();
+    let at_first: Question = controls.question().unwrap();
+    let looked_up = bench.answer_everything();
 
-    assert_eq!(question.title, "Print a.gcode?");
-    assert_eq!(bench.answer_everything(), Vec::<String>::new());
+    let known = bench
+        .link
+        .read(|session| session.offer(&start).question().cloned());
+
+    controls.show_what_was_looked_up(known);
+
+    let then = controls.question().unwrap();
+
+    assert_eq!(at_first.title, "Print a.gcode?");
+    assert!(at_first.is_provisional);
+    assert_eq!(looked_up, ["tiller.files.check"]);
+    assert_eq!(then.title, "Print a.gcode?");
+    assert!(!then.is_provisional);
 
     controls.answer_yes();
 

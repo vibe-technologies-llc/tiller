@@ -89,7 +89,7 @@ impl StoreWork {
         )))
     }
 
-    pub(crate) async fn read<T, F>(&self, work: F) -> Result<T, ApiError>
+    pub async fn read<T, F>(&self, work: F) -> Result<T, ApiError>
     where
         T: Send + 'static,
         F: FnOnce(&Store) -> Result<T, ApiError> + Send + 'static,
