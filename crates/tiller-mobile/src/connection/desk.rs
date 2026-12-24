@@ -1,6 +1,7 @@
 use std::{collections::HashMap, time::Duration};
 
-use tiller_client::{Action, CallId, Hold};
+use tiller_client::{Action, CallId, Changes, Hold, LoginWall, Session, Topic};
+use tiller_protocol::objects::{BED_MESH, CONFIGFILE};
 
 use crate::PrinterControl;
 
@@ -8,6 +9,9 @@ use crate::PrinterControl;
 pub struct Desk {
     waiting: HashMap<CallId, Press>,
     held: HashMap<PrinterControl, Held>,
+    ticks: HashMap<Topic, u64>,
+    turns: u64,
+    wall: LoginWall,
 }
 
 pub struct Press {
@@ -22,7 +26,37 @@ struct Held {
 }
 
 impl Desk {
+    pub fn heard(&mut self, changes: &Changes) {
+        for topic in &changes.topics {
+            *self.ticks.entry(*topic).or_default() += 1;
+        }
+
+        if changes.touches(BED_MESH) || changes.touches(CONFIGFILE) {
+            *self.ticks.entry(Topic::Mesh).or_default() += 1;
+        }
+    }
+
+    pub fn look_at_the_wall(&mut self, session: &Session) {
+        self.wall.look(session, None);
+    }
+
+    pub fn wall(&self) -> LoginWall {
+        self.wall
+    }
+
+    pub fn ticks_of(&self, topics: &[Topic]) -> u64 {
+        let ticks = topics.iter().filter_map(|topic| self.ticks.get(topic));
+
+        ticks.sum()
+    }
+
+    pub fn turns(&self) -> u64 {
+        self.turns
+    }
+
     pub fn sent(&mut self, call: CallId, press: Press) {
+        self.turns += 1;
+
         if let Some((control, value)) = press.tuned.clone() {
             let held = Held {
                 hold: Hold::Sent(value),
@@ -37,6 +71,8 @@ impl Desk {
 
     pub fn answered(&mut self, call: CallId, is_done: bool, now: Duration) -> Option<Press> {
         let press = self.waiting.remove(&call)?;
+
+        self.turns += 1;
 
         if let Some(held) = self.held.values_mut().find(|held| held.by == call) {
             if is_done {

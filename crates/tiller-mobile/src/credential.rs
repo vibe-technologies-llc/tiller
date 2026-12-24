@@ -18,6 +18,13 @@ impl PrinterCredential {
     pub fn access_token(token: String) -> Result<Arc<Self>, MobileError> {
         written(&token).map(|token| Arc::new(Self(Credential::AccessToken(token))))
     }
+
+    #[uniffi::constructor]
+    pub fn from_what_was_kept(text: String) -> Result<Arc<Self>, MobileError> {
+        Credential::from_what_was_kept(&text)
+            .map(|credential| Arc::new(Self(credential)))
+            .ok_or(MobileError::SignInNotUnderstood)
+    }
 }
 
 fn written(secret: &str) -> Result<String, MobileError> {

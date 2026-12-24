@@ -304,7 +304,7 @@ browser has every control someone in the native app has.
   "units": {"temperature", "clock", "week"}, "checks": {"switched_off": {"temperatures": true}, "own": {...}}, "dashboard": {...}}`. The checks are `editor.md`'s, and `tillerd` reads them too (`gcode-check.md`). A preset's targets are in °C whatever is shown.
 - **`KeptReading` and `Drawer` in `kept.rs` are how anything of ours is kept there**, the prices too: only what changed is written,
   a value that cannot be read counts as not set, what a newer app added survives, it is read on every connection and when the
-  window or tab comes back, and again after a write of our own. `reads_the_settings` turns it on; the phone apps' core has it off.
+  window or tab comes back, and again after a write of our own. `reads_the_settings` turns it on, in every app, the phones' core too.
   `read_settings` while a reading is under way asks once more after it, since that one may have been answered before the change.
 - **`tillerd` tells of a write to what is kept** (`notify_tiller_settings_changed`, the namespace's name alone), and a session
   that reads the settings reads that drawer again, the prices once they are wanted. The app that wrote is told too. A burst

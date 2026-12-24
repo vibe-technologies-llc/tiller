@@ -1,0 +1,80 @@
+use std::collections::HashMap;
+
+use tiller_client::{Depth, FilePath, FileSearch, Films, Logs, Onlooker, Reach};
+use tiller_link::Link;
+
+use crate::PrinterArea;
+
+#[derive(Clone, Debug)]
+pub struct FolderWish {
+    pub folder: FilePath,
+    pub search: FileSearch,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Wishes {
+    pub files: Option<FolderWish>,
+    pub history: Option<usize>,
+    pub cameras: Option<Onlooker>,
+    pub films: Option<usize>,
+    asked: HashMap<PrinterArea, u64>,
+}
+
+impl Wishes {
+    pub fn ask_for(&mut self, area: PrinterArea) {
+        *self.asked.entry(area).or_default() += 1;
+    }
+
+    pub fn times_asked_for(&self, area: PrinterArea) -> Option<u64> {
+        self.asked.get(&area).copied()
+    }
+
+    pub fn read_again(&self, link: &Link) {
+        if let Some(wish) = &self.files {
+            link.read_files(&wish.folder, wish.search.depth());
+        }
+
+        if self.asked.contains_key(&PrinterArea::Queue) {
+            link.read_queue();
+        }
+
+        if let Some(newest) = self.history {
+            read_the_history(link, newest);
+        }
+
+        if self.cameras.is_some() {
+            link.read_cameras();
+        }
+
+        if self.films.is_some() {
+            read_the_timelapse(link);
+        }
+
+        if self.asked.contains_key(&PrinterArea::Machine) {
+            read_the_machine(link);
+        }
+
+        if self.asked.contains_key(&PrinterArea::Settings) {
+            link.read_settings();
+        }
+    }
+}
+
+pub fn read_the_history(link: &Link, newest: usize) {
+    link.read_prints(Reach::newest(newest));
+    link.read_prices();
+}
+
+pub fn read_the_timelapse(link: &Link) {
+    link.read_timelapse();
+    link.look_into_folder(&Films::folder(), Depth::Here);
+}
+
+pub fn read_the_machine(link: &Link) {
+    link.read_computer();
+    link.read_updates();
+
+    if let Some(folder) = Logs::folder() {
+        link.look_into_folder(&folder, Depth::Here);
+    }
+}

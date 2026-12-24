@@ -4,13 +4,14 @@ use std::{
     time::{Duration, Instant},
 };
 
-use tiller_client::Likeness;
+use tiller_client::{Likeness, Phase, Topic};
 use tiller_link::Standing;
+use tiller_protocol::{KlippyState, objects::JobState};
 
 use super::{bell::Woken, core::Core, view::View};
 use crate::{
     MobileError, PrinterArea, PrinterListener, ShownMacro, ShownMovement, ShownNotice,
-    ShownOutputs, ShownPrint, ShownStanding, ShownTemperatures, shown::ConsoleMark,
+    ShownOutputs, ShownPrint, ShownSignIn, ShownStanding, ShownTemperatures, shown::ConsoleMark,
 };
 
 const THREAD_NAME: &str = "tiller-teller";
@@ -27,6 +28,27 @@ struct Picture {
     console: ConsoleMark,
     notices: Vec<ShownNotice>,
     likeness: Option<Likeness>,
+    sign_in: ShownSignIn,
+    credential: Option<String>,
+    pages: Vec<(PrinterArea, Mark)>,
+}
+
+#[derive(PartialEq)]
+struct Mark {
+    circumstances: Circumstances,
+    topics: u64,
+    wish: u64,
+    of_its_own: u64,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+struct Circumstances {
+    phase: Phase,
+    klippy: KlippyState,
+    job: JobState,
+    is_paused: bool,
+    is_old: bool,
+    turns: u64,
 }
 
 pub fn start(core: Arc<Core>, listener: Box<dyn PrinterListener>) -> Result<(), MobileError> {
@@ -49,10 +71,13 @@ fn tell(core: &Core, listener: &dyn PrinterListener) {
         let until_released = core.let_go_of_what_has_settled();
         let notices = core.notices();
         let likeness = core.likeness();
+        let credential = core.credential().and_then(|kept| kept.to_be_kept());
+        let is_protected = core.address.is_protected_on_the_way();
+        let viewer = core.follow_the_viewer();
 
         let (picture, until_counted) = core.look(|view| {
             (
-                Picture::of(view, notices, likeness),
+                Picture::of(view, notices, likeness, credential, is_protected, viewer),
                 is_counting(view).then_some(A_COUNTDOWNS_STEP),
             )
         });
@@ -77,7 +102,14 @@ fn is_counting(view: &View) -> bool {
 }
 
 impl Picture {
-    fn of(view: &View, notices: Vec<ShownNotice>, likeness: Option<Likeness>) -> Self {
+    fn of(
+        view: &View,
+        notices: Vec<ShownNotice>,
+        likeness: Option<Likeness>,
+        credential: Option<String>,
+        is_protected: bool,
+        viewer: u64,
+    ) -> Self {
         Self {
             standing: ShownStanding::of(view),
             print: ShownPrint::of(view),
@@ -88,6 +120,9 @@ impl Picture {
             console: ConsoleMark::of(view),
             notices,
             likeness,
+            sign_in: ShownSignIn::of(view, is_protected),
+            credential,
+            pages: marks(view, viewer),
         }
     }
 
@@ -133,9 +168,75 @@ impl Picture {
                 PrinterArea::Likeness,
                 differs(|one, other| one.likeness == other.likeness),
             ),
+            (
+                PrinterArea::SignIn,
+                differs(|one, other| one.sign_in == other.sign_in),
+            ),
+            (
+                PrinterArea::Credential,
+                differs(|one, other| one.credential == other.credential),
+            ),
         ]
         .into_iter()
         .filter_map(|(area, has_changed)| has_changed.then_some(area))
+        .chain(self.pages.iter().filter_map(|(area, mark)| {
+            let was = last.and_then(|last| last.pages.iter().find(|(known, _)| known == area));
+
+            was.is_none_or(|(_, known)| known != mark).then_some(*area)
+        }))
         .collect()
     }
+}
+
+fn marks(view: &View, viewer: u64) -> Vec<(PrinterArea, Mark)> {
+    let wishes = view.wishes;
+    let printer = view.printer();
+    let circumstances = Circumstances {
+        phase: view.session.phase(),
+        klippy: printer.klippy().state,
+        job: printer.job().state,
+        is_paused: printer.is_paused(),
+        is_old: view.is_old(),
+        turns: view.desk.turns(),
+    };
+
+    let mark = |area, topics: &[Topic], of_its_own: u64| {
+        wishes.times_asked_for(area).map(|wish| {
+            let mark = Mark {
+                circumstances,
+                topics: view.desk.ticks_of(topics),
+                wish,
+                of_its_own,
+            };
+
+            (area, mark)
+        })
+    };
+
+    [
+        mark(PrinterArea::Files, &[Topic::Files, Topic::Prints], 0),
+        mark(PrinterArea::Queue, &[Topic::Queue], 0),
+        mark(PrinterArea::History, &[Topic::Prints, Topic::Units], 0),
+        mark(PrinterArea::BedMesh, &[Topic::Mesh], 0),
+        mark(PrinterArea::Viewer, &[Topic::Files], viewer),
+        mark(PrinterArea::Cameras, &[Topic::Cameras], 0),
+        mark(PrinterArea::Timelapse, &[Topic::Timelapse, Topic::Files], 0),
+        mark(
+            PrinterArea::Machine,
+            &[
+                Topic::Machine,
+                Topic::Load,
+                Topic::Updates,
+                Topic::UpdateSteps,
+                Topic::Power,
+                Topic::Files,
+            ],
+            0,
+        ),
+        mark(PrinterArea::Settings, &[Topic::Settings, Topic::Units], 0),
+        mark(PrinterArea::TemperatureCurves, &[Topic::Temperatures], 0),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
 }

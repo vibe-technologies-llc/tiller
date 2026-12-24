@@ -1,0 +1,134 @@
+use tiller_client::{
+    Action, BedShape, Flatness, Measuring, MeshBlank, MeshDeed, MeshProfiles, MeshTable, ProbeWay,
+};
+
+use super::common::{ShownBlank, counted, piece};
+use crate::{PrinterProbeWay, ShownButton, ShownTone, connection::View};
+
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct ShownMesh {
+    pub blank: Option<ShownBlank>,
+    pub name: Option<String>,
+    pub is_old: bool,
+    pub columns: Vec<String>,
+    pub total_rows: u32,
+    pub rows: Vec<ShownMeshRow>,
+    pub flatness: Option<ShownFlatness>,
+    pub profiles: Vec<ShownProfile>,
+    pub unsaved: Option<String>,
+    pub save: ShownButton,
+    pub clear: ShownButton,
+    pub measure: Vec<ShownMeasure>,
+    pub progress: Option<ShownProgress>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct ShownMeshRow {
+    pub name: String,
+    pub heights: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct ShownFlatness {
+    pub word: String,
+    pub tone: ShownTone,
+    pub headline: String,
+    pub findings: Vec<String>,
+    pub advice: String,
+    pub rule: String,
+}
+
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct ShownProfile {
+    pub name: String,
+    pub is_loaded: bool,
+    pub range: Option<String>,
+    pub load: ShownButton,
+    pub remove: ShownButton,
+}
+
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct ShownMeasure {
+    pub way: PrinterProbeWay,
+    pub name: String,
+    pub button: ShownButton,
+}
+
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct ShownProgress {
+    pub words: String,
+    pub share: Option<f64>,
+}
+
+impl ShownMesh {
+    pub(crate) fn of(view: &View, first_row: u32, rows: u32) -> Self {
+        let session = view.session;
+        let shape = BedShape::of(session);
+        let table = shape.as_ref().map(MeshTable::of);
+        let profiles = MeshProfiles::of(session);
+        let total = table.as_ref().map_or(0, |table| table.rows.len());
+
+        let measure = ProbeWay::all_of(session.printer())
+            .into_iter()
+            .map(|way| ShownMeasure {
+                way: way.into(),
+                name: way.label().to_owned(),
+                button: view.button(Action::Mesh(MeshDeed::Measure {
+                    profile: MeshDeed::USUAL_PROFILE.to_owned(),
+                    way,
+                })),
+            })
+            .collect();
+
+        Self {
+            blank: MeshBlank::of(session)
+                .map(|blank| ShownBlank::new(blank.title, blank.words, false)),
+            name: shape.as_ref().map(|shape| shape.name.clone()),
+            is_old: shape.as_ref().is_some_and(|shape| shape.is_old),
+            columns: table.as_ref().map_or_default(|table| table.columns.clone()),
+            total_rows: counted(total),
+            rows: table.map_or_default(|table| {
+                table
+                    .rows
+                    .into_iter()
+                    .skip(piece(total, first_row, rows).start)
+                    .take(piece(total, first_row, rows).len())
+                    .map(|row| ShownMeshRow {
+                        name: row.name,
+                        heights: row.heights,
+                    })
+                    .collect()
+            }),
+            flatness: shape
+                .as_ref()
+                .and_then(Flatness::of)
+                .map(|flatness| ShownFlatness {
+                    word: flatness.grade.word().to_owned(),
+                    tone: flatness.grade.tone().into(),
+                    headline: flatness.headline,
+                    findings: flatness.findings,
+                    advice: flatness.advice,
+                    rule: Flatness::RULE.to_owned(),
+                }),
+            profiles: profiles
+                .profiles
+                .into_iter()
+                .map(|profile| ShownProfile {
+                    name: profile.name,
+                    is_loaded: profile.is_loaded,
+                    range: profile.range.map(|(_, words)| words),
+                    load: view.button(profile.load),
+                    remove: view.button(profile.remove),
+                })
+                .collect(),
+            unsaved: profiles.unsaved,
+            save: view.button(Action::SaveConfig),
+            clear: view.button(Action::Mesh(MeshDeed::Clear)),
+            measure,
+            progress: Measuring::of(session).map(|measuring| ShownProgress {
+                words: measuring.words,
+                share: measuring.share,
+            }),
+        }
+    }
+}

@@ -133,6 +133,11 @@ impl Link {
             .change(|session, now| session.sign_in(now, credential));
     }
 
+    pub fn sign_in_at(&self, credential: Credential, source: Option<String>) {
+        self.shared
+            .change(|session, now| session.sign_in_at(now, credential, source));
+    }
+
     pub fn sign_out(&self) -> Result<(), SessionError> {
         self.shared.change(Session::sign_out)
     }

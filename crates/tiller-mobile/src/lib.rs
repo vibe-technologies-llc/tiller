@@ -8,18 +8,35 @@ mod offer;
 mod shown;
 
 pub use self::{
-    action::{PrinterAction, PrinterArgument, PrinterAxis, PrinterColor, PrinterControl},
+    action::{
+        CarriedDeed, PrinterAction, PrinterArgument, PrinterAxis, PrinterCameraDeed, PrinterColor,
+        PrinterControl, PrinterFileWork, PrinterMachineDeed, PrinterMeshDeed, PrinterProbeWay,
+        PrinterQueueWork, PrinterSettingsDeed, PrinterTarget, PrinterTimelapseDeed,
+        PrinterUpdateDeed,
+    },
     connection::PrinterConnection,
     credential::PrinterCredential,
     error::MobileError,
-    listener::{PrinterArea, PrinterListener},
+    listener::{PrinterArea, PrinterListener, PrinterZone},
     number::{ShownScale, TypedNumber, read_number, show_number, step_number, written_number},
     offer::{Pressed, ShownButton, ShownOffer, ShownQuestion},
     shown::{
-        ShownAxis, ShownBanner, ShownChannel, ShownConsole, ShownDial, ShownFan,
-        ShownFilamentSensor, ShownHeater, ShownKind, ShownLight, ShownLine, ShownMacro,
-        ShownMovement, ShownNotice, ShownOutputs, ShownPage, ShownParameter, ShownPart, ShownPin,
-        ShownPrint, ShownSensor, ShownStanding, ShownStep, ShownTemperatures, ShownTone, pages,
+        CurvePoint, PrinterFileDeed, ShownAddress, ShownAxis, ShownBanner, ShownBlank,
+        ShownCameraCard, ShownCameraFeed, ShownCameras, ShownCanBus, ShownChannel,
+        ShownCheckSwitch, ShownCommit, ShownConsole, ShownCurve, ShownCurves, ShownDevice,
+        ShownDeviceGroup, ShownDial, ShownEndstop, ShownEndstops, ShownFact, ShownFan,
+        ShownFilamentSensor, ShownFile, ShownFileDeed, ShownFiles, ShownFilm, ShownFlatness,
+        ShownFolder, ShownHeater, ShownHistory, ShownKind, ShownLegendEntry, ShownLight, ShownLine,
+        ShownLoad, ShownLog, ShownLogs, ShownMachine, ShownMacro, ShownMark, ShownMeasure,
+        ShownMesh, ShownMeshRow, ShownMovement, ShownNote, ShownNotice, ShownOfferedCamera,
+        ShownOpenFile, ShownOutputs, ShownPage, ShownParameter, ShownPart, ShownPastPrint,
+        ShownPin, ShownPowerDevice, ShownPreset, ShownPrint, ShownProfile, ShownProgram,
+        ShownProgress, ShownQueue, ShownQueueDeed, ShownQueueHead, ShownQueued, ShownReading,
+        ShownRendering, ShownSection, ShownSensor, ShownService, ShownSettingKnob, ShownSettings,
+        ShownSignIn, ShownStanding, ShownStep, ShownTemperatures, ShownTheme, ShownTimelapse,
+        ShownTimelapseHead, ShownTimelapseSetting, ShownToSetUp, ShownToken, ShownTone, ShownUnit,
+        ShownUnitChoice, ShownUpdateRun, ShownUpdates, ShownUpdatesHead, ShownViewerBlank,
+        ShownViewerOffer, ShownViewerPage, pages,
     },
 };
 

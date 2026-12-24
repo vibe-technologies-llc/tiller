@@ -2,13 +2,15 @@ mod bell;
 mod clock;
 mod core;
 mod desk;
+mod pages;
 mod run;
 mod teller;
 mod view;
+mod wishes;
 
 use std::sync::Arc;
 
-use tiller_client::{Action, Likeness, Question, SessionOptions};
+use tiller_client::{Likeness, Question, SessionOptions};
 use tiller_link::Address;
 use tiller_protocol::calls::server::ClientKind;
 
@@ -55,6 +57,7 @@ impl PrinterConnection {
             .transpose()?;
         let options = SessionOptions {
             learns_the_ways: true,
+            reads_the_settings: true,
             credential: credential.map(|credential| credential.0.clone()),
             ..SessionOptions::new(CLIENT_NAME, env!("CARGO_PKG_VERSION"), ClientKind::Mobile)
         };
@@ -99,7 +102,7 @@ impl PrinterConnection {
     }
 
     pub fn offer(&self, action: PrinterAction) -> Result<ShownOffer, MobileError> {
-        let action = Action::try_from(action)?;
+        let action = self.core.look(|view| action.into_action(view.session))?;
 
         Ok(ShownOffer::of(action.label(), &self.core.offer(&action)))
     }

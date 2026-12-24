@@ -19,19 +19,23 @@ pub enum TypedNumber {
 
 impl ShownScale {
     pub(crate) fn of(dial: &Dial) -> Self {
+        Self::from_parts(dial.scale, dial.unit)
+    }
+
+    pub(crate) fn from_parts(scale: Scale, unit: &str) -> Self {
         let Scale {
             lowest,
             highest,
             step,
             decimals,
-        } = dial.scale;
+        } = scale;
 
         Self {
             lowest,
             highest,
             step,
             decimals: u8::try_from(decimals).unwrap_or(u8::MAX),
-            unit: dial.unit.to_owned(),
+            unit: unit.to_owned(),
         }
     }
 

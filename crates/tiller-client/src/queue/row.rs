@@ -44,6 +44,10 @@ impl QueueRow {
         }
     }
 
+    pub fn how_many(session: &Session) -> usize {
+        session.queue().rows().len()
+    }
+
     pub fn of_those(
         session: &Session,
         wanted: Range<usize>,

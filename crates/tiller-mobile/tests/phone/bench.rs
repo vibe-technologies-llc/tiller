@@ -1,6 +1,7 @@
 use std::{
     fs,
-    net::SocketAddr,
+    io::{Read, Write},
+    net::{SocketAddr, TcpStream},
     path::Path,
     sync::{
         Arc,
@@ -34,6 +35,7 @@ pub struct Bench {
     address: SocketAddr,
     server: Option<Server>,
     _port_held_while_the_server_is_away: TcpSocket,
+    forces_logins: bool,
     home: TempDir,
     runtime: Runtime,
 }
@@ -50,6 +52,12 @@ pub struct Phone {
 
 struct Telling(Sender<Vec<PrinterArea>>);
 
+pub struct Deaf;
+
+impl PrinterListener for Deaf {
+    fn changed(&self, _: Vec<PrinterArea>) {}
+}
+
 impl PrinterListener for Telling {
     fn changed(&self, areas: Vec<PrinterArea>) {
         let _the_test_may_be_over = self.0.send(areas);
@@ -58,6 +66,10 @@ impl PrinterListener for Telling {
 
 impl Bench {
     pub fn start() -> Self {
+        Self::with_logins(false)
+    }
+
+    pub fn with_logins(forces_logins: bool) -> Self {
         let runtime = Runtime::new().unwrap();
         let home = tempfile::tempdir().unwrap();
         let gcodes = home.path().join("data/gcodes");
@@ -73,7 +85,7 @@ impl Bench {
         let (klipper, server) = runtime.block_on(async {
             let klipper =
                 Simulator::start(home.path().join(KLIPPY), gcodes, Arrival::Ready).unwrap();
-            let server = Server::start(home.path(), address).await;
+            let server = Server::start(home.path(), address, forces_logins).await;
 
             (klipper, server)
         });
@@ -83,6 +95,7 @@ impl Bench {
             address,
             server: Some(server),
             _port_held_while_the_server_is_away: port,
+            forces_logins,
             home,
             runtime,
         }
@@ -124,6 +137,26 @@ impl Bench {
         .unwrap()
     }
 
+    pub fn add_user(&self, name: &str, password: &str) {
+        let body = serde_json::json!({"username": name, "password": password}).to_string();
+        let mut stream = TcpStream::connect(self.address).unwrap();
+
+        write!(
+            stream,
+            "POST /access/user HTTP/1.1\r\nHost: {}\r\nContent-Type: application/json\r\n\
+             Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            self.address,
+            body.len()
+        )
+        .unwrap();
+
+        let mut answer = String::new();
+
+        stream.read_to_string(&mut answer).unwrap();
+
+        assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
+    }
+
     pub fn server_leaves(&mut self) {
         let Server { stop, serving } = self.server.take().unwrap();
 
@@ -136,11 +169,24 @@ impl Bench {
     }
 
     pub fn server_returns(&mut self) {
-        let server = self
-            .runtime
-            .block_on(Server::start(self.home.path(), self.address));
+        let server = self.runtime.block_on(Server::start(
+            self.home.path(),
+            self.address,
+            self.forces_logins,
+        ));
 
         self.server = Some(server);
+    }
+
+    pub fn until(&self, what: &str, holds: impl Fn() -> bool) {
+        let end = Instant::now() + PATIENCE;
+
+        while !holds() {
+            assert!(Instant::now() < end, "never came: {what}");
+
+            self.klipper.advance(SIMULATED_STEP).unwrap();
+            std::thread::sleep(A_MOMENT);
+        }
     }
 
     pub fn klipper_hears(&self, script: &str) {
@@ -172,12 +218,13 @@ impl Bench {
 }
 
 impl Server {
-    async fn start(home: &Path, address: SocketAddr) -> Self {
+    async fn start(home: &Path, address: SocketAddr, forces_logins: bool) -> Self {
         let mut config = Config::default();
 
         config.files.data = Some(home.join("data"));
         config.files.klipper = Some(home.join("klipper"));
         config.klippy.socket = Some(home.join(KLIPPY));
+        config.access.force_logins = forces_logins;
 
         let app = timeout(PATIENCE, async {
             loop {

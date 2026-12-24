@@ -1,5 +1,21 @@
-use tiller_client::{Action, Axis, Channel, Homing, LightColor, MacroArgument};
+mod carried;
+mod extras;
+mod files;
+mod machine;
+mod mesh;
+mod queue;
 
+use tiller_client::{Action, Axis, Channel, Homing, LightColor, MacroArgument, Session};
+
+pub(crate) use self::files::file_path;
+pub use self::{
+    carried::CarriedDeed,
+    extras::{PrinterCameraDeed, PrinterSettingsDeed, PrinterTarget, PrinterTimelapseDeed},
+    files::PrinterFileWork,
+    machine::{PrinterMachineDeed, PrinterUpdateDeed},
+    mesh::{PrinterMeshDeed, PrinterProbeWay},
+    queue::PrinterQueueWork,
+};
 use crate::MobileError;
 
 const PERCENT: f64 = 100.0;
@@ -59,34 +75,35 @@ pub enum PrinterAction {
     RestartKlipper,
     RestartFirmware,
     Files {
-        label: String,
+        work: PrinterFileWork,
     },
     Queue {
-        label: String,
+        work: PrinterQueueWork,
     },
     Mesh {
-        label: String,
+        deed: PrinterMeshDeed,
     },
     SetUp {
         label: String,
     },
     Machine {
-        label: String,
+        deed: PrinterMachineDeed,
     },
     Timelapse {
-        label: String,
+        deed: PrinterTimelapseDeed,
     },
     Camera {
-        label: String,
+        deed: PrinterCameraDeed,
     },
     Heat {
-        label: String,
+        name: String,
+        targets: Vec<PrinterTarget>,
     },
     Settings {
-        label: String,
+        deed: PrinterSettingsDeed,
     },
     Update {
-        label: String,
+        deed: PrinterUpdateDeed,
     },
 }
 
@@ -124,7 +141,10 @@ pub struct PrinterColor {
 impl PrinterAction {
     fn numbers(&self) -> Vec<f64> {
         match self {
-            Self::Tune { value, .. } => vec![*value],
+            Self::Tune { value, .. }
+            | Self::Timelapse {
+                deed: PrinterTimelapseDeed::SetNumber { value, .. },
+            } => vec![*value],
             Self::AdjustZOffset { millimetres } => vec![*millimetres],
 
             Self::Jog {
@@ -136,6 +156,8 @@ impl PrinterAction {
             Self::SetLight { color, .. } => {
                 vec![color.red, color.green, color.blue, color.white]
             }
+
+            Self::Heat { targets, .. } => targets.iter().map(|target| target.celsius).collect(),
 
             Self::EmergencyStop
             | Self::HomeAll
@@ -159,7 +181,6 @@ impl PrinterAction {
             | Self::Machine { .. }
             | Self::Timelapse { .. }
             | Self::Camera { .. }
-            | Self::Heat { .. }
             | Self::Settings { .. }
             | Self::Update { .. } => Vec::new(),
         }
@@ -205,80 +226,64 @@ impl PrinterControl {
     }
 }
 
-impl TryFrom<PrinterAction> for Action {
-    type Error = MobileError;
-
-    fn try_from(action: PrinterAction) -> Result<Self, MobileError> {
-        if !action.numbers().into_iter().all(f64::is_finite) {
+impl PrinterAction {
+    pub(crate) fn into_action(self, session: &Session) -> Result<Action, MobileError> {
+        if !self.numbers().into_iter().all(f64::is_finite) {
             return Err(MobileError::NotANumber);
         }
 
-        Ok(match action {
-            PrinterAction::EmergencyStop => Self::EmergencyStop,
-            PrinterAction::Tune { control, value } => control.turned_to(value),
-            PrinterAction::AdjustZOffset { millimetres } => Self::AdjustZOffset(millimetres),
-            PrinterAction::HomeAll => Self::Home(Homing::All),
-            PrinterAction::Home { axis } => Self::Home(Homing::One(axis.into())),
+        Ok(match self {
+            Self::EmergencyStop => Action::EmergencyStop,
+            Self::Tune { control, value } => control.turned_to(value),
+            Self::AdjustZOffset { millimetres } => Action::AdjustZOffset(millimetres),
+            Self::HomeAll => Action::Home(Homing::All),
+            Self::Home { axis } => Action::Home(Homing::One(axis.into())),
 
-            PrinterAction::Jog {
+            Self::Jog {
                 axis,
                 millimetres,
                 speed,
-            } => Self::Jog {
+            } => Action::Jog {
                 axis: axis.into(),
                 millimetres,
                 speed,
             },
 
-            PrinterAction::Extrude { millimetres, speed } => Self::Extrude { millimetres, speed },
-            PrinterAction::Retract { millimetres, speed } => Self::Retract { millimetres, speed },
+            Self::Extrude { millimetres, speed } => Action::Extrude { millimetres, speed },
+            Self::Retract { millimetres, speed } => Action::Retract { millimetres, speed },
 
-            PrinterAction::SetLight { id, led, color } => Self::SetLight {
+            Self::SetLight { id, led, color } => Action::SetLight {
                 object: id,
                 led: led.map(|led| usize::try_from(led).unwrap_or(usize::MAX)),
                 color: color.into(),
             },
 
-            PrinterAction::RunMacro { name, arguments } => Self::RunMacro {
+            Self::RunMacro { name, arguments } => Action::RunMacro {
                 name,
                 arguments: arguments.into_iter().map(Into::into).collect(),
             },
 
-            PrinterAction::Pause => Self::Pause,
-            PrinterAction::Resume => Self::Resume,
-            PrinterAction::Cancel => Self::Cancel,
-            PrinterAction::Start { file } => Self::Start { file },
-            PrinterAction::LeaveOut { part } => Self::ExcludeObject { name: part },
-            PrinterAction::DeletePrint { id, name } => Self::DeletePrint { id, name },
-            PrinterAction::KeepZOffset => Self::KeepZOffset,
-            PrinterAction::SaveConfig => Self::SaveConfig,
-            PrinterAction::CallOffPower => Self::CallOffPower,
-            PrinterAction::RestartKlipper => Self::RestartKlipper,
-            PrinterAction::RestartFirmware => Self::RestartFirmware,
-            PrinterAction::Files { label } => return Err(MobileError::FilesNotBuilt { label }),
-            PrinterAction::Queue { label } => return Err(MobileError::QueueNotBuilt { label }),
-            PrinterAction::Mesh { label } => return Err(MobileError::MeshNotBuilt { label }),
-            PrinterAction::SetUp { label } => return Err(MobileError::SetupNotBuilt { label }),
-
-            PrinterAction::Machine { label } => {
-                return Err(MobileError::MachineNotBuilt { label });
-            }
-
-            PrinterAction::Timelapse { label } => {
-                return Err(MobileError::TimelapseNotBuilt { label });
-            }
-
-            PrinterAction::Camera { label } => {
-                return Err(MobileError::CamerasNotBuilt { label });
-            }
-
-            PrinterAction::Heat { label } => return Err(MobileError::PresetsNotBuilt { label }),
-
-            PrinterAction::Settings { label } => {
-                return Err(MobileError::SettingsNotBuilt { label });
-            }
-
-            PrinterAction::Update { label } => return Err(MobileError::UpdatesNotBuilt { label }),
+            Self::Pause => Action::Pause,
+            Self::Resume => Action::Resume,
+            Self::Cancel => Action::Cancel,
+            Self::Start { file } => Action::Start { file },
+            Self::LeaveOut { part } => Action::ExcludeObject { name: part },
+            Self::DeletePrint { id, name } => Action::DeletePrint { id, name },
+            Self::KeepZOffset => Action::KeepZOffset,
+            Self::SaveConfig => Action::SaveConfig,
+            Self::CallOffPower => Action::CallOffPower,
+            Self::RestartKlipper => Action::RestartKlipper,
+            Self::RestartFirmware => Action::RestartFirmware,
+            Self::Files { work } => return work.action(session),
+            Self::Queue { work } => Action::Queue(work.into()),
+            Self::Mesh { deed } => Action::Mesh(deed.into()),
+            Self::SetUp { label } => return Err(MobileError::SetupNotBuilt { label }),
+            Self::Machine { deed } => Action::Machine(deed.into()),
+            Self::Timelapse { deed } => return deed.action(session),
+            Self::Camera { deed } => deed.action(),
+            Self::Heat { name, targets } => extras::heat(&name, &targets),
+            Self::Settings { deed } => deed.action(),
+            Self::Update { deed } => Action::Update(deed.into()),
         })
     }
 }
@@ -339,40 +344,29 @@ impl From<Action> for PrinterAction {
             Action::CallOffPower => Self::CallOffPower,
             Action::RestartKlipper => Self::RestartKlipper,
             Action::RestartFirmware => Self::RestartFirmware,
-            Action::Files(work) => Self::Files {
-                label: Action::Files(work).label(),
-            },
-            Action::Queue(work) => Self::Queue {
-                label: Action::Queue(work).label(),
-            },
-            Action::Mesh(deed) => Self::Mesh {
-                label: Action::Mesh(deed).label(),
-            },
+            Action::Files(work) => Self::Files { work: work.into() },
+            Action::Queue(work) => Self::Queue { work: work.into() },
+            Action::Mesh(deed) => Self::Mesh { deed: deed.into() },
+
             Action::SetUp(work) => Self::SetUp {
                 label: Action::SetUp(work).label(),
             },
 
-            Action::Machine(deed) => Self::Machine {
-                label: deed.label(),
+            Action::Machine(deed) => Self::Machine { deed: deed.into() },
+            Action::Timelapse(deed) => Self::Timelapse { deed: deed.into() },
+            Action::Camera(deed) => Self::Camera { deed: deed.into() },
+
+            Action::Heat(preset) => Self::Heat {
+                name: preset.name,
+                targets: preset
+                    .targets
+                    .into_iter()
+                    .map(|(object, celsius)| PrinterTarget { object, celsius })
+                    .collect(),
             },
 
-            Action::Timelapse(deed) => Self::Timelapse {
-                label: Action::Timelapse(deed).label(),
-            },
-
-            Action::Camera(deed) => Self::Camera {
-                label: deed.label().to_owned(),
-            },
-
-            Action::Heat(preset) => Self::Heat { label: preset.name },
-
-            Action::Settings(deed) => Self::Settings {
-                label: deed.label(),
-            },
-
-            Action::Update(deed) => Self::Update {
-                label: deed.label(),
-            },
+            Action::Settings(deed) => Self::Settings { deed: deed.into() },
+            Action::Update(deed) => Self::Update { deed: deed.into() },
         }
     }
 }
@@ -437,8 +431,9 @@ impl From<LightColor> for PrinterColor {
 mod tests {
     use tiller_client::{
         CameraDeed, Clock, FilePath, FileWork, MachineDeed, MeshDeed, Preset, QueueWork,
-        SettingsDeed, SetupWork, TimelapseDeed, UnitChoice, UpdateDeed,
+        SessionOptions, SettingsDeed, SetupWork, TimelapseDeed, UnitChoice, UpdateDeed,
     };
+    use tiller_protocol::calls::server::ClientKind;
 
     use super::*;
 
@@ -488,10 +483,12 @@ mod tests {
 
     #[test]
     fn what_is_not_a_number_never_becomes_an_action() {
+        let session = Session::new(SessionOptions::new("tiller", "1", ClientKind::Mobile));
+
         for action in NO_NUMBERS.into_iter().flat_map(with_numbers) {
             assert!(
                 matches!(
-                    Action::try_from(action.clone()),
+                    action.clone().into_action(&session),
                     Err(MobileError::NotANumber)
                 ),
                 "{action:?}"
@@ -532,113 +529,67 @@ mod tests {
             PrinterAction::RestartFirmware,
         ];
 
+        let session = Session::new(SessionOptions::new("tiller", "1", ClientKind::Mobile));
+
         for action in plain.into_iter().chain(with_numbers(50.0)) {
-            let there = Action::try_from(action.clone()).unwrap();
+            let there = action.clone().into_action(&session).unwrap();
 
             assert_eq!(PrinterAction::from(there), action);
         }
     }
 
     #[test]
-    fn work_on_files_says_that_the_phones_have_no_page_for_it() {
-        let folder = FileWork::NewFolder {
-            folder: FilePath::gcodes(),
-            name: "parts".into(),
-        };
-
-        let action = PrinterAction::from(Action::Files(folder));
-
-        assert!(matches!(
-            Action::try_from(action),
-            Err(MobileError::FilesNotBuilt { .. })
-        ));
-    }
-
-    #[test]
-    fn work_on_the_queue_says_that_the_phones_have_no_page_for_it() {
-        let action = PrinterAction::from(Action::Queue(QueueWork::Start));
-
-        assert!(matches!(
-            Action::try_from(action),
-            Err(MobileError::QueueNotBuilt { .. })
-        ));
-    }
-
-    #[test]
-    fn a_deed_of_the_bed_mesh_says_that_the_phones_have_no_page_for_it() {
-        let action = PrinterAction::from(Action::Mesh(MeshDeed::Clear));
-
-        assert!(matches!(
-            Action::try_from(action),
-            Err(MobileError::MeshNotBuilt { .. })
-        ));
-    }
-
-    #[test]
-    fn setting_up_klipper_says_that_the_phones_have_no_page_for_it() {
-        let action = PrinterAction::from(Action::SetUp(SetupWork::default()));
-
-        assert!(matches!(
-            Action::try_from(action),
-            Err(MobileError::SetupNotBuilt { .. })
-        ));
-    }
-
-    #[test]
-    fn a_deed_of_the_machine_says_that_the_phones_have_no_page_for_it() {
-        let action = PrinterAction::from(MachineDeed::Reboot.action());
-
-        assert!(matches!(
-            Action::try_from(action),
-            Err(MobileError::MachineNotBuilt { .. })
-        ));
-    }
-
-    #[test]
-    fn a_deed_of_the_time_lapse_says_that_the_phones_have_no_page_for_it() {
-        let action = PrinterAction::from(Action::Timelapse(TimelapseDeed::Render));
-
-        assert!(matches!(
-            Action::try_from(action),
-            Err(MobileError::TimelapseNotBuilt { .. })
-        ));
-    }
-
-    #[test]
-    fn a_deed_of_the_cameras_says_that_the_phones_have_no_page_for_it() {
-        let action = PrinterAction::from(Action::Camera(CameraDeed::Keep));
-
-        assert!(matches!(
-            Action::try_from(action),
-            Err(MobileError::CamerasNotBuilt { .. })
-        ));
-    }
-
-    #[test]
-    fn an_update_says_that_the_phones_have_no_page_for_it() {
-        let action = PrinterAction::from(Action::Update(UpdateDeed::Everything));
-
-        assert!(matches!(
-            Action::try_from(action),
-            Err(MobileError::UpdatesNotBuilt { .. })
-        ));
-    }
-
-    #[test]
-    fn presets_and_settings_say_that_the_phones_have_no_page_for_them() {
+    fn every_deed_of_a_page_comes_back_from_a_button_as_it_went_out() {
+        let session = Session::new(SessionOptions::new("tiller", "1", ClientKind::Mobile));
         let preset = Preset {
             name: "PLA".to_owned(),
             targets: [("extruder".to_owned(), 210.0)].into(),
         };
         let clock = SettingsDeed::Measure(UnitChoice::Clock(Clock::TwelveHours));
 
+        let actions = [
+            Action::Files(FileWork::NewFolder {
+                folder: FilePath::gcodes(),
+                name: "parts".into(),
+            }),
+            Action::Queue(QueueWork::Start),
+            Action::Mesh(MeshDeed::Clear),
+            MachineDeed::Reboot.action(),
+            Action::Timelapse(TimelapseDeed::Render),
+            Action::Camera(CameraDeed::Keep),
+            Action::Update(UpdateDeed::Everything),
+            Action::Heat(preset),
+            clock.action(),
+        ];
+
+        for action in actions {
+            let there = PrinterAction::from(action.clone()).into_action(&session);
+
+            assert_eq!(there.unwrap(), action);
+        }
+    }
+
+    #[test]
+    fn a_path_that_leads_out_of_its_root_is_no_work() {
+        let session = Session::new(SessionOptions::new("tiller", "1", ClientKind::Mobile));
+        let work = PrinterFileWork::Delete {
+            items: vec!["gcodes/../secret".to_owned()],
+        };
+
         assert!(matches!(
-            Action::try_from(PrinterAction::from(Action::Heat(preset))),
-            Err(MobileError::PresetsNotBuilt { .. })
+            PrinterAction::Files { work }.into_action(&session),
+            Err(MobileError::NotAPath)
         ));
+    }
+
+    #[test]
+    fn setting_up_klipper_says_that_the_phones_have_no_page_for_it() {
+        let session = Session::new(SessionOptions::new("tiller", "1", ClientKind::Mobile));
+        let action = PrinterAction::from(Action::SetUp(SetupWork::default()));
+
         assert!(matches!(
-            Action::try_from(PrinterAction::from(clock.action())),
-            Err(MobileError::SettingsNotBuilt { .. })
+            action.into_action(&session),
+            Err(MobileError::SetupNotBuilt { .. })
         ));
     }
 

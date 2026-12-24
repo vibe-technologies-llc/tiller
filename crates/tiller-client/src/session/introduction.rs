@@ -17,6 +17,7 @@ pub struct Introduction {
     rejection: Option<Rejection>,
     stage: Stage,
     waits_to_be_asked: bool,
+    source: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -116,8 +117,15 @@ impl Session {
     }
 
     pub fn sign_in(&mut self, now: Duration, credential: Credential) {
+        self.sign_in_at(now, credential, None);
+    }
+
+    pub fn sign_in_at(&mut self, now: Duration, credential: Credential, source: Option<String>) {
         self.now = now;
-        self.introduction = Introduction::with(Some(credential));
+        self.introduction = Introduction {
+            source,
+            ..Introduction::with(Some(credential))
+        };
         self.introduce_again();
     }
 
@@ -162,7 +170,7 @@ impl Session {
                 let login = LogIn {
                     username,
                     password: Secret::new(password),
-                    source: None,
+                    source: self.introduction.source.clone(),
                 };
 
                 self.introduction.credential = None;

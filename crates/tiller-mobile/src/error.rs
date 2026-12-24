@@ -1,7 +1,7 @@
 use std::io;
 
 use thiserror::Error;
-use tiller_client::format::sentence;
+use tiller_client::{SigningIn, format::sentence};
 use tiller_link::LinkError;
 
 #[derive(Debug, Error, uniffi::Error)]
@@ -21,26 +21,20 @@ pub enum MobileError {
     NotANumber,
     #[error("Nothing lies between {lowest} and {highest}.")]
     NotAScale { lowest: f64, highest: f64 },
-    #[error("The phone apps have no files page yet, so “{label}” does nothing here.")]
-    FilesNotBuilt { label: String },
-    #[error("The phone apps have no queue page yet, so “{label}” does nothing here.")]
-    QueueNotBuilt { label: String },
-    #[error("The phone apps have no bed mesh page yet, so “{label}” does nothing here.")]
-    MeshNotBuilt { label: String },
     #[error(
         "The phone apps have no page for setting up Klipper yet, so “{label}” does nothing here."
     )]
     SetupNotBuilt { label: String },
-    #[error("The phone apps have no machine page yet, so “{label}” does nothing here.")]
-    MachineNotBuilt { label: String },
-    #[error("The phone apps have no time-lapse page yet, so “{label}” does nothing here.")]
-    TimelapseNotBuilt { label: String },
-    #[error("The phone apps have no camera page yet, so “{label}” does nothing here.")]
-    CamerasNotBuilt { label: String },
-    #[error("The phone apps have no presets yet, so “{label}” does nothing here.")]
-    PresetsNotBuilt { label: String },
-    #[error("The phone apps have no settings page yet, so “{label}” does nothing here.")]
-    SettingsNotBuilt { label: String },
-    #[error("The phone apps have no page of updates yet, so “{label}” does nothing here.")]
-    UpdatesNotBuilt { label: String },
+    #[error("This is not a place for a file.")]
+    NotAPath,
+    #[error("The time-lapse has no setting “{setting}”.")]
+    UnknownSetting { setting: String },
+    #[error("The setting “{setting}” has no such choice.")]
+    NoSuchChoice { setting: String },
+    #[error("{}", SigningIn::USERNAME_MISSING)]
+    UsernameMissing,
+    #[error("{}", SigningIn::PASSWORD_MISSING)]
+    PasswordMissing,
+    #[error("This is not a kept sign-in.")]
+    SignInNotUnderstood,
 }

@@ -2,8 +2,8 @@ use std::{sync::Arc, time::Duration};
 
 use parking_lot::Mutex;
 use tiller_client::{
-    Action, CallError, CallId, Likeness, Notice, Notices, Offer, Question, Session, SessionError,
-    SessionOptions, Ticket,
+    Action, CallError, CallId, Credential, Likeness, Notice, Notices, Offer, Question, Session,
+    SessionError, SessionOptions, Ticket, Viewer, ViewerRoom,
 };
 use tiller_link::{Address, Link, LinkError, LinkOptions, Standing};
 use tiller_protocol::calls::printer::Acknowledged;
@@ -14,8 +14,9 @@ use super::{
     desk::{Desk, Press},
     run::Run,
     view::View,
+    wishes::Wishes,
 };
-use crate::{MobileError, Pressed, PrinterAction, ShownNotice};
+use crate::{MobileError, Pressed, PrinterAction, PrinterArea, PrinterZone, ShownNotice};
 
 pub struct Core {
     pub name: String,
@@ -26,6 +27,17 @@ pub struct Core {
     opening: Mutex<()>,
     line: Mutex<Option<Line>>,
     notices: Mutex<Notices>,
+    credential: Mutex<Option<Credential>>,
+    login_source: Mutex<Option<String>>,
+    wishes: Mutex<Wishes>,
+    zone: Mutex<Option<Arc<dyn PrinterZone>>>,
+    pub viewer: Mutex<ViewerDesk>,
+}
+
+pub struct ViewerDesk {
+    pub viewer: Viewer,
+    pub decoding: Option<tiller_client::Decoding>,
+    pub turns: u64,
 }
 
 struct Line {
@@ -44,8 +56,17 @@ impl Core {
             name,
             address,
             likeness,
+            credential: Mutex::new(options.credential.clone()),
+            login_source: Mutex::default(),
             options,
             bell: Bell::default(),
+            wishes: Mutex::default(),
+            zone: Mutex::default(),
+            viewer: Mutex::new(ViewerDesk {
+                viewer: Viewer::within(ViewerRoom::Phone),
+                decoding: None,
+                turns: 0,
+            }),
             opening: Mutex::default(),
             line: Mutex::default(),
             notices: Mutex::default(),
@@ -63,6 +84,7 @@ impl Core {
             remembered: self
                 .run()
                 .and_then(|before| before.link.read(Session::remember)),
+            credential: self.credential.lock().clone(),
             ..self.options.clone()
         };
         let started = Link::start(LinkOptions {
@@ -71,6 +93,9 @@ impl Core {
         })
         .map_err(MobileError::LinkNotStarted)?;
         let run = Run::follow(self, started)?;
+
+        self.wishes.lock().read_again(&run.link);
+        self.say_where_the_user_is_known(&run.link);
 
         let mut line = self.line.lock();
 
@@ -119,6 +144,101 @@ impl Core {
         }
     }
 
+    pub fn wish(
+        &self,
+        area: PrinterArea,
+        change: impl FnOnce(&mut Wishes),
+        read: impl FnOnce(&Link),
+    ) {
+        let mut wishes = self.wishes.lock();
+
+        change(&mut wishes);
+        wishes.ask_for(area);
+        drop(wishes);
+
+        if let Some(run) = self.run() {
+            read(&run.link);
+        }
+
+        self.bell.nudge();
+    }
+
+    pub fn wishes(&self) -> Wishes {
+        self.wishes.lock().clone()
+    }
+
+    pub fn keep_the_time_of(&self, zone: Arc<dyn PrinterZone>) {
+        *self.zone.lock() = Some(zone);
+        self.bell.nudge();
+    }
+
+    pub fn credential(&self) -> Option<Credential> {
+        self.credential.lock().clone()
+    }
+
+    pub fn heard_of_the_credential(&self, credential: Option<Credential>) {
+        *self.credential.lock() = credential;
+    }
+
+    fn say_where_the_user_is_known(&self, link: &Link) {
+        let waiting = self
+            .credential()
+            .filter(|credential| matches!(credential, Credential::Password { .. }));
+
+        if let Some(credential) = waiting {
+            link.sign_in_at(credential, self.login_source.lock().clone());
+        }
+    }
+
+    pub fn sign_in(&self, credential: Credential, source: Option<String>) {
+        *self.credential.lock() = Some(credential.clone());
+        self.login_source.lock().clone_from(&source);
+
+        if let Some(run) = self.run() {
+            run.link.sign_in_at(credential, source);
+        }
+
+        self.bell.nudge();
+    }
+
+    pub fn sign_out(&self) -> Pressed {
+        let signed_out = self.run().map_or(Ok(()), |run| run.link.sign_out());
+
+        *self.credential.lock() = None;
+        self.bell.nudge();
+
+        match signed_out {
+            Ok(()) => Pressed::Sent,
+            Err(problem) => Pressed::Refused {
+                reason: problem.to_string(),
+            },
+        }
+    }
+
+    pub fn follow_the_viewer(&self) -> u64 {
+        let is_wanted = self
+            .wishes
+            .lock()
+            .times_asked_for(PrinterArea::Viewer)
+            .is_some();
+
+        if !is_wanted {
+            return 0;
+        }
+
+        if let Some(run) = self.run() {
+            run.link.read(|session| {
+                let mut desk = self.viewer.lock();
+
+                if desk.viewer.hear(session) {
+                    desk.turns += 1;
+                }
+            });
+        }
+
+        self.viewer.lock().turns
+    }
+
     pub fn check_now(&self) {
         if let Some(run) = self.run() {
             run.link.check_now();
@@ -127,6 +247,8 @@ impl Core {
 
     pub fn look<T>(&self, look: impl FnOnce(&View) -> T) -> T {
         let now = since_the_epoch();
+        let wishes = self.wishes();
+        let zone = self.zone.lock().clone();
 
         let Some(run) = self.run() else {
             return look(&View {
@@ -135,6 +257,8 @@ impl Core {
                 name: &self.name,
                 now,
                 desk: &Desk::default(),
+                wishes: &wishes,
+                zone: zone.as_deref(),
             });
         };
         let desk = run.desk.lock();
@@ -146,6 +270,8 @@ impl Core {
                 name: &self.name,
                 now,
                 desk: &desk,
+                wishes: &wishes,
+                zone: zone.as_deref(),
             })
         })
     }
@@ -175,7 +301,7 @@ impl Core {
         agreed_to: Option<&Question>,
     ) -> Result<Pressed, MobileError> {
         let tuned = pressed.tuned();
-        let action = Action::try_from(pressed)?;
+        let action = self.look(|view| pressed.into_action(view.session))?;
 
         if action == Action::EmergencyStop {
             return Ok(self.emergency_stop());

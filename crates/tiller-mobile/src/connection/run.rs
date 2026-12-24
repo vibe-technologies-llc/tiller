@@ -34,6 +34,16 @@ impl Run {
             .name(THREAD_NAME.to_owned())
             .spawn(move || {
                 while let Some(news) = updates.next_blocking() {
+                    let mut desk = follows.desk.lock();
+
+                    desk.heard(&news.changes);
+                    follows.link.read(|session| desk.look_at_the_wall(session));
+                    drop(desk);
+
+                    let credential = follows.link.read(|session| session.credential().cloned());
+
+                    core.heard_of_the_credential(credential);
+
                     for answer in &news.changes.answers {
                         core.settle(&follows, answer.call, answer.problem.as_ref());
                     }

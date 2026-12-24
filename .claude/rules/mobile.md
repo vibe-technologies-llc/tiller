@@ -43,7 +43,26 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
 
 - **Two threads of ours for each connection.** `tiller-follower` waits in `Updates::next_blocking` and books the
   answers; `tiller-teller` compares a picture of every area with the last one and makes the callback. So a slow
-  listener holds up neither the socket nor a stop, and an area is named only when something shown in it differs.
+  listener holds up neither the socket nor a stop. An area of the dashboard or the console is named only when something
+  shown in it differs.
+- **Every page of `Page::ALL` has a snapshot and a `PrinterArea`**, with the temperature curves and the sign-in beside them.
+  A page is asked for first (`open_folder`, `read_queue`, `read_history`, `read_machine`, …) and its area is told only after
+  that. The wishes live in the connection, so a new link reads them again.
+- **The teller does not build a page to compare it.** It marks each wanted one with the circumstances of the printer, the
+  counts of the `Topic`s it follows and what was asked, so an area of a page can be told when nothing shown differs. What can
+  be long is given in pieces: files, the queue, the history and the mesh take a first row and a count.
+- **An action crosses as data where a phone composes it**, and as an opaque `CarriedDeed` where only `tiller-client` makes it
+  (a camera put on or changed, a theme or a test kept, a time-lapse setting as a button). It is turned back with the session,
+  which `Delete` of files and a time-lapse setting need. `PrinterAction::SetUp` alone is refused: the phones have no page for setting up
+  Klipper.
+- **Pictures and files are paths to fetch**; the boundary fetches nothing. For the viewer the app fetches what
+  `load_viewed_file` names and hands it in pieces to `viewer_read`, and the snapshot says what the page says. Painting the toolpaths
+  is left out.
+- **The offset from UTC is asked of the app** (`PrinterZone`), from inside the snapshot call with the session locked, so it
+  must not call back into the connection. Without one it is UTC.
+- **A login is `sign_in` and `sign_out`**, the password used once. `credential_to_be_kept` is for the secret store alone, told by
+  `PrinterArea::Credential`; `None` after there was one means forget it. `PrinterCredential::from_what_was_kept` opens the next
+  connection with it. Where a way is not encrypted, `signing_in` says so.
 - **The callback carries no data and comes on a thread of ours.** The app goes to its main thread and reads the
   snapshots there. An exception out of it is caught, and the next change is told all the same.
 - **While a countdown or an age is on screen the teller wakes each second**, and again when a `Hold` lets go. Nothing
