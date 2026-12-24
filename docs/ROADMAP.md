@@ -102,13 +102,11 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 
 ## The phone apps
 
-- **[M] Toolpaths painted through the native boundary.** `ViewerLoad` decodes a file and the viewer's snapshot has its legend, layer and place, but no
-  picture. `Painting` makes finished pixels once it has a scene, inks and an area to paint. **Done when** a phone gets the picture of a layer, turned too,
-  and no painting runs while the session is locked.
+- **[S] A camera removed while its settings are still being kept.** A test of the phones' boundary that closed the settings while Keep was on its way and then pressed Remove lost the
+  new name and kept the camera in about 1 run of 30, and nothing was said. The cause may be in `tiller-client` or `tillerd`, so the other apps may have it too. **Done when** the cause is
+  found, and whoever presses both gets both or is told what was refused.
 - **[S] [decision] Setting up Klipper on a phone.** `PrinterAction::SetUp` is refused there, since `/setup` is no page of `Page::ALL`. Recommended: leave it to the website, which any
   phone opens, and say so in the app. **Done when** the owner has ruled and `mobile.md` says so, or it is filed as work.
-- **[S] A camera on the network through the native boundary.** `tillerd`'s own cameras are set up from a phone, one named by its address is not, since
-  its form with a login has not come across. **Done when** one is added, changed and removed from `tests/phone`.
 - **[S] The generated Kotlin compiled.** Only the Swift has been, by a type check. **Done when** Gradle builds it.
 - **[L] The iOS app.** SwiftUI, built from Linux with xtool: printers, dashboard,
   files, console, cameras, the emergency stop. **Done when** it installs on a phone and runs a simulated print.
