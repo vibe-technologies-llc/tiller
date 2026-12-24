@@ -1,7 +1,9 @@
 use std::collections::BTreeMap;
 
 use crate::{
+    MachineDeed,
     files::FileReading,
+    machine::ComputerReading,
     queue::{QueueErrand, QueueReading},
     setup::SetupReading,
     ticket::Settle,
@@ -36,6 +38,10 @@ pub enum Pending {
     PutAside {
         caller: Box<dyn Settle>,
     },
+    Machine {
+        deed: MachineDeed,
+        caller: Box<dyn Settle>,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -65,6 +71,7 @@ pub enum Step {
     FileCheck { file: String },
     Queue(QueueReading),
     Setup(SetupReading),
+    Computer(ComputerReading),
 }
 
 impl Step {
@@ -78,6 +85,7 @@ impl Step {
                 | Self::Files(_)
                 | Self::Queue(_)
                 | Self::Setup(_)
+                | Self::Computer(_)
         )
     }
 }

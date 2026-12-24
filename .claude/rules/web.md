@@ -71,6 +71,8 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
 - **The queue is dragged by pointer events** (`pages/queue/drag.rs`), not by the browser's own dragging, which no phone has: by its
   grip with a finger, so the page still scrolls, and anywhere on the row with a mouse. The page is pulled along at its
   edges, Escape puts the row back.
+- **The page of the machine is one memo for each card and row**, so a second of load draws the curves alone (`Topic::Load` is not in
+  `Feed::Printer`). `Fetch` in `pages/files/fetch.rs` is the download with a one-shot token, for the files and the logs.
 - **Setting up Klipper is at `/setup`**, not below `/machine/`, which belongs to the API (`PAGES` in `tiller-server/src/web.rs`). The
   navigation marks the machine there.
 - **`browser::copy` writes to the clipboard through a hidden field and `execCommand`**: `navigator.clipboard` is missing over plain `http://`,

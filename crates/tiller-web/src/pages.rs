@@ -21,6 +21,7 @@ pub use self::{
     bed_mesh::{BedMap, BedSurface},
     files::{FileLine, SendingList},
     history::PrintLine,
+    machine::{Curves, EndstopList, NoteList, PowerLine, ServiceLine},
     queue::QueueLine,
 };
 pub use self::{

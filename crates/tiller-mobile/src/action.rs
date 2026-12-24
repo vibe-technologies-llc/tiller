@@ -70,6 +70,9 @@ pub enum PrinterAction {
     SetUp {
         label: String,
     },
+    Machine {
+        label: String,
+    },
 }
 
 #[derive(Clone, Debug, Hash, PartialEq, Eq, uniffi::Enum)]
@@ -137,7 +140,8 @@ impl PrinterAction {
             | Self::Files { .. }
             | Self::Queue { .. }
             | Self::Mesh { .. }
-            | Self::SetUp { .. } => Vec::new(),
+            | Self::SetUp { .. }
+            | Self::Machine { .. } => Vec::new(),
         }
     }
 
@@ -235,6 +239,10 @@ impl TryFrom<PrinterAction> for Action {
             PrinterAction::Queue { label } => return Err(MobileError::QueueNotBuilt { label }),
             PrinterAction::Mesh { label } => return Err(MobileError::MeshNotBuilt { label }),
             PrinterAction::SetUp { label } => return Err(MobileError::SetupNotBuilt { label }),
+
+            PrinterAction::Machine { label } => {
+                return Err(MobileError::MachineNotBuilt { label });
+            }
         })
     }
 }
@@ -307,6 +315,10 @@ impl From<Action> for PrinterAction {
             Action::SetUp(work) => Self::SetUp {
                 label: Action::SetUp(work).label(),
             },
+
+            Action::Machine(deed) => Self::Machine {
+                label: deed.label(),
+            },
         }
     }
 }
@@ -369,7 +381,7 @@ impl From<LightColor> for PrinterColor {
 
 #[cfg(test)]
 mod tests {
-    use tiller_client::{FilePath, FileWork, MeshDeed, QueueWork, SetupWork};
+    use tiller_client::{FilePath, FileWork, MachineDeed, MeshDeed, QueueWork, SetupWork};
 
     use super::*;
 
@@ -512,6 +524,16 @@ mod tests {
         assert!(matches!(
             Action::try_from(action),
             Err(MobileError::SetupNotBuilt { .. })
+        ));
+    }
+
+    #[test]
+    fn a_deed_of_the_machine_says_that_the_phones_have_no_page_for_it() {
+        let action = PrinterAction::from(MachineDeed::Reboot.action());
+
+        assert!(matches!(
+            Action::try_from(action),
+            Err(MobileError::MachineNotBuilt { .. })
         ));
     }
 

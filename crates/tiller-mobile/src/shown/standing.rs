@@ -45,7 +45,7 @@ impl ShownStanding {
 
 impl ShownBanner {
     fn of(view: &View) -> Option<Self> {
-        let trouble = Trouble::over(view.standing.line(), view.session.trouble_with_klipper())?;
+        let trouble = Trouble::over(view.standing.line(), view.session)?;
 
         let bare = Self {
             tone: trouble.tone().into(),
@@ -63,6 +63,12 @@ impl ShownBanner {
 
         Some(match trouble {
             Trouble::Reaching => bare,
+
+            Trouble::Parted { parting, is_gone } => Self {
+                explanation: Some(parting.words().to_owned()),
+                try_now: is_gone.then(|| try_now(view.standing)),
+                ..bare
+            },
 
             Trouble::Away => Self {
                 explanation: Some(why_nobody_answers(view)),

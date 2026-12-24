@@ -114,8 +114,8 @@ what has to land first. Sections are in the order to work through them, and so a
   sees what a changed setting does before keeping it.
 - **[M] [needs: Cameras] WebRTC.** For cameras of streamers that speak nothing else, and for less delay at home. In both. **Done
   when** a pretend streamer's camera is seen.
-- **[M] Machine.** Load, versions, services, devices, logs, updates, endstops. In
-  both. **Done when** an update can be read about, started and followed.
+- **[M] Updates on the page of the machine.** The page has everything else; `tillerd` has no call for updates yet, so it says
+  nothing of them. In both. **Done when** an update can be read about, started and followed.
 - **[M] Settings and themes.** Choose, import and edit a theme, presets, units, what is
   confirmed; kept on the server so every app agrees. In both. **Done when** a theme picked
   in one app is offered in the other.
@@ -214,10 +214,6 @@ what has to land first. Sections are in the order to work through them, and so a
   cannot simply stand in such an address: a relative one may lead to nginx on port 80 rather than to us, which would then read
   the token. Whole addresses have to be told first, per asker, and taken back when a client writes them. **Done when** a
   signed-in user sees a pretend streamer's camera where logins are forced, and no longer after signing out.
-- **[S] Power devices in the apps.** `tillerd` switches them (`power.md`), and only other clients show it. A list on the Machine page of both
-  apps with a switch for each, those locked during a print greyed out, their trouble in words, and beside a print the device
-  that goes off after it (`tiller.power.waiting`, `devices`), which one press calls off already. **Done when** both apps
-  switch a pretend relay and show it change when somebody else does.
 - **[S] Power devices on real hardware.** Shelly, Tasmota, Home Assistant and pins have only met pretenders. Open: whether a Shelly told
   `on` forgets a `timer` still running, what a pin does when `tillerd` ends on a Raspberry Pi 4 and 5, and whether the names of
   its chips are the documented ones. **Done when**, with the owner present, a plug and a relay on a pin each follow a print and

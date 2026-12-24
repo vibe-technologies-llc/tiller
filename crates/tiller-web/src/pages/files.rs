@@ -2,6 +2,7 @@ mod about;
 mod bar;
 mod dialogs;
 mod dropped;
+mod fetch;
 mod line;
 mod list;
 mod sending;
@@ -11,12 +12,10 @@ use std::{collections::HashMap, ops::Range, time::Duration};
 use leptos::prelude::*;
 use tiller_client::{
     Action, Depth, FileBlank, FileColumn, FileDeed, FileItem, FileKind, FileLayout, FilePath,
-    FileRow, FileSearch, FoundFiles, Page, Phase, Reach, Selection, Session, Ticket, Topic,
-    with_token,
+    FileRow, FileSearch, FoundFiles, Page, Phase, Reach, Selection, Session, Topic,
 };
-use tiller_protocol::Secret;
 
-pub use self::{about::FilePage, sending::UploadDesk};
+pub use self::{about::FilePage, fetch::Fetch, sending::UploadDesk};
 use self::{
     bar::{Crumbs, Roots, Toolbar},
     dialogs::FileDialogs,
@@ -27,9 +26,7 @@ use self::{
 #[cfg(debug_assertions)]
 pub use self::{line::FileLine, sending::SendingList};
 use crate::{
-    browser::{
-        download, every_second, keep_the_layout, layout_as_kept, seconds_east, since_the_epoch,
-    },
+    browser::{every_second, keep_the_layout, layout_as_kept, seconds_east, since_the_epoch},
     controls::Controls,
     link::{Feed, Link, Sent, expect_link},
     parts::{
@@ -61,7 +58,7 @@ pub struct FilesView {
     asking: RwSignal<Option<Asking>>,
     dragged: RwSignal<Vec<FilePath>>,
     moving: RwSignal<Option<(Vec<FilePath>, FilePath)>>,
-    fetched: RwSignal<Option<(FilePath, Ticket<Secret>)>>,
+    fetch: Fetch,
     sent: RwSignal<Option<Sent>>,
     left_at: StoredValue<HashMap<FilePath, i32>>,
 }
@@ -75,7 +72,7 @@ impl FilesView {
             asking: RwSignal::new(None),
             dragged: RwSignal::default(),
             moving: RwSignal::new(None),
-            fetched: RwSignal::new(None),
+            fetch: Fetch::new(),
             sent: RwSignal::new(None),
             left_at: StoredValue::default(),
         }
@@ -95,7 +92,7 @@ impl FilesView {
             FileDeed::Rename => self.asking.set(Some(Asking::Rename(first.clone()))),
             FileDeed::Move => self.asking.set(Some(Asking::Move(paths.to_vec()))),
             FileDeed::Select => self.selection.update(|selection| selection.toggle(first)),
-            FileDeed::Download => self.fetch(first, link),
+            FileDeed::Download => self.fetch.start(first, link),
 
             FileDeed::Print | FileDeed::Enqueue | FileDeed::Delete => {
                 if let Some(action) = link.read(|session| deed.action(session, paths)) {
@@ -103,33 +100,6 @@ impl FilesView {
                 }
             }
         }
-    }
-
-    fn fetch(self, path: &FilePath, link: Link) {
-        if link.read(Session::needs_a_token) {
-            self.fetched
-                .set(link.ask_for_a_token().map(|token| (path.clone(), token)));
-        } else {
-            download(&path.served_at(), path.name());
-        }
-    }
-
-    fn fetch_once_let_in(self, link: Link) {
-        let address = link.follow(Feed::Answers, move |_| {
-            self.fetched.with(|fetched| {
-                let (path, token) = fetched.as_ref()?;
-                let token = token.outcome()?.as_ref().ok()?;
-
-                Some((path.clone(), with_token(&path.served_at(), token)))
-            })
-        });
-
-        Effect::new(move |_| {
-            if let Some((path, address)) = address.get() {
-                download(&address, path.name());
-                self.fetched.set(None);
-            }
-        });
     }
 
     fn move_once_the_folder_is_known(self, link: Link, controls: Controls) {

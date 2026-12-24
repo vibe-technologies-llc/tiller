@@ -29,4 +29,6 @@ pub enum MobileError {
         "The phone apps have no page for setting up Klipper yet, so “{label}” does nothing here."
     )]
     SetupNotBuilt { label: String },
+    #[error("The phone apps have no machine page yet, so “{label}” does nothing here.")]
+    MachineNotBuilt { label: String },
 }

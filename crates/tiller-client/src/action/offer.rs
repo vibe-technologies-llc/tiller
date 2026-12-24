@@ -37,6 +37,7 @@ pub enum Reason {
     NoOffsetToKeep,
     NowhereToKeepTheOffset,
     NoPowerWaits,
+    InsideAContainer,
     NotHomed(Axis),
     NoExtruder,
     TooCold { coldest: Option<f64> },
@@ -111,6 +112,11 @@ impl fmt::Display for Reason {
             Self::NoOffsetToKeep => "There is no offset to keep",
             Self::NowhereToKeepTheOffset => "Klipper cannot keep the offset of this printer",
             Self::NoPowerWaits => "Nothing waits for the end of the print",
+
+            Self::InsideAContainer => {
+                "The server runs in a container and does not reach the computer around it"
+            }
+
             Self::NoExtruder => "The printer has no extruder",
             Self::NotSettable => "Klipper controls this by itself",
             Self::NotAFraction => "Between 0 and 100 %",

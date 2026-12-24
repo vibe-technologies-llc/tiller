@@ -125,7 +125,7 @@ fn agreed(session: &mut Session, action: &Action) -> Ticket<Acknowledged> {
     session.press(NOW, action, question.as_ref()).unwrap()
 }
 
-fn afterwards(session: &Session) -> Option<&'static str> {
+fn afterwards(session: &Session) -> Option<String> {
     JobCard::of(session, |_| 0)
         .unwrap()
         .afterwards
@@ -211,7 +211,7 @@ fn a_shutdown_that_waits_is_shown_with_the_print_and_called_off_with_one_press()
     print(&mut session, "printing");
 
     assert_eq!(
-        afterwards(&session),
+        afterwards(&session).as_deref(),
         Some("The computer switches off after this print")
     );
     assert_eq!(session.offer(&Action::CallOffPower), Offer::Ready);
@@ -247,13 +247,46 @@ fn one_that_begins_to_wait_is_heard_of_and_not_believed_once_the_link_is_gone() 
     );
 
     assert_eq!(
-        afterwards(&session),
+        afterwards(&session).as_deref(),
         Some("The computer restarts after this print")
     );
 
     session.closed();
 
     assert_eq!(afterwards(&session), None);
+}
+
+#[test]
+fn a_device_that_goes_off_after_the_print_is_named_beside_it_and_called_off_like_the_computer() {
+    let mut session = Server::ours().session();
+    let goes_off = |device| json!({"device": device, "filename": "benchy.gcode"});
+
+    print(&mut session, "printing");
+    hear(
+        &mut session,
+        "notify_tiller_power_waiting_changed",
+        &json!([{"waiting": null, "devices": [goes_off("psu"), goes_off("lamp")]}]),
+    );
+
+    assert_eq!(
+        afterwards(&session).as_deref(),
+        Some("psu and lamp go off after this print")
+    );
+    assert_eq!(session.offer(&Action::CallOffPower), Offer::Ready);
+
+    hear(
+        &mut session,
+        "notify_tiller_power_waiting_changed",
+        &json!([{
+            "waiting": {"change": "shutdown", "filename": "benchy.gcode"},
+            "devices": [goes_off("psu")]
+        }]),
+    );
+
+    assert_eq!(
+        afterwards(&session).as_deref(),
+        Some("psu goes off after this print. The computer switches off after this print")
+    );
 }
 
 #[test]

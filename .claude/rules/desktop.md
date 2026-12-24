@@ -61,6 +61,9 @@ Every page is built this way.
   the next frame, and `Viewport::pull` moves the page along near its edges. gpui has let go of the drag before it calls `on_drop`, so
   `has_active_drag` is for drawing only. The ghost is drawn from the corner of what was grabbed: put it at `held_at`.
   Its keys are the context `QUEUE` beside `LIST`.
+- **Each card of the machine (`pages/machine/`) is an entity in a `Kept`**, and draws nothing where it has nothing to say, with its room below
+  inside itself (`with_room_below`). `CardsDrawn` counts them in the tests: a second of load draws `LoadCard` alone.
+  `FilesDesk::over_another_page` shows a download of a log there. `Buttons` keeps the buttons whose deeds are still offered.
 - **Setting up Klipper is `Shown::Setup`**, a page over that of the machine: `Desk::open_the_setup` opens it, `Desk::open_page` leaves it, and it
   is not remembered. `--page setup` starts there. Once a press is answered the page goes to its top, and its focus with it.
 - **`ChangedLines` is a `uniform_list` with a scroll and keys of its own** (`CHANGED_LINES`), as wide as its longest line. The page keeps one

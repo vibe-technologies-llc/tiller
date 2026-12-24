@@ -1,3 +1,4 @@
+mod computer;
 mod introduction;
 mod lights_asked;
 mod pending;
@@ -21,7 +22,7 @@ use tiller_protocol::{
         history::{DeleteJob, GetJob, GetJobTotals, ListJobs},
         job_queue::{GetJobQueue, JobQueueStatus, PauseJobQueue, StartJobQueue},
         machine::GetSystemInfo,
-        power::{CallOffPower, GetWaitingPower, PowerAfterPrint, WaitingPower},
+        power::{CallOffPower, GetWaitingPower, WaitingPower},
         printer::{
             Acknowledged, CancelPrint, EmergencyStop, GetGcodeHelp, GetPrinterInfo, ListObjects,
             ObjectSelection, PausePrint, PrinterInfo, RestartFirmware, RestartKlipper, ResumePrint,
@@ -42,9 +43,9 @@ use self::{
     pending::{Pending, PendingCalls, Step},
 };
 use crate::{
-    Action, Answer, CallError, CallId, Changes, Console, Depth, FilePath, Files, KlipperSetup,
-    Klippy, Light, Likeness, Notice, Offer, PriceChange, PrintHistory, PrintQueue, Printer,
-    Question, QueueReason, QueueWork, Reach, Reason, SessionError, SessionOptions,
+    Action, Answer, CallError, CallId, Changes, Computer, Console, Depth, FilePath, Files,
+    KlipperSetup, Klippy, Light, Likeness, Notice, Offer, PriceChange, PrintHistory, PrintQueue,
+    Printer, Question, QueueReason, QueueWork, Reach, Reason, SessionError, SessionOptions,
     TemperatureHistory, Ticket, Topic, Ways,
     action::Order,
     console::Origin,
@@ -123,6 +124,7 @@ pub struct Session {
     file_work: Vec<Batch>,
     queue: PrintQueue,
     setup: KlipperSetup,
+    computer: Computer,
     typed: HashMap<i64, u64>,
     help: BTreeMap<String, String>,
     serves_no_checks: bool,
@@ -223,6 +225,7 @@ impl Session {
             file_work: Vec::new(),
             queue: PrintQueue::default(),
             setup: KlipperSetup::default(),
+            computer: Computer::default(),
             typed: HashMap::new(),
             help: BTreeMap::new(),
             serves_no_checks: false,
@@ -415,6 +418,7 @@ impl Session {
 
     pub fn opened(&mut self, now: Duration) {
         self.closed();
+        self.change_the_computer(Computer::is_back);
         self.now = now;
         self.enter(Phase::Opening);
         self.introduce();
@@ -422,6 +426,7 @@ impl Session {
 
     pub fn opened_without_showing_a_key(&mut self, now: Duration) {
         self.closed();
+        self.change_the_computer(Computer::is_back);
         self.introduction.waits_to_be_asked();
         self.now = now;
         self.enter(Phase::Opening);
@@ -436,13 +441,27 @@ impl Session {
         self.outgoing.clear();
         self.introduction.start_over();
         self.retry = None;
-        self.server = None;
+
+        if self
+            .server
+            .take()
+            .is_some_and(|server| how_much_it_warns(&server) > 0)
+        {
+            self.changes.note(Topic::Machine);
+        }
+
         self.host = None;
         self.refusal = None;
         self.serves_no_checks = false;
 
         for (id, pending) in self.pending.take_all() {
             match pending {
+                Pending::Machine { deed, caller } => {
+                    let answer = self.a_machine_deed_was_cut_short(&deed);
+
+                    self.settle(id, caller, answer);
+                }
+
                 Pending::Caller(caller)
                 | Pending::ConfigSave { caller }
                 | Pending::Deletion { caller, .. }
@@ -468,6 +487,7 @@ impl Session {
         self.change_files(Files::lost);
         self.change_queue(PrintQueue::lost);
         self.change_setup(KlipperSetup::lost);
+        self.change_the_computer(Computer::lost);
 
         self.enter(Phase::Offline);
         self.lose_klipper();
@@ -535,6 +555,7 @@ impl Session {
             Action::Files(work) => work.offer(self),
             Action::Queue(work) => work.offer(self),
             Action::SetUp(work) => work.offer(self),
+            Action::Machine(deed) => deed.offer(self),
             _ => action.offer(self.phase, &self.printer),
         }
     }
@@ -601,6 +622,7 @@ impl Session {
             }
 
             Order::SetUp(work) => self.set_up_klipper(work),
+            Order::Machine(deed) => self.work_on_the_machine(deed),
             Order::RestartKlipper => self.call(&RestartKlipper {}),
             Order::RestartFirmware => self.call(&RestartFirmware {}),
             Order::SaveConfig(save) if self.has_component(TILLER) => self.call(&save),
@@ -940,6 +962,10 @@ impl Session {
         if self.phase == Phase::Live && self.temperatures.record(now, || self.printer.readings()) {
             self.changes.note(Topic::Temperatures);
         }
+
+        if self.phase != Phase::Offline {
+            self.change_the_computer(|computer| computer.is_still_there(now));
+        }
     }
 
     fn enter(&mut self, phase: Phase) {
@@ -965,12 +991,14 @@ impl Session {
             self.change_files(Files::try_again);
             self.change_queue(PrintQueue::try_again);
             self.change_setup(KlipperSetup::try_again);
+            self.change_the_computer(Computer::try_again);
         }
 
         self.read_the_history();
         self.read_the_files();
         self.read_the_queue();
         self.read_the_setup();
+        self.read_the_computer();
     }
 
     fn change_files<T>(&mut self, change: impl FnOnce(&mut Files) -> T) -> T {
@@ -1237,6 +1265,12 @@ impl Session {
                 self.settle(id, caller, answer);
             }
 
+            Some(Pending::Machine { deed, caller }) => {
+                let answer = self.a_machine_deed_was_answered(&deed, response.into_result());
+
+                self.settle(id, caller, answer);
+            }
+
             Some(Pending::Own(step)) => self.took(step, response.into_result()),
             None => {}
         }
@@ -1380,16 +1414,26 @@ impl Session {
                 }
             }
 
-            Notification::WaitingPowerChanged { now } => self.set_waiting_power(now.waiting),
+            Notification::WaitingPowerChanged { now } => self.set_waiting_power(now),
 
-            Notification::PowerChanged { .. }
-            | Notification::SensorsChanged { .. }
+            Notification::PowerChanged { device } => {
+                self.change_the_computer(|computer| computer.power_changed(device));
+            }
+
+            Notification::ServiceStateChanged { services } => {
+                self.change_the_computer(|computer| computer.services_changed(services));
+            }
+
+            Notification::CpuThrottled { state } => {
+                self.change_the_computer(|computer| computer.is_throttled(state));
+            }
+
+            Notification::ProcStatUpdate { stats } => self.heard_of_the_load(&stats),
+
+            Notification::SensorsChanged { .. }
             | Notification::ActiveSpoolSet { .. }
             | Notification::SpoolmanStatusChanged { .. }
             | Notification::UserCreated { .. }
-            | Notification::ProcStatUpdate { .. }
-            | Notification::CpuThrottled { .. }
-            | Notification::ServiceStateChanged { .. }
             | Notification::WebcamsChanged { .. }
             | Notification::CamerasChanged { .. }
             | Notification::AgentEvent { .. }
@@ -1448,6 +1492,7 @@ impl Session {
             Step::Files(reading) => self.took_files(&reading, answer),
             Step::Queue(reading) => self.took_the_queue(&reading, answer),
             Step::Setup(reading) => self.took_the_setup(reading, answer),
+            Step::Computer(reading) => self.took_the_computer(reading, answer),
 
             Step::Prints => self.took_a_page_of_prints(answer),
 
@@ -1588,6 +1633,13 @@ impl Session {
         let is_connected = info.klippy_connected;
 
         self.refusal = None;
+
+        let warned_before = self.server.as_ref().map_or(0, how_much_it_warns);
+
+        if warned_before != how_much_it_warns(&info) {
+            self.changes.note(Topic::Machine);
+        }
+
         self.server = Some(info);
 
         if matches!(state, KlippyState::Ready | KlippyState::Shutdown) {
@@ -1726,11 +1778,11 @@ impl Session {
 
     fn took_the_waiting_power(&mut self, heard: Heard<WaitingPower>) {
         if let Heard::Told(power) = heard {
-            self.set_waiting_power(power.waiting);
+            self.set_waiting_power(power);
         }
     }
 
-    fn set_waiting_power(&mut self, waiting: Option<PowerAfterPrint>) {
+    fn set_waiting_power(&mut self, waiting: WaitingPower) {
         if self.printer.set_waiting_power(waiting) {
             self.changes.note(Topic::Power);
         }
@@ -1763,6 +1815,7 @@ impl Session {
 
         self.asked_about = None;
         self.lights_asked = LightsAsked::default();
+        self.change_the_computer(Computer::forget_the_endstops);
 
         let lost = self.printer.forget();
 
@@ -1775,6 +1828,10 @@ impl Session {
 
         self.set_klippy(KlippyState::Disconnected, String::new());
     }
+}
+
+fn how_much_it_warns(server: &ServerInfo) -> usize {
+    server.warnings.len() + server.failed_components.len()
 }
 
 fn unless_klipper_left(answer: Result<Value, RpcError>) -> Result<Value, CallError> {

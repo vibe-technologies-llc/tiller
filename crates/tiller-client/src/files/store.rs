@@ -214,7 +214,7 @@ impl Files {
     }
 
     pub(crate) fn is_used(&self) -> bool {
-        self.wish.is_some()
+        self.wish.is_some() || !self.also.is_empty()
     }
 
     pub fn is_absent(&self) -> bool {
@@ -275,7 +275,7 @@ impl Files {
         folders
     }
 
-    pub(super) fn items_in(&self, folder: &FilePath) -> impl Iterator<Item = &Arc<FileItem>> {
+    pub(crate) fn items_in(&self, folder: &FilePath) -> impl Iterator<Item = &Arc<FileItem>> {
         self.folders
             .get(folder)
             .into_iter()
@@ -371,6 +371,10 @@ impl Files {
         if !self.also.contains(&look) {
             self.also.push(look);
         }
+    }
+
+    pub(crate) fn look_again_into(&mut self, folder: &FilePath) {
+        self.are_stale(|known| known == folder);
     }
 
     pub(crate) fn try_again(&mut self) {

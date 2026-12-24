@@ -146,7 +146,7 @@ fn a_shutdown_that_waits_is_shown_with_the_print_until_nothing_waits_any_more() 
         card.with_untracked(|card| {
             let afterwards = card.as_ref()?.afterwards.as_ref()?;
 
-            Some(afterwards.words)
+            Some(afterwards.words.clone())
         })
     };
     let hears_that_waiting_is = |waiting: Value| {
@@ -161,7 +161,10 @@ fn a_shutdown_that_waits_is_shown_with_the_print_until_nothing_waits_any_more() 
 
     hears_that_waiting_is(json!({"change": "shutdown", "filename": "benchy.gcode"}));
 
-    assert_eq!(words(), Some("The computer switches off after this print"));
+    assert_eq!(
+        words().as_deref(),
+        Some("The computer switches off after this print")
+    );
 
     Controls::new(bench.link).press(&Action::CallOffPower, RwSignal::new(None));
 

@@ -56,7 +56,7 @@ impl Page {
             Self::BedMesh => "The measured shape of the bed will be here.",
             Self::Viewer => "The toolpaths of a file, layer by layer, will be here.",
             Self::Cameras => "The printer's cameras will be here.",
-            Self::Machine => "The host's load, services and updates will be here.",
+            Self::Machine => "The computer's load, its services, devices and logs will be here.",
             Self::Settings => "Themes, units and presets will be here.",
         }
     }

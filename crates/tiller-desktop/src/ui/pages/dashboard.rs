@@ -12,6 +12,7 @@ mod temperatures;
 use gpui::{Context, Div, Entity, IntoElement, Render, Window, div, prelude::*, px, relative};
 use tiller_client::{Lamp, MacroList, Output};
 
+pub use self::print::what_follows;
 use self::{
     extrude_and_tune::ExtrudeAndTuneCard, lights::LightsCard, macros::MacrosCard, moves::MoveCard,
     outputs::OutputsCard, print::PrintCard, setup_hint::SetupHintCard,
@@ -186,7 +187,7 @@ fn is_wide(window: &Window) -> bool {
     window.viewport_size().width >= px(TWO_COLUMNS_FROM)
 }
 
-fn follow_what_there_is<Card: 'static, Row: Render, Known: Clone + PartialEq>(
+pub fn follow_what_there_is<Card: 'static, Row: Render, Known: Clone + PartialEq>(
     rows: &mut Vec<Kept<Row>>,
     all: &[Known],
     known_by: fn(&Row) -> &Known,

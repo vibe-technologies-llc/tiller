@@ -13,7 +13,9 @@ use tokio::{
 };
 use tokio_tungstenite::{accept_async, tungstenite::Message};
 
-use super::{held_port::HeldPort, lined_up::LinedUp, pretend_setup::PretendSetup};
+use super::{
+    held_port::HeldPort, lined_up::LinedUp, pretend_host::PretendHost, pretend_setup::PretendSetup,
+};
 
 pub const KEY: &str = "0f1e2d3c4b5a69788796a5b4c3d2e1f0";
 pub const PASSWORD: &str = "correct horse";
@@ -47,6 +49,7 @@ struct Printer {
     database: Value,
     queue: Option<LinedUp>,
     setup: Option<PretendSetup>,
+    computer: Option<PretendHost>,
     files: BTreeMap<String, String>,
     changed_at: f64,
     issued: usize,
@@ -156,13 +159,20 @@ impl Printer {
             .as_mut()
             .and_then(|setup| setup.answer(method, &request["params"]));
 
+        let about_the_computer = self
+            .computer
+            .as_mut()
+            .and_then(|computer| computer.answer(method, &request["params"]));
+
         let result = match method {
             _ if about_the_setup.is_some() => about_the_setup.unwrap_or_default(),
+            _ if about_the_computer.is_some() => about_the_computer.unwrap_or_default(),
             "server.info" => json!({
                 "klippy_connected": true,
                 "klippy_state": self.klippy,
                 "moonraker_version": "v0.9.3",
-                "components": self.components()
+                "components": self.components(),
+                "warnings": self.computer.as_ref().map_or(&[][..], |_| &["something is amiss"])
             }),
             "printer.info" => json!({
                 "state": self.klippy,
@@ -305,6 +315,7 @@ impl Printer {
         ["history"]
             .into_iter()
             .chain(of_the_queue.iter().copied())
+            .chain(self.computer.as_ref().map(|_| "power"))
             .collect()
     }
 
@@ -350,7 +361,8 @@ impl Printer {
         match method {
             "server.files.roots" => json!([
                 {"name": "gcodes", "path": "/data/gcodes", "permissions": "rw"},
-                {"name": "config", "path": "/data/config", "permissions": "rw"}
+                {"name": "config", "path": "/data/config", "permissions": "rw"},
+                {"name": "logs", "path": "/data/logs", "permissions": "r"}
             ]),
 
             "server.files.get_directory" => self.folder(place("path")),
@@ -451,6 +463,7 @@ impl Server {
             database: json!({}),
             queue: None,
             setup: None,
+            computer: None,
             files: BTreeMap::new(),
             changed_at: 1.0,
             issued: 0,
@@ -563,6 +576,14 @@ impl Server {
         let server = Self::start("ready", "standby");
 
         server.printer.lock().setup = Some(PretendSetup::bare());
+        server
+    }
+
+    pub fn on_a_computer(job: &str) -> Self {
+        let server = Self::start("ready", job);
+
+        server.printer.lock().computer = Some(PretendHost::default());
+        server.keep("logs/klippy.log", "Klipper wrote this");
         server
     }
 

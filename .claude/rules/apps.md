@@ -35,8 +35,8 @@ browser has every control someone in the native app has.
 - **`JobCard` is a print as the dashboard shows it**, running or ended, with the one `Deed` that comes next. `Thermal` is a row
   of the temperatures, `ShownTemperature` what changes in it, so that the rows stand still while a reading moves. `Blank`
   words a card with nothing in it.
-- **`JobCard::afterwards` is what a macro asked for after the print**, with the press that calls it off. The session asks for it when
-  it goes live and hears of each change (`Topic::Power`), only where the component `tiller` is.
+- **`JobCard::afterwards` is what a macro asked for after the print**, with the press that calls it off: the
+  computer, or the devices by name. The session asks for it when it goes live and hears of each change (`Topic::Power`), only where the component `tiller` is.
 - **`Order::SaveConfig` is `tiller.printer.save_config`, or its script where the component `tiller` is missing.** There Klipper going
   away to restart is the answer, not a failure. `Printer::z_reference` says from Klipper's settings whether the Z offset belongs
   to the probe or the endstop, as Klipper decides it; where neither is certain, keeping it is not offered.
@@ -67,7 +67,7 @@ browser has every control someone in the native app has.
   the same way.
 - **`Icon` is the list of icons**, one for each file of `assets/icons`, with its drawing and the page it stands for. A new
   one is a file and a line in `icon.rs`.
-- **`Trouble` words the banner**, `Page::will_hold` an empty page, and `Notices` is the pile of toasts: three at once, equal
+- **`Trouble` words the banner** (`Trouble::over` the line and the session), `Page::will_hold` an empty page, and `Notices` is the pile of toasts: three at once, equal
   ones counted as one, none leaving by itself, since a refusal nobody saw is worse than one too many.
 - **`ShownJob` is what a header says of the print.** While it is under way a time left nobody knows is a dash, which keeps
   its room; once the printer is out of reach or in trouble nothing is said of it.
@@ -164,6 +164,26 @@ browser has every control someone in the native app has.
 - **How long a job takes is the slicer's word**, summed up: "at least" where a file tells none, and no moment of ending from that
   file on. A moment is rounded up to five minutes, with "≈". What clearing the bed takes is not in it.
 - **Who queued a job is not shown**: Moonraker's shape has no place for it.
+
+# The machine
+
+- **`Session::computer` holds what the server tells of its host**, and `read_computer` asks for it once the page is opened. Coming back to an
+  app reads the warnings, the services and the power devices again; what is plugged in only by "Look again", a CAN bus and the
+  endstops only by their own press.
+- **Two topics**: `Topic::Machine` for what changes seldom, `Topic::Load` for each second of load, which no other view may follow. The load of the
+  last minutes is always kept, but told only once the page was opened. Never put a figure that moves by itself under
+  `Topic::Machine`.
+- **`MachineDeed` is all the page can do**, each an `Action::Machine` with its question and refusal: `Load`, `ServiceRow`, `PowerRow`, `Endstops`,
+  `Logs`, `DeviceGroup`, `CanRow`, `MachineNote` and `Section::about_the_computer` are what is drawn. A stock Moonraker lacks calls,
+  and what it lacks is left out.
+- **Refused during a print** is what the server refuses too: the computer, Klipper's own services, its log, the endstops, a CAN bus, a
+  locked device. Restarting the server or another service is allowed. In a container the computer cannot be switched off.
+- **Switching a device off is always asked about, on never.** The lists show it off or on as the server says, never as pressed.
+- **A link that drops is the answer to a restart, a shutdown or a restart of the server**, not a failure. `Parting` then words the banner,
+  for two minutes while still connected, and until the printer answers again once it is gone.
+- **A warning marks the page in the navigation** (`MachineNote::mark`), in words for a screen reader. What is only past, as a voltage that was too
+  low, is told on the page and not marked.
+- The log files come from the file store (`logs`); no app shows the inside of one.
 
 # Setting up Klipper
 

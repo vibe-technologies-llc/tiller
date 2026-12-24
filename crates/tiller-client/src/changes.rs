@@ -24,6 +24,8 @@ pub enum Topic {
     Power,
     Checks,
     Mesh,
+    Machine,
+    Load,
 }
 
 #[derive(Clone, Debug)]

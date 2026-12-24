@@ -15,12 +15,13 @@ use tiller_client::FilePath;
 
 #[cfg(test)]
 pub use self::list::FileList;
-use self::{about::About, browser::Browser, deeds::Deeds, over::Over, sending::Sending};
+use self::{about::About, browser::Browser, deeds::Deeds, sending::Sending};
 pub use self::{
     line::{file_line, picture_of},
+    over::Over,
     sending::transfer_line,
 };
-use crate::{desk::Desk, ui::controls::Controls};
+use crate::{connection::Connection, desk::Desk, ui::controls::Controls};
 
 const ROOM_FOR_WHAT_IS_SENT: f32 = 240.0;
 
@@ -55,6 +56,23 @@ impl FilesDesk {
             place: cx.new(|_| Place::default()),
             sending: cx.new(|cx| Sending::new(controls, window, cx)),
         }
+    }
+
+    pub fn fetch(&self, path: FilePath, cx: &mut App) {
+        self.sending.update(cx, |_, cx| Sending::fetch(path, cx));
+    }
+
+    pub fn open_at(&self, folder: FilePath, cx: &mut App) {
+        self.place.update(cx, |place, _| place.open = folder);
+    }
+
+    pub fn over_another_page(&self, connection: &Entity<Connection>, cx: &mut App) -> Entity<Over> {
+        cx.new(|cx| {
+            let mut over = Over::new(connection, &self.place, &self.sending, cx);
+
+            over.take_files(false, cx);
+            over
+        })
     }
 
     #[cfg(test)]

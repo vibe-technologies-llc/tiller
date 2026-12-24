@@ -70,7 +70,7 @@ fn outdated(setup: &MacroSetup) -> Vec<String> {
         .collect()
 }
 
-fn in_a_row(names: &[String]) -> String {
+pub(crate) fn in_a_row(names: &[String]) -> String {
     match names {
         [] => String::new(),
         [name] => name.clone(),

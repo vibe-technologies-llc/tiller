@@ -1,7 +1,8 @@
 use leptos::prelude::*;
-use tiller_client::Page;
+use tiller_client::{MachineNote, Page};
 
 use crate::{
+    link::{Feed, expect_link},
     parts::{
         icon::{Glyph, Icon},
         menu::{Menu, MenuDeed, MenuItem},
@@ -12,6 +13,7 @@ use crate::{
 #[component]
 pub fn Navigation() -> impl IntoView {
     let router = expect_context::<Router>();
+    let warned = expect_link().follow(Feed::Printer, MachineNote::mark);
 
     let links = Page::ALL.map(|page| {
         view! {
@@ -23,6 +25,7 @@ pub fn Navigation() -> impl IntoView {
             >
                 <Glyph icon=Icon::from(page) />
                 <span>{page.title()}</span>
+                {(page == Page::Machine).then(|| view! { <Mark warned /> })}
             </a>
         }
     });
@@ -52,8 +55,21 @@ pub fn Navigation() -> impl IntoView {
                 <Menu label="More pages" class="nav-link" items>
                     <Glyph icon=Icon::More />
                     <span>"More"</span>
+                    <Mark warned />
                 </Menu>
             </div>
         </nav>
+    }
+}
+
+#[component]
+fn Mark(warned: Memo<Option<String>>) -> impl IntoView {
+    move || {
+        warned.get().map(|warned| {
+            view! {
+                <span class="nav-mark" aria-hidden="true"></span>
+                <span class="unseen">{format!(", {warned}")}</span>
+            }
+        })
     }
 }

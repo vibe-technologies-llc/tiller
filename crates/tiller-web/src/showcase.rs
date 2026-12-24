@@ -1,14 +1,18 @@
 use leptos::prelude::*;
 use tiller_client::{
     Action, BarSeries, BedShape, Column, CommandLine, ConsoleEntry, ConsoleFilter, ConsoleFilters,
-    Figure, FileCell, FileColumn, FileKind, FilePath, FileRow, Notice, PrintRow, QueueRow, Ranked,
-    Scale, ShownLine, SurfaceView, Tone, Unit, Uploads, Vocabulary,
+    Endstops, Figure, FileCell, FileColumn, FileKind, FilePath, FileRow, Load, MachineNote, Notice,
+    PowerRow, PrintRow, QueueRow, Ranked, Scale, ServiceRow, ShownLine, SurfaceView, Tone, Unit,
+    Uploads, Vocabulary,
 };
 
 use crate::{
     browser::since_the_epoch,
     controls::ActionButton,
-    pages::{BedMap, BedSurface, FileLine, PrintLine, QueueLine, SendingList},
+    pages::{
+        BedMap, BedSurface, Curves, EndstopList, FileLine, NoteList, PowerLine, PrintLine,
+        QueueLine, SendingList, ServiceLine,
+    },
     parts::{
         bar_chart::BarChart,
         button::{Button, IconButton, Look},
@@ -75,6 +79,7 @@ pub fn Showcase() -> impl IntoView {
             <Queued />
             <FileParts />
             <SettingUp />
+            <OfTheMachine />
             <ConsoleParts />
             <Beds />
             <Icons />
@@ -725,6 +730,41 @@ fn SettingUp() -> impl IntoView {
                 label="Lines that change in printer.cfg"
                 lines=Signal::stored(ShownLine::examples())
             />
+        </Card>
+    }
+}
+
+#[component]
+fn OfTheMachine() -> impl IntoView {
+    let services = ServiceRow::examples()
+        .into_iter()
+        .map(|row| {
+            view! {
+                <ServiceLine row=Signal::stored(Some(row))>
+                    <Button label="Restart" on_press=|()| {} />
+                    <Button label="Stop" refused=REFUSED.to_owned() on_press=|()| {} />
+                </ServiceLine>
+            }
+        })
+        .collect_view();
+    let devices = PowerRow::examples()
+        .into_iter()
+        .map(|row| {
+            let refused = row.about.contains("locked").then(|| REFUSED.to_owned());
+
+            view! {
+                <PowerLine row=Signal::stored(Some(row)) refused on_turn=|_| {} />
+            }
+        })
+        .collect_view();
+
+    view! {
+        <Card title="The machine">
+            <NoteList notes=Signal::stored(MachineNote::examples()) />
+            <Curves load=Signal::stored(Some(Load::example())) />
+            <ul class="machine-rows">{services}</ul>
+            <ul class="power-rows">{devices}</ul>
+            <EndstopList asked=Signal::stored(Some(Endstops::example())) />
         </Card>
     }
 }

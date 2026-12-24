@@ -16,7 +16,7 @@ pub use self::{
     offer::{Offer, Question, Reason},
 };
 use crate::{
-    Channel, FileWork, LightColor, MeshDeed, Phase, Printer, QueueWork, SetupWork,
+    Channel, FileWork, LightColor, MachineDeed, MeshDeed, Phase, Printer, QueueWork, SetupWork,
     file_check::AskedCheck, format, printer::file_name,
 };
 
@@ -87,6 +87,7 @@ pub enum Action {
     Queue(QueueWork),
     Mesh(MeshDeed),
     SetUp(SetupWork),
+    Machine(MachineDeed),
     RestartKlipper,
     RestartFirmware,
     CallOffPower,
@@ -125,6 +126,7 @@ pub(crate) enum Order {
     Files(FileWork),
     Queue(QueueWork),
     SetUp(SetupWork),
+    Machine(MachineDeed),
     RestartKlipper,
     RestartFirmware,
     CallOffPower,
@@ -201,6 +203,7 @@ impl Action {
             Self::Queue(work) => work.label().to_owned(),
             Self::Mesh(deed) => deed.label().to_owned(),
             Self::SetUp(_) => SetupWork::LABEL.to_owned(),
+            Self::Machine(deed) => deed.label(),
             Self::RestartKlipper => "Restart Klipper".to_owned(),
             Self::RestartFirmware => "Restart firmware".to_owned(),
             Self::CallOffPower => "Call it off".to_owned(),
@@ -243,6 +246,7 @@ impl Action {
             Self::Queue(work) => Order::Queue(work.clone()),
             Self::Mesh(deed) => Order::Gcode(deed.script(printer)?),
             Self::SetUp(work) => Order::SetUp(work.clone()),
+            Self::Machine(deed) => Order::Machine(deed.clone()),
 
             Self::Start { file } => Order::Start {
                 file: script::checked_file(file)?,
@@ -320,30 +324,35 @@ impl Action {
 
         if matches!(
             self,
-            Self::DeletePrint { .. } | Self::Files(_) | Self::Queue(_) | Self::SetUp(_)
+            Self::DeletePrint { .. }
+                | Self::Files(_)
+                | Self::Queue(_)
+                | Self::SetUp(_)
+                | Self::Machine(_)
         ) {
             return Ok(());
         }
 
         if *self == Self::CallOffPower {
-            return printer
-                .waiting_power()
-                .map(|_| ())
-                .ok_or(Reason::NoPowerWaits);
+            return if printer.waits_for_power() {
+                Ok(())
+            } else {
+                Err(Reason::NoPowerWaits)
+            };
         }
 
         let may_restart = matches!(self, Self::RestartKlipper | Self::RestartFirmware);
 
-        match printer.klippy().state {
-            KlippyState::Disconnected => return Err(Reason::KlipperNotRunning),
-            KlippyState::Startup => return Err(Reason::KlipperStarting),
-            KlippyState::Shutdown | KlippyState::Error if may_restart => return Ok(()),
-            KlippyState::Shutdown => return Err(Reason::KlipperShutDown),
-            KlippyState::Error => return Err(Reason::KlipperInError),
-            KlippyState::Ready if phase != Phase::Live => return Err(Reason::StillReading),
-            KlippyState::Ready => {}
+        if may_restart
+            && matches!(
+                printer.klippy().state,
+                KlippyState::Shutdown | KlippyState::Error
+            )
+        {
+            return Ok(());
         }
 
+        klipper_answers(phase, printer)?;
         self.fits_the_job(printer)
     }
 
@@ -428,6 +437,7 @@ impl Action {
             | Self::Files(_)
             | Self::Queue(_)
             | Self::SetUp(_)
+            | Self::Machine(_)
             | Self::SetTemperature { .. }
             | Self::SetFan { .. }
             | Self::SetPin { .. }
@@ -535,6 +545,17 @@ pub(crate) fn server_listens(phase: Phase) -> Result<(), Reason> {
         Phase::Refused => Err(Reason::RefusedByServer),
         Phase::Opening => Err(Reason::StillReading),
         Phase::Waiting | Phase::Live => Ok(()),
+    }
+}
+
+pub(crate) fn klipper_answers(phase: Phase, printer: &Printer) -> Result<(), Reason> {
+    match printer.klippy().state {
+        KlippyState::Disconnected => Err(Reason::KlipperNotRunning),
+        KlippyState::Startup => Err(Reason::KlipperStarting),
+        KlippyState::Shutdown => Err(Reason::KlipperShutDown),
+        KlippyState::Error => Err(Reason::KlipperInError),
+        KlippyState::Ready if phase != Phase::Live => Err(Reason::StillReading),
+        KlippyState::Ready => Ok(()),
     }
 }
 

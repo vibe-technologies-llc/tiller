@@ -258,6 +258,18 @@ impl Link {
         self.turn(|line| line.session.read_setup_again());
     }
 
+    pub fn read_computer(self) {
+        self.turn(|line| line.session.read_computer());
+    }
+
+    pub fn read_computer_again(self) {
+        self.turn(|line| line.session.read_computer_again());
+    }
+
+    pub fn look_for_devices_again(self) {
+        self.turn(|line| line.session.look_for_devices_again());
+    }
+
     pub fn tick_a_step(self, step: &SetupStep, is_on: bool) {
         self.turn(|line| line.session.tick_a_step(step, is_on));
     }
@@ -295,6 +307,7 @@ impl Link {
             line.session.read_prices();
             line.session.look_at_the_queue_again();
             line.session.look_at_the_setup_again();
+            line.session.look_at_the_computer_again();
 
             if line.keeper.doubted(uptime()) == Some(Duty::Probe) {
                 line.probe();

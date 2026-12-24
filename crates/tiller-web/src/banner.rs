@@ -1,5 +1,5 @@
 use leptos::prelude::*;
-use tiller_client::{CloudflareSignIn, Line, Session, Summary, Topic, Trouble};
+use tiller_client::{CloudflareSignIn, Line, Parting, Summary, Topic, Trouble};
 
 use crate::{
     browser::{every_second, hostname, load_again, since_the_epoch, uptime},
@@ -26,8 +26,9 @@ pub fn Banner(printer_name: Signal<String>) -> impl IntoView {
     let link = expect_link();
     let standing = link.standing();
 
-    let with_klipper = link.follow(Feed::Printer, Session::trouble_with_klipper);
-    let trouble = Memo::new(move |_| Trouble::over(line(standing.get()), with_klipper.get()));
+    let trouble = link.follow(Feed::Printer, move |session| {
+        Trouble::over(line(standing.get()), session)
+    });
 
     move || {
         trouble.get().map(|trouble| {
@@ -37,6 +38,10 @@ pub fn Banner(printer_name: Signal<String>) -> impl IntoView {
             let inside = match &trouble {
                 Trouble::Reaching => ().into_any(),
                 Trouble::Away => view! { <Away /> }.into_any(),
+
+                Trouble::Parted { parting, is_gone } => {
+                    view! { <Parted parting=*parting is_gone=*is_gone /> }.into_any()
+                }
 
                 Trouble::Klipper(summary) => {
                     view! { <KlipperTrouble summary=summary.clone() /> }.into_any()
@@ -55,24 +60,68 @@ pub fn Banner(printer_name: Signal<String>) -> impl IntoView {
 }
 
 #[component]
+fn Parted(parting: Parting, is_gone: bool) -> impl IntoView {
+    view! {
+        <p>{parting.words()}</p>
+        {is_gone
+            .then(|| {
+                view! {
+                    <p class="figures">
+                        <NextAttempt />
+                    </p>
+                    <div class="banner-buttons">
+                        <TryNow />
+                    </div>
+                }
+            })}
+    }
+}
+
+#[component]
+fn NextAttempt() -> impl IntoView {
+    let standing = expect_link().standing();
+    let second = every_second();
+
+    let until = move || match standing.get() {
+        Standing::Waiting { until, .. } => Some(until),
+        Standing::Connecting { .. } | Standing::Connected => None,
+    };
+
+    move || {
+        second.track();
+        Trouble::next_attempt(until(), uptime())
+    }
+}
+
+#[component]
+fn TryNow() -> impl IntoView {
+    let link = expect_link();
+    let standing = link.standing();
+
+    let already_trying = move || {
+        matches!(standing.get(), Standing::Connecting { .. })
+            .then(|| Trouble::ALREADY_TRYING.to_owned())
+    };
+
+    view! {
+        <Button
+            label=Trouble::TRY_NOW
+            icon=Icon::Restart
+            refused=already_trying
+            on_press=move |()| link.check_now()
+        />
+    }
+}
+
+#[component]
 fn Away() -> impl IntoView {
     let link = expect_link();
     let standing = link.standing();
-    let second = every_second();
 
     let problem = move || match standing.get() {
         Standing::Connecting { after: problem } => problem,
         Standing::Waiting { problem, .. } => Some(problem),
         Standing::Connected => None,
-    };
-    let until = move || match standing.get() {
-        Standing::Waiting { until, .. } => Some(until),
-        Standing::Connecting { .. } | Standing::Connected => None,
-    };
-    let next_attempt = move || {
-        second.track();
-
-        Trouble::next_attempt(until(), uptime())
     };
     let is_signed_out = Memo::new(move |_| problem() == Some(LinkError::SignInOver));
     let at_home = link.follow(Feed::Topic(Topic::Ways), |session| {
@@ -80,13 +129,9 @@ fn Away() -> impl IntoView {
 
         ways.page_at_home().filter(|_| ways.leads_away(&hostname()))
     });
-    let already_trying = move || {
-        matches!(standing.get(), Standing::Connecting { .. })
-            .then(|| Trouble::ALREADY_TRYING.to_owned())
-    };
 
     view! {
-        <p class="figures">{move || problem().map(LinkError::sentence)} " " {next_attempt}</p>
+        <p class="figures">{move || problem().map(LinkError::sentence)} " " <NextAttempt /></p>
         <Age />
         {move || {
             at_home
@@ -111,12 +156,7 @@ fn Away() -> impl IntoView {
                     on_press=move |()| load_again()
                 />
             </Show>
-            <Button
-                label=Trouble::TRY_NOW
-                icon=Icon::Restart
-                refused=already_trying
-                on_press=move |()| link.check_now()
-            />
+            <TryNow />
         </div>
     }
 }

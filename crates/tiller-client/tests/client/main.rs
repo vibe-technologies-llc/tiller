@@ -4,6 +4,7 @@ mod conversation;
 mod dashboard;
 mod files;
 mod history;
+mod machine;
 mod mesh;
 mod queue;
 mod setup;

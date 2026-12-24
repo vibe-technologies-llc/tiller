@@ -1,9 +1,31 @@
+mod computer;
+mod devices;
+mod endstops;
+mod load;
+mod logs;
+mod notes;
+mod power;
+mod services;
+
 use leptos::prelude::*;
 use tiller_client::{Page, SetupHead, Topic};
 
+use self::{
+    computer::{ComputerCard, Versions},
+    devices::Devices,
+    endstops::EndstopsCard,
+    load::LoadCard,
+    logs::LogsCard,
+    notes::Notes,
+    power::PowerDevices,
+    services::Services,
+};
+#[cfg(debug_assertions)]
+pub use self::{
+    endstops::EndstopList, load::Curves, notes::NoteList, power::PowerLine, services::ServiceLine,
+};
 use crate::{
     link::{Feed, expect_link},
-    pages::not_built_yet::NotBuiltYet,
     parts::{
         button::{Button, Look},
         card::Card,
@@ -18,13 +40,28 @@ pub fn Machine() -> impl IntoView {
     let is_offered = link.follow(Feed::Printer, SetupHead::is_offered);
 
     link.read_setup();
+    link.read_computer();
 
     view! {
-        <NotBuiltYet page=Page::Machine>
-            <Show when=move || is_offered.get()>
-                <SettingUp />
-            </Show>
-        </NotBuiltYet>
+        <h1>{Page::Machine.title()}</h1>
+        <Notes />
+        <div class="machine">
+            <div class="machine-side">
+                <PowerDevices />
+                <LoadCard />
+                <ComputerCard />
+                <Versions />
+            </div>
+            <div class="machine-side">
+                <Show when=move || is_offered.get()>
+                    <SettingUp />
+                </Show>
+                <Services />
+                <EndstopsCard />
+                <LogsCard />
+                <Devices />
+            </div>
+        </div>
     }
 }
 
@@ -57,3 +94,6 @@ fn SettingUp() -> impl IntoView {
         </Card>
     }
 }
+
+#[cfg(test)]
+mod tests;

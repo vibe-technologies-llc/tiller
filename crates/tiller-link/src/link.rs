@@ -199,6 +199,25 @@ impl Link {
             .change(|session, _| session.put_the_setup_aside())
     }
 
+    pub fn read_computer(&self) {
+        self.shared.change(|session, _| session.read_computer());
+    }
+
+    pub fn read_computer_again(&self) {
+        self.shared
+            .change(|session, _| session.read_computer_again());
+    }
+
+    pub fn look_at_the_computer_again(&self) {
+        self.shared
+            .change(|session, _| session.look_at_the_computer_again());
+    }
+
+    pub fn look_for_devices_again(&self) {
+        self.shared
+            .change(|session, _| session.look_for_devices_again());
+    }
+
     pub fn read_prices(&self) {
         self.shared.change(|session, _| session.read_prices());
     }

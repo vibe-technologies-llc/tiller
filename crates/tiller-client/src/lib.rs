@@ -23,6 +23,7 @@ mod in_sight;
 mod job_card;
 mod lamp;
 mod likeness;
+mod machine;
 mod macro_form;
 mod macro_list;
 mod material;
@@ -94,6 +95,10 @@ pub use self::{
     job_card::{Afterwards, Deed, Fact, JobCard},
     lamp::{Lamp, ShownLight, Tint},
     likeness::Likeness,
+    machine::{
+        CanRow, Computer, DeviceGroup, DeviceRow, EndstopRow, Endstops, Load, LoadCurve, LogRow,
+        Logs, MachineBlank, MachineDeed, MachineNote, Parting, PowerRow, ServiceRow,
+    },
     macro_form::MacroForm,
     macro_list::MacroList,
     mesh::{

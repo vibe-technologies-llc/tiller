@@ -1,4 +1,4 @@
-use gpui::{Div, Role, SharedString, Window, div, prelude::*, px};
+use gpui::{Div, IntoElement, Role, SharedString, Window, div, prelude::*, px};
 use tiller_client::Section;
 
 use crate::ui::{parts::card::Card, skin::Skin};
@@ -6,37 +6,39 @@ use crate::ui::{parts::card::Card, skin::Skin};
 const TWO_COLUMNS_FROM: f32 = 1000.0;
 const GAP: f32 = 20.0;
 
-fn facts(section: &Section, skin: Skin) -> Card {
-    let facts = section.facts.iter().map(|(label, value)| {
-        let spoken = format!("{label}: {value}");
-        let selector = spoken.clone();
+pub fn facts(section: &Section, skin: Skin) -> impl IntoElement + use<> {
+    let facts: Vec<_> = section
+        .facts
+        .iter()
+        .map(|(label, value)| {
+            let spoken = format!("{label}: {value}");
+            let selector = spoken.clone();
 
-        div()
-            .id(SharedString::from(label.clone()))
-            .role(Role::ListItem)
-            .debug_selector(|| selector)
-            .aria_label(spoken)
-            .flex()
-            .gap(px(12.0))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .text_color(skin.muted)
-                    .child(label.clone()),
-            )
-            .child(div().flex_1().min_w_0().child(value.clone()))
-    });
+            div()
+                .id(SharedString::from(label.clone()))
+                .role(Role::ListItem)
+                .debug_selector(|| selector)
+                .aria_label(spoken)
+                .flex()
+                .gap(px(12.0))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .text_color(skin.muted)
+                        .child(label.clone()),
+                )
+                .child(div().flex_1().min_w_0().child(value.clone()))
+        })
+        .collect();
 
-    Card::new(section.title).child(
-        div()
-            .id("facts")
-            .role(Role::List)
-            .flex()
-            .flex_col()
-            .gap(px(8.0))
-            .children(facts),
-    )
+    div()
+        .id("facts")
+        .role(Role::List)
+        .flex()
+        .flex_col()
+        .gap(px(8.0))
+        .children(facts)
 }
 
 pub fn sections(sections: &[Section], window: &Window, skin: Skin) -> Div {
@@ -60,6 +62,10 @@ pub fn sections(sections: &[Section], window: &Window, skin: Skin) -> Div {
                 .flex_1()
                 .min_w_0()
                 .gap(px(GAP))
-                .children(column.iter().map(|section| facts(section, skin)))
+                .children(
+                    column
+                        .iter()
+                        .map(|section| Card::new(section.title).child(facts(section, skin))),
+                )
         }))
 }

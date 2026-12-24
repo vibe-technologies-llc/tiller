@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use crate::{Icon, Phase, Session, Summary, Tone, format};
+use crate::{Icon, Parting, Phase, Session, Summary, Tone, format};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Line {
@@ -14,6 +14,7 @@ pub enum Line {
 pub enum Trouble {
     Reaching,
     Away,
+    Parted { parting: Parting, is_gone: bool },
     Klipper(Summary),
 }
 
@@ -29,7 +30,26 @@ impl Trouble {
     pub const TRY_NOW: &str = "Try now";
     pub const ALREADY_TRYING: &str = "Already trying";
 
-    pub fn over(line: Line, with_klipper: Option<Summary>) -> Option<Self> {
+    pub fn over(line: Line, session: &Session) -> Option<Self> {
+        Self::between(
+            line,
+            session.computer().parting(),
+            session.trouble_with_klipper(),
+        )
+    }
+
+    fn between(
+        line: Line,
+        parting: Option<Parting>,
+        with_klipper: Option<Summary>,
+    ) -> Option<Self> {
+        if let Some(parting) = parting.filter(|_| line != Line::Closed) {
+            return Some(Self::Parted {
+                parting,
+                is_gone: line != Line::Up,
+            });
+        }
+
         match line {
             Line::Reaching => Some(Self::Reaching),
             Line::Missed => Some(Self::Away),
@@ -41,16 +61,20 @@ impl Trouble {
     pub fn tone(&self) -> Tone {
         match self {
             Self::Reaching => Tone::Quiet,
-            Self::Away => Tone::Warning,
+            Self::Away | Self::Parted { .. } => Tone::Warning,
             Self::Klipper(summary) => summary.tone,
         }
     }
 
     pub fn icon(&self) -> Icon {
         match self {
-            Self::Away => Icon::Unplugged,
+            Self::Away
+            | Self::Parted {
+                parting: Parting::ShutDown,
+                ..
+            } => Icon::Unplugged,
             Self::Klipper(summary) if summary.tone == Tone::Danger => Icon::Warning,
-            Self::Reaching | Self::Klipper(_) => Icon::Waiting,
+            Self::Reaching | Self::Parted { .. } | Self::Klipper(_) => Icon::Waiting,
         }
     }
 
@@ -58,6 +82,7 @@ impl Trouble {
         match self {
             Self::Reaching => format!("Connecting to {printer_name}"),
             Self::Away => format!("No connection to {printer_name}"),
+            Self::Parted { parting, is_gone } => parting.headline(printer_name, *is_gone),
             Self::Klipper(summary) => summary.headline.to_owned(),
         }
     }
@@ -104,19 +129,41 @@ mod tests {
         let with_klipper = || Some(summary(Tone::Danger));
 
         assert_eq!(
-            Trouble::over(Line::Reaching, with_klipper()),
+            Trouble::between(Line::Reaching, None, with_klipper()),
             Some(Trouble::Reaching)
         );
         assert_eq!(
-            Trouble::over(Line::Missed, with_klipper()),
+            Trouble::between(Line::Missed, None, with_klipper()),
             Some(Trouble::Away)
         );
         assert_eq!(
-            Trouble::over(Line::Up, with_klipper()),
+            Trouble::between(Line::Up, None, with_klipper()),
             with_klipper().map(Trouble::Klipper)
         );
-        assert_eq!(Trouble::over(Line::Up, None), None);
-        assert_eq!(Trouble::over(Line::Closed, with_klipper()), None);
+        assert_eq!(Trouble::between(Line::Up, None, None), None);
+        assert_eq!(Trouble::between(Line::Closed, None, with_klipper()), None);
+    }
+
+    #[test]
+    fn a_computer_that_was_told_to_go_is_not_a_printer_that_is_lost() {
+        let over = |line| Trouble::between(line, Some(Parting::ShutDown), None).unwrap();
+
+        assert_eq!(
+            over(Line::Up).headline("shed"),
+            "The computer of shed is switching off"
+        );
+
+        for line in [Line::Missed, Line::Reaching] {
+            assert_eq!(
+                over(line).headline("shed"),
+                "The computer of shed is switched off"
+            );
+        }
+
+        assert_eq!(
+            Trouble::between(Line::Closed, Some(Parting::ShutDown), None),
+            None
+        );
     }
 
     #[test]

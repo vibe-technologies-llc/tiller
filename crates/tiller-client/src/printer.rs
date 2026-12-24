@@ -16,7 +16,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 use tiller_protocol::{
     StatusTree,
-    calls::{power::PowerAfterPrint, printer::ZReference, server::FileMetadata},
+    calls::{power::WaitingPower, printer::ZReference, server::FileMetadata},
     objects::{
         self, BedMesh, GcodeMove, Heaters, JobState, MotionReport, PauseResume, Toolhead, Webhooks,
     },
@@ -44,7 +44,7 @@ pub struct Printer {
     klippy: Klippy,
     status: StatusTree,
     metadata: Option<FileMetadata>,
-    waiting_power: Option<PowerAfterPrint>,
+    waiting_power: WaitingPower,
     asked_check: Option<AskedCheck>,
     heaters: Vec<Heater>,
     sensors: Vec<Sensor>,
@@ -193,8 +193,12 @@ impl Printer {
         self.metadata.as_ref()
     }
 
-    pub fn waiting_power(&self) -> Option<&PowerAfterPrint> {
-        self.waiting_power.as_ref()
+    pub fn waiting_power(&self) -> &WaitingPower {
+        &self.waiting_power
+    }
+
+    pub fn waits_for_power(&self) -> bool {
+        self.waiting_power != WaitingPower::default()
     }
 
     pub(crate) fn asked_check(&self) -> Option<&AskedCheck> {
@@ -246,7 +250,7 @@ impl Printer {
         self.job = Job::read(&self.status, self.metadata.as_ref());
     }
 
-    pub(crate) fn set_waiting_power(&mut self, waiting: Option<PowerAfterPrint>) -> bool {
+    pub(crate) fn set_waiting_power(&mut self, waiting: WaitingPower) -> bool {
         let is_new = self.waiting_power != waiting;
 
         self.waiting_power = waiting;

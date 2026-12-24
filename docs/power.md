@@ -7,7 +7,7 @@ Every device is a section of `tiller.toml`. The names of the options are Moonrak
 `moonraker.conf` becomes `[power.printer]` with quotes around its texts, which [`tillerd import`](moonraker.md) does for you.
 `tillerd` reads the file when it starts.
 
-Mainsail, Fluidd, KlipperScreen and the phone apps show the devices as they do with Moonraker. Mainsail puts the one named
+Both apps of tiller list the devices on the page Machine, with a switch for each. Mainsail, Fluidd, KlipperScreen and the phone apps show the devices as they do with Moonraker. Mainsail puts the one named
 `printer` beside its own power menu and hides names that begin with `_`.
 
 ## A plug that follows the prints

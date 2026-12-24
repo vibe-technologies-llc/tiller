@@ -1,7 +1,8 @@
 use gpui::{Context, Entity, IntoElement, Render, Role, ScrollHandle, Window, div, prelude::*, px};
-use tiller_client::Page;
+use tiller_client::{MachineNote, Page};
 
 use crate::{
+    connection::{Connection, Feed, Watch},
     desk::Desk,
     ui::{
         parts::{icon::Glyph, scroll::Scrollbar},
@@ -21,17 +22,50 @@ pub enum Shown {
 
 pub struct Navigation {
     desk: Entity<Desk>,
+    warned: Option<Warned>,
     scroll: ScrollHandle,
+}
+
+struct Warned {
+    connection: Entity<Connection>,
+    words: Watch<Option<String>>,
 }
 
 impl Navigation {
     pub fn new(desk: Entity<Desk>, cx: &mut Context<Self>) -> Self {
-        cx.observe(&desk, |_, _, cx| cx.notify()).detach();
+        cx.observe(&desk, |navigation, _, cx| {
+            navigation.follow_the_warnings(cx);
+            cx.notify();
+        })
+        .detach();
 
-        Self {
+        let mut navigation = Self {
             desk,
+            warned: None,
             scroll: ScrollHandle::new(),
+        };
+
+        navigation.follow_the_warnings(cx);
+        navigation
+    }
+
+    fn follow_the_warnings(&mut self, cx: &mut Context<Self>) {
+        let connection = self.desk.read(cx).connection().cloned();
+
+        if self.warned.as_ref().map(|warned| &warned.connection) == connection.as_ref() {
+            return;
         }
+
+        self.warned = connection.map(|connection| Warned {
+            words: Watch::new(&connection, Feed::Printer, cx, MachineNote::mark),
+            connection,
+        });
+    }
+
+    fn mark_on(&self, page: Page) -> Option<String> {
+        let warned = self.warned.as_ref().filter(|_| page == Page::Machine)?;
+
+        warned.words.get().clone()
     }
 
     pub fn width(window: &Window) -> f32 {
@@ -53,13 +87,18 @@ impl Render for Navigation {
         let links = Page::ALL.map(|page| {
             let is_shown = page == shown;
             let desk = self.desk.clone();
+            let mark = self.mark_on(page);
+            let spoken = mark.as_ref().map_or_else(
+                || page.title().to_owned(),
+                |mark| format!("{}, {mark}", page.title()),
+            );
 
             let link = div()
                 .id(page.slug())
                 .debug_selector(|| page.slug().to_owned())
                 .tab_index(0)
                 .role(Role::Link)
-                .aria_label(page.title())
+                .aria_label(spoken)
                 .aria_selected(is_shown)
                 .flex()
                 .flex_none()
@@ -75,7 +114,12 @@ impl Render for Navigation {
                 .border_2()
                 .border_color(skin.clear())
                 .on_click(move |_, _, cx| desk.update(cx, |desk, cx| desk.open_page(page, cx)))
-                .child(Glyph::new(page.into()));
+                .child(
+                    div()
+                        .relative()
+                        .child(Glyph::new(page.into()))
+                        .children(mark.map(|_| warning_mark(skin))),
+                );
 
             if is_narrow {
                 link.flex_col()
@@ -120,6 +164,19 @@ impl Render for Navigation {
             .child(list)
             .child(Scrollbar::new("pages-scrollbar", &self.scroll))
     }
+}
+
+fn warning_mark(skin: Skin) -> impl IntoElement {
+    div()
+        .debug_selector(|| "warning mark".to_owned())
+        .absolute()
+        .top(px(-3.0))
+        .right(px(-3.0))
+        .size(px(9.0))
+        .rounded_full()
+        .border_1()
+        .border_color(skin.panel)
+        .bg(skin.warning)
 }
 
 fn short_title(page: Page) -> &'static str {

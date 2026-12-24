@@ -1,9 +1,13 @@
 use std::time::Duration;
 
-use tiller_protocol::{calls::power::PowerChange, objects::JobState};
+use tiller_protocol::{
+    calls::power::{PowerChange, WaitingPower},
+    objects::JobState,
+};
 
 use crate::{
-    Action, Job, Layer, Printer, Session, Tone, format, format::UNKNOWN, printer::words_for,
+    Action, Job, Layer, Printer, Session, Tone, format, format::UNKNOWN,
+    machine::off_after_this_print, printer::words_for,
 };
 
 const WITHOUT_A_NAME: &str = "A print without a name";
@@ -38,7 +42,7 @@ pub struct Deed {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Afterwards {
-    pub words: &'static str,
+    pub words: String,
     pub deed: Deed,
 }
 
@@ -84,10 +88,9 @@ impl JobCard {
                 facts_of_an_ended_print(job)
             },
             deed: deed(printer),
-            afterwards: printer
-                .waiting_power()
-                .filter(|_| !is_old)
-                .map(|power| afterwards(power.change)),
+            afterwards: (!is_old)
+                .then_some(printer.waiting_power())
+                .and_then(afterwards),
             can_end: has_a_job,
             is_old,
         })
@@ -121,17 +124,30 @@ fn deed(printer: &Printer) -> Deed {
     }
 }
 
-fn afterwards(change: PowerChange) -> Afterwards {
-    Afterwards {
-        words: match change {
+fn afterwards(power: &WaitingPower) -> Option<Afterwards> {
+    let computer = power.waiting.as_ref().map(|waiting| {
+        match waiting.change {
             PowerChange::Shutdown => "The computer switches off after this print",
             PowerChange::Reboot => "The computer restarts after this print",
-        },
+        }
+        .to_owned()
+    });
+    let names: Vec<_> = power
+        .devices
+        .iter()
+        .map(|waiting| waiting.device.clone())
+        .collect();
+    let devices = (!names.is_empty()).then(|| off_after_this_print(&names));
+
+    let words: Vec<_> = devices.into_iter().chain(computer).collect();
+
+    (!words.is_empty()).then(|| Afterwards {
+        words: words.join(". "),
         deed: Deed {
             label: Action::CallOffPower.label(),
             action: Action::CallOffPower,
         },
-    }
+    })
 }
 
 fn message(job: &Job, has_a_job: bool) -> String {

@@ -4,7 +4,9 @@ use gpui::{
     AnyElement, App, Context, Entity, FontWeight, IntoElement, Render, Role, SharedString, Task,
     Window, div, prelude::*, px,
 };
-use tiller_client::{CloudflareSignIn, Place, Session, SigningIn, Summary, Tone, Trouble, format};
+use tiller_client::{
+    CloudflareSignIn, Parting, Place, Session, SigningIn, Summary, Tone, Trouble, format,
+};
 use tiller_link::{LinkError, Standing};
 
 use crate::{
@@ -38,6 +40,7 @@ pub struct Banner {
     desk: Entity<Desk>,
     controls: Controls,
     with_klipper: Watch<Option<Summary>>,
+    _parting: Watch<Option<Parting>>,
     old_since: Watch<Option<Duration>>,
     wants_a_key: Watch<bool>,
     remedies: Vec<Entity<ActionButton>>,
@@ -59,6 +62,9 @@ impl Banner {
 
         Self {
             with_klipper: Watch::new(connection, Feed::Printer, cx, Session::trouble_with_klipper),
+            _parting: Watch::new(connection, Feed::Printer, cx, |session| {
+                session.computer().parting()
+            }),
             old_since: Watch::new(connection, Feed::Printer, cx, |session| {
                 session.known().old_since
             }),
@@ -210,14 +216,7 @@ impl Banner {
                 format::sentence(&problem.to_string())
             }
         });
-        let until = match standing {
-            Standing::Waiting { until, .. } => Some(*until),
-            Standing::Connecting { .. } | Standing::Connected(_) | Standing::Closed => None,
-        };
-        let next_attempt = Trouble::next_attempt(until, since_the_epoch());
-        let already_trying =
-            matches!(standing, Standing::Connecting { .. }).then_some(Trouble::ALREADY_TRYING);
-        let connection = self.controls.connection.clone();
+        let next_attempt = next_attempt(standing);
 
         let asks_to_sign_in = standing
             .problem()
@@ -236,14 +235,26 @@ impl Banner {
             .child(format!("{problem} {next_attempt}"))
             .children(about_the_pass)
             .children(self.age(skin))
-            .child(
-                buttons().children(sign_in).child(
-                    Button::new("try-now", Trouble::TRY_NOW)
-                        .icon(Icon::Restart)
-                        .refused(already_trying)
-                        .on_press(move |_, cx| connection.read(cx).check_now()),
-                ),
-            )
+            .child(buttons().children(sign_in).child(self.try_now(standing)))
+    }
+
+    fn try_now(&self, standing: &Standing) -> Button {
+        let already_trying =
+            matches!(standing, Standing::Connecting { .. }).then_some(Trouble::ALREADY_TRYING);
+        let connection = self.controls.connection.clone();
+
+        Button::new("try-now", Trouble::TRY_NOW)
+            .icon(Icon::Restart)
+            .refused(already_trying)
+            .on_press(move |_, cx| connection.read(cx).check_now())
+    }
+
+    fn parted(&self, parting: Parting, is_gone: bool, standing: &Standing, banner: Frame) -> Frame {
+        banner.child(parting.words()).when(is_gone, |banner| {
+            banner
+                .child(next_attempt(standing))
+                .child(buttons().child(self.try_now(standing)))
+        })
     }
 
     fn without_a_key(&self, summary: &Summary, banner: Frame, cx: &Context<Self>) -> Frame {
@@ -321,7 +332,11 @@ impl Render for Banner {
             cx,
         );
 
-        let trouble = Trouble::over(standing.line(), self.with_klipper.get().clone());
+        let trouble = self
+            .controls
+            .connection
+            .read(cx)
+            .read(|session| Trouble::over(standing.line(), session));
         let shown = trouble.map(|trouble| {
             let banner = frame(
                 trouble.tone(),
@@ -333,6 +348,10 @@ impl Render for Banner {
             match &trouble {
                 Trouble::Reaching => banner,
                 Trouble::Away => self.away(&standing, banner, skin, cx),
+
+                Trouble::Parted { parting, is_gone } => {
+                    self.parted(*parting, *is_gone, &standing, banner)
+                }
 
                 Trouble::Klipper(summary) if *self.wants_a_key.get() => {
                     self.without_a_key(summary, banner, cx)
@@ -422,6 +441,15 @@ impl IntoElement for Frame {
             )
             .into_any_element()
     }
+}
+
+fn next_attempt(standing: &Standing) -> String {
+    let until = match standing {
+        Standing::Waiting { until, .. } => Some(*until),
+        Standing::Connecting { .. } | Standing::Connected(_) | Standing::Closed => None,
+    };
+
+    Trouble::next_attempt(until, since_the_epoch())
 }
 
 fn buttons() -> gpui::Div {

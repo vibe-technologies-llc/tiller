@@ -199,7 +199,7 @@ fn progress(card: &JobCard, skin: Skin) -> AnyElement {
         .into_any_element()
 }
 
-fn what_follows(afterwards: &Afterwards, call_off: Entity<ActionButton>) -> AnyElement {
+pub fn what_follows(afterwards: &Afterwards, call_off: Entity<ActionButton>) -> AnyElement {
     div()
         .debug_selector(|| "what follows the print".to_owned())
         .flex()
@@ -207,7 +207,7 @@ fn what_follows(afterwards: &Afterwards, call_off: Entity<ActionButton>) -> AnyE
         .items_center()
         .justify_between()
         .gap(px(8.0))
-        .child(div().min_w_0().child(afterwards.words))
+        .child(div().min_w_0().child(afterwards.words.clone()))
         .child(call_off)
         .into_any_element()
 }

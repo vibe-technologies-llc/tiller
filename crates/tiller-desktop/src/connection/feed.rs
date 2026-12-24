@@ -28,6 +28,7 @@ impl Feed {
                     || !changes.objects.is_empty()
                     || changes.is_about(Topic::Queue)
                     || changes.is_about(Topic::Setup)
+                    || changes.is_about(Topic::Machine)
             }
 
             Self::Object(name) => is_everyones || changes.touches(name),
@@ -71,6 +72,8 @@ mod tests {
             assert!(bed.is_touched_by(&about(topic)), "{topic:?}");
         }
 
+        assert!(Feed::Printer.is_touched_by(&about(Topic::Machine)));
+        assert!(!Feed::Printer.is_touched_by(&about(Topic::Load)));
         assert!(bed.is_touched_by(&moved(&["configfile"])));
         assert!(!bed.is_touched_by(&about(Topic::Temperatures)));
         assert!(!Feed::Printer.is_touched_by(&about(Topic::Console)));

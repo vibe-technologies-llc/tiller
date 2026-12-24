@@ -22,6 +22,10 @@ pub use self::dashboard::Draws;
 pub use self::files::FileList;
 #[cfg(test)]
 pub use self::history::PrintList;
+#[cfg(not(test))]
+use self::machine::Machine;
+#[cfg(test)]
+pub use self::machine::{CardsDrawn, Machine};
 #[cfg(test)]
 pub use self::queue::QueueList;
 #[cfg(test)]
@@ -34,9 +38,10 @@ pub use self::{
     dashboard::Dashboard,
     files::{Files, file_line, picture_of, transfer_line},
     history::{History, print_line},
+    machine::{curves, endstop_list, note_line, power_line, service_line},
     queue::{Queue, Room, queue_line},
 };
-use self::{console::ConsoleDesk, files::FilesDesk, machine::Machine, settings::Settings};
+use self::{console::ConsoleDesk, files::FilesDesk, settings::Settings};
 use crate::{
     assistant::Assistant,
     desk::Desk,
@@ -182,9 +187,9 @@ impl PageArea {
                 (Shown::Page(Page::Machine), Some(controls)) => {
                     let desk = &self.desk;
 
-                    Some(Built::Machine(
-                        cx.new(|cx| Machine::new(controls, desk, cx)),
-                    ))
+                    self.files_desk.as_ref().map(|files_desk| {
+                        Built::Machine(cx.new(|cx| Machine::new(controls, desk, files_desk, cx)))
+                    })
                 }
 
                 (Shown::Setup, Some(controls)) => {
@@ -245,6 +250,14 @@ impl PageArea {
     }
 
     #[cfg(test)]
+    pub fn machine(&self) -> Option<&Entity<Machine>> {
+        match &self.page {
+            Some(Built::Machine(machine)) => Some(machine),
+            _ => None,
+        }
+    }
+
+    #[cfg(test)]
     pub fn queue(&self) -> Option<&Entity<Queue>> {
         match &self.page {
             Some(Built::Queue(queue)) => Some(queue),
@@ -293,6 +306,7 @@ impl Render for PageArea {
 
         let over = match &self.page {
             Some(Built::Files(files)) => Some(files.read(cx).over().clone()),
+            Some(Built::Machine(machine)) => Some(machine.read(cx).over().clone()),
             _ => None,
         };
 

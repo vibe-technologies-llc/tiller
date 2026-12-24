@@ -313,6 +313,18 @@ impl Connection {
         self.link.read_setup_again();
     }
 
+    pub fn read_computer(&self) {
+        self.link.read_computer();
+    }
+
+    pub fn read_computer_again(&self) {
+        self.link.read_computer_again();
+    }
+
+    pub fn look_for_devices_again(&self) {
+        self.link.look_for_devices_again();
+    }
+
     pub fn tick_a_step(&self, step: &SetupStep, is_on: bool) {
         self.link.tick_a_step(step, is_on);
     }
@@ -342,6 +354,7 @@ impl Connection {
         self.link.read_prices();
         self.link.look_at_the_queue_again();
         self.link.look_at_the_setup_again();
+        self.link.look_at_the_computer_again();
     }
 
     pub fn close_and_wait(&self) {
