@@ -215,9 +215,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[M] [needs: Rights to install packages of the system] tiller updating itself.** There is no release that a download could be checked against, so `machine.update.moonraker` is
   refused. Needs signed releases, the key in the program, and a package that is handed to the package manager; an owner's own package source needs only
   the rights. **Done when** a pretend release with a good signature goes in, and one with a bad one does not.
-- **[S] Repositories out of `moonraker.conf`.** `tillerd import` says that `[update_manager <name>]` does not come over, although those of the type
-  `git_repo` with `path`, `virtualenv`, `requirements` and `managed_services` have a counterpart in `[repository.<name>]`. **Done when** one is carried, and one of the type
-  `web` or `zip` is told.
 - **[S] Updates on a real computer.** `git` has met repositories in a folder of a test; `pip`, `apt-get` and PackageKit only pretenders. Open: how long a look and an update of
   Klipper take on a Raspberry Pi 3 with a slow card, a package that is built there under the unit's hardening, and Fedora's and Arch's PackageKit. **Done when**, with the owner
   present, Klipper goes forward and back on a Raspberry Pi.

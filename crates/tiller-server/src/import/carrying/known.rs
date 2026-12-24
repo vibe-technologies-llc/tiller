@@ -1,6 +1,5 @@
 pub const TIMELAPSE: &str = "timelapse";
 pub const BROKER: &str = "mqtt";
-pub const TOLD_ONCE: &str = "update_manager";
 
 pub const OF_ITS_OWN: [&str; 6] = [
     "server",
@@ -263,8 +262,8 @@ pub const SECTIONS_NOT_TAKEN: &[(&str, &str)] = &[
     ("octoprint_compat", ""),
     (
         "update_manager",
-        "tillerd updates Klipper by itself, and other repositories once they are named under \
-         [repository.<name>] in tiller.toml",
+        "none of these settings comes over: tillerd looks for updates only when asked, and \
+         `system_packages` under [updates] hides those of the system",
     ),
     (
         "announcements",

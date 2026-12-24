@@ -281,6 +281,7 @@ fn everything_that_stays_behind_is_named_with_its_reason() {
         "[button estop]",
         "[analysis]",
         "[update_manager]",
+        "[update_manager mainsail]",
         "[notifier phone] events",
         "[notifier phone] body",
         "[notifier mail]",
@@ -294,15 +295,11 @@ fn everything_that_stays_behind_is_named_with_its_reason() {
         assert!(!told[0].is_empty(), "{place}");
     }
 
-    for silent in [
-        "[history]",
-        "[octoprint_compat]",
-        "[update_manager mainsail]",
-    ] {
+    for silent in ["[history]", "[octoprint_compat]"] {
         assert_eq!(why(&carried, silent), Vec::<&str>::new());
     }
 
-    assert_eq!(carried.left_out.len(), 34, "{:#?}", carried.left_out);
+    assert_eq!(carried.left_out.len(), 35, "{:#?}", carried.left_out);
     assert!(!format!("{:?}", carried.left_out).contains("hunter2"));
 }
 
@@ -573,4 +570,118 @@ state_response_template: {{'on' if payload == '1' else 'off'}}
     ] {
         assert_eq!(why(&carried, place).len(), 1, "{place}");
     }
+}
+
+fn a_repository_in(house: &House, name: &str) -> String {
+    let folder = house.0.path().join(name);
+
+    fs::create_dir_all(folder.join(".git")).unwrap();
+    folder.display().to_string()
+}
+
+#[test]
+fn a_git_repository_comes_with_its_environment_and_what_an_update_restarts() {
+    let house = House::new();
+
+    let screen = a_repository_in(&house, "screen");
+    let plugin = a_repository_in(&house, "plugin");
+    let environment = house.0.path().join("screen-env");
+
+    fs::create_dir_all(environment.join("bin")).unwrap();
+    fs::write(environment.join("bin/python"), "").unwrap();
+
+    let carried = house.carry(&format!(
+        "[update_manager KlipperScreen]\ntype: git_repo\npath: {screen}\norigin: https://a.example/s.git\n\
+         virtualenv: {}\nrequirements: scripts/requirements.txt\nmanaged_services: KlipperScreen\n\
+         [update_manager moonraker-obico]\ntype: git_repo\npath: {plugin}\nmanaged_services:\n  klipper\n  moonraker-obico\n\
+         [update_manager klipper]\nchannel: dev\n[update_manager moonraker]\nchannel: beta\n",
+        environment.display()
+    ));
+    let config = loaded(&carried);
+
+    let screen_section = &config.repository["KlipperScreen"];
+    let services = |name: &str| {
+        config.repository[name]
+            .services
+            .iter()
+            .flatten()
+            .map(tiller_config::ServiceName::as_str)
+            .collect::<Vec<_>>()
+    };
+
+    assert_eq!(
+        config.repository.keys().collect::<Vec<_>>(),
+        ["KlipperScreen", "moonraker-obico"]
+    );
+    assert_eq!(screen_section.path.as_deref(), Some(Path::new(&screen)));
+    assert_eq!(screen_section.virtualenv, Some(environment));
+    assert_eq!(
+        screen_section.requirements.as_deref(),
+        Some("scripts/requirements.txt")
+    );
+    assert_eq!(services("KlipperScreen"), ["KlipperScreen"]);
+    assert_eq!(services("moonraker-obico"), ["klipper", "moonraker-obico"]);
+    assert!(
+        !carried
+            .left_out
+            .iter()
+            .any(|told| told.place.starts_with("[update_manager")),
+        "{:#?}",
+        carried.left_out
+    );
+}
+
+#[test]
+fn what_a_repository_loses_and_what_is_none_is_named() {
+    let house = House::new();
+
+    let kept = a_repository_in(&house, "kept");
+    let plain = house.0.path().join("plain");
+
+    fs::create_dir(&plain).unwrap();
+
+    let carried = house.carry(&format!(
+        "[update_manager kept]\ntype: git_repo\npath: {kept}\nenv: ~/kept-env/bin/python\n\
+         requirements: requirements.txt\ninstall_script: scripts/install.sh\n\
+         system_dependencies: deps.json\nenable_node_updates: True\npinned_commit: 79930ed99a\n\
+         channel: stable\nmanaged_services: moonraker kept nginx\nsomething: 1\n\
+         [update_manager klipper]\npinned_commit: 79930ed99a\n\
+         [update_manager mainsail]\ntype: web\npath: ~/mainsail\n\
+         [update_manager spoolman]\ntype: zip\n\
+         [update_manager gone]\ntype: git_repo\npath: {kept}-gone\n\
+         [update_manager plain]\ntype: git_repo\npath: {}\n",
+        plain.display()
+    ));
+    let config = loaded(&carried);
+
+    assert_eq!(config.repository.keys().collect::<Vec<_>>(), ["kept"]);
+    assert_eq!(
+        config.repository["kept"].requirements.as_deref(),
+        Some("requirements.txt")
+    );
+    assert_eq!(config.repository["kept"].services, None);
+
+    for (place, reason) in [
+        ("[update_manager kept] env", "`virtualenv`"),
+        ("[update_manager kept] install_script", "packages"),
+        ("[update_manager kept] system_dependencies", "packages"),
+        ("[update_manager kept] enable_node_updates", "`npm`"),
+        ("[update_manager kept] pinned_commit", "commit"),
+        ("[update_manager kept] channel", "tagged"),
+        ("[update_manager kept] something", NO_SUCH_OPTION),
+        ("[update_manager klipper] pinned_commit", "commit"),
+        ("[update_manager mainsail]", "release"),
+        ("[update_manager spoolman]", "release"),
+        ("[update_manager gone]", "no folder"),
+        ("[update_manager plain]", "no Git repository"),
+    ] {
+        let told = why(&carried, place);
+
+        assert_eq!(told.len(), 1, "{place}: {told:?}");
+        assert!(told[0].contains(reason), "{place}: {told:?}");
+    }
+
+    let services = why(&carried, "[update_manager kept] managed_services");
+
+    assert_eq!(services.len(), 3, "{services:?}");
 }

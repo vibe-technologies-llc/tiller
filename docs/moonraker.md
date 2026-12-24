@@ -63,6 +63,7 @@ It is all or nothing: if Moonraker goes away halfway, nothing was changed.
 | Cameras | Those added in an app into the store, those of `moonraker.conf` into `tiller.toml` |
 | `moonraker.conf` | With every file it includes and the values of `moonraker.secrets`: server, access, job queue, cameras, power devices, the MQTT broker, sensors with what the history keeps of them, Spoolman |
 | Services | Those in `moonraker.asvc` that `tillerd` does not know by itself |
+| `[update_manager]` | Each Git repository whose folder is there, with its Python environment and the services restarted after it. Klipper needs no settings |
 | `[notifier]` | ntfy, Discord, Telegram, Matrix and JSON become receivers of notices ([`notices.md`](notices.md)). The words are `tillerd`'s own. A JSON address with a `?` stays behind |
 | Time-lapse | The plugin's settings. It is off until you turn it on ([`timelapse.md`](timelapse.md)) |
 
@@ -79,8 +80,9 @@ The import names each with its reason. The usual ones:
 - **Templates that work something out.** Those of plugs and sensors over MQTT come along as the usual ones are written: a word for on and off, a place in a
   message, a factor. One that does more is named, with the option that takes its place.
 - **The totals of what sensors measured.** They begin anew.
-- **`[update_manager]`.** Klipper is updated without being named. Every other repository needs a few lines of its own in
-  `tiller.toml` ([`updates.md`](updates.md)); a program installed from a release, such as Mainsail, is not updated by `tillerd`.
+- **Programs under `[update_manager]` that are installed from a release**, such as Mainsail. `tillerd` updates Git repositories
+  only ([`updates.md`](updates.md)). Of a repository, what `tillerd` cannot do is named too: a pinned commit, packages of the
+  system, `npm`, and the older `env` in place of `virtualenv`.
 - **Power devices of the type `http`**, since Moonraker reads their answers with a template. [`power.md`](power.md) says how to write
   one for `tillerd`.
 - **`trusted_clients` given by name.** Name the address or the network, such as `192.168.1.0/24`.

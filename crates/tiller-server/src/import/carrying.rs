@@ -1,6 +1,7 @@
 mod broker;
 mod known;
 mod power;
+mod repository;
 mod sensors;
 mod templates;
 
@@ -21,6 +22,7 @@ use crate::timelapse;
 
 const ALLOWED_SERVICES: &str = "moonraker.asvc";
 const ITSELF: &str = "moonraker";
+const UPDATE_MANAGER: &str = "update_manager";
 const NO_SUCH_OPTION: &str = "tillerd has no such option";
 const NOTHING_WITHOUT_IT: &str = "it would not work without the above";
 const YES: [&str; 4] = ["1", "yes", "true", "on"];
@@ -38,7 +40,11 @@ pub struct Carried {
 pub fn carry(conf: &Conf, data: &Path) -> Result<Carried, ImportError> {
     let (secrets, unread) = Secrets::of(conf, data)?;
 
+    let allowed = data.join(ALLOWED_SERVICES);
+    let listed_services = listed_in(&allowed)?;
+
     let mut carrier = Carrier {
+        listed_services,
         secrets,
         table: Table::new(),
         left_out: conf.left_out.iter().cloned().chain(unread).collect(),
@@ -65,7 +71,7 @@ pub fn carry(conf: &Conf, data: &Path) -> Result<Carried, ImportError> {
         );
     }
 
-    carrier.take_allowed_services(data)?;
+    carrier.take_allowed_services(&allowed);
 
     Ok(Carried {
         table: carrier.table,
@@ -77,6 +83,7 @@ pub fn carry(conf: &Conf, data: &Path) -> Result<Carried, ImportError> {
 }
 
 struct Carrier {
+    listed_services: Vec<String>,
     secrets: Secrets,
     table: Table,
     left_out: Vec<LeftOut>,
@@ -95,6 +102,7 @@ impl Carrier {
             ("power", Some(name)) => self.take_power_device(section, name, options),
             ("sensor", Some(name)) => self.take_sensor(section, name, options),
             ("notifier", Some(name)) => self.take_notifier(section, name, options),
+            (UPDATE_MANAGER, Some(name)) => self.take_repository(section, name, options),
             (known::TIMELAPSE, None) => self.take_timelapse(options),
             (known::BROKER, None) => self.take_broker(options),
             ("zeroconf", None) => self.take_zeroconf(options),
@@ -116,13 +124,7 @@ impl Carrier {
             .find(|(unsupported, _)| *unsupported == kind);
         let why = known.map_or("tillerd has no such section", |(_, why)| *why);
 
-        let is_told_already = kind == known::TOLD_ONCE
-            && self
-                .left_out
-                .iter()
-                .any(|told| told.place.starts_with(&format!("[{kind}")));
-
-        if !why.is_empty() && !is_told_already {
+        if !why.is_empty() {
             self.leave_out(format!("[{section}]"), why);
         }
     }
@@ -361,20 +363,13 @@ impl Carrier {
         );
     }
 
-    fn take_allowed_services(&mut self, data: &Path) -> Result<(), ImportError> {
-        let path = data.join(ALLOWED_SERVICES);
-
-        if !path.is_file() {
-            return Ok(());
-        }
-
+    fn take_allowed_services(&mut self, path: &Path) {
         let by_itself = AllowedServices::default();
-        let named = text_of(&path)?
-            .lines()
-            .map(str::trim)
-            .filter(|name| !name.is_empty() && !name.starts_with('#'))
+        let named = self
+            .listed_services
+            .iter()
             .filter(|name| by_itself.kind_of(name).is_none() && *name != ITSELF)
-            .map(str::to_owned)
+            .cloned()
             .collect::<Vec<_>>();
 
         if !named.is_empty() {
@@ -385,8 +380,6 @@ impl Carrier {
                 str::to_owned,
             );
         }
-
-        Ok(())
     }
 
     fn keep_each(
@@ -433,6 +426,19 @@ impl Carrier {
     fn leave_out(&mut self, place: impl Into<String>, why: impl Into<String>) {
         self.left_out.push(LeftOut::new(place, why));
     }
+}
+
+fn listed_in(path: &Path) -> Result<Vec<String>, ImportError> {
+    if !path.is_file() {
+        return Ok(Vec::new());
+    }
+
+    Ok(text_of(path)?
+        .lines()
+        .map(str::trim)
+        .filter(|name| !name.is_empty() && !name.starts_with('#'))
+        .map(str::to_owned)
+        .collect())
 }
 
 fn with(mut table: Table, to: &[&str], value: Value) -> Table {

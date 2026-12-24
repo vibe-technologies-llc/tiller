@@ -199,6 +199,14 @@ fn read_conf(path: &Path, data: &Path, report: &mut Report) -> Result<Carried, I
         .as_deref()
         != Some(data)
     {
+        if restarts_klipper(&carried.table) {
+            report.to_do.push(
+                "Look at `services` of each [repository.<name>]: if this printer's Klipper runs \
+                 as another service than `klipper`, write that one"
+                    .to_owned(),
+            );
+        }
+
         carried.table.insert(
             "files".to_owned(),
             with_the_data_folder(&carried.table, data).into(),
@@ -206,6 +214,17 @@ fn read_conf(path: &Path, data: &Path, report: &mut Report) -> Result<Carried, I
     }
 
     Ok(carried)
+}
+
+fn restarts_klipper(table: &Table) -> bool {
+    table
+        .get("repository")
+        .and_then(toml::Value::as_table)
+        .into_iter()
+        .flat_map(|repositories| repositories.values())
+        .filter_map(|repository| repository.get("services")?.as_array())
+        .flatten()
+        .any(|service| service.as_str() == Some(tiller_config::KLIPPER))
 }
 
 fn with_the_data_folder(table: &Table, data: &Path) -> Table {

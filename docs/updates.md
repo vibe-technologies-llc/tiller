@@ -40,7 +40,8 @@ services = ["klipper-1", "klipper-2"]
 
 ## Other programs
 
-Each needs a few lines in `tiller.toml`:
+Each needs a few lines in `tiller.toml`. `tillerd import` writes them for the Git repositories your `moonraker.conf` named
+([`moonraker.md`](moonraker.md)):
 
 ```toml
 [repository.KlipperScreen]
