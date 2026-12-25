@@ -9,3 +9,5 @@ data class SavedPrinter(
 )
 
 data class Kept(val printers: List<SavedPrinter> = emptyList(), val open: String? = null, val look: String = "")
+
+fun Kept.stillHas(printer: SavedPrinter): Boolean = printers.any { it.id == printer.id && it.address == printer.address }

@@ -2,6 +2,7 @@ mod api_key;
 mod bell;
 mod camera_desk;
 mod camera_watch;
+mod carrying;
 mod clock;
 mod command_desk;
 mod core;
@@ -13,6 +14,7 @@ mod price_desk;
 mod receiver_desk;
 mod run;
 mod sending;
+mod stir;
 mod teller;
 mod test_desk;
 mod theme_desk;
@@ -152,6 +154,31 @@ impl PrinterConnection {
             self.core.address.url_of(&place.address)
         } else {
             place.address
+        }
+    }
+
+    pub fn url_for_picture(&self, place: ShownAddress) -> Option<String> {
+        if place.is_at_the_printer {
+            self.url_to_carry(self.url_of(place))
+        } else {
+            Some(place.address)
+        }
+    }
+
+    pub fn url_to_carry(&self, address: String) -> Option<String> {
+        let holds_a_credential = self.core.credential().is_some()
+            || self
+                .core
+                .run()
+                .is_some_and(|run| run.link.read(Session::needs_a_token));
+
+        if holds_a_credential {
+            self.core.with_a_fresh_token(&address)
+        } else {
+            let run = self.core.run()?;
+
+            run.link
+                .read(|session| (!session.wants_a_key()).then_some(address))
         }
     }
 

@@ -198,7 +198,8 @@ public final class Viewing {
 
         guard let load = printer.loadViewedFile() else { return }
 
-        let address = pictures.address(of: ShownAddress(address: load.address(), isAtThePrinter: true))
+        let place = ShownAddress(address: load.address(), isAtThePrinter: true)
+        let address: @Sendable () -> String? = { pictures.addressToFetch(place) }
 
         fetch.with {
             $0 = FileFetch(load: load, address: address, authority: authority, piecesRead: piecesRead)

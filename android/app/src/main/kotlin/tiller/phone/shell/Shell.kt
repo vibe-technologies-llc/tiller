@@ -46,7 +46,7 @@ fun Shell(desk: Desk, network: LocalNetwork) {
 
     Box(Modifier.fillMaxSize().background(paint.panel).windowInsetsPadding(WindowInsets.safeDrawing)) {
         when (line) {
-            null -> Box(Modifier.fillMaxSize().background(paint.ground)) { Alone(desk) }
+            null -> Box(Modifier.fillMaxSize().background(paint.ground)) { if (!desk.isOpening) Alone(desk) }
             else ->
                 key(line.saved.id) {
                     AtThePrinter(desk, line, network, isAtThePrinters) { isAtThePrinters = it }
@@ -147,7 +147,7 @@ private fun AtThePrinter(
                     }
 
                     if (isChoosingAPage && !isAtThePrinters) {
-                        MorePages(page, openPage) { isChoosingAPage = false }
+                        MorePages(page, line, openPage) { isChoosingAPage = false }
                     }
 
                     OverlayHost(overlays)

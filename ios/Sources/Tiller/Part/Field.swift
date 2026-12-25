@@ -10,6 +10,7 @@ struct Field: View {
     var keyboard = UIKeyboardType.asciiCapable
     var enter = SubmitLabel.done
     var onEnter: () -> Void = {}
+    var contentType: UITextContentType?
 
     @Environment(\.paint) private var paint
 
@@ -23,6 +24,7 @@ struct Field: View {
                 .keyboardType(keyboard)
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
+                .textContentType(contentType)
                 .submitLabel(enter)
                 .onSubmit(onEnter)
                 .padding(.horizontal, 12)

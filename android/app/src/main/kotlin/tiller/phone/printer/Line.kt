@@ -21,6 +21,7 @@ import uniffi.tiller_mobile.MobileException
 import uniffi.tiller_mobile.Pressed
 import uniffi.tiller_mobile.PrinterArea
 import uniffi.tiller_mobile.PrinterConnection
+import uniffi.tiller_mobile.PrinterCredential
 
 private val SEEN_BY_A_TRANSFER = setOf(PrinterArea.STANDING, PrinterArea.FILES, PrinterArea.PRINT)
 
@@ -41,15 +42,26 @@ class Line(
     val films: FilmReel,
     documents: Documents,
     private val told: (Line, PrinterArea) -> Unit,
+    keptCredential: String? = null,
 ) {
     private val handOver = HandOver(hands.main, ::hear)
     private val inOrder = oneAfterAnotherUntilLeft()
+    private val credential = keptCredential?.let(::understood)
 
-    val printer: PrinterConnection = PrinterConnection(saved.name, saved.address, null, saved.likeness, handOver)
+    val keptCredentialWasRejected = keptCredential != null && credential == null
+
+    val printer: PrinterConnection =
+        PrinterConnection(
+            saved.name,
+            saved.address,
+            credential,
+            saved.likeness,
+            handOver,
+        )
     val showing: Showing
     val presses: Presses = Presses(inOrder, hands.main, printer::press, { printer.offer(it).question }) { showNow() }
-    val pictures = Pictures(printer::urlOf, saved.authority)
-    val transfers = Transfers(printer.transfers(), documents, hands.main, saved.authority)
+    val pictures = Pictures(printer::urlOf, printer::urlForPicture, saved.authority)
+    val transfers = Transfers(printer.transfers(), documents, hands.main, saved.authority, printer::urlToCarry)
     val forms = Forms { form -> ask(form::close) }
     private val toolpaths = ToolpathReel(Executors.newCachedThreadPool { work -> Thread(work, "toolpaths") })
 
@@ -58,6 +70,8 @@ class Line(
 
     var troubleOfConnecting by mutableStateOf<String?>(null)
         private set
+
+    var troubleOfSignIn by mutableStateOf<String?>(null)
 
     init {
         saved.authority?.let(printer::trustTheKeptAuthorities)
@@ -166,6 +180,13 @@ class Line(
         hands.stopping.submit {}.get()
         printer.disconnect()
     }
+
+    private fun understood(kept: String): PrinterCredential? =
+        try {
+            PrinterCredential.fromWhatWasKept(kept)
+        } catch (_: MobileException) {
+            null
+        }
 
     private fun keepTheTime() = printer.keepTimeOf(changesOf(ZoneId.systemDefault(), Instant.now()))
 

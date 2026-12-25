@@ -10,37 +10,50 @@ struct FileFetch: Sendable {
     private static let patienceForAWholeFile: TimeInterval = 60 * 60
 
     private let load: ViewerLoad
-    private let task: URLSessionDataTask?
+    private let task = Guarded<URLSessionDataTask?>(nil)
     private let isWanted = Guarded(true)
 
-    init(load: ViewerLoad, address: String, authority: String?, piecesRead: Guarded<Int>) {
+    init(load: ViewerLoad, address: @escaping @Sendable () -> String?, authority: String?, piecesRead: Guarded<Int>) {
         self.load = load
 
-        guard let url = URL(string: address) else {
-            task = nil
-            load.wasCut()
-            return
+        DispatchQueue.global(qos: .userInitiated).async { [self] in
+            begin(address().flatMap { URL(string: $0) }, authority, piecesRead)
         }
-
-        let configuration = URLSessionConfiguration.ephemeral
-
-        configuration.timeoutIntervalForRequest = Self.patienceForAPiece
-        configuration.timeoutIntervalForResource = Self.patienceForAWholeFile
-        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
-        configuration.urlCache = nil
-
-        let reader = PictureReader(authority: authority)
-        let session = URLSession(configuration: configuration, delegate: reader, delegateQueue: nil)
-        let task = session.dataTask(with: url)
-
-        reader.begin(FileReading(load: load, piecesRead: piecesRead, isWanted: isWanted), task)
-        session.finishTasksAndInvalidate()
-        self.task = task
     }
 
     func callOff() {
         isWanted.with { $0 = false }
         load.callOff()
-        task?.cancel()
+        task.with { $0?.cancel() }
+    }
+
+    private func begin(_ url: URL?, _ authority: String?, _ piecesRead: Guarded<Int>) {
+        task.with { task in
+            guard isWanted.with({ $0 }) else { return }
+
+            guard let url else {
+                load.wasCut()
+                return
+            }
+
+            let reader = PictureReader(authority: authority)
+            let session = URLSession(configuration: Self.configuration(), delegate: reader, delegateQueue: nil)
+            let fetching = session.dataTask(with: url)
+
+            task = fetching
+            reader.begin(FileReading(load: load, piecesRead: piecesRead, isWanted: isWanted), fetching)
+            session.finishTasksAndInvalidate()
+        }
+    }
+
+    private static func configuration() -> URLSessionConfiguration {
+        let configuration = URLSessionConfiguration.ephemeral
+
+        configuration.timeoutIntervalForRequest = patienceForAPiece
+        configuration.timeoutIntervalForResource = patienceForAWholeFile
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        configuration.urlCache = nil
+
+        return configuration
     }
 }

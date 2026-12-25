@@ -35,7 +35,7 @@ struct AtThePrinter: View {
                             .overlay(alignment: .bottom) { Notices(line: line) }
 
                         if !isAtThePrinters && (isWide || !isTyping) {
-                            Navigation(page: $page, isBeside: isWide)
+                            Navigation(page: $page, isBeside: isWide, line: line)
                         }
                     }
                 }

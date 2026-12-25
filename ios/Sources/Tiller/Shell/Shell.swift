@@ -12,6 +12,8 @@ struct Shell: View {
 
             if let line = desk.line {
                 AtThePrinter(desk: desk, line: line).id(line.saved.id)
+            } else if desk.isOpening {
+                paint.ground
             } else {
                 PrintersPage(desk: desk) {}
                     .background(paint.ground)

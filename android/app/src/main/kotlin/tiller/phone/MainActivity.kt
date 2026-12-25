@@ -61,8 +61,8 @@ class MainActivity : ComponentActivity() {
         val paint = remember(isDarkAround, desk.lookChanged) { Paint(desk.look.palette(isDarkAround)) }
 
         LaunchedEffect(paint.isDark) { drawToTheEdges(paint.isDark) }
-        LaunchedEffect(desk.line != null) {
-            if (desk.line != null) {
+        LaunchedEffect(desk.kept.open != null) {
+            if (desk.kept.open != null) {
                 network.ask()
             }
         }

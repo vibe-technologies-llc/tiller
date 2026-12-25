@@ -143,9 +143,23 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
   or foreign (decoding, painting, a callback) runs while the
   session is locked, since the emergency stop needs that lock.
 - **A login is `sign_in` and `sign_out`**, the password used once: it goes to the open link, or waits for `connect`, and
-  `disconnect` drops it. `credential_to_be_kept` is for the secret store alone, told by
+  `disconnect` drops it. Signing out of an API key only forgets it, and Moonraker identifies a connection once, so `sign_out`
+  then opens the connection anew, as the desktop app does. `credential_to_be_kept` is for the secret store alone, told by
   `PrinterArea::Credential`; `None` after there was one means forget it. `PrinterCredential::from_what_was_kept` opens the next
-  connection with it. Where a way is not encrypted, `signing_in` says so.
+  connection with it. Where a way is not encrypted, `signing_in` says so, and it offers the sources of users only when the server
+  names more than one. What could not be read or kept is `kept_sign_in_words`, shown on the login and with the printers.
+- **An address with a token is made in one place.** `url_for_picture` is for a `ShownAddress`, `url_to_carry` for the address of a
+  `PrinterHaul`; both add a fresh one-shot token at a protected printer, and neither changes `url_of`. They block, up to five
+  seconds, for the link and for the server, so they are **never called on the main thread**. They wait for a link that is not open
+  yet, since Android's own file picker puts the app in the background and a download is asked for before it is connected again.
+  A connection closed while they wait ends the wait at once, and `None` is shown like anything else that did not come. The
+  token is taken right before the request, and the address with it is never shown, logged or kept.
+- **The secret store has one thread, in order.** On the main thread a `Desk` takes the credential only from the line of a printer
+  still kept with that id and address, and queues the write; a forget queued later comes later, so nothing is counted or numbered.
+  A line is made once, after its kept credential has been read. A line that is left is asked once more for what it holds, which
+  is written but never forgets, so a sign-in just made is not lost by switching. A killed app keeps what was last written: each
+  write replaces the whole, and one still waiting is lost, which leads to the login again. A kept text that cannot be read, or
+  is no sign-in, is forgotten.
 - **The dashboard is `dashboard()`**, two columns of cards in the owner's order, those with nothing to show left out, and its print is
   `job()`, which has a `blank` for when there is none.
 - **`PrinterArea::Questions` says that a question on the screen may have changed**, when the check of a file has come in. An app that
@@ -232,6 +246,8 @@ nothing of it, so it passes on a computer without Android's SDK.
   Where the keyboard leaves next to nothing, sideways, the header shrinks to the stop alone in the same corner.
 - **The bar holds the four most used pages (`Page::MOST_USED`) and "More"**, which lists the others in a `Sheet` in the order of
   `pages()`. "More" is shown as selected while one of them is open, and Back from it goes to the page of the bar left last.
+  The sheet also says as whom one is signed in and has Sign out, which asks first. While the printer asks for a login, the login
+  stands in the place of every page, below the header, so the stop stays in reach.
   A new page is an entry of `PageHere` and a line in `OpenPage`, nothing in the navigation; `isInTheBar` says where it stands.
   The rail keeps "More" in sight and scrolls the four above it where it is low.
 - **Settings is one page behind "More" and each section a screen of its own** under the header, with "Back" and the system's gesture to the
@@ -250,7 +266,8 @@ nothing of it, so it passes on a computer without Android's SDK.
 - **A stop has a thread to itself** (`Hands.stopping`), other presses go one after another on `Line`'s, connecting on a third. `disconnect` and `close`
   wait until a stop that was pressed has been handed over.
 - **`tiller.phone.file` moves files with `HttpURLConnection`**, streamed both ways and never whole in memory, trusting the printer's
-  own authority as `Pictures` does. Every request is made by `requestTo`, which is where a login header goes. An upload says its
+  own authority as `Pictures` does. Every request is made by `requestTo`, to an address `url_to_carry` gave on the carrying
+  thread. An upload says its
   length beforehand, or the form would be held in memory. What a Moonraker answers is read up to 64 KiB.
 - **A file from another app is not trusted.** Only `content:` addresses are read, since another scheme could name the app's own
   files, and only the display name is taken from its provider, as a name and never as a path; the server checks it again. A
@@ -272,8 +289,9 @@ nothing of it, so it passes on a computer without Android's SDK.
   `SideBySide` and `Frame` lay the same children out differently.
 - **`printers.json` has a version** and `Migrations.ALL` a step for each older one. A file that cannot be read, or is newer, is never written
   over: the app says so, and "Start a new list" puts it aside under another name.
-- **Nothing secret is kept.** The app cannot sign in yet and says so, with the website as the way. When it can, a password or key goes to the Android
-  Keystore alone. Backups and transfers to another phone leave everything out.
+- **Only `credential_to_be_kept` is stored**, an API key or a refresh token. Android encrypts it with an AES key held by Android
+  Keystore, the cipher making its own IV, and writes the ciphertext to a file of its own beside `printers.json`. No password is
+  ever stored, and a secret never enters `printers.json`, logs, saved state or backups.
 - **Plain `http` and `ws` are allowed**, because a printer at home has no certificate, and Android can make no exception for addresses unknown beforehand.
 - **`ACCESS_LOCAL_NETWORK` is asked for once there is a printer**: from Android 17 on nothing at home is reached without it. Refused, a line says so and how to allow it.
 - **The viewer is a page behind "More"**, and "View toolpaths" on a file's sheet opens it there and loads at once. The page asks
@@ -311,6 +329,8 @@ On a Mac `build.sh` takes the SDK and the tools from Xcode, for the release; `pa
   first press, so none is used: `sheetBelowTheHeader` hands a sheet up as a preference and `withSheetsOverIt` draws it below. For the same reason a certificate
   authority is pasted, not picked from Files. Where the keyboard leaves next to nothing, the header shrinks to the stop alone in the same corner.
 - **The bar of pages is ours, no `TabView`**, which on an iPad goes to the top, where the header is, and has its own idea of the keyboard.
+- **"More" and the login are Android's**: who is signed in and Sign out, with its question, are on the sheet, and the login stands in
+  the place of the pages.
 - **The bar holds `Page::MOST_USED`, and "More" opens a sheet below the header with the other pages** (`PageHere.isInTheBar`). Such a page
   has a back control inside it, not in the header, to the last page of the bar that was open.
 - **`Hands` and `Line` share the work out as on Android**: a thread for the stop, one for presses, one for connecting. `Hand` is a thread of its own and no task, since
@@ -320,12 +340,15 @@ On a Mac `build.sh` takes the SDK and the tools from Xcode, for the release; `pa
 - **What was typed or chosen is in `@SceneStorage`**, by a key with the printer's identifier where it is of one printer. A value kept there as text is written in one order (`TypedFields`),
   since Swift compares it by that text. The custom `Layout`s place the same children differently, so a field keeps its focus when the phone is turned.
 - **`printers.json` is Android's store again**: a version, a step for each older one, written in one piece, never over a file that cannot be read or is newer. It is left out of backups.
-  Nothing secret is kept, and the app cannot sign in yet and says so.
+  Nothing secret is in it: `credential_to_be_kept` alone is kept, in the Keychain, with `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`.
+  The tests use a store in memory, since there is no Keychain on Linux.
 - **`NSAllowsArbitraryLoads` is on because a printer may have any name, `http://voron.lan` too, and `NSAllowsLocalNetworking` covers only `.local`, names without a dot and IP addresses.**
   It is for pictures and videos alone; the socket is Rust's and iOS does not look at it.
 - **A video of the time-lapse plays in an `AVPlayerLayer` of ours in a sheet below the header**, with our own buttons. `AVPlayerViewController`
   and SwiftUI's `VideoPlayer` offer full screen, which covers the stop, and picture in picture. `AVPlayer` is not told to trust a printer's
-  own certificate authority, so for such a printer the app says so and offers the browser.
+  own certificate authority, so for such a printer the app says so and offers the browser. At a protected printer the video is
+  fetched whole by `PictureSource.keep`, with one token, and played from the file, which is deleted when it is left: `AVPlayer`
+  asks for a video in pieces, and a one-shot token is good once.
 - **iOS does not say whether the local network was refused**, so the banner of a missing connection always names the setting and opens Settings.
 - **The settings are one page behind "More" that lists its sections**, each a screen under the header with its own way back: themes, checks and
   tests, notices, presets, units, prices, spools, users and the API key, and arranging the dashboard. Prices are here because this

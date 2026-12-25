@@ -57,6 +57,15 @@ impl PrinterConnection {
         Ok(())
     }
 
+    pub fn sign_in_with_api_key(&self, key: String) -> Result<(), MobileError> {
+        let credential = SigningWay::ApiKey
+            .credential(&key, "", "")
+            .map_err(|_| MobileError::ApiKeyMissing)?;
+
+        self.core.sign_in(credential, None);
+        Ok(())
+    }
+
     pub fn sign_out(&self) -> Pressed {
         self.core.sign_out()
     }

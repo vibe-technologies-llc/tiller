@@ -10,7 +10,9 @@ struct FilmPlayer: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        if let address {
+        if line.showing.signIn.signedInWords != nil {
+            FetchedReel(film: film, line: line)
+        } else if let address {
             if line.saved.authority == nil {
                 Reel(address: address) { openInTheBrowser(address) }
                     .id(address)
@@ -32,6 +34,55 @@ struct FilmPlayer: View {
 
     private func openInTheBrowser(_ address: URL) {
         openURL(address)
+    }
+}
+
+private struct FetchedReel: View {
+    let film: ShownFilm
+    let line: Line
+
+    @Environment(\.openURL) private var openURL
+    @State private var file: URL?
+    @State private var hasFailed = false
+
+    var body: some View {
+        Group {
+            if let file {
+                Reel(address: file, onOpen: openTheWebsite)
+            } else if hasFailed {
+                Quiet("The video did not come.")
+                PressButton(label: "Open it in the browser", fillsItsRoom: true, onPress: openTheWebsite)
+            } else {
+                Quiet("Fetching the video…")
+            }
+        }
+        .task(id: film.fetch) { await fetch() }
+        .onDisappear(perform: throwAway)
+    }
+
+    private func throwAway() {
+        file.map { try? FileManager.default.removeItem(at: $0) }
+        file = nil
+    }
+
+    private func fetch() async {
+        let wanted = FileManager.default.temporaryDirectory.appendingPathComponent("tiller-film-\(UUID().uuidString).mp4")
+        let place = ShownAddress(address: film.fetch, isAtThePrinter: true)
+
+        hasFailed = false
+        throwAway()
+
+        if await line.pictures.keep(place, in: wanted) {
+            file = wanted
+        } else {
+            hasFailed = true
+        }
+    }
+
+    private func openTheWebsite() {
+        if let website = URL(string: line.printer.urlOf(place: ShownAddress(address: "/", isAtThePrinter: true))) {
+            openURL(website)
+        }
     }
 }
 

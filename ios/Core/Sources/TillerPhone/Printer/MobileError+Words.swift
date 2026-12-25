@@ -7,7 +7,8 @@ extension MobileError {
             .UnfitAuthority(let words), .LinkNotStarted(let words), .ThreadNotStarted(let words),
             .NotANumber(let words), .NotAScale(let words), .SetupNotBuilt(let words), .NotAPath(let words),
             .UnknownSetting(let words), .NoSuchChoice(let words), .UsernameMissing(let words),
-            .PasswordMissing(let words), .ZoneOutOfReason(let words), .SignInNotUnderstood(let words),
+            .PasswordMissing(let words), .ApiKeyMissing(let words), .ZoneOutOfReason(let words),
+            .SignInNotUnderstood(let words),
             .UnknownCameraSetting(let words), .NoSuchCameraChoice(let words), .UnfitCameraName(let words),
             .NotAPictureSize(let words), .NotAColour(let words):
             words

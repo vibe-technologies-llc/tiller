@@ -1,7 +1,11 @@
 use std::{collections::HashMap, time::Duration};
 
-use tiller_client::{Action, CallId, Changes, Hold, LoginWall, Session, Topic};
-use tiller_protocol::objects::{BED_MESH, CONFIGFILE};
+use tiller_client::{Action, CallId, Changes, Hold, LoginWall, Phase, Session, Ticket, Topic};
+use tiller_link::Link;
+use tiller_protocol::{
+    calls::access::{AccessInfo, GetAccessInfo},
+    objects::{BED_MESH, CONFIGFILE},
+};
 
 use crate::PrinterControl;
 
@@ -12,6 +16,7 @@ pub struct Desk {
     ticks: HashMap<Topic, u64>,
     turns: u64,
     wall: LoginWall,
+    sources: Option<Ticket<AccessInfo>>,
     reads_the_users: bool,
 }
 
@@ -39,6 +44,28 @@ impl Desk {
 
     pub fn look_at_the_wall(&mut self, session: &Session) {
         self.wall.look(session, None);
+    }
+
+    pub fn read_sources(&mut self, link: &Link) {
+        if link.read(Session::phase) == Phase::Offline {
+            self.sources = None;
+        } else if self.wall.stands() && self.sources.is_none() {
+            self.sources = link.call(&GetAccessInfo {}).ok();
+        }
+    }
+
+    pub fn sources(&self) -> Vec<String> {
+        let Some(Ok(info)) = self.sources.as_ref().and_then(Ticket::outcome) else {
+            return Vec::new();
+        };
+        let mut sources = info.available_sources.clone();
+
+        if sources.len() < 2 {
+            return Vec::new();
+        }
+
+        sources.sort_by_key(|name| name != &info.default_source);
+        sources
     }
 
     pub fn wall(&self) -> LoginWall {

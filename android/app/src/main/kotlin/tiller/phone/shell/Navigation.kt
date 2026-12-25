@@ -20,6 +20,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -30,6 +34,10 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import tiller.phone.R
 import tiller.phone.part.Glyph
+import tiller.phone.part.Look
+import tiller.phone.part.PressButton
+import tiller.phone.part.Quiet
+import tiller.phone.printer.Line
 import tiller.phone.theme.LocalPaint
 import uniffi.tiller_mobile.pages
 
@@ -129,10 +137,29 @@ fun SideNavigation(open: PageHere, onOpen: (PageHere) -> Unit, onMore: () -> Uni
 }
 
 @Composable
-fun MorePages(open: PageHere, onOpen: (PageHere) -> Unit, onDismiss: () -> Unit) {
+fun MorePages(open: PageHere, line: Line, onOpen: (PageHere) -> Unit, onDismiss: () -> Unit) {
     val paint = LocalPaint.current
+    var isSigningOut by remember { mutableStateOf(false) }
 
     Sheet(stringResource(R.string.more_pages), onDismiss) {
+        line.showing.signIn.signedInWords?.let { Quiet(it) }
+        line.showing.signIn.signOut?.let { signOut ->
+            if (isSigningOut) {
+                Asking(
+                    signOut.title,
+                    signOut.consequence,
+                    signOut.yes,
+                    signOut.no,
+                    onYes = {
+                        line.ask { line.printer.signOut() }
+                        onDismiss()
+                    },
+                    onNo = { isSigningOut = false },
+                )
+            } else {
+                PressButton(signOut.yes, { isSigningOut = true }, look = Look.DANGER)
+            }
+        }
         titlesOfPages
             .filterNot { (page, _) -> page.isInTheBar }
             .forEach { (page, title) ->

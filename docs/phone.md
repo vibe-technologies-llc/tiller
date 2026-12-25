@@ -3,8 +3,10 @@
 There is no tiller in the App Store or Google Play. You build the app, or take it from a release that carries it, and put
 it on your phone yourself. It costs nothing.
 
-Both apps follow a printer and control it. Neither can sign in yet, so a printer that asks for a login is used through its
-website.
+Both apps follow a printer and control it. When a printer asks for a login, the app asks for its API key, or for a user
+name and password, and asks where the user is known if the printer has more than one place. The password is used once and
+not kept. The key, or the pass the printer gives for the password, is kept in the phone's secure storage until you sign
+out under "More" or remove the printer. Signing out ends every open window of that login.
 
 ## iPhone and iPad
 

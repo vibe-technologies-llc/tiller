@@ -14,13 +14,16 @@ import tiller.phone.file.Documents
 import tiller.phone.film.FilmReel
 import tiller.phone.printer.Hands
 import tiller.phone.printer.Line
+import tiller.phone.store.CredentialStore
 import tiller.phone.store.Kept
 import tiller.phone.store.PrinterStore
 import tiller.phone.store.SavedPrinter
+import tiller.phone.store.stillHas
 import uniffi.tiller_mobile.MobileException
 import uniffi.tiller_mobile.PrinterArea
 import uniffi.tiller_mobile.PrinterLook
 import uniffi.tiller_mobile.ShownQuestion
+import uniffi.tiller_mobile.keptSignInWords
 
 private const val PRINTERS = "printers.json"
 private const val FILMS = "films"
@@ -37,6 +40,10 @@ class Desk(context: Context, main: Executor) {
     private val store = PrinterStore(File(context.filesDir, PRINTERS))
     private val films = FilmReel(File(context.cacheDir, FILMS), oneThread("films"), main)
     private val documents = Documents(context.applicationContext.contentResolver)
+    private val credentials = CredentialStore(context)
+    private val signInWords = keptSignInWords()
+    private var openingGeneration = 0
+    private var sendsOnceOpenTo: String? = null
     private var isInFront = false
 
     var kept by mutableStateOf(Kept())
@@ -52,6 +59,9 @@ class Desk(context: Context, main: Executor) {
         private set
 
     var troubleOfOpening by mutableStateOf<String?>(null)
+        private set
+
+    var isOpening by mutableStateOf(false)
         private set
 
     var lookChanged by mutableIntStateOf(0)
@@ -100,8 +110,8 @@ class Desk(context: Context, main: Executor) {
             sendWhatArrived()
         } else {
             unlessItStopsTransfers {
+                sendsOnceOpenTo = printer.id
                 switchTo(printer)
-                sendWhatArrived()
             }
         }
     }
@@ -134,9 +144,16 @@ class Desk(context: Context, main: Executor) {
     }
 
     fun change(printer: SavedPrinter) {
-        val keepIt = { keep(kept.copy(printers = kept.printers.map { if (it.id == printer.id) printer else it })) }
+        val before = kept.printers.firstOrNull { it.id == printer.id }
+        val keepIt = {
+            if (before != null && before.address != printer.address) {
+                forgetCredential(printer.id)
+            }
 
-        if (line?.saved?.id == printer.id) {
+            keep(kept.copy(printers = kept.printers.map { if (it.id == printer.id) printer else it }))
+        }
+
+        if (kept.open == printer.id) {
             unlessItStopsTransfers {
                 keepIt()
                 openTheKeptOne()
@@ -148,6 +165,8 @@ class Desk(context: Context, main: Executor) {
 
     fun remove(printer: SavedPrinter) {
         val removeIt = {
+            forgetCredential(printer.id)
+
             val left = kept.printers.filter { it.id != printer.id }
             val isOpen = kept.open == printer.id
 
@@ -215,14 +234,54 @@ class Desk(context: Context, main: Executor) {
     }
 
     private fun openTheKeptOne() {
+        line?.let(::keepWhatItHolds)
         line?.leave()
         line = null
         troubleOfOpening = null
 
-        val printer = kept.printers.find { it.id == kept.open } ?: return
+        val generation = ++openingGeneration
+        val printer = kept.printers.find { it.id == kept.open }
+
+        isOpening = printer != null
+
+        if (sendsOnceOpenTo != kept.open) {
+            sendsOnceOpenTo = null
+        }
+
+        if (printer == null) {
+            return
+        }
+
+        hands.keeping.execute {
+            val read = credentials.read(printer.id)
+
+            if (read.wasUnreadable) {
+                credentials.forget(printer.id)
+            }
+
+            hands.main.execute {
+                if (generation == openingGeneration) {
+                    openWith(printer, read)
+                }
+            }
+        }
+    }
+
+    private fun openWith(printer: SavedPrinter, read: CredentialStore.ReadResult) {
+        isOpening = false
 
         try {
-            line = Line(printer, hands, films, documents, ::hear)
+            val opened = Line(printer, hands, films, documents, ::hear, read.credential)
+
+            if (opened.keptCredentialWasRejected) {
+                forgetCredential(printer.id)
+            }
+
+            if (read.wasUnreadable || opened.keptCredentialWasRejected) {
+                opened.troubleOfSignIn = signInWords.unreadable
+            }
+
+            line = opened
         } catch (problem: MobileException) {
             troubleOfOpening = problem.message
         }
@@ -230,11 +289,17 @@ class Desk(context: Context, main: Executor) {
         if (isInFront) {
             line?.connect()
         }
+
+        if (sendsOnceOpenTo == printer.id) {
+            sendsOnceOpenTo = null
+            sendWhatArrived()
+        }
     }
 
     private fun hear(line: Line, area: PrinterArea) {
         when (area) {
             PrinterArea.LIKENESS -> keepTheLikeness(line)
+            PrinterArea.CREDENTIAL -> keepCredential(line)
             PrinterArea.SETTINGS -> if (look.follow(line.printer)) keepTheLook()
             else -> Unit
         }
@@ -252,6 +317,36 @@ class Desk(context: Context, main: Executor) {
     private fun keepTheLook() {
         lookChanged += 1
         keep(kept.copy(look = look.toBeKept()))
+    }
+
+    private fun keepWhatItHolds(line: Line) {
+        if (line.printer.credentialToBeKept() != null) {
+            keepCredential(line)
+        }
+    }
+
+    private fun keepCredential(line: Line) {
+        if (!kept.stillHas(line.saved)) {
+            return
+        }
+
+        val credential = line.printer.credentialToBeKept()
+
+        hands.keeping.execute {
+            val isKept = credentials.write(line.saved.id, credential)
+
+            hands.main.execute {
+                if (!isKept) {
+                    line.troubleOfSignIn = signInWords.notKept
+                } else if (credential != null) {
+                    line.troubleOfSignIn = null
+                }
+            }
+        }
+    }
+
+    private fun forgetCredential(id: String) {
+        hands.keeping.execute { credentials.forget(id) }
     }
 
     private fun keep(changed: Kept) {

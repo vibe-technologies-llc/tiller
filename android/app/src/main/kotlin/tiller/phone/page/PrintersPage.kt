@@ -109,6 +109,7 @@ fun PrintersPage(desk: Desk, onOpened: () -> Unit) {
 @Composable
 private fun WhatIsWrong(desk: Desk) {
     desk.troubleOfOpening?.let { Quiet(it) }
+    desk.line?.troubleOfSignIn?.let { Quiet(it) }
     desk.line?.troubleOfConnecting?.let { Quiet(it) }
 
     if (desk.cannotBeRead) {

@@ -10,19 +10,28 @@ public final class Desk {
     public private(set) var isNotSaved = false
     public private(set) var line: Line?
     public private(set) var troubleOfOpening: String?
+    public private(set) var isOpening = false
     public private(set) var lookChanged = 0
 
     public let look: PrinterLook
 
     private let hands = Hands()
     private let store: PrinterStore
+    private let credentials: any CredentialKeeping
+    private let signInWords = keptSignInWords()
+    private var openingGeneration = 0
     private var isInFront = false
 
-    public init(folder: URL) {
+    public convenience init(folder: URL) {
+        self.init(folder: folder, credentials: credentialStore())
+    }
+
+    init(folder: URL, credentials: any CredentialKeeping) {
         let store = PrinterStore(folder.appendingPathComponent("printers.json"))
         let read = store.read()
 
         self.store = store
+        self.credentials = credentials
         kept = read ?? Kept()
         cannotBeRead = read == nil
         look = PrinterLook.fromWhatWasKept(text: read?.look ?? "")
@@ -66,6 +75,12 @@ public final class Desk {
     }
 
     public func change(_ printer: SavedPrinter) {
+        let before = kept.printers.first { $0.id == printer.id }
+
+        if before?.address != printer.address {
+            forgetCredential(id: printer.id)
+        }
+
         keep { $0.printers = $0.printers.map { $0.id == printer.id ? printer : $0 } }
 
         if kept.open == printer.id {
@@ -74,6 +89,8 @@ public final class Desk {
     }
 
     public func remove(_ printer: SavedPrinter) {
+        forgetCredential(id: printer.id)
+
         let isOpen = kept.open == printer.id
 
         keep {
@@ -115,15 +132,60 @@ public final class Desk {
         }
     }
 
+    func afterWhatIsBeingKept(_ done: @escaping @Sendable () -> Void) {
+        hands.keeping.run(done)
+    }
+
     private func openTheKeptOne() {
-        line?.leave()
+        openingGeneration += 1
+        let generation = openingGeneration
+
+        if let line {
+            keepWhatItHolds(line)
+            line.leave()
+        }
+
         line = nil
         troubleOfOpening = nil
+        isOpening = false
 
         guard let printer = kept.printers.first(where: { $0.id == kept.open }) else { return }
 
+        isOpening = true
+        hands.keeping.run { [self, credentials] in
+            let read = credentials.readResult(id: printer.id)
+
+            if case .unreadable = read {
+                _ = credentials.write(nil, id: printer.id)
+            }
+
+            onMain { [self] in
+                if generation == openingGeneration {
+                    open(printer, with: read)
+                }
+            }
+        }
+    }
+
+    private func open(_ printer: SavedPrinter, with read: CredentialRead) {
+        let credential: String? = if case .kept(let text) = read { text } else { nil }
+
+        isOpening = false
+
         do {
-            line = try Line(printer, hands: hands) { [weak self] in self?.hear($0, $1) }
+            let opened = try Line(printer, hands: hands, keptCredential: credential) { [weak self] in self?.hear($0, $1) }
+
+            if opened.keptCredentialWasRejected {
+                forgetCredential(id: printer.id)
+            }
+
+            if case .unreadable = read {
+                opened.troubleOfSignIn = signInWords.unreadable
+            } else if opened.keptCredentialWasRejected {
+                opened.troubleOfSignIn = signInWords.unreadable
+            }
+
+            line = opened
         } catch {
             troubleOfOpening = wordsOf(error)
         }
@@ -133,9 +195,11 @@ public final class Desk {
         }
     }
 
-    private func hear(_ line: Line, _ area: PrinterArea) {
+    func hear(_ line: Line, _ area: PrinterArea) {
         if area == .likeness {
             keepTheLikeness(of: line)
+        } else if area == .credential {
+            keepCredential(of: line)
         } else if area == .settings, look.follow(printer: line.printer) {
             keepTheLook()
         }
@@ -153,6 +217,36 @@ public final class Desk {
     private func keepTheLook() {
         lookChanged += 1
         keep { $0.look = look.toBeKept() }
+    }
+
+    private func keepWhatItHolds(_ line: Line) {
+        if line.printer.credentialToBeKept() != nil {
+            keepCredential(of: line)
+        }
+    }
+
+    private func keepCredential(of line: Line) {
+        let saved = line.saved
+
+        guard kept.printers.contains(where: { $0.id == saved.id && $0.address == saved.address }) else { return }
+
+        let credential = line.printer.credentialToBeKept()
+
+        hands.keeping.run { [self, credentials] in
+            let isKept = credentials.write(credential, id: saved.id)
+
+            onMain { [self] in
+                if !isKept {
+                    line.troubleOfSignIn = signInWords.notKept
+                } else if credential != nil {
+                    line.troubleOfSignIn = nil
+                }
+            }
+        }
+    }
+
+    private func forgetCredential(id: String) {
+        hands.keeping.run { [credentials] in _ = credentials.write(nil, id: id) }
     }
 
     private func keep(_ change: (inout Kept) -> Void) {

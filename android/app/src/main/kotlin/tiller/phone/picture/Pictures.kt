@@ -19,7 +19,11 @@ private const val PATIENCE_IN_MILLISECONDS = 12_000
 private const val PIECE = 16 * 1024
 private const val PICTURES_KEPT = 48
 
-class Pictures(private val urlOf: (ShownAddress) -> String, private val authority: String?) {
+class Pictures(
+    private val urlOf: (ShownAddress) -> String,
+    private val urlForPicture: (ShownAddress) -> String?,
+    private val authority: String?,
+) {
     private val limits = pictureLimits()
     private val kept = LruCache<String, Bitmap>(PICTURES_KEPT)
     private val sockets: SSLSocketFactory? by lazy { authority?.let(::socketsThatTrust) }
@@ -38,8 +42,9 @@ class Pictures(private val urlOf: (ShownAddress) -> String, private val authorit
             }
         }
 
-    fun <T> open(place: ShownAddress, read: (HttpURLConnection) -> T): T {
-        val connection = URL(urlOf(place)).openConnection() as HttpURLConnection
+    fun <T> open(place: ShownAddress, read: (HttpURLConnection) -> T): T? {
+        val address = (if (place.isAtThePrinter) urlForPicture(place) else urlOf(place)) ?: return null
+        val connection = URL(address).openConnection() as HttpURLConnection
 
         if (connection is HttpsURLConnection && place.isAtThePrinter) {
             sockets?.let { connection.sslSocketFactory = it }

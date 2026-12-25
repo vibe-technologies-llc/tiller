@@ -37,6 +37,8 @@ pub enum MobileError {
     UsernameMissing,
     #[error("{}", SigningIn::PASSWORD_MISSING)]
     PasswordMissing,
+    #[error("{}", SigningIn::API_KEY_MISSING)]
+    ApiKeyMissing,
     #[error(
         "The phone gave a time zone that cannot be: {offset_seconds} seconds from UTC since \
          {since_epoch_seconds}."

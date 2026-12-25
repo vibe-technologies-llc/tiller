@@ -12,6 +12,8 @@ public final class Line {
     public let viewing: Viewing
 
     public private(set) var troubleOfConnecting: String?
+    public internal(set) var troubleOfSignIn: String?
+    let keptCredentialWasRejected: Bool
 
     private let wire: LetGoOn<PrinterConnection>
     private let hands: Hands
@@ -23,11 +25,18 @@ public final class Line {
         wire.held
     }
 
-    init(_ saved: SavedPrinter, hands: Hands, told: @escaping (Line, PrinterArea) -> Void) throws {
+    init(
+        _ saved: SavedPrinter,
+        hands: Hands,
+        keptCredential: String? = nil,
+        told: @escaping (Line, PrinterArea) -> Void
+    ) throws {
+        let credential = keptCredential.flatMap { try? PrinterCredential.fromWhatWasKept(text: $0) }
+        keptCredentialWasRejected = keptCredential != nil && credential == nil
         let printer = try PrinterConnection(
             name: saved.name,
             address: saved.address,
-            credential: nil,
+            credential: credential,
             likeness: saved.likeness,
             listener: handOver
         )
@@ -50,7 +59,11 @@ public final class Line {
             press: { try wire.held.press(action: $0, agreedTo: $1) },
             questionNow: { try? wire.held.offer(action: $0).question }
         )
-        pictures = PictureSource(authority: saved.authority) { wire.held.urlOf(place: $0) }
+        pictures = PictureSource(
+            authority: saved.authority,
+            addressOf: { wire.held.urlOf(place: $0) },
+            addressOfPrinter: { wire.held.urlForPicture(place: $0) }
+        )
         viewing = Viewing(wire, authority: saved.authority, pictures: pictures)
 
         presses.afterwards = { [weak self] in self?.showing.readWhatIsPressed() }

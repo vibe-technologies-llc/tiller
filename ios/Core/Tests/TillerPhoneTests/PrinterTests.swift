@@ -135,6 +135,9 @@ struct PrinterTests {
         let again = Desk(folder: bench.folder.appendingPathComponent("phone"))
 
         #expect(again.kept == kept)
+
+        try await until("the line") { again.line != nil }
+
         #expect(again.line?.saved == kept.printers.first)
 
         again.remove(try #require(kept.printers.first))

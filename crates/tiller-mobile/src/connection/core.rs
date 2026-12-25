@@ -1,5 +1,5 @@
 use std::{
-    sync::{Arc, Weak},
+    sync::{Arc, Weak, atomic::Ordering},
     time::Duration,
 };
 
@@ -20,6 +20,7 @@ use super::{
     desk::{Desk, Press},
     painter::Painter,
     run::Run,
+    stir::Stir,
     view::View,
     wishes::Wishes,
 };
@@ -34,6 +35,7 @@ pub struct Core {
     options: SessionOptions,
     opening: Mutex<()>,
     line: Mutex<Option<Line>>,
+    pub stir: Stir,
     notices: Mutex<Notices>,
     credential: Mutex<Option<Credential>>,
     waiting: Mutex<Option<Waiting>>,
@@ -91,6 +93,7 @@ impl Core {
             painter: Painter::default(),
             opening: Mutex::default(),
             line: Mutex::default(),
+            stir: Stir::default(),
             notices: Mutex::default(),
         }
     }
@@ -129,6 +132,7 @@ impl Core {
         self.bell.open();
         drop(line);
         self.stir_the_watches();
+        self.stir.news();
 
         Ok(())
     }
@@ -163,6 +167,7 @@ impl Core {
         self.stir_the_watches();
         self.painter.be_gone();
         self.bell.end();
+        self.stir.over();
     }
 
     pub fn look_at_one_camera_alone(&self, uid: &str, slot: &Arc<Slot>) {
@@ -320,8 +325,12 @@ impl Core {
         self.credential.lock().clone()
     }
 
-    pub fn heard_of_the_credential(&self, credential: Option<Credential>) {
-        *self.credential.lock() = credential.filter(|credential| !is_a_password(credential));
+    pub fn heard_of_the_credential(&self, run: &Run, credential: Option<Credential>) {
+        let mut kept = self.credential.lock();
+
+        if !run.is_signed_out.load(Ordering::Relaxed) {
+            *kept = credential.filter(|credential| !is_a_password(credential));
+        }
     }
 
     pub fn sign_in(&self, password: Credential, source: Option<String>) {
@@ -343,19 +352,47 @@ impl Core {
         self.bell.nudge();
     }
 
-    pub fn sign_out(&self) -> Pressed {
-        let signed_out = self.run().map_or(Ok(()), |run| run.link.sign_out());
+    pub fn sign_out(self: &Arc<Self>) -> Pressed {
+        let is_only_a_key = self.open_run().is_some_and(|run| {
+            run.link
+                .read(|session| session.signed_in_as().is_none() && session.credential().is_some())
+        });
+        let told = if is_only_a_key {
+            Ok(())
+        } else {
+            self.run().map_or(Ok(()), |run| run.link.sign_out())
+        };
+
+        if is_only_a_key && let Some(run) = self.open_run() {
+            run.is_signed_out.store(true, Ordering::Relaxed);
+        }
 
         *self.credential.lock() = None;
         *self.waiting.lock() = None;
         self.bell.nudge();
 
-        match signed_out {
-            Ok(()) => Pressed::Sent,
-            Err(problem) => Pressed::Refused {
+        if let Err(problem) = told {
+            return Pressed::Refused {
+                reason: problem.to_string(),
+            };
+        }
+
+        match is_only_a_key.then(|| self.connect_anew()) {
+            Some(Err(problem)) => Pressed::Refused {
                 reason: problem.to_string(),
             },
+            _ => Pressed::Sent,
         }
+    }
+
+    fn connect_anew(self: &Arc<Self>) -> Result<(), MobileError> {
+        self.let_go_of_the_keys();
+
+        if let Some(run) = self.shut() {
+            run.link.close();
+        }
+
+        self.connect()
     }
 
     pub fn change_the_viewer<T>(self: &Arc<Self>, change: impl FnOnce(&mut ViewerDesk) -> T) -> T {
@@ -627,14 +664,23 @@ impl Core {
         self.bell.nudge();
     }
 
-    fn run(&self) -> Option<Arc<Run>> {
+    pub(crate) fn run(&self) -> Option<Arc<Run>> {
         self.line.lock().as_ref().map(|line| Arc::clone(&line.run))
+    }
+
+    pub(crate) fn open_run(&self) -> Option<Arc<Run>> {
+        let line = self.line.lock();
+
+        line.as_ref()
+            .filter(|line| line.is_open)
+            .map(|line| Arc::clone(&line.run))
     }
 
     fn shut(&self) -> Option<Arc<Run>> {
         let mut line = self.line.lock();
 
         self.bell.shut();
+        self.stir.closing();
 
         line.as_mut().map(|line| {
             line.is_open = false;

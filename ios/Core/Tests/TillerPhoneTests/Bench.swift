@@ -30,7 +30,7 @@ final class Bench {
     private let programs = Process()
     private let isUnderWay = Pipe()
 
-    init() async throws {
+    init(forcingLogins: Bool = false) async throws {
         guard let built = ProcessInfo.processInfo.environment["TILLER_PROGRAMS"] else { throw BenchFault.programsUnknown }
 
         let folder = try aFolderOfItsOwn()
@@ -55,6 +55,9 @@ final class Bench {
 
             [updates]
             system_packages = false
+
+            [access]
+            force_logins = \(forcingLogins)
             """.utf8
         ).write(to: configuration)
 
@@ -71,6 +74,19 @@ final class Bench {
         let server = try #require(URL(string: "http://\(address)/server/info"))
 
         try await until("tillerd") { (try? Data(contentsOf: server)) != nil }
+    }
+
+    func addUser(_ name: String, password: String) async throws {
+        let url = try #require(URL(string: "http://\(address)/access/user"))
+        var request = URLRequest(url: url)
+
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: ["username": name, "password": password])
+
+        let (_, response) = try await URLSession.shared.data(for: request)
+
+        #expect((response as? HTTPURLResponse)?.statusCode == 200)
     }
 
     func write(_ name: String, _ gcode: String) throws {

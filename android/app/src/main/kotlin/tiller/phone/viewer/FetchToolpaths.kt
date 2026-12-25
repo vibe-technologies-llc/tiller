@@ -12,7 +12,7 @@ private const val LONGEST_REFUSAL = 4 * 1024
 
 fun fetchToolpaths(pictures: Pictures, load: ViewerLoadInterface, goesOn: () -> Boolean) {
     try {
-        pictures.open(ShownAddress(load.address(), isAtThePrinter = true)) { connection ->
+        val opened = pictures.open(ShownAddress(load.address(), isAtThePrinter = true)) { connection ->
             val status = connection.responseCode
 
             if (status == HttpURLConnection.HTTP_OK) {
@@ -20,6 +20,10 @@ fun fetchToolpaths(pictures: Pictures, load: ViewerLoadInterface, goesOn: () -> 
             } else {
                 load.wasRefused(status.toUShort(), refusalOf(connection))
             }
+        }
+
+        if (opened == null && goesOn()) {
+            load.wasCut()
         }
     } catch (_: IOException) {
         if (goesOn()) {

@@ -4,9 +4,11 @@ import TillerPhone
 struct Navigation: View {
     @Binding var page: PageHere
     let isBeside: Bool
+    let line: Line
 
     @Environment(\.paint) private var paint
     @SceneStorage("shell.isChoosingAPage") private var isChoosing = false
+    @State private var isSigningOut = false
 
     var body: some View {
         let layout = isBeside ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 0))
@@ -32,11 +34,42 @@ struct Navigation: View {
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isTabBar)
         .sheetBelowTheHeader("More", isShown: isChoosing, onDismiss: { isChoosing = false }) {
-            OtherPages(page: page) {
-                page = $0
-                isChoosing = false
+            VStack(alignment: .leading, spacing: 12) {
+                line.showing.signIn.signedInWords.map(Quiet.init)
+
+                if let signOut = line.showing.signIn.signOut {
+                    PressButton(label: signOut.yes, look: .danger) {
+                        isChoosing = false
+                        isSigningOut = true
+                    }
+                }
+
+                OtherPages(page: page) {
+                    page = $0
+                    isChoosing = false
+                }
             }
         }
+        .sheetBelowTheHeader(
+            line.showing.signIn.signOut?.title ?? "",
+            isShown: isSigningOut && line.showing.signIn.signOut != nil,
+            onDismiss: { isSigningOut = false }
+        ) {
+            if let signOut = line.showing.signIn.signOut {
+                Asking(
+                    consequence: signOut.consequence,
+                    yes: signOut.yes,
+                    no: signOut.no,
+                    onYes: signOutNow,
+                    onNo: { isSigningOut = false }
+                )
+            }
+        }
+    }
+
+    private func signOutNow() {
+        line.ask { _ = $0.signOut() }
+        isSigningOut = false
     }
 }
 

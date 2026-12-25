@@ -1,5 +1,5 @@
 use std::{
-    sync::Arc,
+    sync::{Arc, atomic::AtomicBool},
     thread::{self, JoinHandle},
 };
 
@@ -14,6 +14,7 @@ const THREAD_NAME: &str = "tiller-follower";
 pub struct Run {
     pub link: Link,
     pub desk: Mutex<Desk>,
+    pub is_signed_out: AtomicBool,
     follower: Mutex<Option<JoinHandle<()>>>,
 }
 
@@ -25,6 +26,7 @@ impl Run {
         let run = Arc::new(Self {
             link,
             desk: Mutex::default(),
+            is_signed_out: AtomicBool::default(),
             follower: Mutex::default(),
         });
 
@@ -38,11 +40,12 @@ impl Run {
 
                     desk.heard(&news.changes);
                     follows.link.read(|session| desk.look_at_the_wall(session));
+                    desk.read_sources(&follows.link);
                     drop(desk);
 
                     let credential = follows.link.read(|session| session.credential().cloned());
 
-                    core.heard_of_the_credential(credential);
+                    core.heard_of_the_credential(&follows, credential);
 
                     core.follow_the_users(&follows);
                     core.tell_news(news.changes.told);
@@ -53,6 +56,7 @@ impl Run {
 
                     core.bell.nudge();
                     core.stir_the_watches();
+                    core.stir.news();
                 }
             })
             .map_err(MobileError::ThreadNotStarted)?;

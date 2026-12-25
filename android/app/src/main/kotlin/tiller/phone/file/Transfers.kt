@@ -25,6 +25,7 @@ class Transfers(
     private val documents: Documents,
     private val main: Executor,
     authority: String?,
+    private val addressToCarry: (String) -> String?,
 ) {
     private val carriers = Executors.newCachedThreadPool { work -> Thread(work, "carrying") }
     private val sockets: SSLSocketFactory? by lazy { authority?.let(::socketsThatTrust) }
@@ -115,19 +116,31 @@ class Transfers(
 
     private fun carryUp(haul: PrinterHaul, source: Source, stopper: Stopper) {
         val form = Form(haul.fields.map { it.name to it.value }, haul.name)
-        val connection = requestTo(haul.address, sockets, AN_UPLOAD_IS_ANSWERED_WITHIN)
         val moved = reporting(haul.id)
+        val address = addressToCarry(haul.address)
 
-        val answer = post(connection, form, source.size, { documents.read(source.uri) }, stopper, moved)
+        val answer =
+            if (address == null) {
+                Answer.Lost
+            } else {
+                val connection = requestTo(address, sockets, AN_UPLOAD_IS_ANSWERED_WITHIN)
+
+                post(connection, form, source.size, { documents.read(source.uri) }, stopper, moved)
+            }
 
         main.execute { end(haul.id, answer, false) }
     }
 
     private fun carryDown(haul: PrinterHaul, into: Uri, stopper: Stopper) {
-        val connection = requestTo(haul.address, sockets, A_DOWNLOAD_HEARS_WITHIN)
         val moved = reporting(haul.id)
+        val address = addressToCarry(haul.address)
 
-        val answer = fetch(connection, { documents.write(into) }, stopper, moved)
+        val answer =
+            if (address == null) {
+                Answer.Lost
+            } else {
+                fetch(requestTo(address, sockets, A_DOWNLOAD_HEARS_WITHIN), { documents.write(into) }, stopper, moved)
+            }
 
         val isWhole = answer is Answer.Answered && answer.status == 200
         val isLeftBehind = !isWhole && !documents.delete(into)

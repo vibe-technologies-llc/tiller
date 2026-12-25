@@ -2,15 +2,18 @@ import Foundation
 
 struct PictureReading: Reading {
     private let limit: Int
+    private let file: FileHandle?
     private let answered: CheckedContinuation<Data?, Never>
     private var data = Data()
+    private var length = 0
     private var isGivenUp = false
 
     let isAtThePrinter: Bool
 
-    init(limit: Int, isAtThePrinter: Bool, answered: CheckedContinuation<Data?, Never>) {
+    init(limit: Int, isAtThePrinter: Bool, into file: FileHandle?, answered: CheckedContinuation<Data?, Never>) {
         self.limit = limit
         self.isAtThePrinter = isAtThePrinter
+        self.file = file
         self.answered = answered
     }
 
@@ -21,13 +24,27 @@ struct PictureReading: Reading {
     }
 
     mutating func takes(_ piece: Data) -> Bool {
-        isGivenUp = isGivenUp || data.count + piece.count > limit
+        length += piece.count
+        isGivenUp = isGivenUp || length > limit
 
         if !isGivenUp {
-            data.append(piece)
+            keep(piece)
         }
 
         return !isGivenUp
+    }
+
+    private mutating func keep(_ piece: Data) {
+        guard let file else {
+            data.append(piece)
+            return
+        }
+
+        do {
+            try file.write(contentsOf: piece)
+        } catch {
+            isGivenUp = true
+        }
     }
 
     func ends(isWhole: Bool) {

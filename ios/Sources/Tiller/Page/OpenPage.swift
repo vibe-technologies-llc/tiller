@@ -13,7 +13,7 @@ struct OpenPage: View {
 
     var body: some View {
         if line.showing.signIn.isAsked {
-            AskedForAKey(line: line)
+            SignInPage(line: line)
         } else {
             VStack(alignment: .leading, spacing: 0) {
                 if !page.isInTheBar {
@@ -44,28 +44,85 @@ struct OpenPage: View {
     }
 }
 
-private struct AskedForAKey: View {
+private struct SignInPage: View {
     let line: Line
 
-    @Environment(\.openURL) private var openURL
+    @State private var way = 0
+    @State private var username = ""
+    @State private var password = ""
+    @State private var apiKey = ""
+    @State private var source = ""
+    @State private var problem: String?
 
     var body: some View {
         let signIn = line.showing.signIn
 
         ScrollView {
-            Empty(
-                glyph: .key,
-                title: signIn.headline,
-                words: "\(signIn.words) This app cannot sign in yet. The printer's website can, in the browser of this phone."
-            ) {
-                PressButton(label: "Open it in the browser", onPress: openTheWebsite)
+            VStack(alignment: .leading, spacing: 12) {
+                Panel(title: signIn.headline) {
+                    Quiet(signIn.words)
+                    if let unprotected = signIn.unprotected { Quiet(unprotected) }
+                    if let refused = signIn.refused { Quiet(refused) }
+                    if let trouble = line.troubleOfSignIn { Quiet(trouble) }
+
+                    Choice(label: signIn.way, names: signIn.ways, chosen: way) { way = $0; problem = nil }
+
+                    if way == 0 {
+                        Field(
+                            label: signIn.apiKey,
+                            text: $apiKey,
+                            problem: problem,
+                            isSecret: true,
+                            onEnter: submit,
+                            contentType: .password
+                        )
+                    } else {
+                        Field(label: signIn.username, text: $username, problem: problem, contentType: .username)
+                        Field(
+                            label: signIn.password,
+                            text: $password,
+                            isSecret: true,
+                            onEnter: submit,
+                            contentType: .password
+                        )
+
+                        if !signIn.sources.isEmpty {
+                            Choice(
+                                label: signIn.source,
+                                names: signIn.sources,
+                                chosen: signIn.sources.firstIndex(of: source) ?? 0
+                            ) {
+                                source = signIn.sources[$0]
+                            }
+                        }
+                    }
+
+                    Flow {
+                        PressButton(label: signIn.signIn, look: .primary, onPress: submit)
+                    }
+                }
             }
+            .padding(16)
         }
     }
 
-    private func openTheWebsite() {
-        if let website = URL(string: line.printer.urlOf(place: ShownAddress(address: "/", isAtThePrinter: true))) {
-            openURL(website)
+    private func submit() {
+        do {
+            if way == 0 {
+                try line.printer.signInWithApiKey(key: apiKey)
+            } else {
+                try line.printer.signIn(
+                    name: username,
+                    password: password,
+                    source: source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : source
+                )
+            }
+            problem = nil
+        } catch {
+            problem = (error as? MobileError)?.words ?? error.localizedDescription
         }
+
+        password = ""
+        apiKey = ""
     }
 }

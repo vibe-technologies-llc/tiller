@@ -93,8 +93,12 @@ struct PrintersPage: View {
 private struct WhatIsWrong: View {
     let desk: Desk
 
+    private var troubles: [String] {
+        [desk.troubleOfOpening, desk.line?.troubleOfSignIn, desk.line?.troubleOfConnecting].compactMap(\.self)
+    }
+
     var body: some View {
-        ForEach([desk.troubleOfOpening, desk.line?.troubleOfConnecting].compactMap(\.self), id: \.self) { Quiet($0) }
+        ForEach(troubles, id: \.self) { Quiet($0) }
 
         if desk.cannotBeRead {
             Panel(title: "The saved printers cannot be read") {

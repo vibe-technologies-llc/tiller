@@ -32,9 +32,9 @@ pub use self::{
     },
     offer::{Pressed, ShownButton, ShownOffer, ShownQuestion},
     shown::{
-        CurvePoint, PrinterCameraText, PrinterCard, PrinterConsoleFilter, PrinterFileDeed,
-        PrinterFormField, PrinterHaul, PrinterMacroField, PrinterPictureArea, PrinterPresetText,
-        PrinterReceiverText, PrinterSpan, PrinterThemeText, PrinterTransferId,
+        CurvePoint, KeptSignInWords, PrinterCameraText, PrinterCard, PrinterConsoleFilter,
+        PrinterFileDeed, PrinterFormField, PrinterHaul, PrinterMacroField, PrinterPictureArea,
+        PrinterPresetText, PrinterReceiverText, PrinterSpan, PrinterThemeText, PrinterTransferId,
         PrinterTransferTrouble, PrinterUserForm, PrinterUserText, PrinterViewerColours,
         PrinterViewerStep, ShownAboutPrint, ShownAddress, ShownAfterwards, ShownApiKey,
         ShownArrangedCard, ShownArrangedColumn, ShownArranging, ShownAxis, ShownBanner, ShownBar,
@@ -66,7 +66,8 @@ pub use self::{
         ShownTimelapseSetting, ShownToSetUp, ShownToken, ShownTone, ShownTrace, ShownTransferRow,
         ShownTransfers, ShownUnit, ShownUnitChoice, ShownUpdateRun, ShownUpdates, ShownUpdatesHead,
         ShownUser, ShownUserForm, ShownUsers, ShownViewerBlank, ShownViewerChoice,
-        ShownViewerOffer, ShownViewerPage, ShownViewerPicture, ShownViewerStep, pages,
+        ShownViewerOffer, ShownViewerPage, ShownViewerPicture, ShownViewerStep, kept_sign_in_words,
+        pages,
     },
     zone::ZoneChange,
 };

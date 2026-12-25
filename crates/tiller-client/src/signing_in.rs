@@ -55,6 +55,10 @@ impl SigningIn {
     pub const USERNAME: &str = "User name";
     pub const USERNAME_MISSING: &str = "Type the user's name first.";
     pub const PASSWORD: &str = "Password";
+    pub const WAY: &str = "Sign in with";
+    pub const SOURCE: &str = "Source";
+    pub const KEPT_UNREADABLE: &str = "The kept sign-in could not be read. Sign in again.";
+    pub const NOT_KEPT_HERE: &str = "The sign-in could not be kept on this device.";
     pub const PASSWORD_HELP: &str = "Used once and not kept. What is kept is the pass the printer \
                                      gives for it.";
     pub const PASSWORD_MISSING: &str = "Type the password first.";

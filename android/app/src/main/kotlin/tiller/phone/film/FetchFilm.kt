@@ -18,7 +18,7 @@ fun fetchFilm(pictures: Pictures, address: String, into: File, goesOn: (Float?) 
             }
 
             connection.inputStream.use { saveWithin(it, into, connection.contentLengthLong, LARGEST_FILM, goesOn) }
-        }
+        } ?: throw FilmTrouble.NotReached()
     } catch (_: IOException) {
         throw FilmTrouble.NotReached()
     }
