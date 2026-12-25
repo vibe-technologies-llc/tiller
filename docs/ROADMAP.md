@@ -101,11 +101,21 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 
 - **[S] [decision] Setting up Klipper on a phone.** `PrinterAction::SetUp` is refused there, since `/setup` is no page of `Page::ALL`. Recommended: leave it to the website, which any
   phone opens, and say so in the app. **Done when** the owner has ruled and `mobile.md` says so, or it is filed as work.
-- **[S] The generated Kotlin compiled.** Only the Swift has been, by a type check. **Done when** Gradle builds it.
 - **[L] The iOS app.** SwiftUI, built from Linux with xtool: printers, dashboard,
   files, console, cameras, the emergency stop. **Done when** it installs on a phone and runs a simulated print.
-- **[L] The Android app.** The same in Compose. **Done when** a release APK runs a
-  simulated print in the emulator.
+- **[S] The Android app on a real phone.** Only an emulator has run it, with one printer. **Done when**, with the owner present, it is installed on an arm64 phone,
+  follows a print at home, and the stop is reached with the keyboard open and with TalkBack.
+- **[S] Android's untried corners.** The picker for a certificate authority, renaming, deleting, a new folder, searching and two printers at once are built and
+  have never been pressed. **Done when** each has been in the emulator.
+- **[S] The phones and the owner's units.** Temperatures and dials come from `tiller-mobile` in °C, whatever is set. **Done when** both follow the setting.
+- **[M] Queue and history on Android.** The boundary has both. **Done when** a job is queued, moved and started, and a past print is opened and printed again.
+- **[M] Files on Android, the rest.** Uploading from the phone, downloading, moving, choosing several. **Done when** a file shared from another app is uploaded and printed.
+- **[M] The machine and updates on Android.** **Done when** a service is restarted and an update runs against the simulator.
+- **[M] Settings on Android.** Themes, presets, notices, spools, arranging the dashboard. **Done when** each is changed there and seen on the website.
+- **[M] The mesh and time-lapse on Android.** **Done when** a mesh is drawn and a film is played.
+- **[M] The viewer on Android.** The boundary paints already. **Done when** a file is turned and followed during a print.
+- **[M] Moving pictures on Android.** Cameras show stills there. **Done when** one is watched as video, and as stills where that fails.
+- **[S] The console on Android, the rest.** Suggestions, earlier commands, filters. **Done when** a macro is completed and an earlier command sent again.
 - **[L] [needs: The iOS app] Live Activities.** A print on the lock screen, in the Dynamic Island in all its sizes, in StandBy and
   on a paired watch: picture, progress, layer, time left, temperatures, why it paused. Pause and resume there, through app
   intents; cancelling and the emergency stop open the app, where the one is asked about and the other is not pressed by a
@@ -115,7 +125,7 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   after eight hours, so opening the app during a longer print starts the next. **Done when** a simulated print is followed on a
   locked phone, one that was paused while the phone slept never shows as running on time for longer than it can know, and
   opening the app puts it right at once.
-- **[M] [needs: The Android app] Live Updates.** The same on Android: an ongoing notification with the system's progress style
+- **[M] Live Updates.** The same on Android: an ongoing notification with the system's progress style
   where there is one, asked to be promoted to the status bar and the lock screen, an ordinary one on older phones. A foreground
   service holds the connection while a print is on, so it needs no push service and stays exact. **Done when**
   a simulated print is followed on the emulator's locked screen.
@@ -140,16 +150,16 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   `Metadata.appintents`, which Xcode writes and xtool on Linux does not. Recommended: a macOS runner makes it from the same
   sources in CI, a check fails when it is older than the intents, and the build from Linux packs it. **Done when** an app built
   on Linux shows its intents in Shortcuts.
-- **[M] [needs: The Android app] Android's widgets and tile.** The same widgets, and a tile in the quick settings. **Done when** each
+- **[M] Android's widgets and tile.** The same widgets, and a tile in the quick settings. **Done when** each
   shows a simulated print on the emulator.
 
 ## Host and safety
 
-- **[M] [needs: The Android app] Signing in from the phones.** `Session::sign_in` and `sign_out`, `LoginWall`, `SigningWay` and the words are
+- **[M] Signing in from the phones.** `Session::sign_in` and `sign_out`, `LoginWall`, `SigningWay` and the words are
   in `tiller-client`, and the desktop app and the website use them. The phones need a login in the place of the page, the refresh token in
   the Keychain or Keystore, and pictures with one-shot tokens. **Done when** a printer with `force_logins` is used from each phone app, its
   print's picture shown, and signing out ends every open window.
-- **[M] [needs: The Android app] Home and away on the phones.** `tiller-link` keeps both addresses, changes over and renews, and
+- **[M] Home and away on the phones.** `tiller-link` keeps both addresses, changes over and renews, and
   `tiller-client` words it. The phones' boundary takes one address and no pass: it needs both, `PassNews`, a landing by
   the app's own link instead of a loopback port, and the system's word that the network changed. **Done when** a simulated printer is
   followed from home over the pretend Access and back on both phones.
@@ -190,7 +200,7 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[S] MQTT with a real broker.** `tillerd` has only met the broker of its tests, written from the standard. **Done when**, with the owner present, it is connected to a
   Mosquitto with a login and with TLS under a certificate of its own, Home Assistant shows a print and the camera and forgets a sensor that is gone, and a plug and a meter with Tasmota or
   Zigbee2MQTT are switched and read, with the broker restarted in the middle.
-- **[M] [needs: The Android app] Lights on the phones.** The page for lights is in the desktop app and on the website. The phones' boundary has no snapshot and no `PrinterArea` for it,
+- **[M] Lights on the phones.** The page for lights is in the desktop app and on the website. The phones' boundary has no snapshot and no `PrinterArea` for it,
   nor its drafts and previews. **Done when** a strip is set up, previewed and lit in a colour from a phone, and it follows the print again.
 - **[S] Lights on real strips.** They have only met the simulator and a pretend WLED. **Done when**, with the owner present, a strip on Klipper's pins and one on a WLED follow
   a real print with no stutter in it, the order of the colours is right, and a macro's `SET_LED` and WLED's own app are left alone until the next stage.
