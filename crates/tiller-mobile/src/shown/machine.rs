@@ -26,7 +26,7 @@ pub struct ShownMachine {
     pub devices: Vec<ShownDeviceGroup>,
     pub can: Vec<ShownCanBus>,
     pub computer_buttons: Vec<ShownButton>,
-    pub updates: ShownUpdates,
+    pub updates: Option<ShownUpdates>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -84,12 +84,13 @@ pub struct ShownEndstop {
     pub is_triggered: bool,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
 pub struct ShownLogs {
     pub rows: Vec<ShownLog>,
     pub older: Option<String>,
     pub free: Option<String>,
     pub blank: Option<String>,
+    pub roll_over: ShownButton,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -234,6 +235,7 @@ impl ShownMachine {
                 older: logs.older,
                 free: logs.free,
                 blank: logs.blank,
+                roll_over: view.button(MachineDeed::RollKlippersLogOver.action()),
             }),
             devices: DeviceGroup::all(session)
                 .into_iter()
@@ -256,7 +258,7 @@ impl ShownMachine {
                 .into_iter()
                 .map(|action| view.button(action))
                 .collect(),
-            updates: ShownUpdates::of(view),
+            updates: session.serves_updates().then(|| ShownUpdates::of(view)),
         }
     }
 }

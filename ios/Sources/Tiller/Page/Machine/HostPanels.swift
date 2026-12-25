@@ -140,6 +140,8 @@ struct LogsPanel: View {
             if let free = logs.free {
                 Quiet(free)
             }
+
+            Deeds(buttons: [logs.rollOver], presses: line.presses)
         }
     }
 

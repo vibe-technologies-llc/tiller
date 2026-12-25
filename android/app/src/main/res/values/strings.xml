@@ -66,4 +66,16 @@
     <string name="unread">The saved printers cannot be read</string>
     <string name="unread_words">They were damaged or saved by a newer version of this app. Nothing is written over them. A new list can be started, and the old file is kept beside it.</string>
     <string name="z_offset">Z offset</string>
+    <string name="can_bus">CAN bus</string>
+    <string name="devices">Devices</string>
+    <string name="download_log">Download %1$s</string>
+    <string name="endstops">Endstops</string>
+    <string name="load">Load</string>
+    <string name="logs">Logs</string>
+    <string name="no_endstop">Klipper knows of no endstop.</string>
+    <string name="no_service">The server manages no services of this computer.</string>
+    <string name="power_devices">Power devices</string>
+    <string name="services">Services</string>
+    <string name="this_computer">This computer</string>
+    <string name="updates">Updates</string>
 </resources>

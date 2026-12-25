@@ -324,10 +324,13 @@ fn the_load_of_the_computer_and_what_can_be_updated_are_listed() {
         !printer.machine().load.is_empty()
     });
     phone.sees_in_time(&bench, "what can be updated", |printer| {
-        !printer.machine().updates.rows.is_empty()
+        printer
+            .machine()
+            .updates
+            .is_some_and(|updates| !updates.rows.is_empty())
     });
 
-    let updates = printer.machine().updates;
+    let updates = printer.machine().updates.unwrap();
 
     assert!(updates.rows.iter().any(|row| row.name == "tiller"));
 }

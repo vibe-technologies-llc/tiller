@@ -69,6 +69,9 @@ class Showing(private val printer: PrinterConnectionInterface) {
     var printDetails by mutableStateOf(printer.printDetails())
         private set
 
+    var machine by mutableStateOf(printer.machine())
+        private set
+
     var printsWanted = PRINTS_AT_A_TIME
         private set
 
@@ -139,6 +142,7 @@ class Showing(private val printer: PrinterConnectionInterface) {
                 spool = printer.spoolCard()
                 spoolChoices = printer.spoolChoices()
             }
+            PrinterArea.MACHINE -> machine = printer.machine()
 
             PrinterArea.LIKENESS,
             PrinterArea.CREDENTIAL,
@@ -146,7 +150,6 @@ class Showing(private val printer: PrinterConnectionInterface) {
             PrinterArea.BED_MESH,
             PrinterArea.VIEWER,
             PrinterArea.TIMELAPSE,
-            PrinterArea.MACHINE,
             PrinterArea.RECEIVERS,
             PrinterArea.USERS,
             PrinterArea.PICTURE -> Unit

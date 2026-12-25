@@ -19,7 +19,7 @@ struct UpdatesPanel: View {
                     Quiet(blank.words)
 
                     if blank.canTryAgain {
-                        PressButton(label: "Try again") { line.ask { $0.readMachine() } }
+                        PressButton(label: "Try again") { line.ask { $0.readUpdatesAgain() } }
                     }
                 } else {
                     if let head = updates.head {

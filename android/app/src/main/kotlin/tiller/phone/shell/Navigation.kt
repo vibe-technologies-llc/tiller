@@ -41,6 +41,7 @@ enum class PageHere(val slug: String, @param:DrawableRes val icon: Int, val isIn
     CAMERAS("cameras", R.drawable.icon_cameras, isInTheBar = true),
     QUEUE("queue", R.drawable.icon_queue),
     HISTORY("history", R.drawable.icon_history),
+    MACHINE("machine", R.drawable.icon_machine),
 }
 
 fun backFrom(open: PageHere, lastInTheBar: PageHere): PageHere? =

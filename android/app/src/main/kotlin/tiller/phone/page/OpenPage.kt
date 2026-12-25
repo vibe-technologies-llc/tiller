@@ -26,6 +26,7 @@ fun OpenPage(page: PageHere, line: Line, isWide: Boolean) {
         PageHere.CAMERAS -> CamerasPage(line)
         PageHere.QUEUE -> QueuePage(line)
         PageHere.HISTORY -> HistoryPage(line)
+        PageHere.MACHINE -> MachinePage(line)
     }
 }
 

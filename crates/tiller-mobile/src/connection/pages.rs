@@ -391,6 +391,16 @@ impl PrinterConnection {
             .wish(PrinterArea::Machine, |_| {}, read_the_machine);
     }
 
+    pub fn read_machine_again(&self) {
+        self.core
+            .wish(PrinterArea::Machine, |_| {}, Link::read_computer_again);
+    }
+
+    pub fn read_updates_again(&self) {
+        self.core
+            .wish(PrinterArea::Machine, |_| {}, Link::read_updates_again);
+    }
+
     pub fn machine(&self) -> ShownMachine {
         self.core.look(ShownMachine::of)
     }

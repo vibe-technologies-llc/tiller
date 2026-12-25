@@ -21,7 +21,7 @@ struct MachinePage: View {
                 if let blank = machine.blank {
                     Empty(glyph: .machine, title: blank.title, words: blank.words) {
                         if blank.canTryAgain {
-                            PressButton(label: "Try again", onPress: read)
+                            PressButton(label: "Try again") { line.ask { $0.readMachineAgain() } }
                         }
                     }
                 } else {
@@ -49,7 +49,9 @@ struct MachinePage: View {
                         }
                     }
 
-                    UpdatesPanel(updates: machine.updates, line: line) { open = Opened.program($0).written }
+                    if let updates = machine.updates {
+                        UpdatesPanel(updates: updates, line: line) { open = Opened.program($0).written }
+                    }
                 }
             }
             .padding(16)
@@ -73,7 +75,7 @@ struct MachinePage: View {
         case .power(let name):
             machine.power?.first { $0.name == name }.map { ($0.name, .power($0)) }
         case .program(let name):
-            machine.updates.rows.first { $0.name == name }.map { ($0.title, .program($0)) }
+            machine.updates?.rows.first { $0.name == name }.map { ($0.title, .program($0)) }
         case nil:
             nil
         }
