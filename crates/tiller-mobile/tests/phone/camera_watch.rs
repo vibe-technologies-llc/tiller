@@ -269,6 +269,25 @@ fn video_comes_decoded_no_larger_than_asked_and_stopping_ends_the_stream_at_the_
 }
 
 #[test]
+fn a_watch_stopped_and_started_at_once_goes_on_with_new_pictures() {
+    let bench = a_bench(Ffmpeg::Pretended, false);
+    let id = add_the_test_picture(&bench, None, "pictures", "open_h264");
+    let phone = Phone::connected(&bench);
+
+    reads_the_cameras(&bench, &phone);
+
+    let watched = Watched::begin(&phone, &id, LARGEST_SIDE);
+
+    watched.next_picture(&bench, "a picture");
+
+    for _ in 0..20 {
+        watched.watch.stop();
+        watched.watch.start(LARGEST_SIDE).unwrap();
+        watched.next_picture(&bench, "a picture after starting again");
+    }
+}
+
+#[test]
 fn a_picture_nobody_takes_is_replaced_and_told_of_only_once() {
     let bench = a_bench(Ffmpeg::Pretended, false);
     let id = add_the_test_picture(&bench, None, "pictures", "open_h264");

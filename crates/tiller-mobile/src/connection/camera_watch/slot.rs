@@ -1,4 +1,5 @@
 use std::{
+    mem,
     panic::{AssertUnwindSafe, catch_unwind},
     sync::atomic::{AtomicU32, Ordering},
     time::Instant,
@@ -26,6 +27,7 @@ struct Following {
     is_wanted: bool,
     has_thread: bool,
     is_stirred: bool,
+    is_begun_anew: bool,
 }
 
 #[derive(Default)]
@@ -60,12 +62,20 @@ impl Slot {
     pub fn begins(&self) -> bool {
         let mut state = self.state.lock();
 
-        state.following.is_wanted = true;
+        let was_wanted = mem::replace(&mut state.following.is_wanted, true);
+        let had_a_thread = mem::replace(&mut state.following.has_thread, true);
 
-        let needs_a_thread = !state.following.has_thread;
+        if had_a_thread && !was_wanted {
+            state.following.is_begun_anew = true;
+            state.following.is_stirred = true;
+            self.stirred.notify_all();
+        }
 
-        state.following.has_thread = true;
-        needs_a_thread
+        !had_a_thread
+    }
+
+    pub fn take_the_new_beginning(&self) -> bool {
+        mem::take(&mut self.state.lock().following.is_begun_anew)
     }
 
     pub fn has_no_thread(&self) {
@@ -91,6 +101,7 @@ impl Slot {
 
         if !state.following.is_wanted {
             state.following.has_thread = false;
+            state.following.is_begun_anew = false;
         }
 
         state.following.is_wanted

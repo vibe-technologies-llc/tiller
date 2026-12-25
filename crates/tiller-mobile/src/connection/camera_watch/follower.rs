@@ -84,6 +84,11 @@ impl Follower {
     }
 
     fn step(&mut self) -> Option<Instant> {
+        if self.slot.take_the_new_beginning() {
+            self.start_over();
+            self.onlooker.try_every_video_again();
+        }
+
         let sight = self.look();
 
         if !sight.is_connected {
