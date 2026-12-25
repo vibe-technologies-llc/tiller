@@ -39,10 +39,13 @@ start_moonraker() {
 
 meet_what_the_test_has_in_store() {
     if [ -e "$STAGE/somebody-takes-the-port" ]; then
-        setsid python3 "$PRETENDERS/squatter.py" "$TILLER_PORT" </dev/null >/dev/null 2>&1 &
+        setsid python3 "$PRETENDERS/squatter.py" "$TILLER_PORT" "$STAGE/port-is-taken" </dev/null >/dev/null 2>&1 &
         echo $! >"$STAGE/squatter.pid"
         rm "$STAGE/somebody-takes-the-port"
-        sleep 1
+
+        while [ ! -e "$STAGE/port-is-taken" ] && kill -0 "$(cat "$STAGE/squatter.pid")" 2>/dev/null; do
+            sleep 0.05
+        done
     fi
 
     if [ -e "$STAGE/cut-off-by" ]; then

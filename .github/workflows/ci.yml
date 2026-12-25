@@ -92,8 +92,10 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-nextest
-      - name: Lint
-        run: cargo clippy -p tiller-desktop -p tiller-link -p tiller-tray --all-targets --locked -- -D warnings
+      - name: Lint the link and the tray
+        run: cargo clippy -p tiller-link -p tiller-tray --all-targets --locked -- -D warnings
+      - name: Lint the desktop app
+        run: cargo clippy -p tiller-desktop --locked -- -D warnings
       - name: Test
         run: cargo nextest run -p tiller-link -p tiller-tray --locked
       - name: Build

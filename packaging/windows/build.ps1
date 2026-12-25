@@ -62,24 +62,21 @@ try {
             throw "icon generation failed with exit code $LASTEXITCODE"
         }
 
-        $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source -First 1)
-        if (-not $iscc) {
-            $cacheRoot = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { $work }
-            $innoDir = Join-Path $cacheRoot "inno-setup-$innoVersion"
-            $iscc = Join-Path $innoDir "ISCC.exe"
+        $cacheRoot = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { $work }
+        $innoDir = Join-Path $cacheRoot "inno-setup-$innoVersion"
+        $iscc = Join-Path $innoDir "ISCC.exe"
 
-            if (-not (Test-Path $iscc)) {
-                $setupExe = Join-Path $work "innosetup-$innoVersion-x64.exe"
-                Invoke-WebRequest -Uri $innoUrl -OutFile $setupExe
-                $actualSha256 = (Get-FileHash -Path $setupExe -Algorithm SHA256).Hash.ToLowerInvariant()
-                if ($actualSha256 -ne $innoSha256) {
-                    throw "Inno Setup SHA-256 mismatch: expected $innoSha256, got $actualSha256"
-                }
+        if (-not (Test-Path $iscc)) {
+            $setupExe = Join-Path $work "innosetup-$innoVersion-x64.exe"
+            Invoke-WebRequest -Uri $innoUrl -OutFile $setupExe
+            $actualSha256 = (Get-FileHash -Path $setupExe -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actualSha256 -ne $innoSha256) {
+                throw "Inno Setup SHA-256 mismatch: expected $innoSha256, got $actualSha256"
+            }
 
-                $install = Start-Process -FilePath $setupExe -ArgumentList "/VERYSILENT", "/CURRENTUSER", "/SUPPRESSMSGBOXES", "/NORESTART", "/DIR=$innoDir" -Wait -PassThru
-                if ($install.ExitCode -ne 0) {
-                    throw "Inno Setup install failed with exit code $($install.ExitCode)"
-                }
+            $install = Start-Process -FilePath $setupExe -ArgumentList "/VERYSILENT", "/CURRENTUSER", "/SUPPRESSMSGBOXES", "/NORESTART", "/DIR=$innoDir" -Wait -PassThru
+            if ($install.ExitCode -ne 0) {
+                throw "Inno Setup install failed with exit code $($install.ExitCode)"
             }
         }
 

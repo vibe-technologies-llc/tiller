@@ -124,8 +124,8 @@ What holds while both run, or one after the other, read out of both sources:
 
 - **`packaging/icon.py`** makes `.ico` and `.icns` from `packaging/tiller.svg` using `rsvg-convert` or `magick`
   (and `iconutil` on macOS, or direct PNG-in-ICNS packing elsewhere).
-- **Windows** (`packaging/windows/`): Inno Setup 7.1.1 (free, fetched with a pinned URL and SHA-256 because
-  `windows-2025` has neither Inno Setup nor NSIS, and WiX v6 asks for a maintenance fee for commercial use).
+- **Windows** (`packaging/windows/`): Inno Setup 7.1.1 (free, always fetched with a pinned URL and SHA-256:
+  `windows-2025` brings version 6, which knows no `SetupArchitecture`, and WiX v6 asks for a maintenance fee for commercial use).
   Installs for the current user (`PrivilegesRequired=lowest`, `%LOCALAPPDATA%\Programs\tiller`) with a Start menu
   shortcut carrying `AppUserModelID: "tiller"` to match `APP_ID` in `tiller-desktop`. Upgrades over an existing
   install (`AppId=tiller`, `UsePreviousAppDir=yes`) and warns in words via Windows Restart Manager
@@ -149,7 +149,7 @@ What holds while both run, or one after the other, read out of both sources:
 
 `ci.yml` runs on every push to `master` and every pull request: the same steps as `cargo xtask check`, then
 the website, and on Windows clippy, `tiller-link` and `tiller-tray` tests under `cargo nextest`, and a build of
-the desktop app. `macos.yml` runs the same lint, `tiller-link` and `tiller-tray` tests, and desktop build on macOS
+the desktop app, whose own tests are for Linux since they need its pretend desktop. `macos.yml` runs the same lint, `tiller-link` and `tiller-tray` tests, and desktop build on macOS
 by itself, since that runner can take hours to come and a waiting job holds back every later run of its workflow.
 `packages.yml` builds every package on a `v*` tag or by hand, installs each in a clean container (or silently on
 Windows and macOS, opening a window, capturing a screenshot under a `screen-*` artifact, closing and uninstalling
