@@ -36,6 +36,7 @@ public final class Showing {
     public private(set) var settings: ShownSettings
     public private(set) var receivers: ShownReceiversCard?
     public private(set) var prices: ShownEntry?
+    public private(set) var arranging: ShownArranging
     public private(set) var users: ShownUsers?
     public private(set) var spool: ShownSpoolCard?
     public private(set) var spoolChoices: ShownSpoolChoices?
@@ -74,6 +75,7 @@ public final class Showing {
         settings = printer.settings()
         receivers = printer.receivers()
         users = printer.users()
+        arranging = printer.arranging()
         spool = printer.spoolCard()
         spoolChoices = printer.spoolChoices()
     }
@@ -150,7 +152,9 @@ public final class Showing {
             }
 
         case .cameras: cameras = printer.cameras()
-        case .settings: settings = printer.settings()
+        case .settings:
+            settings = printer.settings()
+            arranging = printer.arranging()
         case .machine: machine = printer.machine()
         case .timelapse: timelapse = printer.timelapse()
         case .bedMesh: mesh = printer.bedMesh(firstRow: 0, rows: Self.allRowsOfAMesh)

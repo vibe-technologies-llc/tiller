@@ -230,4 +230,31 @@ struct SettingsTests {
 
         #expect(holder.revealed() == nil)
     }
+
+    @Test func `a card of the dashboard is hidden and moved, and the arrangement read back`() async throws {
+        let bench = try await Bench()
+
+        defer { bench.end() }
+
+        let desk = try await bench.deskAtThePrinter()
+        let line = try #require(desk.line)
+
+        try await until("that it can be arranged") {
+            line.showing.arranging.refused == nil && line.showing.arranging.first.rows.count > 1
+        }
+
+        let second = line.showing.arranging.first.rows[1]
+
+        line.presses.press(second.up.action)
+
+        try await until("the card moved up") { line.showing.arranging.first.rows[0].card == second.card }
+
+        let hide = try #require(line.showing.arranging.first.rows.first { $0.showOrHide.refused == nil })
+
+        line.presses.press(hide.showOrHide.action)
+
+        try await until("the card hidden") {
+            line.showing.arranging.first.rows.first { $0.card == hide.card }?.isHidden == true
+        }
+    }
 }
