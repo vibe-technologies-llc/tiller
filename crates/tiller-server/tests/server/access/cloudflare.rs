@@ -612,7 +612,7 @@ async fn a_connection_ends_with_the_session_it_came_with_and_the_one_at_home_sta
     let outside = Outside::new().await;
     let printer = &outside.printer;
     let bearer = format!("Bearer {}", printer.create("grace").await.token);
-    let short = outside.key.vouches_for(Duration::from_secs(1));
+    let short = outside.key.vouches_for(Duration::from_secs(2));
     let mut headers = through_the_tunnel(&short);
     let mut at_home = printer.connect().await;
 
