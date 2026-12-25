@@ -12,6 +12,7 @@ import uniffi.tiller_mobile.PrinterSpan
 
 enum class Section {
     THEMES,
+    ARRANGING,
     CHECKS,
     NOTICES,
     PRESETS,
@@ -43,6 +44,7 @@ fun sectionTitle(section: Section, line: Line, desk: Desk): String {
 
     return when (section) {
         Section.THEMES -> desk.look.themes(line.printer, isDarkAround).title
+        Section.ARRANGING -> line.showing.arranging.title
         Section.CHECKS -> stringResource(R.string.settings_checks)
         Section.NOTICES -> line.showing.receivers?.title.orEmpty()
         Section.PRESETS -> stringResource(R.string.settings_presets)
@@ -63,6 +65,7 @@ private fun pricesTitle(line: Line): String =
 fun SectionBody(section: Section, line: Line, desk: Desk, onDone: () -> Unit) {
     when (section) {
         Section.THEMES -> ThemesSection(line, desk)
+        Section.ARRANGING -> ArrangingSection(line)
         Section.CHECKS -> ChecksSection(line)
         Section.NOTICES -> NoticesSection(line)
         Section.PRESETS -> PresetsSection(line)
