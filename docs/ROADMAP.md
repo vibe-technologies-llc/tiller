@@ -112,13 +112,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   follows a print at home, and the stop is reached with the keyboard open and with TalkBack.
 - **[S] Android's untried corners.** The picker for a certificate authority, renaming, deleting, a new folder, searching and two printers at once are built and
   have never been pressed. **Done when** each has been in the emulator.
-- **[S] The phones and the owner's units.** Temperatures and dials come from `tiller-mobile` in °C, whatever is set, and
-  `PrinterArea::TemperatureCurves` omits `Topic::Units` so unit changes do not refresh curves. **Done when** temperatures,
-  dials and curves all follow the setting.
-- **[S] Dashboard cards, sensor curves and live questions on both phones.** `DashboardPage` drops `PrinterCard::Spool`,
-  `LightsCard` omits `ShownLight.channels` and `leds`, `TemperaturesCard` and `Curves` ignore `temperature_curves().traces`,
-  and `Showing` ignores `PrinterArea::Questions` so provisional confirmation sheets never update when a file check finishes.
-  **Done when** Android and iOS render the spool card, light controls, sensor spark lines and refreshed check questions.
 - **[M] Files on Android, the rest.** Uploading from the phone, downloading, moving, choosing several. **Done when** a file shared from another app is uploaded and printed.
 - **[M] The machine and updates on Android.** **Done when** a service is restarted and an update runs against the simulator.
 - **[M] Settings on Android.** Themes, presets, notices, spools, arranging the dashboard. **Done when** each is changed there and seen on the website.
