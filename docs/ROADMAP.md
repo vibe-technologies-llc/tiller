@@ -110,9 +110,8 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   under the finger on the bed mesh. **Done when** both apps have the same pages.
 - **[S] The Android app on a real phone.** Only an emulator has run it, with one printer. **Done when**, with the owner present, it is installed on an arm64 phone,
   follows a print at home, and the stop is reached with the keyboard open and with TalkBack.
-- **[S] Android's untried corners.** The picker for a certificate authority, renaming, deleting, a new folder, searching and two printers at once are built and
-  have never been pressed. **Done when** each has been in the emulator.
-- **[M] Files on Android, the rest.** Uploading from the phone, downloading, moving, choosing several. **Done when** a file shared from another app is uploaded and printed.
+- **[S] Android's untried corners.** The picker for a certificate authority and two printers at once are built and have never been pressed. **Done when** each
+  has been in the emulator.
 - **[S] A power device in an unknown state on the phones.** `ShownPowerDevice::switch` is empty then, so nobody can switch it from a phone, while
   the website offers on and off. **Done when** both apps offer both, each with its question.
 - **[M] Settings on Android.** Themes, presets, notices, spools, arranging the dashboard. **Done when** each is changed there and seen on the website.
