@@ -10,7 +10,7 @@ private let aLongPrint = "G28\nM83\n" + String(repeating: "G1 X200 E1 F300\nG1 X
 
 @MainActor
 struct OtherPagesTests {
-    @Test func `the machine is read, and during a print it says why nothing may reboot it`() async throws {
+    @Test func `the machine is read, and during a print it says why Klipper's log stays`() async throws {
         let bench = try await Bench()
 
         defer { bench.end() }
@@ -22,13 +22,12 @@ struct OtherPagesTests {
 
         line.ask { $0.readMachine() }
 
-        try await until("the machine") { line.showing.machine.about != nil }
+        try await until("the machine") { line.showing.machine.about != nil && line.showing.machine.logs != nil }
 
         try await print(file, on: line)
-        try await until("the refusal of a reboot") { refusal(of: .reboot, on: line) != nil }
-
-        #expect(refusal(of: .reboot, on: line)?.contains("print") == true)
-        #expect(refusal(of: .shutDown, on: line) != nil)
+        try await until("the refusal of a new log") {
+            line.showing.machine.logs?.rollOver.refused?.contains("print") == true
+        }
     }
 
     @Test func `the bed is measured, and during a print measuring says why not`() async throws {
@@ -98,12 +97,6 @@ struct OtherPagesTests {
         line.presses.agree()
 
         try await until("no film") { line.showing.timelapse.films.isEmpty }
-    }
-
-    private func refusal(of deed: PrinterMachineDeed, on line: Line) -> String? {
-        line.showing.machine.computerButtons.first { button in
-            if case .machine(let found) = button.action { found == deed } else { false }
-        }?.refused
     }
 
     private func print(_ file: String, on line: Line) async throws {
