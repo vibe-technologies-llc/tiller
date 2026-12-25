@@ -119,7 +119,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   `LightsCard` omits `ShownLight.channels` and `leds`, `TemperaturesCard` and `Curves` ignore `temperature_curves().traces`,
   and `Showing` ignores `PrinterArea::Questions` so provisional confirmation sheets never update when a file check finishes.
   **Done when** Android and iOS render the spool card, light controls, sensor spark lines and refreshed check questions.
-- **[M] Queue and history on Android.** The boundary has both. **Done when** a job is queued, moved and started, and a past print is opened and printed again.
 - **[M] Files on Android, the rest.** Uploading from the phone, downloading, moving, choosing several. **Done when** a file shared from another app is uploaded and printed.
 - **[M] The machine and updates on Android.** **Done when** a service is restarted and an update runs against the simulator.
 - **[M] Settings on Android.** Themes, presets, notices, spools, arranging the dashboard. **Done when** each is changed there and seen on the website.
