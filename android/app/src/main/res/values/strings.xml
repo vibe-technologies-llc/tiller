@@ -26,6 +26,7 @@
     <string name="clear_the_offset">Clear the Z offset</string>
     <string name="left">%1$s left</string>
     <string name="more_about">More about %1$s</string>
+    <string name="more_pages">More</string>
     <string name="name">Name</string>
     <string name="name_help">Left empty, its address is its name.</string>
     <string name="network_refused">Android keeps this app out of the network at home, so a printer there cannot be reached.</string>

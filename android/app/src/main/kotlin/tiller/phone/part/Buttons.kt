@@ -3,6 +3,7 @@ package tiller.phone.part
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Button
@@ -94,4 +95,24 @@ fun ActionButton(
 @Composable
 fun GlyphButton(@DrawableRes icon: Int, spoken: String, onPress: () -> Unit, modifier: Modifier = Modifier) {
     IconButton(onPress, modifier.semantics { contentDescription = spoken }) { Glyph(icon) }
+}
+
+@Composable
+fun SheetButton(
+    button: ShownButton,
+    presses: Presses,
+    onDone: () -> Unit,
+    look: Look = Look.PLAIN,
+) {
+    PressButton(
+        button.label,
+        {
+            presses.press(button.action)
+            onDone()
+        },
+        Modifier.fillMaxWidth(),
+        look,
+        refused = button.refused,
+    )
+    button.refused?.let { Quiet(it) }
 }

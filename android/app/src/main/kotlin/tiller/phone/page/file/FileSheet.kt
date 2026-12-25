@@ -25,7 +25,8 @@ import uniffi.tiller_mobile.PrinterFileWork
 import uniffi.tiller_mobile.ShownFile
 import uniffi.tiller_mobile.ShownFileDeed
 
-private val HERE = setOf(PrinterFileDeed.PRINT, PrinterFileDeed.RENAME, PrinterFileDeed.DELETE)
+private val HERE =
+    setOf(PrinterFileDeed.PRINT, PrinterFileDeed.ENQUEUE, PrinterFileDeed.RENAME, PrinterFileDeed.DELETE)
 
 @Composable
 fun FileSheet(file: ShownFile, line: Line, onDone: () -> Unit) {

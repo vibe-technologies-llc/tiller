@@ -51,7 +51,8 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
   shown in it differs.
 - **Every page of `Page::ALL` but the lights has a snapshot and a `PrinterArea`**, with the temperature curves and the sign-in beside them.
   A page is asked for first (`open_folder`, `read_queue`, `read_history`, `read_machine`, …) and its area is told only after
-  that. The wishes live in the connection, so a new link reads them again.
+  that. The wishes live in the connection, so a new link reads them again. What failed is read anew only by
+  `read_files_again`, `read_queue_again`, `read_history_again` and their like, which is what "Try again" calls.
 - **The teller does not build a page to compare it.** It marks each wanted one with the circumstances of the printer, the
   counts of the `Topic`s it follows and what was asked, so an area of a page can be told when nothing shown differs. What can
   be long is given in pieces: files, the queue, the history and the mesh take a first row and a count.
@@ -188,6 +189,10 @@ nothing of it, so it passes on a computer without Android's SDK.
 - **The stop is in the header, above everything.** Compose puts a `Dialog`, `Popup`, `DropdownMenu` or `ModalBottomSheet` into a window of
   its own, which would take the first press beside it. So none is used: a `Sheet` is drawn below the header by `OverlayHost`.
   Where the keyboard leaves next to nothing, sideways, the header shrinks to the stop alone in the same corner.
+- **The bar holds the four most used pages (`Page::MOST_USED`) and "More"**, which lists the others in a `Sheet` in the order of
+  `pages()`. "More" is shown as selected while one of them is open, and Back from it goes to the page of the bar left last.
+  A new page is an entry of `PageHere` and a line in `OpenPage`, nothing in the navigation; `isInTheBar` says where it stands.
+  The rail keeps "More" in sight and scrolls the four above it where it is low.
 - **A stop has a thread to itself** (`Hands.stopping`), other presses go one after another on `Line`'s, connecting on a third. `disconnect` and `close`
   wait until a stop that was pressed has been handed over.
 - **`HandOver` is the listener**: it gathers the areas and goes to the main thread once, where `Showing` reads the snapshots.

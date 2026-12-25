@@ -75,10 +75,22 @@ private fun AtThePrinter(
     val overlays = remember { Overlays() }
     val pages = rememberSaveableStateHolder()
     var page by rememberSaveable { mutableStateOf(PageHere.DASHBOARD) }
+    var lastInTheBar by rememberSaveable { mutableStateOf(PageHere.DASHBOARD) }
+    var isChoosingAPage by rememberSaveable { mutableStateOf(false) }
     val isTyping = WindowInsets.ime.getBottom(LocalDensity.current) > 0
 
+    val pageBefore = backFrom(page, lastInTheBar)
+    val openPage = { chosen: PageHere ->
+        page = chosen
+        isChoosingAPage = false
+
+        if (chosen.isInTheBar) {
+            lastInTheBar = chosen
+        }
+    }
+
     BackHandler(isAtThePrinters) { onPrinters(false) }
-    BackHandler(!isAtThePrinters && page != PageHere.DASHBOARD) { page = PageHere.DASHBOARD }
+    BackHandler(!isAtThePrinters && pageBefore != null) { pageBefore?.let(openPage) }
 
     BoxWithConstraints {
         val isLow = maxHeight < LOW
@@ -104,7 +116,7 @@ private fun AtThePrinter(
 
                         Row(Modifier.weight(1f)) {
                             if (isWide && !isAtThePrinters) {
-                                SideNavigation(page) { page = it }
+                                SideNavigation(page, openPage) { isChoosingAPage = true }
                             }
 
                             Box(Modifier.weight(1f)) {
@@ -121,8 +133,12 @@ private fun AtThePrinter(
                         }
 
                         if (!isWide && !isAtThePrinters && !isTyping) {
-                            BottomNavigation(page) { page = it }
+                            BottomNavigation(page, openPage) { isChoosingAPage = true }
                         }
+                    }
+
+                    if (isChoosingAPage && !isAtThePrinters) {
+                        MorePages(page, openPage) { isChoosingAPage = false }
                     }
 
                     OverlayHost(overlays)

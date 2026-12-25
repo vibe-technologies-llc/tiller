@@ -24,6 +24,8 @@ fun OpenPage(page: PageHere, line: Line, isWide: Boolean) {
         PageHere.FILES -> FilesPage(line)
         PageHere.CONSOLE -> ConsolePage(line)
         PageHere.CAMERAS -> CamerasPage(line)
+        PageHere.QUEUE -> QueuePage(line)
+        PageHere.HISTORY -> HistoryPage(line)
     }
 }
 

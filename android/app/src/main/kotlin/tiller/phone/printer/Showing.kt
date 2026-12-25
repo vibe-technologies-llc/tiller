@@ -9,6 +9,8 @@ import uniffi.tiller_mobile.PrinterConnectionInterface
 
 private const val LINES_OF_THE_CONSOLE = 500u
 private const val FILES_AT_A_TIME = 60u
+private const val QUEUED_AT_A_TIME = 60u
+private const val PRINTS_AT_A_TIME = 60u
 private val CHANGED_BY_A_PRESS =
     listOf(
         PrinterArea.PRINT,
@@ -58,10 +60,23 @@ class Showing(private val printer: PrinterConnectionInterface) {
     var settings by mutableStateOf(printer.settings())
         private set
 
+    var queue by mutableStateOf(printer.queue(0u, QUEUED_AT_A_TIME))
+        private set
+
+    var history by mutableStateOf(printer.history(0u, PRINTS_AT_A_TIME))
+        private set
+
+    var printDetails by mutableStateOf(printer.printDetails())
+        private set
+
+    var printsWanted = PRINTS_AT_A_TIME
+        private set
+
     var curvesDrawnAnew by mutableIntStateOf(0)
         private set
 
     private var filesWanted = FILES_AT_A_TIME
+    private var queuedWanted = QUEUED_AT_A_TIME
 
     fun showMoreFiles() {
         val total = files?.total ?: return
@@ -70,6 +85,24 @@ class Showing(private val printer: PrinterConnectionInterface) {
             filesWanted += FILES_AT_A_TIME
             read(PrinterArea.FILES)
         }
+    }
+
+    fun showMoreQueued() {
+        if (queuedWanted < queue.total) {
+            queuedWanted += QUEUED_AT_A_TIME
+            read(PrinterArea.QUEUE)
+        }
+    }
+
+    fun showMorePrints(): UInt? {
+        val wanted = morePrints(printsWanted, history.rows.size, history.total, history.isWhole, PRINTS_AT_A_TIME)
+
+        if (wanted != null) {
+            printsWanted = wanted
+            read(PrinterArea.HISTORY)
+        }
+
+        return wanted
     }
 
     fun readWhatIsPressed() = CHANGED_BY_A_PRESS.forEach(::read)
@@ -89,13 +122,17 @@ class Showing(private val printer: PrinterConnectionInterface) {
             PrinterArea.FILES -> files = printer.files(0u, filesWanted)
             PrinterArea.CAMERAS -> cameras = printer.cameras()
             PrinterArea.SETTINGS -> settings = printer.settings()
+            PrinterArea.QUEUE -> queue = printer.queue(0u, queuedWanted)
+
+            PrinterArea.HISTORY -> {
+                history = printer.history(0u, printsWanted)
+                printDetails = printer.printDetails()
+            }
             PrinterArea.TEMPERATURE_CURVES -> curvesDrawnAnew += 1
 
             PrinterArea.LIKENESS,
             PrinterArea.CREDENTIAL,
             PrinterArea.QUESTIONS,
-            PrinterArea.QUEUE,
-            PrinterArea.HISTORY,
             PrinterArea.BED_MESH,
             PrinterArea.VIEWER,
             PrinterArea.TIMELAPSE,
