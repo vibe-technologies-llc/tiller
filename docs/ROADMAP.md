@@ -114,7 +114,8 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   has been in the emulator.
 - **[S] A power device in an unknown state on the phones.** `ShownPowerDevice::switch` is empty then, so nobody can switch it from a phone, while
   the website offers on and off. **Done when** both apps offer both, each with its question.
-- **[M] Settings on Android.** Themes, presets, notices, spools, arranging the dashboard. **Done when** each is changed there and seen on the website.
+- **[S] Large type on Android.** At font scale 2.0 "Remove" on the Printers page is squeezed to one letter and the temperature of the bed is cut off in the header.
+  **Done when** both are read whole at that scale, upright and sideways.
 - **[M] The viewer on Android.** The boundary paints already. **Done when** a file is turned and followed during a print.
 - **[M] Moving pictures on Android.** Cameras show stills there. **Done when** one is watched as video, and as stills where that fails.
 - **[S] A notice over the command line on the phones.** One about a refused command lies over the field and its Send button until it is dismissed. **Done when**
