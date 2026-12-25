@@ -85,6 +85,9 @@
     <string name="no_service">The server manages no services of this computer.</string>
     <string name="power_devices">Power devices</string>
     <string name="services">Services</string>
+    <string name="settings_checks">What is checked</string>
+    <string name="settings_presets">Presets</string>
+    <string name="settings_units">Units</string>
     <string name="this_computer">This computer</string>
     <string name="updates">Updates</string>
     <string name="bed">Bed</string>

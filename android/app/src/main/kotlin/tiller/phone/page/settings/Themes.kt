@@ -6,8 +6,6 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -145,12 +143,11 @@ fun ThemesSection(line: Line, desk: Desk) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ThemeDeeds(line: Line, theme: ShownTheme, name: String, onEdit: (String) -> Unit) {
     val refused = line.showing.settings.refused
 
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Deeds {
         PressButton(
             theme.copyLabel,
             { onEdit("$COPY${theme.id}") },
@@ -158,18 +155,8 @@ private fun ThemeDeeds(line: Line, theme: ShownTheme, name: String, onEdit: (Str
             spoken = "${theme.copyLabel} $name",
             refused = refused,
         )
-        theme.changeLabel?.let { label ->
-            PressButton(label, { onEdit("$CHANGE${theme.id}") }, look = Look.BARE, spoken = "$label $name")
-        }
-        theme.delete?.let { delete ->
-            PressButton(
-                delete.label,
-                { line.presses.press(delete.action) },
-                look = Look.BARE,
-                spoken = "${delete.label} $name",
-                refused = delete.refused,
-            )
-        }
+        theme.changeLabel?.let { OpenDeed(it, name) { onEdit("$CHANGE${theme.id}") } }
+        theme.delete?.let { NamedDeed(it, name, line) }
     }
 }
 
