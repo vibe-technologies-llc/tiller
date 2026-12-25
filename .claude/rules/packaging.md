@@ -139,7 +139,7 @@ What holds while both run, or one after the other, read out of both sources:
   `Info.plist` from `Cargo.toml`'s version with `CFBundleIdentifier` set to `app.tiller.desktop` — this identifier
   names no person or repository and must never change, because macOS ties settings, Keychain items and permissions
   to it. Signed ad hoc (`codesign --sign -`) and packed into `tiller-<version>-macos.dmg` with an `Applications`
-  link.
+  link. The image is given its size, since `hdiutil` reckons one too small for the app by itself.
 - Both `packaging/windows/build.ps1` and `packaging/macos/build.sh` remap builder paths out of the binaries via
   `CARGO_ENCODED_RUSTFLAGS`, matching `packaging/build.sh`.
 - Neither Windows nor macOS builds are signed with a paid certificate; `docs/desktop.md` explains the first-run

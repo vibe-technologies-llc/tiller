@@ -57,5 +57,6 @@ ln -s /Applications "$staging/Applications"
 
 dmg="$output/tiller-${version}-macos.dmg"
 rm -f "$dmg"
-hdiutil create -volname tiller -srcfolder "$staging" -ov -format UDZO "$dmg"
+megabytes=$(du -sm "$staging" | cut -f1)
+hdiutil create -volname tiller -srcfolder "$staging" -size "$((megabytes * 5 / 4 + 32))m" -fs HFS+ -ov -format UDZO "$dmg"
 test -f "$dmg"
