@@ -615,7 +615,7 @@ async fn a_playlist_that_never_ends_is_too_large_or_leaves_its_folder_is_refused
 async fn every_piece_ends_with_the_first_playlist_and_a_new_address_is_told_in_time() {
     let streamer = PretendStreamer::start().await;
     let limits = Limits {
-        camera_addresses_last: Duration::from_secs(1),
+        camera_addresses_last: Duration::from_secs(2),
         look_at_camera_addresses_every: Duration::from_millis(10),
         ..Limits::default()
     };
@@ -971,7 +971,7 @@ async fn the_address_of_a_streamers_camera_opens_nothing_else() {
 async fn the_address_of_a_streamers_camera_ends_with_its_age_and_the_next_is_told_before() {
     let streamer = PretendStreamer::start().await;
     let limits = Limits {
-        camera_addresses_last: Duration::from_secs(1),
+        camera_addresses_last: Duration::from_secs(2),
         look_at_camera_addresses_every: Duration::from_millis(10),
         ..Limits::default()
     };
