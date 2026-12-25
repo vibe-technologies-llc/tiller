@@ -2,10 +2,13 @@ package tiller.phone.page.settings
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.res.stringResource
 import tiller.phone.Desk
 import tiller.phone.R
+import tiller.phone.page.card.SpoolCard
 import tiller.phone.printer.Line
+import uniffi.tiller_mobile.PrinterSpan
 
 enum class Section {
     THEMES,
@@ -13,12 +16,20 @@ enum class Section {
     NOTICES,
     PRESETS,
     UNITS,
+    SPOOL,
+    PRICES,
 }
 
-fun offeredSections(line: Line): List<Section> = offeredSections(line.showing.receivers != null)
+fun offeredSections(line: Line): List<Section> = offeredSections(line.showing.receivers != null, line.showing.spool != null)
 
-fun offeredSections(hasNotices: Boolean): List<Section> =
-    Section.entries.filter { it != Section.NOTICES || hasNotices }
+fun offeredSections(hasNotices: Boolean, hasSpools: Boolean): List<Section> =
+    Section.entries.filter {
+        when (it) {
+            Section.NOTICES -> hasNotices
+            Section.SPOOL -> hasSpools
+            else -> true
+        }
+    }
 
 @Composable
 fun sectionTitle(section: Section, line: Line, desk: Desk): String {
@@ -30,8 +41,16 @@ fun sectionTitle(section: Section, line: Line, desk: Desk): String {
         Section.NOTICES -> line.showing.receivers?.title.orEmpty()
         Section.PRESETS -> stringResource(R.string.settings_presets)
         Section.UNITS -> stringResource(R.string.settings_units)
+        Section.SPOOL -> line.showing.spool?.title.orEmpty()
+        Section.PRICES -> pricesTitle(line)
     }
 }
+
+@Composable
+private fun pricesTitle(line: Line): String =
+    remember(line, line.showing.historyRead) {
+        line.printer.statistics(PrinterSpan.ALL, 1.0, 1.0).prices.label
+    }
 
 @Composable
 fun SectionBody(section: Section, line: Line, desk: Desk, onDone: () -> Unit) {
@@ -41,5 +60,7 @@ fun SectionBody(section: Section, line: Line, desk: Desk, onDone: () -> Unit) {
         Section.NOTICES -> NoticesSection(line)
         Section.PRESETS -> PresetsSection(line)
         Section.UNITS -> UnitsSection(line)
+        Section.SPOOL -> SpoolCard(line)
+        Section.PRICES -> PricesSection(line, onDone)
     }
 }
