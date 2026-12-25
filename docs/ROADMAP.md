@@ -119,10 +119,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   `LightsCard` omits `ShownLight.channels` and `leds`, `TemperaturesCard` and `Curves` ignore `temperature_curves().traces`,
   and `Showing` ignores `PrinterArea::Questions` so provisional confirmation sheets never update when a file check finishes.
   **Done when** Android and iOS render the spool card, light controls, sensor spark lines and refreshed check questions.
-- **[M] The rest of `tiller-mobile` for settings, history and the console.** Expose `OfferedPreset`, `OwnTest` and `OwnTestForm`,
-  `Arranging` and `dashboard_as_seen`, `PriceForm`, `ThemeChoice::One`, and console suggestions, history and filters
-  (`CommandLine`, `Vocabulary`, `ConsoleFilters`) across the boundary. **Done when** `tiller-mobile` offers them with tests
-  and the phone settings, history and console pages can build on them.
 - **[M] Queue and history on Android.** The boundary has both. **Done when** a job is queued, moved and started, and a past print is opened and printed again.
 - **[M] Files on Android, the rest.** Uploading from the phone, downloading, moving, choosing several. **Done when** a file shared from another app is uploaded and printed.
 - **[M] The machine and updates on Android.** **Done when** a service is restarted and an update runs against the simulator.
