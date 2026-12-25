@@ -133,7 +133,7 @@ private fun AtThePrinter(
                                     if (isAtThePrinters) {
                                         PrintersPage(desk) { onPrinters(false) }
                                     } else {
-                                        OpenPage(page, line, isWide)
+                                        OpenPage(page, line, desk, isWide)
                                     }
                                 }
 

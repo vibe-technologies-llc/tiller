@@ -65,6 +65,24 @@ class Showing(private val printer: PrinterConnectionInterface) {
     var settings by mutableStateOf(printer.settings())
         private set
 
+    var settingsRead by mutableIntStateOf(0)
+        private set
+
+    var arranging by mutableStateOf(printer.arranging())
+        private set
+
+    var receivers by mutableStateOf(printer.receivers())
+        private set
+
+    var receiverCode by mutableStateOf(printer.receiverCode())
+        private set
+
+    var users by mutableStateOf(printer.users())
+        private set
+
+    var historyRead by mutableIntStateOf(0)
+        private set
+
     var queue by mutableStateOf(printer.queue(0u, QUEUED_AT_A_TIME))
         private set
 
@@ -153,12 +171,18 @@ class Showing(private val printer: PrinterConnectionInterface) {
                 filesHeard += 1
             }
             PrinterArea.CAMERAS -> cameras = printer.cameras()
-            PrinterArea.SETTINGS -> settings = printer.settings()
+            PrinterArea.SETTINGS -> {
+                settings = printer.settings()
+                arranging = printer.arranging()
+                settingsRead += 1
+            }
+
             PrinterArea.QUEUE -> queue = printer.queue(0u, queuedWanted)
 
             PrinterArea.HISTORY -> {
                 history = printer.history(0u, printsWanted)
                 printDetails = printer.printDetails()
+                historyRead += 1
             }
             PrinterArea.TEMPERATURE_CURVES -> curvesDrawnAnew += 1
             PrinterArea.SPOOLS -> {
@@ -169,12 +193,17 @@ class Showing(private val printer: PrinterConnectionInterface) {
             PrinterArea.BED_MESH -> mesh = printer.bedMesh(0u, ROWS_OF_THE_MESH)
             PrinterArea.TIMELAPSE -> timelapse = printer.timelapse()
 
+            PrinterArea.RECEIVERS -> {
+                receivers = printer.receivers()
+                receiverCode = printer.receiverCode()
+            }
+
+            PrinterArea.USERS -> users = printer.users()
+
             PrinterArea.LIKENESS,
             PrinterArea.CREDENTIAL,
             PrinterArea.QUESTIONS,
             PrinterArea.VIEWER,
-            PrinterArea.RECEIVERS,
-            PrinterArea.USERS,
             PrinterArea.PICTURE -> Unit
         }
     }

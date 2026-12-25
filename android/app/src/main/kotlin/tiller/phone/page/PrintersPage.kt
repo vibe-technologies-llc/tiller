@@ -1,7 +1,6 @@
 package tiller.phone.page
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,7 +13,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -25,7 +23,8 @@ import androidx.compose.ui.unit.dp
 import tiller.phone.Desk
 import tiller.phone.R
 import tiller.phone.page.printer.PrinterForm
-import tiller.phone.part.Choice
+import tiller.phone.page.settings.LookChoice
+import tiller.phone.page.settings.ThemeChoices
 import tiller.phone.part.Empty
 import tiller.phone.part.Look
 import tiller.phone.part.Panel
@@ -33,7 +32,6 @@ import tiller.phone.part.PressButton
 import tiller.phone.part.Quiet
 import tiller.phone.shell.Asking
 import tiller.phone.store.SavedPrinter
-import tiller.phone.theme.Words
 
 private const val A_NEW_ONE = ""
 
@@ -89,7 +87,8 @@ fun PrintersPage(desk: Desk, onOpened: () -> Unit) {
             PressButton(stringResource(R.string.add_a_printer), { form = A_NEW_ONE }, look = Look.PRIMARY)
         }
 
-        HowItLooks(desk)
+        LookChoice(desk)
+        desk.line?.let { ThemeChoices(it, desk) }
     }
 
     printers.find { it.id == removing }?.let { printer ->
@@ -152,20 +151,4 @@ private fun SavedCard(
             )
         }
     }
-}
-
-@Composable
-private fun HowItLooks(desk: Desk) {
-    val isDarkAround = isSystemInDarkTheme()
-    val choices = remember(desk.lookChanged) { desk.look.choices() }
-    val chosen = choices.indexOfFirst { it.isOn }
-
-    Choice(
-        desk.look.title(),
-        choices.map { it.label },
-        chosen,
-        { desk.choose(it, isDarkAround) },
-        style = Words.bodyMedium,
-    )
-    choices.getOrNull(chosen)?.let { Quiet(it.words) }
 }

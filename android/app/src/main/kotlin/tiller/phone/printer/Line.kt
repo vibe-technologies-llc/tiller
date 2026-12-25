@@ -33,6 +33,7 @@ class Line(
     val presses: Presses = Presses(inOrder, hands.main, printer::press, { printer.offer(it).question }) { showNow() }
     val pictures = Pictures(printer::urlOf, saved.authority)
     val transfers = Transfers(printer.transfers(), documents, hands.main, saved.authority)
+    val forms = Forms()
 
     var troubleOfConnecting by mutableStateOf<String?>(null)
         private set
@@ -68,6 +69,7 @@ class Line(
         handOver.close()
         films.drop()
         transfers.leave()
+        forms.dropAll()
         hands.keeping.execute {
             disconnectOnceStopped()
             inOrder.submit(printer::close).get()
@@ -84,6 +86,14 @@ class Line(
 
     fun ask(question: () -> Unit) {
         inOrder.execute(question)
+    }
+
+    fun <T> answer(question: () -> T, answered: (T) -> Unit) {
+        inOrder.execute {
+            val answer = question()
+
+            hands.main.execute { answered(answer) }
+        }
     }
 
     fun send(text: String, answered: (Pressed) -> Unit) {

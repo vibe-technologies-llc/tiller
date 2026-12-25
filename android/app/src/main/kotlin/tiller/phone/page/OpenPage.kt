@@ -5,7 +5,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
+import tiller.phone.Desk
 import tiller.phone.R
+import tiller.phone.page.settings.SettingsPage
 import tiller.phone.part.Empty
 import tiller.phone.part.PressButton
 import tiller.phone.printer.Line
@@ -13,7 +15,7 @@ import tiller.phone.shell.PageHere
 import uniffi.tiller_mobile.ShownAddress
 
 @Composable
-fun OpenPage(page: PageHere, line: Line, isWide: Boolean) {
+fun OpenPage(page: PageHere, line: Line, desk: Desk, isWide: Boolean) {
     if (line.showing.signIn.isAsked) {
         AskedForAKey(line)
         return
@@ -29,6 +31,7 @@ fun OpenPage(page: PageHere, line: Line, isWide: Boolean) {
         PageHere.MACHINE -> MachinePage(line)
         PageHere.BED_MESH -> MeshPage(line)
         PageHere.TIMELAPSE -> TimelapsePage(line)
+        PageHere.SETTINGS -> SettingsPage(line, desk)
     }
 }
 

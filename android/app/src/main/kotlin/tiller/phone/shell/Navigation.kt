@@ -44,6 +44,7 @@ enum class PageHere(val slug: String, @param:DrawableRes val icon: Int, val isIn
     BED_MESH("bed-mesh", R.drawable.icon_bed_mesh),
     TIMELAPSE("timelapse", R.drawable.icon_timelapse),
     MACHINE("machine", R.drawable.icon_machine),
+    SETTINGS("settings", R.drawable.icon_settings),
 }
 
 fun backFrom(open: PageHere, lastInTheBar: PageHere): PageHere? =

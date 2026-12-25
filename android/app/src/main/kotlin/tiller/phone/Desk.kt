@@ -210,6 +210,10 @@ class Desk(context: Context, main: Executor) {
         keepTheLook()
     }
 
+    fun pickATheme(line: Line, id: String) {
+        line.answer({ look.pick(line.printer, id) }) { keepTheLook() }
+    }
+
     private fun openTheKeptOne() {
         line?.leave()
         line = null
