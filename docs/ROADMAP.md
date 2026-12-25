@@ -108,7 +108,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   window, with the stop reachable in both.
 - **[L] The other pages on iOS.** Files as a whole, settings, viewer, moving pictures, one unit each, after Android's, and the height
   under the finger on the bed mesh. **Done when** both apps have the same pages.
-- **[S] The Swift tests in CI.** `ios/build.sh test` runs by hand only. **Done when** a push that breaks it fails.
 - **[S] The Android app on a real phone.** Only an emulator has run it, with one printer. **Done when**, with the owner present, it is installed on an arm64 phone,
   follows a print at home, and the stop is reached with the keyboard open and with TalkBack.
 - **[S] Android's untried corners.** The picker for a certificate authority, renaming, deleting, a new folder, searching and two printers at once are built and
