@@ -27,12 +27,12 @@ struct Following {
     is_wanted: bool,
     has_thread: bool,
     is_stirred: bool,
-    is_begun_anew: bool,
 }
 
 #[derive(Default)]
 struct State {
     following: Following,
+    beginnings: u64,
     is_told: bool,
     generation: u64,
     newest: Option<ShownCameraPicture>,
@@ -66,7 +66,7 @@ impl Slot {
         let had_a_thread = mem::replace(&mut state.following.has_thread, true);
 
         if had_a_thread && !was_wanted {
-            state.following.is_begun_anew = true;
+            state.beginnings += 1;
             state.following.is_stirred = true;
             self.stirred.notify_all();
         }
@@ -74,8 +74,8 @@ impl Slot {
         !had_a_thread
     }
 
-    pub fn take_the_new_beginning(&self) -> bool {
-        mem::take(&mut self.state.lock().following.is_begun_anew)
+    pub fn beginnings(&self) -> u64 {
+        self.state.lock().beginnings
     }
 
     pub fn has_no_thread(&self) {
@@ -101,7 +101,6 @@ impl Slot {
 
         if !state.following.is_wanted {
             state.following.has_thread = false;
-            state.following.is_begun_anew = false;
         }
 
         state.following.is_wanted

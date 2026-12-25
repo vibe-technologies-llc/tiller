@@ -51,6 +51,7 @@ pub struct Follower {
     token: Option<Ticket<Secret>>,
     stand: CameraStand,
     have_pictures_failed: bool,
+    beginnings: u64,
 }
 
 impl Follower {
@@ -59,6 +60,8 @@ impl Follower {
             plays_video: true,
             ..core.onlooker()
         };
+
+        let beginnings = slot.beginnings();
 
         Self {
             core,
@@ -72,6 +75,7 @@ impl Follower {
             token: None,
             stand: CameraStand::Coming,
             have_pictures_failed: false,
+            beginnings,
         }
     }
 
@@ -84,7 +88,10 @@ impl Follower {
     }
 
     fn step(&mut self) -> Option<Instant> {
-        if self.slot.take_the_new_beginning() {
+        let beginnings = self.slot.beginnings();
+
+        if self.beginnings != beginnings {
+            self.beginnings = beginnings;
             self.start_over();
             self.onlooker.try_every_video_again();
         }
