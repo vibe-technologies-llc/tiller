@@ -58,7 +58,7 @@ class UploadTest {
     fun `a file that cannot be opened or read is told apart from a broken link`() {
         SmallServer(answerOf("201 Created", "{}")).use { server ->
             val missing = send(server, 1) { null }
-            val refused = send(server, 1) { throw SecurityException("no longer yours") }
+            val refused = send(server, 1) { fromAnotherApp { throw SecurityException("no longer yours") } }
 
             assertEquals(Answer.Unreadable, missing)
             assertEquals(Answer.Unreadable, refused)
@@ -107,6 +107,20 @@ class UploadTest {
                 }
 
             assertEquals(Answer.Unreadable, send(server, 100) { broken })
+        }
+    }
+
+    @Test
+    fun `a provider that throws while the file is read ends the upload and not the app`() {
+        SmallServer(answerOf("201 Created", "{}")).use { server ->
+            val source =
+                object : InputStream() {
+                    override fun read(): Int = throw IllegalStateException()
+
+                    override fun read(into: ByteArray, from: Int, length: Int): Int = throw NullPointerException()
+                }
+
+            assertEquals(Answer.Unreadable, send(server, 100) { ReadFromAnotherApp(source) })
         }
     }
 }

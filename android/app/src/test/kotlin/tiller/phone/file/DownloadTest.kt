@@ -56,4 +56,20 @@ class DownloadTest {
             assertEquals(Answer.Unwritable, take(server, open = { null }))
         }
     }
+
+    @Test
+    fun `a provider that throws while the file is written ends the download and not the app`() {
+        val refusing =
+            object : OutputStream() {
+                override fun write(byte: Int) = throw UnsupportedOperationException()
+
+                override fun write(bytes: ByteArray, from: Int, length: Int) = throw IllegalArgumentException()
+
+                override fun close() = throw IllegalStateException()
+            }
+
+        SmallServer(answerOf("200 OK", "G28\n")).use { server ->
+            assertEquals(Answer.Unwritable, take(server, open = { WrittenIntoAnotherApp(refusing) }))
+        }
+    }
 }

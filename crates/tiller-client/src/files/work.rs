@@ -391,11 +391,11 @@ impl FileWork {
                         format!("The folder is gone for good, and with it {below}.")
                     }
 
-                    (_, None) => format!("{} are gone for good.", some_of(items)),
+                    (_, None) => format!("{} are gone for good.", some_of(&names_of(items))),
 
                     (_, Some(below)) => format!(
                         "{} are gone for good, and with them {below}.",
-                        some_of(items)
+                        some_of(&names_of(items))
                     ),
                 };
 
@@ -470,19 +470,39 @@ pub(super) fn replacing(
                 "Replace {} in {place}?",
                 format::counted(many.len(), "file")
             ),
-            format!("{} there are gone for good.", some_of(many)),
+            format!("{} there are gone for good.", some_of(&names_of(many))),
             "Replace",
             "Keep them",
         )),
     }
 }
 
-fn some_of(items: &[FilePath]) -> String {
-    let named = items
-        .iter()
-        .take(NAMES_TOLD)
-        .map(FilePath::name)
-        .collect::<Vec<_>>();
+pub(super) fn stopping(names: &[&str]) -> Option<(String, String, &'static str, &'static str)> {
+    match names {
+        [] => None,
+
+        [one] => Some((
+            format!("Stop moving {one}?"),
+            "It is called off, and is not begun again.".to_owned(),
+            "Stop it",
+            "Keep going",
+        )),
+
+        many => Some((
+            format!("Stop moving {}?", format::counted(many.len(), "file")),
+            format!("{} are called off, and are not begun again.", some_of(many)),
+            "Stop them",
+            "Keep going",
+        )),
+    }
+}
+
+fn names_of(items: &[FilePath]) -> Vec<&str> {
+    items.iter().map(FilePath::name).collect()
+}
+
+fn some_of(items: &[&str]) -> String {
+    let named = items.iter().take(NAMES_TOLD).copied().collect::<Vec<_>>();
 
     match items.len().saturating_sub(NAMES_TOLD) {
         0 => match named.split_last() {

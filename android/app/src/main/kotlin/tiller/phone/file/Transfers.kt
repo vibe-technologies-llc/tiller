@@ -18,6 +18,8 @@ private const val AN_UPLOAD_IS_ANSWERED_WITHIN = 300_000
 private const val A_DOWNLOAD_HEARS_WITHIN = 60_000
 private const val BETWEEN_LOOKS_IN_NANOSECONDS = 200_000_000L
 
+private class Source(val uri: Uri, val size: Long)
+
 class Transfers(
     private val boundary: PrinterTransfers,
     private val documents: Documents,
@@ -27,7 +29,7 @@ class Transfers(
     private val carriers = Executors.newCachedThreadPool { work -> Thread(work, "carrying") }
     private val sockets: SSLSocketFactory? by lazy { authority?.let(::socketsThatTrust) }
     private val underWay = mutableMapOf<PrinterTransferId, Stopper>()
-    private val sources = mutableMapOf<PrinterTransferId, Described>()
+    private val sources = mutableMapOf<PrinterTransferId, Source>()
     private var isLeft = false
 
     var shown by mutableStateOf(boundary.shown())
@@ -36,9 +38,9 @@ class Transfers(
     var question by mutableStateOf<ShownQuestion?>(null)
         private set
 
-    fun upload(folder: String, uris: List<Uri>) = take(uris) { boundary.add(folder, it.name, it.size.toULong()) }
+    fun upload(folder: String, uris: List<Uri>) = take(uris) { name, size -> boundary.add(folder, name, size) }
 
-    fun uploadToPrint(uris: List<Uri>) = take(uris) { boundary.addToPrint(it.name, it.size.toULong()) }
+    fun uploadToPrint(uris: List<Uri>) = take(uris, boundary::addToPrint)
 
     fun answer(isAgreed: Boolean) {
         boundary.answer(isAgreed)
@@ -60,6 +62,8 @@ class Transfers(
         goOn()
     }
 
+    fun stopping(): ShownQuestion? = boundary.stopping()
+
     fun putAway() {
         boundary.putAway()
         goOn()
@@ -80,13 +84,21 @@ class Transfers(
         carriers.shutdown()
     }
 
-    private fun take(uris: List<Uri>, add: (Described) -> PrinterTransferId) {
+    private fun take(uris: List<Uri>, add: (String, ULong) -> PrinterTransferId) {
         carriers.execute {
-            val found = uris.mapNotNull(documents::describe)
+            val found = uris.map(documents::describe)
 
             main.execute {
                 if (!isLeft) {
-                    found.forEach { sources[add(it)] = it }
+                    found.forEach {
+                        val size = it.size
+
+                        if (size == null) {
+                            boundary.cannotBeRead(it.name)
+                        } else {
+                            sources[add(it.name, size.toULong())] = Source(it.uri, size)
+                        }
+                    }
                     goOn()
                 }
             }
@@ -101,7 +113,7 @@ class Transfers(
         carriers.execute { carryUp(haul, source, stopper) }
     }
 
-    private fun carryUp(haul: PrinterHaul, source: Described, stopper: Stopper) {
+    private fun carryUp(haul: PrinterHaul, source: Source, stopper: Stopper) {
         val form = Form(haul.fields.map { it.name to it.value }, haul.name)
         val connection = requestTo(haul.address, sockets, AN_UPLOAD_IS_ANSWERED_WITHIN)
         val moved = reporting(haul.id)

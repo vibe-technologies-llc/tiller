@@ -14,6 +14,9 @@ use crate::{
 const DOWNLOADS: &str = "Downloads";
 const CALLED_OFF: &str = "Called off";
 const UNREADABLE: &str = "The phone could not read the whole file.";
+const UNOPENABLE: &str = "The phone could not read the file.";
+const UNOPENABLE_AND_UNNAMED: &str = "A file that was given could not be read.";
+const UNNAMED: &str = "A file that was given has no name.";
 const UNWRITABLE: &str = "The phone could not write the file there.";
 const LEFT_BEHIND: &str = "Part of it is left where it was to go.";
 
@@ -49,10 +52,40 @@ impl PrinterTransfers {
         size: u64,
     ) -> Result<PrinterTransferId, MobileError> {
         let folder = file_path(&folder)?;
-        let id = self.state.lock().uploads.add(&folder, &name, size);
+        let id = self.state.lock().add(&folder, &name, size);
 
         Ok(PrinterTransferId::Upload {
             number: id.number(),
+        })
+    }
+
+    pub fn cannot_be_read(&self, name: String) {
+        let words = if name.is_empty() {
+            UNOPENABLE_AND_UNNAMED
+        } else {
+            UNOPENABLE
+        };
+
+        self.state
+            .lock()
+            .uploads
+            .add_refused(&FilePath::gcodes(), &name, words.to_owned());
+    }
+
+    pub fn stopping(&self) -> Option<ShownQuestion> {
+        let state = self.state.lock();
+
+        self.core.look(|view| {
+            let under_way: Vec<_> = state
+                .shown(view)
+                .rows
+                .into_iter()
+                .filter(|row| row.can_be_called_off)
+                .map(|row| row.name)
+                .collect();
+            let names: Vec<_> = under_way.iter().map(String::as_str).collect();
+
+            Uploads::stopping(&names).map(Into::into)
         })
     }
 
@@ -61,7 +94,7 @@ impl PrinterTransfers {
         let is_printable = folder.join(&name).is_some_and(|path| path.is_a_gcode());
         let mut state = self.state.lock();
 
-        let id = state.uploads.add(&folder, &name, size);
+        let id = state.add(&folder, &name, size);
 
         if !is_printable {
             let words = Reason::NotPrintable(name).to_string();
@@ -253,6 +286,14 @@ impl PrinterTransfers {
 }
 
 impl State {
+    fn add(&mut self, folder: &FilePath, name: &str, size: u64) -> UploadId {
+        if name.is_empty() {
+            return self.uploads.add_refused(folder, name, UNNAMED.to_owned());
+        }
+
+        self.uploads.add(folder, name, size)
+    }
+
     fn upload(&self, number: u64) -> Option<UploadId> {
         self.uploads.numbered(number).map(|upload| upload.id)
     }

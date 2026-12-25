@@ -36,8 +36,6 @@ private fun receive(
             open() ?: return Answer.Unwritable
         } catch (_: IOException) {
             return Answer.Unwritable
-        } catch (_: SecurityException) {
-            return Answer.Unwritable
         }
 
     try {

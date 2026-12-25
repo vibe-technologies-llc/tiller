@@ -203,3 +203,91 @@ fn several_are_chosen_and_a_folder_to_move_them_into_is_walked() {
 
     assert_eq!(into.above.unwrap().path, "gcodes");
 }
+
+#[test]
+fn every_file_given_gets_a_row_also_one_that_cannot_be_read_or_has_no_name() {
+    let (_bench, phone) = with_a_file();
+    let transfers = phone.printer.transfers();
+
+    transfers.cannot_be_read("boat.gcode".to_owned());
+    transfers.cannot_be_read(String::new());
+    transfers
+        .add("gcodes".to_owned(), String::new(), 3)
+        .unwrap();
+
+    let said: Vec<_> = transfers
+        .shown()
+        .rows
+        .into_iter()
+        .map(|row| (row.name, row.words))
+        .collect();
+
+    assert_eq!(
+        said,
+        [
+            ("boat.gcode", "The phone could not read the file."),
+            ("", "A file that was given could not be read."),
+            ("", "A file that was given has no name."),
+        ]
+        .map(|(name, words)| (name.to_owned(), words.to_owned()))
+    );
+    assert_eq!(transfers.go_on(), None);
+    assert_eq!(transfers.stopping(), None);
+}
+
+#[test]
+fn leaving_is_asked_about_only_while_something_moves_or_waits_and_names_it() {
+    let (_bench, phone) = with_a_file();
+    let transfers = phone.printer.transfers();
+
+    assert_eq!(transfers.stopping(), None);
+
+    transfers
+        .add("gcodes".to_owned(), "boat.gcode".to_owned(), 20)
+        .unwrap();
+
+    assert_eq!(
+        transfers.stopping().unwrap().title,
+        "Stop moving boat.gcode?"
+    );
+
+    let haul = next_of(&phone, &transfers);
+
+    transfers.download("gcodes/cube.gcode".to_owned()).unwrap();
+
+    let question = transfers.stopping().unwrap();
+
+    assert_eq!(question.title, "Stop moving 2 files?");
+    assert_eq!(
+        question.consequence,
+        "boat.gcode and cube.gcode are called off, and are not begun again."
+    );
+
+    transfers.answered(haul.id, 201, Vec::new(), false);
+
+    assert_eq!(
+        transfers.stopping().unwrap().title,
+        "Stop moving cube.gcode?"
+    );
+}
+
+#[test]
+fn an_empty_folder_invites_to_nothing_a_phone_cannot_do() {
+    let bench = Bench::start();
+    let phone = Phone::connected(&bench);
+
+    phone.printer.open_folder("gcodes".to_owned()).unwrap();
+    phone.hears("the empty folder", |printer| {
+        printer
+            .files(0, 10)
+            .and_then(|files| files.blank)
+            .is_some_and(|blank| blank.title == "No files here yet")
+    });
+
+    let blank = phone.printer.files(0, 10).unwrap().blank.unwrap();
+
+    assert_eq!(
+        blank.words,
+        "Send one from the slicer or choose one to upload."
+    );
+}

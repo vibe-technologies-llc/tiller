@@ -41,8 +41,6 @@ fun post(
             open() ?: return Answer.Unreadable
         } catch (_: IOException) {
             return Answer.Unreadable
-        } catch (_: SecurityException) {
-            return Answer.Unreadable
         }
 
     return try {

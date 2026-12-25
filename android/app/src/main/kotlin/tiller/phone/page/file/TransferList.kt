@@ -49,7 +49,9 @@ fun TransferList(transfers: Transfers, presses: Presses) {
         shown.rows.forEach { row ->
             Row(Modifier.padding(start = 16.dp, end = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
-                    Text(row.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (row.name.isNotEmpty()) {
+                        Text(row.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                     Text(row.words, color = paint.of(row.tone))
 
                     row.fraction?.let { fraction ->

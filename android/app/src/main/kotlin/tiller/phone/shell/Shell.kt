@@ -156,6 +156,7 @@ private fun AtThePrinter(
                 Question(line.presses)
                 ReplacingQuestion(line)
                 IntoWhichPrinter(desk)
+                StoppingQuestion(desk)
             }
         }
     }

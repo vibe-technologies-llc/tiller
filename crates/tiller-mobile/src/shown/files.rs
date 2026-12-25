@@ -10,6 +10,10 @@ const PICTURE_PIXELS: u32 = 96;
 const MOVE_HERE: &str = "Move here";
 const READING: &str = "Reading the folder";
 const NO_FOLDERS_HERE: &str = "No folders in here";
+const SENT_BY_THE_SLICER: &str = "Send one from the slicer.";
+const SENT_OR_CHOSEN: &str = "Send one from the slicer or choose one to upload.";
+const CHOSEN: &str = "Choose one to upload.";
+const CAN_CHOOSE_A_FILE: bool = !cfg!(target_os = "ios");
 
 #[derive(Clone, Debug, PartialEq, uniffi::Record)]
 pub struct ShownFiles {
@@ -199,11 +203,27 @@ impl ShownFiles {
             total: counted(total),
             rows,
             blank: FileBlank::of(session, &wish.folder, &wish.search, total)
-                .map(|blank| ShownBlank::new(blank.title, blank.words, blank.can_try_again)),
+                .map(|blank| blank_on_a_phone(blank, &wish.folder)),
             free_bytes: files.free_space(),
             can_be_changed: files.may_be_changed(&wish.folder),
         })
     }
+}
+
+fn blank_on_a_phone(blank: FileBlank, folder: &FilePath) -> ShownBlank {
+    let words = match (
+        blank.can_upload,
+        folder.is_among_gcodes(),
+        CAN_CHOOSE_A_FILE,
+    ) {
+        (false, _, _) => blank.words,
+        (true, true, true) => SENT_OR_CHOSEN.to_owned(),
+        (true, true, false) => SENT_BY_THE_SLICER.to_owned(),
+        (true, false, true) => CHOSEN.to_owned(),
+        (true, false, false) => String::new(),
+    };
+
+    ShownBlank::new(blank.title, words, blank.can_try_again)
 }
 
 impl ShownFile {

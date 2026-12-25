@@ -20,6 +20,7 @@ import tiller.phone.store.SavedPrinter
 import uniffi.tiller_mobile.MobileException
 import uniffi.tiller_mobile.PrinterArea
 import uniffi.tiller_mobile.PrinterLook
+import uniffi.tiller_mobile.ShownQuestion
 
 private const val PRINTERS = "printers.json"
 private const val FILMS = "films"
@@ -28,6 +29,8 @@ private const val G_CODES = "gcodes"
 private fun oneThread(name: String) = Executors.newSingleThreadExecutor { work -> Thread(work, name) }
 
 data class Arrived(val files: List<Uri>, val isForPrinting: Boolean)
+
+class Stopping(val question: ShownQuestion, val then: () -> Unit)
 
 class Desk(context: Context, main: Executor) {
     private val hands = Hands(main)
@@ -60,6 +63,9 @@ class Desk(context: Context, main: Executor) {
     var isAtTheFiles by mutableStateOf(false)
         private set
 
+    var stopping by mutableStateOf<Stopping?>(null)
+        private set
+
     val look: PrinterLook
 
     init {
@@ -90,10 +96,77 @@ class Desk(context: Context, main: Executor) {
     }
 
     fun sendWhatArrivedTo(printer: SavedPrinter) {
+        if (line?.saved?.id == printer.id) {
+            sendWhatArrived()
+        } else {
+            unlessItStopsTransfers {
+                switchTo(printer)
+                sendWhatArrived()
+            }
+        }
+    }
+
+    fun hasShownTheFiles() {
+        isAtTheFiles = false
+    }
+
+    fun answerStopping(isAgreed: Boolean) {
+        val asked = stopping ?: return
+
+        stopping = null
+
+        if (isAgreed) {
+            asked.then()
+        }
+    }
+
+    fun open(printer: SavedPrinter) {
+        if (line?.saved?.id != printer.id) {
+            unlessItStopsTransfers { switchTo(printer) }
+        }
+    }
+
+    fun add(name: String, address: String, authority: String?) {
+        val printer = SavedPrinter(UUID.randomUUID().toString(), name, address, authority = authority)
+
+        keep(kept.copy(printers = kept.printers + printer))
+        unlessItStopsTransfers { switchTo(printer) }
+    }
+
+    fun change(printer: SavedPrinter) {
+        val keepIt = { keep(kept.copy(printers = kept.printers.map { if (it.id == printer.id) printer else it })) }
+
+        if (line?.saved?.id == printer.id) {
+            unlessItStopsTransfers {
+                keepIt()
+                openTheKeptOne()
+            }
+        } else {
+            keepIt()
+        }
+    }
+
+    fun remove(printer: SavedPrinter) {
+        val removeIt = {
+            val left = kept.printers.filter { it.id != printer.id }
+            val isOpen = kept.open == printer.id
+
+            keep(kept.copy(printers = left, open = if (isOpen) left.firstOrNull()?.id else kept.open))
+
+            if (isOpen) {
+                openTheKeptOne()
+            }
+        }
+
+        if (line?.saved?.id == printer.id) {
+            unlessItStopsTransfers(removeIt)
+        } else {
+            removeIt()
+        }
+    }
+
+    private fun sendWhatArrived() {
         val files = arrived ?: return
-
-        open(printer)
-
         val line = line ?: return
 
         arrived = null
@@ -106,40 +179,18 @@ class Desk(context: Context, main: Executor) {
         }
     }
 
-    fun hasShownTheFiles() {
-        isAtTheFiles = false
-    }
-
-    fun open(printer: SavedPrinter) {
-        if (line?.saved?.id != printer.id) {
-            keep(kept.copy(open = printer.id))
-            openTheKeptOne()
-        }
-    }
-
-    fun add(name: String, address: String, authority: String?) {
-        val printer = SavedPrinter(UUID.randomUUID().toString(), name, address, authority = authority)
-
-        keep(kept.copy(printers = kept.printers + printer, open = printer.id))
+    private fun switchTo(printer: SavedPrinter) {
+        keep(kept.copy(open = printer.id))
         openTheKeptOne()
     }
 
-    fun change(printer: SavedPrinter) {
-        keep(kept.copy(printers = kept.printers.map { if (it.id == printer.id) printer else it }))
+    private fun unlessItStopsTransfers(act: () -> Unit) {
+        val question = line?.transfers?.stopping()
 
-        if (line?.saved?.id == printer.id) {
-            openTheKeptOne()
-        }
-    }
-
-    fun remove(printer: SavedPrinter) {
-        val left = kept.printers - printer
-        val isOpen = kept.open == printer.id
-
-        keep(kept.copy(printers = left, open = if (isOpen) left.firstOrNull()?.id else kept.open))
-
-        if (isOpen) {
-            openTheKeptOne()
+        if (question == null) {
+            act()
+        } else {
+            stopping = Stopping(question, act)
         }
     }
 

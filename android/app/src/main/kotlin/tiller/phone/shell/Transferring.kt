@@ -25,8 +25,28 @@ fun ReplacingQuestion(line: Line) {
 }
 
 @Composable
+fun StoppingQuestion(desk: Desk) {
+    val asked = desk.stopping ?: return
+    val question = asked.question
+
+    Asking(
+        question.title,
+        question.consequence,
+        question.yes,
+        question.no,
+        { desk.answerStopping(true) },
+        { desk.answerStopping(false) },
+    )
+}
+
+@Composable
 fun IntoWhichPrinter(desk: Desk) {
     val arrived = desk.arrived ?: return
+
+    if (desk.stopping != null) {
+        return
+    }
+
     val printers = desk.kept.printers
 
     if (printers.size == 1) {

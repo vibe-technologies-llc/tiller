@@ -4,7 +4,7 @@ use super::{
     FilePath, Files,
     path::is_a_segment,
     transfer::{Progress, ShownTransfer},
-    work::replacing,
+    work::{replacing, stopping},
 };
 use crate::{Question, Reason, Session, Tone, action::server_listens, format, words_of_a_refusal};
 
@@ -177,6 +177,18 @@ impl Uploads {
         }
     }
 
+    pub fn stopping(names: &[&str]) -> Option<Question> {
+        let (title, consequence, yes, no) = stopping(names)?;
+
+        Some(Question {
+            title,
+            consequence,
+            yes: yes.to_owned(),
+            no: no.to_owned(),
+            is_provisional: false,
+        })
+    }
+
     pub fn refusal(status: u16, body: &[u8]) -> String {
         match (status, words_of_a_refusal(body)) {
             (_, Some(words)) => words,
@@ -242,6 +254,23 @@ impl Uploads {
     }
 
     pub fn add(&mut self, folder: &FilePath, name: &str, size: u64) -> UploadId {
+        let id = self.take_in(folder, name, size);
+
+        if !is_a_segment(name) {
+            self.end(id, Err(Reason::UnfitName(name.to_owned()).to_string()));
+        }
+
+        id
+    }
+
+    pub fn add_refused(&mut self, folder: &FilePath, name: &str, words: String) -> UploadId {
+        let id = self.take_in(folder, name, 0);
+
+        self.end(id, Err(words));
+        id
+    }
+
+    fn take_in(&mut self, folder: &FilePath, name: &str, size: u64) -> UploadId {
         let ended = self.list.iter().filter(|upload| upload.is_over()).count();
 
         if ended >= MOST_ENDED_ONES_SHOWN
@@ -264,10 +293,6 @@ impl Uploads {
             may_replace: false,
             began: Duration::ZERO,
         });
-
-        if !is_a_segment(name) {
-            self.end(id, Err(Reason::UnfitName(name.to_owned()).to_string()));
-        }
 
         id
     }
