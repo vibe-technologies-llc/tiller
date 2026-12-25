@@ -450,6 +450,12 @@ impl Phone {
         phone
     }
 
+    pub fn until_told(&self, mut holds: impl FnMut() -> bool) {
+        while !holds() {
+            self.heard.recv_timeout(PATIENCE).unwrap();
+        }
+    }
+
     pub fn hears(&self, what: &str, holds: impl Fn(&PrinterConnection) -> bool) {
         while !holds(&self.printer) {
             self.heard.recv_timeout(PATIENCE).unwrap_or_else(|_| {

@@ -1,6 +1,7 @@
 package tiller.phone
 
 import android.content.Context
+import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -9,6 +10,7 @@ import java.io.File
 import java.util.UUID
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
+import tiller.phone.file.Documents
 import tiller.phone.film.FilmReel
 import tiller.phone.printer.Hands
 import tiller.phone.printer.Line
@@ -21,13 +23,17 @@ import uniffi.tiller_mobile.PrinterLook
 
 private const val PRINTERS = "printers.json"
 private const val FILMS = "films"
+private const val G_CODES = "gcodes"
 
 private fun oneThread(name: String) = Executors.newSingleThreadExecutor { work -> Thread(work, name) }
+
+data class Arrived(val files: List<Uri>, val isForPrinting: Boolean)
 
 class Desk(context: Context, main: Executor) {
     private val hands = Hands(main)
     private val store = PrinterStore(File(context.filesDir, PRINTERS))
     private val films = FilmReel(File(context.cacheDir, FILMS), oneThread("films"), main)
+    private val documents = Documents(context.applicationContext.contentResolver)
     private var isInFront = false
 
     var kept by mutableStateOf(Kept())
@@ -46,6 +52,12 @@ class Desk(context: Context, main: Executor) {
         private set
 
     var lookChanged by mutableIntStateOf(0)
+        private set
+
+    var arrived by mutableStateOf<Arrived?>(null)
+        private set
+
+    var isAtTheFiles by mutableStateOf(false)
         private set
 
     val look: PrinterLook
@@ -67,6 +79,35 @@ class Desk(context: Context, main: Executor) {
     fun isGoneToTheBack() {
         isInFront = false
         line?.disconnect()
+    }
+
+    fun arrive(files: Arrived) {
+        arrived = files
+    }
+
+    fun turnAway() {
+        arrived = null
+    }
+
+    fun sendWhatArrivedTo(printer: SavedPrinter) {
+        val files = arrived ?: return
+
+        open(printer)
+
+        val line = line ?: return
+
+        arrived = null
+        isAtTheFiles = true
+
+        if (files.isForPrinting) {
+            line.transfers.uploadToPrint(files.files)
+        } else {
+            line.transfers.upload(G_CODES, files.files)
+        }
+    }
+
+    fun hasShownTheFiles() {
+        isAtTheFiles = false
     }
 
     fun open(printer: SavedPrinter) {
@@ -126,7 +167,7 @@ class Desk(context: Context, main: Executor) {
         val printer = kept.printers.find { it.id == kept.open } ?: return
 
         try {
-            line = Line(printer, hands, films, ::hear)
+            line = Line(printer, hands, films, documents, ::hear)
         } catch (problem: MobileException) {
             troubleOfOpening = problem.message
         }

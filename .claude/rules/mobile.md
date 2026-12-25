@@ -99,6 +99,15 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
 - **The bed mesh crosses with the shade of every point** (`ShownMeshRow::shades`, the scale's words in `ShownMesh::scale`), and
   `ShownPalette` with the 17 colours of the heights and the ink on them, so a phone paints a heat map without a scale of its own.
   Rows come from the back to the front.
+- **The app moves the bytes of a file, `PrinterTransfers` says everything else** (`transfers()`, one object for each app's line to a
+  printer). `add` takes a name and a size into `tiller-client`'s `Uploads`, `go_on` gives the next `PrinterHaul`: its address, its
+  form fields and the file's name. It is called again whenever something ended and when `Standing`, `Files` or `Print` is told,
+  since it reads folders and begins only on an open link. The app reports with `has_moved`, then `answered` with the status and the
+  body, or `gave_up`; the refusal shown is the server's own words. `question()` and `answer` are the taken name's, `download` gives
+  the haul the other way, `shown()` the rows with their words and the Print button of an uploaded G-code, which is
+  `FileDeed::Print` and asks as anywhere. `add_to_print` ends a file Klipper cannot print before it is sent.
+- **Several chosen files are `chosen_files`** (words and deeds, items that have gone left out) and a move's way through folders
+  `folder_choice`. A folder among them is read with everything below it (`look_into_folder`), so a refusal counts what is in it.
 - **Pictures and files are paths to fetch**; the boundary fetches nothing. For the viewer `load_viewed_file` gives a
   `ViewerLoad`: the app fetches its `address` and hands it the pieces through `read`, then `has_read_all`. Naming another file or
   loading again makes it deaf, so two loads never mix, from any threads.
@@ -208,6 +217,17 @@ nothing of it, so it passes on a computer without Android's SDK.
   The rail keeps "More" in sight and scrolls the four above it where it is low.
 - **A stop has a thread to itself** (`Hands.stopping`), other presses go one after another on `Line`'s, connecting on a third. `disconnect` and `close`
   wait until a stop that was pressed has been handed over.
+- **`tiller.phone.file` moves files with `HttpURLConnection`**, streamed both ways and never whole in memory, trusting the printer's
+  own authority as `Pictures` does. Every request is made by `requestTo`, which is where a login header goes. An upload says its
+  length beforehand, or the form would be held in memory. What a Moonraker answers is read up to 64 KiB.
+- **A file from another app is not trusted.** Only `content:` addresses are read, since another scheme could name the app's own
+  files, and only the display name is taken from its provider, as a name and never as a path; the server checks it again.
+- **Shared and opened files arrive as intents** (`SEND`, `SEND_MULTIPLE`, `VIEW` of G-code), into the one activity (`singleTask`).
+  One launched again from the recent apps, or an activity restored, takes nothing a second time. They go to the root of the
+  G-codes, after asking which printer when there are several. Nothing prints by itself.
+- **A transfer runs while the app lives, with no service.** In the background what is moving goes on as long as Android lets it,
+  and what waits its turn waits for the link. Choosing another printer calls all of it off and forgets the list. A cut upload says
+  so and is not begun again. A download that failed or was called off deletes its file, and says so when it cannot.
 - **`HandOver` is the listener**: it gathers the areas and goes to the main thread once, where `Showing` reads the snapshots.
 - **One `Line` is one printer.** It is connected while the app is on the screen, turning it included, and disconnected in `onStop`. No service
   holds it: nothing here runs in the background.

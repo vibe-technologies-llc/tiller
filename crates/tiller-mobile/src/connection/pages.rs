@@ -1,9 +1,9 @@
 use std::sync::Arc;
 
 use tiller_client::{
-    Day, FileSearch, Lamp, Look, NetworkCameraForm, Onlooker, PresetForm, PresetRow, PriceForm,
-    ReceiverForm, ReceiverRow, Session, ShownThemes, SigningWay, Span, SpoolPicker, ThemeForm,
-    ThemeRow, Unfilled,
+    Day, Depth, FileSearch, Lamp, Look, NetworkCameraForm, Onlooker, PresetForm, PresetRow,
+    PriceForm, ReceiverForm, ReceiverRow, Session, ShownThemes, SigningWay, Span, SpoolPicker,
+    ThemeForm, ThemeRow, Unfilled,
 };
 use tiller_link::{Address, Link};
 
@@ -26,11 +26,11 @@ use super::{
 };
 use crate::{
     MobileError, Pressed, PrinterAction, PrinterArea, PrinterSpan, PrinterUserForm, ShownArranging,
-    ShownCameraSettings, ShownCameras, ShownChannel, ShownCurves, ShownFiles, ShownHistory,
-    ShownMachine, ShownMesh, ShownPrintDetails, ShownQueue, ShownReceiverCode, ShownReceiversCard,
-    ShownSettings, ShownSignIn, ShownSpoolCard, ShownSpoolChoices, ShownStatistics, ShownTimelapse,
-    ShownTrace, ShownUsers, ShownViewerPage, ZoneChange, action::file_path, shown::plot,
-    zone::Zone,
+    ShownCameraSettings, ShownCameras, ShownChannel, ShownChosen, ShownCurves, ShownFiles,
+    ShownFolderChoice, ShownHistory, ShownMachine, ShownMesh, ShownPrintDetails, ShownQueue,
+    ShownReceiverCode, ShownReceiversCard, ShownSettings, ShownSignIn, ShownSpoolCard,
+    ShownSpoolChoices, ShownStatistics, ShownTimelapse, ShownTrace, ShownUsers, ShownViewerPage,
+    ZoneChange, action::file_path, shown::plot, zone::Zone,
 };
 
 #[uniffi::export]
@@ -113,6 +113,34 @@ impl PrinterConnection {
 
     pub fn files(&self, first: u32, count: u32) -> Option<ShownFiles> {
         self.core.look(|view| ShownFiles::of(view, first, count))
+    }
+
+    pub fn look_into_folder(&self, folder: String, is_all_below: bool) -> Result<(), MobileError> {
+        let folder = file_path(&folder)?;
+        let depth = if is_all_below {
+            Depth::Below
+        } else {
+            Depth::Here
+        };
+
+        self.core.look_into_folder(&folder, depth);
+        Ok(())
+    }
+
+    pub fn chosen_files(&self, items: Vec<String>) -> ShownChosen {
+        self.core.look(|view| ShownChosen::of(view, &items))
+    }
+
+    pub fn folder_choice(
+        &self,
+        folder: String,
+        items: Vec<String>,
+    ) -> Result<ShownFolderChoice, MobileError> {
+        let folder = file_path(&folder)?;
+
+        Ok(self
+            .core
+            .look(|view| ShownFolderChoice::of(view, &folder, &items)))
     }
 
     pub fn read_queue(&self) {

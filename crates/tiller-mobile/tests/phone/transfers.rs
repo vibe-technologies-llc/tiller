@@ -1,0 +1,205 @@
+use std::sync::Arc;
+
+use tiller_mobile::{
+    PrinterAction, PrinterFileDeed, PrinterFileWork, PrinterHaul, PrinterTransferId,
+    PrinterTransferTrouble, PrinterTransfers, ShownTransferRow,
+};
+
+use crate::bench::{Bench, Phone};
+
+const GCODE: &str = "G28\nG1 X10 Y10 F1200\n";
+
+fn with_a_file() -> (Bench, Phone) {
+    let bench = Bench::start();
+
+    bench.write_gcode("cube.gcode", GCODE);
+
+    let phone = Phone::connected(&bench);
+
+    phone.printer.open_folder("gcodes".to_owned()).unwrap();
+    phone.hears("the files", |printer| {
+        printer.files(0, 10).is_some_and(|files| files.total == 1)
+    });
+
+    (bench, phone)
+}
+
+fn next_of(phone: &Phone, transfers: &Arc<PrinterTransfers>) -> PrinterHaul {
+    let mut haul = None;
+
+    phone.until_told(|| {
+        haul = haul.take().or_else(|| transfers.go_on());
+        haul.is_some()
+    });
+
+    haul.unwrap()
+}
+
+fn row(transfers: &PrinterTransfers, number: usize) -> ShownTransferRow {
+    transfers.shown().rows[number].clone()
+}
+
+#[test]
+fn an_upload_says_where_it_goes_and_offers_to_print_once_it_is_there() {
+    let (bench, phone) = with_a_file();
+    let transfers = phone.printer.transfers();
+
+    transfers
+        .add("gcodes".to_owned(), "boat.gcode".to_owned(), 20)
+        .unwrap();
+
+    let haul = next_of(&phone, &transfers);
+
+    assert!(haul.address.ends_with("/server/files/upload"));
+    assert_eq!(haul.name, "boat.gcode");
+    assert_eq!(
+        haul.fields
+            .iter()
+            .map(|field| (field.name.as_str(), field.value.as_str()))
+            .collect::<Vec<_>>(),
+        [("root", "gcodes"), ("path", "")]
+    );
+
+    bench.write_gcode("boat.gcode", GCODE);
+    transfers.has_moved(haul.id, 10);
+    transfers.answered(haul.id, 201, Vec::new(), false);
+
+    phone.until_told(|| {
+        row(&transfers, 0)
+            .print
+            .is_some_and(|button| button.refused.is_none())
+    });
+
+    assert_eq!(
+        row(&transfers, 0).print.unwrap().action,
+        PrinterAction::Start {
+            file: "boat.gcode".to_owned()
+        }
+    );
+    assert!(!transfers.shown().is_busy);
+}
+
+#[test]
+fn a_name_that_is_taken_is_asked_about_and_keeping_it_sends_nothing() {
+    let (_bench, phone) = with_a_file();
+    let transfers = phone.printer.transfers();
+
+    transfers
+        .add("gcodes".to_owned(), "cube.gcode".to_owned(), 20)
+        .unwrap();
+
+    assert_eq!(transfers.go_on(), None);
+
+    let question = transfers.question().unwrap();
+
+    assert_eq!(question.title, "Replace cube.gcode in G-codes?");
+
+    transfers.answer(false);
+
+    assert_eq!(transfers.question(), None);
+    assert_eq!(transfers.go_on(), None);
+    assert_eq!(row(&transfers, 0).words, "Called off");
+}
+
+#[test]
+fn what_the_server_says_to_a_refusal_and_what_a_phone_could_not_do_are_shown() {
+    let (_bench, phone) = with_a_file();
+    let transfers = phone.printer.transfers();
+
+    transfers.add_to_print("photo.jpg".to_owned(), 3);
+
+    transfers
+        .add("gcodes".to_owned(), "../x.gcode".to_owned(), 3)
+        .unwrap();
+    transfers
+        .add("gcodes".to_owned(), "a.gcode".to_owned(), 3)
+        .unwrap();
+
+    let haul = next_of(&phone, &transfers);
+
+    let refusal = br#"{"error":{"message":"Disk full"}}"#.to_vec();
+
+    transfers.answered(haul.id, 400, refusal, false);
+
+    assert_eq!(
+        row(&transfers, 0).words,
+        "photo.jpg is no file Klipper prints"
+    );
+    assert!(row(&transfers, 1).words.contains("../x.gcode"));
+    assert_eq!(row(&transfers, 2).words, "Disk full");
+
+    let download = transfers.download("gcodes/cube.gcode".to_owned()).unwrap();
+
+    assert!(
+        download
+            .address
+            .ends_with("/server/files/gcodes/cube.gcode")
+    );
+    assert!(matches!(download.id, PrinterTransferId::Download { .. }));
+
+    transfers.gave_up(download.id, PrinterTransferTrouble::Unwritable, true);
+
+    assert_eq!(
+        row(&transfers, 3).words,
+        "The phone could not write the file there. Part of it is left where it was to go."
+    );
+
+    transfers.put_away();
+
+    assert_eq!(transfers.shown().rows, []);
+}
+
+#[test]
+fn several_are_chosen_and_a_folder_to_move_them_into_is_walked() {
+    let (bench, phone) = with_a_file();
+    let printer = &phone.printer;
+
+    bench.write_gcode("boat.gcode", GCODE);
+    phone.hears("the second file", |printer| {
+        printer.files(0, 10).is_some_and(|files| files.total == 2)
+    });
+    printer
+        .press(
+            PrinterAction::Files {
+                work: PrinterFileWork::NewFolder {
+                    folder: "gcodes".to_owned(),
+                    name: "parts".to_owned(),
+                },
+            },
+            None,
+        )
+        .unwrap();
+    phone.hears("the new folder", |printer| {
+        printer.files(0, 10).is_some_and(|files| files.total == 3)
+    });
+
+    let items = vec![
+        "gcodes/cube.gcode".to_owned(),
+        "gcodes/boat.gcode".to_owned(),
+        "gcodes/gone.gcode".to_owned(),
+    ];
+    let chosen = printer.chosen_files(items.clone());
+
+    assert_eq!(chosen.items, items[..2]);
+    assert_eq!(chosen.words, "2 items selected");
+    assert!(
+        chosen
+            .deeds
+            .iter()
+            .any(|deed| deed.deed == PrinterFileDeed::Move)
+    );
+
+    let choice = printer
+        .folder_choice("gcodes".to_owned(), chosen.items.clone())
+        .unwrap();
+
+    assert_eq!(choice.title, "Into G-codes");
+    assert_eq!(choice.folders[0].path, "gcodes/parts");
+    assert!(choice.go.refused.is_some());
+
+    let into = printer
+        .folder_choice("gcodes/parts".to_owned(), chosen.items)
+        .unwrap();
+
+    assert_eq!(into.above.unwrap().path, "gcodes");
+}

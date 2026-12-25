@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -89,6 +90,14 @@ private fun AtThePrinter(
         }
     }
 
+    LaunchedEffect(desk.isAtTheFiles) {
+        if (desk.isAtTheFiles) {
+            onPrinters(false)
+            openPage(PageHere.FILES)
+            desk.hasShownTheFiles()
+        }
+    }
+
     BackHandler(isAtThePrinters) { onPrinters(false) }
     BackHandler(!isAtThePrinters && pageBefore != null) { pageBefore?.let(openPage) }
 
@@ -145,6 +154,8 @@ private fun AtThePrinter(
                 }
 
                 Question(line.presses)
+                ReplacingQuestion(line)
+                IntoWhichPrinter(desk)
             }
         }
     }

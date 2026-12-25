@@ -1,9 +1,15 @@
-use tiller_client::{FileBlank, FileDeed, FileKind, FileLayout, FilePath, FileRow, OfferedDeed};
+use tiller_client::{
+    Action, FileBlank, FileDeed, FileKind, FileLayout, FilePath, FileRow, FileWork, OfferedDeed,
+    Selection,
+};
 
 use super::common::{ShownBlank, counted, piece};
-use crate::{PrinterAction, connection::View};
+use crate::{PrinterAction, ShownButton, connection::View};
 
 const PICTURE_PIXELS: u32 = 96;
+const MOVE_HERE: &str = "Move here";
+const READING: &str = "Reading the folder";
+const NO_FOLDERS_HERE: &str = "No folders in here";
 
 #[derive(Clone, Debug, PartialEq, uniffi::Record)]
 pub struct ShownFiles {
@@ -75,6 +81,88 @@ impl From<FileDeed> for PrinterFileDeed {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct ShownChosen {
+    pub items: Vec<String>,
+    pub folders: Vec<String>,
+    pub words: String,
+    pub deeds: Vec<ShownFileDeed>,
+}
+
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct ShownFolderChoice {
+    pub title: String,
+    pub words: String,
+    pub above: Option<ShownFolder>,
+    pub folders: Vec<ShownFolder>,
+    pub go: ShownButton,
+}
+
+impl ShownChosen {
+    pub(crate) fn of(view: &View, items: &[String]) -> Self {
+        let files = view.session.files();
+        let there: Vec<FilePath> = items
+            .iter()
+            .filter_map(|item| FilePath::parse(item))
+            .filter(|path| files.item(path).is_some())
+            .collect();
+
+        let mut selection = Selection::default();
+
+        for path in &there {
+            selection.toggle(path);
+        }
+
+        let deeds = FileDeed::with_several(view.session, &there)
+            .into_iter()
+            .map(|offered| ShownFileDeed::of(view, offered, &there))
+            .collect();
+        let folders = there
+            .iter()
+            .filter(|path| files.item(path).is_some_and(|item| item.is_folder()))
+            .map(ToString::to_string)
+            .collect();
+
+        Self {
+            items: there.iter().map(ToString::to_string).collect(),
+            folders,
+            words: selection.words(),
+            deeds,
+        }
+    }
+}
+
+impl ShownFolderChoice {
+    pub(crate) fn of(view: &View, folder: &FilePath, items: &[String]) -> Self {
+        let files = view.session.files();
+        let items: Vec<FilePath> = items
+            .iter()
+            .filter_map(|item| FilePath::parse(item))
+            .collect();
+
+        let folders: Vec<ShownFolder> = files
+            .folders_in(folder, FileLayout::default().shows_hidden)
+            .iter()
+            .filter(|item| !items.contains(&item.path))
+            .map(|item| item.path.clone().into())
+            .collect();
+        let words = match (files.is_known(folder), folders.is_empty()) {
+            (false, _) => READING,
+            (true, true) => NO_FOLDERS_HERE,
+            (true, false) => "",
+        };
+        let action: Action = FileWork::move_to(items, folder.clone());
+
+        Self {
+            title: format!("Into {}", folder.title()),
+            words: words.to_owned(),
+            above: folder.parent().map(Into::into),
+            folders,
+            go: view.labelled(MOVE_HERE, action),
+        }
+    }
+}
+
 impl ShownFiles {
     pub(crate) fn of(view: &View, first: u32, count: u32) -> Option<Self> {
         let wish = view.wishes.files.as_ref()?;
@@ -123,7 +211,7 @@ impl ShownFile {
         let is_folder = row.kind == FileKind::Folder;
         let deeds = FileDeed::with_one(view.session, &row.path)
             .into_iter()
-            .map(|offered| ShownFileDeed::of(view, offered, &row.path))
+            .map(|offered| ShownFileDeed::of(view, offered, std::slice::from_ref(&row.path)))
             .collect();
 
         Self {
@@ -142,11 +230,8 @@ impl ShownFile {
 }
 
 impl ShownFileDeed {
-    fn of(view: &View, offered: OfferedDeed, path: &FilePath) -> Self {
-        let action = offered
-            .deed
-            .action(view.session, std::slice::from_ref(path))
-            .map(Into::into);
+    fn of(view: &View, offered: OfferedDeed, paths: &[FilePath]) -> Self {
+        let action = offered.deed.action(view.session, paths).map(Into::into);
 
         Self {
             deed: offered.deed.into(),

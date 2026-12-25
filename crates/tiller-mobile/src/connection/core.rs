@@ -5,9 +5,9 @@ use std::{
 
 use parking_lot::Mutex;
 use tiller_client::{
-    Action, CallError, CallId, ConsoleFilter, Credential, Likeness, Notice, Notices, Offer,
-    PriceChange, Question, Session, SessionError, SessionOptions, Ticket, UsersCard, Viewer,
-    ViewerGrip, ViewerRoom,
+    Action, CallError, CallId, ConsoleFilter, Credential, Depth, FilePath, Likeness, Notice,
+    Notices, Offer, PriceChange, Question, Session, SessionError, SessionOptions, Ticket,
+    UsersCard, Viewer, ViewerGrip, ViewerRoom,
 };
 use tiller_link::{Address, Authorities, Link, LinkError, LinkOptions, Standing};
 use tiller_protocol::calls::printer::Acknowledged;
@@ -244,6 +244,12 @@ impl Core {
         }
 
         self.bell.nudge();
+    }
+
+    pub fn look_into_folder(&self, folder: &FilePath, depth: Depth) {
+        if let Some(run) = self.run() {
+            run.link.look_into_folder(folder, depth);
+        }
     }
 
     pub fn wishes(&self) -> Wishes {

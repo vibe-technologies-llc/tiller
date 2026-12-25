@@ -26,10 +26,17 @@ import uniffi.tiller_mobile.ShownFile
 import uniffi.tiller_mobile.ShownFileDeed
 
 private val HERE =
-    setOf(PrinterFileDeed.PRINT, PrinterFileDeed.ENQUEUE, PrinterFileDeed.RENAME, PrinterFileDeed.DELETE)
+    setOf(
+        PrinterFileDeed.PRINT,
+        PrinterFileDeed.ENQUEUE,
+        PrinterFileDeed.DOWNLOAD,
+        PrinterFileDeed.RENAME,
+        PrinterFileDeed.MOVE,
+        PrinterFileDeed.DELETE,
+    )
 
 @Composable
-fun FileSheet(file: ShownFile, line: Line, onDone: () -> Unit) {
+fun FileSheet(file: ShownFile, line: Line, onDownload: () -> Unit, onMove: () -> Unit, onDone: () -> Unit) {
     var isRenaming by rememberSaveable { mutableStateOf(false) }
 
     if (isRenaming) {
@@ -49,11 +56,21 @@ fun FileSheet(file: ShownFile, line: Line, onDone: () -> Unit) {
             DeedButton(deed) {
                 val action = deed.action
 
-                if (deed.deed == PrinterFileDeed.RENAME) {
-                    isRenaming = true
-                } else if (action != null) {
-                    line.presses.press(action)
-                    onDone()
+                when {
+                    deed.refused != null && action == null -> Unit
+                    deed.deed == PrinterFileDeed.RENAME -> isRenaming = true
+                    deed.deed == PrinterFileDeed.DOWNLOAD -> {
+                        onDownload()
+                        onDone()
+                    }
+                    deed.deed == PrinterFileDeed.MOVE -> {
+                        onDone()
+                        onMove()
+                    }
+                    action != null -> {
+                        line.presses.press(action)
+                        onDone()
+                    }
                 }
             }
         }

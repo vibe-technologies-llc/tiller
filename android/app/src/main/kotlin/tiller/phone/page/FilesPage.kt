@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -20,10 +21,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import tiller.phone.R
+import tiller.phone.page.file.ChosenBar
 import tiller.phone.page.file.FileRow
 import tiller.phone.page.file.FileSheet
+import tiller.phone.page.file.MoveSheet
 import tiller.phone.page.file.NameSheet
+import tiller.phone.page.file.TransferList
 import tiller.phone.part.Empty
 import tiller.phone.part.Field
 import tiller.phone.part.GlyphButton
@@ -47,11 +53,46 @@ fun FilesPage(line: Line) {
     var search by rememberSaveable { mutableStateOf("") }
     var openFile by rememberSaveable { mutableStateOf<String?>(null) }
     var isNamingAFolder by rememberSaveable { mutableStateOf(false) }
+    var isChoosing by rememberSaveable { mutableStateOf(false) }
+    var picked by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var moving by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var downloading by rememberSaveable { mutableStateOf<String?>(null) }
 
     val files = line.showing.files
+    val stopChoosing = {
+        isChoosing = false
+        picked = listOf()
+    }
     val open = { path: String ->
         search = ""
         folder = path
+        stopChoosing()
+    }
+    val choose = { path: String ->
+        isChoosing = true
+        picked = if (path in picked) picked - path else picked + path
+    }
+    val uploading =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+            line.transfers.upload(folder, uris)
+        }
+    val saving =
+        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { into ->
+            val file = downloading
+
+            if (file != null && into != null) {
+                line.transfers.download(file, into)
+            }
+
+            downloading = null
+        }
+    val chosen =
+        remember(isChoosing, picked, line.showing.filesHeard, line.showing.standing, line.showing.job) {
+            if (isChoosing) line.printer.chosenFiles(picked) else null
+        }
+
+    LaunchedEffect(line, chosen?.folders) {
+        chosen?.folders?.forEach { line.ask { line.printer.lookIntoFolder(it, true) } }
     }
 
     LaunchedEffect(line, folder) { look(line, folder, search) }
@@ -59,6 +100,7 @@ fun FilesPage(line: Line) {
     BackHandler(folder != G_CODES) {
         files?.way?.dropLast(1)?.lastOrNull()?.let { open(it.path) } ?: open(G_CODES)
     }
+    BackHandler(isChoosing) { stopChoosing() }
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -74,6 +116,12 @@ fun FilesPage(line: Line) {
 
             if (files?.canBeChanged == true) {
                 GlyphButton(
+                    R.drawable.icon_upload,
+                    stringResource(R.string.upload),
+                    { uploading.launch(arrayOf("*/*")) },
+                    Modifier.padding(top = 8.dp),
+                )
+                GlyphButton(
                     R.drawable.icon_new_folder,
                     stringResource(R.string.new_folder),
                     { isNamingAFolder = true },
@@ -82,13 +130,41 @@ fun FilesPage(line: Line) {
             }
         }
 
+        TransferList(line.transfers, line.presses)
+
         if (files != null) {
-            WayHere(files, open)
-            Rows(files, line, { line.ask(line.printer::readFilesAgain) }, open) { openFile = it }
+            WayHere(files, open, if (isChoosing) null else ({ isChoosing = true }))
+            chosen?.let { ChosenBar(it, line.presses, { moving = it.items }, stopChoosing) }
+            Rows(
+                files,
+                line,
+                chosen?.items,
+                { line.ask(line.printer::readFilesAgain) },
+                open,
+                choose,
+            ) {
+                openFile = it
+            }
         }
     }
 
-    files?.rows?.find { it.path == openFile }?.let { file -> FileSheet(file, line) { openFile = null } }
+    files?.rows?.find { it.path == openFile }?.let { file ->
+        FileSheet(
+            file,
+            line,
+            {
+                downloading = file.path
+                saving.launch(file.name)
+            },
+            { moving = listOf(file.path) },
+        ) {
+            openFile = null
+        }
+    }
+
+    if (moving.isNotEmpty()) {
+        MoveSheet(stringResource(R.string.move), moving, folder, line) { moving = listOf() }
+    }
 
     if (isNamingAFolder) {
         NameSheet(stringResource(R.string.new_folder), stringResource(R.string.create), "", { isNamingAFolder = false }) {
@@ -107,12 +183,16 @@ private fun look(line: Line, folder: String, search: String) =
     }
 
 @Composable
-private fun WayHere(files: ShownFiles, onOpen: (String) -> Unit) {
+private fun WayHere(files: ShownFiles, onOpen: (String) -> Unit, onChoose: (() -> Unit)?) {
     Row(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
         files.way.dropLast(1).lastOrNull()?.let { above: ShownFolder ->
             PressButton("↑ ${above.name}", { onOpen(above.path) }, look = Look.BARE, spoken = above.name)
         }
-        Quiet("${files.title} · ${files.words}", Modifier.padding(vertical = 8.dp))
+        Quiet("${files.title} · ${files.words}", Modifier.weight(1f).padding(vertical = 8.dp))
+
+        if (onChoose != null && files.canBeChanged && files.rows.isNotEmpty()) {
+            PressButton(stringResource(R.string.choose), onChoose, look = Look.BARE)
+        }
     }
 }
 
@@ -120,8 +200,10 @@ private fun WayHere(files: ShownFiles, onOpen: (String) -> Unit) {
 private fun Rows(
     files: ShownFiles,
     line: Line,
+    chosen: List<String>?,
     onAgain: () -> Unit,
     onOpenFolder: (String) -> Unit,
+    onChoose: (String) -> Unit,
     onOpenFile: (String) -> Unit,
 ) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
@@ -134,7 +216,15 @@ private fun Rows(
             FileRow(
                 file,
                 line.pictures,
-                { if (file.isFolder) onOpenFolder(file.path) else onOpenFile(file.path) },
+                chosen?.let { file.path in it },
+                {
+                    when {
+                        chosen != null -> onChoose(file.path)
+                        file.isFolder -> onOpenFolder(file.path)
+                        else -> onOpenFile(file.path)
+                    }
+                },
+                { onChoose(file.path) },
                 { onOpenFile(file.path) },
             )
             HorizontalDivider(color = LocalPaint.current.border)

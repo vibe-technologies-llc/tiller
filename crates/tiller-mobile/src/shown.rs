@@ -35,6 +35,7 @@ mod temperatures;
 mod theme_form;
 mod timelapse;
 mod tone;
+mod transfers;
 mod users;
 mod viewer;
 
@@ -55,7 +56,10 @@ pub use self::{
     curves::{CurvePoint, ShownCurve, ShownCurves, ShownMark, ShownTrace},
     dashboard::{PrinterCard, ShownDashboard, ShownDashboardCard},
     dial::{ShownDial, ShownStep, ShownStride, ShownStrides},
-    files::{PrinterFileDeed, ShownFile, ShownFileDeed, ShownFiles, ShownFolder},
+    files::{
+        PrinterFileDeed, ShownChosen, ShownFile, ShownFileDeed, ShownFiles, ShownFolder,
+        ShownFolderChoice,
+    },
     history::{ShownHistory, ShownPastPrint},
     job::{ShownAfterwards, ShownJob, ShownJobCard},
     machine::{
@@ -102,6 +106,10 @@ pub use self::{
         ShownTimelapseSetting, ShownToSetUp,
     },
     tone::ShownTone,
+    transfers::{
+        PrinterFormField, PrinterHaul, PrinterTransferId, PrinterTransferTrouble, ShownTransferRow,
+        ShownTransfers,
+    },
     users::{
         PrinterUserForm, PrinterUserText, ShownApiKey, ShownEntry, ShownUser, ShownUserForm,
         ShownUsers,

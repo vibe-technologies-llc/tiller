@@ -6,6 +6,8 @@ import androidx.compose.runtime.setValue
 import java.time.Instant
 import java.time.ZoneId
 import java.util.concurrent.Executors
+import tiller.phone.file.Documents
+import tiller.phone.file.Transfers
 import tiller.phone.film.FilmReel
 import tiller.phone.picture.Pictures
 import tiller.phone.store.SavedPrinter
@@ -14,10 +16,13 @@ import uniffi.tiller_mobile.Pressed
 import uniffi.tiller_mobile.PrinterArea
 import uniffi.tiller_mobile.PrinterConnection
 
+private val SEEN_BY_A_TRANSFER = setOf(PrinterArea.STANDING, PrinterArea.FILES, PrinterArea.PRINT)
+
 class Line(
     val saved: SavedPrinter,
     private val hands: Hands,
     val films: FilmReel,
+    documents: Documents,
     private val told: (Line, PrinterArea) -> Unit,
 ) {
     private val handOver = HandOver(hands.main, ::hear)
@@ -27,6 +32,7 @@ class Line(
     val showing: Showing
     val presses: Presses = Presses(inOrder, hands.main, printer::press, { printer.offer(it).question }) { showNow() }
     val pictures = Pictures(printer::urlOf, saved.authority)
+    val transfers = Transfers(printer.transfers(), documents, hands.main, saved.authority)
 
     var troubleOfConnecting by mutableStateOf<String?>(null)
         private set
@@ -61,6 +67,7 @@ class Line(
     fun leave() {
         handOver.close()
         films.drop()
+        transfers.leave()
         hands.keeping.execute {
             disconnectOnceStopped()
             inOrder.submit(printer::close).get()
@@ -102,6 +109,10 @@ class Line(
 
             if (area == PrinterArea.QUESTIONS) {
                 presses.lookAgain()
+            }
+
+            if (area in SEEN_BY_A_TRANSFER) {
+                transfers.goOn()
             }
 
             told(this, area)

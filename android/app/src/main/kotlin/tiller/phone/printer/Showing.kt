@@ -56,6 +56,9 @@ class Showing(private val printer: PrinterConnectionInterface) {
     var files by mutableStateOf(printer.files(0u, FILES_AT_A_TIME))
         private set
 
+    var filesHeard by mutableIntStateOf(0)
+        private set
+
     var cameras by mutableStateOf(printer.cameras())
         private set
 
@@ -145,7 +148,10 @@ class Showing(private val printer: PrinterConnectionInterface) {
             PrinterArea.MACROS -> macros = printer.macros()
             PrinterArea.NOTICES -> notices = printer.notices()
             PrinterArea.CONSOLE -> console = printer.console(LINES_OF_THE_CONSOLE)
-            PrinterArea.FILES -> files = printer.files(0u, filesWanted)
+            PrinterArea.FILES -> {
+                files = printer.files(0u, filesWanted)
+                filesHeard += 1
+            }
             PrinterArea.CAMERAS -> cameras = printer.cameras()
             PrinterArea.SETTINGS -> settings = printer.settings()
             PrinterArea.QUEUE -> queue = printer.queue(0u, queuedWanted)

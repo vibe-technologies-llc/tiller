@@ -15,6 +15,7 @@ mod sending;
 mod teller;
 mod test_desk;
 mod theme_desk;
+mod transfers;
 mod user_desk;
 mod view;
 mod viewer_hand;
@@ -34,7 +35,8 @@ pub use self::{
     api_key::PrinterApiKey, camera_desk::PrinterCameraForm, command_desk::PrinterCommandLine,
     painter::PictureWish, preset_desk::PrinterPresetForm, price_desk::PrinterPriceForm,
     receiver_desk::PrinterReceiverForm, test_desk::PrinterOwnTestForm,
-    theme_desk::PrinterThemeForm, user_desk::PrinterUsersForm, view::View, viewer_load::ViewerLoad,
+    theme_desk::PrinterThemeForm, transfers::PrinterTransfers, user_desk::PrinterUsersForm,
+    view::View, viewer_load::ViewerLoad,
 };
 use crate::{
     MobileError, Pressed, PrinterAction, PrinterConsoleFilter, PrinterCredential, PrinterListener,

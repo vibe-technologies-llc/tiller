@@ -13,6 +13,12 @@ const MOST_ENDED_ONES_SHOWN: usize = 20;
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq, PartialOrd, Ord)]
 pub struct UploadId(u64);
 
+impl UploadId {
+    pub fn number(self) -> u64 {
+        self.0
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum UploadStage {
     Unchecked,
@@ -65,7 +71,7 @@ impl Upload {
         )
     }
 
-    fn becomes(&self) -> Option<FilePath> {
+    pub fn becomes(&self) -> Option<FilePath> {
         Some(self.folder.join(&self.name)?.once_unpacked())
     }
 
@@ -210,6 +216,10 @@ impl Uploads {
 
     pub fn get(&self, id: UploadId) -> Option<&Upload> {
         self.list.iter().find(|upload| upload.id == id)
+    }
+
+    pub fn numbered(&self, number: u64) -> Option<&Upload> {
+        self.list.iter().find(|upload| upload.id.number() == number)
     }
 
     pub fn shown(&self, now: Duration) -> Vec<ShownUpload> {

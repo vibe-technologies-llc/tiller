@@ -15,6 +15,7 @@
     <string name="cancel">Cancel</string>
     <string name="change">Change…</string>
     <string name="change_printer">Change %1$s</string>
+    <string name="choose">Choose</string>
     <string name="choose_authority">Choose authority…</string>
     <string name="clear">Clear</string>
     <string name="colours_of">%1$s of %2$s</string>
@@ -22,6 +23,7 @@
     <string name="dismiss">Dismiss</string>
     <string name="filters_marked">%1$s (%2$d)</string>
     <string name="filters_on">%1$s, %2$d on</string>
+    <string name="done">Done</string>
     <string name="home">Home</string>
     <string name="keep">Keep</string>
     <string name="keep_the_offset">Keep the Z offset</string>
@@ -29,6 +31,7 @@
     <string name="left">%1$s left</string>
     <string name="more_about">More about %1$s</string>
     <string name="more_pages">More</string>
+    <string name="move">Move</string>
     <string name="name">Name</string>
     <string name="name_help">Left empty, its address is its name.</string>
     <string name="network_refused">Android keeps this app out of the network at home, so a printer there cannot be reached.</string>
@@ -60,6 +63,7 @@
     <string name="speed">Speed</string>
     <string name="start_anew">Start a new list</string>
     <string name="stop">Stop</string>
+    <string name="stop_moving">Stop moving %1$s</string>
     <string name="stop_is_for">The stop at the top stops %1$s only.</string>
     <string name="target">Target, %1$s</string>
     <string name="target_of">Set the target of %1$s</string>
@@ -67,6 +71,8 @@
     <string name="turn_off">Turn off</string>
     <string name="unread">The saved printers cannot be read</string>
     <string name="unread_words">They were damaged or saved by a newer version of this app. Nothing is written over them. A new list can be started, and the old file is kept beside it.</string>
+    <string name="upload">Upload</string>
+    <string name="upload_to_which">Upload to which printer?</string>
     <string name="z_offset">Z offset</string>
     <string name="can_bus">CAN bus</string>
     <string name="devices">Devices</string>
