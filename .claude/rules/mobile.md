@@ -44,7 +44,7 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
 `PrinterConnection` is one printer: a snapshot for each `PrinterArea`, `press` for every action, and a
 `PrinterListener` told which areas changed.
 
-- **Two threads of ours for each connection, and a third while a picture of toolpaths is wanted.** `tiller-follower` waits in
+- **Two threads of ours for each connection, a third while a picture of toolpaths is wanted, and two for each camera watched.** `tiller-follower` waits in
   `Updates::next_blocking` and books the
   answers; `tiller-teller` compares a picture of every area with the last one and makes the callback. So a slow
   listener holds up neither the socket nor a stop. An area of the dashboard or the console is named only when something
@@ -112,7 +112,8 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
   has no upload, offers none.
 - **Several chosen files are `chosen_files`** (words and deeds, items that have gone left out) and a move's way through folders
   `folder_choice`. A folder among them is read with everything below it (`look_into_folder`), so a refusal counts what is in it.
-- **Pictures and files are paths to fetch**; the boundary fetches nothing. For the viewer `load_viewed_file` gives a
+- **Pictures and files are paths to fetch**; the boundary fetches none of them, and reads by itself only a
+  camera that is watched. For the viewer `load_viewed_file` gives a
   `ViewerLoad`: the app fetches its `address` and hands it the pieces through `read`, then `has_read_all`. A fetch that ends
   otherwise says so: `was_refused` with the status and body, `was_cut`, or `call_off` when the app gives it up, which offers
   the file again. Naming another file or loading again makes a load deaf, so two loads never mix, from any threads.
@@ -149,7 +150,20 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
   `job()`, which has a `blank` for when there is none.
 - **`PrinterArea::Questions` says that a question on the screen may have changed**, when the check of a file has come in. An app that
   shows a provisional one asks `offer` for it again then, and once right after it put the question up: the answer often comes first.
-- **A camera's `still` is an address and how often to fetch it**, for an app that plays no video of its own.
+- **A camera's `still` is an address and how often to fetch it**, for an app that does not watch the camera, and for a watch that says
+  `takes_stills`.
+- **A camera is watched with a `PrinterCameraWatch`** (`watch_camera`, told through a `PrinterCameraListener`): `start` with the
+  largest side wanted, `picture()`, `state()`, `stop`. The boundary reads and decodes, the app only draws, turning and mirroring as for
+  stills. A picture is the JPEG the camera sent, for the phone's decoder within `picture_limits`, or `R G B A` of a decoded frame,
+  halved until neither side is longer than asked, since the colours shrink by powers of two alone.
+- **One telling at most is untaken, and `picture()` takes it.** A newer picture replaces the one not taken, so a slow phone loses
+  pictures and never queues them. `newer()` also says that `state()` differs.
+- **Which feed comes is the watch's own `Onlooker`, which plays video and no WebRTC or HLS**, with `VideoHope` as in the other apps, so
+  what `cameras()` says of a feed stays what an app without a watch can do. A video given up is tried again after a new link or `start`.
+  `takes_stills` is set where the feed is stills, or its stream of pictures never came.
+- **A watch streams only between `start` and `stop`, and while the link is live.** The app says when it is seen. After a reconnect it
+  begins by itself. Starting one stops another of the same camera on that connection. A camera at a protected printer gets a one-shot
+  token for each stream, a streamer elsewhere nothing. `tiller-watch` decides, `tiller-camera` (`Broadcast`) reads and decodes.
 - **Addresses are read and opened by the boundary**: `read_address`, `name_of` and `check_authority` for a form, `url_of` for a page or
   picture of the printer, `picture_limits` for what may be decoded.
 - **`PrinterLook` is the look of the device**, outside any connection: its text is kept by the app, `palette` gives every token and the
@@ -230,6 +244,9 @@ nothing of it, so it passes on a computer without Android's SDK.
   field hands a screen reader the text itself. The API key is read only after a press and let go on leaving, and where it or a receiver's
   code stands the window is `FLAG_SECURE`.
 - **The dashboard is arranged with buttons**, which a screen reader can press. Nothing is dragged.
+- **A camera is watched only while its tile is in sight and the app in front** (`page/Watching.kt`). A picture is made into a `Bitmap` off
+  the main thread, two of them taking turns (`picture/Frames.kt`), and one is written again only once the screen has drawn the other.
+  A screen reader hears the camera's words, never each picture.
 - **A stop has a thread to itself** (`Hands.stopping`), other presses go one after another on `Line`'s, connecting on a third. `disconnect` and `close`
   wait until a stop that was pressed has been handed over.
 - **`tiller.phone.file` moves files with `HttpURLConnection`**, streamed both ways and never whole in memory, trusting the printer's

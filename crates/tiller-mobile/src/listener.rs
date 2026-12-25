@@ -30,6 +30,11 @@ pub enum PrinterArea {
 }
 
 #[uniffi::export(callback_interface)]
+pub trait PrinterCameraListener: Send + Sync {
+    fn newer(&self);
+}
+
+#[uniffi::export(callback_interface)]
 pub trait PrinterListener: Send + Sync {
     fn changed(&self, areas: Vec<PrinterArea>);
 }

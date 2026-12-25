@@ -30,7 +30,7 @@ mod webrtc;
 #[cfg(feature = "test-support")]
 pub use self::pretend_streamer::{Manner as StreamerManner, PretendStreamer};
 #[cfg(feature = "video")]
-pub use self::video::{ColourTags, Video};
+pub use self::video::{ChannelOrder, ColourTags, Colours, Matrix, Painted, Video};
 #[cfg(feature = "webrtc")]
 pub use self::webrtc::{TokensOnDemand, WebRtcCall};
 pub use self::{

@@ -12,7 +12,7 @@ doctest = false
 parking_lot.workspace = true
 thiserror.workspace = true
 tiller-client.workspace = true
-tiller-link.workspace = true
+tiller-link = { workspace = true, features = ["video"] }
 tiller-protocol.workspace = true
 tiller-theme.workspace = true
 uniffi = { workspace = true, features = ["macro-scaffolding"] }
@@ -23,6 +23,7 @@ base64.workspace = true
 rcgen.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
+tiller-camera.workspace = true
 tiller-config.workspace = true
 tiller-machine.workspace = true
 tiller-server.workspace = true

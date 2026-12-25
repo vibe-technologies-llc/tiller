@@ -1,9 +1,9 @@
 use std::{
-    fs,
+    env, fs,
     io::{Read, Write},
     net::{SocketAddr, TcpStream},
-    os::unix::fs::PermissionsExt,
-    path::Path,
+    os::unix::fs::{PermissionsExt, symlink},
+    path::{Path, PathBuf},
     sync::{
         Arc,
         mpsc::{Receiver, Sender, channel},
@@ -13,6 +13,7 @@ use std::{
 
 use serde_json::Value;
 use tempfile::TempDir;
+use tiller_camera::Priority;
 use tiller_config::Config;
 use tiller_machine::{Machine, Moment, NoKernel, NoServiceManager};
 use tiller_mobile::{PrinterArea, PrinterConnection, PrinterCredential, PrinterListener};
@@ -27,13 +28,14 @@ use tokio::{
 };
 use tokio_rustls::rustls::RootCertStore;
 
-use crate::services::Services;
+use crate::{ffmpeg::install_ffmpeg, services::Services};
 
 pub const PATIENCE: Duration = Duration::from_secs(8);
 
 const KLIPPY: &str = "klippy.sock";
 const COMPUTER: &str = "computer";
 const PROGRAMS: &str = "programs";
+const CAMERAS_LINGER: Duration = Duration::from_millis(200);
 const A_MOMENT: Duration = Duration::from_millis(10);
 const SIMULATED_STEP: Duration = Duration::from_millis(250);
 
@@ -53,6 +55,13 @@ pub struct Kind {
     pub forces_logins: bool,
     pub has_a_computer: bool,
     pub services_at: Option<SocketAddr>,
+    pub ffmpeg: Option<Ffmpeg>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Ffmpeg {
+    Pretended,
+    Real,
 }
 
 struct Server {
@@ -113,6 +122,12 @@ impl Bench {
 
         if kind.has_a_computer {
             build_a_computer(home.path());
+        }
+
+        match kind.ffmpeg {
+            Some(Ffmpeg::Pretended) => install_ffmpeg(&home.path().join(PROGRAMS)),
+            Some(Ffmpeg::Real) => use_the_real_ffmpeg(&home.path().join(PROGRAMS)),
+            None => {}
         }
 
         let port = TcpSocket::new_v4().unwrap();
@@ -264,7 +279,7 @@ impl Bench {
         answer
     }
 
-    fn post(&self, path: &str, token: Option<&str>, body: &Value) -> Value {
+    pub fn post(&self, path: &str, token: Option<&str>, body: &Value) -> Value {
         let authorization = token.map_or_else(String::new, |token| {
             format!("Authorization: Bearer {token}\r\n")
         });
@@ -365,6 +380,8 @@ impl Server {
 
         let mut limits = Limits::default();
 
+        limits.cameras.linger = CAMERAS_LINGER;
+
         if let Some(services) = kind.services_at {
             Services::configure(services, &mut config);
             limits.sensor_every = A_MOMENT;
@@ -418,7 +435,23 @@ fn host_on(home: &Path, kind: Kind) -> Host {
         start,
     );
 
-    Host::new(machine).without_the_usual_programs()
+    Host::new(machine)
+        .without_the_usual_programs()
+        .with_programs_at(Priority::Inherited)
+}
+
+fn use_the_real_ffmpeg(programs: &Path) {
+    let real = the_real_ffmpeg().expect("a test that needs ffmpeg asks for it first");
+    let ffmpeg = programs.join("ffmpeg");
+
+    fs::remove_file(&ffmpeg).unwrap();
+    symlink(real, ffmpeg).unwrap();
+}
+
+pub fn the_real_ffmpeg() -> Option<PathBuf> {
+    env::split_paths(&env::var_os("PATH")?)
+        .map(|folder| folder.join("ffmpeg"))
+        .find(|program| program.is_file())
 }
 
 fn build_a_computer(home: &Path) {

@@ -6,15 +6,16 @@ use std::{
 use parking_lot::Mutex;
 use tiller_client::{
     Action, CallError, CallId, ConsoleFilter, Credential, Depth, FilePath, Likeness, Notice,
-    Notices, Offer, PriceChange, Question, Session, SessionError, SessionOptions, Ticket,
+    Notices, Offer, Onlooker, PriceChange, Question, Session, SessionError, SessionOptions, Ticket,
     UsersCard, Viewer, ViewerGrip, ViewerRoom,
 };
-use tiller_link::{Address, Authorities, Link, LinkError, LinkOptions, Standing};
-use tiller_protocol::calls::printer::Acknowledged;
+use tiller_link::{Address, Authorities, Link, LinkError, LinkOptions, Standing, Vouching};
+use tiller_protocol::{Call, calls::printer::Acknowledged};
 
 use super::{
     api_key::Holder,
     bell::Bell,
+    camera_watch::Slot,
     clock::since_the_epoch,
     desk::{Desk, Press},
     painter::Painter,
@@ -39,6 +40,7 @@ pub struct Core {
     wishes: Mutex<Wishes>,
     zone: Mutex<Arc<Zone>>,
     keys: Mutex<Vec<Holder>>,
+    watches: Mutex<Vec<(String, Weak<Slot>)>>,
     pub viewer: Mutex<ViewerDesk>,
     pub painter: Painter,
 }
@@ -79,6 +81,7 @@ impl Core {
             wishes: Mutex::default(),
             zone: Mutex::default(),
             keys: Mutex::default(),
+            watches: Mutex::default(),
             viewer: Mutex::new(ViewerDesk {
                 viewer: Viewer::within(ViewerRoom::Phone),
                 load: 0,
@@ -124,6 +127,8 @@ impl Core {
 
         *line = Some(Line { run, is_open: true });
         self.bell.open();
+        drop(line);
+        self.stir_the_watches();
 
         Ok(())
     }
@@ -145,6 +150,8 @@ impl Core {
             forget_a_password(&run.link);
         }
 
+        self.stir_the_watches();
+
         self.bell.wait_until_silent();
     }
 
@@ -153,8 +160,56 @@ impl Core {
             run.link.close();
         }
 
+        self.stir_the_watches();
         self.painter.be_gone();
         self.bell.end();
+    }
+
+    pub fn look_at_one_camera_alone(&self, uid: &str, slot: &Arc<Slot>) {
+        let mut watches = self.watches.lock();
+
+        watches.retain(|(_, watch)| watch.strong_count() > 0);
+
+        for (watched, other) in watches.iter() {
+            let other = other.upgrade().filter(|other| !Arc::ptr_eq(other, slot));
+
+            if let Some(other) = other.filter(|_| watched == uid) {
+                other.stop();
+            }
+        }
+
+        watches.retain(|(_, watch)| !std::ptr::eq(watch.as_ptr(), Arc::as_ptr(slot)));
+        watches.push((uid.to_owned(), Arc::downgrade(slot)));
+    }
+
+    pub fn stir_the_watches(&self) {
+        for watch in self
+            .watches
+            .lock()
+            .iter()
+            .filter_map(|(_, watch)| watch.upgrade())
+        {
+            watch.stir();
+        }
+    }
+
+    pub fn onlooker(&self) -> Onlooker {
+        Onlooker {
+            host: self.address.host().to_owned(),
+            is_protected: self.address.is_secure(),
+            ..Onlooker::default()
+        }
+    }
+
+    pub fn vouching(&self) -> Vouching {
+        Vouching::at_home(self.address.clone(), self.authorities.lock().clone())
+    }
+
+    pub fn ask<C: Call>(&self, call: &C) -> Option<Ticket<C::Reply>>
+    where
+        C::Reply: Send + Sync + 'static,
+    {
+        self.run()?.link.call(call).ok()
     }
 
     pub fn look_after(&self, key: Holder) {

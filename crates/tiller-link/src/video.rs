@@ -1,4 +1,5 @@
 mod bounds;
+mod colours;
 mod mp4;
 mod sequence;
 
@@ -7,11 +8,14 @@ use std::mem;
 use rusty_h264_common::{YuvFrame, nal::split_annex_b};
 use rusty_h264_decoder::{DecodeError, Decoder};
 
-pub use self::mp4::ColourTags;
 use self::{
     bounds::pictures_begun_within_bounds,
     mp4::{Head, KIND_OF_A_UNIT, pictures_in, write_a_unit},
     sequence::colours_in,
+};
+pub use self::{
+    colours::{ChannelOrder, Colours, Matrix, Painted},
+    mp4::ColourTags,
 };
 use crate::LinkError;
 

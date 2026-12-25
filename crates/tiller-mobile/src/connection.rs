@@ -1,6 +1,7 @@
 mod api_key;
 mod bell;
 mod camera_desk;
+mod camera_watch;
 mod clock;
 mod command_desk;
 mod core;
@@ -32,11 +33,11 @@ use tiller_protocol::calls::server::ClientKind;
 
 use self::core::Core;
 pub use self::{
-    api_key::PrinterApiKey, camera_desk::PrinterCameraForm, command_desk::PrinterCommandLine,
-    painter::PictureWish, preset_desk::PrinterPresetForm, price_desk::PrinterPriceForm,
-    receiver_desk::PrinterReceiverForm, test_desk::PrinterOwnTestForm,
-    theme_desk::PrinterThemeForm, transfers::PrinterTransfers, user_desk::PrinterUsersForm,
-    view::View, viewer_load::ViewerLoad,
+    api_key::PrinterApiKey, camera_desk::PrinterCameraForm, camera_watch::PrinterCameraWatch,
+    command_desk::PrinterCommandLine, painter::PictureWish, preset_desk::PrinterPresetForm,
+    price_desk::PrinterPriceForm, receiver_desk::PrinterReceiverForm,
+    test_desk::PrinterOwnTestForm, theme_desk::PrinterThemeForm, transfers::PrinterTransfers,
+    user_desk::PrinterUsersForm, view::View, viewer_load::ViewerLoad,
 };
 use crate::{
     MobileError, Pressed, PrinterAction, PrinterConsoleFilter, PrinterCredential, PrinterListener,

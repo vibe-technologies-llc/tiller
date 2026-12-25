@@ -1,7 +1,8 @@
 use rusty_h264_common::YuvFrame;
-use tiller_link::ColourTags;
 
-use super::pixels::{BYTES_A_PIXEL, Pixels, byte};
+use super::ColourTags;
+
+pub const BYTES_A_PIXEL: usize = 4;
 
 const FRACTION: i32 = 16;
 const GREY: i32 = 128;
@@ -15,6 +16,19 @@ pub struct Colours {
     green_of_u: i32,
     green_of_v: i32,
     blue_of_u: i32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ChannelOrder {
+    Bgra,
+    Rgba,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Painted {
+    pub width: usize,
+    pub height: usize,
+    pub bytes: Vec<u8>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -82,7 +96,7 @@ impl Colours {
         Self::new(Matrix::numbered(tags.matrix), tags.is_full_range)
     }
 
-    pub fn paint(self, frame: &YuvFrame, times: usize) -> Pixels {
+    pub fn paint(self, frame: &YuvFrame, times: usize, order: ChannelOrder) -> Painted {
         let (width, height) = (frame.width / times, frame.height / times);
         let light = Plane {
             samples: &frame.y,
@@ -96,10 +110,10 @@ impl Colours {
         });
         let is_whole = times == 1;
 
-        let mut bgra = vec![0; width * height * BYTES_A_PIXEL];
+        let mut bytes = vec![0; width * height * BYTES_A_PIXEL];
         let [mut ys, mut us, mut vs] = [(); 3].map(|()| vec![0; width]);
 
-        for (line, painted) in bgra
+        for (line, painted) in bytes
             .chunks_exact_mut((width * BYTES_A_PIXEL).max(1))
             .enumerate()
         {
@@ -120,7 +134,17 @@ impl Colours {
             }
         }
 
-        Pixels::new(width, height, bgra)
+        if order == ChannelOrder::Rgba {
+            for pixel in bytes.as_chunks_mut::<BYTES_A_PIXEL>().0 {
+                pixel.swap(0, 2);
+            }
+        }
+
+        Painted {
+            width,
+            height,
+            bytes,
+        }
     }
 
     fn pixel(self, y: u8, u: u8, v: u8) -> [u8; BYTES_A_PIXEL] {
@@ -183,6 +207,10 @@ impl Plane<'_> {
             two.fill(*sample);
         }
     }
+}
+
+fn byte(value: u32) -> u8 {
+    u8::try_from(value).unwrap_or(u8::MAX)
 }
 
 #[allow(clippy::cast_possible_truncation)]
@@ -255,8 +283,12 @@ mod tests {
             let (width, height) = (16 / times, 8 / times);
 
             assert_eq!(
-                Colours::default().paint(&frame, times),
-                Pixels::new(width, height, pixel.repeat(width * height)),
+                Colours::default().paint(&frame, times, ChannelOrder::Bgra),
+                Painted {
+                    width,
+                    height,
+                    bytes: pixel.repeat(width * height),
+                },
                 "{times}"
             );
         }
@@ -268,7 +300,7 @@ mod tests {
 
         frame.v[1] = 240;
 
-        let painted = Colours::default().paint(&frame, 1);
+        let painted = Colours::default().paint(&frame, 1, ChannelOrder::Bgra);
         let grey = Colours::default().pixel(128, 128, 128);
         let red = Colours::default().pixel(128, 128, 240);
 
@@ -277,11 +309,21 @@ mod tests {
 
         assert_eq!(
             painted,
-            Pixels::new(
-                4,
-                4,
-                [coloured.clone(), coloured, plain.clone(), plain].concat()
-            )
+            Painted {
+                width: 4,
+                height: 4,
+                bytes: [coloured.clone(), coloured, plain.clone(), plain].concat(),
+            }
         );
+    }
+
+    #[test]
+    fn the_channels_come_out_in_the_order_asked_for() {
+        let frame = even(2, 2, [63, 102, 240]);
+        let [blue, green, red, alpha] = Colours::default().pixel(63, 102, 240);
+
+        let painted = Colours::default().paint(&frame, 1, ChannelOrder::Rgba);
+
+        assert_eq!(painted.bytes, [red, green, blue, alpha].repeat(4));
     }
 }

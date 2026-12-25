@@ -1,4 +1,6 @@
-use super::{PictureTrouble, colours::Colours, pixels::Pixels};
+use tiller_link::{ChannelOrder, Colours, Painted};
+
+use super::{PictureTrouble, pixels::Pixels};
 
 #[derive(Default)]
 pub struct Video(tiller_link::Video);
@@ -17,10 +19,18 @@ impl Video {
     pub fn develop(&mut self, times: impl FnOnce((usize, usize)) -> usize) -> Option<Pixels> {
         let (frame, tags) = self.0.take_newest()?;
 
-        let pixels = Colours::tagged(tags).paint(&frame, times((frame.width, frame.height)));
+        let Painted {
+            width,
+            height,
+            bytes,
+        } = Colours::tagged(tags).paint(
+            &frame,
+            times((frame.width, frame.height)),
+            ChannelOrder::Bgra,
+        );
 
         self.0.recycle(frame);
-        Some(pixels)
+        Some(Pixels::new(width, height, bytes))
     }
 }
 

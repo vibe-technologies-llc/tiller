@@ -32,8 +32,9 @@ tiller-mobile   = client + gcode + link + theme   -> android/, ios/
   `tiller-link` is that transport everywhere but in a browser.
 - **What lights show is worked out in `tiller-protocol`** (`lights.md`), since `tillerd` sends the picture an app previews.
 - **`tiller-link` reads what a camera sends**: the parts of a stream of pictures (`Parts`) and the video (`Video`, down to
-  the decoded planes). Colours, turning and drawing are the app's. `Video` and the decoder are behind its feature `video`,
-  off by default and turned on by the desktop app and `fuzz/` alone, so the phones' libraries hold no decoder. WebRTC is behind `webrtc`, which the desktop app
+  the decoded planes), and makes colours of them (`Colours`, in the order of channels asked for). Turning and drawing are the
+  app's. `Video`, `Colours` and the decoder are behind its feature `video`, off by default and turned on by the desktop app,
+  `tiller-mobile` and `fuzz/`. WebRTC is behind `webrtc`, which the desktop app
   alone turns on, and the pretend streamer of the tests behind `test-support`.
 - **`tiller-client` paints the toolpaths, `tiller-gcode` has the brush** (`Canvas`), because it is the crate optimised where the rest is not
   (`viewer.md`).

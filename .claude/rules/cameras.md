@@ -78,8 +78,8 @@ other streamers is in `webcams.rs` (server.md); passing their pictures on is bel
 - **Video is fragmented MP4 over a WebSocket**, `/tiller/camera/<uid>/video`: a text `{"begins":{"codec":"avc1…"}}`, the
   head, then a fragment a frame, from a keyframe on. Another `begins` means a new head: a player empties its buffer. It
   goes through any tunnel `tillerd` goes through. A page plays it with `MediaSource`, which unlike `WebCodecs` needs no
-  secure context: `mode = "sequence"`, a little faster while it lags, a jump only when far behind. The desktop app decodes it itself, without
-  B frames (`desktop.md`), so no encoder may be told to make any.
+  secure context: `mode = "sequence"`, a little faster while it lags, a jump only when far behind. The desktop app and the phones' boundary
+  decode it themselves, without B frames (`desktop.md`, `mobile.md`), so no encoder may be told to make any.
 - **It is encoded in the colours a browser assumes** (BT.709, limited range), or red comes out orange, **and says so**:
   `setparams` puts matrix, primaries, transfer and range on every frame before the encoder, live and in a film. The
   `-colorspace` options alone leave primaries and transfer unsaid with `libopenh264`, and the bitstream filter

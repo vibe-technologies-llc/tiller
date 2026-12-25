@@ -162,7 +162,7 @@ Every page is built this way.
   excuses. `rusty_h264-decoder` is pure Rust and takes 1 to 2 ms for a picture of 720p, 5 to 6 at 1080p. It knows no B frames, which `tillerd` never
   makes. What it cannot decode falls back to pictures with the reason, as in a browser.
 - **`tiller_link::Video` reads the head and the pieces and drives the decoder**, without gpui so that `fuzz/` reaches it;
-  the app paints what comes out (`cameras/video.rs`). What another streamer sends is bounded before the decoder hears
+  the app has `tiller_link::Colours` paint what comes out (`cameras/video.rs`), as the phones' boundary does. What another streamer sends is bounded before the decoder hears
   of it (`video/bounds.rs`), since the decoder takes pictures of many times our size: sides of `LONGEST_SIDE`, 16
   reference pictures, and two pictures in a piece, or those of an interlaced stream would pile up inside it.
 - **Every whole picture gets a decoder of its own**, with the head's parameters before it. A picture left unfinished by a

@@ -2,8 +2,11 @@
 
 mod authority;
 mod bench;
+mod camera_watch;
 mod cameras;
 mod drawing;
+#[path = "../../../tiller-camera/tests/engine/ffmpeg.rs"]
+mod ffmpeg;
 mod forms;
 mod lifecycle;
 mod next_pages;

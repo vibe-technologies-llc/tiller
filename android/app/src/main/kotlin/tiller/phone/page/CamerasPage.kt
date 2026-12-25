@@ -55,9 +55,11 @@ private fun NoCamera(blank: ShownBlank, line: Line) {
 @Composable
 private fun CameraTile(camera: ShownCameraCard, line: Line) {
     Panel(camera.name) {
-        CameraPicture(camera, line)
+        val watching = rememberWatching(camera, line)
+
+        CameraPicture(camera, watching)
         StateWords(camera.state, camera.tone)
-        camera.trouble?.let { Quiet(it) }
+        watching.trouble(camera)?.let { Quiet(it) }
         camera.switch?.let { ActionButton(it, line.presses) }
     }
 }

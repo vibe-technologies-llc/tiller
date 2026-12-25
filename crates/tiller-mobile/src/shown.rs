@@ -1,6 +1,7 @@
 mod arranging;
 mod camera_form;
 mod camera_setup;
+mod camera_watch;
 mod cameras;
 mod command_line;
 mod common;
@@ -46,6 +47,7 @@ pub use self::{
         ShownCameraFold, ShownCameraKnob, ShownCameraLine, ShownCameraOption, ShownCameraSettings,
         ShownCameraSetup,
     },
+    camera_watch::{ShownCameraPicture, ShownCameraWatch},
     cameras::{
         ShownAddress, ShownCameraCard, ShownCameraFeed, ShownCameras, ShownNetworkCameraOffer,
         ShownOfferedCamera, ShownStill,

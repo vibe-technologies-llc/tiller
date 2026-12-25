@@ -1,9 +1,9 @@
 use std::sync::Arc;
 
 use tiller_client::{
-    Day, Depth, FileSearch, Lamp, Look, NetworkCameraForm, Onlooker, PresetForm, PresetRow,
-    PriceForm, ReceiverForm, ReceiverRow, Session, ShownThemes, SigningWay, Span, SpoolPicker,
-    ThemeForm, ThemeRow, Unfilled,
+    Day, Depth, FileSearch, Lamp, Look, NetworkCameraForm, PresetForm, PresetRow, PriceForm,
+    ReceiverForm, ReceiverRow, Session, ShownThemes, SigningWay, Span, SpoolPicker, ThemeForm,
+    ThemeRow, Unfilled,
 };
 use tiller_link::{Address, Link};
 
@@ -223,7 +223,7 @@ impl PrinterConnection {
     }
 
     pub fn open_camera_settings(&self, uid: String) {
-        let onlooker = self.onlooker();
+        let onlooker = self.core.onlooker();
         let asked = uid.clone();
 
         self.core.wish(
@@ -376,7 +376,7 @@ impl PrinterConnection {
     }
 
     pub fn read_cameras(&self) {
-        let onlooker = self.onlooker();
+        let onlooker = self.core.onlooker();
 
         self.core.wish(
             PrinterArea::Cameras,
@@ -594,16 +594,6 @@ impl PrinterConnection {
         let plot = plot(width, height, seconds)?;
 
         Ok(self.core.look(|view| ShownCurves::of(view, plot)))
-    }
-}
-
-impl PrinterConnection {
-    fn onlooker(&self) -> Onlooker {
-        Onlooker {
-            host: self.core.address.host().to_owned(),
-            is_protected: self.core.address.is_secure(),
-            ..Onlooker::default()
-        }
     }
 }
 

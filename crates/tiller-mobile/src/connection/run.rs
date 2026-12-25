@@ -52,6 +52,7 @@ impl Run {
                     }
 
                     core.bell.nudge();
+                    core.stir_the_watches();
                 }
             })
             .map_err(MobileError::ThreadNotStarted)?;

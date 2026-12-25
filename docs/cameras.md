@@ -35,6 +35,7 @@ its address stays `tillerd`'s.
 - **It rests while nobody looks**: in another tab, in a hidden window, scrolled out of sight or on another page nothing is sent.
 - With many cameras that show pictures, a browser shows two smoothly at a time and the others change about once a second. Those shown as video
   are all smooth, and in the desktop app all are.
+- **The Android app shows them moving**, and the iOS app a new picture now and then.
 
 ## Its settings
 

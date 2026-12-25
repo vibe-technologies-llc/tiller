@@ -1,33 +1,33 @@
 package tiller.phone.page
 
 import android.graphics.Bitmap
-import android.graphics.Matrix
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.repeatOnLifecycle
-import kotlinx.coroutines.delay
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import kotlin.math.roundToInt
 import tiller.phone.R
 import tiller.phone.part.Empty
 import tiller.phone.part.PressButton
-import tiller.phone.printer.Line
 import tiller.phone.theme.LocalPaint
 import uniffi.tiller_mobile.ShownCameraCard
 import uniffi.tiller_mobile.ShownCameraFeed
@@ -36,48 +36,64 @@ private const val USUAL_SHAPE = 4f / 3f
 private const val HALF_A_TURN = 180
 
 @Composable
-fun CameraPicture(camera: ShownCameraCard, line: Line) {
-    var picture by remember(camera.id) { mutableStateOf<Bitmap?>(null) }
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val still = camera.still.takeIf { camera.isOn }
-
-    LaunchedEffect(line, still, camera.rotationDegrees, camera.isMirroredAcross, camera.isMirroredDown) {
-        if (still == null) {
-            picture = null
-            return@LaunchedEffect
-        }
-
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (true) {
-                picture = line.pictures.fetch(still.address)?.let { turned(it, camera) }
-                delay(still.everyMilliseconds.toLong())
-            }
-        }
-    }
-
+fun CameraPicture(camera: ShownCameraCard, watching: Watching) {
     Box(
         Modifier.fillMaxWidth()
             .aspectRatio(shapeOf(camera))
             .clip(MaterialTheme.shapes.small)
-            .background(LocalPaint.current.ground),
+            .background(LocalPaint.current.ground)
+            .onGloballyPositioned {
+                watching.isInSight = !it.boundsInWindow().isEmpty
+                watching.side = maxOf(it.size.width, it.size.height)
+            },
         Alignment.Center,
     ) {
-        when (val shown = picture) {
-            null -> NoPicture(camera)
-            else -> Image(shown.asImageBitmap(), camera.spoken, Modifier.matchParentSize())
+        val moving = watching.moving
+        val still = watching.still
+
+        when {
+            moving != null -> MovingPicture(moving, camera)
+            still != null -> StillPicture(still, camera)
+            else -> NoPicture(camera, watching)
         }
     }
 }
 
 @Composable
-private fun NoPicture(camera: ShownCameraCard) {
+private fun BoxScope.MovingPicture(frame: Frame, camera: ShownCameraCard) {
+    Canvas(Modifier.matchParentSize(), camera.spoken) { drawTurned(frame.bitmap, camera) }
+}
+
+@Composable
+private fun BoxScope.StillPicture(picture: Bitmap, camera: ShownCameraCard) {
+    Image(picture.asImageBitmap(), camera.spoken, Modifier.matchParentSize())
+}
+
+private fun DrawScope.drawTurned(picture: Bitmap, camera: ShownCameraCard) {
+    val degrees = camera.rotationDegrees.toInt()
+    val room = if (degrees % HALF_A_TURN == 0) size else Size(size.height, size.width)
+    val scale = minOf(room.width / picture.width, room.height / picture.height)
+    val drawn = IntSize((picture.width * scale).roundToInt(), (picture.height * scale).roundToInt())
+    val corner = IntOffset((center.x - drawn.width / 2f).roundToInt(), (center.y - drawn.height / 2f).roundToInt())
+
+    withTransform({
+        scale(if (camera.isMirroredAcross) -1f else 1f, if (camera.isMirroredDown) -1f else 1f, center)
+        rotate(degrees.toFloat(), center)
+    }) {
+        drawImage(picture.asImageBitmap(), dstOffset = corner, dstSize = drawn, filterQuality = FilterQuality.Low)
+    }
+}
+
+@Composable
+private fun NoPicture(camera: ShownCameraCard, watching: Watching) {
     val unseen = camera.feed as? ShownCameraFeed.Unseen
     val browser = LocalUriHandler.current
+    val words = unseen?.words ?: watching.trouble(camera) ?: watching.state?.words.orEmpty()
 
     Empty(
         R.drawable.icon_cameras,
         if (camera.isOn) stringResource(R.string.no_picture_yet) else camera.state,
-        unseen?.words ?: camera.trouble.orEmpty(),
+        words,
     ) {
         unseen?.link?.let { link ->
             PressButton(stringResource(R.string.open_in_the_browser), { browser.openUri(link) })
@@ -90,17 +106,4 @@ private fun shapeOf(camera: ShownCameraCard): Float {
     val isUpright = camera.rotationDegrees.toInt() % HALF_A_TURN != 0
 
     return if (isUpright && shape > 0) 1 / shape else shape.takeIf { it > 0 } ?: USUAL_SHAPE
-}
-
-private fun turned(picture: Bitmap, camera: ShownCameraCard): Bitmap {
-    val turn = Matrix()
-
-    turn.postRotate(camera.rotationDegrees.toFloat())
-    turn.postScale(if (camera.isMirroredAcross) -1f else 1f, if (camera.isMirroredDown) -1f else 1f)
-
-    return if (turn.isIdentity) {
-        picture
-    } else {
-        Bitmap.createBitmap(picture, 0, 0, picture.width, picture.height, turn, true)
-    }
 }
