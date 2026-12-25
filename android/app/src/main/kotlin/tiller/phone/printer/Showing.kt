@@ -1,0 +1,109 @@
+package tiller.phone.printer
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import uniffi.tiller_mobile.PrinterArea
+import uniffi.tiller_mobile.PrinterConnectionInterface
+
+private const val LINES_OF_THE_CONSOLE = 500u
+private const val FILES_AT_A_TIME = 60u
+private val CHANGED_BY_A_PRESS =
+    listOf(
+        PrinterArea.PRINT,
+        PrinterArea.TEMPERATURES,
+        PrinterArea.MOVEMENT,
+        PrinterArea.OUTPUTS,
+        PrinterArea.NOTICES,
+    )
+
+class Showing(private val printer: PrinterConnectionInterface) {
+    var standing by mutableStateOf(printer.standing())
+        private set
+
+    var signIn by mutableStateOf(printer.signingIn())
+        private set
+
+    var dashboard by mutableStateOf(printer.dashboard())
+        private set
+
+    var job by mutableStateOf(printer.job())
+        private set
+
+    var temperatures by mutableStateOf(printer.temperatures())
+        private set
+
+    var movement by mutableStateOf(printer.movement())
+        private set
+
+    var outputs by mutableStateOf(printer.outputs())
+        private set
+
+    var macros by mutableStateOf(printer.macros())
+        private set
+
+    var notices by mutableStateOf(printer.notices())
+        private set
+
+    var console by mutableStateOf(printer.console(LINES_OF_THE_CONSOLE))
+        private set
+
+    var files by mutableStateOf(printer.files(0u, FILES_AT_A_TIME))
+        private set
+
+    var cameras by mutableStateOf(printer.cameras())
+        private set
+
+    var settings by mutableStateOf(printer.settings())
+        private set
+
+    var curvesDrawnAnew by mutableIntStateOf(0)
+        private set
+
+    private var filesWanted = FILES_AT_A_TIME
+
+    fun showMoreFiles() {
+        val total = files?.total ?: return
+
+        if (filesWanted < total) {
+            filesWanted += FILES_AT_A_TIME
+            read(PrinterArea.FILES)
+        }
+    }
+
+    fun readWhatIsPressed() = CHANGED_BY_A_PRESS.forEach(::read)
+
+    fun read(area: PrinterArea) {
+        when (area) {
+            PrinterArea.STANDING -> standing = printer.standing()
+            PrinterArea.SIGN_IN -> signIn = printer.signingIn()
+            PrinterArea.DASHBOARD -> dashboard = printer.dashboard()
+            PrinterArea.PRINT -> job = printer.job()
+            PrinterArea.TEMPERATURES -> temperatures = printer.temperatures()
+            PrinterArea.MOVEMENT -> movement = printer.movement()
+            PrinterArea.OUTPUTS -> outputs = printer.outputs()
+            PrinterArea.MACROS -> macros = printer.macros()
+            PrinterArea.NOTICES -> notices = printer.notices()
+            PrinterArea.CONSOLE -> console = printer.console(LINES_OF_THE_CONSOLE)
+            PrinterArea.FILES -> files = printer.files(0u, filesWanted)
+            PrinterArea.CAMERAS -> cameras = printer.cameras()
+            PrinterArea.SETTINGS -> settings = printer.settings()
+            PrinterArea.TEMPERATURE_CURVES -> curvesDrawnAnew += 1
+
+            PrinterArea.LIKENESS,
+            PrinterArea.CREDENTIAL,
+            PrinterArea.QUESTIONS,
+            PrinterArea.QUEUE,
+            PrinterArea.HISTORY,
+            PrinterArea.BED_MESH,
+            PrinterArea.VIEWER,
+            PrinterArea.TIMELAPSE,
+            PrinterArea.MACHINE,
+            PrinterArea.SPOOLS,
+            PrinterArea.RECEIVERS,
+            PrinterArea.USERS,
+            PrinterArea.PICTURE -> Unit
+        }
+    }
+}

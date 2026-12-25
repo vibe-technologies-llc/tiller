@@ -1,0 +1,102 @@
+package tiller.phone.printer
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import java.time.Instant
+import java.time.ZoneId
+import java.util.concurrent.Executors
+import tiller.phone.picture.Pictures
+import tiller.phone.store.SavedPrinter
+import uniffi.tiller_mobile.MobileException
+import uniffi.tiller_mobile.Pressed
+import uniffi.tiller_mobile.PrinterArea
+import uniffi.tiller_mobile.PrinterConnection
+
+class Line(val saved: SavedPrinter, private val hands: Hands, private val told: (Line, PrinterArea) -> Unit) {
+    private val handOver = HandOver(hands.main, ::hear)
+    private val inOrder = Executors.newSingleThreadExecutor { work -> Thread(work, "pressing") }
+
+    val printer: PrinterConnection = PrinterConnection(saved.name, saved.address, null, saved.likeness, handOver)
+    val showing: Showing
+    val presses: Presses = Presses(inOrder, hands.main, printer::press, { printer.offer(it).question }) { showNow() }
+    val pictures = Pictures(printer::urlOf, saved.authority)
+
+    var troubleOfConnecting by mutableStateOf<String?>(null)
+        private set
+
+    init {
+        saved.authority?.let(printer::trustTheKeptAuthorities)
+        keepTheTime()
+        printer.readSettings()
+        showing = Showing(printer)
+    }
+
+    fun connect() {
+        hands.keeping.execute {
+            val trouble =
+                try {
+                    keepTheTime()
+                    printer.connect()
+                    printer.checkNow()
+                    null
+                } catch (problem: MobileException) {
+                    problem.message.orEmpty()
+                }
+
+            hands.main.execute { troubleOfConnecting = trouble }
+        }
+    }
+
+    fun disconnect() {
+        hands.keeping.execute(::disconnectOnceStopped)
+    }
+
+    fun leave() {
+        handOver.close()
+        hands.keeping.execute {
+            disconnectOnceStopped()
+            inOrder.submit(printer::close).get()
+            inOrder.shutdown()
+        }
+    }
+
+    fun stop() {
+        hands.stopping.execute { printer.emergencyStop() }
+        presses.decline()
+    }
+
+    fun lookNow() = ask(printer::checkNow)
+
+    fun ask(question: () -> Unit) {
+        inOrder.execute(question)
+    }
+
+    fun send(text: String, answered: (Pressed) -> Unit) {
+        inOrder.execute {
+            val answer = printer.sendTyped(text)
+
+            hands.main.execute { answered(answer) }
+        }
+    }
+
+    private fun disconnectOnceStopped() {
+        hands.stopping.submit {}.get()
+        printer.disconnect()
+    }
+
+    private fun keepTheTime() = printer.keepTimeOf(changesOf(ZoneId.systemDefault(), Instant.now()))
+
+    private fun showNow() = showing.readWhatIsPressed()
+
+    private fun hear(areas: Set<PrinterArea>) =
+        areas.forEach { area ->
+            showing.read(area)
+
+            if (area == PrinterArea.QUESTIONS) {
+                presses.lookAgain()
+            }
+
+            told(this, area)
+        }
+}

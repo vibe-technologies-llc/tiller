@@ -11,6 +11,10 @@
       "Bash(cargo search:*)",
       "Bash(cargo info:*)",
       "Bash(rust-formatter:*)",
+      "Bash(java-formatter:*)",
+      "Bash(./gradlew assembleRelease:*)",
+      "Bash(./gradlew test:*)",
+      "Bash(./gradlew lintRelease:*)",
       "Bash(git status:*)",
       "Bash(git diff:*)",
       "Bash(git log:*)"

@@ -11,7 +11,6 @@ use crate::{Session, Tone, calendar::date_and_time, format, readable::readable};
 const LONGEST_NAME: usize = 64;
 const USUAL_SHAPE: (u32, u32) = (16, 9);
 const FASTEST_STILLS: u32 = 5;
-const STILLS_INSTEAD: Duration = Duration::from_secs(1);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CameraFeed {
@@ -63,6 +62,7 @@ impl ShownCamera {
     pub const OPEN_THE_PICTURE: &str = "Open its picture";
     pub const SNAPSHOT_NOT_SAVED: &str = "The snapshot was not saved";
     pub const RESTS: &str = "It rests while nobody looks.";
+    pub const STILLS_INSTEAD: Duration = Duration::from_secs(1);
     pub const LONGEST_FOR_A_STILL: Duration = Duration::from_secs(12);
 
     pub fn all(session: &Session, onlooker: &Onlooker) -> Vec<Self> {
@@ -325,7 +325,7 @@ fn feed_of_another(
             }
         }
 
-        (_, _, Some(still)) => stills(still, STILLS_INSTEAD),
+        (_, _, Some(still)) => stills(still, ShownCamera::STILLS_INSTEAD),
 
         (Way::Played, Some(_), None) => unseen(Onlooker::UNKNOWN_VIDEO),
 

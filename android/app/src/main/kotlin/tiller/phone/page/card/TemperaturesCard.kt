@@ -1,0 +1,98 @@
+package tiller.phone.page.card
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import tiller.phone.R
+import tiller.phone.part.ActionButton
+import tiller.phone.part.Panel
+import tiller.phone.part.PressButton
+import tiller.phone.part.Quiet
+import tiller.phone.printer.Line
+import tiller.phone.theme.Figures
+import tiller.phone.theme.LocalPaint
+import uniffi.tiller_mobile.ShownDial
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun TemperaturesCard(title: String, line: Line) {
+    val temperatures = line.showing.temperatures
+    val paint = LocalPaint.current
+    var isSetting by rememberSaveable { mutableStateOf<String?>(null) }
+
+    Panel(title, temperatures.isOld) {
+        temperatures.heaters.forEach { heater ->
+            val ink = if (heater.isOn) paint.heat else paint.text
+
+            Reading(heater.name, heater.temperature, ink, heater.target, heater.dial, heater.power) {
+                isSetting = heater.id
+            }
+        }
+        temperatures.sensors.forEach { sensor ->
+            Reading(sensor.name, sensor.temperature, paint.text, sensor.target, sensor.dial) {
+                isSetting = sensor.id
+            }
+        }
+        temperatures.others.forEach { Reading(it.name, it.value, paint.text) }
+
+        Curves(line)
+
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            line.showing.settings.presets.forEach { preset ->
+                ActionButton(preset.heat, line.presses, label = preset.name, spoken = preset.spoken)
+            }
+        }
+    }
+
+    val heater = temperatures.heaters.find { it.id == isSetting }
+    val sensor = temperatures.sensors.find { it.id == isSetting }
+    val name = heater?.name ?: sensor?.name
+    val dial = heater?.dial ?: sensor?.dial
+
+    if (name != null && dial != null) {
+        TargetSheet(name, dial, heater?.turnOff, line.presses) { isSetting = null }
+    }
+}
+
+@Composable
+private fun Reading(
+    name: String,
+    temperature: String,
+    ink: Color,
+    target: String? = null,
+    dial: ShownDial? = null,
+    power: String? = null,
+    onSet: () -> Unit = {},
+) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        Arrangement.spacedBy(12.dp),
+        Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(name)
+            power?.let { Quiet(it) }
+        }
+        Text(temperature, color = ink, style = MaterialTheme.typography.bodyLarge.merge(Figures))
+
+        if (target != null && dial != null) {
+            PressButton(target, onSet, spoken = stringResource(R.string.target_of, name) + ", $target")
+        }
+    }
+}

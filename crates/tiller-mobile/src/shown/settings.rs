@@ -142,7 +142,7 @@ impl ShownTheme {
 }
 
 impl ShownToken {
-    pub(super) fn all_of(palette: &Palette) -> Vec<Self> {
+    pub(crate) fn all_of(palette: &Palette) -> Vec<Self> {
         palette
             .tokens()
             .map(|(name, colour)| Self {

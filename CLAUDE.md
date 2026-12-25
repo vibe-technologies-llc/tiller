@@ -9,7 +9,7 @@ Tiller runs Klipper 3D printers. It replaces Moonraker and Mainsail with one Rus
 - **`tillerd`** runs beside Klipper on the printer's host. It speaks Moonraker's API, so slicers,
   KlipperScreen, phone apps and Mainsail itself keep working against it.
 - **`tiller`** is the native desktop app, GPUI, for Linux, Windows and macOS.
-- **The phone apps** for Android and iOS, Compose and SwiftUI over the same Rust core.
+- **The phone apps** for Android and iOS, Compose and SwiftUI over the same Rust core. iOS is not started.
 - **The web app** is the same pages as a website, for any browser on any device, with nothing to
   install. `tillerd` serves it itself; there is no nginx.
 - **Macros** shipped for Klipper: adaptive purging, our own answer to KAMP, and those of the time-lapse.
@@ -39,7 +39,8 @@ Every app speaks the Moonraker API, so it also works against a stock Moonraker.
 | `crates/tiller-tray` | The icon in the desktop's tray, its menu, and notifications, on Linux, Windows and macOS |
 | `crates/tiller-mobile` | The phone apps' native boundary, through UniFFI |
 | `crates/tiller-bindgen` | Writes the Kotlin and Swift bindings for it |
-| `android/`, `ios/` | The phone apps, not started |
+| `android/` | The Android app, a Gradle project of its own: Compose over `tiller-mobile`, which it builds itself |
+| `ios/` | The iOS app, not started |
 | `crates/tiller-sim` | `tiller-sim`, a pretend Klipper for tests and for working without a printer |
 | `klipper/` | Macros installed into Klipper's configuration |
 | `packaging/` | Debian/Ubuntu, Fedora and Arch packages, Windows installer, macOS disk image, the systemd unit, the container and its switch |
@@ -97,6 +98,7 @@ Every app speaks the Moonraker API, so it also works against a stock Moonraker.
 | Server | `cargo run -p tiller-server -- --config tiller.toml` |
 | Come from a Moonraker | `cargo run -p tiller-server -- --config tiller.toml import --from <address> --config <moonraker.conf>` |
 | Desktop app | `cargo run -p tiller-desktop -- --page dashboard` |
+| Android app, from `android/` | `./gradlew assembleRelease`, its tests `./gradlew test`, lint `./gradlew lintRelease`, format `java-formatter .` |
 | The running desktop app as an MCP server | `cargo run -p tiller-desktop -- mcp` |
 
 The website needs the `wasm32-unknown-unknown` target; `wasm-bindgen` comes with `xtask`.
@@ -108,6 +110,7 @@ Build output piles up as dependencies and code change: `cargo clean` now and the
 |---|---|
 | `website` | Build, serve and screenshot the website in a headless Firefox |
 | `desktop` | Run, drive and screenshot the desktop app in a display of its own |
+| `android` | Build the Android app, run, drive and screenshot it in the emulator |
 | `mainsail` | Run the real Mainsail against `tillerd` and the simulator, and read what it sends |
 
 ## Rules files
@@ -147,6 +150,6 @@ Build output piles up as dependencies and code change: `cargo clean` now and the
 | `web.md` | Leptos, the build, how it is served |
 | `desktop.md` | GPUI, the pin, threads, the tray and notifications |
 | `assistant.md` | `tiller mcp`: what an assistant may read, what it has to ask for, what it never gets |
-| `mobile.md` | The phone apps, their native boundary, notifications |
+| `mobile.md` | The phone apps, their native boundary, notifications, the Android app |
 | `look.md` | Theme tokens, the default look, theme files |
 | `packaging.md` | The packages, the systemd unit, the container, what holds beside Moonraker, CI |

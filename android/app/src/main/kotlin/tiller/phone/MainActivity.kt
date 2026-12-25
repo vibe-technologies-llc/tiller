@@ -1,0 +1,73 @@
+package tiller.phone
+
+import android.content.Intent
+import android.graphics.Color
+import android.net.Uri
+import android.os.Bundle
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import tiller.phone.shell.LocalNetwork
+import tiller.phone.shell.Shell
+import tiller.phone.theme.Paint
+import tiller.phone.theme.TillerTheme
+
+class MainActivity : ComponentActivity() {
+    private val desk by lazy { (application as TillerApplication).desk }
+    private val network = LocalNetwork(this, { desk.line?.lookNow() }, ::openTheSettingsOfTheApp)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { App() }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        network.lookAgain()
+        desk.comesToTheFront()
+    }
+
+    override fun onStop() {
+        super.onStop()
+
+        if (!isChangingConfigurations) {
+            desk.isGoneToTheBack()
+        }
+    }
+
+    @Composable
+    private fun App() {
+        val isDarkAround = isSystemInDarkTheme()
+        val paint = remember(isDarkAround, desk.lookChanged) { Paint(desk.look.palette(isDarkAround)) }
+
+        LaunchedEffect(paint.isDark) { drawToTheEdges(paint.isDark) }
+        LaunchedEffect(desk.line != null) {
+            if (desk.line != null) {
+                network.ask()
+            }
+        }
+
+        TillerTheme(paint) { Shell(desk, network) }
+    }
+
+    private fun drawToTheEdges(isDark: Boolean) {
+        val bars =
+            if (isDark) {
+                SystemBarStyle.dark(Color.TRANSPARENT)
+            } else {
+                SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+            }
+
+        enableEdgeToEdge(bars, bars)
+    }
+
+    private fun openTheSettingsOfTheApp() {
+        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+    }
+}

@@ -82,6 +82,10 @@ impl Address {
         }
     }
 
+    pub fn url_of(&self, path: &str) -> String {
+        format!("{}{}{path}", self.origin(), self.prefix)
+    }
+
     pub(crate) fn split_off(url: &str) -> Option<(Self, String)> {
         let (scheme, named) = url.split_once("://")?;
         let is_secure = match scheme {
@@ -285,6 +289,30 @@ mod tests {
 
         for (text, socket) in typed {
             assert_eq!(text.parse::<Address>().unwrap().websocket(), socket);
+        }
+    }
+
+    #[test]
+    fn a_path_at_the_printer_becomes_a_whole_url() {
+        let typed = [
+            (
+                "voron.local",
+                "http://voron.local:7125/server/files/a.png?modified=1",
+            ),
+            (
+                "https://prints.example/voron",
+                "https://prints.example/voron/server/files/a.png?modified=1",
+            ),
+            (
+                "[fe80::1]:80",
+                "http://[fe80::1]/server/files/a.png?modified=1",
+            ),
+        ];
+
+        for (text, url) in typed {
+            let address: Address = text.parse().unwrap();
+
+            assert_eq!(address.url_of("/server/files/a.png?modified=1"), url);
         }
     }
 

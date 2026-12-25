@@ -20,7 +20,9 @@ mod wishes;
 
 use std::sync::Arc;
 
-use tiller_client::{Likeness, Question, SessionOptions};
+use tiller_client::{
+    LARGEST_PICTURE, LONGEST_SIDE, Likeness, OverviewRow, Question, Session, SessionOptions,
+};
 use tiller_link::{Address, Authorities};
 use tiller_protocol::calls::server::ClientKind;
 
@@ -31,12 +33,62 @@ pub use self::{
     theme_desk::PrinterThemeForm, user_desk::PrinterUsersForm, view::View, viewer_load::ViewerLoad,
 };
 use crate::{
-    MobileError, Pressed, PrinterAction, PrinterCredential, PrinterListener, ShownConsole,
-    ShownMacro, ShownMovement, ShownNotice, ShownOffer, ShownOutputs, ShownPrint, ShownQuestion,
-    ShownStanding, ShownTemperatures,
+    MobileError, Pressed, PrinterAction, PrinterCredential, PrinterListener, PrinterMacroField,
+    ShownAddress, ShownConsole, ShownDashboard, ShownJobCard, ShownMacro, ShownMacroRun,
+    ShownMovement, ShownNotice, ShownOffer, ShownOutputs, ShownPrint, ShownQuestion, ShownStanding,
+    ShownTemperatures,
 };
 
 const CLIENT_NAME: &str = "tiller";
+
+#[uniffi::export]
+pub fn read_address(text: String) -> Result<String, MobileError> {
+    text.parse()
+        .map(|address: Address| address.to_string())
+        .map_err(|_| MobileError::NotAnAddress)
+}
+
+#[uniffi::export]
+pub fn name_of(typed: String, address: String) -> Result<String, MobileError> {
+    let address: Address = address.parse().map_err(|_| MobileError::NotAnAddress)?;
+
+    Ok(named(&typed, &address))
+}
+
+#[uniffi::export]
+pub fn check_authority(pem: String) -> Result<(), MobileError> {
+    read_authorities(&pem).map(drop)
+}
+
+fn named(typed: &str, address: &Address) -> String {
+    match typed.trim() {
+        "" => address.host().to_owned(),
+        name => name.to_owned(),
+    }
+}
+
+fn read_authorities(pem: &str) -> Result<Authorities, MobileError> {
+    Authorities::read(pem.as_bytes(), clock::since_the_epoch()).map_err(MobileError::UnfitAuthority)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct PictureLimits {
+    pub bytes: u32,
+    pub longest_side: u32,
+}
+
+#[uniffi::export]
+pub fn picture_limits() -> PictureLimits {
+    PictureLimits {
+        bytes: u32::try_from(LARGEST_PICTURE).unwrap_or(u32::MAX),
+        longest_side: LONGEST_SIDE,
+    }
+}
+
+#[uniffi::export]
+pub fn stop_of(printer: String) -> String {
+    OverviewRow::stop(&printer)
+}
 
 #[derive(uniffi::Object)]
 pub struct PrinterConnection {
@@ -60,10 +112,7 @@ impl PrinterConnection {
         listener: Box<dyn PrinterListener>,
     ) -> Result<Arc<Self>, MobileError> {
         let address: Address = address.parse().map_err(|_| MobileError::NotAnAddress)?;
-        let name = match name.trim() {
-            "" => address.host().to_owned(),
-            name => name.to_owned(),
-        };
+        let name = named(&name, &address);
         let likeness = likeness
             .map(|kept| {
                 Likeness::from_what_was_kept(&kept).ok_or(MobileError::LikenessNotUnderstood)
@@ -91,6 +140,14 @@ impl PrinterConnection {
         self.core.address.to_string()
     }
 
+    pub fn url_of(&self, place: ShownAddress) -> String {
+        if place.is_at_the_printer {
+            self.core.address.url_of(&place.address)
+        } else {
+            place.address
+        }
+    }
+
     pub fn likeness(&self) -> Option<String> {
         self.core.likeness()?.to_be_kept()
     }
@@ -100,11 +157,7 @@ impl PrinterConnection {
     }
 
     pub fn trust_the_authorities(&self, pem: Option<String>) -> Result<(), MobileError> {
-        let authorities = pem
-            .as_deref()
-            .map(|text| Authorities::read(text.as_bytes(), clock::since_the_epoch()))
-            .transpose()
-            .map_err(MobileError::UnfitAuthority)?;
+        let authorities = pem.as_deref().map(read_authorities).transpose()?;
 
         self.core
             .trust_the_authorities(authorities.unwrap_or_default());
@@ -161,6 +214,14 @@ impl PrinterConnection {
         self.core.look(ShownPrint::of)
     }
 
+    pub fn job(&self) -> ShownJobCard {
+        self.core.look(ShownJobCard::of)
+    }
+
+    pub fn dashboard(&self) -> ShownDashboard {
+        self.core.look(ShownDashboard::of)
+    }
+
     pub fn temperatures(&self) -> ShownTemperatures {
         self.core.look(ShownTemperatures::of)
     }
@@ -177,6 +238,15 @@ impl PrinterConnection {
         self.core.look(ShownMacro::all)
     }
 
+    pub fn run_of_macro(
+        &self,
+        name: String,
+        fields: Vec<PrinterMacroField>,
+    ) -> Option<ShownMacroRun> {
+        self.core
+            .look(|view| ShownMacroRun::of(view, &name, &fields))
+    }
+
     pub fn console(&self, newest: u32) -> ShownConsole {
         self.core.look(|view| ShownConsole::of(view, newest))
     }
@@ -187,5 +257,11 @@ impl PrinterConnection {
 
     pub fn dismiss(&self, notice: u32) {
         self.core.dismiss(notice);
+    }
+}
+
+impl PrinterConnection {
+    pub(crate) fn shown_with<T>(&self, look: impl FnOnce(&Session) -> T) -> T {
+        self.core.look(|view| look(view.session))
     }
 }

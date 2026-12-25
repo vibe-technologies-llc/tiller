@@ -1,0 +1,4 @@
+-dontwarn java.awt.**
+-keep class com.sun.jna.** { *; }
+-keep class uniffi.tiller_mobile.** implements com.sun.jna.** { *; }
+-keepclassmembers class uniffi.tiller_mobile.** extends com.sun.jna.Structure { *; }

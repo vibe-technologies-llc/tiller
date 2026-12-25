@@ -10,8 +10,9 @@ use tiller_protocol::{KlippyState, objects::JobState};
 
 use super::{bell::Woken, core::Core, view::View};
 use crate::{
-    MobileError, PrinterArea, PrinterListener, ShownMacro, ShownMovement, ShownNotice,
-    ShownOutputs, ShownPrint, ShownSignIn, ShownStanding, ShownTemperatures, shown::ConsoleMark,
+    MobileError, PrinterArea, PrinterListener, ShownDashboard, ShownJobCard, ShownMacro,
+    ShownMovement, ShownNotice, ShownOutputs, ShownPrint, ShownSignIn, ShownStanding,
+    ShownTemperatures, shown::ConsoleMark,
 };
 
 const THREAD_NAME: &str = "tiller-teller";
@@ -20,7 +21,9 @@ const A_COUNTDOWNS_STEP: Duration = Duration::from_secs(1);
 #[derive(PartialEq)]
 struct Picture {
     standing: ShownStanding,
+    dashboard: ShownDashboard,
     print: Option<ShownPrint>,
+    job: ShownJobCard,
     temperatures: ShownTemperatures,
     movement: ShownMovement,
     outputs: ShownOutputs,
@@ -32,6 +35,7 @@ struct Picture {
     credential: Option<String>,
     pages: Vec<(PrinterArea, Mark)>,
     pictures: u64,
+    checks: u64,
 }
 
 #[derive(PartialEq)]
@@ -116,7 +120,9 @@ impl Picture {
     ) -> Self {
         Self {
             standing: ShownStanding::of(view),
+            dashboard: ShownDashboard::of(view),
             print: ShownPrint::of(view),
+            job: ShownJobCard::of(view),
             temperatures: ShownTemperatures::of(view),
             movement: ShownMovement::of(view),
             outputs: ShownOutputs::of(view),
@@ -128,6 +134,7 @@ impl Picture {
             credential,
             pages: marks(view, viewer),
             pictures: 0,
+            checks: view.desk.ticks_of(&[Topic::Checks]),
         }
     }
 
@@ -142,8 +149,12 @@ impl Picture {
                 differs(|one, other| one.standing == other.standing),
             ),
             (
+                PrinterArea::Dashboard,
+                differs(|one, other| one.dashboard == other.dashboard),
+            ),
+            (
                 PrinterArea::Print,
-                differs(|one, other| one.print == other.print),
+                differs(|one, other| one.print == other.print && one.job == other.job),
             ),
             (
                 PrinterArea::Temperatures,
@@ -176,6 +187,10 @@ impl Picture {
             (
                 PrinterArea::SignIn,
                 differs(|one, other| one.sign_in == other.sign_in),
+            ),
+            (
+                PrinterArea::Questions,
+                differs(|one, other| one.checks == other.checks),
             ),
             (
                 PrinterArea::Credential,

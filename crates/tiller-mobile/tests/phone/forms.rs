@@ -48,7 +48,7 @@ fn line(setup: &ShownCameraSetup, setting: &str) -> ShownCameraLine {
 fn turned_a_quarter(line: &ShownCameraLine) -> u32 {
     let (ShownCameraKnob::Choice { options }
     | ShownCameraKnob::Menu { options }
-    | ShownCameraKnob::List { options }) = &line.knob
+    | ShownCameraKnob::Rows { options }) = &line.knob
     else {
         panic!("{:?}", line.knob);
     };

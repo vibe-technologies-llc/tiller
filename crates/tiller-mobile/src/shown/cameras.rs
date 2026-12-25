@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use tiller_client::{
     Action, CameraDeed, CameraFeed, CameraPlace, CamerasBlank, NetworkCameraForm, OfferedCamera,
     Onlooker, ShownCamera,
@@ -35,6 +37,7 @@ pub struct ShownCameraCard {
     pub is_mirrored_across: bool,
     pub is_mirrored_down: bool,
     pub feed: ShownCameraFeed,
+    pub still: Option<ShownStill>,
     pub snapshot: Option<ShownAddress>,
     pub switch: Option<ShownButton>,
     pub remove: Option<ShownButton>,
@@ -45,6 +48,12 @@ pub struct ShownCameraCard {
 pub struct ShownAddress {
     pub address: String,
     pub is_at_the_printer: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct ShownStill {
+    pub address: ShownAddress,
+    pub every_milliseconds: u64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Enum)]
@@ -136,6 +145,7 @@ impl ShownCameraCard {
             }))
         });
         let (width, height) = camera.shape;
+        let still = ShownStill::of(&camera.feed);
 
         Self {
             id: camera.uid,
@@ -149,12 +159,36 @@ impl ShownCameraCard {
             rotation_degrees: camera.turn.degrees(),
             is_mirrored_across: camera.turn.is_mirrored_across,
             is_mirrored_down: camera.turn.is_mirrored_down,
+            still,
             feed: camera.feed.into(),
             snapshot: camera.snapshot.map(Into::into),
             switch,
             remove,
             spoken,
         }
+    }
+}
+
+impl ShownStill {
+    fn of(feed: &CameraFeed) -> Option<Self> {
+        let (still, every) = match feed {
+            CameraFeed::Stills { still, every } => (still, *every),
+
+            CameraFeed::Pictures {
+                still: Some(still), ..
+            } => (still, ShownCamera::STILLS_INSTEAD),
+
+            CameraFeed::Video { .. }
+            | CameraFeed::Pictures { still: None, .. }
+            | CameraFeed::Played { .. }
+            | CameraFeed::WebRtc { .. }
+            | CameraFeed::Unseen { .. } => return None,
+        };
+
+        Some(Self {
+            address: still.clone().into(),
+            every_milliseconds: milliseconds(every),
+        })
     }
 }
 
@@ -178,7 +212,7 @@ impl From<CameraFeed> for ShownCameraFeed {
 
             CameraFeed::Stills { still, every } => Self::Stills {
                 still: still.into(),
-                every_milliseconds: u64::try_from(every.as_millis()).unwrap_or(u64::MAX),
+                every_milliseconds: milliseconds(every),
             },
 
             CameraFeed::Played { address } => Self::Played {
@@ -193,4 +227,8 @@ impl From<CameraFeed> for ShownCameraFeed {
             CameraFeed::Unseen { words, link } => Self::Unseen { words, link },
         }
     }
+}
+
+fn milliseconds(span: Duration) -> u64 {
+    u64::try_from(span.as_millis()).unwrap_or(u64::MAX)
 }

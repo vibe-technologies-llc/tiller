@@ -1,6 +1,7 @@
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq, uniffi::Enum)]
 pub enum PrinterArea {
     Standing,
+    Dashboard,
     Print,
     Temperatures,
     Movement,
@@ -25,6 +26,7 @@ pub enum PrinterArea {
     Receivers,
     Users,
     Picture,
+    Questions,
 }
 
 #[uniffi::export(callback_interface)]

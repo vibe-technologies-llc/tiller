@@ -4,9 +4,11 @@ mod cameras;
 mod common;
 mod console;
 mod curves;
+mod dashboard;
 mod dial;
 mod files;
 mod history;
+mod job;
 mod machine;
 mod macros;
 mod mesh;
@@ -40,20 +42,22 @@ pub use self::{
     },
     cameras::{
         ShownAddress, ShownCameraCard, ShownCameraFeed, ShownCameras, ShownNetworkCameraOffer,
-        ShownOfferedCamera,
+        ShownOfferedCamera, ShownStill,
     },
     common::{ShownBlank, ShownFact},
-    console::{ConsoleMark, ShownConsole, ShownKind, ShownLine},
+    console::{ConsoleMark, ShownConsole, ShownInk, ShownKind, ShownLine},
     curves::{CurvePoint, ShownCurve, ShownCurves, ShownMark, ShownTrace},
-    dial::{ShownDial, ShownStep},
+    dashboard::{PrinterCard, ShownDashboard, ShownDashboardCard},
+    dial::{ShownDial, ShownStep, ShownStride, ShownStrides},
     files::{PrinterFileDeed, ShownFile, ShownFileDeed, ShownFiles, ShownFolder},
     history::{ShownHistory, ShownPastPrint},
+    job::{ShownAfterwards, ShownJob, ShownJobCard},
     machine::{
         ShownCanBus, ShownCommit, ShownDevice, ShownDeviceGroup, ShownEndstop, ShownEndstops,
         ShownLoad, ShownLog, ShownLogs, ShownMachine, ShownNote, ShownPowerDevice, ShownProgram,
         ShownSection, ShownService, ShownUpdateRun, ShownUpdates, ShownUpdatesHead,
     },
-    macros::{ShownMacro, ShownParameter},
+    macros::{PrinterMacroField, ShownMacro, ShownMacroRun, ShownParameter},
     mesh::{ShownFlatness, ShownMeasure, ShownMesh, ShownMeshRow, ShownProfile, ShownProgress},
     movement::{ShownAxis, ShownMovement},
     notice::ShownNotice,

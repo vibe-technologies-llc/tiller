@@ -65,7 +65,13 @@ pub struct Phone {
     pub heard: Receiver<Vec<PrinterArea>>,
 }
 
-struct Telling(Sender<Vec<PrinterArea>>);
+pub struct Telling(Sender<Vec<PrinterArea>>);
+
+impl Telling {
+    pub fn new(tell: Sender<Vec<PrinterArea>>) -> Self {
+        Self(tell)
+    }
+}
 
 pub struct Deaf;
 

@@ -27,6 +27,9 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
 - **The manifest names no `crate-type`.** A phone's build asks for `cdylib` or `staticlib` itself, so that every other
   build does not link libraries nobody loads.
 - **iOS is built from Linux with xtool**, Android with Gradle, as the owner's other apps are.
+- **No variant, record or object that crosses is named like a type Kotlin or Swift builds in** (`List`, `String`, `Map`, `Array`).
+  A variant becomes a class inside its enum and hides the real one there, and the generated Kotlin does not compile. Only the
+  Android build shows it: `tests/phone` never sees the bindings.
 - **Nothing needs a paid developer account.** tiller is free software and whoever uses it signs the iOS app as themselves with a
   free one, so it asks for no capability such an account lacks: no push notifications, no key of Apple's in `tillerd`, no relay
   of ours. The identifier is set at build time, never fixed in the code.
@@ -115,6 +118,15 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
   `disconnect` drops it. `credential_to_be_kept` is for the secret store alone, told by
   `PrinterArea::Credential`; `None` after there was one means forget it. `PrinterCredential::from_what_was_kept` opens the next
   connection with it. Where a way is not encrypted, `signing_in` says so.
+- **The dashboard is `dashboard()`**, two columns of cards in the owner's order, those with nothing to show left out, and its print is
+  `job()`, which has a `blank` for when there is none.
+- **`PrinterArea::Questions` says that a question on the screen may have changed**, when the check of a file has come in. An app that
+  shows a provisional one asks `offer` for it again then, and once right after it put the question up: the answer often comes first.
+- **A camera's `still` is an address and how often to fetch it**, for an app that plays no video of its own.
+- **Addresses are read and opened by the boundary**: `read_address`, `name_of` and `check_authority` for a form, `url_of` for a page or
+  picture of the printer, `picture_limits` for what may be decoded.
+- **`PrinterLook` is the look of the device**, outside any connection: its text is kept by the app, `palette` gives every token and the
+  colours of the curves, `follow` takes over a printer's theme. It offers the printer's own and light with dark, no list of themes yet.
 - **The callback carries no data and comes on a thread of ours.** The app goes to its main thread and reads the
   snapshots there. An exception out of it is caught, and the next change is told all the same.
 - **While a countdown or an age is on screen the teller wakes each second**, and again when a `Hold` lets go. Nothing
@@ -142,3 +154,37 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
 - **A snapshot is of one moment**: the session and the link's standing come from one `Link::read_with_standing`.
 - **`tests/phone` uses the exported functions only**, against a real `tillerd` and `tiller-sim` in the same process, so
   it is for Linux. The simulator reports nothing, a shutdown included, until `advance` is called.
+
+# The Android app
+
+`android/` is a Gradle project of its own. One `./gradlew assembleRelease` builds everything from a clean checkout; `cargo xtask check` knows
+nothing of it, so it passes on a computer without Android's SDK.
+
+- **`buildSrc` holds three small tasks and no plugin of others**: `CargoLibrary` builds `tiller-mobile` with the `mobile` profile for
+  arm64-v8a and x86_64, `KotlinBindings` runs `tiller-bindgen` over it, `SharedAssets` turns `assets/` into fonts and drawables. All of it goes
+  into `build/`. Cargo is told not to strip, since the bindings are read out of the library; Gradle strips what goes into the APK.
+- **Every library is aligned to 16 KB pages**, ours through the NDK's default. Check with `zipalign -c -P 16 -v 4` after adding one.
+- **From Android 8 (26) on**: `java.time` with its zone rules and adaptive icons are there without a library that fills them in.
+  Lint fails on a call that is newer.
+- **The identifier is `tiller.applicationId`**, `tiller.phone` without it, **the key `tiller.signing.*`**, and without one the debug key Android made for
+  this computer. No key, `local.properties` or built file is in git.
+- **Few libraries**: Compose with Material's controls in our colours, coroutines, JNA. Pictures come through `HttpURLConnection` and `BitmapFactory`.
+- **An inline table of `libs.versions.toml` stays on one line.** `java-formatter` breaks a long one over several, which Gradle cannot read;
+  such an entry is written with dotted keys instead.
+- **The stop is in the header, above everything.** Compose puts a `Dialog`, `Popup`, `DropdownMenu` or `ModalBottomSheet` into a window of
+  its own, which would take the first press beside it. So none is used: a `Sheet` is drawn below the header by `OverlayHost`.
+  Where the keyboard leaves next to nothing, sideways, the header shrinks to the stop alone in the same corner.
+- **A stop has a thread to itself** (`Hands.stopping`), other presses go one after another on `Line`'s, connecting on a third. `disconnect` and `close`
+  wait until a stop that was pressed has been handed over.
+- **`HandOver` is the listener**: it gathers the areas and goes to the main thread once, where `Showing` reads the snapshots.
+- **One `Line` is one printer.** It is connected while the app is on the screen, turning it included, and disconnected in `onStop`. No service
+  holds it: nothing here runs in the background.
+- **A refused button can still be pressed** and says why, in the state a screen reader speaks and as a notice.
+- **What was typed or chosen is in `rememberSaveable`**, which goes by the place in the composition. So nothing moves to another place when the phone is turned:
+  `SideBySide` and `Frame` lay the same children out differently.
+- **`printers.json` has a version** and `Migrations.ALL` a step for each older one. A file that cannot be read, or is newer, is never written
+  over: the app says so, and "Start a new list" puts it aside under another name.
+- **Nothing secret is kept.** The app cannot sign in yet and says so, with the website as the way. When it can, a password or key goes to the Android
+  Keystore alone. Backups and transfers to another phone leave everything out.
+- **Plain `http` and `ws` are allowed**, because a printer at home has no certificate, and Android can make no exception for addresses unknown beforehand.
+- **`ACCESS_LOCAL_NETWORK` is asked for once there is a printer**: from Android 17 on nothing at home is reached without it. Refused, a line says so and how to allow it.

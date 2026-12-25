@@ -1,0 +1,27 @@
+[versions]
+activity = "1.13.1"
+android = "9.5.3"
+android-tools = "32.5.3"
+compose = "2026.12.00"
+coroutines = "1.11.0"
+jna = "5.19.1"
+json = "20261213"
+junit = "4.13.2"
+kotlin = "2.5.0"
+
+[libraries]
+activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
+android-gradle = { module = "com.android.tools.build:gradle", version.ref = "android" }
+android-vectors = { module = "com.android.tools:sdk-common", version.ref = "android-tools" }
+compose-bom = { module = "androidx.compose:compose-bom", version.ref = "compose" }
+compose-foundation.module = "androidx.compose.foundation:foundation"
+compose-material3.module = "androidx.compose.material3:material3"
+compose-ui.module = "androidx.compose.ui:ui"
+coroutines-android.module = "org.jetbrains.kotlinx:kotlinx-coroutines-android"
+coroutines-android.version.ref = "coroutines"
+jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
+json = { module = "org.json:json", version.ref = "json" }
+junit = { module = "junit:junit", version.ref = "junit" }
+kotlin-compose.module = "org.jetbrains.kotlin:compose-compiler-gradle-plugin"
+kotlin-compose.version.ref = "kotlin"
+kotlin-gradle = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }

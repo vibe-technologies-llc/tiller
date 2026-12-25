@@ -51,7 +51,7 @@ pub enum ShownCameraKnob {
     Slider { value: f64, scale: ShownScale },
     Choice { options: Vec<ShownCameraOption> },
     Menu { options: Vec<ShownCameraOption> },
-    List { options: Vec<ShownCameraOption> },
+    Rows { options: Vec<ShownCameraOption> },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -152,7 +152,7 @@ impl From<CameraSetting> for ShownCameraLine {
             CameraKnob::Menu(all) => ShownCameraKnob::Menu {
                 options: options(all),
             },
-            CameraKnob::List(all) => ShownCameraKnob::List {
+            CameraKnob::List(all) => ShownCameraKnob::Rows {
                 options: options(all),
             },
         };

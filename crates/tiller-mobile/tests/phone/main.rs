@@ -3,6 +3,7 @@
 mod authority;
 mod bench;
 mod cameras;
+mod drawing;
 mod forms;
 mod lifecycle;
 mod pages;

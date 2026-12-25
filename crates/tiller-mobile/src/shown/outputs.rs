@@ -1,10 +1,11 @@
-use tiller_client::{Channel, Fan, FilamentSensor, Light, Pin};
+use tiller_client::{Channel, Fan, FilamentSensor, Light, Output, Pin};
 
 use crate::{PrinterColor, PrinterControl, ShownButton, ShownDial, ShownTone, connection::View};
 
 #[derive(Clone, Debug, PartialEq, uniffi::Record)]
 pub struct ShownOutputs {
     pub is_old: bool,
+    pub refused: Option<String>,
     pub fans: Vec<ShownFan>,
     pub pins: Vec<ShownPin>,
     pub lights: Vec<ShownLight>,
@@ -15,6 +16,7 @@ pub struct ShownOutputs {
 pub struct ShownFan {
     pub id: String,
     pub name: String,
+    pub is_settable: bool,
     pub dial: ShownDial,
     pub turns: Option<String>,
 }
@@ -60,6 +62,7 @@ impl ShownOutputs {
 
         Self {
             is_old: view.is_old(),
+            refused: Output::shared_refusal(view.session),
             fans: printer
                 .fans()
                 .iter()
@@ -89,6 +92,7 @@ impl ShownFan {
         Self {
             id: fan.object.clone(),
             name: fan.name.clone(),
+            is_settable: fan.is_settable(),
             dial: view.dial(control, &fan.dial()),
             turns: fan.turns(),
         }
