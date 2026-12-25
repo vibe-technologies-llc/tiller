@@ -13,9 +13,14 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.editableText
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import kotlinx.coroutines.flow.drop
+
+private const val MASK = "\u2022"
 
 @Composable
 fun SecretField(
@@ -31,9 +36,11 @@ fun SecretField(
 
     LaunchedEffect(state) { snapshotFlow { state.text.toString() }.drop(1).collect { told(it) } }
 
+    val heard = AnnotatedString(MASK.repeat(state.text.length))
+
     OutlinedSecureTextField(
         state = state,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().semantics { editableText = heard },
         label = { Text(label) },
         placeholder = example?.let { { Text(it) } },
         supportingText = problem?.let { { Text(it) } },
