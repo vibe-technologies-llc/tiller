@@ -12,7 +12,7 @@ private let aShortPrint = "G28\nM83\nG1 X100 E1 F6000\nG1 X0 E1\n"
 struct QueueAndHistoryTests {
     @Test func `the pages beyond the four of the bar are in the order of every app`() {
         #expect(PageHere.inTheBar.map(\.page) == [.dashboard, .files, .console, .cameras])
-        #expect(PageHere.beyondTheBar.map(\.page) == [.queue, .history, .bedMesh, .timelapse, .machine])
+        #expect(PageHere.beyondTheBar.map(\.page) == [.queue, .history, .bedMesh, .timelapse, .machine, .settings])
         #expect(PageHere.queue.title == "Queue")
     }
 

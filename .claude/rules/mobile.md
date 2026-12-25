@@ -259,6 +259,18 @@ On a Mac `build.sh` takes the SDK and the tools from Xcode, for the release; `pa
   and SwiftUI's `VideoPlayer` offer full screen, which covers the stop, and picture in picture. `AVPlayer` is not told to trust a printer's
   own certificate authority, so for such a printer the app says so and offers the browser.
 - **iOS does not say whether the local network was refused**, so the banner of a missing connection always names the setting and opens Settings.
+- **The settings are one page behind "More" that lists its sections**, each a screen under the header with its own way back: themes, checks and
+  tests, notices, presets, units, prices, spools, users and the API key, and arranging the dashboard. Prices are here because this
+  app has no statistics, and spools show the dashboard's card. No theme file is imported or exported, since a picker of files lies
+  over the stop.
+- **A form of the boundary lives as long as its screen** (`FormScreen`). What is typed is in `@SceneStorage` and typed into the new
+  form again, and a secret never goes there (`TypedFields.keep`): a password, a token or a receiver's address is held by the form
+  alone. The page is told of an answer by the areas of the boundary, so no form is polled.
+- **The API key and a receiver's code are shown only after a press** and are let go when the screen goes away or the app is no
+  longer in front. Both are read from the boundary as they are drawn and kept nowhere else. A copy stays on this phone's pasteboard
+  for two minutes.
+- **Arranging the dashboard is buttons alone**, without dragging, so that VoiceOver can do all of it.
+- **The list of themes of this device is `PrinterLook.themes`**, also under the third choice on the printers page, picked with `pick`.
 - **The identifier is `TILLER_BUNDLE_ID`**, `tiller.phone` without it. `xtool install` puts a prefix of the account before it, so nobody has to change it.
 - **The tests end their programs with `KILL`**, through a shell that reads a pipe: what Foundation starts on Linux has `TERM` blocked, and a pipe closes also when the tests crash.
   The shell keeps each `$!`: in dash, Ubuntu's `/bin/sh`, `$(jobs -p)` is empty, the programs stay and the tests never end.
