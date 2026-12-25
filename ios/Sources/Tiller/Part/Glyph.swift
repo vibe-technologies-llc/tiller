@@ -8,6 +8,7 @@ enum Glyph: String {
     case history = "clock.arrow.circlepath"
     case console = "terminal"
     case cameras = "video"
+    case machine = "cpu"
     case printer = "cube"
     case file = "doc"
     case more = "ellipsis.circle"
@@ -39,6 +40,7 @@ enum Glyph: String {
         case .history: self = .history
         case .console: self = .console
         case .cameras: self = .cameras
+        case .machine: self = .machine
         }
     }
 }

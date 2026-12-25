@@ -25,6 +25,7 @@ public final class Showing {
     public private(set) var history: ShownHistory
     public private(set) var printDetails: ShownPrintDetails?
     public private(set) var cameras: ShownCameras
+    public private(set) var machine: ShownMachine
     public private(set) var settings: ShownSettings
     public private(set) var spool: ShownSpoolCard?
     public private(set) var spoolChoices: ShownSpoolChoices?
@@ -54,6 +55,7 @@ public final class Showing {
         history = printer.history(first: 0, count: Self.printsAtATime)
         printDetails = printer.printDetails()
         cameras = printer.cameras()
+        machine = printer.machine()
         settings = printer.settings()
         spool = printer.spoolCard()
         spoolChoices = printer.spoolChoices()
@@ -110,12 +112,13 @@ public final class Showing {
             printDetails = printer.printDetails()
         case .cameras: cameras = printer.cameras()
         case .settings: settings = printer.settings()
+        case .machine: machine = printer.machine()
         case .temperatureCurves: curvesDrawnAnew += 1
         case .spools:
             spool = printer.spoolCard()
             spoolChoices = printer.spoolChoices()
 
-        case .likeness, .credential, .questions, .bedMesh, .viewer, .timelapse, .machine,
+        case .likeness, .credential, .questions, .bedMesh, .viewer, .timelapse,
             .receivers, .users, .picture:
             break
         }
