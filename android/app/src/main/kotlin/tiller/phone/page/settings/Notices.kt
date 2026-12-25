@@ -23,6 +23,7 @@ import tiller.phone.part.ActionButton
 import tiller.phone.part.Choice
 import tiller.phone.part.HeldSwitch
 import tiller.phone.part.KeptOffScreenshots
+import tiller.phone.part.ListedChoice
 import tiller.phone.part.Look
 import tiller.phone.part.PressButton
 import tiller.phone.part.Quiet
@@ -114,7 +115,7 @@ private fun CodeScreen(line: Line, code: ShownReceiverCode) {
 
     KeptOffScreenshots()
     ForgottenOnLeaving(forget)
-    GivenUpByGoingBack(forget)
+    OverTheList(forget)
 
     Text(code.title, style = MaterialTheme.typography.titleSmall)
     Text(code.install)
@@ -204,7 +205,7 @@ private fun ReceiverEditor(line: Line, id: String, onClose: () -> Unit) {
         field.help?.let { Quiet(it) }
     }
 
-    GivenUpByGoingBack(onClose)
+    OverTheList(onClose)
     ClosedOnceKept(shown.isKept, onClose)
 
     ReceiverFields(shown, typed, typing, form::chooseService, form::tickEvent, form::setQuiet, form::choosePicture)
@@ -225,16 +226,10 @@ private fun ReceiverFields(
 ) {
     Text(shown.title, style = MaterialTheme.typography.titleSmall)
     shown.services?.let { services ->
-        Choice(
-            shown.serviceLabel,
-            services,
-            shown.service.toInt(),
-            {
-                chooseService(it.toUInt())
-                typing.changed()
-            },
-            style = Words.bodyMedium,
-        )
+        ListedChoice(shown.serviceLabel, services, shown.service.toInt()) {
+            chooseService(it.toUInt())
+            typing.changed()
+        }
     }
     shown.fields.forEach { typed(it) }
     Text(shown.eventsLabel)
@@ -255,16 +250,10 @@ private fun ReceiverFields(
         shown.quietHelp?.let { Quiet(it) }
     }
 
-    Choice(
-        shown.pictureLabel,
-        shown.pictures,
-        shown.picture.toInt(),
-        {
-            choosePicture(it.toUInt())
-            typing.changed()
-        },
-        style = Words.bodyMedium,
-    )
+    ListedChoice(shown.pictureLabel, shown.pictures, shown.picture.toInt()) {
+        choosePicture(it.toUInt())
+        typing.changed()
+    }
     Quiet(shown.pictureHelp)
     typed(shown.opens)
 }

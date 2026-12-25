@@ -65,7 +65,7 @@ private fun Card(card: ShownArrangedCard, line: Line) {
         card.note?.let { Quiet(it) }
         Deeds {
             listOf(card.up, card.down, card.across, card.showOrHide).forEach {
-                ActionButton(it, line.presses, spoken = "${it.label}, ${card.title}")
+                ActionButton(it, line.presses, spoken = spokenOf(it.label, card.title))
             }
         }
     }

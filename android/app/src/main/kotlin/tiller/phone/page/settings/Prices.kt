@@ -45,7 +45,7 @@ private fun PriceEditor(line: Line, form: PrinterPriceForm, onClose: () -> Unit)
     val typing = rememberTyping()
     val shown = shownAs(line, typing) { form.shown() }
 
-    GivenUpByGoingBack(onClose)
+    OverTheList(onClose)
     ClosedOnceKept(shown.isKept, onClose)
 
     Text(shown.title, style = MaterialTheme.typography.titleSmall)
@@ -58,16 +58,19 @@ private fun PriceEditor(line: Line, form: PrinterPriceForm, onClose: () -> Unit)
         example = shown.signExample,
         problem = shown.signProblem,
     )
-    Choice(
-        shown.writtenLabel,
-        shown.styles,
-        shown.style.toInt(),
-        {
-            form.chooseStyle(it.toUInt())
-            typing.changed()
-        },
-        style = Words.bodyMedium,
-    )
+    if (shown.styles.isNotEmpty()) {
+        Choice(
+            shown.writtenLabel,
+            shown.styles,
+            shown.style.toInt(),
+            {
+                form.chooseStyle(it.toUInt())
+                typing.changed()
+            },
+            style = Words.bodyMedium,
+        )
+    }
+
     Text(shown.perKilogramLabel)
     shown.materials.forEachIndexed { index, material ->
         key(material.material) {

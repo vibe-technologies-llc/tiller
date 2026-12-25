@@ -14,6 +14,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -88,10 +89,14 @@ private fun SectionScreen(title: String, onBack: () -> Unit, content: @Composabl
             PressButton(stringResource(R.string.back), onBack, look = Look.BARE)
             Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
         }
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-            Arrangement.spacedBy(16.dp),
-            content = content,
-        )
+        val scroll = rememberScrollState()
+
+        CompositionLocalProvider(LocalSectionScroll provides scroll) {
+            Column(
+                Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp),
+                Arrangement.spacedBy(16.dp),
+                content = content,
+            )
+        }
     }
 }

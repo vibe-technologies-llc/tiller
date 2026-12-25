@@ -90,7 +90,7 @@ private fun PresetEditor(line: Line, id: String, onClose: () -> Unit) {
     val typing = rememberTyping()
     val shown = shownAs(line, typing) { form.shown() }
 
-    GivenUpByGoingBack(onClose)
+    OverTheList(onClose)
     ClosedOnceKept(shown.isKept, onClose)
 
     Text(shown.title, style = MaterialTheme.typography.titleSmall)

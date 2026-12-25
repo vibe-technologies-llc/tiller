@@ -9,14 +9,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.input.KeyboardType
-import tiller.phone.part.Choice
+import tiller.phone.part.ListedChoice
 import tiller.phone.part.Look
 import tiller.phone.part.Panel
 import tiller.phone.part.PressButton
 import tiller.phone.part.Quiet
 import tiller.phone.part.SwitchRow
 import tiller.phone.printer.Line
-import tiller.phone.theme.Words
 
 private const val TEST = "test"
 
@@ -64,20 +63,14 @@ private fun TestEditor(line: Line, onClose: () -> Unit) {
     val typing = rememberTyping()
     val shown = shownAs(line, typing) { form.shown() }
 
-    GivenUpByGoingBack(onClose)
+    OverTheList(onClose)
     ClosedOnceKept(shown.isKept, onClose)
 
     Text(shown.title, style = MaterialTheme.typography.titleSmall)
-    Choice(
-        shown.kindLabel,
-        shown.kinds,
-        shown.kind.toInt(),
-        {
-            form.chooseKind(it.toUInt())
-            typing.changed()
-        },
-        style = Words.bodyMedium,
-    )
+    ListedChoice(shown.kindLabel, shown.kinds, shown.kind.toInt()) {
+        form.chooseKind(it.toUInt())
+        typing.changed()
+    }
 
     val kind = shown.kinds[shown.kind.toInt()]
 

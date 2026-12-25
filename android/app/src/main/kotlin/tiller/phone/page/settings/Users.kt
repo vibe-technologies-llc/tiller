@@ -109,7 +109,7 @@ private fun UserEditor(line: Line, which: PrinterUserForm, onClose: () -> Unit) 
     val typing = rememberTyping()
     val shown = shownAs(line, typing) { form.shown() }
 
-    GivenUpByGoingBack(onClose)
+    OverTheList(onClose)
     ClosedOnceKept(shown.isKept, onClose)
 
     Text(shown.title, style = MaterialTheme.typography.titleSmall)

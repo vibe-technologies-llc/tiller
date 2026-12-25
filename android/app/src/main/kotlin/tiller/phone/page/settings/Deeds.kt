@@ -23,8 +23,10 @@ fun Deeds(content: @Composable FlowRowScope.() -> Unit) =
 
 @Composable
 fun NamedDeed(button: ShownButton, of: String, line: Line, look: Look = Look.BARE, label: String = button.label) =
-    ActionButton(button, line.presses, label = label, look = look, spoken = "$label $of")
+    ActionButton(button, line.presses, label = label, look = look, spoken = spokenOf(label, of))
 
 @Composable
 fun OpenDeed(label: String, of: String, onOpen: () -> Unit) =
-    PressButton(label, onOpen, look = Look.BARE, spoken = "$label $of")
+    PressButton(label, onOpen, look = Look.BARE, spoken = spokenOf(label, of))
+
+fun spokenOf(label: String, of: String) = if (of in label) label else "$label $of"

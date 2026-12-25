@@ -220,6 +220,15 @@ nothing of it, so it passes on a computer without Android's SDK.
   `pages()`. "More" is shown as selected while one of them is open, and Back from it goes to the page of the bar left last.
   A new page is an entry of `PageHere` and a line in `OpenPage`, nothing in the navigation; `isInTheBar` says where it stands.
   The rail keeps "More" in sight and scrolls the four above it where it is low.
+- **Settings is one page behind "More" and each section a screen of its own** under the header, with "Back" and the system's gesture to the
+  list, never a dialog. A section is offered only where the printer has what it is about. The themes are on the Printers page too, which is
+  where "One" theme of this device's look is picked from.
+- **A form of the settings is the boundary's object, held by `Line.forms`**, so it outlives turning the phone and is closed when it is left.
+  What is typed is in `rememberSaveable` and told to the form again where it differs. An editor over a list opens at its top (`OverTheList`).
+- **A secret typed there is in the form alone, never in saved state** (`SecretField`), and accessibility is told a mask: Compose's secure
+  field hands a screen reader the text itself. The API key is read only after a press and hidden on leaving, and where it or a receiver's
+  code stands the window is `FLAG_SECURE`.
+- **The dashboard is arranged with buttons**, which a screen reader can press. Nothing is dragged.
 - **A stop has a thread to itself** (`Hands.stopping`), other presses go one after another on `Line`'s, connecting on a third. `disconnect` and `close`
   wait until a stop that was pressed has been handed over.
 - **`tiller.phone.file` moves files with `HttpURLConnection`**, streamed both ways and never whole in memory, trusting the printer's

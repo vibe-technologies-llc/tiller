@@ -1,5 +1,7 @@
 package tiller.phone.page.settings
 
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.foundation.ScrollState
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -130,4 +132,18 @@ fun ClosedOnceKept(isKept: Boolean, onClose: () -> Unit) {
     }
 }
 
-@Composable fun GivenUpByGoingBack(onClose: () -> Unit) = BackHandler(onBack = onClose)
+val LocalSectionScroll = staticCompositionLocalOf<ScrollState> { error("outside a section of the settings") }
+
+@Composable
+fun OverTheList(onClose: () -> Unit) {
+    val scroll = LocalSectionScroll.current
+    var isAtTheTop by rememberSaveable { mutableStateOf(false) }
+
+    BackHandler(onBack = onClose)
+    LaunchedEffect(scroll) {
+        if (!isAtTheTop) {
+            scroll.scrollTo(0)
+            isAtTheTop = true
+        }
+    }
+}
