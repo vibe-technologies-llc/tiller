@@ -97,6 +97,7 @@ and no print waits for a light.
 - **Every call answers the whole `LightsStatus`**, and `notify_tiller_lights_changed` carries it at most once in `told_every`.
 - Settings of a strip that is gone stay until `tiller.lights.forget_strip`.
 - **`machine.wled.*` is Moonraker's**, from `components/wled.py`, there only with a `[wled]`. Neither Mainsail nor Fluidd has a page for it: their light panels send `SET_LED`.
+  In a call for several strips one that fails is answered `{"error": …}` under its name, beside the others.
 
 ## The page
 

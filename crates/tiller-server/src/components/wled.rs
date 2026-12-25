@@ -157,7 +157,10 @@ async fn each(context: Context, batch: Batch, asked: Named) -> Result<NamedStrip
                 Asked::Off
             };
 
-            controller.switch(app, asked, StripFollows::Person).await?;
+            if let Err(error) = controller.switch(app, asked, StripFollows::Person).await {
+                answers.insert(name, json!({"error": ApiError::from(error).to_string()}));
+                continue;
+            }
         }
 
         answers.extend(told(controller));

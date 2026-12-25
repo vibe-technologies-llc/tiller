@@ -65,6 +65,33 @@ fn follows_the_print() -> Value {
     json!({"is_used": true})
 }
 
+async fn bench_with_wleds<const WLEDS: usize>(
+    folder: TempDir,
+    limits: LightLimits,
+    sections: [(&str, WledSection); WLEDS],
+) -> Bench {
+    let host = Host::new(Machine::absent()).with_way_out(WayOut::Only {
+        address: "127.0.0.1:1".parse().unwrap(),
+        authorities: Arc::new(RootCertStore::empty()),
+    });
+
+    Bench::start_in(
+        folder,
+        host,
+        |config| {
+            for (name, section) in sections {
+                config.wled.insert(name.to_owned(), section);
+            }
+        },
+        Arrival::Ready,
+        Limits {
+            lights: limits,
+            ..Limits::default()
+        },
+    )
+    .await
+}
+
 impl Lit {
     async fn start(limits: LightLimits) -> Self {
         Self::start_in(tempfile::tempdir().unwrap(), limits).await
@@ -72,25 +99,7 @@ impl Lit {
 
     async fn start_in(folder: TempDir, limits: LightLimits) -> Self {
         let wled = PretendWled::start(4);
-        let section = section_of(&wled);
-        let host = Host::new(Machine::absent()).with_way_out(WayOut::Only {
-            address: "127.0.0.1:1".parse().unwrap(),
-            authorities: Arc::new(RootCertStore::empty()),
-        });
-
-        let bench = Bench::start_in(
-            folder,
-            host,
-            |config| {
-                config.wled.insert("case".to_owned(), section);
-            },
-            Arrival::Ready,
-            Limits {
-                lights: limits,
-                ..Limits::default()
-            },
-        )
-        .await;
+        let bench = bench_with_wleds(folder, limits, [("case", section_of(&wled))]).await;
 
         bench.reaches(KlippyState::Ready).await;
 
@@ -1041,7 +1050,12 @@ async fn what_moonraker_refuses_of_a_wled_is_refused_in_its_words() {
 
     lit.wled.goes_away().await;
 
-    let away = lit.refuses("machine.wled.on", json!({"case": null})).await;
+    let away = lit
+        .refuses(
+            "machine.wled.post_strip",
+            json!({"strip": "case", "action": "on"}),
+        )
+        .await;
 
     assert!(
         away.starts_with("WLED: Error could not be reached"),
@@ -1051,6 +1065,31 @@ async fn what_moonraker_refuses_of_a_wled_is_refused_in_its_words() {
     let components = lit.client.ask("server.info", json!({})).await.unwrap()["components"].clone();
 
     assert!(components.as_array().unwrap().contains(&json!("wled")));
+}
+
+#[tokio::test]
+async fn a_wled_that_fails_in_a_batch_says_so_beside_the_others() {
+    let working = PretendWled::start(4);
+    let mut gone = PretendWled::start(4);
+
+    gone.goes_away().await;
+
+    let sections = [("case", section_of(&working)), ("shelf", section_of(&gone))];
+    let bench = bench_with_wleds(tempfile::tempdir().unwrap(), quick(), sections).await;
+    let mut client = bench.connect().await;
+
+    let asked = json!({"case": null, "shelf": null});
+    let answered = client.ask("machine.wled.on", asked).await.unwrap();
+
+    assert_eq!(answered["case"]["status"], "on");
+
+    let error = answered["shelf"]["error"].as_str().unwrap();
+
+    assert!(
+        error.starts_with("WLED: Error could not be reached"),
+        "{error}"
+    );
+    assert_eq!(answered["shelf"].as_object().unwrap().len(), 1);
 }
 
 #[tokio::test]
