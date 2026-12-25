@@ -28,7 +28,7 @@ import uniffi.tiller_mobile.PrinterAction
 import uniffi.tiller_mobile.ShownButton
 import uniffi.tiller_mobile.ShownDial
 import uniffi.tiller_mobile.TypedNumber
-import uniffi.tiller_mobile.readNumber
+import uniffi.tiller_mobile.readSetting
 import uniffi.tiller_mobile.writtenNumber
 
 @Composable
@@ -37,7 +37,7 @@ fun TargetSheet(name: String, dial: ShownDial, turnOff: ShownButton?, presses: P
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
 
     val enter = {
-        when (val read = readNumber(dial.scale, typed)) {
+        when (val read = readSetting(dial, typed)) {
             is TypedNumber.Misfit -> problem = read.words
 
             is TypedNumber.Fits -> {

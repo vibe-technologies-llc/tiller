@@ -69,4 +69,24 @@ impl View<'_> {
             scale,
         }
     }
+
+    pub fn target_dial(&self, id: &str, dial: &Dial) -> ShownDial {
+        let degrees = self.session.units().degrees;
+        let control = PrinterControl::target(id);
+
+        let value = degrees.of_a_target(self.desk.shown(&control, dial.value));
+        let range = degrees.scale(dial.scale);
+        let scale = ShownScale::from_parts(range, degrees.sign());
+
+        ShownDial {
+            shown: scale.show(value, range),
+            refused: self.refusal(&control.turned_to(dial.value)),
+            control: PrinterControl::Target {
+                id: id.to_owned(),
+                degrees: degrees.into(),
+            },
+            value,
+            scale,
+        }
+    }
 }

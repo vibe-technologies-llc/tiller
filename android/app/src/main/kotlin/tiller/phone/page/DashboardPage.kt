@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -17,6 +18,7 @@ import tiller.phone.page.card.MacrosCard
 import tiller.phone.page.card.MoveCard
 import tiller.phone.page.card.OutputsCard
 import tiller.phone.page.card.PrintCard
+import tiller.phone.page.card.SpoolCard
 import tiller.phone.page.card.TemperaturesCard
 import tiller.phone.part.SideBySide
 import tiller.phone.printer.Line
@@ -26,6 +28,8 @@ import uniffi.tiller_mobile.ShownDashboardCard
 @Composable
 fun DashboardPage(line: Line, isWide: Boolean) {
     val dashboard = line.showing.dashboard
+
+    LaunchedEffect(line) { line.ask(line.printer::readSpools) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         SideBySide(if (isWide) dashboard.first.size else null, 16.dp) {
@@ -47,6 +51,6 @@ private fun TheCard(card: ShownDashboardCard, line: Line) {
         PrinterCard.TEMPERATURES -> TemperaturesCard(card.title, line)
         PrinterCard.MOVES -> MoveCard(card.title, line)
         PrinterCard.MACROS -> MacrosCard(card.title, line)
-        PrinterCard.SPOOL -> Unit
+        PrinterCard.SPOOL -> SpoolCard(line)
     }
 }

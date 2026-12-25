@@ -143,6 +143,50 @@ struct PrinterTests {
         #expect(again.kept.open == nil)
     }
 
+    @Test func `a target typed in fahrenheit heats in celsius and a light keeps each channel asked`() async throws {
+        let bench = try await Bench()
+
+        defer { bench.end() }
+
+        let desk = try await bench.deskAtThePrinter()
+        let line = try #require(desk.line)
+        let bed = { line.showing.temperatures.heaters.first { $0.id == "heater_bed" } }
+
+        try await until("the units") { !line.showing.settings.units.isEmpty && line.showing.settings.refused == nil }
+
+        line.presses.press(line.showing.settings.units[0].choices[1].choose.action)
+
+        try await until("fahrenheit") { bed()?.dial?.scale.unit == "°F" }
+
+        let dial = try #require(bed()?.dial)
+
+        #expect(try readSetting(dial: dial, text: "0") == .fits(value: 0))
+        #expect(try readSetting(dial: dial, text: "140") == .fits(value: 140))
+
+        line.presses.press(.tune(control: dial.control, value: 140))
+
+        try await until("the target") { bed()?.target == "140 °F" }
+
+        try await until("the light") { !line.showing.outputs.lights.isEmpty }
+
+        let light = line.showing.outputs.lights[0]
+
+        for (channel, percent) in [(light.channels[0].channel, 100.0), (light.channels[1].channel, 50.0)] {
+            let action = try #require(try line.printer.lightWith(id: light.id, channel: channel, percent: percent))
+            var isAnswered = false
+
+            line.presses.press(action) { isAnswered = true }
+
+            try await until("the answer") { isAnswered }
+        }
+
+        try await until("both channels") {
+            line.showing.outputs.lights[0].channels.prefix(2).map(\.value) == [100, 50]
+        }
+
+        #expect(line.showing.spool == nil)
+    }
+
     private func printing(at bench: Bench) async throws -> Line {
         let desk = try await bench.deskAtThePrinter()
         let line = try #require(desk.line)

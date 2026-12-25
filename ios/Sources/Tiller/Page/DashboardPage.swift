@@ -18,6 +18,7 @@ struct DashboardPage: View {
             .padding(16)
         }
         .scrollDismissesKeyboard(.interactively)
+        .onAppear { line.ask { $0.readSpools() } }
     }
 }
 
@@ -35,7 +36,7 @@ private struct TheCard: View {
         case .temperatures: TemperaturesCard(title: card.title, line: line)
         case .moves: MoveCard(title: card.title, line: line)
         case .macros: MacrosCard(title: card.title, line: line)
-        case .spool: EmptyView()
+        case .spool: SpoolCard(line: line)
         }
     }
 }

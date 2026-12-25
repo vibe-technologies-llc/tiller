@@ -83,18 +83,24 @@ impl ShownCurves {
             levels: marks(chart.levels),
             moments: marks(chart.moments),
             spoken,
-            traces: SensorRow::all(view.session)
-                .into_iter()
-                .filter_map(|row| {
-                    Some(ShownTrace {
-                        key: row.key,
-                        width: SensorRow::TRACE.width,
-                        height: SensorRow::TRACE.height,
-                        strokes: points(row.trace?.strokes),
-                    })
-                })
-                .collect(),
+            traces: ShownTrace::all(view),
         }
+    }
+}
+
+impl ShownTrace {
+    pub(crate) fn all(view: &View) -> Vec<Self> {
+        SensorRow::all(view.session)
+            .into_iter()
+            .filter_map(|row| {
+                Some(Self {
+                    key: row.key,
+                    width: SensorRow::TRACE.width,
+                    height: SensorRow::TRACE.height,
+                    strokes: points(row.trace?.strokes),
+                })
+            })
+            .collect()
     }
 }
 

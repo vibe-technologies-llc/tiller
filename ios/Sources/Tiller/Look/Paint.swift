@@ -56,7 +56,7 @@ struct Paint {
 }
 
 extension Color {
-    fileprivate init(css: String) {
+    init(css: String) {
         let number = UInt32(css.dropFirst(), radix: 16) ?? 0
         let part = { (shift: UInt32) in Double(number >> shift & 0xff) / 255 }
 

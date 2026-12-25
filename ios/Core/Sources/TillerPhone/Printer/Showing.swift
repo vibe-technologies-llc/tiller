@@ -26,6 +26,8 @@ public final class Showing {
     public private(set) var printDetails: ShownPrintDetails?
     public private(set) var cameras: ShownCameras
     public private(set) var settings: ShownSettings
+    public private(set) var spool: ShownSpoolCard?
+    public private(set) var spoolChoices: ShownSpoolChoices?
     public private(set) var curvesDrawnAnew = 0
 
     private let wire: LetGoOn<PrinterConnection>
@@ -53,6 +55,8 @@ public final class Showing {
         printDetails = printer.printDetails()
         cameras = printer.cameras()
         settings = printer.settings()
+        spool = printer.spoolCard()
+        spoolChoices = printer.spoolChoices()
     }
 
     public func showMoreFiles() {
@@ -107,8 +111,11 @@ public final class Showing {
         case .cameras: cameras = printer.cameras()
         case .settings: settings = printer.settings()
         case .temperatureCurves: curvesDrawnAnew += 1
+        case .spools:
+            spool = printer.spoolCard()
+            spoolChoices = printer.spoolChoices()
 
-        case .likeness, .credential, .questions, .bedMesh, .viewer, .timelapse, .machine, .spools,
+        case .likeness, .credential, .questions, .bedMesh, .viewer, .timelapse, .machine,
             .receivers, .users, .picture:
             break
         }

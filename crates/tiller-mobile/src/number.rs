@@ -1,6 +1,8 @@
 use tiller_client::{Dial, Scale};
 
-use crate::MobileError;
+use crate::{MobileError, PrinterControl, ShownDial};
+
+const OFF: &str = "0";
 
 #[derive(Clone, Debug, PartialEq, uniffi::Record)]
 pub struct ShownScale {
@@ -93,6 +95,15 @@ pub fn read_number(scale: ShownScale, text: String) -> Result<TypedNumber, Mobil
             words: scale.explain(misfit),
         },
     })
+}
+
+#[uniffi::export]
+pub fn read_setting(dial: ShownDial, text: String) -> Result<TypedNumber, MobileError> {
+    if matches!(dial.control, PrinterControl::Target { .. }) && text.trim() == OFF {
+        return Ok(TypedNumber::Fits { value: 0.0 });
+    }
+
+    read_number(dial.scale, text)
 }
 
 #[uniffi::export]

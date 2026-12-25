@@ -58,7 +58,7 @@ struct TargetSheet: View {
     }
 
     private func enter() {
-        switch try? readNumber(scale: target.dial.scale, text: typed) {
+        switch try? readSetting(dial: target.dial, text: typed) {
         case .fits(let value):
             presses.press(.tune(control: target.dial.control, value: value))
             finish()

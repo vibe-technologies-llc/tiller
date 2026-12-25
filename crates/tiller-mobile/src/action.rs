@@ -9,7 +9,7 @@ mod spools;
 
 use std::sync::Arc;
 
-use tiller_client::{Action, Axis, Channel, Homing, LightColor, MacroArgument, Session};
+use tiller_client::{Action, Axis, Channel, Degrees, Homing, LightColor, MacroArgument, Session};
 
 pub(crate) use self::files::file_path;
 pub use self::{
@@ -127,12 +127,18 @@ pub enum PrinterAction {
 
 #[derive(Clone, Debug, Hash, PartialEq, Eq, uniffi::Enum)]
 pub enum PrinterControl {
-    Target { id: String },
+    Target { id: String, degrees: PrinterDegrees },
     Fan { id: String },
     Pin { id: String },
     Speed,
     Flow,
     ZOffset,
+}
+
+#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq, uniffi::Enum)]
+pub enum PrinterDegrees {
+    Celsius,
+    Fahrenheit,
 }
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq, uniffi::Enum)]
@@ -213,6 +219,14 @@ impl PrinterAction {
 
     pub(crate) fn tuned(&self) -> Option<(PrinterControl, f64)> {
         match self {
+            Self::Tune {
+                control: PrinterControl::Target { id, degrees },
+                value,
+            } => Some((
+                PrinterControl::target(id),
+                Degrees::from(*degrees).celsius_of_a_target(*value),
+            )),
+
             Self::Tune { control, value } => Some((control.clone(), *value)),
             _ => None,
         }
@@ -220,11 +234,18 @@ impl PrinterAction {
 }
 
 impl PrinterControl {
+    pub(crate) fn target(id: &str) -> Self {
+        Self::Target {
+            id: id.to_owned(),
+            degrees: PrinterDegrees::Celsius,
+        }
+    }
+
     pub(crate) fn turned_to(&self, value: f64) -> Action {
         match self {
-            Self::Target { id } => Action::SetTemperature {
+            Self::Target { id, degrees } => Action::SetTemperature {
                 object: id.clone(),
-                celsius: value,
+                celsius: Degrees::from(*degrees).celsius_of_a_target(value),
             },
 
             Self::Fan { id } => Action::SetFan {
@@ -322,7 +343,7 @@ impl From<Action> for PrinterAction {
             Action::EmergencyStop => Self::EmergencyStop,
 
             Action::SetTemperature { object, celsius } => {
-                PrinterControl::Target { id: object }.to(celsius)
+                PrinterControl::target(&object).to(celsius)
             }
 
             Action::SetFan { object, speed } => {
@@ -409,6 +430,24 @@ impl From<Action> for PrinterAction {
     }
 }
 
+impl From<PrinterDegrees> for Degrees {
+    fn from(degrees: PrinterDegrees) -> Self {
+        match degrees {
+            PrinterDegrees::Celsius => Self::Celsius,
+            PrinterDegrees::Fahrenheit => Self::Fahrenheit,
+        }
+    }
+}
+
+impl From<Degrees> for PrinterDegrees {
+    fn from(degrees: Degrees) -> Self {
+        match degrees {
+            Degrees::Celsius => Self::Celsius,
+            Degrees::Fahrenheit => Self::Fahrenheit,
+        }
+    }
+}
+
 impl From<PrinterAxis> for Axis {
     fn from(axis: PrinterAxis) -> Self {
         match axis {
@@ -480,7 +519,7 @@ mod tests {
 
     fn with_numbers(number: f64) -> Vec<PrinterAction> {
         let controls = [
-            PrinterControl::Target { id: "bed".into() },
+            PrinterControl::target("bed"),
             PrinterControl::Fan { id: "fan".into() },
             PrinterControl::Pin { id: "pin".into() },
             PrinterControl::Speed,
@@ -662,6 +701,34 @@ mod tests {
 
             assert!(!format!("{carried:?}").contains("hunter"));
             assert_eq!(carried.into_action(&session).unwrap(), action);
+        }
+    }
+
+    #[test]
+    fn a_target_in_fahrenheit_is_held_and_sent_in_celsius_and_nought_is_off() {
+        let in_fahrenheit = |value| PrinterAction::Tune {
+            control: PrinterControl::Target {
+                id: "bed".into(),
+                degrees: PrinterDegrees::Fahrenheit,
+            },
+            value,
+        };
+
+        for (typed, celsius) in [(140.0, 60.0), (32.0, 0.0), (0.0, 0.0)] {
+            let session = Session::new(SessionOptions::new("tiller", "1", ClientKind::Mobile));
+            let action = in_fahrenheit(typed);
+
+            assert_eq!(
+                action.tuned(),
+                Some((PrinterControl::target("bed"), celsius))
+            );
+            assert_eq!(
+                action.into_action(&session).unwrap(),
+                Action::SetTemperature {
+                    object: "bed".into(),
+                    celsius
+                }
+            );
         }
     }
 

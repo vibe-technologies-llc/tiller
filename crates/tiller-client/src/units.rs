@@ -79,6 +79,22 @@ impl Degrees {
         }
     }
 
+    pub fn of_a_target(self, celsius: f64) -> f64 {
+        if celsius <= 0.0 {
+            0.0
+        } else {
+            self.of(celsius)
+        }
+    }
+
+    pub fn celsius_of_a_target(self, shown: f64) -> f64 {
+        if shown == 0.0 {
+            0.0
+        } else {
+            self.to_celsius(shown)
+        }
+    }
+
     pub fn temperature(self, celsius: Option<f64>) -> String {
         format::with_unit(celsius.map(|celsius| self.of(celsius)), 1, self.sign())
     }
@@ -100,7 +116,7 @@ impl Degrees {
             .map(|shown| self.to_celsius(shown).clamp(scale.lowest, scale.highest))
     }
 
-    pub(crate) fn scale(self, celsius: Scale) -> Scale {
+    pub fn scale(self, celsius: Scale) -> Scale {
         match self {
             Self::Celsius => celsius,
 

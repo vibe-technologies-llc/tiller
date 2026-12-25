@@ -17,6 +17,7 @@
     <string name="change_printer">Change %1$s</string>
     <string name="choose_authority">Choose authority…</string>
     <string name="clear">Clear</string>
+    <string name="colours_of">%1$s of %2$s</string>
     <string name="command_example">G-code or a macro</string>
     <string name="create">Create</string>
     <string name="dismiss">Dismiss</string>

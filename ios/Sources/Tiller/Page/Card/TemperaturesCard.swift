@@ -30,9 +30,7 @@ struct TemperaturesCard: View {
                 }
             }
 
-            ForEach(temperatures.others, id: \.key) { other in
-                Reading(name: other.name, value: other.value) {}
-            }
+            SensorRows(line: line, rows: temperatures.others)
 
             Curves(line: line)
 
@@ -57,6 +55,90 @@ struct TemperaturesCard: View {
         } else {
             nil
         }
+    }
+}
+
+private struct SensorRows: View {
+    let line: Line
+    let rows: [ShownSensorRow]
+
+    var body: some View {
+        if !rows.isEmpty {
+            let traces = tracesNow
+
+            ForEach(rows, id: \.key) { row in
+                SensorRowView(row: row, trace: traces[row.key])
+            }
+        }
+    }
+
+    private var tracesNow: [String: ShownTrace] {
+        _ = line.showing.curvesDrawnAnew
+
+        return Dictionary(line.printer.sensorTraces().map { ($0.key, $0) }) { $1 }
+    }
+}
+
+private struct SensorRowView: View {
+    let row: ShownSensorRow
+    let trace: ShownTrace?
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                names
+                Spacer(minLength: 0)
+                reading
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                names
+                reading.frame(maxWidth: .infinity, alignment: .trailing)
+            }
+        }
+        .frame(minHeight: 44)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(row.spoken ?? "\(row.name), \(row.value)")
+    }
+
+    private var names: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(row.name)
+
+            if let range = row.range {
+                Quiet(range)
+            }
+        }
+    }
+
+    private var reading: some View {
+        HStack(spacing: 12) {
+            if let trace {
+                Spark(trace: trace)
+            }
+
+            Text(row.value).font(.figures)
+        }
+    }
+}
+
+private struct Spark: View {
+    let trace: ShownTrace
+
+    @Environment(\.paint) private var paint
+
+    var body: some View {
+        Canvas { canvas, size in
+            let across = size.width / trace.width
+            let down = size.height / trace.height
+
+            for stroke in trace.strokes {
+                let points = stroke.map { CGPoint(x: $0.across * across, y: $0.down * down) }
+
+                canvas.stroke(Path { $0.addLines(points) }, with: .color(paint.muted), lineWidth: 1.5)
+            }
+        }
+        .frame(width: 72, height: 24)
     }
 }
 

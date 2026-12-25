@@ -231,7 +231,7 @@ impl ShownLight {
             is_old,
             brightness: color.brightness() * PERCENT,
             shares: Channel::ALL.map(|channel| color.of(channel) * PERCENT),
-            glow: glow(color),
+            glow: color.glow(),
         }
     }
 
@@ -266,7 +266,7 @@ impl Tint {
     }
 
     pub fn glow(self) -> [u8; 3] {
-        glow(self.color(false)).unwrap_or_default()
+        self.color(false).glow().unwrap_or_default()
     }
 
     pub(crate) fn color(self, has_white: bool) -> LightColor {
@@ -284,10 +284,12 @@ impl Tint {
     }
 }
 
-#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-fn glow(color: LightColor) -> Option<[u8; 3]> {
-    let mixed = [color.red, color.green, color.blue].map(|share| share + color.white);
-    let full = mixed.into_iter().fold(0.0, f64::max);
+impl LightColor {
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    pub fn glow(self) -> Option<[u8; 3]> {
+        let mixed = [self.red, self.green, self.blue].map(|share| share + self.white);
+        let full = mixed.into_iter().fold(0.0, f64::max);
 
-    (full > 0.0).then(|| mixed.map(|share| (share / full * FULL_BYTE).round() as u8))
+        (full > 0.0).then(|| mixed.map(|share| (share / full * FULL_BYTE).round() as u8))
+    }
 }

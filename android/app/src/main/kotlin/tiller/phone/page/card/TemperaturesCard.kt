@@ -1,5 +1,6 @@
 package tiller.phone.page.card
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -7,16 +8,23 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import tiller.phone.R
@@ -28,6 +36,8 @@ import tiller.phone.printer.Line
 import tiller.phone.theme.Figures
 import tiller.phone.theme.LocalPaint
 import uniffi.tiller_mobile.ShownDial
+import uniffi.tiller_mobile.ShownSensorRow
+import uniffi.tiller_mobile.ShownTrace
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -49,7 +59,7 @@ fun TemperaturesCard(title: String, line: Line) {
                 isSetting = sensor.id
             }
         }
-        temperatures.others.forEach { Reading(it.name, it.value, paint.text) }
+        SensorRows(line, temperatures.others)
 
         Curves(line)
 
@@ -67,6 +77,62 @@ fun TemperaturesCard(title: String, line: Line) {
 
     if (name != null && dial != null) {
         TargetSheet(name, dial, heater?.turnOff, line.presses) { isSetting = null }
+    }
+}
+
+@Composable
+private fun SensorRows(line: Line, rows: List<ShownSensorRow>) {
+    if (rows.isEmpty()) return
+
+    val traces =
+        remember(line, line.showing.curvesDrawnAnew) { line.printer.sensorTraces().associateBy(ShownTrace::key) }
+
+    rows.forEach { SensorRow(it, traces[it.key]) }
+}
+
+@Composable
+private fun SensorRow(row: ShownSensorRow, trace: ShownTrace?) {
+    val paint = LocalPaint.current
+
+    FlowRow(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.Center,
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.padding(end = 12.dp)) {
+            Text(row.name)
+            row.range?.let { Quiet(it) }
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (trace != null) {
+                Spark(trace, row.spoken.orEmpty())
+            }
+
+            Text(row.value, color = paint.text, style = MaterialTheme.typography.bodyLarge.merge(Figures))
+        }
+    }
+}
+
+@Composable
+private fun Spark(trace: ShownTrace, spoken: String) {
+    val ink = LocalPaint.current.muted
+
+    Canvas(Modifier.size(72.dp, 24.dp).semantics { contentDescription = spoken }) {
+        val across = size.width / trace.width.toFloat()
+        val down = size.height / trace.height.toFloat()
+
+        trace.strokes.forEach { stroke ->
+            val path = Path()
+
+            stroke.forEachIndexed { index, point ->
+                val (x, y) = point.across.toFloat() * across to point.down.toFloat() * down
+
+                if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
+            drawPath(path, ink, style = Stroke(1.5.dp.toPx()))
+        }
     }
 }
 

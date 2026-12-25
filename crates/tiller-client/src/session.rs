@@ -330,7 +330,7 @@ impl Session {
         })
     }
 
-    pub(crate) fn light_as_asked(&self, object: &str) -> Option<&Light> {
+    pub fn light_as_asked(&self, object: &str) -> Option<&Light> {
         self.lights_asked
             .get(object)
             .or_else(|| self.printer.light(object))

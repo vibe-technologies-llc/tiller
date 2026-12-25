@@ -187,6 +187,13 @@ fn a_sensor_beside_klipper_is_read_with_its_values_and_units() {
             .iter()
             .any(|trace| trace.key == humidity.key && !trace.strokes.is_empty())
     });
+
+    assert!(
+        printer
+            .sensor_traces()
+            .iter()
+            .any(|trace| trace.key == humidity.key && !trace.strokes.is_empty())
+    );
 }
 
 fn sets_up(printer: &PrinterConnection) {

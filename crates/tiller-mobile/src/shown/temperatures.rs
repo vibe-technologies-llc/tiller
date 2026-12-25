@@ -1,4 +1,4 @@
-use tiller_client::{Action, Heater, Sensor, SensorRow, format};
+use tiller_client::{Action, Degrees, Heater, Sensor, SensorRow, format};
 
 use crate::{PrinterControl, ShownButton, ShownDial, connection::View};
 
@@ -75,17 +75,20 @@ impl ShownTemperatures {
 
 impl ShownHeater {
     fn of(view: &View, heater: &Heater) -> Self {
-        let control = target_of(&heater.object);
+        let degrees = view.session.units().degrees;
+        let control = PrinterControl::target(&heater.object);
 
         Self {
             id: heater.object.clone(),
             name: heater.name.clone(),
-            temperature: format::temperature(Some(heater.temperature)),
-            target: format::target(Some(view.desk.shown(&control, heater.target))),
+            temperature: degrees.temperature(Some(heater.temperature)),
+            target: degrees.target(Some(view.desk.shown(&control, heater.target))),
             is_on: heater.is_on(),
             power_fraction: heater.power,
             power: format::percentage(heater.power),
-            dial: heater.dial().map(|dial| view.dial(control, &dial)),
+            dial: heater
+                .dial()
+                .map(|dial| view.target_dial(&heater.object, &dial)),
             turn_off: view.button(Action::SetTemperature {
                 object: heater.object.clone(),
                 celsius: 0.0,
@@ -96,19 +99,24 @@ impl ShownHeater {
 
 impl ShownSensor {
     fn of(view: &View, sensor: &Sensor) -> Self {
-        let control = target_of(&sensor.object);
-        let seen = |celsius: Option<f64>| celsius.map(|celsius| format::temperature(Some(celsius)));
+        let degrees = view.session.units().degrees;
+        let control = PrinterControl::target(&sensor.object);
+        let seen = |celsius: Option<f64>| {
+            celsius.map(|celsius| Degrees::temperature(degrees, Some(celsius)))
+        };
 
         Self {
             id: sensor.object.clone(),
             name: sensor.name.clone(),
-            temperature: format::temperature(sensor.temperature),
+            temperature: degrees.temperature(sensor.temperature),
             target: sensor
                 .target
-                .map(|target| format::target(Some(view.desk.shown(&control, target)))),
+                .map(|target| degrees.target(Some(view.desk.shown(&control, target)))),
             lowest_seen: seen(sensor.lowest_seen),
             highest_seen: seen(sensor.highest_seen),
-            dial: sensor.dial().map(|dial| view.dial(control, &dial)),
+            dial: sensor
+                .dial()
+                .map(|dial| view.target_dial(&sensor.object, &dial)),
         }
     }
 }
@@ -128,11 +136,5 @@ impl From<SensorRow> for ShownSensorRow {
             range,
             spoken,
         }
-    }
-}
-
-fn target_of(object: &str) -> PrinterControl {
-    PrinterControl::Target {
-        id: object.to_owned(),
     }
 }

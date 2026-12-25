@@ -87,8 +87,10 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
   and the teller nothing to compare.
 - **Spools are asked for like a page** (`read_spools`, `PrinterArea::Spools`): `spool_card`, and after `open_the_spool_list`
   `spool_choices`, whose search lives in the connection so a new link opens the list again. Both are `None` without Spoolman.
+  The dashboard reads them when it appears, and a row of its sheet is pressed like any action, question included.
 - **Sensors beside Klipper are rows of `temperatures()`** (`others`), so the dashboard's area is named only when a value, a name
-  or a range differs. Their spark lines move with time and are in `temperature_curves().traces`, by the row's `key`.
+  or a range differs. Their spark lines move with time and are in `temperature_curves().traces`, by the row's `key`;
+  `sensor_traces()` gives them without drawing the charts.
 - **Notices are asked for with `read_receivers`** (`PrinterArea::Receivers`, not `Notices`, which are the toasts).
   The `shown()` of `PrinterReceiverForm` carries no typed text at all.
 - **The code of a receiver is read by `receiver_code`** until `forget_the_code`, which every way of closing it calls;
@@ -157,6 +159,12 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
   the session has to tell by itself (`Changes::told`), such as that the API key may have changed.
 - **Shares cross as percent**, as they are shown; `PrinterControl` says what is tuned. A number that is not finite is
   an error before it reaches the session.
+- **Temperatures cross in the owner's unit and are turned back here.** A target's dial has its value, scale and sign in that
+  unit, and `PrinterControl::Target` carries the unit it was shown in (`PrinterDegrees`), so a change of setting cannot
+  reread a number. The desk holds and Klipper gets Celsius. A shown 0 is off in either unit. What is typed into such a dial
+  is read with `read_setting`, since its scale alone starts above 0 in Fahrenheit.
+- **A light's colour is set one channel at a time**: `ShownLight::channels` are the sliders, and `light_with` gives the action
+  that keeps the other channels of the whole chain. `leds` is what each one glows, `None` for a dark one.
 - **`PrinterCredential` is opaque.** It goes in and is never read back. `NotAnAddress` does not repeat what was typed,
   which may hold a password.
 - **`likeness` is a text the app keeps beside the address** and hands to the next `PrinterConnection`, told by `PrinterArea::Likeness`. Keep the whole JSON, including the optional `public_key`. Without it

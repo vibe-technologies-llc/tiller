@@ -1,6 +1,6 @@
 use tiller_mobile::{
-    Pressed, PrinterAction, PrinterArea, PrinterConnection, PrinterControl, ShownPrint,
-    ShownQuestion, ShownTone,
+    Pressed, PrinterAction, PrinterArea, PrinterConnection, PrinterControl, PrinterDegrees,
+    ShownPrint, ShownQuestion, ShownTone,
 };
 
 use crate::bench::{Bench, Phone};
@@ -17,7 +17,10 @@ fn a_long_print() -> String {
 
 fn bed_to(celsius: f64) -> PrinterAction {
     PrinterAction::Tune {
-        control: PrinterControl::Target { id: BED.to_owned() },
+        control: PrinterControl::Target {
+            id: BED.to_owned(),
+            degrees: PrinterDegrees::Celsius,
+        },
         value: celsius,
     }
 }

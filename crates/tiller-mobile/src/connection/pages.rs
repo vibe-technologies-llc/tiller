@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use tiller_client::{
-    Day, FileSearch, Look, NetworkCameraForm, Onlooker, PresetForm, PresetRow, PriceForm,
+    Day, FileSearch, Lamp, Look, NetworkCameraForm, Onlooker, PresetForm, PresetRow, PriceForm,
     ReceiverForm, ReceiverRow, Session, ShownThemes, SigningWay, Span, SpoolPicker, ThemeForm,
     ThemeRow, Unfilled,
 };
@@ -25,11 +25,12 @@ use super::{
     },
 };
 use crate::{
-    MobileError, Pressed, PrinterArea, PrinterSpan, PrinterUserForm, ShownArranging,
-    ShownCameraSettings, ShownCameras, ShownCurves, ShownFiles, ShownHistory, ShownMachine,
-    ShownMesh, ShownPrintDetails, ShownQueue, ShownReceiverCode, ShownReceiversCard, ShownSettings,
-    ShownSignIn, ShownSpoolCard, ShownSpoolChoices, ShownStatistics, ShownTimelapse, ShownUsers,
-    ShownViewerPage, ZoneChange, action::file_path, shown::plot, zone::Zone,
+    MobileError, Pressed, PrinterAction, PrinterArea, PrinterSpan, PrinterUserForm, ShownArranging,
+    ShownCameraSettings, ShownCameras, ShownChannel, ShownCurves, ShownFiles, ShownHistory,
+    ShownMachine, ShownMesh, ShownPrintDetails, ShownQueue, ShownReceiverCode, ShownReceiversCard,
+    ShownSettings, ShownSignIn, ShownSpoolCard, ShownSpoolChoices, ShownStatistics, ShownTimelapse,
+    ShownTrace, ShownUsers, ShownViewerPage, ZoneChange, action::file_path, shown::plot,
+    zone::Zone,
 };
 
 #[uniffi::export]
@@ -518,6 +519,32 @@ impl PrinterConnection {
     pub fn read_temperature_curves(&self) {
         self.core
             .wish(PrinterArea::TemperatureCurves, |_| {}, |_| {});
+    }
+
+    pub fn sensor_traces(&self) -> Vec<ShownTrace> {
+        self.core.look(ShownTrace::all)
+    }
+
+    pub fn light_with(
+        &self,
+        id: String,
+        channel: ShownChannel,
+        percent: f64,
+    ) -> Result<Option<PrinterAction>, MobileError> {
+        if !percent.is_finite() {
+            return Err(MobileError::NotANumber);
+        }
+
+        Ok(self.core.look(|view| {
+            let lamp = Lamp::all(view.session)
+                .into_iter()
+                .find(|lamp| lamp.object == id)?;
+
+            Some(
+                lamp.with(view.session, None, channel.into(), percent)
+                    .into(),
+            )
+        }))
     }
 
     pub fn temperature_curves(

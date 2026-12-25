@@ -68,7 +68,10 @@ pub use self::{
     movement::{ShownAxis, ShownMovement},
     notice::ShownNotice,
     offered_presets::{ShownOfferedPreset, ShownOfferedPresets},
-    outputs::{ShownChannel, ShownFan, ShownFilamentSensor, ShownLight, ShownOutputs, ShownPin},
+    outputs::{
+        ShownChannel, ShownFan, ShownFilamentSensor, ShownLight, ShownLightChannel, ShownOutputs,
+        ShownPin,
+    },
     own_tests::{ShownOwnTest, ShownOwnTestForm, ShownOwnTests},
     page::{ShownPage, pages},
     picture::{PrinterPictureArea, PrinterViewerColours, ShownViewerPicture},

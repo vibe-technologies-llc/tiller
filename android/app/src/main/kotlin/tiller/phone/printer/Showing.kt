@@ -72,6 +72,12 @@ class Showing(private val printer: PrinterConnectionInterface) {
     var printsWanted = PRINTS_AT_A_TIME
         private set
 
+    var spool by mutableStateOf(printer.spoolCard())
+        private set
+
+    var spoolChoices by mutableStateOf(printer.spoolChoices())
+        private set
+
     var curvesDrawnAnew by mutableIntStateOf(0)
         private set
 
@@ -129,6 +135,10 @@ class Showing(private val printer: PrinterConnectionInterface) {
                 printDetails = printer.printDetails()
             }
             PrinterArea.TEMPERATURE_CURVES -> curvesDrawnAnew += 1
+            PrinterArea.SPOOLS -> {
+                spool = printer.spoolCard()
+                spoolChoices = printer.spoolChoices()
+            }
 
             PrinterArea.LIKENESS,
             PrinterArea.CREDENTIAL,
@@ -137,7 +147,6 @@ class Showing(private val printer: PrinterConnectionInterface) {
             PrinterArea.VIEWER,
             PrinterArea.TIMELAPSE,
             PrinterArea.MACHINE,
-            PrinterArea.SPOOLS,
             PrinterArea.RECEIVERS,
             PrinterArea.USERS,
             PrinterArea.PICTURE -> Unit
