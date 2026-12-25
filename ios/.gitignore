@@ -1,0 +1,10 @@
+.build/
+.bsp/
+.swiftpm/
+Built/
+xtool/
+xtool.yml
+Package.resolved
+*.ipa
+*.mobileprovision
+*.p12

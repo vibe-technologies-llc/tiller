@@ -1,0 +1,52 @@
+import SwiftUI
+import TillerPhone
+
+enum Glyph: String {
+    case dashboard = "speedometer"
+    case files = "folder"
+    case console = "terminal"
+    case cameras = "video"
+    case printer = "cube"
+    case file = "doc"
+    case more = "ellipsis.circle"
+    case newFolder = "folder.badge.plus"
+    case close = "xmark"
+    case stop = "xmark.octagon"
+    case down = "chevron.down"
+    case key = "key"
+    case unplugged = "wifi.slash"
+    case waiting = "hourglass"
+    case restart = "arrow.clockwise"
+    case warning = "exclamationmark.triangle"
+
+    init(ofTrouble name: String) {
+        switch name {
+        case "unplugged": self = .unplugged
+        case "waiting": self = .waiting
+        case "restart": self = .restart
+        case "key": self = .key
+        default: self = .warning
+        }
+    }
+
+    init(of page: PageHere) {
+        switch page {
+        case .dashboard: self = .dashboard
+        case .files: self = .files
+        case .console: self = .console
+        case .cameras: self = .cameras
+        }
+    }
+}
+
+struct GlyphView: View {
+    let glyph: Glyph
+
+    init(_ glyph: Glyph) {
+        self.glyph = glyph
+    }
+
+    var body: some View {
+        Image(systemName: glyph.rawValue).accessibilityHidden(true)
+    }
+}

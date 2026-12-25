@@ -1,0 +1,83 @@
+import Observation
+import TillerMobile
+
+@MainActor
+@Observable
+public final class Showing {
+    private static let linesOfTheConsole: UInt32 = 500
+    private static let filesAtATime: UInt32 = 60
+    private static let changedByAPress: [PrinterArea] = [.print, .temperatures, .movement, .outputs, .notices]
+
+    public private(set) var standing: ShownStanding
+    public private(set) var signIn: ShownSignIn
+    public private(set) var dashboard: ShownDashboard
+    public private(set) var job: ShownJobCard
+    public private(set) var temperatures: ShownTemperatures
+    public private(set) var movement: ShownMovement
+    public private(set) var outputs: ShownOutputs
+    public private(set) var macros: [ShownMacro]
+    public private(set) var notices: [ShownNotice]
+    public private(set) var console: ShownConsole
+    public private(set) var files: ShownFiles?
+    public private(set) var cameras: ShownCameras
+    public private(set) var settings: ShownSettings
+    public private(set) var curvesDrawnAnew = 0
+
+    private let wire: LetGoOn<PrinterConnection>
+    private var filesWanted = filesAtATime
+
+    init(_ wire: LetGoOn<PrinterConnection>) {
+        let printer = wire.held
+
+        self.wire = wire
+        standing = printer.standing()
+        signIn = printer.signingIn()
+        dashboard = printer.dashboard()
+        job = printer.job()
+        temperatures = printer.temperatures()
+        movement = printer.movement()
+        outputs = printer.outputs()
+        macros = printer.macros()
+        notices = printer.notices()
+        console = printer.console(newest: Self.linesOfTheConsole)
+        files = printer.files(first: 0, count: Self.filesAtATime)
+        cameras = printer.cameras()
+        settings = printer.settings()
+    }
+
+    public func showMoreFiles() {
+        if let files, filesWanted < files.total {
+            filesWanted += Self.filesAtATime
+            read(.files)
+        }
+    }
+
+    func readWhatIsPressed() {
+        Self.changedByAPress.forEach(read)
+    }
+
+    func read(_ area: PrinterArea) {
+        let printer = wire.held
+
+        switch area {
+        case .standing: standing = printer.standing()
+        case .signIn: signIn = printer.signingIn()
+        case .dashboard: dashboard = printer.dashboard()
+        case .print: job = printer.job()
+        case .temperatures: temperatures = printer.temperatures()
+        case .movement: movement = printer.movement()
+        case .outputs: outputs = printer.outputs()
+        case .macros: macros = printer.macros()
+        case .notices: notices = printer.notices()
+        case .console: console = printer.console(newest: Self.linesOfTheConsole)
+        case .files: files = printer.files(first: 0, count: filesWanted)
+        case .cameras: cameras = printer.cameras()
+        case .settings: settings = printer.settings()
+        case .temperatureCurves: curvesDrawnAnew += 1
+
+        case .likeness, .credential, .questions, .queue, .history, .bedMesh, .viewer, .timelapse, .machine, .spools,
+            .receivers, .users, .picture:
+            break
+        }
+    }
+}

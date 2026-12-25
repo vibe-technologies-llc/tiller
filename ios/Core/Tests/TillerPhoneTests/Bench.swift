@@ -1,0 +1,115 @@
+import Foundation
+import Testing
+
+@testable import TillerPhone
+
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
+
+enum BenchFault: Error {
+    case programsUnknown
+    case noPort
+}
+
+@MainActor
+final class Bench {
+    let address: String
+    let folder: URL
+
+    private static let untilTheTestIsOver = """
+        "$1/tiller-sim" --socket "$2/klippy.sock" --gcodes "$2/data/gcodes" --speed 20 &
+        "$1/tillerd" --config "$2/tiller.toml" &
+        read -r _
+        kill -KILL $(jobs -p)
+        """
+
+    private let programs = Process()
+    private let isUnderWay = Pipe()
+
+    init() async throws {
+        guard let built = ProcessInfo.processInfo.environment["TILLER_PROGRAMS"] else { throw BenchFault.programsUnknown }
+
+        let folder = try aFolderOfItsOwn()
+        let gcodes = folder.appendingPathComponent("data/gcodes")
+        let configuration = folder.appendingPathComponent("tiller.toml")
+        let port = try aFreePort()
+
+        try FileManager.default.createDirectory(at: gcodes, withIntermediateDirectories: true)
+        try Data(
+            """
+            [server]
+            address = "127.0.0.1"
+            port = \(port)
+            announce = false
+
+            [klippy]
+            socket = "\(folder.path)/klippy.sock"
+
+            [files]
+            data = "\(folder.path)/data"
+            klipper = "\(folder.path)/klipper"
+
+            [updates]
+            system_packages = false
+            """.utf8
+        ).write(to: configuration)
+
+        self.folder = folder
+        address = "127.0.0.1:\(port)"
+
+        programs.executableURL = URL(fileURLWithPath: "/bin/sh")
+        programs.arguments = ["-c", Self.untilTheTestIsOver, "sh", built, folder.path]
+        programs.standardInput = isUnderWay
+        programs.standardOutput = FileHandle.nullDevice
+        programs.standardError = FileHandle.nullDevice
+        try programs.run()
+
+        let server = try #require(URL(string: "http://\(address)/server/info"))
+
+        try await until("tillerd") { (try? Data(contentsOf: server)) != nil }
+    }
+
+    func write(_ name: String, _ gcode: String) throws {
+        try Data(gcode.utf8).write(to: folder.appendingPathComponent("data/gcodes/\(name)"))
+    }
+
+    func deskAtThePrinter() async throws -> Desk {
+        let desk = Desk(folder: folder.appendingPathComponent("phone"))
+
+        desk.comesToTheFront()
+        desk.add(name: "Shed", address: address, authority: nil)
+
+        try await until("a printer that is ready") { desk.line?.showing.standing.headline == "Ready" }
+
+        return desk
+    }
+
+    func end() {
+        try? isUnderWay.fileHandleForWriting.close()
+
+        programs.waitUntilExit()
+        try? FileManager.default.removeItem(at: folder)
+    }
+}
+
+private func aFreePort() throws -> UInt16 {
+    let socket = socket(AF_INET, Int32(SOCK_STREAM.rawValue), 0)
+    var address = sockaddr_in()
+    var length = socklen_t(MemoryLayout<sockaddr_in>.size)
+
+    defer { close(socket) }
+
+    address.sin_family = sa_family_t(AF_INET)
+    address.sin_addr.s_addr = inet_addr("127.0.0.1")
+
+    let isBound = withUnsafeMutablePointer(to: &address) { address in
+        address.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+            bind(socket, $0, length) == 0 && getsockname(socket, $0, &length) == 0
+        }
+    }
+
+    guard isBound else { throw BenchFault.noPort }
+
+    return UInt16(bigEndian: address.sin_port)
+}

@@ -1,0 +1,72 @@
+import SwiftUI
+import TillerPhone
+
+struct AtThePrinter: View {
+    private static let low: CGFloat = 480
+    private static let cramped: CGFloat = 240
+    private static let wide: CGFloat = 600
+
+    let desk: Desk
+    let line: Line
+
+    @Environment(\.paint) private var paint
+    @SceneStorage("shell.isAtThePrinters") private var isAtThePrinters = false
+    @SceneStorage("shell.page") private var page = PageHere.dashboard
+    @State private var isTyping = false
+
+    var body: some View {
+        GeometryReader { room in
+            let isWide = room.size.width >= Self.wide
+            let shape = shape(in: room.size)
+
+            HeaderAbovePage(isHeaderBeside: shape == .onlyTheStop) {
+                Header(line: line, hasSeveralPrinters: desk.kept.printers.count > 1, shape: shape) {
+                    isAtThePrinters.toggle()
+                }
+                .zIndex(1)
+
+                VStack(spacing: 0) {
+                    Banner(line: line, mostHeight: room.size.height * 0.4)
+
+                    PageAndNavigation(isNavigationBeside: isWide) {
+                        pageNow(isWide: isWide)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .overlay(alignment: .bottom) { Notices(line: line) }
+
+                        if !isAtThePrinters && (isWide || !isTyping) {
+                            Navigation(page: $page, isBeside: isWide)
+                        }
+                    }
+                }
+                .background(paint.ground)
+                .withSheetsOverIt { Question(presses: line.presses) }
+                .clipped()
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            isTyping = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            isTyping = false
+        }
+    }
+
+    @ViewBuilder
+    private func pageNow(isWide: Bool) -> some View {
+        if isAtThePrinters {
+            PrintersPage(desk: desk) { isAtThePrinters = false }
+        } else {
+            OpenPage(page: page, line: line, isWide: isWide)
+        }
+    }
+
+    private func shape(in room: CGSize) -> HeaderShape {
+        if isTyping && room.height < Self.cramped {
+            .onlyTheStop
+        } else if room.height < Self.low || room.width >= Self.wide {
+            .low
+        } else {
+            .tall
+        }
+    }
+}

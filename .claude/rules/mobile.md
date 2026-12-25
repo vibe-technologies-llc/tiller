@@ -188,3 +188,39 @@ nothing of it, so it passes on a computer without Android's SDK.
   Keystore alone. Backups and transfers to another phone leave everything out.
 - **Plain `http` and `ws` are allowed**, because a printer at home has no certificate, and Android can make no exception for addresses unknown beforehand.
 - **`ACCESS_LOCAL_NETWORK` is asked for once there is a printer**: from Android 17 on nothing at home is reached without it. Refused, a line says so and how to allow it.
+
+# The iOS app
+
+`ios/build.sh` builds everything from a clean checkout on Linux and ends in `dist/tiller.ipa`, unsigned. `ios/build.sh test` runs the tests here.
+`cargo xtask check` knows nothing of either, so it passes on a computer without Swift.
+
+- **Nobody has seen it run.** There is no simulator on Linux: the views are compiled and nothing more, what lies under them is tested.
+- **Two packages, for that reason.** `ios/Core` (`TillerPhone`) holds everything without a view: threads, the connection, presses, the store, pictures. It builds on Linux
+  and its tests drive a real `tillerd` with `tiller-sim`. `ios` is SwiftUI over it. What can be tested goes into Core.
+- **The library is linked statically**, with the `mobile` profile. `build.sh` writes it, the bindings and `xtool.yml`; none of it is in git. A file with the library's
+  checksum is compiled beside it, since SwiftPM does not link anew when only the library changed.
+- **From iOS 17 on**: `@Observable`, so a view is drawn again only for what it reads, needs it, and few phones that still get updates are older.
+- **`SwiftUICore` is never linked by name.** iOS has it from 18 on, and `lld` would ask for it although Apple's linker would not, so the app would not start on 17.
+  `Package.swift` turns that off and `build.sh` refuses such an app. It also refuses one that holds a path of the computer it was built on.
+- **The SDK is named to the linker** (`TILLER_IOS_SDK`), or the app would say it was built for iOS 17 and get the behaviour kept for old apps.
+- **Swift 6 mode, and a warning is an error** in both packages. `@unchecked Sendable` stands only at `Guarded` and `Hand`, whose lock carries it.
+- **No comments here either**, but for the first line of each `Package.swift`: `swift-tools-version` is read by SwiftPM and it builds nothing without it.
+- **No package of others.** Symbols are SF Symbols, which grow with the text, in place of our own icons, which would need Apple's asset compiler.
+- **The stop is in the header, above everything.** A system `sheet`, `alert`, `confirmationDialog`, `fullScreenCover` or `Menu` lies over the whole window and takes the
+  first press, so none is used: `sheetBelowTheHeader` hands a sheet up as a preference and `withSheetsOverIt` draws it below. For the same reason a certificate
+  authority is pasted, not picked from Files. Where the keyboard leaves next to nothing, the header shrinks to the stop alone in the same corner.
+- **The bar of pages is ours, no `TabView`**, which on an iPad goes to the top, where the header is, and has its own idea of the keyboard.
+- **`Hands` and `Line` share the work out as on Android**: a thread for the stop, one for presses, one for connecting. `Hand` is a thread of its own and no task, since
+  the boundary blocks and Swift's pool must not. `disconnect` waits until a pressed stop was handed over.
+- **The last reference to a connection is let go by `LetGoOn`** on the connecting thread, since that ends its threads and waits for them.
+- **In the background the app asks for the time to close the connection**, no more. No background mode is declared.
+- **What was typed or chosen is in `@SceneStorage`**, by a key with the printer's identifier where it is of one printer. A value kept there as text is written in one order (`TypedFields`),
+  since Swift compares it by that text. The custom `Layout`s place the same children differently, so a field keeps its focus when the phone is turned.
+- **`printers.json` is Android's store again**: a version, a step for each older one, written in one piece, never over a file that cannot be read or is newer. It is left out of backups.
+  Nothing secret is kept, and the app cannot sign in yet and says so.
+- **`NSAllowsArbitraryLoads` is on because a printer may have any name, `http://voron.lan` too, and `NSAllowsLocalNetworking` covers only `.local`, names without a dot and IP addresses.**
+  It is for pictures alone; the socket is Rust's and iOS does not look at it.
+- **iOS does not say whether the local network was refused**, so the banner of a missing connection always names the setting and opens Settings.
+- **The identifier is `TILLER_BUNDLE_ID`**, `tiller.phone` without it. `xtool install` puts a prefix of the account before it, so nobody has to change it.
+- **The tests end their programs with `KILL`**, through a shell that reads a pipe: what Foundation starts on Linux has `TERM` blocked, and a pipe closes also when the tests crash.
+  A person says yes again when a question changed since, and so do the tests: a check that comes in between changes the one before a print.
