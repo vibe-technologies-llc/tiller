@@ -34,6 +34,7 @@ public final class Showing {
     public private(set) var spool: ShownSpoolCard?
     public private(set) var spoolChoices: ShownSpoolChoices?
     public private(set) var curvesDrawnAnew = 0
+    public private(set) var heard = 0
 
     private let wire: LetGoOn<PrinterConnection>
     private var filesWanted = filesAtATime
@@ -108,6 +109,8 @@ public final class Showing {
 
     func read(_ area: PrinterArea) {
         let printer = wire.held
+
+        heard += 1
 
         switch area {
         case .standing: standing = printer.standing()

@@ -3,6 +3,7 @@ import TillerMobile
 import TillerPhone
 
 struct OpenPage: View {
+    let desk: Desk
     let page: PageHere
     let line: Line
     let isWide: Bool
@@ -36,6 +37,7 @@ struct OpenPage: View {
         case .timelapse: TimelapsePage(line: line)
         case .bedMesh: MeshPage(line: line)
         case .machine: MachinePage(line: line)
+        case .settings: SettingsPage(desk: desk, line: line)
         }
     }
 }

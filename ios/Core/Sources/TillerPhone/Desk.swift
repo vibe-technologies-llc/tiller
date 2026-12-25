@@ -105,6 +105,16 @@ public final class Desk {
         keepTheLook()
     }
 
+    public func pick(theme id: String) {
+        guard let line else { return }
+
+        line.ask { [look, weak self] printer in
+            _ = look.pick(printer: printer, id: id)
+
+            onMain { self?.keepTheLook() }
+        }
+    }
+
     private func openTheKeptOne() {
         line?.leave()
         line = nil

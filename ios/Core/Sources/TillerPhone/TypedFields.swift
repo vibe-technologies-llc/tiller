@@ -11,6 +11,12 @@ public struct TypedFields: Equatable, RawRepresentable, Sendable {
         self.fields = fields
     }
 
+    public mutating func keep(_ text: String, as key: String, isSecret: Bool) {
+        if !isSecret {
+            fields[key] = text
+        }
+    }
+
     public var rawValue: String {
         let encoder = JSONEncoder()
 

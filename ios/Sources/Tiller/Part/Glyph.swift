@@ -20,6 +20,7 @@ enum Glyph: String {
     case up = "chevron.up"
     case down = "chevron.down"
     case key = "key"
+    case settings = "gearshape"
     case unplugged = "wifi.slash"
     case waiting = "hourglass"
     case restart = "arrow.clockwise"
@@ -46,6 +47,7 @@ enum Glyph: String {
         case .timelapse: self = .timelapse
         case .bedMesh: self = .bedMesh
         case .machine: self = .machine
+        case .settings: self = .settings
         }
     }
 }

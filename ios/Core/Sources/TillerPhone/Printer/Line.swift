@@ -72,6 +72,17 @@ public final class Line {
         pressing.run { [wire] in question(wire.held) }
     }
 
+    public func save(
+        _ form: @escaping @Sendable () -> Pressed?,
+        answered: @escaping @MainActor @Sendable () -> Void
+    ) {
+        pressing.run {
+            _ = form()
+
+            onMain(answered)
+        }
+    }
+
     public func readTheHistory() {
         ask { [newest = showing.printsWanted] in $0.readHistory(newest: newest) }
     }

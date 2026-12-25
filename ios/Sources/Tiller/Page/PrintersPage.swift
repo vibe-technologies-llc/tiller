@@ -136,6 +136,8 @@ private struct SavedCard: View {
 }
 
 private struct HowItLooks: View {
+    private static let one = 2
+
     let desk: Desk
 
     @Environment(SystemStyle.self) private var system
@@ -153,6 +155,10 @@ private struct HowItLooks: View {
 
             if let chosen {
                 Quiet(choices[chosen].words)
+            }
+
+            if chosen == Self.one, let line = desk.line {
+                DeviceThemes(desk: desk, line: line)
             }
         }
     }
