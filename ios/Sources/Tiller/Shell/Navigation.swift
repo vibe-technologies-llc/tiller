@@ -6,26 +6,19 @@ struct Navigation: View {
     let isBeside: Bool
 
     @Environment(\.paint) private var paint
+    @SceneStorage("shell.isChoosingAPage") private var isChoosing = false
 
     var body: some View {
         let layout = isBeside ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 0))
 
         layout {
-            ForEach(PageHere.titles, id: \.page) { page, title in
-                Button {
+            ForEach(PageHere.inTheBar, id: \.page) { page, title in
+                Place(glyph: Glyph(of: page), title: title, isSelected: page == self.page, isBeside: isBeside) {
                     self.page = page
-                } label: {
-                    VStack(spacing: 2) {
-                        GlyphView(Glyph(of: page)).font(.title3)
-                        Text(title).font(.label).lineLimit(1).minimumScaleFactor(0.7)
-                    }
-                    .frame(minWidth: 72, maxWidth: isBeside ? 96 : .infinity, minHeight: 50)
-                    .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(page == self.page ? paint.accent : paint.muted)
-                .accessibilityAddTraits(page == self.page ? .isSelected : [])
             }
+
+            Place(glyph: .more, title: "More", isSelected: !page.isInTheBar, isBeside: isBeside) { isChoosing = true }
 
             if isBeside {
                 Spacer(minLength: 0)
@@ -38,5 +31,63 @@ struct Navigation: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isTabBar)
+        .sheetBelowTheHeader("More", isShown: isChoosing, onDismiss: { isChoosing = false }) {
+            OtherPages(page: page) {
+                page = $0
+                isChoosing = false
+            }
+        }
+    }
+}
+
+private struct Place: View {
+    let glyph: Glyph
+    let title: String
+    let isSelected: Bool
+    let isBeside: Bool
+    let onChoose: () -> Void
+
+    @Environment(\.paint) private var paint
+
+    var body: some View {
+        Button(action: onChoose) {
+            VStack(spacing: 2) {
+                GlyphView(glyph).font(.title3)
+                Text(title).font(.label).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .frame(minWidth: isBeside ? 72 : 44, maxWidth: isBeside ? 96 : .infinity, minHeight: 50)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(isSelected ? paint.accent : paint.muted)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+private struct OtherPages: View {
+    let page: PageHere
+    let onChoose: (PageHere) -> Void
+
+    @Environment(\.paint) private var paint
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(PageHere.beyondTheBar, id: \.page) { other, title in
+                Button {
+                    onChoose(other)
+                } label: {
+                    HStack(spacing: 12) {
+                        GlyphView(Glyph(of: other)).frame(width: 28)
+                        Text(title)
+                        Spacer(minLength: 0)
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(other == page ? paint.accent : paint.text)
+                .accessibilityAddTraits(other == page ? .isSelected : [])
+            }
+        }
     }
 }

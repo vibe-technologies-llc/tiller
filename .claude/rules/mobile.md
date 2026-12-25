@@ -210,6 +210,8 @@ nothing of it, so it passes on a computer without Android's SDK.
   first press, so none is used: `sheetBelowTheHeader` hands a sheet up as a preference and `withSheetsOverIt` draws it below. For the same reason a certificate
   authority is pasted, not picked from Files. Where the keyboard leaves next to nothing, the header shrinks to the stop alone in the same corner.
 - **The bar of pages is ours, no `TabView`**, which on an iPad goes to the top, where the header is, and has its own idea of the keyboard.
+- **The bar holds `Page::MOST_USED`, and "More" opens a sheet below the header with the other pages** (`PageHere.isInTheBar`). Such a page
+  has a back control inside it, not in the header, to the last page of the bar that was open.
 - **`Hands` and `Line` share the work out as on Android**: a thread for the stop, one for presses, one for connecting. `Hand` is a thread of its own and no task, since
   the boundary blocks and Swift's pool must not. `disconnect` waits until a pressed stop was handed over.
 - **The last reference to a connection is let go by `LetGoOn`** on the connecting thread, since that ends its threads and waits for them.

@@ -3,7 +3,7 @@ import TillerMobile
 import TillerPhone
 
 struct FileSheet: View {
-    private static let here: Set<PrinterFileDeed> = [.print, .rename, .delete]
+    private static let here: Set<PrinterFileDeed> = [.print, .enqueue, .rename, .delete]
 
     let file: ShownFile
     let line: Line

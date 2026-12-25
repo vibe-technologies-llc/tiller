@@ -6,17 +6,33 @@ struct OpenPage: View {
     let page: PageHere
     let line: Line
     let isWide: Bool
+    let before: PageHere
+    let onBack: () -> Void
 
     var body: some View {
         if line.showing.signIn.isAsked {
             AskedForAKey(line: line)
         } else {
-            switch page {
-            case .dashboard: DashboardPage(line: line, isWide: isWide)
-            case .files: FilesPage(line: line)
-            case .console: ConsolePage(line: line)
-            case .cameras: CamerasPage(line: line)
+            VStack(alignment: .leading, spacing: 0) {
+                if !page.isInTheBar {
+                    PressButton(label: "‹ \(before.title)", look: .bare, spoken: "Back to \(before.title)", onPress: onBack)
+                        .padding(.horizontal, 4)
+                }
+
+                content.frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch page {
+        case .dashboard: DashboardPage(line: line, isWide: isWide)
+        case .files: FilesPage(line: line)
+        case .queue: QueuePage(line: line)
+        case .history: HistoryPage(line: line)
+        case .console: ConsolePage(line: line)
+        case .cameras: CamerasPage(line: line)
         }
     }
 }

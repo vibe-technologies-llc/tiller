@@ -6,6 +6,8 @@ import TillerMobile
 public final class Showing {
     private static let linesOfTheConsole: UInt32 = 500
     private static let filesAtATime: UInt32 = 60
+    private static let queuedAtATime: UInt32 = 60
+    private static let printsAtATime: UInt32 = 60
     private static let changedByAPress: [PrinterArea] = [.print, .temperatures, .movement, .outputs, .notices]
 
     public private(set) var standing: ShownStanding
@@ -19,12 +21,17 @@ public final class Showing {
     public private(set) var notices: [ShownNotice]
     public private(set) var console: ShownConsole
     public private(set) var files: ShownFiles?
+    public private(set) var queue: ShownQueue
+    public private(set) var history: ShownHistory
+    public private(set) var printDetails: ShownPrintDetails?
     public private(set) var cameras: ShownCameras
     public private(set) var settings: ShownSettings
     public private(set) var curvesDrawnAnew = 0
 
     private let wire: LetGoOn<PrinterConnection>
     private var filesWanted = filesAtATime
+    private var queuedWanted = queuedAtATime
+    private(set) var printsWanted = printsAtATime
 
     init(_ wire: LetGoOn<PrinterConnection>) {
         let printer = wire.held
@@ -41,6 +48,9 @@ public final class Showing {
         notices = printer.notices()
         console = printer.console(newest: Self.linesOfTheConsole)
         files = printer.files(first: 0, count: Self.filesAtATime)
+        queue = printer.queue(first: 0, count: Self.queuedAtATime)
+        history = printer.history(first: 0, count: Self.printsAtATime)
+        printDetails = printer.printDetails()
         cameras = printer.cameras()
         settings = printer.settings()
     }
@@ -50,6 +60,25 @@ public final class Showing {
             filesWanted += Self.filesAtATime
             read(.files)
         }
+    }
+
+    public func showMoreQueued() {
+        if queuedWanted < queue.total {
+            queuedWanted += Self.queuedAtATime
+            read(.queue)
+        }
+    }
+
+    func wantsMorePrints() -> Bool {
+        let shown = UInt32(history.rows.count)
+        let isThereMore = shown < history.total || !history.isWhole
+
+        guard isThereMore && printsWanted < shown + Self.printsAtATime else { return false }
+
+        printsWanted = shown + Self.printsAtATime
+        read(.history)
+
+        return true
     }
 
     func readWhatIsPressed() {
@@ -71,11 +100,15 @@ public final class Showing {
         case .notices: notices = printer.notices()
         case .console: console = printer.console(newest: Self.linesOfTheConsole)
         case .files: files = printer.files(first: 0, count: filesWanted)
+        case .queue: queue = printer.queue(first: 0, count: queuedWanted)
+        case .history:
+            history = printer.history(first: 0, count: printsWanted)
+            printDetails = printer.printDetails()
         case .cameras: cameras = printer.cameras()
         case .settings: settings = printer.settings()
         case .temperatureCurves: curvesDrawnAnew += 1
 
-        case .likeness, .credential, .questions, .queue, .history, .bedMesh, .viewer, .timelapse, .machine, .spools,
+        case .likeness, .credential, .questions, .bedMesh, .viewer, .timelapse, .machine, .spools,
             .receivers, .users, .picture:
             break
         }

@@ -4,6 +4,8 @@ import TillerPhone
 enum Glyph: String {
     case dashboard = "speedometer"
     case files = "folder"
+    case queue = "list.number"
+    case history = "clock.arrow.circlepath"
     case console = "terminal"
     case cameras = "video"
     case printer = "cube"
@@ -33,6 +35,8 @@ enum Glyph: String {
         switch page {
         case .dashboard: self = .dashboard
         case .files: self = .files
+        case .queue: self = .queue
+        case .history: self = .history
         case .console: self = .console
         case .cameras: self = .cameras
         }

@@ -12,6 +12,7 @@ struct AtThePrinter: View {
     @Environment(\.paint) private var paint
     @SceneStorage("shell.isAtThePrinters") private var isAtThePrinters = false
     @SceneStorage("shell.page") private var page = PageHere.dashboard
+    @SceneStorage("shell.pageInTheBar") private var pageInTheBar = PageHere.dashboard
     @State private var isTyping = false
 
     var body: some View {
@@ -43,6 +44,11 @@ struct AtThePrinter: View {
                 .clipped()
             }
         }
+        .onChange(of: page, initial: true) {
+            if page.isInTheBar {
+                pageInTheBar = page
+            }
+        }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
             isTyping = true
         }
@@ -56,7 +62,7 @@ struct AtThePrinter: View {
         if isAtThePrinters {
             PrintersPage(desk: desk) { isAtThePrinters = false }
         } else {
-            OpenPage(page: page, line: line, isWide: isWide)
+            OpenPage(page: page, line: line, isWide: isWide, before: pageInTheBar) { page = pageInTheBar }
         }
     }
 

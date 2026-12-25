@@ -110,6 +110,11 @@ impl PrinterConnection {
         self.core.wish(PrinterArea::Queue, |_| {}, Link::read_queue);
     }
 
+    pub fn read_queue_again(&self) {
+        self.core
+            .wish(PrinterArea::Queue, |_| {}, Link::read_queue_again);
+    }
+
     pub fn queue(&self, first: u32, count: u32) -> ShownQueue {
         self.core.look(|view| ShownQueue::of(view, first, count))
     }
@@ -122,6 +127,11 @@ impl PrinterConnection {
             |wishes| wishes.history = Some(wishes.history.unwrap_or_default().max(newest)),
             |link| read_the_history(link, newest),
         );
+    }
+
+    pub fn read_history_again(&self) {
+        self.core
+            .wish(PrinterArea::History, |_| {}, Link::read_prints_again);
     }
 
     pub fn history(&self, first: u32, count: u32) -> ShownHistory {

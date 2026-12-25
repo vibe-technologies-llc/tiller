@@ -72,6 +72,16 @@ public final class Line {
         pressing.run { [wire] in question(wire.held) }
     }
 
+    public func readTheHistory() {
+        ask { [newest = showing.printsWanted] in $0.readHistory(newest: newest) }
+    }
+
+    public func showMorePrints() {
+        if showing.wantsMorePrints() {
+            readTheHistory()
+        }
+    }
+
     public func send(_ text: String, answered: @escaping @MainActor @Sendable (Pressed) -> Void) {
         ask { printer in
             let answer = printer.sendTyped(text: text)
