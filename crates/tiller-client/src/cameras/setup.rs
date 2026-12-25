@@ -18,13 +18,6 @@ const A_SECOND: &str = "a second";
 const AUTOMATIC: &str = "Automatic";
 const SET_BY_ITSELF: &str = "The camera sets this by itself at the moment";
 const LONGEST_NAME: usize = 64;
-const USUAL_SIZES: [(u32, u32); 5] = [
-    (640, 480),
-    (854, 480),
-    (1280, 720),
-    (1920, 1080),
-    (3840, 2160),
-];
 
 const ROTATIONS: [(&str, Rotation); 4] = [
     ("Upright", Rotation::Upright),
@@ -347,10 +340,7 @@ impl Settings<'_> {
         let has_its_own = matches!(self.now.source, CameraSource::Device(_));
 
         if sizes.is_empty() && !has_its_own {
-            sizes = USUAL_SIZES
-                .iter()
-                .filter_map(|(width, height)| FrameSize::new(*width, *height).ok())
-                .collect();
+            sizes = FrameSize::usual().collect();
         }
 
         sizes.extend(self.now.size);

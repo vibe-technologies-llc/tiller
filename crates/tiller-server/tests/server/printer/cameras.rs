@@ -1,4 +1,9 @@
-use std::{fs, os::unix::fs::symlink, path::Path, time::Duration};
+use std::{
+    fs,
+    os::unix::fs::{PermissionsExt as _, symlink},
+    path::Path,
+    time::Duration,
+};
 
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -35,6 +40,10 @@ const CHANGED: &str = "notify_tiller_cameras_changed";
 const WEBCAMS: &str = "server.webcams.list";
 const BY_ID: &str = "/dev/v4l/by-id/usb-HD_Webcam-video-index0";
 const VIDEO_CAPTURE: u32 = 0x0420_0001;
+const LISTS_A_MODULE: &str = "#!/bin/sh\n\
+    echo '0 : imx708 [4608x2592 10-bit RGGB] (/base/axi/i2c@88000)'\n\
+    echo \"    Modes: 'SRGGB10_CSI2P' : 1536x864 [120.13 fps - (768, 432)/3072x1728 crop]\"\n\
+    echo '                             2304x1296 [56.03 fps - (0, 0)/4608x2592 crop]'\n";
 
 struct WithACamera;
 
@@ -115,6 +124,13 @@ impl Computer {
 
     fn put(&self, name: &str, text: &str) {
         fs::write(self.programs.path().join(name), text).unwrap();
+    }
+
+    fn lists_a_module(&self) {
+        let program = self.programs.path().join("rpicam-hello");
+
+        fs::write(&program, LISTS_A_MODULE).unwrap();
+        fs::set_permissions(program, fs::Permissions::from_mode(0o755)).unwrap();
     }
 }
 
@@ -523,6 +539,54 @@ async fn a_password_is_kept_and_never_told() {
             "Read/Write access to namespace 'cameras' is forbidden".to_owned()
         ))
     );
+}
+
+#[tokio::test]
+async fn a_raspberry_pi_camera_is_offered_the_usual_sizes_beside_its_modes() {
+    let (computer, bench) = start().await;
+
+    computer.lists_a_module();
+
+    let mut client = bench.connect().await;
+    let source = json!({"raspberry_pi": 0});
+
+    let options = client
+        .ask(OPTIONS, json!({"source": source}))
+        .await
+        .unwrap();
+
+    let offered = |width: u32, height: u32, frame_rate: f32| json!({"size": {"width": width, "height": height}, "frame_rates": [frame_rate]});
+
+    assert_eq!(
+        options["formats"],
+        json!([{
+            "format": "yuv420",
+            "description": "YUV 4:2:0",
+            "sizes": [
+                offered(640, 480, 120.13),
+                offered(854, 480, 120.13),
+                offered(1280, 720, 120.13),
+                offered(1536, 864, 120.13),
+                offered(1920, 1080, 56.03),
+                offered(2304, 1296, 56.03)
+            ]
+        }])
+    );
+    assert_eq!(options["controls"], json!([]));
+    assert_eq!(options["defaults"]["name"], "Raspberry Pi camera");
+
+    let settings = json!({
+        "name": "Bed",
+        "source": source,
+        "size": {"width": 1920, "height": 1080},
+        "frame_rate": 90
+    });
+    let saved = client
+        .ask(SAVE, json!({"settings": settings}))
+        .await
+        .unwrap();
+
+    assert_eq!(saved["camera"]["settings"]["frame_rate"], 90);
 }
 
 #[tokio::test]

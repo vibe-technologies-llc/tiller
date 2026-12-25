@@ -31,6 +31,7 @@ pub use self::{
     network::NetworkStream,
     pictures::Picture,
     programs::Programs,
+    raspberry_pi::RaspberryPiModule,
     trials::{TrialOutcomes, Trials},
     video::VideoPiece,
 };

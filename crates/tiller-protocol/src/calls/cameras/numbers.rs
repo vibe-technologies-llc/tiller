@@ -97,6 +97,13 @@ numbers! {
 const SMALLEST_SIDE: u32 = 16;
 const LONGEST_WIDTH: u32 = 3840;
 const LONGEST_HEIGHT: u32 = 2160;
+const USUAL_SIZES: [(u32, u32); 5] = [
+    (640, 480),
+    (854, 480),
+    (1280, 720),
+    (1920, 1080),
+    (3840, 2160),
+];
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(try_from = "WrittenSize")]
@@ -118,6 +125,12 @@ impl FrameSize {
             height: height.into(),
         }
         .try_into()
+    }
+
+    pub fn usual() -> impl Iterator<Item = Self> {
+        USUAL_SIZES
+            .into_iter()
+            .map(|(width, height)| Self { width, height })
     }
 
     pub fn width(self) -> u32 {

@@ -11,7 +11,7 @@ use crate::{
     bounds::Bounds,
     camera::{Camera, Surroundings},
     pictures::Picture,
-    raspberry_pi::modules,
+    raspberry_pi::{RaspberryPiModule, modules},
 };
 
 #[derive(Default)]
@@ -195,12 +195,8 @@ impl Cameras {
         &self.0.around.programs
     }
 
-    pub async fn raspberry_pi_modules(&self) -> Vec<(u8, String)> {
-        modules(self.programs())
-            .await
-            .into_iter()
-            .map(|module| (module.index, module.sensor))
-            .collect()
+    pub async fn raspberry_pi_modules(&self) -> Vec<RaspberryPiModule> {
+        modules(self.programs()).await
     }
 }
 

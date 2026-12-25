@@ -229,6 +229,10 @@ A streamer's camera set up in Mainsail or Fluidd as `webrtc-camerastreamer`, `we
 - **Kept in the namespace `cameras`**, closed to the database's calls: `settings`, and `shown` for what only Moonraker's
   clients know (icon, location, `extra_data`). An edit made in Mainsail lands in the same record. Addresses are ours: one
   that is changed there is refused, its token apart.
+- **A Raspberry Pi camera is offered the usual sizes (`FrameSize::usual`) beside the `Modes:` of `rpicam-hello --list-cameras`**,
+  since `rpicam-vid` scales. A usual size needs a mode at least as large both ways, also one larger than a `FrameSize`,
+  and each size has the fastest rate of the modes covering it. The one format is `yuv420`, which `rpicam-vid` sends. It
+  lists no controls, and with no modes read no formats are told.
 - **A device is saved under its stablest name** (`/dev/v4l/by-id`), so it is found again in another socket. One already saved
   can be changed while it is unplugged.
 - **Not met yet**: a real USB camera through this path, a Raspberry Pi's camera, a board's own encoder, NVENC and Quick Sync.

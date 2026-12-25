@@ -16,9 +16,10 @@ use crate::{
 pub const FFMPEG: &str = "ffmpeg";
 pub const FFPROBE: &str = "ffprobe";
 pub const RPICAM_VID: &str = "rpicam-vid";
+pub const RPICAM_HELLO_NAME: &str = "rpicam-hello";
 
 const RPICAM: [&str; 2] = [RPICAM_VID, "libcamera-vid"];
-const RPICAM_HELLO: [&str; 2] = ["rpicam-hello", "libcamera-hello"];
+const RPICAM_HELLO: [&str; 2] = [RPICAM_HELLO_NAME, "libcamera-hello"];
 const USUAL_FOLDERS: [&str; 2] = ["/usr/local/bin", "/usr/bin"];
 const LONGEST_ANSWER: u64 = 1024 * 1024;
 const LONGEST_QUESTION: Duration = Duration::from_secs(5);

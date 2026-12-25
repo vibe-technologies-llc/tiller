@@ -12,7 +12,7 @@ use std::{
 };
 
 use parking_lot::{Mutex, RwLock};
-use tiller_camera::{Cameras, OnTrial, Trials, best_shown_as};
+use tiller_camera::{Cameras, OnTrial, RaspberryPiModule, Trials, best_shown_as};
 use tiller_config::CamerasSection;
 use tiller_protocol::calls::cameras::{
     Camera, CameraSettings, CameraSource, snapshot_path, stream_path, video_path,
@@ -40,7 +40,7 @@ pub struct CameraWork {
     plugged_in: Arc<PluggedIn>,
     kept: RwLock<BTreeMap<String, KeptCamera>>,
     on_trial: Mutex<HashMap<u64, Trial>>,
-    raspberry_pi_modules: OnceCell<Vec<(u8, String)>>,
+    raspberry_pi_modules: OnceCell<Vec<RaspberryPiModule>>,
     places_at_streamers: Arc<Semaphore>,
 }
 
@@ -90,7 +90,7 @@ impl CameraWork {
         &self.plugged_in
     }
 
-    pub async fn raspberry_pi_modules(&self) -> &[(u8, String)] {
+    pub async fn raspberry_pi_modules(&self) -> &[RaspberryPiModule] {
         self.raspberry_pi_modules
             .get_or_init(|| self.engine.raspberry_pi_modules())
             .await

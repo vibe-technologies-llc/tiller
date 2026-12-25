@@ -5,7 +5,7 @@ mod watching;
 use std::{convert::Infallible, sync::Arc};
 
 use axum::Router;
-use tiller_camera::chosen_among;
+use tiller_camera::{RaspberryPiModule, chosen_among};
 use tiller_config::CamerasSection;
 use tiller_protocol::{
     Call, Notification,
@@ -161,10 +161,10 @@ async fn found(app: &App) -> Vec<FoundCamera> {
     });
 
     let modules = cameras.raspberry_pi_modules().await;
-    let modules = modules.iter().map(|(index, sensor)| {
+    let modules = modules.iter().map(|module| {
         (
-            CameraSource::RaspberryPi(*index),
-            format!("{RASPBERRY_PI} ({sensor})"),
+            CameraSource::RaspberryPi(module.index),
+            format!("{RASPBERRY_PI} ({})", module.sensor),
         )
     });
 
@@ -196,7 +196,7 @@ async fn listed(app: &App, source: CameraSource) -> Result<(CameraSource, String
         CameraSource::RaspberryPi(index) => {
             let modules = app.cameras().raspberry_pi_modules().await;
 
-            if modules.iter().all(|(listed, _)| *listed != index) {
+            if modules.iter().all(|module| module.index != index) {
                 return Err(ApiError::DeviceIsNoCamera(format!(
                     "the Raspberry Pi's connector {index}"
                 )));
@@ -293,17 +293,31 @@ async fn options(context: Context, asked: GetCameraOptions) -> Result<CameraOpti
         None => Vec::new(),
     };
 
-    let name = device
-        .as_ref()
-        .map_or(TEST_PICTURE, |device| device.name.as_str());
+    let name = match (&device, &source) {
+        (Some(device), _) => device.name.as_str(),
+        (None, CameraSource::RaspberryPi(_)) => RASPBERRY_PI,
+        (None, _) => TEST_PICTURE,
+    };
+
+    let defaults = CameraSettings::new(CameraName::nearest(name), source.without_password());
+    let formats = match &source {
+        CameraSource::RaspberryPi(index) => cameras
+            .raspberry_pi_modules()
+            .await
+            .iter()
+            .find(|module| module.index == *index)
+            .map_or_default(RaspberryPiModule::formats),
+
+        _ => device.map_or_default(|device| device.formats),
+    };
 
     Ok(CameraOptions {
         automatic_encoder: chosen_among(&encoders),
         encoders,
         controls,
         ranges: CameraRanges::default(),
-        defaults: CameraSettings::new(CameraName::nearest(name), source.without_password()),
-        formats: device.map_or_default(|device| device.formats),
+        defaults,
+        formats,
         trouble: trouble.or(not_there),
     })
 }
