@@ -18,15 +18,21 @@ enum class Section {
     UNITS,
     SPOOL,
     PRICES,
+    USERS,
 }
 
-fun offeredSections(line: Line): List<Section> = offeredSections(line.showing.receivers != null, line.showing.spool != null)
+fun offeredSections(line: Line): List<Section> = offeredSections(
+        line.showing.receivers != null,
+        line.showing.spool != null,
+        line.showing.users != null,
+    )
 
-fun offeredSections(hasNotices: Boolean, hasSpools: Boolean): List<Section> =
+fun offeredSections(hasNotices: Boolean, hasSpools: Boolean, hasUsers: Boolean): List<Section> =
     Section.entries.filter {
         when (it) {
             Section.NOTICES -> hasNotices
             Section.SPOOL -> hasSpools
+            Section.USERS -> hasUsers
             else -> true
         }
     }
@@ -43,6 +49,7 @@ fun sectionTitle(section: Section, line: Line, desk: Desk): String {
         Section.UNITS -> stringResource(R.string.settings_units)
         Section.SPOOL -> line.showing.spool?.title.orEmpty()
         Section.PRICES -> pricesTitle(line)
+        Section.USERS -> line.showing.users?.title.orEmpty()
     }
 }
 
@@ -62,5 +69,6 @@ fun SectionBody(section: Section, line: Line, desk: Desk, onDone: () -> Unit) {
         Section.UNITS -> UnitsSection(line)
         Section.SPOOL -> SpoolCard(line)
         Section.PRICES -> PricesSection(line, onDone)
+        Section.USERS -> UsersSection(line)
     }
 }
