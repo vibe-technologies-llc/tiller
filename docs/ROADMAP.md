@@ -32,6 +32,8 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[S] Metadata and thumbnails out of a slicer's own window.** OrcaSlicer, PrusaSlicer, SuperSlicer, BambuStudio, CuraEngine and Kiri:Moto have been read as run from
   the command line, which draws no thumbnail. Simplify3D, ideaMaker and IceSL want a payment or a licence accepted. **Done when**, with files the owner has or
   makes, each gives what Moonraker gives, thumbnails too, or a rule says why not.
+- **[S] Tests that fail now and then on a busy machine.** Two in `tests/phone/transfers.rs` and a spool test in `rows.rs` of `tiller-mobile`, and two of
+  `another_printer`. **Done when** the cause of each is known and 200 runs under load pass.
 - **[S] The time-lapse of the real ffmpeg on a starved machine.** `a_print_filmed_by_the_real_ffmpeg_plays_in_a_browser`
   runs at the usual priority, and beside 6 busy processes a core with other builds on top (load 45 to 60 on 16 cores) 3 of
   94 runs still ran into its 20 s wait for an event or nextest's 30 s. **Done when** it passes 50 times in a row beside 6 busy
@@ -167,10 +169,11 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 
 ## Host and safety
 
-- **[M] Signing in from the phones.** `Session::sign_in` and `sign_out`, `LoginWall`, `SigningWay` and the words are
-  in `tiller-client`, and the desktop app and the website use them. The phones need a login in the place of the page, the refresh token in
-  the Keychain or Keystore, and pictures with one-shot tokens. **Done when** a printer with `force_logins` is used from each phone app, its
-  print's picture shown, and signing out ends every open window.
+- **[S] [decision] The stop on a login page.** Before signing in at a printer with `force_logins`, a phone's stop is sent and the server refuses it as
+  "Unauthorized". The app says so and the print goes on. Recommended: leave it, since Moonraker does the same and anybody on the network could stop a print else.
+  **Done when** it is ruled on, and `safety.md` says it.
+- **[S] The log in the browser at a protected printer.** On both phones "Open" leads to a 401, since no token goes into a browser's history. **Done when** the
+  app fetches the log itself and hands it on, or says why it cannot be opened.
 - **[M] Home and away on the phones.** `tiller-link` keeps both addresses, changes over and renews, and
   `tiller-client` words it. The phones' boundary takes one address and no pass: it needs both, `PassNews`, a landing by
   the app's own link instead of a loopback port, and the system's word that the network changed. **Done when** a simulated printer is
