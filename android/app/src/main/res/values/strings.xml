@@ -88,4 +88,21 @@
     <string name="measure">Measure</string>
     <string name="profiles">Profiles</string>
     <string name="save_the_loaded_mesh_as">Save the loaded mesh as</string>
+    <string name="close">Close</string>
+    <string name="fetching_the_video">Fetching the video</string>
+    <string name="from_the_start">From the start</string>
+    <string name="how_it_is_made">How it is made</string>
+    <string name="making_the_video">Making the video</string>
+    <string name="pause">Pause</string>
+    <string name="play">Play</string>
+    <string name="play_film">Play %1$s</string>
+    <string name="show_more">Show more</string>
+    <string name="the_video">The video</string>
+    <string name="timelapse">Time-lapse</string>
+    <string name="video_cannot_be_played">This phone cannot play it.</string>
+    <string name="video_no_room">There is no room on this phone to fetch the video into.</string>
+    <string name="video_not_given">The printer did not give the video, and answered %1$d.</string>
+    <string name="video_not_reached">The video could not be fetched from the printer.</string>
+    <string name="video_too_large">The video is larger than %1$d MB, which is the most this app fetches.</string>
+    <string name="videos">Videos</string>
 </resources>

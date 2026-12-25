@@ -8,6 +8,8 @@ import androidx.compose.runtime.setValue
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.Executor
+import java.util.concurrent.Executors
+import tiller.phone.film.FilmReel
 import tiller.phone.printer.Hands
 import tiller.phone.printer.Line
 import tiller.phone.store.Kept
@@ -18,10 +20,14 @@ import uniffi.tiller_mobile.PrinterArea
 import uniffi.tiller_mobile.PrinterLook
 
 private const val PRINTERS = "printers.json"
+private const val FILMS = "films"
+
+private fun oneThread(name: String) = Executors.newSingleThreadExecutor { work -> Thread(work, name) }
 
 class Desk(context: Context, main: Executor) {
     private val hands = Hands(main)
     private val store = PrinterStore(File(context.filesDir, PRINTERS))
+    private val films = FilmReel(File(context.cacheDir, FILMS), oneThread("films"), main)
     private var isInFront = false
 
     var kept by mutableStateOf(Kept())
@@ -120,7 +126,7 @@ class Desk(context: Context, main: Executor) {
         val printer = kept.printers.find { it.id == kept.open } ?: return
 
         try {
-            line = Line(printer, hands, ::hear)
+            line = Line(printer, hands, films, ::hear)
         } catch (problem: MobileException) {
             troubleOfOpening = problem.message
         }

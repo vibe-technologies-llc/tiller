@@ -38,7 +38,7 @@ class Pictures(private val urlOf: (ShownAddress) -> String, private val authorit
             }
         }
 
-    private fun bytesFrom(place: ShownAddress): ByteArray? {
+    fun <T> open(place: ShownAddress, read: (HttpURLConnection) -> T): T {
         val connection = URL(urlOf(place)).openConnection() as HttpURLConnection
 
         if (connection is HttpsURLConnection && place.isAtThePrinter) {
@@ -51,15 +51,20 @@ class Pictures(private val urlOf: (ShownAddress) -> String, private val authorit
         connection.useCaches = false
 
         return try {
+            read(connection)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun bytesFrom(place: ShownAddress): ByteArray? =
+        open(place) { connection ->
             if (connection.responseCode == HttpURLConnection.HTTP_OK) {
                 connection.inputStream.use(::readWithinTheLimit)
             } else {
                 null
             }
-        } finally {
-            connection.disconnect()
         }
-    }
 
     private fun readWithinTheLimit(stream: InputStream): ByteArray? {
         val read = ByteArrayOutputStream()

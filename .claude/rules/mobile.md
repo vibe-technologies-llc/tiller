@@ -220,6 +220,10 @@ nothing of it, so it passes on a computer without Android's SDK.
   Keystore alone. Backups and transfers to another phone leave everything out.
 - **Plain `http` and `ws` are allowed**, because a printer at home has no certificate, and Android can make no exception for addresses unknown beforehand.
 - **`ACCESS_LOCAL_NETWORK` is asked for once there is a printer**: from Android 17 on nothing at home is reached without it. Refused, a line says so and how to allow it.
+- **A video of the time-lapse is fetched by the app's own reader into `cache/films`, then played by `MediaPlayer` on a `TextureView`** in a sheet
+  below the header. `MediaPlayer` cannot be told to trust an owner's authority, so it is never given the printer's address. A video is bounded
+  (`LARGEST_FILM`), deleted when it is closed or left, and what a killed app left is swept at the next start. The sheet stays while the list
+  is read again after a reconnect, so a paused video stays paused.
 
 # The iOS app
 

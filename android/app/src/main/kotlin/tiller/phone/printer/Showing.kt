@@ -12,6 +12,7 @@ private const val FILES_AT_A_TIME = 60u
 private const val QUEUED_AT_A_TIME = 60u
 private const val PRINTS_AT_A_TIME = 60u
 private const val ROWS_OF_THE_MESH = 1000u
+private const val FILMS_AT_A_TIME = 12u
 private val CHANGED_BY_A_PRESS =
     listOf(
         PrinterArea.PRINT,
@@ -76,6 +77,12 @@ class Showing(private val printer: PrinterConnectionInterface) {
     var mesh by mutableStateOf(printer.bedMesh(0u, ROWS_OF_THE_MESH))
         private set
 
+    var timelapse by mutableStateOf(printer.timelapse())
+        private set
+
+    var filmsWanted = FILMS_AT_A_TIME
+        private set
+
     var printsWanted = PRINTS_AT_A_TIME
         private set
 
@@ -105,6 +112,12 @@ class Showing(private val printer: PrinterConnectionInterface) {
             queuedWanted += QUEUED_AT_A_TIME
             read(PrinterArea.QUEUE)
         }
+    }
+
+    fun showMoreFilms(): UInt {
+        filmsWanted += FILMS_AT_A_TIME
+
+        return filmsWanted
     }
 
     fun showMorePrints(): UInt? {
@@ -148,12 +161,12 @@ class Showing(private val printer: PrinterConnectionInterface) {
             }
             PrinterArea.MACHINE -> machine = printer.machine()
             PrinterArea.BED_MESH -> mesh = printer.bedMesh(0u, ROWS_OF_THE_MESH)
+            PrinterArea.TIMELAPSE -> timelapse = printer.timelapse()
 
             PrinterArea.LIKENESS,
             PrinterArea.CREDENTIAL,
             PrinterArea.QUESTIONS,
             PrinterArea.VIEWER,
-            PrinterArea.TIMELAPSE,
             PrinterArea.RECEIVERS,
             PrinterArea.USERS,
             PrinterArea.PICTURE -> Unit

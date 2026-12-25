@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import java.time.Instant
 import java.time.ZoneId
 import java.util.concurrent.Executors
+import tiller.phone.film.FilmReel
 import tiller.phone.picture.Pictures
 import tiller.phone.store.SavedPrinter
 import uniffi.tiller_mobile.MobileException
@@ -13,7 +14,12 @@ import uniffi.tiller_mobile.Pressed
 import uniffi.tiller_mobile.PrinterArea
 import uniffi.tiller_mobile.PrinterConnection
 
-class Line(val saved: SavedPrinter, private val hands: Hands, private val told: (Line, PrinterArea) -> Unit) {
+class Line(
+    val saved: SavedPrinter,
+    private val hands: Hands,
+    val films: FilmReel,
+    private val told: (Line, PrinterArea) -> Unit,
+) {
     private val handOver = HandOver(hands.main, ::hear)
     private val inOrder = Executors.newSingleThreadExecutor { work -> Thread(work, "pressing") }
 
@@ -54,6 +60,7 @@ class Line(val saved: SavedPrinter, private val hands: Hands, private val told: 
 
     fun leave() {
         handOver.close()
+        films.drop()
         hands.keeping.execute {
             disconnectOnceStopped()
             inOrder.submit(printer::close).get()
