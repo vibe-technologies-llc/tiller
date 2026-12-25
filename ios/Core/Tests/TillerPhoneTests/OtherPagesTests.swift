@@ -6,7 +6,7 @@ import TillerMobile
 
 private let file = "bracket.gcode"
 
-private let aLongPrint = "G28\nM83\n" + String(repeating: "G1 X200 E1 F300\nG1 X0 E1\n", count: 400)
+private let aLongPrint = "G28\nM109 S200\nM83\n" + String(repeating: "G1 X200 E1 F300\nG1 X0 E1\n", count: 400)
 
 @MainActor
 struct OtherPagesTests {

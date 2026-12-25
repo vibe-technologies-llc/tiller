@@ -6,7 +6,7 @@ import TillerMobile
 private let first = "bracket.gcode"
 private let second = "clip.gcode"
 
-private let aShortPrint = "G28\nM83\nG1 X100 E1 F6000\nG1 X0 E1\n"
+private let aShortPrint = "G28\nM109 S200\nM83\nG1 X100 E1 F6000\nG1 X0 E1\n"
 
 @MainActor
 struct QueueAndHistoryTests {
