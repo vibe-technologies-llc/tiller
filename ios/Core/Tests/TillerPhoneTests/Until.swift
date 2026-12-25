@@ -6,14 +6,19 @@ private let aMoment: Duration = .milliseconds(10)
 
 struct NeverCame: Error {
     let what: String
+    let seenInstead: String
 }
 
 @MainActor
-func until(_ what: String, _ holds: @MainActor () -> Bool) async throws {
+func until(
+    _ what: String,
+    seen: @MainActor () -> String = { "" },
+    _ holds: @MainActor () -> Bool
+) async throws {
     let end = ContinuousClock.now + patience
 
     while !holds() {
-        guard ContinuousClock.now < end else { throw NeverCame(what: what) }
+        guard ContinuousClock.now < end else { throw NeverCame(what: what, seenInstead: seen()) }
 
         try await Task.sleep(for: aMoment)
     }

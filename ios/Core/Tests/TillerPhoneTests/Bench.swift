@@ -18,6 +18,7 @@ final class Bench {
     let folder: URL
 
     private static let untilTheTestIsOver = """
+        exec > "$2/said" 2>&1
         "$1/tiller-sim" --socket "$2/klippy.sock" --gcodes "$2/data/gcodes" --speed 20 &
         printer=$!
         "$1/tillerd" --config "$2/tiller.toml" &
@@ -89,9 +90,23 @@ final class Bench {
         desk.comesToTheFront()
         desk.add(name: "Shed", address: address, authority: nil)
 
-        try await until("a printer that is ready") { desk.line?.showing.standing.headline == "Ready" }
+        try await until("a printer that is ready", seen: { self.whatIsSeen(by: desk) }) {
+            desk.line?.showing.standing.headline == "Ready"
+        }
 
         return desk
+    }
+
+    private func whatIsSeen(by desk: Desk) -> String {
+        let server = URL(string: "http://\(address)/server/info").flatMap { try? Data(contentsOf: $0) }
+        let answer = server.map { String(decoding: $0, as: UTF8.self) } ?? "no answer"
+        let said = (try? String(contentsOf: folder.appendingPathComponent("said"), encoding: .utf8)) ?? ""
+
+        return """
+            the app: \(desk.line.map { "\($0.showing.standing), \($0.troubleOfConnecting ?? "no trouble")" } ?? "no line")
+            the server: \(answer)
+            the programs: \(said)
+            """
     }
 
     func end() {
