@@ -10,7 +10,7 @@ use std::{
     path::{Path, PathBuf},
     sync::Arc,
     thread,
-    time::Instant,
+    time::{Duration, Instant},
 };
 
 use rustix::{
@@ -29,7 +29,7 @@ use crate::{
     ours::open_exactly,
     scratch::is_scratch,
     settling::{Difference, Settling},
-    unsettled::{Touch, Unsettled},
+    unsettled::{Touch, USUAL_QUIET, Unsettled},
 };
 
 const BUFFER: usize = 64 * 1024;
@@ -49,6 +49,11 @@ pub struct WatchLimits {
     pub folders: usize,
     pub items: usize,
     pub unsettled: usize,
+    pub quiet: Duration,
+}
+
+impl WatchLimits {
+    pub const USUAL_QUIET: Duration = USUAL_QUIET;
 }
 
 #[derive(Debug)]
@@ -181,7 +186,11 @@ impl<T: FnMut(Noticed)> Watcher<T> {
 
             let now = Instant::now();
 
-            if self.unsettled.due().is_some_and(|due| due <= now) {
+            if self
+                .unsettled
+                .due(self.limits.quiet)
+                .is_some_and(|due| due <= now)
+            {
                 for change in self.settle(now) {
                     (self.tell)(Noticed::Changed(change));
                 }
@@ -192,7 +201,7 @@ impl<T: FnMut(Noticed)> Watcher<T> {
     fn wait(&self, stop: &OwnedFd) -> io::Result<bool> {
         let patience = self
             .unsettled
-            .due()
+            .due(self.limits.quiet)
             .map(|due| due.saturating_duration_since(Instant::now()))
             .and_then(|left| Timespec::try_from(left).ok());
         let mut awaited = [

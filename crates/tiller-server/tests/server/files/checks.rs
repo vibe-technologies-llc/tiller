@@ -257,6 +257,7 @@ async fn a_restart_keeps_the_reports_made_for_what_is_still_checked() {
     keep_the_nozzle_below_260(&mut client).await;
     printer.put("gcodes/hot.gcode", HOTTER_THAN_THE_OWNER_WANTS);
     once_told(&mut client, "hot.gcode", &[TOO_HOT]).await;
+    drop(client);
 
     let none_could_be_made = Limits {
         file_checked_within: Duration::ZERO,

@@ -325,12 +325,14 @@ impl Sensor {
         heard
     }
 
-    fn rest(&self) -> Duration {
-        if self.readings.lock().is_worth_another_look() {
+    fn rest(&self, at_most: Option<Duration>) -> Duration {
+        let rest = if self.readings.lock().is_worth_another_look() {
             self.section.poll_interval.min(BETWEEN_LOOKS_AFTER_A_MISS)
         } else {
             self.section.poll_interval
-        }
+        };
+
+        at_most.map_or(rest, |limit| rest.min(limit))
     }
 }
 
@@ -382,7 +384,13 @@ async fn listen(
     paths: &BTreeMap<String, Option<String>>,
 ) -> Infallible {
     loop {
-        let (look, is_a_measurement) = match broker.next(sensor.section.poll_interval).await {
+        let wait = app
+            .limits()
+            .sensor_poll_at_most
+            .map_or(sensor.section.poll_interval, |limit| {
+                sensor.section.poll_interval.min(limit)
+            });
+        let (look, is_a_measurement) = match broker.next(wait).await {
             Ok(message) => (
                 Ok(sensor.values_in(&message.payload, paths)),
                 !message.is_retained,
@@ -415,7 +423,7 @@ async fn poll(app: &App, id: &str, sensor: &Sensor) -> Infallible {
             heard.add(sensor.take(id, look));
         }
 
-        sleep(sensor.rest()).await;
+        sleep(sensor.rest(app.limits().sensor_poll_at_most)).await;
     }
 }
 

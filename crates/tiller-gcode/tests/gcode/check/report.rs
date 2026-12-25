@@ -1,6 +1,6 @@
 use tiller_gcode::check::{Check, Looked, Printer};
 
-use crate::shared::{all_told, assert_nothing_found, check, check_on};
+use super::shared::{all_told, assert_nothing_found, check, check_on};
 
 #[test]
 fn a_clean_result_says_what_was_checked_and_who_has_the_last_word() {

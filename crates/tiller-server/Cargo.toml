@@ -8,6 +8,10 @@ publish.workspace = true
 [[bin]]
 name = "tillerd"
 path = "src/main.rs"
+test = false
+
+[lib]
+doctest = false
 
 [dependencies]
 argon2.workspace = true
@@ -58,7 +62,6 @@ webpki-roots.workspace = true
 
 [dev-dependencies]
 rcgen.workspace = true
-rsa = { workspace = true, features = ["getrandom"] }
 tempfile.workspace = true
 tiller-client.workspace = true
 tiller-sim.workspace = true

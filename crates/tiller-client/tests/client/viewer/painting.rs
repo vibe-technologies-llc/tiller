@@ -27,8 +27,14 @@ fn share_of(painting: &Painting, hue: Hue) -> usize {
         .count()
 }
 
-fn hues(painting: &Painting) -> HashSet<Vec<u8>> {
-    painting.pixels().chunks(4).map(<[u8]>::to_vec).collect()
+fn hues(painting: &Painting) -> HashSet<[u8; 4]> {
+    painting
+        .pixels()
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .copied()
+        .collect()
 }
 
 #[test]

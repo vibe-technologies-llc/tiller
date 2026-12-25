@@ -179,7 +179,10 @@ impl Printer {
             write_below(&home.path().join("data"), path, contents);
         }
 
-        Self::start_in(home, Limits::default()).await
+        let mut limits = Limits::default();
+
+        limits.watch.quiet = Duration::from_millis(25);
+        Self::start_in(home, limits).await
     }
 
     pub async fn stopped(self) -> TempDir {

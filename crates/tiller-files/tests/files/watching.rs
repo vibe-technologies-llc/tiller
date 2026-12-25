@@ -20,6 +20,7 @@ const LIMITS: WatchLimits = WatchLimits {
     folders: 100,
     items: 20_000,
     unsettled: 20_000,
+    quiet: Duration::from_millis(25),
 };
 
 struct Watch {

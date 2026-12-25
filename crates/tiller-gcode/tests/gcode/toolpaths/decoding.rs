@@ -1,6 +1,6 @@
 use tiller_gcode::{LineKind, ToolpathDecoder};
 
-use crate::{PLENTY, decode, printed, steps};
+use super::{PLENTY, decode, printed, steps};
 
 #[test]
 fn every_step_has_its_ends_its_speed_its_kind_and_its_tool() {

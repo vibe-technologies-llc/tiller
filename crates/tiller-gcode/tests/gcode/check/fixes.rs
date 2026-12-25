@@ -1,6 +1,6 @@
 use tiller_gcode::language::apply;
 
-use crate::shared::{all_told, assert_nothing_found, check};
+use super::shared::{all_told, assert_nothing_found, check};
 
 fn fixed(gcode: &str) -> String {
     let report = check(gcode);

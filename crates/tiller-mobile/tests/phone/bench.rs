@@ -360,6 +360,7 @@ impl Server {
         if let Some(services) = kind.services_at {
             Services::configure(services, &mut config);
             limits.sensor_every = A_MOMENT;
+            limits.sensor_poll_at_most = Some(Duration::from_millis(20));
         }
 
         let app = timeout(PATIENCE, async {

@@ -1,6 +1,6 @@
 use tiller_gcode::check::{Certainty, Check, Severity, Tests, check_lines};
 
-use crate::shared::{REFERENCE, printer};
+use super::shared::{REFERENCE, printer};
 
 fn told(gcode: &[u8], tests: Tests) -> Vec<(u64, u64, String)> {
     check_lines(gcode, &REFERENCE, &printer(), tests)

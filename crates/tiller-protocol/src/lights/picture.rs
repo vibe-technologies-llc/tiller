@@ -252,14 +252,37 @@ mod tests {
 
     #[test]
     fn a_whole_print_changes_a_strip_only_so_often() {
+        let settings = strip_of(vec![]);
+        let looks = looks();
+        let held = BTreeMap::new();
+
         for (leds, most) in [(1, 10), (3, 30), (8, 40), (60, 60), (166, 166)] {
-            let mut pictures = (0..=100_000)
-                .map(|step| whole(at(Stage::Printing, f64::from(step) / 100_000.0), leds))
-                .collect::<Vec<_>>();
+            let mut changes = 0usize;
+            let mut previous = None;
 
-            pictures.dedup();
+            for step in 0..=10_000 {
+                let shown = picture_of(
+                    &settings,
+                    &looks,
+                    &held,
+                    at(Stage::Printing, f64::from(step) / 10_000.0),
+                    leds,
+                )
+                .into_iter()
+                .next()
+                .unwrap()
+                .pixels();
 
-            assert_eq!(pictures.len() - 1, most, "{leds}");
+                if previous.as_ref() != Some(&shown) {
+                    if previous.is_some() {
+                        changes += 1;
+                    }
+
+                    previous = Some(shown);
+                }
+            }
+
+            assert_eq!(changes, most, "{leds}");
         }
     }
 

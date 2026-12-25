@@ -228,13 +228,15 @@ impl Device {
     }
 
     pub(super) async fn put(&self, app: &App, to: Switch) -> Result<Switched, DeviceTrouble> {
+        let every = app.limits().power_followed_every;
+
         match &self.driver {
             Driver::Pin(pin) => pin.switch(to).await,
             Driver::Klipper(pin) => pin.switch(app, to).await,
             Driver::Tasmota(plug) => plug.switch(to).await,
             Driver::Shelly(plug) => plug.switch(to).await,
-            Driver::HomeAssistant(home) => home.switch(to).await,
-            Driver::PlainHttp(relay) => relay.switch(to).await,
+            Driver::HomeAssistant(home) => home.switch(to, every).await,
+            Driver::PlainHttp(relay) => relay.switch(to, every).await,
             Driver::OverMqtt(plug) => plug.switch(to).await,
         }
     }

@@ -6,7 +6,7 @@ use crate::bench::{Bench, Kind, Phone};
 
 const USER: &str = "anna";
 const PASSWORD: &str = "a long enough password";
-const LONG_ENOUGH_TO_LOG_IN: Duration = Duration::from_secs(2);
+const LONG_ENOUGH_TO_LOG_IN: Duration = Duration::from_millis(150);
 
 fn locked() -> Bench {
     Bench::of(Kind {

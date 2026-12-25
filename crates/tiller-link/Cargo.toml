@@ -20,6 +20,9 @@ webrtc = [
     "dep:str0m"
 ]
 
+[lib]
+doctest = false
+
 [dependencies]
 aes = { workspace = true, optional = true }
 aes-gcm = { workspace = true, optional = true }

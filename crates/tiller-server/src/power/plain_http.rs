@@ -31,7 +31,7 @@ impl PlainHttp {
         state_in(&heard.body, self.section.status_key.as_deref()).ok_or(DeviceTrouble::Unreadable)
     }
 
-    pub async fn switch(&self, to: Switch) -> Result<Switched, DeviceTrouble> {
+    pub async fn switch(&self, to: Switch, every: Duration) -> Result<Switched, DeviceTrouble> {
         let method = match self.section.switched_with {
             AskedWith::Get => Method::GET,
             AskedWith::Post => Method::POST,
@@ -44,7 +44,7 @@ impl PlainHttp {
 
         self.put(method, url).await?.agreed()?;
 
-        until_it_follows(to, Duration::ZERO, || self.look()).await
+        until_it_follows(to, Duration::ZERO, every, || self.look()).await
     }
 
     async fn put(&self, method: Method, url: &DeviceUrl) -> Result<Heard, DeviceTrouble> {

@@ -47,6 +47,9 @@ missing_errors_doc = "allow"
 missing_panics_doc = "allow"
 must_use_candidate = "allow"
 
+[profile.dev]
+debug = false
+
 [profile.release]
 debug = "line-tables-only"
 

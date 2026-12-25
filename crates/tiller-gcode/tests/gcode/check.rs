@@ -1,9 +1,7 @@
 mod dry_run;
 mod fixes;
 mod fixtures;
-#[allow(dead_code)]
-#[path = "../language/lines.rs"]
-mod lines;
+use crate::language::lines;
 mod macros;
 mod on_their_own;
 mod own_tests;

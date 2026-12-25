@@ -55,6 +55,7 @@ fn with_a_plug(sensor: &PretendSensor) -> Config {
 fn limits() -> Limits {
     Limits {
         keep_job_every: Duration::ZERO,
+        sensor_poll_at_most: Some(Duration::from_millis(20)),
         ..attentive()
     }
 }

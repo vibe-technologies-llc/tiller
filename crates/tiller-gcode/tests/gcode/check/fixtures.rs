@@ -2,7 +2,7 @@ use std::{fs, path::Path};
 
 use tiller_gcode::check::{Certainty, Printer, Report, Severity};
 
-use crate::shared::{all_told, check_on, printer};
+use super::shared::{all_told, check_on, printer};
 
 const FIXTURES: [(&str, &[&str]); 20] = [
     (

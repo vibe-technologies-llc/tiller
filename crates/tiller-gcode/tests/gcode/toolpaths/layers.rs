@@ -1,6 +1,6 @@
 use tiller_gcode::{Bounds, Toolpaths};
 
-use crate::decode;
+use super::decode;
 
 fn heights(paths: &Toolpaths) -> Vec<f64> {
     paths.layers().iter().map(|layer| layer.height).collect()

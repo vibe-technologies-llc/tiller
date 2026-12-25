@@ -2,7 +2,7 @@
 paths:
   - "crates/tiller-gcode/src/language.rs"
   - "crates/tiller-gcode/src/language/**"
-  - "crates/tiller-gcode/tests/language/**"
+  - "crates/tiller-gcode/tests/gcode/language/**"
 ---
 
 # The language of G-code

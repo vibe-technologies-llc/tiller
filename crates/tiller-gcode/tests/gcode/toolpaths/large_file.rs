@@ -2,7 +2,7 @@ use std::fmt::Write as _;
 
 use tiller_gcode::{Simplified, ToolpathDecoder};
 
-use crate::{PLENTY, decode, decode_within, printed, steps};
+use super::{PLENTY, decode, decode_within, printed, steps};
 
 fn round_and_round(layers: u32, corners: u32) -> String {
     let mut gcode = "M83\nG1 X100 Y100 F9000\n".to_owned();

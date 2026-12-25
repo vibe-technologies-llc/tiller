@@ -20,7 +20,7 @@ std_sources=$(rustc --print sysroot)/lib/rustlib/src/rust
 remap="--remap-path-prefix=$cargo_home=/cargo"$'\x1f'"--remap-path-prefix=$PWD=/tiller"$'\x1f'"--remap-path-prefix=$std_sources=/rust"
 
 rm -rf dist/web
-CARGO_ENCODED_RUSTFLAGS=$remap cargo xtask web
+CARGO_ENCODED_RUSTFLAGS="$remap"$'\x1f'"--cfg"$'\x1f'"erase_components" cargo xtask web
 test -f dist/web/index.html
 
 c_flags="-march=$march -mtune=generic -ffile-prefix-map=$cargo_home=/cargo -ffile-prefix-map=$PWD=/tiller"

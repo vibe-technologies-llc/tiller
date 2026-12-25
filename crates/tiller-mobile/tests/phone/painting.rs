@@ -22,7 +22,7 @@ const LARGE: PrinterPictureArea = PrinterPictureArea {
     height_pixels: 2048,
     density: 2.0,
 };
-const A_WHILE: Duration = Duration::from_millis(400);
+const A_WHILE: Duration = Duration::from_millis(100);
 
 fn colours() -> PrinterViewerColours {
     PrinterViewerColours {

@@ -15,7 +15,7 @@ use tiller_gcode::{
 use crate::shared::settings;
 
 #[allow(dead_code)]
-#[path = "../../crates/tiller-gcode/tests/check/shared.rs"]
+#[path = "../../crates/tiller-gcode/tests/gcode/check/shared.rs"]
 mod shared;
 
 const NAME: &str = "TRIED";

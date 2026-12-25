@@ -2,7 +2,7 @@
 paths:
   - "crates/tiller-gcode/src/check.rs"
   - "crates/tiller-gcode/src/check/**"
-  - "crates/tiller-gcode/tests/check/**"
+  - "crates/tiller-gcode/tests/gcode/check/**"
   - "crates/tiller-macros/tests/purge/checked.rs"
   - "crates/tiller-server/src/apart.rs"
   - "crates/tiller-server/src/apart/**"

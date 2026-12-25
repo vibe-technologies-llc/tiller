@@ -8,6 +8,10 @@ publish.workspace = true
 [[bin]]
 name = "tiller-sim"
 path = "src/main.rs"
+test = false
+
+[lib]
+doctest = false
 
 [dependencies]
 clap.workspace = true

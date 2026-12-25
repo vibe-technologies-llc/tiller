@@ -67,6 +67,8 @@ pub fn call(
     let call = WebRtcCall {
         pass: way.pass,
         tokens,
+        #[cfg(test)]
+        connects_within: Duration::from_millis(400),
         ..WebRtcCall::new(way.address, way.vouching, way.path, signalling)
     };
 

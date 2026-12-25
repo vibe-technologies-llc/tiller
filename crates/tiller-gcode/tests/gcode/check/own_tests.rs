@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use serde_json::json;
 use tiller_gcode::check::{Check, Looked, OwnTest, Report, Tests};
 
-use crate::shared::{OFF, READY, REFERENCE, all_told, assert_nothing_found, check_with, printer};
+use super::shared::{OFF, READY, REFERENCE, all_told, assert_nothing_found, check_with, printer};
 
 fn check_against(own: OwnTest, gcode: &str) -> Report {
     let tests = Tests {

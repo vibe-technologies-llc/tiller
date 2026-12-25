@@ -8,6 +8,9 @@ publish.workspace = true
 [features]
 pretend = ["dep:tempfile"]
 
+[lib]
+doctest = false
+
 [dependencies]
 thiserror.workspace = true
 

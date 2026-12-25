@@ -1,4 +1,4 @@
-use std::{fmt::Write as _, thread};
+use std::{fmt::Write as _, time::Duration};
 
 use gpui::{
     ClipboardItem, Entity, EntityInputHandler as _, Focusable as _, Modifiers, MouseButton,
@@ -81,8 +81,10 @@ impl Bench {
 
     fn until_as_time_goes_by(&mut self, what: &str, holds: impl Fn(&mut Self) -> bool) {
         self.until(what, |bench| {
-            thread::sleep(BETWEEN_LOOKS);
-            bench.window.executor().advance_clock(BETWEEN_LOOKS * 2);
+            bench
+                .window
+                .executor()
+                .advance_clock(Duration::from_millis(20));
             holds(bench)
         });
     }

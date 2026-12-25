@@ -9,7 +9,7 @@ use tiller_gcode::language::{
 
 use crate::klipper::{Heard, hear};
 
-#[path = "../../crates/tiller-gcode/tests/language/klipper.rs"]
+#[path = "../../crates/tiller-gcode/tests/gcode/language/klipper.rs"]
 mod klipper;
 
 static REFERENCE: LazyLock<Reference> = LazyLock::new(Reference::default);

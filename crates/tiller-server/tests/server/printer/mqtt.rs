@@ -26,11 +26,12 @@ const PUBLISH: &str = "server.mqtt.publish";
 const HEAR: &str = "server.mqtt.subscribe";
 const DEVICES: &str = "machine.device_power.devices";
 const SWITCH: &str = "machine.device_power.post_device";
-const LONG_ENOUGH_TO_SEE_NOTHING: Duration = Duration::from_millis(200);
+const LONG_ENOUGH_TO_SEE_NOTHING: Duration = Duration::from_millis(60);
 
 fn quick() -> Limits {
     Limits {
         power_answer: Duration::from_millis(500),
+        power_followed_every: Duration::from_millis(20),
         power_asked_again_after: Duration::from_millis(50),
         rest_before_power: Duration::from_millis(50),
         rest_after_power_on: Duration::from_millis(50),

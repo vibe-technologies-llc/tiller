@@ -3,7 +3,7 @@ use std::sync::LazyLock;
 use proptest::prelude::*;
 use tiller_gcode::language::{OwnInstruction, Reference};
 
-use crate::{REFERENCE, lines::text};
+use super::{REFERENCE, lines::text};
 
 const ASKED: [(&str, &str); 75] = [
     ("wait for bed", "M190"),

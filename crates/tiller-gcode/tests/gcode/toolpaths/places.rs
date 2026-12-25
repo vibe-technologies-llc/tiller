@@ -1,4 +1,4 @@
-use crate::decode;
+use super::decode;
 
 const GCODE: &str =
     "M83\n;LAYER_CHANGE\nG1 X0 Y0 Z.2\nG1 X9 E1\nG1 Y9 E1\n;LAYER_CHANGE\nG1 Z.4\nG1 X0 E1\n";

@@ -3,7 +3,7 @@ paths:
   - "crates/tiller-gcode/src/toolpaths.rs"
   - "crates/tiller-gcode/src/toolpaths/**"
   - "crates/tiller-gcode/src/canvas.rs"
-  - "crates/tiller-gcode/tests/toolpaths/**"
+  - "crates/tiller-gcode/tests/gcode/toolpaths/**"
   - "crates/tiller-client/src/viewer.rs"
   - "crates/tiller-client/src/viewer/**"
   - "crates/tiller-client/tests/client/viewer/**"

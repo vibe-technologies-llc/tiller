@@ -6,7 +6,7 @@ use tiller_gcode::{
     language::{FormatOptions, Formatter, LineState, apply},
 };
 
-use crate::{
+use super::{
     lines,
     shared::{REFERENCE, check_on, printer, with},
 };
@@ -187,7 +187,7 @@ proptest! {
             let rendering = tiller_gcode::check::render_macro(
                 "TRIED",
                 &gcode,
-                &crate::shared::settings(),
+                &super::shared::settings(),
             );
 
             let tried = check_macro(&gcode, &rendering, &REFERENCE, &printer, Tests::default());

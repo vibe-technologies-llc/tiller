@@ -1,6 +1,7 @@
 use std::{
     fs,
     path::{Path, PathBuf},
+    thread,
 };
 
 use crate::error::XtaskError;
@@ -38,10 +39,37 @@ pub fn scan_tree(root: &Path) -> Result<Vec<Finding>, XtaskError> {
 
     collect(root, Path::new(""), &mut files)?;
 
+    let workers = thread::available_parallelism()
+        .map_or(1, std::num::NonZeroUsize::get)
+        .min(files.len().max(1));
+    let chunk_size = files.len().div_ceil(workers);
+
+    let groups: Vec<Result<Vec<Finding>, XtaskError>> = thread::scope(|scope| {
+        let handles = files
+            .chunks(chunk_size)
+            .map(|chunk| {
+                scope.spawn(move || {
+                    let mut found = Vec::new();
+
+                    for relative in chunk {
+                        found.extend(scan_file(&root.join(relative), relative)?);
+                    }
+
+                    Ok(found)
+                })
+            })
+            .collect::<Vec<_>>();
+
+        handles
+            .into_iter()
+            .map(|handle| handle.join().expect("comment scan thread panicked"))
+            .collect()
+    });
+
     let mut findings = Vec::new();
 
-    for relative in files {
-        findings.extend(scan_file(&root.join(&relative), &relative)?);
+    for group in groups {
+        findings.extend(group?);
     }
 
     Ok(findings)
@@ -150,68 +178,95 @@ enum RustState {
 }
 
 fn rust_line_has_comment(line: &str, state: &mut RustState) -> bool {
-    let mut rest = line;
+    let bytes = line.as_bytes();
+    let mut index = 0;
 
-    while !rest.is_empty() {
+    while index < bytes.len() {
+        let rest = &bytes[index..];
+
         match *state {
             RustState::Raw { hashes } => {
-                let closing = format!("\"{}", "#".repeat(hashes));
-                let Some(end) = rest.find(&closing) else {
+                let Some(end) = find_raw_end(rest, hashes) else {
                     return false;
                 };
 
-                rest = &rest[end + closing.len()..];
+                index += end;
                 *state = RustState::Code;
             }
 
-            RustState::Str => {
-                if let Some(escaped) = rest.strip_prefix('\\') {
-                    rest = skip_char(escaped);
-                } else if let Some(tail) = rest.strip_prefix('"') {
-                    rest = tail;
-                    *state = RustState::Code;
-                } else {
-                    rest = skip_char(rest);
-                }
-            }
+            RustState::Str => match rest[0] {
+                b'\\' => index += 2,
 
-            RustState::Code => {
-                if let Some((hashes, tail)) = raw_string_start(rest) {
-                    rest = tail;
-                    *state = RustState::Raw { hashes };
-                } else if let Some(tail) = rest.strip_prefix('"') {
-                    rest = tail;
-                    *state = RustState::Str;
-                } else if let Some(tail) = char_literal_end(rest) {
-                    rest = tail;
-                } else if rest.starts_with("//") || rest.starts_with("/*") {
-                    return true;
-                } else {
-                    rest = skip_char(rest);
+                b'"' => {
+                    index += 1;
+                    *state = RustState::Code;
                 }
-            }
+
+                _ => index += 1,
+            },
+
+            RustState::Code => match rest[0] {
+                b'r' => {
+                    if let Some((hashes, used)) = raw_string_start(rest) {
+                        index += used;
+                        *state = RustState::Raw { hashes };
+                    } else {
+                        index += 1;
+                    }
+                }
+
+                b'"' => {
+                    index += 1;
+                    *state = RustState::Str;
+                }
+
+                b'\'' => {
+                    if let Some(used) = char_literal_end(&line[index..]) {
+                        index += used;
+                    } else {
+                        index += 1;
+                    }
+                }
+
+                b'/' if rest.len() >= 2 && matches!(rest[1], b'/' | b'*') => return true,
+                _ => index += 1,
+            },
         }
     }
 
     false
 }
 
-fn skip_char(text: &str) -> &str {
-    let mut chars = text.chars();
+fn find_raw_end(bytes: &[u8], hashes: usize) -> Option<usize> {
+    let mut index = 0;
 
-    chars.next();
-    chars.as_str()
+    while index + hashes < bytes.len() {
+        if bytes[index] == b'"'
+            && bytes[index + 1..index + 1 + hashes]
+                .iter()
+                .all(|byte| *byte == b'#')
+        {
+            return Some(index + 1 + hashes);
+        }
+
+        index += 1;
+    }
+
+    None
 }
 
-fn raw_string_start(text: &str) -> Option<(usize, &str)> {
-    let after_r = text.strip_prefix('r')?;
-    let hashes = after_r.len() - after_r.trim_start_matches('#').len();
+fn raw_string_start(bytes: &[u8]) -> Option<(usize, usize)> {
+    let after_r = &bytes[1..];
+    let hashes = after_r.iter().take_while(|byte| **byte == b'#').count();
 
-    let tail = after_r[hashes..].strip_prefix('"')?;
-    Some((hashes, tail))
+    if after_r.get(hashes) == Some(&b'"') {
+        Some((hashes, 2 + hashes))
+    } else {
+        None
+    }
 }
 
-fn char_literal_end(text: &str) -> Option<&str> {
+fn char_literal_end(text: &str) -> Option<usize> {
     let body = text.strip_prefix('\'')?;
 
     let after = if let Some(escaped) = body.strip_prefix('\\') {
@@ -234,7 +289,9 @@ fn char_literal_end(text: &str) -> Option<&str> {
         chars.as_str()
     };
 
-    after.strip_prefix('\'')
+    let tail = after.strip_prefix('\'')?;
+
+    Some(text.len() - tail.len())
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

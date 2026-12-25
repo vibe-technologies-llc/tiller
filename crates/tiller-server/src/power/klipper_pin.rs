@@ -67,7 +67,16 @@ impl KlipperPin {
             .read(|snapshot| refuse_unless_ready(snapshot.state))?;
 
         match timeout(self.longest, klipper::run(app, &script)).await {
-            Ok(Ok(_)) => until_it_follows(to, Duration::ZERO, || self.look(app)).await,
+            Ok(Ok(_)) => {
+                until_it_follows(
+                    to,
+                    Duration::ZERO,
+                    app.limits().power_followed_every,
+                    || self.look(app),
+                )
+                .await
+            }
+
             Ok(Err(ApiError::Firmware(error))) => Err(error.into()),
             Ok(Err(_)) => Err(DeviceTrouble::KlipperNotReady),
             Err(_) => Err(DeviceTrouble::KlipperBusy { wanted: to }),

@@ -4,7 +4,7 @@ mod finding;
 mod formatting;
 mod klipper;
 mod large_file;
-mod lines;
+pub(crate) mod lines;
 mod reference;
 
 use std::sync::LazyLock;

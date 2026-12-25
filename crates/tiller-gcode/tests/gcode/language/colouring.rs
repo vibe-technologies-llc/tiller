@@ -3,7 +3,7 @@ use std::ops::Range;
 use proptest::{collection::vec, prelude::*};
 use tiller_gcode::language::{Family, LineState, Meaning, OwnInstruction, Reference, Span};
 
-use crate::{
+use super::{
     REFERENCE,
     lines::{fixtures, line, line_of_a_macro, line_of_a_macro_as_somebody_types_it},
 };

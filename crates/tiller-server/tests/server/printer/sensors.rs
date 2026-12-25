@@ -102,6 +102,7 @@ async fn answer_with(
 fn quick() -> Limits {
     Limits {
         sensor_every: Duration::from_millis(10),
+        sensor_poll_at_most: Some(Duration::from_millis(20)),
         ..Limits::default()
     }
 }

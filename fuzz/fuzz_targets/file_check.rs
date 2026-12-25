@@ -12,7 +12,7 @@ use tiller_gcode::{
 use crate::shared::{REFERENCE, check_with, printer};
 
 #[allow(dead_code)]
-#[path = "../../crates/tiller-gcode/tests/check/shared.rs"]
+#[path = "../../crates/tiller-gcode/tests/gcode/check/shared.rs"]
 mod shared;
 
 static PRINTERS: LazyLock<[Printer; 2]> = LazyLock::new(|| [printer(), Printer::unknown()]);

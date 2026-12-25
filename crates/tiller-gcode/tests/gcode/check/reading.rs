@@ -1,6 +1,6 @@
 use tiller_gcode::check::{Check, Printer};
 
-use crate::shared::{
+use super::shared::{
     all_told, assert_cases, assert_nothing_found, case, check, check_on, printer, settings, with,
 };
 

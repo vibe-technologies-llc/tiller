@@ -2,7 +2,7 @@ use std::fmt::Write;
 
 use tiller_gcode::language::{FormatOptions, Formatter, LineState};
 
-use crate::REFERENCE;
+use super::REFERENCE;
 
 const LAYERS: u32 = 120;
 const MOVES_IN_A_LAYER: u32 = 1200;

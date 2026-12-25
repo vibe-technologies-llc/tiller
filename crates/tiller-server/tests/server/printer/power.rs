@@ -23,7 +23,7 @@ const GET: &str = "machine.device_power.get_device";
 const SWITCH: &str = "machine.device_power.post_device";
 const START: &str = "printer.print.start";
 const CHANGED: &str = "notify_power_changed";
-const LONG_ENOUGH_TO_SEE_NOTHING: Duration = Duration::from_millis(200);
+const LONG_ENOUGH_TO_SEE_NOTHING: Duration = Duration::from_millis(60);
 
 fn section(fields: Value) -> PowerSection {
     serde_json::from_value(fields).unwrap()
@@ -68,6 +68,7 @@ fn quick() -> Limits {
         rest_before_power: Duration::from_millis(50),
         rest_after_power_on: Duration::from_millis(50),
         power_answer: Duration::from_millis(500),
+        power_followed_every: Duration::from_millis(20),
         power_asked_again_after: Duration::from_millis(50),
         klipper_met_within: Duration::from_millis(500),
         ..Limits::default()
@@ -540,7 +541,7 @@ async fn a_silent_device_holds_up_neither_the_list_nor_another_device() {
     silent.falls_silent();
 
     let limits = Limits {
-        power_answer: Duration::from_secs(2),
+        power_answer: Duration::from_secs(1),
         ..quick()
     };
     let mut house = House::on(
@@ -571,7 +572,7 @@ async fn a_silent_device_holds_up_neither_the_list_nor_another_device() {
     assert_eq!(code, 400);
     assert_eq!(
         why,
-        "power device silent: it took the request and did not answer within 2 s"
+        "power device silent: it took the request and did not answer within 1 s"
     );
 
     house.is_told("silent", "error").await;

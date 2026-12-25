@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use tiller_gcode::language::{LineState, Meaning};
 
-use crate::REFERENCE;
+use super::REFERENCE;
 
 const DOCUMENTED: &str = include_str!("documented.txt");
 

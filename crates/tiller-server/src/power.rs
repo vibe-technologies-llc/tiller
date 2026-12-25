@@ -44,7 +44,6 @@ pub use self::{
 use crate::{ApiError, App, Host, Limits, components, mqtt::Mqtt};
 
 const LOOKS_UNTIL_IT_FOLLOWS: usize = 5;
-const BETWEEN_LOOKS: Duration = Duration::from_millis(250);
 const LONGEST_BETWEEN_LOOKS: Duration = Duration::from_secs(1);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -349,6 +348,7 @@ async fn act_on_services(app: &App, device: &Device, state: Switch) {
 async fn until_it_follows<F>(
     to: Switch,
     at_first: Duration,
+    every: Duration,
     look: impl Fn() -> F,
 ) -> Result<Switched, DeviceTrouble>
 where
@@ -361,7 +361,7 @@ where
             return Ok(Switched::Now);
         }
 
-        sleep(at_first.clamp(BETWEEN_LOOKS, LONGEST_BETWEEN_LOOKS)).await;
+        sleep(at_first.clamp(every, LONGEST_BETWEEN_LOOKS.max(every))).await;
     }
 
     Err(DeviceTrouble::DidNotFollow(to))

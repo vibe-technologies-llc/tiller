@@ -3,7 +3,7 @@ use tiller_gcode::language::{
     Explanation, LineState, Meaning, OwnInstruction, OwnParameter, Reference,
 };
 
-use crate::{
+use super::{
     REFERENCE,
     lines::{fixtures, line, line_of_a_macro, line_of_a_macro_as_somebody_types_it},
 };

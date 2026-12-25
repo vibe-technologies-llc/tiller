@@ -6,7 +6,7 @@ use std::{
 
 use crate::known::rename_below;
 
-const QUIET: Duration = Duration::from_millis(250);
+pub const USUAL_QUIET: Duration = Duration::from_millis(250);
 const LONGEST_BURST: Duration = Duration::from_secs(2);
 const LONGEST_SILENCE_OF_A_WRITER: Duration = Duration::from_mins(1);
 
@@ -81,10 +81,10 @@ impl Unsettled {
         rename_below(&mut self.touched, from, to);
     }
 
-    pub fn due(&self) -> Option<Instant> {
+    pub fn due(&self, quiet: Duration) -> Option<Instant> {
         let after_the_burst = self
             .burst
-            .map(|(first, last)| (last + QUIET).min(first + LONGEST_BURST));
+            .map(|(first, last)| (last + quiet).min(first + LONGEST_BURST));
         let after_a_writer = self
             .touched
             .values()
@@ -141,28 +141,31 @@ mod tests {
         let start = Instant::now();
         let mut unsettled = Unsettled::default();
 
-        assert_eq!(unsettled.due(), None);
+        assert_eq!(unsettled.due(USUAL_QUIET), None);
 
         unsettled.touch("/a".into(), start);
-        unsettled.touch("/b".into(), start + QUIET / 2);
+        unsettled.touch("/b".into(), start + USUAL_QUIET / 2);
 
-        assert_eq!(unsettled.due(), Some(start + QUIET / 2 + QUIET));
+        assert_eq!(
+            unsettled.due(USUAL_QUIET),
+            Some(start + USUAL_QUIET / 2 + USUAL_QUIET)
+        );
 
         unsettled.touch("/a".into(), start + LONGEST_BURST);
 
-        assert_eq!(unsettled.due(), Some(start + LONGEST_BURST));
+        assert_eq!(unsettled.due(USUAL_QUIET), Some(start + LONGEST_BURST));
 
         let settled = unsettled.take_settled(start + LONGEST_BURST);
 
         assert_eq!(names(&settled), ["/a", "/b"]);
-        assert_eq!(unsettled.due(), None);
+        assert_eq!(unsettled.due(USUAL_QUIET), None);
         assert_eq!(unsettled.len(), 0);
     }
 
     #[test]
     fn a_folder_waits_for_the_file_still_being_written_in_it() {
         let start = Instant::now();
-        let later = start + QUIET;
+        let later = start + USUAL_QUIET;
         let mut unsettled = Unsettled::default();
 
         unsettled.touch("/new".into(), start);
@@ -171,13 +174,16 @@ mod tests {
         unsettled.touch("/new/small.gcode".into(), start);
 
         assert_eq!(names(&unsettled.take_settled(later)), ["/new-er"]);
-        assert_eq!(unsettled.due(), Some(start + LONGEST_SILENCE_OF_A_WRITER));
+        assert_eq!(
+            unsettled.due(USUAL_QUIET),
+            Some(start + LONGEST_SILENCE_OF_A_WRITER)
+        );
 
         unsettled.touch("/new/large.gcode".into(), later);
 
-        assert_eq!(unsettled.due(), Some(later + QUIET));
+        assert_eq!(unsettled.due(USUAL_QUIET), Some(later + USUAL_QUIET));
         assert_eq!(
-            names(&unsettled.take_settled(later + QUIET)),
+            names(&unsettled.take_settled(later + USUAL_QUIET)),
             ["/new", "/new/large.gcode", "/new/small.gcode"]
         );
     }
@@ -189,7 +195,7 @@ mod tests {
 
         unsettled.write("/a".into(), start);
 
-        let due = unsettled.due().unwrap();
+        let due = unsettled.due(USUAL_QUIET).unwrap();
 
         assert_eq!(due, start + LONGEST_SILENCE_OF_A_WRITER);
         assert_eq!(names(&unsettled.take_settled(due)), ["/a"]);
@@ -204,8 +210,11 @@ mod tests {
         unsettled.look_at("/a".into(), start);
         unsettled.look_at("/b".into(), start);
 
-        assert_eq!(names(&unsettled.take_settled(start + QUIET)), ["/b"]);
-        assert_eq!(unsettled.due(), Some(start + LONGEST_SILENCE_OF_A_WRITER));
+        assert_eq!(names(&unsettled.take_settled(start + USUAL_QUIET)), ["/b"]);
+        assert_eq!(
+            unsettled.due(USUAL_QUIET),
+            Some(start + LONGEST_SILENCE_OF_A_WRITER)
+        );
     }
 
     #[test]
@@ -220,6 +229,9 @@ mod tests {
         unsettled.arrive("/a".into(), was_being_written, start);
 
         assert!(was_being_written);
-        assert_eq!(names(&unsettled.take_settled(start + QUIET)), ["/a.part"]);
+        assert_eq!(
+            names(&unsettled.take_settled(start + USUAL_QUIET)),
+            ["/a.part"]
+        );
     }
 }

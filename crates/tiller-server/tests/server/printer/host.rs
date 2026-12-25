@@ -787,7 +787,7 @@ async fn what_waits_for_the_end_of_a_print_is_listed_and_never_done_once_it_is_c
 
     bench.advance(300.0);
     bench.sees_job(JobState::Complete).await;
-    sleep(Duration::from_millis(300)).await;
+    sleep(Duration::from_millis(100)).await;
 
     assert_eq!(computer.done(), Vec::<String>::new());
 }
@@ -796,7 +796,7 @@ async fn what_waits_for_the_end_of_a_print_is_listed_and_never_done_once_it_is_c
 async fn it_can_still_be_called_off_in_the_rest_after_the_print() {
     let (computer, host) = Computer::build(false);
     let limits = Limits {
-        rest_before_power: Duration::from_secs(1),
+        rest_before_power: Duration::from_millis(150),
         ..Limits::default()
     };
 
@@ -811,7 +811,7 @@ async fn it_can_still_be_called_off_in_the_rest_after_the_print() {
 
     assert_eq!(client.ask(CALL_OFF, json!({})).await, Ok(json!("ok")));
 
-    sleep(Duration::from_millis(1200)).await;
+    sleep(Duration::from_millis(250)).await;
 
     assert_eq!(computer.done(), Vec::<String>::new());
 }

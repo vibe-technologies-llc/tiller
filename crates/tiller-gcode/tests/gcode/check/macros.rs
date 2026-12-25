@@ -2,7 +2,7 @@ use tiller_gcode::check::{
     Check, Looked, RenderedLine, Rendering, Report, Tests, TriedOut, check_macro,
 };
 
-use crate::shared::{REFERENCE, all_told, printer};
+use super::shared::{REFERENCE, all_told, printer};
 
 fn check_with(gcode: &str, rendering: &Rendering) -> Report {
     check_macro(gcode, rendering, &REFERENCE, &printer(), Tests::default())
@@ -181,7 +181,7 @@ mod tried_out {
     use tiller_gcode::check::render_macro;
 
     use super::*;
-    use crate::shared::settings;
+    use crate::check::shared::settings;
 
     fn render(gcode: &str) -> Rendering {
         let mut settings = settings();

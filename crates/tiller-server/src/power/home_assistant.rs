@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use hyper::Method;
 use serde_json::{Value, json};
 use tiller_config::HomeAssistantSection;
@@ -34,13 +36,13 @@ impl HomeAssistant {
         Switch::read(state).ok_or(DeviceTrouble::UnknownToHomeAssistant)
     }
 
-    pub async fn switch(&self, to: Switch) -> Result<Switched, DeviceTrouble> {
+    pub async fn switch(&self, to: Switch, every: Duration) -> Result<Switched, DeviceTrouble> {
         let path = format!("/api/services/{}/turn_{to}", self.section.domain);
         let body = json!({"entity_id": self.section.entity});
 
         self.put(Method::POST, &path, Some(body)).await?.agreed()?;
 
-        until_it_follows(to, self.section.status_delay, || self.look()).await
+        until_it_follows(to, self.section.status_delay, every, || self.look()).await
     }
 
     async fn put(

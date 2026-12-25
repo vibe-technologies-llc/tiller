@@ -3,7 +3,7 @@ use std::fmt::Write;
 use serde_json::json;
 use tiller_gcode::check::{Check, Printer, Severity};
 
-use crate::shared::{
+use super::shared::{
     OFF, READY, all_told, assert_cases, assert_nothing_found, case, check, check_on, printer, with,
 };
 

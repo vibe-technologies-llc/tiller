@@ -1,7 +1,7 @@
 use proptest::{collection::vec, prelude::*};
 use tiller_gcode::{Step, ToolpathDecoder};
 
-use crate::{decode_within, steps};
+use super::{decode_within, steps};
 
 const TIGHT: usize = 24 * 1024;
 const LARGEST_PIECE: usize = 40 * 1024;

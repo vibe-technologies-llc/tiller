@@ -9,7 +9,7 @@ use tiller_gcode::{
     check::{Printer, Progress, Report, Tests, check_file},
 };
 
-use crate::shared::{READY, REFERENCE, all_told, assert_nothing_found, printer, with};
+use super::shared::{READY, REFERENCE, all_told, assert_nothing_found, printer, with};
 
 const MEBIBYTE: usize = 1024 * 1024;
 const LARGE: usize = 3 * MEBIBYTE;
@@ -139,7 +139,7 @@ fn many_different_troubles_are_counted_and_not_all_kept() {
         writeln!(gcode, "SOMETHING_{number} X=1").unwrap();
     }
 
-    let report = crate::shared::check(&gcode);
+    let report = super::shared::check(&gcode);
 
     assert_eq!(report.findings.len() as u64 + report.left_out, 5000);
     assert!(report.findings.len() <= 200);
@@ -151,7 +151,7 @@ fn a_line_without_an_end_is_passed_over_and_counted() {
     let endless = "G1 X9999 ".repeat(LONGEST_LINE);
     let gcode = format!("G28\n{endless}\nG1 X251\n");
 
-    let report = crate::shared::check(&gcode);
+    let report = super::shared::check(&gcode);
 
     assert_eq!(report.lines_too_long, 1);
     assert_eq!(all_told(&report), ["3 ends x1 X 251 mm is out of reach"]);
