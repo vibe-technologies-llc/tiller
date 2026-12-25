@@ -11,6 +11,9 @@ public final class Showing {
     private static let allRowsOfAMesh = UInt32.max
     private static let filmsAtATime: UInt32 = 12
     private static let changedByAPress: [PrinterArea] = [.print, .temperatures, .movement, .outputs, .notices]
+    private static let followedByForms: Set<PrinterArea> = [
+        .standing, .settings, .receivers, .users, .history, .spools, .notices,
+    ]
 
     public private(set) var standing: ShownStanding
     public private(set) var signIn: ShownSignIn
@@ -32,6 +35,7 @@ public final class Showing {
     public private(set) var timelapse: ShownTimelapse
     public private(set) var settings: ShownSettings
     public private(set) var receivers: ShownReceiversCard?
+    public private(set) var prices: ShownEntry?
     public private(set) var spool: ShownSpoolCard?
     public private(set) var spoolChoices: ShownSpoolChoices?
     public private(set) var curvesDrawnAnew = 0
@@ -42,6 +46,7 @@ public final class Showing {
     private var queuedWanted = queuedAtATime
     private(set) var printsWanted = printsAtATime
     private(set) var filmsWanted = filmsAtATime
+    private var wantsPrices = false
 
     init(_ wire: LetGoOn<PrinterConnection>) {
         let printer = wire.held
@@ -69,6 +74,11 @@ public final class Showing {
         receivers = printer.receivers()
         spool = printer.spoolCard()
         spoolChoices = printer.spoolChoices()
+    }
+
+    public func wantPrices() {
+        wantsPrices = true
+        read(.history)
     }
 
     public func showMoreFiles() {
@@ -112,7 +122,9 @@ public final class Showing {
     func read(_ area: PrinterArea) {
         let printer = wire.held
 
-        heard += 1
+        if Self.followedByForms.contains(area) {
+            heard += 1
+        }
 
         switch area {
         case .standing: standing = printer.standing()
@@ -130,6 +142,11 @@ public final class Showing {
         case .history:
             history = printer.history(first: 0, count: printsWanted)
             printDetails = printer.printDetails()
+
+            if wantsPrices {
+                prices = (try? printer.statistics(span: .all, width: 1, height: 1))?.prices
+            }
+
         case .cameras: cameras = printer.cameras()
         case .settings: settings = printer.settings()
         case .machine: machine = printer.machine()

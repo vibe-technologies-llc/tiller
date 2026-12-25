@@ -7,6 +7,8 @@ enum SettingsSection: String, CaseIterable {
     case notices
     case presets
     case units
+    case prices
+    case spools
 
     var title: String {
         switch self {
@@ -15,6 +17,8 @@ enum SettingsSection: String, CaseIterable {
         case .notices: "Notices"
         case .presets: "Temperature presets"
         case .units: "Units"
+        case .prices: "Prices"
+        case .spools: "Spools"
         }
     }
 }
@@ -73,6 +77,8 @@ struct SettingsPage: View {
         case .notices: NoticesSection(line: line)
         case .presets: PresetsSection(line: line)
         case .units: UnitsSection(line: line)
+        case .prices: PricesSection(line: line)
+        case .spools: SpoolsSection(line: line)
         }
     }
 }
