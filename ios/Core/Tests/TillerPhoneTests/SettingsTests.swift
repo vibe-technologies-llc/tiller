@@ -173,4 +173,61 @@ struct SettingsTests {
         try await until("that they are kept") { form.shown().isKept }
         try await until("the price read back") { line.printer.changePrices()?.price(material: 0) == "24.5" }
     }
+
+    @Test func `a user is added and removed, and the key is shown and hidden, none of it saved in any text`()
+        async throws
+    {
+        let bench = try await Bench()
+
+        defer { bench.end() }
+
+        let desk = try await bench.deskAtThePrinter()
+        let line = try #require(desk.line)
+
+        line.ask { $0.readUsers() }
+
+        try await until("the users") { line.showing.users != nil }
+
+        let password = "a-long-password-1"
+        let form = line.printer.newUserForm(form: .add)
+        var typed = TypedFields()
+
+        for (slot, text) in [(PrinterUserText.first, "bob"), (.new, password), (.again, password)] {
+            typed.keep(text, as: "\(slot)", isSecret: slot != .first)
+            form.typeText(slot: slot, text: text)
+        }
+
+        #expect(form.save() == .sent)
+
+        try await until("bob") { line.showing.users?.rows.contains { $0.name == "bob" } == true }
+
+        let bob = try #require(line.showing.users?.rows.first { $0.name == "bob" })
+
+        line.presses.press(bob.remove.action)
+
+        try await until("the question") { line.presses.asked != nil }
+
+        line.presses.agree()
+
+        try await until("bob gone") { line.showing.users?.rows.contains { $0.name == "bob" } == false }
+
+        let holder = line.printer.apiKey()
+
+        #expect(holder.revealed() == nil)
+
+        _ = holder.show()
+
+        try await until("the key") { holder.revealed() != nil }
+
+        let key = try #require(holder.revealed())
+        let kept = try String(contentsOf: bench.folder.appendingPathComponent("phone/printers.json"), encoding: .utf8)
+
+        #expect(typed.rawValue.contains("bob"))
+        #expect(!typed.rawValue.contains(password))
+        #expect(!kept.contains(password) && !kept.contains(key))
+
+        holder.hide()
+
+        #expect(holder.revealed() == nil)
+    }
 }
