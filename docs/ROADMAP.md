@@ -106,7 +106,7 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   or the keyboard open and right before going home, typed text outlives the app, and what was wrong is fixed or filed.
 - **[S] [needs: The iOS app seen on an iPhone] The iOS app on an iPad and with VoiceOver.** **Done when** every page is used once by ear and once in a split
   window, with the stop reachable in both.
-- **[L] The other pages on iOS.** Files as a whole, viewer, moving pictures, one unit each, after Android's, and the height
+- **[L] The other pages on iOS.** Files as a whole, moving pictures, one unit each, after Android's, and the height
   under the finger on the bed mesh. **Done when** both apps have the same pages.
 - **[S] The Android app on a real phone.** Only an emulator has run it, with one printer. **Done when**, with the owner present, it is installed on an arm64 phone,
   follows a print at home, and the stop is reached with the keyboard open and with TalkBack.
