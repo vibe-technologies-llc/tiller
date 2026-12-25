@@ -58,8 +58,8 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   activation token for a window already open and sends X11 a time of zero. KWin on X11 then only marks the window as
   wanting attention, and a Wayland compositor may do the same. **Done when** gpui takes the second start's
   `XDG_ACTIVATION_TOKEN`, or its time on X11, and the first window comes to the front there too.
-- **[S] The desktop app on Windows and macOS, and with an input method.** CI only builds it for both.
-  **Done when** each has been opened, a second start has raised its window, a closed one has come back from macOS's
+- **[S] The desktop app on Windows and macOS, and with an input method.** CI opens its window on both and no more.
+  **Done when** on each a second start has raised its window, a closed one has come back from macOS's
   dock, and Japanese was typed into a field.
 - **[S] Keys in a real secret store.** The Secret Service code has only met the desktop skill's pretender, the one for
   the Keychain and the Credential Manager has only been compiled. **Done when**, with the owner present, a printer that
@@ -91,7 +91,7 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[S] The tray and the notifications on real desktops.** The desktop app has only met a pretend tray on Linux, and its code for Windows and macOS has never run. **Done
   when**, with the owner present, KDE, GNOME with and without its extension, Windows and macOS each show the icon with its progress, announce a finished print with the window
   closed, and open the window from the notification. KDE and GNOME also start it in the tray at login, with a printer whose key is in
-  the secret store asking for nothing until the window opens. On macOS that needs the app as a bundle ("Windows and macOS builds").
+  the secret store asking for nothing until the window opens. On macOS that needs the app out of its disk image.
 - **[S] The website on real home screens.** Its manifest, icons and offline page have only met a headless Firefox. Open: whether Android's Chrome
   installs it over plain `http://` or makes a shortcut that keeps its bar; whether an iPhone's status bar stays readable with a theme unlike the
   phone's own light or dark; and whether the stop and the bottom bar clear the notch and the home bar both ways up. **Done when**, with the owner present, an
@@ -101,8 +101,14 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 
 - **[S] [decision] Setting up Klipper on a phone.** `PrinterAction::SetUp` is refused there, since `/setup` is no page of `Page::ALL`. Recommended: leave it to the website, which any
   phone opens, and say so in the app. **Done when** the owner has ruled and `mobile.md` says so, or it is filed as work.
-- **[L] The iOS app.** SwiftUI, built from Linux with xtool: printers, dashboard,
-  files, console, cameras, the emergency stop. **Done when** it installs on a phone and runs a simulated print.
+- **[S] The iOS app seen on an iPhone.** It is built and its logic tested on Linux, and nobody has seen it run. **Done when**, with the owner present, it is installed
+  (the `ios` skill), a printer is added with the local network allowed and refused, a print is started, paused and cancelled, one press stops from every page with a question
+  or the keyboard open and right before going home, typed text outlives the app, and what was wrong is fixed or filed.
+- **[S] [needs: The iOS app seen on an iPhone] The iOS app on an iPad and with VoiceOver.** **Done when** every page is used once by ear and once in a split
+  window, with the stop reachable in both.
+- **[M] Queue and history on iOS.** The boundary has both. **Done when** a job is queued, moved and started, and a past print is opened and printed again.
+- **[L] The other pages on iOS.** Files as a whole, machine, settings, mesh, time-lapse, viewer, moving pictures, one unit each, after Android's. **Done when** both apps have the same pages.
+- **[S] The Swift tests in CI.** `ios/build.sh test` runs by hand only. **Done when** a push that breaks it fails.
 - **[S] The Android app on a real phone.** Only an emulator has run it, with one printer. **Done when**, with the owner present, it is installed on an arm64 phone,
   follows a print at home, and the stop is reached with the keyboard open and with TalkBack.
 - **[S] Android's untried corners.** The picker for a certificate authority, renaming, deleting, a new folder, searching and two printers at once are built and
@@ -116,7 +122,7 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[M] The viewer on Android.** The boundary paints already. **Done when** a file is turned and followed during a print.
 - **[M] Moving pictures on Android.** Cameras show stills there. **Done when** one is watched as video, and as stills where that fails.
 - **[S] The console on Android, the rest.** Suggestions, earlier commands, filters. **Done when** a macro is completed and an earlier command sent again.
-- **[L] [needs: The iOS app] Live Activities.** A print on the lock screen, in the Dynamic Island in all its sizes, in StandBy and
+- **[L] Live Activities.** A print on the lock screen, in the Dynamic Island in all its sizes, in StandBy and
   on a paired watch: picture, progress, layer, time left, temperatures, why it paused. Pause and resume there, through app
   intents; cancelling and the emergency stop open the app, where the one is asked about and the other is not pressed by a
   pocket. The time left and the bar run on by themselves between updates, and one that heard nothing for long says so
@@ -129,16 +135,16 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   where there is one, asked to be promoted to the status bar and the lock screen, an ordinary one on older phones. A foreground
   service holds the connection while a print is on, so it needs no push service and stays exact. **Done when**
   a simulated print is followed on the emulator's locked screen.
-- **[S] [needs: The iOS app] Installing it with a free Apple account.** Anyone builds or takes the app from a release and signs it
+- **[S] Installing it with a free Apple account.** Anyone builds or takes the app from a release and signs it
   as themselves, with an identifier of their own, for nothing. An unsigned package on each release, and `docs/phone.md` on
   signing, on renewing it before it lapses and on what a free account cannot do. **Done when** somebody other than the author
   has installed it by that page alone.
-- **[M] [needs: The iOS app] Widgets on the home screen.** Small, medium, large and those of the lock screen: the print with its
+- **[M] Widgets on the home screen.** Small, medium, large and those of the lock screen: the print with its
   picture, progress and time left, temperatures, the last camera picture, several printers at once; which printer and what to
   show is chosen on the widget itself. Pause and resume on it, whatever is asked about opens the app. In the tinted and clear
   looks too. The system decides how often a widget is refreshed, so the bar and the time left run on by themselves and its
   age is shown. Controls for the Control Center. **Done when** each size shows a simulated print, idle, paused and out of reach.
-- **[L] [needs: The iOS app] Siri and Shortcuts.** App Intents for what a person says: how the print is doing, how long it takes, how
+- **[L] Siri and Shortcuts.** App Intents for what a person says: how the print is doing, how long it takes, how
   warm it is, pause, resume, preheat, start a file by its name, show the camera. Printers, files and prints as entities, found
   by Spotlight and by what is on screen. They work in Shortcuts and with Siri as it is on every phone, and are offered as
   tools to Siri AI of iOS 27.3 with a skill that joins several of them; where that is missing nothing else is. **What an intent
@@ -146,7 +152,7 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   and the file, and want an unlocked phone; a skill's text is guidance and guards nothing. Entities say nothing of a print on a
   locked phone unless its owner allows it. **Done when** each is run from Shortcuts against a simulated print, and one that would
   heat does nothing without a yes.
-- **[S] [needs: The iOS app] Intents known to the system.** Siri, Shortcuts and a widget's choices find intents through
+- **[S] Intents known to the system.** Siri, Shortcuts and a widget's choices find intents through
   `Metadata.appintents`, which Xcode writes and xtool on Linux does not. Recommended: a macOS runner makes it from the same
   sources in CI, a check fails when it is older than the intents, and the build from Linux packs it. **Done when** an app built
   on Linux shows its intents in Shortcuts.
@@ -223,14 +229,10 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[S] [decision] Where the image is published.** Building it on a Pi takes long, and a registry shows the project's name.
   Recommended: attach it to each release as a file that `docker load` reads, and add a registry later. **Done when** the owner has
   chosen and it is filed as work.
-- **[S] Packages on `aarch64`, and a first release.** All six `x86_64` packages build and install; `packages.yml` is the
-  only place `arm64` can be built. **Done when** a run of it is green on every distribution and both architectures, and
-  a tag has produced a release with all of them.
+- **[S] A first release.** `packages.yml` builds and tries every package, on both architectures, on Windows and on macOS. **Done when** a tag has produced a release
+  with all of them and `SHA256SUMS`.
 - **[S] The packages on a real host.** The unit has only run under systemd in a container. **Done when**, with the
   owner present, `tillerd@<user>` serves a printer from an installed package, survives a reboot and an upgrade.
-- **[M] Windows and macOS builds.** An installer and a disk image, on the same
-  release. **Done when** CI builds both and each opens a window.
-- **[S] [needs: Windows and macOS builds] The link on Windows and macOS.** `tiller-link` has only been type-checked
-  for them. **Done when** CI runs its tests on both.
+- **[S] The link on macOS.** Its tests run on Windows in CI. For macOS the step is there, and GitHub has had no machine for it yet. **Done when** `macos.yml` is green.
 - **[S] On a Pi.** Memory and load of `tillerd` during a print on a Raspberry Pi 3.
   **Done when** the numbers are in the README and lower than Moonraker's.
