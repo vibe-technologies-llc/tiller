@@ -47,7 +47,7 @@ fun CamerasPage(line: Line) {
 private fun NoCamera(blank: ShownBlank, line: Line) {
     Empty(R.drawable.icon_cameras, blank.title, blank.words) {
         if (blank.canTryAgain) {
-            PressButton(stringResource(R.string.try_again), { line.ask(line.printer::readCameras) })
+            PressButton(stringResource(R.string.try_again), { line.ask(line.printer::readCamerasAgain) })
         }
     }
 }

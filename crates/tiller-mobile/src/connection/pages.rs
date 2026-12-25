@@ -105,6 +105,11 @@ impl PrinterConnection {
         );
     }
 
+    pub fn read_files_again(&self) {
+        self.core
+            .wish(PrinterArea::Files, |_| {}, Link::read_files_again);
+    }
+
     pub fn files(&self, first: u32, count: u32) -> Option<ShownFiles> {
         self.core.look(|view| ShownFiles::of(view, first, count))
     }
@@ -349,6 +354,11 @@ impl PrinterConnection {
             |wishes| wishes.cameras = Some(onlooker),
             Link::read_cameras,
         );
+    }
+
+    pub fn read_cameras_again(&self) {
+        self.core
+            .wish(PrinterArea::Cameras, |_| {}, Link::read_cameras_again);
     }
 
     pub fn cameras(&self) -> ShownCameras {

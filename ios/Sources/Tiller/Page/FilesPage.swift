@@ -43,7 +43,7 @@ struct FilesPage: View {
                 FileRows(
                     files: files,
                     line: line,
-                    onAgain: look,
+                    onAgain: { line.ask { $0.readFilesAgain() } },
                     onOpen: { $0.isFolder ? open($0.path) : show($0) },
                     onMore: show
                 )

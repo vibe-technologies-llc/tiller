@@ -13,7 +13,7 @@ struct CamerasPage: View {
             if let blank = cameras.blank {
                 Empty(glyph: .cameras, title: blank.title, words: blank.words) {
                     if blank.canTryAgain {
-                        PressButton(label: "Try again", onPress: look)
+                        PressButton(label: "Try again") { line.ask { $0.readCamerasAgain() } }
                     }
                 }
             }

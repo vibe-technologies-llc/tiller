@@ -84,7 +84,7 @@ fun FilesPage(line: Line) {
 
         if (files != null) {
             WayHere(files, open)
-            Rows(files, line, { look(line, folder, search) }, open) { openFile = it }
+            Rows(files, line, { line.ask(line.printer::readFilesAgain) }, open) { openFile = it }
         }
     }
 
