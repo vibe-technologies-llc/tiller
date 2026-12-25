@@ -119,7 +119,10 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[M] The mesh and time-lapse on Android.** **Done when** a mesh is drawn and a film is played.
 - **[M] The viewer on Android.** The boundary paints already. **Done when** a file is turned and followed during a print.
 - **[M] Moving pictures on Android.** Cameras show stills there. **Done when** one is watched as video, and as stills where that fails.
-- **[S] The console on Android, the rest.** Suggestions, earlier commands, filters. **Done when** a macro is completed and an earlier command sent again.
+- **[S] A notice over the command line on the phones.** One about a refused command lies over the field and its Send button until it is dismissed. **Done when**
+  neither app covers a field that is being typed into, and the notice is still seen and read out.
+- **[S] Button presses in the console after a reconnect.** Those read back from the server are not known as presses any more, but for jogs and
+  extrusions, so "Hide button presses" leaves them in every app. **Done when** the same lines are hidden before and after a reconnect, or the filter says what it cannot know.
 - **[L] Live Activities.** A print on the lock screen, in the Dynamic Island in all its sizes, in StandBy and
   on a paired watch: picture, progress, layer, time left, temperatures, why it paused. Pause and resume there, through app
   intents; cancelling and the emergency stop open the app, where the one is asked about and the other is not pressed by a
