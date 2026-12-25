@@ -31,6 +31,7 @@ public final class Showing {
     public private(set) var mesh: ShownMesh
     public private(set) var timelapse: ShownTimelapse
     public private(set) var settings: ShownSettings
+    public private(set) var receivers: ShownReceiversCard?
     public private(set) var spool: ShownSpoolCard?
     public private(set) var spoolChoices: ShownSpoolChoices?
     public private(set) var curvesDrawnAnew = 0
@@ -65,6 +66,7 @@ public final class Showing {
         mesh = printer.bedMesh(firstRow: 0, rows: Self.allRowsOfAMesh)
         timelapse = printer.timelapse()
         settings = printer.settings()
+        receivers = printer.receivers()
         spool = printer.spoolCard()
         spoolChoices = printer.spoolChoices()
     }
@@ -138,8 +140,10 @@ public final class Showing {
             spool = printer.spoolCard()
             spoolChoices = printer.spoolChoices()
 
+        case .receivers: receivers = printer.receivers()
+
         case .likeness, .credential, .questions, .viewer,
-            .receivers, .users, .picture:
+            .users, .picture:
             break
         }
     }

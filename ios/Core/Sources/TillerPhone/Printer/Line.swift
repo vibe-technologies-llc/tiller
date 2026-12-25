@@ -83,6 +83,13 @@ public final class Line {
         }
     }
 
+    public func forgetTheCode(_ done: @escaping @MainActor @Sendable () -> Void = {}) {
+        pressing.run { [wire] in
+            wire.held.forgetTheCode()
+            onMain(done)
+        }
+    }
+
     public func readTheHistory() {
         ask { [newest = showing.printsWanted] in $0.readHistory(newest: newest) }
     }

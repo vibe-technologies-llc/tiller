@@ -4,6 +4,7 @@ import TillerPhone
 enum SettingsSection: String, CaseIterable {
     case themes
     case checks
+    case notices
     case presets
     case units
 
@@ -11,6 +12,7 @@ enum SettingsSection: String, CaseIterable {
         switch self {
         case .themes: "Themes"
         case .checks: "Checks"
+        case .notices: "Notices"
         case .presets: "Temperature presets"
         case .units: "Units"
         }
@@ -68,6 +70,7 @@ struct SettingsPage: View {
         switch section {
         case .themes: ThemesSection(desk: desk, line: line)
         case .checks: ChecksSection(line: line)
+        case .notices: NoticesSection(line: line)
         case .presets: PresetsSection(line: line)
         case .units: UnitsSection(line: line)
         }

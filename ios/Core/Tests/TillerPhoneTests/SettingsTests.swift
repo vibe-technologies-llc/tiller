@@ -68,4 +68,62 @@ struct SettingsTests {
 
         #expect(TypedFields(rawValue: typed.rawValue)?.fields == ["name": "Test PLA"])
     }
+
+    @Test func `a receiver is made and renamed, its code let go, and its secrets saved in no text`() async throws {
+        let bench = try await Bench()
+
+        defer { bench.end() }
+
+        let desk = try await bench.deskAtThePrinter()
+        let line = try #require(desk.line)
+
+        line.ask { $0.readReceivers() }
+
+        try await until("that nobody is told") { line.showing.receivers?.nothing != nil }
+
+        let setUp = try #require(line.showing.receivers?.setUp)
+
+        line.presses.press(setUp.action)
+
+        try await until("the code") { line.printer.receiverCode() != nil }
+
+        line.printer.forgetTheCode()
+
+        #expect(line.printer.receiverCode() == nil)
+
+        let token = "a-token-of-the-hook"
+        let form = line.printer.newReceiver()
+        let services = try #require(form.shown().services)
+        let webhook = try #require(services.firstIndex(of: "Webhook"))
+
+        form.chooseService(service: UInt32(webhook))
+
+        var typed = TypedFields()
+
+        for field in form.shown().fields {
+            let text = field.slot == .name ? "Shed" : field.slot == .address ? "http://127.0.0.1:9/hook" : token
+
+            typed.keep(text, as: "\(field.slot)", isSecret: field.isSecret)
+            form.typeText(slot: field.slot, text: text)
+        }
+
+        #expect(form.shown().fields.contains { $0.slot == .token && $0.isSecret })
+        #expect(form.save() == .sent)
+
+        try await until("the receiver") { line.showing.receivers?.rows.contains { $0.name == "Shed" } == true }
+
+        let made = try #require(line.showing.receivers?.rows.first { $0.name == "Shed" })
+        let change = try #require(line.printer.changeReceiver(id: made.id))
+
+        change.typeText(slot: .name, text: "Den")
+
+        #expect(change.save() == .sent)
+
+        try await until("the new name") { line.showing.receivers?.rows.contains { $0.name == "Den" } == true }
+
+        let kept = try String(contentsOf: bench.folder.appendingPathComponent("phone/printers.json"), encoding: .utf8)
+
+        #expect(!typed.rawValue.contains(token))
+        #expect(!kept.contains(token))
+    }
 }
