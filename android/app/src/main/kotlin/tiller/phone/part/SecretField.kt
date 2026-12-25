@@ -2,12 +2,13 @@ package tiller.phone.part
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.snapshotFlow
@@ -25,7 +26,7 @@ fun SecretField(
     problem: String? = null,
     example: String? = null,
 ) {
-    val state = rememberTextFieldState(held)
+    val state = remember { TextFieldState(held) }
     val told by rememberUpdatedState(onType)
 
     LaunchedEffect(state) { snapshotFlow { state.text.toString() }.drop(1).collect { told(it) } }
