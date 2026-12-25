@@ -21,6 +21,12 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[S] Printer endpoints on a real Klipper.** Only the simulator has been tried. **Done when**, with the owner present,
   Mainsail and KlipperScreen run a print through `tillerd`, and
   "upload and print" prints from OrcaSlicer, PrusaSlicer and Cura.
+- **[S] Keep the prior subscription when Klipper leaves mid-call.** `printer.objects.subscribe` calls `start_over()` before
+  awaiting Klipper, so a disconnect during the await kills the earlier subscription instead of leaving it in place (`server.md`).
+  **Done when** the previous follower stays alive if Klipper drops while a new subscription is in flight, covered by a test.
+- **[S] Per-strip errors in batch WLED calls.** `wled.rs` records `strip_not_found` per strip, but a controller error aborts the
+  whole batch instead of reporting the failure for that strip alone. **Done when** a failing strip returns its own error beside
+  the strips that succeeded.
 
 - **[L] [deferred] Our own in place of Klipper.** Motion planning, heaters, the boards' protocol and G-code in Rust, behind
   the seam `.claude/rules/firmware.md` describes, so that a printer runs without Klipper. Deferred: nothing of it is begun, and no
@@ -37,7 +43,8 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   94 runs still ran into its 20 s wait for an event or nextest's 30 s. **Done when** it passes 50 times in a row beside 6 busy
   processes a core, or what it waits for is found and shortened.
 - **[S] Our cameras on real hardware.** `tillerd`'s own cameras have met ffmpeg's test picture, VAAPI on one AMD chip and
-  a pretend network camera. **Done when**, with the owner present, a USB camera with its controls, a Raspberry Pi's
+  a pretend network camera. Also fix `raspberry_pi.rs` passing `RPICAM_VID` as the label when running `rpicam-hello`, and
+  populate formats/controls for `CameraSource::RaspberryPi` in `tiller.cameras.options` if supported. **Done when**, with the owner present, a USB camera with its controls, a Raspberry Pi's
   camera and the encoder of its board are watched as pictures and as video, and NVENC and Quick Sync where there is one.
 - **[S] Time-lapse on a real Klipper.** `TIMELAPSE_TAKE_FRAME` has only met our own model of Klipper's checks. Run it in Klipper's batch
   mode, then on a printer with its owner present and a real camera. **Done when** a parked print has a frame at every layer with the nozzle in
@@ -113,7 +120,17 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   follows a print at home, and the stop is reached with the keyboard open and with TalkBack.
 - **[S] Android's untried corners.** The picker for a certificate authority, renaming, deleting, a new folder, searching and two printers at once are built and
   have never been pressed. **Done when** each has been in the emulator.
-- **[S] The phones and the owner's units.** Temperatures and dials come from `tiller-mobile` in °C, whatever is set. **Done when** both follow the setting.
+- **[S] The phones and the owner's units.** Temperatures and dials come from `tiller-mobile` in °C, whatever is set, and
+  `PrinterArea::TemperatureCurves` omits `Topic::Units` so unit changes do not refresh curves. **Done when** temperatures,
+  dials and curves all follow the setting.
+- **[S] Dashboard cards, sensor curves and live questions on both phones.** `DashboardPage` drops `PrinterCard::Spool`,
+  `LightsCard` omits `ShownLight.channels` and `leds`, `TemperaturesCard` and `Curves` ignore `temperature_curves().traces`,
+  and `Showing` ignores `PrinterArea::Questions` so provisional confirmation sheets never update when a file check finishes.
+  **Done when** Android and iOS render the spool card, light controls, sensor spark lines and refreshed check questions.
+- **[M] The rest of `tiller-mobile` for settings, history and the console.** Expose `OfferedPreset`, `OwnTest` and `OwnTestForm`,
+  `Arranging` and `dashboard_as_seen`, `PriceForm`, `ThemeChoice::One`, and console suggestions, history and filters
+  (`CommandLine`, `Vocabulary`, `ConsoleFilters`) across the boundary. **Done when** `tiller-mobile` offers them with tests
+  and the phone settings, history and console pages can build on them.
 - **[M] Queue and history on Android.** The boundary has both. **Done when** a job is queued, moved and started, and a past print is opened and printed again.
 - **[M] Files on Android, the rest.** Uploading from the phone, downloading, moving, choosing several. **Done when** a file shared from another app is uploaded and printed.
 - **[M] The machine and updates on Android.** **Done when** a service is restarted and an update runs against the simulator.

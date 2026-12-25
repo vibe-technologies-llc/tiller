@@ -226,7 +226,7 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
 - **The rows of the macros all stay in the page**, `hidden` while folded away or not found, so what was typed into one is
   still there after a search.
 - **Links are plain `<a href>`.** `Router` catches the clicks it can serve and leaves modified ones to the browser.
-  It is ours because eleven pages, some with a page for each print, file or camera and one with that of the setup, do not need `leptos_router`.
+  It is ours because twelve pages, some with a page for each print, file or camera and one with that of the setup, do not need `leptos_router`.
 - **Dialogs are drawn into `#dialogs`**, and what lies in `.behind-dialogs` turns `inert`, which keeps focus in.
   The header stays outside both: the emergency stop works over an open question. A dialog focuses its safe
   answer and gives focus back to what opened it.
