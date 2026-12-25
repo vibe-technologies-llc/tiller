@@ -3,10 +3,16 @@ import TillerPhone
 
 enum SettingsSection: String, CaseIterable {
     case themes
+    case checks
+    case presets
+    case units
 
     var title: String {
         switch self {
         case .themes: "Themes"
+        case .checks: "Checks"
+        case .presets: "Temperature presets"
+        case .units: "Units"
         }
     }
 }
@@ -61,6 +67,9 @@ struct SettingsPage: View {
     private func content(of section: SettingsSection) -> some View {
         switch section {
         case .themes: ThemesSection(desk: desk, line: line)
+        case .checks: ChecksSection(line: line)
+        case .presets: PresetsSection(line: line)
+        case .units: UnitsSection(line: line)
         }
     }
 }

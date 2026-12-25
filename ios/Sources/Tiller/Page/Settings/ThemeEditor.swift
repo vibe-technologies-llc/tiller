@@ -10,52 +10,38 @@ struct ThemeEditor: View {
     let editing: String
     let onDone: () -> Void
 
-    @SceneStorage private var typed: TypedFields
-    @State private var form: PrinterThemeForm?
-    @State private var turn = 0
-
-    init(line: Line, editing: String, onDone: @escaping () -> Void) {
-        self.line = line
-        self.editing = editing
-        self.onDone = onDone
-        _typed = SceneStorage(wrappedValue: TypedFields(), "settings.theme.typed.\(line.saved.id).\(editing)")
-    }
-
     static func copying(_ id: String) -> String { copy + id }
 
     static func changing(_ id: String) -> String { change + id }
 
     var body: some View {
-        _ = line.showing.heard
-        _ = turn
-
-        return VStack(alignment: .leading, spacing: 12) {
-            if let form {
-                fields(of: form, shown: form.shown())
-            } else {
-                Quiet("The theme is being read.")
-                PressButton(label: "Cancel", onPress: finish)
-            }
-        }
-        .onChange(of: line.showing.heard, initial: true) { open() }
-        .onChange(of: form?.shown().isKept ?? false) { _, isKept in
-            if isKept {
-                finish()
-            }
+        FormScreen(
+            line: line,
+            name: "theme.\(editing)",
+            make: open,
+            replay: replay,
+            isKept: { $0.shown().isKept },
+            onDone: onDone
+        ) { form, typing, finish in
+            fields(of: form, shown: form.shown(), typing: typing, finish: finish)
         }
     }
 
     @ViewBuilder
-    private func fields(of form: PrinterThemeForm, shown: ShownThemeForm) -> some View {
+    private func fields(
+        of form: PrinterThemeForm,
+        shown: ShownThemeForm,
+        typing: Typing,
+        finish: @escaping () -> Void
+    ) -> some View {
         Text(shown.title).font(.heading).accessibilityAddTraits(.isHeader)
         Quiet(shown.about)
 
-        Field(label: shown.nameLabel, text: binding(form, .name, key: "name"), keyboard: .default)
+        Field(label: shown.nameLabel, text: binding(form, .name, key: "name", typing), keyboard: .default)
 
         Choice(label: shown.schemeLabel, names: shown.schemes, chosen: Int(shown.scheme)) {
-            typed.fields["scheme"] = String($0)
             form.chooseScheme(scheme: UInt32($0))
-            turn += 1
+            typing.chose("scheme", String($0))
         }
 
         ThemeSample(tokens: shown.preview)
@@ -74,7 +60,7 @@ struct ThemeEditor: View {
                     if case .colour(let token) = colour.slot {
                         Field(
                             label: colour.label,
-                            text: binding(form, colour.slot, key: "colour.\(token)"),
+                            text: binding(form, colour.slot, key: "colour.\(token)", typing),
                             problem: colour.problem,
                             font: .figures
                         )
@@ -90,46 +76,35 @@ struct ThemeEditor: View {
             isWaiting: shown.isWaiting,
             onBack: finish
         ) {
-            line.save({ form.save() }) { turn += 1 }
+            line.save({ form.save() }, answered: typing.redraw)
         }
     }
 
-    private func binding(_ form: PrinterThemeForm, _ slot: PrinterThemeText, key: String) -> Binding<String> {
-        Binding(
-            get: { form.text(slot: slot) },
-            set: {
-                typed.keep($0, as: key, isSecret: false)
-                form.typeText(slot: slot, text: $0)
-                turn += 1
-            }
-        )
+    private func binding(
+        _ form: PrinterThemeForm,
+        _ slot: PrinterThemeText,
+        key: String,
+        _ typing: Typing
+    ) -> Binding<String> {
+        typing.text(key, get: { form.text(slot: slot) }, set: { form.typeText(slot: slot, text: $0) })
     }
 
-    private func open() {
-        guard form == nil else { return }
-
+    private func open() -> PrinterThemeForm? {
         let id = String(editing.drop { $0 != ":" }.dropFirst())
-        let opened =
-            editing.hasPrefix(Self.copy) ? line.printer.copyTheme(id: id) : line.printer.changeTheme(id: id)
 
-        guard let opened else { return }
-
-        for (key, text) in typed.fields {
-            if key == "name" {
-                opened.typeText(slot: .name, text: text)
-            } else if key == "scheme", let scheme = UInt32(text) {
-                opened.chooseScheme(scheme: scheme)
-            } else if let token = UInt32(key.dropFirst("colour.".count)) {
-                opened.typeText(slot: .colour(token: token), text: text)
-            }
-        }
-
-        form = opened
+        return editing.hasPrefix(Self.copy) ? line.printer.copyTheme(id: id) : line.printer.changeTheme(id: id)
     }
 
-    private func finish() {
-        typed = TypedFields()
-        onDone()
+    private func replay(_ form: PrinterThemeForm, _ typed: [String: String]) {
+        for (key, text) in typed {
+            if key == "name" {
+                form.typeText(slot: .name, text: text)
+            } else if key == "scheme", let scheme = UInt32(text) {
+                form.chooseScheme(scheme: scheme)
+            } else if let token = UInt32(key.dropFirst("colour.".count)) {
+                form.typeText(slot: .colour(token: token), text: text)
+            }
+        }
     }
 }
 
