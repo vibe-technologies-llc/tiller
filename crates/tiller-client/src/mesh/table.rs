@@ -1,4 +1,4 @@
-use super::{BedShape, Probed, heights::signed, shape::shown};
+use super::{BedShape, HeightScale, Probed, heights::signed, shape::shown};
 use crate::format;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -11,6 +11,7 @@ pub struct MeshTable {
 pub struct MeshRow {
     pub name: String,
     pub heights: Vec<String>,
+    pub shades: Vec<Option<usize>>,
 }
 
 impl MeshTable {
@@ -19,6 +20,7 @@ impl MeshTable {
     pub const CORNER: &str = "y \\ x";
 
     pub fn of(shape: &BedShape) -> Self {
+        let scale = HeightScale::of(shape);
         let columns = shape.across.iter().copied().map(shown).collect();
         let rows = (0..shape.rows())
             .rev()
@@ -26,6 +28,13 @@ impl MeshTable {
                 name: shown(shape.along[row]),
                 heights: (0..shape.columns())
                     .map(|column| shown_height(shape, [column, row]))
+                    .collect(),
+                shades: (0..shape.columns())
+                    .map(|column| {
+                        shape
+                            .height([column, row])
+                            .map(|height| scale.shade(height))
+                    })
                     .collect(),
             })
             .collect();
@@ -66,5 +75,7 @@ mod tests {
 
         assert_eq!(table.rows[0].heights[0], format::UNKNOWN);
         assert_eq!(table.rows[0].heights[2], "0.000");
+        assert_eq!(table.rows[0].shades[0], None);
+        assert_eq!(table.rows[0].shades[2], Some(HeightScale::SHADES / 2));
     }
 }

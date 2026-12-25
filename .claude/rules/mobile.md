@@ -96,6 +96,9 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
 - **The code of a receiver is read by `receiver_code`** until `forget_the_code`, which every way of closing it calls;
   `disconnect` forgets it too. It has the address to open for each kind of phone beside the picture, whose modules come row
   by row. It and its parts print nothing with `Debug`.
+- **The bed mesh crosses with the shade of every point** (`ShownMeshRow::shades`, the scale's words in `ShownMesh::scale`), and
+  `ShownPalette` with the 17 colours of the heights and the ink on them, so a phone paints a heat map without a scale of its own.
+  Rows come from the back to the front.
 - **Pictures and files are paths to fetch**; the boundary fetches nothing. For the viewer `load_viewed_file` gives a
   `ViewerLoad`: the app fetches its `address` and hands it the pieces through `read`, then `has_read_all`. Naming another file or
   loading again makes it deaf, so two loads never mix, from any threads.

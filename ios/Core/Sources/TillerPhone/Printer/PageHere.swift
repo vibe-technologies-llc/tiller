@@ -7,6 +7,7 @@ public enum PageHere: String, CaseIterable, Sendable {
     case history
     case console
     case cameras
+    case bedMesh = "bed-mesh"
     case machine
 
     public static let titles: [(page: PageHere, title: String)] = pages().compactMap { shown in

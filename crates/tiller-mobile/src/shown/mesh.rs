@@ -1,5 +1,6 @@
 use tiller_client::{
-    Action, BedShape, Flatness, Measuring, MeshBlank, MeshDeed, MeshProfiles, MeshTable, ProbeWay,
+    Action, BedShape, Flatness, HeightScale, Measuring, MeshBlank, MeshDeed, MeshProfiles,
+    MeshTable, ProbeWay,
 };
 
 use super::common::{ShownBlank, counted, piece};
@@ -13,6 +14,7 @@ pub struct ShownMesh {
     pub columns: Vec<String>,
     pub total_rows: u32,
     pub rows: Vec<ShownMeshRow>,
+    pub scale: Vec<String>,
     pub flatness: Option<ShownFlatness>,
     pub profiles: Vec<ShownProfile>,
     pub unsaved: Option<String>,
@@ -26,6 +28,7 @@ pub struct ShownMesh {
 pub struct ShownMeshRow {
     pub name: String,
     pub heights: Vec<String>,
+    pub shades: Vec<Option<u32>>,
 }
 
 #[derive(Clone, Debug, PartialEq, uniffi::Record)]
@@ -96,8 +99,16 @@ impl ShownMesh {
                     .map(|row| ShownMeshRow {
                         name: row.name,
                         heights: row.heights,
+                        shades: row
+                            .shades
+                            .into_iter()
+                            .map(|shade| shade.map(counted))
+                            .collect(),
                     })
                     .collect()
+            }),
+            scale: shape.as_ref().map_or_default(|shape| {
+                HeightScale::of(shape).marks().map(|mark| mark.label).into()
             }),
             flatness: shape
                 .as_ref()

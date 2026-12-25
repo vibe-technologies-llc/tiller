@@ -146,6 +146,14 @@ fn the_bed_is_measured_and_its_mesh_comes_row_by_row() {
     assert_eq!(one.rows.len(), 1);
     assert_eq!(one.rows.len() + rest.rows.len(), one.total_rows as usize);
     assert!(one.flatness.is_some());
+    assert_eq!(one.scale.len(), 3);
+    assert_eq!(one.rows[0].shades.len(), one.rows[0].heights.len());
+    assert!(
+        one.rows[0]
+            .shades
+            .iter()
+            .all(|shade| shade.is_some_and(|shade| shade < 17))
+    );
     assert_ne!(one.profiles.len(), 0);
 }
 

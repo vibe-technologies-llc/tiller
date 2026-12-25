@@ -8,6 +8,7 @@ public final class Showing {
     private static let filesAtATime: UInt32 = 60
     private static let queuedAtATime: UInt32 = 60
     private static let printsAtATime: UInt32 = 60
+    private static let allRowsOfAMesh = UInt32.max
     private static let changedByAPress: [PrinterArea] = [.print, .temperatures, .movement, .outputs, .notices]
 
     public private(set) var standing: ShownStanding
@@ -26,6 +27,7 @@ public final class Showing {
     public private(set) var printDetails: ShownPrintDetails?
     public private(set) var cameras: ShownCameras
     public private(set) var machine: ShownMachine
+    public private(set) var mesh: ShownMesh
     public private(set) var settings: ShownSettings
     public private(set) var spool: ShownSpoolCard?
     public private(set) var spoolChoices: ShownSpoolChoices?
@@ -56,6 +58,7 @@ public final class Showing {
         printDetails = printer.printDetails()
         cameras = printer.cameras()
         machine = printer.machine()
+        mesh = printer.bedMesh(firstRow: 0, rows: Self.allRowsOfAMesh)
         settings = printer.settings()
         spool = printer.spoolCard()
         spoolChoices = printer.spoolChoices()
@@ -113,12 +116,13 @@ public final class Showing {
         case .cameras: cameras = printer.cameras()
         case .settings: settings = printer.settings()
         case .machine: machine = printer.machine()
+        case .bedMesh: mesh = printer.bedMesh(firstRow: 0, rows: Self.allRowsOfAMesh)
         case .temperatureCurves: curvesDrawnAnew += 1
         case .spools:
             spool = printer.spoolCard()
             spoolChoices = printer.spoolChoices()
 
-        case .likeness, .credential, .questions, .bedMesh, .viewer, .timelapse,
+        case .likeness, .credential, .questions, .viewer, .timelapse,
             .receivers, .users, .picture:
             break
         }

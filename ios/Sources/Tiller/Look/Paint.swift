@@ -5,11 +5,16 @@ struct Paint {
     private let tokens: [String: Color]
     private let lines: [Color]
 
+    let heights: [Color]
+    let heightInk: Color
+
     let isDark: Bool
 
     init(_ palette: ShownPalette) {
         tokens = Dictionary(palette.tokens.map { ($0.name, Color(css: $0.colour)) }) { $1 }
         lines = palette.lines.map(Color.init(css:))
+        heights = palette.heights.map(Color.init(css:))
+        heightInk = Color(css: palette.heightInk)
         isDark = palette.isDark
     }
 
@@ -66,7 +71,7 @@ extension Color {
 
 private struct PaintKey: EnvironmentKey {
     static var defaultValue: Paint {
-        Paint(ShownPalette(name: "", isDark: true, tokens: [], lines: []))
+        Paint(ShownPalette(name: "", isDark: true, tokens: [], lines: [], heights: [], heightInk: ""))
     }
 }
 

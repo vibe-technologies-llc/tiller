@@ -30,6 +30,46 @@ struct OtherPagesTests {
         #expect(refusal(of: .shutDown, on: line) != nil)
     }
 
+    @Test func `the bed is measured, and during a print measuring says why not`() async throws {
+        let bench = try await Bench()
+
+        defer { bench.end() }
+
+        try bench.write(file, aLongPrint)
+
+        let desk = try await bench.deskAtThePrinter()
+        let line = try #require(desk.line)
+
+        line.ask { $0.readBedMesh() }
+
+        try await until("a way to measure") { !line.showing.mesh.measure.isEmpty }
+
+        let measure = try #require(line.showing.mesh.measure.first).button.action
+
+        line.presses.press(measure)
+
+        try await until("a mesh") {
+            if line.presses.asked?.question.isProvisional == false {
+                line.presses.agree()
+            }
+
+            return !line.showing.mesh.rows.isEmpty
+        }
+
+        #expect(line.showing.mesh.rows.allSatisfy { $0.shades.count == line.showing.mesh.columns.count })
+        #expect(line.showing.mesh.scale.count == 3)
+        #expect(line.showing.mesh.flatness != nil)
+
+        try await print(file, on: line)
+        try await until("the refusal") { line.showing.mesh.measure.first?.button.refused != nil }
+
+        let refused = try #require(line.showing.mesh.measure.first?.button.refused)
+
+        line.presses.press(measure)
+
+        try await until("why it was not") { line.showing.notices.contains { $0.words.contains(refused) } }
+    }
+
     private func refusal(of deed: PrinterMachineDeed, on line: Line) -> String? {
         line.showing.machine.computerButtons.first { button in
             if case .machine(let found) = button.action { found == deed } else { false }

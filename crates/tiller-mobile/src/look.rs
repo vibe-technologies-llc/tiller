@@ -30,6 +30,8 @@ pub struct ShownPalette {
     pub is_dark: bool,
     pub tokens: Vec<ShownToken>,
     pub lines: Vec<String>,
+    pub heights: Vec<String>,
+    pub height_ink: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -93,6 +95,13 @@ impl PrinterLook {
                 .iter()
                 .map(ToString::to_string)
                 .collect(),
+            heights: theme
+                .palette
+                .heights()
+                .iter()
+                .map(ToString::to_string)
+                .collect(),
+            height_ink: theme.palette.height_ink().to_string(),
             name: theme.name,
         }
     }
