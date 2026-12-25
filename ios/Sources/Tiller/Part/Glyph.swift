@@ -11,6 +11,7 @@ enum Glyph: String {
     case timelapse = "film"
     case bedMesh = "square.grid.3x3"
     case machine = "cpu"
+    case viewer = "cube.transparent"
     case printer = "cube"
     case file = "doc"
     case more = "ellipsis.circle"
@@ -47,6 +48,7 @@ enum Glyph: String {
         case .timelapse: self = .timelapse
         case .bedMesh: self = .bedMesh
         case .machine: self = .machine
+        case .viewer: self = .viewer
         case .settings: self = .settings
         }
     }

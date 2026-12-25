@@ -1,6 +1,6 @@
 import Foundation
 
-struct PictureReading {
+struct PictureReading: Reading {
     private let limit: Int
     private let answered: CheckedContinuation<Data?, Never>
     private var data = Data()

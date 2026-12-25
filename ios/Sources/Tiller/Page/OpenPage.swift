@@ -9,6 +9,7 @@ struct OpenPage: View {
     let isWide: Bool
     let before: PageHere
     let onBack: () -> Void
+    let onView: () -> Void
 
     var body: some View {
         if line.showing.signIn.isAsked {
@@ -29,13 +30,14 @@ struct OpenPage: View {
     private var content: some View {
         switch page {
         case .dashboard: DashboardPage(line: line, isWide: isWide)
-        case .files: FilesPage(line: line)
+        case .files: FilesPage(line: line, onView: onView)
         case .queue: QueuePage(line: line)
         case .history: HistoryPage(line: line)
         case .console: ConsolePage(line: line)
         case .cameras: CamerasPage(line: line)
         case .timelapse: TimelapsePage(line: line)
         case .bedMesh: MeshPage(line: line)
+        case .viewer: ViewerPage(line: line)
         case .machine: MachinePage(line: line)
         case .settings: SettingsPage(desk: desk, line: line)
         }

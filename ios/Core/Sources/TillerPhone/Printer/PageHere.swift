@@ -5,10 +5,11 @@ public enum PageHere: String, CaseIterable, Sendable {
     case files
     case queue
     case history
+    case bedMesh = "bed-mesh"
+    case viewer
     case console
     case cameras
     case timelapse
-    case bedMesh = "bed-mesh"
     case machine
     case settings
 

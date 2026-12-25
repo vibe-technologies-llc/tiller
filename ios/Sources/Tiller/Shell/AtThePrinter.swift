@@ -62,7 +62,15 @@ struct AtThePrinter: View {
         if isAtThePrinters {
             PrintersPage(desk: desk) { isAtThePrinters = false }
         } else {
-            OpenPage(desk: desk, page: page, line: line, isWide: isWide, before: pageInTheBar) { page = pageInTheBar }
+            OpenPage(
+                desk: desk,
+                page: page,
+                line: line,
+                isWide: isWide,
+                before: pageInTheBar,
+                onBack: { page = pageInTheBar },
+                onView: { page = .viewer }
+            )
         }
     }
 

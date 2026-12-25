@@ -9,6 +9,7 @@ public final class Line {
     public let showing: Showing
     public let presses: Presses
     public let pictures: PictureSource
+    public let viewing: Viewing
 
     public private(set) var troubleOfConnecting: String?
 
@@ -50,6 +51,7 @@ public final class Line {
             questionNow: { try? wire.held.offer(action: $0).question }
         )
         pictures = PictureSource(authority: saved.authority) { wire.held.urlOf(place: $0) }
+        viewing = Viewing(wire, authority: saved.authority, pictures: pictures)
 
         presses.afterwards = { [weak self] in self?.showing.readWhatIsPressed() }
         handOver.read = { [weak self] in self?.hear($0) }
@@ -140,6 +142,7 @@ public final class Line {
 
     func leave() {
         handOver.read = { _ in }
+        viewing.close()
         pictures.close()
         disconnect { [pressing] in pressing.finish() }
     }
@@ -150,7 +153,10 @@ public final class Line {
 
     private func hear(connecting answer: Result<Void, any Error>) {
         switch answer {
-        case .success: troubleOfConnecting = nil
+        case .success:
+            troubleOfConnecting = nil
+            viewing.connectionIsAnew()
+
         case .failure(let error): troubleOfConnecting = wordsOf(error)
         }
     }
@@ -159,8 +165,11 @@ public final class Line {
         for area in areas {
             showing.read(area)
 
-            if area == .questions {
-                presses.lookAgain()
+            switch area {
+            case .questions: presses.lookAgain()
+            case .viewer: viewing.pageChanged()
+            case .picture: viewing.pictureChanged()
+            default: break
             }
 
             told(self, area)

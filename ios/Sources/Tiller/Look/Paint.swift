@@ -9,6 +9,7 @@ struct Paint {
     let heightInk: Color
 
     let isDark: Bool
+    let viewerColours: PrinterViewerColours
 
     init(_ palette: ShownPalette) {
         tokens = Dictionary(palette.tokens.map { ($0.name, Color(css: $0.colour)) }) { $1 }
@@ -16,6 +17,15 @@ struct Paint {
         heights = palette.heights.map(Color.init(css:))
         heightInk = Color(css: palette.heightInk)
         isDark = palette.isDark
+
+        let named = Dictionary(palette.tokens.map { ($0.name, $0.colour) }) { $1 }
+
+        viewerColours = PrinterViewerColours(
+            panel: named["panel"] ?? "",
+            border: named["border"] ?? "",
+            muted: named["muted"] ?? "",
+            text: named["text"] ?? ""
+        )
     }
 
     var ground: Color { token("ground") }

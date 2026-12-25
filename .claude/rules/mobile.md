@@ -113,8 +113,9 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
 - **Several chosen files are `chosen_files`** (words and deeds, items that have gone left out) and a move's way through folders
   `folder_choice`. A folder among them is read with everything below it (`look_into_folder`), so a refusal counts what is in it.
 - **Pictures and files are paths to fetch**; the boundary fetches nothing. For the viewer `load_viewed_file` gives a
-  `ViewerLoad`: the app fetches its `address` and hands it the pieces through `read`, then `has_read_all`. Naming another file or
-  loading again makes it deaf, so two loads never mix, from any threads.
+  `ViewerLoad`: the app fetches its `address` and hands it the pieces through `read`, then `has_read_all`. A fetch that ends
+  otherwise says so: `was_refused` with the status and body, `was_cut`, or `call_off` when the app gives it up, which offers
+  the file again. Naming another file or loading again makes a load deaf, so two loads never mix, from any threads.
 - **The picture of the toolpaths is asked for with `show_picture`**, with its size in pixels, the phone's density and the four
   colours of its theme (`panel`, `border`, `muted`, `text` as `#rrggbb`), and read with `picture()` once `PrinterArea::Picture`
   is told. The app asks again when its size or theme changes, and after `disconnect`; `close_picture` when it leaves the page.
@@ -303,6 +304,16 @@ On a Mac `build.sh` takes the SDK and the tools from Xcode, for the release; `pa
   for two minutes.
 - **Arranging the dashboard is buttons alone**, without dragging, so that VoiceOver can do all of it.
 - **The list of themes of this device is `PrinterLook.themes`**, also under the third choice on the printers page, picked with `pick`.
+- **The viewer is `Viewing` in Core, held by the `Line`**, with a thread of its own for every call of the boundary that concerns it,
+  so neither presses nor the main thread wait for a decode, a copy of the picture or the painter. A file is fetched by the same
+  reader as pictures, own authority trusted and redirects refused, without their limit of size, and each piece goes straight
+  to `ViewerLoad.read`. Its address is made by `PictureSource.address(of:)`, as theirs are. Leaving the page, naming another
+  file and closing the line call the load off and end the fetch.
+- **The picture is asked at the view's size in pixels**, held within the boundary's limits (`PictureWish`), again when the size or
+  theme changes and after a connect, and closed when the page goes or the app is in the background. Pixels become a `CGImage`
+  off the main thread. A newer picture while one is copied is copied after it, so they never queue up.
+- **Fingers are a `UIView` of ours** that reads touches, a number kept for each. The picture is in no scroll view, so the page
+  never moves under them, and the controls beside it scroll. Turning, moving and coming closer are also buttons.
 - **The identifier is `TILLER_BUNDLE_ID`**, `tiller.phone` without it. `xtool install` puts a prefix of the account before it, so nobody has to change it.
 - **The tests end their programs with `KILL`**, through a shell that reads a pipe: what Foundation starts on Linux has `TERM` blocked, and a pipe closes also when the tests crash.
   The shell keeps each `$!`: in dash, Ubuntu's `/bin/sh`, `$(jobs -p)` is empty, the programs stay and the tests never end.

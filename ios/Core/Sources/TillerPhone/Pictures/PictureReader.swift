@@ -5,14 +5,14 @@ import Foundation
 #endif
 
 final class PictureReader: NSObject, URLSessionDataDelegate {
-    private let readings = Guarded<[Int: PictureReading]>([:])
+    private let readings = Guarded<[Int: any Reading]>([:])
     private let authority: String?
 
     init(authority: String?) {
         self.authority = authority
     }
 
-    func begin(_ reading: PictureReading, _ task: URLSessionDataTask) {
+    func begin(_ reading: any Reading, _ task: URLSessionDataTask) {
         readings.with { $0[task.taskIdentifier] = reading }
         task.resume()
     }

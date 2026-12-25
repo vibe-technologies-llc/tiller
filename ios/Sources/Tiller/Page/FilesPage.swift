@@ -6,16 +6,18 @@ struct FilesPage: View {
     private static let gCodes = "gcodes"
 
     let line: Line
+    let onView: () -> Void
 
     @SceneStorage private var folder: String
     @SceneStorage private var search: String
     @SceneStorage private var openFile: String?
     @SceneStorage private var isNamingAFolder: Bool
 
-    init(line: Line) {
+    init(line: Line, onView: @escaping () -> Void) {
         let id = line.saved.id
 
         self.line = line
+        self.onView = onView
         _folder = SceneStorage(wrappedValue: Self.gCodes, "files.folder.\(id)")
         _search = SceneStorage(wrappedValue: "", "files.search.\(id)")
         _openFile = SceneStorage("files.open.\(id)")
@@ -55,7 +57,7 @@ struct FilesPage: View {
         .onChange(of: search) { line.ask { [search] in $0.searchFiles(text: search) } }
         .sheetBelowTheHeader(file?.name ?? "", isShown: file != nil, onDismiss: { openFile = nil }) {
             if let file {
-                FileSheet(file: file, line: line) { openFile = nil }
+                FileSheet(file: file, line: line, onView: onView) { openFile = nil }
             }
         }
         .sheetBelowTheHeader("New folder", isShown: isNamingAFolder, onDismiss: { isNamingAFolder = false }) {
