@@ -45,14 +45,14 @@ pub async fn subscribe(
 
     refuse_without_klipper(&app)?;
 
-    let turn = connection.following().start_over();
+    let turn = connection.following().take_a_ticket();
     let subscription = app.firmware().subscribe(objects).await;
 
     refuse_without_klipper(&app)?;
 
     let initial = subscription.initial().clone();
 
-    if !names.is_empty() {
+    let follower = (!names.is_empty()).then(|| {
         let follower = Follower {
             app,
             connection: Arc::clone(&connection),
@@ -60,10 +60,10 @@ pub async fn subscribe(
             subscription,
         };
 
-        connection
-            .following()
-            .follow(turn, follower.pass_on_after(answered));
-    }
+        follower.pass_on_after(answered)
+    });
+
+    connection.following().take_over(turn, follower);
 
     Ok(naming_all(names, initial))
 }

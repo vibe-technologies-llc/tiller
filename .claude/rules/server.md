@@ -255,9 +255,10 @@ WebSocket upgrades included, in `Cf-Access-Jwt-Assertion`. `docs/remote.md` is t
 - **What Klipper lists and we do not know is passed through**, looked up at each call by a resolver
   (`resolve_at_call_time`), after our own names. Never the three endpoints the link itself depends on, nor a call with
   a `response_template`: both would put strangers' messages into the link.
-- **A subscription is one task per connection** (`following.rs`). A newer one takes the turn, after which the older
-  cannot send. It waits for `Context::answered`, so the first update never overtakes the reply. Without
-  Klipper a subscription is refused and the one before stays.
+- **A subscription is one task per connection** (`following.rs`). Each call takes a ticket, and takes over only once Klipper
+  has answered it, is still there and no later call has taken over, after which the older cannot send. It waits for
+  `Context::answered`, so the first update never overtakes the reply. Without Klipper, also when it leaves while being
+  asked, a subscription is refused and the one before stays.
 - **`announcements.rs` turns the link's events into notifications**, and gives way after each line of output: a stop
   amid a thousand scripts is two thousand lines at once, and clients that read would be dropped for not reading.
 - **`/klippysocket` is a connection of its own to Klipper**, untouched both ways. It passes the same gate

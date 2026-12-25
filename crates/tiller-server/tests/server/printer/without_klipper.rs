@@ -13,7 +13,7 @@ use tokio::{
 };
 
 use crate::printer::{
-    bench::{Client, PATIENCE, SCRIPT, job_of},
+    bench::{Client, PATIENCE, SCRIPT, SUBSCRIBE, job_of},
     pretend_firmware::{HEAT_UP, NOBODY_ELSE_FOLLOWS, PretendFirmware, SHUTDOWN},
 };
 
@@ -152,6 +152,69 @@ async fn a_firmware_without_a_socket_runs_a_print_through_tillerd() {
         bench.firmware.scripts(),
         ["SDCARD_PRINT_FILE FILENAME=\"benchy.gcode\""]
     );
+}
+
+#[tokio::test]
+async fn a_subscription_cut_off_by_klipper_leaving_keeps_the_one_before() {
+    let bench = Bench::with_a_file().await;
+    let mut client = bench.connect().await;
+
+    client.subscribe(json!({"print_stats": null})).await;
+
+    let mut held = bench.firmware.holds_subscriptions();
+    let cut_off = client
+        .call(SUBSCRIBE, json!({"objects": {"extruder": null}}))
+        .await;
+    let release = held.recv().await.unwrap();
+
+    bench.firmware.loses_klipper();
+    release.send(()).unwrap();
+
+    assert_eq!(
+        client.reply_to(cut_off).await,
+        Err((503, "Klippy Host not connected".to_owned()))
+    );
+
+    bench.firmware.finds_klipper_again();
+    bench.firmware.prints_for(90.0);
+
+    let (update, _) = client.next_update().await;
+
+    assert_eq!(
+        update.raw("print_stats"),
+        Some(&json!({"total_duration": 90.0, "print_duration": 90.0}))
+    );
+}
+
+#[tokio::test]
+async fn of_two_subscriptions_under_way_the_later_call_wins_even_if_it_is_answered_first() {
+    let bench = Bench::with_a_file().await;
+    let mut client = bench.connect().await;
+    let mut held = bench.firmware.holds_subscriptions();
+
+    let earlier = client
+        .call(SUBSCRIBE, json!({"objects": {"print_stats": null}}))
+        .await;
+    let release_earlier = held.recv().await.unwrap();
+    let later = client
+        .call(SUBSCRIBE, json!({"objects": {"extruder": null}}))
+        .await;
+    let release_later = held.recv().await.unwrap();
+
+    release_later.send(()).unwrap();
+    client.reply_to(later).await.unwrap();
+    release_earlier.send(()).unwrap();
+    client.reply_to(earlier).await.unwrap();
+
+    bench.firmware.change(json!({
+        "print_stats": {"total_duration": 5.0},
+        "extruder": {"target": 200.0}
+    }));
+
+    let (update, _) = client.next_update().await;
+
+    assert_eq!(update.raw("extruder"), Some(&json!({"target": 200.0})));
+    assert_eq!(update.raw("print_stats"), None);
 }
 
 #[tokio::test]

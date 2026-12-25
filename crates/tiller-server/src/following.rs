@@ -6,6 +6,7 @@ pub struct Following(Mutex<State>);
 
 #[derive(Debug, Default)]
 struct State {
+    last_ticket: u64,
     turn: u64,
     has_ended: bool,
     follower: Option<AbortHandle>,
@@ -13,8 +14,6 @@ struct State {
 
 impl State {
     fn stop(&mut self) {
-        self.turn += 1;
-
         if let Some(follower) = self.follower.take() {
             follower.abort();
         }
@@ -22,25 +21,33 @@ impl State {
 }
 
 impl Following {
-    pub fn start_over(&self) -> u64 {
+    pub fn take_a_ticket(&self) -> u64 {
         let mut state = self.0.lock();
 
-        state.stop();
-        state.turn
+        state.last_ticket += 1;
+        state.last_ticket
     }
 
-    pub fn follow(&self, turn: u64, follower: impl Future<Output = ()> + Send + 'static) {
+    pub fn take_over(
+        &self,
+        ticket: u64,
+        follower: Option<impl Future<Output = ()> + Send + 'static>,
+    ) {
         let mut state = self.0.lock();
 
-        if state.turn == turn && !state.has_ended {
-            state.follower = Some(tokio::spawn(follower).abort_handle());
+        if ticket <= state.turn || state.has_ended {
+            return;
         }
+
+        state.stop();
+        state.turn = ticket;
+        state.follower = follower.map(|follower| tokio::spawn(follower).abort_handle());
     }
 
     pub fn during(&self, turn: u64, act: impl FnOnce()) {
         let state = self.0.lock();
 
-        if state.turn == turn {
+        if state.turn == turn && !state.has_ended {
             act();
         }
     }

@@ -3,6 +3,7 @@ use std::{
     fmt::{self, Debug, Formatter},
     future::ready,
     path::PathBuf,
+    pin::Pin,
     sync::Arc,
 };
 
@@ -17,7 +18,7 @@ use tiller_protocol::{
     calls::printer::{ObjectSelection, ObjectStatus, PrinterInfo},
     objects::{WEBHOOKS, Webhooks},
 };
-use tokio::sync::{broadcast, oneshot, watch};
+use tokio::sync::{broadcast, mpsc, oneshot, watch};
 
 pub const SHUTDOWN: &str = "Somebody pressed stop";
 pub const NOBODY_ELSE_FOLLOWS: &str = "beeper";
@@ -26,6 +27,7 @@ pub const HEAT_UP: &str = "M109 S215";
 const MESSAGES_KEPT: usize = 64;
 
 type Reply = Result<Value, FirmwareError>;
+pub type Release = oneshot::Sender<()>;
 
 struct Follower {
     objects: ObjectSelection,
@@ -39,6 +41,7 @@ struct Doings {
     followers: BTreeMap<u64, Follower>,
     last_follower: u64,
     methods: HashMap<String, broadcast::Sender<Arguments>>,
+    held_subscriptions: Option<mpsc::UnboundedSender<Release>>,
 }
 
 struct Inside {
@@ -103,6 +106,23 @@ impl PretendFirmware {
             .any(|follower| follower.objects.contains_key(object))
     }
 
+    pub fn holds_subscriptions(&self) -> mpsc::UnboundedReceiver<Release> {
+        let (held, holding) = mpsc::unbounded_channel();
+
+        self.0.doings.lock().held_subscriptions = Some(held);
+        holding
+    }
+
+    pub fn loses_klipper(&self) {
+        self.0
+            .snapshot
+            .send_modify(|snapshot| snapshot.state = KlippyState::Disconnected);
+    }
+
+    pub fn finds_klipper_again(&self) {
+        self.change(json!({}));
+    }
+
     pub fn prints_for(&self, seconds: f64) {
         self.0
             .snapshot
@@ -124,7 +144,7 @@ impl PretendFirmware {
             .unwrap();
     }
 
-    fn change(&self, delta: Value) {
+    pub fn change(&self, delta: Value) {
         let delta = tree(delta);
 
         self.0.snapshot.send_modify(|snapshot| {
@@ -316,6 +336,25 @@ impl Firmware for PretendFirmware {
                 doings.followers.remove(&id);
             }),
         )
+    }
+
+    fn subscribe(
+        &self,
+        objects: ObjectSelection,
+    ) -> Pin<Box<dyn Future<Output = Subscription> + Send>> {
+        let subscription = self.follow(objects);
+        let held = self.0.doings.lock().held_subscriptions.clone();
+
+        Box::pin(async move {
+            if let Some(held) = held {
+                let (release, released) = oneshot::channel();
+
+                held.send(release).unwrap();
+                released.await.unwrap();
+            }
+
+            subscription.begun().await
+        })
     }
 
     fn events(&self) -> Events {
