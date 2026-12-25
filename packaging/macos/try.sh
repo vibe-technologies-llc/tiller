@@ -103,8 +103,22 @@ if [ "$found" -ne 1 ]; then
     exit 1
 fi
 
+settings_are_kept=
+for _ in $(seq 1 40); do
+    if [ "$(cat "$settings_file")" != 'version = 1' ]; then
+        settings_are_kept=yes
+        break
+    fi
+    sleep 0.25
+done
+
 sleep 1
 screencapture -x "$screen/macos-screen.png" || true
+
+if [ -z "$settings_are_kept" ]; then
+    echo "tiller did not write its settings" >&2
+    exit 1
+fi
 
 osascript -e 'tell application id "app.tiller.desktop" to quit' >/dev/null 2>&1 || true
 for _ in $(seq 1 20); do

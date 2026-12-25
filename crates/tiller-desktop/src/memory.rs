@@ -1,5 +1,6 @@
 use std::{
-    fs, io,
+    fs,
+    io::{self, Write as _},
     path::{Path, PathBuf},
     sync::Arc,
 };
@@ -108,8 +109,12 @@ fn replace(path: &Path, text: &str) -> io::Result<()> {
         fs::create_dir_all(folder)?;
     }
 
-    fs::write(&unfinished, text)?;
-    fs::File::open(&unfinished)?.sync_all()?;
+    let mut file = fs::File::create(&unfinished)?;
+
+    file.write_all(text.as_bytes())?;
+    file.sync_all()?;
+    drop(file);
+
     fs::rename(&unfinished, path)
 }
 

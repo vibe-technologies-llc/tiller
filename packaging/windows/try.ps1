@@ -69,7 +69,9 @@ try {
         throw "no window appeared within 30 seconds"
     }
 
-    Start-Sleep -Seconds 1
+    Start-Sleep -Seconds 5
+    $settingsAreKept = (Get-Content -Path $settingsFile -Raw).Trim() -ne "version = 1"
+
     try {
         Add-Type -AssemblyName System.Windows.Forms
         Add-Type -AssemblyName System.Drawing
@@ -82,6 +84,10 @@ try {
         $bitmap.Dispose()
     } catch {
         Write-Warning "screenshot was not captured: $_"
+    }
+
+    if (-not $settingsAreKept) {
+        throw "tiller did not write its settings"
     }
 
     [void]$app.CloseMainWindow()

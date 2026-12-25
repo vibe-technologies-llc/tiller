@@ -152,7 +152,7 @@ the website, and on Windows clippy, `tiller-link` and `tiller-tray` tests under 
 the desktop app, whose own tests are for Linux since they need its pretend desktop. `macos.yml` runs the same lint, `tiller-link` and `tiller-tray` tests, and desktop build on macOS
 by itself, since that runner can take hours to come and a waiting job holds back every later run of its workflow.
 `packages.yml` builds every package on a `v*` tag or by hand, installs each in a clean container (or silently on
-Windows and macOS, opening a window, capturing a screenshot under a `screen-*` artifact, closing and uninstalling
+Windows and macOS, opening a window, waiting until it has written its settings, capturing a screenshot under a `screen-*` artifact, closing and uninstalling
 while checking that settings remain) and, on a tag, writes `SHA256SUMS` and attaches all `tiller-*` assets to the
 release. The image is built and tried there with Docker, by the same `test/run.sh`, and attached with its script as
 a file for `docker load`. Arch has no official `aarch64` image, so a third party's is pinned by digest. `pacman`
