@@ -8,6 +8,7 @@ enum Glyph: String {
     case history = "clock.arrow.circlepath"
     case console = "terminal"
     case cameras = "video"
+    case timelapse = "film"
     case bedMesh = "square.grid.3x3"
     case machine = "cpu"
     case printer = "cube"
@@ -41,6 +42,7 @@ enum Glyph: String {
         case .history: self = .history
         case .console: self = .console
         case .cameras: self = .cameras
+        case .timelapse: self = .timelapse
         case .bedMesh: self = .bedMesh
         case .machine: self = .machine
         }

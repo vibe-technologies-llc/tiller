@@ -252,7 +252,10 @@ On a Mac `build.sh` takes the SDK and the tools from Xcode, for the release; `pa
 - **`printers.json` is Android's store again**: a version, a step for each older one, written in one piece, never over a file that cannot be read or is newer. It is left out of backups.
   Nothing secret is kept, and the app cannot sign in yet and says so.
 - **`NSAllowsArbitraryLoads` is on because a printer may have any name, `http://voron.lan` too, and `NSAllowsLocalNetworking` covers only `.local`, names without a dot and IP addresses.**
-  It is for pictures alone; the socket is Rust's and iOS does not look at it.
+  It is for pictures and videos alone; the socket is Rust's and iOS does not look at it.
+- **A video of the time-lapse plays in an `AVPlayerLayer` of ours in a sheet below the header**, with our own buttons. `AVPlayerViewController`
+  and SwiftUI's `VideoPlayer` offer full screen, which covers the stop, and picture in picture. `AVPlayer` is not told to trust a printer's
+  own certificate authority, so for such a printer the app says so and offers the browser.
 - **iOS does not say whether the local network was refused**, so the banner of a missing connection always names the setting and opens Settings.
 - **The identifier is `TILLER_BUNDLE_ID`**, `tiller.phone` without it. `xtool install` puts a prefix of the account before it, so nobody has to change it.
 - **The tests end their programs with `KILL`**, through a shell that reads a pipe: what Foundation starts on Linux has `TERM` blocked, and a pipe closes also when the tests crash.

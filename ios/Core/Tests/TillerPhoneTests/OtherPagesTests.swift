@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 import TillerMobile
 
@@ -68,6 +69,35 @@ struct OtherPagesTests {
         line.presses.press(measure)
 
         try await until("why it was not") { line.showing.notices.contains { $0.words.contains(refused) } }
+    }
+
+    @Test func `a film is listed, fetched from where it says, and deleted after a yes`() async throws {
+        let bench = try await Bench()
+
+        defer { bench.end() }
+
+        let desk = try await bench.deskAtThePrinter()
+        let line = try #require(desk.line)
+
+        try bench.keepAFilm("timelapse_cube 1.mp4", "a film")
+
+        line.readTheTimelapse()
+
+        try await until("the film") { line.showing.timelapse.films.map(\.name).count == 1 }
+
+        let film = try #require(line.showing.timelapse.films.first)
+        let fetched = await line.pictures.bytes(of: ShownAddress(address: film.fetch, isAtThePrinter: true))
+
+        #expect(film.isAVideo)
+        #expect(fetched == Data("a film".utf8))
+
+        line.presses.press(film.delete.action)
+
+        try await until("the question") { line.presses.asked != nil }
+
+        line.presses.agree()
+
+        try await until("no film") { line.showing.timelapse.films.isEmpty }
     }
 
     private func refusal(of deed: PrinterMachineDeed, on line: Line) -> String? {

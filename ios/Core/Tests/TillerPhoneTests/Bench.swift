@@ -76,6 +76,13 @@ final class Bench {
         try Data(gcode.utf8).write(to: folder.appendingPathComponent("data/gcodes/\(name)"))
     }
 
+    func keepAFilm(_ name: String, _ bytes: String) throws {
+        let films = folder.appendingPathComponent("data/timelapse")
+
+        try FileManager.default.createDirectory(at: films, withIntermediateDirectories: true)
+        try Data(bytes.utf8).write(to: films.appendingPathComponent(name))
+    }
+
     func deskAtThePrinter() async throws -> Desk {
         let desk = Desk(folder: folder.appendingPathComponent("phone"))
 

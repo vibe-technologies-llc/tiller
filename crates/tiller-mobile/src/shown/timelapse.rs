@@ -69,6 +69,7 @@ pub enum ShownSettingKnob {
 #[derive(Clone, Debug, PartialEq, uniffi::Record)]
 pub struct ShownFilm {
     pub path: String,
+    pub fetch: String,
     pub name: String,
     pub is_a_video: bool,
     pub picture: Option<String>,
@@ -127,6 +128,7 @@ impl ShownTimelapse {
                 .iter()
                 .map(|film| ShownFilm {
                     path: film.path.to_string(),
+                    fetch: film.path.served_at(),
                     name: film.name.clone(),
                     is_a_video: film.is_a_video(),
                     picture: film.picture.clone(),

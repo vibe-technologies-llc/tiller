@@ -9,6 +9,7 @@ public final class Showing {
     private static let queuedAtATime: UInt32 = 60
     private static let printsAtATime: UInt32 = 60
     private static let allRowsOfAMesh = UInt32.max
+    private static let filmsAtATime: UInt32 = 12
     private static let changedByAPress: [PrinterArea] = [.print, .temperatures, .movement, .outputs, .notices]
 
     public private(set) var standing: ShownStanding
@@ -28,6 +29,7 @@ public final class Showing {
     public private(set) var cameras: ShownCameras
     public private(set) var machine: ShownMachine
     public private(set) var mesh: ShownMesh
+    public private(set) var timelapse: ShownTimelapse
     public private(set) var settings: ShownSettings
     public private(set) var spool: ShownSpoolCard?
     public private(set) var spoolChoices: ShownSpoolChoices?
@@ -37,6 +39,7 @@ public final class Showing {
     private var filesWanted = filesAtATime
     private var queuedWanted = queuedAtATime
     private(set) var printsWanted = printsAtATime
+    private(set) var filmsWanted = filmsAtATime
 
     init(_ wire: LetGoOn<PrinterConnection>) {
         let printer = wire.held
@@ -59,6 +62,7 @@ public final class Showing {
         cameras = printer.cameras()
         machine = printer.machine()
         mesh = printer.bedMesh(firstRow: 0, rows: Self.allRowsOfAMesh)
+        timelapse = printer.timelapse()
         settings = printer.settings()
         spool = printer.spoolCard()
         spoolChoices = printer.spoolChoices()
@@ -76,6 +80,14 @@ public final class Showing {
             queuedWanted += Self.queuedAtATime
             read(.queue)
         }
+    }
+
+    func wantsMoreFilms() -> Bool {
+        guard timelapse.moreFilms > 0 && filmsWanted <= UInt32(timelapse.films.count) else { return false }
+
+        filmsWanted += Self.filmsAtATime
+
+        return true
     }
 
     func wantsMorePrints() -> Bool {
@@ -116,13 +128,14 @@ public final class Showing {
         case .cameras: cameras = printer.cameras()
         case .settings: settings = printer.settings()
         case .machine: machine = printer.machine()
+        case .timelapse: timelapse = printer.timelapse()
         case .bedMesh: mesh = printer.bedMesh(firstRow: 0, rows: Self.allRowsOfAMesh)
         case .temperatureCurves: curvesDrawnAnew += 1
         case .spools:
             spool = printer.spoolCard()
             spoolChoices = printer.spoolChoices()
 
-        case .likeness, .credential, .questions, .viewer, .timelapse,
+        case .likeness, .credential, .questions, .viewer,
             .receivers, .users, .picture:
             break
         }

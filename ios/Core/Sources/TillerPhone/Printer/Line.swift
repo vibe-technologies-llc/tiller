@@ -82,6 +82,16 @@ public final class Line {
         }
     }
 
+    public func readTheTimelapse() {
+        ask { [films = showing.filmsWanted] in $0.readTimelapse(films: films) }
+    }
+
+    public func showMoreFilms() {
+        if showing.wantsMoreFilms() {
+            readTheTimelapse()
+        }
+    }
+
     public func send(_ text: String, answered: @escaping @MainActor @Sendable (Pressed) -> Void) {
         ask { printer in
             let answer = printer.sendTyped(text: text)

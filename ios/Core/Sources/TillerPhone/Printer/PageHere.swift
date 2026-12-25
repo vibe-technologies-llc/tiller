@@ -7,6 +7,7 @@ public enum PageHere: String, CaseIterable, Sendable {
     case history
     case console
     case cameras
+    case timelapse
     case bedMesh = "bed-mesh"
     case machine
 
