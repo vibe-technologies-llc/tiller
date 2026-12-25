@@ -121,7 +121,10 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   failure names the cause and it is fixed. One guess is that another program took the port between choosing it and `tillerd` binding it.
 - **[S] Ways into the viewer on Android.** Only the sheet of a file opens it, and it does not say that the picture is of a printer no longer connected.
   **Done when** the print on the dashboard and one of the history open it too, as on the website, and a stale connection is told there.
-- **[M] Moving pictures on Android.** Cameras show stills there. **Done when** one is watched as video, and as stills where that fails.
+- **[M] WebRTC cameras on the phones.** A camera of go2rtc or MediaMTX that offers WebRTC alone is seen in the desktop app and on the website, and on no
+  phone. It needs `webrtc` of `tiller-link` in their libraries and a branch in `PrinterCameraWatch`. **Done when** one is watched on Android, and as stills where that fails.
+- **[S] Sharper moving pictures on the phones.** A frame is halved until it fits, so 720p in a view 912 pixels wide is drawn from 640x360. **Done when** a
+  picture is never drawn from fewer pixels than its view has while the camera sends more, and what a frame costs on a phone is measured.
 - **[S] A notice over the command line on the phones.** One about a refused command lies over the field and its Send button until it is dismissed. **Done when**
   neither app covers a field that is being typed into, and the notice is still seen and read out.
 - **[S] Button presses in the console after a reconnect.** Those read back from the server are not known as presses any more, but for jogs and
