@@ -80,4 +80,12 @@
     <string name="services">Services</string>
     <string name="this_computer">This computer</string>
     <string name="updates">Updates</string>
+    <string name="bed">Bed</string>
+    <string name="flatness">How flat it is</string>
+    <string name="heights_of_the_bed">Heights of the bed</string>
+    <string name="keep_it_as">Keep it as</string>
+    <string name="loaded">Loaded</string>
+    <string name="measure">Measure</string>
+    <string name="profiles">Profiles</string>
+    <string name="save_the_loaded_mesh_as">Save the loaded mesh as</string>
 </resources>

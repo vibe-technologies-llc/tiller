@@ -24,6 +24,8 @@ class Paint(palette: ShownPalette) {
     val danger = token("danger")
     val heat = token("heat")
     val lines = palette.lines.map { Color(it.toColorInt()) }
+    val heights = palette.heights.map { Color(it.toColorInt()) }
+    val heightInk = Color(palette.heightInk.toColorInt())
 
     fun of(tone: ShownTone) =
         when (tone) {

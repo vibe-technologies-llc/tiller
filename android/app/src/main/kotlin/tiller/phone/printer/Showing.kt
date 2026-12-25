@@ -11,6 +11,7 @@ private const val LINES_OF_THE_CONSOLE = 500u
 private const val FILES_AT_A_TIME = 60u
 private const val QUEUED_AT_A_TIME = 60u
 private const val PRINTS_AT_A_TIME = 60u
+private const val ROWS_OF_THE_MESH = 1000u
 private val CHANGED_BY_A_PRESS =
     listOf(
         PrinterArea.PRINT,
@@ -70,6 +71,9 @@ class Showing(private val printer: PrinterConnectionInterface) {
         private set
 
     var machine by mutableStateOf(printer.machine())
+        private set
+
+    var mesh by mutableStateOf(printer.bedMesh(0u, ROWS_OF_THE_MESH))
         private set
 
     var printsWanted = PRINTS_AT_A_TIME
@@ -143,11 +147,11 @@ class Showing(private val printer: PrinterConnectionInterface) {
                 spoolChoices = printer.spoolChoices()
             }
             PrinterArea.MACHINE -> machine = printer.machine()
+            PrinterArea.BED_MESH -> mesh = printer.bedMesh(0u, ROWS_OF_THE_MESH)
 
             PrinterArea.LIKENESS,
             PrinterArea.CREDENTIAL,
             PrinterArea.QUESTIONS,
-            PrinterArea.BED_MESH,
             PrinterArea.VIEWER,
             PrinterArea.TIMELAPSE,
             PrinterArea.RECEIVERS,
