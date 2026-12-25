@@ -201,7 +201,7 @@ nothing of it, so it passes on a computer without Android's SDK.
   checksum is compiled beside it, since SwiftPM does not link anew when only the library changed.
 - **From iOS 17 on**: `@Observable`, so a view is drawn again only for what it reads, needs it, and few phones that still get updates are older.
 - **`SwiftUICore` is never linked by name.** iOS has it from 18 on, and `lld` would ask for it although Apple's linker would not, so the app would not start on 17.
-  `Package.swift` turns that off and `build.sh` refuses such an app. It also refuses one that holds a path of the computer it was built on.
+  `Package.swift` turns that off and `build.sh` refuses such an app, and one with an `isolated deinit`, which iOS has from 18.4 on. It also refuses one that holds a path of the computer it was built on.
 - **The SDK is named to the linker** (`TILLER_IOS_SDK`), or the app would say it was built for iOS 17 and get the behaviour kept for old apps.
 - **Swift 6 mode, and a warning is an error** in both packages. `@unchecked Sendable` stands only at `Guarded` and `Hand`, whose lock carries it.
 - **No comments here either**, but for the first line of each `Package.swift`: `swift-tools-version` is read by SwiftPM and it builds nothing without it.

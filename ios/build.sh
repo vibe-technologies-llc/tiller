@@ -108,7 +108,16 @@ forget_this_computer() {
 }
 
 refuse_what_the_oldest_ios_lacks() {
-    if "$(toolchain)/llvm-objdump" --macho --dylibs-used "$1" | grep --quiet SwiftUICore; then
+    local tools
+
+    tools=$(toolchain)
+
+    if "$tools/llvm-nm" --undefined-only "$1" | grep swift_task_deinitOnExecutor >/dev/null; then
+        say "The app has an isolated deinit, which iOS $OLDEST_IOS does not know."
+        exit 1
+    fi
+
+    if "$tools/llvm-objdump" --macho --dylibs-used "$1" | grep SwiftUICore >/dev/null; then
         say "The app asks for SwiftUICore, which iOS $OLDEST_IOS does not have, and would not start there."
         exit 1
     fi

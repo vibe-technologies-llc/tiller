@@ -55,7 +55,7 @@ public final class Line {
         handOver.read = { [weak self] in self?.hear($0) }
     }
 
-    isolated deinit {
+    deinit {
         pressing.finish()
     }
 
