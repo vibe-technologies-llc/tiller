@@ -369,9 +369,11 @@ impl Core {
                 zone: &zone,
             });
         };
-        let desk = run.desk.lock();
+        let mut desk = run.desk.lock();
 
         run.link.read_with_standing(|session, standing| {
+            desk.look_at_the_wall(session);
+
             look(&View {
                 session,
                 standing,
