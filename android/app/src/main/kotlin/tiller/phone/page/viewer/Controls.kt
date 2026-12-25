@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -34,6 +35,8 @@ import uniffi.tiller_mobile.PrinterViewerStep
 import uniffi.tiller_mobile.ShownOpenFile
 import uniffi.tiller_mobile.ShownViewerPage
 import uniffi.tiller_mobile.ShownViewerStep
+
+private const val REFUSED = 0.45f
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -110,5 +113,5 @@ private fun LayerButton(icon: Int, step: ShownViewerStep, line: Line) {
     val refused = step.refused
     val spoken = if (refused == null) step.label else "${step.label}. $refused"
 
-    GlyphButton(icon, spoken, { line.printer.viewerStep(step.step) })
+    GlyphButton(icon, spoken, { line.printer.viewerStep(step.step) }, Modifier.alpha(if (refused == null) 1f else REFUSED))
 }
