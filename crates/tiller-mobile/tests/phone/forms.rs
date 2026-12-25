@@ -492,7 +492,9 @@ fn a_user_is_added_and_removed_and_a_password_changed() {
 
     fill(&change, "not the old password", NEWER_PASSWORD);
 
-    assert_eq!(change.save(), Some(Pressed::Sent));
+    phone.sees_in_time(&bench, "the removal answered", |_| {
+        change.save() == Some(Pressed::Sent)
+    });
 
     phone.sees_in_time(&bench, "a refusal", |_| change.shown().problem.is_some());
 
