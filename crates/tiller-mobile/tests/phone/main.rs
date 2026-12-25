@@ -6,6 +6,7 @@ mod cameras;
 mod drawing;
 mod forms;
 mod lifecycle;
+mod next_pages;
 mod pages;
 mod painting;
 mod printing;

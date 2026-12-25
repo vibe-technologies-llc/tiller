@@ -1,10 +1,10 @@
 use tiller_client::{
-    CheckRow, Clock, Degrees, FirstDay, Look, Preset, PresetForm, PresetRow, SettingsDeed,
-    ShownThemes, ThemeDeed, ThemeRow, UnitChoice,
+    CheckRow, Clock, Degrees, FirstDay, Look, OwnTestForm, Preset, PresetForm, PresetRow,
+    SettingsDeed, ShownThemes, ThemeDeed, ThemeRow, UnitChoice,
 };
 use tiller_theme::Palette;
 
-use super::ShownEntry;
+use super::{ShownEntry, ShownOfferedPresets, ShownOwnTests};
 use crate::{ShownButton, connection::View};
 
 #[derive(Clone, Debug, PartialEq, uniffi::Record)]
@@ -14,8 +14,11 @@ pub struct ShownSettings {
     pub presets: Vec<ShownPreset>,
     pub new_preset: ShownEntry,
     pub no_preset_words: Option<String>,
+    pub offered: ShownOfferedPresets,
     pub units: Vec<ShownUnit>,
     pub checks: Vec<ShownCheckSwitch>,
+    pub own_tests: ShownOwnTests,
+    pub new_test: ShownEntry,
 }
 
 #[derive(Clone, Debug, PartialEq, uniffi::Record)]
@@ -103,6 +106,7 @@ impl ShownSettings {
                 refused: PresetForm::why_not(session),
             },
             no_preset_words,
+            offered: ShownOfferedPresets::of(view),
             units: units(view),
             checks: CheckRow::all(session)
                 .into_iter()
@@ -113,6 +117,13 @@ impl ShownSettings {
                     switch: view.button(row.press),
                 })
                 .collect(),
+            own_tests: ShownOwnTests::of(view),
+            new_test: ShownEntry {
+                label: OwnTestForm::NEW.to_owned(),
+                refused: session
+                    .refuses_new_settings()
+                    .map(|reason| reason.to_string()),
+            },
         }
     }
 }

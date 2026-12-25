@@ -5,8 +5,9 @@ use std::{
 
 use parking_lot::Mutex;
 use tiller_client::{
-    Action, CallError, CallId, Credential, Likeness, Notice, Notices, Offer, Question, Session,
-    SessionError, SessionOptions, Ticket, UsersCard, Viewer, ViewerGrip, ViewerRoom,
+    Action, CallError, CallId, ConsoleFilter, Credential, Likeness, Notice, Notices, Offer,
+    PriceChange, Question, Session, SessionError, SessionOptions, Ticket, UsersCard, Viewer,
+    ViewerGrip, ViewerRoom,
 };
 use tiller_link::{Address, Authorities, Link, LinkError, LinkOptions, Standing};
 use tiller_protocol::calls::printer::Acknowledged;
@@ -457,6 +458,27 @@ impl Core {
         };
 
         (self.keep(run.as_deref(), press, sent), ticket)
+    }
+
+    pub fn change_prices(&self, change: &PriceChange) -> (Pressed, Option<Ticket<Acknowledged>>) {
+        let run = self.run();
+        let sent = run
+            .as_ref()
+            .ok_or(SessionError::NotConnected)
+            .and_then(|run| run.link.change_prices(change));
+        let ticket = sent.as_ref().ok().cloned();
+        let press = Press {
+            label: change.label(),
+            action: None,
+            tuned: None,
+        };
+
+        (self.keep(run.as_deref(), press, sent), ticket)
+    }
+
+    pub fn turn_console_filter(&self, filter: ConsoleFilter, is_on: bool) {
+        self.wishes.lock().console_filters.turn(filter, is_on);
+        self.bell.nudge();
     }
 
     pub fn forget_the_code(&self) {

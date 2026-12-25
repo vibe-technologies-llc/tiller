@@ -1,6 +1,8 @@
 use std::collections::HashMap;
 
-use tiller_client::{Depth, FilePath, FileSearch, Films, Logs, Onlooker, Reach, SpoolPicker};
+use tiller_client::{
+    ConsoleFilters, Depth, FilePath, FileSearch, Films, Logs, Onlooker, Reach, SpoolPicker,
+};
 use tiller_link::Link;
 
 use crate::PrinterArea;
@@ -21,6 +23,7 @@ pub struct Wishes {
     pub camera_setup: Option<String>,
     pub films: Option<usize>,
     pub spool_picker: Option<SpoolPicker>,
+    pub console_filters: ConsoleFilters,
     asked: HashMap<PrinterArea, u64>,
 }
 
@@ -83,9 +86,14 @@ impl Wishes {
         }
 
         if self.asked.contains_key(&PrinterArea::Settings) {
-            link.read_settings();
+            read_the_settings(link);
         }
     }
+}
+
+pub fn read_the_settings(link: &Link) {
+    link.read_settings();
+    link.look_for_presets_elsewhere();
 }
 
 pub fn read_the_history(link: &Link, newest: usize) {

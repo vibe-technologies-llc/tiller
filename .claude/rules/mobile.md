@@ -60,9 +60,16 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
   the session, which `Delete` of files, a time-lapse setting and a camera's setting need. `PrinterAction::SetUp` alone is
   refused: the phones have no page for setting up Klipper yet.
 - **A form is an object holding what is typed** (`PrinterReceiverForm`, `PrinterPresetForm`, `PrinterThemeForm`,
-  `PrinterUsersForm`): `shown()` carries no typed password, `text(slot)` gives one field at a time, and `save` returns `None`
+  `PrinterUsersForm`, `PrinterOwnTestForm`, `PrinterPriceForm`): `shown()` carries no typed password, `text(slot)` gives one field at a time, and `save` returns `None`
   while a field has a problem, then tells `is_waiting` and `is_kept`. A theme's preview, faintness and refusal are
   `ThemeForm`'s, so the stop can no more be hidden from a phone than from the website.
+- **Settings have the presets of other apps and the owner's tests** in `ShownSettings` (`offered`, `own_tests`, `new_test`,
+  made with `new_own_test`). `read_settings` looks for the presets too, also on a new link.
+- **The dashboard is arranged with `arranging()`**, told under `PrinterArea::Settings`: both columns with every card, hidden
+  ones included, four buttons each, the widths and the way back to the usual. No dragging, so its about says nothing of it
+  (`Arranging::ABOUT_BY_BUTTONS`). `dashboard()` leaves hidden cards out, as the other apps do.
+- **Prices are typed with `change_prices`**, `None` while `ShownStatistics::prices` says why not. Each change is a call of
+  its own, so the form waits for all of them.
 - **A camera's settings are the session's draft**, not an object: `open_camera_settings`, `camera_settings`, and
   `PrinterCameraDeed::{Turn, SetNumber, Choose, Name}` pressed, which name a setting by its key. Keeping and taking back are
   its buttons.
@@ -126,7 +133,14 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
 - **Addresses are read and opened by the boundary**: `read_address`, `name_of` and `check_authority` for a form, `url_of` for a page or
   picture of the printer, `picture_limits` for what may be decoded.
 - **`PrinterLook` is the look of the device**, outside any connection: its text is kept by the app, `palette` gives every token and the
-  colours of the curves, `follow` takes over a printer's theme. It offers the printer's own and light with dark, no list of themes yet.
+  colours of the curves, `follow` takes over a printer's theme. It offers the printer's own, light with dark and a theme of
+  this device alone, with `themes` for the list and `pick` for one of them. `pick` sends something only where the printer's
+  own is shown, and then returns how that went. What is kept is `Look`'s own text, which names all three choices.
+- **The console's line is a `PrinterCommandLine`** (`command_line`): `typed`, `up`, `down`, `take`, `put`, then `enter` gives
+  the script, which goes through `send_typed`, and `sent` once it went. **A cursor crosses in UTF-16 units**, what Kotlin and
+  Swift's `utf16` count, and is turned to bytes here.
+- **The console's filters live in the connection** (`turn_console_filter`, shown in `ShownConsole::filters`), so
+  `console(newest)` counts the lines that are left and a new link keeps them.
 - **The callback carries no data and comes on a thread of ours.** The app goes to its main thread and reads the
   snapshots there. An exception out of it is caught, and the next change is told all the same.
 - **While a countdown or an age is on screen the teller wakes each second**, and again when a `Hold` lets go. Nothing

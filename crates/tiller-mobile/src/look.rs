@@ -1,12 +1,12 @@
 use std::sync::Arc;
 
 use parking_lot::Mutex;
-use tiller_client::{Look, ThemeChoice};
+use tiller_client::{Look, ShownThemes, ThemeChoice, ThemeRow};
 use tiller_theme::Scheme;
 
-use crate::{PrinterConnection, ShownToken};
+use crate::{Pressed, PrinterConnection, ShownToken};
 
-const OFFERED: [(ThemeChoice, &str); 2] = [
+const OFFERED: [(ThemeChoice, &str); 3] = [
     (
         ThemeChoice::Printers,
         "The theme kept with the printer, as its other apps show it.",
@@ -14,6 +14,10 @@ const OFFERED: [(ThemeChoice, &str); 2] = [
     (
         ThemeChoice::System,
         "A light and a dark theme, going with this device.",
+    ),
+    (
+        ThemeChoice::One,
+        "One theme for this device alone, whatever the printer shows.",
     ),
 ];
 
@@ -33,6 +37,37 @@ pub struct ShownLookChoice {
     pub label: String,
     pub words: String,
     pub is_on: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct ShownDeviceThemes {
+    pub title: String,
+    pub words: String,
+    pub refused: Option<String>,
+    pub rows: Vec<ShownDeviceTheme>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct ShownDeviceTheme {
+    pub id: String,
+    pub name: String,
+    pub words: String,
+    pub spoken: String,
+    pub is_picked: bool,
+    pub tokens: Vec<ShownToken>,
+}
+
+impl From<ThemeRow> for ShownDeviceTheme {
+    fn from(row: ThemeRow) -> Self {
+        Self {
+            spoken: row.spoken(),
+            tokens: ShownToken::all_of(&row.theme.palette),
+            id: row.id,
+            name: row.name,
+            words: row.words,
+            is_picked: row.is_picked,
+        }
+    }
 }
 
 #[uniffi::export]
@@ -86,6 +121,37 @@ impl PrinterLook {
         if let Some((choice, _)) = choice {
             self.0.lock().choose(*choice, is_dark_around);
         }
+    }
+
+    pub fn themes(
+        &self,
+        printer: Arc<PrinterConnection>,
+        is_dark_around: bool,
+    ) -> ShownDeviceThemes {
+        let shown = printer
+            .shown_with(|session| ShownThemes::of(Some(session), &self.0.lock(), is_dark_around));
+
+        ShownDeviceThemes {
+            title: ShownThemes::TITLE.to_owned(),
+            words: shown.words.to_owned(),
+            refused: shown.refused,
+            rows: shown.rows.into_iter().map(Into::into).collect(),
+        }
+    }
+
+    pub fn pick(&self, printer: Arc<PrinterConnection>, id: String) -> Option<Pressed> {
+        let for_all = printer.shown_with(|session| {
+            let mut look = self.0.lock();
+
+            let row = ShownThemes::of(Some(session), &look, false)
+                .rows
+                .into_iter()
+                .find(|row| row.id == id)?;
+
+            look.pick(&row.id, &row.theme)
+        })?;
+
+        Some(printer.press_made_here(for_all))
     }
 
     pub fn follow(&self, printer: Arc<PrinterConnection>) -> bool {

@@ -1,6 +1,8 @@
+mod arranging;
 mod camera_form;
 mod camera_setup;
 mod cameras;
+mod command_line;
 mod common;
 mod console;
 mod curves;
@@ -14,10 +16,13 @@ mod macros;
 mod mesh;
 mod movement;
 mod notice;
+mod offered_presets;
 mod outputs;
+mod own_tests;
 mod page;
 mod picture;
 mod preset_form;
+mod price_form;
 mod print;
 mod queue;
 mod receivers;
@@ -33,8 +38,8 @@ mod tone;
 mod users;
 mod viewer;
 
-pub(crate) use self::curves::plot;
 pub use self::{
+    arranging::{ShownArrangedCard, ShownArrangedColumn, ShownArranging, ShownColumnWidth},
     camera_form::{PrinterCameraText, ShownCameraFormField, ShownNetworkCameraForm},
     camera_setup::{
         ShownCameraFold, ShownCameraKnob, ShownCameraLine, ShownCameraOption, ShownCameraSettings,
@@ -44,6 +49,7 @@ pub use self::{
         ShownAddress, ShownCameraCard, ShownCameraFeed, ShownCameras, ShownNetworkCameraOffer,
         ShownOfferedCamera, ShownStill,
     },
+    command_line::{PrinterConsoleFilter, ShownCommandLine, ShownCompletion, ShownConsoleSwitch},
     common::{ShownBlank, ShownFact},
     console::{ConsoleMark, ShownConsole, ShownInk, ShownKind, ShownLine},
     curves::{CurvePoint, ShownCurve, ShownCurves, ShownMark, ShownTrace},
@@ -61,10 +67,13 @@ pub use self::{
     mesh::{ShownFlatness, ShownMeasure, ShownMesh, ShownMeshRow, ShownProfile, ShownProgress},
     movement::{ShownAxis, ShownMovement},
     notice::ShownNotice,
+    offered_presets::{ShownOfferedPreset, ShownOfferedPresets},
     outputs::{ShownChannel, ShownFan, ShownFilamentSensor, ShownLight, ShownOutputs, ShownPin},
+    own_tests::{ShownOwnTest, ShownOwnTestForm, ShownOwnTests},
     page::{ShownPage, pages},
     picture::{PrinterPictureArea, PrinterViewerColours, ShownViewerPicture},
     preset_form::{PrinterPresetText, ShownPresetForm, ShownPresetHeater},
+    price_form::{ShownPriceField, ShownPriceForm},
     print::{ShownPart, ShownPrint},
     queue::{ShownQueue, ShownQueueDeed, ShownQueueHead, ShownQueued},
     receivers::{
@@ -99,3 +108,4 @@ pub use self::{
         ShownViewerChoice, ShownViewerOffer, ShownViewerPage, ShownViewerStep,
     },
 };
+pub(crate) use self::{command_line::bytes_before, curves::plot};

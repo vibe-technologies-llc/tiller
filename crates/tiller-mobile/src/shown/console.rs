@@ -1,8 +1,10 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use tiller_client::{Blank, ConsoleEntry, ConsoleInk, ConsoleKind, Day, Phase, Reason};
+use tiller_client::{
+    Blank, ConsoleEntry, ConsoleFilter, ConsoleFilters, ConsoleInk, ConsoleKind, Day, Phase, Reason,
+};
 
-use super::common::ShownBlank;
+use super::{ShownConsoleSwitch, common::ShownBlank};
 use crate::connection::View;
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -10,6 +12,8 @@ pub struct ShownConsole {
     pub lines: Vec<ShownLine>,
     pub refused: Option<String>,
     pub blank: Option<ShownBlank>,
+    pub filters_title: String,
+    pub filters: Vec<ShownConsoleSwitch>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -43,38 +47,55 @@ pub enum ShownKind {
 #[derive(Debug, PartialEq, Eq)]
 pub struct ConsoleMark {
     newest: Option<u64>,
+    filters: ConsoleFilters,
     refused: Option<String>,
 }
 
 impl ShownConsole {
     pub(crate) fn of(view: &View, newest: u32) -> Self {
-        let entries = view.session.console().entries();
+        let filters = view.wishes.console_filters;
         let most = usize::try_from(newest).unwrap_or(usize::MAX);
 
-        let older = entries.len().saturating_sub(most);
+        let mut shown: Vec<_> = view
+            .session
+            .console()
+            .entries()
+            .rev()
+            .filter(|entry| filters.show(entry))
+            .take(most)
+            .collect();
+
+        shown.reverse();
+
         let today = Day::of(view.now, view.seconds_east());
-        let blank = (entries.len() == 0).then(|| Blank::without_lines(view.session));
+        let blank = shown.is_empty().then(|| Blank::without_lines(view.session));
 
         Self {
-            lines: entries
-                .skip(older)
+            lines: shown
+                .into_iter()
                 .map(|entry| ShownLine::of(view, today, entry))
                 .collect(),
             refused: refusal(view),
             blank: blank.map(|blank| ShownBlank::new(blank.title, blank.words, false)),
+            filters_title: ConsoleFilter::TITLE.to_owned(),
+            filters: ShownConsoleSwitch::all(filters),
         }
     }
 }
 
 impl ConsoleMark {
     pub fn of(view: &View) -> Self {
+        let filters = view.wishes.console_filters;
+
         Self {
             newest: view
                 .session
                 .console()
                 .entries()
-                .next_back()
+                .rev()
+                .find(|entry| filters.show(entry))
                 .map(|entry| entry.serial),
+            filters,
             refused: refusal(view),
         }
     }

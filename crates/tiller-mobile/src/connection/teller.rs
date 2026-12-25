@@ -257,7 +257,11 @@ fn marks(view: &View, viewer: u64) -> Vec<(PrinterArea, Mark)> {
             ],
             0,
         ),
-        mark(PrinterArea::Settings, &[Topic::Settings, Topic::Units], 0),
+        mark(
+            PrinterArea::Settings,
+            &[Topic::Settings, Topic::Units, Topic::Cameras, Topic::Spools],
+            0,
+        ),
         mark(
             PrinterArea::TemperatureCurves,
             &[Topic::Temperatures, Topic::Sensors],

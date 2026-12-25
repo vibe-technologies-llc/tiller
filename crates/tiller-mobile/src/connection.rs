@@ -2,15 +2,18 @@ mod api_key;
 mod bell;
 mod camera_desk;
 mod clock;
+mod command_desk;
 mod core;
 mod desk;
 mod pages;
 mod painter;
 mod preset_desk;
+mod price_desk;
 mod receiver_desk;
 mod run;
 mod sending;
 mod teller;
+mod test_desk;
 mod theme_desk;
 mod user_desk;
 mod view;
@@ -21,22 +24,23 @@ mod wishes;
 use std::sync::Arc;
 
 use tiller_client::{
-    LARGEST_PICTURE, LONGEST_SIDE, Likeness, OverviewRow, Question, Session, SessionOptions,
+    Action, LARGEST_PICTURE, LONGEST_SIDE, Likeness, OverviewRow, Question, Session, SessionOptions,
 };
 use tiller_link::{Address, Authorities};
 use tiller_protocol::calls::server::ClientKind;
 
 use self::core::Core;
 pub use self::{
-    api_key::PrinterApiKey, camera_desk::PrinterCameraForm, painter::PictureWish,
-    preset_desk::PrinterPresetForm, receiver_desk::PrinterReceiverForm,
+    api_key::PrinterApiKey, camera_desk::PrinterCameraForm, command_desk::PrinterCommandLine,
+    painter::PictureWish, preset_desk::PrinterPresetForm, price_desk::PrinterPriceForm,
+    receiver_desk::PrinterReceiverForm, test_desk::PrinterOwnTestForm,
     theme_desk::PrinterThemeForm, user_desk::PrinterUsersForm, view::View, viewer_load::ViewerLoad,
 };
 use crate::{
-    MobileError, Pressed, PrinterAction, PrinterCredential, PrinterListener, PrinterMacroField,
-    ShownAddress, ShownConsole, ShownDashboard, ShownJobCard, ShownMacro, ShownMacroRun,
-    ShownMovement, ShownNotice, ShownOffer, ShownOutputs, ShownPrint, ShownQuestion, ShownStanding,
-    ShownTemperatures,
+    MobileError, Pressed, PrinterAction, PrinterConsoleFilter, PrinterCredential, PrinterListener,
+    PrinterMacroField, ShownAddress, ShownConsole, ShownDashboard, ShownJobCard, ShownMacro,
+    ShownMacroRun, ShownMovement, ShownNotice, ShownOffer, ShownOutputs, ShownPrint, ShownQuestion,
+    ShownStanding, ShownTemperatures,
 };
 
 const CLIENT_NAME: &str = "tiller";
@@ -251,6 +255,10 @@ impl PrinterConnection {
         self.core.look(|view| ShownConsole::of(view, newest))
     }
 
+    pub fn turn_console_filter(&self, filter: PrinterConsoleFilter, is_on: bool) {
+        self.core.turn_console_filter(filter.into(), is_on);
+    }
+
     pub fn notices(&self) -> Vec<ShownNotice> {
         self.core.notices()
     }
@@ -261,6 +269,10 @@ impl PrinterConnection {
 }
 
 impl PrinterConnection {
+    pub(crate) fn press_made_here(&self, action: Action) -> Pressed {
+        self.core.press_made_here(action).0
+    }
+
     pub(crate) fn shown_with<T>(&self, look: impl FnOnce(&Session) -> T) -> T {
         self.core.look(|view| look(view.session))
     }

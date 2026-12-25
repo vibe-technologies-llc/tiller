@@ -218,6 +218,14 @@ impl Bench {
         );
     }
 
+    pub fn keep_for_another_app(&self, namespace: &str, key: &str, value: Value) {
+        self.post(
+            "/server/database/item",
+            None,
+            &serde_json::json!({"namespace": namespace, "key": key, "value": value}),
+        );
+    }
+
     pub fn add_camera_of_another_streamer(&self, name: &str) {
         self.post(
             "/server/webcams/item",

@@ -1,9 +1,9 @@
 use tiller_client::{
-    AboutPrint, BarSeries, Figure, FileDeed, HistoryBlank, LookedUp, PrintSearch, Ranked, Span,
-    Statistics,
+    AboutPrint, BarSeries, Figure, FileDeed, HistoryBlank, LookedUp, PriceForm, PrintSearch,
+    Ranked, Span, Statistics,
 };
 
-use super::{ShownMark, common::ShownBlank};
+use super::{ShownEntry, ShownMark, common::ShownBlank};
 use crate::{ShownButton, ShownSection, ShownTone, connection::View};
 
 const PICTURE_PIXELS: u32 = 240;
@@ -32,6 +32,7 @@ pub struct ShownStatistics {
     pub all_time_title: String,
     pub all_time: Vec<ShownFigure>,
     pub about_all_time: String,
+    pub prices: ShownEntry,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -149,6 +150,10 @@ impl ShownStatistics {
             all_time_title: Statistics::ALL_TIME.to_owned(),
             all_time: statistics.all_time.iter().map(ShownFigure::from).collect(),
             about_all_time: Statistics::ABOUT_ALL_TIME.to_owned(),
+            prices: ShownEntry {
+                label: PriceForm::OPEN.to_owned(),
+                refused: PriceForm::why_not(session),
+            },
         }
     }
 }

@@ -70,6 +70,9 @@ impl Arranging {
     pub const TITLE: &str = "Arrange the dashboard";
     pub const ABOUT: &str = "Kept with the printer, for every app. Drag a card by its grip, or use \
                              its buttons. On a narrow screen the second column follows the first.";
+    pub const ABOUT_BY_BUTTONS: &str = "Kept with the printer, for every app. Use the buttons \
+                                        of a card. On a narrow screen the second column \
+                                        follows the first.";
     pub const WIDTH: &str = "Width of the first column";
     pub const AS_USUAL: &str = "Back to the usual";
     pub const DONE: &str = "Done";

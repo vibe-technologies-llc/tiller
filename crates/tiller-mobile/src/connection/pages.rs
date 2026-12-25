@@ -1,9 +1,9 @@
 use std::sync::Arc;
 
 use tiller_client::{
-    Day, FileSearch, Look, NetworkCameraForm, Onlooker, PresetForm, PresetRow, ReceiverForm,
-    ReceiverRow, Session, ShownThemes, SigningWay, Span, SpoolPicker, ThemeForm, ThemeRow,
-    Unfilled,
+    Day, FileSearch, Look, NetworkCameraForm, Onlooker, PresetForm, PresetRow, PriceForm,
+    ReceiverForm, ReceiverRow, Session, ShownThemes, SigningWay, Span, SpoolPicker, ThemeForm,
+    ThemeRow, Unfilled,
 };
 use tiller_link::{Address, Link};
 
@@ -11,20 +11,23 @@ use super::{
     PrinterConnection,
     api_key::PrinterApiKey,
     camera_desk::PrinterCameraForm,
+    command_desk::PrinterCommandLine,
     preset_desk::PrinterPresetForm,
+    price_desk::PrinterPriceForm,
     receiver_desk::PrinterReceiverForm,
+    test_desk::PrinterOwnTestForm,
     theme_desk::PrinterThemeForm,
     user_desk::PrinterUsersForm,
     viewer_load::ViewerLoad,
     wishes::{
-        FolderWish, look_up_the_print, read_the_history, read_the_machine, read_the_statistics,
-        read_the_timelapse,
+        FolderWish, look_up_the_print, read_the_history, read_the_machine, read_the_settings,
+        read_the_statistics, read_the_timelapse,
     },
 };
 use crate::{
-    MobileError, Pressed, PrinterArea, PrinterSpan, PrinterUserForm, ShownCameraSettings,
-    ShownCameras, ShownCurves, ShownFiles, ShownHistory, ShownMachine, ShownMesh,
-    ShownPrintDetails, ShownQueue, ShownReceiverCode, ShownReceiversCard, ShownSettings,
+    MobileError, Pressed, PrinterArea, PrinterSpan, PrinterUserForm, ShownArranging,
+    ShownCameraSettings, ShownCameras, ShownCurves, ShownFiles, ShownHistory, ShownMachine,
+    ShownMesh, ShownPrintDetails, ShownQueue, ShownReceiverCode, ShownReceiversCard, ShownSettings,
     ShownSignIn, ShownSpoolCard, ShownSpoolChoices, ShownStatistics, ShownTimelapse, ShownUsers,
     ShownViewerPage, ZoneChange, action::file_path, shown::plot, zone::Zone,
 };
@@ -383,11 +386,33 @@ impl PrinterConnection {
 
     pub fn read_settings(&self) {
         self.core
-            .wish(PrinterArea::Settings, |_| {}, Link::read_settings);
+            .wish(PrinterArea::Settings, |_| {}, read_the_settings);
     }
 
     pub fn settings(&self) -> ShownSettings {
         self.core.look(ShownSettings::of)
+    }
+
+    pub fn arranging(&self) -> ShownArranging {
+        self.core.look(ShownArranging::of)
+    }
+
+    pub fn new_own_test(&self) -> Arc<PrinterOwnTestForm> {
+        PrinterOwnTestForm::new(Arc::clone(&self.core))
+    }
+
+    pub fn change_prices(&self) -> Option<Arc<PrinterPriceForm>> {
+        let form = self.core.look(|view| {
+            PriceForm::why_not(view.session)
+                .is_none()
+                .then(|| PriceForm::of(view.session))
+        })?;
+
+        Some(PrinterPriceForm::new(Arc::clone(&self.core), form))
+    }
+
+    pub fn command_line(&self) -> Arc<PrinterCommandLine> {
+        PrinterCommandLine::new(Arc::clone(&self.core))
     }
 
     pub fn read_spools(&self) {
