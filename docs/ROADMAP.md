@@ -116,7 +116,8 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   the website offers on and off. **Done when** both apps offer both, each with its question.
 - **[S] Large type on Android.** At font scale 2.0 "Remove" on the Printers page is squeezed to one letter and the temperature of the bed is cut off in the header.
   **Done when** both are read whole at that scale, upright and sideways.
-- **[M] The viewer on Android.** The boundary paints already. **Done when** a file is turned and followed during a print.
+- **[S] Ways into the viewer on Android.** Only the sheet of a file opens it, and it does not say that the picture is of a printer no longer connected.
+  **Done when** the print on the dashboard and one of the history open it too, as on the website, and a stale connection is told there.
 - **[M] Moving pictures on Android.** Cameras show stills there. **Done when** one is watched as video, and as stills where that fails.
 - **[S] A notice over the command line on the phones.** One about a refused command lies over the field and its Send button until it is dismissed. **Done when**
   neither app covers a field that is being typed into, and the notice is still seen and read out.
