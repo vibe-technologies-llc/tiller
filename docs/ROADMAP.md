@@ -106,7 +106,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   or the keyboard open and right before going home, typed text outlives the app, and what was wrong is fixed or filed.
 - **[S] [needs: The iOS app seen on an iPhone] The iOS app on an iPad and with VoiceOver.** **Done when** every page is used once by ear and once in a split
   window, with the stop reachable in both.
-- **[M] Queue and history on iOS.** The boundary has both. **Done when** a job is queued, moved and started, and a past print is opened and printed again.
 - **[L] The other pages on iOS.** Files as a whole, machine, settings, mesh, time-lapse, viewer, moving pictures, one unit each, after Android's. **Done when** both apps have the same pages.
 - **[S] The Swift tests in CI.** `ios/build.sh test` runs by hand only. **Done when** a push that breaks it fails.
 - **[S] The Android app on a real phone.** Only an emulator has run it, with one printer. **Done when**, with the owner present, it is installed on an arm64 phone,
