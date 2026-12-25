@@ -145,6 +145,8 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
 - **The console's line is a `PrinterCommandLine`** (`command_line`): `typed`, `up`, `down`, `take`, `put`, then `enter` gives
   the script, which goes through `send_typed`, and `sent` once it went. **A cursor crosses in UTF-16 units**, what Kotlin and
   Swift's `utf16` count, and is turned to bytes here.
+  The phones draw what it suggests as a row above the field, beside it where the height is cramped, and have buttons for older and
+  newer. Their Send button calls `typed` before `enter`, so it sends what is in the field and not a suggestion the arrows reached.
 - **The console's filters live in the connection** (`turn_console_filter`, shown in `ShownConsole::filters`), so
   `console(newest)` counts the lines that are left and a new link keeps them.
 - **The callback carries no data and comes on a thread of ours.** The app goes to its main thread and reads the

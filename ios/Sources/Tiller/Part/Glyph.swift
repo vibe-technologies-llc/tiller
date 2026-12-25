@@ -17,6 +17,7 @@ enum Glyph: String {
     case newFolder = "folder.badge.plus"
     case close = "xmark"
     case stop = "xmark.octagon"
+    case up = "chevron.up"
     case down = "chevron.down"
     case key = "key"
     case unplugged = "wifi.slash"

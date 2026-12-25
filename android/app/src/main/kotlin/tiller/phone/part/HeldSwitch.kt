@@ -18,19 +18,24 @@ import uniffi.tiller_mobile.ShownButton
 
 @Composable
 fun HeldSwitch(name: String, isOn: Boolean, button: ShownButton, presses: Presses) {
+    SwitchRow(name, isOn, button.refused == null) { presses.press(button.action) }
+}
+
+@Composable
+fun SwitchRow(name: String, isOn: Boolean, isEnabled: Boolean = true, onTurn: (Boolean) -> Unit) {
     val paint = LocalPaint.current
 
     Row(
         Modifier.fillMaxWidth()
             .heightIn(min = 48.dp)
-            .toggleable(isOn, enabled = button.refused == null, role = Role.Switch) { presses.press(button.action) },
+            .toggleable(isOn, enabled = isEnabled, role = Role.Switch, onValueChange = onTurn),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(name, Modifier.weight(1f))
         Switch(
             isOn,
             onCheckedChange = null,
-            enabled = button.refused == null,
+            enabled = isEnabled,
             colors =
                 SwitchDefaults.colors(
                     checkedTrackColor = paint.accent,

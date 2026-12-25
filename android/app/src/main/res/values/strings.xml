@@ -18,9 +18,10 @@
     <string name="choose_authority">Choose authority…</string>
     <string name="clear">Clear</string>
     <string name="colours_of">%1$s of %2$s</string>
-    <string name="command_example">G-code or a macro</string>
     <string name="create">Create</string>
     <string name="dismiss">Dismiss</string>
+    <string name="filters_marked">%1$s (%2$d)</string>
+    <string name="filters_on">%1$s, %2$d on</string>
     <string name="home">Home</string>
     <string name="keep">Keep</string>
     <string name="keep_the_offset">Keep the Z offset</string>
@@ -32,12 +33,14 @@
     <string name="name_help">Left empty, its address is its name.</string>
     <string name="network_refused">Android keeps this app out of the network at home, so a printer there cannot be reached.</string>
     <string name="new_folder">New folder</string>
+    <string name="newer_command">Newer command</string>
     <string name="newest">Newest lines</string>
     <string name="no_picture_yet">No picture yet</string>
     <string name="no_printer">No printer yet</string>
     <string name="no_printer_words">Type the address of its Moonraker or tillerd to add one.</string>
     <string name="not_saved">The printers could not be saved. What is changed now is gone once the app closes.</string>
     <string name="not_up_to_date">Not up to date</string>
+    <string name="older_command">Older command</string>
     <string name="open">Open</string>
     <string name="open_in_the_browser">Open it in the browser</string>
     <string name="open_now">Back to it</string>
@@ -51,7 +54,6 @@
     <string name="run_macro">Run %1$s</string>
     <string name="save">Save</string>
     <string name="search">Search</string>
-    <string name="send">Send</string>
     <string name="set">Set</string>
     <string name="sign_in_not_here">This app cannot sign in yet. The printer\'s website can, in the browser of this phone.</string>
     <string name="flow">Flow</string>
