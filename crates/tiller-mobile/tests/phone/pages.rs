@@ -192,6 +192,50 @@ fn a_file_is_shown_layer_by_layer_from_the_bytes_the_app_fetched() {
 }
 
 #[test]
+fn a_fetch_that_was_refused_cut_or_called_off_is_said_and_can_be_done_again() {
+    let (_bench, phone) = with_files();
+    let printer = &phone.printer;
+    let title = || printer.viewer().blank.unwrap().title;
+
+    printer
+        .view_file(Some("gcodes/part-01.gcode".to_owned()))
+        .unwrap();
+    phone.hears("the file to load", |printer| {
+        printer
+            .viewer()
+            .blank
+            .is_some_and(|blank| blank.load.is_some())
+    });
+
+    let refused = printer.load_viewed_file().unwrap();
+
+    refused.was_refused(404, Vec::new());
+
+    let blank = printer.viewer().blank.unwrap();
+
+    assert_eq!(blank.words, "The file is not on the printer any more.");
+    assert_eq!(blank.load.unwrap().label, "Try again");
+
+    let cut = printer.load_viewed_file().unwrap();
+
+    cut.read(cube().into_bytes());
+    cut.was_cut();
+    cut.has_read_all();
+
+    assert_eq!(title(), "part-01.gcode was not read");
+    assert!(printer.viewer().open.is_none());
+
+    let stopped = printer.load_viewed_file().unwrap();
+
+    assert!(printer.viewer().blank.unwrap().reading.is_some());
+
+    stopped.call_off();
+
+    assert_eq!(title(), "part-01.gcode");
+    assert!(printer.viewer().blank.unwrap().reading.is_none());
+}
+
+#[test]
 fn cameras_the_time_lapse_the_machine_and_the_curves_are_told_by_their_areas() {
     let bench = Bench::start();
     let phone = Phone::connected(&bench);

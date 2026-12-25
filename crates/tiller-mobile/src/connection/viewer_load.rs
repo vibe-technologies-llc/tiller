@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use parking_lot::Mutex;
-use tiller_client::{Decoding, ViewerRoom};
+use tiller_client::{Decoding, Viewer, ViewerError, ViewerRoom};
 
 use super::core::Core;
 
@@ -25,6 +25,22 @@ impl ViewerLoad {
 
     fn is_wanted(&self) -> bool {
         self.core.viewer.lock().load == self.turn
+    }
+
+    fn give_up(&self, end: impl FnOnce(&mut Viewer)) {
+        if self.decoding.lock().take().is_none() {
+            return;
+        }
+
+        let mut desk = self.core.viewer.lock();
+
+        if desk.load == self.turn {
+            end(&mut desk.viewer);
+            desk.turns += 1;
+        }
+
+        drop(desk);
+        self.core.bell.nudge();
     }
 }
 
@@ -57,6 +73,20 @@ impl ViewerLoad {
 
         drop(desk);
         self.core.bell.nudge();
+    }
+
+    pub fn was_refused(&self, status: u16, body: Vec<u8>) {
+        let error = ViewerError::of_an_answer(status, &body);
+
+        self.give_up(|viewer| viewer.fail(&error));
+    }
+
+    pub fn was_cut(&self) {
+        self.give_up(|viewer| viewer.fail(&ViewerError::Lost));
+    }
+
+    pub fn call_off(&self) {
+        self.give_up(Viewer::call_off);
     }
 
     pub fn has_read_all(&self) {

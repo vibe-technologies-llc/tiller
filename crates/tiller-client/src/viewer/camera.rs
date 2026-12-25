@@ -93,6 +93,16 @@ impl ViewerCamera {
         self == self.whole()
     }
 
+    pub fn label_of(self, nudge: Nudge) -> &'static str {
+        match (self.face, nudge) {
+            (ViewerFace::InSpace, nudge) => nudge.label(),
+            (ViewerFace::FromAbove, Nudge::Left) => "Move left",
+            (ViewerFace::FromAbove, Nudge::Right) => "Move right",
+            (ViewerFace::FromAbove, Nudge::Higher) => "Move up",
+            (ViewerFace::FromAbove, Nudge::Lower) => "Move down",
+        }
+    }
+
     #[must_use]
     pub fn nudged(self, nudge: Nudge) -> Self {
         let step = A_STEP_ASIDE / self.closeness;

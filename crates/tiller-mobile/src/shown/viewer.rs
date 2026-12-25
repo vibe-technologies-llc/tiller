@@ -34,6 +34,7 @@ pub struct ShownViewerOffer {
 pub struct ShownReading {
     pub words: String,
     pub fraction: Option<f64>,
+    pub stop_label: String,
     pub tone: ShownTone,
 }
 
@@ -110,6 +111,7 @@ impl ShownViewerPage {
                 reading: blank.transfer.map(|transfer| ShownReading {
                     words: transfer.words,
                     fraction: transfer.fraction,
+                    stop_label: ViewerBlank::STOP_READING.to_owned(),
                     tone: transfer.tone.into(),
                 }),
             }),
@@ -195,7 +197,14 @@ impl ShownViewerStep {
             refused: refused.map(str::to_owned),
         };
 
+        let camera = viewer.camera();
+        let nudge = |one, nudge| step(one, camera.label_of(nudge), None);
+
         vec![
+            nudge(PrinterViewerStep::Left, Nudge::Left),
+            nudge(PrinterViewerStep::Right, Nudge::Right),
+            nudge(PrinterViewerStep::Higher, Nudge::Higher),
+            nudge(PrinterViewerStep::Lower, Nudge::Lower),
             step(
                 PrinterViewerStep::LayerUp,
                 Viewer::LAYER_UP,
