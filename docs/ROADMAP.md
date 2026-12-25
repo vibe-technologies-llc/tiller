@@ -113,7 +113,8 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[S] Android's untried corners.** The picker for a certificate authority, renaming, deleting, a new folder, searching and two printers at once are built and
   have never been pressed. **Done when** each has been in the emulator.
 - **[M] Files on Android, the rest.** Uploading from the phone, downloading, moving, choosing several. **Done when** a file shared from another app is uploaded and printed.
-- **[M] The machine and updates on Android.** **Done when** a service is restarted and an update runs against the simulator.
+- **[S] A power device in an unknown state on the phones.** `ShownPowerDevice::switch` is empty then, so nobody can switch it from a phone, while
+  the website offers on and off. **Done when** both apps offer both, each with its question.
 - **[M] Settings on Android.** Themes, presets, notices, spools, arranging the dashboard. **Done when** each is changed there and seen on the website.
 - **[M] The mesh and time-lapse on Android.** **Done when** a mesh is drawn and a film is played.
 - **[M] The viewer on Android.** The boundary paints already. **Done when** a file is turned and followed during a print.
