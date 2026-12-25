@@ -5,7 +5,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.time.Instant
 import java.time.ZoneId
-import java.util.concurrent.Executors
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import tiller.phone.file.Documents
 import tiller.phone.file.Transfers
 import tiller.phone.film.FilmReel
@@ -18,6 +20,17 @@ import uniffi.tiller_mobile.PrinterConnection
 
 private val SEEN_BY_A_TRANSFER = setOf(PrinterArea.STANDING, PrinterArea.FILES, PrinterArea.PRINT)
 
+private fun oneAfterAnotherUntilLeft() =
+    ThreadPoolExecutor(
+        1,
+        1,
+        0,
+        TimeUnit.MILLISECONDS,
+        LinkedBlockingQueue(),
+        { work -> Thread(work, "pressing") },
+        ThreadPoolExecutor.DiscardPolicy(),
+    )
+
 class Line(
     val saved: SavedPrinter,
     private val hands: Hands,
@@ -26,14 +39,14 @@ class Line(
     private val told: (Line, PrinterArea) -> Unit,
 ) {
     private val handOver = HandOver(hands.main, ::hear)
-    private val inOrder = Executors.newSingleThreadExecutor { work -> Thread(work, "pressing") }
+    private val inOrder = oneAfterAnotherUntilLeft()
 
     val printer: PrinterConnection = PrinterConnection(saved.name, saved.address, null, saved.likeness, handOver)
     val showing: Showing
     val presses: Presses = Presses(inOrder, hands.main, printer::press, { printer.offer(it).question }) { showNow() }
     val pictures = Pictures(printer::urlOf, saved.authority)
     val transfers = Transfers(printer.transfers(), documents, hands.main, saved.authority)
-    val forms = Forms()
+    val forms = Forms { form -> ask(form::close) }
 
     var troubleOfConnecting by mutableStateOf<String?>(null)
         private set

@@ -224,9 +224,10 @@ nothing of it, so it passes on a computer without Android's SDK.
   list, never a dialog. A section is offered only where the printer has what it is about. The themes are on the Printers page too, which is
   where "One" theme of this device's look is picked from.
 - **A form of the settings is the boundary's object, held by `Line.forms`**, so it outlives turning the phone and is closed when it is left.
+  It is closed on the thread of the presses, after a save pressed before. What is asked of a printer already left is dropped there.
   What is typed is in `rememberSaveable` and told to the form again where it differs. An editor over a list opens at its top (`OverTheList`).
 - **A secret typed there is in the form alone, never in saved state** (`SecretField`), and accessibility is told a mask: Compose's secure
-  field hands a screen reader the text itself. The API key is read only after a press and hidden on leaving, and where it or a receiver's
+  field hands a screen reader the text itself. The API key is read only after a press and let go on leaving, and where it or a receiver's
   code stands the window is `FLAG_SECURE`.
 - **The dashboard is arranged with buttons**, which a screen reader can press. Nothing is dragged.
 - **A stop has a thread to itself** (`Hands.stopping`), other presses go one after another on `Line`'s, connecting on a third. `disconnect` and `close`

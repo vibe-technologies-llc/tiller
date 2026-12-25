@@ -17,7 +17,7 @@ class FormsTest {
 
     @Test
     fun `a form is made once and held until it is dropped`() {
-        val forms = Forms()
+        val forms = Forms(AutoCloseable::close)
 
         val made = forms.held("preset") { Form() }
         val again = forms.held("preset") { Form() }
@@ -32,7 +32,7 @@ class FormsTest {
 
     @Test
     fun `a form that cannot be made is not held`() {
-        val forms = Forms()
+        val forms = Forms(AutoCloseable::close)
 
         val none = forms.held<Form>("theme") { null }
 
@@ -41,7 +41,7 @@ class FormsTest {
 
     @Test
     fun `leaving a printer closes every form`() {
-        val forms = Forms()
+        val forms = Forms(AutoCloseable::close)
         val first = forms.held("first") { Form() }
         val second = forms.held("second") { Form() }
 

@@ -62,19 +62,14 @@ fun UsersSection(line: Line) {
 
 @Composable
 private fun ApiKey(line: Line) {
-    val holder = remember(line) { line.printer.apiKey() }
+    val holder = line.forms.held(API_KEY, line.printer::apiKey) ?: return
     val typing = rememberTyping()
     val shown = remember(holder, typing.count, line.showing.settingsRead, line.showing.users) { holder.shown() }
     val key = if (shown.isVisible) holder.revealed() else null
     val context = LocalContext.current
     var copied by remember { mutableStateOf<Boolean?>(null) }
 
-    DisposableEffect(holder) {
-        onDispose {
-            holder.hide()
-            holder.close()
-        }
-    }
+    DisposableEffect(holder) { onDispose { line.forms.drop(API_KEY) } }
 
     key?.let {
         KeptOffScreenshots()
@@ -100,6 +95,8 @@ private fun ApiKey(line: Line) {
     copied?.let { Quiet(if (it) shown.copiedLabel else shown.notCopiedLabel) }
     ActionButton(shown.renew, line.presses)
 }
+
+private const val API_KEY = "api-key"
 
 private fun userKey(which: PrinterUserForm) = "user:${which.name}"
 
