@@ -3,11 +3,22 @@ package tiller.phone.theme
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.core.graphics.toColorInt
+import uniffi.tiller_mobile.PrinterViewerColours
 import uniffi.tiller_mobile.ShownPalette
 import uniffi.tiller_mobile.ShownTone
 
 class Paint(palette: ShownPalette) {
     private val tokens = palette.tokens.associate { it.name to Color(it.colour.toColorInt()) }
+
+    private val named = palette.tokens.associate { it.name to it.colour }
+
+    val viewerColours =
+        PrinterViewerColours(
+            panel = named.getValue("panel"),
+            border = named.getValue("border"),
+            muted = named.getValue("muted"),
+            text = named.getValue("text"),
+        )
 
     val isDark = palette.isDark
     val ground = token("ground")

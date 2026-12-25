@@ -18,6 +18,8 @@ import tiller.phone.part.PictureOfPrint
 import tiller.phone.part.PressButton
 import tiller.phone.part.Quiet
 import tiller.phone.printer.Line
+import tiller.phone.shell.LocalGoTo
+import tiller.phone.shell.PageHere
 import tiller.phone.shell.Sheet
 import uniffi.tiller_mobile.PrinterAction
 import uniffi.tiller_mobile.PrinterFileDeed
@@ -30,6 +32,7 @@ private val HERE =
         PrinterFileDeed.PRINT,
         PrinterFileDeed.ENQUEUE,
         PrinterFileDeed.DOWNLOAD,
+        PrinterFileDeed.VIEW,
         PrinterFileDeed.RENAME,
         PrinterFileDeed.MOVE,
         PrinterFileDeed.DELETE,
@@ -38,6 +41,7 @@ private val HERE =
 @Composable
 fun FileSheet(file: ShownFile, line: Line, onDownload: () -> Unit, onMove: () -> Unit, onDone: () -> Unit) {
     var isRenaming by rememberSaveable { mutableStateOf(false) }
+    val goTo = LocalGoTo.current
 
     if (isRenaming) {
         NameSheet(file.name, stringResource(R.string.rename), file.name, onDone) {
@@ -66,6 +70,11 @@ fun FileSheet(file: ShownFile, line: Line, onDownload: () -> Unit, onMove: () ->
                     deed.deed == PrinterFileDeed.MOVE -> {
                         onDone()
                         onMove()
+                    }
+                    deed.deed == PrinterFileDeed.VIEW -> {
+                        line.viewToolpaths(file.path)
+                        onDone()
+                        goTo(PageHere.VIEWER)
                     }
                     action != null -> {
                         line.presses.press(action)

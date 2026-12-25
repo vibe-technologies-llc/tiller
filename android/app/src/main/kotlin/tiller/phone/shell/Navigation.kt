@@ -19,6 +19,7 @@ import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -42,6 +43,7 @@ enum class PageHere(val slug: String, @param:DrawableRes val icon: Int, val isIn
     QUEUE("queue", R.drawable.icon_queue),
     HISTORY("history", R.drawable.icon_history),
     BED_MESH("bed-mesh", R.drawable.icon_bed_mesh),
+    VIEWER("viewer", R.drawable.icon_viewer),
     TIMELAPSE("timelapse", R.drawable.icon_timelapse),
     MACHINE("machine", R.drawable.icon_machine),
     SETTINGS("settings", R.drawable.icon_settings),
@@ -53,6 +55,8 @@ fun backFrom(open: PageHere, lastInTheBar: PageHere): PageHere? =
         open != PageHere.DASHBOARD -> PageHere.DASHBOARD
         else -> null
     }
+
+val LocalGoTo = staticCompositionLocalOf<(PageHere) -> Unit> { error("no shell around") }
 
 val titlesOfPages: List<Pair<PageHere, String>> by lazy {
     pages().mapNotNull { page -> PageHere.entries.find { it.slug == page.slug }?.let { it to page.title } }

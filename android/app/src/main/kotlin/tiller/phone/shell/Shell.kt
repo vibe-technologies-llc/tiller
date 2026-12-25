@@ -117,7 +117,7 @@ private fun AtThePrinter(
             shape == HeaderShape.ONLY_THE_STOP,
             { Header(line, desk.kept.printers.size > 1, shape) { onPrinters(!isAtThePrinters) } },
         ) {
-            CompositionLocalProvider(LocalOverlays provides overlays) {
+            CompositionLocalProvider(LocalOverlays provides overlays, LocalGoTo provides openPage) {
                 Box(Modifier.fillMaxSize().background(LocalPaint.current.ground)) {
                     Column(if (overlays.layers.isEmpty()) Modifier else Modifier.clearAndSetSemantics {}) {
                         Banner(line, Modifier.heightIn(max = roomForTheBanner))

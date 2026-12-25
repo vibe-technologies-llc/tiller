@@ -101,6 +101,12 @@ class Showing(private val printer: PrinterConnectionInterface) {
     var timelapse by mutableStateOf(printer.timelapse())
         private set
 
+    var viewer by mutableStateOf(printer.viewer())
+        private set
+
+    var picturesPainted by mutableIntStateOf(0)
+        private set
+
     var filmsWanted = FILMS_AT_A_TIME
         private set
 
@@ -192,6 +198,8 @@ class Showing(private val printer: PrinterConnectionInterface) {
             PrinterArea.MACHINE -> machine = printer.machine()
             PrinterArea.BED_MESH -> mesh = printer.bedMesh(0u, ROWS_OF_THE_MESH)
             PrinterArea.TIMELAPSE -> timelapse = printer.timelapse()
+            PrinterArea.VIEWER -> viewer = printer.viewer()
+            PrinterArea.PICTURE -> picturesPainted += 1
 
             PrinterArea.RECEIVERS -> {
                 receivers = printer.receivers()
@@ -202,9 +210,7 @@ class Showing(private val printer: PrinterConnectionInterface) {
 
             PrinterArea.LIKENESS,
             PrinterArea.CREDENTIAL,
-            PrinterArea.QUESTIONS,
-            PrinterArea.VIEWER,
-            PrinterArea.PICTURE -> Unit
+            PrinterArea.QUESTIONS -> Unit
         }
     }
 }

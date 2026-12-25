@@ -1,10 +1,12 @@
 package tiller.phone.printer
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.time.Instant
 import java.time.ZoneId
+import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
@@ -13,6 +15,8 @@ import tiller.phone.file.Transfers
 import tiller.phone.film.FilmReel
 import tiller.phone.picture.Pictures
 import tiller.phone.store.SavedPrinter
+import tiller.phone.viewer.ToolpathReel
+import tiller.phone.viewer.fetchToolpaths
 import uniffi.tiller_mobile.MobileException
 import uniffi.tiller_mobile.Pressed
 import uniffi.tiller_mobile.PrinterArea
@@ -47,6 +51,10 @@ class Line(
     val pictures = Pictures(printer::urlOf, saved.authority)
     val transfers = Transfers(printer.transfers(), documents, hands.main, saved.authority)
     val forms = Forms { form -> ask(form::close) }
+    private val toolpaths = ToolpathReel(Executors.newCachedThreadPool { work -> Thread(work, "toolpaths") })
+
+    var connections by mutableIntStateOf(0)
+        private set
 
     var troubleOfConnecting by mutableStateOf<String?>(null)
         private set
@@ -70,11 +78,15 @@ class Line(
                     problem.message.orEmpty()
                 }
 
-            hands.main.execute { troubleOfConnecting = trouble }
+            hands.main.execute {
+                troubleOfConnecting = trouble
+                connections += 1
+            }
         }
     }
 
     fun disconnect() {
+        toolpaths.cut()
         hands.keeping.execute(::disconnectOnceStopped)
     }
 
@@ -85,8 +97,10 @@ class Line(
         forms.dropAll()
         hands.keeping.execute {
             disconnectOnceStopped()
-            inOrder.submit(printer::close).get()
             inOrder.shutdown()
+            inOrder.awaitTermination(Long.MAX_VALUE, TimeUnit.NANOSECONDS)
+            toolpaths.callOff()
+            printer.close()
         }
     }
 
@@ -99,6 +113,37 @@ class Line(
 
     fun ask(question: () -> Unit) {
         inOrder.execute(question)
+    }
+
+    fun viewToolpaths(path: String) = ask {
+        val shown = printer.viewer()
+        val isBeingRead = shown.path == path && shown.blank?.reading != null
+
+        if (!isBeingRead) {
+            if (shown.path != path) {
+                toolpaths.callOff()
+            }
+
+            printer.viewFile(path)
+
+            if (printer.viewer().open == null) {
+                readTheViewedFile()
+            }
+        }
+    }
+
+    fun loadToolpaths(path: String) = ask {
+        toolpaths.callOff()
+        printer.viewFile(path)
+        readTheViewedFile()
+    }
+
+    fun stopReadingToolpaths() = ask(toolpaths::callOff)
+
+    private fun readTheViewedFile() {
+        val load = printer.loadViewedFile() ?: return
+
+        toolpaths.start(load) { wanted, goesOn -> fetchToolpaths(pictures, wanted, goesOn) }
     }
 
     fun <T> answer(question: () -> T, answered: (T) -> Unit) {

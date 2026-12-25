@@ -70,6 +70,8 @@
     <string name="target_of">Set the target of %1$s</string>
     <string name="try_again">Try again</string>
     <string name="turn_off">Turn off</string>
+    <string name="layer">Layer</string>
+    <string name="view_options">View and colours</string>
     <string name="unread">The saved printers cannot be read</string>
     <string name="unread_words">They were damaged or saved by a newer version of this app. Nothing is written over them. A new list can be started, and the old file is kept beside it.</string>
     <string name="upload">Upload</string>

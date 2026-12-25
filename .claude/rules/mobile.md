@@ -259,6 +259,14 @@ nothing of it, so it passes on a computer without Android's SDK.
   Keystore alone. Backups and transfers to another phone leave everything out.
 - **Plain `http` and `ws` are allowed**, because a printer at home has no certificate, and Android can make no exception for addresses unknown beforehand.
 - **`ACCESS_LOCAL_NETWORK` is asked for once there is a printer**: from Android 17 on nothing at home is reached without it. Refused, a line says so and how to allow it.
+- **The viewer is a page behind "More"**, and "View toolpaths" on a file's sheet opens it there and loads at once. The page asks
+  `view_file` for the file already named, so what is open stays open. A file is fetched in pieces through `Pictures.open`, the one
+  place that trusts an owner's authority, by `ToolpathReel` on a thread of its own, each piece handed to `ViewerLoad.read`.
+  Asking for another file, stopping and leaving the page call the load off, going to the background and a broken stream say it
+  was cut, and a redirect or another status is `was_refused`. A turn of the phone interrupts nothing.
+- **The picture is asked for again on a new size, density, theme or connection** (`Line.connections`) and closed when the page goes,
+  through the thread of presses so that the two keep their order. It is copied into a `Bitmap` off the main thread, the newest one
+  only. Fingers on it are consumed, so the page around it does not scroll, and a cancelled touch lets every one of them go.
 - **A video of the time-lapse is fetched by the app's own reader into `cache/films`, then played by `MediaPlayer` on a `TextureView`** in a sheet
   below the header. `MediaPlayer` cannot be told to trust an owner's authority, so it is never given the printer's address. A video is bounded
   (`LARGEST_FILM`), deleted when it is closed or left, and what a killed app left is swept at the next start. The sheet stays while the list

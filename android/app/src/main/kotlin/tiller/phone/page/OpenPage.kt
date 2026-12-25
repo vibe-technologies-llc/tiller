@@ -30,6 +30,7 @@ fun OpenPage(page: PageHere, line: Line, desk: Desk, isWide: Boolean) {
         PageHere.HISTORY -> HistoryPage(line)
         PageHere.MACHINE -> MachinePage(line)
         PageHere.BED_MESH -> MeshPage(line)
+        PageHere.VIEWER -> ViewerPage(line)
         PageHere.TIMELAPSE -> TimelapsePage(line)
         PageHere.SETTINGS -> SettingsPage(line, desk)
     }
