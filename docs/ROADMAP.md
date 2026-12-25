@@ -139,10 +139,9 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   where there is one, asked to be promoted to the status bar and the lock screen, an ordinary one on older phones. A foreground
   service holds the connection while a print is on, so it needs no push service and stays exact. **Done when**
   a simulated print is followed on the emulator's locked screen.
-- **[S] Installing it with a free Apple account.** Anyone builds or takes the app from a release and signs it
-  as themselves, with an identifier of their own, for nothing. An unsigned package on each release, and `docs/phone.md` on
-  signing, on renewing it before it lapses and on what a free account cannot do. **Done when** somebody other than the author
-  has installed it by that page alone.
+- **[S] Installing it with a free Apple account.** `docs/phone.md` says how, and `packages.yml` builds the unsigned package on a
+  runner with Xcode, which has never run. **Done when** the workflow, started by hand, has built the package, and somebody other
+  than the author has installed it by that page alone.
 - **[M] Widgets on the home screen.** Small, medium, large and those of the lock screen: the print with its
   picture, progress and time left, temperatures, the last camera picture, several printers at once; which printer and what to
   show is chosen on the widget itself. Pause and resume on it, whatever is asked about opens the app. In the tinted and clear
