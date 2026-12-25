@@ -58,6 +58,26 @@ jobs:
       - name: Test
         run: cargo nextest run --workspace --locked
 
+  ios:
+    runs-on: ubuntu-24.04
+    container: swift:6.4.4-noble@sha256:bebbd782deedca01bba833c13bc9c59fdedfe021d6ef297d257e2ea316998a64
+    timeout-minutes: 45
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Install what the build needs
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential ca-certificates curl
+      - name: Install stable Rust
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: Swatinem/rust-cache@v2
+      - name: Test the Swift under the iOS app
+        run: ios/build.sh test
+
   website:
     runs-on: ubuntu-24.04
     timeout-minutes: 30

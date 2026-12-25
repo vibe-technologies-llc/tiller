@@ -149,12 +149,15 @@ What holds while both run, or one after the other, read out of both sources:
 
 `ci.yml` runs on every push to `master` and every pull request: the same steps as `cargo xtask check`, then
 the website, and on Windows clippy, `tiller-link` and `tiller-tray` tests under `cargo nextest`, and a build of
-the desktop app, whose own tests are for Linux since they need its pretend desktop. `macos.yml` runs the same lint, `tiller-link` and `tiller-tray` tests, and desktop build on macOS
+the desktop app, whose own tests are for Linux since they need its pretend desktop. Its `ios` job runs `ios/build.sh test` in swift.org's image of Swift 6.4,
+pinned by digest. `macos.yml` runs the same lint, `tiller-link` and `tiller-tray` tests, and desktop build on macOS
 by itself, since that runner can take hours to come and a waiting job holds back every later run of its workflow.
 `packages.yml` builds every package on a `v*` tag or by hand, installs each in a clean container (or silently on
 Windows and macOS, opening a window, waiting until it has written its settings, capturing a screenshot under a `screen-*` artifact, closing and uninstalling
 while checking that settings remain) and, on a tag, writes `SHA256SUMS` and attaches all `tiller-*` assets to the
 release. The image is built and tried there with Docker, by the same `test/run.sh`, and attached with its script as
-a file for `docker load`. Arch has no official `aarch64` image, so a third party's is pinned by digest. `pacman`
+a file for `docker load`. The unsigned `.ipa` is built on the `xcode-27` runner, whose Xcode has Swift 6.4 and the iOS
+SDK, by `ios/build.sh` with a release of xtool checked against its SHA-256; it needs no Apple account and holds nothing of
+the SDK. No job installs it. No APK is attached, since that needs a signing key its owner keeps. Arch has no official `aarch64` image, so a third party's is pinned by digest. `pacman`
 runs with `--disable-sandbox`, since a container may not set up Landlock. Actions are pinned by commit. No secret
 is needed by any of them.

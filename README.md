@@ -6,7 +6,7 @@ Runs Klipper 3D printers. One Rust project in place of Moonraker and Mainsail:
   phone apps that know Moonraker keep working.
 - **A website**, served by `tillerd` itself, for any browser on any device.
 - **`tiller`**, a native desktop app for Linux, Windows and macOS.
-- **Android and iOS apps** on the same core.
+- **Android and iOS apps** on the same core. [`docs/phone.md`](docs/phone.md) puts them on your phone.
 - **Adaptive purging** for Klipper: the nozzle is primed right beside the part.
 
 Tiller is at its very beginning. [`docs/ROADMAP.md`](docs/ROADMAP.md) lists what is still to be built.

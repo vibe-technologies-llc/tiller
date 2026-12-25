@@ -1,0 +1,120 @@
+# Putting tiller on your phone
+
+There is no tiller in the App Store or Google Play. You build the app, or take it from a release that carries it, and put
+it on your phone yourself. It costs nothing.
+
+Both apps follow a printer and control it. Neither can sign in yet, so a printer that asks for a login is used through its
+website.
+
+## iPhone and iPad
+
+For iOS 17 and newer. **Nobody has run the app on an iPhone or iPad yet.** Its parts without a screen are tested and the
+screens compile.
+
+The app has to be signed by you, with your own Apple account. A free one is enough. You need a computer running Linux, a
+cable, and [xtool](https://github.com/xtool-org/xtool). xtool's own guide also covers Windows through WSL, which has not
+been tried with tiller.
+
+### Get the app
+
+A release may carry `tiller-<version>-ios-unsigned.ipa`. "Unsigned" means that no iPhone accepts it until you sign it,
+which `xtool install` does. Check it against the release's `SHA256SUMS` as for the
+[desktop app](desktop.md#check-the-file-first), and go on to [Sign it and install it](#sign-it-and-install-it).
+
+To build it yourself instead, you need:
+
+- Swift 6.4 from [swift.org](https://swift.org/install/linux)
+- Rust from [rustup.rs](https://rustup.rs), with `rustup target add aarch64-apple-ios`
+- `zip`
+- xtool, and Apple's iOS SDK. You download `Xcode.xip` from
+  [Apple](https://developer.apple.com/download/all/?q=Xcode) with your account, accepting Apple's licence, and run
+  `xtool sdk install <Xcode.xip>`. [xtool's guide](https://xtool.sh/documentation/xtooldocs/installation-linux) says which
+  Xcode to take.
+
+Then, in a copy of tiller's source:
+
+```sh
+ios/build.sh
+```
+
+The app is in `dist/tiller.ipa`.
+
+### Sign it and install it
+
+xtool needs `usbmuxd` to reach the phone, which most Linux distributions package.
+
+1. Once, sign in with `xtool auth login` and choose the password. An API key needs a paid account. Signing in with a
+   password uses interfaces Apple has not published, so xtool's authors suggest an Apple account made for this alone. Your
+   password goes to Apple and nowhere else.
+2. Connect the phone with a cable, unlock it and press **Trust**.
+3. Run `xtool install dist/tiller.ipa`, or give it the file from the release. xtool registers the phone with your account,
+   signs the app and installs it. If it fails right after **Trust**, run it again.
+4. On the phone, turn on **Settings › Privacy & Security › Developer Mode** and restart.
+5. Open **Settings › General › VPN & Device Management**, choose your account and press **Trust**.
+6. Open tiller. When asked, **allow it to find devices on your local network**, or it cannot reach a printer at home. If
+   you refused, turn it on under **Settings › Privacy & Security › Local Network**.
+
+xtool puts a prefix of your account before the app's identifier, so the app is yours and you have nothing to change. To
+build it under another identifier, run `TILLER_BUNDLE_ID=org.example.printer ios/build.sh`.
+
+### Every seven days
+
+With a free account **the app stops opening after seven days**. Renew it before then, or whenever it has stopped: connect
+the phone and run `xtool install` again with the same file and account. Install it over the old one, without deleting it
+first, and your printers stay.
+
+### What a free account cannot do
+
+- Keep an app running for longer than seven days without installing it again.
+- Have more than three apps installed this way on one phone.
+- Use Apple's push notifications, or give the app to others through TestFlight or the App Store.
+
+tiller uses no push notifications. It closes its connection when you leave it. To hear that a print finished or failed,
+set up [notices](notices.md).
+
+## Android
+
+For Android 8 and newer.
+
+### Build the APK
+
+No release carries an APK yet. You need a JDK 25, Android's SDK with `platforms;android-37.2`, its build tools and the NDK
+named in [`android/app/build.gradle.kts`](../android/app/build.gradle.kts), and Rust from [rustup.rs](https://rustup.rs)
+with `rustup target add aarch64-linux-android x86_64-linux-android`. Set `ANDROID_HOME` to the SDK's folder. Then, in a copy
+of tiller's source:
+
+```sh
+cd android
+./gradlew assembleRelease
+```
+
+The app is in `app/build/outputs/apk/release/app-release.apk`.
+
+### A key of your own
+
+Android installs an update over an app only if both are signed with the same key. Without a key of yours, the APK is signed
+with a debug key that Android's tools made on that computer. Build on another computer, or lose that key, and you have to
+uninstall tiller first, which forgets your printers. So make a key once and keep it safe:
+
+```sh
+keytool -genkeypair -keystore ~/tiller.keystore -alias tiller -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Name it in `~/.gradle/gradle.properties`, a file for your eyes only:
+
+```properties
+tiller.signing.store=/home/you/tiller.keystore
+tiller.signing.storePassword=your password
+tiller.signing.alias=tiller
+```
+
+Then build again. Back up the keystore and its password. An identifier other than `tiller.phone` can be given with
+`-Ptiller.applicationId=org.example.printer`.
+
+### Install it
+
+Copy the APK to the phone and open it. Android warns that the file does not come from a store, and asks you to let the
+app you opened it with install unknown apps. Allow it for this once, and turn it off again afterwards. Google Play Protect may
+also ask before installing it. With the phone connected to a computer, `adb install app-release.apk` does the same.
+
+On Android 17 and newer, **allow the local network** when tiller asks, or it cannot reach a printer at home.

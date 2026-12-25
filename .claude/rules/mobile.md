@@ -211,7 +211,8 @@ nothing of it, so it passes on a computer without Android's SDK.
 # The iOS app
 
 `ios/build.sh` builds everything from a clean checkout on Linux and ends in `dist/tiller.ipa`, unsigned. `ios/build.sh test` runs the tests here.
-`cargo xtask check` knows nothing of either, so it passes on a computer without Swift.
+`cargo xtask check` knows nothing of either, so it passes on a computer without Swift; CI runs the tests (`packaging.md`).
+On a Mac `build.sh` takes the SDK and the tools from Xcode, for the release; `packaging.md`, "CI".
 
 - **Nobody has seen it run.** There is no simulator on Linux: the views are compiled and nothing more, what lies under them is tested.
 - **Two packages, for that reason.** `ios/Core` (`TillerPhone`) holds everything without a view: threads, the connection, presses, the store, pictures. It builds on Linux
@@ -244,4 +245,5 @@ nothing of it, so it passes on a computer without Android's SDK.
 - **iOS does not say whether the local network was refused**, so the banner of a missing connection always names the setting and opens Settings.
 - **The identifier is `TILLER_BUNDLE_ID`**, `tiller.phone` without it. `xtool install` puts a prefix of the account before it, so nobody has to change it.
 - **The tests end their programs with `KILL`**, through a shell that reads a pipe: what Foundation starts on Linux has `TERM` blocked, and a pipe closes also when the tests crash.
+  The shell keeps each `$!`: in dash, Ubuntu's `/bin/sh`, `$(jobs -p)` is empty, the programs stay and the tests never end.
   A person says yes again when a question changed since, and so do the tests: a check that comes in between changes the one before a print.

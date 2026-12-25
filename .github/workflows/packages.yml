@@ -328,8 +328,37 @@ jobs:
           path: screen
           if-no-files-found: ignore
 
+  ios:
+    needs: version
+    runs-on: xcode-27
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Install stable Rust
+        run: |
+          rustup toolchain install stable --profile minimal --target aarch64-apple-ios
+          rustup default stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Install xtool
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSfL -o "$RUNNER_TEMP/xtool.app.zip" https://github.com/xtool-org/xtool/releases/download/1.26.0/xtool.app.zip
+          echo "19f1a14f029c3df798c9b203779c67cfb87eafe6191ad89fa8d8f2155da28329  $RUNNER_TEMP/xtool.app.zip" | shasum -a 256 -c -
+          ditto -x -k "$RUNNER_TEMP/xtool.app.zip" "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/xtool.app/Contents/Resources/bin" >> "$GITHUB_PATH"
+      - name: Build the unsigned app
+        run: |
+          ios/build.sh
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+          mkdir -p assets
+          cp dist/tiller.ipa "assets/tiller-$version-ios-unsigned.ipa"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: tiller-ios
+          path: assets/*.ipa
+          if-no-files-found: error
+
   attach:
-    needs: [install-deb, install-rpm, install-arch, try-container, try-windows, try-macos]
+    needs: [install-deb, install-rpm, install-arch, try-container, try-windows, try-macos, ios]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     timeout-minutes: 15

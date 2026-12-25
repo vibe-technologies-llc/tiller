@@ -62,6 +62,7 @@ Every app speaks the Moonraker API, so it also works against a stock Moonraker.
 | `docs/spoolman.md` | Filament taken off a spool in Spoolman, for the printer's owner |
 | `docs/assistant.md` | Letting an AI assistant see a printer and ask, for its owner |
 | `docs/desktop.md` | Installing the desktop app on Windows, macOS and Linux, unsigned-build warnings and SHA-256 checks, for its owner |
+| `docs/phone.md` | Putting the Android and iOS apps on a phone: building, signing, renewing, for its owner |
 | `docs/ROADMAP.md` | Open work |
 
 ## Invariants

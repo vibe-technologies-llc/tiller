@@ -19,9 +19,11 @@ final class Bench {
 
     private static let untilTheTestIsOver = """
         "$1/tiller-sim" --socket "$2/klippy.sock" --gcodes "$2/data/gcodes" --speed 20 &
+        printer=$!
         "$1/tillerd" --config "$2/tiller.toml" &
+        server=$!
         read -r _
-        kill -KILL $(jobs -p)
+        kill -KILL "$printer" "$server"
         """
 
     private let programs = Process()
