@@ -124,10 +124,12 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   after eight hours, so opening the app during a longer print starts the next. **Done when** a simulated print is followed on a
   locked phone, one that was paused while the phone slept never shows as running on time for longer than it can know, and
   opening the app puts it right at once.
-- **[M] Live Updates.** The same on Android: an ongoing notification with the system's progress style
-  where there is one, asked to be promoted to the status bar and the lock screen, an ordinary one on older phones. A foreground
-  service holds the connection while a print is on, so it needs no push service and stays exact. **Done when**
-  a simulated print is followed on the emulator's locked screen.
+- **[S] Live Updates on a real Android phone.** A print is followed and paused from the locked screen of the emulator. Not
+  seen: a phone asleep for hours, where the system may hold the connection back, and an Android before 16 with its ordinary
+  notification. **Done when**, with the owner present, a long print is followed on a locked phone, and one on an older Android.
+- **[M] [decision] A print that starts while the Android app is closed.** It is followed only once the app has seen it, since
+  Android lets no app start a foreground service from the background and nothing is pushed (`mobile.md`). Recommended: leave
+  it so, and let a notice (`server.md`) say that a print began. **Done when** the owner has ruled.
 - **[S] Installing it with a free Apple account.** `docs/phone.md` says how, and `packages.yml` builds the unsigned package on a
   runner with Xcode, which has never run. **Done when** the workflow, started by hand, has built the package, and somebody other
   than the author has installed it by that page alone.
