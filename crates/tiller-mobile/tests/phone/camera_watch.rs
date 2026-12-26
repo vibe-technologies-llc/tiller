@@ -3,7 +3,7 @@ use std::{
     net::{TcpListener, TcpStream},
     sync::{
         Arc,
-        atomic::{AtomicUsize, Ordering},
+        atomic::{AtomicBool, AtomicUsize, Ordering},
     },
     thread,
     time::Duration,
@@ -88,6 +88,81 @@ fn a_bench(ffmpeg: Ffmpeg, forces_logins: bool) -> Bench {
         ffmpeg: Some(ffmpeg),
         ..Kind::default()
     })
+}
+
+fn a_bench_with_webrtc_streamer(
+    ffmpeg: Ffmpeg,
+    forces_logins: bool,
+    streamer: &PretendStreamer,
+) -> Bench {
+    Bench::of(Kind {
+        has_a_computer: true,
+        forces_logins,
+        ffmpeg: Some(ffmpeg),
+        webrtc_streamer: Some(streamer.address()),
+        ..Kind::default()
+    })
+}
+
+struct Snapshot {
+    address: std::net::SocketAddr,
+    stop: Arc<AtomicBool>,
+    thread: Option<thread::JoinHandle<()>>,
+}
+
+impl Snapshot {
+    fn start() -> Self {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+
+        listener.set_nonblocking(true).unwrap();
+
+        let address = listener.local_addr().unwrap();
+        let stop = Arc::new(AtomicBool::new(false));
+        let stopping = Arc::clone(&stop);
+        let thread = thread::spawn(move || {
+            while !stopping.load(Ordering::SeqCst) {
+                let Ok((mut stream, _)) = listener.accept() else {
+                    thread::sleep(Duration::from_millis(10));
+                    continue;
+                };
+                let mut request = [0; 4096];
+
+                let _ = stream.read(&mut request).unwrap();
+
+                let picture =
+                    include_bytes!("../../../tiller-desktop/src/cameras/test_pictures/red.jpg");
+
+                write!(
+                    stream,
+                    "HTTP/1.1 200 OK\r\nContent-Type: image/jpeg\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    picture.len()
+                )
+                .unwrap();
+                stream.write_all(picture).unwrap();
+                break;
+            }
+        });
+
+        Self {
+            address,
+            stop,
+            thread: Some(thread),
+        }
+    }
+
+    fn url(&self) -> String {
+        format!("http://{}/snapshot", self.address)
+    }
+}
+
+impl Drop for Snapshot {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::SeqCst);
+
+        if let Some(thread) = self.thread.take() {
+            thread.join().unwrap();
+        }
+    }
 }
 
 fn is_without_the_real_ffmpeg() -> bool {
@@ -405,6 +480,80 @@ fn a_webrtc_only_camera_is_watched() {
         ShownCameraPicture::Pixels { .. }
     ));
     assert!(!watched.watch.state().takes_stills);
+    assert_eq!(streamer.viewers(), 1);
+}
+
+#[test]
+fn a_webrtc_camera_falls_back_to_its_stills_with_the_reason() {
+    let snapshot = Snapshot::start();
+    let streamer = PretendStreamer::start(std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST));
+
+    streamer.behaves(tiller_link::StreamerManner::KnowsAnotherVideoOnly);
+
+    let bench = a_bench_with_webrtc_streamer(Ffmpeg::Pretended, false, &streamer);
+
+    bench.post(
+        "/server/webcams/item",
+        None,
+        &json!({
+            "name": "WebRTC",
+            "service": "webrtc-camerastreamer",
+            "stream_url": streamer.at(PretendStreamer::CAMERA_STREAMER),
+            "snapshot_url": snapshot.url(),
+        }),
+    );
+
+    let phone = Phone::connected(&bench);
+
+    reads_the_cameras(&bench, &phone);
+
+    let id = phone.printer.cameras().cameras.remove(0).id;
+    let watched = Watched::begin(&phone, &id, LARGEST_SIDE);
+
+    watched.until_it_says(&bench, "the WebRTC reason beside its still", |state| {
+        state.takes_stills
+            && state.trouble.as_deref().is_some_and(|trouble| {
+                trouble == "Shown as single pictures. Its kind of video cannot be played here."
+            })
+    });
+}
+
+#[test]
+fn a_protected_webrtc_camera_is_watched_with_one_shot_tokens() {
+    let streamer = PretendStreamer::start(std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST));
+    let bench = a_bench_with_webrtc_streamer(Ffmpeg::Pretended, true, &streamer);
+    let token = signed_in(&bench);
+
+    bench.post(
+        "/server/webcams/item",
+        Some(&token),
+        &json!({
+            "name": "WebRTC",
+            "service": "webrtc-camerastreamer",
+            "stream_url": "/webrtc",
+            "snapshot_url": "",
+        }),
+    );
+
+    let phone = bench.phone();
+
+    phone.printer.connect().unwrap();
+    phone
+        .printer
+        .sign_in(USER.to_owned(), PASSWORD.to_owned(), None)
+        .unwrap();
+    phone.hears("a printer that is ready", |printer| {
+        printer.standing().headline == "Ready"
+    });
+    reads_the_cameras(&bench, &phone);
+
+    let id = phone.printer.cameras().cameras.remove(0).id;
+    let watched = Watched::begin(&phone, &id, LARGEST_SIDE);
+
+    assert!(matches!(
+        watched.next_picture(&bench, "a protected WebRTC frame"),
+        ShownCameraPicture::Pixels { .. }
+    ));
     assert_eq!(streamer.viewers(), 1);
 }
 

@@ -55,6 +55,7 @@ pub struct Bench {
 pub struct Kind {
     pub forces_logins: bool,
     pub has_a_computer: bool,
+    pub webrtc_streamer: Option<SocketAddr>,
     pub has_a_silent_plug: bool,
     pub services_at: Option<SocketAddr>,
     pub ffmpeg: Option<Ffmpeg>,
@@ -374,6 +375,13 @@ impl Server {
         config.files.klipper = Some(home.join("klipper"));
         config.klippy.socket = Some(home.join(KLIPPY));
         config.access.force_logins = kind.forces_logins;
+
+        if let Some(streamer) = kind.webrtc_streamer {
+            config.cameras.paths = serde_json::from_value(
+                json!({"/webrtc": {"port": streamer.port(), "path": "/webrtc"}}),
+            )
+            .unwrap();
+        }
 
         if kind.has_a_computer {
             config.cameras.programs = Some(home.join(PROGRAMS));

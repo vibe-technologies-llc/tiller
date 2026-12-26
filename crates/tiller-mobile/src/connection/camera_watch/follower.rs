@@ -184,7 +184,8 @@ impl Follower {
         self.stop_the_stream();
 
         match (kind, ending) {
-            (SourceKind::Video | SourceKind::WebRtc(_), Ending::UnknownVideo) => {
+            (SourceKind::Video | SourceKind::WebRtc(_), Ending::UnknownVideo)
+            | (SourceKind::WebRtc(_), Ending::Broken) => {
                 self.give_up_the_video(Some(Onlooker::UNKNOWN_VIDEO.to_owned()));
             }
 
@@ -251,22 +252,17 @@ impl Follower {
             return;
         }
 
-        let way = match source.kind {
-            SourceKind::WebRtc(_) => match &source.place {
-                CameraPlace::Elsewhere(url) => Address::of_a_camera(url).ok(),
-                CameraPlace::AtTheServer(path) => Some((self.core.address.clone(), path.clone())),
-            },
-            SourceKind::Pictures | SourceKind::Video => self.way_to(&source.place, needs_a_token),
-        };
+        let needs_tokens = needs_a_token && matches!(source.place, CameraPlace::AtTheServer(_));
+        let way = self.way_to(&source, needs_a_token);
         let Some((address, path)) = way else {
             return;
         };
         let generation = self.slot.take_down();
 
         let followed = Followed {
-            address,
+            address: address.clone(),
             vouching: self.core.vouching(),
-            path,
+            path: path.clone(),
             pass: None,
             kind: match source.kind {
                 SourceKind::Pictures => BroadcastKind::Pictures,
@@ -283,7 +279,7 @@ impl Follower {
 
         let broadcast = match source.kind {
             SourceKind::WebRtc(signalling) => {
-                self.call(&source, signalling, needs_a_token, audience)
+                self.call(address, path, signalling, needs_tokens, audience)
             }
 
             SourceKind::Pictures | SourceKind::Video => Broadcast::follow(followed, audience),
@@ -306,17 +302,13 @@ impl Follower {
 
     fn call(
         &self,
-        source: &Source,
+        address: Address,
+        path: String,
         signalling: Signalling,
         needs_a_token: bool,
         audience: Developing,
     ) -> Result<Broadcast, tiller_link::LinkError> {
-        let (address, path) = match &source.place {
-            CameraPlace::Elsewhere(url) => Address::of_a_camera(url)?,
-            CameraPlace::AtTheServer(path) => (self.core.address.clone(), path.clone()),
-        };
-        let tokens = (needs_a_token && matches!(&source.place, CameraPlace::AtTheServer(_)))
-            .then(|| tokens_from(Arc::clone(&self.core)));
+        let tokens = needs_a_token.then(|| tokens_from(Arc::clone(&self.core)));
 
         let call = WebRtcCall {
             pass: None,
@@ -327,9 +319,12 @@ impl Follower {
         Broadcast::call(call, audience)
     }
 
-    fn way_to(&mut self, place: &CameraPlace, needs_a_token: bool) -> Option<(Address, String)> {
-        match place {
-            CameraPlace::Elsewhere(url) => {
+    fn way_to(&mut self, source: &Source, needs_a_token: bool) -> Option<(Address, String)> {
+        match (&source.kind, &source.place) {
+            (
+                SourceKind::WebRtc(_) | SourceKind::Pictures | SourceKind::Video,
+                CameraPlace::Elsewhere(url),
+            ) => {
                 let way = Address::of_a_camera(url).ok();
 
                 if way.is_none() {
@@ -339,13 +334,18 @@ impl Follower {
                 way
             }
 
-            CameraPlace::AtTheServer(path) if !needs_a_token => {
-                Some((self.core.address.clone(), path.clone()))
-            }
+            (
+                SourceKind::WebRtc(_) | SourceKind::Pictures | SourceKind::Video,
+                CameraPlace::AtTheServer(path),
+            ) if !needs_a_token => Some((self.core.address.clone(), path.clone())),
 
-            CameraPlace::AtTheServer(path) => self
+            (SourceKind::Pictures | SourceKind::Video, CameraPlace::AtTheServer(path)) => self
                 .token_for_the_next_stream()
                 .map(|token| (self.core.address.clone(), with_token(path, &token))),
+
+            (SourceKind::WebRtc(_), CameraPlace::AtTheServer(path)) => {
+                Some((self.core.address.clone(), path.clone()))
+            }
         }
     }
 

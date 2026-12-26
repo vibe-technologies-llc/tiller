@@ -198,7 +198,7 @@ A streamer's camera set up in Mainsail or Fluidd as `webrtc-camerastreamer`, `we
 
 ### In the apps
 
-- **The desktop app speaks it itself** (`tiller-link`, `webrtc`), with `str0m`: no I/O and no threads of its own, on the camera's thread. Weighed against
+- **The desktop and phone apps speak it themselves** (`tiller-link`, `webrtc`), with `str0m`: no I/O and no threads of its own, on the camera's thread. The phone watch gives up to single pictures when signalling or video fails. Weighed against
   `tillerd` doing it once and handing on its own video: that puts the same crates and a writer of MP4 on every Raspberry Pi, costs it
   work for each viewer, helps nobody at a stock Moonraker, and the website needs none of it. Measured by crates new to `Cargo.lock`: `str0m` 36, `rtc` 42
   and an alpha, `webrtc` 65.

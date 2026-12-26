@@ -47,7 +47,7 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
 `PrinterConnection` is one printer: a snapshot for each `PrinterArea`, `press` for every action, and a
 `PrinterListener` told which areas changed.
 
-- **Two threads of ours for each connection, a third while a picture of toolpaths is wanted, and two for each camera watched.** `tiller-follower` waits in
+- **Two threads of ours for each connection, a third while a picture of toolpaths is wanted, and two for each camera watched, with one more while a protected WebRTC call asks for one-shot tokens.** `tiller-follower` waits in
   `Updates::next_blocking` and books the
   answers; `tiller-teller` compares a picture of every area with the last one and makes the callback. So a slow
   listener holds up neither the socket nor a stop. An area of the dashboard or the console is named only when something
@@ -176,7 +176,7 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
   halved until neither side is longer than asked, since the colours shrink by powers of two alone.
 - **One telling at most is untaken, and `picture()` takes it.** A newer picture replaces the one not taken, so a slow phone loses
   pictures and never queues them. `newer()` also says that `state()` differs.
-- **Which feed comes is the watch's own `Onlooker`, which plays video and no WebRTC or HLS**, with `VideoHope` as in the other apps, so
+- **Which feed comes is the watch's own `Onlooker`, which plays video and WebRTC, with no HLS**, with `VideoHope` as in the other apps, so
   what `cameras()` says of a feed stays what an app without a watch can do. A video given up is tried again after a new link or `start`.
   `takes_stills` is set where the feed is stills, or its stream of pictures never came.
 - **A watch streams only between `start` and `stop`, and while the link is live.** The app says when it is seen. After a reconnect it
