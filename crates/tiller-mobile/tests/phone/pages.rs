@@ -642,3 +642,18 @@ fn a_running_or_past_print_names_the_file_to_view_and_the_viewer_marks_a_lost_li
     assert_eq!(gone.viewing, None);
     assert!(gone.not_again.is_some());
 }
+
+#[test]
+fn the_machine_page_says_where_klipper_is_set_up() {
+    let bench = Bench::start();
+    let phone = Phone::connected(&bench);
+
+    phone.printer.read_machine();
+    phone.hears("where Klipper is set up", |printer| {
+        printer
+            .machine()
+            .notes
+            .iter()
+            .any(|note| note.title == "Set up Klipper" && note.words.contains("website"))
+    });
+}

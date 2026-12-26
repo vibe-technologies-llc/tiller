@@ -21,6 +21,10 @@ impl SetupHead {
     pub const ABOUT: &str = "The macros and sections tiller works with, in Klipper's own \
                              configuration.";
 
+    pub const NOT_ON_A_PHONE: &str = "Not in this app, since you should read what goes into Klipper's \
+                                      configuration. Open the printer's website in a browser, on \
+                                      this phone too, or the desktop app. It is under Machine there.";
+
     pub fn is_offered(session: &Session) -> bool {
         let setup = session.setup();
 

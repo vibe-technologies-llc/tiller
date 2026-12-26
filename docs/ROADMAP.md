@@ -101,8 +101,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 
 ## The phone apps
 
-- **[S] [decision] Setting up Klipper on a phone.** `PrinterAction::SetUp` is refused there, since `/setup` is no page of `Page::ALL`. Recommended: leave it to the website, which any
-  phone opens, and say so in the app. **Done when** the owner has ruled and `mobile.md` says so, or it is filed as work.
 - **[S] The iOS app seen on an iPhone.** It is built and its logic tested on Linux, and nobody has seen it run. **Done when**, with the owner present, it is installed
   (the `ios` skill), a printer is added with the local network allowed and refused, a print is started, paused and cancelled, one press stops from every page with a question
   or the keyboard open and right before going home, typed text outlives the app, and what was wrong is fixed or filed.
@@ -159,9 +157,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 
 ## Host and safety
 
-- **[S] [decision] The stop on a login page.** Before signing in at a printer with `force_logins`, a phone's stop is sent and the server refuses it as
-  "Unauthorized". The app says so and the print goes on. Recommended: leave it, since Moonraker does the same and anybody on the network could stop a print else.
-  **Done when** it is ruled on, and `safety.md` says it.
 - **[S] The log in the browser at a protected printer.** On both phones "Open" leads to a 401, since no token goes into a browser's history. **Done when** the
   app fetches the log itself and hands it on, or says why it cannot be opened.
 - **[M] Home and away on the phones.** `tiller-link` keeps both addresses, changes over and renews, and
@@ -182,14 +177,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   `on` forgets a `timer` still running, what a pin does when `tillerd` ends on a Raspberry Pi 4 and 5, and whether the names of
   its chips are the documented ones. **Done when**, with the owner present, a plug and a relay on a pin each follow a print and
   `docs/power.md` says what a pin does.
-- **[M] [decision] Rights to install packages of the system.** They are listed and not installed: the unit has `NoNewPrivileges`, and the polkit rule
-  allows nothing of PackageKit's. Recommended: a second rule the owner copies into place by hand, allowing `org.freedesktop.packagekit.system-update` and
-  `system-sources-refresh` to `tillerd@<user>` alone, and `UpdatePackages` with only trusted ones. It installs signed updates of configured sources and nothing
-  else, unlike a line in `sudoers`. Against it: whoever may use the printer could then restart services of the computer and fill its disk.
-  **Done when** the owner has ruled, and `updates.md` says so or `tillerd` installs what it lists, in a test with a pretender.
-- **[M] [needs: Rights to install packages of the system] tiller updating itself.** There is no release that a download could be checked against, so `machine.update.moonraker` is
-  refused. Needs signed releases, the key in the program, and a package that is handed to the package manager; an owner's own package source needs only
-  the rights. **Done when** a pretend release with a good signature goes in, and one with a bad one does not.
 - **[S] Updates on a real computer.** `git` has met repositories in a folder of a test; `pip`, `apt-get` and PackageKit only pretenders. Open: how long a look and an update of
   Klipper take on a Raspberry Pi 3 with a slow card, a package that is built there under the unit's hardening, and Fedora's and Arch's PackageKit. **Done when**, with the owner
   present, Klipper goes forward and back on a Raspberry Pi.
@@ -209,8 +196,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   nor its drafts and previews. **Done when** a strip is set up, previewed and lit in a colour from a phone, and it follows the print again.
 - **[S] Lights on real strips.** They have only met the simulator and a pretend WLED. **Done when**, with the owner present, a strip on Klipper's pins and one on a WLED follow
   a real print with no stutter in it, the order of the colours is right, and a macro's `SET_LED` and WLED's own app are left alone until the next stage.
-- **[S] [decision] Smooth animation on Klipper's pins while nothing prints.** What breathes, blinks or runs is shown still there. Recommended: leave it, since each step is a command to
-  Klipper and a WLED animates by itself. **Done when** the owner has ruled and `lights.md` says so, or it is filed as work.
 - **[S] [deferred] Other lights.** Klipper's `led` and `pca9533`, a WLED on a serial port, lights over MQTT. **Done when** somebody asks for one, and it follows a print like a strip.
 
 ## Coming from Moonraker
@@ -225,9 +210,8 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   never Docker outside of CI. Nor has a camera been plugged into a computer while it ran, or a Pi's encoder been tried from it. **Done when**,
   with the owner present, a Raspberry Pi with Docker goes beside, instead and back, each across a reboot, with Mainsail and KlipperScreen
   following, and shows a USB camera plugged in after the start.
-- **[S] [decision] Where the image is published.** Building it on a Pi takes long, and a registry shows the project's name.
-  Recommended: attach it to each release as a file that `docker load` reads, and add a registry later. **Done when** the owner has
-  chosen and it is filed as work.
+- **[S] [deferred] The image in a registry.** It is attached to each release as a file for `docker load`. **Done when** the owner has named a registry and
+  `packages.yml` puts both architectures there on a tag.
 - **[S] A first release.** `packages.yml` builds and tries every package, on both architectures, on Windows and on macOS. **Done when** a tag has produced a release
   with all of them and `SHA256SUMS`.
 - **[S] The packages on a real host.** The unit has only run under systemd in a container. **Done when**, with the

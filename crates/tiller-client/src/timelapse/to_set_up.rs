@@ -43,9 +43,9 @@ impl ToSetUp {
         if by_layer && settings.parkhead && !has_the_macros {
             return Some(Self {
                 title: "The nozzle is not parked yet",
-                words: "Klipper lacks the macros for it. Pictures are taken all the same. Under \
-                        Machine, \"Set up Klipper\" puts tiller-timelapse.cfg beside printer.cfg and this line \
-                        into it, once you have read it.",
+                words: "Klipper lacks the macros for it. Pictures are taken all the same. \
+                        \"Set up Klipper\", under Machine on the website and in the desktop app, puts \
+                        tiller-timelapse.cfg beside printer.cfg and a line into it, once you have read it.",
                 line: "[include tiller-timelapse.cfg]",
                 is_done_in_the_setup: true,
             });

@@ -1,6 +1,7 @@
 use tiller_client::{
     CanRow, DeviceGroup, DeviceRow, Endstops, Load, Logs, MachineBlank, MachineDeed, MachineNote,
-    Plot, PowerRow, Section, ServiceRow, ShownRun, UpdateRow, UpdatesBlank, UpdatesHead,
+    Plot, PowerRow, Section, ServiceRow, Session, SetupHead, ShownRun, Tone, UpdateRow,
+    UpdatesBlank, UpdatesHead,
 };
 
 use super::common::{ShownBlank, ShownFact};
@@ -180,6 +181,7 @@ impl ShownMachine {
                 .map(|blank| ShownBlank::new(blank.title, blank.words, blank.can_try_again)),
             notes: MachineNote::all(session)
                 .into_iter()
+                .chain(where_klipper_is_set_up(session))
                 .map(|note| ShownNote {
                     tone: note.tone.into(),
                     title: note.title,
@@ -261,6 +263,14 @@ impl ShownMachine {
             updates: session.serves_updates().then(|| ShownUpdates::of(view)),
         }
     }
+}
+
+fn where_klipper_is_set_up(session: &Session) -> Option<MachineNote> {
+    SetupHead::is_offered(session).then(|| MachineNote {
+        tone: Tone::Quiet,
+        title: SetupHead::TITLE.to_owned(),
+        words: SetupHead::NOT_ON_A_PHONE.to_owned(),
+    })
 }
 
 fn devices(rows: Vec<DeviceRow>) -> Vec<ShownDevice> {

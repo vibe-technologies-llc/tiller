@@ -77,7 +77,7 @@ and no print waits for a light.
   Tests hold them, with many layers and with a slow Klipper. A person's presses are not counted, since a person makes few. The count begins anew if `tillerd` restarts during a print.
 - **One script is on its way at a time, for all strips together**, and nothing is queued behind it: the next is made of the picture as it is then. One that waits behind `M109` cannot be
   taken back, is carried out once late, and the newest colours follow. So the heating bar stands still while the file itself waits in `M109` or `M190`.
-- **No animation, also when nothing prints.** What breathes, blinks or runs is shown still. A bar moves in about 40 steps, or one for each light where there are more, and at most ten in one light.
+- **No animation, also when nothing prints**, by the owner's ruling: each step is a command to Klipper, and a WLED animates by itself. What breathes, blinks or runs is shown still. A bar moves in about 40 steps, or one for each light where there are more, and at most ten in one light.
 - Klipper that is not ready is sent nothing, and gets the newest colours once it is.
 - A refusal is told as the strip's trouble in Klipper's words and tried again after `rest_after_a_refusal`.
 

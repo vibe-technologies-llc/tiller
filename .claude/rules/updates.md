@@ -97,8 +97,9 @@ Git repositories go forward and back. The packages of the system are listed. til
 ## What needs rights or a release
 
 - **Packages of the system are listed only**, by `apt-get --simulate` or PackageKit's `GetUpdates`, neither of which needs rights or refreshes anything. The polkit rule
-  allows no more, and installing is refused with `PackagesNotPermitted`. Which rights to give is the owner's to decide.
-- **tiller is not updated from here** (`ComesAsAPackage`), as there is no signed release to check a download against. `[updates] tiller_release` names an address that
+  allows no more, and installing is refused with `PackagesNotPermitted`. The owner has ruled: `tillerd` never installs, updates or removes a package, and no
+  rule, setting or right that would let it is offered.
+- **tiller is not updated from here** (`ComesAsAPackage`), since that is a change of packages too. `[updates] tiller_release` names an address that
   answers with a `tag_name`; it is empty, and nobody is asked, until the owner writes one.
 
 ## In the apps

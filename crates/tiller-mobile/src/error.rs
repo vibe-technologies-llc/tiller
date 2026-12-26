@@ -24,7 +24,7 @@ pub enum MobileError {
     #[error("Nothing lies between {lowest} and {highest}.")]
     NotAScale { lowest: f64, highest: f64 },
     #[error(
-        "The phone apps have no page for setting up Klipper yet, so “{label}” does nothing here."
+        "Klipper is set up on the website or in the desktop app, so “{label}” does nothing here."
     )]
     SetupNotBuilt { label: String },
     #[error("This is not a place for a file.")]

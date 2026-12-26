@@ -156,7 +156,7 @@ by itself, since that runner can take hours to come and a waiting job holds back
 Windows and macOS, opening a window, waiting until it has written its settings, capturing a screenshot under a `screen-*` artifact, closing and uninstalling
 while checking that settings remain) and, on a tag, writes `SHA256SUMS` and attaches all `tiller-*` assets to the
 release. The image is built and tried there with Docker, by the same `test/run.sh`, and attached with its script as
-a file for `docker load`. The unsigned `.ipa` is built on the `xcode-27` runner, whose Xcode has Swift 6.4 and the iOS
+a file for `docker load`, which the owner chose over a registry for now. The unsigned `.ipa` is built on the `xcode-27` runner, whose Xcode has Swift 6.4 and the iOS
 SDK, by `ios/build.sh` with a release of xtool checked against its SHA-256; it needs no Apple account and holds nothing of
 the SDK. No job installs it. No APK is attached, since that needs a signing key its owner keeps. Arch has no official `aarch64` image, so a third party's is pinned by digest. `pacman`
 runs with `--disable-sandbox`, since a container may not set up Landlock. Actions are pinned by commit. No secret

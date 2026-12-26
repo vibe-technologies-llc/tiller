@@ -62,7 +62,8 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
 - **An action crosses as data where a phone composes it**, and as an opaque `CarriedDeed` where only `tiller-client` makes it
   (a camera put on, a theme or a test kept, a time-lapse setting as a button, what is done to users). It is turned back with
   the session, which `Delete` of files, a time-lapse setting and a camera's setting need. `PrinterAction::SetUp` alone is
-  refused: the phones have no page for setting up Klipper yet.
+  refused, by the owner's ruling: Klipper is set up on the website, which any phone opens, or in the desktop app. A note on the Machine
+  page says so wherever the setup is offered (`SetupHead::NOT_ON_A_PHONE`), and `ToSetUp` names both places.
 - **A form is an object holding what is typed** (`PrinterReceiverForm`, `PrinterPresetForm`, `PrinterThemeForm`,
   `PrinterUsersForm`, `PrinterOwnTestForm`, `PrinterPriceForm`): `shown()` carries no typed password, `text(slot)` gives one field at a time, and `save` returns `None`
   while a field has a problem, then tells `is_waiting` and `is_kept`. A theme's preview, faintness and refusal are

@@ -13,8 +13,7 @@ use crate::{
 
 const VIRTUAL_SDCARD: &str = "virtual_sdcard";
 const PATH: &str = "path";
-const WHERE_IT_IS_ADDED: &str =
-    "Set up Klipper, on the Machine page of tiller's app and website, adds it to printer.cfg.";
+const WHERE_IT_IS_ADDED: &str = "Set up Klipper, on the Machine page of tiller's website and desktop app, adds it to printer.cfg.";
 
 #[derive(Debug, Default)]
 pub struct PrinterCfg {

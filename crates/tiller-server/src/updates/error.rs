@@ -20,10 +20,7 @@ pub enum UpdateError {
          its kin with `sudo apt upgrade`"
     )]
     PackagesNotPermitted,
-    #[error(
-        "tiller is updated with the package it came in: it has no signed release yet that a \
-         download could be checked against"
-    )]
+    #[error("tillerd installs no packages: update tiller with the package it came in")]
     ComesAsAPackage,
     #[error("An update of {0} was cut short and is not undone yet")]
     NotUndoneYet(String),
