@@ -21,8 +21,10 @@ import tiller.phone.store.SavedPrinter
 import tiller.phone.store.stillHas
 import uniffi.tiller_mobile.MobileException
 import uniffi.tiller_mobile.PrinterArea
+import uniffi.tiller_mobile.PrinterAction
 import uniffi.tiller_mobile.PrinterLook
 import uniffi.tiller_mobile.ShownQuestion
+import uniffi.tiller_mobile.ShownJob
 import uniffi.tiller_mobile.keptSignInWords
 
 private const val PRINTERS = "printers.json"
@@ -37,6 +39,7 @@ data class Arrived(val files: List<Uri>, val isForPrinting: Boolean)
 class Stopping(val question: ShownQuestion, val then: () -> Unit)
 
 class Desk(context: Context, main: Executor) {
+    private val appContext = context.applicationContext
     private val hands = Hands(main)
     private val store = PrinterStore(File(context.filesDir, PRINTERS))
     private val films = FilmReel(File(context.cacheDir, FILMS), oneThread("films"), main)
@@ -47,6 +50,8 @@ class Desk(context: Context, main: Executor) {
     private var openingGeneration = 0
     private var sendsOnceOpenTo: String? = null
     private var isInFront = false
+    private var printServiceRequested = false
+    private var printServiceListener: ((ShownJob?) -> Unit)? = null
 
     var kept by mutableStateOf(Kept())
         private set
@@ -96,7 +101,31 @@ class Desk(context: Context, main: Executor) {
 
     fun isGoneToTheBack() {
         isInFront = false
-        line?.disconnect()
+        line?.let(::updatePrintService)
+
+        if (!printServiceRequested) {
+            line?.disconnect()
+        }
+    }
+
+    fun attachPrintService(listener: (ShownJob?) -> Unit) {
+        printServiceRequested = true
+        printServiceListener = listener
+        line?.connect()
+        line?.let { listener(currentPrint(it)) }
+    }
+
+    fun detachPrintService() {
+        printServiceRequested = false
+        printServiceListener = null
+
+        if (!isInFront) {
+            line?.disconnect()
+        }
+    }
+
+    fun pressFromNotification(action: PrinterAction) {
+        line?.presses?.press(action)
     }
 
     fun arrive(files: Arrived) {
@@ -236,6 +265,12 @@ class Desk(context: Context, main: Executor) {
     }
 
     private fun openTheKeptOne() {
+        if (printServiceRequested) {
+            printServiceRequested = false
+            printServiceListener = null
+            appContext.stopService(PrintService.intent(appContext))
+        }
+
         line?.let(::keepWhatItHolds)
         line?.leave()
         line = null
@@ -288,7 +323,7 @@ class Desk(context: Context, main: Executor) {
             troubleOfOpening = problem.message
         }
 
-        if (isInFront) {
+        if (isInFront || printServiceRequested) {
             line?.connect()
         }
 
@@ -304,6 +339,29 @@ class Desk(context: Context, main: Executor) {
             PrinterArea.CREDENTIAL -> keepCredential(line)
             PrinterArea.SETTINGS -> if (look.follow(line.printer)) keepTheLook()
             else -> Unit
+        }
+
+        updatePrintService(line)
+    }
+
+    private fun currentPrint(): ShownJob? = line?.let(::currentPrint)
+
+    private fun currentPrint(line: Line): ShownJob? = line.showing.job.job?.takeIf(ShownJob::isUnderWay)
+
+    private fun updatePrintService(line: Line) {
+        val print = currentPrint(line)
+
+        if (print != null) {
+            if (!printServiceRequested) {
+                printServiceRequested = true
+                appContext.startForegroundService(PrintService.intent(appContext))
+            }
+
+            printServiceListener?.invoke(print)
+        } else if (printServiceRequested) {
+            printServiceListener?.invoke(null)
+            printServiceRequested = false
+            appContext.stopService(PrintService.intent(appContext))
         }
     }
 

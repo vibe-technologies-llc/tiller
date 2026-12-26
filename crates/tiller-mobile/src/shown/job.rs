@@ -1,6 +1,9 @@
 use tiller_client::{Action, Blank, FileDeed, JobCard};
 
-use super::common::{ShownBlank, ShownFact};
+use super::{
+    common::{ShownBlank, ShownFact},
+    temperatures::ShownTemperatures,
+};
 use crate::{ShownButton, ShownTone, connection::View};
 
 const PICTURE_PIXELS: u32 = 300;
@@ -21,9 +24,11 @@ pub struct ShownJob {
     pub share: String,
     pub left: Option<String>,
     pub facts: Vec<ShownFact>,
+    pub temperatures: Vec<ShownFact>,
     pub picture: Option<String>,
     pub next: ShownButton,
     pub cancel: Option<ShownButton>,
+    pub stop: ShownButton,
     pub afterwards: Option<ShownAfterwards>,
     pub viewing: Option<String>,
     pub view_label: String,
@@ -64,9 +69,11 @@ impl ShownJob {
                 .into_iter()
                 .map(|fact| ShownFact::new(fact.label, fact.value))
                 .collect(),
+            temperatures: ShownTemperatures::facts(view),
             picture: view.printer().picture(PICTURE_PIXELS),
             next: view.deed(&card.deed),
             cancel: card.can_end.then(|| view.button(Action::Cancel)),
+            stop: view.button(Action::EmergencyStop),
             afterwards: card.afterwards.map(|afterwards| ShownAfterwards {
                 words: afterwards.words,
                 call_off: view.deed(&afterwards.deed),

@@ -120,3 +120,16 @@ app you opened it with install unknown apps. Allow it for this once, and turn it
 also ask before installing it. With the phone connected to a computer, `adb install app-release.apk` does the same.
 
 On Android 17 and newer, **allow the local network** when tiller asks, or it cannot reach a printer at home.
+
+### Follow a print
+
+When a print is on, tiller keeps its printer connection in an Android foreground service. Android shows a progress
+notification on the status bar and lock screen. On Android 16.1 and newer, tiller asks for the promoted ongoing form. On
+older Android versions it uses the ordinary ongoing notification with its progress bar.
+
+The notification carries the print's name, progress, layer and remaining time, together with the heater temperatures and
+the reason a print is paused. If the connection is old, it says that the numbers are not up to date. Pause and resume work
+from the notification. Cancel and emergency stop open tiller so the app can show their safety question or control.
+
+Android may ask for permission to post notifications when the first print starts. The foreground service still keeps the
+connection while that permission is refused, but Android may leave its notification out of the notification drawer.

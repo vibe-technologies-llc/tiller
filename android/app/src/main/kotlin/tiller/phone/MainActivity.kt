@@ -1,8 +1,11 @@
 package tiller.phone
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -45,6 +48,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         network.lookAgain()
         desk.comesToTheFront()
+        askForNotifications()
     }
 
     override fun onStop() {
@@ -66,6 +70,7 @@ class MainActivity : ComponentActivity() {
                 network.ask()
             }
         }
+        LaunchedEffect(desk.line?.showing?.job?.job?.isUnderWay) { askForNotifications() }
 
         TillerTheme(paint) { Shell(desk, network) }
     }
@@ -83,5 +88,18 @@ class MainActivity : ComponentActivity() {
 
     private fun openTheSettingsOfTheApp() {
         startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+    }
+
+    private fun askForNotifications() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
+            desk.line?.showing?.job?.job?.isUnderWay == true
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTIFICATIONS_REQUEST)
+        }
+    }
+
+    private companion object {
+        const val NOTIFICATIONS_REQUEST = 14
     }
 }

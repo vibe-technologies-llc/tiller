@@ -1,6 +1,6 @@
 use tiller_client::{Action, Degrees, Heater, Sensor, SensorRow, format};
 
-use crate::{PrinterControl, ShownButton, ShownDial, connection::View};
+use crate::{PrinterControl, ShownButton, ShownDial, connection::View, shown::common::ShownFact};
 
 #[derive(Clone, Debug, PartialEq, uniffi::Record)]
 pub struct ShownTemperatures {
@@ -49,6 +49,22 @@ pub struct ShownSensor {
 }
 
 impl ShownTemperatures {
+    pub(crate) fn facts(view: &View) -> Vec<ShownFact> {
+        let temperatures = Self::of(view);
+
+        temperatures
+            .heaters
+            .into_iter()
+            .map(|heater| ShownFact::new(&heater.name, heater.temperature))
+            .chain(
+                temperatures
+                    .sensors
+                    .into_iter()
+                    .map(|sensor| ShownFact::new(&sensor.name, sensor.temperature)),
+            )
+            .collect()
+    }
+
     pub(crate) fn of(view: &View) -> Self {
         let printer = view.printer();
 

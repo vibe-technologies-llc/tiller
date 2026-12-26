@@ -110,6 +110,8 @@
     <string name="pause">Pause</string>
     <string name="play">Play</string>
     <string name="play_film">Play %1$s</string>
+    <string name="following_print">Following the print</string>
+    <string name="printing">Printing</string>
     <string name="show_more">Show more</string>
     <string name="the_video">The video</string>
     <string name="timelapse">Time-lapse</string>

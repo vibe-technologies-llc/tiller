@@ -35,7 +35,10 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
   of ours. The identifier is set at build time, never fixed in the code.
 - **On iOS the connection closes in the background** and opens again in front. What a person must hear while the app is closed
   comes through a notice (ntfy, whose own app is woken by its own pushes), never from a socket held open. On Android a
-  foreground service may hold it, only while a print is on.
+  connected-device foreground service holds the link only while a print is on. Its promoted ongoing notification uses the
+  printer's progress, layer, remaining time, temperatures and pause reason. Pause and resume are sent from its actions.
+  Cancel and emergency stop open the app, where the normal safety questions and controls remain in place. The service and
+  notification end when Klipper says the print has ended. A print marked old carries the stale wording beside its numbers.
 - Controls are native to each phone. Targets are at least 44 points on iOS and 48 dp on Android, text
   follows the system's size.
 - **Notices stay clear of what is typed.** Usually they lie over the bottom of the page; while the keyboard is open,
