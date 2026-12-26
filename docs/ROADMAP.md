@@ -110,17 +110,13 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   window, with the stop reachable in both.
 - **[L] The other pages on iOS.** Files as a whole, moving pictures, one unit each, after Android's, and the height
   under the finger on the bed mesh. **Done when** both apps have the same pages.
-- **[S] The Android app on a real phone.** Only an emulator has run it, with one printer. **Done when**, with the owner present, it is installed on an arm64 phone,
+- **[S] The Android app on a real phone.** Only an emulator has run it. **Done when**, with the owner present, it is installed on an arm64 phone,
   follows a print at home, and the stop is reached with the keyboard open and with TalkBack.
-- **[S] Android's untried corners.** The picker for a certificate authority and two printers at once are built and have never been pressed. **Done when** each
-  has been in the emulator.
 - **[S] The rest of large type on Android.** At font scale 2.0 sideways the card of temperatures breaks "Extruder" and its share into pieces of a few letters,
   and upright the bar shortens "Dashboard". **Done when** every page has been looked through at that scale, upright and sideways, and no word is cut or broken inside.
 - **[S] A test of the iOS app that once never saw a ready printer.** "The machine is read…" waited 20 seconds for "Ready" once, beside other work on the
   same computer. 61 runs after it passed, 48 of them eight at a time. The bench now tells what the app, the server and both programs said. **Done when** a
   failure names the cause and it is fixed. One guess is that another program took the port between choosing it and `tillerd` binding it.
-- **[S] Ways into the viewer on Android.** Only the sheet of a file opens it, and it does not say that the picture is of a printer no longer connected.
-  **Done when** the print on the dashboard and one of the history open it too, as on the website, and a stale connection is told there.
 - **[M] WebRTC cameras on the phones.** A camera of go2rtc or MediaMTX that offers WebRTC alone is seen in the desktop app and on the website, and on no
   phone. It needs `webrtc` of `tiller-link` in their libraries and a branch in `PrinterCameraWatch`. **Done when** one is watched on Android, and as stills where that fails.
 - **[S] Sharper moving pictures on the phones.** A frame is halved until it fits, so 720p in a view 912 pixels wide is drawn from 640x360. **Done when** a
