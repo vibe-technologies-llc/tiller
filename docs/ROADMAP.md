@@ -34,8 +34,10 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   makes, each gives what Moonraker gives, thumbnails too, or a rule says why not.
 - **[S] The time-lapse of the real ffmpeg on a starved machine.** `a_print_filmed_by_the_real_ffmpeg_plays_in_a_browser`
   runs at the usual priority, and beside 6 busy processes a core with other builds on top (load 45 to 60 on 16 cores) 3 of
-  94 runs still ran into its 20 s wait for an event or nextest's 30 s. **Done when** it passes 50 times in a row beside 6 busy
-  processes a core, or what it waits for is found and shortened.
+  94 runs still ran into its 20 s wait for an event or nextest's 30 s. Most of an idle render there is `Trials::find_out` trying six encoders,
+  0.49 s against 0.15 s for the video itself; beside 96 busy processes the whole test takes 5 to 16 s. Naming an encoder in the test
+  only steps around that, and a film that tries the chosen encoder alone loses the next one (`timelapse.md`). **Done when** the test, still
+  without a chosen encoder, passes 50 times in a row beside 6 busy processes a core.
 - **[S] Our cameras on real hardware.** `tillerd`'s own cameras have met ffmpeg's test picture, VAAPI on one AMD chip and
   a pretend network camera. The sizes of a Raspberry Pi's camera are read from a listing of `rpicam-hello` written from memory. **Done when**, with the
   owner present, a USB camera with its controls, a Raspberry Pi's camera in the sizes it is offered and the encoder of its board are watched as pictures and as video, and NVENC and Quick Sync where there is one.
