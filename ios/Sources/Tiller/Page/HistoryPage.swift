@@ -4,11 +4,13 @@ import TillerPhone
 
 struct HistoryPage: View {
     let line: Line
+    let onView: () -> Void
 
     @SceneStorage private var open: String?
 
-    init(line: Line) {
+    init(line: Line, onView: @escaping () -> Void) {
         self.line = line
+        self.onView = onView
         _open = SceneStorage("history.open.\(line.saved.id)")
     }
 
@@ -58,7 +60,7 @@ struct HistoryPage: View {
         }
         .sheetBelowTheHeader(row?.name ?? about?.name ?? "Print", isShown: open != nil, onDismiss: { open = nil }) {
             if let about {
-                AboutSheet(about: about, line: line) { open = nil }
+                AboutSheet(about: about, line: line, onView: onView) { open = nil }
             } else if let blank = details?.blank {
                 Text(blank.title).font(.heading)
                 Quiet(blank.words)
@@ -106,6 +108,7 @@ private struct PastRow: View {
 private struct AboutSheet: View {
     let about: ShownAboutPrint
     let line: Line
+    let onView: () -> Void
     let onDone: () -> Void
 
     var body: some View {
@@ -132,6 +135,14 @@ private struct AboutSheet: View {
 
         if let notAgain = about.notAgain {
             Quiet(notAgain)
+        }
+
+        if let path = about.viewing {
+            PressButton(label: about.viewLabel, fillsItsRoom: true) {
+                line.viewing.view(path)
+                onDone()
+                onView()
+            }
         }
 
         if let delete = about.delete {

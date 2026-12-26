@@ -29,10 +29,10 @@ struct OpenPage: View {
     @ViewBuilder
     private var content: some View {
         switch page {
-        case .dashboard: DashboardPage(line: line, isWide: isWide)
+        case .dashboard: DashboardPage(line: line, isWide: isWide, onView: onView)
         case .files: FilesPage(line: line, onView: onView)
         case .queue: QueuePage(line: line)
-        case .history: HistoryPage(line: line)
+        case .history: HistoryPage(line: line, onView: onView)
         case .console: ConsolePage(line: line)
         case .cameras: CamerasPage(line: line)
         case .timelapse: TimelapsePage(line: line)

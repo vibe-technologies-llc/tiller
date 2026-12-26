@@ -5,13 +5,14 @@ import TillerPhone
 struct PrintCard: View {
     let title: String
     let line: Line
+    let onView: () -> Void
 
     var body: some View {
         let shown = line.showing.job
 
         Panel(title: title, isOld: shown.job?.isOld == true) {
             if let job = shown.job {
-                Print(job: job, line: line)
+                Print(job: job, line: line, onView: onView)
             } else {
                 Empty(glyph: .printer, title: shown.blank.title, words: shown.blank.words)
             }
@@ -22,6 +23,7 @@ struct PrintCard: View {
 private struct Print: View {
     let job: ShownJob
     let line: Line
+    let onView: () -> Void
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -53,6 +55,13 @@ private struct Print: View {
 
             if let cancel = job.cancel {
                 ActionButton(button: cancel, presses: line.presses, look: .danger, fillsItsRoom: true)
+            }
+        }
+
+        if let path = job.viewing {
+            PressButton(label: job.viewLabel, look: .bare) {
+                line.viewing.view(path)
+                onView()
             }
         }
     }

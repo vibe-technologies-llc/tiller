@@ -5,7 +5,7 @@ use tiller_mobile::{
     ShownCameraFeed,
 };
 
-use crate::bench::{Bench, Kind, Phone};
+use crate::bench::{Bench, Kind, PATIENCE, Phone};
 
 const PICTURE_SIZE: (f64, f64) = (300.0, 200.0);
 const MOVES_IN_A_BIG_PIECE: usize = 2_000_000;
@@ -516,4 +516,129 @@ fn a_power_device_that_does_not_answer_can_be_switched_either_way() {
 
     assert_eq!(on, Pressed::Sent);
     assert!(matches!(off, Pressed::Asks { question } if question.title == "Switch plug off?"));
+}
+
+#[test]
+fn a_running_or_past_print_names_the_file_to_view_and_the_viewer_marks_a_lost_link() {
+    let mut bench = Bench::start();
+    let gcode = format!(
+        "G28\nM83\n;TYPE:Outer wall\nG1 Z0.2\n{}",
+        "G1 X100 Y0 E1 F300\nG1 X0 Y0 E1\n".repeat(40)
+    );
+
+    bench.write_gcode("bracket.gcode", &gcode);
+
+    let phone = Phone::connected(&bench);
+    let printer = &phone.printer;
+    let start = PrinterAction::Start {
+        file: "bracket.gcode".to_owned(),
+    };
+
+    assert_eq!(press_and_agree(printer, start), Pressed::Sent);
+
+    phone.sees_in_time(&bench, "the running print", |printer| {
+        printer
+            .job()
+            .job
+            .is_some_and(|job| job.is_under_way && job.viewing.is_some())
+    });
+
+    let running = printer.job().job.unwrap();
+
+    assert_eq!(running.viewing.as_deref(), Some("gcodes/bracket.gcode"));
+    assert_eq!(running.view_label, "View toolpaths");
+
+    printer.view_file(running.viewing).unwrap();
+    phone.hears("the file offered to load", |printer| {
+        printer
+            .viewer()
+            .blank
+            .is_some_and(|blank| blank.load.is_some())
+    });
+
+    let load = printer.load_viewed_file().unwrap();
+
+    load.read(gcode.into_bytes());
+    load.has_read_all();
+    phone.hears("the open file", |printer| printer.viewer().open.is_some());
+
+    assert!(!printer.viewer().is_old);
+
+    while phone.heard.try_recv().is_ok() {}
+
+    bench.server_leaves();
+
+    let mut viewer_told = false;
+
+    while !(viewer_told && printer.viewer().is_old) {
+        viewer_told |= phone
+            .heard
+            .recv_timeout(PATIENCE)
+            .unwrap()
+            .contains(&PrinterArea::Viewer);
+    }
+
+    assert!(viewer_told);
+    assert!(printer.viewer().is_old);
+    assert_eq!(printer.job().job.unwrap().viewing, None);
+
+    bench.server_returns();
+    printer.check_now();
+    phone.hears("the connection back", |printer| {
+        !printer.viewer().is_old && printer.job().job.is_some_and(|job| job.viewing.is_some())
+    });
+
+    assert_eq!(
+        press_and_agree(printer, PrinterAction::Cancel),
+        Pressed::Sent
+    );
+
+    printer.read_history(20);
+    phone.sees_in_time(&bench, "the ended print in the history", |printer| {
+        printer
+            .history(0, 10)
+            .rows
+            .first()
+            .is_some_and(|print| !print.is_under_way)
+    });
+
+    let id = printer.history(0, 10).rows.remove(0).id;
+
+    printer.open_print(id);
+    phone.sees_in_time(&bench, "the past print's details", |printer| {
+        printer
+            .print_details()
+            .and_then(|details| details.print)
+            .is_some()
+    });
+
+    let past = printer.print_details().unwrap().print.unwrap();
+
+    assert_eq!(past.viewing.as_deref(), Some("gcodes/bracket.gcode"));
+    assert_eq!(past.view_label, "View toolpaths");
+
+    printer.open_folder("gcodes".to_owned()).unwrap();
+    phone.hears("the file in its folder", |printer| {
+        printer.files(0, 1).is_some_and(|files| files.total == 1)
+    });
+
+    let delete = PrinterAction::Files {
+        work: PrinterFileWork::Delete {
+            items: vec!["gcodes/bracket.gcode".to_owned()],
+        },
+    };
+
+    assert_eq!(press_and_agree(printer, delete), Pressed::Sent);
+
+    phone.sees_in_time(&bench, "the deleted file no longer offered", |printer| {
+        printer
+            .print_details()
+            .and_then(|details| details.print)
+            .is_some_and(|about| about.viewing.is_none() && about.again.is_none())
+    });
+
+    let gone = printer.print_details().unwrap().print.unwrap();
+
+    assert_eq!(gone.viewing, None);
+    assert!(gone.not_again.is_some());
 }

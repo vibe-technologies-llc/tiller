@@ -297,7 +297,7 @@ nothing of it, so it passes on a computer without Android's SDK.
   ever stored, and a secret never enters `printers.json`, logs, saved state or backups.
 - **Plain `http` and `ws` are allowed**, because a printer at home has no certificate, and Android can make no exception for addresses unknown beforehand.
 - **`ACCESS_LOCAL_NETWORK` is asked for once there is a printer**: from Android 17 on nothing at home is reached without it. Refused, a line says so and how to allow it.
-- **The viewer is a page behind "More"**, and "View toolpaths" on a file's sheet opens it there and loads at once. The page asks
+- **The viewer is a page behind "More"**, and "View toolpaths" on a file's sheet, the print card on the dashboard, or a print's sheet in the history opens it there and loads at once. The page asks
   `view_file` for the file already named, so what is open stays open. A file is fetched in pieces through `Pictures.open`, the one
   place that trusts an owner's authority, by `ToolpathReel` on a thread of its own, each piece handed to `ViewerLoad.read`.
   Asking for another file, stopping and leaving the page call the load off, going to the background and a broken stream say it

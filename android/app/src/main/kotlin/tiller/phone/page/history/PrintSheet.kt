@@ -1,5 +1,6 @@
 package tiller.phone.page.history
 
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,6 +18,8 @@ import tiller.phone.part.Quiet
 import tiller.phone.part.SheetButton
 import tiller.phone.part.StateWords
 import tiller.phone.printer.Line
+import tiller.phone.shell.LocalGoTo
+import tiller.phone.shell.PageHere
 import tiller.phone.shell.Sheet
 import uniffi.tiller_mobile.ShownAboutPrint
 
@@ -45,6 +48,8 @@ fun PrintSheet(id: String, line: Line, onDone: () -> Unit) {
 
 @Composable
 private fun About(about: ShownAboutPrint, line: Line, onDone: () -> Unit) {
+    val goTo = LocalGoTo.current
+
     PictureOfPrint(about.picture, line.pictures, 120.dp)
     StateWords(about.headline, about.tone)
 
@@ -54,6 +59,17 @@ private fun About(about: ShownAboutPrint, line: Line, onDone: () -> Unit) {
 
     about.again?.let { SheetButton(it, line.presses, onDone, Look.PRIMARY) }
     about.notAgain?.let { Quiet(it) }
+    about.viewing?.let { path ->
+        PressButton(
+            about.viewLabel,
+            {
+                line.viewToolpaths(path)
+                onDone()
+                goTo(PageHere.VIEWER)
+            },
+            Modifier.fillMaxWidth(),
+        )
+    }
 
     about.sections.forEach { section ->
         Text(section.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)

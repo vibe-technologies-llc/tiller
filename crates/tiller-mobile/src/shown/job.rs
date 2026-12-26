@@ -1,4 +1,4 @@
-use tiller_client::{Action, Blank, JobCard};
+use tiller_client::{Action, Blank, FileDeed, JobCard};
 
 use super::common::{ShownBlank, ShownFact};
 use crate::{ShownButton, ShownTone, connection::View};
@@ -25,6 +25,8 @@ pub struct ShownJob {
     pub next: ShownButton,
     pub cancel: Option<ShownButton>,
     pub afterwards: Option<ShownAfterwards>,
+    pub viewing: Option<String>,
+    pub view_label: String,
     pub is_under_way: bool,
     pub is_old: bool,
 }
@@ -69,6 +71,8 @@ impl ShownJob {
                 words: afterwards.words,
                 call_off: view.deed(&afterwards.deed),
             }),
+            viewing: card.viewing.map(|path| path.to_string()),
+            view_label: FileDeed::View.label().to_owned(),
             is_under_way: card.can_end,
             is_old: card.is_old,
         }

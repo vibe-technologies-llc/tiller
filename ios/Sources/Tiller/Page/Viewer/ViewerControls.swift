@@ -14,7 +14,14 @@ struct ViewerControls: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(open.name).font(.heading).accessibilityAddTraits(.isHeader)
+                HStack(alignment: .firstTextBaseline) {
+                    Text(open.name).font(.heading).accessibilityAddTraits(.isHeader)
+                    Spacer(minLength: 12)
+
+                    if page.isOld {
+                        Quiet("Not up to date")
+                    }
+                }
 
                 if !open.folder.isEmpty {
                     Quiet(open.folder)
@@ -34,6 +41,11 @@ struct ViewerControls: View {
             ForEach(open.notes, id: \.self) { Quiet($0) }
 
             ForEach(open.offers, id: \.label) { ViewerOfferButton(offer: $0, viewing: viewing) }
+        }
+        .onChange(of: page.isOld) {
+            if page.isOld {
+                AccessibilityNotification.Announcement("Not up to date").post()
+            }
         }
         .sheetBelowTheHeader("Colours", isShown: isChoosingColours, onDismiss: { isChoosingColours = false }) {
             ColoursSheet(open: open, viewing: viewing)

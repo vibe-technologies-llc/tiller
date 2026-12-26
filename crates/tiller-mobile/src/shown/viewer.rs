@@ -11,6 +11,7 @@ pub struct ShownViewerPage {
     pub fetch: Option<String>,
     pub layer_number: u32,
     pub layers: u32,
+    pub is_old: bool,
     pub blank: Option<ShownViewerBlank>,
     pub open: Option<ShownOpenFile>,
 }
@@ -104,6 +105,7 @@ impl ShownViewerPage {
             fetch: viewer.named().map(tiller_client::FilePath::served_at),
             layer_number: file.map_or(0, |_| as_number(viewer.layer())),
             layers: file.map_or(0, |_| as_number(viewer.layers())),
+            is_old: view.is_old(),
             blank: ViewerBlank::of(session, viewer, view.now).map(|blank| ShownViewerBlank {
                 title: blank.title,
                 words: blank.words,

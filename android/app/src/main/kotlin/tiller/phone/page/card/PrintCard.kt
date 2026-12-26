@@ -22,9 +22,12 @@ import tiller.phone.part.Facts
 import tiller.phone.part.Look
 import tiller.phone.part.Panel
 import tiller.phone.part.PictureOfPrint
+import tiller.phone.part.PressButton
 import tiller.phone.part.Quiet
 import tiller.phone.part.StateWords
 import tiller.phone.printer.Line
+import tiller.phone.shell.LocalGoTo
+import tiller.phone.shell.PageHere
 import tiller.phone.theme.Figures
 import tiller.phone.theme.LocalPaint
 import uniffi.tiller_mobile.PrinterAction
@@ -45,6 +48,8 @@ fun PrintCard(title: String, line: Line) {
 
 @Composable
 private fun Print(job: ShownJob, line: Line) {
+    val goTo = LocalGoTo.current
+
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         PictureOfPrint(job.picture, line.pictures, 96.dp)
         Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
@@ -78,6 +83,17 @@ private fun Print(job: ShownJob, line: Line) {
 
         ActionButton(job.next, line.presses, Modifier.weight(1f), look = look)
         job.cancel?.let { ActionButton(it, line.presses, Modifier.weight(1f), look = Look.DANGER) }
+    }
+
+    job.viewing?.let { path ->
+        PressButton(
+            job.viewLabel,
+            {
+                line.viewToolpaths(path)
+                goTo(PageHere.VIEWER)
+            },
+            look = Look.BARE,
+        )
     }
 }
 

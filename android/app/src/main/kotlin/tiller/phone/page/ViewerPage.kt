@@ -4,6 +4,8 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,9 +25,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import tiller.phone.R
 import tiller.phone.page.viewer.Controls
 import tiller.phone.page.viewer.NothingOpen
 import tiller.phone.page.viewer.OptionsSheet
@@ -71,7 +77,7 @@ fun ViewerPage(line: Line) {
                     Modifier.width(BESIDE_THE_PICTURE).fillMaxHeight().verticalScroll(rememberScrollState()).padding(8.dp),
                     Arrangement.spacedBy(8.dp),
                 ) {
-                    Name(open)
+                    Name(open, viewed.isOld)
                     Controls(open, viewed, line) { isChoosing = true }
                 }
             }
@@ -82,7 +88,7 @@ fun ViewerPage(line: Line) {
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
                 Arrangement.spacedBy(8.dp),
             ) {
-                Name(open)
+                Name(open, viewed.isOld)
                 Toolpaths(line, open.spoken, Modifier.fillMaxWidth().height(height))
                 Controls(open, viewed, line) { isChoosing = true }
             }
@@ -94,10 +100,28 @@ fun ViewerPage(line: Line) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Name(open: ShownOpenFile) {
-    Column {
-        Text(open.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
+private fun Name(open: ShownOpenFile, isOld: Boolean) {
+    Column(Modifier.fillMaxWidth()) {
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                open.name,
+                Modifier.padding(end = if (isOld) 12.dp else 0.dp).semantics { heading() },
+                style = MaterialTheme.typography.titleSmall,
+            )
+
+            if (isOld) {
+                Quiet(
+                    stringResource(R.string.not_up_to_date),
+                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
+        }
 
         if (open.folder.isNotEmpty()) {
             Quiet(open.folder)

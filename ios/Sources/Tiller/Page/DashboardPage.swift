@@ -5,6 +5,7 @@ import TillerPhone
 struct DashboardPage: View {
     let line: Line
     let isWide: Bool
+    let onView: () -> Void
 
     var body: some View {
         let dashboard = line.showing.dashboard
@@ -12,7 +13,7 @@ struct DashboardPage: View {
         ScrollView {
             SideBySide(inTheFirst: isWide ? dashboard.first.count : nil, gap: 16) {
                 ForEach(dashboard.first + dashboard.second, id: \.card) { card in
-                    VStack(spacing: 0) { TheCard(card: card, line: line) }
+                    VStack(spacing: 0) { TheCard(card: card, line: line, onView: onView) }
                 }
             }
             .padding(16)
@@ -25,10 +26,11 @@ struct DashboardPage: View {
 private struct TheCard: View {
     let card: ShownDashboardCard
     let line: Line
+    let onView: () -> Void
 
     var body: some View {
         switch card.card {
-        case .print: PrintCard(title: card.title, line: line)
+        case .print: PrintCard(title: card.title, line: line, onView: onView)
         case .camera: CameraCard(title: card.title, line: line)
         case .extrudeAndTune: ExtrudeAndTuneCard(title: card.title, line: line)
         case .outputs: OutputsCard(title: card.title, line: line)
