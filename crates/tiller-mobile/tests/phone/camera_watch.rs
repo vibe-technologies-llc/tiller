@@ -244,9 +244,12 @@ fn video_comes_decoded_no_larger_than_asked_and_stopping_ends_the_stream_at_the_
 
     assert_the_bars_of_the_test_picture(&picture);
 
+    watched.until_it_says(&bench, "that it shows a picture", |state| {
+        state.shows_picture
+    });
+
     let state = watched.watch.state();
 
-    assert!(state.shows_picture);
     assert!(!state.takes_stills);
     assert_eq!(state.words, "");
 
@@ -344,7 +347,9 @@ fn a_cut_link_ends_the_stream_and_it_begins_anew_by_itself() {
 
     watched.next_picture(&bench, "a picture after the link came back");
 
-    assert!(watched.watch.state().shows_picture);
+    watched.until_it_says(&bench, "that it shows a picture again", |state| {
+        state.shows_picture
+    });
 }
 
 #[test]
