@@ -112,8 +112,9 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   follows a print at home, and the stop is reached with the keyboard open and with TalkBack.
 - **[S] The rest of large type on Android.** At font scale 2.0 sideways the card of temperatures breaks "Extruder" and its share into pieces of a few letters,
   and upright the bar shortens "Dashboard". **Done when** every page has been looked through at that scale, upright and sideways, and no word is cut or broken inside.
-- **[M] WebRTC cameras on the phones.** A camera of go2rtc or MediaMTX that offers WebRTC alone is seen in the desktop app and on the website, and on no
-  phone. It needs `webrtc` of `tiller-link` in their libraries and a branch in `PrinterCameraWatch`. **Done when** one is watched on Android, and as stills where that fails.
+- **[S] WebRTC video seen on a phone.** The phones' watch plays WebRTC against the pretend streamer in the tests. In the emulator
+  ICE found no way to the streamer, so only the stills it falls back to were seen. **Done when**, with the owner present, a camera of
+  go2rtc or MediaMTX moves on an Android phone and on an iPhone.
 - **[S] Sharper moving pictures on the phones.** A frame is halved until it fits, so 720p in a view 912 pixels wide is drawn from 640x360. **Done when** a
   picture is never drawn from fewer pixels than its view has while the camera sends more, and what a frame costs on a phone is measured.
 - **[L] Live Activities.** A print on the lock screen, in the Dynamic Island in all its sizes, in StandBy and
