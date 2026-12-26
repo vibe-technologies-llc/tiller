@@ -353,6 +353,15 @@ fn filters_hide_lines_and_the_newest_are_counted_after_them() {
 
     assert!(shown.filters[0].is_on);
     assert_eq!(shown.filters[0].label, "Hide temperatures");
+
+    let explained: Vec<_> = shown
+        .filters
+        .iter()
+        .filter(|filter| filter.about.is_some())
+        .map(|filter| filter.filter)
+        .collect();
+
+    assert_eq!(explained, [PrinterConsoleFilter::Presses]);
     assert_eq!(shown.lines.len(), 1);
     assert_ne!(shown.lines[0].text, "M105");
 

@@ -2,7 +2,10 @@ mod entry;
 mod filters;
 mod reader;
 
-use std::{collections::VecDeque, time::Duration};
+use std::{
+    collections::{HashSet, VecDeque},
+    time::Duration,
+};
 
 use tiller_protocol::calls::server::StoredGcode;
 
@@ -130,7 +133,9 @@ impl Console {
     }
 
     pub(crate) fn seed(&mut self, stored: Vec<StoredGcode>) {
-        let stored: Vec<_> = stored.into_iter().filter_map(Line::stored).collect();
+        let mut stored: Vec<_> = stored.into_iter().filter_map(Line::stored).collect();
+
+        know_presses_again(&self.entries, &mut stored);
 
         if !self.has_read_a_store {
             self.learn_what_was_typed(&stored);
@@ -205,6 +210,42 @@ impl Console {
 
 fn first_line(text: &str) -> &str {
     text.trim().lines().next().unwrap_or_default().trim()
+}
+
+fn know_presses_again(known: &VecDeque<ConsoleEntry>, stored: &mut [Line]) {
+    let mut pairs: Vec<_> = known
+        .iter()
+        .filter(|entry| entry.kind == ConsoleKind::Command)
+        .flat_map(|entry| {
+            stored
+                .iter()
+                .enumerate()
+                .filter(|(_, line)| is_the_same(line, entry))
+                .map(|(at, line)| {
+                    (
+                        line.at.abs_diff(entry.at),
+                        entry.serial,
+                        at,
+                        entry.is_pressed,
+                    )
+                })
+        })
+        .collect();
+
+    pairs.sort_unstable();
+
+    let mut matched_entries = HashSet::new();
+    let mut matched_lines = HashSet::new();
+
+    for (_, serial, at, is_pressed) in pairs {
+        if matched_entries.contains(&serial) || matched_lines.contains(&at) {
+            continue;
+        }
+
+        matched_entries.insert(serial);
+        matched_lines.insert(at);
+        stored[at].is_pressed |= is_pressed;
+    }
 }
 
 fn how_many_are_known(known: &[ConsoleEntry], stored: &[Line]) -> Option<usize> {

@@ -32,6 +32,16 @@ impl ConsoleFilter {
         }
     }
 
+    pub fn about(self) -> Option<&'static str> {
+        match self {
+            Self::Presses => Some(
+                "Button presses from before this app was opened, or from other apps, may still \
+                 show.",
+            ),
+            Self::Temperatures | Self::Echoes | Self::AllButErrors => None,
+        }
+    }
+
     fn place(self) -> usize {
         match self {
             Self::Temperatures => 0,

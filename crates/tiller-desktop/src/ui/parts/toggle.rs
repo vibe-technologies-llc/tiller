@@ -1,6 +1,6 @@
 use gpui::{
-    App, ElementId, IntoElement, RenderOnce, Role, SharedString, Toggled, Window, div, prelude::*,
-    px,
+    App, Div, ElementId, IntoElement, RenderOnce, Role, SharedString, Stateful, Toggled, Window,
+    div, prelude::*, px,
 };
 
 use crate::ui::{
@@ -14,11 +14,20 @@ use crate::ui::{
 
 type OnTurn = Box<dyn Fn(bool, &mut Window, &mut App)>;
 
+pub fn explanation(words: &'static str, skin: Skin) -> Div {
+    div()
+        .debug_selector(|| words.to_owned())
+        .text_size(px(13.0))
+        .text_color(skin.muted)
+        .child(words)
+}
+
 #[derive(IntoElement)]
 pub struct Toggle {
     id: ElementId,
     label: SharedString,
     is_on: bool,
+    about: Option<SharedString>,
     on_turn: OnTurn,
 }
 
@@ -33,7 +42,15 @@ impl Toggle {
             id: id.into(),
             label: label.into(),
             is_on,
+            about: None,
             on_turn: Box::new(on_turn),
+        }
+    }
+
+    pub fn about(self, about: Option<impl Into<SharedString>>) -> Self {
+        Self {
+            about: about.map(Into::into),
+            ..self
         }
     }
 }
@@ -52,6 +69,7 @@ impl RenderOnce for Toggle {
             .role(Role::Button)
             .aria_label(self.label.clone())
             .aria_toggled(if is_on { Toggled::True } else { Toggled::False })
+            .when_some(self.about, Stateful::aria_description)
             .flex()
             .flex_none()
             .items_center()

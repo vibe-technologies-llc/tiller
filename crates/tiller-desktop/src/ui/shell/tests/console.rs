@@ -2,7 +2,7 @@ use gpui::{
     Bounds, ClipboardItem, Entity, Focusable as _, Modifiers, MouseButton, Pixels, TestAppContext,
     point, px, size,
 };
-use tiller_client::{ConsoleInk, Page};
+use tiller_client::{ConsoleFilter, ConsoleInk, Page};
 
 use super::{Bench, server::Server};
 use crate::ui::pages::Console;
@@ -231,6 +231,9 @@ fn a_filter_hides_the_reports_of_temperatures(cx: &mut TestAppContext) {
 
     bench.hears(&server, "B:60.0 /60.0 T0:214.9 /215.0");
     bench.hears(&server, "echo: purging");
+
+    assert!(bench.sees(ConsoleFilter::Presses.about().unwrap()));
+
     bench.click("Hide temperatures");
 
     assert_eq!(bench.lines().len(), 1);

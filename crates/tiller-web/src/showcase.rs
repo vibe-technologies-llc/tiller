@@ -1,13 +1,13 @@
 use leptos::prelude::*;
 use tiller_client::{
     Action, BarSeries, BedShape, CameraSetting, CardRow, CheckRow, Column, CommandLine,
-    ConsoleEntry, ConsoleFilter, ConsoleFilters, DashboardCard, Editor, EditorBlank, Endstops,
-    Figure, FileCell, FileColumn, FileKind, FilePath, FileRow, Film, LightsSetting, Load,
-    MachineNote, Notice, OfferedPreset, PowerRow, PresetRow, PrintRow, QrCode, QueueRow, Ranked,
-    ReceiverRow, Scale, SensorRow, ServiceRow, ShownCamera, ShownCheck, ShownLine, ShownRun,
-    ShownSaving, ShownSetting, ShownThemes, ShownViewer, SpoolCard, SpoolChoice, SpoolChoices,
-    SpoolPicker, StripPicture, SurfaceView, ThemeChoice, ThemeRow, TimelapseHead, Tone, Unit,
-    UpdateRow, UpdatesHead, Uploads, Viewer, ViewerBlank, Vocabulary,
+    ConsoleEntry, ConsoleFilters, DashboardCard, Editor, EditorBlank, Endstops, Figure, FileCell,
+    FileColumn, FileKind, FilePath, FileRow, Film, LightsSetting, Load, MachineNote, Notice,
+    OfferedPreset, PowerRow, PresetRow, PrintRow, QrCode, QueueRow, Ranked, ReceiverRow, Scale,
+    SensorRow, ServiceRow, ShownCamera, ShownCheck, ShownLine, ShownRun, ShownSaving, ShownSetting,
+    ShownThemes, ShownViewer, SpoolCard, SpoolChoice, SpoolChoices, SpoolPicker, StripPicture,
+    SurfaceView, ThemeChoice, ThemeRow, TimelapseHead, Tone, Unit, UpdateRow, UpdatesHead, Uploads,
+    Viewer, ViewerBlank, Vocabulary,
 };
 use tiller_theme::BUILT_IN;
 
@@ -17,7 +17,7 @@ use crate::{
     link::expect_link,
     pages::{
         ArrangedCard, BedMap, BedSurface, Blank, CameraFace, CheckLine, CheckShown, Curves,
-        EditorDesk, EndstopList, Faces, FileLine, FilmCard, HeadFace, Inside, KnobLine,
+        EditorDesk, EndstopList, Faces, FileLine, FilmCard, Filters, HeadFace, Inside, KnobLine,
         LayerControls, LegendList, LightsLine, NoteList, NothingOpen, OfferedLine, OwnTestLine,
         Paper, PowerLine, PresetLine, PrintLine, QueueLine, ReceiverLine, RunShown, SavingLine,
         Seen, SendingList, SensorList, ServiceLine, SettingLine, SpoolChoiceList, SpoolFace,
@@ -49,7 +49,6 @@ use crate::{
         text_field::TextField,
         tick::Tick,
         toast::Toasts,
-        toggle::Toggle,
     },
 };
 
@@ -889,21 +888,10 @@ fn ConsoleParts() -> impl IntoView {
             .filter(|&serial| entry(serial).is_some_and(|entry| chosen.get().show(&entry)))
             .collect::<Vec<u64>>()
     });
-    let toggles = ConsoleFilter::ALL
-        .map(|filter| {
-            view! {
-                <Toggle
-                    label=filter.label()
-                    is_on=move || chosen.get().is_on(filter)
-                    on_turn=move |is_on| chosen.update(|chosen| chosen.turn(filter, is_on))
-                />
-            }
-        })
-        .collect_view();
 
     view! {
         <Card title="Console">
-            <div class="toggles">{toggles}</div>
+            <Filters filters=chosen />
             <div class="showcase-log">
                 <Log
                     label="Console"

@@ -62,6 +62,7 @@ import tiller.phone.part.Field
 import tiller.phone.part.GlyphButton
 import tiller.phone.part.Look
 import tiller.phone.part.PressButton
+import tiller.phone.part.Quiet
 import tiller.phone.part.SwitchRow
 import tiller.phone.printer.CommandDraft
 import tiller.phone.printer.Line
@@ -156,7 +157,10 @@ private fun FiltersButton(console: ShownConsole, modifier: Modifier, onPress: ()
 private fun FiltersSheet(line: Line, console: ShownConsole, onDone: () -> Unit) {
     Sheet(console.filtersTitle, onDone) {
         console.filters.forEach { filter ->
-            SwitchRow(filter.label, filter.isOn) { line.printer.turnConsoleFilter(filter.filter, it) }
+            Column {
+                SwitchRow(filter.label, filter.isOn) { line.printer.turnConsoleFilter(filter.filter, it) }
+                filter.about?.let { Quiet(it) }
+            }
         }
     }
 }

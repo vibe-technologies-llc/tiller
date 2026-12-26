@@ -62,14 +62,21 @@ private struct FilterSwitches: View {
 
     var body: some View {
         ForEach(filters, id: \.filter) { filter in
-            Toggle(
-                filter.label,
-                isOn: Binding(
-                    get: { filter.isOn },
-                    set: { line.printer.turnConsoleFilter(filter: filter.filter, isOn: $0) }
+            VStack(alignment: .leading, spacing: 0) {
+                Toggle(
+                    filter.label,
+                    isOn: Binding(
+                        get: { filter.isOn },
+                        set: { line.printer.turnConsoleFilter(filter: filter.filter, isOn: $0) }
+                    )
                 )
-            )
-            .frame(minHeight: 44)
+                .frame(minHeight: 44)
+                .accessibilityHint(filter.about ?? "")
+
+                if let about = filter.about {
+                    Quiet(about).accessibilityHidden(true)
+                }
+            }
         }
     }
 }

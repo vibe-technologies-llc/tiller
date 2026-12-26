@@ -55,7 +55,7 @@ use crate::{
             tabs::Tabs,
             target_field::TargetField,
             text_field::TextField,
-            toggle::Toggle,
+            toggle::{Toggle, explanation},
         },
         skin::Skin,
     },
@@ -302,10 +302,17 @@ impl Showcase {
                     });
                 },
             )
+            .about(filter.about())
         });
+        let skin = Skin::of(cx);
+        let explanations = ConsoleFilter::ALL
+            .into_iter()
+            .filter_map(ConsoleFilter::about)
+            .map(|words| explanation(words, skin));
 
         Card::new("Console")
             .child(cluster().children(toggles))
+            .children(explanations)
             .child(div().h(px(240.0)).child(self.log.clone()))
             .child(self.command.clone())
     }

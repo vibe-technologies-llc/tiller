@@ -8,6 +8,7 @@ use crate::{
     parts::{
         command_line::{CommandField, Prompt},
         empty::Empty,
+        fresh_id,
         icon::Icon,
         log::Log,
         toggle::Toggle,
@@ -105,23 +106,38 @@ fn NoLines(shown: Memo<Vec<u64>>) -> impl IntoView {
 }
 
 #[component]
-fn Filters(filters: RwSignal<ConsoleFilters>) -> impl IntoView {
-    let toggles = ConsoleFilter::ALL
+pub fn Filters(filters: RwSignal<ConsoleFilters>) -> impl IntoView {
+    let (toggles, explanations): (Vec<_>, Vec<_>) = ConsoleFilter::ALL
+        .into_iter()
         .map(|filter| {
-            view! {
+            let about = filter.about().map(|words| (fresh_id("filter"), words));
+            let described_by = about.as_ref().map(|(id, _)| id.clone());
+
+            let toggle = view! {
                 <Toggle
                     label=filter.label()
                     is_on=move || filters.get().is_on(filter)
                     on_turn=move |is_on| filters.update(|filters| filters.turn(filter, is_on))
+                    described_by
                 />
-            }
+            };
+            let explanation = about.map(|(id, words)| {
+                view! {
+                    <p class="quiet" id=id>
+                        {words}
+                    </p>
+                }
+            });
+
+            (toggle, explanation)
         })
-        .collect_view();
+        .unzip();
 
     view! {
         <div class="toggles" role="group" aria-label=ConsoleFilter::TITLE>
             {toggles}
         </div>
+        {explanations}
     }
 }
 

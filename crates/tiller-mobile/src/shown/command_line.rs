@@ -36,6 +36,7 @@ pub enum PrinterConsoleFilter {
 pub struct ShownConsoleSwitch {
     pub filter: PrinterConsoleFilter,
     pub label: String,
+    pub about: Option<String>,
     pub is_on: bool,
 }
 
@@ -97,6 +98,7 @@ impl ShownConsoleSwitch {
             .map(|filter| Self {
                 filter: filter.into(),
                 label: filter.label().to_owned(),
+                about: filter.about().map(str::to_owned),
                 is_on: filters.is_on(filter),
             })
             .into()

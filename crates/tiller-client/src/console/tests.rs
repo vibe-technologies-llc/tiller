@@ -190,3 +190,107 @@ fn what_was_typed_outlives_the_list_and_what_was_pressed_is_not_among_it() {
         ["BED_MESH_CLEAR", "G28"]
     );
 }
+
+fn pressed_or_not(console: &Console) -> Vec<(&str, bool)> {
+    console
+        .entries()
+        .map(|entry| (entry.text.as_str(), entry.is_pressed))
+        .collect()
+}
+
+#[test]
+fn a_press_is_still_one_after_a_store_that_no_longer_meets_the_known_lines() {
+    let mut console = Console::new(10);
+
+    console.command(NOON, "M84", Origin::Pressed);
+    console.response(NOON, "// off");
+    console.store_asked();
+    console.seed(vec![
+        said_at(NOON, "M84", GcodeOrigin::Command),
+        said_at(NOON, "// something else", GcodeOrigin::Response),
+    ]);
+
+    assert_eq!(
+        pressed_or_not(&console),
+        [("M84", true), ("something else", false)]
+    );
+}
+
+#[test]
+fn a_press_is_still_one_where_the_store_meets_the_known_lines() {
+    let mut console = Console::new(10);
+
+    console.command(NOON, "M84", Origin::Pressed);
+    console.response(NOON, "// off");
+    console.store_asked();
+    console.seed(vec![
+        said_at(NOON, "M84", GcodeOrigin::Command),
+        said_at(NOON, "// off", GcodeOrigin::Response),
+        said_at(NOON, "// more", GcodeOrigin::Response),
+    ]);
+    console.seed(vec![
+        said_at(NOON, "M84", GcodeOrigin::Command),
+        said_at(NOON, "// something else", GcodeOrigin::Response),
+    ]);
+
+    assert_eq!(
+        pressed_or_not(&console),
+        [("M84", true), ("something else", false)]
+    );
+}
+
+#[test]
+fn the_same_text_typed_and_pressed_keeps_each_its_own() {
+    let mut console = Console::new(10);
+    let later = NOON + Duration::from_secs(30);
+    let ahead = Duration::from_secs(1);
+
+    console.command(NOON, "G28", Origin::Typed);
+    console.command(later, "G28", Origin::Pressed);
+    console.store_asked();
+    console.seed(vec![
+        said_at(NOON + ahead, "G28", GcodeOrigin::Command),
+        said_at(later + ahead, "G28", GcodeOrigin::Command),
+    ]);
+
+    assert_eq!(pressed_or_not(&console), [("G28", false), ("G28", true)]);
+    assert_eq!(console.typed().collect::<Vec<_>>(), ["G28"]);
+}
+
+#[test]
+fn a_press_known_once_marks_the_nearest_stored_line_alone() {
+    let mut console = Console::new(10);
+    let before = NOON.checked_sub(Duration::from_secs(60)).unwrap();
+
+    console.command(NOON, "M84", Origin::Pressed);
+    console.store_asked();
+    console.seed(vec![
+        said_at(before, "M84", GcodeOrigin::Command),
+        said_at(NOON, "M84", GcodeOrigin::Command),
+        said_at(NOON + Duration::from_hours(1), "M84", GcodeOrigin::Command),
+    ]);
+
+    assert_eq!(
+        pressed_or_not(&console),
+        [("M84", false), ("M84", true), ("M84", false)]
+    );
+}
+
+#[test]
+fn what_was_pressed_before_the_first_store_is_read_is_not_taken_for_typed() {
+    let mut console = Console::new(10);
+
+    console.command(NOON, "M84", Origin::Pressed);
+    console.command(NOON, "G28", Origin::Typed);
+    console.store_asked();
+    console.seed(vec![
+        said_at(NOON, "BED_MESH_CLEAR", GcodeOrigin::Command),
+        said_at(NOON, "M84", GcodeOrigin::Command),
+        said_at(NOON, "G28", GcodeOrigin::Command),
+    ]);
+
+    assert_eq!(
+        console.typed().collect::<Vec<_>>(),
+        ["BED_MESH_CLEAR", "G28"]
+    );
+}

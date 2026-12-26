@@ -445,6 +445,10 @@ the phones are told by `tillerd` (`server.md`).
 - **`Reader` knows whether somebody reads further up.** The list then stays where it is and says how many lines are new; at
   its end it follows. Each app measures the place itself.
 - **`ConsoleFilters` hide lines, they delete none.** Filters and draft live as long as the app shows that printer.
+- **The store does not say who sent a command.** A stored one is a press where a command this session knows as pressed has its text
+  and is nearest to it in time, within what the clocks may differ; typed ones claim their own lines the same way. Jogs and
+  extrusions are also known by their script. Presses from before the app was opened and those of other apps stay unknown, which
+  `ConsoleFilter::about` says at that filter. Nothing else is guessed from a text.
 
 # The session
 

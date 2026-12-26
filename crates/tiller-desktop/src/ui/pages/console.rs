@@ -12,7 +12,7 @@ use crate::{
             command_line::{CommandField, Draft},
             empty::Empty,
             log::{Log, Reused},
-            toggle::Toggle,
+            toggle::{Toggle, explanation},
         },
         skin::Skin,
     },
@@ -154,6 +154,7 @@ impl Console {
                     console.update(cx, |console, cx| console.turn(filter, is_on, cx));
                 },
             )
+            .about(filter.about())
         })
     }
 
@@ -182,18 +183,30 @@ impl Render for Console {
             .child(
                 div()
                     .flex()
+                    .flex_col()
                     .flex_none()
-                    .flex_wrap()
-                    .items_center()
-                    .justify_between()
-                    .gap(px(12.0))
-                    .child(title(Page::Console.title()))
+                    .gap(px(4.0))
                     .child(
                         div()
                             .flex()
                             .flex_wrap()
-                            .gap(px(8.0))
-                            .children(self.toggles(cx)),
+                            .items_center()
+                            .justify_between()
+                            .gap(px(12.0))
+                            .child(title(Page::Console.title()))
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_wrap()
+                                    .gap(px(8.0))
+                                    .children(self.toggles(cx)),
+                            ),
+                    )
+                    .children(
+                        ConsoleFilter::ALL
+                            .into_iter()
+                            .filter_map(ConsoleFilter::about)
+                            .map(|words| explanation(words, skin).text_right()),
                     ),
             )
             .child(div().flex_1().min_h_0().w_full().map(|place| {

@@ -3866,6 +3866,13 @@ button.row:hover {
   justify-content: space-between;
 }
 
+.console-head > .quiet {
+  flex-basis: 100%;
+  margin: -4px 0 0;
+  font-size: 13px;
+  text-align: end;
+}
+
 .console-empty {
   display: grid;
   flex: 1;
@@ -5846,6 +5853,10 @@ button.link {
 
   .console-head > .toggles {
     max-width: 100vw;
+  }
+
+  .console-head > .quiet {
+    text-align: start;
   }
 
   .log-rows {
