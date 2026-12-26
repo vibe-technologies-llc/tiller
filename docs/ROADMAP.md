@@ -41,15 +41,15 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[S] Our cameras on real hardware.** `tillerd`'s own cameras have met ffmpeg's test picture, VAAPI on one AMD chip and
   a pretend network camera. The sizes of a Raspberry Pi's camera are read from a listing of `rpicam-hello` written from memory. **Done when**, with the
   owner present, a USB camera with its controls, a Raspberry Pi's camera in the sizes it is offered and the encoder of its board are watched as pictures and as video, and NVENC and Quick Sync where there is one.
-- **[S] Time-lapse on a real Klipper.** `TIMELAPSE_TAKE_FRAME` has only met our own model of Klipper's checks. Run it in Klipper's batch
-  mode, then on a printer with its owner present and a real camera. **Done when** a parked print has a frame at every layer with the nozzle in
+- **[S] Time-lapse on a real Klipper.** `TIMELAPSE_TAKE_FRAME` has run in Klipper's batch mode, never on a printer. **Done when**, with the owner present and a
+  real camera, a parked print has a frame at every layer with the nozzle in
   its place, and stopping `tillerd` in the middle costs only frames.
 
 ## Purging and Klipper macros
 
-- **[S] Purging on a real Klipper.** `TILLER_PURGE`, `TILLER_PARK` and `TILLER_MESH` have only met our own model of
-  Klipper's checks. Run them in Klipper's batch mode, then on a printer with its owner present. **Done when** a mesh, a
-  park, a line and a blob work cleanly on a rectangular bed and on a delta.
+- **[S] Purging on a real Klipper.** `TILLER_PURGE`, `TILLER_PARK` and `TILLER_MESH` have run in Klipper's batch mode, never on a
+  printer. **Done when**, with the owner present, a mesh, a park, a line and a blob work cleanly on a rectangular bed and on a
+  delta, and a cold nozzle is refused, which batch mode cannot show.
 
 ## The apps
 

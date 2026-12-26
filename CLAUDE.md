@@ -115,6 +115,7 @@ Build output piles up as dependencies and code change: `cargo clean` now and the
 | `desktop` | Run, drive and screenshot the desktop app in a display of its own |
 | `android` | Build the Android app, run, drive and screenshot it in the emulator |
 | `ios` | Build the iOS app from Linux, run its tests, and what its owner does to sign and install it |
+| `klipper-batch` | Run our macros in real Klipper's batch mode and check what it sends the board |
 | `mainsail` | Run the real Mainsail against `tillerd` and the simulator, and read what it sends |
 
 ## Rules files
