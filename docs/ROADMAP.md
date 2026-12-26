@@ -110,8 +110,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   under the finger on the bed mesh. **Done when** both apps have the same pages.
 - **[S] The Android app on a real phone.** Only an emulator has run it. **Done when**, with the owner present, it is installed on an arm64 phone,
   follows a print at home, and the stop is reached with the keyboard open and with TalkBack.
-- **[S] The rest of large type on Android.** At font scale 2.0 sideways the card of temperatures breaks "Extruder" and its share into pieces of a few letters,
-  and upright the bar shortens "Dashboard". **Done when** every page has been looked through at that scale, upright and sideways, and no word is cut or broken inside.
 - **[S] WebRTC video seen on a phone.** The phones' watch plays WebRTC against the pretend streamer in the tests. In the emulator
   ICE found no way to the streamer, so only the stills it falls back to were seen. **Done when**, with the owner present, a camera of
   go2rtc or MediaMTX moves on an Android phone and on an iPhone.

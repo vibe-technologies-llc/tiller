@@ -18,6 +18,9 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.sp
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
@@ -41,7 +44,8 @@ import tiller.phone.printer.Line
 import tiller.phone.theme.LocalPaint
 import uniffi.tiller_mobile.pages
 
-private const val LARGEST_TITLE = 0.9f
+private const val LARGEST_TITLE = 1.3f
+private val SMALLEST_TITLE = 8.sp
 
 enum class PageHere(val slug: String, @param:DrawableRes val icon: Int, val isInTheBar: Boolean = false) {
     DASHBOARD("dashboard", R.drawable.icon_dashboard, isInTheBar = true),
@@ -185,6 +189,13 @@ private fun Title(title: String) {
     val asLargeAsFits = Density(density.density, density.fontScale.coerceAtMost(LARGEST_TITLE))
 
     CompositionLocalProvider(LocalDensity provides asLargeAsFits) {
-        Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val asSetInTheBar = LocalTextStyle.current.fontSize
+
+        Text(
+            title,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            autoSize = TextAutoSize.StepBased(minFontSize = SMALLEST_TITLE, maxFontSize = asSetInTheBar),
+        )
     }
 }
