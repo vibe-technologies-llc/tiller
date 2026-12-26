@@ -11,6 +11,7 @@ use std::{
 
 use parking_lot::Mutex;
 use serde_json::{Value, json};
+use tiller_link::PretendStreamer;
 use tiller_mobile::{
     PrinterCameraListener, PrinterCameraWatch, ShownCameraPicture, ShownCameraWatch,
 };
@@ -374,6 +375,37 @@ fn a_video_that_cannot_be_decoded_gives_way_to_pictures_with_the_reason() {
         watched.next_picture(&bench, "a picture"),
         ShownCameraPicture::Jpeg { .. }
     ));
+}
+
+#[test]
+fn a_webrtc_only_camera_is_watched() {
+    let streamer = PretendStreamer::start(std::net::IpAddr::V4(std::net::Ipv4Addr::LOCALHOST));
+    let bench = a_bench(Ffmpeg::Pretended, false);
+
+    bench.post(
+        "/server/webcams/item",
+        None,
+        &json!({
+            "name": "WebRTC",
+            "service": "webrtc-camerastreamer",
+            "stream_url": streamer.at(PretendStreamer::CAMERA_STREAMER),
+            "snapshot_url": streamer.at("/snapshot"),
+        }),
+    );
+
+    let phone = Phone::connected(&bench);
+
+    reads_the_cameras(&bench, &phone);
+
+    let id = phone.printer.cameras().cameras.remove(0).id;
+    let watched = Watched::begin(&phone, &id, LARGEST_SIDE);
+
+    assert!(matches!(
+        watched.next_picture(&bench, "a WebRTC frame"),
+        ShownCameraPicture::Pixels { .. }
+    ));
+    assert!(!watched.watch.state().takes_stills);
+    assert_eq!(streamer.viewers(), 1);
 }
 
 #[test]

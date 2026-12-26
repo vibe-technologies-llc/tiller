@@ -1,6 +1,7 @@
 use std::{
     hash::{BuildHasher as _, RandomState},
     sync::Arc,
+    thread,
     time::{Duration, Instant},
 };
 
@@ -8,8 +9,13 @@ use tiller_client::{
     Backoff, CameraFeed, CameraPlace, CameraStand, LARGEST_PICTURE, Onlooker, Phase, ShownCamera,
     Ticket, VideoHope, with_token,
 };
-use tiller_link::{Address, Broadcast, BroadcastKind, Followed, Standing};
-use tiller_protocol::{Secret, calls::access::GetOneShotToken};
+use tiller_link::{
+    Address, Broadcast, BroadcastKind, Followed, Standing, TokensOnDemand, WebRtcCall,
+};
+use tiller_protocol::{
+    Secret,
+    calls::{access::GetOneShotToken, webcams::Signalling},
+};
 
 use super::{
     developing::Developing,
@@ -23,8 +29,15 @@ const TRIES_A_TOKEN_AGAIN_AFTER: Duration = Duration::from_secs(1);
 
 #[derive(Clone, PartialEq, Eq)]
 struct Source {
-    kind: BroadcastKind,
+    kind: SourceKind,
     place: CameraPlace,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SourceKind {
+    Pictures,
+    Video,
+    WebRtc(Signalling),
 }
 
 struct Running {
@@ -58,6 +71,7 @@ impl Follower {
     pub fn new(core: Arc<Core>, uid: String, slot: Arc<Slot>) -> Self {
         let onlooker = Onlooker {
             plays_video: true,
+            plays_webrtc: true,
             ..core.onlooker()
         };
 
@@ -170,14 +184,16 @@ impl Follower {
         self.stop_the_stream();
 
         match (kind, ending) {
-            (BroadcastKind::Video, Ending::UnknownVideo) => {
+            (SourceKind::Video | SourceKind::WebRtc(_), Ending::UnknownVideo) => {
                 self.give_up_the_video(Some(Onlooker::UNKNOWN_VIDEO.to_owned()));
             }
 
-            (BroadcastKind::Video, Ending::Silent) if !is_seen => self.give_up_the_video(None),
+            (SourceKind::Video | SourceKind::WebRtc(_), Ending::Silent) if !is_seen => {
+                self.give_up_the_video(None);
+            }
 
             _ => {
-                self.have_pictures_failed |= kind == BroadcastKind::Pictures && !is_seen;
+                self.have_pictures_failed |= kind == SourceKind::Pictures && !is_seen;
                 self.try_again_later();
             }
         }
@@ -186,11 +202,12 @@ impl Follower {
     }
 
     fn judge_the_video(&mut self, camera: &ShownCamera) -> bool {
-        let Some(running) = self
-            .running
-            .as_ref()
-            .filter(|running| running.source.kind == BroadcastKind::Video)
-        else {
+        let Some(running) = self.running.as_ref().filter(|running| {
+            matches!(
+                running.source.kind,
+                SourceKind::Video | SourceKind::WebRtc(_)
+            )
+        }) else {
             return false;
         };
         let watched = running.began.elapsed();
@@ -234,7 +251,14 @@ impl Follower {
             return;
         }
 
-        let Some((address, path)) = self.way_to(&source.place, needs_a_token) else {
+        let way = match source.kind {
+            SourceKind::WebRtc(_) => match &source.place {
+                CameraPlace::Elsewhere(url) => Address::of_a_camera(url).ok(),
+                CameraPlace::AtTheServer(path) => Some((self.core.address.clone(), path.clone())),
+            },
+            SourceKind::Pictures | SourceKind::Video => self.way_to(&source.place, needs_a_token),
+        };
+        let Some((address, path)) = way else {
             return;
         };
         let generation = self.slot.take_down();
@@ -244,17 +268,28 @@ impl Follower {
             vouching: self.core.vouching(),
             path,
             pass: None,
-            kind: source.kind,
+            kind: match source.kind {
+                SourceKind::Pictures => BroadcastKind::Pictures,
+                SourceKind::Video | SourceKind::WebRtc(_) => BroadcastKind::Video,
+            },
             largest: match source.kind {
-                BroadcastKind::Pictures => LARGEST_PICTURE,
-                BroadcastKind::Video => LARGEST_PIECE_OF_VIDEO,
+                SourceKind::Pictures => LARGEST_PICTURE,
+                SourceKind::Video | SourceKind::WebRtc(_) => LARGEST_PIECE_OF_VIDEO,
             },
             first_within: VideoHope::MOVES_WITHIN,
             silence: SILENCE,
         };
         let audience = Developing::new(Arc::clone(&self.slot), generation);
 
-        match Broadcast::follow(followed, audience) {
+        let broadcast = match source.kind {
+            SourceKind::WebRtc(signalling) => {
+                self.call(&source, signalling, needs_a_token, audience)
+            }
+
+            SourceKind::Pictures | SourceKind::Video => Broadcast::follow(followed, audience),
+        };
+
+        match broadcast {
             Ok(broadcast) => {
                 self.retry_at = None;
                 self.stand = CameraStand::Coming;
@@ -267,6 +302,29 @@ impl Follower {
 
             Err(_) => self.try_again_later(),
         }
+    }
+
+    fn call(
+        &self,
+        source: &Source,
+        signalling: Signalling,
+        needs_a_token: bool,
+        audience: Developing,
+    ) -> Result<Broadcast, tiller_link::LinkError> {
+        let (address, path) = match &source.place {
+            CameraPlace::Elsewhere(url) => Address::of_a_camera(url)?,
+            CameraPlace::AtTheServer(path) => (self.core.address.clone(), path.clone()),
+        };
+        let tokens = (needs_a_token && matches!(&source.place, CameraPlace::AtTheServer(_)))
+            .then(|| tokens_from(Arc::clone(&self.core)));
+
+        let call = WebRtcCall {
+            pass: None,
+            tokens,
+            ..WebRtcCall::new(address, self.core.vouching(), path, signalling)
+        };
+
+        Broadcast::call(call, audience)
     }
 
     fn way_to(&mut self, place: &CameraPlace, needs_a_token: bool) -> Option<(Address, String)> {
@@ -337,7 +395,12 @@ impl Follower {
         let watched = self
             .running
             .as_ref()
-            .filter(|running| running.source.kind == BroadcastKind::Video)
+            .filter(|running| {
+                matches!(
+                    running.source.kind,
+                    SourceKind::Video | SourceKind::WebRtc(_)
+                )
+            })
             .filter(|_| !self.slot.has_seen())
             .map(|running| {
                 let settles = running.began + VideoHope::TROUBLE_MAY_BE_OLD_FOR;
@@ -356,20 +419,46 @@ impl Follower {
 fn source_of(camera: &ShownCamera) -> Option<Source> {
     match &camera.feed {
         CameraFeed::Video { path } => Some(Source {
-            kind: BroadcastKind::Video,
+            kind: SourceKind::Video,
             place: CameraPlace::AtTheServer(path.clone()),
         }),
 
         CameraFeed::Pictures { stream, .. } => Some(Source {
-            kind: BroadcastKind::Pictures,
+            kind: SourceKind::Pictures,
             place: stream.clone(),
         }),
 
-        CameraFeed::Stills { .. }
-        | CameraFeed::Played { .. }
-        | CameraFeed::WebRtc { .. }
-        | CameraFeed::Unseen { .. } => None,
+        CameraFeed::WebRtc {
+            signalling,
+            address,
+        } => Some(Source {
+            kind: SourceKind::WebRtc(*signalling),
+            place: address.clone(),
+        }),
+
+        CameraFeed::Stills { .. } | CameraFeed::Played { .. } | CameraFeed::Unseen { .. } => None,
     }
+}
+
+fn tokens_from(core: Arc<Core>) -> TokensOnDemand {
+    let (tokens, wanted) = async_channel::bounded::<async_channel::Sender<Secret>>(1);
+
+    thread::spawn(move || {
+        while let Ok(waiting) = wanted.recv_blocking() {
+            let Some(ticket) = core.ask(&GetOneShotToken {}) else {
+                break;
+            };
+            let until = Instant::now() + Duration::from_secs(5);
+
+            let answer = core.stir.wait_for(until, || ticket.outcome().cloned());
+
+            if let Some(Ok(token)) = answer {
+                let _ = waiting.try_send(token);
+            }
+        }
+    });
+
+    tokens
 }
 
 fn roll() -> u32 {

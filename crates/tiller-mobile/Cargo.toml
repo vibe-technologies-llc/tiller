@@ -9,10 +9,11 @@ publish.workspace = true
 doctest = false
 
 [dependencies]
+async-channel.workspace = true
 parking_lot.workspace = true
 thiserror.workspace = true
 tiller-client.workspace = true
-tiller-link = { workspace = true, features = ["video"] }
+tiller-link = { workspace = true, features = ["video", "webrtc"] }
 tiller-protocol.workspace = true
 tiller-theme.workspace = true
 uniffi = { workspace = true, features = ["macro-scaffolding"] }
@@ -28,6 +29,7 @@ tiller-config.workspace = true
 tiller-machine.workspace = true
 tiller-server.workspace = true
 tiller-sim.workspace = true
+tiller-link = { workspace = true, features = ["test-support"] }
 tokio.workspace = true
 tokio-rustls.workspace = true
 
