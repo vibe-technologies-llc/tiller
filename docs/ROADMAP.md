@@ -114,8 +114,8 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   follows a print at home, and the stop is reached with the keyboard open and with TalkBack.
 - **[S] Android's untried corners.** The picker for a certificate authority and two printers at once are built and have never been pressed. **Done when** each
   has been in the emulator.
-- **[S] Large type on Android.** At font scale 2.0 "Remove" on the Printers page is squeezed to one letter and the temperature of the bed is cut off in the header.
-  **Done when** both are read whole at that scale, upright and sideways.
+- **[S] The rest of large type on Android.** At font scale 2.0 sideways the card of temperatures breaks "Extruder" and its share into pieces of a few letters,
+  and upright the bar shortens "Dashboard". **Done when** every page has been looked through at that scale, upright and sideways, and no word is cut or broken inside.
 - **[S] A test of the iOS app that once never saw a ready printer.** "The machine is read…" waited 20 seconds for "Ready" once, beside other work on the
   same computer. 61 runs after it passed, 48 of them eight at a time. The bench now tells what the app, the server and both programs said. **Done when** a
   failure names the cause and it is fixed. One guess is that another program took the port between choosing it and `tillerd` binding it.
@@ -125,8 +125,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   phone. It needs `webrtc` of `tiller-link` in their libraries and a branch in `PrinterCameraWatch`. **Done when** one is watched on Android, and as stills where that fails.
 - **[S] Sharper moving pictures on the phones.** A frame is halved until it fits, so 720p in a view 912 pixels wide is drawn from 640x360. **Done when** a
   picture is never drawn from fewer pixels than its view has while the camera sends more, and what a frame costs on a phone is measured.
-- **[S] A notice over the command line on the phones.** One about a refused command lies over the field and its Send button until it is dismissed. **Done when**
-  neither app covers a field that is being typed into, and the notice is still seen and read out.
 - **[S] Button presses in the console after a reconnect.** Those read back from the server are not known as presses any more, but for jogs and
   extrusions, so "Hide button presses" leaves them in every app. **Done when** the same lines are hidden before and after a reconnect, or the filter says what it cannot know.
 - **[L] Live Activities.** A print on the lock screen, in the Dynamic Island in all its sizes, in StandBy and
