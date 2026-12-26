@@ -24,6 +24,8 @@ The whole suite takes seconds, and stays that way.
     free meanwhile. A port let go of and bound again later may be another test's by then.
   - Notifications of different kinds have no order (klippy.md). `Client::hears` drops what comes before the one it waits for, so a test
     that also follows a status uses `hears_while_following`.
+  - A notification can report work started before the state it drives is ready. Poll the state transition while consuming notifications,
+    and make the predicate safe while its rows are still empty.
   - What is to happen while `tillerd` is away goes into `Printer::stopped_while`. Before the stop it is still seen.
   - A Klipper is ended in a test only after `knows_the_process_that_prints`: one nobody has looked at yet is out of sight, not gone.
   - A request heard by a pretend server is not yet an answer the app has. Wait for what the app shows.

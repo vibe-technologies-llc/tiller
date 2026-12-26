@@ -65,8 +65,11 @@ fn an_upload_says_where_it_goes_and_offers_to_print_once_it_is_there() {
     transfers.answered(haul.id, 201, Vec::new(), false);
 
     phone.until_told(|| {
-        row(&transfers, 0)
-            .print
+        transfers
+            .shown()
+            .rows
+            .first()
+            .and_then(|row| row.print.as_ref())
             .is_some_and(|button| button.refused.is_none())
     });
 
@@ -87,6 +90,11 @@ fn a_name_that_is_taken_is_asked_about_and_keeping_it_sends_nothing() {
     transfers
         .add("gcodes".to_owned(), "cube.gcode".to_owned(), 20)
         .unwrap();
+
+    phone.until_told(|| {
+        let _ = transfers.go_on();
+        transfers.question().is_some()
+    });
 
     assert_eq!(transfers.go_on(), None);
 

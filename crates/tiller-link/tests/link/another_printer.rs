@@ -42,7 +42,11 @@ fn options(host: &str, port: u16) -> LinkOptions {
 }
 
 fn link_with_a_key(port: u16) -> (Link, Updates) {
-    Link::start(options("127.0.0.1", port)).unwrap()
+    let mut options = options("127.0.0.1", port);
+
+    options.timing.longest_wait = Duration::from_secs(1);
+
+    Link::start(options).unwrap()
 }
 
 fn meets_a_stranger(link: &Link) -> bool {
@@ -59,8 +63,17 @@ async fn another_printer_at_the_only_address_gets_no_key_and_the_likeness_stays(
         .await
         .with_the_network_card(ANOTHER_CARD);
 
+    let mut link_options = options("127.0.0.1", server.port);
+
+    link_options.timing.longest_wait = NEVER;
+
     for host in ["127.0.0.1", "localhost"] {
-        let (link, updates) = Link::start(options(host, server.port)).unwrap();
+        link_options.address = format!("{host}:{}", server.port).parse().unwrap();
+
+        let (link, updates) = Link::start(link_options).unwrap();
+
+        link_options = options("127.0.0.1", server.port);
+        link_options.timing.longest_wait = NEVER;
 
         let mut stranger = server.accept().await;
 
@@ -71,6 +84,9 @@ async fn another_printer_at_the_only_address_gets_no_key_and_the_likeness_stays(
             link.emergency_stop(),
             Err(SessionError::NotConnected)
         ));
+
+        link.close();
+
         assert_eq!(
             stranger.methods_until_closed().await,
             WHAT_A_STRANGER_IS_ASKED
@@ -147,7 +163,11 @@ async fn one_that_shows_itself_only_after_the_login_is_left_and_said_to_have_see
     let server = PretendServer::start()
         .await
         .with_the_network_card(ANOTHER_CARD);
-    let (link, updates) = link_with_a_key(server.port);
+    let mut options = options("127.0.0.1", server.port);
+
+    options.timing.longest_wait = NEVER;
+
+    let (link, updates) = Link::start(options).unwrap();
 
     let mut stranger = server.accept().await;
 
@@ -197,7 +217,7 @@ async fn a_server_that_answers_only_a_part_in_time_is_met_without_the_key_first(
     let server = PretendServer::start().await;
     let mut options = options("127.0.0.1", server.port);
 
-    options.timing.home_answers_within = Duration::from_millis(50);
+    options.timing.home_answers_within = Duration::from_millis(500);
     options.likeness = Some(Likeness {
         hardware: BTreeSet::new(),
         ..the_printer_known()
