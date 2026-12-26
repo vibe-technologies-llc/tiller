@@ -123,8 +123,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   phone. It needs `webrtc` of `tiller-link` in their libraries and a branch in `PrinterCameraWatch`. **Done when** one is watched on Android, and as stills where that fails.
 - **[S] Sharper moving pictures on the phones.** A frame is halved until it fits, so 720p in a view 912 pixels wide is drawn from 640x360. **Done when** a
   picture is never drawn from fewer pixels than its view has while the camera sends more, and what a frame costs on a phone is measured.
-- **[S] Button presses in the console after a reconnect.** Those read back from the server are not known as presses any more, but for jogs and
-  extrusions, so "Hide button presses" leaves them in every app. **Done when** the same lines are hidden before and after a reconnect, or the filter says what it cannot know.
 - **[L] Live Activities.** A print on the lock screen, in the Dynamic Island in all its sizes, in StandBy and
   on a paired watch: picture, progress, layer, time left, temperatures, why it paused. Pause and resume there, through app
   intents; cancelling and the emergency stop open the app, where the one is asked about and the other is not pressed by a
