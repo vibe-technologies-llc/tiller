@@ -3,7 +3,8 @@ package tiller.phone.page
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -122,6 +123,7 @@ private fun WhatIsWrong(desk: Desk) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SavedCard(
     printer: SavedPrinter,
@@ -132,7 +134,7 @@ private fun SavedCard(
 ) {
     Panel(printer.name) {
         Quiet(printer.address)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             PressButton(
                 stringResource(if (isOpen) R.string.open_now else R.string.open),
                 onOpen,

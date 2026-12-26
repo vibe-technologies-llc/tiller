@@ -37,6 +37,7 @@ private val LOW = 480.dp
 private val CRAMPED = 240.dp
 private val WIDE = 600.dp
 private const val MOST_FOR_THE_BANNER = 0.4f
+private const val MOST_FOR_HEATERS = 0.45f
 
 @Composable
 fun Shell(desk: Desk, network: LocalNetwork) {
@@ -105,6 +106,7 @@ private fun AtThePrinter(
         val isLow = maxHeight < LOW
         val isWide = maxWidth >= WIDE
         val roomForTheBanner = maxHeight * MOST_FOR_THE_BANNER
+        val roomForHeaters = maxHeight * MOST_FOR_HEATERS
 
         val shape =
             when {
@@ -115,7 +117,7 @@ private fun AtThePrinter(
 
         Frame(
             shape == HeaderShape.ONLY_THE_STOP,
-            { Header(line, desk.kept.printers.size > 1, shape) { onPrinters(!isAtThePrinters) } },
+            { Header(line, desk.kept.printers.size > 1, shape, roomForHeaters) { onPrinters(!isAtThePrinters) } },
         ) {
             CompositionLocalProvider(LocalOverlays provides overlays, LocalGoTo provides openPage) {
                 Box(Modifier.fillMaxSize().background(LocalPaint.current.ground)) {
