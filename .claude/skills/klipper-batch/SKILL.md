@@ -5,9 +5,9 @@ description: Run the Klipper macros in klippy's batch mode against a Linux-proce
 
 # Running the macros in Klipper batch mode
 
-Keep the Klipper checkout, virtual environment, printer configurations, G-code inputs and serial outputs below one scratch folder. Do not copy any of them into the repository.
+Keep the Klipper checkout, virtual environment and generated serial files below one scratch folder. The checked-in fixtures in this directory are the repeatable test entry point. They include Cartesian, CoreXY and Delta configurations, G-code inputs and the output checker. Generated files never belong in the repository.
 
-1. Clone Klipper into the scratch folder and create its virtual environment.
+1. Clone Klipper into a scratch folder and create its virtual environment.
 
    ```sh
    scratch=/tmp/tiller-klipper-batch
@@ -31,20 +31,25 @@ Keep the Klipper checkout, virtual environment, printer configurations, G-code i
 
    The dictionary is `$scratch/klipper/out/klipper.dict`.
 
-3. Give Klippy a complete printer configuration for the geometry under test. It needs a `[mcu]`, `[printer]`, the geometry's steppers, an `[extruder]`, `[bed_mesh]`, `[probe]`, `[pause_resume]`, `[virtual_sdcard]`, `[display_status]`, `[exclude_object]`, and includes for both Tiller macro files. Use `gpiochip0/gpioN` for Linux-process pins and `analog0` for a thermistor pin. A delta configuration needs `delta_radius`, `arm_length`, `mesh_radius`, `mesh_origin`, and `round_probe_count`.
-
-4. Run each input with the dictionary and write a serial output file.
+3. Run all fixtures and decode every serial output with Klipper's `parsedump.py`.
 
    ```sh
-   "$scratch/venv/bin/python" "$scratch/klipper/klippy/klippy.py" \
-     "$scratch/cartesian.cfg" -i "$scratch/part.gcode" \
-     -o "$scratch/cartesian.serial" -d "$scratch/klipper/out/klipper.dict" \
-     > "$scratch/cartesian.log" 2>&1
-   "$scratch/venv/bin/python" "$scratch/klipper/klippy/parsedump.py" \
-     "$scratch/klipper/out/klipper.dict" "$scratch/cartesian.serial" \
-     > "$scratch/cartesian.txt"
+   python3 .claude/skills/klipper-batch/check_batch.py \
+     --klipper "$scratch/klipper" \
+     --dictionary "$scratch/klipper/out/klipper.dict" \
+     --python "$scratch/venv/bin/python" \
+     --output "$scratch/results"
    ```
 
-   Repeat with a CoreXY configuration and a delta configuration. Exercise a line purge, a blob purge, parking, mesh probing around labelled bounds, the whole-mesh fallback, timelapse parking, and the unhomed and paused refusals. Check the log for Klipper errors and the parsed output for moves, extrusion and the return to the saved position.
+   `cartesian.cfg`, `corexy.cfg` and `delta.cfg` include the repository macros and provide a Linux-process MCU, extruder, probe, mesh, pause, virtual SD and display sections. The inputs cover line and blob purging, parking, mesh probing around a labelled part, the whole-mesh fallback, timelapse parking, and unhomed and paused refusals.
 
-5. Klippy's file-output mode sets every heater's `can_extrude` true so it can emit extrusion commands. A batch run therefore cannot observe the cold-nozzle refusal. Keep that refusal covered by the model test and record it as untested by batch mode. Calls to `_TIMELAPSE_NEW_FRAME`, `HYPERLAPSE` and `TIMELAPSE_RENDER` also report an unregistered remote method unless a Klipper API client registers those methods. That log line is expected in an isolated batch run.
+4. The checker reads the Klipper log for `GET_POSITION`, probe coordinates and refusal messages. It reads the decoded MCU stream for step directions and counts. It asserts these results for every geometry.
+
+   - Cartesian and CoreXY line purge ends at `(70.765, 9.400, 2.800)` with `E=29.500`, then parks at `(5.600, 9.400, 2.800)`. Blob purge ends at `(73.581, 46.081, 4.686)` with `E=59.000`, then parks at `(73.581, 37.500, 2.800)`.
+   - Delta line purge ends at `(67.583, 9.400, 2.800)` with `E=29.500`, then parks at `(2.417, 9.400, 2.800)`. Blob purge ends at `(46.081, 6.419, 4.686)` with `E=59.000`, then parks at `(37.500, 6.419, 2.800)`.
+   - The decoded extruder steps equal 59.000 mm after the two 30 mm purges and their 0.5 mm retractions. Purge endpoints are inside the configured bed and outside the labelled 20 to 60 mm square.
+   - Labelled-part mesh probing uses 9 Cartesian or CoreXY points with bounds 15 to 65 mm and 5 Delta points within the corresponding 100 mm circular mesh. Whole-mesh fallback uses 25 Cartesian or CoreXY points and 13 Delta points.
+   - Timelapse parking restores `(20.000, 20.000, 200.000)` exactly before the follow-up relative move reaches `(30.000, 20.000, 200.000)`.
+   - Unhomed refusals emit no MCU steps. Paused refusals emit only the homing steps and no additional motion, while purge, park and mesh each report their refusal.
+
+5. Klippy's file-output mode sets every heater's `can_extrude` true so it can emit extrusion commands. A batch run therefore cannot observe the cold-nozzle refusal. Keep that refusal covered by the model test. Calls to `_TIMELAPSE_NEW_FRAME`, `HYPERLAPSE` and `TIMELAPSE_RENDER` also report an unregistered remote method unless a Klipper API client registers those methods. That log line is expected in an isolated batch run. A Delta timelapse case at the homed Z height is also not meaningful because homing places the nozzle at the top of the Delta's coordinate range, so the fixture lowers it before taking the frame.
