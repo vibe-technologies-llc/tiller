@@ -9,12 +9,11 @@ import Testing
 
 enum BenchFault: Error {
     case programsUnknown
-    case noPort
 }
 
 @MainActor
 final class Bench {
-    let address: String
+    private(set) var address: String
     let folder: URL
 
     private static let untilTheTestIsOver = """
@@ -36,14 +35,12 @@ final class Bench {
         let folder = try aFolderOfItsOwn()
         let gcodes = folder.appendingPathComponent("data/gcodes")
         let configuration = folder.appendingPathComponent("tiller.toml")
-        let port = try aFreePort()
-
         try FileManager.default.createDirectory(at: gcodes, withIntermediateDirectories: true)
         try Data(
             """
             [server]
             address = "127.0.0.1"
-            port = \(port)
+            port = 0
             announce = false
 
             [klippy]
@@ -62,7 +59,7 @@ final class Bench {
         ).write(to: configuration)
 
         self.folder = folder
-        address = "127.0.0.1:\(port)"
+        address = ""
 
         programs.executableURL = URL(fileURLWithPath: "/bin/sh")
         programs.arguments = ["-c", Self.untilTheTestIsOver, "sh", built, folder.path]
@@ -70,6 +67,12 @@ final class Bench {
         programs.standardOutput = FileHandle.nullDevice
         programs.standardError = FileHandle.nullDevice
         try programs.run()
+
+        try await until("tillerd to choose a port", seen: { self.whatIsSeen() }) {
+            self.addressFromTheLog() != nil
+        }
+
+        address = try #require(addressFromTheLog())
 
         let server = try #require(URL(string: "http://\(address)/server/info"))
 
@@ -113,6 +116,30 @@ final class Bench {
         return desk
     }
 
+    private func whatIsSeen() -> String {
+        let said = (try? String(contentsOf: folder.appendingPathComponent("said"), encoding: .utf8)) ?? ""
+
+        return """
+            the app: no line
+            the programs: \(programs.isRunning ? "running" : "ended with \(programs.terminationStatus)")
+            the server: no address
+            the programs said: \(said)
+            """
+    }
+
+    private func addressFromTheLog() -> String? {
+        let said = (try? String(contentsOf: folder.appendingPathComponent("said"), encoding: .utf8)) ?? ""
+
+        return said
+            .split(whereSeparator: \.isNewline)
+            .compactMap { line in
+                line.split(separator: " ")
+                    .first(where: { $0.hasPrefix("address=") })
+                    .map { String($0.dropFirst("address=".count)) }
+            }
+            .last
+    }
+
     private func whatIsSeen(by desk: Desk) -> String {
         let server = URL(string: "http://\(address)/server/info").flatMap { try? Data(contentsOf: $0) }
         let answer = server.map { String(decoding: $0, as: UTF8.self) } ?? "no answer"
@@ -131,25 +158,4 @@ final class Bench {
         programs.waitUntilExit()
         try? FileManager.default.removeItem(at: folder)
     }
-}
-
-private func aFreePort() throws -> UInt16 {
-    let socket = socket(AF_INET, Int32(SOCK_STREAM.rawValue), 0)
-    var address = sockaddr_in()
-    var length = socklen_t(MemoryLayout<sockaddr_in>.size)
-
-    defer { close(socket) }
-
-    address.sin_family = sa_family_t(AF_INET)
-    address.sin_addr.s_addr = inet_addr("127.0.0.1")
-
-    let isBound = withUnsafeMutablePointer(to: &address) { address in
-        address.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-            bind(socket, $0, length) == 0 && getsockname(socket, $0, &length) == 0
-        }
-    }
-
-    guard isBound else { throw BenchFault.noPort }
-
-    return UInt16(bigEndian: address.sin_port)
 }

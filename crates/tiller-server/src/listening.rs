@@ -30,8 +30,17 @@ impl ListeningAddress {
     }
 
     pub async fn listen(self) -> Result<(TcpListener, SocketAddr), ServerError> {
-        self.listen_by(async |address| TcpListener::bind(address).await)
-            .await
+        let (listener, _) = self
+            .listen_by(async |address| TcpListener::bind(address).await)
+            .await?;
+        let address = listener
+            .local_addr()
+            .map_err(|source| ServerError::Listen {
+                address: self.asked,
+                source,
+            })?;
+
+        Ok((listener, address))
     }
 
     async fn listen_by<T>(
@@ -155,5 +164,15 @@ mod tests {
             Err(ServerError::Listen { address: refused, .. }) if refused == address(EVERY_ADDRESS)
         ));
         assert_eq!(tried, [address(EVERY_ADDRESS)]);
+    }
+
+    #[tokio::test]
+    async fn a_zero_port_reports_the_port_the_listener_received() {
+        let wanted = configured("[server]\naddress = \"127.0.0.1\"\nport = 0\n");
+
+        let (listener, listening) = wanted.listen().await.unwrap();
+
+        assert_ne!(listening.port(), 0);
+        assert_eq!(listener.local_addr().unwrap(), listening);
     }
 }

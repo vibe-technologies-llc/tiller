@@ -268,9 +268,14 @@ async fn listen(
         let _ = timeout(PATIENCE_WITH_EARLIER_USE, earlier.wait()).await;
     }
 
-    let app = App::new(file, log)?;
-
     let (listener, address) = wanted.listen().await?;
+
+    let mut file = file;
+
+    file.config.server.address = address.ip();
+    file.config.server.port = address.port();
+
+    let app = App::new(file, log)?;
 
     tracing::info!(%address, "listening");
 
