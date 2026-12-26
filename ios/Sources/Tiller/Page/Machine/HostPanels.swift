@@ -112,8 +112,6 @@ struct LogsPanel: View {
     let logs: ShownLogs
     let line: Line
 
-    @Environment(\.openURL) private var openURL
-
     var body: some View {
         Panel(title: "Logs") {
             if let blank = logs.blank {
@@ -129,7 +127,15 @@ struct LogsPanel: View {
 
                     Spacer(minLength: 0)
 
-                    PressButton(label: "Open", spoken: "Open \(log.name) in the browser") { open(log) }
+                    if let file = line.logs.file, line.logs.name == log.name {
+                        ShareLink(item: file, subject: Text(log.name)) {
+                            Text("Open")
+                                .frame(minWidth: 44, minHeight: 44)
+                        }
+                        .accessibilityLabel("Open \(log.name)")
+                    } else {
+                        PressButton(label: "Open", spoken: "Open \(log.name)") { line.logs.open(log) }
+                    }
                 }
             }
 
@@ -141,13 +147,15 @@ struct LogsPanel: View {
                 Quiet(free)
             }
 
-            Deeds(buttons: [logs.rollOver], presses: line.presses)
-        }
-    }
+            if line.logs.isOpening {
+                Quiet("Opening the log")
+            }
 
-    private func open(_ log: ShownLog) {
-        if let address = URL(string: line.printer.urlOf(place: ShownAddress(address: log.fetch, isAtThePrinter: true))) {
-            openURL(address)
+            if let trouble = line.logs.trouble {
+                Quiet(trouble)
+            }
+
+            Deeds(buttons: [logs.rollOver], presses: line.presses)
         }
     }
 }

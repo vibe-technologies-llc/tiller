@@ -183,6 +183,34 @@ struct SignInTests {
         #expect(!FileManager.default.fileExists(atPath: file.path))
     }
 
+    @Test func `a log of a protected printer is fetched by the app`() async throws {
+        let bench = try await Bench(forcingLogins: true, logContents: "the protected log")
+
+        try await bench.addUser(user, password: password)
+
+        defer { bench.end() }
+
+        let desk = Desk(folder: bench.folder.appendingPathComponent("phone"), credentials: MemoryCredentialStore())
+
+        _ = try await signedIn(desk, at: bench)
+
+        let line = try #require(desk.line)
+
+        line.ask { $0.readMachine() }
+
+        try await until("the log") { line.showing.machine.logs?.rows.isEmpty == false }
+
+        let log = try #require(line.showing.machine.logs?.rows.first)
+
+        line.logs.open(log)
+
+        try await until("the fetched log") { line.logs.file != nil }
+
+        let file = try #require(line.logs.file)
+
+        #expect(try Data(contentsOf: file) == Data("the protected log".utf8))
+    }
+
     @Test func `a file of a protected printer is seen in the viewer`() async throws {
         let bench = try await locked()
 

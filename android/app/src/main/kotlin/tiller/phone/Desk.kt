@@ -27,6 +27,7 @@ import uniffi.tiller_mobile.keptSignInWords
 
 private const val PRINTERS = "printers.json"
 private const val FILMS = "films"
+private const val LOGS = "logs"
 private const val G_CODES = "gcodes"
 
 private fun oneThread(name: String) = Executors.newSingleThreadExecutor { work -> Thread(work, name) }
@@ -39,6 +40,7 @@ class Desk(context: Context, main: Executor) {
     private val hands = Hands(main)
     private val store = PrinterStore(File(context.filesDir, PRINTERS))
     private val films = FilmReel(File(context.cacheDir, FILMS), oneThread("films"), main)
+    private val logs = File(context.cacheDir, LOGS)
     private val documents = Documents(context.applicationContext.contentResolver)
     private val credentials = CredentialStore(context)
     private val signInWords = keptSignInWords()
@@ -271,7 +273,7 @@ class Desk(context: Context, main: Executor) {
         isOpening = false
 
         try {
-            val opened = Line(printer, hands, films, documents, ::hear, read.credential)
+            val opened = Line(printer, hands, films, documents, logs, ::hear, read.credential)
 
             if (opened.keptCredentialWasRejected) {
                 forgetCredential(printer.id)

@@ -29,13 +29,19 @@ final class Bench {
     private let programs = Process()
     private let isUnderWay = Pipe()
 
-    init(forcingLogins: Bool = false) async throws {
+    init(forcingLogins: Bool = false, logContents: String? = nil) async throws {
         guard let built = ProcessInfo.processInfo.environment["TILLER_PROGRAMS"] else { throw BenchFault.programsUnknown }
 
         let folder = try aFolderOfItsOwn()
         let gcodes = folder.appendingPathComponent("data/gcodes")
         let configuration = folder.appendingPathComponent("tiller.toml")
         try FileManager.default.createDirectory(at: gcodes, withIntermediateDirectories: true)
+
+        if let logContents {
+            let logs = folder.appendingPathComponent("data/logs")
+            try FileManager.default.createDirectory(at: logs, withIntermediateDirectories: true)
+            try Data(logContents.utf8).write(to: logs.appendingPathComponent("klippy.log"))
+        }
         try Data(
             """
             [server]

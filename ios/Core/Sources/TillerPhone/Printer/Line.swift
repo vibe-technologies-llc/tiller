@@ -10,6 +10,7 @@ public final class Line {
     public let presses: Presses
     public let pictures: PictureSource
     public let viewing: Viewing
+    public let logs: LogSource
 
     public private(set) var troubleOfConnecting: String?
     public internal(set) var troubleOfSignIn: String?
@@ -65,6 +66,7 @@ public final class Line {
             addressOfPrinter: { wire.held.urlForPicture(place: $0) }
         )
         viewing = Viewing(wire, authority: saved.authority, pictures: pictures)
+        logs = LogSource(pictures: pictures)
 
         presses.afterwards = { [weak self] in self?.showing.readWhatIsPressed() }
         handOver.read = { [weak self] in self?.hear($0) }
@@ -156,6 +158,7 @@ public final class Line {
     func leave() {
         handOver.read = { _ in }
         viewing.close()
+        logs.close()
         pictures.close()
         disconnect { [pressing] in pressing.finish() }
     }

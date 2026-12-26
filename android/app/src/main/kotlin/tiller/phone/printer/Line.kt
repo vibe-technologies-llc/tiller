@@ -13,6 +13,7 @@ import java.util.concurrent.TimeUnit
 import tiller.phone.file.Documents
 import tiller.phone.file.Transfers
 import tiller.phone.film.FilmReel
+import tiller.phone.log.LogReel
 import tiller.phone.picture.Pictures
 import tiller.phone.store.SavedPrinter
 import tiller.phone.viewer.ToolpathReel
@@ -41,6 +42,7 @@ class Line(
     private val hands: Hands,
     val films: FilmReel,
     documents: Documents,
+    logsFolder: java.io.File,
     private val told: (Line, PrinterArea) -> Unit,
     keptCredential: String? = null,
 ) {
@@ -62,6 +64,7 @@ class Line(
     val presses: Presses = Presses(inOrder, hands.main, printer::press, { printer.offer(it).question }) { showNow() }
     val pictures = Pictures(printer::urlOf, printer::urlForPicture, saved.authority)
     val transfers = Transfers(printer.transfers(), documents, hands.main, saved.authority, printer::urlToCarry)
+    val logs = LogReel(logsFolder, Executors.newSingleThreadExecutor { work -> Thread(work, "logs") }, hands.main, pictures)
     val forms = Forms { form -> ask(form::close) }
     private val toolpaths = ToolpathReel(Executors.newCachedThreadPool { work -> Thread(work, "toolpaths") })
 
@@ -108,6 +111,7 @@ class Line(
         handOver.close()
         films.drop()
         transfers.leave()
+        logs.close()
         forms.dropAll()
         hands.keeping.execute {
             disconnectOnceStopped()
