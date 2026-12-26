@@ -1,7 +1,9 @@
 package tiller.phone.shell
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NavigationTest {
@@ -22,5 +24,14 @@ class NavigationTest {
         val inTheBar = PageHere.entries.filter(PageHere::isInTheBar).map(PageHere::slug)
 
         assertEquals(listOf("dashboard", "files", "console", "cameras"), inTheBar)
+    }
+
+    @Test
+    fun `notices stand above while typing and always on the console`() {
+        assertTrue(areNoticesAbove(isTyping = true, isAtThePrinters = false, page = PageHere.DASHBOARD))
+        assertTrue(areNoticesAbove(isTyping = true, isAtThePrinters = true, page = PageHere.DASHBOARD))
+        assertTrue(areNoticesAbove(isTyping = false, isAtThePrinters = false, page = PageHere.CONSOLE))
+        assertFalse(areNoticesAbove(isTyping = false, isAtThePrinters = true, page = PageHere.CONSOLE))
+        assertFalse(areNoticesAbove(isTyping = false, isAtThePrinters = false, page = PageHere.DASHBOARD))
     }
 }

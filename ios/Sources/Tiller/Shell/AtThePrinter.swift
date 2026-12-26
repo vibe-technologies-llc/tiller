@@ -30,9 +30,11 @@ struct AtThePrinter: View {
                     Banner(line: line, mostHeight: room.size.height * 0.4)
 
                     PageAndNavigation(isNavigationBeside: isWide) {
-                        pageNow(isWide: isWide)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .overlay(alignment: .bottom) { Notices(line: line) }
+                        PageWithNotices(areNoticesAbove: isTyping || (!isAtThePrinters && page == .console)) {
+                            pageNow(isWide: isWide)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            Notices(line: line, isCramped: room.size.height < Self.cramped)
+                        }
 
                         if !isAtThePrinters && (isWide || !isTyping) {
                             Navigation(page: $page, isBeside: isWide, line: line)

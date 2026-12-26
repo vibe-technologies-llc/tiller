@@ -4,6 +4,7 @@ import TillerPhone
 
 struct ConsolePage: View {
     private static let cramped: CGFloat = 240
+    private static let roomForLines: CGFloat = 96
     private static let roomForOneLine: CGFloat = 480
 
     let line: Line
@@ -15,19 +16,23 @@ struct ConsolePage: View {
 
         GeometryReader { room in
             let isCramped = room.size.height < Self.cramped
+            let hasRoomForLines = room.size.height >= Self.roomForLines
             let isInTheLine = isCramped && room.size.width >= Self.roomForOneLine
 
-            VStack(spacing: isCramped ? 4 : 8) {
+            VStack(spacing: hasRoomForLines ? (isCramped ? 4 : 8) : 0) {
                 if !isCramped {
                     FiltersButton(console: console) { isFiltering = true }
                         .frame(maxWidth: .infinity, alignment: .trailing)
                 }
 
                 LinesPanel(console: console)
+                    .frame(height: hasRoomForLines ? nil : 0)
+                    .opacity(hasRoomForLines ? 1 : 0)
 
                 CommandLine(line: line, refused: console.refused, isCramped: isCramped, isInTheLine: isInTheLine)
             }
-            .padding(isCramped ? 4 : 12)
+            .padding(.horizontal, isCramped ? 4 : 12)
+            .padding(.vertical, hasRoomForLines ? (isCramped ? 4 : 12) : 0)
         }
         .sheetBelowTheHeader(console.filtersTitle, isShown: isFiltering, onDismiss: { isFiltering = false }) {
             FilterSwitches(line: line, filters: console.filters)

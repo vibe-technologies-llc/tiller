@@ -22,7 +22,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -104,13 +103,14 @@ private fun AtThePrinter(
 
     BoxWithConstraints {
         val isLow = maxHeight < LOW
+        val isCramped = maxHeight < CRAMPED
         val isWide = maxWidth >= WIDE
         val roomForTheBanner = maxHeight * MOST_FOR_THE_BANNER
         val roomForHeaters = maxHeight * MOST_FOR_HEATERS
 
         val shape =
             when {
-                isTyping && maxHeight < CRAMPED -> HeaderShape.ONLY_THE_STOP
+                isTyping && isCramped -> HeaderShape.ONLY_THE_STOP
                 isLow || isWide -> HeaderShape.LOW
                 else -> HeaderShape.TALL
             }
@@ -130,7 +130,11 @@ private fun AtThePrinter(
                                 SideNavigation(page, openPage) { isChoosingAPage = true }
                             }
 
-                            Box(Modifier.weight(1f)) {
+                            PageWithNotices(
+                                areNoticesAbove(isTyping, isAtThePrinters, page),
+                                Modifier.weight(1f),
+                                { Notices(line, isCramped = isCramped) },
+                            ) {
                                 pages.SaveableStateProvider(if (isAtThePrinters) "printers" else page.slug) {
                                     if (isAtThePrinters) {
                                         PrintersPage(desk) { onPrinters(false) }
@@ -138,8 +142,6 @@ private fun AtThePrinter(
                                         OpenPage(page, line, desk, isWide)
                                     }
                                 }
-
-                                Notices(line, Modifier.align(Alignment.BottomCenter))
                             }
                         }
 

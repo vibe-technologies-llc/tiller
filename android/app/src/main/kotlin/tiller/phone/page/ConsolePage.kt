@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -75,6 +76,7 @@ import uniffi.tiller_mobile.ShownKind
 import uniffi.tiller_mobile.ShownLine
 
 private val CRAMPED = 240.dp
+private val ROOM_FOR_LINES = 96.dp
 private val ROOM_FOR_ONE_LINE = 480.dp
 
 @Composable
@@ -89,16 +91,26 @@ fun ConsolePage(line: Line) {
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val isCramped = maxHeight < CRAMPED
+        val hasRoomForLines = maxHeight >= ROOM_FOR_LINES
         val isInTheLine = isCramped && maxWidth >= ROOM_FOR_ONE_LINE
         val gap = if (isCramped) 4.dp else 8.dp
+        val verticalPadding =
+            when {
+                !hasRoomForLines -> 0.dp
+                isCramped -> 4.dp
+                else -> 12.dp
+            }
 
-        Column(Modifier.fillMaxSize().padding(if (isCramped) 4.dp else 12.dp), Arrangement.spacedBy(gap)) {
+        Column(
+            Modifier.fillMaxSize().padding(horizontal = if (isCramped) 4.dp else 12.dp, vertical = verticalPadding),
+            Arrangement.spacedBy(if (hasRoomForLines) gap else 0.dp),
+        ) {
             if (!isCramped) {
                 FiltersButton(console, Modifier.align(Alignment.End)) { isFiltering = true }
             }
 
             Surface(
-                Modifier.weight(1f).fillMaxWidth(),
+                if (hasRoomForLines) Modifier.weight(1f).fillMaxWidth() else Modifier.height(0.dp),
                 shape = MaterialTheme.shapes.medium,
                 color = paint.panel,
                 contentColor = paint.text,

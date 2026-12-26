@@ -7,10 +7,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -24,18 +27,36 @@ import tiller.phone.part.Quiet
 import tiller.phone.printer.Line
 import tiller.phone.theme.LocalPaint
 
+fun areNoticesAbove(isTyping: Boolean, isAtThePrinters: Boolean, page: PageHere) =
+    isTyping || (!isAtThePrinters && page == PageHere.CONSOLE)
+
 @Composable
-fun Notices(line: Line, modifier: Modifier = Modifier) {
-    Column(modifier.padding(12.dp), Arrangement.spacedBy(8.dp)) {
-        line.presses.trouble?.let { Notice(it, null, line.presses::forgetTheTrouble) }
-        line.showing.notices.forEach { notice ->
-            Notice(notice.title, notice.words) { line.ask { line.printer.dismiss(notice.id) } }
+fun Notices(line: Line, modifier: Modifier = Modifier, isCramped: Boolean = false) {
+    val trouble = line.presses.trouble
+    val notices = line.showing.notices
+
+    if (trouble == null && notices.isEmpty()) {
+        return
+    }
+
+    Column(
+        modifier
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 12.dp, vertical = if (isCramped) 2.dp else 8.dp),
+        Arrangement.spacedBy(if (isCramped) 4.dp else 8.dp),
+        Alignment.CenterHorizontally,
+    ) {
+        trouble?.let { Notice(it, null, isCramped, line.presses::forgetTheTrouble) }
+        notices.forEach { notice ->
+            key(notice.id) {
+                Notice(notice.title, notice.words, isCramped) { line.ask { line.printer.dismiss(notice.id) } }
+            }
         }
     }
 }
 
 @Composable
-fun Notice(title: String, words: String?, onDismiss: () -> Unit) {
+fun Notice(title: String, words: String?, isCramped: Boolean = false, onDismiss: () -> Unit) {
     val paint = LocalPaint.current
 
     Surface(
@@ -45,8 +66,8 @@ fun Notice(title: String, words: String?, onDismiss: () -> Unit) {
         contentColor = paint.text,
         border = BorderStroke(1.dp, paint.border),
     ) {
-        Row(Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
+        Row(Modifier.padding(start = 16.dp), verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f).padding(vertical = if (isCramped) 4.dp else 10.dp)) {
                 Text(title, style = MaterialTheme.typography.titleSmall)
                 words?.takeIf(String::isNotEmpty)?.let { Quiet(it) }
             }

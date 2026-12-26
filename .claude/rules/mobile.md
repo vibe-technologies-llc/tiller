@@ -38,6 +38,9 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
   foreground service may hold it, only while a print is on.
 - Controls are native to each phone. Targets are at least 44 points on iOS and 48 dp on Android, text
   follows the system's size.
+- **Notices stay clear of what is typed.** Usually they lie over the bottom of the page; while the keyboard is open,
+  and always on the console, they take room of their own at the top of the page below the header, never over the header
+  or the stop. Moving them keeps focus, typed text and a single announcement.
 
 # The boundary
 
