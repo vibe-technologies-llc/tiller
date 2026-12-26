@@ -268,23 +268,13 @@ async fn listen(
         let _ = timeout(PATIENCE_WITH_EARLIER_USE, earlier.wait()).await;
     }
 
-    let app = if file.config.server.port == 0 {
-        None
-    } else {
-        Some(App::new(file.clone(), log.clone())?)
-    };
-
     let (listener, address) = wanted.listen().await?;
 
-    let app = if let Some(app) = app {
-        app
-    } else {
-        let mut file = file;
+    let mut file = file;
 
-        file.config.server.port = address.port();
+    file.config.server.port = address.port();
 
-        App::new(file, log)?
-    };
+    let app = App::new(file, log)?;
 
     tracing::info!(%address, "listening");
 
