@@ -42,11 +42,16 @@ fn options(host: &str, port: u16) -> LinkOptions {
 }
 
 fn link_with_a_key(port: u16) -> (Link, Updates) {
-    let mut options = options("127.0.0.1", port);
+    Link::start(options("127.0.0.1", port)).unwrap()
+}
 
-    options.timing.longest_wait = Duration::from_secs(1);
+fn stranger_options(host: &str, port: u16) -> LinkOptions {
+    let mut options = options(host, port);
 
-    Link::start(options).unwrap()
+    options.timing.first_wait = NEVER;
+    options.timing.longest_wait = NEVER;
+
+    options
 }
 
 fn meets_a_stranger(link: &Link) -> bool {
@@ -63,17 +68,8 @@ async fn another_printer_at_the_only_address_gets_no_key_and_the_likeness_stays(
         .await
         .with_the_network_card(ANOTHER_CARD);
 
-    let mut link_options = options("127.0.0.1", server.port);
-
-    link_options.timing.longest_wait = NEVER;
-
     for host in ["127.0.0.1", "localhost"] {
-        link_options.address = format!("{host}:{}", server.port).parse().unwrap();
-
-        let (link, updates) = Link::start(link_options).unwrap();
-
-        link_options = options("127.0.0.1", server.port);
-        link_options.timing.longest_wait = NEVER;
+        let (link, updates) = Link::start(stranger_options(host, server.port)).unwrap();
 
         let mut stranger = server.accept().await;
 
@@ -84,8 +80,6 @@ async fn another_printer_at_the_only_address_gets_no_key_and_the_likeness_stays(
             link.emergency_stop(),
             Err(SessionError::NotConnected)
         ));
-
-        link.close();
 
         assert_eq!(
             stranger.methods_until_closed().await,
@@ -107,7 +101,12 @@ async fn the_right_printer_that_comes_back_is_followed_without_a_press() {
     let mut stranger = another.accept().await;
 
     stranger.answer_until("printer.info").await;
-    until(&link, &updates, meets_a_stranger).await;
+    until(&link, &updates, |link| {
+        link.standing()
+            .problem()
+            .is_some_and(|problem| problem.stranger().is_some())
+    })
+    .await;
     drop((stranger, another));
 
     let ours = PretendServer::start_at(&port).await;
@@ -163,11 +162,7 @@ async fn one_that_shows_itself_only_after_the_login_is_left_and_said_to_have_see
     let server = PretendServer::start()
         .await
         .with_the_network_card(ANOTHER_CARD);
-    let mut options = options("127.0.0.1", server.port);
-
-    options.timing.longest_wait = NEVER;
-
-    let (link, updates) = Link::start(options).unwrap();
+    let (link, updates) = Link::start(stranger_options("127.0.0.1", server.port)).unwrap();
 
     let mut stranger = server.accept().await;
 
