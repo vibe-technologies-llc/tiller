@@ -132,6 +132,7 @@ final class Bench {
 
         return said
             .split(whereSeparator: \.isNewline)
+            .filter { $0.contains("tillerd: listening ") }
             .compactMap { line in
                 line.split(separator: " ")
                     .first(where: { $0.hasPrefix("address=") })

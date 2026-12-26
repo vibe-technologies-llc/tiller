@@ -19,7 +19,13 @@ use tiller_machine::{Machine, Moment, NoKernel, NoServiceManager};
 use tiller_mobile::{PrinterArea, PrinterConnection, PrinterCredential, PrinterListener};
 use tiller_server::{App, Ended, Host, Limits, Registry, ServerError, WayOut, serve};
 use tiller_sim::{Arrival, Simulator};
-use tokio::{net::TcpListener, runtime::Runtime, sync::oneshot, task::JoinHandle, time::timeout};
+use tokio::{
+    net::{TcpListener, TcpSocket},
+    runtime::Runtime,
+    sync::oneshot,
+    task::JoinHandle,
+    time::timeout,
+};
 use tokio_rustls::rustls::RootCertStore;
 
 use crate::{ffmpeg::install_ffmpeg, services::Services};
@@ -39,6 +45,7 @@ pub struct Bench {
     pub services: Option<Services>,
     address: SocketAddr,
     server: Option<Server>,
+    _port_held_while_the_server_is_away: TcpSocket,
     kind: Kind,
     home: TempDir,
     runtime: Runtime,
@@ -60,7 +67,6 @@ pub enum Ffmpeg {
 }
 
 struct Server {
-    address: SocketAddr,
     stop: oneshot::Sender<()>,
     serving: JoinHandle<Result<Ended, ServerError>>,
 }
@@ -126,20 +132,26 @@ impl Bench {
             None => {}
         }
 
+        let port = TcpSocket::new_v4().unwrap();
+
+        port.set_reuseaddr(true).unwrap();
+        port.bind("127.0.0.1:0".parse().unwrap()).unwrap();
+
+        let address = port.local_addr().unwrap();
         let (klipper, server) = runtime.block_on(async {
             let klipper =
                 Simulator::start(home.path().join(KLIPPY), gcodes, Arrival::Ready).unwrap();
-            let server = Server::start(home.path(), "127.0.0.1:0".parse().unwrap(), kind).await;
+            let server = Server::start(home.path(), address, kind).await;
 
             (klipper, server)
         });
-        let address = server.address;
 
         Self {
             klipper,
             services,
             address,
             server: Some(server),
+            _port_held_while_the_server_is_away: port,
             kind,
             home,
             runtime,
@@ -297,7 +309,7 @@ impl Bench {
     }
 
     pub fn server_leaves(&mut self) {
-        let Server { stop, serving, .. } = self.server.take().unwrap();
+        let Server { stop, serving } = self.server.take().unwrap();
 
         stop.send(()).unwrap();
         self.runtime
@@ -356,12 +368,7 @@ impl Bench {
 
 impl Server {
     async fn start(home: &Path, address: SocketAddr, kind: Kind) -> Self {
-        let listener = TcpListener::bind(address).await.unwrap();
-        let address = listener.local_addr().unwrap();
         let mut config = Config::default();
-
-        config.server.address = address.ip();
-        config.server.port = address.port();
 
         config.files.data = Some(home.join("data"));
         config.files.klipper = Some(home.join("klipper"));
@@ -403,17 +410,14 @@ impl Server {
         })
         .await
         .unwrap();
-        let (stop, stopped) = oneshot::channel();
+        let listener = TcpListener::bind(address).await.unwrap();
 
+        let (stop, stopped) = oneshot::channel();
         let serving = tokio::spawn(serve(app, listener, async {
             let _asked_or_dropped = stopped.await;
         }));
 
-        Self {
-            address,
-            stop,
-            serving,
-        }
+        Self { stop, serving }
     }
 }
 
