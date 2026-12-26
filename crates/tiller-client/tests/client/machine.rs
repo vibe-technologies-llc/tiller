@@ -604,6 +604,32 @@ fn a_device_is_switched_and_shown_as_it_is_now_whoever_switched_it() {
 }
 
 #[test]
+fn a_device_is_turned_over_when_its_state_is_known_and_offered_both_ways_when_not() {
+    let both = [true, false];
+    let cases: [(&str, &[bool]); 6] = [
+        ("on", &[false]),
+        ("off", &[true]),
+        ("init", &both),
+        ("error", &both),
+        ("device_not_found", &both),
+        ("asleep", &both),
+    ];
+
+    for (status, turns) in cases {
+        let bench = Bench {
+            power: json!([device("lamp", status, false)]),
+            ..Bench::new()
+        }
+        .open();
+
+        let offered = bench.power("lamp").offered();
+        let expected: Vec<_> = turns.iter().map(|is_on| switch("lamp", *is_on)).collect();
+
+        assert_eq!(offered, expected, "{status}");
+    }
+}
+
+#[test]
 fn a_device_that_does_not_answer_says_so_and_may_be_switched_either_way() {
     let bench = Bench::new().open();
 

@@ -68,7 +68,7 @@ pub struct ShownPowerDevice {
     pub tone: ShownTone,
     pub trouble: Option<String>,
     pub afterwards: Option<String>,
-    pub switch: Option<ShownButton>,
+    pub buttons: Vec<ShownButton>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
@@ -304,10 +304,14 @@ impl ShownService {
 
 impl ShownPowerDevice {
     fn of(view: &View, row: PowerRow) -> Self {
-        let switch = row.next().map(|deed| view.button(deed.action()));
+        let buttons = row
+            .offered()
+            .into_iter()
+            .map(|deed| view.button(deed.action()))
+            .collect();
 
         Self {
-            switch,
+            buttons,
             name: row.name,
             about: row.about,
             is_on: row.is_on,

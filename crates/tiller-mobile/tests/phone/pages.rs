@@ -486,3 +486,34 @@ fn every_page_has_a_snapshot() {
         }
     }
 }
+
+#[test]
+fn a_power_device_that_does_not_answer_can_be_switched_either_way() {
+    let bench = Bench::of(Kind {
+        has_a_silent_plug: true,
+        ..Kind::default()
+    });
+    let phone = Phone::connected(&bench);
+    let printer = &phone.printer;
+
+    printer.read_machine();
+    phone.sees_in_time(&bench, "the silent plug", |printer| {
+        printer
+            .machine()
+            .power
+            .is_some_and(|devices| devices[0].trouble.is_some())
+    });
+
+    let plug = printer.machine().power.unwrap().remove(0);
+    let labels: Vec<_> = plug.buttons.iter().map(|button| &button.label).collect();
+
+    assert_eq!(plug.is_on, None);
+    assert_eq!(labels, ["Switch plug on", "Switch plug off"]);
+    assert!(plug.buttons.iter().all(|button| button.refused.is_none()));
+
+    let on = printer.press(plug.buttons[0].action.clone(), None).unwrap();
+    let off = printer.press(plug.buttons[1].action.clone(), None).unwrap();
+
+    assert_eq!(on, Pressed::Sent);
+    assert!(matches!(off, Pressed::Asks { question } if question.title == "Switch plug off?"));
+}

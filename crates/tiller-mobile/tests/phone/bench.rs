@@ -11,7 +11,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use serde_json::Value;
+use serde_json::{Value, json};
 use tempfile::TempDir;
 use tiller_camera::Priority;
 use tiller_config::Config;
@@ -32,6 +32,7 @@ use crate::{ffmpeg::install_ffmpeg, services::Services};
 
 pub const PATIENCE: Duration = Duration::from_secs(8);
 
+const NOBODY_LISTENS: &str = "127.0.0.1:1";
 const KLIPPY: &str = "klippy.sock";
 const COMPUTER: &str = "computer";
 const PROGRAMS: &str = "programs";
@@ -54,6 +55,7 @@ pub struct Bench {
 pub struct Kind {
     pub forces_logins: bool,
     pub has_a_computer: bool,
+    pub has_a_silent_plug: bool,
     pub services_at: Option<SocketAddr>,
     pub ffmpeg: Option<Ffmpeg>,
 }
@@ -376,6 +378,14 @@ impl Server {
         if kind.has_a_computer {
             config.cameras.programs = Some(home.join(PROGRAMS));
             config.updates.system_packages = false;
+        }
+
+        if kind.has_a_silent_plug {
+            let plug = json!({"type": "tasmota", "address": NOBODY_LISTENS});
+
+            config
+                .power
+                .insert("plug".to_owned(), serde_json::from_value(plug).unwrap());
         }
 
         let mut limits = Limits::default();

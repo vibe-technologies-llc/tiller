@@ -47,6 +47,13 @@ impl PowerRow {
         self.is_on.map(|is_on| self.switching(!is_on))
     }
 
+    pub fn offered(&self) -> Vec<MachineDeed> {
+        self.next().map_or_else(
+            || [true, false].map(|is_on| self.switching(is_on)).into(),
+            |next| vec![next],
+        )
+    }
+
     fn of(session: &Session, device: &PowerDevice) -> Self {
         let is_old = matches!(session.phase(), Phase::Offline | Phase::Refused);
 

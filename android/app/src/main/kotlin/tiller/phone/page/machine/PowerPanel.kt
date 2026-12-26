@@ -35,7 +35,7 @@ fun PowerPanel(devices: List<ShownPowerDevice>, line: Line) {
     devices.find { it.name == openName }?.let { device ->
         Sheet(device.name, { openName = null }) {
             Device(device, isNamed = false)
-            device.switch?.let { button -> SheetButton(button, line.presses, { openName = null }) }
+            device.buttons.forEach { SheetButton(it, line.presses, { openName = null }) }
         }
     }
 }

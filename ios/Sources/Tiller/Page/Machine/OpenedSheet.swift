@@ -31,7 +31,7 @@ struct OpenedSheet: View {
                 Quiet(afterwards)
             }
 
-            Deeds(buttons: [device.switch].compactMap(\.self), presses: presses)
+            Deeds(buttons: device.buttons, presses: presses)
 
         case .program(let program):
             AboutProgram(program: program, presses: presses)
