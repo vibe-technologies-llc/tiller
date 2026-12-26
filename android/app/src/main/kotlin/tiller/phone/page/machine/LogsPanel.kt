@@ -37,6 +37,7 @@ fun LogsPanel(logs: ShownLogs, line: Line) {
     LaunchedEffect(result) {
         if (result is LogResult.Ready) {
             share(context, result.file)
+            line.logs.shared()
         }
     }
 
@@ -44,8 +45,8 @@ fun LogsPanel(logs: ShownLogs, line: Line) {
         logs.free?.let { Quiet(it) }
         logs.blank?.let { Quiet(it) }
         when (result) {
-            LogResult.Fetching -> Quiet("Opening the log")
-            is LogResult.Failed -> Quiet(result.words)
+            LogResult.Fetching -> Quiet(stringResource(R.string.opening_log))
+            LogResult.Failed -> Quiet(stringResource(R.string.log_not_fetched))
             is LogResult.Ready, null -> Unit
         }
 
@@ -91,6 +92,6 @@ private fun share(context: Context, file: java.io.File) {
     try {
         context.startActivity(Intent.createChooser(intent, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (_: ActivityNotFoundException) {
-        Toast.makeText(context, "The log could not be opened.", Toast.LENGTH_LONG).show()
+        Toast.makeText(context, R.string.log_not_opened, Toast.LENGTH_LONG).show()
     }
 }

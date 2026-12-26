@@ -82,6 +82,9 @@
     <string name="endstops">Endstops</string>
     <string name="load">Load</string>
     <string name="logs">Logs</string>
+    <string name="opening_log">Opening the log</string>
+    <string name="log_not_fetched">The log could not be fetched from the printer.</string>
+    <string name="log_not_opened">The log could not be opened.</string>
     <string name="no_endstop">Klipper knows of no endstop.</string>
     <string name="no_service">The server manages no services of this computer.</string>
     <string name="power_devices">Power devices</string>

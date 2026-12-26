@@ -14,10 +14,8 @@ sealed interface LogResult {
 
     data class Ready(val file: File) : LogResult
 
-    data class Failed(val words: String) : LogResult
+    data object Failed : LogResult
 }
-
-private const val FAILURE = "The log could not be fetched from the printer."
 
 class LogReel(
     private val folder: File,
@@ -37,24 +35,28 @@ class LogReel(
         work.execute {
             folder.mkdirs()
             val file = File(folder, "log-$mine.log")
-            val words = try {
+            val isFetched = try {
                 fetchLog(address, file)
-                null
+                true
             } catch (_: IOException) {
                 file.delete()
-                FAILURE
+                false
             }
 
             main.execute {
                 if (mine != turn) {
                     file.delete()
-                } else if (words == null) {
+                } else if (isFetched) {
                     result = LogResult.Ready(file)
                 } else {
-                    result = LogResult.Failed(words)
+                    result = LogResult.Failed
                 }
             }
         }
+    }
+
+    fun shared() {
+        result = null
     }
 
     fun drop() {
@@ -82,7 +84,7 @@ class LogReel(
         }
 
         if (fetched != true) {
-            throw IOException(FAILURE)
+            throw IOException()
         }
     }
 }

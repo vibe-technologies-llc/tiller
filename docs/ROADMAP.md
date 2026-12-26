@@ -155,8 +155,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 
 ## Host and safety
 
-- **[S] The log in the browser at a protected printer.** On both phones "Open" leads to a 401, since no token goes into a browser's history. **Done when** the
-  app fetches the log itself and hands it on, or says why it cannot be opened.
 - **[M] Home and away on the phones.** `tiller-link` keeps both addresses, changes over and renews, and
   `tiller-client` words it. The phones' boundary takes one address and no pass: it needs both, `PassNews`, a landing by
   the app's own link instead of a loopback port, and the system's word that the network changed. **Done when** a simulated printer is
