@@ -32,8 +32,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[S] Metadata and thumbnails out of a slicer's own window.** OrcaSlicer, PrusaSlicer, SuperSlicer, BambuStudio, CuraEngine and Kiri:Moto have been read as run from
   the command line, which draws no thumbnail. Simplify3D, ideaMaker and IceSL want a payment or a licence accepted. **Done when**, with files the owner has or
   makes, each gives what Moonraker gives, thumbnails too, or a rule says why not.
-- **[S] Tests that fail now and then on a busy machine.** Two in `tests/phone/transfers.rs` and a spool test in `rows.rs` of `tiller-mobile`, and two of
-  `another_printer`. **Done when** the cause of each is known and 200 runs under load pass.
 - **[S] The time-lapse of the real ffmpeg on a starved machine.** `a_print_filmed_by_the_real_ffmpeg_plays_in_a_browser`
   runs at the usual priority, and beside 6 busy processes a core with other builds on top (load 45 to 60 on 16 cores) 3 of
   94 runs still ran into its 20 s wait for an event or nextest's 30 s. **Done when** it passes 50 times in a row beside 6 busy
