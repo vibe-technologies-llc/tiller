@@ -114,8 +114,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   follows a print at home, and the stop is reached with the keyboard open and with TalkBack.
 - **[S] Android's untried corners.** The picker for a certificate authority and two printers at once are built and have never been pressed. **Done when** each
   has been in the emulator.
-- **[S] A power device in an unknown state on the phones.** `ShownPowerDevice::switch` is empty then, so nobody can switch it from a phone, while
-  the website offers on and off. **Done when** both apps offer both, each with its question.
 - **[S] Large type on Android.** At font scale 2.0 "Remove" on the Printers page is squeezed to one letter and the temperature of the bed is cut off in the header.
   **Done when** both are read whole at that scale, upright and sideways.
 - **[S] A test of the iOS app that once never saw a ready printer.** "The machine is read…" waited 20 seconds for "Ready" once, beside other work on the
