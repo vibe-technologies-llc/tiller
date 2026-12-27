@@ -32,7 +32,7 @@ tiller-macros.path = "../crates/tiller-macros"
 tiller-protocol.path = "../crates/tiller-protocol"
 tiller-server.path = "../crates/tiller-server"
 tiller-theme.path = "../crates/tiller-theme"
-tokio = { version = "1.55.0", default-features = false, features = ["test-util"] }
+tokio = { version = "1.55.1", default-features = false, features = ["test-util"] }
 tower-service = "0.3.3"
 zip = { version = "9.10.1", default-features = false, features = ["deflate-flate2", "jiff-1"] }
 
