@@ -102,6 +102,7 @@ Every app speaks the Moonraker API, so it also works against a stock Moonraker.
 | Desktop app | `cargo run -p tiller-desktop -- --page dashboard` |
 | Android app, from `android/` | `./gradlew assembleRelease`, its tests `./gradlew test`, lint `./gradlew lintRelease`, format `java-formatter .` |
 | iOS app into `dist/tiller.ipa`, unsigned | `ios/build.sh`, its tests on Linux `ios/build.sh test` |
+| Pictures of every part of the UI, into `dist/lab` | `node .claude/skills/ui-lab/lab.mjs`, then `… keep` to compare the next ones with them |
 | The running desktop app as an MCP server | `cargo run -p tiller-desktop -- mcp` |
 
 The website needs the `wasm32-unknown-unknown` target; `wasm-bindgen` comes with `xtask`.
@@ -112,6 +113,7 @@ Build output piles up as dependencies and code change: `cargo clean` now and the
 | Skill | For |
 |---|---|
 | `website` | Build, serve and screenshot the website in a headless Firefox |
+| `ui-lab` | Capture every part of the website and the desktop app, compare with what was kept, and find layout faults |
 | `desktop` | Run, drive and screenshot the desktop app in a display of its own |
 | `android` | Build the Android app, run, drive and screenshot it in the emulator |
 | `ios` | Build the iOS app from Linux, run its tests, and what its owner does to sign and install it |

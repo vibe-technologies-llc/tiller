@@ -39,6 +39,8 @@ The whole suite takes seconds, and stays that way.
 - **Nothing is left in the temporary folder.** The desktop app saves its settings as it quits, after the test's own values
   are gone, so its folder comes from `test_folder::that_outlives_the_app`.
 
+- **`the_lab_draws_every_part` is ignored**: it makes the pictures of the skill `ui-lab`, which runs it with the nextest profile `lab`.
+
 ## Fuzzing what comes from outside
 
 `fuzz/` is a project of its own outside the workspace, for `cargo-fuzz`, which needs nightly. `cargo xtask check` formats and lints it.

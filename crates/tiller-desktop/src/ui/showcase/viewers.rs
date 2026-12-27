@@ -1,6 +1,6 @@
 use std::rc::Rc;
 
-use gpui::{Context, Entity, ParentElement as _, div, prelude::*, px};
+use gpui::{Context, Entity, prelude::*};
 use tiller_client::{Viewer, ViewerBlank};
 
 use super::Showcase;
@@ -29,15 +29,10 @@ pub fn viewers(cx: &mut Context<Showcase>) -> Vec<OpenExample> {
         .collect()
 }
 
-pub fn viewer(open: &[OpenExample], skin: Skin) -> Card {
-    let open = open.iter().map(|example| {
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(8.0))
-            .child(example.name)
-            .child(example.open.clone())
-    });
+pub fn shown(open: &[OpenExample], skin: Skin) -> Vec<Card> {
+    let open = open
+        .iter()
+        .map(|example| Card::new(example.name).child(example.open.clone()));
     let blanks = ViewerBlank::examples();
     let blanks = blanks.iter().map(|blank| {
         nothing_open(
@@ -48,5 +43,6 @@ pub fn viewer(open: &[OpenExample], skin: Skin) -> Card {
         )
     });
 
-    Card::new("Toolpaths").children(open).children(blanks)
+    open.chain([Card::new("A viewer without a file").children(blanks)])
+        .collect()
 }

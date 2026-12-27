@@ -200,7 +200,9 @@ Every page is built this way.
   inside a dialog too.
 - **What cannot be pressed takes a reason** (`refused`), shown to the pointer and on focus. It stays reachable by
   keyboard, or nobody there would learn why.
-- **The parts are in `ui/parts`**, each in every state on `--page parts`. A new one is added there.
+- **The parts are in `ui/parts`**, each in every state on `--page parts`. A new one is added there, as a `Card` in
+  `Showcase::cards`, which the skill `ui-lab` draws one by one without a window (`showcase/lab.rs`), at a fixed moment handed to `Showcase::new`.
+  The lab's test is ignored elsewhere, since it wants a graphics driver, and has a nextest profile of its own.
 - **Icons are `tiller_client::Icon`**, served to gpui by `Assets`. gpui paints an SVG only with a text colour set.
 - **The system draws the title bar where it can.** `ui/frame.rs` draws ours when the window reports
   `Decorations::Client`, as on GNOME's Wayland; `--own-decorations` asks for it.

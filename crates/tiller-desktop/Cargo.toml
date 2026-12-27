@@ -51,6 +51,10 @@ gpui_platform = { workspace = true, features = ["wayland", "x11"] }
 oo7.workspace = true
 rustix.workspace = true
 
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+gpui_platform = { workspace = true, features = ["headless-renderer", "text-system"] }
+png.workspace = true
+
 [target.'cfg(target_os = "macos")'.dependencies]
 gpui_platform = { workspace = true, features = ["runtime_shaders"] }
 

@@ -5,6 +5,8 @@ mod dashboard;
 mod editors;
 mod files;
 mod found;
+#[cfg(all(test, target_os = "linux"))]
+mod lab;
 mod lights;
 mod machine;
 mod queue;
@@ -16,6 +18,8 @@ mod timelapse;
 mod updates;
 mod viewers;
 
+use std::time::Duration;
+
 use gpui::{
     AnyElement, App, Context, Entity, FocusHandle, IntoElement, Render, Window, div, prelude::*, px,
 };
@@ -24,41 +28,38 @@ use tiller_client::{
     PrintRow, Ranked, Scale, ShownChange, ShownLine, Tone, Unit, Vocabulary, format,
 };
 
-use crate::{
-    clock::since_the_epoch,
-    ui::{
-        controls::{ActionButton, Controls, question_body},
-        fonts::MONO,
-        overlays::Overlays,
-        pages::{Knobs, print_line},
-        parts::{
-            bar_chart::BarChart,
-            button::{Button, Look},
-            card::Card,
-            changed_lines::ChangedLines,
-            choice::Choice,
-            command_line::{CommandField, Draft},
-            empty::Empty,
-            figures::Figures,
-            glow::Glow,
-            icon::{Glyph, Icon},
-            labelled::Labelled,
-            list::{Chosen, List},
-            log::{Log, Reused},
-            menu::{Menu, MenuItem, Trigger},
-            number_field::{NumberField, Settled},
-            picture::Picture,
-            progress::Progress,
-            ranking::Ranking,
-            slider::Slider,
-            switch::Switch,
-            tabs::Tabs,
-            target_field::TargetField,
-            text_field::TextField,
-            toggle::{Toggle, explanation},
-        },
-        skin::Skin,
+use crate::ui::{
+    controls::{ActionButton, Controls, question_body},
+    fonts::MONO,
+    overlays::Overlays,
+    pages::{Knobs, print_line},
+    parts::{
+        bar_chart::BarChart,
+        button::{Button, Look},
+        card::Card,
+        changed_lines::ChangedLines,
+        choice::Choice,
+        command_line::{CommandField, Draft},
+        empty::Empty,
+        figures::Figures,
+        glow::Glow,
+        icon::{Glyph, Icon},
+        labelled::Labelled,
+        list::{Chosen, List},
+        log::{Log, Reused},
+        menu::{Menu, MenuItem, Trigger},
+        number_field::{NumberField, Settled},
+        picture::Picture,
+        progress::Progress,
+        ranking::Ranking,
+        slider::Slider,
+        switch::Switch,
+        tabs::Tabs,
+        target_field::TargetField,
+        text_field::TextField,
+        toggle::{Toggle, explanation},
     },
+    skin::Skin,
 };
 
 const NOZZLE: Scale = Scale {
@@ -85,6 +86,7 @@ const TWO_COLUMNS_FROM: f32 = 1100.0;
 
 pub struct Showcase {
     overlays: Entity<Overlays>,
+    now: fn() -> Duration,
     actions: Vec<Entity<ActionButton>>,
     texts: [Entity<TextField>; 3],
     masked: Entity<TextField>,
@@ -170,6 +172,7 @@ impl Showcase {
     pub fn new(
         controls: Option<Controls>,
         overlays: Entity<Overlays>,
+        now: fn() -> Duration,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -192,6 +195,7 @@ impl Showcase {
 
         let mut showcase = Self {
             overlays,
+            now,
             actions: Self::actions(controls, cx),
             texts: Self::texts(window, cx),
             masked: Self::masked(window, cx),
@@ -273,7 +277,7 @@ impl Showcase {
         let serial = self.lines.last().map_or(0, |line| line.serial + 1);
 
         self.lines
-            .push(ConsoleEntry::example(serial, since_the_epoch(), said));
+            .push(ConsoleEntry::example(serial, (self.now)(), said));
         self.show_the_lines(cx);
     }
 
@@ -691,10 +695,8 @@ impl Showcase {
                 ),
         )
     }
-}
 
-impl Render for Showcase {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn cards(&mut self, window: &mut Window, cx: &mut Context<Self>) -> [Vec<Card>; 2] {
         let skin = Skin::of(cx);
         let [texts, numbers] = self.fields();
         let choices = self.choices(skin, cx);
@@ -706,54 +708,60 @@ impl Render for Showcase {
             cx,
         );
 
-        let left = column()
-            .child(self.buttons(cx))
-            .child(texts)
-            .child(numbers)
-            .child(self.overlays())
-            .children(self.beds.iter().map(beds::Bed::card))
-            .child(viewers::viewer(&self.viewers, skin))
-            .children(editors::shown(&self.editors, skin));
-        let right = column()
-            .child(choices)
-            .child(
-                Card::new("List, five thousand rows")
-                    .child(div().h(px(240.0)).child(self.list.clone())),
-            )
-            .child(self.statistics())
-            .child(prints(skin))
-            .child(files::files(skin))
-            .child(found::found())
-            .child(found::strangers(skin))
-            .child(checks::checks(skin))
-            .child(queue::queue(skin))
-            .child(dashboard::arranged_cards(skin))
-            .child(spools::spools(skin))
-            .child(sensors::sensors(skin))
-            .child(setup::setup(self.changed_lines.clone()))
-            .child(machine::machine(skin))
-            .child(updates::updates(skin))
-            .child(timelapse::timelapse(skin))
-            .child(cameras::cameras(&self.knobs, skin))
-            .child(self.lights.card())
-            .children(of_the_settings)
-            .child(self.console(cx))
-            .child(progresses())
-            .child(icons(skin))
-            .child(
-                Card::new("Empty state").child(
-                    Empty::new(
-                        Icon::Files,
-                        "No files yet",
-                        "Send one from the slicer, or drop it here.",
-                    )
-                    .child(
-                        Button::new("upload", "Upload")
-                            .look(Look::Primary)
-                            .on_press(|_, _| {}),
-                    ),
+        let mut left = vec![self.buttons(cx), texts, numbers, self.overlays()];
+
+        left.extend(self.beds.iter().map(beds::Bed::card));
+        left.extend(viewers::shown(&self.viewers, skin));
+        left.extend(editors::shown(&self.editors, skin));
+
+        let mut right = vec![
+            choices,
+            Card::new("List, five thousand rows")
+                .child(div().h(px(240.0)).child(self.list.clone())),
+            self.statistics(),
+            prints(skin),
+            files::files(skin),
+            found::found(),
+            found::strangers(skin),
+            checks::checks(skin),
+            queue::queue(skin),
+            dashboard::arranged_cards(skin),
+            spools::spools(skin),
+            sensors::sensors(skin),
+            setup::setup(self.changed_lines.clone()),
+            machine::machine(skin),
+            updates::updates(skin),
+            timelapse::timelapse(skin),
+        ];
+
+        right.extend(cameras::cameras(&self.knobs, skin));
+        right.push(self.lights.card());
+        right.extend(of_the_settings);
+        right.extend([
+            self.console(cx),
+            progresses(),
+            icons(skin),
+            Card::new("Empty state").child(
+                Empty::new(
+                    Icon::Files,
+                    "No files yet",
+                    "Send one from the slicer, or drop it here.",
+                )
+                .child(
+                    Button::new("upload", "Upload")
+                        .look(Look::Primary)
+                        .on_press(|_, _| {}),
                 ),
-            );
+            ),
+        ]);
+
+        [left, right]
+    }
+}
+
+impl Render for Showcase {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let [left, right] = self.cards(window, cx).map(|cards| column().children(cards));
         let is_wide = window.viewport_size().width >= px(TWO_COLUMNS_FROM);
 
         div()

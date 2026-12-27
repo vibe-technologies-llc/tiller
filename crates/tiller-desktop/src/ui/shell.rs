@@ -13,6 +13,7 @@ use tiller_link::Address;
 
 use crate::{
     assistant::Assistant,
+    clock::since_the_epoch,
     connection::{Connection, News},
     desk::{Departure, Desk, HeldBack},
     preferences::WindowSize,
@@ -237,7 +238,9 @@ impl Shell {
         let parts = self.desk.read(cx).shows_parts().then(|| {
             let (controls, overlays) = (controls.clone(), self.overlays.clone());
 
-            AnyView::from(cx.new(|cx| Showcase::new(controls, overlays, window, cx)))
+            AnyView::from(
+                cx.new(|cx| Showcase::new(controls, overlays, since_the_epoch, window, cx)),
+            )
         });
         let banner = controls.clone().map(|controls| {
             let desk = self.desk.clone();

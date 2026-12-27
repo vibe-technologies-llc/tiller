@@ -1,4 +1,4 @@
-use gpui::{AnyElement, Context, Entity, IntoElement as _, Window, div, prelude::*, px};
+use gpui::{Context, Entity, Window, div, prelude::*, px};
 use tiller_client::{
     CheckRow, Editor, EditorBlank, OwnTestRow, Session, SessionOptions, ShownSaving,
 };
@@ -37,29 +37,23 @@ pub fn editors(window: &mut Window, cx: &mut Context<Showcase>) -> Vec<EditedExa
         .collect()
 }
 
-pub fn shown(edited: &[EditedExample], skin: Skin) -> Vec<AnyElement> {
+pub fn shown(edited: &[EditedExample], skin: Skin) -> Vec<Card> {
     let open = edited.iter().map(|example| {
-        Card::new(example.name)
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .h(px(HEIGHT))
-                    .child(example.paper.clone()),
-            )
-            .into_any_element()
+        Card::new(example.name).child(
+            div()
+                .flex()
+                .flex_col()
+                .h(px(HEIGHT))
+                .child(example.paper.clone()),
+        )
     });
     let blanks = EditorBlank::examples().map(|blank| no_text(&blank, |_, _| {}, skin));
     let savings = ShownSaving::examples().map(|saving| saving_line(&saving, skin));
 
     open.chain([
-        Card::new("No text to edit")
-            .children(blanks)
-            .into_any_element(),
-        Card::new("Saving a text")
-            .children(savings)
-            .into_any_element(),
-        checks(skin).into_any_element(),
+        Card::new("No text to edit").children(blanks),
+        Card::new("Saving a text").children(savings),
+        checks(skin),
     ])
     .collect()
 }

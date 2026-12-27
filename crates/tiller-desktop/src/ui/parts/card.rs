@@ -23,6 +23,11 @@ impl Card {
         }
     }
 
+    #[cfg(all(test, target_os = "linux"))]
+    pub fn title(&self) -> &str {
+        &self.title
+    }
+
     pub fn said_once(self, reason: Option<SharedString>) -> Self {
         Self {
             said_once: reason,

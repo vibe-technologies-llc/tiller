@@ -7,6 +7,9 @@ final-status-level = "slow"
 [profile.strict]
 retries = 0
 
+[profile.lab]
+slow-timeout = { period = "60s", terminate-after = 20 }
+
 [[profile.default.overrides]]
 filter = "test(within_a_second)"
 threads-required = "num-test-threads"

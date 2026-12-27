@@ -1,4 +1,4 @@
-use gpui::{Context, Entity, IntoElement, Window, div, prelude::*, px};
+use gpui::{Context, Entity, Window, prelude::*};
 use tiller_client::{CameraSetting, OfferedCamera, ShownCamera};
 
 use super::Showcase;
@@ -17,18 +17,17 @@ pub fn knobs(window: &mut Window, cx: &mut Context<Showcase>) -> Entity<Knobs> {
     })
 }
 
-pub fn cameras(knobs: &Entity<Knobs>, skin: Skin) -> impl IntoElement {
+pub fn cameras(knobs: &Entity<Knobs>, skin: Skin) -> Vec<Card> {
     let faces = ShownCamera::examples()
         .into_iter()
         .map(|camera| Card::new(camera.name.clone()).child(face_of(&camera, skin)));
     let offered = OfferedCamera::test_picture();
     let deed = Button::new("put on", offered.action.label());
 
-    div()
-        .flex()
-        .flex_col()
-        .gap(px(20.0))
-        .children(faces)
-        .child(Card::new(OfferedCamera::TITLE).child(offer_line(&offered, deed, skin)))
-        .child(Card::new("Settings of a camera").child(knobs.clone()))
+    faces
+        .chain([
+            Card::new(OfferedCamera::TITLE).child(offer_line(&offered, deed, skin)),
+            Card::new("Settings of a camera").child(knobs.clone()),
+        ])
+        .collect()
 }

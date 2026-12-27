@@ -30,7 +30,7 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
 - **Colours come from the theme's CSS variables**, never written in `tiller.css`. The one exception is
   `body`'s background, seen before the wasm has run.
 - **`cargo xtask web debug`** builds with debug assertions, which adds `/parts`: every part in every state. A new
-  part goes there too.
+  part goes there too. The skill `ui-lab` captures each of its cards, so a card's title is its name there.
 - **`Appearance` writes the theme's variables into the page**, and into `theme-color`. What this browser remembers (`Look`) is worn
   before the socket is open, so a page loaded again does not flash. The dashboard's layout as last seen is kept beside it
   (`apps.md`): one origin is one printer. `Link` writes it as the session tells of settings, without an effect, so tests see it.

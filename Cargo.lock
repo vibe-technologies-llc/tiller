@@ -2968,6 +2968,7 @@ dependencies = [
  "gpui_platform_macos",
  "gpui_platform_web",
  "gpui_platform_windows",
+ "gpui_renderer_wgpu",
 ]
 
 [[package]]
@@ -7521,6 +7522,7 @@ dependencies = [
  "oo7",
  "parking_lot 0.13.0",
  "percent-encoding",
+ "png",
  "rcgen",
  "resvg",
  "rustix",

@@ -15,6 +15,7 @@
       "Bash(./gradlew assembleRelease:*)",
       "Bash(./gradlew test:*)",
       "Bash(./gradlew lintRelease:*)",
+      "Bash(node .claude/skills/ui-lab/lab.mjs:*)",
       "Bash(git status:*)",
       "Bash(git diff:*)",
       "Bash(git log:*)"
