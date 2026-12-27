@@ -66,6 +66,9 @@ open it and drag **tiller** into **Applications**.
 Debian, Ubuntu, Fedora and Arch packages (`tiller` for the desktop app and `tiller-server` for
 `tillerd`) are on the same release.
 
+On Wayland tiller draws its own title bar, edges and shadow. Start it with `tiller --system-decorations`
+to leave them to the desktop.
+
 On Arch Linux the desktop app alone can be built and installed from a copy of this repository:
 
 ```sh

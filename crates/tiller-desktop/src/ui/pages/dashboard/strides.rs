@@ -167,7 +167,7 @@ impl StrideField {
             .h(size.height)
             .pl(px(3.0))
             .pr(px(if has_a_unit { 22.0 } else { 3.0 }))
-            .rounded(px(8.0))
+            .rounded(px(10.0))
             .border_1()
             .border_color(rim)
             .bg(skin.ground)

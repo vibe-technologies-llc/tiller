@@ -1,6 +1,7 @@
 mod about;
 mod blank;
 mod deeds;
+mod dropping;
 mod layout;
 mod path;
 mod row;
@@ -15,6 +16,7 @@ pub use self::{
     about::AboutFile,
     blank::FileBlank,
     deeds::{FileDeed, OfferedDeed},
+    dropping::{Arrivals, DropWords},
     layout::{FileColumn, FileLayout, FileOrder},
     path::FilePath,
     row::{FileCell, FileRow},

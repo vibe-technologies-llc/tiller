@@ -86,7 +86,7 @@ impl RenderOnce for Switch {
             .items_center()
             .gap(px(12.0))
             .min_h(px(36.0))
-            .rounded(px(8.0))
+            .rounded(px(10.0))
             .text_color(if is_refused { skin.muted } else { skin.text })
             .focus_visible(|switch| skin.ring(switch))
             .when(!self.is_named_beside, |switch| {

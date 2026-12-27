@@ -1,6 +1,6 @@
 use gpui::{
     AnyElement, Context, Entity, EventEmitter, FocusHandle, IntoElement, Render, Role,
-    ScrollHandle, Window, div, prelude::*,
+    ScrollHandle, Window, div, prelude::*, px,
 };
 use tiller_client::{FoundPrints, InSight, PrintRow};
 
@@ -15,7 +15,7 @@ use crate::{
             sight::KeepsInSight as _,
             viewport::{Viewport, pixels},
         },
-        skin::{Sheet as _, Skin},
+        skin::Skin,
     },
 };
 
@@ -181,8 +181,7 @@ impl PrintList {
             .top(pixels(sight.top_of(index)))
             .w_full()
             .h(pixels(sight.row))
-            .border_t_1()
-            .border_color(skin.border)
+            .rounded(px(12.0))
             .cursor_pointer()
             .when(is_selected && is_reached_by_keyboard, |row| {
                 row.bg(skin.raised)
@@ -231,11 +230,6 @@ impl Render for PrintList {
             .role(Role::List)
             .aria_label("Prints")
             .w_full()
-            .sheet(skin)
-            .overflow_hidden()
-            .when(is_reached_by_keyboard, |list| {
-                list.border_color(skin.accent)
-            })
             .on_action(cx.listener(|list, _: &keys::Previous, _, cx| list.step(false, 1, cx)))
             .on_action(cx.listener(|list, _: &keys::Next, _, cx| list.step(true, 1, cx)))
             .on_action(cx.listener(|list, _: &keys::PreviousPage, _, cx| {

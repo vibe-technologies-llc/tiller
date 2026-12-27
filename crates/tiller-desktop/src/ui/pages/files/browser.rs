@@ -1,7 +1,7 @@
-use std::collections::HashMap;
+use std::{collections::HashMap, path::PathBuf};
 
 use gpui::{
-    Context, Entity, Focusable as _, FontWeight, IntoElement, Pixels, Point, Render, Role,
+    App, Context, Entity, Focusable as _, FontWeight, IntoElement, Pixels, Point, Render, Role,
     ScrollHandle, SharedString, Subscription, Task, Window, div, prelude::*, px,
 };
 use tiller_client::{
@@ -14,14 +14,15 @@ use super::{
     FilesDesk, Opened, Place,
     deeds::{Deeds, press},
     forms::{ask_for_a_folder, ask_for_the_columns},
-    list::{FileList, ListEvent, taking_items},
+    list::{Dragged, Dropped, FileList, ListEvent, judge, taking_items},
     sending::Sending,
 };
 use crate::{
-    connection::{Connection, Heard},
+    connection::{Connection, Heard, Outcome},
     desk::Desk,
     ui::{
         controls::Controls,
+        in_hand::{self, Held, Target},
         keys::{FILES, GoUp},
         parts::{
             button::{Button, Look},
@@ -41,6 +42,7 @@ const SEARCH: f32 = 360.0;
 const NARROWEST_SEARCH: f32 = 160.0;
 const PRINTS_LOOKED_THROUGH: usize = 100;
 const TOOLS: f32 = 36.0;
+const HEAD: f32 = 42.0;
 
 pub struct Browser {
     controls: Controls,
@@ -92,7 +94,7 @@ impl Browser {
             let (desk, place) = (desk.clone(), place.clone());
 
             cx.new(|cx| {
-                let draw_face = move |_: &mut Window, cx: &mut gpui::App| {
+                let draw_face = move |_: &mut Window, cx: &mut App| {
                     let order = desk.read(cx).files_layout().order_in(&place.read(cx).open);
 
                     div()
@@ -184,7 +186,7 @@ impl Browser {
             .update(cx, |list, cx| list.take_the_focus(window, cx));
     }
 
-    fn open(&self, cx: &gpui::App) -> FilePath {
+    fn open(&self, cx: &App) -> FilePath {
         self.place.read(cx).open.clone()
     }
 
@@ -283,6 +285,8 @@ impl Browser {
                 self.drop_into(items.clone(), into.clone(), window, cx);
             }
 
+            ListEvent::Arrived { paths, into } => self.send(paths.clone(), into.clone(), cx),
+
             ListEvent::Opened { path, kind } => match kind {
                 FileKind::Folder => self.go(path.clone(), window, cx),
                 FileKind::Gcode | FileKind::Other => cx.emit(Opened(path.clone())),
@@ -336,6 +340,11 @@ impl Browser {
         self.take_the_focus(window, cx);
     }
 
+    fn send(&self, paths: Vec<PathBuf>, into: FilePath, cx: &mut Context<Self>) {
+        self.sending
+            .update(cx, |_, cx| Sending::take(into, paths, cx));
+    }
+
     fn drop_into(
         &mut self,
         items: Vec<FilePath>,
@@ -362,11 +371,17 @@ impl Browser {
         });
 
         if let Some((items, folder)) = ready {
-            let action = FileWork::move_to(items, folder);
+            let action = FileWork::move_to(items, folder.clone());
             let controls = self.controls.clone();
 
             window.defer(cx, move |window, cx| {
-                press(&controls, &action, |_, _, _| {}, window, cx);
+                let on_answer = move |outcome, _: &mut Window, cx: &mut App| {
+                    if outcome == Outcome::Done {
+                        in_hand::land_on(Target::Folder(folder), cx);
+                    }
+                };
+
+                press(&controls, &action, on_answer, window, cx);
             });
         }
     }
@@ -401,7 +416,7 @@ impl Browser {
             .flex()
             .items_center()
             .gap(px(24.0))
-            .h(px(TOOLS))
+            .h(px(HEAD))
             .child(title(Page::Files.title()))
             .children(choice)
     }
@@ -418,9 +433,10 @@ impl Browser {
         let crumbs = way.into_iter().enumerate().map(|(index, folder)| {
             let title = folder.title();
             let selector = format!("go to {title}");
-            let (going, dropping) = (cx.weak_entity(), cx.weak_entity());
+            let (going, opening, dropping) = (cx.weak_entity(), cx.weak_entity(), cx.weak_entity());
             let is_here = index == last;
             let to = folder.clone();
+            let opened = folder.clone();
 
             let stop = (!is_here).then(|| a_stop(("crumb-stop", index), window, cx));
 
@@ -431,8 +447,9 @@ impl Browser {
                 .aria_label(title.clone())
                 .min_w_0()
                 .truncate()
-                .px(px(4.0))
-                .rounded(px(4.0))
+                .relative()
+                .px(px(8.0))
+                .rounded(px(8.0))
                 .border_1()
                 .border_color(skin.clear())
                 .map(|crumb| {
@@ -453,11 +470,27 @@ impl Browser {
                         going.update(cx, |browser, cx| browser.go(to, window, cx));
                 })
                 .child(title);
-            let crumb = taking_items(crumb, folder, skin, move |items, into, window, cx| {
-                let _the_page_may_be_gone = dropping.update(cx, |browser, cx| {
-                    browser.drop_into(items, into, window, cx);
+            let open = move |window: &mut Window, cx: &mut App| {
+                let _the_page_may_be_gone = opening.update(cx, |browser, cx| {
+                    browser.go(opened.clone(), window, cx);
                 });
-            });
+            };
+            let on_drop = move |dropped, into, window: &mut Window, cx: &mut App| {
+                let _the_page_may_be_gone = dropping.update(cx, |browser, cx| match dropped {
+                    Dropped::Items(items) => browser.drop_into(items, into, window, cx),
+                    Dropped::Arrivals(paths) => browser.send(paths, into, cx),
+                });
+            };
+
+            let crumb = taking_items(
+                crumb,
+                &self.controls.connection,
+                folder,
+                skin,
+                cx,
+                open,
+                on_drop,
+            );
 
             div()
                 .flex()
@@ -473,7 +506,7 @@ impl Browser {
             .flex()
             .items_center()
             .gap(px(16.0))
-            .ml(px(-4.0))
+            .ml(px(-9.0))
             .child(div().flex().min_w_0().children(crumbs))
             .child(
                 div()
@@ -533,8 +566,8 @@ impl Browser {
                     .min_w(px(NARROWEST_SEARCH))
                     .max_w(px(SEARCH))
                     .h_full()
-                    .px(px(12.0))
-                    .rounded(px(8.0))
+                    .px(px(16.0))
+                    .rounded_full()
                     .border_1()
                     .border_color(if is_focused { skin.accent } else { skin.border })
                     .bg(skin.ground)
@@ -689,7 +722,36 @@ impl Render for Browser {
             None => self.list.clone().into_any_element(),
         };
 
+        let open = self.open(cx);
+        let judges = judge(&self.controls.connection, open.clone());
+        let is_somewhere_else = {
+            let open = open.clone();
+
+            move |held: &Held| match held {
+                Held::Items(items) => items
+                    .iter()
+                    .any(|item| item.parent().as_ref() != Some(&open)),
+                Held::Arrivals(_) => false,
+            }
+        };
+
         div()
+            .relative()
+            .child(in_hand::takes_aim(
+                Target::Page,
+                move |held, cx| judges(held, cx).filter(|_| is_somewhere_else(held)),
+                None,
+            ))
+            .on_drop(cx.listener(move |browser, dragged: &Dragged, window, cx| {
+                let is_all_here = dragged
+                    .0
+                    .iter()
+                    .all(|item| item.parent().as_ref() == Some(&open));
+
+                if !is_all_here && dragged.may_go_into(&open) {
+                    browser.drop_into(dragged.0.to_vec(), open.clone(), window, cx);
+                }
+            }))
             .on_action(cx.listener(|browser, _: &GoUp, window, cx| {
                 if let Some(above) = browser.open(cx).parent() {
                     browser.go(above, window, cx);

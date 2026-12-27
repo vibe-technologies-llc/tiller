@@ -258,7 +258,7 @@ impl Prints {
                     .max_w(px(SEARCH))
                     .h(px(36.0))
                     .px(px(12.0))
-                    .rounded(px(8.0))
+                    .rounded(px(10.0))
                     .border_1()
                     .border_color(if is_focused { skin.accent } else { skin.border })
                     .bg(skin.ground)

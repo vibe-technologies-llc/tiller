@@ -321,7 +321,7 @@ pub fn spool_row(id: ElementId, choice: &SpoolChoice, skin: Skin) -> Stateful<Di
         .min_h(px(44.0))
         .px(px(10.0))
         .py(px(6.0))
-        .rounded(px(8.0))
+        .rounded(px(10.0))
         .border_1()
         .border_color(if choice.is_active {
             skin.accent

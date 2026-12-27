@@ -10,7 +10,7 @@ pub struct Card {
     title: SharedString,
     said_once: Option<SharedString>,
     tools: Vec<AnyElement>,
-    has_a_head: bool,
+    is_bare: bool,
     body: Vec<AnyElement>,
 }
 
@@ -20,7 +20,7 @@ impl Card {
             title: title.into(),
             said_once: None,
             tools: Vec::new(),
-            has_a_head: true,
+            is_bare: false,
             body: Vec::new(),
         }
     }
@@ -30,9 +30,9 @@ impl Card {
         &self.title
     }
 
-    pub fn without_a_head(self) -> Self {
+    pub fn bare(self) -> Self {
         Self {
-            has_a_head: false,
+            is_bare: true,
             ..self
         }
     }
@@ -76,20 +76,20 @@ impl RenderOnce for Card {
             .w_full()
             .min_w_0()
             .debug_selector(|| selector)
-            .sheet(skin)
-            .when(self.has_a_head, |card| {
+            .when(!self.is_bare, |card| card.sheet(skin))
+            .when(!self.is_bare, |card| {
                 card.child(
                     div()
                         .flex()
                         .items_center()
                         .justify_between()
                         .gap(px(12.0))
-                        .min_h(px(48.0))
+                        .min_h(px(54.0))
                         .pl(px(20.0))
                         .pr(px(12.0))
                         .child(
                             div()
-                                .text_size(px(15.0))
+                                .text_size(px(17.0))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .child(self.title),
                         )
@@ -107,9 +107,13 @@ impl RenderOnce for Card {
                     .flex()
                     .flex_col()
                     .gap(px(16.0))
-                    .px(px(20.0))
-                    .pt(px(if self.has_a_head { 2.0 } else { 20.0 }))
-                    .pb(px(20.0))
+                    .map(|body| {
+                        if self.is_bare {
+                            body.pb(px(12.0))
+                        } else {
+                            body.px(px(20.0)).pt(px(2.0)).pb(px(20.0))
+                        }
+                    })
                     .children(said)
                     .children(self.body),
             )

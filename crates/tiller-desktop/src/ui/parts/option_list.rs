@@ -83,7 +83,7 @@ impl RenderOnce for OptionList {
                 .gap(px(10.0))
                 .px(px(8.0))
                 .py(px(6.0))
-                .rounded(px(8.0))
+                .rounded(px(10.0))
                 .when(is_chosen, |row| row.bg(skin.raised))
                 .when(is_offered, |row| {
                     row.cursor_pointer()
@@ -111,7 +111,7 @@ impl RenderOnce for OptionList {
             .flex()
             .flex_col()
             .gap(px(4.0))
-            .rounded(px(8.0))
+            .rounded(px(10.0))
             .focus_visible(|list| skin.ring(list))
             .on_key_down(move |event: &KeyDownEvent, window, cx| {
                 let before = chosen.unwrap_or_default();

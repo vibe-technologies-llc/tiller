@@ -1,26 +1,28 @@
-use std::{rc::Rc, sync::Arc};
+use std::{path::PathBuf, rc::Rc, sync::Arc};
 
 use gpui::{
-    AnyElement, App, ClickEvent, Context, Div, Entity, EventEmitter, FocusHandle, Focusable,
-    IntoElement, MouseButton, MouseDownEvent, Pixels, Point, Render, Role, ScrollHandle,
-    SharedString, Stateful, StyleRefinement, Toggled, Window, div, point, prelude::*, px,
+    AnyElement, App, ClickEvent, Context, Div, Entity, EventEmitter, ExternalPaths, FocusHandle,
+    Focusable, IntoElement, MouseButton, MouseDownEvent, Pixels, Point, Render, Role, ScrollHandle,
+    SharedString, Stateful, Toggled, Window, div, point, prelude::*, px,
 };
 use tiller_client::{
-    Depth, FileColumn, FileDeed, FileItem, FileKind, FileLayout, FileOrder, FilePath, FileRow,
-    FoundFiles, Icon, Jump, Selection, Units,
+    Depth, DropWords, FileColumn, FileDeed, FileItem, FileKind, FileLayout, FileOrder, FilePath,
+    FileRow, FoundFiles, Icon, Jump, Selection, Units,
 };
 use tiller_protocol::objects::JobState;
 
 use super::{
     deeds::Deeds,
-    line::{COLUMN, GAP, NARROW_ROW, ROW, file_line, heading, picture_of},
+    line::{COLUMN, GAP, NARROW_ROW, ROW, file_line, heading, icon_of, picture_of},
 };
 use crate::{
     clock::{seconds_east, since_the_epoch},
     connection::{Connection, Feed, Watch},
     ui::{
+        in_hand::{self, Held, Target, Verdict},
         keys::{self, FILES, LIST},
         parts::{
+            ghost::Ghost,
             icon::Glyph,
             menu::{Menu, MenuItem},
             pictures::{Pictured, Pictures},
@@ -28,7 +30,7 @@ use crate::{
             tick::{BOX, tick_box},
             viewport::{Viewport, pixels},
         },
-        skin::{Sheet as _, Skin},
+        skin::Skin,
     },
 };
 
@@ -39,6 +41,9 @@ const PAGE: usize = 8;
 const MOST_FOLDERS_COUNTED: usize = 20;
 const DEEDS: f32 = 36.0;
 const PADDING: f32 = 12.0;
+const IN_HAND: f32 = 0.45;
+const AIMED_AT: f32 = 0.16;
+const OPEN_TO_IT: f32 = 0.45;
 
 pub enum ListEvent {
     Opened {
@@ -54,13 +59,15 @@ pub enum ListEvent {
         items: Vec<FilePath>,
         into: FilePath,
     },
+    Arrived {
+        paths: Vec<PathBuf>,
+        into: FilePath,
+    },
     Chose,
 }
 
 #[derive(Clone)]
 pub struct Dragged(pub Rc<Vec<FilePath>>);
-
-pub struct DraggedWords(SharedString);
 
 pub struct FileList {
     connection: Entity<Connection>,
@@ -380,6 +387,28 @@ impl FileList {
             Rc::new(vec![path.clone()])
         });
 
+        let ghost = {
+            let (picture, icon) = (self.pictures.picture_of(path.as_str()), icon_of(row.kind));
+            let name = row.name.clone();
+
+            move |dragged: &Dragged, held_at, cx: &mut App| {
+                let (words, count) = match dragged.0.as_slice() {
+                    [_] => (name.clone(), 1),
+                    several => (format!("{} items", several.len()), several.len()),
+                };
+
+                let ghost = Ghost::new(words, icon, held_at)
+                    .picture(picture.clone())
+                    .standing_for(count)
+                    .hint(DropWords::ITEMS_HINT)
+                    .shown(cx);
+
+                in_hand::take(Rc::clone(&dragged.0), cx);
+                ghost
+            }
+        };
+        let is_in_hand = in_hand::holds_item(&path, cx);
+
         let line = div()
             .id(SharedString::from(path.as_str().to_owned()))
             .debug_selector(|| selector)
@@ -397,8 +426,9 @@ impl FileList {
             .gap(px(GAP))
             .pl(px(PADDING))
             .pr(px(4.0))
-            .border_t_1()
-            .border_color(skin.border)
+            .rounded(px(12.0))
+            .border_1()
+            .border_color(skin.clear())
             .cursor_pointer()
             .when(is_chosen, |line| line.bg(skin.raised))
             .hover(|line| line.bg(skin.hover))
@@ -417,13 +447,13 @@ impl FileList {
                     }
                 }),
             )
-            .on_drag(dragged, |dragged, _, _, cx| {
-                let words = match dragged.0.as_slice() {
-                    [one] => one.name().to_owned(),
-                    several => format!("{} items", several.len()),
-                };
-
-                cx.new(|_| DraggedWords(words.into()))
+            .when(is_in_hand, |line| {
+                line.opacity(IN_HAND)
+                    .border_dashed()
+                    .border_color(skin.muted)
+            })
+            .on_drag(dragged, move |dragged, held_at, _, cx| {
+                ghost(dragged, held_at, cx)
             })
             .child(Self::check(&row.name, path.clone(), is_chosen, skin, cx))
             .child(file_line(row, picture, self.is_narrow(), skin))
@@ -433,25 +463,43 @@ impl FileList {
             });
 
         if row.kind == FileKind::Folder {
-            Self::taking_what_is_dropped(line, path, skin, cx).into_any_element()
+            self.taking_what_is_dropped(line, path, skin, cx)
+                .into_any_element()
         } else {
             line.into_any_element()
         }
     }
 
     fn taking_what_is_dropped(
+        &self,
         line: Stateful<Div>,
         path: FilePath,
         skin: Skin,
         cx: &Context<Self>,
     ) -> Stateful<Div> {
-        let list = cx.weak_entity();
+        let (list, opening) = (cx.weak_entity(), cx.weak_entity());
+        let folder = path.clone();
 
-        taking_items(line, path, skin, move |items, into, _, cx| {
-            let _the_list_may_be_gone = list.update(cx, |_, cx| {
-                cx.emit(ListEvent::Dropped { items, into });
-            });
-        })
+        let open = move |_: &mut Window, cx: &mut App| {
+            let _the_list_may_be_gone = opening.update(cx, |list, cx| list.open(&folder, cx));
+        };
+
+        taking_items(
+            line,
+            &self.connection,
+            path,
+            skin,
+            cx,
+            open,
+            move |dropped, into, _, cx| {
+                let _the_list_may_be_gone = list.update(cx, |_, cx| {
+                    cx.emit(match dropped {
+                        Dropped::Items(items) => ListEvent::Dropped { items, into },
+                        Dropped::Arrivals(paths) => ListEvent::Arrived { paths, into },
+                    });
+                });
+            },
+        )
     }
 
     fn check(
@@ -490,7 +538,7 @@ impl FileList {
             .items_center()
             .justify_center()
             .size(px(DEEDS))
-            .rounded(px(8.0))
+            .rounded(px(10.0))
             .hover(|button| button.bg(Skin::of(cx).border))
             .on_click(cx.listener(move |list, event: &ClickEvent, window, cx| {
                 cx.stop_propagation();
@@ -612,54 +660,100 @@ impl FileList {
     }
 }
 
+pub enum Dropped {
+    Items(Vec<FilePath>),
+    Arrivals(Vec<PathBuf>),
+}
+
+pub fn judge(
+    connection: &Entity<Connection>,
+    folder: FilePath,
+) -> impl Fn(&Held, &App) -> Option<DropWords> + 'static {
+    let connection = connection.clone();
+
+    move |held, cx| {
+        connection.read(cx).read(|session| match held {
+            Held::Items(items) => {
+                (!items.contains(&folder)).then(|| DropWords::moving(session, items, &folder))
+            }
+
+            Held::Arrivals(arriving) => {
+                Some(DropWords::uploading(session, arriving.known, &folder))
+            }
+        })
+    }
+}
+
 pub fn taking_items(
     line: Stateful<Div>,
+    connection: &Entity<Connection>,
     into: FilePath,
     skin: Skin,
-    on_drop: impl Fn(Vec<FilePath>, FilePath, &mut Window, &mut gpui::App) + 'static,
+    cx: &App,
+    open: impl Fn(&mut Window, &mut App) + 'static,
+    on_drop: impl Fn(Dropped, FilePath, &mut Window, &mut App) + 'static,
 ) -> Stateful<Div> {
-    let folder = into.clone();
+    let target = Target::Folder(into.clone());
+    let judge = Rc::new(judge(connection, into.clone()));
+    let is_open_to_it = in_hand::held(cx)
+        .and_then(|held| judge(&held, cx))
+        .is_some_and(|says| !says.is_refused);
+    let verdict = in_hand::verdict_on(&target, cx);
+    let has_landed = in_hand::has_landed_on(&target, cx);
 
-    line.drag_over(move |style: StyleRefinement, dragged: &Dragged, _, _| {
-        if dragged.may_go_into(&folder) {
-            style.bg(skin.hover).border_color(skin.accent)
-        } else {
-            style
+    let on_drop = Rc::new(on_drop);
+    let (items_drop, arrivals_drop) = (Rc::clone(&on_drop), on_drop);
+    let (items_into, arrivals_into) = (into.clone(), into);
+
+    line.when(is_open_to_it, |line| {
+        line.border_dashed()
+            .border_color(Skin::tinted(skin.accent, OPEN_TO_IT))
+    })
+    .when(verdict == Some(Verdict::Takes), |line| {
+        line.border_color(skin.accent)
+            .bg(Skin::tinted(skin.accent, AIMED_AT))
+    })
+    .when(verdict == Some(Verdict::Refuses), |line| {
+        line.border_dashed()
+            .border_color(skin.danger)
+            .bg(Skin::tinted(skin.danger, AIMED_AT / 2.0))
+    })
+    .when(has_landed, |line| {
+        line.border_color(skin.good)
+            .bg(Skin::tinted(skin.good, AIMED_AT))
+    })
+    .child(in_hand::takes_aim(
+        target,
+        move |held, cx| judge(held, cx),
+        Some(Rc::new(open)),
+    ))
+    .on_drop(move |dragged: &Dragged, window, cx| {
+        if dragged.may_go_into(&items_into) {
+            items_drop(
+                Dropped::Items(dragged.0.to_vec()),
+                items_into.clone(),
+                window,
+                cx,
+            );
         }
     })
-    .on_drop(move |dragged: &Dragged, window, cx| {
-        if dragged.may_go_into(&into) {
-            on_drop(dragged.0.to_vec(), into.clone(), window, cx);
-        }
+    .on_drop(move |arrivals: &ExternalPaths, window, cx| {
+        arrivals_drop(
+            Dropped::Arrivals(arrivals.paths().to_vec()),
+            arrivals_into.clone(),
+            window,
+            cx,
+        );
     })
 }
 
 fn ring(skin: Skin) -> Div {
     div()
         .absolute()
-        .top(px(-1.0))
-        .bottom_0()
-        .left_0()
-        .right_0()
-        .border_1()
+        .inset(px(-1.0))
+        .rounded(px(12.0))
+        .border_2()
         .border_color(skin.accent)
-}
-
-impl Render for DraggedWords {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let skin = Skin::of(cx);
-
-        div()
-            .px(px(12.0))
-            .py(px(6.0))
-            .rounded(px(8.0))
-            .border_1()
-            .border_color(skin.accent)
-            .bg(skin.raised)
-            .text_color(skin.text)
-            .text_size(px(13.0))
-            .child(self.0.clone())
-    }
 }
 
 impl Render for FileList {
@@ -696,12 +790,7 @@ impl Render for FileList {
             .role(Role::Grid)
             .aria_label("Files")
             .aria_row_count(count)
-            .w_full()
-            .sheet(skin)
-            .overflow_hidden()
-            .when(is_reached_by_keyboard, |list| {
-                list.border_color(skin.accent)
-            });
+            .w_full();
         let list = Self::with_the_keys(list, cx);
 
         Self::with_the_deeds(list, cx)

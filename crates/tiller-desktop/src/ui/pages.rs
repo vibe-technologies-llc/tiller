@@ -1,3 +1,4 @@
+mod arrivals;
 mod bed_mesh;
 mod calendar;
 mod cameras;
@@ -16,11 +17,14 @@ mod setup;
 mod timelapse;
 mod viewer;
 
+use std::time::Duration;
+
 use gpui::{
-    AnyView, Context, Div, Entity, FontWeight, IntoElement, Render, Role, ScrollHandle,
-    SharedString, Window, div, prelude::*, px,
+    AnyView, App, Context, Div, DragMoveEvent, Entity, ExternalPaths, FontWeight, IntoElement,
+    MouseButton, MouseMoveEvent, Pixels, PlatformInput, Point, Render, Role, ScrollHandle,
+    SharedString, Task, Window, div, prelude::*, px,
 };
-use tiller_client::{Editor, Page, SetupHead, Tone};
+use tiller_client::{Editor, FilePath, Page, SetupHead, Tone};
 
 #[cfg(test)]
 pub use self::cameras::{LivePicture, Tile};
@@ -54,7 +58,7 @@ pub use self::{
     console::Console,
     dashboard::{Dashboard, arranged_card, sensor_line, spool_face, spool_row},
     editor::{Paper, Room as EditorRoom, no_text, saving_line},
-    files::{Files, check_shown, file_line, picture_of, transfer_line},
+    files::{Dragged, Files, check_shown, file_line, picture_of, press, transfer_line},
     history::{History, print_line},
     lights::{Lights, LightsKnobs, StripDrawing},
     machine::{curves, endstop_list, note_line, power_line, run_shown, service_line, update_line},
@@ -66,21 +70,26 @@ pub use self::{
     timelapse::{Timelapse, film_card, head_face},
     viewer::{OpenFile, ViewerPage, Viewing, nothing_open},
 };
-use self::{console::ConsoleDesk, files::FilesDesk};
+use self::{
+    console::ConsoleDesk,
+    files::{FilesDesk, Sending, judge},
+};
 use crate::{
     assistant::Assistant,
     desk::Desk,
     ui::{
         banner::Banner,
         controls::Controls,
+        in_hand::{self, Held, Target},
         navigation::Shown,
-        parts::{empty::Empty, scroll::Scrollbar, sight::ScrollsToTheFocus},
+        parts::{empty::Empty, scroll::Scrollbar, sight::ScrollsToTheFocus, viewport::Viewport},
         skin::Skin,
     },
 };
 
 const WIDEST: f32 = 1360.0;
 const LOWEST_EDITOR: f32 = 380.0;
+const BETWEEN_PULLS: Duration = Duration::from_millis(16);
 
 enum Built {
     Overview(Entity<overview::Overview>),
@@ -112,6 +121,8 @@ pub struct PageArea {
     assistant: Entity<Assistant>,
     scroll: ScrollHandle,
     shown: Shown,
+    held_at: Option<Point<Pixels>>,
+    pulling: Option<Task<()>>,
     #[cfg(test)]
     pub times_drawn: usize,
 }
@@ -175,6 +186,8 @@ impl PageArea {
             desk: desk.clone(),
             assistant: assistant.clone(),
             scroll: ScrollHandle::new(),
+            held_at: None,
+            pulling: None,
             #[cfg(test)]
             times_drawn: 0,
         };
@@ -311,6 +324,58 @@ impl PageArea {
         };
     }
 
+    fn takes_arrivals_into(&self, cx: &App) -> Option<FilePath> {
+        let open = self.files_desk.as_ref()?.open_folder(cx);
+
+        match self.shown {
+            Shown::Page(Page::Files) => Some(open),
+            Shown::Page(_) if open.is_among_gcodes() => Some(open),
+            Shown::Page(_) => Some(FilePath::gcodes()),
+            _ => None,
+        }
+    }
+
+    fn pull_along(&mut self, held_at: Point<Pixels>, window: &Window, cx: &mut Context<Self>) {
+        let is_begun = self.held_at.is_none();
+
+        self.held_at = Some(held_at);
+
+        if !is_begun {
+            return;
+        }
+
+        self.pulling = Some(cx.spawn_in(window, async move |this, cx| {
+            loop {
+                cx.background_executor().timer(BETWEEN_PULLS).await;
+
+                let goes_on = this.update_in(cx, |area, window, cx| {
+                    if !cx.has_active_drag() {
+                        area.held_at = None;
+                        cx.notify();
+                        return false;
+                    }
+
+                    let viewport = Viewport::new(area.scroll.clone());
+                    let is_over_the_page =
+                        area.held_at.filter(|at| area.scroll.bounds().contains(at));
+
+                    if let Some(at) = is_over_the_page
+                        && viewport.pull(at.y)
+                    {
+                        cx.notify();
+                        aim_again_once_drawn(at, window);
+                    }
+
+                    true
+                });
+
+                if !goes_on.unwrap_or(false) {
+                    return;
+                }
+            }
+        }));
+    }
+
     #[cfg(test)]
     pub fn scroll(&self) -> &ScrollHandle {
         &self.scroll
@@ -438,6 +503,30 @@ impl PageArea {
         }
     }
 
+    fn title(&self) -> &'static str {
+        match self.shown {
+            Shown::Overview => tiller_client::OverviewRow::TITLE,
+            Shown::Page(page) => page.title(),
+            Shown::Camera => Page::Cameras.title(),
+            Shown::Setup => SetupHead::TITLE,
+            Shown::Editor => Editor::NAME,
+            Shown::Parts => "Parts",
+        }
+    }
+
+    fn aiming_at(&self, folder: FilePath) -> Option<gpui::AnyElement> {
+        let judges = judge(&self.controls.as_ref()?.connection, folder);
+
+        Some(
+            in_hand::takes_aim(
+                Target::Page,
+                move |held, cx| judges(held, cx).filter(|_| matches!(held, Held::Arrivals(_))),
+                None,
+            )
+            .into_any_element(),
+        )
+    }
+
     #[cfg(test)]
     pub fn history(&self) -> Option<&Entity<History>> {
         match &self.page {
@@ -454,14 +543,7 @@ impl Render for PageArea {
             self.times_drawn += 1;
         }
 
-        let words = match self.shown {
-            Shown::Overview => tiller_client::OverviewRow::TITLE,
-            Shown::Page(page) => page.title(),
-            Shown::Camera => Page::Cameras.title(),
-            Shown::Setup => SetupHead::TITLE,
-            Shown::Editor => Editor::NAME,
-            Shown::Parts => "Parts",
-        };
+        let words = self.title();
         let empty = match (self.shown, &self.page) {
             (Shown::Page(page), None) => Some(Empty::new(
                 page.into(),
@@ -472,12 +554,20 @@ impl Render for PageArea {
             _ => None,
         };
 
-        let over = match &self.page {
-            Some(Built::Files(files)) => Some(files.read(cx).over().clone()),
-            Some(Built::Machine(machine)) => Some(machine.read(cx).over().clone()),
-            Some(Built::Timelapse(timelapse)) => Some(timelapse.read(cx).over().clone()),
-            _ => None,
-        };
+        let arrivals = self.takes_arrivals_into(cx);
+        let inviting = arrivals
+            .as_ref()
+            .zip(self.controls.as_ref())
+            .and_then(|(folder, controls)| arrivals::inviting(&controls.connection, folder, cx));
+        let aiming = arrivals.clone().and_then(|folder| self.aiming_at(folder));
+        let sending = self.files_desk.as_ref().map(|desk| {
+            div()
+                .absolute()
+                .left(px(24.0))
+                .bottom(px(12.0))
+                .child(desk.sending().clone())
+        });
+        let dropped_on = arrivals.zip(self.files_desk.as_ref().map(FilesDesk::sending).cloned());
 
         let is_editor = matches!(self.page, Some(Built::Editor(_)));
         let inside = div()
@@ -486,7 +576,9 @@ impl Render for PageArea {
             .flex_none()
             .w_full()
             .when(!is_editor, |inside| inside.max_w(px(WIDEST)))
-            .p(px(24.0))
+            .px(px(24.0))
+            .pt(px(8.0))
+            .pb(px(24.0))
             .when(self.shown != Shown::Overview, |inside| {
                 inside.children(self.banner.clone())
             })
@@ -512,6 +604,24 @@ impl Render for PageArea {
         div()
             .relative()
             .size_full()
+            .on_drag_move(
+                cx.listener(|area, event: &DragMoveEvent<Dragged>, window, cx| {
+                    area.pull_along(event.event.position, window, cx);
+                }),
+            )
+            .on_drag_move(
+                cx.listener(|area, event: &DragMoveEvent<ExternalPaths>, window, cx| {
+                    area.pull_along(event.event.position, window, cx);
+                }),
+            )
+            .when_some(dropped_on, |page, (folder, sending)| {
+                page.on_drop(move |arrivals: &ExternalPaths, _, cx| {
+                    let (folder, paths) = (folder.clone(), arrivals.paths().to_vec());
+
+                    sending.update(cx, |_, cx| Sending::take(folder, paths, cx));
+                })
+            })
+            .children(aiming)
             .child(ScrollsToTheFocus::new(
                 &self.scroll,
                 div()
@@ -524,9 +634,22 @@ impl Render for PageArea {
                     .overflow_y_scroll()
                     .child(inside),
             ))
-            .children(over)
+            .children(sending)
+            .children(inviting)
             .child(Scrollbar::new("page-scrollbar", &self.scroll))
     }
+}
+
+fn aim_again_once_drawn(at: Point<Pixels>, window: &Window) {
+    window.on_next_frame(move |window, cx| {
+        let nudge = MouseMoveEvent {
+            position: at,
+            pressed_button: Some(MouseButton::Left),
+            modifiers: window.modifiers(),
+        };
+
+        window.dispatch_event(PlatformInput::MouseMove(nudge), cx);
+    });
 }
 
 fn shown_at(desk: &Desk) -> Shown {
@@ -563,8 +686,8 @@ fn state_line(words: impl Into<SharedString>, tone: Tone, skin: Skin) -> Div {
 
 fn title(words: impl IntoElement) -> Div {
     div()
-        .text_size(px(22.0))
-        .line_height(px(29.0))
-        .font_weight(FontWeight::SEMIBOLD)
+        .text_size(px(32.0))
+        .line_height(px(42.0))
+        .font_weight(FontWeight::BOLD)
         .child(words)
 }

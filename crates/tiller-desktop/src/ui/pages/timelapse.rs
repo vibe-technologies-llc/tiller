@@ -9,7 +9,7 @@ use tiller_client::{Depth, Films, TimelapseBlank, ToSetUp};
 
 use self::{films::FilmShelf, head::Head, settings::SettingsCard, to_set_up::what_is_missing};
 pub use self::{films::film_card, head::head_face};
-use super::files::{FilesDesk, Over, ROOM_FOR_WHAT_IS_SENT};
+use super::files::{FilesDesk, ROOM_FOR_WHAT_IS_SENT};
 use crate::{
     connection::{Connection, Feed, Watch},
     desk::Desk,
@@ -31,7 +31,6 @@ pub struct Timelapse {
     head: Kept<Head>,
     settings: Kept<SettingsCard>,
     films: Kept<FilmShelf>,
-    over: Entity<Over>,
     is_covered: bool,
     _following: Subscription,
 }
@@ -62,7 +61,6 @@ impl Timelapse {
             head: Kept::new(head, cx),
             settings: Kept::new(settings, cx),
             films: Kept::new(films, cx),
-            over: files_desk.over_another_page(&controls.connection, cx),
             is_covered: !sending.read(cx).is_empty(),
             _following: cx.observe(sending, |page, sending, cx| {
                 let is_covered = !sending.read(cx).is_empty();
@@ -75,10 +73,6 @@ impl Timelapse {
             connection: connection.clone(),
             desk: desk.clone(),
         }
-    }
-
-    pub fn over(&self) -> &Entity<Over> {
-        &self.over
     }
 
     #[cfg(test)]

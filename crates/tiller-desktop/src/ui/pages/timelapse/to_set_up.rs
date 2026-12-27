@@ -41,7 +41,7 @@ pub fn what_is_missing(
         .child(
             div()
                 .p(px(8.0))
-                .rounded(px(8.0))
+                .rounded(px(10.0))
                 .bg(skin.ground)
                 .font_family(MONO)
                 .text_size(px(13.0))
@@ -58,7 +58,7 @@ pub fn what_is_missing(
         .items_start()
         .gap(px(12.0))
         .p(px(16.0))
-        .rounded(px(8.0))
+        .rounded(px(10.0))
         .border_1()
         .border_color(skin.warning)
         .bg(skin.panel)

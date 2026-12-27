@@ -1,6 +1,6 @@
 use gpui::{
-    AnyElement, App, ClickEvent, Div, IntoElement, Role, SharedString, Stateful, Window, div,
-    prelude::*, px,
+    AnyElement, App, ClickEvent, Div, FontWeight, IntoElement, Role, SharedString, Stateful,
+    Window, div, prelude::*, px,
 };
 use tiller_client::{Icon, QueueDeed, QueueRow, Tone};
 
@@ -10,15 +10,15 @@ use crate::ui::{
     skin::Skin,
 };
 
-pub const ROW: f32 = 56.0;
-pub const NARROW_ROW: f32 = 72.0;
+pub const ROW: f32 = 68.0;
+pub const NARROW_ROW: f32 = 76.0;
 pub const GAP: f32 = 12.0;
 pub const GRIP: f32 = 24.0;
 pub const DEEDS: f32 = 36.0;
 pub const EDGE: f32 = 8.0;
 
-const PICTURE: f32 = 40.0;
-const NARROW_PICTURE: f32 = 48.0;
+const PICTURE: f32 = 52.0;
+const NARROW_PICTURE: f32 = 56.0;
 const COUNT: f32 = 112.0;
 const TIME: f32 = 120.0;
 const FILAMENT: f32 = 84.0;
@@ -180,7 +180,13 @@ fn name(row: &QueueRow, is_narrow: bool, skin: Skin) -> Div {
         .flex_col()
         .flex_1()
         .min_w_0()
-        .child(div().w_full().truncate().child(row.name.clone()))
+        .child(
+            div()
+                .w_full()
+                .truncate()
+                .font_weight(FontWeight::MEDIUM)
+                .child(row.name.clone()),
+        )
         .children(note)
         .children(folder)
         .children(in_short)
@@ -236,7 +242,7 @@ pub fn small_button(id: &'static str, label: String, skin: Skin) -> Stateful<Div
         .items_center()
         .justify_center()
         .size(px(DEEDS))
-        .rounded(px(8.0))
+        .rounded(px(10.0))
         .cursor_pointer()
         .hover(move |button| button.bg(skin.border))
 }

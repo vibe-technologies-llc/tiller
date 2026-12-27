@@ -299,10 +299,14 @@ impl Arranger {
             .when(may_be_dragged, |line| {
                 line.cursor_grab()
                     .on_drag(Dragged(card), move |_, held_at, _, cx| {
-                        Ghost::of(card.title(), held_at, cx)
+                        Ghost::new(card.title(), Icon::Dashboard, held_at).shown(cx)
                     })
             })
-            .when(is_held, |line| line.opacity(0.5))
+            .when(is_held, |line| {
+                line.opacity(0.5)
+                    .rounded(px(12.0))
+                    .bg(Skin::tinted(skin.accent, 0.12))
+            })
     }
 
     fn width(&self, skin: Skin) -> impl IntoElement + use<> {
@@ -402,6 +406,7 @@ fn line_at(gap: usize, skin: Skin) -> AnyElement {
         .top(pixels(down) - px(LINE / 2.0))
         .w_full()
         .h(px(LINE))
+        .rounded_full()
         .bg(skin.accent)
         .into_any_element()
 }

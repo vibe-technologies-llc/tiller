@@ -147,9 +147,8 @@ impl RenderOnce for Choice {
                 let option = match look {
                     Look::Segmented => segment(option, is_chosen, skin),
 
-                    Look::Named | Look::NamedBeside | Look::Beneath => {
-                        column(option, is_chosen, skin)
-                    }
+                    Look::Named | Look::NamedBeside => column(option, is_chosen, skin),
+                    Look::Beneath => chip(option, is_chosen, is_offered, skin),
 
                     Look::Grid => tile(option, is_chosen, skin),
                 };
@@ -165,7 +164,7 @@ impl RenderOnce for Choice {
             .flex()
             .flex_none()
             .relative()
-            .rounded(px(8.0))
+            .rounded_full()
             .map(|options| match look {
                 Look::Grid => options.flex_wrap().gap(px(8.0)),
 
@@ -177,7 +176,9 @@ impl RenderOnce for Choice {
                         options
                             .w_full()
                             .h(px(LOW))
-                            .border_color(skin.clear())
+                            .p_0()
+                            .gap(px(6.0))
+                            .border_0()
                             .bg(skin.clear())
                     })
                     .when(!has_words, EvenFigures::even_figures)
@@ -234,7 +235,7 @@ fn beside_its_name(name: SharedString, options: impl IntoElement, skin: Skin) ->
 fn trough(options: Stateful<Div>, skin: Skin) -> Stateful<Div> {
     options
         .h(px(36.0))
-        .p(px(2.0))
+        .p(px(3.0))
         .gap(px(2.0))
         .border_1()
         .border_color(skin.border)
@@ -245,7 +246,7 @@ fn tile(option: Stateful<Div>, is_chosen: bool, skin: Skin) -> Stateful<Div> {
     let option = option
         .h(px(32.0))
         .px(px(12.0))
-        .rounded(px(8.0))
+        .rounded_full()
         .text_size(px(13.0));
 
     if is_chosen {
@@ -261,7 +262,7 @@ fn column(option: Stateful<Div>, is_chosen: bool, skin: Skin) -> Stateful<Div> {
         .min_w_0()
         .justify_center()
         .h_full()
-        .rounded(px(6.0));
+        .rounded_full();
 
     if is_chosen {
         option.bg(skin.lifted()).text_color(skin.text)
@@ -272,11 +273,36 @@ fn column(option: Stateful<Div>, is_chosen: bool, skin: Skin) -> Stateful<Div> {
     }
 }
 
+fn chip(option: Stateful<Div>, is_chosen: bool, is_offered: bool, skin: Skin) -> Stateful<Div> {
+    let option = option
+        .flex_1()
+        .min_w_0()
+        .justify_center()
+        .text_center()
+        .h_full()
+        .rounded_full()
+        .border_1();
+
+    if is_chosen {
+        option
+            .border_color(skin.hover)
+            .bg(skin.hover)
+            .text_color(skin.text)
+    } else {
+        option
+            .border_color(skin.border)
+            .text_color(skin.muted)
+            .when(is_offered, |option| {
+                option.hover(|option| option.bg(skin.hover).text_color(skin.text))
+            })
+    }
+}
+
 fn segment(segment: Stateful<Div>, is_chosen: bool, skin: Skin) -> Stateful<Div> {
     segment
         .h_full()
         .px(px(14.0))
-        .rounded(px(6.0))
+        .rounded_full()
         .when(is_chosen, |segment| segment.bg(skin.lifted()))
         .text_color(if is_chosen { skin.text } else { skin.muted })
         .whitespace_nowrap()

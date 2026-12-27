@@ -38,6 +38,10 @@ impl Pictures {
         }
     }
 
+    pub fn picture_of(&self, id: &str) -> Option<Entity<Picture>> {
+        self.kept.get(id).map(|(_, picture)| picture.clone())
+    }
+
     pub fn fetch_what_is_missing<V: 'static>(
         &mut self,
         rows: &[Pictured],

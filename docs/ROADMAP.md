@@ -57,7 +57,9 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   the phone apps still offer ready sizes alone, and drag speed and flow. **Done when** 0.02 mm of Z offset, 7.5 mm of X, 120 mm of filament
   where the limit allows it, and 87 % of speed are each set in all three, and what is no number or beyond a limit is refused in words.
 - **[L] The website in the desktop app's look.** It has the colours and still the outlined cards, numbers in JetBrains Mono, blue selections, bars for a print's progress and the
-  long dashboard (`look.md`). **Done when** both show the same dashboard and parts side by side in the UI lab.
+  long dashboard, and none of the wash, the print at the foot of every page or a drag that says what letting go does (`look.md`, `desktop.md`). **Done when** both show the same dashboard and parts side by side in the UI lab.
+- **[S] Our own window edges on real desktops.** They were seen in labwc without a screen, where maximising and going back were pressed. **Done when** the
+  window is moved by its header, resized by each edge and tiled on GNOME's and KDE's Wayland, and a file is dropped from their file managers.
 - **[S] [needs: gpui] One stop for one press on X11.** gpui marks a repeated key as held on Wayland, Windows and macOS but
   never on X11, where Shift+Esc held down still sends a stop for every repeat. gpui already recognises the repeat when it
   drops the release before it. **Done when** its `KeyDownEvent` says so there and the pin is raised.

@@ -1,9 +1,10 @@
-use gpui::{App, IntoElement, Pixels, RenderOnce, Rgba, Window, prelude::*, px, svg};
+use gpui::{App, Div, IntoElement, Pixels, RenderOnce, Rgba, Window, div, prelude::*, px, svg};
 pub use tiller_client::Icon;
 
 use crate::assets::path_of;
 
 const USUAL_SIZE: Pixels = px(20.0);
+const OPTICAL_LIFT: f32 = 2.0;
 
 #[derive(IntoElement)]
 pub struct Glyph {
@@ -43,4 +44,8 @@ impl RenderOnce for Glyph {
             .path(path_of(self.icon))
             .text_color(self.colour.map_or(ink, Into::into))
     }
+}
+
+pub fn lifted_beside_an_icon(words: impl IntoElement) -> Div {
+    div().pb(px(OPTICAL_LIFT)).child(words)
 }

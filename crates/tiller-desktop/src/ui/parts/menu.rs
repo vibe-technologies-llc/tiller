@@ -259,7 +259,7 @@ impl Menu {
                     .min_h(px(40.0))
                     .py(px(4.0))
                     .px(px(12.0))
-                    .rounded(px(5.0))
+                    .rounded(px(8.0))
                     .when(is_offered, Styled::cursor_pointer)
                     .text_color(match (is_offered, item.is_current) {
                         (false, _) => skin.muted,
@@ -301,8 +301,9 @@ impl Menu {
             .occlude()
             .min_w(px(NARROWEST))
             .max_w(px(360.0))
-            .p(px(4.0))
-            .rounded(px(8.0))
+            .p(px(6.0))
+            .rounded(px(14.0))
+            .shadow_lg()
             .border_1()
             .border_color(skin.border)
             .bg(skin.raised)
@@ -373,12 +374,13 @@ impl Render for Menu {
             .flex()
             .items_center()
             .min_w_0()
-            .rounded(px(8.0))
+            .rounded(px(10.0))
             .cursor_pointer()
             .hover(|trigger| trigger.bg(skin.hover))
             .focus_visible(|trigger| skin.ring(trigger))
             .when(self.trigger == Trigger::Button, |trigger| {
                 trigger
+                    .rounded_full()
                     .gap(px(8.0))
                     .h(px(36.0))
                     .px(px(14.0))

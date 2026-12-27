@@ -15,11 +15,14 @@ standing preference.
   one for whoever wants slate blue.
 - **Blue is for what can be acted on or is selected**, and nothing else. State has colours of its own:
   `good`, `warning`, `danger`; `heat` is for heaters and `cool` for fans and cooling.
-- Depth is `ground`, `panel`, `raised`, `hover`, each a step lighter. No shadows, no gradients. In the desktop app a card is a
-  `Sheet`: panel, a radius of 12 and no outline, on a ground that the header and the navigation share. Buttons are fills without a border, with a
-  radius of 8, and only what is typed into has a rim. The website still outlines its cards.
-- **What is selected is lighter there, not blue** (`Skin::lifted`): a segment, a tab, a page in the navigation, whose icon alone takes the accent.
-- **A print's progress is a number, never a bar on the dashboard or in the header**, by the owner's ruling. The figure carries the role for a screen reader.
+- Depth is `ground`, `panel`, `raised`, `hover`, each a step lighter. In the desktop app a card is a
+  `Sheet`: panel, a radius of 16 and no outline. Buttons are pills, fills without a border, and only what is typed into has a rim. Ready sizes are pills too, each with a
+  faint outline. Lists have no frame: rows with a radius of 10 and a large picture. The website still outlines its cards.
+- **The one gradient is the wash**: the main colour of the printed file's picture (`raster::main_colour`), fading into the ground from the top of the page and along the print at its foot. `Skin::wash`
+  darkens or lightens it until every ink reads at 4.5:1 on it. No picture or one without a colour, no wash. **Shadows are for what floats**: the window, menus, what is dragged and the place for a drop.
+- **An icon and its word are centred by what is seen**: a label beside an icon is lifted by `lifted_beside_an_icon`, since the box of a line leaves room for descenders.
+- **What is selected is lighter there, not blue** (`Skin::lifted`): a segment, a tab, a page in the navigation, whose icon alone takes the accent. On a light panel nothing is lighter, so there it is `hover`: `lifted` is only for a choice in a darker track.
+- **A print's progress is a number, never a bar on the dashboard, in the header or at the foot of a page**, by the owner's ruling. The figure carries the role for a screen reader.
   `Progress` is for transfers, spools and the tiles of All printers.
 - Inter for words and numbers in the desktop app, by the owner's ruling, JetBrains Mono only for code there: the console, the editor, logs, configuration, commits,
   fingerprints and fields for G-code. The website still sets its numbers in the latter. Both are in `assets/fonts` with their licences.

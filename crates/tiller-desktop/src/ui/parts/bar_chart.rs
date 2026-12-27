@@ -196,7 +196,7 @@ fn readout(column: &Column, is_late: bool, skin: Skin) -> AnyElement {
         .max_w(relative(0.48))
         .px(px(10.0))
         .py(px(6.0))
-        .rounded(px(8.0))
+        .rounded(px(10.0))
         .border_1()
         .border_color(skin.border)
         .bg(skin.raised)

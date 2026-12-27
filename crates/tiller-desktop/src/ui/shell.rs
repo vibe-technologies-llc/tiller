@@ -4,11 +4,11 @@ mod tests;
 use std::time::Duration;
 
 use gpui::{
-    AnyElement, AnyView, App, Context, Entity, FocusHandle, Focusable as _, FontWeight,
+    AnyElement, AnyView, App, Context, Div, Entity, FocusHandle, Focusable as _, FontWeight,
     IntoElement, KeyDownEvent, Pixels, Render, ScrollHandle, Size, StyleRefinement, Subscription,
-    Window, WindowBounds, div, prelude::*, px, size,
+    Window, WindowBounds, div, linear_color_stop, linear_gradient, prelude::*, px, size,
 };
-use tiller_client::{CloudflareSignIn, Notice, SigningIn, format};
+use tiller_client::{CloudflareSignIn, Notice, Page, SigningIn, format};
 use tiller_link::Address;
 
 use crate::{
@@ -27,10 +27,12 @@ use crate::{
         controls::Controls,
         dialogs::{ask_before_removing, ask_for_a_name, ask_for_a_printer},
         fonts::SANS,
-        frame::frame,
+        frame::{RoundedAsTheWindow as _, corners, frame, is_ours, strip},
         header::Header,
+        in_hand::{follows_what_is_held, let_go_at_escape},
         keys,
         navigation::{Navigation, Shown},
+        now_printing::NowPrinting,
         other_address::{ask_for_the_other_address, title_of_the_other_address},
         overlays::Overlays,
         pages::PageArea,
@@ -39,8 +41,10 @@ use crate::{
             empty::Empty,
             icon::{Glyph, Icon},
             menu::{Menu, MenuItem, Trigger},
+            picture::Picture,
             sight::{ScrollsToTheFocus, follow_the_focus},
         },
+        printer_face::PrinterFace,
         showcase::Showcase,
         signing::{ask_before_signing_out, ask_for_a_key},
         skin::{Skin, is_dark_around, wear},
@@ -52,6 +56,8 @@ pub const USUAL: Size<Pixels> = size(px(1280.0), px(820.0));
 
 const APP: &str = "tiller";
 const ASSISTANT_ASKS: &str = "An assistant asks";
+const PICTURE_PIXELS: u32 = 240;
+const WASH_HEIGHT: f32 = 460.0;
 const MOST_STOPS: usize = 256;
 const RESIZING_SETTLES_AFTER: Duration = Duration::from_millis(200);
 
@@ -75,7 +81,10 @@ pub struct Shell {
 struct Following {
     connection: Entity<Connection>,
     header: Entity<Header>,
-    _told: [Subscription; 2],
+    face: Entity<PrinterFace>,
+    picture: Entity<Picture>,
+    now_printing: Entity<NowPrinting>,
+    _told: [Subscription; 4],
 }
 
 impl Shell {
@@ -92,7 +101,7 @@ impl Shell {
 
         let overlays = cx.new(|_| Overlays::new());
         let assistant_asks = cx.new(|cx| AssistantAsks::new(assistant.clone(), window, cx));
-        let navigation = cx.new(|cx| Navigation::new(desk.clone(), cx));
+        let navigation = cx.new(|cx| Navigation::new(desk.clone(), overlays.clone(), cx));
         let root = cx.focus_handle();
         let named = desk.clone();
         let printers = cx.new(|cx| {
@@ -134,6 +143,7 @@ impl Shell {
             move |_, cx| desk.update(cx, |desk, cx| desk.lets_go(Departure::Closing, cx))
         });
         cx.observe_window_bounds(window, Self::resized).detach();
+        cx.intercept_keystrokes(let_go_at_escape).detach();
         cx.observe_window_activation(window, |shell, window, cx| {
             if window.is_window_active() {
                 shell.check_now(cx);
@@ -263,10 +273,11 @@ impl Shell {
                 )
             })
         });
-        self.following = controls.map(|controls| self.follow_one(controls.connection, cx));
+        self.following = controls.map(|controls| self.follow_one(&controls, cx));
     }
 
-    fn follow_one(&self, connection: Entity<Connection>, cx: &mut Context<Self>) -> Following {
+    fn follow_one(&self, controls: &Controls, cx: &mut Context<Self>) -> Following {
+        let connection = controls.connection.clone();
         let (desk, printers) = (self.desk.clone(), self.printers.clone());
         let assistant = self.assistant.clone();
         let refusals = cx.subscribe(&connection, |shell, _, notice: &Notice, cx| {
@@ -278,10 +289,30 @@ impl Shell {
                 .update(cx, |overlays, cx| overlays.tell_quietly(news.clone(), cx));
         });
 
+        let face = cx.new(|cx| PrinterFace::new(&connection, printers, cx));
+        let picture = cx.new(|cx| {
+            Picture::new(
+                connection.clone(),
+                |session| session.known().printer.picture(PICTURE_PIXELS),
+                cx,
+            )
+            .small()
+        });
+        let now_printing = cx.new(|cx| NowPrinting::new(controls, &self.desk, picture.clone(), cx));
+        let repainted = cx.observe(&picture, |_, _, cx| cx.notify());
+        let begun_or_ended = cx.observe(&now_printing, |_, _, cx| cx.notify());
+
         Following {
-            header: cx.new(|cx| Header::new(desk, assistant, connection.clone(), printers, cx)),
+            header: cx.new({
+                let (connection, face) = (connection.clone(), face.clone());
+
+                |cx| Header::new(desk, assistant, connection, face, cx)
+            }),
             connection,
-            _told: [refusals, news],
+            face,
+            picture,
+            now_printing,
+            _told: [refusals, news, repainted, begun_or_ended],
         }
     }
 
@@ -485,7 +516,7 @@ impl Shell {
     fn watch_for_the_stop_key(
         &mut self,
         event: &KeyDownEvent,
-        _: &mut Window,
+        _window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         if !keys::is_the_stop_key(&event.keystroke) {
@@ -542,6 +573,7 @@ impl Shell {
             let overlays = self.overlays.read(cx);
             let is_in_the_header = self.following.as_ref().is_some_and(|following| {
                 following.header.read(cx).focus.contains_focused(window, cx)
+                    || following.face.read(cx).focus.contains_focused(window, cx)
             });
 
             let is_with_the_assistant = self.assistant_asks.read(cx).holds_focus(window);
@@ -651,48 +683,152 @@ impl Shell {
             .into_any_element()
     }
 
+    fn shows_the_print_below(&self, cx: &App) -> bool {
+        let desk = self.desk.read(cx);
+        let is_on_its_own_page = desk.page() == Page::Dashboard
+            && !desk.is_setting_klipper_up()
+            && desk.camera_set_up().is_none()
+            && desk.editing().is_none();
+
+        !desk.overview()
+            && !desk.shows_parts()
+            && !is_on_its_own_page
+            && self
+                .following
+                .as_ref()
+                .is_some_and(|following| following.now_printing.read(cx).has_a_print())
+    }
+
+    fn wash(&self, skin: Skin, window: &Window, cx: &App) -> Option<Div> {
+        let following = self.following.as_ref()?;
+        let tint = following.picture.read(cx).tint()?;
+
+        (!self.overview).then(|| {
+            div()
+                .absolute()
+                .top_0()
+                .left_0()
+                .right_0()
+                .h(px(WASH_HEIGHT))
+                .rounded_tr(corners(window).top_right)
+                .bg(linear_gradient(
+                    180.0,
+                    linear_color_stop(skin.wash(tint), 0.0),
+                    linear_color_stop(skin.ground, 1.0),
+                ))
+        })
+    }
+
+    fn sidebar(&self, skin: Skin, window: &Window) -> Div {
+        let whole = StyleRefinement::default().size_full();
+        let face = self
+            .following
+            .as_ref()
+            .filter(|_| !Navigation::is_narrow(window))
+            .map(|following| {
+                div()
+                    .flex_none()
+                    .h(px(Header::HEIGHT))
+                    .px(px(12.0))
+                    .pt(px(10.0))
+                    .child(following.face.clone())
+            });
+
+        div()
+            .flex()
+            .flex_col()
+            .flex_none()
+            .h_full()
+            .w(px(Navigation::width(window)))
+            .rounded_corners(corners(window))
+            .rounded_tr_none()
+            .rounded_br_none()
+            .bg(skin.panel)
+            .children(face)
+            .child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .child(AnyView::from(self.navigation.clone()).cached(whole)),
+            )
+    }
+
+    fn dialog(&self, skin: Skin, window: &Window, cx: &mut Context<Self>) -> Option<Div> {
+        let dialog = self.overlays.update(cx, |overlays, cx| {
+            overlays.dialog(cx).map(IntoElement::into_any_element)
+        })?;
+        let corners = corners(window);
+
+        Some(
+            div()
+                .absolute()
+                .top(px(Header::HEIGHT))
+                .bottom_0()
+                .left_0()
+                .right_0()
+                .occlude()
+                .bg(skin.backdrop())
+                .rounded_bl(corners.bottom_left)
+                .rounded_br(corners.bottom_right)
+                .child(dialog),
+        )
+    }
+
     fn around(
         &self,
         page: &Entity<PageArea>,
         window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let whole = || StyleRefinement::default().size_full();
-        let dialog = self.overlays.update(cx, |overlays, cx| {
-            overlays.dialog(cx).map(IntoElement::into_any_element)
-        });
+        let skin = Skin::of(cx);
+        let whole = StyleRefinement::default().size_full();
+        let following = self.following.as_ref();
+        let bar = following
+            .filter(|_| self.shows_the_print_below(cx))
+            .map(|following| following.now_printing.clone());
 
+        let main = div()
+            .relative()
+            .flex()
+            .flex_1()
+            .flex_col()
+            .min_w_0()
+            .h_full()
+            .children(self.wash(skin, window, cx))
+            .children(following.map(|following| following.header.clone()))
+            .child(
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_h_0()
+                    .child(AnyView::from(page.clone()).cached(whole)),
+            );
+
+        div()
+            .relative()
+            .size_full()
+            .flex()
+            .flex_col()
+            .child(
+                div()
+                    .flex()
+                    .flex_1()
+                    .min_h_0()
+                    .child(self.sidebar(skin, window))
+                    .child(main),
+            )
+            .children(bar)
+            .children(self.dialog(skin, window, cx))
+            .into_any_element()
+    }
+
+    fn alone(&self, content: AnyElement, skin: Skin, window: &Window) -> AnyElement {
         div()
             .size_full()
             .flex()
             .flex_col()
-            .children(
-                self.following
-                    .as_ref()
-                    .map(|following| following.header.clone()),
-            )
-            .child(
-                div()
-                    .relative()
-                    .flex()
-                    .flex_1()
-                    .min_h_0()
-                    .child(
-                        div()
-                            .flex_none()
-                            .h_full()
-                            .w(px(Navigation::width(window)))
-                            .child(AnyView::from(self.navigation.clone()).cached(whole())),
-                    )
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .h_full()
-                            .child(AnyView::from(page.clone()).cached(whole())),
-                    )
-                    .children(dialog),
-            )
+            .children(strip(self.title.clone().into(), window, skin))
+            .child(div().flex_1().min_h_0().child(content))
             .into_any_element()
     }
 }
@@ -704,21 +840,37 @@ impl Render for Shell {
 
         let skin = Skin::of(cx);
         let content = match (&self.welcome, &self.page) {
-            (Some(form), _) => Self::first_start(form, &self.welcome_scroll, skin),
+            (Some(form), _) => {
+                let form = Self::first_start(form, &self.welcome_scroll, skin);
+
+                self.alone(form, skin, window)
+            }
+
             (None, Some(page)) => self.around(page, window, cx),
-            (None, None) => self.not_started(cx),
+            (None, None) => self.alone(self.not_started(cx), skin, window),
+        };
+        let below = if self.shows_the_print_below(cx) {
+            NowPrinting::HEIGHT
+        } else {
+            0.0
         };
 
         let content = div()
             .relative()
             .size_full()
-            .bg(skin.ground)
             .child(content)
-            .child(self.overlays.clone())
-            .child(self.assistant_asks.clone())
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .bottom(px(below))
+                    .child(self.overlays.clone())
+                    .child(self.assistant_asks.clone()),
+            )
             .into_any_element();
 
-        frame(&self.title, content, window, cx)
+        follows_what_is_held(frame(content, window, cx))
+            .when(!is_ours(window), |frame| frame.bg(skin.ground))
             .track_focus(&self.root)
             .capture_key_down(cx.listener(Self::watch_for_the_stop_key))
             .text_color(skin.text)
@@ -749,13 +901,13 @@ fn printer_name(desk: &Entity<Desk>, cx: &gpui::App) -> AnyElement {
         .items_center()
         .gap(px(4.0))
         .min_w_0()
-        .h(px(26.0))
+        .h(px(30.0))
         .px(px(8.0))
         .child(
             div()
                 .min_w_0()
                 .truncate()
-                .text_size(px(15.0))
+                .text_size(px(17.0))
                 .font_weight(FontWeight::SEMIBOLD)
                 .child(name),
         )

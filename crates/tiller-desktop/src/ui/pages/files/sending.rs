@@ -602,7 +602,7 @@ impl Render for Sending {
             .w(px(PANEL))
             .max_h(px(TALLEST))
             .p(px(16.0))
-            .rounded(px(8.0))
+            .rounded(px(10.0))
             .border_1()
             .border_color(skin.border)
             .bg(skin.raised)

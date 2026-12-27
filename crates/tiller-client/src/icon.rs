@@ -73,6 +73,7 @@ icons! {
     Timelapse = "timelapse",
     Lights = "lights",
     Play = "play",
+    Pause = "pause",
     Across = "across",
     Seen = "seen",
     Hidden = "hidden",

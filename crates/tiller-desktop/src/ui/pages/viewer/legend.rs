@@ -105,7 +105,7 @@ impl RenderOnce for Kind {
             .gap(px(10.0))
             .h(px(36.0))
             .px(px(8.0))
-            .rounded(px(8.0))
+            .rounded(px(10.0))
             .border_1()
             .cursor_pointer()
             .map(|kind| {

@@ -242,7 +242,7 @@ impl Slider {
             .h(px(30.0))
             .min_w(px(TYPED))
             .px(px(10.0))
-            .rounded(px(8.0))
+            .rounded(px(10.0))
             .border_1()
             .even_figures();
 
@@ -487,7 +487,7 @@ impl Render for Slider {
             .flex()
             .items_center()
             .h(px(36.0))
-            .rounded(px(8.0))
+            .rounded(px(10.0))
             .focus_visible(|track| skin.ring(track))
             .on_key_down(cx.listener(Self::press_key))
             .when_some(self.refused.clone(), |track, reason| {

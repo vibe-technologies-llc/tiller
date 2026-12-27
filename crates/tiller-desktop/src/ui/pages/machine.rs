@@ -30,10 +30,7 @@ pub use self::{
     services::service_line,
     updates::{run_shown, update_line},
 };
-use super::{
-    files::{FilesDesk, Over},
-    state_line,
-};
+use super::{files::FilesDesk, state_line};
 use crate::{
     connection::{Feed, Watch},
     desk::Desk,
@@ -65,7 +62,6 @@ pub struct Machine {
     endstops: Kept<EndstopsCard>,
     logs: Kept<LogsCard>,
     devices: Kept<DevicesCard>,
-    over: Entity<Over>,
     #[cfg(test)]
     pub times_drawn: usize,
 }
@@ -189,14 +185,9 @@ impl Machine {
             endstops: Kept::new(endstops, cx),
             logs: Kept::new(logs, cx),
             devices: Kept::new(devices, cx),
-            over: files.over_another_page(connection, cx),
             #[cfg(test)]
             times_drawn: 0,
         }
-    }
-
-    pub fn over(&self) -> &Entity<Over> {
-        &self.over
     }
 
     #[cfg(test)]

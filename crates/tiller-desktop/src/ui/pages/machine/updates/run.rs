@@ -42,7 +42,7 @@ pub fn run_shown(run: &ShownRun, skin: Skin) -> Div {
             .gap(px(4.0))
             .px(px(12.0))
             .py(px(10.0))
-            .rounded(px(8.0))
+            .rounded(px(10.0))
             .bg(skin.ground)
             .text_size(px(13.0))
             .children(lines)

@@ -33,6 +33,16 @@ impl Page {
         Self::Settings,
     ];
 
+    pub const GROUPS: [(&str, &[Self]); 4] = [
+        (
+            "Print",
+            &[Self::Dashboard, Self::Files, Self::Queue, Self::History],
+        ),
+        ("Tools", &[Self::Console, Self::BedMesh, Self::Viewer]),
+        ("Watch", &[Self::Cameras, Self::Timelapse, Self::Lights]),
+        ("Printer", &[Self::Machine, Self::Settings]),
+    ];
+
     pub const MOST_USED: [Self; 4] = [Self::Dashboard, Self::Files, Self::Console, Self::Cameras];
 
     pub const NOT_BUILT_YET: &str = "Not built yet";
@@ -106,5 +116,15 @@ mod tests {
         for page in Page::ALL {
             assert_eq!(Page::from_slug(page.slug()), Some(page));
         }
+    }
+
+    #[test]
+    fn the_groups_hold_every_page_once_and_in_their_order() {
+        let grouped = Page::GROUPS
+            .iter()
+            .flat_map(|(_, pages)| pages.iter().copied())
+            .collect::<Vec<_>>();
+
+        assert_eq!(grouped, Page::ALL);
     }
 }

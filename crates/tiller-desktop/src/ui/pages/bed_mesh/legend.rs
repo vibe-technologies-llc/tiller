@@ -54,7 +54,7 @@ pub fn readout(reading: &PointReading, is_to_the_left: bool, skin: Skin) -> AnyE
         .max_w(relative(0.48))
         .px(px(10.0))
         .py(px(6.0))
-        .rounded(px(8.0))
+        .rounded(px(10.0))
         .border_1()
         .border_color(skin.border)
         .bg(skin.raised)

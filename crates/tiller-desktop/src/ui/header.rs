@@ -2,7 +2,7 @@ use gpui::{
     AnyElement, Context, Entity, FocusHandle, FontWeight, IntoElement, Render, Role, SharedString,
     Window, div, prelude::*, px,
 };
-use tiller_client::{Action, STOP_KEY, Session, ShownJob, Tone};
+use tiller_client::{Action, STOP_KEY, Session};
 
 use crate::{
     assistant::Assistant,
@@ -11,20 +11,21 @@ use crate::{
     ui::{
         controls::refusal_of,
         fonts::EvenFigures as _,
+        frame::{holds_the_window, window_controls},
+        navigation::Navigation,
         parts::{
             button::Button,
-            icon::{Glyph, Icon},
-            menu::Menu,
+            icon::{Glyph, Icon, lifted_beside_an_icon},
             sight::KeepsInSight as _,
             tooltip::Tooltip,
         },
+        printer_face::PrinterFace,
         skin::Skin,
     },
 };
 
-const ONE_ROW_FROM: f32 = 1100.0;
+const WORDS_FROM: f32 = 1200.0;
 const PRINTER_WIDTH: f32 = 196.0;
-const JOB_WIDTH: f32 = 640.0;
 const TEMPERATURE_WIDTH: f32 = 64.0;
 const TARGET_WIDTH: f32 = 56.0;
 
@@ -32,11 +33,8 @@ pub struct Header {
     desk: Entity<Desk>,
     assistant: Entity<Assistant>,
     assistants: Vec<String>,
-    printers: Entity<Menu>,
-    state: Watch<(Tone, &'static str)>,
-    job: Watch<Option<ShownJob>>,
+    face: Entity<PrinterFace>,
     heaters: Watch<Vec<(String, String)>>,
-    is_old: Watch<bool>,
     stop_refused: Watch<Option<SharedString>>,
     readouts: Vec<Entity<HeaterReadout>>,
     connection: Entity<Connection>,
@@ -74,11 +72,13 @@ impl ShownHeater {
 }
 
 impl Header {
+    pub const HEIGHT: f32 = 64.0;
+
     pub fn new(
         desk: Entity<Desk>,
         assistant: Entity<Assistant>,
         connection: Entity<Connection>,
-        printers: Entity<Menu>,
+        face: Entity<PrinterFace>,
         cx: &mut Context<Self>,
     ) -> Self {
         cx.observe(&desk, |_, _, cx| cx.notify()).detach();
@@ -94,12 +94,6 @@ impl Header {
         .detach();
 
         Self {
-            state: Watch::new(&connection, Feed::Printer, cx, |session| {
-                let summary = session.summary();
-
-                (summary.tone, summary.headline)
-            }),
-            job: Watch::new(&connection, Feed::Printer, cx, ShownJob::of),
             heaters: Watch::new(&connection, Feed::Printer, cx, |session| {
                 session
                     .known()
@@ -109,15 +103,12 @@ impl Header {
                     .map(|heater| (heater.object.clone(), heater.name.clone()))
                     .collect()
             }),
-            is_old: Watch::new(&connection, Feed::Printer, cx, |session| {
-                session.known().old_since.is_some()
-            }),
             stop_refused: refusal_of(&connection, Action::EmergencyStop, cx),
             readouts: Vec::new(),
             desk,
             assistants: assistant.read(cx).clients(),
             assistant,
-            printers,
+            face,
             connection,
             focus: cx.focus_handle(),
             stop: cx.focus_handle().tab_stop(true),
@@ -147,111 +138,6 @@ impl Header {
 
         drop(heaters);
         self.readouts = readouts;
-    }
-
-    fn place(&self, skin: Skin, cx: &Context<Self>) -> Option<AnyElement> {
-        let connection = self.connection.read(cx);
-        let place = connection.place().filter(|_| connection.leads_outside())?;
-
-        Some(
-            div()
-                .id("place")
-                .debug_selector(|| place.label().to_owned())
-                .role(Role::Status)
-                .aria_label(place.label())
-                .flex_none()
-                .tooltip(Tooltip::build(place.sentence(), None))
-                .text_size(px(13.0))
-                .line_height(px(18.0))
-                .text_color(skin.muted)
-                .child(place.label())
-                .into_any_element(),
-        )
-    }
-
-    fn printer(&self, skin: Skin, cx: &Context<Self>) -> AnyElement {
-        let (tone, words) = *self.state.get();
-
-        div()
-            .flex()
-            .flex_col()
-            .flex_none()
-            .gap(px(4.0))
-            .w(px(PRINTER_WIDTH))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .gap(px(4.0))
-                    .child(div().min_w_0().child(self.printers.clone()))
-                    .children(self.place(skin, cx)),
-            )
-            .child(
-                div()
-                    .id("state")
-                    .role(Role::Status)
-                    .aria_label(words)
-                    .flex()
-                    .items_center()
-                    .gap(px(6.0))
-                    .px(px(8.0))
-                    .text_size(px(13.0))
-                    .line_height(px(18.0))
-                    .text_color(skin.muted)
-                    .child(
-                        div()
-                            .flex_none()
-                            .size(px(8.0))
-                            .rounded_full()
-                            .bg(skin.tone(tone)),
-                    )
-                    .child(div().min_w_0().truncate().child(words)),
-            )
-            .into_any_element()
-    }
-
-    fn job(&self, is_narrow: bool, skin: Skin) -> AnyElement {
-        let job = self.job.get();
-        let ink = if *self.is_old.get() {
-            skin.muted
-        } else {
-            skin.text
-        };
-
-        let shown = job.as_ref().map(|job| {
-            div()
-                .flex()
-                .flex_col()
-                .when(!is_narrow, |column| column.max_w(px(JOB_WIDTH)))
-                .child(
-                    div()
-                        .flex()
-                        .items_baseline()
-                        .gap(px(16.0))
-                        .text_color(ink)
-                        .child(
-                            div()
-                                .min_w_0()
-                                .truncate()
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .child(job.name.clone()),
-                        )
-                        .child(div().flex_none().even_figures().child(job.share.clone()))
-                        .children(job.left.as_ref().map(|left| {
-                            div()
-                                .flex()
-                                .flex_none()
-                                .gap(px(6.0))
-                                .text_size(px(13.0))
-                                .text_color(skin.muted)
-                                .child(div().even_figures().child(left.clone()))
-                                .child("left")
-                        })),
-                )
-        });
-
-        div().flex_1().min_w_0().children(shown).into_any_element()
     }
 
     fn sign_of_an_assistant(&self, is_narrow: bool) -> Option<AnyElement> {
@@ -297,10 +183,18 @@ impl Header {
             .shown()
             .filter(|_| desk.printers().len() > 1)
             .map(|printer| tiller_client::OverviewRow::stop(&printer.name));
+        let spoken = name
+            .clone()
+            .unwrap_or_else(|| Action::EmergencyStop.label());
         let ink = if is_out_of_reach {
             skin.muted
         } else {
             skin.ground
+        };
+
+        let (told, keys) = match refused {
+            Some(reason) => (reason, None),
+            None => (spoken.clone().into(), Some(STOP_KEY.shown.into())),
         };
 
         div()
@@ -308,10 +202,7 @@ impl Header {
             .debug_selector(|| "emergency-stop".to_owned())
             .keeps_in_sight(&self.stop)
             .role(Role::Button)
-            .aria_label(
-                name.clone()
-                    .unwrap_or_else(|| Action::EmergencyStop.label()),
-            )
+            .aria_label(spoken.clone())
             .aria_keyshortcuts(STOP_KEY.spelled_out)
             .aria_disabled(is_out_of_reach)
             .flex()
@@ -319,10 +210,10 @@ impl Header {
             .items_center()
             .justify_center()
             .gap(px(8.0))
-            .min_w(px(104.0))
-            .h(px(48.0))
-            .px(px(14.0))
-            .rounded(px(10.0))
+            .h(px(40.0))
+            .pl(px(14.0))
+            .pr(px(18.0))
+            .rounded_full()
             .border_1()
             .cursor_pointer()
             .text_color(ink)
@@ -336,9 +227,7 @@ impl Header {
                     .bg(skin.danger)
                     .hover(|button| button.border_color(skin.text))
             })
-            .when_some(refused, |button, reason| {
-                button.tooltip(Tooltip::build(reason, None))
-            })
+            .tooltip(Tooltip::build(told, keys))
             .on_click(move |_, _, cx| {
                 connection.update(cx, |connection, cx| {
                     connection.emergency_stop(cx);
@@ -346,24 +235,11 @@ impl Header {
             })
             .child(Glyph::new(Icon::Stop))
             .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .child(
-                        div()
-                            .text_size(px(15.0))
-                            .line_height(px(18.0))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .max_w(px(190.0))
-                            .truncate()
-                            .child(name.unwrap_or_else(|| "Stop".to_owned())),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(11.0))
-                            .line_height(px(14.0))
-                            .child(STOP_KEY.shown),
-                    ),
+                lifted_beside_an_icon(name.unwrap_or_else(|| "Stop".to_owned()))
+                    .max_w(px(190.0))
+                    .truncate()
+                    .text_size(px(15.0))
+                    .font_weight(FontWeight::SEMIBOLD),
             )
             .into_any_element()
     }
@@ -374,72 +250,48 @@ impl Render for Header {
         self.follow_the_heaters(cx);
 
         let skin = Skin::of(cx);
-        let is_narrow = window.viewport_size().width < px(ONE_ROW_FROM);
-
-        let job = self.job(is_narrow, skin);
-        let has_a_job = self.job.get().is_some();
-        let has_a_sign = !self.assistants.is_empty();
+        let holds_the_printer = Navigation::is_narrow(window);
+        let is_short_of_room = window.viewport_size().width < px(WORDS_FROM);
 
         let heaters = div()
             .id("temperatures")
             .role(Role::List)
             .aria_label("Temperatures")
             .flex()
-            .gap(px(20.0))
+            .gap(px(24.0))
             .min_w_0()
             .overflow_x_scroll()
             .children(self.readouts.iter().cloned());
-
-        let first_row = div()
+        let handle = div()
             .flex()
+            .flex_1()
             .items_center()
-            .gap(px(24.0))
-            .child(self.printer(skin, cx));
+            .min_w_0()
+            .h_full()
+            .when(holds_the_printer, Styled::justify_end)
+            .child(heaters);
+        let printer = holds_the_printer.then(|| {
+            div()
+                .flex_none()
+                .w(px(PRINTER_WIDTH))
+                .child(self.face.clone())
+        });
 
         div()
             .id("header")
             .track_focus(&self.focus)
             .flex()
-            .flex_col()
             .flex_none()
-            .justify_center()
-            .gap(px(10.0))
-            .min_h(px(72.0))
-            .py(px(10.0))
-            .border_b_1()
-            .border_color(skin.border)
-            .pl(px(12.0))
-            .pr(px(24.0))
-            .bg(skin.ground)
-            .map(|header| {
-                if is_narrow {
-                    header
-                        .child(
-                            first_row
-                                .when(has_a_sign, |row| row.gap(px(12.0)))
-                                .child(
-                                    div()
-                                        .flex()
-                                        .flex_1()
-                                        .justify_end()
-                                        .children(self.sign_of_an_assistant(true)),
-                                )
-                                .child(heaters)
-                                .child(self.stop(skin, cx)),
-                        )
-                        .when(has_a_job, |header| {
-                            header.child(div().flex().pl(px(8.0)).child(job))
-                        })
-                } else {
-                    header.child(
-                        first_row
-                            .child(job)
-                            .children(self.sign_of_an_assistant(false))
-                            .child(heaters.flex_none())
-                            .child(self.stop(skin, cx)),
-                    )
-                }
-            })
+            .items_center()
+            .gap(px(12.0))
+            .h(px(Self::HEIGHT))
+            .pl(px(if holds_the_printer { 12.0 } else { 24.0 }))
+            .pr(px(16.0))
+            .children(printer)
+            .child(holds_the_window(handle, window))
+            .children(self.sign_of_an_assistant(is_short_of_room))
+            .child(self.stop(skin, cx))
+            .children(window_controls(window))
     }
 }
 

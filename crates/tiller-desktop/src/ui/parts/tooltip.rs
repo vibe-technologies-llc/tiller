@@ -59,7 +59,7 @@ fn bubble(words: SharedString, skin: Skin) -> gpui::Div {
         .max_w(px(WIDEST))
         .px(px(10.0))
         .py(px(6.0))
-        .rounded(px(8.0))
+        .rounded(px(10.0))
         .border_1()
         .border_color(skin.border)
         .bg(skin.raised)

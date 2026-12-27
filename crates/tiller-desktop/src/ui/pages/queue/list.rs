@@ -6,7 +6,8 @@ use gpui::{
     Task, Window, div, point, prelude::*, px,
 };
 use tiller_client::{
-    Action, Icon, Jump, PrintQueue, QueueDeed, QueueEcho, QueueRow, QueueWork, Reason, Session,
+    Action, DropWords, Icon, Jump, PrintQueue, QueueDeed, QueueEcho, QueueRow, QueueWork, Reason,
+    Session,
 };
 
 use super::{
@@ -19,6 +20,7 @@ use crate::{
     connection::{Answer, Connection, Feed, Outcome, Watch},
     ui::{
         controls::Controls,
+        in_hand::{self, Target},
         keys::{self, LIST, QUEUE},
         parts::{
             ghost::Ghost,
@@ -28,7 +30,7 @@ use crate::{
             sight::KeepsInSight as _,
             viewport::{Viewport, pixels},
         },
-        skin::{Sheet as _, Skin},
+        skin::Skin,
     },
 };
 
@@ -366,6 +368,17 @@ impl QueueList {
         })
     }
 
+    fn tell_the_place(&self, cx: &mut Context<Self>) {
+        let Some((from, gap)) = self.would_go(cx) else {
+            return;
+        };
+        let count = self.ask_the_queue(cx, PrintQueue::count_of_rows);
+
+        let place = QueueRow::place_making_way(from, from, gap);
+
+        in_hand::aim_at(Target::Row, DropWords::place_in_the_queue(place, count), cx);
+    }
+
     fn drop(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
         let gap = self.would_go(cx).map(|(_, gap)| gap);
 
@@ -470,8 +483,9 @@ impl QueueList {
             .items_center()
             .gap(px(GAP))
             .px(px(EDGE))
-            .border_t_1()
-            .border_color(skin.border)
+            .rounded(px(12.0))
+            .border_1()
+            .border_color(skin.clear())
             .when(is_lead, |line| line.bg(skin.raised))
             .hover(|line| line.bg(skin.hover))
             .on_mouse_down(
@@ -495,8 +509,12 @@ impl QueueList {
             .when(!row.is_being_started, |line| {
                 let name = SharedString::from(row.name.clone());
 
+                let picture = self.pictures.picture_of(&row.file);
+
                 line.on_drag(Dragged(id.clone()), move |_, held_at, _, cx| {
-                    Ghost::of(name.clone(), held_at, cx)
+                    Ghost::new(name.clone(), Icon::Viewer, held_at)
+                        .picture(picture.clone())
+                        .shown(cx)
                 })
             })
             .child(queue_line(
@@ -508,8 +526,13 @@ impl QueueList {
                 skin,
             ))
             .child(Self::deeds_button(&row.name, id, skin, cx))
-            .when(is_held, |line| line.opacity(0.5))
-            .when(is_held || is_lead && is_reached_by_keyboard, |line| {
+            .when(is_held, |line| {
+                line.opacity(0.6)
+                    .border_dashed()
+                    .border_color(skin.accent)
+                    .bg(Skin::tinted(skin.accent, 0.12))
+            })
+            .when(!is_held && is_lead && is_reached_by_keyboard, |line| {
                 line.child(ring(skin))
             })
             .into_any_element()
@@ -617,11 +640,9 @@ fn refusals(session: &Session, id: &str) -> Refusals {
 fn ring(skin: Skin) -> Div {
     div()
         .absolute()
-        .top(px(-1.0))
-        .bottom_0()
-        .left_0()
-        .right_0()
-        .border_1()
+        .inset(px(-1.0))
+        .rounded(px(12.0))
+        .border_2()
         .border_color(skin.accent)
 }
 
@@ -661,12 +682,7 @@ impl Render for QueueList {
             .role(Role::Grid)
             .aria_label("Queue")
             .aria_row_count(count)
-            .w_full()
-            .sheet(skin)
-            .overflow_hidden()
-            .when(is_reached_by_keyboard, |list| {
-                list.border_color(skin.accent)
-            });
+            .w_full();
         let list = Self::with_the_keys(list, cx);
         let list = Self::with_the_deeds(list, cx)
             .children((room != Room::Narrow).then(|| headings(room, skin)))
@@ -690,6 +706,7 @@ impl Render for QueueList {
 
                     window.focus(&list.focus, cx);
                     list.hold(&id, event.event.position.y, cx);
+                    list.tell_the_place(cx);
                 }),
             )
             .on_drop(cx.listener(|list, Dragged(id): &Dragged, window, cx| {

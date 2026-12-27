@@ -262,7 +262,7 @@ fn stop_for(
         .justify_center()
         .gap(px(8.0))
         .h(px(48.0))
-        .rounded(px(8.0))
+        .rounded(px(10.0))
         .border_1()
         .border_color(skin.danger)
         .cursor_pointer()

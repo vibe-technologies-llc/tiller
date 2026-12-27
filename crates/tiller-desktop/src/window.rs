@@ -1,6 +1,6 @@
 use gpui::{
     AnyWindowHandle, App, AppContext as _, Bounds, Entity, Global, QuitMode, TitlebarOptions,
-    WindowBounds, WindowDecorations, WindowOptions, px, size,
+    WindowBackgroundAppearance, WindowBounds, WindowDecorations, WindowOptions, px, size,
 };
 use tiller_tray::Bus;
 
@@ -204,6 +204,11 @@ fn open(shown: Shown, cx: &mut App) {
         app_id: Some(APP_ID.to_owned()),
         window_min_size: Some(SMALLEST),
         window_decorations: Some(decorations),
+        window_background: if decorations == WindowDecorations::Client {
+            WindowBackgroundAppearance::Transparent
+        } else {
+            WindowBackgroundAppearance::Opaque
+        },
         ..Default::default()
     };
     let opening = cx.open_window(options, move |window, cx| {

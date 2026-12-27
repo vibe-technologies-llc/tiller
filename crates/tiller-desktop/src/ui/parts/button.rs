@@ -6,7 +6,7 @@ use gpui::{
 use crate::ui::{
     parts::{
         glow::Glow,
-        icon::{Glyph, Icon},
+        icon::{Glyph, Icon, lifted_beside_an_icon},
         reach::Reach,
         sight::KeepsInSight as _,
         tooltip::Tooltip,
@@ -213,7 +213,7 @@ impl RenderOnce for Button {
             .when_some(self.is_expanded, Stateful::aria_expanded)
             .gap(px(8.0))
             .h(px(36.0))
-            .rounded(px(8.0))
+            .rounded_full()
             .border_1()
             .whitespace_nowrap()
             .focus_visible(|button| skin.ring(button));
@@ -229,7 +229,10 @@ impl RenderOnce for Button {
                 .when(self.is_filling, Styled::w_full)
                 .children(self.glow.map(|glow| Glow::new(Some(glow))))
                 .children(icon.map(Glyph::new))
-                .child(self.label.clone())
+                .child(match icon {
+                    Some(_) => lifted_beside_an_icon(self.label.clone()).into_any_element(),
+                    None => self.label.clone().into_any_element(),
+                })
                 .children(self.is_expanded.map(way_to_go)),
 
             Face::Icon(icon) if self.is_filling => button.size_full().child(Glyph::new(icon)),

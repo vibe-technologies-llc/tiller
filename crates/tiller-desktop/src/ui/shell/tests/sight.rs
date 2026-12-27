@@ -49,7 +49,7 @@ impl Bench {
             let control = self.tab_to_the_next(keys);
             let view = self.bounds_of(area);
 
-            if control.center().x >= view.left() && !self.focus_is_in_the_header() {
+            if control.left() >= view.left() && !self.focus_is_in_the_header() {
                 assert_in_sight(control, view);
                 stops_in_the_area += 1;
             }

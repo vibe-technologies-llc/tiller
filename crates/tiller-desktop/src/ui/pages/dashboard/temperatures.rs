@@ -26,7 +26,7 @@ use crate::{
 
 const SETTABLE: f32 = 66.0;
 const WATCHED_ROW: f32 = 28.0;
-const TARGET: f32 = 120.0;
+const TARGET: f32 = 104.0;
 const NARROW: f32 = 480.0;
 const PROBLEM: f32 = 24.0;
 const GAP: f32 = 12.0;

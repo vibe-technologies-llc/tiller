@@ -76,7 +76,7 @@ impl RenderOnce for Toggle {
             .gap(px(6.0))
             .h(px(32.0))
             .px(px(12.0))
-            .rounded(px(8.0))
+            .rounded(px(10.0))
             .text_size(px(13.0))
             .whitespace_nowrap()
             .cursor_pointer()

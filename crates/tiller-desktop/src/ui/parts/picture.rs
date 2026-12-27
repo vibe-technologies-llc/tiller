@@ -7,10 +7,11 @@ use gpui::{
 use tiller_client::{LARGEST_PICTURE, Phase, Session, with_token};
 use tiller_link::{Errand, Fetch, Wanted};
 use tiller_protocol::calls::access::GetOneShotToken;
+use tiller_theme::Colour;
 
 use crate::{
     connection::{Connection, Feed, Heard},
-    raster::decoded,
+    raster::{decoded, main_colour},
     ui::{
         parts::icon::{Glyph, Icon},
         skin::Skin,
@@ -23,6 +24,12 @@ const SMALL_GLYPH: f32 = 22.0;
 
 type Look = Box<dyn Fn(&Session) -> Option<String>>;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Ground {
+    Raised,
+    Bare,
+}
+
 pub struct Picture {
     connection: Entity<Connection>,
     look: Look,
@@ -31,6 +38,8 @@ pub struct Picture {
     is_due: bool,
     keeps_the_last: bool,
     shown: Option<Arc<RenderImage>>,
+    tint: Option<Colour>,
+    ground: Ground,
     fetching: Option<Task<()>>,
     glyph: f32,
 }
@@ -62,6 +71,8 @@ impl Picture {
             is_due: false,
             keeps_the_last: false,
             shown: None,
+            tint: None,
+            ground: Ground::Raised,
             fetching: None,
             glyph: GLYPH,
         };
@@ -75,6 +86,17 @@ impl Picture {
             glyph: SMALL_GLYPH,
             ..self
         }
+    }
+
+    pub fn bare(self) -> Self {
+        Self {
+            ground: Ground::Bare,
+            ..self
+        }
+    }
+
+    pub fn tint(&self) -> Option<Colour> {
+        self.tint
     }
 
     pub fn kept_until_the_next(self) -> Self {
@@ -177,6 +199,10 @@ impl Picture {
     }
 
     fn show(&mut self, image: Option<Arc<RenderImage>>, cx: &mut Context<Self>) {
+        self.tint = image
+            .as_ref()
+            .and_then(|image| main_colour(image.as_bytes(0)?));
+
         if let Some(image) = std::mem::replace(&mut self.shown, image) {
             cx.drop_image(image, None);
         }
@@ -203,15 +229,21 @@ fn room(skin: Skin) -> Div {
         .items_center()
         .justify_center()
         .overflow_hidden()
-        .rounded(px(8.0))
-        .bg(skin.ground)
+        .rounded(px(10.0))
+        .bg(skin.raised)
 }
 
 impl Render for Picture {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let skin = Skin::of(cx);
 
-        room(skin).map(|room| match &self.shown {
+        let room = if self.ground == Ground::Bare && self.shown.is_some() {
+            room(skin).bg(skin.clear())
+        } else {
+            room(skin)
+        };
+
+        room.map(|room| match &self.shown {
             Some(image) => room.child(
                 img(Arc::clone(image))
                     .size_full()

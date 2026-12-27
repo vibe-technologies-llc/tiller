@@ -5,7 +5,13 @@ use tiller_theme::{Colour, HEIGHTS, LINES, Theme};
 const BACKDROP: f32 = 0.8;
 const SELECTION: f32 = 0.35;
 const REFUSED: f32 = 0.5;
-const SHEET_RADIUS: Pixels = px(12.0);
+const SHEET_RADIUS: Pixels = px(16.0);
+const LEAST_CONTRAST: f64 = 4.5;
+const STRONGEST_WASH: f64 = 0.62;
+const WASH_STEP: f64 = 0.04;
+const LIFT_IN_THE_DARK: f64 = 0.12;
+const LIFT_IN_THE_LIGHT: f64 = 0.45;
+const WHITE: Colour = Colour::hex(0x00ff_ffff);
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Skin {
@@ -22,6 +28,9 @@ pub struct Skin {
     pub warning: Rgba,
     pub danger: Rgba,
     pub heat: Rgba,
+    ground_as_kept: Colour,
+    is_dark: bool,
+    read_on_a_wash: [Colour; 3],
     lines: [Colour; LINES],
 }
 
@@ -139,6 +148,44 @@ impl Skin {
         }
     }
 
+    pub fn wash(self, tint: Colour) -> Rgba {
+        paint(self.wash_as_kept(tint))
+    }
+
+    fn wash_as_kept(self, tint: Colour) -> Colour {
+        let lifted = tint.towards(
+            WHITE,
+            if self.is_dark {
+                LIFT_IN_THE_DARK
+            } else {
+                LIFT_IN_THE_LIGHT
+            },
+        );
+        let reads_on = |wash: Colour| {
+            self.read_on_a_wash
+                .into_iter()
+                .all(|ink| ink.contrast(wash) >= LEAST_CONTRAST)
+        };
+
+        let mut share = STRONGEST_WASH;
+
+        while share > 0.0 {
+            let wash = self.ground_as_kept.towards(lifted, share);
+
+            if reads_on(wash) {
+                return wash;
+            }
+
+            share -= WASH_STEP;
+        }
+
+        self.ground_as_kept
+    }
+
+    pub fn tinted(colour: Rgba, share: f32) -> Rgba {
+        Rgba { a: share, ..colour }
+    }
+
     pub fn clear(self) -> Rgba {
         Rgba {
             a: 0.0,
@@ -214,7 +261,53 @@ impl From<&Theme> for Skin {
             warning: paint(palette.warning),
             danger: paint(palette.danger),
             heat: paint(palette.heat),
+            ground_as_kept: palette.ground,
+            is_dark: palette.text.contrast(WHITE) < palette.ground.contrast(WHITE),
+            read_on_a_wash: [palette.text, palette.muted, palette.heat],
             lines: palette.lines,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use tiller_theme::BUILT_IN;
+
+    use super::*;
+
+    const PICTURES: [u32; 6] = [
+        0xff_8a00, 0x00_c8ff, 0xff_ffff, 0x10_1010, 0x40_e040, 0xc0_20f0,
+    ];
+
+    #[test]
+    fn whatever_colour_a_picture_has_the_words_over_its_wash_can_be_read() {
+        for built_in in BUILT_IN {
+            let theme = built_in.theme();
+
+            let skin = Skin::from(&theme);
+
+            for tint in PICTURES.map(Colour::hex) {
+                let wash = skin.wash_as_kept(tint);
+
+                if wash == theme.palette.ground {
+                    continue;
+                }
+
+                for ink in skin.read_on_a_wash {
+                    assert!(ink.contrast(wash) >= LEAST_CONTRAST, "{}", theme.name);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_coloured_picture_tints_the_default_look() {
+        let theme = tiller_theme::default_theme();
+        let skin = Skin::from(&theme);
+
+        assert_ne!(
+            skin.wash_as_kept(Colour::hex(0xff_8a00)),
+            theme.palette.ground
+        );
     }
 }

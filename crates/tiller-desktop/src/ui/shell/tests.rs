@@ -6,6 +6,7 @@ mod bed_mesh;
 mod cameras;
 mod console;
 mod dashboard;
+mod dropping;
 mod editor;
 mod files;
 mod held_port;
@@ -359,9 +360,11 @@ impl Bench {
         let shell = self.shell.clone();
 
         self.window.update(|window, cx| {
-            let header = shell.read(cx).following.as_ref().unwrap().header.read(cx);
+            let following = shell.read(cx).following.as_ref().unwrap();
+            let header = following.header.read(cx);
+            let face = following.face.read(cx);
 
-            header.focus.contains_focused(window, cx)
+            header.focus.contains_focused(window, cx) || face.focus.contains_focused(window, cx)
         })
     }
 }

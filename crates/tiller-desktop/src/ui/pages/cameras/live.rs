@@ -622,7 +622,7 @@ pub fn picture_frame(
             .max_w(tallest * ratio)
             .aspect_ratio(ratio)
             .overflow_hidden()
-            .rounded(px(8.0))
+            .rounded(px(10.0))
             .bg(skin.ground)
             .children(inside),
     )

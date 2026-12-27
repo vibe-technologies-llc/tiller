@@ -79,7 +79,7 @@ browser has every control someone in the native app has.
   answer was asked for by a press on a card still there, and `forget_the_code` lets it go; every way of closing its dialog
   calls it, and neither it nor a token is printed by `Debug` or kept anywhere. `tillerd` tells of no change to the
   receivers, so the list is read on opening the card and after a change of our own. Only removing asks.
-- **`ShownJob` is what a header says of the print.** While it is under way a time left nobody knows is a dash, which keeps
+- **`ShownJob` is what a header, or the desktop app's bar at the foot, says of the print.** While it is under way a time left nobody knows is a dash, which keeps
   its room; once the printer is out of reach or in trouble nothing is said of it.
 - **Shift+Esc stops the printer in every app with a keyboard**, `STOP_KEY` in words: from any field, over any dialog, which
   stays open.
@@ -170,6 +170,8 @@ browser has every control someone in the native app has.
 - **`FileDeed` is what the menus and buttons offer** for one or for several, each with its `Reason`. `FileWork` is what `Action::Files`
   does: several are sent eight at a time, one refused holds up no other, and what was not sent dies with the link. Nothing
   above or at the file being printed is moved or deleted.
+- **`DropWords` says what letting go would do**, before it happens: to which folder, how many to the queue, which place in it, or in the words of the
+  `Reason` why not. `Arrivals` is what another program holds over the window. A folder that has not been read is offered, and refused later if it must be.
 - **A name that is taken is asked about**: an upload or a move onto a file that is there gets a `Question`. `Uploads`
   puts it for every file apart from sending, so one that waits for its answer holds up no other, and looks at the folder
   again right before its turn. A `.ufp` is compared by the name its G-code gets.

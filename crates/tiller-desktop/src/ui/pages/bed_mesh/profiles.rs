@@ -162,7 +162,7 @@ impl ProfilesCard {
                 .items_start()
                 .gap(px(12.0))
                 .p(px(12.0))
-                .rounded(px(8.0))
+                .rounded(px(10.0))
                 .border_1()
                 .border_color(skin.warning)
                 .child(words)

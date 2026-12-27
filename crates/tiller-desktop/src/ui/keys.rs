@@ -163,6 +163,10 @@ pub fn is_the_stop_key(keystroke: &Keystroke) -> bool {
     keystroke.key == ESCAPE && keystroke.modifiers == Modifiers::shift()
 }
 
+pub fn is_the_way_out(keystroke: &Keystroke) -> bool {
+    keystroke.key == ESCAPE && !keystroke.modifiers.modified()
+}
+
 pub fn bind_keys(cx: &mut App) {
     let is_mac = cx.platform_info().os == OperatingSystem::Mac;
     let chords = if is_mac { ON_A_MAC } else { ELSEWHERE };

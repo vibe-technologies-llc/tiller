@@ -3,7 +3,7 @@ use tiller_client::PrintRow;
 
 use crate::ui::{fonts::EvenFigures as _, skin::Skin};
 
-pub const ROW: f32 = 60.0;
+pub const ROW: f32 = 68.0;
 pub const NARROW_ROW: f32 = 80.0;
 
 const OUTCOME: f32 = 140.0;

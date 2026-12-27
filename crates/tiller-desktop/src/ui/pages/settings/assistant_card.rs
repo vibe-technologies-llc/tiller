@@ -141,7 +141,7 @@ impl AssistantCard {
                             .id(("lines", index))
                             .overflow_x_scroll()
                             .p(px(10.0))
-                            .rounded(px(8.0))
+                            .rounded(px(10.0))
                             .border_1()
                             .border_color(skin.border)
                             .bg(skin.ground)

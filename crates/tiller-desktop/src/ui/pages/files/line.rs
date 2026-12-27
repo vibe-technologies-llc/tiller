@@ -1,15 +1,15 @@
-use gpui::{AnyElement, Div, IntoElement, div, prelude::*, px};
+use gpui::{AnyElement, Div, FontWeight, IntoElement, div, prelude::*, px};
 use tiller_client::{FileCell, FileColumn, FileKind, FileRow, Icon, Tone};
 
 use crate::ui::{fonts::EvenFigures as _, parts::icon::Glyph, skin::Skin};
 
-pub const ROW: f32 = 52.0;
-pub const NARROW_ROW: f32 = 64.0;
+pub const ROW: f32 = 64.0;
+pub const NARROW_ROW: f32 = 72.0;
 pub const GAP: f32 = 12.0;
 pub const COLUMN: f32 = 108.0;
-pub const PICTURE: f32 = 40.0;
+pub const PICTURE: f32 = 48.0;
 
-const NARROW_PICTURE: f32 = 48.0;
+const NARROW_PICTURE: f32 = 56.0;
 
 pub fn file_line(
     row: &FileRow,
@@ -58,7 +58,13 @@ pub fn file_line(
                 .flex_col()
                 .flex_1()
                 .min_w_0()
-                .child(div().w_full().truncate().child(row.name.clone()))
+                .child(
+                    div()
+                        .w_full()
+                        .truncate()
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(row.name.clone()),
+                )
                 .children(printed)
                 .children(folder)
                 .children(in_short),
@@ -73,8 +79,8 @@ pub fn picture_of(kind: FileKind, skin: Skin) -> AnyElement {
         .items_center()
         .justify_center()
         .size_full()
-        .rounded(px(8.0))
-        .bg(skin.ground)
+        .rounded(px(10.0))
+        .bg(skin.raised)
         .child(Glyph::new(icon_of(kind)).colour(skin.muted))
         .into_any_element()
 }
@@ -88,7 +94,7 @@ pub fn heading(column: Option<FileColumn>) -> Div {
     }
 }
 
-fn icon_of(kind: FileKind) -> Icon {
+pub fn icon_of(kind: FileKind) -> Icon {
     match kind {
         FileKind::Folder => Icon::Files,
         FileKind::Gcode => Icon::Viewer,

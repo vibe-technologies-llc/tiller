@@ -59,7 +59,7 @@ Every page is built this way.
 - **`Kept` measures anew when it is shown at another width**, as after a change of the columns. Its height would else be the one of before, and the
   next card would lie over it. `a_card_that_gets_another_width_is_measured_anew` holds it.
 - **`follow_the_width` tells a view its own width** (`parts/room.rs`), for rows that go into two lines or draw smaller in a narrow column.
-- **The print leads the dashboard as a strip over both columns** while it is the first card of the first column in a window of two; moved elsewhere it is a card
+- **The print leads the dashboard over both columns**, large, bare and on the wash of its picture (`look.md`), while it is the first card of the first column in a window of two; moved elsewhere it is a card
   like any other. Its own width decides which it draws, as it does whether a slider and its name share a line and macros stand two abreast.
 - **A step's size stands where it is used**: in the middle of the jog pad, and between Retract and Extrude, or Closer and Farther. `StrideField` gives its card the
   field and the ready sizes to place, and the card notifies on every change, or `Kept` would keep its old height.
@@ -92,12 +92,21 @@ Every page is built this way.
   scrolling rests, and drops the ones far away. The files (`files/list.rs`) are the same list with a selection.
 - **`FilesDesk` outlives the page of the files**: the open folder, and `Sending`, which uploads one after another and downloads
   through `Carry`. Its question about a name that is taken waits until no other dialog is open; closed without an answer, the
-  file is not sent. `Over` draws what is being sent and the place for a drop, over the page and below the header.
+  file is not sent. `Sending` shows it at the foot of every page.
 - **The list of the files gives its focus to what stands in for it** while a folder is read or empty, or gpui would
   hand it to the window and the keys would be lost. Its keys are the context `FILES` beside `LIST`; Backspace goes up.
 - **The queue (`queue/list.rs`) is dragged with gpui's own dragging.** `on_drag_move` keeps where the pointer is, the rows make way in
   the next frame, and `Viewport::pull` moves the page along near its edges. gpui has let go of the drag before it calls `on_drop`, so
   `has_active_drag` is for drawing only. The ghost is drawn from the corner of what was grabbed: put it at `held_at`.
+- **What is held says what letting go would do**, wherever the pointer is (`ui/in_hand.rs`). A target lays `takes_aim` over itself with a
+  judge that answers in `DropWords` (`apps.md`). `Ghost` at the pointer shows them, the target is outlined in the accent or, refused, in
+  `danger` and dashes, and every place that would take it is dashed from the start. What arrived is lit in `good` for a moment (`land_on`).
+- **What was aimed at is forgotten in the frame's own `on_drag_move`** (`follows_what_is_held`), which gpui calls before those of the targets below it.
+  gpui takes the drag out while it draws the ghost, so `says` must not ask `has_active_drag`.
+- **A folder, and Files in the navigation for files from another program, open after 800 ms** of holding over them, unless they would refuse.
+- **Files from another program are taken on every page of `Shown::Page`**, into the folder that is open in the files; `pages/arrivals.rs` draws the place.
+  Queue in the navigation takes G-codes dragged out of the files.
+- **Escape lets go of a drag by `intercept_keystrokes`**: Escape is a bound key, and a binding comes before any listener for keys.
   Its keys are the context `QUEUE` beside `LIST`.
 - **Each card of the machine (`pages/machine/`) is an entity in a `Kept`**, and draws nothing where it has nothing to say, with its room below
   inside itself (`with_room_below`). `CardsDrawn` counts them in the tests: a second of load draws `LoadCard` alone.
@@ -117,7 +126,6 @@ Every page is built this way.
 - **A film is opened with the system's player**, gpui having none: `Sending::watch` fetches it through `Carry` into `tiller/films` of the
   cache folder and `films.rs` opens it, which in tests only remembers it (`Played`). One that is there in its full size is not fetched again; the
   last five are kept. The name from the server is made harmless before it becomes one of ours.
-- **`FilesDesk::over_another_page`** draws what is being fetched over a page that takes no dropped files.
 - **`NumberField::report` and `Menu::say` follow a value that changes elsewhere**; what somebody is typing stays.
 - **The bed's surface and map are a `canvas`** (`bed_mesh/surface.rs`, `map.rs`) with their names as elements above it. The width is known only
   once it was laid out, so the first frame uses an assumed one. A drag is heard at the window, or it would end at the edge.
@@ -193,12 +201,13 @@ Every page is built this way.
 
 # The window
 
-- **The emergency stop is outside every dialog.** Its button is in the header, which no backdrop covers, and
-  Shift+Esc is caught at the window's root in the capture phase, before any field, whatever has the focus.
+- **The emergency stop is outside every dialog.** Its button is in the header, which no backdrop covers: the one there is begins at
+  `Header::HEIGHT`, over the whole width, so the printer's menu (`PrinterFace`) stays in reach too. The button says "Stop" alone, by the owner's ruling, with the key in its
+  tooltip; with several printers it names the one it stops (`safety.md`). Shift+Esc is caught at the window's root in the capture phase, before any field, whatever has the focus.
 - **A held key is known by `KeyDownEvent::is_held` alone.** Nothing of ours remembers that the key is down: a release that
   was never heard would then swallow a real press. A stop too many is the right mistake. A key binding cannot tell a
   repeat, so the stop is not one. gpui never sets `is_held` on X11.
-- **`Overlays` holds the one dialog and the toasts.** Tab goes round the dialog and the header, Escape closes, and
+- **`Overlays` holds the one dialog and the toasts.** Tab goes round the dialog, the header and the printer's menu, Escape closes, and
   focus returns to where it was. Escape is heard at the window's root (`Shell::dismiss_the_dialog`), since a click on the stop takes the focus out of the
   dialog. Whatever has the focus and a use for Escape of its own, as an open menu, comes first. A dialog opens on its harmless answer.
 - **An assistant's question stands above everything but the header** and takes no focus (`assistant.md`). Tab reaches it, from
@@ -209,13 +218,16 @@ Every page is built this way.
   `Showcase::cards`, which the skill `ui-lab` draws one by one without a window (`showcase/lab.rs`), at a fixed moment handed to `Showcase::new`.
   The lab's test is ignored elsewhere, since it wants a graphics driver, and has a nextest profile of its own.
 - **Icons are `tiller_client::Icon`**, served to gpui by `Assets`. gpui paints an SVG only with a text colour set.
-- **The system draws the title bar where it can.** `ui/frame.rs` draws ours when the window reports
-  `Decorations::Client`, as on GNOME's Wayland; `--own-decorations` asks for it.
+- **On Wayland the window draws its own edges**, by the owner's ruling: `Arguments::decorations` asks for `Client` there, `--system-decorations` leaves them to
+  the desktop, and X11, Windows and macOS keep the system's. `--own-decorations` asks for ours anywhere, for trying. `ui/frame.rs` draws them only when the window reports
+  `Decorations::Client`: the shadow within `SHADOW` of the surface, which is told as the inset, corners of 14, the edges that resize and the three buttons beside the stop. A
+  side that is tiled or maximised has neither shadow nor corner. gpui clips to no rounded corner, so whatever lies in a corner of the window takes its `corners`.
+- **The navigation is a full-height column with the printer at its head** (`printer_face.rs`), in the groups of `Page::GROUPS`; the header stands over the page alone. **The print is at the
+  foot of every page but the dashboard and All printers** (`now_printing.rs`), with its share as a number, pause and cancel.
 - **A `Picture` is fetched by `tiller_link::Fetch` and decoded on the background executor**, PNG and JPEG only, and its
   texture is dropped with it. `kept_until_the_next` is for one that follows another every few seconds.
 - **Keys are in `ui/keys.rs`, a table for macOS and one for the rest.** `KeyBinding::new` panics on `secondary-`.
-- **`SMALLEST` is 720 by 560.** Below 1000 wide the navigation is icons over short words; below 1100 the job has a
-  row of its own.
+- **`SMALLEST` is 720 by 560.** Below 1000 wide the navigation is icons over short words and the printer moves into the header.
 
 # One window
 

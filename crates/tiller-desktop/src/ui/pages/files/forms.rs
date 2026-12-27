@@ -316,7 +316,7 @@ impl Moving {
             .gap(px(12.0))
             .h(px(FOLDER))
             .px(px(8.0))
-            .rounded(px(8.0))
+            .rounded(px(10.0))
             .border_1()
             .border_color(skin.clear())
             .cursor_pointer()

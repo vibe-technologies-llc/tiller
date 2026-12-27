@@ -61,8 +61,13 @@ struct Arguments {
         help = "Start in the tray with no window, until opened from there"
     )]
     in_the_tray: bool,
-    #[arg(long, hide = true)]
+    #[arg(long, hide = true, conflicts_with = "system_decorations")]
     own_decorations: bool,
+    #[arg(
+        long,
+        help = "Leave the title bar and the edges of the window to the desktop, on Wayland too"
+    )]
+    system_decorations: bool,
     #[command(subcommand)]
     command: Option<Command>,
 }
@@ -77,6 +82,21 @@ enum Command {
         )]
         folder: Option<PathBuf>,
     },
+}
+
+impl Arguments {
+    fn decorations(&self, is_on_wayland: bool) -> WindowDecorations {
+        if self.own_decorations || (is_on_wayland && !self.system_decorations) {
+            WindowDecorations::Client
+        } else {
+            WindowDecorations::Server
+        }
+    }
+}
+
+fn is_on_wayland() -> bool {
+    cfg!(target_os = "linux")
+        && std::env::var_os("WAYLAND_DISPLAY").is_some_and(|display| !display.is_empty())
 }
 
 enum Place {
@@ -117,11 +137,7 @@ fn serve_an_assistant(folder: Option<&Path>) -> Result<(), DesktopError> {
 
 fn start(arguments: &Arguments) -> Result<(), DesktopError> {
     let asked = arguments.page.as_deref().map(page_named).transpose()?;
-    let decorations = if arguments.own_decorations {
-        WindowDecorations::Client
-    } else {
-        WindowDecorations::Server
-    };
+    let decorations = arguments.decorations(is_on_wayland());
     let settings = settings_file();
     let in_the_tray = arguments.in_the_tray;
 
@@ -216,4 +232,23 @@ fn page_named(name: &str) -> Result<Shown, DesktopError> {
     Page::from_slug(name)
         .map(Shown::Page)
         .ok_or_else(|| DesktopError::UnknownPage(name.to_owned()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn asked_for(arguments: &[&str], is_on_wayland: bool) -> WindowDecorations {
+        Arguments::parse_from(["tiller"].iter().chain(arguments)).decorations(is_on_wayland)
+    }
+
+    #[test]
+    fn the_window_draws_its_own_edges_on_wayland_unless_told_not_to() {
+        assert_eq!(asked_for(&[], true), WindowDecorations::Client);
+        assert_eq!(asked_for(&[], false), WindowDecorations::Server);
+        assert_eq!(
+            asked_for(&["--system-decorations"], true),
+            WindowDecorations::Server
+        );
+    }
 }

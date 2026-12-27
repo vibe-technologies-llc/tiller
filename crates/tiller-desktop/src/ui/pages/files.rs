@@ -5,7 +5,6 @@ mod deeds;
 mod forms;
 mod line;
 mod list;
-mod over;
 mod sending;
 
 use gpui::{
@@ -19,12 +18,12 @@ pub use self::list::FileList;
 use self::{about::About, browser::Browser, deeds::Deeds};
 pub use self::{
     check::check_shown,
+    deeds::press,
     line::{file_line, picture_of},
-    over::Over,
+    list::{Dragged, judge},
     sending::{Sending, transfer_line},
 };
 use crate::{
-    connection::Connection,
     desk::Desk,
     ui::{controls::Controls, pages::viewer::ViewerDesk},
 };
@@ -53,7 +52,6 @@ pub struct Files {
     scroll: ScrollHandle,
     browser: Entity<Browser>,
     about: Option<Entity<About>>,
-    over: Entity<Over>,
     left_at: Point<Pixels>,
     _following: [Subscription; 2],
 }
@@ -75,13 +73,8 @@ impl FilesDesk {
         self.place.update(cx, |place, _| place.open = folder);
     }
 
-    pub fn over_another_page(&self, connection: &Entity<Connection>, cx: &mut App) -> Entity<Over> {
-        cx.new(|cx| {
-            let mut over = Over::new(connection, &self.place, &self.sending, cx);
-
-            over.take_files(false, cx);
-            over
-        })
+    pub fn open_folder(&self, cx: &App) -> FilePath {
+        self.place.read(cx).open.clone()
     }
 
     pub fn viewer(&self) -> &ViewerDesk {
@@ -103,14 +96,11 @@ impl Files {
         cx: &mut Context<Self>,
     ) -> Self {
         let FilesDesk {
-            place,
-            sending,
-            viewer,
+            sending, viewer, ..
         } = files_desk;
 
         let browser =
             cx.new(|cx| Browser::new(controls, desk, files_desk, scroll.clone(), window, cx));
-        let over = cx.new(|cx| Over::new(&controls.connection, place, sending, cx));
 
         Self {
             _following: [
@@ -127,13 +117,8 @@ impl Files {
             scroll,
             browser,
             about: None,
-            over,
             left_at: Point::default(),
         }
-    }
-
-    pub fn over(&self) -> &Entity<Over> {
-        &self.over
     }
 
     #[cfg(test)]
@@ -159,7 +144,6 @@ impl Files {
 
         self.scroll.set_offset(Point::default());
         self.about = Some(cx.new(|cx| About::new(deeds, path, go_on, window, cx)));
-        self.over.update(cx, |over, cx| over.take_files(false, cx));
         cx.notify();
     }
 
@@ -168,7 +152,6 @@ impl Files {
         self.scroll.set_offset(self.left_at);
         self.browser
             .update(cx, |browser, cx| browser.take_the_focus(window, cx));
-        self.over.update(cx, |over, cx| over.take_files(true, cx));
         cx.notify();
     }
 }

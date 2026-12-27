@@ -180,14 +180,11 @@ impl Overlays {
 
         self.dialog.as_ref().map(|dialog| {
             div()
-                .absolute()
-                .inset_0()
+                .size_full()
                 .flex()
                 .items_center()
                 .justify_center()
                 .p(px(16.0))
-                .occlude()
-                .bg(skin.backdrop())
                 .child(ScrollsToTheFocus::new(
                     &dialog.scroll,
                     div()
@@ -208,7 +205,8 @@ impl Overlays {
                         .sheet(skin)
                         .child(
                             div()
-                                .text_size(px(18.0))
+                                .text_size(px(20.0))
+                                .line_height(px(27.0))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .child(dialog.title.clone()),
                         )
@@ -246,9 +244,10 @@ impl Render for Overlays {
                 .pb(px(12.0))
                 .pl(px(16.0))
                 .pr(px(8.0))
-                .rounded(px(8.0))
+                .rounded(px(14.0))
                 .border_1()
                 .border_color(rim)
+                .shadow_lg()
                 .bg(skin.raised)
                 .child(
                     div()
