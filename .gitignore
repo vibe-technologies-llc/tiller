@@ -24,6 +24,9 @@ rustc-ice-*.txt
 #.idea/
 
 /dist/
+/packaging/arch/**/pkg/
+/packaging/arch/**/src/
+/packaging/arch/**/*.pkg.tar.*
 *.redb
 .claude/settings.local.json
 .claude/worktrees/

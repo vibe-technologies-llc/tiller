@@ -1,0 +1,22 @@
+pkgname=tiller
+pkgver=$(sed -n 's/^version = "\(.*\)"$/\1/p' "$startdir/../../../Cargo.toml" | head -1 | tr - _)
+pkgrel=1
+pkgdesc='Controls Klipper printers'
+arch=('x86_64' 'aarch64')
+license=('AGPL-3.0-only' 'OFL-1.1')
+depends=('gcc-libs' 'glibc' 'libglvnd' 'libxcb' 'libxkbcommon' 'libxkbcommon-x11' 'vulkan-icd-loader'
+         'wayland')
+makedepends=('rust' 'clang' 'pkgconf' 'fontconfig' 'freetype2' 'vulkan-headers')
+optdepends=('vulkan-driver: drawing on the graphics card')
+options=('!lto' '!debug')
+
+build() {
+  cd "$startdir/../../.."
+  export RUSTUP_TOOLCHAIN=stable
+  packaging/build.sh tiller-desktop
+}
+
+package() {
+  cd "$startdir/../../.."
+  packaging/install.sh desktop "$pkgdir" "/usr/share/licenses/$pkgname"
+}

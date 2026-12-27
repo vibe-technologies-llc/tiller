@@ -19,9 +19,11 @@ cargo_home=${CARGO_HOME:-$HOME/.cargo}
 std_sources=$(rustc --print sysroot)/lib/rustlib/src/rust
 remap="--remap-path-prefix=$cargo_home=/cargo"$'\x1f'"--remap-path-prefix=$PWD=/tiller"$'\x1f'"--remap-path-prefix=$std_sources=/rust"
 
-rm -rf dist/web
-CARGO_ENCODED_RUSTFLAGS="$remap"$'\x1f'"--cfg"$'\x1f'"erase_components" cargo xtask web
-test -f dist/web/index.html
+if [[ " ${packages[*]} " == *" tiller-server "* ]]; then
+    rm -rf dist/web
+    CARGO_ENCODED_RUSTFLAGS="$remap"$'\x1f'"--cfg"$'\x1f'"erase_components" cargo xtask web
+    test -f dist/web/index.html
+fi
 
 c_flags="-march=$march -mtune=generic -ffile-prefix-map=$cargo_home=/cargo -ffile-prefix-map=$PWD=/tiller"
 export CFLAGS="${CFLAGS:-} $c_flags"

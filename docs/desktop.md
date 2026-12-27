@@ -65,3 +65,13 @@ open it and drag **tiller** into **Applications**.
 
 Debian, Ubuntu, Fedora and Arch packages (`tiller` for the desktop app and `tiller-server` for
 `tillerd`) are on the same release.
+
+On Arch Linux the desktop app alone can be built and installed from a copy of this repository:
+
+```sh
+cd packaging/arch/desktop
+makepkg -si
+```
+
+`git pull` and the same command bring it up to date, and `sudo pacman -R tiller` removes it. Your saved printers and
+settings in `~/.config/tiller` are left alone.

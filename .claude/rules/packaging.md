@@ -14,7 +14,7 @@ embedded, the macros, the systemd unit) and **`tiller`** (the desktop app, its e
 | `packaging/debian` | Debian 12 and Ubuntu 24.04 and newer, `amd64` and `arm64`; `build.sh [output]` |
 | `packaging/fedora` | Fedora, `x86_64` and `aarch64`; `tiller.spec` |
 | `packaging/container` | The image, `amd64` and `arm64`; the script that switches; a compose file; `test/` |
-| `packaging/arch` | Arch, `x86_64` and `aarch64`; `PKGBUILD` builds the checkout around it, `git/` its committed `HEAD` or `TILLER_GIT_SOURCE` |
+| `packaging/arch` | Arch, `x86_64` and `aarch64`; `PKGBUILD` builds the checkout around it, `git/` its committed `HEAD` or `TILLER_GIT_SOURCE`, `desktop/` the checkout's `tiller` alone, without the website and `tillerd` |
 | `packaging/windows` | Windows `x86_64` per-user Inno Setup installer; `build.ps1 [output]`, `try.ps1 [assets] [screen]`, `tiller.iss` |
 | `packaging/macos` | macOS universal (`arm64` + `x86_64`) `tiller.app` and `.dmg`; `build.sh [output]`, `try.sh [assets] [screen]`, `plist.py` |
 
@@ -22,7 +22,7 @@ embedded, the macros, the systemd unit) and **`tiller`** (the desktop app, its e
   a package goes into `install.sh`, and into the spec's `%files`. `build.sh` takes the packages to build, and without any
   builds both programs.
 - **The website is built before `tillerd`**, or the package serves none. `build.sh` removes `dist/web`,
-  runs `cargo xtask web` and fails without `dist/web/index.html`.
+  runs `cargo xtask web` and fails without `dist/web/index.html`, only where `tiller-server` is among the packages.
 - **Baseline CPU**: `build.sh` replaces whatever `RUSTFLAGS` and `-march` the machine sets, since
   `makepkg.conf` may say `native`. It also remaps the builder's paths out of the binaries.
 - **A Raspberry Pi installs the `arm64` Debian package**, so it is built on the oldest Debian we
