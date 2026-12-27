@@ -10,7 +10,7 @@ use super::{
     viewing::Viewing,
 };
 use crate::ui::{
-    fonts::MONO,
+    fonts::EvenFigures as _,
     parts::{
         button::{Button, Look},
         card::Card,
@@ -265,14 +265,14 @@ impl OpenFile {
         let words = seen.shown.layer.clone();
         let words = div()
             .debug_selector(|| words)
-            .font_family(MONO)
+            .even_figures()
             .child(seen.shown.layer.clone());
         let printed = seen.shown.printed.clone().map(|printed| {
             let selector = printed.clone();
 
             div()
                 .debug_selector(|| selector)
-                .font_family(MONO)
+                .even_figures()
                 .text_color(skin.muted)
                 .child(printed)
         });

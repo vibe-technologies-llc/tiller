@@ -73,7 +73,7 @@ pub fn picture_of(kind: FileKind, skin: Skin) -> AnyElement {
         .items_center()
         .justify_center()
         .size_full()
-        .rounded(px(6.0))
+        .rounded(px(8.0))
         .bg(skin.ground)
         .child(Glyph::new(icon_of(kind)).colour(skin.muted))
         .into_any_element()

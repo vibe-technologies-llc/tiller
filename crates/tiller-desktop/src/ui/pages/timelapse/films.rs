@@ -264,7 +264,7 @@ pub fn film_card(
         face.flex()
             .items_center()
             .justify_center()
-            .rounded(px(6.0))
+            .rounded(px(8.0))
             .bg(skin.ground)
             .child(Glyph::new(Icon::Files).size(px(32.0)).colour(skin.muted))
     };

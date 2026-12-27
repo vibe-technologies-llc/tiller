@@ -5,6 +5,7 @@ const PERCENT_SIGN: &str = "%";
 const DEGREES: &str = "°C";
 const NO_UNIT: &str = "";
 const USUAL_HIGHEST_FACTOR: f64 = 200.0;
+const FACTOR_DECIMALS: usize = 1;
 const WHOLE_NUMBERS_FROM: f64 = 10.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -15,7 +16,7 @@ pub struct Dial {
 }
 
 impl Dial {
-    fn of_a_share(share: f64, lowest: f64, highest: f64) -> Self {
+    fn of_a_share(share: f64, lowest: f64, highest: f64, decimals: usize) -> Self {
         let value = share * PERCENT;
 
         Self {
@@ -24,7 +25,7 @@ impl Dial {
                 lowest: lowest.min(value),
                 highest: highest.max(value),
                 step: 1.0,
-                decimals: 0,
+                decimals,
             },
             unit: PERCENT_SIGN,
         }
@@ -61,7 +62,7 @@ impl Sensor {
 
 impl Fan {
     pub fn dial(&self) -> Dial {
-        Dial::of_a_share(self.speed, 0.0, PERCENT)
+        Dial::of_a_share(self.speed, 0.0, PERCENT, 0)
     }
 }
 
@@ -86,11 +87,16 @@ impl Pin {
 
 impl Printer {
     pub fn speed_dial(&self) -> Dial {
-        Dial::of_a_share(self.speed_factor(), 1.0, USUAL_HIGHEST_FACTOR)
+        Dial::of_a_share(
+            self.speed_factor(),
+            1.0,
+            USUAL_HIGHEST_FACTOR,
+            FACTOR_DECIMALS,
+        )
     }
 
     pub fn flow_dial(&self) -> Dial {
-        Dial::of_a_share(self.flow(), 1.0, USUAL_HIGHEST_FACTOR)
+        Dial::of_a_share(self.flow(), 1.0, USUAL_HIGHEST_FACTOR, FACTOR_DECIMALS)
     }
 }
 
@@ -111,8 +117,8 @@ mod tests {
 
     #[test]
     fn a_share_beyond_the_usual_stretches_its_dial() {
-        let usual = Dial::of_a_share(1.0, 1.0, USUAL_HIGHEST_FACTOR);
-        let fast = Dial::of_a_share(3.0, 1.0, USUAL_HIGHEST_FACTOR);
+        let usual = Dial::of_a_share(1.0, 1.0, USUAL_HIGHEST_FACTOR, FACTOR_DECIMALS);
+        let fast = Dial::of_a_share(3.0, 1.0, USUAL_HIGHEST_FACTOR, FACTOR_DECIMALS);
 
         assert_eq!(usual.scale.show(usual.value), "100");
         assert_eq!(usual.scale.show(usual.scale.highest), "200");

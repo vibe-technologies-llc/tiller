@@ -23,6 +23,7 @@ const CANCEL: &str = "printer.print.cancel";
 const START: &str = "printer.print.start";
 const PUT_BACK: &str = "RESTORE_GCODE_STATE NAME=tiller_move";
 const HOME_X: &str = "Home X";
+const LENGTH: &str = "Length of filament, mm";
 const X_FORTH: &str = "Move X by +10 mm";
 const X_FAR_BACK: &str = "Move X by -50 mm";
 const X_FAR: &str = "Step of X and Y, mm 50";
@@ -400,6 +401,75 @@ fn a_jog_and_an_extrusion_send_what_their_step_says(cx: &mut TestAppContext) {
     bench.until("the state is put back after each", |_| {
         server.heard(PUT_BACK) == expected.len()
     });
+}
+
+#[gpui::test]
+fn any_length_can_be_typed_and_one_that_is_refused_moves_nothing(cx: &mut TestAppContext) {
+    let server = Server::equipped("standby");
+    let mut bench = Bench::equipped(cx, &server);
+    let extruded = |script: &str| {
+        server.heard(&format!(
+            "SAVE_GCODE_STATE NAME=tiller_move\nM83\nG1 E{script} F300\n{PUT_BACK}"
+        ))
+    };
+
+    server.report(&homed("xyz"));
+    server.report(&standing_at(100.0));
+    server.report(&json!({"extruder": {"can_extrude": true}}));
+    bench.until("the axes are homed", |bench| {
+        bench.positions() == ["100.00", "90.00", "5.00"]
+    });
+
+    bench.click(LENGTH);
+    bench.window.simulate_input("7.5");
+    bench.click("Extrude 7.5 mm");
+    bench.until("the typed length is heard", |_| extruded("7.5") == 1);
+
+    let tuning = bench.bounds_of("card Extrude and tune");
+    let outputs = bench.bounds_of("card Fans and outputs");
+
+    bench.click(LENGTH);
+    bench.window.simulate_input("abc");
+    bench.settle();
+
+    assert!(bench.shows("Not a number"));
+    assert_eq!(
+        bench.bounds_of("card Fans and outputs").top()
+            - bench.bounds_of("card Extrude and tune").bottom(),
+        outputs.top() - tuning.bottom()
+    );
+
+    bench.click("Extrude 7.5 mm");
+    bench.settle();
+
+    assert_eq!(extruded("7.5"), 1);
+
+    bench.click(LENGTH);
+    bench.press("escape");
+    bench.click("Extrude 7.5 mm");
+    bench.until("the last good length counts again", |_| {
+        extruded("7.5") == 2
+    });
+}
+
+#[gpui::test]
+fn a_speed_is_typed_to_a_tenth_and_one_out_of_reach_is_not_sent(cx: &mut TestAppContext) {
+    let server = Server::start("ready", "printing");
+    let mut bench = Bench::whole_page(cx, &server);
+
+    bench.click("value of Speed");
+    bench.window.simulate_input("900");
+    bench.press("enter");
+    bench.settle();
+
+    assert!(bench.shows("misfit Speed"));
+    assert_eq!(server.heard("M220 S900"), 0);
+
+    bench.press("escape");
+    bench.click("value of Speed");
+    bench.window.simulate_input("103.5");
+    bench.press("enter");
+    bench.until("the speed is heard", |_| server.heard("M220 S103.5") == 1);
 }
 
 #[gpui::test]

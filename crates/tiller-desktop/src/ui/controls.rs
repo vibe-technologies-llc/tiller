@@ -8,7 +8,10 @@ use crate::{
     connection::{Answer, Connection, Feed, Heard, Press, Watch},
     ui::{
         overlays::Overlays,
-        parts::button::{Button, Look},
+        parts::{
+            button::{Button, Look},
+            icon::Icon,
+        },
         skin::Skin,
     },
 };
@@ -28,6 +31,8 @@ pub struct ActionButton {
     spoken: Option<SharedString>,
     look: Look,
     is_filling: bool,
+    icon: Option<Icon>,
+    held_back: Option<SharedString>,
     refused: Watch<Option<SharedString>>,
     waiting: Option<Task<()>>,
 }
@@ -199,6 +204,8 @@ impl ActionButton {
             action,
             look,
             is_filling: false,
+            icon: None,
+            held_back: None,
             waiting: None,
         }
     }
@@ -245,6 +252,18 @@ impl ActionButton {
         self.turn_into(step.action.clone(), &step.shown, cx);
     }
 
+    pub fn draw_as(&mut self, icon: Icon, cx: &mut Context<Self>) {
+        self.icon = Some(icon);
+        cx.notify();
+    }
+
+    pub fn hold_back(&mut self, reason: Option<SharedString>, cx: &mut Context<Self>) {
+        if self.held_back != reason {
+            self.held_back = reason;
+            cx.notify();
+        }
+    }
+
     pub fn press(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.waiting.is_some() && !self.action.adds_up() {
             return;
@@ -280,12 +299,19 @@ impl ActionButton {
 impl Render for ActionButton {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let button = cx.entity();
+        let refused = self
+            .held_back
+            .clone()
+            .or_else(|| self.refused.get().clone());
+        let spoken = self.spoken.clone().unwrap_or_else(|| self.label.clone());
+        let face = match self.icon {
+            Some(icon) => Button::icon_only("action", spoken, icon),
+            None => Button::new("action", self.label.clone()).spoken(self.spoken.clone()),
+        };
 
-        Button::new("action", self.label.clone())
-            .spoken(self.spoken.clone())
-            .look(self.look)
+        face.look(self.look)
             .filling(self.is_filling)
-            .refused(self.refused.get().clone())
+            .refused(refused)
             .busy(self.waiting.is_some())
             .on_press(move |window, cx| {
                 button.update(cx, |button, cx| button.press(window, cx));

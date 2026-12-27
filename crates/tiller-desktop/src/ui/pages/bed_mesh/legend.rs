@@ -2,7 +2,7 @@ use gpui::{AnyElement, IntoElement, Role, div, prelude::*, px, relative};
 use tiller_client::{BedShape, HeightScale, PointReading};
 
 use crate::ui::{
-    fonts::MONO,
+    fonts::EvenFigures as _,
     skin::{HeightColours, Skin},
 };
 
@@ -54,7 +54,7 @@ pub fn readout(reading: &PointReading, is_to_the_left: bool, skin: Skin) -> AnyE
         .max_w(relative(0.48))
         .px(px(10.0))
         .py(px(6.0))
-        .rounded(px(6.0))
+        .rounded(px(8.0))
         .border_1()
         .border_color(skin.border)
         .bg(skin.raised)
@@ -64,7 +64,7 @@ pub fn readout(reading: &PointReading, is_to_the_left: bool, skin: Skin) -> AnyE
         .child(reading.place.clone())
         .child(
             div()
-                .font_family(MONO)
+                .even_figures()
                 .text_size(px(15.0))
                 .line_height(px(22.0))
                 .text_color(skin.text)

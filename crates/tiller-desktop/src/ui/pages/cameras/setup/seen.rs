@@ -13,7 +13,7 @@ use crate::{
             tile::{buttons, standing},
         },
         parts::button::Look,
-        skin::Skin,
+        skin::{Sheet as _, Skin},
     },
 };
 
@@ -153,10 +153,7 @@ impl Render for Seen {
             .flex()
             .gap(px(GAP))
             .p(px(16.0))
-            .rounded(px(8.0))
-            .border_1()
-            .border_color(skin.border)
-            .bg(skin.panel);
+            .sheet(skin);
 
         if super::is_wide(window) {
             card.flex_col().child(picture.w_full()).child(what_is_said)

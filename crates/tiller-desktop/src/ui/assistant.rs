@@ -147,7 +147,7 @@ fn a_text(id: &'static str, text: &str, tallest: f32, skin: Skin) -> impl IntoEl
                 .max_h(px(tallest))
                 .overflow_y_scroll()
                 .p(px(10.0))
-                .rounded(px(6.0))
+                .rounded(px(8.0))
                 .border_1()
                 .border_color(skin.border)
                 .bg(skin.ground)

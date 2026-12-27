@@ -274,7 +274,7 @@ fn entry(authority: &Authority, skin: Skin) -> impl IntoElement + use<> {
         .flex_col()
         .gap(px(4.0))
         .p(px(12.0))
-        .rounded(px(6.0))
+        .rounded(px(8.0))
         .border_1()
         .border_color(skin.border)
         .child(

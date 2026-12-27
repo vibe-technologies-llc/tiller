@@ -8,7 +8,7 @@ use crate::{
     desk::Desk,
     ui::{
         controls::{ActionButton, Controls},
-        fonts::MONO,
+        fonts::EvenFigures as _,
         pages::files::FilesDesk,
         parts::{
             button::{Button, Look},
@@ -66,7 +66,7 @@ impl LogsCard {
             .items_center()
             .gap(px(12.0))
             .child(heading(name, &changed, skin))
-            .child(div().font_family(MONO).text_size(px(13.0)).child(size))
+            .child(div().even_figures().text_size(px(13.0)).child(size))
             .child(
                 Button::icon_only("download", label, Icon::Download)
                     .on_press(move |_, cx| files.fetch(path.clone(), cx)),

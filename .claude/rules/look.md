@@ -15,10 +15,15 @@ standing preference.
   one for whoever wants slate blue.
 - **Blue is for what can be acted on or is selected**, and nothing else. State has colours of its own:
   `good`, `warning`, `danger`; `heat` is for heaters and `cool` for fans and cooling.
-- Depth is `ground`, `panel`, `raised`, `hover`, each a step lighter, with one-pixel `border`s. No
-  shadows, no gradients, small radii.
-- Inter for words, JetBrains Mono for every number, both in `assets/fonts` with their licences. A choice is set in the latter only when no option has a letter.
-  Inter's figures have different widths. Where a number among words ticks or stands in a column, `EvenFigures` in the desktop app and
+- Depth is `ground`, `panel`, `raised`, `hover`, each a step lighter. No shadows, no gradients. In the desktop app a card is a
+  `Sheet`: panel, a radius of 12 and no outline, on a ground that the header and the navigation share. Buttons are fills without a border, with a
+  radius of 8, and only what is typed into has a rim. The website still outlines its cards.
+- **What is selected is lighter there, not blue** (`Skin::lifted`): a segment, a tab, a page in the navigation, whose icon alone takes the accent.
+- **A print's progress is a number, never a bar on the dashboard or in the header**, by the owner's ruling. The figure carries the role for a screen reader.
+  `Progress` is for transfers, spools and the tiles of All printers.
+- Inter for words and numbers in the desktop app, by the owner's ruling, JetBrains Mono only for code there: the console, the editor, logs, configuration, commits,
+  fingerprints and fields for G-code. The website still sets its numbers in the latter. Both are in `assets/fonts` with their licences.
+  Inter's figures have different widths. Where a number ticks or stands in a column, `EvenFigures` in the desktop app and
   `font-variant-numeric` in `tiller.css` (`.figures`) even them. Not everywhere, since `tnum` widens the hyphen too.
 - **A theme is a TOML file** naming a scheme and the tokens of `Palette`. A new token goes into every
   built-in theme, and older files without it keep loading with a value derived from the ones they have.

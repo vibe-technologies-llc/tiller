@@ -151,7 +151,7 @@ impl Render for ChangedLines {
             .w_full()
             .h(px(self.height()))
             .overflow_hidden()
-            .rounded(px(6.0))
+            .rounded(px(8.0))
             .border_1()
             .border_color(skin.border)
             .bg(skin.ground)

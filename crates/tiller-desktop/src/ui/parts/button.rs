@@ -140,11 +140,8 @@ impl Button {
         if self.refused.is_some() {
             return button
                 .text_color(skin.muted)
-                .border_color(if self.look == Look::Bare {
-                    skin.clear()
-                } else {
-                    skin.border
-                });
+                .border_color(skin.clear())
+                .when(self.look != Look::Bare, |button| button.bg(skin.sunken()));
         }
 
         let button = button.cursor_pointer();
@@ -152,7 +149,7 @@ impl Button {
         match self.look {
             Look::Plain => button
                 .bg(skin.raised)
-                .border_color(skin.border)
+                .border_color(skin.clear())
                 .text_color(skin.text)
                 .hover(|button| button.bg(skin.hover)),
 
@@ -164,7 +161,8 @@ impl Button {
                 .hover(|button| button.border_color(skin.text)),
 
             Look::Danger => button
-                .border_color(skin.danger)
+                .bg(skin.raised)
+                .border_color(skin.clear())
                 .text_color(skin.danger)
                 .hover(|button| button.bg(skin.hover)),
 
@@ -215,7 +213,7 @@ impl RenderOnce for Button {
             .when_some(self.is_expanded, Stateful::aria_expanded)
             .gap(px(8.0))
             .h(px(36.0))
-            .rounded(px(6.0))
+            .rounded(px(8.0))
             .border_1()
             .whitespace_nowrap()
             .focus_visible(|button| skin.ring(button));
@@ -234,6 +232,7 @@ impl RenderOnce for Button {
                 .child(self.label.clone())
                 .children(self.is_expanded.map(way_to_go)),
 
+            Face::Icon(icon) if self.is_filling => button.size_full().child(Glyph::new(icon)),
             Face::Icon(icon) => button.w(px(36.0)).child(Glyph::new(icon)),
         };
 

@@ -8,7 +8,7 @@ use super::temperatures::swatch;
 use crate::{
     connection::{Connection, Feed, Watch},
     ui::{
-        fonts::MONO,
+        fonts::EvenFigures as _,
         parts::{spark::spark, tooltip::Tooltip},
         skin::Skin,
     },
@@ -89,7 +89,7 @@ fn trace_line(
                 .flex_none()
                 .max_w(relative(MOST_OF_A_LINE))
                 .truncate()
-                .font_family(MONO)
+                .even_figures()
                 .text_size(px(12.0))
                 .text_color(skin.muted)
                 .child(trace.range.clone()),
@@ -125,7 +125,7 @@ pub fn sensor_line(index: usize, row: &SensorRow, skin: Skin) -> impl IntoElemen
                 .max_w(relative(MOST_OF_A_LINE))
                 .truncate()
                 .text_right()
-                .font_family(MONO)
+                .even_figures()
                 .when(is_muted, |value| value.text_color(skin.muted))
                 .child(row.value.clone()),
         );

@@ -212,7 +212,7 @@ impl Render for NumberField {
                     .w_full()
                     .max_w(px(240.0))
                     .h(px(38.0))
-                    .rounded(px(6.0))
+                    .rounded(px(8.0))
                     .border_1()
                     .border_color(rim)
                     .bg(skin.ground)

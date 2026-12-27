@@ -4,7 +4,7 @@ use gpui::{App, IntoElement, div, prelude::*, px};
 use tiller_client::{FilePath, ViewerBlank, ViewerOffer};
 
 use crate::ui::{
-    fonts::MONO,
+    fonts::EvenFigures as _,
     parts::{
         button::{Button, Look},
         empty::Empty,
@@ -37,7 +37,7 @@ pub fn nothing_open(
             .child(Progress::new(ViewerBlank::READING, fraction, transfer.tone))
             .child(
                 div()
-                    .font_family(MONO)
+                    .even_figures()
                     .text_color(skin.muted)
                     .child(transfer.words.clone()),
             )

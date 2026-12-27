@@ -22,7 +22,7 @@ const NARROW_PICTURE: f32 = 48.0;
 const COUNT: f32 = 112.0;
 const TIME: f32 = 120.0;
 const FILAMENT: f32 = 84.0;
-const ENDS: f32 = 104.0;
+const ENDS: f32 = 128.0;
 
 pub type Refusals = [Option<String>; 2];
 
@@ -236,7 +236,7 @@ pub fn small_button(id: &'static str, label: String, skin: Skin) -> Stateful<Div
         .items_center()
         .justify_center()
         .size(px(DEEDS))
-        .rounded(px(6.0))
+        .rounded(px(8.0))
         .cursor_pointer()
         .hover(move |button| button.bg(skin.border))
 }

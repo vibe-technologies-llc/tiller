@@ -59,7 +59,12 @@ Every page is built this way.
 - **`Kept` measures anew when it is shown at another width**, as after a change of the columns. Its height would else be the one of before, and the
   next card would lie over it. `a_card_that_gets_another_width_is_measured_anew` holds it.
 - **`follow_the_width` tells a view its own width** (`parts/room.rs`), for rows that go into two lines or draw smaller in a narrow column.
-- **The dashboard is drawn as the owner has it** (`apps.md`), and draws its own title beside "Arrange". While it is arranged, `Arranger` stands in for
+- **The print leads the dashboard as a strip over both columns** while it is the first card of the first column in a window of two; moved elsewhere it is a card
+  like any other. Its own width decides which it draws, as it does whether a slider and its name share a line and macros stand two abreast.
+- **A step's size stands where it is used**: in the middle of the jog pad, and between Retract and Extrude, or Closer and Farther. `StrideField` gives its card the
+  field and the ready sizes to place, and the card notifies on every change, or `Kept` would keep its old height.
+- **The figure of a `Slider` is typed over**: a click or Enter opens it, Enter sends, Escape or leaving drops it.
+- **The dashboard is drawn as the owner has it** (`apps.md`), without a title, and "Arrange" is at its end. While it is arranged, `Arranger` stands in for
   the cards, which stay. It is dragged as the queue is, and `Ghost` is the name under the pointer in both.
 - **A row in a `Kept` observes the entities in it whose height changes by itself**, as `StripRow` does its drawing, or it keeps the height from before and the next one covers it.
 - **`Kept::inside` is for a row whose own height changes**: it wakes the card, which is then measured anew, while the other

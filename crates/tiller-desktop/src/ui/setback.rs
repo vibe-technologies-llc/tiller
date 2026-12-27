@@ -38,7 +38,7 @@ impl RenderOnce for Setback {
             .flex()
             .gap(px(12.0))
             .p(px(12.0))
-            .rounded(px(6.0))
+            .rounded(px(8.0))
             .border_1()
             .border_color(skin.warning)
             .child(Glyph::new(self.icon).colour(skin.warning))

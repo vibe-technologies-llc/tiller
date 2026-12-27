@@ -9,13 +9,13 @@ use tiller_client::{Chart, ChartLine, ChartMoment, Mark, Plot, Stroke, Topic};
 use super::temperatures::swatch;
 use crate::{
     connection::{Connection, Feed, Watch},
-    ui::{fonts::MONO, parts::sight::KeepsInSight as _, skin::Skin},
+    ui::{fonts::EvenFigures as _, parts::sight::KeepsInSight as _, skin::Skin},
 };
 
-pub const WHOLE_HEIGHT: f32 = 216.0;
+pub const WHOLE_HEIGHT: f32 = 176.0;
 
 const TOP: f32 = 10.0;
-const HEIGHT: f32 = 180.0;
+const HEIGHT: f32 = 140.0;
 const LEVELS: f32 = 40.0;
 const NAMES: f32 = 128.0;
 const HALF_A_LABEL: f32 = 12.0;
@@ -178,12 +178,8 @@ fn lines_of_the_grid(chart: &Chart, width: f32) -> Vec<Stroke> {
         .levels
         .iter()
         .map(|level| vec![[0.0, level.at], [f64::from(width), level.at]]);
-    let moments = chart
-        .moments
-        .iter()
-        .map(|moment| vec![[moment.at, 0.0], [moment.at, f64::from(HEIGHT)]]);
 
-    levels.chain(moments).collect()
+    levels.collect()
 }
 
 fn draw(
@@ -281,7 +277,7 @@ fn readout(moment: &ChartMoment, skin: Skin) -> AnyElement {
             .child(
                 div()
                     .flex_none()
-                    .font_family(MONO)
+                    .even_figures()
                     .child(value.temperature.clone()),
             )
     });
@@ -304,7 +300,7 @@ fn readout(moment: &ChartMoment, skin: Skin) -> AnyElement {
         .max_w(relative(0.48))
         .px(px(10.0))
         .py(px(6.0))
-        .rounded(px(6.0))
+        .rounded(px(8.0))
         .border_1()
         .border_color(skin.border)
         .bg(skin.raised)

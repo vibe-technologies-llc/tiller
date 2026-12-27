@@ -8,7 +8,7 @@ use tiller_client::{
 
 use super::legend::{LINE_HEIGHT, readout};
 use crate::ui::{
-    fonts::MONO,
+    fonts::EvenFigures as _,
     parts::{sight::KeepsInSight as _, viewport::pixels},
     skin::{HeightColours, Skin},
 };
@@ -153,7 +153,7 @@ fn square(cell: &MapCell, is_pointed: bool, colours: HeightColours, skin: Skin) 
         })
         .bg(colours.shade(cell.shade))
         .text_color(colours.ink())
-        .font_family(MONO)
+        .even_figures()
         .children(cell.number.clone())
         .children(rim.map(|(width, colour)| {
             div()

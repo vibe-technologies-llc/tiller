@@ -1,4 +1,6 @@
-use gpui::{Context, Entity, IntoElement, Render, Role, SharedString, Window, div, prelude::*, px};
+use gpui::{
+    Context, Entity, IntoElement, Pixels, Render, Role, SharedString, Window, div, prelude::*, px,
+};
 use tiller_client::{DashboardCard, FileDeed, Macro, MacroForm, MacroList, Subject};
 use tiller_protocol::objects;
 
@@ -13,13 +15,16 @@ use crate::{
             card::Card,
             kept::Kept,
             labelled::Labelled,
+            room::follow_the_width,
             text_field::{TextField, TextFieldEvent},
+            tooltip::Tooltip,
         },
         skin::Skin,
     },
 };
 
 const FIELDS_IN_A_ROW: u16 = 3;
+const TWO_ABREAST_FROM: f32 = 560.0;
 const RUN: &str = "Run";
 
 pub struct MacrosCard {
@@ -29,6 +34,7 @@ pub struct MacrosCard {
     is_old: Watch<bool>,
     list: MacroList,
     search: Option<Entity<TextField>>,
+    is_two_abreast: bool,
     pub rows: Vec<Kept<MacroRow>>,
 }
 
@@ -54,9 +60,19 @@ impl MacrosCard {
             }),
             list: MacroList::default(),
             search: None,
+            is_two_abreast: false,
             rows: Vec::new(),
             controls,
             desk,
+        }
+    }
+
+    fn fit_into(&mut self, width: Pixels, cx: &mut Context<Self>) {
+        let is_two_abreast = width >= px(TWO_ABREAST_FROM);
+
+        if self.is_two_abreast != is_two_abreast {
+            self.is_two_abreast = is_two_abreast;
+            cx.notify();
         }
     }
 
@@ -206,12 +222,10 @@ impl Render for MacrosCard {
             .rows
             .iter()
             .filter(|row| shown.contains(&row.view().read(cx).known))
-            .enumerate()
-            .map(|(index, row)| {
+            .map(|row| {
                 div()
-                    .when(index > 0, |line| {
-                        line.border_t_1().border_color(skin.border)
-                    })
+                    .min_w_0()
+                    .when(row.view().read(cx).is_open, Styled::col_span_full)
                     .child(row.show(window))
             });
         let card = cx.entity();
@@ -236,9 +250,16 @@ impl Render for MacrosCard {
                     .id("macros")
                     .role(Role::List)
                     .aria_label("Macros")
-                    .flex()
-                    .flex_col()
-                    .children(rows),
+                    .relative()
+                    .child(follow_the_width(Self::fit_into, cx))
+                    .child(
+                        div()
+                            .grid()
+                            .grid_cols(if self.is_two_abreast { 2 } else { 1 })
+                            .gap_x(px(32.0))
+                            .gap_y(px(4.0))
+                            .children(rows),
+                    ),
             )
             .children(
                 self.list
@@ -288,10 +309,18 @@ impl Render for MacroRow {
         let about = div()
             .flex_1()
             .min_w_0()
-            .child(div().child(name.clone()))
+            .child(
+                div()
+                    .id("macro-name")
+                    .truncate()
+                    .tooltip(Tooltip::build(name.clone(), None))
+                    .child(name.clone()),
+            )
             .children(self.known.description.clone().map(|words| {
                 div()
+                    .truncate()
                     .text_size(px(13.0))
+                    .line_height(px(18.0))
                     .text_color(skin.muted)
                     .child(words)
             }));
@@ -304,14 +333,13 @@ impl Render for MacroRow {
             .w_full()
             .flex()
             .flex_col()
-            .py(px(7.0))
             .gap(px(12.0))
             .child(
                 div()
                     .flex()
                     .items_center()
                     .gap(px(12.0))
-                    .min_h(px(38.0))
+                    .min_h(px(44.0))
                     .child(about)
                     .child(edit)
                     .child(div().flex_none().child(run)),

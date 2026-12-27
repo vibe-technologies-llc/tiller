@@ -208,7 +208,7 @@ pub use self::{
     },
     step::Step,
     stranger::Stranger,
-    strides::{Stride, Strides},
+    strides::{ChosenStride, Stride, Strides},
     summary::{Summary, Tone},
     thermals::{ShownTemperature, Thermal},
     ticket::{CallError, CallId, Ticket},

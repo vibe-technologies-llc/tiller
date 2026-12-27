@@ -228,7 +228,7 @@ impl Render for TargetField {
                     .items_center()
                     .h(px(36.0))
                     .pl(px(8.0))
-                    .rounded(px(6.0))
+                    .rounded(px(8.0))
                     .border_1()
                     .border_color(rim)
                     .bg(skin.ground)

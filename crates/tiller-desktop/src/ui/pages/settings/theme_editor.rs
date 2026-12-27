@@ -69,7 +69,7 @@ impl Form for ThemeForm {
                                 .flex_none()
                                 .mt(px(25.0))
                                 .size(px(38.0))
-                                .rounded(px(6.0))
+                                .rounded(px(8.0))
                                 .border_1()
                                 .border_color(skin.border)
                                 .bg(paint(form.colour(*token))),
@@ -157,7 +157,7 @@ pub fn theme_sample(theme: &Theme) -> impl IntoElement + use<> {
             .items_center()
             .h(px(32.0))
             .px(px(14.0))
-            .rounded(px(6.0))
+            .rounded(px(8.0))
             .border_1()
             .border_color(skin.border)
             .child(words)
@@ -237,7 +237,7 @@ pub fn theme_sample(theme: &Theme) -> impl IntoElement + use<> {
 fn framed(skin: Skin, surface: gpui::Rgba) -> Div {
     div()
         .p(px(12.0))
-        .rounded(px(6.0))
+        .rounded(px(8.0))
         .border_1()
         .border_color(skin.border)
         .bg(surface)

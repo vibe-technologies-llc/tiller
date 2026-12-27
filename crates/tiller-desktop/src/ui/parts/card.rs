@@ -3,13 +3,14 @@ use gpui::{
     prelude::*, px,
 };
 
-use crate::ui::skin::Skin;
+use crate::ui::skin::{Sheet as _, Skin};
 
 #[derive(IntoElement)]
 pub struct Card {
     title: SharedString,
     said_once: Option<SharedString>,
     tools: Vec<AnyElement>,
+    has_a_head: bool,
     body: Vec<AnyElement>,
 }
 
@@ -19,6 +20,7 @@ impl Card {
             title: title.into(),
             said_once: None,
             tools: Vec::new(),
+            has_a_head: true,
             body: Vec::new(),
         }
     }
@@ -26,6 +28,13 @@ impl Card {
     #[cfg(all(test, target_os = "linux"))]
     pub fn title(&self) -> &str {
         &self.title
+    }
+
+    pub fn without_a_head(self) -> Self {
+        Self {
+            has_a_head: false,
+            ..self
+        }
     }
 
     pub fn said_once(self, reason: Option<SharedString>) -> Self {
@@ -67,40 +76,40 @@ impl RenderOnce for Card {
             .w_full()
             .min_w_0()
             .debug_selector(|| selector)
-            .rounded(px(8.0))
-            .border_1()
-            .border_color(skin.border)
-            .bg(skin.panel)
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .min_h(px(48.0))
-                    .pl(px(16.0))
-                    .pr(px(8.0))
-                    .border_b_1()
-                    .border_color(skin.border)
-                    .child(
-                        div()
-                            .text_size(px(15.0))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child(self.title),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(4.0))
-                            .children(self.tools),
-                    ),
-            )
+            .sheet(skin)
+            .when(self.has_a_head, |card| {
+                card.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .gap(px(12.0))
+                        .min_h(px(48.0))
+                        .pl(px(20.0))
+                        .pr(px(12.0))
+                        .child(
+                            div()
+                                .text_size(px(15.0))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child(self.title),
+                        )
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(4.0))
+                                .children(self.tools),
+                        ),
+                )
+            })
             .child(
                 div()
                     .flex()
                     .flex_col()
                     .gap(px(16.0))
-                    .p(px(16.0))
+                    .px(px(20.0))
+                    .pt(px(if self.has_a_head { 2.0 } else { 20.0 }))
+                    .pb(px(20.0))
                     .children(said)
                     .children(self.body),
             )

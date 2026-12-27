@@ -22,7 +22,7 @@ use crate::{
             icon::Glyph,
             viewport::{Viewport, pixels},
         },
-        skin::Skin,
+        skin::{Sheet as _, Skin},
     },
 };
 
@@ -258,10 +258,7 @@ impl Arranger {
             .flex_col()
             .w_full()
             .min_w_0()
-            .rounded(px(8.0))
-            .border_1()
-            .border_color(skin.border)
-            .bg(skin.panel)
+            .sheet(skin)
             .debug_selector(|| selector.to_owned())
             .child(
                 div()

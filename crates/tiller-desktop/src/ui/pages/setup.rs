@@ -21,7 +21,7 @@ use crate::{
             icon::Icon,
             tick::Tick,
         },
-        skin::Skin,
+        skin::{Sheet as _, Skin},
     },
 };
 
@@ -201,10 +201,7 @@ impl Setup {
             .flex_col()
             .gap(px(GAP))
             .p(px(16.0))
-            .rounded(px(8.0))
-            .border_1()
-            .border_color(skin.border)
-            .bg(skin.panel)
+            .sheet(skin)
             .child(says)
             .when(head.offers_a_restart, |head| {
                 head.child(div().flex().child(self.restart.clone()))

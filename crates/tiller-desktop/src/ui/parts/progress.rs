@@ -5,12 +5,13 @@ use tiller_client::Tone;
 
 use crate::ui::skin::Skin;
 
+const HEIGHT: Pixels = px(4.0);
+
 #[derive(IntoElement)]
 pub struct Progress {
     label: SharedString,
     fraction: f64,
     tone: Tone,
-    height: Pixels,
 }
 
 impl Progress {
@@ -19,14 +20,6 @@ impl Progress {
             label: label.into(),
             fraction: fraction.clamp(0.0, 1.0),
             tone,
-            height: px(4.0),
-        }
-    }
-
-    pub fn tall(self) -> Self {
-        Self {
-            height: px(8.0),
-            ..self
         }
     }
 }
@@ -42,14 +35,14 @@ impl RenderOnce for Progress {
             .aria_label(self.label)
             .aria_numeric_value(self.fraction * 100.0)
             .w_full()
-            .h(self.height)
-            .rounded(self.height / 2.0)
-            .bg(skin.border)
+            .h(HEIGHT)
+            .rounded(HEIGHT / 2.0)
+            .bg(skin.hover)
             .child(
                 div()
                     .h_full()
                     .w(relative(self.fraction as f32))
-                    .rounded(self.height / 2.0)
+                    .rounded(HEIGHT / 2.0)
                     .bg(skin.tone(self.tone)),
             )
     }

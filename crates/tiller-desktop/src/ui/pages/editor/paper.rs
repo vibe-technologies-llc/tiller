@@ -371,7 +371,7 @@ impl Paper {
             .flex_none()
             .h(px(32.0))
             .px(px(8.0))
-            .rounded(px(6.0))
+            .rounded(px(8.0))
             .line_height(px(32.0))
             .truncate()
             .cursor_pointer()

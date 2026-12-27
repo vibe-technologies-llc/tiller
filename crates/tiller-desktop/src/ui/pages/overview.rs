@@ -10,7 +10,7 @@ use crate::{
     preferences::SavedPrinter,
     ui::{
         controls::Controls,
-        fonts::MONO,
+        fonts::EvenFigures as _,
         parts::{
             button::Button,
             icon::{Glyph, Icon},
@@ -18,7 +18,7 @@ use crate::{
             progress::Progress,
             sight::{KeepsInSight as _, a_stop},
         },
-        skin::Skin,
+        skin::{Sheet as _, Skin},
     },
 };
 
@@ -170,10 +170,7 @@ impl Render for Tile {
             .w_full()
             .gap(px(14.0))
             .p(px(16.0))
-            .rounded(px(8.0))
-            .bg(skin.panel)
-            .border_1()
-            .border_color(skin.border)
+            .sheet(skin)
             .child(head);
 
         let (connection, row) = match &self.watched {
@@ -199,12 +196,12 @@ impl Render for Tile {
                 .flex_col()
                 .gap(px(8.0))
                 .child(div().truncate().child(job.name.clone()))
-                .child(Progress::new("Print", job.progress, job.tone).tall())
+                .child(Progress::new("Print", job.progress, job.tone))
                 .child(
                     div()
                         .flex()
                         .justify_between()
-                        .font_family(MONO)
+                        .even_figures()
                         .child(job.share.clone())
                         .child(OverviewRow::left(job)),
                 )
@@ -221,7 +218,7 @@ impl Render for Tile {
                         .text_color(skin.muted)
                         .child(name.clone()),
                 )
-                .child(div().font_family(MONO).child(reading.clone()))
+                .child(div().even_figures().child(reading.clone()))
         });
         let state = format!("{name} · {}", row.state);
 
@@ -265,7 +262,7 @@ fn stop_for(
         .justify_center()
         .gap(px(8.0))
         .h(px(48.0))
-        .rounded(px(6.0))
+        .rounded(px(8.0))
         .border_1()
         .border_color(skin.danger)
         .cursor_pointer()

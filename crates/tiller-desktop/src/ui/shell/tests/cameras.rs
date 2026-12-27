@@ -558,6 +558,8 @@ fn the_first_camera_stands_on_the_dashboard_and_rests_while_it_is_arranged(
     let picture = bench.picture_on_the_dashboard().unwrap();
 
     bench.until("it is seen", |bench| bench.is_seen(&picture));
+    bench.window.simulate_resize(size(px(1280.0), px(2400.0)));
+    bench.settle();
     bench.click("Arrange the dashboard");
     bench.until("it is not watched while nobody sees it", |bench| {
         cameras.takes_a_picture("nozzle");

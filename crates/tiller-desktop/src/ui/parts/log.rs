@@ -18,7 +18,7 @@ use crate::{
         fonts::MONO,
         keys::{self, LOG},
         parts::{button::Button, scroll::Scrollbar, sight::KeepsInSight as _},
-        skin::Skin,
+        skin::{Sheet as _, Skin},
     },
 };
 
@@ -474,10 +474,7 @@ impl Render for Log {
             .aria_label(self.label.clone())
             .relative()
             .size_full()
-            .rounded(px(8.0))
-            .border_1()
-            .border_color(skin.border)
-            .bg(skin.panel)
+            .sheet(skin)
             .overflow_hidden()
             .font_family(MONO)
             .font_features(FontFeatures::disable_ligatures())

@@ -203,7 +203,7 @@ fn room(skin: Skin) -> Div {
         .items_center()
         .justify_center()
         .overflow_hidden()
-        .rounded(px(6.0))
+        .rounded(px(8.0))
         .bg(skin.ground)
 }
 

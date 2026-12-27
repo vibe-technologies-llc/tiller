@@ -1,26 +1,36 @@
 use gpui::{
-    App, Context, Div, Entity, FontWeight, IntoElement, Render, SharedString, Window, div,
-    prelude::*, px,
+    App, Context, Div, Entity, FontWeight, IntoElement, Pixels, Render, SharedString, Window, div,
+    prelude::*, px, size,
 };
 use tiller_client::{Action, DashboardCard, Dial, Readiness, Strides, Tuning};
 
-use super::{old_tag, strides::StepButtons};
+use super::{
+    ONE_LINE_FROM, old_tag, quiet_note,
+    strides::{StepButtons, StrideField, problem_of},
+};
 use crate::{
     connection::{Feed, Watch},
     ui::{
         controls::{ActionButton, Controls},
-        fonts::MONO,
-        parts::{button::Look, card::Card, choice::Choice, slider::Slider},
+        fonts::EvenFigures as _,
+        parts::{
+            button::Look, card::Card, room::follow_the_width, slider::Slider, text_field::Lettering,
+        },
         skin::Skin,
     },
 };
+
+const ENTRY: f32 = 104.0;
+const ROW: f32 = 36.0;
 
 pub struct ExtrudeAndTuneCard {
     readiness: Watch<SharedString>,
     shared: Watch<Option<SharedString>>,
     is_old: Watch<bool>,
+    length: Entity<StrideField>,
     filament: StepButtons,
     z_offset: Watch<SharedString>,
+    offset_stride: Entity<StrideField>,
     offset_steps: StepButtons,
     clear: Entity<ActionButton>,
     can_be_kept: Watch<bool>,
@@ -37,8 +47,19 @@ struct Tuned {
 }
 
 impl ExtrudeAndTuneCard {
-    pub fn new(controls: &Controls, cx: &mut Context<Self>) -> Self {
+    pub fn new(controls: &Controls, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let connection = &controls.connection;
+        let mut field = |id, strides, cx: &mut Context<Self>| {
+            let field = cx
+                .new(|cx| StrideField::new(id, strides, Lettering::Figures, controls, window, cx));
+
+            cx.subscribe(&field, |card, _, _, cx| card.follow_the_strides(cx))
+                .detach();
+            field
+        };
+
+        let length = field("filament", Strides::of_filament(), cx);
+        let offset_stride = field("z-offset", Strides::of_the_z_offset(), cx);
 
         cx.observe_self(Self::pass_on).detach();
 
@@ -52,11 +73,13 @@ impl ExtrudeAndTuneCard {
             is_old: Watch::new(connection, Feed::Printer, cx, |session| {
                 session.known().old_since.is_some()
             }),
-            filament: StepButtons::new(controls, Strides::of_filament(), cx),
+            filament: StepButtons::new(controls, &length.read(cx).stride().clone(), cx),
+            length,
             z_offset: Watch::new(connection, Feed::Printer, cx, |session| {
                 session.known().printer.shown_z_offset().into()
             }),
-            offset_steps: StepButtons::new(controls, Strides::of_the_z_offset(), cx),
+            offset_steps: StepButtons::new(controls, &offset_stride.read(cx).stride().clone(), cx),
+            offset_stride,
             clear: cx.new(|cx| {
                 ActionButton::new(controls.clone(), Action::SetZOffset(0.0), Look::Bare, cx)
                     .named("Clear", "Clear the Z offset")
@@ -105,36 +128,65 @@ impl ExtrudeAndTuneCard {
         self.z_offset.get().to_string()
     }
 
-    fn steps(
-        id: &'static str,
-        steps: &StepButtons,
-        this_one: fn(&mut Self) -> &mut StepButtons,
-        cx: &Context<Self>,
-    ) -> [Div; 2] {
-        let card = cx.entity();
-        let choice = Choice::new(
-            id,
-            steps.strides.label,
-            steps.strides.sizes(),
-            steps.chosen,
-            move |chosen, _, cx: &mut App| {
-                card.update(cx, |card, cx| {
-                    this_one(card).choose(chosen, cx);
-                    cx.notify();
-                });
-            },
-        );
-        let half = |button: &Entity<ActionButton>| div().flex_1().min_w_0().child(button.clone());
+    fn fit_into(&mut self, width: Pixels, cx: &mut Context<Self>) {
+        let is_in_one_line = width >= px(ONE_LINE_FROM);
+        let mut has_changed = false;
 
-        [
-            div().child(choice),
+        for Tuned { slider, .. } in &self.tunings {
+            has_changed |= slider.update(cx, |slider, cx| {
+                slider.stand_in_one_line(is_in_one_line, cx)
+            });
+        }
+
+        if has_changed {
+            cx.notify();
+        }
+    }
+
+    fn follow_the_strides(&mut self, cx: &mut Context<Self>) {
+        for (buttons, field) in [
+            (&self.filament, &self.length),
+            (&self.offset_steps, &self.offset_stride),
+        ] {
+            let field = field.read(cx);
+            let stride = field.stride().clone();
+            let problem = field.problem().map(str::to_owned);
+
+            buttons.follow(&stride, problem.as_deref(), cx);
+        }
+
+        cx.notify();
+    }
+}
+
+fn stepper(
+    steps: &StepButtons,
+    field: &Entity<StrideField>,
+    window: &Window,
+    cx: &mut Context<ExtrudeAndTuneCard>,
+) -> Div {
+    let half = |button: &Entity<ActionButton>| div().flex_1().min_w_0().child(button.clone());
+    let (entry, ready_ones) = field.update(cx, |field, cx| {
+        (
+            field.entry(size(px(ENTRY), px(ROW)), window, cx),
+            field.ready_ones(cx),
+        )
+    });
+
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(6.0))
+        .child(
             div()
                 .flex()
-                .gap(px(8.0))
+                .gap(px(6.0))
                 .child(half(&steps.back))
+                .child(entry)
                 .child(half(&steps.forth)),
-        ]
-    }
+        )
+        .child(ready_ones)
+        .children(problem_of(field, cx))
 }
 
 impl Tuned {
@@ -164,7 +216,7 @@ impl Tuned {
 }
 
 impl Render for ExtrudeAndTuneCard {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         #[cfg(test)]
         {
             self.times_drawn += 1;
@@ -174,21 +226,7 @@ impl Render for ExtrudeAndTuneCard {
         let is_old = *self.is_old.get();
 
         let shared = self.shared.get().clone();
-        let filament = section()
-            .children(Self::steps(
-                "filament",
-                &self.filament,
-                |card| &mut card.filament,
-                cx,
-            ))
-            .when(shared.is_none(), |filament| {
-                filament.child(
-                    div()
-                        .debug_selector(|| "readiness to extrude".to_owned())
-                        .text_color(skin.muted)
-                        .child(self.readiness.get().clone()),
-                )
-            });
+        let filament = stepper(&self.filament, &self.length, window, cx);
 
         let offset_now = div()
             .flex()
@@ -202,7 +240,8 @@ impl Render for ExtrudeAndTuneCard {
             )
             .child(
                 div()
-                    .font_family(MONO)
+                    .even_figures()
+                    .font_weight(FontWeight::SEMIBOLD)
                     .text_size(px(18.0))
                     .when(is_old, |offset| offset.text_color(skin.muted))
                     .child(self.z_offset.get().clone()),
@@ -211,16 +250,26 @@ impl Render for ExtrudeAndTuneCard {
             .when(*self.can_be_kept.get(), |offset| {
                 offset.child(self.keep.clone())
             });
-        let z_offset = below(skin).child(offset_now).children(Self::steps(
-            "z-offset",
+        let z_offset = below(skin).child(offset_now).child(stepper(
             &self.offset_steps,
-            |card| &mut card.offset_steps,
+            &self.offset_stride,
+            window,
             cx,
         ));
 
-        let sliders = below(skin).children(self.tunings.iter().map(|tuned| tuned.slider.clone()));
+        let sliders = below(skin)
+            .relative()
+            .gap(px(4.0))
+            .child(follow_the_width(Self::fit_into, cx))
+            .children(self.tunings.iter().map(|tuned| tuned.slider.clone()));
 
         Card::new(DashboardCard::ExtrudeAndTune.title())
+            .when(shared.is_none(), |card| {
+                card.tool(
+                    quiet_note(self.readiness.get().clone(), skin)
+                        .debug_selector(|| "readiness to extrude".to_owned()),
+                )
+            })
             .said_once(shared)
             .when(is_old, |card| card.tool(old_tag(skin)))
             .child(filament)
@@ -229,13 +278,12 @@ impl Render for ExtrudeAndTuneCard {
     }
 }
 
-fn section() -> Div {
-    div().flex().flex_col().gap(px(12.0))
-}
-
 fn below(skin: Skin) -> Div {
-    section()
-        .pt(px(16.0))
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(10.0))
+        .pt(px(12.0))
         .border_t_1()
         .border_color(skin.border)
 }

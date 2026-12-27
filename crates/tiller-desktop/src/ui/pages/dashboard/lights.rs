@@ -1,10 +1,10 @@
 use gpui::{
-    App, Context, Entity, IntoElement, Render, Role, SharedString, WeakEntity, Window, div,
+    App, Context, Entity, IntoElement, Pixels, Render, Role, SharedString, WeakEntity, Window, div,
     prelude::*, px,
 };
 use tiller_client::{Action, Channel, DashboardCard, Lamp, QuickLights, Session, ShownLight, Tint};
 
-use super::{fold, follow_what_there_is, grid, is_wide, old_tag};
+use super::{ONE_LINE_FROM, fold, follow_what_there_is, grid, is_wide, old_tag};
 use crate::{
     connection::{Answer, Connection, Feed, Watch},
     desk::Desk,
@@ -18,6 +18,7 @@ use crate::{
             glow::Glow,
             kept::Kept,
             number_field::{NumberField, Settled},
+            room::follow_the_width,
             slider::Slider,
             switch::HeldSwitch,
         },
@@ -156,6 +157,27 @@ impl LampRow {
             self.pass_on(cx);
             cx.notify();
         }
+    }
+
+    fn fit_into(&mut self, width: Pixels, cx: &mut Context<Self>) {
+        let is_in_one_line = width >= px(ONE_LINE_FROM);
+        let mut has_changed = false;
+
+        for slider in self.sliders() {
+            has_changed |= slider.update(cx, |slider, cx| {
+                slider.stand_in_one_line(is_in_one_line, cx)
+            });
+        }
+
+        if has_changed {
+            cx.notify();
+        }
+    }
+
+    fn sliders(&self) -> impl Iterator<Item = &Entity<Slider>> {
+        let channels = self.part.channels.iter().map(|(_, slider)| slider);
+
+        [&self.part.brightness].into_iter().chain(channels)
     }
 
     fn turn_over(&mut self, cx: &mut Context<Self>) {
@@ -376,7 +398,9 @@ impl Render for LampRow {
             .w_full()
             .flex()
             .flex_col()
-            .gap(px(8.0))
+            .gap(px(4.0))
+            .relative()
+            .child(follow_the_width(Self::fit_into, cx))
             .child(
                 div()
                     .flex()

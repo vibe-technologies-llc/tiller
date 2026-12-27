@@ -16,7 +16,7 @@ use gpui::{
     AnyElement, Context, Div, Entity, FocusHandle, IntoElement, Point, Render, ScrollHandle,
     Window, div, prelude::*, px, relative,
 };
-use tiller_client::{Arranging, ColumnWidth, DashboardCard, Icon, Page, ShownDashboard};
+use tiller_client::{Arranging, ColumnWidth, DashboardCard, Icon, ShownDashboard};
 
 use self::{
     arranger::Arranger, extrude_and_tune::ExtrudeAndTuneCard, lights::LightsCard,
@@ -29,7 +29,6 @@ pub use self::{
     sensors::sensor_line,
     spool::{spool_face, spool_row},
 };
-use super::title;
 use crate::{
     connection::{Feed, Watch},
     desk::Desk,
@@ -45,8 +44,9 @@ use crate::{
 };
 
 const TWO_COLUMNS_FROM: f32 = 1200.0;
-const GAP: f32 = 20.0;
+const GAP: f32 = 16.0;
 const BUTTON_INSET: f32 = 15.0;
+const ONE_LINE_FROM: f32 = 320.0;
 
 pub struct Dashboard {
     setup_hint: Kept<SetupHintCard>,
@@ -79,9 +79,9 @@ impl Dashboard {
         let print = cx.new(|cx| PrintCard::new(controls, viewer.clone(), cx));
 
         let camera = cx.new(|cx| FirstCamera::new(controls, desk, window, cx));
-        let tuning = cx.new(|cx| ExtrudeAndTuneCard::new(controls, cx));
+        let tuning = cx.new(|cx| ExtrudeAndTuneCard::new(controls, window, cx));
         let spool = cx.new(|cx| SpoolCardView::new(controls.clone(), cx));
-        let moves = cx.new(|cx| MoveCard::new(controls, cx));
+        let moves = cx.new(|cx| MoveCard::new(controls, window, cx));
         let outputs = cx.new(|cx| OutputsCard::new(controls.clone(), cx));
         let lights = cx.new(|cx| LightsCard::new(controls.clone(), desk, cx));
         let macros = cx.new(|cx| MacrosCard::new(controls.clone(), desk.clone(), cx));
@@ -127,7 +127,7 @@ impl Dashboard {
         cx.notify();
     }
 
-    fn head(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
+    fn way_to_arrange(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let dashboard = cx.weak_entity();
         let arrange = Button::new("arrange", Arranging::OPEN)
             .spoken(Some(Arranging::TITLE.into()))
@@ -140,13 +140,7 @@ impl Dashboard {
                 });
             });
 
-        div()
-            .flex()
-            .items_center()
-            .justify_between()
-            .min_h(px(36.0))
-            .child(title(Page::Dashboard.title()))
-            .child(arrange)
+        div().flex().justify_end().child(arrange)
     }
 
     fn card(&self, card: DashboardCard, window: &Window) -> AnyElement {
@@ -252,10 +246,19 @@ impl Render for Dashboard {
         let shown = self.shown.get();
         let is_beside = is_wide(window) && shown.is_in_two_columns();
         let share = f32::from(shown.width.twelfths()) / f32::from(ColumnWidth::WHOLE);
-        let [first, second] = [&shown.first, &shown.second].map(|cards| {
+
+        let (leading, first) = match shown.first.split_first() {
+            Some((DashboardCard::Print, rest)) if is_beside => {
+                (Some(self.card(DashboardCard::Print, window)), rest)
+            }
+
+            _ => (None, &shown.first[..]),
+        };
+        let [first, second] = [first, &shown.second].map(|cards| {
             (!cards.is_empty())
                 .then(|| column().children(cards.iter().map(|card| self.card(*card, window))))
         });
+        let is_beside = is_beside && first.is_some();
 
         let cards = div().flex().gap(px(GAP)).map(|page| {
             if is_beside {
@@ -270,9 +273,10 @@ impl Render for Dashboard {
         });
 
         column()
-            .child(self.head(cx))
             .children(hint)
+            .children(leading)
             .child(cards)
+            .child(self.way_to_arrange(cx))
             .into_any_element()
     }
 }
@@ -338,4 +342,12 @@ pub fn old_tag(skin: Skin) -> impl IntoElement {
         .text_size(px(13.0))
         .text_color(skin.warning)
         .child("Not up to date")
+}
+
+fn quiet_note(words: impl Into<gpui::SharedString>, skin: Skin) -> Div {
+    div()
+        .pr(px(8.0))
+        .text_size(px(13.0))
+        .text_color(skin.muted)
+        .child(words.into())
 }

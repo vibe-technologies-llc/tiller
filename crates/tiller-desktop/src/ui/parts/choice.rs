@@ -6,12 +6,13 @@ use gpui::{
 };
 
 use crate::ui::{
-    fonts::MONO,
+    fonts::EvenFigures,
     parts::{reach::Reach, sight::KeepsInSight as _, tooltip::Tooltip},
     skin::Skin,
 };
 
 const WIDTH: f32 = 208.0;
+const LOW: f32 = 30.0;
 
 type OnChoose = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 
@@ -19,6 +20,7 @@ type OnChoose = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 enum Look {
     Named,
     NamedBeside,
+    Beneath,
     Segmented,
     Grid,
 }
@@ -72,6 +74,13 @@ impl Choice {
     pub fn named_beside(self) -> Self {
         Self {
             look: Look::NamedBeside,
+            ..self
+        }
+    }
+
+    pub fn beneath(self) -> Self {
+        Self {
+            look: Look::Beneath,
             ..self
         }
     }
@@ -136,8 +145,12 @@ impl RenderOnce for Choice {
                     .child(name);
 
                 let option = match look {
-                    Look::Segmented => segment(option, index, count, is_chosen, skin),
-                    Look::Named | Look::NamedBeside => column(option, is_chosen, skin),
+                    Look::Segmented => segment(option, is_chosen, skin),
+
+                    Look::Named | Look::NamedBeside | Look::Beneath => {
+                        column(option, is_chosen, skin)
+                    }
+
                     Look::Grid => tile(option, is_chosen, skin),
                 };
 
@@ -152,19 +165,22 @@ impl RenderOnce for Choice {
             .flex()
             .flex_none()
             .relative()
-            .rounded(px(6.0))
+            .rounded(px(8.0))
             .map(|options| match look {
                 Look::Grid => options.flex_wrap().gap(px(8.0)),
 
-                Look::Segmented => options.h(px(36.0)).border_1().border_color(skin.border),
+                Look::Segmented => trough(options, skin),
 
-                Look::Named | Look::NamedBeside => options
-                    .h(px(36.0))
-                    .border_1()
-                    .border_color(skin.border)
+                Look::Named | Look::NamedBeside | Look::Beneath => trough(options, skin)
                     .w(px(WIDTH))
-                    .bg(skin.ground)
-                    .when(!has_words, |options| options.font_family(MONO))
+                    .when(look == Look::Beneath, |options| {
+                        options
+                            .w_full()
+                            .h(px(LOW))
+                            .border_color(skin.clear())
+                            .bg(skin.clear())
+                    })
+                    .when(!has_words, EvenFigures::even_figures)
                     .text_size(px(13.0)),
             })
             .focus_visible(|options| skin.ring(options))
@@ -189,17 +205,15 @@ impl RenderOnce for Choice {
                 None => options,
             });
 
-        if matches!(look, Look::Segmented | Look::Grid) {
+        if look != Look::Named {
             return options.into_any_element();
         }
 
-        let name = (look == Look::Named).then_some(self.label);
-
-        beside_its_name(name, options, skin).into_any_element()
+        beside_its_name(self.label, options, skin).into_any_element()
     }
 }
 
-fn beside_its_name(name: Option<SharedString>, options: impl IntoElement, skin: Skin) -> Div {
+fn beside_its_name(name: SharedString, options: impl IntoElement, skin: Skin) -> Div {
     div()
         .flex()
         .items_center()
@@ -207,31 +221,37 @@ fn beside_its_name(name: Option<SharedString>, options: impl IntoElement, skin: 
         .flex_wrap()
         .gap_x(px(12.0))
         .gap_y(px(4.0))
-        .children(name.map(|name| {
+        .child(
             div()
                 .min_w_0()
                 .text_size(px(13.0))
                 .text_color(skin.muted)
-                .child(name)
-        }))
+                .child(name),
+        )
         .child(options)
+}
+
+fn trough(options: Stateful<Div>, skin: Skin) -> Stateful<Div> {
+    options
+        .h(px(36.0))
+        .p(px(2.0))
+        .gap(px(2.0))
+        .border_1()
+        .border_color(skin.border)
+        .bg(skin.ground)
 }
 
 fn tile(option: Stateful<Div>, is_chosen: bool, skin: Skin) -> Stateful<Div> {
     let option = option
         .h(px(32.0))
         .px(px(12.0))
-        .rounded(px(6.0))
-        .border_1()
+        .rounded(px(8.0))
         .text_size(px(13.0));
 
     if is_chosen {
-        option
-            .bg(skin.raised)
-            .border_color(skin.accent)
-            .text_color(skin.accent)
+        option.bg(skin.hover).text_color(skin.text)
     } else {
-        option.border_color(skin.border).text_color(skin.muted)
+        option.bg(skin.raised).text_color(skin.muted)
     }
 }
 
@@ -241,42 +261,26 @@ fn column(option: Stateful<Div>, is_chosen: bool, skin: Skin) -> Stateful<Div> {
         .min_w_0()
         .justify_center()
         .h_full()
-        .rounded(px(5.0))
-        .border_1();
+        .rounded(px(6.0));
 
     if is_chosen {
-        option
-            .bg(skin.raised)
-            .border_color(skin.accent)
-            .text_color(skin.accent)
+        option.bg(skin.lifted()).text_color(skin.text)
     } else {
         option
-            .border_color(skin.clear())
             .text_color(skin.muted)
             .hover(|option| option.text_color(skin.text))
     }
 }
 
-fn segment(
-    segment: Stateful<Div>,
-    index: usize,
-    count: usize,
-    is_chosen: bool,
-    skin: Skin,
-) -> Stateful<Div> {
-    let is_last = index + 1 == count;
-
+fn segment(segment: Stateful<Div>, is_chosen: bool, skin: Skin) -> Stateful<Div> {
     segment
+        .h_full()
         .px(px(14.0))
-        .when(!is_last, |segment| {
-            segment.border_r_1().border_color(skin.border)
-        })
-        .when(index == 0, |segment| segment.rounded_l(px(5.0)))
-        .when(is_last, |segment| segment.rounded_r(px(5.0)))
-        .when(is_chosen, |segment| segment.bg(skin.raised))
-        .text_color(if is_chosen { skin.accent } else { skin.muted })
+        .rounded(px(6.0))
+        .when(is_chosen, |segment| segment.bg(skin.lifted()))
+        .text_color(if is_chosen { skin.text } else { skin.muted })
         .whitespace_nowrap()
-        .hover(|segment| segment.bg(skin.hover))
+        .hover(|segment| segment.text_color(skin.text))
 }
 
 pub fn moved_past(refused: &[usize], key: &str, chosen: usize, count: usize) -> Option<usize> {

@@ -28,7 +28,7 @@ use crate::{
             sight::KeepsInSight as _,
             viewport::{Viewport, pixels},
         },
-        skin::Skin,
+        skin::{Sheet as _, Skin},
     },
 };
 
@@ -662,10 +662,7 @@ impl Render for QueueList {
             .aria_label("Queue")
             .aria_row_count(count)
             .w_full()
-            .rounded(px(8.0))
-            .border_1()
-            .border_color(skin.border)
-            .bg(skin.panel)
+            .sheet(skin)
             .overflow_hidden()
             .when(is_reached_by_keyboard, |list| {
                 list.border_color(skin.accent)

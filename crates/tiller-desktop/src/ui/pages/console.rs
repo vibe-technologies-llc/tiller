@@ -14,7 +14,7 @@ use crate::{
             log::{Log, Reused},
             toggle::{Toggle, explanation},
         },
-        skin::Skin,
+        skin::{Sheet as _, Skin},
     },
 };
 
@@ -211,18 +211,9 @@ impl Render for Console {
             )
             .child(div().flex_1().min_h_0().w_full().map(|place| {
                 if is_empty {
-                    place
-                        .flex()
-                        .flex_col()
-                        .justify_center()
-                        .rounded(px(8.0))
-                        .border_1()
-                        .border_color(skin.border)
-                        .bg(skin.panel)
-                        .child(
-                            Empty::new(Icon::Console, self.blank.title, self.blank.words)
-                                .in_a_card(),
-                        )
+                    place.flex().flex_col().justify_center().sheet(skin).child(
+                        Empty::new(Icon::Console, self.blank.title, self.blank.words).in_a_card(),
+                    )
                 } else {
                     place.relative().child(
                         div().absolute().inset_0().child(

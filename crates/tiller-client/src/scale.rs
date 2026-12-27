@@ -19,7 +19,17 @@ pub enum Misfit {
 
 impl Scale {
     pub fn show(self, value: f64) -> String {
-        format::fixed(value, self.decimals)
+        let goes_in_wholes = self.step >= 1.0;
+        let is_whole = self.rounded(value).fract() == 0.0;
+
+        format::fixed(
+            value,
+            if goes_in_wholes && is_whole {
+                0
+            } else {
+                self.decimals
+            },
+        )
     }
 
     pub fn read(self, text: &str) -> Result<f64, Misfit> {
@@ -41,13 +51,14 @@ impl Scale {
     }
 
     pub fn stepped(self, value: f64, steps: f64) -> f64 {
-        let moved = value + self.step * steps;
-        let written = format!("{moved:.*}", self.decimals);
-
-        written
-            .parse()
-            .unwrap_or(moved)
+        self.rounded(value + self.step * steps)
             .clamp(self.lowest, self.highest)
+    }
+
+    pub fn rounded(self, value: f64) -> f64 {
+        format!("{value:.*}", self.decimals)
+            .parse()
+            .unwrap_or(value)
     }
 
     pub fn explain(self, misfit: Misfit) -> String {
@@ -99,6 +110,21 @@ mod tests {
 
         assert_eq!(NOZZLE.explain(Misfit::TooHigh), "At most 300");
         assert_eq!(OFFSET.explain(Misfit::TooLow), "At least -2.000");
+    }
+
+    #[test]
+    fn a_fraction_on_a_scale_of_wholes_is_shown_only_where_there_is_one() {
+        let speed = Scale {
+            lowest: 1.0,
+            highest: 200.0,
+            step: 1.0,
+            decimals: 1,
+        };
+
+        assert_eq!(speed.show(100.0), "100");
+        assert_eq!(speed.show(103.499_999_999), "103.5");
+        assert_eq!(speed.show(99.999_999), "100");
+        assert_eq!(OFFSET.show(1.0), "1.000");
     }
 
     #[test]

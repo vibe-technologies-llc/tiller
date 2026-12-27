@@ -18,12 +18,33 @@ pub struct Step {
 
 impl Step {
     pub fn along(axis: Axis) -> Vec<Self> {
-        let (sizes, speed) = match axis {
-            Axis::X | Axis::Y => (ACROSS_THE_BED, SPEED_ACROSS_THE_BED),
-            Axis::Z => (UP_AND_DOWN, SPEED_UP_AND_DOWN),
+        let sizes = match axis {
+            Axis::X | Axis::Y => ACROSS_THE_BED,
+            Axis::Z => UP_AND_DOWN,
         };
 
-        both_ways(&sizes, |millimetres| Self {
+        both_ways(&sizes, |millimetres| Self::by(axis, millimetres))
+    }
+
+    pub fn of_the_z_offset() -> Vec<Self> {
+        both_ways(&OFFSETS, Self::offset_by)
+    }
+
+    pub fn extruding() -> Vec<Self> {
+        FILAMENT.into_iter().map(Self::extrude).collect()
+    }
+
+    pub fn retracting() -> Vec<Self> {
+        FILAMENT.into_iter().map(Self::retract).collect()
+    }
+
+    pub fn by(axis: Axis, millimetres: f64) -> Self {
+        let speed = match axis {
+            Axis::X | Axis::Y => SPEED_ACROSS_THE_BED,
+            Axis::Z => SPEED_UP_AND_DOWN,
+        };
+
+        Self {
             shown: format!("{millimetres:+}"),
             spoken: format!("Move {axis} by {millimetres:+} mm"),
             action: Action::Jog {
@@ -31,38 +52,52 @@ impl Step {
                 millimetres,
                 speed,
             },
-        })
+        }
     }
 
-    pub fn of_the_z_offset() -> Vec<Self> {
-        both_ways(&OFFSETS, |millimetres| {
-            let distance = millimetres.abs();
-            let way = if millimetres < 0.0 {
-                "closer to"
-            } else {
-                "farther from"
-            };
+    pub fn offset_by(millimetres: f64) -> Self {
+        let distance = millimetres.abs();
+        let way = if millimetres < 0.0 {
+            "closer to"
+        } else {
+            "farther from"
+        };
 
-            Self {
-                shown: format!("{millimetres:+}"),
-                spoken: format!("Nozzle {distance} mm {way} the bed"),
-                action: Action::AdjustZOffset(millimetres),
-            }
-        })
+        Self {
+            shown: format!("{millimetres:+}"),
+            spoken: format!("Nozzle {distance} mm {way} the bed"),
+            action: Action::AdjustZOffset(millimetres),
+        }
     }
 
-    pub fn extruding() -> Vec<Self> {
-        of_filament("Extrude", |millimetres| Action::Extrude {
-            millimetres,
-            speed: SPEED_OF_FILAMENT,
-        })
+    pub fn extrude(millimetres: f64) -> Self {
+        Self {
+            shown: format::length(millimetres),
+            spoken: format!("Extrude {millimetres} mm"),
+            action: Action::Extrude {
+                millimetres,
+                speed: SPEED_OF_FILAMENT,
+            },
+        }
     }
 
-    pub fn retracting() -> Vec<Self> {
-        of_filament("Retract", |millimetres| Action::Retract {
-            millimetres,
-            speed: SPEED_OF_FILAMENT,
-        })
+    pub fn retract(millimetres: f64) -> Self {
+        Self {
+            shown: format::length(millimetres),
+            spoken: format!("Retract {millimetres} mm"),
+            action: Action::Retract {
+                millimetres,
+                speed: SPEED_OF_FILAMENT,
+            },
+        }
+    }
+
+    #[must_use]
+    pub fn named(self, shown: &str) -> Self {
+        Self {
+            shown: shown.to_owned(),
+            ..self
+        }
     }
 }
 
@@ -71,17 +106,6 @@ fn both_ways(sizes: &[f64], step: impl Fn(f64) -> Step) -> Vec<Step> {
     let up = sizes.iter().copied();
 
     down.chain(up).map(step).collect()
-}
-
-fn of_filament(verb: &str, action: impl Fn(f64) -> Action) -> Vec<Step> {
-    FILAMENT
-        .into_iter()
-        .map(|size| Step {
-            shown: format::length(size),
-            spoken: format!("{verb} {size} mm"),
-            action: action(size),
-        })
-        .collect()
 }
 
 #[cfg(test)]

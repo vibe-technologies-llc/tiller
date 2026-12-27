@@ -3,7 +3,7 @@ use gpui::{
 };
 use tiller_client::Ranked;
 
-use crate::ui::{fonts::MONO, skin::Skin};
+use crate::ui::{fonts::EvenFigures as _, skin::Skin};
 
 #[derive(IntoElement)]
 pub struct Ranking {
@@ -59,7 +59,7 @@ impl RenderOnce for Ranking {
                         .justify_between()
                         .gap(px(12.0))
                         .child(div().flex_1().min_w_0().truncate().child(one.name))
-                        .child(div().flex_none().font_family(MONO).child(one.value)),
+                        .child(div().flex_none().even_figures().child(one.value)),
                 )
                 .child(bar)
                 .child(

@@ -116,7 +116,7 @@ impl Render for FindBar {
                     .max_w(px(360.0))
                     .h(px(36.0))
                     .px(px(12.0))
-                    .rounded(px(6.0))
+                    .rounded(px(8.0))
                     .border_1()
                     .border_color(if is_focused { skin.accent } else { skin.border })
                     .bg(skin.panel)

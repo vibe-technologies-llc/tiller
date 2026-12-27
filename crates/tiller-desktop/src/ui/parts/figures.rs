@@ -1,7 +1,9 @@
-use gpui::{App, IntoElement, RenderOnce, Role, SharedString, Window, div, prelude::*, px};
+use gpui::{
+    App, FontWeight, IntoElement, RenderOnce, Role, SharedString, Window, div, prelude::*, px,
+};
 use tiller_client::Figure;
 
-use crate::ui::{fonts::MONO, skin::Skin};
+use crate::ui::{fonts::EvenFigures as _, skin::Skin};
 
 #[derive(IntoElement)]
 pub struct Figures {
@@ -43,8 +45,9 @@ impl RenderOnce for Figures {
                     .child(small().truncate().child(label))
                     .child(
                         div()
-                            .font_family(MONO)
-                            .text_size(px(20.0))
+                            .even_figures()
+                            .text_size(px(22.0))
+                            .font_weight(FontWeight::SEMIBOLD)
                             .line_height(px(28.0))
                             .whitespace_nowrap()
                             .child(value),

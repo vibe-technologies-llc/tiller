@@ -154,7 +154,7 @@ pub fn head_face(
             face.child(facts(
                 "About the recording",
                 &head.facts,
-                COLUMNS_OF_FACTS,
+                Some(COLUMNS_OF_FACTS),
                 skin.text,
                 skin,
             ))
@@ -227,9 +227,11 @@ fn making(rendering: &Rendering, skin: Skin) -> impl IntoElement + use<> {
         .flex()
         .items_center()
         .gap(px(12.0))
-        .child(div().w(relative(1.0)).flex_1().child(
-            Progress::new(MAKING, rendering.fraction.unwrap_or_default(), Tone::Good).tall(),
-        ))
+        .child(div().w(relative(1.0)).flex_1().child(Progress::new(
+            MAKING,
+            rendering.fraction.unwrap_or_default(),
+            Tone::Good,
+        )))
         .child(
             div()
                 .flex_none()

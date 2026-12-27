@@ -5,7 +5,7 @@ use super::{quiet, with_room_below};
 use crate::{
     connection::{Connection, Feed, Watch},
     ui::{
-        fonts::MONO,
+        fonts::EvenFigures as _,
         parts::{card::Card, spark::spark},
         skin::Skin,
     },
@@ -61,7 +61,7 @@ fn curve(curve: &LoadCurve, is_old: bool, skin: Skin) -> impl IntoElement + use<
                 .gap_x(px(8.0))
                 .child(
                     div()
-                        .font_family(MONO)
+                        .even_figures()
                         .text_size(px(18.0))
                         .when(is_old, |now| now.text_color(skin.muted))
                         .child(curve.now.clone()),

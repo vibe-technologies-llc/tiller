@@ -11,7 +11,7 @@ use crate::{
     connection::{Connection, Feed, Heard, Watch},
     ui::{
         controls::Controls,
-        fonts::MONO,
+        fonts::EvenFigures as _,
         parts::{
             button::{Button, Look},
             card::Card,
@@ -250,7 +250,7 @@ pub fn spool_face(card: &SpoolCard, skin: Skin) -> impl IntoElement + use<> {
                 .flex()
                 .flex_col()
                 .gap(px(6.0))
-                .child(div().font_family(MONO).child(left))
+                .child(div().even_figures().child(left))
                 .children(
                     spool
                         .share
@@ -296,7 +296,7 @@ pub fn spool_row(id: ElementId, choice: &SpoolChoice, skin: Skin) -> Stateful<Di
                 .children(spool.left.clone().map(|left| {
                     div()
                         .flex_none()
-                        .font_family(MONO)
+                        .even_figures()
                         .text_size(px(12.0))
                         .text_color(skin.muted)
                         .child(left)
@@ -321,7 +321,7 @@ pub fn spool_row(id: ElementId, choice: &SpoolChoice, skin: Skin) -> Stateful<Di
         .min_h(px(44.0))
         .px(px(10.0))
         .py(px(6.0))
-        .rounded(px(6.0))
+        .rounded(px(8.0))
         .border_1()
         .border_color(if choice.is_active {
             skin.accent

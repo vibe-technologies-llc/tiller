@@ -8,7 +8,7 @@ use crate::{
     ui::{
         controls::{ActionButton, Controls},
         parts::{button::Look, facts::facts},
-        skin::Skin,
+        skin::{Sheet as _, Skin},
     },
 };
 
@@ -126,15 +126,12 @@ impl Render for Head {
                 .flex_col()
                 .gap(px(16.0))
                 .p(px(16.0))
-                .rounded(px(8.0))
-                .border_1()
-                .border_color(skin.border)
-                .bg(skin.panel)
+                .sheet(skin)
                 .child(says)
                 .child(div().max_w(px(WIDEST_FACTS)).child(facts(
                     "About the queue",
                     &head.facts,
-                    columns,
+                    Some(columns),
                     skin.text,
                     skin,
                 )))

@@ -10,12 +10,11 @@ use crate::{
     desk::Desk,
     ui::{
         controls::refusal_of,
-        fonts::MONO,
+        fonts::EvenFigures as _,
         parts::{
             button::Button,
             icon::{Glyph, Icon},
             menu::Menu,
-            progress::Progress,
             sight::KeepsInSight as _,
             tooltip::Tooltip,
         },
@@ -26,9 +25,8 @@ use crate::{
 const ONE_ROW_FROM: f32 = 1100.0;
 const PRINTER_WIDTH: f32 = 196.0;
 const JOB_WIDTH: f32 = 640.0;
-const SHARE_WIDTH: f32 = 64.0;
-const TEMPERATURE_WIDTH: f32 = 76.0;
-const TARGET_WIDTH: f32 = 64.0;
+const TEMPERATURE_WIDTH: f32 = 64.0;
+const TARGET_WIDTH: f32 = 56.0;
 
 pub struct Header {
     desk: Entity<Desk>,
@@ -225,15 +223,21 @@ impl Header {
             div()
                 .flex()
                 .flex_col()
-                .gap(px(6.0))
                 .when(!is_narrow, |column| column.max_w(px(JOB_WIDTH)))
                 .child(
                     div()
                         .flex()
                         .items_baseline()
-                        .gap(px(20.0))
+                        .gap(px(16.0))
                         .text_color(ink)
-                        .child(div().flex_1().min_w_0().truncate().child(job.name.clone()))
+                        .child(
+                            div()
+                                .min_w_0()
+                                .truncate()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child(job.name.clone()),
+                        )
+                        .child(div().flex_none().even_figures().child(job.share.clone()))
                         .children(job.left.as_ref().map(|left| {
                             div()
                                 .flex()
@@ -241,19 +245,10 @@ impl Header {
                                 .gap(px(6.0))
                                 .text_size(px(13.0))
                                 .text_color(skin.muted)
-                                .child(div().font_family(MONO).child(left.clone()))
+                                .child(div().even_figures().child(left.clone()))
                                 .child("left")
-                        }))
-                        .child(
-                            div()
-                                .flex_none()
-                                .min_w(px(SHARE_WIDTH))
-                                .text_right()
-                                .font_family(MONO)
-                                .child(job.share.clone()),
-                        ),
+                        })),
                 )
-                .child(Progress::new("Print", job.progress, job.tone))
         });
 
         div().flex_1().min_w_0().children(shown).into_any_element()
@@ -327,12 +322,14 @@ impl Header {
             .min_w(px(104.0))
             .h(px(48.0))
             .px(px(14.0))
-            .rounded(px(6.0))
+            .rounded(px(10.0))
             .border_1()
             .cursor_pointer()
             .text_color(ink)
             .focus_visible(|button| skin.ring_in(skin.text, button))
-            .when(is_out_of_reach, |button| button.border_color(skin.border))
+            .when(is_out_of_reach, |button| {
+                button.border_color(skin.clear()).bg(skin.sunken())
+            })
             .when(!is_out_of_reach, |button| {
                 button
                     .border_color(skin.danger)
@@ -409,11 +406,11 @@ impl Render for Header {
             .gap(px(10.0))
             .min_h(px(72.0))
             .py(px(10.0))
-            .pl(px(12.0))
-            .pr(px(16.0))
             .border_b_1()
             .border_color(skin.border)
-            .bg(skin.panel)
+            .pl(px(12.0))
+            .pr(px(24.0))
+            .bg(skin.ground)
             .map(|header| {
                 if is_narrow {
                     header
@@ -507,12 +504,13 @@ impl Render for HeaterReadout {
                     .flex()
                     .items_baseline()
                     .gap(px(8.0))
-                    .font_family(MONO)
+                    .even_figures()
                     .whitespace_nowrap()
                     .child(
                         div()
                             .min_w(px(TEMPERATURE_WIDTH))
                             .text_size(px(15.0))
+                            .font_weight(FontWeight::SEMIBOLD)
                             .text_color(ink)
                             .child(shown.temperature.clone()),
                     )

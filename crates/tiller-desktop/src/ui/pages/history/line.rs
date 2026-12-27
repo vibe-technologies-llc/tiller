@@ -1,7 +1,7 @@
 use gpui::{AnyElement, Div, IntoElement, div, prelude::*, px};
 use tiller_client::PrintRow;
 
-use crate::ui::{fonts::MONO, skin::Skin};
+use crate::ui::{fonts::EvenFigures as _, skin::Skin};
 
 pub const ROW: f32 = 60.0;
 pub const NARROW_ROW: f32 = 80.0;
@@ -54,7 +54,7 @@ pub fn print_line(
             div()
                 .flex()
                 .gap(px(GAP))
-                .font_family(MONO)
+                .even_figures()
                 .text_size(px(12.0))
                 .text_color(skin.muted)
                 .children([&row.how_long, &row.length, &row.weight].map(String::clone))
@@ -129,6 +129,6 @@ fn number(width: f32) -> Div {
         .flex_none()
         .w(px(width))
         .text_right()
-        .font_family(MONO)
+        .even_figures()
         .text_size(px(13.0))
 }

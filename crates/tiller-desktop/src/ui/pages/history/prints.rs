@@ -23,7 +23,7 @@ use crate::{
             menu::{Menu, MenuItem, Trigger},
             text_field::{TextField, TextFieldEvent},
         },
-        skin::Skin,
+        skin::{Sheet as _, Skin},
     },
 };
 
@@ -258,7 +258,7 @@ impl Prints {
                     .max_w(px(SEARCH))
                     .h(px(36.0))
                     .px(px(12.0))
-                    .rounded(px(6.0))
+                    .rounded(px(8.0))
                     .border_1()
                     .border_color(if is_focused { skin.accent } else { skin.border })
                     .bg(skin.ground)
@@ -294,10 +294,7 @@ impl Render for Prints {
                 .flex_col()
                 .gap(px(12.0))
                 .p(px(16.0))
-                .rounded(px(8.0))
-                .border_1()
-                .border_color(skin.border)
-                .bg(skin.panel)
+                .sheet(skin)
                 .child(
                     div()
                         .text_size(px(15.0))

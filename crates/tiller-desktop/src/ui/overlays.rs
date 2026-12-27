@@ -10,7 +10,7 @@ use crate::ui::{
         icon::Icon,
         sight::{ScrollsToTheFocus, covers_what_is_below, stays_where_it_is},
     },
-    skin::Skin,
+    skin::{Sheet as _, Skin},
 };
 
 const DIALOG_WIDTH: f32 = 440.0;
@@ -205,10 +205,7 @@ impl Overlays {
                         .overflow_y_scroll()
                         .track_scroll(&dialog.scroll)
                         .p(px(24.0))
-                        .rounded(px(8.0))
-                        .border_1()
-                        .border_color(skin.border)
-                        .bg(skin.panel)
+                        .sheet(skin)
                         .child(
                             div()
                                 .text_size(px(18.0))

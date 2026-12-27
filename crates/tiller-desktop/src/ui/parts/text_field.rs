@@ -12,6 +12,7 @@ use tiller_client::CommandLine;
 
 use self::line::Line;
 use crate::ui::{
+    fonts::{EvenFigures as _, MONO},
     keys::{self, TEXT_FIELD},
     parts::{
         edit::{Anchor, Edit, Motion, Removal},
@@ -35,6 +36,7 @@ pub enum Lettering {
     #[default]
     Words,
     Figures,
+    FiguresInTheMiddle,
     Code,
 }
 
@@ -309,7 +311,10 @@ impl TextField {
     fn fit_to_paste(&self, text: &str) -> String {
         match self.lettering {
             Lettering::Code => CommandLine::in_one_line(text),
-            Lettering::Words | Lettering::Figures => one_line(text.trim_end()),
+
+            Lettering::Words | Lettering::Figures | Lettering::FiguresInTheMiddle => {
+                one_line(text.trim_end())
+            }
         }
     }
 
@@ -425,10 +430,12 @@ impl Render for TextField {
                 field.aria_disabled(true).text_color(skin.muted)
             })
             .when_some(self.described.clone(), Stateful::aria_description)
-            .when(self.lettering != Lettering::Words, |field| {
-                field
-                    .font_family(crate::ui::fonts::MONO)
-                    .font_features(FontFeatures::disable_ligatures())
+            .map(|field| match self.lettering {
+                Lettering::Words => field,
+                Lettering::Figures | Lettering::FiguresInTheMiddle => field.even_figures(),
+                Lettering::Code => field
+                    .font_family(MONO)
+                    .font_features(FontFeatures::disable_ligatures()),
             })
             .on_action(moving::<keys::Left>(Motion::Left, cx))
             .on_action(moving::<keys::Right>(Motion::Right, cx))

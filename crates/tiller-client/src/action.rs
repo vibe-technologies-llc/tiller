@@ -169,6 +169,13 @@ impl Axis {
         }
     }
 
+    pub(crate) fn travel(self, printer: &Printer) -> Option<f64> {
+        let toolhead = printer.toolhead();
+        let travel = toolhead.axis_maximum[self.index()] - toolhead.axis_minimum[self.index()];
+
+        (travel > 0.0).then_some(travel)
+    }
+
     fn letter(self) -> char {
         match self {
             Self::X => 'X',

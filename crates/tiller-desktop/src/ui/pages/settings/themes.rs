@@ -335,7 +335,7 @@ pub fn theme_line(
         .pl(px(6.0))
         .pr(px(12.0))
         .py(px(6.0))
-        .rounded(px(6.0))
+        .rounded(px(8.0))
         .border_1()
         .border_color(skin.clear())
         .when(row.is_picked, |line| {

@@ -9,7 +9,7 @@ use crate::{
     connection::{Connection, Feed, Watch},
     ui::{
         controls::Controls,
-        fonts::MONO,
+        fonts::EvenFigures as _,
         parts::{
             button::{Button, Look},
             card::Card,
@@ -91,7 +91,7 @@ impl DevicesCard {
                 .child(
                     div()
                         .min_w_0()
-                        .font_family(MONO)
+                        .even_figures()
                         .text_size(px(13.0))
                         .child(path),
                 )

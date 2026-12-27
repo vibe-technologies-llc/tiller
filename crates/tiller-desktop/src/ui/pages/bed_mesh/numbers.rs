@@ -1,7 +1,7 @@
 use gpui::{AnyElement, IntoElement, Role, div, prelude::*, px};
 use tiller_client::{BedShape, MeshTable};
 
-use crate::ui::{fonts::MONO, skin::Skin};
+use crate::ui::{fonts::EvenFigures as _, skin::Skin};
 
 const CELL: f32 = 68.0;
 const ROW: f32 = 28.0;
@@ -39,7 +39,7 @@ pub fn numbers(shape: &BedShape, skin: Skin) -> AnyElement {
                 .aria_label("Heights of the bed")
                 .w_full()
                 .overflow_x_scroll()
-                .font_family(MONO)
+                .even_figures()
                 .text_size(px(13.0))
                 .child(head)
                 .children(body),

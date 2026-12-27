@@ -5,7 +5,7 @@ use gpui::{
 
 use crate::ui::{
     parts::icon::{Glyph, Icon},
-    skin::Skin,
+    skin::{Sheet as _, Skin},
 };
 
 const WIDEST_LINE: f32 = 340.0;
@@ -58,11 +58,7 @@ impl RenderOnce for Empty {
                 if self.is_in_a_card {
                     empty.py(px(16.0))
                 } else {
-                    empty
-                        .py(px(48.0))
-                        .rounded(px(8.0))
-                        .border_1()
-                        .border_color(skin.border)
+                    empty.py(px(48.0)).sheet(skin)
                 }
             })
             .child(Glyph::new(self.icon).size(px(32.0)).colour(skin.muted))

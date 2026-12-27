@@ -1,6 +1,6 @@
 use gpui::{
-    Context, Entity, IntoElement, Pixels, Render, Role, SharedString, StyleRefinement, Window, div,
-    prelude::*, px,
+    Context, Entity, FontWeight, IntoElement, Pixels, Render, Role, SharedString, StyleRefinement,
+    Window, div, prelude::*, px,
 };
 use tiller_client::{
     Blank, DashboardCard, Preset, PresetRow, Session, ShownTemperature, Thermal, Units,
@@ -8,14 +8,14 @@ use tiller_client::{
 
 use super::{
     chart::{self, TemperatureChart},
-    old_tag,
+    grid, old_tag,
     sensors::SensorList,
 };
 use crate::{
     connection::{Feed, Watch},
     ui::{
         controls::{ActionButton, Controls, refusal_of},
-        fonts::MONO,
+        fonts::EvenFigures as _,
         parts::{
             button::Look, card::Card, empty::Empty, icon::Icon, room::follow_the_width,
             target_field::TargetField, tooltip::Tooltip,
@@ -24,14 +24,13 @@ use crate::{
     },
 };
 
-const SETTABLE_ROW: f32 = 48.0;
-const SETTABLE_IN_TWO_LINES: f32 = 92.0;
-const WATCHED_ROW: f32 = 36.0;
+const SETTABLE: f32 = 66.0;
+const WATCHED_ROW: f32 = 28.0;
+const TARGET: f32 = 120.0;
 const NARROW: f32 = 480.0;
 const PROBLEM: f32 = 24.0;
 const GAP: f32 = 12.0;
 const SWATCH: f32 = 12.0;
-const OFF: f32 = 56.0;
 
 pub struct TemperaturesCard {
     controls: Controls,
@@ -52,7 +51,6 @@ pub struct ThermalRow {
     units: Watch<Units>,
     shown: Watch<ShownTemperature>,
     setting: Option<Setting>,
-    is_narrow: bool,
     #[cfg(test)]
     pub times_drawn: usize,
 }
@@ -117,9 +115,9 @@ impl TemperaturesCard {
                 match known {
                     Some(index) => kept.swap_remove(index),
 
-                    None => cx.new(|cx| {
-                        ThermalRow::new(&self.controls, thermal.clone(), self.is_narrow, window, cx)
-                    }),
+                    None => {
+                        cx.new(|cx| ThermalRow::new(&self.controls, thermal.clone(), window, cx))
+                    }
                 }
             })
             .collect();
@@ -137,13 +135,6 @@ impl TemperaturesCard {
         self.is_narrow = is_narrow;
         self.chart
             .update(cx, |chart, cx| chart.squeeze(is_narrow, cx));
-
-        for row in &self.rows {
-            row.update(cx, |row, cx| {
-                row.is_narrow = is_narrow;
-                cx.notify();
-            });
-        }
 
         cx.notify();
     }
@@ -207,18 +198,30 @@ impl Render for TemperaturesCard {
         }
 
         let is_old = *self.is_old.get();
-        let rows = self.rows.iter().enumerate().map(|(index, row)| {
-            let height = row.read(cx).height(cx);
+        let (set, watched): (Vec<_>, Vec<_>) = self
+            .rows
+            .iter()
+            .partition(|row| row.read(cx).setting.is_some());
+        let group = |label: &'static str, rows: Vec<&Entity<ThermalRow>>, columns: u16| {
+            let cells = rows.into_iter().map(|row| {
+                let height = row.read(cx).height(cx);
 
-            div()
-                .when(index > 0, |line| {
-                    line.border_t_1().border_color(skin.border)
-                })
-                .child(
-                    row.clone()
-                        .cached(StyleRefinement::default().w_full().h(height)),
-                )
-        });
+                row.clone()
+                    .cached(StyleRefinement::default().w_full().h(height))
+            });
+
+            grid(columns, cells)
+                .id(label)
+                .role(Role::List)
+                .aria_label(label)
+                .gap_x(px(32.0))
+                .gap_y(px(12.0))
+        };
+        let has_watched_ones = !watched.is_empty();
+
+        let heaters = group("Heaters", set, if self.is_narrow { 1 } else { 2 });
+        let watched = group("Sensors", watched, if self.is_narrow { 2 } else { 3 });
+
         let chart = self.chart.clone().cached(
             StyleRefinement::default()
                 .w_full()
@@ -227,19 +230,15 @@ impl Render for TemperaturesCard {
 
         Card::new(DashboardCard::Temperatures.title())
             .when(is_old, |card| card.tool(old_tag(skin)))
-            .child(chart)
-            .children(self.shown_presets())
             .child(
                 div()
-                    .id("thermals")
-                    .role(Role::List)
-                    .aria_label("Heaters and sensors")
                     .relative()
                     .child(follow_the_width(Self::fit_into, cx))
-                    .flex()
-                    .flex_col()
-                    .children(rows),
+                    .child(heaters),
             )
+            .children(self.shown_presets())
+            .child(chart)
+            .when(has_watched_ones, |card| card.child(watched))
             .when(!self.sensors.read(cx).is_empty(), |card| {
                 card.child(
                     self.sensors.clone().cached(
@@ -256,7 +255,6 @@ impl ThermalRow {
     fn new(
         controls: &Controls,
         thermal: Thermal,
-        is_narrow: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -276,7 +274,6 @@ impl ThermalRow {
             units: Watch::new(&controls.connection, Feed::Printer, cx, Session::units),
             shown,
             setting,
-            is_narrow,
             #[cfg(test)]
             times_drawn: 0,
         };
@@ -322,13 +319,7 @@ impl ThermalRow {
             0.0
         };
 
-        let lines = if self.is_narrow {
-            SETTABLE_IN_TWO_LINES
-        } else {
-            SETTABLE_ROW
-        };
-
-        px(lines + problem)
+        px(SETTABLE + problem)
     }
 }
 
@@ -378,81 +369,67 @@ impl Render for ThermalRow {
             (false, true) => skin.heat,
             (false, false) => skin.text,
         };
-        let (field, off) = self
-            .setting
-            .as_ref()
-            .map(|setting| (setting.field.clone(), setting.off.clone()))
-            .unzip();
-
-        let is_in_two_lines = self.is_narrow && field.is_some();
-        let line = || div().w_full().flex().items_center().gap(px(GAP));
-
-        let read = [
-            swatch(self.thermal.line, skin).into_any_element(),
-            div()
-                .id("thermal-name")
-                .flex_1()
-                .min_w_0()
-                .truncate()
-                .tooltip(Tooltip::build(name.clone(), None))
-                .when(shown.is_old, |name| name.text_color(skin.muted))
-                .child(name.clone())
-                .into_any_element(),
-            div()
-                .flex_none()
-                .w(px(76.0))
-                .text_right()
-                .font_family(MONO)
-                .text_color(ink)
-                .child(shown.temperature.clone())
-                .into_any_element(),
-            div()
-                .flex_none()
-                .w(px(if self.is_narrow { OFF } else { 44.0 }))
-                .text_right()
-                .font_family(MONO)
-                .text_size(px(12.0))
-                .text_color(skin.muted)
-                .children(shown.power.clone())
-                .into_any_element(),
-        ];
-        let off = div()
-            .flex_none()
-            .w(px(OFF))
-            .flex()
-            .justify_end()
-            .children(off);
-
         let row = div()
             .id("thermal")
             .role(Role::ListItem)
             .aria_label(format!("{name}: {}", shown.temperature))
             .size_full()
             .whitespace_nowrap();
-
-        if is_in_two_lines {
-            return row
-                .flex()
-                .flex_col()
-                .justify_center()
-                .gap(px(6.0))
-                .child(line().children(read))
-                .child(
-                    line()
-                        .pl(px(SWATCH + GAP))
-                        .child(div().flex_1().min_w_0().children(field))
-                        .child(off),
-                );
-        }
-
-        row.flex()
+        let named = div()
+            .flex()
             .items_center()
             .gap(px(GAP))
-            .children(read)
-            .when(!self.is_narrow, |row| {
-                row.child(div().flex_none().w(px(148.0)).children(field))
-                    .child(off)
-            })
+            .child(swatch(self.thermal.line, skin))
+            .child(
+                div()
+                    .id("thermal-name")
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .tooltip(Tooltip::build(name.clone(), None))
+                    .text_size(px(13.0))
+                    .text_color(skin.muted)
+                    .child(name.clone()),
+            );
+        let temperature = div()
+            .flex_none()
+            .even_figures()
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(ink)
+            .child(shown.temperature.clone());
+
+        let Some(Setting { field, off, .. }) = &self.setting else {
+            return row
+                .flex()
+                .items_center()
+                .child(named.flex_1().min_w_0().child(temperature));
+        };
+
+        row.flex()
+            .flex_col()
+            .gap(px(4.0))
+            .child(named.h(px(20.0)).children(shown.power.clone().map(|power| {
+                div()
+                    .flex_none()
+                    .even_figures()
+                    .text_size(px(12.0))
+                    .text_color(skin.muted)
+                    .child(power)
+            })))
+            .child(
+                div()
+                    .flex()
+                    .items_start()
+                    .gap(px(4.0))
+                    .child(
+                        temperature
+                            .flex_1()
+                            .text_size(px(26.0))
+                            .line_height(px(36.0)),
+                    )
+                    .child(div().flex_none().w(px(TARGET)).child(field.clone()))
+                    .child(off.clone()),
+            )
     }
 }
 

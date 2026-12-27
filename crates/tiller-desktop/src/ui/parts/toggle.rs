@@ -76,19 +76,15 @@ impl RenderOnce for Toggle {
             .gap(px(6.0))
             .h(px(32.0))
             .px(px(12.0))
-            .rounded(px(6.0))
-            .border_1()
+            .rounded(px(8.0))
             .text_size(px(13.0))
             .whitespace_nowrap()
             .cursor_pointer()
             .map(|toggle| {
                 if is_on {
-                    toggle
-                        .bg(skin.raised)
-                        .border_color(skin.accent)
-                        .text_color(skin.accent)
+                    toggle.bg(skin.hover).text_color(skin.text)
                 } else {
-                    toggle.border_color(skin.border).text_color(skin.muted)
+                    toggle.bg(skin.raised).text_color(skin.muted)
                 }
             })
             .hover(|toggle| toggle.bg(skin.hover))

@@ -18,7 +18,7 @@ use crate::{
         cloudflare::sign_in_at_cloudflare,
         controls::{ActionButton, Controls},
         dialogs::ask_for_a_printer,
-        fonts::{EvenFigures as _, MONO},
+        fonts::EvenFigures as _,
         parts::{
             button::{Button, Look},
             icon::{Glyph, Icon},
@@ -381,7 +381,7 @@ impl Banner {
                         .id("words")
                         .max_h(px(280.0))
                         .overflow_y_scroll()
-                        .font_family(MONO)
+                        .even_figures()
                         .text_size(px(13.0))
                         .child(summary.words.clone()),
                 )
@@ -517,7 +517,7 @@ impl IntoElement for Frame {
             .flex()
             .gap(px(12.0))
             .p(px(16.0))
-            .rounded(px(8.0))
+            .rounded(px(12.0))
             .border_1()
             .border_color(ink)
             .bg(self.skin.panel)

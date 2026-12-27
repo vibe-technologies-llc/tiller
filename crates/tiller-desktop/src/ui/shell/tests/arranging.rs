@@ -20,7 +20,7 @@ const TUNING: &str = "card Extrude and tune";
 const OUTPUTS: &str = "card Fans and outputs";
 const LIGHTS: &str = "card Lights";
 const MOVES: &str = "card Move";
-const GAP: f32 = 20.0;
+const GAP: f32 = 16.0;
 const NARROWEST_WITH_TWO_COLUMNS: f32 = 1200.0;
 
 impl Bench {
@@ -109,6 +109,10 @@ fn a_card_moved_or_hidden_in_another_app_is_so_here(cx: &mut TestAppContext) {
 fn a_card_that_gets_another_width_is_measured_anew(cx: &mut TestAppContext) {
     let server = Server::equipped("standby");
     let mut bench = Bench::equipped(cx, &server);
+
+    bench
+        .window
+        .simulate_resize(size(px(NARROWEST_WITH_TWO_COLUMNS), px(2400.0)));
 
     for width in ["narrow", "wide", "narrow"] {
         let before = bench.bounds_of(TUNING);

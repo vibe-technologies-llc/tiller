@@ -134,9 +134,9 @@ impl Render for Navigation {
                 .flex()
                 .flex_none()
                 .items_center()
-                .rounded(px(6.0))
+                .rounded(px(8.0))
                 .cursor_pointer()
-                .text_color(if is_shown { skin.accent } else { skin.muted })
+                .text_color(if is_shown { skin.text } else { skin.muted })
                 .when(is_shown, |link| link.bg(skin.raised))
                 .when(!is_shown, |link| {
                     link.hover(|link| link.bg(skin.hover).text_color(skin.text))
@@ -148,7 +148,11 @@ impl Render for Navigation {
                 .child(
                     div()
                         .relative()
-                        .child(Glyph::new(page.into()))
+                        .child(if is_shown {
+                            Glyph::new(page.into()).colour(skin.accent)
+                        } else {
+                            Glyph::new(page.into())
+                        })
                         .children(mark.map(|_| warning_mark(skin))),
                 );
 
@@ -163,7 +167,7 @@ impl Render for Navigation {
                     .child(short_title(page))
             } else {
                 link.h(px(40.0))
-                    .px(px(10.0))
+                    .px(px(6.0))
                     .gap(px(12.0))
                     .child(page.title())
             }
@@ -183,7 +187,7 @@ impl Render for Navigation {
                 if is_narrow {
                     list.px(px(4.0)).py(px(if is_low { 2.0 } else { 8.0 }))
                 } else {
-                    list.px(px(8.0)).py(px(16.0))
+                    list.px(px(12.0)).py(px(16.0))
                 }
             })
             .children(links);
@@ -191,9 +195,7 @@ impl Render for Navigation {
         div()
             .relative()
             .size_full()
-            .border_r_1()
-            .border_color(skin.border)
-            .bg(skin.panel)
+            .bg(skin.ground)
             .child(ScrollsToTheFocus::new(&self.scroll, list))
             .child(Scrollbar::new("pages-scrollbar", &self.scroll))
     }
@@ -208,7 +210,7 @@ fn warning_mark(skin: Skin) -> impl IntoElement {
         .size(px(9.0))
         .rounded_full()
         .border_1()
-        .border_color(skin.panel)
+        .border_color(skin.ground)
         .bg(skin.warning)
 }
 

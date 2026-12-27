@@ -1,19 +1,22 @@
 use std::rc::Rc;
 
 use gpui::{
-    App, Bounds, Context, DispatchPhase, FocusHandle, IntoElement, KeyDownEvent, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Render, Role, SharedString, Window,
-    canvas, div, prelude::*, px, relative,
+    AnyElement, App, Bounds, Context, DispatchPhase, Div, Entity, FocusHandle, Focusable as _,
+    IntoElement, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels,
+    Render, Role, SharedString, Stateful, Window, canvas, div, prelude::*, px, relative,
 };
-use tiller_client::Scale;
+use tiller_client::{Misfit, Scale};
 
 use crate::{
     connection::Answer,
     ui::{
-        fonts::MONO,
+        fonts::EvenFigures as _,
+        keys::{self, NUMBER_FIELD},
         parts::{
             grip::{Grip, Gripped},
             sight::KeepsInSight as _,
+            text_field::{Lettering, TextField, TextFieldEvent},
+            tooltip::Tooltip,
         },
         skin::Skin,
     },
@@ -21,6 +24,8 @@ use crate::{
 
 const THUMB: Pixels = px(20.0);
 const LEAP: f64 = 10.0;
+const TYPED: f32 = 76.0;
+const NAME: f32 = 96.0;
 
 type OnDrag = Rc<dyn Fn(f64, &mut Window, &mut App)>;
 
@@ -33,10 +38,17 @@ pub struct Slider {
     refused: Option<SharedString>,
     said_above: Option<SharedString>,
     has_a_head: bool,
+    is_in_one_line: bool,
     grip: Grip,
     on_drag: Option<OnDrag>,
     bounds: Bounds<Pixels>,
     focus: FocusHandle,
+    typed: Option<Typed>,
+}
+
+struct Typed {
+    text: Entity<TextField>,
+    misfit: Option<Misfit>,
 }
 
 impl Gripped for Slider {
@@ -63,10 +75,12 @@ impl Slider {
             refused: None,
             said_above: None,
             has_a_head: true,
+            is_in_one_line: false,
             grip: Grip::new(on_release, cx),
             on_drag: None,
             bounds: Bounds::default(),
             focus: cx.focus_handle().tab_stop(true),
+            typed: None,
         }
     }
 
@@ -89,6 +103,17 @@ impl Slider {
             on_drag: Some(Rc::new(on_drag)),
             ..self
         }
+    }
+
+    pub fn stand_in_one_line(&mut self, is_in_one_line: bool, cx: &mut Context<Self>) -> bool {
+        let has_changed = self.is_in_one_line != is_in_one_line;
+
+        if has_changed {
+            self.is_in_one_line = is_in_one_line;
+            cx.notify();
+        }
+
+        has_changed
     }
 
     pub fn report(&mut self, value: f64, cx: &mut Context<Self>) {
@@ -139,27 +164,203 @@ impl Slider {
             .filter(|reason| self.said_above.as_ref() != Some(reason))
     }
 
-    fn head(&self, value: String, skin: Skin) -> impl IntoElement {
-        div()
+    fn begin_to_type(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.refused.is_some() || !self.has_a_head {
+            return;
+        }
+
+        let shown = self.scale.show(self.grip.shown(self.reported));
+        let text = cx.new(|cx| {
+            let mut text =
+                TextField::new(self.label.clone(), "", window, cx).lettering(Lettering::Figures);
+
+            text.set_text(shown, cx);
+            text.choose_all(cx);
+            text
+        });
+
+        cx.subscribe_in(&text, window, |slider, _, event, window, cx| match event {
+            TextFieldEvent::Changed => {
+                if let Some(typed) = &mut slider.typed {
+                    typed.misfit = None;
+                    cx.notify();
+                }
+            }
+
+            TextFieldEvent::Submitted => slider.enter(window, cx),
+
+            TextFieldEvent::Left => {
+                slider.typed = None;
+                cx.notify();
+            }
+        })
+        .detach();
+
+        window.focus(&text.focus_handle(cx), cx);
+        self.typed = Some(Typed { text, misfit: None });
+        cx.notify();
+    }
+
+    fn enter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(typed) = &mut self.typed else {
+            return;
+        };
+
+        match self.scale.read(typed.text.read(cx).text()) {
+            Ok(value) if self.refused.is_none() => {
+                let value = self.scale.rounded(value);
+
+                self.stop_typing(window, cx);
+                self.grip.send(value, window, cx);
+            }
+
+            Ok(_) => self.stop_typing(window, cx),
+
+            Err(misfit) => {
+                typed.misfit = Some(misfit);
+                cx.notify();
+            }
+        }
+    }
+
+    fn stop_typing(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.typed = None;
+        window.focus(&self.focus, cx);
+        cx.notify();
+    }
+
+    fn figure(&self, value: String, skin: Skin, cx: &Context<Self>) -> AnyElement {
+        let is_refused = self.refused.is_some();
+        let selector = format!("value of {}", self.label);
+        let figure = div()
+            .id("figure")
+            .debug_selector(|| selector)
             .flex()
-            .items_baseline()
-            .gap(px(12.0))
+            .flex_none()
+            .items_center()
+            .justify_end()
+            .h(px(30.0))
+            .min_w(px(TYPED))
+            .px(px(10.0))
+            .rounded(px(8.0))
+            .border_1()
+            .even_figures();
+
+        let Some(typed) = &self.typed else {
+            return figure
+                .when(is_refused, |figure| {
+                    figure.border_color(skin.clear()).text_color(skin.muted)
+                })
+                .when(!is_refused, |figure| {
+                    figure
+                        .border_color(skin.border)
+                        .bg(skin.ground)
+                        .cursor_text()
+                        .hover(|figure| figure.border_color(skin.muted))
+                        .on_click(cx.listener(|slider, _, window, cx| {
+                            slider.begin_to_type(window, cx);
+                        }))
+                })
+                .child(value)
+                .into_any_element();
+        };
+
+        figure
+            .w(px(TYPED))
+            .key_context(NUMBER_FIELD)
+            .on_action(cx.listener(|slider, _: &keys::Dismiss, window, cx| {
+                slider.stop_typing(window, cx);
+            }))
+            .bg(skin.ground)
+            .border_color(if typed.misfit.is_some() {
+                skin.warning
+            } else {
+                skin.accent
+            })
+            .child(typed.text.clone())
             .child(
                 div()
-                    .flex_1()
-                    .min_w_0()
-                    .text_size(px(13.0))
+                    .pl(px(4.0))
                     .text_color(skin.muted)
-                    .child(self.label.clone()),
+                    .child(self.unit.clone()),
             )
-            .children(self.aside.clone().map(|aside| {
+            .into_any_element()
+    }
+
+    fn misfit(&self) -> Option<SharedString> {
+        let misfit = self.typed.as_ref()?.misfit?;
+
+        Some(self.scale.explain(misfit).into())
+    }
+
+    fn name(&self, skin: Skin) -> Stateful<Div> {
+        div()
+            .id("name")
+            .min_w_0()
+            .truncate()
+            .text_size(px(13.0))
+            .text_color(skin.muted)
+            .tooltip(Tooltip::build(self.label.clone(), None))
+            .child(self.label.clone())
+    }
+
+    fn aside(&self, skin: Skin) -> Option<Div> {
+        if let Some(misfit) = self.misfit() {
+            let selector = format!("misfit {}", self.label);
+
+            return Some(
                 div()
-                    .font_family(MONO)
-                    .text_size(px(12.0))
-                    .text_color(skin.muted)
-                    .child(aside)
-            }))
-            .child(div().font_family(MONO).child(value))
+                    .debug_selector(|| selector)
+                    .flex_none()
+                    .text_size(px(13.0))
+                    .text_color(skin.warning)
+                    .child(misfit),
+            );
+        }
+
+        self.aside.clone().map(|aside| {
+            div()
+                .flex_none()
+                .even_figures()
+                .text_size(px(12.0))
+                .text_color(skin.muted)
+                .child(aside)
+        })
+    }
+
+    fn head(&self, value: String, skin: Skin, cx: &Context<Self>) -> impl IntoElement + use<> {
+        div()
+            .flex()
+            .items_center()
+            .gap(px(12.0))
+            .child(self.name(skin).flex_1())
+            .children(self.aside(skin))
+            .child(self.figure(value, skin, cx))
+    }
+
+    fn around(
+        &self,
+        track: impl IntoElement,
+        value: String,
+        skin: Skin,
+        cx: &Context<Self>,
+    ) -> Div {
+        if self.is_in_one_line {
+            div()
+                .flex()
+                .items_center()
+                .gap(px(12.0))
+                .child(self.name(skin).flex_none().w(px(NAME)))
+                .child(div().flex_1().min_w_0().child(track))
+                .children(self.aside(skin))
+                .child(self.figure(value, skin, cx))
+        } else {
+            div()
+                .flex()
+                .flex_col()
+                .children(self.has_a_head.then(|| self.head(value, skin, cx)))
+                .child(track)
+        }
     }
 
     fn drag(&mut self, x: Pixels, window: &Window, cx: &mut Context<Self>) {
@@ -201,6 +402,13 @@ impl Slider {
             "pageup" => self.scale.stepped(shown, LEAP),
             "home" => self.scale.lowest,
             "end" => self.scale.highest,
+
+            "enter" => {
+                cx.stop_propagation();
+                self.begin_to_type(window, cx);
+                return;
+            }
+
             _ => return,
         };
 
@@ -279,7 +487,7 @@ impl Render for Slider {
             .flex()
             .items_center()
             .h(px(36.0))
-            .rounded(px(6.0))
+            .rounded(px(8.0))
             .focus_visible(|track| skin.ring(track))
             .on_key_down(cx.listener(Self::press_key))
             .when_some(self.refused.clone(), |track, reason| {
@@ -294,7 +502,7 @@ impl Render for Slider {
                 )
             })
             .child(measure)
-            .child(bar().w_full().bg(skin.border))
+            .child(bar().w_full().bg(skin.hover))
             .child(
                 div()
                     .absolute()
@@ -322,8 +530,7 @@ impl Render for Slider {
             .id("slider")
             .flex()
             .flex_col()
-            .children(self.has_a_head.then(|| self.head(value, skin)))
-            .child(track)
+            .child(self.around(track, value, skin, cx))
             .children(self.own_reason().map(|reason| {
                 div()
                     .debug_selector(|| reason_selector)

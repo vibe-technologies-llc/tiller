@@ -35,7 +35,7 @@ impl Render for Ghost {
                 div()
                     .px(px(12.0))
                     .py(px(6.0))
-                    .rounded(px(6.0))
+                    .rounded(px(8.0))
                     .border_1()
                     .border_color(skin.accent)
                     .bg(skin.raised)

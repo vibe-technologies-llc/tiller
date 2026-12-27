@@ -70,17 +70,16 @@ impl RenderOnce for Tabs {
                     .items_center()
                     .h(px(40.0))
                     .px(px(12.0))
-                    .rounded(px(6.0))
                     .border_b_2()
                     .border_color(if is_selected {
                         skin.accent
                     } else {
                         skin.clear()
                     })
-                    .text_color(if is_selected { skin.accent } else { skin.muted })
+                    .text_color(if is_selected { skin.text } else { skin.muted })
                     .whitespace_nowrap()
                     .cursor_pointer()
-                    .hover(|tab| tab.text_color(if is_selected { skin.accent } else { skin.text }))
+                    .hover(|tab| tab.text_color(skin.text))
                     .when(is_selected && is_reached_by_keyboard, |tab| skin.ring(tab))
                     .on_click(move |_, window, cx| on_select(index, window, cx))
                     .child(name)

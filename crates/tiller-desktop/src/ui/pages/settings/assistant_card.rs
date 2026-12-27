@@ -13,7 +13,7 @@ use crate::{
     desk::Desk,
     preferences::{Allowed, SavedPrinter},
     ui::{
-        fonts::MONO,
+        fonts::{EvenFigures as _, MONO},
         parts::{
             button::{Button, Look},
             card::Card,
@@ -141,7 +141,7 @@ impl AssistantCard {
                             .id(("lines", index))
                             .overflow_x_scroll()
                             .p(px(10.0))
-                            .rounded(px(6.0))
+                            .rounded(px(8.0))
                             .border_1()
                             .border_color(skin.border)
                             .bg(skin.ground)
@@ -199,7 +199,7 @@ fn an_entry(entry: &Entry, at: String, skin: Skin) -> AnyElement {
         .child(
             div()
                 .flex_none()
-                .font_family(MONO)
+                .even_figures()
                 .text_size(px(13.0))
                 .text_color(skin.muted)
                 .child(at),

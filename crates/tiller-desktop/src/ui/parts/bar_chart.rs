@@ -5,7 +5,7 @@ use gpui::{
 };
 use tiller_client::{Bar, BarSeries, Bars, Column, Mark};
 
-use crate::ui::{fonts::MONO, parts::sight::KeepsInSight as _, skin::Skin};
+use crate::ui::{fonts::EvenFigures as _, parts::sight::KeepsInSight as _, skin::Skin};
 
 const TOP: f32 = 10.0;
 const HEIGHT: f32 = 180.0;
@@ -196,14 +196,14 @@ fn readout(column: &Column, is_late: bool, skin: Skin) -> AnyElement {
         .max_w(relative(0.48))
         .px(px(10.0))
         .py(px(6.0))
-        .rounded(px(6.0))
+        .rounded(px(8.0))
         .border_1()
         .border_color(skin.border)
         .bg(skin.raised)
         .child(column.when.clone())
         .child(
             div()
-                .font_family(MONO)
+                .even_figures()
                 .text_size(px(15.0))
                 .line_height(px(22.0))
                 .text_color(skin.text)

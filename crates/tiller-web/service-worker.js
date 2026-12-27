@@ -27,7 +27,7 @@ const OFFLINE = `<!doctype html>
 
   @media (prefers-color-scheme: light) {
     :root {
-      --ground: #eef2f7;
+      --ground: #e9eef5;
       --text: #142030;
       --muted: #4d5f75;
       --accent: #1b62c4;

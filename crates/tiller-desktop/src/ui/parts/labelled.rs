@@ -63,7 +63,7 @@ impl RenderOnce for Labelled {
                     .items_center()
                     .h(px(38.0))
                     .px(px(12.0))
-                    .rounded(px(6.0))
+                    .rounded(px(8.0))
                     .border_1()
                     .border_color(rim)
                     .bg(skin.ground)

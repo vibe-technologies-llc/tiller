@@ -6,7 +6,7 @@ use tiller_client::{Colouring, Legend, LegendEntry, Viewer};
 
 use super::viewing::Viewing;
 use crate::ui::{
-    fonts::MONO,
+    fonts::EvenFigures as _,
     parts::{choice::Choice, reach::Reach, sight::KeepsInSight as _, toggle::Toggle},
     skin::Skin,
 };
@@ -105,7 +105,7 @@ impl RenderOnce for Kind {
             .gap(px(10.0))
             .h(px(36.0))
             .px(px(8.0))
-            .rounded(px(6.0))
+            .rounded(px(8.0))
             .border_1()
             .cursor_pointer()
             .map(|kind| {
@@ -135,7 +135,7 @@ impl RenderOnce for Kind {
             .child(
                 div()
                     .flex_none()
-                    .font_family(MONO)
+                    .even_figures()
                     .text_size(px(13.0))
                     .text_color(skin.muted)
                     .child(share),

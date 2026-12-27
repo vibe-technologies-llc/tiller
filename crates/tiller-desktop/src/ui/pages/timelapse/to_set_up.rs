@@ -41,7 +41,7 @@ pub fn what_is_missing(
         .child(
             div()
                 .p(px(8.0))
-                .rounded(px(6.0))
+                .rounded(px(8.0))
                 .bg(skin.ground)
                 .font_family(MONO)
                 .text_size(px(13.0))

@@ -121,6 +121,7 @@ impl Element for Line {
         let inset = match field.lettering {
             Lettering::Words | Lettering::Code => px(0.0),
             Lettering::Figures => (room - line.width).max(px(0.0)),
+            Lettering::FiguresInTheMiddle => ((room - line.width) / 2.0).max(px(0.0)),
         };
 
         let origin = point(bounds.left() + inset - scrolled_by, bounds.top());

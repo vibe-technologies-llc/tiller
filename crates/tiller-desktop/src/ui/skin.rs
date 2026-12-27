@@ -1,9 +1,11 @@
-use gpui::{App, BoxShadow, Global, Rgba, Styled, Window, WindowAppearance, px, rgb};
+use gpui::{App, BoxShadow, Global, Pixels, Rgba, Styled, Window, WindowAppearance, px, rgb};
 use tiller_client::{CodeInk, ConsoleInk, Tone};
 use tiller_theme::{Colour, HEIGHTS, LINES, Theme};
 
 const BACKDROP: f32 = 0.8;
 const SELECTION: f32 = 0.35;
+const REFUSED: f32 = 0.5;
+const SHEET_RADIUS: Pixels = px(12.0);
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Skin {
@@ -120,6 +122,23 @@ impl Skin {
         }
     }
 
+    pub fn sunken(self) -> Rgba {
+        Rgba {
+            a: REFUSED,
+            ..self.raised
+        }
+    }
+
+    pub fn lifted(self) -> Rgba {
+        let lightness = |colour: Rgba| colour.r + colour.g + colour.b;
+
+        if lightness(self.panel) > lightness(self.hover) {
+            self.panel
+        } else {
+            self.hover
+        }
+    }
+
     pub fn clear(self) -> Rgba {
         Rgba {
             a: 0.0,
@@ -138,6 +157,17 @@ impl Skin {
         ])
     }
 }
+
+pub trait Sheet: Styled + Sized {
+    fn sheet(self, skin: Skin) -> Self {
+        self.rounded(SHEET_RADIUS)
+            .border_1()
+            .border_color(skin.panel)
+            .bg(skin.panel)
+    }
+}
+
+impl<S: Styled> Sheet for S {}
 
 pub fn wear(theme: &Theme, cx: &mut App) {
     let (skin, heights) = (Skin::from(theme), HeightColours::from(theme));

@@ -17,7 +17,7 @@ use crate::{
             figures::Figures,
             ranking::Ranking,
         },
-        skin::Skin,
+        skin::{Sheet as _, Skin},
     },
 };
 
@@ -106,20 +106,14 @@ impl StatisticsPanel {
 
     fn numbers(&self, is_wide: bool, skin: Skin) -> AnyElement {
         let statistics = &self.statistics;
-        let figures = div()
-            .p(px(16.0))
-            .rounded(px(8.0))
-            .border_1()
-            .border_color(skin.border)
-            .bg(skin.panel)
-            .child(Figures::new(
-                statistics.figures.clone(),
-                if is_wide && statistics.figures.len() <= FIGURES_IN_ONE_ROW {
-                    COLUMNS
-                } else {
-                    NARROW_COLUMNS
-                },
-            ));
+        let figures = div().p(px(16.0)).sheet(skin).child(Figures::new(
+            statistics.figures.clone(),
+            if is_wide && statistics.figures.len() <= FIGURES_IN_ONE_ROW {
+                COLUMNS
+            } else {
+                NARROW_COLUMNS
+            },
+        ));
 
         if statistics.is_empty {
             return stacked()

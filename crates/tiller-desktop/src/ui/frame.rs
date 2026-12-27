@@ -24,7 +24,7 @@ pub fn frame(title: &str, content: AnyElement, window: &mut Window, cx: &App) ->
     } else {
         tiling
     };
-    let radius = |is_square: bool| px(if is_square { 0.0 } else { 8.0 });
+    let radius = |is_square: bool| px(if is_square { 0.0 } else { 12.0 });
 
     window.set_client_inset(px(0.0));
 
@@ -38,7 +38,7 @@ pub fn frame(title: &str, content: AnyElement, window: &mut Window, cx: &App) ->
         .border_color(skin.border)
         .rounded_tl(radius(held.top || held.left))
         .rounded_tr(radius(held.top || held.right))
-        .bg(skin.panel)
+        .bg(skin.ground)
         .child(strip(title.to_owned().into(), window, skin))
         .child(div().flex_1().min_h_0().child(content))
         .child(edges(held))
@@ -58,8 +58,6 @@ fn strip(title: SharedString, window: &Window, skin: Skin) -> Div {
         .items_center()
         .h(STRIP)
         .pl(px(20.0))
-        .border_b_1()
-        .border_color(skin.border)
         .text_size(px(13.0))
         .text_color(skin.muted)
         .child(

@@ -1,15 +1,18 @@
 use gpui::{
-    App, Context, Entity, IntoElement, Render, Role, SharedString, Window, div, prelude::*, px,
+    App, Context, Entity, IntoElement, Pixels, Render, Role, SharedString, Window, div, prelude::*,
+    px,
 };
 use tiller_client::{Knob, Output, Session, ShownOutput};
 
-use super::{follow_what_there_is, grid, is_wide, old_tag};
+use super::{ONE_LINE_FROM, follow_what_there_is, old_tag};
 use crate::{
     connection::{Feed, Watch},
     ui::{
         controls::Controls,
-        fonts::MONO,
-        parts::{card::Card, kept::Kept, slider::Slider, switch::HeldSwitch},
+        fonts::EvenFigures as _,
+        parts::{
+            card::Card, kept::Kept, room::follow_the_width, slider::Slider, switch::HeldSwitch,
+        },
         skin::Skin,
     },
 };
@@ -50,6 +53,16 @@ impl OutputsCard {
             }),
             rows: Vec::new(),
             controls,
+        }
+    }
+
+    fn fit_into(&mut self, width: Pixels, cx: &mut Context<Self>) {
+        let is_in_one_line = width >= px(ONE_LINE_FROM);
+
+        for row in &self.rows {
+            row.view().update(cx, |row, cx| {
+                row.stand_in_one_line(is_in_one_line, cx);
+            });
         }
     }
 }
@@ -113,13 +126,26 @@ impl OutputRow {
         }
     }
 
+    fn stand_in_one_line(&mut self, is_in_one_line: bool, cx: &mut Context<Self>) {
+        let Handle::Slider(slider) = &self.handle else {
+            return;
+        };
+
+        if slider.update(cx, |slider, cx| {
+            slider.stand_in_one_line(is_in_one_line, cx)
+        }) {
+            cx.notify();
+        }
+    }
+
     fn as_it_is(&self, skin: Skin) -> impl IntoElement {
         let shown = self.shown.get();
-        let figures = || div().flex_none().font_family(MONO);
+        let figures = || div().flex_none().even_figures();
 
         div()
             .flex()
-            .items_baseline()
+            .items_center()
+            .min_h(px(36.0))
             .gap(px(12.0))
             .child(
                 div()
@@ -184,13 +210,20 @@ impl Render for OutputsCard {
             cx,
         );
 
-        let columns = if is_wide(window) { 1 } else { 2 };
         let rows = self.rows.iter().map(|row| row.show(window));
 
         Card::new(Output::title(&self.outputs.get()))
             .said_once(self.shared.get().clone())
             .when(*self.is_old.get(), |card| card.tool(old_tag(Skin::of(cx))))
-            .child(grid(columns, rows).gap_x(px(32.0)).gap_y(px(16.0)))
+            .child(
+                div()
+                    .relative()
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.0))
+                    .child(follow_the_width(Self::fit_into, cx))
+                    .children(rows),
+            )
     }
 }
 
