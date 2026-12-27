@@ -155,8 +155,8 @@ tray-icon = { version = "0.29.0", default-features = false }
 unicode-segmentation = "1.14.0"
 uniffi = { version = "0.33.0", default-features = false }
 uuid = { version = "1.30.0", default-features = false, features = ["std", "v4", "v5"] }
-wasm-bindgen = "=0.2.130"
-wasm-bindgen-cli-support = "=0.2.130"
+wasm-bindgen = "=0.2.131"
+wasm-bindgen-cli-support = "=0.2.131"
 wasm-bindgen-futures = "0.4.81"
 web-sys = "0.3.108"
 webpki-roots = "1.0.12"
