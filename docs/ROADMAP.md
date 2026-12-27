@@ -53,6 +53,13 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 
 ## The apps
 
+- **[M] Any value in place of the ready ones.** On the dashboard a step of X and Y, of Z and of the Z offset and a length of filament are
+  picked from four or five sizes (`Strides`), and speed and flow are only dragged. Beside the ready sizes stands a field for one of
+  one's own, and the figure of speed and of flow can be typed over. What is typed becomes a typed, finite number before any script is
+  built (`safety.md`), is held to the printer's limits, `max_extrude_only_distance` among them, with the reason at the field, moves
+  nothing by itself, and is sent only by the button beside it, or for speed and flow by Enter. It belongs in `tiller-client`, so that
+  every app has it. **Done when** 0.02 mm of Z offset, 7.5 mm of X, 120 mm of filament where the limit allows it, and 87 % of speed are
+  each set in the website, the desktop app and both phone apps, and what is no number or beyond a limit is refused in words.
 - **[S] [needs: gpui] One stop for one press on X11.** gpui marks a repeated key as held on Wayland, Windows and macOS but
   never on X11, where Shift+Esc held down still sends a stop for every repeat. gpui already recognises the repeat when it
   drops the release before it. **Done when** its `KeyDownEvent` says so there and the pin is raised.
