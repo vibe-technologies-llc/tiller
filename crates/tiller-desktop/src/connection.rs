@@ -382,6 +382,10 @@ impl Connection {
         self.link.read_cameras();
     }
 
+    pub fn read_for_the_switcher(&self) {
+        self.link.read_for_the_switcher();
+    }
+
     pub fn read_cameras_again(&self) {
         self.link.read_cameras_again();
     }

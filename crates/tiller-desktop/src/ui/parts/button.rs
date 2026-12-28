@@ -2,6 +2,7 @@ use gpui::{
     App, Div, ElementId, FocusHandle, IntoElement, RenderOnce, Role, SharedString, Stateful,
     Window, div, prelude::*, px,
 };
+use tiller_client::Shortcut;
 
 use crate::ui::{
     parts::{
@@ -39,6 +40,7 @@ pub struct Button {
     glow: Option<[u8; 3]>,
     is_expanded: Option<bool>,
     focus: Option<FocusHandle>,
+    keys: Option<Shortcut>,
     on_press: Option<OnPress>,
 }
 
@@ -63,6 +65,7 @@ impl Button {
             glow: None,
             is_expanded: None,
             focus: None,
+            keys: None,
             on_press: None,
         }
     }
@@ -123,6 +126,13 @@ impl Button {
     pub fn focus(self, focus: &FocusHandle) -> Self {
         Self {
             focus: Some(focus.clone()),
+            ..self
+        }
+    }
+
+    pub fn keys(self, keys: Shortcut) -> Self {
+        Self {
+            keys: Some(keys),
             ..self
         }
     }
@@ -199,6 +209,9 @@ impl RenderOnce for Button {
             .keeps_in_sight(&reach.focus)
             .role(Role::Button)
             .aria_label(spoken)
+            .when_some(self.keys, |button, keys| {
+                button.aria_keyshortcuts(keys.spelled_out)
+            })
             .relative()
             .flex()
             .flex_none()
@@ -233,7 +246,12 @@ impl RenderOnce for Button {
                     Some(_) => lifted_beside_an_icon(self.label.clone()).into_any_element(),
                     None => self.label.clone().into_any_element(),
                 })
-                .children(self.is_expanded.map(way_to_go)),
+                .children(self.is_expanded.map(way_to_go))
+                .children(self.keys.map(|keys| {
+                    lifted_beside_an_icon(keys.shown)
+                        .text_size(px(12.0))
+                        .text_color(skin.muted)
+                })),
 
             Face::Icon(icon) if self.is_filling => button.size_full().child(Glyph::new(icon)),
             Face::Icon(icon) => button.w(px(36.0)).child(Glyph::new(icon)),
@@ -256,7 +274,9 @@ impl RenderOnce for Button {
                 )
             })
             .when_some(told_by_pointer, |button, words| {
-                button.tooltip(Tooltip::build(words, None))
+                let keys = self.keys.map(|keys| SharedString::from(keys.shown));
+
+                button.tooltip(Tooltip::build(words, keys))
             })
             .children(reach.told.take())
             .map(|button| match (self.refused, self.on_press) {

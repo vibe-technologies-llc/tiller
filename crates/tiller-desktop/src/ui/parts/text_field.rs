@@ -223,6 +223,11 @@ impl TextField {
         }
     }
 
+    #[cfg(test)]
+    pub fn described(&self) -> Option<&str> {
+        self.described.as_ref().map(AsRef::as_ref)
+    }
+
     pub fn fix(&mut self, is_fixed: bool, cx: &mut Context<Self>) {
         if self.is_fixed != is_fixed {
             self.is_fixed = is_fixed;

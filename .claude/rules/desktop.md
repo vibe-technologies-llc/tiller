@@ -143,6 +143,10 @@ Every page is built this way.
 - **gpui selects no text by itself.** `Log` marks from the `TextLayout`s of the rows it drew, by serial and byte, and copies.
 - **A suggestion cannot be the active descendant of a text field** in gpui, whose list is no child of it, so `describe` puts the
   reached one into the field's description for a screen reader.
+- **The switcher (`ui/switcher.rs`) is a dialog of `Overlays`**, so the header with the stop stays free. Its key is caught at the root
+  as the stop's is, not bound, so that a held one counts once and no field takes it. It opens over no dialog or assistant's question.
+- **A file or its toolpaths are reached through `Desk::seek`**, which the editor's guard can hold back, and `PageArea` shows what is
+  sought once its page is there. All printers opens with one printer too, so that the row is never dead.
 - **A view's own state** (a field being typed, a scroll) stays in the view.
 - **`Connection::press_and_listen` and `ask` are for who waits for the answer in a task**: `Asked::answer` ends in `Lost` with the
   link. A refused press still makes its toast; what `ask` is told is for the one who asked.

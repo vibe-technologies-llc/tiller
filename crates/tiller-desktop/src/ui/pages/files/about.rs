@@ -104,6 +104,10 @@ impl About {
         about
     }
 
+    pub fn path(&self) -> &FilePath {
+        &self.path
+    }
+
     pub fn look_again(&mut self, cx: &mut Context<Self>) {
         let told = self
             .deeds

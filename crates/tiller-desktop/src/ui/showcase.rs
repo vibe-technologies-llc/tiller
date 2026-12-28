@@ -14,6 +14,7 @@ mod sensors;
 mod settings;
 mod setup;
 mod spools;
+mod switcher;
 mod timelapse;
 mod updates;
 mod viewers;
@@ -740,6 +741,7 @@ impl Showcase {
         right.extend(cameras::cameras(&self.knobs, skin));
         right.push(self.lights.card());
         right.extend(of_the_settings);
+        right.extend(switcher::switchers(skin));
         right.extend([
             self.console(cx),
             progresses(),

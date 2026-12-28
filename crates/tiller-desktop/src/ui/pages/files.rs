@@ -47,6 +47,7 @@ pub struct Opened(pub FilePath);
 pub struct Files {
     controls: Controls,
     desk: Entity<Desk>,
+    place: Entity<Place>,
     sending: Entity<Sending>,
     viewer: ViewerDesk,
     scroll: ScrollHandle,
@@ -112,6 +113,7 @@ impl Files {
             ],
             controls: controls.clone(),
             desk: desk.clone(),
+            place: files_desk.place.clone(),
             sending: sending.clone(),
             viewer: viewer.clone(),
             scroll,
@@ -124,6 +126,33 @@ impl Files {
     #[cfg(test)]
     pub fn list(&self, cx: &App) -> Entity<FileList> {
         self.browser.read(cx).list().clone()
+    }
+
+    pub fn shown_file(&self, cx: &App) -> Option<FilePath> {
+        self.about
+            .as_ref()
+            .map(|about| about.read(cx).path().clone())
+    }
+
+    pub fn show_the_file(&mut self, path: FilePath, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(folder) = path.parent() {
+            self.place.update(cx, |place, cx| {
+                place.open = folder;
+                cx.notify();
+            });
+        }
+
+        if self.about.is_none() {
+            self.left_at = self.scroll.offset();
+        }
+
+        self.open(path, window, cx);
+    }
+
+    pub fn back_to_the_list(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.about.is_some() {
+            self.go_back(window, cx);
+        }
     }
 
     fn open(&mut self, path: FilePath, window: &mut Window, cx: &mut Context<Self>) {

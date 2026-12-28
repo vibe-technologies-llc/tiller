@@ -24,7 +24,7 @@ use gpui::{
     MouseButton, MouseMoveEvent, Pixels, PlatformInput, Point, Render, Role, ScrollHandle,
     SharedString, Task, Window, div, prelude::*, px,
 };
-use tiller_client::{Editor, FilePath, Page, SetupHead, Tone};
+use tiller_client::{Destination, Editor, FilePath, Page, SetupHead, Tone};
 
 #[cfg(test)]
 pub use self::cameras::{LivePicture, Tile};
@@ -81,7 +81,7 @@ use self::{
 };
 use crate::{
     assistant::Assistant,
-    desk::Desk,
+    desk::{Desk, Sought},
     ui::{
         banner::Banner,
         controls::Controls,
@@ -175,6 +175,8 @@ impl PageArea {
                 area.build(window, cx);
                 cx.notify();
             }
+
+            area.show_what_is_sought(window, cx);
         })
         .detach();
 
@@ -327,6 +329,52 @@ impl PageArea {
 
             _ => None,
         };
+    }
+
+    fn show_what_is_sought(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let sought = self.desk.update(cx, |desk, _| desk.take_what_is_sought());
+
+        match (sought, &self.page) {
+            (Some(Sought::File(path)), Some(Built::Files(files))) => {
+                files.update(cx, |files, cx| files.show_the_file(path, window, cx));
+            }
+
+            (Some(Sought::Toolpaths(path)), _) => {
+                if let Some(files_desk) = &self.files_desk {
+                    let viewing = files_desk.viewer().viewing().clone();
+
+                    viewing.update(cx, |viewing, cx| viewing.show(path, cx));
+                }
+            }
+
+            _ => {}
+        }
+    }
+
+    pub fn place(&self, cx: &App) -> Option<Destination> {
+        match (self.shown, &self.page) {
+            (Shown::Overview, _) => Some(Destination::AllPrinters),
+            (Shown::Setup, _) => Some(Destination::KlipperSetup),
+            (Shown::Camera, _) => self
+                .desk
+                .read(cx)
+                .camera_set_up()
+                .map(|uid| Destination::Camera(uid.to_owned())),
+            (Shown::Page(_), Some(Built::Files(files))) => Some(
+                files
+                    .read(cx)
+                    .shown_file(cx)
+                    .map_or(Destination::Page(Page::Files), Destination::File),
+            ),
+            (Shown::Page(page), _) => Some(Destination::Page(page)),
+            (Shown::Editor | Shown::Parts, _) => None,
+        }
+    }
+
+    pub fn show_the_list_of_files(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(Built::Files(files)) = &self.page {
+            files.update(cx, |files, cx| files.back_to_the_list(window, cx));
+        }
     }
 
     fn takes_arrivals_into(&self, cx: &App) -> Option<FilePath> {

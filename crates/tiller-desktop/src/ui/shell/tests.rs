@@ -36,6 +36,7 @@ mod setup;
 mod sight;
 mod signing_in;
 mod spools;
+mod switcher;
 mod timelapse;
 mod updates;
 mod viewer;

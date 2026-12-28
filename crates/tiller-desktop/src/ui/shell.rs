@@ -4,18 +4,19 @@ mod tests;
 use std::time::Duration;
 
 use gpui::{
-    AnyElement, AnyView, App, Context, Div, Entity, FocusHandle, Focusable as _, FontWeight,
-    IntoElement, KeyDownEvent, Pixels, Render, ScrollHandle, Size, StyleRefinement, Subscription,
-    Window, WindowBounds, div, linear_color_stop, linear_gradient, prelude::*, px, size,
+    AnyElement, AnyView, App, Context, Div, Entity, EntityId, FocusHandle, Focusable as _,
+    FontWeight, IntoElement, KeyDownEvent, Pixels, Render, ScrollHandle, Size, StyleRefinement,
+    Subscription, Window, WindowBounds, div, linear_color_stop, linear_gradient, prelude::*, px,
+    size,
 };
-use tiller_client::{CloudflareSignIn, Notice, Page, SigningIn, format};
+use tiller_client::{CloudflareSignIn, Destination, Notice, Page, SigningIn, Switcher, format};
 use tiller_link::Address;
 
 use crate::{
     assistant::Assistant,
     clock::since_the_epoch,
     connection::{Connection, News},
-    desk::{Departure, Desk, HeldBack},
+    desk::{Departure, Desk, HeldBack, Sought},
     preferences::WindowSize,
     ui::{
         adding::{Adding, AddingEvent},
@@ -48,6 +49,7 @@ use crate::{
         showcase::Showcase,
         signing::{ask_before_signing_out, ask_for_a_key},
         skin::{Skin, is_dark_around, wear},
+        switcher::{Chose, SwitcherDialog},
     },
 };
 
@@ -76,6 +78,7 @@ pub struct Shell {
     title: String,
     root: FocusHandle,
     resizing: gpui::Task<()>,
+    switcher: Option<EntityId>,
 }
 
 struct Following {
@@ -178,6 +181,7 @@ impl Shell {
             title: String::new(),
             root: root.clone(),
             resizing: gpui::Task::ready(()),
+            switcher: None,
         };
 
         window.focus(&root, cx);
@@ -519,12 +523,21 @@ impl Shell {
         })
     }
 
-    fn watch_for_the_stop_key(
+    fn watch_for_the_keys(
         &mut self,
         event: &KeyDownEvent,
-        _window: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if keys::is_the_switch_key(&event.keystroke, cx.platform_info().os) {
+            if !event.is_held {
+                self.switch(window, cx);
+            }
+
+            cx.stop_propagation();
+            return;
+        }
+
         if !keys::is_the_stop_key(&event.keystroke) {
             return;
         }
@@ -534,6 +547,83 @@ impl Shell {
         }
 
         cx.stop_propagation();
+    }
+
+    fn switch(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let is_open = self
+            .switcher
+            .is_some_and(|open| self.overlays.read(cx).is_showing(open));
+
+        if is_open {
+            self.overlays
+                .update(cx, |overlays, cx| overlays.close(window, cx));
+            return;
+        }
+
+        let is_covered =
+            self.overlays.read(cx).is_open() || self.assistant.read(cx).asking().is_some();
+
+        if is_covered {
+            return;
+        }
+
+        let (Some(following), Some(page)) = (&self.following, &self.page) else {
+            return;
+        };
+
+        let here = page.read(cx).place(cx);
+        let connection = following.connection.clone();
+        let desk = self.desk.clone();
+
+        let dialog = cx.new(|cx| SwitcherDialog::new(&desk, &connection, here, window, cx));
+        let first = dialog.read(cx).first_focus(cx);
+
+        cx.subscribe_in(
+            &dialog,
+            window,
+            |shell, _, Chose(destination), window, cx| {
+                shell.go_to(destination.clone(), window, cx);
+            },
+        )
+        .detach();
+
+        self.switcher = Some(dialog.entity_id());
+        self.overlays.update(cx, |overlays, cx| {
+            overlays.open(Switcher::TITLE, dialog, &first, window, cx);
+        });
+    }
+
+    fn go_to(&mut self, destination: Destination, window: &mut Window, cx: &mut Context<Self>) {
+        self.overlays
+            .update(cx, |overlays, cx| overlays.close(window, cx));
+
+        let is_the_files = destination == Destination::Page(Page::Files);
+
+        self.desk.update(cx, |desk, cx| match destination {
+            Destination::Page(page) => desk.open_page(page, cx),
+            Destination::AllPrinters => desk.open_overview(cx),
+            Destination::KlipperSetup => desk.open_the_setup(cx),
+            Destination::Camera(uid) => desk.open_a_camera(&uid, cx),
+            Destination::File(path) => desk.seek(Sought::File(path), cx),
+            Destination::Toolpaths(path) => desk.seek(Sought::Toolpaths(path), cx),
+
+            Destination::Printer(key) => {
+                let address = desk
+                    .printers()
+                    .iter()
+                    .map(|printer| &printer.address.0)
+                    .find(|address| address.to_string() == key)
+                    .cloned();
+
+                if let Some(address) = address {
+                    desk.show(address, cx);
+                }
+            }
+        });
+
+        if let Some(page) = self.page.as_ref().filter(|_| is_the_files) {
+            page.update(cx, |page, cx| page.show_the_list_of_files(window, cx));
+        }
     }
 
     fn check_now(&self, cx: &Context<Self>) {
@@ -878,7 +968,7 @@ impl Render for Shell {
         follows_what_is_held(frame(content, window, cx))
             .when(!is_ours(window), |frame| frame.bg(skin.ground))
             .track_focus(&self.root)
-            .capture_key_down(cx.listener(Self::watch_for_the_stop_key))
+            .capture_key_down(cx.listener(Self::watch_for_the_keys))
             .text_color(skin.text)
             .font_family(SANS)
             .text_size(px(14.0))
@@ -893,6 +983,9 @@ impl Render for Shell {
                 shell.move_focus(false, window, cx);
             }))
             .on_action(cx.listener(Self::dismiss_the_dialog))
+            .on_action(cx.listener(|shell, _: &keys::OpenSwitcher, window, cx| {
+                shell.switch(window, cx);
+            }))
     }
 }
 

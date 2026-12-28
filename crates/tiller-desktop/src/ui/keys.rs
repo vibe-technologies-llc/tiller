@@ -12,11 +12,16 @@ pub const COMMAND_LINE: &str = "CommandLine";
 pub const EDITOR: &str = "Editor";
 pub const CODE: &str = "Code";
 pub const BESIDE_THE_CODE: &str = "BesideTheCode";
+pub const SWITCHER: &str = "Switcher";
 
 const COMMAND_LINES_TEXT: &str = "CommandLine > TextField";
 const ESCAPE: &str = "escape";
+const SWITCH: &str = "k";
 
-actions!(tiller, [Quit, CloseWindow, FocusNext, FocusPrevious]);
+actions!(
+    tiller,
+    [Quit, CloseWindow, FocusNext, FocusPrevious, OpenSwitcher]
+);
 
 actions!(
     text_field,
@@ -167,6 +172,13 @@ pub fn is_the_way_out(keystroke: &Keystroke) -> bool {
     keystroke.key == ESCAPE && !keystroke.modifiers.modified()
 }
 
+pub fn is_the_switch_key(keystroke: &Keystroke, os: OperatingSystem) -> bool {
+    let is_with_command = os == OperatingSystem::Mac && keystroke.modifiers == Modifiers::command();
+
+    keystroke.key.eq_ignore_ascii_case(SWITCH)
+        && (is_with_command || keystroke.modifiers == Modifiers::control())
+}
+
 pub fn bind_keys(cx: &mut App) {
     let is_mac = cx.platform_info().os == OperatingSystem::Mac;
     let chords = if is_mac { ON_A_MAC } else { ELSEWHERE };
@@ -188,7 +200,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("right", Right, Some(CHANGED_LINES)),
     ]);
 
-    for context in [MENU, LIST, NUMBER_FIELD, LOG, CHANGED_LINES] {
+    for context in [MENU, LIST, NUMBER_FIELD, LOG, CHANGED_LINES, SWITCHER] {
         let inside = Some(context);
 
         cx.bind_keys([
@@ -357,4 +369,28 @@ fn typing_on_a_mac(context: &str) -> Vec<KeyBinding> {
         KeyBinding::new("ctrl-a", Start, inside),
         KeyBinding::new("ctrl-e", End, inside),
     ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn control_and_k_switches_everywhere_and_command_and_k_on_a_mac() {
+        let is_switch = |keys, os| is_the_switch_key(&Keystroke::parse(keys).unwrap(), os);
+
+        for os in [
+            OperatingSystem::Linux,
+            OperatingSystem::Windows,
+            OperatingSystem::Mac,
+        ] {
+            assert!(is_switch("ctrl-k", os));
+            assert!(!is_switch("k", os));
+            assert!(!is_switch("ctrl-shift-k", os));
+            assert!(!is_switch("ctrl-j", os));
+        }
+
+        assert!(is_switch("cmd-k", OperatingSystem::Mac));
+        assert!(!is_switch("cmd-k", OperatingSystem::Linux));
+    }
 }

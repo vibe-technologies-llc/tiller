@@ -9,7 +9,7 @@ use std::{
 
 use gpui::{App, AppContext as _, Context, Entity, EventEmitter, Subscription, Task, WeakEntity};
 use tiller_client::{
-    CloudflarePass, Credential, FileLayout, Likeness, Look, Nearby, Notice, Page, Place,
+    CloudflarePass, Credential, FileLayout, FilePath, Likeness, Look, Nearby, Notice, Page, Place,
     Relocation, Session, SigningIn, Staying, Subject, TheKey, Topic, Units, format,
 };
 use tiller_link::{Address, Authorities, LinkError, LookOver, PassNews, Seen, Standing};
@@ -55,6 +55,7 @@ pub struct Desk {
     overview: bool,
     editing: Option<Entity<Editing>>,
     camera_set_up: Option<String>,
+    sought: Option<Sought>,
     problem: Option<Arc<LinkError>>,
     untold: Vec<Notice>,
     looking: Option<Looking>,
@@ -123,9 +124,16 @@ pub enum Departure {
     Removal(Address),
     Closing,
     Quitting,
+    Sought(Sought),
 }
 
 pub struct HeldBack(pub Departure);
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Sought {
+    File(FilePath),
+    Toolpaths(FilePath),
+}
 
 impl Way {
     pub fn to(printer: &SavedPrinter) -> Self {
@@ -174,6 +182,7 @@ impl Desk {
             overview: false,
             editing: None,
             camera_set_up: None,
+            sought: None,
             problem: None,
             untold: unread.iter().map(settings_problem).collect(),
             looking: None,
@@ -1079,8 +1088,24 @@ impl Desk {
         self.overview
     }
 
+    pub fn seek(&mut self, sought: Sought, cx: &mut Context<Self>) {
+        if self.lets_go(Departure::Sought(sought.clone()), cx) {
+            let page = match sought {
+                Sought::File(_) => Page::Files,
+                Sought::Toolpaths(_) => Page::Viewer,
+            };
+
+            self.turn_to(page, cx);
+            self.sought = Some(sought);
+        }
+    }
+
+    pub fn take_what_is_sought(&mut self) -> Option<Sought> {
+        self.sought.take()
+    }
+
     pub fn open_overview(&mut self, cx: &mut Context<Self>) {
-        if self.printers().len() > 1 && self.lets_go(Departure::Overview, cx) {
+        if !self.printers().is_empty() && self.lets_go(Departure::Overview, cx) {
             self.overview = true;
             cx.notify();
         }
@@ -1133,6 +1158,7 @@ impl Desk {
             Departure::Page(page) => self.open_page(page, cx),
             Departure::Setup => self.open_the_setup(cx),
             Departure::Camera(uid) => self.open_a_camera(&uid, cx),
+            Departure::Sought(sought) => self.seek(sought, cx),
             Departure::Printer(address) => self.show(address, cx),
             Departure::Removal(address) => self.remove(&address, cx),
             Departure::Closing | Departure::Quitting => {}

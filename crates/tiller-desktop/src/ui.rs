@@ -26,6 +26,7 @@ mod showcase;
 mod signing;
 mod skin;
 mod stopping;
+mod switcher;
 
 use gpui::App;
 use tiller_theme::default_theme;

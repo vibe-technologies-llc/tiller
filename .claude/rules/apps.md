@@ -96,7 +96,7 @@ browser has every control someone in the native app has.
 - **`Switcher` is Ctrl+K** (`SWITCH_KEY`, ⌘K too): what is typed, the rows, the one reached and what a row leads to, a typed
   `Destination`. **It goes places and does nothing else**: no row holds an `Action` or sends a printer anything, so a line typed
   in haste with Enter behind it never moves a machine. Opening it only reads (`ask_for_what_it_lists`: the G-code files, once, and
-  our cameras). The website has it; the desktop app does not yet.
+  our cameras). The website and the desktop app have it, with a button in the header.
 - **Without anything typed it lists the pages offered and then the printers**, never the place one is on. Typed, it finds pages,
   Set up Klipper, printers, our cameras and G-code files, case and accents apart, words in any order: whole name, start of the
   name, start of a word, inside a word, initials; then pages in their order, files newest first. Rows stand under their group, the

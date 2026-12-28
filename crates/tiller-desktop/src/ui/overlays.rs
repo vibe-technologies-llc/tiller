@@ -1,6 +1,6 @@
 use gpui::{
-    AnyView, App, Context, FocusHandle, FontWeight, IntoElement, Render, Role, ScrollHandle,
-    SharedString, Window, div, prelude::*, px,
+    AnyView, App, Context, EntityId, FocusHandle, FontWeight, IntoElement, Render, Role,
+    ScrollHandle, SharedString, Window, div, prelude::*, px,
 };
 use tiller_client::{Notice, Notices};
 
@@ -61,6 +61,12 @@ impl Overlays {
 
     pub fn is_open(&self) -> bool {
         self.dialog.is_some()
+    }
+
+    pub fn is_showing(&self, body: EntityId) -> bool {
+        self.dialog
+            .as_ref()
+            .is_some_and(|dialog| dialog.body.entity_id() == body)
     }
 
     pub fn holds_focus(&self, window: &Window, cx: &App) -> bool {
@@ -173,6 +179,11 @@ impl Overlays {
     #[cfg(test)]
     pub fn dialog_scroll(&self) -> Option<ScrollHandle> {
         self.dialog.as_ref().map(|dialog| dialog.scroll.clone())
+    }
+
+    #[cfg(test)]
+    pub fn dialog_body(&self) -> Option<AnyView> {
+        self.dialog.as_ref().map(|dialog| dialog.body.clone())
     }
 
     #[cfg(test)]

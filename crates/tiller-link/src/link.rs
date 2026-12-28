@@ -8,7 +8,7 @@ use parking_lot::Mutex;
 use tiller_client::{
     Action, CarriedLightsDraft, CloudflarePass, Credential, Depth, Editor, EditorWork, FilePath,
     FilmProbe, LightsEdit, LightsSubject, Likeness, PriceChange, Question, Reach, Session,
-    SessionError, Ticket,
+    SessionError, Switcher, Ticket,
 };
 use tiller_protocol::{
     Call,
@@ -250,6 +250,11 @@ impl Link {
 
     pub fn read_cameras(&self) {
         self.shared.change(|session, _| session.read_cameras());
+    }
+
+    pub fn read_for_the_switcher(&self) {
+        self.shared
+            .change(|session, _| Switcher::ask_for_what_it_lists(session));
     }
 
     pub fn read_cameras_again(&self) {

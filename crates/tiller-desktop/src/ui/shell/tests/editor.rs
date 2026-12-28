@@ -19,7 +19,7 @@ const OURS: &str = "tiller_settings";
 const ROW: f32 = 20.0;
 
 impl Bench {
-    fn with_the_cube(cx: &mut TestAppContext, server: &Server, text: &str) -> Self {
+    pub(super) fn with_the_cube(cx: &mut TestAppContext, server: &Server, text: &str) -> Self {
         server.keep("gcodes/cube.gcode", text);
 
         let mut bench = Self::live(cx, server);
@@ -56,7 +56,7 @@ impl Bench {
         })
     }
 
-    fn edited<T>(&self, look: impl FnOnce(&Editor) -> T) -> Option<T> {
+    pub(super) fn edited<T>(&self, look: impl FnOnce(&Editor) -> T) -> Option<T> {
         let page = self.editor_page()?;
 
         Some(
@@ -79,7 +79,7 @@ impl Bench {
         self.edited(Editor::copied).flatten()
     }
 
-    fn until_as_time_goes_by(&mut self, what: &str, holds: impl Fn(&mut Self) -> bool) {
+    pub(super) fn until_as_time_goes_by(&mut self, what: &str, holds: impl Fn(&mut Self) -> bool) {
         self.until(what, |bench| {
             bench
                 .window
@@ -140,7 +140,7 @@ impl Bench {
         self.settle();
     }
 
-    fn type_text(&mut self, text: &str) {
+    pub(super) fn type_text(&mut self, text: &str) {
         self.window.simulate_input(text);
         self.settle();
     }

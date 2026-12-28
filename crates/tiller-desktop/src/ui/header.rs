@@ -1,8 +1,10 @@
 use gpui::{
-    AnyElement, Context, Entity, FocusHandle, FontWeight, IntoElement, Render, Role, SharedString,
-    Window, div, prelude::*, px,
+    AnyElement, Context, Entity, FocusHandle, FontWeight, IntoElement, OperatingSystem, Render,
+    Role, SharedString, Window, div, prelude::*, px,
 };
-use tiller_client::{Action, OverviewRow, STOP_KEY, Session};
+use tiller_client::{
+    Action, OverviewRow, STOP_KEY, SWITCH_KEY, SWITCH_KEY_ON_A_MAC, Session, Switcher,
+};
 
 use crate::{
     assistant::Assistant,
@@ -12,6 +14,7 @@ use crate::{
         controls::refusal_of,
         fonts::EvenFigures as _,
         frame::{holds_the_window, window_controls},
+        keys::OpenSwitcher,
         navigation::Navigation,
         overlays::Overlays,
         parts::{
@@ -179,6 +182,27 @@ impl Header {
         )
     }
 
+    fn switcher_button(is_narrow: bool, os: OperatingSystem) -> AnyElement {
+        let keys = if os == OperatingSystem::Mac {
+            SWITCH_KEY_ON_A_MAC
+        } else {
+            SWITCH_KEY
+        };
+        let button = if is_narrow {
+            Button::icon_only("switcher", Switcher::BUTTON, Icon::Search)
+        } else {
+            Button::new("switcher", Switcher::BUTTON).icon(Icon::Search)
+        };
+
+        div()
+            .debug_selector(|| "switcher".to_owned())
+            .flex_none()
+            .child(button.keys(keys).on_press(|window, cx| {
+                window.dispatch_action(Box::new(OpenSwitcher), cx);
+            }))
+            .into_any_element()
+    }
+
     fn stop(&self, skin: Skin, cx: &Context<Self>) -> AnyElement {
         let refused = self.stop_refused.get().clone();
         let is_out_of_reach = refused.is_some();
@@ -297,6 +321,10 @@ impl Render for Header {
             .children(printer)
             .child(holds_the_window(handle, window))
             .children(self.sign_of_an_assistant(is_short_of_room))
+            .child(Self::switcher_button(
+                is_short_of_room,
+                cx.platform_info().os,
+            ))
             .child(self.stop(skin, cx))
             .children(window_controls(window))
     }

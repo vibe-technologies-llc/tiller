@@ -193,7 +193,7 @@ impl Bench {
         self.settle();
     }
 
-    fn until_asked(&mut self) {
+    pub(super) fn until_asked(&mut self) {
         self.until("the question is shown", |bench| bench.is_asked().is_some());
         self.wait(LONG_ENOUGH_TO_READ);
     }
@@ -263,7 +263,7 @@ fn acting() -> Vec<(&'static str, Value, &'static str, &'static str)> {
     ]
 }
 
-fn on_the_printer(arguments: &Value) -> Value {
+pub(super) fn on_the_printer(arguments: &Value) -> Value {
     let mut arguments = arguments.clone();
 
     arguments["printer"] = json!(PRINTER);
@@ -278,7 +278,11 @@ fn acted(server: &Server) -> Vec<String> {
         .collect()
 }
 
-fn a_bench_for(cx: &mut TestAppContext, job: &str, allowed: Allowed) -> (Server, Bench, Client) {
+pub(super) fn a_bench_for(
+    cx: &mut TestAppContext,
+    job: &str,
+    allowed: Allowed,
+) -> (Server, Bench, Client) {
     a_bench_at(cx, Server::equipped(job), allowed)
 }
 
