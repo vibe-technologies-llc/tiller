@@ -66,8 +66,8 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   of the files were dropped on a folder, on the page and on Queue in Firefox and in Chrome, and nothing was left behind by a drag that ended outside the window.
 - **[S] A camera's card in the UI lab that waits.** Once in many captures of the website a camera's card said "The picture does not come" where it otherwise says "Getting the picture".
   **Done when** what the card waits for is over before the lab takes its picture, and ten captures in a row are the same.
-- **[S] Our own window edges on real desktops.** They were seen in labwc without a screen, where maximising and going back were pressed. **Done when** the
-  window is moved by its header, resized by each edge and tiled on GNOME's and KDE's Wayland, and a file is dropped from their file managers.
+- **[S] Our own window edges on real desktops.** Each edge and corner resized the window in a KWin without a screen, and maximising and going back were pressed in labwc. **Done when** the
+  window is moved by its header and tiled on GNOME's and KDE's Wayland, resized by each edge on GNOME's, and a file is dropped from their file managers.
 - **[S] [needs: gpui] One stop for one press on X11.** gpui marks a repeated key as held on Wayland, Windows and macOS but
   never on X11, where Shift+Esc held down still sends a stop for every repeat. gpui already recognises the repeat when it
   drops the release before it. **Done when** its `KeyDownEvent` says so there and the pin is raised.
