@@ -68,7 +68,7 @@ export const pressTheButton = async (part, words) => {
   await new Promise((done) => setTimeout(done, 100));
 };
 
-export const lookForFaults = (part, smallestTarget) => {
+export const lookForFaults = (part, smallestTarget, coveredControls) => {
   const card = document.querySelector(`[data-lab="${part}"]`);
   const edge = card.getBoundingClientRect();
   const all = [...card.querySelectorAll("*")].filter((element) => element.checkVisibility());
@@ -145,7 +145,9 @@ export const lookForFaults = (part, smallestTarget) => {
 
     if (!isNamed) faults.push(`has no name for a screen reader: ${calledAs(control)}`);
 
-    if (smallestTarget && !isUnseen(control)) {
+    const isCovered = coveredControls.some((selector) => control.matches(selector));
+
+    if (smallestTarget && !isCovered && !isUnseen(control)) {
       const reach = reachOf(control);
 
       if (reach && Math.min(reach.across, reach.down) < smallestTarget - 1) {

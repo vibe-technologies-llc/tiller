@@ -29,6 +29,10 @@ It draws the page of parts (`/parts`, `--page parts`) card by card, without a pr
   differs by itself is a mistake in the lab or the part: find what moves. Another graphics driver or Firefox draws slightly differently, so keep anew after an update.
 - **Faults are looked for on the website alone**: what sticks out of its card, a control without a name for a screen reader, less than 44 px for a
   finger on `phone`, and errors in the browser's log. They are hints: a dragged example lies over its neighbour and makes that one smaller.
+- **Excused from the size for a finger**, in `COVERED_BY_A_DRAGGED_EXAMPLE` of `web.mjs`, only for that reason: the buttons of the card
+  Lights in Cards of the dashboard being arranged, and in What is lined up the menu button of benchy.gcode and its name in the wide
+  table. On a real page nothing is held there when a finger presses them. A new entry names a part and a control by a selector, and
+  never one a finger could not reach otherwise.
 - **It ends with 1 when there is a fault that was not there when the pictures were kept**, with 2 when it could not run.
 - **A new part** is a card in both showcases, `crates/tiller-web/src/showcase.rs` and `Showcase::cards` in the desktop app, with the same title.
 - **What only shows after a press** is a scene: a line in `SCENES` of `web.mjs` and of `crates/tiller-desktop/src/ui/showcase/lab.rs`, with the same name.

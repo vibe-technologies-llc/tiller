@@ -14,6 +14,11 @@ const SIZES = {
   wide: { window: 1280, card: 520, low: 844 },
   phone: { window: 390, card: null, low: 844, smallestTarget: 44 },
 };
+const COVERED_BY_A_DRAGGED_EXAMPLE = [
+  { part: "cards-of-the-dashboard-being-arranged", control: '[aria-label^="Lights: "]' },
+  { part: "what-is-lined-up", control: '[aria-label="What can be done with benchy.gcode"]' },
+  { part: "what-is-lined-up", control: '.showcase-wide a[href$="benchy.gcode"]' },
+];
 const SCENES = [
   { part: "dialog-and-toast", name: "dialog", pressed: "Open a dialog" },
   { part: "dialog-and-toast", name: "refusal", pressed: "Refuse something" },
@@ -112,7 +117,9 @@ const captureOne = async (ask, address, look, { folder, has, faults, logged }) =
 
     await shoot(part, { type: "element", element: { sharedId: nodes[0].sharedId } });
 
-    for (const fault of await inPage(lookForFaults, part, smallestTarget ?? null)) {
+    const covered = COVERED_BY_A_DRAGGED_EXAMPLE.filter((entry) => entry.part === part).map(({ control }) => control);
+
+    for (const fault of await inPage(lookForFaults, part, smallestTarget ?? null, covered)) {
       faults.push({ app: "web", theme, size, part, fault });
     }
   }
