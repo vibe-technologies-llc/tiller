@@ -3,6 +3,7 @@ mod blank;
 mod deeds;
 mod dropping;
 mod layout;
+mod pack;
 mod path;
 mod row;
 mod search;
@@ -18,6 +19,7 @@ pub use self::{
     deeds::{FileDeed, OfferedDeed},
     dropping::{Arrivals, DropWords},
     layout::{FileColumn, FileLayout, FileOrder},
+    pack::{ArchiveWords, DownloadWay},
     path::FilePath,
     row::{FileCell, FileRow},
     search::{FileSearch, FoundFiles},

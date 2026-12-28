@@ -1,7 +1,7 @@
 use std::rc::Rc;
 
 use gpui::{App, Entity, Window};
-use tiller_client::{Action, FileDeed, FilePath, OfferedDeed, Session, Subject};
+use tiller_client::{Action, DownloadWay, FileDeed, FilePath, OfferedDeed, Session, Subject};
 
 use super::{
     forms::{ask_for_a_new_name, ask_where_to},
@@ -50,7 +50,28 @@ impl Deeds {
         match deed {
             FileDeed::Rename => ask_for_a_new_name(&self.controls, first, on_done, window, cx),
             FileDeed::Move => ask_where_to(self, paths, on_done, window, cx),
-            FileDeed::Download => self.sending.update(cx, |_, cx| Sending::fetch(first, cx)),
+
+            FileDeed::Download => {
+                let way = self
+                    .controls
+                    .connection
+                    .read(cx)
+                    .read(|session| FileDeed::download_way(session, &paths));
+
+                match way {
+                    Some(DownloadWay::Direct(path)) => {
+                        self.sending.update(cx, |_, cx| Sending::fetch(path, cx));
+                    }
+
+                    Some(DownloadWay::Pack(call)) => {
+                        self.sending
+                            .update(cx, |sending, cx| sending.pack(&call, cx));
+                    }
+
+                    None => {}
+                }
+            }
+
             FileDeed::View => self.viewer.view(first, cx),
             FileDeed::Select => {}
 

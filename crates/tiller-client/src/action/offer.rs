@@ -72,6 +72,7 @@ pub enum Reason {
     NothingChosen,
     NotPrintable(String),
     NoQueue,
+    CannotPack,
     Queue(QueueReason),
     Mesh(MeshMisfit),
     Setup(SetupReason),
@@ -186,6 +187,7 @@ impl fmt::Display for Reason {
             Self::SameName => "That is its name already",
             Self::NothingChosen => "Nothing is chosen",
             Self::NoQueue => "This server keeps no queue",
+            Self::CannotPack => "This server does not pack files into an archive",
             Self::UnfitName(name) if name.is_empty() => "It needs a name",
 
             Self::BeingPrinted(name) => return write!(formatter, "{name} is being printed"),

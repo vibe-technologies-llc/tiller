@@ -21,6 +21,7 @@ const THREAD_NAME: &str = "tiller-fetch";
 pub const USER_AGENT: &str = concat!("tiller/", env!("CARGO_PKG_VERSION"));
 const LARGEST_HEAD: usize = 16 * 1024;
 const MOST_HEADERS: usize = 64;
+const PACKED_PREFIX: &str = "/tiller/files/packed/";
 
 pub const OK: u16 = 200;
 pub const CREATED: u16 = 201;
@@ -157,6 +158,7 @@ pub struct Head {
     pub status: u16,
     pub location: Option<String>,
     pub is_from_cloudflare: bool,
+    pub is_chunked: bool,
     body_starts_at: usize,
     pub length: Option<u64>,
     pub kind: Option<String>,
@@ -188,6 +190,11 @@ pub async fn exchange(asked: &Request<'_>, trust: &Trust) -> Result<Answered, Li
     wire.flush().await.map_err(broke)?;
 
     let (head, begun) = read_the_head(&mut wire, asked.address).await?;
+
+    if (head.is_success() || head.status == PARTIAL) && head.is_chunked {
+        return Err(LinkError::NotAPrintersServer(asked.address.clone()));
+    }
+
     let mut portion = Portion::of(asked, &head)?;
     let mut piece = [0; 8 * 1024];
 
@@ -315,12 +322,33 @@ pub fn beginning(
     own_heads: &str,
     pass: Option<&Secret>,
 ) -> Result<String, LinkError> {
+    beginning_with_version("HTTP/1.0", address, method, path, own_heads, pass)
+}
+
+pub fn beginning_http11(
+    address: &Address,
+    method: &str,
+    path: &str,
+    own_heads: &str,
+    pass: Option<&Secret>,
+) -> Result<String, LinkError> {
+    beginning_with_version("HTTP/1.1", address, method, path, own_heads, pass)
+}
+
+fn beginning_with_version(
+    version: &str,
+    address: &Address,
+    method: &str,
+    path: &str,
+    own_heads: &str,
+    pass: Option<&Secret>,
+) -> Result<String, LinkError> {
     if !is_fit_for_a_request(path) {
         return Err(nothing_there(address, path));
     }
 
     let mut written = format!(
-        "{method} {}{path} HTTP/1.0\r\nHost: {}\r\nUser-Agent: {USER_AGENT}\r\nAccept: */*\r\n\
+        "{method} {}{path} {version}\r\nHost: {}\r\nUser-Agent: {USER_AGENT}\r\nAccept: */*\r\n\
          {own_heads}Connection: close\r\n",
         address.prefix(),
         address.authority(),
@@ -391,10 +419,11 @@ fn understand(read: &[u8], address: &Address) -> Result<Option<Head>, LinkError>
     };
 
     let status = response.code.unwrap_or_default();
-
-    if matches!(status, OK | CREATED | PARTIAL) && header("transfer-encoding").is_some() {
-        return Err(not_a_server());
-    }
+    let is_chunked = match header("transfer-encoding") {
+        Some(encoding) if encoding.trim().eq_ignore_ascii_case("chunked") => true,
+        Some(_) if matches!(status, OK | CREATED | PARTIAL) => return Err(not_a_server()),
+        None | Some(_) => false,
+    };
 
     let length = header("content-length")
         .map(|length| length.trim().parse())
@@ -405,6 +434,7 @@ fn understand(read: &[u8], address: &Address) -> Result<Option<Head>, LinkError>
         status,
         location: header("location").map(str::to_owned),
         is_from_cloudflare: header(SIGN_OF_CLOUDFLARE).is_some(),
+        is_chunked,
         body_starts_at,
         length,
         kind: header("content-type").map(str::to_owned),
@@ -412,12 +442,16 @@ fn understand(read: &[u8], address: &Address) -> Result<Option<Head>, LinkError>
 }
 
 pub fn nothing_there(address: &Address, path: &str) -> LinkError {
+    let path = path.split_once('?').map_or(path, |(before, _)| before);
+    let path = if path.starts_with(PACKED_PREFIX) {
+        "/tiller/files/packed"
+    } else {
+        path
+    };
+
     LinkError::NothingThere {
         address: address.clone(),
-        path: path
-            .split_once('?')
-            .map_or(path, |(before, _)| before)
-            .to_owned(),
+        path: path.to_owned(),
     }
 }
 

@@ -195,6 +195,11 @@ browser has every control someone in the native app has.
   again right before its turn. A `.ufp` is compared by the name its G-code gets.
 - **An app moves the bytes, `Uploads` and `Download` say what is shown of it.** Uploads go one after another and are never tried
   again by themselves.
+- **Several chosen items, or one folder, download as one streamed archive** (`FileDeed::download_way`, `DownloadWay::Pack`, `tiller.files.pack`),
+  while one file keeps its plain download. It asks nothing, is allowed during a print and leaves the selection as it was. A stock Moonraker
+  refuses it (`Reason::CannotPack`), and an older `tillerd` that lacks the call is told to be updated (`ArchiveWords::problem`). The
+  returned address needs no one-shot token, is used at once, and goes into no log, error text or `Debug`. `Download::of_unknown_size`
+  shows what has arrived without a share.
 - **A file's own page lists all that the check of it found** (`gcode-check.md`, "On the page of a file").
 - **"Last printed" is known from the metadata, its outcome only from the history**, so an app that shows the column reads the last
   100 prints too.

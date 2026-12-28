@@ -29,13 +29,14 @@ use self::{cargo::Cargo, form::Form, landed::Landed};
 use crate::{
     Address, LinkError, Vouching,
     connect::{Refusal, Wire, refusal, wire},
-    fetch::{Head, beginning, nothing_there, read_the_head},
+    fetch::{Head, beginning, beginning_http11, nothing_there, read_the_head},
     trust::Trust,
 };
 
 const THREAD_NAME: &str = "tiller-carry";
 const PIECE: usize = 64 * 1024;
 const LARGEST_ANSWER: usize = 64 * 1024;
+const LARGEST_CHUNK_LINE: usize = 4 * 1024;
 const AFTER_A_BROKEN_PIPE: Duration = Duration::from_secs(2);
 
 #[derive(Clone)]
@@ -275,7 +276,7 @@ impl Porter<'_> {
         landing: impl FnOnce() -> Result<Landing, LinkError>,
         trust: &Trust,
     ) -> Result<Answered, LinkError> {
-        let request = beginning(
+        let request = beginning_http11(
             &self.haul.address,
             "GET",
             &self.haul.path,
@@ -298,22 +299,28 @@ impl Porter<'_> {
         }
 
         let mut landed = landing()?;
-        let mut left = head.length;
 
-        self.whole
-            .store(head.length.unwrap_or_default(), Ordering::Relaxed);
+        if head.is_chunked {
+            self.whole.store(0, Ordering::Relaxed);
+            self.download_chunked(&mut wire, begun, &mut landed).await?;
+        } else {
+            let mut left = head.length;
 
-        let mut piece = vec![0; PIECE];
+            self.whole
+                .store(head.length.unwrap_or_default(), Ordering::Relaxed);
 
-        self.land(&mut landed, &begun, &mut left).await?;
+            let mut piece = vec![0; PIECE];
 
-        while left != Some(0) {
-            match self.read(&mut wire, &mut piece).await? {
-                0 if left.is_none() => break,
-                0 => return Err(LinkError::ServerLeft),
+            self.land(&mut landed, &begun, &mut left).await?;
 
-                read => {
-                    self.land(&mut landed, &piece[..read], &mut left).await?;
+            while left != Some(0) {
+                match self.read(&mut wire, &mut piece).await? {
+                    0 if left.is_none() => break,
+                    0 => return Err(LinkError::ServerLeft),
+
+                    read => {
+                        self.land(&mut landed, &piece[..read], &mut left).await?;
+                    }
                 }
             }
         }
@@ -327,6 +334,114 @@ impl Porter<'_> {
             status: head.status,
             body: Vec::new(),
         })
+    }
+
+    async fn download_chunked(
+        &self,
+        wire: &mut (impl AsyncRead + Unpin),
+        mut pending: Vec<u8>,
+        landed: &mut Landing,
+    ) -> Result<(), LinkError> {
+        let mut cursor = 0;
+        let mut piece = vec![0; PIECE];
+
+        loop {
+            let line = self
+                .read_chunk_line(wire, &mut pending, &mut cursor, &mut piece)
+                .await?;
+            let size = parse_chunk_size(&line)
+                .ok_or_else(|| LinkError::NotAPrintersServer(self.haul.address.clone()))?;
+
+            if size == 0 {
+                loop {
+                    let trailer = self
+                        .read_chunk_line(wire, &mut pending, &mut cursor, &mut piece)
+                        .await?;
+
+                    if trailer.is_empty() {
+                        return Ok(());
+                    }
+                }
+            }
+
+            let mut remaining = size;
+
+            while remaining > 0 {
+                if cursor == pending.len() {
+                    pending.clear();
+                    cursor = 0;
+
+                    let read = self.read(wire, &mut piece).await?;
+
+                    if read == 0 {
+                        return Err(LinkError::ServerLeft);
+                    }
+
+                    pending.extend_from_slice(&piece[..read]);
+                }
+
+                let available = pending.len() - cursor;
+                let take = usize::try_from(remaining)
+                    .unwrap_or(usize::MAX)
+                    .min(available);
+
+                self.land(landed, &pending[cursor..cursor + take], &mut None)
+                    .await?;
+                cursor += take;
+                remaining -= take as u64;
+            }
+
+            let after = self
+                .read_chunk_line(wire, &mut pending, &mut cursor, &mut piece)
+                .await?;
+
+            if !after.is_empty() {
+                return Err(LinkError::NotAPrintersServer(self.haul.address.clone()));
+            }
+        }
+    }
+
+    async fn read_chunk_line(
+        &self,
+        wire: &mut (impl AsyncRead + Unpin),
+        pending: &mut Vec<u8>,
+        cursor: &mut usize,
+        piece: &mut [u8],
+    ) -> Result<Vec<u8>, LinkError> {
+        loop {
+            if let Some(end) = pending[*cursor..]
+                .windows(2)
+                .position(|window| window == b"\r\n")
+            {
+                let line = pending[*cursor..*cursor + end].to_vec();
+
+                *cursor += end + 2;
+
+                if *cursor == pending.len() {
+                    pending.clear();
+                    *cursor = 0;
+                }
+
+                return Ok(line);
+            }
+
+            if pending.len() - *cursor > LARGEST_CHUNK_LINE {
+                return Err(LinkError::NotAPrintersServer(self.haul.address.clone()));
+            }
+
+            if *cursor > 0 {
+                pending.drain(..*cursor);
+                *cursor = 0;
+            }
+
+            let read = self.read(wire, piece).await?;
+
+            if read == 0 {
+                return Err(LinkError::ServerLeft);
+            }
+
+            pending.extend_from_slice(&piece[..read]);
+        }
     }
 
     async fn land(
@@ -441,6 +556,17 @@ impl Porter<'_> {
             source,
         }
     }
+}
+
+fn parse_chunk_size(line: &[u8]) -> Option<u64> {
+    let text = str::from_utf8(line).ok()?;
+    let hex = text.split(';').next()?.trim();
+
+    if hex.is_empty() {
+        return None;
+    }
+
+    u64::from_str_radix(hex, 16).ok()
 }
 
 #[cfg(test)]

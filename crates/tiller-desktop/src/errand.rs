@@ -3,7 +3,7 @@ use std::time::Duration;
 use async_channel::bounded;
 use gpui::{AsyncApp, Entity};
 use thiserror::Error;
-use tiller_client::{Reason, Session, ViewerError, format, with_token};
+use tiller_client::{ArchiveWords, Reason, Session, ViewerError, format, with_token};
 use tiller_link::{Address, Carry, Haul, LinkError, Load, TokensOnDemand, Vouching};
 use tiller_protocol::{Secret, calls::access::GetOneShotToken};
 
@@ -28,6 +28,19 @@ impl ErrandError {
             Self::NotConnected | Self::NotLetIn => self.to_string(),
             Self::Link(LinkError::RefusedInWords { words, .. }) => words.clone(),
             Self::Link(problem) => format::sentence(&problem.to_string()),
+        }
+    }
+
+    pub fn in_archive_words(&self) -> String {
+        match self {
+            Self::Link(LinkError::TurnedDown { status: 503, .. }) => {
+                ArchiveWords::TOO_MANY.to_owned()
+            }
+
+            Self::Link(LinkError::ServerLeft) => ArchiveWords::BROKE_OFF.to_owned(),
+            Self::Link(LinkError::NothingThere { .. }) => ArchiveWords::EXPIRED.to_owned(),
+            Self::Link(LinkError::RefusedInWords { words, .. }) => format::sentence(words),
+            other => other.in_words(),
         }
     }
 }
@@ -135,6 +148,30 @@ pub async fn set_off(
         path,
         pass,
     } = way_in(connection, path, cx).await?;
+
+    Ok(Carry::start(Haul {
+        address,
+        vouching,
+        path,
+        pass,
+        load,
+        silence: SILENCE,
+        answers_within: ANSWERS_WITHIN,
+    })?)
+}
+
+pub fn set_off_without_token(
+    connection: &Entity<Connection>,
+    path: String,
+    load: Load,
+    cx: &mut AsyncApp,
+) -> Result<Carry, ErrandError> {
+    let WayIn {
+        address,
+        vouching,
+        path,
+        pass,
+    } = connection.read_with(cx, |connection, _| WayIn::to(connection, path));
 
     Ok(Carry::start(Haul {
         address,

@@ -1,5 +1,5 @@
 use gpui::{Context, IntoElement, Pixels, Render, Window, div, prelude::*, px};
-use tiller_client::{FileCell, FileColumn, FileKind, FilePath, FileRow, Tone, Uploads};
+use tiller_client::{Download, FileCell, FileColumn, FileKind, FilePath, FileRow, Tone, Uploads};
 
 use crate::{
     clock::since_the_epoch,
@@ -67,11 +67,18 @@ impl Render for ShownFiles {
                     .into_any_element()
             })
         });
-        let transfers = transfers()
-            .shown(since_the_epoch())
+        let now = since_the_epoch();
+        let uploads = transfers().shown(now);
+        let before = uploads.len();
+        let transfers = uploads
             .into_iter()
             .enumerate()
             .map(|(place, upload)| transfer_line(place, &upload.transfer, |_| {}, skin));
+        let mut archive = Download::of_unknown_size("collection-20261228.zip", now);
+
+        archive.has_moved(1_840_000);
+
+        let archive_line = transfer_line(before, &archive.shown(now), |_| {}, skin);
 
         div()
             .relative()
@@ -81,6 +88,7 @@ impl Render for ShownFiles {
             .child(follow_the_width(Self::fit_into, cx))
             .children(lines)
             .children(transfers)
+            .child(archive_line)
     }
 }
 

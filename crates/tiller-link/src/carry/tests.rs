@@ -348,3 +348,74 @@ async fn a_file_that_breaks_off_while_it_is_read_is_no_whole_one() {
 
     assert!(pieces.recv().await.is_err());
 }
+
+#[tokio::test]
+async fn a_chunked_download_lands_whole_without_a_length() {
+    let server = Server::new().await;
+    let folder = Folder::new();
+    let into = folder.0.join("packed.zip");
+    let reply = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n\
+        5\r\nhello\r\n\
+        7\r\n, world\r\n\
+        0\r\n\r\n"
+        .to_vec();
+
+    let haul = server.haul(
+        "/tiller/files/packed/secret",
+        Load::Download { into: into.clone() },
+    );
+    let taken = server.answers(Takes::Everything, reply);
+    let carry = Carry::start(haul).unwrap();
+
+    carry.finish().await.unwrap();
+    taken.await.unwrap();
+
+    assert_eq!(fs::read(&into).unwrap(), b"hello, world");
+    assert_eq!(carry.moved(), 12);
+    assert_eq!(carry.whole(), None);
+}
+
+#[tokio::test]
+async fn a_chunked_download_that_breaks_off_leaves_nothing() {
+    let server = Server::new().await;
+    let folder = Folder::new();
+    let into = folder.0.join("packed.zip");
+    let reply = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n\
+        5\r\nhello\r\n"
+        .to_vec();
+
+    let haul = server.haul(
+        "/tiller/files/packed/secret",
+        Load::Download { into: into.clone() },
+    );
+    let taken = server.answers(Takes::Everything, reply);
+    let carry = Carry::start(haul).unwrap();
+
+    assert!(matches!(carry.finish().await, Err(LinkError::ServerLeft)));
+
+    taken.await.unwrap();
+
+    assert_eq!(folder.names(), Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn a_missing_packed_address_never_shows_its_secret() {
+    let server = Server::new().await;
+    let folder = Folder::new();
+    let into = folder.0.join("packed.zip");
+    let secret = "very-secret-pack-token";
+
+    let haul = server.haul(
+        &format!("/tiller/files/packed/{secret}"),
+        Load::Download { into },
+    );
+    let taken = server.answers(Takes::Everything, answer("404 Not Found", ""));
+    let carry = Carry::start(haul).unwrap();
+
+    let problem = carry.finish().await.unwrap_err();
+
+    taken.await.unwrap();
+
+    assert!(!problem.to_string().contains(secret));
+    assert!(!format!("{problem:?}").contains(secret));
+}

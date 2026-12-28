@@ -5,15 +5,16 @@ use gpui::{
     Render, Role, ScrollHandle, Subscription, Task, Window, div, prelude::*, px,
 };
 use tiller_client::{
-    Depth, Download, FilePath, Icon, Notice, Question, ShownTransfer, Topic, Upload, UploadId,
-    Uploads,
+    ArchiveWords, Depth, Download, FilePath, Icon, Notice, Question, ShownTransfer, Topic, Upload,
+    UploadId, Uploads, format,
 };
-use tiller_link::Load;
+use tiller_link::{Carry, Load};
+use tiller_protocol::calls::files::{PackFiles, PackedFiles};
 
 use crate::{
     clock::since_the_epoch,
     connection::Heard,
-    errand::{ErrandError, set_off},
+    errand::{ErrandError, set_off, set_off_without_token},
     films::{FilmStore, Shelved, open_with_the_player},
     folders,
     ui::{
@@ -335,6 +336,111 @@ impl Sending {
         .detach();
     }
 
+    pub fn pack(&self, call: &PackFiles, cx: &mut Context<Self>) {
+        let asked = self
+            .controls
+            .connection
+            .update(cx, |connection, _| connection.ask(call));
+
+        let asked = match asked {
+            Ok(asked) => asked,
+
+            Err(problem) => {
+                self.tell(
+                    ArchiveWords::NOT_DOWNLOADED,
+                    &format::sentence(&problem.to_string()),
+                    cx,
+                );
+                return;
+            }
+        };
+
+        cx.spawn(async move |this, cx| {
+            let packed = match asked.answer().await {
+                Ok(packed) => packed,
+
+                Err(problem) => {
+                    let _the_printer_may_be_gone = this.update(cx, |sending, cx| {
+                        sending.tell(
+                            ArchiveWords::NOT_DOWNLOADED,
+                            &ArchiveWords::problem(&problem),
+                            cx,
+                        );
+                    });
+
+                    return;
+                }
+            };
+
+            let Ok(place) = this.update(cx, |_, cx| {
+                cx.prompt_for_new_path(&folders::downloads(), Some(&packed.filename))
+            }) else {
+                return;
+            };
+            let Ok(place) = place.await else {
+                return;
+            };
+
+            let _the_printer_may_be_gone = this.update(cx, |sending, cx| match place {
+                Ok(Some(into)) => sending.download_packed(packed, into, cx),
+                Ok(None) => {}
+
+                Err(problem) => {
+                    let title = format!("{} was not downloaded", packed.filename);
+
+                    sending.tell(&title, &problem.to_string(), cx);
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn download_packed(&mut self, packed: PackedFiles, into: PathBuf, cx: &mut Context<Self>) {
+        self.last_download += 1;
+
+        let id = self.last_download;
+        let name = packed.filename;
+        let address = packed.path;
+        let connection = self.controls.connection.clone();
+
+        let carrying = Self::carry_archive(
+            connection,
+            address,
+            Load::Download { into: into.clone() },
+            move |sending, moved, cx| {
+                sending.change_a_download(id, |one| one.download.has_moved(moved), cx);
+            },
+            move |sending, outcome, cx| {
+                if let Err(words) = &outcome
+                    && let Some(one) = sending.downloads.iter().find(|one| one.id == id)
+                {
+                    let title = format!("{} was not downloaded", one.download.name);
+
+                    sending.tell(&title, words, cx);
+                }
+
+                sending.change_a_download(
+                    id,
+                    |one| {
+                        one.download.end(outcome);
+                        one.under_way = None;
+                    },
+                    cx,
+                );
+            },
+            cx,
+        );
+
+        self.downloads.push(Fetching {
+            id,
+            download: Download::of_unknown_size(&name, since_the_epoch()),
+            under_way: Some(carrying),
+            into,
+            is_to_be_watched: false,
+        });
+        cx.notify();
+    }
+
     pub fn watch(&mut self, film: FilePath, cx: &mut Context<Self>) {
         let Some(films) = self.films.clone() else {
             Self::fetch(film, cx);
@@ -522,6 +628,65 @@ impl Sending {
             let _the_printer_may_be_gone =
                 this.update(cx, |sending, cx| has_ended(sending, outcome, cx));
         })
+    }
+
+    fn carry_archive(
+        connection: Entity<crate::connection::Connection>,
+        address: tiller_protocol::Secret,
+        load: Load,
+        has_moved: impl Fn(&mut Self, u64, &mut Context<Self>) + 'static,
+        has_ended: impl FnOnce(&mut Self, Result<(), String>, &mut Context<Self>) + 'static,
+        cx: &mut Context<Self>,
+    ) -> Task<()> {
+        let has_moved = Rc::new(has_moved);
+
+        cx.spawn(async move |this, cx| {
+            let carry = set_off_without_token(&connection, address.reveal().to_owned(), load, cx);
+
+            drop(address);
+
+            let outcome = match carry {
+                Ok(carry) => Self::watch_carry(this.clone(), carry, has_moved, cx)
+                    .await
+                    .map_err(|problem| ErrandError::from(problem).in_archive_words()),
+
+                Err(problem) => Err(problem.in_archive_words()),
+            };
+
+            let _the_printer_may_be_gone =
+                this.update(cx, |sending, cx| has_ended(sending, outcome, cx));
+        })
+    }
+
+    async fn watch_carry(
+        this: gpui::WeakEntity<Self>,
+        carry: Carry,
+        has_moved: Rc<impl Fn(&mut Self, u64, &mut Context<Self>) + 'static>,
+        cx: &mut gpui::AsyncApp,
+    ) -> Result<(), tiller_link::LinkError> {
+        let carry = Rc::new(carry);
+        let _watching = {
+            let (this, carry) = (this.clone(), Rc::clone(&carry));
+            let has_moved = Rc::clone(&has_moved);
+
+            cx.spawn(async move |cx| {
+                loop {
+                    cx.background_executor().timer(BETWEEN_LOOKS).await;
+
+                    let moved = carry.moved();
+                    let told = this.update(cx, |sending, cx| has_moved(sending, moved, cx));
+
+                    if told.is_err() {
+                        return;
+                    }
+                }
+            })
+        };
+        let outcome = carry.finish().await;
+        let moved = carry.moved();
+        let _the_printer_may_be_gone = this.update(cx, |sending, cx| has_moved(sending, moved, cx));
+
+        outcome
     }
 
     fn tell(&self, title: &str, words: &str, cx: &mut Context<Self>) {

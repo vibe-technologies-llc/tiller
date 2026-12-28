@@ -1,4 +1,8 @@
-use super::{FilePath, FileWork, work::may_go};
+use super::{
+    DownloadWay, FilePath, FileWork,
+    pack::{download_way, is_packed, refuses_packing},
+    work::may_go,
+};
 use crate::{Action, Icon, Reason, Session, Subject};
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
@@ -74,7 +78,6 @@ impl FileDeed {
                 (Subject::of_a_file(path).is_some() || path.root() == "config") && !is_a_folder
             }
 
-            Self::Download => !is_a_folder,
             _ => true,
         })
         .map(|deed| deed.offered(session, std::slice::from_ref(path)))
@@ -82,11 +85,15 @@ impl FileDeed {
     }
 
     pub fn with_several(session: &Session, paths: &[FilePath]) -> Vec<OfferedDeed> {
-        [Self::Enqueue, Self::Move, Self::Delete]
+        [Self::Enqueue, Self::Download, Self::Move, Self::Delete]
             .into_iter()
             .filter(|deed| *deed != Self::Enqueue || paths.iter().all(FilePath::is_among_gcodes))
             .map(|deed| deed.offered(session, paths))
             .collect()
+    }
+
+    pub fn download_way(session: &Session, paths: &[FilePath]) -> Option<DownloadWay> {
+        download_way(session, paths)
     }
 
     pub fn action(self, session: &Session, paths: &[FilePath]) -> Option<Action> {
@@ -138,6 +145,11 @@ impl FileDeed {
         let refused = match self.action(session, paths) {
             Some(action) => session.offer(&action).reason().cloned(),
             None if matches!(self, Self::Rename | Self::Move) => refuses_to_go(session, paths),
+
+            None if self == Self::Download && is_packed(session, paths) => {
+                refuses_packing(session, paths)
+            }
+
             None => None,
         };
 

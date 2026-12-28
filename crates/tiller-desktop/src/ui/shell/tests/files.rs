@@ -1,12 +1,21 @@
-use std::{fs, path::PathBuf};
+use std::{
+    fs::{self, File},
+    io::Read as _,
+    path::PathBuf,
+    time::Duration,
+};
 
-use gpui::{Entity, ExternalPaths, FileDropEvent, Modifiers, TestAppContext, point, px};
+use gpui::{
+    Entity, ExternalPaths, FileDropEvent, Modifiers, TestAppContext,
+    TestBackgroundExecutorExt as _, point, px,
+};
 use serde_json::json;
 use tempfile::TempDir;
+use zip::ZipArchive;
 
 use super::{
     Bench,
-    server::{Server, a_report_of},
+    server::{PackMode, Server, a_report_of},
     signing_in::Way,
 };
 use crate::{test_folder, ui::pages::FileList};
@@ -479,4 +488,168 @@ fn the_page_of_a_file_fills_in_all_that_the_check_found(cx: &mut TestAppContext)
     assert!(bench.shows("Finding 36, Line 360"));
     assert!(bench.shows("Show fewer: Ends the print"));
     assert!(bench.shows("Moving before homing: Switched off"));
+}
+
+#[gpui::test]
+fn a_selection_downloads_as_a_whole_zip_and_stays_selected(cx: &mut TestAppContext) {
+    let server = Server::start("ready", "standby");
+    let folder = folder_with(cx, &[]);
+    let into = folder.path().join("packed.zip");
+
+    server.with_packing(PackMode::Whole);
+    server.keep("gcodes/benchy.gcode", "G28\nG1 X10");
+    server.keep("gcodes/parts/clip.gcode", "G28 Z");
+
+    let mut bench = Bench::with_the_files(cx, &server);
+
+    bench.until("the folder is read", |bench| {
+        bench.shows("file benchy.gcode") && bench.shows("file parts")
+    });
+    bench.enter_the_files();
+    bench.press("ctrl-a");
+    bench.click("Download");
+    bench.until("it asks where to save", |bench| {
+        bench.window.platform().did_prompt_for_new_path()
+    });
+    bench
+        .window
+        .platform()
+        .simulate_new_path_selection(|_| Some(into.clone()));
+    bench.until("the archive is saved", |bench| {
+        bench
+            .sending_words()
+            .iter()
+            .any(|words| words.starts_with("Downloaded, "))
+    });
+
+    let mut archive = ZipArchive::new(File::open(&into).unwrap()).unwrap();
+    let mut benchy = String::new();
+    let mut clip = String::new();
+
+    archive
+        .by_name("gcodes/benchy.gcode")
+        .unwrap()
+        .read_to_string(&mut benchy)
+        .unwrap();
+    archive
+        .by_name("gcodes/parts/clip.gcode")
+        .unwrap()
+        .read_to_string(&mut clip)
+        .unwrap();
+
+    assert_eq!(archive.len(), 2);
+    assert_eq!(benchy, "G28\nG1 X10");
+    assert_eq!(clip, "G28 Z");
+    assert_eq!(bench.chosen_files(), ["benchy.gcode", "parts"]);
+    assert_eq!(server.heard(TOKEN), 0);
+}
+
+#[gpui::test]
+fn a_broken_off_archive_leaves_nothing_and_says_so(cx: &mut TestAppContext) {
+    let server = Server::start("ready", "standby");
+    let folder = folder_with(cx, &[]);
+    let into = folder.path().join("broken.zip");
+
+    server.with_packing(PackMode::BreaksOff);
+    server.keep("gcodes/a.gcode", "G28\nG1 X10");
+    server.keep("gcodes/b.gcode", "G28 Z");
+
+    let mut bench = Bench::with_the_files(cx, &server);
+
+    bench.until("the folder is read", |bench| {
+        bench.shows("file a.gcode") && bench.shows("file b.gcode")
+    });
+    bench.enter_the_files();
+    bench.press("ctrl-a");
+    bench.click("Download");
+    bench.until("it asks where to save", |bench| {
+        bench.window.platform().did_prompt_for_new_path()
+    });
+    bench
+        .window
+        .platform()
+        .simulate_new_path_selection(|_| Some(into.clone()));
+    bench.until("the break is told", |bench| {
+        bench.sending_words() == ["The archive broke off before it was finished."]
+    });
+
+    let entries: Vec<_> = fs::read_dir(folder.path()).unwrap().collect();
+
+    assert!(entries.is_empty());
+}
+
+#[gpui::test]
+fn stopping_an_archive_download_leaves_nothing(cx: &mut TestAppContext) {
+    let server = Server::start("ready", "standby");
+    let folder = folder_with(cx, &[]);
+    let into = folder.path().join("stopped.zip");
+
+    server.with_packing(PackMode::Stalls);
+    server.keep("gcodes/a.gcode", "G28\nG1 X10");
+    server.keep("gcodes/b.gcode", "G28 Z");
+
+    let mut bench = Bench::with_the_files(cx, &server);
+
+    bench.until("the folder is read", |bench| {
+        bench.shows("file a.gcode") && bench.shows("file b.gcode")
+    });
+    bench.enter_the_files();
+    bench.press("ctrl-a");
+    bench.click("Download");
+    bench.until("it asks where to save", |bench| {
+        bench.window.platform().did_prompt_for_new_path()
+    });
+    bench
+        .window
+        .platform()
+        .simulate_new_path_selection(|_| Some(into.clone()));
+    bench.until("some bytes have arrived", |bench| {
+        bench
+            .window
+            .background_executor()
+            .advance_clock(Duration::from_millis(300));
+        bench
+            .sending_words()
+            .iter()
+            .any(|words| words.ends_with(" downloaded") && !words.starts_with("0 B"))
+    });
+    bench.click("Call off tiller-20261228.zip");
+    bench.until("the partial file is gone", |_| {
+        fs::read_dir(folder.path()).unwrap().next().is_none()
+    });
+}
+
+#[gpui::test]
+fn a_busy_server_refusing_an_archive_is_told_in_words(cx: &mut TestAppContext) {
+    let server = Server::start("ready", "standby");
+    let folder = folder_with(cx, &[]);
+    let into = folder.path().join("busy.zip");
+
+    server.with_packing(PackMode::Busy);
+    server.keep("gcodes/a.gcode", "G28");
+    server.keep("gcodes/b.gcode", "G28 Z");
+
+    let mut bench = Bench::with_the_files(cx, &server);
+
+    bench.until("the folder is read", |bench| {
+        bench.shows("file a.gcode") && bench.shows("file b.gcode")
+    });
+    bench.enter_the_files();
+    bench.press("ctrl-a");
+    bench.click("Download");
+    bench.until("it asks where to save", |bench| {
+        bench.window.platform().did_prompt_for_new_path()
+    });
+    bench
+        .window
+        .platform()
+        .simulate_new_path_selection(|_| Some(into.clone()));
+    bench.until("503 is told in words", |bench| {
+        bench
+            .sending_words()
+            .iter()
+            .any(|words| words.contains("Too many archives"))
+    });
+
+    assert!(!into.exists());
 }

@@ -1,4 +1,9 @@
-use std::{collections::BTreeMap, sync::Arc, time::Duration};
+use std::{
+    collections::BTreeMap,
+    io::{Cursor, Write as _},
+    sync::Arc,
+    time::Duration,
+};
 
 use futures_util::{SinkExt as _, StreamExt as _};
 use parking_lot::Mutex;
@@ -38,6 +43,7 @@ pub const NOBODY: &str = "none.local";
 const UNAUTHORIZED: &str = "Unauthorized";
 
 const FILE_ASKED_FOR: &[u8] = b"GET /server/files/";
+const PACKED_ASKED_FOR: &[u8] = b"GET /tiller/files/";
 const FILE_HANDED_OVER: &[u8] = b"POST /server/files";
 const FOLDER_OF_PICTURES: &str = "gcodes/.thumbs/";
 const UPLOAD: &str = "upload";
@@ -82,6 +88,14 @@ pub fn a_report_of(findings: u64) -> Value {
     })
 }
 
+#[derive(Clone, Copy)]
+pub enum PackMode {
+    Whole,
+    BreaksOff,
+    Stalls,
+    Busy,
+}
+
 pub struct Server {
     port: HeldPort,
     printer: Arc<Mutex<Printer>>,
@@ -116,6 +130,8 @@ struct Printer {
     check: Option<Value>,
     rendering: Option<Value>,
     files: BTreeMap<String, String>,
+    pack_mode: Option<PackMode>,
+    packed_items: Vec<String>,
     changed_at: f64,
     issued: usize,
     unspent: Vec<String>,
@@ -354,6 +370,8 @@ impl Printer {
                 self.keep_or_tell(method, &request["params"])
             }
 
+            "tiller.files.pack" => self.pack_files(&request["params"]),
+
             "tiller.files.check" => {
                 let mut check = self.check.clone().unwrap_or_default();
 
@@ -379,6 +397,21 @@ impl Printer {
             "server.gcode_store" => json!({"gcode_store": []}),
             _ => json!("ok"),
         }
+    }
+
+    fn pack_files(&mut self, params: &Value) -> Value {
+        self.packed_items = params["items"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .map(str::to_owned)
+            .collect();
+
+        json!({
+            "path": "/tiller/files/packed/secret-1",
+            "filename": "tiller-20261228.zip"
+        })
     }
 
     fn answer_about_access(&mut self, method: &str, request: &Value) -> Value {
@@ -516,6 +549,7 @@ impl Printer {
             .chain(self.lights.as_ref().map(|_| PretendLights::PART))
             .chain(self.has_sensors.then_some(PretendSensors::PART))
             .chain(self.notices.as_ref().map(|_| PretendNotices::PART))
+            .chain(self.pack_mode.map(|_| "tiller"))
             .collect()
     }
 
@@ -771,6 +805,8 @@ impl Server {
             check: None,
             rendering: None,
             files: BTreeMap::new(),
+            pack_mode: None,
+            packed_items: Vec::new(),
             changed_at: 1.0,
             issued: 0,
             unspent: Vec::new(),
@@ -1173,6 +1209,10 @@ impl Server {
         self.printer.lock().heard.clone()
     }
 
+    pub fn with_packing(&self, mode: PackMode) {
+        self.printer.lock().pack_mode = Some(mode);
+    }
+
     pub fn keep(&self, path: &str, text: &str) {
         self.printer
             .lock()
@@ -1269,7 +1309,7 @@ async fn is_about_a_file(stream: &TcpStream) -> bool {
     let mut start = [0; FILE_ASKED_FOR.len()];
 
     stream.peek(&mut start).await.is_ok()
-        && [FILE_ASKED_FOR, FILE_HANDED_OVER].contains(&&start[..])
+        && [FILE_ASKED_FOR, PACKED_ASKED_FOR, FILE_HANDED_OVER].contains(&&start[..])
 }
 
 async fn serve_a_file(mut stream: TcpStream, printer: Arc<Mutex<Printer>>) {
@@ -1282,6 +1322,11 @@ async fn serve_a_file(mut stream: TcpStream, printer: Arc<Mutex<Printer>>) {
 
         let head = String::from_utf8_lossy(&asked).into_owned();
         let target = head.split_whitespace().nth(1).unwrap_or_default();
+
+        if target.starts_with("/tiller/files/packed/") {
+            return serve_packed(&mut stream, &printer).await;
+        }
+
         let path = Some(target)
             .and_then(|path| path.strip_prefix("/server/files/"))
             .and_then(|path| path.split('?').next())
@@ -1406,4 +1451,122 @@ async fn talk(
             return;
         }
     }
+}
+
+async fn serve_packed(
+    stream: &mut TcpStream,
+    printer: &Arc<Mutex<Printer>>,
+) -> std::io::Result<()> {
+    let (mode, bytes) = {
+        let printer = printer.lock();
+        let mode = printer.pack_mode.unwrap_or(PackMode::Whole);
+
+        (mode, build_zip(&printer.files, &printer.packed_items))
+    };
+
+    match mode {
+        PackMode::Busy => {
+            let body = json!({
+                "error": {
+                    "code": 503,
+                    "message": "too many archives are being made at once, try again shortly"
+                }
+            })
+            .to_string();
+            let head = format!(
+                "HTTP/1.1 503 Service Unavailable\r\nContent-Type: application/json\r\n\
+                 Content-Length: {}\r\n\r\n",
+                body.len()
+            );
+
+            stream.write_all(head.as_bytes()).await?;
+            stream.write_all(body.as_bytes()).await?;
+            stream.shutdown().await
+        }
+
+        PackMode::Whole => {
+            let split = bytes.len() / 2;
+            let first = &bytes[..split];
+            let second = &bytes[split..];
+
+            stream
+                .write_all(
+                    b"HTTP/1.1 200 OK\r\nContent-Type: application/zip\r\n\
+                      Transfer-Encoding: chunked\r\n\r\n",
+                )
+                .await?;
+            write_chunk(stream, first).await?;
+            write_chunk(stream, second).await?;
+            stream.write_all(b"0\r\n\r\n").await?;
+            stream.shutdown().await
+        }
+
+        PackMode::BreaksOff => {
+            let split = (bytes.len() / 2).max(1);
+
+            stream
+                .write_all(
+                    b"HTTP/1.1 200 OK\r\nContent-Type: application/zip\r\n\
+                      Transfer-Encoding: chunked\r\n\r\n",
+                )
+                .await?;
+            write_chunk(stream, &bytes[..split]).await?;
+            stream.shutdown().await
+        }
+
+        PackMode::Stalls => {
+            let split = (bytes.len() / 2).max(1);
+
+            stream
+                .write_all(
+                    b"HTTP/1.1 200 OK\r\nContent-Type: application/zip\r\n\
+                      Transfer-Encoding: chunked\r\n\r\n",
+                )
+                .await?;
+            write_chunk(stream, &bytes[..split]).await?;
+            stream.flush().await?;
+
+            let mut waiting = [0; 1];
+
+            let _client_stops = stream.read(&mut waiting).await;
+            Ok(())
+        }
+    }
+}
+
+async fn write_chunk(stream: &mut TcpStream, bytes: &[u8]) -> std::io::Result<()> {
+    if bytes.is_empty() {
+        return Ok(());
+    }
+
+    let head = format!("{:x}\r\n", bytes.len());
+
+    stream.write_all(head.as_bytes()).await?;
+    stream.write_all(bytes).await?;
+    stream.write_all(b"\r\n").await
+}
+
+fn build_zip(files: &BTreeMap<String, String>, items: &[String]) -> Vec<u8> {
+    let mut cursor = Cursor::new(Vec::new());
+
+    let mut writer = zip::ZipWriter::new(&mut cursor);
+    let options =
+        zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+
+    for (path, text) in files {
+        let wanted = items.iter().any(|item| {
+            path == item
+                || path
+                    .strip_prefix(item)
+                    .is_some_and(|rest| rest.starts_with('/'))
+        });
+
+        if wanted {
+            writer.start_file(path, options).unwrap();
+            writer.write_all(text.as_bytes()).unwrap();
+        }
+    }
+
+    writer.finish().unwrap();
+    cursor.into_inner()
 }

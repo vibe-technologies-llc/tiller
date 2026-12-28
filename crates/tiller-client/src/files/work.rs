@@ -593,7 +593,9 @@ fn fits_the_place(session: &Session, path: &FilePath, there: &FilePath) -> Resul
     not_in_print(session, there)
 }
 
-fn without_what_lies_in_another(items: impl IntoIterator<Item = FilePath>) -> Vec<FilePath> {
+pub(super) fn without_what_lies_in_another(
+    items: impl IntoIterator<Item = FilePath>,
+) -> Vec<FilePath> {
     let items: BTreeSet<_> = items.into_iter().collect();
     let lies_in_another = |item: &FilePath| {
         item.way_here()

@@ -16,7 +16,7 @@ pub struct ShownTransfer {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Download {
     pub name: String,
-    size: u64,
+    size: Option<u64>,
     moved: u64,
     began: Duration,
     ended: Option<Result<(), String>>,
@@ -60,7 +60,17 @@ impl Download {
     pub fn new(name: &str, size: u64, now: Duration) -> Self {
         Self {
             name: name.to_owned(),
-            size,
+            size: Some(size),
+            moved: 0,
+            began: now,
+            ended: None,
+        }
+    }
+
+    pub fn of_unknown_size(name: &str, now: Duration) -> Self {
+        Self {
+            name: name.to_owned(),
+            size: None,
             moved: 0,
             began: now,
             ended: None,
@@ -72,7 +82,7 @@ impl Download {
     }
 
     pub fn is_as_large_as(&mut self, size: u64) {
-        self.size = size;
+        self.size = Some(size);
     }
 
     pub fn end(&mut self, outcome: Result<(), String>) {
@@ -84,13 +94,19 @@ impl Download {
     }
 
     pub fn shown(&self, now: Duration) -> ShownTransfer {
-        let progress = Progress {
+        let progress = self.size.map(|size| Progress {
             moved: self.moved,
-            size: self.size,
+            size,
             spent: now.saturating_sub(self.began),
-        };
+        });
         let (words, tone) = match &self.ended {
-            None => (progress.in_words(), Tone::Good),
+            None => (
+                match &progress {
+                    Some(progress) => progress.in_words(),
+                    None => format!("{} downloaded", format::size(self.moved)),
+                },
+                Tone::Good,
+            ),
             Some(Ok(())) => (
                 format!("Downloaded, {}", format::size(self.moved)),
                 Tone::Good,
@@ -101,7 +117,9 @@ impl Download {
         ShownTransfer {
             name: self.name.clone(),
             words,
-            fraction: (!self.is_over()).then(|| progress.fraction()),
+            fraction: (!self.is_over())
+                .then(|| progress.as_ref().map(Progress::fraction))
+                .flatten(),
             tone,
             can_be_called_off: !self.is_over(),
         }

@@ -11,8 +11,8 @@ use std::{collections::HashMap, ops::Range, time::Duration};
 
 use leptos::prelude::*;
 use tiller_client::{
-    Action, Depth, FileBlank, FileColumn, FileDeed, FileItem, FileKind, FileLayout, FilePath,
-    FileRow, FileSearch, FoundFiles, Page, Phase, Reach, Selection, Session, Topic,
+    Action, Depth, DownloadWay, FileBlank, FileColumn, FileDeed, FileItem, FileKind, FileLayout,
+    FilePath, FileRow, FileSearch, FoundFiles, Page, Phase, Reach, Selection, Session, Topic,
 };
 
 pub use self::{
@@ -109,7 +109,15 @@ impl FilesView {
             FileDeed::Rename => self.asking.set(Some(Asking::Rename(first.clone()))),
             FileDeed::Move => self.asking.set(Some(Asking::Move(paths.to_vec()))),
             FileDeed::Select => self.selection.update(|selection| selection.toggle(first)),
-            FileDeed::Download => self.fetch.start(first, link),
+
+            FileDeed::Download => {
+                match link.read(|session| FileDeed::download_way(session, paths)) {
+                    Some(DownloadWay::Direct(path)) => self.fetch.start(&path, link),
+                    Some(DownloadWay::Pack(call)) => self.fetch.pack(&call, link),
+                    None => {}
+                }
+            }
+
             FileDeed::View => self.on_view.run(first.clone()),
             FileDeed::Edit => self.on_edit.run(first.clone()),
 
