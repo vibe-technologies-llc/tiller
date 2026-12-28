@@ -61,8 +61,8 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[S] Leaving out one part of a running print, on iOS.** The website, the desktop app and Android list the parts of a labelled file and leave one out; the phones' boundary carries it (`ShownJob::parts`). Open: iOS, and on
   the website the keyboard's focus, which is lost with the button once its part is left out, where the others move it to the summary. **Done when** the iOS app lists the parts with the one being printed and those left out, each can
   be left out, and the focus stays in the website's list.
-- **[M] Several files downloaded at once.** With several chosen, Files offers to queue, move and delete them, and a download of one only. `tillerd` has the call, `tiller.files.pack` (`server.md`, `files.md`), and no app uses it.
-  At a stock Moonraker, and at an older `tillerd`, which has the component `tiller` without the call, it is refused with that reason. **Done when** both apps download a selection as one archive.
+- **[M] Several files downloaded at once on the phones.** The website and the desktop app download a selection or a folder as one archive through `tiller.files.pack`. The phone apps are not offered it: `tiller-mobile` leaves
+  it out (`apps.md`), since they fetch one file by its address. **Done when** Android and iOS save a selection and a folder as one archive where the person chose, show how much has arrived, and leave nothing behind when it breaks off.
 - **[L] [deferred] Other languages.** Every word is English and written into the code, mostly in `tiller-client`; Mainsail and Fluidd come in many languages. **Done when** the owner has taken it up
   and it is broken down into entries, beginning with one language and the words of `tiller-client`.
 - **[S] A real drop on the website.** A driven Firefox tells no `drop`, so drops were made as events sent to the elements. **Done when**, with the owner present, a file from a file manager and a row
