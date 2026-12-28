@@ -226,8 +226,8 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   owner present, a copy of a printer's `printer_data` with its own Moonraker is brought over and Mainsail shows its history, settings and
   cameras as before.
 
-- **[S] Importing prints on the website and the phones.** The desktop app's History page brings a Moonraker's prints over through
-  `tiller.history.import`; `PrintImport` in `tiller-client` has the form and the words. **Done when** the website and both phones offer it too.
+- **[S] Importing prints on the phones.** The History page of the desktop app and of the website brings a Moonraker's prints over through
+  `tiller.history.import`; `PrintImport` in `tiller-client` has the form and the words. **Done when** both phones offer it too.
 
 ## Shipping
 
