@@ -196,6 +196,7 @@ fn Fields(desk: FormDesk<OwnTestForm>) -> impl IntoView {
                 on_type=move |text| desk.change(|form| form.type_text(text))
                 on_enter=move |()| desk.save(OwnTestForm::enter)
                 is_number=!unit.is_empty()
+                is_code=true
             />
         }
     };

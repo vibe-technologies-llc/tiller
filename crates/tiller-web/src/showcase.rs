@@ -269,17 +269,22 @@ fn Choices() -> impl IntoView {
     let span = RwSignal::new(1);
     let chosen = RwSignal::new("Nothing chosen yet".to_owned());
 
-    let items = ["Rename", "Move", "Delete"]
-        .into_iter()
-        .enumerate()
-        .map(|(index, label)| MenuItem {
-            label: label.to_owned(),
-            icon: None,
-            does: MenuDeed::Choose(index),
-            is_current: index == 1,
-            refused: None,
-        })
-        .collect::<Vec<_>>();
+    let items = [
+        ("Rename", Some(Icon::Pencil), None),
+        ("Move", None, None),
+        ("Print", Some(Icon::Printer), Some(REFUSED)),
+        ("Delete", Some(Icon::Bin), None),
+    ]
+    .into_iter()
+    .enumerate()
+    .map(|(index, (label, icon, refused))| MenuItem {
+        label: label.to_owned(),
+        icon,
+        does: MenuDeed::Choose(index),
+        is_current: index == 1,
+        refused: refused.map(ToOwned::to_owned),
+    })
+    .collect::<Vec<_>>();
 
     view! {
         <Card title="Choices">
@@ -380,7 +385,12 @@ fn Progresses() -> impl IntoView {
         (Tone::Good, 1.0, "100.0 %"),
     ]
     .map(|(tone, fraction, shown)| {
-        view! { <Progress label="Print" fraction shown tone=Signal::stored(tone) /> }
+        view! {
+            <div class="showcase-progress">
+                <Progress label="Print" fraction shown tone=Signal::stored(tone) />
+                <span class="figures">{shown}</span>
+            </div>
+        }
     });
 
     view! { <Card title="Progress">{bars}</Card> }

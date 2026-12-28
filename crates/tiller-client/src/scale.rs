@@ -70,6 +70,11 @@ impl Scale {
     }
 }
 
+#[must_use]
+pub fn figure_to_type(label: &str, shown: &str) -> String {
+    format!("{shown}, type {label}")
+}
+
 impl fmt::Display for Misfit {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
@@ -125,6 +130,11 @@ mod tests {
         assert_eq!(speed.show(103.499_999_999), "103.5");
         assert_eq!(speed.show(99.999_999), "100");
         assert_eq!(OFFSET.show(1.0), "1.000");
+    }
+
+    #[test]
+    fn a_figure_that_is_typed_over_is_named_by_what_it_shows_and_what_it_sets() {
+        assert_eq!(figure_to_type("Part fan", "40 %"), "40 %, type Part fan");
     }
 
     #[test]

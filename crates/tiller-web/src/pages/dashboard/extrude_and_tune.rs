@@ -8,9 +8,7 @@ use super::{
 use crate::{
     controls::ActionButton,
     link::{Feed, Link, expect_link},
-    parts::{
-        button::Look, card::Card, number_field::NumberField, say_once::SayOnce, slider::Slider,
-    },
+    parts::{button::Look, card::Card, say_once::SayOnce, slider::Slider},
 };
 
 #[component]
@@ -116,23 +114,13 @@ fn TuningSlider(tuning: Tuning) -> impl IntoView {
     let refused = link.follow(Feed::Printer, move |session| tuning.refusal(session));
 
     view! {
-        <div class="tuning-control">
-            <NumberField
-                label=tuning.label()
-                value=move || dial.get().value
-                scale=move || dial.get().scale
-                unit=move || dial.get().unit.to_owned()
-                refused
-                on_change=move |percent| { link.press(&tuning.set_to(percent)); }
-            />
-            <Slider
-                label=tuning.label()
-                value=move || dial.get().value
-                scale=move || dial.get().scale
-                unit=move || dial.get().unit.to_owned()
-                refused
-                on_release=move |percent| link.press(&tuning.set_to(percent))
-            />
-        </div>
+        <Slider
+            label=tuning.label()
+            value=move || dial.get().value
+            scale=move || dial.get().scale
+            unit=move || dial.get().unit.to_owned()
+            refused
+            on_release=move |percent| link.press(&tuning.set_to(percent))
+        />
     }
 }

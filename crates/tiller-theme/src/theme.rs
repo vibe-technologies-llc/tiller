@@ -85,6 +85,7 @@ pub struct Theme {
 
 impl Theme {
     pub const LARGEST_FILE: usize = 16 * 1024;
+    const SHADOW: &str = "0 10px 15px -3px #0000001a,0 4px 6px -4px #0000001a";
 
     pub fn from_toml(text: &str) -> Result<Self, ThemeError> {
         Self::refuse_if_too_large(text)?;
@@ -131,6 +132,8 @@ impl Theme {
         }
 
         let _ = write!(css, "--height-ink:{};", self.palette.height_ink());
+        let _ = write!(css, "--lifted:{};", self.palette.lifted());
+        let _ = write!(css, "--shadow:{};", Self::SHADOW);
 
         css
     }
@@ -199,6 +202,25 @@ impl Palette {
         })
     }
 
+    #[must_use]
+    pub fn lifted(&self) -> Colour {
+        let lightness = |colour: Colour| {
+            colour
+                .packed()
+                .to_be_bytes()
+                .map(u16::from)
+                .iter()
+                .sum::<u16>()
+        };
+
+        if lightness(self.panel) > lightness(self.hover) {
+            self.panel
+        } else {
+            self.hover
+        }
+    }
+
+    #[must_use]
     pub fn height_ink(&self) -> Colour {
         let at_worst = |ink: Colour| {
             self.heights()

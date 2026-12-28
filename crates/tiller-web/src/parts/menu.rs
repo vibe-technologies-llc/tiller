@@ -318,6 +318,9 @@ fn Entry(item: MenuItem, sheet: Sheet, on_choose: Option<Callback<usize>>) -> im
                 .clone()
                 .map(|reason| view! { <span class="menu-reason">{reason}</span> })}
         </span>
+        {item
+            .is_current
+            .then(|| view! { <span class="menu-tick"><Glyph icon=Icon::Check /></span> })}
     };
     let is_refused = item.refused.is_some();
     let current = item.is_current.then_some("true");

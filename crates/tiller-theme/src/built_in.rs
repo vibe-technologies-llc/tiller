@@ -477,4 +477,31 @@ mod tests {
             assert!(text.parse::<Colour>().is_err(), "{text}");
         }
     }
+
+    #[test]
+    fn what_is_chosen_is_lifted_to_the_lighter_of_panel_and_hover_and_reads() {
+        for built_in in BUILT_IN {
+            let palette = built_in.theme().palette;
+
+            let lifted = palette.lifted();
+
+            let expected = if built_in.theme().scheme == crate::Scheme::Light {
+                palette.panel
+            } else {
+                palette.hover
+            };
+
+            assert_eq!(lifted, expected, "{}", built_in.theme().name);
+            assert!(
+                palette.text.contrast(lifted) >= 4.5,
+                "{}",
+                built_in.theme().name
+            );
+
+            let css = built_in.theme().css_variables();
+
+            assert!(css.contains(&format!("--lifted:{lifted};")));
+            assert!(css.contains("--shadow:0 10px 15px -3px"));
+        }
+    }
 }

@@ -223,6 +223,9 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
 
 - **`Handle` holds what was let go until the printer reports**, for a `Slider` and a `HeldSwitch`. A plain `Switch` is for what
   the page itself decides.
+- **The figure of a `Slider` is typed over** (`Figure` in `parts/slider.rs`), as in the desktop app: a press or Enter, on the
+  figure or the slider, opens it, Enter sends it once through the `Handle`, Escape or leaving drops it. What does not fit is
+  told beside the label and stays open. No field stands beside a slider for the same value.
 - **The rows of the macros all stay in the page**, `hidden` while folded away or not found, so what was typed into one is
   still there after a search.
 - **Links are plain `<a href>`.** `Router` catches the clicks it can serve and leaves modified ones to the browser.

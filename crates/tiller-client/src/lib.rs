@@ -187,7 +187,7 @@ pub use self::{
     recognition::Recognition,
     refusal::words_of_a_refusal,
     relocation::{Relocation, Staying, TheKey, Verdict},
-    scale::{Misfit, Scale},
+    scale::{Misfit, Scale, figure_to_type},
     sensors::{SensorReading, SensorRow, SensorTrace, Sensors},
     session::{Known, Phase, Remembered, Session},
     settings::{

@@ -25,12 +25,12 @@ use crate::{
     parts::menu::{MenuDeed, MenuItem, Popup, PopupMenu},
 };
 
-const ROW: f64 = 56.0;
+const ROW: f64 = 68.0;
 const NARROW_ROW: f64 = 72.0;
 const NARROW: i32 = 640;
 const ROWS_BEFORE_IT_IS_MEASURED: usize = 20;
 const ROWS_A_PAGE: usize = 10;
-const PICTURE: u32 = 48;
+const PICTURE: u32 = 52;
 const GRIP: &str = ".queue-grip";
 const ITS_OWN: &str = "a, button";
 const MOUSE: &str = "mouse";

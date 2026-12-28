@@ -35,7 +35,7 @@ fn way_to_go(is_open: bool) -> Icon {
     if is_open { Icon::Up } else { Icon::Down }
 }
 
-fn ignore_a_held_key(event: &KeyboardEvent) {
+pub fn ignore_a_held_key(event: &KeyboardEvent) {
     if event.repeat() && event.key() == "Enter" {
         event.prevent_default();
     }

@@ -11,6 +11,7 @@ pub fn TextField(
     #[prop(into)] on_type: Callback<String>,
     #[prop(optional, into)] on_enter: Option<Callback<()>>,
     #[prop(optional)] is_number: bool,
+    #[prop(optional)] is_code: bool,
     #[prop(optional)] is_secret: bool,
 ) -> impl IntoView {
     let field_id = fresh_id("text");
@@ -32,6 +33,7 @@ pub fn TextField(
                 id=field_id
                 class="text-field"
                 class:number=is_number
+                class:code-text=is_code
                 type=if is_secret { "password" } else { "text" }
                 inputmode=is_number.then_some("decimal")
                 autocomplete=if is_secret { "new-password" } else { "off" }

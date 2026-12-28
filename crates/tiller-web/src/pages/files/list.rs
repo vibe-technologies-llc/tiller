@@ -25,8 +25,8 @@ use crate::{
     routes::{Route, Router},
 };
 
-const ROW: f64 = 52.0;
-const NARROW_ROW: f64 = 68.0;
+const ROW: f64 = 64.0;
+const NARROW_ROW: f64 = 72.0;
 const NARROW: i32 = 640;
 const LEAST_FOR_THE_NAME: i32 = 320;
 const A_COLUMN: i32 = 116;

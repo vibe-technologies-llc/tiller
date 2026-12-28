@@ -33,7 +33,10 @@ use crate::{
     controls::Controls,
     link::Feed,
     pane::Pane,
-    parts::{number_field::Entry as NumberEntry, slider::Handle, target_field::Entry},
+    parts::{
+        slider::{Figure, Handle},
+        target_field::Entry,
+    },
 };
 
 const PRINT_CANCEL: &str = "printer.print.cancel";
@@ -381,39 +384,104 @@ fn a_size_that_does_not_fit_is_told_in_words_and_sends_nothing() {
     }
 }
 
-#[test]
-fn a_typed_speed_is_sent_once_it_is_entered_and_only_if_it_fits() {
-    let bench = Bench::with(status());
+fn typed_speed(bench: &Bench, refused: Option<&str>) -> Figure {
     let link = bench.link;
+    let handle = Handle::new(
+        link,
+        Signal::stored(refused.map(ToOwned::to_owned)),
+        Callback::new(move |percent| link.press(&Tuning::Speed.set_to(percent))),
+    );
     let dial = follow_the_dial(link, Tuning::Speed);
 
-    let entry = NumberEntry::new(
-        Signal::derive(move || dial.get().value),
-        Signal::derive(move || dial.get().scale),
-        Callback::new(move |percent| {
-            link.press(&Tuning::Speed.set_to(percent));
-        }),
-    );
+    Figure::new(handle, Signal::derive(move || dial.get().scale))
+}
+
+#[test]
+fn a_typed_figure_of_a_slider_is_sent_once_on_enter() {
+    let bench = Bench::with(status());
 
     for (typed, line) in [("87", "M220 S87"), ("87,5", "M220 S87.5")] {
-        entry.take(typed.to_owned());
+        let figure = typed_speed(&bench, None);
+
+        figure.open(100.0);
+        figure.take(typed.to_owned());
 
         assert_eq!(bench.answer_everything(), []);
 
-        entry.settle();
-        entry.settle();
+        assert!(figure.key("Enter", false));
+        assert!(!figure.is_open());
+
+        figure.key("Enter", false);
+        figure.leave();
 
         assert_eq!(scripts(&bench.answer_everything()), [line]);
     }
+}
 
-    for typed in ["fast", "9000"] {
-        entry.take(typed.to_owned());
-        entry.settle();
+#[test]
+fn a_typed_figure_of_a_slider_is_dropped_by_escape_and_by_leaving() {
+    let bench = Bench::with(status());
+    let figure = typed_speed(&bench, None);
 
-        assert!(entry.problem().is_some());
-        assert_eq!(entry.shown(), typed);
+    figure.open(100.0);
+
+    assert_eq!(figure.text(), "100");
+
+    figure.take("150".to_owned());
+
+    assert!(figure.key("Escape", false));
+    assert!(!figure.is_open());
+
+    figure.open(100.0);
+    figure.take("150".to_owned());
+    figure.leave();
+
+    assert!(!figure.is_open());
+
+    figure.key("Enter", false);
+
+    assert_eq!(bench.answer_everything(), []);
+}
+
+#[test]
+fn a_typed_figure_that_does_not_fit_is_told_in_words_and_not_sent() {
+    let bench = Bench::with(status());
+    let figure = typed_speed(&bench, None);
+
+    for (typed, words) in [
+        ("fast", "Not a number"),
+        ("9000", "At most 200"),
+        ("0", "At least 1"),
+    ] {
+        figure.open(100.0);
+        figure.take(typed.to_owned());
+        figure.key("Enter", false);
+
+        assert!(figure.is_open());
+        assert_eq!(figure.problem().as_deref(), Some(words));
+        assert_eq!(figure.text(), typed);
         assert_eq!(bench.answer_everything(), []);
     }
+
+    figure.take("90".to_owned());
+
+    assert_eq!(figure.problem(), None);
+}
+
+#[test]
+fn a_figure_held_down_on_enter_or_refused_sends_nothing() {
+    let bench = Bench::with(status());
+    let figure = typed_speed(&bench, None);
+    let refused = typed_speed(&bench, Some("Not connected to the printer"));
+
+    figure.open(100.0);
+    figure.take("150".to_owned());
+    figure.key("Enter", true);
+    refused.open(100.0);
+
+    assert!(figure.is_open());
+    assert!(!refused.is_open());
+    assert_eq!(bench.answer_everything(), []);
 }
 
 #[test]

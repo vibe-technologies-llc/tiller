@@ -4,6 +4,7 @@ mod error;
 mod sight;
 mod theme;
 mod token;
+mod wash;
 
 pub use self::{
     built_in::{BUILT_IN, FJORD, GLACIER, MIDNIGHT, SNOWFIELD, built_in, default_theme},
@@ -12,4 +13,5 @@ pub use self::{
     sight::Faint,
     theme::{HEIGHTS, LINES, Palette, Scheme, Theme},
     token::Token,
+    wash::Wash,
 };
