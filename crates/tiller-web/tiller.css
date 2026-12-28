@@ -1817,6 +1817,7 @@ button.row:hover {
   --key: 48px;
   --row-gap: 6px;
   --under-pad: 8px;
+  --foot-row: 36px;
   --pad: calc(var(--key) * 3 + var(--row-gap) * 2);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -2063,7 +2064,16 @@ button.row:hover {
     min-height: var(--key);
   }
 
+  .pad .ready-sizes {
+    display: grid;
+    align-items: center;
+    min-height: var(--foot-row);
+  }
+
   .axes > :last-child {
+    display: flex;
+    align-items: center;
+    min-height: var(--foot-row);
     margin-top: calc(var(--under-pad) - var(--row-gap));
   }
 }
@@ -7258,6 +7268,10 @@ button.link {
 
   .size-field > input {
     font-size: 16px;
+  }
+
+  .movers {
+    --foot-row: calc(44px * 2 + var(--row-gap));
   }
 
   .pad .ready-sizes .options {
