@@ -53,9 +53,9 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 
 ## The apps
 
-- **[L] The website's shell and dashboard in the desktop app's look.** Colours, type, cards and parts are alike (`look.md`). Open: the arrangement of the dashboard, a figure in place of the bars for a
-  print's progress, the wash (`Wash` of `tiller-theme`), the print at the foot of every page, a drag that says what letting go does, and ready sizes level with the field beside
-  them. **Done when** both show the same dashboard side by side in the UI lab.
+- **[L] The website's shell and dashboard in the desktop app's look.** Colours, type, cards and parts are alike (`look.md`), and the print leads the dashboard. Open: the wash (`Wash` of `tiller-theme`),
+  the print at the foot of every page, how the other cards of the dashboard are laid out inside, a drag that says what letting go does, and the navigation in groups. A print moved from the top is bare
+  in the desktop app and a card with a panel on the website. **Done when** both show the same dashboard side by side in the UI lab.
 - **[S] A camera's card in the UI lab that waits.** Once in many captures of the website a camera's card said "The picture does not come" where it otherwise says "Getting the picture".
   **Done when** what the card waits for is over before the lab takes its picture, and ten captures in a row are the same.
 - **[S] The bed's names clear of the bed in the desktop app.** In the UI lab "0.02 mm high" lies over "Right" on the flat bed at the width of a phone, and the round bed covers part of "Back".
