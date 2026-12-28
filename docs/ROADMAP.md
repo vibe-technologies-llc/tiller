@@ -55,8 +55,9 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 
 ## The apps
 
-- **[M] The switcher on Ctrl+K in the desktop app.** The website has it: a few letters and Enter lead to a page, another printer, a camera or a G-code file, from any page or field, and nothing is sent to a printer.
-  What is found, its order and its words are `Switcher` in `tiller-client`. **Done when** the desktop app opens it with the same keys and from a button, and `apps.md` no longer says that it lacks it.
+- **[S] A key held after any dialog of the desktop app.** An Enter kept down in the switcher pressed the button the focus went back to, and homed an axis, until `ui/pressed.rs` dropped it (`desktop.md`). Open: every
+  other dialog, question and menu that closes on a key going down and gives the focus back. **Done when** a test for each kind keeps Enter and Escape down, with and without `is_held`, over a button that
+  sends a command, and nothing more is sent than what was chosen, while the stop gets through.
 - **[S] Leaving out one part of a running print, on the phones.** The print card of the website and of the desktop app lists the parts of a labelled file and leaves one out, with `PartList` in `tiller-client`; the phones'
   boundary carries it (`ShownPart`). Open: both phones, and on the website the keyboard's focus, which is lost with the button once its part is left out, where the desktop app moves it to the summary. **Done when** both phones
   list the parts with the one being printed and those left out, each can be left out, and the focus stays in the website's list.
