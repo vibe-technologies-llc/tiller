@@ -80,7 +80,7 @@ fn tell(core: &Arc<Core>, listener: &dyn PrinterListener) {
         let likeness = core.likeness();
         let credential = core.credential().and_then(|kept| kept.to_be_kept());
         let pass = core.pass().and_then(|kept| kept.to_be_kept());
-        let is_protected = core.active_address().is_protected_on_the_way();
+        let is_protected = core.is_answering_at().0.is_protected_on_the_way();
         let viewer = core.follow_the_viewer();
         let pictures = core.painter.changes();
 

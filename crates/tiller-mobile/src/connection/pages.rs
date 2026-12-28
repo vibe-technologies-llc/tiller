@@ -73,7 +73,7 @@ impl PrinterConnection {
     }
 
     pub fn signing_in(&self) -> ShownSignIn {
-        let is_protected = self.core.active_address().is_protected_on_the_way();
+        let is_protected = self.core.is_answering_at().0.is_protected_on_the_way();
 
         self.core.look(|view| ShownSignIn::of(view, is_protected))
     }
@@ -305,7 +305,7 @@ impl PrinterConnection {
     }
 
     pub fn users(&self) -> Option<ShownUsers> {
-        let is_protected = self.core.active_address().is_protected_on_the_way();
+        let is_protected = self.core.is_answering_at().0.is_protected_on_the_way();
 
         self.core.look(|view| ShownUsers::of(view, is_protected))
     }

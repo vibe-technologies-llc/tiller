@@ -326,9 +326,10 @@ pub fn beginning(
         address.authority(),
     );
 
-    if let Some(pass) = pass {
-        written.push_str("Authorization: Bearer ");
-        written.push_str(pass.reveal());
+    if let Some((name, value)) = pass.map(crate::connect::pass_header) {
+        written.push_str(name);
+        written.push_str(": ");
+        written.push_str(&value);
         written.push_str("\r\n");
     }
 

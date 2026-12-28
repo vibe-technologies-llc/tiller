@@ -1,8 +1,11 @@
 use std::{
+    fmt::Write as _,
     fs,
-    net::SocketAddr,
+    io::{Read as _, Write as _},
+    net::{SocketAddr, TcpStream as BlockingStream},
     sync::{
         Arc,
+        atomic::{AtomicBool, AtomicUsize, Ordering},
         mpsc::{Receiver, Sender, channel},
     },
     time::{Duration, Instant},
@@ -11,14 +14,16 @@ use std::{
 use tiller_client::{CloudflareError, CloudflareSignIn};
 use tiller_link::PretendAccess;
 use tiller_mobile::{
-    CloudflareSignInListener, MobileError, Pressed, PrinterArea, PrinterCloudflareSignIn,
-    PrinterConnection, PrinterPass, PrinterPlace,
+    CloudflareSignInListener, MobileError, Pressed, PrinterArea, PrinterCameraListener,
+    PrinterCloudflareSignIn, PrinterConnection, PrinterHeader, PrinterPass, PrinterPlace,
+    ShownCameraPicture,
 };
 use tokio::{
-    io::copy_bidirectional,
+    io::{AsyncWriteExt as _, copy_bidirectional},
     net::{TcpListener, TcpSocket, TcpStream},
     runtime::{Builder, Runtime},
     task::JoinHandle,
+    time::sleep,
 };
 
 use crate::bench::{Bench, Kind, PATIENCE, Phone, Telling};
@@ -29,6 +34,7 @@ const A_MOMENT: Duration = Duration::from_millis(10);
 struct HomeGate {
     port: u16,
     leads_to: SocketAddr,
+    saw_authorization: Arc<AtomicBool>,
     _held: TcpSocket,
     serving: Option<Runtime>,
 }
@@ -71,6 +77,7 @@ impl HomeGate {
         let mut gate = Self {
             port,
             leads_to,
+            saw_authorization: Arc::new(AtomicBool::new(false)),
             _held: held,
             serving: None,
         };
@@ -90,9 +97,14 @@ impl HomeGate {
         Self {
             port,
             leads_to,
+            saw_authorization: Arc::new(AtomicBool::new(false)),
             _held: held,
             serving: None,
         }
+    }
+
+    fn saw_authorization(&self) -> bool {
+        self.saw_authorization.load(Ordering::SeqCst)
     }
 
     fn address(&self) -> String {
@@ -115,10 +127,23 @@ impl HomeGate {
             .block_on(TcpListener::bind(("127.0.0.1", self.port)))
             .unwrap();
         let leads_to = self.leads_to;
+        let saw_authorization = Arc::clone(&self.saw_authorization);
 
         let _: JoinHandle<()> = runtime.spawn(async move {
             while let Ok((mut stream, _)) = listener.accept().await {
+                let saw_authorization = Arc::clone(&saw_authorization);
+
                 tokio::spawn(async move {
+                    let mut peeked = [0; 4096];
+
+                    if let Ok(read) = stream.peek(&mut peeked).await {
+                        let head = String::from_utf8_lossy(&peeked[..read]).to_ascii_lowercase();
+
+                        if head.contains("authorization:") {
+                            saw_authorization.store(true, Ordering::SeqCst);
+                        }
+                    }
+
                     if let Ok(mut there) = TcpStream::connect(leads_to).await {
                         let _either_may_leave = copy_bidirectional(&mut stream, &mut there).await;
                     }
@@ -590,4 +615,332 @@ fn an_away_address_learned_at_home_is_offered_until_one_is_known() {
     assert_eq!(with_away.printer.standing().offered_away, None);
 
     with_away.printer.disconnect();
+}
+
+struct MjpegStreamer {
+    address: SocketAddr,
+    serving: Option<Runtime>,
+}
+
+impl MjpegStreamer {
+    fn start() -> Self {
+        let runtime = Builder::new_multi_thread()
+            .worker_threads(1)
+            .enable_all()
+            .build()
+            .unwrap();
+        let listener = runtime.block_on(TcpListener::bind("127.0.0.1:0")).unwrap();
+        let address = listener.local_addr().unwrap();
+
+        let _: JoinHandle<()> = runtime.spawn(async move {
+            let jpeg = include_bytes!("../../../tiller-desktop/src/cameras/test_pictures/red.jpg");
+
+            while let Ok((mut stream, _)) = listener.accept().await {
+                tokio::spawn(async move {
+                    let head = "HTTP/1.1 200 OK\r\nContent-Type: multipart/x-mixed-replace; \
+                                boundary=frame\r\n\r\n";
+
+                    if stream.write_all(head.as_bytes()).await.is_err() {
+                        return;
+                    }
+
+                    loop {
+                        let part = format!(
+                            "--frame\r\nContent-Type: image/jpeg\r\nContent-Length: {}\r\n\r\n",
+                            jpeg.len()
+                        );
+
+                        if stream.write_all(part.as_bytes()).await.is_err()
+                            || stream.write_all(jpeg).await.is_err()
+                            || stream.write_all(b"\r\n").await.is_err()
+                        {
+                            return;
+                        }
+
+                        sleep(Duration::from_millis(20)).await;
+                    }
+                });
+            }
+        });
+
+        Self {
+            address,
+            serving: Some(runtime),
+        }
+    }
+}
+
+impl Drop for MjpegStreamer {
+    fn drop(&mut self) {
+        if let Some(serving) = self.serving.take() {
+            serving.shutdown_timeout(PATIENCE);
+        }
+    }
+}
+
+#[derive(Clone, Default)]
+struct CameraTellings(Arc<AtomicUsize>);
+
+impl PrinterCameraListener for CameraTellings {
+    fn newer(&self) {
+        self.0.fetch_add(1, Ordering::SeqCst);
+    }
+}
+
+fn formatted_headers(headers: &[PrinterHeader]) -> String {
+    let mut written = String::new();
+
+    for header in headers {
+        let _ = write!(written, "{}: {}\r\n", header.name, header.value);
+    }
+
+    written
+}
+
+fn http_get(url: &str, headers: &[PrinterHeader]) -> String {
+    let rest = url.strip_prefix("http://").unwrap();
+    let (authority, path) = rest.split_at(rest.find('/').unwrap());
+    let mut stream = BlockingStream::connect(authority).unwrap();
+    let extra = formatted_headers(headers);
+
+    write!(
+        stream,
+        "GET {path} HTTP/1.1\r\nHost: {authority}\r\n{extra}Connection: close\r\n\r\n"
+    )
+    .unwrap();
+
+    let mut answer = String::new();
+
+    stream.read_to_string(&mut answer).unwrap();
+    answer
+}
+
+fn http_upload(url: &str, headers: &[PrinterHeader], name: &str, content: &str) -> String {
+    let rest = url.strip_prefix("http://").unwrap();
+    let (authority, path) = rest.split_at(rest.find('/').unwrap());
+    let boundary = "tiller-boundary";
+    let body = format!(
+        "--{boundary}\r\nContent-Disposition: form-data; name=\"root\"\r\n\r\ngcodes\r\n\
+         --{boundary}\r\nContent-Disposition: form-data; name=\"file\"; \
+         filename=\"{name}\"\r\nContent-Type: application/octet-stream\r\n\r\n{content}\r\n\
+         --{boundary}--\r\n"
+    );
+    let extra = formatted_headers(headers);
+    let mut stream = BlockingStream::connect(authority).unwrap();
+
+    write!(
+        stream,
+        "POST {path} HTTP/1.1\r\nHost: {authority}\r\n{extra}Content-Type: multipart/form-data; \
+         boundary={boundary}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    )
+    .unwrap();
+
+    let mut answer = String::new();
+
+    stream.read_to_string(&mut answer).unwrap();
+    answer
+}
+
+#[test]
+fn away_a_camera_at_the_server_shows_a_picture_and_keeps_going_across_a_change_over() {
+    let streamer = MjpegStreamer::start();
+    let bench = Bench::of(Kind {
+        mjpeg_streamer: Some(streamer.address),
+        ..Kind::default()
+    });
+
+    bench.add_camera_of_another_streamer("Nozzle");
+
+    let mut home = HomeGate::open_to(bench.address());
+    let tunnel = Tunnel::start(bench.address());
+    let pass = tunnel.sign_in_pass();
+
+    let phone = phone_with_both(&home.address(), &tunnel.address(), Some(pass));
+
+    phone.printer.connect().unwrap();
+    phone.hears("ready at home", |printer| {
+        is_ready_at(printer, PrinterPlace::Home)
+    });
+    phone.printer.read_cameras();
+    phone.hears("camera listed", |printer| {
+        !printer.cameras().cameras.is_empty()
+    });
+
+    let camera_id = phone.printer.cameras().cameras[0].id.clone();
+    let watch = phone
+        .printer
+        .watch_camera(camera_id, Box::new(CameraTellings::default()));
+
+    watch.start(640).unwrap();
+    bench.until("a picture at home", || {
+        matches!(watch.picture(), Some(ShownCameraPicture::Jpeg { .. }))
+    });
+
+    assert!(!home.saw_authorization());
+
+    let seen_before = tunnel.access.set(|state| state.tokens_seen.len());
+
+    home.go_away();
+    phone.hears("changed over to away", |printer| {
+        is_ready_at(printer, PrinterPlace::Away)
+    });
+
+    let _old = watch.picture();
+
+    bench.until("a picture away", || {
+        matches!(watch.picture(), Some(ShownCameraPicture::Jpeg { .. }))
+    });
+
+    assert!(tunnel.access.set(|state| state.tokens_seen.len()) > seen_before);
+
+    home.come_back();
+    phone.printer.network_changed();
+    phone.hears("changed over back to home", |printer| {
+        is_ready_at(printer, PrinterPlace::Home)
+    });
+
+    let _old = watch.picture();
+
+    bench.until("a picture back at home", || {
+        matches!(watch.picture(), Some(ShownCameraPicture::Jpeg { .. }))
+    });
+
+    assert!(!home.saw_authorization());
+
+    watch.stop();
+    phone.printer.disconnect();
+}
+
+#[test]
+fn away_downloads_and_uploads_go_outside_with_headers_and_nowhere_else() {
+    let bench = Bench::start();
+
+    bench.write_gcode("part.gcode", "G28\n");
+
+    let mut home = HomeGate::closed_to(bench.address());
+    let tunnel = Tunnel::start(bench.address());
+    let pass = tunnel.sign_in_pass();
+    let good_token = tunnel.access.set(|state| state.good_token.clone());
+
+    let phone = phone_with_both(&home.address(), &tunnel.address(), Some(pass));
+
+    phone.printer.connect().unwrap();
+    phone.hears("ready away", |printer| {
+        is_ready_at(printer, PrinterPlace::Away)
+    });
+
+    let away_origin = tunnel.access.address().origin();
+    let transfers = phone.printer.transfers();
+    let download = transfers.download("gcodes/part.gcode".to_owned()).unwrap();
+
+    assert!(
+        download.address.starts_with(&away_origin),
+        "{}",
+        download.address
+    );
+    assert!(http_get(&download.address, &[]).starts_with("HTTP/1.1 401"));
+
+    let headers = phone.printer.headers_for_url(download.address.clone());
+
+    assert_eq!(headers.len(), 1);
+    assert_eq!(headers[0].name, "Authorization");
+    assert_eq!(headers[0].value, format!("Bearer {good_token}"));
+    assert!(!format!("{headers:?}").contains(&good_token));
+
+    let fetched = http_get(&download.address, &headers);
+
+    assert!(fetched.starts_with("HTTP/1.1 200"), "{fetched}");
+    assert!(fetched.ends_with("G28\n"), "{fetched}");
+
+    phone.printer.open_folder("gcodes".to_owned()).unwrap();
+    transfers
+        .add("gcodes".to_owned(), "uploaded.gcode".to_owned(), 4)
+        .unwrap();
+
+    let mut upload = None;
+
+    phone.until_told(|| {
+        upload = transfers.go_on();
+        upload.is_some()
+    });
+
+    let upload = upload.unwrap();
+
+    assert!(
+        upload.address.starts_with(&away_origin),
+        "{}",
+        upload.address
+    );
+    assert!(
+        http_upload(&upload.address, &[], "uploaded.gcode", "G28\n").starts_with("HTTP/1.1 401")
+    );
+
+    let upload_headers = phone.printer.headers_for_url(upload.address.clone());
+    let uploaded = http_upload(&upload.address, &upload_headers, "uploaded.gcode", "G28\n");
+
+    assert!(uploaded.starts_with("HTTP/1.1 201"), "{uploaded}");
+    assert_eq!(
+        phone
+            .printer
+            .headers_for_url("https://other.example/file".to_owned()),
+        Vec::new()
+    );
+    assert_eq!(
+        phone
+            .printer
+            .headers_for_url(format!("{}/server/files/gcodes/part.gcode", home.address())),
+        Vec::new()
+    );
+
+    home.come_back();
+    phone.printer.network_changed();
+    phone.hears("back at home", |printer| {
+        is_ready_at(printer, PrinterPlace::Home)
+    });
+
+    let home_download = transfers.download("gcodes/part.gcode".to_owned()).unwrap();
+
+    assert!(
+        home_download.address.starts_with(&home.address()),
+        "{}",
+        home_download.address
+    );
+    assert_eq!(
+        phone.printer.headers_for_url(home_download.address.clone()),
+        Vec::new()
+    );
+    assert_eq!(phone.printer.headers_for_url(download.address), Vec::new());
+
+    let fetched_at_home = http_get(&home_download.address, &[]);
+
+    assert!(
+        fetched_at_home.starts_with("HTTP/1.1 200"),
+        "{fetched_at_home}"
+    );
+    assert!(!home.saw_authorization());
+
+    phone.printer.disconnect();
+}
+
+#[test]
+fn an_unusable_app_link_is_refused_with_a_clear_sentence() {
+    let bench = Bench::start();
+    let tunnel = Tunnel::start(bench.address());
+    let (tell, heard) = channel();
+
+    let _sign_in = PrinterCloudflareSignIn::start(
+        tunnel.address(),
+        "not-a-link".to_owned(),
+        Box::new(SignInSpy(tell)),
+    )
+    .unwrap();
+
+    let reason = match heard.recv_timeout(PATIENCE).unwrap() {
+        SignInEvent::Failed(reason) => reason,
+        SignInEvent::OpenPage(url) => panic!("opened a page for an unusable link: {url}"),
+        SignInEvent::SignedIn(_) => panic!("signed in with an unusable link"),
+    };
+
+    assert_eq!(reason, "The app's own sign-in link cannot be used.");
 }

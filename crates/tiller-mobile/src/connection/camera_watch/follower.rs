@@ -6,12 +6,10 @@ use std::{
 };
 
 use tiller_client::{
-    Backoff, CameraFeed, CameraPlace, CameraStand, LARGEST_PICTURE, Onlooker, Phase, ShownCamera,
-    Ticket, VideoHope, with_token,
+    Backoff, CameraFeed, CameraPlace, CameraStand, LARGEST_PICTURE, Onlooker, Phase, Place,
+    ShownCamera, Ticket, VideoHope, with_token,
 };
-use tiller_link::{
-    Address, Broadcast, BroadcastKind, Followed, Standing, TokensOnDemand, WebRtcCall,
-};
+use tiller_link::{Address, Broadcast, BroadcastKind, Followed, TokensOnDemand, WebRtcCall};
 use tiller_protocol::{
     Secret,
     calls::{access::GetOneShotToken, webcams::Signalling},
@@ -42,12 +40,13 @@ enum SourceKind {
 
 struct Running {
     source: Source,
+    place: Place,
     began: Instant,
     _broadcast: Broadcast,
 }
 
 struct Sight {
-    is_connected: bool,
+    place: Option<Place>,
     needs_a_token: bool,
     camera: Option<ShownCamera>,
 }
@@ -110,20 +109,34 @@ impl Follower {
             self.onlooker.try_every_video_again();
         }
 
+        let (address, _) = self.core.is_answering_at();
+
+        address.host().clone_into(&mut self.onlooker.host);
+        self.onlooker.is_protected = address.is_secure();
+
         let sight = self.look();
 
-        if !sight.is_connected {
+        let Some(place) = sight.place else {
             self.start_over();
             self.onlooker.try_every_video_again();
             self.tell(None);
             return None;
-        }
+        };
 
         let Some(camera) = sight.camera else {
             self.start_over();
             self.tell(None);
             return None;
         };
+
+        if self
+            .running
+            .as_ref()
+            .is_some_and(|running| running.place != place)
+        {
+            self.start_over();
+            self.onlooker.try_every_video_again();
+        }
 
         if self.hear_of_the_ending() || self.judge_the_video(&camera) {
             return Some(Instant::now());
@@ -140,7 +153,7 @@ impl Follower {
         }
 
         if let Some(source) = source {
-            self.begin(source, sight.needs_a_token);
+            self.begin(source, sight.needs_a_token, place);
         }
 
         self.tell(Some(&camera));
@@ -149,8 +162,9 @@ impl Follower {
 
     fn look(&self) -> Sight {
         self.core.look(|view| Sight {
-            is_connected: matches!(view.standing, Standing::Connected(_))
-                && view.session.phase() == Phase::Live,
+            place: (view.session.phase() == Phase::Live)
+                .then(|| view.standing.place())
+                .flatten(),
             needs_a_token: view.session.needs_a_token(),
             camera: ShownCamera::called(view.session, &self.uid, &self.onlooker),
         })
@@ -245,7 +259,7 @@ impl Follower {
         self.retry_at = Some(Instant::now() + self.backoff.wait(roll()));
     }
 
-    fn begin(&mut self, source: Source, needs_a_token: bool) {
+    fn begin(&mut self, source: Source, needs_a_token: bool, place: Place) {
         let is_too_early = self.retry_at.is_some_and(|moment| Instant::now() < moment);
 
         if self.running.is_some() || is_too_early {
@@ -254,7 +268,7 @@ impl Follower {
 
         let needs_tokens = needs_a_token && matches!(source.place, CameraPlace::AtTheServer(_));
         let way = self.way_to(&source, needs_a_token);
-        let Some((address, path)) = way else {
+        let Some((address, path, pass)) = way else {
             return;
         };
         let generation = self.slot.take_down();
@@ -263,7 +277,7 @@ impl Follower {
             address: address.clone(),
             vouching: self.core.vouching(),
             path: path.clone(),
-            pass: None,
+            pass: pass.clone(),
             kind: match source.kind {
                 SourceKind::Pictures => BroadcastKind::Pictures,
                 SourceKind::Video | SourceKind::WebRtc(_) => BroadcastKind::Video,
@@ -279,7 +293,7 @@ impl Follower {
 
         let broadcast = match source.kind {
             SourceKind::WebRtc(signalling) => {
-                self.call(address, path, signalling, needs_tokens, audience)
+                self.call(address, path, pass, signalling, needs_tokens, audience)
             }
 
             SourceKind::Pictures | SourceKind::Video => Broadcast::follow(followed, audience),
@@ -291,6 +305,7 @@ impl Follower {
                 self.stand = CameraStand::Coming;
                 self.running = Some(Running {
                     source,
+                    place,
                     began: Instant::now(),
                     _broadcast: broadcast,
                 });
@@ -304,6 +319,7 @@ impl Follower {
         &self,
         address: Address,
         path: String,
+        pass: Option<Secret>,
         signalling: Signalling,
         needs_a_token: bool,
         audience: Developing,
@@ -311,7 +327,7 @@ impl Follower {
         let tokens = needs_a_token.then(|| tokens_from(Arc::clone(&self.core)));
 
         let call = WebRtcCall {
-            pass: None,
+            pass,
             tokens,
             ..WebRtcCall::new(address, self.core.vouching(), path, signalling)
         };
@@ -319,13 +335,19 @@ impl Follower {
         Broadcast::call(call, audience)
     }
 
-    fn way_to(&mut self, source: &Source, needs_a_token: bool) -> Option<(Address, String)> {
+    fn way_to(
+        &mut self,
+        source: &Source,
+        needs_a_token: bool,
+    ) -> Option<(Address, String, Option<Secret>)> {
         match (&source.kind, &source.place) {
             (
                 SourceKind::WebRtc(_) | SourceKind::Pictures | SourceKind::Video,
                 CameraPlace::Elsewhere(url),
             ) => {
-                let way = Address::of_a_camera(url).ok();
+                let way = Address::of_a_camera(url)
+                    .ok()
+                    .map(|(address, path)| (address, path, None));
 
                 if way.is_none() {
                     self.try_again_later();
@@ -337,14 +359,23 @@ impl Follower {
             (
                 SourceKind::WebRtc(_) | SourceKind::Pictures | SourceKind::Video,
                 CameraPlace::AtTheServer(path),
-            ) if !needs_a_token => Some((self.core.address.clone(), path.clone())),
+            ) if !needs_a_token => {
+                let (address, pass) = self.core.is_answering_at();
 
-            (SourceKind::Pictures | SourceKind::Video, CameraPlace::AtTheServer(path)) => self
-                .token_for_the_next_stream()
-                .map(|token| (self.core.address.clone(), with_token(path, &token))),
+                Some((address, path.clone(), pass))
+            }
+
+            (SourceKind::Pictures | SourceKind::Video, CameraPlace::AtTheServer(path)) => {
+                let token = self.token_for_the_next_stream()?;
+                let (address, pass) = self.core.is_answering_at();
+
+                Some((address, with_token(path, &token), pass))
+            }
 
             (SourceKind::WebRtc(_), CameraPlace::AtTheServer(path)) => {
-                Some((self.core.address.clone(), path.clone()))
+                let (address, pass) = self.core.is_answering_at();
+
+                Some((address, path.clone(), pass))
             }
         }
     }

@@ -10,6 +10,21 @@ pub struct PrinterCredential(pub(crate) Credential);
 #[derive(Clone, uniffi::Object)]
 pub struct PrinterPass(pub(crate) CloudflarePass);
 
+#[derive(Clone, PartialEq, Eq, uniffi::Record)]
+pub struct PrinterHeader {
+    pub name: String,
+    pub value: String,
+}
+
+impl fmt::Debug for PrinterHeader {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("PrinterHeader")
+            .field("name", &self.name)
+            .finish_non_exhaustive()
+    }
+}
+
 impl fmt::Debug for PrinterPass {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
@@ -91,5 +106,18 @@ mod tests {
             PrinterPass::from_what_was_kept("not json".to_owned()),
             Err(MobileError::SignInNotUnderstood)
         ));
+    }
+
+    #[test]
+    fn a_header_never_prints_its_value() {
+        let header = PrinterHeader {
+            name: "Authorization".to_owned(),
+            value: "Bearer oauth:hunter2".to_owned(),
+        };
+
+        let printed = format!("{header:?}");
+
+        assert!(printed.contains("Authorization"));
+        assert!(!printed.contains("hunter2"));
     }
 }

@@ -163,7 +163,7 @@ async fn sign_in(
     if let WayBack::AppLink(link) = way_back
         && !is_valid_app_link(link)
     {
-        return Err(CloudflareError::Unprotected.into());
+        return Err(CloudflareError::UnfitAppLink.into());
     }
 
     let described = ask(away, Entrance::PATH, None, trust).await?;
@@ -308,6 +308,7 @@ fn is_valid_app_link(link: &str) -> bool {
         return false;
     };
     let valid_scheme = !scheme.is_empty()
+        && !scheme.eq_ignore_ascii_case("http")
         && scheme.as_bytes()[0].is_ascii_alphabetic()
         && scheme
             .bytes()

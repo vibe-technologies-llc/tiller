@@ -60,6 +60,16 @@ impl Address {
             && self.port == other.port
     }
 
+    pub fn is_same_origin_as(&self, url: &str) -> bool {
+        let whole = url.split_once('#').map_or(url, |(before, _)| before);
+        let Some((scheme, rest)) = whole.split_once("://") else {
+            return false;
+        };
+        let normalised = format!("{}://{rest}", scheme.to_ascii_lowercase());
+
+        Self::split_off(&normalised).is_some_and(|(target, _)| self.is_the_same_server(&target))
+    }
+
     pub fn is_protected_on_the_way(&self) -> bool {
         self.is_secure || self.is_on_this_computer()
     }

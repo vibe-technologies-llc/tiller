@@ -36,7 +36,7 @@ impl PrinterUsersForm {
 #[uniffi::export]
 impl PrinterUsersForm {
     pub fn shown(&self) -> ShownUserForm {
-        let is_protected = self.core.address.is_protected_on_the_way();
+        let is_protected = self.core.is_answering_at().0.is_protected_on_the_way();
         let problem = self
             .typed
             .lock()

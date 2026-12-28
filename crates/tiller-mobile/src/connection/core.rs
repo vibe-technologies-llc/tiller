@@ -10,9 +10,9 @@ use tiller_client::{
     SessionError, SessionOptions, Ticket, UsersCard, Viewer, ViewerGrip, ViewerRoom,
 };
 use tiller_link::{
-    Address, Authorities, Link, LinkError, LinkOptions, PassNews, Standing, Vouching,
+    Address, Authorities, Link, LinkError, LinkOptions, PassNews, Standing, Vouching, pass_header,
 };
-use tiller_protocol::{Call, calls::printer::Acknowledged};
+use tiller_protocol::{Call, Secret, calls::printer::Acknowledged};
 
 use super::{
     api_key::Holder,
@@ -26,7 +26,9 @@ use super::{
     view::View,
     wishes::Wishes,
 };
-use crate::{MobileError, Pressed, PrinterAction, PrinterArea, ShownNotice, zone::Zone};
+use crate::{
+    MobileError, Pressed, PrinterAction, PrinterArea, PrinterHeader, ShownNotice, zone::Zone,
+};
 
 pub struct Core {
     pub name: String,
@@ -217,20 +219,43 @@ impl Core {
         }
     }
 
-    pub fn active_address(&self) -> Address {
-        let is_away = self
+    pub fn is_answering_at(&self) -> (Address, Option<Secret>) {
+        let standing = self
             .run()
-            .is_some_and(|run| run.link.standing().place() == Some(Place::Away));
+            .map(|run| (run.link.standing().place(), run.link.pass()));
 
-        if is_away && let Some(away) = &self.away {
-            away.clone()
-        } else {
-            self.address.clone()
+        match (standing, &self.away) {
+            (Some((Some(Place::Away), pass)), Some(away)) => {
+                let pass = pass
+                    .filter(|_| away.is_protected_on_the_way())
+                    .map(|pass| pass.token().clone());
+
+                (away.clone(), pass)
+            }
+
+            _ => (self.address.clone(), None),
         }
     }
 
+    pub fn headers_for_url(&self, url: &str) -> Vec<PrinterHeader> {
+        let (address, Some(pass)) = self.is_answering_at() else {
+            return Vec::new();
+        };
+
+        if !address.is_same_origin_as(url) {
+            return Vec::new();
+        }
+
+        let (name, value) = pass_header(&pass);
+
+        vec![PrinterHeader {
+            name: name.to_owned(),
+            value,
+        }]
+    }
+
     pub fn onlooker(&self) -> Onlooker {
-        let address = self.active_address();
+        let (address, _) = self.is_answering_at();
 
         Onlooker {
             host: address.host().to_owned(),

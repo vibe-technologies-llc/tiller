@@ -295,3 +295,27 @@ async fn an_apps_callback_that_arrives_too_late_is_refused() {
         Err(LinkError::Cloudflare(CloudflareError::NobodyCame(waited))) if waited == lasts
     ));
 }
+
+#[tokio::test]
+async fn an_unusable_app_link_is_refused_with_its_own_error() {
+    let access = PretendAccess::start().await;
+
+    for unusable in [
+        "",
+        "not-a-link",
+        "http://example.com/signed-in",
+        "tiller.phone://signed-in?extra=1",
+        "tiller.phone://signed-in#frag",
+    ] {
+        let sign_in = access.sign_in_by_app_link(unusable);
+
+        assert_eq!(sign_in.page().await, None, "{unusable:?}");
+        assert!(
+            matches!(
+                finish(sign_in).await,
+                Err(LinkError::Cloudflare(CloudflareError::UnfitAppLink))
+            ),
+            "{unusable:?}"
+        );
+    }
+}

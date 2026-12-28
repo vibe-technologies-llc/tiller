@@ -24,7 +24,7 @@ pub use self::{
         PrinterTransfers, PrinterUsersForm, ViewerLoad, check_authority, name_of, picture_limits,
         read_address, stop_of,
     },
-    credential::{PrinterCredential, PrinterPass},
+    credential::{PrinterCredential, PrinterHeader, PrinterPass},
     error::MobileError,
     listener::{CloudflareSignInListener, PrinterArea, PrinterCameraListener, PrinterListener},
     look::{PrinterLook, ShownDeviceTheme, ShownDeviceThemes, ShownLookChoice, ShownPalette},

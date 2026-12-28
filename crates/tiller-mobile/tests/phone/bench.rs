@@ -57,6 +57,7 @@ pub struct Kind {
     pub forces_logins: bool,
     pub has_a_computer: bool,
     pub webrtc_streamer: Option<SocketAddr>,
+    pub mjpeg_streamer: Option<SocketAddr>,
     pub has_a_silent_plug: bool,
     pub services_at: Option<SocketAddr>,
     pub ffmpeg: Option<Ffmpeg>,
@@ -411,6 +412,13 @@ impl Server {
         if let Some(streamer) = kind.webrtc_streamer {
             config.cameras.paths = serde_json::from_value(
                 json!({"/webrtc": {"port": streamer.port(), "path": "/webrtc"}}),
+            )
+            .unwrap();
+        }
+
+        if let Some(streamer) = kind.mjpeg_streamer {
+            config.cameras.paths = serde_json::from_value(
+                json!({"/webcam": {"port": streamer.port(), "path": "/webcam"}}),
             )
             .unwrap();
         }

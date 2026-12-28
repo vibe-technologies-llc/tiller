@@ -156,9 +156,11 @@ impl PrinterTransfers {
             .downloads
             .push((number, Download::new(path.name(), size, now)));
 
+        let (address, _) = self.core.is_answering_at();
+
         Ok(PrinterHaul {
             id: PrinterTransferId::Download { number },
-            address: self.core.address.url_of(&path.served_at()),
+            address: address.url_of(&path.served_at()),
             name: path.name().to_owned(),
             fields: Vec::new(),
         })
@@ -267,11 +269,13 @@ fn said_with(words: String, is_left_behind: bool) -> String {
 
 impl PrinterTransfers {
     fn haul_of(&self, upload: &Upload) -> PrinterHaul {
+        let (address, _) = self.core.is_answering_at();
+
         PrinterHaul {
             id: PrinterTransferId::Upload {
                 number: upload.id.number(),
             },
-            address: self.core.address.url_of(Upload::SENT_TO),
+            address: address.url_of(Upload::SENT_TO),
             name: upload.name.clone(),
             fields: upload
                 .fields()

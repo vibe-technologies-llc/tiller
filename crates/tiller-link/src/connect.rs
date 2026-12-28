@@ -113,12 +113,16 @@ pub async fn connect_to_a_camera(followed: &Followed, trust: &Trust) -> Result<S
     })
 }
 
+pub fn pass_header(pass: &Secret) -> (&'static str, String) {
+    ("Authorization", format!("Bearer {}", pass.reveal()))
+}
+
 fn headers(pass: Option<&Secret>) -> HeaderMap {
     let mut headers =
         HeaderMap::from_iter([(USER_AGENT_HEADER, HeaderValue::from_static(USER_AGENT))]);
 
-    if let Some(mut shown) =
-        pass.and_then(|pass| HeaderValue::from_str(&format!("Bearer {}", pass.reveal())).ok())
+    if let Some((_, value)) = pass.map(pass_header)
+        && let Ok(mut shown) = HeaderValue::from_str(&value)
     {
         shown.set_sensitive(true);
         headers.insert(AUTHORIZATION, shown);

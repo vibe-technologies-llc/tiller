@@ -38,6 +38,7 @@ pub use self::{
     authority::{Authorities, Authority, Vouching},
     broadcast::{Audience, Broadcast, BroadcastKind, Followed, Parts, Piece},
     carry::{Answered, Carry, Haul, Load, Pieces},
+    connect::pass_header,
     error::{AuthorityError, LinkError},
     fetch::{Errand, Fetch, Wanted},
     link::Link,

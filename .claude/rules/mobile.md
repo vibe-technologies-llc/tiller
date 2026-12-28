@@ -180,6 +180,12 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
   yet, since Android's own file picker puts the app in the background and a download is asked for before it is connected again.
   A connection closed while they wait ends the wait at once, and `None` is shown like anything else that did not come. The
   token is taken right before the request, and the address with it is never shown, logged or kept.
+- **Headers for an HTTP request of the app come from `headers_for_url`**, which takes the URL about to be asked for and returns
+  a list of `PrinterHeader` (`name` and `value`, never printing `value` with `Debug`). It returns the Cloudflare pass header
+  only while the connection stands on the protected way outside and the URL's origin matches that way; at home, disconnected,
+  or for any other host it is empty. Every request beside the socket — `url_of`, `url_for_picture`, `PrinterTransfers`,
+  watched cameras and protection checks — reads address and pass together from `Core::is_answering_at`, and a watched camera
+  restarts on the new way when the connection changes over.
 - **The secret store has one thread, in order.** On the main thread a `Desk` takes the credential only from the line of a printer
   still kept with that id and address, and queues the write; a forget queued later comes later, so nothing is counted or numbered.
   A line is made once, after its kept credential has been read. A line that is left is asked once more for what it holds, which

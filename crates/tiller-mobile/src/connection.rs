@@ -45,10 +45,11 @@ pub use self::{
     view::View, viewer_load::ViewerLoad,
 };
 use crate::{
-    MobileError, Pressed, PrinterAction, PrinterConsoleFilter, PrinterCredential, PrinterListener,
-    PrinterMacroField, PrinterPass, ShownAddress, ShownChosenStride, ShownConsole, ShownDashboard,
-    ShownJobCard, ShownMacro, ShownMacroRun, ShownMovement, ShownNotice, ShownOffer, ShownOutputs,
-    ShownPrint, ShownQuestion, ShownStanding, ShownTemperatures, StrideKind,
+    MobileError, Pressed, PrinterAction, PrinterConsoleFilter, PrinterCredential, PrinterHeader,
+    PrinterListener, PrinterMacroField, PrinterPass, ShownAddress, ShownChosenStride, ShownConsole,
+    ShownDashboard, ShownJobCard, ShownMacro, ShownMacroRun, ShownMovement, ShownNotice,
+    ShownOffer, ShownOutputs, ShownPrint, ShownQuestion, ShownStanding, ShownTemperatures,
+    StrideKind,
 };
 
 const CLIENT_NAME: &str = "tiller";
@@ -180,10 +181,14 @@ impl PrinterConnection {
 
     pub fn url_of(&self, place: ShownAddress) -> String {
         if place.is_at_the_printer {
-            self.core.active_address().url_of(&place.address)
+            self.core.is_answering_at().0.url_of(&place.address)
         } else {
             place.address
         }
+    }
+
+    pub fn headers_for_url(&self, url: String) -> Vec<PrinterHeader> {
+        self.core.headers_for_url(&url)
     }
 
     pub fn url_for_picture(&self, place: ShownAddress) -> Option<String> {

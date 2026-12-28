@@ -30,6 +30,8 @@ pub enum CloudflareError {
     Unreadable,
     #[error("Cloudflare named an address for the sign-in that is not encrypted")]
     Unprotected,
+    #[error("the app's own sign-in link cannot be used")]
+    UnfitAppLink,
     #[error(
         "Cloudflare does not take this app, which has to be allowed for loopback clients{}",
         in_their_words(.words)
