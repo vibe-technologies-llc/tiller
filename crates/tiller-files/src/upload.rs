@@ -2,7 +2,7 @@ use std::{
     fmt::{self, Debug, Formatter, Write as _},
     fs::File,
     io::Write as _,
-    path::PathBuf,
+    os::fd::{AsFd, BorrowedFd},
     sync::Arc,
 };
 
@@ -151,10 +151,6 @@ impl Files {
 }
 
 impl Upload {
-    pub fn path(&self) -> PathBuf {
-        self.scratch.folder().real().join(self.scratch.name())
-    }
-
     pub fn refuse_without_room(&self) -> Result<(), FilesError> {
         self.files.room_for(0, self.scratch.folder())
     }
@@ -309,6 +305,12 @@ impl Upload {
         settling.become_the(&into, &files).map_err(failed())?;
 
         Ok(files.changed(Action::CreateFile, &into, None))
+    }
+}
+
+impl AsFd for Upload {
+    fn as_fd(&self) -> BorrowedFd<'_> {
+        self.file.as_fd()
     }
 }
 

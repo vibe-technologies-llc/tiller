@@ -20,6 +20,30 @@ case "$*" in
         exit 0
     fi
 
+    if [ -e "$here/film_opens_late" ]; then
+        folder=$(cat "$here/film_opens_late")
+        (
+            while :; do
+                found=
+                for part in "$folder"/.tiller-*.part; do
+                    if [ -e "$part" ]; then
+                        found=1
+                    fi
+                done
+                [ -z "$found" ] && break
+                sleep 0.01
+            done
+            printf 'late' > "$into"
+            : > "$here/wrote_late"
+        ) &
+        echo $$ >> "$here/films"
+        while [ -e "$here/film_lasts" ]; do
+            sleep 0.02
+        done
+        cat > /dev/null
+        exit 0
+    fi
+
     echo $$ >> "$here/films"
     cat > "$into"
 

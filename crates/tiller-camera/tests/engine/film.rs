@@ -1,4 +1,9 @@
-use std::{fs, path::Path, process::Command, sync::Arc};
+use std::{
+    fs::{self, File},
+    path::Path,
+    process::Command,
+    sync::Arc,
+};
 
 use bytes::Bytes;
 use tiller_camera::{
@@ -31,6 +36,15 @@ fn film_of(picture: &[u8], encoder: (Encoder, Option<String>)) -> Film {
     Film::of(picture, encoder, ON_ITS_SIDE, 10, 23, 4).unwrap()
 }
 
+fn output_at(path: &Path) -> File {
+    File::options()
+        .read(true)
+        .write(true)
+        .create_new(true)
+        .open(path)
+        .unwrap()
+}
+
 #[tokio::test]
 async fn a_film_is_given_its_pictures_one_after_another() {
     let folder = tempfile::tempdir().unwrap();
@@ -40,9 +54,10 @@ async fn a_film_is_given_its_pictures_one_after_another() {
     let programs = programs_in(folder.path());
     let picture = picture_of(folder.path());
     let into = folder.path().join("film");
+    let output = output_at(&into);
 
     let film = film_of(&picture, (Encoder::X264, None));
-    let mut filming = film.begin(&programs, &into).unwrap();
+    let mut filming = film.begin(&programs, &output).unwrap();
 
     assert_eq!(film.size, FrameSize::new(240, 320).unwrap());
 
@@ -61,6 +76,7 @@ async fn a_film_is_given_its_pictures_one_after_another() {
         "transpose=clock,vflip,scale=w=240:h=320",
         "format=yuv420p",
         "+faststart",
+        "/proc/self/fd/",
     ] {
         assert!(called.contains(expected), "{called}");
     }
@@ -77,7 +93,9 @@ async fn a_film_that_fails_says_why_in_the_words_of_ffmpeg() {
     let picture = picture_of(folder.path());
     let film = film_of(&picture, (Encoder::X264, None));
 
-    let mut filming = film.begin(&programs, &folder.path().join("film")).unwrap();
+    let output = output_at(&folder.path().join("film"));
+
+    let mut filming = film.begin(&programs, &output).unwrap();
 
     let refused = async {
         loop {
@@ -99,8 +117,10 @@ async fn without_ffmpeg_a_film_is_not_begun_but_an_upright_picture_stays_as_it_i
     let picture = Bytes::from(picture_of(folder.path()));
     let film = film_of(&picture, (Encoder::X264, None));
 
+    let output = output_at(&folder.path().join("film"));
+
     assert!(matches!(
-        film.begin(&nothing, &folder.path().join("film")),
+        film.begin(&nothing, &output),
         Err(CameraError::FfmpegMissing)
     ));
     assert_eq!(
@@ -137,12 +157,13 @@ async fn the_real_ffmpeg_makes_a_video_a_browser_plays() {
     let offers = soon(cameras.trials().find_out(false)).await.unwrap();
     let mut viewer = cameras.pictures("one").unwrap();
 
-    for encoder in encoders_for_a_film(None, &offers) {
-        let into = folder.path().join("film");
+    for (index, encoder) in encoders_for_a_film(None, &offers).into_iter().enumerate() {
+        let into = folder.path().join(format!("film-{index}"));
+        let output = output_at(&into);
         let picture = soon(viewer.next()).await.unwrap().jpeg;
         let film = film_of(&picture, encoder.clone());
 
-        let mut filming = film.begin(&programs, &into).unwrap();
+        let mut filming = film.begin(&programs, &output).unwrap();
 
         for _ in 0..15 {
             soon(filming.add(&picture, &bounds())).await.unwrap();

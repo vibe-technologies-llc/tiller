@@ -1,7 +1,7 @@
 use std::{
     ffi::OsString,
     io::ErrorKind,
-    path::Path,
+    os::fd::AsFd,
     process::{ExitStatus, Stdio},
     sync::Arc,
 };
@@ -21,7 +21,7 @@ use tokio::{
 use crate::{
     Bounds, CameraError, Programs,
     arguments::{to_film, to_turn},
-    child::{Start, start},
+    child::{Outlet, Start, start},
     choice::usual_threads,
     jpeg,
     programs::FFMPEG,
@@ -86,8 +86,14 @@ impl Film {
         })
     }
 
-    pub fn begin(&self, programs: &Programs, into: &Path) -> Result<Filming, CameraError> {
-        Filming::with(programs, to_film(self, into), Stdio::null())
+    pub fn begin(&self, programs: &Programs, into: impl AsFd) -> Result<Filming, CameraError> {
+        let outlet = Outlet::file(into.as_fd()).map_err(|source| CameraError::NotStarted {
+            program: FFMPEG,
+            source,
+        })?;
+        let arguments = to_film(self, outlet.address());
+
+        Filming::with(programs, arguments, Stdio::null(), vec![outlet])
     }
 }
 
@@ -136,6 +142,7 @@ impl Filming {
         programs: &Programs,
         arguments: Vec<OsString>,
         output: Stdio,
+        outlets: Vec<Outlet>,
     ) -> Result<Self, CameraError> {
         let mut child = start(Start {
             name: FFMPEG,
@@ -144,7 +151,7 @@ impl Filming {
             arguments,
             input: Stdio::piped(),
             output,
-            outlets: Vec::new(),
+            outlets,
         })?;
 
         let words = Arc::new(Words::default());
@@ -221,7 +228,7 @@ impl Programs {
             return Ok(picture);
         }
 
-        let mut turning = Filming::with(self, to_turn(turned), Stdio::piped())?;
+        let mut turning = Filming::with(self, to_turn(turned), Stdio::piped(), Vec::new())?;
         let mut done = Vec::new();
 
         let most = u64::try_from(bounds.picture_bytes).unwrap_or(u64::MAX);

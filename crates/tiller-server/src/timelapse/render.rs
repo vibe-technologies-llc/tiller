@@ -325,7 +325,7 @@ async fn film_with(
         })
         .await?;
 
-    let mut filming = film.begin(programs, &upload.path())?;
+    let mut filming = film.begin(programs, &upload)?;
     let mut last = first.clone();
     let mut done = 0;
 

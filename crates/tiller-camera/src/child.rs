@@ -2,7 +2,7 @@ use std::{
     ffi::OsString,
     fs::File,
     io::{self, ErrorKind, Write as _},
-    os::fd::{AsRawFd as _, OwnedFd},
+    os::fd::{AsRawFd as _, BorrowedFd, OwnedFd},
     path::Path,
     process::{ExitStatus, Stdio},
     time::Duration,
@@ -48,6 +48,15 @@ impl Outlet {
         };
 
         Ok((outlet, Receiver::from_owned_fd(read)?))
+    }
+
+    pub fn file(file: BorrowedFd<'_>) -> io::Result<Self> {
+        let written_by_the_child = file.try_clone_to_owned()?;
+
+        Ok(Self {
+            address: format!("/proc/self/fd/{}", written_by_the_child.as_raw_fd()),
+            written_by_the_child,
+        })
     }
 
     pub fn address(&self) -> &str {

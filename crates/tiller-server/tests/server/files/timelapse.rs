@@ -320,6 +320,16 @@ impl Filmed {
 
         timeout(PATIENCE, swept).await.unwrap();
     }
+
+    async fn wrote_late(&self) {
+        let wrote = async {
+            while !self.programs.path().join("wrote_late").exists() {
+                sleep(Duration::from_millis(5)).await;
+            }
+        };
+
+        timeout(PATIENCE, wrote).await.unwrap();
+    }
 }
 
 fn a_computer() -> Host {
@@ -1039,4 +1049,67 @@ async fn a_cancelled_print_gets_its_video_only_when_somebody_asks() {
     assert_eq!(kept["is_waiting_to_be_rendered"], false);
     assert_eq!(kept["frames"], 1);
     assert_eq!(filmed.asks(RENDER, json!({})).await["framecount"], "1");
+}
+
+#[tokio::test]
+async fn a_refused_frame_leaves_no_scratch_behind_even_when_ffmpeg_opens_late() {
+    let mut filmed = Filmed::turned_on(json!({"autorender": false, "duplicatelastframe": 0})).await;
+
+    filmed.prints_it_all().await;
+
+    let first_frame = filmed.printer.at("timelapse_frames/1/frame000001.jpg");
+    let mut padded = fs::read(&first_frame).unwrap();
+
+    padded.extend(vec![0; 256 * 1024]);
+    fs::write(&first_frame, padded).unwrap();
+
+    let videos_folder = filmed.printer.at("timelapse");
+
+    filmed.films("film_opens_late", videos_folder.to_str().unwrap());
+    filmed.films("film_lasts", "");
+
+    let request = filmed.client.send(RENDER, json!({})).await;
+    let pid = filmed.is_filming(1).await;
+
+    fs::remove_file(filmed.printer.at("timelapse_frames/1/frame000002.jpg")).unwrap();
+    filmed.films_as_always("film_lasts");
+
+    let refused = loop {
+        let mut message = filmed.client.receive().await;
+
+        if message["id"] == request {
+            break message["result"].take();
+        }
+
+        filmed.keep_if_it_is_an_event(message);
+    };
+
+    is_gone(pid).await;
+    filmed.wrote_late().await;
+
+    assert_eq!(refused["status"], "error");
+    assert_eq!(filmed.videos(), Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn a_print_that_begins_leaves_no_scratch_behind_even_when_ffmpeg_opens_late() {
+    let mut filmed = Filmed::turned_on(json!({"duplicatelastframe": 0})).await;
+
+    let videos_folder = filmed.printer.at("timelapse");
+
+    filmed.films("film_opens_late", videos_folder.to_str().unwrap());
+    filmed.films("film_lasts", "");
+    filmed.prints_it_all().await;
+
+    let pid = filmed.is_filming(1).await;
+
+    filmed.starts_to_print().await;
+
+    let skipped = filmed.hears_render("skipped").await;
+
+    is_gone(pid).await;
+    filmed.wrote_late().await;
+
+    assert!(skipped["msg"].as_str().unwrap().contains("a print began"));
+    assert_eq!(filmed.videos(), Vec::<String>::new());
 }

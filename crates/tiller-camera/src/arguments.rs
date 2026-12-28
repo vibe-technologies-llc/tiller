@@ -1,4 +1,4 @@
-use std::{ffi::OsString, fmt::Display, path::Path};
+use std::{ffi::OsString, fmt::Display};
 
 use tiller_protocol::calls::{
     cameras::{
@@ -112,7 +112,7 @@ pub fn to_try(encoding: &Encoding, size: FrameSize) -> Vec<OsString> {
     arguments.0
 }
 
-pub fn to_film(film: &Film, into: &Path) -> Vec<OsString> {
+pub fn to_film(film: &Film, into: &str) -> Vec<OsString> {
     let mut arguments = Arguments::default();
     let size = film.size;
 
@@ -146,8 +146,7 @@ pub fn to_film(film: &Film, into: &Path) -> Vec<OsString> {
         arguments.set("-threads:v", film.threads);
     }
 
-    arguments.add(["-movflags", "+faststart", "-f", "mp4", "-y"]);
-    arguments.add([into]);
+    arguments.add(["-movflags", "+faststart", "-f", "mp4", "-y", into]);
     arguments.0
 }
 

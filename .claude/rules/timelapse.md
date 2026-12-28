@@ -68,7 +68,9 @@ over. Names, shapes and events are those of the plugin `moonraker-timelapse`, wh
 
 - **Never during a print**, here or of another Klipper on this host (`safety.md`; one that cannot be asked holds it up). It begins `Limits::rest_before_a_render`
   after the last one, so that a queue's next print comes first.
-- **A print that begins ends it at once**: dropping the film kills ffmpeg and removes its scratch. It begins anew after that print, whose own video comes next.
+- **A print that begins ends it at once**: dropping the film kills ffmpeg and removes its scratch. `ffmpeg` writes through an inherited
+  descriptor of the scratch file (`/proc/self/fd/N`) rather than its path, so an exiting `ffmpeg` cannot create the scratch file anew
+  after it is removed, whether a print began or a frame was refused. It begins anew after that print, whose own video comes next.
 - **A restart costs nothing but time.** The frames are there and `is_wanted` is kept, so it begins again. One cut short by a restart
   `Limits::timelapse_cut_short` times waits to be asked for, or a render that brings the host down would do so for ever.
 - **What fails is told in words and offered**, frames and all: no ffmpeg, no room, no encoder. The next encoder is tried first, x264 last.
