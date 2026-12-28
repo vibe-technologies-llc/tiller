@@ -135,7 +135,7 @@ browser has every control someone in the native app has.
   17 shades are `tiller_theme::HEIGHTS`, which a test in each app compares.
 - **`BedShape::surface` and `FlatMap::draw` place everything** in the pixels they are given, the surface from the back to the front, with
   the side names, the two extremes and the point under the pointer. `Turn` and `Nudge` turn it, for a drag and the arrow keys alike. Patches overlap
-  by a hair, or the ground would shine through between them.
+  by a hair, or the ground would shine through between them. Extremes are placed first so a height is never dropped; side names move outward clear of the bed's hull and extremes, or are left out where no room remains.
 - **`MeshDeed` is all that can be done**, behind `Action::Mesh`. Measuring, loading, removing and unloading are refused during a
   print, saving is not, since it moves nothing and changes no height. Measuring homes first where an axis is not homed, and the
   question says so, with the number of points and whether the bed is warm.
