@@ -21,6 +21,11 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[S] Printer endpoints on a real Klipper.** Only the simulator has been tried. **Done when**, with the owner present,
   Mainsail and KlipperScreen run a print through `tillerd`, and
   "upload and print" prints from OrcaSlicer, PrusaSlicer and Cura.
+- **[S] What Klipper lacks, in Moonraker's own field.** Moonraker's `server.info` lists the sections Klipper has not loaded in
+  `missing_klippy_requirements`; ours says it only among the warnings (`printer_cfg.rs`). **Done when** `ServerInfo` has the field, filled from the same
+  look at Klipper's objects, and a client at `tillerd` reads what it would at Moonraker.
+- **[S] `GET /api/currentuser` for OctoPrint's clients.** Moonraker answers it like `/api/login`, and `octoprint_compat.rs` has no such route, so a client
+  that asks gets a 404. **Done when** it answers as Moonraker's does, with a test against its shape.
 
 - **[L] [deferred] Our own in place of Klipper.** Motion planning, heaters, the boards' protocol and G-code in Rust, behind
   the seam `.claude/rules/firmware.md` describes, so that a printer runs without Klipper. Deferred: nothing of it is begun, and no
@@ -53,8 +58,21 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   printer. **Done when**, with the owner present, a mesh, a park, a line and a blob work cleanly on a rectangular bed and on a
   delta, and a cold nozzle is refused, which batch mode cannot show.
 
+- **[M] Parking on pause and cancel without Mainsail's macros.** Setting Klipper up adds `[pause_resume]` and nothing more, so without `mainsail.cfg` a pause leaves
+  the hot nozzle on the part, and a cancel leaves it there with the heaters on. By the owner's ruling we ship macros of our own that lift, park and go back, and on a cancel switch the heaters off. They are offered
+  where nobody has defined `PAUSE`, `RESUME` or `CANCEL_PRINT`, never over somebody's own. **Done when** setting Klipper up offers them, `klipper-batch` shows the moves, and a macro already there is left alone.
+
 ## The apps
 
+- **[M] Leaving out one part of a running print.** `Action::ExcludeObject` has its question and its refusals in `tiller-client`, and the phones' boundary carries it
+  (`ShownPart`), but no app draws it: Mainsail does, and a single part that came loose costs the whole plate here. **Done when** the card of the print lists the parts of a labelled file, with the
+  one being printed and those left out, and each can be left out, on the website, the desktop app and both phones.
+- **[S] Filament sensors to look at.** `Printer::filament_sensors` feeds only the notice of an empty spool, so nobody sees whether a sensor is on or finds filament
+  before a print, nor can switch one off, as Mainsail offers. **Done when** both apps show each sensor's state and switch it with `SET_FILAMENT_SENSOR`.
+- **[M] Several files downloaded at once.** With several chosen, Files offers to queue, move and delete them, and a download of one only, though the server
+  has `server.files.zip`. **Done when** both apps download a selection as one archive and leave no archive behind on the printer.
+- **[L] [deferred] Other languages.** Every word is English and written into the code, mostly in `tiller-client`; Mainsail and Fluidd come in many languages. **Done when** the owner has taken it up
+  and it is broken down into entries, beginning with one language and the words of `tiller-client`.
 - **[S] A file dropped on Files in the desktop app's navigation.** Held there, a file from another program is told "Upload to G-codes", but letting go at once takes nothing; only holding until
   the page opens and dropping there does. On the website it uploads. **Done when** the desktop app uploads it too, with a test in `ui/shell/tests/dropping.rs`.
 - **[S] A real drop on the website.** A driven Firefox tells no `drop`, so drops were made as events sent to the elements. **Done when**, with the owner present, a file from a file manager and a row
@@ -219,8 +237,14 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   owner present, a copy of a printer's `printer_data` with its own Moonraker is brought over and Mainsail shows its history, settings and
   cameras as before.
 
+- **[S] Importing prints on the website and the phones.** The desktop app's History page brings a Moonraker's prints over through
+  `tiller.history.import`; `PrintImport` in `tiller-client` has the form and the words. **Done when** the website and both phones offer it too.
+
 ## Shipping
 
+- **[S] A guide to installing `tillerd` from its package.** The README tries it out of the source and `docs/desktop.md` covers the app alone. Nothing tells a new owner without Moonraker which
+  package a Pi takes, that `tillerd@<user>` has to be enabled, where its settings are, or what an upgrade, going back and removing do to them. **Done when** `docs/` has it for Debian, Ubuntu, Fedora
+  and Arch, linked from the README, and its commands were run in a clean container of each.
 - **[S] The container on a real host.** The switch has only met a pretend Moonraker and `systemctl`, under rootless Podman, and
   never Docker outside of CI. Nor has a camera been plugged into a computer while it ran, or a Pi's encoder been tried from it. **Done when**,
   with the owner present, a Raspberry Pi with Docker goes beside, instead and back, each across a reboot, with Mainsail and KlipperScreen
