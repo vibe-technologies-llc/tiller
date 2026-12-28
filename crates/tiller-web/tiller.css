@@ -798,6 +798,11 @@ a {
 .field-problem:empty {
   display: none;
 }
+
+.field-help {
+  color: var(--muted);
+  font-size: 13px;
+}
 .text-field {
   width: 100%;
   height: 38px;

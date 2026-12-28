@@ -1,17 +1,18 @@
 use std::ops::Range;
 
 use serde_json::{Value, json};
-use tiller_client::{AboutPrint, Action, Ending, LookedUp, SessionOptions};
+use tiller_client::{AboutPrint, Action, Ending, LookedUp, PrintImport, SessionOptions};
 use tiller_protocol::{Request, calls::server::ClientKind};
 
 use super::{
     about::follow_one,
+    importing::{Answer, ImportButton, ImportDesk},
     prices::PriceDesk,
     prints::{Search, ShownRows, find, follow_the_rows},
     statistics::follow_the_statistics,
     *,
 };
-use crate::{controls::Controls, link::Sent};
+use crate::{bench, controls::Controls, link::Sent};
 
 const START_PRINT: &str = "printer.print.start";
 const POST_ITEM: &str = "server.database.post_item";
@@ -355,4 +356,124 @@ fn prices_that_were_refused_stay_typed_and_those_that_were_kept_close_the_dialog
         bench.prices.get_value()["filament"],
         json!({"PLA": {"per_kilogram": 25.5}})
     );
+}
+
+const IMPORT: &str = "tiller.history.import";
+
+fn what_was_sent(bench: &bench::Bench) -> Vec<Value> {
+    bench
+        .answer_everything()
+        .into_iter()
+        .filter(|(method, _)| method == IMPORT)
+        .map(|(_, params)| params)
+        .collect()
+}
+
+#[test]
+fn an_import_without_an_address_says_so_and_with_one_tells_what_came() {
+    let mut bench = bench::Bench::beside_tillerd(json!({}));
+
+    bench.answers(
+        IMPORT,
+        json!({
+            "moonraker": "http://old.local:7125",
+            "new": 2,
+            "already_there": 1,
+            "recorded_by_both": 0,
+            "not_here_any_more": 0,
+            "not_over_yet": 0,
+            "left_out": []
+        }),
+    );
+
+    let desk = ImportDesk::new(bench.link);
+
+    desk.open();
+    desk.send();
+
+    assert_eq!(desk.problem().as_deref(), Some(PrintImport::NO_ADDRESS));
+    assert_eq!(what_was_sent(&bench), Vec::<Value>::new());
+
+    desk.change(|entered| entered.address = " old.local ".to_owned());
+    desk.change(|entered| entered.api_key = "a-key".to_owned());
+
+    assert_eq!(desk.problem(), None);
+
+    desk.send();
+
+    assert_eq!(desk.answer.get_untracked(), Answer::Waiting);
+
+    desk.send();
+
+    assert_eq!(
+        what_was_sent(&bench),
+        [json!({"from": "old.local", "api_key": "a-key"})]
+    );
+    assert_eq!(
+        desk.answer.get_untracked(),
+        Answer::Came(vec![
+            "2 prints came from http://old.local:7125.".to_owned(),
+            "1 already here.".to_owned(),
+        ])
+    );
+
+    desk.close();
+    desk.open();
+
+    assert_eq!(desk.answer.get_untracked(), Answer::NotAsked);
+    assert_eq!(desk.entered.get_untracked().unwrap().api_key, "");
+}
+
+#[test]
+fn an_import_that_was_refused_says_why_and_keeps_what_was_typed() {
+    let bench = bench::Bench::beside_tillerd(json!({}));
+    let desk = ImportDesk::new(bench.link);
+
+    desk.open();
+    desk.change(|entered| entered.address = "nobody.local".to_owned());
+    desk.send();
+
+    let frame = bench.link.change(Session::next_frame).unwrap();
+    let request: Request = serde_json::from_str(&frame).unwrap();
+
+    bench.hear(&json!({
+        "jsonrpc": "2.0",
+        "id": request.id,
+        "error": {"code": 400, "message": "nobody answers at nobody.local"}
+    }));
+
+    assert_eq!(
+        desk.problem().as_deref(),
+        Some("Nobody answers at nobody.local.")
+    );
+    assert_eq!(
+        desk.entered.get_untracked().unwrap().address,
+        "nobody.local"
+    );
+
+    desk.change(|entered| entered.address.push('x'));
+
+    assert_eq!(desk.problem(), None);
+}
+
+#[test]
+fn importing_prints_is_offered_beside_tillerd_and_not_at_a_stock_moonraker() {
+    let button = |server: &[&str]| {
+        let bench = bench::Bench::beside(
+            json!({
+                "klippy_connected": true,
+                "klippy_state": "ready",
+                "moonraker_version": "v0.9.3",
+                "components": server
+            }),
+            json!({}),
+        );
+
+        provide_context(bench.link);
+
+        view! { <ImportButton /> }.to_html()
+    };
+
+    assert!(button(&["history", "tiller"]).contains(PrintImport::OPEN));
+    assert!(!button(&["history"]).contains(PrintImport::OPEN));
 }

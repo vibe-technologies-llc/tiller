@@ -5,7 +5,7 @@ use tiller_client::{
     Day, FoundPrints, HistoryBlank, PrintOrder, PrintRow, PrintSearch, Span, Statistics,
 };
 
-use super::{HistoryView, NothingToShow, follow_the_news, now_and_east};
+use super::{HistoryView, NothingToShow, follow_the_news, importing::ImportButton, now_and_east};
 use crate::{
     browser::screen_pixels,
     link::{Link, expect_link},
@@ -254,6 +254,7 @@ fn Filters() -> impl IntoView {
                     }
                 />
             </Show>
+            <ImportButton />
         </div>
     }
 }

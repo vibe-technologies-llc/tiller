@@ -14,7 +14,7 @@ use tiller_client::{
     Session, SessionError, SessionOptions, SetupHint, SigningIn, Ticket, Topic, Units,
 };
 use tiller_protocol::{
-    Secret, WEBSOCKET_PATH,
+    Call, Secret, WEBSOCKET_PATH,
     calls::{
         access::GetOneShotToken,
         macros::SetupStep,
@@ -331,6 +331,13 @@ impl Link {
         })
         .map_err(|notice| self.toasts.show(notice))
         .ok()
+    }
+
+    pub fn ask<C: Call>(self, call: &C) -> Result<Ticket<C::Reply>, SessionError>
+    where
+        C::Reply: Send + Sync + 'static,
+    {
+        self.turn(|line| line.session.call(call))
     }
 
     pub fn ask_for_a_token(self) -> Option<Ticket<Secret>> {

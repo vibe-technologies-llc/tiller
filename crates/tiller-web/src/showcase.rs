@@ -189,6 +189,13 @@ fn Texts() -> impl IntoView {
                 problem="\"PLA \\\"red\\\"\" cannot be put into G-code".to_owned()
                 on_type=|_| {}
             />
+            <TextField
+                label="Secret, with help"
+                help="Only if the other program asks for a sign-in."
+                value="a-key"
+                on_type=|_| {}
+                is_secret=true
+            />
         </Card>
     }
 }

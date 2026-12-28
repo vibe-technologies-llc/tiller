@@ -8,6 +8,7 @@ pub fn TextField(
     #[prop(optional, into)] placeholder: String,
     #[prop(into)] value: Signal<String>,
     #[prop(optional, into)] problem: Signal<Option<String>>,
+    #[prop(optional, into)] help: Option<String>,
     #[prop(into)] on_type: Callback<String>,
     #[prop(optional, into)] on_enter: Option<Callback<()>>,
     #[prop(optional)] is_number: bool,
@@ -16,6 +17,11 @@ pub fn TextField(
 ) -> impl IntoView {
     let field_id = fresh_id("text");
     let problem_id = fresh_id("problem");
+    let help_id = help.is_some().then(|| fresh_id("help"));
+    let described_by = help_id.as_ref().map_or_else(
+        || problem_id.clone(),
+        |help_id| format!("{problem_id} {help_id}"),
+    );
 
     let take_key = move |event: KeyboardEvent| {
         if event.key() == "Enter"
@@ -41,7 +47,7 @@ pub fn TextField(
                 spellcheck="false"
                 placeholder=placeholder
                 aria-invalid=move || problem.read().is_some().then_some("true")
-                aria-describedby=problem_id.clone()
+                aria-describedby=described_by
                 prop:value=value
                 on:input=move |event| on_type.run(event_target_value(&event))
                 on:keydown=take_key
@@ -49,6 +55,7 @@ pub fn TextField(
             <p class="field-problem" id=problem_id aria-live="polite">
                 {problem}
             </p>
+            {help.map(|help| view! { <p class="field-help" id=help_id>{help}</p> })}
         </div>
     }
 }
