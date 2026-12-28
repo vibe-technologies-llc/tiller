@@ -93,6 +93,8 @@ private fun Print(job: ShownJob, line: Line) {
         job.cancel?.let { ActionButton(it, line.presses, Modifier.widthIn(min = 128.dp).weight(1f), look = Look.DANGER) }
     }
 
+    job.parts?.let { PrintParts(it, line.presses) }
+
     job.viewing?.let { path ->
         PressButton(
             job.viewLabel,

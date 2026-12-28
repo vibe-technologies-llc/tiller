@@ -193,7 +193,7 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
   write replaces the whole, and one still waiting is lost, which leads to the login again. A kept text that cannot be read, or
   is no sign-in, is forgotten.
 - **The dashboard is `dashboard()`**, two columns of cards in the owner's order, those with nothing to show left out, and its print is
-  `job()`, which has a `blank` for when there is none.
+  `job()`, which has a `blank` for when there is none and `ShownJob::parts` (`ShownParts`: heading, summary and `ShownPart` rows with state and spoken words) while a labelled print is running.
 - **`PrinterArea::Questions` says that a question on the screen may have changed**, when the check of a file has come in. An app that
   shows a provisional one asks `offer` for it again then, and once right after it put the question up: the answer often comes first.
 - **A camera's `still` is an address and how often to fetch it**, for an app that does not watch the camera, and for a watch that says

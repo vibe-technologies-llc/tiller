@@ -92,7 +92,7 @@ pub use self::{
     picture::{PrinterPictureArea, PrinterViewerColours, ShownViewerPicture},
     preset_form::{PrinterPresetText, ShownPresetForm, ShownPresetHeater},
     price_form::{ShownPriceField, ShownPriceForm},
-    print::{ShownPart, ShownPrint},
+    print::{ShownPart, ShownParts, ShownPrint},
     queue::{ShownQueue, ShownQueueDeed, ShownQueueHead, ShownQueued},
     receivers::{
         PrinterReceiverText, ShownCodePhone, ShownQrCode, ShownReceiver, ShownReceiverCode,

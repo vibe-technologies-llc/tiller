@@ -20,11 +20,20 @@ pub struct ShownPrint {
 }
 
 #[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct ShownParts {
+    pub heading: String,
+    pub summary: String,
+    pub rows: Vec<ShownPart>,
+}
+
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
 pub struct ShownPart {
     pub name: String,
     pub is_left_out: bool,
     pub is_current: bool,
+    pub state: Option<String>,
     pub leave_out: ShownButton,
+    pub spoken: String,
 }
 
 impl ShownPrint {
@@ -65,13 +74,33 @@ impl ShownPrint {
     }
 }
 
+impl ShownParts {
+    pub(crate) fn of(view: &View) -> Option<Self> {
+        PartList::of(view.printer()).map(|list| Self::from_list(view, list))
+    }
+
+    fn from_list(view: &View, list: PartList) -> Self {
+        Self {
+            heading: list.heading.to_owned(),
+            summary: list.summary,
+            rows: list
+                .rows
+                .into_iter()
+                .map(|row| ShownPart::of(view, row))
+                .collect(),
+        }
+    }
+}
+
 impl ShownPart {
     fn of(view: &View, row: PartRow) -> Self {
         Self {
             name: row.name,
             is_left_out: row.is_left_out,
             is_current: row.is_current,
+            state: row.state.map(str::to_owned),
             leave_out: view.button(row.leave_out),
+            spoken: row.spoken,
         }
     }
 }

@@ -65,6 +65,18 @@ fn asks(printer: &PrinterConnection, action: PrinterAction) -> ShownQuestion {
     }
 }
 
+fn a_labelled_print() -> String {
+    let moves = "G1 X200 E1 F300\nG1 X0 E1\n".repeat(25);
+
+    format!(
+        "EXCLUDE_OBJECT_DEFINE NAME=bracket_left CENTER=50,50 POLYGON=[[40,40],[60,40],[60,60],[40,60]]\n\
+         EXCLUDE_OBJECT_DEFINE NAME=bracket_right CENTER=150,50 POLYGON=[[140,40],[160,40],[160,60],[140,60]]\n\
+         G28\nM109 S200\nM83\n\
+         EXCLUDE_OBJECT_START NAME=bracket_left\n{moves}EXCLUDE_OBJECT_END NAME=bracket_left\n\
+         EXCLUDE_OBJECT_START NAME=bracket_right\n{moves}EXCLUDE_OBJECT_END NAME=bracket_right\n"
+    )
+}
+
 fn starts_to_print(bench: &Bench, phone: &Phone) {
     let start = PrinterAction::Start {
         file: FILE.to_owned(),
@@ -370,4 +382,101 @@ fn everything_that_can_be_moved_or_switched_is_shown_with_a_name_and_a_button() 
     });
 
     assert_eq!(bench.reported("fan", "speed"), 0.5);
+}
+
+#[test]
+fn a_labelled_print_lists_its_parts_and_leaves_one_out_after_the_yes() {
+    let bench = Bench::start();
+
+    bench.write_gcode(FILE, &a_labelled_print());
+
+    let phone = Phone::connected(&bench);
+    let printer = &phone.printer;
+
+    starts_to_print(&bench, &phone);
+    phone.sees_in_time(&bench, "the labelled parts", |printer| {
+        printer
+            .job()
+            .job
+            .and_then(|job| job.parts)
+            .is_some_and(|parts| parts.rows.first().is_some_and(|row| row.is_current))
+    });
+
+    let parts = printer.job().job.unwrap().parts.unwrap();
+    let [first, second] = &parts.rows[..] else {
+        panic!("expected two parts, got {:?}", parts.rows);
+    };
+
+    assert_eq!(parts.heading, "Parts");
+    assert_eq!(parts.summary, "2 parts");
+    assert_eq!(first.name, "BRACKET_LEFT");
+    assert!(first.is_current);
+    assert!(!first.is_left_out);
+    assert_eq!(first.state.as_deref(), Some("Printing now"));
+    assert_eq!(first.leave_out.label, "Leave out");
+    assert_eq!(first.spoken, "Leave out BRACKET_LEFT");
+    assert_eq!(
+        first.leave_out.action,
+        PrinterAction::LeaveOut {
+            part: "BRACKET_LEFT".to_owned(),
+        }
+    );
+    assert_eq!(second.name, "BRACKET_RIGHT");
+    assert!(!second.is_current);
+    assert!(!second.is_left_out);
+    assert_eq!(second.state, None);
+    assert_eq!(second.spoken, "Leave out BRACKET_RIGHT");
+
+    let leave_out = second.leave_out.action.clone();
+    let question = asks(printer, leave_out.clone());
+
+    assert_eq!(question.title, "Leave out BRACKET_RIGHT?");
+    assert!(
+        !bench
+            .klipper
+            .scripts()
+            .iter()
+            .any(|script| script.contains("EXCLUDE_OBJECT"))
+    );
+    assert_eq!(
+        printer.press(leave_out, Some(question)).unwrap(),
+        Pressed::Sent
+    );
+
+    bench.klipper_hears("EXCLUDE_OBJECT NAME=BRACKET_RIGHT");
+    phone.sees_in_time(&bench, "the part left out", |printer| {
+        printer
+            .job()
+            .job
+            .and_then(|job| job.parts)
+            .is_some_and(|parts| {
+                parts
+                    .rows
+                    .iter()
+                    .any(|row| row.name == "BRACKET_RIGHT" && row.is_left_out)
+            })
+    });
+
+    let updated = printer.job().job.unwrap().parts.unwrap();
+
+    assert_eq!(updated.summary, "2 parts, 1 left out");
+    assert!(updated.rows[1].is_left_out);
+    assert_eq!(updated.rows[1].state.as_deref(), Some("Left out"));
+}
+
+#[test]
+fn a_print_without_labels_has_no_parts() {
+    let bench = Bench::start();
+
+    bench.write_gcode(FILE, &a_long_print());
+
+    let phone = Phone::connected(&bench);
+    let printer = &phone.printer;
+
+    starts_to_print(&bench, &phone);
+    phone.sees_in_time(&bench, "progress without labels", |printer| {
+        printer.job().job.is_some_and(|job| job.fraction > 0.02)
+    });
+
+    assert_eq!(printer.job().job.unwrap().parts, None);
 }

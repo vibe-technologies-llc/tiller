@@ -2,6 +2,7 @@ use tiller_client::{Action, Blank, FileDeed, JobCard};
 
 use super::{
     common::{ShownBlank, ShownFact},
+    print::ShownParts,
     temperatures::ShownTemperatures,
 };
 use crate::{ShownButton, ShownTone, connection::View};
@@ -30,6 +31,7 @@ pub struct ShownJob {
     pub cancel: Option<ShownButton>,
     pub stop: ShownButton,
     pub afterwards: Option<ShownAfterwards>,
+    pub parts: Option<ShownParts>,
     pub viewing: Option<String>,
     pub view_label: String,
     pub is_under_way: bool,
@@ -78,6 +80,7 @@ impl ShownJob {
                 words: afterwards.words,
                 call_off: view.deed(&afterwards.deed),
             }),
+            parts: ShownParts::of(view),
             viewing: card.viewing.map(|path| path.to_string()),
             view_label: FileDeed::View.label().to_owned(),
             is_under_way: card.can_end,
