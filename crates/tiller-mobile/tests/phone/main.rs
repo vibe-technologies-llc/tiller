@@ -1,6 +1,7 @@
 #![cfg(target_os = "linux")]
 
 mod authority;
+mod away;
 mod bench;
 mod camera_watch;
 mod cameras;

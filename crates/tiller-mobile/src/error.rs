@@ -1,7 +1,7 @@
 use std::io;
 
 use thiserror::Error;
-use tiller_client::{SigningIn, format::sentence};
+use tiller_client::{CloudflareError, SigningIn, format::sentence};
 use tiller_link::{AuthorityError, LinkError};
 
 #[derive(Debug, Error, uniffi::Error)]
@@ -17,6 +17,8 @@ pub enum MobileError {
     UnfitAuthority(#[source] AuthorityError),
     #[error("{}", sentence(&.0.to_string()))]
     LinkNotStarted(#[source] LinkError),
+    #[error("{}", sentence(&.0.to_string()))]
+    Cloudflare(#[from] CloudflareError),
     #[error("This phone could not start another thread.")]
     ThreadNotStarted(#[source] io::Error),
     #[error("This is not a number.")]

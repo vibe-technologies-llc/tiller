@@ -33,6 +33,7 @@ struct Picture {
     likeness: Option<Likeness>,
     sign_in: ShownSignIn,
     credential: Option<String>,
+    pass: Option<String>,
     pages: Vec<(PrinterArea, Mark)>,
     offered: Vec<Page>,
     pictures: u64,
@@ -78,13 +79,22 @@ fn tell(core: &Arc<Core>, listener: &dyn PrinterListener) {
         let notices = core.notices();
         let likeness = core.likeness();
         let credential = core.credential().and_then(|kept| kept.to_be_kept());
-        let is_protected = core.address.is_protected_on_the_way();
+        let pass = core.pass().and_then(|kept| kept.to_be_kept());
+        let is_protected = core.active_address().is_protected_on_the_way();
         let viewer = core.follow_the_viewer();
         let pictures = core.painter.changes();
 
         let (mut picture, until_counted) = core.look(|view| {
             (
-                Picture::of(view, notices, likeness, credential, is_protected, viewer),
+                Picture::of(
+                    view,
+                    notices,
+                    likeness,
+                    credential,
+                    pass,
+                    is_protected,
+                    viewer,
+                ),
                 is_counting(view).then_some(A_COUNTDOWNS_STEP),
             )
         });
@@ -116,6 +126,7 @@ impl Picture {
         notices: Vec<ShownNotice>,
         likeness: Option<Likeness>,
         credential: Option<String>,
+        pass: Option<String>,
         is_protected: bool,
         viewer: u64,
     ) -> Self {
@@ -133,6 +144,7 @@ impl Picture {
             likeness,
             sign_in: ShownSignIn::of(view, is_protected),
             credential,
+            pass,
             pages: marks(view, viewer),
             offered: offered_pages(view.session),
             pictures: 0,
@@ -201,6 +213,10 @@ impl Picture {
             (
                 PrinterArea::Credential,
                 differs(|one, other| one.credential == other.credential),
+            ),
+            (
+                PrinterArea::Pass,
+                differs(|one, other| one.pass == other.pass),
             ),
         ]
         .into_iter()

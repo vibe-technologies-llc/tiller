@@ -105,7 +105,7 @@ pub use self::{
     },
     sign_in::{KeptSignInWords, ShownSignIn, kept_sign_in_words},
     spools::{ShownSpool, ShownSpoolCard, ShownSpoolChoice, ShownSpoolChoices},
-    standing::{ShownBanner, ShownStanding},
+    standing::{PrinterPlace, ShownBanner, ShownOfferedWay, ShownPlace, ShownStanding},
     statistics::{
         PrinterSpan, ShownAboutPrint, ShownBar, ShownChartBars, ShownFigure, ShownPrintDetails,
         ShownRanked, ShownRanking, ShownStatistics,

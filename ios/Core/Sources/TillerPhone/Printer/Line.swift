@@ -37,7 +37,9 @@ public final class Line {
         let printer = try PrinterConnection(
             name: saved.name,
             address: saved.address,
+            away: nil,
             credential: credential,
+            pass: nil,
             likeness: saved.likeness,
             listener: handOver
         )

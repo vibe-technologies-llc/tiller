@@ -85,7 +85,9 @@ fn a_printer_that_asks_for_a_login_is_followed_by_name_and_password() {
     let next = PrinterConnection::new(
         "Shed".to_owned(),
         printer.address(),
+        None,
         Some(PrinterCredential::from_what_was_kept(kept).unwrap()),
+        None,
         None,
         Box::new(crate::bench::Deaf),
     )
@@ -508,6 +510,8 @@ fn a_closing_connection_ends_the_wait_for_a_picture_address_at_once() {
         printer: PrinterConnection::new(
             "Shed".to_owned(),
             address.to_string(),
+            None,
+            None,
             None,
             None,
             Box::new(Telling::new(tell)),

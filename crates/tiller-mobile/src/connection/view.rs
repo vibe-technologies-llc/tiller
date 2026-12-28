@@ -1,7 +1,7 @@
 use std::time::Duration;
 
-use tiller_client::{Action, Deed, Dial, Printer, Session};
-use tiller_link::Standing;
+use tiller_client::{Action, CloudflarePass, Deed, Dial, Printer, Session};
+use tiller_link::{Address, Standing};
 
 use super::{desk::Desk, wishes::Wishes};
 use crate::{PrinterControl, ShownButton, ShownDial, ShownScale, zone::Zone};
@@ -10,6 +10,9 @@ pub struct View<'a> {
     pub session: &'a Session,
     pub standing: &'a Standing,
     pub name: &'a str,
+    pub address: &'a Address,
+    pub has_away: bool,
+    pub pass: Option<&'a CloudflarePass>,
     pub now: Duration,
     pub desk: &'a Desk,
     pub wishes: &'a Wishes,

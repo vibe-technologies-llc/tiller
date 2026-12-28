@@ -219,6 +219,7 @@ class Showing(private val printer: PrinterConnectionInterface) {
 
             PrinterArea.LIKENESS,
             PrinterArea.CREDENTIAL,
+            PrinterArea.PASS,
             PrinterArea.QUESTIONS -> Unit
         }
     }

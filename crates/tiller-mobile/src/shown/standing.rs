@@ -1,7 +1,30 @@
-use tiller_client::{Action, Icon, Stranger, Summary, Tone, Trouble, format::sentence};
+use tiller_client::{
+    Action, CloudflareSignIn, Icon, Place, Stranger, Summary, Tone, Trouble, format::sentence,
+};
 use tiller_link::{LinkError, Standing};
 
 use crate::{ShownButton, ShownOffer, ShownTone, connection::View};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum PrinterPlace {
+    Home,
+    Away,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct ShownPlace {
+    pub place: PrinterPlace,
+    pub label: String,
+    pub words: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct ShownOfferedWay {
+    pub address: String,
+    pub words: String,
+    pub take_it: String,
+    pub decline_it: String,
+}
 
 #[derive(Clone, Debug, PartialEq, uniffi::Record)]
 pub struct ShownStanding {
@@ -10,6 +33,9 @@ pub struct ShownStanding {
     pub headline: String,
     pub words: String,
     pub is_old: bool,
+    pub place: Option<ShownPlace>,
+    pub offered_away: Option<ShownOfferedWay>,
+    pub pass_warning: Option<String>,
     pub banner: Option<ShownBanner>,
     pub emergency_stop: ShownOffer,
 }
@@ -25,12 +51,49 @@ pub struct ShownBanner {
     pub remedies: Vec<ShownButton>,
     pub try_now: Option<ShownOffer>,
     pub same_printer: Option<ShownOffer>,
+    pub sign_in_at_cloudflare: Option<String>,
+}
+
+impl From<Place> for PrinterPlace {
+    fn from(place: Place) -> Self {
+        match place {
+            Place::Home => Self::Home,
+            Place::Away => Self::Away,
+        }
+    }
+}
+
+impl ShownPlace {
+    fn of(place: Place) -> Self {
+        Self {
+            place: place.into(),
+            label: place.label().to_owned(),
+            words: place.sentence().to_owned(),
+        }
+    }
 }
 
 impl ShownStanding {
     pub(crate) fn of(view: &View) -> Self {
         let stop = Action::EmergencyStop;
         let summary = view.session.summary();
+        let place = view.standing.place();
+        let offered_away = (!view.has_away)
+            .then(|| {
+                let ways = view.session.ways();
+                let away = ways.away.as_deref()?;
+
+                (!ways.leads_away(view.address.host())).then(|| ShownOfferedWay {
+                    address: away.to_owned(),
+                    words: Place::Away.offer(away),
+                    take_it: Place::TAKE_IT.to_owned(),
+                    decline_it: Place::DECLINE_IT.to_owned(),
+                })
+            })
+            .flatten();
+        let pass_warning = (place == Some(Place::Away))
+            .then(|| view.pass.and_then(|pass| pass.warning(view.now)))
+            .flatten();
 
         Self {
             title: view.session.title(view.name),
@@ -38,6 +101,9 @@ impl ShownStanding {
             headline: summary.headline.to_owned(),
             words: summary.words,
             is_old: view.is_old(),
+            place: place.map(ShownPlace::of),
+            offered_away,
+            pass_warning,
             banner: ShownBanner::of(view),
             emergency_stop: ShownOffer::of(stop.label(), &view.session.offer(&stop)),
         }
@@ -62,6 +128,7 @@ impl ShownBanner {
             remedies: Vec::new(),
             try_now: None,
             same_printer: None,
+            sign_in_at_cloudflare: None,
         };
         let age = view
             .old_since()
@@ -80,6 +147,7 @@ impl ShownBanner {
                 explanation: Some(why_nobody_answers(view)),
                 age,
                 try_now: Some(try_now(view.standing)),
+                sign_in_at_cloudflare: sign_in_at_cloudflare(view.standing),
                 ..bare
             },
 
@@ -122,15 +190,26 @@ impl ShownBanner {
                 refused: None,
                 question: None,
             }),
+            sign_in_at_cloudflare: sign_in_at_cloudflare(view.standing),
         })
     }
 }
 
-fn why_nobody_answers(view: &View) -> String {
-    let problem = view
-        .standing
+fn sign_in_at_cloudflare(standing: &Standing) -> Option<String> {
+    standing
         .problem()
-        .map_or_default(|problem| sentence(&problem.to_string()));
+        .is_some_and(LinkError::is_answered_by_signing_in)
+        .then(|| CloudflareSignIn::SIGN_IN.to_owned())
+}
+
+fn why_nobody_answers(view: &View) -> String {
+    let problem = view.standing.problem().map_or_default(|problem| {
+        if problem.only_a_sign_in_is_missing() {
+            CloudflareSignIn::WANTED.to_owned()
+        } else {
+            sentence(&problem.to_string())
+        }
+    });
 
     format!("{problem} {}", next_attempt(view))
 }

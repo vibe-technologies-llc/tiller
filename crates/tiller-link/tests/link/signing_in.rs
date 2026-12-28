@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use tiller_client::{CloudflareError, CloudflarePass, GoodFor};
-use tiller_link::{LinkError, SignIn};
+use tiller_link::{LinkError, SignIn, WayBack};
 use tokio::{
     io::{AsyncReadExt as _, AsyncWriteExt as _},
     net::TcpStream,
@@ -129,7 +129,7 @@ async fn an_answer_that_comes_too_late_finds_nobody() {
     let access = PretendAccess::start().await;
     let lasts = Duration::from_millis(100);
 
-    let sign_in = SignIn::start(access.address(), lasts).unwrap();
+    let sign_in = SignIn::start(access.address(), WayBack::Loopback, lasts).unwrap();
     let page = sign_in.page().await.unwrap();
     let back = access.somebody_signs_in(&page);
     let ended = finish(sign_in).await;
@@ -193,7 +193,12 @@ async fn whoever_does_not_let_tiller_in_is_told_so() {
 
 #[tokio::test]
 async fn nobody_signs_in_over_an_address_others_can_read_along() {
-    let sign_in = SignIn::start("http://voron.local".parse().unwrap(), SignIn::LASTS).unwrap();
+    let sign_in = SignIn::start(
+        "http://voron.local".parse().unwrap(),
+        WayBack::Loopback,
+        SignIn::LASTS,
+    )
+    .unwrap();
 
     assert_eq!(sign_in.page().await, None);
     assert!(matches!(
@@ -222,4 +227,71 @@ async fn a_sign_in_that_is_dropped_waits_for_no_browser() {
     })
     .await
     .unwrap();
+}
+
+#[tokio::test]
+async fn an_apps_own_link_grants_a_pass_and_refuses_wrong_or_second_callbacks() {
+    let access = PretendAccess::start().await;
+    let app_link = "tiller.phone://signed-in";
+
+    let sign_in = access.sign_in_by_app_link(app_link);
+
+    let page = sign_in.page().await.unwrap();
+    let back = access.somebody_signs_in(&page);
+    let (before_the_state, _) = back.split_once("&state=").unwrap();
+
+    assert!(back.starts_with(app_link));
+    assert_eq!(
+        sign_in.answer(&format!("{before_the_state}&state=wrong")),
+        Err(CloudflareError::AnotherSignIn)
+    );
+    assert_eq!(
+        sign_in.answer(&back.replace(app_link, "other.app://signed-in")),
+        Err(CloudflareError::AnotherSignIn)
+    );
+
+    sign_in.answer(&back).unwrap();
+
+    assert_eq!(sign_in.answer(&back), Err(CloudflareError::AlreadyAnswered));
+
+    let pass = finish(sign_in).await.unwrap();
+    let token = access.set(|state| state.good_token.clone());
+
+    assert_eq!(pass.token().reveal(), token);
+    assert!(pass.is_renewable());
+}
+
+#[tokio::test]
+async fn an_apps_callback_that_arrives_too_late_is_refused() {
+    let access = PretendAccess::start().await;
+    let lasts = Duration::from_millis(80);
+    let app_link = "tiller.phone://signed-in";
+
+    let sign_in = SignIn::start(
+        access.address(),
+        WayBack::AppLink(app_link.to_owned()),
+        lasts,
+    )
+    .unwrap();
+
+    let page = sign_in.page().await.unwrap();
+    let back = access.somebody_signs_in(&page);
+
+    timeout(PATIENCE, async {
+        while sign_in.answer("not-the-right-link") != Err(CloudflareError::NobodyCame(lasts)) {
+            sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .unwrap();
+
+    assert_eq!(
+        sign_in.answer(&back),
+        Err(CloudflareError::NobodyCame(lasts))
+    );
+
+    assert!(matches!(
+        finish(sign_in).await,
+        Err(LinkError::Cloudflare(CloudflareError::NobodyCame(waited))) if waited == lasts
+    ));
 }

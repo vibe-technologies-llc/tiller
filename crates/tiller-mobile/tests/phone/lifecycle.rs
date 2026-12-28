@@ -99,8 +99,15 @@ fn threads_of_ours() -> usize {
 #[test]
 fn what_cannot_be_an_address_is_a_typed_error_that_repeats_no_password() {
     for typed in ["", "https://owner:hunter2@voron", "ftp://voron"] {
-        let made =
-            PrinterConnection::new(String::new(), typed.to_owned(), None, None, Box::new(Deaf));
+        let made = PrinterConnection::new(
+            String::new(),
+            typed.to_owned(),
+            None,
+            None,
+            None,
+            None,
+            Box::new(Deaf),
+        );
 
         let Err(problem) = made else {
             panic!("{typed:?} was taken");
@@ -116,6 +123,8 @@ fn a_printer_without_a_name_goes_by_its_address() {
     let printer = PrinterConnection::new(
         " ".to_owned(),
         "voron.local".to_owned(),
+        None,
+        None,
         None,
         None,
         Box::new(Deaf),
@@ -183,6 +192,8 @@ fn a_likeness_is_told_once_the_printer_is_met_and_one_that_cannot_be_read_is_an_
     let made = PrinterConnection::new(
         String::new(),
         "voron.local".to_owned(),
+        None,
+        None,
         None,
         Some("voron".to_owned()),
         Box::new(Deaf),

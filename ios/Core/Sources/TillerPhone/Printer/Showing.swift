@@ -174,7 +174,7 @@ public final class Showing {
 
         case .users: users = printer.users()
 
-        case .likeness, .credential, .questions, .viewer, .picture:
+        case .likeness, .credential, .pass, .questions, .viewer, .picture:
             break
         }
     }

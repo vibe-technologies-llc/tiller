@@ -121,6 +121,38 @@ fn only_an_answer_to_this_very_sign_in_counts() {
 }
 
 #[test]
+fn an_apps_own_link_has_to_match_before_its_query_counts() {
+    let app_link = "tiller.phone://signed-in";
+    let errand = Errand::new(
+        entrance(),
+        "client-1".to_owned(),
+        "https://printer.example.com".to_owned(),
+        app_link.to_owned(),
+        [[1; 32], [2; 32]],
+    );
+    let ours = read_back(&errand.page(), "state");
+
+    for wrong in [
+        app_link.to_owned(),
+        format!("other.app://signed-in?code=c&state={ours}"),
+        format!("{app_link}/extra?code=c&state={ours}"),
+        format!("{app_link}?code=c&state=guess"),
+    ] {
+        assert_eq!(
+            errand.is_answered_by_link(&wrong).err(),
+            Some(CloudflareError::AnotherSignIn),
+            "{wrong}"
+        );
+    }
+
+    let code = errand
+        .is_answered_by_link(&format!("{app_link}?code=c%2F1&state={ours}#fragment"))
+        .unwrap();
+
+    assert_eq!(code.reveal(), "c/1");
+}
+
+#[test]
 fn a_pass_is_renewed_before_it_ends_and_keeps_what_the_answer_leaves_out() {
     let first = pass(&json!({
         "access_token": "oauth:one", "token_type": "Bearer", "expires_in": 3600,

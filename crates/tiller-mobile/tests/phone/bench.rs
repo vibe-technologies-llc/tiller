@@ -61,6 +61,7 @@ pub struct Kind {
     pub services_at: Option<SocketAddr>,
     pub ffmpeg: Option<Ffmpeg>,
     pub longest_extrusion: Option<f64>,
+    pub cloudflare_host: Option<&'static str>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -212,7 +213,9 @@ impl Bench {
         let printer = PrinterConnection::new(
             "Shed".to_owned(),
             self.address.to_string(),
+            None,
             Some(credential),
+            None,
             None,
             Box::new(Telling(tell)),
         )
@@ -233,6 +236,8 @@ impl Bench {
         PrinterConnection::new(
             "Shed".to_owned(),
             self.address.to_string(),
+            None,
+            None,
             None,
             likeness,
             listener,
@@ -421,6 +426,17 @@ impl Server {
             config
                 .power
                 .insert("plug".to_owned(), serde_json::from_value(plug).unwrap());
+        }
+
+        if let Some(host) = kind.cloudflare_host {
+            config.cloudflare = Some(
+                serde_json::from_value(json!({
+                    "team": "workshop",
+                    "audience": "aud1",
+                    "host": host,
+                }))
+                .unwrap(),
+            );
         }
 
         let mut limits = Limits::default();

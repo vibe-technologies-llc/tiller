@@ -5,7 +5,7 @@ use tiller_client::{
     ReceiverForm, ReceiverRow, Session, ShownThemes, SigningWay, Span, SpoolPicker, ThemeForm,
     ThemeRow, Unfilled,
 };
-use tiller_link::{Address, Link};
+use tiller_link::Link;
 
 use super::{
     PrinterConnection,
@@ -73,8 +73,7 @@ impl PrinterConnection {
     }
 
     pub fn signing_in(&self) -> ShownSignIn {
-        let address: &Address = &self.core.address;
-        let is_protected = address.is_protected_on_the_way();
+        let is_protected = self.core.active_address().is_protected_on_the_way();
 
         self.core.look(|view| ShownSignIn::of(view, is_protected))
     }
@@ -306,7 +305,7 @@ impl PrinterConnection {
     }
 
     pub fn users(&self) -> Option<ShownUsers> {
-        let is_protected = self.core.address.is_protected_on_the_way();
+        let is_protected = self.core.active_address().is_protected_on_the_way();
 
         self.core.look(|view| ShownUsers::of(view, is_protected))
     }

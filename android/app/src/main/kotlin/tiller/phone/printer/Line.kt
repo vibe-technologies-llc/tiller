@@ -56,7 +56,9 @@ class Line(
         PrinterConnection(
             saved.name,
             saved.address,
+            null,
             credential,
+            null,
             saved.likeness,
             handOver,
         )

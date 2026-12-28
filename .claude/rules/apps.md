@@ -622,7 +622,8 @@ A printer has one address at home and may have one more outside, behind Cloudfla
 - **Home first, for `Timing::home_alone`**, then both side by side; the first that opens is taken, and the other attempt dropped
   before anything of the session went over it. Never are two connections in use. `NowhereFound` keeps both reasons.
 - **Away, `Roads::home_again` looks for home** with a wait that grows, at once after `check_now`, a change of this
-  device's own addresses or a sleep. `surroundings.rs` sees the last two without sending anything.
+  device's own addresses or a sleep. `surroundings.rs` sees the last two without sending anything; on a phone `Link::network_changed`
+  tells the same when the system reports a network change.
 - **Changing over is a reconnect to the session.** The writer does it, between two frames and with nothing left unsent, so what
   was written went the old way, what waits for an answer is told lost, and nothing goes twice. An emergency stop is
   written to whichever connection stands, before the change is looked at.
@@ -657,12 +658,16 @@ A printer has one address at home and may have one more outside, behind Cloudfla
 # Signing in to Cloudflare
 
 - **Managed OAuth of Cloudflare Access**, which the owner turns on: `Entrance` says where, the app registers itself, the
-  system's browser shows Cloudflare's page, and the answer comes to `landing.rs` on 127.0.0.1. The words and the
-  checks are `CloudflareSignIn` and `Errand` in `tiller-client`, for the phones too; `SignIn` in `tiller-link` does the errand.
+  system's browser shows Cloudflare's page, and the answer comes back by `WayBack`: `Loopback` on 127.0.0.1 (`landing.rs`,
+  desktop) or `AppLink` (the phone's own scheme, handed to `SignIn::answer`). The words and the checks are
+  `CloudflareSignIn` and `Errand` in `tiller-client`, for the phones too; `SignIn` in `tiller-link` does the errand, and
+  `SignIn::cancel` or dropping it ends its thread.
 - **No page of `tillerd` hands over the token.** It would pass through a browser, where a script or another tab may read it, it could
   not be renewed, and browsers stand between an https page and a program on the loopback address.
 - **What a hostile page or program can do**: with a wrong `state`, a second answer, one too late, another `Host` or anything
-  that is not a window being opened, nothing. A code it stole is worth nothing without the PKCE verifier. Every endpoint has to be
+  that is not a window being opened, nothing. A callback to `AppLink` with a wrong `state` or link is refused with
+  `CloudflareError::AnotherSignIn` without ending the sign-in, a second one with `CloudflareError::AlreadyAnswered`, and one too
+  late with `CloudflareError::NobodyCame`. A code it stole is worth nothing without the PKCE verifier. Every endpoint has to be
   https, or plain http on the loopback address.
 - **`CloudflarePass` is the token, its end and what renews it**. It prints as nothing, goes to the secret store by
   `to_be_kept`, and travels only to the address outside and only protected; the renewal goes to the token endpoint alone.

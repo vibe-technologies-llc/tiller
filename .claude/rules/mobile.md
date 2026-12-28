@@ -240,6 +240,20 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
   that keeps the other channels of the whole chain. `leds` is what each one glows, `None` for a dark one.
 - **`PrinterCredential` is opaque.** It goes in and is never read back. `NotAnAddress` does not repeat what was typed,
   which may hold a password.
+- **Home and away cross in the same connection.** `PrinterConnection::new` takes an optional `away` address and a kept
+  `PrinterPass` beside the address at home. `PrinterPass` is opaque, prints nothing with `Debug`, and moves to and from the
+  secret store with `to_be_kept` and `from_what_was_kept`. `PrinterArea::Pass` tells when a pass was renewed or is over, and
+  `pass_to_be_kept` gives the text for the secret store alone (`None` once it is over); `take_pass` hands in a new pass or
+  forgets it. `ShownStanding` carries `place` (`Home` or `Away`), `offered_away` when an away address was learned at home and
+  none is known yet, and `pass_warning`; `ShownBanner::sign_in_at_cloudflare` asks for a sign-in when needed, all in
+  `tiller-client`'s words. `network_changed` tells the link when the system reports a network change, leading home without
+  waiting for the timer.
+- **Signing in to Cloudflare crosses as `PrinterCloudflareSignIn`.** `start` takes the away address, the app's own callback
+  link (whose scheme is set at build time, never fixed in Rust) and a `CloudflareSignInListener`, and returns without blocking.
+  Its watcher thread (`tiller-cloudflare`, beside `tiller-sign-in`) tells `open_page`, then `signed_in` with a `PrinterPass` or
+  `failed` with a finished sentence. `answer` validates and hands in the callback URL without blocking, refusing a wrong `state`,
+  a second callback or one too late in `CloudflareError`'s words; `cancel` and dropping the object end both threads without
+  blocking.
 - **`likeness` is a text the app keeps beside the address** and hands to the next `PrinterConnection`, told by `PrinterArea::Likeness`. Keep the whole JSON, including the optional `public_key`. Without it
   a stranger at the address would be shown the key (`apps.md`, "At home and away"). `ShownBanner::same_printer` is there when one
   answers, and `it_is_the_same_printer` is its press.

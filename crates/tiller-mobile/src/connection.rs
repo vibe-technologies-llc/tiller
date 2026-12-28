@@ -4,6 +4,7 @@ mod camera_desk;
 mod camera_watch;
 mod carrying;
 mod clock;
+mod cloudflare;
 mod command_desk;
 mod core;
 mod desk;
@@ -37,16 +38,17 @@ use tiller_protocol::calls::server::ClientKind;
 use self::core::Core;
 pub use self::{
     api_key::PrinterApiKey, camera_desk::PrinterCameraForm, camera_watch::PrinterCameraWatch,
-    command_desk::PrinterCommandLine, painter::PictureWish, preset_desk::PrinterPresetForm,
-    price_desk::PrinterPriceForm, receiver_desk::PrinterReceiverForm,
-    test_desk::PrinterOwnTestForm, theme_desk::PrinterThemeForm, transfers::PrinterTransfers,
-    user_desk::PrinterUsersForm, view::View, viewer_load::ViewerLoad,
+    cloudflare::PrinterCloudflareSignIn, command_desk::PrinterCommandLine, painter::PictureWish,
+    preset_desk::PrinterPresetForm, price_desk::PrinterPriceForm,
+    receiver_desk::PrinterReceiverForm, test_desk::PrinterOwnTestForm,
+    theme_desk::PrinterThemeForm, transfers::PrinterTransfers, user_desk::PrinterUsersForm,
+    view::View, viewer_load::ViewerLoad,
 };
 use crate::{
     MobileError, Pressed, PrinterAction, PrinterConsoleFilter, PrinterCredential, PrinterListener,
-    PrinterMacroField, ShownAddress, ShownChosenStride, ShownConsole, ShownDashboard, ShownJobCard,
-    ShownMacro, ShownMacroRun, ShownMovement, ShownNotice, ShownOffer, ShownOutputs, ShownPrint,
-    ShownQuestion, ShownStanding, ShownTemperatures, StrideKind,
+    PrinterMacroField, PrinterPass, ShownAddress, ShownChosenStride, ShownConsole, ShownDashboard,
+    ShownJobCard, ShownMacro, ShownMacroRun, ShownMovement, ShownNotice, ShownOffer, ShownOutputs,
+    ShownPrint, ShownQuestion, ShownStanding, ShownTemperatures, StrideKind,
 };
 
 const CLIENT_NAME: &str = "tiller";
@@ -124,11 +126,19 @@ impl PrinterConnection {
     pub fn new(
         name: String,
         address: String,
+        away: Option<String>,
         credential: Option<Arc<PrinterCredential>>,
+        pass: Option<Arc<PrinterPass>>,
         likeness: Option<String>,
         listener: Box<dyn PrinterListener>,
     ) -> Result<Arc<Self>, MobileError> {
         let address: Address = address.parse().map_err(|_| MobileError::NotAnAddress)?;
+        let away = away
+            .map(|text| {
+                text.parse::<Address>()
+                    .map_err(|_| MobileError::NotAnAddress)
+            })
+            .transpose()?;
         let name = named(&name, &address);
         let likeness = likeness
             .map(|kept| {
@@ -142,7 +152,14 @@ impl PrinterConnection {
             ..SessionOptions::new(CLIENT_NAME, env!("CARGO_PKG_VERSION"), ClientKind::Mobile)
         };
 
-        let core = Arc::new(Core::new(name, address, likeness, options));
+        let core = Arc::new(Core::new(
+            name,
+            address,
+            away,
+            pass.map(|pass| pass.0.clone()),
+            likeness,
+            options,
+        ));
 
         teller::start(Arc::clone(&core), listener)?;
 
@@ -157,9 +174,13 @@ impl PrinterConnection {
         self.core.address.to_string()
     }
 
+    pub fn away_address(&self) -> Option<String> {
+        self.core.away.as_ref().map(ToString::to_string)
+    }
+
     pub fn url_of(&self, place: ShownAddress) -> String {
         if place.is_at_the_printer {
-            self.core.address.url_of(&place.address)
+            self.core.active_address().url_of(&place.address)
         } else {
             place.address
         }
@@ -223,6 +244,18 @@ impl PrinterConnection {
 
     pub fn check_now(&self) {
         self.core.check_now();
+    }
+
+    pub fn network_changed(&self) {
+        self.core.network_changed();
+    }
+
+    pub fn take_pass(&self, pass: Option<Arc<PrinterPass>>) {
+        self.core.take_pass(pass.map(|pass| pass.0.clone()));
+    }
+
+    pub fn pass_to_be_kept(&self) -> Option<String> {
+        self.core.pass()?.to_be_kept()
     }
 
     pub fn emergency_stop(&self) -> Pressed {

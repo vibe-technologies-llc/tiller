@@ -6,7 +6,7 @@ license.workspace = true
 publish.workspace = true
 
 [features]
-test-support = ["webrtc"]
+test-support = ["webrtc", "dep:form_urlencoded"]
 video = ["dep:rusty_h264-common", "dep:rusty_h264-decoder"]
 webrtc = [
     "video",
@@ -30,6 +30,7 @@ async-channel.workspace = true
 base64.workspace = true
 ctr = { workspace = true, optional = true }
 dimpl = { workspace = true, optional = true }
+form_urlencoded = { workspace = true, optional = true }
 futures-util.workspace = true
 getrandom.workspace = true
 hmac = { workspace = true, optional = true }

@@ -182,6 +182,18 @@ impl Errand {
         }
     }
 
+    pub fn is_answered_by_link(&self, url: &str) -> Result<Secret, CloudflareError> {
+        let (before, rest) = url.split_once('?').ok_or(CloudflareError::AnotherSignIn)?;
+
+        if before != self.comes_back_to {
+            return Err(CloudflareError::AnotherSignIn);
+        }
+
+        let query = rest.split_once('#').map_or(rest, |(query, _)| query);
+
+        self.is_answered_by(query)
+    }
+
     pub fn exchange(&self, code: &Secret) -> Post {
         form(&[
             ("grant_type", "authorization_code"),

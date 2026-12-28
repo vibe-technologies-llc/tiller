@@ -5,11 +5,13 @@ use std::{
 
 use parking_lot::Mutex;
 use tiller_client::{
-    Action, CallError, CallId, ConsoleFilter, Credential, Depth, FilePath, Likeness, Notice,
-    Notices, Offer, Onlooker, PriceChange, Question, Session, SessionError, SessionOptions, Ticket,
-    UsersCard, Viewer, ViewerGrip, ViewerRoom,
+    Action, CallError, CallId, CloudflarePass, ConsoleFilter, Credential, Depth, FilePath,
+    Likeness, Notice, Notices, Offer, Onlooker, Place, PriceChange, Question, Session,
+    SessionError, SessionOptions, Ticket, UsersCard, Viewer, ViewerGrip, ViewerRoom,
 };
-use tiller_link::{Address, Authorities, Link, LinkError, LinkOptions, Standing, Vouching};
+use tiller_link::{
+    Address, Authorities, Link, LinkError, LinkOptions, PassNews, Standing, Vouching,
+};
 use tiller_protocol::{Call, calls::printer::Acknowledged};
 
 use super::{
@@ -29,6 +31,7 @@ use crate::{MobileError, Pressed, PrinterAction, PrinterArea, ShownNotice, zone:
 pub struct Core {
     pub name: String,
     pub address: Address,
+    pub away: Option<Address>,
     pub bell: Bell,
     likeness: Option<Likeness>,
     authorities: Mutex<Authorities>,
@@ -38,6 +41,7 @@ pub struct Core {
     pub stir: Stir,
     notices: Mutex<Notices>,
     credential: Mutex<Option<Credential>>,
+    pass: Mutex<Option<CloudflarePass>>,
     waiting: Mutex<Option<Waiting>>,
     wishes: Mutex<Wishes>,
     zone: Mutex<Arc<Zone>>,
@@ -68,15 +72,19 @@ impl Core {
     pub fn new(
         name: String,
         address: Address,
+        away: Option<Address>,
+        pass: Option<CloudflarePass>,
         likeness: Option<Likeness>,
         options: SessionOptions,
     ) -> Self {
         Self {
             name,
             address,
+            away,
             likeness,
             authorities: Mutex::default(),
             credential: Mutex::new(options.credential.clone()),
+            pass: Mutex::new(pass),
             waiting: Mutex::default(),
             options,
             bell: Bell::default(),
@@ -113,6 +121,8 @@ impl Core {
             ..self.options.clone()
         };
         let started = Link::start(LinkOptions {
+            away: self.away.clone(),
+            pass: self.pass.lock().clone(),
             likeness: self.likeness(),
             authorities: self.authorities.lock().clone(),
             ..LinkOptions::new(self.address.clone(), session)
@@ -207,16 +217,34 @@ impl Core {
         }
     }
 
+    pub fn active_address(&self) -> Address {
+        let is_away = self
+            .run()
+            .is_some_and(|run| run.link.standing().place() == Some(Place::Away));
+
+        if is_away && let Some(away) = &self.away {
+            away.clone()
+        } else {
+            self.address.clone()
+        }
+    }
+
     pub fn onlooker(&self) -> Onlooker {
+        let address = self.active_address();
+
         Onlooker {
-            host: self.address.host().to_owned(),
-            is_protected: self.address.is_secure(),
+            host: address.host().to_owned(),
+            is_protected: address.is_secure(),
             ..Onlooker::default()
         }
     }
 
     pub fn vouching(&self) -> Vouching {
-        Vouching::at_home(self.address.clone(), self.authorities.lock().clone())
+        if self.away.as_ref() == Some(&self.address) {
+            Vouching::default()
+        } else {
+            Vouching::at_home(self.address.clone(), self.authorities.lock().clone())
+        }
     }
 
     pub fn ask<C: Call>(&self, call: &C) -> Option<Ticket<C::Reply>>
@@ -332,6 +360,27 @@ impl Core {
 
     pub fn credential(&self) -> Option<Credential> {
         self.credential.lock().clone()
+    }
+
+    pub fn pass(&self) -> Option<CloudflarePass> {
+        self.pass.lock().clone()
+    }
+
+    pub fn take_pass(&self, pass: Option<CloudflarePass>) {
+        (*self.pass.lock()).clone_from(&pass);
+
+        if let Some(run) = self.run() {
+            run.link.take_pass(pass);
+        }
+
+        self.bell.nudge();
+    }
+
+    pub fn heard_of_the_pass(&self, news: PassNews) {
+        *self.pass.lock() = match news {
+            PassNews::Renewed(pass) => Some(pass),
+            PassNews::Over => None,
+        };
     }
 
     pub fn heard_of_the_credential(&self, run: &Run, credential: Option<Credential>) {
@@ -461,16 +510,26 @@ impl Core {
         }
     }
 
+    pub fn network_changed(&self) {
+        if let Some(run) = self.run() {
+            run.link.network_changed();
+        }
+    }
+
     pub fn look<T>(&self, look: impl FnOnce(&View) -> T) -> T {
         let now = since_the_epoch();
         let wishes = self.wishes();
         let zone = Arc::clone(&self.zone.lock());
+        let pass = self.pass();
 
         let Some(run) = self.run() else {
             return look(&View {
                 session: &Session::new(self.options.clone()),
                 standing: &Standing::Closed,
                 name: &self.name,
+                address: &self.address,
+                has_away: self.away.is_some(),
+                pass: pass.as_ref(),
                 now,
                 desk: &Desk::default(),
                 wishes: &wishes,
@@ -486,6 +545,9 @@ impl Core {
                 session,
                 standing,
                 name: &self.name,
+                address: &self.address,
+                has_away: self.away.is_some(),
+                pass: pass.as_ref(),
                 now,
                 desk: &desk,
                 wishes: &wishes,

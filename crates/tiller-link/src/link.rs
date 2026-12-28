@@ -423,6 +423,10 @@ impl Link {
         self.shared.doubt();
     }
 
+    pub fn network_changed(&self) {
+        self.shared.doubt();
+    }
+
     pub fn close(&self) {
         self.shared.close();
     }

@@ -3,7 +3,7 @@ use gpui::{
     div, prelude::*, px,
 };
 use tiller_client::{CloudflarePass, CloudflareSignIn, format};
-use tiller_link::{Address, SignIn};
+use tiller_link::{Address, SignIn, WayBack};
 
 use crate::{
     browser::open_in_the_browser,
@@ -121,7 +121,7 @@ impl SigningInAway {
 
     fn begin(away: Address, cx: &mut Context<Self>) -> Task<()> {
         cx.spawn(async move |this, cx| {
-            let signed_in = match SignIn::start(away, SignIn::LASTS) {
+            let signed_in = match SignIn::start(away, WayBack::Loopback, SignIn::LASTS) {
                 Err(problem) => Err(problem),
 
                 Ok(sign_in) => {

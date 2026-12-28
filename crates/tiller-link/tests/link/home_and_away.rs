@@ -3,7 +3,9 @@ use std::{collections::BTreeSet, time::Duration};
 use tiller_client::{
     CallError, CloudflarePass, Credential, Likeness, Phase, Place, SessionOptions,
 };
-use tiller_link::{Link, LinkError, LinkOptions, PassNews, SignIn, Standing, Timing, Updates};
+use tiller_link::{
+    Link, LinkError, LinkOptions, PassNews, SignIn, Standing, Timing, Updates, WayBack,
+};
 use tiller_protocol::calls::server::ClientKind;
 use tokio::time::timeout;
 
@@ -385,7 +387,7 @@ async fn a_session_that_ends_asks_for_a_sign_in_and_goes_on_with_the_new_pass() 
     assert_eq!(link.read(tiller_client::Session::phase), Phase::Offline);
     assert_eq!(access.set(|state| state.renewals), 1);
 
-    let sign_in = SignIn::start(access.address(), SignIn::LASTS).unwrap();
+    let sign_in = SignIn::start(access.address(), WayBack::Loopback, SignIn::LASTS).unwrap();
     let page = sign_in.page().await.unwrap();
     let back = access.somebody_signs_in(&page);
 

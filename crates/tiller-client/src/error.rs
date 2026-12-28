@@ -37,6 +37,8 @@ pub enum CloudflareError {
     NotRegistered { words: String },
     #[error("this answer does not belong to the sign-in that was begun")]
     AnotherSignIn,
+    #[error("this sign-in has been answered already")]
+    AlreadyAnswered,
     #[error("the answer to the sign-in names somebody else than was asked")]
     AnotherIssuer,
     #[error("Cloudflare did not let you in: this account is not on the printer's list")]
