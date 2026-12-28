@@ -62,8 +62,9 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   list the parts with the one being printed and those left out, each can be left out, and the focus stays in the website's list.
 - **[S] Filament sensors to look at.** `Printer::filament_sensors` feeds only the notice of an empty spool, so nobody sees whether a sensor is on or finds filament
   before a print, nor can switch one off, as Mainsail offers. **Done when** both apps show each sensor's state and switch it with `SET_FILAMENT_SENSOR`.
-- **[M] Several files downloaded at once.** With several chosen, Files offers to queue, move and delete them, and a download of one only, though the server
-  has `server.files.zip`. **Done when** both apps download a selection as one archive and leave no archive behind on the printer.
+- **[M] Several files downloaded at once.** With several chosen, Files offers to queue, move and delete them, and a download of one only. `server.files.zip` writes the archive onto the printer, where it stays when somebody
+  closes the window. Recommended: a call of our own, `tiller.files.pack`, that checks the selection and answers with a one-shot address, good for a minute, where the archive is streamed while it is made (`ZipWriter::new_stream`) and nothing is
+  written; at a stock Moonraker it is refused with that reason. **Done when** both apps download a selection as one archive and leave no archive behind on the printer.
 - **[L] [deferred] Other languages.** Every word is English and written into the code, mostly in `tiller-client`; Mainsail and Fluidd come in many languages. **Done when** the owner has taken it up
   and it is broken down into entries, beginning with one language and the words of `tiller-client`.
 - **[S] A real drop on the website.** A driven Firefox tells no `drop`, so drops were made as events sent to the elements. **Done when**, with the owner present, a file from a file manager and a row
