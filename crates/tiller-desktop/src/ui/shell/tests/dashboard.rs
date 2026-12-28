@@ -1115,3 +1115,112 @@ fn several_filament_sensors_with_long_names_grow_the_narrow_card_without_clippin
         assert!(row.bottom() <= card.bottom(), "{selector}");
     }
 }
+
+#[gpui::test]
+fn long_axis_positions_stay_on_one_line_at_every_card_width(cx: &mut TestAppContext) {
+    let server = Server::start("ready", "standby");
+    let mut bench = Bench::whole_page(cx, &server);
+
+    server.report(&json!({
+        "toolhead": {
+            "homed_axes": "xyz",
+            "position": [-1234.56, -1234.56, -1234.56, 0.0],
+        },
+        "gcode_move": {
+            "gcode_position": [-1234.56, -1234.56, -1234.56, 0.0],
+            "homing_origin": [0.0, 0.0, 0.0, 0.0],
+        }
+    }));
+    bench.until("long positions appear", |bench| {
+        bench.positions() == ["-1234.56", "-1234.56", "-1234.56"]
+    });
+
+    for width in [
+        720.0, 840.0, 960.0, 1080.0, 1180.0, 1200.0, 1280.0, 1360.0, 1440.0, 1600.0,
+    ] {
+        bench.window.simulate_resize(size(px(width), px(1800.0)));
+        bench.settle();
+
+        let card = bench.window.debug_bounds("card Move").unwrap();
+
+        for (row_name, position_name, home) in [
+            ("axis X", "position X", "Home X"),
+            ("axis Y", "position Y", "Home Y"),
+            ("axis Z", "position Z", "Home Z"),
+        ] {
+            let row = bench.window.debug_bounds(row_name).unwrap();
+            let position = bench.window.debug_bounds(position_name).unwrap();
+            let home_button = bench.window.debug_bounds(home).unwrap();
+
+            assert!(
+                position.size.height <= px(26.0),
+                "width {width} {position_name}: position height {:?} wrapped",
+                position.size.height
+            );
+            assert!(
+                position.top() >= row.top() && position.bottom() <= row.bottom(),
+                "width {width} {position_name}: position {position:?} escaped row {row:?}"
+            );
+            assert!(
+                position.right() <= home_button.left(),
+                "width {width} {position_name}: position {position:?} overlapped home {home_button:?}"
+            );
+            assert!(
+                row.right() <= card.right(),
+                "width {width} {row_name}: row {row:?} escaped card {card:?}"
+            );
+        }
+    }
+}
+
+#[gpui::test]
+fn wide_move_card_rows_stand_level_with_the_pads_and_narrow_keeps_close_rows(
+    cx: &mut TestAppContext,
+) {
+    let server = Server::start("ready", "standby");
+    let mut bench = Bench::whole_page(cx, &server);
+
+    bench.window.simulate_resize(size(px(1440.0), px(1800.0)));
+    bench.settle();
+
+    let assert_level = |bench: &mut Bench| {
+        let pairs = [
+            ("axis X", "Move Y by +10 mm"),
+            ("axis Y", "Move X by -10 mm"),
+            ("axis Z", "Move Y by -10 mm"),
+            ("Home all", "Step of X and Y, mm 10"),
+        ];
+
+        for (right, left) in pairs {
+            let right_box = bench.window.debug_bounds(right).unwrap();
+            let left_box = bench.window.debug_bounds(left).unwrap();
+
+            let diff = (f32::from(right_box.center().y) - f32::from(left_box.center().y)).abs();
+
+            assert!(
+                diff <= 0.5,
+                "{right} ({:?}) not level with {left} ({:?})",
+                right_box.center().y,
+                left_box.center().y
+            );
+        }
+    };
+
+    assert_level(&mut bench);
+
+    bench.click("Step of X and Y, mm");
+    bench.type_text("0");
+    bench.settle();
+    assert_level(&mut bench);
+
+    bench.window.simulate_resize(size(px(720.0), px(1800.0)));
+    bench.settle();
+
+    let axis_x = bench.window.debug_bounds("axis X").unwrap();
+    let axis_y = bench.window.debug_bounds("axis Y").unwrap();
+    let ready = bench.window.debug_bounds("Step of X and Y, mm 10").unwrap();
+
+    assert!(axis_x.top() > ready.bottom());
+    assert!((f32::from(axis_x.size.height) - 36.0).abs() <= 0.5);
+    assert!((f32::from(axis_y.top() - axis_x.bottom()) - 8.0).abs() <= 0.5);
+}

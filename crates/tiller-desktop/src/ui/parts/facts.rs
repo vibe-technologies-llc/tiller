@@ -34,6 +34,7 @@ pub fn facts(
                 .child(
                     div()
                         .even_figures()
+                        .whitespace_nowrap()
                         .text_size(px(14.0))
                         .text_color(ink)
                         .child(value.clone()),

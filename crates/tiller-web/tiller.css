@@ -1815,7 +1815,9 @@ button.row:hover {
 
 .movers {
   --key: 48px;
-  --pad: calc(var(--key) * 3 + 12px);
+  --row-gap: 6px;
+  --under-pad: 8px;
+  --pad: calc(var(--key) * 3 + var(--row-gap) * 2);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;
@@ -1832,7 +1834,7 @@ button.row:hover {
 .pad {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
+  gap: var(--under-pad);
   align-content: start;
 }
 
@@ -1844,7 +1846,7 @@ button.row:hover {
 
 .jog {
   display: grid;
-  gap: 6px;
+  gap: var(--row-gap);
   justify-content: center;
 }
 
@@ -1917,6 +1919,7 @@ button.row:hover {
 .axis-position {
   font-size: 18px;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .axis[data-old] .axis-position,
@@ -2046,10 +2049,22 @@ button.row:hover {
   }
 }
 
-@container cards (min-width: 560px) {
+@container cards (min-width: 580px) {
   .movers {
     grid-template-columns: auto minmax(0, 1fr);
     gap: 32px;
+  }
+
+  .axes {
+    gap: var(--row-gap);
+  }
+
+  .axis {
+    min-height: var(--key);
+  }
+
+  .axes > :last-child {
+    margin-top: calc(var(--under-pad) - var(--row-gap));
   }
 }
 

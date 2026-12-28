@@ -23,8 +23,12 @@ use crate::{
 const ROW: f32 = 36.0;
 const KEY: f32 = 48.0;
 const GAP: f32 = 6.0;
+const UNDER_PAD: f32 = 8.0;
 const PAD: f32 = KEY * 3.0 + GAP * 2.0;
-const NARROW: f32 = 520.0;
+const PAD_GAP: f32 = 20.0;
+const HALF_GAP: f32 = 32.0;
+const MIN_PLACES: f32 = 212.0;
+const NARROW: f32 = PAD * 2.0 + PAD_GAP + HALF_GAP + MIN_PLACES;
 
 pub struct MoveCard {
     readiness: Watch<SharedString>,
@@ -163,24 +167,41 @@ impl MoveCard {
         div()
             .flex()
             .flex_none()
-            .gap(px(20.0))
+            .gap(px(PAD_GAP))
             .child(named("X and Y, mm", across_the_bed, across.1, Skin::of(cx)))
             .child(named("Z, mm", up_and_down_it, up_and_down.1, Skin::of(cx)))
     }
 
-    fn places(&self) -> impl IntoIterator<Item = AnyElement> {
+    fn places(&self) -> Div {
+        let row_height = if self.is_narrow { ROW } else { KEY };
         let rows: Vec<_> = self
             .rows
             .iter()
             .map(|row| {
                 row.clone()
-                    .cached(StyleRefinement::default().w_full().h(px(ROW)))
+                    .cached(StyleRefinement::default().w_full().h(px(row_height)))
                     .into_any_element()
             })
             .collect();
 
-        rows.into_iter()
-            .chain([self.home_all.clone().into_any_element()])
+        if self.is_narrow {
+            div()
+                .flex()
+                .flex_col()
+                .w_full()
+                .gap(px(UNDER_PAD))
+                .children(rows)
+                .child(self.home_all.clone())
+        } else {
+            div()
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_w_0()
+                .gap(px(UNDER_PAD))
+                .child(column().children(rows))
+                .child(self.home_all.clone())
+        }
     }
 }
 
@@ -201,9 +222,9 @@ fn named(name: &'static str, pad: Div, ready_ones: AnyElement, skin: Skin) -> Di
         .flex()
         .flex_col()
         .w(px(PAD))
-        .gap(px(8.0))
+        .gap(px(UNDER_PAD))
         .child(pad)
-        .child(ready_ones)
+        .child(div().flex().items_center().h(px(ROW)).child(ready_ones))
         .child(
             div()
                 .text_center()
@@ -222,11 +243,7 @@ impl Render for MoveCard {
         }
 
         let skin = Skin::of(cx);
-        let places = column()
-            .flex_1()
-            .min_w_0()
-            .gap(px(8.0))
-            .children(self.places());
+        let places = self.places();
         let pad = self.pads(window, cx);
 
         let together = div().relative().w_full().flex().map(|together| {
@@ -235,13 +252,13 @@ impl Render for MoveCard {
                     .flex_col()
                     .gap(px(16.0))
                     .child(div().flex().justify_center().child(pad))
-                    .child(places.w_full())
+                    .child(places)
             } else {
                 together
                     .items_start()
-                    .gap(px(32.0))
+                    .gap(px(HALF_GAP))
                     .child(pad)
-                    .child(places.min_h(px(PAD)))
+                    .child(places)
             }
         });
 
@@ -292,8 +309,12 @@ impl Render for AxisRow {
         let shown = self.shown.get();
         let is_certain = shown.is_homed && !shown.is_old;
 
+        let axis_selector = format!("axis {}", self.axis);
+        let position_selector = format!("position {}", self.axis);
+
         div()
             .id("axis")
+            .debug_selector(move || axis_selector.clone())
             .role(Role::Group)
             .aria_label(format!("{}: {}", self.axis, shown.position))
             .size_full()
@@ -309,9 +330,11 @@ impl Render for AxisRow {
             )
             .child(
                 div()
+                    .debug_selector(move || position_selector.clone())
                     .flex_1()
                     .min_w_0()
                     .even_figures()
+                    .whitespace_nowrap()
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_size(px(18.0))
                     .when(!is_certain, |position| position.text_color(skin.muted))

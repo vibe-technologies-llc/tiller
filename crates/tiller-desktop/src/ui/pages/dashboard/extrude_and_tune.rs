@@ -230,17 +230,22 @@ impl Render for ExtrudeAndTuneCard {
 
         let offset_now = div()
             .flex()
+            .flex_wrap()
             .items_center()
             .gap(px(12.0))
             .child(
                 div()
                     .flex_1()
+                    .min_w_0()
+                    .whitespace_nowrap()
                     .font_weight(FontWeight::SEMIBOLD)
                     .child("Z offset"),
             )
             .child(
                 div()
+                    .flex_none()
                     .even_figures()
+                    .whitespace_nowrap()
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_size(px(18.0))
                     .when(is_old, |offset| offset.text_color(skin.muted))

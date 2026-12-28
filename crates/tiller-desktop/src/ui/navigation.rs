@@ -15,7 +15,7 @@ use crate::{
         overlays::Overlays,
         pages::{Dragged, Sending, press},
         parts::{
-            icon::{Glyph, lifted_beside_an_icon},
+            icon::Glyph,
             scroll::Scrollbar,
             sight::{KeepsInSight as _, ScrollsToTheFocus, a_stop},
         },
@@ -283,7 +283,7 @@ impl Navigation {
                 .h(px(38.0))
                 .px(px(10.0))
                 .gap(px(14.0))
-                .child(lifted_beside_an_icon(page.title())),
+                .child(page.title()),
 
             Form::Narrow | Form::NarrowAndLow => link
                 .flex_col()

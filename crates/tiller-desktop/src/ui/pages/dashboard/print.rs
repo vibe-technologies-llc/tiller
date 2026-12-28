@@ -268,6 +268,7 @@ impl PrintCard {
             .aria_label("Print")
             .aria_numeric_value(card.progress * 100.0)
             .even_figures()
+            .whitespace_nowrap()
             .font_weight(FontWeight::BOLD)
             .text_size(px(size))
             .line_height(px(height))

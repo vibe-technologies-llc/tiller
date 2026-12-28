@@ -7,7 +7,7 @@ use tiller_client::Shortcut;
 use crate::ui::{
     parts::{
         glow::Glow,
-        icon::{Glyph, Icon, lifted_beside_an_icon},
+        icon::{Glyph, Icon},
         reach::Reach,
         sight::KeepsInSight as _,
         tooltip::{Tooltip, below_the_header},
@@ -255,15 +255,13 @@ impl RenderOnce for Button {
                 .when(self.is_filling, Styled::w_full)
                 .children(self.glow.map(|glow| Glow::new(Some(glow))))
                 .children(icon.map(Glyph::new))
-                .child(match icon {
-                    Some(_) => lifted_beside_an_icon(self.label.clone()).into_any_element(),
-                    None => self.label.clone().into_any_element(),
-                })
+                .child(self.label.clone())
                 .children(self.is_expanded.map(way_to_go))
                 .children(self.keys.map(|keys| {
-                    lifted_beside_an_icon(keys.shown)
+                    div()
                         .text_size(px(12.0))
                         .text_color(skin.muted)
+                        .child(keys.shown)
                 })),
 
             Face::Icon(icon) if self.is_filling => button.size_full().child(Glyph::new(icon)),

@@ -118,11 +118,7 @@ impl Element for Line {
         let room = bounds.size.width - ROOM_AT_THE_END;
 
         let scrolled_by = scrolled_to_show(caret_at, line.width, room, field.scrolled_by);
-        let inset = match field.lettering {
-            Lettering::Words | Lettering::Code => px(0.0),
-            Lettering::Figures => (room - line.width).max(px(0.0)),
-            Lettering::FiguresInTheMiddle => ((room - line.width) / 2.0).max(px(0.0)),
-        };
+        let inset = inset_for(field.lettering, line.width, bounds.size.width);
 
         let origin = point(bounds.left() + inset - scrolled_by, bounds.top());
 
@@ -246,6 +242,18 @@ fn runs(length: usize, font: &Font, colour: Hsla, marked: Option<&Range<usize>>)
     .collect()
 }
 
+fn inset_for(lettering: Lettering, width: Pixels, bounds_width: Pixels) -> Pixels {
+    let room = bounds_width - ROOM_AT_THE_END;
+
+    match lettering {
+        Lettering::Words | Lettering::Code => px(0.0),
+        Lettering::Figures => (room - width).max(px(0.0)),
+        Lettering::FiguresInTheMiddle => ((bounds_width - width) / 2.0)
+            .min(room - width)
+            .max(px(0.0)),
+    }
+}
+
 fn scrolled_to_show(caret: Pixels, width: Pixels, room: Pixels, scrolled: Pixels) -> Pixels {
     let furthest = (width - room).max(px(0.0));
 
@@ -269,5 +277,24 @@ mod tests {
         assert!((scrolled(250.0, 200.0) - 200.0).abs() < f32::EPSILON);
         assert!((scrolled(120.0, 200.0) - 120.0).abs() < f32::EPSILON);
         assert!(scrolled(0.0, 200.0).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn centred_figures_sit_in_the_whole_box_until_the_caret_needs_room() {
+        let box_width = px(40.0);
+        let room = box_width - ROOM_AT_THE_END;
+
+        let origin_x = |width: f32, caret: f32| {
+            let inset = inset_for(Lettering::FiguresInTheMiddle, px(width), box_width);
+            let scrolled = scrolled_to_show(px(caret), px(width), room, px(0.0));
+
+            f32::from(inset - scrolled)
+        };
+
+        assert!((origin_x(16.0, 16.0) - 12.0).abs() < f32::EPSILON);
+        assert!((origin_x(36.0, 36.0) - 1.0).abs() < f32::EPSILON);
+        assert!((origin_x(37.0, 37.0) - 0.0).abs() < f32::EPSILON);
+        assert!((origin_x(60.0, 0.0) - 0.0).abs() < f32::EPSILON);
+        assert!((origin_x(60.0, 60.0) - -23.0).abs() < f32::EPSILON);
     }
 }

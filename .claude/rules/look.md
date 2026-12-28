@@ -24,7 +24,7 @@ standing preference.
   since it draws links and refusals straight on the page, so its wash is at times a step fainter than the desktop app's. No picture or one
   without a colour, no wash. The phone apps draw none.
 - **Shadows are for what floats**: the window, menus, toasts, what is dragged and the place for a drop. The website has `--shadow` for it.
-- **An icon and its word are centred by what is seen**, since the box of a line leaves room for descenders: the desktop app lifts the label with `lifted_beside_an_icon`, `tiller.css` pads it below.
+- **An icon and its word are centred by what is seen.** In Inter `ascent - |descent|` equals `capHeight`, so a capital sits centred in its line box in the desktop app with no lift; icons are drawn centred in their 24×24 box, and `tiller.css` pads button labels below where CSS line boxes need it.
 - **What is selected is lighter, not blue** (`Palette::lifted`, `--lifted`): a segment, a tab, a page in the navigation, whose icon alone takes the accent. On a light panel nothing is lighter, so there it is `hover`: `lifted` is only for a choice in a darker track.
   In the forced colours of an operating system fills are lost, so `tiller.css` outlines what is selected there.
 - **A print's progress is a number, never a bar on the dashboard, in the header or at the foot of a page**, by the owner's ruling. The figure carries the role for a screen reader.

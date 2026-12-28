@@ -456,6 +456,7 @@ impl Render for ThermalRow {
         let temperature = div()
             .flex_none()
             .even_figures()
+            .whitespace_nowrap()
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(ink)
             .child(shown.temperature.clone());

@@ -19,7 +19,7 @@ use crate::{
         overlays::Overlays,
         parts::{
             button::Button,
-            icon::{Glyph, Icon, lifted_beside_an_icon},
+            icon::{Glyph, Icon},
             sight::KeepsInSight as _,
             tooltip::Tooltip,
         },
@@ -271,11 +271,12 @@ impl Header {
             })
             .child(Glyph::new(Icon::Stop))
             .child(
-                lifted_beside_an_icon(named.unwrap_or_else(|| "Stop".to_owned()))
+                div()
                     .max_w(px(190.0))
                     .truncate()
                     .text_size(px(15.0))
-                    .font_weight(FontWeight::SEMIBOLD),
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(named.unwrap_or_else(|| "Stop".to_owned())),
             )
             .into_any_element()
     }
