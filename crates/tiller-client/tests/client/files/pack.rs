@@ -201,3 +201,17 @@ fn an_unknown_size_download_shows_bytes_without_a_share() {
     assert_eq!(done.fraction, None);
     assert!(!done.can_be_called_off);
 }
+
+#[test]
+fn suggested_archive_name_matches_the_servers_shape() {
+    let moment = Duration::from_secs(1_798_495_465);
+
+    assert_eq!(
+        ArchiveWords::suggested_name(moment, |_| 0),
+        "collection-20261228-220425.zip"
+    );
+    assert_eq!(
+        ArchiveWords::suggested_name(moment, |_| 3600),
+        "collection-20261228-230425.zip"
+    );
+}

@@ -419,3 +419,33 @@ async fn a_missing_packed_address_never_shows_its_secret() {
     assert!(!problem.to_string().contains(secret));
     assert!(!format!("{problem:?}").contains(secret));
 }
+
+#[tokio::test]
+async fn too_many_chunked_trailers_are_refused_and_leave_nothing() {
+    let server = Server::new().await;
+    let folder = Folder::new();
+    let into = folder.0.join("trailers.zip");
+    let mut reply = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n\
+        5\r\nhello\r\n\
+        0\r\n"
+        .to_vec();
+
+    for number in 0..=MOST_TRAILERS {
+        reply.extend_from_slice(format!("X-Extra-{number}: value\r\n").as_bytes());
+    }
+
+    reply.extend_from_slice(b"\r\n");
+
+    let haul = server.haul("/tiller/files/packed/secret", Load::Download { into });
+    let taken = server.answers(Takes::Everything, reply);
+    let carry = Carry::start(haul).unwrap();
+
+    assert!(matches!(
+        carry.finish().await,
+        Err(LinkError::NotAPrintersServer(_))
+    ));
+
+    taken.await.unwrap();
+
+    assert_eq!(folder.names(), Vec::<String>::new());
+}

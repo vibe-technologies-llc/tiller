@@ -37,6 +37,7 @@ const THREAD_NAME: &str = "tiller-carry";
 const PIECE: usize = 64 * 1024;
 const LARGEST_ANSWER: usize = 64 * 1024;
 const LARGEST_CHUNK_LINE: usize = 4 * 1024;
+const MOST_TRAILERS: usize = 32;
 const AFTER_A_BROKEN_PIPE: Duration = Duration::from_secs(2);
 
 #[derive(Clone)]
@@ -353,7 +354,7 @@ impl Porter<'_> {
                 .ok_or_else(|| LinkError::NotAPrintersServer(self.haul.address.clone()))?;
 
             if size == 0 {
-                loop {
+                for _ in 0..=MOST_TRAILERS {
                     let trailer = self
                         .read_chunk_line(wire, &mut pending, &mut cursor, &mut piece)
                         .await?;
@@ -362,6 +363,8 @@ impl Porter<'_> {
                         return Ok(());
                     }
                 }
+
+                return Err(LinkError::NotAPrintersServer(self.haul.address.clone()));
             }
 
             let mut remaining = size;

@@ -12,7 +12,7 @@ use tiller_link::{Carry, Load};
 use tiller_protocol::calls::files::{PackFiles, PackedFiles};
 
 use crate::{
-    clock::since_the_epoch,
+    clock::{seconds_east, since_the_epoch},
     connection::Heard,
     errand::{ErrandError, set_off, set_off_without_token},
     films::{FilmStore, Shelved, open_with_the_player},
@@ -336,26 +336,55 @@ impl Sending {
         .detach();
     }
 
-    pub fn pack(&self, call: &PackFiles, cx: &mut Context<Self>) {
-        let asked = self
-            .controls
-            .connection
-            .update(cx, |connection, _| connection.ask(call));
-
-        let asked = match asked {
-            Ok(asked) => asked,
-
-            Err(problem) => {
-                self.tell(
-                    ArchiveWords::NOT_DOWNLOADED,
-                    &format::sentence(&problem.to_string()),
-                    cx,
-                );
-                return;
-            }
-        };
+    pub fn pack(call: PackFiles, cx: &mut Context<Self>) {
+        let suggested = ArchiveWords::suggested_name(since_the_epoch(), seconds_east);
+        let place = cx.prompt_for_new_path(&folders::downloads(), Some(&suggested));
 
         cx.spawn(async move |this, cx| {
+            let Ok(place) = place.await else {
+                return;
+            };
+
+            let into = match place {
+                Ok(Some(into)) => into,
+                Ok(None) => return,
+
+                Err(problem) => {
+                    let _the_printer_may_be_gone = this.update(cx, |sending, cx| {
+                        let title = format!("{suggested} was not downloaded");
+
+                        sending.tell(&title, &problem.to_string(), cx);
+                    });
+
+                    return;
+                }
+            };
+
+            let Ok(asked) = this.update(cx, |sending, cx| {
+                sending
+                    .controls
+                    .connection
+                    .update(cx, |connection, _| connection.ask(&call))
+            }) else {
+                return;
+            };
+
+            let asked = match asked {
+                Ok(asked) => asked,
+
+                Err(problem) => {
+                    let _the_printer_may_be_gone = this.update(cx, |sending, cx| {
+                        sending.tell(
+                            ArchiveWords::NOT_DOWNLOADED,
+                            &format::sentence(&problem.to_string()),
+                            cx,
+                        );
+                    });
+
+                    return;
+                }
+            };
+
             let packed = match asked.answer().await {
                 Ok(packed) => packed,
 
@@ -372,25 +401,8 @@ impl Sending {
                 }
             };
 
-            let Ok(place) = this.update(cx, |_, cx| {
-                cx.prompt_for_new_path(&folders::downloads(), Some(&packed.filename))
-            }) else {
-                return;
-            };
-            let Ok(place) = place.await else {
-                return;
-            };
-
-            let _the_printer_may_be_gone = this.update(cx, |sending, cx| match place {
-                Ok(Some(into)) => sending.download_packed(packed, into, cx),
-                Ok(None) => {}
-
-                Err(problem) => {
-                    let title = format!("{} was not downloaded", packed.filename);
-
-                    sending.tell(&title, &problem.to_string(), cx);
-                }
-            });
+            let _the_printer_may_be_gone =
+                this.update(cx, |sending, cx| sending.download_packed(packed, into, cx));
         })
         .detach();
     }
@@ -399,7 +411,10 @@ impl Sending {
         self.last_download += 1;
 
         let id = self.last_download;
-        let name = packed.filename;
+        let name = into
+            .file_name()
+            .and_then(|name| name.to_str())
+            .map_or(packed.filename, str::to_owned);
         let address = packed.path;
         let connection = self.controls.connection.clone();
 

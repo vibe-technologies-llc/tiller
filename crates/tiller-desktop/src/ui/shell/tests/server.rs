@@ -94,6 +94,7 @@ pub enum PackMode {
     BreaksOff,
     Stalls,
     Busy,
+    NotFound,
 }
 
 pub struct Server {
@@ -254,6 +255,14 @@ impl Printer {
             return answer;
         }
 
+        if method == "tiller.files.pack" && matches!(self.pack_mode, Some(PackMode::NotFound)) {
+            return json!({
+                "jsonrpc": "2.0",
+                "id": request["id"],
+                "error": {"code": -32601, "message": "Method not found"}
+            });
+        }
+
         let nobody_is_there = (method == IMPORT && request["params"]["from"] == NOBODY)
             .then_some((IMPORT, "nobody answered there"));
         let refusal = self.refusal.filter(|(refused, _)| method == *refused);
@@ -410,7 +419,7 @@ impl Printer {
 
         json!({
             "path": "/tiller/files/packed/secret-1",
-            "filename": "tiller-20261228.zip"
+            "filename": "collection.zip"
         })
     }
 
@@ -1484,7 +1493,7 @@ async fn serve_packed(
             stream.shutdown().await
         }
 
-        PackMode::Whole => {
+        PackMode::Whole | PackMode::NotFound => {
             let split = bytes.len() / 2;
             let first = &bytes[..split];
             let second = &bytes[split..];

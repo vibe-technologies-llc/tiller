@@ -299,3 +299,61 @@ fn an_empty_folder_invites_to_nothing_a_phone_cannot_do() {
         "Send one from the slicer or choose one to upload."
     );
 }
+
+#[test]
+fn download_stays_on_one_file_and_is_not_offered_for_a_folder_or_selection() {
+    let bench = Bench::start();
+
+    bench.write_gcode("cube.gcode", GCODE);
+    bench.write_gcode("boat.gcode", GCODE);
+
+    let phone = Phone::connected(&bench);
+    let printer = &phone.printer;
+
+    printer.open_folder("gcodes".to_owned()).unwrap();
+    phone.hears("the files", |printer| {
+        printer.files(0, 10).is_some_and(|files| files.total == 2)
+    });
+    printer
+        .press(
+            PrinterAction::Files {
+                work: PrinterFileWork::NewFolder {
+                    folder: "gcodes".to_owned(),
+                    name: "parts".to_owned(),
+                },
+            },
+            None,
+        )
+        .unwrap();
+    phone.hears("the new folder", |printer| {
+        printer.files(0, 10).is_some_and(|files| files.total == 3)
+    });
+
+    let rows = printer.files(0, 10).unwrap().rows;
+    let folder = rows.iter().find(|row| row.name == "parts").unwrap();
+    let file = rows.iter().find(|row| row.name == "cube.gcode").unwrap();
+    let has_download = |deeds: &[tiller_mobile::ShownFileDeed]| {
+        deeds
+            .iter()
+            .any(|deed| deed.deed == PrinterFileDeed::Download)
+    };
+
+    assert!(folder.is_folder);
+    assert!(folder.fetch.is_none());
+    assert!(!has_download(&folder.deeds));
+
+    assert!(!file.is_folder);
+    assert!(file.fetch.is_some());
+    assert!(has_download(&file.deeds));
+
+    let several = printer.chosen_files(vec![
+        "gcodes/cube.gcode".to_owned(),
+        "gcodes/boat.gcode".to_owned(),
+    ]);
+    let one_file = printer.chosen_files(vec!["gcodes/cube.gcode".to_owned()]);
+    let one_folder = printer.chosen_files(vec!["gcodes/parts".to_owned()]);
+
+    assert!(!has_download(&several.deeds));
+    assert!(!has_download(&one_file.deeds));
+    assert!(!has_download(&one_folder.deeds));
+}

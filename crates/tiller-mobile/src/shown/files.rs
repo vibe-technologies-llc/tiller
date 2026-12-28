@@ -119,6 +119,7 @@ impl ShownChosen {
 
         let deeds = FileDeed::with_several(view.session, &there)
             .into_iter()
+            .filter(|offered| offered.deed != FileDeed::Download)
             .map(|offered| ShownFileDeed::of(view, offered, &there))
             .collect();
         let folders = there
@@ -231,6 +232,7 @@ impl ShownFile {
         let is_folder = row.kind == FileKind::Folder;
         let deeds = FileDeed::with_one(view.session, &row.path)
             .into_iter()
+            .filter(|offered| !(is_folder && offered.deed == FileDeed::Download))
             .map(|offered| ShownFileDeed::of(view, offered, std::slice::from_ref(&row.path)))
             .collect();
 

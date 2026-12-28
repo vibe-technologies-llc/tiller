@@ -26,6 +26,7 @@ const DELETE: &str = "server.files.delete_file";
 const MOVE: &str = "server.files.move";
 const DIRECTORY: &str = "server.files.get_directory";
 const TOKEN: &str = "access.oneshot_token";
+const PACK: &str = "tiller.files.pack";
 
 impl Bench {
     fn with_the_files(cx: &mut TestAppContext, server: &Server) -> Self {
@@ -511,6 +512,9 @@ fn a_selection_downloads_as_a_whole_zip_and_stays_selected(cx: &mut TestAppConte
     bench.until("it asks where to save", |bench| {
         bench.window.platform().did_prompt_for_new_path()
     });
+
+    assert_eq!(server.heard(PACK), 0);
+
     bench
         .window
         .platform()
@@ -521,6 +525,8 @@ fn a_selection_downloads_as_a_whole_zip_and_stays_selected(cx: &mut TestAppConte
             .iter()
             .any(|words| words.starts_with("Downloaded, "))
     });
+
+    assert_eq!(server.heard(PACK), 1);
 
     let mut archive = ZipArchive::new(File::open(&into).unwrap()).unwrap();
     let mut benchy = String::new();
@@ -613,7 +619,7 @@ fn stopping_an_archive_download_leaves_nothing(cx: &mut TestAppContext) {
             .iter()
             .any(|words| words.ends_with(" downloaded") && !words.starts_with("0 B"))
     });
-    bench.click("Call off tiller-20261228.zip");
+    bench.click("Call off stopped.zip");
     bench.until("the partial file is gone", |_| {
         fs::read_dir(folder.path()).unwrap().next().is_none()
     });
@@ -652,4 +658,73 @@ fn a_busy_server_refusing_an_archive_is_told_in_words(cx: &mut TestAppContext) {
     });
 
     assert!(!into.exists());
+}
+
+#[gpui::test]
+fn a_cancelled_archive_dialog_asks_the_server_nothing(cx: &mut TestAppContext) {
+    let server = Server::start("ready", "standby");
+
+    server.with_packing(PackMode::Whole);
+    server.keep("gcodes/a.gcode", "G28");
+    server.keep("gcodes/b.gcode", "G28 Z");
+
+    let mut bench = Bench::with_the_files(cx, &server);
+
+    bench.until("the folder is read", |bench| {
+        bench.shows("file a.gcode") && bench.shows("file b.gcode")
+    });
+    bench.enter_the_files();
+    bench.press("ctrl-a");
+    bench.click("Download");
+    bench.until("it asks where to save", |bench| {
+        bench.window.platform().did_prompt_for_new_path()
+    });
+    bench
+        .window
+        .platform()
+        .simulate_new_path_selection(|_| None);
+    bench.window.run_until_parked_with_frame();
+
+    assert_eq!(server.heard(PACK), 0);
+}
+
+#[gpui::test]
+fn an_archive_refused_after_choosing_a_place_is_told_and_leaves_nothing(cx: &mut TestAppContext) {
+    let server = Server::start("ready", "standby");
+    let folder = folder_with(cx, &[]);
+    let into = folder.path().join("refused.zip");
+
+    server.with_packing(PackMode::NotFound);
+    server.keep("gcodes/a.gcode", "G28");
+    server.keep("gcodes/b.gcode", "G28 Z");
+
+    let mut bench = Bench::with_the_files(cx, &server);
+
+    bench.until("the folder is read", |bench| {
+        bench.shows("file a.gcode") && bench.shows("file b.gcode")
+    });
+    bench.enter_the_files();
+    bench.press("ctrl-a");
+    bench.click("Download");
+    bench.until("it asks where to save", |bench| {
+        bench.window.platform().did_prompt_for_new_path()
+    });
+    bench
+        .window
+        .platform()
+        .simulate_new_path_selection(|_| Some(into.clone()));
+
+    let shell = bench.shell.clone();
+
+    bench.until("the refusal is told", |bench| {
+        bench.window.read(|cx| {
+            shell.read(cx).overlays.read(cx).told()
+                == [(
+                    "This tillerd cannot pack files yet. Update it first.".to_owned(),
+                    1,
+                )]
+        })
+    });
+
+    assert!(fs::read_dir(folder.path()).unwrap().next().is_none());
 }

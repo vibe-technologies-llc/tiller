@@ -288,6 +288,18 @@ pub(crate) fn date_and_time(moment: Duration, seconds_east: impl Fn(Duration) ->
     )
 }
 
+pub(crate) fn archive_stamp(moment: Duration, seconds_east: impl Fn(Duration) -> i32) -> String {
+    let Date { year, month, day } = Day::of(moment, &seconds_east).date();
+    let minutes = minutes_since_midnight(moment, seconds_east);
+
+    format!(
+        "{year:04}{month:02}{day:02}-{:02}{:02}{:02}",
+        minutes / 60,
+        minutes % 60,
+        moment.as_secs() % 60
+    )
+}
+
 fn minutes_since_midnight(moment: Duration, seconds_east: impl Fn(Duration) -> i32) -> i64 {
     local_seconds(moment, seconds_east).rem_euclid(SECONDS_A_DAY) / 60
 }

@@ -64,8 +64,7 @@ impl Deeds {
                     }
 
                     Some(DownloadWay::Pack(call)) => {
-                        self.sending
-                            .update(cx, |sending, cx| sending.pack(&call, cx));
+                        self.sending.update(cx, |_, cx| Sending::pack(call, cx));
                     }
 
                     None => {}

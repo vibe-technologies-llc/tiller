@@ -1,7 +1,9 @@
+use std::time::Duration;
+
 use tiller_protocol::{ErrorCode, calls::files::PackFiles};
 
 use super::{FilePath, work::without_what_lies_in_another};
-use crate::{CallError, Reason, Session, action::server_listens, format};
+use crate::{CallError, Reason, Session, action::server_listens, calendar, format};
 
 const TILLER: &str = "tiller";
 
@@ -18,6 +20,13 @@ impl ArchiveWords {
     pub const TOO_MANY: &str = "Too many archives are being made at once. Try again shortly.";
     pub const BROKE_OFF: &str = "The archive broke off before it was finished.";
     pub const EXPIRED: &str = "The archive link is no longer valid. Try again.";
+
+    pub fn suggested_name(now: Duration, seconds_east: impl Fn(Duration) -> i32) -> String {
+        format!(
+            "collection-{}.zip",
+            calendar::archive_stamp(now, seconds_east)
+        )
+    }
 
     pub fn problem(error: &CallError) -> String {
         match error {
