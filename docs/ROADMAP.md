@@ -58,9 +58,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[S] A key held after any dialog of the desktop app.** An Enter kept down in the switcher pressed the button the focus went back to, and homed an axis, until `ui/pressed.rs` dropped it (`desktop.md`). Open: every
   other dialog, question and menu that closes on a key going down and gives the focus back. **Done when** a test for each kind keeps Enter and Escape down, with and without `is_held`, over a button that
   sends a command, and nothing more is sent than what was chosen, while the stop gets through.
-- **[S] Leaving out one part of a running print, on iOS.** The website, the desktop app and Android list the parts of a labelled file and leave one out; the phones' boundary carries it (`ShownJob::parts`). Open: iOS, and on
-  the website the keyboard's focus, which is lost with the button once its part is left out, where the others move it to the summary. **Done when** the iOS app lists the parts with the one being printed and those left out, each can
-  be left out, and the focus stays in the website's list.
 - **[M] Several files downloaded at once on the phones.** The website and the desktop app download a selection or a folder as one archive through `tiller.files.pack`. The phone apps are not offered it: `tiller-mobile` leaves
   it out (`apps.md`), since they fetch one file by its address. **Done when** Android and iOS save a selection and a folder as one archive where the person chose, show how much has arrived, and leave nothing behind when it breaks off.
 - **[L] [deferred] Other languages.** Every word is English and written into the code, mostly in `tiller-client`; Mainsail and Fluidd come in many languages. **Done when** the owner has taken it up
@@ -125,7 +122,7 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   (the `ios` skill), a printer is added with the local network allowed and refused, a print is started, paused and cancelled, one press stops from every page with a question
   or the keyboard open and right before going home, typed text outlives the app, and what was wrong is fixed or filed.
 - **[S] [needs: The iOS app seen on an iPhone] The iOS app on an iPad and with VoiceOver.** **Done when** every page is used once by ear and once in a split
-  window, with the stop reachable in both.
+  window, with the stop reachable in both. With a part of a print left out by ear, VoiceOver goes on at the summary of the parts once the question is closed.
 - **[L] The other pages on iOS.** Files as a whole, moving pictures, one unit each, after Android's, and the height
   under the finger on the bed mesh. **Done when** both apps have the same pages.
 - **[S] The Android app on a real phone.** Only an emulator has run it. **Done when**, with the owner present, it is installed on an arm64 phone,
