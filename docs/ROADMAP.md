@@ -60,8 +60,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   At 390 px it fits. **Done when** the page scrolls sideways at no width from 320 px up, only the code within its field.
 - **[S] A camera's card in the UI lab that waits.** Once in many captures of the website a camera's card said "The picture does not come" where it otherwise says "Getting the picture".
   **Done when** what the card waits for is over before the lab takes its picture, and ten captures in a row are the same.
-- **[S] The bed's names clear of the bed in the desktop app.** In the UI lab "0.02 mm high" lies over "Right" on the flat bed at the width of a phone, and the round bed covers part of "Back".
-  **Done when** no name in the pictures of both beds is covered, at either width, and a test holds it while the bed is turned.
 - **[S] Our own window edges on real desktops.** They were seen in labwc without a screen, where maximising and going back were pressed. **Done when** the
   window is moved by its header, resized by each edge and tiled on GNOME's and KDE's Wayland, and a file is dropped from their file managers.
 - **[S] [needs: gpui] One stop for one press on X11.** gpui marks a repeated key as held on Wayland, Windows and macOS but
