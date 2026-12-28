@@ -1,4 +1,5 @@
 import SwiftUI
+import TillerMobile
 import TillerPhone
 
 struct Navigation: View {
@@ -44,7 +45,7 @@ struct Navigation: View {
                     }
                 }
 
-                OtherPages(page: page) {
+                OtherPages(page: page, offered: line.showing.pages) {
                     page = $0
                     isChoosing = false
                 }
@@ -99,13 +100,14 @@ private struct Place: View {
 
 private struct OtherPages: View {
     let page: PageHere
+    let offered: [ShownPage]
     let onChoose: (PageHere) -> Void
 
     @Environment(\.paint) private var paint
 
     var body: some View {
         VStack(spacing: 0) {
-            ForEach(PageHere.beyondTheBar, id: \.page) { other, title in
+            ForEach(PageHere.beyondTheBar(offered: offered, open: page), id: \.page) { other, title in
                 Button {
                     onChoose(other)
                 } label: {

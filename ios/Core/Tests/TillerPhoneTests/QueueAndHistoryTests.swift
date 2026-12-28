@@ -13,6 +13,7 @@ struct QueueAndHistoryTests {
     @Test func `the pages beyond the four of the bar are in the order of every app`() {
         #expect(PageHere.inTheBar.map(\.page) == [.dashboard, .files, .console, .cameras])
         #expect(PageHere.beyondTheBar.map(\.page) == [.queue, .history, .bedMesh, .viewer, .timelapse, .lights, .machine, .settings])
+        #expect(PageHere.beyondTheBar(offered: [], open: .lights).map(\.page) == [.lights])
         #expect(PageHere.queue.title == "Queue")
     }
 

@@ -19,6 +19,7 @@ use tiller_machine::{Machine, Moment, NoKernel, NoServiceManager};
 use tiller_mobile::{PrinterArea, PrinterConnection, PrinterCredential, PrinterListener};
 use tiller_server::{App, Ended, Host, Limits, Registry, ServerError, WayOut, serve};
 use tiller_sim::{Arrival, Simulator};
+use tiller_store::{Bounds, Store};
 use tokio::{
     net::{TcpListener, TcpSocket},
     runtime::Runtime,
@@ -161,6 +162,24 @@ impl Bench {
 
     pub fn address(&self) -> SocketAddr {
         self.address
+    }
+
+    pub fn keep_lights(&self, settings: &Value) {
+        assert!(self.server.is_none(), "the server holds its store");
+
+        let data = self.home.path().join("data");
+        let end = Instant::now() + PATIENCE;
+
+        let store = loop {
+            match Store::open(&data, Bounds::default()) {
+                Ok(store) => break store,
+                Err(still_held) => assert!(Instant::now() < end, "{still_held}"),
+            }
+
+            std::thread::sleep(A_MOMENT);
+        };
+
+        store.keep_lights(settings).unwrap();
     }
 
     pub fn write_gcode(&self, name: &str, gcode: &str) {

@@ -59,6 +59,9 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
   A page is asked for first (`open_folder`, `read_queue`, `read_history`, `read_machine`, …) and its area is told only after
   that. The wishes live in the connection, so a new link reads them again. What failed is read anew only by
   `read_files_again`, `read_queue_again`, `read_history_again` and their like, which is what "Try again" calls.
+- **Which pages there are is `pages()`**, as `Page::is_offered` says, told by `PrinterArea::Pages`. The free function `pages()` is every
+  page with its title; an app lists the offered ones, and the one that is open. The lights are therefore read on every new link,
+  asked for or not.
 - **The teller does not build a page to compare it.** It marks each wanted one with the circumstances of the printer, the
   counts of the `Topic`s it follows and what was asked, so an area of a page can be told when nothing shown differs. What can
   be long is given in pieces: files, the queue, the history and the mesh take a first row and a count.
@@ -78,6 +81,17 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
   (`Arranging::ABOUT_BY_BUTTONS`). `dashboard()` leaves hidden cards out, as the other apps do.
 - **Prices are typed with `change_prices`**, `None` while `ShownStatistics::prices` says why not. Each change is a call of
   its own, so the form waits for all of them.
+- **Lights** are read with `read_lights` and `read_lights_again`, and `lights(width)` is the whole page: every strip drawn as cells and
+  marks for that width, parts, its buttons for each target and tint, `light_typed` for a colour written as a number (`Misfit`
+  has the words), scenes, the looks of the stages and the draft. The dashboard's strips are `ShownDashboard::quick_lights`, without
+  pictures. Every deed is a `CarriedDeed`.
+- **The draft of the lights is the session's**: `open_lights` with a `PrinterLightsSubject` (a scene and a strip carry their own),
+  `edit_lights` with a `PrinterLightsKey` for each setting, `close_lights` to discard or go back, keep and preview as its buttons.
+  `Tinted` and `Level` set a colour from what the knob shows, so no app composes one. `Core::connect` hands the draft to the next
+  session, so it survives `disconnect`.
+- **An app calls `leave_lights` when the page or the draft's screen is left and when it goes to the back.** `disconnect` and dropping the
+  connection end a preview too, ahead of the close; one still unanswered then runs out by itself. A lost link ends it. Nothing
+  begins it again.
 - **A camera's settings are the session's draft**, not an object: `open_camera_settings`, `camera_settings`, and
   `PrinterCameraDeed::{Turn, SetNumber, Choose, Name}` pressed, which name a setting by its key. Keeping and taking back are
   its buttons.

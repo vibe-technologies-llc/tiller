@@ -12,6 +12,7 @@ use super::{
     api_key::PrinterApiKey,
     camera_desk::PrinterCameraForm,
     command_desk::PrinterCommandLine,
+    offered_pages,
     preset_desk::PrinterPresetForm,
     price_desk::PrinterPriceForm,
     receiver_desk::PrinterReceiverForm,
@@ -25,10 +26,11 @@ use super::{
     },
 };
 use crate::{
-    MobileError, Pressed, PrinterAction, PrinterArea, PrinterSpan, PrinterUserForm, ShownArranging,
-    ShownCameraSettings, ShownCameras, ShownChannel, ShownChosen, ShownCurves, ShownFiles,
-    ShownFolderChoice, ShownHistory, ShownLights, ShownMachine, ShownMesh, ShownPrintDetails,
-    ShownQueue, ShownReceiverCode, ShownReceiversCard, ShownSettings, ShownSignIn, ShownSpoolCard,
+    MobileError, Pressed, PrinterAction, PrinterArea, PrinterLightsEdit, PrinterLightsSubject,
+    PrinterSpan, PrinterTypedLight, PrinterUserForm, ShownArranging, ShownCameraSettings,
+    ShownCameras, ShownChannel, ShownChosen, ShownCurves, ShownFiles, ShownFolderChoice,
+    ShownHistory, ShownLights, ShownMachine, ShownMesh, ShownPage, ShownPrintDetails, ShownQueue,
+    ShownReceiverCode, ShownReceiversCard, ShownSettings, ShownSignIn, ShownSpoolCard,
     ShownSpoolChoices, ShownStatistics, ShownTimelapse, ShownTrace, ShownUsers, ShownViewerPage,
     ZoneChange, action::file_path, shown::plot, zone::Zone,
 };
@@ -424,31 +426,30 @@ impl PrinterConnection {
     }
 
     pub fn read_lights(&self) {
-        self.core.wish(
-            PrinterArea::Lights,
-            |wishes| wishes.lights = true,
-            Link::read_lights,
-        );
+        self.core
+            .wish(PrinterArea::Lights, |_| {}, Link::read_lights);
     }
 
-    pub fn lights(&self) -> ShownLights {
-        self.lights_for_width(296.0)
+    pub fn read_lights_again(&self) {
+        self.core
+            .wish(PrinterArea::Lights, |_| {}, Link::read_lights_again);
     }
 
-    pub fn lights_for_width(&self, width: f64) -> ShownLights {
-        let width = if width.is_finite() && width > 0.0 {
-            width
-        } else {
-            296.0
-        };
+    pub fn lights(&self, width: f64) -> ShownLights {
         self.core.look(|view| ShownLights::of(view, width))
     }
 
-    pub fn quick_lights(&self) -> Option<crate::ShownQuickLights> {
-        self.core.look(crate::shown::quick_lights)
+    pub fn light_typed(
+        &self,
+        strip: String,
+        target: u32,
+        text: String,
+    ) -> Option<PrinterTypedLight> {
+        self.core
+            .look(|view| PrinterTypedLight::of(view.session, &strip, target, &text))
     }
 
-    pub fn open_lights(&self, subject: crate::PrinterLightsSubject) {
+    pub fn open_lights(&self, subject: PrinterLightsSubject) {
         if let Some(run) = self.core.run() {
             run.link.open_the_lights(&subject.into());
         }
@@ -456,19 +457,19 @@ impl PrinterConnection {
         self.core.bell.nudge();
     }
 
-    pub fn edit_lights(&self, edit: crate::PrinterLightsEdit) -> Result<(), MobileError> {
-        let edit = edit.into_edit()?;
+    pub fn edit_lights(&self, edit: PrinterLightsEdit) -> Result<(), MobileError> {
+        if !edit.is_finite() {
+            return Err(MobileError::NotANumber);
+        }
 
-        if let Some(run) = self.core.run() {
+        let edit = self.core.look(|view| edit.into_edit(view.session));
+
+        if let Some((run, edit)) = self.core.run().zip(edit) {
             run.link.edit_the_lights(edit);
         }
 
         self.core.bell.nudge();
         Ok(())
-    }
-
-    pub fn discard_lights(&self) {
-        self.close_lights();
     }
 
     pub fn close_lights(&self) {
@@ -487,23 +488,11 @@ impl PrinterConnection {
         self.core.bell.nudge();
     }
 
-    pub fn lights_deed(
-        &self,
-        deed: crate::PrinterLightsDeed,
-        agreed_to: Option<crate::ShownQuestion>,
-    ) -> Result<Pressed, MobileError> {
-        self.press(crate::PrinterAction::from(deed), agreed_to)
-    }
-
-    pub fn pages(&self) -> Vec<crate::ShownPage> {
+    pub fn pages(&self) -> Vec<ShownPage> {
         self.core.look(|view| {
-            tiller_client::Page::ALL
+            offered_pages(view.session)
                 .into_iter()
-                .filter(|page| page.is_offered(view.session))
-                .map(|page| crate::ShownPage {
-                    slug: page.slug().to_owned(),
-                    title: page.title().to_owned(),
-                })
+                .map(ShownPage::of)
                 .collect()
         })
     }

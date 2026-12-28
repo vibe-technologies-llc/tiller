@@ -1,41 +1,9 @@
-use tiller_client::{Action, LightsDeed, LightsEdit, LightsKey, LightsSubject};
+use tiller_client::{LightsDesk, LightsEdit, LightsKey, LightsKnob, LightsSubject, Session, Tint};
 use tiller_protocol::lights::Rgbw;
 
-use super::CarriedDeed;
+use crate::ShownChannel;
 
-#[derive(Clone, Debug, PartialEq, uniffi::Enum)]
-pub enum PrinterLightsDeed {
-    Turn {
-        strip: String,
-        is_on: bool,
-    },
-    Show {
-        strip: String,
-        part: Option<String>,
-        red: u8,
-        green: u8,
-        blue: u8,
-        white: u8,
-    },
-    FollowThePrint {
-        strip: String,
-        part: Option<String>,
-    },
-    Apply {
-        scene: String,
-    },
-    DeleteScene {
-        scene: String,
-    },
-    Forget {
-        strip: String,
-    },
-    Preview,
-    EndPreview,
-    Keep,
-}
-
-#[derive(Clone, Debug, PartialEq, uniffi::Enum)]
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Enum)]
 pub enum PrinterLightsSubject {
     Strip { id: String },
     Stages,
@@ -58,6 +26,18 @@ pub enum PrinterLightsKey {
     Background,
     SceneName,
     GoesOutAfter,
+}
+
+#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq, uniffi::Enum)]
+pub enum PrinterTint {
+    White,
+    Warm,
+    Red,
+    Orange,
+    Green,
+    Cyan,
+    Blue,
+    Purple,
 }
 
 #[derive(Clone, Debug, PartialEq, uniffi::Enum)]
@@ -96,40 +76,15 @@ pub enum PrinterLightsEdit {
         blue: u8,
         white: u8,
     },
-}
-
-impl From<PrinterLightsDeed> for LightsDeed {
-    fn from(deed: PrinterLightsDeed) -> Self {
-        match deed {
-            PrinterLightsDeed::Turn { strip, is_on } => Self::Turn { strip, is_on },
-            PrinterLightsDeed::Show {
-                strip,
-                part,
-                red,
-                green,
-                blue,
-                white,
-            } => Self::Show {
-                strip,
-                part,
-                look: tiller_protocol::lights::Look::in_one_colour(
-                    tiller_protocol::lights::Shows::Still,
-                    Rgbw::from([red, green, blue, white]),
-                ),
-            },
-
-            PrinterLightsDeed::FollowThePrint { strip, part } => {
-                Self::FollowThePrint { strip, part }
-            }
-
-            PrinterLightsDeed::Apply { scene } => Self::Apply { scene },
-            PrinterLightsDeed::DeleteScene { scene } => Self::DeleteScene { scene },
-            PrinterLightsDeed::Forget { strip } => Self::Forget { strip },
-            PrinterLightsDeed::Preview => Self::Preview,
-            PrinterLightsDeed::EndPreview => Self::EndPreview,
-            PrinterLightsDeed::Keep => Self::Keep,
-        }
-    }
+    Tinted {
+        key: PrinterLightsKey,
+        tint: PrinterTint,
+    },
+    Level {
+        key: PrinterLightsKey,
+        channel: ShownChannel,
+        level: f64,
+    },
 }
 
 impl From<PrinterLightsSubject> for LightsSubject {
@@ -138,6 +93,16 @@ impl From<PrinterLightsSubject> for LightsSubject {
             PrinterLightsSubject::Strip { id } => Self::Strip(id),
             PrinterLightsSubject::Stages => Self::Stages,
             PrinterLightsSubject::Scene { name } => Self::Scene(name),
+        }
+    }
+}
+
+impl From<LightsSubject> for PrinterLightsSubject {
+    fn from(subject: LightsSubject) -> Self {
+        match subject {
+            LightsSubject::Strip(id) => Self::Strip { id },
+            LightsSubject::Stages => Self::Stages,
+            LightsSubject::Scene(name) => Self::Scene { name },
         }
     }
 }
@@ -163,43 +128,127 @@ impl From<PrinterLightsKey> for LightsKey {
     }
 }
 
-impl PrinterLightsEdit {
-    pub(crate) fn into_edit(self) -> Result<LightsEdit, crate::MobileError> {
-        let edit = match self {
-            Self::Stage { stage } => {
-                tiller_client::LightsDesk::stage_at(usize::try_from(stage).unwrap_or(usize::MAX))
-            }
+impl From<LightsKey> for PrinterLightsKey {
+    fn from(key: LightsKey) -> Self {
+        match key {
+            LightsKey::Brightness => Self::Brightness,
+            LightsKey::Reversed => Self::Reversed,
+            LightsKey::PartName => Self::PartName,
+            LightsKey::PartFirst => Self::PartFirst,
+            LightsKey::PartLast => Self::PartLast,
+            LightsKey::PartBrightness => Self::PartBrightness,
+            LightsKey::PartReversed => Self::PartReversed,
+            LightsKey::PartShows => Self::PartShows,
+            LightsKey::InTheScene => Self::InTheScene,
+            LightsKey::Shows => Self::Shows,
+            LightsKey::Colour => Self::Colour,
+            LightsKey::Background => Self::Background,
+            LightsKey::SceneName => Self::SceneName,
+            LightsKey::GoesOutAfter => Self::GoesOutAfter,
+        }
+    }
+}
 
-            Self::Progress { percent } => Some(LightsEdit::Progress(percent)),
-            Self::Pick { at } => Some(LightsEdit::Pick(usize::try_from(at).unwrap_or(usize::MAX))),
-            Self::Add => Some(LightsEdit::Add),
-            Self::Remove => Some(LightsEdit::Remove),
-            Self::Turn { key, is_on } => Some(LightsEdit::Turn(key.into(), is_on)),
-            Self::Put { key, value } => Some(LightsEdit::Put(key.into(), value)),
-            Self::Choose { key, at } => Some(LightsEdit::Choose(
-                key.into(),
-                usize::try_from(at).unwrap_or(usize::MAX),
-            )),
-            Self::Write { key, text } => Some(LightsEdit::Write(key.into(), text)),
+impl From<PrinterTint> for Tint {
+    fn from(tint: PrinterTint) -> Self {
+        match tint {
+            PrinterTint::White => Self::White,
+            PrinterTint::Warm => Self::Warm,
+            PrinterTint::Red => Self::Red,
+            PrinterTint::Orange => Self::Orange,
+            PrinterTint::Green => Self::Green,
+            PrinterTint::Cyan => Self::Cyan,
+            PrinterTint::Blue => Self::Blue,
+            PrinterTint::Purple => Self::Purple,
+        }
+    }
+}
+
+impl From<Tint> for PrinterTint {
+    fn from(tint: Tint) -> Self {
+        match tint {
+            Tint::White => Self::White,
+            Tint::Warm => Self::Warm,
+            Tint::Red => Self::Red,
+            Tint::Orange => Self::Orange,
+            Tint::Green => Self::Green,
+            Tint::Cyan => Self::Cyan,
+            Tint::Blue => Self::Blue,
+            Tint::Purple => Self::Purple,
+        }
+    }
+}
+
+impl PrinterLightsEdit {
+    pub(crate) fn is_finite(&self) -> bool {
+        match self {
+            Self::Progress { percent: number }
+            | Self::Put { value: number, .. }
+            | Self::Level { level: number, .. } => number.is_finite(),
+
+            Self::Stage { .. }
+            | Self::Pick { .. }
+            | Self::Add
+            | Self::Remove
+            | Self::Turn { .. }
+            | Self::Choose { .. }
+            | Self::Write { .. }
+            | Self::Paint { .. }
+            | Self::Tinted { .. } => true,
+        }
+    }
+
+    pub(crate) fn into_edit(self, session: &Session) -> Option<LightsEdit> {
+        Some(match self {
+            Self::Stage { stage } => return LightsDesk::stage_at(index(stage)),
+            Self::Progress { percent } => LightsEdit::Progress(percent),
+            Self::Pick { at } => LightsEdit::Pick(index(at)),
+            Self::Add => LightsEdit::Add,
+            Self::Remove => LightsEdit::Remove,
+            Self::Turn { key, is_on } => LightsEdit::Turn(key.into(), is_on),
+            Self::Put { key, value } => LightsEdit::Put(key.into(), value),
+            Self::Choose { key, at } => LightsEdit::Choose(key.into(), index(at)),
+            Self::Write { key, text } => LightsEdit::Write(key.into(), text),
+
             Self::Paint {
                 key,
                 red,
                 green,
                 blue,
                 white,
-            } => Some(LightsEdit::Paint(
-                key.into(),
-                Rgbw::from([red, green, blue, white]),
-            )),
-        };
-        edit.ok_or(crate::MobileError::LightsEditUnavailable)
+            } => LightsEdit::Paint(key.into(), Rgbw::from([red, green, blue, white])),
+
+            Self::Tinted { key, tint } => {
+                let colour = colour_knob(session, key.into())?.tinted(tint.into());
+
+                LightsEdit::Paint(key.into(), colour)
+            }
+
+            Self::Level {
+                key,
+                channel,
+                level,
+            } => {
+                let colour = colour_knob(session, key.into())?.with(channel.into(), level);
+
+                LightsEdit::Paint(key.into(), colour)
+            }
+        })
     }
 }
 
-impl From<PrinterLightsDeed> for crate::PrinterAction {
-    fn from(deed: PrinterLightsDeed) -> Self {
-        Self::Lights {
-            deed: CarriedDeed::holding(Action::Lights(deed.into())),
-        }
-    }
+fn index(at: u32) -> usize {
+    usize::try_from(at).unwrap_or(usize::MAX)
+}
+
+fn colour_knob(session: &Session, key: LightsKey) -> Option<tiller_client::ColourKnob> {
+    let desk = LightsDesk::of(session)?;
+
+    desk.first
+        .into_iter()
+        .chain(desk.groups.into_iter().flat_map(|group| group.settings))
+        .find_map(|setting| match setting.knob {
+            LightsKnob::Colour(knob) if setting.key == key => Some(knob),
+            _ => None,
+        })
 }

@@ -167,6 +167,7 @@ fun MorePages(open: PageHere, line: Line, onOpen: (PageHere) -> Unit, onDismiss:
         }
         titlesOfPages
             .filterNot { (page, _) -> page.isInTheBar }
+            .filter { (page, _) -> page == open || line.showing.pages.any { it.slug == page.slug } }
             .forEach { (page, title) ->
                 Row(
                     Modifier.fillMaxWidth()

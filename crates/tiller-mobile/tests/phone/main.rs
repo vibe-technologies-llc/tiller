@@ -9,6 +9,7 @@ mod drawing;
 mod ffmpeg;
 mod forms;
 mod lifecycle;
+mod lights;
 mod next_pages;
 mod pages;
 mod painting;

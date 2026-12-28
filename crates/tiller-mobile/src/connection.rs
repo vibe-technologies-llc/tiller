@@ -28,7 +28,8 @@ mod wishes;
 use std::sync::Arc;
 
 use tiller_client::{
-    Action, LARGEST_PICTURE, LONGEST_SIDE, Likeness, OverviewRow, Question, Session, SessionOptions,
+    Action, LARGEST_PICTURE, LONGEST_SIDE, Likeness, OverviewRow, Page, Question, Session,
+    SessionOptions,
 };
 use tiller_link::{Address, Authorities};
 use tiller_protocol::calls::server::ClientKind;
@@ -67,6 +68,13 @@ pub fn name_of(typed: String, address: String) -> Result<String, MobileError> {
 #[uniffi::export]
 pub fn check_authority(pem: String) -> Result<(), MobileError> {
     read_authorities(&pem).map(drop)
+}
+
+fn offered_pages(session: &Session) -> Vec<Page> {
+    Page::ALL
+        .into_iter()
+        .filter(|page| page.is_offered(session))
+        .collect()
 }
 
 fn named(typed: &str, address: &Address) -> String {

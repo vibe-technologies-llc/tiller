@@ -4,6 +4,7 @@ import TillerMobile
 @MainActor
 @Observable
 public final class Showing {
+    private static let widthOfAStrip = 296.0
     private static let linesOfTheConsole: UInt32 = 500
     private static let filesAtATime: UInt32 = 60
     private static let queuedAtATime: UInt32 = 60
@@ -34,6 +35,7 @@ public final class Showing {
     public private(set) var mesh: ShownMesh
     public private(set) var timelapse: ShownTimelapse
     public private(set) var lights: ShownLights
+    public private(set) var pages: [ShownPage]
     public private(set) var settings: ShownSettings
     public private(set) var receivers: ShownReceiversCard?
     public private(set) var prices: ShownEntry?
@@ -73,7 +75,8 @@ public final class Showing {
         machine = printer.machine()
         mesh = printer.bedMesh(firstRow: 0, rows: Self.allRowsOfAMesh)
         timelapse = printer.timelapse()
-        lights = printer.lights()
+        lights = printer.lights(width: Self.widthOfAStrip)
+        pages = printer.pages()
         settings = printer.settings()
         receivers = printer.receivers()
         users = printer.users()
@@ -159,7 +162,8 @@ public final class Showing {
             arranging = printer.arranging()
         case .machine: machine = printer.machine()
         case .timelapse: timelapse = printer.timelapse()
-        case .lights: lights = printer.lights()
+        case .lights: lights = printer.lights(width: Self.widthOfAStrip)
+        case .pages: pages = printer.pages()
         case .bedMesh: mesh = printer.bedMesh(firstRow: 0, rows: Self.allRowsOfAMesh)
         case .temperatureCurves: curvesDrawnAnew += 1
         case .spools:

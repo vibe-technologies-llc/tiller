@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 use tiller_client::{
     Action, CallError, LightsBlank, LightsDeed, LightsDesk, LightsEdit, LightsKey, LightsKnob,
     LightsReason, LightsSubject, Offer, Page, QuickLights, Reason, Session, SessionError,
-    SessionOptions, ShownLights, StripCard, Ticket, Tint,
+    SessionOptions, ShownLights, StripCard, Ticket, Tint, Topic,
 };
 use tiller_protocol::{
     calls::{printer::Acknowledged, server::ClientKind},
@@ -607,6 +607,28 @@ fn a_preview_something_else_took_over_is_not_claimed() {
 
     assert!(!bench.desk().is_previewed);
     assert!(bench.desk().news.contains("something else"));
+}
+
+#[test]
+fn a_preview_found_over_by_reading_again_is_told_as_a_change() {
+    let mut bench = Bench::new().open().editing(&on_the_case());
+
+    bench.press(LightsDeed::Preview);
+    bench.follows(0, "outside");
+
+    let told = json!({
+        "jsonrpc": "2.0", "method": "notify_tiller_lights_changed", "params": [bench.lights]
+    });
+
+    bench
+        .session
+        .received(bench.now, &told.to_string())
+        .unwrap();
+    bench.session.take_changes();
+    bench.converse();
+
+    assert!(bench.session.take_changes().topics.contains(&Topic::Lights));
+    assert!(!bench.desk().is_previewed);
 }
 
 #[test]

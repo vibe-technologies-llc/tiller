@@ -10,7 +10,8 @@ Nothing lights up until you turn a strip on.
 
 ## In the app
 
-Every app has a page **Lights** as soon as there is a strip.
+The desktop app and the website have a page **Lights** as soon as there is a strip. The phone apps offer it too, but so far it only
+lists the strips, turns them on and off and lets them follow the print again.
 
 1. Turn on **Follow prints** at a strip. That is all it needs.
 2. **Show a colour** lights the strip, or one part of it, in a colour of your choice. It stays until you press **Follow the print again** or the next print begins.

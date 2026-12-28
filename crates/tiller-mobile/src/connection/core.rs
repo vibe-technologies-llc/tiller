@@ -118,7 +118,14 @@ impl Core {
             ..LinkOptions::new(self.address.clone(), session)
         })
         .map_err(MobileError::LinkNotStarted)?;
+        let draft = self
+            .run()
+            .and_then(|before| before.link.read(Session::carried_lights_draft));
         let run = Run::follow(self, started)?;
+
+        if let Some(draft) = draft {
+            run.link.take_up_the_lights_draft(draft);
+        }
 
         self.wishes.lock().read_again(&run.link);
 
@@ -149,6 +156,7 @@ impl Core {
         self.painter.let_go_and_wait();
 
         if let Some(run) = run {
+            run.link.leave_the_lights();
             run.close_and_wait();
             run.link.forget_the_code();
             forget_a_password(&run.link);
@@ -161,6 +169,7 @@ impl Core {
 
     pub fn leave(&self) {
         if let Some(run) = self.shut() {
+            run.link.leave_the_lights();
             run.link.close();
         }
 
@@ -389,6 +398,7 @@ impl Core {
         self.let_go_of_the_keys();
 
         if let Some(run) = self.shut() {
+            run.link.leave_the_lights();
             run.link.close();
         }
 

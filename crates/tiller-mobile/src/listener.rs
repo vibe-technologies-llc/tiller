@@ -18,6 +18,7 @@ pub enum PrinterArea {
     Cameras,
     Timelapse,
     Lights,
+    Pages,
     Machine,
     Settings,
     TemperatureCurves,

@@ -66,9 +66,12 @@ pub use self::{
     history::{ShownHistory, ShownPastPrint},
     job::{ShownAfterwards, ShownJob, ShownJobCard},
     lights::{
-        ShownLightGroup, ShownLightItem, ShownLightItems, ShownLightKnob, ShownLightPart,
-        ShownLightPicture, ShownLightScene, ShownLightSetting, ShownLightStage, ShownLightStrip,
+        PrinterTypedLight, ShownLightCell, ShownLightGroup, ShownLightItem, ShownLightItems,
+        ShownLightKnob, ShownLightLevel, ShownLightMark, ShownLightPart, ShownLightPicture,
+        ShownLightPress, ShownLightProgress, ShownLightScene, ShownLightScenes, ShownLightSetting,
+        ShownLightStage, ShownLightStages, ShownLightStrip, ShownLightTarget, ShownLightTint,
         ShownLights, ShownLightsDraft, ShownQuickLights, ShownQuickScene, ShownQuickStrip,
+        ShownStripPicture,
     },
     machine::{
         ShownCanBus, ShownCommit, ShownDevice, ShownDeviceGroup, ShownEndstop, ShownEndstops,

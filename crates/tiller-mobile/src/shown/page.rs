@@ -6,13 +6,16 @@ pub struct ShownPage {
     pub title: String,
 }
 
-#[uniffi::export]
-pub fn pages() -> Vec<ShownPage> {
-    Page::ALL
-        .into_iter()
-        .map(|page| ShownPage {
+impl ShownPage {
+    pub(crate) fn of(page: Page) -> Self {
+        Self {
             slug: page.slug().to_owned(),
             title: page.title().to_owned(),
-        })
-        .collect()
+        }
+    }
+}
+
+#[uniffi::export]
+pub fn pages() -> Vec<ShownPage> {
+    Page::ALL.into_iter().map(ShownPage::of).collect()
 }

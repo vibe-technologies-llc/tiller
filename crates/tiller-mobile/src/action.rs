@@ -17,7 +17,7 @@ pub use self::{
     carried::CarriedDeed,
     extras::{PrinterCameraDeed, PrinterSettingsDeed, PrinterTarget, PrinterTimelapseDeed},
     files::PrinterFileWork,
-    lights::{PrinterLightsDeed, PrinterLightsEdit, PrinterLightsKey, PrinterLightsSubject},
+    lights::{PrinterLightsEdit, PrinterLightsKey, PrinterLightsSubject, PrinterTint},
     machine::{PrinterMachineDeed, PrinterUpdateDeed},
     mesh::{PrinterMeshDeed, PrinterProbeWay},
     queue::PrinterQueueWork,

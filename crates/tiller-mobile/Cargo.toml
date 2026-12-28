@@ -29,6 +29,7 @@ tiller-config.workspace = true
 tiller-machine.workspace = true
 tiller-server.workspace = true
 tiller-sim.workspace = true
+tiller-store.workspace = true
 tiller-link = { workspace = true, features = ["test-support"] }
 tokio.workspace = true
 tokio-rustls.workspace = true

@@ -7699,6 +7699,7 @@ dependencies = [
  "tiller-protocol",
  "tiller-server",
  "tiller-sim",
+ "tiller-store",
  "tiller-theme",
  "tokio",
  "tokio-rustls",

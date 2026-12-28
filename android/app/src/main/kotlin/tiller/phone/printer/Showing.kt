@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import uniffi.tiller_mobile.PrinterArea
 import uniffi.tiller_mobile.PrinterConnectionInterface
 
+private const val WIDTH_OF_A_STRIP = 296.0
 private const val LINES_OF_THE_CONSOLE = 500u
 private const val FILES_AT_A_TIME = 60u
 private const val QUEUED_AT_A_TIME = 60u
@@ -101,7 +102,10 @@ class Showing(private val printer: PrinterConnectionInterface) {
     var timelapse by mutableStateOf(printer.timelapse())
         private set
 
-    var lights by mutableStateOf(printer.lights())
+    var lights by mutableStateOf(printer.lights(WIDTH_OF_A_STRIP))
+        private set
+
+    var pages by mutableStateOf(printer.pages())
         private set
 
     var viewer by mutableStateOf(printer.viewer())
@@ -201,7 +205,8 @@ class Showing(private val printer: PrinterConnectionInterface) {
             PrinterArea.MACHINE -> machine = printer.machine()
             PrinterArea.BED_MESH -> mesh = printer.bedMesh(0u, ROWS_OF_THE_MESH)
             PrinterArea.TIMELAPSE -> timelapse = printer.timelapse()
-            PrinterArea.LIGHTS -> lights = printer.lights()
+            PrinterArea.LIGHTS -> lights = printer.lights(WIDTH_OF_A_STRIP)
+            PrinterArea.PAGES -> pages = printer.pages()
             PrinterArea.VIEWER -> viewer = printer.viewer()
             PrinterArea.PICTURE -> picturesPainted += 1
 

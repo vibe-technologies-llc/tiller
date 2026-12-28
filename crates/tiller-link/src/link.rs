@@ -6,8 +6,9 @@ use std::{
 
 use parking_lot::Mutex;
 use tiller_client::{
-    Action, CloudflarePass, Credential, Depth, Editor, EditorWork, FilePath, FilmProbe, LightsEdit,
-    LightsSubject, Likeness, PriceChange, Question, Reach, Session, SessionError, Ticket,
+    Action, CarriedLightsDraft, CloudflarePass, Credential, Depth, Editor, EditorWork, FilePath,
+    FilmProbe, LightsEdit, LightsSubject, Likeness, PriceChange, Question, Reach, Session,
+    SessionError, Ticket,
 };
 use tiller_protocol::{
     Call,
@@ -282,6 +283,11 @@ impl Link {
     pub fn close_the_spool_list(&self) {
         self.shared
             .change(|session, _| session.close_the_spool_list());
+    }
+
+    pub fn take_up_the_lights_draft(&self, draft: CarriedLightsDraft) {
+        self.shared
+            .change(|session, _| session.take_up_the_lights_draft(draft));
     }
 
     pub fn read_lights(&self) {

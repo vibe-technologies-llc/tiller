@@ -20,6 +20,6 @@ pub use self::{
     picture::{DrawnCell, DrawnMark, DrawnStrip, PartLine, StripPicture},
     quick::{QuickLights, QuickStrip},
     reason::LightsReason,
-    store::Lights,
+    store::{CarriedLightsDraft, Lights},
 };
 pub(crate) use self::{deed::LightsWork, draft::Keeping, store::DraftToKeep, trial::TrialErrand};

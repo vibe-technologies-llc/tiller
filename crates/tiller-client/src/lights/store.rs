@@ -16,6 +16,9 @@ use crate::{reading_look::ReadingLook, reply::Reply};
 
 pub(crate) struct DraftToKeep(Box<Draft>);
 
+#[derive(Clone, Debug)]
+pub struct CarriedLightsDraft(Box<Draft>);
+
 #[derive(Default)]
 pub struct Lights {
     is_used: bool,
@@ -72,6 +75,25 @@ impl Lights {
 
     pub(super) fn trial_end(&self) -> Option<&TrialEnd> {
         self.trial.ended()
+    }
+
+    pub(crate) fn carried_draft(&self) -> Option<CarriedLightsDraft> {
+        self.draft
+            .as_ref()
+            .map(|draft| CarriedLightsDraft(Box::new(draft.clone())))
+    }
+
+    pub(crate) fn take_up(&mut self, carried: CarriedLightsDraft) {
+        if self.draft.is_some() {
+            return;
+        }
+
+        let mut draft = *carried.0;
+
+        draft.is_being_kept = false;
+        self.drafts_opened = self.drafts_opened.max(draft.number);
+        self.draft = Some(draft);
+        self.changed();
     }
 
     pub(crate) fn is_used(&self) -> bool {
@@ -140,8 +162,10 @@ impl Lights {
                     return;
                 }
 
-                if self.answers_before_the_reading == self.trial.answers() {
-                    self.trial.believe(&status, now);
+                if self.answers_before_the_reading == self.trial.answers()
+                    && self.trial.believe(&status, now)
+                {
+                    self.changed();
                 }
 
                 self.hold(status);

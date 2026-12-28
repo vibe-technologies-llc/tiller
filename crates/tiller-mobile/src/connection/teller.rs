@@ -4,11 +4,11 @@ use std::{
     time::{Duration, Instant},
 };
 
-use tiller_client::{Likeness, Phase, Topic};
+use tiller_client::{Likeness, Page, Phase, Topic};
 use tiller_link::Standing;
 use tiller_protocol::{KlippyState, objects::JobState};
 
-use super::{bell::Woken, core::Core, view::View};
+use super::{bell::Woken, core::Core, offered_pages, view::View};
 use crate::{
     MobileError, PrinterArea, PrinterListener, ShownDashboard, ShownJobCard, ShownMacro,
     ShownMovement, ShownNotice, ShownOutputs, ShownPrint, ShownSignIn, ShownStanding,
@@ -34,6 +34,7 @@ struct Picture {
     sign_in: ShownSignIn,
     credential: Option<String>,
     pages: Vec<(PrinterArea, Mark)>,
+    offered: Vec<Page>,
     pictures: u64,
     checks: u64,
 }
@@ -133,6 +134,7 @@ impl Picture {
             sign_in: ShownSignIn::of(view, is_protected),
             credential,
             pages: marks(view, viewer),
+            offered: offered_pages(view.session),
             pictures: 0,
             checks: view.desk.ticks_of(&[Topic::Checks]),
         }
@@ -191,6 +193,10 @@ impl Picture {
             (
                 PrinterArea::Questions,
                 differs(|one, other| one.checks == other.checks),
+            ),
+            (
+                PrinterArea::Pages,
+                differs(|one, other| one.offered == other.offered),
             ),
             (
                 PrinterArea::Credential,

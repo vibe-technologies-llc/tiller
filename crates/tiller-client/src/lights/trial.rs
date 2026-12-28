@@ -140,12 +140,16 @@ impl Trial {
         self.under_way.is_none() && self.over_on(status).is_some()
     }
 
-    pub fn believe(&mut self, status: &LightsStatus, now: Duration) {
+    pub fn believe(&mut self, status: &LightsStatus, now: Duration) -> bool {
         if self.under_way.is_some() {
-            return;
+            return false;
         }
 
+        let mut has_changed = false;
+
         while let Some(strip) = self.over_on(status) {
+            has_changed = true;
+
             let since = self.seen.remove(&strip).map_or(now, |seen| seen.since);
 
             if self.wants.contains_key(&strip) {
@@ -156,6 +160,8 @@ impl Trial {
                 });
             }
         }
+
+        has_changed
     }
 
     pub fn next_look(&self) -> Option<Duration> {

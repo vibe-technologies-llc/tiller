@@ -18,8 +18,8 @@ use super::{
     turns::{Subject, Waiting, check_again},
 };
 use crate::{
-    CallError, CallId, Lights, LightsDeed, LightsEdit, LightsReason, LightsSubject, Question,
-    SessionError, Ticket, Topic,
+    CallError, CallId, CarriedLightsDraft, Lights, LightsDeed, LightsEdit, LightsReason,
+    LightsSubject, Question, SessionError, Ticket, Topic,
     lights::{DraftToKeep, Keeping, LightsWork, TrialErrand},
     reply::Reply,
     ticket::{Settle, issue},
@@ -30,6 +30,14 @@ const DONE: &str = "ok";
 impl Session {
     pub fn lights(&self) -> &Lights {
         &self.lights
+    }
+
+    pub fn carried_lights_draft(&self) -> Option<CarriedLightsDraft> {
+        self.lights.carried_draft()
+    }
+
+    pub fn take_up_the_lights_draft(&mut self, draft: CarriedLightsDraft) {
+        self.change_lights(|lights| lights.take_up(draft));
     }
 
     pub fn read_lights(&mut self) {
