@@ -33,8 +33,8 @@ standing preference.
   fingerprints and fields for G-code (`.code-text` on the website). Both are in `assets/fonts` with their licences.
   Inter's figures have different widths. Where a number ticks or stands in a column, `EvenFigures` in the desktop app and
   `font-variant-numeric` in `tiller.css` (`.figures`) even them. Not everywhere, since `tnum` widens the hyphen too.
-- **The website's dashboard is arranged as the desktop app's**, card by card, also a print moved from the top, which is bare. It still
-  differs in a drag that does not say what letting go does. The roadmap has it.
+- **The website's dashboard is arranged as the desktop app's**, card by card, also a print moved from the top, which is bare. A drag
+  says on both what letting go would do (`apps.md`, `DropWords`).
 - **A theme is a TOML file** naming a scheme and the tokens of `Palette`. A new token goes into every
   built-in theme, and older files without it keep loading with a value derived from the ones they have.
 - **A file of somebody else's brings colours and a name, nothing more**: at most `Theme::LARGEST_FILE`, colours only as `#rrggbb`, and

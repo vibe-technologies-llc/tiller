@@ -9,16 +9,17 @@ use tiller_client::{
     FileColumn, FileDeed, FileItem, FileKind, FileOrder, FilePath, FileRow, FoundFiles, Jump,
     Selection,
 };
-use wasm_bindgen::JsCast as _;
-use web_sys::{Element, HtmlElement};
+use wasm_bindgen::{JsCast as _, closure::Closure};
+use web_sys::{AddEventListenerOptions, Element, EventTarget, HtmlElement};
 
 use super::{
-    FilesView, count_a_folder, follow_the_minute, follow_the_rows,
+    FilesView, count_a_folder, follow_the_minute, follow_the_rows, icon_of,
     line::{DeedsButton, FileLine},
 };
 use crate::{
     browser::screen_pixels,
     controls::Controls,
+    in_hand::{Held, InHand, Pointer, Target},
     link::{Feed, Link, expect_link},
     pane::Pane,
     parts::menu::{MenuDeed, MenuItem, Popup, PopupMenu},
@@ -50,6 +51,7 @@ struct Table {
     window: RwSignal<Range<usize>>,
     popup: Popup,
     meant: RwSignal<Option<FilePath>>,
+    in_hand: InHand,
 }
 
 fn path_to(kind: FileKind, path: &FilePath) -> String {
@@ -91,6 +93,20 @@ fn jump(key: &str) -> Option<Jump> {
     })
 }
 
+fn hears_its_own_end(source: &EventTarget, in_hand: InHand) {
+    let ended = Closure::once_into_js(move || in_hand.let_go());
+    let once = AddEventListenerOptions::new();
+
+    once.set_once(true);
+
+    let _the_window_hears_it_too = source
+        .add_event_listener_with_callback_and_add_event_listener_options(
+            "dragend",
+            ended.unchecked_ref(),
+            &once,
+        );
+}
+
 fn id_of(index: usize) -> String {
     format!("file-{index}")
 }
@@ -110,6 +126,7 @@ impl Table {
             window: RwSignal::new(0..ROWS_BEFORE_IT_IS_MEASURED),
             popup: Popup::default(),
             meant: RwSignal::new(None),
+            in_hand: expect_context(),
         }
     }
 
@@ -358,20 +375,27 @@ impl Table {
         self.open_the_menu(&lead, place);
     }
 
-    fn drag(self, event: &DragEvent, path: &FilePath) {
-        let dragged = self.selection().read_untracked().targets_with(path);
+    fn drag(self, event: &DragEvent, path: &FilePath, kind: FileKind) {
+        let items = self.selection().read_untracked().targets_with(path);
+        let icon = icon_of(kind);
 
-        self.view.dragged.set(dragged);
+        self.in_hand.point_at(Pointer {
+            x: event.client_x(),
+            y: event.client_y(),
+            is_a_finger: false,
+        });
+        self.in_hand.take(Held::Items { items, icon });
+
+        if let Some(source) = event.target() {
+            hears_its_own_end(&source, self.in_hand);
+        }
 
         if let Some(brought) = event.data_transfer() {
-            brought.set_effect_allowed("move");
+            brought.set_effect_allowed("copyMove");
+            self.in_hand.hide_the_browsers_picture(&brought);
 
             let _a_drag_needs_some_words = brought.set_data("text/plain", path.name());
         }
-    }
-
-    fn is_dragging(self) -> bool {
-        !self.view.dragged.read_untracked().is_empty()
     }
 }
 
@@ -453,8 +477,9 @@ fn Line(table: Table, index: usize, row: FileRow) -> impl IntoView {
     let selection = table.selection();
     let path = StoredValue::new(row.path.clone());
     let href = path_to(row.kind, &row.path);
-    let is_a_folder = row.kind == FileKind::Folder;
-    let is_over = RwSignal::new(false);
+    let kind = row.kind;
+    let into = (kind == FileKind::Folder).then(|| row.path.as_str().to_owned());
+    let target = (kind == FileKind::Folder).then(|| Target::Folder(row.path.clone()));
 
     let is_chosen = Memo::new(move |_| path.with_value(|path| selection.read().has(path)));
     let is_lead = Memo::new(move |_| path.with_value(|path| selection.read().lead() == Some(path)));
@@ -472,7 +497,9 @@ fn Line(table: Table, index: usize, row: FileRow) -> impl IntoView {
             aria-label=in_words
             aria-selected=move || if is_chosen.get() { "true" } else { "false" }
             data-lead=is_lead
-            data-over=is_over
+            data-into=into
+            data-drop=move || target.as_ref().and_then(|target| table.in_hand.mark(target))
+            data-held=move || path.with_value(|path| table.in_hand.holds_item(path))
             style=format!("--at:{index}")
             draggable="true"
             on:click=move |event| {
@@ -483,22 +510,7 @@ fn Line(table: Table, index: usize, row: FileRow) -> impl IntoView {
                 event.stop_propagation();
                 table.open_the_menu(&path.get_value(), (event.client_x(), event.client_y()));
             }
-            on:dragstart=move |event| path.with_value(|path| table.drag(&event, path))
-            on:dragend=move |_| table.view.dragged.set(Vec::new())
-            on:dragover=move |event| {
-                if is_a_folder && table.is_dragging() {
-                    event.prevent_default();
-                    is_over.set(true);
-                }
-            }
-            on:dragleave=move |_| is_over.set(false)
-            on:drop=move |event| {
-                is_over.set(false);
-                if is_a_folder && table.is_dragging() {
-                    event.prevent_default();
-                    table.view.drop_into(&path.get_value(), table.link);
-                }
-            }
+            on:dragstart=move |event| path.with_value(|path| table.drag(&event, path, kind))
         >
             <label class="file-check">
                 <input

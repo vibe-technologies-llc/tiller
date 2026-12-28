@@ -133,8 +133,14 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
   place in each folder.
 - **`UploadDesk` lives as long as the app**, so an upload goes on while another page is open. It sends with `XMLHttpRequest`, the one that
   tells its progress, and asks for a one-shot token right before where there is a login. A download is a link with such a token.
-- **Files dropped anywhere on the page go into the open folder**, and rows are dragged onto a folder or a crumb. The
-  two are told apart by what is dragged (`dropped.rs`). The place that shows it stays below the header with the stop.
+- **What is in hand is one context** (`in_hand.rs`): what is held, what it is over and the words of `DropWords`. `Carrying`
+  listens at the window, so a target only names itself, with `data-into` a folder or `data-link` a page, and draws `data-drop`.
+  Rows of files keep the browser's own dragging, its picture swapped for the label of `in_hand/label.rs`, which a screen reader
+  is not told. A folder, and Files in the navigation, open after 800 ms of holding over them, unless they refuse.
+- **Files from outside are taken on every page of a printer**, into the folder last open in the files or the folder under them, so
+  uploads and their question are shown on every page. A browser tells no names before the drop, so the words have no count.
+- **A native drag can end without a `dragend` at the window**: its row may be gone once a folder has opened. So the row listens
+  itself, a pointer with no button lets go, and leaving the window hides what is shown.
 - **The queue is dragged by pointer events** (`pages/queue/drag.rs`), not by the browser's own dragging, which no phone has: by its
   grip with a finger, so the page still scrolls, and anywhere on the row with a mouse. The page is pulled along at its
   edges, Escape puts the row back.

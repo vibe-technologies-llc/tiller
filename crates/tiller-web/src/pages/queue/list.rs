@@ -6,7 +6,7 @@ use leptos::{
     prelude::*,
 };
 use tiller_client::{
-    Action, OfferedQueueDeed, QueueDeed, QueueEcho, QueueRow, QueueWork, Reason, Session,
+    Action, DropWords, OfferedQueueDeed, QueueDeed, QueueEcho, QueueRow, QueueWork, Reason, Session,
 };
 use wasm_bindgen::JsCast as _;
 use web_sys::{Element, HtmlElement};
@@ -20,6 +20,7 @@ use super::{
 use crate::{
     browser::screen_pixels,
     controls::Controls,
+    in_hand::{InHand, Pointer},
     link::{Link, Outcome, Sent, expect_link},
     pane::Pane,
     parts::menu::{MenuDeed, MenuItem, Popup, PopupMenu},
@@ -52,6 +53,7 @@ struct Table {
     sent: RwSignal<Option<Sent>>,
     echo: RwSignal<Option<QueueEcho>>,
     said: RwSignal<String>,
+    in_hand: InHand,
 }
 
 fn is_within(event: &web_sys::Event, what: &str) -> bool {
@@ -116,6 +118,7 @@ impl Table {
             sent: RwSignal::new(None),
             echo: RwSignal::new(None),
             said: RwSignal::default(),
+            in_hand: expect_context(),
         }
     }
 
@@ -322,9 +325,46 @@ impl Table {
 
         if let Some(at) = self.down_the_list(client_y) {
             self.held_at.set_value(client_y);
+            self.point_at(event);
             self.drag
                 .set(Some(Drag::begun(id.to_owned(), event.pointer_id(), at)));
         }
+    }
+
+    fn point_at(self, event: &PointerEvent) {
+        self.in_hand.point_at(Pointer {
+            x: event.client_x(),
+            y: event.client_y(),
+            is_a_finger: event.pointer_type() != MOUSE,
+        });
+    }
+
+    fn label_what_is_carried(self) {
+        Effect::new(move |_| match self.carried() {
+            Some((name, says)) => self.in_hand.carry_a_row(&name, says),
+            None => self.in_hand.put_the_row_down(),
+        });
+
+        on_cleanup(move || self.in_hand.put_the_row_down());
+    }
+
+    fn carried(self) -> Option<(String, DropWords)> {
+        let (from, gap) = self.makes_way()?;
+        let id = self.drag.read().as_ref()?.id.clone();
+        let (name, count) = self.link.read(|session| {
+            let queue = session.queue();
+            let job = queue.jobs().iter().find(|job| job.job_id == id)?;
+            let name = job
+                .filename
+                .rsplit_once('/')
+                .map_or(job.filename.as_str(), |(_, name)| name);
+
+            Some((name.to_owned(), queue.count_of_rows()))
+        })?;
+
+        let place = QueueRow::place_making_way(from, from, gap);
+
+        Some((name, DropWords::place_in_the_queue(place, count)))
     }
 
     fn drag_on(self) {
@@ -374,6 +414,7 @@ impl Table {
             window_event_listener(ev::pointermove, move |event| {
                 if is_the_one(&event) {
                     self.held_at.set_value(f64::from(event.client_y()));
+                    self.point_at(&event);
                     self.drag_on();
                 }
             }),
@@ -499,6 +540,7 @@ pub fn QueueList(#[prop(into)] minute: Signal<Duration>) -> impl IntoView {
 
     table.follow_the_scrolling(count);
     table.follow_the_pointer();
+    table.label_what_is_carried();
     table.say_what_became_of_it(news);
 
     Effect::new(move |_| {
@@ -728,7 +770,60 @@ fn Deeds(table: Table) -> impl IntoView {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
+    use crate::bench::Bench;
+
+    fn table_over_five_prints(bench: &mut Bench) -> Table {
+        let jobs = (1..=5)
+            .map(|number| {
+                json!({
+                    "job_id": format!("id{number}"),
+                    "filename": format!("parts/{number}.gcode"),
+                    "time_added": 1.0,
+                    "time_in_queue": 1.0
+                })
+            })
+            .collect::<Vec<_>>();
+
+        bench.answers(
+            "server.job_queue.status",
+            json!({"queued_jobs": jobs, "queue_state": "paused"}),
+        );
+        bench.link.read_queue();
+        bench.answer_everything();
+
+        provide_context(bench.link);
+        provide_context(Pane::new());
+        provide_context(Controls::new(bench.link));
+        provide_context(InHand::new(bench.link));
+
+        Table::new()
+    }
+
+    #[test]
+    fn a_row_held_over_another_place_is_named_and_told_which_place_that_is() {
+        let mut bench = Bench::beside(
+            json!({
+                "klippy_connected": true,
+                "klippy_state": "ready",
+                "components": ["job_queue"]
+            }),
+            json!({}),
+        );
+
+        let table = table_over_five_prints(&mut bench);
+        let mut drag = Drag::begun("id1".to_owned(), 1, 10.0);
+
+        drag.moved_to(ROW * 1.9);
+        table.drag.set(Some(drag));
+
+        let (name, says) = table.carried().unwrap();
+
+        assert_eq!(name, "1.gcode");
+        assert_eq!(says.words, "Place 2 of 5");
+    }
 
     #[test]
     fn arrows_walk_the_rows_and_stop_at_the_ends() {

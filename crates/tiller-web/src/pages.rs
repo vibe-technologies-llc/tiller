@@ -45,7 +45,7 @@ pub use self::{
     cameras::{CameraPage, Eyes},
     console::Desk,
     editor::{EditorDesk, EditorPage},
-    files::{FilePage, FilesView, UploadDesk},
+    files::{FilePage, FilesView, SendingPanel, UploadDesk},
     history::{HistoryView, PrintPage},
     no_such_page::NoSuchPage,
     setup::SetupPage,

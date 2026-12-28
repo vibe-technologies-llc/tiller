@@ -1,4 +1,4 @@
-use leptos::{ev::DragEvent, prelude::*};
+use leptos::prelude::*;
 use tiller_client::{
     FileColumn, FileDeed, FileLayout, FileOrder, FilePath, FoundFiles, Topic, format,
 };
@@ -6,6 +6,7 @@ use tiller_client::{
 use super::{Asking, FilesView, UploadDesk, follow_the_news, go_to_folder};
 use crate::{
     controls::Controls,
+    in_hand::{InHand, Target},
     link::{Feed, expect_link},
     parts::{
         button::{Button, IconButton, Look},
@@ -64,7 +65,7 @@ pub fn Roots(open: Memo<FilePath>) -> impl IntoView {
 #[component]
 pub fn Crumbs(open: Memo<FilePath>, words: Memo<String>) -> impl IntoView {
     let link = expect_link();
-    let view = expect_context::<FilesView>();
+    let in_hand = expect_context::<InHand>();
     let free = link.follow(Feed::Topic(Topic::Files), |session| {
         session.files().free_space().map(format::size)
     });
@@ -78,13 +79,8 @@ pub fn Crumbs(open: Memo<FilePath>, words: Memo<String>) -> impl IntoView {
             .map(|(index, folder)| {
                 let title = folder.title();
                 let href = Route::path_to_folder(&folder);
-                let is_over = RwSignal::new(false);
-
-                let take = move |event: DragEvent| {
-                    event.prevent_default();
-                    is_over.set(false);
-                    view.drop_into(&folder, link);
-                };
+                let into = folder.as_str().to_owned();
+                let target = Target::Folder(folder);
 
                 view! {
                     <li>
@@ -93,15 +89,8 @@ pub fn Crumbs(open: Memo<FilePath>, words: Memo<String>) -> impl IntoView {
                             href=href
                             draggable="false"
                             aria-current=(index == last).then_some("page")
-                            data-over=is_over
-                            on:dragover=move |event| {
-                                if !view.dragged.read_untracked().is_empty() {
-                                    event.prevent_default();
-                                    is_over.set(true);
-                                }
-                            }
-                            on:dragleave=move |_| is_over.set(false)
-                            on:drop=take
+                            data-into=into
+                            data-drop=move || in_hand.mark(&target)
                         >
                             {title}
                         </a>

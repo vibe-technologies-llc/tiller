@@ -23,7 +23,7 @@ pub fn FileDialogs() -> impl IntoView {
     let view = expect_context::<FilesView>();
 
     view.fetch.finish_once_let_in(link);
-    view.move_once_the_folder_is_known(link, controls);
+    view.move_once_the_folder_is_known(link, controls, expect_context());
     on_cleanup(move || {
         view.asking.try_set(None);
     });

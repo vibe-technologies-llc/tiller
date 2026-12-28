@@ -7,6 +7,7 @@ mod browser;
 mod controls;
 pub mod error;
 mod header;
+mod in_hand;
 pub mod link;
 #[cfg(test)]
 mod literal_paths;

@@ -170,13 +170,6 @@ impl Uploads {
     pub const LOST: &str = "The connection broke before the whole file was there.";
     pub const NO_FOLDERS: &str = "A folder cannot be uploaded, only the files in it.";
 
-    pub fn invitation(session: &Session, folder: &FilePath) -> String {
-        match session.refuses_files_in(folder) {
-            Some(reason) => reason.to_string(),
-            None => format!("Drop to upload into {}", folder.title()),
-        }
-    }
-
     pub fn stopping(names: &[&str]) -> Option<Question> {
         let (title, consequence, yes, no) = stopping(names)?;
 

@@ -2,7 +2,6 @@ mod about;
 mod bar;
 mod check;
 mod dialogs;
-mod dropped;
 mod fetch;
 mod line;
 mod list;
@@ -16,19 +15,22 @@ use tiller_client::{
     FileRow, FileSearch, FoundFiles, Page, Phase, Reach, Selection, Session, Topic,
 };
 
-pub use self::{about::FilePage, fetch::Fetch, sending::UploadDesk};
+pub use self::{
+    about::FilePage,
+    fetch::Fetch,
+    sending::{SendingPanel, UploadDesk},
+};
 use self::{
     bar::{Crumbs, Roots, Toolbar},
     dialogs::FileDialogs,
-    dropped::DropPlace,
     list::FileList,
-    sending::SendingPanel,
 };
 #[cfg(debug_assertions)]
 pub use self::{check::CheckShown, line::FileLine, sending::SendingList};
 use crate::{
     browser::{every_second, keep_the_layout, layout_as_kept, seconds_east, since_the_epoch},
     controls::Controls,
+    in_hand::{InHand, Target},
     link::{Feed, Link, Sent, expect_link},
     parts::{
         button::{Button, Look},
@@ -57,7 +59,7 @@ pub struct FilesView {
     search: RwSignal<FileSearch>,
     selection: RwSignal<Selection>,
     asking: RwSignal<Option<Asking>>,
-    dragged: RwSignal<Vec<FilePath>>,
+    last_open: StoredValue<FilePath>,
     moving: RwSignal<Option<(Vec<FilePath>, FilePath)>>,
     fetch: Fetch,
     on_view: Callback<FilePath>,
@@ -73,7 +75,7 @@ impl FilesView {
             search: RwSignal::default(),
             selection: RwSignal::default(),
             asking: RwSignal::new(None),
-            dragged: RwSignal::default(),
+            last_open: StoredValue::default(),
             moving: RwSignal::new(None),
             fetch: Fetch::new(),
             on_view,
@@ -81,6 +83,16 @@ impl FilesView {
             sent: RwSignal::new(None),
             left_at: StoredValue::default(),
         }
+    }
+
+    pub fn follow_the_route(self, route: &Route) {
+        if let Some(folder) = route.open_folder() {
+            self.last_open.set_value(folder);
+        }
+    }
+
+    pub fn folder_last_open(self) -> FilePath {
+        self.last_open.get_value()
     }
 
     fn change_the_layout(self, change: impl FnOnce(&mut FileLayout)) {
@@ -109,7 +121,7 @@ impl FilesView {
         }
     }
 
-    fn move_once_the_folder_is_known(self, link: Link, controls: Controls) {
+    fn move_once_the_folder_is_known(self, link: Link, controls: Controls, in_hand: InHand) {
         let news = follow_the_news(link);
         let action = Memo::new(move |_| {
             news.get();
@@ -119,26 +131,25 @@ impl FilesView {
                 session.files().is_up_to_date(&to) || session.files().problem_in(&to).is_some()
             });
 
-            is_known.then(|| tiller_client::FileWork::move_to(items, to))
+            is_known.then(|| (tiller_client::FileWork::move_to(items, to.clone()), to))
         });
 
         Effect::new(move |_| {
-            if let Some(action) = action.get() {
+            if let Some((action, into)) = action.get() {
                 self.moving.set(None);
-                self.press(&action, controls);
+                in_hand.press(&action, Target::Folder(into), controls);
             }
         });
     }
 
-    fn drop_into(self, folder: &FilePath, link: Link) {
-        let items = self.dragged.get_untracked();
+    #[cfg(test)]
+    pub fn is_moving(self) -> bool {
+        self.moving.with_untracked(Option::is_some)
+    }
 
-        self.dragged.set(Vec::new());
-
-        if !items.is_empty() && !items.contains(folder) {
-            link.look_into_folder(folder, Depth::Here);
-            self.moving.set(Some((items, folder.clone())));
-        }
+    pub fn drop_into(self, items: Vec<FilePath>, folder: FilePath, link: Link) {
+        link.look_into_folder(&folder, Depth::Here);
+        self.moving.set(Some((items, folder)));
     }
 
     fn press(self, action: &Action, controls: Controls) {
@@ -283,13 +294,9 @@ pub fn Files() -> impl IntoView {
     let router = expect_context::<Router>();
     let view = expect_context::<FilesView>();
 
-    let last_open = StoredValue::new(FilePath::default());
     let open = Memo::new(move |_| {
-        if let Some(folder) = router.route().open_folder() {
-            last_open.set_value(folder);
-        }
-
-        last_open.get_value()
+        view.follow_the_route(&router.route());
+        view.folder_last_open()
     });
 
     read_what_is_shown(link, view, open);
@@ -331,9 +338,7 @@ pub fn Files() -> impl IntoView {
             <Crumbs open words />
             <Toolbar open found />
             {inside}
-            <SendingPanel />
         </div>
-        <DropPlace open />
         <FileDialogs />
     }
 }

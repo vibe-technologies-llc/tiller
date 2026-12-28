@@ -2,6 +2,7 @@ use leptos::prelude::*;
 use tiller_client::{MachineNote, Page};
 
 use crate::{
+    in_hand::{InHand, Target},
     link::{Feed, expect_link},
     parts::{
         fresh_id,
@@ -62,6 +63,7 @@ fn is_listed(router: Router, has_lights: Memo<bool>, page: Page) -> bool {
 #[component]
 fn PageGroups(warned: Memo<Option<String>>, has_lights: Memo<bool>) -> impl IntoView {
     let router = expect_context::<Router>();
+    let in_hand = expect_context::<InHand>();
     let is_shown = move |page: Page| is_listed(router, has_lights, page);
 
     Page::GROUPS
@@ -72,12 +74,17 @@ fn PageGroups(warned: Memo<Option<String>>, has_lights: Memo<bool>) -> impl Into
             let links = pages
                 .iter()
                 .map(|&page| {
+                    let takes = matches!(page, Page::Queue | Page::Files);
+                    let target = Target::Link(page);
+
                     view! {
                         <a
                             class="nav-link"
                             class:is-in-the-menu=!Page::MOST_USED.contains(&page)
                             hidden=move || !is_shown(page)
                             href=Route::path_to(page)
+                            data-link=takes.then(|| page.slug())
+                            data-drop=move || takes.then(|| in_hand.mark(&target)).flatten()
                             aria-current=move || router.is_at(page).then_some("page")
                         >
                             <Glyph icon=Icon::from(page) />
@@ -134,6 +141,7 @@ mod tests {
 
         provide_context(bench.link);
         provide_context(Router::that_stays_at_home());
+        provide_context(InHand::new(bench.link));
 
         let warned = Memo::new(|_| None);
         let has_lights = Memo::new(|_| false);
