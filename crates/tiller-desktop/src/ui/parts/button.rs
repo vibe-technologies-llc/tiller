@@ -10,7 +10,7 @@ use crate::ui::{
         icon::{Glyph, Icon, lifted_beside_an_icon},
         reach::Reach,
         sight::KeepsInSight as _,
-        tooltip::Tooltip,
+        tooltip::{Tooltip, below_the_header},
     },
     skin::Skin,
 };
@@ -25,6 +25,12 @@ pub enum Look {
 }
 
 type OnPress = Box<dyn Fn(&mut Window, &mut App)>;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Bubble {
+    AtThePointer,
+    BelowTheHeader,
+}
 
 #[derive(IntoElement)]
 pub struct Button {
@@ -41,6 +47,7 @@ pub struct Button {
     is_expanded: Option<bool>,
     focus: Option<FocusHandle>,
     keys: Option<Shortcut>,
+    bubble: Bubble,
     on_press: Option<OnPress>,
 }
 
@@ -66,6 +73,7 @@ impl Button {
             is_expanded: None,
             focus: None,
             keys: None,
+            bubble: Bubble::AtThePointer,
             on_press: None,
         }
     }
@@ -128,6 +136,11 @@ impl Button {
             focus: Some(focus.clone()),
             ..self
         }
+    }
+
+    pub fn told_below_the_header(mut self) -> Self {
+        self.bubble = Bubble::BelowTheHeader;
+        self
     }
 
     pub fn keys(self, keys: Shortcut) -> Self {
@@ -257,6 +270,8 @@ impl RenderOnce for Button {
             Face::Icon(icon) => button.w(px(36.0)).child(Glyph::new(icon)),
         };
 
+        let keys = self.keys.map(|keys| SharedString::from(keys.shown));
+
         button
             .when(self.is_busy, |button| {
                 button.child(
@@ -273,10 +288,17 @@ impl RenderOnce for Button {
                         }),
                 )
             })
-            .when_some(told_by_pointer, |button, words| {
-                let keys = self.keys.map(|keys| SharedString::from(keys.shown));
+            .map(|button| match told_by_pointer {
+                Some(words) if self.bubble == Bubble::BelowTheHeader => {
+                    reach.follow_the_pointer(button).children(
+                        reach
+                            .is_pointed_at
+                            .then(|| below_the_header(words, keys, skin)),
+                    )
+                }
 
-                button.tooltip(Tooltip::build(words, keys))
+                Some(words) => button.tooltip(Tooltip::build(words, keys)),
+                None => button,
             })
             .children(reach.told.take())
             .map(|button| match (self.refused, self.on_press) {

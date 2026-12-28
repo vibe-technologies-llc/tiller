@@ -19,6 +19,7 @@ mod other_address;
 mod overlays;
 mod pages;
 mod parts;
+mod pressed;
 mod printer_face;
 mod setback;
 mod shell;

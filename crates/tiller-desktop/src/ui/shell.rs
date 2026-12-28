@@ -5,9 +5,9 @@ use std::time::Duration;
 
 use gpui::{
     AnyElement, AnyView, App, Context, Div, Entity, EntityId, FocusHandle, Focusable as _,
-    FontWeight, IntoElement, KeyDownEvent, Pixels, Render, ScrollHandle, Size, StyleRefinement,
-    Subscription, Window, WindowBounds, div, linear_color_stop, linear_gradient, prelude::*, px,
-    size,
+    FontWeight, IntoElement, KeyDownEvent, KeyUpEvent, KeystrokeEvent, Pixels, Render,
+    ScrollHandle, Size, StyleRefinement, Subscription, Window, WindowBounds, div,
+    linear_color_stop, linear_gradient, prelude::*, px, size,
 };
 use tiller_client::{CloudflareSignIn, Destination, Notice, Page, SigningIn, Switcher, format};
 use tiller_link::Address;
@@ -45,6 +45,7 @@ use crate::{
             picture::Picture,
             sight::{ScrollsToTheFocus, follow_the_focus},
         },
+        pressed::Pressed,
         printer_face::PrinterFace,
         showcase::Showcase,
         signing::{ask_before_signing_out, ask_for_a_key},
@@ -79,6 +80,7 @@ pub struct Shell {
     root: FocusHandle,
     resizing: gpui::Task<()>,
     switcher: Option<EntityId>,
+    pressed: Pressed,
 }
 
 struct Following {
@@ -147,9 +149,23 @@ impl Shell {
         });
         cx.observe_window_bounds(window, Self::resized).detach();
         cx.intercept_keystrokes(let_go_at_escape).detach();
+
+        let this_window = window.window_handle();
+        let shell = cx.weak_entity();
+
+        cx.intercept_keystrokes(move |event, window, cx| {
+            if window.window_handle() == this_window {
+                shell
+                    .update(cx, |shell, cx| shell.drop_a_spent_key(event, cx))
+                    .ok();
+            }
+        })
+        .detach();
         cx.observe_window_activation(window, |shell, window, cx| {
             if window.is_window_active() {
                 shell.check_now(cx);
+            } else {
+                shell.pressed.forget();
             }
         })
         .detach();
@@ -182,6 +198,7 @@ impl Shell {
             root: root.clone(),
             resizing: gpui::Task::ready(()),
             switcher: None,
+            pressed: Pressed::default(),
         };
 
         window.focus(&root, cx);
@@ -523,30 +540,61 @@ impl Shell {
         })
     }
 
+    fn drop_a_spent_key(&mut self, event: &KeystrokeEvent, cx: &mut Context<Self>) {
+        let keystroke = &event.keystroke;
+
+        if keys::is_the_stop_key(keystroke) || keystroke.is_modifier_key() {
+            return;
+        }
+
+        if self
+            .pressed
+            .goes_down(&keystroke.key, cx.background_executor().now())
+        {
+            cx.stop_propagation();
+        }
+    }
+
+    fn let_go_of_a_key(&mut self, event: &KeyUpEvent, _: &mut Window, cx: &mut Context<Self>) {
+        self.pressed
+            .goes_up(&event.keystroke.key, cx.background_executor().now());
+    }
+
+    fn spend_the_key_down(&mut self, cx: &Context<Self>) {
+        self.pressed.spend(cx.background_executor().now());
+    }
+
     fn watch_for_the_keys(
         &mut self,
         event: &KeyDownEvent,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if keys::is_the_switch_key(&event.keystroke, cx.platform_info().os) {
+        if keys::is_the_stop_key(&event.keystroke) {
             if !event.is_held {
-                self.switch(window, cx);
+                self.desk.update(cx, |desk, cx| desk.emergency_stop(cx));
             }
 
             cx.stop_propagation();
             return;
         }
 
-        if !keys::is_the_stop_key(&event.keystroke) {
+        if self.pressed.is_spent(&event.keystroke.key) {
+            cx.stop_propagation();
             return;
         }
 
-        if !event.is_held {
-            self.desk.update(cx, |desk, cx| desk.emergency_stop(cx));
-        }
+        if keys::is_the_switch_key(&event.keystroke, cx.platform_info().os) {
+            if !event.is_held {
+                self.switch(window, cx);
 
-        cx.stop_propagation();
+                if !event.keystroke.modifiers.platform {
+                    self.spend_the_key_down(cx);
+                }
+            }
+
+            cx.stop_propagation();
+        }
     }
 
     fn switch(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -594,6 +642,7 @@ impl Shell {
     }
 
     fn go_to(&mut self, destination: Destination, window: &mut Window, cx: &mut Context<Self>) {
+        self.spend_the_key_down(cx);
         self.overlays
             .update(cx, |overlays, cx| overlays.close(window, cx));
 
@@ -690,6 +739,13 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self
+            .switcher
+            .is_some_and(|open| self.overlays.read(cx).is_showing(open))
+        {
+            self.spend_the_key_down(cx);
+        }
+
         if self.overlays.read(cx).is_open() {
             self.overlays
                 .update(cx, |overlays, cx| overlays.close(window, cx));
@@ -969,6 +1025,7 @@ impl Render for Shell {
             .when(!is_ours(window), |frame| frame.bg(skin.ground))
             .track_focus(&self.root)
             .capture_key_down(cx.listener(Self::watch_for_the_keys))
+            .capture_key_up(cx.listener(Self::let_go_of_a_key))
             .text_color(skin.text)
             .font_family(SANS)
             .text_size(px(14.0))

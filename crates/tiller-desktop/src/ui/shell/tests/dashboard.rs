@@ -22,7 +22,7 @@ const RESUME: &str = "printer.print.resume";
 const CANCEL: &str = "printer.print.cancel";
 const START: &str = "printer.print.start";
 const PUT_BACK: &str = "RESTORE_GCODE_STATE NAME=tiller_move";
-const HOME_X: &str = "Home X";
+pub(super) const HOME_X: &str = "Home X";
 const LENGTH: &str = "Length of filament, mm";
 const X_FORTH: &str = "Move X by +10 mm";
 const X_FAR_BACK: &str = "Move X by -50 mm";
@@ -49,7 +49,7 @@ impl Bench {
             .read(|cx| dashboard.read(cx).shows_a_picture(cx))
     }
 
-    fn whole_page(cx: &mut TestAppContext, server: &Server) -> Self {
+    pub(super) fn whole_page(cx: &mut TestAppContext, server: &Server) -> Self {
         let bench = Self::live(cx, server);
 
         bench.window.simulate_resize(size(px(1280.0), px(1600.0)));
@@ -57,7 +57,7 @@ impl Bench {
         bench
     }
 
-    fn tabs_to(&mut self, selector: &'static str) {
+    pub(super) fn tabs_to(&mut self, selector: &'static str) {
         for _ in 0..MOST_STOPS {
             let focused = self.tab_to_the_next("tab");
             let sought = self.window.debug_bounds(selector).unwrap();

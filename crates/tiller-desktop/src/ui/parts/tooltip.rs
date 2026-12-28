@@ -1,5 +1,5 @@
 use gpui::{
-    AnyElement, AnyView, App, Context, IntoElement, Render, SharedString, Window, anchored,
+    Anchor, AnyElement, AnyView, App, Context, IntoElement, Render, SharedString, Window, anchored,
     deferred, div, prelude::*, px,
 };
 
@@ -7,6 +7,7 @@ use crate::ui::{fonts::SANS, skin::Skin};
 
 const WIDEST: f32 = 280.0;
 const ABOVE_EVERYTHING: usize = 40;
+const FROM_A_HEADER_BUTTON_TO_UNDER_THE_HEADER: f32 = 22.0;
 
 pub struct Tooltip {
     words: SharedString,
@@ -32,10 +33,23 @@ impl Render for Tooltip {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let skin = Skin::of(cx);
 
-        bubble(self.words.clone(), skin).when_some(self.keys.clone(), |bubble, keys| {
-            bubble.child(div().text_color(skin.muted).child(keys))
-        })
+        bubble_with_keys(self.words.clone(), self.keys.clone(), skin)
     }
+}
+
+pub fn below_the_header(words: SharedString, keys: Option<SharedString>, skin: Skin) -> AnyElement {
+    let bubble = anchored()
+        .anchor(Anchor::TopRight)
+        .snap_to_window_with_margin(px(8.0))
+        .child(bubble_with_keys(words, keys, skin).debug_selector(|| "told-below".to_owned()));
+
+    div()
+        .absolute()
+        .top_full()
+        .right_0()
+        .pt(px(FROM_A_HEADER_BUTTON_TO_UNDER_THE_HEADER))
+        .child(deferred(bubble).with_priority(ABOVE_EVERYTHING))
+        .into_any_element()
 }
 
 pub fn reason_below(words: SharedString, skin: Skin) -> AnyElement {
@@ -50,6 +64,12 @@ pub fn reason_below(words: SharedString, skin: Skin) -> AnyElement {
         .pt(px(8.0))
         .child(deferred(bubble).with_priority(ABOVE_EVERYTHING))
         .into_any_element()
+}
+
+fn bubble_with_keys(words: SharedString, keys: Option<SharedString>, skin: Skin) -> gpui::Div {
+    bubble(words, skin).when_some(keys, |bubble, keys| {
+        bubble.child(div().text_color(skin.muted).child(keys))
+    })
 }
 
 fn bubble(words: SharedString, skin: Skin) -> gpui::Div {

@@ -1,10 +1,13 @@
-use gpui::{Entity, Modifiers, TestAppContext, point, px, size};
+use std::time::Duration;
+
+use gpui::{Entity, Modifiers, TestAppContext, TestBackgroundExecutorExt as _, point, px, size};
 use serde_json::json;
 use tiller_client::{Destination, FilePath, Page, Switcher};
 
 use super::{
     Bench,
     assistant::{a_bench_for, on_the_printer},
+    dashboard::HOME_X,
     pretend_cameras::{PretendCameras, camera},
     server::Server,
 };
@@ -185,6 +188,7 @@ fn the_key_opens_it_from_a_page_and_a_field_and_escape_gives_the_focus_back(
     bench.types("cu");
 
     bench.switch();
+    bench.waits(WELL_AFTER_A_RELEASE);
     bench.press("ctrl-k");
 
     assert!(bench.switcher().is_none());
@@ -196,19 +200,19 @@ fn a_held_key_toggles_it_once_and_the_header_button_opens_it(cx: &mut TestAppCon
     let server = server_with_files(&[]);
     let mut bench = Bench::live(cx, &server);
 
-    bench.key_down("ctrl-k", false);
-    bench.key_down("ctrl-k", true);
-    bench.key_down("ctrl-k", true);
+    bench.keeps_down("ctrl-k");
     bench.settle();
 
     assert!(bench.switcher().is_some());
 
     bench.key_up("ctrl-k");
+    bench.waits(WELL_AFTER_A_RELEASE);
     bench.press("ctrl-k");
 
     assert!(bench.switcher().is_none());
 
     bench.window.update(gpui::Window::blur);
+    bench.waits(WELL_AFTER_A_RELEASE);
     bench.switch();
 
     assert!(bench.switcher().is_some());
@@ -684,4 +688,236 @@ fn unsaved_text_is_asked_about_before_the_switcher_leaves_it(cx: &mut TestAppCon
 
     assert_eq!(bench.file_shown(), Some(path("other.gcode")));
     assert_eq!(server.kept("gcodes/cube.gcode").as_deref(), Some(CUBE));
+}
+
+const HOMES_X: &str = "G28 X";
+
+impl Bench {
+    fn about_to_choose_the_dashboard_from_the_home_button(
+        cx: &mut TestAppContext,
+        server: &Server,
+    ) -> Self {
+        let mut bench = Self::whole_page(cx, server);
+
+        bench.tabs_to(HOME_X);
+        bench.until_nothing_is_asked_any_more(server);
+        bench.switch();
+        bench.types("dashboard");
+        bench
+    }
+
+    fn keeps_down(&mut self, key: &'static str) {
+        for is_held in [false, false, true, false, true, false] {
+            self.key_down(key, is_held);
+            self.settle();
+        }
+    }
+
+    fn until_x_is_homed(&mut self, server: &Server) {
+        self.until("the printer is told to home X", |_| {
+            server.heard(HOMES_X) == 1
+        });
+    }
+}
+
+#[gpui::test]
+fn an_enter_kept_down_after_choosing_a_row_presses_nothing(cx: &mut TestAppContext) {
+    let server = Server::start("ready", "standby");
+    let mut bench = Bench::about_to_choose_the_dashboard_from_the_home_button(cx, &server);
+
+    let before = server.everything_heard().len();
+
+    bench.key_down("enter", false);
+    bench.settle();
+
+    assert!(bench.switcher().is_none());
+
+    bench.keeps_down("enter");
+    bench.key_up("enter");
+    bench.until_nothing_is_asked_any_more(&server);
+
+    let asked = server.everything_heard().split_off(before);
+
+    assert!(
+        asked.iter().all(|said| NOTHING_THAT_ACTS
+            .iter()
+            .any(|start| said.starts_with(start))),
+        "{asked:?}"
+    );
+
+    bench.waits(WELL_AFTER_A_RELEASE);
+    bench.press("enter");
+    bench.until_x_is_homed(&server);
+}
+
+const WELL_AFTER_A_RELEASE: Duration = Duration::from_millis(100);
+const AFTER_ANY_REPEAT: Duration = Duration::from_secs(6);
+
+impl Bench {
+    fn waits(&mut self, time: Duration) {
+        self.window.executor().advance_clock(time);
+        self.settle();
+    }
+
+    fn chooses_with_an_enter_never_released(&mut self) {
+        self.key_down("enter", false);
+        self.settle();
+
+        assert!(self.switcher().is_none());
+    }
+}
+
+#[gpui::test]
+fn a_release_followed_at_once_by_a_repeat_is_the_same_enter(cx: &mut TestAppContext) {
+    let server = Server::start("ready", "standby");
+    let mut bench = Bench::about_to_choose_the_dashboard_from_the_home_button(cx, &server);
+
+    bench.chooses_with_an_enter_never_released();
+    bench.key_up("enter");
+    bench.keeps_down("enter");
+    bench.key_up("enter");
+    bench.until_nothing_is_asked_any_more(&server);
+
+    assert_eq!(server.heard(HOMES_X), 0);
+
+    bench.waits(WELL_AFTER_A_RELEASE);
+    bench.press("enter");
+    bench.until_x_is_homed(&server);
+}
+
+#[gpui::test]
+fn a_release_that_never_came_is_forgotten_with_the_windows_focus(cx: &mut TestAppContext) {
+    let server = Server::start("ready", "standby");
+    let mut bench = Bench::about_to_choose_the_dashboard_from_the_home_button(cx, &server);
+
+    bench.window.update(|window, _| window.activate_window());
+    bench.settle();
+    bench.chooses_with_an_enter_never_released();
+    bench.window.deactivate_window();
+    bench.settle();
+
+    assert!(bench.window.update(|window, _| !window.is_window_active()));
+
+    bench.window.update(|window, _| window.activate_window());
+    bench.settle();
+    bench.press("enter");
+    bench.until_x_is_homed(&server);
+}
+
+#[gpui::test]
+fn a_release_that_never_came_is_forgotten_after_a_while(cx: &mut TestAppContext) {
+    let server = Server::start("ready", "standby");
+    let mut bench = Bench::about_to_choose_the_dashboard_from_the_home_button(cx, &server);
+
+    bench.chooses_with_an_enter_never_released();
+    bench.waits(AFTER_ANY_REPEAT);
+    bench.press("enter");
+    bench.until_x_is_homed(&server);
+}
+
+#[gpui::test]
+fn a_release_that_never_came_is_forgotten_at_another_key(cx: &mut TestAppContext) {
+    let server = Server::start("ready", "standby");
+    let mut bench = Bench::about_to_choose_the_dashboard_from_the_home_button(cx, &server);
+
+    bench.chooses_with_an_enter_never_released();
+    bench.press("a");
+    bench.press("enter");
+    bench.until_x_is_homed(&server);
+}
+
+#[gpui::test]
+fn the_stop_key_gets_through_while_a_chosen_enter_is_down(cx: &mut TestAppContext) {
+    let server = Server::start("ready", "printing");
+    let mut bench = Bench::live(cx, &server);
+
+    bench.switch();
+    bench.types("dashboard");
+    bench.chooses_with_an_enter_never_released();
+    bench.press("shift-escape");
+    bench.until("the stop is heard", |_| {
+        server.heard("printer.emergency_stop") == 1
+    });
+}
+
+#[gpui::test]
+fn an_escape_kept_down_closes_the_switcher_and_nothing_under_it(cx: &mut TestAppContext) {
+    let server = server_with_files(&["cube.gcode"]);
+    let mut bench = editing_the_cube(cx, &server);
+
+    bench.press("ctrl-f");
+
+    assert!(bench.shows("Next"));
+
+    bench.switch();
+    bench.key_down("escape", false);
+    bench.settle();
+
+    assert!(bench.switcher().is_none());
+
+    bench.keeps_down("escape");
+    bench.key_up("escape");
+
+    assert!(bench.shows("Next"));
+
+    bench.waits(WELL_AFTER_A_RELEASE);
+    bench.press("escape");
+
+    assert!(!bench.shows("Next"));
+}
+
+#[gpui::test]
+fn the_bubble_of_the_narrow_button_is_clear_of_the_stop_and_gone_once_pressed(
+    cx: &mut TestAppContext,
+) {
+    let server = server_with_files(&[]);
+    let mut bench = Bench::live(cx, &server);
+
+    for (width, height) in [(720.0, 560.0), (900.0, 700.0), (1199.0, 800.0)] {
+        bench.window.simulate_resize(size(px(width), px(height)));
+        bench.settle();
+
+        let stop = bench.window.debug_bounds("emergency-stop").unwrap();
+        let button = bench.window.debug_bounds("switcher").unwrap();
+
+        bench
+            .window
+            .simulate_mouse_move(button.center(), None, Modifiers::default());
+        bench.settle();
+
+        let bubble = bench.window.debug_bounds("told-below").unwrap();
+
+        assert!(!bubble.intersects(&stop), "{width} {bubble:?} {stop:?}");
+        assert!(bubble.top() >= stop.bottom(), "{width}");
+        assert!(bubble.right() <= button.right(), "{width}");
+        assert!(bubble.left() >= px(0.0), "{width}");
+
+        bench.click("switcher");
+
+        assert!(bench.switcher().is_some(), "{width}");
+        assert!(!bench.shows("told-below"));
+
+        bench.press("escape");
+        bench.waits(WELL_AFTER_A_RELEASE);
+
+        assert!(bench.switcher().is_none(), "{width}");
+        assert!(!bench.shows("told-below"));
+
+        bench
+            .window
+            .simulate_mouse_move(point(px(1.0), px(300.0)), None, Modifiers::default());
+        bench.settle();
+    }
+
+    let button = bench.window.debug_bounds("switcher").unwrap();
+
+    bench
+        .window
+        .simulate_mouse_move(button.center(), None, Modifiers::default());
+
+    assert!(bench.shows("told-below"));
+
+    bench.switch();
+
+    assert!(!bench.shows("told-below"));
 }

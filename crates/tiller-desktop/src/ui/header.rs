@@ -197,9 +197,14 @@ impl Header {
         div()
             .debug_selector(|| "switcher".to_owned())
             .flex_none()
-            .child(button.keys(keys).on_press(|window, cx| {
-                window.dispatch_action(Box::new(OpenSwitcher), cx);
-            }))
+            .child(
+                button
+                    .keys(keys)
+                    .told_below_the_header()
+                    .on_press(|window, cx| {
+                        window.dispatch_action(Box::new(OpenSwitcher), cx);
+                    }),
+            )
             .into_any_element()
     }
 
