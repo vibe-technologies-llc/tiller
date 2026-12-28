@@ -45,6 +45,8 @@ impl Lights {
             state.strip_or_insert(&id_of_wled(name), || Strip::new(name, StripKind::Wled));
         }
 
+        state.begin_telling(Instant::now());
+
         Self {
             state: Mutex::new(state),
             woken: watch::Sender::new(()),
@@ -69,7 +71,11 @@ impl Lights {
     }
 
     pub fn told(&self) -> LightsStatus {
-        self.state.lock().told(Instant::now())
+        self.state.lock().answered(Instant::now())
+    }
+
+    pub(super) fn next_to_tell(&self) -> Option<LightsStatus> {
+        self.state.lock().next_to_tell(Instant::now())
     }
 
     pub(crate) fn change<T>(&self, change: impl FnOnce(&mut State) -> T) -> T {

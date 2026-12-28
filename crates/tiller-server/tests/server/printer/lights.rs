@@ -1226,3 +1226,278 @@ async fn a_restored_backup_lights_the_strips_as_they_were_set_up_then() {
 
     assert!(lit.strip(ON_PINS).await.settings.is_used);
 }
+
+#[tokio::test]
+async fn a_preview_begun_again_at_once_on_klippers_pins_stands() {
+    let limits = quick();
+    let mut lit = Lit::start(limits.clone()).await;
+    let done = StageLooks::default().done.color;
+
+    lit.ask(
+        "tiller.lights.preview",
+        json!({"strip": ON_PINS, "settings": {}, "stage": "done"}),
+    )
+    .await;
+    lit.pins_show("the first preview", &[done; 3]).await;
+    lit.sees("the first preview in status", |status| {
+        status.strips[0].pixels == [done; 3]
+    })
+    .await;
+
+    lit.ask("tiller.lights.end_preview", json!({"strip": ON_PINS}))
+        .await;
+
+    let restored = timeout(PATIENCE, async {
+        while lit.lit_on_pins() != [Rgbw::DARK; 3] {
+            sleep(Duration::from_millis(5)).await;
+        }
+    });
+
+    assert!(restored.await.is_ok(), "{:?}", lit.lit_on_pins());
+
+    sleep(Duration::from_millis(10)).await;
+
+    lit.ask(
+        "tiller.lights.preview",
+        json!({"strip": ON_PINS, "settings": {}, "stage": "done"}),
+    )
+    .await;
+
+    lit.pins_show("the second preview", &[done; 3]).await;
+    sleep(limits.klipper_shows_within * 3).await;
+    lit.bench.advance(0.25);
+    sleep(limits.klipper_shows_within).await;
+
+    assert_eq!(lit.strip(ON_PINS).await.follows, StripFollows::Preview);
+    assert_eq!(lit.lit_on_pins(), [done; 3]);
+}
+
+#[tokio::test]
+async fn a_second_preview_with_another_picture_gives_back_what_was_there_before_the_first() {
+    let limits = quick();
+    let mut lit = Lit::start(limits.clone()).await;
+    let blue = Rgbw::rgb(0, 0, 255);
+    let done = StageLooks::default().done.color;
+    let failed = StageLooks::default().failed.color;
+
+    lit.client.run("SET_LED LED=toolhead BLUE=1").await.unwrap();
+    lit.bench.advance(0.25);
+    lit.sees("the colour before", |status| {
+        status.strips[0].pixels == [blue; 3]
+    })
+    .await;
+
+    lit.ask(
+        "tiller.lights.preview",
+        json!({"strip": ON_PINS, "settings": {}, "stage": "done"}),
+    )
+    .await;
+    lit.pins_show("the first preview", &[done; 3]).await;
+    lit.sees("the first preview in status", |status| {
+        status.strips[0].pixels == [done; 3]
+    })
+    .await;
+
+    lit.ask("tiller.lights.end_preview", json!({"strip": ON_PINS}))
+        .await;
+
+    let restored = timeout(PATIENCE, async {
+        while lit.lit_on_pins() != [blue; 3] {
+            sleep(Duration::from_millis(5)).await;
+        }
+    });
+
+    assert!(restored.await.is_ok(), "{:?}", lit.lit_on_pins());
+
+    sleep(Duration::from_millis(10)).await;
+
+    lit.ask(
+        "tiller.lights.preview",
+        json!({"strip": ON_PINS, "settings": {}, "stage": "failed"}),
+    )
+    .await;
+
+    lit.pins_show("the second preview", &[failed; 3]).await;
+    sleep(limits.klipper_shows_within * 3).await;
+    lit.bench.advance(0.25);
+    sleep(limits.klipper_shows_within).await;
+
+    assert_eq!(lit.strip(ON_PINS).await.follows, StripFollows::Preview);
+    assert_eq!(lit.lit_on_pins(), [failed; 3]);
+
+    lit.ask("tiller.lights.end_preview", json!({"strip": ON_PINS}))
+        .await;
+    lit.pins_show("what was before the first preview", &[blue; 3])
+        .await;
+    lit.follows(ON_PINS, StripFollows::Nothing).await;
+}
+
+#[tokio::test]
+async fn a_preview_begun_again_at_once_on_a_wled_stands_and_gives_back_what_was_before() {
+    let limits = quick();
+    let mut lit = Lit::start(limits.clone()).await;
+
+    let before = lit.wled.state();
+    let done = StageLooks::default().done.color;
+    let failed = StageLooks::default().failed.color;
+
+    lit.ask(
+        "tiller.lights.preview",
+        json!({"strip": ON_WLED, "settings": {}, "stage": "done"}),
+    )
+    .await;
+    lit.wled
+        .shows("the first preview", |state| {
+            effect_of(state).1 == json!(done.channels())
+        })
+        .await;
+
+    lit.ask("tiller.lights.end_preview", json!({"strip": ON_WLED}))
+        .await;
+    lit.wled
+        .shows("what was before", |state| {
+            effect_of(state) == effect_of(&before)
+        })
+        .await;
+
+    lit.ask(
+        "tiller.lights.preview",
+        json!({"strip": ON_WLED, "settings": {}, "stage": "done"}),
+    )
+    .await;
+    lit.wled
+        .shows("the same preview again", |state| {
+            effect_of(state).1 == json!(done.channels())
+        })
+        .await;
+
+    sleep(limits.look_at_a_wled_every * 3).await;
+
+    assert_eq!(lit.strip(ON_WLED).await.follows, StripFollows::Preview);
+    assert_eq!(effect_of(&lit.wled.state()).1, json!(done.channels()));
+
+    lit.ask("tiller.lights.end_preview", json!({"strip": ON_WLED}))
+        .await;
+    lit.wled
+        .shows("what was before", |state| {
+            effect_of(state) == effect_of(&before)
+        })
+        .await;
+
+    lit.ask(
+        "tiller.lights.preview",
+        json!({"strip": ON_WLED, "settings": {}, "stage": "failed"}),
+    )
+    .await;
+    lit.wled
+        .shows("another preview", |state| {
+            effect_of(state).1 == json!(failed.channels())
+        })
+        .await;
+
+    sleep(limits.look_at_a_wled_every * 3).await;
+
+    assert_eq!(lit.strip(ON_WLED).await.follows, StripFollows::Preview);
+    assert_eq!(effect_of(&lit.wled.state()).1, json!(failed.channels()));
+
+    lit.ask("tiller.lights.end_preview", json!({"strip": ON_WLED}))
+        .await;
+
+    let after = lit
+        .wled
+        .shows("what was before the first preview", |state| {
+            effect_of(state) == effect_of(&before)
+        })
+        .await;
+
+    assert_eq!(after["bri"], before["bri"]);
+
+    lit.follows(ON_WLED, StripFollows::Nothing).await;
+}
+
+#[tokio::test]
+async fn a_change_taken_back_within_told_every_is_still_told_after_an_answer() {
+    let mut lit = Lit::start(LightLimits {
+        told_every: Duration::from_millis(400),
+        ..quick()
+    })
+    .await;
+
+    let mut other = lit.bench.connect().await;
+
+    lit.save(ON_PINS, follows_the_print()).await;
+
+    timeout(PATIENCE, async {
+        loop {
+            let params = other.hears(CHANGED).await;
+            let now = serde_json::from_value::<LightsStatus>(params[0].clone()).unwrap();
+
+            if now.strips[0].settings.is_used && now.strips[0].follows == StripFollows::Print {
+                return;
+            }
+        }
+    })
+    .await
+    .unwrap();
+
+    let pressed = serde_json::from_value::<LightsStatus>(
+        other
+            .ask(
+                "tiller.lights.set",
+                json!({"strip": ON_PINS, "look": still(RED)}),
+            )
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+
+    assert_eq!(pressed.strips[0].follows, StripFollows::Person);
+
+    lit.ask("tiller.lights.release", json!({"strip": ON_PINS}))
+        .await;
+
+    let heard = timeout(Duration::from_secs(2), async {
+        loop {
+            let params = other.hears(CHANGED).await;
+            let now = serde_json::from_value::<LightsStatus>(params[0].clone()).unwrap();
+
+            if now.strips[0].follows == StripFollows::Print {
+                return;
+            }
+        }
+    });
+
+    assert!(
+        heard.await.is_ok(),
+        "the app that got the in-between answer was never told the last state"
+    );
+}
+
+#[tokio::test]
+async fn nothing_is_told_twice_when_nothing_changed() {
+    let mut lit = Lit::start(quick()).await;
+
+    let mut other = lit.bench.connect().await;
+
+    lit.save(ON_PINS, follows_the_print()).await;
+
+    timeout(PATIENCE, async {
+        loop {
+            let params = other.hears(CHANGED).await;
+            let now = serde_json::from_value::<LightsStatus>(params[0].clone()).unwrap();
+
+            if now.strips[0].settings.is_used && now.strips[0].follows == StripFollows::Print {
+                return;
+            }
+        }
+    })
+    .await
+    .unwrap();
+
+    lit.status().await;
+    lit.status().await;
+
+    let extra = timeout(LONG_ENOUGH_TO_SEE_NOTHING, other.hears(CHANGED)).await;
+
+    assert!(extra.is_err(), "got an unasked notification: {extra:?}");
+}

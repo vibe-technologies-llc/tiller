@@ -9,6 +9,7 @@ pub struct Seen {
     pub has_white: bool,
     pub wanted: Wanted,
     pub stage: Option<Stage>,
+    pub is_settled: bool,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -30,8 +31,8 @@ impl Painted {
     }
 
     pub fn changes_to(&mut self, seen: &Seen) -> Vec<Change> {
-        self.remember_what_a_preview_covers(seen);
         self.follow_what_is_not_ours(seen);
+        self.remember_what_a_preview_covers(seen);
 
         let target = self.target(seen);
 
@@ -72,7 +73,15 @@ impl Painted {
                 self.stage = seen.stage;
             }
 
-            Wanted::NotOurs | Wanted::LeftAlone => *self = Self::default(),
+            Wanted::NotOurs | Wanted::LeftAlone => {
+                self.ours.clear();
+                self.stage = None;
+                self.before_the_preview = None;
+
+                if seen.is_settled {
+                    self.lit = None;
+                }
+            }
         }
     }
 
@@ -81,8 +90,9 @@ impl Painted {
             Wanted::Shown {
                 is_preview: true, ..
             } => {
-                if self.lit.is_none() {
-                    self.before_the_preview = Some(seen.pixels.clone());
+                if self.before_the_preview.is_none() && !self.ours.iter().any(|is_ours| *is_ours) {
+                    self.before_the_preview =
+                        Some(self.lit.clone().unwrap_or_else(|| seen.pixels.clone()));
                 }
             }
 
@@ -96,6 +106,10 @@ impl Painted {
 
         lit.resize(seen.pixels.len(), Rgbw::DARK);
         self.ours.resize(seen.pixels.len(), false);
+
+        if !seen.is_settled {
+            return;
+        }
 
         for ((lit, is_ours), shown) in lit.iter_mut().zip(&self.ours).zip(&seen.pixels) {
             if !is_ours {
@@ -175,6 +189,7 @@ mod tests {
             has_white: false,
             wanted,
             stage: Some(Stage::Printing),
+            is_settled: true,
         }
     }
 
@@ -280,5 +295,81 @@ mod tests {
 
         assert!(!painted.was_painted_over_by(&[BLUE, BLUE, BLUE]));
         assert!(painted.was_painted_over_by(&[BLUE, RED, RED]));
+    }
+
+    #[test]
+    fn a_preview_begun_again_before_klipper_settles_uses_what_was_sent() {
+        let green = Rgbw::rgb(0, 255, 0);
+        let mut painted = Painted::default();
+        let mut pins = vec![BLUE; 3];
+        let preview_one = shown(vec![part(0, 3, green)], true);
+        let preview_two = shown(vec![part(0, 3, RED)], true);
+
+        paint(&mut painted, &mut pins, &preview_one);
+
+        assert_eq!(pins, [green; 3]);
+
+        let lagging = [green; 3];
+        let end = Seen {
+            is_settled: false,
+            ..seen(&lagging, Wanted::NotOurs)
+        };
+        let restore = painted.changes_to(&end);
+
+        painted.take(&restore);
+
+        for change in restore {
+            match change {
+                Change::Every(colour) => pins.fill(colour),
+                Change::One { light, colour } => pins[light] = colour,
+            }
+        }
+
+        assert_eq!(pins, [BLUE; 3]);
+        assert_eq!(painted.changes_to(&end), []);
+
+        painted.is_as_wanted(&end);
+
+        let same_again = Seen {
+            is_settled: false,
+            ..seen(&lagging, preview_one)
+        };
+        let changes = painted.changes_to(&same_again);
+
+        assert_eq!(changes, [Change::Every(green)]);
+
+        painted.take(&changes);
+        painted.is_as_wanted(&same_again);
+
+        assert!(!painted.was_painted_over_by(&[green; 3]));
+
+        let end_again = Seen {
+            is_settled: false,
+            ..seen(&lagging, Wanted::NotOurs)
+        };
+        let restore_again = painted.changes_to(&end_again);
+
+        assert_eq!(restore_again, [Change::Every(BLUE)]);
+
+        painted.take(&restore_again);
+        painted.is_as_wanted(&end_again);
+
+        let other = Seen {
+            is_settled: false,
+            ..seen(&lagging, preview_two)
+        };
+        let other_changes = painted.changes_to(&other);
+
+        assert_eq!(other_changes, [Change::Every(RED)]);
+
+        painted.take(&other_changes);
+        painted.is_as_wanted(&other);
+
+        let end_other = Seen {
+            is_settled: false,
+            ..seen(&lagging, Wanted::NotOurs)
+        };
+
+        assert_eq!(painted.changes_to(&end_other), [Change::Every(BLUE)]);
     }
 }

@@ -148,6 +148,7 @@ impl Painter {
 
     fn plan(&mut self, app: &App) -> Vec<Planned> {
         let now = Instant::now();
+        let is_settled = self.settled_at.is_none_or(|at| at <= now);
 
         let strips = app.lights().read(|state| {
             state
@@ -158,6 +159,7 @@ impl Painter {
                         has_white: strip.has_white,
                         wanted: state.wanted(id, now),
                         stage: state.shows().map(|shows| shows.stage),
+                        is_settled,
                     };
 
                     (id.clone(), seen, state.is_pressed(id))

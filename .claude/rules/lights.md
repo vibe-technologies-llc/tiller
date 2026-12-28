@@ -58,6 +58,7 @@ and no print waits for a light.
 
 - On Klipper's pins a change from outside is `color_data` that differs from ours `klipper_shows_within` after Klipper's answer, confirmed by a query. On a WLED it is
   a fingerprint of its state. Whatever is by itself waits until the last script has settled, or a macro's colour would be written over before it was seen.
+  Until `klipper_shows_within` has passed, what we last sent stands in for Klipper's lagging `color_data`, so a preview begun again at once does not read the old picture.
 
 ## On Klipper's pins
 
@@ -95,6 +96,7 @@ and no print waits for a light.
 
 - The settings are one row of JSON in the table `lights` (`store.md`). A field added later needs a default and no step. A strip whose settings cannot be read costs only itself.
 - **Every call answers the whole `LightsStatus`**, and `notify_tiller_lights_changed` carries it at most once in `told_every`.
+  When an answer carried a status different from the last one told, the next notification still goes out even if the lights went back to what was told before.
 - Settings of a strip that is gone stay until `tiller.lights.forget_strip`.
 - **`machine.wled.*` is Moonraker's**, from `components/wled.py`, there only with a `[wled]`. Neither Mainsail nor Fluidd has a page for it: their light panels send `SET_LED`.
   In a call for several strips one that fails is answered `{"error": …}` under its name, beside the others.

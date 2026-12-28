@@ -72,6 +72,8 @@ pub struct State {
     shows: Option<StageNow>,
     strips: BTreeMap<String, Strip>,
     pressed: BTreeSet<String>,
+    told_last: Option<LightsStatus>,
+    answered_differently: bool,
 }
 
 impl State {
@@ -356,6 +358,36 @@ impl State {
 
             _ => Wanted::LeftAlone,
         }
+    }
+
+    pub fn begin_telling(&mut self, now: Instant) {
+        self.told_last = Some(self.told(now));
+        self.answered_differently = false;
+    }
+
+    pub fn answered(&mut self, now: Instant) -> LightsStatus {
+        let status = self.told(now);
+
+        if self.told_last.as_ref().is_some_and(|last| *last != status) {
+            self.answered_differently = true;
+        }
+
+        status
+    }
+
+    pub fn next_to_tell(&mut self, now: Instant) -> Option<LightsStatus> {
+        let status = self.told(now);
+        let should_tell =
+            self.answered_differently || self.told_last.as_ref().is_none_or(|last| *last != status);
+
+        if !should_tell {
+            return None;
+        }
+
+        self.told_last = Some(status.clone());
+        self.answered_differently = false;
+
+        Some(status)
     }
 
     pub fn told(&self, now: Instant) -> LightsStatus {
@@ -708,5 +740,36 @@ mod tests {
         state.replace_settings(used);
 
         assert_eq!(follows(&state), StripFollows::Print);
+    }
+
+    #[tokio::test]
+    async fn a_status_given_out_in_an_answer_is_told_again_even_if_the_lights_go_back() {
+        let mut state = state_with(vec![], true);
+        let now = Instant::now();
+
+        state.begin_telling(now);
+
+        assert!(state.next_to_tell(now).is_none());
+
+        state.press(CASE, None, WHITE).unwrap();
+
+        let in_between = state.answered(now);
+
+        assert_eq!(in_between.strips[0].follows, StripFollows::Person);
+
+        state.release(CASE, None).unwrap();
+
+        let told = state.next_to_tell(now);
+
+        assert_eq!(
+            told.as_ref().map(|status| status.strips[0].follows),
+            Some(StripFollows::Print)
+        );
+        assert!(state.next_to_tell(now).is_none());
+
+        let again = state.answered(now);
+
+        assert_eq!(again.strips[0].follows, StripFollows::Print);
+        assert!(state.next_to_tell(now).is_none());
     }
 }
