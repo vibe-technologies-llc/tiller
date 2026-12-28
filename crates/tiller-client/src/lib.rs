@@ -43,6 +43,7 @@ mod options;
 mod output;
 mod overview;
 mod page;
+mod part_list;
 mod picture;
 mod place;
 mod prices;
@@ -164,6 +165,7 @@ pub use self::{
     output::{Knob, Output, ShownOutput},
     overview::OverviewRow,
     page::Page,
+    part_list::{PartList, PartRow},
     picture::{LARGEST_PICTURE, LONGEST_SIDE},
     place::Place,
     prices::{PriceChange, PriceForm},

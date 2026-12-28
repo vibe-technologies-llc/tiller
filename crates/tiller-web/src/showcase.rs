@@ -3,11 +3,11 @@ use tiller_client::{
     Action, BarSeries, BedShape, CameraSetting, CardRow, CheckRow, Column, CommandLine,
     ConsoleEntry, ConsoleFilters, DashboardCard, Editor, EditorBlank, Endstops, Figure, FileCell,
     FileColumn, FileKind, FilePath, FileRow, Film, LightsSetting, Load, MachineNote, Notice,
-    OfferedPreset, PowerRow, PresetRow, PrintRow, QrCode, QueueRow, Ranked, ReceiverRow, Scale,
-    SensorRow, ServiceRow, ShownCamera, ShownCheck, ShownLine, ShownRun, ShownSaving, ShownSetting,
-    ShownThemes, ShownViewer, SpoolCard, SpoolChoice, SpoolChoices, SpoolPicker, StripPicture,
-    SurfaceView, ThemeChoice, ThemeRow, TimelapseHead, Tone, Unit, UpdateRow, UpdatesHead, Uploads,
-    Viewer, ViewerBlank, Vocabulary,
+    OfferedPreset, PartList, PartRow, PowerRow, PresetRow, PrintRow, QrCode, QueueRow, Ranked,
+    ReceiverRow, Scale, SensorRow, ServiceRow, ShownCamera, ShownCheck, ShownLine, ShownRun,
+    ShownSaving, ShownSetting, ShownThemes, ShownViewer, SpoolCard, SpoolChoice, SpoolChoices,
+    SpoolPicker, StripPicture, SurfaceView, ThemeChoice, ThemeRow, TimelapseHead, Tone, Unit,
+    UpdateRow, UpdatesHead, Uploads, Viewer, ViewerBlank, Vocabulary,
 };
 use tiller_theme::BUILT_IN;
 
@@ -18,10 +18,10 @@ use crate::{
     pages::{
         ArrangedCard, BedMap, BedSurface, Blank, CameraFace, CheckLine, CheckShown, Curves,
         EditorDesk, EndstopList, Faces, FileLine, FilmCard, Filters, HeadFace, Inside, KnobLine,
-        LayerControls, LegendList, LightsLine, NoteList, NothingOpen, OfferedLine, OwnTestLine,
-        Paper, PowerLine, PresetLine, PrintLine, QueueLine, ReceiverLine, RunShown, SavingLine,
-        Seen, SendingList, SensorList, ServiceLine, SettingLine, SpoolChoiceList, SpoolFace,
-        StripDrawing, ThemeList, ThemeSample, UpdateLine, ViewerCanvas,
+        LayerControls, LeaveOutList, LegendList, LightsLine, NoteList, NothingOpen, OfferedLine,
+        OwnTestLine, Paper, PowerLine, PresetLine, PrintLine, QueueLine, ReceiverLine, RunShown,
+        SavingLine, Seen, SendingList, SensorList, ServiceLine, SettingLine, SpoolChoiceList,
+        SpoolFace, StripDrawing, ThemeList, ThemeSample, UpdateLine, ViewerCanvas,
     },
     parts::{
         bar_chart::BarChart,
@@ -86,6 +86,7 @@ pub fn Showcase() -> impl IntoView {
             <Overlays />
             <Statistics />
             <Prints />
+            <PartsOfAPlate />
             <Queued />
             <ArrangedCards />
             <FileParts />
@@ -691,6 +692,49 @@ fn Prints() -> impl IntoView {
                     {lines}
                 </ul>
             </div>
+        </Card>
+    }
+}
+
+#[component]
+fn PartsOfAPlate() -> impl IntoView {
+    let row = |name: &str, is_current, is_left_out, state| PartRow {
+        name: name.to_owned(),
+        is_current,
+        is_left_out,
+        state,
+        leave_out: Action::ExcludeObject {
+            name: name.to_owned(),
+        },
+        spoken: format!("Leave out {name}"),
+    };
+    let few = PartList {
+        heading: "Parts",
+        summary: "3 parts, 1 left out".to_owned(),
+        rows: vec![
+            row("BENCHY.STL_ID_0_COPY_0", true, false, Some("Printing now")),
+            row("BENCHY.STL_ID_0_COPY_1", false, true, Some("Left out")),
+            row(
+                "a_rather_long_name_of_a_bracket_for_the_shelf_v12.stl_id_3_copy_0",
+                false,
+                false,
+                None,
+            ),
+        ],
+    };
+    let many = PartList {
+        heading: "Parts",
+        summary: "12 parts".to_owned(),
+        rows: (1..=12)
+            .map(|number| row(&format!("CLIP_{number}"), false, false, None))
+            .collect(),
+    };
+
+    view! {
+        <Card title="Parts of a plate">
+            <LeaveOutList list=Signal::stored(Some(few.clone())) />
+            <LeaveOutList list=Signal::stored(Some(few)) is_open_at_first=true />
+            <LeaveOutList list=Signal::stored(Some(many)) is_open_at_first=true />
         </Card>
     }
 }

@@ -1,4 +1,4 @@
-use tiller_client::{Action, PrintedObject, ShownJob, format};
+use tiller_client::{PartList, PartRow, ShownJob, format};
 
 use crate::{ShownButton, ShownTone, connection::View};
 
@@ -56,24 +56,22 @@ impl ShownPrint {
                 .into_iter()
                 .map(|action| view.button(action))
                 .collect(),
-            parts: printer
-                .printed_objects()
-                .iter()
-                .map(|part| ShownPart::of(view, part))
+            parts: PartList::of(printer)
+                .into_iter()
+                .flat_map(|list| list.rows)
+                .map(|row| ShownPart::of(view, row))
                 .collect(),
         })
     }
 }
 
 impl ShownPart {
-    fn of(view: &View, part: &PrintedObject) -> Self {
+    fn of(view: &View, row: PartRow) -> Self {
         Self {
-            name: part.name.clone(),
-            is_left_out: part.is_excluded,
-            is_current: part.is_current,
-            leave_out: view.button(Action::ExcludeObject {
-                name: part.name.clone(),
-            }),
+            name: row.name,
+            is_left_out: row.is_left_out,
+            is_current: row.is_current,
+            leave_out: view.button(row.leave_out),
         }
     }
 }

@@ -1,7 +1,7 @@
 use leptos::prelude::*;
 use tiller_client::{Action, Afterwards, Blank, DashboardCard, FileDeed, JobCard, Tone};
 
-use super::OldTag;
+use super::{OldTag, leave_out::LeaveOut};
 use crate::{
     browser::{screen_pixels, seconds_east},
     controls::ActionButton,
@@ -144,6 +144,7 @@ fn Print(card: Memo<Option<JobCard>>) -> impl IntoView {
                     <Viewing card />
                 </div>
                 <WhatFollows card />
+                <LeaveOut />
             </div>
         </div>
     }

@@ -41,6 +41,9 @@ browser has every control someone in the native app has.
   words a card with nothing in it.
 - **`JobCard::afterwards` is what a macro asked for after the print**, with the press that calls it off: the
   computer, or the devices by name. The session asks for it when it goes live and hears of each change (`Topic::Power`), only where the component `tiller` is.
+- **`PartList` is the parts of a running print that can be left out**: `None` without a print that can be ended or without labels in
+  the file. Its rows keep Klipper's order and names, say in words which is printed and which is left out, and carry the action.
+  The website keeps it closed behind its summary in the print card.
 - **`Order::SaveConfig` is `tiller.printer.save_config`, or its script where the component `tiller` is missing.** There Klipper going
   away to restart is the answer, not a failure. `Printer::z_reference` says from Klipper's settings whether the Z offset belongs
   to the probe or the endstop, as Klipper decides it; where neither is certain, keeping it is not offered.

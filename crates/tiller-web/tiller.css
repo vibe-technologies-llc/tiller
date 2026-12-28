@@ -2160,8 +2160,64 @@ button.row:hover {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-.print > .print-afterwards {
+.print > :is(.print-afterwards, .leave-out) {
   grid-column: 1 / -1;
+}
+
+.leave-out {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.leave-out > .tipped .button {
+  width: 100%;
+  justify-content: space-between;
+}
+
+.leave-out-rows {
+  max-height: 420px;
+  overflow-y: auto;
+}
+
+.leave-out-rows > li {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 2px 12px;
+  border-radius: 10px;
+}
+
+.leave-out-rows > li[data-current] {
+  background: var(--raised);
+}
+
+.leave-out-part {
+  display: grid;
+  min-width: 0;
+}
+
+.leave-out-name {
+  overflow-wrap: anywhere;
+}
+
+.leave-out-state {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.leave-out-state:empty {
+  display: none;
+}
+
+.leave-out-rows > li > .tipped {
+  flex: none;
+}
+
+.leave-out-rows > li[data-current] > .tipped .button {
+  background: var(--hover);
 }
 
 .print-picture {

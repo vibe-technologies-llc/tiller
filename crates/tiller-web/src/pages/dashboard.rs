@@ -2,6 +2,7 @@ mod arranger;
 mod camera;
 mod chart;
 mod extrude_and_tune;
+mod leave_out;
 mod lights;
 mod macros;
 mod moves;
@@ -19,10 +20,9 @@ use tiller_client::{Arranging, ColumnWidth, DashboardCard, Page, ShownDashboard}
 #[cfg(debug_assertions)]
 pub use self::arranger::ArrangedCard;
 #[cfg(debug_assertions)]
-pub use self::sensors::SensorList;
+pub use self::leave_out::LeaveOutList;
 #[cfg(debug_assertions)]
 pub use self::spool::{SpoolChoiceList, SpoolFace};
-pub use self::temperatures::follow_the_presets;
 use self::{
     arranger::ArrangeTheDashboard,
     camera::CameraCard,
@@ -36,6 +36,7 @@ use self::{
     spool::SpoolCardOnDashboard,
     temperatures::TemperaturesCard,
 };
+pub use self::{sensors::SensorList, temperatures::follow_the_presets};
 use crate::{
     link::{Feed, Link, expect_link},
     pane::Pane,

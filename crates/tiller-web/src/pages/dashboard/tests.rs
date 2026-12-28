@@ -19,6 +19,7 @@ use super::{
         follow_whether_the_z_offset_can_be_kept,
     },
     follow_the_dashboard,
+    leave_out::{LeaveOutList, follow_the_parts},
     lights::{LampHandle, follow_the_light, follow_the_lights_refusal},
     macros::{MacroEntry, follow_the_macros},
     moves::{MoveCard, follow_the_axis},
@@ -1225,4 +1226,76 @@ fn the_heaters_come_before_the_chart_and_the_sensors_after_it() {
     .map(|words| place_of(&html, words));
 
     assert!(places.is_sorted(), "{places:?} {html}");
+}
+
+fn plate() -> Value {
+    let mut status = status();
+
+    status["exclude_object"] = json!({
+        "objects": [{"name": "CUBE_1"}, {"name": "CUBE_2"}],
+        "excluded_objects": [],
+        "current_object": "CUBE_1"
+    });
+    status
+}
+
+#[test]
+fn the_parts_are_closed_at_first_and_open_to_a_named_press_for_each_one() {
+    let bench = Bench::with(plate());
+
+    provide_context(bench.link);
+    provide_context(Controls::new(bench.link));
+
+    let list = follow_the_parts(bench.link);
+    let closed = view! { <LeaveOutList list /> }.to_html();
+    let open = view! { <LeaveOutList list is_open_at_first=true /> }.to_html();
+
+    assert!(closed.contains("aria-expanded=\"false\""), "{closed}");
+    assert!(closed.contains("2 parts"), "{closed}");
+    assert!(!closed.contains("CUBE_1"), "{closed}");
+
+    assert!(open.contains("aria-expanded=\"true\""), "{open}");
+    assert!(open.contains("Printing now"), "{open}");
+    assert!(open.contains("aria-label=\"Leave out CUBE_1\""), "{open}");
+    assert!(open.contains("aria-label=\"Leave out CUBE_2\""), "{open}");
+}
+
+#[test]
+fn leaving_out_a_part_asks_by_name_and_the_row_then_says_so_instead() {
+    let bench = Bench::with(plate());
+
+    provide_context(bench.link);
+    provide_context(Controls::new(bench.link));
+
+    let controls = Controls::new(bench.link);
+    let list = follow_the_parts(bench.link);
+    let leave_out = list.with_untracked(|list| list.as_ref().unwrap().rows[1].leave_out.clone());
+
+    controls.press(&leave_out, RwSignal::new(None));
+
+    assert_eq!(controls.question().unwrap().title, "Leave out CUBE_2?");
+    assert_eq!(scripts(&bench.answer_everything()), [] as [&str; 0]);
+
+    controls.answer_yes();
+
+    assert_eq!(
+        scripts(&bench.answer_everything()),
+        ["EXCLUDE_OBJECT NAME=CUBE_2"]
+    );
+
+    bench.report(&json!({"exclude_object": {"excluded_objects": ["CUBE_2"]}}));
+
+    let open = view! { <LeaveOutList list is_open_at_first=true /> }.to_html();
+
+    assert!(open.contains("2 parts, 1 left out"), "{open}");
+    assert!(open.contains("Left out"), "{open}");
+    assert!(!open.contains("aria-label=\"Leave out CUBE_2\""), "{open}");
+}
+
+#[test]
+fn a_file_without_labels_leaves_no_trace_of_parts_in_the_card() {
+    let bench = Bench::with(status());
+    let list = follow_the_parts(bench.link);
+
+    assert_eq!(list.get_untracked(), None);
 }
