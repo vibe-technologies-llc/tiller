@@ -7,10 +7,11 @@ use leptos::prelude::*;
 use serde_json::{Value, json};
 use tiller_client::{
     Action, Axis, ChosenStride, DashboardCard, DashboardColumn, DropPlace, JobCard, Lamp, Output,
-    ShownDashboard, Stride, Strides, Thermal, Tuning,
+    Session, ShownDashboard, Stride, Strides, Thermal, Tuning,
 };
 
 use super::{
+    Layout,
     arranger::Arranger,
     chart::follow_the_curve,
     extrude_and_tune::{
@@ -22,21 +23,23 @@ use super::{
     macros::{MacroEntry, follow_the_macros},
     moves::follow_the_axis,
     outputs::{follow_the_output, follow_the_outputs_refusal},
-    print::follow_the_print,
+    print::{LeadingPrint, PrintCard, follow_the_print},
     spool::{choose, follow_the_spool, follow_the_spools},
     strides::{follow_the_stride, type_size},
     temperatures::{follow_the_sensors, follow_the_temperature},
 };
 use crate::{
-    bench::Bench,
+    bench::{Bench, assert_tells_the_share_as_a_figure},
     browser::{dashboard_as_kept, keep_the_dashboard},
     controls::Controls,
     link::Feed,
+    pages::ViewerDesk,
     pane::Pane,
     parts::{
         slider::{Figure, Handle},
         target_field::Entry,
     },
+    routes::Router,
 };
 
 const PRINT_CANCEL: &str = "printer.print.cancel";
@@ -918,4 +921,154 @@ fn a_sensor_beside_klipper_has_a_row_with_its_unit_and_line() {
     bench.report(&json!({"extruder": {"temperature": 214.2}}));
 
     assert_eq!(rows.get_untracked()[0].value, "45.5 %");
+}
+
+fn laid_out_as(columns: &Value) -> Layout {
+    let bench = Bench::keeping(&json!({"dashboard": {"columns": columns}}), status());
+
+    Layout::of(&follow_the_dashboard(bench.link).get_untracked())
+}
+
+#[test]
+fn the_print_leads_while_it_is_first_in_the_first_column_and_is_a_card_elsewhere() {
+    let leading = laid_out_as(&json!([["print", "camera"], ["temperatures"]]));
+    let second_in_its_column = laid_out_as(&json!([["camera", "print"], ["temperatures"]]));
+    let in_the_second_column = laid_out_as(&json!([["camera"], ["print", "temperatures"]]));
+
+    assert!(leading.is_led_by_the_print);
+    assert!(!leading.first.contains(&DashboardCard::Print));
+    assert!(!leading.is_alone);
+
+    assert!(!second_in_its_column.is_led_by_the_print);
+    assert_eq!(second_in_its_column.first[1], DashboardCard::Print);
+    assert!(!in_the_second_column.is_led_by_the_print);
+    assert_eq!(in_the_second_column.second[0], DashboardCard::Print);
+}
+
+#[test]
+fn a_first_column_that_held_only_the_print_leaves_its_room_to_the_second() {
+    let kept = json!({
+        "columns": [["print"], ["temperatures"]],
+        "hidden": {
+            "camera": true, "extrude-and-tune": true, "spool": true, "outputs": true,
+            "lights": true, "moves": true, "macros": true
+        }
+    });
+    let bench = Bench::keeping(&json!({"dashboard": kept}), status());
+
+    let layout = Layout::of(&follow_the_dashboard(bench.link).get_untracked());
+
+    assert!(layout.is_led_by_the_print);
+    assert_eq!(layout.first, []);
+    assert!(layout.is_alone);
+}
+
+fn drawn_with_a_print<View: IntoView>(view: impl FnOnce() -> View) -> String {
+    let bench = Bench::with(status());
+    let _it_may_be_there_already = any_spawner::Executor::init_futures_executor();
+
+    provide_context(bench.link);
+    provide_context(Router::that_stays_at_home());
+    provide_context(ViewerDesk::new(bench.link));
+    provide_context(Controls::new(bench.link));
+
+    view().into_view().to_html()
+}
+
+#[test]
+fn the_leading_print_tells_its_progress_as_a_figure_and_draws_no_bar_and_no_panel() {
+    let html = drawn_with_a_print(|| view! { <LeadingPrint /> });
+
+    assert_tells_the_share_as_a_figure(&html);
+
+    assert!(!html.contains("class=\"card\""), "{html}");
+}
+
+#[test]
+fn the_print_as_a_card_keeps_its_panel_and_draws_no_bar() {
+    let html = drawn_with_a_print(|| view! { <PrintCard /> });
+
+    assert_tells_the_share_as_a_figure(&html);
+
+    assert!(html.contains("class=\"card\""), "{html}");
+}
+
+fn drawn_leading(bench: &Bench) -> String {
+    let _it_may_be_there_already = any_spawner::Executor::init_futures_executor();
+
+    provide_context(bench.link);
+    provide_context(Router::that_stays_at_home());
+    provide_context(ViewerDesk::new(bench.link));
+    provide_context(Controls::new(bench.link));
+
+    view! { <LeadingPrint /> }.to_html()
+}
+
+fn assert_shows(html: &str, words: &[&str]) {
+    for word in words {
+        assert!(html.contains(word), "{word} is missing in {html}");
+    }
+}
+
+#[test]
+fn the_leading_print_keeps_its_facts_deeds_and_what_follows() {
+    let bench = Bench::with(status());
+
+    bench.hear(&json!({
+        "jsonrpc": "2.0",
+        "method": "notify_tiller_power_waiting_changed",
+        "params": [{"waiting": {"change": "shutdown", "filename": "benchy.gcode"}}]
+    }));
+
+    let html = drawn_leading(&bench);
+
+    assert_shows(
+        &html,
+        &[
+            "benchy.gcode",
+            "Printing for",
+            ">Pause<",
+            "Cancel print",
+            "View toolpaths",
+            "The computer switches off after this print",
+        ],
+    );
+}
+
+#[test]
+fn an_ended_leading_print_says_why_and_has_no_figure() {
+    let bench = Bench::with(json!({
+        "print_stats": {"filename": "benchy.gcode", "state": "error", "message": "Extrude below minimum temp"},
+        "virtual_sdcard": {"progress": 0.25}
+    }));
+
+    let html = drawn_leading(&bench);
+
+    assert_shows(
+        &html,
+        &["benchy.gcode", "Extrude below minimum temp", "Print again"],
+    );
+
+    assert!(!html.contains("progressbar"), "{html}");
+    assert!(!html.contains("Cancel print"), "{html}");
+}
+
+#[test]
+fn old_numbers_are_marked_on_the_leading_print() {
+    let bench = Bench::with(status());
+
+    bench.link.change(Session::closed);
+
+    let html = drawn_leading(&bench);
+
+    assert_shows(&html, &["Not up to date", "benchy.gcode"]);
+}
+
+#[test]
+fn the_leading_place_says_so_when_nothing_prints() {
+    let bench = Bench::with(idle());
+
+    let html = drawn_leading(&bench);
+
+    assert_shows(&html, &["class=\"print-idle\"", "Nothing is printing"]);
 }

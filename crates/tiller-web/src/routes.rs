@@ -196,6 +196,15 @@ impl Router {
         router
     }
 
+    #[cfg(test)]
+    pub fn that_stays_at_home() -> Self {
+        Self {
+            route: RwSignal::new(Route::of(HOME)),
+            address: StoredValue::new(HOME.to_owned()),
+            guard: StoredValue::new(None),
+        }
+    }
+
     pub fn is_guarded_by(self, guard: Callback<Departure, bool>) {
         self.guard.set_value(Some(guard));
     }

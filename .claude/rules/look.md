@@ -30,9 +30,9 @@ standing preference.
   fingerprints and fields for G-code (`.code-text` on the website). Both are in `assets/fonts` with their licences.
   Inter's figures have different widths. Where a number ticks or stands in a column, `EvenFigures` in the desktop app and
   `font-variant-numeric` in `tiller.css` (`.figures`) even them. Not everywhere, since `tnum` widens the hyphen too.
-- **The website still differs** in the shell and the dashboard: no wash, no print at the foot of every page, its own
-  arrangement of the dashboard with bars for a print's progress, and a drag that does not say what letting go does. The
-  roadmap has these.
+- **The website still differs** in the shell and the dashboard: no wash, no print at the foot of every page (the header
+  still says what prints), cards of its own inside the dashboard, a print moved from the top being a card with a panel,
+  and a drag that does not say what letting go does. The roadmap has these.
 - **A theme is a TOML file** naming a scheme and the tokens of `Palette`. A new token goes into every
   built-in theme, and older files without it keep loading with a value derived from the ones they have.
 - **A file of somebody else's brings colours and a name, nothing more**: at most `Theme::LARGEST_FILE`, colours only as `#rrggbb`, and

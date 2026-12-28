@@ -11,15 +11,37 @@ use crate::{
         button::{IconButton, Look},
         card::Card,
         empty::Empty,
-        icon::Icon,
+        icon::{Glyph, Icon},
         picture::Picture,
-        progress::Progress,
+        progress::ProgressFigure,
         toned,
     },
     routes::Router,
 };
 
-const PICTURE_SIDE: u32 = 120;
+const PICTURE_SIDE: u32 = 196;
+
+#[component]
+pub fn LeadingPrint() -> impl IntoView {
+    let link = expect_link();
+    let card = follow_the_print(link);
+    let is_old = link.is_old();
+    let has_a_print = Memo::new(move |_| card.read().is_some());
+
+    let inside = move || {
+        if has_a_print.get() {
+            view! { <Print card /> }.into_any()
+        } else {
+            view! { <NothingLeads is_old /> }.into_any()
+        }
+    };
+
+    view! {
+        <section class="hero" aria-label=DashboardCard::Print.title()>
+            {inside}
+        </section>
+    }
+}
 
 #[component]
 pub fn PrintCard() -> impl IntoView {
@@ -35,9 +57,16 @@ pub fn PrintCard() -> impl IntoView {
             view! { <NoPrint /> }.into_any()
         }
     };
+    let tools = move || {
+        view! {
+            <Show when=move || !has_a_print.get()>
+                <OldTag is_old />
+            </Show>
+        }
+    };
 
     view! {
-        <Card title=DashboardCard::Print.title() tools=move || view! { <OldTag is_old /> <Viewing card /> }>
+        <Card title=DashboardCard::Print.title() tools>
             {inside}
         </Card>
     }
@@ -61,6 +90,24 @@ fn NoPrint() -> impl IntoView {
 }
 
 #[component]
+fn NothingLeads(is_old: Memo<bool>) -> impl IntoView {
+    let blank = expect_link().follow(Feed::Printer, Blank::without_a_print);
+
+    view! {
+        <div class="print-idle">
+            <span class="print-idle-icon">
+                <Glyph icon=Icon::Printer />
+            </span>
+            <div class="print-idle-words">
+                <h2>{move || blank.get().title}</h2>
+                <p>{move || blank.get().words}</p>
+                <OldTag is_old />
+            </div>
+        </div>
+    }
+}
+
+#[component]
 fn Print(card: Memo<Option<JobCard>>) -> impl IntoView {
     let link = expect_link();
     let picture = link.follow(Feed::Printer, |session| {
@@ -79,7 +126,8 @@ fn Print(card: Memo<Option<JobCard>>) -> impl IntoView {
     let message = read(|card| card.message.clone());
     let share = read(|card| card.share.clone());
     let left = Memo::new(move |_| card.with(|card| card.as_ref()?.left.clone()));
-    let progress = move || card.with(|card| card.as_ref().map_or(0.0, |card| card.progress));
+    let progress =
+        Signal::derive(move || card.with(|card| card.as_ref().map_or(0.0, |card| card.progress)));
     let tone = Signal::derive(move || {
         card.with(|card| card.as_ref().map_or(Tone::Quiet, |card| card.tone))
     });
@@ -88,40 +136,48 @@ fn Print(card: Memo<Option<JobCard>>) -> impl IntoView {
     let is_running = is(|card| card.can_end);
 
     view! {
-        <div class="print" data-old=is_old data-ended=move || !is_running.get()>
-            <div class="print-picture">
-                <Picture path=picture />
-            </div>
-            <div class="print-about">
-                <p class="print-name" title=name>
-                    {name}
-                </p>
-                <p class="state" data-tone=move || toned(tone.get())>
-                    {headline}
-                </p>
-                <p class="print-message" title=message>
-                    {message}
-                </p>
-            </div>
-            <Show when=move || is_running.get()>
-                <div class="print-progress">
-                    <p class="print-share number">{share}</p>
-                    <p class="print-left">
-                        {move || {
-                            left.get()
-                                .map(|left| view! { <span class="number">{left}</span> " left" })
-                        }}
-                    </p>
-                    <Progress label="Print" fraction=progress shown=share tone />
+        <div class="print-room">
+            <div class="print" data-old=is_old data-ended=move || !is_running.get()>
+                <div class="print-picture">
+                    <Picture path=picture />
                 </div>
-            </Show>
-            <Facts card />
-            <WhatFollows card />
-            <div class="print-buttons">
-                <NextDeed card />
-                <Show when=move || is_running.get()>
-                    <ActionButton action=Action::Cancel look=Look::Danger />
-                </Show>
+                <div class="print-head">
+                    <div class="print-about">
+                        <div class="print-state">
+                            <p class="state" data-tone=move || toned(tone.get())>
+                                {headline}
+                            </p>
+                            <OldTag is_old />
+                        </div>
+                        <p class="print-name" title=name>
+                            {name}
+                        </p>
+                        <p class="print-message" title=message>
+                            {message}
+                        </p>
+                    </div>
+                    <Show when=move || is_running.get()>
+                        <div class="print-far">
+                            <ProgressFigure label="Print" fraction=progress shown=share />
+                            <p class="print-left">
+                                {move || {
+                                    left
+                                        .get()
+                                        .map(|left| view! { <span class="number">{left}</span> " left" })
+                                }}
+                            </p>
+                        </div>
+                    </Show>
+                </div>
+                <Facts card />
+                <div class="print-buttons">
+                    <NextDeed card />
+                    <Show when=move || is_running.get()>
+                        <ActionButton action=Action::Cancel look=Look::Danger />
+                    </Show>
+                    <Viewing card />
+                </div>
+                <WhatFollows card />
             </div>
         </div>
     }
@@ -141,11 +197,13 @@ fn Viewing(card: Memo<Option<JobCard>>) -> impl IntoView {
 
     view! {
         <Show when=move || path.read().is_some()>
-            <IconButton
-                label=FileDeed::View.label()
-                icon=FileDeed::View.icon()
-                on_press=press
-            />
+            <div class="print-view">
+                <IconButton
+                    label=FileDeed::View.label()
+                    icon=FileDeed::View.icon()
+                    on_press=press
+                />
+            </div>
         </Show>
     }
 }
@@ -216,16 +274,12 @@ fn NextDeed(card: Memo<Option<JobCard>>) -> impl IntoView {
     });
     let action = move || deed.get().map_or(Action::Resume, |deed| deed.action);
     let label = move || deed.get().map_or_default(|deed| deed.label);
-    let look = move || match action() {
-        Action::Pause => Look::Plain,
-        _ => Look::Primary,
-    };
 
     view! {
         <ActionButton
             action=Signal::derive(action)
             label=Signal::derive(label)
-            look=Signal::derive(look)
+            look=Look::Primary
         />
     }
 }

@@ -271,10 +271,6 @@ a {
   display: none;
 }
 
-.header-job .progress {
-  grid-column: 1 / -1;
-}
-
 .job-name {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -286,7 +282,7 @@ a {
   font-size: 13px;
 }
 
-.job-share {
+.header-job > .progress-figure {
   min-width: 7ch;
   text-align: right;
 }
@@ -332,13 +328,10 @@ a {
   color: var(--heat);
 }
 
-.header[data-old] :is(.heater-now, .job-name, .job-share) {
+.header[data-old] :is(.heater-now, .job-name, .header-job > .progress-figure) {
   color: var(--muted);
 }
 
-.header[data-old] .progress {
-  --tone: var(--muted);
-}
 .stop {
   display: inline-flex;
   grid-area: stop;
@@ -1423,6 +1416,56 @@ button.row:hover {
   display: none;
 }
 
+.dashboard-end {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.hero {
+  padding-bottom: 12px;
+}
+
+.print-idle {
+  display: flex;
+  gap: 24px;
+  align-items: center;
+  padding: 12px 0;
+}
+
+.print-idle-icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 112px;
+  height: 112px;
+  border-radius: 20px;
+  background: var(--panel);
+  color: var(--muted);
+}
+
+.print-idle-icon > .glyph,
+.print-idle-icon > .glyph > svg {
+  width: 44px;
+  height: 44px;
+}
+
+.print-idle-words {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.print-idle-words > h2 {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 36px;
+}
+
+.print-idle-words > p {
+  color: var(--muted);
+}
+
 .page-head {
   display: flex;
   flex-wrap: wrap;
@@ -1723,18 +1766,34 @@ button.row:hover {
   justify-self: end;
 }
 
-.print {
-  display: grid;
-  grid-template-columns: 120px minmax(0, 1fr);
-  gap: 16px;
+.print-room {
+  container: print / inline-size;
+  min-width: 0;
 }
 
-.print > :not(.print-picture, .print-about) {
+.print {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  grid-template-areas:
+    "picture head"
+    "facts facts"
+    "deeds deeds";
+  gap: 16px 20px;
+  align-items: center;
+}
+
+.print > .facts {
+  grid-area: facts;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.print > .print-afterwards {
   grid-column: 1 / -1;
 }
 
 .print-picture {
-  height: 120px;
+  grid-area: picture;
+  height: 112px;
 }
 .picture {
   display: grid;
@@ -1760,21 +1819,40 @@ button.row:hover {
   height: 32px;
 }
 
+.print-head {
+  display: grid;
+  grid-area: head;
+  gap: 4px;
+  min-width: 0;
+}
+
 .print-about {
   display: grid;
   gap: 4px;
   align-content: start;
+  min-width: 0;
+}
+
+.print-state {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
 }
 
 .print-name {
   display: -webkit-box;
   overflow: hidden;
-  font-size: 18px;
-  font-weight: 600;
-  line-height: 1.35;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 31px;
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+}
+
+.print-message:empty {
+  display: none;
 }
 
 .print-message {
@@ -1795,44 +1873,30 @@ button.row:hover {
   color: var(--text);
 }
 
-.print-progress {
-  display: grid;
-  grid-template-columns: auto auto;
+.print-far {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
   align-items: baseline;
-  justify-content: space-between;
-  gap: 8px 16px;
 }
 
-.print-progress > .progress {
-  grid-column: 1 / -1;
-  height: 8px;
-  border-radius: 4px;
-}
-
-.print-share {
-  font-size: 28px;
-  line-height: 1.2;
+.print-far > .progress-figure {
+  font-size: 36px;
+  font-weight: 700;
+  line-height: 42px;
 }
 
 .print-left {
   color: var(--muted);
+  white-space: nowrap;
 }
 
 .print-left > .number {
   color: var(--text);
-  font-size: 18px;
 }
 
-.print[data-old] :is(.print-name, .print-message, .print-share, .print-left > .number, .facts dd) {
+.print[data-old] :is(.print-name, .print-message, .print-far > .progress-figure, .print-left > .number, .facts dd) {
   color: var(--muted);
-}
-
-.print[data-old] {
-  --tone: var(--muted);
-}
-
-.print[data-old] .progress {
-  --tone: var(--muted);
 }
 
 .facts {
@@ -1873,6 +1937,82 @@ button.row:hover {
 
 .print-buttons .button {
   min-width: 120px;
+}
+
+.print > .print-buttons {
+  grid-area: deeds;
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
+.print > .print-buttons > * {
+  flex: 1;
+  min-width: 0;
+}
+
+.print > .print-buttons > .print-view {
+  flex: none;
+}
+
+.print > .print-buttons .button {
+  width: 100%;
+  min-width: 0;
+}
+
+@container print (min-width: 800px) {
+  .print {
+    grid-template-columns: 196px minmax(0, 1fr);
+    grid-template-areas:
+      "picture head"
+      "picture facts"
+      "picture deeds";
+    column-gap: 32px;
+  }
+
+  .print-picture {
+    height: 196px;
+  }
+
+  .print-head {
+    display: flex;
+    gap: 32px;
+    align-items: flex-end;
+  }
+
+  .print-about {
+    flex: 1;
+  }
+
+  .print-name {
+    font-size: 34px;
+    line-height: 42px;
+  }
+
+  .print-far {
+    flex-direction: column;
+    flex-shrink: 0;
+    align-items: flex-end;
+  }
+
+  .print-far > .progress-figure {
+    font-size: 60px;
+    line-height: 62px;
+  }
+
+  .print > .facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 32px;
+  }
+
+  .print > .print-buttons > * {
+    flex: none;
+    width: 128px;
+  }
+
+  .print > .print-buttons > .print-view {
+    width: auto;
+  }
 }
 
 .swatch {
@@ -4094,6 +4234,11 @@ button.row:hover {
   text-align: right;
 }
 
+.showcase-figure > .progress-figure {
+  font-size: 36px;
+  font-weight: 700;
+}
+
 .showcase-log {
   display: grid;
   height: 220px;
@@ -6077,18 +6222,6 @@ button.link {
 
   .axis-position {
     font-size: 15px;
-  }
-
-  .print {
-    grid-template-columns: 88px minmax(0, 1fr);
-  }
-
-  .print-picture {
-    height: 88px;
-  }
-
-  .print-name {
-    font-size: 16px;
   }
 
   .print-buttons > * {

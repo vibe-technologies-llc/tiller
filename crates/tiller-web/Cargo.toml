@@ -115,6 +115,8 @@ web-sys = {
 }
 
 [dev-dependencies]
+any_spawner.workspace = true
+leptos = { workspace = true, features = ["ssr"] }
 serde_json.workspace = true
 
 [lints]

@@ -1,12 +1,12 @@
 use leptos::prelude::*;
-use tiller_client::{Action, Place, STOP_KEY, ShownJob, Tone, Topic};
+use tiller_client::{Action, Place, STOP_KEY, ShownJob, Topic};
 
 use crate::{
     browser::hostname,
     link::{Feed, expect_link},
     parts::{
         icon::{Glyph, Icon},
-        progress::Progress,
+        progress::ProgressFigure,
         toned,
     },
 };
@@ -133,21 +133,18 @@ fn JobReadout() -> impl IntoView {
             " left"
         })
     };
-    let fraction = move || job.with(|job| job.as_ref().map_or(0.0, |job| job.progress));
-    let tone =
-        Signal::derive(move || job.with(|job| job.as_ref().map_or(Tone::Good, |job| job.tone)));
+    let fraction =
+        Signal::derive(move || job.with(|job| job.as_ref().map_or(0.0, |job| job.progress)));
 
     view! {
         <div class="header-job">
             <Show when=move || has_a_job.get()>
                 <p class="job-name">{read(|job| job.name.clone())}</p>
                 <p class="job-left">{left}</p>
-                <p class="job-share number">{read(|job| job.share.clone())}</p>
-                <Progress
+                <ProgressFigure
                     label="Print"
                     fraction
-                    shown=read(|job| job.share.clone())
-                    tone
+                    shown=Signal::derive(read(|job| job.share.clone()))
                 />
             </Show>
         </div>
@@ -184,5 +181,27 @@ fn HeaterReadout(object: String, name: String) -> impl IntoView {
                 {target}
             </span>
         </li>
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::bench::{Bench, assert_tells_the_share_as_a_figure};
+
+    #[test]
+    fn the_header_tells_the_progress_of_a_print_as_a_figure_and_draws_no_bar() {
+        let bench = Bench::with(json!({
+            "print_stats": {"filename": "benchy.gcode", "state": "printing"},
+            "virtual_sdcard": {"progress": 0.25}
+        }));
+
+        provide_context(bench.link);
+
+        let html = view! { <JobReadout /> }.to_html();
+
+        assert_tells_the_share_as_a_figure(&html);
     }
 }

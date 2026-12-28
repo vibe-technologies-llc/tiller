@@ -60,6 +60,7 @@ tiller-tray.path = "crates/tiller-tray"
 aes = { version = "0.9.4", default-features = false }
 aes-gcm = { version = "0.11.1", default-features = false, features = ["aes", "alloc"] }
 anyhow = "1.0.105"
+any_spawner = { version = "0.3.0", default-features = false, features = ["futures-executor"] }
 argon2 = { version = "0.6.0", default-features = false, features = ["alloc", "password-hash"] }
 async-channel = "2.5.0"
 axum = {

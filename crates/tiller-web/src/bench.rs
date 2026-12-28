@@ -157,6 +157,14 @@ impl Bench {
     }
 }
 
+pub fn assert_tells_the_share_as_a_figure(html: &str) {
+    assert!(!html.contains("progress-done"), "{html}");
+    assert_eq!(html.matches("role=\"progressbar\"").count(), 1, "{html}");
+    assert!(html.contains("aria-label=\"Print\""), "{html}");
+    assert!(html.contains("aria-valuenow=\"25\""), "{html}");
+    assert!(html.contains("aria-valuetext=\"25.0 %\""), "{html}");
+}
+
 fn session_options() -> SessionOptions {
     SessionOptions::new("test", "1", ClientKind::Web)
 }

@@ -39,7 +39,7 @@ use crate::{
         log::Log,
         menu::{Menu, MenuDeed, MenuItem, Popup, PopupMenu},
         number_field::NumberField,
-        progress::Progress,
+        progress::{Progress, ProgressFigure},
         qr::QrPicture,
         ranking::Ranking,
         slider::Slider,
@@ -393,7 +393,14 @@ fn Progresses() -> impl IntoView {
         }
     });
 
-    view! { <Card title="Progress">{bars}</Card> }
+    view! {
+        <Card title="Progress">
+            {bars}
+            <div class="showcase-figure">
+                <ProgressFigure label="Print" fraction=0.42 shown="42.0 %" />
+            </div>
+        </Card>
+    }
 }
 
 #[component]

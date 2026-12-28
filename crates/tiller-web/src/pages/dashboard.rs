@@ -24,9 +24,16 @@ pub use self::sensors::SensorList;
 pub use self::spool::{SpoolChoiceList, SpoolFace};
 pub use self::temperatures::follow_the_presets;
 use self::{
-    arranger::ArrangeTheDashboard, camera::CameraCard, extrude_and_tune::ExtrudeAndTuneCard,
-    lights::LightsCard, macros::MacrosCard, moves::MoveCard, outputs::OutputsCard,
-    print::PrintCard, setup_hint::SetupHintCard, spool::SpoolCardOnDashboard,
+    arranger::ArrangeTheDashboard,
+    camera::CameraCard,
+    extrude_and_tune::ExtrudeAndTuneCard,
+    lights::LightsCard,
+    macros::MacrosCard,
+    moves::MoveCard,
+    outputs::OutputsCard,
+    print::{LeadingPrint, PrintCard},
+    setup_hint::SetupHintCard,
+    spool::SpoolCardOnDashboard,
     temperatures::TemperaturesCard,
 };
 use crate::{
@@ -66,27 +73,23 @@ pub fn follow_the_dashboard(link: Link) -> Memo<ShownDashboard> {
 fn Cards(#[prop(into)] on_arrange: Callback<()>) -> impl IntoView {
     let link = expect_link();
     let shown = follow_the_dashboard(link);
-    let first = Memo::new(move |_| shown.read().first.clone());
-    let second = Memo::new(move |_| shown.read().second.clone());
+    let laid_out = Memo::new(move |_| Layout::of(&shown.read()));
+    let is_led_by_the_print = Memo::new(move |_| laid_out.read().is_led_by_the_print);
+    let first = Memo::new(move |_| laid_out.read().first.clone());
+    let second = Memo::new(move |_| laid_out.read().second.clone());
 
     link.read_cameras();
     link.read_spools();
 
     view! {
-        <div class="page-head">
-            <h1>{Page::Dashboard.title()}</h1>
-            <Button
-                label=Arranging::OPEN
-                spoken=Arranging::TITLE.to_owned()
-                look=Look::Bare
-                icon=Icon::Pencil
-                on_press=on_arrange
-            />
-        </div>
+        <h1 class="unseen">{Page::Dashboard.title()}</h1>
         <SetupHintCard />
+        <Show when=move || is_led_by_the_print.get()>
+            <LeadingPrint />
+        </Show>
         <div
             class="dashboard"
-            data-alone=move || !shown.read().is_in_two_columns()
+            data-alone=move || laid_out.read().is_alone
             style=move || columns(shown.read().width)
         >
             <div class="dashboard-column">
@@ -100,6 +103,40 @@ fn Cards(#[prop(into)] on_arrange: Callback<()>) -> impl IntoView {
                 </For>
             </div>
         </div>
+        <div class="dashboard-end">
+            <Button
+                label=Arranging::OPEN
+                spoken=Arranging::TITLE.to_owned()
+                look=Look::Bare
+                icon=Icon::Pencil
+                on_press=on_arrange
+            />
+        </div>
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Layout {
+    is_led_by_the_print: bool,
+    first: Vec<DashboardCard>,
+    second: Vec<DashboardCard>,
+    is_alone: bool,
+}
+
+impl Layout {
+    fn of(shown: &ShownDashboard) -> Self {
+        let (is_led_by_the_print, first) = match shown.first.split_first() {
+            Some((DashboardCard::Print, rest)) => (true, rest.to_vec()),
+            _ => (false, shown.first.clone()),
+        };
+        let is_alone = first.is_empty() || shown.second.is_empty();
+
+        Self {
+            is_led_by_the_print,
+            first,
+            second: shown.second.clone(),
+            is_alone,
+        }
     }
 }
 
