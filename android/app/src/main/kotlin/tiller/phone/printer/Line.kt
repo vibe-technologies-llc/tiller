@@ -129,6 +129,8 @@ class Line(
 
     fun lookNow() = ask(printer::checkNow)
 
+    fun readTheLights() = ask(printer::readLights)
+
     fun ask(question: () -> Unit) {
         inOrder.execute(question)
     }

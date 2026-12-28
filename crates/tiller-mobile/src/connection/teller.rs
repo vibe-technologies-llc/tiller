@@ -10,8 +10,8 @@ use tiller_protocol::{KlippyState, objects::JobState};
 
 use super::{bell::Woken, core::Core, view::View};
 use crate::{
-    MobileError, PrinterArea, PrinterListener, ShownDashboard, ShownJobCard, ShownMacro,
-    ShownMovement, ShownNotice, ShownOutputs, ShownPrint, ShownSignIn, ShownStanding,
+    MobileError, PrinterArea, PrinterListener, ShownDashboard, ShownJobCard, ShownLights,
+    ShownMacro, ShownMovement, ShownNotice, ShownOutputs, ShownPrint, ShownSignIn, ShownStanding,
     ShownTemperatures, shown::ConsoleMark,
 };
 
@@ -29,6 +29,7 @@ struct Picture {
     outputs: ShownOutputs,
     macros: Vec<ShownMacro>,
     console: ConsoleMark,
+    lights: ShownLights,
     notices: Vec<ShownNotice>,
     likeness: Option<Likeness>,
     sign_in: ShownSignIn,
@@ -128,6 +129,7 @@ impl Picture {
             outputs: ShownOutputs::of(view),
             macros: ShownMacro::all(view),
             console: ConsoleMark::of(view),
+            lights: ShownLights::of(view),
             notices,
             likeness,
             sign_in: ShownSignIn::of(view, is_protected),
@@ -175,6 +177,10 @@ impl Picture {
             (
                 PrinterArea::Console,
                 differs(|one, other| one.console == other.console),
+            ),
+            (
+                PrinterArea::Lights,
+                differs(|one, other| one.lights == other.lights),
             ),
             (
                 PrinterArea::Notices,
@@ -245,6 +251,7 @@ fn marks(view: &View, viewer: u64) -> Vec<(PrinterArea, Mark)> {
         mark(PrinterArea::Viewer, &[Topic::Files], viewer),
         mark(PrinterArea::Cameras, &[Topic::Cameras], 0),
         mark(PrinterArea::Timelapse, &[Topic::Timelapse, Topic::Files], 0),
+        mark(PrinterArea::Lights, &[Topic::Lights], 0),
         mark(
             PrinterArea::Machine,
             &[

@@ -121,6 +121,10 @@ public final class Line {
         ask { [films = showing.filmsWanted] in $0.readTimelapse(films: films) }
     }
 
+    public func readTheLights() {
+        ask { $0.readLights() }
+    }
+
     public func showMoreFilms() {
         if showing.wantsMoreFilms() {
             readTheTimelapse()

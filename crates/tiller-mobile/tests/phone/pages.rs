@@ -483,6 +483,7 @@ fn every_page_has_a_snapshot() {
             "viewer" => drop(printer.viewer()),
             "cameras" => drop(printer.cameras()),
             "timelapse" => drop(printer.timelapse()),
+            "lights" => drop(printer.lights()),
             "machine" => drop(printer.machine()),
             "settings" => drop(printer.settings()),
             other => panic!("no snapshot for the page {other}"),

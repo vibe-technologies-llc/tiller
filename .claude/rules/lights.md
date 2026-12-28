@@ -125,4 +125,4 @@ and no print waits for a light.
   page, so also when the window is closed and the app stays in the tray, where the draft is still there in the next window. The app that is quit, and a browser that is killed, leave it to run out.
 - **What `StripFollows` is, is said with how long it lasts.** A press on a strip on Klipper's pins while the printer heats says that the strip waits, or it would look lost.
 - **Only what cannot work is refused**: turning a strip on or off and forgetting it need only that it is known, a colour that it is there and turned on. Nothing is refused for a print.
-- The phones have no page yet (`mobile.md`).
+- The phone boundary exposes the lights snapshot and its page is offered through More.

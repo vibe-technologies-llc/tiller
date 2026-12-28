@@ -22,6 +22,7 @@ pub struct Wishes {
     pub cameras: Option<Onlooker>,
     pub camera_setup: Option<String>,
     pub films: Option<usize>,
+    pub lights: bool,
     pub spool_picker: Option<SpoolPicker>,
     pub console_filters: ConsoleFilters,
     asked: HashMap<PrinterArea, u64>,
@@ -67,6 +68,10 @@ impl Wishes {
 
         if self.films.is_some() {
             read_the_timelapse(link);
+        }
+
+        if self.lights {
+            link.read_lights();
         }
 
         if self.asked.contains_key(&PrinterArea::Machine) {

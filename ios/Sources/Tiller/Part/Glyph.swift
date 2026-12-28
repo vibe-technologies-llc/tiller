@@ -9,6 +9,7 @@ enum Glyph: String {
     case console = "terminal"
     case cameras = "video"
     case timelapse = "film"
+    case lights = "lightbulb"
     case bedMesh = "square.grid.3x3"
     case machine = "cpu"
     case viewer = "cube.transparent"
@@ -46,6 +47,7 @@ enum Glyph: String {
         case .console: self = .console
         case .cameras: self = .cameras
         case .timelapse: self = .timelapse
+        case .lights: self = .lights
         case .bedMesh: self = .bedMesh
         case .machine: self = .machine
         case .viewer: self = .viewer

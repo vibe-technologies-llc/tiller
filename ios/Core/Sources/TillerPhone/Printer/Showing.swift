@@ -33,6 +33,7 @@ public final class Showing {
     public private(set) var machine: ShownMachine
     public private(set) var mesh: ShownMesh
     public private(set) var timelapse: ShownTimelapse
+    public private(set) var lights: ShownLights
     public private(set) var settings: ShownSettings
     public private(set) var receivers: ShownReceiversCard?
     public private(set) var prices: ShownEntry?
@@ -72,6 +73,7 @@ public final class Showing {
         machine = printer.machine()
         mesh = printer.bedMesh(firstRow: 0, rows: Self.allRowsOfAMesh)
         timelapse = printer.timelapse()
+        lights = printer.lights()
         settings = printer.settings()
         receivers = printer.receivers()
         users = printer.users()
@@ -157,6 +159,7 @@ public final class Showing {
             arranging = printer.arranging()
         case .machine: machine = printer.machine()
         case .timelapse: timelapse = printer.timelapse()
+        case .lights: lights = printer.lights()
         case .bedMesh: mesh = printer.bedMesh(firstRow: 0, rows: Self.allRowsOfAMesh)
         case .temperatureCurves: curvesDrawnAnew += 1
         case .spools:

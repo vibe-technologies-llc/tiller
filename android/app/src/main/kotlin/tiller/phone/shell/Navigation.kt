@@ -57,6 +57,7 @@ enum class PageHere(val slug: String, @param:DrawableRes val icon: Int, val isIn
     BED_MESH("bed-mesh", R.drawable.icon_bed_mesh),
     VIEWER("viewer", R.drawable.icon_viewer),
     TIMELAPSE("timelapse", R.drawable.icon_timelapse),
+    LIGHTS("lights", R.drawable.icon_settings),
     MACHINE("machine", R.drawable.icon_machine),
     SETTINGS("settings", R.drawable.icon_settings),
 }

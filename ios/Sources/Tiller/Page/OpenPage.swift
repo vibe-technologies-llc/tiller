@@ -36,6 +36,7 @@ struct OpenPage: View {
         case .console: ConsolePage(line: line)
         case .cameras: CamerasPage(line: line)
         case .timelapse: TimelapsePage(line: line)
+        case .lights: LightsPage(line: line)
         case .bedMesh: MeshPage(line: line)
         case .viewer: ViewerPage(line: line)
         case .machine: MachinePage(line: line)

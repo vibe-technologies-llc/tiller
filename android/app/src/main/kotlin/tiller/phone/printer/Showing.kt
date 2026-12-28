@@ -101,6 +101,9 @@ class Showing(private val printer: PrinterConnectionInterface) {
     var timelapse by mutableStateOf(printer.timelapse())
         private set
 
+    var lights by mutableStateOf(printer.lights())
+        private set
+
     var viewer by mutableStateOf(printer.viewer())
         private set
 
@@ -198,6 +201,7 @@ class Showing(private val printer: PrinterConnectionInterface) {
             PrinterArea.MACHINE -> machine = printer.machine()
             PrinterArea.BED_MESH -> mesh = printer.bedMesh(0u, ROWS_OF_THE_MESH)
             PrinterArea.TIMELAPSE -> timelapse = printer.timelapse()
+            PrinterArea.LIGHTS -> lights = printer.lights()
             PrinterArea.VIEWER -> viewer = printer.viewer()
             PrinterArea.PICTURE -> picturesPainted += 1
 

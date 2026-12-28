@@ -12,6 +12,7 @@ mod dial;
 mod files;
 mod history;
 mod job;
+mod lights;
 mod machine;
 mod macros;
 mod mesh;
@@ -64,6 +65,7 @@ pub use self::{
     },
     history::{ShownHistory, ShownPastPrint},
     job::{ShownAfterwards, ShownJob, ShownJobCard},
+    lights::{ShownLightScene, ShownLightStage, ShownLightStrip, ShownLights},
     machine::{
         ShownCanBus, ShownCommit, ShownDevice, ShownDeviceGroup, ShownEndstop, ShownEndstops,
         ShownLoad, ShownLog, ShownLogs, ShownMachine, ShownNote, ShownPowerDevice, ShownProgram,

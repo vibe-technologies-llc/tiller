@@ -10,6 +10,7 @@ public enum PageHere: String, CaseIterable, Sendable {
     case console
     case cameras
     case timelapse
+    case lights
     case machine
     case settings
 

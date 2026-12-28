@@ -27,8 +27,8 @@ use super::{
 use crate::{
     MobileError, Pressed, PrinterAction, PrinterArea, PrinterSpan, PrinterUserForm, ShownArranging,
     ShownCameraSettings, ShownCameras, ShownChannel, ShownChosen, ShownCurves, ShownFiles,
-    ShownFolderChoice, ShownHistory, ShownMachine, ShownMesh, ShownPrintDetails, ShownQueue,
-    ShownReceiverCode, ShownReceiversCard, ShownSettings, ShownSignIn, ShownSpoolCard,
+    ShownFolderChoice, ShownHistory, ShownLights, ShownMachine, ShownMesh, ShownPrintDetails,
+    ShownQueue, ShownReceiverCode, ShownReceiversCard, ShownSettings, ShownSignIn, ShownSpoolCard,
     ShownSpoolChoices, ShownStatistics, ShownTimelapse, ShownTrace, ShownUsers, ShownViewerPage,
     ZoneChange, action::file_path, shown::plot, zone::Zone,
 };
@@ -421,6 +421,18 @@ impl PrinterConnection {
 
     pub fn timelapse(&self) -> ShownTimelapse {
         self.core.look(ShownTimelapse::of)
+    }
+
+    pub fn read_lights(&self) {
+        self.core.wish(
+            PrinterArea::Lights,
+            |wishes| wishes.lights = true,
+            Link::read_lights,
+        );
+    }
+
+    pub fn lights(&self) -> ShownLights {
+        self.core.look(ShownLights::of)
     }
 
     pub fn read_machine(&self) {

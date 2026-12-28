@@ -26,6 +26,7 @@ fun OpenPage(page: PageHere, line: Line, desk: Desk, isWide: Boolean) {
         PageHere.BED_MESH -> MeshPage(line)
         PageHere.VIEWER -> ViewerPage(line)
         PageHere.TIMELAPSE -> TimelapsePage(line)
+        PageHere.LIGHTS -> LightsPage(line)
         PageHere.SETTINGS -> SettingsPage(line, desk)
     }
 }
