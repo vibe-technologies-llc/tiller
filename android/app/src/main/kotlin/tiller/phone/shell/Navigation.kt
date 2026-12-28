@@ -45,7 +45,7 @@ import tiller.phone.theme.LocalPaint
 import uniffi.tiller_mobile.pages
 
 private const val LARGEST_TITLE = 1.3f
-private val SMALLEST_TITLE = 8.sp
+private val SMALLEST_TITLE = 6.sp
 
 enum class PageHere(val slug: String, @param:DrawableRes val icon: Int, val isInTheBar: Boolean = false) {
     DASHBOARD("dashboard", R.drawable.icon_dashboard, isInTheBar = true),

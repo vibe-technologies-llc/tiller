@@ -6,8 +6,10 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -37,24 +39,33 @@ private const val HALF_A_TURN = 180
 
 @Composable
 fun CameraPicture(camera: ShownCameraCard, watching: Watching) {
-    Box(
-        Modifier.fillMaxWidth()
-            .aspectRatio(shapeOf(camera))
-            .clip(MaterialTheme.shapes.small)
-            .background(LocalPaint.current.ground)
-            .onGloballyPositioned {
-                watching.isInSight = !it.boundsInWindow().isEmpty
-                watching.side = maxOf(it.size.width, it.size.height)
-            },
-        Alignment.Center,
-    ) {
-        val moving = watching.moving
-        val still = watching.still
+    val moving = watching.moving
+    val still = watching.still
+    val shape = shapeOf(camera)
 
-        when {
-            moving != null -> MovingPicture(moving, camera)
-            still != null -> StillPicture(still, camera)
-            else -> NoPicture(camera, watching)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val sizing =
+            if (moving != null || still != null) {
+                Modifier.fillMaxWidth().aspectRatio(shape)
+            } else {
+                Modifier.fillMaxWidth().heightIn(min = maxWidth / shape)
+            }
+
+        Box(
+            sizing
+                .clip(MaterialTheme.shapes.small)
+                .background(LocalPaint.current.ground)
+                .onGloballyPositioned {
+                    watching.isInSight = !it.boundsInWindow().isEmpty
+                    watching.side = maxOf(it.size.width, it.size.height)
+                },
+            Alignment.Center,
+        ) {
+            when {
+                moving != null -> MovingPicture(moving, camera)
+                still != null -> StillPicture(still, camera)
+                else -> NoPicture(camera, watching)
+            }
         }
     }
 }

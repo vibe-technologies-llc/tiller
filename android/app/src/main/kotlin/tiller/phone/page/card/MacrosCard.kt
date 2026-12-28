@@ -1,8 +1,6 @@
 package tiller.phone.page.card
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -12,13 +10,11 @@ import androidx.compose.runtime.saveable.mapSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateMap
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import tiller.phone.R
 import tiller.phone.part.ActionButton
 import tiller.phone.part.Field
+import tiller.phone.part.LabeledRow
 import tiller.phone.part.Look
 import tiller.phone.part.Panel
 import tiller.phone.part.PressButton
@@ -42,13 +38,15 @@ fun MacrosCard(title: String, line: Line) {
 
     Panel(title, line.showing.standing.isOld) {
         macros.forEach { known ->
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(known.name, style = Figures)
-                    known.description?.let { Quiet(it) }
-                }
-                RunButton(known, line) { open = known.name }
-            }
+            LabeledRow(
+                leading = {
+                    Column {
+                        Text(known.name, style = Figures)
+                        known.description?.let { Quiet(it) }
+                    }
+                },
+                trailing = { RunButton(known, line) { open = known.name } },
+            )
         }
     }
 

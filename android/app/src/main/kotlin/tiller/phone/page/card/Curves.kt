@@ -61,8 +61,9 @@ fun Curves(line: Line) {
     val density = LocalDensity.current
     var size by remember { mutableStateOf(IntSize.Zero) }
 
-    val left = with(density) { ROOM_FOR_LEVELS.toPx() }
-    val below = with(density) { ROOM_FOR_MOMENTS.toPx() }
+    val scale = density.fontScale.coerceAtLeast(1f)
+    val left = with(density) { (ROOM_FOR_LEVELS * scale).toPx() }
+    val below = with(density) { (ROOM_FOR_MOMENTS * scale).toPx() }
     val width = size.width - left
     val height = size.height - below
     val curves =

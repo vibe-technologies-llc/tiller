@@ -1,8 +1,8 @@
 package tiller.phone.part
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SliderState
@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.dp
 import tiller.phone.theme.Figures
 import tiller.phone.theme.LocalPaint
 import uniffi.tiller_mobile.ShownScale
@@ -52,11 +53,18 @@ fun ValueSlider(
 
     Column {
         if (isHeaded) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(name, Modifier.weight(1f))
-                aside?.let { Quiet("$it  ") }
-                Text(shown, style = Figures)
-            }
+            LabeledRow(
+                leading = { Text(name) },
+                trailing = {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        aside?.let { Quiet(it, softWrap = false) }
+                        Text(shown, style = Figures, softWrap = false)
+                    }
+                },
+            )
         }
         Slider(
             state = slider,

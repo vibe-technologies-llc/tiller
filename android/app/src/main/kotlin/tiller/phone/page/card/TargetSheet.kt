@@ -1,8 +1,10 @@
 package tiller.phone.page.card
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,6 +33,7 @@ import uniffi.tiller_mobile.TypedNumber
 import uniffi.tiller_mobile.readSetting
 import uniffi.tiller_mobile.writtenNumber
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TargetSheet(name: String, dial: ShownDial, turnOff: ShownButton?, presses: Presses, onDone: () -> Unit) {
     var typed by rememberSaveable { mutableStateOf("") }
@@ -67,17 +70,25 @@ fun TargetSheet(name: String, dial: ShownDial, turnOff: ShownButton?, presses: P
             onEnter = enter,
         )
         dial.refused?.let { Quiet(it) }
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-            turnOff?.let { PressButton(
+        FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
+            turnOff?.let {
+                PressButton(
                     stringResource(R.string.turn_off),
                     {
                         presses.press(it.action)
                         onDone()
                     },
-                    Modifier.weight(1f),
+                    Modifier.widthIn(min = 132.dp).weight(1f),
                     refused = it.refused,
-                ) }
-            PressButton(stringResource(R.string.set), enter, Modifier.weight(1f), Look.PRIMARY, refused = dial.refused)
+                )
+            }
+            PressButton(
+                stringResource(R.string.set),
+                enter,
+                Modifier.widthIn(min = 132.dp).weight(1f),
+                Look.PRIMARY,
+                refused = dial.refused,
+            )
         }
     }
 }

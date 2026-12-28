@@ -22,6 +22,7 @@ import tiller.phone.R
 import tiller.phone.part.ActionButton
 import tiller.phone.part.Choice
 import tiller.phone.part.Field
+import tiller.phone.part.LabeledRow
 import tiller.phone.part.Panel
 import tiller.phone.part.Quiet
 import tiller.phone.printer.Line
@@ -51,10 +52,10 @@ fun MoveCard(title: String, line: Line) {
             axes.zip(entered).forEach { (axis, chosen) -> AxisRow(axis, chosen.stride, line.presses) }
         }
 
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Quiet(movement.readinessToMove, Modifier.weight(1f))
-            ActionButton(movement.homeAll, line.presses)
-        }
+        LabeledRow(
+            leading = { Quiet(movement.readinessToMove) },
+            trailing = { ActionButton(movement.homeAll, line.presses) },
+        )
     }
 }
 
@@ -116,7 +117,10 @@ private fun AxisRow(axis: ShownAxis, stride: ShownStride, presses: Presses) {
                 softWrap = false,
             )
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
             BothWays(stride, presses)
             ActionButton(axis.home, presses, label = stringResource(R.string.home))
         }

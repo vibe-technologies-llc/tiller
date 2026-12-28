@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -49,6 +50,7 @@ enum class HeaderShape {
 }
 
 private val WIDEST_NAME_BESIDE = 200.dp
+private val NARROWEST_WITH_HEATERS_BESIDE = 480.dp
 
 private enum class HeaterArrangement {
     WRAPPED,
@@ -70,30 +72,38 @@ fun Header(
 
     val heaters = line.showing.temperatures.heaters
 
-    Column(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier.padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            PrinterName(
-                line,
-                if (shape == HeaderShape.LOW) Modifier.widthIn(max = WIDEST_NAME_BESIDE) else Modifier.weight(1f),
-                onPrinters,
-            )
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val heatersBeside = shape == HeaderShape.LOW && maxWidth >= NARROWEST_WITH_HEATERS_BESIDE
 
-            if (shape == HeaderShape.LOW) {
-                Heaters(heaters, roomForHeaters, Modifier.weight(1f))
+        Column(Modifier.fillMaxWidth()) {
+            Row(
+                Modifier.padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PrinterName(
+                    line,
+                    if (heatersBeside) Modifier.widthIn(max = WIDEST_NAME_BESIDE) else Modifier.weight(1f),
+                    onPrinters,
+                )
+
+                if (heatersBeside) {
+                    Heaters(heaters, roomForHeaters, Modifier.weight(1f))
+                }
+
+                EmergencyStop(line, hasSeveralPrinters)
             }
 
-            EmergencyStop(line, hasSeveralPrinters)
-        }
+            if (shape == HeaderShape.TALL && heaters.isNotEmpty()) {
+                Heaters(
+                    heaters,
+                    roomForHeaters,
+                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, bottom = 8.dp),
+                )
+            }
 
-        if (shape == HeaderShape.TALL && heaters.isNotEmpty()) {
-            Heaters(heaters, roomForHeaters, Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, bottom = 8.dp))
+            HorizontalDivider(color = LocalPaint.current.border)
         }
-
-        HorizontalDivider(color = LocalPaint.current.border)
     }
 }
 

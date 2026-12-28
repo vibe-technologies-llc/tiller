@@ -2,8 +2,10 @@ package tiller.phone.page.card
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -19,6 +21,7 @@ import tiller.phone.R
 import tiller.phone.part.ActionButton
 import tiller.phone.part.Empty
 import tiller.phone.part.Facts
+import tiller.phone.part.LabeledRow
 import tiller.phone.part.Look
 import tiller.phone.part.Panel
 import tiller.phone.part.PictureOfPrint
@@ -46,13 +49,18 @@ fun PrintCard(title: String, line: Line) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Print(job: ShownJob, line: Line) {
     val goTo = LocalGoTo.current
 
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         PictureOfPrint(job.picture, line.pictures, 96.dp)
-        Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.widthIn(min = 160.dp).weight(1f), Arrangement.spacedBy(4.dp)) {
             Text(
                 job.name,
                 maxLines = 3,
@@ -78,11 +86,11 @@ private fun Print(job: ShownJob, line: Line) {
         ActionButton(afterwards.callOff, line.presses)
     }
 
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+    FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
         val look = if (job.next.action == PrinterAction.Pause) Look.PLAIN else Look.PRIMARY
 
-        ActionButton(job.next, line.presses, Modifier.weight(1f), look = look)
-        job.cancel?.let { ActionButton(it, line.presses, Modifier.weight(1f), look = Look.DANGER) }
+        ActionButton(job.next, line.presses, Modifier.widthIn(min = 128.dp).weight(1f), look = look)
+        job.cancel?.let { ActionButton(it, line.presses, Modifier.widthIn(min = 128.dp).weight(1f), look = Look.DANGER) }
     }
 
     job.viewing?.let { path ->
@@ -102,15 +110,18 @@ private fun Progress(job: ShownJob) {
     val paint = LocalPaint.current
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(
-                job.share,
-                Modifier.weight(1f),
-                fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.titleLarge.merge(Figures),
-            )
-            job.left?.let { Quiet(stringResource(R.string.left, it)) }
-        }
+        LabeledRow(
+            leading = {
+                Text(
+                    job.share,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleLarge.merge(Figures),
+                    softWrap = false,
+                )
+            },
+            trailing = { job.left?.let { Quiet(stringResource(R.string.left, it), softWrap = false) } },
+            itemVerticalAlignment = Alignment.Bottom,
+        )
         LinearProgressIndicator(
             progress = { job.fraction.toFloat() },
             modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},

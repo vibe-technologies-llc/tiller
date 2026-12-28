@@ -1,11 +1,14 @@
 package tiller.phone.page.card
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.runtime.Composable
 import androidx.compose.material3.Text
-import androidx.compose.ui.Modifier
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
 import tiller.phone.part.DialSlider
 import tiller.phone.part.HeldSwitch
+import tiller.phone.part.LabeledRow
 import tiller.phone.part.Panel
 import tiller.phone.part.Quiet
 import tiller.phone.part.StateWords
@@ -23,19 +26,26 @@ fun OutputsCard(title: String, line: Line) {
             if (fan.isSettable) {
                 DialSlider(fan.name, fan.dial, line.presses, fan.turns)
             } else {
-                Row {
-                    Text(fan.name, Modifier.weight(1f))
-                    fan.turns?.let { Quiet("$it  ") }
-                    Text(fan.dial.shown, style = Figures)
-                }
+                LabeledRow(
+                    leading = { Text(fan.name) },
+                    trailing = {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            fan.turns?.let { Quiet(it, softWrap = false) }
+                            Text(fan.dial.shown, style = Figures, softWrap = false)
+                        }
+                    },
+                )
             }
         }
         outputs.pins.forEach { PinRow(it, line) }
         outputs.filamentSensors.forEach { sensor ->
-            Row {
-                Text(sensor.name, Modifier.weight(1f))
-                StateWords(sensor.words, sensor.tone)
-            }
+            LabeledRow(
+                leading = { Text(sensor.name) },
+                trailing = { StateWords(sensor.words, sensor.tone) },
+            )
         }
     }
 }

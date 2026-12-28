@@ -5,10 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -23,12 +20,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import tiller.phone.R
 import tiller.phone.part.ActionButton
+import tiller.phone.part.LabeledRow
 import tiller.phone.part.Panel
 import tiller.phone.part.PressButton
 import tiller.phone.part.Quiet
@@ -63,7 +61,10 @@ fun TemperaturesCard(title: String, line: Line) {
 
         Curves(line)
 
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             line.showing.settings.presets.forEach { preset ->
                 ActionButton(preset.heat, line.presses, label = preset.name, spoken = preset.spoken)
             }
@@ -90,29 +91,38 @@ private fun SensorRows(line: Line, rows: List<ShownSensorRow>) {
     rows.forEach { SensorRow(it, traces[it.key]) }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SensorRow(row: ShownSensorRow, trace: ShownTrace?) {
     val paint = LocalPaint.current
 
-    FlowRow(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalArrangement = Arrangement.Center,
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.padding(end = 12.dp)) {
-            Text(row.name)
-            row.range?.let { Quiet(it) }
-        }
-
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (trace != null) {
-                Spark(trace, row.spoken.orEmpty())
+    LabeledRow(
+        leading = {
+            Column {
+                Text(row.name)
+                row.range?.let { Quiet(it) }
             }
+        },
+        trailing = {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (trace != null) {
+                    Spark(trace, row.spoken.orEmpty())
+                }
 
-            Text(row.value, color = paint.text, style = MaterialTheme.typography.bodyLarge.merge(Figures))
-        }
-    }
+                Text(
+                    row.value,
+                    color = paint.text,
+                    style = MaterialTheme.typography.bodyLarge.merge(Figures),
+                    softWrap = false,
+                )
+            }
+        },
+        modifier = Modifier.heightIn(min = 48.dp),
+    )
 }
 
 @Composable
@@ -136,6 +146,7 @@ private fun Spark(trace: ShownTrace, spoken: String) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Reading(
     name: String,
@@ -146,19 +157,31 @@ private fun Reading(
     power: String? = null,
     onSet: () -> Unit = {},
 ) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp),
-        Arrangement.spacedBy(12.dp),
-        Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(name)
-            power?.let { Quiet(it) }
-        }
-        Text(temperature, color = ink, style = MaterialTheme.typography.bodyLarge.merge(Figures))
+    LabeledRow(
+        leading = {
+            Column {
+                Text(name)
+                power?.let { Quiet(it) }
+            }
+        },
+        trailing = {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    temperature,
+                    color = ink,
+                    style = MaterialTheme.typography.bodyLarge.merge(Figures),
+                    softWrap = false,
+                )
 
-        if (target != null && dial != null) {
-            PressButton(target, onSet, spoken = stringResource(R.string.target_of, name) + ", $target")
-        }
-    }
+                if (target != null && dial != null) {
+                    PressButton(target, onSet, spoken = stringResource(R.string.target_of, name) + ", $target")
+                }
+            }
+        },
+        modifier = Modifier.heightIn(min = 48.dp),
+    )
 }

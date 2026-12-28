@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.toColorInt
 import tiller.phone.part.Field
+import tiller.phone.part.LabeledRow
 import tiller.phone.part.Look
 import tiller.phone.part.Panel
 import tiller.phone.part.PressButton
@@ -128,20 +129,23 @@ private fun SpoolSheet(line: Line, onDone: () -> Unit) {
 private fun SpoolRow(row: ShownSpoolChoice, onChoose: () -> Unit) {
     val refused = row.button.refused.takeIf { row.chosenLabel == null }
 
-    Row(
-        Modifier.fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .clickable(role = Role.Button, onClick = onChoose)
-            .semantics(mergeDescendants = true) { refused?.let { stateDescription = it } },
-        Arrangement.spacedBy(12.dp),
-        Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            row.spool?.let { SpoolName(it, it.left) }
-            row.noneLabel?.let { Text(it) }
-        }
-        row.chosenLabel?.let { Text(it, color = LocalPaint.current.accent, style = MaterialTheme.typography.bodySmall) }
-    }
+    LabeledRow(
+        leading = {
+            Column {
+                row.spool?.let { SpoolName(it, it.left) }
+                row.noneLabel?.let { Text(it) }
+            }
+        },
+        trailing = {
+            row.chosenLabel?.let {
+                Text(it, color = LocalPaint.current.accent, style = MaterialTheme.typography.bodySmall, softWrap = false)
+            }
+        },
+        modifier =
+            Modifier.heightIn(min = 48.dp)
+                .clickable(role = Role.Button, onClick = onChoose)
+                .semantics(mergeDescendants = true) { refused?.let { stateDescription = it } },
+    )
 }
 
 @Composable
