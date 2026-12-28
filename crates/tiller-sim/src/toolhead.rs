@@ -64,18 +64,20 @@ pub struct Toolhead {
     endstops: [f64; 3],
     is_homed: [bool; 3],
     is_enabled: [bool; 4],
+    longest_extrusion: f64,
     pub limits: Limits,
     pub pressure_advance: PressureAdvance,
     pub motion: Motion,
 }
 
 impl Toolhead {
-    pub fn with_endstops(endstops: [f64; 3]) -> Self {
+    pub fn new(endstops: [f64; 3], longest_extrusion: f64) -> Self {
         Self {
             commanded: Position::default(),
             endstops,
             is_homed: [false; 3],
             is_enabled: [false; 4],
+            longest_extrusion,
             limits: Limits::default(),
             pressure_advance: PressureAdvance::default(),
             motion: Motion::default(),
@@ -135,7 +137,7 @@ impl Toolhead {
         }
 
         if extruded != 0.0 {
-            check_extrusion(extruded, is_extrude_only || extruded < 0.0, can_extrude)?;
+            self.check_extrusion(extruded, is_extrude_only || extruded < 0.0, can_extrude)?;
         }
 
         let seconds = if is_extrude_only {
@@ -195,19 +197,24 @@ impl Toolhead {
 
         Ok(())
     }
-}
 
-fn check_extrusion(length: f64, is_alone: bool, can_extrude: bool) -> Result<(), Refusal> {
-    if !can_extrude {
-        return Err(Refusal::TooColdToExtrude);
+    fn check_extrusion(
+        &self,
+        length: f64,
+        is_alone: bool,
+        can_extrude: bool,
+    ) -> Result<(), Refusal> {
+        if !can_extrude {
+            return Err(Refusal::TooColdToExtrude);
+        }
+
+        if is_alone && length.abs() > self.longest_extrusion {
+            return Err(Refusal::ExtrudeTooLong {
+                length,
+                longest: self.longest_extrusion,
+            });
+        }
+
+        Ok(())
     }
-
-    if is_alone && length.abs() > MAX_EXTRUDE_ONLY_DISTANCE {
-        return Err(Refusal::ExtrudeTooLong {
-            length,
-            longest: MAX_EXTRUDE_ONLY_DISTANCE,
-        });
-    }
-
-    Ok(())
 }

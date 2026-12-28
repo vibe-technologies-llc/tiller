@@ -5,7 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -26,6 +26,8 @@ import androidx.compose.ui.unit.dp
 import tiller.phone.theme.Figures
 import tiller.phone.theme.LocalPaint
 
+private const val ROOM_AROUND = 3f
+
 @Composable
 fun Choice(
     label: String,
@@ -34,14 +36,19 @@ fun Choice(
     onChoose: (Int) -> Unit,
     modifier: Modifier = Modifier,
     style: TextStyle = Figures,
+    isNamed: Boolean = true,
+    keepsWhole: Boolean = false,
 ) {
     val paint = LocalPaint.current
     val shape = MaterialTheme.shapes.small
     val chosenGround = Modifier.background(paint.raised, shape).border(1.dp, paint.accent, shape)
 
     Column(modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) {
-        Text(label, color = paint.muted, style = MaterialTheme.typography.bodySmall)
-        Row(
+
+        if (isNamed) {
+            Text(label, color = paint.muted, style = MaterialTheme.typography.bodySmall)
+        }
+        FlowRow(
             Modifier.fillMaxWidth()
                 .clip(shape)
                 .background(paint.ground)
@@ -53,7 +60,7 @@ fun Choice(
                 val isChosen = index == chosen
 
                 Box(
-                    Modifier.weight(1f)
+                    Modifier.weight(if (keepsWhole) name.length + ROOM_AROUND else 1f)
                         .heightIn(min = 48.dp)
                         .selectable(isChosen, role = Role.RadioButton) { onChoose(index) }
                         .padding(3.dp)
@@ -66,6 +73,7 @@ fun Choice(
                         color = if (isChosen) paint.accent else paint.muted,
                         style = style,
                         textAlign = TextAlign.Center,
+                        softWrap = !keepsWhole,
                     )
                 }
             }

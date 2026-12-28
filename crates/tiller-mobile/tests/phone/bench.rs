@@ -60,6 +60,7 @@ pub struct Kind {
     pub has_a_silent_plug: bool,
     pub services_at: Option<SocketAddr>,
     pub ffmpeg: Option<Ffmpeg>,
+    pub longest_extrusion: Option<f64>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -143,6 +144,13 @@ impl Bench {
         let (klipper, server) = runtime.block_on(async {
             let klipper =
                 Simulator::start(home.path().join(KLIPPY), gcodes, Arrival::Ready).unwrap();
+
+            if let Some(longest) = kind.longest_extrusion {
+                klipper.allow_extrusions_of(longest).unwrap();
+                klipper.vanish().unwrap();
+                klipper.come_back(Arrival::Ready).unwrap();
+            }
+
             let server = Server::start(home.path(), address, kind).await;
 
             (klipper, server)

@@ -4,10 +4,18 @@ import TillerPhone
 
 struct SizeOfAStep: View {
     let strides: ShownStrides
-    @Binding var chosen: Int
+    @Binding var typed: String
+    let entered: ShownChosenStride
 
     var body: some View {
-        Choice(label: strides.label, names: strides.all.map(\.shown), chosen: chosen) { chosen = $0 }
+        Field(label: strides.label, text: $typed, problem: entered.problem, font: .figures, keyboard: .decimalPad)
+        Choice(label: strides.label, names: strides.all.map(\.shown), chosen: chosen, isNamed: false) {
+            typed = strides.all[$0].shown
+        }
+    }
+
+    private var chosen: Int {
+        entered.ready.map(Int.init) ?? -1
     }
 }
 
@@ -30,7 +38,7 @@ struct BothWays: View {
 }
 
 extension ShownStrides {
-    func stride(at chosen: Int) -> ShownStride? {
-        all.indices.contains(chosen) ? all[chosen] : all.first
+    var usualSize: String {
+        all.indices.contains(Int(usual)) ? all[Int(usual)].shown : ""
     }
 }

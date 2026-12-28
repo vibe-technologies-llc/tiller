@@ -14,7 +14,7 @@ struct ExtrudeAndTuneCard: View {
                 Quiet(refused)
             }
 
-            Steps(key: "tune.filament", strides: movement.filament, presses: line.presses)
+            Steps(key: "tune.filament", movement: movement, kind: .filament, line: line)
 
             if movement.refused == nil {
                 Quiet(movement.readinessToExtrude)
@@ -22,33 +22,36 @@ struct ExtrudeAndTuneCard: View {
 
             Rule()
             ZOffset(movement: movement, presses: line.presses)
-            Steps(key: "tune.offset", strides: movement.offset, presses: line.presses)
+            Steps(key: "tune.offset", movement: movement, kind: .zOffset, line: line)
 
             Rule()
-            DialSlider(name: "Speed", dial: movement.speed, presses: line.presses)
-            DialSlider(name: "Flow", dial: movement.flow, presses: line.presses)
+            TypedDialSlider(name: "Speed", dial: movement.speed, presses: line.presses)
+            TypedDialSlider(name: "Flow", dial: movement.flow, presses: line.presses)
         }
     }
 }
 
 private struct Steps: View {
     let strides: ShownStrides
-    let presses: Presses
+    let movement: ShownMovement
+    let kind: StrideKind
+    let line: Line
 
-    @SceneStorage private var chosen: Int
+    @SceneStorage private var typed: String
 
-    init(key: String, strides: ShownStrides, presses: Presses) {
-        self.strides = strides
-        self.presses = presses
-        _chosen = SceneStorage(wrappedValue: Int(strides.usual), key)
+    init(key: String, movement: ShownMovement, kind: StrideKind, line: Line) {
+        strides = kind == .filament ? movement.filament : movement.offset
+        self.movement = movement
+        self.kind = kind
+        self.line = line
+        _typed = SceneStorage(wrappedValue: strides.usualSize, key)
     }
 
     var body: some View {
-        SizeOfAStep(strides: strides, chosen: $chosen)
+        let entered = line.printer.chosenStride(kind: kind, text: typed)
 
-        if let stride = strides.stride(at: chosen) {
-            Beside { BothWays(stride: stride, presses: presses, fillsItsRoom: true) }
-        }
+        SizeOfAStep(strides: strides, typed: $typed, entered: entered)
+        Beside { BothWays(stride: entered.stride, presses: line.presses, fillsItsRoom: true) }
     }
 }
 

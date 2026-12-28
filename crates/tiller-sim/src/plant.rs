@@ -4,7 +4,7 @@ use crate::{
     config_on_disk::ConfigOnDisk,
     include::IncludedMacro,
     mesh::{Dent, Profiles, factory_profiles},
-    toolhead::ENDSTOPS,
+    toolhead::{ENDSTOPS, MAX_EXTRUDE_ONLY_DISTANCE},
 };
 
 pub const AMBIENT: f64 = 22.0;
@@ -63,6 +63,7 @@ pub struct Plant {
     pub included: Vec<IncludedMacro>,
     pub config_file: Option<PathBuf>,
     pub on_disk: ConfigOnDisk,
+    pub longest_extrusion: f64,
 }
 
 impl Plant {
@@ -94,6 +95,7 @@ impl Default for Plant {
             included: Vec::new(),
             config_file: None,
             on_disk: ConfigOnDisk::default(),
+            longest_extrusion: MAX_EXTRUDE_ONLY_DISTANCE,
         }
     }
 }

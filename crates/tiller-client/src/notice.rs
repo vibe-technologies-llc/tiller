@@ -49,6 +49,10 @@ impl Notice {
         }
     }
 
+    pub fn held_back(pressed: &str, why: &str) -> Self {
+        Self::never_left(pressed, &why)
+    }
+
     pub fn not_sent(pressed: &str, error: &SessionError) -> Self {
         match error {
             SessionError::NotConnected => Self::never_left(pressed, &Reason::NotConnected),

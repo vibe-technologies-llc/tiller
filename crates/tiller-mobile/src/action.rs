@@ -30,6 +30,10 @@ const PERCENT: f64 = 100.0;
 
 #[derive(Clone, Debug, PartialEq, uniffi::Enum)]
 pub enum PrinterAction {
+    HeldBack {
+        label: String,
+        words: String,
+    },
     EmergencyStop,
     Tune {
         control: PrinterControl,
@@ -188,7 +192,8 @@ impl PrinterAction {
 
             Self::Heat { targets, .. } => targets.iter().map(|target| target.celsius).collect(),
 
-            Self::EmergencyStop
+            Self::HeldBack { .. }
+            | Self::EmergencyStop
             | Self::HomeAll
             | Self::Home { .. }
             | Self::RunMacro { .. }
@@ -281,6 +286,7 @@ impl PrinterAction {
         }
 
         Ok(match self {
+            Self::HeldBack { words, .. } => return Err(MobileError::HeldBack { words }),
             Self::EmergencyStop => Action::EmergencyStop,
             Self::Tune { control, value } => control.turned_to(value),
             Self::AdjustZOffset { millimetres } => Action::AdjustZOffset(millimetres),

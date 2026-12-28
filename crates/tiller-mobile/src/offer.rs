@@ -26,6 +26,16 @@ pub struct ShownButton {
     pub is_waiting: bool,
 }
 
+impl ShownButton {
+    pub(crate) fn hold_back(&mut self, words: &str) {
+        self.action = PrinterAction::HeldBack {
+            label: self.label.clone(),
+            words: words.to_owned(),
+        };
+        self.refused = Some(words.to_owned());
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Enum)]
 pub enum Pressed {
     Sent,

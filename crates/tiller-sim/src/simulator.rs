@@ -146,6 +146,10 @@ impl Simulator {
         self.act(|printer| printer.read_config(file.into()))
     }
 
+    pub fn allow_extrusions_of(&self, millimetres: f64) -> Result<(), SimError> {
+        self.act(|printer| printer.allow_extrusions_of(millimetres))
+    }
+
     pub fn dent_the_bed(&self, at: [f64; 2], depth: f64) -> Result<(), SimError> {
         self.act(|printer| printer.dent_the_bed(Dent { at, depth }))
     }

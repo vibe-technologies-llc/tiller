@@ -518,6 +518,14 @@ impl Core {
         pressed: PrinterAction,
         agreed_to: Option<&Question>,
     ) -> Result<Pressed, MobileError> {
+        if let PrinterAction::HeldBack { label, words } = &pressed {
+            self.tell(Notice::held_back(label, words));
+
+            return Ok(Pressed::Refused {
+                reason: words.clone(),
+            });
+        }
+
         let tuned = pressed.tuned();
         let action = self.look(|view| pressed.into_action(view.session))?;
 

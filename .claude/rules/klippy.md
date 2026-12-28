@@ -105,5 +105,7 @@ added to the simulator, never mocked in the test.
   simulator, and the one way `SAVE_CONFIG` fails is a configuration that cannot be written (`Simulator::protect_config`).
 - `Simulator::dent_the_bed`, `tiller-sim --dent X,Y,DEPTH`, gives the bed a low spot that the next measurement finds. Measuring tells
   each point on the console as Klipper's probe does, `// probe: at X,Y bed will contact at z=Z`.
+- `Simulator::allow_extrusions_of`, `tiller-sim --longest-extrusion MM`, sets `max_extrude_only_distance`, 50 mm without it, from the
+  next restart on.
 - `Simulator::fall_silent` is a Klipper that hangs: its socket stays open and takes in nothing until `speak_again`.
 - `Simulator::install` says which folder and log `info` names; without it they are those of a Raspberry Pi.

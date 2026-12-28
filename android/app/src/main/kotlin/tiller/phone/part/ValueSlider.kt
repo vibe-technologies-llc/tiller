@@ -34,6 +34,8 @@ fun ValueSlider(
     scale: ShownScale,
     refused: String?,
     aside: String? = null,
+    isHeaded: Boolean = true,
+    onHeld: (Double?) -> Unit = {},
     send: (Double, () -> Unit) -> Unit,
 ) {
     val paint = LocalPaint.current
@@ -49,21 +51,33 @@ fun ValueSlider(
     slider.value = value.toFloat()
 
     Column {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(name, Modifier.weight(1f))
-            aside?.let { Quiet("$it  ") }
-            Text(shown, style = Figures)
+        if (isHeaded) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(name, Modifier.weight(1f))
+                aside?.let { Quiet("$it  ") }
+                Text(shown, style = Figures)
+            }
         }
         Slider(
             state = slider,
-            onValueChange = { held = stepNumber(scale, it.toDouble(), ONTO_THE_NEAREST_STEP) },
+            onValueChange = {
+                held = stepNumber(scale, it.toDouble(), ONTO_THE_NEAREST_STEP)
+                onHeld(held)
+            },
             modifier =
                 Modifier.semantics {
                     contentDescription = name
                     stateDescription = spoken
                 },
             enabled = refused == null,
-            onValueChangeFinished = { held?.let { send(it) { held = null } } },
+            onValueChangeFinished = {
+                held?.let {
+                    send(it) {
+                        held = null
+                        onHeld(null)
+                    }
+                }
+            },
             colors =
                 SliderDefaults.colors(
                     thumbColor = paint.accent,

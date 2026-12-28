@@ -18,7 +18,7 @@ final class Bench {
 
     private static let untilTheTestIsOver = """
         exec > "$2/said" 2>&1
-        "$1/tiller-sim" --socket "$2/klippy.sock" --gcodes "$2/data/gcodes" --speed 20 &
+        "$1/tiller-sim" --socket "$2/klippy.sock" --gcodes "$2/data/gcodes" --speed 20 --longest-extrusion "$3" &
         printer=$!
         "$1/tillerd" --config "$2/tiller.toml" &
         server=$!
@@ -29,7 +29,7 @@ final class Bench {
     private let programs = Process()
     private let isUnderWay = Pipe()
 
-    init(forcingLogins: Bool = false, logContents: String? = nil) async throws {
+    init(forcingLogins: Bool = false, logContents: String? = nil, longestExtrusion: Double = 50) async throws {
         guard let built = ProcessInfo.processInfo.environment["TILLER_PROGRAMS"] else { throw BenchFault.programsUnknown }
 
         let folder = try aFolderOfItsOwn()
@@ -68,7 +68,7 @@ final class Bench {
         address = ""
 
         programs.executableURL = URL(fileURLWithPath: "/bin/sh")
-        programs.arguments = ["-c", Self.untilTheTestIsOver, "sh", built, folder.path]
+        programs.arguments = ["-c", Self.untilTheTestIsOver, "sh", built, folder.path, "\(longestExtrusion)"]
         programs.standardInput = isUnderWay
         programs.standardOutput = FileHandle.nullDevice
         programs.standardError = FileHandle.nullDevice

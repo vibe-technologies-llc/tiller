@@ -163,6 +163,11 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
   before the viewer's desk and is never held with the session. The painter's own locks are held with no other. Nothing long
   or foreign (decoding, painting, a callback) runs while the
   session is locked, since the emergency stop needs that lock.
+- **The text of a typed size, speed or flow is the view's** (`rememberSaveable`, `@SceneStorage`, and `@State` for speed and flow on iOS, so that no
+  old text stands for what the printer does after a relaunch), and `chosen_stride` and `typed_setting`
+  read it again as it or the movement changes. A button with a problem carries `PrinterAction::HeldBack`, which sends nothing and
+  tells the words. Speed and flow follow the printer until typed in (`TypedEntry`), go only by Set, or Done on Android since iOS's
+  decimal keyboard has no key for it, and a drag of the slider drops the text.
 - **A login is `sign_in` and `sign_out`**, the password used once: it goes to the open link, or waits for `connect`, and
   `disconnect` drops it. Signing out of an API key only forgets it, and Moonraker identifies a connection once, so `sign_out`
   then opens the connection anew, as the desktop app does. `credential_to_be_kept` is for the secret store alone, told by

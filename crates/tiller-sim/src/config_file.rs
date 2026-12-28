@@ -10,9 +10,9 @@ use crate::{
     mesh::{ADAPTIVE_MARGIN, MESH_MAXIMUM, MESH_MINIMUM, POINTS_BETWEEN_PROBES, PROBES_PER_AXIS},
     plant::Saved,
     toolhead::{
-        AXIS_MAXIMUM, AXIS_MINIMUM, HOMING_SPEEDS, MAX_ACCEL, MAX_EXTRUDE_ONLY_DISTANCE,
-        MAX_EXTRUDE_ONLY_VELOCITY, MAX_VELOCITY, MAX_Z_VELOCITY, MINIMUM_CRUISE_RATIO,
-        PRESSURE_ADVANCE, SMOOTH_TIME, SQUARE_CORNER_VELOCITY,
+        AXIS_MAXIMUM, AXIS_MINIMUM, HOMING_SPEEDS, MAX_ACCEL, MAX_EXTRUDE_ONLY_VELOCITY,
+        MAX_VELOCITY, MAX_Z_VELOCITY, MINIMUM_CRUISE_RATIO, PRESSURE_ADVANCE, SMOOTH_TIME,
+        SQUARE_CORNER_VELOCITY,
     },
 };
 
@@ -24,8 +24,8 @@ pub struct ConfigFile {
 }
 
 impl ConfigFile {
-    pub fn new(gcodes: &Path, saved: &Saved, macros: &Macros) -> Self {
-        let mut sections = sections(gcodes, saved.endstops);
+    pub fn new(gcodes: &Path, saved: &Saved, longest_extrusion: f64, macros: &Macros) -> Self {
+        let mut sections = sections(gcodes, saved.endstops, longest_extrusion);
 
         for (name, options) in macros.sections() {
             sections.insert(name, options);
@@ -94,7 +94,7 @@ pub fn mesh_section(profile: &str) -> String {
     format!("bed_mesh {profile}")
 }
 
-fn sections(gcodes: &Path, endstops: [f64; 3]) -> Map<String, Value> {
+fn sections(gcodes: &Path, endstops: [f64; 3], longest_extrusion: f64) -> Map<String, Value> {
     let sections = json!({
         "printer": {
             "kinematics": "corexy",
@@ -115,7 +115,7 @@ fn sections(gcodes: &Path, endstops: [f64; 3]) -> Map<String, Value> {
             "max_temp": HOTTEST_EXTRUDER,
             "min_extrude_temp": COLDEST_EXTRUSION,
             "max_power": 1.0,
-            "max_extrude_only_distance": MAX_EXTRUDE_ONLY_DISTANCE,
+            "max_extrude_only_distance": longest_extrusion,
             "max_extrude_only_velocity": MAX_EXTRUDE_ONLY_VELOCITY,
             "pressure_advance": PRESSURE_ADVANCE,
             "pressure_advance_smooth_time": SMOOTH_TIME,

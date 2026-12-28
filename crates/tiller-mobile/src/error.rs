@@ -21,6 +21,8 @@ pub enum MobileError {
     ThreadNotStarted(#[source] io::Error),
     #[error("This is not a number.")]
     NotANumber,
+    #[error("{words}")]
+    HeldBack { words: String },
     #[error("Nothing lies between {lowest} and {highest}.")]
     NotAScale { lowest: f64, highest: f64 },
     #[error(

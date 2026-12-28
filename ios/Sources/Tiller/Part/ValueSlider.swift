@@ -8,23 +8,27 @@ struct ValueSlider: View {
     let scale: ShownScale
     var refused: String?
     var aside: String?
+    var isHeaded = true
+    var onHeld: (Double?) -> Void = { _ in }
     let send: (Double, @escaping @MainActor @Sendable () -> Void) -> Void
 
     @State private var held: Double?
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 12) {
-                Text(name)
-                Spacer(minLength: 0)
+            if isHeaded {
+                HStack(spacing: 12) {
+                    Text(name)
+                    Spacer(minLength: 0)
 
-                if let aside {
-                    Quiet(aside)
+                    if let aside {
+                        Quiet(aside)
+                    }
+
+                    Text(shown).font(.figures)
                 }
-
-                Text(shown).font(.figures)
+                .accessibilityHidden(true)
             }
-            .accessibilityHidden(true)
 
             if scale.lowest < scale.highest {
                 slider
@@ -55,16 +59,21 @@ struct ValueSlider: View {
 
     private func hold(_ value: Double) {
         held = try? stepNumber(scale: scale, value: value, steps: 0)
+        onHeld(held)
     }
 
     private func step(_ steps: Double) {
         held = try? stepNumber(scale: scale, value: held ?? reported, steps: steps)
+        onHeld(held)
         letGo()
     }
 
     private func letGo() {
         if let held {
-            send(held) { self.held = nil }
+            send(held) {
+                self.held = nil
+                onHeld(nil)
+            }
         }
     }
 }

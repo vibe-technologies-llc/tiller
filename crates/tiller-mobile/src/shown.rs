@@ -58,7 +58,7 @@ pub use self::{
     console::{ConsoleMark, ShownConsole, ShownInk, ShownKind, ShownLine},
     curves::{CurvePoint, ShownCurve, ShownCurves, ShownMark, ShownTrace},
     dashboard::{PrinterCard, ShownDashboard, ShownDashboardCard},
-    dial::{ShownDial, ShownStep, ShownStride, ShownStrides},
+    dial::{ShownChosenStride, ShownDial, ShownStep, ShownStride, ShownStrides, StrideKind},
     files::{
         PrinterFileDeed, ShownChosen, ShownFile, ShownFileDeed, ShownFiles, ShownFolder,
         ShownFolderChoice,

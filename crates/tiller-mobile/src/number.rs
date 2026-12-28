@@ -1,6 +1,6 @@
 use tiller_client::{Dial, Scale};
 
-use crate::{MobileError, PrinterControl, ShownDial};
+use crate::{MobileError, PrinterAction, PrinterControl, ShownButton, ShownDial};
 
 const OFF: &str = "0";
 
@@ -17,6 +17,12 @@ pub struct ShownScale {
 pub enum TypedNumber {
     Fits { value: f64 },
     Misfit { words: String },
+}
+
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct ShownTypedSetting {
+    pub button: ShownButton,
+    pub problem: Option<String>,
 }
 
 impl ShownScale {
@@ -104,6 +110,29 @@ pub fn read_setting(dial: ShownDial, text: String) -> Result<TypedNumber, Mobile
     }
 
     read_number(dial.scale, text)
+}
+
+#[uniffi::export]
+pub fn typed_setting(dial: ShownDial, text: String) -> Result<ShownTypedSetting, MobileError> {
+    let (value, problem) = match read_setting(dial.clone(), text)? {
+        TypedNumber::Fits { value } => (dial.scale.checked()?.rounded(value), None),
+        TypedNumber::Misfit { words } => (dial.value, Some(words)),
+    };
+    let mut button = ShownButton {
+        label: dial.control.turned_to(value).label(),
+        refused: dial.refused,
+        is_waiting: false,
+        action: PrinterAction::Tune {
+            control: dial.control,
+            value,
+        },
+    };
+
+    if let Some(words) = &problem {
+        button.hold_back(words);
+    }
+
+    Ok(ShownTypedSetting { button, problem })
 }
 
 #[uniffi::export]

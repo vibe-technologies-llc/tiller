@@ -116,7 +116,8 @@ impl Klippy {
         let config = if on_disk.fault.is_some() {
             ConfigFile::unread()
         } else {
-            ConfigFile::new(gcodes, &plant.saved, &macros).without(&on_disk.absent)
+            ConfigFile::new(gcodes, &plant.saved, plant.longest_extrusion, &macros)
+                .without(&on_disk.absent)
         };
 
         Self {
@@ -124,7 +125,7 @@ impl Klippy {
             state: KlippyState::Startup,
             message: STARTING.to_owned(),
             config: Counted::new(config),
-            toolhead: Toolhead::with_endstops(plant.saved.endstops),
+            toolhead: Toolhead::new(plant.saved.endstops, plant.longest_extrusion),
             moves: GcodeMove::default(),
             extruder: Heater::new(EXTRUDER_ELEMENT, HOTTEST_EXTRUDER, plant.extruder),
             bed: Heater::new(BED_ELEMENT, HOTTEST_BED, plant.bed),

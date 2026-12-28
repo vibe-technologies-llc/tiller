@@ -55,6 +55,12 @@ struct Arguments {
         help = "Where the bed is dented and how deep, in mm, as the next mesh finds it"
     )]
     dent: Option<Dent>,
+    #[arg(
+        long,
+        value_name = "MM",
+        help = "The extruder's max_extrude_only_distance, 50 mm without it"
+    )]
+    longest_extrusion: Option<f64>,
     #[arg(long, help = "The printer.cfg Klipper reads, again at every restart")]
     config: Option<PathBuf>,
 }
@@ -110,7 +116,14 @@ async fn simulate(arguments: &Arguments) -> Result<(), SimError> {
         })?)?;
     }
 
-    if arguments.include.is_some() || arguments.config.is_some() {
+    if let Some(longest) = arguments.longest_extrusion {
+        simulator.allow_extrusions_of(longest)?;
+    }
+
+    if arguments.include.is_some()
+        || arguments.config.is_some()
+        || arguments.longest_extrusion.is_some()
+    {
         simulator.vanish()?;
         simulator.come_back(Arrival::Ready)?;
     }

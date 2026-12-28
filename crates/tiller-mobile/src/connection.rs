@@ -44,9 +44,9 @@ pub use self::{
 };
 use crate::{
     MobileError, Pressed, PrinterAction, PrinterConsoleFilter, PrinterCredential, PrinterListener,
-    PrinterMacroField, ShownAddress, ShownConsole, ShownDashboard, ShownJobCard, ShownMacro,
-    ShownMacroRun, ShownMovement, ShownNotice, ShownOffer, ShownOutputs, ShownPrint, ShownQuestion,
-    ShownStanding, ShownTemperatures,
+    PrinterMacroField, ShownAddress, ShownChosenStride, ShownConsole, ShownDashboard, ShownJobCard,
+    ShownMacro, ShownMacroRun, ShownMovement, ShownNotice, ShownOffer, ShownOutputs, ShownPrint,
+    ShownQuestion, ShownStanding, ShownTemperatures, StrideKind,
 };
 
 const CLIENT_NAME: &str = "tiller";
@@ -270,6 +270,11 @@ impl PrinterConnection {
 
     pub fn movement(&self) -> ShownMovement {
         self.core.look(ShownMovement::of)
+    }
+
+    pub fn chosen_stride(&self, kind: StrideKind, text: String) -> ShownChosenStride {
+        self.core
+            .look(|view| ShownChosenStride::of(view, kind, text))
     }
 
     pub fn outputs(&self) -> ShownOutputs {
