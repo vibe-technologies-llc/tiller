@@ -77,6 +77,7 @@ icons! {
     Across = "across",
     Seen = "seen",
     Hidden = "hidden",
+    Search = "search",
 }
 
 impl From<Nudge> for Icon {

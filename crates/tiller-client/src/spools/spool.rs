@@ -2,36 +2,7 @@ use serde_json::Value;
 use tiller_theme::Colour;
 
 use super::colour::{Dye, dyes};
-use crate::format;
-
-const COMBINING: std::ops::RangeInclusive<char> = '\u{300}'..='\u{36f}';
-
-const ACCENTED: [(&str, &str); 24] = [
-    ("àáâãäåāăą", "a"),
-    ("çćĉċč", "c"),
-    ("ďđ", "d"),
-    ("èéêëēĕėęě", "e"),
-    ("ĝğġģ", "g"),
-    ("ĥħ", "h"),
-    ("ìíîïĩīĭįı", "i"),
-    ("ĵ", "j"),
-    ("ķ", "k"),
-    ("ĺļľŀł", "l"),
-    ("ñńņň", "n"),
-    ("òóôõöøōŏő", "o"),
-    ("ŕŗř", "r"),
-    ("śŝşšș", "s"),
-    ("ţťŧț", "t"),
-    ("ùúûüũūŭůűų", "u"),
-    ("ŵ", "w"),
-    ("ýÿŷ", "y"),
-    ("źżž", "z"),
-    ("ß", "ss"),
-    ("æ", "ae"),
-    ("œ", "oe"),
-    ("þ", "th"),
-    ("ð", "d"),
-];
+use crate::{format, plain::plain};
 
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Spool {
@@ -167,21 +138,4 @@ impl Spool {
                 .map(|(left, initial)| (left / initial).clamp(0.0, 1.0)),
         }
     }
-}
-
-pub(super) fn plain(text: &str) -> String {
-    let mut plain = String::with_capacity(text.len());
-
-    for letter in text.to_lowercase().chars() {
-        if COMBINING.contains(&letter) {
-            continue;
-        }
-
-        match ACCENTED.iter().find(|(from, _)| from.contains(letter)) {
-            Some((_, to)) => plain.push_str(to),
-            None => plain.push(letter),
-        }
-    }
-
-    plain
 }

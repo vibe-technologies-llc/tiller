@@ -21,6 +21,7 @@ mod routes;
 #[cfg(debug_assertions)]
 mod showcase;
 mod stop_key;
+mod switcher;
 mod wash;
 
 use leptos::mount::mount_to_body;

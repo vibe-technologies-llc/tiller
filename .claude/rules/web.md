@@ -264,4 +264,9 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
   takes it for an Escape. A held Escape is swallowed too, with or without Shift: one press is one stop.
 - **Chrome and Firefox open their task manager with Shift+Esc**, but neither reserves it: the page is asked first, and
   `prevent_default` keeps it. While the browser's own address or search bar has the focus, no page hears it.
+- **The switcher** (`switcher.rs`) hears Ctrl+K and ⌘K at the window in the capture phase, from any field, and takes it from the
+  browser. It is a `Dialog`, so the header's stop stays reachable, and does not open over another one. Following a row goes through
+  `Router`, so unsaved text in the editor is asked about; another printer is its own site, reached by a link. Its button is in the
+  header, which shows the key from 900 px, only the icon from 760 to 899 px and, with several printers, below 390 px, and takes two
+  rows below 760 px.
 - **`Glyph` puts the file's own SVG into the page**, and `tiller.css` sets nothing on it but size, colour and weight.

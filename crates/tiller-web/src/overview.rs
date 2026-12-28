@@ -1,5 +1,5 @@
 use leptos::prelude::*;
-use tiller_client::{OverviewRow, Phase};
+use tiller_client::{OverviewRow, Phase, PrinterElsewhere};
 use web_sys::Url;
 
 use crate::{
@@ -87,8 +87,35 @@ impl Printers {
         }
     }
 
+    #[cfg(test)]
+    pub fn only_this_and(others: &[(&str, &str)]) -> Self {
+        let others = others
+            .iter()
+            .map(|(name, address)| Printer {
+                name: (*name).to_owned(),
+                address: (*address).to_owned(),
+            })
+            .collect();
+
+        Self {
+            name: Signal::stored("This one".to_owned()),
+            others: RwSignal::new(others),
+        }
+    }
+
     pub fn several(self) -> bool {
         !self.others.read().is_empty()
+    }
+
+    pub fn elsewhere(self) -> Vec<PrinterElsewhere> {
+        self.others
+            .read_untracked()
+            .iter()
+            .map(|printer| PrinterElsewhere {
+                key: printer.address.clone(),
+                name: printer.name.clone(),
+            })
+            .collect()
     }
 
     fn keep(self) {

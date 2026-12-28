@@ -192,12 +192,24 @@ a {
   position: relative;
   z-index: 20;
   display: grid;
-  grid-template-columns: 188px minmax(0, 1fr) auto auto;
-  grid-template-areas: "printer . heaters stop";
+  grid-template-columns: 188px minmax(max-content, 1fr) auto auto;
+  grid-template-areas: "printer go heaters stop";
   align-items: center;
   column-gap: 24px;
   min-height: 72px;
   padding: 10px 16px 10px 20px;
+}
+
+.switch-to {
+  grid-area: go;
+  justify-self: start;
+}
+
+.switch-to-key {
+  display: none;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 12px;
 }
 
 .header-printer {
@@ -1347,6 +1359,143 @@ button.row:hover {
   border-radius: 16px;
   background: var(--panel);
   transform: translate(-50%, -50%);
+}
+
+.dialog.switcher-dialog {
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  top: 84px;
+  max-width: 560px;
+  max-height: calc(100% - 100px);
+  padding: 8px;
+  overflow: hidden;
+  border-color: var(--border);
+  box-shadow: var(--shadow);
+  transform: translateX(-50%);
+}
+
+.switcher-dialog > h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.switcher-field {
+  width: 100%;
+  min-width: 0;
+  height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--ground);
+  color: var(--text);
+  font-size: 18px;
+}
+
+.switcher-list {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.switcher-group {
+  padding: 8px 12px 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.switcher-row {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 24px;
+  grid-template-areas:
+    "icon title enter"
+    "icon detail enter";
+  align-items: center;
+  column-gap: 12px;
+  min-height: 44px;
+  padding: 4px 12px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.switcher-row > .glyph {
+  grid-area: icon;
+}
+
+.switcher-title {
+  grid-area: title;
+  overflow-wrap: anywhere;
+}
+
+.switcher-detail {
+  grid-area: detail;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.switcher-detail:empty {
+  display: none;
+}
+
+.switcher-row:has(> .switcher-detail:empty) {
+  grid-template-areas: "icon title enter";
+}
+
+.switcher-enter {
+  grid-area: enter;
+  visibility: hidden;
+  font-family: inherit;
+  text-align: center;
+}
+
+.switcher-row:hover {
+  background: var(--hover);
+}
+
+.switcher-row[aria-selected="true"] {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  background: var(--hover);
+}
+
+.switcher-row[aria-selected="true"] > .switcher-enter {
+  visibility: visible;
+}
+
+.switcher-nothing {
+  padding: 8px 12px;
+  color: var(--muted);
+}
+
+.switcher-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 4px 12px 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.switcher-keys kbd {
+  margin-right: 4px;
+  font-family: inherit;
+  font-weight: 600;
+}
+
+@media (min-width: 600px) {
+  .switcher-row,
+  .switcher-row:has(> .switcher-detail:empty) {
+    grid-template-columns: 20px fit-content(60%) minmax(0, 1fr) 24px;
+    grid-template-areas: "icon title detail enter";
+    min-height: 40px;
+  }
 }
 
 .dialog:focus-visible {
@@ -6532,8 +6681,9 @@ button.link {
 
 @media (max-width: 1099px) {
   .header {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    grid-template-areas: "printer heaters stop";
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    grid-template-areas: "printer go heaters stop";
+    column-gap: 16px;
   }
 }
 
@@ -6687,12 +6837,25 @@ button.link {
   }
 
   .header {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     grid-template-areas:
-      "printer stop"
-      "heaters heaters";
+      "printer go stop"
+      "heaters heaters heaters";
+    column-gap: 8px;
     row-gap: 8px;
     padding: 8px 12px 10px 16px;
+  }
+
+  .switch-to {
+    padding: 0 10px;
+  }
+
+  .dialog.switcher-dialog {
+    top: 124px;
+    width: calc(100% - 16px);
+    max-width: none;
+    max-height: calc(100% - 132px);
+    max-height: min(calc(100% - 132px), calc(var(--uncovered, 100dvh) - 132px));
   }
 
   .header-heaters {
@@ -7039,6 +7202,10 @@ button.link {
     font-size: 16px;
   }
 
+  .switcher-keys {
+    display: none;
+  }
+
   .editor {
     --code-row: 24px;
   }
@@ -7155,6 +7322,57 @@ button.link {
 @media (min-width: 600px) and (hover: hover) and (pointer: fine) {
   .stop-key {
     display: block;
+  }
+}
+
+@media (min-width: 900px) and (hover: hover) and (pointer: fine) {
+  .switch-to-key {
+    display: inline;
+  }
+}
+
+@media (min-width: 600px) and (max-width: 759px) {
+  .header {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "printer go stop"
+      "heaters heaters heaters";
+    row-gap: 8px;
+  }
+
+  .dialog.switcher-dialog {
+    top: 124px;
+    max-height: calc(100% - 132px);
+  }
+}
+
+@media (min-width: 760px) and (max-width: 899px) {
+  .switch-to-words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .switch-to {
+    min-width: 44px;
+  }
+}
+
+@media (max-width: 389px) {
+  .header[data-several] .switch-to-words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .header[data-several] .switch-to {
+    min-width: 44px;
   }
 }
 

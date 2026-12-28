@@ -120,7 +120,7 @@ impl Cameras {
         self.is_ours && self.stage != Stage::Absent
     }
 
-    pub(super) fn ours(&self) -> &[Camera] {
+    pub(crate) fn ours(&self) -> &[Camera] {
         &self.list.cameras
     }
 
@@ -177,7 +177,7 @@ impl Cameras {
         self.drafts.is_being_kept()
     }
 
-    pub(super) fn settings_as_changed(&self, camera: &Camera) -> CameraSettings {
+    pub(crate) fn settings_as_changed(&self, camera: &Camera) -> CameraSettings {
         self.drafts.over(&camera.uid, &camera.settings)
     }
 

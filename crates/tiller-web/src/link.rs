@@ -11,7 +11,7 @@ use leptos::{prelude::*, task::spawn_local};
 use tiller_client::{
     Action, Answer, CallId, CommandLine, Credential, Depth, Editor, EditorWork, FilePath,
     FilmProbe, LightsEdit, LightsSubject, LoginWall, Notice, Phase, PriceChange, Question, Reach,
-    Session, SessionError, SessionOptions, SetupHint, SigningIn, Ticket, Topic, Units,
+    Session, SessionError, SessionOptions, SetupHint, SigningIn, Switcher, Ticket, Topic, Units,
 };
 use tiller_protocol::{
     Call, Secret, WEBSOCKET_PATH,
@@ -362,6 +362,10 @@ impl Link {
 
     pub fn look_into_folder(self, folder: &FilePath, depth: Depth) {
         self.turn(|line| line.session.look_into_folder(folder, depth));
+    }
+
+    pub fn read_for_the_switcher(self) {
+        self.turn(|line| Switcher::ask_for_what_it_lists(&mut line.session));
     }
 
     pub fn read_files_again(self) {

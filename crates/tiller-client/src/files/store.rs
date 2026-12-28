@@ -282,7 +282,7 @@ impl Files {
             .flat_map(|folder| folder.items.values())
     }
 
-    pub(super) fn items_below(&self, folder: &FilePath) -> impl Iterator<Item = &Arc<FileItem>> {
+    pub(crate) fn items_below(&self, folder: &FilePath) -> impl Iterator<Item = &Arc<FileItem>> {
         self.folders
             .range(folder..)
             .take_while(|(path, _)| path.as_str().starts_with(folder.as_str()))

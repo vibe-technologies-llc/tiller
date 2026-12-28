@@ -1,13 +1,14 @@
 use leptos::prelude::*;
-use tiller_client::{Action, Place, STOP_KEY, Topic};
+use tiller_client::{Action, Place, STOP_KEY, SWITCH_KEY, SWITCH_KEY_ON_A_MAC, Switcher, Topic};
 
 use crate::{
-    browser::hostname,
+    browser::{hostname, is_a_mac},
     link::{Feed, expect_link},
     parts::{
         icon::{Glyph, Icon},
         toned,
     },
+    switcher::SwitcherDesk,
 };
 
 #[component]
@@ -28,9 +29,10 @@ pub fn Header(printer_name: Signal<String>) -> impl IntoView {
             .collect::<Vec<_>>()
     });
     let is_old = link.is_old();
+    let printers = expect_context::<crate::overview::Printers>();
 
     view! {
-        <header class="header" data-old=move || is_old.get()>
+        <header class="header" data-old=move || is_old.get() data-several=move || printers.several()>
             <EmergencyStop />
             <div class="header-printer">
                 <a class="all-printers" href="/dashboard/printers" title="All printers"
@@ -42,12 +44,37 @@ pub fn Header(printer_name: Signal<String>) -> impl IntoView {
                 </a>
                 <WayHere />
             </div>
+            <SwitchButton />
             <ul class="header-heaters" aria-label="Temperatures">
                 <For each=move || heaters.get() key=Clone::clone let((object, name))>
                     <HeaterReadout object name />
                 </For>
             </ul>
         </header>
+    }
+}
+
+#[component]
+fn SwitchButton() -> impl IntoView {
+    let switcher = expect_context::<SwitcherDesk>();
+    let key = if is_a_mac() {
+        SWITCH_KEY_ON_A_MAC
+    } else {
+        SWITCH_KEY
+    };
+
+    view! {
+        <button
+            type="button"
+            class="button switch-to"
+            aria-keyshortcuts=key.spelled_out
+            aria-haspopup="dialog"
+            on:click=move |_| switcher.open()
+        >
+            <Glyph icon=Icon::Search />
+            <span class="switch-to-words">{Switcher::BUTTON}</span>
+            <kbd class="switch-to-key" aria-hidden="true">{key.shown}</kbd>
+        </button>
     }
 }
 

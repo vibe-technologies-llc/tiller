@@ -6,8 +6,9 @@ use tiller_client::{
     MachineNote, Notice, OfferedPreset, PartList, PartRow, PowerRow, PresetRow, PrintRow, QrCode,
     QueueRow, Ranked, ReceiverRow, Scale, SensorRow, ServiceRow, ShownCamera, ShownCheck,
     ShownLine, ShownRun, ShownSaving, ShownSetting, ShownThemes, ShownViewer, SpoolCard,
-    SpoolChoice, SpoolChoices, SpoolPicker, StripPicture, SurfaceView, ThemeChoice, ThemeRow,
-    TimelapseHead, Tone, Unit, UpdateRow, UpdatesHead, Uploads, Viewer, ViewerBlank, Vocabulary,
+    SpoolChoice, SpoolChoices, SpoolPicker, StripPicture, SurfaceView, Switcher, SwitcherAround,
+    ThemeChoice, ThemeRow, TimelapseHead, Tone, Unit, UpdateRow, UpdatesHead, Uploads, Viewer,
+    ViewerBlank, Vocabulary,
 };
 use tiller_theme::BUILT_IN;
 
@@ -34,6 +35,7 @@ use crate::{
         dialog::Dialog,
         empty::Empty,
         figures::Figures,
+        fresh_id,
         glow::Glow,
         icon::{Glyph, Icon},
         list::{List, Row},
@@ -51,6 +53,7 @@ use crate::{
         tick::Tick,
         toast::Toasts,
     },
+    switcher::PlaceList,
 };
 
 const NOZZLE: Scale = Scale {
@@ -79,6 +82,7 @@ pub fn Showcase() -> impl IntoView {
         <h1>"Parts"</h1>
         <div class="showcase">
             <Buttons />
+            <Switching />
             <Texts />
             <Fields />
             <Choices />
@@ -168,6 +172,32 @@ fn Buttons() -> impl IntoView {
                 <ActionButton action=Action::Resume />
                 <ActionButton action=Action::Cancel look=Look::Danger />
             </div>
+        </Card>
+    }
+}
+
+#[component]
+fn Switching() -> impl IntoView {
+    let link = expect_link();
+    let switcher = link.read(|session| {
+        Switcher::open(SwitcherAround {
+            session,
+            here: None,
+            printers: &[],
+        })
+    });
+    let rows = Signal::stored(switcher.rows().to_vec());
+    let groups = Signal::stored(switcher.groups());
+
+    view! {
+        <Card title=Switcher::TITLE>
+            <PlaceList
+                id=fresh_id("places")
+                rows
+                groups
+                reached=Signal::stored(Some(1))
+                on_take=|_| {}
+            />
         </Card>
     }
 }

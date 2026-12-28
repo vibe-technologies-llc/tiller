@@ -1,5 +1,5 @@
-use super::{ShownSpool, SpoolCard, SpoolDeed, spool::plain};
-use crate::{Action, Session, format};
+use super::{ShownSpool, SpoolCard, SpoolDeed};
+use crate::{Action, Session, format, plain::plain};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SpoolPicker {

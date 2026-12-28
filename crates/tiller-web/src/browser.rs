@@ -220,6 +220,20 @@ pub fn is_a_mac() -> bool {
         .is_ok_and(|platform| platform.starts_with("Mac") || platform.starts_with("iP"))
 }
 
+pub fn leave_for_another_site(address: &str) {
+    let link = document()
+        .create_element("a")
+        .ok()
+        .and_then(|link| link.dyn_into::<HtmlElement>().ok());
+
+    if let Some(link) = link {
+        let _an_address_is_text = link.set_attribute("href", address);
+        let _the_other_site_is_not_told = link.set_attribute("rel", "noreferrer");
+
+        link.click();
+    }
+}
+
 pub fn pixels_for_one() -> f64 {
     window().device_pixel_ratio()
 }

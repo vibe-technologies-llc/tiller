@@ -4,6 +4,7 @@ use wasm_bindgen::{JsCast as _, JsValue};
 use web_sys::{Element, MouseEvent};
 
 const HOME: &str = "/";
+const PRINTERS: &str = "dashboard/printers";
 const SETUP: &str = "setup";
 const EDIT: &str = "edit";
 const MACROS: &str = "macros";
@@ -46,7 +47,7 @@ impl Route {
             return Self::Parts;
         }
 
-        if slug == "dashboard/printers" {
+        if slug == PRINTERS {
             return Self::Printers;
         }
 
@@ -112,6 +113,10 @@ impl Route {
 
     pub fn path_to_print(id: &str) -> String {
         format!("{}/{id}", Self::path_to(Page::History))
+    }
+
+    pub fn path_to_the_printers() -> String {
+        format!("/{PRINTERS}")
     }
 
     pub fn path_to_the_setup() -> String {

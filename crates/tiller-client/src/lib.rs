@@ -46,6 +46,7 @@ mod page;
 mod part_list;
 mod picture;
 mod place;
+mod plain;
 mod prices;
 mod printer;
 mod prints;
@@ -73,6 +74,7 @@ mod step;
 mod stranger;
 mod strides;
 mod summary;
+mod switcher;
 mod tell_apart;
 mod thermals;
 mod ticket;
@@ -202,7 +204,7 @@ pub use self::{
         SetupTick, SetupWork, ShownChange, ShownLine, StartLines,
     },
     shared_reason::shared_reason,
-    shortcut::{STOP_KEY, Shortcut},
+    shortcut::{STOP_KEY, SWITCH_KEY, SWITCH_KEY_ON_A_MAC, Shortcut},
     shown_axis::ShownAxis,
     shown_job::ShownJob,
     signing_in::{Rejection, SigningIn, SigningWay, Unfilled},
@@ -214,6 +216,7 @@ pub use self::{
     stranger::Stranger,
     strides::{ChosenStride, Stride, Strides},
     summary::{Summary, Tone},
+    switcher::{Destination, PrinterElsewhere, Switcher, SwitcherAround, SwitcherRow},
     thermals::{ShownTemperature, Thermal},
     ticket::{CallError, CallId, Ticket},
     tidings::{Tiding, TidingKind, Tidings},

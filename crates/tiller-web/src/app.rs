@@ -10,6 +10,7 @@ use crate::{
     in_hand::{Carrying, InHand},
     link::{Feed, Link},
     navigation::Navigation,
+    overview::Printers,
     pages::{
         self, CameraPage, Desk, EditorDesk, EditorPage, Eyes, FilePage, FilesView, HistoryView,
         NoSuchPage, PrintPage, SendingPanel, SetupPage, SignInPage, UploadDesk, ViewerDesk,
@@ -22,6 +23,7 @@ use crate::{
     print_bar::PrintBar,
     routes::{Route, Router},
     stop_key::listen_for_the_stop_key,
+    switcher::{QuickSwitcher, SwitcherDesk},
     wash::PrintColour,
 };
 
@@ -71,7 +73,7 @@ pub fn App() -> impl IntoView {
     });
     let printer_name = Signal::derive(move || hostname.get().unwrap_or_else(host));
 
-    provide_context(crate::overview::Printers::new(printer_name));
+    let_one_switch(link, router, printer_name, open_dialogs);
 
     let title = link.follow(Feed::Printer, move |session| {
         session.title(&printer_name.read())
@@ -140,11 +142,26 @@ pub fn App() -> impl IntoView {
                 </Show>
             </div>
             <Confirmation />
+            <QuickSwitcher />
             <Carrying />
             <div id=LAYER_ID></div>
             <ToastPile toasts />
         </div>
     }
+}
+
+fn let_one_switch(
+    link: Link,
+    router: Router,
+    printer_name: Signal<String>,
+    open_dialogs: OpenDialogs,
+) {
+    let printers = Printers::new(printer_name);
+    let switcher = SwitcherDesk::new(link, router, printers, open_dialogs);
+
+    switcher.listen_for_its_key();
+    provide_context(printers);
+    provide_context(switcher);
 }
 
 fn files_view_over(viewer: ViewerDesk, router: Router) -> FilesView {

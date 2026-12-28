@@ -19,8 +19,17 @@ impl Default for OpenDialogs {
 }
 
 impl OpenDialogs {
+    #[cfg(test)]
+    pub fn with_a_question() -> Self {
+        Self(RwSignal::new(1))
+    }
+
     pub fn cover_the_page(self) -> bool {
         self.0.get() > 0
+    }
+
+    pub fn has_one_open(self) -> bool {
+        self.0.get_untracked() > 0
     }
 
     fn enter(self) {
@@ -64,6 +73,7 @@ fn first_to_focus(dialog: &HtmlElement) -> HtmlElement {
 pub fn Dialog(
     #[prop(into)] title: Signal<String>,
     #[prop(into)] on_close: Callback<()>,
+    #[prop(optional)] kind: &'static str,
     children: ChildrenFn,
 ) -> impl IntoView {
     let printers = use_context::<crate::overview::Printers>();
@@ -110,7 +120,7 @@ pub fn Dialog(
         view! {
             <div class="backdrop" on:pointerdown=move |_| on_close.run(())></div>
             <div
-                class="dialog"
+                class=format!("dialog {kind}")
                 role="dialog"
                 tabindex="-1"
                 aria-labelledby=title_id.get_value()

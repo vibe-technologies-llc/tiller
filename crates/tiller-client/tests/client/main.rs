@@ -15,6 +15,7 @@ mod sensors;
 mod settings;
 mod setup;
 mod spools;
+mod switcher;
 mod timelapse;
 mod updates;
 mod viewer;
