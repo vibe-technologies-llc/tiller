@@ -57,6 +57,8 @@ pub enum MobileError {
     UnfitCameraName { words: String },
     #[error("A picture of {width} by {height} pixels cannot be painted.")]
     NotAPictureSize { width: u32, height: u32 },
+    #[error("The lights edit is not available.")]
+    LightsEditUnavailable,
     #[error("“{colour}” is not a colour.")]
     NotAColour { colour: String },
 }

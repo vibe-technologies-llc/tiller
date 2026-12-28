@@ -65,7 +65,11 @@ pub use self::{
     },
     history::{ShownHistory, ShownPastPrint},
     job::{ShownAfterwards, ShownJob, ShownJobCard},
-    lights::{ShownLightScene, ShownLightStage, ShownLightStrip, ShownLights},
+    lights::{
+        ShownLightGroup, ShownLightItem, ShownLightItems, ShownLightKnob, ShownLightPart,
+        ShownLightPicture, ShownLightScene, ShownLightSetting, ShownLightStage, ShownLightStrip,
+        ShownLights, ShownLightsDraft, ShownQuickLights, ShownQuickScene, ShownQuickStrip,
+    },
     machine::{
         ShownCanBus, ShownCommit, ShownDevice, ShownDeviceGroup, ShownEndstop, ShownEndstops,
         ShownLoad, ShownLog, ShownLogs, ShownMachine, ShownNote, ShownPowerDevice, ShownProgram,
@@ -123,4 +127,4 @@ pub use self::{
         ShownViewerChoice, ShownViewerOffer, ShownViewerPage, ShownViewerStep,
     },
 };
-pub(crate) use self::{command_line::bytes_before, curves::plot};
+pub(crate) use self::{command_line::bytes_before, curves::plot, lights::quick_lights};

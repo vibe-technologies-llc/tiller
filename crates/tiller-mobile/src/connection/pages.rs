@@ -432,7 +432,80 @@ impl PrinterConnection {
     }
 
     pub fn lights(&self) -> ShownLights {
-        self.core.look(ShownLights::of)
+        self.lights_for_width(296.0)
+    }
+
+    pub fn lights_for_width(&self, width: f64) -> ShownLights {
+        let width = if width.is_finite() && width > 0.0 {
+            width
+        } else {
+            296.0
+        };
+        self.core.look(|view| ShownLights::of(view, width))
+    }
+
+    pub fn quick_lights(&self) -> Option<crate::ShownQuickLights> {
+        self.core.look(crate::shown::quick_lights)
+    }
+
+    pub fn open_lights(&self, subject: crate::PrinterLightsSubject) {
+        if let Some(run) = self.core.run() {
+            run.link.open_the_lights(&subject.into());
+        }
+
+        self.core.bell.nudge();
+    }
+
+    pub fn edit_lights(&self, edit: crate::PrinterLightsEdit) -> Result<(), MobileError> {
+        let edit = edit.into_edit()?;
+
+        if let Some(run) = self.core.run() {
+            run.link.edit_the_lights(edit);
+        }
+
+        self.core.bell.nudge();
+        Ok(())
+    }
+
+    pub fn discard_lights(&self) {
+        self.close_lights();
+    }
+
+    pub fn close_lights(&self) {
+        if let Some(run) = self.core.run() {
+            run.link.close_the_lights();
+        }
+
+        self.core.bell.nudge();
+    }
+
+    pub fn leave_lights(&self) {
+        if let Some(run) = self.core.run() {
+            run.link.leave_the_lights();
+        }
+
+        self.core.bell.nudge();
+    }
+
+    pub fn lights_deed(
+        &self,
+        deed: crate::PrinterLightsDeed,
+        agreed_to: Option<crate::ShownQuestion>,
+    ) -> Result<Pressed, MobileError> {
+        self.press(crate::PrinterAction::from(deed), agreed_to)
+    }
+
+    pub fn pages(&self) -> Vec<crate::ShownPage> {
+        self.core.look(|view| {
+            tiller_client::Page::ALL
+                .into_iter()
+                .filter(|page| page.is_offered(view.session))
+                .map(|page| crate::ShownPage {
+                    slug: page.slug().to_owned(),
+                    title: page.title().to_owned(),
+                })
+                .collect()
+        })
     }
 
     pub fn read_machine(&self) {

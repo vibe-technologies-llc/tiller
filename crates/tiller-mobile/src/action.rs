@@ -1,6 +1,7 @@
 mod carried;
 mod extras;
 mod files;
+mod lights;
 mod machine;
 mod mesh;
 mod queue;
@@ -16,6 +17,7 @@ pub use self::{
     carried::CarriedDeed,
     extras::{PrinterCameraDeed, PrinterSettingsDeed, PrinterTarget, PrinterTimelapseDeed},
     files::PrinterFileWork,
+    lights::{PrinterLightsDeed, PrinterLightsEdit, PrinterLightsKey, PrinterLightsSubject},
     machine::{PrinterMachineDeed, PrinterUpdateDeed},
     mesh::{PrinterMeshDeed, PrinterProbeWay},
     queue::PrinterQueueWork,

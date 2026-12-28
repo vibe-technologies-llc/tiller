@@ -1,14 +1,15 @@
 use tiller_client::DashboardCard;
 
-use crate::connection::View;
+use crate::{ShownQuickLights, connection::View};
 
-#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
 pub struct ShownDashboard {
+    pub quick_lights: Option<ShownQuickLights>,
     pub first: Vec<ShownDashboardCard>,
     pub second: Vec<ShownDashboardCard>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
 pub struct ShownDashboardCard {
     pub card: PrinterCard,
     pub title: String,
@@ -33,6 +34,7 @@ impl ShownDashboard {
         let titled = |cards: Vec<DashboardCard>| cards.into_iter().map(Into::into).collect();
 
         Self {
+            quick_lights: crate::shown::quick_lights(view),
             first: titled(shown.first),
             second: titled(shown.second),
         }

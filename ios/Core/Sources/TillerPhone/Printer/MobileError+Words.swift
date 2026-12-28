@@ -10,7 +10,7 @@ extension MobileError {
             .PasswordMissing(let words), .ApiKeyMissing(let words), .ZoneOutOfReason(let words),
             .SignInNotUnderstood(let words),
             .UnknownCameraSetting(let words), .NoSuchCameraChoice(let words), .UnfitCameraName(let words),
-            .NotAPictureSize(let words), .NotAColour(let words):
+            .NotAPictureSize(let words), .NotAColour(let words), .LightsEditUnavailable(let words):
             words
         }
     }
