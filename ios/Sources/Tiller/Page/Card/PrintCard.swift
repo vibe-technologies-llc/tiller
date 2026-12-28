@@ -58,6 +58,10 @@ private struct Print: View {
             }
         }
 
+        if let parts = job.parts {
+            PrintParts(parts: parts, presses: line.presses)
+        }
+
         if let path = job.viewing {
             PressButton(label: job.viewLabel, look: .bare) {
                 line.viewing.view(path)

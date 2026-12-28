@@ -250,6 +250,8 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
   told beside the label and stays open. No field stands beside a slider for the same value.
 - **The rows of the macros all stay in the page**, `hidden` while folded away or not found, so what was typed into one is
   still there after a search.
+- **A handler of a button may run after its view is disposed**, since removing the button or moving the focus off it fires
+  `focusout` then. `Tip::hide` reads with `try_get_untracked` for that reason.
 - **Links are plain `<a href>`.** `Router` catches the clicks it can serve and leaves modified ones to the browser.
   It is ours because twelve pages, some with a page for each print, file or camera and one with that of the setup, do not need `leptos_router`.
 - **Dialogs are drawn into `#dialogs`**, and what lies in `.behind-dialogs` turns `inert`, which keeps focus in.

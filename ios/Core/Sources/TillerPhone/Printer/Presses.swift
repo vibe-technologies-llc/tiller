@@ -14,6 +14,7 @@ public final class Presses {
 
     public private(set) var asked: Asked?
     public private(set) var trouble: String?
+    public private(set) var declined = 0
 
     private let inOrder: Hand
     private let press: Press
@@ -40,6 +41,7 @@ public final class Presses {
 
     public func decline() {
         asked = nil
+        declined += 1
     }
 
     public func forgetTheTrouble() {

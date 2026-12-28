@@ -371,6 +371,9 @@ On a Mac `build.sh` takes the SDK and the tools from Xcode, for the release; `pa
 - **Swift 6 mode, and a warning is an error** in both packages. `@unchecked Sendable` stands only at `Guarded` and `Hand`, whose lock carries it.
 - **No comments here either**, but for the first line of each `Package.swift`: `swift-tools-version` is read by SwiftPM and it builds nothing without it.
 - **No package of others.** Symbols are SF Symbols, which grow with the text, in place of our own icons, which would need Apple's asset compiler.
+- **The parts of a running print are a `DisclosureGroup`**, so that VoiceOver says in the system's words whether it is open.
+  When to move its focus to the summary is `PartsInUse`, in Core: after a press here, also one whose focus the question took away,
+  or when the button that had the focus goes.
 - **The stop is in the header, above everything.** A system `sheet`, `alert`, `confirmationDialog`, `fullScreenCover` or `Menu` lies over the whole window and takes the
   first press, so none is used: `sheetBelowTheHeader` hands a sheet up as a preference and `withSheetsOverIt` draws it below. For the same reason a certificate
   authority is pasted, not picked from Files. Where the keyboard leaves next to nothing, the header shrinks to the stop alone in the same corner.

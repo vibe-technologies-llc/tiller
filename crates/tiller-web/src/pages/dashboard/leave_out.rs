@@ -1,5 +1,7 @@
-use leptos::prelude::*;
+use leptos::{html, prelude::*};
 use tiller_client::{PartList, PartRow};
+use wasm_bindgen::JsCast as _;
+use web_sys::{HtmlElement, Node};
 
 use crate::{
     controls::ActionButton,
@@ -87,19 +89,49 @@ fn Row(list: Signal<Option<PartList>>, name: String) -> impl IntoView {
         )
     });
 
+    let line = NodeRef::<html::Li>::new();
+
     view! {
-        <li data-current=is_current data-left-out=is_left_out>
+        <li node_ref=line data-current=is_current data-left-out=is_left_out>
             <div class="leave-out-part">
                 <span class="leave-out-name">{name}</span>
                 <span class="leave-out-state">{state}</span>
             </div>
             {move || {
+                let offered = offered.get();
+
+                if offered.is_none() && is_left_out.get_untracked() {
+                    hand_the_focus_to_the_summary(line);
+                }
+
                 offered
-                    .get()
                     .map(|(action, spoken)| {
                         view! { <ActionButton action spoken=Signal::stored(Some(spoken)) /> }
                     })
             }}
         </li>
+    }
+}
+
+fn hand_the_focus_to_the_summary(line: NodeRef<html::Li>) {
+    let Some(line) = line.get_untracked() else {
+        return;
+    };
+
+    let focused = document().active_element();
+
+    if !line.contains(focused.as_ref().map(AsRef::<Node>::as_ref)) {
+        return;
+    }
+
+    let summary = line
+        .closest(".leave-out")
+        .ok()
+        .flatten()
+        .and_then(|list| list.query_selector("button").ok().flatten())
+        .and_then(|button| button.dyn_into::<HtmlElement>().ok());
+
+    if let Some(summary) = summary {
+        let _it_is_only_focus = summary.focus();
     }
 }

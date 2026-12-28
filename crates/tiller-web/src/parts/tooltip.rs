@@ -75,7 +75,7 @@ impl Tip {
     }
 
     fn hide(self) {
-        if self.place.get_untracked().is_some() {
+        if self.place.try_get_untracked().flatten().is_some() {
             self.place.set(None);
         }
     }
