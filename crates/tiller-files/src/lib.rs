@@ -26,6 +26,7 @@ mod rewrite;
 mod root;
 mod scratch;
 mod settling;
+mod severable;
 mod spot;
 mod standing;
 mod unpacked;

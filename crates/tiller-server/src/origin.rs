@@ -6,7 +6,7 @@ use axum::{
 };
 use tiller_config::OriginPattern;
 
-use crate::{ApiError, App, Moment, hosts};
+use crate::{ApiError, App, Moment, components::PACKED, hosts};
 
 const METHODS: HeaderValue = HeaderValue::from_static("GET, POST, PUT, DELETE, OPTIONS");
 const HEADERS: HeaderValue = HeaderValue::from_static(
@@ -58,7 +58,7 @@ pub async fn guard(State(app): State<App>, mut request: Request, next: Next) -> 
         } else {
             tracing::warn!(
                 ?origin,
-                path = request.uri().path(),
+                path = fit_for_the_log(request.uri().path()),
                 "refused a foreign origin"
             );
 
@@ -100,6 +100,14 @@ fn is_same_origin(origin: &HeaderValue, headers: &HeaderMap) -> bool {
         .is_some_and(|(site, host)| site.eq_ignore_ascii_case(host))
 }
 
+fn fit_for_the_log(path: &str) -> &str {
+    if path.starts_with(PACKED) {
+        PACKED
+    } else {
+        path
+    }
+}
+
 fn is_preflight(request: &Request) -> bool {
     request.method() == Method::OPTIONS
         && request
@@ -123,4 +131,17 @@ fn preflight(asked: &HeaderMap) -> Response {
     }
 
     response
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_secret_of_a_packed_archive_stays_out_of_the_log() {
+        let asked = format!("{PACKED}c2VjcmV0");
+
+        assert_eq!(fit_for_the_log(&asked), PACKED);
+        assert_eq!(fit_for_the_log("/server/info"), "/server/info");
+    }
 }

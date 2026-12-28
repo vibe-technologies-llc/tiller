@@ -117,6 +117,15 @@ impl Files {
     pub(crate) fn walk(
         &self,
         top: &Address,
+        visit: impl FnMut(Address, &Handle, &Seen) -> Result<(), FilesError>,
+    ) -> Result<(), FilesError> {
+        self.walk_telling_of_the_lost(top, |_| Ok(()), visit)
+    }
+
+    pub(crate) fn walk_telling_of_the_lost(
+        &self,
+        top: &Address,
+        lost: impl Fn(&Address) -> Result<(), FilesError>,
         mut visit: impl FnMut(Address, &Handle, &Seen) -> Result<(), FilesError>,
     ) -> Result<(), FilesError> {
         let mut visited = HashSet::from([self.folder(top)?.handle.identity()]);
@@ -124,6 +133,7 @@ impl Files {
 
         while let Some(address) = waiting.pop() {
             let Ok(folder) = self.folder(&address) else {
+                lost(&address)?;
                 continue;
             };
 

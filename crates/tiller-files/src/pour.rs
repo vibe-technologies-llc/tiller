@@ -13,15 +13,17 @@ impl Files {
         from: &File,
         size: u64,
         into: &mut impl Write,
-        disk: &Handle,
+        disk: Option<&Handle>,
         path: &str,
-    ) -> Result<(), FilesError> {
+    ) -> Result<u64, FilesError> {
         let mut left = size;
 
         while left > 0 {
             let portion = left.min(BETWEEN_LOOKS_AT_THE_DISK);
 
-            self.room_for(portion, disk)?;
+            if let Some(disk) = disk {
+                self.room_for(portion, disk)?;
+            }
 
             let poured = io::copy(&mut from.take(portion), into).map_err(FilesError::at(path))?;
 
@@ -32,6 +34,6 @@ impl Files {
             left -= poured;
         }
 
-        Ok(())
+        Ok(size - left)
     }
 }

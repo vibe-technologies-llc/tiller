@@ -1,6 +1,6 @@
 use serde::{Deserialize, Deserializer, Serialize};
 
-use crate::Call;
+use crate::{Call, Secret};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 pub enum Permissions {
@@ -210,6 +210,23 @@ impl Call for ZipFiles {
     const METHOD: &'static str = "server.files.zip";
 
     type Reply = Zipped;
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct PackFiles {
+    pub items: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+pub struct PackedFiles {
+    pub path: Secret,
+    pub filename: String,
+}
+
+impl Call for PackFiles {
+    const METHOD: &'static str = "tiller.files.pack";
+
+    type Reply = PackedFiles;
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]

@@ -315,7 +315,7 @@ impl Files {
         let size = u64::try_from(from.stat().st_size).unwrap_or_default();
         let opened = from.read().map_err(failed())?;
 
-        self.pour(&opened, size, &mut into, disk, &source.to_string())?;
+        self.pour(&opened, size, &mut into, Some(disk), &source.to_string())?;
 
         opened
             .metadata()

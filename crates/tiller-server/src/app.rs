@@ -13,7 +13,7 @@ use crate::{
     cameras::{CameraWork, streamers::refuse_unfit_paths},
     checks::Checks,
     cloudflare::CloudflareDoor,
-    components::{self, PutOff},
+    components::{self, Packs, PutOff},
     data_store::DataStore,
     files::{FileWork, KlippersPlaces},
     gcodes::GcodeWork,
@@ -59,6 +59,7 @@ struct Shared {
     print: Arc<PrintWatch>,
     job_queue: JobQueue,
     put_off: PutOff,
+    packs: Packs,
     printer_cfg: PrinterCfg,
     mqtt: Arc<Mqtt>,
     power: Power,
@@ -185,6 +186,7 @@ impl App {
                 job_queue::jobs_kept_in(&store)?,
             ),
             put_off: PutOff::default(),
+            packs: Packs::new(&limits),
             printer_cfg: PrinterCfg::default(),
             notices: Notices::open(&store),
             timelapse: Timelapse::open(&store),
@@ -280,6 +282,10 @@ impl App {
 
     pub(crate) fn job_queue(&self) -> &JobQueue {
         &self.0.job_queue
+    }
+
+    pub(crate) fn packs(&self) -> &Packs {
+        &self.0.packs
     }
 
     pub(crate) fn put_off(&self) -> &PutOff {

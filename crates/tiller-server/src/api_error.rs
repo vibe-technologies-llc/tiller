@@ -254,6 +254,10 @@ pub enum ApiError {
     LinkedUnusable(#[source] FilesError),
     #[error("not started again, since {0}")]
     PathsUnusable(#[source] NamedPathError),
+    #[error("at most {0} files and folders are packed at once")]
+    TooManyToPack(usize),
+    #[error("too many archives are being made at once, try again shortly")]
+    TooManyArchives,
     #[error("Too many requests at once")]
     TooManyCalls,
     #[error("Maximum Number of Websocket Connections Reached")]
@@ -321,6 +325,7 @@ impl ApiError {
             | Self::TimelapseOutOfRange(_)
             | Self::TimelapseTextTooLong(_)
             | Self::MacroTooLong(_)
+            | Self::TooManyToPack(_)
             | Self::InvalidOrder(_)
             | Self::TotalsDuringAJob
             | Self::PrintsNotImported(_)
@@ -404,6 +409,7 @@ impl ApiError {
             Self::TooManyCalls | Self::AgentBusy { .. } => StatusCode::TOO_MANY_REQUESTS,
 
             Self::TooManyConnections
+            | Self::TooManyArchives
             | Self::KlipperNotReady
             | Self::RolloverCutShort
             | Self::Firmware(_)

@@ -17,6 +17,7 @@ mod notices;
 mod objects;
 mod octoprint;
 mod packages;
+mod packed;
 mod pretend_services;
 mod pretend_spoolman;
 mod printer;

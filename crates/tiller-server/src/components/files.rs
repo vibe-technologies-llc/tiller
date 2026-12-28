@@ -4,6 +4,7 @@ mod download;
 mod klipper;
 mod metadata;
 mod owed;
+mod pack;
 mod packages;
 mod pictures;
 mod room;
@@ -28,12 +29,15 @@ use tiller_protocol::{
             CopyFile, CreateDirectory, DeleteDirectory, DeleteFile, Directory, DirectoryEntry,
             DiskUsage, FileAction, FileChange, FileEntry, FileRoot, GcodeDetails, GcodeMetadata,
             GetDirectory, GetMetadata, ListFiles, ListRoots, ListThumbnails, ListedFile, MoveFile,
-            RootInfo, ScanMetadata, ThumbnailDetails, ZipFiles, Zipped,
+            PackFiles, RootInfo, ScanMetadata, ThumbnailDetails, ZipFiles, Zipped,
         },
     },
 };
 
-pub use self::announce::announce;
+pub use self::{
+    announce::announce,
+    pack::{PACKED, Packs},
+};
 use self::{
     announce::{announce_root, permissions},
     metadata::{Reading, follow, gcode_at, kept_in_folder},
@@ -104,6 +108,11 @@ pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
         thumbnails,
     )?;
     registry.add(
+        PackFiles::METHOD,
+        Some(Route::post("/tiller/files/pack")),
+        pack::pack,
+    )?;
+    registry.add(
         CheckFile::METHOD,
         Some(Route::post("/tiller/files/check")),
         checks::check,
@@ -124,6 +133,10 @@ pub async fn run(app: &App) -> Infallible {
 
 pub fn transfers() -> Router<App> {
     Router::new()
+        .route(
+            &format!("{PACKED}{{secret}}"),
+            get(pack::download).head(pack::peek),
+        )
         .route("/server/files/upload", post(upload::upload))
         .route("/api/files/local", post(upload::upload_as_to_octoprint))
         .route("/server/files/klippy.log", get(download::klippy_log))

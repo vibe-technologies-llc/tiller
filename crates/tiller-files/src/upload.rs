@@ -294,7 +294,13 @@ impl Upload {
                 .and_then(|scratch: Handle| scratch.read())
                 .map_err(failed())?;
 
-            files.pour(&again, size, &mut file, &into.folder, &address.to_string())?;
+            files.pour(
+                &again,
+                size,
+                &mut file,
+                Some(&into.folder),
+                &address.to_string(),
+            )?;
             file.sync_all().map_err(failed())?;
 
             beside

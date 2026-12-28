@@ -1,8 +1,7 @@
 use std::{
     collections::HashSet,
     ffi::OsStr,
-    fs::File,
-    io::{self, BufWriter},
+    io::{self, BufWriter, Seek, Write},
     time::SystemTime,
 };
 
@@ -14,16 +13,37 @@ use crate::{
     Access, Action, Address, Change, Files, FilesError,
     files::Found,
     handle::{Handle, Identity, kind},
+    severable::Severable,
 };
 
 const NEEDS_ZIP64: u64 = 0xf000_0000;
 const READABLE_BY_EVERYONE: u32 = 0o644;
+const FASTEST_THAT_STILL_SHRINKS: i64 = 1;
 
-struct Archive<'a> {
+const COMPRESSED_ALREADY: [&str; 17] = [
+    "3mf", "7z", "avi", "bz2", "gif", "gz", "jpeg", "jpg", "mkv", "mp4", "png", "ufp", "webm",
+    "webp", "xz", "zip", "zst",
+];
+
+#[derive(Clone, Copy)]
+enum Compression {
+    Stored,
+    Deflated,
+    Fast,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Gaps {
+    Allowed,
+    Refused,
+}
+
+struct Archive<'a, W: Write + Seek> {
     files: &'a Files,
-    disk: &'a Handle,
-    writer: ZipWriter<BufWriter<File>>,
-    compression: CompressionMethod,
+    disk: Option<&'a Handle>,
+    writer: ZipWriter<W>,
+    compression: Compression,
+    gaps: Gaps,
     packed: HashSet<Identity>,
 }
 
@@ -69,22 +89,23 @@ impl Files {
 
         let mut archive = Archive {
             files: self,
-            disk: &into.folder,
+            disk: Some(&into.folder),
             writer: ZipWriter::new(BufWriter::new(file)),
             compression: if store_only {
-                CompressionMethod::Stored
+                Compression::Stored
             } else {
-                CompressionMethod::Deflated
+                Compression::Deflated
             },
+            gaps: Gaps::Allowed,
             packed: replaced.iter().map(Identity::of).collect(),
         };
 
-        for item in items {
-            archive.pack(item)?;
-        }
+        archive.pack_all(items)?;
 
         archive
             .finish()
+            .and_then(|writer| writer.into_inner().map_err(io::IntoInnerError::into_error))
+            .and_then(|file| file.sync_all())
             .map_err(FilesError::at(destination.to_string()))?;
 
         let _unheld = self.unheld(&[&into])?;
@@ -95,9 +116,60 @@ impl Files {
 
         Ok(self.changed(Action::CreateFile, &into, None))
     }
+
+    pub fn check_selection(&self, items: &[Address]) -> Result<(), FilesError> {
+        if items.is_empty() {
+            return Err(FilesError::NothingToArchive);
+        }
+
+        for item in items {
+            let Found { handle, .. } = self
+                .find(item)?
+                .ok_or_else(|| FilesError::Missing(item.to_string()))?;
+
+            if handle.is_file() {
+                handle.read().map_err(FilesError::at(item.to_string()))?;
+            } else {
+                self.folder(item)?
+                    .handle
+                    .names()
+                    .map_err(FilesError::at(item.to_string()))?;
+            }
+        }
+
+        Ok(())
+    }
+
+    pub fn stream_archive(&self, items: &[Address], into: impl Write) -> Result<(), FilesError> {
+        if items.is_empty() {
+            return Err(FilesError::NothingToArchive);
+        }
+
+        let (into, cut) = Severable::new(into);
+        let mut archive = Archive {
+            files: self,
+            disk: None,
+            writer: ZipWriter::new_stream(into),
+            compression: Compression::Fast,
+            gaps: Gaps::Refused,
+            packed: HashSet::new(),
+        };
+        let _nothing_more_reaches_it_once_we_leave = cut;
+
+        archive.pack_all(items)?;
+
+        archive
+            .finish()
+            .and_then(|writer| writer.into_inner().flush())
+            .map_err(FilesError::at("the download"))
+    }
 }
 
-impl Archive<'_> {
+impl<W: Write + Seek> Archive<'_, W> {
+    fn pack_all(&mut self, items: &[Address]) -> Result<(), FilesError> {
+        items.iter().try_for_each(|item| self.pack(item))
+    }
+
     fn pack(&mut self, item: &Address) -> Result<(), FilesError> {
         let Found { handle, .. } = self
             .files
@@ -108,7 +180,14 @@ impl Archive<'_> {
             return self.pack_file(item, &handle);
         }
 
-        self.files.walk(item, |address, folder, seen| {
+        let files = self.files;
+        let gaps = self.gaps;
+        let gone = move |address: &Address| match gaps {
+            Gaps::Allowed => Ok(()),
+            Gaps::Refused => Err(FilesError::ChangedMeanwhile(address.to_string())),
+        };
+
+        files.walk_telling_of_the_lost(item, gone, |address, folder, seen| {
             if !seen.is_open {
                 return Ok(());
             }
@@ -121,7 +200,7 @@ impl Archive<'_> {
                     }
                 }
 
-                _ => Ok(()),
+                _ => gone(&address),
             }
         })
     }
@@ -139,8 +218,9 @@ impl Archive<'_> {
         let file = handle.read().map_err(FilesError::at(&name))?;
         let size = u64::try_from(handle.stat().st_size).unwrap_or_default();
 
-        let options = SimpleFileOptions::default()
-            .compression_method(self.compression)
+        let options = self
+            .compression
+            .of(address)
             .large_file(size >= NEEDS_ZIP64)
             .unix_permissions(READABLE_BY_EVERYONE)
             .last_modified_time(wall_clock(handle.stat()));
@@ -152,17 +232,48 @@ impl Archive<'_> {
                 error => FilesError::Archive(error),
             })?;
 
-        self.files
-            .pour(&file, size, &mut self.writer, self.disk, &name)
+        let poured = self
+            .files
+            .pour(&file, size, &mut self.writer, self.disk, &name)?;
+
+        if poured < size && self.gaps == Gaps::Refused {
+            return Err(FilesError::ChangedMeanwhile(name));
+        }
+
+        Ok(())
     }
 
-    fn finish(self) -> io::Result<()> {
-        self.writer
-            .finish()?
-            .into_inner()
-            .map_err(io::IntoInnerError::into_error)?
-            .sync_all()
+    fn finish(self) -> io::Result<W> {
+        Ok(self.writer.finish()?)
     }
+}
+
+impl Compression {
+    fn of(self, address: &Address) -> SimpleFileOptions {
+        let options = SimpleFileOptions::default();
+        let stored = options.compression_method(CompressionMethod::Stored);
+        let deflated = options.compression_method(CompressionMethod::Deflated);
+
+        match self {
+            Self::Stored => stored,
+            Self::Deflated => deflated,
+            Self::Fast if is_compressed_already(address) => stored,
+            Self::Fast => deflated.compression_level(Some(FASTEST_THAT_STILL_SHRINKS)),
+        }
+    }
+}
+
+fn is_compressed_already(address: &Address) -> bool {
+    address
+        .path
+        .as_path()
+        .extension()
+        .and_then(OsStr::to_str)
+        .is_some_and(|extension| {
+            COMPRESSED_ALREADY
+                .iter()
+                .any(|known| known.eq_ignore_ascii_case(extension))
+        })
 }
 
 fn wall_clock(stat: &Stat) -> DateTime {

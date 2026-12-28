@@ -75,6 +75,12 @@ paths:
   best folder known and is copied over if that turns out to be another disk.
 - **Differs from Moonraker on purpose**: an archive holds whole folders, not only their first level, and names them by
   root; a linked file is as writable as the root it is in, and one in a listed folder is not.
+- **`tiller.files.pack` is an archive streamed and never written**, ours, since `server.files.zip` leaves its file behind.
+  The call checks the selection and refuses in zip's words; `Files::stream_archive` then shares `Archive` with `archive`,
+  so links, reserved places, duplicates and names are the same. What differs: it breaks off rather than leave something out
+  that was there and went, shrank or was replaced, where `archive` carries on. Nothing is looked for on the disk, so a full
+  one holds nothing up. `severable.rs` swallows what a dropped `ZipWriter` still writes, so a broken archive never gets the
+  end that would make it look whole. Deflate at its fastest; what is compressed already is stored.
 - **G-code is read as a stream.** Files are hundreds of megabytes on a machine with one gigabyte.
   Metadata reads the ends of the file and only as much of the middle as a question needs.
 - **`read_metadata` passes over a file once**: the first MiB beside its thumbnails, on to the end of the

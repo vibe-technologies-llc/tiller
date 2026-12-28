@@ -108,6 +108,13 @@ only for a parameter typed `Value`, which gets what was sent.
 - **Rights end at once.** Each user signs with a key of their own, kept in the store. Signing out drops it, deleting
   drops the user, and `admit` looks it up at every call, notification and status update; the bridge is closed. A new
   API key leaves open connections alone, as documented. A restore has everybody judged again.
+- **The address of a streamed archive is its own credential** (`components/files/pack.rs`, files.md), since a browser's
+  download sends no header. `GET /tiller/files/packed/<secret>` takes no login but admits whoever asked again, so signing out
+  ends it. It is 256 random bits, kept in memory only, good once and for `Limits::packed_address_lasts`; a HEAD does not spend
+  it, the oldest goes when `packed_waiting` are kept, and unknown, spent and expired are one 404. The guard for origins and
+  hosts stands before it and does not log the secret. `packed_at_once` archives are made at a time, on their own turns and
+  not `Pace::Long`'s; one more gets 503 and keeps its address. A reader that stops for `packed_stall` or leaves ends the work.
+  The body ends only when the worker says it is whole, so anything else breaks the chunked reply off.
 - **A camera token opens the pictures of one camera and nothing else** (`access/camera_token.rs`, cameras.md): the ID of a user's
   signing key, an end, and that key's signature over both and the camera's `uid`. So nothing is listed anywhere, and it ends with the
   login as the user's other tokens do. It does not name the user, since addresses get around. That of a streamer's camera holds what the

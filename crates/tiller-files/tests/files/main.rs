@@ -7,6 +7,7 @@ mod linked;
 mod packages;
 mod pictures;
 mod rewriting;
+mod streamed;
 mod transfers;
 mod unpacked;
 mod watching;

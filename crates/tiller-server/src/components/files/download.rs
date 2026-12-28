@@ -199,7 +199,7 @@ fn set(response: &mut Response, name: HeaderName, value: String) {
     }
 }
 
-fn attachment(name: &str) -> String {
+pub(super) fn attachment(name: &str) -> String {
     let plain = name
         .chars()
         .map(|character| match character {

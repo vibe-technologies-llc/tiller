@@ -31,6 +31,7 @@ use tiller_config::Config;
 pub use self::{cameras::StreamerError, files::announce};
 pub(crate) use self::{
     database::is_for_every_client,
+    files::{PACKED, Packs},
     machine::{PutOff, act_on_service, refuse_to_act_on_service, runs_klipper},
 };
 use crate::{App, Registry, RegistryError, print, printer_cfg};

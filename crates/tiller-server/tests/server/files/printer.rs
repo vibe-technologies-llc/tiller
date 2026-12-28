@@ -132,7 +132,12 @@ impl Printer {
     }
 
     pub async fn start_beside_klipper_on(host: Host, limits: Limits) -> Self {
-        Self::start_beside_klipper_configured(host, limits, Config::default()).await
+        Box::pin(Self::start_beside_klipper_configured(
+            host,
+            limits,
+            Config::default(),
+        ))
+        .await
     }
 
     pub async fn start_labelling_objects_beside_klipper() -> Self {
