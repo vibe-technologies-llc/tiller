@@ -15,18 +15,18 @@ use super::{
     arranger::Arranger,
     chart::follow_the_curve,
     extrude_and_tune::{
-        follow_the_dial, follow_the_tuning_refusal, follow_the_z_offset,
+        ExtrudeAndTuneCard, follow_the_dial, follow_the_tuning_refusal, follow_the_z_offset,
         follow_whether_the_z_offset_can_be_kept,
     },
     follow_the_dashboard,
     lights::{LampHandle, follow_the_light, follow_the_lights_refusal},
     macros::{MacroEntry, follow_the_macros},
-    moves::follow_the_axis,
+    moves::{MoveCard, follow_the_axis},
     outputs::{follow_the_output, follow_the_outputs_refusal},
     print::{LeadingPrint, PrintCard, follow_the_print},
     spool::{choose, follow_the_spool, follow_the_spools},
     strides::{follow_the_stride, type_size},
-    temperatures::{follow_the_sensors, follow_the_temperature},
+    temperatures::{TemperatureReadings, follow_the_sensors, follow_the_temperature},
 };
 use crate::{
     bench::{Bench, assert_tells_the_share_as_a_figure},
@@ -987,12 +987,14 @@ fn the_leading_print_tells_its_progress_as_a_figure_and_draws_no_bar_and_no_pane
 }
 
 #[test]
-fn the_print_as_a_card_keeps_its_panel_and_draws_no_bar() {
+fn a_print_moved_from_the_top_is_bare_as_in_the_desktop_app() {
     let html = drawn_with_a_print(|| view! { <PrintCard /> });
 
     assert_tells_the_share_as_a_figure(&html);
 
-    assert!(html.contains("class=\"card\""), "{html}");
+    assert!(!html.contains("class=\"card\""), "{html}");
+    assert!(!html.contains("card-head"), "{html}");
+    assert!(html.contains("aria-label=\"Print\""), "{html}");
 }
 
 fn drawn_leading(bench: &Bench) -> String {
@@ -1074,4 +1076,153 @@ fn the_leading_place_says_so_when_nothing_prints() {
     let html = drawn_leading(&bench);
 
     assert_shows(&html, &["class=\"print-idle\"", "Nothing is printing"]);
+}
+
+fn drawn_card<View: IntoView>(bench: &Bench, view: impl FnOnce() -> View) -> String {
+    let _it_may_be_there_already = any_spawner::Executor::init_futures_executor();
+
+    provide_context(bench.link);
+    provide_context(Router::that_stays_at_home());
+    provide_context(Controls::new(bench.link));
+
+    view().into_view().to_html()
+}
+
+fn seen(html: &str) -> String {
+    let mut seen = String::new();
+    let mut rest = html;
+
+    while let Some(at) = rest.find("class=\"unseen\">") {
+        let opening = rest[..at].rfind("<span").unwrap();
+        let (before, hidden) = rest.split_at(opening);
+
+        seen.push_str(before);
+        rest = hidden.split_once("</span>").map_or("", |(_, after)| after);
+    }
+
+    seen.push_str(rest);
+    seen
+}
+
+fn times(html: &str, words: &str) -> usize {
+    seen(html).matches(words).count()
+}
+
+fn head_of(html: &str) -> &str {
+    let (head, _) = html.split_once("</header>").unwrap();
+
+    head
+}
+
+fn place_of(html: &str, words: &str) -> usize {
+    html.find(words)
+        .unwrap_or_else(|| panic!("{words} is missing in {html}"))
+}
+
+fn printing() -> Value {
+    let mut status = idle();
+
+    status["print_stats"] = json!({"filename": "benchy.gcode", "state": "printing"});
+    status
+}
+
+#[test]
+fn how_ready_the_extruder_and_the_axes_are_stands_once_in_the_head_of_its_card() {
+    let bench = Bench::with(printing());
+
+    let extrude = drawn_card(&bench, || view! { <ExtrudeAndTuneCard /> });
+    let moves = drawn_card(&bench, || view! { <MoveCard /> });
+
+    for html in [&extrude, &moves] {
+        assert_eq!(times(html, "Not during a print"), 1, "{html}");
+        assert_eq!(times(head_of(html), "Not during a print"), 1, "{html}");
+    }
+}
+
+#[test]
+fn a_reason_for_the_whole_of_extrude_and_tune_leaves_the_head_to_the_title() {
+    let bench = Bench::with(idle());
+
+    bench.report(&json!({"webhooks": {"state": "shutdown", "state_message": "Stopped"}}));
+
+    let html = drawn_card(&bench, || view! { <ExtrudeAndTuneCard /> });
+    let reason = "Klipper has shut down. Restart it first";
+
+    assert_eq!(times(&html, reason), 1, "{html}");
+    assert_eq!(times(head_of(&html), reason), 0, "{html}");
+}
+
+#[test]
+fn a_size_stands_between_its_two_steps_with_its_unit_and_keeps_its_name() {
+    let bench = Bench::with(idle());
+
+    let html = drawn_card(&bench, || view! { <ExtrudeAndTuneCard /> });
+
+    for (name, back, forth) in [
+        ("Length of filament, mm", ">Retract<", ">Extrude<"),
+        ("Step of the Z offset, mm", ">Closer<", ">Farther<"),
+    ] {
+        let field = place_of(&html, &format!("aria-label=\"{name}\""));
+        let line = html[..field].rfind("stepper-line").unwrap();
+        let after = &html[field..];
+        let unit = place_of(after, "class=\"unit\">mm");
+
+        assert!(html[line..field].contains(back), "{name}: {html}");
+        assert!(unit < place_of(after, forth), "{name}: {html}");
+    }
+}
+
+#[test]
+fn move_presses_stand_around_their_size_and_keep_their_names() {
+    let bench = Bench::with(idle());
+
+    let html = drawn_card(&bench, || view! { <MoveCard /> });
+    let places = [
+        "Move Y by +10 mm",
+        "Move X by -10 mm",
+        "Step of X and Y, mm",
+        "Move X by +10 mm",
+        "Move Y by -10 mm",
+        "Move Z by +1 mm",
+        "Step of Z, mm",
+        "Move Z by -1 mm",
+    ]
+    .map(|name| place_of(&html, &format!("aria-label=\"{name}\"")));
+
+    assert!(places.is_sorted(), "{places:?} {html}");
+}
+
+#[test]
+fn the_heaters_come_before_the_chart_and_the_sensors_after_it() {
+    let bench = Bench::with(json!({
+        "extruder": {"temperature": 214.96, "target": 215.0, "power": 0.42},
+        "heater_bed": {"temperature": 60.0, "target": 60.0, "power": 0.1},
+        "temperature_sensor chamber": {"temperature": 35.0},
+        "configfile": {"settings": {
+            "extruder": {"min_temp": 0, "max_temp": 300},
+            "heater_bed": {"min_temp": 0, "max_temp": 110}
+        }}
+    }));
+
+    let thermals = bench.link.follow(Feed::Printer, Thermal::all);
+    let sensors = follow_the_sensors(bench.link);
+
+    let html = drawn_card(&bench, || {
+        view! {
+            <TemperatureReadings thermals sensors>
+                <figure class="chart"></figure>
+            </TemperatureReadings>
+        }
+    });
+    let places = [
+        "aria-label=\"Heaters\"",
+        "aria-label=\"Target of Extruder, ",
+        "aria-label=\"Target of Bed, ",
+        "class=\"chart\"",
+        "aria-label=\"Sensors\"",
+        "title=\"Chamber\"",
+    ]
+    .map(|words| place_of(&html, words));
+
+    assert!(places.is_sorted(), "{places:?} {html}");
 }

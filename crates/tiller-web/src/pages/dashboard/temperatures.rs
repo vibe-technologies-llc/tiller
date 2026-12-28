@@ -33,18 +33,9 @@ pub fn TemperaturesCard() -> impl IntoView {
         }
 
         view! {
-            <TemperatureChart />
-            <PresetButtons />
-            <ul class="thermals" aria-label="Heaters and sensors" data-old=is_old>
-                <For
-                    each=move || thermals.get()
-                    key=|thermal| format!("{thermal:?}")
-                    let(thermal)
-                >
-                    <ThermalRow thermal />
-                </For>
-            </ul>
-            <SensorList rows=sensors />
+            <TemperatureReadings thermals sensors>
+                <TemperatureChart />
+            </TemperatureReadings>
         }
         .into_any()
     };
@@ -53,6 +44,45 @@ pub fn TemperaturesCard() -> impl IntoView {
         <Card title=DashboardCard::Temperatures.title() tools=move || view! { <OldTag is_old /> }>
             {inside}
         </Card>
+    }
+}
+
+#[component]
+pub fn TemperatureReadings(
+    thermals: Memo<Vec<Thermal>>,
+    sensors: Memo<Vec<SensorRow>>,
+    children: Children,
+) -> impl IntoView {
+    let is_old = expect_link().is_old();
+    let of = move |is_set: bool| {
+        Memo::new(move |_| {
+            thermals
+                .read()
+                .iter()
+                .filter(|thermal| thermal.scale.is_some() == is_set)
+                .cloned()
+                .collect::<Vec<_>>()
+        })
+    };
+    let heaters = of(true);
+    let watched = of(false);
+
+    view! {
+        <ul class="thermals heaters" aria-label="Heaters" data-old=is_old>
+            <For each=move || heaters.get() key=|thermal| format!("{thermal:?}") let(thermal)>
+                <ThermalRow thermal />
+            </For>
+        </ul>
+        <PresetButtons />
+        {children()}
+        <Show when=move || !watched.read().is_empty()>
+            <ul class="thermals watched" aria-label="Sensors" data-old=is_old>
+                <For each=move || watched.get() key=|thermal| format!("{thermal:?}") let(thermal)>
+                    <ThermalRow thermal />
+                </For>
+            </ul>
+        </Show>
+        <SensorList rows=sensors />
     }
 }
 
@@ -104,8 +134,8 @@ fn ThermalRow(thermal: Thermal) -> impl IntoView {
             <span class="thermal-name" title=thermal.name.clone()>
                 {thermal.name.clone()}
             </span>
+            {is_settable.then(|| view! { <span class="thermal-power number">{power}</span> })}
             <span class="thermal-now number">{temperature}</span>
-            <span class="thermal-power number">{power}</span>
             <TargetControls thermal shown is_on />
         </li>
     }

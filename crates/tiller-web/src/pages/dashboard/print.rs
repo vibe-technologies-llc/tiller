@@ -9,8 +9,6 @@ use crate::{
     pages::ViewerDesk,
     parts::{
         button::{IconButton, Look},
-        card::Card,
-        empty::Empty,
         icon::{Glyph, Icon},
         progress::ProgressFigure,
         toned,
@@ -23,6 +21,16 @@ const PICTURE_SIDE: u32 = 196;
 
 #[component]
 pub fn LeadingPrint() -> impl IntoView {
+    view! { <BarePrint class="hero" /> }
+}
+
+#[component]
+pub fn PrintCard() -> impl IntoView {
+    view! { <BarePrint class="print-bare" /> }
+}
+
+#[component]
+fn BarePrint(class: &'static str) -> impl IntoView {
     let link = expect_link();
     let card = follow_the_print(link);
     let is_old = link.is_old();
@@ -37,56 +45,14 @@ pub fn LeadingPrint() -> impl IntoView {
     };
 
     view! {
-        <section class="hero" aria-label=DashboardCard::Print.title()>
+        <section class=class aria-label=DashboardCard::Print.title()>
             {inside}
         </section>
     }
 }
 
-#[component]
-pub fn PrintCard() -> impl IntoView {
-    let link = expect_link();
-    let card = follow_the_print(link);
-    let is_old = link.is_old();
-    let has_a_print = Memo::new(move |_| card.read().is_some());
-
-    let inside = move || {
-        if has_a_print.get() {
-            view! { <Print card /> }.into_any()
-        } else {
-            view! { <NoPrint /> }.into_any()
-        }
-    };
-    let tools = move || {
-        view! {
-            <Show when=move || !has_a_print.get()>
-                <OldTag is_old />
-            </Show>
-        }
-    };
-
-    view! {
-        <Card title=DashboardCard::Print.title() tools>
-            {inside}
-        </Card>
-    }
-}
-
 pub fn follow_the_print(link: Link) -> Memo<Option<JobCard>> {
     link.follow(Feed::Printer, |session| JobCard::of(session, seconds_east))
-}
-
-#[component]
-fn NoPrint() -> impl IntoView {
-    let blank = expect_link().follow(Feed::Printer, Blank::without_a_print);
-
-    view! {
-        <Empty
-            icon=Icon::Printer
-            title=move || blank.get().title.to_owned()
-            words=move || blank.get().words.to_owned()
-        />
-    }
 }
 
 #[component]

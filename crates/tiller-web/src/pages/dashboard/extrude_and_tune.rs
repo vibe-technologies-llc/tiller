@@ -3,12 +3,12 @@ use tiller_client::{Action, ChosenStride, DashboardCard, Dial, Readiness, Stride
 
 use super::{
     OldTag,
-    strides::{StepButtons, StrideField},
+    strides::{ReadySizes, SizeField, SizeProblem, StepButton, Way},
 };
 use crate::{
     controls::ActionButton,
     link::{Feed, Link, expect_link},
-    parts::{button::Look, card::Card, say_once::SayOnce, slider::Slider},
+    parts::{button::Look, card::Card, fresh_id, say_once::SayOnce, slider::Slider},
 };
 
 #[component]
@@ -16,13 +16,25 @@ pub fn ExtrudeAndTuneCard() -> impl IntoView {
     let link = expect_link();
     let is_old = link.is_old();
     let shared = follow_the_tuning_refusal(link);
+    let readiness = link.follow(Feed::Printer, |session| {
+        Readiness::to_extrude(session).to_string()
+    });
+
+    let tools = move || {
+        view! {
+            <Show when=move || shared.read().is_none()>
+                <p class="card-note">{readiness}</p>
+            </Show>
+            <OldTag is_old />
+        }
+    };
 
     view! {
-        <Card title=DashboardCard::ExtrudeAndTune.title() tools=move || view! { <OldTag is_old /> }>
+        <Card title=DashboardCard::ExtrudeAndTune.title() tools>
             <SayOnce reason=shared>
-                <Filament shared />
+                <Filament />
                 <ZOffset />
-                <div class="section">
+                <div class="section tunings">
                     {Tuning::ALL.map(|tuning| view! { <TuningSlider tuning /> })}
                 </div>
             </SayOnce>
@@ -51,22 +63,28 @@ pub fn follow_the_dial(link: Link, tuning: Tuning) -> Memo<Dial> {
 }
 
 #[component]
-fn Filament(shared: Memo<Option<String>>) -> impl IntoView {
-    let strides = Strides::of_filament();
+fn Stepper(strides: Strides) -> impl IntoView {
     let chosen = RwSignal::new(ChosenStride::usual(strides.clone()));
-    let readiness = expect_link().follow(Feed::Printer, |session| {
-        Readiness::to_extrude(session).to_string()
-    });
+    let problem_id = fresh_id("problem");
 
     view! {
-        <div class="section">
-            <StrideField chosen=chosen />
-            <div class="steps-both-ways">
-                <StepButtons strides chosen />
+        <div class="stepper">
+            <div class="stepper-line">
+                <StepButton strides=strides.clone() chosen way=Way::Back />
+                <SizeField chosen problem_id=problem_id.clone() with_unit=true />
+                <StepButton strides chosen way=Way::Forth />
             </div>
-            <Show when=move || shared.read().is_none()>
-                <p class="quiet">{readiness}</p>
-            </Show>
+            <ReadySizes chosen />
+            <SizeProblem chosen id=problem_id />
+        </div>
+    }
+}
+
+#[component]
+fn Filament() -> impl IntoView {
+    view! {
+        <div class="section">
+            <Stepper strides=Strides::of_filament() />
         </div>
     }
 }
@@ -74,8 +92,6 @@ fn Filament(shared: Memo<Option<String>>) -> impl IntoView {
 #[component]
 fn ZOffset() -> impl IntoView {
     let link = expect_link();
-    let strides = Strides::of_the_z_offset();
-    let chosen = RwSignal::new(ChosenStride::usual(strides.clone()));
     let shown = follow_the_z_offset(link);
     let can_be_kept = follow_whether_the_z_offset_can_be_kept(link);
 
@@ -99,10 +115,7 @@ fn ZOffset() -> impl IntoView {
                     />
                 </Show>
             </div>
-            <StrideField chosen=chosen />
-            <div class="steps-both-ways">
-                <StepButtons strides chosen />
-            </div>
+            <Stepper strides=Strides::of_the_z_offset() />
         </div>
     }
 }

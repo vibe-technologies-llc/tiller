@@ -118,7 +118,15 @@ fn MacroRow(known: Macro, shown: Memo<Vec<String>>) -> impl IntoView {
                 {known
                     .description
                     .clone()
-                    .map(|words| view! { <p class="macro-words">{words}</p> })}
+                    .map(|words| {
+                        let title = words.clone();
+
+                        view! {
+                            <p class="macro-words" title=title>
+                                {words}
+                            </p>
+                        }
+                    })}
             </div>
             <span class="macro-deeds">
                 <IconButton

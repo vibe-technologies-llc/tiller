@@ -115,10 +115,14 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
   anyway (`PrintPicture`), drawn small into a canvas, never from a second fetch, and is remembered for that file. So a page loaded anew
   after a print has ended has no wash until the dashboard showed the picture. A picture of another origin gives no pixels and no wash.
 - **The print leads the dashboard** (`LeadingPrint`) while it is the first card of the first column: bare, over both columns,
-  with a strip from 800 px of its own width and stacked below that. Anywhere else it is `PrintCard`. The page has no title
+  with a strip from 800 px of its own width and stacked below that. Anywhere else it is `PrintCard`, bare as well. The page has no title
   in sight, and "Arrange" is at its end.
+- **The navigation is a column in the groups of `Page::GROUPS`** from 600 px of window width, each a `role="group"` named by its heading.
+  Below that the groups are `display: contents`, so the bar of five and "More" are one row.
 - **A view is tested as the HTML it draws**, `to_html()`, which `leptos` gives tests alone through its `ssr` feature. A view
-  with an effect needs `any_spawner::Executor::init_futures_executor` first; the effect is then never run.
+  with an effect needs `any_spawner::Executor::init_futures_executor` first; the effect is then never run. One that listens to the
+  window (`window_event_listener`: the temperature chart, a menu) cannot be drawn natively, so what stands around it is a
+  component of its own (`TemperatureReadings`, `PageGroups`).
 - **A page is a file in `pages/`, and each of its cards a file in the folder of the page.** What a card follows is a function
   returning its memo (`follow_the_print`), which the tests count.
 - **A list of thousands draws the rows in sight only**, at places worked out by `InSight`, in the page's own scroll. `Pane` is

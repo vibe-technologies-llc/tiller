@@ -4,6 +4,7 @@ use tiller_client::{MachineNote, Page};
 use crate::{
     link::{Feed, expect_link},
     parts::{
+        fresh_id,
         icon::{Glyph, Icon},
         menu::{Menu, MenuDeed, MenuItem},
     },
@@ -17,25 +18,9 @@ pub fn Navigation() -> impl IntoView {
     let warned = link.follow(Feed::Printer, MachineNote::mark);
 
     let has_lights = link.follow(Feed::Lights, |session| Page::Lights.is_offered(session));
-    let is_shown = move |page: Page| page != Page::Lights || has_lights.get() || router.is_at(page);
+    let is_shown = move |page: Page| is_listed(router, has_lights, page);
 
     link.read_lights();
-
-    let links = Page::ALL.map(|page| {
-        view! {
-            <a
-                class="nav-link"
-                class:is-in-the-menu=!Page::MOST_USED.contains(&page)
-                hidden=move || !is_shown(page)
-                href=Route::path_to(page)
-                aria-current=move || router.is_at(page).then_some("page")
-            >
-                <Glyph icon=Icon::from(page) />
-                <span>{page.title()}</span>
-                {(page == Page::Machine).then(|| view! { <Mark warned /> })}
-            </a>
-        }
-    });
 
     let others = move || {
         Page::ALL
@@ -58,7 +43,7 @@ pub fn Navigation() -> impl IntoView {
 
     view! {
         <nav class="navigation" aria-label="Pages">
-            {links}
+            <PageGroups warned has_lights />
             <div class="nav-more" data-current=is_in_the_menu>
                 <Menu label="More pages" class="nav-link" items>
                     <Glyph icon=Icon::More />
@@ -70,6 +55,60 @@ pub fn Navigation() -> impl IntoView {
     }
 }
 
+fn is_listed(router: Router, has_lights: Memo<bool>, page: Page) -> bool {
+    page != Page::Lights || has_lights.get() || router.is_at(page)
+}
+
+#[component]
+fn PageGroups(warned: Memo<Option<String>>, has_lights: Memo<bool>) -> impl IntoView {
+    let router = expect_context::<Router>();
+    let is_shown = move |page: Page| is_listed(router, has_lights, page);
+
+    Page::GROUPS
+        .map(|(name, pages)| {
+            let heading_id = fresh_id("group");
+            let labelled_by = heading_id.clone();
+
+            let links = pages
+                .iter()
+                .map(|&page| {
+                    view! {
+                        <a
+                            class="nav-link"
+                            class:is-in-the-menu=!Page::MOST_USED.contains(&page)
+                            hidden=move || !is_shown(page)
+                            href=Route::path_to(page)
+                            aria-current=move || router.is_at(page).then_some("page")
+                        >
+                            <Glyph icon=Icon::from(page) />
+                            <span>{page.title()}</span>
+                            {(page == Page::Machine).then(|| view! { <Mark warned /> })}
+                        </a>
+                    }
+                })
+                .collect_view();
+
+            view! {
+                <div
+                    class="nav-group"
+                    role="group"
+                    aria-labelledby=labelled_by
+                    hidden=move || !has_a_page(pages, is_shown)
+                >
+                    <span class="nav-heading" id=heading_id>
+                        {name}
+                    </span>
+                    {links}
+                </div>
+            }
+        })
+        .collect_view()
+}
+
+fn has_a_page(pages: &[Page], is_shown: impl Fn(Page) -> bool) -> bool {
+    pages.iter().any(|&page| is_shown(page))
+}
+
 #[component]
 fn Mark(warned: Memo<Option<String>>) -> impl IntoView {
     move || {
@@ -79,5 +118,69 @@ fn Mark(warned: Memo<Option<String>>) -> impl IntoView {
                 <span class="unseen">{format!(", {warned}")}</span>
             }
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::bench::Bench;
+
+    fn drawn() -> String {
+        let bench = Bench::with(json!({}));
+        let _it_may_be_there_already = any_spawner::Executor::init_futures_executor();
+
+        provide_context(bench.link);
+        provide_context(Router::that_stays_at_home());
+
+        let warned = Memo::new(|_| None);
+        let has_lights = Memo::new(|_| false);
+
+        view! { <PageGroups warned has_lights /> }.to_html()
+    }
+
+    #[test]
+    fn the_pages_stand_in_four_named_groups_that_a_screen_reader_is_told() {
+        let html = drawn();
+        let groups = html
+            .split("<div role=\"group\"")
+            .skip(1)
+            .collect::<Vec<_>>();
+
+        assert_eq!(groups.len(), Page::GROUPS.len(), "{html}");
+
+        for (group, (name, pages)) in groups.into_iter().zip(Page::GROUPS) {
+            let id = group
+                .split_once("aria-labelledby=\"")
+                .and_then(|(_, rest)| rest.split_once('"'))
+                .map(|(id, _)| id)
+                .unwrap();
+
+            let heading = format!("id=\"{id}\" class=\"nav-heading\">{name}<");
+
+            assert!(group.contains(&heading), "{group}");
+
+            for page in pages {
+                assert!(
+                    group.contains(&format!("<span>{}<", page.title())),
+                    "{name}: {group}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_group_without_a_page_to_show_is_not_drawn() {
+        let without_the_watching =
+            |page: Page| !matches!(page, Page::Cameras | Page::Timelapse | Page::Lights);
+        let shown = Page::GROUPS
+            .iter()
+            .filter(|(_, pages)| has_a_page(pages, without_the_watching))
+            .map(|(name, _)| *name)
+            .collect::<Vec<_>>();
+
+        assert_eq!(shown, ["Print", "Tools", "Printer"]);
     }
 }

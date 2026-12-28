@@ -5,12 +5,12 @@ use tiller_client::{
 
 use super::{
     OldTag,
-    strides::{StepButtons, StrideField},
+    strides::{ReadySizes, SizeField, SizeProblem, StepButton, Way},
 };
 use crate::{
     controls::ActionButton,
     link::{Feed, Link, expect_link},
-    parts::card::Card,
+    parts::{card::Card, fresh_id, icon::Icon},
 };
 
 #[component]
@@ -21,22 +21,16 @@ pub fn MoveCard() -> impl IntoView {
         Readiness::to_move(session).to_string()
     });
 
-    let across = Strides::along(Axis::X);
-    let up_and_down = Strides::along(Axis::Z);
-    let across_the_bed = RwSignal::new(ChosenStride::usual(across));
-    let along_z = RwSignal::new(ChosenStride::usual(up_and_down));
+    let tools = move || {
+        view! {
+            <p class="card-note">{readiness}</p>
+            <OldTag is_old />
+        }
+    };
 
     view! {
-        <Card title=DashboardCard::Moves.title() tools=move || view! { <OldTag is_old /> }>
-            <StrideField chosen=across_the_bed />
-            <AxisRow axis=Axis::X chosen=across_the_bed />
-            <AxisRow axis=Axis::Y chosen=across_the_bed />
-            <StrideField chosen=along_z />
-            <AxisRow axis=Axis::Z chosen=along_z />
-            <div class="card-foot">
-                <p class="quiet">{readiness}</p>
-                <ActionButton action=Action::Home(Homing::All) />
-            </div>
+        <Card title=DashboardCard::Moves.title() tools>
+            <Movers />
         </Card>
     }
 }
@@ -46,7 +40,56 @@ pub fn follow_the_axis(link: Link, axis: Axis) -> Memo<ShownAxis> {
 }
 
 #[component]
-fn AxisRow(axis: Axis, chosen: RwSignal<ChosenStride>) -> impl IntoView {
+fn Movers() -> impl IntoView {
+    let across_the_bed = RwSignal::new(ChosenStride::usual(Strides::along(Axis::X)));
+    let along_z = RwSignal::new(ChosenStride::usual(Strides::along(Axis::Z)));
+    let across_problem = fresh_id("problem");
+    let along_problem = fresh_id("problem");
+
+    let key = |axis, chosen, way, icon| {
+        view! { <StepButton strides=Strides::along(axis) chosen way icon=icon /> }
+    };
+
+    view! {
+        <div class="movers">
+            <div class="pads">
+                <div class="pad">
+                    <div class="jog jog-across">
+                        {key(Axis::Y, across_the_bed, Way::Forth, Icon::Up)}
+                        {key(Axis::X, across_the_bed, Way::Back, Icon::TurnLeft)}
+                        <SizeField chosen=across_the_bed problem_id=across_problem.clone() />
+                        {key(Axis::X, across_the_bed, Way::Forth, Icon::TurnRight)}
+                        {key(Axis::Y, across_the_bed, Way::Back, Icon::Down)}
+                    </div>
+                    <ReadySizes chosen=across_the_bed />
+                    <p class="pad-name" aria-hidden="true">
+                        "X and Y, mm"
+                    </p>
+                </div>
+                <div class="pad">
+                    <div class="jog jog-along">
+                        {key(Axis::Z, along_z, Way::Forth, Icon::Up)}
+                        <SizeField chosen=along_z problem_id=along_problem.clone() />
+                        {key(Axis::Z, along_z, Way::Back, Icon::Down)}
+                    </div>
+                    <ReadySizes chosen=along_z />
+                    <p class="pad-name" aria-hidden="true">
+                        "Z, mm"
+                    </p>
+                </div>
+            </div>
+            <div class="axes">
+                {Axis::ALL.map(|axis| view! { <AxisRow axis /> })}
+                <ActionButton action=Action::Home(Homing::All) />
+            </div>
+        </div>
+        <SizeProblem chosen=across_the_bed id=across_problem />
+        <SizeProblem chosen=along_z id=along_problem />
+    }
+}
+
+#[component]
+fn AxisRow(axis: Axis) -> impl IntoView {
     let shown = follow_the_axis(expect_link(), axis);
     let position = Memo::new(move |_| shown.read().position.clone());
     let is_homed = Memo::new(move |_| shown.read().is_homed);
@@ -59,7 +102,6 @@ fn AxisRow(axis: Axis, chosen: RwSignal<ChosenStride>) -> impl IntoView {
             <span class="axis-position number" data-homed=is_homed>
                 {position}
             </span>
-            <StepButtons strides=Strides::along(axis) chosen />
             <ActionButton
                 spoken=home.label()
                 action=home
