@@ -981,6 +981,19 @@ impl Server {
         server
     }
 
+    pub fn with_filament_sensors(klippy: &'static str, job: &str, sensors: &Value) -> Self {
+        let server = Self::start(klippy, job);
+
+        server
+            .printer
+            .lock()
+            .status
+            .as_object_mut()
+            .unwrap()
+            .extend(sensors.as_object().unwrap().clone());
+        server
+    }
+
     pub fn that_sends_notices() -> Self {
         let server = Self::start("ready", "standby");
 

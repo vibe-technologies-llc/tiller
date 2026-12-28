@@ -3,11 +3,13 @@ use gpui::{
     Window, div, prelude::*, px,
 };
 use tiller_client::{
-    Blank, DashboardCard, Preset, PresetRow, Session, ShownTemperature, Thermal, Units,
+    Blank, DashboardCard, FilamentSensor, Preset, PresetRow, Session, ShownTemperature, Thermal,
+    Units,
 };
 
 use super::{
     chart::{self, TemperatureChart},
+    filament::{self, FilamentRow},
     grid, old_tag,
     sensors::SensorList,
 };
@@ -38,10 +40,12 @@ pub struct TemperaturesCard {
     blank: Watch<Blank>,
     is_old: Watch<bool>,
     presets: Watch<Vec<PresetRow>>,
+    filament_objects: Watch<Vec<String>>,
     pub preset_buttons: Vec<(PresetRow, Entity<ActionButton>)>,
     pub chart: Entity<TemperatureChart>,
     pub rows: Vec<Entity<ThermalRow>>,
     pub sensors: Entity<SensorList>,
+    pub filaments: Vec<Entity<FilamentRow>>,
     sensors_height: Pixels,
     is_narrow: bool,
 }
@@ -83,11 +87,18 @@ impl TemperaturesCard {
                 session.known().old_since.is_some()
             }),
             presets: Watch::new(connection, Feed::Printer, cx, PresetRow::all),
+            filament_objects: Watch::new(connection, Feed::Printer, cx, |session| {
+                FilamentSensor::all(session)
+                    .into_iter()
+                    .map(|sensor| sensor.object)
+                    .collect()
+            }),
             preset_buttons: Vec::new(),
             chart: cx.new(|cx| TemperatureChart::new(connection.clone(), cx)),
             rows: Vec::new(),
             sensors_height: sensors.read(cx).height(),
             sensors,
+            filaments: Vec::new(),
             is_narrow: false,
             controls,
         }
@@ -118,6 +129,35 @@ impl TemperaturesCard {
                     None => {
                         cx.new(|cx| ThermalRow::new(&self.controls, thermal.clone(), window, cx))
                     }
+                }
+            })
+            .collect();
+    }
+
+    fn follow_the_filament_sensors(&mut self, cx: &mut Context<Self>) {
+        let objects = self.filament_objects.get();
+        let is_the_same = self
+            .filaments
+            .iter()
+            .map(|row| row.read(cx).object())
+            .eq(objects.iter().map(String::as_str));
+
+        if is_the_same {
+            return;
+        }
+
+        let mut kept = std::mem::take(&mut self.filaments);
+
+        self.filaments = objects
+            .iter()
+            .map(|object| {
+                let known = kept
+                    .iter()
+                    .position(|row| row.read(cx).object() == object.as_str());
+
+                match known {
+                    Some(index) => kept.swap_remove(index),
+                    None => cx.new(|cx| FilamentRow::new(&self.controls, object.clone(), cx)),
                 }
             })
             .collect();
@@ -187,10 +227,13 @@ impl Render for TemperaturesCard {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.follow_the_thermals(window, cx);
         self.follow_the_presets(cx);
+        self.follow_the_filament_sensors(cx);
 
         let skin = Skin::of(cx);
+        let has_readings = !self.rows.is_empty() || !self.sensors.read(cx).is_empty();
+        let has_filaments = !self.filaments.is_empty();
 
-        if self.rows.is_empty() && self.sensors.read(cx).is_empty() {
+        if !has_readings && !has_filaments {
             let blank = *self.blank.get();
 
             return Card::new(DashboardCard::Temperatures.title())
@@ -227,25 +270,44 @@ impl Render for TemperaturesCard {
                 .w_full()
                 .h(px(chart::WHOLE_HEIGHT)),
         );
+        let filaments = self.filaments.iter().map(|row| {
+            row.clone()
+                .cached(StyleRefinement::default().w_full().h(px(filament::ROW)))
+        });
 
         Card::new(DashboardCard::Temperatures.title())
             .when(is_old, |card| card.tool(old_tag(skin)))
-            .child(
-                div()
-                    .relative()
-                    .child(follow_the_width(Self::fit_into, cx))
-                    .child(heaters),
-            )
-            .children(self.shown_presets())
-            .child(chart)
-            .when(has_watched_ones, |card| card.child(watched))
-            .when(!self.sensors.read(cx).is_empty(), |card| {
+            .when(has_readings, |card| {
                 card.child(
-                    self.sensors.clone().cached(
-                        StyleRefinement::default()
-                            .w_full()
-                            .h(self.sensors.read(cx).height()),
-                    ),
+                    div()
+                        .relative()
+                        .child(follow_the_width(Self::fit_into, cx))
+                        .child(heaters),
+                )
+                .children(self.shown_presets())
+                .child(chart)
+                .when(has_watched_ones, |card| card.child(watched))
+                .when(!self.sensors.read(cx).is_empty(), |card| {
+                    card.child(
+                        self.sensors.clone().cached(
+                            StyleRefinement::default()
+                                .w_full()
+                                .h(self.sensors.read(cx).height()),
+                        ),
+                    )
+                })
+            })
+            .when(has_filaments, |card| {
+                card.child(
+                    div()
+                        .id("filament-sensors")
+                        .debug_selector(|| "filament-sensors".to_owned())
+                        .role(Role::List)
+                        .aria_label(FilamentSensor::TITLE)
+                        .w_full()
+                        .flex()
+                        .flex_col()
+                        .children(filaments),
                 )
             })
     }

@@ -134,6 +134,7 @@ impl RenderOnce for Switch {
 
 pub struct HeldSwitch {
     label: SharedString,
+    is_named_beside: bool,
     is_on: bool,
     refused: Option<SharedString>,
     grip: Grip,
@@ -154,12 +155,29 @@ impl HeldSwitch {
     ) -> Self {
         Self {
             label: label.into(),
+            is_named_beside: false,
             is_on,
             refused: None,
             grip: Grip::new(
                 move |value, window, cx| on_turn(value > 0.0, window, cx),
                 cx,
             ),
+        }
+    }
+
+    pub fn named_beside(self) -> Self {
+        Self {
+            is_named_beside: true,
+            ..self
+        }
+    }
+
+    pub fn rename(&mut self, label: impl Into<SharedString>, cx: &mut Context<Self>) {
+        let label = label.into();
+
+        if self.label != label {
+            self.label = label;
+            cx.notify();
         }
     }
 
@@ -191,7 +209,9 @@ impl Render for HeldSwitch {
             });
         };
 
-        Switch::new("switch", self.label.clone(), self.is_on(), turn).refused(self.refused.clone())
+        Switch::new("switch", self.label.clone(), self.is_on(), turn)
+            .when(self.is_named_beside, Switch::named_beside)
+            .refused(self.refused.clone())
     }
 }
 

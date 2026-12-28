@@ -1,6 +1,7 @@
 mod arranger;
 mod chart;
 mod extrude_and_tune;
+mod filament;
 mod leave_out;
 mod lights;
 mod macros;
@@ -26,6 +27,7 @@ use self::{
 };
 pub use self::{
     arranger::arranged_card,
+    filament::filament_line,
     leave_out::part_line,
     print::what_follows,
     sensors::sensor_line,
@@ -183,6 +185,11 @@ impl Dashboard {
                 .iter()
                 .map(|row| row.read(cx).times_drawn)
                 .collect(),
+            filaments: temperatures
+                .filaments
+                .iter()
+                .map(|row| row.read(cx).times_drawn)
+                .collect(),
             outputs: drawn(
                 &self.outputs.view().read(cx).rows,
                 |row| row.times_drawn,
@@ -212,6 +219,16 @@ impl Dashboard {
     pub fn shows_a_picture(&self, cx: &gpui::App) -> bool {
         self.print.view().read(cx).picture.read(cx).is_shown()
     }
+
+    #[cfg(test)]
+    pub fn filament_entities(&self, cx: &gpui::App) -> Vec<gpui::EntityId> {
+        self.temperatures
+            .read(cx)
+            .filaments
+            .iter()
+            .map(Entity::entity_id)
+            .collect()
+    }
 }
 
 #[cfg(test)]
@@ -227,6 +244,7 @@ pub struct Draws {
     pub axes: Vec<usize>,
     pub chart: usize,
     pub rows: Vec<usize>,
+    pub filaments: Vec<usize>,
     pub outputs: Vec<usize>,
     pub lights: Vec<usize>,
     pub macros: Vec<usize>,

@@ -50,7 +50,7 @@ browser has every control someone in the native app has.
 - **`Output` is a fan or a pin as a row**, and its `Knob` says what draws it: a slider, a switch, or only what is read, for what
   Klipper drives by itself. `ShownOutput` is what changes in it. A card with nothing in it is left out here, since most
   printers lack one kind or another.
-- **A `FilamentSensor` is a row of the temperatures card**, below every reading, in the website; the desktop app has none yet. Its name, its
+- **A `FilamentSensor` is a row of the temperatures card**, below every reading, in the website and the desktop app. Its name, its
   words ("Filament", "No filament", "Off"), its tone and `turned`, the press that switches it, are `tiller-client`'s. One that is off
   claims nothing of what it finds. Switching is offered during a print and asks nothing, as in Mainsail, since a sensor that misfires has
   to be silenced then; it is refused while Klipper is not ready. The script names the last word of the object, as Klipper does.

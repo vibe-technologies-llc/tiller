@@ -147,6 +147,13 @@ impl Bench {
         self.settle();
         self.window.read(|cx| dashboard.read(cx).draws(cx))
     }
+
+    fn filament_entities(&self) -> Vec<gpui::EntityId> {
+        let dashboard = self.dashboard();
+
+        self.window
+            .read(|cx| dashboard.read(cx).filament_entities(cx))
+    }
 }
 
 const PARTS: [&str; 3] = ["BENCHY_0", "BENCHY_1", "BENCHY_2"];
@@ -964,4 +971,147 @@ fn a_long_list_of_parts_scrolls_in_a_box_of_its_own_and_follows_the_keys(cx: &mu
     let list = bench.window.debug_bounds("parts").unwrap();
 
     assert!(list.contains(&bench.window.debug_bounds(LAST).unwrap().center()));
+}
+
+#[gpui::test]
+fn a_printer_without_filament_sensors_draws_no_filament_list(cx: &mut TestAppContext) {
+    let server = Server::start("ready", "standby");
+    let mut bench = Bench::whole_page(cx, &server);
+
+    assert!(!bench.shows("filament-sensors"));
+}
+
+#[gpui::test]
+fn a_filament_sensor_is_switched_and_follows_state_changes_without_replacing_its_row(
+    cx: &mut TestAppContext,
+) {
+    let server = Server::with_filament_sensors(
+        "ready",
+        "printing",
+        &json!({
+            "filament_switch_sensor runout": {"enabled": true, "filament_detected": true},
+            "filament_motion_sensor clog": {"enabled": true, "filament_detected": false}
+        }),
+    );
+    let mut bench = Bench::whole_page(cx, &server);
+
+    bench.until("the picture is shown", Bench::shows_a_picture);
+    bench.until_nothing_is_asked_any_more(&server);
+
+    assert!(bench.shows("filament-sensors"));
+    assert!(bench.shows("filament Runout: Filament"));
+    assert!(bench.shows("filament Clog: No filament"));
+
+    let entities_before = bench.filament_entities();
+
+    bench.click("Runout");
+    bench.until("turning off is heard", |_| {
+        server.heard("SET_FILAMENT_SENSOR SENSOR=runout ENABLE=0") == 1
+    });
+    server.report(&json!({
+        "filament_switch_sensor runout": {"enabled": false, "filament_detected": true}
+    }));
+    bench.until("the row says off", |bench| {
+        bench.shows("filament Runout: Off")
+    });
+
+    assert_eq!(bench.filament_entities(), entities_before);
+
+    bench
+        .window
+        .executor()
+        .advance_clock(UNTIL_IT_SHOWS_THE_REPORT);
+    bench.settle();
+    bench.click("Runout");
+    bench.until("turning on is heard", |_| {
+        server.heard("SET_FILAMENT_SENSOR SENSOR=runout ENABLE=1") == 1
+    });
+    server.report(&json!({
+        "filament_switch_sensor runout": {"enabled": true, "filament_detected": true}
+    }));
+    bench.until("the row says filament again", |bench| {
+        bench.shows("filament Runout: Filament")
+    });
+
+    let draws_before = bench.draws();
+
+    server.report(&json!({
+        "filament_switch_sensor runout": {"enabled": true, "filament_detected": false}
+    }));
+    bench.until("the row says no filament", |bench| {
+        bench.shows("filament Runout: No filament")
+    });
+
+    let draws_after = bench.draws();
+
+    assert_eq!(bench.filament_entities(), entities_before);
+    assert_eq!(draws_after.filaments[0], draws_before.filaments[0]);
+    assert!(draws_after.filaments[1] > draws_before.filaments[1]);
+}
+
+#[gpui::test]
+fn a_filament_sensor_switch_is_refused_while_klipper_is_not_ready(cx: &mut TestAppContext) {
+    let server = Server::with_filament_sensors(
+        "shutdown",
+        "standby",
+        &json!({
+            "filament_switch_sensor runout": {"enabled": true, "filament_detected": true}
+        }),
+    );
+    let mut bench = Bench::whole_page(cx, &server);
+
+    assert!(bench.shows("filament Runout: Filament"));
+
+    bench.click("Runout");
+    bench.until_nothing_is_asked_any_more(&server);
+
+    assert_eq!(server.heard_of("SET_FILAMENT_SENSOR"), Vec::<String>::new());
+}
+
+#[gpui::test]
+fn several_filament_sensors_with_long_names_grow_the_narrow_card_without_clipping(
+    cx: &mut TestAppContext,
+) {
+    let bare = Server::start("ready", "standby");
+    let mut bare_bench = Bench::live(cx, &bare);
+
+    bare_bench
+        .window
+        .simulate_resize(size(px(720.0), px(1200.0)));
+    bare_bench.settle();
+
+    let bare_card = bare_bench.window.debug_bounds("card Temperatures").unwrap();
+
+    let equipped = Server::with_filament_sensors(
+        "ready",
+        "standby",
+        &json!({
+            "filament_switch_sensor runout": {"enabled": true, "filament_detected": true},
+            "filament_motion_sensor clog": {"enabled": true, "filament_detected": false},
+            "filament_switch_sensor upper_left_mmu_feeder_runout_sensor_bay_three": {
+                "enabled": false,
+                "filament_detected": false
+            }
+        }),
+    );
+    let mut bench = Bench::live(cx, &equipped);
+
+    bench.window.simulate_resize(size(px(720.0), px(1200.0)));
+    bench.settle();
+
+    let card = bench.window.debug_bounds("card Temperatures").unwrap();
+
+    assert!(card.size.height >= bare_card.size.height + px(132.0));
+
+    for selector in [
+        "filament Runout: Filament",
+        "filament Clog: No filament",
+        "filament Upper left mmu feeder runout sensor bay three: Off",
+    ] {
+        let row = bench.window.debug_bounds(selector).unwrap();
+
+        assert!(row.origin.x >= card.origin.x, "{selector}");
+        assert!(row.right() <= card.right(), "{selector}");
+        assert!(row.bottom() <= card.bottom(), "{selector}");
+    }
 }

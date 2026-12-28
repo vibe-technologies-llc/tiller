@@ -56,7 +56,9 @@ pub use self::{
     bed_mesh::{BedMap, BedMesh, BedSurface},
     cameras::{Cameras, Knobs, OneCamera, face_of, offer_line},
     console::Console,
-    dashboard::{Dashboard, arranged_card, part_line, sensor_line, spool_face, spool_row},
+    dashboard::{
+        Dashboard, arranged_card, filament_line, part_line, sensor_line, spool_face, spool_row,
+    },
     editor::{Paper, Room as EditorRoom, no_text, saving_line},
     files::{
         Dragged, Files, Sending, check_shown, columns_that_fit, file_line, picture_of, press,
