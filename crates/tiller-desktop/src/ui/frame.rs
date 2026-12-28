@@ -181,36 +181,42 @@ pub fn window_controls(window: &Window) -> Option<Div> {
 }
 
 fn edges(held: Tiling) -> impl IntoElement {
-    canvas(
-        move |bounds, window, _| {
-            sides(bounds, held).map(|(edge, side)| {
-                (
-                    edge,
-                    window.insert_hitbox(side, HitboxBehavior::BlockMouseExceptScroll),
-                )
-            })
-        },
-        |_, sides, window, _| {
-            for (edge, hitbox) in &sides {
-                window.set_cursor_style(cursor(*edge), hitbox);
-            }
+    div()
+        .id("window-edges")
+        .debug_selector(|| "window-edges".to_owned())
+        .absolute()
+        .inset_0()
+        .child(
+            canvas(
+                move |bounds, window, _| {
+                    sides(bounds, held).map(|(edge, side)| {
+                        (
+                            edge,
+                            window.insert_hitbox(side, HitboxBehavior::BlockMouseExceptScroll),
+                        )
+                    })
+                },
+                |_, sides, window, _| {
+                    for (edge, hitbox) in &sides {
+                        window.set_cursor_style(cursor(*edge), hitbox);
+                    }
 
-            window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
-                if !phase.bubble() || event.button != MouseButton::Left {
-                    return;
-                }
+                    window.on_mouse_event(move |event: &MouseDownEvent, phase, window, cx| {
+                        if !phase.bubble() || event.button != MouseButton::Left {
+                            return;
+                        }
 
-                let grabbed = sides.iter().find(|(_, hitbox)| hitbox.is_hovered(window));
+                        let grabbed = sides.iter().find(|(_, hitbox)| hitbox.is_hovered(window));
 
-                if let Some((edge, _)) = grabbed {
-                    window.start_window_resize(*edge);
-                    cx.stop_propagation();
-                }
-            });
-        },
-    )
-    .absolute()
-    .size_full()
+                        if let Some((edge, _)) = grabbed {
+                            window.start_window_resize(*edge);
+                            cx.stop_propagation();
+                        }
+                    });
+                },
+            )
+            .size_full(),
+        )
 }
 
 fn sides(bounds: Bounds<Pixels>, held: Tiling) -> [(ResizeEdge, Bounds<Pixels>); 8] {
@@ -275,5 +281,134 @@ fn cursor(edge: ResizeEdge) -> CursorStyle {
         ResizeEdge::Left | ResizeEdge::Right => CursorStyle::ResizeLeftRight,
         ResizeEdge::TopLeft | ResizeEdge::BottomRight => CursorStyle::ResizeUpLeftDownRight,
         ResizeEdge::TopRight | ResizeEdge::BottomLeft => CursorStyle::ResizeUpRightDownLeft,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::{Context, Render, TestAppContext, point, size};
+
+    use super::*;
+
+    struct Framed {
+        held: Tiling,
+    }
+
+    impl Render for Framed {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let room = |is_held: bool| if is_held { px(0.0) } else { SHADOW };
+
+            div()
+                .size_full()
+                .relative()
+                .pt(room(self.held.top))
+                .pb(room(self.held.bottom))
+                .pl(room(self.held.left))
+                .pr(room(self.held.right))
+                .child(div().size_full())
+                .child(edges(self.held))
+        }
+    }
+
+    #[gpui::test]
+    fn edges_overlay_covers_the_full_surface_from_the_origin(cx: &mut TestAppContext) {
+        let (_, mut window) = cx.add_window_view(|_, _| Framed {
+            held: Tiling::default(),
+        });
+
+        for (width, height) in [(720.0, 560.0), (1440.0, 900.0)] {
+            window.simulate_resize(size(px(width), px(height)));
+            window.run_until_parked_with_frame();
+
+            let overlay = window.debug_bounds("window-edges").unwrap();
+
+            assert_eq!(overlay.origin, point(px(0.0), px(0.0)));
+            assert_eq!(overlay.size, size(px(width), px(height)));
+        }
+    }
+
+    #[test]
+    fn corners_and_sides_cover_the_visible_frame_without_overlapping() {
+        let apex = f32::from(SHADOW) + f32::from(RADIUS) * (1.0 - std::f32::consts::FRAC_1_SQRT_2);
+
+        for (width, height) in [(720.0, 560.0), (1440.0, 900.0)] {
+            let surface = Bounds::new(point(px(0.0), px(0.0)), size(px(width), px(height)));
+            let boxes = sides(surface, Tiling::default());
+            let find = |edge| boxes.iter().find(|(kind, _)| *kind == edge).unwrap().1;
+
+            for (i, (_, a)) in boxes.iter().enumerate() {
+                for (_, b) in &boxes[i + 1..] {
+                    assert!(!a.intersects(b), "{a:?} overlapped {b:?}");
+                }
+            }
+
+            assert!(find(ResizeEdge::Top).contains(&point(px(width / 2.0), SHADOW)));
+            assert!(
+                find(ResizeEdge::Bottom)
+                    .contains(&point(px(width / 2.0), px(height) - SHADOW - px(1.0)))
+            );
+            assert!(find(ResizeEdge::Left).contains(&point(SHADOW, px(height / 2.0))));
+            assert!(
+                find(ResizeEdge::Right)
+                    .contains(&point(px(width) - SHADOW - px(1.0), px(height / 2.0)))
+            );
+
+            assert!(find(ResizeEdge::TopLeft).contains(&point(px(apex), px(apex))));
+            assert!(find(ResizeEdge::TopRight).contains(&point(px(width - apex), px(apex))));
+            assert!(find(ResizeEdge::BottomLeft).contains(&point(px(apex), px(height - apex))));
+            assert!(
+                find(ResizeEdge::BottomRight).contains(&point(px(width - apex), px(height - apex)))
+            );
+
+            let stop_area = Bounds::new(
+                point(px(width) - SHADOW - px(180.0), SHADOW + px(12.0)),
+                size(px(96.0), px(40.0)),
+            );
+            let close_button = Bounds::new(
+                point(px(width) - SHADOW - px(46.0), SHADOW + px(14.0)),
+                size(px(36.0), px(36.0)),
+            );
+            let first_nav_center = point(SHADOW + px(104.0), SHADOW + px(105.0));
+            let scrollbar_thumb_center = point(px(width) - SHADOW - px(6.0), px(height / 2.0));
+
+            for (_, hitbox) in &boxes {
+                assert!(!hitbox.intersects(&stop_area));
+                assert!(!hitbox.intersects(&close_button));
+                assert!(!hitbox.contains(&first_nav_center));
+                assert!(!hitbox.contains(&scrollbar_thumb_center));
+            }
+        }
+    }
+
+    #[test]
+    fn held_sides_and_their_corners_take_no_resize_presses() {
+        let surface = Bounds::new(point(px(0.0), px(0.0)), size(px(1200.0), px(800.0)));
+
+        for (_, hitbox) in sides(surface, Tiling::tiled()) {
+            assert!(hitbox.is_empty());
+        }
+
+        let left_tiled = Tiling {
+            left: true,
+            ..Tiling::default()
+        };
+        let boxes = sides(surface, left_tiled);
+        let is_empty = |edge| {
+            boxes
+                .iter()
+                .find(|(kind, _)| *kind == edge)
+                .unwrap()
+                .1
+                .is_empty()
+        };
+
+        assert!(is_empty(ResizeEdge::Left));
+        assert!(is_empty(ResizeEdge::TopLeft));
+        assert!(is_empty(ResizeEdge::BottomLeft));
+        assert!(!is_empty(ResizeEdge::Right));
+        assert!(!is_empty(ResizeEdge::Top));
+        assert!(!is_empty(ResizeEdge::Bottom));
+        assert!(!is_empty(ResizeEdge::TopRight));
+        assert!(!is_empty(ResizeEdge::BottomRight));
     }
 }

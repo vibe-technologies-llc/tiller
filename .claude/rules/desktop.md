@@ -236,7 +236,8 @@ Every page is built this way.
 - **On Wayland the window draws its own edges**, by the owner's ruling: `Arguments::decorations` asks for `Client` there, `--system-decorations` leaves them to
   the desktop, and X11, Windows and macOS keep the system's. `--own-decorations` asks for ours anywhere, for trying. `ui/frame.rs` draws them only when the window reports
   `Decorations::Client`: the shadow within `SHADOW` of the surface, which is told as the inset, corners of 14, the edges that resize and the three buttons beside the stop. A
-  side that is tiled or maximised has neither shadow nor corner. gpui clips to no rounded corner, so whatever lies in a corner of the window takes its `corners`.
+  side that is tiled or maximised has neither shadow nor corner. `edges` sits at `.absolute().inset_0()` over the padded root so its hitboxes cover `(0, 0)..viewport` rather than
+  falling below the content at static position (which left all edges and corners dead on KWin). gpui clips to no rounded corner, so whatever lies in a corner of the window takes its `corners`.
 - **The navigation is a full-height column with the printer at its head** (`printer_face.rs`), in the groups of `Page::GROUPS`; the header stands over the page alone. **The print is at the
   foot of every page but the dashboard and All printers** (`now_printing.rs`), with its share as a number, pause and cancel.
 - **A `Picture` is fetched by `tiller_link::Fetch` and decoded on the background executor**, PNG and JPEG only, and its
