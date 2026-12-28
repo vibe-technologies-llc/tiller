@@ -126,6 +126,11 @@ path = "/home/pi/KlipperScreen"
 services = ["KlipperScreen"]
 ```
 
+## Installing it
+
+[`docs/install.md`](docs/install.md) takes you from a package for Debian, Ubuntu, Fedora or Arch Linux to a running
+`tillerd`, and through upgrading, going back and removing it.
+
 ## Coming from Moonraker
 
 `tillerd import` brings your prints, the settings of Mainsail and Fluidd, your cameras and `moonraker.conf` over, and says what it

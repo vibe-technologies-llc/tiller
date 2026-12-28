@@ -47,6 +47,7 @@ Every app speaks the Moonraker API, so it also works against a stock Moonraker.
 | `packaging/` | Debian/Ubuntu, Fedora and Arch packages, Windows installer, macOS disk image, the systemd unit, the container and its switch |
 | `fuzz/` | Targets for `cargo-fuzz`, a project of its own outside the workspace |
 | `xtask/` | `cargo xtask`: the checks, the web build and, behind a feature, the wasm bindings |
+| `docs/install.md` | Installing `tillerd` from its package, upgrading, going back and removing it, for the printer's owner |
 | `docs/purging.md` | Adaptive purging, parking and meshing, for the printer's owner |
 | `docs/pausing.md` | Parking on pause and cancel, for the printer's owner |
 | `docs/remote.md` | Reaching a printer from outside through Cloudflare, for its owner |
