@@ -227,9 +227,10 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 
 ## Shipping
 
-- **[S] A guide to installing `tillerd` from its package.** The README tries it out of the source and `docs/desktop.md` covers the app alone. Nothing tells a new owner without Moonraker which
-  package a Pi takes, that `tillerd@<user>` has to be enabled, where its settings are, or what an upgrade, going back and removing do to them. **Done when** `docs/` has it for Debian, Ubuntu, Fedora
-  and Arch, linked from the README, and its commands were run in a clean container of each.
+- **[S] The guide to installing on a real Pi.** The commands of `docs/install.md` ran in x86_64 containers with a pretend Klipper, from packages built there. **Done when**, with the owner present, a Raspberry Pi with Klipper is taken
+  through it with the arm64 package of a release: checksum, socket, start, sign-in, upgrade during a print, back and removal, and the guide says what was seen.
+- **[S] `tillerd@.service` where there is no group `render`.** systemd ends it with `216/GROUP` on a Debian or Ubuntu without `udev`, seen in containers, and nothing in the package brings the group. **Done when** the unit starts
+  there and still reaches a camera's encoder where the group is, on all four distributions.
 - **[S] The container on a real host.** The switch has only met a pretend Moonraker and `systemctl`, under rootless Podman, and
   never Docker outside of CI. Nor has a camera been plugged into a computer while it ran, or a Pi's encoder been tried from it. **Done when**,
   with the owner present, a Raspberry Pi with Docker goes beside, instead and back, each across a reboot, with Mainsail and KlipperScreen
