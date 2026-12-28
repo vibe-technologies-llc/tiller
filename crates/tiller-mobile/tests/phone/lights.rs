@@ -793,6 +793,22 @@ fn every_setting_of_a_part_is_edited_by_its_key_and_a_part_is_removed() {
     assert_eq!(edited.pictures.len(), 1);
     assert!(edited.pictures[0].picture.is_some());
 
+    edit(
+        printer,
+        PrinterLightsEdit::Paint {
+            key: PrinterLightsKey::Background,
+            red: 0,
+            green: 0,
+            blue: 0,
+            white: 0,
+        },
+    );
+
+    assert!(matches!(
+        knob_of(&draft(printer), PrinterLightsKey::Background),
+        ShownLightKnob::Colour { glow: None, words, .. } if !words.is_empty()
+    ));
+
     let items = edited.items.unwrap();
 
     assert_eq!(items.rows.len(), 1);
