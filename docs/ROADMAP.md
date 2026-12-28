@@ -113,9 +113,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 
 ## The phone apps
 
-- **[S] Large text on a narrow Android phone.** At 320 dp and a font scale of 2.0 the rows of temperatures and of the filament runout sensor break letter by letter.
-  The rows for moving, extruding, speed and flow were mended with `FlowRow` and `softWrap = false`. **Done when** every card of the dashboard was looked at in the emulator so, and
-  no word or figure is broken.
 - **[S] Typed values on an iPhone.** The fields for a step, a length, speed and flow are built and their logic is tested, their views were never seen. **Done when**, with the owner present,
   each is typed in at the largest text and by VoiceOver, and the keyboard, which has no key to end it, goes away and never covers the stop.
 - **[S] The iOS app seen on an iPhone.** It is built and its logic tested on Linux, and nobody has seen it run. **Done when**, with the owner present, it is installed
