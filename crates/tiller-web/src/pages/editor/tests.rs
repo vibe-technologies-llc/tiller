@@ -439,3 +439,18 @@ fn a_macro_that_comes_out_past_the_axis_is_told_at_its_line() {
         "{told:?}"
     );
 }
+
+#[test]
+fn a_long_line_of_mistakes_is_cut_short_and_never_widens_a_middling_window() {
+    let rules = include_str!("../../../tiller.css");
+    let sheet = "@media (max-width: 1199px) {\n  .editor-desk {";
+
+    let (_, from_the_sheet) = rules.split_once(sheet).unwrap();
+    let (middling, _) = from_the_sheet.split_once("\n@media").unwrap();
+
+    assert!(middling.contains(".editor-found {\n    min-width: 0;\n    max-width: 100%;"));
+    assert!(middling.contains(".editor-found .tipped {\n    display: block;"));
+    assert!(
+        middling.contains("overflow: hidden;\n    text-align: left;\n    text-overflow: ellipsis;")
+    );
+}

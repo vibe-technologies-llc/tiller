@@ -6440,6 +6440,24 @@ button.link {
     display: block;
   }
 
+  .editor-found {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .editor-found .tipped {
+    display: block;
+    position: relative;
+  }
+
+  .editor-found .button {
+    display: block;
+    width: 100%;
+    overflow: hidden;
+    text-align: left;
+    text-overflow: ellipsis;
+  }
+
   .editor-hint {
     display: block;
     width: 100%;
@@ -6723,24 +6741,13 @@ button.link {
 
   .editor-found {
     flex: 1 0 100%;
-    min-width: 0;
-  }
-
-  .editor-found .tipped {
-    display: block;
-    position: relative;
   }
 
   .editor-found .button {
     min-height: 44px;
     margin-block: -4px;
-    display: block;
-    width: 100%;
     padding: 0;
-    overflow: hidden;
     font-size: 13px;
-    text-align: left;
-    text-overflow: ellipsis;
   }
 
   .code-suggestions {

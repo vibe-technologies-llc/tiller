@@ -236,7 +236,8 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
   does. The field is full, so `contextmenu` and `select` are heard on `.code` around it.
 - **Tab takes a suggestion that was reached, else it leaves**, so nobody is caught in the text. Shift+Esc stays the stop's.
 - **From 1200 px the explanation and the mistakes stand beside the text.** Below, one line under it tells what the caret is at, and "What should happen?", the
-  explanation and the mistakes each open over it as a sheet. Under a phone's keyboard the title and the line of the mistakes give way.
+  explanation and the mistakes each open over it as a sheet. There the line of the mistakes is cut short with an ellipsis, since its
+  sheet says it whole and an unbroken sentence widens the page. Under a phone's keyboard the title and the line of the mistakes give way.
 - **`CompletionList` is the list of names** of the editor and of the console.
 - **`Slice`** (`browser/slice.rs`) is the 12 ms of work and the turn of the page after them, for the viewer and the editor. `Parcel::of_pieces` builds a large upload in such slices.
 
