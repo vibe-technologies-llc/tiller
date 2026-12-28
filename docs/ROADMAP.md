@@ -59,8 +59,8 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[L] The website's shell and dashboard in the desktop app's look.** Colours, type, cards and parts are alike (`look.md`). Open: the arrangement of the dashboard, a figure in place of the bars for a
   print's progress, the wash (`Wash` of `tiller-theme`), the print at the foot of every page, a drag that says what letting go does, and ready sizes level with the field beside
   them. **Done when** both show the same dashboard side by side in the UI lab.
-- **[S] What the UI lab still finds.** Its faults on the website that were there before its new look, 36 of them, mostly targets under 44 px on a touch screen.
-  **Done when** the lab lists no fault that is not excused in its skill.
+- **[S] A camera's card in the UI lab that waits.** Once in many captures of the website a camera's card said "The picture does not come" where it otherwise says "Getting the picture".
+  **Done when** what the card waits for is over before the lab takes its picture, and ten captures in a row are the same.
 - **[S] The bed's names clear of the bed in the desktop app.** In the UI lab "0.02 mm high" lies over "Right" on the flat bed at the width of a phone, and the round bed covers part of "Back".
   **Done when** no name in the pictures of both beds is covered, at either width, and a test holds it while the bed is turned.
 - **[S] Our own window edges on real desktops.** They were seen in labwc without a screen, where maximising and going back were pressed. **Done when** the
