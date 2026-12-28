@@ -19,6 +19,7 @@ use crate::{
             sight::{KeepsInSight as _, a_stop},
         },
         skin::{Sheet as _, Skin},
+        stopping::StopButton,
     },
 };
 
@@ -31,6 +32,7 @@ struct Tile {
     desk: Entity<Desk>,
     address: Address,
     watched: Result<(Entity<Connection>, Watch<OverviewRow>), LinkError>,
+    stop_button: Entity<StopButton>,
 }
 
 impl Overview {
@@ -95,6 +97,7 @@ impl Tile {
             desk: desk.clone(),
             address,
             watched,
+            stop_button: cx.new(|_| StopButton::new(desk.clone(), controls.overlays.clone())),
         }
     }
 
@@ -178,7 +181,7 @@ impl Render for Tile {
 
             Err(problem) => {
                 return card
-                    .child(stop_for(&name, None, true, window, cx))
+                    .child(stop_for(&name, None, true, &self.stop_button, window, cx))
                     .child(format::sentence(&problem.to_string()));
             }
         };
@@ -226,6 +229,7 @@ impl Render for Tile {
             &name,
             Some(connection.clone()),
             row.stop_refused.is_some(),
+            &self.stop_button,
             window,
             cx,
         );
@@ -243,12 +247,14 @@ fn stop_for(
     name: &str,
     target: Option<Entity<Connection>>,
     refused: bool,
+    button: &Entity<StopButton>,
     window: &mut Window,
     cx: &mut gpui::App,
 ) -> impl IntoElement + use<> {
     let skin = Skin::of(cx);
     let stop = OverviewRow::stop(name);
     let selector = stop.clone();
+    let (name, button) = (name.to_owned(), button.clone());
 
     div()
         .id("stop")
@@ -271,10 +277,10 @@ fn stop_for(
             button.bg(skin.danger).text_color(skin.ground)
         })
         .when(refused, |button| button.text_color(skin.muted))
-        .on_click(move |_, _, cx| {
+        .on_click(move |_, window, cx| {
             if let Some(target) = &target {
-                target.update(cx, |connection, cx| {
-                    connection.emergency_stop(cx);
+                button.update(cx, |button, cx| {
+                    button.press(target, Some(&name), refused, window, cx);
                 });
             }
         })

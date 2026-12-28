@@ -1,4 +1,7 @@
-use gpui::{Context, Entity, IntoElement, Render, SharedString, Task, Window, div, prelude::*, px};
+use gpui::{
+    App, Context, Entity, FontWeight, IntoElement, Render, SharedString, Task, Window, div,
+    prelude::*, px,
+};
 use tiller_client::{TidingKind, format};
 
 use super::{a_row, quiet};
@@ -6,9 +9,9 @@ use crate::{
     autostart::Standing,
     desk::Desk,
     error::tell,
-    preferences::Background,
+    preferences::{Background, Scrollbars, StopPress},
     ui::{
-        parts::{card::Card, switch::Switch},
+        parts::{card::Card, choice::Choice, switch::Switch},
         skin::Skin,
     },
 };
@@ -31,6 +34,12 @@ const OPENS_ITS_WINDOW: &str =
 const TELL: &str = "Tell about prints";
 const HOW_IT_TELLS: &str = "As a notification of this computer, for every printer in your list. Nothing leaves the \
      computer. What you do in this window yourself is not told.";
+const SCROLLBARS: &str = "Scrollbars";
+const HOW_THEY_HIDE: &str = "Auto-hide shows one while you scroll or point at it. Turned off, you still scroll with the wheel and the \
+     keyboard.";
+const STOP: &str = "Emergency stop button";
+const HOW_IT_STOPS: &str = "Ask first shows a question before the button stops the printer. Shift+Esc and the tray's menu \
+     always stop at once.";
 const NOTHING_IS_TOLD: &str = "Only with “Tell about prints”";
 
 pub struct BackgroundCard {
@@ -97,6 +106,36 @@ impl BackgroundCard {
             });
         })
         .named_beside()
+    }
+
+    fn scrollbars(&self, skin: Skin, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let desk = self.desk.clone();
+        let now = desk.read(cx).scrollbars();
+
+        a_choice(
+            "scrollbars",
+            SCROLLBARS,
+            HOW_THEY_HIDE,
+            Scrollbars::ALL.map(|one| (one, one.label())),
+            now,
+            move |chosen, cx| desk.update(cx, |desk, cx| desk.show_scrollbars(chosen, cx)),
+            skin,
+        )
+    }
+
+    fn stop_press(&self, skin: Skin, cx: &Context<Self>) -> impl IntoElement + use<> {
+        let desk = self.desk.clone();
+        let now = desk.read(cx).stop_press();
+
+        a_choice(
+            "stop-press",
+            STOP,
+            HOW_IT_STOPS,
+            StopPress::ALL.map(|one| (one, one.label())),
+            now,
+            move |chosen, cx| desk.update(cx, |desk, cx| desk.change_the_stop_press(chosen, cx)),
+            skin,
+        )
     }
 
     fn set_autostart(&mut self, is_on: bool, cx: &mut Context<Self>) {
@@ -280,7 +319,45 @@ impl Render for BackgroundCard {
             .children(autostart_note)
             .child(a_row(TELL, HOW_IT_TELLS, tell, skin))
             .children(kinds.collect::<Vec<_>>())
+            .child(self.stop_press(skin, cx))
+            .child(self.scrollbars(skin, cx))
     }
+}
+
+fn a_choice<T: Copy + PartialEq + 'static, const N: usize>(
+    id: &'static str,
+    name: &'static str,
+    words: &'static str,
+    offered: [(T, &'static str); N],
+    now: T,
+    choose: impl Fn(T, &mut App) + 'static,
+    skin: Skin,
+) -> impl IntoElement {
+    let chosen = offered.iter().position(|(one, _)| *one == now);
+    let choice = Choice::new(
+        id,
+        name,
+        offered.map(|(_, label)| label),
+        chosen.unwrap_or_default(),
+        move |index, _, cx| choose(offered[index].0, cx),
+    )
+    .segmented();
+
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(4.0))
+        .child(
+            div()
+                .flex()
+                .flex_wrap()
+                .items_center()
+                .justify_between()
+                .gap(px(8.0))
+                .child(div().font_weight(FontWeight::MEDIUM).child(name))
+                .child(choice),
+        )
+        .child(quiet(words, skin))
 }
 
 fn note_line(words: String, colour: gpui::Rgba) -> gpui::Div {

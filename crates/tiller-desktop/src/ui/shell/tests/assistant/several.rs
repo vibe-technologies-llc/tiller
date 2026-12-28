@@ -536,7 +536,7 @@ fn one_that_wants_a_key_is_told_as_that_and_the_secret_store_is_left_alone(
     fs::write(
         folder.path().join("desktop.toml"),
         format!(
-            "version = 11\n[[printers]]\nname = \"{PRINTER}\"\naddress = \"{}\"\n\
+            "version = 12\n[[printers]]\nname = \"{PRINTER}\"\naddress = \"{}\"\n\
              [[printers]]\nname = \"{OTHER}\"\naddress = \"{}\"\nhas_key = true\n\
              assistant = \"asking\"\n",
             servers.0.address(),

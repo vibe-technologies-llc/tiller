@@ -477,7 +477,8 @@ the time since the Unix epoch; the console shows it beside the server's own.
 - **A press goes through `press`**, which refuses what `offer` does not offer. It takes the `Question` that was agreed to and
   sends only if that is the one it would ask at this moment. Else, or where nobody agreed to anything, it sends nothing and
   answers `NotAgreedTo` with the question of now, which the app shows. So an app presses first and asks when told to; it never
-  looks at `offer` to decide. The emergency stop, pause and resume ask nothing and need no agreement.
+  looks at `offer` to decide. The emergency stop, pause and resume ask nothing and need no agreement
+  (the desktop app's own question before a stop is `safety.md`'s).
 - **Whoever presses print is told what the check of the file found** (`gcode-check.md`), by the question itself.
 - **The console's line goes through `send_typed`**, which turns a typed `M112` into the emergency stop, since Klipper would
   queue it.

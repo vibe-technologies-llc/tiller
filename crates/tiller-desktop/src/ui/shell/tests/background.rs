@@ -87,7 +87,7 @@ impl<'a> App<'a> {
         fs::write(
             &settings,
             format!(
-                "version = 11\n[background]\n{background}\n{}",
+                "version = 12\n[background]\n{background}\n{}",
                 printers.collect::<String>()
             ),
         )

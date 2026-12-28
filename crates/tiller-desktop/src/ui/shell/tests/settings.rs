@@ -8,9 +8,12 @@ use super::{
     server::{KEY, PASS, PASSWORD, RENEWED_KEY, Server},
     signing_in::Way,
 };
-use crate::ui::{
-    pages::{Settings, SettingsDrawn},
-    skin::{Skin, paint},
+use crate::{
+    preferences::Scrollbars,
+    ui::{
+        pages::{Settings, SettingsDrawn},
+        skin::{Skin, paint},
+    },
 };
 
 const OURS: &str = "tiller_settings";
@@ -523,4 +526,108 @@ fn managing_users_keeps_the_form_open_when_the_answer_is_lost(cx: &mut TestAppCo
 
     assert_eq!(bench.question().as_deref(), Some("Add user"));
     assert_eq!(server.heard("access.post_user"), 1);
+}
+
+#[gpui::test]
+fn the_stop_button_asks_first_once_told_to_and_the_key_still_stops_at_once(
+    cx: &mut TestAppContext,
+) {
+    let server = started(json!({}));
+    let mut bench = Bench::at_the_settings(cx, &server);
+
+    bench.click("emergency-stop");
+    bench.until("it is stopped", |_| {
+        server.heard("printer.emergency_stop") >= 1
+    });
+    bench.until_nothing_is_asked_any_more(&server);
+
+    assert_eq!(server.heard("printer.emergency_stop"), 1);
+
+    assert_eq!(bench.question(), None);
+
+    bench.click("Emergency stop button Ask first");
+    bench.click("emergency-stop");
+    bench.click("emergency-stop");
+
+    assert_eq!(bench.question().as_deref(), Some("Stop the printer?"));
+
+    bench.click("Back");
+    bench.until("it is stopped", |_| {
+        server.heard("printer.emergency_stop") >= 1
+    });
+    bench.until_nothing_is_asked_any_more(&server);
+
+    assert_eq!(server.heard("printer.emergency_stop"), 1);
+
+    assert_eq!(bench.question(), None);
+
+    bench.click("emergency-stop");
+    bench.click("Stop");
+    bench.until("it is stopped", |_| {
+        server.heard("printer.emergency_stop") >= 2
+    });
+    bench.until_nothing_is_asked_any_more(&server);
+
+    assert_eq!(server.heard("printer.emergency_stop"), 2);
+
+    bench.press("shift-escape");
+    bench.until("it is stopped", |_| {
+        server.heard("printer.emergency_stop") >= 3
+    });
+    bench.until_nothing_is_asked_any_more(&server);
+
+    assert_eq!(server.heard("printer.emergency_stop"), 3);
+
+    assert_eq!(bench.question(), None);
+    assert!(bench.saved().contains("emergency_stop = \"ask-first\""));
+}
+
+#[gpui::test]
+fn the_question_before_a_stop_gives_back_the_dialog_it_covered(cx: &mut TestAppContext) {
+    let server = started(json!({}));
+    let mut bench = Bench::at_the_settings(cx, &server);
+
+    bench.click("Emergency stop button Ask first");
+    bench.click("New preset");
+
+    let covered = bench.question();
+
+    bench.click("emergency-stop");
+
+    assert_ne!(bench.question(), covered);
+
+    bench.click("Back");
+
+    assert!(covered.is_some());
+    assert_eq!(bench.question(), covered);
+}
+
+#[gpui::test]
+fn scrollbars_are_hidden_or_shown_as_chosen_and_the_choice_is_kept(cx: &mut TestAppContext) {
+    let server = started(json!({}));
+    let mut bench = Bench::at_the_settings(cx, &server);
+    let chosen = |bench: &Bench| bench.window.read(Scrollbars::of);
+
+    assert_eq!(chosen(&bench), Scrollbars::On);
+
+    for (name, scrollbars, kept) in [
+        ("Scrollbars Off", Scrollbars::Off, "scrollbars = \"off\""),
+        (
+            "Scrollbars Auto-hide",
+            Scrollbars::AutoHide,
+            "scrollbars = \"auto-hide\"",
+        ),
+    ] {
+        bench.click(name);
+
+        assert_eq!(chosen(&bench), scrollbars);
+        assert!(bench.saved().contains(kept));
+    }
+
+    let mut bench = bench.restart();
+
+    bench.settle();
+
+    assert_eq!(chosen(&bench), Scrollbars::AutoHide);
+    assert!(bench.shows("emergency-stop"));
 }

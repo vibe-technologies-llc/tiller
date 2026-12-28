@@ -79,6 +79,9 @@ Every page is built this way.
   never `track_focus`, and a scroll area that may hold one is wrapped in `ScrollsToTheFocus` with a tracked handle. `tab_index` alone
   gives no handle to follow: `a_stop` does. It happens once, when the focus changed by the keyboard, the inner area first; a dialog or
   menu that closes leaves the page where it was (`stays_where_it_is`), and what lies over an area says so with `covers_what_is_below`.
+- **Every scrollbar is `parts/scroll.rs`'s**, and `Scrollbars` in `desktop.toml` says whether they are on, hide by themselves or are off. It is a gpui
+  global, so no page passes it on. One that hides comes with scrolling, the pointer over it or a drag, and goes `STAYS_IN_SIGHT` after. A list that
+  grows while it stands at its end was not scrolled, or a log would never let it go.
 - **What stays at the top of an area while the rest scrolls under it is wrapped in `StaysAtTheTop`**, as the picture on a camera's settings page. Its height
   is taken off the top of the area, wherever it is at the moment, since scrolling brings it there. A control inside it is told by its place in the
   element tree, never by its bounds, which a control hidden under it shares: it moves along, so the cover hides nothing of it.
@@ -207,6 +210,8 @@ Every page is built this way.
 - **A held key is known by `KeyDownEvent::is_held` alone.** Nothing of ours remembers that the key is down: a release that
   was never heard would then swallow a real press. A stop too many is the right mistake. A key binding cannot tell a
   repeat, so the stop is not one. gpui never sets `is_held` on X11.
+- **`StopButton` (`ui/stopping.rs`) is what every stop button presses.** Where the owner had it ask first, the question lies over an open dialog
+  (`Overlays::open_above`) and gives it back with what was typed in it; a second press opens no second question.
 - **`Overlays` holds the one dialog and the toasts.** Tab goes round the dialog, the header and the printer's menu, Escape closes, and
   focus returns to where it was. Escape is heard at the window's root (`Shell::dismiss_the_dialog`), since a click on the stop takes the focus out of the
   dialog. Whatever has the focus and a use for Escape of its own, as an open menu, comes first. A dialog opens on its harmless answer.

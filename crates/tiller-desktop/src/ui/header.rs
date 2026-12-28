@@ -2,7 +2,7 @@ use gpui::{
     AnyElement, Context, Entity, FocusHandle, FontWeight, IntoElement, Render, Role, SharedString,
     Window, div, prelude::*, px,
 };
-use tiller_client::{Action, STOP_KEY, Session};
+use tiller_client::{Action, OverviewRow, STOP_KEY, Session};
 
 use crate::{
     assistant::Assistant,
@@ -13,6 +13,7 @@ use crate::{
         fonts::EvenFigures as _,
         frame::{holds_the_window, window_controls},
         navigation::Navigation,
+        overlays::Overlays,
         parts::{
             button::Button,
             icon::{Glyph, Icon, lifted_beside_an_icon},
@@ -21,6 +22,7 @@ use crate::{
         },
         printer_face::PrinterFace,
         skin::Skin,
+        stopping::StopButton,
     },
 };
 
@@ -40,6 +42,7 @@ pub struct Header {
     connection: Entity<Connection>,
     pub focus: FocusHandle,
     stop: FocusHandle,
+    stop_button: Entity<StopButton>,
 }
 
 struct HeaterReadout {
@@ -79,6 +82,7 @@ impl Header {
         assistant: Entity<Assistant>,
         connection: Entity<Connection>,
         face: Entity<PrinterFace>,
+        overlays: Entity<Overlays>,
         cx: &mut Context<Self>,
     ) -> Self {
         cx.observe(&desk, |_, _, cx| cx.notify()).detach();
@@ -105,6 +109,7 @@ impl Header {
             }),
             stop_refused: refusal_of(&connection, Action::EmergencyStop, cx),
             readouts: Vec::new(),
+            stop_button: cx.new(|_| StopButton::new(desk.clone(), overlays)),
             desk,
             assistants: assistant.read(cx).clients(),
             assistant,
@@ -182,8 +187,10 @@ impl Header {
         let name = desk
             .shown()
             .filter(|_| desk.printers().len() > 1)
-            .map(|printer| tiller_client::OverviewRow::stop(&printer.name));
-        let spoken = name
+            .map(|printer| printer.name.clone());
+        let named = name.as_deref().map(OverviewRow::stop);
+        let button = self.stop_button.clone();
+        let spoken = named
             .clone()
             .unwrap_or_else(|| Action::EmergencyStop.label());
         let ink = if is_out_of_reach {
@@ -228,14 +235,14 @@ impl Header {
                     .hover(|button| button.border_color(skin.text))
             })
             .tooltip(Tooltip::build(told, keys))
-            .on_click(move |_, _, cx| {
-                connection.update(cx, |connection, cx| {
-                    connection.emergency_stop(cx);
+            .on_click(move |_, window, cx| {
+                button.update(cx, |button, cx| {
+                    button.press(&connection, name.as_deref(), is_out_of_reach, window, cx);
                 });
             })
             .child(Glyph::new(Icon::Stop))
             .child(
-                lifted_beside_an_icon(name.unwrap_or_else(|| "Stop".to_owned()))
+                lifted_beside_an_icon(named.unwrap_or_else(|| "Stop".to_owned()))
                     .max_w(px(190.0))
                     .truncate()
                     .text_size(px(15.0))

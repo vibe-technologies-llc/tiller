@@ -1,12 +1,13 @@
 use std::path::Path;
 
+use gpui::{App, Global};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use tiller_client::{FileLayout, Likeness, Look, Page, TidingKind};
 use tiller_link::{Address, Authorities, AuthorityError, LinkError};
 
 use crate::error::DesktopError;
 
-const SUPPORTED: u32 = 11;
+const SUPPORTED: u32 = 12;
 
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
 pub struct Preferences {
@@ -22,6 +23,10 @@ pub struct Preferences {
     pub window: Option<WindowSize>,
     #[serde(default, skip_serializing_if = "is_false")]
     pub assistant: bool,
+    #[serde(default, skip_serializing_if = "is_usual")]
+    pub scrollbars: Scrollbars,
+    #[serde(default, skip_serializing_if = "is_usual")]
+    pub emergency_stop: StopPress,
     #[serde(default, skip_serializing_if = "is_usual")]
     pub files: FileLayout,
     #[serde(default, skip_serializing_if = "is_the_usual_look")]
@@ -83,6 +88,25 @@ pub enum Allowed {
     #[default]
     Reading,
     Asking,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Scrollbars {
+    #[default]
+    On,
+    AutoHide,
+    Off,
+}
+
+impl Global for Scrollbars {}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum StopPress {
+    #[default]
+    OneClick,
+    AskFirst,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
@@ -167,6 +191,40 @@ impl Allowed {
     #[allow(clippy::trivially_copy_pass_by_ref)]
     fn is_usual(&self) -> bool {
         *self == Self::default()
+    }
+}
+
+impl Scrollbars {
+    pub const ALL: [Self; 3] = [Self::On, Self::AutoHide, Self::Off];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::On => "On",
+            Self::AutoHide => "Auto-hide",
+            Self::Off => "Off",
+        }
+    }
+
+    pub fn of(cx: &App) -> Self {
+        cx.try_global().copied().unwrap_or_default()
+    }
+
+    pub fn apply(self, cx: &mut App) {
+        if Self::of(cx) != self {
+            cx.set_global(self);
+            cx.refresh_windows();
+        }
+    }
+}
+
+impl StopPress {
+    pub const ALL: [Self; 2] = [Self::OneClick, Self::AskFirst];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::OneClick => "One click",
+            Self::AskFirst => "Ask first",
+        }
     }
 }
 
@@ -272,8 +330,8 @@ fn is_false(flag: &bool) -> bool {
     !flag
 }
 
-fn is_usual(layout: &FileLayout) -> bool {
-    *layout == FileLayout::default()
+fn is_usual<T: Default + PartialEq>(value: &T) -> bool {
+    *value == T::default()
 }
 
 fn is_the_usual_look(look: &Look) -> bool {
@@ -410,7 +468,7 @@ address = "https://prints.example/voron"
 
         let written = preferences.write().unwrap();
 
-        assert!(written.starts_with("version = 11\n"));
+        assert!(written.starts_with("version = 12\n"));
         assert_eq!(read(&written).unwrap(), preferences);
     }
 
@@ -471,7 +529,7 @@ address = "https://prints.example/voron"
 
         let written = preferences.write().unwrap();
 
-        assert!(written.starts_with("version = 11\n"));
+        assert!(written.starts_with("version = 12\n"));
         assert_eq!(read(&written).unwrap(), preferences);
     }
 
@@ -493,7 +551,7 @@ address = "https://prints.example/voron"
 
         let written = preferences.write().unwrap();
 
-        assert!(written.starts_with("version = 11\n"));
+        assert!(written.starts_with("version = 12\n"));
         assert_eq!(read(&written).unwrap(), preferences);
     }
 
@@ -512,9 +570,29 @@ address = "https://prints.example/voron"
         let written = preferences.write().unwrap();
 
         assert_eq!(read(&written).unwrap(), preferences);
-        assert!(written.starts_with("version = 11\n"));
+        assert!(written.starts_with("version = 12\n"));
         assert!(!preferences.background.is_told(TidingKind::Paused));
         assert!(preferences.background.is_told(TidingKind::Failed));
+    }
+
+    #[test]
+    fn a_file_of_the_eleventh_version_shows_scrollbars_stops_at_once_and_keeps_other_choices() {
+        let eleventh = FIRST_VERSION.replace("version = 1", "version = 11");
+        let mut preferences = read(&eleventh).unwrap();
+
+        assert_eq!(preferences.scrollbars, Scrollbars::On);
+        assert_eq!(preferences.emergency_stop, StopPress::OneClick);
+        assert!(!preferences.write().unwrap().contains("scrollbars"));
+        assert!(!preferences.write().unwrap().contains("emergency_stop"));
+
+        for scrollbars in Scrollbars::ALL {
+            for press in StopPress::ALL {
+                preferences.scrollbars = scrollbars;
+                preferences.emergency_stop = press;
+
+                assert_eq!(read(&preferences.write().unwrap()).unwrap(), preferences);
+            }
+        }
     }
 
     #[test]
@@ -531,10 +609,10 @@ address = "https://prints.example/voron"
     #[test]
     fn a_newer_file_and_one_that_is_not_ours_are_told_apart() {
         assert!(matches!(
-            read("version = 12\n[[printers]]\nname = 4\n"),
+            read("version = 13\n[[printers]]\nname = 4\n"),
             Err(DesktopError::NewerSettings {
-                found: 12,
-                supported: 11,
+                found: 13,
+                supported: 12,
                 ..
             })
         ));

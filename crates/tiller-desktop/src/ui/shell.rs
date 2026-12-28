@@ -214,7 +214,7 @@ impl Shell {
 
         self.overlays.update(cx, |overlays, cx| {
             if !is_the_same || (overview && !self.overview) {
-                overlays.close(window, cx);
+                overlays.close_everything(window, cx);
             }
 
             overlays.printer = printer;
@@ -305,8 +305,9 @@ impl Shell {
         Following {
             header: cx.new({
                 let (connection, face) = (connection.clone(), face.clone());
+                let overlays = self.overlays.clone();
 
-                |cx| Header::new(desk, assistant, connection, face, cx)
+                |cx| Header::new(desk, assistant, connection, face, overlays, cx)
             }),
             connection,
             face,

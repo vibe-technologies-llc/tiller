@@ -20,6 +20,7 @@ const TOAST_WIDTH: f32 = 400.0;
 pub struct Overlays {
     pub printer: Option<String>,
     dialog: Option<Dialog>,
+    beneath: Option<Dialog>,
     notices: Notices,
 }
 
@@ -53,6 +54,7 @@ impl Overlays {
         Self {
             printer: None,
             dialog: None,
+            beneath: None,
             notices: Notices::default(),
         }
     }
@@ -75,7 +77,21 @@ impl Overlays {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let title = self.with_the_printer(title.into());
+
         self.open_with(Room::ForWords, title, body, first, window, cx);
+    }
+
+    pub fn open_above(
+        &mut self,
+        title: impl Into<SharedString>,
+        body: impl Into<AnyView>,
+        first: &FocusHandle,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.beneath = self.dialog.take();
+        self.open_with(Room::ForWords, title.into(), body, first, window, cx);
     }
 
     pub fn open_wide(
@@ -86,13 +102,22 @@ impl Overlays {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let title = self.with_the_printer(title.into());
+
         self.open_with(Room::ForAPicture, title, body, first, window, cx);
+    }
+
+    fn with_the_printer(&self, title: SharedString) -> SharedString {
+        match &self.printer {
+            Some(printer) if title.ends_with('?') => format!("{printer} · {title}").into(),
+            _ => title,
+        }
     }
 
     fn open_with(
         &mut self,
         room: Room,
-        title: impl Into<SharedString>,
+        title: SharedString,
         body: impl Into<AnyView>,
         first: &FocusHandle,
         window: &mut Window,
@@ -102,14 +127,6 @@ impl Overlays {
             Some(replaced) => replaced.opened_from,
             None => window.focused(cx),
         };
-
-        let mut title = title.into();
-
-        if let Some(printer) = &self.printer
-            && title.ends_with('?')
-        {
-            title = format!("{printer} · {title}").into();
-        }
 
         self.dialog = Some(Dialog {
             title,
@@ -123,10 +140,17 @@ impl Overlays {
         cx.notify();
     }
 
+    pub fn close_everything(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.beneath = None;
+        self.close(window, cx);
+    }
+
     pub fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(closed) = self.dialog.take() else {
             return;
         };
+
+        self.dialog = self.beneath.take();
 
         if let Some(opener) = closed.opened_from {
             window.focus(&opener, cx);

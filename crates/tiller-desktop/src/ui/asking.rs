@@ -29,10 +29,44 @@ pub fn ask(
     cx: &mut App,
 ) -> WeakEntity<Asked> {
     let title = question.title.clone();
+    let (asked, no) = asked(question, overlays, on_answer, window, cx);
+    let opened = asked.downgrade();
+
+    overlays.update(cx, |overlays, cx| {
+        overlays.open(title, asked, &no, window, cx);
+    });
+    opened
+}
+
+pub fn ask_above(
+    question: Question,
+    overlays: &Entity<Overlays>,
+    on_answer: impl FnOnce(bool, &mut Window, &mut App) + 'static,
+    window: &mut Window,
+    cx: &mut App,
+) -> WeakEntity<Asked> {
+    let title = question.title.clone();
+    let (asked, no) = asked(question, overlays, on_answer, window, cx);
+    let opened = asked.downgrade();
+
+    overlays.update(cx, |overlays, cx| {
+        overlays.open_above(title, asked, &no, window, cx);
+    });
+    opened
+}
+
+fn asked(
+    question: Question,
+    overlays: &Entity<Overlays>,
+    on_answer: impl FnOnce(bool, &mut Window, &mut App) + 'static,
+    window: &Window,
+    cx: &mut App,
+) -> (Entity<Asked>, FocusHandle) {
+    let no = cx.focus_handle().tab_stop(true);
     let asked = cx.new(|cx| Asked {
         question,
         overlays: overlays.clone(),
-        no: cx.focus_handle().tab_stop(true),
+        no: no.clone(),
         on_answer: Some(Box::new(on_answer)),
         _put_away: cx.on_release_in(window, |asked: &mut Asked, window, cx| {
             if let Some(answer) = asked.on_answer.take() {
@@ -41,13 +75,7 @@ pub fn ask(
         }),
     });
 
-    let no = asked.read(cx).no.clone();
-    let opened = asked.downgrade();
-
-    overlays.update(cx, |overlays, cx| {
-        overlays.open(title, asked, &no, window, cx);
-    });
-    opened
+    (asked, no)
 }
 
 impl Asked {

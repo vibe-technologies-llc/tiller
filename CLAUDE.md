@@ -69,8 +69,8 @@ Every app speaks the Moonraker API, so it also works against a stock Moonraker.
 
 1. **A print never depends on tiller.** Klipper reads the file itself; `tillerd` may crash, restart or
    update in the middle of a print and the print goes on. `.claude/rules/safety.md`.
-2. **The emergency stop is always sent**, ahead of everything queued, with no question asked.
-   `.claude/rules/safety.md`.
+2. **The emergency stop is always sent**, ahead of everything queued, with no question asked unless its owner
+   chose one for the desktop app's button. `.claude/rules/safety.md`.
 3. **A command never fires late.** What could not be sent is dropped, never replayed after a
    reconnect. `.claude/rules/safety.md`.
 4. **Nothing disruptive runs during a print**: updates, reboots, service restarts are refused.

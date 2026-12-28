@@ -25,6 +25,7 @@ mod shell;
 mod showcase;
 mod signing;
 mod skin;
+mod stopping;
 
 use gpui::App;
 use tiller_theme::default_theme;

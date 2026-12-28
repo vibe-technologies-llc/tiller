@@ -5,6 +5,9 @@ A printer is a heater and motors in someone's home. These hold over convenience 
 - **The emergency stop has its own way out.** In an app it goes ahead of everything queued; in
   `tillerd` it is written to Klipper without waiting for any other call; on the socket Klipper takes it
   out of order. It asks no question and has no cooldown. Its button is on every page.
+- **The owner may have the desktop app's stop buttons ask first**, by their ruling: `emergency_stop = "ask-first"`, one click unless chosen. Shift+Esc,
+  the tray's menu and an assistant never ask, so there is always a stop without a question, and the question names the key. A stop that
+  cannot go is not asked about.
 - **A stop is always for one printer.** With several printers the header names the one open. Its stop and
   Shift+Esc stay with that printer on All printers, wherever the focus is. The page says so. Each tile has a
   named stop of its own, bound to that connection, with the same priority and no question. So has the menu in the desktop's tray.

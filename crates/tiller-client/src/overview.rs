@@ -3,8 +3,8 @@ use std::time::Duration;
 use tiller_protocol::objects;
 
 use crate::{
-    Action, Day, Phase, Session, ShownJob, ShownTemperature, Thermal, Tone, calendar::time_of_day,
-    format,
+    Action, Day, Phase, Question, Session, ShownJob, ShownTemperature, Thermal, Tone,
+    calendar::time_of_day, format,
 };
 
 #[derive(Clone, Debug, PartialEq)]
@@ -88,6 +88,20 @@ impl OverviewRow {
 
     pub fn stop(name: &str) -> String {
         format!("Stop {name}")
+    }
+
+    pub fn stop_question(name: Option<&str>) -> Question {
+        Question {
+            title: format!("{}?", Self::stop(name.unwrap_or("the printer"))),
+            consequence: format!(
+                "Klipper shuts down at once: heaters and motors go off, and a print is lost. {} \
+                 stops without this question.",
+                crate::STOP_KEY.shown
+            ),
+            yes: "Stop".to_owned(),
+            no: "Back".to_owned(),
+            is_provisional: false,
+        }
     }
 
     pub fn open(name: &str) -> String {

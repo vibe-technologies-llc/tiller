@@ -439,7 +439,7 @@ fn the_columns_chosen_are_there_again_after_a_restart(cx: &mut TestAppContext) {
     });
 
     assert!(!bench.shows("sort by Size"));
-    assert!(bench.saved().contains("version = 11"));
+    assert!(bench.saved().contains("version = 12"));
 }
 
 #[gpui::test]

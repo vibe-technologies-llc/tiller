@@ -57,7 +57,9 @@ use tiller_link::Standing;
 
 use self::server::Server;
 use super::*;
-use crate::{memory::Memory, test_folder, ui::prepare, vault::pretend::Pretend};
+use crate::{
+    memory::Memory, preferences::StopPress, test_folder, ui::prepare, vault::pretend::Pretend,
+};
 
 const PATIENCE: Duration = Duration::from_secs(5);
 const ROUNDS_WITHOUT_A_QUESTION: usize = 3;
@@ -855,6 +857,40 @@ fn overview_keeps_stops_and_questions_with_the_named_printer(cx: &mut TestAppCon
 
     assert_eq!(second.heard("printer.print.cancel"), 0);
     assert_eq!(first.heard("printer.print.cancel"), 0);
+}
+
+#[gpui::test]
+fn a_stop_that_asks_first_names_the_printer_of_its_tile_and_stops_no_other(
+    cx: &mut TestAppContext,
+) {
+    let first = Server::start("ready", "printing");
+    let second = Server::start("ready", "standby");
+
+    let mut bench = Bench::open(cx, &[&first, &second]);
+
+    let desk = bench
+        .shell
+        .read_with(&bench.window, |shell, _| shell.desk.clone());
+
+    desk.update(&mut bench.window, |desk, cx| {
+        desk.change_the_stop_press(StopPress::AskFirst, cx);
+    });
+    bench.click("Printers");
+    bench.click("All printers");
+    bench.until("both printers are live", |bench| {
+        bench.shows("Printer 0 · Printing") && bench.shows("Printer 1 · Ready")
+    });
+    bench.click("Stop Printer 1");
+
+    assert_eq!(bench.question().as_deref(), Some("Stop Printer 1?"));
+    assert_eq!(second.heard("printer.emergency_stop"), 0);
+
+    bench.click("Stop");
+    bench.until("only the second stops", |_| {
+        second.heard("printer.emergency_stop") == 1
+    });
+
+    assert_eq!(first.heard("printer.emergency_stop"), 0);
 }
 
 #[gpui::test]

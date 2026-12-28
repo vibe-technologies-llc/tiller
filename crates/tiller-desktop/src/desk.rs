@@ -21,7 +21,9 @@ use crate::{
     error::{DesktopError, tell},
     lookout::{Sighting, look_out},
     memory::Memory,
-    preferences::{Allowed, Background, SavedAddress, SavedPrinter, WindowSize},
+    preferences::{
+        Allowed, Background, SavedAddress, SavedPrinter, Scrollbars, StopPress, WindowSize,
+    },
     vault::{Entry, Errand, Kind, Vault, carry},
 };
 
@@ -180,6 +182,7 @@ impl Desk {
             _quitting: quitting,
         };
 
+        desk.scrollbars().apply(cx);
         desk.connect(cx);
         desk
     }
@@ -298,6 +301,27 @@ impl Desk {
         cx: &mut Context<Self>,
     ) {
         change(&mut self.memory.preferences.background);
+        self.save(cx);
+        cx.notify();
+    }
+
+    pub fn scrollbars(&self) -> Scrollbars {
+        self.memory.preferences.scrollbars
+    }
+
+    pub fn show_scrollbars(&mut self, scrollbars: Scrollbars, cx: &mut Context<Self>) {
+        self.memory.preferences.scrollbars = scrollbars;
+        scrollbars.apply(cx);
+        self.save(cx);
+        cx.notify();
+    }
+
+    pub fn stop_press(&self) -> StopPress {
+        self.memory.preferences.emergency_stop
+    }
+
+    pub fn change_the_stop_press(&mut self, press: StopPress, cx: &mut Context<Self>) {
+        self.memory.preferences.emergency_stop = press;
         self.save(cx);
         cx.notify();
     }
