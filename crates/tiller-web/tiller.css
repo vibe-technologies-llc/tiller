@@ -6332,15 +6332,39 @@ button.link {
   }
 }
 
-.tuning-control {
+.stride {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) 88px;
+  gap: 8px;
   align-items: end;
 }
 
-@media (max-width: 599px) {
-  .tuning-control {
+.stride > .text-field {
+  width: 100%;
+  min-width: 0;
+  text-align: center;
+}
+
+.stride > .text-field[aria-invalid="true"] {
+  border-color: var(--warning);
+}
+
+.stride > .field-problem {
+  grid-column: 1 / -1;
+  text-align: right;
+}
+
+.stride > .field-problem:empty {
+  display: none;
+}
+
+.tuning-control {
+  display: grid;
+  gap: 8px;
+}
+
+@media (max-width: 399px) {
+  .stride {
     grid-template-columns: minmax(0, 1fr);
   }
 }

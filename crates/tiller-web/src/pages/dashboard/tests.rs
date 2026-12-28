@@ -6,8 +6,8 @@ use std::sync::{
 use leptos::prelude::*;
 use serde_json::{Value, json};
 use tiller_client::{
-    Action, Axis, DashboardCard, DashboardColumn, DropPlace, JobCard, Lamp, Output, ShownDashboard,
-    Stride, Strides, Thermal, Tuning,
+    Action, Axis, ChosenStride, DashboardCard, DashboardColumn, DropPlace, JobCard, Lamp, Output,
+    ShownDashboard, Stride, Strides, Thermal, Tuning,
 };
 
 use super::{
@@ -24,6 +24,7 @@ use super::{
     outputs::{follow_the_output, follow_the_outputs_refusal},
     print::follow_the_print,
     spool::{choose, follow_the_spool, follow_the_spools},
+    strides::{follow_the_stride, type_size},
     temperatures::{follow_the_sensors, follow_the_temperature},
 };
 use crate::{
@@ -32,7 +33,7 @@ use crate::{
     controls::Controls,
     link::Feed,
     pane::Pane,
-    parts::{slider::Handle, target_field::Entry},
+    parts::{number_field::Entry as NumberEntry, slider::Handle, target_field::Entry},
 };
 
 const PRINT_CANCEL: &str = "printer.print.cancel";
@@ -325,6 +326,93 @@ fn a_jog_and_an_extrusion_send_what_their_step_says() {
 
         assert_eq!(said.len(), 2, "{said:?}");
         assert!(said[0].contains(line), "{said:?}");
+    }
+}
+
+fn with_a_long_extrusion() -> Value {
+    let mut status = idle();
+
+    status["configfile"] = json!({"settings": {"extruder": {"max_extrude_only_distance": 150}}});
+    status
+}
+
+#[test]
+fn any_step_and_length_can_be_typed_and_moves_nothing_until_it_is_pressed() {
+    let bench = Bench::with(with_a_long_extrusion());
+    let controls = Controls::new(bench.link);
+
+    for (strides, typed, line) in [
+        (Strides::along(Axis::X), "7,5", "G1 X7.5 F6000"),
+        (Strides::of_the_z_offset(), "0.02", "Z_ADJUST=0.02"),
+        (Strides::of_filament(), "120", "G1 E120 F300"),
+    ] {
+        let chosen = RwSignal::new(ChosenStride::usual(strides.clone()));
+        let stride = follow_the_stride(strides, chosen);
+
+        type_size(bench.link, chosen, typed.to_owned());
+
+        assert_eq!(chosen.read_untracked().problem(), None);
+        assert_eq!(bench.answer_everything(), []);
+
+        controls.press(&stride.get_untracked().forth.action, RwSignal::new(None));
+
+        let sent = bench.answer_everything();
+
+        assert!(scripts(&sent)[0].contains(line), "{sent:?}");
+    }
+}
+
+#[test]
+fn a_size_that_does_not_fit_is_told_in_words_and_sends_nothing() {
+    let bench = Bench::with(with_a_long_extrusion());
+
+    for (strides, typed, words) in [
+        (Strides::along(Axis::X), "ten", "Not a number"),
+        (Strides::along(Axis::X), "236", "At most 235 mm"),
+        (Strides::of_the_z_offset(), "2", "At most 1 mm"),
+        (Strides::of_filament(), "151", "At most 150 mm"),
+    ] {
+        let chosen = RwSignal::new(ChosenStride::usual(strides));
+
+        type_size(bench.link, chosen, typed.to_owned());
+
+        assert_eq!(chosen.read_untracked().problem(), Some(words));
+        assert_eq!(bench.answer_everything(), []);
+    }
+}
+
+#[test]
+fn a_typed_speed_is_sent_once_it_is_entered_and_only_if_it_fits() {
+    let bench = Bench::with(status());
+    let link = bench.link;
+    let dial = follow_the_dial(link, Tuning::Speed);
+
+    let entry = NumberEntry::new(
+        Signal::derive(move || dial.get().value),
+        Signal::derive(move || dial.get().scale),
+        Callback::new(move |percent| {
+            link.press(&Tuning::Speed.set_to(percent));
+        }),
+    );
+
+    for (typed, line) in [("87", "M220 S87"), ("87,5", "M220 S87.5")] {
+        entry.take(typed.to_owned());
+
+        assert_eq!(bench.answer_everything(), []);
+
+        entry.settle();
+        entry.settle();
+
+        assert_eq!(scripts(&bench.answer_everything()), [line]);
+    }
+
+    for typed in ["fast", "9000"] {
+        entry.take(typed.to_owned());
+        entry.settle();
+
+        assert!(entry.problem().is_some());
+        assert_eq!(entry.shown(), typed);
+        assert_eq!(bench.answer_everything(), []);
     }
 }
 
