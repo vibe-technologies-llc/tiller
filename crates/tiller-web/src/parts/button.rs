@@ -45,7 +45,7 @@ pub fn ignore_a_held_key(event: &KeyboardEvent) {
 pub fn Button(
     #[prop(into)] label: Signal<String>,
     #[prop(optional, into)] look: Signal<Look>,
-    #[prop(default = None, into)] icon: Option<Icon>,
+    #[prop(optional, into)] icon: Signal<Option<Icon>>,
     #[prop(default = None, into)] glow: Option<[u8; 3]>,
     #[prop(optional, into)] expanded: Signal<Option<bool>>,
     #[prop(optional, into)] spoken: Signal<Option<String>>,
@@ -86,7 +86,7 @@ pub fn Button(
                         on:keydown=move |event| ignore_a_held_key(&event)
                         on:click=press
                     >
-                        {icon.map(|icon| view! { <Glyph icon /> })}
+                        {move || icon.get().map(|icon| view! { <Glyph icon /> })}
                         {glow.map(|glow| view! { <Glow glow=Some(glow) /> })}
                         <span>{label}</span>
                         {move || {

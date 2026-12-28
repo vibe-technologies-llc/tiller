@@ -15,10 +15,12 @@ mod overview;
 mod pages;
 mod pane;
 pub mod parts;
+mod print_bar;
 mod routes;
 #[cfg(debug_assertions)]
 mod showcase;
 mod stop_key;
+mod wash;
 
 use leptos::mount::mount_to_body;
 use wasm_bindgen::prelude::wasm_bindgen;

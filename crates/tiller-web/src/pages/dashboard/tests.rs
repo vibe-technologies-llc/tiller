@@ -40,6 +40,7 @@ use crate::{
         target_field::Entry,
     },
     routes::Router,
+    wash::PrintColour,
 };
 
 const PRINT_CANCEL: &str = "printer.print.cancel";
@@ -971,6 +972,7 @@ fn drawn_with_a_print<View: IntoView>(view: impl FnOnce() -> View) -> String {
     provide_context(Router::that_stays_at_home());
     provide_context(ViewerDesk::new(bench.link));
     provide_context(Controls::new(bench.link));
+    provide_context(PrintColour::new());
 
     view().into_view().to_html()
 }
@@ -1000,6 +1002,7 @@ fn drawn_leading(bench: &Bench) -> String {
     provide_context(Router::that_stays_at_home());
     provide_context(ViewerDesk::new(bench.link));
     provide_context(Controls::new(bench.link));
+    provide_context(PrintColour::new());
 
     view! { <LeadingPrint /> }.to_html()
 }

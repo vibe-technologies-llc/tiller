@@ -18,8 +18,10 @@ use crate::{
         dialog::{LAYER_ID, OpenDialogs, PAGE_ID},
         toast::{ToastPile, Toasts},
     },
+    print_bar::PrintBar,
     routes::{Route, Router},
     stop_key::listen_for_the_stop_key,
+    wash::PrintColour,
 };
 
 #[component]
@@ -65,6 +67,10 @@ pub fn App() -> impl IntoView {
     provide_context(controls);
     provide_context(Desk::default());
 
+    let colour = PrintColour::new();
+
+    provide_context(colour);
+
     let hostname = link.follow(Feed::Printer, |session| {
         session.hostname().map(str::to_owned)
     });
@@ -96,11 +102,15 @@ pub fn App() -> impl IntoView {
     let show_login = Memo::new(move |_| asks_for_a_login.get() && shown.get() != Route::Printers);
     let shows_the_page =
         Memo::new(move |_| !show_login.get() || editor.read(|editor| editor.leaving().is_some()));
+    let route = Signal::derive(move || router.route());
+    let wash = colour.follow(link, appearance, route);
 
     view! {
         <div
             class="shell"
-            style=move || appearance.css() + &uncovered.get().map_or_default(Uncovered::css)
+            style=move || {
+                appearance.css() + &wash.get() + &uncovered.get().map_or_default(Uncovered::css)
+            }
             data-low=move || uncovered.get().is_some_and(Uncovered::is_low)
         >
             <Header printer_name />
@@ -123,6 +133,9 @@ pub fn App() -> impl IntoView {
                         {move || shows_the_page.get().then(|| content(shown.get()))}
                     </div>
                 </main>
+                <Show when=move || !show_login.get()>
+                    <PrintBar route />
+                </Show>
             </div>
             <Confirmation />
             <div id=LAYER_ID></div>

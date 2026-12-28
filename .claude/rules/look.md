@@ -18,8 +18,11 @@ standing preference.
 - Depth is `ground`, `panel`, `raised`, `hover`, each a step lighter. A card is a `Sheet` in the desktop app and `.card` on
   the website: panel, a radius of 16 and no outline. Buttons are pills, fills without a border, and only what is typed into has a rim. Ready sizes are pills too, each with a
   faint outline. Lists have no frame: rows with a radius of 10 to 12 and a large picture.
-- **The one gradient is the wash**: the main colour of the printed file's picture (`raster::main_colour`), fading into the ground from the top of the page and along the print at its foot. `Wash` of `tiller-theme`
-  darkens or lightens it until every ink reads at 4.5:1 on it. No picture or one without a colour, no wash. Only the desktop app draws it so far.
+- **The one gradient is the wash**: the main colour of the printed file's picture (`main_colour` of `tiller-theme`, told the order of the
+  channels), fading into the ground from the top of the page and along the print at its foot. `Wash` darkens or lightens it until the ink of
+  text, muted text and heat reads at 4.5:1 on it. The website asks for `Wash::under_links`, which holds the accent and `danger` to that too,
+  since it draws links and refusals straight on the page, so its wash is at times a step fainter than the desktop app's. No picture or one
+  without a colour, no wash. The phone apps draw none.
 - **Shadows are for what floats**: the window, menus, toasts, what is dragged and the place for a drop. The website has `--shadow` for it.
 - **An icon and its word are centred by what is seen**, since the box of a line leaves room for descenders: the desktop app lifts the label with `lifted_beside_an_icon`, `tiller.css` pads it below.
 - **What is selected is lighter, not blue** (`Palette::lifted`, `--lifted`): a segment, a tab, a page in the navigation, whose icon alone takes the accent. On a light panel nothing is lighter, so there it is `hover`: `lifted` is only for a choice in a darker track.
@@ -30,8 +33,7 @@ standing preference.
   fingerprints and fields for G-code (`.code-text` on the website). Both are in `assets/fonts` with their licences.
   Inter's figures have different widths. Where a number ticks or stands in a column, `EvenFigures` in the desktop app and
   `font-variant-numeric` in `tiller.css` (`.figures`) even them. Not everywhere, since `tnum` widens the hyphen too.
-- **The website still differs** in the shell and the dashboard: no wash, no print at the foot of every page (the header
-  still says what prints), cards of its own inside the dashboard, a print moved from the top being a card with a panel,
+- **The website still differs** on the dashboard: cards of its own inside it, a print moved from the top being a card with a panel,
   and a drag that does not say what letting go does. The roadmap has these.
 - **A theme is a TOML file** naming a scheme and the tokens of `Palette`. A new token goes into every
   built-in theme, and older files without it keep loading with a value derived from the ones they have.

@@ -100,7 +100,7 @@ pub fn ActionButton(
     #[prop(optional, into)] label: Option<Signal<String>>,
     #[prop(optional, into)] spoken: Signal<Option<String>>,
     #[prop(optional, into)] look: Signal<Look>,
-    #[prop(default = None, into)] icon: Option<Icon>,
+    #[prop(optional, into)] icon: Signal<Option<Icon>>,
     #[prop(optional, into)] held_back: Signal<Option<String>>,
     #[prop(optional)] sent: Option<RwSignal<Option<Sent>>>,
 ) -> impl IntoView {

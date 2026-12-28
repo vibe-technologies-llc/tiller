@@ -12,11 +12,11 @@ use crate::{
         card::Card,
         empty::Empty,
         icon::{Glyph, Icon},
-        picture::Picture,
         progress::ProgressFigure,
         toned,
     },
     routes::Router,
+    wash::PrintPicture,
 };
 
 const PICTURE_SIDE: u32 = 196;
@@ -139,7 +139,7 @@ fn Print(card: Memo<Option<JobCard>>) -> impl IntoView {
         <div class="print-room">
             <div class="print" data-old=is_old data-ended=move || !is_running.get()>
                 <div class="print-picture">
-                    <Picture path=picture />
+                    <PrintPicture path=picture />
                 </div>
                 <div class="print-head">
                     <div class="print-about">

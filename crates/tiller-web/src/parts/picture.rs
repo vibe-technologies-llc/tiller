@@ -1,6 +1,8 @@
-use leptos::prelude::*;
+use leptos::{ev::Event, prelude::*};
 use tiller_client::{Session, Ticket, with_token};
 use tiller_protocol::Secret;
+use wasm_bindgen::JsCast as _;
+use web_sys::HtmlImageElement;
 
 use super::icon::{Glyph, Icon};
 use crate::link::{Feed, Link, expect_link};
@@ -81,7 +83,10 @@ impl Request {
 }
 
 #[component]
-pub fn Picture(#[prop(into)] path: Signal<Option<String>>) -> impl IntoView {
+pub fn Picture(
+    #[prop(into)] path: Signal<Option<String>>,
+    #[prop(optional)] on_shown: Option<Callback<HtmlImageElement>>,
+) -> impl IntoView {
     let link = expect_link();
     let is_old = link.is_old();
     let missing = RwSignal::new(None::<String>);
@@ -119,9 +124,20 @@ pub fn Picture(#[prop(into)] path: Signal<Option<String>>) -> impl IntoView {
         }
     };
 
+    let shown = move |event: Event| {
+        let picture = event
+            .target()
+            .and_then(|target| target.dyn_into::<HtmlImageElement>().ok());
+
+        if let (Some(on_shown), Some(picture)) = (on_shown, picture) {
+            on_shown.run(picture);
+        }
+    };
+
     let picture = move || {
         if is_there.get() {
-            view! { <img src=address alt="" decoding="async" on:error=miss /> }.into_any()
+            view! { <img src=address alt="" decoding="async" on:load=shown on:error=miss /> }
+                .into_any()
         } else {
             view! { <Glyph icon=Icon::Viewer /> }.into_any()
         }

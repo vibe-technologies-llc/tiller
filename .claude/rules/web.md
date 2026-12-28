@@ -108,6 +108,12 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
 
 # Pages and tests
 
+- **The print is at the foot of every other page** (`print_bar.rs`) while it can be ended (`JobCard::can_end`), as in the desktop app: across
+  the window below the navigation and the page, on a phone above the navigation's bar, and away under a low keyboard with it. The header says
+  nothing of the print. It is not on All printers, nor on `/parts`.
+- **The wash is one custom property, `--wash`, on `.shell`** (`wash.rs`). Its colour is read from an `<img>` of the printed file that is shown
+  anyway (`PrintPicture`), drawn small into a canvas, never from a second fetch, and is remembered for that file. So a page loaded anew
+  after a print has ended has no wash until the dashboard showed the picture. A picture of another origin gives no pixels and no wash.
 - **The print leads the dashboard** (`LeadingPrint`) while it is the first card of the first column: bare, over both columns,
   with a strip from 800 px of its own width and stacked below that. Anywhere else it is `PrintCard`. The page has no title
   in sight, and "Arrange" is at its end.

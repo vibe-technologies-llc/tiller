@@ -7,11 +7,11 @@ use gpui::{
 use tiller_client::{LARGEST_PICTURE, Phase, Session, with_token};
 use tiller_link::{Errand, Fetch, Wanted};
 use tiller_protocol::calls::access::GetOneShotToken;
-use tiller_theme::Colour;
+use tiller_theme::{Channels, Colour, main_colour};
 
 use crate::{
     connection::{Connection, Feed, Heard},
-    raster::{decoded, main_colour},
+    raster::decoded,
     ui::{
         parts::icon::{Glyph, Icon},
         skin::Skin,
@@ -201,7 +201,7 @@ impl Picture {
     fn show(&mut self, image: Option<Arc<RenderImage>>, cx: &mut Context<Self>) {
         self.tint = image
             .as_ref()
-            .and_then(|image| main_colour(image.as_bytes(0)?));
+            .and_then(|image| main_colour(image.as_bytes(0)?, Channels::Bgra));
 
         if let Some(image) = std::mem::replace(&mut self.shown, image) {
             cx.drop_image(image, None);

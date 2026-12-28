@@ -1,12 +1,11 @@
 use leptos::prelude::*;
-use tiller_client::{Action, Place, STOP_KEY, ShownJob, Topic};
+use tiller_client::{Action, Place, STOP_KEY, Topic};
 
 use crate::{
     browser::hostname,
     link::{Feed, expect_link},
     parts::{
         icon::{Glyph, Icon},
-        progress::ProgressFigure,
         toned,
     },
 };
@@ -43,7 +42,6 @@ pub fn Header(printer_name: Signal<String>) -> impl IntoView {
                 </a>
                 <WayHere />
             </div>
-            <JobReadout />
             <ul class="header-heaters" aria-label="Temperatures">
                 <For each=move || heaters.get() key=Clone::clone let((object, name))>
                     <HeaterReadout object name />
@@ -117,41 +115,6 @@ fn EmergencyStop() -> impl IntoView {
 }
 
 #[component]
-fn JobReadout() -> impl IntoView {
-    let link = expect_link();
-    let job = link.follow(Feed::Printer, ShownJob::of);
-    let has_a_job = Memo::new(move |_| job.read().is_some());
-
-    let read = move |look: fn(&ShownJob) -> String| {
-        move || job.with(|job| job.as_ref().map_or_default(look))
-    };
-    let left = move || {
-        let left = job.with(|job| job.as_ref()?.left.clone())?;
-
-        Some(view! {
-            <span class="number">{left}</span>
-            " left"
-        })
-    };
-    let fraction =
-        Signal::derive(move || job.with(|job| job.as_ref().map_or(0.0, |job| job.progress)));
-
-    view! {
-        <div class="header-job">
-            <Show when=move || has_a_job.get()>
-                <p class="job-name">{read(|job| job.name.clone())}</p>
-                <p class="job-left">{left}</p>
-                <ProgressFigure
-                    label="Print"
-                    fraction
-                    shown=Signal::derive(read(|job| job.share.clone()))
-                />
-            </Show>
-        </div>
-    }
-}
-
-#[component]
 fn HeaterReadout(object: String, name: String) -> impl IntoView {
     let link = expect_link();
     let feed = Feed::Object(object.clone());
@@ -181,27 +144,5 @@ fn HeaterReadout(object: String, name: String) -> impl IntoView {
                 {target}
             </span>
         </li>
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::*;
-    use crate::bench::{Bench, assert_tells_the_share_as_a_figure};
-
-    #[test]
-    fn the_header_tells_the_progress_of_a_print_as_a_figure_and_draws_no_bar() {
-        let bench = Bench::with(json!({
-            "print_stats": {"filename": "benchy.gcode", "state": "printing"},
-            "virtual_sdcard": {"progress": 0.25}
-        }));
-
-        provide_context(bench.link);
-
-        let html = view! { <JobReadout /> }.to_html();
-
-        assert_tells_the_share_as_a_figure(&html);
     }
 }

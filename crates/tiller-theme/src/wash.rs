@@ -11,10 +11,24 @@ const WHITE: Colour = Colour::hex(0x00ff_ffff);
 pub struct Wash {
     ground: Colour,
     is_dark: bool,
-    read_on_it: [Colour; 3],
+    read_on_it: [Colour; 5],
 }
 
 impl Wash {
+    #[must_use]
+    pub fn under_links(palette: &Palette) -> Self {
+        Self {
+            read_on_it: [
+                palette.text,
+                palette.muted,
+                palette.heat,
+                palette.accent,
+                palette.danger,
+            ],
+            ..Self::from(palette)
+        }
+    }
+
     #[must_use]
     pub fn of(self, tint: Colour) -> Colour {
         let lift = if self.is_dark {
@@ -50,7 +64,13 @@ impl From<&Palette> for Wash {
         Self {
             ground: palette.ground,
             is_dark: palette.text.contrast(WHITE) < palette.ground.contrast(WHITE),
-            read_on_it: [palette.text, palette.muted, palette.heat],
+            read_on_it: [
+                palette.text,
+                palette.muted,
+                palette.heat,
+                palette.text,
+                palette.text,
+            ],
         }
     }
 }
@@ -83,6 +103,41 @@ mod tests {
                     assert!(ink.contrast(washed) >= LEAST_CONTRAST, "{}", theme.name);
                 }
             }
+        }
+    }
+
+    #[test]
+    fn under_links_the_accent_and_danger_can_be_read_over_the_wash_too() {
+        for built_in in BUILT_IN {
+            let theme = built_in.theme();
+            let palette = theme.palette;
+
+            let wash = Wash::under_links(&palette);
+
+            for tint in PICTURES.map(Colour::hex) {
+                let washed = wash.of(tint);
+
+                for ink in [
+                    palette.text,
+                    palette.muted,
+                    palette.heat,
+                    palette.accent,
+                    palette.danger,
+                ] {
+                    assert!(
+                        washed == palette.ground || ink.contrast(washed) >= LEAST_CONTRAST,
+                        "{}",
+                        theme.name
+                    );
+                }
+            }
+
+            assert_ne!(
+                wash.of(Colour::hex(0xff_8a00)),
+                palette.ground,
+                "{}",
+                theme.name
+            );
         }
     }
 

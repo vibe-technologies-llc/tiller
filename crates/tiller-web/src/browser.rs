@@ -45,8 +45,8 @@ use std::time::Duration;
 use leptos::prelude::*;
 use wasm_bindgen::{JsCast as _, closure::Closure};
 use web_sys::{
-    Element, HtmlAnchorElement, HtmlDocument, HtmlElement, HtmlTextAreaElement, ResizeObserver,
-    js_sys::Math,
+    CanvasRenderingContext2d, Element, HtmlAnchorElement, HtmlCanvasElement, HtmlDocument,
+    HtmlElement, HtmlImageElement, HtmlTextAreaElement, ResizeObserver, js_sys::Math,
 };
 
 pub use self::{
@@ -75,6 +75,7 @@ pub use self::{
 pub use self::{errand::at_once, post::Answered};
 
 const SECOND: Duration = Duration::from_secs(1);
+const SIDE_READ: u32 = 64;
 
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 pub fn roll() -> u32 {
@@ -155,6 +156,32 @@ pub fn socket_url(path: &str) -> String {
     let scheme = if is_protected() { "wss" } else { "ws" };
 
     format!("{scheme}://{}{path}", host())
+}
+
+pub fn pixels_of(picture: &HtmlImageElement) -> Option<Vec<u8>> {
+    let canvas = document()
+        .create_element("canvas")
+        .ok()?
+        .dyn_into::<HtmlCanvasElement>()
+        .ok()?;
+
+    canvas.set_width(SIDE_READ);
+    canvas.set_height(SIDE_READ);
+
+    let paper = canvas
+        .get_context("2d")
+        .ok()??
+        .dyn_into::<CanvasRenderingContext2d>()
+        .ok()?;
+    let side = f64::from(SIDE_READ);
+
+    paper
+        .draw_image_with_html_image_element_and_dw_and_dh(picture, 0.0, 0.0, side, side)
+        .ok()?;
+
+    let read = paper.get_image_data(0.0, 0.0, side, side).ok()?;
+
+    Some(read.data().0)
 }
 
 pub fn every_second() -> ReadSignal<u32> {

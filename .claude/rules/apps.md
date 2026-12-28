@@ -79,8 +79,10 @@ browser has every control someone in the native app has.
   answer was asked for by a press on a card still there, and `forget_the_code` lets it go; every way of closing its dialog
   calls it, and neither it nor a token is printed by `Debug` or kept anywhere. `tillerd` tells of no change to the
   receivers, so the list is read on opening the card and after a change of our own. Only removing asks.
-- **`ShownJob` is what a header, or the desktop app's bar at the foot, says of the print.** While it is under way a time left nobody knows is a dash, which keeps
+- **`ShownJob` is what a tile of All printers, or a phone app, says of a print in a line.** While it is under way a time left nobody knows is a dash, which keeps
   its room; once the printer is out of reach or in trouble nothing is said of it.
+- **The desktop app and the website keep the print at the foot of every other page** while it can be ended (`JobCard::can_end`): picture, name,
+  state, the next deed and cancelling, time left and share. It leads to the dashboard, and their headers say nothing of the print.
 - **Shift+Esc stops the printer in every app with a keyboard**, `STOP_KEY` in words: from any field, over any dialog, which
   stays open.
 - Keyboard reach and visible focus on everything; no meaning by colour alone.

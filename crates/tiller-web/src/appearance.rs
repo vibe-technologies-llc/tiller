@@ -51,6 +51,10 @@ impl Appearance {
         self.theme.read().css_variables()
     }
 
+    pub fn theme(self) -> Theme {
+        self.theme.get()
+    }
+
     pub fn choose(self, choice: ThemeChoice) {
         let mut look = self.look.get_untracked();
 

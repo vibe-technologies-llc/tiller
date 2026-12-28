@@ -123,14 +123,15 @@ impl Bench {
                 }
 
                 "printer.objects.subscribe" => json!({"eventtime": 1.0, "status": self.status}),
-                "server.files.metadata" => json!({"filename": "benchy.gcode"}),
                 "server.temperature_store" => json!({}),
                 "server.gcode_store" => json!({"gcode_store": []}),
-                method => self
-                    .answers
-                    .get(method)
-                    .cloned()
-                    .unwrap_or_else(|| json!("ok")),
+                method => self.answers.get(method).cloned().unwrap_or_else(|| {
+                    if method == "server.files.metadata" {
+                        json!({"filename": "benchy.gcode"})
+                    } else {
+                        json!("ok")
+                    }
+                }),
             };
 
             asked.push((request.method.clone(), sent["params"].clone()));
