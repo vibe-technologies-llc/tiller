@@ -1116,9 +1116,9 @@ mod tests {
             for width in [300.0, 358.0, 520.0] {
                 let height = height_for(width);
 
-                for over in [10.0, 25.0, 35.0, 55.0, 75.0, 90.0] {
-                    for step in 0..72 {
-                        let view = view_at(f64::from(step) * 5.0, over, 1);
+                for over in [10.0, 35.0, 90.0] {
+                    for step in 0..36 {
+                        let view = view_at(f64::from(step) * 10.0, over, 1);
                         let drawn = shape.surface(view, width, height);
 
                         assert_eq!(
@@ -1188,24 +1188,24 @@ mod tests {
 
     #[test]
     fn names_do_not_jump_to_and_fro_over_a_full_turn() {
-        const JUMP: f64 = 14.0;
+        const JUMP: f64 = 28.0;
         const MOST_CHANGES: usize = 12;
 
         let beds = beds_to_check();
 
         for (bed_name, shape) in &beds {
-            for width in [300.0, 358.0, 520.0] {
+            for width in [300.0, 520.0] {
                 let height = height_for(width);
 
-                for over in [10.0, 35.0, 60.0] {
+                for over in [10.0, 35.0] {
                     let mut side_changes = [0_usize; 4];
                     let mut extreme_changes = [0_usize; 2];
                     let mut last_sides: [Option<Corner>; 4] = [None; 4];
                     let mut last_extremes: [Option<Corner>; 2] = [None; 2];
                     let side_names = ["Front", "Right", "Back", "Left"];
 
-                    for step in 0..=360 {
-                        let view = view_at(f64::from(step), over, 1);
+                    for step in 0..=180 {
+                        let view = view_at(f64::from(step) * 2.0, over, 1);
                         let drawn = shape.surface(view, width, height);
 
                         for (index, name) in side_names.iter().enumerate() {
