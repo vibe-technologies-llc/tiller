@@ -723,3 +723,194 @@ fn a_new_link_reads_the_lights_anew() {
             .any(|scene| scene.name == "Kept")
     });
 }
+
+fn knob_of(draft: &ShownLightsDraft, key: PrinterLightsKey) -> ShownLightKnob {
+    let settings = draft
+        .first
+        .iter()
+        .chain(draft.groups.iter().flat_map(|group| &group.settings));
+
+    settings
+        .filter(|setting| setting.key == key)
+        .map(|setting| setting.knob.clone())
+        .next()
+        .unwrap()
+}
+
+#[test]
+fn every_setting_of_a_part_is_edited_by_its_key_and_a_part_is_removed() {
+    let bench = Bench::start();
+    let phone = with_the_strip_on(&bench);
+    let printer = &phone.printer;
+
+    open_the_strip(printer);
+    edit(printer, PrinterLightsEdit::Add);
+    put(printer, PrinterLightsKey::PartLast, 2.0);
+    put(printer, PrinterLightsKey::PartBrightness, 25.0);
+    edit(
+        printer,
+        PrinterLightsEdit::Turn {
+            key: PrinterLightsKey::PartReversed,
+            is_on: true,
+        },
+    );
+    edit(
+        printer,
+        PrinterLightsEdit::Choose {
+            key: PrinterLightsKey::PartShows,
+            at: 2,
+        },
+    );
+    edit(
+        printer,
+        PrinterLightsEdit::Tinted {
+            key: PrinterLightsKey::Background,
+            tint: PrinterTint::Blue,
+        },
+    );
+
+    let edited = draft(printer);
+
+    assert!((number_of(&edited, PrinterLightsKey::PartLast) - 2.0).abs() < 0.1);
+    assert!((number_of(&edited, PrinterLightsKey::PartBrightness) - 25.0).abs() < 0.1);
+    assert_eq!(
+        knob_of(&edited, PrinterLightsKey::PartReversed),
+        ShownLightKnob::Switch { is_on: true }
+    );
+    assert!(matches!(
+        knob_of(&edited, PrinterLightsKey::PartShows),
+        ShownLightKnob::Choice { chosen: 2, .. }
+    ));
+    assert!(matches!(
+        knob_of(&edited, PrinterLightsKey::Background),
+        ShownLightKnob::Colour {
+            red: 0,
+            green: 0,
+            blue: 255,
+            ..
+        }
+    ));
+    assert_eq!(edited.pictures.len(), 1);
+    assert!(edited.pictures[0].picture.is_some());
+
+    let items = edited.items.unwrap();
+
+    assert_eq!(items.rows.len(), 1);
+    assert!(items.remove.is_some());
+
+    edit(printer, PrinterLightsEdit::Remove);
+
+    assert_eq!(draft(printer).items.unwrap().rows.len(), 0);
+    assert!(!draft(printer).is_changed);
+}
+
+#[test]
+fn a_scene_is_changed() {
+    let mut bench = Bench::start();
+
+    bench.server_leaves();
+    bench.keep_lights(&json!({
+        "strips": {STRIP: {"is_used": true}},
+        "scenes": [{"name": "Kept", "looks": []}]
+    }));
+    bench.server_returns();
+
+    let phone = reads_the_strip(&bench);
+    let printer = &phone.printer;
+
+    phone.sees_in_time(&bench, "the scene", |printer| {
+        !lights(printer).scenes.rows.is_empty()
+    });
+
+    let scene = lights(printer).scenes.rows.remove(0);
+
+    printer.open_lights(scene.subject);
+    edit(
+        printer,
+        PrinterLightsEdit::Turn {
+            key: PrinterLightsKey::InTheScene,
+            is_on: true,
+        },
+    );
+    edit(
+        printer,
+        PrinterLightsEdit::Choose {
+            key: PrinterLightsKey::Shows,
+            at: 1,
+        },
+    );
+    edit(
+        printer,
+        PrinterLightsEdit::Tinted {
+            key: PrinterLightsKey::Colour,
+            tint: PrinterTint::Green,
+        },
+    );
+    press(printer, &draft(printer).keep);
+    phone.sees_in_time(&bench, "the scene kept", |printer| {
+        lights(printer).draft.is_none() && lights(printer).scenes.rows[0].glow.is_some()
+    });
+
+    let quick = printer.dashboard().quick_lights.unwrap();
+
+    press(printer, &quick.scenes[0].show);
+    bench.until("the changed scene on the lights", || {
+        shines(&bench, [0.0, 1.0, 0.0, 0.0])
+    });
+}
+
+#[test]
+fn a_strip_is_put_out_and_brought_back_from_the_dashboard() {
+    let bench = Bench::start();
+    let phone = with_the_strip_on(&bench);
+    let printer = &phone.printer;
+
+    assert_eq!(
+        lights(printer).lasts,
+        "A colour or a scene stays until you let the strip follow the print again, or the next print begins."
+    );
+    assert_ne!(lights(printer).now, "");
+
+    press(printer, &the_strip(printer).targets[0].dark);
+    bench.until("dark", || shines(&bench, [0.0; 4]));
+    phone.sees_in_time(&bench, "the way back on the dashboard", |printer| {
+        printer.dashboard().quick_lights.unwrap().strips[0]
+            .follow
+            .is_some()
+    });
+
+    assert!(
+        the_strip(printer)
+            .says
+            .starts_with("Shows what somebody chose")
+    );
+    assert_ne!(the_strip(printer).picture.unwrap().words, "");
+
+    let quick = printer.dashboard().quick_lights.unwrap();
+
+    press(printer, quick.strips[0].follow.as_ref().unwrap());
+    phone.sees_in_time(&bench, "the print followed", |printer| {
+        the_strip(printer).says == "Follows the print."
+    });
+}
+
+#[test]
+fn leaving_the_draft_ends_its_preview_and_the_page_is_told() {
+    let bench = Bench::start();
+    let phone = reads_the_strip(&bench);
+    let printer = &phone.printer;
+
+    previewing_red(&phone, &bench);
+    while phone.heard.try_recv().is_ok() {}
+
+    printer.close_lights();
+    phone.hears_of(PrinterArea::Lights);
+    bench.until("the lights as before", || shines(&bench, [0.0; 4]));
+
+    assert_eq!(lights(printer).draft, None);
+
+    printer.read_lights_again();
+
+    assert_eq!(lights(printer).blank, None);
+    assert_eq!(the_strip(printer).id, STRIP);
+}
