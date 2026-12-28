@@ -53,8 +53,10 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 
 ## The apps
 
-- **[M] A drag on the website says what letting go does.** In the desktop app a thing in hand carries words for where it is held (`DropWords`, `ui/in_hand.rs`), and the places that take it are
-  marked. The website moves and drops the same things without a word. **Done when** files, the queue, tabs of places and files from outside say the same in both.
+- **[S] A file dropped on Files in the desktop app's navigation.** Held there, a file from another program is told "Upload to G-codes", but letting go at once takes nothing; only holding until
+  the page opens and dropping there does. On the website it uploads. **Done when** the desktop app uploads it too, with a test in `ui/shell/tests/dropping.rs`.
+- **[S] A real drop on the website.** A driven Firefox tells no `drop`, so drops were made as events sent to the elements. **Done when**, with the owner present, a file from a file manager and a row
+  of the files were dropped on a folder, on the page and on Queue in Firefox and in Chrome, and nothing was left behind by a drag that ended outside the window.
 - **[S] The website's editor inside a middling window.** With a file open in the editor the page scrolls sideways, by 287 px in a window of 700 px and by 57 px in one of 1050 px.
   At 390 px it fits. **Done when** the page scrolls sideways at no width from 320 px up, only the code within its field.
 - **[S] A camera's card in the UI lab that waits.** Once in many captures of the website a camera's card said "The picture does not come" where it otherwise says "Getting the picture".
@@ -165,14 +167,16 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 
 ## Host and safety
 
-- **[M] Home and away on the phones.** `tiller-link` keeps both addresses, changes over and renews, and
-  `tiller-client` words it. The phones' boundary takes one address and no pass: it needs both, `PassNews`, a landing by
-  the app's own link instead of a loopback port, and the system's word that the network changed. **Done when** a simulated printer is
-  followed from home over the pretend Access and back on both phones.
+- **[M] Home and away in the Android app.** The boundary takes both addresses and the pass, signs in through the app's own link, tells news of the pass and gives the headers for the app's own requests
+  (`mobile.md`), but the app passes neither. Open: the address outside, offered and typed; the pass in the secret store; `PrinterCloudflareSignIn` with the browser and an intent for the link; `headers_for_url`
+  on every request of `Pictures` and `Transfers`, not followed to another host; `network_changed` from the system; the words of `ShownStanding`. **Done when** in the emulator a simulated
+  printer is followed from home over the pretend Access and back, with a picture, a camera and a transfer on the way outside.
+- **[M] Home and away in the iOS app.** The same over the same boundary, in `ios/Core` as far as it goes. **Done when** the tests on Linux follow a simulated printer from home over the pretend Access and back,
+  with a picture and a transfer on the way outside, and `ios/build.sh` builds the app.
 - **[S] Cloudflare for real.** Only a pretend Access has been met, and its Managed OAuth is written from the documentation. Open:
   whether the assertion for an app's token carries `type` `app` and how long it lasts, since `tillerd` ends a connection
   with it; whether Cloudflare passes the bearer on; whether it says when the renewal ends; and how a policy that no longer lets somebody
-  in answers a renewal. **Done when**, with the owner present and their account, a printer is reached from outside through a tunnel in
+  in answers a renewal; and whether it registers a phone app's own link to come back to, or only loopback ones, as `CloudflareError::NotRegistered` words it. **Done when**, with the owner present and their account, a printer is reached from outside through a tunnel in
   a browser and in the desktop app, which stays signed in overnight, and `docs/remote.md` matches what the dashboard shows.
 - **[S] Signing in on a slow host.** Argon2 takes 19 MiB and two passes. **Done when** it has been timed on a Raspberry
   Pi 3 during a print.
