@@ -21,11 +21,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[S] Printer endpoints on a real Klipper.** Only the simulator has been tried. **Done when**, with the owner present,
   Mainsail and KlipperScreen run a print through `tillerd`, and
   "upload and print" prints from OrcaSlicer, PrusaSlicer and Cura.
-- **[S] What Klipper lacks, in Moonraker's own field.** Moonraker's `server.info` lists the sections Klipper has not loaded in
-  `missing_klippy_requirements`; ours says it only among the warnings (`printer_cfg.rs`). **Done when** `ServerInfo` has the field, filled from the same
-  look at Klipper's objects, and a client at `tillerd` reads what it would at Moonraker.
-- **[S] `GET /api/currentuser` for OctoPrint's clients.** Moonraker answers it like `/api/login`, and `octoprint_compat.rs` has no such route, so a client
-  that asks gets a 404. **Done when** it answers as Moonraker's does, with a test against its shape.
 
 - **[L] [deferred] Our own in place of Klipper.** Motion planning, heaters, the boards' protocol and G-code in Rust, behind
   the seam `.claude/rules/firmware.md` describes, so that a printer runs without Klipper. Deferred: nothing of it is begun, and no
