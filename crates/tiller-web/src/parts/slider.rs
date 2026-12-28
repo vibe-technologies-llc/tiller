@@ -217,6 +217,7 @@ fn TypedFigure(
         if let Some(field) = field.get() {
             let _the_browser_may_refuse = field.focus();
 
+            field.set_value(&figure.typed.get_untracked().unwrap_or_default());
             field.select();
         }
     });
