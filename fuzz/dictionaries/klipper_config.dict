@@ -11,6 +11,7 @@
 "printer.cfg"
 "tiller-purge.cfg"
 "tiller-timelapse.cfg"
+"tiller-pause.cfg"
 "KAMP_Settings.cfg"
 "out-of-reach.cfg"
 "[gcode_macro "

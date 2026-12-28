@@ -136,4 +136,4 @@ Add `--config "$HOME/printer_data/config/moonraker.conf"` for the configuration,
 
 Printing needs `[virtual_sdcard]`, `[pause_resume]` and `[display_status]` in `printer.cfg`. Mainsail's own `mainsail.cfg` has them. If one is
 missing, or Klipper prints out of another folder than the one your files are in, `tillerd` says so when you open an app. "Set up
-Klipper" on the Machine page adds what is missing.
+Klipper" on the Machine page adds what is missing. Without `mainsail.cfg` a pause leaves the nozzle on the part: [pausing.md](pausing.md).

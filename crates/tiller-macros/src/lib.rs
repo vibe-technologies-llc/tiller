@@ -10,7 +10,7 @@ pub use self::{
     error::ConfigFault,
     handover::{Area, MeasuredFile, PURGE_OBJECT, handover},
     klipper_config::{ConfigFolder, LoadedConfig, WholeConfig, is_magic, is_matched},
-    macro_file::{MacroFile, PURGE, TIMELAPSE},
+    macro_file::{MacroFile, PAUSE, PURGE, TIMELAPSE},
     setup::{
         Edit, MissingSection, Plan, SHIPPED, Shipped, Surroundings, name_of_the_copy,
         purge_as_installed, what_a_print_lacks,

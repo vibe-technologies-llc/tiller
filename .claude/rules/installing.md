@@ -42,6 +42,11 @@ Klipper's configuration is the owner's. `tillerd` says how it stands and, asked 
 - **A file with `needed_only_to` is optional**: offered with what it is for, never ticked beforehand, and its absence is no lack
   (`MacrosStanding::is_optional`). `tiller-timelapse.cfg` is one. It has no settings to keep, since `tillerd` hands over every
   value of it (`timelapse.md`), so a `variable_` changed by hand there makes an edited copy.
+- **`tiller-pause.cfg` is another optional one**, with settings that stay (`pause.md`). It has `known_by`, the macro only our file has: where `PAUSE`, `RESUME` or
+  `CANCEL_PRINT` is there without it, in a file or only loaded, that is the owner's, never an edited copy of ours. One alone is enough: its step is
+  there and `refused`, with the file and the names, and the standing is `AmongOthers`. No state of its own, since an older app could not read it.
+- **`needs_section` is what Klipper does not start without.** Putting the file in place chooses that section too, ticked or not, and says so; where
+  the section cannot be added, the file is refused.
 - **Both apps have the page for it** (`apps.md`, "Setting up Klipper").
 - **KAMP's settings go into the `variable_` lines of the installed file**, not into `tiller.toml`, which may be root's (`purge.md`
   says how the two relate). What has no counterpart, or lies outside our range, is said. KAMP's own files are left as they are.

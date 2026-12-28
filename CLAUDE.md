@@ -13,7 +13,7 @@ Tiller runs Klipper 3D printers. It replaces Moonraker and Mainsail with one Rus
   built and tested from Linux, and nobody has run it on an iPhone yet.
 - **The web app** is the same pages as a website, for any browser on any device, with nothing to
   install. `tillerd` serves it itself; there is no nginx.
-- **Macros** shipped for Klipper: adaptive purging, our own answer to KAMP, and those of the time-lapse.
+- **Macros** shipped for Klipper: adaptive purging, our own answer to KAMP, parking on pause and cancel, and those of the time-lapse.
 
 Every app speaks the Moonraker API, so it also works against a stock Moonraker.
 
@@ -48,6 +48,7 @@ Every app speaks the Moonraker API, so it also works against a stock Moonraker.
 | `fuzz/` | Targets for `cargo-fuzz`, a project of its own outside the workspace |
 | `xtask/` | `cargo xtask`: the checks, the web build and, behind a feature, the wasm bindings |
 | `docs/purging.md` | Adaptive purging, parking and meshing, for the printer's owner |
+| `docs/pausing.md` | Parking on pause and cancel, for the printer's owner |
 | `docs/remote.md` | Reaching a printer from outside through Cloudflare, for its owner |
 | `docs/notices.md` | Being told on a phone or on this computer when a print ends, for the printer's owner |
 | `docs/container.md` | `tillerd` in a container, and the way back to Moonraker, for the printer's owner |
@@ -152,6 +153,7 @@ Build output piles up as dependencies and code change: `cargo clean` now and the
 | `sensors.md` | Sensors beside Klipper: sources, the curve, when one is silent, what the history keeps of one |
 | `lights.md` | Addressable lights: the pictures, who wins, the bound on Klipper's pins, WLED, the page in the apps |
 | `purge.md` | Adaptive purging, parking and meshing: the macros, the numbers, what it must never do |
+| `pause.md` | Parking on pause and cancel: the macros, what is remembered between them, what they must never do |
 | `installing.md` | Putting the macros into Klipper's configuration: the two calls, versions, what is never written |
 | `apps.md` | What every app shares, and how they stay alike |
 | `web.md` | Leptos, the build, how it is served |

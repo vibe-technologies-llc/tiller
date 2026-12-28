@@ -8,6 +8,7 @@ mod klipper;
 mod meshing;
 mod numbers;
 mod parking;
+mod pausing;
 mod placement;
 mod printer;
 mod refusals;

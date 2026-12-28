@@ -2,9 +2,9 @@ use std::fmt::Write as _;
 
 use sha2::{Digest as _, Sha256};
 
-use super::settings::{Setting, Value, Values, purge_settings, variable_on};
+use super::settings::{Setting, Value, Values, pause_settings, purge_settings, variable_on};
 use crate::{
-    MacroFile, PURGE, TIMELAPSE,
+    MacroFile, PAUSE, PURGE, TIMELAPSE,
     klipper_config::{ConfigText, Item, Section, lines_of},
 };
 
@@ -13,14 +13,18 @@ pub struct Shipped {
     pub file: MacroFile,
     pub settings: fn() -> Vec<Setting>,
     pub needed_only_to: Option<&'static str>,
+    pub known_by: Option<&'static str>,
+    pub needs_section: Option<&'static str>,
     pub versions: &'static [&'static str],
 }
 
-pub const SHIPPED: [Shipped; 2] = [
+pub const SHIPPED: [Shipped; 3] = [
     Shipped {
         file: PURGE,
         settings: purge_settings,
         needed_only_to: None,
+        known_by: None,
+        needs_section: None,
         versions: &[
             "40ba7cb1d6818234ef10055b59c03c04e6d2b60148c8061c6b670dd128f11b62",
             "c879d36a54d796e1dab5553aae5461979ea55d2d63eb7060766c4ffeb910645d",
@@ -34,7 +38,20 @@ pub const SHIPPED: [Shipped; 2] = [
         file: TIMELAPSE,
         settings: Vec::new,
         needed_only_to: Some("park the nozzle for each picture of a time-lapse"),
+        known_by: None,
+        needs_section: None,
         versions: &["4df555d39dccec499bc6d73c0387fefb0d1bac82004b21154640d9820b3b6def"],
+    },
+    Shipped {
+        file: PAUSE,
+        settings: pause_settings,
+        needed_only_to: Some(
+            "lift the nozzle off a print that is paused or cancelled and park it, and to switch \
+             the heaters off on a cancel",
+        ),
+        known_by: Some("_TILLER_STEP_ASIDE"),
+        needs_section: Some("pause_resume"),
+        versions: &["23550f1d728ab859d52da71d43885f10253ea9d79d433fb120a08e8ed6312e27"],
     },
 ];
 
@@ -148,7 +165,7 @@ mod tests {
 
     #[test]
     fn a_copy_is_known_by_what_it_does_and_not_by_its_settings_or_line_endings() {
-        let [purge, _] = SHIPPED;
+        let [purge, ..] = SHIPPED;
         let set = purge
             .file
             .contents

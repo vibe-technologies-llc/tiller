@@ -13,6 +13,7 @@ const SET_UP: &str = "tiller.macros.set_up";
 const NOW: Duration = Duration::from_hours(499_475);
 const PURGE: &str = "tiller-purge.cfg";
 const TIMELAPSE: &str = "tiller-timelapse.cfg";
+const PAUSE: &str = "tiller-pause.cfg";
 
 struct Bench {
     session: Session,
@@ -595,4 +596,31 @@ fn what_is_copied_for_the_start_of_a_print_leaves_out_what_goes() {
 
     assert_eq!(StartLines::of(&bench.session).unwrap().copied, None);
     assert_eq!(bench.head().headline, "Klipper has all that tiller needs");
+}
+
+#[test]
+fn the_macros_of_a_pause_are_offered_unticked_and_say_why_where_somebody_has_their_own() {
+    let mut taken = told("bare");
+
+    taken["steps"][2]["refused"] = json!("mainsail.cfg has PAUSE");
+    taken["macros"][2]["state"] = json!("among_others");
+
+    let pause_in = |bench: &Bench| {
+        SetupTick::all(&bench.session)
+            .into_iter()
+            .find(|tick| tick.step.name == PAUSE)
+            .unwrap()
+    };
+    let row_in = |bench: &Bench| SetupRow::all(&bench.session).remove(2);
+
+    let (offered, taken) = (Bench::bare(), Bench::open(taken));
+
+    assert!(!pause_in(&offered).is_on);
+    assert_eq!(pause_in(&offered).refused, None);
+    assert_eq!(row_in(&offered).state, "Not installed");
+    assert_eq!(
+        pause_in(&taken).refused.as_deref(),
+        Some("Not possible: mainsail.cfg has PAUSE.")
+    );
+    assert_eq!(row_in(&taken).tone, Tone::Quiet);
 }

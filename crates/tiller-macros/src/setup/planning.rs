@@ -13,7 +13,7 @@ use super::{
     needed::NEEDED_SECTIONS,
     settings::{purge_settings, with_values},
     shipped::{Shipped, in_hex},
-    standing::{Standing, View, in_a_row},
+    standing::{Standing, View, beside_the_main_file, in_a_row},
     start_macro,
 };
 use crate::{
@@ -89,6 +89,7 @@ impl Plan {
         let mut steps = found.steps(folder, around);
 
         choose(&mut steps, chosen);
+        choose_what_they_need(&mut steps, around.shipped);
 
         let edits = found.edits(around, main_text, &steps);
 
@@ -155,11 +156,6 @@ impl<'v> Found<'v> {
     fn steps<F: ConfigFolder>(&self, folder: &F, around: &Surroundings<'_>) -> Vec<OfferedStep> {
         let main = around.main;
 
-        let of_the_macros = self
-            .standings
-            .iter()
-            .flat_map(|(shipped, standing)| steps_for(shipped, standing, &self.kamp, folder, main));
-
         let of_the_sections = NEEDED_SECTIONS
             .iter()
             .zip(&self.sections)
@@ -172,9 +168,20 @@ impl<'v> Found<'v> {
                     words: format!("Add [{}] to {main}.", needed.name),
                     ..offered(StepKind::AddSection, needed.name, refused)
                 }
-            });
+            })
+            .collect::<Vec<_>>();
 
-        of_the_macros.chain(of_the_sections).collect()
+        let of_the_macros = self.standings.iter().flat_map(|(shipped, standing)| {
+            let mut steps = steps_for(shipped, standing, &self.kamp, folder, main);
+
+            for step in &mut steps {
+                with_what_it_needs(step, shipped, &of_the_sections);
+            }
+
+            steps
+        });
+
+        of_the_macros.chain(of_the_sections.clone()).collect()
     }
 
     fn edits(
@@ -272,6 +279,16 @@ fn steps_for<F: ConfigFolder>(
     let name = shipped.name();
     let latest = shipped.latest();
 
+    if let Some(reason) = &standing.refused {
+        let path = beside_the_main_file(main, name);
+
+        return vec![OfferedStep {
+            words: with_its_use(shipped, format!("Write {path} and include it in {main}.")),
+            is_chosen: false,
+            ..offered(StepKind::PutInPlace, name, Some(reason.clone()))
+        }];
+    }
+
     let Some(path) = standing.path.as_deref() else {
         return Vec::new();
     };
@@ -358,6 +375,44 @@ fn with_its_use(shipped: &Shipped, words: String) -> String {
     match shipped.needed_only_to {
         None => words,
         Some(purpose) => format!("{words} Needed only to {purpose}."),
+    }
+}
+
+fn with_what_it_needs(step: &mut OfferedStep, shipped: &Shipped, sections: &[OfferedStep]) {
+    let lacking = sections.iter().find(|section| {
+        step.step.kind == StepKind::PutInPlace
+            && shipped.needs_section == Some(section.step.name.as_str())
+    });
+
+    if let Some(section) = lacking {
+        let name = &section.step.name;
+
+        step.words = format!("{} It adds [{name}] too, which it needs.", step.words);
+        step.refused = step.refused.take().or_else(|| {
+            let reason = section.refused.as_ref()?;
+
+            Some(format!("it needs [{name}], and {reason}"))
+        });
+    }
+}
+
+fn choose_what_they_need(steps: &mut [OfferedStep], shipped: &[Shipped]) {
+    let needed = shipped
+        .iter()
+        .filter(|shipped| {
+            steps.iter().any(|offered| {
+                offered.is_chosen
+                    && offered.step.kind == StepKind::PutInPlace
+                    && offered.step.name == shipped.name()
+            })
+        })
+        .filter_map(|shipped| shipped.needs_section)
+        .collect::<Vec<_>>();
+
+    for offered in steps.iter_mut() {
+        offered.is_chosen |= offered.refused.is_none()
+            && offered.step.kind == StepKind::AddSection
+            && needed.contains(&offered.step.name.as_str());
     }
 }
 

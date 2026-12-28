@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use serde_json::Value;
-use tiller_macros::{MacroFile, PURGE, TIMELAPSE};
+use tiller_macros::{MacroFile, PAUSE, PURGE, TIMELAPSE};
 
 const VARIABLE: &str = "variable_";
 
@@ -79,7 +79,7 @@ fn as_json(literal: &str) -> String {
 
 #[test]
 fn every_macro_has_a_name_and_says_what_it_does() {
-    let sections: Vec<MacroSection> = [PURGE, TIMELAPSE]
+    let sections: Vec<MacroSection> = [PURGE, TIMELAPSE, PAUSE]
         .into_iter()
         .flat_map(MacroSection::read_all)
         .collect();
@@ -92,6 +92,11 @@ fn every_macro_has_a_name_and_says_what_it_does() {
         ("_SET_TIMELAPSE_SETUP", "Take over the settings"),
         ("HYPERLAPSE", "Take a frame every"),
         ("TIMELAPSE_RENDER", "Have the video"),
+        ("_TILLER_STEP_ASIDE", "Pull the filament back"),
+        ("_TILLER_FORGET_PAUSE", "Forget what a pause"),
+        ("PAUSE", "Pause the print, lift"),
+        ("RESUME", "Bring the nozzle back"),
+        ("CANCEL_PRINT", "Cancel the print, switch"),
     ];
 
     assert_eq!(sections.len(), beginnings.len());
@@ -104,7 +109,7 @@ fn every_macro_has_a_name_and_says_what_it_does() {
 
 #[test]
 fn nothing_in_the_file_reads_as_a_comment_to_klipper() {
-    for file in [PURGE, TIMELAPSE] {
+    for file in [PURGE, TIMELAPSE, PAUSE] {
         for (number, line) in file.contents.lines().enumerate() {
             assert!(!line.contains(['#', ';']), "line {}: {line}", number + 1);
         }
@@ -113,7 +118,7 @@ fn nothing_in_the_file_reads_as_a_comment_to_klipper() {
 
 #[test]
 fn every_variable_is_a_literal() {
-    for section in [PURGE, TIMELAPSE].map(MacroSection::read) {
+    for section in [PURGE, TIMELAPSE, PAUSE].map(MacroSection::read) {
         let written = section
             .options
             .keys()

@@ -1,11 +1,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use tiller_macros::{
-    ConfigFolder, Edit, LoadedConfig, MacroFile, PURGE, Plan, SHIPPED, Shipped, Surroundings,
-    TIMELAPSE, name_of_the_copy,
+    ConfigFolder, Edit, LoadedConfig, MacroFile, PAUSE, PURGE, Plan, SHIPPED, Shipped,
+    Surroundings, TIMELAPSE, name_of_the_copy,
 };
 use tiller_protocol::calls::macros::{
-    ChangedLine, LineChange, MacroSetup, MacrosState, SectionState, SetupStep, StepKind,
+    ChangedLine, LineChange, MacroSetup, MacrosState, OfferedStep, SectionState, SetupStep,
+    StepKind,
 };
 
 const MAIN: &str = "printer.cfg";
@@ -17,6 +18,8 @@ const SAVED: &str = "#*# <---------------------- SAVE_CONFIG -------------------
                      #*# DO NOT EDIT THIS BLOCK OR BELOW. The contents are auto-generated.\n\
                      #*#\n#*# [heater_bed]\n#*# control = pid\n";
 const TIME_LAPSE: &str = "tiller-timelapse.cfg";
+const PAUSING: &str = "tiller-pause.cfg";
+const PAUSE_OF_THE_OWNER: &str = "[gcode_macro pause]\nrename_existing: MINE\ngcode:\n  MINE\n";
 const THE_PURGE_ALONE: [Shipped; 1] = [SHIPPED[0]];
 const OURS_AND_A_NEWER_ONE: &[&str] =
     &[SHIPPED[0].versions[SHIPPED[0].versions.len() - 1], "newest"];
@@ -631,5 +634,269 @@ fn the_plugins_own_macros_of_the_time_lapse_are_explained_and_never_doubled() {
             .steps
             .iter()
             .all(|offered| offered.step.name != TIME_LAPSE)
+    );
+}
+
+fn put_the_pause() -> SetupStep {
+    SetupStep {
+        kind: StepKind::PutInPlace,
+        name: PAUSING.to_owned(),
+    }
+}
+
+fn offer_of_the_pause(setup: &MacroSetup) -> &OfferedStep {
+    let mut offers = setup
+        .steps
+        .iter()
+        .filter(|offered| offered.step.name == PAUSING);
+
+    let offer = offers.next().unwrap();
+
+    assert_eq!(offers.next(), None);
+
+    offer
+}
+
+fn assert_the_pause_is_somebody_elses(folder: &Folder, around: &Surroundings<'_>, has: &str) {
+    let shown = folder.plan_with(around, None).setup;
+    let insisted = folder.plan_with(around, Some(&[put_the_pause()]));
+
+    let standing = &shown.macros[2];
+    let offer = offer_of_the_pause(&shown);
+    let refused = offer.refused.as_deref().unwrap();
+
+    assert_eq!(standing.state, MacrosState::AmongOthers);
+    assert!(standing.words.contains(has), "{}", standing.words);
+    assert_eq!(offer.step, put_the_pause());
+    assert!(!offer.is_chosen);
+    assert!(refused.contains(has), "{refused}");
+    assert_eq!(insisted.edits, []);
+}
+
+#[test]
+fn the_macros_of_a_pause_are_offered_with_their_use_where_nobody_has_any() {
+    let folder = Folder::of(&[(MAIN, "[printer]\n[pause_resume]\n")]);
+    let around = all_that_is_shipped();
+
+    let shown = folder.plan_with(&around, None);
+    let asked = folder.plan_with(&around, Some(&[put_the_pause()]));
+    let after = folder.with(&asked.edits);
+
+    let offer = offer_of_the_pause(&shown.setup);
+    let left = after.plan_with(&around, None).setup;
+
+    assert!(!offer.is_chosen);
+    assert_eq!(offer.refused, None);
+    assert!(
+        offer
+            .words
+            .contains("Needed only to lift the nozzle off a print that is paused")
+    );
+    assert!(shown.setup.macros[2].is_optional);
+    assert!(shown.edits.iter().all(|edit| edit.path != PAUSING));
+
+    assert_eq!(after.text(PAUSING), PAUSE.contents);
+    assert_eq!(
+        after.text(MAIN),
+        "[printer]\n[pause_resume]\n\n[include tiller-pause.cfg]\n"
+    );
+    assert_eq!(left.macros[2].state, MacrosState::Current);
+    assert!(
+        left.steps
+            .iter()
+            .all(|offered| offered.step.name != PAUSING)
+    );
+}
+
+#[test]
+fn the_section_the_pause_needs_is_added_with_it_whether_or_not_it_was_ticked() {
+    let folder = Folder::of(&[(MAIN, "[printer]\n")]);
+
+    let asked = folder.plan_with(&all_that_is_shipped(), Some(&[put_the_pause()]));
+
+    let chosen = asked
+        .setup
+        .steps
+        .iter()
+        .filter(|offered| offered.is_chosen)
+        .map(|offered| offered.step.name.as_str())
+        .collect::<Vec<_>>();
+
+    assert_eq!(chosen, [PAUSING, "pause_resume"]);
+    assert!(
+        offer_of_the_pause(&asked.setup)
+            .words
+            .ends_with("It adds [pause_resume] too, which it needs.")
+    );
+    assert_eq!(
+        folder.with(&asked.edits).text(MAIN),
+        "[printer]\n\n[include tiller-pause.cfg]\n\n[pause_resume]\n"
+    );
+}
+
+#[test]
+fn the_pause_is_refused_where_the_section_it_needs_cannot_be_added() {
+    let folder = Folder::of(&[(MAIN, "[printer]\n")]);
+    let around = Surroundings {
+        lacks_module: &|name| name == "pause_resume",
+        ..all_that_is_shipped()
+    };
+
+    let asked = folder.plan_with(&around, Some(&[put_the_pause()]));
+
+    let refused = offer_of_the_pause(&asked.setup).refused.as_deref();
+
+    assert!(refused.unwrap().starts_with("it needs [pause_resume], and"));
+    assert_eq!(asked.edits, []);
+}
+
+#[test]
+fn one_macro_of_a_pause_that_somebody_has_is_enough_to_refuse_ours_and_is_named() {
+    for name in ["PAUSE", "RESUME", "CANCEL_PRINT"] {
+        let theirs = format!("[gcode_macro {name}]\ngcode:\n  M400\n");
+        let has = |place: &str| format!("{place} has {name}");
+
+        let own = Folder::of(&[(MAIN, &format!("{ALL_SECTIONS}{theirs}"))]);
+        let included = Folder::of(&[
+            (MAIN, "[include conf.d/*.cfg]\n[pause_resume]\n"),
+            ("conf.d/a.cfg", "[include deeper.cfg]\n"),
+            ("conf.d/deeper.cfg", &theirs),
+        ]);
+
+        let mut hidden = Folder::of(&[(MAIN, "[include mainsail.cfg]\n")]);
+        let klippers = loaded(&[
+            ("pause_resume", &[]),
+            (&format!("gcode_macro {name}"), &[("gcode", "\nM400")]),
+        ]);
+
+        hidden.out_of_reach.insert("mainsail.cfg".to_owned());
+
+        assert_the_pause_is_somebody_elses(&own, &all_that_is_shipped(), &has(MAIN));
+        assert_the_pause_is_somebody_elses(
+            &included,
+            &all_that_is_shipped(),
+            &has("conf.d/deeper.cfg"),
+        );
+        assert_the_pause_is_somebody_elses(
+            &hidden,
+            &Surroundings {
+                loaded: Some(&klippers),
+                ..all_that_is_shipped()
+            },
+            &has("Klipper"),
+        );
+    }
+}
+
+#[test]
+fn a_file_with_nothing_but_the_owners_own_pause_is_never_taken_for_an_edited_copy_of_ours() {
+    let folder = Folder::of(&[
+        (MAIN, &format!("[include mine.cfg]\n{ALL_SECTIONS}")),
+        ("mine.cfg", PAUSE_OF_THE_OWNER),
+        (PAUSING, PAUSE.contents),
+    ]);
+    let mut half_hidden = Folder::of(&[
+        (MAIN, "[include mine.cfg]\n[include ours.cfg]\n"),
+        ("mine.cfg", PAUSE_OF_THE_OWNER),
+    ]);
+    let klippers = loaded(&[
+        ("gcode_macro PAUSE", &[]),
+        ("gcode_macro _TILLER_STEP_ASIDE", &[]),
+    ]);
+
+    half_hidden.out_of_reach.insert("ours.cfg".to_owned());
+
+    assert_the_pause_is_somebody_elses(&folder, &all_that_is_shipped(), "mine.cfg has PAUSE");
+    assert_the_pause_is_somebody_elses(
+        &half_hidden,
+        &Surroundings {
+            loaded: Some(&klippers),
+            ..all_that_is_shipped()
+        },
+        "mine.cfg has PAUSE",
+    );
+}
+
+#[test]
+fn our_pause_beside_somebody_elses_is_told_as_twice_and_ours_out_of_reach_is_left_alone() {
+    let twice = Folder::of(&[
+        (MAIN, "[include mine.cfg]\n[include tiller-pause.cfg]\n"),
+        ("mine.cfg", PAUSE_OF_THE_OWNER),
+        (PAUSING, PAUSE.contents),
+    ]);
+    let mut hidden = Folder::of(&[(MAIN, "[include ours.cfg]\n")]);
+    let klippers = loaded(&[
+        ("gcode_macro PAUSE", &[]),
+        ("gcode_macro _TILLER_STEP_ASIDE", &[]),
+    ]);
+
+    hidden.out_of_reach.insert("ours.cfg".to_owned());
+
+    let twice = twice.plan_with(&all_that_is_shipped(), None).setup;
+    let hidden = hidden
+        .plan_with(
+            &Surroundings {
+                loaded: Some(&klippers),
+                ..all_that_is_shipped()
+            },
+            None,
+        )
+        .setup;
+
+    assert_eq!(twice.macros[2].state, MacrosState::Twice);
+    assert_eq!(hidden.macros[2].state, MacrosState::OutOfSight);
+
+    for setup in [twice, hidden] {
+        assert!(
+            setup
+                .steps
+                .iter()
+                .all(|offered| offered.step.name != PAUSING)
+        );
+    }
+}
+
+#[test]
+fn an_older_copy_of_the_pause_is_replaced_and_keeps_its_settings() {
+    const NEWER: &[&str] = &[SHIPPED[2].versions[SHIPPED[2].versions.len() - 1], "newest"];
+
+    let newer = PAUSE
+        .contents
+        .replace("set room_above = 1.0", "set room_above = 1.5");
+    let newer = MacroFile {
+        name: PAUSE.name,
+        contents: newer.leak(),
+    };
+    let known = [Shipped {
+        file: newer,
+        versions: NEWER,
+        ..SHIPPED[2]
+    }];
+    let around = Surroundings {
+        shipped: &known,
+        ..nothing_else()
+    };
+
+    let tuned = |contents: &str| {
+        contents
+            .replace("variable_lift_mm: 10.0", "variable_lift_mm: 25.0")
+            .replace(
+                "variable_park_place: 'back'",
+                "variable_park_place: 'custom'",
+            )
+            .replace("variable_park_x: 0.0", "variable_park_x: -12.5")
+    };
+    let folder = Folder::of(&[
+        (MAIN, &format!("[include tiller-pause.cfg]\n{ALL_SECTIONS}")),
+        (PAUSING, &tuned(PAUSE.contents)),
+    ]);
+
+    let plan = folder.plan_with(&around, None);
+
+    assert_eq!(state(&plan.setup), MacrosState::Older);
+    assert_eq!(offered(&plan.setup), [(StepKind::Update, true)]);
+    assert_eq!(
+        folder.with(&plan.edits).text(PAUSING),
+        tuned(newer.contents)
     );
 }

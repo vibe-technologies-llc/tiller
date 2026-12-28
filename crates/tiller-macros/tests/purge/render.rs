@@ -70,10 +70,14 @@ struct Compiled {
 }
 
 static SECTIONS: LazyLock<Vec<MacroSection>> = LazyLock::new(|| {
-    [tiller_macros::PURGE, tiller_macros::TIMELAPSE]
-        .into_iter()
-        .flat_map(MacroSection::read_all)
-        .collect()
+    [
+        tiller_macros::PURGE,
+        tiller_macros::TIMELAPSE,
+        tiller_macros::PAUSE,
+    ]
+    .into_iter()
+    .flat_map(MacroSection::read_all)
+    .collect()
 });
 
 static COMPILED: LazyLock<Compiled> = LazyLock::new(|| {
@@ -138,13 +142,16 @@ thread_local! {
 }
 
 pub fn keeper_of_the_variables(name: &str) -> &'static str {
-    let is_of_the_purge = name.starts_with("TILLER_");
-
-    if is_of_the_purge {
-        "TILLER_PURGE"
-    } else {
-        "TIMELAPSE_TAKE_FRAME"
+    match name {
+        "PAUSE" | "RESUME" | "CANCEL_PRINT" => "_TILLER_STEP_ASIDE",
+        _ if name.starts_with("_TILLER_") => "_TILLER_STEP_ASIDE",
+        _ if name.starts_with("TILLER_") => "TILLER_PURGE",
+        _ => "TIMELAPSE_TAKE_FRAME",
     }
+}
+
+pub fn is_a_macro(name: &str) -> bool {
+    COMPILED.variables.contains_key(name)
 }
 
 pub fn render_macro(name: &str, printer: &Printer, call: &Call) -> Rendered {

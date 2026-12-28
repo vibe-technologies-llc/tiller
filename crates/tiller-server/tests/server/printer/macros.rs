@@ -6,7 +6,7 @@ use std::{
 
 use serde_json::{Value, json};
 use tiller_config::Config;
-use tiller_macros::{PURGE, PURGE_OBJECT, TIMELAPSE};
+use tiller_macros::{PAUSE, PURGE, PURGE_OBJECT, TIMELAPSE};
 use tiller_protocol::{
     KlippyState,
     calls::macros::{
@@ -140,7 +140,8 @@ fn chosen(setup: &MacroSetup) -> Vec<(StepKind, &str)> {
 }
 
 fn left_to_do(setup: &MacroSetup) -> Vec<&SetupStep> {
-    let is_wanted_by_all = |step: &SetupStep| step.name != TIMELAPSE.name;
+    let is_wanted_by_all =
+        |step: &SetupStep| ![TIMELAPSE.name, PAUSE.name].contains(&step.name.as_str());
 
     setup
         .steps
@@ -148,6 +149,16 @@ fn left_to_do(setup: &MacroSetup) -> Vec<&SetupStep> {
         .map(|offered| &offered.step)
         .filter(|step| is_wanted_by_all(step))
         .collect()
+}
+
+fn why_not_the_pause(setup: &MacroSetup) -> Option<&str> {
+    setup
+        .steps
+        .iter()
+        .find(|offered| offered.step.name == PAUSE.name)
+        .unwrap()
+        .refused
+        .as_deref()
 }
 
 fn state(setup: &MacroSetup) -> MacrosState {
@@ -290,6 +301,11 @@ async fn what_an_installer_put_behind_an_include_is_not_added_again() {
     let shown = house.look().await;
 
     assert_eq!(shown.sections[0].path.as_deref(), Some("mainsail.cfg"));
+    assert!(
+        why_not_the_pause(&shown)
+            .unwrap()
+            .starts_with("mainsail.cfg has PAUSE, and only one")
+    );
     assert_eq!(
         chosen(&shown),
         [
@@ -336,6 +352,11 @@ async fn what_lies_behind_a_link_out_of_the_folder_is_asked_of_klipper_and_not_g
     assert_eq!(shown.sections[0].path, None);
     assert_eq!(shown.sections[3].state, SectionState::Missing);
     assert!(shown.notes[0].contains("mainsail.cfg could not be read"));
+    assert!(
+        why_not_the_pause(&shown)
+            .unwrap()
+            .starts_with("Klipper has PAUSE from a file tillerd cannot read")
+    );
 
     house.klipper_goes().await;
 
@@ -744,4 +765,33 @@ async fn a_klipper_that_prints_out_of_another_folder_is_told_of() {
     assert_eq!(told.len(), 1);
     assert!(told[0].contains(bench.data("gcodes").to_str().unwrap()));
     assert!(told[0].contains(data.join("gcodes").to_str().unwrap()));
+}
+
+#[tokio::test]
+async fn the_macros_of_a_pause_are_written_with_the_section_they_need_and_klipper_has_them_after() {
+    let mut house = House::with(&[(MAIN, BARE)]).await;
+    let wanted = json!([{"kind": "put_in_place", "name": PAUSE.name}]);
+
+    let shown = house.look().await;
+    let asked = house.look_with(json!({"steps": wanted})).await;
+
+    assert_eq!(why_not_the_pause(&shown), None);
+    assert!(!chosen(&shown).contains(&(StepKind::PutInPlace, PAUSE.name)));
+    assert_eq!(
+        chosen(&asked),
+        [
+            (StepKind::PutInPlace, PAUSE.name),
+            (StepKind::AddSection, "pause_resume")
+        ]
+    );
+
+    assert!(house.carry_out(&asked).await.is_done);
+    assert_eq!(house.text("config/tiller-pause.cfg"), PAUSE.contents);
+
+    house.klipper_starts_again(KlippyState::Ready).await;
+
+    let after = house.look().await;
+
+    assert_eq!(after.macros[2].state, MacrosState::Current);
+    assert!(!after.needs_a_restart);
 }

@@ -127,6 +127,7 @@ pub struct Printer {
     pub excluded: Vec<String>,
     pub filename: Option<String>,
     pub file_size: u64,
+    pub file_position: u64,
     pub job: &'static str,
     pub mesh: Option<MeshSection>,
     pub extras: Map<String, Value>,
@@ -155,6 +156,7 @@ impl Printer {
             excluded: Vec::new(),
             filename: Some("plates/benchy.gcode".to_owned()),
             file_size: FILE_SIZE,
+            file_position: 1200,
             job: "printing",
             mesh: None,
             extras: Map::new(),
@@ -281,7 +283,7 @@ impl Printer {
             );
             status.insert(
                 "virtual_sdcard".to_owned(),
-                json!({"file_size": self.file_size}),
+                json!({"file_size": self.file_size, "file_position": self.file_position}),
             );
         }
 

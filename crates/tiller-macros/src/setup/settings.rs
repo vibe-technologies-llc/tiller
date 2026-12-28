@@ -10,6 +10,24 @@ use crate::{
 const STYLE: &str = "style";
 const LINE: &str = "line";
 const BLOB: &str = "blob";
+const PARK_PLACES: [&str; 7] = [
+    "back",
+    "back_left",
+    "back_right",
+    "front",
+    "front_left",
+    "front_right",
+    "custom",
+];
+const PAUSE_NUMBERS: [(&str, f64, f64); 7] = [
+    ("park_x", -2000.0, 2000.0),
+    ("park_y", -2000.0, 2000.0),
+    ("lift_mm", 0.0, 500.0),
+    ("retract_mm", 0.0, 20.0),
+    ("travel_mm_per_s", 1.0, 1000.0),
+    ("lift_mm_per_s", 1.0, 200.0),
+    ("retract_mm_per_s", 1.0, 200.0),
+];
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Takes {
@@ -80,6 +98,20 @@ pub fn purge_settings() -> Vec<Setting> {
     };
 
     [style].into_iter().chain(numbers).collect()
+}
+
+pub fn pause_settings() -> Vec<Setting> {
+    let place = Setting {
+        variable: "park_place",
+        takes: Takes::OneOf(&PARK_PLACES),
+    };
+
+    let numbers = PAUSE_NUMBERS.map(|(variable, least, most)| Setting {
+        variable,
+        takes: Takes::Number { least, most },
+    });
+
+    [place].into_iter().chain(numbers).collect()
 }
 
 pub fn blob() -> (&'static str, Value) {

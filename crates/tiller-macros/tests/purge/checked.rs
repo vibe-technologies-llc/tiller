@@ -8,7 +8,7 @@ use tiller_gcode::{
     },
     language::Reference,
 };
-use tiller_macros::{PURGE, TIMELAPSE};
+use tiller_macros::{PAUSE, PURGE, TIMELAPSE};
 
 use crate::{
     bed_mesh::MeshSection,
@@ -42,7 +42,7 @@ fn printers() -> [Printer; 4] {
 }
 
 fn all_sections() -> impl Iterator<Item = MacroSection> {
-    [PURGE, TIMELAPSE]
+    [PURGE, TIMELAPSE, PAUSE]
         .into_iter()
         .flat_map(MacroSection::read_all)
 }

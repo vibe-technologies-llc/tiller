@@ -34,6 +34,15 @@ EXPECTED_BATCH = {
     ],
 }
 EXPECTED_TIMELAPSE = (20.000, 20.000, 200.000, 0.000, 30.000, 20.000, 200.000, 1.000)
+REPORT_RE = re.compile(r"report: (.*)")
+FAN_OID_RE = re.compile(r"config_digital_out oid=(\d+) pin=gpiochip0/gpio20 ")
+PWM_RE = re.compile(r"queue_digital_out oid=(\d+) clock=\d+ on_ticks=(\d+)")
+
+BEFORE_THE_PAUSE = (50.000, 40.000, 50.000, 0.450)
+PARK_PLACE = {"cartesian": (117.500, 233.000), "corexy": (117.500, 233.000), "delta": (0.000, 108.000)}
+LIFT = 10.0
+RETRACT = 1.0
+MODES = "absolute=False,False factors=1.30,0.90"
 
 
 def parse_output(path):
@@ -126,6 +135,75 @@ def assert_probe_bounds(name, probes, whole):
     assert_close((min(xs), min(ys), max(xs), max(ys)), (minimum, minimum, maximum, maximum), f"{name} mesh bounds", 0.02)
 
 
+def parse_reports(path):
+    reports = []
+    for match in REPORT_RE.finditer(path.read_text()):
+        words = match.group(1)
+        reports.append((words, dict(word.split("=", 1) for word in words.split())))
+    return reports
+
+
+def fan_levels(path):
+    text = path.read_text()
+    oid = FAN_OID_RE.search(text).group(1)
+    return [int(match.group(2)) > 0 for match in PWM_RE.finditer(text) if match.group(1) == oid]
+
+
+def assert_heat(name, report, nozzle, bed, paused):
+    words, values = report
+    if (values["nozzle"], values["bed"], values["paused"]) != (nozzle, bed, paused):
+        raise AssertionError(f"{name} expected nozzle={nozzle} bed={bed} paused={paused}: {words}")
+
+
+def check_pause(name, config, args, folder):
+    def run(which):
+        output = folder / f"{name}-{which}.serial"
+        return run_case(args.python, args.klippy, args.dictionary, config, args.root / f"{which}.gcode", output)
+
+    log, decoded = run("pause")
+    positions, _, _, errors = parse_output(log)
+    reports = parse_reports(log)
+    x, y, z, e = BEFORE_THE_PAUSE
+    parked = (*PARK_PLACE[name], z + LIFT, e - RETRACT)
+    cancelled_later = (*PARK_PLACE[name], z + LIFT, e - 2.0 * RETRACT)
+    expected = [BEFORE_THE_PAUSE, parked, parked, BEFORE_THE_PAUSE, parked, cancelled_later]
+    if errors:
+        raise AssertionError(f"{name} pause was refused: {errors}")
+    assert_positions(positions, expected, f"{name} pause, second pause, resume and both cancels")
+    assert_close(positions[3], positions[0], f"{name} way back", 0.000001)
+    before, paused, resumed, cancelled_paused, cancelled = reports
+    assert_heat(name, before, "210", "60", "False")
+    assert_heat(name, paused, "210", "60", "True")
+    assert_heat(name, resumed, "210", "60", "False")
+    assert_heat(name, cancelled_paused, "0", "0", "False")
+    assert_heat(name, cancelled, "0", "0", "False")
+    if before[0] != resumed[0]:
+        raise AssertionError(f"{name} resume left another state: {before[0]} and {resumed[0]}")
+    if any(MODES not in words for words, _ in (before, paused, resumed, cancelled_paused)):
+        raise AssertionError(f"{name} modes changed: {reports}")
+    if any(values["pulled"] != "0.000" or values["way_back"] != "0" for _, values in (resumed, cancelled_paused, cancelled)):
+        raise AssertionError(f"{name} remembers a pause that is over: {reports}")
+    if fan_levels(decoded) != [False, True, False, True, False]:
+        raise AssertionError(f"{name} part fan was not switched off by each cancel: {fan_levels(decoded)}")
+
+    skipping, _, _, errors = parse_output(run("pause-excluded")[0])
+    if errors:
+        raise AssertionError(f"{name} pause in an excluded object was refused: {errors}")
+    aside = (*PARK_PLACE[name], 60.0, -0.5)
+    resumed_at = (50.0, 40.0, 50.0, 0.5)
+    assert_positions(skipping, [(35.0, 40.0, 50.0, 0.5), aside, resumed_at, resumed_at, (70.0, 50.0, 50.0, 0.5)], f"{name} pause in an excluded object")
+
+    log, decoded = run("pause-unhomed")
+    _, _, steps, _ = parse_output(decoded)
+    paused, resumed, cancelled = parse_reports(log)
+    if steps:
+        raise AssertionError(f"{name} unhomed pause emitted steps: {steps}")
+    assert_heat(name, paused, "210", "60", "True")
+    assert_heat(name, resumed, "210", "60", "False")
+    assert_heat(name, cancelled, "0", "0", "False")
+    print(f"{name}: pause {positions[0]} -> {positions[1]}, resume -> {positions[3]}, cancel {positions[5]} with {cancelled_paused[0].split(' fan')[0]}, unhomed without a step")
+
+
 def check_geometry(name, config, args, folder):
     home_output = folder / f"{name}-home.serial"
     batch_output = folder / f"{name}-batch.serial"
@@ -200,6 +278,7 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     for name in ("cartesian", "corexy", "delta"):
         check_geometry(name, args.root / f"{name}.cfg", args, args.output)
+        check_pause(name, args.root / f"{name}.cfg", args, args.output)
     print(f"outputs: {args.output}")
 
 

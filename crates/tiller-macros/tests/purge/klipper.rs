@@ -2,12 +2,16 @@ use std::collections::HashMap;
 
 use crate::printer::{GcodeState, Printer, Rect};
 
+const CONE_NARROWS_BY: f64 = 20.0;
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Refusal {
     OutOfRange { x: f64, y: f64, z: f64 },
     MoveExceedsMaximumExtrusion { area: f64 },
     ExtrudeOnlyMoveTooLong { distance: f64 },
     InvalidSpeed(f64),
+    TooCold,
+    NotHomed,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -63,14 +67,23 @@ pub struct Motion {
     pub state: GcodeState,
     pub frames_at: Vec<[f64; 4]>,
     pub held_for: f64,
+    pub saved: HashMap<String, GcodeState>,
 }
 
 impl Motion {
     pub fn run(printer: &Printer, script: &[String]) -> Result<Self, Refusal> {
+        Self::run_after(printer, script, HashMap::new())
+    }
+
+    pub fn run_after(
+        printer: &Printer,
+        script: &[String],
+        saved: HashMap<String, GcodeState>,
+    ) -> Result<Self, Refusal> {
         let mut machine = Machine {
             printer,
             state: printer.gcode.clone(),
-            saved: HashMap::new(),
+            saved,
             strokes: Vec::new(),
             frames_at: Vec::new(),
             held_for: 0.0,
@@ -85,6 +98,7 @@ impl Motion {
             state: machine.state,
             frames_at: machine.frames_at,
             held_for: machine.held_for,
+            saved: machine.saved,
         })
     }
 
@@ -218,6 +232,14 @@ impl Machine<'_> {
     }
 
     fn travel(&mut self, stroke: Stroke) -> Result<(), Refusal> {
+        if stroke.travel() == 0.0 && stroke.filament() == 0.0 {
+            return Ok(());
+        }
+
+        if stroke.travel() > 0.0 && self.printer.homed_axes != "xyz" {
+            return Err(Refusal::NotHomed);
+        }
+
         self.check_range(&stroke)?;
         self.check_extrusion(&stroke)?;
         self.strokes.push(stroke);
@@ -253,8 +275,13 @@ impl Machine<'_> {
         } = self.printer;
 
         let sideways_allowed = if self.printer.is_round() {
-            let tapered = cone_start_z.map_or(0.0, |start| (z - start).max(0.0));
-            x.hypot(y) <= (axis_maximum[0] - tapered).max(0.0)
+            let reach = match cone_start_z {
+                Some(start) => axis_maximum[0] - (z - start).max(0.0) * CONE_NARROWS_BY,
+                None if self.printer.kinematics == "rotary_delta" => axis_maximum[2] - z,
+                None => axis_maximum[0],
+            };
+
+            x.hypot(y) <= reach.clamp(0.0, axis_maximum[0])
         } else {
             (0..2).all(|axis| (axis_minimum[axis]..=axis_maximum[axis]).contains(&stroke.to[axis]))
         };
@@ -274,6 +301,8 @@ impl Machine<'_> {
 
         if filament == 0.0 {
             Ok(())
+        } else if !tool.can_extrude {
+            Err(Refusal::TooCold)
         } else if !stroke.moves_sideways() || filament < 0.0 {
             if filament.abs() > tool.longest_push {
                 Err(Refusal::ExtrudeOnlyMoveTooLong { distance: filament })

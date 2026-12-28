@@ -70,6 +70,7 @@ pub struct Standing {
     pub contents: Option<Vec<u8>>,
     pub version: Option<usize>,
     pub words: String,
+    pub refused: Option<String>,
 }
 
 impl Standing {
@@ -80,6 +81,28 @@ impl Standing {
             contents: None,
             version: None,
             words,
+            refused: None,
+        }
+    }
+
+    fn of_somebody_else(path: Option<&str>, macros: &[String]) -> Self {
+        let has = match path {
+            Some(file) => format!("{file} has {}", in_a_row(macros)),
+            None => format!(
+                "Klipper has {} from a file tillerd cannot read",
+                in_a_row(macros)
+            ),
+        };
+
+        Self {
+            path: path.map(ToOwned::to_owned),
+            refused: Some(format!(
+                "{has}, and only one macro of a name can be there. What you have stays"
+            )),
+            ..Self::without_a_file(
+                MacrosState::AmongOthers,
+                format!("{has}. That is not from here, and it is left as it is."),
+            )
         }
     }
 
@@ -96,6 +119,10 @@ impl Standing {
                 .is_some_and(|named| macros.contains(&named))
         };
 
+        if let Some(theirs) = Self::held_by_somebody_else(shipped, view) {
+            return theirs;
+        }
+
         let files = view.config.files_with(is_ours);
 
         match files[..] {
@@ -111,6 +138,40 @@ impl Standing {
                 ),
             ),
         }
+    }
+
+    fn held_by_somebody_else(shipped: &Shipped, view: View<'_>) -> Option<Self> {
+        let known_by = shipped.known_by?;
+        let is_our_mark = |section: &Section| section.macro_name().as_deref() == Some(known_by);
+
+        if !view.config.files_with(is_our_mark).is_empty() {
+            return None;
+        }
+
+        let (in_files, only_loaded) = shipped
+            .macros()
+            .into_iter()
+            .filter_map(|name| Some((view.macro_called(&name)?.0, name)))
+            .partition::<Vec<_>, _>(|(file, _)| file.is_some());
+
+        if in_files.is_empty() && view.has_macro(known_by) {
+            return None;
+        }
+
+        let held = if in_files.is_empty() {
+            only_loaded
+        } else {
+            in_files
+        };
+        let (file, _) = held.first()?;
+
+        let macros = held
+            .iter()
+            .filter(|(other, _)| other == file)
+            .map(|(_, name)| name.clone())
+            .collect::<Vec<_>>();
+
+        Some(Self::of_somebody_else(*file, &macros))
     }
 
     fn in_the_file(shipped: &Shipped, view: View<'_>, file: &str) -> Self {
@@ -170,6 +231,7 @@ impl Standing {
             contents: Some(contents),
             version,
             words,
+            refused: None,
         }
     }
 
@@ -227,6 +289,7 @@ impl Standing {
                     path: Some(path),
                     contents: Some(contents),
                     version,
+                    refused: None,
                 }
             }
         }
@@ -246,7 +309,7 @@ impl Standing {
     }
 }
 
-fn beside_the_main_file(main: &str, name: &str) -> String {
+pub fn beside_the_main_file(main: &str, name: &str) -> String {
     main.rsplit_once('/')
         .map_or_else(|| name.to_owned(), |(folder, _)| format!("{folder}/{name}"))
 }

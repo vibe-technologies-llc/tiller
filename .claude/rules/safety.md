@@ -73,6 +73,8 @@ A printer is a heater and motors in someone's home. These hold over convenience 
   from typed values, never from formatted input, and finite ones only.
 - **Parking for a time-lapse is Klipper's alone** (`timelapse.md`): off until turned on, never paused or unhomed, back to the very place it
   left, and held for a fixed time, never until a picture came.
+- **Our `PAUSE` always pauses and our `CANCEL_PRINT` always cancels** (`pause.md`), cold, unhomed or with nonsense in the settings: Klipper's own command comes
+  before any move, and on a cancel the heaters go off before one too. Somebody's own macros of those names are never replaced.
 - **Lights come after the print** (`lights.md`): what they send Klipper by themselves is few, bounded for a whole print and spaced out, one script at a time,
   and nothing waits for it. They are no safety device, and nothing is decided by them.
 - **A print outlives us.** Nothing in `klipper/` calls `tillerd` and waits, and `tillerd` going away
