@@ -4455,6 +4455,8 @@ button.row:hover {
 
 .profile {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
   gap: 8px;
   align-items: center;
   min-height: 52px;
@@ -4471,7 +4473,7 @@ button.row:hover {
 
 .profile-text {
   display: grid;
-  flex: 1;
+  flex: 1 1 96px;
   min-width: 0;
 }
 
