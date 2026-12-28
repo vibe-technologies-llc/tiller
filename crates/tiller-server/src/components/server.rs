@@ -95,13 +95,13 @@ pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
     registry.add_for_connections(Identify::METHOD, identify)
 }
 
-fn warnings(app: &App) -> Vec<String> {
+fn warnings(app: &App, printer_cfg_warnings: Vec<String>) -> Vec<String> {
     let mut warnings = app.host().warnings();
 
     warnings.extend(app.files().warnings());
     warnings.extend(app.sensors().warnings());
     warnings.extend(app.mqtt().warnings(app));
-    warnings.extend(printer_cfg::warnings(app));
+    warnings.extend(printer_cfg_warnings);
     warnings.extend(updates::warnings(app));
     warnings
 }
@@ -124,7 +124,11 @@ fn components(app: &App) -> Vec<String> {
 }
 
 async fn info(context: Context, _params: NoParams) -> Result<ServerInfo, ApiError> {
-    let klippy_state = context.app.firmware().read(|snapshot| snapshot.state);
+    let (klippy_state, missing) = context
+        .app
+        .firmware()
+        .read(|snapshot| (snapshot.state, printer_cfg::missing_in(snapshot)));
+    let lacked = printer_cfg::lacked(&context.app, missing);
 
     Ok(ServerInfo {
         klippy_connected: klippy_state != KlippyState::Disconnected,
@@ -132,9 +136,10 @@ async fn info(context: Context, _params: NoParams) -> Result<ServerInfo, ApiErro
         components: components(&context.app),
         failed_components: Vec::new(),
         registered_directories: context.app.files().root_names(),
-        warnings: warnings(&context.app),
+        warnings: warnings(&context.app, lacked.warnings),
         websocket_count: context.app.connections().count(),
         moonraker_version: MOONRAKER_VERSION.to_owned(),
+        missing_klippy_requirements: lacked.requirements,
         api_version: API_VERSION.to_vec(),
         api_version_string: API_VERSION.map(|part| part.to_string()).join("."),
     })

@@ -24,6 +24,8 @@ pub struct ServerInfo {
     pub websocket_count: usize,
     pub moonraker_version: String,
     #[serde(default)]
+    pub missing_klippy_requirements: Vec<String>,
+    #[serde(default)]
     pub api_version: Vec<u32>,
     #[serde(default)]
     pub api_version_string: String,
@@ -219,4 +221,37 @@ impl Call for GetFileMetadata {
     const METHOD: &'static str = "server.files.metadata";
 
     type Reply = FileMetadata;
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::ServerInfo;
+    use crate::KlippyState;
+
+    #[test]
+    fn server_info_reads_missing_klippy_requirements_and_tolerates_an_older_moonraker_without_it() {
+        let current: ServerInfo = serde_json::from_value(json!({
+            "klippy_connected": true,
+            "klippy_state": "ready",
+            "moonraker_version": "v0.9.3",
+            "missing_klippy_requirements": ["virtual_sdcard", "pause_resume"],
+        }))
+        .unwrap();
+        let older: ServerInfo = serde_json::from_value(json!({
+            "klippy_connected": true,
+            "klippy_state": "ready",
+            "moonraker_version": "v0.7.1",
+        }))
+        .unwrap();
+
+        assert_eq!(current.klippy_state, KlippyState::Ready);
+        assert_eq!(
+            current.missing_klippy_requirements,
+            ["virtual_sdcard", "pause_resume"]
+        );
+        assert_eq!(older.klippy_state, KlippyState::Ready);
+        assert_eq!(older.missing_klippy_requirements, Vec::<String>::new());
+    }
 }

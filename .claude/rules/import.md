@@ -73,5 +73,5 @@ What the store does with what is brought is in `store.md`, "What came from a Moo
 
 ## What `printer.cfg` lacks
 
-`printer_cfg.rs` says in `server.info` which of `[virtual_sdcard]`, `[pause_resume]` and `[display_status]` Klipper has not loaded, by
+`printer_cfg.rs` says in `server.info` (both `missing_klippy_requirements` and `warnings`) which of `[virtual_sdcard]`, `[pause_resume]` and `[display_status]` Klipper has not loaded, by
 its own list of objects, and when it prints out of another folder than our `gcodes`. The folder is asked for once each time Klipper gets ready.

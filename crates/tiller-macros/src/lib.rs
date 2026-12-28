@@ -12,8 +12,8 @@ pub use self::{
     klipper_config::{ConfigFolder, LoadedConfig, WholeConfig, is_magic, is_matched},
     macro_file::{MacroFile, PURGE, TIMELAPSE},
     setup::{
-        Edit, Plan, SHIPPED, Shipped, Surroundings, name_of_the_copy, purge_as_installed,
-        what_a_print_lacks,
+        Edit, MissingSection, Plan, SHIPPED, Shipped, Surroundings, name_of_the_copy,
+        purge_as_installed, what_a_print_lacks,
     },
     timelapse::{
         Awaited, HEAD_IS_HELD, HYPERLAPSE_METHOD, NEW_FRAME_METHOD, OLDER_RENDER_IS_AWAITED,

@@ -132,6 +132,7 @@ pub fn transfers() -> Router<App> {
         .route("/api/version", get(version))
         .route("/api/server", get(server))
         .route("/api/login", post(login))
+        .route("/api/currentuser", get(login))
         .route("/api/settings", get(settings))
         .route("/api/job", get(job).post(steer))
         .route("/api/printer", get(printer))

@@ -29,13 +29,22 @@ pub const NEEDED_SECTIONS: [NeededSection; 4] = [
     },
 ];
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MissingSection {
+    pub name: &'static str,
+    pub warning: String,
+}
+
 const DONE_WITHOUT: &str = "exclude_object";
 
-pub fn what_a_print_lacks(has: impl Fn(&str) -> bool) -> Vec<String> {
+pub fn what_a_print_lacks(has: impl Fn(&str) -> bool) -> Vec<MissingSection> {
     NEEDED_SECTIONS
         .iter()
         .filter(|section| section.name != DONE_WITHOUT && !has(section.name))
-        .map(NeededSection::missing)
+        .map(|section| MissingSection {
+            name: section.name,
+            warning: section.missing(),
+        })
         .collect()
 }
 

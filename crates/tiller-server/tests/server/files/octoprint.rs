@@ -587,3 +587,77 @@ async fn a_stranger_cannot_steer_a_print_even_where_logins_are_forced() {
 
     assert_eq!(printer.klipper().scripts(), Vec::<String>::new());
 }
+
+#[tokio::test]
+async fn currentuser_answers_with_moonrakers_api_user_shape() {
+    let printer = beside_klipper().await;
+    let expected = json!({
+        "_is_external_client": false,
+        "_login_mechanism": "apikey",
+        "name": "_api",
+        "active": true,
+        "user": true,
+        "admin": true,
+        "apikey": null,
+        "permissions": [],
+        "groups": ["admins", "users"],
+    });
+
+    let current = ask(&printer, "/api/currentuser").await;
+    let login = printer
+        .json("POST /api/login", json!({"passive": true}))
+        .await;
+
+    assert_eq!(current, expected);
+    assert_eq!((login.status, login.json()), (200, expected));
+}
+
+#[tokio::test]
+async fn currentuser_refuses_a_caller_who_is_not_let_in_just_as_login_does() {
+    let printer = beside_klipper().await;
+    let json_kind = ("content-type", "application/json");
+
+    for headers in [[STRANGER].as_slice(), [("x-api-key", "wrong")].as_slice()] {
+        let mut login_headers = headers.to_vec();
+
+        login_headers.push(json_kind);
+
+        let current = printer.http("GET /api/currentuser", headers, b"").await;
+        let login = printer
+            .http("POST /api/login", &login_headers, br#"{"passive": true}"#)
+            .await;
+
+        assert_eq!(current.status, 401);
+        assert_eq!(
+            (current.status, current.json()),
+            (login.status, login.json())
+        );
+    }
+
+    let mut forced = Config::default();
+
+    forced.access.force_logins = true;
+
+    let guarded =
+        Printer::start_beside_klipper_configured(no_computer(), Limits::default(), forced).await;
+
+    let created = guarded
+        .json(
+            "POST /access/user",
+            json!({"username": "ada", "password": "correct horse"}),
+        )
+        .await;
+
+    assert_eq!(created.status, 200, "{}", created.message());
+
+    let current = guarded.http("GET /api/currentuser", &[], b"").await;
+    let login = guarded
+        .http("POST /api/login", &[json_kind], br#"{"passive": true}"#)
+        .await;
+
+    assert_eq!(current.status, 401);
+    assert_eq!(
+        (current.status, current.json()),
+        (login.status, login.json())
+    );
+}

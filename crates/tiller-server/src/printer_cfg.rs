@@ -2,7 +2,7 @@ use std::{convert::Infallible, fs, future::pending, path::Path};
 
 use parking_lot::Mutex;
 use tiller_firmware::Snapshot;
-use tiller_macros::what_a_print_lacks;
+use tiller_macros::{MissingSection, what_a_print_lacks};
 use tiller_protocol::KlippyState;
 
 use crate::{
@@ -20,22 +20,39 @@ pub struct PrinterCfg {
     prints_from_elsewhere: Mutex<Option<String>>,
 }
 
-pub fn warnings(app: &App) -> Vec<String> {
-    let mut warnings = app.firmware().read(|snapshot| {
-        if has_said_what_it_has(snapshot) {
-            what_a_print_lacks(|name| snapshot.objects.iter().any(|object| object == name))
-        } else {
-            Vec::new()
-        }
-    });
+pub struct Lacked {
+    pub requirements: Vec<String>,
+    pub warnings: Vec<String>,
+}
 
-    for warning in &mut warnings {
-        warning.push(' ');
-        warning.push_str(WHERE_IT_IS_ADDED);
+pub fn missing_in(snapshot: &Snapshot) -> Vec<MissingSection> {
+    if has_said_what_it_has(snapshot) {
+        what_a_print_lacks(|name| snapshot.objects.iter().any(|object| object == name))
+    } else {
+        Vec::new()
     }
+}
+
+pub fn lacked(app: &App, missing: Vec<MissingSection>) -> Lacked {
+    let requirements = missing
+        .iter()
+        .map(|section| section.name.to_owned())
+        .collect();
+    let mut warnings = missing
+        .into_iter()
+        .map(|mut section| {
+            section.warning.push(' ');
+            section.warning.push_str(WHERE_IT_IS_ADDED);
+            section.warning
+        })
+        .collect::<Vec<_>>();
 
     warnings.extend(app.printer_cfg().prints_from_elsewhere.lock().clone());
-    warnings
+
+    Lacked {
+        requirements,
+        warnings,
+    }
 }
 
 pub async fn follow(app: &App) -> Infallible {

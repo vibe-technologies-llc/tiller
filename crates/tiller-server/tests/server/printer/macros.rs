@@ -649,6 +649,42 @@ async fn warnings(client: &mut Client) -> Vec<String> {
     serde_json::from_value(info["warnings"].clone()).unwrap()
 }
 
+async fn missing_requirements(client: &mut Client) -> Vec<String> {
+    let info = client.ask("server.info", json!({})).await.unwrap();
+
+    serde_json::from_value(info["missing_klippy_requirements"].clone()).unwrap()
+}
+
+#[tokio::test]
+async fn server_info_lists_missing_klippy_requirements_and_empties_when_klipper_is_away() {
+    let mut house = House::with(&[(MAIN, BARE)]).await;
+
+    let before = missing_requirements(&mut house.client).await;
+
+    house.write(MAIN, &format!("{BARE}[pause_resume]\n[display_status]\n"));
+    house.klipper_goes().await;
+
+    let without_klipper = missing_requirements(&mut house.client).await;
+
+    house.bench.simulator.come_back(Arrival::Ready).unwrap();
+    house.bench.reaches(KlippyState::Ready).await;
+
+    let after = missing_requirements(&mut house.client).await;
+
+    assert_eq!(before, ["virtual_sdcard", "pause_resume", "display_status"]);
+    assert_eq!(without_klipper, Vec::<String>::new());
+    assert_eq!(after, ["virtual_sdcard"]);
+}
+
+#[tokio::test]
+async fn server_info_has_empty_missing_klippy_requirements_when_klipper_has_every_section() {
+    let mut house = House::with(&[(MAIN, &format!("{BARE}{OF_MAINSAIL_OS}"))]).await;
+
+    let missing = missing_requirements(&mut house.client).await;
+
+    assert_eq!(missing, Vec::<String>::new());
+}
+
 #[tokio::test]
 async fn whoever_connects_is_told_what_printer_cfg_lacks_until_it_is_there() {
     let mut house = House::with(&[(MAIN, BARE)]).await;
