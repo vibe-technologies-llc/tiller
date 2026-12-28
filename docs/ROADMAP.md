@@ -49,13 +49,9 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 
 ## Purging and Klipper macros
 
-- **[S] Purging on a real Klipper.** `TILLER_PURGE`, `TILLER_PARK` and `TILLER_MESH` have run in Klipper's batch mode, never on a
+- **[S] Purging and pausing on a real Klipper.** `TILLER_PURGE`, `TILLER_PARK`, `TILLER_MESH` and our `PAUSE`, `RESUME` and `CANCEL_PRINT` have run in Klipper's batch mode, never on a
   printer. **Done when**, with the owner present, a mesh, a park, a line and a blob work cleanly on a rectangular bed and on a
-  delta, and a cold nozzle is refused, which batch mode cannot show.
-
-- **[M] Parking on pause and cancel without Mainsail's macros.** Setting Klipper up adds `[pause_resume]` and nothing more, so without `mainsail.cfg` a pause leaves
-  the hot nozzle on the part, and a cancel leaves it there with the heaters on. By the owner's ruling we ship macros of our own that lift, park and go back, and on a cancel switch the heaters off. They are offered
-  where nobody has defined `PAUSE`, `RESUME` or `CANCEL_PRINT`, never over somebody's own. **Done when** setting Klipper up offers them, `klipper-batch` shows the moves, and a macro already there is left alone.
+  delta, a print is paused, resumed without a mark on the part, and cancelled out of a pause and out of printing on each, and a cold nozzle is refused, which batch mode cannot show.
 
 ## The apps
 
