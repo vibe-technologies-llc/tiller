@@ -55,6 +55,8 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 
 ## The apps
 
+- **[M] A switcher on Ctrl+K.** From any page or field, a few letters and Enter lead to a page, another printer, a camera or a G-code file. It only goes places and sends nothing to a printer, so that a line typed in haste moves
+  no machine. **Done when** the website and the desktop app have it over one shared part in `tiller-client`, on a phone's browser behind a button.
 - **[M] Leaving out one part of a running print, in the other apps.** The website's print card lists the parts of a labelled file and leaves one out, with `PartList` in `tiller-client`; the phones'
   boundary carries it (`ShownPart`). Open: the desktop app and both phones, and on the website the keyboard's focus, which is lost with the button once its part is left out. **Done when** the desktop app and both phones
   list the parts with the one being printed and those left out, each can be left out, and the focus stays in the website's list.
