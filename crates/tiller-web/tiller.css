@@ -458,7 +458,8 @@ a {
 .banner-words {
   max-height: 50vh;
   overflow: auto;
-  font: 13px/1.5 "JetBrains Mono", monospace;
+  font: inherit;
+  font-size: 13px;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
@@ -3566,7 +3567,7 @@ button.row:hover {
 }
 
 .device-path {
-  font: 12px/1.5 "JetBrains Mono", monospace;
+  font-size: 12px;
   overflow-wrap: anywhere;
 }
 
@@ -4226,7 +4227,7 @@ button.row:hover {
 
 .bed-number {
   fill: var(--height-ink);
-  font-family: "JetBrains Mono", monospace;
+  font-variant-numeric: tabular-nums;
 }
 
 .bed-extreme-cell {
