@@ -59,9 +59,9 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 
 ## The apps
 
-- **[M] Leaving out one part of a running print.** `Action::ExcludeObject` has its question and its refusals in `tiller-client`, and the phones' boundary carries it
-  (`ShownPart`), but no app draws it: Mainsail does, and a single part that came loose costs the whole plate here. **Done when** the card of the print lists the parts of a labelled file, with the
-  one being printed and those left out, and each can be left out, on the website, the desktop app and both phones.
+- **[M] Leaving out one part of a running print, in the other apps.** The website's print card lists the parts of a labelled file and leaves one out, with `PartList` in `tiller-client`; the phones'
+  boundary carries it (`ShownPart`). Open: the desktop app and both phones, and on the website the keyboard's focus, which is lost with the button once its part is left out. **Done when** the desktop app and both phones
+  list the parts with the one being printed and those left out, each can be left out, and the focus stays in the website's list.
 - **[S] Filament sensors to look at.** `Printer::filament_sensors` feeds only the notice of an empty spool, so nobody sees whether a sensor is on or finds filament
   before a print, nor can switch one off, as Mainsail offers. **Done when** both apps show each sensor's state and switch it with `SET_FILAMENT_SENSOR`.
 - **[M] Several files downloaded at once.** With several chosen, Files offers to queue, move and delete them, and a download of one only, though the server
