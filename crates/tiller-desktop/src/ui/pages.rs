@@ -59,7 +59,8 @@ pub use self::{
     dashboard::{Dashboard, arranged_card, sensor_line, spool_face, spool_row},
     editor::{Paper, Room as EditorRoom, no_text, saving_line},
     files::{
-        Dragged, Files, check_shown, columns_that_fit, file_line, picture_of, press, transfer_line,
+        Dragged, Files, Sending, check_shown, columns_that_fit, file_line, picture_of, press,
+        transfer_line,
     },
     history::{History, print_line},
     lights::{Lights, LightsKnobs, StripDrawing},
@@ -74,7 +75,7 @@ pub use self::{
 };
 use self::{
     console::ConsoleDesk,
-    files::{FilesDesk, Sending, judge},
+    files::{FilesDesk, judge},
 };
 use crate::{
     assistant::Assistant,
@@ -431,6 +432,10 @@ impl PageArea {
         }
     }
 
+    pub fn sending(&self) -> Option<Entity<Sending>> {
+        self.files_desk.as_ref().map(FilesDesk::sending).cloned()
+    }
+
     #[cfg(test)]
     pub fn files_desk(&self) -> Option<&FilesDesk> {
         self.files_desk.as_ref()
@@ -620,7 +625,7 @@ impl Render for PageArea {
                 page.on_drop(move |arrivals: &ExternalPaths, _, cx| {
                     let (folder, paths) = (folder.clone(), arrivals.paths().to_vec());
 
-                    sending.update(cx, |_, cx| Sending::take(folder, paths, cx));
+                    sending.update(cx, |_, cx| Sending::take_dropped(folder, paths, None, cx));
                 })
             })
             .children(aiming)

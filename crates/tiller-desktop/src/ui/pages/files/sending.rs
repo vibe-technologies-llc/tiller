@@ -19,6 +19,7 @@ use crate::{
     ui::{
         controls::{Controls, question_body},
         fonts::EvenFigures as _,
+        in_hand::{self, Target},
         parts::{
             button::{Button, Look},
             progress::Progress,
@@ -138,6 +139,25 @@ impl Sending {
     }
 
     pub fn take(folder: FilePath, paths: Vec<PathBuf>, cx: &mut Context<Self>) {
+        Self::take_into(folder, paths, None, cx);
+    }
+
+    pub fn take_dropped(
+        folder: FilePath,
+        paths: Vec<PathBuf>,
+        land_on: Option<Target>,
+        cx: &mut Context<Self>,
+    ) {
+        in_hand::let_go(cx);
+        Self::take_into(folder, paths, land_on, cx);
+    }
+
+    fn take_into(
+        folder: FilePath,
+        paths: Vec<PathBuf>,
+        land_on: Option<Target>,
+        cx: &mut Context<Self>,
+    ) {
         let looking = cx
             .background_executor()
             .spawn(async move { paths.into_iter().filter_map(look_at).collect::<Vec<_>>() });
@@ -146,6 +166,8 @@ impl Sending {
             let found = looking.await;
 
             let _the_printer_may_be_gone = this.update(cx, |sending, cx| {
+                let mut added = Vec::with_capacity(found.len());
+
                 for one in found {
                     let id = sending.uploads.add(&folder, &one.name, one.size);
 
@@ -156,9 +178,24 @@ impl Sending {
                     } else {
                         sending.sources.insert(id, one.path);
                     }
+
+                    added.push(id);
                 }
 
                 sending.go_on(cx);
+
+                if let Some(target) = land_on
+                    && sending
+                        .controls
+                        .connection
+                        .read(cx)
+                        .read(|session| session.refuses_files_in(&folder).is_none())
+                    && added
+                        .iter()
+                        .any(|id| sending.uploads.get(*id).is_some_and(|one| !one.is_over()))
+                {
+                    in_hand::land_on(target, cx);
+                }
             });
         })
         .detach();

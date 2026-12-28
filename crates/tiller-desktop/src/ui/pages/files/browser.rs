@@ -341,8 +341,11 @@ impl Browser {
     }
 
     fn send(&self, paths: Vec<PathBuf>, into: FilePath, cx: &mut Context<Self>) {
-        self.sending
-            .update(cx, |_, cx| Sending::take(into, paths, cx));
+        let target = Target::Folder(into.clone());
+
+        self.sending.update(cx, |_, cx| {
+            Sending::take_dropped(into, paths, Some(target), cx);
+        });
     }
 
     fn drop_into(

@@ -1,8 +1,8 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Context, Div, Entity, FontWeight, IntoElement, Render, Role, ScrollHandle,
-    Stateful, Window, div, prelude::*, px,
+    AnyElement, App, Context, Div, Entity, ExternalPaths, FontWeight, IntoElement, Render, Role,
+    ScrollHandle, Stateful, Window, div, prelude::*, px,
 };
 use tiller_client::{DropWords, FilePath, MachineNote, Page};
 
@@ -13,7 +13,7 @@ use crate::{
         controls::Controls,
         in_hand::{self, Held, Target, Verdict},
         overlays::Overlays,
-        pages::{Dragged, press},
+        pages::{Dragged, Sending, press},
         parts::{
             icon::{Glyph, lifted_beside_an_icon},
             scroll::Scrollbar,
@@ -39,6 +39,7 @@ pub enum Shown {
 pub struct Navigation {
     desk: Entity<Desk>,
     overlays: Entity<Overlays>,
+    sending: Option<Entity<Sending>>,
     warned: Option<Warned>,
     scroll: ScrollHandle,
 }
@@ -60,12 +61,18 @@ impl Navigation {
         let mut navigation = Self {
             desk,
             overlays,
+            sending: None,
             warned: None,
             scroll: ScrollHandle::new(),
         };
 
         navigation.follow_the_warnings(cx);
         navigation
+    }
+
+    pub fn send_with(&mut self, sending: Option<Entity<Sending>>, cx: &mut Context<Self>) {
+        self.sending = sending;
+        cx.notify();
     }
 
     fn follow_the_warnings(&mut self, cx: &mut Context<Self>) {
@@ -195,7 +202,21 @@ impl Navigation {
                     desk.update(cx, |desk, cx| desk.open_page(Page::Files, cx));
                 };
 
-                link.child(in_hand::takes_aim(target, judge, Some(Rc::new(open))))
+                link.child(in_hand::takes_aim(
+                    target.clone(),
+                    judge,
+                    Some(Rc::new(open)),
+                ))
+                .when_some(self.sending.clone(), |link, sending| {
+                    link.on_drop(move |arrivals: &ExternalPaths, _, cx| {
+                        let paths = arrivals.paths().to_vec();
+                        let target = target.clone();
+
+                        sending.update(cx, |_, cx| {
+                            Sending::take_dropped(FilePath::gcodes(), paths, Some(target), cx);
+                        });
+                    })
+                })
             }
 
             _ => link,

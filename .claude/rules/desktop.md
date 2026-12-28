@@ -108,7 +108,7 @@ Every page is built this way.
   gpui takes the drag out while it draws the ghost, so `says` must not ask `has_active_drag`.
 - **A folder, and Files in the navigation for files from another program, open after 800 ms** of holding over them, unless they would refuse.
 - **Files from another program are taken on every page of `Shown::Page`**, into the folder that is open in the files; `pages/arrivals.rs` draws the place.
-  Queue in the navigation takes G-codes dragged out of the files.
+  Files in the navigation takes them into `gcodes`, and Queue takes G-codes dragged out of the files.
 - **Escape lets go of a drag by `intercept_keystrokes`**: Escape is a bound key, and a binding comes before any listener for keys.
   Its keys are the context `QUEUE` beside `LIST`.
 - **Each card of the machine (`pages/machine/`) is an entity in a `Kept`**, and draws nothing where it has nothing to say, with its room below

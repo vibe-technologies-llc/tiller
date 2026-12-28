@@ -173,6 +173,7 @@ pub fn let_go(cx: &mut App) {
     hand.aim = None;
     hand.dwelt_on = None;
     hand.dwelling = None;
+    hand.looking = None;
 }
 
 pub fn let_go_at_escape(event: &KeystrokeEvent, window: &mut Window, cx: &mut App) {

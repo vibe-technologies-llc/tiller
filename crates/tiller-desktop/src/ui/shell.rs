@@ -273,6 +273,11 @@ impl Shell {
                 )
             })
         });
+
+        let sending = self.page.as_ref().and_then(|page| page.read(cx).sending());
+
+        self.navigation
+            .update(cx, |navigation, cx| navigation.send_with(sending, cx));
         self.following = controls.map(|controls| self.follow_one(&controls, cx));
     }
 
