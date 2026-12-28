@@ -53,8 +53,11 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 
 ## The apps
 
-- **[L] The website in the desktop app's look.** It has the colours and still the outlined cards, numbers in JetBrains Mono, blue selections, bars for a print's progress and the
-  long dashboard, and none of the wash, the print at the foot of every page or a drag that says what letting go does (`look.md`, `desktop.md`). **Done when** both show the same dashboard and parts side by side in the UI lab.
+- **[L] The website's shell and dashboard in the desktop app's look.** Colours, type, cards and parts are alike (`look.md`). Open: the arrangement of the dashboard, a figure in place of the bars for a
+  print's progress, the wash (`Wash` of `tiller-theme`), the print at the foot of every page, a drag that says what letting go does, and ready sizes level with the field beside
+  them. **Done when** both show the same dashboard side by side in the UI lab.
+- **[S] What the UI lab still finds.** Its faults that were there before the website's new look, 36 of them, mostly targets under 44 px on a touch screen; and in the desktop app "°C" on a line of
+  its own in the fields for a target, and names of files cut down to "…" at the width of a phone. **Done when** the lab lists no fault that is not excused in its skill.
 - **[S] Our own window edges on real desktops.** They were seen in labwc without a screen, where maximising and going back were pressed. **Done when** the
   window is moved by its header, resized by each edge and tiled on GNOME's and KDE's Wayland, and a file is dropped from their file managers.
 - **[S] [needs: gpui] One stop for one press on X11.** gpui marks a repeated key as held on Wayland, Windows and macOS but
