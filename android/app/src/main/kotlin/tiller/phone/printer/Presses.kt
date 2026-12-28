@@ -24,6 +24,9 @@ class Presses(
     var trouble by mutableStateOf<String?>(null)
         private set
 
+    var declined by mutableStateOf(0)
+        private set
+
     fun press(action: PrinterAction, answered: () -> Unit = {}) = send(action, null, answered)
 
     fun agree() {
@@ -41,6 +44,7 @@ class Presses(
 
     fun decline() {
         asked = null
+        declined++
     }
 
     fun forgetTheTrouble() {

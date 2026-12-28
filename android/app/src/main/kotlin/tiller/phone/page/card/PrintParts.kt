@@ -27,7 +27,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.CollectionInfo
 import androidx.compose.ui.semantics.CollectionItemInfo
@@ -41,9 +43,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import tiller.phone.R
-import tiller.phone.part.ActionButton
 import tiller.phone.part.Glyph
 import tiller.phone.part.Look
+import tiller.phone.part.PressButton
 import tiller.phone.part.Quiet
 import tiller.phone.printer.Presses
 import tiller.phone.theme.LocalPaint
@@ -56,12 +58,18 @@ fun PrintParts(parts: ShownParts, presses: Presses) {
     var isOpen by rememberSaveable { mutableStateOf(false) }
     val summaryFocus = remember { FocusRequester() }
     var previousWithButtons by remember { mutableStateOf(emptySet<String>()) }
+    var pressedPart by remember { mutableStateOf<String?>(null) }
+    var focusedPart by remember { mutableStateOf<String?>(null) }
     val withButtons = remember(parts.rows) { partsWithButtons(parts.rows) }
 
+    LaunchedEffect(presses.declined) { pressedPart = null }
+
     LaunchedEffect(isOpen, withButtons) {
-        val shouldFocus = isOpen && aPartWasLeftOut(previousWithButtons, parts.rows)
+        val shouldFocus = isOpen && shouldFocusSummary(previousWithButtons, parts.rows, pressedPart, focusedPart)
 
         previousWithButtons = if (isOpen) withButtons else emptySet()
+        pressedPart = if (isOpen) pressedPart?.takeIf { it in withButtons } else null
+        focusedPart = if (isOpen) focusedPart?.takeIf { it in withButtons } else null
         if (shouldFocus) {
             summaryFocus.requestFocus()
         }
@@ -71,7 +79,11 @@ fun PrintParts(parts: ShownParts, presses: Presses) {
         Button(
             onClick = { isOpen = !isOpen },
             modifier =
-                Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).focusRequester(summaryFocus).semantics {
+                Modifier.heightIn(min = 48.dp)
+                    .widthIn(min = 48.dp)
+                    .focusRequester(summaryFocus)
+                    .focusProperties { canFocus = true }
+                    .semantics {
                     if (isOpen) {
                         collapse {
                             isOpen = false
@@ -106,7 +118,21 @@ fun PrintParts(parts: ShownParts, presses: Presses) {
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 parts.rows.forEachIndexed { index, row ->
-                    key(row.name) { PartRow(row, index, presses) }
+                    key(row.name) {
+                        PartRow(
+                            row = row,
+                            index = index,
+                            presses = presses,
+                            onPressed = { pressedPart = it },
+                            onFocusChanged = { name, hasFocus ->
+                                if (hasFocus) {
+                                    focusedPart = name
+                                } else if (focusedPart == name && name in withButtons) {
+                                    focusedPart = null
+                                }
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -115,7 +141,13 @@ fun PrintParts(parts: ShownParts, presses: Presses) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PartRow(row: ShownPart, index: Int, presses: Presses) {
+private fun PartRow(
+    row: ShownPart,
+    index: Int,
+    presses: Presses,
+    onPressed: (String) -> Unit,
+    onFocusChanged: (String, Boolean) -> Unit,
+) {
     val paint = LocalPaint.current
 
     Surface(
@@ -144,7 +176,17 @@ private fun PartRow(row: ShownPart, index: Int, presses: Presses) {
             }
 
             if (!row.isLeftOut) {
-                ActionButton(row.leaveOut, presses, look = Look.BARE, spoken = row.spoken)
+                PressButton(
+                    row.leaveOut.label,
+                    {
+                        onPressed(row.name)
+                        presses.press(row.leaveOut.action)
+                    },
+                    Modifier.onFocusChanged { state -> onFocusChanged(row.name, state.hasFocus) },
+                    look = Look.BARE,
+                    spoken = row.spoken,
+                    refused = row.leaveOut.refused,
+                )
             }
         }
     }
@@ -153,5 +195,13 @@ private fun PartRow(row: ShownPart, index: Int, presses: Presses) {
 internal fun partsWithButtons(rows: List<ShownPart>): Set<String> =
     rows.filterNot(ShownPart::isLeftOut).mapTo(mutableSetOf(), ShownPart::name)
 
-internal fun aPartWasLeftOut(previousWithButtons: Set<String>, rows: List<ShownPart>): Boolean =
-    previousWithButtons.any { name -> rows.any { it.name == name && it.isLeftOut } }
+internal fun shouldFocusSummary(
+    previousWithButtons: Set<String>,
+    rows: List<ShownPart>,
+    pressedPart: String?,
+    focusedPart: String?,
+): Boolean {
+    val newlyLeftOut = previousWithButtons.filter { name -> rows.any { it.name == name && it.isLeftOut } }
+
+    return newlyLeftOut.any { name -> name == pressedPart || name == focusedPart }
+}
