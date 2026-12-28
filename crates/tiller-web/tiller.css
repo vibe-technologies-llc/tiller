@@ -6399,6 +6399,7 @@ button.link {
 
 .stride .option {
   flex: 1;
+  min-width: 44px;
   border: 1px solid var(--border);
 }
 
