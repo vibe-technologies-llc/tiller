@@ -205,10 +205,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   the strips on the dashboard (`ShownDashboard::quick_lights`), `leave_lights` called on leaving and on going to the back, an icon of its own on Android, and a test that
   `read_lights_again` reads after a failure. **Done when** a strip is set up, previewed and lit in a colour from each app, and it follows the print again,
   in light and dark, at a font scale of 2.0 and by a screen reader alone.
-- **[S] A preview begun again at once.** One started within about 250 ms of ending another, on a strip that is off, can be dropped by `tillerd` as "something else changed the lights".
-  Seen while testing the phones' boundary. **Done when** a test ends and begins one with nothing between and it stands.
-- **[S] Lights told late are told right.** `lights/telling.rs` can miss a change taken back within the second it holds back, which leaves every app with the older picture.
-  Read in the code, not seen. **Done when** a test that changes and takes back within that second sees the last state told, or shows that it always was.
 - **[S] Lights on real strips.** They have only met the simulator and a pretend WLED. **Done when**, with the owner present, a strip on Klipper's pins and one on a WLED follow
   a real print with no stutter in it, the order of the colours is right, and a macro's `SET_LED` and WLED's own app are left alone until the next stage.
 - **[S] [deferred] Other lights.** Klipper's `led` and `pca9533`, a WLED on a serial port, lights over MQTT. **Done when** somebody asks for one, and it follows a print like a strip.
