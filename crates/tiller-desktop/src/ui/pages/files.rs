@@ -19,7 +19,7 @@ use self::{about::About, browser::Browser, deeds::Deeds};
 pub use self::{
     check::check_shown,
     deeds::press,
-    line::{file_line, picture_of},
+    line::{columns_that_fit, file_line, picture_of},
     list::{Dragged, judge},
     sending::{Sending, transfer_line},
 };

@@ -58,7 +58,9 @@ pub use self::{
     console::Console,
     dashboard::{Dashboard, arranged_card, sensor_line, spool_face, spool_row},
     editor::{Paper, Room as EditorRoom, no_text, saving_line},
-    files::{Dragged, Files, check_shown, file_line, picture_of, press, transfer_line},
+    files::{
+        Dragged, Files, check_shown, columns_that_fit, file_line, picture_of, press, transfer_line,
+    },
     history::{History, print_line},
     lights::{Lights, LightsKnobs, StripDrawing},
     machine::{curves, endstop_list, note_line, power_line, run_shown, service_line, update_line},

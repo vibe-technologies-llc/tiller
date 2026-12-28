@@ -13,7 +13,7 @@ use tiller_protocol::objects::JobState;
 
 use super::{
     deeds::Deeds,
-    line::{COLUMN, GAP, NARROW_ROW, ROW, file_line, heading, icon_of, picture_of},
+    line::{GAP, NARROW_ROW, ROW, columns_that_fit, file_line, heading, icon_of, picture_of},
 };
 use crate::{
     clock::{seconds_east, since_the_epoch},
@@ -209,10 +209,7 @@ impl FileList {
         if !self.is_narrow()
             && let Some(width) = self.viewport.width()
         {
-            let room = (f32::from(width) - LEAST_FOR_THE_NAME) / (COLUMN + GAP);
-
-            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-            columns.truncate(room.max(0.0) as usize);
+            columns.truncate(columns_that_fit(width, LEAST_FOR_THE_NAME));
         }
 
         columns

@@ -43,7 +43,7 @@ pub fn shown(edited: &[EditedExample], skin: Skin) -> Vec<Card> {
             div()
                 .flex()
                 .flex_col()
-                .h(px(HEIGHT))
+                .min_h(px(HEIGHT))
                 .child(example.paper.clone()),
         )
     });

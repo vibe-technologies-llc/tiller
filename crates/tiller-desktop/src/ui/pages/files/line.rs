@@ -1,4 +1,4 @@
-use gpui::{AnyElement, Div, FontWeight, IntoElement, div, prelude::*, px};
+use gpui::{AnyElement, Div, FontWeight, IntoElement, Pixels, div, prelude::*, px};
 use tiller_client::{FileCell, FileColumn, FileKind, FileRow, Icon, Tone};
 
 use crate::ui::{fonts::EvenFigures as _, parts::icon::Glyph, skin::Skin};
@@ -10,6 +10,15 @@ pub const COLUMN: f32 = 108.0;
 pub const PICTURE: f32 = 48.0;
 
 const NARROW_PICTURE: f32 = 56.0;
+
+pub fn columns_that_fit(width: Pixels, reserved: f32) -> usize {
+    let room = (f32::from(width) - reserved) / (COLUMN + GAP);
+
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let count = room.max(0.0) as usize;
+
+    count
+}
 
 pub fn file_line(
     row: &FileRow,
@@ -42,6 +51,8 @@ pub fn file_line(
             .child(div().truncate().child(row.in_short.clone()))
     });
     let cells = row.cells.iter().map(|one| cell(one, skin));
+    let layout = if is_narrow { "narrow" } else { "wide" };
+    let name_selector = format!("{layout} file name {}", row.name);
 
     div()
         .flex()
@@ -60,6 +71,7 @@ pub fn file_line(
                 .min_w_0()
                 .child(
                     div()
+                        .debug_selector(|| name_selector)
                         .w_full()
                         .truncate()
                         .font_weight(FontWeight::MEDIUM)

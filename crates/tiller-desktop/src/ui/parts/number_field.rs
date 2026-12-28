@@ -181,6 +181,7 @@ impl Render for NumberField {
         let raise = Button::icon_only("raise", format!("Raise {}", self.label), Icon::Plus)
             .refused(self.stopped_at(self.scale.highest, Misfit::TooHigh))
             .on_press(pressed(cx, 1.0));
+        let unit_selector = format!("unit of {}", self.label);
 
         div()
             .id("number-field")
@@ -220,6 +221,9 @@ impl Render for NumberField {
                     .child(self.text.clone())
                     .child(
                         div()
+                            .debug_selector(|| unit_selector)
+                            .flex_none()
+                            .whitespace_nowrap()
                             .min_w(px(32.0))
                             .pl(px(6.0))
                             .pr(px(4.0))

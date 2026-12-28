@@ -276,11 +276,19 @@ impl Render for Overlays {
         div()
             .absolute()
             .bottom(px(16.0))
+            .left(px(16.0))
             .right(px(16.0))
             .flex()
             .flex_col()
-            .gap(px(8.0))
-            .w(px(TOAST_WIDTH))
-            .children(toasts)
+            .items_end()
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(8.0))
+                    .w_full()
+                    .max_w(px(TOAST_WIDTH))
+                    .children(toasts),
+            )
     }
 }

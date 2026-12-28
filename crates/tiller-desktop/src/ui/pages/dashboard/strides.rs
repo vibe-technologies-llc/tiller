@@ -173,7 +173,14 @@ impl StrideField {
             .bg(skin.ground)
             .child(self.text.clone())
             .when(has_a_unit, |entry| {
-                entry.child(div().pl(px(4.0)).text_color(skin.muted).child("mm"))
+                entry.child(
+                    div()
+                        .flex_none()
+                        .whitespace_nowrap()
+                        .pl(px(4.0))
+                        .text_color(skin.muted)
+                        .child("mm"),
+                )
             })
             .into_any_element()
     }

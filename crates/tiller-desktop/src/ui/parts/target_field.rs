@@ -203,6 +203,7 @@ impl Render for TargetField {
         } else {
             skin.muted
         };
+        let unit_selector = format!("unit of {}", self.name);
 
         let field = cx.entity();
         let enter = Button::icon_only("enter", format!("Set {}", self.name), Icon::Check)
@@ -235,7 +236,10 @@ impl Render for TargetField {
                     .child(self.text.clone())
                     .child(
                         div()
-                            .w(px(22.0))
+                            .debug_selector(|| unit_selector)
+                            .flex_none()
+                            .whitespace_nowrap()
+                            .min_w(px(22.0))
                             .pl(px(6.0))
                             .text_color(unit)
                             .when(!is_off, |unit| unit.child(self.degrees.sign())),

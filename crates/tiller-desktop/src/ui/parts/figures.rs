@@ -5,6 +5,8 @@ use tiller_client::Figure;
 
 use crate::ui::{fonts::EvenFigures as _, skin::Skin};
 
+const NARROW_WINDOW: f32 = 480.0;
+
 #[derive(IntoElement)]
 pub struct Figures {
     figures: Vec<Figure>,
@@ -18,8 +20,13 @@ impl Figures {
 }
 
 impl RenderOnce for Figures {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let skin = Skin::of(cx);
+        let columns = if window.viewport_size().width < px(NARROW_WINDOW) {
+            self.columns.min(2)
+        } else {
+            self.columns
+        };
         let small = move || {
             div()
                 .text_size(px(12.0))
@@ -61,7 +68,7 @@ impl RenderOnce for Figures {
             .id("figures")
             .role(Role::List)
             .grid()
-            .grid_cols(self.columns)
+            .grid_cols(columns)
             .gap(px(16.0))
             .children(figures)
     }

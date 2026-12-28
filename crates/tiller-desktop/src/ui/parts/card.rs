@@ -89,17 +89,23 @@ impl RenderOnce for Card {
                         .pr(px(12.0))
                         .child(
                             div()
+                                .flex_1()
+                                .min_w_0()
+                                .py(px(12.0))
                                 .text_size(px(17.0))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .child(self.title),
                         )
-                        .child(
-                            div()
-                                .flex()
-                                .items_center()
-                                .gap(px(4.0))
-                                .children(self.tools),
-                        ),
+                        .when(!self.tools.is_empty(), |header| {
+                            header.child(
+                                div()
+                                    .flex()
+                                    .flex_none()
+                                    .items_center()
+                                    .gap(px(4.0))
+                                    .children(self.tools),
+                            )
+                        }),
                 )
             })
             .child(

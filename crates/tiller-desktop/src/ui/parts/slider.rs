@@ -265,6 +265,8 @@ impl Slider {
                 .into_any_element();
         };
 
+        let unit_selector = format!("unit of {}", self.label);
+
         figure
             .w(px(TYPED))
             .key_context(NUMBER_FIELD)
@@ -280,6 +282,9 @@ impl Slider {
             .child(typed.text.clone())
             .child(
                 div()
+                    .debug_selector(|| unit_selector)
+                    .flex_none()
+                    .whitespace_nowrap()
                     .pl(px(4.0))
                     .text_color(skin.muted)
                     .child(self.unit.clone()),

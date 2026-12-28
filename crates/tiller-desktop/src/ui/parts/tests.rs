@@ -2,15 +2,16 @@ use std::{cell::RefCell, rc::Rc};
 
 use gpui::{
     Bounds, Entity, EntityInputHandler as _, Focusable as _, IntoElement, Modifiers, MouseButton,
-    Pixels, Render, TestAppContext, VisualTestContext, point, px,
+    Pixels, Render, TestAppContext, VisualTestContext, div, point, prelude::*, px,
 };
-use tiller_client::Scale;
+use tiller_client::{Degrees, Scale};
 
 use super::{
     choice::Choice,
     list::{Chosen, List},
     number_field::{NumberField, Settled},
     slider::Slider,
+    target_field::TargetField,
     text_field::TextField,
 };
 use crate::ui::prepare;
@@ -21,6 +22,13 @@ const PERCENT: Scale = Scale {
     step: 5.0,
     decimals: 0,
 };
+const NOZZLE: Scale = Scale {
+    lowest: 0.0,
+    highest: 300.0,
+    step: 5.0,
+    decimals: 0,
+};
+const ONE_LINE: f32 = 24.0;
 
 fn command(key: &str) -> String {
     let held = if cfg!(target_os = "macos") {
@@ -294,4 +302,151 @@ fn a_long_list_draws_few_rows_and_is_walked_by_key(cx: &mut TestAppContext) {
 
     assert_eq!(*chosen.borrow(), [1, 4999]);
     assert!(*drawn.borrow() < 500, "{} rows", drawn.borrow());
+}
+
+struct NarrowBox<V> {
+    width: Pixels,
+    inner: Entity<V>,
+}
+
+impl<V: Render> Render for NarrowBox<V> {
+    fn render(&mut self, _: &mut gpui::Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+        div()
+            .w(self.width)
+            .text_size(px(14.0))
+            .line_height(px(21.0))
+            .child(self.inner.clone())
+    }
+}
+
+fn assert_unit_beside_number(
+    window: &mut VisualTestContext,
+    text_selector: &str,
+    unit_selector: &str,
+    context: &str,
+) {
+    let (text, unit) = window.update(|window, _| {
+        (
+            window.debug_bounds(text_selector).unwrap(),
+            window.debug_bounds(unit_selector).unwrap(),
+        )
+    });
+
+    assert!(
+        unit.size.height <= px(ONE_LINE),
+        "{context}: unit wrapped to height {:?}",
+        unit.size.height
+    );
+    assert!(
+        unit.top() >= text.top() && unit.bottom() <= text.bottom(),
+        "{context}: unit {unit:?} is not on the line of text {text:?}"
+    );
+    assert!(
+        unit.left() >= text.right() - px(1.0),
+        "{context}: unit {unit:?} overlaps text {text:?}"
+    );
+}
+
+#[gpui::test]
+fn a_target_field_keeps_its_unit_on_one_line_beside_the_number(cx: &mut TestAppContext) {
+    for degrees in [Degrees::Celsius, Degrees::Fahrenheit] {
+        let (box_view, mut window) = show(cx, move |window, cx| {
+            let inner = cx.new(|cx| {
+                let mut field = TargetField::new("Hotend", 215.0, NOZZLE, |_, _| None, window, cx);
+
+                field.measure_in(degrees, cx);
+                field
+            });
+
+            NarrowBox {
+                width: px(148.0),
+                inner,
+            }
+        });
+
+        let field = window.read(|cx| box_view.read(cx).inner.clone());
+
+        assert_unit_beside_number(
+            &mut window,
+            "Target of Hotend",
+            "unit of Hotend",
+            &format!("{degrees:?} idle"),
+        );
+
+        window.update(|window, cx| window.focus(&field.focus_handle(cx), cx));
+        window.run_until_parked_with_frame();
+
+        assert_unit_beside_number(
+            &mut window,
+            "Target of Hotend",
+            "unit of Hotend",
+            &format!("{degrees:?} focused"),
+        );
+
+        window.simulate_input("220");
+        window.run_until_parked_with_frame();
+
+        assert_unit_beside_number(
+            &mut window,
+            "Target of Hotend",
+            "unit of Hotend",
+            &format!("{degrees:?} typed"),
+        );
+    }
+}
+
+#[gpui::test]
+fn a_number_field_keeps_its_unit_on_one_line_beside_the_number(cx: &mut TestAppContext) {
+    for unit in ["°C", "°F", "%", "mm/s", "a second"] {
+        let (_, mut window) = show(cx, move |window, cx| {
+            let inner = cx.new(|cx| NumberField::new("Speed", 150.0, NOZZLE, unit, window, cx));
+
+            NarrowBox {
+                width: px(180.0),
+                inner,
+            }
+        });
+
+        assert_unit_beside_number(&mut window, "Speed", "unit of Speed", unit);
+    }
+}
+
+#[gpui::test]
+fn a_slider_keeps_its_unit_on_one_line_while_typed_in(cx: &mut TestAppContext) {
+    for unit in ["%", "mm/s"] {
+        let (_, mut window) = show(cx, move |_, cx| {
+            let inner =
+                cx.new(|cx| Slider::new("Part fan", 40.0, PERCENT, unit, |_, _, _| None, cx));
+
+            NarrowBox {
+                width: px(320.0),
+                inner,
+            }
+        });
+        let figure = window.debug_bounds("value of Part fan").unwrap();
+
+        window.simulate_click(figure.center(), Modifiers::default());
+        window.run_until_parked_with_frame();
+
+        let (box_bounds, unit_bounds) = window.update(|window, _| {
+            (
+                window.debug_bounds("value of Part fan").unwrap(),
+                window.debug_bounds("unit of Part fan").unwrap(),
+            )
+        });
+
+        assert!(
+            unit_bounds.size.height <= px(ONE_LINE),
+            "{unit}: unit wrapped to height {:?}",
+            unit_bounds.size.height
+        );
+        assert!(
+            unit_bounds.top() >= box_bounds.top() && unit_bounds.bottom() <= box_bounds.bottom(),
+            "{unit}: unit {unit_bounds:?} is not inside figure {box_bounds:?}"
+        );
+        assert!(
+            unit_bounds.right() <= box_bounds.right(),
+            "{unit}: unit {unit_bounds:?} sticks out of figure {box_bounds:?}"
+        );
+    }
 }
