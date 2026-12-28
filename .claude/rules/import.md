@@ -22,6 +22,10 @@ What the store does with what is brought is in `store.md`, "What came from a Moo
   The `tiller.toml` comes last: a second run finds the store as it left it and writes what is missing.
 - **It runs as the data folder's owner.** Files of root's in there would keep `tillerd` out, so anybody else is refused.
 - **A `moonraker.conf` in the `config` of another data folder is refused**, or one printer's settings would go into another's store.
+- **`tiller.history.import` (`POST /tiller/history/import`) brings the prints alone into a running `tillerd`**, for the History page. It reads
+  everything first, then writes within the store's turn, refused during a print. Prints get new numbers when older ones come in between, so
+  every client connects again, as after a restore. What differs or was deleted here stays. A `tillerd` is refused as the source, itself above all, or
+  its totals would count twice. Its words name no option of the command line (`words_for_an_app`).
 
 ## Out of the API
 

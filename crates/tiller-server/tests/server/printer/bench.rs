@@ -449,6 +449,6 @@ pub fn job_of(status: &StatusTree) -> JobState {
         .state
 }
 
-fn no_computer() -> Host {
+pub fn no_computer() -> Host {
     Host::new(Machine::absent())
 }

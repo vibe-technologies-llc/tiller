@@ -1,12 +1,19 @@
+use axum::{Json, Router, extract::Query, routing::get};
+use serde::Deserialize;
 use serde_json::{Map, Value, json};
-use tiller_store::{Ending, Job, JobEnd, Store};
+use tiller_protocol::{KlippyState, objects::JobState};
+use tiller_server::{Limits, WayOut};
+use tiller_sim::Arrival;
+use tiller_store::{Bounds, Ending, Job, JobEnd, Store};
+use tokio::net::TcpListener;
 
-use crate::printer::bench::{Bench, Client};
+use crate::printer::bench::{Bench, Client, no_computer};
 
 const LIST: &str = "server.history.list";
 const TOTALS: &str = "server.history.totals";
 const GET: &str = "server.history.get_job";
 const DELETE: &str = "server.history.delete_job";
+const IMPORT: &str = "tiller.history.import";
 
 fn printed(start: f64) -> Job {
     Job {
@@ -174,4 +181,170 @@ async fn deleting_jobs_leaves_the_totals_until_they_are_reset() {
         client.ask(TOTALS, json!({})).await.unwrap()["job_totals"]["total_jobs"],
         0
     );
+}
+
+#[derive(Deserialize)]
+struct Page {
+    start: usize,
+    limit: usize,
+}
+
+async fn with_a_way_out(fill: impl FnOnce(&Store)) -> Bench {
+    let folder = tempfile::tempdir().unwrap();
+
+    fill(&Store::open(&folder.path().join("data"), Bounds::default()).unwrap());
+
+    let bench = Bench::start_in(
+        folder,
+        no_computer().with_way_out(WayOut::Internet),
+        |_| {},
+        Arrival::Ready,
+        Limits::default(),
+    )
+    .await;
+
+    bench.reaches(KlippyState::Ready).await;
+    bench
+}
+
+async fn a_moonraker(prints: Vec<Value>, components: Value) -> String {
+    let count = prints.len();
+    let info = json!({"result": {"moonraker_version": "v0.9.3", "components": components}});
+    let totals = json!({"result": {
+        "job_totals": {
+            "total_jobs": count,
+            "total_time": 100.0,
+            "total_print_time": 90.0,
+            "total_filament_used": 80.0,
+            "longest_job": 50.0,
+            "longest_print": 45.0
+        },
+        "auxiliary_totals": []
+    }});
+
+    let answering = Router::new()
+        .route("/server/info", get(move || async move { Json(info) }))
+        .route(
+            "/server/history/totals",
+            get(move || async move { Json(totals) }),
+        )
+        .route(
+            "/server/history/list",
+            get(move |Query(page): Query<Page>| async move {
+                let jobs = prints
+                    .into_iter()
+                    .skip(page.start)
+                    .take(page.limit)
+                    .collect::<Vec<_>>();
+
+                Json(json!({"result": {"count": count, "jobs": jobs}}))
+            }),
+        );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap().to_string();
+
+    tokio::spawn(async move { axum::serve(listener, answering).await });
+    address
+}
+
+fn of_moonraker(name: &str, start: f64) -> Value {
+    json!({
+        "job_id": "000001",
+        "filename": name,
+        "status": "completed",
+        "start_time": start,
+        "end_time": start + 50.0,
+        "print_duration": 45.0,
+        "total_duration": 50.0,
+        "filament_used": 40.0,
+        "metadata": {}
+    })
+}
+
+#[tokio::test]
+async fn prints_of_a_moonraker_come_in_once_and_have_every_client_read_again() {
+    let bench = with_a_way_out(sixty_jobs).await;
+    let theirs = vec![
+        of_moonraker("older.gcode", 50.0),
+        of_moonraker("newer.gcode", 9000.0),
+    ];
+    let address = a_moonraker(theirs, json!(["history"])).await;
+
+    let mut asking = bench.connect().await;
+    let mut other = bench.connect().await;
+
+    other.ask("server.info", json!({})).await.unwrap();
+
+    let imported = asking.ask(IMPORT, json!({"from": address})).await.unwrap();
+
+    assert_eq!(
+        imported,
+        json!({
+            "moonraker": format!("http://{address}"),
+            "new": 2,
+            "already_there": 0,
+            "recorded_by_both": 0,
+            "not_here_any_more": 0,
+            "not_over_yet": 0,
+            "left_out": []
+        })
+    );
+    assert_eq!(asking.next_frame().await, None);
+    assert_eq!(other.next_frame().await, None);
+
+    let mut again = bench.connect().await;
+
+    let list = again
+        .ask(LIST, json!({"limit": 100, "order": "asc"}))
+        .await
+        .unwrap();
+    let jobs = list["jobs"].as_array().unwrap();
+
+    assert_eq!(jobs.len(), 62);
+    assert_eq!(jobs[0]["filename"], "older.gcode");
+    assert_eq!(jobs[61]["filename"], "newer.gcode");
+
+    let imported = again.ask(IMPORT, json!({"from": address})).await.unwrap();
+
+    assert_eq!(imported["new"], 0);
+    assert_eq!(imported["already_there"], 2);
+    assert!(again.ask(TOTALS, json!({})).await.is_ok());
+}
+
+#[tokio::test]
+async fn prints_are_imported_neither_from_a_tillerd_nor_from_what_does_not_answer() {
+    let bench = with_a_way_out(sixty_jobs).await;
+    let ours = bench.address.to_string();
+
+    let mut client = bench.connect().await;
+
+    for (from, why) in [
+        (ours.as_str(), "is a tillerd, not a Moonraker"),
+        ("127.0.0.1:1", "did not answer"),
+        ("", "not the address of a Moonraker"),
+    ] {
+        let (_, words) = client.ask(IMPORT, json!({"from": from})).await.unwrap_err();
+
+        assert!(words.contains(why), "{from}: {words}");
+    }
+
+    assert_eq!(ids(&mut client, json!({"limit": 100})).await.len(), 60);
+}
+
+#[tokio::test]
+async fn prints_are_not_imported_while_one_is_on() {
+    let bench = with_a_way_out(|_| {}).await;
+    let address = a_moonraker(Vec::new(), json!(["history"])).await;
+
+    bench.write_long_print("long.gcode");
+
+    let mut client = bench.connect().await;
+
+    client
+        .ask("printer.print.start", json!({"filename": "long.gcode"}))
+        .await
+        .unwrap();
+    bench.sees_job(JobState::Printing).await;
+
+    assert!(client.ask(IMPORT, json!({"from": address})).await.is_err());
 }

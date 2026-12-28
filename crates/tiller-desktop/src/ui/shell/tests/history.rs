@@ -1,7 +1,10 @@
 use gpui::{Entity, TestAppContext};
 use serde_json::{Value, json};
 
-use super::{Bench, server::Server};
+use super::{
+    Bench,
+    server::{NOBODY, Server},
+};
 use crate::{
     clock::since_the_epoch,
     ui::pages::{History, PrintList},
@@ -269,4 +272,44 @@ fn a_price_typed_beside_the_materials_gives_the_cost_of_a_print_and_of_a_span(
     bench.click("print 000001");
 
     assert!(bench.shows("Cost, at today's price: 0.09 €"));
+}
+
+#[gpui::test]
+fn prints_are_imported_from_a_moonraker_and_what_came_is_told(cx: &mut TestAppContext) {
+    let server = Server::that_records("standby");
+    let mut bench = Bench::with_the_history(cx, &server);
+
+    bench.click("Import prints");
+    bench.click("Import");
+
+    assert_eq!(server.heard("tiller.history.import"), 0);
+
+    bench.window.simulate_input(NOBODY);
+    bench.press("enter");
+    bench.until("the first is refused", |_| {
+        server.heard("tiller.history.import") == 1
+    });
+    bench.until("another address is imported from", |bench| {
+        bench.press("ctrl-a");
+        bench.window.simulate_input("old.local");
+        bench.click_if_still_shown("Import");
+        server.heard("tiller.history.import") == 2
+    });
+    bench.until("what came is told", |bench| {
+        bench.shows("2 prints came from http://old.local:7125.")
+    });
+    bench.click("Close");
+
+    assert_eq!(bench.question(), None);
+    assert_eq!(server.heard("tiller.history.import"), 2);
+}
+
+#[gpui::test]
+fn importing_prints_is_not_offered_on_a_stock_moonraker(cx: &mut TestAppContext) {
+    let server = Server::that_printed(vec![print(1, 1.0)]);
+    let mut bench = Bench::with_the_history(cx, &server);
+
+    bench.until("the history is shown", |bench| bench.shows("print 000001"));
+
+    assert!(!bench.shows("Import prints"));
 }

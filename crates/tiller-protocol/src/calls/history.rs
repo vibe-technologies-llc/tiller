@@ -1,7 +1,7 @@
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Map, Value};
 
-use crate::{Call, calls::files::GcodeDetails};
+use crate::{Call, Secret, calls::files::GcodeDetails};
 
 const NO_USER: &str = "No User";
 
@@ -227,4 +227,28 @@ impl Call for DeleteJob {
     const METHOD: &'static str = "server.history.delete_job";
 
     type Reply = DeletedJobs;
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct ImportHistory {
+    pub from: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub api_key: Option<Secret>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+pub struct HistoryImported {
+    pub moonraker: String,
+    pub new: usize,
+    pub already_there: usize,
+    pub recorded_by_both: usize,
+    pub not_here_any_more: usize,
+    pub not_over_yet: usize,
+    pub left_out: Vec<String>,
+}
+
+impl Call for ImportHistory {
+    const METHOD: &'static str = "tiller.history.import";
+
+    type Reply = HistoryImported;
 }

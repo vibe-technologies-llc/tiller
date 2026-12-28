@@ -4,7 +4,7 @@ use thiserror::Error;
 use tiller_config::ConfigError;
 use tiller_store::StoreError;
 
-use crate::WayOutError;
+use crate::{WayOutError, api_error::in_full};
 
 #[derive(Debug, Error)]
 pub enum ImportError {
@@ -77,6 +77,10 @@ pub enum ImportError {
         "`--from` is the address of a Moonraker, such as `printer.local` or `http://192.168.1.20:7125`, without a login"
     )]
     UnfitAddress(#[source] ConfigError),
+    #[error("{address} is a tillerd, not a Moonraker")]
+    ATillerd { address: String },
+    #[error("{moonraker} gives its history to nobody")]
+    NoHistory { moonraker: String },
     #[error("{moonraker} did not answer {path}")]
     NoAnswer {
         moonraker: String,
@@ -116,6 +120,22 @@ pub enum ImportError {
 }
 
 impl ImportError {
+    pub(crate) fn words_for_an_app(&self) -> String {
+        match self {
+            Self::UnfitAddress(_) => {
+                "that is not the address of a Moonraker, such as printer.local or \
+                 192.168.1.20:7125"
+                    .to_owned()
+            }
+
+            Self::SignInNeeded { moonraker, hint } => {
+                format!("{moonraker} asks for its API key. {hint}")
+            }
+
+            told => in_full(told),
+        }
+    }
+
     pub(super) fn of_the_store(error: StoreError) -> Self {
         if error.is_open_elsewhere() {
             Self::StoreInUse(error)

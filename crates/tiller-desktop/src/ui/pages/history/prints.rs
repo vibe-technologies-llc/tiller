@@ -3,11 +3,12 @@ use gpui::{
     prelude::*, px,
 };
 use tiller_client::{
-    Figure, FoundPrints, HistoryBlank, PrintOrder, PrintSearch, Session, Span, Statistics,
+    Figure, FoundPrints, HistoryBlank, PrintImport, PrintOrder, PrintSearch, Session, Span,
+    Statistics,
 };
 
 use super::{
-    nothing_to_show, on_news,
+    importing, nothing_to_show, on_news,
     print_list::{PrintList, Reached},
     today,
 };
@@ -35,6 +36,7 @@ const SEARCH: f32 = 280.0;
 const NARROWEST_SEARCH: f32 = 160.0;
 
 pub struct Prints {
+    controls: Controls,
     connection: Entity<Connection>,
     pub list: Entity<PrintList>,
     search: Entity<PrintSearch>,
@@ -116,6 +118,7 @@ impl Prints {
             ),
             span: menu("Time", |search| search.span.label(), window, cx),
             order: menu("Order", |search| search.order.label(), window, cx),
+            controls: controls.clone(),
             connection,
             list,
             search,
@@ -243,6 +246,12 @@ impl Prints {
                 });
             });
 
+        let is_offered = self.connection.read(cx).read(PrintImport::is_offered);
+        let controls = self.controls.clone();
+        let import = Button::new("import-prints", PrintImport::OPEN)
+            .look(Look::Bare)
+            .on_press(move |window, cx| importing::open(&controls, window, cx));
+
         div()
             .flex()
             .flex_wrap()
@@ -268,6 +277,7 @@ impl Prints {
             .child(self.span.clone())
             .child(self.order.clone())
             .when(is_narrowed, |filters| filters.child(show_all))
+            .when(is_offered, |filters| filters.child(import))
     }
 }
 

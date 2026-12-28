@@ -45,6 +45,12 @@ line, and most shells leave it out of their history:
  MOONRAKER_API_KEY=... tillerd import --from 127.0.0.1:7125
 ```
 
+## Only the prints
+
+Already running `tillerd`? In the desktop app, open History and press "Import prints". Give it the address of the Moonraker that Mainsail
+uses, such as `printer.local:7125`, and its API key if it asks for a sign-in. Moonraker has to be running, on another computer or another
+port, and no print may be on. Nothing is there twice.
+
 ## Doing it again
 
 You can import as often as you like, to fetch the prints made since. Nothing is there twice, and a print that both recorded side by

@@ -33,6 +33,8 @@ pub const PASSWORD: &str = "correct horse";
 pub const PASS: &str = "refresh-";
 
 pub const NETWORK_CARD: &str = "d8:3a:dd:00:00:01";
+const IMPORT: &str = "tiller.history.import";
+pub const NOBODY: &str = "none.local";
 const UNAUTHORIZED: &str = "Unauthorized";
 
 const FILE_ASKED_FOR: &[u8] = b"GET /server/files/";
@@ -236,7 +238,11 @@ impl Printer {
             return answer;
         }
 
-        if let Some((_, words)) = self.refusal.filter(|(refused, _)| method == *refused) {
+        let nobody_is_there = (method == IMPORT && request["params"]["from"] == NOBODY)
+            .then_some((IMPORT, "nobody answered there"));
+        let refusal = self.refusal.filter(|(refused, _)| method == *refused);
+
+        if let Some((_, words)) = refusal.or(nobody_is_there) {
             return json!({
                 "jsonrpc": "2.0",
                 "id": request["id"],
@@ -325,6 +331,16 @@ impl Printer {
                     "longest_print": 80_000.0
                 },
                 "auxiliary_totals": []
+            }),
+
+            IMPORT => json!({
+                "moonraker": "http://old.local:7125",
+                "new": 2,
+                "already_there": 0,
+                "recorded_by_both": 0,
+                "not_here_any_more": 0,
+                "not_over_yet": 0,
+                "left_out": []
             }),
 
             "server.history.delete_job" => {

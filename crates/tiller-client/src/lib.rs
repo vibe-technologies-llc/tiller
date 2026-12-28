@@ -173,7 +173,7 @@ pub use self::{
     },
     prints::{
         AboutPrint, Ending, Figure, FoundPrints, HistoryBlank, LookedUp, Outcome, PastPrint,
-        PrintHistory, PrintOrder, PrintRow, PrintSearch, Ranked, Reach, Statistics,
+        PrintHistory, PrintImport, PrintOrder, PrintRow, PrintSearch, Ranked, Reach, Statistics,
     },
     queue::{
         OfferedQueueDeed, PrintQueue, QueueBlank, QueueDeed, QueueEcho, QueueHead, QueueReason,

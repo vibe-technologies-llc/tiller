@@ -25,7 +25,8 @@ use tiller_protocol::{
     },
 };
 use tiller_store::{
-    Brought, BroughtItem, HistoryBrought, KeyPath, Namespace, Store, StoreError, WhenDifferent,
+    Brought, BroughtItem, HistoryBrought, ImportedHistory, KeyPath, Namespace, Store, StoreError,
+    WhenDifferent,
 };
 use toml::Table;
 
@@ -43,6 +44,7 @@ use crate::{
 
 const FOLDER_OF_THE_CONF: &str = "config";
 const USUAL_DATA_FOLDER: &str = "printer_data";
+const OURS_ALONE: &str = "tiller";
 const TIMELAPSE_IS_ON: &str = "enabled";
 
 #[derive(Debug, Default)]
@@ -70,6 +72,53 @@ impl Bringing {
 
 pub async fn import(order: Order, ours: &ConfigFile) -> Result<Report, ImportError> {
     import_within(order, ours, Bounds::default()).await
+}
+
+pub(crate) struct TheirPrints {
+    pub moonraker: String,
+    pub history: HistoryBrought,
+    pub left_out: Vec<String>,
+}
+
+pub(crate) async fn read_prints(
+    from: &str,
+    api_key: Option<Secret>,
+    way_out: &WayOut,
+) -> Result<TheirPrints, ImportError> {
+    let mut moonraker = Moonraker::at(from, api_key, way_out, Bounds::default())?;
+    let mut bringing = Bringing::default();
+    let mut report = Report::default();
+
+    let about = moonraker.about().await?;
+
+    if about.components.iter().any(|name| name == OURS_ALONE) {
+        return Err(ImportError::ATillerd {
+            address: moonraker.name(),
+        });
+    }
+
+    bring_history(&mut moonraker, &mut bringing, &mut report).await?;
+
+    Ok(TheirPrints {
+        moonraker: moonraker.name(),
+        history: bringing.history.ok_or_else(|| ImportError::NoHistory {
+            moonraker: moonraker.name(),
+        })?,
+        left_out: report.left_out.iter().map(ToString::to_string).collect(),
+    })
+}
+
+pub(crate) fn keep_prints(
+    store: &Store,
+    history: HistoryBrought,
+) -> Result<ImportedHistory, StoreError> {
+    let brought = Brought {
+        items: Vec::new(),
+        history: Some(history),
+        when_different: WhenDifferent::KeepOurs,
+    };
+
+    Ok(store.import(&brought, record::after_an_import)?.history)
 }
 
 async fn import_within(

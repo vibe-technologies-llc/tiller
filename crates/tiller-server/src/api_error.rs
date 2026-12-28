@@ -21,7 +21,8 @@ use tiller_store::StoreError;
 use crate::{
     AccessError, ApartError, CurrentPrint, DoorError, MqttError, NamedPathError, NoticeError,
     PowerError, SpoolmanError, StreamerError, StripError, UnseenPrint, UpdateError,
-    multipart::MultipartError, params::ParamsError, runs_the_printer::KlippyError,
+    import::ImportError, multipart::MultipartError, params::ParamsError,
+    runs_the_printer::KlippyError,
 };
 
 #[derive(Debug, Error)]
@@ -197,6 +198,8 @@ pub enum ApiError {
     MacroNotTriedOut(#[source] ApartError),
     #[error("a macro to be tried out has {0} bytes at most")]
     MacroTooLong(usize),
+    #[error("no prints were imported: {}", .0.words_for_an_app())]
+    PrintsNotImported(#[source] Box<ImportError>),
     #[error("Invalid job uid: {0}")]
     JobMissing(String),
     #[error("Invalid `order` value: {0}")]
@@ -320,6 +323,7 @@ impl ApiError {
             | Self::MacroTooLong(_)
             | Self::InvalidOrder(_)
             | Self::TotalsDuringAJob
+            | Self::PrintsNotImported(_)
             | Self::FileToQueueMissing(_)
             | Self::QueuedJobMissing(_)
             | Self::JobQueueFull(_)

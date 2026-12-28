@@ -2,6 +2,7 @@ mod about;
 mod blank;
 mod cost;
 mod history;
+mod import;
 mod outcome;
 mod past_print;
 mod row;
@@ -13,6 +14,7 @@ pub use self::{
     about::AboutPrint,
     blank::HistoryBlank,
     history::{LookedUp, PrintHistory, Reach},
+    import::PrintImport,
     outcome::{Ending, Outcome},
     past_print::PastPrint,
     row::PrintRow,

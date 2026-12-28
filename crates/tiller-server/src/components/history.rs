@@ -9,8 +9,8 @@ use tiller_protocol::{
     Call, Notification,
     calls::history::{
         AllTotals, AuxiliaryField, DeleteJob, DeletedJobs, FoundJob, GetJob, GetJobTotals,
-        HistoryAction, HistoryChange, HistoryJob, JobList, JobStatus, JobTotals, LastTotals,
-        ListJobs, ResetJobTotals,
+        HistoryAction, HistoryChange, HistoryImported, HistoryJob, ImportHistory, JobList,
+        JobStatus, JobTotals, LastTotals, ListJobs, ResetJobTotals,
     },
 };
 use tiller_store::{Ending, Job, JobOrder, JobQuery, Measured, Store, StoreError};
@@ -21,6 +21,7 @@ use crate::{
     ApiError, App, Context, Registry, RegistryError, Route,
     files::Pace,
     gcodes::record::{LastJob, Record, uid_of},
+    import,
     params::ParamsError,
     print::recorder::{Entry, Recorder, Step},
     spoolman::Spoolman,
@@ -67,6 +68,11 @@ pub fn register(registry: &mut Registry) -> Result<(), RegistryError> {
         DeleteJob::METHOD,
         Some(Route::delete("/server/history/job")),
         delete_job,
+    )?;
+    registry.add(
+        ImportHistory::METHOD,
+        Some(Route::post("/tiller/history/import")),
+        import_prints,
     )
 }
 
@@ -191,6 +197,46 @@ async fn delete_job(context: Context, asked: DeleteJob) -> Result<DeletedJobs, A
 
     Ok(DeletedJobs {
         deleted_jobs: vec![uid],
+    })
+}
+
+async fn import_prints(
+    context: Context,
+    asked: ImportHistory,
+) -> Result<HistoryImported, ApiError> {
+    context.app.print().refuse_if_on().await?;
+
+    let theirs = import::read_prints(&asked.from, asked.api_key, context.app.host().way_out())
+        .await
+        .map_err(|error| ApiError::PrintsNotImported(Box::new(error)))?;
+    let history = theirs.history;
+
+    let came = context
+        .app
+        .store()
+        .write_if(context.app.print().refuse_if_on(), move |store| {
+            Ok(import::keep_prints(store, history)?)
+        })
+        .await?;
+
+    tracing::info!(prints = came.new, "imported prints of a Moonraker");
+
+    if came.new > 0 {
+        context.app.gcodes().look_over();
+        context.app.connections().have_everybody_connect_again(
+            context.connection.map(|connection| connection.id()),
+            context.answered,
+        );
+    }
+
+    Ok(HistoryImported {
+        moonraker: theirs.moonraker,
+        new: came.new,
+        already_there: came.already_there,
+        recorded_by_both: came.recorded_by_both,
+        not_here_any_more: came.not_here_any_more,
+        not_over_yet: came.not_over_yet,
+        left_out: theirs.left_out,
     })
 }
 
