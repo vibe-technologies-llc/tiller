@@ -53,9 +53,8 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 
 ## The apps
 
-- **[M] The website's dashboard in the desktop app's look.** Colours, type, cards, the wash and the print, at the top and at the foot, are alike (`look.md`). Open: how the other cards of the
-  dashboard are laid out inside, a drag that says what letting go does, and the navigation in groups. A print moved from the top is bare
-  in the desktop app and a card with a panel on the website. **Done when** both show the same dashboard side by side in the UI lab.
+- **[M] A drag on the website says what letting go does.** In the desktop app a thing in hand carries words for where it is held (`DropWords`, `ui/in_hand.rs`), and the places that take it are
+  marked. The website moves and drops the same things without a word. **Done when** files, the queue, tabs of places and files from outside say the same in both.
 - **[S] The website's editor inside a middling window.** With a file open in the editor the page scrolls sideways, by 287 px in a window of 700 px and by 57 px in one of 1050 px.
   At 390 px it fits. **Done when** the page scrolls sideways at no width from 320 px up, only the code within its field.
 - **[S] A camera's card in the UI lab that waits.** Once in many captures of the website a camera's card said "The picture does not come" where it otherwise says "Getting the picture".
