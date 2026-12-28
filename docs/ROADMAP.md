@@ -53,9 +53,9 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 
 ## The apps
 
-- **[M] Any value on the website and the phones.** The desktop app takes any step, length, speed and flow (`ChosenStride`, `apps.md`). The website and
-  the phone apps still offer ready sizes alone, and drag speed and flow. **Done when** 0.02 mm of Z offset, 7.5 mm of X, 120 mm of filament
-  where the limit allows it, and 87 % of speed are each set in all three, and what is no number or beyond a limit is refused in words.
+- **[M] Any value on the phones.** The desktop app and the website take any step, length, speed and flow (`ChosenStride`, `apps.md`). The phone apps
+  still offer ready sizes alone, and drag speed and flow. **Done when** 0.02 mm of Z offset, 7.5 mm of X, 120 mm of filament
+  where the limit allows it, and 87 % of speed are each set in both, and what is no number or beyond a limit is refused in words.
 - **[L] The website in the desktop app's look.** It has the colours and still the outlined cards, numbers in JetBrains Mono, blue selections, bars for a print's progress and the
   long dashboard, and none of the wash, the print at the foot of every page or a drag that says what letting go does (`look.md`, `desktop.md`). **Done when** both show the same dashboard and parts side by side in the UI lab.
 - **[S] Our own window edges on real desktops.** They were seen in labwc without a screen, where maximising and going back were pressed. **Done when** the

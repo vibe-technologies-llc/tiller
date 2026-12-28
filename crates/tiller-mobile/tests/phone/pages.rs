@@ -306,7 +306,10 @@ fn a_camera_of_our_own_is_put_on_and_switched_off() {
 
     printer.read_cameras();
     phone.sees_in_time(&bench, "the test picture on offer", |printer| {
-        printer.cameras().test_picture.is_some()
+        printer
+            .cameras()
+            .test_picture
+            .is_some_and(|offered| offered.button.refused.is_none())
     });
 
     let put_on = printer.cameras().test_picture.unwrap().button.action;
