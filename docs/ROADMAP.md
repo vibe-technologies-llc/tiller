@@ -70,8 +70,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   and it is broken down into entries, beginning with one language and the words of `tiller-client`.
 - **[S] A real drop on the website.** A driven Firefox tells no `drop`, so drops were made as events sent to the elements. **Done when**, with the owner present, a file from a file manager and a row
   of the files were dropped on a folder, on the page and on Queue in Firefox and in Chrome, and nothing was left behind by a drag that ended outside the window.
-- **[S] The website's editor inside a middling window.** With a file open in the editor the page scrolls sideways, by 287 px in a window of 700 px and by 57 px in one of 1050 px.
-  At 390 px it fits. **Done when** the page scrolls sideways at no width from 320 px up, only the code within its field.
 - **[S] A camera's card in the UI lab that waits.** Once in many captures of the website a camera's card said "The picture does not come" where it otherwise says "Getting the picture".
   **Done when** what the card waits for is over before the lab takes its picture, and ten captures in a row are the same.
 - **[S] Our own window edges on real desktops.** They were seen in labwc without a screen, where maximising and going back were pressed. **Done when** the
