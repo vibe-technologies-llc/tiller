@@ -68,8 +68,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   has `server.files.zip`. **Done when** both apps download a selection as one archive and leave no archive behind on the printer.
 - **[L] [deferred] Other languages.** Every word is English and written into the code, mostly in `tiller-client`; Mainsail and Fluidd come in many languages. **Done when** the owner has taken it up
   and it is broken down into entries, beginning with one language and the words of `tiller-client`.
-- **[S] A file dropped on Files in the desktop app's navigation.** Held there, a file from another program is told "Upload to G-codes", but letting go at once takes nothing; only holding until
-  the page opens and dropping there does. On the website it uploads. **Done when** the desktop app uploads it too, with a test in `ui/shell/tests/dropping.rs`.
 - **[S] A real drop on the website.** A driven Firefox tells no `drop`, so drops were made as events sent to the elements. **Done when**, with the owner present, a file from a file manager and a row
   of the files were dropped on a folder, on the page and on Queue in Firefox and in Chrome, and nothing was left behind by a drag that ended outside the window.
 - **[S] The website's editor inside a middling window.** With a file open in the editor the page scrolls sideways, by 287 px in a window of 700 px and by 57 px in one of 1050 px.
