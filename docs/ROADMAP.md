@@ -60,8 +60,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[S] Leaving out one part of a running print, on the phones.** The print card of the website and of the desktop app lists the parts of a labelled file and leaves one out, with `PartList` in `tiller-client`; the phones'
   boundary carries it (`ShownPart`). Open: both phones, and on the website the keyboard's focus, which is lost with the button once its part is left out, where the desktop app moves it to the summary. **Done when** both phones
   list the parts with the one being printed and those left out, each can be left out, and the focus stays in the website's list.
-- **[S] Filament sensors in the desktop app.** The website's Temperatures card shows each sensor and switches it, with `FilamentSensor` and `Action::SwitchFilamentSensor` in `tiller-client`.
-  **Done when** the desktop app shows each sensor's state there too and switches it.
 - **[M] Several files downloaded at once.** With several chosen, Files offers to queue, move and delete them, and a download of one only. `tillerd` has the call, `tiller.files.pack` (`server.md`, `files.md`), and no app uses it.
   At a stock Moonraker, and at an older `tillerd`, which has the component `tiller` without the call, it is refused with that reason. **Done when** both apps download a selection as one archive.
 - **[L] [deferred] Other languages.** Every word is English and written into the code, mostly in `tiller-client`; Mainsail and Fluidd come in many languages. **Done when** the owner has taken it up
