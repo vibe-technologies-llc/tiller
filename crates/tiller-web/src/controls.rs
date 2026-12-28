@@ -101,6 +101,7 @@ pub fn ActionButton(
     #[prop(optional, into)] spoken: Signal<Option<String>>,
     #[prop(optional, into)] look: Signal<Look>,
     #[prop(default = None, into)] icon: Option<Icon>,
+    #[prop(optional, into)] held_back: Signal<Option<String>>,
     #[prop(optional)] sent: Option<RwSignal<Option<Sent>>>,
 ) -> impl IntoView {
     let link = expect_link();
@@ -109,10 +110,12 @@ pub fn ActionButton(
 
     let outcome = link.outcome(sent.into());
     let refused = link.follow(Feed::Printer, move |session| {
-        session
-            .offer(&action.read())
-            .reason()
-            .map(ToString::to_string)
+        held_back.get().or_else(|| {
+            session
+                .offer(&action.read())
+                .reason()
+                .map(ToString::to_string)
+        })
     });
 
     view! {

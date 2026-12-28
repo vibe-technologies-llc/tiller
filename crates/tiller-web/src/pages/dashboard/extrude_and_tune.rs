@@ -1,11 +1,16 @@
 use leptos::prelude::*;
-use tiller_client::{Action, DashboardCard, Dial, Readiness, Strides, Tuning};
+use tiller_client::{Action, ChosenStride, DashboardCard, Dial, Readiness, Strides, Tuning};
 
-use super::{OldTag, strides::StepButtons};
+use super::{
+    OldTag,
+    strides::{StepButtons, StrideField},
+};
 use crate::{
     controls::ActionButton,
     link::{Feed, Link, expect_link},
-    parts::{button::Look, card::Card, choice::Choice, say_once::SayOnce, slider::Slider},
+    parts::{
+        button::Look, card::Card, number_field::NumberField, say_once::SayOnce, slider::Slider,
+    },
 };
 
 #[component]
@@ -50,19 +55,14 @@ pub fn follow_the_dial(link: Link, tuning: Tuning) -> Memo<Dial> {
 #[component]
 fn Filament(shared: Memo<Option<String>>) -> impl IntoView {
     let strides = Strides::of_filament();
-    let chosen = RwSignal::new(strides.usual);
+    let chosen = RwSignal::new(ChosenStride::usual(strides.clone()));
     let readiness = expect_link().follow(Feed::Printer, |session| {
         Readiness::to_extrude(session).to_string()
     });
 
     view! {
         <div class="section">
-            <Choice
-                label=strides.label
-                names=strides.sizes()
-                chosen
-                on_choose=move |index| chosen.set(index)
-            />
+            <StrideField chosen=chosen />
             <div class="steps-both-ways">
                 <StepButtons strides chosen />
             </div>
@@ -77,7 +77,7 @@ fn Filament(shared: Memo<Option<String>>) -> impl IntoView {
 fn ZOffset() -> impl IntoView {
     let link = expect_link();
     let strides = Strides::of_the_z_offset();
-    let chosen = RwSignal::new(strides.usual);
+    let chosen = RwSignal::new(ChosenStride::usual(strides.clone()));
     let shown = follow_the_z_offset(link);
     let can_be_kept = follow_whether_the_z_offset_can_be_kept(link);
 
@@ -101,12 +101,7 @@ fn ZOffset() -> impl IntoView {
                     />
                 </Show>
             </div>
-            <Choice
-                label=strides.label
-                names=strides.sizes()
-                chosen
-                on_choose=move |index| chosen.set(index)
-            />
+            <StrideField chosen=chosen />
             <div class="steps-both-ways">
                 <StepButtons strides chosen />
             </div>
@@ -121,13 +116,23 @@ fn TuningSlider(tuning: Tuning) -> impl IntoView {
     let refused = link.follow(Feed::Printer, move |session| tuning.refusal(session));
 
     view! {
-        <Slider
-            label=tuning.label()
-            value=move || dial.get().value
-            scale=move || dial.get().scale
-            unit=move || dial.get().unit.to_owned()
-            refused
-            on_release=move |percent| link.press(&tuning.set_to(percent))
-        />
+        <div class="tuning-control">
+            <NumberField
+                label=tuning.label()
+                value=move || dial.get().value
+                scale=move || dial.get().scale
+                unit=move || dial.get().unit.to_owned()
+                refused
+                on_change=move |percent| { link.press(&tuning.set_to(percent)); }
+            />
+            <Slider
+                label=tuning.label()
+                value=move || dial.get().value
+                scale=move || dial.get().scale
+                unit=move || dial.get().unit.to_owned()
+                refused
+                on_release=move |percent| link.press(&tuning.set_to(percent))
+            />
+        </div>
     }
 }

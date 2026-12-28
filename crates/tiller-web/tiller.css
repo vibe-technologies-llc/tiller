@@ -6100,7 +6100,9 @@ button.link {
     padding-right: 0;
   }
 
-  .colour-field > input {
+  .colour-field > input,
+  .text-field,
+  .number-field > input {
     height: 44px;
   }
 
@@ -6320,5 +6322,25 @@ button.link {
 
   .printer-form > :last-child {
     margin-top: 0;
+  }
+}
+
+@media (max-width: 359px) {
+  .axis {
+    grid-template-columns: 1ch minmax(5ch, 1fr) 48px 48px 52px;
+    gap: 4px;
+  }
+}
+
+.tuning-control {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+
+@media (max-width: 599px) {
+  .tuning-control {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

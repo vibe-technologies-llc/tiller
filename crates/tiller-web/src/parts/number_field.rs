@@ -16,7 +16,7 @@ fn steps(key: &str) -> Option<f64> {
 }
 
 #[derive(Clone, Copy)]
-struct Entry {
+pub struct Entry {
     value: Signal<f64>,
     scale: Signal<Scale>,
     typed: RwSignal<Option<String>>,
@@ -25,23 +25,33 @@ struct Entry {
 }
 
 impl Entry {
-    fn shown(self) -> String {
+    pub fn new(value: Signal<f64>, scale: Signal<Scale>, on_change: Callback<f64>) -> Self {
+        Self {
+            value,
+            scale,
+            typed: RwSignal::new(None),
+            misfit: RwSignal::new(None),
+            on_change,
+        }
+    }
+
+    pub fn shown(self) -> String {
         self.typed
             .get()
             .unwrap_or_else(|| self.scale.get().show(self.value.get()))
     }
 
-    fn take(self, text: String) {
+    pub fn take(self, text: String) {
         self.misfit.set(None);
         self.typed.set(Some(text));
     }
 
-    fn forget(self) {
+    pub fn forget(self) {
         self.typed.set(None);
         self.misfit.set(None);
     }
 
-    fn settle(self) {
+    pub fn settle(self) {
         let Some(text) = self.typed.get_untracked() else {
             return;
         };
@@ -80,7 +90,7 @@ impl Entry {
         }
     }
 
-    fn problem(self) -> Option<String> {
+    pub fn problem(self) -> Option<String> {
         self.misfit
             .get()
             .map(|misfit| self.scale.get().explain(misfit))
@@ -104,13 +114,7 @@ pub fn NumberField(
 ) -> impl IntoView {
     let field_id = fresh_id("number");
     let problem_id = fresh_id("problem");
-    let entry = Entry {
-        value,
-        scale,
-        typed: RwSignal::new(None),
-        misfit: RwSignal::new(None),
-        on_change,
-    };
+    let entry = Entry::new(value, scale, on_change);
 
     let on_key = move |event: KeyboardEvent| {
         if refused.read_untracked().is_none() {

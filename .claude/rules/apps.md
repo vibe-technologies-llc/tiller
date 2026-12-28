@@ -30,7 +30,7 @@ browser has every control someone in the native app has.
 - **`Strides` is the same steps as a choice of size with a way back and a way forth**, which is what the dashboard draws: eight
   buttons an axis are too many for a phone. X and Y share one choice. `ShownAxis` is an axis as it is shown, `Tuning` the
   speed and the flow, `Readiness` the line that says why nothing moves or extrudes, or that it would.
-- **`ChosenStride` is a size picked or typed**, for the desktop app so far. It is held to `Strides::scale`: the travel of the axis, `max_extrude_only_distance`,
+- **`ChosenStride` is a size picked or typed**, for the desktop app and website. It is held to `Strides::scale`: the travel of the axis, `max_extrude_only_distance`,
   1 mm for the Z offset. What does not fit stays shown with its reason and refuses the buttons until it is corrected, forgotten with Escape
   or a ready size is picked, also after the field was left: else a press would move by a size nobody sees. Typing itself moves nothing.
 - **Speed and flow are kept to a tenth of a percent.** `Scale::show` leaves the fraction out of a scale stepped in wholes where there is none.
