@@ -62,6 +62,10 @@ pub enum Action {
         led: Option<usize>,
         color: LightColor,
     },
+    SwitchFilamentSensor {
+        object: String,
+        is_on: bool,
+    },
     SetSpeed(f64),
     SetFlow(f64),
     SetZOffset(f64),
@@ -212,6 +216,7 @@ impl Action {
             Self::SetFan { .. } => "Set fan".to_owned(),
             Self::SetPin { .. } => "Set pin".to_owned(),
             Self::SetLight { .. } => "Set light".to_owned(),
+            Self::SwitchFilamentSensor { .. } => "Switch filament sensor".to_owned(),
             Self::SetSpeed(_) => "Set speed".to_owned(),
             Self::SetFlow(_) => "Set flow".to_owned(),
             Self::SetZOffset(_) => "Set Z offset".to_owned(),
@@ -329,6 +334,10 @@ impl Action {
 
             Self::SetLight { object, led, color } => {
                 Order::Gcode(set_light(printer, object, *led, *color)?)
+            }
+
+            Self::SwitchFilamentSensor { object, is_on } => {
+                Order::Gcode(switch_filament_sensor(printer, object, *is_on)?)
             }
 
             Self::SetSpeed(factor) => percentage("M220", *factor)?,
@@ -503,6 +512,7 @@ impl Action {
             | Self::SetFan { .. }
             | Self::SetPin { .. }
             | Self::SetLight { .. }
+            | Self::SwitchFilamentSensor { .. }
             | Self::SetSpeed(_)
             | Self::SetFlow(_)
             | Self::SetZOffset(_)
@@ -780,6 +790,25 @@ fn set_light(
     }
 
     Ok(script.whole("SYNC", 0).finish())
+}
+
+fn switch_filament_sensor(printer: &Printer, object: &str, is_on: bool) -> Result<String, Reason> {
+    let not_found = || Reason::NotFound(object.to_owned());
+    let is_known = printer
+        .filament_sensors()
+        .iter()
+        .any(|sensor| sensor.object == object);
+
+    let short_name = object
+        .split_whitespace()
+        .last()
+        .filter(|_| is_known)
+        .ok_or_else(not_found)?;
+
+    Ok(Script::command("SET_FILAMENT_SENSOR")
+        .name("SENSOR", short_name)?
+        .whole("ENABLE", usize::from(is_on))
+        .finish())
 }
 
 fn percentage(command: &'static str, factor: f64) -> Result<Order, Reason> {

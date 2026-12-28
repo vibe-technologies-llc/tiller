@@ -201,6 +201,54 @@ async fn a_shutdown_stops_the_print_from_reading_on() {
 }
 
 #[tokio::test]
+async fn a_filament_sensor_switched_off_pauses_nothing_and_says_so() {
+    let bench = Bench::ready();
+    let mut client = bench.connect().await;
+
+    bench.write_gcode("long.gcode", LONG_PRINT);
+    client
+        .script("SET_FILAMENT_SENSOR SENSOR=runout ENABLE=0")
+        .await
+        .unwrap();
+    client
+        .script("SDCARD_PRINT_FILE FILENAME=long.gcode")
+        .await
+        .unwrap();
+    bench.advance(10.0);
+    bench.simulator.run_out_of_filament().unwrap();
+    bench.advance(10.0);
+
+    let status = bench.simulator.status();
+    let job: PrintStats = status.read(PRINT_STATS).unwrap();
+
+    assert_eq!(job.state, JobState::Printing);
+    assert_eq!(
+        status.raw("filament_switch_sensor runout").unwrap(),
+        &json!({"filament_detected": false, "enabled": false})
+    );
+
+    let switched_on = client
+        .run("SET_FILAMENT_SENSOR SENSOR=runout ENABLE=1")
+        .await;
+    let unknown = client.run("SET_FILAMENT_SENSOR SENSOR=gone ENABLE=0").await;
+
+    client.updates().await;
+    bench.advance(600.0);
+
+    client.reply(switched_on).await.unwrap();
+
+    assert!(client.reply(unknown).await.is_err());
+    assert_eq!(
+        bench
+            .simulator
+            .status()
+            .raw("filament_switch_sensor runout")
+            .unwrap()["enabled"],
+        true
+    );
+}
+
+#[tokio::test]
 async fn running_out_of_filament_pauses_the_print() {
     let bench = Bench::ready();
     let mut client = bench.connect().await;

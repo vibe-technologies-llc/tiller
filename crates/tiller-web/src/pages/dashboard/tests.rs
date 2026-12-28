@@ -6,8 +6,8 @@ use std::sync::{
 use leptos::prelude::*;
 use serde_json::{Value, json};
 use tiller_client::{
-    Action, Axis, ChosenStride, DashboardCard, DashboardColumn, DropPlace, JobCard, Lamp, Output,
-    Session, ShownDashboard, Stride, Strides, Thermal, Tuning,
+    Action, Axis, ChosenStride, DashboardCard, DashboardColumn, DropPlace, FilamentSensor, JobCard,
+    Lamp, Output, Session, ShownDashboard, Stride, Strides, Thermal, Tuning,
 };
 
 use super::{
@@ -18,6 +18,7 @@ use super::{
         ExtrudeAndTuneCard, follow_the_dial, follow_the_tuning_refusal, follow_the_z_offset,
         follow_whether_the_z_offset_can_be_kept,
     },
+    filament::FilamentSensors,
     follow_the_dashboard,
     leave_out::{LeaveOutList, follow_the_parts},
     lights::{LampHandle, follow_the_light, follow_the_lights_refusal},
@@ -27,7 +28,9 @@ use super::{
     print::{LeadingPrint, PrintCard, follow_the_print},
     spool::{choose, follow_the_spool, follow_the_spools},
     strides::{follow_the_stride, type_size},
-    temperatures::{TemperatureReadings, follow_the_sensors, follow_the_temperature},
+    temperatures::{
+        TemperatureReadings, TemperaturesCard, follow_the_sensors, follow_the_temperature,
+    },
 };
 use crate::{
     bench::{Bench, assert_tells_the_share_as_a_figure},
@@ -1226,6 +1229,39 @@ fn the_heaters_come_before_the_chart_and_the_sensors_after_it() {
     .map(|words| place_of(&html, words));
 
     assert!(places.is_sorted(), "{places:?} {html}");
+}
+
+#[test]
+fn a_printer_with_only_a_filament_sensor_shows_it_on_the_card_and_its_state_in_words() {
+    let bench = Bench::with(json!({
+        "filament_switch_sensor runout": {"enabled": true, "filament_detected": false}
+    }));
+
+    let html = drawn_card(&bench, || view! { <TemperaturesCard /> });
+    let places = [
+        "aria-label=\"Filament sensors\"",
+        "role=\"switch\"",
+        "aria-checked=\"true\"",
+        "Runout",
+        "data-tone=\"warning\"",
+        "No filament",
+    ]
+    .map(|words| place_of(&html, words));
+
+    assert!(places.is_sorted(), "{places:?} {html}");
+    assert!(!html.contains("aria-label=\"Heaters\""), "{html}");
+    assert!(!html.contains("No temperatures"), "{html}");
+}
+
+#[test]
+fn a_printer_without_a_filament_sensor_gets_no_list_of_them() {
+    let bench = Bench::with(status());
+    let sensors = bench.link.follow(Feed::Printer, FilamentSensor::all);
+
+    let html = drawn_card(&bench, || view! { <FilamentSensors sensors /> });
+
+    assert!(!html.contains("Filament sensors"), "{html}");
+    assert!(!html.contains("role=\"switch\""), "{html}");
 }
 
 fn plate() -> Value {

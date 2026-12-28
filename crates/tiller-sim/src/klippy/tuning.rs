@@ -96,6 +96,14 @@ impl Klippy {
         DONE
     }
 
+    pub(super) fn set_filament_sensor(&mut self, command: &Command) -> Outcome {
+        command.choice("SENSOR", &["runout"])?;
+
+        self.runout.is_enabled = command.whole("ENABLE")?.unwrap_or(1) != 0;
+
+        DONE
+    }
+
     pub(super) fn set_velocity_limit(&mut self, command: &Command) -> Outcome {
         let velocity = command.number_above("VELOCITY", 0.0)?;
         let accel = command.number_above("ACCEL", 0.0)?;

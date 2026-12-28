@@ -1,9 +1,10 @@
 use leptos::prelude::*;
 use tiller_client::{
-    Blank, DashboardCard, Preset, PresetRow, SensorRow, ShownTemperature, Thermal, Topic,
+    Blank, DashboardCard, FilamentSensor, Preset, PresetRow, SensorRow, ShownTemperature, Thermal,
+    Topic,
 };
 
-use super::{OldTag, chart::TemperatureChart, sensors::SensorList};
+use super::{OldTag, chart::TemperatureChart, filament::FilamentSensors, sensors::SensorList};
 use crate::{
     controls::ActionButton,
     link::{Feed, Link, expect_link},
@@ -18,10 +19,14 @@ pub fn TemperaturesCard() -> impl IntoView {
     let is_old = link.is_old();
     let sensors = follow_the_sensors(link);
 
-    let has_any = Memo::new(move |_| !thermals.read().is_empty() || !sensors.read().is_empty());
+    let filament = link.follow(Feed::Printer, FilamentSensor::all);
+
+    let has_readings =
+        Memo::new(move |_| !thermals.read().is_empty() || !sensors.read().is_empty());
+    let has_filament_sensors = Memo::new(move |_| !filament.read().is_empty());
 
     let inside = move || {
-        if !has_any.get() {
+        if !has_readings.get() && !has_filament_sensors.get() {
             return view! {
                 <Empty
                     icon=Icon::Waiting
@@ -33,9 +38,12 @@ pub fn TemperaturesCard() -> impl IntoView {
         }
 
         view! {
-            <TemperatureReadings thermals sensors>
-                <TemperatureChart />
-            </TemperatureReadings>
+            <Show when=move || has_readings.get()>
+                <TemperatureReadings thermals sensors>
+                    <TemperatureChart />
+                </TemperatureReadings>
+            </Show>
+            <FilamentSensors sensors=filament />
         }
         .into_any()
     };

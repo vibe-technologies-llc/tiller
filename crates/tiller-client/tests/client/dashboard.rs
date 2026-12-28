@@ -2,9 +2,10 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 use tiller_client::{
-    Action, Axis, Blank, Channel, Chart, ChartMoment, Fact, FilePath, JobCard, Knob, Lamp,
-    MacroForm, MacroList, Offer, Output, Phase, Plot, Readiness, Session, SessionOptions,
-    ShownAxis, ShownLight, ShownOutput, ShownTemperature, Thermal, Tint, Tone, Tuning,
+    Action, Axis, Blank, Channel, Chart, ChartMoment, DashboardCard, Fact, FilamentSensor,
+    FilePath, JobCard, Knob, Lamp, MacroForm, MacroList, Offer, Output, Phase, Plot, Readiness,
+    SensorRow, Session, SessionOptions, ShownAxis, ShownDashboard, ShownLight, ShownOutput,
+    ShownTemperature, Thermal, Tint, Tone, Tuning,
 };
 use tiller_protocol::{Request, calls::server::ClientKind};
 
@@ -844,4 +845,142 @@ fn of_forty_macros_a_few_are_shown_until_they_are_asked_for_or_searched() {
         "No macro is about “benchy”"
     );
     assert_eq!(list.fold(&all[..5]), None);
+}
+
+fn watched() -> Value {
+    json!({
+        "print_stats": {"state": "standby"},
+        "filament_switch_sensor runout": {"enabled": true, "filament_detected": true},
+        "filament_motion_sensor Left_Spool": {"enabled": true, "filament_detected": false},
+        "filament_switch_sensor the spare": {"enabled": false, "filament_detected": true}
+    })
+}
+
+fn filament(bench: &Bench, object: &str) -> FilamentSensor {
+    FilamentSensor::all(&bench.session)
+        .into_iter()
+        .find(|sensor| sensor.object == object)
+        .unwrap()
+}
+
+#[test]
+fn a_filament_sensor_says_in_words_what_it_finds_and_nothing_of_it_when_off() {
+    let bench = Bench::live(watched());
+
+    let shown = [
+        "filament_switch_sensor runout",
+        "filament_motion_sensor Left_Spool",
+        "filament_switch_sensor the spare",
+    ]
+    .map(|object| {
+        let sensor = filament(&bench, object);
+
+        (sensor.name.clone(), sensor.words(), sensor.tone())
+    });
+
+    assert_eq!(
+        shown,
+        [
+            ("Runout".to_owned(), "Filament", Tone::Good),
+            ("Left Spool".to_owned(), "No filament", Tone::Warning),
+            ("The spare".to_owned(), "Off", Tone::Quiet),
+        ]
+    );
+}
+
+#[test]
+fn switching_a_filament_sensor_uses_klippers_own_name_for_it() {
+    let sent = [
+        ("filament_switch_sensor runout", false),
+        ("filament_motion_sensor Left_Spool", true),
+        ("filament_switch_sensor the spare", true),
+    ]
+    .map(|(object, is_on)| {
+        let mut bench = Bench::live(watched());
+
+        let action = filament(&bench, object).turned(is_on);
+
+        bench.press(&action)
+    });
+
+    assert_eq!(
+        sent,
+        [
+            "SET_FILAMENT_SENSOR SENSOR=runout ENABLE=0",
+            "SET_FILAMENT_SENSOR SENSOR=Left_Spool ENABLE=1",
+            "SET_FILAMENT_SENSOR SENSOR=spare ENABLE=1",
+        ]
+    );
+}
+
+#[test]
+fn a_filament_sensor_can_be_switched_during_a_print_without_a_question() {
+    let mut status = watched();
+
+    status["print_stats"] = json!({"state": "printing", "filename": "benchy.gcode"});
+
+    let bench = Bench::live(status);
+    let sensor = filament(&bench, "filament_switch_sensor runout");
+
+    assert_eq!(bench.session.offer(&sensor.turned(false)), Offer::Ready);
+    assert_eq!(sensor.refusal(&bench.session), None);
+}
+
+#[test]
+fn a_filament_sensor_is_not_switched_while_klipper_is_not_ready() {
+    let mut bench = Bench::new(watched());
+
+    bench.klippy = "shutdown";
+    bench.connect();
+
+    let sensor = filament(&bench, "filament_switch_sensor runout");
+    let gone = Action::SwitchFilamentSensor {
+        object: "filament_switch_sensor gone".to_owned(),
+        is_on: false,
+    };
+
+    assert_eq!(
+        sensor.refusal(&bench.session).as_deref(),
+        Some("Klipper has shut down. Restart it first")
+    );
+    assert!(!bench.session.offer(&sensor.turned(false)).is_offered());
+    assert!(!Bench::live(watched()).session.offer(&gone).is_offered());
+}
+
+#[test]
+fn the_card_of_the_temperatures_is_there_for_a_filament_sensor_alone() {
+    let bench = Bench::live(json!({
+        "filament_switch_sensor runout": {"enabled": true, "filament_detected": true}
+    }));
+
+    assert_eq!(Thermal::all(&bench.session), []);
+    assert_eq!(SensorRow::all(&bench.session), []);
+    assert_eq!(FilamentSensor::all(&bench.session).len(), 1);
+    assert!(
+        ShownDashboard::of(&bench.session)
+            .second
+            .contains(&DashboardCard::Temperatures)
+    );
+}
+
+#[test]
+fn filament_sensors_named_alike_are_told_apart() {
+    let bench = Bench::live(json!({
+        "filament_switch_sensor runout": {"enabled": true, "filament_detected": true},
+        "filament_motion_sensor Runout": {"enabled": true, "filament_detected": true}
+    }));
+
+    let names: Vec<_> = FilamentSensor::all(&bench.session)
+        .into_iter()
+        .map(|sensor| sensor.name)
+        .collect();
+
+    assert!(
+        names.contains(&"filament_switch_sensor runout".to_owned()),
+        "{names:?}"
+    );
+    assert!(
+        names.contains(&"filament_motion_sensor Runout".to_owned()),
+        "{names:?}"
+    );
 }

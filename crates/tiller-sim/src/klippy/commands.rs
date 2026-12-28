@@ -29,7 +29,7 @@ const COMMANDS_WITHOUT_HELP: [&str; 29] = [
     "M73", "M82", "M83", "M84",
 ];
 
-const COMMANDS_WITH_HELP: [(&str, &str); 31] = [
+const COMMANDS_WITH_HELP: [(&str, &str); 32] = [
     ("BED_MESH_CALIBRATE", "Perform Mesh Bed Leveling"),
     (
         "BED_MESH_CLEAR",
@@ -75,6 +75,7 @@ const COMMANDS_WITH_HELP: [(&str, &str); 31] = [
         "Clears a loaded SD File. Stops the print if necessary",
     ),
     ("SET_FAN_SPEED", "Sets the speed of a fan"),
+    ("SET_FILAMENT_SENSOR", "Sets the filament sensor on/off"),
     (
         "SET_GCODE_OFFSET",
         "Set a virtual offset to g-code positions",
@@ -219,6 +220,7 @@ impl Klippy {
             "M107" => done(|| self.outputs.fan = 0.0),
             "SET_FAN_SPEED" => self.set_exhaust_fan(command),
             "SET_PIN" => self.set_pin(command),
+            "SET_FILAMENT_SENSOR" => self.set_filament_sensor(command),
             "SET_GCODE_VARIABLE" => self.set_variable(command),
             "BED_MESH_CALIBRATE" => self.calibrate_mesh(command, job),
             "BED_MESH_PROFILE" => self.manage_mesh_profile(command),

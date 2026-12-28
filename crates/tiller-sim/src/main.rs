@@ -63,6 +63,8 @@ struct Arguments {
     longest_extrusion: Option<f64>,
     #[arg(long, help = "The printer.cfg Klipper reads, again at every restart")]
     config: Option<PathBuf>,
+    #[arg(long, help = "The filament sensor finds no filament")]
+    no_filament: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -130,6 +132,10 @@ async fn simulate(arguments: &Arguments) -> Result<(), SimError> {
 
     if let Some(Dent { at, depth }) = arguments.dent {
         simulator.dent_the_bed(at, depth)?;
+    }
+
+    if arguments.no_filament {
+        simulator.run_out_of_filament()?;
     }
 
     println!(

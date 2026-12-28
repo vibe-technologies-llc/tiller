@@ -9,6 +9,7 @@ pub fn Switch(
     #[prop(into)] is_on: Signal<bool>,
     #[prop(optional, into)] refused: Signal<Option<String>>,
     #[prop(into)] on_turn: Callback<bool>,
+    #[prop(optional, into)] aside: ViewFn,
 ) -> impl IntoView {
     let reason_id = fresh_id("reason");
     let described_by = reason_id.clone();
@@ -39,6 +40,7 @@ pub fn Switch(
                         on:click=press
                     >
                         <span>{label}</span>
+                        {move || aside.run()}
                         <span class="switch-state" aria-hidden="true">
                             {move || if is_on.get() { "on" } else { "off" }}
                         </span>
@@ -57,6 +59,7 @@ pub fn HeldSwitch(
     #[prop(into)] is_on: Signal<bool>,
     #[prop(optional, into)] refused: Signal<Option<String>>,
     #[prop(into)] on_turn: Callback<bool, Option<Sent>>,
+    #[prop(optional, into)] aside: ViewFn,
 ) -> impl IntoView {
     let handle = Handle::of_a_switch(expect_link(), refused, on_turn);
 
@@ -68,6 +71,7 @@ pub fn HeldSwitch(
             is_on=move || handle.is_on(is_on.get())
             refused
             on_turn=move |is_on| handle.turn(is_on)
+            aside
         />
     }
 }

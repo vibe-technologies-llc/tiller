@@ -64,6 +64,10 @@ pub enum PrinterAction {
         led: Option<u32>,
         color: PrinterColor,
     },
+    SwitchFilamentSensor {
+        id: String,
+        is_on: bool,
+    },
     RunMacro {
         name: String,
         arguments: Vec<PrinterArgument>,
@@ -196,6 +200,7 @@ impl PrinterAction {
             | Self::EmergencyStop
             | Self::HomeAll
             | Self::Home { .. }
+            | Self::SwitchFilamentSensor { .. }
             | Self::RunMacro { .. }
             | Self::Pause
             | Self::Resume
@@ -312,6 +317,10 @@ impl PrinterAction {
                 color: color.into(),
             },
 
+            Self::SwitchFilamentSensor { id, is_on } => {
+                Action::SwitchFilamentSensor { object: id, is_on }
+            }
+
             Self::RunMacro { name, arguments } => Action::RunMacro {
                 name,
                 arguments: arguments.into_iter().map(Into::into).collect(),
@@ -384,6 +393,10 @@ impl From<Action> for PrinterAction {
                 led: led.map(|led| u32::try_from(led).unwrap_or(u32::MAX)),
                 color: color.into(),
             },
+
+            Action::SwitchFilamentSensor { object, is_on } => {
+                Self::SwitchFilamentSensor { id: object, is_on }
+            }
 
             Action::RunMacro { name, arguments } => Self::RunMacro {
                 name,

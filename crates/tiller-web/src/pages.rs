@@ -28,7 +28,7 @@ pub use self::{
     bed_mesh::{BedMap, BedSurface},
     cameras::{CameraFace, KnobLine},
     console::Filters,
-    dashboard::{ArrangedCard, LeaveOutList, SensorList, SpoolChoiceList, SpoolFace},
+    dashboard::{ArrangedCard, FilamentLine, LeaveOutList, SensorList, SpoolChoiceList, SpoolFace},
     editor::{Blank, Inside, Paper, SavingLine},
     files::{CheckShown, FileLine, SendingList},
     history::PrintLine,

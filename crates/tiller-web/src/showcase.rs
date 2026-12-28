@@ -1,13 +1,13 @@
 use leptos::prelude::*;
 use tiller_client::{
     Action, BarSeries, BedShape, CameraSetting, CardRow, CheckRow, Column, CommandLine,
-    ConsoleEntry, ConsoleFilters, DashboardCard, Editor, EditorBlank, Endstops, Figure, FileCell,
-    FileColumn, FileKind, FilePath, FileRow, Film, LightsSetting, Load, MachineNote, Notice,
-    OfferedPreset, PartList, PartRow, PowerRow, PresetRow, PrintRow, QrCode, QueueRow, Ranked,
-    ReceiverRow, Scale, SensorRow, ServiceRow, ShownCamera, ShownCheck, ShownLine, ShownRun,
-    ShownSaving, ShownSetting, ShownThemes, ShownViewer, SpoolCard, SpoolChoice, SpoolChoices,
-    SpoolPicker, StripPicture, SurfaceView, ThemeChoice, ThemeRow, TimelapseHead, Tone, Unit,
-    UpdateRow, UpdatesHead, Uploads, Viewer, ViewerBlank, Vocabulary,
+    ConsoleEntry, ConsoleFilters, DashboardCard, Editor, EditorBlank, Endstops, Figure,
+    FilamentSensor, FileCell, FileColumn, FileKind, FilePath, FileRow, Film, LightsSetting, Load,
+    MachineNote, Notice, OfferedPreset, PartList, PartRow, PowerRow, PresetRow, PrintRow, QrCode,
+    QueueRow, Ranked, ReceiverRow, Scale, SensorRow, ServiceRow, ShownCamera, ShownCheck,
+    ShownLine, ShownRun, ShownSaving, ShownSetting, ShownThemes, ShownViewer, SpoolCard,
+    SpoolChoice, SpoolChoices, SpoolPicker, StripPicture, SurfaceView, ThemeChoice, ThemeRow,
+    TimelapseHead, Tone, Unit, UpdateRow, UpdatesHead, Uploads, Viewer, ViewerBlank, Vocabulary,
 };
 use tiller_theme::BUILT_IN;
 
@@ -17,11 +17,12 @@ use crate::{
     link::expect_link,
     pages::{
         ArrangedCard, BedMap, BedSurface, Blank, CameraFace, CheckLine, CheckShown, Curves,
-        EditorDesk, EndstopList, Faces, FileLine, FilmCard, Filters, HeadFace, Inside, KnobLine,
-        LayerControls, LeaveOutList, LegendList, LightsLine, NoteList, NothingOpen, OfferedLine,
-        OwnTestLine, Paper, PowerLine, PresetLine, PrintLine, QueueLine, ReceiverLine, RunShown,
-        SavingLine, Seen, SendingList, SensorList, ServiceLine, SettingLine, SpoolChoiceList,
-        SpoolFace, StripDrawing, ThemeList, ThemeSample, UpdateLine, ViewerCanvas,
+        EditorDesk, EndstopList, Faces, FilamentLine, FileLine, FilmCard, Filters, HeadFace,
+        Inside, KnobLine, LayerControls, LeaveOutList, LegendList, LightsLine, NoteList,
+        NothingOpen, OfferedLine, OwnTestLine, Paper, PowerLine, PresetLine, PrintLine, QueueLine,
+        ReceiverLine, RunShown, SavingLine, Seen, SendingList, SensorList, ServiceLine,
+        SettingLine, SpoolChoiceList, SpoolFace, StripDrawing, ThemeList, ThemeSample, UpdateLine,
+        ViewerCanvas,
     },
     parts::{
         bar_chart::BarChart,
@@ -905,9 +906,27 @@ fn OfTheMachine() -> impl IntoView {
 
 #[component]
 fn OtherSensors() -> impl IntoView {
+    let filament = FilamentSensor::examples()
+        .into_iter()
+        .map(|sensor| {
+            let refused = (!sensor.is_enabled).then(|| REFUSED.to_owned());
+
+            view! {
+                <FilamentLine
+                    sensor=Signal::stored(Some(sensor))
+                    refused
+                    on_turn=|_| None
+                />
+            }
+        })
+        .collect_view();
+
     view! {
         <Card title=DashboardCard::Temperatures.title()>
             <SensorList rows=Signal::stored(SensorRow::examples()) />
+            <ul class="filaments" aria-label=FilamentSensor::TITLE>
+                {filament}
+            </ul>
         </Card>
     }
 }
