@@ -1,6 +1,7 @@
 mod arranger;
 mod chart;
 mod extrude_and_tune;
+mod leave_out;
 mod lights;
 mod macros;
 mod moves;
@@ -25,6 +26,7 @@ use self::{
 };
 pub use self::{
     arranger::arranged_card,
+    leave_out::part_line,
     print::what_follows,
     sensors::sensor_line,
     spool::{spool_face, spool_row},

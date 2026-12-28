@@ -30,6 +30,7 @@ const X_FAR: &str = "Step of X and Y, mm 50";
 const Z_FORTH: &str = "Move Z by +1 mm";
 const BRIGHTNESS: &str = "Brightness";
 const UNTIL_IT_SHOWS_THE_REPORT: Duration = Duration::from_secs(1);
+const MOST_STOPS: usize = 80;
 const TARGETS: [&str; 4] = ["7", "70", "110", "0"];
 
 impl Bench {
@@ -54,6 +55,21 @@ impl Bench {
         bench.window.simulate_resize(size(px(1280.0), px(1600.0)));
         bench.settle();
         bench
+    }
+
+    fn tabs_to(&mut self, selector: &'static str) {
+        for _ in 0..MOST_STOPS {
+            let focused = self.tab_to_the_next("tab");
+            let sought = self.window.debug_bounds(selector).unwrap();
+
+            if sought.contains(&focused.center())
+                && focused.size.width >= sought.size.width - px(4.0)
+            {
+                return;
+            }
+        }
+
+        panic!("tab never reached {selector:?}");
     }
 
     pub(super) fn equipped(cx: &mut TestAppContext, server: &Server) -> Self {
@@ -131,6 +147,14 @@ impl Bench {
         self.settle();
         self.window.read(|cx| dashboard.read(cx).draws(cx))
     }
+}
+
+const PARTS: [&str; 3] = ["BENCHY_0", "BENCHY_1", "BENCHY_2"];
+const SUMMARY: &str = "3 parts";
+const LEAVE_OUT_SECOND: &str = "Leave out BENCHY_1";
+
+fn scripts_of_leaving_out(server: &Server) -> Vec<String> {
+    server.heard_of("EXCLUDE_OBJECT")
 }
 
 fn moved(letter: char, millimetres: i32, a_minute: u32, mode: &str) -> String {
@@ -810,4 +834,134 @@ fn a_printer_without_them_has_no_card_for_outputs_lights_or_macros(cx: &mut Test
     for card in ["card Fans and outputs", "card Lights", "card Macros"] {
         assert!(!bench.shows(card), "{card}");
     }
+}
+
+#[gpui::test]
+fn a_file_without_labels_has_no_list_of_parts(cx: &mut TestAppContext) {
+    let server = Server::that_labels_parts("printing", &[]);
+    let mut bench = Bench::live(cx, &server);
+
+    assert!(bench.shows("print-name"));
+    assert!(!bench.shows("0 parts"));
+    assert!(!bench.shows("parts"));
+}
+
+#[gpui::test]
+fn the_parts_are_closed_at_first_and_open_by_a_click(cx: &mut TestAppContext) {
+    let server = Server::that_labels_parts("printing", &PARTS);
+    let mut bench = Bench::whole_page(cx, &server);
+
+    bench.until("the summary is shown", |bench| bench.shows(SUMMARY));
+
+    assert!(!bench.shows("parts"));
+    assert!(!bench.shows(LEAVE_OUT_SECOND));
+
+    bench.click(SUMMARY);
+
+    assert!(bench.shows("parts"));
+    assert!(bench.shows("BENCHY_0, Printing now"));
+    assert!(bench.shows("BENCHY_1"));
+    assert!(bench.shows(LEAVE_OUT_SECOND));
+
+    bench.click(SUMMARY);
+
+    assert!(!bench.shows("parts"));
+}
+
+#[gpui::test]
+fn the_parts_are_opened_and_one_left_out_by_keys_alone(cx: &mut TestAppContext) {
+    let server = Server::that_labels_parts("printing", &PARTS);
+    let mut bench = Bench::whole_page(cx, &server);
+
+    bench.until("the summary is shown", |bench| bench.shows(SUMMARY));
+    bench.tabs_to(SUMMARY);
+    bench.press("enter");
+
+    assert!(bench.shows("parts"));
+
+    bench.tabs_to("Leave out BENCHY_0");
+    bench.press("enter");
+
+    assert_eq!(bench.question(), Some("Leave out BENCHY_0?".to_owned()));
+    assert!(bench.focus_is_in_the_dialog());
+
+    bench.press("tab");
+    bench.press("enter");
+    bench.until("the part is left out", |_| {
+        scripts_of_leaving_out(&server) == ["EXCLUDE_OBJECT NAME=BENCHY_0"]
+    });
+    server.report(&json!({"exclude_object": {"excluded_objects": ["BENCHY_0"]}}));
+    bench.until("the row says so", |bench| bench.shows("BENCHY_0, Left out"));
+
+    bench.press("enter");
+
+    assert!(!bench.shows("parts"), "the focus went to the summary");
+}
+
+#[gpui::test]
+fn leaving_a_part_out_asks_sends_one_script_and_the_row_says_so(cx: &mut TestAppContext) {
+    let server = Server::that_labels_parts("printing", &PARTS);
+    let mut bench = Bench::whole_page(cx, &server);
+
+    bench.click(SUMMARY);
+    bench.click(LEAVE_OUT_SECOND);
+
+    assert_eq!(bench.question(), Some("Leave out BENCHY_1?".to_owned()));
+    assert_eq!(scripts_of_leaving_out(&server), Vec::<String>::new());
+
+    bench.click("Leave out");
+    bench.until("the script is heard", |_| {
+        !scripts_of_leaving_out(&server).is_empty()
+    });
+    server.report(&json!({"exclude_object": {"excluded_objects": ["BENCHY_1"]}}));
+    bench.until("the row says so", |bench| bench.shows("BENCHY_1, Left out"));
+
+    assert!(bench.shows("3 parts, 1 left out"));
+    assert!(!bench.shows(LEAVE_OUT_SECOND));
+    assert_eq!(
+        scripts_of_leaving_out(&server),
+        ["EXCLUDE_OBJECT NAME=BENCHY_1"]
+    );
+}
+
+#[gpui::test]
+fn keeping_a_part_sends_nothing(cx: &mut TestAppContext) {
+    let server = Server::that_labels_parts("printing", &PARTS);
+    let mut bench = Bench::whole_page(cx, &server);
+
+    bench.click(SUMMARY);
+    bench.click(LEAVE_OUT_SECOND);
+    bench.click("Keep it");
+
+    assert!(!bench.shows("dialog"));
+
+    bench.until_nothing_is_asked_any_more(&server);
+
+    assert_eq!(scripts_of_leaving_out(&server), Vec::<String>::new());
+    assert!(bench.shows(LEAVE_OUT_SECOND));
+}
+
+#[gpui::test]
+fn a_long_list_of_parts_scrolls_in_a_box_of_its_own_and_follows_the_keys(cx: &mut TestAppContext) {
+    const LAST: &str = "Leave out CLIP_12";
+
+    let names = [
+        "CLIP_1", "CLIP_2", "CLIP_3", "CLIP_4", "CLIP_5", "CLIP_6", "CLIP_7", "CLIP_8", "CLIP_9",
+        "CLIP_10", "CLIP_11", "CLIP_12",
+    ];
+    let server = Server::that_labels_parts("printing", &names);
+    let mut bench = Bench::whole_page(cx, &server);
+
+    bench.click("12 parts");
+
+    let list = bench.window.debug_bounds("parts").unwrap();
+
+    assert!(list.size.height <= px(320.0));
+    assert!(!list.contains(&bench.window.debug_bounds(LAST).unwrap().center()));
+
+    bench.tabs_to(LAST);
+
+    let list = bench.window.debug_bounds("parts").unwrap();
+
+    assert!(list.contains(&bench.window.debug_bounds(LAST).unwrap().center()));
 }

@@ -728,6 +728,7 @@ impl Showcase {
             checks::checks(skin),
             queue::queue(skin),
             dashboard::arranged_cards(skin),
+            dashboard::parts_of_a_plate(skin),
             spools::spools(skin),
             sensors::sensors(skin),
             setup::setup(self.changed_lines.clone()),

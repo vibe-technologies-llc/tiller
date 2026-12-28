@@ -1,5 +1,6 @@
 use crate::{Action, PrintedObject, Printer};
 
+mod examples;
 #[cfg(test)]
 mod tests;
 
@@ -32,13 +33,17 @@ impl PartList {
             return None;
         }
 
+        Some(Self::listing(objects))
+    }
+
+    fn listing(objects: &[PrintedObject]) -> Self {
         let left_out = objects.iter().filter(|object| object.is_excluded).count();
 
-        Some(Self {
+        Self {
             heading: HEADING,
             summary: summary(objects.len(), left_out),
             rows: objects.iter().map(PartRow::of).collect(),
-        })
+        }
     }
 }
 

@@ -825,6 +825,18 @@ impl Server {
         server
     }
 
+    pub fn that_labels_parts(job: &str, names: &[&str]) -> Self {
+        let server = Self::start("ready", job);
+        let objects: Vec<_> = names.iter().map(|name| json!({"name": name})).collect();
+
+        server.printer.lock().status["exclude_object"] = json!({
+            "objects": objects,
+            "excluded_objects": [],
+            "current_object": names.first()
+        });
+        server
+    }
+
     pub fn equipped(job: &str) -> Self {
         let server = Self::start("ready", job);
 

@@ -4,7 +4,7 @@ use gpui::{
 };
 use tiller_client::{Action, Afterwards, Blank, DashboardCard, JobCard};
 
-use super::old_tag;
+use super::{leave_out::LeaveOut, old_tag};
 use crate::{
     clock::seconds_east,
     connection::{Feed, Watch},
@@ -42,6 +42,7 @@ pub struct PrintCard {
     next: Entity<ActionButton>,
     cancel: Entity<ActionButton>,
     call_off: Entity<ActionButton>,
+    leave_out: Entity<LeaveOut>,
     viewer: ViewerDesk,
     is_a_strip: bool,
     #[cfg(test)]
@@ -68,7 +69,10 @@ impl PrintCard {
             cx.new(|cx| ActionButton::new(controls.clone(), action, look, cx).filling())
         };
 
+        let leave_out = cx.new(|cx| LeaveOut::new(controls.clone(), cx));
+
         cx.observe_self(Self::offer_what_comes_next).detach();
+        cx.observe(&leave_out, |_, _, cx| cx.notify()).detach();
 
         let mut print = Self {
             card: Watch::new(connection, Feed::Printer, cx, |session| {
@@ -81,6 +85,7 @@ impl PrintCard {
             call_off: cx.new(|cx| {
                 ActionButton::new(controls.clone(), Action::CallOffPower, Look::Plain, cx)
             }),
+            leave_out,
             viewer,
             is_a_strip: false,
             #[cfg(test)]
@@ -362,6 +367,9 @@ impl Render for PrintCard {
             )
             .when_some(card.afterwards.as_ref(), |view, afterwards| {
                 view.child(what_follows(afterwards, self.call_off.clone()))
+            })
+            .when(self.leave_out.read(cx).has_a_list(), |view| {
+                view.child(self.leave_out.clone())
             })
             .into_any_element()
     }
