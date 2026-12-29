@@ -4,7 +4,6 @@ use tokio::{net::TcpStream, sync::mpsc, time::timeout};
 use crate::pretend::{Client, PATIENCE};
 
 pub struct PretendAccess {
-    pub port: u16,
     access: tiller_link::PretendAccess,
     let_through: mpsc::UnboundedReceiver<TcpStream>,
 }
@@ -14,7 +13,6 @@ impl PretendAccess {
         let (access, let_through) = tiller_link::PretendAccess::start_accepting().await;
 
         Self {
-            port: access.port,
             access,
             let_through,
         }

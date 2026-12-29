@@ -434,7 +434,8 @@ async fn a_token_is_never_sent_where_others_can_read_along() {
     let access = PretendAccess::start().await;
     let pass = a_pass(&access).await;
     let nobody = HeldPort::take();
-    let not_this_computer_by_name = format!("http://0.0.0.0:{}", access.port).parse().unwrap();
+    let port = access.address().port();
+    let not_this_computer_by_name = format!("http://0.0.0.0:{port}").parse().unwrap();
 
     let (link, updates) = Link::start(LinkOptions {
         pass: Some(pass),
