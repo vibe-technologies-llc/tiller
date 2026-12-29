@@ -104,7 +104,8 @@ async fn files_behind(shown: Shown) -> (Address, JoinHandle<()>) {
 
             stream.write_all(head.as_bytes()).await.unwrap();
             stream.write_all(BODY).await.unwrap();
-            stream.shutdown().await.unwrap();
+
+            let _the_client_may_be_gone_already = stream.shutdown().await;
         }
     });
 
