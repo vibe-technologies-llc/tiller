@@ -115,11 +115,10 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   each is typed in at the largest text and by VoiceOver, and the keyboard, which has no key to end it, goes away and never covers the stop.
 - **[S] The iOS app seen on an iPhone.** It is built and its logic tested on Linux, and nobody has seen it run. **Done when**, with the owner present, it is installed
   (the `ios` skill), a printer is added with the local network allowed and refused, a print is started, paused and cancelled, one press stops from every page with a question
-  or the keyboard open and right before going home, typed text outlives the app, and what was wrong is fixed or filed.
+  or the keyboard open and right before going home, typed text outlives the app, a camera moves and rests when scrolled away, a file is brought in from the Files app and from another app,
+  and what was wrong is fixed or filed.
 - **[S] [needs: The iOS app seen on an iPhone] The iOS app on an iPad and with VoiceOver.** **Done when** every page is used once by ear and once in a split
   window, with the stop reachable in both. With a part of a print left out by ear, VoiceOver goes on at the summary of the parts once the question is closed.
-- **[M] Cameras that move on iOS.** The iOS app shows a camera's stills. Android's moves through `watch_camera` in `tiller-mobile`, which iOS does
-  not use yet. **Done when** a camera's tile on iOS moves while it is in sight and the app in front, and falls back to stills as on Android.
 - **[S] The Android app on a real phone.** Only an emulator has run it. **Done when**, with the owner present, it is installed on an arm64 phone,
   follows a print at home, the stop is reached with the keyboard open and with TalkBack, and a camera of 720p and one of 1080p move without stutter, which
   `mobile.md` counts for one core of a desktop computer alone.
