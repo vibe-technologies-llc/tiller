@@ -57,8 +57,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   and it is broken down into entries, beginning with one language and the words of `tiller-client`.
 - **[S] A real drop on the website.** A driven Firefox tells no `drop`, so drops were made as events sent to the elements. **Done when**, with the owner present, a file from a file manager and a row
   of the files were dropped on a folder, on the page and on Queue in Firefox and in Chrome, and nothing was left behind by a drag that ended outside the window.
-- **[S] A camera's card in the UI lab that waits.** Once in many captures of the website a camera's card said "The picture does not come" where it otherwise says "Getting the picture".
-  **Done when** what the card waits for is over before the lab takes its picture, and ten captures in a row are the same.
 - **[S] Our own window edges on real desktops.** Each edge and corner resized the window in a KWin without a screen, and maximising and going back were pressed in labwc. **Done when** the
   window is moved by its header and tiled on GNOME's and KDE's Wayland, resized by each edge on GNOME's, and a file is dropped from their file managers.
 - **[S] [needs: gpui] One stop for one press on X11.** gpui marks a repeated key as held on Wayland, Windows and macOS but
