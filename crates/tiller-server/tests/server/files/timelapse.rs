@@ -1,14 +1,16 @@
 use std::{
     collections::{BTreeSet, VecDeque},
-    fs,
+    env, fs,
     path::Path,
-    process::{Command, Stdio},
+    process::Command,
     time::Duration,
 };
 
 use serde_json::{Map, Value, json};
 use tempfile::TempDir;
+use tiller_camera::Priority;
 use tiller_config::Config;
+use tiller_machine::{Kernel, Machine, Moment, NoServiceManager};
 use tiller_macros::TIMELAPSE;
 use tiller_protocol::{
     KlippyState,
@@ -67,7 +69,9 @@ impl Filmed {
 
     async fn start_with(programs: TempDir, limits: Limits) -> Self {
         let config = config(programs.path());
-        let printer = Printer::start_beside_klipper_configured(a_computer(), limits, config).await;
+        let host = a_computer(programs.path());
+
+        let printer = Printer::start_beside_klipper_configured(host, limits, config).await;
 
         printer.put(&format!("gcodes/{FILE}"), gcode_with_layers());
 
@@ -110,7 +114,7 @@ impl Filmed {
         drop(client);
 
         let printer = printer
-            .started_anew_configured(a_computer(), limits, config(programs.path()))
+            .started_anew_configured(a_computer(programs.path()), limits, config(programs.path()))
             .await;
 
         printer.reaches(KlippyState::Ready).await;
@@ -334,8 +338,26 @@ impl Filmed {
     }
 }
 
-fn a_computer() -> Host {
-    no_computer().without_the_usual_programs()
+struct Silent;
+
+impl Kernel for Silent {}
+
+fn a_computer(programs: &Path) -> Host {
+    let root = programs.join("computer");
+
+    if !root.exists() {
+        return no_computer().without_the_usual_programs();
+    }
+
+    let start = Moment {
+        unix: 0.0,
+        since_start: Duration::ZERO,
+    };
+    let machine = Machine::new(root, Silent, NoServiceManager, Vec::new(), start);
+
+    Host::new(machine)
+        .with_programs_at(Priority::Inherited)
+        .without_the_usual_programs()
 }
 
 fn config(programs: &Path) -> Config {
@@ -442,12 +464,8 @@ async fn a_print_yields_a_video_and_its_preview_told_as_the_plugin_tells_it() {
 #[tokio::test]
 async fn a_print_filmed_by_the_real_ffmpeg_plays_in_a_browser() {
     let is_there = |program: &str| {
-        Command::new(program)
-            .arg("-version")
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()
-            .is_ok_and(|status| status.success())
+        env::var_os("PATH")
+            .is_some_and(|paths| env::split_paths(&paths).any(|dir| dir.join(program).is_file()))
     };
 
     if !is_there("ffmpeg") || !is_there("ffprobe") {
@@ -840,7 +858,11 @@ async fn a_print_that_ended_while_we_were_away_still_gets_its_video() {
     let printer = printer
         .stopped_while(|klipper| klipper.advance(LONGEST_PRINT).unwrap())
         .await
-        .started_configured(a_computer(), limits(), config(programs.path()))
+        .started_configured(
+            a_computer(programs.path()),
+            limits(),
+            config(programs.path()),
+        )
         .await;
 
     let mut filmed = Filmed {

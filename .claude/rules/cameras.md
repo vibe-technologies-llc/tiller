@@ -67,6 +67,9 @@ other streamers is in `webcams.rs` (server.md); passing their pictures on is bel
   devices, one at a time, `Bounds::encoder_trial` each. Only somebody who opened a camera's settings or wants its video has
   them tried, or the render of a time-lapse (`timelapse.md`), and during a print only the settings: a video wanted then with
   not all of them tried is made by `x264`, or by the chosen one, unchecked unless it was tried.
+- **What cannot be there is not tried**: Quick Sync where no render device is Intel's, NVENC where there is no driver of NVIDIA
+  (`/dev/nvidiactl`, `/dev/dxg` or `/sys/module/nvidia`), the board's own where sysfs names none. Each is refused with that reason, since a
+  trial is a whole start of `ffmpeg`, which on a busy or small machine takes long.
 - **A camera with a chosen encoder tries only that one, and the render only those it comes to**, as a row of trials before the
   first picture is what made a slow one slow on a busy machine. What was found out is remembered in memory, so whoever needs
   them all tries the rest, and what `ffmpeg -encoders` lists is asked once. Only a complete set is kept in `tiller`/`encoders`

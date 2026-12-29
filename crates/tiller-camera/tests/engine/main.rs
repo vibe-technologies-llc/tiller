@@ -13,14 +13,17 @@ use std::{
 };
 
 use tiller_camera::{Bounds, CameraError, Cameras, Finder, Programs, Trials, VideoPiece};
-use tiller_protocol::calls::cameras::{CameraPhase, CameraSource, Encoder, InputFormat, Making};
+use tiller_protocol::calls::cameras::{
+    CameraPhase, CameraSource, Encoder, EncoderOffer, InputFormat, Making,
+};
 use tokio::time::timeout;
 
 use self::{
     ffmpeg::install_ffmpeg,
     pretend::{
-        Plugged, Pretend, bounds, device, install_rpicam, is_running, processes_started_in,
-        programs_in, raspberry_pi, real_programs, test_picture,
+        INTEL, Plugged, Pretend, bounds, device, install_driver_of_nvidia, install_graphics,
+        install_rpicam, is_running, processes_started_in, programs_in, raspberry_pi, real_programs,
+        test_picture,
     },
 };
 
@@ -420,6 +423,72 @@ async fn a_chosen_encoder_found_broken_stays_refused_during_a_print() {
         Some("NVENC does not work here: Cannot open what h264_nvenc needs")
     );
     assert_eq!(pretend.started(), [] as [u32; 0]);
+}
+
+const HARDWARE: &str = " V....D h264_nvenc NVENC\n V....D h264_qsv Quick Sync\n";
+
+async fn offers_on(graphics: impl FnOnce(&Path)) -> (Vec<EncoderOffer>, usize) {
+    let folder = tempfile::tempdir().unwrap();
+    let computer = folder.path().join("computer");
+
+    install_ffmpeg(folder.path());
+    fs::write(folder.path().join("encoders"), HARDWARE).unwrap();
+    fs::write(folder.path().join("broken"), "").unwrap();
+    graphics(&computer);
+
+    let trials = Trials::new(programs_in(folder.path()), computer, PATIENCE, None);
+    let offers = soon(trials.find_out(false)).await.unwrap();
+
+    let tried = fs::read_to_string(folder.path().join("calls"))
+        .unwrap()
+        .lines()
+        .filter(|call| call.contains("-frames:v"))
+        .count();
+
+    (offers, tried)
+}
+
+fn why_not(offers: &[EncoderOffer], encoder: Encoder) -> Option<&str> {
+    offers
+        .iter()
+        .find(|offer| offer.encoder == encoder)
+        .and_then(|offer| offer.why_not.as_deref())
+}
+
+#[tokio::test]
+async fn quick_sync_and_nvenc_are_not_tried_where_their_graphics_are_not() {
+    let (offers, tried) = offers_on(|_| {}).await;
+
+    assert_eq!(tried, 0);
+    assert_eq!(
+        why_not(&offers, Encoder::QuickSync),
+        Some("this computer has no Intel graphics that can be used")
+    );
+    assert_eq!(
+        why_not(&offers, Encoder::Nvenc),
+        Some("this computer has no NVIDIA graphics that can be used")
+    );
+}
+
+#[tokio::test]
+async fn graphics_of_another_maker_are_no_reason_to_try_quick_sync() {
+    let (offers, tried) = offers_on(|computer| install_graphics(computer, "0x1002")).await;
+
+    assert_eq!(tried, 0);
+    assert!(why_not(&offers, Encoder::QuickSync).is_some());
+}
+
+#[tokio::test]
+async fn each_of_the_two_is_tried_where_its_graphics_are() {
+    let (offers, tried) = offers_on(|computer| install_graphics(computer, INTEL)).await;
+
+    assert_eq!(tried, 1);
+    assert_eq!(why_not(&offers, Encoder::QuickSync), None);
+
+    let (offers, tried) = offers_on(install_driver_of_nvidia).await;
+
+    assert_eq!(tried, 1);
+    assert_eq!(why_not(&offers, Encoder::Nvenc), None);
 }
 
 #[tokio::test]

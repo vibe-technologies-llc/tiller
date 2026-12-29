@@ -19,6 +19,7 @@ use tokio::time::timeout;
 use crate::ffmpeg::install_ffmpeg;
 
 const PATIENCE: Duration = Duration::from_secs(20);
+pub const INTEL: &str = "0x8086\n";
 const PRETEND_RPICAM: &str = "#!/bin/sh\necho $$ >> \"$(dirname \"$0\")/started\"\nexec sleep 60\n";
 
 type Adjustment = (BTreeMap<String, i32>, Vec<String>);
@@ -60,11 +61,28 @@ pub fn bounds() -> Bounds {
     }
 }
 
+pub fn install_graphics(root: &Path, vendor: &str) {
+    let devices = root.join("dev");
+    let about = root.join("sys/class/drm/renderD128/device");
+
+    fs::create_dir_all(devices.join("dri")).unwrap();
+    fs::create_dir_all(&about).unwrap();
+    fs::write(devices.join("dri/renderD128"), "").unwrap();
+    fs::write(about.join("vendor"), vendor).unwrap();
+}
+
+pub fn install_driver_of_nvidia(root: &Path) {
+    fs::create_dir_all(root.join("dev")).unwrap();
+    fs::write(root.join("dev/nvidiactl"), "").unwrap();
+}
+
 impl Pretend {
     pub fn new(bounds: Bounds) -> Self {
         let folder = tempfile::tempdir().unwrap();
 
         install_ffmpeg(folder.path());
+        install_graphics(&folder.path().join("computer"), INTEL);
+        install_driver_of_nvidia(&folder.path().join("computer"));
 
         let programs = programs_in(folder.path());
         let plugged = Arc::new(Plugged::default());
@@ -75,7 +93,7 @@ impl Pretend {
                 Arc::clone(&plugged) as Arc<dyn Finder>,
                 Trials::new(
                     programs,
-                    folder.path().join("nothing"),
+                    folder.path().join("computer"),
                     bounds.encoder_trial,
                     None,
                 ),

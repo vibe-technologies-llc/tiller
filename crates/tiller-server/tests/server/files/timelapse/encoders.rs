@@ -1,18 +1,39 @@
-use std::{fs, time::Duration};
+use std::{fs, path::Path, time::Duration};
 
 use serde_json::{Value, json};
 use tokio::time::{sleep, timeout};
 
 use super::{Filmed, limits};
-use crate::files::printer::PATIENCE;
+use crate::{ffmpeg::install_ffmpeg, files::printer::PATIENCE};
 
 const ALL_BUILT_IN: &str = " V....D libx264 x264\n V....D libopenh264 OpenH264\n \
      V....D h264_nvenc NVENC\n V....D h264_qsv Quick Sync\n";
 const OPTIONS: &str = "tiller.cameras.options";
 
+fn install_graphics(root: &Path) {
+    let about = root.join("sys/class/drm/renderD128/device");
+
+    fs::create_dir_all(root.join("dev/dri")).unwrap();
+    fs::create_dir_all(&about).unwrap();
+    fs::write(root.join("dev/dri/renderD128"), "").unwrap();
+    fs::write(about.join("vendor"), "0x8086\n").unwrap();
+    fs::write(root.join("dev/nvidiactl"), "").unwrap();
+}
+
 impl Filmed {
     async fn with_every_encoder(broken: &str) -> Self {
-        let filmed = Self::turned_on(json!({"duplicatelastframe": 0})).await;
+        let programs = tempfile::tempdir().unwrap();
+
+        install_ffmpeg(programs.path());
+        install_graphics(&programs.path().join("computer"));
+
+        let mut filmed = Self::start_with(programs, limits())
+            .await
+            .with_a_camera()
+            .await;
+
+        filmed.changes(json!({"enabled": true})).await;
+        filmed.changes(json!({"duplicatelastframe": 0})).await;
 
         filmed.films("encoders", ALL_BUILT_IN);
         filmed.films("broken", broken);

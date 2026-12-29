@@ -21,12 +21,16 @@ use crate::{
 const RENDER_DEVICES: &str = "dev/dri";
 const ABOUT_RENDER_DEVICES: &str = "sys/class/drm";
 const VIDEO_DEVICES: &str = "sys/class/video4linux";
+const DRIVER_OF_NVIDIA: [&str; 3] = ["dev/nvidiactl", "dev/dxg", "sys/module/nvidia"];
+const INTEL: &str = "0x8086";
 const BOOT: &str = "proc/sys/kernel/random/boot_id";
 const SIZE_OF_A_TRIAL: (u32, u32) = (640, 480);
 const LONGEST_LISTING: Duration = Duration::from_secs(10);
 
 const NOT_BUILT_IN: &str = "this ffmpeg was built without it";
 const NO_RENDER_DEVICE: &str = "this computer has no graphics device that can be used (/dev/dri)";
+const NO_INTEL_GRAPHICS: &str = "this computer has no Intel graphics that can be used";
+const NO_NVIDIA_GRAPHICS: &str = "this computer has no NVIDIA graphics that can be used";
 const NO_BOARD_ENCODER: &str = "this board has no encoder of its own";
 const WROTE_NOTHING: &str = "it gave no video";
 
@@ -240,6 +244,14 @@ impl Trials {
         match encoder {
             Encoder::Vaapi => self.tried_on_each(encoder, render_devices).await,
 
+            Encoder::QuickSync if !self.has_graphics_of_intel(render_devices) => {
+                Ok(refused(encoder, NO_INTEL_GRAPHICS))
+            }
+
+            Encoder::Nvenc if !self.has_the_driver_of_nvidia() => {
+                Ok(refused(encoder, NO_NVIDIA_GRAPHICS))
+            }
+
             Encoder::V4l2 if !self.has_an_encoder_of_its_own() => {
                 Ok(refused(encoder, NO_BOARD_ENCODER))
             }
@@ -360,13 +372,30 @@ impl Trials {
             .any(|name| is_an_encoder(&name))
     }
 
-    fn name_of_render_device(&self, path: &str) -> String {
-        let name = path.rsplit('/').next().unwrap_or(path);
-        let about = format!("{ABOUT_RENDER_DEVICES}/{name}/device");
+    fn has_graphics_of_intel(&self, render_devices: &[String]) -> bool {
+        render_devices
+            .iter()
+            .any(|path| self.vendor_of(path).as_deref() == Some(INTEL))
+    }
 
-        let maker = match self.line(&format!("{about}/vendor")).as_deref() {
+    fn has_the_driver_of_nvidia(&self) -> bool {
+        DRIVER_OF_NVIDIA
+            .iter()
+            .any(|sign| self.root.join(sign).exists())
+    }
+
+    fn vendor_of(&self, render_device: &str) -> Option<String> {
+        let name = name_of_the_file(render_device);
+
+        self.line(&format!("{ABOUT_RENDER_DEVICES}/{name}/device/vendor"))
+    }
+
+    fn name_of_render_device(&self, path: &str) -> String {
+        let name = name_of_the_file(path);
+
+        let maker = match self.vendor_of(path).as_deref() {
             Some("0x1002") => "AMD",
-            Some("0x8086") => "Intel",
+            Some(INTEL) => "Intel",
             Some("0x10de") => "NVIDIA",
             _ => return name.to_owned(),
         };
@@ -379,6 +408,10 @@ impl Trials {
             .ok()
             .map(|line| line.trim().to_owned())
     }
+}
+
+fn name_of_the_file(path: &str) -> &str {
+    path.rsplit('/').next().unwrap_or(path)
 }
 
 fn is_an_encoder(name: &str) -> bool {

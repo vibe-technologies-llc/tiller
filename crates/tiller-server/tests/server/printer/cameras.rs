@@ -97,6 +97,7 @@ impl Computer {
         fs::create_dir_all(root.path().join("sys/class/video4linux/video0")).unwrap();
         fs::create_dir_all(link.parent().unwrap()).unwrap();
         fs::write(root.path().join("dev/video0"), "").unwrap();
+        fs::write(root.path().join("dev/nvidiactl"), "").unwrap();
         symlink("../../video0", link).unwrap();
         install_ffmpeg(programs.path());
 
