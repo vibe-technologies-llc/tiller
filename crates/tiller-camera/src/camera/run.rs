@@ -6,7 +6,9 @@ use std::{
 };
 
 use parking_lot::Mutex;
-use tiller_protocol::calls::cameras::{CameraPhase, CameraSettings, CameraSource, InputFormat};
+use tiller_protocol::calls::cameras::{
+    CameraPhase, CameraSettings, CameraSource, EncoderOffer, InputFormat,
+};
 use tokio::{
     net::unix::pipe::Receiver,
     process::{Child, ChildStderr},
@@ -148,13 +150,32 @@ impl Shared {
         let is_needed = wanted.video
             && !comes_encoded
             && !*self.around.is_printing.borrow()
-            && self.around.trials.known().is_none();
+            && self.encoders_known_for(settings).is_none();
 
         if is_needed {
-            self.around.trials.find_out(false).await?;
+            match settings.video.encoder {
+                Some(chosen) => {
+                    self.around.trials.about(chosen).await?;
+                }
+
+                None => {
+                    self.around.trials.find_out(false).await?;
+                }
+            }
         }
 
         Ok(())
+    }
+
+    fn encoders_known_for(&self, settings: &CameraSettings) -> Option<Vec<EncoderOffer>> {
+        match settings.video.encoder {
+            Some(chosen) => self
+                .around
+                .trials
+                .known_about(chosen)
+                .map(|offer| vec![offer]),
+            None => self.around.trials.known(),
+        }
     }
 
     fn plan(
@@ -163,7 +184,7 @@ impl Shared {
         camera: &Located,
         wanted: Wanted,
     ) -> Result<Plan, CameraError> {
-        let encoders = self.around.trials.known();
+        let encoders = self.encoders_known_for(settings);
 
         answer(&Question {
             settings,

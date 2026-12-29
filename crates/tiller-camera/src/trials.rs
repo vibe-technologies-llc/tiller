@@ -69,6 +69,7 @@ pub struct Trials {
     root: PathBuf,
     within: Duration,
     known: RwLock<Option<TrialOutcomes>>,
+    so_far: RwLock<Option<TrialOutcomes>>,
     turn: Mutex<Option<Found>>,
 }
 
@@ -84,6 +85,7 @@ impl Trials {
             root: root.into(),
             within,
             known: RwLock::new(known),
+            so_far: RwLock::default(),
             turn: Mutex::default(),
         }
     }
@@ -98,6 +100,23 @@ impl Trials {
             .map(|known| known.encoders.clone())
     }
 
+    pub fn known_about(&self, encoder: Encoder) -> Option<EncoderOffer> {
+        let stamp = self.stamp().ok()?;
+
+        [&self.so_far, &self.known]
+            .into_iter()
+            .find_map(|outcomes| {
+                outcomes
+                    .read()
+                    .as_ref()
+                    .filter(|outcomes| outcomes.stamp == stamp)?
+                    .encoders
+                    .iter()
+                    .find(|offer| offer.encoder == encoder)
+                    .cloned()
+            })
+    }
+
     pub fn outcomes(&self) -> Option<TrialOutcomes> {
         self.known.read().clone()
     }
@@ -106,6 +125,7 @@ impl Trials {
         let mut found = self.turn.lock().await;
 
         if again {
+            *self.so_far.write() = None;
             *found = Some(Found {
                 stamp: self.stamp()?,
                 built_in: None,
@@ -163,6 +183,10 @@ impl Trials {
             "tried an encoder"
         );
         found.offers.push(offer.clone());
+        *self.so_far.write() = Some(TrialOutcomes {
+            stamp: found.stamp.clone(),
+            encoders: found.offers.clone(),
+        });
 
         if let Some(encoders) = found.complete() {
             *self.known.write() = Some(TrialOutcomes {

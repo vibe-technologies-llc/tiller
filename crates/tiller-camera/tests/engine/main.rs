@@ -339,6 +339,87 @@ async fn the_first_who_wants_video_has_the_encoders_tried_and_nobody_else() {
     pretend.cameras.trials().find_out(false).await.unwrap();
 
     assert_eq!(pretend.calls().len(), tried);
+    assert_eq!(encoders_tried(&pretend), ["h264_nvenc", "libx264"]);
+}
+
+fn encoders_tried(pretend: &Pretend) -> Vec<&'static str> {
+    pretend
+        .calls()
+        .iter()
+        .filter(|call| call.contains("-frames:v"))
+        .filter_map(|call| {
+            ["libx264", "h264_nvenc"]
+                .into_iter()
+                .find(|name| call.contains(name))
+        })
+        .collect()
+}
+
+fn with_chosen_encoder(encoder: Encoder) -> Pretend {
+    let mut settings = test_picture();
+
+    settings.video.encoder = Some(encoder);
+
+    Pretend::with(bounds(), settings)
+}
+
+#[tokio::test]
+async fn only_the_chosen_encoder_is_tried_before_its_video_and_the_settings_try_the_rest() {
+    let pretend = with_chosen_encoder(Encoder::X264);
+    let mut video = pretend.cameras.video("one").unwrap();
+
+    assert!(soon(video.next()).await.is_some());
+    assert_eq!(encoders_tried(&pretend), ["libx264"]);
+    assert_eq!(pretend.cameras.encoders(), None);
+
+    let offers = pretend.cameras.trials().find_out(false).await.unwrap();
+
+    assert_eq!(offers.len(), Encoder::ALL.len());
+    assert_eq!(encoders_tried(&pretend), ["libx264", "h264_nvenc"]);
+    assert_eq!(
+        pretend
+            .calls()
+            .iter()
+            .filter(|call| call.contains("-encoders"))
+            .count(),
+        1
+    );
+}
+
+#[tokio::test]
+async fn a_chosen_encoder_that_does_not_work_is_refused_without_trying_the_others() {
+    let pretend = with_chosen_encoder(Encoder::Nvenc);
+    let _video = pretend.cameras.video("one").unwrap();
+
+    let standing = pretend.until(|now| now.trouble.is_some()).await;
+
+    assert_eq!(
+        standing.trouble.as_deref(),
+        Some("NVENC does not work here: Cannot open what h264_nvenc needs")
+    );
+    assert_eq!(encoders_tried(&pretend), ["h264_nvenc"]);
+}
+
+#[tokio::test]
+async fn a_chosen_encoder_found_broken_stays_refused_during_a_print() {
+    let pretend = with_chosen_encoder(Encoder::Nvenc);
+
+    pretend
+        .cameras
+        .trials()
+        .about(Encoder::Nvenc)
+        .await
+        .unwrap();
+    pretend.cameras.a_print_is_on(true);
+
+    let _video = pretend.cameras.video("one").unwrap();
+    let standing = pretend.until(|now| now.trouble.is_some()).await;
+
+    assert_eq!(
+        standing.trouble.as_deref(),
+        Some("NVENC does not work here: Cannot open what h264_nvenc needs")
+    );
+    assert_eq!(pretend.started(), [] as [u32; 0]);
 }
 
 #[tokio::test]

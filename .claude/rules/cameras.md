@@ -66,9 +66,11 @@ other streamers is in `webcams.rs` (server.md); passing their pictures on is bel
 - **An encoder works if it encoded ten frames of `testsrc2`.** Tried once for each ffmpeg, boot and set of graphics
   devices, one at a time, `Bounds::encoder_trial` each. Only somebody who opened a camera's settings or wants its video has
   them tried, or the render of a time-lapse (`timelapse.md`), and during a print only the settings: a video wanted then with
-  not all of them tried is made by `x264`.
-- **The render tries only those it comes to.** What it found out is remembered in memory, so whoever needs them all tries the rest, and what
-  `ffmpeg -encoders` lists is asked once. Only a complete set is kept in `tiller`/`encoders` and told to the apps.
+  not all of them tried is made by `x264`, or by the chosen one, unchecked unless it was tried.
+- **A camera with a chosen encoder tries only that one, and the render only those it comes to**, as a row of trials before the
+  first picture is what made a slow one slow on a busy machine. What was found out is remembered in memory, so whoever needs
+  them all tries the rest, and what `ffmpeg -encoders` lists is asked once. Only a complete set is kept in `tiller`/`encoders`
+  and told to the apps.
 - **A slow viewer loses frames and holds up nobody.** Pictures: the newest is what everyone gets next. Video: a bounded
   queue, and whoever falls behind goes on at the next keyframe.
 
