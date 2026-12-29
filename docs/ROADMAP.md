@@ -32,9 +32,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[S] Metadata and thumbnails out of a slicer's own window.** OrcaSlicer, PrusaSlicer, SuperSlicer, BambuStudio, CuraEngine and Kiri:Moto have been read as run from
   the command line, which draws no thumbnail. Simplify3D, ideaMaker and IceSL want a payment or a licence accepted. **Done when**, with files the owner has or
   makes, each gives what Moonraker gives, thumbnails too, or a rule says why not.
-- **[S] Watching folders on a slow machine.** `a_folder_comes_moves_and_goes_as_one_with_everything_in_it` and `a_folder_klipper_gave_up_is_watched_from_then_on`
-  failed together once in CI: the deletion of a folder was told in pieces, as if it took longer than what is gathered into one telling, and of two deletions the order was turned. **Done when** it is known whether
-  the test or the watcher is at fault, that is mended, and both pass a hundred times on a loaded machine.
 - **[S] The time-lapse of the real ffmpeg on a starved machine.** `a_print_filmed_by_the_real_ffmpeg_plays_in_a_browser`
   runs at the usual priority, and beside 6 busy processes a core with other builds on top (load 45 to 60 on 16 cores) 3 of
   94 runs ran into its 20 s wait for an event or nextest's 30 s. Beside 96 busy processes alone 50 of 50 passed, the slowest in 17 s, of which the end of the
@@ -231,6 +228,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   with all of them and `SHA256SUMS`.
 - **[S] The packages on a real host.** The unit has only run under systemd in a container. **Done when**, with the
   owner present, `tillerd@<user>` serves a printer from an installed package, survives a reboot and an upgrade.
-- **[S] The link on macOS.** Its tests run on Windows in CI. For macOS the step is there, and GitHub has had no machine for it yet. **Done when** `macos.yml` is green.
+- **[S] The link on macOS.** Its tests run on Windows in CI. On macOS all but one of 143 passed, and that one is mended; since then GitHub had no machine for it. **Done when** `macos.yml` is green.
 - **[S] On a Pi.** Memory and load of `tillerd` during a print on a Raspberry Pi 3.
   **Done when** the numbers are in the README and lower than Moonraker's.
