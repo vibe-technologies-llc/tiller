@@ -196,7 +196,9 @@ fn the_history_takes_the_clock_of_another_app(cx: &mut TestAppContext) {
 
     bench.another_app_wants_twelve_hours(&server);
 
-    assert!(bench.times_drawn() > before);
+    bench.until("the history is drawn again", |bench| {
+        bench.times_drawn() > before
+    });
 }
 
 #[gpui::test]
