@@ -12,6 +12,7 @@ use crate::ui::{
         icon::{Glyph, Icon},
         sight::{KeepsInSight as _, stays_where_it_is},
     },
+    pressed::spend_the_key_down,
     skin::Skin,
 };
 
@@ -173,12 +174,18 @@ impl Menu {
             .then(|| self.items.iter().position(|item| item.is_current))
             .map(Option::unwrap_or_default);
 
+        spend_the_key_down(window, cx);
         window.focus(&self.inside, cx);
         cx.notify();
     }
 
     fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.is_open {
+            return;
+        }
+
         self.is_open = false;
+        spend_the_key_down(window, cx);
 
         if self.inside.is_focused(window) {
             let opener = self.opened_from.as_ref().unwrap_or(&self.focus);

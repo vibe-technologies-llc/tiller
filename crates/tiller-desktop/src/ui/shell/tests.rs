@@ -9,6 +9,7 @@ mod dashboard;
 mod dropping;
 mod editor;
 mod files;
+mod held_keys;
 mod held_port;
 mod history;
 mod home_and_away;
@@ -49,7 +50,8 @@ use std::{
 };
 
 use gpui::{
-    Entity, KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, TestAppContext, VisualTestContext, size,
+    Entity, KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, TestAppContext,
+    TestBackgroundExecutorExt as _, VisualTestContext, size,
 };
 use serde_json::json;
 use tempfile::TempDir;
@@ -68,6 +70,7 @@ const BETWEEN_LOOKS: Duration = Duration::from_millis(2);
 const FRAMES_UNTIL_STILL: usize = 3;
 const REPEATS: usize = 20;
 const LONG_ENOUGH_TO_SAVE: Duration = Duration::from_secs(1);
+const WELL_AFTER_A_RELEASE: Duration = Duration::from_millis(100);
 
 struct Bench {
     shell: Entity<Shell>,
@@ -235,6 +238,11 @@ impl Bench {
         self.window.simulate_event(KeyUpEvent {
             keystroke: Keystroke::parse(keys).unwrap(),
         });
+    }
+
+    fn waits(&mut self, time: Duration) {
+        self.window.executor().advance_clock(time);
+        self.settle();
     }
 
     fn hears_no_more_stops_than(&mut self, server: &Server, expected: usize) {

@@ -22,6 +22,7 @@ use crate::{
             button::{Button, Look},
             picture::Picture,
         },
+        pressed::spend_the_key_down,
         skin::Skin,
     },
 };
@@ -78,6 +79,7 @@ impl About {
         connection
             .read(cx)
             .read_prints(Reach::newest(PRINTS_LOOKED_THROUGH));
+        spend_the_key_down(window, cx);
         window.focus(&back, cx);
 
         let mut about = Self {

@@ -14,7 +14,7 @@ use tempfile::TempDir;
 use zip::ZipArchive;
 
 use super::{
-    Bench,
+    Bench, WELL_AFTER_A_RELEASE,
     server::{PackMode, Server, a_report_of},
     signing_in::Way,
 };
@@ -322,6 +322,7 @@ fn rows_are_chosen_with_the_keyboard_and_the_pointer(cx: &mut TestAppContext) {
     assert_eq!(bench.question().as_deref(), Some("Delete 3 files?"));
 
     bench.press("escape");
+    bench.waits(WELL_AFTER_A_RELEASE);
     bench.press("escape");
 
     let row = bench.window.debug_bounds("file d.gcode").unwrap().center();

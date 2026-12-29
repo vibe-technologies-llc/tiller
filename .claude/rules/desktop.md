@@ -146,11 +146,13 @@ Every page is built this way.
 - **The switcher (`ui/switcher.rs`) is a dialog of `Overlays`**, so the header with the stop stays free. Its key is caught at the root
   as the stop's is, not bound, so that no field takes it. It opens over no dialog or assistant's question. Its narrow button's
   bubble hangs below the header, since gpui's tooltip at the pointer would cover the stop.
-- **A key that opened or closed the switcher, or chose a row, reaches nothing until it is released** (`ui/pressed.rs`): focus goes
-  back to a control whose repeated Enter and release would press it. X11 does not mark repeats as held, so `is_held` is not trusted:
-  an interceptor drops the key's downs, ahead of bindings and clicks, until its key up and the few milliseconds after in which X11's
-  false release is followed by its repeat. Another key, a window that loses focus or five seconds of silence forget it too. The
-  stop key is never dropped.
+- **A key that opens or closes a dialog, question, menu or focus-shifting control reaches nothing until it is released** (`ui/pressed.rs`):
+  focus goes back to a control whose repeated Enter or release would press it. `Pressed` is a gpui global; `Overlays`, `Menu` and
+  controls that hand focus back call `spend_the_key_down` when the last input was the keyboard (covering both key-down actions and
+  button clicks that fire on key-up). X11 does not mark repeats as held, so `is_held` is not trusted: an interceptor drops the
+  key's downs, ahead of bindings and clicks, until its key up and the few milliseconds after in which X11's false release is
+  followed by its repeat. Keys with macOS's platform modifier are never recorded as down, since their key up is not delivered.
+  Another key, a window that loses focus or five seconds of silence forget it too. The stop key is never dropped.
 - **A file or its toolpaths are reached through `Desk::seek`**, which the editor's guard can hold back, and `PageArea` shows what is
   sought once its page is there. All printers opens with one printer too, so that the row is never dead.
 - **A view's own state** (a field being typed, a scroll) stays in the view.

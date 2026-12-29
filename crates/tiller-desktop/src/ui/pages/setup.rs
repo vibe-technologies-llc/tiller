@@ -21,6 +21,7 @@ use crate::{
             icon::Icon,
             tick::Tick,
         },
+        pressed::spend_the_key_down,
         skin::{Sheet as _, Skin},
     },
 };
@@ -80,6 +81,7 @@ impl Setup {
         let back = cx.focus_handle().tab_stop(true);
 
         connection.read(cx).read_setup();
+        spend_the_key_down(window, cx);
         window.focus(&back, cx);
         cx.observe_in(&cx.entity(), window, |setup, _, window, cx| {
             setup.look_again(window, cx);

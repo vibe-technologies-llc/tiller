@@ -20,6 +20,7 @@ use crate::{
             kept::Kept,
             sight::StaysAtTheTop,
         },
+        pressed::spend_the_key_down,
         skin::Skin,
     },
 };
@@ -56,6 +57,7 @@ impl OneCamera {
         connection.read(cx).set_up_a_camera(uid);
         cx.on_release(|page, cx| page.connection.read(cx).leave_the_camera_settings())
             .detach();
+        spend_the_key_down(window, cx);
         window.focus(&back, cx);
 
         let eyes = cx.new(|cx| Eyes::new(connection, window, cx));

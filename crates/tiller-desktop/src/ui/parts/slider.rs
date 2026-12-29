@@ -18,6 +18,7 @@ use crate::{
             text_field::{Lettering, TextField, TextFieldEvent},
             tooltip::Tooltip,
         },
+        pressed::spend_the_key_down,
         skin::Skin,
     },
 };
@@ -196,6 +197,7 @@ impl Slider {
         })
         .detach();
 
+        spend_the_key_down(window, cx);
         window.focus(&text.focus_handle(cx), cx);
         self.typed = Some(Typed { text, misfit: None });
         cx.notify();
@@ -225,6 +227,7 @@ impl Slider {
 
     fn stop_typing(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.typed = None;
+        spend_the_key_down(window, cx);
         window.focus(&self.focus, cx);
         cx.notify();
     }

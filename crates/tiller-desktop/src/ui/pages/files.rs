@@ -25,7 +25,7 @@ pub use self::{
 };
 use crate::{
     desk::Desk,
-    ui::{controls::Controls, pages::viewer::ViewerDesk},
+    ui::{controls::Controls, pages::viewer::ViewerDesk, pressed::spend_the_key_down},
 };
 
 pub const ROOM_FOR_WHAT_IS_SENT: f32 = 240.0;
@@ -179,6 +179,7 @@ impl Files {
     fn go_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.about = None;
         self.scroll.set_offset(self.left_at);
+        spend_the_key_down(window, cx);
         self.browser
             .update(cx, |browser, cx| browser.take_the_focus(window, cx));
         cx.notify();

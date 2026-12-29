@@ -18,6 +18,7 @@ use crate::{
             button::{Button, Look},
             picture::Picture,
         },
+        pressed::spend_the_key_down,
         skin::Skin,
     },
 };
@@ -66,6 +67,7 @@ impl About {
 
         connection.read(cx).look_up_print(&id);
         connection.read(cx).read_prices();
+        spend_the_key_down(window, cx);
         window.focus(&back, cx);
 
         let mut about = Self {

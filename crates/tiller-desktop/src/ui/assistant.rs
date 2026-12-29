@@ -14,6 +14,7 @@ use crate::{
             icon::{Glyph, Icon},
             sight::covers_what_is_below,
         },
+        pressed::spend_the_key_down,
         skin::Skin,
     },
 };
@@ -97,7 +98,8 @@ impl AssistantAsks {
 
         let no = Button::new(("assistant-no", serial), "No")
             .focus(&self.no)
-            .on_press(move |_, cx| {
+            .on_press(move |window, cx| {
+                spend_the_key_down(window, cx);
                 refusing.update(cx, |assistant, cx| assistant.say_no(serial, cx));
             });
         let yes = Button::new(("assistant-yes", serial), "Allow")
@@ -105,7 +107,8 @@ impl AssistantAsks {
             .focus(&self.yes)
             .busy(is_checking)
             .refused((!is_armed && !is_checking).then_some(NOT_YET))
-            .on_press(move |_, cx| {
+            .on_press(move |window, cx| {
+                spend_the_key_down(window, cx);
                 allowing.update(cx, |assistant, cx| assistant.say_yes(serial, cx));
             });
 

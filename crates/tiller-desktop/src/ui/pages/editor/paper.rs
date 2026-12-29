@@ -30,6 +30,7 @@ use crate::{
             progress::Progress,
             sight::{KeepsInSight as _, a_stop},
         },
+        pressed::spend_the_key_down,
         skin::Skin,
     },
 };
@@ -127,13 +128,18 @@ impl Paper {
             Some(proposed) if self.name.is_none() => {
                 let bar = cx.new(|cx| NameBar::new(&self.editing, proposed, window, cx));
 
+                spend_the_key_down(window, cx);
                 window.focus(&bar.read(cx).first(cx), cx);
                 bar.update(cx, NameBar::choose_the_name);
                 self.name = Some(bar);
                 self.side.update(cx, Side::uncover_the_text);
             }
 
-            None if self.name.take().is_some() => self.take_the_focus(window, cx),
+            None if self.name.take().is_some() => {
+                spend_the_key_down(window, cx);
+                self.take_the_focus(window, cx);
+            }
+
             _ => {}
         }
     }
@@ -177,6 +183,7 @@ impl Paper {
 
             cx.subscribe_in(&bar, window, |paper, _, _: &PutAway, window, cx| {
                 paper.find = None;
+                spend_the_key_down(window, cx);
                 paper.take_the_focus(window, cx);
                 cx.notify();
             })

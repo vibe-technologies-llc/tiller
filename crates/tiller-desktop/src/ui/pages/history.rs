@@ -25,6 +25,7 @@ use crate::{
     ui::{
         controls::Controls,
         parts::{button::Button, empty::Empty, icon::Icon, tabs::Tabs},
+        pressed::spend_the_key_down,
     },
 };
 
@@ -106,6 +107,7 @@ impl History {
 
         self.about = None;
         self.scroll.set_offset(self.left_at);
+        spend_the_key_down(window, cx);
         list.update(cx, |list, cx| list.take_the_focus(window, cx));
         cx.notify();
     }

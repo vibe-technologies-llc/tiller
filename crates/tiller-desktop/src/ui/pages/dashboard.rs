@@ -43,6 +43,7 @@ use crate::{
             button::{Button, Look},
             kept::Kept,
         },
+        pressed::spend_the_key_down,
         skin::Skin,
     },
 };
@@ -119,6 +120,7 @@ impl Dashboard {
 
         self.controls.connection.read(cx).read_settings();
         self.scroll.set_offset(Point::default());
+        spend_the_key_down(window, cx);
         arranger.update(cx, |arranger, cx| arranger.take_the_focus(window, cx));
         self.arranger = Some(arranger);
         cx.notify();
@@ -127,6 +129,7 @@ impl Dashboard {
     fn has_arranged(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.arranger = None;
         self.scroll.set_offset(Point::default());
+        spend_the_key_down(window, cx);
         window.focus(&self.arrange, cx);
         cx.notify();
     }

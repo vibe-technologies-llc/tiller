@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use tiller_client::{Phase, ShownOutput};
 
 use super::{
-    Bench,
+    Bench, WELL_AFTER_A_RELEASE,
     server::Server,
     signing_in::{WAYS, Way},
 };
@@ -900,6 +900,7 @@ fn the_parts_are_opened_and_one_left_out_by_keys_alone(cx: &mut TestAppContext) 
     server.report(&json!({"exclude_object": {"excluded_objects": ["BENCHY_0"]}}));
     bench.until("the row says so", |bench| bench.shows("BENCHY_0, Left out"));
 
+    bench.waits(WELL_AFTER_A_RELEASE);
     bench.press("enter");
 
     assert!(!bench.shows("parts"), "the focus went to the summary");

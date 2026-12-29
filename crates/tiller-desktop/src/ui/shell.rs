@@ -45,7 +45,7 @@ use crate::{
             picture::Picture,
             sight::{ScrollsToTheFocus, follow_the_focus},
         },
-        pressed::Pressed,
+        pressed,
         printer_face::PrinterFace,
         showcase::Showcase,
         signing::{ask_before_signing_out, ask_for_a_key},
@@ -80,7 +80,6 @@ pub struct Shell {
     root: FocusHandle,
     resizing: gpui::Task<()>,
     switcher: Option<EntityId>,
-    pressed: Pressed,
 }
 
 struct Following {
@@ -151,13 +150,10 @@ impl Shell {
         cx.intercept_keystrokes(let_go_at_escape).detach();
 
         let this_window = window.window_handle();
-        let shell = cx.weak_entity();
 
         cx.intercept_keystrokes(move |event, window, cx| {
             if window.window_handle() == this_window {
-                shell
-                    .update(cx, |shell, cx| shell.drop_a_spent_key(event, cx))
-                    .ok();
+                drop_a_spent_key(event, cx);
             }
         })
         .detach();
@@ -165,7 +161,7 @@ impl Shell {
             if window.is_window_active() {
                 shell.check_now(cx);
             } else {
-                shell.pressed.forget();
+                pressed::forget(cx);
             }
         })
         .detach();
@@ -198,7 +194,6 @@ impl Shell {
             root: root.clone(),
             resizing: gpui::Task::ready(()),
             switcher: None,
-            pressed: Pressed::default(),
         };
 
         window.focus(&root, cx);
@@ -540,30 +535,6 @@ impl Shell {
         })
     }
 
-    fn drop_a_spent_key(&mut self, event: &KeystrokeEvent, cx: &mut Context<Self>) {
-        let keystroke = &event.keystroke;
-
-        if keys::is_the_stop_key(keystroke) || keystroke.is_modifier_key() {
-            return;
-        }
-
-        if self
-            .pressed
-            .goes_down(&keystroke.key, cx.background_executor().now())
-        {
-            cx.stop_propagation();
-        }
-    }
-
-    fn let_go_of_a_key(&mut self, event: &KeyUpEvent, _: &mut Window, cx: &mut Context<Self>) {
-        self.pressed
-            .goes_up(&event.keystroke.key, cx.background_executor().now());
-    }
-
-    fn spend_the_key_down(&mut self, cx: &Context<Self>) {
-        self.pressed.spend(cx.background_executor().now());
-    }
-
     fn watch_for_the_keys(
         &mut self,
         event: &KeyDownEvent,
@@ -579,7 +550,7 @@ impl Shell {
             return;
         }
 
-        if self.pressed.is_spent(&event.keystroke.key) {
+        if pressed::is_spent(&event.keystroke, cx) {
             cx.stop_propagation();
             return;
         }
@@ -587,10 +558,6 @@ impl Shell {
         if keys::is_the_switch_key(&event.keystroke, cx.platform_info().os) {
             if !event.is_held {
                 self.switch(window, cx);
-
-                if !event.keystroke.modifiers.platform {
-                    self.spend_the_key_down(cx);
-                }
             }
 
             cx.stop_propagation();
@@ -642,7 +609,6 @@ impl Shell {
     }
 
     fn go_to(&mut self, destination: Destination, window: &mut Window, cx: &mut Context<Self>) {
-        self.spend_the_key_down(cx);
         self.overlays
             .update(cx, |overlays, cx| overlays.close(window, cx));
 
@@ -739,13 +705,6 @@ impl Shell {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self
-            .switcher
-            .is_some_and(|open| self.overlays.read(cx).is_showing(open))
-        {
-            self.spend_the_key_down(cx);
-        }
-
         if self.overlays.read(cx).is_open() {
             self.overlays
                 .update(cx, |overlays, cx| overlays.close(window, cx));
@@ -1025,7 +984,7 @@ impl Render for Shell {
             .when(!is_ours(window), |frame| frame.bg(skin.ground))
             .track_focus(&self.root)
             .capture_key_down(cx.listener(Self::watch_for_the_keys))
-            .capture_key_up(cx.listener(Self::let_go_of_a_key))
+            .capture_key_up(|event: &KeyUpEvent, _, cx| pressed::goes_up(&event.keystroke, cx))
             .text_color(skin.text)
             .font_family(SANS)
             .text_size(px(14.0))
@@ -1043,6 +1002,18 @@ impl Render for Shell {
             .on_action(cx.listener(|shell, _: &keys::OpenSwitcher, window, cx| {
                 shell.switch(window, cx);
             }))
+    }
+}
+
+fn drop_a_spent_key(event: &KeystrokeEvent, cx: &mut App) {
+    let keystroke = &event.keystroke;
+
+    if keys::is_the_stop_key(keystroke) || keystroke.is_modifier_key() {
+        return;
+    }
+
+    if pressed::goes_down(keystroke, cx) {
+        cx.stop_propagation();
     }
 }
 

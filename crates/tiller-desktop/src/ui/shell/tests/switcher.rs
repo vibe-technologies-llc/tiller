@@ -1,11 +1,11 @@
 use std::time::Duration;
 
-use gpui::{Entity, Modifiers, TestAppContext, TestBackgroundExecutorExt as _, point, px, size};
+use gpui::{Entity, Modifiers, TestAppContext, point, px, size};
 use serde_json::json;
 use tiller_client::{Destination, FilePath, Page, Switcher};
 
 use super::{
-    Bench,
+    Bench, WELL_AFTER_A_RELEASE,
     assistant::{a_bench_for, on_the_printer},
     dashboard::HOME_X,
     pretend_cameras::{PretendCameras, camera},
@@ -750,15 +750,9 @@ fn an_enter_kept_down_after_choosing_a_row_presses_nothing(cx: &mut TestAppConte
     bench.until_x_is_homed(&server);
 }
 
-const WELL_AFTER_A_RELEASE: Duration = Duration::from_millis(100);
 const AFTER_ANY_REPEAT: Duration = Duration::from_secs(6);
 
 impl Bench {
-    fn waits(&mut self, time: Duration) {
-        self.window.executor().advance_clock(time);
-        self.settle();
-    }
-
     fn chooses_with_an_enter_never_released(&mut self) {
         self.key_down("enter", false);
         self.settle();

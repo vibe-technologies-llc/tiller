@@ -16,6 +16,7 @@ use crate::{
             labelled::named_above,
             slider::Slider,
         },
+        pressed::spend_the_key_down,
         skin::Skin,
     },
 };
@@ -45,6 +46,7 @@ impl DeskView {
         };
         let (dragged, released) = (connection.clone(), connection.clone());
 
+        spend_the_key_down(window, cx);
         window.focus(&back, cx);
         cx.observe_self(Self::pass_on).detach();
 

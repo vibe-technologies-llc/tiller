@@ -10,6 +10,7 @@ use crate::ui::{
         icon::Icon,
         sight::{ScrollsToTheFocus, covers_what_is_below, stays_where_it_is},
     },
+    pressed::spend_the_key_down,
     skin::{Sheet as _, Skin},
 };
 
@@ -142,6 +143,7 @@ impl Overlays {
             scroll: ScrollHandle::new(),
             opened_from,
         });
+        spend_the_key_down(window, cx);
         window.focus(first, cx);
         cx.notify();
     }
@@ -156,6 +158,7 @@ impl Overlays {
             return;
         };
 
+        spend_the_key_down(window, cx);
         self.dialog = self.beneath.take();
 
         if let Some(opener) = closed.opened_from {
