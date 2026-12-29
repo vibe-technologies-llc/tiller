@@ -64,6 +64,7 @@ pub struct Plant {
     pub config_file: Option<PathBuf>,
     pub on_disk: ConfigOnDisk,
     pub longest_extrusion: f64,
+    pub mesh_radius: Option<f64>,
 }
 
 impl Plant {
@@ -96,6 +97,7 @@ impl Default for Plant {
             config_file: None,
             on_disk: ConfigOnDisk::default(),
             longest_extrusion: MAX_EXTRUDE_ONLY_DISTANCE,
+            mesh_radius: None,
         }
     }
 }

@@ -1,6 +1,6 @@
 use tiller_client::{
     Action, BedShape, Flatness, HeightScale, Measuring, MeshBlank, MeshDeed, MeshProfiles,
-    MeshTable, ProbeWay,
+    MeshTable, ProbeWay, Session,
 };
 
 use super::common::{ShownBlank, counted, piece};
@@ -12,6 +12,7 @@ pub struct ShownMesh {
     pub name: Option<String>,
     pub is_old: bool,
     pub columns: Vec<String>,
+    pub first_row: u32,
     pub total_rows: u32,
     pub rows: Vec<ShownMeshRow>,
     pub scale: Vec<String>,
@@ -29,6 +30,15 @@ pub struct ShownMeshRow {
     pub name: String,
     pub heights: Vec<String>,
     pub shades: Vec<Option<u32>>,
+    pub spoken: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+pub struct ShownMeshReading {
+    pub place: String,
+    pub height: String,
+    pub raw: String,
+    pub spoken: String,
 }
 
 #[derive(Clone, Debug, PartialEq, uniffi::Record)]
@@ -70,6 +80,7 @@ impl ShownMesh {
         let table = shape.as_ref().map(MeshTable::of);
         let profiles = MeshProfiles::of(session);
         let total = table.as_ref().map_or(0, |table| table.rows.len());
+        let slice = piece(total, first_row, rows);
 
         let measure = ProbeWay::all_of(session.printer())
             .into_iter()
@@ -89,14 +100,16 @@ impl ShownMesh {
             name: shape.as_ref().map(|shape| shape.name.clone()),
             is_old: shape.as_ref().is_some_and(|shape| shape.is_old),
             columns: table.as_ref().map_or_default(|table| table.columns.clone()),
+            first_row: counted(slice.start),
             total_rows: counted(total),
             rows: table.map_or_default(|table| {
                 table
                     .rows
                     .into_iter()
-                    .skip(piece(total, first_row, rows).start)
-                    .take(piece(total, first_row, rows).len())
+                    .skip(slice.start)
+                    .take(slice.len())
                     .map(|row| ShownMeshRow {
+                        spoken: format!("y {}: {}", row.name, row.heights.join(", ")),
                         name: row.name,
                         heights: row.heights,
                         shades: row
@@ -141,5 +154,23 @@ impl ShownMesh {
                 share: measuring.share,
             }),
         }
+    }
+}
+
+impl ShownMeshReading {
+    pub(crate) fn of(session: &Session, row: u32, column: u32) -> Option<Self> {
+        let shape = BedShape::of(session)?;
+        let row = usize::try_from(row).ok()?;
+        let column = usize::try_from(column).ok()?;
+
+        let from_front = shape.rows().checked_sub(1)?.checked_sub(row)?;
+        let reading = shape.reading([column, from_front])?;
+
+        Some(Self {
+            spoken: reading.in_words(),
+            place: reading.place,
+            height: reading.height,
+            raw: reading.raw,
+        })
     }
 }

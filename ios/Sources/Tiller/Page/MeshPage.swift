@@ -16,7 +16,9 @@ struct MeshPage: View {
 
                 if !mesh.rows.isEmpty {
                     Panel(title: mesh.name ?? "Bed", isOld: mesh.isOld) {
-                        HeatMap(mesh: mesh)
+                        HeatMap(mesh: mesh) { row, column in
+                            line.printer.bedMeshReading(row: row, column: column)
+                        }
                         HeightsLegend(scale: mesh.scale)
                     }
                 }

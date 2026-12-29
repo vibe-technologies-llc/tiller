@@ -24,8 +24,14 @@ pub struct ConfigFile {
 }
 
 impl ConfigFile {
-    pub fn new(gcodes: &Path, saved: &Saved, longest_extrusion: f64, macros: &Macros) -> Self {
-        let mut sections = sections(gcodes, saved.endstops, longest_extrusion);
+    pub fn new(
+        gcodes: &Path,
+        saved: &Saved,
+        longest_extrusion: f64,
+        mesh_radius: Option<f64>,
+        macros: &Macros,
+    ) -> Self {
+        let mut sections = sections(gcodes, saved.endstops, longest_extrusion, mesh_radius);
 
         for (name, options) in macros.sections() {
             sections.insert(name, options);
@@ -94,7 +100,12 @@ pub fn mesh_section(profile: &str) -> String {
     format!("bed_mesh {profile}")
 }
 
-fn sections(gcodes: &Path, endstops: [f64; 3], longest_extrusion: f64) -> Map<String, Value> {
+fn sections(
+    gcodes: &Path,
+    endstops: [f64; 3],
+    longest_extrusion: f64,
+    mesh_radius: Option<f64>,
+) -> Map<String, Value> {
     let sections = json!({
         "printer": {
             "kinematics": "corexy",
@@ -186,10 +197,18 @@ fn sections(gcodes: &Path, endstops: [f64; 3], longest_extrusion: f64) -> Map<St
         }
     });
 
-    match sections {
+    let mut sections = match sections {
         Value::Object(sections) => sections,
         _ => Map::new(),
+    };
+
+    if let Some(radius) = mesh_radius
+        && let Some(Value::Object(bed_mesh)) = sections.get_mut("bed_mesh")
+    {
+        bed_mesh.insert("mesh_radius".to_owned(), json!(radius));
     }
+
+    sections
 }
 
 fn stepper(axis: usize, endstops: [f64; 3]) -> Value {

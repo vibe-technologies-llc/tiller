@@ -30,8 +30,8 @@ use crate::{
     MobileError, Pressed, PrinterAction, PrinterArea, PrinterDownloadWay, PrinterLightsEdit,
     PrinterLightsSubject, PrinterSpan, PrinterTypedLight, PrinterUserForm, ShownArranging,
     ShownCameraSettings, ShownCameras, ShownChannel, ShownChosen, ShownCurves, ShownFiles,
-    ShownFolderChoice, ShownHistory, ShownLights, ShownMachine, ShownMesh, ShownPage,
-    ShownPrintDetails, ShownQueue, ShownReceiverCode, ShownReceiversCard, ShownSettings,
+    ShownFolderChoice, ShownHistory, ShownLights, ShownMachine, ShownMesh, ShownMeshReading,
+    ShownPage, ShownPrintDetails, ShownQueue, ShownReceiverCode, ShownReceiversCard, ShownSettings,
     ShownSignIn, ShownSpoolCard, ShownSpoolChoices, ShownStatistics, ShownTimelapse, ShownTrace,
     ShownUsers, ShownViewerPage, ZoneChange, action::file_path, shown::plot, zone::Zone,
 };
@@ -333,6 +333,11 @@ impl PrinterConnection {
 
     pub fn bed_mesh(&self, first_row: u32, rows: u32) -> ShownMesh {
         self.core.look(|view| ShownMesh::of(view, first_row, rows))
+    }
+
+    pub fn bed_mesh_reading(&self, row: u32, column: u32) -> Option<ShownMeshReading> {
+        self.core
+            .look(|view| ShownMeshReading::of(view.session, row, column))
     }
 
     pub fn view_file(&self, file: Option<String>) -> Result<(), MobileError> {

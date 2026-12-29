@@ -49,7 +49,7 @@ fun MeshPage(line: Line) {
             if (mesh.rows.isNotEmpty()) {
                 item(key = "map") {
                     Panel(mesh.name ?: stringResource(R.string.bed), mesh.isOld) {
-                        HeatMap(mesh, tallest)
+                        HeatMap(mesh, tallest, line.printer::bedMeshReading)
                         HeightsLegend(mesh.scale)
                     }
                 }

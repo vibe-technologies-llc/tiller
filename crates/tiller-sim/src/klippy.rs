@@ -116,8 +116,14 @@ impl Klippy {
         let config = if on_disk.fault.is_some() {
             ConfigFile::unread()
         } else {
-            ConfigFile::new(gcodes, &plant.saved, plant.longest_extrusion, &macros)
-                .without(&on_disk.absent)
+            ConfigFile::new(
+                gcodes,
+                &plant.saved,
+                plant.longest_extrusion,
+                plant.mesh_radius,
+                &macros,
+            )
+            .without(&on_disk.absent)
         };
 
         Self {

@@ -80,7 +80,10 @@ pub use self::{
         ShownSection, ShownService, ShownUpdateRun, ShownUpdates, ShownUpdatesHead,
     },
     macros::{PrinterMacroField, ShownMacro, ShownMacroRun, ShownParameter},
-    mesh::{ShownFlatness, ShownMeasure, ShownMesh, ShownMeshRow, ShownProfile, ShownProgress},
+    mesh::{
+        ShownFlatness, ShownMeasure, ShownMesh, ShownMeshReading, ShownMeshRow, ShownProfile,
+        ShownProgress,
+    },
     movement::{ShownAxis, ShownMovement},
     notice::ShownNotice,
     offered_presets::{ShownOfferedPreset, ShownOfferedPresets},

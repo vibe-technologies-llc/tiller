@@ -1,9 +1,11 @@
 use std::time::Duration;
 
+use tiller_client::BedShape;
 use tiller_mobile::{
     Pressed, PrinterAction, PrinterArea, PrinterConnection, PrinterFileDeed, PrinterFileWork,
     ShownCameraFeed,
 };
+use tiller_protocol::objects::{BED_MESH, BedMesh, BedMeshSettings};
 
 use crate::bench::{Bench, Kind, PATIENCE, Phone};
 
@@ -143,11 +145,17 @@ fn the_bed_is_measured_and_its_mesh_comes_row_by_row() {
     let one = printer.bed_mesh(0, 1);
     let rest = printer.bed_mesh(1, 100);
 
+    assert_eq!(one.first_row, 0);
+    assert_eq!(rest.first_row, 1);
     assert_eq!(one.rows.len(), 1);
     assert_eq!(one.rows.len() + rest.rows.len(), one.total_rows as usize);
     assert!(one.flatness.is_some());
     assert_eq!(one.scale.len(), 3);
     assert_eq!(one.rows[0].shades.len(), one.rows[0].heights.len());
+    assert_eq!(
+        one.rows[0].spoken,
+        format!("y {}: {}", one.rows[0].name, one.rows[0].heights.join(", "))
+    );
     assert!(
         one.rows[0]
             .shades
@@ -155,6 +163,89 @@ fn the_bed_is_measured_and_its_mesh_comes_row_by_row() {
             .all(|shade| shade.is_some_and(|shade| shade < 17))
     );
     assert_ne!(one.profiles.len(), 0);
+}
+
+#[test]
+fn a_drawn_place_on_the_bed_mesh_reads_like_the_shape() {
+    for kind in [
+        Kind::default(),
+        Kind {
+            round_bed: Some(100.0),
+            ..Kind::default()
+        },
+    ] {
+        let bench = Bench::of(kind);
+        let phone = Phone::connected(&bench);
+        let printer = &phone.printer;
+
+        printer.read_bed_mesh();
+        phone.hears_of(PrinterArea::BedMesh);
+
+        let measure = printer.bed_mesh(0, 100).measure.remove(0).button.action;
+
+        assert_eq!(press_and_agree(printer, measure), Pressed::Sent);
+
+        phone.sees_in_time(&bench, "a mesh", |printer| {
+            printer.bed_mesh(0, 1).total_rows > 1
+        });
+
+        let status = bench.klipper.status();
+        let raw_mesh: BedMesh =
+            serde_json::from_value(status.raw(BED_MESH).unwrap().clone()).unwrap();
+        let settings: BedMeshSettings = status.setting(BED_MESH).unwrap_or_default();
+
+        let shape = BedShape::read(&raw_mesh, &settings).unwrap();
+        let total_rows = u32::try_from(shape.rows()).unwrap();
+        let total_columns = u32::try_from(shape.columns()).unwrap();
+        let piece = printer.bed_mesh(2, 2);
+
+        assert_eq!(piece.first_row, 2);
+
+        let mut unprobed = 0;
+
+        for row in 0..shape.rows() {
+            let from_front = shape.rows() - 1 - row;
+
+            for column in 0..shape.columns() {
+                let got = printer
+                    .bed_mesh_reading(u32::try_from(row).unwrap(), u32::try_from(column).unwrap());
+
+                if let Some(expected) = shape.reading([column, from_front]) {
+                    let got = got.unwrap();
+
+                    assert_eq!(got.place, expected.place);
+                    assert_eq!(got.height, expected.height);
+                    assert_eq!(got.raw, expected.raw);
+                    assert_eq!(got.spoken, expected.in_words());
+                } else {
+                    unprobed += 1;
+
+                    assert_eq!(got, None);
+                }
+            }
+        }
+
+        if kind.round_bed.is_some() {
+            assert!(unprobed > 0);
+        } else {
+            assert_eq!(unprobed, 0);
+        }
+
+        assert_eq!(printer.bed_mesh_reading(total_rows, 0), None);
+        assert_eq!(printer.bed_mesh_reading(0, total_columns), None);
+        assert_eq!(printer.bed_mesh_reading(u32::MAX, 0), None);
+        assert_eq!(printer.bed_mesh_reading(0, u32::MAX), None);
+
+        let clear = printer.bed_mesh(0, 1).clear.action;
+
+        assert_eq!(press_and_agree(printer, clear), Pressed::Sent);
+
+        phone.sees_in_time(&bench, "no mesh", |printer| {
+            printer.bed_mesh(0, 1).total_rows == 0
+        });
+
+        assert_eq!(printer.bed_mesh_reading(0, 0), None);
+    }
 }
 
 #[test]

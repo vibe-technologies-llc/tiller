@@ -1,34 +1,96 @@
 import SwiftUI
 import TillerMobile
+import TillerPhone
 
 struct HeatMap: View {
-    private static let tallest: CGFloat = 420
+    private static let tallest: Double = 420
+    private static let outline: CGFloat = 3
+    private static let slideSlop: CGFloat = 6
 
     let mesh: ShownMesh
+    let readingAt: (UInt32, UInt32) -> ShownMeshReading?
 
     @State private var width: CGFloat = 0
+    @State private var pointed: MeshCell?
+    @State private var isSliding: Bool?
     @Environment(\.paint) private var paint
 
     var body: some View {
-        let cells = MeshRoom(width: width, mesh: mesh, tallest: Self.tallest)
+        let cells = MeshRoom(
+            width: Double(width),
+            columns: mesh.columns.count,
+            rows: mesh.rows.count,
+            tallest: Self.tallest
+        )
+        let reading = pointed.flatMap { readingAt(mesh.firstRow + UInt32($0.row), UInt32($0.column)) }
+        let identity = MeshIdentity(
+            name: mesh.name,
+            firstRow: mesh.firstRow,
+            columns: mesh.columns,
+            rows: mesh.rows
+        )
 
-        Color.clear
-            .frame(height: cells.height)
-            .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
-            .overlay {
-                Canvas { canvas, _ in
-                    draw(on: canvas, cells)
-                }
-                .accessibilityChildren {
-                    ForEach(mesh.rows.indices, id: \.self) { index in
-                        let row = mesh.rows[index]
+        VStack(alignment: .leading, spacing: 6) {
+            Color.clear
+                .frame(height: cells.height)
+                .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
+                .overlay {
+                    Canvas { canvas, _ in
+                        draw(on: canvas, cells)
+                    }
+                    .onTapGesture { location in
+                        let cell = probed(at: location, cells: cells)
 
-                        Text("y \(row.name): \(row.heights.joined(separator: ", "))")
+                        pointed = cell == pointed ? nil : cell
+                    }
+                    .simultaneousGesture(
+                        DragGesture(minimumDistance: 10)
+                            .onChanged { value in
+                                if isSliding == nil {
+                                    let across = abs(value.translation.width)
+                                    let down = abs(value.translation.height)
+
+                                    if across >= Self.slideSlop || down >= Self.slideSlop {
+                                        isSliding = across > down
+                                    }
+                                }
+
+                                if isSliding == true {
+                                    pointed = probed(at: value.location, cells: cells)
+                                }
+                            }
+                            .onEnded { _ in
+                                isSliding = nil
+                            }
+                    )
+                    .accessibilityChildren {
+                        ForEach(mesh.rows.indices, id: \.self) { index in
+                            Text(mesh.rows[index].spoken)
+                        }
                     }
                 }
-            }
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel(mesh.flatness?.headline ?? "Heights of the bed")
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(mesh.flatness?.headline ?? "Heights of the bed")
+
+            Text(reading?.spoken ?? " ")
+                .font(.smallFigures)
+                .foregroundStyle(paint.text)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityHidden(reading == nil)
+        }
+        .onChange(of: identity) {
+            pointed = nil
+        }
+    }
+
+    private func probed(at location: CGPoint, cells: MeshRoom) -> MeshCell? {
+        guard let cell = cells.cellUnder(x: Double(location.x), y: Double(location.y)) else {
+            return nil
+        }
+
+        let hasReading = readingAt(mesh.firstRow + UInt32(cell.row), UInt32(cell.column)) != nil
+
+        return hasReading ? cell : nil
     }
 
     private func draw(on canvas: GraphicsContext, _ cells: MeshRoom) {
@@ -51,6 +113,21 @@ struct HeatMap: View {
             }
         }
 
+        if let pointed,
+            mesh.rows.indices.contains(pointed.row),
+            mesh.rows[pointed.row].shades.indices.contains(pointed.column),
+            mesh.rows[pointed.row].shades[pointed.column] != nil
+        {
+            let inset = Self.outline / 2
+            let cell = cells.cell(across: pointed.column, down: pointed.row).insetBy(dx: inset, dy: inset)
+
+            canvas.stroke(
+                Path(roundedRect: cell, cornerRadius: 3),
+                with: .color(paint.accent),
+                lineWidth: Self.outline
+            )
+        }
+
         var free = -CGFloat.infinity
 
         for (across, name) in mesh.columns.enumerated() {
@@ -70,40 +147,28 @@ struct HeatMap: View {
     }
 }
 
-private struct MeshRoom {
-    private static let beside: CGFloat = 40
-    private static let under: CGFloat = 18
-    private static let gap: CGFloat = 2
+private struct MeshIdentity: Equatable {
+    let name: String?
+    let firstRow: UInt32
+    let columns: [String]
+    let rows: [ShownMeshRow]
+}
 
-    let width: CGFloat
-    let cellWidth: CGFloat
-    let cellHeight: CGFloat
-    let height: CGFloat
-
-    init(width: CGFloat, mesh: ShownMesh, tallest: CGFloat) {
-        let columns = CGFloat(max(mesh.columns.count, 1))
-        let rows = CGFloat(max(mesh.rows.count, 1))
-
-        self.width = width
-        cellWidth = max((width - Self.beside) / columns, 0)
-        cellHeight = min(cellWidth, tallest / rows)
-        height = cellHeight * rows + Self.under
-    }
-
+private extension MeshRoom {
     func cell(across: Int, down: Int) -> CGRect {
         CGRect(
-            x: Self.beside + CGFloat(across) * cellWidth,
-            y: CGFloat(down) * cellHeight,
+            x: left(across: across),
+            y: top(down: down),
             width: max(cellWidth - Self.gap, 0),
             height: max(cellHeight - Self.gap, 0)
         )
     }
 
     func besideRow(_ down: Int) -> CGPoint {
-        CGPoint(x: Self.beside - 4, y: (CGFloat(down) + 0.5) * cellHeight)
+        CGPoint(x: Self.beside - 4, y: (Double(down) + 0.5) * cellHeight)
     }
 
     func underColumn(_ across: Int) -> CGPoint {
-        CGPoint(x: Self.beside + (CGFloat(across) + 0.5) * cellWidth, y: height - Self.under + 2)
+        CGPoint(x: Self.beside + (Double(across) + 0.5) * cellWidth, y: height - Self.under + 2)
     }
 }

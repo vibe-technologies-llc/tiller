@@ -63,6 +63,7 @@ pub struct Kind {
     pub services_at: Option<SocketAddr>,
     pub ffmpeg: Option<Ffmpeg>,
     pub longest_extrusion: Option<f64>,
+    pub round_bed: Option<f64>,
     pub cloudflare_host: Option<&'static str>,
 }
 
@@ -155,8 +156,15 @@ impl Bench {
             let klipper =
                 Simulator::start(home.path().join(KLIPPY), gcodes, Arrival::Ready).unwrap();
 
-            if let Some(longest) = kind.longest_extrusion {
-                klipper.allow_extrusions_of(longest).unwrap();
+            if kind.longest_extrusion.is_some() || kind.round_bed.is_some() {
+                if let Some(longest) = kind.longest_extrusion {
+                    klipper.allow_extrusions_of(longest).unwrap();
+                }
+
+                if let Some(radius) = kind.round_bed {
+                    klipper.round_the_bed(radius).unwrap();
+                }
+
                 klipper.vanish().unwrap();
                 klipper.come_back(Arrival::Ready).unwrap();
             }

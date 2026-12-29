@@ -150,6 +150,10 @@ impl Simulator {
         self.act(|printer| printer.allow_extrusions_of(millimetres))
     }
 
+    pub fn round_the_bed(&self, radius: f64) -> Result<(), SimError> {
+        self.act(|printer| printer.round_the_bed(radius))
+    }
+
     pub fn dent_the_bed(&self, at: [f64; 2], depth: f64) -> Result<(), SimError> {
         self.act(|printer| printer.dent_the_bed(Dent { at, depth }))
     }

@@ -228,6 +228,10 @@ impl SimulatedPrinter {
         self.plant.longest_extrusion = millimetres;
     }
 
+    pub fn round_the_bed(&mut self, radius: f64) {
+        self.plant.mesh_radius = Some(radius);
+    }
+
     pub fn dent_the_bed(&mut self, dent: Dent) {
         self.plant.dent = Some(dent);
 
