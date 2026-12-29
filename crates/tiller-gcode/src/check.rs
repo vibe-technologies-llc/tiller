@@ -33,4 +33,4 @@ pub use self::{
     report::{Looked, Report, TriedOut},
 };
 
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;

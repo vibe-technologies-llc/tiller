@@ -58,6 +58,8 @@ keeps nothing and sends nothing. `check_file` takes a reader, `Checker` takes pi
   filament is counted stays unknown until `M82` or `M83`.
 - **An instruction a macro replaces is checked as Klipper's, as `Possible`**, then its macro's reach is forgotten.
 - **The last line of a file has to end with a line break**, or Klipper never carries it out. It is not in the dry run either.
+- **Cartographer and legacy Scanner commands** that move or probe are in `LOWERS_THE_HEAD` (and single-place ones in `AT_ONE_PLACE`),
+  and `CARTOGRAPHER_TEMPERATURE_CALIBRATE` also forgets heat. Missing `[cartographer]` or `[scanner]` reports `MissingSection`.
 - **Heat left on is worth a look**, since Klipper turns it off when idle. Where that takes over two hours it can do harm.
 - **A travel scrapes the bed below 0.05 mm**, not at the height of a first layer: every slicer travels there.
 - **Running into the print is always `Possible`**: the grid is coarse, and nothing is known about the shape of the head.

@@ -134,3 +134,23 @@ fn a_tool_is_known_by_any_number_a_printer_may_have() {
     assert_eq!(REFERENCE.known("t12").unwrap().name, "T");
     assert_eq!(REFERENCE.known("T1000"), None);
 }
+
+#[test]
+fn cartographer_and_scanner_commands_are_explained_with_their_sections() {
+    let modern = REFERENCE
+        .explain(b"CARTOGRAPHER_TOUCH_HOME", LineState::FILE, 0)
+        .unwrap();
+    let legacy = REFERENCE
+        .explain(b"PROBE_SWITCH MODE=scan", LineState::FILE, 0)
+        .unwrap();
+    let shared = REFERENCE
+        .explain(b"CARTOGRAPHER_QUERY FIELD=all", LineState::FILE, 0)
+        .unwrap();
+
+    assert!(modern.is_known);
+    assert_eq!(modern.needs.as_deref(), Some("[cartographer]"));
+    assert!(legacy.is_known);
+    assert_eq!(legacy.needs.as_deref(), Some("[scanner]"));
+    assert!(shared.is_known);
+    assert_eq!(shared.needs.as_deref(), Some("[cartographer] or [scanner]"));
+}

@@ -25,7 +25,15 @@ const LONG_ENOUGH_TO_KNOCK: f64 = 2.0;
 const LESS_THAN_THIS_IS_NO_PRINT: f64 = 2.0;
 const HIGHER_THAN_A_LAYER: f64 = 1.0;
 
-const AT_ONE_PLACE: [&str; 2] = ["PROBE", "PROBE_ACCURACY"];
+const AT_ONE_PLACE: [&str; 7] = [
+    "CARTOGRAPHER_ESTIMATE_BACKLASH",
+    "CARTOGRAPHER_SCAN_ACCURACY",
+    "CARTOGRAPHER_SCAN_PROBE",
+    "CARTOGRAPHER_TOUCH_ACCURACY",
+    "CARTOGRAPHER_TOUCH_PROBE",
+    "PROBE",
+    "PROBE_ACCURACY",
+];
 
 impl DryRun<'_> {
     pub fn go_straight(&mut self, given: &Given<'_>, notes: &mut Notes) {

@@ -154,6 +154,10 @@ impl Simulator {
         self.act(|printer| printer.round_the_bed(radius))
     }
 
+    pub fn with_cartographer(&self) -> Result<(), SimError> {
+        self.act(SimulatedPrinter::with_cartographer)
+    }
+
     pub fn dent_the_bed(&self, at: [f64; 2], depth: f64) -> Result<(), SimError> {
         self.act(|printer| printer.dent_the_bed(Dent { at, depth }))
     }

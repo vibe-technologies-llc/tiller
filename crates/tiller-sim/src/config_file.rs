@@ -8,7 +8,7 @@ use crate::{
     led::{CHAIN_COUNT, LED_OBJECT},
     macros::Macros,
     mesh::{ADAPTIVE_MARGIN, MESH_MAXIMUM, MESH_MINIMUM, POINTS_BETWEEN_PROBES, PROBES_PER_AXIS},
-    plant::Saved,
+    plant::{Saved, SimProbe},
     toolhead::{
         AXIS_MAXIMUM, AXIS_MINIMUM, HOMING_SPEEDS, MAX_ACCEL, MAX_EXTRUDE_ONLY_VELOCITY,
         MAX_VELOCITY, MAX_Z_VELOCITY, MINIMUM_CRUISE_RATIO, PRESSURE_ADVANCE, SMOOTH_TIME,
@@ -29,9 +29,22 @@ impl ConfigFile {
         saved: &Saved,
         longest_extrusion: f64,
         mesh_radius: Option<f64>,
+        probe: SimProbe,
         macros: &Macros,
     ) -> Self {
         let mut sections = sections(gcodes, saved.endstops, longest_extrusion, mesh_radius);
+
+        if probe == SimProbe::Cartographer {
+            sections.remove("probe");
+            sections.insert(
+                "cartographer".to_owned(),
+                json!({
+                    "mcu": "cartographer",
+                    "x_offset": 0.0,
+                    "y_offset": 21.1,
+                }),
+            );
+        }
 
         for (name, options) in macros.sections() {
             sections.insert(name, options);

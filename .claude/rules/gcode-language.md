@@ -62,7 +62,7 @@ printer's macros and the state come from the caller. Everything hangs on one `Re
 - **Every word is ours.** Klipper's documentation is GPL and is not copied. `tests/language/documented.txt` holds only the names
   its reference documents, and a new Klipper's names go there first.
 - **An entry is a line of a table**: a summary and an example always, then details, parameters, `needs` (the section of the
-  configuration), `effect` and `words`. The example must be explained without anything unknown.
+  configuration, with `or_needs` where either of two sections provides it, such as `[cartographer]` or `[scanner]`), `effect` and `words`. The example must be explained without anything unknown.
 - **`effect` is a small template**: `|` between alternatives, of which the first that can be filled is taken; `NAME?` or
   `NAME=x?` for when it holds; `{NAME}` a value it needs; `[...]` a part left out without its value; a leading `+` for one that
   needs one of those parts. What the file gives comes before defaults.

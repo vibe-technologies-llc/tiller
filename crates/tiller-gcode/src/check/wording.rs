@@ -142,7 +142,8 @@ impl Problem {
             }
 
             Self::MissingSection { section, .. } => format!(
-                "Klipper only knows it with [{section}] in the printer's configuration. Without that it leaves the line out and goes on."
+                "Klipper only knows it with {} in the printer's configuration. Without that it leaves the line out and goes on.",
+                sections_in_words(section)
             ),
 
             Self::CommentWithHash => "In a file only a semicolon begins a comment. Klipper takes this for an instruction it does not know.".to_owned(),
@@ -311,4 +312,12 @@ impl ConfigProblem {
             }
         }
     }
+}
+
+fn sections_in_words(section: &str) -> String {
+    section
+        .split('|')
+        .map(|name| format!("[{name}]"))
+        .collect::<Vec<_>>()
+        .join(" or ")
 }

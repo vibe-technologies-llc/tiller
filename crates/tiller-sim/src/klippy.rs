@@ -121,6 +121,7 @@ impl Klippy {
                 &plant.saved,
                 plant.longest_extrusion,
                 plant.mesh_radius,
+                plant.probe,
                 &macros,
             )
             .without(&on_disk.absent)

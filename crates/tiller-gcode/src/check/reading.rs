@@ -109,7 +109,7 @@ impl<'a> Reader<'a> {
                 notes.add(
                     Problem::MissingSection {
                         name: known.name.to_owned(),
-                        section: section.to_owned(),
+                        section,
                     },
                     Certainty::Certain,
                     given.statement.name.clone(),
@@ -124,16 +124,26 @@ impl<'a> Reader<'a> {
         known_and_there(given, known, notes)
     }
 
-    fn missing_section(
-        &self,
-        given: &Given<'_>,
-        known: &'static Instruction,
-    ) -> Option<&'static str> {
-        if self.printer.surely_lacks(&given.name) && !known.needs.is_empty() {
-            return Some(known.needs);
+    fn missing_section(&self, given: &Given<'_>, known: &'static Instruction) -> Option<String> {
+        if self.printer.surely_lacks(&given.name)
+            && let Some(section) = known.needs_key()
+        {
+            return Some(section);
         }
 
         let limits = self.printer.limits()?;
+
+        if known
+            .needed_sections()
+            .any(|section| matches!(section, "cartographer" | "scanner"))
+        {
+            let is_there = known
+                .needed_sections()
+                .any(|section| limits.has_section(section));
+
+            return (!is_there).then(|| known.needs_key().unwrap_or_default());
+        }
+
         let section = section_that_must_be_there(known.name)?;
 
         let is_there = if section == "force_move" {
@@ -142,7 +152,7 @@ impl<'a> Reader<'a> {
             limits.has_section(section)
         };
 
-        (!is_there).then_some(section)
+        (!is_there).then(|| section.to_owned())
     }
 
     fn foreign(

@@ -637,3 +637,15 @@ fn a_thousand_of_the_same_is_one_with_the_first_place_and_the_worst_of_them() {
     );
     assert_eq!(found.problem.title(), "X 300 mm is out of reach");
 }
+
+#[test]
+fn cartographer_probing_commands_check_homing_like_their_kin() {
+    let cartographer = with("cartographer", json!({}));
+
+    let unhomed = check_on(&cartographer, "CARTOGRAPHER_TOUCH_HOME\n");
+    let homed = check_on(&cartographer, "G28\nCARTOGRAPHER_TOUCH_HOME\n");
+
+    assert_eq!(all_told(&unhomed), ["1 ends? x1 Z moves before homing"]);
+
+    assert_nothing_found(&homed);
+}

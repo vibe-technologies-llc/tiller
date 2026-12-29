@@ -219,3 +219,31 @@ fn what_slicers_always_write_and_klipper_can_do_without_is_not_told() {
 
     assert_nothing_found(&check(gcode));
 }
+
+#[test]
+fn cartographer_and_scanner_commands_need_their_section() {
+    let cartographer = with("cartographer", serde_json::json!({}));
+    let scanner = with("scanner", serde_json::json!({}));
+
+    assert_nothing_found(&check_on(
+        &cartographer,
+        "G28\nCARTOGRAPHER_TOUCH_HOME\nCARTOGRAPHER_QUERY FIELD=scan\n",
+    ));
+    assert_nothing_found(&check_on(
+        &scanner,
+        "PROBE_SWITCH MODE=scan\nCARTOGRAPHER_MODEL_SELECT NAME=default\nCARTOGRAPHER_QUERY\n",
+    ));
+
+    assert_eq!(
+        all_told(&check("G28\nCARTOGRAPHER_TOUCH_HOME\n")),
+        ["2 look x1 CARTOGRAPHER_TOUCH_HOME is not set up on this printer"]
+    );
+    assert_eq!(
+        all_told(&check("PROBE_SWITCH MODE=scan\n")),
+        ["1 look x1 PROBE_SWITCH is not set up on this printer"]
+    );
+    assert_eq!(
+        all_told(&check("CARTOGRAPHER_QUERY\n")),
+        ["1 look x1 CARTOGRAPHER_QUERY is not set up on this printer"]
+    );
+}

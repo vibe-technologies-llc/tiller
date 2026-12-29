@@ -23,12 +23,12 @@ pub struct Measuring {
 }
 
 impl Measurement {
-    pub fn asked_for(call: CallId) -> Self {
+    pub fn asked_for(call: CallId, is_a_scan: bool) -> Self {
         Self {
             call,
             points: 0,
             last: None,
-            is_a_scan: false,
+            is_a_scan,
         }
     }
 
@@ -63,7 +63,7 @@ impl Measuring {
     pub fn refusal(session: &Session) -> Option<String> {
         let measure = Action::Mesh(MeshDeed::Measure {
             profile: MeshDeed::USUAL_PROFILE.to_owned(),
-            way: ProbeWay::Usual,
+            way: ProbeWay::usual_of(session.printer()),
         });
 
         session.offer(&measure).reason().map(ToString::to_string)
@@ -124,7 +124,7 @@ mod tests {
 
     #[test]
     fn a_point_probed_several_times_is_counted_once() {
-        let mut measurement = Measurement::asked_for(CallId(7));
+        let mut measurement = Measurement::asked_for(CallId(7), false);
 
         let told = [
             "// probe: at 15.000,15.000 bed will contact at z=0.101000",

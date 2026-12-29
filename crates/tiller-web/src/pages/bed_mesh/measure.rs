@@ -23,10 +23,20 @@ pub fn MeasureCard() -> impl IntoView {
     let refusal = link.follow(Feed::Printer, Measuring::refusal);
     let profile = RwSignal::new(MeshDeed::USUAL_PROFILE.to_owned());
     let way = RwSignal::new(ProbeWay::Usual);
+    let chosen_way = Memo::new(move |_| {
+        let ways = ways.get();
+        let current = way.get();
+
+        if ways.contains(&current) {
+            current
+        } else {
+            ways.first().copied().unwrap_or_default()
+        }
+    });
 
     let deed = Memo::new(move |_| MeshDeed::Measure {
         profile: profile.get(),
-        way: way.get(),
+        way: chosen_way.get(),
     });
     let action = Signal::derive(move || Action::Mesh(deed.get()));
     let problem = Signal::derive(move || deed.read().problem_with_the_name());

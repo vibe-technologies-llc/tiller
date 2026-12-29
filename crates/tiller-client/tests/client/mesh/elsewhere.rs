@@ -532,6 +532,109 @@ fn a_fast_scan_pressed_here_stays_one_until_its_answer() {
 }
 
 #[test]
+fn cartographer_and_scanner_progress_matches_what_each_plugin_prints() {
+    let with_section = |section: &str, is_round: bool| {
+        let mut status = printer("standby");
+
+        status["bed_mesh"] = cleared();
+        status["configfile"]["settings"]
+            .as_object_mut()
+            .unwrap()
+            .remove("probe");
+        status["configfile"]["settings"][section] = json!({"x_offset": 0.0, "y_offset": 0.0});
+
+        if is_round {
+            status["configfile"]["settings"]["bed_mesh"] = json!({
+                "mesh_radius": 100.0,
+                "mesh_origin": [0.0, 0.0],
+                "round_probe_count": 5
+            });
+        }
+
+        Bench::live(status)
+    };
+
+    let mut cartographer = with_section("cartographer", false);
+
+    let (id, _) = cartographer.press(MeshDeed::Measure {
+        profile: "default".to_owned(),
+        way: ProbeWay::Scan,
+    });
+    let measuring = Measuring::of(&cartographer.session).unwrap();
+
+    assert_eq!(
+        measuring.words,
+        "The probe goes over the whole area without a stop"
+    );
+    assert_eq!(measuring.share, None);
+
+    cartographer.answer(&id, &json!("ok"));
+
+    assert_eq!(cartographer.words(), None);
+
+    let mut cartographer_elsewhere = with_section("cartographer", false);
+
+    cartographer_elsewhere.says("Interpolating 2 faulty points");
+
+    assert_eq!(cartographer_elsewhere.words(), None);
+
+    cartographer_elsewhere
+        .says("// TILLER_MESH: probing around the part, from 40.0,40.0 to 120.0,120.0");
+
+    assert_eq!(
+        cartographer_elsewhere.words().unwrap(),
+        "The probe goes over the whole area without a stop"
+    );
+
+    cartographer_elsewhere.report(&json!({"bed_mesh": loaded("tiller_part", LOW_FRONT_LEFT)}));
+
+    assert_eq!(cartographer_elsewhere.words(), None);
+
+    let mut scanner = with_section("scanner", false);
+
+    scanner.says("// Sampled 420 total points over 1 runs");
+    scanner.says("// Samples binned in 25 clusters");
+    scanner.says("// Mesh calibration complete");
+
+    assert_eq!(scanner.words(), None);
+
+    scanner.says("// TILLER_MESH: probing around the part, from 40.0,40.0 to 120.0,120.0");
+
+    assert_eq!(
+        scanner.words().unwrap(),
+        "The probe goes over the whole area without a stop"
+    );
+
+    scanner.says("// Sampled 420 total points over 1 runs");
+    scanner.says("// Samples binned in 25 clusters");
+    scanner.says("// Mesh calibration complete");
+    scanner.waits(Duration::from_secs(2));
+
+    assert_eq!(scanner.words(), None);
+
+    let mut round_scanner = with_section("scanner", true);
+
+    let (id, _) = round_scanner.press(MeshDeed::Measure {
+        profile: "default".to_owned(),
+        way: ProbeWay::Usual,
+    });
+
+    round_scanner
+        .says("// probe at 0.000,-100.000,2.000 is z=0.100000  - SKIPPED - result not added");
+
+    assert_eq!(round_scanner.words().unwrap(), "Getting to the first point");
+
+    round_scanner.says("// probe at 0.000,-100.000,2.000 is z=0.100000 ");
+    round_scanner.says("// probe at -50.000,-50.000,2.000 is z=0.101000 ");
+
+    assert_eq!(round_scanner.words().unwrap(), "2 of 13 points");
+
+    round_scanner.answer(&id, &json!("ok"));
+
+    assert_eq!(round_scanner.words(), None);
+}
+
+#[test]
 fn an_app_opened_in_the_middle_reads_the_points_it_missed() {
     let mut status = printer("printing");
 

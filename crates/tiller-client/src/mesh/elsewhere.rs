@@ -6,7 +6,10 @@ use tiller_protocol::{
     objects::{BED_MESH, BedMeshSettings, CONFIGFILE, Place},
 };
 
-use super::contact::{Contact, is_the_same_place, moved};
+use super::{
+    Probe,
+    contact::{Contact, is_the_same_place, moved},
+};
 use crate::Printer;
 
 const LONGEST_BETWEEN_POINTS: Duration = Duration::from_mins(1);
@@ -25,7 +28,11 @@ const PROBES_ANOTHER_AREA: [&str; 3] = [
     "// Generating new points",
     "// TILLER_MESH: probing around the part",
 ];
-const IS_COMPLETE: &str = "// Mesh Bed Leveling Complete";
+const TILLER_MESH_BEGINS: &str = "// TILLER_MESH: probing ";
+const IS_COMPLETE: [&str; 2] = [
+    "// Mesh Bed Leveling Complete",
+    "// Mesh calibration complete",
+];
 const KLIPPER_CHANGED: &str = "// Klipper state: ";
 
 const PROBE_LISTED_POINTS: [&str; 4] = ["z_tilt", "z_tilt_ng", "quad_gantry_level", "bed_tilt"];
@@ -136,13 +143,13 @@ impl Elsewhere {
             self.heard_at = at;
             self.touched(contact, printer)
         } else {
-            self.told(at, line)
+            self.told(at, line, printer)
         };
 
         was_given_up || is_news
     }
 
-    fn told(&mut self, at: Duration, line: &str) -> bool {
+    fn told(&mut self, at: Duration, line: &str, printer: &Printer) -> bool {
         let begins_with_one_of =
             |beginnings: &[&str]| beginnings.iter().any(|begins| line.starts_with(begins));
 
@@ -150,7 +157,7 @@ impl Elsewhere {
             return self.turns_into(Run::begun(true));
         }
 
-        if line.starts_with(IS_COMPLETE) {
+        if begins_with_one_of(&IS_COMPLETE) {
             self.heard_at = at;
             return self.turns_into(self.sight().map_or_else(|| Run::begun(true), Run::Complete));
         }
@@ -159,7 +166,9 @@ impl Elsewhere {
             return false;
         }
 
-        if begins_a_scan(line) {
+        if begins_a_scan(line)
+            || (line.starts_with(TILLER_MESH_BEGINS) && Probe::of(printer).scans_by_default())
+        {
             self.heard_at = at;
             return self.turns_into(Run::Scanning);
         }

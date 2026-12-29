@@ -32,11 +32,24 @@ const MOST_MOTORS_REMEMBERED: usize = 16;
 const NAMES_OF_A_HOTENDS_FAN: [&str; 5] =
     ["HOTEND", "HOT_END", "HEATSINK", "HEAT_SINK", "HEATBREAK"];
 
-const LOWERS_THE_HEAD: [&str; 14] = [
+const LOWERS_THE_HEAD: [&str; 27] = [
     "AXIS_TWIST_COMPENSATION_CALIBRATE",
     "BED_MESH_CALIBRATE",
     "BED_SCREWS_ADJUST",
     "BED_TILT_CALIBRATE",
+    "CARTOGRAPHER_AXIS_TWIST_COMPENSATION",
+    "CARTOGRAPHER_CALIBRATE",
+    "CARTOGRAPHER_ESTIMATE_BACKLASH",
+    "CARTOGRAPHER_SCAN_ACCURACY",
+    "CARTOGRAPHER_SCAN_CALIBRATE",
+    "CARTOGRAPHER_SCAN_PROBE",
+    "CARTOGRAPHER_TEMPERATURE_CALIBRATE",
+    "CARTOGRAPHER_THRESHOLD_SCAN",
+    "CARTOGRAPHER_TOUCH",
+    "CARTOGRAPHER_TOUCH_ACCURACY",
+    "CARTOGRAPHER_TOUCH_CALIBRATE",
+    "CARTOGRAPHER_TOUCH_HOME",
+    "CARTOGRAPHER_TOUCH_PROBE",
     "DELTA_CALIBRATE",
     "PROBE",
     "PROBE_ACCURACY",
@@ -285,6 +298,10 @@ impl<'a> DryRun<'a> {
 
             name if LOWERS_THE_HEAD.contains(&name) => {
                 self.lower_the_head(known.name, given, notes);
+
+                if name == "CARTOGRAPHER_TEMPERATURE_CALIBRATE" {
+                    self.heat.forget();
+                }
             }
 
             name => self.anything_else(Reach::of_klippers(name, known.family)),

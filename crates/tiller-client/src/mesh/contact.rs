@@ -2,6 +2,7 @@ use tiller_protocol::objects::Place;
 
 const OF_THE_PROBE: &str = "// probe: at ";
 const OF_THE_NOZZLE: &str = "// probe at ";
+const SKIPPED: &str = "SKIPPED";
 const SAME_PLACE: f64 = 0.25;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -12,13 +13,28 @@ pub enum Contact {
 
 impl Contact {
     pub fn told_in(line: &str) -> Option<Self> {
+        if line.contains(SKIPPED) {
+            return None;
+        }
+
         let (told, rest): (fn(Place) -> Self, _) = match line.strip_prefix(OF_THE_PROBE) {
             Some(rest) => (Self::Probe, rest),
             None => (Self::Nozzle, line.strip_prefix(OF_THE_NOZZLE)?),
         };
-        let (x, y) = rest.split_whitespace().next()?.split_once(',')?;
+        let mut coordinates = rest.split_whitespace().next()?.split(',');
 
-        let place = [x.parse().ok()?, y.parse().ok()?];
+        let x = coordinates.next()?.parse::<f64>().ok()?;
+        let y = coordinates.next()?.parse::<f64>().ok()?;
+        let z = coordinates.next().map(|z| z.parse::<f64>().ok());
+
+        if coordinates.next().is_some()
+            || matches!(z, Some(None))
+            || matches!(z, Some(Some(value)) if !value.is_finite())
+        {
+            return None;
+        }
+
+        let place = [x, y];
 
         place
             .iter()
@@ -57,6 +73,8 @@ mod tests {
         let told = [
             "// probe: at 15.000,-20.500 bed will contact at z=0.101000",
             "// probe at 66.000,15.000 is z=0.100000",
+            "// probe at 66.000,15.000,2.000 is z=0.100000 ",
+            "// probe at 66.000,15.000,2.000 is z=0.100000  - SKIPPED - result not added",
             "// probe: open",
             "// probe: at nan,1.0 bed will contact at z=0.1",
             "// Result: at 15.000,20.000 estimate contact at z=0.1",
@@ -68,6 +86,8 @@ mod tests {
             [
                 Some(Contact::Probe([15.0, -20.5])),
                 Some(Contact::Nozzle([66.0, 15.0])),
+                Some(Contact::Nozzle([66.0, 15.0])),
+                None,
                 None,
                 None,
                 None

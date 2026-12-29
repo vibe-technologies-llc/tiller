@@ -50,6 +50,13 @@ pub struct Saved {
     pub endstops: [f64; 3],
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SimProbe {
+    #[default]
+    Ordinary,
+    Cartographer,
+}
+
 #[derive(Clone, Debug)]
 pub struct Plant {
     pub extruder: f64,
@@ -65,6 +72,7 @@ pub struct Plant {
     pub on_disk: ConfigOnDisk,
     pub longest_extrusion: f64,
     pub mesh_radius: Option<f64>,
+    pub probe: SimProbe,
 }
 
 impl Plant {
@@ -98,6 +106,7 @@ impl Default for Plant {
             on_disk: ConfigOnDisk::default(),
             longest_extrusion: MAX_EXTRUDE_ONLY_DISTANCE,
             mesh_radius: None,
+            probe: SimProbe::Ordinary,
         }
     }
 }

@@ -101,7 +101,8 @@ files.
   alone, and for an offset, neither of which `ADAPTIVE` knows, and for every round mesh, where it ignores `mesh_origin`.
 - **What would make Klipper refuse or fall over is answered with the whole mesh**, since a failed calibration has already
   cleared the old one: an outline that is missing or no number, points under 1 mm apart, a circle that does not
-  fit, an area inside a faulty region. Under 10 mm a part is given more margin.
+  fit, an area inside a faulty region, or a round mesh on `[cartographer]`, whose scan command ignores `MESH_RADIUS`,
+  `MESH_ORIGIN` and `ROUND_PROBE_COUNT`. Under 10 mm a part is given more margin.
 - **A round mesh is spaced in half millimetres.** Klipper adds up the rows in floating point, and drops the last one, then
   fails after probing, when rounding puts it outside the radius.
 - **What `tillerd` writes**: the keys of `[purge]` are the names of the variables, one to one, and tests hold the

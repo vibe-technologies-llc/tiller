@@ -926,7 +926,9 @@ impl Session {
 
     fn note_the_measurement(&mut self, action: &Action, ticket: &Ticket<Acknowledged>) {
         if matches!(action, Action::Mesh(deed) if deed.measures()) {
-            self.measurement = Some(Measurement::asked_for(ticket.id()));
+            let is_a_scan = crate::mesh::Probe::of(&self.printer).scans_by_default();
+
+            self.measurement = Some(Measurement::asked_for(ticket.id(), is_a_scan));
             self.changes.note(Topic::Mesh);
         }
     }

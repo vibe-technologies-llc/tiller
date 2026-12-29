@@ -38,7 +38,11 @@ impl MeasureCard {
             field.set_text(MeshDeed::USUAL_PROFILE.to_owned(), cx);
             field
         });
-        let deed = deed(MeshDeed::USUAL_PROFILE, ProbeWay::Usual);
+        let ways = Watch::new(connection, Feed::Printer, cx, |session| {
+            ProbeWay::all_of(session.printer())
+        });
+        let way = ways.get().first().copied().unwrap_or_default();
+        let deed = deed(MeshDeed::USUAL_PROFILE, way);
 
         Self {
             _typing: cx.subscribe_in(&profile, window, |card, _, event, window, cx| match event {
@@ -52,10 +56,8 @@ impl MeasureCard {
                 TextFieldEvent::Left => {}
             }),
             profile,
-            way: ProbeWay::Usual,
-            ways: Watch::new(connection, Feed::Printer, cx, |session| {
-                ProbeWay::all_of(session.printer())
-            }),
+            way,
+            ways,
             refusal: Watch::new(connection, Feed::Printer, cx, |session| {
                 Measuring::refusal(session).map(Into::into)
             }),
@@ -91,6 +93,18 @@ impl Render for MeasureCard {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let skin = Skin::of(cx);
         let ways = self.ways.get().clone();
+
+        if let Some(&usual) = ways.first()
+            && !ways.contains(&self.way)
+        {
+            self.way = usual;
+
+            let action = Action::Mesh(self.deed(cx));
+            let label = action.label();
+
+            self.measure
+                .update(cx, |measure, cx| measure.turn_into(action, &label, cx));
+        }
 
         let choice = (ways.len() > 1).then(|| {
             let card = cx.entity();

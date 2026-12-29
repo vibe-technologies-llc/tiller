@@ -9,6 +9,7 @@ mod flatness;
 mod heights;
 mod measuring;
 mod misfit;
+mod probe;
 mod profiles;
 mod shape;
 mod surface;
@@ -24,6 +25,7 @@ pub use self::{
     heights::{HeightScale, ScaleMark, deviation},
     measuring::Measuring,
     misfit::MeshMisfit,
+    probe::{BedContact, Probe},
     profiles::{MeshProfile, MeshProfiles},
     shape::{BedShape, Neighbour, PointReading, Probed},
     surface::{DrawnSurface, Extreme, Piece, SideName, SurfaceView},

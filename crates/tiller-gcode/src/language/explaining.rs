@@ -313,7 +313,7 @@ fn explain_known(
 
     known.details.clone_into(&mut explained.details);
     explained.instead = (!known.instead.is_empty()).then(|| known.instead.to_owned());
-    explained.needs = (!known.needs.is_empty()).then(|| format!("[{}]", known.needs));
+    explained.needs = known.needs_in_words();
 
     if !known.is_taken_by_klipper() {
         explained.trouble = Some(if known.is_refused {

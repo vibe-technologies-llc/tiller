@@ -8,8 +8,9 @@ use crate::language::{
 
 const DEEPEST_NESTING: usize = 16;
 
-const DO_ANYTHING: [&str; 11] = [
+const DO_ANYTHING: [&str; 12] = [
     "CANCEL_PRINT",
+    "CARTOGRAPHER_TEMPERATURE_CALIBRATE",
     "FIRMWARE_RESTART",
     "M24",
     "M25",

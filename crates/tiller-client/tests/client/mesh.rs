@@ -268,7 +268,122 @@ fn only_an_eddy_probe_offers_to_scan() {
     let eddy = Bench::live(status);
 
     assert_eq!(ProbeWay::all_of(usual.session.printer()), [ProbeWay::Usual]);
-    assert_eq!(ProbeWay::all_of(eddy.session.printer()).len(), 3);
+    assert_eq!(
+        ProbeWay::all_of(eddy.session.printer()),
+        [ProbeWay::Usual, ProbeWay::Scan, ProbeWay::FastScan]
+    );
+}
+
+#[test]
+fn cartographer_and_scanner_offer_a_scan_and_a_round_scanner_bed_probes_point_by_point() {
+    let with_section = |section: &str, is_round: bool| {
+        let mut status = printer("standby");
+
+        status["toolhead"]["homed_axes"] = json!("xyz");
+        status["configfile"]["settings"]
+            .as_object_mut()
+            .unwrap()
+            .remove("probe");
+        status["configfile"]["settings"][section] = json!({"x_offset": 0.0, "y_offset": 21.1});
+
+        if is_round {
+            status["configfile"]["settings"]["bed_mesh"] = json!({
+                "mesh_radius": 100.0,
+                "mesh_origin": [0.0, 0.0],
+                "round_probe_count": 5
+            });
+        }
+
+        Bench::live(status)
+    };
+
+    let mut cartographer = with_section("cartographer", false);
+    let mut scanner = with_section("scanner", false);
+    let mut round_scanner = with_section("scanner", true);
+
+    assert_eq!(
+        ProbeWay::all_of(cartographer.session.printer()),
+        [ProbeWay::Scan]
+    );
+    assert_eq!(
+        ProbeWay::all_of(scanner.session.printer()),
+        [ProbeWay::Scan]
+    );
+    assert_eq!(
+        ProbeWay::all_of(round_scanner.session.printer()),
+        [ProbeWay::Usual]
+    );
+
+    let carto_deed = MeshDeed::Measure {
+        profile: "default".to_owned(),
+        way: ProbeWay::Scan,
+    };
+    let carto_question = cartographer.question(carto_deed.clone()).unwrap();
+    let (_, carto_script) = cartographer.press(carto_deed);
+
+    assert!(
+        carto_question
+            .consequence
+            .contains("scans the bed without touching it")
+    );
+    assert!(!carto_question.consequence.contains("goes to"));
+    assert_eq!(carto_script, "BED_MESH_CALIBRATE PROFILE=default");
+
+    let scanner_deed = MeshDeed::Measure {
+        profile: "default".to_owned(),
+        way: ProbeWay::Scan,
+    };
+    let scanner_question = scanner.question(scanner_deed.clone()).unwrap();
+    let (_, scanner_script) = scanner.press(scanner_deed);
+
+    assert!(
+        scanner_question
+            .consequence
+            .contains("scans the bed without touching it")
+    );
+    assert_eq!(scanner_script, "BED_MESH_CALIBRATE PROFILE=default");
+
+    let round_deed = MeshDeed::Measure {
+        profile: "default".to_owned(),
+        way: ProbeWay::Usual,
+    };
+    let round_question = round_scanner.question(round_deed.clone()).unwrap();
+    let (_, round_script) = round_scanner.press(round_deed);
+
+    assert!(round_question.consequence.contains("The head goes to"));
+    assert!(!round_question.consequence.contains("without touching it"));
+    assert_eq!(round_script, "BED_MESH_CALIBRATE PROFILE=default");
+}
+
+#[test]
+fn eddy_probe_scripts_and_words_stay_unchanged() {
+    let mut status = printer("standby");
+
+    status["toolhead"]["homed_axes"] = json!("xyz");
+    status["configfile"]["settings"]["probe_eddy_current btt"] = json!({"z_offset": 1.0});
+
+    let mut eddy = Bench::live(status);
+
+    let scripts = [ProbeWay::Usual, ProbeWay::Scan, ProbeWay::FastScan].map(|way| {
+        let deed = MeshDeed::Measure {
+            profile: "default".to_owned(),
+            way,
+        };
+        let question = eddy.question(deed.clone()).unwrap();
+
+        assert!(question.consequence.contains("The head goes to 9 points"));
+
+        eddy.press(deed).1
+    });
+
+    assert_eq!(
+        scripts,
+        [
+            "BED_MESH_CALIBRATE PROFILE=default",
+            "BED_MESH_CALIBRATE PROFILE=default METHOD=scan",
+            "BED_MESH_CALIBRATE PROFILE=default METHOD=rapid_scan",
+        ]
+    );
 }
 
 #[test]

@@ -551,3 +551,107 @@ fn a_margin_that_is_no_sensible_number_is_refused() {
         assert_refused(&rendered, "MARGIN must be a number");
     }
 }
+
+#[test]
+fn cartographer_and_scanner_receive_only_parameters_their_plugin_takes() {
+    const CARTOGRAPHER_PARAMS: [&str; 14] = [
+        "METHOD",
+        "MESH_MIN",
+        "MESH_MAX",
+        "PROBE_COUNT",
+        "ADAPTIVE",
+        "ADAPTIVE_MARGIN",
+        "PROFILE",
+        "SAVE",
+        "DIRECTION",
+        "PATH",
+        "SPEED",
+        "HEIGHT",
+        "RUNS",
+        "MAX_CORNER_RADIUS",
+    ];
+    const SCANNER_PARAMS: [&str; 13] = [
+        "METHOD",
+        "MESH_MIN",
+        "MESH_MAX",
+        "PROBE_COUNT",
+        "PROFILE",
+        "RELATIVE_REFERENCE_INDEX",
+        "ADAPTIVE",
+        "ADAPTIVE_MARGIN",
+        "PROBE_SPEED",
+        "SPEED",
+        "RUNS",
+        "CLUSTER_SIZE",
+        "FILENAME",
+    ];
+
+    let param_names = |line: &str| -> Vec<String> {
+        line.split_whitespace()
+            .skip(1)
+            .map(|word| word.split_once('=').unwrap().0.to_owned())
+            .collect()
+    };
+
+    let part = Rect::new([80.0, 80.0], [140.0, 140.0]);
+
+    for (section, allowed) in [
+        ("cartographer", CARTOGRAPHER_PARAMS.as_slice()),
+        ("scanner", SCANNER_PARAMS.as_slice()),
+    ] {
+        let mut printer = ordinary();
+
+        printer.extra_settings.insert(section.to_owned(), json!({}));
+
+        let labelled = render_mesh(&printer.clone().with_parts(&[part]), &Call::default());
+        let measured = render_mesh(
+            &printer,
+            &Call::default().measured("plates/benchy.gcode", part),
+        );
+
+        for rendered in [&labelled, &measured] {
+            let [line] = rendered.gcode.as_slice() else {
+                panic!("one line was expected: {rendered:?}");
+            };
+
+            assert!(line.starts_with("BED_MESH_CALIBRATE"), "{line}");
+
+            for name in param_names(line) {
+                assert!(
+                    allowed.contains(&name.as_str()),
+                    "{section} {name} in {line}"
+                );
+            }
+        }
+    }
+
+    let round_part = Rect::new([-20.0, -20.0], [20.0, 20.0]);
+
+    let mut round_cartographer = Printer::delta(110.0);
+
+    round_cartographer.mesh = Some(MeshSection::round(100.0, 5));
+    round_cartographer
+        .extra_settings
+        .insert("cartographer".to_owned(), json!({}));
+
+    let carto_round = render_mesh(
+        &round_cartographer.with_parts(&[round_part]),
+        &Call::default(),
+    );
+
+    assert!(is_whole(&carto_round));
+    assert!(carto_round.says("probing the whole mesh"));
+    assert!(carto_round.says("[cartographer] takes no round area"));
+
+    let mut round_scanner = Printer::delta(110.0);
+
+    round_scanner.mesh = Some(MeshSection::round(100.0, 5));
+    round_scanner
+        .extra_settings
+        .insert("scanner".to_owned(), json!({}));
+
+    let scanner_round = render_mesh(&round_scanner.with_parts(&[round_part]), &Call::default());
+
+    assert!(!is_whole(&scanner_round));
+    assert!(scanner_round.gcode[0].contains("MESH_RADIUS="));
+}

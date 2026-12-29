@@ -155,14 +155,22 @@ browser has every control someone in the native app has.
   by a hair, or the ground would shine through between them. Extremes are placed first so a height is never dropped; side names move outward clear of the bed's hull and extremes, or are left out where no room remains.
 - **`MeshDeed` is all that can be done**, behind `Action::Mesh`. Measuring, loading, removing and unloading are refused during a
   print, saving is not, since it moves nothing and changes no height. Measuring homes first where an axis is not homed, and the
-  question says so, with the number of points and whether the bed is warm.
+  question says so, with the number of points (or that the probe scans without touching the bed) and whether the bed is warm.
+- **`Probe` in `mesh/probe.rs` says what a printer's probe can do**, read from `configfile.settings`: `[cartographer]`, `[scanner]`
+  (with `bed_mesh.mesh_radius` telling a round bed, which `[scanner]` leaves to Klipper's point-by-point probing),
+  `[probe_eddy_current]`, an ordinary probe, or none. It owns which `ProbeWay`s are offered (`ways`), which is the usual one (`usual`),
+  the `METHOD` parameter each sends (`method`), and what it does to the bed (`BedContact`: `Manual`, `Points`, or `Scan`). Cartographer
+  of either generation offers `Scan` alone, sent as a bare `BED_MESH_CALIBRATE` with no `METHOD`, so no choice is shown. Adding the
+  next probe (such as Beacon) is one variant in `Probe`, its section check in `Probe::of`, and its arms in `ways`, `method` and `contact`.
 - **`BED_MESH_CALIBRATE PROFILE=` saves by itself**, and `default` can be saved no other way: `SAVE=default` is refused by Klipper. There
   is no renaming; it is saving under another name and removing the old one.
 - **A profile is kept for good only by saving the configuration.** `MeshProfiles::unsaved` names what a restart would forget or bring
   back, from `save_config_pending_items`, with `Action::SaveConfig` beside it.
 - **Progress is counted from the probe's lines on the console** (`Topic::Mesh`), since Klipper reports none. `Measurement` is the one
-  pressed in this app, told from its first moment until its call is answered. `Elsewhere` is any other: from a macro, a print, the
-  console or another app.
+  pressed in this app, told from its first moment until its call is answered; for a probe that scans by default it begins as a scan,
+  since neither Cartographer plugin prints per-point lines during a scan. `Elsewhere` is any other: from a macro, a print, the
+  console or another app. `Contact::told_in` accepts both Klipper's two-coordinate lines and `[scanner]`'s three-coordinate `probe at x,y,z is z=`,
+  ignoring `SKIPPED` lines. `Elsewhere` also recognises `// Mesh calibration complete` and `TILLER_MESH` on a scanning probe.
 - **`Elsewhere` speaks only of what is certainly a mesh.** Whatever else probes ends with a `//` line of its own, so the places
   since the last such line are one command's. They are a mesh's if they follow `BedMeshSettings::path`, two at least, or if Klipper or `TILLER_MESH`
   said that an area of its own is probed, or if they go along a row of three or more, up, and back. Never if they are the points of

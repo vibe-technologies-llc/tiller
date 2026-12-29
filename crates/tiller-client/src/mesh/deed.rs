@@ -1,21 +1,12 @@
 use tiller_protocol::objects::{BED_MESH, BedMeshSettings, HEATER_BED};
 
-use super::MeshMisfit;
+use super::{BedContact, MeshMisfit, Probe};
 use crate::{Axis, Printer, Question, Reason, action::script::Script};
 
 const CALIBRATE: &str = "BED_MESH_CALIBRATE";
 const PROFILE: &str = "BED_MESH_PROFILE";
 const HOME: &str = "G28";
 const MARKS_IN_A_NAME: [char; 6] = [' ', '.', '_', '-', '(', ')'];
-const PROBES_OF_OTHER_NAMES: [&str; 6] = [
-    "bltouch",
-    "smart_effector",
-    "beacon",
-    "cartographer",
-    "scanner",
-    "bdsensor",
-];
-const EDDY_PROBE: &str = "probe_eddy_current";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MeshDeed {
@@ -38,11 +29,11 @@ impl ProbeWay {
     pub const LABEL: &str = "How";
 
     pub fn all_of(printer: &Printer) -> Vec<Self> {
-        if sections(printer).any(|section| section == EDDY_PROBE) {
-            vec![Self::Usual, Self::Scan, Self::FastScan]
-        } else {
-            vec![Self::Usual]
-        }
+        Probe::of(printer).ways().to_vec()
+    }
+
+    pub fn usual_of(printer: &Printer) -> Self {
+        Probe::of(printer).usual()
     }
 
     pub fn label(self) -> &'static str {
@@ -50,14 +41,6 @@ impl ProbeWay {
             Self::Usual => "Probe",
             Self::Scan => "Scan",
             Self::FastScan => "Fast scan",
-        }
-    }
-
-    fn method(self) -> Option<&'static str> {
-        match self {
-            Self::Usual => None,
-            Self::Scan => Some("scan"),
-            Self::FastScan => Some("rapid_scan"),
         }
     }
 }
@@ -113,7 +96,7 @@ impl MeshDeed {
         match self {
             Self::Measure { profile, way } => {
                 let script = Script::command(CALIBRATE).name("PROFILE", &fit_name(profile)?)?;
-                let script = match way.method() {
+                let script = match Probe::of(printer).method(*way) {
                     Some(method) => script.name("METHOD", method)?,
                     None => script,
                 };
@@ -237,23 +220,6 @@ fn fit_name(name: &str) -> Result<String, Reason> {
     }
 }
 
-fn sections(printer: &Printer) -> impl Iterator<Item = &str> {
-    printer
-        .raw("configfile")
-        .and_then(|configfile| configfile.get("settings")?.as_object())
-        .into_iter()
-        .flat_map(|settings| settings.keys())
-        .filter_map(|section| section.split_whitespace().next())
-}
-
-fn is_without_a_probe(printer: &Printer) -> bool {
-    let is_a_probe =
-        |section: &str| section.contains("probe") || PROBES_OF_OTHER_NAMES.contains(&section);
-    let mut sections = sections(printer).peekable();
-
-    sections.peek().is_some() && !sections.any(is_a_probe) && !printer.has("probe")
-}
-
 fn how_it_goes(printer: &Printer) -> String {
     let settings: BedMeshSettings = printer.status().setting(BED_MESH).unwrap_or_default();
     let points = settings.point_count();
@@ -263,17 +229,21 @@ fn how_it_goes(printer: &Printer) -> String {
         "All axes are homed first. "
     };
 
-    if is_without_a_probe(printer) {
-        return format!(
+    match Probe::of(printer).contact() {
+        BedContact::Manual => format!(
             "{homes}This printer has no probe: at each of {points} points Klipper waits for TESTZ \
              and ACCEPT on the console. The bed has to be clear."
-        );
-    }
+        ),
 
-    format!(
-        "{homes}The head goes to {points} points of the bed, which has to be clear, and the \
-         nozzle clean."
-    )
+        BedContact::Scan => {
+            format!("{homes}The probe scans the bed without touching it. The bed has to be clear.")
+        }
+
+        BedContact::Points => format!(
+            "{homes}The head goes to {points} points of the bed, which has to be clear, and the \
+             nozzle clean."
+        ),
+    }
 }
 
 fn warmth(printer: &Printer) -> String {

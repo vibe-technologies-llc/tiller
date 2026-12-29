@@ -232,6 +232,10 @@ impl SimulatedPrinter {
         self.plant.mesh_radius = Some(radius);
     }
 
+    pub fn with_cartographer(&mut self) {
+        self.plant.probe = crate::plant::SimProbe::Cartographer;
+    }
+
     pub fn dent_the_bed(&mut self, dent: Dent) {
         self.plant.dent = Some(dent);
 

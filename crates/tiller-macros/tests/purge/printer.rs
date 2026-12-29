@@ -131,6 +131,7 @@ pub struct Printer {
     pub job: &'static str,
     pub mesh: Option<MeshSection>,
     pub extras: Map<String, Value>,
+    pub extra_settings: Map<String, Value>,
 }
 
 impl Printer {
@@ -160,6 +161,7 @@ impl Printer {
             job: "printing",
             mesh: None,
             extras: Map::new(),
+            extra_settings: Map::new(),
         }
     }
 
@@ -257,6 +259,10 @@ impl Printer {
         if let Some(mesh) = &self.mesh {
             settings["bed_mesh"] = mesh.settings();
             status.insert("bed_mesh".to_owned(), json!({"profile_name": ""}));
+        }
+
+        for (section, value) in &self.extra_settings {
+            settings[section] = value.clone();
         }
 
         status.insert("toolhead".to_owned(), toolhead);

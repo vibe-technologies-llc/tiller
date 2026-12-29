@@ -65,6 +65,8 @@ struct Arguments {
     config: Option<PathBuf>,
     #[arg(long, help = "The filament sensor finds no filament")]
     no_filament: bool,
+    #[arg(long, help = "Configure the printer with a [cartographer] probe")]
+    cartographer: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -122,9 +124,14 @@ async fn simulate(arguments: &Arguments) -> Result<(), SimError> {
         simulator.allow_extrusions_of(longest)?;
     }
 
+    if arguments.cartographer {
+        simulator.with_cartographer()?;
+    }
+
     if arguments.include.is_some()
         || arguments.config.is_some()
         || arguments.longest_extrusion.is_some()
+        || arguments.cartographer
     {
         simulator.vanish()?;
         simulator.come_back(Arrival::Ready)?;

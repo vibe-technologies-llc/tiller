@@ -105,6 +105,7 @@ pub struct Instruction {
     pub details: &'static str,
     pub example: &'static str,
     pub needs: &'static str,
+    pub or_needs: &'static str,
     pub instead: &'static str,
     pub(super) effect: &'static str,
     pub(super) words: &'static str,
@@ -128,6 +129,7 @@ const fn instruction(
         details: "",
         example,
         needs: "",
+        or_needs: "",
         instead: "",
         effect: "",
         words: "",
@@ -146,6 +148,10 @@ impl Instruction {
 
     const fn needs(self, needs: &'static str) -> Self {
         Self { needs, ..self }
+    }
+
+    const fn or_needs(self, or_needs: &'static str) -> Self {
+        Self { or_needs, ..self }
     }
 
     const fn instead(self, instead: &'static str) -> Self {
@@ -213,6 +219,33 @@ impl Instruction {
 
     pub fn is_taken_by_klipper(&self) -> bool {
         self.family != Family::Foreign
+    }
+
+    pub fn needed_sections(&self) -> impl Iterator<Item = &'static str> + use<> {
+        [self.needs, self.or_needs]
+            .into_iter()
+            .filter(|section| !section.is_empty())
+    }
+
+    pub fn needs_in_words(&self) -> Option<String> {
+        let mut sections = self.needed_sections().map(|section| format!("[{section}]"));
+
+        let first = sections.next()?;
+
+        Some(match sections.next() {
+            Some(second) => format!("{first} or {second}"),
+            None => first,
+        })
+    }
+
+    pub(crate) fn needs_key(&self) -> Option<String> {
+        if self.needs.is_empty() {
+            None
+        } else if self.or_needs.is_empty() {
+            Some(self.needs.to_owned())
+        } else {
+            Some(format!("{}|{}", self.needs, self.or_needs))
+        }
     }
 }
 
