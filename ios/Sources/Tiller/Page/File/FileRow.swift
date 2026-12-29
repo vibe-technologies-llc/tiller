@@ -5,6 +5,7 @@ import TillerPhone
 struct FileRow: View {
     let file: ShownFile
     let pictures: PictureSource
+    let isChosen: Bool?
     let onOpen: () -> Void
     let onMore: () -> Void
 
@@ -14,6 +15,12 @@ struct FileRow: View {
         HStack(spacing: 0) {
             Button(action: onOpen) {
                 HStack(spacing: 12) {
+                    if let isChosen {
+                        Image(systemName: isChosen ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(isChosen ? paint.accent : paint.muted)
+                            .accessibilityHidden(true)
+                    }
+
                     PictureOfPrint(path: file.picture, source: pictures, side: 48, isFolder: file.isFolder)
 
                     VStack(alignment: .leading, spacing: 2) {
@@ -32,6 +39,7 @@ struct FileRow: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(file.spoken)
+            .accessibilityAddTraits(isChosen == true ? .isSelected : [])
 
             GlyphButton(glyph: .more, spoken: "More about \(file.name)", onPress: onMore).padding(.trailing, 8)
         }

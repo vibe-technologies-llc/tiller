@@ -42,7 +42,10 @@ struct AtThePrinter: View {
                     }
                 }
                 .background(paint.ground)
-                .withSheetsOverIt { Question(presses: line.presses) }
+                .withSheetsOverIt {
+                    Question(presses: line.presses)
+                    LeavingQuestion(desk: desk)
+                }
                 .clipped()
             }
         }

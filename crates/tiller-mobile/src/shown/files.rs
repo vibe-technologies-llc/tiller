@@ -154,7 +154,6 @@ impl ShownChosen {
 
         let deeds = FileDeed::with_several(view.session, &there)
             .into_iter()
-            .filter(|offered| CAN_CHOOSE_A_FILE || offered.deed != FileDeed::Download)
             .map(|offered| ShownFileDeed::of(view, offered, &there))
             .collect();
         let folders = there
@@ -239,18 +238,18 @@ impl ShownFiles {
             total: counted(total),
             rows,
             blank: FileBlank::of(session, &wish.folder, &wish.search, total)
-                .map(|blank| blank_on_a_phone(blank, &wish.folder)),
+                .map(|blank| blank_on_a_phone(blank, &wish.folder, CAN_CHOOSE_A_FILE)),
             free_bytes: files.free_space(),
             can_be_changed: files.may_be_changed(&wish.folder),
         })
     }
 }
 
-fn blank_on_a_phone(blank: FileBlank, folder: &FilePath) -> ShownBlank {
+fn blank_on_a_phone(blank: FileBlank, folder: &FilePath, can_choose_a_file: bool) -> ShownBlank {
     let words = match (
         blank.can_upload,
         folder.is_among_gcodes(),
-        CAN_CHOOSE_A_FILE,
+        can_choose_a_file,
     ) {
         (false, _, _) => blank.words,
         (true, true, true) => SENT_OR_CHOSEN.to_owned(),
@@ -267,9 +266,6 @@ impl ShownFile {
         let is_folder = row.kind == FileKind::Folder;
         let deeds = FileDeed::with_one(view.session, &row.path)
             .into_iter()
-            .filter(|offered| {
-                CAN_CHOOSE_A_FILE || !(is_folder && offered.deed == FileDeed::Download)
-            })
             .map(|offered| ShownFileDeed::of(view, offered, std::slice::from_ref(&row.path)))
             .collect();
 
@@ -307,5 +303,32 @@ impl From<FilePath> for ShownFolder {
             name: path.title(),
             path: path.to_string(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use tiller_client::{FileBlank, FilePath};
+
+    use super::blank_on_a_phone;
+
+    fn words(folder: &str, can_choose_a_file: bool) -> String {
+        let folder = FilePath::parse(folder).unwrap();
+        let blank = FileBlank {
+            title: "Nothing here",
+            words: "Drop one onto the page.".to_owned(),
+            can_upload: true,
+            can_try_again: false,
+        };
+
+        blank_on_a_phone(blank, &folder, can_choose_a_file).words
+    }
+
+    #[test]
+    fn a_phone_without_uploads_is_not_invited_to_choose_a_file() {
+        assert_eq!(words("gcodes", false), "Send one from the slicer.");
+        assert_eq!(words("config", false), "");
+        assert!(words("gcodes", true).contains("upload"));
+        assert!(words("config", true).contains("upload"));
     }
 }

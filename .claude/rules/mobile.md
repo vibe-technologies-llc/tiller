@@ -137,7 +137,8 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
   person gave has a row, so one the app cannot read is told with `cannot_be_read`. `stopping()` is the question to ask before the
   line is let go, naming what moves or waits, `None` when nothing does.
 - **An empty folder invites a phone to what it can do** (`shown/files.rs`): nothing is dropped onto it, and the iOS build, which
-  has no transfers, offers neither uploads nor archive downloads in selections and folders (`CAN_CHOOSE_A_FILE`).
+  cannot upload, does not invite to choose a file (`CAN_CHOOSE_A_FILE`). Downloads are offered on both, a selection and a folder
+  as an archive among them.
 - **Several chosen files are `chosen_files`** (words and deeds, items that have gone left out) and a move's way through folders
   `folder_choice`. A folder among them is read with everything below it (`look_into_folder`), so a refusal counts what is in it.
 - **Pictures and files are paths to fetch**; the boundary fetches none of them, and reads by itself only a
@@ -389,6 +390,18 @@ On a Mac `build.sh` takes the SDK and the tools from Xcode, for the release; `pa
   first press, so none is used: `sheetBelowTheHeader` hands a sheet up as a preference and `withSheetsOverIt` draws it below. For the same reason a certificate
   authority is pasted, not picked from Files. Where the keyboard leaves next to nothing, the header shrinks to the stop alone in the same corner.
 - **The bar of pages is ours, no `TabView`**, which on an iPad goes to the top, where the header is, and has its own idea of the keyboard.
+- **Downloads are `Transfers` in Core, held by the `Line`**, over `PrinterTransfers`. The address (`url_to_carry`), `pack` and the
+  fetch run on GCD, never on the main thread or the hand of the stop or of presses; the rest of the boundary is quick. A file
+  is fetched like a picture, own authority trusted and redirects refused, with a minute of patience for each piece, and
+  progress is told every 200 ms as on Android.
+- **A download goes into the app's Documents**, which the Files app shows as "On My iPhone > tiller" (`UIFileSharingEnabled` and
+  `LSSupportsOpeningDocumentsInPlace`), since a picker or a share sheet would lie over the stop. Nothing else is written there:
+  `printers.json` is in Application Support, secrets in the Keychain. What is half written is in `unfinished` beside
+  `printers.json`, moved into Documents when whole, removed when it fails or is called off, and emptied when the app starts.
+  A name from a printer is made one safe part of a path (`DownloadFolder.safeName`), and a taken one gets a number. Nothing is
+  overwritten; the row says the name it was saved as.
+- **The connection closing in the background, and leaving a printer, end a download in words.** Leaving, changing or removing the
+  open printer asks `stopping()` first, in a sheet below the header.
 - **"More" and the login are Android's**: who is signed in and Sign out, with its question, are on the sheet, and the login stands in
   the place of the pages.
 - **The bar holds `Page::MOST_USED`, and "More" opens a sheet below the header with the other pages** (`PageHere.isInTheBar`). Such a page

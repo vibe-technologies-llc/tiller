@@ -11,6 +11,7 @@ public final class Line {
     public let pictures: PictureSource
     public let viewing: Viewing
     public let logs: LogSource
+    public let transfers: Transfers
 
     public private(set) var troubleOfConnecting: String?
     public internal(set) var troubleOfSignIn: String?
@@ -30,6 +31,7 @@ public final class Line {
         _ saved: SavedPrinter,
         hands: Hands,
         keptCredential: String? = nil,
+        downloads: DownloadFolder,
         told: @escaping (Line, PrinterArea) -> Void
     ) throws {
         let credential = keptCredential.flatMap { try? PrinterCredential.fromWhatWasKept(text: $0) }
@@ -69,6 +71,7 @@ public final class Line {
         )
         viewing = Viewing(wire, authority: saved.authority, pictures: pictures)
         logs = LogSource(pictures: pictures)
+        transfers = Transfers(wire, authority: saved.authority, folder: downloads)
 
         presses.afterwards = { [weak self] in self?.showing.readWhatIsPressed() }
         handOver.read = { [weak self] in self?.hear($0) }
@@ -154,6 +157,8 @@ public final class Line {
     }
 
     func disconnect(_ done: @escaping @Sendable () -> Void = {}) {
+        transfers.breakOff()
+
         hands.keeping.run { [wire, hands] in
             hands.stopping.waitForWhatWasAsked()
             wire.held.disconnect()
@@ -164,6 +169,7 @@ public final class Line {
     func leave() {
         handOver.read = { _ in }
         viewing.close()
+        transfers.leave()
         logs.close()
         pictures.close()
         disconnect { [pressing] in pressing.finish() }

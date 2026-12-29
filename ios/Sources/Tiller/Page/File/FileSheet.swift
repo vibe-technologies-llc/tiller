@@ -3,11 +3,12 @@ import TillerMobile
 import TillerPhone
 
 struct FileSheet: View {
-    private static let here: Set<PrinterFileDeed> = [.print, .enqueue, .view, .rename, .delete]
+    private static let here: Set<PrinterFileDeed> = [.print, .enqueue, .view, .download, .rename, .move, .delete]
 
     let file: ShownFile
     let line: Line
     let onView: () -> Void
+    let onMove: () -> Void
     let onDone: () -> Void
 
     @State private var isRenaming = false
@@ -42,6 +43,15 @@ struct FileSheet: View {
     private func press(_ deed: ShownFileDeed) {
         if deed.deed == .rename {
             isRenaming = true
+        } else if deed.deed == .download {
+            guard deed.refused == nil else { return }
+
+            line.transfers.download([file.path])
+            onDone()
+        } else if deed.deed == .move {
+            guard deed.refused == nil else { return }
+
+            onMove()
         } else if deed.deed == .view {
             guard deed.refused == nil else { return }
 

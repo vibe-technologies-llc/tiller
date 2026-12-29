@@ -12,21 +12,24 @@ public final class Desk {
     public private(set) var troubleOfOpening: String?
     public private(set) var isOpening = false
     public private(set) var lookChanged = 0
+    public private(set) var leaving: ShownQuestion?
 
     public let look: PrinterLook
 
     private let hands = Hands()
     private let store: PrinterStore
     private let credentials: any CredentialKeeping
+    private let downloads: DownloadFolder
     private let signInWords = keptSignInWords()
     private var openingGeneration = 0
     private var isInFront = false
+    private var onceLeft: (@MainActor () -> Void)?
 
-    public convenience init(folder: URL) {
-        self.init(folder: folder, credentials: credentialStore())
+    public convenience init(folder: URL, downloads: URL? = nil) {
+        self.init(folder: folder, credentials: credentialStore(), downloads: downloads)
     }
 
-    init(folder: URL, credentials: any CredentialKeeping) {
+    init(folder: URL, credentials: any CredentialKeeping, downloads: URL? = nil) {
         let store = PrinterStore(folder.appendingPathComponent("printers.json"))
         let read = store.read()
 
@@ -35,6 +38,12 @@ public final class Desk {
         kept = read ?? Kept()
         cannotBeRead = read == nil
         look = PrinterLook.fromWhatWasKept(text: read?.look ?? "")
+        self.downloads = DownloadFolder(
+            documents: downloads ?? folder.appendingPathComponent("downloads"),
+            unfinished: folder.appendingPathComponent("unfinished")
+        )
+
+        hands.keeping.run { [unfinished = self.downloads] in unfinished.forgetTheUnfinished() }
         openTheKeptOne()
     }
 
@@ -59,50 +68,86 @@ public final class Desk {
 
     public func open(_ printer: SavedPrinter) {
         if line?.saved.id != printer.id {
-            keep { $0.open = printer.id }
-            openTheKeptOne()
+            unlessItStopsTransfers { [self] in
+                keep { $0.open = printer.id }
+                openTheKeptOne()
+            }
         }
     }
 
     public func add(name: String, address: String, authority: String?) {
         let printer = SavedPrinter(id: UUID().uuidString, name: name, address: address, authority: authority)
 
-        keep {
-            $0.printers.append(printer)
-            $0.open = printer.id
+        keep { $0.printers.append(printer) }
+        unlessItStopsTransfers { [self] in
+            keep { $0.open = printer.id }
+            openTheKeptOne()
         }
-        openTheKeptOne()
     }
 
     public func change(_ printer: SavedPrinter) {
         let before = kept.printers.first { $0.id == printer.id }
+        let keepIt: @MainActor () -> Void = { [self] in
+            if before?.address != printer.address {
+                forgetCredential(id: printer.id)
+            }
 
-        if before?.address != printer.address {
-            forgetCredential(id: printer.id)
+            keep { $0.printers = $0.printers.map { $0.id == printer.id ? printer : $0 } }
         }
 
-        keep { $0.printers = $0.printers.map { $0.id == printer.id ? printer : $0 } }
-
         if kept.open == printer.id {
-            openTheKeptOne()
+            unlessItStopsTransfers { [self] in
+                keepIt()
+                openTheKeptOne()
+            }
+        } else {
+            keepIt()
         }
     }
 
     public func remove(_ printer: SavedPrinter) {
-        forgetCredential(id: printer.id)
-
         let isOpen = kept.open == printer.id
+        let removeIt: @MainActor () -> Void = { [self] in
+            forgetCredential(id: printer.id)
+            keep {
+                $0.printers.removeAll { $0.id == printer.id }
 
-        keep {
-            $0.printers.removeAll { $0.id == printer.id }
+                if isOpen {
+                    $0.open = $0.printers.first?.id
+                }
+            }
 
             if isOpen {
-                $0.open = $0.printers.first?.id
+                openTheKeptOne()
             }
         }
 
         if isOpen {
-            openTheKeptOne()
+            unlessItStopsTransfers(removeIt)
+        } else {
+            removeIt()
+        }
+    }
+
+    public func leaveAnyway() {
+        let act = onceLeft
+
+        keepTheTransfers()
+        act?()
+    }
+
+    public func keepTheTransfers() {
+        onceLeft = nil
+        leaving = nil
+    }
+
+    private func unlessItStopsTransfers(_ act: @escaping @MainActor () -> Void) {
+        if let question = line?.transfers.stopping() {
+            leaving = question
+            onceLeft = act
+        } else {
+            keepTheTransfers()
+            act()
         }
     }
 
@@ -173,7 +218,9 @@ public final class Desk {
         isOpening = false
 
         do {
-            let opened = try Line(printer, hands: hands, keptCredential: credential) { [weak self] in self?.hear($0, $1) }
+            let opened = try Line(printer, hands: hands, keptCredential: credential, downloads: downloads) {
+                [weak self] in self?.hear($0, $1)
+            }
 
             if opened.keptCredentialWasRejected {
                 forgetCredential(id: printer.id)

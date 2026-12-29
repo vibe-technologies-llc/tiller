@@ -4,7 +4,10 @@ import TillerPhone
 @main
 struct TillerApp: App {
     @Environment(\.scenePhase) private var phase
-    @State private var desk = Desk(folder: .applicationSupportDirectory.appending(path: "tiller"))
+    @State private var desk = Desk(
+        folder: .applicationSupportDirectory.appending(path: "tiller"),
+        downloads: .documentsDirectory
+    )
 
     var body: some Scene {
         WindowGroup {

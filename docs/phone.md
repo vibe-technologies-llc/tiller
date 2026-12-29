@@ -65,6 +65,16 @@ With a free account **the app stops opening after seven days**. Renew it before 
 the phone and run `xtool install` again with the same file and account. Install it over the old one, without deleting it
 first, and your printers stay.
 
+### Downloading files
+
+On the Files page, open a file and press **Download**, or press **Choose**, mark several files or folders and press
+**Download**. A single file arrives as it is, and several files or a folder arrive as one zip archive. They go into the
+app's own folder, which the Files app shows under **On My iPhone › tiller** (**On My iPad** on an iPad). A file is never
+written over: a name already there gets a number, such as `benchy 2.gcode`. Leaving the app or the printer ends a
+download that is still running; press Download again.
+
+The iOS app cannot upload yet. Send files from your slicer, or use the website.
+
 ### What a free account cannot do
 
 - Keep an app running for longer than seven days without installing it again.
