@@ -63,6 +63,27 @@ pub fn read_address(text: String) -> Result<String, MobileError> {
 }
 
 #[uniffi::export]
+pub fn read_away_address(text: String) -> Result<String, MobileError> {
+    let typed = text.trim();
+    let whole = if typed.contains("://") {
+        typed.to_owned()
+    } else {
+        format!("https://{typed}")
+    };
+    let address: Address = whole.parse().map_err(|_| MobileError::NotAnAddress)?;
+
+    if !address.is_protected_on_the_way() {
+        return Err(MobileError::UnprotectedAway);
+    }
+
+    Ok(if address.is_secure() {
+        address.to_string()
+    } else {
+        format!("http://{address}")
+    })
+}
+
+#[uniffi::export]
 pub fn name_of(typed: String, address: String) -> Result<String, MobileError> {
     let address: Address = address.parse().map_err(|_| MobileError::NotAnAddress)?;
 

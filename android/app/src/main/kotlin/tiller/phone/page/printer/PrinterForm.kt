@@ -30,24 +30,41 @@ import uniffi.tiller_mobile.MobileException
 import uniffi.tiller_mobile.checkAuthority
 import uniffi.tiller_mobile.nameOf
 import uniffi.tiller_mobile.readAddress
+import uniffi.tiller_mobile.readAwayAddress
 
 @Composable
 fun PrinterForm(desk: Desk, printer: SavedPrinter?, onGivenUp: () -> Unit, onDone: () -> Unit) {
     var address by rememberSaveable { mutableStateOf(printer?.address.orEmpty()) }
     var name by rememberSaveable { mutableStateOf(printer?.name.orEmpty()) }
     var authority by rememberSaveable { mutableStateOf(printer?.authority) }
+    var away by rememberSaveable { mutableStateOf(printer?.away.orEmpty()) }
+    var awayMisfit by rememberSaveable { mutableStateOf<String?>(null) }
     var misfit by rememberSaveable { mutableStateOf<String?>(null) }
     var authorityMisfit by rememberSaveable { mutableStateOf<String?>(null) }
 
-    val enter = {
+    val enter = enter@{
+        val read =
+            try {
+                readAddress(address)
+            } catch (problem: MobileException) {
+                misfit = problem.message
+                return@enter
+            }
+        val outside =
+            try {
+                away.takeIf(String::isNotBlank)?.let(::readAwayAddress)
+            } catch (problem: MobileException) {
+                awayMisfit = problem.message
+                return@enter
+            }
+
         try {
-            val read = readAddress(address)
             val named = nameOf(name, read)
 
             if (printer == null) {
-                desk.add(named, read, authority)
+                desk.add(named, read, outside, authority)
             } else {
-                desk.change(printer.copy(name = named, address = read, authority = authority))
+                desk.change(printer.copy(name = named, address = read, away = outside, authority = authority))
             }
 
             onDone()
@@ -77,6 +94,19 @@ fun PrinterForm(desk: Desk, printer: SavedPrinter?, onGivenUp: () -> Unit, onDon
             enter = ImeAction.Next,
         )
         Quiet(stringResource(R.string.address_help))
+        Field(
+            stringResource(R.string.address_outside),
+            away,
+            {
+                away = it
+                awayMisfit = null
+            },
+            example = stringResource(R.string.address_outside_example),
+            problem = awayMisfit,
+            keyboard = KeyboardType.Uri,
+            enter = ImeAction.Next,
+        )
+        Quiet(stringResource(R.string.address_outside_help))
         Field(stringResource(R.string.name), name, { name = it }, onEnter = enter)
         Quiet(stringResource(R.string.name_help))
         Authority(

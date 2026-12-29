@@ -15,7 +15,7 @@ class UploadTest {
     private val form = Form(listOf("root" to "gcodes", "path" to "parts"), "a \"boat\" ł.gcode")
 
     private fun send(server: SmallServer, size: Long, stopper: Stopper = Stopper(), open: () -> InputStream?) =
-        post(requestTo(server.address, null, PATIENCE), form, size, open, stopper) {}
+        post(requestTo(server.address, null, PATIENCE) { emptyList() }, form, size, open, stopper) {}
 
     @Test
     fun `the fields come before the file and the file arrives byte for byte`() {
@@ -91,7 +91,7 @@ class UploadTest {
         val gone = SmallServer(ByteArray(0)).also { it.close() }
 
         val answer =
-            post(requestTo(gone.address, null, PATIENCE), form, 3, { ByteArrayInputStream(file) }, Stopper()) {}
+            post(requestTo(gone.address, null, PATIENCE) { emptyList() }, form, 3, { ByteArrayInputStream(file) }, Stopper()) {}
 
         assertEquals(Answer.Lost, answer)
     }

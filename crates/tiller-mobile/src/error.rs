@@ -9,6 +9,8 @@ use tiller_link::{AuthorityError, LinkError};
 pub enum MobileError {
     #[error("This is not an address of a printer.")]
     NotAnAddress,
+    #[error("From outside only an address with https:// will do, since others can read along.")]
+    UnprotectedAway,
     #[error("The key or the token is empty.")]
     EmptyCredential,
     #[error("What was kept of the printer's likeness cannot be read.")]

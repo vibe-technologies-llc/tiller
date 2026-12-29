@@ -47,6 +47,22 @@ class PrinterStoreTest {
     }
 
     @Test
+    fun `a file without an address outside is brought up to date and can then keep one`() {
+        file.writeText(
+            """{"version": 1, "open": "b", "look": "", "printers": [{"id": "b", "name": "Attic", "address": "attic.local", "likeness": "likeness", "authority": "authority"}]}"""
+        )
+
+        val store = PrinterStore(file)
+        val kept = store.read()!!
+        val outside = kept.printers.single().copy(away = "https://attic.example.com:443", declinedAway = "https://other.example.com")
+
+        assertEquals(SavedPrinter("b", "Attic", "attic.local", "likeness", "authority"), kept.printers.single())
+        assertTrue(store.write(kept.copy(printers = listOf(outside))))
+        assertEquals(2, JSONObject(file.readText()).getInt("version"))
+        assertEquals(listOf(outside), PrinterStore(file).read()!!.printers)
+    }
+
+    @Test
     fun `an older file is brought up to date step by step and written as the newest`() {
         val migrations =
             Migrations(
@@ -72,7 +88,7 @@ class PrinterStoreTest {
     @Test
     fun `a file that cannot be read is never written over`() {
         val unreadable =
-            listOf("", "{", """{"version": 1}""", """{"version": 2, "printers": []}""", """{"version": 0, "printers": []}""")
+            listOf("", "{", """{"version": 1}""", """{"version": 3, "printers": []}""", """{"version": 0, "printers": []}""")
 
         unreadable.forEach { text ->
             val store = PrinterStore(file)

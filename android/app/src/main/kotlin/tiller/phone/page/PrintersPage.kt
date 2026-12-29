@@ -71,6 +71,7 @@ fun PrintersPage(desk: Desk, onOpened: () -> Unit) {
             SavedCard(
                 printer,
                 isOpen = printer.id == desk.line?.saved?.id,
+                place = desk.line?.takeIf { it.saved.id == printer.id }?.showing?.standing?.place?.words,
                 onOpen = {
                     desk.open(printer)
                     onOpened()
@@ -128,12 +129,15 @@ private fun WhatIsWrong(desk: Desk) {
 private fun SavedCard(
     printer: SavedPrinter,
     isOpen: Boolean,
+    place: String?,
     onOpen: () -> Unit,
     onChange: () -> Unit,
     onRemove: () -> Unit,
 ) {
     Panel(printer.name) {
         Quiet(printer.address)
+        printer.away?.takeIf { it != printer.address }?.let { Quiet(it) }
+        place?.takeIf { printer.away != null }?.let { Quiet(it) }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             PressButton(
                 stringResource(if (isOpen) R.string.open_now else R.string.open),

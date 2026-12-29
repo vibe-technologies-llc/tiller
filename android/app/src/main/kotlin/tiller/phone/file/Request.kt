@@ -6,10 +6,16 @@ import java.net.HttpURLConnection
 import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SSLSocketFactory
+import uniffi.tiller_mobile.PrinterHeader
 
 private const val PATIENCE_TO_CONNECT = 12_000
 private const val LARGEST_ANSWER = 64 * 1024
 const val PIECE_OF_A_FILE = 64 * 1024
+
+typealias HeadersFor = (String) -> List<PrinterHeader>
+
+fun HttpURLConnection.carry(headers: List<PrinterHeader>) =
+    headers.forEach { setRequestProperty(it.name, it.value) }
 
 sealed interface Answer {
     class Answered(val status: Int, val body: ByteArray) : Answer
@@ -23,7 +29,12 @@ sealed interface Answer {
     data object CalledOff : Answer
 }
 
-fun requestTo(address: String, sockets: SSLSocketFactory?, patienceForAnAnswer: Int): HttpURLConnection {
+fun requestTo(
+    address: String,
+    sockets: SSLSocketFactory?,
+    patienceForAnAnswer: Int,
+    headersFor: HeadersFor,
+): HttpURLConnection {
     val connection = URL(address).openConnection() as HttpURLConnection
 
     if (connection is HttpsURLConnection) {
@@ -34,6 +45,7 @@ fun requestTo(address: String, sockets: SSLSocketFactory?, patienceForAnAnswer: 
     connection.readTimeout = patienceForAnAnswer
     connection.instanceFollowRedirects = false
     connection.useCaches = false
+    connection.carry(headersFor(address))
 
     return connection
 }

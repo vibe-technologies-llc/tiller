@@ -11,6 +11,7 @@ fun carryDownload(
     address: String?,
     sockets: SSLSocketFactory?,
     patienceForAnAnswer: Int,
+    headersFor: HeadersFor,
     open: () -> OutputStream?,
     delete: () -> Boolean,
     stopper: Stopper,
@@ -20,7 +21,7 @@ fun carryDownload(
         if (address == null) {
             Answer.Lost
         } else {
-            fetch(requestTo(address, sockets, patienceForAnAnswer), open, stopper, moved)
+            fetch(requestTo(address, sockets, patienceForAnAnswer, headersFor), open, stopper, moved)
         }
     val isWhole = answer is Answer.Answered && answer.status == HttpURLConnection.HTTP_OK
     val isLeftBehind = !isWhole && !delete()

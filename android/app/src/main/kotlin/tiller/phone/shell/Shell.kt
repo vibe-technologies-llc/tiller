@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -122,7 +124,10 @@ private fun AtThePrinter(
             CompositionLocalProvider(LocalOverlays provides overlays, LocalGoTo provides openPage) {
                 Box(Modifier.fillMaxSize().background(LocalPaint.current.ground)) {
                     Column(if (overlays.layers.isEmpty()) Modifier else Modifier.clearAndSetSemantics {}) {
-                        Banner(line, Modifier.heightIn(max = roomForTheBanner))
+                        Column(Modifier.heightIn(max = roomForTheBanner).verticalScroll(rememberScrollState())) {
+                            Banner(line, desk::signInAtCloudflare)
+                            Aside(desk, line)
+                        }
                         NetworkRefused(network)
 
                         Row(Modifier.weight(1f)) {
@@ -158,6 +163,7 @@ private fun AtThePrinter(
                 }
 
                 Question(line.presses)
+                SigningInSheet(desk)
                 ReplacingQuestion(line)
                 IntoWhichPrinter(desk)
                 StoppingQuestion(desk)

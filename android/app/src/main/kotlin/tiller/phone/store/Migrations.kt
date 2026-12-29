@@ -18,9 +18,11 @@ class Migrations(private val steps: List<(JSONObject) -> JSONObject>) {
     companion object {
         const val VERSION = "version"
 
-        val ALL = Migrations(emptyList())
+        val ALL = Migrations(listOf(::knowingNoAddressOutside))
     }
 }
+
+private fun knowingNoAddressOutside(older: JSONObject) = older
 
 class NewerVersion(found: Int, supported: Int) :
     Exception("the printers were saved in version $found and this app knows $supported")

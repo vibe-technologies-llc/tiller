@@ -24,7 +24,7 @@ class DownloadTest {
     private val into = ByteArrayOutputStream()
 
     private fun take(server: SmallServer, stopper: Stopper = Stopper(), open: () -> OutputStream? = { into }) =
-        fetch(requestTo(server.address, null, PATIENCE), open, stopper) {}
+        fetch(requestTo(server.address, null, PATIENCE) { emptyList() }, open, stopper) {}
 
     @Test
     fun `a whole file is written where it was asked for`() {
@@ -99,6 +99,7 @@ class DownloadTest {
                         server.address,
                         null,
                         PATIENCE,
+                        { emptyList() },
                         { file.outputStream() },
                         { file.delete() },
                         Stopper(),
@@ -132,6 +133,7 @@ class DownloadTest {
                         server.address,
                         null,
                         PATIENCE,
+                        { emptyList() },
                         { file.outputStream() },
                         { file.delete() },
                         Stopper(),
@@ -179,6 +181,7 @@ class DownloadTest {
                         address,
                         null,
                         PATIENCE,
+                        { emptyList() },
                         { file.outputStream() },
                         { file.delete() },
                         stopper,

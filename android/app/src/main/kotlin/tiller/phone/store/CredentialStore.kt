@@ -34,39 +34,42 @@ class CredentialStore internal constructor(
 ) {
     constructor(context: Context) : this(File(context.filesDir, "credentials.bin"), AndroidCredentialEncryption())
 
-    data class ReadResult(val credential: String?, val wasUnreadable: Boolean)
+    class ReadResult(val credential: String?, val wasUnreadable: Boolean, val pass: String? = null)
 
     @Synchronized
     fun read(id: String): ReadResult {
-        val credentials = readAll() ?: return ReadResult(null, true)
+        val kept = readAll() ?: return ReadResult(null, true)
 
-        return ReadResult(
-            if (credentials.has(id) && !credentials.isNull(id)) credentials.getString(id) else null,
-            false,
-        )
+        return ReadResult(kept.textOf(id), false, kept.textOf(passOf(id)))
     }
 
     @Synchronized
-    fun write(id: String, credential: String?): Boolean {
-        val read = readAll()
+    fun write(id: String, credential: String?): Boolean = put(listOf(id to credential))
 
-        if (credential == null && read != null && !read.has(id)) {
+    @Synchronized
+    fun writePass(id: String, pass: String?): Boolean = put(listOf(passOf(id) to pass))
+
+    @Synchronized
+    fun forget(id: String): Boolean = put(listOf(id to null, passOf(id) to null))
+
+    private fun put(changes: List<Pair<String, String?>>): Boolean {
+        val read = readAll()
+        val isNothingToTakeAway = read != null && changes.all { (key, value) -> value == null && !read.has(key) }
+
+        if (isNothingToTakeAway) {
             return true
         }
 
-        val credentials = read ?: JSONObject()
+        val kept = read ?: JSONObject()
 
-        if (credential == null) {
-            credentials.remove(id)
-        } else {
-            credentials.put(id, credential)
-        }
+        changes.forEach { (key, value) -> if (value == null) kept.remove(key) else kept.put(key, value) }
 
-        return writeAll(credentials)
+        return writeAll(kept)
     }
 
-    @Synchronized
-    fun forget(id: String): Boolean = write(id, null)
+    private fun passOf(id: String) = "pass:$id"
+
+    private fun JSONObject.textOf(key: String) = if (has(key) && !isNull(key)) getString(key) else null
 
     private fun readAll(): JSONObject? {
         if (!file.exists()) return JSONObject()

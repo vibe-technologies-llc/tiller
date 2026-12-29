@@ -75,7 +75,7 @@ Nothing else has to be set, `allowed_hosts` neither.
    from home, choose **Sign in to Cloudflare**, and your browser opens the login page.
 
 The app takes the way home whenever the printer answers there, the tunnel when it does not, and says which beside the
-printer's name. Without having been at home first, enter `https://printer.example.com` as the printer's address.
+printer's name. This is the desktop app and the Android app; the iOS app does not go away from home yet. Without having been at home first, enter `https://printer.example.com` as the printer's address.
 
 If `tillerd` refuses you after the login, it says why, and its log says the same:
 
@@ -126,9 +126,10 @@ while the `https://` name of your tunnel installs it.
   you home without it.
 - **A login ends** when its session does, also in a window left open. The page then loads itself again, once, which brings
   the login page or lets you straight back in. A print goes on regardless.
-- **The app signs in for itself**, apart from the browser. What it gets from Cloudflare lies in your system's keyring, is
-  renewed without a question for as long as the grant lasts, and is never sent to the address at home. **Sign out of
-  Cloudflare**, in the printer's menu, makes the app forget it; only revoking, below, ends it at Cloudflare.
+- **The app signs in for itself**, apart from the browser. What it gets from Cloudflare lies in your system's keyring or the
+  phone's secure storage, is renewed without a question for as long as the grant lasts, and is never sent to the address at
+  home. **Sign out of Cloudflare**, in the desktop app's printer menu, makes the app forget it; on Android, changing the
+  address from outside or removing the printer does. Only revoking, below, ends it at Cloudflare.
 - **A page cannot change over by itself.** At home, open the printer's own address: the word **Away** beside its name has a
   link to it.
 - **To shut somebody out**, take their address off the policy and choose **Revoke existing tokens** in the application.

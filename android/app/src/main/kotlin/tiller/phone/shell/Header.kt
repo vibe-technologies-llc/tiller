@@ -40,6 +40,7 @@ import tiller.phone.part.StateWords
 import tiller.phone.printer.Line
 import tiller.phone.theme.Figures
 import tiller.phone.theme.LocalPaint
+import uniffi.tiller_mobile.PrinterPlace
 import uniffi.tiller_mobile.ShownHeater
 import uniffi.tiller_mobile.stopOf
 
@@ -128,7 +129,11 @@ private fun PrinterName(line: Line, modifier: Modifier, onPrinters: () -> Unit) 
             )
             Glyph(R.drawable.icon_down, size = 16.dp)
         }
-        StateWords(standing.headline, standing.tone)
+        val place = standing.place?.takeIf { line.saved.away != null || it.place == PrinterPlace.AWAY }
+        val words =
+            place?.let { stringResource(R.string.state_and_place, standing.headline, it.label) } ?: standing.headline
+
+        StateWords(words, standing.tone)
     }
 }
 

@@ -12,6 +12,8 @@ import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SSLSocketFactory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import tiller.phone.file.HeadersFor
+import tiller.phone.file.carry
 import uniffi.tiller_mobile.ShownAddress
 import uniffi.tiller_mobile.pictureLimits
 
@@ -23,8 +25,9 @@ class Pictures(
     private val urlOf: (ShownAddress) -> String,
     private val urlForPicture: (ShownAddress) -> String?,
     private val authority: String?,
+    private val headersFor: HeadersFor,
 ) {
-    private val limits = pictureLimits()
+    private val limits by lazy(::pictureLimits)
     private val kept = LruCache<String, Bitmap>(PICTURES_KEPT)
     private val sockets: SSLSocketFactory? by lazy { authority?.let(::socketsThatTrust) }
 
@@ -54,6 +57,7 @@ class Pictures(
         connection.readTimeout = PATIENCE_IN_MILLISECONDS
         connection.instanceFollowRedirects = false
         connection.useCaches = false
+        connection.carry(headersFor(address))
 
         return try {
             read(connection)

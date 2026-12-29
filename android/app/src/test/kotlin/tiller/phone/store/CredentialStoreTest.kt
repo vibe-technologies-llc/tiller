@@ -66,6 +66,82 @@ class CredentialStoreTest {
     }
 
     @Test
+    fun `a pass is kept, renewed and forgotten beside the sign-in and never that of another printer`() {
+        val store = CredentialStore(file, PlaintextCredentialEncryption())
+
+        store.write("shed", "key")
+        store.writePass("shed", "first pass")
+        store.writePass("barn", "barn pass")
+
+        assertEquals("first pass", store.read("shed").pass)
+        assertEquals("key", store.read("shed").credential)
+        assertEquals("barn pass", store.read("barn").pass)
+        assertNull(store.read("barn").credential)
+
+        store.writePass("shed", "renewed pass")
+
+        assertEquals("renewed pass", CredentialStore(file, PlaintextCredentialEncryption()).read("shed").pass)
+
+        store.write("shed", null)
+
+        assertEquals("renewed pass", store.read("shed").pass)
+
+        store.writePass("shed", null)
+
+        assertNull(store.read("shed").pass)
+        assertEquals("barn pass", store.read("barn").pass)
+    }
+
+    @Test
+    fun `removing a printer forgets both its sign-in and its pass`() {
+        val store = CredentialStore(file, PlaintextCredentialEncryption())
+
+        store.write("shed", "key")
+        store.writePass("shed", "pass")
+        store.writePass("barn", "barn pass")
+        store.forget("shed")
+
+        assertNull(store.read("shed").credential)
+        assertNull(store.read("shed").pass)
+        assertEquals("barn pass", store.read("barn").pass)
+    }
+
+    @Test
+    fun `a store written before there were passes opens unchanged`() {
+        val before = """{"shed":"refresh-token"}"""
+
+        file.writeText(before)
+
+        val read = CredentialStore(file, PlaintextCredentialEncryption()).read("shed")
+
+        assertEquals("refresh-token", read.credential)
+        assertNull(read.pass)
+        assertFalse(read.wasUnreadable)
+        assertEquals(before, file.readText())
+    }
+
+    @Test
+    fun `what was read does not print what it holds`() {
+        val store = CredentialStore(file, PlaintextCredentialEncryption())
+
+        store.write("shed", "secret-key")
+        store.writePass("shed", "secret-pass")
+
+        assertFalse(store.read("shed").toString().contains("secret"))
+    }
+
+    @Test
+    fun `a pass is written only while the printer still leads outside the same way`() {
+        val shed = SavedPrinter("shed", "Shed", "shed.local", away = "https://shed.example.com")
+        val kept = Kept(listOf(shed.copy(name = "Renamed", address = "10.0.0.2")))
+
+        assertTrue(kept.stillLeadsOutside(shed))
+        assertFalse(Kept().stillLeadsOutside(shed))
+        assertFalse(kept.stillLeadsOutside(shed.copy(away = "https://barn.example.com")))
+        assertFalse(kept.stillLeadsOutside(shed.copy(away = null)))
+    }
+
+    @Test
     fun `only a printer still kept at that address may have its sign-in written`() {
         val shed = SavedPrinter("shed", "Shed", "shed.local")
         val kept = Kept(listOf(shed.copy(name = "Renamed")))

@@ -8,6 +8,10 @@ name and password, and asks where the user is known if the printer has more than
 not kept. The key, or the pass the printer gives for the password, is kept in the phone's secure storage until you sign
 out under "More" or remove the printer. Signing out ends every open window of that login.
 
+The Android app also reaches a printer from outside, through Cloudflare. It offers the address it learns at home, or you
+type it when you add or change the printer, and it asks you to sign in to Cloudflare in your browser when it needs to
+([reaching a printer from outside](remote.md)). The iOS app cannot do that yet.
+
 ## iPhone and iPad
 
 For iOS 17 and newer. **Nobody has run the app on an iPhone or iPad yet.** Its parts without a screen are tested and the
@@ -136,7 +140,8 @@ tiller.signing.alias=tiller
 ```
 
 Then build again. Back up the keystore and its password. An identifier other than `tiller.phone` can be given with
-`-Ptiller.applicationId=org.example.printer`.
+`-Ptiller.applicationId=org.example.printer`. Leave underscores out of it, or signing in to Cloudflare cannot come back to
+the app.
 
 ### Install it
 

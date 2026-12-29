@@ -16,7 +16,7 @@ use tiller_link::PretendAccess;
 use tiller_mobile::{
     CloudflareSignInListener, MobileError, Pressed, PrinterArea, PrinterCameraListener,
     PrinterCloudflareSignIn, PrinterConnection, PrinterHeader, PrinterPass, PrinterPlace,
-    ShownCameraPicture,
+    ShownCameraPicture, cloudflare_sign_in_words, read_away_address,
 };
 use tokio::{
     io::{AsyncWriteExt as _, copy_bidirectional},
@@ -943,4 +943,37 @@ fn an_unusable_app_link_is_refused_with_a_clear_sentence() {
     };
 
     assert_eq!(reason, "The app's own sign-in link cannot be used.");
+}
+
+#[test]
+fn an_away_address_is_read_as_https_and_refused_where_others_could_read_along() {
+    assert_eq!(
+        read_away_address(" printer.example.com ".to_owned()).unwrap(),
+        "https://printer.example.com:443"
+    );
+    assert_eq!(
+        read_away_address("http://127.0.0.1:8000".to_owned()).unwrap(),
+        "http://127.0.0.1:8000"
+    );
+
+    let kept = read_away_address("http://127.0.0.1:8000".to_owned()).unwrap();
+
+    assert_eq!(read_away_address(kept.clone()).unwrap(), kept);
+
+    let unprotected = read_away_address("http://printer.example.com".to_owned()).unwrap_err();
+    let nonsense = read_away_address("  ".to_owned()).unwrap_err();
+
+    assert!(matches!(unprotected, MobileError::UnprotectedAway));
+    assert!(matches!(nonsense, MobileError::NotAnAddress));
+}
+
+#[test]
+fn the_words_of_a_sign_in_are_those_of_the_other_apps() {
+    let words = cloudflare_sign_in_words();
+
+    assert_eq!(words.title, CloudflareSignIn::SIGN_IN);
+    assert_eq!(words.asking, CloudflareSignIn::ASKING);
+    assert_eq!(words.browser, CloudflareSignIn::BROWSER);
+    assert_eq!(words.open_again, CloudflareSignIn::OPEN_AGAIN);
+    assert_eq!(words.again, CloudflareSignIn::AGAIN);
 }

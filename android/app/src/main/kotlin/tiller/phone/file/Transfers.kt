@@ -29,6 +29,7 @@ class Transfers(
     private val main: Executor,
     authority: String?,
     private val addressToCarry: (String) -> String?,
+    private val headersFor: HeadersFor,
 ) {
     private val carriers = Executors.newCachedThreadPool { work -> Thread(work, "carrying") }
     private val sockets: SSLSocketFactory? by lazy { authority?.let(::socketsThatTrust) }
@@ -130,7 +131,7 @@ class Transfers(
             if (address == null) {
                 Answer.Lost
             } else {
-                val connection = requestTo(address, sockets, AN_UPLOAD_IS_ANSWERED_WITHIN)
+                val connection = requestTo(address, sockets, AN_UPLOAD_IS_ANSWERED_WITHIN, headersFor)
 
                 post(connection, form, source.size, { documents.read(source.uri) }, stopper, moved)
             }
@@ -194,6 +195,7 @@ class Transfers(
                 address,
                 sockets,
                 A_DOWNLOAD_HEARS_WITHIN,
+                headersFor,
                 { documents.write(into) },
                 { documents.delete(into) },
                 stopper,

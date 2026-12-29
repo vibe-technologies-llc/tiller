@@ -28,6 +28,8 @@ private fun written(printer: SavedPrinter) =
         .put("address", printer.address)
         .put("likeness", printer.likeness)
         .put("authority", printer.authority)
+        .put("away", printer.away)
+        .put("declinedAway", printer.declinedAway)
 
 private fun printerIn(json: JSONObject) =
     SavedPrinter(
@@ -36,6 +38,8 @@ private fun printerIn(json: JSONObject) =
         address = json.getString("address"),
         likeness = json.textOrNull("likeness"),
         authority = json.textOrNull("authority"),
+        away = json.textOrNull("away"),
+        declinedAway = json.textOrNull("declinedAway"),
     )
 
 private fun JSONObject.textOrNull(name: String) = if (isNull(name)) null else getString(name)

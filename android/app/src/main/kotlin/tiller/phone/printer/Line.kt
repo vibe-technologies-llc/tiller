@@ -23,6 +23,7 @@ import uniffi.tiller_mobile.Pressed
 import uniffi.tiller_mobile.PrinterArea
 import uniffi.tiller_mobile.PrinterConnection
 import uniffi.tiller_mobile.PrinterCredential
+import uniffi.tiller_mobile.PrinterPass
 
 private val SEEN_BY_A_TRANSFER = setOf(PrinterArea.STANDING, PrinterArea.FILES, PrinterArea.PRINT)
 
@@ -43,29 +44,44 @@ class Line(
     val films: FilmReel,
     documents: Documents,
     logsFolder: java.io.File,
+    private val news: NetworkNews,
     private val told: (Line, PrinterArea) -> Unit,
     keptCredential: String? = null,
+    keptPass: String? = null,
 ) {
     private val handOver = HandOver(hands.main, ::hear)
     private val inOrder = oneAfterAnotherUntilLeft()
     private val credential = keptCredential?.let(::understood)
 
+    private val pass = keptPass?.let(::understoodPass)
+    private var watchingTheNetwork: AutoCloseable? = null
+
     val keptCredentialWasRejected = keptCredential != null && credential == null
+
+    val keptPassWasRejected = keptPass != null && pass == null
 
     val printer: PrinterConnection =
         PrinterConnection(
             saved.name,
             saved.address,
-            null,
+            saved.away,
             credential,
-            null,
+            pass,
             saved.likeness,
             handOver,
         )
     val showing: Showing
     val presses: Presses = Presses(inOrder, hands.main, printer::press, { printer.offer(it).question }) { showNow() }
-    val pictures = Pictures(printer::urlOf, printer::urlForPicture, saved.authority)
-    val transfers = Transfers(printer.transfers(), documents, hands.main, saved.authority, printer::urlToCarry)
+    val pictures = Pictures(printer::urlOf, printer::urlForPicture, saved.authority, printer::headersForUrl)
+    val transfers =
+        Transfers(
+            printer.transfers(),
+            documents,
+            hands.main,
+            saved.authority,
+            printer::urlToCarry,
+            printer::headersForUrl,
+        )
     val logs = LogReel(logsFolder, Executors.newSingleThreadExecutor { work -> Thread(work, "logs") }, hands.main, pictures)
     val forms = Forms { form -> ask(form::close) }
     private val toolpaths = ToolpathReel(Executors.newCachedThreadPool { work -> Thread(work, "toolpaths") })
@@ -92,6 +108,7 @@ class Line(
                     keepTheTime()
                     printer.connect()
                     printer.checkNow()
+                    watchTheNetwork()
                     null
                 } catch (problem: MobileException) {
                     problem.message.orEmpty()
@@ -186,12 +203,27 @@ class Line(
 
     private fun disconnectOnceStopped() {
         hands.stopping.submit {}.get()
+        watchingTheNetwork?.close()
+        watchingTheNetwork = null
         printer.disconnect()
+    }
+
+    private fun watchTheNetwork() {
+        if (watchingTheNetwork == null) {
+            watchingTheNetwork = news.watch { ask(printer::networkChanged) }
+        }
     }
 
     private fun understood(kept: String): PrinterCredential? =
         try {
             PrinterCredential.fromWhatWasKept(kept)
+        } catch (_: MobileException) {
+            null
+        }
+
+    private fun understoodPass(kept: String): PrinterPass? =
+        try {
+            PrinterPass.fromWhatWasKept(kept)
         } catch (_: MobileException) {
             null
         }

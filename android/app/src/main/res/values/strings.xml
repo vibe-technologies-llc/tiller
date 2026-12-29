@@ -33,6 +33,12 @@
     <string name="more_about">More about %1$s</string>
     <string name="more_pages">More</string>
     <string name="move">Move</string>
+    <string name="address_outside">Address from outside</string>
+    <string name="address_outside_example">printer.example.com</string>
+    <string name="address_outside_help">The name Cloudflare serves the printer under, such as printer.example.com. tiller goes there when the printer does not answer at home. Leave it empty to have none.</string>
+    <string name="no_browser">No browser is installed to sign in with.</string>
+    <string name="sign_in_interrupted">tiller was closed while your browser was open. Sign in again.</string>
+    <string name="state_and_place">%1$s · %2$s</string>
     <string name="name">Name</string>
     <string name="name_help">Left empty, its address is its name.</string>
     <string name="network_refused">Android keeps this app out of the network at home, so a printer there cannot be reached.</string>

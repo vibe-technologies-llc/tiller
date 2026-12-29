@@ -3,6 +3,7 @@ mod camera_form;
 mod camera_setup;
 mod camera_watch;
 mod cameras;
+mod cloudflare;
 mod command_line;
 mod common;
 mod console;
@@ -54,6 +55,7 @@ pub use self::{
         ShownAddress, ShownCameraCard, ShownCameraFeed, ShownCameras, ShownNetworkCameraOffer,
         ShownOfferedCamera, ShownStill,
     },
+    cloudflare::{CloudflareSignInWords, cloudflare_sign_in_words},
     command_line::{PrinterConsoleFilter, ShownCommandLine, ShownCompletion, ShownConsoleSwitch},
     common::{ShownBlank, ShownFact},
     console::{ConsoleMark, ShownConsole, ShownInk, ShownKind, ShownLine},

@@ -32,6 +32,9 @@ class SmallServer(private val answer: ByteArray) : AutoCloseable {
 
     fun heard(): Heard = request.get(10, TimeUnit.SECONDS)
 
+    val hasHeard: Boolean
+        get() = request.isDone
+
     override fun close() = socket.close()
 
     private fun read(wire: InputStream): Heard {

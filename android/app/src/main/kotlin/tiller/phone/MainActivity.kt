@@ -16,6 +16,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import tiller.phone.printer.signInAnswer
 import tiller.phone.shell.LocalNetwork
 import tiller.phone.shell.Shell
 import tiller.phone.theme.Paint
@@ -30,6 +31,8 @@ class MainActivity : ComponentActivity() {
 
         if (savedInstanceState == null) {
             take(intent)
+        } else {
+            savedInstanceState.getString(SIGNING_IN)?.let(desk::signInWasInterrupted)
         }
 
         setContent { App() }
@@ -40,8 +43,19 @@ class MainActivity : ComponentActivity() {
         take(intent)
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        desk.entry.waitsFor?.let { outState.putString(SIGNING_IN, it) }
+    }
+
     private fun take(intent: Intent) {
-        arrivedWith(intent)?.let(desk::arrive)
+        val answer = signInAnswer(intent.action, intent.dataString, intent.flags, packageName)
+
+        if (answer != null) {
+            desk.entry.answer(answer)
+        } else {
+            arrivedWith(intent)?.let(desk::arrive)
+        }
     }
 
     override fun onStart() {
@@ -101,5 +115,6 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val NOTIFICATIONS_REQUEST = 14
+        const val SIGNING_IN = "signingInAt"
     }
 }
