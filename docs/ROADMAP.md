@@ -229,6 +229,5 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   with all of them and `SHA256SUMS`.
 - **[S] The packages on a real host.** The unit has only run under systemd in a container. **Done when**, with the
   owner present, `tillerd@<user>` serves a printer from an installed package, survives a reboot and an upgrade.
-- **[S] The link on macOS.** Its tests run on Windows in CI. On macOS every one of them has passed, never all in one run: what failed in the last two is mended, and GitHub often has no machine for the next. **Done when** `macos.yml` is green.
 - **[S] On a Pi.** Memory and load of `tillerd` during a print on a Raspberry Pi 3.
   **Done when** the numbers are in the README and lower than Moonraker's.
