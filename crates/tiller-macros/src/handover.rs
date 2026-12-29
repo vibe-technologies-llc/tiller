@@ -67,7 +67,15 @@ fn settings_of(settings: &PurgeSection) -> impl Iterator<Item = (&'static str, L
         .into_iter()
         .filter_map(|number| Some((number.key, Literal::number(number.value)?)));
 
-    [("style", Literal::text(style))].into_iter().chain(numbers)
+    [
+        ("style", Literal::text(style)),
+        (
+            "touch_before_mesh",
+            Literal::flag(settings.touch_before_mesh),
+        ),
+    ]
+    .into_iter()
+    .chain(numbers)
 }
 
 fn in_the_order_written(measured: &MeasuredFile) -> Option<[(&'static str, Literal); 6]> {

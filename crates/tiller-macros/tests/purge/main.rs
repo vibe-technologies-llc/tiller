@@ -17,4 +17,5 @@ mod section;
 mod settings;
 mod soundness;
 mod timelapse;
+mod touch;
 mod towers;

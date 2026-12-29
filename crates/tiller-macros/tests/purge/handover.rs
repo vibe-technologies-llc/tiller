@@ -383,3 +383,29 @@ async fn a_copy_of_the_macros_that_cannot_tell_a_tower_apart_still_purges_clear_
     assert!(purge.deposit_area().gap_to(&part_and_tower()) >= settings.margin_mm - ROUNDING);
     assert!(mesh.says("from 80.0,40.2 to 180.0,121.0"), "{mesh:?}");
 }
+
+#[tokio::test]
+async fn touch_before_mesh_is_handed_over_and_skipped_for_an_older_copy() {
+    let klipper = Klipper::with_the_macros().await;
+    let settings = PurgeSection {
+        touch_before_mesh: true,
+        ..PurgeSection::default()
+    };
+
+    klipper.run(&handover(&settings, None, |_| true)).await;
+
+    assert_eq!(klipper.variables()["touch_before_mesh"], json!(true));
+
+    let older = PURGE
+        .contents
+        .replace("variable_touch_before_mesh: False\n", "");
+    let older_klipper = Klipper::with(&older).await;
+    let known = older_klipper.variables();
+    let script = handover(&settings, None, |variable| known.contains_key(variable));
+
+    assert!(!script.contains("touch_before_mesh"));
+
+    older_klipper.run(&script).await;
+
+    assert!(!older_klipper.variables().contains_key("touch_before_mesh"));
+}

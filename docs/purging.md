@@ -5,6 +5,7 @@ Three macros that keep the start of a print close to the part:
 - `TILLER_PURGE` primes the nozzle right beside the part about to be printed, as a line or a blob.
 - `TILLER_PARK` waits for the nozzle's temperature where that purge will start, so it drips there and not on the way.
 - `TILLER_MESH` probes the bed only where the part will be.
+- `TILLER_TOUCH` homes Z by touching the bed with a Cartographer probe, cooling the nozzle first when needed.
 
 ## Setting it up
 
@@ -100,6 +101,7 @@ length_mm = 40
 | `BED_MARGIN` | `bed_margin_mm` | 5 | 0, 1000 | Gap to the end of the axes. Raise it if the head travels past the bed |
 | `TIP_DISTANCE` | `tip_distance_mm` | 0 | 0, 1000 | Extra filament first, if it was left pulled back from the nozzle |
 | `RETRACT` | `retract_mm` | 0.5 | 0, 10 | Pulled back at the end. Set 0 if the first line starts thin |
+| `TOUCH` (on `TILLER_MESH`) | `touch_before_mesh` | `false` | `0` or `1` | Run `TILLER_TOUCH` right before the mesh |
 
 The `variable_` lines of `tiller-purge.cfg` have the same names and are the other place to set them for good, after a restart
 of Klipper. `[purge]` wins over them: `tillerd` hands the macro what is written there each time it starts a print, and what
@@ -154,3 +156,42 @@ the mesh, or when a `faulty_region` is in the way. Your saved `default` mesh is 
 
 If the printer is not homed, or a print is paused, it stops with a message; `CLEAR_PAUSE` helps here too when no print is
 paused.
+
+## Homing by touch
+
+`TILLER_TOUCH` homes Z with a Cartographer probe before the mesh, so the nozzle's height is measured at printing temperature
+after any levelling (`QUAD_GANTRY_LEVEL`, `Z_TILT_ADJUST`) has already run. It works with both `[cartographer]`
+(`CARTOGRAPHER_TOUCH_HOME`) and the older `[scanner]` (`CARTOGRAPHER_TOUCH`).
+
+It is off by default. Turn it on for every `TILLER_MESH` in `tiller.toml`:
+
+```toml
+[purge]
+touch_before_mesh = true
+```
+
+Or set `variable_touch_before_mesh: True` in `tiller-purge.cfg`. For a single call, pass `TILLER_MESH TOUCH=1` or
+`TILLER_MESH TOUCH=0`, or call `TILLER_TOUCH` by hand after homing X and Y.
+
+In `PRINT_START`, keep levelling before `TILLER_MESH`; when `touch_before_mesh` is on, `TILLER_MESH` runs `TILLER_TOUCH`
+first and then measures the mesh.
+
+`TILLER_TOUCH` reads the nozzle limit from the plugin's own setting (`UNSAFE_max_touch_temperature` in `[cartographer touch]`
+or `scanner_touch_max_temp` in `[scanner]`) and never allows more than 150 °C whatever is written there. If the active
+nozzle's target is above that limit, it lowers the target, waits up to 5 minutes (checked every 2 seconds, without changing
+the part fan) until the nozzle has cooled 2 °C below the limit, runs the touch command, and restores the target afterwards.
+It waits for the nozzle to heat back up only if the target had already been reached before. A nozzle that was off stays off,
+and a target is never raised above what it was. With several extruders, only the active one is cooled; if another extruder is
+hotter than the limit, nothing touches.
+
+When it cannot touch, it leaves the target as it was, prints one line beginning `TILLER_TOUCH:` in the console, and lets the
+print go on:
+
+- `TILLER_TOUCH: skipped, no Cartographer probe is configured` — neither `[cartographer]` nor `[scanner]` is in `printer.cfg`.
+- `TILLER_TOUCH: skipped, the probe is not calibrated for touch` — `[cartographer]` has no loaded touch model, or `[scanner]`
+  is not in `touch` mode.
+- `TILLER_TOUCH: skipped, <extruder> is hotter than <limit> C` — another extruder is hotter than the limit.
+- `TILLER_TOUCH: skipped, <extruder> did not cool to <temp> C within 5 minutes` — the active nozzle did not cool in time.
+
+If X or Y is not homed, or a print is paused, `TILLER_TOUCH` stops with a refusal (`CLEAR_PAUSE` helps here too when no print
+is paused). If Klipper or the plugin itself refuses the touch, the print stops as with any failed homing.

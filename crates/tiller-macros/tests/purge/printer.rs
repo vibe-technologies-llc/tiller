@@ -73,6 +73,8 @@ pub struct Tool {
     pub max_cross_section: f64,
     pub longest_push: f64,
     pub can_extrude: bool,
+    pub temperature: f64,
+    pub target: f64,
 }
 
 impl Tool {
@@ -84,6 +86,8 @@ impl Tool {
             max_cross_section: 4.0 * nozzle * nozzle,
             longest_push: 50.0,
             can_extrude: true,
+            temperature: 200.0,
+            target: 200.0,
         }
     }
 
@@ -252,7 +256,11 @@ impl Printer {
             });
             status.insert(
                 tool.name.to_owned(),
-                json!({"can_extrude": tool.can_extrude}),
+                json!({
+                    "can_extrude": tool.can_extrude,
+                    "temperature": tool.temperature,
+                    "target": tool.target,
+                }),
             );
         }
 

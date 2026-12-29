@@ -18,6 +18,10 @@ impl Literal {
         Self(number.to_string())
     }
 
+    pub fn flag(value: bool) -> Self {
+        Self(if value { "True" } else { "False" }.to_owned())
+    }
+
     pub fn no_point() -> Self {
         Self("[]".to_owned())
     }

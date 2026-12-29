@@ -21,6 +21,7 @@ pub struct PurgeSection {
     pub bed_margin_mm: f64,
     pub tip_distance_mm: f64,
     pub retract_mm: f64,
+    pub touch_before_mesh: bool,
 }
 
 impl Default for PurgeSection {
@@ -34,6 +35,7 @@ impl Default for PurgeSection {
             bed_margin_mm: 5.0,
             tip_distance_mm: 0.0,
             retract_mm: 0.5,
+            touch_before_mesh: false,
         }
     }
 }
@@ -131,8 +133,13 @@ mod tests {
                 bed_margin_mm: 5.0,
                 tip_distance_mm: 2.0,
                 retract_mm: 0.5,
+                touch_before_mesh: false,
             }
         );
+
+        fs::write(&path, "[purge]\ntouch_before_mesh = true\n").unwrap();
+
+        assert!(Config::load(&path).unwrap().purge.touch_before_mesh);
     }
 
     #[test]

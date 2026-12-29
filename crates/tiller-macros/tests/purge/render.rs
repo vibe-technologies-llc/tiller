@@ -144,6 +144,7 @@ thread_local! {
 pub fn keeper_of_the_variables(name: &str) -> &'static str {
     match name {
         "PAUSE" | "RESUME" | "CANCEL_PRINT" => "_TILLER_STEP_ASIDE",
+        "_TILLER_TOUCH_WAIT" | "_TILLER_TOUCH_FINISH" => "_TILLER_TOUCH_WAIT",
         _ if name.starts_with("_TILLER_") => "_TILLER_STEP_ASIDE",
         _ if name.starts_with("TILLER_") => "TILLER_PURGE",
         _ => "TIMELAPSE_TAKE_FRAME",

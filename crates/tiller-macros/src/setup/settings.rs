@@ -8,6 +8,7 @@ use crate::{
 };
 
 const STYLE: &str = "style";
+const TOUCH_BEFORE_MESH: &str = "touch_before_mesh";
 const LINE: &str = "line";
 const BLOB: &str = "blob";
 const PARK_PLACES: [&str; 7] = [
@@ -33,6 +34,7 @@ const PAUSE_NUMBERS: [(&str, f64, f64); 7] = [
 pub enum Takes {
     Number { least: f64, most: f64 },
     OneOf(&'static [&'static str]),
+    Flag,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -45,6 +47,7 @@ pub struct Setting {
 pub enum Value {
     Number(f64),
     Word(&'static str),
+    Flag(bool),
 }
 
 pub type Values = BTreeMap<&'static str, Value>;
@@ -68,6 +71,12 @@ impl Setting {
                     .find(|word| word.eq_ignore_ascii_case(named))
                     .map(|word| Value::Word(word))
             }
+
+            Takes::Flag => match text {
+                "True" | "true" | "1" => Some(Value::Flag(true)),
+                "False" | "false" | "0" => Some(Value::Flag(false)),
+                _ => None,
+            },
         }
     }
 }
@@ -77,6 +86,7 @@ impl Value {
         let literal = match self {
             Self::Number(number) => Literal::number(number)?,
             Self::Word(word) => Literal::text(word),
+            Self::Flag(flag) => Literal::flag(flag),
         };
 
         Some(literal.to_string())
@@ -96,8 +106,15 @@ pub fn purge_settings() -> Vec<Setting> {
         variable: STYLE,
         takes: Takes::OneOf(&[LINE, BLOB]),
     };
+    let touch_before_mesh = Setting {
+        variable: TOUCH_BEFORE_MESH,
+        takes: Takes::Flag,
+    };
 
-    [style].into_iter().chain(numbers).collect()
+    [style, touch_before_mesh]
+        .into_iter()
+        .chain(numbers)
+        .collect()
 }
 
 pub fn pause_settings() -> Vec<Setting> {
@@ -133,6 +150,7 @@ pub fn purge_as_installed(
             .into_iter()
             .any(|(number, usual)| number.key == key && number != usual)
             || (key == STYLE && configured.style != usual.style)
+            || (key == TOUCH_BEFORE_MESH && configured.touch_before_mesh != usual.touch_before_mesh)
     };
 
     for setting in purge_settings() {
@@ -146,6 +164,7 @@ pub fn purge_as_installed(
             Some(Value::Number(number)) => section.set_number(key, number),
             Some(Value::Word(BLOB)) => section.style = PurgeStyle::Blob,
             Some(Value::Word(_)) => section.style = PurgeStyle::Line,
+            Some(Value::Flag(flag)) => section.touch_before_mesh = flag,
             None => {}
         }
     }
@@ -210,6 +229,7 @@ mod tests {
                 "margin_mm" => "20",
                 "height_mm" => "0.5",
                 "retract_mm" => "99",
+                "touch_before_mesh" => "True",
                 _ => return None,
             };
 
@@ -222,6 +242,7 @@ mod tests {
                 style: PurgeStyle::Blob,
                 length_mm: 45.0,
                 margin_mm: 7.0,
+                touch_before_mesh: true,
                 ..PurgeSection::default()
             }
         );

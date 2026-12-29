@@ -82,6 +82,7 @@ async fn an_unlabelled_file_leaves_its_bounds_and_the_settings_in_the_macro_befo
             "bed_margin_mm": 5.0,
             "tip_distance_mm": 0.0,
             "retract_mm": 0.5,
+            "touch_before_mesh": false,
             "bounds_file": "parts/cube.gcode",
             "bounds_file_size": UNLABELLED.len(),
             "bounds_minimum": [80.5, 70.0],

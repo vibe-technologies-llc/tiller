@@ -59,6 +59,63 @@ fn render_with_jinja2(file: MacroFile, cases: &[(&str, Printer, Call)]) -> Vec<R
     serde_json::from_slice(&output.stdout).unwrap()
 }
 
+fn touch_printers() -> Vec<Printer> {
+    let mut carto_hot = Printer::cartesian(235.0, 235.0);
+    let mut carto_cold = Printer::cartesian(235.0, 235.0);
+    let mut carto_uncal = Printer::cartesian(235.0, 235.0);
+    let mut scanner_touch = Printer::cartesian(235.0, 235.0);
+    let mut scanner_scan = Printer::cartesian(235.0, 235.0);
+
+    for printer in [&mut carto_hot, &mut carto_cold, &mut carto_uncal] {
+        printer.mesh = Some(MeshSection::rectangular([15.0; 2], [220.0; 2], [9, 7]));
+        printer
+            .extra_settings
+            .insert("cartographer".to_owned(), json!({}));
+        printer.extra_settings.insert(
+            "cartographer touch".to_owned(),
+            json!({"unsafe_max_touch_temperature": 150}),
+        );
+    }
+
+    carto_hot.extras.insert(
+        "cartographer".to_owned(),
+        json!({"touch": {"current_model": "default"}}),
+    );
+    carto_hot.tools[0].temperature = 250.0;
+    carto_hot.tools[0].target = 250.0;
+    carto_cold.extras.insert(
+        "cartographer".to_owned(),
+        json!({"touch": {"current_model": "default"}}),
+    );
+    carto_cold.tools[0].temperature = 25.0;
+    carto_cold.tools[0].target = 0.0;
+    carto_uncal.extras.insert(
+        "cartographer".to_owned(),
+        json!({"touch": {"current_model": "none"}}),
+    );
+
+    scanner_touch.mesh = Some(MeshSection::rectangular([15.0; 2], [220.0; 2], [9, 7]));
+    scanner_touch.extra_settings.insert(
+        "scanner".to_owned(),
+        json!({"mode": "touch", "scanner_touch_max_temp": 140}),
+    );
+    scanner_touch.tools[0].temperature = 180.0;
+    scanner_touch.tools[0].target = 220.0;
+    scanner_scan.mesh = Some(MeshSection::rectangular([15.0; 2], [220.0; 2], [9, 7]));
+    scanner_scan.extra_settings.insert(
+        "scanner".to_owned(),
+        json!({"mode": "scan", "scanner_touch_max_temp": 150}),
+    );
+
+    vec![
+        carto_hot,
+        carto_cold,
+        carto_uncal,
+        scanner_touch,
+        scanner_scan,
+    ]
+}
+
 fn printers() -> Vec<Printer> {
     let parts = [
         vec![Rect::new([80.0, 80.0], [120.0, 121.5])],
@@ -101,6 +158,8 @@ fn printers() -> Vec<Printer> {
     shifted.gcode.base = [3.0, -4.0, 0.0, 0.0];
 
     let mut printers = vec![cold, unhomed, broken, offset];
+
+    printers.extend(touch_printers());
 
     printers.extend(meshed.paused_in_every_way());
 
@@ -145,6 +204,9 @@ fn calls() -> Vec<Call> {
         Call::with(&[("STYLE", "spiral")]),
         Call::with(&[("ONLY_PARK", "1"), ("LENGTH", "60")]),
         Call::with(&[("ONLY_PARK", "1"), ("STYLE", "blob"), ("MARGIN", "-1")]),
+        Call::with(&[("TOUCH", "1")]),
+        Call::with(&[("TOUCH", "0")]).set("touch_before_mesh", true),
+        Call::with(&[("TOUCH", "2")]),
     ]
 }
 
@@ -156,17 +218,48 @@ fn the_real_jinja2_renders_the_same_gcode() {
     }
 
     let calls = calls();
-    let cases: Vec<(&str, Printer, Call)> = printers()
+    let mut cases: Vec<(&str, Printer, Call)> = printers()
         .into_iter()
         .flat_map(|printer| {
             calls.iter().flat_map(move |call| {
                 let printer = printer.clone();
 
-                ["TILLER_PURGE", "TILLER_PARK", "TILLER_MESH"]
+                ["TILLER_PURGE", "TILLER_PARK", "TILLER_MESH", "TILLER_TOUCH"]
                     .map(|name| (name, printer.clone(), call.clone()))
             })
         })
         .collect();
+
+    let wait_calls = [
+        Call::with(&[("TOOL", "extruder"), ("LIMIT", "148.0")]).set("waiting", 1),
+        Call::with(&[("TOOL", "extruder"), ("LIMIT", "148.0")]).set("waiting", 0),
+    ];
+    let finish_calls = [
+        Call::with(&[
+            ("TOOL", "extruder"),
+            ("LIMIT", "148.0"),
+            ("COMMAND", "CARTOGRAPHER_TOUCH_HOME"),
+            ("RESTORE", "250.0"),
+            ("WAIT", "1"),
+        ]),
+        Call::with(&[
+            ("TOOL", "extruder"),
+            ("LIMIT", "148.0"),
+            ("COMMAND", "CARTOGRAPHER_TOUCH"),
+            ("RESTORE", "-1.0"),
+            ("WAIT", "0"),
+        ]),
+    ];
+
+    for printer in printers().into_iter().take(9) {
+        for call in &wait_calls {
+            cases.push(("_TILLER_TOUCH_WAIT", printer.clone(), call.clone()));
+        }
+
+        for call in &finish_calls {
+            cases.push(("_TILLER_TOUCH_FINISH", printer.clone(), call.clone()));
+        }
+    }
 
     assert_rendered_alike(PURGE, &cases);
 }

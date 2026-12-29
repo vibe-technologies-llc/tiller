@@ -14,7 +14,8 @@ travel is short, the bed wears evenly and the filament is ready. Written from th
 files.
 
 - **It is a Klipper macro, `TILLER_PURGE`, in `klipper/tiller-purge.cfg`**, called from the owner's
-  `PRINT_START` after heating. `TILLER_PARK` and `TILLER_MESH` are in the same file, so there is one `[include]`.
+  `PRINT_START` after heating. `TILLER_PARK`, `TILLER_MESH` and `TILLER_TOUCH` (with its helpers `_TILLER_TOUCH_WAIT` and
+  `_TILLER_TOUCH_FINISH`) are in the same file, so there is one `[include]`.
   Everything they decide is worked out inside Klipper: calling out to `tillerd` cannot be waited for, and a print never
   depends on us.
 - **Where the part is** comes from `printer.exclude_object.objects` when the slicer labelled objects, and from the
@@ -93,7 +94,21 @@ files.
   follows it.
 - **`TILLER_MESH` finds the part as the purge does**, in a copy of those lines, and reads the measured bounds from
   `printer["gcode_macro TILLER_PURGE"]`, those without the tower where there are any; it has no variables. Its margin is
-  `[bed_mesh] adaptive_margin`, or `MARGIN`.
+  `[bed_mesh] adaptive_margin`, or `MARGIN`. When `touch_before_mesh` is on (or `TOUCH=1`), it calls `TILLER_TOUCH` right
+  before `BED_MESH_CALIBRATE`; `TOUCH=0` overrides it off, and off sends the same script to the byte as without it.
+- **`TILLER_TOUCH` homes Z by touch for both Cartographer generations**: `[cartographer]` (`CARTOGRAPHER_TOUCH_HOME`,
+  calibrated when `printer.cartographer.touch.current_model` is neither empty nor `'none'`, limit
+  `[cartographer touch]` `unsafe_max_touch_temperature`) and `[scanner]` (`CARTOGRAPHER_TOUCH`, calibrated when
+  `[scanner]` `mode`, or deprecated `calibration_method`, is `'touch'`, limit `scanner_touch_max_temp`). The limit is
+  always capped at 150 °C. It refuses a paused print or unhomed X/Y. No probe, an uncalibrated probe, another hot extruder
+  or a cooling timeout skips with one `TILLER_TOUCH:` line, restores the target and lets the print go on. A cold nozzle stays
+  cold and a target is never raised above what it was. Cooling uses a flat sequence of 150 calls to `_TILLER_TOUCH_WAIT`
+  (2 s `G4 P2000` + `M400` each, 5 minutes at most, no `delayed_gcode` timer so cancel, stop or restart leaves nothing
+  acting later) followed by `_TILLER_TOUCH_FINISH`, which re-reads the temperature, runs the touch when cool (2 °C below
+  the limit when the target was lowered), and restores the target (with `TEMPERATURE_WAIT` only if it had been reached
+  within 2 °C). The target cannot be restored before `CARTOGRAPHER_TOUCH_HOME` because `cartographer3d-plugin` checks
+  `max(temperature, target) > max_temp + 2`, so a plugin refusal during the touch aborts with the target left at the lowered
+  value.
 - **A probe's plugin stays the driver, ours is the layer above it**, by the owner's ruling (Cartographer, `mesh/probe.rs` in `tiller-client`): nothing of ours runs inside
   Klipper but macros. Names, parameters and printed lines are read from the plugin's source, not from its documentation, which is ahead of its releases.
 - **The mesh covers the brim and the supports too**: they are what the first layer has to hold on to, and past its edge
