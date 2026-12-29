@@ -50,6 +50,13 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[S] Purging and pausing on a real Klipper.** `TILLER_PURGE`, `TILLER_PARK`, `TILLER_MESH` and our `PAUSE`, `RESUME` and `CANCEL_PRINT` have run in Klipper's batch mode, never on a
   printer. **Done when**, with the owner present, a mesh, a park, a line and a blob work cleanly on a rectangular bed and on a
   delta, a print is paused, resumed without a mark on the part, and cancelled out of a pause and out of printing on each, and a cold nozzle is refused, which batch mode cannot show.
+- **[M] The Cartographer probe.** `[cartographer]` and the older `[scanner]` count as probes (`PROBES_OF_OTHER_NAMES` in `tiller-client`) and get nothing more, although its plugin measures a mesh by `scan`,
+  its default, or by `METHOD=touch`. Open: both ways on the mesh page of every app (`ProbeWay::all_of` knows only `[probe_eddy_current]`); a question before measuring that says what a scan and a touch do
+  in place of "goes to" each point, with the nozzle no hotter for a touch than its plugin allows; its commands (`CARTOGRAPHER_TOUCH_HOME`, the calibrations, the models) in the reference of the G-code language and
+  known to the check; and what its plugin prints while it measures, for the progress. Names, parameters and lines are read from the plugin's source, with both generations told apart. **Done when** a simulated printer
+  with each section is measured in each way it has, with fitting words and either right progress or none, the editor explains the commands, and `TILLER_MESH` passes on only parameters the plugin takes.
+- **[S] [needs: The Cartographer probe] The Cartographer probe on a real printer.** **Done when**, with the owner present and somebody's probe, a bed is homed by touch, measured by scan and by touch from an app and by
+  `TILLER_MESH` in a print's start, and the progress and words fit what happens.
 
 ## The apps
 
