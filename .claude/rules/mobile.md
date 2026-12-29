@@ -422,7 +422,8 @@ On a Mac `build.sh` takes the SDK and the tools from Xcode, for the release; `pa
   memory, its length is sent and redirects are refused. It takes the file's size again on disk, and is refused without that
   room. A streamed body is not used: the two Foundations differ in what they can stream, and Linux's sends it chunked.
   Linux's crashes (a `try!` around `curl_easy_pause`) when a transfer ends while it waits for a piece of the file, so a test
-  server that refuses or hangs up reads well into the body first.- **"More" and the login are Android's**: who is signed in and Sign out, with its question, are on the sheet, and the login stands in
+  server that refuses or hangs up reads well into the body first.
+- **"More" and the login are Android's**: who is signed in and Sign out, with its question, are on the sheet, and the login stands in
   the place of the pages.
 - **The bar holds `Page::MOST_USED`, and "More" opens a sheet below the header with the other pages** (`PageHere.isInTheBar`). Such a page
   has a back control inside it, not in the header, to the last page of the bar that was open.
