@@ -70,6 +70,7 @@ fi
 %license %{_licensedir}/tiller-server/*
 %{_bindir}/tillerd
 %{_unitdir}/tillerd@.service
+%{_sysusersdir}/tiller-server.conf
 %{_datadir}/polkit-1/rules.d/tillerd.rules
 %{_datadir}/tiller/
 %dir %{_sysconfdir}/tiller

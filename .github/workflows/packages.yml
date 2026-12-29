@@ -201,6 +201,7 @@ jobs:
           apt-get install -y --no-install-recommends systemd ./assets/*.deb
           tillerd --version
           tiller --version
+          getent group render
           systemd-analyze verify tillerd@nobody.service
 
   install-rpm:
@@ -222,6 +223,7 @@ jobs:
           dnf install -y systemd ./assets/*.rpm
           tillerd --version
           tiller --version
+          getent group render
           systemd-analyze verify tillerd@nobody.service
 
   install-arch:
@@ -248,6 +250,7 @@ jobs:
           pacman -U --disable-sandbox --noconfirm ./assets/*.pkg.tar.*
           tillerd --version
           tiller --version
+          getent group render
           systemd-analyze verify tillerd@nobody.service
 
   windows:
