@@ -124,13 +124,11 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[L] The other pages on iOS.** Files as a whole, a selection or a folder as one archive among them (`CAN_CHOOSE_A_FILE` in `tiller-mobile` holds it
   back there), moving pictures, one unit each, after Android's, and the height under the finger on the bed mesh. **Done when** both apps have the same pages.
 - **[S] The Android app on a real phone.** Only an emulator has run it. **Done when**, with the owner present, it is installed on an arm64 phone,
-  follows a print at home, and the stop is reached with the keyboard open and with TalkBack.
+  follows a print at home, the stop is reached with the keyboard open and with TalkBack, and a camera of 720p and one of 1080p move without stutter, which
+  `mobile.md` counts for one core of a desktop computer alone.
 - **[S] WebRTC video seen on a phone.** The phones' watch plays WebRTC against the pretend streamer in the tests. In the emulator
   ICE found no way to the streamer, so only the stills it falls back to were seen. **Done when**, with the owner present, a camera of
   go2rtc or MediaMTX moves on an Android phone and on an iPhone.
-- **[S] Sharper moving pictures on the phones.** A frame is halved until it fits, so 720p in a view 912 pixels wide is drawn from 640x360. Halving
-  only while the longest side stays at least as long as asked would do, as `sampleFor` in the Android app has it for JPEG, at up to four times the pixels. **Done when** a
-  picture is never drawn from fewer pixels than its view has while the camera sends more, and what a frame costs on a phone is measured.
 - **[L] Live Activities.** A print on the lock screen, in the Dynamic Island in all its sizes, in StandBy and
   on a paired watch: picture, progress, layer, time left, temperatures, why it paused. Pause and resume there, through app
   intents; cancelling and the emergency stop open the app, where the one is asked about and the other is not pressed by a
