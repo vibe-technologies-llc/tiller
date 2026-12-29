@@ -32,12 +32,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[S] Metadata and thumbnails out of a slicer's own window.** OrcaSlicer, PrusaSlicer, SuperSlicer, BambuStudio, CuraEngine and Kiri:Moto have been read as run from
   the command line, which draws no thumbnail. Simplify3D, ideaMaker and IceSL want a payment or a licence accepted. **Done when**, with files the owner has or
   makes, each gives what Moonraker gives, thumbnails too, or a rule says why not.
-- **[S] The time-lapse of the real ffmpeg on a starved machine.** `a_print_filmed_by_the_real_ffmpeg_plays_in_a_browser`
-  runs at the usual priority, and beside 6 busy processes a core with other builds on top (load 45 to 60 on 16 cores) 3 of
-  94 runs ran into its 20 s wait for an event or nextest's 30 s. Beside 96 busy processes alone 50 of 50 passed, the slowest in 17 s, of which the end of the
-  print to the video took 2 to 3.3 s: most of the test is spent before the render, and where is not known. Where only OpenH264 works, as with Fedora's own ffmpeg, a render still tries
-  Quick Sync and NVENC first, about 0.3 s each there. **Done when** it is known where the time before the render goes, and the test, still
-  without a chosen encoder, passes 100 times in a row under the load it failed under.
 - **[S] Our cameras on real hardware.** `tillerd`'s own cameras have met ffmpeg's test picture, VAAPI on one AMD chip and
   a pretend network camera. The sizes of a Raspberry Pi's camera are read from a listing of `rpicam-hello` written from memory. **Done when**, with the
   owner present, a USB camera with its controls, a Raspberry Pi's camera in the sizes it is offered and the encoder of its board are watched as pictures and as video, and NVENC and Quick Sync where there is one.
