@@ -37,17 +37,13 @@ final class Pictures {
 }
 
 @concurrent
-func picture(
-    at place: ShownAddress,
-    from source: PictureSource,
-    turned turn: PictureTurn = .upright
-) async -> UIImage? {
+func picture(at place: ShownAddress, from source: PictureSource) async -> UIImage? {
     guard let data = await source.bytes(of: place) else { return nil }
 
-    return decode(data, within: source.limits, turned: turn)
+    return decode(data, within: source.limits)
 }
 
-private func decode(_ data: Data, within limits: PictureLimits, turned turn: PictureTurn) -> UIImage? {
+private func decode(_ data: Data, within limits: PictureLimits) -> UIImage? {
     let options = [kCGImageSourceShouldCacheImmediately: true] as CFDictionary
 
     guard let file = CGImageSourceCreateWithData(data as CFData, nil),
@@ -58,21 +54,5 @@ private func decode(_ data: Data, within limits: PictureLimits, turned turn: Pic
         let picture = CGImageSourceCreateImageAtIndex(file, 0, options)
     else { return nil }
 
-    return UIImage(cgImage: picture, scale: 1, orientation: UIImage.Orientation(turn))
-}
-
-extension UIImage.Orientation {
-    fileprivate init(_ turn: PictureTurn) {
-        self =
-            switch turn {
-            case .upright: .up
-            case .mirrored: .upMirrored
-            case .upsideDown: .down
-            case .upsideDownMirrored: .downMirrored
-            case .leftMirrored: .leftMirrored
-            case .right: .right
-            case .rightMirrored: .rightMirrored
-            case .left: .left
-            }
-    }
+    return UIImage(cgImage: picture)
 }

@@ -493,3 +493,13 @@ On a Mac `build.sh` takes the SDK and the tools from Xcode, for the release; `pa
 - **The tests end their programs with `KILL`**, through a shell that reads a pipe: what Foundation starts on Linux has `TERM` blocked, and a pipe closes also when the tests crash.
   The shell keeps each `$!`: in dash, Ubuntu's `/bin/sh`, `$(jobs -p)` is empty, the programs stay and the tests never end.
   A person says yes again when a question changed since, and so do the tests: a check that comes in between changes the one before a print.
+- **A camera is `Watching` in Core, one for each tile**, told a `CameraSight`: in sight, the app not in the background, the camera on and
+  the largest side in pixels. Only with all four is there a `PrinterCameraWatch`; a new side calls `start` again on it. Inactive (the
+  control centre pulled down, the app switcher) counts as in front, since the picture is still on the screen and the link stays up
+  until the background. The watch is made, read, stopped and let go on a thread of the tile's own (`CameraRig`); `newer()` only asks
+  that thread for a read, so at most one waits. The picture is built there by a maker handed in: ImageIO and `CGImage` in the app
+  (`CameraDecoding`), the tests' own on Linux. `CameraBits` refuses bytes that do not fit their measures first. Stills are fetched
+  only while the watch says `takes_stills`. The view turns and mirrors by the image's orientation.
+- **In sight is the tile's frame against the visible part of its scroll view** (`bounds(of: .scrollView)`), with `onAppear` and
+  `onDisappear` for a page left or a lazy row let go. `onScrollVisibilityChange` is iOS 18's. A sheet of ours lies over a tile that
+  still shows behind it, so the camera goes on.

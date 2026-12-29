@@ -27,41 +27,17 @@ final class SmallServer: Sendable {
     let heard = Guarded(false)
     let firstHeard = Guarded("")
 
-    private let listening: Int32
+    private let listening: Listening
     private let held = Guarded<[Int32]>([])
 
     init(saying reply: Data, thenHangsUp: Bool, afterHearing enough: Enough = .anything) throws {
-        #if canImport(Glibc)
-            let stream = Int32(SOCK_STREAM.rawValue)
-        #else
-            let stream = SOCK_STREAM
-        #endif
-
-        let listening = socket(AF_INET, stream, 0)
-        var place = sockaddr_in()
-        var length = socklen_t(MemoryLayout<sockaddr_in>.size)
-
-        place.sin_family = sa_family_t(AF_INET)
-        place.sin_addr.s_addr = inet_addr("127.0.0.1")
-
-        let isListening = withUnsafeMutablePointer(to: &place) { pointer in
-            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { place in
-                bind(listening, place, length) == 0 && listen(listening, 4) == 0
-                    && getsockname(listening, place, &length) == 0
-            }
-        }
-
-        guard isListening else { throw BenchFault.programsUnknown }
+        let listening = try Listening()
 
         self.listening = listening
-        address = "http://127.0.0.1:\(UInt16(bigEndian: place.sin_port))/file"
+        address = "http://127.0.0.1:\(listening.port)/file"
 
         Thread.detachNewThread { [heard, firstHeard, held] in
-            while true {
-                let caller = accept(listening, nil, nil)
-
-                guard caller >= 0 else { return }
-
+            while let caller = listening.take() {
                 Self.hear(caller, until: enough, firstHeard: firstHeard)
                 _ = reply.withUnsafeBytes { send(caller, $0.baseAddress, $0.count, 0) }
 
@@ -100,7 +76,6 @@ final class SmallServer: Sendable {
             callers.forEach { close($0) }
             callers = []
         }
-        shutdown(listening, Int32(SHUT_RDWR))
-        close(listening)
+        listening.end()
     }
 }

@@ -43,16 +43,18 @@ private struct CameraTile: View {
     let line: Line
 
     var body: some View {
-        Panel(title: camera.name) {
-            CameraPicture(camera: camera, line: line)
-            StateWords(words: camera.state, tone: camera.tone)
+        WatchedCamera(camera: camera, line: line) { watching in
+            Panel(title: camera.name) {
+                CameraPicture(camera: camera, watching: watching)
+                StateWords(words: camera.state, tone: camera.tone)
 
-            if let trouble = camera.trouble {
-                Quiet(trouble)
-            }
+                if let trouble = watching.trouble(of: camera) {
+                    Quiet(trouble)
+                }
 
-            if let button = camera.switch {
-                ActionButton(button: button, presses: line.presses)
+                if let button = camera.switch {
+                    ActionButton(button: button, presses: line.presses)
+                }
             }
         }
     }

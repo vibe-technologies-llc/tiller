@@ -17,7 +17,7 @@ public final class Line {
     public internal(set) var troubleOfSignIn: String?
     let keptCredentialWasRejected: Bool
 
-    private let wire: LetGoOn<PrinterConnection>
+    let wire: LetGoOn<PrinterConnection>
     private let hands: Hands
     private let pressing = Hand("pressing")
     private let handOver = HandOver()
