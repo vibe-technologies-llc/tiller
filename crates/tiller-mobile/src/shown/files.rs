@@ -1,6 +1,6 @@
 use tiller_client::{
-    Action, FileBlank, FileDeed, FileKind, FileLayout, FilePath, FileRow, FileWork, OfferedDeed,
-    Selection,
+    Action, ArchiveWords, DownloadWay, FileBlank, FileDeed, FileKind, FileLayout, FilePath,
+    FileRow, FileWork, OfferedDeed, Selection,
 };
 
 use super::common::{ShownBlank, counted, piece};
@@ -102,6 +102,41 @@ pub struct ShownFolderChoice {
     pub go: ShownButton,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum PrinterDownloadWay {
+    Direct {
+        file: String,
+        name: String,
+    },
+    Pack {
+        items: Vec<String>,
+        suggested_name: String,
+    },
+}
+
+impl PrinterDownloadWay {
+    pub(crate) fn of(view: &View, items: &[String]) -> Option<Self> {
+        let files = view.session.files();
+        let paths: Vec<FilePath> = items
+            .iter()
+            .filter_map(|item| FilePath::parse(item))
+            .filter(|path| files.item(path).is_some())
+            .collect();
+
+        match FileDeed::download_way(view.session, &paths)? {
+            DownloadWay::Direct(path) => Some(Self::Direct {
+                name: path.name().to_owned(),
+                file: path.to_string(),
+            }),
+
+            DownloadWay::Pack(call) => Some(Self::Pack {
+                items: call.items,
+                suggested_name: ArchiveWords::suggested_name(view.now, view.seconds_east()),
+            }),
+        }
+    }
+}
+
 impl ShownChosen {
     pub(crate) fn of(view: &View, items: &[String]) -> Self {
         let files = view.session.files();
@@ -119,7 +154,7 @@ impl ShownChosen {
 
         let deeds = FileDeed::with_several(view.session, &there)
             .into_iter()
-            .filter(|offered| offered.deed != FileDeed::Download)
+            .filter(|offered| CAN_CHOOSE_A_FILE || offered.deed != FileDeed::Download)
             .map(|offered| ShownFileDeed::of(view, offered, &there))
             .collect();
         let folders = there
@@ -232,7 +267,9 @@ impl ShownFile {
         let is_folder = row.kind == FileKind::Folder;
         let deeds = FileDeed::with_one(view.session, &row.path)
             .into_iter()
-            .filter(|offered| !(is_folder && offered.deed == FileDeed::Download))
+            .filter(|offered| {
+                CAN_CHOOSE_A_FILE || !(is_folder && offered.deed == FileDeed::Download)
+            })
             .map(|offered| ShownFileDeed::of(view, offered, std::slice::from_ref(&row.path)))
             .collect();
 

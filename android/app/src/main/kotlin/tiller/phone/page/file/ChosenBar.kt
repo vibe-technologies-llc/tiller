@@ -23,7 +23,13 @@ import uniffi.tiller_mobile.PrinterFileDeed
 import uniffi.tiller_mobile.ShownChosen
 
 @Composable
-fun ChosenBar(chosen: ShownChosen, presses: Presses, onMove: () -> Unit, onDone: () -> Unit) {
+fun ChosenBar(
+    chosen: ShownChosen,
+    presses: Presses,
+    onDownload: () -> Unit,
+    onMove: () -> Unit,
+    onDone: () -> Unit,
+) {
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Quiet(chosen.words, Modifier.weight(1f))
@@ -43,10 +49,11 @@ fun ChosenBar(chosen: ShownChosen, presses: Presses, onMove: () -> Unit, onDone:
                         {
                             val action = deed.action
 
-                            if (action != null) {
-                                presses.press(action)
-                            } else if (deed.refused == null) {
-                                onMove()
+                            when {
+                                action != null -> presses.press(action)
+                                deed.refused != null -> Unit
+                                deed.deed == PrinterFileDeed.DOWNLOAD -> onDownload()
+                                deed.deed == PrinterFileDeed.MOVE -> onMove()
                             }
                         },
                         look = look,

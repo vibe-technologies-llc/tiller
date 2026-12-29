@@ -122,15 +122,17 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
   Rows come from the back to the front.
 - **The app moves the bytes of a file, `PrinterTransfers` says everything else** (`transfers()`, one object for each app's line to a
   printer). `add` takes a name and a size into `tiller-client`'s `Uploads`, `go_on` gives the next `PrinterHaul`: its address, its
-  form fields and the file's name. It is called again whenever something ended and when `Standing`, `Files` or `Print` is told,
+  form fields, the file's name and `needs_a_token` (`PrinterHaul` never prints `address` with `Debug`). It is called again whenever something ended and when `Standing`, `Files` or `Print` is told,
   since it reads folders and begins only on an open link. The app reports with `has_moved`, then `answered` with the status and the
-  body, or `gave_up`; the refusal shown is the server's own words. `question()` and `answer` are the taken name's, `download` gives
-  the haul the other way, `shown()` the rows with their words and the Print button of an uploaded G-code, which is
+  body, or `gave_up`; the refusal shown is the server's own words, or `ArchiveWords`' words for a packed archive. `question()` and `answer` are the taken name's, `download` gives
+  the haul the other way, `download_way` separates a plain file from a packed archive with `ArchiveWords::suggested_name`, and `pack`
+  waits off the main thread for the link and calls `tiller.files.pack`, returning a haul with `needs_a_token: false` or a refused row.
+  `shown()` gives the rows with their words and the Print button of an uploaded G-code, which is
   `FileDeed::Print` and asks as anywhere. `add_to_print` ends a file Klipper cannot print before it is sent. Every file a
   person gave has a row, so one the app cannot read is told with `cannot_be_read`. `stopping()` is the question to ask before the
   line is let go, naming what moves or waits, `None` when nothing does.
 - **An empty folder invites a phone to what it can do** (`shown/files.rs`): nothing is dropped onto it, and the iOS build, which
-  has no upload, offers none.
+  has no transfers, offers neither uploads nor archive downloads in selections and folders (`CAN_CHOOSE_A_FILE`).
 - **Several chosen files are `chosen_files`** (words and deeds, items that have gone left out) and a move's way through folders
   `folder_choice`. A folder among them is read with everything below it (`look_into_folder`), so a refusal counts what is in it.
 - **Pictures and files are paths to fetch**; the boundary fetches none of them, and reads by itself only a
@@ -313,7 +315,9 @@ nothing of it, so it passes on a computer without Android's SDK.
   wait until a stop that was pressed has been handed over.
 - **`tiller.phone.file` moves files with `HttpURLConnection`**, streamed both ways and never whole in memory, trusting the printer's
   own authority as `Pictures` does. Every request is made by `requestTo`, to an address `url_to_carry` gave on the carrying
-  thread. An upload says its
+  thread when `needs_a_token` is set, or directly for a packed archive. An archive asks where to save first (`CreateDocument` with
+  `application/zip` and `suggested_name`), then calls `pack` off the main thread; a chunked reply that breaks off counts as lost
+  and deletes the document. An upload says its
   length beforehand, or the form would be held in memory. What a Moonraker answers is read up to 64 KiB.
 - **A file from another app is not trusted.** Only `content:` addresses are read, since another scheme could name the app's own
   files, and only the display name is taken from its provider, as a name and never as a path; the server checks it again. A

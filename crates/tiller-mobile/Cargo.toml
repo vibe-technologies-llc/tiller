@@ -33,6 +33,7 @@ tiller-store.workspace = true
 tiller-link = { workspace = true, features = ["test-support"] }
 tokio.workspace = true
 tokio-rustls.workspace = true
+zip.workspace = true
 
 [lints.rust]
 unsafe_code = "allow"

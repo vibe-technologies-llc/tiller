@@ -3,6 +3,30 @@ package tiller.phone.file
 import java.io.IOException
 import java.io.OutputStream
 import java.net.HttpURLConnection
+import javax.net.ssl.SSLSocketFactory
+
+data class DownloadOutcome(val answer: Answer, val isLeftBehind: Boolean)
+
+fun carryDownload(
+    address: String?,
+    sockets: SSLSocketFactory?,
+    patienceForAnAnswer: Int,
+    open: () -> OutputStream?,
+    delete: () -> Boolean,
+    stopper: Stopper,
+    moved: (Long) -> Unit,
+): DownloadOutcome {
+    val answer =
+        if (address == null) {
+            Answer.Lost
+        } else {
+            fetch(requestTo(address, sockets, patienceForAnAnswer), open, stopper, moved)
+        }
+    val isWhole = answer is Answer.Answered && answer.status == HttpURLConnection.HTTP_OK
+    val isLeftBehind = !isWhole && !delete()
+
+    return DownloadOutcome(answer, isLeftBehind)
+}
 
 fun fetch(connection: HttpURLConnection, open: () -> OutputStream?, stopper: Stopper, moved: (Long) -> Unit): Answer {
     stopper.holds(connection)
@@ -38,38 +62,42 @@ private fun receive(
             return Answer.Unwritable
         }
 
+    var closeFailed = false
+
     try {
-        sink.use { out ->
-            connection.inputStream.use { wire ->
-                val piece = ByteArray(PIECE_OF_A_FILE)
+        connection.inputStream.use { wire ->
+            val piece = ByteArray(PIECE_OF_A_FILE)
 
-                while (true) {
-                    if (stopper.isCalledOff) {
-                        return Answer.CalledOff
-                    }
-
-                    val count = wire.read(piece)
-
-                    if (count < 0) {
-                        break
-                    }
-
-                    try {
-                        out.write(piece, 0, count)
-                    } catch (_: IOException) {
-                        return Answer.Unwritable
-                    }
-
-                    received += count
-                    moved(received)
+            while (true) {
+                if (stopper.isCalledOff) {
+                    return Answer.CalledOff
                 }
+
+                val count = wire.read(piece)
+
+                if (count < 0) {
+                    break
+                }
+
+                try {
+                    sink.write(piece, 0, count)
+                } catch (_: IOException) {
+                    return Answer.Unwritable
+                }
+
+                received += count
+                moved(received)
             }
         }
-    } catch (problem: IOException) {
-        if (stopper.isCalledOff || received < whole) {
-            throw problem
+    } finally {
+        try {
+            sink.close()
+        } catch (_: IOException) {
+            closeFailed = true
         }
+    }
 
+    if (closeFailed && !stopper.isCalledOff) {
         return Answer.Unwritable
     }
 

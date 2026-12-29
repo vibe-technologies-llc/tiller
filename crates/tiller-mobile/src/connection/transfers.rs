@@ -2,13 +2,16 @@ use std::sync::Arc;
 
 use parking_lot::Mutex;
 use tiller_client::{
-    Action, Depth, Download, FileDeed, FilePath, Reason, Upload, UploadId, UploadStage, Uploads,
+    Action, ArchiveWords, Depth, Download, DownloadWay, FileDeed, FilePath, Reason, Upload,
+    UploadId, UploadStage, Uploads,
 };
+use tiller_protocol::calls::files::PackFiles;
 
 use super::{PrinterConnection, core::Core, view::View};
 use crate::{
-    MobileError, PrinterFormField, PrinterHaul, PrinterTransferId, PrinterTransferTrouble,
-    ShownButton, ShownQuestion, ShownTransferRow, ShownTransfers, action::file_path,
+    MobileError, PrinterFormField, PrinterHaul, PrinterPack, PrinterTransferId,
+    PrinterTransferTrouble, ShownButton, ShownQuestion, ShownTransferRow, ShownTransfers,
+    action::file_path,
 };
 
 const DOWNLOADS: &str = "Downloads";
@@ -29,8 +32,15 @@ pub struct PrinterTransfers {
 #[derive(Default)]
 struct State {
     uploads: Uploads,
-    downloads: Vec<(u64, Download)>,
+    downloads: Vec<TrackedDownload>,
     last_download: u64,
+}
+
+struct TrackedDownload {
+    number: u64,
+    download: Download,
+    is_archive: bool,
+    refusal: Option<String>,
 }
 
 #[uniffi::export]
@@ -152,9 +162,12 @@ impl PrinterTransfers {
 
         let number = state.last_download;
 
-        state
-            .downloads
-            .push((number, Download::new(path.name(), size, now)));
+        state.downloads.push(TrackedDownload {
+            number,
+            download: Download::new(path.name(), size, now),
+            is_archive: false,
+            refusal: None,
+        });
 
         let (address, _) = self.core.is_answering_at();
 
@@ -163,7 +176,78 @@ impl PrinterTransfers {
             address: address.url_of(&path.served_at()),
             name: path.name().to_owned(),
             fields: Vec::new(),
+            needs_a_token: true,
         })
+    }
+
+    pub fn pack(&self, items: Vec<String>, name: String) -> Result<PrinterPack, MobileError> {
+        if items.is_empty() {
+            return Err(MobileError::NotAPath);
+        }
+
+        let paths: Vec<FilePath> = items
+            .iter()
+            .map(|item| file_path(item))
+            .collect::<Result<_, _>>()?;
+        let call = self.core.look(|view| {
+            if let Some(DownloadWay::Pack(call)) = FileDeed::download_way(view.session, &paths) {
+                call
+            } else {
+                PackFiles {
+                    items: paths.iter().map(ToString::to_string).collect(),
+                }
+            }
+        });
+        let outcome = self.core.pack(&call);
+        let now = self.core.look(|view| view.now);
+        let mut state = self.state.lock();
+
+        state.last_download += 1;
+
+        let number = state.last_download;
+        let id = PrinterTransferId::Download { number };
+
+        match outcome {
+            Ok(packed) => {
+                let shown_name = if name.is_empty() {
+                    packed.filename
+                } else {
+                    name
+                };
+                let (address, _) = self.core.is_answering_at();
+
+                let haul = PrinterHaul {
+                    id,
+                    address: address.url_of(packed.path.reveal()),
+                    name: shown_name.clone(),
+                    fields: Vec::new(),
+                    needs_a_token: false,
+                };
+
+                state.downloads.push(TrackedDownload {
+                    number,
+                    download: Download::of_unknown_size(&shown_name, now),
+                    is_archive: true,
+                    refusal: None,
+                });
+
+                Ok(PrinterPack::Ready { haul })
+            }
+
+            Err(words) => {
+                let mut download = Download::of_unknown_size(&name, now);
+
+                download.end(Err(words.clone()));
+                state.downloads.push(TrackedDownload {
+                    number,
+                    download,
+                    is_archive: true,
+                    refusal: Some(words),
+                });
+
+                Ok(PrinterPack::Refused { id })
+            }
+        }
     }
 
     pub fn has_moved(&self, id: PrinterTransferId, bytes: u64) {
@@ -177,8 +261,8 @@ impl PrinterTransfers {
             }
 
             PrinterTransferId::Download { number } => {
-                if let Some(download) = state.download(number) {
-                    download.has_moved(bytes);
+                if let Some(tracked) = state.download(number) {
+                    tracked.download.has_moved(bytes);
                 }
             }
         }
@@ -191,13 +275,32 @@ impl PrinterTransfers {
         body: Vec<u8>,
         is_left_behind: bool,
     ) {
+        let mut state = self.state.lock();
+
+        let is_archive = match id {
+            PrinterTransferId::Upload { .. } => false,
+
+            PrinterTransferId::Download { number } => {
+                state.download(number).is_some_and(|one| one.is_archive)
+            }
+        };
         let outcome = if (200..300).contains(&status) {
             Ok(())
         } else {
-            Err(said_with(Uploads::refusal(status, &body), is_left_behind))
+            let words = if is_archive {
+                match status {
+                    503 => ArchiveWords::TOO_MANY.to_owned(),
+                    404 => ArchiveWords::EXPIRED.to_owned(),
+                    _ => Uploads::refusal(status, &body),
+                }
+            } else {
+                Uploads::refusal(status, &body)
+            };
+
+            Err(said_with(words, is_left_behind))
         };
 
-        self.state.lock().end(id, outcome);
+        state.end(id, outcome);
     }
 
     pub fn gave_up(
@@ -206,15 +309,23 @@ impl PrinterTransfers {
         trouble: PrinterTransferTrouble,
         is_left_behind: bool,
     ) {
+        let mut state = self.state.lock();
+
+        let is_archive = match id {
+            PrinterTransferId::Upload { .. } => false,
+
+            PrinterTransferId::Download { number } => {
+                state.download(number).is_some_and(|one| one.is_archive)
+            }
+        };
         let words = match trouble {
+            PrinterTransferTrouble::Lost if is_archive => ArchiveWords::BROKE_OFF.to_owned(),
             PrinterTransferTrouble::Lost => Uploads::LOST.to_owned(),
             PrinterTransferTrouble::Unreadable => UNREADABLE.to_owned(),
             PrinterTransferTrouble::Unwritable => UNWRITABLE.to_owned(),
         };
 
-        self.state
-            .lock()
-            .end(id, Err(said_with(words, is_left_behind)));
+        state.end(id, Err(said_with(words, is_left_behind)));
     }
 
     pub fn call_off(&self, id: PrinterTransferId) {
@@ -228,10 +339,10 @@ impl PrinterTransfers {
             }
 
             PrinterTransferId::Download { number } => {
-                if let Some(download) = state.download(number)
-                    && !download.is_over()
+                if let Some(tracked) = state.download(number)
+                    && !tracked.download.is_over()
                 {
-                    download.end(Err(CALLED_OFF.to_owned()));
+                    tracked.download.end(Err(CALLED_OFF.to_owned()));
                 }
             }
         }
@@ -239,9 +350,14 @@ impl PrinterTransfers {
 
     pub fn left_behind(&self, id: PrinterTransferId) {
         if let PrinterTransferId::Download { number } = id
-            && let Some(download) = self.state.lock().download(number)
+            && let Some(tracked) = self.state.lock().download(number)
         {
-            download.end(Err(format!("{CALLED_OFF}. {LEFT_BEHIND}")));
+            let words = match &tracked.refusal {
+                Some(refusal) => said_with(refusal.clone(), true),
+                None => format!("{CALLED_OFF}. {LEFT_BEHIND}"),
+            };
+
+            tracked.download.end(Err(words));
         }
     }
 
@@ -249,7 +365,7 @@ impl PrinterTransfers {
         let mut state = self.state.lock();
 
         state.uploads.put_away();
-        state.downloads.retain(|(_, download)| !download.is_over());
+        state.downloads.retain(|one| !one.download.is_over());
     }
 
     pub fn shown(&self) -> ShownTransfers {
@@ -285,6 +401,7 @@ impl PrinterTransfers {
                     value,
                 })
                 .collect(),
+            needs_a_token: true,
         }
     }
 }
@@ -302,11 +419,10 @@ impl State {
         self.uploads.numbered(number).map(|upload| upload.id)
     }
 
-    fn download(&mut self, number: u64) -> Option<&mut Download> {
+    fn download(&mut self, number: u64) -> Option<&mut TrackedDownload> {
         self.downloads
             .iter_mut()
-            .find(|(known, _)| *known == number)
-            .map(|(_, download)| download)
+            .find(|known| known.number == number)
     }
 
     fn end(&mut self, id: PrinterTransferId, outcome: Result<(), String>) {
@@ -318,10 +434,10 @@ impl State {
             }
 
             PrinterTransferId::Download { number } => {
-                if let Some(download) = self.download(number)
-                    && !download.is_over()
+                if let Some(tracked) = self.download(number)
+                    && !tracked.download.is_over()
                 {
-                    download.end(outcome);
+                    tracked.download.end(outcome);
                 }
             }
         }
@@ -341,11 +457,13 @@ impl State {
                 can_be_called_off: upload.transfer.can_be_called_off,
             }
         });
-        let downloads = self.downloads.iter().map(|(number, download)| {
-            let transfer = download.shown(view.now);
+        let downloads = self.downloads.iter().map(|tracked| {
+            let transfer = tracked.download.shown(view.now);
 
             ShownTransferRow {
-                id: PrinterTransferId::Download { number: *number },
+                id: PrinterTransferId::Download {
+                    number: tracked.number,
+                },
                 name: transfer.name,
                 words: transfer.words,
                 fraction: transfer.fraction,
@@ -360,7 +478,7 @@ impl State {
             self.uploads.words()
         };
         let is_busy =
-            self.uploads.is_busy() || self.downloads.iter().any(|(_, one)| !one.is_over());
+            self.uploads.is_busy() || self.downloads.iter().any(|one| !one.download.is_over());
 
         ShownTransfers {
             words,

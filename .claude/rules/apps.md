@@ -197,9 +197,9 @@ browser has every control someone in the native app has.
 - **An app moves the bytes, `Uploads` and `Download` say what is shown of it.** Uploads go one after another and are never tried
   again by themselves.
 - **Several chosen items, or one folder, download as one streamed archive** (`FileDeed::download_way`, `DownloadWay::Pack`, `tiller.files.pack`)
-  in the website and the desktop app, while one file keeps its plain download; the phone apps do not offer archive downloads yet and leave
+  in the website, the desktop app and the Android app, while one file keeps its plain download; iOS has no transfers yet and leaves
   `Download` out of selections and folders (`tiller-mobile`). It asks nothing of the printer, is allowed during a print and leaves the selection
-  as it was. The desktop app asks where to save first, suggesting `ArchiveWords::suggested_name`, and calls `tiller.files.pack` only once a place
+  as it was. The desktop and Android apps ask where to save first, suggesting `ArchiveWords::suggested_name`, and call `tiller.files.pack` only once a place
   is chosen so the one-minute address is used at once. A stock Moonraker refuses it (`Reason::CannotPack`), and an older `tillerd` that lacks
   the call is told to be updated (`ArchiveWords::problem`). The returned address needs no one-shot token, is used at once, and goes into no log,
   error text or `Debug`. `Download::of_unknown_size` shows what has arrived without a share.

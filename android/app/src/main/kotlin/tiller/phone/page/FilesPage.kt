@@ -39,6 +39,7 @@ import tiller.phone.part.Quiet
 import tiller.phone.printer.Line
 import tiller.phone.theme.LocalPaint
 import uniffi.tiller_mobile.PrinterAction
+import uniffi.tiller_mobile.PrinterDownloadWay
 import uniffi.tiller_mobile.PrinterFileWork
 import uniffi.tiller_mobile.ShownBlank
 import uniffi.tiller_mobile.ShownFiles
@@ -57,6 +58,8 @@ fun FilesPage(line: Line) {
     var picked by rememberSaveable { mutableStateOf(listOf<String>()) }
     var moving by rememberSaveable { mutableStateOf(listOf<String>()) }
     var downloading by rememberSaveable { mutableStateOf<String?>(null) }
+    var packing by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var packingName by rememberSaveable { mutableStateOf("") }
 
     val files = line.showing.files
     val stopChoosing = {
@@ -86,6 +89,32 @@ fun FilesPage(line: Line) {
 
             downloading = null
         }
+    val savingArchive =
+        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { into ->
+            val items = packing
+            val name = packingName
+
+            if (items.isNotEmpty() && into != null) {
+                line.transfers.downloadArchive(items, name, into)
+            }
+
+            packing = listOf()
+            packingName = ""
+        }
+    val downloadItems = { items: List<String> ->
+        when (val way = line.printer.downloadWay(items)) {
+            is PrinterDownloadWay.Direct -> {
+                downloading = way.file
+                saving.launch(way.name)
+            }
+            is PrinterDownloadWay.Pack -> {
+                packing = way.items
+                packingName = way.suggestedName
+                savingArchive.launch(way.suggestedName)
+            }
+            null -> Unit
+        }
+    }
     val chosen =
         remember(isChoosing, picked, line.showing.filesHeard, line.showing.standing, line.showing.job) {
             if (isChoosing) line.printer.chosenFiles(picked) else null
@@ -134,7 +163,7 @@ fun FilesPage(line: Line) {
 
         if (files != null) {
             WayHere(files, open, if (isChoosing) null else ({ isChoosing = true }))
-            chosen?.let { ChosenBar(it, line.presses, { moving = it.items }, stopChoosing) }
+            chosen?.let { ChosenBar(it, line.presses, { downloadItems(it.items) }, { moving = it.items }, stopChoosing) }
             Rows(
                 files,
                 line,
@@ -152,10 +181,7 @@ fun FilesPage(line: Line) {
         FileSheet(
             file,
             line,
-            {
-                downloading = file.path
-                saving.launch(file.name)
-            },
+            { downloadItems(listOf(file.path)) },
             { moving = listOf(file.path) },
         ) {
             openFile = null

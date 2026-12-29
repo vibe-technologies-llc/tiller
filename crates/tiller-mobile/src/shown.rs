@@ -60,8 +60,8 @@ pub use self::{
     dashboard::{PrinterCard, ShownDashboard, ShownDashboardCard},
     dial::{ShownChosenStride, ShownDial, ShownStep, ShownStride, ShownStrides, StrideKind},
     files::{
-        PrinterFileDeed, ShownChosen, ShownFile, ShownFileDeed, ShownFiles, ShownFolder,
-        ShownFolderChoice,
+        PrinterDownloadWay, PrinterFileDeed, ShownChosen, ShownFile, ShownFileDeed, ShownFiles,
+        ShownFolder, ShownFolderChoice,
     },
     history::{ShownHistory, ShownPastPrint},
     job::{ShownAfterwards, ShownJob, ShownJobCard},
@@ -118,8 +118,8 @@ pub use self::{
     },
     tone::ShownTone,
     transfers::{
-        PrinterFormField, PrinterHaul, PrinterTransferId, PrinterTransferTrouble, ShownTransferRow,
-        ShownTransfers,
+        PrinterFormField, PrinterHaul, PrinterPack, PrinterTransferId, PrinterTransferTrouble,
+        ShownTransferRow, ShownTransfers,
     },
     users::{
         PrinterUserForm, PrinterUserText, ShownApiKey, ShownEntry, ShownUser, ShownUserForm,

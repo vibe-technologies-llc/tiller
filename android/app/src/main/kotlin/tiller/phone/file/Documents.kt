@@ -39,6 +39,22 @@ class Documents(private val resolver: ContentResolver) {
         return Described(uri, name, size)
     }
 
+    fun nameOf(uri: Uri): String {
+        if (!isAllowedFrom(uri.scheme)) {
+            return ""
+        }
+
+        return try {
+            fromAnotherApp {
+                resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+                    if (it.moveToFirst()) it.getString(0).orEmpty() else ""
+                } ?: ""
+            }
+        } catch (_: IOException) {
+            ""
+        }
+    }
+
     fun read(uri: Uri): InputStream? = fromAnotherApp { resolver.openInputStream(uri) }?.let(::ReadFromAnotherApp)
 
     fun write(uri: Uri): OutputStream? =

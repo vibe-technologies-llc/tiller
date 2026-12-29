@@ -26,13 +26,13 @@ use super::{
     },
 };
 use crate::{
-    MobileError, Pressed, PrinterAction, PrinterArea, PrinterLightsEdit, PrinterLightsSubject,
-    PrinterSpan, PrinterTypedLight, PrinterUserForm, ShownArranging, ShownCameraSettings,
-    ShownCameras, ShownChannel, ShownChosen, ShownCurves, ShownFiles, ShownFolderChoice,
-    ShownHistory, ShownLights, ShownMachine, ShownMesh, ShownPage, ShownPrintDetails, ShownQueue,
-    ShownReceiverCode, ShownReceiversCard, ShownSettings, ShownSignIn, ShownSpoolCard,
-    ShownSpoolChoices, ShownStatistics, ShownTimelapse, ShownTrace, ShownUsers, ShownViewerPage,
-    ZoneChange, action::file_path, shown::plot, zone::Zone,
+    MobileError, Pressed, PrinterAction, PrinterArea, PrinterDownloadWay, PrinterLightsEdit,
+    PrinterLightsSubject, PrinterSpan, PrinterTypedLight, PrinterUserForm, ShownArranging,
+    ShownCameraSettings, ShownCameras, ShownChannel, ShownChosen, ShownCurves, ShownFiles,
+    ShownFolderChoice, ShownHistory, ShownLights, ShownMachine, ShownMesh, ShownPage,
+    ShownPrintDetails, ShownQueue, ShownReceiverCode, ShownReceiversCard, ShownSettings,
+    ShownSignIn, ShownSpoolCard, ShownSpoolChoices, ShownStatistics, ShownTimelapse, ShownTrace,
+    ShownUsers, ShownViewerPage, ZoneChange, action::file_path, shown::plot, zone::Zone,
 };
 
 #[uniffi::export]
@@ -139,6 +139,10 @@ impl PrinterConnection {
 
     pub fn chosen_files(&self, items: Vec<String>) -> ShownChosen {
         self.core.look(|view| ShownChosen::of(view, &items))
+    }
+
+    pub fn download_way(&self, items: Vec<String>) -> Option<PrinterDownloadWay> {
+        self.core.look(|view| PrinterDownloadWay::of(view, &items))
     }
 
     pub fn folder_choice(

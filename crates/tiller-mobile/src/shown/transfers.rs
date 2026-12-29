@@ -1,3 +1,5 @@
+use std::fmt;
+
 use crate::{ShownButton, ShownTone};
 
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq, uniffi::Enum)]
@@ -19,12 +21,31 @@ pub struct PrinterFormField {
     pub value: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]
+#[derive(Clone, PartialEq, Eq, uniffi::Record)]
 pub struct PrinterHaul {
     pub id: PrinterTransferId,
     pub address: String,
     pub name: String,
     pub fields: Vec<PrinterFormField>,
+    pub needs_a_token: bool,
+}
+
+impl fmt::Debug for PrinterHaul {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("PrinterHaul")
+            .field("id", &self.id)
+            .field("name", &self.name)
+            .field("fields", &self.fields)
+            .field("needs_a_token", &self.needs_a_token)
+            .finish_non_exhaustive()
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum PrinterPack {
+    Ready { haul: PrinterHaul },
+    Refused { id: PrinterTransferId },
 }
 
 #[derive(Clone, Debug, PartialEq, uniffi::Record)]

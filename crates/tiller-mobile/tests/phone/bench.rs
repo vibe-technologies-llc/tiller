@@ -192,8 +192,12 @@ impl Bench {
         store.keep_lights(settings).unwrap();
     }
 
+    pub fn gcodes_path(&self) -> PathBuf {
+        self.home.path().join("data/gcodes")
+    }
+
     pub fn write_gcode(&self, name: &str, gcode: &str) {
-        fs::write(self.home.path().join("data/gcodes").join(name), gcode).unwrap();
+        fs::write(self.gcodes_path().join(name), gcode).unwrap();
     }
 
     pub fn phone(&self) -> Phone {
