@@ -29,7 +29,7 @@ const COMMANDS_WITHOUT_HELP: [&str; 29] = [
     "M73", "M82", "M83", "M84",
 ];
 
-const COMMANDS_WITH_HELP: [(&str, &str); 32] = [
+const COMMANDS_WITH_HELP: [(&str, &str); 33] = [
     ("BED_MESH_CALIBRATE", "Perform Mesh Bed Leveling"),
     (
         "BED_MESH_CLEAR",
@@ -56,6 +56,7 @@ const COMMANDS_WITH_HELP: [(&str, &str); 32] = [
         "HELP",
         "Report the list of available extended G-Code commands",
     ),
+    ("MANUAL_PROBE", "Start manual probe helper script"),
     ("PAUSE", "Pauses the current print"),
     ("RESPOND", "Echo the message prepended with a prefix"),
     ("RESTART", "Reload config file and restart host software"),
@@ -133,7 +134,16 @@ impl Klippy {
     }
 
     fn commands_with_help(&self) -> impl Iterator<Item = (&str, &str)> {
-        COMMANDS_WITH_HELP.into_iter().chain(self.macros.help())
+        let manual_probe = self.manual_probe.is_some().then_some([
+            ("ABORT", "Abort manual Z probing tool"),
+            ("ACCEPT", "Accept the current Z position"),
+            ("TESTZ", "Move to new Z height"),
+        ]);
+
+        COMMANDS_WITH_HELP
+            .into_iter()
+            .chain(manual_probe.into_iter().flatten())
+            .chain(self.macros.help())
     }
 
     pub(super) fn execute(&mut self, line: &str, job: &mut Job) -> Outcome {
@@ -225,6 +235,10 @@ impl Klippy {
             "BED_MESH_CALIBRATE" => self.calibrate_mesh(command, job),
             "BED_MESH_PROFILE" => self.manage_mesh_profile(command),
             "BED_MESH_CLEAR" => done(|| self.mesh.change().clear()),
+            "MANUAL_PROBE" => self.start_manual_probe(command),
+            "TESTZ" if self.manual_probe.is_some() => self.testz(command),
+            "ACCEPT" | "NEXT" if self.manual_probe.is_some() => self.accept_manual_probe(),
+            "ABORT" if self.manual_probe.is_some() => self.abort_manual_probe(),
 
             "M73" => self.set_progress(command),
             "M117" => done(|| self.display.show(command.raw_parameters_after("M117"))),

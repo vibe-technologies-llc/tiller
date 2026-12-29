@@ -18,7 +18,8 @@ use tiller_protocol::{
     StatusTree,
     calls::{power::WaitingPower, printer::ZReference, server::FileMetadata},
     objects::{
-        self, BedMesh, GcodeMove, Heaters, JobState, MotionReport, PauseResume, Toolhead, Webhooks,
+        self, BedMesh, GcodeMove, Heaters, JobState, ManualProbe, MotionReport, PauseResume,
+        Toolhead, Webhooks,
     },
 };
 
@@ -62,6 +63,7 @@ pub struct Printer {
     gcode_move: GcodeMove,
     motion: MotionReport,
     bed_mesh: BedMesh,
+    manual_probe: ManualProbe,
     job: Job,
     is_paused: bool,
 }
@@ -161,6 +163,10 @@ impl Printer {
         &self.gcode_move
     }
 
+    pub fn manual_probe(&self) -> ManualProbe {
+        self.manual_probe
+    }
+
     pub fn speed_factor(&self) -> f64 {
         self.gcode_move.speed_factor
     }
@@ -243,7 +249,7 @@ impl Printer {
     }
 
     pub(crate) fn has_something_to_show(&self) -> bool {
-        !self.heaters.is_empty() || self.has_a_job()
+        !self.heaters.is_empty() || self.has_a_job() || self.manual_probe.is_active
     }
 
     pub(crate) fn set_klippy(&mut self, klippy: Klippy) -> bool {
@@ -359,6 +365,7 @@ impl Printer {
             objects::GCODE_MOVE,
             objects::MOTION_REPORT,
             objects::BED_MESH,
+            objects::MANUAL_PROBE,
             objects::EXCLUDE_OBJECT,
             objects::PAUSE_RESUME,
         ] {
@@ -374,6 +381,7 @@ impl Printer {
             objects::GCODE_MOVE => self.gcode_move = self.read(object),
             objects::MOTION_REPORT => self.motion = self.read(object),
             objects::BED_MESH => self.bed_mesh = self.read(object),
+            objects::MANUAL_PROBE => self.manual_probe = self.read(object),
             objects::EXCLUDE_OBJECT => self.printed_objects = PrintedObject::all(&self.status),
             objects::PAUSE_RESUME => self.is_paused = self.read::<PauseResume>(object).is_paused,
             _ => self.read_listed(object),

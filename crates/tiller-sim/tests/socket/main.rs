@@ -3,6 +3,7 @@ mod commands;
 mod config_on_disk;
 mod configuration;
 mod faults;
+mod manual_probe;
 mod printing;
 mod requests;
 mod subscriptions;

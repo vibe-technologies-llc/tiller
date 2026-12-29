@@ -67,6 +67,8 @@ struct Arguments {
     no_filament: bool,
     #[arg(long, help = "Configure the printer with a [cartographer] probe")]
     cartographer: bool,
+    #[arg(long, help = "Configure the printer without a probe")]
+    no_probe: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -128,10 +130,15 @@ async fn simulate(arguments: &Arguments) -> Result<(), SimError> {
         simulator.with_cartographer()?;
     }
 
+    if arguments.no_probe {
+        simulator.without_probe()?;
+    }
+
     if arguments.include.is_some()
         || arguments.config.is_some()
         || arguments.longest_extrusion.is_some()
         || arguments.cartographer
+        || arguments.no_probe
     {
         simulator.vanish()?;
         simulator.come_back(Arrival::Ready)?;

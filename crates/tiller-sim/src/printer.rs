@@ -236,6 +236,10 @@ impl SimulatedPrinter {
         self.plant.probe = crate::plant::SimProbe::Cartographer;
     }
 
+    pub fn without_probe(&mut self) {
+        self.plant.probe = crate::plant::SimProbe::None;
+    }
+
     pub fn dent_the_bed(&mut self, dent: Dent) {
         self.plant.dent = Some(dent);
 

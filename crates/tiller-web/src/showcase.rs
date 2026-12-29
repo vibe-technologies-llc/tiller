@@ -1,6 +1,6 @@
 use leptos::prelude::*;
 use tiller_client::{
-    Action, BarSeries, BedShape, CameraSetting, CardRow, CheckRow, Column, CommandLine,
+    Action, BarSeries, BedShape, ByHand, CameraSetting, CardRow, CheckRow, Column, CommandLine,
     ConsoleEntry, ConsoleFilters, DashboardCard, Editor, EditorBlank, Endstops, Figure,
     FilamentSensor, FileCell, FileColumn, FileKind, FilePath, FileRow, Film, LightsSetting, Load,
     MachineNote, Notice, OfferedPreset, Onlooker, PartList, PartRow, PowerRow, PresetRow, PrintRow,
@@ -17,9 +17,9 @@ use crate::{
     controls::ActionButton,
     link::expect_link,
     pages::{
-        ArrangedCard, BedMap, BedSurface, Blank, CameraFace, CheckLine, CheckShown, Curves,
-        EditorDesk, EndstopList, Eyes, Faces, FilamentLine, FileLine, FilmCard, Filters, HeadFace,
-        Inside, KnobLine, LayerControls, LeaveOutList, LegendList, LightsLine, NoteList,
+        ArrangedCard, BedMap, BedSurface, Blank, ByHandSample, CameraFace, CheckLine, CheckShown,
+        Curves, EditorDesk, EndstopList, Eyes, Faces, FilamentLine, FileLine, FilmCard, Filters,
+        HeadFace, Inside, KnobLine, LayerControls, LeaveOutList, LegendList, LightsLine, NoteList,
         NothingOpen, OfferedLine, OwnTestLine, Paper, PowerLine, PresetLine, PrintLine, QueueLine,
         ReceiverLine, RunShown, SavingLine, Seen, SendingList, SensorList, ServiceLine,
         SettingLine, SpoolChoiceList, SpoolFace, StripDrawing, ThemeList, ThemeSample, UpdateLine,
@@ -1024,7 +1024,7 @@ fn ConsoleParts() -> impl IntoView {
 
 #[component]
 fn Beds() -> impl IntoView {
-    BedShape::examples()
+    let surfaces = BedShape::examples()
         .into_iter()
         .map(|(name, shape)| {
             let looked_at = RwSignal::new(SurfaceView::default());
@@ -1036,7 +1036,17 @@ fn Beds() -> impl IntoView {
                 </Card>
             }
         })
-        .collect_view()
+        .collect_view();
+
+    view! {
+        <Card title=ByHand::TITLE>
+            <ByHandSample shown=ByHand::example_active() />
+        </Card>
+        <Card title="Manual Z probe, idle">
+            <ByHandSample shown=ByHand::example_idle() />
+        </Card>
+        {surfaces}
+    }
 }
 
 #[component]

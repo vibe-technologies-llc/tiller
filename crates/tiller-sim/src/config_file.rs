@@ -34,16 +34,24 @@ impl ConfigFile {
     ) -> Self {
         let mut sections = sections(gcodes, saved.endstops, longest_extrusion, mesh_radius);
 
-        if probe == SimProbe::Cartographer {
-            sections.remove("probe");
-            sections.insert(
-                "cartographer".to_owned(),
-                json!({
-                    "mcu": "cartographer",
-                    "x_offset": 0.0,
-                    "y_offset": 21.1,
-                }),
-            );
+        match probe {
+            SimProbe::Ordinary => {}
+
+            SimProbe::Cartographer => {
+                sections.remove("probe");
+                sections.insert(
+                    "cartographer".to_owned(),
+                    json!({
+                        "mcu": "cartographer",
+                        "x_offset": 0.0,
+                        "y_offset": 21.1,
+                    }),
+                );
+            }
+
+            SimProbe::None => {
+                sections.remove("probe");
+            }
         }
 
         for (name, options) in macros.sections() {

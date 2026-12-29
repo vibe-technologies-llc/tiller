@@ -713,6 +713,7 @@ impl Showcase {
 
         let mut left = vec![self.buttons(cx), texts, numbers, self.overlays()];
 
+        left.extend(beds::by_hand_cards(skin));
         left.extend(self.beds.iter().map(beds::Bed::card));
         left.extend(viewers::shown(&self.viewers, skin));
         left.extend(editors::shown(&self.editors, skin));

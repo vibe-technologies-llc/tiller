@@ -5,6 +5,8 @@ use crate::{
     heater::rounded,
     include::OBJECT_PREFIX,
     led::LED_OBJECT,
+    manual_probe::{ActiveManualProbe, inactive_status},
+    plant::SimProbe,
     sight::Edition,
     toolhead::{AXIS_MAXIMUM, AXIS_MINIMUM},
     version::SOFTWARE_VERSION,
@@ -12,7 +14,7 @@ use crate::{
 
 const EARLY_OBJECTS: [&str; 3] = ["gcode", "webhooks", "configfile"];
 
-const CONFIGURED_OBJECTS: [&str; 26] = [
+const CONFIGURED_OBJECTS: [&str; 27] = [
     "mcu",
     "heaters",
     "heater_bed",
@@ -32,6 +34,7 @@ const CONFIGURED_OBJECTS: [&str; 26] = [
     "exclude_object",
     "probe",
     "bed_mesh",
+    "manual_probe",
     "stepper_enable",
     "motion_report",
     "query_endstops",
@@ -55,7 +58,10 @@ impl Klippy {
             names.extend(
                 CONFIGURED_OBJECTS
                     .into_iter()
-                    .filter(|name| !self.absent.contains(name))
+                    .filter(|name| {
+                        !self.absent.contains(name)
+                            && (*name != "probe" || self.probe != SimProbe::None)
+                    })
                     .map(str::to_owned),
             );
             names.extend(self.macros.sections().map(|(name, _)| name));
@@ -123,8 +129,16 @@ impl Klippy {
             "pause_resume" => json!({"is_paused": self.pauses.is_paused}),
             "display_status" => self.display.status(self.sd.progress()),
             "exclude_object" => self.exclusion.status(),
-            "probe" => json!({"name": "probe", "last_query": false, "last_z_result": 0.0}),
+
+            "probe" if self.probe != SimProbe::None => {
+                json!({"name": "probe", "last_query": false, "last_z_result": 0.0})
+            }
+
             "bed_mesh" => self.mesh.status(),
+            "manual_probe" => self
+                .manual_probe
+                .as_ref()
+                .map_or_else(inactive_status, ActiveManualProbe::status),
             "idle_timeout" => self.idle.status(self.now),
             "system_stats" => self.system_status(),
 

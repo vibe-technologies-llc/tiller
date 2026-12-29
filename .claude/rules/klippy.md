@@ -105,6 +105,7 @@ added to the simulator, never mocked in the test.
   simulator, and the one way `SAVE_CONFIG` fails is a configuration that cannot be written (`Simulator::protect_config`).
 - `Simulator::dent_the_bed`, `tiller-sim --dent X,Y,DEPTH`, gives the bed a low spot that the next measurement finds. Measuring tells
   each point on the console as Klipper's probe does, `// probe: at X,Y bed will contact at z=Z`.
+- `Simulator::without_probe`, `tiller-sim --no-probe`, removes `[probe]` and the `probe` object. The simulator implements `manual_probe`, `MANUAL_PROBE`, `TESTZ` (numeric steps and `+`/`-`/`++`/`--` bisection with `Z_BOB_MINIMUM = 0.5` and `BISECT_MAX = 0.2`), `ACCEPT`/`NEXT`, `ABORT`, and `BED_MESH_CALIBRATE` stepping point by point by hand without a probe (or with `METHOD=manual`), in Klipper's exact words and refusals.
 - `tiller-sim --no-filament` starts with the runout sensor finding nothing. `SET_FILAMENT_SENSOR` switches it, and one switched off
   pauses nothing.
 - `Simulator::allow_extrusions_of`, `tiller-sim --longest-extrusion MM`, sets `max_extrude_only_distance`, 50 mm without it, from the

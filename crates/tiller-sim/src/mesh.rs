@@ -310,6 +310,38 @@ impl BedMesh {
         self.active = Some((name, Surface::probed(grid, |at| self.height_at(at))));
     }
 
+    pub fn finish_manual_calibration(
+        &mut self,
+        grid: Grid,
+        heights: &[f64],
+        profile: Option<&str>,
+    ) {
+        let name = profile.map_or_else(
+            || format!("adaptive-{:X}", self.calibrations),
+            str::to_owned,
+        );
+        let [across, along] = grid.count.map(|count| count as usize);
+
+        let mut points = vec![vec![0.0; across]; along];
+        let mut results = heights.iter().copied();
+
+        for (row, line) in points.iter_mut().enumerate() {
+            for step in 0..across {
+                let column = if row.is_multiple_of(2) {
+                    step
+                } else {
+                    across - 1 - step
+                };
+
+                if let Some(height) = results.next() {
+                    line[column] = rounded(height, 6);
+                }
+            }
+        }
+
+        self.active = Some((name, Surface { grid, points }));
+    }
+
     pub fn save(&mut self, profile: &str) -> bool {
         let Some((name, surface)) = &mut self.active else {
             return false;

@@ -5,6 +5,7 @@ use crate::{
     appearance::Appearance,
     banner::Banner,
     browser::{Uncovered, follow_the_uncovered, host},
+    by_hand_bar::ByHandBar,
     controls::{Confirmation, Controls},
     header::Header,
     in_hand::{Carrying, InHand},
@@ -89,11 +90,7 @@ pub fn App() -> impl IntoView {
         pane.scroll_to(0);
     });
 
-    let shown = Memo::new(move |_| match router.route() {
-        Route::Folder(_) => Route::Page(Page::Files),
-        Route::View(_) => Route::Page(Page::Viewer),
-        route => route,
-    });
+    let shown = shown_route(router);
 
     let asks_for_a_login = link.asks_for_a_login();
     let show_login = Memo::new(move |_| asks_for_a_login.get() && shown.get() != Route::Printers);
@@ -128,6 +125,7 @@ pub fn App() -> impl IntoView {
                         <Show when=move || shown.get() != Route::Printers>
                             <Banner printer_name />
                         </Show>
+                        {move || shows_a_printer.get().then(|| view! { <ByHandBar route /> })}
                         <Show when=move || show_login.get()>
                             <SignInPage printer_name />
                         </Show>
@@ -148,6 +146,14 @@ pub fn App() -> impl IntoView {
             <ToastPile toasts />
         </div>
     }
+}
+
+fn shown_route(router: Router) -> Memo<Route> {
+    Memo::new(move |_| match router.route() {
+        Route::Folder(_) => Route::Page(Page::Files),
+        Route::View(_) => Route::Page(Page::Viewer),
+        route => route,
+    })
 }
 
 fn let_one_switch(

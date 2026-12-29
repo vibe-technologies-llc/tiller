@@ -18,7 +18,7 @@ pub use self::{
 use crate::{
     CameraDeed, Channel, FileWork, LightColor, LightsDeed, MachineDeed, MeshDeed, Phase, Preset,
     Printer, QueueWork, ReceiverDeed, SettingsDeed, SettingsReason, SetupWork, SpoolDeed,
-    TimelapseDeed, UpdateDeed, UserDeed, Warmth, file_check::AskedCheck, format,
+    TimelapseDeed, UpdateDeed, UserDeed, Warmth, file_check::AskedCheck, format, mesh::ByHandDeed,
     printer::file_name,
 };
 
@@ -92,6 +92,7 @@ pub enum Action {
     Files(FileWork),
     Queue(QueueWork),
     Mesh(MeshDeed),
+    ByHand(ByHandDeed),
     SetUp(SetupWork),
     Machine(MachineDeed),
     Timelapse(TimelapseDeed),
@@ -233,6 +234,7 @@ impl Action {
             Self::Files(work) => work.label().to_owned(),
             Self::Queue(work) => work.label().to_owned(),
             Self::Mesh(deed) => deed.label().to_owned(),
+            Self::ByHand(deed) => deed.label(),
             Self::SetUp(_) => SetupWork::LABEL.to_owned(),
             Self::Machine(deed) => deed.label(),
             Self::Timelapse(deed) => deed.label().to_owned(),
@@ -254,7 +256,7 @@ impl Action {
         matches!(
             self,
             Self::Jog { .. } | Self::Extrude { .. } | Self::Retract { .. } | Self::AdjustZOffset(_)
-        )
+        ) || matches!(self, Self::ByHand(deed) if deed.adds_up())
     }
 
     pub(crate) fn offer(&self, phase: Phase, printer: &Printer) -> Offer {
@@ -291,6 +293,7 @@ impl Action {
             Self::Lights(deed) => Order::Lights(deed.clone()),
             Self::Receiver(deed) => Order::Receiver(deed.clone()),
             Self::Mesh(deed) => Order::Gcode(deed.script(printer)?),
+            Self::ByHand(deed) => Order::Gcode(deed.script()?),
             Self::SetUp(work) => Order::SetUp(work.clone()),
             Self::Machine(deed) => Order::Machine(deed.clone()),
             Self::Heat(preset) => Order::Gcode(heat(printer, preset)?),
@@ -491,6 +494,8 @@ impl Action {
                     .filter(|_| is_active)
                     .map_or(Ok(()), Err)
             }
+
+            Self::ByHand(_) => refuse_if(!printer.manual_probe().is_active, Reason::NoManualProbe),
 
             Self::EmergencyStop
             | Self::CallOffPower

@@ -66,6 +66,8 @@ pub enum Refusal {
     HomingInterrupted,
     #[error("Probing failed due to printer shutdown")]
     ProbingInterrupted,
+    #[error("Already in a manual Z probe. Use ABORT to abort it.")]
+    AlreadyInManualProbe,
     #[error("Unknown g-code state: {name}")]
     UnknownState { name: String },
 

@@ -231,8 +231,9 @@ fn how_it_goes(printer: &Printer) -> String {
 
     match Probe::of(printer).contact() {
         BedContact::Manual => format!(
-            "{homes}This printer has no probe: at each of {points} points Klipper waits for TESTZ \
-             and ACCEPT on the console. The bed has to be clear."
+            "{homes}This printer has no probe: the head goes to {points} points of the bed and \
+             waits for you to bring the nozzle to the bed by hand at each one. The bed has to be \
+             clear, and the nozzle clean."
         ),
 
         BedContact::Scan => {

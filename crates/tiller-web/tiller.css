@@ -5163,6 +5163,107 @@ button.row:hover {
   align-items: start;
 }
 
+.by-hand {
+  display: grid;
+  gap: 14px;
+}
+
+.by-hand[data-old],
+.by-hand-bar[data-old] {
+  opacity: 0.72;
+}
+
+.by-hand-point {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.by-hand-heights {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  align-items: baseline;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.by-hand-bound,
+.by-hand-current {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.by-hand-current {
+  text-align: center;
+}
+
+.by-hand-bound:last-child {
+  text-align: right;
+}
+
+.by-hand-label {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.by-hand-height {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.by-hand-steps {
+  display: grid;
+  gap: 10px;
+}
+
+.by-hand-group {
+  display: grid;
+  gap: 6px;
+}
+
+.by-hand-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.by-hand-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 6px 16px;
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.by-hand-bar-words {
+  font-size: 14px;
+  font-weight: 600;
+  white-space: normal;
+}
+
+.by-hand-bar-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.by-hand-bar-link:hover,
+.by-hand-bar-link:focus-visible {
+  text-decoration: underline;
+}
+
 .mesh-side {
   display: grid;
   gap: 20px;

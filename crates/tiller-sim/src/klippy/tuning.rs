@@ -10,11 +10,12 @@ use crate::{
     heater::HeaterName,
     led::{CHAIN_COUNT, Color, LED},
     literal::parse_literal,
+    manual_probe::{ActiveManualProbe, DEFAULT_SPEED, Finalizer, ManualMesh, TestZ, Z_BOB_MINIMUM},
     mesh::{
         ADAPTIVE_MARGIN, Adaptation, Area, DEFAULT_PROFILE, FEWEST_PROBES, Grid, MESH_MAXIMUM,
         MESH_MINIMUM, Surface,
     },
-    plant::Saved,
+    plant::{Saved, SimProbe},
     position::Axis,
     refusal::Refusal,
     toolhead::LONGEST_SMOOTH_TIME,
@@ -22,6 +23,8 @@ use crate::{
 
 const FAN_FULL: f64 = 255.0;
 const Z: usize = 2;
+const MANUAL_MESH_TRAVEL_SPEED: f64 = 50.0;
+const MANUAL_MESH_HORIZONTAL_Z: f64 = 5.0;
 
 impl Klippy {
     pub(super) fn heat(
@@ -234,14 +237,205 @@ impl Klippy {
         self.mesh.change().begin_calibration();
 
         let asked = asked_area(command)?;
-        let steps = match self.adapted_area(command, asked.count)? {
-            Some(area) => Self::probing_steps(Grid::over(area)?, None),
-            None => Self::probing_steps(Grid::over(asked)?, Some(profile.to_owned())),
+        let (grid, profile) = match self.adapted_area(command, asked.count)? {
+            Some(area) => (Grid::over(area)?, None),
+            None => (Grid::over(asked)?, Some(profile.to_owned())),
         };
+        let method = command
+            .text("METHOD")
+            .unwrap_or("automatic")
+            .to_ascii_lowercase();
 
-        job.run_next(steps);
+        if self.manual_probe.is_some() {
+            return Err(Refusal::AlreadyInManualProbe);
+        }
+
+        if self.probe == SimProbe::None || method == "manual" {
+            let horizontal_move_z = command
+                .number("HORIZONTAL_MOVE_Z")?
+                .unwrap_or(MANUAL_MESH_HORIZONTAL_Z);
+            let points: Vec<[f64; 2]> = grid.path().collect();
+            let [first_x, first_y] = points[0];
+
+            self.probe_move(
+                [None, None, Some(horizontal_move_z)],
+                MANUAL_MESH_TRAVEL_SPEED,
+            )?;
+            self.probe_move(
+                [Some(first_x), Some(first_y), None],
+                MANUAL_MESH_TRAVEL_SPEED,
+            )?;
+            self.begin_manual_probe(
+                DEFAULT_SPEED,
+                Finalizer::BedMesh(ManualMesh {
+                    grid,
+                    points,
+                    results: Vec::new(),
+                    profile,
+                    horizontal_move_z,
+                }),
+            );
+
+            return DONE;
+        }
+
+        job.run_next(Self::probing_steps(grid, profile));
 
         DONE
+    }
+
+    pub(super) fn start_manual_probe(&mut self, command: &Command) -> Outcome {
+        if self.manual_probe.is_some() {
+            return Err(Refusal::AlreadyInManualProbe);
+        }
+
+        let speed = command.number("SPEED")?.unwrap_or(DEFAULT_SPEED);
+
+        self.begin_manual_probe(speed, Finalizer::ManualProbe);
+
+        DONE
+    }
+
+    pub(super) fn testz(&mut self, command: &Command) -> Outcome {
+        let raw = command.required("Z")?;
+        let request = match raw {
+            "+" => TestZ::UpHalf,
+            "++" => TestZ::UpFull,
+            "-" => TestZ::DownHalf,
+            "--" => TestZ::DownFull,
+            _ => TestZ::Delta(command.number("Z")?.unwrap_or_default()),
+        };
+
+        let current_z = self.toolhead.commanded()[Z];
+        let (speed, next_z) = {
+            let Some(active) = self.manual_probe.as_mut() else {
+                return DONE;
+            };
+
+            (active.speed(), active.next_z(current_z, request))
+        };
+
+        if let Err(refusal) = self.move_manual_probe_z(next_z, speed) {
+            let _ = self.finalize_manual_probe(false);
+
+            return Err(refusal);
+        }
+
+        let new_z = self.toolhead.commanded()[Z];
+
+        if next_z.to_bits() != current_z.to_bits() && new_z.to_bits() == current_z.to_bits() {
+            self.respond_info("WARNING: No change in position (reached stepper resolution)");
+        }
+
+        if let Some(active) = self.manual_probe.as_mut() {
+            let line = active.update_bounds(new_z);
+
+            self.respond_info(&line);
+        }
+
+        DONE
+    }
+
+    pub(super) fn accept_manual_probe(&mut self) -> Outcome {
+        let position = self.toolhead.commanded();
+        let can_accept = self
+            .manual_probe
+            .as_ref()
+            .is_some_and(|active| active.can_accept(position));
+
+        if !can_accept {
+            self.respond_info(
+                "Manual probe failed! Use TESTZ commands to position the\n\
+                 nozzle prior to running ACCEPT.",
+            );
+
+            let _ = self.finalize_manual_probe(false);
+
+            return DONE;
+        }
+
+        self.finalize_manual_probe(true)?;
+
+        DONE
+    }
+
+    pub(super) fn abort_manual_probe(&mut self) -> Outcome {
+        let _ = self.finalize_manual_probe(false);
+
+        DONE
+    }
+
+    fn begin_manual_probe(&mut self, speed: f64, finalizer: Finalizer) {
+        let position = self.toolhead.commanded();
+        let mut active = ActiveManualProbe::start(position, speed, finalizer);
+
+        self.respond_info(
+            "Starting manual Z probe. Use TESTZ to adjust position.\n\
+             Finish with ACCEPT or ABORT command.",
+        );
+
+        let line = active.update_bounds(position[Z]);
+
+        self.manual_probe = Some(active);
+        self.respond_info(&line);
+    }
+
+    fn move_manual_probe_z(&mut self, target_z: f64, speed: f64) -> Result<(), Refusal> {
+        let current_z = self.toolhead.commanded()[Z];
+        let bob_z = target_z + Z_BOB_MINIMUM;
+
+        if current_z < bob_z {
+            self.probe_move([None, None, Some(bob_z)], speed)?;
+        }
+
+        self.probe_move([None, None, Some(target_z)], speed)
+    }
+
+    fn finalize_manual_probe(&mut self, success: bool) -> Result<(), Refusal> {
+        let Some(active) = self.manual_probe.take() else {
+            return Ok(());
+        };
+        let accepted_z = success.then(|| self.toolhead.commanded()[Z]);
+
+        match active.into_finalizer() {
+            Finalizer::ManualProbe => {
+                if let Some(z) = accepted_z {
+                    self.respond_info(&format!("Z position is {z:.3}"));
+                }
+            }
+
+            Finalizer::BedMesh(mut mesh) => {
+                let Some(z) = accepted_z else {
+                    return Ok(());
+                };
+
+                mesh.results.push(z);
+                self.probe_move(
+                    [None, None, Some(mesh.horizontal_move_z)],
+                    MANUAL_MESH_TRAVEL_SPEED,
+                )?;
+
+                if mesh.results.len() >= mesh.points.len() {
+                    self.mesh.change().finish_manual_calibration(
+                        mesh.grid,
+                        &mesh.results,
+                        mesh.profile.as_deref(),
+                    );
+                    self.respond_info("Mesh Bed Leveling Complete");
+
+                    if let Some(profile) = mesh.profile {
+                        self.save_mesh(&profile);
+                    }
+                } else {
+                    let [x, y] = mesh.points[mesh.results.len()];
+
+                    self.probe_move([Some(x), Some(y), None], MANUAL_MESH_TRAVEL_SPEED)?;
+                    self.begin_manual_probe(DEFAULT_SPEED, Finalizer::BedMesh(mesh));
+                }
+            }
+        }
+
+        Ok(())
     }
 
     fn adapted_area(

@@ -55,6 +55,7 @@ pub enum SimProbe {
     #[default]
     Ordinary,
     Cartographer,
+    None,
 }
 
 #[derive(Clone, Debug)]

@@ -58,6 +58,7 @@ A printer is a heater and motors in someone's home. These hold over convenience 
 - **A dangerous press is confirmed**: starting a print, cancel, restart, reboot, power off, delete. The question names
   the thing ("Cancel benchy.gcode?"). Pause, resume and stop are not asked about. The session itself sends nothing without a
   yes to the very question it would ask at that moment (`apps.md`), so an app cannot forget to ask.
+- **Manual Z probing (`Action::ByHand`) asks no question**, since each press is a small move somebody is watching in a probe begun on purpose, nor do accepting or aborting; a press that could not be sent is dropped and never replayed.
 - **A temperature preset pressed during a print asks first**, since one press changes several heaters under it. Idle, it does not.
 - **Choosing another spool, or none, while a print runs and is not paused asks first**: what is used from then on is taken off
   the other spool, or not counted. In a pause, where filament is changed, it does not.

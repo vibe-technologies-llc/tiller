@@ -1,3 +1,4 @@
+mod by_hand;
 mod elsewhere;
 
 use std::time::Duration;
@@ -254,7 +255,8 @@ fn a_printer_without_a_probe_is_told_that_klipper_waits_at_each_point() {
     let bench = Bench::live(status);
     let question = bench.question(measure("default")).unwrap();
 
-    assert!(question.consequence.contains("TESTZ and ACCEPT"));
+    assert!(question.consequence.contains("by hand"));
+    assert!(!question.consequence.contains("console"));
 }
 
 #[test]

@@ -1,3 +1,4 @@
+mod by_hand;
 mod legend;
 mod map;
 mod measure;
@@ -13,8 +14,12 @@ use gpui::{
 use tiller_client::{BedShape, Flatness, Grade, MeshBlank, Topic};
 use tiller_protocol::objects::BED_MESH;
 
-pub use self::{map::BedMap, surface::BedSurface};
-use self::{measure::MeasureCard, profiles::ProfilesCard, shape::ShapeCard};
+use self::{by_hand::ByHandCard, measure::MeasureCard, profiles::ProfilesCard, shape::ShapeCard};
+pub use self::{
+    by_hand::{ByHandBar, by_hand_sample},
+    map::BedMap,
+    surface::BedSurface,
+};
 use crate::{
     connection::{Connection, Feed, Heard, Watch},
     ui::{
@@ -35,6 +40,7 @@ const COLUMNS: u16 = 2;
 const NARROW_COLUMNS: u16 = 3;
 
 pub struct BedMesh {
+    by_hand: Entity<ByHandCard>,
     shape: Entity<ShapeCard>,
     measure: Entity<MeasureCard>,
     profiles: Entity<ProfilesCard>,
@@ -50,8 +56,12 @@ fn the_bed() -> Feed {
 impl BedMesh {
     pub fn new(controls: &Controls, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let connection = &controls.connection;
+        let by_hand = cx.new(|cx| ByHandCard::new(controls, cx));
+
+        cx.observe(&by_hand, |_, _, cx| cx.notify()).detach();
 
         Self {
+            by_hand,
             shape: cx.new(|cx| ShapeCard::new(connection, cx)),
             measure: cx.new(|cx| MeasureCard::new(controls, window, cx)),
             profiles: cx.new(|cx| ProfilesCard::new(controls, window, cx)),
@@ -114,7 +124,7 @@ impl Render for BedMesh {
                 .child(self.profiles.clone())
         });
 
-        div().flex().gap(px(GAP)).map(|page| {
+        let mesh = div().flex().gap(px(GAP)).map(|page| {
             if is_wide {
                 page.items_start()
                     .child(column().flex_1().child(picture))
@@ -124,7 +134,16 @@ impl Render for BedMesh {
                     .child(column().w_full().child(picture))
                     .child(side.w_full())
             }
-        })
+        });
+
+        let has_by_hand = self.by_hand.read(cx).is_active();
+
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(GAP))
+            .when(has_by_hand, |page| page.child(self.by_hand.clone()))
+            .child(mesh)
     }
 }
 

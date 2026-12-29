@@ -25,7 +25,7 @@ use self::{
 };
 #[cfg(debug_assertions)]
 pub use self::{
-    bed_mesh::{BedMap, BedSurface},
+    bed_mesh::{BedMap, BedSurface, ByHandSample},
     cameras::{CameraFace, KnobLine},
     console::Filters,
     dashboard::{ArrangedCard, FilamentLine, LeaveOutList, SensorList, SpoolChoiceList, SpoolFace},

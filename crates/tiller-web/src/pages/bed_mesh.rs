@@ -1,3 +1,4 @@
+mod by_hand;
 mod flat;
 mod legend;
 mod map;
@@ -13,9 +14,12 @@ use tiller_client::{BedShape, MeshBlank, Page};
 use tiller_protocol::objects::BED_MESH;
 
 pub use self::room::{follow_the_width, place_under};
-use self::{flat::FlatCard, measure::MeasureCard, profiles::ProfilesCard, shape::ShapeCard};
+use self::{
+    by_hand::ByHandCard, flat::FlatCard, measure::MeasureCard, profiles::ProfilesCard,
+    shape::ShapeCard,
+};
 #[cfg(debug_assertions)]
-pub use self::{map::BedMap, surface::BedSurface};
+pub use self::{by_hand::ByHandSample, map::BedMap, surface::BedSurface};
 use crate::{
     link::{Feed, Link, expect_link},
     parts::{empty::Empty, icon::Icon},
@@ -57,6 +61,7 @@ pub fn BedMesh() -> impl IntoView {
 
     view! {
         <h1>{Page::BedMesh.title()}</h1>
+        <ByHandCard />
         <div class="mesh" data-blank=move || !has_a_shape.get()>
             <Show when=move || has_a_shape.get() fallback=move || view! { <NothingToShow blank /> }>
                 <ShapeCard shape=shown />

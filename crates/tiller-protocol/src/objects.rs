@@ -4,6 +4,7 @@ mod fan;
 mod filament;
 mod heater;
 mod job;
+mod manual_probe;
 mod motion;
 mod output;
 mod webhooks;
@@ -20,6 +21,7 @@ pub use self::{
         DisplayStatus, ExcludeObject, JobState, ObjectDefinition, PauseResume, PrintLayers,
         PrintStats, VirtualSdcard,
     },
+    manual_probe::ManualProbe,
     motion::{GcodeMove, MotionReport, Toolhead},
     output::{LightStrip, OutputPin},
     webhooks::Webhooks,
@@ -36,6 +38,7 @@ pub const DISPLAY_STATUS: &str = "display_status";
 pub const PAUSE_RESUME: &str = "pause_resume";
 pub const EXCLUDE_OBJECT: &str = "exclude_object";
 pub const BED_MESH: &str = "bed_mesh";
+pub const MANUAL_PROBE: &str = "manual_probe";
 pub const HEATERS: &str = "heaters";
 pub const EXTRUDER: &str = "extruder";
 pub const HEATER_BED: &str = "heater_bed";

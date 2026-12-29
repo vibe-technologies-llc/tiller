@@ -181,6 +181,7 @@ browser has every control someone in the native app has.
   point (ten for a scan). After a reconnect, and in an app opened in its middle, the points missed are read from the server's store of
   the console. Where the beginning is not there either, only the configured path is recognised, never a count that began too late.
 - **`MeshBlank` words the page without a mesh**: which of none measured, none loaded, no `[bed_mesh]` or no printer it is.
+- **`ByHand` is Klipper's `manual_probe` as every app draws it**, with `ByHandDeed` behind `Action::ByHand`: steps (`1`, `0.1`, `0.05`, `0.01` mm each way), bisection (`-`/`+`/`--`/`++`), `ACCEPT` and `ABORT`. Steps and bisection add up (`Action::adds_up`), so two quick presses go in order without moving focus or jumping what is offered; nothing asks a question (`safety.md`). While active it stands as a card at the top of the bed mesh page and as a bar leading there on every other page. Measuring a mesh without a probe from the page counts points as they are accepted; a probe begun elsewhere guesses nothing.
 
 # The files
 

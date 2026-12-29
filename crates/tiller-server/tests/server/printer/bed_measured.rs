@@ -1,11 +1,16 @@
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde_json::Value;
-use tiller_client::{Action, Measuring, MeshDeed, Phase, ProbeWay, Session, SessionOptions};
+use tiller_client::{
+    Action, ByHand, ByHandDeed, Measuring, MeshDeed, MeshPoint, Phase, ProbeWay, Session,
+    SessionOptions,
+};
 use tiller_protocol::{
+    KlippyState,
     calls::server::ClientKind,
     objects::{BED_MESH, BedMeshSettings, MOTION_REPORT, Place},
 };
+use tiller_sim::Arrival;
 use tokio::time::timeout;
 
 use crate::printer::bench::{Bench, Client, PATIENCE, SCRIPT};
@@ -85,6 +90,12 @@ impl App {
 
         self.session
             .press(now(), &measure, question.as_ref())
+            .unwrap();
+    }
+
+    fn press_by_hand(&mut self, deed: ByHandDeed) {
+        self.session
+            .press(now(), &Action::ByHand(deed), None)
             .unwrap();
     }
 }
@@ -168,5 +179,101 @@ async fn a_measurement_begun_anywhere_is_told_alike_by_every_app() {
         bench.advance(30.0);
         one.has_a_mesh(true).await;
         other.has_a_mesh(true).await;
+    }
+}
+
+#[tokio::test]
+async fn a_printer_without_a_probe_is_measured_whole_by_hand_through_actions() {
+    let bench = Bench::ready().await;
+
+    bench.simulator.without_probe().unwrap();
+    bench.simulator.vanish().unwrap();
+    bench.reaches(KlippyState::Disconnected).await;
+    bench.simulator.come_back(Arrival::Ready).unwrap();
+    bench.reaches(KlippyState::Ready).await;
+
+    let mut app = App::opened(&bench).await;
+
+    app.measures();
+    app.shows("measure sent", |session| !session.has_unsent())
+        .await;
+    bench
+        .simulator_shows("measure received", |simulator| {
+            !simulator.scripts().is_empty()
+        })
+        .await;
+    bench.advance(20.0);
+
+    let mut accepted = Vec::new();
+
+    for index in 0..25u8 {
+        let expected_point = MeshPoint {
+            current: usize::from(index) + 1,
+            total: 25,
+        };
+
+        app.shows("manual probe active at point", |session| {
+            let shown = ByHand::of(session);
+
+            shown.is_active && shown.point == Some(expected_point)
+        })
+        .await;
+
+        let target_z = 0.5 - f64::from(index) * 0.01;
+        let delta = target_z - 5.0;
+
+        let before_step = bench.simulator.scripts().len();
+
+        app.press_by_hand(ByHandDeed::Move { millimetres: delta });
+        app.shows("step sent", |session| !session.has_unsent())
+            .await;
+        bench
+            .simulator_shows("step received", |simulator| {
+                simulator.scripts().len() > before_step
+            })
+            .await;
+        bench.advance(1.0);
+
+        let expected_height = format!("{target_z:.3} mm");
+
+        app.shows("height updated", |session| {
+            ByHand::of(session).height == expected_height
+        })
+        .await;
+
+        let before_accept = bench.simulator.scripts().len();
+
+        app.press_by_hand(ByHandDeed::Accept);
+        app.shows("accept sent", |session| !session.has_unsent())
+            .await;
+        bench
+            .simulator_shows("accept received", |simulator| {
+                simulator.scripts().len() > before_accept
+            })
+            .await;
+        bench.advance(1.0);
+        accepted.push(target_z);
+    }
+
+    app.has_a_mesh(true).await;
+
+    assert!(!ByHand::of(&app.session).is_active);
+
+    let matrix = &app.session.printer().bed_mesh().probed_matrix;
+
+    assert_eq!(matrix.len(), 5);
+
+    for (row, line) in matrix.iter().enumerate() {
+        assert_eq!(line.len(), 5);
+
+        for (step, &value) in accepted[row * 5..(row + 1) * 5].iter().enumerate() {
+            let column = if row.is_multiple_of(2) {
+                step
+            } else {
+                4 - step
+            };
+
+            assert!((line[column] - value).abs() < 1e-6);
+        }
     }
 }

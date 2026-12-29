@@ -4,6 +4,7 @@ mod banner;
 #[cfg(test)]
 mod bench;
 mod browser;
+mod by_hand_bar;
 mod controls;
 pub mod error;
 mod header;

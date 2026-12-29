@@ -15,6 +15,7 @@ mod led;
 mod link;
 mod literal;
 mod macros;
+mod manual_probe;
 mod mesh;
 mod motion;
 mod plant;

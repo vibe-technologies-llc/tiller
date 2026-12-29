@@ -222,3 +222,61 @@ fn a_profile_is_loaded_and_saved_at_once_and_removed_after_a_yes() {
 fn the_theme_has_a_colour_for_every_shade_of_a_height() {
     assert_eq!(HeightScale::SHADES, HEIGHTS);
 }
+
+#[test]
+fn manual_probe_card_and_bar_draw_names_roles_and_send_without_asking() {
+    let bench = Bench::with(printer());
+    let controls = Controls::new(bench.link);
+
+    provide_context(bench.link);
+    provide_context(controls);
+
+    bench.report(&json!({
+        "manual_probe": {
+            "is_active": true,
+            "z_position": 0.125,
+            "z_position_lower": 0.05,
+            "z_position_upper": 0.2
+        }
+    }));
+
+    let card_html = view! { <super::by_hand::ByHandCard /> }.to_html();
+    let bar_html = view! {
+        <crate::by_hand_bar::ByHandBar route=Signal::stored(crate::routes::Route::Page(tiller_client::Page::Dashboard)) />
+    }
+    .to_html();
+    let hidden_bar_html = view! {
+        <crate::by_hand_bar::ByHandBar route=Signal::stored(crate::routes::Route::Page(tiller_client::Page::BedMesh)) />
+    }
+    .to_html();
+
+    assert!(card_html.contains("Manual Z probe"));
+    assert!(card_html.contains("0.125 mm"));
+    assert!(card_html.contains("0.050 mm"));
+    assert!(card_html.contains("0.200 mm"));
+    assert!(card_html.contains("role=\"group\""));
+    assert!(card_html.contains("role=\"status\""));
+    assert!(card_html.contains("Lower nozzle by 0.1 mm"));
+    assert!(card_html.contains("Raise nozzle by 0.05 mm"));
+    assert!(card_html.contains("Move halfway down toward 0.050 mm"));
+    assert!(card_html.contains("Accept the current Z height"));
+    assert!(card_html.contains("Abort the manual Z probe"));
+
+    assert!(bar_html.contains("Manual Z probe · 0.125 mm"));
+    assert!(bar_html.contains("Open bed mesh"));
+    assert!(!hidden_bar_html.contains("Open bed mesh"));
+
+    controls.press(
+        &Action::ByHand(tiller_client::ByHandDeed::Move { millimetres: -0.1 }),
+        RwSignal::new(None),
+    );
+    controls.press(
+        &Action::ByHand(tiller_client::ByHandDeed::Bisect(
+            tiller_client::Bisect::DownHalf,
+        )),
+        RwSignal::new(None),
+    );
+
+    assert_eq!(controls.question(), None);
+    assert_eq!(sent(&bench), ["TESTZ Z=-0.1", "TESTZ Z=-"]);
+}

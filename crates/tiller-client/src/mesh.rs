@@ -1,4 +1,5 @@
 mod blank;
+mod by_hand;
 mod contact;
 mod deed;
 mod elsewhere;
@@ -18,6 +19,7 @@ mod turn;
 
 pub use self::{
     blank::MeshBlank,
+    by_hand::{Bisect, ByHand, ByHandDeed, HandButton, MeshPoint},
     deed::{MeshDeed, ProbeWay},
     face::MeshFace,
     flat_map::{DrawnMap, FlatMap, MapCell, MapName, MapSide},
@@ -33,6 +35,7 @@ pub use self::{
     turn::{Nudge, Turn},
 };
 pub(crate) use self::{
+    by_hand::ManualMesh,
     elsewhere::{Elsewhere, Sight},
     measuring::Measurement,
 };

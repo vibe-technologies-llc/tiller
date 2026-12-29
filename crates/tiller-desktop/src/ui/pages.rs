@@ -53,7 +53,7 @@ pub use self::setup::Setup;
 #[cfg(not(test))]
 use self::setup::Setup;
 pub use self::{
-    bed_mesh::{BedMap, BedMesh, BedSurface},
+    bed_mesh::{BedMap, BedMesh, BedSurface, ByHandBar, by_hand_sample},
     cameras::{Cameras, Knobs, OneCamera, face_of, offer_line},
     console::Console,
     dashboard::{
@@ -117,6 +117,7 @@ enum Built {
 
 pub struct PageArea {
     banner: Option<Entity<Banner>>,
+    by_hand_bar: Option<Entity<ByHandBar>>,
     parts: Option<AnyView>,
     controls: Option<Controls>,
     page: Option<Built>,
@@ -183,6 +184,9 @@ impl PageArea {
         let mut area = Self {
             shown: shown_at(desk.read(cx)),
             banner,
+            by_hand_bar: controls
+                .as_ref()
+                .map(|controls| cx.new(|cx| ByHandBar::new(controls, desk, cx))),
             parts,
             files_desk: controls
                 .as_ref()
@@ -639,6 +643,13 @@ impl Render for PageArea {
             .when(self.shown != Shown::Overview, |inside| {
                 inside.children(self.banner.clone())
             })
+            .when(
+                !matches!(
+                    self.shown,
+                    Shown::Overview | Shown::Page(Page::BedMesh) | Shown::Parts
+                ),
+                |inside| inside.children(self.by_hand_bar.clone()),
+            )
             .map(|inside| match self.page {
                 Some(Built::Console(_)) => inside.min_h_full(),
                 Some(Built::Editor(_)) => inside.h_full().min_h(px(LOWEST_EDITOR)),

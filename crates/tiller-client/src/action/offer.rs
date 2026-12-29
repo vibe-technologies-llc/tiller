@@ -40,6 +40,7 @@ pub enum Reason {
     AlreadyExcluded,
     NoOffsetToKeep,
     NowhereToKeepTheOffset,
+    NoManualProbe,
     NoPowerWaits,
     InsideAContainer,
     NotHomed(Axis),
@@ -125,6 +126,7 @@ impl fmt::Display for Reason {
             Self::AlreadyExcluded => "Already left out",
             Self::NoOffsetToKeep => "There is no offset to keep",
             Self::NowhereToKeepTheOffset => "Klipper cannot keep the offset of this printer",
+            Self::NoManualProbe => "No manual Z probe is running",
             Self::NoPowerWaits => "Nothing waits for the end of the print",
 
             Self::InsideAContainer => {

@@ -87,7 +87,7 @@ const TILLER: &str = "tiller";
 const KLIPPER_LEFT: &str = "Klippy Disconnected";
 const UNKNOWN_SHAPE: &str = "The server answered in a shape this app does not know.";
 
-const USUAL_OBJECTS: [&str; 16] = [
+const USUAL_OBJECTS: [&str; 17] = [
     objects::WEBHOOKS,
     objects::CONFIGFILE,
     objects::TOOLHEAD,
@@ -103,6 +103,7 @@ const USUAL_OBJECTS: [&str; 16] = [
     objects::PAUSE_RESUME,
     objects::EXCLUDE_OBJECT,
     objects::BED_MESH,
+    objects::MANUAL_PROBE,
     "idle_timeout",
 ];
 
@@ -163,6 +164,7 @@ pub struct Session {
     serves_no_trying_out: bool,
     followed_check: Option<FollowedCheck>,
     measurement: Option<Measurement>,
+    manual_mesh: Option<crate::mesh::ManualMesh>,
     elsewhere: Elsewhere,
     known: Extent,
 }
@@ -293,6 +295,7 @@ impl Session {
             serves_no_trying_out: false,
             followed_check: None,
             measurement: None,
+            manual_mesh: None,
             elsewhere: Elsewhere::default(),
             known: Extent::Overview,
             options,
@@ -338,6 +341,12 @@ impl Session {
 
     pub(crate) fn measurement(&self) -> Option<&Measurement> {
         self.measurement.as_ref()
+    }
+
+    pub(crate) fn manual_mesh_point(&self) -> Option<crate::MeshPoint> {
+        self.manual_mesh
+            .as_ref()
+            .and_then(crate::mesh::ManualMesh::point)
     }
 
     pub(crate) fn measurement_elsewhere(&self) -> Option<Sight> {
@@ -619,6 +628,10 @@ impl Session {
         self.settings.lost();
         self.accounts = Accounts::default();
         self.change_updates(Updates::lost);
+
+        if self.manual_mesh.take().is_some() {
+            self.changes.note(Topic::Mesh);
+        }
 
         self.enter(Phase::Offline);
         self.lose_klipper();
@@ -926,9 +939,26 @@ impl Session {
 
     fn note_the_measurement(&mut self, action: &Action, ticket: &Ticket<Acknowledged>) {
         if matches!(action, Action::Mesh(deed) if deed.measures()) {
-            let is_a_scan = crate::mesh::Probe::of(&self.printer).scans_by_default();
+            let probe = crate::mesh::Probe::of(&self.printer);
+            let is_a_scan = probe.scans_by_default();
 
             self.measurement = Some(Measurement::asked_for(ticket.id(), is_a_scan));
+
+            if probe.contact() == crate::mesh::BedContact::Manual {
+                let settings: tiller_protocol::objects::BedMeshSettings = self
+                    .printer
+                    .status()
+                    .setting(objects::BED_MESH)
+                    .unwrap_or_default();
+
+                self.manual_mesh = Some(crate::mesh::ManualMesh::started(
+                    ticket.id(),
+                    settings.point_count(),
+                ));
+            } else {
+                self.manual_mesh = None;
+            }
+
             self.changes.note(Topic::Mesh);
         }
     }
@@ -1581,6 +1611,15 @@ impl Session {
             self.changes.note(Topic::Mesh);
         }
 
+        if problem.is_some()
+            && self
+                .manual_mesh
+                .take_if(|mesh| mesh.ends_with(CallId(id)))
+                .is_some()
+        {
+            self.changes.note(Topic::Mesh);
+        }
+
         if let Some(command) = self.typed.remove(&id)
             && let Some(problem) = &problem
         {
@@ -1612,8 +1651,12 @@ impl Session {
             .measurement
             .as_mut()
             .map_or(is_told_elsewhere, |measurement| measurement.heard(line));
+        let is_told_by_hand = self
+            .manual_mesh
+            .as_mut()
+            .is_some_and(|mesh| mesh.heard(line));
 
-        if is_told {
+        if is_told || is_told_by_hand {
             self.changes.note(Topic::Mesh);
         }
     }
@@ -1760,6 +1803,7 @@ impl Session {
 
         let tells_of_klipper = status.raw(objects::WEBHOOKS).is_some();
         let tells_of_the_mesh = status.raw(objects::BED_MESH).is_some();
+        let tells_of_manual_probe = status.raw(objects::MANUAL_PROBE).is_some();
 
         self.lights_asked.reported(&status);
         self.printer.merge(status);
@@ -1770,6 +1814,10 @@ impl Session {
 
         if tells_of_the_mesh {
             self.follow_the_mesh();
+        }
+
+        if tells_of_manual_probe {
+            self.follow_the_manual_probe();
         }
 
         if self.options.overview_only {
@@ -1788,6 +1836,18 @@ impl Session {
 
         if self.printer.bed_mesh().is_loaded() {
             self.elsewhere.has_ended();
+        }
+
+        self.changes.note(Topic::Mesh);
+    }
+
+    fn follow_the_manual_probe(&mut self) {
+        let is_active = self.printer.manual_probe().is_active;
+
+        if let Some(mesh) = self.manual_mesh.as_mut()
+            && !mesh.follow(is_active)
+        {
+            self.manual_mesh = None;
         }
 
         self.changes.note(Topic::Mesh);
@@ -2235,7 +2295,9 @@ impl Session {
         if self.printer.set_klippy(Klippy { state, message }) {
             self.changes.note(Topic::Klippy);
 
-            if state != KlippyState::Ready && self.elsewhere.forget() {
+            if state != KlippyState::Ready
+                && (self.elsewhere.forget() || self.manual_mesh.take().is_some())
+            {
                 self.changes.note(Topic::Mesh);
             }
 

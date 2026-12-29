@@ -158,6 +158,10 @@ impl Simulator {
         self.act(SimulatedPrinter::with_cartographer)
     }
 
+    pub fn without_probe(&self) -> Result<(), SimError> {
+        self.act(SimulatedPrinter::without_probe)
+    }
+
     pub fn dent_the_bed(&self, at: [f64; 2], depth: f64) -> Result<(), SimError> {
         self.act(|printer| printer.dent_the_bed(Dent { at, depth }))
     }
