@@ -53,10 +53,16 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[M] The Cartographer probe.** `[cartographer]` and the older `[scanner]` count as probes (`PROBES_OF_OTHER_NAMES` in `tiller-client`) and get nothing more, although its plugin measures a mesh by `scan`,
   its default, or by `METHOD=touch`. Open: both ways on the mesh page of every app (`ProbeWay::all_of` knows only `[probe_eddy_current]`); a question before measuring that says what a scan and a touch do
   in place of "goes to" each point, with the nozzle no hotter for a touch than its plugin allows; its commands (`CARTOGRAPHER_TOUCH_HOME`, the calibrations, the models) in the reference of the G-code language and
-  known to the check; and what its plugin prints while it measures, for the progress. Names, parameters and lines are read from the plugin's source, with both generations told apart. **Done when** a simulated printer
+  known to the check; and what its plugin prints while it measures, for the progress. By the owner's ruling its plugin stays the driver and ours is the layer above it: nothing of ours runs inside Klipper but macros.
+  It is built as probes that can scan or touch, Cartographer the first of them, so that Beacon can follow without a second design. Names, parameters and lines are read from the plugin's source, with both generations told apart. **Done when** a simulated printer
   with each section is measured in each way it has, with fitting words and either right progress or none, the editor explains the commands, and `TILLER_MESH` passes on only parameters the plugin takes.
-- **[S] [needs: The Cartographer probe] The Cartographer probe on a real printer.** **Done when**, with the owner present and somebody's probe, a bed is homed by touch, measured by scan and by touch from an app and by
-  `TILLER_MESH` in a print's start, and the progress and words fit what happens.
+- **[M] [needs: The Cartographer probe] Homing by touch before the mesh.** A step of ours for a print's start, off until turned on: the nozzle is brought to a temperature safe for touching, Z is homed by the plugin's own touch, then `TILLER_MESH`
+  measures around the part, and the heat the print wants is left as it was asked for. It comes after levelling, which stays the owner's. Without such a probe, or with one not calibrated for touch, nothing touches the bed and the console says why. **Done when** the macros are driven
+  through the model of Klipper and its batch mode in that order, a nozzle too hot never touches, one that cannot cool in time ends in words and not in a wait without end, and `docs/purging.md` explains it.
+- **[M] [needs: The Cartographer probe] Calibrating the Cartographer probe.** Its calibrations for scan and touch and its models, step by step on the page of the bed mesh in every app, each step the plugin's own command with a question that says what moves and
+  how warm the nozzle may be, refused during a print, and saved through `Action::SaveConfig`. **Done when** a simulated printer is taken through each calibration, one that fails or is left in the middle says where it stands, and nothing is saved without a yes.
+- **[S] [needs: The Cartographer probe] The Cartographer probe on a real printer.** **Done when**, with the owner present and somebody's probe, it is calibrated from an app, a bed is homed by touch, measured by scan and by touch from an app and by
+  `TILLER_MESH` in a print's start, also with our step that homes by touch, and the progress and words fit what happens.
 
 ## The apps
 
