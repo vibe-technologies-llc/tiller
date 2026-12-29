@@ -94,6 +94,8 @@ files.
 - **`TILLER_MESH` finds the part as the purge does**, in a copy of those lines, and reads the measured bounds from
   `printer["gcode_macro TILLER_PURGE"]`, those without the tower where there are any; it has no variables. Its margin is
   `[bed_mesh] adaptive_margin`, or `MARGIN`.
+- **A probe's plugin stays the driver, ours is the layer above it**, by the owner's ruling (Cartographer, `mesh/probe.rs` in `tiller-client`): nothing of ours runs inside
+  Klipper but macros. Names, parameters and printed lines are read from the plugin's source, not from its documentation, which is ahead of its releases.
 - **The mesh covers the brim and the supports too**: they are what the first layer has to hold on to, and past its edge
   Klipper only carries the last height on.
 - **Labels on a rectangular mesh go to `ADAPTIVE=1`**, which leaves the profiles alone. Otherwise the area is passed, as
