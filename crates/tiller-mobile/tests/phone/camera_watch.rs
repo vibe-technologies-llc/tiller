@@ -302,7 +302,7 @@ fn size_of(picture: &ShownCameraPicture) -> (u32, u32) {
 }
 
 #[test]
-fn video_comes_decoded_no_larger_than_asked_and_stopping_ends_the_stream_at_the_server() {
+fn video_comes_decoded_at_least_as_large_as_asked_and_stopping_ends_the_stream_at_the_server() {
     if is_without_the_real_ffmpeg() {
         return;
     }
@@ -329,12 +329,20 @@ fn video_comes_decoded_no_larger_than_asked_and_stopping_ends_the_stream_at_the_
     assert!(!state.takes_stills);
     assert_eq!(state.words, "");
 
-    watched.watch.start(400).unwrap();
-    bench.until("a smaller frame", || {
+    watched.watch.start(320).unwrap();
+    bench.until("a halved frame still covering what was asked", || {
         watched
             .watch
             .picture()
             .is_some_and(|picture| size_of(&picture) == (320, 240))
+    });
+
+    watched.watch.start(400).unwrap();
+    bench.until("a full frame once halving would fall short", || {
+        watched
+            .watch
+            .picture()
+            .is_some_and(|picture| size_of(&picture) == (640, 480))
     });
 
     bench.until("one viewer at the server", || viewers(&bench, None) == 1);

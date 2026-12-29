@@ -91,25 +91,48 @@ impl Audience for Developing {
 }
 
 fn shrinks_by((width, height): (usize, usize), largest_side: u32) -> usize {
-    let largest = usize::try_from(largest_side).unwrap_or(usize::MAX).max(1);
-    let longest = width.max(height);
+    let Ok(largest) = usize::try_from(largest_side) else {
+        return 1;
+    };
 
-    (0..usize::BITS)
-        .map(|power| 1 << power)
-        .find(|times| longest / times <= largest)
-        .unwrap_or(1)
+    if largest == 0 {
+        return 1;
+    }
+
+    let longest = width.max(height);
+    let mut times = 1usize;
+
+    while let Some(next) = times.checked_mul(2)
+        && longest / next >= largest
+    {
+        times = next;
+    }
+
+    times
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    fn shrunk((width, height): (usize, usize), largest_side: u32) -> (usize, usize) {
+        let times = shrinks_by((width, height), largest_side);
+
+        (width / times, height / times)
+    }
+
     #[test]
-    fn a_picture_is_halved_until_neither_side_is_longer_than_asked() {
-        assert_eq!(shrinks_by((640, 480), 640), 1);
-        assert_eq!(shrinks_by((640, 480), 639), 2);
-        assert_eq!(shrinks_by((480, 640), 200), 4);
-        assert_eq!(shrinks_by((1920, 1080), 500), 4);
+    fn a_picture_is_halved_only_while_its_longest_side_stays_at_least_as_long_as_asked() {
+        assert_eq!(shrunk((1280, 720), 912), (1280, 720));
+        assert_eq!(shrunk((1920, 1080), 912), (960, 540));
+        assert_eq!(shrunk((640, 480), 640), (640, 480));
+        assert_eq!(shrunk((640, 480), 912), (640, 480));
+        assert_eq!(shrunk((720, 1280), 912), (720, 1280));
+        assert_eq!(shrunk((1080, 1920), 912), (540, 960));
+        assert_eq!(shrunk((480, 640), 320), (240, 320));
+        assert_eq!(shrunk((480, 640), 321), (480, 640));
+        assert_eq!(shrinks_by((1920, 1080), 0), 1);
         assert_eq!(shrinks_by((1920, 1080), 1), 1024);
+        assert_eq!(shrinks_by((0, 0), 640), 1);
     }
 }

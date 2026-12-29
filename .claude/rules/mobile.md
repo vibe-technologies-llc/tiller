@@ -208,7 +208,9 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
 - **A camera is watched with a `PrinterCameraWatch`** (`watch_camera`, told through a `PrinterCameraListener`): `start` with the
   largest side wanted, `picture()`, `state()`, `stop`. The boundary reads and decodes, the app only draws, turning and mirroring as for
   stills. A picture is the JPEG the camera sent, for the phone's decoder within `picture_limits`, or `R G B A` of a decoded frame,
-  halved until neither side is longer than asked, since the colours shrink by powers of two alone.
+  halved only while its longest side stays at least as long as asked, since the colours shrink by powers of two alone: a frame is never
+  drawn from fewer pixels than the view has while the camera sends more, at most about 3.5 MiB (~3 ms on one core in the `mobile`
+  profile) for full 720p and 7.9 MiB (~7 ms) for full 1080p.
 - **One telling at most is untaken, and `picture()` takes it.** A newer picture replaces the one not taken, so a slow phone loses
   pictures and never queues them. `newer()` also says that `state()` differs.
 - **Which feed comes is the watch's own `Onlooker`, which plays video and WebRTC, with no HLS**, with `VideoHope` as in the other apps, so
