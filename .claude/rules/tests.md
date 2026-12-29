@@ -20,8 +20,13 @@ The whole suite takes seconds, and stays that way.
 - **A test may not count on what happens beside it**: many run at once, and then another task or process comes first.
   - A pretend server that goes away and comes back listens at a `HeldPort`, and so does whatever a test needs nobody to
     listen at. A socket bound with `SO_REUSEADDR` that never listens keeps the port from everybody else, refuses connections
-    like an absent server, and lets our own listener bind beside it. Only Linux allows the two, so elsewhere the port is
-    free meanwhile. A port let go of and bound again later may be another test's by then.
+    like an absent server, and lets our own listener bind beside it. Only Linux allows both (macOS lets connections to a
+    bound, unlistening socket time out instead of refusing), so elsewhere the socket is dropped and the port is free meanwhile.
+    A port let go of and bound again later may be another test's by then.
+  - A thread paused longer than `WatchLimits::quiet` splits one burst of filesystem changes into several settlings:
+    unrelated changes then arrive in the order they ran rather than sorted by path, and a recursive creation or `remove_dir_all`
+    tells of children created or removed before the pause. Only an atomic `rename` is guaranteed to settle as one; compare
+    independent changes without order and allow earlier child deletions (or later child creations) when testing a recursive step.
   - Notifications of different kinds have no order (klippy.md). `Client::hears` drops what comes before the one it waits for, so a test
     that also follows a status uses `hears_while_following`.
   - A state that passes by itself cannot be waited for after it has passed. Hold it with `NEVER`, or wait for a state that stays true.

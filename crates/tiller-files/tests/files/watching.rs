@@ -77,7 +77,7 @@ impl Watch {
         }
     }
 
-    fn everything_noticed(&mut self) -> Vec<(Action, String, Option<String>)> {
+    fn everything_noticed(&mut self) -> Vec<Observed> {
         let first = self.until_marked();
         let late = self.until_marked();
 
@@ -95,12 +95,84 @@ impl Watch {
     }
 }
 
-fn alone(action: Action, path: &str) -> (Action, String, Option<String>) {
+type Observed = (Action, String, Option<String>);
+
+fn alone(action: Action, path: &str) -> Observed {
     (action, path.to_owned(), None)
 }
 
-fn moved(action: Action, from: &str, to: &str) -> (Action, String, Option<String>) {
+fn moved(action: Action, from: &str, to: &str) -> Observed {
     (action, to.to_owned(), Some(from.to_owned()))
+}
+
+fn sorted(mut changes: Vec<Observed>) -> Vec<Observed> {
+    changes.sort_by(|one, other| {
+        one.1
+            .cmp(&other.1)
+            .then_with(|| one.2.cmp(&other.2))
+            .then_with(|| format!("{:?}", one.0).cmp(&format!("{:?}", other.0)))
+    });
+
+    changes
+}
+
+fn is_below(path: &str, folder: &str) -> bool {
+    path.strip_prefix(folder)
+        .is_some_and(|rest| rest.starts_with('/'))
+}
+
+fn without_slow_deletions_below(changes: Vec<Observed>, folder: &str) -> Vec<Observed> {
+    let end = changes
+        .iter()
+        .position(|change| *change == alone(Action::DeleteFolder, folder))
+        .unwrap_or_else(|| panic!("expected DeleteFolder {folder} in {changes:?}"));
+
+    let mut kept = Vec::new();
+
+    for (index, change) in changes.into_iter().enumerate() {
+        let is_early_child_delete = index < end
+            && matches!(change.0, Action::DeleteFile | Action::DeleteFolder)
+            && change.2.is_none()
+            && is_below(&change.1, folder);
+
+        if !is_early_child_delete {
+            kept.push(change);
+        }
+    }
+
+    kept
+}
+
+fn without_slow_creations_below(changes: Vec<Observed>, folder: &str) -> Vec<Observed> {
+    let start = changes
+        .iter()
+        .position(|change| *change == alone(Action::CreateFolder, folder))
+        .unwrap_or_else(|| panic!("expected CreateFolder {folder} in {changes:?}"));
+
+    let mut kept = Vec::new();
+
+    for (index, change) in changes.into_iter().enumerate() {
+        let is_late_child_create = index > start
+            && matches!(change.0, Action::CreateFile | Action::CreateFolder)
+            && change.2.is_none()
+            && is_below(&change.1, folder);
+
+        if !is_late_child_create {
+            kept.push(change);
+        }
+    }
+
+    kept
+}
+
+fn without_early(mut changes: Vec<Observed>, early: &Observed, before: &Observed) -> Vec<Observed> {
+    if let Some(end) = changes.iter().position(|change| change == before)
+        && let Some(at) = changes[..end].iter().position(|change| change == early)
+    {
+        changes.remove(at);
+    }
+
+    changes
 }
 
 #[test]
@@ -127,8 +199,8 @@ fn what_others_do_to_files_is_told_once_each() {
     let changes = watch.everything_noticed();
 
     assert_eq!(
-        changes,
-        [
+        sorted(changes),
+        sorted(vec![
             moved(
                 Action::MoveFile,
                 "gcodes/old name.gcode",
@@ -138,7 +210,7 @@ fn what_others_do_to_files_is_told_once_each() {
             alone(Action::DeleteFile, "gcodes/doomed.gcode"),
             alone(Action::ModifyFile, "gcodes/edited.gcode"),
             alone(Action::CreateFile, "gcodes/new.gcode"),
-        ]
+        ])
     );
 }
 
@@ -148,7 +220,13 @@ fn an_editor_that_saves_through_other_files_only_modified_one() {
 
     house.put("config/printer.cfg", "[mcu]");
 
-    let mut watch = Watch::over(house);
+    let mut watch = Watch::within(
+        house,
+        WatchLimits {
+            quiet: WatchLimits::USUAL_QUIET,
+            ..LIMITS
+        },
+    );
 
     let at = |name: &str| watch.house.at(&format!("config/{name}"));
 
@@ -179,12 +257,14 @@ fn a_folder_comes_moves_and_goes_as_one_with_everything_in_it() {
     watch.house.put("gcodes/made/deep/d.gcode", "G28");
     watch.house.put("gcodes/parts/a/b.gcode", "G28 X");
 
+    let made = without_slow_creations_below(watch.everything_noticed(), "gcodes/made");
+
     assert_eq!(
-        watch.everything_noticed(),
-        [
+        sorted(made),
+        sorted(vec![
             alone(Action::CreateFolder, "gcodes/made"),
-            alone(Action::ModifyFile, "gcodes/parts/a/b.gcode")
-        ]
+            alone(Action::ModifyFile, "gcodes/parts/a/b.gcode"),
+        ])
     );
 
     fs::rename(at(&watch, "gcodes/parts"), at(&watch, "gcodes/made/parts")).unwrap();
@@ -204,13 +284,19 @@ fn a_folder_comes_moves_and_goes_as_one_with_everything_in_it() {
     fs::remove_dir_all(at(&watch, "gcodes/made/deep")).unwrap();
 
     let gone = watch.everything_noticed();
+    let gone = without_slow_deletions_below(gone, "gcodes/made/deep");
+    let gone = without_early(
+        gone,
+        &alone(Action::CreateFile, "gcodes/made/parts/a/new.gcode"),
+        &alone(Action::DeleteFolder, "gcodes/made/parts/a"),
+    );
 
     assert_eq!(
-        gone,
-        [
+        sorted(gone),
+        sorted(vec![
             alone(Action::DeleteFolder, "gcodes/made/deep"),
-            alone(Action::DeleteFolder, "gcodes/made/parts/a")
-        ]
+            alone(Action::DeleteFolder, "gcodes/made/parts/a"),
+        ])
     );
 }
 
@@ -287,13 +373,15 @@ fn what_we_do_ourselves_is_not_told_but_what_others_do_right_after_is() {
     watch.house.put("config/all.zip", "others");
     watch.house.put("gcodes/new/tree/again.gcode", "G28");
 
+    let changes = without_slow_creations_below(watch.everything_noticed(), "gcodes/new/tree");
+
     assert_eq!(
-        watch.everything_noticed(),
-        [
+        sorted(changes),
+        sorted(vec![
             alone(Action::CreateFile, "config/all.zip"),
             alone(Action::CreateFolder, "gcodes/new/tree"),
-            alone(Action::ModifyFile, "gcodes/tree/deep/b.gcode")
-        ]
+            alone(Action::ModifyFile, "gcodes/tree/deep/b.gcode"),
+        ])
     );
 }
 
@@ -401,12 +489,14 @@ fn a_folder_klipper_gave_up_is_watched_from_then_on() {
     watch.house.put("config/firmware/mine/deep/new.cfg", "");
     watch.house.put("config/firmware/next/klippy/new.py", "");
 
+    let changes = without_slow_creations_below(watch.everything_noticed(), "config/firmware/mine");
+
     assert_eq!(
-        watch.everything_noticed(),
-        [
+        sorted(changes),
+        sorted(vec![
             alone(Action::ModifyFile, "config/firmware/klippy/klippy.py"),
             alone(Action::CreateFolder, "config/firmware/mine"),
-        ]
+        ])
     );
 
     watch
@@ -415,21 +505,20 @@ fn a_folder_klipper_gave_up_is_watched_from_then_on() {
     fs::remove_file(watch.house.at("config/firmware/klippy/early.py")).unwrap();
 
     assert_eq!(
-        watch.everything_noticed(),
-        [
+        sorted(watch.everything_noticed()),
+        sorted(vec![
             alone(Action::DeleteFile, "config/firmware/klippy/early.py"),
             alone(Action::ModifyFile, "config/firmware/mine/deep/new.cfg"),
-        ]
+        ])
     );
 
     install(&watch.house, "outside/klipper");
     klipper_names(&watch.house, "outside/klipper");
     fs::remove_dir_all(watch.house.at("config/firmware")).unwrap();
 
-    assert_eq!(
-        watch.everything_noticed(),
-        [alone(Action::DeleteFolder, "config/firmware")]
-    );
+    let gone = without_slow_deletions_below(watch.everything_noticed(), "config/firmware");
+
+    assert_eq!(gone, [alone(Action::DeleteFolder, "config/firmware")]);
 }
 
 #[test]

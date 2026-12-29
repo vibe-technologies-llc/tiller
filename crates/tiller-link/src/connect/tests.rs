@@ -211,6 +211,7 @@ async fn an_address_where_nothing_listens_refuses() {
         .unwrap();
 
     let address = bound_but_not_listening.local_addr().unwrap();
+    let _held = cfg!(target_os = "linux").then_some(bound_but_not_listening);
     let problem = problem_at(&address.to_string()).await;
 
     assert!(matches!(problem, LinkError::Refused(_)));
