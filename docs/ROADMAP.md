@@ -51,7 +51,7 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   through the model of Klipper and its batch mode in that order, a nozzle too hot never touches, one that cannot cool in time ends in words and not in a wait without end, and `docs/purging.md` explains it.
 - **[M] Calibrating the Cartographer probe.** Its calibrations for scan and touch and its models, step by step on the page of the bed mesh in every app, each step the plugin's own command with a question that says what moves and
   how warm the nozzle may be, refused during a print, and saved through `Action::SaveConfig`. **Done when** a simulated printer is taken through each calibration, one that fails or is left in the middle says where it stands, and nothing is saved without a yes.
-- **[S] The Cartographer probe on a real printer.** **Done when**, with the owner present and somebody's probe, it is calibrated from an app, a bed is homed by touch, measured by scan from an app and by
+- **[S] [needs: Homing by touch before the mesh, Calibrating the Cartographer probe] The Cartographer probe on a real printer.** **Done when**, with the owner present and somebody's probe, it is calibrated from an app, a bed is homed by touch, measured by scan from an app and by
   `TILLER_MESH` in a print's start, also with our step that homes by touch, and the progress and words fit what happens.
 
 ## The apps
