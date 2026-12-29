@@ -115,7 +115,7 @@ impl Render for ByHandCard {
             skin,
         );
         let bisect_row = button_row(
-            "Halfway",
+            ByHand::HALFWAY_LABEL,
             [self.bisect_down.clone(), self.bisect_up.clone()]
                 .into_iter()
                 .map(IntoElement::into_any_element),
@@ -254,7 +254,7 @@ pub fn by_hand_sample(title: &'static str, shown: &ByHand, skin: Skin) -> Card {
         skin,
     );
     let bisect_row = button_row(
-        "Halfway",
+        ByHand::HALFWAY_LABEL,
         [
             sample("bisect", 0, &shown.bisect_down, Look::Plain),
             sample("bisect", 1, &shown.bisect_up, Look::Plain),
@@ -295,7 +295,7 @@ fn body_card(
         .rounded(px(10.0))
         .border_1()
         .border_color(skin.border)
-        .child(bound("Below", lower, skin))
+        .child(bound(ByHand::BELOW_LABEL, lower, skin))
         .child(
             div()
                 .flex()
@@ -306,7 +306,7 @@ fn body_card(
                     div()
                         .text_size(px(12.0))
                         .text_color(skin.muted)
-                        .child("Current Z"),
+                        .child(ByHand::CURRENT_LABEL),
                 )
                 .child(
                     div()
@@ -316,7 +316,7 @@ fn body_card(
                         .child(shown.height.clone()),
                 ),
         )
-        .child(bound("Above", upper, skin).items_end());
+        .child(bound(ByHand::ABOVE_LABEL, upper, skin).items_end());
 
     Card::new(title)
         .children(

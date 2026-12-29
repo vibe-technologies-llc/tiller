@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import tiller.phone.R
+import tiller.phone.page.mesh.ByHandPanel
 import tiller.phone.page.mesh.HeatMap
 import tiller.phone.page.mesh.HeightsLegend
 import tiller.phone.page.mesh.MeasurePanel
@@ -42,6 +43,8 @@ fun MeshPage(line: Line) {
             contentPadding = PaddingValues(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            line.showing.byHand?.let { byHand -> item(key = "by-hand") { ByHandPanel(byHand, line.presses) } }
+
             mesh.blank?.let { blank ->
                 item(key = "blank") { Empty(R.drawable.icon_bed_mesh, blank.title, blank.words) }
             }

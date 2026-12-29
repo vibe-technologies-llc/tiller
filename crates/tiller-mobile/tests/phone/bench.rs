@@ -64,7 +64,15 @@ pub struct Kind {
     pub ffmpeg: Option<Ffmpeg>,
     pub longest_extrusion: Option<f64>,
     pub round_bed: Option<f64>,
+    pub probe: ProbeKind,
     pub cloudflare_host: Option<&'static str>,
+}
+
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub enum ProbeKind {
+    #[default]
+    Usual,
+    None,
 }
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
@@ -156,13 +164,20 @@ impl Bench {
             let klipper =
                 Simulator::start(home.path().join(KLIPPY), gcodes, Arrival::Ready).unwrap();
 
-            if kind.longest_extrusion.is_some() || kind.round_bed.is_some() {
+            if kind.longest_extrusion.is_some()
+                || kind.round_bed.is_some()
+                || kind.probe == ProbeKind::None
+            {
                 if let Some(longest) = kind.longest_extrusion {
                     klipper.allow_extrusions_of(longest).unwrap();
                 }
 
                 if let Some(radius) = kind.round_bed {
                     klipper.round_the_bed(radius).unwrap();
+                }
+
+                if kind.probe == ProbeKind::None {
+                    klipper.without_probe().unwrap();
                 }
 
                 klipper.vanish().unwrap();

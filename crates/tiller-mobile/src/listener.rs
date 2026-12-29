@@ -18,6 +18,7 @@ pub enum PrinterArea {
     Queue,
     History,
     BedMesh,
+    ByHand,
     Viewer,
     Cameras,
     Timelapse,

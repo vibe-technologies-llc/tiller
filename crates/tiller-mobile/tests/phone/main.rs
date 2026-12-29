@@ -3,6 +3,7 @@
 mod authority;
 mod away;
 mod bench;
+mod by_hand;
 mod camera_watch;
 mod cameras;
 mod drawing;

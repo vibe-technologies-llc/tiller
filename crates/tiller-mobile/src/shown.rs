@@ -1,4 +1,5 @@
 mod arranging;
+mod by_hand;
 mod camera_form;
 mod camera_setup;
 mod camera_watch;
@@ -45,6 +46,7 @@ mod viewer;
 
 pub use self::{
     arranging::{ShownArrangedCard, ShownArrangedColumn, ShownArranging, ShownColumnWidth},
+    by_hand::{ShownByHand, ShownHandButton},
     camera_form::{PrinterCameraText, ShownCameraFormField, ShownNetworkCameraForm},
     camera_setup::{
         ShownCameraFold, ShownCameraKnob, ShownCameraLine, ShownCameraOption, ShownCameraSettings,

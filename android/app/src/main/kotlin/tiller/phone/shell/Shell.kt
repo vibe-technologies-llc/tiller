@@ -135,16 +135,29 @@ private fun AtThePrinter(
                                 SideNavigation(page, openPage) { isChoosingAPage = true }
                             }
 
-                            PageWithNotices(
-                                areNoticesAbove(isTyping, isAtThePrinters, page),
-                                Modifier.weight(1f),
-                                { Notices(line, isCramped = isCramped) },
-                            ) {
-                                pages.SaveableStateProvider(if (isAtThePrinters) "printers" else page.slug) {
-                                    if (isAtThePrinters) {
-                                        PrintersPage(desk) { onPrinters(false) }
-                                    } else {
-                                        OpenPage(page, line, desk, isWide)
+                            Column(Modifier.weight(1f)) {
+                                if (
+                                    showsByHandBar(
+                                        line.showing.byHand != null,
+                                        isAtThePrinters,
+                                        line.showing.signIn.isAsked,
+                                        page,
+                                    )
+                                ) {
+                                    line.showing.byHand?.let { ByHandBar(it, { openPage(PageHere.BED_MESH) }) }
+                                }
+
+                                PageWithNotices(
+                                    areNoticesAbove(isTyping, isAtThePrinters, page),
+                                    Modifier.weight(1f),
+                                    { Notices(line, isCramped = isCramped) },
+                                ) {
+                                    pages.SaveableStateProvider(if (isAtThePrinters) "printers" else page.slug) {
+                                        if (isAtThePrinters) {
+                                            PrintersPage(desk) { onPrinters(false) }
+                                        } else {
+                                            OpenPage(page, line, desk, isWide)
+                                        }
                                     }
                                 }
                             }

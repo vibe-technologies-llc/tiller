@@ -97,17 +97,17 @@ fn LiveByHand(shown: Memo<ByHand>) -> impl IntoView {
             }}
             <div class="by-hand-heights">
                 <div class="by-hand-bound">
-                    <span class="by-hand-label">"Below"</span>
+                    <span class="by-hand-label">{ByHand::BELOW_LABEL}</span>
                     <span class="number">{lower}</span>
                 </div>
                 <div class="by-hand-current">
-                    <span class="by-hand-label">"Current Z"</span>
+                    <span class="by-hand-label">{ByHand::CURRENT_LABEL}</span>
                     <span class="number by-hand-height" role="status">
                         {height}
                     </span>
                 </div>
                 <div class="by-hand-bound">
-                    <span class="by-hand-label">"Above"</span>
+                    <span class="by-hand-label">{ByHand::ABOVE_LABEL}</span>
                     <span class="number">{upper}</span>
                 </div>
             </div>
@@ -121,8 +121,8 @@ fn LiveByHand(shown: Memo<ByHand>) -> impl IntoView {
                     <span class="by-hand-label">{ByHand::RAISE_LABEL}</span>
                     <div class="by-hand-row">{raise_buttons}</div>
                 </div>
-                <div class="by-hand-group" role="group" aria-label="Halfway">
-                    <span class="by-hand-label">"Halfway"</span>
+                <div class="by-hand-group" role="group" aria-label=ByHand::HALFWAY_LABEL>
+                    <span class="by-hand-label">{ByHand::HALFWAY_LABEL}</span>
                     <div class="by-hand-row">
                         <ActionButton
                             action=Action::ByHand(ByHandDeed::Bisect(Bisect::DownHalf))
@@ -199,17 +199,17 @@ pub fn ByHandSample(shown: ByHand) -> impl IntoView {
                 .map(|point| view! { <p class="by-hand-point" role="status">{point.words()}</p> })}
             <div class="by-hand-heights">
                 <div class="by-hand-bound">
-                    <span class="by-hand-label">"Below"</span>
+                    <span class="by-hand-label">{ByHand::BELOW_LABEL}</span>
                     <span class="number">{lower}</span>
                 </div>
                 <div class="by-hand-current">
-                    <span class="by-hand-label">"Current Z"</span>
+                    <span class="by-hand-label">{ByHand::CURRENT_LABEL}</span>
                     <span class="number by-hand-height" role="status">
                         {shown.height}
                     </span>
                 </div>
                 <div class="by-hand-bound">
-                    <span class="by-hand-label">"Above"</span>
+                    <span class="by-hand-label">{ByHand::ABOVE_LABEL}</span>
                     <span class="number">{upper}</span>
                 </div>
             </div>
@@ -223,8 +223,8 @@ pub fn ByHandSample(shown: ByHand) -> impl IntoView {
                     <span class="by-hand-label">{ByHand::RAISE_LABEL}</span>
                     <div class="by-hand-row">{raise_buttons}</div>
                 </div>
-                <div class="by-hand-group" role="group" aria-label="Halfway">
-                    <span class="by-hand-label">"Halfway"</span>
+                <div class="by-hand-group" role="group" aria-label=ByHand::HALFWAY_LABEL>
+                    <span class="by-hand-label">{ByHand::HALFWAY_LABEL}</span>
                     <div class="by-hand-row">
                         <Button
                             label=shown.bisect_down.label

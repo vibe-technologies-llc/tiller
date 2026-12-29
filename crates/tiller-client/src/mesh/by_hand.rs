@@ -123,8 +123,12 @@ impl ByHand {
     pub const AFTER_ACCEPT: &str = "Accept records this height for Klipper. Commands that change \
                                     the configuration, such as PROBE_CALIBRATE or \
                                     Z_ENDSTOP_CALIBRATE, still need Save configuration afterwards.";
+    pub const BELOW_LABEL: &str = "Below";
+    pub const CURRENT_LABEL: &str = "Current Z";
+    pub const ABOVE_LABEL: &str = "Above";
     pub const LOWER_LABEL: &str = "Lower (mm)";
     pub const RAISE_LABEL: &str = "Raise (mm)";
+    pub const HALFWAY_LABEL: &str = "Halfway";
     pub const ON_THE_WAY: &str = "The head goes to the next point";
     pub const BAR_OPEN: &str = "Open bed mesh";
 

@@ -17,6 +17,7 @@ private const val FILMS_AT_A_TIME = 12u
 private val CHANGED_BY_A_PRESS =
     listOf(
         PrinterArea.PRINT,
+        PrinterArea.BY_HAND,
         PrinterArea.TEMPERATURES,
         PrinterArea.MOVEMENT,
         PrinterArea.OUTPUTS,
@@ -97,6 +98,9 @@ class Showing(private val printer: PrinterConnectionInterface) {
         private set
 
     var mesh by mutableStateOf(printer.bedMesh(0u, ROWS_OF_THE_MESH))
+        private set
+
+    var byHand by mutableStateOf(printer.byHand())
         private set
 
     var timelapse by mutableStateOf(printer.timelapse())
@@ -204,6 +208,7 @@ class Showing(private val printer: PrinterConnectionInterface) {
             }
             PrinterArea.MACHINE -> machine = printer.machine()
             PrinterArea.BED_MESH -> mesh = printer.bedMesh(0u, ROWS_OF_THE_MESH)
+            PrinterArea.BY_HAND -> byHand = printer.byHand()
             PrinterArea.TIMELAPSE -> timelapse = printer.timelapse()
             PrinterArea.LIGHTS -> lights = printer.lights(WIDTH_OF_A_STRIP)
             PrinterArea.PAGES -> pages = printer.pages()

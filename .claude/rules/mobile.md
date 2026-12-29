@@ -130,6 +130,11 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
   finger: a tap or sideways slide marks a probed point with an accent outline and shows `ShownMeshReading::spoken` in two
   lines kept free below the map, which hold it at the usual text sizes so nothing jumps, while a vertical drag still scrolls the page; the mark stays until the same point is tapped
   again or another mesh is shown, and TalkBack and VoiceOver read the summary and each row as children.
+- **Manual Z probing is `by_hand()`** (`Option<ShownByHand>`, `None` while idle, told by `PrinterArea::ByHand`), so other pages
+  never read the bed mesh just to draw the bar. It carries every word of the card and bar, the height and bounds, the mesh point
+  in words, the shared refusal, whether it is old, and each button as `ShownHandButton` (`ShownButton` plus `spoken`), backed by
+  `PrinterAction::ByHand` (`CarriedDeed`). The teller compares `Option<ShownByHand>` directly, so changes to `manual_probe`,
+  printer state and the mesh are all told.
 - **The app moves the bytes of a file, `PrinterTransfers` says everything else** (`transfers()`, one object for each app's line to a
   printer). `add` takes a name and a size into `tiller-client`'s `Uploads`, `go_on` gives the next `PrinterHaul`: its address, its
   form fields, the file's name and `needs_a_token` (`PrinterHaul` never prints `address` with `Debug`). It is called again whenever something ended and when `Standing`, `Files` or `Print` is told,
@@ -352,6 +357,10 @@ nothing of it, so it passes on a computer without Android's SDK.
 - **One `Line` is one printer.** It is connected while the app is on the screen, turning it included, and disconnected in `onStop`. No service
   holds it: nothing here runs in the background.
 - **A refused button can still be pressed** and says why, in the state a screen reader speaks and as a notice.
+- **Manual Z probing (`ByHandPanel`, `ByHandBar`)** stands as the first card on the bed mesh page and as a bar above the page,
+  below the header, on every other page except Bed mesh, Printers and the login (`showsByHandBar`); pressing the bar opens the
+  bed mesh page while the stop stays above all. Step and halfway buttons wrap in `FlowRow`, keep stable keys so TalkBack focus
+  stays put while heights change, and carry `spoken` as their content description.
 - **What was typed or chosen is in `rememberSaveable`**, which goes by the place in the composition. So nothing moves to another place when the phone is turned:
   `SideBySide` and `Frame` lay the same children out differently.
 - **`printers.json` has a version** and `Migrations.ALL` a step for each older one. A file that cannot be read, or is newer, is never written

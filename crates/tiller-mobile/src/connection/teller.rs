@@ -10,8 +10,8 @@ use tiller_protocol::{KlippyState, objects::JobState};
 
 use super::{bell::Woken, core::Core, offered_pages, view::View};
 use crate::{
-    MobileError, PrinterArea, PrinterListener, ShownDashboard, ShownJobCard, ShownMacro,
-    ShownMovement, ShownNotice, ShownOutputs, ShownPrint, ShownSignIn, ShownStanding,
+    MobileError, PrinterArea, PrinterListener, ShownByHand, ShownDashboard, ShownJobCard,
+    ShownMacro, ShownMovement, ShownNotice, ShownOutputs, ShownPrint, ShownSignIn, ShownStanding,
     ShownTemperatures, shown::ConsoleMark,
 };
 
@@ -24,6 +24,7 @@ struct Picture {
     dashboard: ShownDashboard,
     print: Option<ShownPrint>,
     job: ShownJobCard,
+    by_hand: Option<ShownByHand>,
     temperatures: ShownTemperatures,
     movement: ShownMovement,
     outputs: ShownOutputs,
@@ -135,6 +136,7 @@ impl Picture {
             dashboard: ShownDashboard::of(view),
             print: ShownPrint::of(view),
             job: ShownJobCard::of(view),
+            by_hand: ShownByHand::of(view),
             temperatures: ShownTemperatures::of(view),
             movement: ShownMovement::of(view),
             outputs: ShownOutputs::of(view),
@@ -169,6 +171,10 @@ impl Picture {
             (
                 PrinterArea::Print,
                 differs(|one, other| one.print == other.print && one.job == other.job),
+            ),
+            (
+                PrinterArea::ByHand,
+                differs(|one, other| one.by_hand == other.by_hand),
             ),
             (
                 PrinterArea::Temperatures,
