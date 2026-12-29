@@ -55,9 +55,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 
 ## The apps
 
-- **[S] A key held after any dialog of the desktop app.** An Enter kept down in the switcher pressed the button the focus went back to, and homed an axis, until `ui/pressed.rs` dropped it (`desktop.md`). Open: every
-  other dialog, question and menu that closes on a key going down and gives the focus back. **Done when** a test for each kind keeps Enter and Escape down, with and without `is_held`, over a button that
-  sends a command, and nothing more is sent than what was chosen, while the stop gets through.
 - **[M] Several files downloaded at once on the phones.** The website and the desktop app download a selection or a folder as one archive through `tiller.files.pack`. The phone apps are not offered it: `tiller-mobile` leaves
   it out (`apps.md`), since they fetch one file by its address. **Done when** Android and iOS save a selection and a folder as one archive where the person chose, show how much has arrived, and leave nothing behind when it breaks off.
 - **[L] [deferred] Other languages.** Every word is English and written into the code, mostly in `tiller-client`; Mainsail and Fluidd come in many languages. **Done when** the owner has taken it up
