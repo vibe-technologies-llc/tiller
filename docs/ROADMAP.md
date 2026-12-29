@@ -163,8 +163,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 
 ## Host and safety
 
-- **[S] Signing out of Cloudflare on Android.** The desktop app has it in the printer's menu; on Android only changing the address outside or removing the printer forgets the pass. **Done when** a press forgets it, with the
-  desktop app's words, and tests hold that and that a kept pass which cannot be read is forgotten.
 - **[M] Home and away in the iOS app.** As in the Android app (`mobile.md`, "Home and away"), over the same boundary, in `ios/Core` as far as it goes, with signing out of Cloudflare. **Done when** the tests on Linux follow a simulated printer from home over the pretend Access and back,
   with a picture and a transfer on the way outside, and `ios/build.sh` builds the app.
 - **[S] Cloudflare for real.** Only a pretend Access has been met, and its Managed OAuth is written from the documentation. Open:

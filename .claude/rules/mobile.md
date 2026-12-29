@@ -266,7 +266,8 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
   secret store with `to_be_kept` and `from_what_was_kept`. `PrinterArea::Pass` tells when a pass was renewed or is over, and
   `pass_to_be_kept` gives the text for the secret store alone (`None` once it is over); `take_pass` hands in a new pass or
   forgets it, connecting anew when forgetting while away or connecting so a socket opened with the pass never lives on while a
-  connection at home goes on and the printer's credential stays. `ShownStanding` carries `place` (`Home` or `Away`), `offered_away` when an away address was learned at home and
+  connection at home goes on and the printer's credential stays. A pass renewed while the connection closes is
+  still kept, since Cloudflare may have ended the one before it; news of a connection that another has replaced is not heard. `ShownStanding` carries `place` (`Home` or `Away`), `offered_away` when an away address was learned at home and
   none is known yet, `pass_warning`, and `sign_out_of_cloudflare` (`Option<ShownQuestion>`) while a pass is held; `ShownBanner::sign_in_at_cloudflare` asks for a sign-in when needed, all in
   `tiller-client`'s words. `network_changed` tells the link when the system reports a network change, leading home without
   waiting for the timer.

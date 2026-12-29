@@ -416,11 +416,11 @@ impl Core {
     }
 
     pub fn heard_of_the_pass(&self, run: &Run, news: PassNews) {
-        let is_open = self
-            .open_run()
-            .is_some_and(|open| std::ptr::eq(Arc::as_ptr(&open), run));
+        let is_the_latest = self
+            .run()
+            .is_some_and(|latest| std::ptr::eq(Arc::as_ptr(&latest), run));
 
-        if !is_open {
+        if !is_the_latest {
             return;
         }
 

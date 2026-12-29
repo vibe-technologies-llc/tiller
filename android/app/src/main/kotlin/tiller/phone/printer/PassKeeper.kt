@@ -27,7 +27,7 @@ class PassKeeper(
                 return
             }
 
-            keeping.execute { if (writePass(id, null)) Unit }
+            keeping.execute { writePass(id, null) }
             return
         }
 
@@ -54,12 +54,12 @@ class PassKeeper(
 
     fun rejected(id: String) {
         forgotten -= id
-        keeping.execute { if (writePass(id, null)) Unit }
+        keeping.execute { writePass(id, null) }
     }
 
     fun forget(id: String) {
         forgotten += id
-        keeping.execute { if (writePass(id, null)) Unit }
+        keeping.execute { writePass(id, null) }
     }
 
     private fun save(id: String, pass: String) {
