@@ -4,7 +4,7 @@ extension MobileError {
     public var words: String {
         switch self {
         case .NotAnAddress(let words), .EmptyCredential(let words), .LikenessNotUnderstood(let words),
-            .UnfitAuthority(let words), .LinkNotStarted(let words), .Cloudflare(let words),
+            .UnprotectedAway(let words), .UnfitAuthority(let words), .LinkNotStarted(let words), .Cloudflare(let words),
             .ThreadNotStarted(let words),
             .NotANumber(let words), .NotAScale(let words), .SetupNotBuilt(let words), .NotAPath(let words),
             .UnknownSetting(let words), .NoSuchChoice(let words), .UsernameMissing(let words),
