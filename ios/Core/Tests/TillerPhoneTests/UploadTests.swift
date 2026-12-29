@@ -249,22 +249,18 @@ struct UploadTests {
         defer { bench.end() }
 
         let phone = try await phone(on: bench)
-        let locked = phone.printers("locked")
+        let noFolder = Data("G28 ; a file where the folder should be\n".utf8)
 
-        try FileManager.default.createDirectory(at: locked, withIntermediateDirectories: true)
-        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: locked.path)
-
-        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path) }
-
+        try noFolder.write(to: phone.printers("taken"))
         try phone.keep(Data("G28\n".utf8), as: "a.gcode")
-        phone.transfers.upload(["a.gcode"], into: "gcodes/locked")
+        phone.transfers.upload(["a.gcode"], into: "gcodes/taken")
         try await phone.untilItIsOver()
 
         let row = try #require(phone.row)
 
         #expect(row.tone == .danger)
-        #expect(row.words.localizedCaseInsensitiveContains("permission"), "\(row.words)")
-        #expect(try FileManager.default.contentsOfDirectory(atPath: locked.path).isEmpty)
+        #expect(row.words.localizedCaseInsensitiveContains("directory"), "\(row.words)")
+        #expect(try Data(contentsOf: phone.printers("taken")) == noFolder)
         try await phone.untilNothingIsHalfWritten()
     }
 
@@ -369,7 +365,23 @@ struct UploadTests {
         try await phone.untilNothingIsHalfWritten()
     }
 
-    @Test func `a file that vanished or cannot be read is said and nothing is sent`() async throws {
+    @Test func `a file that vanished is said and nothing is sent`() async throws {
+        let bench = try await Bench()
+
+        defer { bench.end() }
+
+        let phone = try await phone(on: bench)
+
+        phone.transfers.upload(["gone.gcode"], into: "gcodes")
+        try await phone.untilItIsOver()
+
+        #expect(phone.row?.words == "The phone could not read the file.")
+        #expect(phone.onThePrinter().isEmpty)
+        try await phone.untilNothingIsHalfWritten()
+    }
+
+    @Test(.disabled(if: geteuid() == 0, "root reads every file"))
+    func `a file that cannot be read is said and nothing is sent`() async throws {
         let bench = try await Bench()
 
         defer { bench.end() }
@@ -380,13 +392,10 @@ struct UploadTests {
         try FileManager.default.setAttributes(
             [.posixPermissions: 0], ofItemAtPath: phone.documents.appendingPathComponent("locked.gcode").path)
 
-        phone.transfers.upload(["gone.gcode", "locked.gcode"], into: "gcodes")
-        try await phone.untilItIsOver(2)
+        phone.transfers.upload(["locked.gcode"], into: "gcodes")
+        try await phone.untilItIsOver()
 
-        #expect(
-            phone.words == [
-                "The phone could not read the file.", "The phone could not read the whole file.",
-            ])
+        #expect(phone.row?.words == "The phone could not read the whole file.")
         #expect(phone.onThePrinter().isEmpty)
         try await phone.untilNothingIsHalfWritten()
     }
