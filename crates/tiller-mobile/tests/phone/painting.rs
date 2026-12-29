@@ -337,7 +337,10 @@ fn another_file_ends_the_painting_and_only_its_own_picture_follows() {
 
     printer.view_file(None).unwrap();
 
-    assert_eq!(printer.picture(), None);
+    assert_eq!(
+        whole_picture(&phone, "the open file while none is named", None).pixels,
+        picture.pixels
+    );
 
     printer
         .view_file(Some("gcodes/square.gcode".to_owned()))
