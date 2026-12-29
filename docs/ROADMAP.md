@@ -46,12 +46,9 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   delta, a print is paused, resumed without a mark on the part, and cancelled out of a pause and out of printing on each, and a cold nozzle is refused, which batch mode cannot show.
 - **[S] [needs: a release of the Cartographer plugin with `PROBE_METHOD=touch`] A mesh by touch with the Cartographer probe.** No release measures a mesh by touch: any `METHOD` but `scan` goes to Klipper's own command, which hovers. An open change of
   theirs (#411 of `cartographer3d-plugin`, seen in December 2026) adds `PROBE_METHOD=touch`. **Done when** the page offers it where the installed plugin has it and nowhere else, its question says that the nozzle touches the bed, and one hotter than the plugin allows is refused with the limit named.
-- **[M] Homing by touch before the mesh.** For the Cartographer probe, whose plugin stays the driver (`purge.md`). A step of ours for a print's start, off until turned on: the nozzle is brought to a temperature safe for touching, Z is homed by the plugin's own touch, then `TILLER_MESH`
-  measures around the part, and the heat the print wants is left as it was asked for. It comes after levelling, which stays the owner's. Without such a probe, or with one not calibrated for touch, nothing touches the bed and the console says why. **Done when** the macros are driven
-  through the model of Klipper and its batch mode in that order, a nozzle too hot never touches, one that cannot cool in time ends in words and not in a wait without end, and `docs/purging.md` explains it.
 - **[M] Calibrating the Cartographer probe.** Its calibrations for scan and touch and its models, step by step on the page of the bed mesh in every app, each step the plugin's own command with a question that says what moves and
   how warm the nozzle may be, refused during a print, and saved through `Action::SaveConfig`. **Done when** a simulated printer is taken through each calibration, one that fails or is left in the middle says where it stands, and nothing is saved without a yes.
-- **[S] [needs: Homing by touch before the mesh, Calibrating the Cartographer probe] The Cartographer probe on a real printer.** **Done when**, with the owner present and somebody's probe, it is calibrated from an app, a bed is homed by touch, measured by scan from an app and by
+- **[S] [needs: Calibrating the Cartographer probe] The Cartographer probe on a real printer.** **Done when**, with the owner present and somebody's probe, it is calibrated from an app, a bed is homed by touch, measured by scan from an app and by
   `TILLER_MESH` in a print's start, also with our step that homes by touch, and the progress and words fit what happens.
 
 ## The apps
