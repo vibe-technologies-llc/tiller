@@ -18,7 +18,7 @@ use crate::{
 
 const CUBE: &str = "G28\nG1 X10 F3000\n";
 const MANY: usize = 40;
-const NOTHING_THAT_ACTS: [&str; 7] = [
+pub const NOTHING_THAT_ACTS: [&str; 7] = [
     "server.",
     "tiller.",
     "machine.",
@@ -690,7 +690,7 @@ fn unsaved_text_is_asked_about_before_the_switcher_leaves_it(cx: &mut TestAppCon
     assert_eq!(server.kept("gcodes/cube.gcode").as_deref(), Some(CUBE));
 }
 
-const HOMES_X: &str = "G28 X";
+pub const HOMES_X: &str = "G28 X";
 
 impl Bench {
     fn about_to_choose_the_dashboard_from_the_home_button(
@@ -706,14 +706,14 @@ impl Bench {
         bench
     }
 
-    fn keeps_down(&mut self, key: &'static str) {
+    pub fn keeps_down(&mut self, key: &'static str) {
         for is_held in [false, false, true, false, true, false] {
             self.key_down(key, is_held);
             self.settle();
         }
     }
 
-    fn until_x_is_homed(&mut self, server: &Server) {
+    pub fn until_x_is_homed(&mut self, server: &Server) {
         self.until("the printer is told to home X", |_| {
             server.heard(HOMES_X) == 1
         });
