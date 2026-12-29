@@ -72,11 +72,14 @@ struct HeatMap: View {
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel(mesh.flatness?.headline ?? "Heights of the bed")
 
-            Text(reading?.spoken ?? " ")
-                .font(.smallFigures)
-                .foregroundStyle(paint.text)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityHidden(reading == nil)
+            ZStack(alignment: .topLeading) {
+                Text(" \n ").hidden()
+                Text(reading?.spoken ?? "")
+            }
+            .font(.smallFigures)
+            .foregroundStyle(paint.text)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityHidden(reading == nil)
         }
         .onChange(of: identity) {
             pointed = nil

@@ -127,8 +127,8 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
   and the ink on them, so a phone paints a heat map without a scale of its own. Rows come from the back to the front.
   `bed_mesh_reading(row, column)` turns a drawn row and column into `BedShape::reading` as `ShownMeshReading` (`None` outside or
   at an unprobed point such as a round bed's corner). On both phones `MeshRoom` (in `ios/Core` on iOS) finds the cell under a
-  finger: a tap or sideways slide marks a probed point with an accent outline and shows `ShownMeshReading::spoken` in a reserved
-  line below the map so nothing jumps, while a vertical drag still scrolls the page; the mark stays until the same point is tapped
+  finger: a tap or sideways slide marks a probed point with an accent outline and shows `ShownMeshReading::spoken` in two
+  lines kept free below the map, which hold it at the usual text sizes so nothing jumps, while a vertical drag still scrolls the page; the mark stays until the same point is tapped
   again or another mesh is shown, and TalkBack and VoiceOver read the summary and each row as children.
 - **The app moves the bytes of a file, `PrinterTransfers` says everything else** (`transfers()`, one object for each app's line to a
   printer). `add` takes a name and a size into `tiller-client`'s `Uploads`, `go_on` gives the next `PrinterHaul`: its address, its

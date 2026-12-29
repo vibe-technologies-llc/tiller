@@ -183,7 +183,7 @@ fun HeatMap(mesh: ShownMesh, tallest: Dp, readingAt: (UInt, UInt) -> ShownMeshRe
             Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
             color = paint.text,
             style = MaterialTheme.typography.bodySmall.merge(Figures),
-            minLines = 1,
+            minLines = 2,
         )
     }
 }
