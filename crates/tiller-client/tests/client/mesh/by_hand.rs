@@ -279,6 +279,62 @@ fn measuring_without_a_probe_explains_by_hand_and_counts_points_as_they_are_acce
 }
 
 #[test]
+fn the_way_to_the_next_point_keeps_the_card_and_the_count_until_the_mesh_ends() {
+    let started = "// Starting manual Z probe. Use TESTZ to adjust position.";
+    let mut bench = Bench::live(status_without_probe(&inactive_probe()));
+
+    let (id, _) = bench.press(MeshDeed::Measure {
+        profile: MeshDeed::USUAL_PROFILE.to_owned(),
+        way: ProbeWay::Usual,
+    });
+
+    bench.says(started);
+    bench.report(&json!({"manual_probe": active_probe(5.0, None, None)}));
+    bench.answer(&id, &json!("ok"));
+
+    let accept = |bench: &mut Bench| {
+        bench
+            .session
+            .press(NOW, &Action::ByHand(ByHandDeed::Accept), None)
+            .unwrap();
+
+        let frame: Value = serde_json::from_str(&bench.session.next_frame().unwrap()).unwrap();
+
+        bench.report(&json!({"manual_probe": inactive_probe()}));
+        frame["id"].clone()
+    };
+
+    let first_accept = accept(&mut bench);
+
+    let on_the_way = ByHand::of(&bench.session);
+
+    assert!(on_the_way.is_active);
+    assert_eq!(on_the_way.height, "–");
+    assert_eq!(on_the_way.point.unwrap().current, 1);
+    assert_eq!(
+        on_the_way.shared_refusal.as_deref(),
+        Some(ByHand::ON_THE_WAY)
+    );
+
+    bench.says(started);
+    bench.report(&json!({"manual_probe": active_probe(5.0, None, None)}));
+
+    bench.answer(&first_accept, &json!("ok"));
+
+    let second = ByHand::of(&bench.session);
+
+    assert_eq!(second.point.unwrap().current, 2);
+    assert_eq!(second.shared_refusal, None);
+
+    accept(&mut bench);
+    bench.says("!! Manual probe failed! Use TESTZ commands to position the");
+    bench.report(&json!({"manual_probe": inactive_probe()}));
+
+    assert!(!ByHand::of(&bench.session).is_active);
+    assert_eq!(ByHand::of(&bench.session).point, None);
+}
+
+#[test]
 fn heights_stay_metric_in_millimetres_even_with_fahrenheit_chosen() {
     let mut options = SessionOptions::new("test", "1", ClientKind::Other);
 

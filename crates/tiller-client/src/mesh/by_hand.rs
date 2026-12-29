@@ -4,6 +4,7 @@ use crate::{Action, CallId, Reason, Session, action::script::Script, format, sha
 
 const STEPS: [f64; 4] = [1.0, 0.1, 0.05, 0.01];
 const STARTED_LINE: &str = "Starting manual Z probe.";
+const FAILED_LINE: &str = "Manual probe failed!";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Bisect {
@@ -124,13 +125,17 @@ impl ByHand {
                                     Z_ENDSTOP_CALIBRATE, still need Save configuration afterwards.";
     pub const LOWER_LABEL: &str = "Lower (mm)";
     pub const RAISE_LABEL: &str = "Raise (mm)";
+    pub const ON_THE_WAY: &str = "The head goes to the next point";
     pub const BAR_OPEN: &str = "Open bed mesh";
 
     pub fn of(session: &Session) -> Self {
         let known = session.known();
         let probe = known.printer.manual_probe();
 
-        let is_active = probe.is_active && known.printer.klippy().state == KlippyState::Ready;
+        let is_ready = known.printer.klippy().state == KlippyState::Ready;
+        let is_on_the_way = is_ready && !probe.is_active && session.is_between_mesh_points();
+
+        let is_active = is_ready && probe.is_active || is_on_the_way;
         let is_old = known.old_since.is_some();
 
         let height = if is_active {
@@ -152,7 +157,11 @@ impl ByHand {
 
         let mut button = |label: String, spoken: String, deed: ByHandDeed| {
             let action = Action::ByHand(deed);
-            let refusal = session.offer(&action).reason().map(ToString::to_string);
+            let refusal = if is_on_the_way {
+                Some(Self::ON_THE_WAY.to_owned())
+            } else {
+                session.offer(&action).reason().map(ToString::to_string)
+            };
 
             refusals.push(refusal.clone());
 
@@ -318,6 +327,7 @@ pub(crate) struct ManualMesh {
     current: usize,
     total: usize,
     seen_active: bool,
+    accepting: Option<CallId>,
 }
 
 impl ManualMesh {
@@ -327,18 +337,32 @@ impl ManualMesh {
             current: 0,
             total,
             seen_active: false,
+            accepting: None,
         }
     }
 
     pub fn ends_with(&self, call: CallId) -> bool {
-        self.call == call
+        self.call == call || self.accepting == Some(call)
+    }
+
+    pub fn accepted(&mut self, call: CallId) {
+        self.accepting = Some(call);
+    }
+
+    pub fn is_between_points(&self) -> bool {
+        self.accepting.is_some() && self.current > 0 && self.current < self.total
     }
 
     pub fn heard(&mut self, line: &str) -> bool {
+        if line.contains(FAILED_LINE) {
+            self.accepting = None;
+        }
+
         if !line.contains(STARTED_LINE) {
             return false;
         }
 
+        self.accepting = None;
         self.current += 1;
         true
     }
@@ -353,7 +377,7 @@ impl ManualMesh {
 
             true
         } else {
-            !self.seen_active
+            !self.seen_active || self.is_between_points()
         }
     }
 

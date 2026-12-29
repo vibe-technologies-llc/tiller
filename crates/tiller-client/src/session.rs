@@ -59,11 +59,11 @@ use self::{
 };
 pub(crate) use self::{introduction::is_about_who_we_are, own_deeds::OwnDeeds};
 use crate::{
-    Action, Answer, CallError, CallId, Cameras, Changes, Computer, Console, Depth, FilePath, Files,
-    KlipperSetup, Klippy, Light, Lights, Likeness, Notice, Offer, PriceChange, PrintHistory,
-    PrintQueue, Printer, Question, QueueReason, QueueWork, Reach, Reason, Receivers, Sensors,
-    SessionError, SessionOptions, Settings, Spools, TemperatureHistory, Ticket, Timelapse, Topic,
-    Updates, Ways,
+    Action, Answer, ByHandDeed, CallError, CallId, Cameras, Changes, Computer, Console, Depth,
+    FilePath, Files, KlipperSetup, Klippy, Light, Lights, Likeness, Notice, Offer, PriceChange,
+    PrintHistory, PrintQueue, Printer, Question, QueueReason, QueueWork, Reach, Reason, Receivers,
+    Sensors, SessionError, SessionOptions, Settings, Spools, TemperatureHistory, Ticket, Timelapse,
+    Topic, Updates, Ways,
     action::Order,
     console::Origin,
     file_check::{AskedCheck, FollowedCheck},
@@ -347,6 +347,12 @@ impl Session {
         self.manual_mesh
             .as_ref()
             .and_then(crate::mesh::ManualMesh::point)
+    }
+
+    pub(crate) fn is_between_mesh_points(&self) -> bool {
+        self.manual_mesh
+            .as_ref()
+            .is_some_and(crate::mesh::ManualMesh::is_between_points)
     }
 
     pub(crate) fn measurement_elsewhere(&self) -> Option<Sight> {
@@ -938,6 +944,12 @@ impl Session {
     }
 
     fn note_the_measurement(&mut self, action: &Action, ticket: &Ticket<Acknowledged>) {
+        if matches!(action, Action::ByHand(ByHandDeed::Accept))
+            && let Some(mesh) = self.manual_mesh.as_mut()
+        {
+            mesh.accepted(ticket.id());
+        }
+
         if matches!(action, Action::Mesh(deed) if deed.measures()) {
             let probe = crate::mesh::Probe::of(&self.printer);
             let is_a_scan = probe.scans_by_default();
@@ -2295,10 +2307,12 @@ impl Session {
         if self.printer.set_klippy(Klippy { state, message }) {
             self.changes.note(Topic::Klippy);
 
-            if state != KlippyState::Ready
-                && (self.elsewhere.forget() || self.manual_mesh.take().is_some())
-            {
-                self.changes.note(Topic::Mesh);
+            if state != KlippyState::Ready {
+                let had_points_by_hand = self.manual_mesh.take().is_some();
+
+                if self.elsewhere.forget() || had_points_by_hand {
+                    self.changes.note(Topic::Mesh);
+                }
             }
 
             if !matches!(state, KlippyState::Disconnected | KlippyState::Startup) {
