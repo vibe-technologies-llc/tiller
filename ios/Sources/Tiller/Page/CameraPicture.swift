@@ -86,7 +86,10 @@ struct CameraPicture: View {
         } action: {
             room = $0
         }
-        .onAppear { isHere = true }
+        .onAppear {
+            isHere = true
+            watching.look(for: sight)
+        }
         .onDisappear {
             isHere = false
             watching.leave()
