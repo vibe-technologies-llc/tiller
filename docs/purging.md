@@ -159,8 +159,8 @@ paused.
 
 ## Homing by touch
 
-`TILLER_TOUCH` homes Z with a Cartographer probe before the mesh, so the nozzle's height is measured at printing temperature
-after any levelling (`QUAD_GANTRY_LEVEL`, `Z_TILT_ADJUST`) has already run. It works with both `[cartographer]`
+`TILLER_TOUCH` homes Z with a Cartographer probe before the mesh, with a nozzle cool enough not to mark the bed, once
+any levelling (`QUAD_GANTRY_LEVEL`, `Z_TILT_ADJUST`) has already run. It works with both `[cartographer]`
 (`CARTOGRAPHER_TOUCH_HOME`) and the older `[scanner]` (`CARTOGRAPHER_TOUCH`).
 
 It is off by default. Turn it on for every `TILLER_MESH` in `tiller.toml`:
@@ -177,7 +177,8 @@ In `PRINT_START`, keep levelling before `TILLER_MESH`; when `touch_before_mesh` 
 first and then measures the mesh.
 
 `TILLER_TOUCH` reads the nozzle limit from the plugin's own setting (`UNSAFE_max_touch_temperature` in `[cartographer touch]`
-or `scanner_touch_max_temp` in `[scanner]`) and never allows more than 150 °C whatever is written there. If the active
+or `scanner_touch_max_temp` in `[scanner]`) and never takes more than 150 °C for it whatever is written there. A nozzle
+held at the limit may wobble one degree above it. If the active
 nozzle's target is above that limit, it lowers the target, waits up to 5 minutes (checked every 2 seconds, without changing
 the part fan) until the nozzle has cooled 2 °C below the limit, runs the touch command, and restores the target afterwards.
 It waits for the nozzle to heat back up only if the target had already been reached before. A nozzle that was off stays off,
@@ -194,4 +195,5 @@ print go on:
 - `TILLER_TOUCH: skipped, <extruder> did not cool to <temp> C within 5 minutes` — the active nozzle did not cool in time.
 
 If X or Y is not homed, or a print is paused, `TILLER_TOUCH` stops with a refusal (`CLEAR_PAUSE` helps here too when no print
-is paused). If Klipper or the plugin itself refuses the touch, the print stops as with any failed homing.
+is paused). If Klipper or the plugin itself refuses the touch, the print stops as with any failed homing, and the nozzle
+stays at the lowered target.

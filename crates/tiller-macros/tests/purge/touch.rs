@@ -13,6 +13,7 @@ use crate::{
 
 const AMBIENT: f64 = 25.0;
 const WAIT_BOUND: f64 = 300.0;
+const WOBBLE: f64 = 1.0;
 
 #[derive(Clone, Debug, PartialEq)]
 enum Event {
@@ -389,6 +390,24 @@ fn a_nozzle_that_does_not_cool_in_time_ends_in_words_within_the_bound_and_still_
 }
 
 #[test]
+fn a_nozzle_held_at_the_limit_is_touched_at_once_though_it_wobbles_around_it() {
+    for temperature in [149.4, 150.0, 150.3, 150.9] {
+        let mut printer = cartographer_printer(150.0, "default");
+
+        printer.tools[0].temperature = temperature;
+        printer.tools[0].target = 150.0;
+
+        let mut model = TouchModel::new(printer, 2.0, 150.0);
+
+        model.run_lines(&["TILLER_MESH TOUCH=1"]);
+
+        assert_eq!(model.touches().len(), 1, "{temperature}");
+        assert_eq!(model.set_targets(), [], "{temperature}");
+        assert!(model.seconds.abs() < f64::EPSILON, "{temperature}");
+    }
+}
+
+#[test]
 fn paused_print_and_unhomed_axes_are_refused() {
     let printer = cartographer_printer(150.0, "default");
     let [by_macro, by_card] = printer.paused_in_every_way();
@@ -611,7 +630,7 @@ proptest! {
     #![proptest_config(thorough())]
 
     #[test]
-    fn never_touches_above_the_limit_over_random_temperatures_limits_and_cooling_speeds(
+    fn never_touches_above_the_limit_and_its_wobble_over_random_temperatures_limits_and_cooling_speeds(
         initial_temp in 20.0_f64..300.0,
         initial_target in prop_oneof![Just(0.0_f64), 40.0_f64..300.0],
         configured_limit in 80.0_f64..220.0,
@@ -646,9 +665,8 @@ proptest! {
         }
 
         for (_, touch_temp, touch_target) in model.touches() {
-            prop_assert!(touch_temp <= effective_limit + 1e-6);
+            prop_assert!(touch_temp <= effective_limit + WOBBLE + 1e-6);
             prop_assert!(touch_target <= effective_limit + 1e-6);
-            prop_assert!(touch_temp <= 150.0 + 1e-6);
         }
     }
 }

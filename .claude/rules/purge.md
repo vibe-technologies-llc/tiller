@@ -100,7 +100,7 @@ files.
   calibrated when `printer.cartographer.touch.current_model` is neither empty nor `'none'`, limit
   `[cartographer touch]` `unsafe_max_touch_temperature`) and `[scanner]` (`CARTOGRAPHER_TOUCH`, calibrated when
   `[scanner]` `mode`, or deprecated `calibration_method`, is `'touch'`, limit `scanner_touch_max_temp`). The limit is
-  always capped at 150 °C. It refuses a paused print or unhomed X/Y. No probe, an uncalibrated probe, another hot extruder
+  always capped at 150 °C, with one degree more for a nozzle held right at it, which wobbles (the plugins allow 2 and 5). It refuses a paused print or unhomed X/Y. No probe, an uncalibrated probe, another hot extruder
   or a cooling timeout skips with one `TILLER_TOUCH:` line, restores the target and lets the print go on. A cold nozzle stays
   cold and a target is never raised above what it was. Cooling uses a flat sequence of 150 calls to `_TILLER_TOUCH_WAIT`
   (2 s `G4 P2000` + `M400` each, 5 minutes at most, no `delayed_gcode` timer so cancel, stop or restart leaves nothing

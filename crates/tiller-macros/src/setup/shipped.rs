@@ -33,7 +33,7 @@ pub const SHIPPED: [Shipped; 3] = [
             "d034cc4ed7a0abf8e658e9877f27865144543b6bfc37e4e6d7d2ea302ed46695",
             "65f6fef45a226ad9c12a29816d225023e5b9ef243d7739708cd729f7dc3095f0",
             "48a00eee2d928aeee500da4e9468a41534465739e17bf56f05f90bfe0abc084e",
-            "d3b3a6c544f207a6132dccd080548082142b049b93063cc5bfb3f04cc3586781",
+            "2e72297f576c60daf4d725cb65f3703cabe58a9cc57d50fc54692891f55a1827",
         ],
     },
     Shipped {
