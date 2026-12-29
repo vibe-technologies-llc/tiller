@@ -39,6 +39,25 @@ struct Stamp {
     render_devices: Vec<String>,
 }
 
+struct Found {
+    stamp: Stamp,
+    built_in: Option<String>,
+    offers: Vec<EncoderOffer>,
+}
+
+impl Found {
+    fn offer(&self, encoder: Encoder) -> Option<&EncoderOffer> {
+        self.offers.iter().find(|offer| offer.encoder == encoder)
+    }
+
+    fn complete(&self) -> Option<Vec<EncoderOffer>> {
+        Encoder::ALL
+            .into_iter()
+            .map(|encoder| self.offer(encoder).cloned())
+            .collect()
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 pub struct TrialOutcomes {
     stamp: Stamp,
@@ -50,7 +69,7 @@ pub struct Trials {
     root: PathBuf,
     within: Duration,
     known: RwLock<Option<TrialOutcomes>>,
-    turn: Mutex<()>,
+    turn: Mutex<Option<Found>>,
 }
 
 impl Trials {
@@ -84,38 +103,90 @@ impl Trials {
     }
 
     pub async fn find_out(&self, again: bool) -> Result<Vec<EncoderOffer>, CameraError> {
-        let _one_at_a_time = self.turn.lock().await;
+        let mut found = self.turn.lock().await;
 
-        if let Some(known) = self.known().filter(|_| !again) {
+        if again {
+            *found = Some(Found {
+                stamp: self.stamp()?,
+                built_in: None,
+                offers: Vec::new(),
+            });
+        } else if let Some(known) = self.known() {
             return Ok(known);
         }
 
-        let stamp = self.stamp()?;
-        let built_in = self.built_in().await?;
         let mut encoders = Vec::new();
 
         for encoder in Encoder::ALL {
-            let offer = if built_in.lines().any(|line| names(line, encoder)) {
-                self.tried(encoder, &stamp.render_devices).await?
-            } else {
-                refused(encoder, NOT_BUILT_IN)
-            };
-
-            tracing::info!(
-                ?encoder,
-                works = offer.works,
-                why_not = offer.why_not,
-                "tried an encoder"
-            );
-            encoders.push(offer);
+            encoders.push(self.found_or_tried(&mut found, encoder).await?);
         }
 
-        *self.known.write() = Some(TrialOutcomes {
-            stamp,
-            encoders: encoders.clone(),
-        });
-
         Ok(encoders)
+    }
+
+    pub async fn about(&self, encoder: Encoder) -> Result<EncoderOffer, CameraError> {
+        let mut found = self.turn.lock().await;
+
+        self.found_or_tried(&mut found, encoder).await
+    }
+
+    async fn found_or_tried(
+        &self,
+        memory: &mut Option<Found>,
+        encoder: Encoder,
+    ) -> Result<EncoderOffer, CameraError> {
+        let stamp = self.stamp()?;
+
+        memory.take_if(|found| found.stamp != stamp);
+
+        let found = memory.get_or_insert_with(|| self.found_before(stamp));
+
+        if let Some(offer) = found.offer(encoder) {
+            return Ok(offer.clone());
+        }
+
+        let built_in = match &found.built_in {
+            Some(built_in) => built_in,
+            None => found.built_in.insert(self.built_in().await?),
+        };
+
+        let offer = if built_in.lines().any(|line| names(line, encoder)) {
+            self.tried(encoder, &found.stamp.render_devices).await?
+        } else {
+            refused(encoder, NOT_BUILT_IN)
+        };
+
+        tracing::info!(
+            ?encoder,
+            works = offer.works,
+            why_not = offer.why_not,
+            "tried an encoder"
+        );
+        found.offers.push(offer.clone());
+
+        if let Some(encoders) = found.complete() {
+            *self.known.write() = Some(TrialOutcomes {
+                stamp: found.stamp.clone(),
+                encoders,
+            });
+        }
+
+        Ok(offer)
+    }
+
+    fn found_before(&self, stamp: Stamp) -> Found {
+        let offers = self
+            .known
+            .read()
+            .as_ref()
+            .filter(|known| known.stamp == stamp)
+            .map_or_default(|known| known.encoders.clone());
+
+        Found {
+            stamp,
+            built_in: None,
+            offers,
+        }
     }
 
     async fn built_in(&self) -> Result<String, CameraError> {

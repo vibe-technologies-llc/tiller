@@ -23,6 +23,8 @@ use crate::{
     files::printer::{Client, PATIENCE, Printer, no_computer},
 };
 
+mod encoders;
+
 const EVENT: &str = "notify_timelapse_event";
 const GET_SETTINGS: &str = "machine.timelapse.get_settings";
 const POST_SETTINGS: &str = "machine.timelapse.post_settings";

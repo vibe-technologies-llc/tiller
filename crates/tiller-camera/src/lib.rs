@@ -23,7 +23,7 @@ pub use self::{
     camera::{PictureViewer, StandsReady, VideoViewer},
     cameras::{Cameras, OnTrial},
     child::Priority,
-    choice::{best_shown_as, chosen_among, encoders_for_a_film},
+    choice::{best_shown_as, chosen_among, encoder_for_a_film, turns_for_a_film},
     error::CameraError,
     film::{Film, Filming, Turned},
     finder::{Answer, Device, Finder},

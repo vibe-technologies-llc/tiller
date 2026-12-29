@@ -324,48 +324,42 @@ pub fn chosen_among(tried: &[EncoderOffer]) -> Option<Encoder> {
     automatic(tried).map(|(encoder, _)| encoder)
 }
 
-pub fn encoders_for_a_film(
-    asked: Option<&VideoSettings>,
-    tried: &[EncoderOffer],
-) -> Vec<(Encoder, Option<String>)> {
-    let device_of = |offer: &EncoderOffer| {
-        asked
-            .and_then(|video| video.device.as_ref())
-            .filter(|wanted| {
-                offer
-                    .devices
-                    .iter()
-                    .any(|device| device.works && device.path == **wanted)
-            })
-            .cloned()
-            .or_else(|| first_device_of(offer))
-    };
-    let the_one_asked_for = asked
-        .and_then(|video| video.encoder)
-        .and_then(|encoder| {
-            tried
-                .iter()
-                .find(|offer| offer.works && offer.encoder == encoder)
-        })
-        .map(|offer| (offer.encoder, device_of(offer)));
-    let in_software = tried
-        .iter()
-        .find(|offer| offer.works && !offer.encoder.is_hardware())
-        .map(|offer| (offer.encoder, None));
-
-    let mut encoders = Vec::new();
-
-    for encoder in the_one_asked_for
-        .or_else(|| automatic(tried))
+pub fn turns_for_a_film(asked: Option<&VideoSettings>) -> [Vec<Encoder>; 2] {
+    let chosen = asked.and_then(|video| video.encoder);
+    let others = Encoder::ALL
         .into_iter()
-        .chain(in_software)
-    {
-        if !encoders.contains(&encoder) {
-            encoders.push(encoder);
-        }
+        .filter(|encoder| Some(*encoder) != chosen);
+
+    let preferred = chosen.into_iter().chain(others).collect();
+    let in_software = Encoder::ALL
+        .into_iter()
+        .filter(|encoder| !encoder.is_hardware())
+        .collect();
+
+    [preferred, in_software]
+}
+
+pub fn encoder_for_a_film(
+    asked: Option<&VideoSettings>,
+    offer: &EncoderOffer,
+) -> Option<(Encoder, Option<String>)> {
+    if !offer.works {
+        return None;
     }
 
-    encoders
+    let device = asked
+        .filter(|video| video.encoder == Some(offer.encoder))
+        .and_then(|video| video.device.as_ref())
+        .filter(|wanted| {
+            offer
+                .devices
+                .iter()
+                .any(|device| device.works && device.path == **wanted)
+        })
+        .cloned()
+        .or_else(|| first_device_of(offer));
+
+    Some((offer.encoder, device))
 }
 
 fn automatic(tried: &[EncoderOffer]) -> Option<(Encoder, Option<String>)> {

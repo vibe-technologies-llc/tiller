@@ -13,6 +13,15 @@ case "$*" in
         exit 1
     fi
 
+    for broken in $(cat "$here/film_broken" 2> /dev/null); do
+        case "$*" in
+        *"$broken"*)
+            echo "[$broken @ 0x5] $broken gave up on the film" >&2
+            exit 1
+            ;;
+        esac
+    done
+
     for into in "$@"; do :; done
 
     if [ "$into" = pipe:1 ]; then

@@ -73,8 +73,10 @@ over. Names, shapes and events are those of the plugin `moonraker-timelapse`, wh
   after it is removed, whether a print began or a frame was refused. It begins anew after that print, whose own video comes next.
 - **A restart costs nothing but time.** The frames are there and `is_wanted` is kept, so it begins again. One cut short by a restart
   `Limits::timelapse_cut_short` times waits to be asked for, or a render that brings the host down would do so for ever.
-- **What fails is told in words and offered**, frames and all: no ffmpeg, no room, no encoder. The next encoder is tried first, x264 last.
-- The camera's own encoder counts if it has one chosen, else the first that works here (`cameras.md`). Frames go in through a pipe, one after another, looking for
+- **What fails is told in words and offered**, frames and all: no ffmpeg, no room, no encoder.
+- **Encoders are tried as the render comes to them** (`Trials::about`), since trying all of them first takes longer than an idle render. The camera's own
+  counts if it has one chosen and it works, else the first that works here (`cameras.md`). Should its film fail, x264 makes it, or OpenH264 where there is no x264.
+- Frames go in through a pipe, one after another, looking for
   room before each. Out comes H.264, `yuv420p`, BT.709, `faststart`, which every browser plays, turned as the camera is shown: first rotated, then flipped.
 - **The video arrives after its preview**, so that whoever hears of it finds both. Its name is the plugin's, `timelapse_<file>_<time>.mp4`, with `-2` behind it if taken.
 - `machine.timelapse.render` answers when the video is there, and with `skipped` during a print, after which it is made.

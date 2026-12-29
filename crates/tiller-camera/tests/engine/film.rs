@@ -7,8 +7,8 @@ use std::{
 
 use bytes::Bytes;
 use tiller_camera::{
-    Bounds, CameraError, Cameras, Film, Finder, Programs, Trials, Turned, encoders_for_a_film,
-    size_of_a_picture,
+    Bounds, CameraError, Cameras, Film, Finder, Programs, Trials, Turned, encoder_for_a_film,
+    size_of_a_picture, turns_for_a_film,
 };
 use tiller_protocol::calls::{
     cameras::{Encoder, FrameSize},
@@ -157,7 +157,16 @@ async fn the_real_ffmpeg_makes_a_video_a_browser_plays() {
     let offers = soon(cameras.trials().find_out(false)).await.unwrap();
     let mut viewer = cameras.pictures("one").unwrap();
 
-    for (index, encoder) in encoders_for_a_film(None, &offers).into_iter().enumerate() {
+    let encoders = turns_for_a_film(None).into_iter().filter_map(|turns| {
+        turns.into_iter().find_map(|turn| {
+            offers
+                .iter()
+                .filter(|offer| offer.encoder == turn)
+                .find_map(|offer| encoder_for_a_film(None, offer))
+        })
+    });
+
+    for (index, encoder) in encoders.enumerate() {
         let into = folder.path().join(format!("film-{index}"));
         let output = output_at(&into);
         let picture = soon(viewer.next()).await.unwrap().jpeg;

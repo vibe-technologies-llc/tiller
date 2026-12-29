@@ -1,7 +1,7 @@
 use std::{convert::Infallible, thread::available_parallelism, time::SystemTime};
 
 use bytes::Bytes;
-use tiller_camera::{Film, Turned, encoders_for_a_film};
+use tiller_camera::{Film, Turned, encoder_for_a_film, turns_for_a_film};
 use tiller_files::{Destination, RelativePath, Upload};
 use tiller_protocol::calls::{
     cameras::Encoder,
@@ -256,26 +256,35 @@ async fn film(app: &App, task: &Task) -> Result<Video, TimelapseError> {
     let engine = app.cameras().engine();
     let first = first_frame(app, task).await?;
 
-    let offers = engine.trials().find_out(false).await?;
     let asked = task
         .camera
         .as_ref()
-        .and_then(|camera| engine.settings_in_use(&camera.uid));
+        .and_then(|camera| engine.settings_in_use(&camera.uid))
+        .map(|settings| settings.video.clone());
 
-    let encoders = encoders_for_a_film(asked.as_ref().map(|settings| &settings.video), &offers);
-
+    let mut filmed = Vec::new();
     let mut failed = TimelapseError::NoEncoder;
 
-    for encoder in encoders {
-        let name = encoder.0;
+    for turns in turns_for_a_film(asked.as_ref()) {
+        for turn in turns {
+            let offer = engine.trials().about(turn).await?;
+            let Some(encoder) = encoder_for_a_film(asked.as_ref(), &offer) else {
+                continue;
+            };
 
-        match film_with(app, task, &first, encoder).await {
-            Err(TimelapseError::Camera(error)) => {
-                tracing::warn!(encoder = ?name, why = in_full(&error), "an encoder made no video");
-                failed = error.into();
+            if !filmed.contains(&encoder) {
+                match film_with(app, task, &first, encoder.clone()).await {
+                    Err(TimelapseError::Camera(error)) => {
+                        tracing::warn!(encoder = ?encoder.0, why = in_full(&error), "an encoder made no video");
+                        failed = error.into();
+                        filmed.push(encoder);
+                    }
+
+                    done => return done,
+                }
             }
 
-            done => return done,
+            break;
         }
     }
 
