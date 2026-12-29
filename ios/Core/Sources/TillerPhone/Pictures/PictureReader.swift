@@ -39,6 +39,16 @@ final class PictureReader: NSObject, URLSessionDataDelegate {
         }
     }
 
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        didSendBodyData bytesSent: Int64,
+        totalBytesSent: Int64,
+        totalBytesExpectedToSend: Int64
+    ) {
+        readings.with { $0[task.taskIdentifier]?.sent(totalBytesSent) }
+    }
+
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
         let reading = readings.with { $0.removeValue(forKey: task.taskIdentifier) }
 

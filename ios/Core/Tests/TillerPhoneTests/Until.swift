@@ -12,6 +12,7 @@ struct NeverCame: Error {
 @MainActor
 func until(
     _ what: String,
+    within patience: Duration = patience,
     seen: @MainActor () -> String = { "" },
     _ holds: @MainActor () -> Bool
 ) async throws {

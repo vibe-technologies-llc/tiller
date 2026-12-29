@@ -73,7 +73,22 @@ app's own folder, which the Files app shows under **On My iPhone › tiller** (*
 written over: a name already there gets a number, such as `benchy 2.gcode`. Leaving the app or the printer ends a
 download that is still running; press Download again.
 
-The iOS app cannot upload yet. Send files from your slicer, or use the website.
+### Uploading files
+
+First bring the file into tiller, in one of two ways:
+
+- **From the Files app.** Copy or move it into **On My iPhone › tiller** (**On My iPad** on an iPad). Folders in there are
+  looked through too.
+- **From another app.** Share the file, or open its menu, and choose tiller (**Open in tiller**). tiller copies it into
+  that folder, under a new name if the name is taken, and opens the upload sheet with it chosen.
+
+Then, on the Files page, open the folder on the printer it should go into and press **Upload**. Choose one or several
+files, newest first, and press **Upload** again. Nothing is sent before that press, and no print starts by itself: a
+finished G-code has a **Print** button, which asks like any other. A name already on the printer is asked about.
+
+Files go one after another. Stay in tiller until they are done: leaving the app or the printer ends an upload, those
+still waiting too, and you press Upload again. While a file is sent the phone holds a second copy of it for a moment, so
+it needs that much free space. The files stay in tiller's folder until you delete them in the Files app.
 
 ### What a free account cannot do
 

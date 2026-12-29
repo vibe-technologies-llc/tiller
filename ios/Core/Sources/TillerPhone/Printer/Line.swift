@@ -200,6 +200,10 @@ public final class Line {
             default: break
             }
 
+            if [.standing, .files, .print].contains(area) {
+                transfers.goOn()
+            }
+
             told(self, area)
         }
     }

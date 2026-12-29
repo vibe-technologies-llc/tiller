@@ -5,6 +5,7 @@ import TillerPhone
 struct FilesPage: View {
     private static let gCodes = "gcodes"
 
+    let desk: Desk
     let line: Line
     let onView: () -> Void
 
@@ -13,12 +14,14 @@ struct FilesPage: View {
     @SceneStorage private var openFile: String?
     @SceneStorage private var isNamingAFolder: Bool
     @SceneStorage private var isChoosing: Bool
+    @SceneStorage private var isUploading: Bool
     @SceneStorage private var picked: PickedFiles
     @SceneStorage private var moving: PickedFiles
 
-    init(line: Line, onView: @escaping () -> Void) {
+    init(desk: Desk, line: Line, onView: @escaping () -> Void) {
         let id = line.saved.id
 
+        self.desk = desk
         self.line = line
         self.onView = onView
         _folder = SceneStorage(wrappedValue: Self.gCodes, "files.folder.\(id)")
@@ -26,6 +29,7 @@ struct FilesPage: View {
         _openFile = SceneStorage("files.open.\(id)")
         _isNamingAFolder = SceneStorage(wrappedValue: false, "files.isNamingAFolder.\(id)")
         _isChoosing = SceneStorage(wrappedValue: false, "files.isChoosing.\(id)")
+        _isUploading = SceneStorage(wrappedValue: false, "files.isUploading.\(id)")
         _picked = SceneStorage(wrappedValue: PickedFiles(), "files.picked.\(id)")
         _moving = SceneStorage(wrappedValue: PickedFiles(), "files.moving.\(id)")
     }
@@ -41,6 +45,7 @@ struct FilesPage: View {
                 Field(label: "Search", text: $search, keyboard: .default, enter: .search)
 
                 if files?.canBeChanged == true {
+                    GlyphButton(glyph: .upload, spoken: "Upload") { isUploading = true }
                     GlyphButton(glyph: .newFolder, spoken: "New folder") { isNamingAFolder = true }
                 }
             }
@@ -48,7 +53,7 @@ struct FilesPage: View {
             .padding(.trailing, 8)
             .padding(.top, 8)
 
-            TransferList(transfers: line.transfers)
+            TransferList(transfers: line.transfers, presses: line.presses)
 
             if let files {
                 WayHere(files: files, onOpen: open, onChoose: isChoosing ? nil : { isChoosing = true })
@@ -79,6 +84,11 @@ struct FilesPage: View {
             }
         }
         .onChange(of: folder, initial: true) { look() }
+        .onChange(of: desk.arrived != nil && files?.canBeChanged == false, initial: true) { _, cannotTake in
+            if cannotTake {
+                open(Self.gCodes)
+            }
+        }
         .onChange(of: chosen?.folders ?? []) { _, folders in
             line.ask { printer in
                 for folder in folders {
@@ -104,6 +114,9 @@ struct FilesPage: View {
         .sheetBelowTheHeader("Move", isShown: !moving.paths.isEmpty, onDismiss: { moving = PickedFiles() }) {
             MoveSheet(items: moving.paths, from: folder, line: line) { moving = PickedFiles() }
         }
+        .sheetBelowTheHeader("Upload", isShown: isUploading || desk.arrived != nil, onDismiss: stopUploading) {
+            UploadSheet(desk: desk, line: line, folder: folder, onDone: stopUploading)
+        }
         .sheetBelowTheHeader("New folder", isShown: isNamingAFolder, onDismiss: { isNamingAFolder = false }) {
             NameSheet(key: "files.newFolder", now: "", yes: "Create", onDone: { isNamingAFolder = false }) { name in
                 line.presses.press(.files(work: .newFolder(folder: folder, name: name)))
@@ -115,6 +128,11 @@ struct FilesPage: View {
         search = ""
         folder = path
         stopChoosing()
+    }
+
+    private func stopUploading() {
+        isUploading = false
+        desk.forgetTheArrived()
     }
 
     private func stopChoosing() {

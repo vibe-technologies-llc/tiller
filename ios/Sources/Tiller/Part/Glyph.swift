@@ -17,6 +17,7 @@ enum Glyph: String {
     case file = "doc"
     case more = "ellipsis.circle"
     case newFolder = "folder.badge.plus"
+    case upload = "square.and.arrow.up"
     case close = "xmark"
     case stop = "xmark.octagon"
     case up = "chevron.up"

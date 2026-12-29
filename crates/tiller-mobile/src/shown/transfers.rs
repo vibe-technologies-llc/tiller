@@ -13,6 +13,7 @@ pub enum PrinterTransferTrouble {
     Lost,
     Unreadable,
     Unwritable,
+    NoRoom,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, uniffi::Record)]

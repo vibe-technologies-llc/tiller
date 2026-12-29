@@ -1,6 +1,6 @@
 use tiller_client::{
     Action, ArchiveWords, DownloadWay, FileBlank, FileDeed, FileKind, FileLayout, FilePath,
-    FileRow, FileWork, OfferedDeed, Selection,
+    FileRow, FileWork, OfferedDeed, Selection, format,
 };
 
 use super::common::{ShownBlank, counted, piece};
@@ -10,10 +10,8 @@ const PICTURE_PIXELS: u32 = 96;
 const MOVE_HERE: &str = "Move here";
 const READING: &str = "Reading the folder";
 const NO_FOLDERS_HERE: &str = "No folders in here";
-const SENT_BY_THE_SLICER: &str = "Send one from the slicer.";
 const SENT_OR_CHOSEN: &str = "Send one from the slicer or choose one to upload.";
 const CHOSEN: &str = "Choose one to upload.";
-const CAN_CHOOSE_A_FILE: bool = !cfg!(target_os = "ios");
 
 #[derive(Clone, Debug, PartialEq, uniffi::Record)]
 pub struct ShownFiles {
@@ -238,27 +236,27 @@ impl ShownFiles {
             total: counted(total),
             rows,
             blank: FileBlank::of(session, &wish.folder, &wish.search, total)
-                .map(|blank| blank_on_a_phone(blank, &wish.folder, CAN_CHOOSE_A_FILE)),
+                .map(|blank| blank_on_a_phone(blank, &wish.folder)),
             free_bytes: files.free_space(),
             can_be_changed: files.may_be_changed(&wish.folder),
         })
     }
 }
 
-fn blank_on_a_phone(blank: FileBlank, folder: &FilePath, can_choose_a_file: bool) -> ShownBlank {
-    let words = match (
-        blank.can_upload,
-        folder.is_among_gcodes(),
-        can_choose_a_file,
-    ) {
-        (false, _, _) => blank.words,
-        (true, true, true) => SENT_OR_CHOSEN.to_owned(),
-        (true, true, false) => SENT_BY_THE_SLICER.to_owned(),
-        (true, false, true) => CHOSEN.to_owned(),
-        (true, false, false) => String::new(),
+fn blank_on_a_phone(blank: FileBlank, folder: &FilePath) -> ShownBlank {
+    let words = match (blank.can_upload, folder.is_among_gcodes()) {
+        (false, _) => blank.words,
+        (true, true) => SENT_OR_CHOSEN.to_owned(),
+        (true, false) => CHOSEN.to_owned(),
     };
 
     ShownBlank::new(blank.title, words, blank.can_try_again)
+}
+
+#[uniffi::export]
+#[must_use]
+pub fn size_in_words(bytes: u64) -> String {
+    format::size(bytes)
 }
 
 impl ShownFile {
@@ -312,23 +310,25 @@ mod tests {
 
     use super::blank_on_a_phone;
 
-    fn words(folder: &str, can_choose_a_file: bool) -> String {
+    fn words(folder: &str, can_upload: bool) -> String {
         let folder = FilePath::parse(folder).unwrap();
         let blank = FileBlank {
             title: "Nothing here",
             words: "Drop one onto the page.".to_owned(),
-            can_upload: true,
+            can_upload,
             can_try_again: false,
         };
 
-        blank_on_a_phone(blank, &folder, can_choose_a_file).words
+        blank_on_a_phone(blank, &folder).words
     }
 
     #[test]
-    fn a_phone_without_uploads_is_not_invited_to_choose_a_file() {
-        assert_eq!(words("gcodes", false), "Send one from the slicer.");
-        assert_eq!(words("config", false), "");
-        assert!(words("gcodes", true).contains("upload"));
-        assert!(words("config", true).contains("upload"));
+    fn both_phones_are_invited_to_choose_a_file_where_one_can_be_uploaded() {
+        assert_eq!(
+            words("gcodes", true),
+            "Send one from the slicer or choose one to upload."
+        );
+        assert_eq!(words("config", true), "Choose one to upload.");
+        assert_eq!(words("logs", false), "Drop one onto the page.");
     }
 }

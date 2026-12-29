@@ -134,16 +134,16 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
   printer). `add` takes a name and a size into `tiller-client`'s `Uploads`, `go_on` gives the next `PrinterHaul`: its address, its
   form fields, the file's name and `needs_a_token` (`PrinterHaul` never prints `address` with `Debug`). It is called again whenever something ended and when `Standing`, `Files` or `Print` is told,
   since it reads folders and begins only on an open link. The app reports with `has_moved`, then `answered` with the status and the
-  body, or `gave_up`; the refusal shown is the server's own words, or `ArchiveWords`' words for a packed archive. `question()` and `answer` are the taken name's, `download` gives
+  body, or `gave_up`, with `NoRoom` where the phone cannot hold what it has to prepare; the refusal shown is the server's own words, or `ArchiveWords`' words for a packed archive. `question()` and `answer` are the taken name's, `download` gives
   the haul the other way, `download_way` separates a plain file from a packed archive with `ArchiveWords::suggested_name`, and `pack`
   waits off the main thread for the link and calls `tiller.files.pack`, returning a haul with `needs_a_token: false` or a refused row.
   `shown()` gives the rows with their words and the Print button of an uploaded G-code, which is
   `FileDeed::Print` and asks as anywhere. `add_to_print` ends a file Klipper cannot print before it is sent. Every file a
   person gave has a row, so one the app cannot read is told with `cannot_be_read`. `stopping()` is the question to ask before the
-  line is let go, naming what moves or waits, `None` when nothing does.
-- **An empty folder invites a phone to what it can do** (`shown/files.rs`): nothing is dropped onto it, and the iOS build, which
-  cannot upload, does not invite to choose a file (`CAN_CHOOSE_A_FILE`). Downloads are offered on both, a selection and a folder
-  as an archive among them.
+  line is let go, naming what moves or waits, `None` when nothing does. `size_in_words` is a file's size for a list the app
+  makes itself.
+- **An empty folder invites a phone to what it can do** (`shown/files.rs`): nothing is dropped onto it, and both phones are
+  invited to choose a file to upload. Downloads are offered on both, a selection and a folder as an archive among them.
 - **Several chosen files are `chosen_files`** (words and deeds, items that have gone left out) and a move's way through folders
   `folder_choice`. A folder among them is read with everything below it (`look_into_folder`), so a refusal counts what is in it.
 - **Pictures and files are paths to fetch**; the boundary fetches none of them, and reads by itself only a
@@ -395,19 +395,34 @@ On a Mac `build.sh` takes the SDK and the tools from Xcode, for the release; `pa
   first press, so none is used: `sheetBelowTheHeader` hands a sheet up as a preference and `withSheetsOverIt` draws it below. For the same reason a certificate
   authority is pasted, not picked from Files. Where the keyboard leaves next to nothing, the header shrinks to the stop alone in the same corner.
 - **The bar of pages is ours, no `TabView`**, which on an iPad goes to the top, where the header is, and has its own idea of the keyboard.
-- **Downloads are `Transfers` in Core, held by the `Line`**, over `PrinterTransfers`. The address (`url_to_carry`), `pack` and the
+- **Downloads and uploads are `Transfers` in Core, held by the `Line`**, over `PrinterTransfers`. The address (`url_to_carry`), `pack` and the
   fetch run on GCD, never on the main thread or the hand of the stop or of presses; the rest of the boundary is quick. A file
   is fetched like a picture, own authority trusted and redirects refused, with a minute of patience for each piece, and
   progress is told every 200 ms as on Android.
 - **A download goes into the app's Documents**, which the Files app shows as "On My iPhone > tiller" (`UIFileSharingEnabled` and
-  `LSSupportsOpeningDocumentsInPlace`), since a picker or a share sheet would lie over the stop. Nothing else is written there:
+  `LSSupportsOpeningDocumentsInPlace`), since a picker or a share sheet would lie over the stop. Only downloads and copies of
+  files opened with tiller are written there:
   `printers.json` is in Application Support, secrets in the Keychain. What is half written is in `unfinished` beside
   `printers.json`, moved into Documents when whole, removed when it fails or is called off, and emptied when the app starts.
   A name from a printer is made one safe part of a path (`DownloadFolder.safeName`), and a taken one gets a number. Nothing is
   overwritten; the row says the name it was saved as.
 - **The connection closing in the background, and leaving a printer, end a download in words.** Leaving, changing or removing the
-  open printer asks `stopping()` first, in a sheet below the header.
-- **"More" and the login are Android's**: who is signed in and Sign out, with its question, are on the sheet, and the login stands in
+  open printer asks `stopping()` first, in a sheet below the header. They end uploads too, those waiting among them.
+  tillerd keeps nothing of half an upload, so none is told as left behind.
+- **An upload is chosen from that folder in a sheet of our own** (`DownloadFolder.listed`: newest first, folders below
+  included, hidden files and every link left out), and nothing is sent without Upload there. The sheet reads the folder each
+  time it opens and when the app comes to the front. `go_on` is asked when `Standing`, `Files` or `Print` is told, and a
+  taken name is asked about in a sheet over any page.
+- **"Open in tiller" takes a copy** (`Desk.takeIn`): in the security scope and coordinated, into Documents under a free safe
+  name, the file in `Documents/Inbox` removed after it; one already in Documents is only chosen. It sends nothing and opens
+  the Files page with the sheet. `Info.plist` claims G-code by an imported type with rank Default and any data with rank
+  Alternate, so tiller is offered for every file and the default for none but G-code. `.gcode.gz` is not claimed: tillerd
+  does not unpack it.
+- **The body of an upload is a form written into `unfinished`** and sent with `uploadTask(fromFile:)`, so it is never in
+  memory, its length is sent and redirects are refused. It takes the file's size again on disk, and is refused without that
+  room. A streamed body is not used: the two Foundations differ in what they can stream, and Linux's sends it chunked.
+  Linux's crashes (a `try!` around `curl_easy_pause`) when a transfer ends while it waits for a piece of the file, so a test
+  server that refuses or hangs up reads well into the body first.- **"More" and the login are Android's**: who is signed in and Sign out, with its question, are on the sheet, and the login stands in
   the place of the pages.
 - **The bar holds `Page::MOST_USED`, and "More" opens a sheet below the header with the other pages** (`PageHere.isInTheBar`). Such a page
   has a back control inside it, not in the header, to the last page of the bar that was open.

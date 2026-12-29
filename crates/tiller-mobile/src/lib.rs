@@ -76,7 +76,7 @@ pub use self::{
         ShownTransfers, ShownUnit, ShownUnitChoice, ShownUpdateRun, ShownUpdates, ShownUpdatesHead,
         ShownUser, ShownUserForm, ShownUsers, ShownViewerBlank, ShownViewerChoice,
         ShownViewerOffer, ShownViewerPage, ShownViewerPicture, ShownViewerStep, StrideKind,
-        kept_sign_in_words, pages,
+        kept_sign_in_words, pages, size_in_words,
     },
     zone::ZoneChange,
 };

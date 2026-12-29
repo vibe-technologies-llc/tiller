@@ -5,6 +5,7 @@ import UIKit
 
 struct TransferList: View {
     let transfers: Transfers
+    let presses: Presses
 
     @Environment(\.paint) private var paint
 
@@ -45,6 +46,10 @@ struct TransferList: View {
                             .accessibilityElement(children: .combine)
 
                             Spacer(minLength: 0)
+
+                            if let print = row.print {
+                                ActionButton(button: print, presses: presses, spoken: "Print \(row.name)")
+                            }
 
                             if row.canBeCalledOff {
                                 GlyphButton(glyph: .close, spoken: "Stop moving \(row.name)") {

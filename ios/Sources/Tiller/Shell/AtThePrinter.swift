@@ -44,6 +44,7 @@ struct AtThePrinter: View {
                 .background(paint.ground)
                 .withSheetsOverIt {
                     Question(presses: line.presses)
+                    ReplacingQuestion(transfers: line.transfers)
                     LeavingQuestion(desk: desk)
                 }
                 .clipped()
@@ -52,6 +53,12 @@ struct AtThePrinter: View {
         .onChange(of: page, initial: true) {
             if page.isInTheBar {
                 pageInTheBar = page
+            }
+        }
+        .onChange(of: desk.arrived != nil, initial: true) { _, hasArrived in
+            if hasArrived {
+                isAtThePrinters = false
+                page = .files
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in

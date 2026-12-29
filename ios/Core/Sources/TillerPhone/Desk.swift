@@ -13,6 +13,7 @@ public final class Desk {
     public private(set) var isOpening = false
     public private(set) var lookChanged = 0
     public private(set) var leaving: ShownQuestion?
+    public private(set) var arrived: Arrived?
 
     public let look: PrinterLook
 
@@ -20,6 +21,7 @@ public final class Desk {
     private let store: PrinterStore
     private let credentials: any CredentialKeeping
     private let downloads: DownloadFolder
+    private let arriving = DispatchQueue(label: "tiller.arriving", qos: .userInitiated)
     private let signInWords = keptSignInWords()
     private var openingGeneration = 0
     private var isInFront = false
@@ -64,6 +66,34 @@ public final class Desk {
         } else {
             hands.keeping.run { onMain(done) }
         }
+    }
+
+    public func takeIn(_ url: URL) {
+        guard url.isFileURL else { return }
+
+        hands.keeping.run { [self, arriving, folder = downloads] in
+            arriving.async { [self] in
+                let taken = Result { try reachingInto(url) { try folder.takeIn($0) } }
+
+                onMain { [self] in hear(arrival: taken) }
+            }
+        }
+    }
+
+    public func forgetTheArrived() {
+        arrived = nil
+    }
+
+    private func hear(arrival: Result<String, any Error>) {
+        var now = arrived ?? Arrived()
+
+        switch arrival {
+        case .success(let path): now.paths.append(path)
+        case .failure(ArrivalFault.noRoom): now.trouble = Arrived.noRoom
+        case .failure: now.trouble = Arrived.unreadable
+        }
+
+        arrived = now
     }
 
     public func open(_ printer: SavedPrinter) {

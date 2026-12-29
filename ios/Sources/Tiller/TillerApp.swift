@@ -12,6 +12,7 @@ struct TillerApp: App {
     var body: some Scene {
         WindowGroup {
             Themed(desk: desk) { Shell(desk: desk) }
+                .onOpenURL { desk.takeIn($0) }
         }
         .onChange(of: phase, initial: true) {
             switch phase {

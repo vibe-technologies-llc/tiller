@@ -62,7 +62,7 @@ pub use self::{
     dial::{ShownChosenStride, ShownDial, ShownStep, ShownStride, ShownStrides, StrideKind},
     files::{
         PrinterDownloadWay, PrinterFileDeed, ShownChosen, ShownFile, ShownFileDeed, ShownFiles,
-        ShownFolder, ShownFolderChoice,
+        ShownFolder, ShownFolderChoice, size_in_words,
     },
     history::{ShownHistory, ShownPastPrint},
     job::{ShownAfterwards, ShownJob, ShownJobCard},

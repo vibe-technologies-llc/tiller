@@ -21,6 +21,7 @@ const UNOPENABLE: &str = "The phone could not read the file.";
 const UNOPENABLE_AND_UNNAMED: &str = "A file that was given could not be read.";
 const UNNAMED: &str = "A file that was given has no name.";
 const UNWRITABLE: &str = "The phone could not write the file there.";
+const NO_ROOM: &str = "The phone has no room to make the file ready to send.";
 const LEFT_BEHIND: &str = "Part of it is left where it was to go.";
 
 #[derive(uniffi::Object)]
@@ -323,6 +324,7 @@ impl PrinterTransfers {
             PrinterTransferTrouble::Lost => Uploads::LOST.to_owned(),
             PrinterTransferTrouble::Unreadable => UNREADABLE.to_owned(),
             PrinterTransferTrouble::Unwritable => UNWRITABLE.to_owned(),
+            PrinterTransferTrouble::NoRoom => NO_ROOM.to_owned(),
         };
 
         state.end(id, Err(said_with(words, is_left_behind)));
