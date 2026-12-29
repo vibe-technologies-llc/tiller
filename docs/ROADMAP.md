@@ -32,8 +32,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[S] Metadata and thumbnails out of a slicer's own window.** OrcaSlicer, PrusaSlicer, SuperSlicer, BambuStudio, CuraEngine and Kiri:Moto have been read as run from
   the command line, which draws no thumbnail. Simplify3D, ideaMaker and IceSL want a payment or a licence accepted. **Done when**, with files the owner has or
   makes, each gives what Moonraker gives, thumbnails too, or a rule says why not.
-- **[S] The phones' camera tests right after a build.** The first run of `tiller-mobile`'s `camera_watch` after a build takes 11 to 12 s, every later one 1.5 s, and at times `video_comes_decoded_no_larger_than_asked_and_stopping_ends_the_stream_at_the_server`
-  or `a_protected_printer_is_watched_with_one_shot_tokens` then gives up with "never came: a frame of the video". **Done when** it is known what is slow the first time, and ten first runs in a row pass.
 - **[S] The time-lapse of the real ffmpeg on a starved machine.** `a_print_filmed_by_the_real_ffmpeg_plays_in_a_browser`
   runs at the usual priority, and beside 6 busy processes a core with other builds on top (load 45 to 60 on 16 cores) 3 of
   94 runs ran into its 20 s wait for an event or nextest's 30 s. Beside 96 busy processes alone 50 of 50 passed, the slowest in 17 s, of which the end of the
