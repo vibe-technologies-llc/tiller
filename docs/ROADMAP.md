@@ -166,11 +166,9 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 
 ## Host and safety
 
-- **[M] Home and away in the Android app.** The boundary takes both addresses and the pass, signs in through the app's own link, tells news of the pass and gives the headers for the app's own requests
-  (`mobile.md`), but the app passes neither. Open: the address outside, offered and typed; the pass in the secret store; `PrinterCloudflareSignIn` with the browser and an intent for the link; `headers_for_url`
-  on every request of `Pictures` and `Transfers`, not followed to another host; `network_changed` from the system; the words of `ShownStanding`. **Done when** in the emulator a simulated
-  printer is followed from home over the pretend Access and back, with a picture, a camera and a transfer on the way outside.
-- **[M] Home and away in the iOS app.** The same over the same boundary, in `ios/Core` as far as it goes. **Done when** the tests on Linux follow a simulated printer from home over the pretend Access and back,
+- **[S] Signing out of Cloudflare on Android.** The desktop app has it in the printer's menu; on Android only changing the address outside or removing the printer forgets the pass. **Done when** a press forgets it, with the
+  desktop app's words, and tests hold that and that a kept pass which cannot be read is forgotten.
+- **[M] Home and away in the iOS app.** As in the Android app (`mobile.md`, "Home and away"), over the same boundary, in `ios/Core` as far as it goes, with signing out of Cloudflare. **Done when** the tests on Linux follow a simulated printer from home over the pretend Access and back,
   with a picture and a transfer on the way outside, and `ios/build.sh` builds the app.
 - **[S] Cloudflare for real.** Only a pretend Access has been met, and its Managed OAuth is written from the documentation. Open:
   whether the assertion for an app's token carries `type` `app` and how long it lasts, since `tillerd` ends a connection
