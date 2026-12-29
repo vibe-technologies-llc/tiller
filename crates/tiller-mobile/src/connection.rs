@@ -12,6 +12,7 @@ mod pages;
 mod painter;
 mod preset_desk;
 mod price_desk;
+mod print_import;
 mod receiver_desk;
 mod run;
 mod sending;
@@ -39,7 +40,7 @@ use self::core::Core;
 pub use self::{
     api_key::PrinterApiKey, camera_desk::PrinterCameraForm, camera_watch::PrinterCameraWatch,
     cloudflare::PrinterCloudflareSignIn, command_desk::PrinterCommandLine, painter::PictureWish,
-    preset_desk::PrinterPresetForm, price_desk::PrinterPriceForm,
+    preset_desk::PrinterPresetForm, price_desk::PrinterPriceForm, print_import::PrinterPrintImport,
     receiver_desk::PrinterReceiverForm, test_desk::PrinterOwnTestForm,
     theme_desk::PrinterThemeForm, transfers::PrinterTransfers, user_desk::PrinterUsersForm,
     view::View, viewer_load::ViewerLoad,

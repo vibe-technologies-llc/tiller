@@ -9,6 +9,7 @@ mod drawing;
 #[path = "../../../tiller-camera/tests/engine/ffmpeg.rs"]
 mod ffmpeg;
 mod forms;
+mod imports;
 mod lifecycle;
 mod lights;
 mod next_pages;

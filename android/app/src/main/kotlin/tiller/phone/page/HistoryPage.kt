@@ -2,6 +2,7 @@ package tiller.phone.page
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -18,6 +19,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import tiller.phone.R
+import tiller.phone.page.history.ImportSheet
 import tiller.phone.page.history.PrintSheet
 import tiller.phone.part.Empty
 import tiller.phone.part.PictureRow
@@ -36,6 +38,8 @@ fun HistoryPage(line: Line) {
     val history = line.showing.history
     var openId by rememberSaveable { mutableStateOf<String?>(null) }
 
+    var isImporting by rememberSaveable { mutableStateOf(false) }
+
     LaunchedEffect(line) { read(line) }
     LaunchedEffect(line, openId) {
         val id = openId
@@ -44,6 +48,11 @@ fun HistoryPage(line: Line) {
     }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+        history.importLabel?.let { label ->
+            item(key = "import") {
+                PressButton(label, { isImporting = true }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
+            }
+        }
         when (val blank = history.blank) {
             null -> item(key = "words") { Quiet(history.words, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
             else -> item(key = "blank") { NoPrints(blank, line) }
@@ -61,6 +70,10 @@ fun HistoryPage(line: Line) {
     }
 
     openId?.let { id -> PrintSheet(id, line) { openId = null } }
+
+    if (isImporting) {
+        ImportSheet(line) { isImporting = false }
+    }
 }
 
 private fun read(line: Line) {

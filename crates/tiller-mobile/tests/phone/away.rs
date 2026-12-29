@@ -31,7 +31,7 @@ use crate::bench::{Bench, Kind, PATIENCE, Phone, Telling};
 const APP_LINK: &str = "tiller.phone://signed-in";
 const A_MOMENT: Duration = Duration::from_millis(10);
 
-struct HomeGate {
+pub struct HomeGate {
     port: u16,
     leads_to: SocketAddr,
     saw_authorization: Arc<AtomicBool>,
@@ -67,7 +67,7 @@ impl CloudflareSignInListener for SignInSpy {
 }
 
 impl HomeGate {
-    fn open_to(leads_to: SocketAddr) -> Self {
+    pub fn open_to(leads_to: SocketAddr) -> Self {
         let held = TcpSocket::new_v4().unwrap();
 
         held.set_reuseaddr(true).unwrap();
@@ -107,17 +107,17 @@ impl HomeGate {
         self.saw_authorization.load(Ordering::SeqCst)
     }
 
-    fn address(&self) -> String {
+    pub fn address(&self) -> String {
         format!("http://127.0.0.1:{}", self.port)
     }
 
-    fn go_away(&mut self) {
+    pub fn go_away(&mut self) {
         if let Some(serving) = self.serving.take() {
             serving.shutdown_timeout(PATIENCE);
         }
     }
 
-    fn come_back(&mut self) {
+    pub fn come_back(&mut self) {
         let runtime = Builder::new_multi_thread()
             .worker_threads(1)
             .enable_all()

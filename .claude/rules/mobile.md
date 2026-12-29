@@ -99,6 +99,11 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
   `ShownCameras::network_camera`. It is changed and removed like any camera of ours. Its address and login cannot be changed,
   as in the other apps. The password is held by the form alone: `shown()` carries no typed text, the desk keeps no `Action`
   that holds it (`Sending::save_a_secret`), and a refusal keeps what was typed.
+- **Importing a Moonraker's prints is a `PrinterPrintImport`** (`new_print_import`), offered where `ShownHistory::import_label`
+  is set. It sends `tiller.history.import` as a plain call and reads the reply from its ticket, so it survives redraws and nothing is
+  sent twice or again after a lost link. The desk is told to wait for the call, so the History area is named when it is answered.
+  The API key is held by the object alone: it is in no record, forgotten on success, and goes with the object when the sheet
+  closes. An app keeps it in no saved state.
 - **Statistics and one print** are asked for under `PrinterArea::History` (`read_statistics`, `open_print`). The charts come
   drawn for the size given, like the curves.
 - **Users are read once the server says it has them** (`read_users`, `PrinterArea::Users`), and again on a new link, which

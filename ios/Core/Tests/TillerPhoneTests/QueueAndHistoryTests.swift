@@ -78,6 +78,59 @@ struct QueueAndHistoryTests {
         try await until("no print open") { line.showing.printDetails?.print == nil }
     }
 
+    @Test func `an import of a Moonraker's prints is offered on an empty history and every refusal is told`() async throws {
+        let bench = try await Bench()
+
+        defer { bench.end() }
+
+        let desk = try await bench.deskAtThePrinter()
+        let line = try #require(desk.line)
+
+        line.readTheHistory()
+
+        try await until("the empty history that offers an import") {
+            line.showing.history.blank != nil && line.showing.history.importLabel == "Import prints"
+        }
+
+        let form = line.printer.newPrintImport()
+
+        form.send()
+
+        #expect(form.shown().problem == "Enter the address of the Moonraker.")
+        #expect(form.shown().title == "Import prints from Moonraker")
+
+        form.typeAddress(text: "127.0.0.1:1")
+        form.typeApiKey(text: "a-secret-key")
+
+        #expect(form.shown().problem == nil)
+        #expect(!String(describing: form.shown()).contains("a-secret-key"))
+
+        let heard = line.showing.heard
+
+        line.save(
+            {
+                form.send()
+                return nil
+            },
+            answered: {}
+        )
+
+        try await until("the refusal, told to the views") {
+            line.showing.heard > heard && form.shown().problem?.contains("did not answer") == true
+        }
+
+        #expect(form.shown().came == nil)
+        #expect(form.apiKey() == "a-secret-key")
+
+        line.disconnect()
+
+        try await until("the line let go") {
+            form.send()
+
+            return form.shown().problem == "Nothing is sent while the printer is not connected."
+        }
+    }
+
     private func yes(to line: Line, until what: String, _ holds: @MainActor () -> Bool) async throws {
         try await TillerPhoneTests.until(what) {
             if line.presses.asked?.question.isProvisional == false {

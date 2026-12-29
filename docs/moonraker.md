@@ -47,7 +47,7 @@ line, and most shells leave it out of their history:
 
 ## Only the prints
 
-Already running `tillerd`? In the desktop app or on the website, open History and press "Import prints". Give it the address of the Moonraker that Mainsail
+Already running `tillerd`? In any of the apps or on the website, open History and press "Import prints". Give it the address of the Moonraker that Mainsail
 uses, such as `printer.local:7125`, and its API key if it asks for a sign-in. Moonraker has to be running, on another computer or another
 port, and no print may be on. Nothing is there twice.
 

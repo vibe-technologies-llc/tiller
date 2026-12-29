@@ -1,4 +1,4 @@
-use tiller_client::{AboutPrint, HistoryBlank, PrintRow, PrintSearch};
+use tiller_client::{AboutPrint, HistoryBlank, PrintImport, PrintRow, PrintSearch};
 
 use super::common::{ShownBlank, counted, piece};
 use crate::{ShownButton, ShownTone, connection::View};
@@ -12,6 +12,7 @@ pub struct ShownHistory {
     pub total: u32,
     pub rows: Vec<ShownPastPrint>,
     pub blank: Option<ShownBlank>,
+    pub import_label: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, uniffi::Record)]
@@ -86,6 +87,7 @@ impl ShownHistory {
             rows,
             blank: HistoryBlank::of(session, &search, total)
                 .map(|blank| ShownBlank::new(blank.title, blank.words, blank.can_try_again)),
+            import_label: PrintImport::is_offered(session).then(|| PrintImport::OPEN.to_owned()),
         }
     }
 }

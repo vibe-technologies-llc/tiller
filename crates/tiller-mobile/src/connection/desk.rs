@@ -1,4 +1,7 @@
-use std::{collections::HashMap, time::Duration};
+use std::{
+    collections::{HashMap, HashSet},
+    time::Duration,
+};
 
 use tiller_client::{Action, CallId, Changes, Hold, LoginWall, Phase, Session, Ticket, Topic};
 use tiller_link::Link;
@@ -12,6 +15,7 @@ use crate::PrinterControl;
 #[derive(Default)]
 pub struct Desk {
     waiting: HashMap<CallId, Press>,
+    awaited: HashSet<CallId>,
     held: HashMap<PrinterControl, Held>,
     ticks: HashMap<Topic, u64>,
     turns: u64,
@@ -104,7 +108,15 @@ impl Desk {
         self.waiting.insert(call, press);
     }
 
+    pub fn await_the_answer(&mut self, call: CallId) {
+        self.awaited.insert(call);
+    }
+
     pub fn answered(&mut self, call: CallId, is_done: bool, now: Duration) -> Option<Press> {
+        if self.awaited.remove(&call) {
+            self.turns += 1;
+        }
+
         let press = self.waiting.remove(&call)?;
 
         self.turns += 1;

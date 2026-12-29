@@ -59,10 +59,18 @@ pub struct Kind {
     pub webrtc_streamer: Option<SocketAddr>,
     pub mjpeg_streamer: Option<SocketAddr>,
     pub has_a_silent_plug: bool,
+    pub way_out: Outside,
     pub services_at: Option<SocketAddr>,
     pub ffmpeg: Option<Ffmpeg>,
     pub longest_extrusion: Option<f64>,
     pub cloudflare_host: Option<&'static str>,
+}
+
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub enum Outside {
+    #[default]
+    OutOfReach,
+    Reachable,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -464,6 +472,11 @@ impl Server {
         let app = timeout(PATIENCE, async {
             loop {
                 let host = host_on(home, kind);
+                let host = if kind.way_out == Outside::Reachable {
+                    host.with_way_out(WayOut::Internet)
+                } else {
+                    host
+                };
 
                 match App::assemble_on(host, config.clone(), Registry::default(), limits.clone()) {
                     Ok(app) => return app,

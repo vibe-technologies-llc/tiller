@@ -1,3 +1,5 @@
+use std::fmt;
+
 use tiller_protocol::{
     ErrorCode, Secret,
     calls::history::{HistoryImported, ImportHistory},
@@ -7,10 +9,19 @@ use crate::{CallError, Session, format};
 
 const OURS_ALONE: &str = "tiller";
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Default)]
 pub struct PrintImport {
     pub address: String,
     pub api_key: String,
+}
+
+impl fmt::Debug for PrintImport {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("PrintImport")
+            .field("address", &self.address)
+            .finish_non_exhaustive()
+    }
 }
 
 impl PrintImport {
@@ -109,6 +120,8 @@ mod tests {
         import.api_key = "a-key".to_owned();
 
         assert_eq!(import.call().unwrap().api_key, Some(Secret::new("a-key")));
+        assert!(!format!("{import:?}").contains("a-key"));
+        assert!(!format!("{:?}", import.call().unwrap()).contains("a-key"));
     }
 
     #[test]

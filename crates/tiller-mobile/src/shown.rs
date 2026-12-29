@@ -26,6 +26,7 @@ mod picture;
 mod preset_form;
 mod price_form;
 mod print;
+mod print_import;
 mod queue;
 mod receivers;
 mod settings;
@@ -93,6 +94,7 @@ pub use self::{
     preset_form::{PrinterPresetText, ShownPresetForm, ShownPresetHeater},
     price_form::{ShownPriceField, ShownPriceForm},
     print::{ShownPart, ShownParts, ShownPrint},
+    print_import::ShownPrintImport,
     queue::{ShownQueue, ShownQueueDeed, ShownQueueHead, ShownQueued},
     receivers::{
         PrinterReceiverText, ShownCodePhone, ShownQrCode, ShownReceiver, ShownReceiverCode,

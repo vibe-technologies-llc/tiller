@@ -7,6 +7,7 @@ struct HistoryPage: View {
     let onView: () -> Void
 
     @SceneStorage private var open: String?
+    @State private var importing: PrinterPrintImport?
 
     init(line: Line, onView: @escaping () -> Void) {
         self.line = line
@@ -22,6 +23,12 @@ struct HistoryPage: View {
 
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
+                if let label = history.importLabel {
+                    PressButton(label: label, fillsItsRoom: true) { importing = line.printer.newPrintImport() }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
+                }
+
                 if !history.words.isEmpty {
                     Quiet(history.words).padding(.horizontal, 16).padding(.vertical, 8)
                 }
@@ -56,6 +63,11 @@ struct HistoryPage: View {
                 } else {
                     printer.closePrint()
                 }
+            }
+        }
+        .sheetBelowTheHeader(importing?.shown().title ?? "", isShown: importing != nil, onDismiss: { importing = nil }) {
+            if let importing {
+                ImportScreen(line: line, form: importing) { self.importing = nil }
             }
         }
         .sheetBelowTheHeader(row?.name ?? about?.name ?? "Print", isShown: open != nil, onDismiss: { open = nil }) {

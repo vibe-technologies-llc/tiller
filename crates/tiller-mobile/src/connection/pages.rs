@@ -15,6 +15,7 @@ use super::{
     offered_pages,
     preset_desk::PrinterPresetForm,
     price_desk::PrinterPriceForm,
+    print_import::PrinterPrintImport,
     receiver_desk::PrinterReceiverForm,
     test_desk::PrinterOwnTestForm,
     theme_desk::PrinterThemeForm,
@@ -187,6 +188,10 @@ impl PrinterConnection {
 
     pub fn history(&self, first: u32, count: u32) -> ShownHistory {
         self.core.look(|view| ShownHistory::of(view, first, count))
+    }
+
+    pub fn new_print_import(&self) -> Arc<PrinterPrintImport> {
+        PrinterPrintImport::new(Arc::clone(&self.core))
     }
 
     pub fn read_statistics(&self, span: PrinterSpan) {

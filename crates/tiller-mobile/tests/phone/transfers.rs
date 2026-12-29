@@ -707,14 +707,14 @@ fn unzip_texts(bytes: &[u8]) -> Vec<(String, String)> {
     entries
 }
 
-struct StockMoonraker {
-    address: SocketAddr,
+pub struct StockMoonraker {
+    pub address: SocketAddr,
     stop: Option<oneshot::Sender<()>>,
     _runtime: Runtime,
 }
 
 impl StockMoonraker {
-    fn start() -> Self {
+    pub fn start() -> Self {
         let runtime = Runtime::new().unwrap();
         let (address, stop) = runtime.block_on(async {
             let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
