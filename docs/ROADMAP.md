@@ -121,7 +121,8 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[S] WebRTC video seen on a phone.** The phones' watch plays WebRTC against the pretend streamer in the tests. In the emulator
   ICE found no way to the streamer, so only the stills it falls back to were seen. **Done when**, with the owner present, a camera of
   go2rtc or MediaMTX moves on an Android phone and on an iPhone.
-- **[S] Sharper moving pictures on the phones.** A frame is halved until it fits, so 720p in a view 912 pixels wide is drawn from 640x360. **Done when** a
+- **[S] Sharper moving pictures on the phones.** A frame is halved until it fits, so 720p in a view 912 pixels wide is drawn from 640x360. Halving
+  only while the longest side stays at least as long as asked would do, as `sampleFor` in the Android app has it for JPEG, at up to four times the pixels. **Done when** a
   picture is never drawn from fewer pixels than its view has while the camera sends more, and what a frame costs on a phone is measured.
 - **[L] Live Activities.** A print on the lock screen, in the Dynamic Island in all its sizes, in StandBy and
   on a paired watch: picture, progress, layer, time left, temperatures, why it paused. Pause and resume there, through app
@@ -212,9 +213,6 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[S] A real Moonraker.** `tillerd import` has only met a recorded one, written from Moonraker's documentation. **Done when**, with the
   owner present, a copy of a printer's `printer_data` with its own Moonraker is brought over and Mainsail shows its history, settings and
   cameras as before.
-
-- **[S] Importing prints on the phones.** The History page of the desktop app and of the website brings a Moonraker's prints over through
-  `tiller.history.import`; `PrintImport` in `tiller-client` has the form and the words. **Done when** both phones offer it too.
 
 ## Shipping
 
