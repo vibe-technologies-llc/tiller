@@ -3,8 +3,8 @@ use tiller_client::{
     Action, BarSeries, BedShape, CameraSetting, CardRow, CheckRow, Column, CommandLine,
     ConsoleEntry, ConsoleFilters, DashboardCard, Editor, EditorBlank, Endstops, Figure,
     FilamentSensor, FileCell, FileColumn, FileKind, FilePath, FileRow, Film, LightsSetting, Load,
-    MachineNote, Notice, OfferedPreset, PartList, PartRow, PowerRow, PresetRow, PrintRow, QrCode,
-    QueueRow, Ranked, ReceiverRow, Scale, SensorRow, ServiceRow, ShownCamera, ShownCheck,
+    MachineNote, Notice, OfferedPreset, Onlooker, PartList, PartRow, PowerRow, PresetRow, PrintRow,
+    QrCode, QueueRow, Ranked, ReceiverRow, Scale, SensorRow, ServiceRow, ShownCamera, ShownCheck,
     ShownLine, ShownRun, ShownSaving, ShownSetting, ShownThemes, ShownViewer, SpoolCard,
     SpoolChoice, SpoolChoices, SpoolPicker, StripPicture, SurfaceView, Switcher, SwitcherAround,
     ThemeChoice, ThemeRow, TimelapseHead, Tone, Unit, UpdateRow, UpdatesHead, Uploads, Viewer,
@@ -18,7 +18,7 @@ use crate::{
     link::expect_link,
     pages::{
         ArrangedCard, BedMap, BedSurface, Blank, CameraFace, CheckLine, CheckShown, Curves,
-        EditorDesk, EndstopList, Faces, FilamentLine, FileLine, FilmCard, Filters, HeadFace,
+        EditorDesk, EndstopList, Eyes, Faces, FilamentLine, FileLine, FilmCard, Filters, HeadFace,
         Inside, KnobLine, LayerControls, LeaveOutList, LegendList, LightsLine, NoteList,
         NothingOpen, OfferedLine, OwnTestLine, Paper, PowerLine, PresetLine, PrintLine, QueueLine,
         ReceiverLine, RunShown, SavingLine, Seen, SendingList, SensorList, ServiceLine,
@@ -1115,8 +1115,10 @@ fn Timelapses() -> impl IntoView {
 }
 
 #[component]
-fn Cameras() -> impl IntoView {
-    let faces = ShownCamera::examples()
+fn CameraFaces() -> impl IntoView {
+    provide_context(Eyes::of(Onlooker::default(), Signal::stored(false)));
+
+    ShownCamera::examples()
         .into_iter()
         .map(|camera| {
             view! {
@@ -1125,14 +1127,18 @@ fn Cameras() -> impl IntoView {
                 </Card>
             }
         })
-        .collect_view();
+        .collect_view()
+}
+
+#[component]
+fn Cameras() -> impl IntoView {
     let knobs = CameraSetting::examples()
         .into_iter()
         .map(|setting| view! { <KnobLine setting=Some(setting) on_change=|_| None /> })
         .collect_view();
 
     view! {
-        {faces}
+        <CameraFaces />
         <Card title="Settings of a camera">{knobs}</Card>
     }
 }
@@ -1302,5 +1308,30 @@ fn SettingsParts() -> impl IntoView {
             {QrCode::example()
                 .map(|code| view! { <QrPicture code label="An example of a QR code" /> })}
         </Card>
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use leptos::prelude::*;
+    use serde_json::json;
+    use tiller_client::{Onlooker, ShownCamera};
+
+    use super::CameraFaces;
+    use crate::{bench::Bench, pages::Eyes};
+
+    #[test]
+    fn the_showcase_cameras_rest_and_ask_for_no_picture() {
+        let _it_may_be_there_already = any_spawner::Executor::init_futures_executor();
+        let bench = Bench::with(json!({}));
+
+        provide_context(bench.link);
+        provide_context(Eyes::of(Onlooker::default(), Signal::stored(true)));
+
+        let html = view! { <CameraFaces /> }.to_html();
+
+        assert!(html.contains(ShownCamera::RESTS), "{html}");
+        assert!(!html.contains("<img"), "{html}");
+        assert!(!html.contains("/nowhere"), "{html}");
     }
 }
