@@ -156,7 +156,7 @@ private fun AtThePrinter(
                     }
 
                     if (isChoosingAPage && !isAtThePrinters) {
-                        MorePages(page, line, openPage) { isChoosingAPage = false }
+                        MorePages(page, line, openPage, desk::signOutOfCloudflare) { isChoosingAPage = false }
                     }
 
                     OverlayHost(overlays)

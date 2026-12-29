@@ -20,6 +20,7 @@ import tiller.phone.printer.Errand
 import tiller.phone.printer.ErrandListener
 import tiller.phone.printer.Hands
 import tiller.phone.printer.Line
+import tiller.phone.printer.PassKeeper
 import tiller.phone.printer.networkNewsOf
 import tiller.phone.store.CredentialStore
 import tiller.phone.store.Kept
@@ -36,6 +37,7 @@ import uniffi.tiller_mobile.PrinterLook
 import uniffi.tiller_mobile.PrinterPass
 import uniffi.tiller_mobile.ShownQuestion
 import uniffi.tiller_mobile.ShownJob
+import uniffi.tiller_mobile.cloudflareSignInWords
 import uniffi.tiller_mobile.keptSignInWords
 import uniffi.tiller_mobile.readAwayAddress
 
@@ -59,6 +61,17 @@ class Desk(context: Context, main: Executor) {
     private val documents = Documents(context.applicationContext.contentResolver)
     private val credentials = CredentialStore(context)
     private val signInWords = keptSignInWords()
+    private val cloudflareWords = cloudflareSignInWords()
+    private val passes =
+        PassKeeper(
+            credentials::writePass,
+            hands.keeping,
+            hands.main,
+            signInWords.notKept,
+            cloudflareWords.notDeleted,
+        ) { id, words ->
+            line?.takeIf { it.saved.id == id }?.troubleOfPass = words
+        }
     private val news = networkNewsOf(appContext)
     private var openingGeneration = 0
     private var sendsOnceOpenTo: String? = null
@@ -205,7 +218,7 @@ class Desk(context: Context, main: Executor) {
             }
 
             if (before != null && before.away != printer.away) {
-                forgetPass(printer.id)
+                passes.forget(printer.id)
             }
 
             keep(kept.copy(printers = kept.printers.map { if (it.id == printer.id) printer else it }))
@@ -244,6 +257,12 @@ class Desk(context: Context, main: Executor) {
 
     fun signInAtCloudflare() {
         line?.let { open -> kept.printers.firstOrNull { it.id == open.saved.id } }?.let(entry::begin)
+    }
+
+    fun signOutOfCloudflare() {
+        val open = line ?: return
+
+        passes.signOut(open.saved.id) { open.ask { open.printer.takePass(null) } }
     }
 
     fun signInWasInterrupted(id: String) {
@@ -324,13 +343,13 @@ class Desk(context: Context, main: Executor) {
 
         if (now.away == null) {
             keep(kept.copy(printers = kept.printers.map { if (it.id == now.id) now.copy(away = now.address) else it }))
-            keepPass(now.id, text)
+            passes.signedIn(now.id, text)
 
             if (kept.open == now.id) {
                 unlessItStopsTransfers(::openTheKeptOne)
             }
         } else {
-            keepPass(now.id, text)
+            passes.signedIn(now.id, text)
             line?.takeIf { it.saved.id == now.id }?.printer?.takePass(pass)
         }
     }
@@ -434,12 +453,14 @@ class Desk(context: Context, main: Executor) {
         try {
             val opened = Line(printer, hands, films, documents, logs, news, ::hear, read.credential, read.pass)
 
+            passes.opened(printer.id)
+
             if (opened.keptCredentialWasRejected) {
                 forgetCredential(printer.id)
             }
 
             if (opened.keptPassWasRejected) {
-                forgetPass(printer.id)
+                passes.rejected(printer.id)
             }
 
             if (read.wasUnreadable || opened.keptCredentialWasRejected) {
@@ -520,19 +541,7 @@ class Desk(context: Context, main: Executor) {
 
     private fun keepPassOf(line: Line) {
         if (kept.stillLeadsOutside(line.saved)) {
-            keepPass(line.saved.id, line.printer.passToBeKept())
-        }
-    }
-
-    private fun keepPass(id: String, pass: String?) {
-        hands.keeping.execute {
-            val isKept = credentials.writePass(id, pass)
-
-            hands.main.execute {
-                if (!isKept) {
-                    line?.takeIf { it.saved.id == id }?.troubleOfSignIn = signInWords.notKept
-                }
-            }
+            passes.fromConnection(line.saved.id, line.printer.passToBeKept())
         }
     }
 
@@ -558,10 +567,6 @@ class Desk(context: Context, main: Executor) {
 
     private fun forgetCredential(id: String) {
         hands.keeping.execute { credentials.write(id, null) }
-    }
-
-    private fun forgetPass(id: String) {
-        hands.keeping.execute { credentials.writePass(id, null) }
     }
 
     private fun forgetAllSecrets(id: String) {

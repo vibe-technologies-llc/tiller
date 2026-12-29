@@ -7,6 +7,7 @@ pub struct CloudflareSignInWords {
     pub browser: String,
     pub open_again: String,
     pub again: String,
+    pub not_deleted: String,
 }
 
 #[uniffi::export]
@@ -17,5 +18,6 @@ pub fn cloudflare_sign_in_words() -> CloudflareSignInWords {
         browser: CloudflareSignIn::BROWSER.to_owned(),
         open_again: CloudflareSignIn::OPEN_AGAIN.to_owned(),
         again: CloudflareSignIn::AGAIN.to_owned(),
+        not_deleted: CloudflareSignIn::NOT_DELETED.to_owned(),
     }
 }

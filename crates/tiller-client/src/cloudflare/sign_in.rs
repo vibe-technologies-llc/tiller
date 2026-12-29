@@ -76,6 +76,11 @@ impl CloudflareSignIn {
     pub const OPEN_AGAIN: &str = "Open the page again";
     pub const FORGOTTEN: &str = "tiller forgets its sign-in at Cloudflare. At home nothing changes. \
                                  Other devices stay signed in.";
+    pub const NOT_DELETED: &str = "The sign-in at Cloudflare was not deleted";
+
+    pub fn out_of(printer: &str) -> String {
+        format!("{} for {printer}?", Self::SIGN_OUT)
+    }
 }
 
 impl Entrance {

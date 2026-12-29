@@ -100,7 +100,7 @@ pub fn ask_before_leaving_cloudflare(
 
     overlays.update(cx, |overlays, cx| {
         overlays.open(
-            format!("{} for {}?", CloudflareSignIn::SIGN_OUT, printer.name),
+            CloudflareSignIn::out_of(&printer.name),
             question,
             &first,
             window,

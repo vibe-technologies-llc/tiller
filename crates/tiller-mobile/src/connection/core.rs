@@ -391,21 +391,56 @@ impl Core {
         self.pass.lock().clone()
     }
 
-    pub fn take_pass(&self, pass: Option<CloudflarePass>) {
+    pub fn take_pass(self: &Arc<Self>, pass: Option<CloudflarePass>) {
+        let is_forgetting = pass.is_none();
+
         (*self.pass.lock()).clone_from(&pass);
+
+        let open = self.open_run();
 
         if let Some(run) = self.run() {
             run.link.take_pass(pass);
         }
 
+        if is_forgetting
+            && let Some(run) = open
+            && matches!(
+                run.link.standing(),
+                Standing::Connected(Place::Away) | Standing::Connecting { .. }
+            )
+        {
+            let _a_new_link_reports_any_trouble_on_its_own = self.connect_anew();
+        }
+
         self.bell.nudge();
     }
 
-    pub fn heard_of_the_pass(&self, news: PassNews) {
-        *self.pass.lock() = match news {
-            PassNews::Renewed(pass) => Some(pass),
-            PassNews::Over => None,
-        };
+    pub fn heard_of_the_pass(&self, run: &Run, news: PassNews) {
+        let is_open = self
+            .open_run()
+            .is_some_and(|open| std::ptr::eq(Arc::as_ptr(&open), run));
+
+        if !is_open {
+            return;
+        }
+
+        let mut kept = self.pass.lock();
+
+        match news {
+            PassNews::Renewed(pass) => {
+                let matches_link = run
+                    .link
+                    .pass()
+                    .as_ref()
+                    .is_some_and(|held| held.token().reveal() == pass.token().reveal());
+
+                if kept.is_some() && matches_link {
+                    *kept = Some(pass);
+                }
+            }
+
+            PassNews::Over => *kept = None,
+        }
     }
 
     pub fn heard_of_the_credential(&self, run: &Run, credential: Option<Credential>) {

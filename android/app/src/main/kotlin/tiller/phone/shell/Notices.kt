@@ -33,9 +33,10 @@ fun areNoticesAbove(isTyping: Boolean, isAtThePrinters: Boolean, page: PageHere)
 @Composable
 fun Notices(line: Line, modifier: Modifier = Modifier, isCramped: Boolean = false) {
     val trouble = line.presses.trouble
+    val passTrouble = line.troubleOfPass
     val notices = line.showing.notices
 
-    if (trouble == null && notices.isEmpty()) {
+    if (trouble == null && passTrouble == null && notices.isEmpty()) {
         return
     }
 
@@ -47,6 +48,7 @@ fun Notices(line: Line, modifier: Modifier = Modifier, isCramped: Boolean = fals
         Alignment.CenterHorizontally,
     ) {
         trouble?.let { Notice(it, null, isCramped, line.presses::forgetTheTrouble) }
+        passTrouble?.let { Notice(it, null, isCramped) { line.troubleOfPass = null } }
         notices.forEach { notice ->
             key(notice.id) {
                 Notice(notice.title, notice.words, isCramped) { line.ask { line.printer.dismiss(notice.id) } }

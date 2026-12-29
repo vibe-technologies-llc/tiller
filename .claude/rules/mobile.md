@@ -265,12 +265,13 @@ tiller-client + tiller-link -> tiller-mobile (UniFFI) -> Kotlin, Swift
   `PrinterPass` beside the address at home. `PrinterPass` is opaque, prints nothing with `Debug`, and moves to and from the
   secret store with `to_be_kept` and `from_what_was_kept`. `PrinterArea::Pass` tells when a pass was renewed or is over, and
   `pass_to_be_kept` gives the text for the secret store alone (`None` once it is over); `take_pass` hands in a new pass or
-  forgets it. `ShownStanding` carries `place` (`Home` or `Away`), `offered_away` when an away address was learned at home and
-  none is known yet, and `pass_warning`; `ShownBanner::sign_in_at_cloudflare` asks for a sign-in when needed, all in
+  forgets it, connecting anew when forgetting while away or connecting so a socket opened with the pass never lives on while a
+  connection at home goes on and the printer's credential stays. `ShownStanding` carries `place` (`Home` or `Away`), `offered_away` when an away address was learned at home and
+  none is known yet, `pass_warning`, and `sign_out_of_cloudflare` (`Option<ShownQuestion>`) while a pass is held; `ShownBanner::sign_in_at_cloudflare` asks for a sign-in when needed, all in
   `tiller-client`'s words. `network_changed` tells the link when the system reports a network change, leading home without
   waiting for the timer.
 - **`read_away_address` reads what is typed for the address outside**, and `cloudflare_sign_in_words` has the words of the
-  sign-in that are not on the banner, those of the desktop app.
+  sign-in that are not on the banner, including `not_deleted`, those of the desktop app.
 - **Signing in to Cloudflare crosses as `PrinterCloudflareSignIn`.** `start` takes the away address, the app's own callback
   link (whose scheme is set at build time, never fixed in Rust) and a `CloudflareSignInListener`, and returns without blocking.
   Its watcher thread (`tiller-cloudflare`, beside `tiller-sign-in`) tells `open_page`, then `signed_in` with a `PrinterPass` or
@@ -309,7 +310,7 @@ nothing of it, so it passes on a computer without Android's SDK.
   Where the keyboard leaves next to nothing, sideways, the header shrinks to the stop alone in the same corner.
 - **The bar holds the four most used pages (`Page::MOST_USED`) and "More"**, which lists the others in a `Sheet` in the order of
   `pages()`. "More" is shown as selected while one of them is open, and Back from it goes to the page of the bar left last.
-  The sheet also says as whom one is signed in and has Sign out, which asks first. While the printer asks for a login, the login
+  The sheet also says as whom one is signed in and has Sign out, and Sign out of Cloudflare while a pass is held, each asking first. While the printer asks for a login, the login
   stands in the place of every page, below the header, so the stop stays in reach.
   A new page is an entry of `PageHere` and a line in `OpenPage`, nothing in the navigation; `isInTheBar` says where it stands.
   The rail keeps "More" in sight and scrolls the four above it where it is low.
@@ -359,9 +360,13 @@ nothing of it, so it passes on a computer without Android's SDK.
   encrypts them with an AES key held by Android Keystore, the cipher making its own IV, and writes the ciphertext to a file of its
   own beside `printers.json`. No password is ever stored, and a secret never enters `printers.json`, logs, saved state, a
   `toString` or backups. Writes and reads go one after another on `Hands.keeping`.
-- **A pass belongs to a printer and its address outside.** `PrinterArea::Pass` writes a renewed one and removes one that is over;
-  `Kept.stillLeadsOutside` keeps a line that was left from writing it under an address changed since. Changing the address outside
-  or removing the printer forgets it, changing the address at home does not. One that cannot be read is forgotten.
+- **A pass belongs to a printer and its address outside.** `PassKeeper` (no Android or UniFFI types, tested on the computer) owns
+  keeping and forgetting passes on `Hands.keeping`: `PrinterArea::Pass` writes a renewed one and removes one that is over;
+  `Kept.stillLeadsOutside` keeps a line that was left from writing it under an address changed since. Signing out of Cloudflare
+  forgets the pass in the connection (`take_pass(None)`) and deletes it from the store while leaving the printer's credential,
+  ignoring any renewal in flight from before the press, and tells the person via a notice (`Line.troubleOfPass`) if deletion fails.
+  Changing the address outside or removing the printer forgets it, changing the address at home does not. One that cannot be read
+  is forgotten without touching the credential.
 - **Home and away**: `SavedPrinter` has `away` and `declinedAway`, the address learned at home that was turned down (the offer is
   shown until it is taken or declined, and "Use it too" is the same change as typing it). The form reads it with
   `read_away_address`, which takes a bare name for `https://` and refuses what others could read along. The header says "At home"

@@ -9,8 +9,9 @@ use std::{
 
 use gpui::{App, AppContext as _, Context, Entity, EventEmitter, Subscription, Task, WeakEntity};
 use tiller_client::{
-    CloudflarePass, Credential, FileLayout, FilePath, Likeness, Look, Nearby, Notice, Page, Place,
-    Relocation, Session, SigningIn, Staying, Subject, TheKey, Topic, Units, format,
+    CloudflarePass, CloudflareSignIn, Credential, FileLayout, FilePath, Likeness, Look, Nearby,
+    Notice, Page, Place, Relocation, Session, SigningIn, Staying, Subject, TheKey, Topic, Units,
+    format,
 };
 use tiller_link::{Address, Authorities, LinkError, LookOver, PassNews, Seen, Standing};
 
@@ -1568,7 +1569,7 @@ impl Desk {
                 {
                     tell(&problem);
                     cx.emit(Notice {
-                        title: "The sign-in at Cloudflare was not deleted".to_owned(),
+                        title: CloudflareSignIn::NOT_DELETED.to_owned(),
                         words: format!(
                             "{} The sign-in may still be there, as “{named}”.",
                             format::sentence(&problem.to_string())

@@ -142,9 +142,16 @@ fun SideNavigation(open: PageHere, onOpen: (PageHere) -> Unit, onMore: () -> Uni
 }
 
 @Composable
-fun MorePages(open: PageHere, line: Line, onOpen: (PageHere) -> Unit, onDismiss: () -> Unit) {
+fun MorePages(
+    open: PageHere,
+    line: Line,
+    onOpen: (PageHere) -> Unit,
+    onSignOutOfCloudflare: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     val paint = LocalPaint.current
     var isSigningOut by remember { mutableStateOf(false) }
+    var isSigningOutOfCloudflare by remember { mutableStateOf(false) }
 
     Sheet(stringResource(R.string.more_pages), onDismiss) {
         line.showing.signIn.signedInWords?.let { Quiet(it) }
@@ -163,6 +170,23 @@ fun MorePages(open: PageHere, line: Line, onOpen: (PageHere) -> Unit, onDismiss:
                 )
             } else {
                 PressButton(signOut.yes, { isSigningOut = true }, look = Look.DANGER)
+            }
+        }
+        line.showing.standing.signOutOfCloudflare?.let { signOut ->
+            if (isSigningOutOfCloudflare) {
+                Asking(
+                    signOut.title,
+                    signOut.consequence,
+                    signOut.yes,
+                    signOut.no,
+                    onYes = {
+                        onSignOutOfCloudflare()
+                        onDismiss()
+                    },
+                    onNo = { isSigningOutOfCloudflare = false },
+                )
+            } else {
+                PressButton(signOut.yes, { isSigningOutOfCloudflare = true }, look = Look.DANGER)
             }
         }
         titlesOfPages

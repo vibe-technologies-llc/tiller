@@ -1,9 +1,10 @@
 use tiller_client::{
-    Action, CloudflareSignIn, Icon, Place, Stranger, Summary, Tone, Trouble, format::sentence,
+    Action, CloudflareSignIn, Icon, Place, SigningIn, Stranger, Summary, Tone, Trouble,
+    format::sentence,
 };
 use tiller_link::{LinkError, Standing};
 
-use crate::{ShownButton, ShownOffer, ShownTone, connection::View};
+use crate::{ShownButton, ShownOffer, ShownQuestion, ShownTone, connection::View};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
 pub enum PrinterPlace {
@@ -36,6 +37,7 @@ pub struct ShownStanding {
     pub place: Option<ShownPlace>,
     pub offered_away: Option<ShownOfferedWay>,
     pub pass_warning: Option<String>,
+    pub sign_out_of_cloudflare: Option<ShownQuestion>,
     pub banner: Option<ShownBanner>,
     pub emergency_stop: ShownOffer,
 }
@@ -94,6 +96,13 @@ impl ShownStanding {
         let pass_warning = (place == Some(Place::Away))
             .then(|| view.pass.and_then(|pass| pass.warning(view.now)))
             .flatten();
+        let sign_out_of_cloudflare = view.pass.is_some().then(|| ShownQuestion {
+            title: CloudflareSignIn::out_of(view.name),
+            consequence: CloudflareSignIn::FORGOTTEN.to_owned(),
+            yes: CloudflareSignIn::SIGN_OUT.to_owned(),
+            no: SigningIn::STAY_SIGNED_IN.to_owned(),
+            is_provisional: false,
+        });
 
         Self {
             title: view.session.title(view.name),
@@ -104,6 +113,7 @@ impl ShownStanding {
             place: place.map(ShownPlace::of),
             offered_away,
             pass_warning,
+            sign_out_of_cloudflare,
             banner: ShownBanner::of(view),
             emergency_stop: ShownOffer::of(stop.label(), &view.session.offer(&stop)),
         }

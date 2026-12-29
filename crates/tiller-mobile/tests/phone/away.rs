@@ -11,7 +11,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use tiller_client::{CloudflareError, CloudflareSignIn};
+use tiller_client::{CloudflareError, CloudflareSignIn, SigningIn};
 use tiller_link::PretendAccess;
 use tiller_mobile::{
     CloudflareSignInListener, MobileError, Pressed, PrinterArea, PrinterCameraListener,
@@ -976,4 +976,77 @@ fn the_words_of_a_sign_in_are_those_of_the_other_apps() {
     assert_eq!(words.browser, CloudflareSignIn::BROWSER);
     assert_eq!(words.open_again, CloudflareSignIn::OPEN_AGAIN);
     assert_eq!(words.again, CloudflareSignIn::AGAIN);
+    assert_eq!(words.not_deleted, CloudflareSignIn::NOT_DELETED);
+}
+
+#[test]
+fn signing_out_of_cloudflare_forgets_the_pass_and_ends_an_away_connection_while_home_goes_on() {
+    let bench = Bench::start();
+    let home = HomeGate::closed_to(bench.address());
+    let tunnel = Tunnel::start(bench.address());
+    let pass = tunnel.sign_in_pass();
+
+    let away = phone_with_both(&home.address(), &tunnel.address(), Some(pass));
+
+    away.printer.connect().unwrap();
+    away.hears("ready away", |printer| {
+        is_ready_at(printer, PrinterPlace::Away)
+    });
+
+    let question = away.printer.standing().sign_out_of_cloudflare.unwrap();
+
+    assert_eq!(question.title, CloudflareSignIn::out_of("Shed"));
+    assert_eq!(question.consequence, CloudflareSignIn::FORGOTTEN);
+    assert_eq!(question.yes, CloudflareSignIn::SIGN_OUT);
+    assert_eq!(question.no, SigningIn::STAY_SIGNED_IN);
+    assert!(!question.is_provisional);
+    assert!(away.printer.pass_to_be_kept().is_some());
+
+    away.printer.take_pass(None);
+
+    assert_eq!(away.printer.pass_to_be_kept(), None);
+
+    away.hears(
+        "away connection ends and asks to sign in again",
+        |printer| {
+            let standing = printer.standing();
+
+            standing.sign_out_of_cloudflare.is_none()
+                && standing.place.is_none()
+                && standing.banner.is_some_and(|banner| {
+                    banner.sign_in_at_cloudflare.as_deref() == Some(CloudflareSignIn::SIGN_IN)
+                })
+        },
+    );
+
+    away.printer.disconnect();
+
+    let open_home = HomeGate::open_to(bench.address());
+    let home_pass = tunnel.sign_in_pass();
+
+    let at_home = phone_with_both(&open_home.address(), &tunnel.address(), Some(home_pass));
+
+    at_home.printer.connect().unwrap();
+    at_home.hears("ready at home", |printer| {
+        is_ready_at(printer, PrinterPlace::Home)
+    });
+
+    assert!(at_home.printer.standing().sign_out_of_cloudflare.is_some());
+
+    at_home.printer.take_pass(None);
+
+    assert_eq!(at_home.printer.pass_to_be_kept(), None);
+
+    at_home.hears("question gone at home", |printer| {
+        printer.standing().sign_out_of_cloudflare.is_none()
+    });
+
+    assert!(is_ready_at(&at_home.printer, PrinterPlace::Home));
+    assert_eq!(
+        at_home.printer.send_typed("M118 still-at-home".to_owned()),
+        Pressed::Sent
+    );
+
+    bench.klipper_hears("M118 still-at-home");
+    at_home.printer.disconnect();
 }

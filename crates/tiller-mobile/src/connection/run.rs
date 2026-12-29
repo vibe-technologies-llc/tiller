@@ -48,7 +48,7 @@ impl Run {
                     core.heard_of_the_credential(&follows, credential);
 
                     if let Some(pass) = news.pass {
-                        core.heard_of_the_pass(pass);
+                        core.heard_of_the_pass(&follows, pass);
                     }
 
                     core.follow_the_users(&follows);

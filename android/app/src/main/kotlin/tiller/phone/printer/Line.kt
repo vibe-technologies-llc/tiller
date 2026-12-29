@@ -94,6 +94,8 @@ class Line(
 
     var troubleOfSignIn by mutableStateOf<String?>(null)
 
+    var troubleOfPass by mutableStateOf<String?>(null)
+
     init {
         saved.authority?.let(printer::trustTheKeptAuthorities)
         keepTheTime()
