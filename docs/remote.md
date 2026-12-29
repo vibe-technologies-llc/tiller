@@ -75,7 +75,8 @@ Nothing else has to be set, `allowed_hosts` neither.
    from home, choose **Sign in to Cloudflare**, and your browser opens the login page.
 
 The app takes the way home whenever the printer answers there, the tunnel when it does not, and says which beside the
-printer's name. This is the desktop app and the Android app; the iOS app does not go away from home yet. Without having been at home first, enter `https://printer.example.com` as the printer's address.
+printer's name. Without having been at home first, enter `https://printer.example.com` as the printer's address. The desktop
+app and the Android app do this; the iOS app cannot yet.
 
 If `tillerd` refuses you after the login, it says why, and its log says the same:
 
