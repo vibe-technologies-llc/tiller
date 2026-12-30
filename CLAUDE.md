@@ -104,6 +104,7 @@ Every app speaks the Moonraker API, so it also works against a stock Moonraker.
 | Desktop app | `cargo run -p tiller-desktop -- --page dashboard` |
 | Android app, from `android/` | `./gradlew assembleRelease`, its tests `./gradlew test`, lint `./gradlew lintRelease`, format `java-formatter .` |
 | iOS app into `dist/tiller.ipa`, unsigned | `ios/build.sh`, its tests on Linux `ios/build.sh test` |
+| Build the iOS app, sign it and install it on the connected iPhone, which its owner does | `cargo xtask install-ios`, one already built `cargo xtask install-ios <ipa>` |
 | Pictures of every part of the UI, into `dist/lab` | `node .claude/skills/ui-lab/lab.mjs`, then `… keep` to compare the next ones with them |
 | The running desktop app as an MCP server | `cargo run -p tiller-desktop -- mcp` |
 

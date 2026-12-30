@@ -113,6 +113,9 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 
 ## The phone apps
 
+- **[S] Two tests of a watched phone camera's video fail.** In `tiller-mobile`, `camera_watch::a_protected_printer_is_watched_with_one_shot_tokens`
+  and `camera_watch::video_comes_decoded_at_least_as_large_as_asked_and_stopping_ends_the_stream_at_the_server` end with "never came: a
+  frame of the video" on a computer with ffmpeg n9.1, also when run without the rest. **Done when** the cause is known and both pass there.
 - **[S] Typed values on an iPhone.** The fields for a step, a length, speed and flow are built and their logic is tested, their views were never seen. **Done when**, with the owner present,
   each is typed in at the largest text and by VoiceOver, and the keyboard, which has no key to end it, goes away and never covers the stop.
 - **[S] The iOS app seen on an iPhone.** It is built and its logic tested on Linux, and nobody has seen it run. **Done when**, with the owner present, it is installed

@@ -53,8 +53,9 @@ xtool needs `usbmuxd` to reach the phone, which most Linux distributions package
    password uses interfaces Apple has not published, so xtool's authors suggest an Apple account made for this alone. Your
    password goes to Apple and nowhere else.
 2. Connect the phone with a cable, unlock it and press **Trust**.
-3. Run `xtool install dist/tiller.ipa`, or give it the file from the release. xtool registers the phone with your account,
-   signs the app and installs it. If it fails right after **Trust**, run it again.
+3. In tiller's source, run `cargo xtask install-ios`, which builds the app and installs it. To install the file from a release
+   instead, run `cargo xtask install-ios <file>`, or `xtool install <file>` without the source. xtool registers the phone
+   with your account, signs the app and installs it. If it fails right after **Trust**, run it again.
 4. On the phone, turn on **Settings › Privacy & Security › Developer Mode** and restart.
 5. Open **Settings › General › VPN & Device Management**, choose your account and press **Trust**.
 6. Open tiller. When asked, **allow it to find devices on your local network**, or it cannot reach a printer at home. If
@@ -66,7 +67,7 @@ build it under another identifier, run `TILLER_BUNDLE_ID=org.example.printer ios
 ### Every seven days
 
 With a free account **the app stops opening after seven days**. Renew it before then, or whenever it has stopped: connect
-the phone and run `xtool install` again with the same file and account. Install it over the old one, without deleting it
+the phone and install the app again, as in step 3, with the same account. Install it over the old one, without deleting it
 first, and your printers stay.
 
 ### Downloading files

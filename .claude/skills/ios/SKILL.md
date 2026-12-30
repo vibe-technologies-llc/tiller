@@ -18,7 +18,7 @@ Needs Swift 6.4 from swift.org with `swiftc` on `PATH`, `rustup target add aarch
 
 - **Run the tests several times after a change to threads or to the tests**, and on a busy computer too. What is told by a callback comes when it comes.
 - **There is no simulator on Linux.** That the views compile is all that can be said of them. Say so in a report.
-- Never run `xtool setup`, `auth`, `ds` or `install` for the owner: they ask for an Apple account and act in it.
+- Never run `xtool setup`, `auth`, `ds` or `install`, nor `cargo xtask install-ios`, for the owner: they ask for an Apple account and act in it.
 
 # Looking at the finished app
 
@@ -31,7 +31,7 @@ A free Apple account is enough. xtool signs in with a password through interface
 
 1. Once: `usbmuxd` running, then `xtool auth login`, choosing the password. An API key needs a paid account.
 2. Connect the iPhone with a cable, unlock it, and press **Trust**.
-3. `xtool install dist/tiller.ipa`. It registers the phone with the account, makes the certificate and the profile, signs and installs. It puts a prefix of the
+3. `cargo xtask install-ios`, which runs `ios/build.sh` and then `xtool install dist/tiller.ipa`; with a path it installs that file without building. xtool registers the phone with the account, makes the certificate and the profile, signs and installs. It puts a prefix of the
    account before the identifier. If it fails right after **Trust**, run it again.
 4. On the phone: **Settings › Privacy & Security › Developer Mode** on, restart. Then **Settings › General › VPN & Device Management**, the account, **Trust**.
 5. Open tiller and allow the local network when asked.

@@ -4,9 +4,9 @@ use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum XtaskError {
-    #[error("usage: cargo xtask check | web [debug] | comments [FILE]...")]
+    #[error("usage: cargo xtask check | web [debug] | install-ios [IPA] | comments [FILE]...")]
     CommandMissing,
-    #[error("unknown command {0:?}, there are `check`, `web` and `comments`")]
+    #[error("unknown command {0:?}, there are `check`, `web`, `install-ios` and `comments`")]
     UnknownCommand(String),
     #[error("the web app is built as it ships, or with `debug`, not as {0:?}")]
     UnknownBuild(String),
