@@ -13,6 +13,7 @@ use crate::{
     pane::Pane,
     parts::{
         button::{Button, Look},
+        long_name::LongName,
         picture::Picture,
         toned,
     },
@@ -105,7 +106,9 @@ pub fn FilePage(path: FilePath) -> impl IntoView {
             Ok(about) => view! { <Everything about /> }.into_any(),
 
             Err(blank) => view! {
-                <h1>{path.name().to_owned()}</h1>
+                <h1>
+                    <LongName name=path.name().to_owned() />
+                </h1>
                 {blank.map(|blank| view! { <NothingToShow blank open /> })}
             }
             .into_any(),
@@ -197,7 +200,9 @@ fn Everything(about: AboutFile) -> impl IntoView {
             {picture}
             <div class="past-about">
                 <p class="quiet">{about.folder}</p>
-                <h1>{about.name}</h1>
+                <h1>
+                    <LongName name=about.name />
+                </h1>
                 {headline}
                 {last_print}
                 <div class="past-buttons">

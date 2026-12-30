@@ -10,6 +10,7 @@ use crate::{
     parts::{
         button::{IconButton, Look},
         icon::{Glyph, Icon},
+        long_name::LongName,
         progress::ProgressFigure,
         toned,
     },
@@ -116,7 +117,7 @@ fn Print(card: Memo<Option<JobCard>>) -> impl IntoView {
                             <OldTag is_old />
                         </div>
                         <p class="print-name" title=name>
-                            {name}
+                            <LongName name />
                         </p>
                         <p class="print-message" title=message>
                             {message}

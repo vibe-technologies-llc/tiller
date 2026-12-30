@@ -14,6 +14,7 @@ use crate::{
         button::{Button, Look},
         card::Card,
         icon::Icon,
+        long_name::LongName,
         picture::Picture,
         toned,
     },
@@ -128,7 +129,9 @@ fn Everything(about: AboutPrint) -> impl IntoView {
             </div>
             <div class="past-about">
                 <p class="quiet">{about.folder}</p>
-                <h1>{about.name}</h1>
+                <h1>
+                    <LongName name=about.name />
+                </h1>
                 <p class="state" data-tone=toned(about.tone)>
                     {about.headline}
                 </p>

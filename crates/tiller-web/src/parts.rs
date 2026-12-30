@@ -12,6 +12,7 @@ pub mod glow;
 pub mod icon;
 pub mod list;
 pub mod log;
+pub mod long_name;
 pub mod menu;
 pub mod number_field;
 pub mod option_list;

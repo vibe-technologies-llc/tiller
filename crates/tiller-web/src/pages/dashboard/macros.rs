@@ -11,6 +11,7 @@ use crate::{
     parts::{
         button::{Button, IconButton, Look},
         card::Card,
+        long_name::LongName,
         text_field::TextField,
     },
     routes::{Route, Router},
@@ -114,7 +115,9 @@ fn MacroRow(known: Macro, shown: Memo<Vec<String>>) -> impl IntoView {
     view! {
         <li class="macro" hidden=move || !shown.read().contains(&object)>
             <div class="macro-about">
-                <p class="macro-name">{known.name.clone()}</p>
+                <p class="macro-name">
+                    <LongName name=known.name.clone() />
+                </p>
                 {known
                     .description
                     .clone()
