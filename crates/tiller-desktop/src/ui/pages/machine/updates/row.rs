@@ -14,6 +14,8 @@ use crate::{
     },
 };
 
+const DETAILS: f32 = 100.0;
+
 pub struct Program {
     controls: Controls,
     pub name: String,
@@ -81,7 +83,7 @@ pub fn update_line(
                 .ml_auto()
                 .gap(px(8.0))
                 .child(first)
-                .children(details),
+                .child(div().flex_none().w(px(DETAILS)).children(details)),
         );
 
     div()

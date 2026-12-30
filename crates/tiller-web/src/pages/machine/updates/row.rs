@@ -60,15 +60,17 @@ pub fn UpdateLine(
                     spoken
                     action=Signal::derive(move || first.read().action.clone())
                 />
-                <Show when=move || has_details.get()>
-                    <Button
-                        label=UpdatesHead::DETAILS
-                        spoken=Signal::derive(move || Some(row.read().label_of_its_details()))
-                        look=Look::Bare
-                        expanded=move || Some(is_open.get())
-                        on_press=move |()| is_open.update(|is_open| *is_open = !*is_open)
-                    />
-                </Show>
+                <span class="update-details-slot">
+                    <Show when=move || has_details.get()>
+                        <Button
+                            label=UpdatesHead::DETAILS
+                            spoken=Signal::derive(move || Some(row.read().label_of_its_details()))
+                            look=Look::Bare
+                            expanded=move || Some(is_open.get())
+                            on_press=move |()| is_open.update(|is_open| *is_open = !*is_open)
+                        />
+                    </Show>
+                </span>
             </span>
             <Show when=move || is_open.get() && has_details.get()>
                 <Details row />

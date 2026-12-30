@@ -8,7 +8,7 @@ use crate::ui::{
     skin::{Sheet as _, Skin},
 };
 
-const WIDEST_LINE: f32 = 340.0;
+const WIDEST_LINE: f32 = 400.0;
 
 #[derive(IntoElement)]
 pub struct Empty {
@@ -75,6 +75,16 @@ impl RenderOnce for Empty {
                     .text_color(skin.muted)
                     .child(self.words),
             )
-            .children(self.deeds)
+            .when(!self.deeds.is_empty(), |empty| {
+                empty.child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .items_center()
+                        .gap(px(8.0))
+                        .pt(px(8.0))
+                        .children(self.deeds),
+                )
+            })
     }
 }

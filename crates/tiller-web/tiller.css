@@ -712,6 +712,7 @@ a {
 }
 
 .card-head h2 {
+  padding-block: 12px;
   font-size: 17px;
 }
 
@@ -725,6 +726,14 @@ a {
   gap: 16px;
   padding: 2px 20px 20px;
 }
+
+.card > .card-body:first-child {
+  padding-top: 20px;
+}
+.card-body > ul:empty {
+  display: none;
+}
+
 .empty {
   display: grid;
   gap: 8px;
@@ -749,6 +758,11 @@ a {
 .empty > p {
   max-width: 44ch;
   color: var(--muted);
+  text-wrap: balance;
+}
+
+.empty > p + * {
+  margin-top: 8px;
 }
 .card .empty {
   padding: 16px 0;
@@ -1653,6 +1667,11 @@ button.row:hover {
   padding-right: 8px;
   color: var(--warning);
   font-size: 13px;
+}
+
+.old-tag:empty {
+  margin-left: -4px;
+  padding-right: 0;
 }
 
 .dashboard {
@@ -4192,6 +4211,10 @@ button.row:hover {
   flex-basis: 120px;
 }
 
+.update-details-slot {
+  width: 100px;
+}
+
 .updates .machine-row-deeds {
   margin-left: auto;
 }
@@ -4998,10 +5021,10 @@ button.row:hover {
 
 .log-row {
   --ink: var(--text);
-  padding: 2px 16px 2px calc(12px + 11ch);
+  padding: 2px 16px 2px calc(12px + 12ch);
   border-left: 3px solid transparent;
   color: var(--ink);
-  text-indent: -11ch;
+  text-indent: -12ch;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
