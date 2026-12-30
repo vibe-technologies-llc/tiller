@@ -58,8 +58,8 @@ browser has every control someone in the native app has.
 - **`Lamp` is a light as it is set, the whole chain or one LED**, and `ShownLight` what it shines with. Dimming keeps the
   hue. `Tint` is the ready colours, offered only where red, green and blue are all there.
 - **`MacroList` leaves out the hidden macros, folds and searches**, `MacroForm` holds what is typed for one: an empty
-  parameter is not sent, its default is the field's example, and what G-code cannot carry is told at the field. A macro
-  with parameters opens them, "Run…", one without runs at a press.
+  parameter is not sent, its default is the field's example, and what G-code cannot carry is told at the field. "Run" always runs
+  at a press; a button beside it opens the parameters. On a dashboard `run_as_seen` sends what was typed only while the fields are open.
 - **`Chart` works out the curves**: strokes, marks and the places of the names in the pixels it is given, and `in_words`. An app
   only draws them. `ChartMoment` reads all lines at one moment, for a pointer and the arrow keys alike.
 - **The first six thermals have a line**, in the order of the rows, since a theme has six colours for them.

@@ -4,6 +4,7 @@ use crate::{Action, Macro, MacroArgument, MacroParameter, action::fitting_argume
 pub struct MacroForm {
     name: String,
     fields: Vec<Field>,
+    is_open: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -24,7 +25,16 @@ impl MacroForm {
                     typed: String::new(),
                 })
                 .collect(),
+            is_open: false,
         }
+    }
+
+    pub fn is_open(&self) -> bool {
+        self.is_open
+    }
+
+    pub fn turn_over(&mut self) {
+        self.is_open = !self.is_open;
     }
 
     pub fn typed(&mut self, index: usize, text: String) {
@@ -49,6 +59,17 @@ impl MacroForm {
         fitting_argument(&self.name, &field.parameter.name, &field.typed)
             .err()
             .map(|reason| reason.to_string())
+    }
+
+    pub fn run_as_seen(&self) -> Action {
+        if self.is_open {
+            return self.run();
+        }
+
+        Action::RunMacro {
+            name: self.name.clone(),
+            arguments: Vec::new(),
+        }
     }
 
     pub fn run(&self) -> Action {

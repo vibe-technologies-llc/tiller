@@ -24,6 +24,7 @@ enum Glyph: String {
     case down = "chevron.down"
     case key = "key"
     case settings = "gearshape"
+    case parameters = "slider.horizontal.3"
     case unplugged = "wifi.slash"
     case waiting = "hourglass"
     case restart = "arrow.clockwise"

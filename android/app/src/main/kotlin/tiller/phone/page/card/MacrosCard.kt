@@ -1,6 +1,7 @@
 package tiller.phone.page.card
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -10,10 +11,12 @@ import androidx.compose.runtime.saveable.mapSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateMap
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.res.stringResource
 import tiller.phone.R
 import tiller.phone.part.ActionButton
 import tiller.phone.part.Field
+import tiller.phone.part.GlyphButton
 import tiller.phone.part.LabeledRow
 import tiller.phone.part.Look
 import tiller.phone.part.Panel
@@ -45,7 +48,7 @@ fun MacrosCard(title: String, line: Line) {
                         known.description?.let { Quiet(it) }
                     }
                 },
-                trailing = { RunButton(known, line) { open = known.name } },
+                trailing = { MacroDeeds(known, line) { open = known.name } },
             )
         }
     }
@@ -54,13 +57,18 @@ fun MacrosCard(title: String, line: Line) {
 }
 
 @Composable
-private fun RunButton(known: ShownMacro, line: Line, onOpen: () -> Unit) {
-    val spoken = stringResource(R.string.run_macro, known.name)
+private fun MacroDeeds(known: ShownMacro, line: Line, onOpen: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (known.parameters.isNotEmpty()) {
+            GlyphButton(R.drawable.icon_settings, stringResource(R.string.parameters_of_macro, known.name), onOpen)
+        }
 
-    if (known.parameters.isEmpty()) {
-        ActionButton(known.run, line.presses, label = stringResource(R.string.run), spoken = spoken)
-    } else {
-        PressButton(stringResource(R.string.run_with), onOpen, spoken = spoken)
+        ActionButton(
+            known.run,
+            line.presses,
+            label = stringResource(R.string.run),
+            spoken = stringResource(R.string.run_macro, known.name),
+        )
     }
 }
 

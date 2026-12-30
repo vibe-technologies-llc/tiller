@@ -750,12 +750,16 @@ fn a_macro_is_run_with_what_was_typed_and_without_what_was_not(cx: &mut TestAppC
 
     bench.click("Run PARK");
     bench.until("the plain macro is heard", |_| server.heard("PARK") == 1);
+    bench.click("Run LOAD");
+    bench.until("one with parameters runs without them", |_| {
+        server.heard("LOAD") == 1
+    });
     bench.click("Parameters of LOAD");
     bench.click("NAME");
     bench.window.simulate_input("red; pla");
     bench.press("enter");
 
-    assert_eq!(server.heard_of("LOAD"), Vec::<String>::new());
+    assert_eq!(server.heard_of("LOAD"), ["LOAD"]);
 
     for _ in "; pla".chars() {
         bench.press("backspace");

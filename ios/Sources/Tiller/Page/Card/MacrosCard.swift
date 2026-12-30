@@ -25,7 +25,7 @@ struct MacrosCard: View {
                     .accessibilityElement(children: .combine)
 
                     Spacer(minLength: 0)
-                    RunButton(known: known, presses: line.presses) { open = known.name }
+                    MacroDeeds(known: known, presses: line.presses) { open = known.name }
                 }
             }
         }
@@ -37,16 +37,18 @@ struct MacrosCard: View {
     }
 }
 
-private struct RunButton: View {
+private struct MacroDeeds: View {
     let known: ShownMacro
     let presses: Presses
     let onOpen: () -> Void
 
     var body: some View {
-        if known.parameters.isEmpty {
+        HStack(spacing: 4) {
+            if !known.parameters.isEmpty {
+                GlyphButton(glyph: .parameters, spoken: "Parameters of \(known.name)", onPress: onOpen)
+            }
+
             ActionButton(button: known.run, presses: presses, label: "Run", spoken: "Run \(known.name)")
-        } else {
-            PressButton(label: "Run…", spoken: "Run \(known.name)", onPress: onOpen)
         }
     }
 }

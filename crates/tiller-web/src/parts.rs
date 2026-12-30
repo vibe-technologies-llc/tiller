@@ -22,6 +22,7 @@ pub mod progress;
 pub mod qr;
 pub mod ranking;
 pub mod say_once;
+pub mod search_field;
 pub mod slider;
 pub mod switch;
 pub mod tabs;

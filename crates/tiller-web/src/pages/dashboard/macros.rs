@@ -1,6 +1,6 @@
 use leptos::prelude::*;
 use tiller_client::{
-    DashboardCard, FileDeed, Macro, MacroForm, MacroList, MacroParameter, Subject,
+    DashboardCard, FileDeed, Icon, Macro, MacroForm, MacroList, MacroParameter, Subject,
 };
 use tiller_protocol::objects;
 
@@ -12,6 +12,7 @@ use crate::{
         button::{Button, IconButton, Look},
         card::Card,
         long_name::LongName,
+        search_field::SearchField,
         text_field::TextField,
     },
     routes::{Route, Router},
@@ -60,7 +61,7 @@ fn Macros(macros: Memo<Vec<Macro>>) -> impl IntoView {
 
     view! {
         <Show when=move || are_many.get()>
-            <TextField label=MacroList::SEARCH value=search on_type=type_in />
+            <SearchField label=MacroList::SEARCH value=search on_type=type_in />
         </Show>
         <ul class="macros">
             <For each=move || macros.get() key=|known| format!("{known:?}") let(known)>
@@ -83,7 +84,6 @@ fn Macros(macros: Memo<Vec<Macro>>) -> impl IntoView {
 
 #[component]
 fn MacroRow(known: Macro, shown: Memo<Vec<String>>) -> impl IntoView {
-    let is_open = RwSignal::new(false);
     let entry = MacroEntry::new(expect_link(), expect_context::<Controls>(), &known);
     let object = known.object.clone();
     let router = expect_context::<Router>();
@@ -91,26 +91,16 @@ fn MacroRow(known: Macro, shown: Memo<Vec<String>>) -> impl IntoView {
         name: known.name.clone(),
     });
 
-    let run = if known.takes_parameters() {
+    let parameters = known.takes_parameters().then(|| {
         view! {
-            <Button
-                label="Run…"
-                spoken=format!("Parameters of {}", known.name)
-                expanded=move || Some(is_open.get())
-                on_press=move |()| is_open.update(|is_open| *is_open = !*is_open)
+            <IconButton
+                label=format!("Parameters of {}", known.name)
+                icon=Icon::Settings
+                expanded=move || Some(entry.is_open())
+                on_press=move |()| entry.turn_over()
             />
         }
-        .into_any()
-    } else {
-        view! {
-            <ActionButton
-                action=entry.form.read_untracked().run()
-                label=Signal::stored("Run".to_owned())
-                spoken=format!("Run {}", known.name)
-            />
-        }
-        .into_any()
-    };
+    });
 
     view! {
         <li class="macro" hidden=move || !shown.read().contains(&object)>
@@ -132,6 +122,7 @@ fn MacroRow(known: Macro, shown: Memo<Vec<String>>) -> impl IntoView {
                     })}
             </div>
             <span class="macro-deeds">
+                {parameters}
                 <IconButton
                     label=format!("{} {}", FileDeed::Edit.label(), known.name)
                     icon=FileDeed::Edit.icon()
@@ -141,9 +132,17 @@ fn MacroRow(known: Macro, shown: Memo<Vec<String>>) -> impl IntoView {
                         }
                     }
                 />
-                {run}
+                <ActionButton
+                    action=Signal::derive(move || entry.form.read().run_as_seen())
+                    label=Signal::stored("Run".to_owned())
+                    spoken=format!("Run {}", known.name)
+                    look=Signal::derive(move || {
+                        if entry.is_open() { Look::Primary } else { Look::Plain }
+                    })
+                    sent=entry.sent
+                />
             </span>
-            <Show when=move || is_open.get()>
+            <Show when=move || entry.is_open()>
                 <Parameters entry parameters=known.parameters.clone() name=known.name.clone() />
             </Show>
         </li>
@@ -168,6 +167,14 @@ impl MacroEntry {
             sent,
             outcome: link.outcome(sent.into()),
         }
+    }
+
+    pub fn is_open(self) -> bool {
+        self.form.read().is_open()
+    }
+
+    pub fn turn_over(self) {
+        self.form.update(MacroForm::turn_over);
     }
 
     pub fn take(self, index: usize, text: String) {
@@ -205,13 +212,6 @@ fn Parameters(entry: MacroEntry, parameters: Vec<MacroParameter>, name: String) 
     view! {
         <div class="macro-form" role="group" aria-label=format!("Parameters of {name}")>
             {fields}
-            <ActionButton
-                action=Signal::derive(move || entry.form.read().run())
-                label=Signal::stored("Run".to_owned())
-                spoken=format!("Run {name}")
-                look=Look::Primary
-                sent=entry.sent
-            />
         </div>
     }
 }

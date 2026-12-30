@@ -651,6 +651,7 @@ fn a_macro_is_run_with_what_was_typed_and_without_what_was_not() {
 
     let entry = MacroEntry::new(bench.link, Controls::new(bench.link), &load);
 
+    entry.turn_over();
     entry.take(1, "PLA; M112".to_owned());
     entry.enter();
 

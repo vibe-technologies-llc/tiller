@@ -1,5 +1,6 @@
 use gpui::{
-    Context, Entity, IntoElement, Pixels, Render, Role, SharedString, Window, div, prelude::*, px,
+    App, Context, Entity, Focusable as _, IntoElement, Pixels, Render, Role, SharedString, Window,
+    div, prelude::*, px,
 };
 use tiller_client::{DashboardCard, FileDeed, Macro, MacroForm, MacroList, Subject};
 use tiller_protocol::objects;
@@ -13,6 +14,7 @@ use crate::{
         parts::{
             button::{Button, Look},
             card::Card,
+            icon::{Glyph, Icon},
             kept::Kept,
             labelled::Labelled,
             room::follow_the_width,
@@ -26,7 +28,7 @@ use crate::{
 const FIELDS_IN_A_ROW: u16 = 3;
 const TWO_ABREAST_FROM: f32 = 560.0;
 const RUN: &str = "Run";
-const RUN_WIDTH: f32 = 96.0;
+const RUN_WIDTH: f32 = 72.0;
 
 pub struct MacrosCard {
     controls: Controls,
@@ -45,7 +47,6 @@ pub struct MacroRow {
     form: MacroForm,
     fields: Vec<Entity<TextField>>,
     run: Entity<ActionButton>,
-    is_open: bool,
     #[cfg(test)]
     pub times_drawn: usize,
 }
@@ -80,7 +81,8 @@ impl MacrosCard {
     fn search(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Entity<TextField> {
         self.search
             .get_or_insert_with(|| {
-                let field = cx.new(|cx| TextField::new(MacroList::SEARCH, "", window, cx));
+                let field =
+                    cx.new(|cx| TextField::new(MacroList::SEARCH, MacroList::SEARCH, window, cx));
 
                 cx.subscribe(&field, |card, field, event, cx| {
                     if *event == TextFieldEvent::Changed {
@@ -98,28 +100,17 @@ impl MacrosCard {
 impl MacroRow {
     fn new(controls: &Controls, desk: Entity<Desk>, known: Macro, cx: &mut Context<Self>) -> Self {
         let form = MacroForm::of(&known);
-        let look = if known.takes_parameters() {
-            Look::Primary
-        } else {
-            Look::Plain
-        };
 
         Self {
             run: cx.new(|cx| {
-                let run = ActionButton::new(controls.clone(), form.run(), look, cx)
-                    .named(RUN, format!("{RUN} {}", known.name));
-
-                if known.takes_parameters() {
-                    run
-                } else {
-                    run.filling()
-                }
+                ActionButton::new(controls.clone(), form.run_as_seen(), Look::Plain, cx)
+                    .named(RUN, format!("{RUN} {}", known.name))
+                    .filling()
             }),
             known,
             desk,
             form,
             fields: Vec::new(),
-            is_open: false,
             #[cfg(test)]
             times_drawn: 0,
         }
@@ -130,8 +121,16 @@ impl MacroRow {
             self.fields = self.parameters(window, cx);
         }
 
-        self.is_open = !self.is_open;
-        cx.notify();
+        self.form.turn_over();
+
+        let look = if self.form.is_open() {
+            Look::Primary
+        } else {
+            Look::Plain
+        };
+
+        self.run.update(cx, |run, cx| run.dress(look, cx));
+        self.offer_what_is_seen(cx);
     }
 
     fn parameters(&self, window: &mut Window, cx: &mut Context<Self>) -> Vec<Entity<TextField>> {
@@ -164,8 +163,11 @@ impl MacroRow {
 
     fn take(&mut self, index: usize, text: String, cx: &mut Context<Self>) {
         self.form.typed(index, text);
+        self.offer_what_is_seen(cx);
+    }
 
-        let action = self.form.run();
+    fn offer_what_is_seen(&mut self, cx: &mut Context<Self>) {
+        let action = self.form.run_as_seen();
 
         self.run
             .update(cx, |run, cx| run.turn_into(action, RUN, cx));
@@ -188,12 +190,8 @@ impl MacroRow {
             .id("parameters")
             .role(Role::Group)
             .aria_label(format!("Parameters of {}", self.known.name))
-            .flex()
-            .flex_col()
-            .gap(px(12.0))
             .pb(px(9.0))
             .child(grid(FIELDS_IN_A_ROW, fields).gap(px(12.0)))
-            .child(div().flex().justify_end().child(self.run.clone()))
     }
 }
 
@@ -207,6 +205,24 @@ fn follow_the_macros(
         cx,
         MacroList::all,
     )
+}
+
+fn search_field(field: &Entity<TextField>, window: &Window, cx: &App) -> impl IntoElement + use<> {
+    let skin = Skin::of(cx);
+    let is_focused = field.focus_handle(cx).is_focused(window);
+
+    div()
+        .flex()
+        .items_center()
+        .gap(px(8.0))
+        .h(px(36.0))
+        .px(px(12.0))
+        .rounded(px(10.0))
+        .border_1()
+        .border_color(if is_focused { skin.accent } else { skin.border })
+        .bg(skin.ground)
+        .child(div().text_color(skin.muted).child(Glyph::new(Icon::Search)))
+        .child(div().flex_1().min_w_0().child(field.clone()))
 }
 
 impl Render for MacrosCard {
@@ -232,7 +248,7 @@ impl Render for MacrosCard {
             .map(|row| {
                 div()
                     .min_w_0()
-                    .when(row.view().read(cx).is_open, Styled::col_span_full)
+                    .when(row.view().read(cx).form.is_open(), Styled::col_span_full)
                     .child(row.show(window))
             });
         let card = cx.entity();
@@ -251,7 +267,7 @@ impl Render for MacrosCard {
 
         Card::new(DashboardCard::Macros.title())
             .when(*self.is_old.get(), |card| card.tool(old_tag(skin)))
-            .children(search.map(|field| Labelled::new(MacroList::SEARCH, &field)))
+            .children(search.map(|field| search_field(&field, window, cx)))
             .child(
                 div()
                     .id("macros")
@@ -264,7 +280,6 @@ impl Render for MacrosCard {
                             .grid()
                             .grid_cols(if self.is_two_abreast { 2 } else { 1 })
                             .gap_x(px(32.0))
-                            .gap_y(px(4.0))
                             .children(rows),
                     ),
             )
@@ -287,20 +302,16 @@ impl Render for MacroRow {
         let skin = Skin::of(cx);
         let name = SharedString::from(self.known.name.clone());
 
-        let run = if self.known.takes_parameters() {
+        let is_open = self.form.is_open();
+        let parameters = self.known.takes_parameters().then(|| {
             let row = cx.entity();
 
-            Button::new("open", "Run…")
-                .spoken(Some(format!("Parameters of {name}").into()))
-                .expanded(self.is_open)
-                .filling(true)
+            Button::icon_only("open", format!("Parameters of {name}"), Icon::Settings)
+                .expanded(is_open)
                 .on_press(move |window, cx| {
                     row.update(cx, |row, cx| row.turn_over(window, cx));
                 })
-                .into_any_element()
-        } else {
-            self.run.clone().into_any_element()
-        };
+        });
         let (desk, edited) = (self.desk.clone(), self.known.name.clone());
         let edit = Button::icon_only(
             "edit",
@@ -340,6 +351,10 @@ impl Render for MacroRow {
             .role(Role::ListItem)
             .aria_label(name)
             .w_full()
+            .min_h(px(52.0))
+            .py(px(7.0))
+            .border_t_1()
+            .border_color(skin.border)
             .flex()
             .flex_col()
             .gap(px(12.0))
@@ -348,11 +363,18 @@ impl Render for MacroRow {
                     .flex()
                     .items_center()
                     .gap(px(12.0))
-                    .min_h(px(44.0))
                     .child(about)
-                    .child(edit)
-                    .child(div().flex_none().w(px(RUN_WIDTH)).child(run)),
+                    .child(
+                        div()
+                            .flex()
+                            .flex_none()
+                            .items_center()
+                            .gap(px(4.0))
+                            .children(parameters)
+                            .child(edit)
+                            .child(div().ml(px(4.0)).w(px(RUN_WIDTH)).child(self.run.clone())),
+                    ),
             )
-            .when(self.is_open, |row| row.child(self.form()))
+            .when(is_open, |row| row.child(self.form()))
     }
 }

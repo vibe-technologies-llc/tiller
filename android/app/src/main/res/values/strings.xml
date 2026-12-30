@@ -60,7 +60,7 @@
     <string name="remove_words">This phone forgets it. Nothing changes at the printer, and it can be added again.</string>
     <string name="rename">Rename</string>
     <string name="run">Run</string>
-    <string name="run_with">Run…</string>
+    <string name="parameters_of_macro">Parameters of %1$s</string>
     <string name="run_macro">Run %1$s</string>
     <string name="save">Save</string>
     <string name="search">Search</string>

@@ -675,6 +675,10 @@ a {
   cursor: pointer;
 }
 
+.macro-deeds .icon-button[aria-expanded="true"]:not(:hover, :active) {
+  background: var(--raised);
+}
+
 .icon-button:hover {
   background: var(--hover);
 }
@@ -2290,7 +2294,7 @@ button.row:hover {
 .macros {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 4px 32px;
+  gap: 0 32px;
 }
 
 @container cards (min-width: 600px) {
@@ -2304,8 +2308,10 @@ button.row:hover {
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 12px;
   align-items: center;
-  min-height: 44px;
   align-content: center;
+  min-height: 52px;
+  padding-block: 7px;
+  border-top: 1px solid var(--border);
 }
 
 .macro:has(> .macro-form) {
@@ -2341,12 +2347,17 @@ button.row:hover {
 
 .macro-deeds {
   display: flex;
-  gap: 8px;
+  gap: 4px;
   align-items: center;
 }
 
+.macro-deeds .icon-button:not(:hover, :active, [aria-expanded="true"]) {
+  color: var(--muted);
+}
+
 .macro-deeds .button {
-  min-width: 96px;
+  min-width: 72px;
+  margin-left: 4px;
 }
 
 .macro-form {
@@ -2356,11 +2367,6 @@ button.row:hover {
   gap: 12px;
   align-items: start;
   padding-bottom: 9px;
-}
-
-.macro-form > .tipped {
-  grid-column: 1 / -1;
-  justify-self: end;
 }
 
 .print-room {
@@ -3225,6 +3231,29 @@ button.row:hover {
   color: var(--muted);
   opacity: 1;
 }
+
+.search-field {
+  position: relative;
+}
+
+.search-field > .glyph {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 12px;
+  width: 16px;
+  height: 16px;
+  margin-block: auto;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.search-field > .search {
+  width: 100%;
+  max-width: none;
+  padding-left: 38px;
+}
+
 .segments {
   display: flex;
   justify-self: start;

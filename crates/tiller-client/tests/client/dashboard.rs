@@ -797,6 +797,15 @@ fn a_macro_is_run_with_what_was_typed_and_an_empty_parameter_is_not_sent() {
     assert!(load.problem(0).unwrap().contains("cannot be put into"));
     assert_eq!(load.problem(1), None);
     assert!(!bench.session.offer(&load.run()).is_offered());
+    assert_eq!(bench.press(&load.run_as_seen()), "LOAD");
+
+    load.turn_over();
+    load.typed(0, "230".to_owned());
+
+    assert_eq!(
+        bench.press(&load.run_as_seen()),
+        "LOAD TEMP=230 NAME=\"red pla\""
+    );
 
     let mut change = MacroForm::of(&all[1]);
 

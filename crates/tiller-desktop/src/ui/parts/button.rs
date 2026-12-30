@@ -199,6 +199,9 @@ impl Button {
             Look::Bare => button
                 .border_color(skin.clear())
                 .text_color(if is_icon { skin.text } else { skin.accent })
+                .when(is_icon && self.is_expanded == Some(true), |button| {
+                    button.bg(skin.raised)
+                })
                 .hover(|button| button.bg(skin.hover))
                 .gives_when_held(skin),
         }

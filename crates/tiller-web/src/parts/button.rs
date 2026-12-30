@@ -104,6 +104,7 @@ pub fn Button(
 pub fn IconButton(
     #[prop(into)] label: Signal<String>,
     #[prop(into)] icon: Signal<Icon>,
+    #[prop(optional, into)] expanded: Signal<Option<bool>>,
     #[prop(optional, into)] refused: Signal<Option<String>>,
     #[prop(into)] on_press: Callback<()>,
 ) -> impl IntoView {
@@ -129,6 +130,7 @@ pub fn IconButton(
                         type="button"
                         class="icon-button"
                         aria-label=label
+                        aria-expanded=move || expanded.get().map(in_words)
                         aria-disabled=move || refused.read().is_some().then_some("true")
                         aria-describedby=move || {
                             refused.read().is_some().then(|| described_by.clone())
