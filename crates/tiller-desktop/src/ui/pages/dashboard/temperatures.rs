@@ -261,12 +261,10 @@ impl Render for TemperaturesCard {
                 .gap_x(px(20.0))
         };
         let has_watched_ones = !watched.is_empty();
-        let most_abreast = if self.is_narrow { 2 } else { 3 };
-
-        let abreast = watched.len().clamp(1, most_abreast);
+        let abreast = readings_abreast(watched.len(), self.is_narrow);
 
         let heaters = group("Heaters", set, if self.is_narrow { 1 } else { 2 }).gap_y(px(12.0));
-        let watched = group("Sensors", watched, u16::try_from(abreast).unwrap_or(1));
+        let watched = group("Sensors", watched, abreast);
 
         let chart = self.chart.clone().cached(
             StyleRefinement::default()
@@ -516,6 +514,14 @@ impl Render for ThermalRow {
     }
 }
 
+fn readings_abreast(count: usize, is_narrow: bool) -> u16 {
+    match (count, is_narrow) {
+        (0 | 1, _) => 1,
+        (2, _) | (_, true) => 2,
+        (_, false) => 3,
+    }
+}
+
 pub fn swatch(line: Option<usize>, skin: Skin) -> impl IntoElement {
     div()
         .flex_none()
@@ -523,4 +529,18 @@ pub fn swatch(line: Option<usize>, skin: Skin) -> impl IntoElement {
         .h(px(4.0))
         .rounded(px(2.0))
         .when_some(line, |mark, colour| mark.bg(skin.line(colour)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::readings_abreast;
+
+    #[test]
+    fn a_reading_alone_has_the_whole_width_and_more_share_it() {
+        let wide = [1, 2, 3, 7].map(|count| readings_abreast(count, false));
+        let narrow = [1, 2, 3, 7].map(|count| readings_abreast(count, true));
+
+        assert_eq!(wide, [1, 2, 3, 3]);
+        assert_eq!(narrow, [1, 2, 2, 2]);
+    }
 }

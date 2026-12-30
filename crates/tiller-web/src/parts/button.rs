@@ -143,3 +143,36 @@ pub fn IconButton(
         />
     }
 }
+
+#[cfg(test)]
+mod tests {
+    const PRESSED: [&str; 8] = [
+        ".button",
+        ".icon-button",
+        ".toggle",
+        ".menu-item",
+        ".nav-link",
+        ".crumb",
+        ".option",
+        ".segment",
+    ];
+
+    #[test]
+    fn what_is_pressed_shows_it_while_it_is_held_down() {
+        let rules = include_str!("../../tiller.css");
+        let fill = rules.find("  background: var(--pressed);").unwrap();
+
+        let selectors = &rules[rules[..fill].rfind('}').unwrap()..fill];
+
+        for control in PRESSED {
+            assert!(
+                selectors
+                    .split([',', '(', ')'])
+                    .any(|name| name.trim() == control),
+                "{control} does not show that it is held down"
+            );
+        }
+
+        assert!(selectors.contains(":active"));
+    }
+}

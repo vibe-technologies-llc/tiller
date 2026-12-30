@@ -188,6 +188,7 @@ installed. `cargo xtask web` compiles it to wasm, writes the bindings and copies
 - **A camera's settings are at `/cameras/UID`.** The page tells the session when it is opened and left, which is what ends a trial. On a narrow
   screen the picture stays at the top while the settings scroll below it.
 - **`Picture` keeps its `<img>` while only the address changes**, so the last picture of a time-lapse stays until the next one is there.
+- **A name of a file or a macro that may wrap goes through `LongName`**, which lets it break behind `_`, `-` and `.`, and inside a word only where that alone is wider than its line.
 - **`follow_the_width` tells a picture its width** (`bed_mesh/room.rs`), through a `ResizeObserver`. The natively run tests get a fixed one.
 - **`Bench` in `bench.rs`** is that bench, for the tests of every page.
 - **The viewer works in slices between frames** (`pages/viewer/desk.rs`, `studio.rs`), since a page has one thread and a worker would need a second
