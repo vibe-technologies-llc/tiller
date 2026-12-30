@@ -34,7 +34,7 @@ use crate::{
             text_field::{TextField, TextFieldEvent},
             tick::tick_box,
         },
-        skin::Skin,
+        skin::{Gives as _, Skin},
     },
 };
 
@@ -464,6 +464,7 @@ impl Browser {
                             .cursor_pointer()
                             .text_color(skin.accent)
                             .hover(|crumb| crumb.bg(skin.hover))
+                            .gives_when_held(skin)
                             .focus_visible(|crumb| crumb.border_color(skin.accent))
                     }
                 })

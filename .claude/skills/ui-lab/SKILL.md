@@ -35,6 +35,6 @@ It draws the page of parts (`/parts`, `--page parts`) card by card, without a pr
   never one a finger could not reach otherwise.
 - **It ends with 1 when there is a fault that was not there when the pictures were kept**, with 2 when it could not run.
 - **A new part** is a card in both showcases, `crates/tiller-web/src/showcase.rs` and `Showcase::cards` in the desktop app, with the same title.
-- **What only shows after a press** is a scene: a line in `SCENES` of `web.mjs` and of `crates/tiller-desktop/src/ui/showcase/lab.rs`, with the same name.
+- **What only shows after a press, or while held down,** is a scene: a line in `SCENES` of `web.mjs` and of `crates/tiller-desktop/src/ui/showcase/lab.rs`, with the same name.
 - Needs `firefox`, `node`, and for the desktop app a Vulkan driver.
 - Whole pages with a printer behind them are for the skills `website` and `desktop`.

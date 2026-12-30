@@ -1,4 +1,7 @@
-use gpui::{App, BoxShadow, Global, Pixels, Rgba, Styled, Window, WindowAppearance, px, rgb};
+use gpui::{
+    App, BoxShadow, Global, Pixels, Rgba, StatefulInteractiveElement, Styled, Window,
+    WindowAppearance, px, rgb,
+};
 use tiller_client::{CodeInk, ConsoleInk, Tone};
 use tiller_theme::{Colour, HEIGHTS, LINES, Theme, Wash};
 
@@ -23,6 +26,8 @@ pub struct Skin {
     pub danger: Rgba,
     pub heat: Rgba,
     lifted: Colour,
+    pressed: Colour,
+    accent_pressed: Colour,
     wash: Wash,
     lines: [Colour; LINES],
 }
@@ -135,6 +140,14 @@ impl Skin {
         paint(self.lifted)
     }
 
+    pub fn pressed(self) -> Rgba {
+        paint(self.pressed)
+    }
+
+    pub fn accent_pressed(self) -> Rgba {
+        paint(self.accent_pressed)
+    }
+
     pub fn wash(self, tint: Colour) -> Rgba {
         paint(self.wash.of(tint))
     }
@@ -172,6 +185,14 @@ pub trait Sheet: Styled + Sized {
 }
 
 impl<S: Styled> Sheet for S {}
+
+pub trait Gives: StatefulInteractiveElement {
+    fn gives_when_held(self, skin: Skin) -> Self {
+        self.active(move |held| held.bg(skin.pressed()).text_color(skin.text))
+    }
+}
+
+impl<E: StatefulInteractiveElement> Gives for E {}
 
 pub fn wear(theme: &Theme, cx: &mut App) {
     let (skin, heights) = (Skin::from(theme), HeightColours::from(theme));
@@ -219,6 +240,8 @@ impl From<&Theme> for Skin {
             danger: paint(palette.danger),
             heat: paint(palette.heat),
             lifted: palette.lifted(),
+            pressed: palette.pressed(),
+            accent_pressed: palette.accent_pressed(),
             wash: Wash::from(palette),
             lines: palette.lines,
         }

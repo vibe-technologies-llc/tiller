@@ -9,7 +9,7 @@ use std::{
 };
 
 use gpui::{
-    BgraImage, Bounds, Context, Entity, IntoElement, Modifiers, Pixels, Point, Render,
+    BgraImage, Bounds, Context, Entity, IntoElement, Modifiers, MouseButton, Pixels, Point, Render,
     TestAppContext, VisualTestContext, Window, div, prelude::*, px, size,
 };
 use gpui_platform::{current_headless_renderer, current_text_system};
@@ -38,17 +38,21 @@ const BYTES_A_PIXEL: usize = 4;
 
 const WIDTHS: [(&str, f32); 2] = [("wide", 520.0), ("phone", 358.0)];
 
-const SCENES: [Scene; 4] = [
+const SCENES: [Scene; 7] = [
     Scene::of("dialog-and-toast", "dialog", "Open a dialog"),
     Scene::of("dialog-and-toast", "refusal", "Refuse something"),
     Scene::of("dialog-and-toast", "news", "Tell some news"),
     Scene::of("choices", "menu", "File"),
+    Scene::holding("buttons", "held", "With an icon"),
+    Scene::holding("buttons", "held-bare", "Bare"),
+    Scene::holding("empty-state", "held-primary", "Upload"),
 ];
 
 struct Scene {
     part: &'static str,
     name: &'static str,
     pressed: &'static str,
+    is_let_go: bool,
 }
 
 struct Stage {
@@ -72,6 +76,14 @@ impl Scene {
             part,
             name,
             pressed,
+            is_let_go: true,
+        }
+    }
+
+    const fn holding(part: &'static str, name: &'static str, held: &'static str) -> Self {
+        Self {
+            is_let_go: false,
+            ..Self::of(part, name, held)
         }
     }
 }
@@ -321,7 +333,12 @@ fn draw_a_scene(folder: &Path, theme: &Theme, width: f32, part: usize, scene: &S
 
     let pressed = bounds_of(scene.pressed, &mut window).center();
 
-    window.simulate_click(pressed, Modifiers::default());
+    if scene.is_let_go {
+        window.simulate_click(pressed, Modifiers::default());
+    } else {
+        window.simulate_mouse_down(pressed, MouseButton::Left, Modifiers::default());
+    }
+
     settle(&mut window);
 
     let whole = window.update(|window, _| Bounds::new(Point::default(), window.viewport_size()));

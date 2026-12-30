@@ -8,7 +8,7 @@ use gpui::{
 use crate::ui::{
     fonts::EvenFigures,
     parts::{reach::Reach, sight::KeepsInSight as _, tooltip::Tooltip},
-    skin::Skin,
+    skin::{Gives as _, Skin},
 };
 
 const WIDTH: f32 = 208.0;
@@ -270,6 +270,7 @@ fn column(option: Stateful<Div>, is_chosen: bool, skin: Skin) -> Stateful<Div> {
         option
             .text_color(skin.muted)
             .hover(|option| option.text_color(skin.text))
+            .gives_when_held(skin)
     }
 }
 
@@ -293,7 +294,9 @@ fn chip(option: Stateful<Div>, is_chosen: bool, is_offered: bool, skin: Skin) ->
             .border_color(skin.border)
             .text_color(skin.muted)
             .when(is_offered, |option| {
-                option.hover(|option| option.bg(skin.hover).text_color(skin.text))
+                option
+                    .hover(|option| option.bg(skin.hover).text_color(skin.text))
+                    .gives_when_held(skin)
             })
     }
 }
@@ -307,6 +310,7 @@ fn segment(segment: Stateful<Div>, is_chosen: bool, skin: Skin) -> Stateful<Div>
         .text_color(if is_chosen { skin.text } else { skin.muted })
         .whitespace_nowrap()
         .hover(|segment| segment.text_color(skin.text))
+        .gives_when_held(skin)
 }
 
 pub fn moved_past(refused: &[usize], key: &str, chosen: usize, count: usize) -> Option<usize> {

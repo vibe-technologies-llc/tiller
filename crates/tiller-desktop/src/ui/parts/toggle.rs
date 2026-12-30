@@ -9,7 +9,7 @@ use crate::ui::{
         reach::Reach,
         sight::KeepsInSight as _,
     },
-    skin::Skin,
+    skin::{Gives as _, Skin},
 };
 
 type OnTurn = Box<dyn Fn(bool, &mut Window, &mut App)>;
@@ -76,7 +76,7 @@ impl RenderOnce for Toggle {
             .gap(px(6.0))
             .h(px(32.0))
             .px(px(12.0))
-            .rounded(px(10.0))
+            .rounded_full()
             .text_size(px(13.0))
             .whitespace_nowrap()
             .cursor_pointer()
@@ -88,6 +88,7 @@ impl RenderOnce for Toggle {
                 }
             })
             .hover(|toggle| toggle.bg(skin.hover))
+            .gives_when_held(skin)
             .focus_visible(|toggle| skin.ring(toggle))
             .on_click(move |_, window, cx| (self.on_turn)(!is_on, window, cx))
             .children(is_on.then(|| Glyph::new(Icon::Check).size(px(16.0)).colour(skin.accent)))

@@ -26,7 +26,10 @@ standing preference.
 - **Shadows are for what floats**: the window, menus, toasts, what is dragged and the place for a drop. The website has `--shadow` for it.
 - **An icon and its word are centred by what is seen.** In Inter `ascent - |descent|` equals `capHeight`, so a capital sits centred in its line box in the desktop app with no lift; icons are drawn centred in their 24×24 box, and `tiller.css` pads button labels below where CSS line boxes need it.
 - **What is selected is lighter, not blue** (`Palette::lifted`, `--lifted`): a segment, a tab, a page in the navigation, whose icon alone takes the accent. On a light panel nothing is lighter, so there it is `hover`: `lifted` is only for a choice in a darker track.
-  In the forced colours of an operating system fills are lost, so `tiller.css` outlines what is selected there.
+- **What is held down is one step past `hover`** (`Palette::pressed`, `--pressed`) with its words in `text`, since neither the accent nor
+  `danger` reads on that step; a primary button darkens or lightens its own fill (`accent_pressed`, `--accent-pressed`). A row with muted
+  words in it has no such state, what is refused neither, and the emergency stop has its own.
+- In the forced colours of an operating system fills are lost, so `tiller.css` outlines what is selected there.
 - **A print's progress is a number, never a bar on the dashboard, in the header or at the foot of a page**, by the owner's ruling. The figure carries the role for a screen reader.
   `Progress` is for transfers, spools and the tiles of All printers.
 - Inter for words and numbers in the desktop app, by the owner's ruling, JetBrains Mono only for code there: the console, the editor, logs, configuration, commits,

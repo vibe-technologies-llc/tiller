@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import { extname, join, normalize } from "node:path";
 
 import { pause, withFirefox } from "../website/firefox.mjs";
-import { beforeTheApp, lookForFaults, nameTheParts, pressTheButton, showThePart } from "./in-page.mjs";
+import { beforeTheApp, lookForFaults, middleOfTheButton, nameTheParts, pressTheButton, showThePart } from "./in-page.mjs";
 
 const A_FIXED_MOMENT = Date.UTC(2026, 0, 1, 12);
 const TALLEST = 4000;
@@ -24,6 +24,9 @@ const SCENES = [
   { part: "dialog-and-toast", name: "refusal", pressed: "Refuse something" },
   { part: "dialog-and-toast", name: "news", pressed: "Tell some news" },
   { part: "choices", name: "menu", pressed: "Menu" },
+  { part: "buttons", name: "held", held: "With an icon" },
+  { part: "buttons", name: "held-bare", held: "Bare" },
+  { part: "empty-state", name: "held-primary", held: "Upload" },
 ];
 const KINDS = {
   ".css": "text/css",
@@ -85,6 +88,17 @@ const captureOne = async (ask, address, look, { folder, has, faults, logged }) =
 
     await writeFile(join(place, `${name}.png`), Buffer.from(data, "base64"));
   };
+  const holdDown = (place) =>
+    ask("input.performActions", {
+      context,
+      actions: [
+        {
+          type: "pointer",
+          id: "mouse",
+          actions: [{ type: "pointerMove", ...place }, { type: "pointerDown", button: 0 }, { type: "pause", duration: 100 }],
+        },
+      ],
+    });
   const open = async (height) => {
     await resize(height);
     await ask("browsingContext.navigate", { context, url: address, wait: "complete" });
@@ -124,11 +138,18 @@ const captureOne = async (ask, address, look, { folder, has, faults, logged }) =
     }
   }
 
-  for (const { part, name, pressed } of SCENES.filter(({ part }) => parts.includes(part))) {
+  for (const { part, name, pressed, held } of SCENES.filter(({ part }) => parts.includes(part))) {
     await open(low);
     await inPage(showThePart, part);
-    await inPage(pressTheButton, part, pressed);
+
+    if (held) {
+      await holdDown(await inPage(middleOfTheButton, part, held));
+    } else {
+      await inPage(pressTheButton, part, pressed);
+    }
+
     await shoot(`${part}--${name}`);
+    await ask("input.releaseActions", { context });
   }
 
   for (const { level, text, source } of logged.splice(0)) {

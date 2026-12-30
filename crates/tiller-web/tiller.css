@@ -685,6 +685,18 @@ a {
   color: var(--muted);
   cursor: default;
 }
+
+:is(.button, .icon-button, .toggle, .menu-item, .nav-link, .crumb):active:not([aria-disabled="true"]),
+:is(.option, .segment):active:not(:has([aria-disabled="true"], :disabled)) {
+  background: var(--pressed);
+  color: var(--text);
+}
+
+.button.primary:active:not([aria-disabled="true"]) {
+  border-color: var(--accent-pressed);
+  background: var(--accent-pressed);
+  color: var(--accent-ink);
+}
 .card {
   min-width: 0;
   border: 1px solid transparent;
@@ -4866,7 +4878,7 @@ button.row:hover {
   min-height: 32px;
   padding: 0 12px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 999px;
   background: var(--raised);
   color: var(--muted);
   font-size: 13px;

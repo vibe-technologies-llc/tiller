@@ -244,5 +244,5 @@ pub fn small_button(id: &'static str, label: String, skin: Skin) -> Stateful<Div
         .size(px(DEEDS))
         .rounded(px(10.0))
         .cursor_pointer()
-        .hover(move |button| button.bg(skin.border))
+        .hover(move |button| button.bg(skin.pressed()))
 }

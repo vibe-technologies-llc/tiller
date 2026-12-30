@@ -536,7 +536,7 @@ impl FileList {
             .justify_center()
             .size(px(DEEDS))
             .rounded(px(10.0))
-            .hover(|button| button.bg(Skin::of(cx).border))
+            .hover(|button| button.bg(Skin::of(cx).pressed()))
             .on_click(cx.listener(move |list, event: &ClickEvent, window, cx| {
                 cx.stop_propagation();
                 list.open_the_menu(&path, event.position(), window, cx);

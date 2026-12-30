@@ -57,6 +57,18 @@ export const showThePart = async (part) => {
   await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
 };
 
+export const middleOfTheButton = (part, words) => {
+  const button = [...document.querySelectorAll(`[data-lab="${part}"] button`)].find(
+    (button) => button.textContent.trim() === words,
+  );
+
+  if (!button) throw new Error(`${part} has no button ${words}`);
+
+  const edge = button.getBoundingClientRect();
+
+  return { x: Math.round(edge.x + edge.width / 2), y: Math.round(edge.y + edge.height / 2) };
+};
+
 export const pressTheButton = async (part, words) => {
   const button = [...document.querySelectorAll(`[data-lab="${part}"] button`)].find(
     (button) => button.textContent.trim() === words,

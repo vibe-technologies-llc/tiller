@@ -13,7 +13,7 @@ use crate::ui::{
         sight::{KeepsInSight as _, stays_where_it_is},
     },
     pressed::spend_the_key_down,
-    skin::Skin,
+    skin::{Gives as _, Skin},
 };
 
 const NARROWEST: f32 = 220.0;
@@ -275,6 +275,7 @@ impl Menu {
                     })
                     .when(is_reached, |row| row.bg(skin.hover))
                     .hover(|row| row.bg(skin.hover))
+                    .when(is_offered, |row| row.gives_when_held(skin))
                     .on_click(cx.listener(move |menu, _, window, cx| {
                         menu.choose(index, window, cx);
                     }))
@@ -384,6 +385,7 @@ impl Render for Menu {
             .rounded(px(10.0))
             .cursor_pointer()
             .hover(|trigger| trigger.bg(skin.hover))
+            .gives_when_held(skin)
             .focus_visible(|trigger| skin.ring(trigger))
             .when(self.trigger == Trigger::Button, |trigger| {
                 trigger

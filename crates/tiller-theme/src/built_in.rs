@@ -504,4 +504,25 @@ mod tests {
             assert!(css.contains("--shadow:0 10px 15px -3px"));
         }
     }
+
+    #[test]
+    fn what_is_held_down_differs_from_what_is_pointed_at_and_reads() {
+        for built_in in BUILT_IN {
+            let palette = built_in.theme().palette;
+            let css = built_in.theme().css_variables();
+
+            let (pressed, accent) = (palette.pressed(), palette.accent_pressed());
+
+            for (held, resting, ink) in [
+                (pressed, palette.hover, palette.text),
+                (accent, palette.accent, palette.accent_ink),
+            ] {
+                assert!(held.contrast(resting) >= 1.15, "{}", built_in.name);
+                assert!(ink.contrast(held) >= 4.5, "{}", built_in.name);
+            }
+
+            assert!(css.contains(&format!("--pressed:{pressed};")));
+            assert!(css.contains(&format!("--accent-pressed:{accent};")));
+        }
+    }
 }

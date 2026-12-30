@@ -9,6 +9,7 @@ pub const HEIGHTS: usize = 17;
 
 const HIGHEST: usize = HEIGHTS - 1;
 const LEVEL: usize = HIGHEST / 2;
+const PRESSED: f64 = 0.1;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -133,6 +134,8 @@ impl Theme {
 
         let _ = write!(css, "--height-ink:{};", self.palette.height_ink());
         let _ = write!(css, "--lifted:{};", self.palette.lifted());
+        let _ = write!(css, "--pressed:{};", self.palette.pressed());
+        let _ = write!(css, "--accent-pressed:{};", self.palette.accent_pressed());
         let _ = write!(css, "--shadow:{};", Self::SHADOW);
 
         css
@@ -218,6 +221,16 @@ impl Palette {
         } else {
             self.hover
         }
+    }
+
+    #[must_use]
+    pub fn pressed(&self) -> Colour {
+        self.hover.towards(self.text, PRESSED)
+    }
+
+    #[must_use]
+    pub fn accent_pressed(&self) -> Colour {
+        self.accent.towards(self.accent_ink, PRESSED)
     }
 
     #[must_use]

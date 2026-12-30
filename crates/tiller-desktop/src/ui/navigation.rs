@@ -19,7 +19,7 @@ use crate::{
             scroll::Scrollbar,
             sight::{KeepsInSight as _, ScrollsToTheFocus, a_stop},
         },
-        skin::Skin,
+        skin::{Gives as _, Skin},
     },
 };
 
@@ -259,6 +259,7 @@ impl Navigation {
             })
             .when(!is_shown, |link| {
                 link.hover(|link| link.bg(skin.raised).text_color(skin.text))
+                    .gives_when_held(skin)
             })
             .focus_visible(|link| link.border_color(skin.accent))
             .border_2()

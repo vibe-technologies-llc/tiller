@@ -12,7 +12,7 @@ use crate::ui::{
         sight::KeepsInSight as _,
         tooltip::{Tooltip, below_the_header},
     },
-    skin::Skin,
+    skin::{Gives as _, Skin},
 };
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -174,25 +174,33 @@ impl Button {
                 .bg(skin.raised)
                 .border_color(skin.clear())
                 .text_color(skin.text)
-                .hover(|button| button.bg(skin.hover)),
+                .hover(|button| button.bg(skin.hover))
+                .gives_when_held(skin),
 
             Look::Primary => button
                 .bg(skin.accent)
                 .border_color(skin.accent)
                 .text_color(skin.accent_ink)
                 .font_weight(gpui::FontWeight::SEMIBOLD)
-                .hover(|button| button.border_color(skin.text)),
+                .hover(|button| button.border_color(skin.text))
+                .active(|button| {
+                    button
+                        .bg(skin.accent_pressed())
+                        .border_color(skin.accent_pressed())
+                }),
 
             Look::Danger => button
                 .bg(skin.raised)
                 .border_color(skin.clear())
                 .text_color(skin.danger)
-                .hover(|button| button.bg(skin.hover)),
+                .hover(|button| button.bg(skin.hover))
+                .gives_when_held(skin),
 
             Look::Bare => button
                 .border_color(skin.clear())
                 .text_color(if is_icon { skin.text } else { skin.accent })
-                .hover(|button| button.bg(skin.hover)),
+                .hover(|button| button.bg(skin.hover))
+                .gives_when_held(skin),
         }
     }
 }
