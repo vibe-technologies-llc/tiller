@@ -105,6 +105,11 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
   installs it over plain `http://` or makes a shortcut that keeps its bar; whether an iPhone's status bar stays readable with a theme unlike the
   phone's own light or dark; and whether the stop and the bottom bar clear the notch and the home bar both ways up. **Done when**, with the owner present, an
   iPhone and an Android phone open it from the home screen without a browser bar, at home and behind Cloudflare Access, and `web.md` says what was seen.
+- **[S] Small gaps in the look of both apps.** On a phone the website's queue cuts the time a print is done at "tomorrow", "13.80 / m" can leave its unit alone on a line, and in a check's findings "Line 2" and its note break apart.
+  In the desktop app the weight stands tight against the mark of the last print in Files, and the card of the logs keeps a double gap. **Done when** each is mended and seen in pictures of before and after.
+- **[S] A held button in Safari on an iPhone.** What is held down is shown through `:active`, which Safari may only do where the page listens for touches. **Done when**, with the owner present, a button held on an iPhone shows it.
+- **[S] [decision] Three things the website and the desktop app show differently.** Page titles are 22 px on the website and about 26 to 28 in the desktop app, the tab in Files says "Timelapse" where the page says "Time-lapse", and "All lights" is
+  an underlined link on the website and a plain button in the desktop app. Recommended: the website's size, "Time-lapse", and the plain button in both. **Done when** the owner has ruled and both apps follow.
 
 ## The phone apps
 
