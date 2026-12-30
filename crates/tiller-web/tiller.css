@@ -3258,13 +3258,6 @@ button.row:hover {
   min-height: 21px;
   color: var(--muted);
 }
-.prints {
-  overflow: clip;
-  border: 1px solid transparent;
-  border-radius: 16px;
-  background: var(--panel);
-}
-
 .prints-head,
 .past-print {
   display: grid;
@@ -3363,28 +3356,39 @@ button.row:hover {
 }
 
 .prints[data-narrow] .past-print {
-  grid-template-columns: 56px auto auto minmax(0, 1fr);
-  grid-template-rows: auto auto auto;
+  position: relative;
+  display: block;
   align-content: center;
-  column-gap: 10px;
-  padding: 0 12px;
+  overflow: hidden;
+  padding: 0 12px 0 78px;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
+
 .prints[data-narrow] .past-picture {
-  grid-row: 1 / 4;
+  position: absolute;
+  top: calc(50% - 28px);
+  left: 12px;
   width: 56px;
   height: 56px;
 }
 
 .prints[data-narrow] .past-name {
-  grid-column: 2 / 5;
+  color: var(--text);
 }
 
 .prints[data-narrow] .past-folder {
   display: none;
 }
 
-.prints[data-narrow] .past-when {
-  grid-column: 3 / 5;
+.prints[data-narrow] :is(.past-when, .past-length, .past-weight):not(:empty)::before {
+  content: " · ";
+}
+
+.prints[data-narrow] .past-long::before {
+  content: "\a";
+  white-space: pre;
 }
 
 .prints[data-narrow] .past-print[data-under-way] :is(.past-long, .past-length, .past-weight) {
@@ -3392,9 +3396,7 @@ button.row:hover {
 }
 
 .prints[data-narrow] :is(.past-long, .past-length, .past-weight) {
-  color: var(--muted);
   font-size: 12px;
-  text-align: left;
 }
 
 .bar-chart {
@@ -4513,7 +4515,7 @@ button.row:hover {
 
 .queue-table .files-heads,
 .queue-table .file {
-  grid-template-columns: 24px 52px minmax(0, 1fr) 108px 112px 88px 104px 36px;
+  grid-template-columns: 24px 52px minmax(0, 1fr) 108px 112px 88px 124px 36px;
   padding: 0 8px;
 }
 
@@ -4607,7 +4609,7 @@ button.row:hover {
 @container (max-width: 860px) {
   .queue-table .files-heads,
   .queue-table .file {
-    grid-template-columns: 24px 40px minmax(0, 1fr) 108px 112px 104px 36px;
+    grid-template-columns: 24px 40px minmax(0, 1fr) 108px 112px 124px 36px;
   }
 
   .queue-table .queue-filament {

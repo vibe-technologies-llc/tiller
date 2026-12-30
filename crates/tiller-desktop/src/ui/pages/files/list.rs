@@ -563,7 +563,7 @@ impl FileList {
                         .flex()
                         .gap(px(4.0))
                         .cursor_pointer()
-                        .when(is_current, |heading| heading.text_color(skin.accent))
+                        .when(is_current, |heading| heading.text_color(skin.text))
                         .hover(|heading| heading.text_color(skin.text))
                         .on_click(cx.listener(move |_, _, _, cx| {
                             cx.emit(ListEvent::Sorted(by));
