@@ -217,7 +217,8 @@ Every page is built this way.
 # The window
 
 - **The emergency stop is outside every dialog.** Its button is in the header, which no backdrop covers: the one there is begins at
-  `Header::HEIGHT`, over the whole width, so the printer's menu (`PrinterFace`) stays in reach too. The button says "Stop" alone, by the owner's ruling, with the key in its
+  `Header::HEIGHT`, over the whole width, so the printer's menu (`PrinterFace`) stays in reach too. Above the sidebar that menu is
+  dimmed like the page (`Shell::dimmed_face`), by a layer that takes no press. The button says "Stop" alone, by the owner's ruling, with the key in its
   tooltip; with several printers it names the one it stops (`safety.md`). Shift+Esc is caught at the window's root in the capture phase, before any field, whatever has the focus.
 - **A held key is known by `KeyDownEvent::is_held` alone.** Nothing of ours remembers that the key is down: a release that
   was never heard would then swallow a real press. A stop too many is the right mistake. A key binding cannot tell a

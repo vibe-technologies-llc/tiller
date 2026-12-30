@@ -885,6 +885,19 @@ impl Shell {
         )
     }
 
+    fn dimmed_face(&self, skin: Skin, window: &Window, cx: &App) -> Option<Div> {
+        self.overlays.read(cx).is_open().then(|| {
+            div()
+                .absolute()
+                .top_0()
+                .left_0()
+                .w(px(Navigation::width(window)))
+                .h(px(Header::HEIGHT))
+                .rounded_tl(corners(window).top_left)
+                .bg(skin.backdrop())
+        })
+    }
+
     fn around(
         &self,
         page: &Entity<PageArea>,
@@ -929,6 +942,7 @@ impl Shell {
                     .child(main),
             )
             .children(bar)
+            .children(self.dimmed_face(skin, window, cx))
             .children(self.dialog(skin, window, cx))
             .into_any_element()
     }
