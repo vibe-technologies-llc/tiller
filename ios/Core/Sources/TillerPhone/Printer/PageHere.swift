@@ -37,4 +37,8 @@ public enum PageHere: String, CaseIterable, Sendable {
     public var title: String {
         Self.titles.first { $0.page == self }?.title ?? rawValue
     }
+
+    public func showsByHandBar(isActive: Bool, isAtThePrinters: Bool, isAskingToSignIn: Bool) -> Bool {
+        isActive && !isAtThePrinters && !isAskingToSignIn && self != .bedMesh
+    }
 }

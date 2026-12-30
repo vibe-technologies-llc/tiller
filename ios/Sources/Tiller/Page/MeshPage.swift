@@ -10,6 +10,10 @@ struct MeshPage: View {
 
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                if let byHand = line.showing.byHand {
+                    ByHandPanel(byHand: byHand, presses: line.presses)
+                }
+
                 if let blank = mesh.blank {
                     Empty(glyph: .bedMesh, title: blank.title, words: blank.words)
                 }

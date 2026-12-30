@@ -30,10 +30,22 @@ struct AtThePrinter: View {
                     Banner(line: line, mostHeight: room.size.height * 0.4)
 
                     PageAndNavigation(isNavigationBeside: isWide) {
-                        PageWithNotices(areNoticesAbove: isTyping || (!isAtThePrinters && page == .console)) {
-                            pageNow(isWide: isWide)
-                                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            Notices(line: line, isCramped: room.size.height < Self.cramped)
+                        VStack(spacing: 0) {
+                            if let byHand = line.showing.byHand,
+                                page.showsByHandBar(
+                                    isActive: true,
+                                    isAtThePrinters: isAtThePrinters,
+                                    isAskingToSignIn: line.showing.signIn.isAsked
+                                )
+                            {
+                                ByHandBar(byHand: byHand) { page = .bedMesh }
+                            }
+
+                            PageWithNotices(areNoticesAbove: isTyping || (!isAtThePrinters && page == .console)) {
+                                pageNow(isWide: isWide)
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                Notices(line: line, isCramped: room.size.height < Self.cramped)
+                            }
                         }
 
                         if !isAtThePrinters && (isWide || !isTyping) {

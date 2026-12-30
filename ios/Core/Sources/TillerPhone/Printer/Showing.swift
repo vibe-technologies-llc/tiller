@@ -11,7 +11,7 @@ public final class Showing {
     private static let printsAtATime: UInt32 = 60
     private static let allRowsOfAMesh = UInt32.max
     private static let filmsAtATime: UInt32 = 12
-    private static let changedByAPress: [PrinterArea] = [.print, .temperatures, .movement, .outputs, .notices]
+    private static let changedByAPress: [PrinterArea] = [.print, .byHand, .temperatures, .movement, .outputs, .notices]
     private static let followedByForms: Set<PrinterArea> = [
         .standing, .settings, .receivers, .users, .history, .spools, .notices,
     ]
@@ -33,6 +33,7 @@ public final class Showing {
     public private(set) var cameras: ShownCameras
     public private(set) var machine: ShownMachine
     public private(set) var mesh: ShownMesh
+    public private(set) var byHand: ShownByHand?
     public private(set) var timelapse: ShownTimelapse
     public private(set) var lights: ShownLights
     public private(set) var pages: [ShownPage]
@@ -74,6 +75,7 @@ public final class Showing {
         cameras = printer.cameras()
         machine = printer.machine()
         mesh = printer.bedMesh(firstRow: 0, rows: Self.allRowsOfAMesh)
+        byHand = printer.byHand()
         timelapse = printer.timelapse()
         lights = printer.lights(width: Self.widthOfAStrip)
         pages = printer.pages()
@@ -165,6 +167,7 @@ public final class Showing {
         case .lights: lights = printer.lights(width: Self.widthOfAStrip)
         case .pages: pages = printer.pages()
         case .bedMesh: mesh = printer.bedMesh(firstRow: 0, rows: Self.allRowsOfAMesh)
+        case .byHand: byHand = printer.byHand()
         case .temperatureCurves: curvesDrawnAnew += 1
         case .spools:
             spool = printer.spoolCard()
@@ -174,7 +177,7 @@ public final class Showing {
 
         case .users: users = printer.users()
 
-        case .likeness, .credential, .pass, .questions, .viewer, .picture, .byHand:
+        case .likeness, .credential, .pass, .questions, .viewer, .picture:
             break
         }
     }

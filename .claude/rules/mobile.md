@@ -465,6 +465,10 @@ On a Mac `build.sh` takes the SDK and the tools from Xcode, for the release; `pa
   the place of the pages.
 - **The bar holds `Page::MOST_USED`, and "More" opens a sheet below the header with the other pages** (`PageHere.isInTheBar`). Such a page
   has a back control inside it, not in the header, to the last page of the bar that was open.
+- **Manual Z probing (`ByHandPanel`, `ByHandBar`)** stands as the first card on the bed mesh page and as a bar above the page,
+  below the header, on every other page except Bed mesh, Printers and the login (`PageHere.showsByHandBar`); pressing the bar
+  opens the bed mesh page while the stop stays above all. Step and halfway buttons wrap in `Flow`, keep stable `ForEach` ids
+  (`\.button.label`) so VoiceOver focus stays put while heights change, and carry `spoken` as their accessibility label.
 - **`Hands` and `Line` share the work out as on Android**: a thread for the stop, one for presses, one for connecting. `Hand` is a thread of its own and no task, since
   the boundary blocks and Swift's pool must not. `disconnect` waits until a pressed stop was handed over.
 - **The last reference to a connection is let go by `LetGoOn`** on the connecting thread, since that ends its threads and waits for them.
