@@ -199,7 +199,10 @@ impl Render for Picker {
                     .keeps_in_sight(&stop)
                     .focus_visible(|row| skin.ring(row))
                     .when(is_refused, |row| row.aria_disabled(true))
-                    .when(!is_refused, Styled::cursor_pointer)
+                    .when(!is_refused, |row| {
+                        row.cursor_pointer()
+                            .when(!choice.is_active, |row| row.hover(|row| row.bg(skin.hover)))
+                    })
                     .on_click(move |_, window, cx| {
                         picker.update(cx, |picker, cx| picker.choose(&pressed, window, cx));
                     })
@@ -322,12 +325,7 @@ pub fn spool_row(id: ElementId, choice: &SpoolChoice, skin: Skin) -> Stateful<Di
         .px(px(10.0))
         .py(px(6.0))
         .rounded(px(10.0))
-        .border_1()
-        .border_color(if choice.is_active {
-            skin.accent
-        } else {
-            skin.border
-        })
+        .when(choice.is_active, |row| row.bg(skin.hover))
         .child(face)
         .children(choice.is_active.then(|| {
             div()

@@ -2716,15 +2716,13 @@ button.row:hover {
   font: inherit;
   text-align: left;
   cursor: pointer;
-  border-color: var(--border);
 }
 
 .spool-choice:hover {
   background: var(--hover);
 }
 .spool-choice[aria-current="true"] {
-  border-color: var(--accent);
-  background: var(--raised);
+  background: var(--hover);
 }
 
 .spool-choice[aria-disabled="true"] {
@@ -7580,6 +7578,7 @@ button.link {
   :is(.option, .segment):has(:checked),
   .nav-link[aria-current],
   .toggle[aria-pressed="true"],
+  .spool-choice[aria-current="true"],
   .row[aria-current],
   .file[aria-selected="true"] {
     outline: 2px solid var(--accent);
