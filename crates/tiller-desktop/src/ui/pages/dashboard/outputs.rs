@@ -147,14 +147,7 @@ impl OutputRow {
             .items_center()
             .min_h(px(36.0))
             .gap(px(12.0))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .text_size(px(13.0))
-                    .text_color(skin.muted)
-                    .child(self.output.name.clone()),
-            )
+            .child(div().flex_1().min_w_0().child(self.output.name.clone()))
             .children(shown.turns.clone().map(|turns| {
                 figures()
                     .text_size(px(12.0))
@@ -182,7 +175,9 @@ impl Handle {
                     })
                 };
 
-                Self::Slider(cx.new(|cx| Slider::new(name, scale.lowest, scale, unit, release, cx)))
+                Self::Slider(cx.new(|cx| {
+                    Slider::new(name, scale.lowest, scale, unit, release, cx).named_as_a_thing()
+                }))
             }
 
             Knob::Switched => {

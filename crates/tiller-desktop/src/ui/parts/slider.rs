@@ -39,6 +39,7 @@ pub struct Slider {
     refused: Option<SharedString>,
     said_above: Option<SharedString>,
     has_a_head: bool,
+    is_named_as_a_thing: bool,
     is_in_one_line: bool,
     grip: Grip,
     on_drag: Option<OnDrag>,
@@ -76,6 +77,7 @@ impl Slider {
             refused: None,
             said_above: None,
             has_a_head: true,
+            is_named_as_a_thing: false,
             is_in_one_line: false,
             grip: Grip::new(on_release, cx),
             on_drag: None,
@@ -95,6 +97,13 @@ impl Slider {
     pub fn without_a_head(self) -> Self {
         Self {
             has_a_head: false,
+            ..self
+        }
+    }
+
+    pub fn named_as_a_thing(self) -> Self {
+        Self {
+            is_named_as_a_thing: true,
             ..self
         }
     }
@@ -306,8 +315,9 @@ impl Slider {
             .id("name")
             .min_w_0()
             .truncate()
-            .text_size(px(13.0))
-            .text_color(skin.muted)
+            .when(!self.is_named_as_a_thing, |name| {
+                name.text_size(px(13.0)).text_color(skin.muted)
+            })
             .tooltip(Tooltip::build(self.label.clone(), None))
             .child(self.label.clone())
     }

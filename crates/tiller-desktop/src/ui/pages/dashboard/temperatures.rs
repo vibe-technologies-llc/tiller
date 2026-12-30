@@ -27,8 +27,9 @@ use crate::{
 };
 
 const SETTABLE: f32 = 66.0;
-const WATCHED_ROW: f32 = 28.0;
+const WATCHED_ROW: f32 = 36.0;
 const TARGET: f32 = 104.0;
+const LEAST_TARGET: f32 = 97.0;
 const NARROW: f32 = 480.0;
 const PROBLEM: f32 = 24.0;
 const GAP: f32 = 12.0;
@@ -257,18 +258,26 @@ impl Render for TemperaturesCard {
                 .id(label)
                 .role(Role::List)
                 .aria_label(label)
-                .gap_x(px(32.0))
-                .gap_y(px(12.0))
+                .gap_x(px(20.0))
         };
         let has_watched_ones = !watched.is_empty();
+        let most_abreast = if self.is_narrow { 2 } else { 3 };
 
-        let heaters = group("Heaters", set, if self.is_narrow { 1 } else { 2 });
-        let watched = group("Sensors", watched, if self.is_narrow { 2 } else { 3 });
+        let abreast = watched.len().clamp(1, most_abreast);
+
+        let heaters = group("Heaters", set, if self.is_narrow { 1 } else { 2 }).gap_y(px(12.0));
+        let watched = group("Sensors", watched, u16::try_from(abreast).unwrap_or(1));
 
         let chart = self.chart.clone().cached(
             StyleRefinement::default()
                 .w_full()
                 .h(px(chart::WHOLE_HEIGHT)),
+        );
+        let has_others = !self.sensors.read(cx).is_empty();
+        let others = self.sensors.clone().cached(
+            StyleRefinement::default()
+                .w_full()
+                .h(self.sensors.read(cx).height()),
         );
         let filaments = self.filaments.iter().map(|row| {
             row.clone()
@@ -286,14 +295,13 @@ impl Render for TemperaturesCard {
                 )
                 .children(self.shown_presets())
                 .child(chart)
-                .when(has_watched_ones, |card| card.child(watched))
-                .when(!self.sensors.read(cx).is_empty(), |card| {
+                .when(has_watched_ones || has_others, |card| {
                     card.child(
-                        self.sensors.clone().cached(
-                            StyleRefinement::default()
-                                .w_full()
-                                .h(self.sensors.read(cx).height()),
-                        ),
+                        div()
+                            .flex()
+                            .flex_col()
+                            .when(has_watched_ones, |readings| readings.child(watched))
+                            .when(has_others, |readings| readings.child(others)),
                     )
                 })
             })
@@ -431,6 +439,7 @@ impl Render for ThermalRow {
             (false, true) => skin.heat,
             (false, false) => skin.text,
         };
+        let is_settable = self.setting.is_some();
         let row = div()
             .id("thermal")
             .role(Role::ListItem)
@@ -449,15 +458,17 @@ impl Render for ThermalRow {
                     .min_w_0()
                     .truncate()
                     .tooltip(Tooltip::build(name.clone(), None))
-                    .text_size(px(13.0))
-                    .text_color(skin.muted)
+                    .when(is_settable, |name| {
+                        name.text_size(px(13.0)).text_color(skin.muted)
+                    })
+                    .when(shown.is_old, |name| name.text_color(skin.muted))
                     .child(name.clone()),
             );
+
         let temperature = div()
-            .flex_none()
             .even_figures()
             .whitespace_nowrap()
-            .font_weight(FontWeight::SEMIBOLD)
+            .when(is_settable, |now| now.font_weight(FontWeight::SEMIBOLD))
             .text_color(ink)
             .child(shown.temperature.clone());
 
@@ -465,7 +476,9 @@ impl Render for ThermalRow {
             return row
                 .flex()
                 .items_center()
-                .child(named.flex_1().min_w_0().child(temperature));
+                .border_t_1()
+                .border_color(skin.border)
+                .child(named.flex_1().min_w_0().child(temperature.flex_none()));
         };
 
         row.flex()
@@ -486,11 +499,18 @@ impl Render for ThermalRow {
                     .gap(px(4.0))
                     .child(
                         temperature
-                            .flex_1()
-                            .text_size(px(26.0))
+                            .flex_grow(1.0)
+                            .flex_shrink_0()
+                            .text_size(px(24.0))
                             .line_height(px(36.0)),
                     )
-                    .child(div().flex_none().w(px(TARGET)).child(field.clone()))
+                    .child(
+                        div()
+                            .flex_shrink(1.0)
+                            .min_w(px(LEAST_TARGET))
+                            .w(px(TARGET))
+                            .child(field.clone()),
+                    )
                     .child(off.clone()),
             )
     }

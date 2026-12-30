@@ -240,7 +240,7 @@ impl Render for TargetField {
                             .flex_none()
                             .whitespace_nowrap()
                             .min_w(px(22.0))
-                            .pl(px(6.0))
+                            .pl(px(4.0))
                             .text_color(unit)
                             .when(!is_off, |unit| unit.child(self.degrees.sign())),
                     )

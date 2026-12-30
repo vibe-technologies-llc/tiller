@@ -26,6 +26,7 @@ use crate::{
 const FIELDS_IN_A_ROW: u16 = 3;
 const TWO_ABREAST_FROM: f32 = 560.0;
 const RUN: &str = "Run";
+const RUN_WIDTH: f32 = 96.0;
 
 pub struct MacrosCard {
     controls: Controls,
@@ -105,8 +106,14 @@ impl MacroRow {
 
         Self {
             run: cx.new(|cx| {
-                ActionButton::new(controls.clone(), form.run(), look, cx)
-                    .named(RUN, format!("{RUN} {}", known.name))
+                let run = ActionButton::new(controls.clone(), form.run(), look, cx)
+                    .named(RUN, format!("{RUN} {}", known.name));
+
+                if known.takes_parameters() {
+                    run
+                } else {
+                    run.filling()
+                }
             }),
             known,
             desk,
@@ -286,6 +293,7 @@ impl Render for MacroRow {
             Button::new("open", "Run…")
                 .spoken(Some(format!("Parameters of {name}").into()))
                 .expanded(self.is_open)
+                .filling(true)
                 .on_press(move |window, cx| {
                     row.update(cx, |row, cx| row.turn_over(window, cx));
                 })
@@ -318,7 +326,8 @@ impl Render for MacroRow {
             )
             .children(self.known.description.clone().map(|words| {
                 div()
-                    .truncate()
+                    .line_clamp(2)
+                    .text_ellipsis()
                     .text_size(px(13.0))
                     .line_height(px(18.0))
                     .text_color(skin.muted)
@@ -342,7 +351,7 @@ impl Render for MacroRow {
                     .min_h(px(44.0))
                     .child(about)
                     .child(edit)
-                    .child(div().flex_none().child(run)),
+                    .child(div().flex_none().w(px(RUN_WIDTH)).child(run)),
             )
             .when(self.is_open, |row| row.child(self.form()))
     }

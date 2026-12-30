@@ -2197,9 +2197,18 @@ button.row:hover {
 .output-name {
   flex: 1;
   min-width: 0;
-  color: var(--muted);
-  font-size: 13px;
   overflow-wrap: anywhere;
+}
+
+.outputs .slider-head > label {
+  color: var(--text);
+  font-size: 14px;
+}
+
+.outputs > li {
+  display: grid;
+  align-content: center;
+  min-height: 36px;
 }
 
 :is(.outputs, .lamp)[data-old] .number {
@@ -2297,16 +2306,17 @@ button.row:hover {
 }
 
 .macro-words {
+  display: -webkit-box;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   color: var(--muted);
   font-size: 13px;
 }
 
 @container cards (max-width: 399px) {
   .macro-words {
-    white-space: normal;
+    display: block;
   }
 }
 
@@ -2314,6 +2324,10 @@ button.row:hover {
   display: flex;
   gap: 8px;
   align-items: center;
+}
+
+.macro-deeds .button {
+  min-width: 96px;
 }
 
 .macro-form {
@@ -2739,16 +2753,28 @@ button.row:hover {
 
 .watched {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px 32px;
+  gap: 0 32px;
+}
+
+.watched > .thermal {
+  min-height: 36px;
+  border-top: 1px solid var(--border);
+}
+
+.watched .thermal-now {
+  font-weight: 400;
+}
+
+.watched + .sensors {
+  margin-top: -16px;
 }
 
 .thermal {
   display: grid;
   grid-template-columns: 12px minmax(0, 1fr) auto;
   align-items: center;
-  column-gap: 8px;
+  column-gap: 12px;
   min-width: 0;
-  min-height: 28px;
 }
 
 .thermal[data-settable] {
@@ -2767,6 +2793,7 @@ button.row:hover {
 
 .thermal[data-settable] > .thermal-name {
   grid-area: name;
+  padding-left: 8px;
   color: var(--muted);
   font-size: 13px;
 }
@@ -2798,14 +2825,17 @@ button.row:hover {
 @container cards (min-width: 580px) {
   .heaters {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 16px;
   }
 }
 
 @container cards (min-width: 520px) {
-  .watched {
+  .watched:has(> :nth-child(3)) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+}
+
+.watched:has(> :only-child) {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 @container cards (max-width: 319px) {
