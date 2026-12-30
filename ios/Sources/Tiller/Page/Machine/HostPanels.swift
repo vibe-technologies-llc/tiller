@@ -184,7 +184,7 @@ struct CanPanel: View {
         if !buses.isEmpty {
             Panel(title: "CAN bus") {
                 ForEach(buses, id: \.interface) { bus in
-                    Text(bus.interface).font(.figures)
+                    Text(bus.interface).font(.strongWords)
                     Quiet(bus.words)
                     DeviceRows(rows: bus.boards ?? [])
                     Deeds(buttons: [bus.look], presses: presses)
@@ -204,7 +204,7 @@ private struct DeviceRows: View {
                 Quiet(rows[index].words)
 
                 if let path = rows[index].path {
-                    Text(path).font(.smallFigures).textSelection(.enabled)
+                    Text(path).font(.smallCode).textSelection(.enabled)
                 }
             }
             .accessibilityElement(children: .combine)

@@ -31,8 +31,9 @@ struct ConsolePage: View {
 
                 CommandLine(line: line, refused: console.refused, isCramped: isCramped, isInTheLine: isInTheLine)
             }
-            .padding(.horizontal, isCramped ? 4 : 12)
-            .padding(.vertical, hasRoomForLines ? (isCramped ? 4 : 12) : 0)
+            .padding(.horizontal, isCramped ? 4 : 16)
+            .padding(.top, hasRoomForLines ? 4 : 0)
+            .padding(.bottom, hasRoomForLines ? (isCramped ? 4 : 12) : 0)
         }
         .sheetBelowTheHeader(console.filtersTitle, isShown: isFiltering, onDismiss: { isFiltering = false }) {
             FilterSwitches(line: line, filters: console.filters)
@@ -87,8 +88,6 @@ private struct LinesPanel: View {
     @Environment(\.paint) private var paint
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 8)
-
         ZStack {
             paint.panel
 
@@ -98,8 +97,7 @@ private struct LinesPanel: View {
                 ConsoleLines(lines: console.lines)
             }
         }
-        .clipShape(shape)
-        .overlay { shape.strokeBorder(paint.border) }
+        .clipShape(.card)
     }
 }
 
@@ -155,7 +153,7 @@ private struct LineOfTheConsole: View {
             Text(line.time).foregroundStyle(paint.muted)
             Text(mark + line.text).foregroundStyle(paint.of(line.ink))
         }
-        .font(.smallFigures)
+        .font(.smallCode)
         .accessibilityElement(children: .combine)
     }
 
@@ -208,14 +206,12 @@ private struct Suggestion: View {
     @Environment(\.paint) private var paint
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 6)
-
         Button(action: onTake) {
             VStack(alignment: .leading, spacing: 0) {
                 (Text(completion.before)
                     + Text(completion.found).bold().foregroundColor(paint.accent)
                     + Text(completion.after))
-                    .font(.figures)
+                    .font(.code)
 
                 if hasWords && !completion.words.isEmpty {
                     Text(completion.words).font(.quiet).foregroundStyle(paint.muted)
@@ -225,9 +221,9 @@ private struct Suggestion: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 4)
             .frame(minWidth: 44, maxWidth: 320, minHeight: 44, alignment: .leading)
-            .background(paint.raised, in: shape)
-            .overlay { shape.strokeBorder(isReached ? paint.accent : paint.border) }
-            .contentShape(shape)
+            .background(paint.raised, in: .inside)
+            .overlay { RoundedRectangle.inside.strokeBorder(isReached ? paint.accent : .clear) }
+            .contentShape(.inside)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isReached ? .isSelected : [])
@@ -290,7 +286,8 @@ private struct CommandLine: View {
                 label: prompt.shown.label,
                 text: $typed,
                 example: prompt.shown.placeholder,
-                font: .figures,
+                isNamed: false,
+                font: .code,
                 enter: .send
             ) {
                 let script = prompt.enter()

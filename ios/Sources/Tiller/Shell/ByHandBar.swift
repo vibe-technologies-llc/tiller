@@ -10,13 +10,10 @@ struct ByHandBar: View {
     @Environment(\.paint) private var paint
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 8)
-
         Button(action: onOpen) {
             Beside {
                 Text(byHand.barSummary)
                     .font(.heading)
-                    .monospacedDigit()
                     .foregroundStyle(paint.text)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -29,11 +26,10 @@ struct ByHandBar: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .contentShape(shape)
+            .contentShape(.card)
         }
         .buttonStyle(.plain)
-        .background(paint.panel, in: shape)
-        .overlay { shape.strokeBorder(paint.accent) }
+        .background(paint.panel, in: .card)
         .opacity(byHand.isOld ? Self.old : 1)
         .padding(.horizontal, 12)
         .padding(.top, 8)

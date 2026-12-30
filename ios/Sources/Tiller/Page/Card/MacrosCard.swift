@@ -16,7 +16,7 @@ struct MacrosCard: View {
             ForEach(macros, id: \.name) { known in
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(known.name).font(.figures)
+                        Text(known.name)
 
                         if let description = known.description {
                             Quiet(description)

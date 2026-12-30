@@ -414,7 +414,8 @@ nothing of it, so it passes on a computer without Android's SDK.
 `cargo xtask check` knows nothing of either, so it passes on a computer without Swift; CI runs the tests (`packaging.md`).
 On a Mac `build.sh` takes the SDK and the tools from Xcode, for the release; `packaging.md`, "CI".
 
-- **Nobody has seen it run.** There is no simulator on Linux: the views are compiled and nothing more, what lies under them is tested.
+- **It was seen on one iPhone against `tiller-sim`**, on iOS 27, upright and once on its side. There is no simulator on Linux: elsewhere the views are compiled and
+  nothing more, what lies under them is tested.
 - **Two packages, for that reason.** `ios/Core` (`TillerPhone`) holds everything without a view: threads, the connection, presses, the store, pictures. It builds on Linux
   and its tests drive a real `tillerd` with `tiller-sim`. `ios` is SwiftUI over it. What can be tested goes into Core.
 - **The library is linked statically**, with the `mobile` profile. `build.sh` writes it, the bindings and `xtool.yml`; none of it is in git. A file with the library's
@@ -432,7 +433,12 @@ On a Mac `build.sh` takes the SDK and the tools from Xcode, for the release; `pa
 - **The stop is in the header, above everything.** A system `sheet`, `alert`, `confirmationDialog`, `fullScreenCover` or `Menu` lies over the whole window and takes the
   first press, so none is used: `sheetBelowTheHeader` hands a sheet up as a preference and `withSheetsOverIt` draws it below. For the same reason a certificate
   authority is pasted, not picked from Files. Where the keyboard leaves next to nothing, the header shrinks to the stop alone in the same corner.
-- **The bar of pages is ours, no `TabView`**, which on an iPad goes to the top, where the header is, and has its own idea of the keyboard.
+- **The bar of pages is the system's `TabView`** (`Tabs`), so from iOS 26 on it is Liquid Glass that the page runs under, and the older bar before. It lies below the header, and a sheet of
+  ours over it: a preference of a page in a tab does come out of the `TabView`. Only the open tab has a page, or a hidden one would hand up its sheets.
+  The bar goes while the keyboard is there, on All printers and at the login. Where the room is at least 600 points both ways, an iPad's, the system would
+  put it at the top, so there it is hidden and `Navigation` stands beside the page.
+- **How it looks is `look.md`'s** (`Look/Type.swift`, `Look/Shape.swift`): cards without an outline or a line under their title, buttons as pills, lists without lines between rows. Inter for words and
+  numbers, with figures of one width (`monospacedDigit`), and `Font.code` only for what is code.
 - **Downloads and uploads are `Transfers` in Core, held by the `Line`**, over `PrinterTransfers`. The address (`url_to_carry`), `pack` and the
   fetch run on GCD, never on the main thread or the hand of the stop or of presses; the rest of the boundary is quick. A file
   is fetched like a picture, own authority trusted and redirects refused, with a minute of patience for each piece, and
@@ -461,10 +467,10 @@ On a Mac `build.sh` takes the SDK and the tools from Xcode, for the release; `pa
   room. A streamed body is not used: the two Foundations differ in what they can stream, and Linux's sends it chunked.
   Linux's crashes (a `try!` around `curl_easy_pause`) when a transfer ends while it waits for a piece of the file, so a test
   server that refuses or hangs up reads well into the body first.
-- **"More" and the login are Android's**: who is signed in and Sign out, with its question, are on the sheet, and the login stands in
+- **"More" and the login are Android's**: who is signed in and Sign out, with its question, are on that page, and the login stands in
   the place of the pages.
-- **The bar holds `Page::MOST_USED`, and "More" opens a sheet below the header with the other pages** (`PageHere.isInTheBar`). Such a page
-  has a back control inside it, not in the header, to the last page of the bar that was open.
+- **The bar holds `Page::MOST_USED`, and "More" is a page that lists the others** (`PageHere.isInTheBar`). Which is open and where back leads is `PlaceHere`, in
+  Core: to More, or to the page it was opened from, as the viewer from a file. Pressing More inside one of them goes to the list. `WayBack` is on the page, not in the header.
 - **Manual Z probing (`ByHandPanel`, `ByHandBar`)** stands as the first card on the bed mesh page and as a bar above the page,
   below the header, on every other page except Bed mesh, Printers and the login (`PageHere.showsByHandBar`); pressing the bar
   opens the bed mesh page while the stop stays above all. Step and halfway buttons wrap in `Flow`, keep stable `ForEach` ids

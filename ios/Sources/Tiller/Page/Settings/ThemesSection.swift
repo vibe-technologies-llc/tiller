@@ -62,6 +62,7 @@ struct ThemesSection: View {
                         )
                     }
                 }
+                .padding(.leading, 52)
             }
         }
     }

@@ -80,10 +80,10 @@ private struct Leds: View {
 
                     canvas.fill(Path(area), with: .color(colour.map { Color(css: $0) } ?? paint.ground))
                 }
-
-                canvas.stroke(Path(CGRect(origin: .zero, size: size)), with: .color(paint.border))
             }
             .frame(height: 12)
+            .clipShape(.capsule)
+            .overlay { Capsule().strokeBorder(paint.border) }
             .accessibilityHidden(true)
         }
     }

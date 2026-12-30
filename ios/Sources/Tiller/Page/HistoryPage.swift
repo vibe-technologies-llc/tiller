@@ -44,7 +44,6 @@ struct HistoryPage: View {
                 LazyVStack(spacing: 0) {
                     ForEach(history.rows, id: \.id) { past in
                         PastRow(past: past, pictures: line.pictures) { open = past.id }
-                        Rule()
                     }
 
                     Color.clear
@@ -93,7 +92,7 @@ private struct PastRow: View {
     var body: some View {
         Button(action: onOpen) {
             HStack(spacing: 12) {
-                PictureOfPrint(path: past.picture, source: pictures, side: 48)
+                PictureOfPrint(path: past.picture, source: pictures, side: 56)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(past.name).lineLimit(2)

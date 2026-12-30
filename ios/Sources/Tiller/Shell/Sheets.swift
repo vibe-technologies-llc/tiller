@@ -74,27 +74,27 @@ private struct SheetView: View {
     var body: some View {
         GeometryReader { room in
             let isCramped = room.size.height < Self.cramped
-            let shape = RoundedRectangle(cornerRadius: 8)
 
             ZStack(alignment: .bottom) {
-                paint.ground.opacity(0.7)
+                paint.ground.opacity(0.8)
+                    .ignoresSafeArea()
                     .contentShape(.rect)
                     .onTapGesture(perform: sheet.onDismiss)
                     .accessibilityHidden(true)
 
                 AsTallAsItsContent {
-                    VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 14) {
                         if !isCramped {
                             Text(sheet.title).font(.heading).accessibilityAddTraits(.isHeader)
                         }
 
                         sheet.content
                     }
-                    .padding(isCramped ? 8 : 16)
+                    .padding(isCramped ? 8 : 20)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .background(paint.panel, in: shape)
-                .overlay { shape.strokeBorder(paint.border) }
+                .background(paint.panel, in: .sheet)
+                .clipShape(.sheet)
                 .frame(maxWidth: 560)
                 .padding(isCramped ? 0 : 12)
             }

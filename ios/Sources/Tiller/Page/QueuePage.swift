@@ -20,7 +20,6 @@ struct QueuePage: View {
             VStack(alignment: .leading, spacing: 0) {
                 if let head = queue.head {
                     Head(head: head, presses: line.presses)
-                    Rule()
                 }
 
                 if let blank = queue.blank {
@@ -34,7 +33,6 @@ struct QueuePage: View {
                 LazyVStack(spacing: 0) {
                     ForEach(queue.rows, id: \.id) { row in
                         QueuedRow(row: row, pictures: line.pictures) { open = row.id }
-                        Rule()
                     }
 
                     Color.clear
@@ -59,7 +57,7 @@ private struct Head: View {
     let presses: Presses
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        Card {
             StateWords(words: head.headline, tone: head.tone)
 
             if let why = head.why {
@@ -90,7 +88,7 @@ private struct QueuedRow: View {
         Button(action: onOpen) {
             HStack(spacing: 12) {
                 Text(row.place).font(.figures)
-                PictureOfPrint(path: row.picture, source: pictures, side: 48)
+                PictureOfPrint(path: row.picture, source: pictures, side: 56)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(row.name).lineLimit(2)

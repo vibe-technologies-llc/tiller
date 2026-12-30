@@ -13,7 +13,7 @@ struct Facts: View {
         LazyVGrid(
             columns: Array(repeating: column, count: size.isAccessibilitySize ? 1 : 2),
             alignment: .leading,
-            spacing: 8
+            spacing: 14
         ) {
             ForEach(facts, id: \.label) { fact in
                 VStack(alignment: .leading, spacing: 2) {

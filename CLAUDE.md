@@ -10,7 +10,7 @@ Tiller runs Klipper 3D printers. It replaces Moonraker and Mainsail with one Rus
   KlipperScreen, phone apps and Mainsail itself keep working against it.
 - **`tiller`** is the native desktop app, GPUI, for Linux, Windows and macOS.
 - **The phone apps** for Android and iOS, Compose and SwiftUI over the same Rust core. The iOS app is
-  built and tested from Linux, and nobody has run it on an iPhone yet.
+  built and tested from Linux, and was looked at on an iPhone against the simulator.
 - **The web app** is the same pages as a website, for any browser on any device, with nothing to
   install. `tillerd` serves it itself; there is no nginx.
 - **Macros** shipped for Klipper: adaptive purging, our own answer to KAMP, parking on pause and cancel, and those of the time-lapse.

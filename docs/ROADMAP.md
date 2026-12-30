@@ -116,13 +116,13 @@ what has to land first. `[deferred]` marks what is wanted one day and not worked
 - **[S] Two tests of a watched phone camera's video fail.** In `tiller-mobile`, `camera_watch::a_protected_printer_is_watched_with_one_shot_tokens`
   and `camera_watch::video_comes_decoded_at_least_as_large_as_asked_and_stopping_ends_the_stream_at_the_server` end with "never came: a
   frame of the video" on a computer with ffmpeg n9.1, also when run without the rest. **Done when** the cause is known and both pass there.
-- **[S] Typed values on an iPhone.** The fields for a step, a length, speed and flow are built and their logic is tested, their views were never seen. **Done when**, with the owner present,
+- **[S] Typed values on an iPhone.** The fields for a step, a length, speed and flow were seen, not typed in. **Done when**, with the owner present,
   each is typed in at the largest text and by VoiceOver, and the keyboard, which has no key to end it, goes away and never covers the stop.
-- **[S] The iOS app seen on an iPhone.** It is built and its logic tested on Linux, and nobody has seen it run. **Done when**, with the owner present, it is installed
-  (the `ios` skill), a printer is added with the local network allowed and refused, a print is started, paused and cancelled, one press stops from every page with a question
+- **[S] The iOS app used on an iPhone.** Its pages, a sheet and the number pad were seen there against `tiller-sim`, pressed by a program and not by a finger. **Done when**, with the owner present,
+  a printer is added with the local network allowed and refused, a print is started, paused and cancelled, one press stops from every page with a question
   or the keyboard open and right before going home, typed text outlives the app, a camera moves and rests when scrolled away, a file is brought in from the Files app and from another app,
   and what was wrong is fixed or filed.
-- **[S] [needs: The iOS app seen on an iPhone] The iOS app on an iPad and with VoiceOver.** **Done when** every page is used once by ear and once in a split
+- **[S] [needs: The iOS app used on an iPhone] The iOS app on an iPad and with VoiceOver.** **Done when** every page is used once by ear and once in a split
   window, with the stop reachable in both. With a part of a print left out by ear, VoiceOver goes on at the summary of the parts once the question is closed.
 - **[S] The Android app on a real phone.** Only an emulator has run it. **Done when**, with the owner present, it is installed on an arm64 phone,
   follows a print at home, the stop is reached with the keyboard open and with TalkBack, and a camera of 720p and one of 1080p move without stutter, which

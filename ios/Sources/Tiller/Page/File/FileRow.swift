@@ -21,7 +21,7 @@ struct FileRow: View {
                             .accessibilityHidden(true)
                     }
 
-                    PictureOfPrint(path: file.picture, source: pictures, side: 48, isFolder: file.isFolder)
+                    PictureOfPrint(path: file.picture, source: pictures, side: 56, isFolder: file.isFolder)
 
                     VStack(alignment: .leading, spacing: 2) {
                         Text(file.name)

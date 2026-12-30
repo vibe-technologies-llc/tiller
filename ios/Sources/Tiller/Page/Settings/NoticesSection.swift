@@ -60,7 +60,6 @@ struct NoticesSection: View {
 
             ForEach(card.rows, id: \.id) { receiver in
                 ReceiverRow(receiver: receiver, line: line) { editing = receiver.id }
-                Rule()
             }
 
             if card.nothing != nil {
@@ -166,7 +165,7 @@ private struct CodeSheet: View {
                 }
 
                 Text(code.address)
-                    .font(.smallFigures)
+                    .font(.smallCode)
                     .privacySensitive()
                     .accessibilityLabel("\(code.addressLabel): \(code.address)")
 

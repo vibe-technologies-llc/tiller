@@ -1,5 +1,6 @@
 ---
 paths:
+  - "ios/Sources/**"
   - "crates/tiller-theme/**"
   - "crates/tiller-web/**"
   - "crates/tiller-desktop/**"
@@ -32,7 +33,7 @@ standing preference.
 - In the forced colours of an operating system fills are lost, so `tiller.css` outlines what is selected there.
 - **A print's progress is a number, never a bar on the dashboard, in the header or at the foot of a page**, by the owner's ruling. The figure carries the role for a screen reader.
   `Progress` is for transfers, spools and the tiles of All printers.
-- Inter for words and numbers in the desktop app, by the owner's ruling, JetBrains Mono only for code there: the console, the editor, logs, configuration, commits,
+- Inter for words and numbers in the desktop and iOS apps, by the owner's ruling, JetBrains Mono only for code there: the console, the editor, logs, configuration, commits,
   fingerprints and fields for G-code (`.code-text` on the website). Both are in `assets/fonts` with their licences.
   Inter's figures have different widths. Where a number ticks or stands in a column, `EvenFigures` in the desktop app and
   `font-variant-numeric` in `tiller.css` (`.figures`) even them. Not everywhere, since `tnum` widens the hyphen too.

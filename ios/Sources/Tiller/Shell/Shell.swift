@@ -8,7 +8,7 @@ struct Shell: View {
 
     var body: some View {
         ZStack {
-            paint.panel.ignoresSafeArea()
+            paint.ground.ignoresSafeArea()
 
             if let line = desk.line {
                 AtThePrinter(desk: desk, line: line).id(line.saved.id)

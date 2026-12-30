@@ -41,8 +41,8 @@ struct FilesPage: View {
         let chosen = isChoosing ? line.printer.chosenFiles(items: picked.paths) : nil
 
         VStack(spacing: 0) {
-            HStack(alignment: .bottom, spacing: 4) {
-                Field(label: "Search", text: $search, keyboard: .default, enter: .search)
+            HStack(spacing: 4) {
+                Field(label: "Search", text: $search, example: "Search", isNamed: false, glyph: .search, keyboard: .default, enter: .search)
 
                 if files?.canBeChanged == true {
                     GlyphButton(glyph: .upload, spoken: "Upload") { isUploading = true }
@@ -68,7 +68,6 @@ struct FilesPage: View {
                             onDone: stopChoosing
                         )
                     }
-                    Rule()
                 }
 
                 FileRows(
@@ -183,7 +182,7 @@ private struct WayHere: View {
                 PressButton(label: "Choose", look: .bare, onPress: onChoose)
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.leading, 16)
     }
 }
 
@@ -214,7 +213,6 @@ private struct FileRows: View {
                         onOpen: { onOpen(file) },
                         onMore: { onMore(file) }
                     )
-                    Rule()
                 }
 
                 Color.clear

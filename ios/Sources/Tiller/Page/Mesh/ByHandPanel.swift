@@ -9,8 +9,6 @@ struct ByHandPanel: View {
     @Environment(\.paint) private var paint
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 6)
-
         Panel(title: byHand.title, isOld: byHand.isOld) {
             if let reason = byHand.sharedRefusal {
                 Quiet(reason)
@@ -19,7 +17,6 @@ struct ByHandPanel: View {
             if let point = byHand.point {
                 Text(point)
                     .font(.heading)
-                    .monospacedDigit()
                     .foregroundStyle(paint.accent)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -32,8 +29,7 @@ struct ByHandPanel: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(paint.ground, in: shape)
-            .overlay { shape.strokeBorder(paint.border) }
+            .background(paint.ground, in: .inside)
 
             Quiet(byHand.guide)
 

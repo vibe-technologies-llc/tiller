@@ -189,16 +189,14 @@ private struct Swatch: View {
     @Environment(\.paint) private var paint
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 6)
-
         HStack(spacing: 0) {
             ForEach(Array(colours.enumerated()), id: \.offset) { _, colour in
                 Color(css: colour)
             }
         }
         .frame(width: 24, height: 24)
-        .clipShape(shape)
-        .overlay { shape.strokeBorder(paint.border) }
+        .clipShape(.swatch)
+        .overlay { RoundedRectangle.swatch.strokeBorder(paint.border) }
         .accessibilityHidden(true)
     }
 }

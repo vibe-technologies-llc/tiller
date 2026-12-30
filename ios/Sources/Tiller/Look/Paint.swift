@@ -31,6 +31,7 @@ struct Paint {
     var ground: Color { token("ground") }
     var panel: Color { token("panel") }
     var raised: Color { token("raised") }
+    var hover: Color { token("hover") }
     var border: Color { token("border") }
     var text: Color { token("text") }
     var muted: Color { token("muted") }

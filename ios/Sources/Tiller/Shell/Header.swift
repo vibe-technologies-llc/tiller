@@ -41,12 +41,7 @@ struct Header: View {
         .padding(.trailing, 12)
         .padding(.vertical, shape == .tall ? 8 : 4)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        .background(paint.panel)
-        .overlay(alignment: .bottom) {
-            if shape != .onlyTheStop {
-                Rule()
-            }
-        }
+        .background(paint.ground)
     }
 }
 
@@ -61,7 +56,7 @@ private struct PrinterName: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(line.printer.name()).font(.heading).lineLimit(1)
-                    GlyphView(.down).font(.caption)
+                    GlyphView(.down).font(.caption.weight(.semibold))
                 }
                 StateWords(words: standing.headline, tone: standing.tone).lineLimit(2)
             }
@@ -83,7 +78,6 @@ private struct EmergencyStop: View {
         let offer = line.showing.standing.emergencyStop
         let isOffered = offer.refused == nil
         let named = stopOf(printer: line.printer.name())
-        let shape = RoundedRectangle(cornerRadius: 6)
 
         Button(action: line.stop) {
             HStack(spacing: 8) {
@@ -91,13 +85,12 @@ private struct EmergencyStop: View {
                 Text(hasSeveralPrinters ? named : "Stop").lineLimit(2).minimumScaleFactor(0.7)
             }
             .font(.heading)
-            .foregroundStyle(isOffered ? paint.ground : paint.danger)
-            .padding(.horizontal, 14)
-            .frame(minWidth: 104, maxWidth: 180, minHeight: 56)
+            .foregroundStyle(isOffered ? paint.ground : paint.muted)
+            .padding(.horizontal, 18)
+            .frame(minWidth: 104, maxWidth: 180, minHeight: 52)
             .fixedSize(horizontal: true, vertical: false)
-            .background(isOffered ? paint.danger : .clear, in: shape)
-            .overlay { shape.strokeBorder(isOffered ? paint.danger : paint.border) }
-            .contentShape(shape)
+            .background(isOffered ? paint.danger : paint.raised.opacity(0.5), in: .capsule)
+            .contentShape(.capsule)
         }
         .buttonStyle(.plain)
         .layoutPriority(1)
@@ -119,10 +112,11 @@ private struct Heaters: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(heater.name).font(.label).foregroundStyle(paint.muted)
                         HStack(spacing: 8) {
-                            Text(heater.temperature).foregroundStyle(heater.isOn ? paint.heat : paint.text)
-                            Text("/ \(heater.target)").foregroundStyle(paint.muted)
+                            Text(heater.temperature)
+                                .font(.strongFigures)
+                                .foregroundStyle(heater.isOn ? paint.heat : paint.text)
+                            Text("/ \(heater.target)").font(.smallFigures).foregroundStyle(paint.muted)
                         }
-                        .font(.figures)
                     }
                     .accessibilityElement(children: .combine)
                 }

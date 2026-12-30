@@ -63,7 +63,7 @@ private struct Print: View {
         }
 
         if let path = job.viewing {
-            PressButton(label: job.viewLabel, look: .bare) {
+            PressButton(label: job.viewLabel, look: .bare, fillsItsRoom: true) {
                 line.viewing.view(path)
                 onView()
             }
@@ -85,20 +85,14 @@ private struct Progress: View {
     @Environment(\.paint) private var paint
 
     var body: some View {
-        VStack(spacing: 6) {
-            HStack(alignment: .lastTextBaseline) {
-                Text(job.share).font(.share)
-                Spacer(minLength: 12)
+        HStack(alignment: .firstTextBaseline) {
+            Text(job.share).font(.share)
+            Spacer(minLength: 12)
 
-                if let left = job.left {
-                    Quiet("\(left) left")
-                }
+            if let left = job.left {
+                Text("\(left) left").font(.figures).foregroundStyle(paint.muted)
             }
-            .accessibilityElement(children: .combine)
-
-            ProgressView(value: min(max(job.fraction, 0), 1))
-                .tint(paint.of(job.tone))
-                .accessibilityHidden(true)
         }
+        .accessibilityElement(children: .combine)
     }
 }

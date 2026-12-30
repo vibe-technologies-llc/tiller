@@ -6,9 +6,11 @@ struct Empty<Below: View>: View {
     let words: String
     @ViewBuilder let below: Below
 
+    @Environment(\.paint) private var paint
+
     var body: some View {
         VStack(spacing: 8) {
-            GlyphView(glyph).font(.title)
+            GlyphView(glyph).font(.largeTitle).foregroundStyle(paint.muted).padding(.bottom, 4)
             Text(title).font(.heading)
             Quiet(words)
             below

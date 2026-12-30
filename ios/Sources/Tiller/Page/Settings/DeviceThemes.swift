@@ -27,7 +27,6 @@ struct DeviceThemes<Below: View>: View {
                 VStack(alignment: .leading, spacing: 6) {
                     ThemeRowButton(theme: theme, refused: themes.refused) { desk.pick(theme: theme.id) }
                     below(theme)
-                    Rule()
                 }
             }
         }
@@ -80,7 +79,6 @@ struct Swatches: View {
     @Environment(\.paint) private var paint
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 6)
         let shown = ["ground", "panel", "accent", "danger"].compactMap { name in
             tokens.first { $0.name == name }
         }
@@ -89,8 +87,8 @@ struct Swatches: View {
             ForEach(shown, id: \.name) { Color(css: $0.colour) }
         }
         .frame(width: 56, height: 24)
-        .clipShape(shape)
-        .overlay { shape.strokeBorder(paint.border) }
+        .clipShape(.swatch)
+        .overlay { RoundedRectangle.swatch.strokeBorder(paint.border) }
         .accessibilityHidden(true)
     }
 }

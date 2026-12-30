@@ -30,24 +30,23 @@ enum SettingsSection: String, CaseIterable {
 struct SettingsPage: View {
     let desk: Desk
     let line: Line
+    let to: String
+    let onBack: () -> Void
 
     @SceneStorage private var open: SettingsSection?
 
-    init(desk: Desk, line: Line) {
+    init(desk: Desk, line: Line, to: String, onBack: @escaping () -> Void) {
         self.desk = desk
         self.line = line
+        self.to = to
+        self.onBack = onBack
         _open = SceneStorage("settings.section.\(line.saved.id)")
     }
 
     var body: some View {
         if let open {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 8) {
-                    PressButton(label: "‹ All settings", look: .bare) { self.open = nil }
-                    Text(open.title).font(.heading).accessibilityAddTraits(.isHeader)
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, 4)
+                WayBack(title: open.title, to: PageHere.settings.title) { self.open = nil }
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) { content(of: open) }
@@ -57,19 +56,21 @@ struct SettingsPage: View {
                 .scrollDismissesKeyboard(.interactively)
             }
         } else {
-            sections
+            VStack(alignment: .leading, spacing: 0) {
+                WayBack(title: PageHere.settings.title, to: to, onBack: onBack)
+                sections
+            }
         }
     }
 
     private var sections: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
+            Card(gap: 0) {
                 ForEach(SettingsSection.allCases, id: \.self) { section in
                     OpenRow(onOpen: { open = section }) { Text(section.title) }
-                    Rule()
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(16)
         }
     }
 

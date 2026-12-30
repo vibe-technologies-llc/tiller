@@ -29,6 +29,10 @@ struct ArrangingSection: View {
         ActionButton(button: arranging.asUsual, presses: line.presses)
     }
 
+    private func deed(_ button: ShownButton, glyph: Glyph) -> some View {
+        GlyphButton(glyph: glyph, spoken: button.label, refused: button.refused) { line.presses.press(button.action) }
+    }
+
     private func column(_ column: ShownArrangedColumn) -> some View {
         Panel(title: column.title) {
             if column.rows.isEmpty {
@@ -36,22 +40,24 @@ struct ArrangingSection: View {
             }
 
             ForEach(column.rows, id: \.title) { card in
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(card.title).accessibilityLabel(card.spoken)
+                Beside {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(card.title).accessibilityLabel(card.spoken)
 
-                    if let note = card.note {
-                        Quiet(note)
-                    }
-
-                    Flow {
-                        ForEach([card.up, card.down, card.across, card.showOrHide], id: \.label) { button in
-                            ActionButton(button: button, presses: line.presses, spoken: "\(button.label): \(card.title)")
+                        if let note = card.note {
+                            Quiet(note)
                         }
                     }
-                }
-                .opacity(card.isHidden ? 0.6 : 1)
+                    .opacity(card.isHidden ? 0.6 : 1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
 
-                Rule()
+                    HStack(spacing: 0) {
+                        deed(card.up, glyph: .up)
+                        deed(card.down, glyph: .down)
+                        deed(card.across, glyph: .across)
+                        deed(card.showOrHide, glyph: card.isHidden ? .hidden : .shown)
+                    }
+                }
             }
         }
     }

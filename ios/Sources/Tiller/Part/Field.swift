@@ -6,6 +6,8 @@ struct Field: View {
     var example = ""
     var problem: String?
     var isSecret = false
+    var isNamed = true
+    var glyph: Glyph?
     var font = Font.words
     var keyboard = UIKeyboardType.asciiCapable
     var enter = SubmitLabel.done
@@ -13,13 +15,21 @@ struct Field: View {
     var contentType: UITextContentType?
 
     @Environment(\.paint) private var paint
+    @FocusState private var isFocused: Bool
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 6)
+        VStack(alignment: .leading, spacing: 6) {
+            if isNamed {
+                Text(label).font(.label).foregroundStyle(paint.muted).accessibilityHidden(true)
+            }
 
-        VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.label).foregroundStyle(paint.muted).accessibilityHidden(true)
-            entry
+            HStack(spacing: 8) {
+                if let glyph {
+                    GlyphView(glyph).foregroundStyle(paint.muted)
+                }
+
+                entry
+            }
                 .font(font)
                 .keyboardType(keyboard)
                 .autocorrectionDisabled()
@@ -27,16 +37,27 @@ struct Field: View {
                 .textContentType(contentType)
                 .submitLabel(enter)
                 .onSubmit(onEnter)
-                .padding(.horizontal, 12)
+                .focused($isFocused)
+                .padding(.horizontal, 14)
                 .frame(minHeight: 44)
-                .background(paint.ground, in: shape)
-                .overlay { shape.strokeBorder(problem == nil ? paint.border : paint.danger) }
+                .background(paint.ground, in: .inside)
+                .overlay { RoundedRectangle.inside.strokeBorder(rim) }
                 .accessibilityHint(problem ?? "")
                 .privacySensitive(isSecret)
 
             if let problem {
                 Text(problem).font(.quiet).foregroundStyle(paint.danger).accessibilityHidden(true)
             }
+        }
+    }
+
+    private var rim: Color {
+        if problem != nil {
+            paint.danger
+        } else if isFocused {
+            paint.accent
+        } else {
+            paint.border
         }
     }
 

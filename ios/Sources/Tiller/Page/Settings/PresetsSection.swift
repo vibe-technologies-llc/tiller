@@ -52,8 +52,6 @@ struct PresetsSection: View {
                         spoken: "\(preset.delete.label) \(preset.name)"
                     )
                 }
-
-                Rule()
             }
         }
 

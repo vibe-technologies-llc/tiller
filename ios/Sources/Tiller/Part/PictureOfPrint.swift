@@ -12,7 +12,7 @@ struct PictureOfPrint: View {
 
     var body: some View {
         ZStack {
-            paint.ground
+            paint.raised
 
             if let picture {
                 Image(uiImage: picture).resizable().scaledToFit()
@@ -21,7 +21,7 @@ struct PictureOfPrint: View {
             }
         }
         .frame(width: side, height: side)
-        .clipShape(.rect(cornerRadius: 6))
+        .clipShape(.inside)
         .accessibilityHidden(true)
         .task(id: path) { await look() }
     }

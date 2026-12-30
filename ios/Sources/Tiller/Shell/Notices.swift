@@ -42,8 +42,6 @@ private struct Notice: View {
     @Environment(\.paint) private var paint
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 8)
-
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.heading)
@@ -60,8 +58,8 @@ private struct Notice: View {
         }
         .padding(.leading, 16)
         .frame(maxWidth: 560)
-        .background(paint.raised, in: shape)
-        .overlay { shape.strokeBorder(paint.border) }
+        .background(paint.raised, in: .card)
+        .shadow(color: .black.opacity(0.35), radius: 16, y: 6)
         .onAppear { AccessibilityNotification.Announcement("\(title). \(words)").post() }
     }
 }

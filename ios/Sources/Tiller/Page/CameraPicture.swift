@@ -77,7 +77,7 @@ struct CameraPicture: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .clipShape(.rect(cornerRadius: 6))
+        .clipShape(.inside)
         .onGeometryChange(for: Room.self) { proxy in
             let shown = proxy.bounds(of: .scrollView(axis: .vertical))
             let whole = CGRect(origin: .zero, size: proxy.size)

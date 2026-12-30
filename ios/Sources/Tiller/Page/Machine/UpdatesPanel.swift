@@ -33,7 +33,7 @@ struct UpdatesPanel: View {
                             onOpen(program.name)
                         } content: {
                             Text(program.title)
-                            Text(program.versions).font(.smallFigures)
+                            Quiet(program.versions)
                             StateWords(words: program.headline, tone: program.tone)
                         }
                     }
@@ -63,7 +63,7 @@ private struct StepsOfARun: View {
             }
 
             ForEach(run.lines.indices, id: \.self) { index in
-                Text(run.lines[index]).font(.smallFigures)
+                Text(run.lines[index]).font(.smallCode)
             }
 
             Rule()

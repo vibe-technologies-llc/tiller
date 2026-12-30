@@ -54,6 +54,7 @@ struct ActionButton: View {
 struct GlyphButton: View {
     let glyph: Glyph
     let spoken: String
+    var refused: String?
     let onPress: () -> Void
 
     var body: some View {
@@ -63,7 +64,9 @@ struct GlyphButton: View {
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .opacity(refused == nil ? 1 : 0.35)
         .accessibilityLabel(spoken)
+        .accessibilityValue(refused ?? "")
     }
 }
 
@@ -74,21 +77,23 @@ private struct Pressable: ButtonStyle {
     @Environment(\.paint) private var paint
 
     func makeBody(configuration: Configuration) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 6)
-
         configuration.label
+            .font(look == .primary && !isRefused ? .strongWords : .words)
             .foregroundStyle(ink)
-            .padding(.horizontal, 12)
+            .padding(.horizontal, 16)
             .padding(.vertical, 6)
             .frame(minWidth: 44, minHeight: 44)
-            .background(look == .primary ? paint.accent : .clear, in: shape)
-            .overlay { shape.strokeBorder(edge) }
-            .contentShape(shape)
-            .opacity(isRefused ? 0.45 : configuration.isPressed ? 0.7 : 1)
+            .background(ground(isHeld: configuration.isPressed && !isRefused), in: .capsule)
+            .contentShape(.capsule)
+            .opacity(look == .primary && configuration.isPressed && !isRefused ? 0.8 : 1)
     }
 
     private var ink: Color {
-        switch look {
+        if isRefused {
+            return paint.muted
+        }
+
+        return switch look {
         case .plain: paint.text
         case .primary: paint.accentInk
         case .danger: paint.danger
@@ -96,11 +101,11 @@ private struct Pressable: ButtonStyle {
         }
     }
 
-    private var edge: Color {
+    private func ground(isHeld: Bool) -> Color {
         switch look {
-        case .plain: paint.border
-        case .danger: paint.danger
-        case .primary, .bare: .clear
+        case .bare: isHeld ? paint.hover : .clear
+        case .primary where !isRefused: paint.accent
+        case .plain, .primary, .danger: isRefused ? paint.raised.opacity(0.5) : isHeld ? paint.hover : paint.raised
         }
     }
 }

@@ -4,35 +4,37 @@ import TillerPhone
 
 struct OpenPage: View {
     let desk: Desk
-    let page: PageHere
     let line: Line
     let isWide: Bool
-    let before: PageHere
-    let onBack: () -> Void
-    let onView: () -> Void
+    @Binding var place: PlaceHere
 
     var body: some View {
         if line.showing.signIn.isAsked {
             SignInPage(line: line)
-        } else {
+        } else if let page = place.openPage {
             VStack(alignment: .leading, spacing: 0) {
-                if !page.isInTheBar {
-                    PressButton(label: "‹ \(before.title)", look: .bare, spoken: "Back to \(before.title)", onPress: onBack)
-                        .padding(.horizontal, 4)
+                if !page.isInTheBar && page != .settings {
+                    WayBack(title: page.title, to: place.titleOfTheWayBack) { place.goBack() }
                 }
 
-                content.frame(maxWidth: .infinity, maxHeight: .infinity)
+                content(of: page).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+        } else {
+            MorePage(line: line) { place.open($0) }
         }
     }
 
+    private func view() {
+        place.open(.viewer)
+    }
+
     @ViewBuilder
-    private var content: some View {
+    private func content(of page: PageHere) -> some View {
         switch page {
-        case .dashboard: DashboardPage(line: line, isWide: isWide, onView: onView)
-        case .files: FilesPage(desk: desk, line: line, onView: onView)
+        case .dashboard: DashboardPage(line: line, isWide: isWide, onView: view)
+        case .files: FilesPage(desk: desk, line: line, onView: view)
         case .queue: QueuePage(line: line)
-        case .history: HistoryPage(line: line, onView: onView)
+        case .history: HistoryPage(line: line, onView: view)
         case .console: ConsolePage(line: line)
         case .cameras: CamerasPage(line: line)
         case .timelapse: TimelapsePage(line: line)
@@ -40,7 +42,7 @@ struct OpenPage: View {
         case .bedMesh: MeshPage(line: line)
         case .viewer: ViewerPage(line: line)
         case .machine: MachinePage(line: line)
-        case .settings: SettingsPage(desk: desk, line: line)
+        case .settings: SettingsPage(desk: desk, line: line, to: place.titleOfTheWayBack) { place.goBack() }
         }
     }
 }

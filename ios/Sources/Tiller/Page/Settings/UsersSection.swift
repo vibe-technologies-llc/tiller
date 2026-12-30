@@ -103,7 +103,7 @@ private struct ApiKeyPanel: View {
 
                 if let key = holder.revealed() {
                     Text(key)
-                        .font(.figures)
+                        .font(.code)
                         .privacySensitive()
                         .textSelection(.disabled)
 

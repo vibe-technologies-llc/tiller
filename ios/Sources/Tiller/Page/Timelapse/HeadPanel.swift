@@ -43,7 +43,7 @@ private struct LastPicture: View {
                 Image(uiImage: picture)
                     .resizable()
                     .scaledToFit()
-                    .clipShape(.rect(cornerRadius: 6))
+                    .clipShape(.inside)
                     .accessibilityLabel(caption)
             }
 

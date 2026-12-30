@@ -55,8 +55,6 @@ private struct PartLine: View {
     @Environment(\.paint) private var paint
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 6)
-
         Beside {
             VStack(alignment: .leading, spacing: 2) {
                 Text(row.name)
@@ -85,7 +83,6 @@ private struct PartLine: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .background(row.isCurrent ? paint.raised : .clear, in: shape)
-        .overlay { shape.strokeBorder(row.isCurrent ? paint.border : .clear) }
+        .background(row.isCurrent ? paint.raised : .clear, in: .inside)
     }
 }

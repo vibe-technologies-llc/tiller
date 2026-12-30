@@ -21,7 +21,7 @@ public enum PageHere: String, CaseIterable, Sendable {
     public static let inTheBar = titles.filter(\.page.isInTheBar)
     public static let beyondTheBar = titles.filter { !$0.page.isInTheBar }
 
-    public static func beyondTheBar(offered: [ShownPage], open: PageHere) -> [(page: PageHere, title: String)] {
+    public static func beyondTheBar(offered: [ShownPage], open: PageHere?) -> [(page: PageHere, title: String)] {
         let slugs = Set(offered.map(\.slug))
 
         return beyondTheBar.filter { $0.page == open || slugs.contains($0.page.rawValue) }

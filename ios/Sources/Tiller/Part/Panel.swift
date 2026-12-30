@@ -5,13 +5,9 @@ struct Panel<Content: View>: View {
     var isOld = false
     @ViewBuilder let content: Content
 
-    @Environment(\.paint) private var paint
-
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 8)
-
-        VStack(alignment: .leading, spacing: 0) {
-            HStack {
+        Card {
+            HStack(alignment: .firstTextBaseline) {
                 Text(title).font(.heading).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 12)
 
@@ -19,16 +15,23 @@ struct Panel<Content: View>: View {
                     Quiet("Not up to date")
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .frame(minHeight: 44)
 
-            Rule()
-            VStack(alignment: .leading, spacing: 12) { content }.padding(16)
+            content
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(paint.panel, in: shape)
-        .overlay { shape.strokeBorder(paint.border) }
+    }
+}
+
+struct Card<Content: View>: View {
+    var gap: CGFloat = 14
+    @ViewBuilder let content: Content
+
+    @Environment(\.paint) private var paint
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: gap) { content }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(paint.panel, in: .card)
     }
 }
 

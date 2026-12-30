@@ -17,8 +17,9 @@ Needs Swift 6.4 from swift.org with `swiftc` on `PATH`, `rustup target add aarch
 | `TILLER_BUNDLE_ID=org.example.printer ios/build.sh` | Another identifier |
 
 - **Run the tests several times after a change to threads or to the tests**, and on a busy computer too. What is told by a callback comes when it comes.
-- **There is no simulator on Linux.** That the views compile is all that can be said of them. Say so in a report.
+- **There is no simulator on Linux.** Without an iPhone, that the views compile is all that can be said of them. Say so in a report.
 - Never run `xtool setup`, `auth`, `ds` or `install`, nor `cargo xtask install-ios`, for the owner: they ask for an Apple account and act in it.
+  Where the owner allows it in that session, a build tried on their iPhone keeps its printers in a folder of its own (`TillerApp`) and knows only `tiller-sim`. `pymobiledevice3 developer dvt screenshot` takes its picture.
 
 # Looking at the finished app
 

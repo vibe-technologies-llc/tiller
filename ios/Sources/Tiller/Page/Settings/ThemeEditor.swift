@@ -62,7 +62,7 @@ struct ThemeEditor: View {
                             label: colour.label,
                             text: binding(form, colour.slot, key: "colour.\(token)", typing),
                             problem: colour.problem,
-                            font: .figures
+                            font: .code
                         )
                     }
                 }
@@ -114,12 +114,10 @@ private struct ColourSwatch: View {
     @Environment(\.paint) private var paint
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 6)
-
         Color(css: colour)
             .frame(width: 44, height: 44)
-            .clipShape(shape)
-            .overlay { shape.strokeBorder(paint.border) }
+            .clipShape(.inside)
+            .overlay { RoundedRectangle.inside.strokeBorder(paint.border) }
             .accessibilityHidden(true)
     }
 }
@@ -128,8 +126,6 @@ private struct ThemeSample: View {
     let tokens: [ShownToken]
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 8)
-
         VStack(alignment: .leading, spacing: 8) {
             Text("Words").foregroundStyle(token("text"))
             Text("Quiet words").font(.quiet).foregroundStyle(token("muted"))
@@ -141,9 +137,9 @@ private struct ThemeSample: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(token("panel"), in: shape)
+        .background(token("panel"), in: .inside)
         .padding(8)
-        .background(token("ground"), in: shape)
+        .background(token("ground"), in: .card)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("How it looks")
     }
@@ -151,9 +147,9 @@ private struct ThemeSample: View {
     private func sample(_ words: String, ink: Color, ground: Color) -> some View {
         Text(words)
             .foregroundStyle(ink)
-            .padding(.horizontal, 12)
+            .padding(.horizontal, 16)
             .padding(.vertical, 6)
-            .background(ground, in: RoundedRectangle(cornerRadius: 6))
+            .background(ground, in: .capsule)
     }
 
     private func token(_ name: String) -> Color {

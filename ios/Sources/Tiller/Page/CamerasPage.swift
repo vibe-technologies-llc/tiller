@@ -24,7 +24,7 @@ struct CamerasPage: View {
                 ForEach(offered, id: \.name) { offered in
                     Panel(title: offered.name) {
                         Quiet(offered.words)
-                        ActionButton(button: offered.button, presses: line.presses)
+                        ActionButton(button: offered.button, presses: line.presses, fillsItsRoom: true)
                     }
                 }
             }

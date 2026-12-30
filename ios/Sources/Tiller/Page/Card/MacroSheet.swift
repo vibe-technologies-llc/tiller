@@ -33,7 +33,7 @@ struct MacroSheet: View {
                 ),
                 example: parameter.usual ?? "",
                 problem: run.flatMap { $0.problems.indices.contains(index) ? $0.problems[index] : nil },
-                font: .figures
+                font: .code
             )
         }
 

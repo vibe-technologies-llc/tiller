@@ -11,13 +11,14 @@ struct AtThePrinter: View {
 
     @Environment(\.paint) private var paint
     @SceneStorage("shell.isAtThePrinters") private var isAtThePrinters = false
-    @SceneStorage("shell.page") private var page = PageHere.dashboard
-    @SceneStorage("shell.pageInTheBar") private var pageInTheBar = PageHere.dashboard
+    @SceneStorage("shell.place") private var place = PlaceHere()
     @State private var isTyping = false
 
     var body: some View {
         GeometryReader { room in
             let isWide = room.size.width >= Self.wide
+            let isNavigationBeside = isWide && room.size.height >= Self.wide
+            let hasNavigation = !isAtThePrinters && !line.showing.signIn.isAsked
             let shape = shape(in: room.size)
 
             HeaderAbovePage(isHeaderBeside: shape == .onlyTheStop) {
@@ -29,27 +30,23 @@ struct AtThePrinter: View {
                 VStack(spacing: 0) {
                     Banner(line: line, mostHeight: room.size.height * 0.4)
 
-                    PageAndNavigation(isNavigationBeside: isWide) {
-                        VStack(spacing: 0) {
-                            if let byHand = line.showing.byHand,
-                                page.showsByHandBar(
-                                    isActive: true,
-                                    isAtThePrinters: isAtThePrinters,
-                                    isAskingToSignIn: line.showing.signIn.isAsked
-                                )
-                            {
-                                ByHandBar(byHand: byHand) { page = .bedMesh }
-                            }
+                    PageAndNavigation(isNavigationBeside: isNavigationBeside) {
+                        Tabs(place: $place, isBarShown: hasNavigation && !isNavigationBeside && !isTyping) {
+                            VStack(spacing: 0) {
+                                if let byHand = line.showing.byHand, showsByHandBar {
+                                    ByHandBar(byHand: byHand) { place.open(.bedMesh) }
+                                }
 
-                            PageWithNotices(areNoticesAbove: isTyping || (!isAtThePrinters && page == .console)) {
-                                pageNow(isWide: isWide)
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                Notices(line: line, isCramped: room.size.height < Self.cramped)
+                                PageWithNotices(areNoticesAbove: isTyping || isAtTheConsole) {
+                                    pageNow(isWide: isWide)
+                                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                    Notices(line: line, isCramped: room.size.height < Self.cramped)
+                                }
                             }
                         }
 
-                        if !isAtThePrinters && (isWide || !isTyping) {
-                            Navigation(page: $page, isBeside: isWide, line: line)
+                        if hasNavigation && isNavigationBeside {
+                            Navigation(place: $place)
                         }
                     }
                 }
@@ -59,18 +56,12 @@ struct AtThePrinter: View {
                     ReplacingQuestion(transfers: line.transfers)
                     LeavingQuestion(desk: desk)
                 }
-                .clipped()
-            }
-        }
-        .onChange(of: page, initial: true) {
-            if page.isInTheBar {
-                pageInTheBar = page
             }
         }
         .onChange(of: desk.arrived != nil, initial: true) { _, hasArrived in
             if hasArrived {
                 isAtThePrinters = false
-                page = .files
+                place.choose(.page(.files))
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
@@ -81,20 +72,24 @@ struct AtThePrinter: View {
         }
     }
 
+    private var isAtTheConsole: Bool {
+        !isAtThePrinters && place.openPage == .console
+    }
+
+    private var showsByHandBar: Bool {
+        place.openPage?.showsByHandBar(
+            isActive: true,
+            isAtThePrinters: isAtThePrinters,
+            isAskingToSignIn: line.showing.signIn.isAsked
+        ) ?? !isAtThePrinters
+    }
+
     @ViewBuilder
     private func pageNow(isWide: Bool) -> some View {
         if isAtThePrinters {
             PrintersPage(desk: desk) { isAtThePrinters = false }
         } else {
-            OpenPage(
-                desk: desk,
-                page: page,
-                line: line,
-                isWide: isWide,
-                before: pageInTheBar,
-                onBack: { page = pageInTheBar },
-                onView: { page = .viewer }
-            )
+            OpenPage(desk: desk, line: line, isWide: isWide, place: $place)
         }
     }
 

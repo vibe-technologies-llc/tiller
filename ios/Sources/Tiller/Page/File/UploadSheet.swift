@@ -31,7 +31,6 @@ struct UploadSheet: View {
 
                 ForEach(found) { file in
                     choice(of: file)
-                    Rule()
                 }
             }
 
